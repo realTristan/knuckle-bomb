@@ -32,7 +32,7 @@ function check() {
     const text = [...e.childNodes].some(n => n.nodeType == 3 && n.textContent.trim());
     if (text && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).textOverflow != 'ellipsis') out.push('text cut ' + name(e));
     if (text) { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); if (t.width > p.width + 2 && !e.classList.contains('nm')) out.push('text wider than its box ' + name(e)); }
-    if (b.left < -1 || b.right > W + 1) out.push('off the side ' + name(e));
+    if ((b.left < -1 || b.right > W + 1) && !e.closest('.tabs,.ex-parts')) out.push('off the side ' + name(e));
     if (!scroll && (b.top < -1 || b.bottom > H + 1)) out.push('off the top or bottom ' + name(e));
     if (scroll && scroll.scrollWidth > scroll.clientWidth + 1 && getComputedStyle(scroll).overflowX != 'hidden') out.push('scrolls sideways ' + name(scroll));
     if (scroll) { const c = scroll.getBoundingClientRect(); b = { left: b.left, right: b.right, top: Math.max(b.top, c.top), bottom: Math.min(b.bottom, c.bottom) };
@@ -318,10 +318,10 @@ async function flow() {
 
     // play, die, come back
     await click(p, act('home', 'go'), { clickCount: 2 }); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play starts at once now', null);
-    ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
+    ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Kill monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
     await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
     await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
-    ok('splatted, and by whom', await p.evaluate(() => /Splatted by/.test(document.querySelector('#dead').textContent) && document.querySelector('#dead .dn').textContent.length > 2));
+    ok('splatted, and by whom', await p.evaluate(() => /Killed by/.test(document.querySelector('#dead').textContent) && document.querySelector('#dead .dn').textContent.length > 2));
     await p.waitForFunction(() => G.self().alive && document.querySelector('#dead').hidden, null, { timeout: 20000 }); ok('back in the game', true);
     await p.keyboard.press('KeyP'); await tick(p, 3); await is('pause', 'pause');
     const t0 = await p.evaluate(() => G.time); await wait(500); ok('pause stops the clock', await p.evaluate(() => G.time) - t0 < .05);

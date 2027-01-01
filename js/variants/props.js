@@ -324,8 +324,8 @@ function draw() {
 const minds = new Map();
 function mind(b) {
   let o = minds.get(b.id);
-  if (!o) minds.set(b.id, o = { go: V(), at: null, fire: false, run: true, round: 0, spot: null, next: 0, saw: null, sawT: -9, still: 0, swapped: false });
-  if (o.round != S.round) Object.assign(o, { round: S.round, spot: null, next: 0, saw: null, sawT: -9, still: 0 });
+  if (!o) minds.set(b.id, o = { go: V(), at: null, fire: false, run: true, round: 0, spot: null, next: 0, saw: null, sawT: -9, still: 0, swapped: false, sus: new Map(), check: null });
+  if (o.round != S.round) Object.assign(o, { round: S.round, spot: null, next: 0, saw: null, sawT: -9, still: 0, sus: new Map(), check: null });
   return o;
 }
 const clear = (a, b) => {
@@ -364,34 +364,67 @@ function hideBot(b, o) {
 }
 // or js/bots.js takes standing still for being stuck
 const still = b => { const m = G.bots.brain?.(b.id); if (m) m.idle = G.time + .5; };
+// A hunter knows nothing it could not see. A thing that moves in front of it gets more and more suspicious, one that
+// stands still never does. Whistles only tell roughly where. The rest is guessing: it walks up to a thing and hits it,
+// and a wrong guess costs it health like anybody's.
+const LOOK = .4, SIGHT = 26, WIDE = .35, LOSE = 2.5, GUESS = { easy: .35, medium: .55, hard: .8 }, KEEN = { easy: .5, medium: 1, hard: 1.5 };
+const ahead = (b, p) => (-Math.sin(b.yaw) * (p.x - b.p.x) - Math.cos(b.yaw) * (p.z - b.p.z)) / (Math.hypot(p.x - b.p.x, p.z - b.p.z) || 1);
+const skill = k => k[G.net?.level || G.save.data.set.bots] || k.medium;
+function watch(b, o) {
+  for (const p of X.people()) {
+    if (!hider(p) || !p.alive) continue;
+    const d = p.p.distanceTo(b.p), pace = Math.hypot(p.v.x, p.v.z), was = o.sus.get(p.id) || 0;
+    const moves = pace > .8 && d < SIGHT && (d < 3 || ahead(b, p.p) > WIDE) && clear(b, p);
+    const now = moves ? was + LOOK * skill(KEEN) * Math.min(1, pace / 5) * (1.1 - d / SIGHT) : Math.max(0, was - LOOK * .2);
+    o.sus.set(p.id, now);
+    if (now >= 1) { o.sus.set(p.id, 0); o.saw = p; o.sawT = G.time; return; }
+  }
+}
+// something close by to try: a real thing or a hider, all the same to it
+function pick(b) {
+  const l = [];
+  for (const q of things()) { const d = Math.hypot(q.x - b.p.x, q.z - b.p.z); if (d < 11 && Math.abs(q.y - b.p.y) < 4) l.push(q); }
+  for (const p of X.people()) if (hider(p) && p.alive && Math.hypot(p.p.x - b.p.x, p.p.z - b.p.z) < 11 && Math.abs(p.p.y - b.p.y) < 4) l.push(p);
+  return l[Math.random() * l.length | 0] || null;
+}
+function strike(b, o) {
+  const q = o.check, at = q.p || q;
+  o.check = null;
+  if (q.p) {
+    if (!q.alive || Math.hypot(at.x - b.p.x, at.z - b.p.z) > 4.5) return;
+    o.saw = q; o.sawT = G.time;
+    G.rules.hit(q, 12, { by: b.id, w: 'spike' });
+  } else if (X.host) pay(b, q, HARM);
+  G.fx?.pop && X.sound("tap", b.p);
+}
 function huntBot(b, o) {
   if (S.phase != 'hunt') { o.go.copy(b.p); o.at = null; o.fire = false; o.run = false; still(b); return o; }
-  if (G.time > o.still) {
-    o.still = G.time + .4;
-    for (const p of X.people()) {
-      if (!hider(p) || !p.alive) continue;
-      const d = p.p.distanceTo(b.p);
-      if (d > 28 || !clear(b, p)) continue;
-      // what moves gives itself away, what stands still only now and then
-      const pace = Math.hypot(p.v.x, p.v.z), heard = G.time - (S.heard.get(p.id) ?? -99) < 2;
-      if (p === o.saw || pace > 2 && Math.random() < .35 || heard && d < 18 && Math.random() < .3 || d < 5 && Math.random() < .12) { o.saw = p; o.sawT = G.time; break; }
-    }
-  }
-  if (o.saw && o.saw.alive && G.time - o.sawT < 3) {
-    o.at = o.saw; o.fire = clear(b, o.saw); o.run = true;
-    o.go.copy(o.saw.p);
+  if (G.time > o.still) { o.still = G.time + LOOK; if (!o.saw) watch(b, o); }
+  if (o.saw?.alive && hider(o.saw) && G.time - o.sawT < LOSE) {
+    const p = o.saw;
+    o.at = p; o.fire = clear(b, p); o.run = true; o.check = null;
+    o.go.copy(p.p);
+    // out of sight and standing among other things: lost
     if (o.fire) o.sawT = G.time;
     return o;
   }
-  o.saw = null; o.at = null; o.fire = false; o.run = true;
-  // towards the last whistle, or round the things
-  let call = null, last = G.time - 8;
-  for (const p of X.people()) { const t = S.heard.get(p.id) ?? -99; if (hider(p) && p.alive && t > last && p.p.distanceTo(b.p) < 35) { last = t; call = p; } }
-  if (call && G.time > o.next - 3) { o.go.set(call.p.x + Math.sin(b.p.x) * 4, call.p.y, call.p.z + Math.cos(b.p.z) * 4); o.next = G.time + 6; }
-  else if (G.time > o.next || Math.hypot(o.go.x - b.p.x, o.go.z - b.p.z) < 2.5) {
-    const q = world.list[Math.random() * world.list.length | 0];
-    o.go.set(q.x + 2, q.y, q.z);
-    o.next = G.time + 8;
+  if (o.saw) { o.saw = null; o.next = 0; }
+  o.at = null; o.fire = false; o.run = true;
+  if (o.check) {
+    const at = o.check.p || o.check;
+    o.go.copy(at);
+    if (Math.hypot(at.x - b.p.x, at.z - b.p.z) < 3.2) strike(b, o);
+    else if (G.time > o.next) o.check = null;
+    return o;
+  }
+  // round the things, and towards where a whistle came from, roughly
+  if (G.time > o.next || Math.hypot(o.go.x - b.p.x, o.go.z - b.p.z) < 2.5) {
+    o.next = G.time + 7;
+    if (b.hp > 35 && Math.random() < skill(GUESS) && (o.check = pick(b))) return o;
+    let call = null, last = G.time - 6;
+    for (const p of X.people()) { const t = S.heard.get(p.id) ?? -99; if (hider(p) && p.alive && t > last && p.p.distanceTo(b.p) < 35) { last = t; call = p; } }
+    const q = call || world.list[Math.random() * world.list.length | 0], c = q.p || q, turn = Math.random() * 6.28, off = call ? 5 + Math.random() * 7 : 2;
+    o.go.set(c.x + Math.sin(turn) * off, c.y, c.z + Math.cos(turn) * off);
   }
   return o;
 }

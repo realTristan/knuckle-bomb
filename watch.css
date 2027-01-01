@@ -52,7 +52,7 @@ body.ph-on #fx{visibility:hidden}
 .touch .wa-bar{bottom:auto;top:76px}
 @media(orientation:landscape){.touch .wa-bar{top:auto;bottom:14px}}
 .codes .wa-watch{flex:none;width:46px}.codes .wa-watch svg{width:24px;height:24px}
-#wa-ask{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#150c2ecc;pointer-events:auto}
+#wa-ask{position:absolute;inset:0;z-index:8;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:20px;background:#150c2ecc;pointer-events:auto}
 #wa-ask>div{display:grid;gap:16px;justify-items:stretch;text-align:center;padding:26px;border-radius:22px;background:var(--panel);box-shadow:0 0 0 4px var(--ink);min-width:min(320px,100%);animation:wa-pop .25s cubic-bezier(.2,1.6,.4,1)}
 body.watching #hud,body.watching #touch [data-k]:not([data-k=pause]),body.watching .rankbox,body.watching .earn :is(h3,.mine,.news){display:none!important}
 body.following #hud :is(.h-bm,.h-br,.h-bl,.h-low,#dead){display:none!important}

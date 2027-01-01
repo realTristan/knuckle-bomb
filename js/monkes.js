@@ -136,7 +136,7 @@ function drop(id) {
 const LOOKS = [...STYLES, ...['#5aa8ff', '#ffa043'].map(c => ['', 0, 1, c, c, c])];   // the last two are the teams
 function makeTags() {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), W = 256, H = 64, used = new Array(MAX_TAG).fill(null);
-  cv.width = 512; cv.height = 1024;
+  cv.width = 1024; cv.height = 2048; c.scale(2, 2);
   const tex = new THREE.CanvasTexture(cv), g = new THREE.InstancedBufferGeometry();
   tex.premultiplyAlpha = true;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -211,10 +211,11 @@ function makeTags() {
     c.clearRect(x, y, W, H);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     if (title) line(title, 13, 16, 6, '#0f0');
-    line(name, 45, 27, 8, '#fff');
+    line(name, 45, 27, 7, '#fff');
     tex.needsUpdate = true;
   };
-  document.fonts?.ready?.then(() => used.forEach((n, i) => n && draw(i)));
+  // asked for by name: 'ready' can come before the font was ever wanted, and the names kept a strange one
+  document.fonts?.load?.('27px Bungee').then(() => used.forEach((n, i) => n && draw(i)), () => { });
   let n = 0;
   return {
     mesh,

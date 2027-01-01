@@ -275,7 +275,8 @@ function run(dt) {
       const p = G.players.get(b.id);
       if (!p || !p.alive || X.team(p) != 1 - t) { fall(t, p ? p.p : b.p); continue; }
       const c = 1 - t;
-      if (near(p.p, base[c], 2.6) && ban[c].s == HOME) {
+      // home with it is enough, wherever your own banana is
+      if (near(p.p, base[c], BASE)) {
         X.point(c, 1);
         X.add(p.id, 15, arr(p.p), 'capture');
         X.send('hscore', { i: c, a: p.id });
@@ -304,7 +305,7 @@ function onBanana(d) {
   Object.assign(b, { s: d.n, id: d.n == HELD ? d.a ?? null : null, t: 0 });
   b.p.fromArray(d.p);
   if (d.n == HELD) {
-    if (d.a === G.me) X.say('You got it', 'Run home');
+    if (d.a === G.me) X.say('You got it', 'Run to your base');
     else if (mine) X.say('They have your banana', '');
     else if (by) X.say('Your team has theirs', 'Cover them');
     X.sound(mine ? 'siren' : 'crown', by ? by.p : b.p);
@@ -320,8 +321,10 @@ function onScored(d) {
   const t = d.i;
   if (t !== 0 && t !== 1) return;
   const p = G.players.get(d.a), mine = t == mineTeam();
-  X.say(mine ? 'Your team scores' : 'They score', d.a === G.me ? 'That was you' : p?.name || '');
-  G.fx?.confetti?.(V(base[t].x, base[t].y + 3, base[t].z), 40);
+  X.say(d.a === G.me ? 'Banana stolen' : mine ? 'Your team scores' : 'They score', d.a === G.me ? '+1 for your team' : p?.name || '');
+  if (d.a === G.me) { G.fx?.shake?.(.5); G.fx?.pop?.('Stolen', V(base[t].x, base[t].y + 4, base[t].z), 44, '#ffcb1f'); }
+  G.fx?.confetti?.(V(base[t].x, base[t].y + 3, base[t].z), 90);
+  G.fx?.ring?.(V(base[t].x, base[t].y + .3, base[t].z), 7, .5, X.TEAMC[t]);
   X.sound(mine ? 'win' : 'lose', base[t]);
 }
 // hold use at home, one block at a time
@@ -397,8 +400,6 @@ function bot(b) {
   w.run = false;
   if (theirs.s == HELD && theirs.id === b.id) {
     w.go.copy(base[t]);
-    // ours is gone: wait at home, off the middle
-    if (ours.s != HOME && flat(b.p, base[t]) < 5) w.go.x += 2.5;
     w.at = null; w.fire = false; w.run = true;
     return w;
   }

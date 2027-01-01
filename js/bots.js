@@ -738,13 +738,15 @@ function drive(p, b, v, dt, foe) {
     wheel.fwd = back ? -1 : Math.abs(e) > 1.9 ? .45 : 1;
     wheel.boost = v.kind == 'buggy' && !back && Math.abs(e) < .15 && flat(to, v.p) > 9;
     if (v.kind == 'mech') {
-      // it walks any way it likes: look at the foe, step towards the next place, punch what is close
+      // it walks any way it likes: look at the foe, step towards the next place, and use all it has
       if (!seen) p.yaw = turn(0, p.yaw + clamp(turn(p.yaw, Math.atan2(v.p.x - to.x, v.p.z - to.z)), -rate * 2, rate * 2));
       const x = to.x - v.p.x, z = to.z - v.p.z, l = Math.hypot(x, z) || 1, s = Math.sin(p.yaw), c = Math.cos(p.yaw), close = d < 6;
       wheel.fwd = close ? 0 : (-x * s - z * c) / l;
       wheel.strafe = close ? 0 : (x * c - z * s) / l;
       wheel.up = to.y - v.p.y > 2.5 ? 1 : 0;
-      wheel.fire = !!seen && d < 7.5;
+      wheel.fire = !!seen && d < 8;
+      wheel.alt = !!seen && d > 9 && d < 50;
+      wheel.drift = !!seen && v.ground && d > 9 && d < 22;
       if (wheel.fire) b.backT = 0;
     }
   }

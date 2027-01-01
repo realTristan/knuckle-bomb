@@ -55,7 +55,7 @@ export function draw() {
   MISSIONS.forEach((m, i) => {
     const n = i + 1, can = story.open(d, n), got = story.stars(d, n);
     if (can && !got && next == 1) next = n;
-    const b = btn(`adv-stop${can ? '' : ' shut'}${m.boss ? ' boss' : ''}${got ? ' done' : ''}`, '', can ? 'open' : 'error', () => { if (can) open(n); });
+    const b = btn(`adv-stop${can ? '' : ' adv-shut'}${m.boss ? ' adv-boss' : ''}${got ? ' adv-done' : ''}`, '', can ? 'open' : 'error', () => { if (can) open(n); });
     const [x, y] = where(i, 5, 3), [px, py] = where(i, 3, 5);
     b.style.cssText = `--x:${x}%;--y:${y}%;--px:${px}%;--py:${py}%;animation-delay:${i * .03}s`;
     b.setAttribute('aria-label', `${n}. ${m.name}${can ? '' : ', locked'}`);

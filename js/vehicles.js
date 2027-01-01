@@ -19,9 +19,9 @@ export const KINDS = {
   // it knows only the water: m.sea of the map, and every block that stands in it is a wall
   boat: { hp: 280, size: 1, r: 2, h: 3.3, len: 1.45, rad: 1.15, seat: [0, .42, -.75], cam: [9.5, 4.8], armor: .4,
     top: 21, boost: 33, back: 8, acc: 20, turn: 2.3, grip: 2.6, drift: .9 },
-  // dropped by a streak item: walks, punches, and is gone for good when it breaks (once)
-  mech: { hp: 600, size: 1, r: 2.4, h: 6.8, len: 0, rad: 1.7, seat: [0, 3.5, .2], cam: [13, 8], armor: .15, hide: true,
-    top: 12, acc: 8, once: true },
+  // dropped by a streak item: fists that blow up, a swarm of missiles, a dash through walls and jets. Gone for good when it breaks (once)
+  mech: { hp: 900, size: 1, r: 2.4, h: 6.8, len: 0, rad: 1.7, seat: [0, 3.5, .2], cam: [13, 8], armor: .15, hide: true,
+    top: 14, acc: 9, once: true },
 };
 // used when the map names no spots
 const SPOTS = { buggy: V(-12, 0, 26), tank: V(13, 0, 4), chopper: V(27, 0, 27) };
@@ -237,6 +237,7 @@ function seat(v, id) {
   const p = P(id);
   if (!p) return;
   p.jet = p.firing = false;
+  if (v.kind == 'mech') { v.roarT = now + 1.1; v.combo = 0; play('mechdrop_roar', v.p, 1.4); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.4); }
   play('tap', v.p, 1, .7);
   if (id != G.me) return;
   p.yaw = v.yaw;
@@ -265,7 +266,7 @@ function hurt(v, dmg, o = {}) {
   say('hurt', v, { hp: Math.round(Math.min(dmg, 400)), by: by ?? null });
 }
 function wreck(v, d) {
-  const p = v.p.clone(), rider = v.driver && P(v.driver), by = d.by ?? null;
+  const p = v.p.clone(), rider = v.driver && P(v.driver), by = d.by ?? null, big = v.kind == 'mech', wide = big ? 12 : 6.5;
   p.y += 1.2;
   v.dead = true;
   v.hp = 0;
@@ -283,19 +284,26 @@ function wreck(v, d) {
     if (!t.alive || t === rider || !G.mine(t)) continue;
     a1.copy(t.p).sub(v.p);
     const far = a1.length();
-    if (far > 6.5) continue;
+    if (far > wide) continue;
     a1.y = Math.max(a1.y, 0) + 2;
-    G.rules?.hit?.(t, 70 * (1 - far / 9), { by, w: v.kind, dir: a1.normalize().clone(), knock: 14 });
+    G.rules?.hit?.(t, (big ? 130 : 70) * (1 - far / (wide + 2.5)), { by, w: v.kind, dir: a1.normalize().clone(), knock: big ? 34 : 14 });
   }
   if (G.isHost && G.mode == 'zombie') for (const t of G.targets()) {
     const far = t.alive ? t.p.distanceTo(v.p) : 99;
-    if (far < 6.5) G.rules?.hit?.(t, 140 * (1 - far / 9), { by, w: v.kind, dir: a1.copy(t.p).sub(v.p).setY(2).normalize().clone(), knock: 14 });
+    if (far < wide) G.rules?.hit?.(t, (big ? 400 : 140) * (1 - far / (wide + 2.5)), { by, w: v.kind, dir: a1.copy(t.p).sub(v.p).setY(2).normalize().clone(), knock: 14 });
   }
   if (G.isHost) {
     if (G.weapons?.explode) G.weapons.explode(p, 5.5, 0, null, 'rpg');
     else G.send('boom', { p: arr(p), r: 5.5, w: 'rpg', by: null, s: Math.random() * 1e9 | 0 });
   }
-  for (let i = 0; i < 18; i++) {
+  // the core goes: one huge blast, a ring of holes, and bits of it everywhere
+  if (big) {
+    G.fx?.explode?.(p.clone().setY(p.y + 2), 11);
+    G.fx?.flash?.('#ffe9a8', .5);
+    play('mechdrop_land', p, 1.5, .7);
+    if (G.isHost) for (let i = 0; i < 5; i++) G.weapons?.explode?.(a1.set(p.x + Math.cos(i * TAU / 5) * 6, p.y, p.z + Math.sin(i * TAU / 5) * 6), 5.5, 0, null, 'rpg');
+  }
+  for (let i = 0; i < (big ? 44 : 18); i++) {
     G.fx?.cube?.({ p: p.clone(), v: V(rr(-11, 11), rr(6, 17), rr(-11, 11)), s: rr(.2, .6), c: [COLOUR[v.kind], '#231a3a', '#9aa2b8'][i % 3], life: rr(1, 2) });
   }
 }
@@ -378,7 +386,7 @@ function onVeh(d, from) {
       if (a1.distanceTo(v.p) < 14) crash(a1.clone(), clamp(d.yaw || 1.5, .5, 3), d.hp | 0);
       break;
     case 'gun':
-      if (own && v.driver === d.id && d.p && d.v) shoot(v, V(...d.p), V(...d.v), d.id);
+      if (own && v.driver === d.id && d.p && d.v) if (v.kind == 'mech') salvo(v, who, V(...d.v)); else shoot(v, V(...d.p), V(...d.v), d.id);
   }
 }
 let broke = 0;
@@ -448,6 +456,7 @@ export function update(g, dt) {
     for (const v of list) step(v, dt);
     for (let i = list.length; i--;) if (list[i].dead && list[i].K.once) drop(list[i]);
     bump(dt);
+    for (const v of list) if (v.salvo) swarm(v, dt);
     flyShells(dt);
   }
   for (const v of list) {
@@ -489,6 +498,7 @@ function step(v, dt) {
       guard(v, h);
     }
     if (p) { squash(v, p); trigger(v, p, o, dt); }
+    if (v.dead) return;
     report(v, dt);
   } else follow(v, dt);
   v.turnV = ease(v.turnV, turnTo(v.lastYaw, v.yaw) / dt, 12, dt);
@@ -887,7 +897,24 @@ function march(v, p, o, dt) {
   const l = Math.max(1, Math.hypot(o.fwd, o.strafe)), f = o.fwd / l * K.top, s = o.strafe / l * K.top * .8, grip = v.ground ? K.acc : 1.2;
   v.v.x = ease(v.v.x, fwd.x * f + side.x * s, grip, dt);
   v.v.z = ease(v.v.z, fwd.z * f + side.z * s, grip, dt);
-  if (v.ground && o.up > 0) { v.v.y = 14; v.ground = false; play('jump', v.p, 1, .5); }
+  const was = v.boosting;
+  v.boosting = false;
+  // jets: jump, and hold it to keep going up
+  if (v.ground) v.fuel = Math.min(1, v.fuel + dt / 1.6);
+  if (v.ground && o.up > 0) { v.v.y = 17; v.ground = false; play('jump', v.p, 1, .5); }
+  else if (!v.ground && o.up > 0 && v.fuel > 0) { v.v.y = Math.min(v.v.y + 52 * dt, 14); v.fuel -= dt / 1.3; v.boosting = true; }
+  // the same key dashes on the ground, and dives from the air
+  v.dashCd = (v.dashCd || 0) - dt;
+  if (o.drift && !v.ground && v.v.y > -44) v.v.y = -44;
+  else if (o.drift && v.ground && v.dashCd <= 0) { v.dashCd = 2.6; v.dashT = .75; v.ramT = 0; play('mechdrop_dash', v.p, 1.2); }
+  if (v.dashT > 0) {
+    v.dashT -= dt;
+    v.boosting = true;
+    v.v.x = fwd.x * 38; v.v.z = fwd.z * 38;
+    if (p && (v.ramT -= dt) <= 0) { v.ramT = .2; strike(v, p, 5.5, .1, 34, 90, 40); }
+    if (p && v.dashT <= 0) blast(v, p, a1.copy(v.p).addScaledVector(fwd, 3).setY(v.p.y + 2), 5, 30);
+  }
+  if (v.boosting && !was && p?.id == G.me) G.input?.rumble?.(.6, 160);
   edge(v, dt);
   v.p.x += v.v.x * dt;
   v.p.z += v.v.z * dt;
@@ -907,24 +934,32 @@ function march(v, p, o, dt) {
       v.ground = true;
       v.v.y = 0;
       v.bounceV -= Math.min(hard * .25, 4);
-      if (hard > 9) stomp(v, p);
+      if (hard > 9) stomp(v, p, hard);
     }
   }
   shove(v, v.discs[0], v.p.x, v.p.y + 2.3, v.p.z, K.h - 2.4, v.nf, dt);
   if (!v.nf.lengthSq()) return;
   if ((o.fwd || o.strafe) && v.smashT < now) {
-    v.smashT = now + .25;
+    const dash = v.dashT > 0;
+    v.smashT = now + (dash ? .1 : .25);
     say('smash', v, { p: arr(a1.copy(v.p).addScaledVector(v.nf, -K.rad - 1).setY(v.p.y + 3.8)), yaw: 3, hp: Math.random() * 4999 | 0 });
   }
-  stop(v, v.nf, 1);
+  if (!(v.dashT > 0)) stop(v, v.nf, 1);
 }
-// coming down hard
-function stomp(v, p) {
+// coming down hard: the harder, the bigger the hole
+function stomp(v, p, hard) {
   play('mechdrop_step', v.p, 1.4, .7);
   dust(v, 14);
   say('smash', v, { p: arr(a1.copy(v.p).setY(v.p.y + .6)), yaw: 3, hp: Math.random() * 4999 | 0 });
-  if (p) strike(v, p, 5.5, -1, 45, 60, 18);
+  if (!p) return;
+  v.dashCd = Math.max(v.dashCd, .6);
+  const k = clamp((hard - 9) / 30, 0, 1);
+  strike(v, p, 6 + k * 5, -1, 40 + k * 40, 80 + k * 120, 20 + k * 26);
+  blast(v, p, a1.copy(v.p).setY(v.p.y + .8), 3.5 + k * 3.5, 30);
+  if (k > .45) for (let i = 0; i < 5; i++) blast(v, p, a1.set(v.p.x + Math.cos(i * TAU / 5) * 6.5, v.p.y + .8, v.p.z + Math.sin(i * TAU / 5) * 6.5), 3, 20);
 }
+// every blast of it, seen by everybody. It does not hurt itself
+function blast(v, p, at, r, dmg) { G.weapons?.explode?.(at, r, dmg, p.id, 'mech', { safe: true, spare: v, knock: 1.6 }); }
 // the mech hits everything around it (front -1) or only what is before it
 function strike(v, p, reach, front, dmg, iron, knock) {
   ahead(v.yaw, fwd);
@@ -940,10 +975,40 @@ function strike(v, p, reach, front, dmg, iron, knock) {
     if (u !== v && !u.dead && far < reach + u.r && Math.abs(u.p.y - v.p.y) < 5 && inFront(x, z, far)) hurt(u, iron, { by: p.id, w: 'mech' });
   }
 }
+// left, right, left, and the fourth with both: that one sends everything flying
 function punch(v, p) {
-  strike(v, p, 7.5, .4, 55, 120, 24);
+  const both = (v.combo = ((v.combo || 0) + 1) % 4) == 0;
+  strike(v, p, both ? 9.5 : 8, .3, both ? 70 : 40, both ? 220 : 120, both ? 52 : 28);
   ahead(v.yaw, fwd);
-  say('smash', v, { p: arr(a1.copy(v.p).addScaledVector(fwd, 3.6).setY(v.p.y + 3.8)), yaw: 3, hp: Math.random() * 4999 | 0 });
+  blast(v, p, a1.copy(v.p).addScaledVector(fwd, both ? 5.5 : 4.8).setY(v.p.y + 3.2 + clamp(p.pitch, -.6, .8) * 4), both ? 6 : 3.4, both ? 30 : 16);
+  if (p.id == G.me) { G.fx?.shake?.(both ? .6 : .25); G.input?.rumble?.(both ? 1 : .6, both ? 200 : 90); if (both) G.hitstop?.(.05); }
+}
+// a swarm: ten missiles up from the shoulders, then down on whoever is in front
+function salvo(v, p, d) { v.salvo = { n: 10, t: 0, by: p.id, d: d.clone().normalize() }; play('mechdrop_swarm', v.p, 1.3); if (p.id == G.me) G.fx?.shake?.(.3); }
+function swarm(v, dt) {
+  const s = v.salvo;
+  if (!s || (s.t -= dt) > 0) return;
+  const p = P(s.by);
+  if (!p || v.dead || v.driver != s.by) { v.salvo = null; return; }
+  s.t = .065;
+  const i = --s.n, side2 = i % 2 ? 1 : -1;
+  if (!i) v.salvo = null;
+  const near = [];
+  for (const t of G.targets()) {
+    if (!t.alive || t === p || !t.zombie && G.variants?.foe && !G.variants.foe(t, p)) continue;
+    a3.copy(t.p).sub(v.p);
+    const far = a3.length();
+    if (far < 70 && a3.dot(s.d) > far * .45) near.push([far * (1.6 - a3.dot(s.d) / (far || 1)), t]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  for (const u of list) if (u !== v && !u.dead && u.driver && near.length < 5) { a3.copy(u.p).sub(v.p); if (a3.length() < 70 && a3.dot(s.d) > a3.length() * .6) near.push([0, u]); }
+  ahead(v.yaw, a3);
+  const from = V(v.p.x - a3.z * 1.6 * side2, v.p.y + 6.2, v.p.z + a3.x * 1.6 * side2);
+  const go = V(-a3.z * side2 * rr(3, 9) + a3.x * rr(2, 9), rr(17, 25), a3.x * side2 * rr(3, 9) + a3.z * rr(2, 9));
+  const far = rr(14, 30), at = V(v.p.x + s.d.x * far + rr(-6, 6), v.p.y, v.p.z + s.d.z * far + rr(-6, 6));
+  at.y = W.ground(at.x, at.z, v.p.y + 12);
+  shoot(v, from, go, s.by, near.length ? near[i % Math.min(near.length, 5)][1] : null, at);
+  v.leanV += side2 * .8;
 }
 
 // ---------- never stuck ----------
@@ -1090,8 +1155,18 @@ function trigger(v, p, o, dt) {
   v.gunT -= dt;
   v.bombT -= dt;
   const mg = MG[v.kind];
+  if (v.kind == 'mech') {
+    if (!o.fire && v.gunT < -.5) v.combo = 0;
+    if (o.alt && v.bombT <= 0) {
+      v.bombT = 5; v.armed = false;
+      look(v, p);
+      say('gun', v, { id: p.id, p: arr(a1.copy(v.p).setY(v.p.y + 6)), v: arr(a2.copy(aim).multiplyScalar(40)) });
+    }
+    // a clunk when the next ten are in
+    if (!v.armed && v.bombT <= 0) { v.armed = true; if (p.id == G.me) play('loaded', v.p, 1.2, .6); }
+  }
   p.firing = !!((mg || v.kind == 'mech') && o.fire);
-  if (v.kind == 'mech' && o.fire && v.gunT <= 0) { v.gunT = .7; punch(v, p); }
+  if (v.kind == 'mech' && o.fire && v.gunT <= 0) { v.gunT = .42; punch(v, p); }
   if (mg && o.fire && v.gunT <= 0) {
     v.gunT = Math.max(v.gunT + mg[0], 0);
     bullet(v, p, mg[1]);
@@ -1135,20 +1210,20 @@ function bullet(v, p, dmg, real = true) {
   else if (w) W.chip?.(w, dmg * 1.5, real);
 }
 const SHELL_G = 14, zero = V();
-function shoot(v, p, d, by) {
+function shoot(v, p, d, by, at = null, spot = null) {
   let s = shells.find(q => !q.on);
   if (!s) {
-    if (shells.length > 15) return;
+    if (shells.length > 39) return;
     s = { g: G.assets.mesh('nukeB'), p: V(), v: V() };
     G.scene.add(s.g);
     shells.push(s);
   }
   const tank = v.kind == 'tank';
-  Object.assign(s, { on: true, by, tank, t: 0, from: v, real: G.mine(P(by)), puffT: 0 });
+  Object.assign(s, { on: true, by, tank, at, spot, t: 0, from: v, real: G.mine(P(by)), puffT: 0 });
   s.p.copy(p);
   s.v.copy(d.clampLength(0, 90));
   s.g.visible = true;
-  s.g.scale.setScalar(tank ? .42 : .5);
+  s.g.scale.setScalar(tank ? .42 : spot ? .34 : .5);
   if (tank) {
     v.kick = 1;
     v.leanV += 1.5;
@@ -1156,13 +1231,23 @@ function shoot(v, p, d, by) {
     G.fx?.muzzle?.(p.clone(), d.clone().normalize(), 3);
     for (let i = 0; i < 6; i++) G.fx?.puff?.({ p: p.clone(), v: d.clone().multiplyScalar(rr(.03, .16)).add(a3.set(rr(-3, 3), rr(-2, 3), rr(-3, 3))), s: rr(.4, .8), heat: i < 3 ? 1.5 : 0, life: rr(.25, .5), drag: 5, c: '#fff6e8', c2: '#9a8f86' });
     if (by == G.me) { G.fx?.shake?.(.35); G.input?.rumble?.(.9, 140); }
-  } else sound('gun_rocket', v, by);
+  } else if (!spot || !(shells.length & 1)) sound('gun_rocket', v, by);
+  if (spot) G.fx?.muzzle?.(p.clone(), d.clone().normalize(), 1.6);
 }
 function flyShells(dt) {
   for (const s of shells) {
     if (!s.on) continue;
     s.t += dt;
-    s.v.y -= SHELL_G * (G.grav ?? 1) * dt;
+    if (s.spot) {
+      // up first, then round to the one it was sent for
+      if (s.t > .32) {
+        a2.copy(s.at && (s.at.alive ?? !s.at.dead) ? s.at.p : s.spot);
+        if (s.at) a2.y += 1.2;
+        a2.sub(s.p).normalize();
+        a1.copy(s.v).normalize().lerp(a2, 1 - Math.exp(-(5 + s.t * 7) * dt)).normalize();
+        s.v.copy(a1).multiplyScalar(Math.min(52, s.v.length() + 60 * dt));
+      }
+    } else s.v.y -= SHELL_G * (G.grav ?? 1) * dt;
     const len = s.v.length() * dt;
     a1.copy(s.v).normalize();
     const w = W.ray(s.p, a1, len + .3), h = body(s.p, a1, w ? w.t : len + .3, P(s.by), s.from);
@@ -1174,10 +1259,12 @@ function flyShells(dt) {
     }
     s.g.position.copy(s.p);
     s.g.quaternion.setFromUnitVectors(Z, a1);
+    if (s.spot) G.fx?.puff?.({ p: s.p.clone(), v: zero.clone(), s: .32, heat: 1.8, c: '#ffb01f', c2: '#ff5a1f', life: .16 });
     if ((s.puffT -= dt) < 0) { s.puffT = .03; G.fx?.smoke?.({ p: s.p.clone(), v: zero.clone(), s: .28, life: .5, c: '#fff6e8', c2: '#c9b199', op: .8 }); }
   }
 }
 function boom(s, h) {
+  if (s.spot) return blast(s.from, P(s.by), s.p, 4, 38);
   const r = s.tank ? 5 : 4.2, dmg = s.tank ? 90 : 80, w = s.tank ? 'tank' : 'chopper';
   if (G.weapons?.explode) { G.weapons.explode(s.p, r, dmg, s.by, w, { direct: h?.pl?.id }); return; }
   for (const t of G.players.values()) {
@@ -1283,6 +1370,7 @@ function stride(v, dt, sp) {
     o.position.y = 2.7 + Math.max(0, Math.cos(a)) * .45 * amp;
   });
   m.body.position.y += Math.abs(Math.sin(walk)) * .25 * amp;
+  const roar = (v.roarT || 0) - now;
   if (amp > .4 && Math.floor(walk / PI) != Math.floor(was / PI)) {
     play('mechdrop_step', v.p, .8);
     dust(v, 3);
@@ -1291,12 +1379,27 @@ function stride(v, dt, sp) {
   }
   // one fist after the other, as long as the pilot holds the trigger
   const before = v.swing || 0;
-  v.swing = P(v.driver)?.firing ? before + dt / .7 : 0;
+  v.swing = P(v.driver)?.firing ? before + dt / .42 : 0;
   if (v.swing && (!before || Math.floor(before) != Math.floor(v.swing))) play('mechdrop_punch', v.p);
   m.arms.forEach((o, i) => {
-    const t = v.swing % 1, mineNow = v.swing && Math.floor(v.swing) % 2 == i;
-    o.rotation.x = mineNow ? (t < .45 ? -1.7 * Math.min(1, t * 5) : -1.7 * (1 - (t - .45) / .55)) : Math.sin(walk + i * PI) * .35 * amp;
+    const n = Math.floor(v.swing) % 4, t = v.swing % 1, mineNow = v.swing && (n == 3 || n % 2 == i);
+    // straight out and longer than it should be, then back with a wobble
+    const out = mineNow ? t < .3 ? t / .3 : Math.max(0, 1 - (t - .3) / .6) : 0;
+    o.rotation.x = mineNow ? -1.65 * Math.min(1, out * 1.6) : Math.sin(walk + i * PI) * .35 * amp;
+    o.rotation.z = 0;
+    o.scale.y = 1 + out * (n == 3 ? 1.1 : .85);
+    if (mineNow && n != 3) m.body.rotation.y += (i ? -1 : 1) * out * .45;
+    if (roar > 0) { o.rotation.x = -1.25 + Math.sin(now * 26 + i * PI) * .45; o.rotation.z = (i ? 1 : -1) * -.75; }
+    else if (!v.ground || v.dashT > 0) { o.rotation.x = mineNow ? o.rotation.x : .9; o.rotation.z = (i ? 1 : -1) * .5; }
   });
+  if (v.dashT > 0 || v.boosting && v.ground) m.body.rotation.x += .42;
+  // fire out of the back and the feet
+  if (v.boosting && dt) for (let i = 0; i < 4; i++) {
+    const s = i % 2 ? 1 : -1, back = i < 2;
+    a1.set(s * (back ? .9 : .95), back ? 4.4 : .5, back ? -1.7 : 0).applyQuaternion(m.g.quaternion).add(v.p);
+    ahead(v.yaw, a2);
+    G.fx?.puff?.({ p: a1.clone(), v: V(-a2.x * (back ? 12 : 2) + rr(-2, 2), back ? rr(-5, -1) : rr(-16, -9), -a2.z * (back ? 12 : 2) + rr(-2, 2)), s: rr(.5, .95), heat: 1.9, c: '#ffb01f', c2: '#ff5a1f', life: rr(.18, .34), drag: 2 });
+  }
 }
 // the rider moves with the seat on every client
 function ride(v) {

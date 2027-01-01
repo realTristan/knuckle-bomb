@@ -296,6 +296,7 @@ const HUD = `
   <span data-tip="look">${ARROWS.map(cap).join('')}<b>Look</b></span><span data-tip="fly">${cap('Space')}<b>Hold to fly</b></span><span data-tip="zoom"><b></b></span><span data-tip="fling">${cap('F')}<b>Fling</b></span><span data-tip="fire">${cap('lmb')}<b>Fire</b></span></div></div>
 <div class="h-bl box"><div>${ico('heart', 'hp')}${bar('hpb', 'white')}<b id="hpn"></b></div><div>${ico('jet', 'fuel')}${ico('bolt', 'boost')}${bar('fub', 'cyan')}<b></b></div></div>
 <div class="h-bm"></div>
+<div class="h-ab" hidden>${[['dash', 'slide', 'Dash', '<path d="M3 5l8 7-8 7M12 5l8 7-8 7"/>'], ['swarm', 'zoom', 'Missiles', '<path d="M12 2c3 3 4 6 4 10v3H8v-3c0-4 1-7 4-10zM8 12l-3 5h3M16 12l3 5h-3M12 18v4"/>']].map(a => `<div data-a="${a[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${a[3]}</svg><b>${a[2]}</b><i></i></div>`).join('')}</div>
 <div class="h-br box"><span id="wn"></span><div>${ico('car')}<b id="am"></b></div></div>
 <div id="tab" class="box" hidden><h2></h2><div class="thead"><span>Monke</span><span>Kills</span><span>Deaths</span><span>Bananas</span></div><ol></ol></div>`;
 
@@ -312,7 +313,7 @@ function build() {
   E.room = $('#roomtag'); E.roomT = $('#roomtag b');
   E.hintK = $('#hint kbd'); E.hintT = $('#hint b');
   E.dt = $('.dt'); E.dk = $('.dk'); E.dn = $('.dn'); E.ds = $('.ds');
-  E.nextin = $('.nextin'); E.hpBox = $('.h-bl'); E.br = $('.h-br');
+  E.nextin = $('.nextin'); E.hpBox = $('.h-bl'); E.br = $('.h-br'); E.ab = $('.h-ab');
   E.rows = [0, 1, 2, 3, 4].map(() => {
     const li = el('li'), r = el('b', 'rk'), n = el('span', 'nm'), c = el('span', 'cr'), s = el('b', 'sc');
     c.innerHTML = ico('crown');
@@ -873,7 +874,7 @@ async function copy() {
   let ok = false;
   try { await navigator.clipboard.writeText(code); ok = true; } catch {
     const t = el('textarea');
-    t.value = code; t.className = 'off';
+    t.value = code; t.className = 'hidden-copy';
     document.body.append(t); t.select();
     try { ok = document.execCommand('copy'); } catch {}
     t.remove();
@@ -1292,6 +1293,10 @@ function hudFrame(raw) {
   lastHp = hp;
   const car = me.alive && G.vehicles?.of?.(me.id) || null;
   B(E.fub, car ? car.fuel : me.fuel); C(hud, 'driving', car);
+  // what the mech has ready
+  const mech = car?.kind == 'mech';
+  H(E.ab, !mech);
+  if (mech) [1 - clamp((car.dashCd || 0) / 2.6, 0, 1), 1 - clamp((car.bombT || 0) / 5, 0, 1)].forEach((k, i) => { const e = E.ab.children[i]; e.style.setProperty('--k', k.toFixed(2)); C(e, 'on', k >= 1); });
   // weapons
   // in a car the ammo box shows what the car can still take
   const a = car ? Math.max(0, Math.ceil(car.hp)) : ammoOf(me);
@@ -1334,7 +1339,7 @@ const wasd = () => ['fwd', 'left', 'back', 'right'].map(KEY), up = () => [KEY('j
 const RIDE = {
   buggy: () => [[wasd(), 'Drive'], [up(), 'Boost'], [low(), 'Drift'], [trig(), 'Fire']],
   tank: () => [[wasd(), 'Drive'], [trig(), 'Fire']],
-  mech: () => [[wasd(), 'Walk'], [up(), 'Jump'], [trig(), 'Punch']],
+  mech: () => [[wasd(), 'Walk'], [up(), 'Jets'], [low(), 'Dash'], [trig(), 'Smash'], [[KEY('zoom')], 'Missiles']],
   boat: () => [[wasd(), 'Steer'], [up(), 'Boost'], [low(), 'Sharp turn'], [trig(), 'Fire']],
   chopper: () => [[wasd(), 'Fly'], [up(), 'Up'], [low(), 'Down'], [trig(), 'Fire'], [[KEY('zoom')], 'Bomb']],
 };

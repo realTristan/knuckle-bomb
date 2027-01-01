@@ -46,7 +46,7 @@ export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
     hurt(pl,dmg*k,by,w,d1,{knock:(pl.id===by?21:13)*(o.knock??1)*(.45+.55*k)});
   }
   if(dmg>0)for(const v of G.vehicles?.list||[]){
-    if(!v.p||v.hp<=0)continue;
+    if(!v.p||v.hp<=0||v===o.spare)continue;
     const g=Math.max(0,d2.copy(v.p).sub(c).length()-(v.r||1.4));
     if(g<r)hurtVehicle(v,dmg*(1-g/r*.65),by,w);
   }

@@ -14,10 +14,10 @@
 .m3-btns{display:flex;gap:10px}
 #hud .m3-btns:not([hidden]) .btn{pointer-events:auto}
 .m3-btns .btn{min-height:42px;padding:0 14px;font-size:14px;gap:8px}
-.m3-btns kbd{padding:3px 6px 4px;border-radius:6px;background:#0003;font:400 11px/1 var(--big)}
+.m3-btns kbd{min-width:26px;height:26px;padding:0 6px;border-radius:7px;font-size:13px;box-shadow:none}
 .touch .m3-btns kbd{display:none}
-.m3-btns .m3-off{filter:grayscale(.7) brightness(.8)}
-.m3-props small{font:400 12px/1 var(--big);color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
+.m3-btns .m3-off{background:var(--soft);color:#fff}
+.m3-props small{font:400 14px/1 var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
 /* hunters see nothing while the others hide */
 .m3-blind{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(circle,#3a2a66,#150c2e 75%);animation:m3-fade .25s}
 .m3-blind svg{width:min(220px,40vw);animation:m3-bob 1.2s ease-in-out infinite alternate}

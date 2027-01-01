@@ -30,7 +30,7 @@ Object.assign(BOOM,{bigboy:[8.1,1.8,4],airstrike:[4.1,8,10],meteor:[7.1,4,8],nuk
 // pack j: each lasts a while and does its harm many times over
 Object.assign(GUN,{orbital:[.2,520,1040],giant:[.2,600,1200],ghosttrain:[.2,340,680],tornado:[.2,420,840],mechdrop:[.2,160,320]});
 Object.assign(BOOM,{orbital:[7.1,14,34],giant:[9.1,6,14],ghosttrain:[8.6,9,24],tornado:[8.1,4,12],mechdrop:[5.1,.5,3]});
-CAR.mech=[220,400];
+CAR.mech=[420,760];BOOM.mech=[8.6,16,40];
 // room for weapon upgrades: harder hits, quicker swings and every tenth shot a blast, or a bigger one
 for(const k in GUN){
  if(WEAPONS[k]?.power)continue;

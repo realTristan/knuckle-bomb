@@ -36,7 +36,7 @@
 .hv-mark span,.hv-mark b,.hv-mark i{position:absolute;left:0;top:0}
 .hv-mark span{width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--panel);border:3px solid var(--team);display:grid;place-items:center;animation:hv-bob 1s ease-in-out infinite alternate}
 .hv-mark span svg{width:28px;height:28px}
-.hv-mark b{transform:translate(-50%,22px);font:400 12px/1 var(--big);color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;white-space:nowrap}
+.hv-mark b{transform:translate(-50%,22px);font:400 14px/1 var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;white-space:nowrap}
 .hv-mark i{width:0;height:0}
 .hv-mark i::after{content:'';position:absolute;left:23px;top:-8px;border:8px solid transparent;border-left:12px solid var(--team);filter:drop-shadow(0 0 2px #1c1230)}
 @keyframes hv-bob{to{translate:0 -4px}}
