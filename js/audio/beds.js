@@ -50,18 +50,17 @@ function flurry(out, at, n, seconds, d, cut, v) {
 
 // [loudness of the finished loop, recipe]
 const BEDS = {
-  rain: [.1, out => {
+  // Soft and low. Anything bright and close together here is heard as radio static
+  rain: [.075, out => {
     const gust = t => (.65 + .35 * swell(t, 2)) * (.8 + .4 * swell(t, 5, 1));
-    // on the ground: a great many, most of them faint and a few close by
-    often(2300, t => tick(out, t, rr(.003, .009), rr(1200, 5500), (.12 + Math.random() ** 4 * 1.3) * gust(t), rr(.05, .95)));
-    // pats on roofs and leaves
-    often(320, t => { const f = rr(230, 620); note(out, t, rr(.012, .03), f, f * .7, rr(.06, .24) * gust(t), rr(.1, .9), .001); });
-    // plinks into puddles, rising
-    often(150, t => { const f = rr(850, 2100); note(out, t, rr(.018, .05), f, f * rr(1.3, 1.9), (.03 + Math.random() ** 2 * .17) * gust(t), rr(.1, .9)); });
-    // and on tin
-    often(55, t => { const f = rr(1700, 3200), side = rr(0, 1), v = rr(.02, .09) * gust(t); note(out, t, .06, f, f, v, side, .001); note(out, t, .03, f * 2.76, f * 2.76, v * .6, side, .001); });
-    // far below them all, a dark rumble
-    band(out, 'lowpass', .7, () => 120, t => .55 + .35 * swell(t, 1));
+    // the whole shower, far off and dull, a little different in each ear
+    for (const side of [.12, .88]) band(out, 'lowpass', .5, t => 430 + 170 * swell(t, 2, side), t => .5 * gust(t), side);
+    // round drops on leaves and roofs: each has a pitch and falls a little
+    often(620, t => { const f = rr(260, 820); note(out, t, rr(.02, .05), f, f * .6, (.04 + Math.random() ** 3 * .3) * gust(t), rr(.08, .92), .003); });
+    // drips into puddles close by, rising
+    often(130, t => { const f = rr(650, 1500); note(out, t, rr(.03, .075), f, f * rr(1.3, 1.8), (.05 + Math.random() ** 2 * .24) * gust(t), rr(.08, .92), .003); });
+    // now and then a dull pat on the ground
+    often(170, t => tick(out, t, rr(.012, .025), rr(450, 1200), (.2 + Math.random() ** 3) * gust(t), rr(.05, .95)));
   }],
   // fog: a few narrow whistles that come and go, buffeting, and leaves when it picks up
   wind: [.08, out => {

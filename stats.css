@@ -38,3 +38,6 @@
 @media(max-height:520px){.opts button{min-height:40px}}
 @media(max-height:520px) and (orientation:landscape){.pause .pcols{gap:24px}}
 @media(max-height:520px){#menu .mode{min-height:40px}}.gl-season button:has(.pic) .pic{height:38px}
+/* a patterned name is see-through letters over its pattern: a stroke would eat into them, so big ones get their outline from outside */
+.nick{-webkit-text-stroke:0!important}
+:is(.rp-card b,.hn,.mo-po-who,.wintitle,#banner b,.tm-head b).nick{padding:.08em;margin:-.08em;filter:drop-shadow(.06em 0 0 var(--ink)) drop-shadow(-.06em 0 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 -.06em 0 var(--ink))}
