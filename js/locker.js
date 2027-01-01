@@ -6,9 +6,10 @@ import { meshesOf } from './skins/ammo.js';
 import { flier } from './weapons/shots.js';
 import { makeStage } from './locker.fire.js';
 import { MORE } from './guns/index.js';
-import { owns, owned, find, streaks } from './road.js';
+import { owns, owned, find, streaks, wallet } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
 import { badge } from './career.js';
+import * as ups from './upgrades.js';
 import { POWERS } from './powers.js';
 import { STYLES, TITLES, NAMEBOX, ownsTitle, titleOf, paint as paintName } from './names.js';
 
@@ -641,12 +642,13 @@ function dom() {
   const bar = root.querySelector('#bar');
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
-    <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
-    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
+    <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn white" id="lkup" data-snd="open">Upgrade</button><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
+    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkups" hidden></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
   if (bar) root.prepend(bar);
   stageEl = root.querySelector('#lkstage');
   els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), naming: root.querySelector('#lkparts'), parts: root.querySelector('.parts'), cards: root.querySelector('#lkcards'),
-    name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire') };
+    name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire'), ups: root.querySelector('#lkups'), up: root.querySelector('#lkup') };
+  els.up.onclick = () => showUps(true);
   for (const [k, n] of TABS) {
     const b = el('button', 'tab', n);
     b.setAttribute('role', 'tab'); b.dataset.tab = k;
@@ -683,7 +685,7 @@ function dom() {
 }
 function openTab(k) {
   if (k != tab) stage.clear();
-  tab = k;
+  tab = k; upping = false;
   const d = G.save.data;
   Object.assign(look, { char: d.char, fit: d.fit });
   hold(d.load[slot]);
@@ -699,7 +701,7 @@ function openTab(k) {
   shots.clear();
   cards = list.map(([i, name, key, id, head]) => {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
-    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && (find(id)?.price || 0).toLocaleString('en-US');
+    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && (find(id)?.cost || 0).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
     b.append(shots.pic(key), label(name));
     const s = el('span', 'cstat');
@@ -835,6 +837,63 @@ function tryOn(i) {
   look.skin = i;
   dress('gun'); refresh();
 }
+// ---------- upgrades of the weapon on show ----------
+let upping = false;
+const UPI = {
+  clip: '<path d="M7 21V9l2-5 2 5v12zM14 21V9l2-5 2 5v12z"/>',
+  hands: '<path d="M20 12a8 8 0 1 1-3-6.200M20 3v5h-5"/>',
+  quick: '<path d="M4 6l6 6-6 6M13 6l6 6-6 6"/>',
+  feet: '<path d="M7 4v9l11 3.500a3 3 0 0 1 2 3V21H5V4zM1 8h2M1 13h2"/>',
+  aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  knock: '<path d="M3 12h13M11 6l6 6-6 6M21 4v16"/>',
+  hit: '<path d="M12 3l2.500 6 6.500.500-5 4.300 1.600 6.400L12 16.700 6.400 20.200 8 13.800 3 9.500 9.500 9z"/>',
+  over: '<path d="M13 2 5 13h6l-1 9 8-12h-6z"/>',
+};
+const many = n => n.toLocaleString('en-US');
+function showUps(on) {
+  if (on && upping) return;
+  upping = on;
+  refresh();
+  (on ? els.ups.querySelector('.buy') : els.up).focus({ preventScroll: true });
+}
+function drawUps() {
+  const at = ups.level(gunKey), why = ups.stop(gunKey), head = el('div', 'uph'), back = el('button', 'btn white', 'Weapons'), rows = el('div', 'rows'), b = el('button', 'btn yel big buy');
+  back.dataset.snd = 'back';
+  back.onclick = () => showUps(false);
+  head.append(el('h3', '', WEAPONS[gunKey].n), back);
+  rows.append(...ups.list(gunKey).map(([k, name, text], i) => {
+    const row = el('div', 'up' + (i < at ? ' got' : i == at ? ' now' : ' no')), c = el('span', 'c'), words = el('div');
+    row.innerHTML = `<i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UPI[k]}</svg></i>`;
+    words.append(el('b', '', name), el('small', '', text));
+    if (i < at) c.innerHTML = TICK;
+    else if (!ups.RANKED(i)) { c.innerHTML = badge(ups.RANK[i]); c.append(el('span', '', ups.rankName(i))); }
+    else { c.innerHTML = BANANA; c.append(many(ups.COST[i])); }
+    row.append(words, c);
+    return row;
+  }));
+  b.disabled = !!why;
+  b.dataset.snd = 'none';
+  if (why == 'done') { b.innerHTML = TICK; b.append('Fully upgraded'); }
+  else if (why == 'rank') b.append('Reach ' + ups.rankName(at));
+  else {
+    b.append('Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(ups.COST[at]));
+  }
+  b.onclick = () => {
+    if (!ups.buy(gunKey)) return;
+    play('levelup', { own: 1 });
+    N.ayv += 9; puff(tmp.copy(N.p), 8, .5);
+    refresh();
+    if (!calm) els.ups.querySelectorAll('.up')[at].animate([{ transform: 'scale(1.05)' }, { transform: 'none' }], 260);
+    els.ups.querySelector('.buy').focus({ preventScroll: true });
+  };
+  const left = why == 'poor' && ups.COST[at] - wallet();
+  els.ups.replaceChildren(head, rows, ...left ? [el('p', 'more', `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}`)] : [], b);
+  // the one to buy is in view
+  const now = rows.children[Math.min(at, ups.STEPS - 1)];
+  rows.scrollTop = now.offsetTop - rows.offsetTop - (rows.clientHeight - now.offsetHeight) / 2;
+  return at;
+}
+const pips = n => { const p = el('span', 'pips'); p.setAttribute('role', 'img'); p.setAttribute('aria-label', `Level ${n} of ${ups.STEPS}`); for (let i = 0; i < ups.STEPS; i++) p.append(el('i', i < n ? 'y' : '')); return p; };
 function choose(c) {
   const d = G.save.data, i = c._i;
   if (tab == 'skin') { look.skin = i; d.skins[gunKey] = i; }
@@ -867,7 +926,10 @@ function wear(guns) {
 }
 function refresh() {
   const d = G.save.data;
-  els.slots.hidden = tab != 'gun';
+  if (tab != 'gun') upping = false;
+  els.slots.hidden = tab != 'gun' || upping;
+  els.ups.hidden = !upping; els.cards.hidden = upping; els.up.hidden = tab != 'gun' || upping;
+  root.classList.toggle('upping', upping);
   els.naming.hidden = tab != 'tag';
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
   if (tab == 'tag') return showName();
@@ -892,6 +954,7 @@ function refresh() {
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
   if (every) every.firstChild.disabled = !owns('skin', look.skin) || GUNS.every(k => skinOf(d, k) == look.skin);
   els.name.append(c ? c.querySelector('.cname').textContent : '');
+  if (tab == 'gun') { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }
   if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
 }
 

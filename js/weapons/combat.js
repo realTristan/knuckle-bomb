@@ -1,6 +1,7 @@
 // damage, explosions and status effects
 import{G,V,arr,rr,clamp,skinOf}from'../core.js';
 import{MORE}from'../guns/index.js';
+import{hitOf,knockOf,spark as sparkUp,HURT}from'../upgrades.js';
 import{kit}from'../guns/kit.js';
 import{dye,ammoOf}from'../skins/ammo.js';
 import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
@@ -17,11 +18,16 @@ export function shove(p,v){
 export function hurt(pl,dmg,by,w,dir,o={}){
   if(!pl.alive||dmg<=0||riding(pl))return;
   const self=pl.id===by;
+  const boost=self?1:hitOf(by,w),hot=!self&&sparkUp(by,w);dmg*=boost;
   if(self)dmg*=.4;
   else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
   else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'||MORE[w]?.quick?12:35;
-  plainly(()=>G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0}));
+  plainly(()=>G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:(o.knock||0)*(self?1:knockOf(by,w))}));
+  // overdrive goes off where the shot landed, once the shot is done
+  if(hot)bombs.push({p:centre(pl,V()),w,t:G.time});
 }
+const bombs=[];
+export function goBombs(){for(const b of bombs.splice(0))if(Math.abs(G.time-b.t)<1)explode(b.p,HURT.r,HURT.base,G.me,b.w,{knock:.5,safe:true})}
 export const hurtVehicle=(v,dmg,by,w)=>plainly(()=>G.vehicles?.hurt?.(v,dmg,{by,w}));
 // what others do when they are hit, splat or break is not in the colours of the gun
 export function plainly(f){const was=dye(0);try{return f()}finally{dye(was)}}
@@ -30,8 +36,9 @@ export function plainly(f){const was=dye(0);try{return f()}finally{dye(was)}}
 export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
   if(by&&by.id)by=by.id;
   const c=p.clone();
+  if(dmg>0&&sparkUp(by,w,true)){r*=1.35;dmg*=1.35}
   if(dmg>0)for(const pl of G.targets()){
-    if(!pl.alive)continue;
+    if(!pl.alive||o.safe&&pl.id===by)continue;
     const g=pl.id===o.direct?0:gap(c,pl);if(g>r)continue;
     const k=1-g/r*.65;
     centre(pl,d1).sub(c);

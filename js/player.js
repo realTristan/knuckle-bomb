@@ -3,9 +3,11 @@
 // (stride grows by PI per footstep, the foot lands at every multiple of PI).
 import { V, clamp, lerp, arr, rr } from './core.js';
 import { aim, firing, reset as resetAim } from './aim.js';
-import { run as boost, spring } from './powerups.js';
+import { run, spring } from './powerups.js';
+import { feetOf } from './upgrades.js';
 import { FLOAT, LEAP, splash, surface, swim, wet } from './world/water.js';
 
+const boost = p => run(p) * feetOf(p);
 const STEP = 1 / 120;
 export const T = {
   run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32,

@@ -1,5 +1,5 @@
 // The reward road: one list of everything that opens, and one currency, bananas.
-// G.save.data.bananas is all you ever earned. It is never spent: whatever it reaches on the road is yours.
+// G.save.data.bananas is all you ever earned. wallet() is what is left of it after what you opened here and your weapon upgrades.
 // G.save.data.own keeps what you have, so a longer or changed road never takes anything back.
 //
 // New guns, skins, outfits, power ups and streak items join by themselves. Each has a rank, 1 (soon) to 100 (a proud goal).
@@ -9,6 +9,8 @@ import { POWERS } from './powers.js';
 import { tierOf } from './ranks.js';
 import { STYLES } from './names.js';
 const { G, WEAPONS, GUNS, SKINS, FITS } = CORE;
+// what the five upgrades of a weapon cost, see upgrades.js
+export const UPS = [100, 250, 600, 1500, 4000];
 
 export const KINDS = ['gun', 'skin', 'avatar', 'tag', 'power', 'streak'];
 // everybody has these from the first minute
@@ -64,7 +66,8 @@ export function items() {
   if (road.at(-1).kind == 'gun') road.push(...road.splice(road.findLastIndex((x, i) => x.kind != 'gun' && road[i - 1]?.kind != road[i + 1]?.kind), 1));
   road.push({ id: LAST_ID, kind: 'gun', key: LAST_KEY, name: WEAPONS[LAST_KEY].n });
   const p = prices(road.length);
-  road.forEach((x, i) => { x.price = p[i]; });
+  // price: all of the road up to here. cost: this step alone, which is what you pay
+  road.forEach((x, i) => { x.price = p[i]; x.cost = p[i] - (p[i - 1] || 0); });
   return road;
 }
 export const find = id => items().find(x => x.id == id);
@@ -81,20 +84,33 @@ export const owned = (kind, all) => (kind == 'power' ? Object.keys(POWERS) : Obj
 // the streak items the banana meter may hand you: yours, less those switched off in the locker
 export const streaks = all => { const l = owned('streak', all), on = l.filter(k => !G.save.data.streaksOff?.includes(k)); return on.length ? on : l; };
 export const next = () => G.save.data.all ? null : items().find(x => !owns(x.kind, x.key)) || null;
-// how far along the way from the last thing to the next one
-export const progress = x => Math.min(1, G.save.data.bananas / x.price);
 
 const MOST = 1e7;
 export const count = v => typeof v == 'number' && v > 0 ? Math.min(MOST, Math.floor(v)) : 0;
 export function earn(n) { const d = G.save.data; d.bananas = count(d.bananas + n); }
-// hands over what the bananas reached. fresh waits until a screen has shown it
-export const fresh = [];
-export function settle() {
-  const d = G.save.data, got = items().filter(x => x.price <= d.bananas && !d.own.includes(x.id));
-  d.own.push(...got.map(x => x.id));
-  if (!d.all) fresh.push(...got);
-  return got;
+// What is left to spend. Nothing keeps count of it: it is all you ever earned, less what the things you have did cost,
+// so a save and a second tab can never disagree about it
+export function wallet(d = G.save.data) {
+  let n = d.bananas;
+  for (const x of items()) if (d.own.includes(x.id)) n -= x.cost;
+  for (const k in d.ups) for (let i = Math.min(d.ups[k], UPS.length); i--;) n -= UPS[i];
+  return Math.max(0, n);
 }
+// what stands between you and x: everything before it has to be opened first
+export const need = x => { let n = 0; for (const q of items()) { if (!owns(q.kind, q.key)) n += q.cost; if (q == x) break; } return n; };
+export const progress = (x, have = wallet()) => Math.min(1, have / need(x));
+// fresh waits until a screen has shown it
+export const fresh = [];
+// opens the next thing, if you can pay for it
+export function unlock() {
+  const x = next();
+  if (!x || wallet() < x.cost) return null;
+  G.save.data.own.push(x.id);
+  fresh.push(x);
+  buy();
+  return x;
+}
+export function buy() { G.save.write(); G.local('purse'); }
 // any save in, a good one out. A key this page does not know stays: another version of the game may
 export function clean(d) {
   const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|power|streak):\w{1,24}$/.test(k)).slice(0, 600);

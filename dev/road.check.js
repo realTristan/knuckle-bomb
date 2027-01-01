@@ -8,7 +8,7 @@ const ok = (name, pass, note = '') => { if (!pass) bad++; console.log((pass ? 'p
 const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
 
 (async () => {
-  const { G } = await import(ROOT + 'js/core.js'), R = await import(ROOT + 'js/road.js');
+  const CORE = await import(ROOT + 'js/core.js'), { G } = CORE, R = await import(ROOT + 'js/road.js');
   const fresh = (d = {}) => { G.save.data = { ...structuredClone(d), ...R.clean(d) }; R.fresh.length = 0; return G.save.data; };
   const l = R.items(), n = l.length, last = l.at(-1);
 
@@ -26,16 +26,17 @@ const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
   ok('one kind alone still works', R.mix([some('gun', 4), []]).length == 4 && R.mix([some('gun', 9), some('skin', 2)]).length == 11);
 
   // ---------- what is yours ----------
+  const all = () => { while (R.unlock()); };
   let d = fresh();
   ok('a new player has four guns and one of the rest', R.owned('gun').length == 4 && R.owned('power').length == 1 && R.owned('streak').length == 1 && R.owns('skin', 0) && R.owns('avatar', 0) && !R.owns('skin', 1));
   ok('the first thing is next', R.next() == l[0]);
-  R.earn(l[0].price - 1); ok('one banana short opens nothing', !R.settle().length);
-  R.earn(1); ok('then it opens, once', R.settle()[0] == l[0] && R.owns(l[0].kind, l[0].key) && !R.settle().length && R.fresh.length == 1);
-  for (const k of R.KINDS) { const x = l.find(x => x.kind == k); if (!x) continue; d = fresh({ bananas: x.price }); R.settle(); ok(`a ${k} opens: ${x.name}`, R.owns(k, x.key) && R.next().price > x.price); }
-  d = fresh({ bananas: last.price }); R.settle(); ok('the end of the road', !R.next() && l.every(x => R.owns(x.kind, x.key)));
+  R.earn(l[0].price - 1); ok('one banana short opens nothing', !R.unlock() && !R.owns(l[0].kind, l[0].key));
+  R.earn(1); ok('then you can open it, once', R.unlock() == l[0] && R.owns(l[0].kind, l[0].key) && !R.unlock() && R.fresh.length == 1 && R.wallet() == 0);
+  for (const k of R.KINDS) { const x = l.find(x => x.kind == k); if (!x) continue; d = fresh({ bananas: x.price }); all(); ok(`a ${k} opens: ${x.name}`, R.owns(k, x.key) && R.next().price > x.price); }
+  d = fresh({ bananas: last.price + 7 }); all(); ok('the whole road costs its last price', R.wallet() == 7, R.wallet()); ok('the end of the road', !R.next() && l.every(x => R.owns(x.kind, x.key)));
   d = fresh(); d.all = true; ok('the secret code opens everything', !R.next() && l.every(x => R.owns(x.kind, x.key)));
   // the road got longer or changed: what you have stays, whatever it costs now
-  d = fresh({ bananas: 0, own: [last.id, 'gun:fromlater'] }); R.settle(); ok('nothing is ever taken away', R.owns(last.kind, last.key) && d.own.includes('gun:fromlater') && R.next() == l[0]);
+  d = fresh({ bananas: 0, own: [last.id, 'gun:fromlater'] }); all(); ok('nothing is ever taken away', R.wallet() == 0 && R.owns(last.kind, last.key) && d.own.includes('gun:fromlater') && R.next() == l[0]);
   for (const s of [{ bananas: 'x', own: 5 }, { bananas: -4, own: [null, {}, 'gun:<b>', 'skin:1', 7] }, { bananas: 1e300 }, { bananas: NaN, own: {} }, { bananas: [], own: 'gun:rpg' }]) {
     const c = R.clean(s);
     ok('broken save ' + JSON.stringify(s), Number.isInteger(c.bananas) && c.bananas >= 0 && c.bananas <= 1e7 && c.own.every(k => typeof k == 'string' && !k.includes('<')) && R.START.every(k => c.own.includes(k)), c);
@@ -45,10 +46,24 @@ const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
   const K = await import(ROOT + 'js/ranks.js');
   ok('seven rank skins, one for each rank from Bronze up', Object.keys(K.SKINS).join() == '1,2,3,4,5,6,7', K.SKINS);
   ok('none of them is on the road', !l.some(x => x.kind == 'skin' && K.tierOf(x.key)));
-  d = fresh({ bananas: last.price, own: ['skin:' + K.SKINS[3]] }); R.settle();
+  d = fresh({ bananas: last.price, own: ['skin:' + K.SKINS[3]] }); all();
   ok('bananas never give a rank skin', Object.values(K.SKINS).every(i => !R.owns('skin', i)));
   d.rank = { best: 3 }; ok('a rank reached gives its skin and those below', [1, 2, 3].every(t => R.owns('skin', K.SKINS[t])) && !R.owns('skin', K.SKINS[4]));
   d.all = true; ok('the secret code does not give the others', !R.owns('skin', K.SKINS[7]));
+
+  // ---------- weapon upgrades ----------
+  const U = await import(ROOT + 'js/upgrades.js');
+  G.weapons = { defs: (await import(ROOT + 'js/weapons.js')).DEFS };
+  ok('five for every gun, each different', CORE.GUNS.every(k => U.list(k).length == 5 && new Set(U.list(k).map(x => x[0])).size == 5));
+  d = fresh({ bananas: 1000, ups: {} });
+  ok('bought in order, with what is left', U.buy('rpg') && U.buy('rpg') && U.buy('rpg') && R.wallet() == 50 && !U.buy('rpg') && U.level('rpg') == 3);
+  ok('and the road sees it', !!R.unlock() && R.wallet() == 50 - l[0].cost);
+  d.bananas = 9000; ok('the fourth needs Gold', U.stop('rpg') == 'rank'); d.rank = { best: 3 }; ok('and then works', U.buy('rpg') && U.stop('rpg') == 'rank');
+  d.rank.best = 5; ok('the last needs Diamond', U.buy('rpg') && U.stop('rpg') == 'done' && !U.buy('rpg'));
+  G.me = 'me'; const me = { id: 'me', w: 'minigun' }, you = { id: 'you', w: 'minigun' }; d.ups.minigun = 3;
+  ok('they change my gun and nobody else\'s', U.clipOf(me) == 113 && U.clipOf(you) == 90 && U.relOf(me) < U.relOf(you) && U.aimOf(me) == .7 && U.hitOf('me', 'minigun') == 1);
+  G.net = { ups: false }; ok('a lobby can switch them off', U.clipOf(me) == 90 && U.aimOf(me) == 1); G.net = null;
+  ok('broken upgrades', JSON.stringify(U.clean({ rpg: 99, minigun: 'x', nope: 3, sniper: -1, bees: 2 })) == '{"rpg":5,"bees":2}');
 
   // ---------- how long it takes ----------
   // bananas of one match: collected + finish 10 + place 40, 25, 15. About five minutes each, so twelve an hour

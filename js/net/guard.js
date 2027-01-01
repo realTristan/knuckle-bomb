@@ -1,5 +1,5 @@
 // Limits what one connected stranger can do: how much they send, for whom, and how far fetched it may be.
-import{G}from'../core.js';
+import{G,WEAPONS}from'../core.js';
 import{HOST_ONLY,ACTOR}from'./schema.js';
 import{MORE}from'../guns/index.js';
 const now=()=>performance.now()/1000;
@@ -27,11 +27,16 @@ for(const k in MORE){
 // used once or slow to load, and a streak item does its harm in many blasts: shots and harm a second, blasts
 Object.assign(GUN,{bigboy:[.2,350,700],airstrike:[.2,330,660],meteor:[.2,400,800],nukelauncher:[.3,226,452]});
 Object.assign(BOOM,{bigboy:[8.1,1.8,4],airstrike:[4.1,8,10],meteor:[7.1,4,8],nukelauncher:[7.1,.3,3]});
+// room for weapon upgrades: harder hits, quicker swings and every tenth shot a blast, or a bigger one
+for(const k in GUN){
+ if(WEAPONS[k]?.power)continue;
+ const g=GUN[k],b=BOOM[k];g[0]*=1.18;g[1]*=1.4;g[2]*=1.4;
+ if(b)b[0]*=1.36;else BOOM[k]=[2.7,Math.max(.5,g[0]*.2),3]}
 // for the tests: shots a second and harm a shot that an honest player can have
 export const fair=k=>GUN[k];
 // guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
-const BATCH={minigun:[17,14,72],flame:[0,0,40]};
-for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most];
+const BATCH={minigun:[17,14,100],flame:[0,0,56]};
+for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most*1.4];
 // Horror: how often somebody can flash, drop a peel, lunge, say boo and break a wall
 const USE={bat:[1,2],peel:[1.5,2],lunge:[.25,2],boo:[.12,2],smash:[4,6]};
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport

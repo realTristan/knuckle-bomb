@@ -646,6 +646,20 @@ function blood(d, k) {
   for (let i = k > 1 ? 4 : 1; i--;) fx.splat(A.set(p.p.x + x * .25 + rr(-1, 1) * k, p.p.y + .4, p.p.z + z * .25 + rr(-1, 1) * k), pick(RED), i || k < 2 ? .6 + k * .9 : 3.4);
 }
 
+function gore(d, k) {
+  const z = G.zombies?.get(d.id), p = G.players.get(d.by), at = z?.p || d.p && A2.fromArray(d.p);
+  if (!G.save.data.set.blood || !at || !p || k < 2 && now - (bled.get(d.by) || -9) < .12) return;
+  bled.set(d.by, now);
+  const far = Math.hypot(at.x - p.p.x, at.z - p.p.z);
+  if (far < 6) smear(d.by, k > 1 ? .22 : .06 + k * .16);
+  if (k > 1) return;                                     // the splash is its own, see zombies/look.js
+  const x = at.x, y = at.y + 1.3, w = at.z;
+  for (let i = some(2 + k * 5, budget(A2.set(x, y, w))); i--;) {
+    const q = soft.add(x, y, w, rr(-4, 4), rr(2, 6), rr(-4, 4), rr(.1, .18), rr(.4, .75), pick(RED), RED[2]);
+    q.g = 24; q.op = 1; q.fl = floorAt(x, w, y) + .08;
+  }
+}
+
 // ---------- effects
 const fx = {
   q: 1, lockQ: null, spread: 0, CAP, scope,
@@ -1331,6 +1345,9 @@ export function init() {
   G.on('screen', () => { dirty = true; });
   G.on('hurt', d => { if (d.dmg > 0) blood(d, clamp(d.dmg / 45, .15, 1)); });
   G.on('die', d => blood(d, 2));
+  // zombies have some too. They come back by the dozen, so a little less sticks each time
+  G.on('zhurt', d => gore(d, clamp(d.dmg / 45, .15, 1)));
+  G.on('zdie', d => gore(d, 2));
   G.on('spawn', d => stained.delete(d.id));
   G.scene.onBeforeRender = (_, __, cam) => showBlood(cam);
   G.scene.onAfterRender = () => { GORE.n.value = 0; };

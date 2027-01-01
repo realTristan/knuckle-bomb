@@ -1,6 +1,7 @@
 // Keyboard, mouse, gamepad and touch. Fills G.input once per frame.
 // lookX and lookY are radians for this frame, already scaled by the settings. + = right, + = up.
 import { clamp } from './core.js';
+import { clipOf } from './upgrades.js';
 
 const BASE = .0022; // radians per pixel at sensitivity 1
 const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
@@ -349,7 +350,7 @@ function touchLook() {
   const near = ride || !!p?.alive && !!G.vehicles?.list?.some(v => !v.driver && !v.dead
     && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 4.6 && Math.abs(v.p.y - p.p.y) < 4);
   const D = G.weapons?.defs?.[p?.w], rel = p ? G.weapons?.reloading?.(p) ?? -1 : -1;
-  const left = ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? D.clip) / D.clip : 1;
+  const left = ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
   const k = left.toFixed(2);
   if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
   show('use', near);

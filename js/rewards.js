@@ -50,7 +50,8 @@ function art(x, w = 232, big) {
 }
 const tagOf = x => { const t = svg('span', icon(x.kind), 'kind'); t.style.color = KIND[x.kind][1]; t.append(KIND[x.kind][0]); return t; };
 const bar = k => { const b = el('span', 'bar'), f = el('i'); f.style.transform = `translateX(${(k - 1) * 100}%)`; b.append(f); return b; };
-const short = x => `${num(Math.min(G.save.data.bananas, x.price))} / ${num(x.price)}`;
+const short = (x, have = R.wallet()) => `${num(Math.min(have, R.need(x)))} / ${num(R.need(x))}`;
+const ready = (x, have = R.wallet()) => have >= R.need(x);
 
 // ---------- wearing and using ----------
 // power ups and streak items come to you in the match, there is nothing to put on
@@ -93,7 +94,7 @@ function build() {
     b.dataset.id = x.id; b.dataset.snd = 'press';
     b.onclick = () => select(x);
     b.onfocus = () => { if (b.matches(':focus-visible')) select(x); };
-    li.append(b, el('b', 'cost', num(x.price)));
+    li.append(b, el('b', 'cost', num(x.cost)));
     return { x, li, b, mark, box };
   });
   E.rail.querySelector('ol').append(...cards.map(c => c.li));
@@ -140,18 +141,18 @@ function centre(c, smooth) {
 function fill() {
   const n = R.next(), i = cards.findIndex(c => c.x == n), mid = c => c.li.offsetLeft + c.li.offsetWidth / 2;
   if (!n) { E.got.style.width = '100%'; return; }
-  const a = i ? mid(cards[i - 1]) : 0, was = i ? cards[i - 1].x.price : 0, k = (G.save.data.bananas - was) / (n.price - was);
+  const a = i ? mid(cards[i - 1]) : 0, k = R.progress(n);
   E.got.style.width = a + (mid(cards[i]) - a) * Math.max(0, Math.min(1, k)) + 'px';
 }
 export function road() {
   if (!cards.length) build();
   const n = R.next();
-  E.purse.textContent = num(G.save.data.bananas);
+  E.purse.textContent = num(R.wallet());
   for (const c of cards) {
     const yours = R.owns(c.x.kind, c.x.key);
     c.li.className = yours ? 'yours' : c.x == n ? 'soon' : 'locked';
     c.mark.innerHTML = yours ? DONE : c.x == n ? '' : LOCK;
-    c.b.setAttribute('aria-label', `${KIND[c.x.kind][0]} ${c.x.name}, ${yours ? 'yours' : num(c.x.price) + ' bananas'}`);
+    c.b.setAttribute('aria-label', `${KIND[c.x.kind][0]} ${c.x.name}, ${yours ? 'yours' : num(c.x.cost) + ' bananas'}`);
     if (c.key) draw(c); else seen.observe(c.b);
   }
   const c = cards.find(c => c.x.id == target) || cards.find(c => c.x == n) || cards.at(-1);
@@ -173,12 +174,18 @@ function select(x) {
       b.onclick = () => { use(x); say(); if (!calm) pop(p); };
       say(); row.append(b);
     } else row.append(svg('span', TICK + 'Unlocked', 'have'));
-    row.append(svg('span', BANANA + num(x.price), 'price'));
+    row.append(svg('span', BANANA + num(x.cost), 'price'));
     info.append(row);
+  } else if (x == R.next() && ready(x)) {
+    const b = el('button', 'btn yel big buy');
+    b.append('Unlock', svg('span', BANANA, 'bn'), num(x.cost));
+    b.dataset.snd = 'start';
+    b.onclick = () => { if (R.unlock()) G.setScreen('unlocked'); };
+    info.append(b);
   } else {
-    const row = el('div', 'far'), left = x.price - G.save.data.bananas;
+    const row = el('div', 'far'), left = R.need(x) - R.wallet();
     row.append(bar(R.progress(x)), el('b', '', short(x)));
-    info.append(row, svg('p', `${num(left)} more ${left == 1 ? 'banana' : 'bananas'}`));
+    info.append(row, el('p', '', left > 0 ? `${num(left)} more ${left == 1 ? 'banana' : 'bananas'}` : `Unlock ${R.next().name} first`));
   }
   const pictures = el('div', 'show');
   pictures.append(p);
@@ -212,7 +219,7 @@ export function show() {
   const n = R.next();
   if (n) {
     const strip = el('div', 'strip'), t = el('div', 'st'), line = el('div', 'sl2'), take = after == 'results' && G.rules?.results?.take?.total;
-    line.append(el('span', '', 'Next: ' + n.name), el('span', '', short(n)));
+    line.append(el('span', '', 'Next: ' + n.name), el('span', '', words(n)));
     t.append(line, bar(R.progress(n)));
     strip.append(art(n), t);
     if (take) strip.append(svg('b', BANANA + '+' + num(take), 'plus'));
@@ -230,19 +237,20 @@ export function on() {
 }
 export function leaving(s, cur) {
   if (s == 'road' && ['home', 'pause', 'results', 'locker'].includes(cur)) from = cur;
-  if (s == 'unlocked' && cur != 'unlocked') after = cur == 'results' ? cur : 'home';
+  if (s == 'unlocked' && cur != 'unlocked') after = cur == 'results' || cur == 'road' ? cur : 'home';
   // a match began in the middle of it: the rest waits for the next quiet moment
   if (cur == 'unlocked' && s != cur) R.fresh.unshift(...queue.splice(0));
   wait = 0;
 }
 
 // ---------- what you take home ----------
+const words = (x, have = R.wallet()) => ready(x, have) ? 'Ready' : short(x, have);
 // [picture, words] of the next thing on the road, for the home page and the results
-export function nextUp(label, x = R.next(), have = G.save.data.bananas) {
+export function nextUp(label, x = R.next(), have = R.wallet()) {
   if (!x) return null;
   const t = el('span', 'nt'), c = svg('span', BANANA, 'nc');
-  c.append(`${num(Math.min(have, x.price))} / ${num(x.price)}`);
-  t.append(...label ? [el('small', '', label)] : [], el('b', '', x.name), bar(Math.min(1, have / x.price)), c);
+  c.append(words(x, have));
+  t.append(...label ? [el('small', '', label)] : [], el('b', '', x.name), bar(R.progress(x, have)), c);
   return [art(x), t];
 }
 let tally = null;
@@ -255,22 +263,28 @@ export function takeHome(mine, news) {
   const sum = svg('div', BANANA, 'sum'), b = el('b'), list = t.parts.length ? [['Collected', t.got], ...t.parts] : [];
   sum.append(b);
   mine.append(sum, ...list.map(([n, v]) => { const d = el('div'); d.append(el('b', '', '+' + num(v)), el('span', '', n)); return d; }));
-  tally = { t, b, news, k: t.told || calm ? 1 : 0, shown: -1, heard: 0, x: null, todo: R.items().filter(x => !R.owns(x.kind, x.key) || R.fresh.includes(x)) };
+  tally = { t, b, news, k: t.told || calm ? 1 : 0, shown: -1, heard: 0, x: R.next(), spent: G.save.data.bananas - R.wallet() };
+  news.replaceChildren(...nextUp('', tally.x, t.from - tally.spent) || []);
   t.told = true;
   count(0);
 }
 function count(raw) {
   const q = tally;
   q.k = Math.min(1, q.k + raw / COUNT);
-  const n = Math.round(q.t.total * (1 - (1 - q.k) ** 2)), have = q.t.from + n;
+  const n = Math.round(q.t.total * (1 - (1 - q.k) ** 2)), have = Math.max(0, q.t.from + n - q.spent);
   if (n == q.shown) return;
   if (q.shown >= 0 && performance.now() - q.heard > 70) { q.heard = performance.now(); G.audio?.play?.('tap', { own: 1, pitch: 1 + q.k }); }
   q.shown = n;
   q.b.textContent = '+' + num(n);
-  const x = q.todo.find(x => x.price > have) || null;
-  if (x != q.x || !x) { q.x = x; q.news.replaceChildren(...nextUp('', x, have) || []); return; }
-  q.news.querySelector('.bar i').style.transform = `translateX(${(have / x.price - 1) * 100}%)`;
-  q.news.querySelector('.nc').lastChild.textContent = `${num(have)} / ${num(x.price)}`;
+  const x = q.x;
+  if (!x) return;
+  q.news.querySelector('.bar i').style.transform = `translateX(${(R.progress(x, have) - 1) * 100}%)`;
+  q.news.querySelector('.nc').lastChild.textContent = words(x, have);
+  if (!ready(x, have) || q.news.querySelector('.btn')) return;
+  const b = el('button', 'btn yel', 'Unlock');
+  b.dataset.snd = 'open';
+  b.onclick = () => open();
+  q.news.append(b);
 }
 
 // ---------- module ----------
@@ -282,7 +296,6 @@ export function init(g, menu) {
     menu.append(e);
   }
   G.rewards = { open, use, road: R };
-  R.settle();
   // the small "+2" next to your bananas. The Golden Banana pays every second and only makes the number jump
   const box = document.querySelector('.goal .mine'), chip = el('span', 'gain');
   box.append(chip);

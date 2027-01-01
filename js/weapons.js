@@ -3,8 +3,9 @@
 import{G,V,WEAPONS,arr,vec,rng,rr,clamp,skinOf}from'./core.js';
 import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
 import{dye,dyeing,ammoOf,ammo,meshesOf}from'./skins/ammo.js';
-import{explode,hurt,hurtVehicle,shove,plainly,onBoom,onHit,onStatus,stepChill,forget,forgetAll}from'./weapons/combat.js';
+import{explode,hurt,hurtVehicle,shove,plainly,onBoom,onHit,onStatus,stepChill,goBombs,forget,forgetAll}from'./weapons/combat.js';
 import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
+import{clipOf,relOf,cdOf,aimOf as steady,shot as shotUp,clear as clearUps}from'./upgrades.js';
 import{MORE,AIM,LEAN}from'./guns/index.js';
 import{kit}from'./guns/kit.js';
 import{LOOKS,initView,updateView,view,ejectAt}from'./weapons/view.js';
@@ -209,12 +210,12 @@ function fire(p,d){
   const k=state(p);
   if(k.last!==w){k.last=w;k.cool=Math.max(k.cool,.2);k.left=k.pull=0}
   // pulling it again by hand may be faster than holding it
-  if(D.tap&&(k.want<G.time||p.id===G.me&&!p.firing))k.cool=Math.min(k.cool,D.tap-(G.time-k.fired));
+  if(D.tap&&(k.want<G.time||p.id===G.me&&!p.firing))k.cool=Math.min(k.cool,D.tap*cdOf(p)-(G.time-k.fired));
   if(k.rel[w]>0&&k.want<G.time&&p.id===G.me&&!endless())sound('empty',p.p,{own:true,w});
   k.want=G.time+.09;
   if(k.spin<(D.spin||0)||k.cool>0||k.rel[w]>0&&!endless()||w=='boomerang'&&k.out||D.power&&p.power!==w)return false;
   if(w=='boombox'&&G.audio?.beat>.3&&G.time-k.fired<.5)return false;     // wait for the drum, one beat at most
-  if(D.clip&&!endless()&&(p.ammo[w]??D.clip)<=0){reload(p);return false}
+  if(D.clip&&!endless()&&(p.ammo[w]??clipOf(p))<=0){reload(p);return false}
   // held back until it is let go, see loose
   if(D.charge){if(!k.pull){k.pull=G.time;sound(w+'_charge',p.p,{own:p.id===G.me})}return false}
   if(D.burst)k.left=D.burst[0];
@@ -228,8 +229,8 @@ function loose(p,k){
 }
 function shoot(p,d,x){
   const w=p.w,D=DEFS[w],k=state(p);
-  if(D.clip&&!endless())p.ammo[w]=(p.ammo[w]??D.clip)-1;
-  k.cool=Math.max(k.cool,-.03)+(D.burst&&--k.left>0&&p.ammo[w]!==0?D.burst[1]:D.cd);k.fired=G.time;
+  if(D.clip&&!endless())p.ammo[w]=(p.ammo[w]??clipOf(p))-1;shotUp(p,w);
+  k.cool=Math.max(k.cool,-.03)+(D.burst&&--k.left>0&&p.ammo[w]!==0?D.burst[1]:D.cd*cdOf(p));k.fired=G.time;
   if(p.ammo[w]===0)k.left=0;
   if(WEAPONS[w].two)p.side=p.side?0:1;
   const self=p.id===G.me,seed=newSeed(),o=eyeOf(p,V());d=d.clone().normalize();
@@ -250,7 +251,7 @@ function shoot(p,d,x){
   if(D.batch){k.batch++;k.rest=say;if(G.time-k.sent>=.11)tell(k)}else G.send('shot',say);
   if(D.power){p.power=null;k.back=.55}
   else if(D.clip&&p.ammo[w]<=0&&!endless()&&!G.horror?.on){
-    k.rel[w]=D.rel+D.cd*.6;
+    k.rel[w]=relOf(p)+D.cd*.6;
     if(self)after(p,Math.min(.25,D.cd*.6),p=>{if(p.w===w&&k.rel[w]>0)sound('reload',p.p,{own:true,vol:.8,w})});
   }
   return true;
@@ -276,8 +277,8 @@ function tell(k){
 }
 function reload(p){
   const D=DEFS[p?.w];if(!D?.clip||G.horror?.on)return;        // a gun found in Horror has only what is in it
-  const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??D.clip)>=D.clip)return;
-  k.rel[p.w]=D.rel;k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
+  const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??clipOf(p))>=clipOf(p))return;
+  k.rel[p.w]=relOf(p);k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
 }
 function remoteShot(d,from){
   const p=G.players.get(d.id);if(!p||G.mine(p)||p.owner!==from&&from!==G.me)return;
@@ -309,7 +310,7 @@ const weapons={
     const D=DEFS[w];if(!p||!D)return;
     if(D.power){const holding=DEFS[p.w]?.power;p.power=w;if(holding)setW(p,w);return}
     if(!p.load.includes(w))p.load=[...p.load.slice(0,3),w];
-    if(D.clip)p.ammo[w]=D.clip;
+    if(D.clip)p.ammo[w]=clipOf(p,w);
     state(p).rel[w]=0;setW(p,w);
   },
   // Q: bring out the power weapon, or put it away again. Bots can use this, then fire
@@ -319,7 +320,7 @@ const weapons={
   },
   // seconds until this player may fire again, and how far a reload is (-1 when none)
   ready(p){const k=state(p);return Math.max(0,k.cool,k.rel[p.w]||0)},
-  reloading(p){const r=owners.get(p.id)?.rel[p.w]||0,D=DEFS[p.w];return r>0&&D?.clip?clamp(1-r/D.rel,0,1):-1},
+  reloading(p){const r=owners.get(p.id)?.rel[p.w]||0,D=DEFS[p.w];return r>0&&D?.clip?clamp(1-r/relOf(p),0,1):-1},
 };
 
 // ---------- zoom
@@ -327,7 +328,7 @@ const weapons={
 let zoom=0;
 const zoomed=p=>p.id===G.me?zoom:p.zoom?1:0;
 // what is left of the spread of this gun
-const tight=p=>1-(1-(DEFS[p.w].zoom.spread??1))*zoomed(p);
+const tight=p=>(1-(1-(DEFS[p.w].zoom.spread??1))*zoomed(p))*steady(p);
 const busyHands=p=>p.move=='slide'||p.move=='slam'||p.move=='climb'||!!p.grab||on(p,'bubble')||on(p,'dance')||on(p,'ice');
 
 // numbers, tick and bonk when I hurt somebody. Small quick hits add up into one number
@@ -374,7 +375,7 @@ export function init(){
   G.on('emote',d=>{if(d.id===G.me)view.emote(d.k)});
 }
 export function reset(){
-  clearShots();owners.clear();forgetAll();later.length=0;bag.clear();zoom=0;G.fx?.scope?.(0);
+  clearShots();clearUps();owners.clear();forgetAll();later.length=0;bag.clear();zoom=0;G.fx?.scope?.(0);
   if(G.player)G.player.zoom=0;
   view.reset();updateView(0,{reload:-1,spin:0,firing:false,out:false,zoom:0});
 }
@@ -384,7 +385,7 @@ export function update(_,dt){
     const k=owners.get(p.id);if(!k||!G.mine(p))continue;
     const on_=k.want>G.time;k.cool-=dt;k.spin+=((on_?1:0)-k.spin)*Math.min(1,dt*(on_?9:2.5));
     for(const w in k.rel)if(k.rel[w]>0&&(k.rel[w]-=dt)<=0){
-      p.ammo[w]=DEFS[w].clip;if(p.id===G.me&&w===p.w)sound('loaded',p.p,{own:true,vol:.7,w});
+      p.ammo[w]=clipOf(p,w);if(p.id===G.me&&w===p.w)sound('loaded',p.p,{own:true,vol:.7,w});
     }
     if(k.rest&&G.time-k.sent>=.11&&p.alive)tell(k);
     if(k.left>0&&k.cool<=0)may(p)&&k.last===p.w?shoot(p,aimOf(p,V())):k.left=0;
@@ -393,10 +394,11 @@ export function update(_,dt){
     if(k.pull&&(!c||k.want<=G.time||G.time-k.pull>c.full+(c.keep??.8)))loose(p,k);
     if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
   }
+  goBombs();
   for(let i=later.length;i--;)if((later[i].t-=dt)<=0){
     const q=later.splice(i,1)[0],p=G.players.get(q.id);if(p?.alive&&!riding(p)){const was=dye(q.dye);q.f(p);dye(was)}
   }
-  if(me&&DEFS[me.w]?.clip)me.ammo[me.w]??=DEFS[me.w].clip;       // the HUD reads this
+  if(me&&DEFS[me.w]?.clip)me.ammo[me.w]??=clipOf(me);       // the HUD reads this
   let firing=false;
   if(play&&I){
     if(I.powerHit)weapons.power(me);

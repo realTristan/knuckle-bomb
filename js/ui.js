@@ -5,6 +5,7 @@ import { initCrew, dancer, clearCrew, drawCrew, moveAt, clock } from './crew.js'
 import { pic, setPic, lazy, showMonke, snapSome } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 import * as road from './road.js';
+import * as ups from './upgrades.js';
 import * as rewards from './rewards.js';
 import * as career from './career.js';
 import * as ranks from './ranks.js';
@@ -67,6 +68,7 @@ function cleanSave() {
   set.aim = ['off', 'low', 'high'].includes(old.aim) ? old.aim : 'auto';
   set.autofire = old.autofire === true;
   set.blood = old.blood === true;
+  set.ups = old.ups !== false;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
   set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
   set.size = ['s', 'm'].includes(old.size) ? old.size : 'l';
@@ -75,7 +77,7 @@ function cleanSave() {
   const skin = part(d.skin, SKINS, 'skin');
   G.save.data = { v: d.v, name: cleanName(d.name), char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'), tag: part(d.tag, STYLES, 'tag'),
     title: Number.isInteger(d.title) && ownsTitle({ ...d, all, rank, runs }, d.title) ? d.title : 0,
-    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
+    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, ups: ups.clean(d.ups), splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
     // streak items switched off, so new ones are on
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
     taught: d.taught === true, set, rank, runs };
@@ -88,6 +90,7 @@ function otherTab(e) {
     if (d.all === true) me.all = true;
     ranks.merge(me, d);
     if (Array.isArray(d.own)) me.own = road.clean({ own: [...me.own, ...d.own] }).own;
+    ups.merge(me.ups, d.ups);
     for (const k of ['bananas', 'splats', 'wins', 'matches', 'best']) if (Number.isFinite(d[k])) me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
   } catch {}
 }
@@ -192,7 +195,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
 <div id="room" hidden><div class="floor"></div><ul class="dancers" aria-hidden="true"></ul>
   <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
   <aside class="side"><ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>${picks('bots')}</div>
+    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label><label class="slide tog withups"><span>Weapon upgrades</span><input type="checkbox" role="switch" id="lups"></label>${picks('bots')}</div>
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Start</button></aside></div>
 <div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
@@ -448,9 +451,9 @@ const play = mode => {
 function quick(kind = 'match') {
   net(() => G.net.quick(kind));
 }
-// all the bananas I ever earned, on top of every menu page
+// the bananas I can spend, on top of every menu page
 function bunch() {
-  const n = G.save.data.bananas || 0, t = n < 1e5 ? n.toLocaleString('en-US') : Math.floor(n / 1000).toLocaleString('en-US') + 'K';
+  const n = road.wallet(), t = n < 1e5 ? n.toLocaleString('en-US') : Math.floor(n / 1000).toLocaleString('en-US') + 'K';
   T($('.bunch b'), t); $('.bunch').setAttribute('aria-label', n + ' bananas');
 }
 function leaveNet() { made = asking = false; note = ''; try { G.net?.leave?.(); } catch {} }
@@ -671,6 +674,8 @@ function party(r) {
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
+  // guests see whether upgrades count, only the host can change it
+  H($('.withups', box), !r || r.random || !!blk); $('#lups').checked = !!r?.ups; $('#lups').disabled = !r?.host;
   // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
   const lv = $('.lset .seg', box);
   H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots));
@@ -1035,8 +1040,8 @@ function overHead() {
     e.tall = e.offsetHeight;
   }
   const y = (1 - (p.y + 3.35 * hero.g.scale.y) / (far * k)) / 2 * G.H;
-  // no room under the bar: no name
-  H(e, !(far > .1) || y - e.tall < hero.roof);
+  // no room under the bar, or a window that is just being resized: no name
+  H(e, !(far > .1) || y - e.tall < hero.roof || G.W != innerWidth);
   e.style.transform = `translate(${((p.x / (far * k * G.cam.aspect) + 1) / 2 * G.W).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
 }
 function leaveMenuCam() {
@@ -1327,6 +1332,8 @@ export function init(g) {
   G.on('duelround', () => { bannerT = 0; H(E.banner, true); });
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
+  $('#lups').addEventListener('change', e => G.net?.setUps?.(e.target.checked));
+  G.on('purse', bunch);
   $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));
   G.on('who', onWho);
   G.on('net', e => setTimeout(onNet, 0, e));

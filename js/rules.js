@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, arr, clamp, pick, WEAPONS, PAL } from './core.js';
+import { V, arr, clamp, pick, WEAPONS, GUNS, PAL } from './core.js';
 import { toon, inkMat } from './toon.js';
 import * as duel from './duel.js';
 import { MORE, specials } from './guns/index.js';
@@ -36,6 +36,8 @@ const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6 };
 const STUNS = { ice: 1, bubble: 1, dance: 1 };
 const STREAKS = Object.keys(WEAPONS).filter(k => WEAPONS[k].power);
 for (const k in MORE) MAX_DMG[k] = Math.max(MORE[k].most, MORE[k].total || 0);
+// room for weapon upgrades
+for (const k of GUNS) MAX_DMG[k] *= 1.4;
 const FUN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power && !MORE[k] && !['minigun', 'rpg', 'shotgun', 'sniper'].includes(k));
 
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
@@ -733,7 +735,6 @@ function finish(list, won, mine) {
       if (more) parts.push([l == 'hard' ? 'Hard' : 'Medium', more]);
       for (const [, n] of parts) road.earn(n);
     }
-    road.settle();
     G.save.write();
   }
   R.results = {
@@ -879,7 +880,6 @@ export function reset(g, mode) {
   R.live = false;
   G.chaos?.stop?.(); // or lava from the last round still picks the first spawn
   bank();
-  road.settle();
   freshMatch();
   duel.reset(mode);
   G.horror?.clear();

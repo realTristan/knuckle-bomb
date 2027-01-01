@@ -609,7 +609,7 @@ async function road() {
   await run({ w: 1280, h: 760 }, async (p, er) => {
     await noDraw(p); const look = looker(p, SIZES), is = async (name, s) => ok(name, await screen(p) === s, await screen(p));
     // exactly enough for the first n things
-    const have = (n, more = 0) => p.evaluate(([n, more]) => { const d = G.save.data, R = G.rewards.road, l = R.items(); Object.assign(d, { all: false, own: [...R.START], bananas: (n ? l[n - 1].price : 0) + more, load: ['minigun', 'shotgun', 'boomerang'], skin: 0, fit: 0, skins: {} }); R.settle(); R.fresh.length = 0; G.setScreen('home'); }, [n, more]);
+    const have = (n, more = 0) => p.evaluate(([n, more]) => { const d = G.save.data, R = G.rewards.road, l = R.items(); Object.assign(d, { all: false, ups: {}, own: [...R.START, ...l.slice(0, n).map(x => x.id)], bananas: (n ? l[n - 1].price : 0) + more, load: ['minigun', 'shotgun', 'boomerang'], skin: 0, fit: 0, skins: {} }); R.fresh.length = 0; G.setScreen('home'); }, [n, more]);
     const n = await p.evaluate(() => G.rewards.road.items().length), chosen = () => p.evaluate(() => document.querySelector('.rw[aria-current=true]').dataset.id);
     await have(4, 5); await look('home with the next one');
     ok('home shows the next one', await p.evaluate(() => document.querySelector('.next').textContent.includes(G.rewards.road.next().name)));
@@ -652,10 +652,11 @@ async function road() {
     await p.evaluate(() => G.rules.addScore([...G.players.keys()].find(k => k != G.me), 7, 'splat')); ok("somebody else's does not", await p.evaluate(() => G.save.data.bananas) == at0 + 7);
     await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; }); await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     ok('finish and first place on top', await p.evaluate(() => G.rules.results.take.total >= 57 && /Finish/.test(document.querySelector('.earn .mine').textContent)));
+    await p.waitForSelector('.news .btn', { timeout: 15000 }); await look('results can unlock'); await wait(900); await click(p, '.news .btn'); await is('which goes to the road', 'road'); await wait(400); await look('rewards can unlock'); await click(p, '.info .buy');
     await p.waitForFunction(() => G.screen == 'unlocked', null, { timeout: 15000 }); await wait(700);
     ok('the picture of the first one', await p.evaluate(() => document.querySelector('.mid h1').textContent == G.rewards.road.items()[0].name)); await look('unlocked');
     for (let i = 0; i < 4 && await screen(p) == 'unlocked'; i++) { await wait(650); await p.evaluate(() => [...document.querySelectorAll('.unlocked .row .btn')].at(-1).click()); await tick(p, 3); }
-    await is('then the results again', 'results'); const b1 = await p.evaluate(() => G.save.data.bananas); await wait(1200); ok('which pay nothing twice', await p.evaluate(() => G.save.data.bananas) == b1); ok('and nothing is shown twice', await screen(p) != 'unlocked');
+    await is('then the road again', 'road'); await p.keyboard.press('Escape'); await is('and the results', 'results'); const b1 = await p.evaluate(() => G.save.data.bananas); await wait(1200); ok('which pay nothing twice', await p.evaluate(() => G.save.data.bananas) == b1); ok('and nothing is shown twice', await screen(p) != 'unlocked');
     ok('and it is saved', await p.evaluate(() => { const d = JSON.parse(localStorage.knucklebomb); return d.bananas == G.save.data.bananas && d.own.length == G.save.data.own.length; }));
     await p.evaluate(() => G.leave()); await tick(p, 3);
     // practice: everything to try, nothing to earn
