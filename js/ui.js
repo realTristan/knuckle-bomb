@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAPS, NAMES as MAPN, PICS } from './maps/list.js';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
@@ -165,13 +166,14 @@ const HTML = `
       <input id="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
       <button class="btn ink" type="submit" data-snd="start">Join</button></form>
   </div>
-  <div class="status" role="status"><p id="netmsg"></p></div>
+  <div class="status" role="status"><p id="netmsg"></p><button class="btn yel" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
   <div id="room" hidden>
     <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
-    <ul class="crew"></ul>
-    <label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
+    <ul class="crew"></ul><div class="blk" role="status" hidden></div>
+    <div class="maps" role="group" aria-label="Map"></div>
+    <div class="rgo"><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
     <p class="rsay" role="status"></p>
-    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div>
+    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
 </section>
 <section class="screen join" data-s="duel" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>1v1</h2></header>
@@ -181,6 +183,7 @@ const HTML = `
     <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Make a room</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
+  <div class="maps who" role="group" aria-label="Map"></div>
 </section>
 <section class="screen pad" data-s="pad" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Mouse or trackpad?</h2></header>
@@ -339,7 +342,7 @@ const lobby = () => cur == 'join' || cur == 'duel';
 function back() {
   if (lobby()) {
     // out of the room first, then out of the screen
-    if (G.net?.room) return leaveNet();
+    if (G.net?.room || asking) return leaveNet();
     leaveNet();
     if (G.mode != 'menu') return G.leave();
   }
@@ -358,7 +361,7 @@ function onScreen(s) {
   if (lobby()) {
     // both share the message and the room code
     $(`[data-s=${s}]`, menu).append($('.status'), $('#room'));
-    joinNote(''); names(); hud.hidden = true;
+    H($('[data-act=refresh]'), true); joinNote(''); names(); hud.hidden = true;
   }
   for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
   if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
@@ -394,7 +397,7 @@ function quick(kind = 'match') {
   if (G.screen != s) G.setScreen(s);
   net(() => G.net.quick(kind));
 }
-function leaveNet() { made = false; try { G.net?.leave?.(); } catch {} }
+function leaveNet() { made = asking = false; note = ''; try { G.net?.leave?.(); } catch {} }
 
 // the first time: what are you playing with? Then on to what you pressed
 let then = null;
@@ -416,7 +419,7 @@ const ACT = {
   duel: () => G.setScreen('duel'),
   duelbot: () => ask(() => { leaveNet(); play('duel'); }),
   duelquick: () => G.noNet ? quick('duel') : ask(() => quick('duel')),
-  duelmake() { made = true; net(() => G.net.host(false, 'duel')); },
+  duelmake: () => ask(() => { made = true; net(() => G.net.host(false, 'duel')); }),
   practice: () => ask(() => { leaveNet(); play('practice'); }),
   mouse: () => padIs('mouse'),
   trackpad: () => padIs('trackpad'),
@@ -432,9 +435,23 @@ const ACT = {
   },
   again() { again(); },
   quick: () => quick(),
-  make() { made = true; net(() => G.net.host(false, 'match')); },
-  enter: () => G.net?.room ? G.net.start() : G.setScreen(null),
+  make: () => ask(() => { made = true; net(() => G.net.host(false, 'match')); }),
+  enter() {
+    const r = G.net?.room;
+    if (r?.random && r.duel) return ACT.duelbot();
+    if (r) G.net.start();
+  },
+  map(b) {
+    if (G.net?.room) G.net.setMap(b.dataset.map);
+    else { G.maps.duel = b.dataset.map; netLook(); }
+  },
   copy,
+  // a browser may keep old scripts for a while, so ask for each again
+  async refresh() {
+    const l = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u));
+    await Promise.allSettled(l.map(u => fetch(u, { cache: 'reload' })));
+    location.reload();
+  },
   resetarena() { G.start('practice'); sparring(); },
 };
 // the second half of a double click must not press something on the next screen,
@@ -494,24 +511,35 @@ function joinNote(t, bad) {
   netLook();
 }
 const WHY = {
-  full: 'That room is full', 'not found': 'No room with that code', version: 'Refresh the page to update',
+  closed: 'That room is closed now', lost: 'Connection lost', nobody: 'Nobody came, so the room closed', full: 'That room is full', 'not found': 'No room with that code', version: 'Refresh the page', 'old host': 'Ask the host to refresh the page',
   many: 'Too many tries. Wait a minute', today: 'Online play is full for today', removed: 'You were taken out of that room',
   unavailable: 'Online play is not open yet', away: 'You were away for too long',
 };
-const SAY = { finding: 'Looking for monkes', joining: 'Joining', waiting: 'Waiting for a free spot', alone: 'Looking for players' };
-let asking = false;
+const SAY = { finding: 'Looking for players', making: 'Opening your room', joining: 'Joining', alone: 'Looking for players', again: 'Connection lost, trying again' };
+let asking = false, note = '', noteT = 0;
 function onNet({ status, why }) {
-  const asked = asking;
+  const asked = asking, duel = G.net?.last == 'duel';
   asking = status in SAY;
-  // a 1v1 ends without its other half, so say why on the screen it came from
-  if (status == 'failed' && !asked && G.mode == 'duel') { G.leave(); G.setScreen('duel'); return joinNote(WHY[why] && why != 'offline' ? WHY[why] : 'Connection lost', 1); }
+  const bad = status == 'failed' && (WHY[why] || 'Could not connect. Try again');
   // the match goes on with bots when the connection drops
-  if (status == 'failed' && ['match', 'duel'].includes(G.mode) && !lobby()) toast(asked ? WHY[why] || 'Could not connect' : 'Connection lost. Bots took over');
-  // a room link, or thrown out of a match: show what is going on
-  if ((status == 'failed' || asking || status == 'lobby') && G.mode == 'menu' && !lobby()) G.setScreen(G.net?.kind == 'duel' ? 'duel' : 'join');
-  if (status == 'failed') { joinNote(WHY[why] || 'Could not connect. Try again', 1); if (lobby()) G.audio?.ui?.('error'); }
-  else joinNote(SAY[status] || '');
-  for (const e of menu.querySelectorAll('.join')) C(e, 'busy', status in SAY);
+  if (['match', 'duel'].includes(G.mode) && !lobby()) {
+    if (bad) toast(why == 'lost' ? 'Connection lost. Bots took over' : bad);
+    else if (status == 'again') toast(SAY.again);
+  } else if ((bad || asking || status == 'lobby') && G.screen != 'locker' && (!lobby() || cur != (duel ? 'duel' : 'join'))) G.setScreen(duel ? 'duel' : 'join');
+  for (const e of menu.querySelectorAll('.join')) C(e, 'busy', asking);
+  // the second half of a double click must not press something in a room that just opened
+  if (status == 'lobby') openedAt = performance.now();
+  if (bad && lobby()) G.audio?.ui?.('error');
+  H($('[data-act=refresh]'), !bad || why != 'version');
+  joinNote(bad || SAY[status] || '', bad);
+}
+// who came and went: a line in the lobby, a short message in the match
+function onWho({ name, what }) {
+  const t = what == 'host' ? 'You are the host now' : `${name} ${what}`;
+  if (G.mode != 'menu') return toast(t);
+  note = t; noteT = performance.now() + 3000;
+  netLook();
+  G.audio?.ui?.(what == 'left' ? 'back' : 'equip');
 }
 function net(f) {
   const off = () => onNet({ status: 'failed', why: 'offline' });
@@ -521,7 +549,7 @@ function net(f) {
 function joinCode(i) {
   const c = i.value;
   if (c.length < 5) { G.audio?.ui?.('error'); i.focus(); return joinNote('Codes have 5 letters', 1); }
-  net(() => G.net.join(c));
+  ask(() => net(() => G.net.join(c)));
 }
 function netLook() {
   const code = String(G.net?.code || '').slice(0, 5), room = G.net?.room, on = !!code && (G.online || !!room), hunt = !!room?.random;
@@ -529,37 +557,60 @@ function netLook() {
   H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
   H($('#room'), !on); H($('.status'), on && !hunt);
-  for (const e of menu.querySelectorAll('.trio')) H(e, on);
+  for (const e of menu.querySelectorAll('.trio,.maps.who')) H(e, on || asking);
   people();
-  // a room you made shows its code until somebody joins
   party(room);
+  // a room you made shows its code until somebody joins
   const alone = on && !room && made && ![...G.players.values()].some(p => !p.bot && p.id != G.me);
   H(E.room, !alone);
   if (alone) T(E.roomT, code);
 }
 // who is in the lobby, and what its host can set
-let crewSig = '';
+let crewSig = '', title = '';
+// the maps to choose from, or only the picked one for those who do not choose
+function mapRow(box, on, free) {
+  const sig = on + free;
+  if (box.sig === sig) return;
+  const old = free && box.querySelector('button');
+  box.sig = sig;
+  if (!old) box.replaceChildren(...['', ...MAPS].filter(id => free || id == on).map(id => {
+    const b = el(free ? 'button' : 'div', 'mapb');
+    if (free) { b.type = 'button'; b.dataset.act = 'map'; }
+    b.dataset.map = id;
+    b.innerHTML = PICS[id];
+    b.append(el('b', '', MAPN[id] || 'Random'));
+    return b;
+  }));
+  if (free) for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.map == on);
+}
 function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
-  C(box, 'hunt', r?.random);
+  C(box, 'hunt', r?.random); C(box, 'many', n > 4);
   for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
-  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random || r.host && !stuck);
-  H(go, !!r && (!r.host || r.random && r.duel));
-  T(go, !r ? 'Play' : r.random ? 'Play with bots' : 'Start');
+  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random);
+  H(go, !r?.host);
+  T(go, r?.random ? r.duel ? 'Fight a bot' : 'Play with bots' : 'Start');
   if (go.disabled != stuck) go.disabled = stuck;
-  T($('.rsay', box), !r ? '' : stuck ? 'Waiting for a friend to join' : `Waiting for ${chief?.name || 'the host'} to start`);
+  if (note && performance.now() > noteT) note = '';
+  T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
+  const row = $('.maps', box);
+  H(row, !r || r.random || !!blk);
+  if (r && !r.random) mapRow(row, r.map, r.host);
+  mapRow($('.maps.who'), G.maps.duel, true);
+  // seen from another tab: how many are here, or that it began
+  const t = (r && n > 1 ? `(${n}) ` : document.hidden && G.online && !r ? 'Go! ' : '') + 'Knuckle Bomb';
+  if (t != title) document.title = title = t;
   const sig = r ? JSON.stringify(r.people) : '';
   if (sig == crewSig) return;
-  if (r && crewSig && !r.random && n > crewN) G.audio?.ui?.('equip');
-  crewSig = sig; crewN = n;
+  crewSig = sig;
   $('.crew', box).replaceChildren(...(r ? r.people : []).map(p => {
     const li = el('li', p.me ? 'me' : '');
-    li.append(pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1), el('b', '', p.name), el('small', '', p.host ? 'Host' : p.me ? 'You' : ''));
+    li.append(pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1), el('b', '', p.name), el('small', '', p.me ? p.host ? 'You, host' : 'You' : p.host ? 'Host' : ''));
+    if (!p.me) li.append(banButton(p));
     return li;
   }));
 }
-let crewN = 0;
 let copied = 0;
 async function copy() {
   const code = String(G.net?.link || G.net?.code || '');
@@ -691,13 +742,13 @@ function setBlk(s, back) {
   else if (back) $(`.ban[data-id="${CSS.escape(back)}"]`, sec)?.focus({ preventScroll: true });
 }
 function block({ id, name }) {
-  const duel = G.mode == 'duel';
+  const duel = G.mode == 'duel' || G.net?.kind == 'duel';
   let ok = false;
   try { ok = G.net.block(id); } catch { /* it says so below */ }
   setBlk({ id, name, gone: !ok, t: performance.now() + 2600 });
   // it was their room, so now you are in the menu
-  if (G.mode == 'menu') { if (!lobby()) G.setScreen(duel ? 'duel' : 'join'); else joinNote(''); }
-  people();
+  if (G.mode == 'menu') { if (!lobby()) G.setScreen(duel ? 'duel' : 'join'); else if (!G.net?.room) joinNote(''); }
+  netLook();
 }
 function people() {
   if (blk && !blk.ask && performance.now() > blk.t) setBlk(null);
@@ -1118,7 +1169,7 @@ export function init(g) {
   if (room) $('#code').value = room[1].toUpperCase();
   const d = G.save.data;
   if (!okName(d.nameIx)) roll(); else d.name = nameOf(d.nameIx);
-  G.ui = { toast, banner, back, cleanSave, hint: null, nameOf, NAMES, get killer() { return killer; } };
+  G.ui = { toast, banner, back, ask, cleanSave, hint: null, nameOf, NAMES, get killer() { return killer; } };
   menu.addEventListener('click', onClick);
   addEventListener('keydown', onKey, true);
   addEventListener('click', guard, true);
@@ -1134,7 +1185,9 @@ export function init(g) {
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
   $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));
+  G.on('who', onWho);
   G.on('net', e => setTimeout(onNet, 0, e));
+  document.addEventListener('visibilitychange', () => { title = ''; netLook(); });
 }
 export function reset(g, mode) {
   for (const f of feed) f.e.remove();
@@ -1151,6 +1204,6 @@ export function update(g, dt) {
   if (G.mode == 'menu') menuFrame(raw);
   else if (podium && G.screen == 'results') podiumFrame(raw);
   else if (!G.screen) hudFrame(raw);
-  if (G.screen == 'results') T(E.nextin, (G.mode == 'duel' ? 'Next fight in ' : 'Next match in ') + (G.rules?.results?.next ?? 0));
-  if ((netT -= raw) < 0 && G.mode != 'menu') { netT = .3; netLook(); }
+  if (G.screen == 'results') T(E.nextin, (G.mode != 'duel' ? 'Next match in ' : G.online && !rival() ? 'Back to the lobby in ' : 'Next fight in ') + (G.rules?.results?.next ?? 0));
+  if ((netT -= raw) < 0 && (G.mode != 'menu' || G.net?.room)) { netT = .3; netLook(); }
 }

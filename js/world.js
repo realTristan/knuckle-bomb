@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, V, clamp, lerp, rr, rng } from './core.js';
 import { TIME } from './toon.js';
+import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
 import { N, HALF, TALL, CELLS, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
@@ -798,6 +799,8 @@ function stepMood(raw) {
   U.hot.value = lerp(U.hot.value, floor == 'lava' ? 1 : 0, a);
   lavaY = floor == 'lava' ? Math.min(.25, lavaY + raw * .4) : Math.max(-.3, lavaY - raw * .4);
   env.lava.visible = lavaY > 0; env.lava.position.y = lavaY + (lavaY >= .25 ? Math.sin(TIME.value * 1.3) * .03 : 0);
+  env.sea.visible = M.sea !== null && !(M.sea > 0 && lavaY > .2);
+  if (M.sea > 0) env.sea.position.y = M.sea + Math.sin(TIME.value * .9) * .06;
   world.lavaY = lavaY;
 }
 
@@ -806,6 +809,8 @@ function stepMood(raw) {
 const world = {
   collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild,
   ground: (x, z, y) => floorAt(x, z, y),
+  // what bites there: 'shark', 'magma' or 'void', the map knows. Lava from the chaos event is another thing
+  hazard: (x, y, z) => M?.hazard?.(x, y, z) || '',
   ice(on) { icy = !!on; world.slippery = icy; },
   mood(k) { mood = MOODS[k] ? k : 'day'; },
   // draw the city's shadows again, at another size when one is given
@@ -858,7 +863,8 @@ function use(id, part) {
   const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
   U.land.value.set(e[0], e[1], 12, 0);
   if (c.right != far) { Object.assign(c, { left: -far, right: far, top: far, bottom: -far }); c.updateProjectionMatrix(); }
-  env.lava.scale.set(e[0] * 2 - 1, e[1] * 2 - 1, 1);
+  env.lava.scale.set(Math.max(e[0], M.bx + 4) * 2 - 1, Math.max(e[1], M.bz + 4) * 2 - 1, 1);
+  env.sea.position.y = M.sea || -.78; env.clouds.visible = !M.stars;
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
   flush(M); shadowDirty = true; shadowT = 9;
@@ -866,13 +872,13 @@ function use(id, part) {
 export function init() {
   makeMaterials(); mats.sign.map = signTexture(); makeEnv();
   G.world = world;
-  G.on('rebuild', onRebuild); G.on('brk', onBreak);
+  G.on('rebuild', onRebuild); G.on('brk', onBreak); G.on('hurt', bite);
   G.on('chaos', d => { if (d.k == 'lava') warn = 6; });
   reset(G, 'menu');
 }
 export function reset(_, mode) {
   use(mode == 'practice' ? 'yard' : mode == 'menu' ? 'city' : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
-  floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
+  noBite(); floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
   cam.fov = mode == 'menu' ? 46 : G.save.data.set.fov || 85; cam.updateProjectionMatrix();
@@ -908,8 +914,9 @@ export function update(_, dt) {
   stepMood(raw);
   for (const s of m.signs) if (s.obj) {
     const a = s.obj.scale.x, b = lerp(a, s.want ? 1 : 0, 1 - Math.exp(-raw * 9));
-    s.obj.scale.setScalar(Math.max(b, .001)); s.obj.visible = b > .02; s.obj.rotation.y = t * .5;
+    s.obj.scale.setScalar(Math.max(b, .001)); s.obj.visible = b > .02; if (!s.still) s.obj.rotation.y = t * .5;
   }
+  m.tick?.(t, raw, now); tickBite(dt);
   if (m.ball) m.ball.rotation.set(Math.sin(t * .8) * .09, 0, Math.cos(t * .63) * .14);
   for (let i = 0; i < env.rings.count; i++) {
     const p = m.pads[i], k = (t * .8 + i * .37) % 1, s = 1.35 * (1 - k * .75);

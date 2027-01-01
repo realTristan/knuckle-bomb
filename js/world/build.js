@@ -111,8 +111,21 @@ export class Batch {
     return this;
   }
   at(x, y, z, rx = 0, ry = 0, rz = 0) { return new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(tmpE.set(rx, ry, rz)), V(1, 1, 1)); }
-  box(c, w, h, d, x, y, z, ink = .05, ry = 0) { return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, 0, ry), ink); }
-  cyl(c, top, bot, h, x, y, z, ink = .05, seg = 20) { return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z), ink); }
+  // r: a turn around y, or all three
+  box(c, w, h, d, x, y, z, ink = .05, r = 0) { return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, ...(r.length ? r : [0, r])), ink); }
+  cyl(c, top, bot, h, x, y, z, ink = .05, seg = 20, r = [0, 0, 0]) { return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z, ...r), ink); }
+  ball(c, r, x, y, z, ink = .05, sy = 1, seg = 14) { return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * .6)).scale(1, sy, 1), c, this.at(x, y, z), ink); }
+  // a beam, rope or pipe from a to b, arrays of three
+  beam(c, r, a, b, ink = .04, seg = 7) {
+    const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.divideScalar(l));
+    return this.add(new THREE.CylinderGeometry(r, r, l, seg), c, new THREE.Matrix4().compose(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, V(1, 1, 1)), ink);
+  }
+  // a rope that hangs through
+  rope(c, r, a, b, sag = 1, n = 6) {
+    const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t];
+    for (let i = 0; i < n; i++) this.beam(c, r, at(i / n), at((i + 1) / n), .03, 5);
+    return this;
+  }
   mesh(mat, cast) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));

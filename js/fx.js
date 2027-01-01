@@ -126,7 +126,7 @@ class Bits extends Slots {
     if (q) { upload(this.m.instanceMatrix, q); upload(this.m.instanceColor, q); }
   }
   move(o, dt) {
-    o.v.y -= o.g * dt;
+    o.v.y -= o.g * G.air * dt;
     if (o.drag) o.v.multiplyScalar(Math.exp(-o.drag * dt));
     o.p.addScaledVector(o.v, dt);
     o.r.addScaledVector(o.w, dt);
@@ -187,7 +187,7 @@ class Soft extends Slots {
       n++;
       if (o.tick) o.tick(o, dt);
       else {
-        o.v.y -= o.g * dt;
+        o.v.y -= o.g * G.air * dt;
         if (o.drag) o.v.multiplyScalar(Math.exp(-o.drag * dt));
         o.p.addScaledVector(o.v, dt);
         if (o.p.y < o.fl) { o.p.y = o.fl; o.v.y = Math.abs(o.v.y) * .2; }

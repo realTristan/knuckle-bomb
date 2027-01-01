@@ -404,6 +404,11 @@ function feel(p, b, c) {
     if (h.kind == 'block' && top > .9 && top < 2.6 && !W.solid(X, p.p.y + top + 1, Z)) { b.lowWall = true; if (p.ground) c.jump = true; } else { b.side = -b.side; b.sideT = G.time + .6; }
     return;
   }
+  // not into the water, unless a jump over it is the plan
+  if (W.map.hazard && p.ground && !c.jump && !(b.at >= 0 && b.path[b.at] & 3) && W.hazard(p.p.x + B.x * 2.4, W.ground(p.p.x + B.x * 2.4, p.p.z + B.z * 2.4, p.p.y + .5), p.p.z + B.z * 2.4)) {
+    b.side = -b.side; b.sideT = G.time + .8; b.fx = -B.x; b.fz = -B.z; b.freeT = G.time + .25;
+    return;
+  }
   // a ledge in the middle of a fight: turn around, unless brave. Never into lava
   const x = p.p.x + B.x * 2.4, z = p.p.z + B.z * 2.4;
   if (b.duel && p.ground && p.p.y > 2 && W.ground(x, z, p.p.y + .5) < p.p.y - 3) {
@@ -457,7 +462,7 @@ function shoot(p, b, dt, foe) {
     const t = D.speed ? Math.min(1.2, d / D.speed) : 0;
     if (t) { aim.addScaledVector(foe.v, t * lerp(.55, 1, s)); if (!foe.ground) aim.y -= foe.v.y * t * .5; }
     const arc = ARC[p.w];
-    if (arc) aim.y += Math.max(-2, arc[0] * t * t / 2 - arc[1] * t);
+    if (arc) aim.y += Math.max(-2, arc[0] * G.grav * t * t / 2 - arc[1] * t);
     aim.sub(A);
     // human hands: a wandering error that settles down the longer they track somebody
     if ((b.errT -= dt) < 0) {

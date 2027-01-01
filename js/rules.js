@@ -17,7 +17,7 @@ export const KING_HP = 500;
 const MAX_DMG = {
   minigun: 60, rpg: 150, shotgun: 200, sniper: 250, glove: 150, boomerang: 120, jam: 150, bees: 50, flame: 50,
   freeze: 90, toaster: 120, bubble: 90, plunger: 100, boombox: 120, disco: 120, piano: 500, blackhole: 250, nuke: 999,
-  fall: 999, lava: 60, meteor: 200, fling: 120, slam: 120,
+  fall: 999, lava: 60, shark: 30, magma: 30, void: 30, meteor: 200, fling: 120, slam: 120,
 };
 const DMG_DEFAULT = 200;
 // longest time each status may last
@@ -205,6 +205,26 @@ function onHurt(d, from) {
   if (by) addMeter(by, clamp(num(d.dmg), 0, 100) * .25);
 }
 
+// ---------- places that bite: deep water, lava, open space ----------
+// hp it costs, and how hard it throws you back up. Worked out by whoever owns the player, everybody sees the 'hurt' it sends
+const BITE = { shark: [14, 17], magma: [15, 14], void: [18, 17] };
+function tickHazard(p, dt) {
+  p.biteT = (p.biteT || 0) - dt;
+  const k = p.biteT <= 0 && !G.vehicles?.of?.(p.id) && G.world?.hazard?.(p.p.x, p.p.y, p.p.z);
+  if (!k || lavaOn() && p.p.y < .5) return;
+  p.biteT = .7;
+  const [dmg, up] = BITE[k];
+  if (G.time >= p.safe) hit(p, dmg, { w: k });
+  if (!p.alive) return;
+  // towards the nearest place to stand
+  let to = null, near = 1e9;
+  for (const s of G.world.spawns) { const d = Math.hypot(s.x - p.p.x, s.z - p.p.z); if (d < near) { near = d; to = s; } }
+  knockV.set(to ? to.x - p.p.x : 0, 0, to ? to.z - p.p.z : 0).setLength(Math.min(near, 9)).setY(up * Math.sqrt(G.air));
+  p.v.set(0, 0, 0);
+  if (p.id == G.me && G.player?.knock) G.player.knock(knockV.clone()); else { p.v.copy(knockV); p.ground = false; }
+  p.fuel = 1;
+}
+
 // ---------- statuses ----------
 function setStatus(t, k, time, by) {
   if (!Object.hasOwn(STATUS, k) || !t.alive) return;
@@ -369,7 +389,7 @@ function spawnPoint(p) {
   let best = null, top = -1e9;
   const test = (x, y, z, cost) => {
     if (!isFinite(y) || !free(x, y, z)) return;
-    if (lava && y < 1.5) cost += 1000;
+    if (lava && y < 1.5 || W.hazard?.(x, y, z)) cost += 1000;
     let near = 60;
     for (const q of G.players.values()) {
       if (q === p || !q.alive || q.dummy) continue;
@@ -477,7 +497,7 @@ function tickGold(dt) {
   }
   if (!G.isHost) return;
   const c = goldCentre(), home = Math.hypot(g.p.x - c.x, g.p.z - c.z) < 1;
-  if (!home && (g.t > GOLD_HOME || lavaOn() && g.p.y < 1.2)) return G.send('golden', { id: null, p: arr(c) });
+  if (!home && (g.t > GOLD_HOME || (lavaOn() || G.world.hazard?.(g.p.x, g.p.y, g.p.z)) && g.p.y < 1.2)) return G.send('golden', { id: null, p: arr(c) });
   let best = null, near = 1e9;
   for (const q of G.players.values()) {
     if (q.dummy || !touches(q, g.p, 1.3) || flies(q)) continue;
@@ -778,6 +798,7 @@ export function update(g, dt) {
     }
     if (!inDuel() && p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
     if (!G.mine(p)) continue;
+    if (!p.dummy) tickHazard(p, dt);
     if (!isFinite(p.p.x + p.p.y + p.p.z)) { respawn(p); continue; }
     if (p.p.y < -12) {
       p.safe = 0;

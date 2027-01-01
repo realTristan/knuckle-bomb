@@ -127,6 +127,7 @@ function unseen() {
   };
 }
 document.addEventListener('visibilitychange', unseen);
+G.on('net', unseen);
 function frame(t) {
   requestAnimationFrame(frame);
   const ms = Math.max(0, t - last), t0 = performance.now();
@@ -161,7 +162,6 @@ async function rest() {
   }
   await warm();
   G.ready = true;
-  // net.js joins an invitation from the address bar on this event
   G.local('ready');
   const f = wish; wish = null; uncover();
   if (f) f(); else if (q.get('mode')) { await G.maps.load(q.get('map')); G.start(q.get('mode'), { map: q.get('map') }); }
@@ -182,7 +182,7 @@ async function warm() {
 function patient(net) {
   for (const k of ['quick', 'host', 'join']) {
     const f = net[k];
-    net[k] = (...a) => G.ready && G.maps.list.every(m => G.maps.has(m.id)) ? f(...a) : new Promise(r => {
+    net[k] = (...a) => G.ready && G.maps.here() ? f(...a) : new Promise(r => {
       const go = () => G.maps.all().then(() => r(f(...a)));
       if (G.ready) go(); else whenReady(go);
     });
@@ -211,6 +211,8 @@ async function start() {
   G.setScreen('home');
   G.shown = true;
   uncover();
+  // net.js joins an invitation from the address bar on this event
+  G.local('shown');
   requestAnimationFrame(frame);
   rest();
 }

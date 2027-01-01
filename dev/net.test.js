@@ -25,15 +25,42 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await stubs(A);
  const see=p=>p.evaluate(()=>({me:G.me,host:G.isHost,on:G.online,st:G.net.status,hostId:G.net.hostId,mode:G.mode,time:G.time,code:G.net.code,
   pl:[...G.players.values()].map(x=>({id:x.id,bot:x.bot,owner:x.owner,name:x.name,hp:x.hp,alive:x.alive,score:x.score,splats:x.splats,x:x.p.x,z:x.p.z,move:x.move,grab:x.grab&&x.grab.toArray()}))}));
+ const room=p=>p.evaluate(()=>{const r=G.net.room;return r&&{...r,people:r.people.map(x=>[x.name,x.me,x.host])}}),start=p=>p.evaluate(()=>G.net.start());
+ // both in the lobby, then the host starts
+ const together=async(h,...l)=>{await until('everybody in the lobby',async()=>(await Promise.all([h,...l].map(room))).every(r=>r?.people.length===l.length+1));await start(h)};
  const humans=s=>s.pl.filter(x=>!x.bot).length,me=s=>s.pl.find(x=>x.id===s.me);
 
  if(process.argv.includes('duel')){await duels();return console.log(steps+' checks passed')}
 
  // private room
  const hosted=A.evaluate(()=>G.net.host(false));
- await until('host is on',async()=>(await see(A)).on);assert.equal(await hosted,true);
- let a=await see(A);assert.match(a.code,/^[BCDFGHJKMNPQRTVWXY]{5}$/);assert(a.host);ok('room made '+a.code);
- const B=await tab('B');
+ await until('host waits',()=>room(A));assert.equal(await hosted,true);
+ let a=await see(A);assert.match(a.code,/^[BCDFGHJKMNPQRTVWXY]{5}$/);assert(!a.on&&a.mode==='menu'&&a.st==='lobby');assert.equal(new URL(A.url()).hash,'#room='+a.code);ok('room made '+a.code);
+ const B=await tab('B'),L=await tab('L');
+ for(const p of[A,B,L])await p.evaluate(()=>{window.seen=[];G.on('who',d=>seen.push(d.what))});
+ assert.equal(await B.evaluate(c=>G.net.join(c),a.code),true);assert.equal(await L.evaluate(c=>G.net.join(c),a.code),true);
+ // the lobby: everybody sees who is in, only the host can start, and the job moves on when the host leaves
+ await until('three in the lobby',async()=>(await Promise.all([A,B,L].map(room))).every(r=>r?.people.length===3));
+ let r=await room(B);assert(!r.host&&r.bots&&r.people[0][2]&&!r.people[0][1]);await start(B);await wait(200);assert(!(await see(A)).on&&!(await see(B)).on);
+ await A.evaluate(()=>G.net.setBots(false));await until('no bots',async()=>!(await room(B)).bots);await A.evaluate(()=>G.net.setBots(true));await until('bots',async()=>(await room(B)).bots);
+ await wait(1600);await A.evaluate(()=>G.net.leave());assert.equal(new URL(A.url()).hash,'');
+ await until('B has the job',async()=>(await room(B)).host&&(await room(L)).people.some(x=>x[2]&&!x[1]));assert((await room(B)).people.length===2&&!(await see(B)).on);
+ assert.deepEqual(await B.evaluate(()=>seen),['left','host'].sort().reverse());
+ // the same page again, and back in
+ await L.reload();await L.waitForFunction(()=>window.G&&G.ready);await until('L is back after a reload',async()=>(await room(L))?.people.length===2&&(await room(B)).people.length===2);
+ assert.equal(await A.evaluate(c=>G.net.join(c),a.code),true);await until('A too',async()=>(await room(A))?.people.length===3);
+ await B.evaluate(()=>G.net.block(G.net.room.people.find(p=>!p.me).id));await until('thrown out of the lobby',async()=>(await room(B)).people.length===2);
+ const out=(await see(A)).st==='failed'?A:L;assert.equal(await out.evaluate(()=>G.net.why),'removed');
+ for(const p of[A,B,L])await p.evaluate(()=>{G.net.leave();G.net.blocked.clear()});assert.equal(await B.evaluate(()=>G.net.join('QWRTY',true)),false);assert.equal(await B.evaluate(()=>G.net.why),'closed');
+ // another version of the page: the one who joins leaves, and knows who has to refresh
+ for(const[v,why]of[[3,'version'],[1,'old host']]){
+  await A.evaluate(()=>G.net.host(false));const c=(await see(A)).code;
+  await A.evaluate(v=>{const s=BroadcastChannel.prototype,f=s.postMessage;window.fix=()=>{s.postMessage=f};s.postMessage=function(m){if(m.k==='d')m={...m,s:m.s.replace('"v":2','"v":'+v)};f.call(this,m)}},v);
+  await B.evaluate(c=>G.net.join(c),c);await until('refused: '+why,()=>B.evaluate(w=>G.net.why===w&&!G.net.busy,why),4000);await A.evaluate(()=>{fix();G.net.leave()});await B.evaluate(()=>G.net.leave())}
+ ok('pages of different versions refuse each other');
+ // started a moment before somebody comes in: they go straight into the match
+ await A.evaluate(()=>G.net.host(false));a=await see(A);const late=L.evaluate(c=>G.net.join(c),a.code);await wait(200);await start(A);await late;await until('L plays',async()=>(await see(L)).on&&humans(await see(A))===2);
+ await L.close();await until('L gone',async()=>humans(await see(A))===1);assert((await A.evaluate(()=>seen)).includes('left'));ok('the lobby');a=await see(A);
  assert.equal(await B.evaluate(c=>G.net.join(c),a.code),true);
  await until('A and B see each other',async()=>humans(await see(A))===2&&humans(await see(B))===2);
  let b=await see(B);assert(!b.host);assert.equal(b.hostId,a.me);ok('second player joined');
@@ -73,7 +100,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   const raw=window.raw=s=>post('d',s),j=window.j=(...ev)=>raw(JSON.stringify([Math.round(performance.now()),null,ev]));
   window.st=l=>raw(JSON.stringify([Math.round(performance.now()),l,[]]));window.post=post;
   // a new face each time, or being muted would hide what the later messages do
-  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:1,n:[1,1],look:{char:0,fit:0,skin:0}}]);
+  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:2,n:[1,1],look:{char:0,fit:0,skin:0}}]);
    await new Promise(r=>setTimeout(r,500));st([[0,0,0,0,0,0,0,0,0,100,0,0,1]])}},a.code);
  await H.evaluate(()=>window.enter());
  await until('hostile page gets a seat like anyone',async()=>humans(await see(A))===4);
@@ -88,11 +115,11 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
    ()=>j(['hit',{to:B,by:id,dmg:90,w:'sniper'}]),                 // never fired one
    ()=>j(['hit',{to:B,by:id,dmg:100,w:'__proto__'}]),()=>j(['hit',{to:'constructor',by:id,dmg:10,w:'rpg'}]),
    ()=>raw('[5,null,[["boom",{"p":[1e999,0,0],"r":5,"by":"'+id+'"}]]]'),()=>j(['boom',{p,r:1e6,by:id}]),()=>j(['boom',{p,r:29,by:id,w:'nuke'}]),()=>j(['brk',{i:Array(5000).fill(1)}]),
-   ()=>raw('[5,null,[["hi",{"__proto__":{"polluted":1},"v":1,"n":[0,0],"look":{"char":0,"fit":0,"skin":0},"constructor":{"prototype":{"polluted":1}}}]]]'),
+   ()=>raw('[5,null,[["hi",{"__proto__":{"polluted":1},"v":2,"n":[0,0],"look":{"char":0,"fit":0,"skin":0},"constructor":{"prototype":{"polluted":1}}}]]]'),
    ()=>raw('[5,null,[["init",{"world":null,"mods":{"rules":{"__proto__":{"polluted":1}}}}]]]'),()=>j(['__proto__',{}]),()=>j(['constructor',{}]),()=>j(['toString',null]),
    ()=>raw('{{{'),()=>raw(''),()=>raw('['.repeat(2000)),()=>raw(123),()=>raw({a:1}),()=>raw('"s"'),()=>raw('[1e400,null,[]]'),()=>raw('[1,null,'+'['.repeat(500)+']'.repeat(500)+']'),
    ()=>st([[A,...p,0,0,0,0,0,100,0,0,1]]),()=>st([[0,1e5,0,0,0,0,0,0,0,100,0,0,1]]),()=>st([[0,null,0,0,0,0,0,0,0,100,0,0,1]]),()=>st('x'),()=>st([[0]]),
-   ()=>j(['emote',{id,k:'<img src=x onerror=alert(1)>'}]),()=>j(['hi',{v:1,n:['<b>','x'],look:{}}]),()=>j(['shot',{id,w:'rpg',o:[80,80,80],d:[0,0,1]}]),
+   ()=>j(['emote',{id,k:'<img src=x onerror=alert(1)>'}]),()=>j(['hi',{v:2,n:['<b>','x'],look:{}}]),()=>j(['shot',{id,w:'rpg',o:[80,80,80],d:[0,0,1]}]),
    ()=>j(['hit',{to:B,by:id,dmg:400,w:'fall'}]),()=>j(['hit',{to:B,by:id,dmg:200}]),()=>j(['hit',{to:B,by:id,dmg:70,w:'tank'}]),   // no such weapon, no weapon, not driving
    ()=>j(['hit',{to:B,by:id,dmg:0,w:'minigun',dir:[0,1,0],k:90}]),                                                  // a push without a shot
    ()=>j(['shot',{id,w:'nuke',o:[0,2,0],d:[0,0,1],s:1,x:A}],['hit',{to:B,by:id,dmg:255,w:'nuke'}]),                 // shooting one down is not firing one
@@ -111,7 +138,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  ok(n+' kinds of bad messages ignored');
  await H.evaluate(()=>{window.raw('x'.repeat(3e6));window.fl=setInterval(()=>{for(let i=0;i<300;i++)window.j(['boom',{p:[0,0,0],r:3,by:window.id}])},50)});
  await until('flooder thrown out',async()=>(await Promise.all([A,B,C].map(p=>p.evaluate(()=>G.net.blocked.size)))).every(n=>n===1),25000);
- await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:1,n:[1,1],look:{char:0,fit:0,skin:0}}])});await wait(800);
+ await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:2,n:[1,1],look:{char:0,fit:0,skin:0}}])});await wait(800);
  a2=await see(A);assert.equal(humans(a2),3);assert((await see(B)).on&&(await see(C)).on);
  await H.evaluate(()=>window.post('out'));await H.close();ok('flooder dropped for the session');
 
@@ -119,7 +146,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  const U=await context.newPage();await U.goto(base+'style.css');
  await U.evaluate(room=>{const ch=new BroadcastChannel('kb:'+room),id='NeverFalls1',post=window.post=(k,s)=>ch.postMessage({f:id,k,s}),say=(st,ev)=>post('d',JSON.stringify([Math.round(performance.now()),st,ev]));
   ch.onmessage=e=>{if(e.data.k==='c'&&e.data.s==='kick '+id)window.kicked=true};
-  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:1,n:[1,1],look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
+  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:2,n:[1,1],look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
  await until('U plays',()=>A.evaluate(()=>G.players.get('NeverFalls1')?.alive));
  // a few hits are nothing odd
  const shootU=(p,n)=>p.evaluate(async n=>{for(let i=0;i<n;i++){const u=G.players.get('NeverFalls1');if(!u)return;u.safe=0;G.rules.hit(u,100,{by:G.self(),w:'rpg'});await new Promise(r=>setTimeout(r,60))}},n);
@@ -159,11 +186,11 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('quick players meet',async()=>humans(await see(A))===2&&humans(await see(C))===2&&(await see(A)).hostId===(await see(C)).hostId,12000);ok('quick match');
  const F=await context.newPage();await F.goto(base+'style.css');
  await F.evaluate(code=>{for(let i=0;i<6;i++){const ch=new BroadcastChannel('kb:'+code),id='FillerFill'+i,post=(k,s,to)=>ch.postMessage({f:id,k,s,to}),me={at:Date.now()+1e5+i,away:0,n:3};
-  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:1,n:[1,1],look:{char:0,fit:0,skin:0}}]]]));
+  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:2,n:[1,1],look:{char:0,fit:0,skin:0}}]]]));
   ch.onmessage=e=>{if(e.data.k==='in')post('ok',me,e.data.f)};post('in',me);setInterval(say,900)}},(await see(A)).code);
  await until('room is full',async()=>humans(await see(A))===8);assert.equal((await see(A)).pl.length,8);
  const D=await tab('D');assert.equal(await D.evaluate(()=>G.net.quick()),true);
- const d=await see(D);assert(d.host&&humans(d)===1&&d.code!==(await see(A)).code);ok('full room: moved on to the next');
+ const d=await room(D);assert(d.random&&d.host&&d.people.length===1&&(await see(D)).code!==(await see(A)).code&&!(await see(D)).on);ok('full room: moved on to the next');
  for(const p of[A,C,D])await p.evaluate(()=>{G.net.leave();G.net.leave()});
  await wait(300);assert((await see(A)).st==='off');
  console.log(steps+' checks passed');
@@ -188,7 +215,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
    for(let i=0;i<9&&G.players.get(to)?.alive;i++){G.send('shot',{id:me.id,w,o:[me.p.x,me.p.y+1,me.p.z],d:[0,0,1],s:1});G.rules.hit(to,80,{by:me,w,head:false});await new Promise(r=>setTimeout(r,480))}},to);
   assert.equal(await A.evaluate(()=>G.net.host(false,'duel')),true);
   const code=(await see(A)).code,B=await tab('B'),C=await tab('C');
-  assert.equal(await B.evaluate(c=>G.net.join(c),code),true);
+  assert.equal(await B.evaluate(c=>G.net.join(c),code),true);await together(A,B);
   await until('both there',async()=>(await see(A)).pl.length===2&&(await see(B)).pl.length===2);
   let a=await see(A),b=await see(B);assert(a.mode==='duel'&&b.mode==='duel'&&a.pl.concat(b.pl).every(x=>!x.bot));assert.equal(await B.evaluate(()=>G.net.kind),'duel');ok('the code opens a duel, without bots');
   assert.equal(await C.evaluate(c=>G.net.join(c),code),false);assert.equal(await C.evaluate(()=>G.net.why),'full');ok('a third one stays outside');
@@ -221,13 +248,18 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   await until('A walks out',async()=>(await see(A)).code!==code,4000);assert(await A.evaluate(id=>G.net.blocked.has(id),b.me));
   for(const p of[A,B])await p.evaluate(()=>G.net.leave());
   for(const lie of[{n:1,why:'time'},{n:1,why:'left'},{n:4,why:'splat'}]){
-   assert.equal(await C.evaluate(()=>G.net.host(false,'duel')),true);const room=(await see(C)).code;
-   assert.equal(await B.evaluate(c=>G.net.join(c),room),true);await fight(1,B,C);
-   await C.evaluate(l=>G.net.broadcast('duelend',{...l,win:G.me}),lie);await until('B walks out: '+lie.why,async()=>(await see(B)).code!==room,4000);
+   assert.equal(await C.evaluate(()=>G.net.host(false,'duel')),true);const code2=(await see(C)).code;
+   assert.equal(await B.evaluate(c=>G.net.join(c),code2),true);await together(C,B);await fight(1,B,C);
+   await C.evaluate(l=>G.net.broadcast('duelend',{...l,win:G.me}),lie);await until('B walks out: '+lie.why,async()=>(await see(B)).code!==code2,4000);
    for(const p of[B,C])await p.evaluate(()=>G.net.leave())}
   ok('a host that invents a round win sits alone');
   // quick play: each kind has its own queue
   for(const[p,k]of[[A,'duel'],[C,'match'],[B,'duel']])assert.equal(await p.evaluate(k=>G.net.quick(k),k),true);
-  await until('duellists meet or wait',async()=>{const x=await see(A),y=await see(B),z=await see(C);return x.mode==='duel'&&y.mode==='duel'&&z.mode==='match'&&z.code!==x.code&&z.code!==y.code&&humans(z)===1&&x.code===y.code&&humans(x)===2});ok('quick duel and quick match never mix');
-  for(const p of[A,B,C])await p.evaluate(()=>G.net.leave())}
+  await until('duellists meet or wait',async()=>{const x=await see(A),y=await see(B),z=await see(C);return x.mode==='duel'&&y.mode==='duel'&&z.mode==='menu'&&z.code!==x.code&&z.code!==y.code&&x.code===y.code&&humans(x)===2&&humans(y)===2&&(await room(C)).random},20000);ok('quick duel and quick match never mix');
+  for(const p of[A,B,C])await p.evaluate(()=>G.net.leave());
+  // whoever is left alone goes back to waiting in the same room, also when the fight never began
+  await A.evaluate(()=>G.net.host(false,'duel'));const c3=(await see(A)).code;await B.evaluate(c=>G.net.join(c),c3);await together(A,B);await until('B is in',async()=>(await see(B)).on);await B.evaluate(()=>G.net.leave());
+  await until('A waits again',async()=>{const x=await room(A);return x?.host&&x.people.length===1&&(await see(A)).code===c3},3000);assert.equal((await see(A)).mode,'menu');
+  await B.evaluate(c=>G.net.join(c),c3);await together(A,B);await fight(1,A,B);await B.evaluate(()=>G.net.leave());await until('A won',()=>A.evaluate(()=>G.phase==='results'),9000);
+  await A.evaluate(()=>{G.start('duel')});await until('the lobby after that',()=>room(A),3000);ok('left alone in a 1v1: back to the lobby');await A.evaluate(()=>G.net.leave())}
 });

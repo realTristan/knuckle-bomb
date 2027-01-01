@@ -1,14 +1,15 @@
 // A coarse map of places to stand, built once per arena from the world's own floor samples.
 // Links are walked, dropped down, jumped up with the jetpack, or leapt from roof to roof.
-import { V } from '../core.js';
+import { G, V } from '../core.js';
 
-const GAP = 3, REACH_UP = 11, MAX = 4000;
+const GAP = 3, MAX = 4000;
 export const WALK = 0, DROP = 1, UP = 2, LEAP = 3;
 const q = V(), DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 export function makeNav(W) {
   const nx = Math.floor((W.bounds.x - 1) / GAP), nz = Math.floor((W.bounds.z - 1) / GAP), wide = nx * 2 + 1, deep = nz * 2 + 1;
-  const nodes = [], cols = Array.from({ length: wide * deep }, () => []);
+  // with less gravity they get up higher
+  const REACH_UP = Math.min(16, 11 / Math.sqrt(G.air)), wet = !!W.map?.hazard, nodes = [], cols = Array.from({ length: wide * deep }, () => []);
   const free = (x, y, z) => W.free(q.set(x, y + .02, z));
   const col = (i, k) => (i < 0 || k < 0 || i >= wide || k >= deep ? null : cols[i + k * wide]);
 
@@ -19,7 +20,7 @@ export function makeNav(W) {
       // the middle first, then a step to each side
       for (const [dx, dz] of [[0, 0], [.9, 0], [-.9, 0], [0, .9], [0, -.9]]) {
         const x = x0 + dx, z = z0 + dz, y = W.ground(x, z, y0 + .6);
-        if (Math.abs(y - y0) > 1 || !free(x, y, z)) continue;
+        if (Math.abs(y - y0) > 1 || W.hazard?.(x, y, z) || !free(x, y, z)) continue;
         const a = { i: nodes.length, x, y, z, c: i, k, to: [], kind: [], cost: [] };
         nodes.push(a);
         cols[i + k * wide].push(a);
@@ -36,7 +37,7 @@ export function makeNav(W) {
     let y = a.y;
     for (let i = 1; i <= n; i++) {
       const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n, g = W.ground(x, z, y + 1);
-      if (y - g > 1.1 || !free(x, g, z)) return false;
+      if (y - g > 1.1 || W.hazard?.(x, g, z) || !free(x, g, z)) return false;
       y = g;
     }
     return Math.abs(y - b.y) < .6;
@@ -62,10 +63,11 @@ export function makeNav(W) {
       if (h < REACH_UP) link(low, up, h < 1.2 ? LEAP : UP, d + 3 + h * 1.6);
     }
     // over a street, from one roof to the next
-    if (a.y > 4 && dir % 2 == 0) for (let n = 2; n < 5; n++) {
+    // or over water, from one deck to the next
+    if ((a.y > 4 || wet) && dir % 2 == 0) for (let n = 2; n < 5; n++) {
       const far = col(a.c + dx * n, a.k + dz * n);
       if (!far) break;
-      const b = far.find(t => t.y > 3 && a.y - t.y < 10 && t.y - a.y < 2.5);
+      const b = far.find(t => (t.y > 3 || wet) && a.y - t.y < 10 && t.y - a.y < 2.5);
       if (!b) continue;
       const gap = col(a.c + dx, a.k + dz).every(t => t.y < a.y - 2);
       if (gap && lane(a, b, Math.max(a.y, b.y) + 1.2)) link(a, b, LEAP, n * GAP * 1.2 + 4);

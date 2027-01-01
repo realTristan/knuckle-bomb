@@ -1,0 +1,60 @@
+// What you see when the water, the lava or open space bites: a shark that jumps out after you, a splash, a spring of light
+import * as THREE from 'three';
+import { G, V, clamp } from '../core.js';
+import { Batch, mats } from './build.js';
+
+const all = [], MOST = 3, TIME = .95;
+const at = V();
+function shark() {
+  const b = new Batch(), g = new THREE.Group(), blue = '#4f7fb5', white = '#f4f7ff';
+  // nose to +z
+  b.cyl(blue, .78, 1, 1.5, 0, 0, .1, .07, 9, [Math.PI / 2, 0, 0]);
+  b.cyl(blue, .2, .78, 1.5, 0, .1, -1.35, .06, 9, [-Math.PI / 2, 0, 0]);
+  b.box(blue, .18, 1, .8, 0, 1.15, -.1, .06, [-.5, 0, 0]);
+  b.box(blue, .16, 1.5, .5, 0, .35, -2.3, .06, [-.35, 0, 0]);
+  for (const s of [1, -1]) {
+    b.box(blue, 1.1, .14, .6, s * 1.1, -.35, .1, .05, [0, s * .5, -s * .35]);
+    b.box(white, .34, .38, .2, s * .5, .55, 1, .04);
+    b.box('#1c1230', .17, .2, .1, s * .5, .53, 1.12, 0);
+  }
+  // wide open
+  b.box(blue, 1.6, .45, 1.2, 0, .5, 1.35, .06, [-.45, 0, 0]);
+  b.box(white, 1.4, .35, 1.1, 0, -.6, 1.2, .06, [.4, 0, 0]);
+  b.box('#d9304f', 1.1, .7, .3, 0, -.05, .85, 0);
+  for (let i = -2; i < 3; i++) { b.box('#fff', .2, .26, .12, i * .28, .42, 1.86, .02); b.box('#fff', .2, .24, .12, i * .26, -.42, 1.7, .02); }
+  g.add(b.mesh(mats.decor));
+  g.visible = false;
+  G.scene.add(g);
+  return { g, t: 9, x: 0, z: 0, yaw: 0, y: 0 };
+}
+// d is a 'hurt' event
+export function bite(d) {
+  if (!Array.isArray(d.p)) return;
+  at.fromArray(d.p);
+  const w = d.w, near = d.id == G.me ? null : at;
+  if (w != 'shark' && w != 'magma' && w != 'void') return;
+  const c = { shark: ['#ffffff', '#7fdcff'], magma: ['#ffcb1f', '#ff5a1f'], void: ['#9ff5ff', '#8c5cf0'] }[w];
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * 6.283;
+    G.fx?.cube?.({ p: V(at.x + Math.cos(a) * .7, at.y + .3, at.z + Math.sin(a) * .7), v: V(Math.cos(a) * 3, 6 + i % 3 * 2, Math.sin(a) * 3), s: .2, c: c[i % 2], life: .9, g: 18, b: 0, fl: -2 });
+  }
+  G.audio?.play?.({ shark: 'splash', magma: 'toast', void: 'bubble' }[w], { p: near });
+  if (w != 'shark') return;
+  G.audio?.play?.('chomp', { p: near });
+  let s = all.find(q => q.t >= TIME);
+  if (!s) { if (all.length >= MOST) return; all.push(s = shark()); }
+  const p = G.players.get(d.id);
+  Object.assign(s, { t: 0, x: at.x, z: at.z, y: G.world.map.sea || 0, yaw: p ? p.yaw + Math.PI : 0 });
+}
+export function tick(dt) {
+  for (const s of all) {
+    s.g.visible = s.t < TIME;
+    if (!s.g.visible) continue;
+    s.t += dt;
+    // up, a snap in the air, and down again nose first
+    const k = clamp(s.t / TIME, 0, 1), up = Math.sin(k * Math.PI), f = (k - .5) * 6;
+    s.g.position.set(s.x + Math.sin(s.yaw) * f, s.y - 2.6 + up * 5, s.z + Math.cos(s.yaw) * f);
+    s.g.rotation.set(-Math.cos(k * Math.PI) * 1.2, s.yaw, Math.sin(k * 9) * .15, 'YXZ');
+  }
+}
+export function clear() { for (const s of all) { s.t = 9; s.g.visible = false; } }
