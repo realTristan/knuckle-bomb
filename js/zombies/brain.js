@@ -67,7 +67,7 @@ function mind(z) {
 function choose(z, b) {
   let best = null, top = 1e9;
   for (const p of G.players.values()) {
-    if (!Z.standing(p) || Z.shut?.(p.p)) continue;
+    if (!Z.standing(p) || Z.shut?.(p.p) || G.powers.hidden(p) && flat(z.p, p.p) > 6) continue;
     const s = flat(z.p, p.p) + Math.abs(z.p.y - p.p.y) * 2 - (p === b.goal ? 4 : 0);
     if (s < top) { top = s; best = p; }
   }
@@ -130,6 +130,8 @@ function strike(z, b, p) {
       if (G.time - (bitten.get(q.id) ?? -9) < .45) continue;
       bitten.set(q.id, G.time);
       bite(q, K.dmg, z.p, wide ? 14 : 4);
+      const v = G.vehicles?.of?.(q.id);
+      if (v) G.vehicles.hurt(v, K.dmg, {});
     }
   }
 }

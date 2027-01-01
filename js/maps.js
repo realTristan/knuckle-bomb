@@ -58,6 +58,7 @@ async function go(mode, map = next(mode)) {
 }
 // the picked map, or any but the last one
 function next(mode) {
+  if (mode == 'zombie') return ZOMBIE;
   const room = G.net?.busy, want = room ? G.net.map : mode == 'match' ? G.maps.match : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
   if (known(want)) return want;
   // the map made for Horror only comes up by itself there

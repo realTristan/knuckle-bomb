@@ -13,7 +13,7 @@ import * as fear from './horror/fear.js';
 const REVEAL = 5, HUNT = 120, END = 4.5, MOST = 8, LEAST = 3;
 const LIVES = 2, SAFE = 1.1;                 // cuts somebody can take, and how long nobody can cut them again
 const BLIND = 2, SLIP = 1.3, MARK = 4, BAG = 2, BACK = 25, NEAR = 1.7;
-const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3 };
+const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3, lamp: .3 };
 const PAYS = { alive: 2, win: 5, catch: 6, all: 10, boo: 1, hit: 1, last: 6 }, PAYDAY = 10;
 const PACE = 1.22, DASH = [27, .6];           // the monster outruns everybody in the open: how much faster, and its lunge: speed, seconds
 const SAW = 'chainsaw', WINS = ['monster', 'runners', 'left', 'slain'];
@@ -42,7 +42,7 @@ function fresh() {
   };
 }
 // what starts again with every round. free: when somebody was caught, hid: who sits still in a hiding place
-const round = () => ({ hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
+const round = () => ({ off: {}, hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
   ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0 });
 
 // monster, runner, or ghost: caught, or came in the middle of a round
@@ -272,6 +272,7 @@ function able(id, k, slack = 0) {
   if (!on() || D.phase != 'hunt' || G.phase != 'play' || G.time + slack < (D.used[id + k] || 0)) return false;
   const r = role(id), b = D.bag[id];
   if (k == 'bat' || k == 'peel') return r == 'runner' && b?.[k] > 0;
+  if (k == 'lamp') return r == 'runner';
   if (k == 'boo') return r == 'ghost';
   return r == 'monster' && (k == 'smash' || D.blind < G.time);
 }
@@ -300,7 +301,11 @@ function onUse(d, from) {
   if (!p || !fromOwner(p, from) || !able(p.id, d.k, .5)) return;
   const at = V(...d.p), dir = V(...d.d || [0, 0, 0]).normalize();
   D.used[p.id + d.k] = G.time + WAIT[d.k];
-  if (d.k == 'bat') {
+  if (d.k == 'lamp') {
+    // dark, and hard to see
+    D.off[p.id] = !D.off[p.id];
+    if (p.id === G.me) G.audio?.ui?.('press');
+  } else if (d.k == 'bat') {
     D.bag[p.id].bat--;
     look.flash(p, dir);
     sound('flash', near(p));
@@ -428,7 +433,9 @@ function control(raw) {
     } else if (r) {
       // with a gun the button is the trigger, as everywhere
       const gun = !!D.gun[p.id];
-      if (fire && !gun) use(p, 'bat', lookOf(p));
+      // a torch that is away comes out first
+      if (I.powerHit || fire && !gun && D.off[p.id]) use(p, 'lamp');
+      else if (fire && !gun) use(p, 'bat', lookOf(p));
       if (alt) use(p, 'peel', null, walk.set(p.p.x + Math.sin(p.yaw) * .9, p.p.y, p.p.z + Math.cos(p.yaw) * .9));
       if (!gun || D.phase == 'reveal') I.fire = false;
     }
@@ -527,7 +534,7 @@ export function update(g, dt) {
 function snapshot() {
   if (!on()) return null;
   const { n, of, phase, monster, seed, at, ids, win, endT, hits, free, bag, paid } = D;
-  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, hp: D.hp, gun: structuredClone(D.gun), turns: D.items.map(q => q.t || 0), away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
+  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, off: { ...D.off }, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, hp: D.hp, gun: structuredClone(D.gun), turns: D.items.map(q => q.t || 0), away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !Number.isInteger(s.n) || s.n < 1 || s.n < D.n || !P(s.monster) || !Array.isArray(s.ids)) return;
@@ -538,6 +545,7 @@ function restore(s) {
   for (const p of people()) {
     const o = k => (s[k] && Object.hasOwn(s[k], p.id) ? s[k][p.id] : null), b = o('bag');
     D.hits[p.id] = clamp(num(o('hits')) | 0, 0, LIVES);
+    D.off[p.id] = o('off') === true;
     if (o('free') != null) D.free[p.id] = num(o('free'));
     D.bag[p.id] = { bat: clamp(num(b?.bat) | 0, 0, BAG), peel: clamp(num(b?.peel) | 0, 0, BAG) };
   }

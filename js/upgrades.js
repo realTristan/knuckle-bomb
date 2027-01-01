@@ -9,7 +9,7 @@ export { COST };
 export const RANK = [0, 0, 0, 3, 5], STEPS = COST.length;
 // guns whose shots do not all go to the same spot
 const WIDE = new Set('minigun shotgun sniper freeze bees rifle burst pistol duals smg smgs handcannon crossbow paintball confetti fireworks pizza hotwash gum'.split(' '));
-const blasts = w => ['rpg', 'jam', 'disco'].includes(w) || !!MORE[w]?.boom;
+const blasts = w => ['rpg', 'jam', 'disco'].includes(w) || !!MORE[w]?.boom && !MORE[w].melee;
 const defs = () => G.weapons.defs;
 const more = w => Math.max(1, Math.round(defs()[w].clip * .25));
 
@@ -41,7 +41,7 @@ export const rankName = i => RANKS[RANK[i]].name;
 
 // ---------- in a fight
 // a lobby can switch them off, a 1v1 with a stranger never has them, and the guns lying about in Horror are as they are
-export const on = () => !G.horror?.on && G.net?.ups !== false;
+export const on = () => !G.horror?.on && G.net?.opts?.ups !== false;
 // the locker shoots without a player in the game, so this asks for the id
 const kinds = new Map();
 function has(id, w, kind) {

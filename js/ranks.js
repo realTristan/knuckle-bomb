@@ -10,7 +10,7 @@ const KONG = RANKS.length - 1, STEP = 100, RANK = 3 * STEP;
 // rank index -> the skin only that rank gives. A skin says so with tier
 export const SKINS = {};
 ALL.forEach((s, i) => { if (s.tier) SKINS[s.tier] = i; });
-export const skinName = i => ALL[i][0];
+export const skinName = i => ALL[i].name;
 export const tierOf = i => ALL[i]?.tier | 0;
 
 const labelOf = pts => {
@@ -53,6 +53,16 @@ const before = day => { const [y, m, n] = day.split('-').map(Number); return day
 // a missed day just starts again
 export const daysNow = (d, today = dayOf()) => [today, before(today)].includes(ready(d).runs.day) ? d.runs.days : 0;
 
+// played today. Gives the new best when it is one
+export function today(d, day = dayOf()) {
+  const { runs } = ready(d);
+  if (runs.day == day) return 0;
+  runs.days = runs.day == before(day) ? runs.days + 1 : 1;
+  runs.day = day;
+  if (runs.days <= runs.daysBest) return 0;
+  return runs.daysBest = runs.days;
+}
+
 // ---------- knockouts in one life ----------
 // one more. True when it is more than ever before
 export function knock(d) {
@@ -84,7 +94,7 @@ export const worth = (i, level, people) => {
   return { places: PLACE.map(f), win: f(DUEL.win), loss: f(DUEL.loss), horror: f(HORROR) };
 };
 // result = { mode: match | duel | horror | practice, place, of, won, draw, left, people (others were there), level (of the bots),
-// ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
+// late (came in the middle), short (first to 75), ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
 export function after(d, result) {
   const { mode, place, of, draw, left, people, level } = result;
   if (!['match', 'duel', 'horror'].includes(mode)) return null;
@@ -94,7 +104,8 @@ export function after(d, result) {
   if (mode == 'match') { base = placed(left ? of : place, of); why = `${ordinal(place)} place`; }
   else if (mode == 'duel') { base = draw && !left ? 0 : won ? DUEL.win : DUEL.loss; why = draw ? 'Draw' : won ? 'Win' : 'Loss'; }
   else { base = won ? HORROR : 0; why = won ? 'You won' : 'Good try'; }
-  const n = points(base, now.i, level, people);
+  // who came late can only win something
+  const n = Math.max(result.late ? 0 : -1e3, points(result.short ? base / 2 : base, now.i, level, people));
   const lines = [[left ? 'You left' : why, n]], streaks = [];
   rank.games++;
   if (won) {
@@ -109,12 +120,8 @@ export function after(d, result) {
   const i = rankOf(rank.pts).i, up = i > was ? i : null;
   rank.best = Math.max(was, i);
   if (result.ko > result.koWas && result.ko > 1) streaks.push({ k: 'ko', n: result.ko });
-  const today = result.day || dayOf();
-  if (runs.day != today) {
-    runs.days = runs.day == before(today) ? runs.days + 1 : 1;
-    runs.day = today;
-    if (runs.days > runs.daysBest) { runs.daysBest = runs.days; if (runs.days > 1) streaks.push({ k: 'day', n: runs.days }); }
-  }
+  const days = today(d, result.day);
+  if (days > 1) streaks.push({ k: 'day', n: days });
   return { from, pts: rank.pts, lines, up, skin: up != null ? SKINS[up] ?? null : null, streaks };
 }
 

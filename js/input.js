@@ -344,7 +344,12 @@ function showTouch() {
 }
 // these only show up when they would do something
 const some = {};
-let fill = '', lit = false;
+let fill = '', lit = false, altAs = 'alt', lampAs = false;
+const ALT = {
+  bomb: ['Drop a bomb', '<circle cx="11" cy="14" r="7"/><path d="M15 8l3-3M18 5l3 1M18 5l-1-3"/>'],
+  lunge: ['Lunge', '<path d="M4 12h13M11 5l7 7-7 7"/>'],
+  peel: ['Drop a peel', '<path d="M12 3c0 5 3 8 8 10M12 3c0 5-3 8-8 10M12 3v17"/>'],
+};
 function touchLook() {
   const p = G.self(), ride = !!G.vehicles?.of?.(G.me);
   const near = ride || !!p?.alive && !!G.vehicles?.list?.some(v => !v.driver && !v.dead
@@ -354,8 +359,13 @@ function touchLook() {
   const k = left.toFixed(2);
   if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
   show('use', near);
-  show('power', !ride && !!p?.alive && !!p.power);
+  const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
+  show('power', !ride && !!p?.alive && (lamp || !!p.power));
+  if (lamp != lampAs) { lampAs = lamp; const b = touch.el.querySelector('[data-k=power]'); b.firstChild.innerHTML = lamp ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>' : ICON.power; b.setAttribute('aria-label', lamp ? 'Light on or off' : LABEL.power); }
   show('alt', !ride || G.vehicles.of(G.me).kind == 'chopper');
+  // the zoom button does other things in Horror and in the chopper
+  const H = G.horror?.on && G.horror.role(G.me), as = ride ? 'bomb' : H == 'monster' ? 'lunge' : H == 'runner' ? 'peel' : 'alt';
+  if (as != altAs) { altAs = as; const b = touch.el.querySelector('[data-k=alt]'); b.firstChild.innerHTML = ALT[as]?.[1] || ICON.alt; b.setAttribute('aria-label', ALT[as]?.[0] || LABEL.alt); }
   const on = !ride && !!G.player?.zoom;
   if (on != lit) { lit = on; touch.el.querySelector('[data-k=alt]').classList.toggle('on', on); }
 }

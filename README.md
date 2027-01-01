@@ -4,7 +4,7 @@
 
 ![The home screen, with a monke in a space suit in front of the city](docs/home.jpg)
 
-A first person arena shooter for the browser. Cartoon monkes, eight maps that break, over 70 silly weapons from bee blasters to chainsaws, 50 gun skins and seven more that only ranks give. First to 150 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
+A first person arena shooter for the browser. Cartoon monkes, eight maps that break, over 70 silly weapons from bee blasters to chainsaws, 50 gun skins and seven more that only ranks give. Most bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
 
 | | |
 |---|---|

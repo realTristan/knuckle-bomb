@@ -53,7 +53,7 @@ function label(t) {
 function buildGun(k, s, where) {
   return A.has(k) ? A.gun(k, s, where) : G.weapons?.model?.(k, s) || null;
 }
-function showGun(k, s, where, len = 3.5) {
+export function showGun(k, s, where, len = 3.5) {
   const m = buildGun(k, s, where), g = new THREE.Group();
   if (!m) return { g, k, s, animate() {} };
   const f = fitCache[k] || (fitCache[k] = (() => {
@@ -90,7 +90,7 @@ function room() {
   tkey = new THREE.Group(); studio.add(tkey);
 }
 // true when the meshes and the skin for a picture are here. Otherwise it sends for them
-function here(key) {
+export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
   const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
@@ -810,10 +810,12 @@ function gunPicker() {
 // which streak items a match may hand you. At least one stays on
 function streakRow() {
   const d = G.save.data, box = el('div', 'picks streaks');
-  box.append(el('h3', 'sect', 'Streak items'), ...owned('streak').map(k => {
+  const mine = k => owns('streak', k);
+  box.append(el('h3', 'sect', 'Streak items'), ...owned('streak', true).map(k => {
     const b = el('button', 'slot'), s = el('span', 'cstat');
     const show = () => {
-      const on = !d.streaksOff.includes(k);
+      const on = mine(k) && !d.streaksOff.includes(k);
+      if (!mine(k)) { b.classList.add('locked'); s.textContent = 'In rewards'; return; }
       b.setAttribute('aria-pressed', on);
       s.innerHTML = on ? TICK : '';
       s.append(on ? 'On' : 'Off');
@@ -821,9 +823,11 @@ function streakRow() {
     b.dataset.snd = 'none'; b.dataset.streak = k;
     b.append(shots.pic(`gun:${k}:0`, 116), label(WEAPONS[k].n), s);
     b.onclick = () => {
+      hold(k); dress('gun');
+      if (!mine(k)) return G.audio?.ui?.('equip');
       const off = d.streaksOff.includes(k), last = !off && streaks().length < 2;
       G.audio?.ui?.(last ? 'error' : 'equip');
-      if (last) return;
+      if (last) { s.textContent = 'Keep one on'; setTimeout(show, 1400); return; }
       d.streaksOff = off ? d.streaksOff.filter(x => x != k) : [...d.streaksOff, k];
       G.save.write(); show();
     };

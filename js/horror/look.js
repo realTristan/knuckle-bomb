@@ -9,14 +9,14 @@ import { paint } from '../rules.js';
 import { makeHead } from './beast.js';
 
 // maps that say nothing about the night get this one
-const NIGHT = { top: '#070b1e', low: '#1a2440', fog: [1.5, 22], sun: ['#9db8ff', .4], hemi: ['#7088d8', '#241d3c', .3], moon: [40, 62, 35] };
+const NIGHT = { top: '#070b1e', low: '#0c1224', fog: [1, 17], sun: ['#9db8ff', .2], hemi: ['#7088d8', '#241d3c', .15], moon: [40, 62, 35] };
 const DEEP = new THREE.Color('#06223a'), BOLT = new THREE.Color('#b9c8ff'), LAMP = new THREE.Color('#ffc45c');
 const FUR = new THREE.Color('#120a22'), MOSTGLOW = 96, LAMPS = 24;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const UP = V(0, 1, 0), A = V(), B = V(), C = V(), Q = new THREE.Quaternion(), ONE = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 
 let G, root, N = null, dark = false, lamps = [], t = 0, bolt = 0, gloom = 0, boltT = 20, out = false;
-let moon, glows, cones, pools, posts, bats, peels, torches, rings, beast, hand, ghosts = [], ripples = [], flashes = [], eyes = null, lastRip = new Map();
+let stow = 0, moon, glows, cones, pools, posts, bats, peels, torches, rings, beast, hand, ghosts = [], ripples = [], flashes = [], eyes = null, lastRip = new Map();
 
 const S = () => G.horror.s;
 const basic = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, ...o });
@@ -263,7 +263,7 @@ function drawPlayers(raw) {
       if (o.visible) glows.put(A.copy(o.position).setY(o.position.y + 1.1), K.set('#5f8fff'), 3.2, .28);
       continue;
     }
-    if (r == 'runner' && p !== me && p.alive && !D.hid[p.id]) {
+    if (r == 'runner' && p !== me && p.alive && !D.hid[p.id] && !D.off[p.id]) {
       const k = clamp(1.3 - p.p.distanceTo(G.cam.position) / 42, 0, 1) * (Math.sin(t * 43 + p.p.x) > -.96 ? 1 : .2);
       Q.setFromEuler(E.set(p.pitch, p.yaw, 0));
       A.set(.55, 0, -.5).applyAxisAngle(UP, p.yaw).add(p.p).setY(p.p.y + 1.5);
@@ -298,10 +298,12 @@ function drawPlayers(raw) {
   }
   // my own torch
   const on_ = mine == 'runner' && me?.alive && !G.screen && G.phase == 'play';
-  if (on_) holdTorch(me);
-  if (hand) hand.visible = on_ && !D.gun[G.me];
+  const off = !!D.off[G.me];
+  stow += ((off ? 1 : 0) - stow) * Math.min(1, raw * 11);
+  if (on_) { holdTorch(me); hand.position.y -= stow * .9; }
+  if (hand) hand.visible = on_ && !D.gun[G.me] && stow < .97;
   const scared = D.close < 9 ? (Math.sin(t * 37) + Math.sin(t * 13.7) > 1.15 ? .25 : 1) : 1, f = flashes.find(q => q.mine);
-  const want = on_ || mine == 'runner' && me?.alive ? (D.hid[G.me] ? .2 : scared) : .22;
+  const want = on_ || mine == 'runner' && me?.alive ? (off ? .05 : D.hid[G.me] ? .2 : scared) : .22;
   TORCH.value += (want - TORCH.value) * Math.min(1, raw * 22);
   if (f) TORCH.value = Math.max(TORCH.value, 3.4 * (1 - f.t / .35));
 }
@@ -334,7 +336,7 @@ function night(raw) {
   f.color.copy(U.low.value);
   f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18);
   env.sun.color.copy(N.sun); env.sun.intensity = N.power + b * 2.2;
-  env.hemi.color.copy(N.up); env.hemi.groundColor.copy(N.down); env.hemi.intensity = N.hemi * (r == 'monster' ? 1.5 : 1) + b * .9;
+  env.hemi.color.copy(N.up); env.hemi.groundColor.copy(N.down); env.hemi.intensity = N.hemi * (r == 'monster' || r == 'ghost' ? 3 : 1) + b * .9;
   U.dark.value = 1;
   env.clouds.visible = false;
   // under water the sky belongs to the water (js/world/water.js)
@@ -349,7 +351,7 @@ function prepare() {
   const q = G.world.map?.night, own = q?.top, n = { ...NIGHT, ...own ? q : {} }, c = x => new THREE.Color(x);
   N = { own: !!own, top: c(n.top), low: c(n.low), fog: n.fog, sun: c(n.sun[0]), power: n.sun[1], up: c(n.hemi[0]), down: c(n.hemi[1]), hemi: n.hemi[2], moon: V(...n.moon).normalize() };
   // the map made for this is the darkest, whatever it asks for
-  if (own) { N.fog = [1, Math.min(17, n.fog[1])]; N.power *= .5; N.hemi *= .55; N.top.multiplyScalar(.6); N.low.multiplyScalar(.42); }
+  if (own) { N.fog = [1, Math.min(14, n.fog[1])]; N.power *= .22; N.hemi *= .26; N.top.multiplyScalar(.35); N.low.multiplyScalar(.2); }
   findLamps();
 }
 function day() {

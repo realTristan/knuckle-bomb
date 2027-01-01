@@ -271,7 +271,7 @@ export const TYPES={
       s.v.multiplyScalar(Math.exp(-1.15*dt));s.v.y+=.8*dt;
       const h=sweep(s,dt),k=Math.min(1,.35+s.t*5),w=Math.sin(s.t*13)*.08;
       s.g.scale.set(.72*k*(1+w),.72*k*(1-w),.72*k*(1+w));s.g.rim.quaternion.copy(G.cam.quaternion);
-      if(h?.pl||h?.veh){strike(s,h,20,0);popBubble(s);return drop(s)}
+      if(h?.pl||h?.veh){strike(s,h,20,5);popBubble(s);return drop(s)}
       if(h||s.t>s.life){popBubble(s);drop(s)}
     },shot(s){popBubble(s);drop(s)},size:.75},
   disco:{start(s){s.v.copy(s.d).multiplyScalar(23);s.v.y+=4;s.life=3;s.r=.38;s.fuse=9},
@@ -516,6 +516,7 @@ export function stepShots(dt){
     const s=live[i];if(!s)continue;
     dye(s.dye);
     if(dt>0){
+      if(s.p.y<-28){drop(s,true);continue}                               // fell off the map
       s.t+=dt;TYPES[s.type].step(s,dt);
       if(s.dye&&!s.done&&!TYPES[s.type].stays&&s.type!='wave'&&s.v.lengthSq()>36)G.fx?.shed?.(s.g.position,s.v,dt);
     }

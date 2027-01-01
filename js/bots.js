@@ -44,7 +44,7 @@ export const LEVEL = {
   hard: { skill: .45, lift: .55, react: .75, aim: .6, settle: 1.6, turn: 1.2, lead: 1.2, head: .3, burst: 1.4, rest: .6, memory: 2, dodge: 1.8, jet: 2,
     ups: 1.6, pick: 1.5, wait: .4, power: true, cover: true, mercy: 0, pause: 0, see: 1.3, lunge: 2.2, hides: 2, pace: 1, bolt: 1, sneak: true, lifts: 90 },
 };
-export const level = () => LEVEL[G.save.data.set.bots] || LEVEL.medium;
+export const level = () => LEVEL[G.net?.level || G.save.data.set.bots] || LEVEL.medium;
 
 let G, W, nav = null, navMap = null, count = 0, skill = .28, tuneT = 0, order = 0, paths = 0, ray = 0;
 const brains = new Map(), dummies = [], closet = [];

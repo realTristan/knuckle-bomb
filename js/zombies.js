@@ -116,6 +116,8 @@ function hit(z, dmg, o = {}) {
 function apply(z, m) {
   const K = KINDS[z.k];
   if (moves.gone(z)) return;
+  const by = m.id != null && P(m.id);
+  if (by) m.dmg = G.powers.defend(z, by, m.dmg)[0];
   m.dmg = moves.harm(z, m);
   z.hp -= m.dmg;
   z.hitT = G.time;

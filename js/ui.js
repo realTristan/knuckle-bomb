@@ -6,6 +6,8 @@ import { pic, setPic, lazy, showMonke, snapSome } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 import * as road from './road.js';
 import * as ups from './upgrades.js';
+import * as options from './options.js';
+import { initGuns } from './turning.js';
 import * as rewards from './rewards.js';
 import * as career from './career.js';
 import * as ranks from './ranks.js';
@@ -68,7 +70,7 @@ function cleanSave() {
   set.aim = ['off', 'low', 'high'].includes(old.aim) ? old.aim : 'auto';
   set.autofire = old.autofire === true;
   set.blood = old.blood === true;
-  set.ups = old.ups !== false;
+  Object.assign(set, options.clean(old));
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
   set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
   set.size = ['s', 'm'].includes(old.size) ? old.size : 'l';
@@ -106,6 +108,8 @@ const ICONS = {
   dice: '<rect x="2.500" y="2.500" width="19" height="19" rx="5"/><g fill="var(--hole,#fff)"><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/></g>',
   block: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.400"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="3.400"/>',
   tick: '<path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+  dials: '<path d="M3 7h6M17 7h4M3 17h3M14 17h7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="13" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/>',
+  cross: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.500H6A2 2 0 0 0 4 6.500V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   mouse: '<rect x="5" y="2" width="14" height="20" rx="7" fill="none" stroke="currentColor" stroke-width="2.600"/><path d="M12 3v7" stroke="currentColor" stroke-width="2.600"/>',
   car: '<path d="M2 17v-5l3-1 3-5h8l3 5 3 1v5h-2a3 3 0 0 0-6 0h-4a3 3 0 0 0-6 0z"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="18" r="2.2"/>',
@@ -149,7 +153,7 @@ const keyList = () => [['Move', ['W', 'A', 'S', 'D']], ['Look', onPad() ? ARROWS
   ['Reload', ['R']], ['Emote', ['G']], ['Scores', ['Tab']], ['Pause', ['Esc']]];
 // name in the save, label, lowest, highest, step, how it reads, first value
 const SLIDES = [['vol', 'Volume', 0, 1, .05, v => Math.round(v * 100), .8], ['music', 'Music', 0, 1, .05, v => Math.round(v * 100), .6],
-  ['sens', 'Mouse speed', .2, 3, .1, v => v.toFixed(1), 1], ['fov', 'Field of view', 70, 110, 1, v => Math.round(v), 85],
+  ['sens', 'Look speed', .2, 3, .1, v => v.toFixed(1), 1], ['fov', 'Field of view', 70, 110, 1, v => Math.round(v), 85],
   ['shake', 'Screen shake', 0, 1.5, .1, v => Math.round(v * 100), 1], ['freeze', 'Freeze on hit', 0, 2, .1, v => Math.round(v * 100), 1]];
 const keyRows = () => keyList().map(([n, k]) => `<div><dt>${n}</dt><dd>${k.map(cap).join('')}</dd></div>`).join('');
 // pick one of a few
@@ -169,7 +173,7 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 const CODE = id => `<form class="codes"><input ${id} aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
 // what you can play: name, one line about it, and who with
 const MODES = {
-  match: ['Normal match', 'First to 150 bananas', ['bots', 'online', 'friends']], duel: ['1v1', 'First to 5 rounds', ['bots', 'online', 'friends']],
+  match: ['Normal match', 'Most bananas wins', ['bots', 'online', 'friends']], duel: ['1v1', 'Random weapons, first to 5', ['bots', 'online', 'friends']],
   horror: ['Horror', 'One is the monster', ['bots', 'friends']], zombie: ['Zombies', 'Hold out together', ['bots', 'friends']], practice: ['Practice', 'Try every weapon', []],
 };
 // does it count towards your rank
@@ -189,17 +193,17 @@ const HTML = `
     <button class="next" data-act="road" data-snd="open"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}">${n}</button>`).join('')}</div></div>
-    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog soloups"><span>Weapon upgrades</span><input type="checkbox" role="switch" id="sups"></label>${CODE('id="code"')}
+    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button>${CODE('id="code"')}
     <div class="status" role="status"><p id="netmsg"></p><button class="btn white" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
-    <button class="btn yel big" data-act="go" data-snd="start">Play</button></aside>
+    <div class="gorow"><button class="btn yel big" data-act="go" data-snd="start">Play</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside>
 </section>
 ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s}" hidden><header class="top"><button class="btn white" data-act="back" data-snd="back">Leave</button><h2>${k == 'match' ? 'Lobby' : MODES[k][0]}</h2></header></section>`).join('')}
 <div id="room" hidden><div class="floor"></div><ul class="dancers" aria-hidden="true"></ul>
   <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
   <aside class="side"><ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label><label class="slide tog withups"><span>Weapon upgrades</span><input type="checkbox" role="switch" id="lups"></label>${picks('bots')}</div>
+    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>${picks('bots')}</div>
     <p class="rsay" role="status"></p>
-    <button class="btn yel big" data-act="enter" data-snd="start">Start</button></aside></div>
+    <div class="gorow"><button class="btn yel big" data-act="enter" data-snd="start">Start</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside></div>
 <div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
   ${picks('size')}
   <div class="scroll"><div class="maps"></div></div></div></div>
@@ -224,7 +228,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
     <button class="btn yel big" data-act="resume" data-snd="start">Resume</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button>
-    <button class="btn white" data-act="leave" data-snd="back">Leave</button></div>
+    <button class="btn white" data-act="leave" data-snd="back">Leave</button><p class="cost" hidden></p></div>
     <div class="people" hidden><h3>Players</h3><ul class="plist"></ul><div class="blk" role="status" hidden></div></div>
     <div class="toys" hidden><h3>Weapons</h3><div class="gungrid"></div>
       <h3>Chaos</h3><div class="chips"></div>
@@ -383,8 +387,7 @@ function setup() {
   const map = $('.mapb', side);
   H(map, w != 'bots');
   mapName(map, m == 'zombie' ? 'stop' : G.maps?.[m] || '', m != 'zombie', m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
-  // Zombies always has them and Horror never, a lobby has its own switch, and strangers all play the same
-  H($('.soloups', side), !(w == 'bots' && (m == 'match' || m == 'duel') || m == 'practice')); $('#sups').checked = G.save.data.set.ups !== false;
+  drawOpts();
   H($('.codes', side), w != 'friends');
   const go = $('[data-act=go]');
   T(go, w == 'friends' ? 'Host a lobby' : 'Play');
@@ -415,6 +418,7 @@ function onScreen(s) {
   hud.hidden = !!s || G.mode == 'menu';
   E.tab.hidden = true; E.tab._h = true;
   if (s != 'results') dropPodium();
+  optSheet(false);
   showPicks();
   const sec0 = s && $(`[data-s=${s}]`, menu), bar = $('#bar');
   C(menu, 'withbar', barOn(s));
@@ -425,8 +429,10 @@ function onScreen(s) {
   }
   if (lobby()) { sec0.append($('.status'), $('#room')); joinNote(''); hud.hidden = true; }
   if (s == 'home') home();
+  // a game that runs keeps the bots it began with
+  if (s == 'settings') H($('[data-s=settings] [data-pick=bots]').closest('.seg'), !['menu', 'practice'].includes(G.mode));
   if (s == 'settings') menu.querySelectorAll('input[data-set]').forEach(showSet);
-  if (s == 'pause') pause();
+  if (s == 'pause') { pause(); const c = $('.cost'); H(c, !career.costly()); T(c, G.mode == 'duel' ? 'Leaving now counts as a loss' : 'Leaving now counts as last place'); }
   if (s == 'road') rewards.road();
   if (s == 'rank') career.screen();
   if (s == 'unlocked') rewards.show();
@@ -439,7 +445,7 @@ function onScreen(s) {
 }
 const names = but => document.querySelectorAll('.myname').forEach(i => { if (i != but) i.value = G.save.data.name; paintName(i, G.save.data); });
 function home() {
-  $('.home .btn.big').before($('.status'));
+  $('.home .gorow').before($('.status'));
   joinNote('');
   picking(false); setup();
   if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
@@ -507,6 +513,9 @@ const ACT = {
     if (r) G.net.start();
   },
   maps: () => mapSheet(true),
+  opts: () => optSheet(true),
+  noopts: () => optSheet(false),
+  goal: b => setOpt('goal', +b.dataset.v),
   nomap: () => mapSheet(false),
   map(b) {
     if (G.net?.room) G.net.setMap(b.dataset.map);
@@ -541,6 +550,7 @@ function onKey(e) {
   }
   if (!overlay.hidden) { if (e.code == 'Escape') e.preventDefault(); return; }
   if (e.code == 'Escape' && !$('#maps').hidden) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return mapSheet(false); }
+  if (e.code == 'Escape' && optOpen) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return optSheet(false); }
   if (e.code == 'Escape' && blk?.ask) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return setBlk(null, blk.id); }
   if (!G.screen || e.ctrlKey || e.metaKey || e.altKey) return;
   const typing = e.target.matches?.('input:not([type=range]):not([type=checkbox])');
@@ -650,6 +660,55 @@ function mapName(b, id, free, size) {
   if (big) name.append(el('small', '', big));
   b.replaceChildren(p, name, ...free ? [el('span', 'chg', 'Change')] : []);
 }
+// ---------- match settings: one button next to Play, in the same panel. The cross, Done and Esc all just go back ----------
+let optOpen = false, optKey = '';
+const optNow = () => {
+  const r = lobby() && G.net?.room, mode = r ? r.zombie ? 'zombie' : r.horror ? 'horror' : r.duel ? 'duel' : 'match' : now(), pub = r ? r.random : withWho() == 'online';
+  return { box: r ? $('#room .side') : $('.home .side'), mode, fixed: pub || !!r && !r.host, pub, o: r ? r.opts : pub ? { ...options.FULL, ups: mode != 'duel' } : options.clean(G.save.data.set) };
+};
+function optSheet(open) {
+  if (open == optOpen) return;
+  const { box } = optNow();
+  optOpen = open; optKey = ''; openedAt = performance.now();
+  drawOpts();
+  if (open) $('.opts .x', box)?.focus({ preventScroll: true });
+  else if (keys) $('.optb', box)?.focus({ preventScroll: true });
+}
+function setOpt(k, v) {
+  if (optNow().fixed) return;
+  G.save.data.set[k] = v; G.save.write();
+  G.net?.setOpts?.();
+  drawOpts();
+}
+function drawOpts() {
+  const { box, mode, fixed, pub, o } = optNow(), any = options.has(mode);
+  if (!any && optOpen) optOpen = false;
+  for (const s of menu.querySelectorAll('.side')) { const on = optOpen && s == box; C(s, 'setting', on); H($('.opts', s), !on); }
+  H($('.optb', box), !any || lobby() && !!G.net?.room?.random);
+  const key = optOpen ? JSON.stringify([mode, fixed, pub, o]) : '';
+  if (key == optKey) return;
+  optKey = key;
+  if (!optOpen) return;
+  const host = $('.opts', box), at = host.contains(document.activeElement) ? document.activeElement.dataset.o : '', top = el('header'), x = el('button', 'btn sq x'), done = el('button', 'btn yel big', 'Done'), rows = el('div', 'rows');
+  x.innerHTML = ico('cross'); x.setAttribute('aria-label', 'Done');
+  for (const [b, n] of [[x, 'x'], [done, 'done']]) { b.type = 'button'; b.dataset.act = 'noopts'; b.dataset.snd = 'back'; b.dataset.o = n; }
+  top.append(el('h3', '', 'Match settings'), x);
+  for (const [k, [name, modes]] of Object.entries(options.SWITCHES)) if (modes.includes(mode)) {
+    const l = el('label', 'slide tog'), i = el('input');
+    i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = o[k]; i.disabled = fixed; i.dataset.o = k;
+    i.onchange = () => setOpt(k, i.checked);
+    l.append(el('span', '', name), i); rows.append(l);
+  }
+  if (mode == 'match') {
+    const s = el('div', 'seg goals'), d = el('div');
+    for (const n of options.GOALS) { const b = el('button', '', n); b.type = 'button'; b.dataset.act = 'goal'; b.dataset.v = n; b.dataset.o = 'g' + n; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-pressed', n == o.goal); d.append(b); }
+    d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Bananas to win');
+    s.append(el('span', '', 'First to'), d); rows.append(s);
+  }
+  if (fixed) rows.append(el('p', '', pub ? 'The same for everybody online' : 'The host picks these'));
+  host.replaceChildren(top, rows, done);
+  if (at) $(`[data-o=${at}]`, host)?.focus({ preventScroll: true });
+}
 function mapSheet(open) {
   const box = $('#maps'), was = !box.hidden, r = G.net?.room, spooky = r ? r.horror : now() == 'horror', on = r ? r.map : G.maps[now()];
   box.hidden = !open;
@@ -671,18 +730,17 @@ function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), zombie = !!r && G.net.kind == 'zombie', stuck = !!r?.host && !r.random && n < 2 && !zombie && (r.duel || !r.bots);
   C(box, 'hunt', r?.random); C(box, 'many', n > 4);
   for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
-  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random);
+  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r || r.random || r.duel || !!blk); $('#lbots').disabled = !r?.host; H($('.rsay', box), !r || r.random);
   H(go, !r?.host);
   T(go, r?.random ? r.duel ? 'Fight a bot' : 'Play with bots' : 'Start');
   if (go.disabled != stuck) go.disabled = stuck;
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
-  // guests see whether upgrades count, only the host can change it
-  H($('.withups', box), !r || r.random || r.zombie || r.horror || !!blk); $('#lups').checked = !!r?.ups; $('#lups').disabled = !r?.host;
+  drawOpts();
   // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
   const lv = $('.lset .seg', box);
-  H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots));
+  H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots && !r.zombie));
   if (r) for (const b of lv.querySelectorAll('button')) {
     const on = String(b.dataset.v == r.level);
     if (b.getAttribute('aria-pressed') != on) b.setAttribute('aria-pressed', on);
@@ -886,7 +944,8 @@ function rankRow(p, i) {
   const li = el('li', p.id == G.me ? 'me' : ''), n = el('span', 'nm', p.id == G.me ? 'You' : p.name), c = el('span', 'cr');
   nick(n, p, p.id == G.me ? '' : tint(p));
   if (!i) c.innerHTML = ico('crown');
-  li.append(el('b', 'rk', i + 1), n, c, el('b', 'sc', num(p.score)));
+  const q = G.players.get(p.id), r = el('span', 'nr'); if (q) r.innerHTML = career.badge(career.rankIx(q)); r.append(n);
+  li.append(el('b', 'rk', i + 1), r, c, el('b', 'sc', num(p.score)));
   if (p.dmg != null) li.append(el('b', 'dm', num(p.dmg)));
   if (reals().some(q => q.id == p.id)) li.append(banButton(p));
   return li;
@@ -895,13 +954,13 @@ function results() {
   rows = ranksNow();
   const duel = G.mode == 'duel', zombie = G.mode == 'zombie', win = rows[0], at = rows.findIndex(p => p.id == G.me);
   const waves = zombie ? held ?? Math.max(0, (G.zombies?.s?.wave | 0) - 1) : 0;
-  $('.wintitle').textContent = zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : win.id == G.me ? 'You win!' : win.name + ' wins!';
+  $('.wintitle').textContent = zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You made it!' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!';
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
   C($('.ranks'), 'soc', reals().length);
   C($('.results'), 'two', duel);
   const lbn = $('.lbn');
-  if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = zombie ? 'Splats' : 'Leaderboard';
+  if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = zombie ? 'Splats' : G.mode == 'horror' ? 'Most bananas' : 'Leaderboard';
   $('.ranks').replaceChildren(...show.map(([p, i]) => rankRow(p, i)));
   rewards.takeHome($('.mine', $('.earn')), $('.news'));
   career.panel($('.rankbox'));
@@ -1327,7 +1386,7 @@ export function init(g) {
   addEventListener('pointerdown', () => { keys = false; }, true);
   sounds();
   initHero(G, $('.home'));
-  initCrew(G, showMonke);
+  initCrew(G, showMonke); initGuns(G);
   applySet('vol');
   G.on('screen', ({ s }) => onScreen(s));
   G.on('started', started);
@@ -1336,8 +1395,6 @@ export function init(g) {
   G.on('duelround', () => { bannerT = 0; H(E.banner, true); });
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
-  $('#sups').addEventListener('change', e => { G.save.data.set.ups = e.target.checked; G.save.write(); });
-  $('#lups').addEventListener('change', e => G.net?.setUps?.(e.target.checked));
   G.on('purse', bunch);
   $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));
   G.on('who', onWho);

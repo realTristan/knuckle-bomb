@@ -50,7 +50,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],ups:{},splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium',ups:true}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],ups:{},splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium',ups:true,pows:true,strk:true,wild:true,goal:150}};
 G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={name:d?.name,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first

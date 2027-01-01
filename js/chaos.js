@@ -368,7 +368,8 @@ const EV = {
     go(a) {
       a.beat = 0;
       a.last = 2;
-      for (let i = 0; i < 144; i++) put(tiles, i, (i % 12 - 5.5) * 6, .07, ((i / 12 | 0) - 5.5) * 6, 1);
+      const w = Math.max(6, (Math.max(edge('x'), edge('z')) * 2 + 4) / 12);
+      for (let i = 0; i < 144; i++) put(tiles, i, (i % 12 - 5.5) * w, .07, ((i / 12 | 0) - 5.5) * w, w / 6);
       tiles.instanceMatrix.needsUpdate = true;
       tiles.visible = true;
       sound('disco');
@@ -425,6 +426,8 @@ function plan(seed) {
   const order = shuffle([...shuffle(MAIN.filter(fits), r).slice(0, 3), ...shuffle(EXTRA.filter(fits), r).slice(0, 2)], r);
   C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] }));
   C.order.push({ k: 'nuke', n: EV.nuke.n, at: NUKE_AT });
+  // a long match has them twice
+  if (G.goal > 150) C.order.push(...C.order.map(o => ({ ...o, at: o.at + 300 })));
   C.slot = 0;
   C.told = false;
   C.next = C.order[0];
@@ -451,7 +454,7 @@ function onWarn(d, from) {
   if (!fromHost(from) || !playing()) return;
   // "plan" only brings the seed, so every HUD knows what is next
   if (d.k != 'plan' && !Object.hasOwn(EV, d.k)) return;
-  if (G.mode == 'match' && num(d.s) != C.seed) { plan(num(d.s)); advance(G.time - 1); }
+  if (G.mode == 'match' && G.net?.opts.wild !== false && num(d.s) != C.seed) { plan(num(d.s)); advance(G.time - 1); }
   if (d.k == 'plan') return;
   stop();
   const e = EV[d.k];
@@ -493,7 +496,7 @@ function snapshot() {
 function restore(s) {
   if (!s || typeof s != 'object' || G.isHost) return;
   stop();
-  if (G.mode == 'match') {
+  if (G.mode == 'match' && G.net?.opts.wild !== false) {
     plan(num(s.seed));
     C.slot = clamp(num(s.slot) | 0, 0, C.order.length);
     C.next = C.order[C.slot] || null;
@@ -540,7 +543,7 @@ export function reset(g, mode) {
   C.pause = false;
   C.next = null;
   C.order = [];
-  if (mode == 'match') plan(G.isHost ? Math.random() * 1e9 | 0 : 0);
+  if (mode == 'match' && G.net?.opts.wild !== false) plan(G.isHost ? Math.random() * 1e9 | 0 : 0);
 }
 export function update(g, dt) {
   if (!playing()) { if (C.active || C.warn) stop(); return; }

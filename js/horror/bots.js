@@ -50,7 +50,8 @@ function hunt(p, b, h) {
   for (const q of H.runners()) {
     if (!q.alive) continue;
     const d = q.p.distanceTo(p.p), a = ahead(p, q);
-    if (D.hid[q.id] ? d < 2.6 : d < BACK * L.see || d < SEE * L.see && a > .3) {
+    const far = L.see * (D.off[q.id] ? .6 : 1); // no light, harder to see
+    if (D.hid[q.id] ? d < 2.6 : d < BACK * far || d < SEE * far && a > .3) {
       if (d < top && kit.sees(p, q)) { top = d; best = q; }
     } else if (!D.hid[q.id] && d < HEAR * L.see && t - h.seenT > 2 && (q.jet || Math.hypot(q.v.x, q.v.z) > 9)) {
       // it heard something over there, about

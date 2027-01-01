@@ -16,6 +16,8 @@ const ICON = {
   peel: svg('<path d="M10.800 2h2.400l.5 4.600c1.300 3.600 4 6.500 8.300 8.400-.2 1.900-1.600 2.900-3.300 2.700-2-.3-3.600-1.400-4.800-3l-.4 6c-.9 1.700-2.700 1.700-3.400 0l-.2-6c-1.400 1.700-3 2.800-5 3-1.700.2-3-.9-3-2.800 4.400-1.800 7.200-4.700 8.400-8.300Z"/>'),
   lunge: svg('<path d="M12 3l9 9-9 9v-5.500H8.500v-7H12ZM5 8.500h2v7H5Zm-3 1.500h1.700v4H2Z"/>'),
   boo: GHOST,
+  saw: SAWS,
+  lamp: svg('<path d="M1.500 9.500h8v5h-8zM10.500 9l4-2.500v11l-4-2.500z"/><path d="M17 8l4-3M18 12h5M17 16l4 3" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>'),
 };
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
@@ -90,12 +92,13 @@ function bag(D, r, t) {
   const wait = k => Math.max(0, Math.ceil((D.used[G.me + k] || 0) - t));
   // with a gun the left button shoots: its picture, its name and the shots left
   const me = G.self(), gun = r == 'runner' && D.gun[G.me];
-  const l = r == 'runner' ? [gun ? ['gun', WEAPONS[gun.w].n, '', keys[0], `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, keys[0]], ['peel', 'Peel', b.peel | 0, keys[1]]] : r == 'monster' ? [['lunge', 'Lunge', wait('lunge') || '', keys[1]]] : [['boo', 'Boo', wait('boo') || '', keys[0]]];
+  const l = r == 'runner' ? [gun ? ['gun', WEAPONS[gun.w].n, '', keys[0], `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, keys[0]], ['peel', 'Peel', b.peel | 0, keys[1]], ['lamp', 'Light', '', 'Q', !D.off[G.me]]] : r == 'monster' ? [['saw', 'Saw', '', keys[0]], ['lunge', 'Lunge', wait('lunge') || '', keys[1]]] : [['boo', 'Boo', wait('boo') || '', keys[0]]];
   const s = JSON.stringify(l) + touch;
   if (s != bagSig) {
     bagSig = s;
-    E.bag.innerHTML = l.map(([k, n, c, key]) => `<div class="box ${c === 0 || r != 'runner' && c ? 'no' : ''} ${k}">${ICON[k] || ''}<span>${n}</span><b>${c}</b>${touch ? '' : cap(key)}</div>`).join('');
-    if (gun) E.bag.firstChild.prepend(pic(l[0][4], 116, 1));
+    // a tile with its picture, how many are left in the corner, and the key with the name under it. A wait counts down on top
+    E.bag.innerHTML = l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
+    if (gun) E.bag.querySelector('.face').prepend(pic(l[0][4], 116, 1));
     E.shots = gun ? E.bag.querySelector('.gun b') : null;
   }
   if (gun) set(E.shots, String(me.ammo[gun.w] ?? gun.n));

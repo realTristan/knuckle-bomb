@@ -276,6 +276,10 @@ function wreck(v, d) {
     a1.y = Math.max(a1.y, 0) + 2;
     G.rules?.hit?.(t, 70 * (1 - far / 9), { by, w: v.kind, dir: a1.normalize().clone(), knock: 14 });
   }
+  if (G.isHost && G.mode == 'zombie') for (const t of G.targets()) {
+    const far = t.alive ? t.p.distanceTo(v.p) : 99;
+    if (far < 6.5) G.rules?.hit?.(t, 140 * (1 - far / 9), { by, w: v.kind, dir: a1.copy(t.p).sub(v.p).setY(2).normalize().clone(), knock: 14 });
+  }
   if (G.isHost) {
     if (G.weapons?.explode) G.weapons.explode(p, 5.5, 0, null, 'rpg');
     else G.send('boom', { p: arr(p), r: 5.5, w: 'rpg', by: null, s: Math.random() * 1e9 | 0 });

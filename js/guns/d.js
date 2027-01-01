@@ -31,7 +31,7 @@ function rest(s, dt) {
   const y = floor(s.p);
   if (s.p.y > y + .02) { s.v.y -= 25 * k.G.grav * dt; s.p.y = max(y, s.p.y + s.v.y * dt); } else { s.p.y = y; s.v.y = 0; }
 }
-const fling = (q, x, y, z) => { q.v.y = max(q.v.y, 0); q.ground = false; k.shove(q, t3.set(x, y, z)); };
+const fling = (q, x, y, z) => { q.v.y = max(q.v.y, 0); q.ground = false; q.zombie ? q.v.add(t3.set(x, y, z)) : k.shove(q, t3.set(x, y, z)); };
 const dust = (p, n = 6, c = '#fff6e8', c2 = '#c9b199') => k.burst(k.smoke, p, n, 3, 2, () => ({ s: k.rr(.16, .3), c, c2, life: k.rr(.25, .45) }));
 const bits = (p, n, cols, s = .12, up = 7) => k.burst(k.cube, p, n, 5, up, i => ({ c: cols[i % cols.length], s: k.rr(s * .6, s * 1.4), life: k.rr(.4, .9) }));
 

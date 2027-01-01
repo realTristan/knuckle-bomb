@@ -38,7 +38,7 @@ export const fair=k=>GUN[k];
 const BATCH={minigun:[17,14,100],flame:[0,0,56]};
 for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most*1.4];
 // Horror: how often somebody can flash, drop a peel, lunge, say boo and break a wall
-const USE={bat:[1,2],peel:[1.5,2],lunge:[.25,2],boo:[.12,2],smash:[4,6]};
+const USE={lamp:[4,5],bat:[1,2],peel:[1.5,2],lunge:[.25,2],boo:[.12,2],smash:[4,6]};
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport
 
 export class Guard{

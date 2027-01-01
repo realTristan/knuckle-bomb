@@ -28,6 +28,8 @@ function list(me, D) {
   const reach = D?.range ? D.range * 1.15 + 3 : 60;
   for (const q of G.targets()) {
     if (q === me || !q.alive || q.safe > G.time || G.mode == 'zombie' && !q.zombie) continue;
+    // in Horror only the monster is worth a shot, and it does not feel who hides
+    if (G.horror?.on && (me.id != G.horror.s.monster ? q.id != G.horror.s.monster : G.horror.s.hid[q.id])) continue;
     const car = G.vehicles?.of?.(q.id);
     if (car?.dead) continue;
     const c = all[n] || (all[n] = {}), b = car || q, s = q.scale || 1;

@@ -62,7 +62,7 @@ const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
   d.rank.best = 5; ok('the last needs Diamond', U.buy('rpg') && U.stop('rpg') == 'done' && !U.buy('rpg'));
   G.me = 'me'; const me = { id: 'me', w: 'minigun' }, you = { id: 'you', w: 'minigun' }; d.ups.minigun = 3;
   ok('they change my gun and nobody else\'s', U.clipOf(me) == 113 && U.clipOf(you) == 90 && U.relOf(me) < U.relOf(you) && U.aimOf(me) == .7 && U.hitOf('me', 'minigun') == 1);
-  G.net = { ups: false }; ok('a lobby can switch them off', U.clipOf(me) == 90 && U.aimOf(me) == 1); G.net = null;
+  G.net = { opts: { ups: false } }; ok('a lobby can switch them off', U.clipOf(me) == 90 && U.aimOf(me) == 1); G.net = null;
   ok('broken upgrades', JSON.stringify(U.clean({ rpg: 99, minigun: 'x', nope: 3, sniper: -1, bees: 2 })) == '{"rpg":5,"bees":2}');
 
   // ---------- how long it takes ----------

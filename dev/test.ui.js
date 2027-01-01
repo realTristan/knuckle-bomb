@@ -931,8 +931,8 @@ async function ranks() {
     ok('the new skin is shown', shown.includes(await p.evaluate(async () => { const { SKINS } = await import('./js/ranks.js'), { SKINS: all } = await import('./js/core.js'); return all[SKINS[1]][0]; })), shown);
     await look('results with a new rank');
     await p.evaluate(() => { G.leave(); G.start('match'); G.time = 100; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
-    ok('leaving a match alone costs nothing', await p.evaluate(() => G.save.data.rank.pts) == paid);
-    await p.evaluate(() => { G.start('duel'); G.time = 100; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
+    ok('leaving a match early costs nothing', await p.evaluate(() => G.save.data.rank.pts) == paid);
+    await p.evaluate(() => { G.start('duel'); G.time = 100; G.rules.take.t = 99; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
     ok('leaving a 1v1 is a loss', await p.evaluate(() => G.save.data.rank.games == 2 && G.save.data.rank.pts >= 300));
     await p.evaluate(() => { G.start('match'); G.hitstop = () => {}; G.freeze = 1e9; }); await tick(p, 3);
     await p.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' })); }); await look('scores with ranks');

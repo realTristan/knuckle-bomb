@@ -2,7 +2,8 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=14;
+export const PROTOCOL=15;
+import{GOALS}from'../options.js';
 import{MAPS}from'../maps/list.js';
 import{cleanName}from'../names.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
@@ -82,7 +83,7 @@ export const EVENTS={
  hitem:shape({n:int(1,12),i:int(0,15),id}),
  hdo:shape({k:one(['blind','slip','boo','mark','hurt']),id,by:opt(id),hp:opt(num(0,2000))}),
  hshot:shape({id,dmg:num(0,400),p:pos}),
- huse:shape({id,k:one(['bat','peel','lunge','boo','smash']),p:pos,d:opt(dir),s:opt(seed)}),
+ huse:shape({id,k:one(['bat','peel','lunge','boo','smash','lamp']),p:pos,d:opt(dir),s:opt(seed)}),
  // Zombies, see js/zombies.js. A zombie goes by a number: see pack() there
  zbreak:shape({n:int(1,999),until:time}),
  zwave:shape({n:int(1,999)}),
@@ -117,12 +118,13 @@ const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
 const row=tuple(id,bool,name,look,...score3);                        // id, bot, name, look, score, splats, deaths
 const json=(max)=>x=>plain(x,{n:max},0);
 const mapId=one(MAPS);
-export const LEVELS=['easy','medium','hard'];                       // how good the bots of a room are, only to show it
+export const LEVELS=['easy','medium','hard'];                       // how good the bots of a room are
+const opts=shape({ups:bool,pows:bool,strk:bool,wild:bool,goal:x=>GOALS.includes(x)?x:undefined});   // see js/options.js
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look,rank:opt(int(0,7))}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,ups:bool,map:mapId,size:one(SIZES),game:opt(one(['horror','zombie']))}),
- lobby:shape({bots:bool,ups:bool,level:one(LEVELS),map:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie']))}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,opts,level:one(LEVELS),map:mapId,want:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie']))}),
+ lobby:shape({bots:bool,opts,level:one(LEVELS),map:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie']))}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

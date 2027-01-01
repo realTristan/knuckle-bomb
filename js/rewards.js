@@ -166,6 +166,8 @@ function select(x) {
   for (const c of cards) c.b.setAttribute('aria-current', c.x == x);
   const yours = R.owns(x.kind, x.key), info = el('div', 'info'), p = art(x, 696, 1);
   info.append(tagOf(x), el('h3', '', x.name));
+  const where = { power: 'Pick it up in a normal match or Zombies', streak: 'Fill your meter to get one, in a normal match or Zombies' }[x.kind];
+  if (where) info.append(el('p', 'where', where));
   if (yours) {
     const row = el('div', 'row');
     if (fits(x)) {

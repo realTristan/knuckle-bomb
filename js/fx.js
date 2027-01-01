@@ -1368,6 +1368,7 @@ export function init() {
     fx.hitmark('kill');
     if (kills > 1) fx.streak(STREAK[Math.min(kills, 5)], 40 + Math.min(kills, 6) * 5);
   });
+  G.on('zdie', d => { if (d.by === G.me) fx.hitmark('kill'); });
   G.on('golden', d => { golden = !d.id && d.p ? { p: V(d.p[0], d.p[1], d.p[2]) } : null; });
   resize();
 }

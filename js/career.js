@@ -1,6 +1,7 @@
 // Ranks on screen: the badge, the Rank page, the panel on the results, and what a match tells js/ranks.js.
 import { pic } from './locker.js';
 import * as road from './road.js';
+import { turning, stopGuns, drawGuns } from './turning.js';
 import * as ranks from './ranks.js';
 const { RANKS, SKINS, rankOf } = ranks;
 
@@ -75,7 +76,7 @@ function counts() {
   versus ??= data().set.bots;
   pick.append(...LEVELS.map(([v, name]) => { const b = el('button', '', name); b.type = 'button'; b.dataset.v = v; b.dataset.snd = 'press'; b.onclick = () => { versus = v; draw(); }; return b; }));
   head.append(el('h3', '', 'What counts'), pick);
-  box.append(head, el('p', '', 'Only how you finish counts. Bananas and splats do not. A rank you reached is yours to keep.'), cards);
+  box.append(head, el('p', '', 'Your place at the end counts. Leaving after the first minute counts as last. A rank you reached is yours to keep.'), cards);
   draw();
   return box;
 }
@@ -83,7 +84,8 @@ function counts() {
 // ---------- the Rank page ----------
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
-  const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns');
+  const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns'); let n = 0;
+  stopGuns();
   const bar = el('span', 'bar'), f = el('i');
   f.style.transform = `translateX(${(r.into - 1) * 100}%)`;
   bar.append(f);
@@ -93,13 +95,8 @@ export function screen() {
     const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
     li.append(svg(badge(i), 'face'), el('b', '', k.name));
     if (i && skin != null) {
-      const b = el('button', 'see');
-      b.dataset.snd = 'open';
-      b.setAttribute('aria-label', `Preview ${ranks.skinName(skin)}`);
-      b.append(skinPic(skin), el('span', '', 'Preview'));
-      b.onclick = () => G.locker.preview(skin);
-      li.append(b);
-    } else if (skin != null) li.append(skinPic(skin));
+      li.append(calm ? skinPic(skin) : turning(data().load[0], skin, n++), el('small', '', ranks.skinName(skin)));
+    } else if (skin != null) li.append(calm ? skinPic(0) : turning(data().load[0], 0, n++), el('small', '', ranks.skinName(0)));
     return li;
   }));
   const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Knockouts in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };
@@ -114,12 +111,15 @@ export function screen() {
 
 // ---------- the panel on the results ----------
 // report: what the last match changed. show: where it is on its way up or down
-let report = null, show = null;
+let report = null, show = null, none = '';
 export function panel(box) {
-  box.hidden = !report;
-  box.parentElement.classList.toggle('ranked', !!report);
+  box.hidden = !report && !none;
+  box.parentElement.classList.toggle('ranked', !box.hidden);
   show = null;
-  if (!report) return;
+  if (!report) {
+    if (none) { const r = mine(), head = el('div', 'rkhead'), info = el('div'); info.append(el('b', '', r.label), el('span', 'why', none)); head.append(svg(badge(r.i, r.step), 'face'), info); box.replaceChildren(head); }
+    return;
+  }
   const head = el('div', 'rkhead'), info = el('div'), face = el('span', 'face'), label = el('b'), bar = el('span', 'bar'), fill = el('i'), list = el('ul');
   bar.append(fill);
   info.append(label, bar);
@@ -159,6 +159,7 @@ function celebrate(q) {
 // whatever opens waits until the new points have landed
 export const busy = () => G.screen == 'results' && !!show && show.t < WAIT + COUNT + (report.up != null ? 1.2 : 0);
 export function update(raw) {
+  if (G.screen == 'rank') drawGuns(raw); else stopGuns();
   if (G.screen == 'results' && show) count(raw);
 }
 
@@ -175,26 +176,34 @@ function pay(result) {
 }
 const players = () => [...G.players.values()].filter(p => !p.dummy);
 function started() {
-  report = show = null;
+  report = show = null; none = '';
   // the easiest the bots were counts
   m = { done: G.mode == 'practice', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
   ranks.down(data());
 }
+const survived = () => m.wins > 0 && m.wins * 2 >= m.rounds;
 const EASE = ['easy', 'medium', 'hard'];
 function over() {
   const res = G.rules.results;
   if (m.done || !res || G.phase != 'results' || !res.ranks.some(r => r.id == G.me)) return;
   const mode = G.mode, D = G.rules.duel;
-  // somebody who came for the last seconds did not play it, and a rival who was gone at once gave no fight
-  if (mode != 'duel' && G.rules.take.t <= LATE || mode == 'duel' && D?.left && G.time <= LEAVE) { m.done = true; return; }
+  const t = G.rules.take.t, off = why => { m.done = true; none = why; };
+  if (mode == 'zombie') { ranks.today(data()); G.save.write(); return off('Zombies is not ranked'); }
+  // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
+  if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
+  if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off('They left too early to count');
+  // others count as people when they play, not when they only stand there
+  if (mode == 'match') m.people &&= res.ranks.some(r => r.id != G.me && !r.bot && r.score > 0);
   if (EASE.indexOf(data().set.bots) < EASE.indexOf(m.level)) m.level = data().set.bots;
-  pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? m.wins > 0 && m.wins * 2 >= m.rounds : res.won, draw: mode == 'duel' && res.winner == null });
+  pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? survived() : res.won, draw: mode == 'duel' && res.winner == null, late: G.time - t > LEAVE, short: G.goal < 150 });
 }
+// leaving now is a last place or a lost 1v1. The first minute is free, and Horror has nothing to lose
+export const costly = () => !m.done && ['match', 'duel'].includes(G.mode) && G.phase == 'play' && !G.net?.waiting && G.rules.take.t > LEAVE;
 // I pressed Leave. A line that broke or a host that left never comes here
 export function quit() {
-  if (m.done || G.mode == 'menu' || G.phase != 'play' || G.mode != 'duel' && !G.online || G.net?.waiting || G.time <= LEAVE) return;
+  if (!costly()) return;
   const n = Math.max(2, players().length);
-  pay({ mode: G.mode, place: n, of: n, left: true });
+  pay({ mode: G.mode, place: n, of: n, left: true, short: G.goal < 150 });
 }
 function splat({ id, by }) {
   if (G.phase != 'play' || G.mode != 'match' && G.mode != 'duel') return;
@@ -219,6 +228,7 @@ function round({ n, win }) {
 
 export function init(g, menu) {
   G = g;
+  G.horrorWon = survived;
   page = el('section', 'screen career');
   page.dataset.s = 'rank'; page.hidden = true;
   page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2></header><div class="scroll"></div>';

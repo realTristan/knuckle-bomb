@@ -369,7 +369,7 @@ function onScore(d, from) {
 let purse = 90, purseT = 0;
 // straight into the save, so leaving early keeps them too
 function pay(n, why) {
-  n = clamp(Math.floor(n), 0, MOST - R.take.got);
+  n = clamp(Math.floor(n), 0, MOST * Math.max(1, G.goal / 150) - R.take.got);
   // somebody else's game pays no faster than anybody could earn it
   if (!G.isHost) {
     const t = performance.now() / 1000;
@@ -398,6 +398,7 @@ function smashed(id, n) {
 }
 // which power ups may lie around: what one of the people here has opened. Everything to try in practice
 function powers() {
+  if (G.net?.opts.pows === false) return [];
   const out = new Set(road.owned('power', G.mode == 'practice'));
   for (const p of G.players.values()) if (!p.bot) for (const k of p.brings || []) out.add(k);
   return road.owned('power', true).filter(k => out.has(k));
@@ -446,7 +447,7 @@ function needsHelp(p) {
 }
 // only the owner of a player runs its meter
 function addMeter(p, n) {
-  if (!G.mine(p) || p.dummy || inDuel() || inHorror()) return;
+  if (!G.mine(p) || p.dummy || inDuel() || inHorror() || G.net?.opts.strk === false) return;
   p.meter = Math.min(100, p.meter + n * (needsHelp(p) ? 1.7 : 1));
   if (p.meter < 100 || p.power || !p.alive) return;
   // the meter gives you one of your own. Bots, and practice, have everything
@@ -612,7 +613,7 @@ function callCrate() {
   const low = ranks().pop();
   let i = pick(open);
   if (low && needsHelp(low)) i = open.reduce((a, b) => (spots[a].distanceToSquared(low.p) < spots[b].distanceToSquared(low.p) ? a : b));
-  const k = Math.random() < .4 ? pick(STREAKS) : pick([...FUN, ...specials()]);
+  const k = Math.random() < .4 && G.net?.opts.strk !== false ? pick(STREAKS) : pick([...FUN, ...specials()]);
   G.send('crate', { i, p: arr(spots[i]), k });
 }
 function onCrate(d, from) {
@@ -710,7 +711,7 @@ function onOver(d, from) {
     if (p) list.push({ id: p.id, name: p.name, bot: p.bot, look: { ...p.look }, score: num(r.score), splats: num(r.splats), deaths: num(r.deaths) });
   }
   const place = list.findIndex(r => r.id == G.me) + 1;
-  finish(list, place == 1 && list.length > 1 && !inZombie(), place > 0);
+  finish(list, inHorror() ? !!G.horrorWon?.() : place == 1 && list.length > 1 && !inZombie(), place > 0);
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
 function finish(list, won, mine) {
@@ -728,10 +729,10 @@ function finish(list, won, mine) {
     if (inMatch()) s.best = Math.max(s.best, num(list[place - 1].score));
     // leaving and coming back, or doing nothing, pays nothing extra
     if (R.take.t > PLAYED && got >= TRIED) {
-      const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? PLACE[place - 1] || 0 : 0;
+      const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? Math.round((PLACE[place - 1] || 0) * Math.min(1, G.goal / 150)) : 0;
       parts.push(['Finish', END]);
       if (prize) parts.push([inDuel() ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);
-      const l = levelNow(), more = inZombie() || [...G.players.values()].some(p => p.bot && !p.dummy) ? Math.round(got * BONUS[l]) : 0;
+      const l = levelNow(), more = inZombie() || [...G.players.values()].some(p => p.bot && !p.dummy) ? Math.round((got + END + prize) * BONUS[l]) : 0;
       if (more) parts.push([l == 'hard' ? 'Hard' : 'Medium', more]);
       for (const [, n] of parts) road.earn(n);
     }
