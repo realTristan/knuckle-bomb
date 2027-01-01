@@ -248,7 +248,7 @@ export default {
       ding({ tone, notes }) { tone('sine', 1047, 1047, .45, .3, { rv: .6 }); notes('triangle', 262, [0, 4, 7, 11, 14, 11, 7], .115, .16, .45, { dl: .06, rv: .3, lp: 2600 }); tone('sine', 87, 131, .8, .25, { a: .05 }); tone('sine', 110, 55, .12, .7); },
       drop({ tone, noise, dip }) { tone('sawtooth', 900, 60, .17, .75, { lp: 2200 }); noise('lowpass', 1900, 90, .5, 1.1, { dl: .05, rv: .6 }); tone('sine', 130, 29, .5, 1.3, { dl: .05 }); noise('bandpass', 2400, 900, .05, .6, { dl: .05 }); dip(.4, .4); },
     },
-    limits: { reach: 17, extra: 1.4, prio: 1.3 },
+    limits: { loud: 0.6, reach: 17, extra: 1.6, prio: 1.3 },
     bot: { arc: [13, 1.5], feet: 1 }, puff: { c: '#fff3a0', d: '#f0b429', v: 15, n: 4, s: .24, g: 6, life: .5 },
   },
 
@@ -301,7 +301,7 @@ export default {
       tone('sine', 96, 74, .1, .45, { a: .008 }); noise('bandpass', rr(3600, 5200), 3000, .025, 1.3, { q: 7, dl: rr(0, .05) }); noise('bandpass', rr(2400, 3300), 2100, .022, 1.1, { q: 7, dl: rr(.05, .1) });
     },
     sounds: { clang({ tone, noise, dip }) { noise('highpass', 3000, 1200, .03, .8); tone('sine', 150, 42, .25, .9); for (const [f, v, d] of [[523, .42, .5], [831, .36, .4], [1397, .3, .5], [2210, .22, .3]]) tone('triangle', f, f * .985, d, v, { rv: .6 }); noise('bandpass', 2900, 2200, .05, .4, { q: 6, dl: .09 }); dip(.6, .2); } },
-    limits: { lim: [.07, 4], extra: 1.6 },
+    limits: { loud: 1.2, lim: [.07, 4], extra: 0.45 },
     duel: 2, puff: { c: '#ff6a5c', d: '#4be1ff', v: 16, n: 1, s: .15, life: .35, wide: 2.5, star: 0 },
   },
 
@@ -767,7 +767,7 @@ export default {
       // slide whistle, then the drum
       slip({ tone, noise, dip }) { tone('sine', 1900, 330, .36, .5, { vib: [11, 40], rv: .3 }); noise('bandpass', 1900, 600, .1, .6, { q: 3 }); tone('sine', 135, 38, .28, 1.2, { dl: .33 }); noise('lowpass', 1500, 200, .16, .8, { dl: .33 }); tone('triangle', 520, 200, .1, .4, { dl: .33 }); dip(.7, .3); },
     },
-    limits: { extra: .9 },
+    limits: { loud: 1.2, extra: 0.8 },
     bot: { arc: [18, 3.6] }, puff: { c: '#ffe27a', d: '#fff3c4', v: 14, n: 3, s: .2, g: 10, life: .45, star: 0 },
   },
 };

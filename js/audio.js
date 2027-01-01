@@ -767,10 +767,13 @@ audio.test = {
     lastAt.clear();
     const swap = f => { const old = X; X = e; try { f(); } finally { X = old; } };
     swap(() => { e.master.gain.value = 1.3; e.music.gain.value = .18; });
+    // the context stops once for each block of 128 samples, so what falls into the same block goes together
+    const at = new Map();
     for (const [t, f] of script) {
-      if (t <= 0) swap(f);
-      else ctx.suspend(t).then(() => { swap(f); ctx.resume(); });
+      const n = Math.ceil(t * 44100 / 128);
+      if (n <= 0) swap(f); else if (at.has(n)) at.get(n).push(f); else at.set(n, [f]);
     }
+    for (const [n, l] of at) ctx.suspend(n * 128 / 44100).then(() => { for (const f of l) swap(f); ctx.resume(); });
     const out = await ctx.startRendering();
     X = live;
     lastAt.clear();

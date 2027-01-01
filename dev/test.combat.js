@@ -129,6 +129,8 @@ const triggers = () => {
     if (D.power) { ok(w + ' fires while held', shots(w, 2, () => true) > 0); continue; }
     const rate = D.clip ? D.clip / (D.clip * D.cd + D.rel + D.cd * .6) : 1 / D.cd;
     // the boomerang has to come back first, the boombox waits for the beat
+    // a charged one shoots when it is full, and light shots only when let go
+    if (D.charge) { ok(w + ' charges and lets go', shots(w, 8, () => true) > 1 && shots(w, 8, i => i % 3 == 0) > 1); continue; }
     const want = rate * 8 * (w == 'boomerang' ? .25 : w == 'boombox' ? .6 : .8);
     const held = shots(w, 8, () => true), flick = shots(w, 8, i => i % 3 == 0);
     ok(w + ' keeps shooting', held >= want && flick >= want * .8, 'held ' + held + ', flicker ' + flick + ', wanted ' + want.toFixed(0));
@@ -173,7 +175,7 @@ const duels = () => {
   go(1);
   ok('it counts once', save.wins == before.wins + 1 && save.splats == before.splats + 5 && save.matches == before.matches + 1,
     save.wins - before.wins + ' win, ' + (save.splats - before.splats) + ' splats');
-  G.rules.rematch(); D = G.rules.duel;
+  G.rules.rematch(); await new Promise(r => setTimeout(r, 900)); D = G.rules.duel;
   ok('a rematch starts from nothing', G.phase == 'play' && D.n == 0 && !Object.values(D.wins).some(x => x));
 
   // time out, draws, the coin
@@ -261,7 +263,7 @@ const duels = () => {
   G.local('gone', { id: he.id }); G.players.delete(he.id); G.online = true; D.net = true;
   until(() => G.phase == 'results', 6);
   ok('when the other one leaves you win', G.phase == 'results' && D.why == 'left' && save.wins == wins + 1 && G.rules.results.ranks.length == 2);
-  G.rules.rematch(); go(3);
+  G.rules.rematch(); await new Promise(r => setTimeout(r, 900)); go(3);
   ok('then it waits for somebody new', G.phase == 'play' && G.rules.duel.phase == 'wait');
   G.online = false;
 

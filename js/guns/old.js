@@ -176,7 +176,7 @@ export default {
       tail(.3); dip(.5, .25);
     },
     sounds: { hit({ thump }) { thump(52, 1, .18); } },
-    limits: { loud: 1.2, extra: 2.6 },
+    limits: { loud: 1.2, extra: 4 },
   },
   // pyooo: the falling drum of every dance floor, and glitter
   disco: {

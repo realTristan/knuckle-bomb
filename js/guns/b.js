@@ -125,7 +125,7 @@ export default {
       charge({ tone, noise }) { tone('sawtooth', 96, 250, .5, .2, { lp: 900, vib: [31, 12], a: .05 }); for (let i = 0; i < 5; i++) noise('bandpass', 700 + i * 260, 900 + i * 300, .03, .3, { dl: i * .1, q: 7 }); },
       plop({ tone, noise }) { noise('lowpass', 1500, 220, .1, .8, { q: 3 }); tone('sine', 420, 120, .09, .6); tone('sine', 120, 52, .1, .6); },
     },
-    limits: { extra: .9 },
+    limits: { loud: 1.7, extra: 0.45 },
     duel: 1, bot: { arc: [14, 0] }, puff: { c: '#eaffb0', d: '#7fae3a', v: 22, n: 2, s: .22, g: 8, life: .5, cd: .6 },
   },
 
@@ -236,7 +236,7 @@ export default {
       splat({ tone, noise }) { noise('lowpass', 1900, 300, .09, .8, { q: 5 }); tone('sine', 300, 700, .05, .3); },
       squeeze({ tone, noise }) { tone('sawtooth', 130, 330, .7, .14, { lp: 1100, vib: [19, 24], a: .1 }); for (let i = 0; i < 6; i++) noise('lowpass', 500 + i * 130, 260, .08, .6, { dl: i * .13, q: 9 }); },
     },
-    limits: { lim: [.06, 5], extra: 1.6 },
+    limits: { lim: [.06, 5], extra: 0.9 },
     duel: 1, bot: { arc: [13, 0], long: 1 }, puff: { c: '#ff5a8f', d: '#2f9bff', v: 26, n: 2, s: .2, g: 12, life: .4 },
   },
 
@@ -292,7 +292,7 @@ export default {
       crunch({ noise, notes, rr }) { for (let i = 0; i < 7; i++) noise('bandpass', rr(1500, 4200), rr(900, 1600), rr(.02, .05), rr(.35, .6), { dl: .02 + i * rr(.02, .05), q: 4 }); notes('triangle', 988, [7, 3, 0, -5], .06, .1, .14, { dl: .12, rv: .4 }); },
       coin({ tone, noise }) { noise('bandpass', 3600, 3000, .03, .4, { q: 5 }); tone('sine', 2100, 2100, .25, .2, { rv: .4 }); for (let i = 0; i < 6; i++) noise('bandpass', 1300 + i * 90, 1100, .03, .5, { dl: .3 + i * .055, q: 5 }); for (let i = 0; i < 5; i++) tone('sine', 520 + i * 70, 400, .05, .3, { dl: .75 + i * .06 }); },
     },
-    limits: { reach: 18, extra: 1.3 },
+    limits: { loud: 1.8, reach: 18, extra: 0.9 },
     duel: 1, bot: { arc: [22, 4], feet: 1, min: 4 }, puff: { c: '#ffd0e4', d: '#ff3d6e', v: 18, n: 4, s: .24, g: 6, life: .5 },
   },
 
@@ -349,7 +349,7 @@ export default {
       flush({ tone, noise }) { noise('bandpass', 500, 1900, .5, .7, { a: .12, q: .8 }); noise('lowpass', 1500, 160, 1, .9, { dl: .25, a: .1, q: 3, rv: .4 }); tone('sine', 260, 60, .9, .5, { dl: .3, vib: [13, 50] }); for (let i = 0; i < 4; i++) tone('sine', 170 + i * 30, 420 + i * 60, .09, .4, { dl: .85 + i * .1 }); },
       hiss({ noise }) { noise('highpass', 3200, 5200, .5, .4, { a: .02, rv: .3 }); },
     },
-    limits: { lim: [.12, 3], loud: .9, extra: 2.4 },
+    limits: { lim: [.12, 3], loud: 0.99, extra: 2.4 },
     duel: 2, puff: { c: '#e6fbff', d: '#35b8f5', v: 24, n: 2, s: .2, g: 14, life: .5, star: 0 },
   },
 
@@ -386,7 +386,7 @@ export default {
       for (let i = 0; i < 4; i++) noise('highpass', 5200, 4200, .02, .2, { dl: .2 + i * .05 });
     },
     sounds: { wrap({ tone, noise, rr }) { for (let i = 0; i < 8; i++) noise('highpass', rr(3800, 6200), 3000, .05, .3, { dl: i * .085 }); noise('bandpass', 900, 400, .06, .7, { dl: .9, q: 2 }); tone('triangle', 523, 784, .14, .3, { dl: .95, rv: .4 }); } },
-    limits: { reach: 18, extra: 2.2 },
+    limits: { reach: 18, extra: 0.7 },
     duel: 2, puff: { c: '#ffcb1f', d: '#ee2f78', v: 17, n: 7, s: .2, g: 7, life: .7, wide: 5 },
   },
 
@@ -458,7 +458,7 @@ export default {
       crash({ tone, noise, rr }) { for (const f of [1661, 2093, 2637, 3322]) tone('triangle', f, f * .96, rr(.5, .8), .16, { rv: .8, vib: [17, 20] }); noise('highpass', 5200, 3000, .12, .4); tone('triangle', 420, 1500, .12, .3, { vib: [30, 200] }); },
       wind({ noise }) { for (let i = 0; i < 12; i++) noise('bandpass', 1900 + i % 4 * 180, 1700, .016, .55, { dl: i * .045 + (i > 3) * .12 + (i > 7) * .12, q: 7 }); },
     },
-    limits: { extra: 1 },
+    limits: { extra: 0.8 },
     duel: 1, bot: { arc: [20, 3.5], min: 3.5 }, puff: { c: '#ff9ad2', d: '#ffc21a', v: 14, n: 4, s: .2, g: 10, life: .5, star: 0 },
   },
 
@@ -564,7 +564,7 @@ export default {
       hop({ tone, noise }) { noise('highpass', 4800, 2600, .025, .5); tone('square', 1500, 260, .05, .16, { lp: 3600 }); },
       rub({ tone, noise }) { for (let i = 0; i < 6; i++) { tone('sawtooth', i % 2 ? 620 : 430, i % 2 ? 430 : 660, .11, .12, { dl: i * .15, lp: 1900, vib: [41, 50] }); noise('bandpass', 1500, 2200, .1, .3, { dl: i * .15, q: 2 }); } noise('highpass', 5600, 2600, .05, .6, { dl: 1 }); },
     },
-    limits: { lim: [.08, 4], extra: 1.8 },
+    limits: { loud: 1.6, lim: [.08, 4], extra: 0.7 },
     duel: 2, puff: { c: '#e9fbff', d: '#7a5cff', v: 26, n: 2, s: .16, life: .22, wide: 3 },
   },
 
@@ -636,7 +636,7 @@ export default {
       click({ tone, noise }) { noise('bandpass', 2700, 1900, .018, 1, { q: 2 }); noise('bandpass', 1500, 1100, .02, .7, { dl: .045, q: 3 }); tone('sine', 90, 220, .12, .8); tone('sine', 880, 1760, .14, .25, { dl: .03 }); },
       cool({ tone, noise }) { noise('highpass', 3000, 6000, .8, .35, { a: .03 }); tone('sine', 900, 120, .5, .25); for (const t of [1.0, 1.2]) noise('bandpass', 2700, 1900, .02, .8, { dl: t, q: 2 }); },
     },
-    limits: { lim: [.13, 3], loud: .85, extra: 2.4 },
+    limits: { lim: [.13, 3], loud: 1.44, extra: 1.3 },
     duel: 0, bot: { long: 1 }, puff: { c: '#fffbe0', d: '#ffb01f', v: 40, n: 2, s: .13, life: .22, star: 0 },
   },
 
@@ -697,7 +697,7 @@ export default {
       crash({ tone, noise, rr }) { noise('lowpass', 2200, 160, .3, .8, { rv: .6 }); tone('sine', 120, 38, .25, .8); for (let i = 0; i < 3; i++) tone('triangle', rr(900, 2400), rr(700, 1500), .25, .14, { dl: i * .05, rv: .5 }); },
       coal({ tone, noise }) { for (let i = 0; i < 3; i++) { noise('bandpass', 2400, 1300, .11, .5, { dl: i * .42, q: 1.2 }); for (let j = 0; j < 3; j++) noise('bandpass', 700 + j * 200, 400, .03, .5, { dl: i * .42 + .17 + j * .035, q: 3 }); } tone('triangle', 740, 700, .12, .25, { dl: 1.4, rv: .5 }); tone('triangle', 740, 700, .2, .25, { dl: 1.55, rv: .5 }); },
     },
-    limits: { prio: 1.5, reach: 24, extra: 2.2 },
+    limits: { prio: 1.5, reach: 24, extra: 1.6 },
     duel: 0, bot: { long: 1 }, puff: { c: '#ffffff', d: '#b9b0cc', v: 28, n: 7, s: .3, life: .6, cd: 1, wide: 2 },
   },
 };

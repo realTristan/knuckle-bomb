@@ -662,7 +662,7 @@ function openTab(k) {
       s.append(price);
     }
     b.append(s);
-    b._stat = s; b._no = no; b._i = i;
+    b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
     // a locked one shows where it waits on the reward road
     b.onclick = () => no ? G.rewards.open(id) : choose(b);
     all.push(b);

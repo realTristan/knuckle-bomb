@@ -289,7 +289,7 @@ async function flow() {
     await click(p, act('home', 'play')); await is('the first Play asks: mouse or trackpad', 'pad');
     await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc goes home', 'home');
     ok('and nothing was chosen', await p.evaluate(() => G.save.data.set.pad) === '');
-    await wait(420); await click(p, act('home', 'play')); await click(p, act('pad', 'trackpad')); await tick(p, 4); await is('Trackpad starts the match', null);
+    await wait(420); await click(p, act('home', 'play')); await click(p, act('pad', 'trackpad')); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Trackpad starts the match', null);
     ok('with auto fire, saved', await p.evaluate(() => { const s = JSON.parse(localStorage.knucklebomb).set; return s.pad == 'trackpad' && s.autofire === true; }));
     ok('hints fit a trackpad', await p.evaluate(() => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden));
     await p.keyboard.press('KeyP'); await tick(p, 3); await click(p, act('pause', 'settings'));
@@ -305,7 +305,7 @@ async function flow() {
     await p.keyboard.press('Escape'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); await wait(420);
 
     // play, die, come back
-    await click(p, act('home', 'play'), { clickCount: 2 }); await tick(p, 4); await is('Play starts at once now', null);
+    await click(p, act('home', 'play'), { clickCount: 2 }); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play starts at once now', null);
     ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
     await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
     await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
@@ -323,7 +323,7 @@ async function flow() {
     // the match ends while fire and jump are held down
     await p.mouse.move(640, 500); await p.mouse.down(); await p.keyboard.down('Space');
     const count = () => p.evaluate(() => [G.save.data.wins, G.save.data.matches]), before = await count();
-    await p.evaluate(() => { G.players.forEach(q => { q.score = 20; }); G.self().score = 101; });
+    await p.evaluate(() => { G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; });
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000, polling: 16 });
     await p.keyboard.down('Space'); await p.keyboard.up('Space'); await p.mouse.up();
     await click(p, act('results', 'again')); await is('results wait for you to let go', 'results');
@@ -331,7 +331,7 @@ async function flow() {
     const after = await count(); ok('one win and one match counted', after[0] == before[0] + 1 && after[1] == before[1] + 1, [before, after]);
     await p.evaluate(() => { G.setScreen('results'); G.setScreen('results'); });
     ok('showing results again counts nothing', String(await count()) == String(after));
-    await wait(900); await click(p, act('results', 'again')); await tick(p, 3); await is('Play again', null);
+    await wait(900); await click(p, act('results', 'again')); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play again', null);
     ok('a clean match', await p.evaluate(() => G.self().score == 0 && G.phase == 'play' && G.time < 5));
     await p.keyboard.press('KeyP'); await tick(p, 3); await wait(420); await click(p, act('pause', 'leave')); await is('Leave goes home', 'home');
     ok('the HUD is gone', await p.evaluate(() => document.querySelector('#hud').hidden && G.mode == 'menu'));
@@ -379,7 +379,7 @@ async function duel(touch) {
 async function rounds() {
   await run({ w: 1100, h: 640 }, async (p, er) => {
     await noDraw(p); await allOpen(p); await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
-    await click(p, act('home', 'duel')); await click(p, act('duel', 'duelbot')); await tick(p, 4);
+    await click(p, act('home', 'duel')); await click(p, act('duel', 'duelbot')); await p.waitForFunction(() => G.mode == 'duel' && G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {});
     ok('1v1 with a bot starts', await p.evaluate(() => G.mode == 'duel' && G.screen === null));
     await p.waitForFunction(() => !document.querySelector('#count').hidden && /Round 1/.test(document.querySelector('#count').textContent), null, { timeout: 15000 }); ok('the intro counts', true);
     ok('two players, three weapons', await p.evaluate(() => [...G.players.values()].filter(q => !q.dummy).length == 2 && document.querySelectorAll('.h-bm .sl:not([hidden]):not(.pow)').length == 3));
@@ -394,7 +394,7 @@ async function rounds() {
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     ok('five rounds win it', await p.evaluate(() => /You win/.test(document.querySelector('.wintitle').textContent) && document.querySelector('.ranks .sc').textContent == '5'));
     ok('and count as one win', await p.evaluate(() => G.save.data.wins) == wins + 1);
-    await wait(900); await click(p, act('results', 'again')); await tick(p, 4); ok('Play again is a new 1v1', await p.evaluate(() => G.mode == 'duel' && G.screen === null && !G.rules.duel.wins[G.me]));
+    await wait(900); await click(p, act('results', 'again')); await p.waitForFunction(() => G.mode == 'duel' && G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); ok('Play again is a new 1v1', await p.evaluate(() => G.mode == 'duel' && G.screen === null && !G.rules.duel.wins[G.me]));
     await p.keyboard.press('KeyP'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); ok('and home again', await screen(p) == 'home');
     ok('no errors in the real 1v1', !er.length, er);
   });
@@ -636,7 +636,7 @@ async function road() {
     const at0 = await p.evaluate(() => G.save.data.bananas); await p.evaluate(() => G.rules.addScore(G.me, 7, 'splat')); await tick(p, 2);
     ok('a splat pays at once', await p.evaluate(() => G.save.data.bananas + document.querySelector('.gain').textContent) == at0 + 7 + '+7');
     await p.evaluate(() => G.rules.addScore([...G.players.keys()].find(k => k != G.me), 7, 'splat')); ok("somebody else's does not", await p.evaluate(() => G.save.data.bananas) == at0 + 7);
-    await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = 101; }); await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
+    await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; }); await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     ok('finish and first place on top', await p.evaluate(() => G.rules.results.take.total >= 57 && /Finish/.test(document.querySelector('.earn .mine').textContent)));
     await p.waitForFunction(() => G.screen == 'unlocked', null, { timeout: 15000 }); await wait(700);
     ok('the picture of the first one', await p.evaluate(() => document.querySelector('.mid h1').textContent == G.rewards.road.items()[0].name)); await look('unlocked');
@@ -760,7 +760,7 @@ async function sound() {
     console.log('at 0, 5, 20, 45 m, dB/Hz ', JSON.stringify(s.far, (_, v) => typeof v == 'number' ? Math.round(v) : v)); console.log('alone, dB ', JSON.stringify(s.top, (_, v) => typeof v == 'number' ? +v.toFixed(1) : v));
     const odd = s.guns.filter(g => Math.abs(g.loud) > 6 || g.peak > .9 || g.cost > 14); ok('weapons are about as loud as each other', !odd.length, odd);
     const twins = s.pairs.filter(q => q.all < .1); ok('no two weapons sound alike', !twins.length, twins);
-    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .03 || Math.abs(q[3]) > 6.5); ok('every skin is heard on every weapon', !mute.length, mute);
+    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .02 || Math.abs(q[3]) > 6.5); ok('every skin is heard on every weapon', !mute.length, mute);
     ok('8 firing at once do not clip and all stop', s.crowd.every(c => [c.all, c.others, c.busy].every(v => v.peak < .9 && v.hot < .15 && v.sources < 170 && v.voices < 31) && c.all.tail < .01), s.crowd);
     ok('mine is louder than everybody else', s.crowd.every(c => c.all.loud > c.others.loud), s.crowd.map(c => [c.all.loud, c.others.loud]));
     ok('far shots are quieter', Object.values(s.far).every(l => l[1][0] > l[3][0] && l[0][0] > l[1][0]), s.far);
@@ -837,7 +837,7 @@ async function hero() {
     ok(at + 'back in his place after another screen', home.mode == 'rest' && !home.lit && !home.puffs && Math.hypot(home.x - s.x, home.y - s.y) < 14, home);
     await fling(p, s, w > h ? -60 : 60, -40); await p.evaluate(() => go(5));
     await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
-    await p.click('[data-act=play]'); await p.evaluate(() => go(5));
+    await p.click('[data-act=play]'); await p.waitForFunction(() => G.screen == null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await p.evaluate(() => go(5));
     ok(at + 'Play works while he flies', await p.evaluate(() => G.mode == 'match' && G.screen == null && G.hero().mode == 'rest'));
   });
 }

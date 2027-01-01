@@ -261,7 +261,7 @@ export default {
       reload({ tone, bell, rr }) { tone('sawtooth', 200, 330, .7, .2, { lp: 2400, a: .1, vib: [9, 22] }); for (let i = 0; i < 8; i++) bell(rr(1150, 1350), [1, 2.2], .05, .28, { dl: .08 + i * .08 }); },
       hit({ noise }) { noise('lowpass', 1200, 350, .05, .4, { q: 12 }); },
     },
-    limits: { lim: [.045, 5], loud: .25, extra: 13 },
+    limits: { lim: [.045, 5], loud: .25, extra: 16 },
     duel: 2, puff: { c: '#ffe3ef', d: '#ff8fb4', v: 20, n: 2, s: .13, g: 8, life: .35, wide: 2 },
   },
 };

@@ -7,7 +7,7 @@
 .hero{position:relative;flex:1 1 330px;min-height:0;max-height:max(330px,48vh);border-radius:28px;background:#5d3bc2;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/minmax(0,1.06fr) minmax(0,1fr);align-items:center}
 .road{justify-content:safe center}
 .rays{position:absolute;inset:0;width:100%;height:100%}.rays g{fill:#6b49d2}.unlocked .rays g{fill:#5a38bd}
-.show{position:relative;height:100%;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:20px}
+.show{position:relative;height:100%;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:20px 34px}
 .show .pic{width:100%;height:100%;object-fit:contain;min-height:0}.hero.shut .pic{filter:brightness(.42) saturate(.55)}
 .sign{display:grid;place-items:center}.sign svg{width:74%;height:86%}
 .info{position:relative;display:flex;flex-direction:column;gap:clamp(9px,2.4vh,20px);padding-right:36px;min-width:0}
