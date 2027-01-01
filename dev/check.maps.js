@@ -12,10 +12,12 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  console.log(`${id} ${mode}: ${m.n} blocks, ${m.builds.length} builds, ${m.posts.length} posts, ${m.spawns.length} spawns, ${m.crates.length} crates, ${(P.power||[]).length} power, built in ${Math.round(t1-t)} ms, paths ${Math.round(t2-t1)} ms, bots reach ${reach} and come back from ${home} of ${nav.nodes.length}`);
  ok('size',m.bx<46&&m.bz<46&&m.builds.length<32&&m.n<14000);
  // a place: on a floor, room to stand, dry. Bots must get away from a spawn, for the others it is only said
- const place=(k,p,strict)=>{const y=W.ground(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
+ const good=(x,y,z)=>{const g=W.ground(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
+ const near=p=>{for(let r=.5;r<7;r+=.5)for(let a=0;a<6.28;a+=.4)for(const dy of[0,1,-1,.5,2,-2,3,-3]){const x=+(p.x+Math.cos(a)*r).toFixed(1),z=+(p.z+Math.sin(a)*r).toFixed(1);if(good(x,p.y+dy,z)&&good(x+.5,p.y+dy,z)&&good(x-.5,p.y+dy,z))return`try ${x}, ${p.y+dy}, ${z}`}return'nothing near'};
+ const place=(k,p,strict)=>{const bad0=bad,y=W.ground(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
   ok(k+' '+at(p)+' stands on something',Math.abs(y-p.y)<.3,'floor '+y);ok(k+' '+at(p)+' has room',W.free(V(p.x,y+.02,p.z)));ok(k+' '+at(p)+' is safe',!W.hazard(p.x,y,p.z));
   ok(k+' '+at(p)+' is inside',Math.abs(p.x)<m.bx-.7&&Math.abs(p.z)<m.bz-.7);
-  const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p))};
+  const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p));if(bad>bad0)console.log('        '+near(p))};
  m.spawns.forEach((p,i)=>place('spawn '+i,p,1));
  if(mode=='match'){
   ok('enough places',m.spawns.length>=10&&m.crates.length>=7&&(P.power||[]).length>=10);
@@ -31,6 +33,10 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  // the same holes on two pages, and everything back
  const whole=W.state(),hits=()=>{for(let i=0;i<14;i++)W.blast(V(Math.sin(i*2.4)*m.bx*.8,1+i%5*3,Math.cos(i*1.7)*m.bz*.8),4,i)};
  hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&one!=whole);W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
+ // what hangs in the air would fall at the first hit
+ {const id=(x,y,z)=>x<-46||z<-46||y<0||x>45||z>45||y>43?-1:m.grid[x+46+92*(z+46+92*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
+ while(L.length){const i=L.pop();for(const[a,b,c]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=id(m.X[i]+a,m.Y[i]+b,m.Z[i]+c);if(n>=0&&n<m.n&&!see[n]&&m.B[n]==m.B[i]){see[n]=1;L.push(n)}}}
+ const air={};for(let i=0;i<m.n;i++)if(!see[i]&&!m.builds[m.B[i]].hard){const k=m.builds[m.B[i]].name;(air[k]||=[]).push([m.X[i],m.Y[i],m.Z[i]].join())}for(const k in air)ok('nothing hangs in the air',air[k].length<1,k+' '+air[k].length+': '+air[k].slice(0,6).join(' '))}
  // nobody gets stuck: drop a body everywhere and see that it ends up somewhere free
  let stuck=0;for(let x=-m.bx+1;x<m.bx;x+=1.5)for(let z=-m.bz+1;z<m.bz;z+=1.5)for(const y of[0,4,9,16]){const p=V(x,y,z);for(let i=0;i<8;i++)W.collide(p,.62,2.9,V(0,-1,0));if(!isFinite(p.x+p.y+p.z)||p.y<-.01||Math.abs(p.x)>m.bx||Math.abs(p.z)>m.bz||!W.free(p))stuck++}ok('nobody gets stuck',stuck<4,stuck);
  if(process.env.HIGH)for(let z=-m.bz;z<m.bz;z++){let s='';for(let x=-m.bx;x<m.bx;x++){const y=W.ground(x+.5,z+.5,+process.env.HIGH);s+=W.hazard(x+.5,y,z+.5)?'~':y?y>35?'#':Math.ceil(y-.01).toString(36):'.'}console.log(s)}

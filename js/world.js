@@ -134,11 +134,14 @@ function bake() {
 
 function finish(map, plans) {
   let n = 0;
+  // two plans in one place: the later one wins, or the faces would flicker
+  const taken = new Set();
+  for (const p of [...plans].reverse()) for (const k of [...p.cells.keys()]) taken.has(k) ? p.cells.delete(k) : taken.add(k);
   for (const p of plans) n += p.cells.size;
   Object.assign(map, {
     n, X: new Int8Array(n), Y: new Uint8Array(n), Z: new Int8Array(n), B: new Uint8Array(n), on: new Uint8Array(n).fill(1), due: new Uint8Array(n), hp: new Uint8Array(n),
     A: new Float32Array(n).fill(1), SX: new Float32Array(n), SZ: new Float32Array(n), C: new Float32Array(n * 3), glass: new Uint8Array(n),
-    sc: new Uint8Array(n), slope: new Uint8Array(n), doom: new Float32Array(n), seen: new Uint8Array(n), stack: new Int32Array(n), base: new Uint8Array(n), popT: new Float32Array(n), pops: [], flat: null
+    sc: new Uint8Array(n), slope: new Uint8Array(n), doom: new Float32Array(n), seen: new Uint8Array(n), stack: new Int32Array(n), base: new Uint8Array(n), rest: new Uint16Array(n), popT: new Float32Array(n), pops: [], flat: null
   });
   let id = 0;
   plans.forEach((p, b) => {
@@ -165,7 +168,7 @@ function finish(map, plans) {
     for (const c of L) { box.expandByPoint(tmpP.set(c.x, c.y, c.z)); box.expandByPoint(tmpP.set(c.x + 1, c.y + 1, c.z + 1)); }
     mesh.boundingBox = box; mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     map.root.add(mesh);
-    const q = { name: p.name, i: b, s, e: id, mesh, aS, box, hard: !!p.o.hard, lost: 0, due: 0, burnt: 0, hitAt: -99, wait: map.wait, grow: null, lo: 1e9, hi: -1, ulo: 1e9, uhi: -1 };
+    const q = { name: p.name, i: b, s, e: id, mesh, aS, box, hard: !!p.o.hard, carries: 0, lost: 0, due: 0, burnt: 0, hitAt: -99, wait: map.wait, grow: null, lo: 1e9, hi: -1, ulo: 1e9, uhi: -1 };
     mesh.onBeforeRender = () => { q.ulo = 1e9; q.uhi = -1; };
     map.builds.push(q);
   });
@@ -173,6 +176,11 @@ function finish(map, plans) {
   for (let i = 0; i < n; i++) {
     if (!map.Y[i]) { map.base[i] = 1; continue; }
     for (const d of NEAR) { const v = gridAt(map, map.X[i] + d[0], map.Y[i] + d[1], map.Z[i] + d[2]); if (v == STATIC || v && map.builds[map.B[v - 1]].hard) map.base[i] = 1; }
+  }
+  // a container stands on the ship, a bridge ends at a tree house: if that goes, this falls too
+  for (let i = 0; i < n; i++) if (!map.base[i]) for (const [a, b, c] of UNDER) {
+    const v = gridAt(map, map.X[i] + a, map.Y[i] + b, map.Z[i] + c);
+    if (v && map.B[v - 1] != map.B[i]) { map.rest[i] = v; map.builds[map.B[v - 1]].carries |= 1 << map.B[i]; break; }
   }
   for (let i = 0; i < n; i++) writeBlock(map, i, 1);
   flush(map);
@@ -200,6 +208,7 @@ function writeColor(m, id) {
   touch(q, id);
 }
 function writeBlock(m, id, s) { writeScale(m, id, s); writeSides(m, id); writeColor(m, id); }
+const UNDER = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 const NEAR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const gridAt = (m, x, y, z) => { const i = x + HALF, k = z + HALF; return i < 0 || k < 0 || y < 0 || i >= N || k >= N || y >= TALL ? 0 : m.grid[cellAt(i, y, k)]; };
 function neighbour(m, id, d) {
@@ -313,9 +322,9 @@ function wake(m, q, wait) { q.hitAt = now; q.wait = wait || m.wait; if (q.due) q
 // everything that no longer reaches the ground falls
 function drop(m, q) {
   if (q.hard) return 0;
-  const { seen, stack, on, due, base } = m;
+  const { seen, stack, on, due, base, rest } = m, held = id => base[id] || rest[id] && (on[rest[id] - 1] || due[rest[id] - 1]);
   let top = 0, n = 0;
-  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if ((on[id] || due[id]) && base[id]) { seen[id] = 1; stack[top++] = id; } }
+  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if ((on[id] || due[id]) && held(id)) { seen[id] = 1; stack[top++] = id; } }
   while (top) {
     const id = stack[--top];
     for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= q.s && o < q.e && (on[o] || due[o]) && !seen[o]) { seen[o] = 1; stack[top++] = o; } }
@@ -326,6 +335,22 @@ function drop(m, q) {
     if (n % 14 == 1) dust(m.X[id] + .5, m.Y[id] * .5, m.Z[id] + .5, rr(1, 2));
   }
   if (n > 60) { G.fx?.shake?.(Math.min(.5, n / 400)); G.audio?.play?.('land', { p: q.mesh.boundingSphere.center, vol: 1, pitch: .5 }); }
+  return n;
+}
+// hit: a bit for every build that lost something. Then what stood on those
+function settle(m, hit, wait) {
+  let n = 0;
+  for (let round = 0; hit && round < 8; round++) {
+    let more = 0;
+    for (const q of m.builds) {
+      if (!(hit & 1 << q.i) || q.hard) continue;
+      const k = drop(m, q);
+      if (k) wake(m, q, wait);
+      n += k;
+      if (!round || k) more |= q.carries;
+    }
+    hit = more;
+  }
   return n;
 }
 function blast(p, r, seed = 1) {
@@ -346,8 +371,8 @@ function blast(p, r, seed = 1) {
       if (kill(m, id)) { n++; if (chunks++ < 50) { const s = rr(7, 14) / Math.max(.5, d); chunk(m, id, dx * s, dy * s + rr(2, 7), dz * s); } }
     } else if (d < e + 1.1) scorch(m, id);
   }
-  for (const q of m.builds) if (hit & 1 << q.i && !q.hard) { wake(m, q); if (n) n += drop(m, q); }
-  return n;
+  for (const q of m.builds) if (hit & 1 << q.i && !q.hard) wake(m, q);
+  return n ? n + settle(m, hit) : 0;
 }
 // a bullet hit. n is its damage. Only the shooter decides, then everyone hears about it.
 function chip(hit, n = 10, own = true) {
@@ -372,7 +397,7 @@ function onBreak(d) {
     if (!kill(m, id)) continue;
     chunk(m, id, rr(-3, 3), rr(3, 7), rr(-3, 3)); wake(m, q); hit |= 1 << q.i;
   }
-  for (const q of m.builds) if (hit & 1 << q.i) drop(m, q);
+  settle(m, hit);
 }
 // The nuke. Which blocks go is fixed by the seed, they vanish from the middle outwards over a second.
 function flatten(seed = 1) {
@@ -397,7 +422,9 @@ function stepFlatten(m, dt) {
   }
   if (m.flat.t < 1.1) return;
   m.flat = null; m.doom.fill(0); BUDGET.cubes = 90; BUDGET.smoke = 12;
-  for (const q of m.builds) if (q.lost) { wake(m, q, WAIT_NUKE); drop(m, q); }
+  let hit = 0;
+  for (const q of m.builds) if (q.lost) { wake(m, q, WAIT_NUKE); hit |= 1 << q.i; }
+  settle(m, hit, WAIT_NUKE);
 }
 
 // ------------------------------------------------------------------ growing back
@@ -530,7 +557,9 @@ function setState(s) {
   restore(m); BUDGET.cubes = BUDGET.smoke = 0;
   if (bits) {
     for (let id = 0; id < m.n; id++) if (u.charCodeAt(id >> 3) >> (id & 7) & 1) kill(m, id);
-    for (const q of m.builds) if (q.lost) { wake(m, q); drop(m, q); }
+    let hit = 0;
+    for (const q of m.builds) if (q.lost) { wake(m, q); hit |= 1 << q.i; }
+    settle(m, hit);
   }
   return true;
 }
@@ -740,7 +769,7 @@ function ray(o, d, max = 200) {
     if (w < t1) { t1 = w; bx = a ? 0 : -Math.sign(q); bz = a ? -Math.sign(q) : 0; }
   }
   if (inside && t1 < end) { end = Math.max(0, t1); kind = 'bound'; nx = bx; nz = bz; }
-  if (d.y < -1e-6) { const f = -o.y / d.y; if (f >= 0 && f < end) { end = f; kind = 'floor'; nx = nz = 0; ny = 1; } }
+  if (d.y < -1e-6 && !M.stars) { const f = -o.y / d.y; if (f >= 0 && f < end) { end = f; kind = 'floor'; nx = nz = 0; ny = 1; } }
   if (t0 <= Math.min(t1, end)) {
     for (const p of M.posts) {
       const x = o.x - p.x, z = o.z - p.z, a = d.x * d.x + d.z * d.z, b = x * d.x + z * d.z, c = x * x + z * z - p.r * p.r, D = b * b - a * c;
@@ -809,9 +838,9 @@ function stepMood(raw) {
 const world = {
   collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild,
   ground: (x, z, y) => floorAt(x, z, y),
-  // what bites there: 'shark', 'magma' or 'void', the map knows. Lava from the chaos event is another thing
-  hazard: (x, y, z) => M?.hazard?.(x, y, z) || '',
-  ice(on) { icy = !!on; world.slippery = icy; },
+  // what bites there, or nothing. With a time (G.time, the same on every page) traps count only while they are out. Lava from the chaos event is another thing
+  hazard: (x, y, z, t) => M?.hazard?.(x, y, z, t) || '',
+  ice(on) { icy = !!on; },
   mood(k) { mood = MOODS[k] ? k : 'day'; },
   // draw the city's shadows again, at another size when one is given
   shadows(n) {
@@ -821,7 +850,9 @@ const world = {
   },
   // is there room for a body at this place
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
-  slippery: false, floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
+  // ice under this place: the chaos event, or the map's own
+  slick: p => icy || !!M?.slick?.(p.x, p.y, p.z),
+  floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
 };
@@ -878,7 +909,7 @@ export function init() {
 }
 export function reset(_, mode) {
   use(mode == 'practice' ? 'yard' : mode == 'menu' ? 'city' : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
-  noBite(); floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
+  noBite(); floor = null; world.floor = null; icy = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
   cam.fov = mode == 'menu' ? 46 : G.save.data.set.fov || 85; cam.updateProjectionMatrix();
@@ -888,6 +919,7 @@ function shadowsUnder() {
   const put = (p, r) => {
     if (n >= 32 || !p) return;
     const y = floorAt(p.x, p.z, p.y + .3), k = clamp(1 - (p.y - y) / 26, .25, 1);
+    if (M.stars && y <= 0) return;
     tmpM.compose(tmpP.set(p.x, y + .09 + n * .0012, p.z), tmpQ.identity(), tmpS.setScalar(r * k)); env.blobs.setMatrixAt(n++, tmpM);
   };
   for (const p of G.players.values()) if (p.alive) put(p.p, .95 * p.scale);

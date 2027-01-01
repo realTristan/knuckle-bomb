@@ -10,7 +10,7 @@ const play=async([id,mode,secs,views])=>{
  await G.maps.load(id);G.start(mode,{map:id});
  const seen=new Map,bites={},W=G.world,out={id:G.mapId,bad:0,still:[],splats:0,air:G.air};
  if(mode=='match'){G.bots.fill(7);G.self().alive=false;G.self().respawnAt=1e9}
- const off=[G.on('hurt',d=>{if(['shark','magma','void'].includes(d.w))bites[d.w]=(bites[d.w]||0)+1}),G.on('die',()=>out.splats++)];
+ const off=[G.on('hurt',d=>{if(['shark','croc','magma','void','spike','boulder'].includes(d.w))bites[d.w]=(bites[d.w]||0)+1}),G.on('die',()=>out.splats++)];
  const shots=[];
  for(let s=0;s<secs&&G.phase=='play';s++){
   H.run(1);if(s%5==0)await new Promise(r=>setTimeout(r));

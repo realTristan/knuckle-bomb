@@ -420,7 +420,7 @@ function step(v, dt) {
   if (v.driver && !p?.alive) { unseat(v.driver); return; }
   const o = control(p), local = simulates(v);
   // wheels do not like water or lava
-  if (local && v.kind != 'chopper' && W.hazard?.(v.p.x, v.p.y, v.p.z) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
+  if (local && v.kind != 'chopper' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
   v.aimYaw += turnTo(v.aimYaw, p ? p.yaw : v.yaw) * (1 - Math.exp(-(v.kind == 'tank' ? 9 : 16) * dt));
   v.aimPitch = ease(v.aimPitch, p ? p.pitch : 0, 14, dt);
   if (local) {
@@ -552,7 +552,7 @@ function roll(v, p, o, dt) {
   v.fuel = clamp(v.fuel + (boost ? -dt / 1.9 : dt / 3.5), 0, 1);
   // empty: it comes back when the key is let go or after a moment, instead of stuttering
   if (!v.fuel) v.dry = true; else if (!o.boost || v.fuel > .3) v.dry = false;
-  const gas = boost ? 1 : want, grip = v.ground ? 1 : .12, icy = W.icy || W.slippery ? .35 : 1;
+  const gas = boost ? 1 : want, grip = v.ground ? 1 : .12, icy = W.slick?.(v.p) ? .35 : 1;
   if (gas > 0) { const top = boost ? K.boost : K.top * gas; if (run < top) run = Math.min(top, run + K.acc * (boost ? 1.9 : run < 0 ? 2.2 : 1) * grip * dt); else run = ease(run, top, 1.4, dt); }
   else if (gas < 0) run = Math.max(-K.back, run + gas * K.acc * (run > 0 ? 1.9 : .8) * grip * dt);
   else run = ease(run, 0, v.ground ? (p ? .9 : 2.5) : .05, dt);

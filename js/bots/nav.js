@@ -64,13 +64,13 @@ export function makeNav(W) {
     }
     // over a street, from one roof to the next
     // or over water, from one deck to the next
-    if ((a.y > 4 || wet) && dir % 2 == 0) for (let n = 2; n < 5; n++) {
+    if (a.y > 4 && dir % 2 == 0 || wet) for (let n = 2; n < (wet && dir % 2 == 0 ? 6 : 5) / (wet && dir % 2 ? 1.25 : 1); n++) {
       const far = col(a.c + dx * n, a.k + dz * n);
       if (!far) break;
       const b = far.find(t => (t.y > 3 || wet) && a.y - t.y < 10 && t.y - a.y < 2.5);
       if (!b) continue;
       const gap = col(a.c + dx, a.k + dz).every(t => t.y < a.y - 2);
-      if (gap && lane(a, b, Math.max(a.y, b.y) + 1.2)) link(a, b, LEAP, n * GAP * 1.2 + 4);
+      if (gap && lane(a, b, Math.max(a.y, b.y) + 1.2)) link(a, b, LEAP, n * GAP * (dir % 2 ? 1.7 : 1.2) + 4);
       break;
     }
   });

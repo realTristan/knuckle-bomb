@@ -25,7 +25,7 @@ export const KING_HP = 500;
 const MAX_DMG = {
   minigun: 60, rpg: 150, shotgun: 200, sniper: 250, glove: 150, boomerang: 120, jam: 150, bees: 50, flame: 50,
   freeze: 90, toaster: 120, bubble: 90, plunger: 100, boombox: 120, disco: 120, piano: 500, blackhole: 250, nuke: 999,
-  fall: 999, lava: 60, shark: 30, magma: 30, void: 30, meteor: 200, fling: 120, slam: 120,
+  fall: 999, lava: 60, shark: 30, magma: 30, void: 30, croc: 30, spike: 30, boulder: 50, meteor: 200, fling: 120, slam: 120,
 };
 const DMG_DEFAULT = 200;
 // longest time each status may last
@@ -220,10 +220,10 @@ function onHurt(d, from) {
 
 // ---------- places that bite: deep water, lava, open space ----------
 // hp it costs, and how hard it throws you back up. Worked out by whoever owns the player, everybody sees the 'hurt' it sends
-const BITE = { shark: [14, 17], magma: [15, 14], void: [18, 17] };
+const BITE = { shark: [14, 17], magma: [15, 14], void: [18, 17], croc: [14, 17], spike: [16, 13], boulder: [28, 15] };
 function tickHazard(p, dt) {
   p.biteT = (p.biteT || 0) - dt;
-  const k = p.biteT <= 0 && !G.vehicles?.of?.(p.id) && G.world?.hazard?.(p.p.x, p.p.y, p.p.z);
+  const k = p.biteT <= 0 && !G.vehicles?.of?.(p.id) && G.world?.hazard?.(p.p.x, p.p.y, p.p.z, G.time);
   if (!k || lavaOn() && p.p.y < .5) return;
   p.biteT = .7;
   const [dmg, up] = BITE[k];
@@ -542,7 +542,7 @@ function tickGold(dt) {
   if (W?.ground) {
     let y = W.ground(g.p.x, g.p.z, g.p.y + .6);
     if (W.solid?.(g.p.x, y + .5, g.p.z)) y = W.ground(g.p.x, g.p.z, 200);
-    g.p.y = y > g.p.y ? y : Math.max(y, g.p.y - 14 * dt);
+    g.p.y = y > g.p.y ? y : Math.max(y, g.p.y - 14 * Math.sqrt(G.air) * dt);
   }
   if (!G.isHost) return;
   const c = goldCentre(), home = Math.hypot(g.p.x - c.x, g.p.z - c.z) < 1;
@@ -602,7 +602,7 @@ function tickCrates(dt) {
       continue;
     }
     const y = G.world?.ground ? G.world.ground(c.x, c.z, 200) : 0;
-    c.y = Math.max(y, c.y - (c.down ? 16 : 8) * dt);
+    c.y = Math.max(y, c.y - (c.down ? 16 : 8) * Math.sqrt(G.air) * dt);
     if (c.y <= y && !c.down) {
       c.down = true;
       G.fx?.puff?.({ p: V(c.x, y + .2, c.z), s: 1.1, grow: .1, c: '#fff6e8', c2: '#c9b199' });

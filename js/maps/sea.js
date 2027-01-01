@@ -4,7 +4,7 @@ import { Plan, Batch, building, crateStack, can, rise, hull, foam, pad, stripe, 
 import { arena } from '../world/duel.js';
 
 const SKY = ['#0f7fd6', '#c8f1ff', '#fff3d6', 3.1], HEMI = ['#e6fbff', '#3f8fb8', 1.4], SEA = .32;
-const WOOD = ['#a8623a', '#b9713f', '#9c5833'], plank = (i, k) => WOOD[(i * 3 + (k >> 2)) % 3], pier = (i, j, k) => (i + k) % 2 ? '#d9a866' : '#cc9a58';
+const WOOD = ['#a8623a', '#b9713f', '#9c5833'], plank = (i, k) => WOOD[(i * 3 + (k >> 2) + 300) % 3], pier = (i, j, k) => (i + k) % 2 ? '#d9a866' : '#cc9a58';
 
 // what only looks: things that bob
 function floaters(m, list) {

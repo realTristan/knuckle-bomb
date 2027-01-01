@@ -414,10 +414,11 @@ function shuffle(a, r) {
   }
   return a;
 }
+const fits = k => !G.world?.map?.without?.includes(k);
 function plan(seed) {
   C.seed = seed;
   const r = rng(seed);
-  const order = shuffle([...shuffle([...MAIN], r).slice(0, 3), ...shuffle([...EXTRA], r).slice(0, 2)], r);
+  const order = shuffle([...shuffle(MAIN.filter(fits), r).slice(0, 3), ...shuffle(EXTRA.filter(fits), r).slice(0, 2)], r);
   C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] }));
   C.order.push({ k: 'nuke', n: EV.nuke.n, at: NUKE_AT });
   C.slot = 0;

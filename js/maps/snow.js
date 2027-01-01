@@ -1,0 +1,197 @@
+// A base in the snow: a hollow mountain, a frozen lake to slide over, a cable car across it, and something very old in the ice.
+import { Group, Points, PointsMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
+import { V, rng } from '../core.js';
+import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
+import { arena } from '../world/duel.js';
+
+const SKY = ['#1d6fd6', '#d3efff', '#fff1dc', 3.1], HEMI = ['#eaf6ff', '#8fb0dc', 1.5], LAND = ['#eaf3fc', '#ffffff', '#c3ddf2', '#8fc0e6'];
+const SNOW = ['#f7fbff', '#e9f2fb', '#ffffff'], ROCK = ['#6f7f9e', '#7b8bab', '#647493'], ICE = ['#9fe4ff', '#b6ecff'], WOOD = ['#a8623a', '#b9713f'];
+const snow = (x, y, z) => SNOW[(x * 5 + y * 3 + z * 7 + 900) % 3], ice = (i, j, k) => ICE[(i + j + k) & 1], wood = (i, j, k) => WOOD[(j + (i + k >> 2)) & 1], steel = (i, j, k) => (i + k) & 1 ? '#8b97b8' : '#99a5c5';
+const LX = 4, LZ = 15, HOLES = [[13, 18, 2], [-6, 12, 1.8]], onLake = (x, z) => ((x - LX) / 19) ** 2 + ((z - LZ) / 12.5) ** 2 < 1;
+const SLIDE = [8, 12, -20, 4];                                       // the ice run down the mountain: x from, to, z from, to
+
+function snowfall(m) {
+  const r = rng(4), p = [], dots = new PointsMaterial({ color: '#ffffff', size: .22, transparent: true, opacity: .9, depthWrite: false });
+  // twice the same flakes, one above the other, so that the fall can start over unseen
+  for (let i = 0; i < 420; i++) { const x = r() * 96 - 48, y = r() * 40, z = r() * 96 - 48; p.push(x, y, z, x, y + 40, z); }
+  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(p, 3));
+  const o = new Points(g, dots); o.frustumCulled = false; m.root.add(o); (m.own ||= []).push(dots);
+  return o;
+}
+function floe(g, x, z, r) { g.cyl('#ffffff', r, r * .92, .7, x, -.75, z, .08, 7); }
+
+function mountain(P, m) {
+  const s = new Plan('mountain'), X = -4, Z = -30, top = (x, z) => {
+    const a = Math.atan2(z - Z, x - X), e = Math.hypot((x - X) / 21, (z - Z) / 13.5) + Math.sin(a * 5) * .035 + Math.sin(a * 9 + 1) * .025;
+    return e < .3 ? 19 : e < .46 ? 16 : e < .6 ? 12 : e < .74 ? 8 : e < .87 ? 5 : e < .98 ? 2 : -1;
+  };
+  const solid = (x, y, z) => y <= top(x, z);
+  for (let x = X - 22; x <= X + 22; x++) for (let z = Z - 13; z <= Z + 14; z++) for (let y = 0, h = top(x, z); y <= h; y++) {
+    // only the outer skin: the inside is a hall
+    let skin = y > h - 2;
+    for (let a = -1; a < 2 && !skin; a++) for (let c = -1; c < 2 && !skin; c++) skin = !solid(x + a, y + 1, z + c);
+    if (skin) s.set(x, y, z, y > h - 1 ? snow(x, y, z) : y == h - 1 && hash(3, x * 31 + z) < .5 ? snow(x, y, z) : ROCK[(x * 7 + y * 3 + z * 5 + 900) % 3]);
+  }
+  const gate = (x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) s.del(x + i, y + j, z + k); };
+  gate(-8, 0, -23, 9, 6, 9); gate(-27, 0, -32, 11, 4, 5); gate(8, 0, -33, 11, 4, 5); gate(-6, 17, -32, 4, 4, 4); gate(-15, 9, -25, 4, 3, 7);
+  // steel doors, pushed open
+  for (const x of [-9, 1]) s.fill(x, 0, -18, 1, 7, 4, (i, j, k) => j == 6 ? stripe(k) : j == 3 ? '#ff7a3d' : steel(x, j, k)); s.fill(-9, 6, -18, 11, 1, 2, i => stripe(i));
+  // upstairs in the hall, with screens, and a shaft to the peak
+  s.fill(-17, 6, -37, 27, 1, 9, (i, j, k) => k > 4 && i > 9 && i < 17 ? null : k == 8 ? YEL : steel(i, j, k));
+  rise(s, -1, 0, -28, 7, 3, 'e', 1, () => '#ff7a3d'); rise(s, -14, 0, -28, 7, 3, 'w', 1, () => '#ff7a3d');
+  s.fill(-10, 7, -37, 12, 3, 1, (i, j) => j == 1 && i % 3 ? i % 2 ? CYAN : '#7dffb0' : '#2c3560');
+  s.fill(-8, 12, -34, 8, 1, 7, (i, j, k) => i > 1 && i < 6 && k > 1 && k < 6 ? null : steel(i, j, k)); for (const [x, z] of [[-8, -34], [-1, -34], [-8, -28], [-1, -28]]) s.fill(x, 7, z, 1, 5, 1, '#ff7a3d');
+  // teeth of ice over the gate. Shoot them off
+  for (let i = 0; i < 9; i++) { const n = 1 + Math.floor(hash(8, i) * 3); for (let j = 0; j < n; j++) s.set(-8 + i, 5 - j, -17, ice(i, j, 0), { glass: 1 }); }
+  // the run: smooth ice from the second ledge down to the lake
+  rise(s, SLIDE[0], 0, SLIDE[2], 24, 4, 'n', 2, (i, q) => ICE[(i >> 1) + q & 1]);
+  for (let i = 0; i < 24; i += 1) { const y = Math.floor((23 - i) / 2); for (const x of [SLIDE[0] - 1, SLIDE[1]]) { s.set(x, y, SLIDE[2] + i, i % 6 < 3 ? PINK : '#ffffff'); s.set(x, y + 1, SLIDE[2] + i, i % 6 < 3 ? PINK : '#ffffff'); } }
+  s.fill(7, 11, -25, 6, 1, 5, (i, j, k) => snow(i, j, k)); s.fill(7, 0, -22, 1, 11, 1, '#8d5a3a'); s.fill(12, 0, -22, 1, 11, 1, '#8d5a3a');
+  tidy(s); P.push(s);
+}
+
+// a dish that looks for something. It turns on a mast that stays
+function radar(P, m, b) {
+  const s = building('radar', -41, -10, 13, 13, 10, '#4f7fd0', '#ffe27a', { floor: '#aab6d4', band: '#ffffff', open: [['e', 5, 4], ['s', 4, 4], ['n', 5, 3], ['e', 5, 3, 1], ['n', 8, 2, 1]] });
+  s.fill(-39, 0, 0, 1, 3, 2, (i, j) => j == 1 ? '#7dffb0' : '#2c3560'); s.fill(-32, 5, -4, 2, 1, 4, '#ff7a3d');
+  P.push(s);
+  fix(m, -36, 10, -5, 2, 6, 2); b.cyl('#8b97b8', .7, 1.3, 6, -35, 13, -4, .07, 12); b.cyl(YEL, 1.5, 1.5, .5, -35, 15.8, -4, .05, 12);
+  const d = new Batch();
+  for (const [r, R, h, y, c] of [[5.6, 3.4, 1.4, 1.5, '#ffffff'], [3.4, 1, .8, .4, '#e1ebf8']]) d.cyl(c, r, R, h, 0, y, 0, .09, 26);
+  d.cyl('#b7c8e6', 5.1, .8, .1, 0, 2.05, 0, 0, 26); for (let i = 0; i < 3; i++) { const a = i * 2.094; d.beam('#ff7a3d', .12, [Math.cos(a) * 4.4, 2.1, Math.sin(a) * 4.4], [0, 5.4, 0], .04, 6); } d.ball(PINK, .6, 0, 5.4, 0, .06);
+  const o = d.mesh(mats.decor, true), turn = new Group(); o.rotation.x = .95; turn.add(o); turn.position.set(-35, 17.2, -4); m.root.add(turn);
+  return turn;
+}
+
+// a mammoth in a block of ice. It has been waiting to get out
+function frozen(P, m) {
+  const s = new Plan('frozen'), X = 27, Z = -11, fur = (i, j, k) => (i + j + k) % 3 ? '#8a5638' : '#764630';
+  // the ice has melted down to here
+  for (let i = 0; i < 13; i++) for (let k = 0; k < 9; k++) if (i == 0 || i == 12 || k == 0 || k == 8) for (let j = 0, h = 3 + Math.floor(hash(2, (i >> 1) * 7 + (k >> 1) * 31) * 3); j < h; j++) s.set(X + i, j, Z + k, ice(i, j, k), { glass: 1 });
+  for (const x of [4, 9]) for (const z of [2, 5]) s.fill(X + x - 1, 0, Z + z, 2, 4, 2, fur);
+  s.fill(X + 3, 4, Z + 2, 8, 4, 5, fur); s.fill(X + 4, 8, Z + 3, 5, 1, 3, fur); s.fill(X, 5, Z + 2, 3, 5, 5, fur); s.fill(X, 10, Z + 3, 2, 1, 3, '#764630');
+  for (const z of [2, 6]) { s.set(X - 1, 8, Z + z - (z > 4 ? 1 : -1), '#ffffff'); s.fill(X - 3, 5, Z + z, 3, 1, 1, '#fff6e6'); s.set(X - 3, 6, Z + z, '#fff6e6'); s.fill(X + 1, 6, Z + (z > 4 ? 7 : 1), 2, 3, 1, '#764630'); }
+  s.fill(X - 1, 3, Z + 4, 1, 4, 1, '#764630'); s.fill(X - 2, 2, Z + 4, 2, 1, 1, '#764630');
+  // somebody has started to dig
+  for (let j = 0; j < 4; j++) for (let k = 3; k < 6; k++) s.del(X + 12, j, Z + k);
+  tidy(s); P.push(s);
+}
+
+export function match() {
+  const m = newMap('snow', 44, 44, WAIT), P = [], b = new Batch(), g = new Batch();
+  Object.assign(m, { sky: SKY, hemi: HEMI, land: [47, 47], without: ['ice', 'lava'] });
+  m.hazard = (x, y, z) => y < .6 && HOLES.some(h => Math.hypot(x - h[0], z - h[1]) < h[2]) ? 'shark' : '';
+  m.slick = (x, y, z) => y < .3 && onLake(x, z) || x > SLIDE[0] - .3 && x < SLIDE[1] + .3 && z > SLIDE[2] - 1 && z < SLIDE[3] && y < 13;
+  mountain(P, m);
+  const dish = radar(P, m, b);
+  frozen(P, m);
+
+  // ---------- the lodge, south east. The cable car ends on its roof
+  const lodge = building('lodge', 24, 22, 14, 13, 10, '#a8623a', '#ffd45a', { floor: '#c98a52', band: '#ffffff', open: [['w', 4, 4], ['n', 5, 4], ['e', 4, 4], ['w', 5, 3, 1], ['n', 8, 3, 1], ['s', 4, 3, 1]] });
+  lodge.fill(33, 0, 33, 3, 3, 1, (i, j) => i == 1 && j < 2 ? j ? YEL : '#ff7a2f' : '#647493'); lodge.fill(28, 0, 27, 3, 1, 2, '#d9304f'); lodge.fill(30, 5, 30, 4, 1, 2, '#3f6fd6');
+  // snow on the roof, deep enough to hide in
+  lodge.fill(24, 11, 22, 14, 1, 1, snow); lodge.fill(24, 11, 34, 14, 2, 1, snow); lodge.fill(37, 11, 23, 1, 2, 11, snow); lodge.fill(33, 10, 31, 4, 3, 3, snow);
+  lodge.fill(34, 10, 24, 2, 6, 2, (i, j) => j % 2 ? '#647493' : '#7b8bab');
+  P.push(lodge);
+
+  // ---------- the cable car. Three cabins stand still over the lake, empty seats run past them
+  const A = [-3.5, 27, -29.5], B = [28.5, 19, 27.5], at = t => A.map((v, i) => v + (B[i] - v) * t), cab = new Plan('cabins');
+  for (const [p, y] of [[A, 20], [B, 11]]) { const x = Math.floor(p[0]), z = Math.floor(p[2]); fix(m, x, y, z, 1, p[1] - y + 1, 1); b.cyl('#ff7a3d', .4, .6, p[1] - y + 1, p[0], (p[1] + y + 1) / 2, p[2], .06, 10); b.cyl(INK, 1.9, 1.9, .5, p[0], p[1] + .9, p[2], .05, 20); b.cyl(YEL, 1.3, 1.3, .6, p[0], p[1] + .9, p[2], .03, 20); m.posts.push({ x: p[0], z: p[2], r: .4, h: 0 }); }
+  const side = V(B[2] - A[2], 0, A[0] - B[0]).normalize().multiplyScalar(1.7), two = [1, -1].map(q => [[A[0] + side.x * q, A[1] + .9, A[2] + side.z * q], [B[0] + side.x * q, B[1] + .9, B[2] + side.z * q]]);
+  for (const [p, q] of two) b.beam(INK, .09, p, q, 0, 6);
+  for (const [i, t] of [[0, .28], [1, .5], [2, .73]]) {
+    const p = at(t), x = Math.floor(p[0]), y = Math.floor(p[1]), z = Math.floor(p[2]), c = [PINK, YEL, '#35c46a'][i];
+    fix(m, x, y, z, 1, 1, 1); b.box(INK, 3.9, .5, .7, x + .5, y + .9, z + .5, .04, -Math.atan2(side.z, side.x)); b.box('#647493', 1, 1, 1, x + .5, y + .5, z + .5, .04);
+    cab.fill(x, y - 2, z, 1, 2, 1, INK); cab.fill(x - 2, y - 3, z - 2, 5, 1, 5, c);
+    cab.fill(x - 2, y - 8, z - 2, 5, 5, 5, (i, j, k) => { const e = (i == 0 || i == 4) + (k == 0 || k == 4); return j == 0 ? steel(i, j, k) : e > 1 ? c : e && j == 1 && i != 2 && k != 2 ? '#ffffff' : null; });
+    for (const [u, v] of [[-2, 0], [2, -1], [0, 2], [-1, -2]]) { const n = 1 + Math.floor(hash(6, i * 9 + u + v + 4) * 3); for (let j = 0; j < n; j++) cab.set(x + u, y - 9 - j, z + v, ice(u + 2, j, v + 2), { glass: 1 }); }
+  }
+  P.push(cab);
+  const seats = [];
+  for (let i = 0; i < 6; i++) { const c = new Batch(); c.cyl(INK, .06, .06, 1.8, 0, -.9, 0, 0, 6); c.box(i % 2 ? PINK : YEL, 1.5, .18, .8, 0, -1.9, 0, .05); c.box(i % 2 ? PINK : YEL, 1.5, .8, .16, 0, -1.5, -.4, .05); const o = c.mesh(mats.decor, true); m.root.add(o); seats.push(o); }
+
+  // ---------- a bridge with icicles, from the radar roof to the ledge of the mountain
+  const br = new Plan('bridge');
+  for (let x = -28; x < -12; x++) for (let k = 0; k < 3; k++) { const z = -9 - Math.max(0, Math.round((x + 28) * .8)) + k; br.set(x, 10, z, wood(x + 30, 0, 0)); br.set(x, 10, z - 1, wood(x + 30, 0, 0)); if (k == 1 && x % 3 == 0) for (let j = 0, n = 1 + Math.floor(hash(4, x + 50) * 4); j < n; j++) br.set(x, 9 - j, z, ice(x + 40, j, 0), { glass: 1 }); }
+  for (const [x, z] of [[-26, -10], [-20, -15]]) br.fill(x, 0, z, 1, 10, 1, '#8d5a3a');
+  P.push(br);
+
+  // ---------- south west: a very big snowman with sunglasses, and snow forts round him
+  const man = new Plan('snowman'), MX = -29, MZ = 27;
+  for (const [y0, r] of [[3, 5], [10, 3.6], [15.5, 2.7]]) for (let x = -5; x <= 5; x++) for (let y = -5; y <= 5; y++) for (let z = -5; z <= 5; z++) { const d = Math.hypot(x, y * 1.05, z), Y = Math.round(y0 + y); if (d < r + .2 && d > r - 1.6 && Y >= 0) man.set(MX + x, Y, MZ + z, snow(x, Y, z + 9)); }
+  for (let i = -2; i < 3; i++) { man.set(MX + i, 16, MZ - 3, INK); if (i) man.set(MX + i, 15, MZ - 3, INK); } man.set(MX, 15, MZ - 3, '#ff8a1e'); man.set(MX, 15, MZ - 4, '#ff8a1e'); man.set(MX, 15, MZ - 5, '#ff8a1e');
+  for (const y of [9, 11]) man.set(MX, y, MZ - 4, INK);
+  man.fill(MX - 3, 18, MZ - 3, 7, 1, 7, '#3a2f6c'); man.fill(MX - 2, 19, MZ - 2, 5, 3, 5, (i, j) => j ? '#3a2f6c' : PINK);
+  man.fill(MX - 3, 13, MZ - 3, 7, 1, 7, (i, j, k) => Math.hypot(i - 3, k - 3) < 3.7 ? '#d9304f' : null);
+  for (const s of [-1, 1]) man.fill(s < 0 ? MX - 8 : MX + 3, 11, MZ, 6, 1, 1, '#8d5a3a'); man.fill(MX + 8, 11, MZ, 1, 4, 1, '#8d5a3a');
+  // he is hollow: in through the back, up through the hat
+  for (let y = 0; y < 3; y++) for (let x = -1; x < 2; x++) for (let z = 2; z < 6; z++) man.del(MX + x, y, MZ + z);
+  for (let y = 5; y < 18; y++) for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) man.del(MX + x, y, MZ + z);
+  tidy(man); P.push(man);
+  const fort = new Plan('forts');
+  const wall = (x, z, n, turn, h = 3) => { for (let i = 0; i < n; i++) for (let j = 0; j < h; j++) if (j < h - 1 || i % 3 != 1) fort.set(x + (turn ? 0 : i), j, z + (turn ? i : 0), snow(i, j, turn ? 1 : 2)); };
+  wall(-20, 20, 7, 1); wall(-26, 16, 7, 0); wall(-38, 17, 6, 0); wall(-22, 34, 8, 1); wall(-39, 33, 6, 1); wall(18, 34, 6, 1); wall(20, -14, 8, 1); wall(-24, 4, 7, 0); wall(22, 10, 8, 0); wall(-8, 30, 7, 0); wall(-20, -12, 5, 0);
+  // the igloo
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let y = 0; y < 7; y++) { const q = (X, Y, Z) => X * X + Z * Z + Y * Y * 1.05 <= 38; if (q(x, y, z) && !q(Math.abs(x) + 1, y + 1, Math.abs(z) + 1) && !(Math.abs(x) < 2 && y < 4) && !(Math.abs(z) < 2 && y < 3)) fort.set(3 + x, y, 37 + z, y % 2 ? snow(x + 9, y, z + 9) : ICE[(x + z) & 1]); }
+  for (const [x, z] of [[30, 12], [-36, 8], [17, -38], [-14, 38], [36, -18]]) crateStack(fort, x, z);
+  can(fort, 30, 0, -40, '#ff7a3d', '#ff9457', 1); can(fort, 30, 3, -40, '#3f6fd6', '#5582e0', 1); can(fort, 39, 0, -36, '#35c46a', '#52d883');
+  // a hut for fishing, on the ice
+  fort.fill(15, 0, 15, 5, 4, 6, (i, j, k) => { const e = i == 0 || i == 4 || k == 0 || k == 5; return j == 3 ? snow(i, j, k) : !e || i == 0 && k > 1 && k < 4 || k == 0 && i == 2 ? null : wood(i, j, k); });
+  P.push(fort);
+  m.plans = P;
+
+  // ---------- pines, lights, the ground
+  const r = rng(12), full = new Set(); for (const p of P) for (const q of p.cells.values()) if (q.y < 4) full.add(q.x + ',' + q.z);
+  for (let i = 0, n = 0; i < 400 && n < 26; i++) {
+    const x = r() * 82 - 41, z = r() * 82 - 41; let ok = !onLake(x, z) && Math.abs(x) + Math.abs(z) > 26 && !(z < -15 && Math.abs(x + 4) < 24);
+    for (let u = -2; u < 3 && ok; u++) for (let v = -2; v < 3; v++) if (full.has(Math.floor(x + u) + ',' + Math.floor(z + v))) { ok = false; break; }
+    if (!ok || m.posts.some(p => Math.hypot(p.x - x, p.z - z) < 5)) continue;
+    pine(b, m, x, z, 5.5 + r() * 4, n % 3 ? '#1f7a5c' : '#2a9070'); n++;
+  }
+  land(g, 47, 47, LAND);
+  const disc = (c, x, z, rx, rz, y) => { const k = 40, p = g.p.length / 3; for (let i = 0; i <= k; i++) { const a = i / k * 6.283, w = i == k ? 0 : 1, q = [x + Math.cos(a) * rx * w, y, z + Math.sin(a) * rz * w]; g.p.push(...q); g.n.push(0, 1, 0); g.c.push(...c); } for (let i = 0; i < k; i++) g.i.push(p + k, p + (i + 1) % k, p + i); };
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(v => (v / 255) ** 2.2); };
+  disc(rgb('#ffffff'), LX, LZ, 20, 13.5, .03); disc(rgb('#7fcdf0'), LX, LZ, 19, 12.5, .045); disc(rgb('#9ee0fa'), LX + 1, LZ + .5, 15, 9.5, .055);
+  for (let i = 0; i < 22; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * .85, x = LX + Math.cos(a) * 18 * q, z = LZ + Math.sin(a) * 11.5 * q; g.box('#e4f8ff', .09 + r() * .1, .02, 1.5 + r() * 4, x, .07, z, 0, r() * 3); }
+  for (const [x, z, q] of HOLES) { disc(rgb('#ffffff'), x, z, q + .5, q + .5, .075); disc(rgb('#124a86'), x, z, q, q, .09); }
+  for (const [x, z, a] of [[-4, -10, 0], [-28, 10, 1.2], [20, -22, .9], [-14, 24, .7]]) for (let i = 0; i < 2; i++) g.box('#cfe0f0', .8, .03, 15, x + (i - .5) * 2.6 * Math.cos(a), .03, z - (i - .5) * 2.6 * Math.sin(a), 0, a);
+  for (const [x, z, q] of [[-56, 20, 4], [-60, -12, 5], [57, 8, 5], [61, -28, 4], [20, 60, 5], [-25, 59, 4], [8, -60, 5]]) floe(g, x, z, q);
+  for (const [x, z] of [[-10, -14], [3, -14], [-16, 14], [24, 17], [22, -3], [-3, 29]]) { b.cyl(INK, .13, .18, 3.4, x, 1.7, z, .04, 8); b.ball('#ffdf7a', .42, x, 3.6, z, .05); m.posts.push({ x, z, r: .15, h: 3.5 }); }
+  for (const [x, y, z, up] of [[-18, 0, -3, 27], [18, 0, -5, 28], [-34, 0, 38, 27], [40, 0, 18, 27], [-36, 0, -20, 27], [4, 0, -2, 25]]) pad(b, m, x, y, z, up);
+  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+
+  const flakes = snowfall(m);
+  m.tick = t => {
+    dish.rotation.y = t * .5;
+    flakes.position.y = -(t * 2.4 % 40); flakes.position.x = Math.sin(t * .3) * 1.5;
+    seats.forEach((o, i) => { const s = (t * .018 + i / seats.length) % 1, k = s < .5 ? s * 2 : 2 - s * 2, [p, q] = two[s < .5 ? 0 : 1]; o.position.set(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); o.rotation.set(Math.sin(t * 1.4 + i) * .1, Math.atan2(side.x, side.z) + Math.PI / 2, 0); });
+  };
+  m.labels.push({ t: 'BASE ZERO', c: CYAN, x: -3.5, y: 8, z: -15.9, w: 7 }, { t: 'HOT COCOA', c: YEL, x: 31, y: 4.6, z: 21.94, w: 6, ry: Math.PI }, { t: 'DO NOT THAW', c: '#ff7a3d', x: 33.5, y: 2, z: -1.9, w: 7 });
+  m.spawns = [[-4, 0, 41], [40, 0, 40], [-40, 0, 40.5], [41, 0, 6], [-41, 0, 12], [41, 0, -24], [-41, 0, -40], [22, 0, -33], [-36, 0, -14], [13, 0, 36], [21, 0, 3], [-14, 0, 9], [-3.5, 0, -24], [-16, 0, 28]].map(p => spot(...p));
+  m.crates = [[-3.5, 20, -33], [-37.5, 10, 0], [30.5, 10, 31], [-29, 22, 27], [33, 9, -6.5], [4, 0, 15], [-22, 0, 7], [10, 12, -23], [24, 0, 0], [3.5, 7, 37.5], [36, 0, -30]].map(p => V(...p));
+  m.spots = { buggy: spot(-20, 0, -6, 0), buggy2: spot(22, 0, 38, 2), tank: spot(-34, 0, 13, 1), chopper: spot(24, 0, -29, 2), banana: V(-4, 7, -34),
+    power: [[-3.5, 0, -33], [-11, 7, -32], [-4, 13, -33], [-31.4, 10, -.2], [-35, 5, 1], [33.5, 0, -6.5], [35, 5, 27], [27.5, 10, 32], [3, 0, 37], [-28.5, 0, 27.5], [10, 0, 18], [16, 0, 9], [5.5, 17, -13.5], [19.5, 14, 12.5]].map(p => V(...p)) };
+  return m;
+}
+
+export const duel = () => arena({
+  kind: 'snow1v1', sky: SKY, hemi: HEMI, land: [24, 29],
+  skin: { wall: ['#4f7fd0', '#d9604f'], shield: ['#3f6fd6', '#ff7a3d'], pane: ['#9fe4ff', '#b6ecff'], tower: ['#f7fbff', '#e1ebf8'], low: ['#ffffff', '#dfeaf6'], glass: ['#9fe4ff', '#d6f6ff'] },
+  mid: ['#6f7f9e', '#f7fbff', '#e9f2fb'], tiles: ['#dfeaf6', '#f3f8fd', '#cfe0f2', '#8ed6f5', '#aee6fb'],
+  slick: (x, y, z) => y < .3 && Math.hypot(x, z) < 7.4,
+  ground: (m, g) => land(g, 24, 29, LAND),
+  cover(both, hole, capped, S) {
+    both(-3, 0, 9, 5, 3, 1, capped(S.low, 2)); hole(-1, 1, 9, 1, 2, 1); both(6, 0, 10, 2, 6, 2, capped(S.pane, 5));
+    both(-14, 0, 8, 5, 4, 1, capped(S.tower, 3)); hole(-12, 1, 8, 2, 2, 1); both(-14, 0, 12, 1, 3, 4, capped(S.low, 2));
+    both(11, 0, 2, 1, 5, 7, capped(S.tower, 4)); both(11, 1, 4, 1, 2, 3, S.glass, { glass: 1 }); both(12, 0, 12, 3, 2, 2, capped(S.low, 1));
+    both(-10, 0, 16, 3, 2, 1, capped(S.low, 1)); both(-15, 0, 0, 4, 2, 1, capped(S.low, 1)); both(-12, 0, 3, 1, 4, 3, capped(S.pane, 3));
+  },
+  out(m, b, twice) {
+    const none = { posts: [] };
+    twice(s => {
+      for (const [x, z, h] of [[19, 8, 15], [20, -14, 12], [-20, 15, 13], [9, 25, 13], [-12, 26, 11]]) pine(b, none, x * s, z * s, h);
+      b.cyl('#7b8bab', 3, 13, 20, s * 36, 6, s * 12, .15, 9); b.cyl('#ffffff', .3, 5.2, 8, s * 36, 17.5, s * 12, .1, 9);
+      b.cyl('#6f7f9e', 3, 10, 14, s * 33, 3, s * -8, .15, 8); b.cyl('#ffffff', .3, 4.6, 6, s * 33, 12, s * -8, .1, 8);
+    });
+  },
+});
