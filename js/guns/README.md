@@ -1,6 +1,6 @@
 # Weapon packs
 
-Each pack (a, b, c, d) lives in its own files. Adding a weapon to pack b touches only these:
+Each pack (a to g) lives in its own files. Packs e and f are mostly melee weapons (`melee:1`, they get a group of their own in the locker), g has the newest streak items (`power: 1`) and the nuke launcher. Adding a weapon to pack b touches only these:
 
 | file | what |
 | --- | --- |

@@ -4,14 +4,14 @@
 
 ![The home screen, with a monke in a space suit in front of the city](docs/home.jpg)
 
-A first person arena shooter for the browser. Cartoon monkes, seven maps that break, over 70 silly weapons from bee blasters to chainsaws, 50 gun skins and seven more that only ranks give. First to 150 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
+A first person arena shooter for the browser. Cartoon monkes, eight maps that break, over 70 silly weapons from bee blasters to chainsaws, 50 gun skins and seven more that only ranks give. First to 150 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
 
 | | |
 |---|---|
 | ![A match on the beach](docs/match.jpg) | ![A 1v1 in the arena](docs/duel.jpg) |
 | Matches with up to 8 | 1v1, first to 5 rounds |
 
-There is also Horror: one monster with a chainsaw, everybody else runs and hides in the dark. Drive, fly or take a speedboat, swim, and bounce on giant inflatables.
+There is also Horror: one monster with a chainsaw, everybody else runs and hides in the dark. And Zombies: hold out together against waves that keep growing. Drive, fly or take a speedboat, swim, and bounce on giant inflatables.
 
 ![The locker, with outfits and animated gun skins to unlock](docs/locker.jpg)
 

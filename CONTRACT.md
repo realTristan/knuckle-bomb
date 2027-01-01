@@ -85,3 +85,10 @@ Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V
 
 ## Ranks
 `js/ranks.js` (plain logic) holds points, ranks and personal streaks in `save.rank` and `save.runs`; `js/career.js` draws the badge, the Rank page (`rank` screen) and the results panel, and tells ranks what a match did. A skin with `tier: 1..7` is never on the reward road: `owns('skin', i)` gives it once `save.rank.best >= tier`. Other players' rank comes with `hi` (0..7) and is only for show.
+
+## Zombies (G.mode 'zombie', js/zombies.js and js/zombies/)
+- zombies.js has the waves, going down and getting up, damage and the network. kinds.js the numbers of each kind, brain.js walking and attacking (host only), look.js drawing, hud.js the screen, sound.js the sounds. Bots that help: js/bots.js.
+- Everybody keeps the whole state, so anybody can go on as host. `G.targets()` gives players and zombies: use it, and not G.players, for whatever looks for somebody to hurt. `G.rules.hit` on a zombie goes to `G.zombies.hit`.
+- The host sends zbreak{n,until}, zwave{n}, zover{n}, zdown{id}, zup{id,by}, zdie, zbite, zspit, zpop, zstomp and eight times a second zs{t,l}. A client says what it hit with zhit. What a match has and Zombies has not is in NOT_ZOMBIE (js/net/schema.js).
+- The map is `stop`. It has `hold` (where everybody starts) and `gates` (where zombies come from).
+- Checks: dev/test.zombie.js waves, down, bots, net.
