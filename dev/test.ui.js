@@ -845,12 +845,26 @@ async function hero() {
   });
 }
 
+// everybody in a lobby is to be seen on their card, in both kinds of lobby
+async function crew() {
+  await run({ w: 900, h: 600 }, async (p, er) => {
+    await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' }); });
+    for (const duel of [false, true, false, true]) for (const n of [1, 2]) {
+      await p.evaluate(([duel, n]) => { window.fakeRoom = { random: false, duel, host: true, bots: false, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: !i, name: 'Waffle', look: { char: i, fit: i } })) }; G.setScreen('home'); G.setScreen(duel ? 'duel' : 'join'); }, [duel, n]);
+      await p.waitForTimeout(700);
+      const ink = await p.evaluate(() => [...document.querySelectorAll('.crew canvas')].filter(c => c.offsetWidth).map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) k += d[i] > 20; return k; }));
+      ok(`${n} to be seen in a ${duel ? '1v1' : 'friends'} lobby`, ink.length == n && ink.every(k => k > 1200), ink);
+    }
+    ok('no errors in the lobbies', !er.length, er);
+  });
+}
+
 (async () => {
   if (want('menus')) await menus();
   if (want('even')) await even();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

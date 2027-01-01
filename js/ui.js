@@ -1204,7 +1204,7 @@ export function reset(g, mode) {
 let netT = 0;
 export function update(g, dt) {
   const raw = G.raw;
-  if (G.screen == 'join') { clock(raw); drawCrew(raw); }
+  if (lobby()) { clock(raw); drawCrew(raw); }
   snapSome();
   rewards.update(raw);
   // alone, a menu really pauses the game

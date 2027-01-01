@@ -104,7 +104,7 @@ function load(name) {
     }
     p.has = true;
     for (const f of p.then.splice(0)) f();
-  })().catch(e => { p.job = null; p.then.length = 0; throw e; }));
+  })().catch(e => { p.job = null; throw e; }));
 }
 // runs f when mesh k has arrived, and sends for it
 function when(k, f) {
