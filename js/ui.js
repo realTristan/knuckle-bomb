@@ -384,8 +384,9 @@ function home() {
   b.replaceChildren(pic(n.key, 232, 1), t);
 }
 const play = mode => {
+  if (mode != 'practice') return G.maps.go(mode);
   G.start(mode);
-  if (mode == 'practice') sparring();
+  sparring();
 };
 function quick(kind = 'match') {
   const s = kind == 'duel' ? kind : 'join';

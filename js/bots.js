@@ -603,6 +603,7 @@ export function reset(g, mode) {
   dummies.length = 0;
   W = G.world;
   tuneT = 0;
+  if (mode == 'menu') nav = navMap = null;
   if (mode == 'menu' || !G.isHost || !W?.collide) return;
   if (mode == 'practice') return addDummies();
   if (mode != 'duel') fill(SEATS); // js/duel.js asks for its one bot

@@ -1,0 +1,256 @@
+// What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
+// js/maps/README.md says how to put a map together with it.
+import * as THREE from 'three';
+import { V, rng } from '../core.js';
+import { TIME } from '../toon.js';
+
+export const N = 92, HALF = 46, TALL = 44, CELLS = N * N * TALL;
+export const STATIC = 65535;              // grid value of a cell that is solid and never breaks
+export const WAIT = 12;              // seconds of quiet before broken blocks grow back
+export const INK = '#1c1230', YEL = '#ffcb1f', CREAM = '#fff6e6', PINK = '#ee2f78', CYAN = '#4be1ff';
+export const cellAt = (i, j, k) => i + N * (k + N * j);
+const tmpP = V(), tmpE = new THREE.Euler();
+
+// one number in 0..1 from a seed and a block id, the same as rng(seed mixed with id)()
+export function hash(seed, id) {
+  let s = (Math.imul(seed | 0, 0x9E3779B1) ^ Math.imul(id + 1, 0x85EBCA6B)) + 0x6D2B79F5 | 0;
+  let t = Math.imul(s ^ s >>> 15, 1 | s);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+
+// ------------------------------------------------------------------ planning blocks
+
+// A Plan collects the blocks of one building before they become typed arrays and one InstancedMesh.
+export class Plan {
+  constructor(name, o = {}) { this.name = name; this.o = o; this.cells = new Map(); }
+  // no colour: nothing there
+  set(x, y, z, c, o = {}) {
+    if (!c || x < -HALF || x >= HALF || z < -HALF || z >= HALF || y < 0 || y >= TALL) return;
+    this.cells.set(x + ',' + y + ',' + z, { x, y, z, c, glass: 0, a: 1, bx: 0, bz: 0, ...o });
+  }
+  del(x, y, z) { this.cells.delete(x + ',' + y + ',' + z); }
+  fill(x, y, z, w, h, d, c, o) {
+    for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
+      this.set(x + i, y + j, z + k, typeof c == 'function' ? c(i, j, k) : c, o);
+    }
+  }
+  // a smooth ramp going up towards dir ('e','w','s','n'), one block up for every `run` blocks
+  ramp(x, z, len, wide, dir, run, c) {
+    const alongX = dir == 'e' || dir == 'w', up = dir == 'e' || dir == 's';
+    for (let i = 0; i < len; i++) for (let q = 0; q < wide; q++) {
+      const at = up ? i : len - 1 - i, h0 = i / run, y = Math.floor(h0 + 1e-6), slope = 1 / run;
+      const a = h0 - y + slope / 2, b = up ? slope : -slope;
+      const px = x + (alongX ? at : q), pz = z + (alongX ? q : at);
+      for (let j = 0; j < y; j++) this.set(px, j, pz, c(i, q));
+      this.set(px, y, pz, c(i, q), { a, bx: alongX ? b : 0, bz: alongX ? 0 : b });
+    }
+  }
+}
+
+// A building with walls, windows, a floor every 5 blocks, stairs to every floor and a parapet on the roof.
+// Openings: [side, offset, width, floor]. flip puts the first stairs at the south wall.
+export function building(name, x0, z0, w, d, h, paint, glass, o = {}) {
+  const p = new Plan(name, { x0, z0, w, d, h });
+  const open = new Set();
+  for (const [side, off, wide, fl = 0] of o.open || []) {
+    for (let i = 0; i < wide; i++) for (let y = 0; y < (fl ? 3 : 4); y++) {
+      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i, z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+      open.add(x + ',' + (fl * 5 + y) + ',' + z);
+    }
+  }
+  for (let y = 0; y <= h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
+    const ex = x == 0 || x == w - 1, ez = z == 0 || z == d - 1, edge = ex || ez, corner = ex && ez;
+    const slab = y % 5 == 4 && y < h;
+    if (!edge && !slab) continue;
+    if (open.has(x + ',' + y + ',' + z)) continue;
+    const c = ex ? z : x, n = ex ? d : w;
+    if (o.frame && edge && !slab && !corner && c % 3) { if (y > 4 || y % 5) continue; }
+    const isGlass = edge && !corner && y < h && (y % 5 == 1 || y % 5 == 2) && c % 3 && c < n - 1 && !o.frame;
+    const band = edge && (slab || y == 0 || y == h);
+    p.set(x0 + x, y, z0 + z, !edge ? (o.floor || '#b9aec2') : isGlass ? glass : band ? (o.band || CREAM) : paint, { glass: isGlass ? 1 : 0 });
+  }
+  for (let f = 0; f < h / 5; f++) {
+    const south = (f % 2 == 1) != !!o.flip, up = f % 2 == 0, base = f * 5;
+    for (let i = 0; i < 5; i++) for (const r of [1, 2]) {
+      const ix = up ? 2 + i : w - 3 - i, iz = south ? d - 1 - r : r;
+      for (let j = Math.max(0, i - 1); j < i; j++) p.set(x0 + ix, base + j, z0 + iz, '#8d7f99');
+      p.del(x0 + ix, base + 4, z0 + iz);
+      p.set(x0 + ix, base + i, z0 + iz, i % 2 ? '#ffd968' : YEL, { a: .5, bx: up ? 1 : -1 });
+    }
+  }
+  return p;
+}
+
+// ------------------------------------------------------------------ static scenery
+
+// merges simple shapes into one vertex coloured mesh, plus one inverted hull for the ink outline
+export class Batch {
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.q = []; this.k = []; }
+  add(g, color, m, ink = 0) {
+    const P = g.attributes.position, Q = g.attributes.normal, base = this.p.length / 3, kb = this.q.length / 3;
+    const nm = new THREE.Matrix3().getNormalMatrix(m), c = new THREE.Color(color), a = V(), b = V(), sm = new Map(), pts = [];
+    for (let v = 0; v < P.count; v++) {
+      a.fromBufferAttribute(P, v).applyMatrix4(m); b.fromBufferAttribute(Q, v).applyMatrix3(nm).normalize();
+      this.p.push(a.x, a.y, a.z); this.n.push(b.x, b.y, b.z); this.c.push(c.r, c.g, c.b);
+      if (ink) {
+        const key = a.toArray().map(t => t.toFixed(3)).join();
+        if (!sm.has(key)) sm.set(key, V());
+        const s = sm.get(key), same = s._l || (s._l = []);
+        if (!same.some(o => o.dot(b) > .99)) { same.push(b.clone()); s.add(b); }
+        pts.push([a.clone(), key]);
+      }
+    }
+    const ix = g.index ? g.index.array : [...Array(P.count).keys()];
+    for (const v of ix) this.i.push(base + v);
+    if (ink) {
+      for (const [q, key] of pts) { const s = sm.get(key); q.addScaledVector(tmpP.copy(s).clampLength(0, 1.7), ink); this.q.push(q.x, q.y, q.z); }
+      for (const v of ix) this.k.push(kb + v);
+    }
+    g.dispose();
+    return this;
+  }
+  at(x, y, z, rx = 0, ry = 0, rz = 0) { return new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(tmpE.set(rx, ry, rz)), V(1, 1, 1)); }
+  box(c, w, h, d, x, y, z, ink = .05, ry = 0) { return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, 0, ry), ink); }
+  cyl(c, top, bot, h, x, y, z, ink = .05, seg = 20) { return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z), ink); }
+  mesh(mat, cast) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.i);
+    const o = new THREE.Mesh(g, mat);
+    o.castShadow = !!cast; o.receiveShadow = true;
+    if (this.k.length) {
+      const q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.Float32BufferAttribute(this.q, 3)); q.setIndex(this.k);
+      o.add(new THREE.Mesh(q, mats.ink));
+    }
+    return o;
+  }
+}
+
+export function palm(b, map, x, z, h, lean = 0) {
+  const tx = Math.sin(lean) * .5, tz = Math.cos(lean) * .5;
+  for (let i = 0; i < 4; i++) {
+    const t = (i + .5) / 4;
+    b.cyl(i % 2 ? '#a8663c' : '#8f5230', .24 - t * .06, .29 - t * .06, h / 4 + .02, x + tx * t * t, h * t, z + tz * t * t, .05, 8);
+  }
+  const cx = x + tx, cz = z + tz;
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * 6.283 + lean, p = [], ix = [];
+    for (let j = 0; j < 6; j++) {
+      const t = j / 5, r = t * 3, y = Math.sin(t * 2.2) * .7 - t * t * 1.3, w = .5 * Math.sin(Math.PI * (t * .85 + .12));
+      for (const e of [-1, 0, 1]) p.push(Math.cos(a) * r - Math.sin(a) * w * e, y - (e ? .16 : 0), Math.sin(a) * r + Math.cos(a) * w * e);
+      if (j) for (const q of [0, 1]) { const k = (j - 1) * 3 + q; ix.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
+    b.add(g, i % 2 ? '#20a878' : '#178a62', b.at(cx, h, cz));
+  }
+  for (let i = 0; i < 3; i++) b.add(new THREE.SphereGeometry(.24, 8, 6), YEL, b.at(cx + Math.cos(i * 2.1) * .36, h - .25, cz + Math.sin(i * 2.1) * .36), .04);
+  map.posts.push({ x: x + tx * .3, z: z + tz * .3, r: .3, h });
+}
+
+export function umbrella(b, map, x, z, c) {
+  b.cyl(CREAM, .07, .07, 3.6, x, 1.8, z, .03, 8);
+  for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(2, .8, 2, 1, true, i / 8 * 6.283, .7854), i % 2 ? c : CREAM, b.at(x, 3.7, z));
+  b.add(new THREE.SphereGeometry(.14, 8, 6), c, b.at(x, 4.15, z), .03);
+  b.box(c, 1.1, .16, 2.4, x + 1.7, .28, z, .04); b.box(c, 1.1, .9, .16, x + 1.7, .7, z - 1.15, .04);
+  map.posts.push({ x, z, r: .1, h: 3.4 });
+}
+
+export function pad(b, map, x, y, z, up = 27) {
+  b.cyl(INK, 1.7, 1.95, .34, x, y + .17, z, 0, 28);
+  b.cyl('#8df0ff', 1.38, 1.38, .06, x, y + .36, z, 0, 28);
+  b.cyl(CYAN, .8, .8, .05, x, y + .385, z, 0, 24);
+  map.pads.push({ p: V(x, y, z), r: 1.7, up });
+}
+
+// rounded rectangle outline, size hx,hz
+export function rim(hx, hz, R, seg = 8) {
+  const o = [];
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= seg; i++) {
+    const a = (a0 + i / seg) * Math.PI / 2;
+    o.push([sx * (hx - R) + Math.cos(a) * R, sz * (hz - R) + Math.sin(a) * R]);
+  }
+  return o;
+}
+// flat land, then a beach that runs into the sea
+export function land(b, hx, hz) {
+  const R = 12, rings = [[0, 0, '#f2dcc0'], [3, -.55, '#f7e3c4'], [4.6, -1, '#e3bd92'], [9, -2.4, '#d9ae82']];
+  const pts = rings.map(r => rim(hx + r[0], hz + r[0], R + r[0])), n = pts[0].length, c = new THREE.Color();
+  const tri = (a, e, f, color) => {
+    const s = b.p.length / 3, u = V().subVectors(e, a), w = V().subVectors(f, a).cross(u).negate().normalize(); c.set(color);
+    for (const q of [a, e, f]) { b.p.push(q.x, q.y, q.z); b.n.push(w.x, w.y, w.z); b.c.push(c.r, c.g, c.b); }
+    b.i.push(s, s + 1, s + 2);
+  };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, q = (r, t) => V(pts[r][t][0], rings[r][1], pts[r][t][1]);
+    tri(V(0, 0, 0), q(0, j), q(0, i), rings[0][2]);
+    for (let r = 1; r < rings.length; r++) { tri(q(r - 1, i), q(r - 1, j), q(r, j), rings[r][2]); tri(q(r - 1, i), q(r, j), q(r, i), rings[r][2]); }
+  }
+}
+
+// ------------------------------------------------------------------ materials
+
+export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
+export const cube = new THREE.BoxGeometry(1, 1, 1);
+
+export function makeMaterials() {
+  mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  mats.decor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mats.ground.onBeforeCompile = s => {
+    s.uniforms.uIce = U.ice; s.uniforms.uT = TIME;
+    s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
+    s.fragmentShader = 'varying vec3 vW;uniform float uIce,uT;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if(uIce>0.){float a=sin(vW.x*.9+vW.z*.5)+sin(vW.z*.7-vW.x*.35);float k=step(1.25,a)*.6+step(.985,sin(vW.x*1.3+vW.z*1.3));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.25+vec3(.3,.6,.85),vec3(.95,1.,1.),min(1.,k)),uIce);}`);
+  };
+  // aS = height in the middle, slope x, slope z, and a bit for every side that is open to the air
+  mats.block = new THREE.MeshLambertMaterial();
+  mats.block.onBeforeCompile = s => {
+    s.vertexShader = 'attribute vec4 aS;varying vec3 vL,vF;varying float vK;\n' + s.vertexShader
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));')
+      .replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;');
+    s.fragmentShader = `varying vec3 vL,vF;varying float vK;
+      float open_(float s,float a,float b){return s>0.?mod(floor(vK/a),2.):mod(floor(vK/b),2.);}
+      float edge_(float q,float w){float f=fwidth(q)*.75+.002;return smoothstep(.5-w-f,.5-w+f,abs(q))*min(1.,w*2.2/f);}\n` + s.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 fn=abs(vF);float ink=0.,seam=0.;
+      if(fn.x<.5){float e=edge_(vL.x,.055);ink=max(ink,e*open_(vL.x,1.,2.));seam=max(seam,edge_(vL.x,.012));}
+      if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.));seam=max(seam,edge_(vL.y,.012));}
+      if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.));seam=max(seam,edge_(vL.z,.012));}
+      if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
+      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`);
+  };
+  // shadows need the sloped tops too
+  mats.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  mats.depth.onBeforeCompile = s => {
+    s.vertexShader = 'attribute vec4 aS;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;');
+  };
+  mats.sign = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .4 });
+}
+
+// ------------------------------------------------------------------ a map
+
+// What every map starts as. bx, bz: half its size. wait: seconds of quiet before broken blocks grow back.
+// The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
+export function newMap(kind, bx, bz, wait) {
+  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(CELLS), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
+}
+export const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v != STATIC ? v - 1 : -1; };
+export const fix = (m, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) m.grid[cellAt(x + i + HALF, y + j, z + k + HALF)] = STATIC; };
+export const spot = (x, y, z, yaw) => { const v = V(x, y, z); v.yaw = yaw ?? Math.atan2(x, z); return v; };
+
+export function planter(s, x, z, w, d) {
+  s.fill(x, 0, z, w, 1, d, CREAM);
+  s.fill(x, 1, z, w, 1, d, (i, j, k) => (i * 3 + k * 5) % 4 == 1 ? '#ff6fa8' : (i + k) % 2 ? '#2fb56b' : '#35c46a');
+}
+export function crateStack(s, x, z) {
+  const c = (i, j, k) => (i + j + k) % 2 ? '#d99a52' : '#c6823c';
+  s.fill(x, 0, z, 2, 2, 2, c); s.fill(x + 2, 0, z, 1, 1, 2, c); s.set(x, 2, z, '#e3aa62');
+}
+export function container(s, x, z, c, c2) { s.fill(x, 0, z, 3, 3, 6, (i, j, k) => k % 2 ? c : c2); }
+export const stripe = i => i % 2 ? INK : YEL;

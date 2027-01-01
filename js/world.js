@@ -1,247 +1,21 @@
 import * as THREE from 'three';
 import { G, V, clamp, lerp, rr, rng } from './core.js';
 import { TIME } from './toon.js';
-import { duel } from './world/duel.js';
+import { N, HALF, TALL, CELLS, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
 
-// The city and the training yard. Every block is a 1 m voxel in a flat grid, so collision, rays and
-// destruction all read the same numbers and every client gets the same result from the same seed.
-const N = 72, HALF = 36, TALL = 44, CELLS = N * N * TALL;
-const STATIC = 65535;              // grid value of a cell that is solid and never breaks
+// Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
+// rays and destruction all read the same numbers and every client gets the same result from the same seed.
 const STEP = 1.02;                 // ledges up to this height are walked up
 const SKIN = .001;
-const WAIT = 12, WAIT_NUKE = 20, REGROW = 4, POP = .28;
-const INK = '#1c1230', YEL = '#ffcb1f', CREAM = '#fff6e6', PINK = '#ee2f78', CYAN = '#4be1ff';
+const WAIT_NUKE = 20, REGROW = 4, POP = .28;
 const HP = 30, HP_GLASS = 10;
 
-const cellAt = (i, j, k) => i + N * (k + N * j);
 const col = new THREE.Color(), tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion();
 const tmpS = V(), tmpP = V(), tmpE = new THREE.Euler();
 
 let M = null;                      // the map in use
-const maps = {};                   // built on first use: city, yard, duel
-let env = null;                    // sky, sea, sun, overlays shared by both maps
+let env = null;                    // sky, sea, sun, overlays shared by all maps
 let now = 0, shadowDirty = true, shadowT = 0, checkT = 0, popSound = 0, menuA = .6;
-
-// one number in 0..1 from a seed and a block id, the same as rng(seed mixed with id)()
-function hash(seed, id) {
-  let s = (Math.imul(seed | 0, 0x9E3779B1) ^ Math.imul(id + 1, 0x85EBCA6B)) + 0x6D2B79F5 | 0;
-  let t = Math.imul(s ^ s >>> 15, 1 | s);
-  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-  return ((t ^ t >>> 14) >>> 0) / 4294967296;
-}
-
-// ------------------------------------------------------------------ planning blocks
-
-// A Plan collects the blocks of one building before they become typed arrays and one InstancedMesh.
-class Plan {
-  constructor(name, o = {}) { this.name = name; this.o = o; this.cells = new Map(); }
-  set(x, y, z, c, o = {}) {
-    if (x < -HALF || x >= HALF || z < -HALF || z >= HALF || y < 0 || y >= TALL) return;
-    this.cells.set(x + ',' + y + ',' + z, { x, y, z, c, glass: 0, a: 1, bx: 0, bz: 0, ...o });
-  }
-  del(x, y, z) { this.cells.delete(x + ',' + y + ',' + z); }
-  fill(x, y, z, w, h, d, c, o) {
-    for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
-      this.set(x + i, y + j, z + k, typeof c == 'function' ? c(i, j, k) : c, o);
-    }
-  }
-  // a smooth ramp going up towards dir ('e','w','s','n'), one block up for every `run` blocks
-  ramp(x, z, len, wide, dir, run, c) {
-    const alongX = dir == 'e' || dir == 'w', up = dir == 'e' || dir == 's';
-    for (let i = 0; i < len; i++) for (let q = 0; q < wide; q++) {
-      const at = up ? i : len - 1 - i, h0 = i / run, y = Math.floor(h0 + 1e-6), slope = 1 / run;
-      const a = h0 - y + slope / 2, b = up ? slope : -slope;
-      const px = x + (alongX ? at : q), pz = z + (alongX ? q : at);
-      for (let j = 0; j < y; j++) this.set(px, j, pz, c(i, q));
-      this.set(px, y, pz, c(i, q), { a, bx: alongX ? b : 0, bz: alongX ? 0 : b });
-    }
-  }
-}
-
-// A building with walls, windows, a floor every 5 blocks, stairs to every floor and a parapet on the roof.
-// Openings: [side, offset, width, floor]. flip puts the first stairs at the south wall.
-function building(name, x0, z0, w, d, h, paint, glass, o = {}) {
-  const p = new Plan(name, { x0, z0, w, d, h });
-  const open = new Set();
-  for (const [side, off, wide, fl = 0] of o.open || []) {
-    for (let i = 0; i < wide; i++) for (let y = 0; y < (fl ? 3 : 4); y++) {
-      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i, z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
-      open.add(x + ',' + (fl * 5 + y) + ',' + z);
-    }
-  }
-  for (let y = 0; y <= h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
-    const ex = x == 0 || x == w - 1, ez = z == 0 || z == d - 1, edge = ex || ez, corner = ex && ez;
-    const slab = y % 5 == 4 && y < h;
-    if (!edge && !slab) continue;
-    if (open.has(x + ',' + y + ',' + z)) continue;
-    const c = ex ? z : x, n = ex ? d : w;
-    if (o.frame && edge && !slab && !corner && c % 3) { if (y > 4 || y % 5) continue; }
-    const isGlass = edge && !corner && y < h && (y % 5 == 1 || y % 5 == 2) && c % 3 && c < n - 1 && !o.frame;
-    const band = edge && (slab || y == 0 || y == h);
-    p.set(x0 + x, y, z0 + z, !edge ? (o.floor || '#b9aec2') : isGlass ? glass : band ? (o.band || CREAM) : paint, { glass: isGlass ? 1 : 0 });
-  }
-  for (let f = 0; f < h / 5; f++) {
-    const south = (f % 2 == 1) != !!o.flip, up = f % 2 == 0, base = f * 5;
-    for (let i = 0; i < 5; i++) for (const r of [1, 2]) {
-      const ix = up ? 2 + i : w - 3 - i, iz = south ? d - 1 - r : r;
-      for (let j = Math.max(0, i - 1); j < i; j++) p.set(x0 + ix, base + j, z0 + iz, '#8d7f99');
-      p.del(x0 + ix, base + 4, z0 + iz);
-      p.set(x0 + ix, base + i, z0 + iz, i % 2 ? '#ffd968' : YEL, { a: .5, bx: up ? 1 : -1 });
-    }
-  }
-  return p;
-}
-
-// ------------------------------------------------------------------ static scenery
-
-// merges simple shapes into one vertex coloured mesh, plus one inverted hull for the ink outline
-class Batch {
-  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.q = []; this.k = []; }
-  add(g, color, m, ink = 0) {
-    const P = g.attributes.position, Q = g.attributes.normal, base = this.p.length / 3, kb = this.q.length / 3;
-    const nm = new THREE.Matrix3().getNormalMatrix(m), c = new THREE.Color(color), a = V(), b = V(), sm = new Map(), pts = [];
-    for (let v = 0; v < P.count; v++) {
-      a.fromBufferAttribute(P, v).applyMatrix4(m); b.fromBufferAttribute(Q, v).applyMatrix3(nm).normalize();
-      this.p.push(a.x, a.y, a.z); this.n.push(b.x, b.y, b.z); this.c.push(c.r, c.g, c.b);
-      if (ink) {
-        const key = a.toArray().map(t => t.toFixed(3)).join();
-        if (!sm.has(key)) sm.set(key, V());
-        const s = sm.get(key), same = s._l || (s._l = []);
-        if (!same.some(o => o.dot(b) > .99)) { same.push(b.clone()); s.add(b); }
-        pts.push([a.clone(), key]);
-      }
-    }
-    const ix = g.index ? g.index.array : [...Array(P.count).keys()];
-    for (const v of ix) this.i.push(base + v);
-    if (ink) {
-      for (const [q, key] of pts) { const s = sm.get(key); q.addScaledVector(tmpP.copy(s).clampLength(0, 1.7), ink); this.q.push(q.x, q.y, q.z); }
-      for (const v of ix) this.k.push(kb + v);
-    }
-    g.dispose();
-    return this;
-  }
-  at(x, y, z, rx = 0, ry = 0, rz = 0) { return new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(tmpE.set(rx, ry, rz)), V(1, 1, 1)); }
-  box(c, w, h, d, x, y, z, ink = .05, ry = 0) { return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, 0, ry), ink); }
-  cyl(c, top, bot, h, x, y, z, ink = .05, seg = 20) { return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z), ink); }
-  mesh(mat, cast) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setIndex(this.i);
-    const o = new THREE.Mesh(g, mat);
-    o.castShadow = !!cast; o.receiveShadow = true;
-    if (this.k.length) {
-      const q = new THREE.BufferGeometry();
-      q.setAttribute('position', new THREE.Float32BufferAttribute(this.q, 3)); q.setIndex(this.k);
-      o.add(new THREE.Mesh(q, mats.ink));
-    }
-    return o;
-  }
-}
-
-function palm(b, map, x, z, h, lean = 0) {
-  const tx = Math.sin(lean) * .5, tz = Math.cos(lean) * .5;
-  for (let i = 0; i < 4; i++) {
-    const t = (i + .5) / 4;
-    b.cyl(i % 2 ? '#a8663c' : '#8f5230', .24 - t * .06, .29 - t * .06, h / 4 + .02, x + tx * t * t, h * t, z + tz * t * t, .05, 8);
-  }
-  const cx = x + tx, cz = z + tz;
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * 6.283 + lean, p = [], ix = [];
-    for (let j = 0; j < 6; j++) {
-      const t = j / 5, r = t * 3, y = Math.sin(t * 2.2) * .7 - t * t * 1.3, w = .5 * Math.sin(Math.PI * (t * .85 + .12));
-      for (const e of [-1, 0, 1]) p.push(Math.cos(a) * r - Math.sin(a) * w * e, y - (e ? .16 : 0), Math.sin(a) * r + Math.cos(a) * w * e);
-      if (j) for (const q of [0, 1]) { const k = (j - 1) * 3 + q; ix.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-    b.add(g, i % 2 ? '#20a878' : '#178a62', b.at(cx, h, cz));
-  }
-  for (let i = 0; i < 3; i++) b.add(new THREE.SphereGeometry(.24, 8, 6), YEL, b.at(cx + Math.cos(i * 2.1) * .36, h - .25, cz + Math.sin(i * 2.1) * .36), .04);
-  map.posts.push({ x: x + tx * .3, z: z + tz * .3, r: .3, h });
-}
-
-function umbrella(b, map, x, z, c) {
-  b.cyl(CREAM, .07, .07, 3.6, x, 1.8, z, .03, 8);
-  for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(2, .8, 2, 1, true, i / 8 * 6.283, .7854), i % 2 ? c : CREAM, b.at(x, 3.7, z));
-  b.add(new THREE.SphereGeometry(.14, 8, 6), c, b.at(x, 4.15, z), .03);
-  b.box(c, 1.1, .16, 2.4, x + 1.7, .28, z, .04); b.box(c, 1.1, .9, .16, x + 1.7, .7, z - 1.15, .04);
-  map.posts.push({ x, z, r: .1, h: 3.4 });
-}
-
-function pad(b, map, x, y, z, up = 27) {
-  b.cyl(INK, 1.7, 1.95, .34, x, y + .17, z, 0, 28);
-  b.cyl('#8df0ff', 1.38, 1.38, .06, x, y + .36, z, 0, 28);
-  b.cyl(CYAN, .8, .8, .05, x, y + .385, z, 0, 24);
-  map.pads.push({ p: V(x, y, z), r: 1.7, up });
-}
-
-// rounded rectangle outline, size hx,hz
-function rim(hx, hz, R, seg = 8) {
-  const o = [];
-  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= seg; i++) {
-    const a = (a0 + i / seg) * Math.PI / 2;
-    o.push([sx * (hx - R) + Math.cos(a) * R, sz * (hz - R) + Math.sin(a) * R]);
-  }
-  return o;
-}
-// flat land, then a beach that runs into the sea
-function land(b, hx, hz) {
-  const R = 12, rings = [[0, 0, '#f2dcc0'], [3, -.55, '#f7e3c4'], [4.6, -1, '#e3bd92'], [9, -2.4, '#d9ae82']];
-  const pts = rings.map(r => rim(hx + r[0], hz + r[0], R + r[0])), n = pts[0].length, c = new THREE.Color();
-  const tri = (a, e, f, color) => {
-    const s = b.p.length / 3, u = V().subVectors(e, a), w = V().subVectors(f, a).cross(u).negate().normalize(); c.set(color);
-    for (const q of [a, e, f]) { b.p.push(q.x, q.y, q.z); b.n.push(w.x, w.y, w.z); b.c.push(c.r, c.g, c.b); }
-    b.i.push(s, s + 1, s + 2);
-  };
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, q = (r, t) => V(pts[r][t][0], rings[r][1], pts[r][t][1]);
-    tri(V(0, 0, 0), q(0, j), q(0, i), rings[0][2]);
-    for (let r = 1; r < rings.length; r++) { tri(q(r - 1, i), q(r - 1, j), q(r, j), rings[r][2]); tri(q(r - 1, i), q(r, j), q(r, i), rings[r][2]); }
-  }
-}
-
-// ------------------------------------------------------------------ materials
-
-const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
-const cube = new THREE.BoxGeometry(1, 1, 1);
-
-function makeMaterials() {
-  mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  mats.decor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
-  mats.ground.onBeforeCompile = s => {
-    s.uniforms.uIce = U.ice; s.uniforms.uT = TIME;
-    s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = 'varying vec3 vW;uniform float uIce,uT;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      if(uIce>0.){float a=sin(vW.x*.9+vW.z*.5)+sin(vW.z*.7-vW.x*.35);float k=step(1.25,a)*.6+step(.985,sin(vW.x*1.3+vW.z*1.3));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.25+vec3(.3,.6,.85),vec3(.95,1.,1.),min(1.,k)),uIce);}`);
-  };
-  // aS = height in the middle, slope x, slope z, and a bit for every side that is open to the air
-  mats.block = new THREE.MeshLambertMaterial();
-  mats.block.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec4 aS;varying vec3 vL,vF;varying float vK;\n' + s.vertexShader
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));')
-      .replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;');
-    s.fragmentShader = `varying vec3 vL,vF;varying float vK;
-      float open_(float s,float a,float b){return s>0.?mod(floor(vK/a),2.):mod(floor(vK/b),2.);}
-      float edge_(float q,float w){float f=fwidth(q)*.75+.002;return smoothstep(.5-w-f,.5-w+f,abs(q))*min(1.,w*2.2/f);}\n` + s.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 fn=abs(vF);float ink=0.,seam=0.;
-      if(fn.x<.5){float e=edge_(vL.x,.055);ink=max(ink,e*open_(vL.x,1.,2.));seam=max(seam,edge_(vL.x,.012));}
-      if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.));seam=max(seam,edge_(vL.y,.012));}
-      if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.));seam=max(seam,edge_(vL.z,.012));}
-      if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
-      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`);
-  };
-  // shadows need the sloped tops too
-  mats.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mats.depth.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec4 aS;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;');
-  };
-  mats.sign = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .4 });
-}
 
 // ------------------------------------------------------------------ shared surroundings
 
@@ -328,7 +102,7 @@ function fence() {
 function makeEnv() {
   env = { root: new THREE.Group() };
   env.sky = gradientSky(); env.sea = sea(); env.clouds = clouds(); env.lava = lavaPlane(); env.fence = fence();
-  env.hemi = new THREE.HemisphereLight('#dff3ff', '#c98a6a', 1.35);
+  env.hemi = new THREE.HemisphereLight();
   const s = env.sun = new THREE.DirectionalLight('#fff0d0', 3);
   s.position.set(40, 70, 35); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
   Object.assign(s.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 170 });
@@ -357,16 +131,13 @@ function bake() {
 
 // ------------------------------------------------------------------ building a map
 
-function newMap(kind, bx, bz, wait) {
-  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(CELLS), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, labels: [], signs: [] };
-}
 function finish(map, plans) {
   let n = 0;
   for (const p of plans) n += p.cells.size;
   Object.assign(map, {
     n, X: new Int8Array(n), Y: new Uint8Array(n), Z: new Int8Array(n), B: new Uint8Array(n), on: new Uint8Array(n).fill(1), due: new Uint8Array(n), hp: new Uint8Array(n),
     A: new Float32Array(n).fill(1), SX: new Float32Array(n), SZ: new Float32Array(n), C: new Float32Array(n * 3), glass: new Uint8Array(n),
-    sc: new Uint8Array(n), slope: new Uint8Array(n), doom: new Float32Array(n), seen: new Uint8Array(n), stack: new Int32Array(n), popT: new Float32Array(n), pops: [], flat: null
+    sc: new Uint8Array(n), slope: new Uint8Array(n), doom: new Float32Array(n), seen: new Uint8Array(n), stack: new Int32Array(n), base: new Uint8Array(n), popT: new Float32Array(n), pops: [], flat: null
   });
   let id = 0;
   plans.forEach((p, b) => {
@@ -397,6 +168,11 @@ function finish(map, plans) {
     mesh.onBeforeRender = () => { q.ulo = 1e9; q.uhi = -1; };
     map.builds.push(q);
   });
+  // what stands on the ground or holds on to something that never breaks
+  for (let i = 0; i < n; i++) {
+    if (!map.Y[i]) { map.base[i] = 1; continue; }
+    for (const d of NEAR) { const v = gridAt(map, map.X[i] + d[0], map.Y[i] + d[1], map.Z[i] + d[2]); if (v == STATIC || v && map.builds[map.B[v - 1]].hard) map.base[i] = 1; }
+  }
   for (let i = 0; i < n; i++) writeBlock(map, i, 1);
   flush(map);
 }
@@ -424,6 +200,7 @@ function writeColor(m, id) {
 }
 function writeBlock(m, id, s) { writeScale(m, id, s); writeSides(m, id); writeColor(m, id); }
 const NEAR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const gridAt = (m, x, y, z) => { const i = x + HALF, k = z + HALF; return i < 0 || k < 0 || y < 0 || i >= N || k >= N || y >= TALL ? 0 : m.grid[cellAt(i, y, k)]; };
 function neighbour(m, id, d) {
   const i = m.X[id] + HALF + d[0], j = m.Y[id] + d[1], k = m.Z[id] + HALF + d[2];
   if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1;
@@ -447,30 +224,33 @@ function flush(m) {
 
 // ------------------------------------------------------------------ signs
 
-const LABELS = ['ARCADE', 'HOTEL', 'BANK', 'GARAGE', '10', '20', '30', '40', '50', 'CLIMB', 'BREAK', 'DRIVE', 'RANGE'];
+// The words of the map in use on one picture, redrawn when the map changes
+const board = document.createElement('canvas');
+function drawSigns(map) {
+  const x = board.getContext('2d'), w = map.words;
+  x.clearRect(0, 0, 1024, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
+  w.forEach((s, i) => {
+    const ox = i % 2 * 512, oy = (i >> 1) * 128, num = +s > 0;
+    x.font = (num ? 118 : 82) + 'px Bungee, Impact, sans-serif';
+    if (!num) { x.fillStyle = INK; x.beginPath(); x.roundRect(ox + 6, oy + 6, 500, 116, 26); x.fill(); }
+    x.fillStyle = num ? CREAM : map.labels.find(l => l.t == s).c || YEL;
+    if (num) { x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = INK; x.strokeText(s, ox + 256, oy + 70); }
+    x.fillText(s, ox + 256, oy + 70, 450);
+  });
+  mats.sign.map.needsUpdate = true;
+}
 function signTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const draw = () => {
-    const x = c.getContext('2d'); x.clearRect(0, 0, 1024, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
-    LABELS.forEach((s, i) => {
-      const ox = i % 2 * 512, oy = (i >> 1) * 128, num = +s > 0;
-      x.font = (num ? 118 : 82) + 'px Bungee, Impact, sans-serif';
-      if (!num) { x.fillStyle = INK; x.beginPath(); x.roundRect(ox + 6, oy + 6, 500, 116, 26); x.fill(); }
-      x.fillStyle = num ? CREAM : [PINK, '#7deaff', YEL, '#ff9a3c'][i] || YEL;
-      if (num) { x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = INK; x.strokeText(s, ox + 256, oy + 70); }
-      x.fillText(s, ox + 256, oy + 70, 450);
-    });
-    t.needsUpdate = true;
-  };
-  draw(); document.fonts?.load?.('80px Bungee').then(draw, () => { });
+  board.width = board.height = 1024;
+  const t = new THREE.CanvasTexture(board); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  document.fonts?.load?.('80px Bungee').then(() => M && drawSigns(M), () => { });
   return t;
 }
 // one mesh for all signs. A sign on a wall goes away when the wall behind it does.
 function addSigns(map) {
+  map.words = [...new Set(map.labels.map(l => l.t))].slice(0, 16);
   const L = map.labels, p = new Float32Array(L.length * 12), uv = [], ix = [];
   L.forEach((s, i) => {
-    const k = LABELS.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 8, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
+    const k = map.words.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 8, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
     [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([a, b], j) => p.set(s.flat ? [s.x + a, s.y, s.z - b] : [s.x + c * a, s.y + b, s.z - q * a], i * 12 + j * 3));
     uv.push(u, v - .125, u + .5, v - .125, u + .5, v, u, v); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
     const hold = [];
@@ -494,153 +274,6 @@ function checkSigns(m) {
     for (let i = 0; i < 12; i++) a.array[s.o + i] = ok ? s.keep[i] : 0;
     a.needsUpdate = true;
   }
-}
-const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v != STATIC ? v - 1 : -1; };
-const fix = (m, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) m.grid[cellAt(x + i + HALF, y + j, z + k + HALF)] = STATIC; };
-const spot = (x, y, z, yaw) => { const v = V(x, y, z); v.yaw = yaw ?? Math.atan2(x, z); return v; };
-
-// ------------------------------------------------------------------ the city
-
-function planter(s, x, z, w, d) {
-  s.fill(x, 0, z, w, 1, d, CREAM);
-  s.fill(x, 1, z, w, 1, d, (i, j, k) => (i * 3 + k * 5) % 4 == 1 ? '#ff6fa8' : (i + k) % 2 ? '#2fb56b' : '#35c46a');
-}
-function crateStack(s, x, z) {
-  const c = (i, j, k) => (i + j + k) % 2 ? '#d99a52' : '#c6823c';
-  s.fill(x, 0, z, 2, 2, 2, c); s.fill(x + 2, 0, z, 1, 1, 2, c); s.set(x, 2, z, '#e3aa62');
-}
-function container(s, x, z, c, c2) { s.fill(x, 0, z, 3, 3, 6, (i, j, k) => k % 2 ? c : c2); }
-const stripe = i => i % 2 ? INK : YEL;
-
-function city() {
-  const m = newMap('city', HALF, HALF, WAIT), P = [];
-  const bank = building('bank', -5, -5, 10, 10, 25, '#ffb52e', '#3b2b66', { open: [['s', 3, 4], ['e', 3, 4], ['w', 3, 4], ['e', 4, 2, 1], ['w', 4, 2, 1], ['w', 4, 2, 2], ['e', 4, 2, 3], ['w', 4, 2, 4], ['e', 4, 2, 4]] });
-  bank.fill(-3, 25, 0, 1, 2, 1, '#8d93a8');
-  const arcade = building('arcade', -27, -27, 13, 10, 15, '#f5547f', CYAN, { open: [['s', 5, 3], ['e', 4, 3], ['w', 4, 2], ['w', 4, 2, 1], ['e', 4, 2, 1], ['w', 4, 2, 2]] });
-  for (const i of [0, 2, 4, 7]) for (const k of [3, 5]) { arcade.fill(-25 + i, 0, -27 + k, 1, 1, 1, '#7c3df0'); arcade.set(-25 + i, 1, -27 + k, CYAN, { glass: 1 }); }
-  // space invader on the roof
-  ['00100000100', '00010001000', '00111111100', '01101110110', '11111111111', '10111111101', '10100000101', '00011011000'].forEach((r, j) => {
-    for (let i = 0; i < 11; i++) if (r[i] == '1') arcade.set(-26 + i, 16 + 7 - j, -26, j % 2 ? '#35e07a' : '#4cf08c');
-  });
-  arcade.fill(-25, 15, -26, 1, 2, 1, '#8d93a8'); arcade.fill(-17, 15, -26, 1, 2, 1, '#8d93a8'); arcade.fill(-23, 15, -26, 1, 1, 1, '#8d93a8'); arcade.fill(-22, 15, -26, 5, 1, 1, '#8d93a8');
-  for (let k = -23; k < -20; k++) arcade.del(-15, 15, k);
-  const hotel = building('hotel', 14, -27, 13, 13, 20, '#ffe9c9', '#2f9fd0', { open: [['s', 5, 3], ['w', 5, 3], ['e', 5, 3, 1], ['w', 5, 2, 1], ['e', 5, 2, 2], ['s', 1, 0, 2], ['w', 4, 3, 3], ['e', 5, 3, 3]] });
-  hotel.fill(18, 19, -23, 5, 1, 5, '#37d3f5', { glass: 1 });
-  for (const [i, k] of [[17, -24], [23, -24], [17, -18], [23, -18]]) hotel.set(i, 20, k, PINK);
-  const garage = building('garage', -27, 14, 13, 10, 10, '#ff7f3d', '#3b2b66', { flip: 1, open: [['n', 4, 5], ['e', 3, 4], ['w', 4, 2], ['e', 4, 2, 1], ['w', 4, 2, 1]] });
-  for (let i = 0; i < 5; i++) for (const q of [0, 4]) garage.set(-23 + q, 9, 17 + Math.min(i, 3), CREAM);
-  const site = building('site', 14, 14, 10, 10, 20, '#23a99b', CYAN, { frame: 1, floor: '#d9a866', band: '#23a99b', open: [['n', 1, 8], ['s', 1, 8], ['w', 1, 8], ['e', 1, 8]] });
-  for (const [x, z] of [[20, 17], [21, 17], [21, 18], [20, 18], [22, 18]]) site.del(x, 19, z);
-  for (let i = 15; i < 23; i++) { if (i % 4) site.del(i, 20, 14); if (i % 3) site.del(i, 20, 23); site.del(14, 20, i); }
-  const arch = building('arch', -27, -5, 10, 10, 15, '#8c5cf0', '#ffe27a', { open: [['w', 3, 5], ['e', 3, 5], ['e', 4, 2, 1], ['w', 4, 2, 1], ['e', 4, 2, 2], ['w', 4, 2, 2]] });
-  const bridge = new Plan('bridge');
-  bridge.fill(-14, 14, -23, 28, 1, 3, i => i % 2 ? '#a86d46' : '#c08050');
-  for (const x of [-8, 7]) bridge.fill(x, 0, -22, 1, 14, 1, (i, j) => j % 3 ? '#8d5a3a' : YEL);
-  const street = new Plan('street');
-  street.ramp(20, -2, 4, 4, 'w', 2, i => stripe(i)); street.ramp(-2, -30, 4, 4, 's', 2, i => stripe(i));
-  for (const [x, z, w, d] of [[6, 12, 3, 1], [-9, -13, 3, 1], [6, -13, 3, 1], [12, 6, 1, 3], [12, -9, 1, 3], [-13, 7, 1, 3], [-13, -10, 1, 3], [-34, -24, 1, 4], [33, 14, 1, 4]]) planter(street, x, z, w, d);
-  for (const [x, z] of [[9, -24], [-11, 27], [28, -11], [-32, -12], [10, 24], [24, 29], [-9, -31]]) crateStack(street, x, z);
-  container(street, 30, -23, '#2f6df6', '#4a82f8'); container(street, -33, 9, '#ff8a1e', '#ffa047'); container(street, 9, 27, '#7c3df0', '#9160f5');
-  for (let i = 0; i < 4; i++) { street.set(8 + i, 0, 18, stripe(i)); street.set(26 + i, 0, 20, stripe(i)); street.set(29, 0, 2 + i, stripe(i)); }
-  // the bus
-  street.fill(-12, 0, 14, 3, 3, 8, (i, j, k) => j == 2 ? CREAM : PINK);
-  for (let k = 0; k < 8; k++) for (let i = 0; i < 3; i++) if ((i != 1 || k == 0 || k == 7) && (k % 7 == 0 || k % 2)) street.set(-12 + i, 1, 14 + k, '#3b2b66', { glass: 1 });
-  P.push(bank, arcade, hotel, garage, site, arch, bridge, street);
-
-  // crane, standing on its own feet so it survives everything
-  const MX = 27, MZ = 9, JY = 32;
-  fix(m, MX, 0, MZ, 2, JY, 2); fix(m, -4, JY, MZ, 38, 1, 1);
-  fix(m, 0 - 3, 0, 21, 6, 1, 6); fix(m, -4, 0, 22, 8, 1, 4); fix(m, -2, 0, 20, 4, 1, 8); fix(m, -1, 1, 23, 2, 3, 2);
-  finish(m, P);
-
-  const b = new Batch(), g = new Batch();
-  land(g, 41, 41);
-  const flat = (c, w, d, x, z, y) => g.box(c, w, .04, d, x, y - .02, z, 0);
-  const road = '#4d4463';
-  flat(road, 69.5, 7, -4.3, 0, .03); flat(road, 7, 78, 0, 0, .035);
-  for (const [x, z, w, d] of [[-20.5, -22, 16, 13], [20.5, -20.5, 16, 16], [-20.5, 19, 16, 13], [19, 19, 13, 13]]) flat('#f8e8d2', w, d, x, z, .045);
-  flat('#e6c7a4', 7, 76, 33.5, 0, .04);
-  for (let i = -9; i < 10; i++) { if (Math.abs(i) < 4) continue; if (i < 8) flat(CREAM, 1.9, .32, i * 4, 0, .05); if (i < 3 || i > 8) flat(CREAM, .32, 1.9, 0, i * 4, .05); }
-  for (let i = 0; i < 6; i++) { flat(CREAM, .65, 2.4, -2.9 + i * 1.16, 14.6, .055); flat(CREAM, .65, 2.4, -2.9 + i * 1.16, -14.6, .055); flat(CREAM, 2.4, .65, 14.6, -2.9 + i * 1.16, .055); flat(CREAM, 2.4, .65, -14.6, -2.9 + i * 1.16, .055); }
-  g.cyl('#e9cfae', 12.5, 12.5, .04, 0, .045, 0, 0, 56); g.cyl(CREAM, 12, 12, .04, 0, .06, 0, 0, 56); g.cyl('#ffe7b8', 9.4, 9.4, .04, 0, .075, 0, 0, 56);
-  g.cyl('#e9cfae', 8.5, 8.5, .04, 0, .05, 24, 0, 48); g.cyl(CREAM, 8, 8, .04, 0, .065, 24, 0, 48);
-
-  for (const [x, z, h, l] of [[-33, -17, 6.5, 1], [-34, 27, 7, 2], [-12, -33, 6, 3], [14, -33.5, 7, 5], [33, -28, 6, 4], [34, -4, 6.5, 2], [34, 11, 7.2, 1], [33, 22, 6, 3], [30, 31, 7, 0], [4, 34, 6, 4], [-20, 30, 6.6, 5], [-9.5, 9, 6, 2], [9.5, -9, 6.5, 0], [12, -12.2, 5.6, 3], [-30, -5, 5.8, 4], [-5, 31, 5.5, 1]]) palm(b, m, x, z, h, l);
-  for (const [x, z, c] of [[31.5, -13, PINK], [32, 7.6, '#2f6df6'], [31.5, 26, '#ff8a1e']]) umbrella(b, m, x, z, c);
-  for (const [x, z] of [[9, 9], [-9, -9], [30.5, -6.7], [-31, 20], [-31, -29], [14, 30]]) pad(b, m, x, 0, z);
-  pad(b, m, -10.5, 0, 24.5, 30); pad(b, m, 11, 0, -19, 30);
-  // fountain
-  b.cyl('#fff0d8', 3.9, 4.1, 1, 0, .5, 24, .07, 28); b.cyl('#4be1ff', 3.5, 3.5, .04, 0, 1.01, 24, 0, 28);
-  b.cyl('#fff0d8', .6, .9, 2.2, 0, 2, 24, .06, 14); b.cyl('#fff0d8', 1.7, .7, .6, 0, 3, 24, .06, 20); b.cyl('#7deaff', 1.5, 1.5, .05, 0, 3.3, 24, 0, 20);
-  b.add(new THREE.SphereGeometry(.55, 12, 8), YEL, b.at(0, 3.9, 24), .05);
-  // crane
-  for (let y = 0; y < JY; y += 2) b.box(stripe(y / 2), 1.5, 2, 1.5, MX + 1, y + 1, MZ + 1, .06);
-  for (let x = 0; x < 19; x++) b.box(stripe(x), 2, .9, .9, -3 + x * 2, JY + .5, MZ + .5, .05);
-  b.box(PINK, 3, 2.2, 2.2, 32.4, JY - .5, MZ + .5, .07); b.box(CYAN, 1.9, 2, 1.9, MX + 1, JY - 1.4, MZ + 1, .07);
-  b.cyl('#7b7390', 2.2, 2.5, .5, MX + 1, .25, MZ + 1, .05, 8);
-  // helipad lights and lamp posts
-  for (const [x, z] of [[-5, 13], [13, 4.6], [-15, 5.4], [5, -15], [26, -5]]) { b.cyl(INK, .09, .12, 4.4, x, 2.2, z, 0, 7); b.add(new THREE.SphereGeometry(.34, 10, 8), '#fff3b0', b.at(x, 4.6, z), .05); m.posts.push({ x, z, r: .12, h: 4.4 }); }
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
-  const wb = new Batch(); wb.cyl(INK, .07, .07, 9, 0, -4.5, 0, 0, 6).add(new THREE.SphereGeometry(1.7, 18, 14), '#3a2f5c', wb.at(0, -10.4, 0), .07);
-  m.ball = wb.mesh(mats.decor); m.ball.position.set(3.5, JY, MZ + .5); m.root.add(m.ball);
-
-  m.labels.push({ t: 'BANK', x: 0, y: 4.5, z: 5.04, w: 5 }, { t: 'ARCADE', x: -20.5, y: 4.5, z: -16.96, w: 6.4 }, { t: 'HOTEL', x: 20.5, y: 4.5, z: -13.96, w: 6 },
-    { t: 'GARAGE', x: -20.5, y: 4.5, z: 13.96, w: 7, ry: Math.PI }, { t: 'BANK', x: 5.04, y: 4.5, z: 0, w: 5, ry: Math.PI / 2 }, { t: 'BANK', x: -5.04, y: 4.5, z: 0, w: 5, ry: -Math.PI / 2 });
-  addSigns(m);
-  if (G.assets?.geo?.banana) {
-    const o = G.assets.mesh('banana'), s = new THREE.Box3().setFromBufferAttribute(G.assets.geo.banana.attributes.position), z = s.getSize(V());
-    o.scale.setScalar(6.5 / Math.max(z.x, z.y, z.z)); s.getCenter(tmpP);
-    const q = new THREE.Group(); o.position.copy(tmpP).multiplyScalar(-o.scale.x); q.add(o); q.position.set(-2.5, 28.6, .5);
-    o.castShadow = true; m.root.add(q); m.signs.push({ hold: [blockAt(m, -2.5, 26.5, .5)], on: true, want: true, obj: q });
-  }
-  m.spawns = [[-32, -33], [-4, -33.5], [9.5, -34], [33, -33], [33, -9], [32.5, 1], [26, 33], [5, 31], [-15, 33], [-33, 32], [-34, 17], [-33.5, 2], [-33, -9]].map(p => spot(p[0], 0, p[1]));
-  m.crates = [[3, 25, .5], [24.5, 20, -20.5], [-16, 0, -19], [-20, 15, 1], [-20.5, 5, 19], [18, 20, 20], [0, 15, -21.5], [33, 0, 5], [0, 0, 30.5], [11, 0, 11.5]].map(p => V(...p));
-  m.spots = { buggy: spot(-20.5, 0, 18, 0), buggy2: spot(28, 0, -2.2, Math.PI / 2), tank: spot(20, 0, -32, Math.PI), chopper: spot(-20.5, 10, 19, -Math.PI / 2), banana: V(0, 0, 0) };
-  return m;
-}
-
-// ------------------------------------------------------------------ the training yard
-
-function yard() {
-  const m = newMap('yard', 24, 34, 4);
-  const tower = building('tower', -19, -4, 10, 10, 15, '#ffb52e', '#3b2b66', { open: [['s', 3, 4], ['e', 3, 4], ['e', 4, 2, 1], ['w', 4, 2, 1], ['e', 4, 2, 2]] });
-  const wall = new Plan('wall', { hard: 1 });
-  const C = ['#ee2f78', '#ff8a1e', '#ffcb1f', '#35c46a', '#2f6df6', '#7c3df0'];
-  wall.fill(-20, 0, -26, 12, 14, 3, (i, j) => hash(i, j * 7) < .16 ? CREAM : C[Math.floor(j / 2.4) % 6]);
-  wall.fill(-20, 0, -29, 4, 6, 3, '#8d7f99'); wall.fill(-16, 0, -29, 4, 10, 3, '#a497b0');
-  const track = new Plan('track', { hard: 1 });
-  track.ramp(13, 8, 6, 5, 'n', 3, i => stripe(i)); track.fill(13, 0, 4, 5, 2, 4, (i, j, k) => (i + k) % 2 ? CREAM : CYAN);
-  track.ramp(13, -12, 4, 5, 's', 2, i => stripe(i));
-  track.ramp(13, -25, 6, 5, 'n', 2, i => stripe(i)); track.fill(13, 0, -28, 5, 3, 3, CYAN);
-  const props = new Plan('props');
-  crateStack(props, -7, 20); crateStack(props, 7, 19); crateStack(props, -22, 14); planter(props, 9, -4, 1, 4); planter(props, 9, 12, 1, 4); container(props, -23, -14, '#2f6df6', '#4a82f8');
-  for (let i = 0; i < 4; i++) { props.set(-6 + i, 0, 2, stripe(i)); props.set(3 + i, 0, -9, stripe(i)); }
-  finish(m, [tower, wall, track, props]);
-
-  const b = new Batch(), g = new Batch();
-  land(g, 30, 40);
-  const flat = (c, w, d, x, z, y) => g.box(c, w, .04, d, x, y - .02, z, 0);
-  flat(CREAM, 48, 68, 0, 0, .03); flat('#7fd8f0', 14, 66, 0, 0, .045); flat('#4d4463', 9, 62, 15.5, 0, .045);
-  flat('#ffd968', 14, 14, -14, 1, .045); flat('#ffb3d0', 14, 12, -14, -25, .045);
-  for (let i = -7; i < 8; i++) flat(CREAM, .3, 1.8, 20.8 - 1, i * 4, .06);
-  for (let i = 1; i < 6; i++) { flat(CREAM, 14, .35, 0, 26 - i * 10, .06); m.labels.push({ t: i + '0', x: -4.6, y: .075, z: 26 - i * 10 + 1.5, w: 7, flat: 1 }); }
-  flat(YEL, 14, .6, 0, 23.5, .06);
-  // low fence all round
-  for (let i = -24; i < 24; i += 2) for (const z of [-34.6, 34.6]) b.box((i / 2) & 1 ? PINK : CREAM, 2, 1, .5, i + 1, .5, z, .05);
-  for (let i = -34; i < 34; i += 2) for (const x of [-24.6, 24.6]) b.box((i / 2) & 1 ? PINK : CREAM, .5, 1, 2, x, .5, i + 1, .05);
-  for (const [x, z, h, l] of [[-22.5, 31, 6, 1], [22.5, 31.5, 7, 3], [-22.5, -8, 6.4, 2], [22.6, -31, 6, 4], [-6.5, -32, 7, 5], [8, -32, 6, 0], [-22.5, 20, 5.6, 2]]) palm(b, m, x, z, h, l);
-  for (const [x, z] of [[-9.5, 12], [-6, -22], [10.3, 7]]) pad(b, m, x, 0, z);
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
-  m.labels.push({ t: 'BREAK', x: -14, y: 4.5, z: 6.04, w: 5 }, { t: 'CLIMB', x: -14, y: 12.4, z: -22.96, w: 6 });
-  addSigns(m);
-  m.spawns = [spot(0, 0, 28, 0), spot(-4, 0, 30, 0), spot(4, 0, 30, 0), spot(-12, 0, 18, 0)];
-  m.crates = [V(-9, 0, 24), V(9, 0, 24), V(-14, 15, 1), V(-14, 14, -24.5), V(15.5, 2, 6), V(0, 0, -30)];
-  m.spots = {
-    buggy: spot(13, 0, 24, 0), buggy2: spot(13, 0, 30, 0), tank: spot(18.5, 0, 24.5, 0), chopper: spot(-15, 0, 26, 0), banana: V(0, 0, 20),
-    dummies: [V(-3, 0, 16), V(3, 0, 6), V(-4, 0, -14), V(4.5, 0, -24), V(-14, 5, 1)],
-    rails: [{ a: V(-5.5, 0, -4), b: V(5.5, 0, -4) }, { a: V(-5.5, 0, -19), b: V(5.5, 0, -19) }]
-  };
-  return m;
 }
 
 // ------------------------------------------------------------------ breaking
@@ -679,9 +312,9 @@ function wake(m, q, wait) { q.hitAt = now; q.wait = wait || m.wait; if (q.due) q
 // everything that no longer reaches the ground falls
 function drop(m, q) {
   if (q.hard) return 0;
-  const { seen, stack, on, due, Y } = m;
+  const { seen, stack, on, due, base } = m;
   let top = 0, n = 0;
-  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if ((on[id] || due[id]) && Y[id] == 0) { seen[id] = 1; stack[top++] = id; } }
+  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if ((on[id] || due[id]) && base[id]) { seen[id] = 1; stack[top++] = id; } }
   while (top) {
     const id = stack[--top];
     for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= q.s && o < q.e && (on[o] || due[o]) && !seen[o]) { seen[o] = 1; stack[top++] = o; } }
@@ -1012,9 +645,9 @@ const memory = new WeakMap();
 // p has already been moved by the caller. Walks it there from where it last was, in small steps.
 function collide(p, r = .62, h = 2.9, v) {
   let L = memory.get(p);
-  if (!L) memory.set(p, L = { m: null, x: 0, y: 0, z: 0, ground: false, wallN: null, ceil: false, bound: false, n: V(), floor: 0 });
+  if (!L) memory.set(p, L = { m: 0, x: 0, y: 0, z: 0, ground: false, wallN: null, ceil: false, bound: false, n: V(), floor: 0 });
   if (!M) return L;
-  if (!isFinite(p.x + p.y + p.z)) { if (L.m == M) p.set(L.x, L.y, L.z); else p.copy(M.spawns[0]); v.set(0, 0, 0); }
+  if (!isFinite(p.x + p.y + p.z)) { if (L.m == M.no) p.set(L.x, L.y, L.z); else p.copy(M.spawns[0]); v.set(0, 0, 0); }
   if (!isFinite(v.x + v.y + v.z)) v.set(0, 0, 0);
   const was = L.ground;
   const lid = M.roof || 70;
@@ -1022,7 +655,7 @@ function collide(p, r = .62, h = 2.9, v) {
   wx = wz = wn = 0; bound = false;
   let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z;
   const far = Math.hypot(dx, dy, dz);
-  if (L.m != M || far > v.length() * .08 + 1 || !fits(L.x, L.y, L.z, r, h)) {
+  if (L.m != M.no || far > v.length() * .08 + 1 || !fits(L.x, L.y, L.z, r, h)) {
     B.x = p.x; B.y = p.y; B.z = p.z; unstick(r, h);
   } else {
     B.x = L.x; B.y = L.y; B.z = L.z;
@@ -1071,7 +704,7 @@ function collide(p, r = .62, h = 2.9, v) {
   if (wall) L.wallN = L.n.set(wx, 0, wz);
   else { scan(B.x, B.y, B.z, r + .09, h, STEP); if (deep > 0 && (pnx || pnz)) L.wallN = L.n.set(pnx, 0, pnz); }
   p.x = L.x = B.x; p.y = L.y = B.y; p.z = L.z = B.z;
-  L.m = M; L.ground = ground; L.ceil = ceil; L.bound = bound;
+  L.m = M.no; L.ground = ground; L.ceil = ceil; L.bound = bound;
   return L;
 }
 // highest floor at or below y
@@ -1147,12 +780,17 @@ function ray(o, d, max = 200) {
 
 // ------------------------------------------------------------------ floor and sky moods
 
-const MOODS = { day: ['#1596d6', '#ffd9b0', '#fff0d0', 3], lava: ['#4a1550', '#ff8a5c', '#ffb070', 2.3], nuke: ['#5b1f6e', '#ff9a4d', '#ffc080', 2.6], moon: ['#3a2a8c', '#9fd8ff', '#e8f0ff', 2.7], ice: ['#2f7fd0', '#dff4ff', '#f2fbff', 3] };
-for (const k in MOODS) for (let i = 0; i < 3; i++) MOODS[k][i] = new THREE.Color(MOODS[k][i]);
+// top of the sky, horizon, sun, and how strong the sun is
+const tint = l => l.map((c, i) => i < 3 ? new THREE.Color(c) : c);
+const MOODS = {
+  lava: tint(['#4a1550', '#ff8a5c', '#ffb070', 2.3]), nuke: tint(['#5b1f6e', '#ff9a4d', '#ffc080', 2.6]),
+  moon: tint(['#3a2a8c', '#9fd8ff', '#e8f0ff', 2.7]), ice: tint(['#2f7fd0', '#dff4ff', '#f2fbff', 3]),
+};
+const DAY = ['#1596d6', '#ffd9b0', '#fff0d0', 3], HEMI = ['#dff3ff', '#c98a6a', 1.35];
 let mood = 'day', floor = null, lavaY = -.3, icy = false, warn = 0;
 function setFloor(k) { floor = k == 'lava' ? 'lava' : null; world.floor = floor; warn = 0; if (floor) { lavaY = -.3; G.audio?.play?.('splash', { vol: .7, pitch: .5 }); } }
 function stepMood(raw) {
-  const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day', T = MOODS[k], a = 1 - Math.exp(-raw * (warn > 0 ? .6 : 2));
+  const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day', T = MOODS[k] || M.day, a = 1 - Math.exp(-raw * (warn > 0 ? .6 : 2));
   if (warn > 0) warn -= raw;
   U.top.value.lerp(T[0], a); U.low.value.lerp(T[1], a); env.sun.color.lerp(T[2], a); env.sun.intensity = lerp(env.sun.intensity, T[3], a);
   G.scene.fog?.color.copy(U.low.value);
@@ -1182,14 +820,44 @@ const world = {
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
 };
-function use(kind) {
-  const next = maps[kind] || (maps[kind] = kind == 'yard' ? yard() : kind == 'duel' ? duel({ Plan, Batch, newMap, finish, land, palm, spot, stripe, mats }) : city());
-  if (M && M != next) env.root.remove(M.root);
-  M = next; env.root.add(M.root); restore(M);
+let no = 0;
+// out of memory with the old map. Shapes that came from the files are shared and stay
+function free(m) {
+  m.root.removeFromParent();
+  const shared = new Set(G.assets ? [...Object.values(G.assets.geo), ...Object.values(G.assets.ink)] : []);
+  m.root.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+    if (m.own?.includes(o.material)) o.material.dispose();
+  });
+}
+function make(id, part) {
+  const def = G.maps.get(id) || G.maps.get('city'), m = (def[part] || def.match)();
+  m.no = ++no; m.id = id; m.part = part;
+  finish(m, m.plans);
+  m.after?.(m);
+  addSigns(m);
+  m.plans = null;
+  m.day = tint(m.sky || DAY);
+  return m;
+}
+function use(id, part) {
+  if (!M || M.id != id || M.part != part) {
+    if (M) free(M);
+    M = null;
+    M = make(id, part);
+    drawSigns(M);
+    const s = M.day, h = M.hemi || HEMI;
+    U.top.value.copy(s[0]); U.low.value.copy(s[1]); env.sun.color.copy(s[2]); env.sun.intensity = s[3];
+    env.hemi.color.set(h[0]); env.hemi.groundColor.set(h[1]); env.hemi.intensity = h[2];
+  }
+  env.root.add(M.root); restore(M);
   for (const k of ['spawns', 'crates', 'spots', 'pads']) world[k] = M[k];
   world.bounds.x = M.bx; world.bounds.z = M.bz;
-  const e = M.land || (kind == 'yard' ? [30, 40] : [41, 41]), high = M.roof ? M.roof + 3.4 : 40;
+  G.air = M.air || 1;
+  const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
   U.land.value.set(e[0], e[1], 12, 0);
+  if (c.right != far) { Object.assign(c, { left: -far, right: far, top: far, bottom: -far }); c.updateProjectionMatrix(); }
   env.lava.scale.set(e[0] * 2 - 1, e[1] * 2 - 1, 1);
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
@@ -1203,7 +871,7 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
-  use(mode == 'practice' ? 'yard' : mode == 'duel' ? 'duel' : 'city');
+  use(mode == 'practice' ? 'yard' : mode == 'menu' ? 'city' : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
   floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
@@ -1251,7 +919,8 @@ export function update(_, dt) {
   shadowsUnder();
   if (G.mode == 'menu') {
     menuA += raw * .045;
-    cam.position.set(Math.sin(menuA) * 66, 33 + Math.sin(menuA * 1.7) * 5, Math.cos(menuA) * 66); cam.up.set(0, 1, 0); cam.lookAt(0, 9, 0);
+    const r = M.bx * 1.83;
+    cam.position.set(Math.sin(menuA) * r, r / 2 + Math.sin(menuA * 1.7) * 5, Math.cos(menuA) * r); cam.up.set(0, 1, 0); cam.lookAt(0, 9, 0);
   }
   const c = cam.position;
   env.clouds.rotation.y = t * .004;

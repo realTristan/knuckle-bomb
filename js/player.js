@@ -289,8 +289,8 @@ function step(dt) {
     P.p.copy(safe);
     v.set(0, 0, 0);
   }
-  P.p.x = clamp(P.p.x, -40, 40);
-  P.p.z = clamp(P.p.z, -40, 40);
+  P.p.x = clamp(P.p.x, -50, 50);
+  P.p.z = clamp(P.p.z, -50, 50);
   if (c.ceil && a.climbing) a.climbT = T.climb;
   const under = P.p.y < 0; // the ground is at 0 everywhere, never below it
   if (under) { P.p.y = 0; v.y = Math.max(0, v.y); }

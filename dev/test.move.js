@@ -346,8 +346,8 @@ const aiming = () => {
   H.at(0, 0, 33);
   const far = look(0, -33, 1);
   W.setState('city');
-  H.at(-18, 0, -2);
-  const wall = look(-18, -12, 1), hidden = !!W.ray(G.V(-18, 2.3, -2), G.V(0, 0, -1), 9);
+  H.at(-24, 0, -4);
+  const wall = look(-24, -14, 1), hidden = !!W.ray(G.V(-24, 2.3, -4), G.V(0, 0, -1), 9);
   set.autofire = false;
   H.at(0, 0, 30);
   const off = look(0, 20, .5);

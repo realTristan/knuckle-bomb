@@ -211,12 +211,12 @@ const EV = {
       G.world?.mood?.('moon');
     },
     tick(a) {
-      G.grav = .3;
+      G.grav = .3 * G.air;
       const k = clamp(Math.min(a.t / 1.2, (this.dur - a.t) / 1.2), .001, 1);
       a.cubes.forEach((c, i) => put(cubes, i, c.x, c.y + c.v * a.t + .5, c.z, c.s * k, c.q + c.w * a.t, c.q, c.w * a.t));
       cubes.instanceMatrix.needsUpdate = true;
     },
-    end() { G.grav = 1; cubes.visible = false; G.world?.mood?.('day'); },
+    end() { G.grav = G.air; cubes.visible = false; G.world?.mood?.('day'); },
   },
   king: {
     n: 'King Knuckle', sub: 'Last place gets big', dur: 20,
@@ -508,7 +508,7 @@ function restore(s) {
 // ---------- module ----------
 export function init(g) {
   G = g;
-  G.grav = 1;
+  G.grav = G.air;
   C = G.chaos = {
     next: null, active: null, warn: null, pause: false, order: [], slot: 0, seed: 0,
     list: Object.keys(EV).map(k => ({ k, n: EV[k].n })), start, stop, snapshot, restore,
@@ -531,7 +531,7 @@ export function init(g) {
 }
 export function reset(g, mode) {
   stop();
-  G.grav = 1;
+  G.grav = G.air;
   C.pause = false;
   C.next = null;
   C.order = [];

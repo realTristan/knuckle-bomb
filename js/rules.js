@@ -636,7 +636,7 @@ function tickResults() {
 // G.start makes a clean match, online the net module passes it on. Only the host may skip the wait
 function rematch() {
   if (!inMatch() && !inDuel() || G.phase != 'results') return;
-  if (G.isHost) G.start(G.mode);
+  if (G.isHost) G.maps.go(G.mode);
   else G.ui?.toast?.('Waiting for the host', PAL.cyan);
 }
 function spawnMine() {

@@ -11,6 +11,7 @@ export const G={V,PAL,
  players:new Map(),                           // id -> Player (see makePlayer)
  mode:'menu',phase:'play',screen:'home',      // menu|match|practice, play|results, home|locker|join|settings|pause|results|null
  time:0,dt:0,endsAt:0,goal:100,slow:1,freeze:0,// time = match clock in seconds (host synced)
+ mapId:'city',air:1,                          // the map, and how strong gravity is there
  scene:null,cam:null,gl:null,W:1,H:1,dpr:1,
  input:null,world:null,player:null,weapons:null,vehicles:null,monkes:null,bots:null,rules:null,chaos:null,fx:null,audio:null,ui:null,locker:null,net:null,assets:null,save:null,
  on(t,f){(L[t]||(L[t]=[])).push(f)},

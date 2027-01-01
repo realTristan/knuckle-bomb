@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G, makePlayer } from './core.js';
 import { TIME } from './toon.js';
 import './assets.js';
+import './maps.js';
 import { makePace } from './pace.js';
 
 // Each module exports init(G) and optionally update(G,dt) and reset(G,mode).
@@ -65,15 +66,20 @@ function size() {
 // ---------- game flow ----------
 const errs = {};
 const guard = (n, f, ...a) => { try { return M[n]?.[f]?.(G, ...a); } catch (e) { if (!(errs[n] > 3)) { errs[n] = (errs[n] || 0) + 1; console.error(n + '.' + f, e); } } };
-// start a match or practice. Called by ui and net. If the match files are still on their way it starts when they are here
+// start a match or practice. Called by ui and net. If the match files are still on their way it starts when they are here.
+// o.map: which map, the city when it is not known here. G.maps.go picks and fetches one first
 G.start = (mode, o = {}) => {
   if (!G.ready) { whenReady(() => G.start(mode, o)); return; }
   for (const [id] of G.players) G.local('gone', { id });
   G.players.clear();
+  const was = G.mapId + G.mode;
+  G.mapId = mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
+  if (mode != 'practice') G.maps.played(G.mapId);
   G.mode = mode; G.phase = 'play'; G.time = 0; G.endsAt = mode == 'match' ? 300 : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;
   G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, skin: d.skin, skins: d.skins && [...d.skins] }, load: [...d.load], w: d.load[0] }));
   for (const n of ORDER) guard(n, 'reset', mode);
+  if (was != G.mapId + mode) G.maps.reveal();
   G.setScreen(null); G.local('started', { mode });
 };
 G.leave = () => {
@@ -158,7 +164,7 @@ async function rest() {
   // net.js joins an invitation from the address bar on this event
   G.local('ready');
   const f = wish; wish = null; uncover();
-  if (f) f(); else if (q.get('mode')) G.start(q.get('mode'));
+  if (f) f(); else if (q.get('mode')) { await G.maps.load(q.get('map')); G.start(q.get('mode'), { map: q.get('map') }); }
 }
 // have the driver build the shaders a fight needs while the menu is up. In the background where the browser can
 const ready = (o, max = 6000) => Promise.race([gl.compileAsync(o, cam, scene), new Promise(r => setTimeout(r, max))]);
@@ -172,11 +178,14 @@ async function warm() {
     G.kept = g;
   } catch (e) { console.warn('warm', e); }
 }
-// online rooms also wait for the files
+// online rooms also wait for the files, and for every map, because the host may pick any of them
 function patient(net) {
   for (const k of ['quick', 'host', 'join']) {
     const f = net[k];
-    net[k] = (...a) => G.ready ? f(...a) : new Promise(r => whenReady(() => r(f(...a))));
+    net[k] = (...a) => G.ready && G.maps.list.every(m => G.maps.has(m.id)) ? f(...a) : new Promise(r => {
+      const go = () => G.maps.all().then(() => r(f(...a)));
+      if (G.ready) go(); else whenReady(go);
+    });
   }
 }
 async function start() {
