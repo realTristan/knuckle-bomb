@@ -49,7 +49,7 @@ export function prices(n) {
   let lo = 1.000001, hi = 9;
   for (let i = 0; i < 60; i++) { const r = (lo + hi) / 2; sum(r) < LAST ? lo = r : hi = r; }
   return Array.from({ length: n }, (_, i) => {
-    const v = n < 2 ? FIRST : FIRST * (lo ** (i + 1) - 1) / (lo - 1), s = v < 300 ? 5 : v < 5000 ? 10 : v < 10000 ? 50 : 100;
+    const v = n < 2 ? FIRST : FIRST * (lo ** (i + 1) - 1) / (lo - 1), step = FIRST * lo ** i, s = step < 60 ? 5 : step < 300 ? 10 : step < 600 ? 50 : 100; // round numbers, but never so round that a step gets shorter
     return Math.round(v / s) * s;
   });
 }

@@ -20,8 +20,11 @@ function packWeights(names,rows,groups){const n=rows.length,si=new Uint8Array(n*
   L.forEach(([k,v],j)=>{const b=Math.round(v/t*255);si[i*4+j]=names.indexOf(k);sw[i*4+j]=b;left-=b});sw[i*4]+=left});
  return{si,sw,groups:groups.map(g=>Float32Array.from(rows,w=>g.reduce((a,k)=>a+(w[k]||0),0)))}}
 
+// the bones of an outfit: everybody's, in the order of BN, and then what moves on it
+const rigOf=fit=>{const J={};for(const n of BN)J[n]=JOINTS[n];return Object.assign(J,CLOTHES[fit]?.bones)};
+const soft=(J,[a,b],x,y,z,put)=>{if(!b)return put(a,1);const p=J[a][1],q=J[b][1],d=q.map((v,i)=>v-p[i]),L=Math.hypot(...d),k=sstep(-.16,.16,((x-q[0])*d[0]+(y-q[1])*d[1]+(z-q[2])*d[2])/L);put(a,1-k);put(b,k)};
 function weighBody(limbs,fit){return r=>{
- const J=JOINTS,n=r.P0.length/3,rows=[];
+ const J=rigOf(fit),names=Object.keys(J),beast=fit=='dino'||fit=='shark',n=r.P0.length/3,rows=[];
  const elbow=['R','L'].map(s=>bend(J,'arm'+s,'fore'+s,J['hand'+s][1],.13)),wrist=['R','L'].map((s,i)=>bend(J,'fore'+s,'hand'+s,REST.hands[i],.05));
  const knee=['R','L'].map(s=>bend(J,'leg'+s,'shin'+s,J['foot'+s][1],.1)),tl=bend(J,'tail','tail2',[.58,.84,-1.44],.3);
  for(let i=0;i<n;i++){
@@ -30,13 +33,18 @@ function weighBody(limbs,fit){return r=>{
   if(tag=='face'||tag=='hat'){w.head=1;continue}
   if(tag=='glove'){const k=wrist[s](x,y,z);put('hand'+S_,Math.max(.35,k));put('fore'+S_,1-Math.max(.35,k));if(k>.98)delete w['fore'+S_];continue}
   if(tag=='shoe'){w['foot'+S_]=1;continue}
+  if(tag[0]=='@'){soft(J,tag.slice(1).split('>'),x,y,z,put);continue}
+  if(tag=='pad'){w['arm'+S_]=1;continue}
+  if(tag=='shin'){w['shin'+S_]=1;continue}
   const torso=(v)=>{const c=sstep(.86,1.16,y);put('chest',v*c);put('hips',v*(1-c))};
   if(tag=='cape'){torso(1);continue}
+  // hangs from the belt and is pushed about by the legs, the left half by the left one
+  if(tag=='robe'){const l=.62*sstep(.92,.4,y),q=sstep(-.3,.3,x);torso(1-l);put('legL',l*q);put('legR',l*(1-q));continue}
   if(tag=='suit'){const h=sstep(1.35,1.95,y);put('head',h);torso(1-h);continue}
   if(tag=='spike'&&y>1.72){w.head=1;continue}
-  if(fit=='dino'&&z<-.34&&y<1.45&&(tag=='vest'||tag=='spike')){const t=sstep(-.34,-.75,z),q=sstep(-.8,-1.3,z);torso(1-t);put('tail',t*(1-q));put('tail2',t*q);continue}
+  if(beast&&z<-.34&&y<1.45&&(tag=='vest'||tag=='spike')){const t=sstep(-.34,-.75,z),q=sstep(-.8,-1.3,z);torso(1-t);put('tail',t*(1-q));put('tail2',t*q);continue}
   const d={arm:limbs.arms[s].d(x,y,z),leg:limbs.legs[s].d(x,y,z),torso:limbs.torso.d(x,y,z),head:limbs.head.d(x,y,z),tail:limbs.tail.d(x,y,z)};
-  if(fit=='dino')d.tail=9;if(tag=='hood'||tag=='fur'&&y>1.75&&Math.abs(x)<1.2&&d.arm>.05){w.head=1;continue}
+  if(beast)d.tail=9;if(tag=='hood'||tag=='fur'&&y>1.75&&Math.abs(x)<1.2&&d.arm>.05){w.head=1;continue}
   if(tag=='vest'||tag=='spike'){d.tail=9;if(fit!='dino')d.head=9}
   const lo=Math.min(...Object.values(d)),g={};let t=0;for(const k in d)t+=g[k]=Math.exp(-(d[k]-lo)/.045);
   for(const k in g)g[k]/=t;
@@ -47,12 +55,15 @@ function weighBody(limbs,fit){return r=>{
   const q=knee[s](x,y,z),f=sstep(.34,.2,y);put('leg'+S_,l*(1-q));put('shin'+S_,l*q*(1-f));put('foot'+S_,l*q*f);
   const u=tl(x,y,z);put('tail',g.tail*(1-u));put('tail2',g.tail*u);
  }
- return packWeights(BN,rows,[['armL','armR'],['foreL','foreR'],['handL','handR'],['legL','legR'],['shinL','shinR'],['head'],['chest']]);
+ return packWeights(names,rows,[['armL','armR'],['foreL','foreR'],['handL','handR'],['legL','legR'],['shinL','shinR'],['head'],['chest']]);
 }}
 
-// core CHARS: Tank Top, Fuse, Shades, Boom Boom
-const CAST=[{c:TEAM.blue,hat:'helmet',angry:1,mouth:.6},{c:TEAM.pink,hat:'goggles',mouth:.9},{c:'#7c3df0',fur:'#a7a3bd',hat:'shades',eyes:1,mouth:.25},{c:TEAM.lime,fur:'#4a3a6e',hat:'cone',mouth:1.15}];
-const WEAR=[{},{fit:'banana'},{fit:'dino'},{fit:'space',hat:'dome'},{fit:'king',hat:'crown'}];
+// core CHARS: Tank Top, Fuse, Shades, Boom Boom, Loudmouth, Handlebar, Mellow, Old Grump. who is somebody in wear.js
+const CAST=[{c:TEAM.blue,hat:'helmet',angry:1,mouth:.6},{c:TEAM.pink,hat:'goggles',mouth:.9},{c:'#7c3df0',fur:'#a7a3bd',hat:'shades',eyes:1,mouth:.25},{c:TEAM.lime,fur:'#4a3a6e',hat:'cone',mouth:1.15},
+ {c:'#e8352e',fur:'#7d7136',skin:'#4d3f73',who:'loud',angry:1,mouth:.55},{c:'#12b5a6',fur:'#e59a35',skin:'#ffd9ac',who:'tash',mouth:.35},
+ {c:'#1fa35a',fur:'#d9571c',skin:'#f0c9a4',who:'dude',lid:.14,brow:-.13,mouth:.2},{c:'#d9a11f',fur:'#34313f',skin:'#6a6183',who:'boss',angry:1,sm:-.5,mouth:.2}];
+// place = number of the outfit in FITS of js/core.js. 5 and the furs have no mesh of their own
+const WEAR=[{},{fit:'banana'},{fit:'dino'},{fit:'space',hat:'dome'},{fit:'king',hat:'crown'},null,...['chef','pirate','shark','ninja','rock','wizard','knight','diver','bones','sweep','racer','robot','mech'].map(fit=>({fit,hat:null}))];
 function outfit(c,f,limbs){const C=CAST[c],o={...C,...WEAR[f],...REST,hs:['fist','fist'],limbs};if(f==1||f==2)o.hat=c==2?'shades':null;return monkeParts(o).filter(p=>!p.o.op)}
 const bare=(c,f,limbs)=>{const L=outfit(c,f,limbs).filter(p=>p.o.tag!='hat');
  if(f==1)L.forEach(p=>{if(p.o.tag=='vest')p.o.tag='suit'});
@@ -83,13 +94,16 @@ const weighArm=r=>{const rows=[];for(let i=0;i<r.P0.length/3;i++){const z=r.P0[i
 
 function BODIES(job){
  CAST.forEach((C,c)=>{
-  WEAR.forEach((_,f)=>{
+  WEAR.forEach((w,f)=>{
+   if(!w)return;
    const limbs={};
-   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,7000,{cull:.06,bones:boneList(BN,JOINTS),weigh:r=>weighBody(limbs,WEAR[f].fit)(r)});
-   if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,1500);
+   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?6700:7000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit)),rigOf(w.fit)),weigh:r=>weighBody(limbs,w.fit)(r)});
+   if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,f>5?1900:1500);
   });
   for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r${c||''}`,()=>armParts(s,C.c,C.fur||'#8a4a22'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});
  });
+ // the clothes of the road cover the arms, so one pair does for everybody. Colours: glove, sleeve, then what sits on it
+ WEAR.forEach((w,f)=>{const a=CLOTHES[w?.fit]?.arm;if(a)for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r_${f}`,()=>armParts(s,a[0]||'#ffc83d',a[1]||'#f4f1ff').concat(a[2](s)),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm})});
  // sleeves for the dino and space outfits
  for(const[n,s]of[['L',1],['R',-1]]){
   job(`arm${n}r_2`,()=>armParts(s,'#35c46a','#35c46a'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});

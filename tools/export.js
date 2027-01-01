@@ -14,7 +14,7 @@ const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.dat
 function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),scene=src('scene.js').split('const renderer=')[0];
  if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
- const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('props.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
+ const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
@@ -70,10 +70,10 @@ async function worker(){
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
 // The rest (outfits, weapon skins) is fetched one by one when somebody wears it
 const CORE=['banana','piano','crate','goldban','jet'];
-const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d_\d$/.test(k)?'m'+k.slice(1):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^pw[A-Z]/.test(k)?'power':'match';
+const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
-const farTris=(k,t)=>k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?k.endsWith('3')?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
+const farTris=(k,t)=>/^beast/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
 function far(S,m,d){
  const want=farTris(m.key,m.t/3);if(!want)return null;
  const n=m.n,P=new Float32Array(n*3),p=new Int16Array(d.p.buffer.slice(d.p.byteOffset,d.p.byteOffset+d.p.length)),bones=d.si?12:0,step=6+bones,A=new Float32Array(n*step);
@@ -164,14 +164,14 @@ async function write({meta,data,list:was},done){
 }
 
 async function main(){
- const args=ARGS,db=await read(),F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
+ const args=ARGS;let db=await read();const F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
  db.meta._R=db.meta._R||{};
  if(args[0]=='--drop'){for(const k of Object.keys(db.data))if(args.slice(1).some(a=>hit(a,k))){delete db.data[k];delete db.meta[k];delete db.meta._R[k]}return write(db)}
  if(args[0]=='--repack')return write(db);
  const todo=Object.keys(J).filter(k=>args.length?args.some(a=>hit(a,k)):!db.meta[k]);
  if(LETTER){db.meta._A={};for(const k of Object.keys(db.data))if(!J[k]){delete db.data[k];delete db.meta[k]}}
  for(const[k,[z0,z1,c,r]]of Object.entries(LETTER?F.PACK.boxes||{}:F.ANCHOR))db.meta._A[k]={z0,z1,c,r};
- db.meta._G=LETTER?F.PACK.grips:F.GRIPS;
+ const grips=LETTER?F.PACK.grips:F.GRIPS,made=[];db.meta._G=grips;
  await new Promise(done=>{
   let left=todo.length;if(!left)return done();
   const q=[...todo];
@@ -180,12 +180,14 @@ async function main(){
    w.on('exit',c=>{if(c)process.exit(1)});
    w.on('message',m=>{
     if(m.ready)return next();
-    db.meta[m.k]=m.meta;db.data[m.k]=Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]));
-    if(J[m.k].o.bones)db.meta._R[m.k]={bones:J[m.k].o.bones};
+    made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
     console.log(m.k,m.raw,'->',m.meta.t/3,m.ms+'ms');next();if(!--left)done();
    });
   }
  });
+ // somebody else may have baked other things in the meantime
+ if(!LETTER){const{_A,_G}=db.meta;db=await read();db.meta._A={...db.meta._A,..._A};db.meta._G=_G}
+ for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
 if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze};

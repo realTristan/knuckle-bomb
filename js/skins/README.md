@@ -23,7 +23,7 @@ The place of a skin in the list is its number. It is saved and sent over the net
 | `help` | extra GLSL functions |
 | `gear`, `at(o, i, t, b)` | names of the meshes, and where piece `i` is at time `t`. At most 8 pieces |
 | `view` | `[forward, right, size]` changes the pieces in first person, where they must not hide the target |
-| `sound(tools, q, n)`, `loud` | added to the sound of the gun. `q` is true for quick guns: keep that one short. `n` counts shots. `loud` evens it out, about .6 to 1.8 |
+| `sound(tools, q, n)`, `loud: [slow, quick]`, `hit(tools)` | see Sound below |
 
 In `color`: `p` place in metres (z to the front, y up, x left), `no` which way the surface looks, `u` flat coordinates on the side that is looked at (no stretching on any gun), `hi` 0 at the bottom of the gun to 1 at the top, `base` its own colour, `t` seconds, `heat` 0 to 1 from firing, `sc` place on the screen, `q` coordinates unrolled along the gun. Write `#ff6fb5` for a colour.
 
@@ -37,7 +37,31 @@ In `move`: `p`, `n` outwards, `w` how much this part may move, `t`, `ms`, `h1`.
 
 In `at`: `b` is the gun: `z0` back, `z1` front, `L` length, `m` middle, `c` height of its centre, `r` radius. Set `o.position`, `o.rotation`, `o.scale`. `b.sit(o, along, angle, up)` puts a piece on the surface of any gun, standing outwards: along 0 back to 1 front, angle 0 on top, 1.57 on the left, -1.57 on the right, the same numbers every time; turn it with `o.rotateY()` afterwards. Hide a piece with a scale of .001, not with `visible`. Make no new objects here, it runs every frame.
 
-In `sound`: `tone(type, from, to, seconds, volume, {dl: delay, lp: low pass, vib: [speed, depth], rv: echo, a: fade in})`, `noise(filter, from, to, seconds, volume, {q, dl, a, rv})`, `notes(type, base, [semitones], gap, seconds, volume, {})`, `semi(n)`, `rr(a, b)` random.
+## Sound
+
+`sound` comes on top of the gun's own shot, which steps back for it. It has to turn any gun into that thing: one idea that a kid can imitate with the mouth (ice: tyoooo, graffiti: tikka-tikka psssht, samurai: shhiiing), written in a comment above it. The comments of the others are the list of ideas that are taken.
+
+Tools: `take` and all the others of the chapter Building blocks in `js/guns/README.md`, and `semi(n)`. Paint the whole thing in one `take`, the name starts with `*` and has to be its own.
+
+- `q` false: a gun with time between two shots. Tell a small story of .4 to .8 s in two or three moments with gaps, the strongest not in the same instant as the shot. Tunes start on another note with `rate: semi([...][n % 4])`.
+- `q` true: a quick gun, 5 to 10 times a second. One syllable of .05 to .15 s, and `n` makes the rhythm: a tune, a pattern of two sounds, rests (`return 0`), or one longer sound every third or fourth time. That is what keeps it from being a buzz. `n` counts from 0 and starts again after a pause.
+- `loud: [for slow guns, for quick guns]`, about .4 for something that holds on to 2.5 for a knock, so that the gun stays within 2 dB of how loud it is without a skin. More than 2.5 only squashes it.
+- `hit` is one tiny sound, under .15 s and about .8 loud, on top of my own hits.
+
+## How it sends somebody off
+
+`ends.js`: the skin on the weapon that did it picks the show in which the other monke goes. `WHO` has a line for each skin, by its number: which show, its colours, and what else that show takes (`bits` are gear pieces that fly out). A new skin gets a line there, at best with a show that exists; without one it is the plain pop. Nothing is sent over the network: everybody looks at the weapon of the knockout and at the killer's look.
+
+A show in `ENDS` has `T` seconds (1.1 to 1.75, never more than 1.8: the monke is back after 2.5), `air` if it does not fall to the floor first, `props` to send for, `loud`, `sound` (one take in step with the picture) and `go(t, dt)`, every frame before the monke is posed. `late(t, dt)` comes after that, when the bones are in place. In both, `this` is the show:
+
+- the real monke: `off` `rot` `size` `pivot` move it, `st` is what the animator gets (`fx: 'stun'`, `play: 'victory'` ...), `still` freezes the pose, `fade`, `hide()`, `bone(name)` before you move a bone. Everything you change this way is put back by itself
+- its surface: `paint(colour, how much, shine, glow)`, `edge(colour, width)` of cuts, `crumble(k, size)`, `above(y)`, `bend(kind, ...)` 1 into a hole, 2 slices, 3 melting, 4 a ball, 5 a stiff piece, and `twin()` for a second one
+- props for this frame: `prop(mesh, x, y, z, rx, ry, rz, size, colour)`, `stick(a, b, width, height, colour)`. What flies by itself: `toss`, `puffs`, `cubes`, `sparks`, `ring`, `spot`
+- `at(t)` is true once when the clock passes `t`, `rate(n)` how many to make this frame for `n` a second. `p` feet, `c` middle, `r` to the right of the picture, `f` forwards, `sc` how big, `floor`
+
+Cartoon only: no blood, and something funny at the end. No new lights or materials. At most four shows run at once, the next monke just pops.
+
+For a preview: give the material of the body to `fadeable` of `js/monkes.js` once, `stage(scene)`, `play({ g, body, anim, u: body.mat.userData.u }, skin, { p, yaw, cam, fx, floor })`, then each frame `begin()`, `show.step(dt)` until it is false, `end()`, and `show.stop()`. Pictures of all of them: `node dev/ends.shot.js out.png`.
 
 ## Good to know
 
@@ -64,10 +88,12 @@ In `sound`: `tone(type, from, to, seconds, volume, {dl: delay, lp: low pass, vib
     o.position.set(Math.cos(a) * (b.r + .26), b.c + Math.sin(a) * (b.r + .26), b.m + (i - 1) * b.L * .28);
     o.rotation.set(t * 1.7 + i, t * 1.3, 0);
   },
-  sound({ tone, noise, notes }, q) {
-    noise('lowpass', 1400, 400, q ? .04 : .09, .45, { q: 3 });
-    tone('triangle', 523, 784, q ? .05 : .1, q ? .25 : .3);
-    if (!q) notes('sine', 1047, [0, 4, 7], .07, .14, .16, { dl: .08 });
+  // nom, nom: somebody eats it with a full mouth
+  loud: [1, 1],
+  sound({ take }, q, n) {
+    const nom = (p, t, f, d, v) => { p.noise('bandpass', 1500, 700, .04, v * .6, { dl: t, q: 1, grain: 3000 }); p.say('mom', [f, f * 1.25, f * .85], d, v, { dl: t, rough: .2 }); };
+    if (q) return n % 2 ? 0 : take('*nom q', .13, p => nom(p, 0, 235, .125, 1), 1, { rate: [1, .85, 1.1, .8][(n >> 1) % 4] });
+    take('*nom', .6, p => { nom(p, 0, 240, .15, 1); nom(p, .18, 205, .15, .9); p.say('mmm', [190, 260, 180], .22, .7, { dl: .36 }); });
   },
 },
 ```

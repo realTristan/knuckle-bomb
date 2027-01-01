@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { V, PAL, clamp, rr, skinOf } from './core.js';
+import { V, PAL, WEAPONS, FITS, CHARS, clamp, rr, skinOf, tallOf } from './core.js';
 import { makeAnim, setGrips, EMOTES } from './anim.js';
 import { toon } from './toon.js';
 import { paint } from './rules.js';
 import { MORE } from './guns/index.js';
+import * as Ends from './skins/ends.js';
 
 // Draws every player. You only see your own monke when it is popping, riding, or self.third is set.
 //
@@ -18,9 +19,7 @@ import { MORE } from './guns/index.js';
 // p.grab (a place) makes the free arm reach for it. The emote key and reloads of players I own are handled here.
 const NEAR = 1.2, CLEAR = 1.65; // metres from the camera where a body is gone, and whole again
 const DELAY = .1, EXTRA = .15, KEEP = 24, MAX_TAG = 24;
-const COL = [PAL.blue, PAL.pink, PAL.purple, PAL.orange];
-const FITCOL = [null, '#ffc61a', PAL.green, '#f4f1ff', '#e3264a', '#ff5a1e'];
-export const colourOf = p => FITCOL[p?.look?.fit] || COL[p?.look?.char] || PAL.pink;
+export const colourOf = p => FITS[p?.look?.fit]?.[2].c || CHARS[p?.look?.char]?.[1] || PAL.pink;
 
 let G, flames, ices, bubbles, crown, tags, losI = 0, warm = 4, emoteT = 0, emoteI = 0;
 const M = new Map(), near = [];
@@ -32,7 +31,9 @@ const state = { v: null, yaw: 0, pitch: 0, move: 'ground', fire: false, gun: nul
 const play = (n, o) => G.audio?.play?.(n, o);
 const now = () => performance.now() / 1000;
 const on = (p, k) => p.st[k] > G.time;
-const charOf = p => clamp(p.look.char | 0, 0, 3), fitOf = p => clamp(p.look.fit | 0, 0, 5);
+// a fur takes a moment to build for the graphics card. Until then it is street clothes
+const furry = b => fadeable(b.mat, b.mat.userData.u);
+const charOf = p => clamp(p.look.char | 0, 0, CHARS.length - 1), fitOf = p => { const f = clamp(p.look.fit | 0, 0, FITS.length - 1); return G.assets.furred(f, G.scene, furry) ? f : 0; };
 
 // ---------- one monke ----------
 function build(m, p) {
@@ -57,15 +58,18 @@ function build(m, p) {
 // Bodies thin out in a dot pattern when the camera gets into them. 0 is gone
 const DOTS = `float near_(vec2 p){vec2 q=mod(floor(p),4.),r=floor(q*.5);q=mod(q,2.);
   return (4.*mod(q.x*2.+q.y*3.,4.)+mod(r.x*2.+r.y*3.,4.)+.5)/16.;}\n`;
-export function fadeable(mat, u) {
+// They can also be bent, painted and cut for the shows in skins/ends.js
+export function fadeable(mat, u, key = 'monke') {
   const old = mat.onBeforeCompile;
   u.uA = { value: 1 };
+  Ends.uniforms(u);
   mat.onBeforeCompile = s => {
     old(s);
+    Ends.shade(s);
     s.fragmentShader = 'uniform float uA;\n' + DOTS
       + s.fragmentShader.replace('void main() {', 'void main() {\nif(uA<.99&&near_(gl_FragCoord.xy)>=uA)discard;');
   };
-  mat.customProgramCacheKey = () => 'monke';
+  mat.customProgramCacheKey = () => key;
 }
 // how much of a body to draw, from the distance between the camera and its middle line
 function closeness(m, sc) {
@@ -75,6 +79,7 @@ function closeness(m, sc) {
 }
 function strip(m) {
   if (!m.body) return;
+  endShow(m);
   hatBack(m);
   m.g.remove(m.body);
   m.body.dispose();
@@ -103,13 +108,13 @@ function get(p) {
   if (!m) {
     m = {
       id: p.id, g: new THREE.Group(), body: null, slot: -1, name: null, buf: [], off: null, gunKey: '', gun: null, gunInk: [], gear: [],
-      fl: 0, dying: 0, popped: false, by: null, head: false, hot: [9, 9], dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, near: 1, step: 0, lastY: 0, seen: true, lag: 1,
+      fl: 0, dying: 0, popped: false, paid: false, end: null, by: null, head: false, hot: [9, 9], dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, near: 1, step: 0, lastY: 0, seen: true, lag: 1,
       was: { ice: false, bubble: false }, lod: -1, hatG: new THREE.Group(), hatT: 9, hatV: V(), hatW: V(), hatS: 1, vis: V(), fresh: true,
     };
     G.scene.add(m.g);
     M.set(p.id, m);
   }
-  if (m.body && (m.char != charOf(p) || m.fit != fitOf(p))) strip(m);
+  if (m.body && !m.dying && (m.char != charOf(p) || m.fit != fitOf(p))) strip(m);
   if (!m.body) build(m, p);
   gun(m, p);
   return m;
@@ -275,7 +280,7 @@ function onDie(d) {
   if (m.dying) return;
   m.dying = .0001;
   m.was.ice = m.was.bubble = false;
-  m.popped = false;
+  m.popped = m.paid = false;
   m.by = d.by; m.head = d.head;
   if (d.dir) m.dir.fromArray(d.dir).clampLength(0, 1); else m.dir.set(0, 0, 0);
   m.force = clamp((d.f || 0) / 14, .3, 1.6);
@@ -283,9 +288,26 @@ function onDie(d) {
   m.g.position.copy(m.at);
   m.g.rotation.y = p.yaw + Math.PI;
   m.g.visible = true;
-  m.anim.die();
-  play('swell', { p: m.at }); play('yell', { p: m.at });
+  // the skin of the gun that did it may have a way of its own. Everybody works it out from the killer's look
+  const by = d.by !== d.id && Object.hasOwn(WEAPONS, d.w) && G.players.get(d.by), skin = by ? skinOf(by.look, d.w) : 0;
+  m.end = skin ? Ends.play(m, skin, { p: m.at, yaw: p.yaw, sc: p.scale || 1, top: topOf(p), dir: m.dir, force: m.force, colour: colourOf(p) }) : null;
+  if (!m.end) { m.anim.die(); play('swell', { p: m.at }); }
+  play('yell', { p: m.at });
   if (d.by === G.me || d.id === G.me) G.hitstop?.(.075);
+}
+// what it is worth flies to whoever did it
+function pay(m, p) {
+  if (m.paid) return;
+  m.paid = true;
+  A.copy(m.at).y += 1.3 * (p.scale || 1);
+  if (m.by && m.by !== m.id && G.players.has(m.by)) G.fx?.banana?.(A, 5 + (m.head ? 3 : 0), m.by);
+}
+function endShow(m) {
+  if (!m.end) return;
+  m.end.stop();
+  m.end = null;
+  m.popped = true;
+  m.g.visible = false;
 }
 function burst(m, p) {
   m.popped = true;
@@ -293,7 +315,7 @@ function burst(m, p) {
   A.copy(m.at).y += 1.3 * (p.scale || 1);
   G.fx?.monkepop?.(A, colourOf(p), m.dir, G.players.get(m.by)?.multi || 1);
   play('pop', { p: A });
-  if (m.by && m.by !== m.id && G.players.has(m.by)) G.fx?.banana?.(A, 5 + (m.head ? 3 : 0), m.by);
+  pay(m, p);
   if (m.hat) hatOff(m);
 }
 // the hat flies off and bounces about until its monke is back
@@ -342,8 +364,8 @@ function onSpawn(d) {
   const p = G.players.get(d.id);
   if (!p) return;
   const m = get(p);
-  // came back before the pop had its moment
-  if (m.dying && !m.popped) burst(m, p);
+  // came back before the pop or the show had its moment
+  if (m.end) { m.end.puffs(m.end.c, 7, '#ffffff', '#d9def2'); pay(m, p); endShow(m); } else if (m.dying && !m.popped) burst(m, p);
   hatBack(m);
   m.dying = 0; m.popped = false; m.fl = 0; m.lag = 1; m.fresh = true;
   m.buf.length = 0; m.off = null;
@@ -401,7 +423,7 @@ function follow(m, p) {
 }
 
 // ---------- every frame ----------
-const topOf = p => (p.look.fit == 1 ? 4.1 : p.look.fit == 2 || p.look.fit == 4 ? 3.5 : p.look.fit == 3 ? 3.35 : [3.15, 3.2, 3.25, 3.75][p.look.char] ?? 3.2);
+const topOf = p => tallOf(p.look);
 // detail by distance. rank 0 is the closest monke
 function detail(m, rank) {
   const l = m.d > 50 ? 3 : m.d > 30 ? 2 : m.d > 16 || rank > 3 ? 1 : 0, lod = l + (rank ? 10 : 0) + (m.near < .99 ? 20 : 0);
@@ -425,6 +447,7 @@ function ended(m, p, k, sc) {
 }
 function pop(m, p, dt, sc) {
   if (m.popped) { m.g.visible = false; return; }
+  if (m.end) return show(m, p, dt, sc);
   m.dying += dt;
   const k = Math.min(1, m.dying / .1);
   m.at.y += dt * 3;
@@ -438,8 +461,19 @@ function pop(m, p, dt, sc) {
   tint(m, WHITE, k * .75);
   if (k >= 1) burst(m, p);
 }
+function show(m, p, dt, sc) {
+  // the last hit of a duel is in slow motion, but a show has to be over before everybody is back
+  const e = dt && Math.max(dt, .6 * G.raw);
+  m.dying += e;
+  m.vis.copy(m.g.position);
+  m.d = camP.distanceTo(m.vis);
+  m.near = closeness(m, sc);
+  tint(m, WHITE, Math.max(0, .8 - m.dying * 7));
+  if (m.dying > .1) pay(m, p);
+  if (!m.end.step(e, m.near)) endShow(m);
+}
 function drawOne(m, p, dt, raw) {
-  const ride = G.vehicles?.of?.(p.id) || null, me = p.id === G.me, sc = p.scale || 1;
+  const ride = G.vehicles?.of?.(p.id) || null, me = p.id === G.me, sc = (p.scale || 1) * (G.mode == 'horror' ? p.loom || 1 : 1);
   if (m.dying) return pop(m, p, dt, sc);
   if (!p.alive) { m.g.visible = false; return; }
   // glide over small corrections when something else moves p
@@ -489,6 +523,7 @@ function drawOne(m, p, dt, raw) {
       if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
     }
     m.anim.hold.visible = m.anim.hold2.visible = !ride && m.near > .5;
+    m.body.still = m.d > (G.low ? 14 : 45);
     m.anim.update(dt, state);
     const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : -1;
     if (rel >= 0 && !m.rel) m.anim.reload((G.weapons.defs[p.w]?.rel || 1) * (1 - rel));
@@ -535,7 +570,7 @@ function drawTag(m, p) {
   if (m.name !== p.name) { m.name = p.name; m.slot = tags.take(p.name, m.slot); }
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
-  m.see += ((m.clear && m.d < 42 && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
+  m.see += ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : 42) && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
   if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03) return;
   const y = topOf(p) * (p.scale || 1) + .25 + (p.crown ? 1.15 : 0) + (p.golden ? 1 : 0);
   tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see);
@@ -546,6 +581,7 @@ export function init(g) {
   setGrips(G.assets.grips);
   makeShared();
   tags = makeTags();
+  Ends.init(G, { paint, fadeable, ice: { geo: ices.geometry, mat: ices.material }, bubble: { geo: bubbles.geometry, mat: bubbles.material } });
   G.monkes = { snap, flash, get: id => M.get(id) || null, pose: (id, n) => M.get(id)?.anim.emote(n), emotes: EMOTES, colourOf, top: topOf, count: () => M.size };
   G.on('hurt', onHurt);
   G.on('die', onDie);
@@ -569,6 +605,7 @@ export function reset() {
   crown.visible = false;
   for (const o of [flames, ices, bubbles]) { o.count = 0; o.visible = false; }
   tags.begin(); tags.end();
+  Ends.begin(); Ends.end();
   losI = 0; warm = 4; emoteT = 0;
 }
 
@@ -585,6 +622,7 @@ export function update(g, dt) {
   G.cam.getWorldDirection(camF);
   flames.count = ices.count = bubbles.count = near.length = 0;
   tags.begin();
+  Ends.begin();
   let king = null, kp = null;
   for (const p of G.players.values()) {
     const m = get(p);
@@ -616,4 +654,5 @@ export function update(g, dt) {
   if (warm > 0) { warm--; X.makeScale(0, 0, 0); for (const o of [flames, ices, bubbles]) put(o, X); }
   for (const o of [flames, ices, bubbles]) { o.visible = o.count > 0; if (o.count) o.instanceMatrix.needsUpdate = true; }
   tags.end();
+  Ends.end();
 }

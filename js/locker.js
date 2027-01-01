@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from './core.js';
+import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS, tallOf } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim, DANCES } from './anim.js';
-import { starGeometry } from './fx.js';
+import { starGeometry, Pieces, shower } from './fx.js';
+import { AMMO, meshesOf } from './skins/ammo.js';
+import { flier } from './weapons/shots.js';
 import { MORE } from './guns/index.js';
 import { owns, find } from './road.js';
 import { POWERS } from './powers.js';
@@ -81,8 +83,8 @@ function room() {
 function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
-  const [kind, , s] = key.split(':'), meshes = !A.picture || A.picture(key);
-  return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && meshes;
+  const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
+  return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && (kind != 'fit' || A.furred(+a, studio)) && meshes;
 }
 // points a canvas at a picture. keys: gun:rpg:3  pow:speed  fit:2:0 (outfit, monke)  char:1. With big: in front it is as sharp as the window allows
 export function setPic(c, key, first) {
@@ -161,8 +163,9 @@ function snapOne() {
     it = showMonke({ char: kind == 'char' ? +a : +b || 0, fit });
     it.g.rotation.y = .25;
     it.tick(.016, REST);
-    const tall = fit == 1;
-    tcam.position.set(0, 2.2, tall ? 8.4 : 7.1); tcam.lookAt(0, tall ? 1.95 : 1.7, 0);
+    // a tall hat needs a step back
+    const more = Math.max(0, tallOf(it.look) - 3.3);
+    tcam.position.set(0, 2.2, 7.1 + more * 1.6); tcam.lookAt(0, 1.7 + more * .31, 0);
   }
   tkey.add(it.g);
   const old = gl.getClearColor(new THREE.Color()), oa = gl.getClearAlpha(), r = gl.getPixelRatio();
@@ -239,6 +242,61 @@ function build() {
   fx = FX(110); scene.add(fx.m);
   star = new THREE.Mesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
   star.visible = false; scene.add(star);
+  STAR.plain = star.geometry; STAR.dyed = starGeometry('#ffffff', '#c9c9c9');
+  bits = new Pieces(scene, 140, 8, () => cam);
+  bits.arrive = (o, k) => burst(o.e, o.to, k);
+  // ready before the first shot
+  for (const k of ['m', 'i']) G.gl.compileAsync(bits.sets[0][k], cam, scene).catch(() => {});
+  for (let i = 0; i < 8; i++) { const m = A.mesh('warhead'); m.visible = m.castShadow = m.receiveShadow = false; scene.add(m); fliers.push({ m, p: V(), v: V(), c: V(), t: 9, life: 0, e: null }); }
+}
+// What a skin makes the gun fire flies over the stage too, a lot slower than in a match, and bursts at its edge
+const STAR = {}, fliers = [], back3 = V(), turn3 = new THREE.Quaternion();
+let bits = null;
+const cloud = (x, y, z, vx, vy, vz, r, life, c, d, heat = 0) => {
+  if (puffs.length < 100) puffs.push({ p: V(x, y, z), v: V(vx, vy, vz), sz: r, s0: r, rot: rr(0, 6.28), seed: Math.random() * 4 | 0, age: 0, life: Math.min(life, .6), heat, h0: heat, cl: c, cd: d, op: .9, free: 1 });
+  return null;
+};
+const STAGE = {
+  piece: (...a) => bits.add(...a),
+  cube: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx, vy, vz, r * .9, life * .6, pick(e.mix || e.pal), e.pal[1]),
+  spark: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx * .5, vy * .5, vz * .5, .07, life, e.pal[0], pick(e.mix || e.pal)),
+  puff: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx, vy, vz, r, life, pick(e.mix || e.pal), e.pal[1]),
+  hot: (x, y, z, vx, vy, vz, r, life) => cloud(x, y, z, vx, vy, vz, r, life, '#8f8296', '#5a3344', 1.5),
+  floor: (p, r) => r * .7 - .3,
+};
+const burst = (e, p, k) => shower(e, e.hit, p, STAGE, calm ? k * .4 : k, 1.3, .8);
+// how far it goes before it leaves the picture
+function reach(a, d) {
+  const x = d.x > 0 ? view.hw * .9 - a.x : -view.hw * .9 - a.x, y = d.y > 0 ? 1.75 + view.hh * .75 - a.y : -.1 - a.y;
+  return clamp(Math.min(Math.abs(d.x) < .05 ? 9 : x / d.x, Math.abs(d.y) < .05 ? 9 : y / d.y, d.z > 0 ? (view.d * .6 - a.z) / d.z : 9), .8, 9);
+}
+function launch(e, a, d, q, far) {
+  const own = flier(gunKey), still = q.star === 0 || MORE[gunKey]?.melee, L = far || reach(a, d), b = d.clone().multiplyScalar(L).add(a);
+  if (own && A.has(own[0])) {
+    const o = fliers.find(o => o.t >= o.life) || fliers[0], s = look.skin && A.fitted(look.skin, scene) ? A.gunMat(look.skin) : null;
+    A.swap(o.m, own[0]);
+    o.m.material = s ? s.m : A.BODY; o.m.children[0].material = s ? s.i : A.INK;
+    o.p.copy(a); o.v.copy(d).multiplyScalar(11); o.c.copy(A.geo[own[0]].boundingSphere.center); o.m.scale.setScalar(own[1]);
+    o.t = 0; o.life = L / 11; o.e = e; o.m.visible = true;
+  } else if (own) A.want(own[0]);
+  else if (!still) {
+    for (let i = calm || q.n < 5 ? 1 : 4; i--;) {
+      const c = i ? b.clone().add(V(rr(-.8, .8), rr(-.6, .6), rr(-.5, .5))) : b, o = bits.fly(e, a, c, (e.r || .19) * 1.25, .9);
+      if (o) o.life = L / 12;
+    }
+  }
+  if (!own && still) shower(e, e.hit, a, STAGE, .6, 1.1, 1, back3.copy(d).multiplyScalar(1.5));
+}
+function stepAmmo(dt) {
+  for (const o of fliers) {
+    if (!o.m.visible) continue;
+    o.p.addScaledVector(o.v, dt);
+    if ((o.t += dt) >= o.life) { o.m.visible = false; burst(o.e, o.p, 1.6); continue; }
+    o.m.quaternion.setFromUnitVectors(FW, back3.copy(o.v).normalize()).multiply(turn3.setFromAxisAngle(FW, o.t * 6));
+    o.m.position.copy(o.p).sub(back3.copy(o.c).multiplyScalar(o.m.scale.x).applyQuaternion(o.m.quaternion));
+    shower(o.e, [o.e.shed], o.p, STAGE, dt * (calm ? 3 : 9), 1.5);
+  }
+  bits.step(dt);
 }
 const look = { char: 0, fit: 0, skin: 0 }, stageGuns = new Map();
 let gunKey = 'minigun', shownGun = null;
@@ -252,6 +310,7 @@ function dress(pop) {
   if (shownGun?.id !== id) {
     if (shownGun) N.body.remove(shownGun.g);
     here(`gun:${gunKey}:${look.skin}`);
+    for (const k of [...meshesOf(look.skin), flier(gunKey)?.[0]]) if (k) A.want?.(k);
     if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin, scene), { id }));
     shownGun = stageGuns.get(id);
     N.body.add(shownGun.g);
@@ -394,6 +453,8 @@ const SHOT = {
   boombox: { c: '#4be1ff', d: '#7c3df0', v: 11, n: 7, s: .3, life: .35, wide: 5, star: 0 },
   disco: { c: '#ff9ce0', d: '#4be1ff', v: 11, n: 6, s: .2, g: 10, life: .7, wide: 5, star: 0 },
 };
+// a flame thrower stays one, all other puffs take the colours of the skin
+const heat = (e, q) => e && !e.fire && gunKey != 'flame' ? 0 : q.heat || 0;
 function shoot() {
   const q = SHOT[gunKey] || MORE[gunKey]?.puff || SHOT.minigun, D = G.weapons?.defs?.[gunKey], hard = D?.kick ?? 8;
   const d = V(0, 0, 1).applyQuaternion(N.turn.quaternion), a = d.clone().multiplyScalar(1.7).add(N.p);
@@ -406,22 +467,67 @@ function shoot() {
   N.ayv -= Math.min(3, .3 + hard * .13); N.idle = 0;
   if (gunKey == 'boomerang') N.yawV = 17;
   if (N.mode == 'fly') N.v.addScaledVector(d, -hard * .12);
-  for (let i = calm ? 1 : q.n; i-- && puffs.length < 110;) {
+  const e = AMMO[look.skin];
+  const far = target(a, d), wait = far && (q.n && !e ? far / Math.max(14, q.v) : far / 12);
+  if (far) hits.push({ t: wait, d, k: clamp(.1 + hard * .03, .12, 1), c: e ? e.pal : [q.c, q.d] });
+  if (e) launch(e, a, d, q, far);
+  for (let i = calm ? 1 : e ? Math.ceil(q.n / 2) : q.n; i-- && puffs.length < 110;) {
     const w = q.wide || .7, s = q.s * rr(.75, 1.25), m = rr(.75, 1.1) * q.v;
     puffs.push({ p: a.clone(), v: V(d.x * m + rr(-w, w), d.y * m + rr(-w, w), d.z * m + rr(-w, w) * .5), sz: s, s0: s * 1.6, rot: rr(0, 6.28),
-      seed: i % 4, age: 0, life: q.life * rr(.75, 1.1), heat: q.heat || 0, h0: q.heat || 0, cl: q.c, cd: q.d, op: .95, g: q.g || 0, free: 1 });
+      seed: i % 4, age: 0, life: q.life * rr(.75, 1.1), heat: heat(e, q), h0: heat(e, q), cl: e ? e.pal[0] : q.c, cd: e ? e.pal[1] : q.d, op: .95, g: q.g || 0, free: 1 });
   }
   if (q.star !== 0 && !calm) {
     star.visible = true; F.star = .05;
+    star.geometry = e ? STAR.dyed : STAR.plain; star.material.color.set(e ? pick(e.mix || e.pal) : '#ffffff');
     star.position.copy(a); star.quaternion.copy(N.turn.quaternion); star.rotateZ(rr(0, 6));
     star.scale.setScalar(.45 + Math.min(.6, hard * .03));
   }
+}
+// Shots at your own monke. Small ones shove him, and when it gets too much he flies off, hops back up and has another go
+const hits = [], spot = V();
+let sore = 0;
+// how far the barrel is from him, 0 when it points somewhere else
+function target(a, d) {
+  if (M.mode == 'back') return 0;
+  const l = spot.copy(M.p).sub(a).dot(d);
+  return l > .2 && spot.addScaledVector(d, -l).length() < 1.5 ? Math.max(.3, l - .8) : 0;
+}
+// the barrel follows him while Fire is held, unless you turn the gun yourself
+function track(dt) {
+  if (!F.on || N.mode != 'rest' || grab?.o == N || M.mode == 'back') return;
+  spot.subVectors(M.p, N.p);
+  const yaw = Math.atan2(spot.x, spot.z), ease = 1 - Math.exp(-dt * 16);
+  N.yaw += Math.atan2(Math.sin(yaw - N.yaw), Math.cos(yaw - N.yaw)) * ease;
+  N.pitch += (clamp(-Math.atan2(spot.y, Math.hypot(spot.x, spot.z)), -1.2, 1.2) - N.pitch) * ease;
+  N.yawV = 0; N.idle = 0;
+}
+function struck(h) {
+  if (M.mode == 'back') return;
+  sore += h.k; M.idle = 0; M.white = 1;
+  spot.copy(M.p).addScaledVector(h.d, -.9); spot.y += rr(-.5, .9);
+  for (let i = calm ? 1 : 3; i--;) cloud(spot.x, spot.y, spot.z + .3, rr(-4, 4) - h.d.x * 3, rr(0, 5), rr(0, 3), rr(.1, .2) + h.k * .15, .4, h.c[0], h.c[1]);
+  play('hit', { own: 1, w: gunKey, vol: .5, pitch: rr(.9, 1.3) });
+  if (M.mode == 'held') { M.v.addScaledVector(h.d, 9 * h.k); return; }
+  if (M.mode == 'fly') { M.v.addScaledVector(h.d, 5 * h.k); M.v.y += 9 * h.k; M.w.z -= h.d.x * 6 * h.k; M.still = 0; return; }
+  M.axv -= 5 * h.k + 2; M.ayv += rr(-4, 4) * h.k; M.p.addScaledVector(h.d, .25 + h.k * .4); act('flail', .35);
+  if (sore < 1) return;
+  sore = 0;
+  puff(spot, 5, .45);
+  fling(M, V(h.d.x * (7 + h.k * 6), rr(8, 11), rr(1, 3)));
+}
+function stepHits(dt) {
+  sore = Math.max(0, sore - dt * .25);
+  for (let i = hits.length; i--;) if ((hits[i].t -= dt) <= 0) struck(hits.splice(i, 1)[0]);
+  const u = M.show?.rig?.mat.userData.u;
+  if (u) { M.white = Math.max(0, (M.white || 0) - dt * 7); u.uF.value = M.white * .6; }
 }
 function trigger() {
   if (F.on) return;
   // nothing left yet
   if (F.k < .06) { play('empty', { own: 1, w: gunKey }); return; }
   F.on = true; F.t = 0; F.cool = 0;
+  // the very first shot goes at him too
+  if (N.mode == 'rest' && grab?.o != N && M.mode != 'back') { track(1); N.turn.quaternion.setFromEuler(e0.set(N.pitch, N.yaw, 0, 'XYZ')); }
   els.fire.classList.add('on');
   fireStep(0);
 }
@@ -642,7 +748,7 @@ function openTab(k) {
   hold(d.load[slot]);
   // number, name, picture, what it is called on the reward road, heading
   let list = k == 'skin' ? shelf().map(i => [i, SKINS[i][0], `gun:${gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked'])
-    : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i])
+    : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
     : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i])
     : GUNS.map((g, i) => [i, WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 'gun:' + g, kindOf(g)]);
   const long = list.length > LONG, all = [];
@@ -793,12 +899,13 @@ function stop() {
   G.locker.active = false;
   release();
   F.k = 1; F.star = 0; star.visible = false;
-  grab = null;
+  grab = null; hits.length = 0; sore = 0;
   stageEl.classList.remove('grab', 'over');
   for (const o of [M, N]) {
     o.mode = 'rest'; o.p.copy(o.home); o.v.set(0, 0, 0); o.yawV = o.ax = o.axv = o.ay = o.ayv = o.kick = o.back = 0;
   }
-  M.actT = 0; puffs.length = 0;
+  M.actT = 0; puffs.length = 0; bits.clear();
+  for (const o of fliers) o.m.visible = false;
   for (const [k, v] of stageGuns) if (v != shownGun) stageGuns.delete(k);
   G.gl.setScissorTest(false);
   G.gl.setViewport(0, 0, G.W, G.H);
@@ -806,7 +913,7 @@ function stop() {
 export function update(g, raw) {
   if (!G.locker.active) return;
   HEAT.value = .5 + .5 * Math.sin(performance.now() * .0015);
-  fireStep(raw);
+  track(raw); fireStep(raw); stepHits(raw);
   // short fixed steps keep the springs steady on slow machines
   const n = Math.max(1, Math.ceil(raw / .0125));
   for (let i = 0; i < n; i++) { step(M, raw / n); step(N, raw / n); bump(); }
@@ -820,6 +927,7 @@ export function update(g, raw) {
     p.sz += raw * p.s0 * .8; p.heat = p.h0 * (1 - p.age);
   }
   puffs = puffs.filter(p => p.life > 0);
+  stepAmmo(raw);
   fx.write(puffs, cam);
   snapSome();
   G.gl.render(scene, cam);

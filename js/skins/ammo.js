@@ -1,0 +1,147 @@
+// What a gun fires when it wears a skin. One line for each skin, by its name; README.md explains the fields.
+// Looks only: damage, speed and hit tests never read this. Nobody sends it either, every screen works it out from skinOf().
+import { ALL } from './index.js';
+
+const LIST = {
+  'Bubblegum drip': { pal: ['#ffc9e6', '#ff5fb0', '#b81f74'], m: 'a_gum', spin: 7, line: ['wave', { n: 1, amp: .1, w: .7 }], flash: 'a_gum',
+    hit: [['ring', 1, .9], ['a_gum', 3, .1, 5, 'fall'], ['puff', 2, .2, 2, 'float']], shed: ['a_gum', .6, .07, 1.4, 'fall'] },
+  Disco: { pal: ['#fdf3ff', '#ff3fa4', '#6a2bd9'], mix: ['#ff3fa4', '#4be1ff', '#ffcb1f', '#7dff6a'], m: 'ball', f: 't', spin: 9, line: ['ribbon', { n: 4, gap: .07, w: .45 }], flash: 'star',
+    hit: [['star', 2, .2, 5, 'pop'], ['spark', 6, 1, 13, 'out']], shed: ['spark', 2, .5, 1.4, 'out'] },
+  Lava: { fire: 1, pal: ['#ffd23a', '#ff5a14', '#4a1a22'], m: 'a_magma', f: 't', spin: 12, line: ['dash', { w: 1.2 }], flash: 'a_magma',
+    hit: [['a_magma', 3, .11, 6, 'fall'], ['spark', 4, 1, 9, 'rain'], ['hot', 2, .3, 2, 'float']], shed: ['hot', 2, .15, 1.4, 'float'] },
+  Aquarium: { pal: ['#d8f7ff', '#2fb4f0', '#0d5fa8'], m: ['fishA', 'fishB'], r: .24, path: 'wave', line: ['none'], flash: 'puff',
+    hit: [['cube', 5, .1, 6, 'fall'], ['puff', 5, .13, 2.5, 'float'], ['fishB', .5, .16, 6, 'fall']], shed: ['puff', 3, .08, 1.4, 'float'] },
+  Galaxy: { pal: ['#ffd7f6', '#a35cff', '#2c1470'], m: ['planet', 'moon', 'planet'], spin: 5, path: 'spiral', line: ['helix', { n: 2, amp: .13, w: .45 }], flash: 'star',
+    hit: [['star', 3, .13, 5, 'float'], ['moon', 2, .09, 6, 'fall'], ['ring', 1, 1]], shed: ['star', 1.4, .06, 1.4, 'float'] },
+  Thunder: { pal: ['#f4fdff', '#ffe14a', '#2f8dff'], m: 'arc', r: .34, spin: 20, line: ['bolt', { amp: .24, w: .8 }], flash: 'arc',
+    hit: [['arc', 2, .36, 4, 'pop'], ['spark', 6, 1.1, 15, 'out']], shed: ['spark', 3, .7, 1.4, 'out'] },
+  'Liquid gold': { pal: ['#fff3b0', '#ffb81f', '#a35a08'], m: 'a_coin', f: 'w', spin: 18, line: ['dash', { w: .9 }], flash: 'c_glint',
+    hit: [['a_coin', 4, .11, 6, 'fall'], ['c_glint', 1, .17, 0, 'pop']], shed: ['a_coin', .7, .08, 1.4, 'fall'] },
+  'Ice crystal': { pal: ['#f4fdff', '#8fe0ff', '#2f86d9'], m: 'a_shard', f: 'y', r: .23, spin: 8, line: ['dash', { w: .8 }], flash: 'a_flake',
+    hit: [['a_shard', 3, .1, 7, 'fall'], ['a_flake', 2, .11, 3, 'sway'], ['puff', 2, .2, 2, 'float']], shed: ['a_flake', 1, .06, 1.4, 'sway'] },
+  Neon: { pal: ['#fff0fc', '#ff3fd0', '#21d4ff'], mix: ['#ff3fd0', '#21d4ff', '#b6ff3a'], m: ['a_nheart', 'a_nbolt', 'a_nstar'], r: .21, spin: 4, line: ['ribbon', { n: 2, gap: .15, w: .5, full: 1 }], flash: 'a_nstar',
+    hit: [['a_nstar', 1, .3, 0, 'pop'], ['a_nheart', 1, .12, 4, 'float'], ['ring', 1, 1.2]], shed: ['spark', 1.5, .5, 1.4, 'out'] },
+  Pixel: { pal: ['#fff6b8', '#ffd21f', '#d8402f'], mix: ['#ffd21f', '#3ad86b', '#4b8bff', '#ff5a8a'], m: 'a_pnana', r: .23, f: 't', spin: 10, step: 1, path: 'stairs', line: ['none'], flash: 'a_pstar',
+    hit: [['cube', 8, .11, 7, 'fall'], ['a_pstar', 1, .15, 7, 'fall']], shed: ['cube', 3, .08, 1.4, 'still'] },
+  Hologram: { pal: ['#eafffb', '#3ff0e0', '#2b6cff'], m: 'a_hcube', f: 't', spin: 6, line: ['helix', { n: 1, amp: .16, w: .4, turns: 1.3 }], flash: 'a_hring',
+    hit: [['a_hring', 1, .45, 0, 'pop'], ['a_hcube', 2, .1, 3, 'float']], shed: ['a_hring', .8, .16, 1.4, 'still'] },
+  Glitch: { pal: ['#f2fff9', '#ff2f6a', '#16e0ff'], mix: ['#ff2f6a', '#16e0ff', '#38ff8a'], m: 'a_bits', r: .22, f: 't', spin: 30, step: 1, path: 'jump', line: ['tear', { amp: .2, w: .8 }], flash: 'a_bits',
+    hit: [['a_bits', 2, .25, 7, 'jump'], ['cube', 4, .13, 9, 'jump']], shed: ['cube', 2, .1, 1.4, 'jump'] },
+  'Candy cane': { pal: ['#ffffff', '#f0243c', '#a10f2a'], mix: ['#f0243c', '#ffffff'], m: 'a_cane', r: .24, f: 'e', spin: 22, line: ['helix', { n: 2, amp: .08, w: .5, turns: 3 }], flash: 'a_mint',
+    hit: [['a_mint', 3, .12, 6, 'fall'], ['cube', 4, .07, 6, 'fall']], shed: ['a_mint', .6, .08, 1.4, 'fall'] },
+  Chocolate: { pal: ['#ffe3bd', '#8a431d', '#4a1e0c'], m: 'a_choc', f: 't', spin: 11, line: ['wave', { n: 1, amp: .05, w: 1 }], flash: 'a_choc',
+    hit: [['a_berry', 1, .11, 6, 'fall'], ['a_choc', 2, .09, 5, 'fall'], ['cube', 5, .08, 6, 'fall']], shed: ['cube', 1.6, .07, 1.4, 'fall'] },
+  Donut: { pal: ['#ffd9ec', '#ff6fb5', '#b5652f'], mix: ['#ff6fb5', '#4be1ff', '#ffe14a', '#ffffff', '#7ddf6a'], m: 'a_donut', f: 'w', spin: 16, line: ['none'], flash: 'a_donut',
+    hit: [['a_sprk', 9, .055, 7, 'fall', 1], ['a_donut', .6, .11, 5, 'fall']], shed: ['a_sprk', 4, .045, 1.4, 'fall', 1] },
+  Watermelon: { pal: ['#ffc2c8', '#f5364f', '#1e9a3c'], m: 'a_melon', f: 'w', spin: 15, line: ['dash', { w: .8 }], flash: 'a_melon',
+    hit: [['a_seed', 7, .05, 8, 'fall'], ['cube', 5, .1, 6, 'fall'], ['splat', .5, 1]], shed: ['a_seed', 2.4, .04, 1.4, 'fall'] },
+  Pizza: { pal: ['#fff0b0', '#ffc23a', '#d8402a'], m: 'a_pizza', r: .24, f: 'd', spin: 20, line: ['wave', { n: 2, amp: .09, w: .5 }], flash: 'a_pizza',
+    hit: [['a_cheese', 2, .11, 4, 'fall'], ['cube', 5, .09, 6, 'fall'], ['a_pizza', .5, .13, 5, 'fall']], shed: ['a_cheese', .8, .07, 1.4, 'fall'] },
+  Slime: { pal: ['#d6ff9a', '#62e62a', '#1f8a1a'], m: ['a_goo', 'a_goo', 'a_eye'], f: 'y', spin: 4, path: 'hop', line: ['wave', { n: 1, amp: .07, w: 1.3 }], flash: 'a_goo',
+    hit: [['a_goo', 4, .09, 5, 'fall'], ['a_eye', 1, .12, 6, 'fall'], ['splat', .7, 1.1]], shed: ['a_goo', 1.2, .06, 1.4, 'fall'] },
+  'Jungle vines': { pal: ['#c9f27a', '#2fae3f', '#12642f'], m: 'a_leaf', f: 'y', r: .2, spin: 9, line: ['wave', { n: 2, amp: .12, w: .7, full: 1 }], flash: 'a_bloom',
+    hit: [['a_leaf', 4, .13, 4, 'sway'], ['a_bloom', 1, .14, 0, 'pop']], shed: ['a_leaf', 1, .09, 1.4, 'sway'] },
+  'Cherry blossom': { pal: ['#fff0f6', '#ff9fca', '#d94c8a'], m: 'a_petal', f: 'd', r: .16, spin: 12, path: 'spiral', line: ['dash', { w: .5 }], flash: 'a_petal',
+    hit: [['a_petal', 8, .08, 4, 'sway'], ['a_twig', .4, .18, 4, 'fall']], shed: ['a_petal', 3, .07, 1.4, 'sway'] },
+  Bamboo: { pal: ['#e8ffb0', '#7cc234', '#2f7a2a'], m: 'a_shoot', f: 'y', r: .25, spin: 3, line: ['dash', { w: .9 }], flash: 'a_shoot',
+    hit: [['a_panda', .7, .16, 5, 'fall'], ['a_shoot', 2, .13, 6, 'fall'], ['cube', 3, .07, 6, 'fall']], shed: ['a_shoot', .6, .08, 1.4, 'fall'] },
+  Honeycomb: { pal: ['#fff0a0', '#ffb31a', '#a85a08'], m: 'b_bee', r: .18, path: 'wave', line: ['wave', { n: 1, amp: .06, w: .8 }], flash: 'b_hdrip',
+    hit: [['b_hdrip', 4, .09, 4, 'fall'], ['b_bee', 1, .11, 4, 'float'], ['splat', .5, .9]], shed: ['b_hdrip', 1.4, .06, 1.4, 'fall'] },
+  'Wood and rope': { pal: ['#ffe2b0', '#c98a3f', '#6f3f1a'], m: 'b_peg', r: .27, spin: 10, line: ['helix', { n: 2, amp: .045, w: .5, turns: 6 }], flash: 'b_chip',
+    hit: [['b_chip', 9, .055, 8, 'fall'], ['b_peg', .5, .18, 5, 'fall']], shed: ['b_chip', 1.5, .04, 1.4, 'fall'] },
+  Cardboard: { pal: ['#fff0d2', '#d6a768', '#8a5a2c'], m: 'b_box', f: 't', spin: 7, line: ['dash', { w: 1.5 }], flash: 'b_flap',
+    hit: [['b_flap', 2, .13, 4, 'sway'], ['b_tape', .6, .11, 6, 'fall'], ['cube', 3, .1, 6, 'fall']], shed: ['b_flap', .5, .07, 1.4, 'sway'] },
+  'Toy bricks': { pal: ['#fff3c0', '#ff4a3d', '#1f5fd8'], mix: ['#ff4a3d', '#ffcb1f', '#2f7bff', '#35c46a', '#ff8a1e'], m: ['b_bka', 'b_bkb', 'b_bkc'], r: .16, f: 't', spin: 9, step: 1, line: ['tear', { amp: .07, w: .9 }], flash: 'b_bkb',
+    hit: [['b_bka', 3, .1, 7, 'fall'], ['b_bkb', 2, .12, 7, 'fall'], ['b_bkc', 3, .1, 7, 'fall']], shed: ['b_bkc', 1, .07, 1.4, 'fall'] },
+  'Balloon animal': { pal: ['#ffd0e6', '#ff4f8f', '#7b3ff2'], mix: ['#ff4f8f', '#3fa9ff', '#ffcb1f', '#3ad07a', '#a35cff'], m: 'b_loon', tint: 1, spin: 3, path: 'wild', line: ['wave', { n: 1, amp: .07, w: .3 }], flash: 'b_loon',
+    hit: [['ring', 1, 1.3], ['cube', 7, .08, 9, 'sway'], ['b_loon', 1, .16, 9, 'wild', 1], ['b_hound', .4, .2, 3, 'float']], shed: ['puff', 1, .09, 1.4, 'float'] },
+  Plush: { pal: ['#fff3e2', '#ff8fb8', '#8f5fd0'], m: 'b_needle', r: .3, spin: 6, line: ['wave', { n: 1, amp: .1, w: .45, full: 1 }], flash: 'b_fluff',
+    hit: [['b_fluff', 5, .12, 3, 'sway'], ['b_button', 2, .09, 6, 'fall']], shed: ['b_fluff', 1, .07, 1.4, 'sway'] },
+  Graffiti: { pal: ['#fdfdfd', '#ff3f8e', '#2a2440'], mix: ['#ff3f8e', '#28d7ff', '#c6ff2e', '#ff9a1f'], m: ['b_can', 'b_can2'], f: 't', spin: 13, line: ['none'], flash: 'puff',
+    hit: [['puff', 7, .28, 5, 'still'], ['splat', 1, 1.5], ['b_can', .5, .13, 6, 'fall']], shed: ['puff', 5, .15, 1.4, 'still'] },
+  'Comic book': { pal: ['#ffffff', '#ffe01f', '#e8203a'], m: 'b_bang', f: '-y', r: .22, line: ['ribbon', { n: 3, gap: .12, w: .55, ink: 1 }], flash: 'b_pow2',
+    hit: [['b_pow', 1, .42, 0, 'pop'], ['b_bubble', .35, .2, 3, 'float'], ['cube', 3, .07, 7, 'fall']], shed: ['b_bang', .4, .08, 1.4, 'pop'] },
+  Origami: { pal: ['#ffffff', '#ff5a4f', '#4a6bd8'], mix: ['#ff5a4f', '#ffffff', '#ffc94a', '#5fc9e8'], m: 'b_crane', r: .22, path: 'glide', line: ['dash', { w: .35 }], flash: 'b_pstar',
+    hit: [['b_pstar', 3, .11, 4, 'sway'], ['b_cwing', 2, .1, 4, 'sway']], shed: ['b_cwing', .7, .07, 1.4, 'sway'] },
+  'Stained glass': { pal: ['#fff3d0', '#ff2f5f', '#3b6bff'], mix: ['#ff2f5f', '#ffb31a', '#12c98f', '#3b6bff', '#b04bff'], m: 'b_fly', r: .23, path: 'wave', line: ['ribbon', { n: 3, gap: .05, w: .3 }], flash: 'b_glass',
+    hit: [['b_glass', 8, .09, 8, 'fall', 1], ['b_fly', .5, .14, 3, 'float']], shed: ['b_glass', 1, .05, 1.4, 'fall', 1] },
+  'Tiger stripe': { pal: ['#ffe2b8', '#ff8a1e', '#2a1a20'], m: 'b_paw', f: 'y', r: .24, line: ['ribbon', { n: 3, gap: .16, w: .8, slash: 1 }], flash: 'b_tear',
+    hit: [['b_tear', 3, .2, 0, 'pop'], ['cube', 4, .08, 7, 'fall']], shed: ['cube', 1.2, .06, 1.4, 'sway'] },
+  Shark: { pal: ['#eef8ff', '#3fa6d8', '#274a66'], m: 'b_shk', r: .27, path: 'wave', line: ['none'], flash: 'b_tooth',
+    hit: [['b_tooth', 5, .07, 7, 'fall'], ['puff', 4, .2, 5, 'rain'], ['b_dorsal', .5, .17, 4, 'fall']], shed: ['puff', 3, .1, 1.4, 'rain'] },
+  'Dragon scales': { fire: 1, pal: ['#ffe08a', '#ff4f1a', '#1f7a4a'], m: 'b_fire', r: .24, spin: 6, line: ['dash', { w: 1.3 }], flash: 'b_fire',
+    hit: [['hot', 4, .35, 3, 'float'], ['b_smoke', 3, .15, 3, 'float'], ['b_fire', 1, .12, 6, 'fall']], shed: ['hot', 3, .17, 1.4, 'float'] },
+  Skeleton: { pal: ['#fffaf0', '#e8d3a8', '#4d3f66'], m: 'b_bone', r: .24, f: 'e', spin: 24, line: ['dash', { w: .6 }], flash: 'b_skull',
+    hit: [['b_bone', 3, .13, 6, 'fall'], ['b_skull', .7, .14, 5, 'fall'], ['b_hand', .4, .14, 5, 'fall']], shed: ['b_bone', .6, .07, 1.4, 'fall'] },
+  'Haunted ghost': { pal: ['#f0fff8', '#7fe8cf', '#3d2b73'], m: 'c_ghost', r: .28, path: 'glide', line: ['wave', { n: 2, amp: .15, w: .4 }], flash: 'c_ghost',
+    hit: [['c_ghost', 2, .2, 2, 'float'], ['puff', 3, .22, 2, 'float']], shed: ['puff', 2, .12, 1.4, 'float'] },
+  Pirate: { fire: 1, pal: ['#fff0c0', '#ffb02e', '#37325a'], m: 'c_ball', r: .2, f: 't', spin: 8, line: ['none'], flash: 'c_puff',
+    hit: [['a_coin', 3, .1, 7, 'fall'], ['c_puff', 2, .18, 3, 'float'], ['cube', 3, .1, 7, 'fall']], shed: ['puff', 3, .13, 1.4, 'float'] },
+  Samurai: { pal: ['#ffffff', '#e0243f', '#2a2f55'], m: 'c_star', f: 'd', r: .21, spin: 34, line: ['ribbon', { n: 2, gap: .2, w: .35 }], flash: 'c_blade',
+    hit: [['c_blade', 1, .45, 0, 'pop'], ['a_petal', 4, .07, 4, 'sway'], ['spark', 3, .9, 11, 'out']], shed: ['a_petal', .8, .06, 1.4, 'sway'] },
+  Robot: { pal: ['#eaf6ff', '#ff8a1e', '#4a5a78'], m: 'c_claw', f: 'y', r: .25, spin: 9, line: ['ribbon', { n: 2, gap: .09, w: .5 }], flash: 'c_nut',
+    hit: [['c_nut', 4, .075, 7, 'fall'], ['c_bot', .4, .16, 5, 'fall'], ['spark', 4, .8, 10, 'rain']], shed: ['c_nut', .7, .05, 1.4, 'fall'] },
+  Steampunk: { pal: ['#ffe9b8', '#c9752f', '#5a3018'], m: 'c_cogb', f: 'w', spin: 20, line: ['none'], flash: 'c_cogb',
+    hit: [['c_cogb', 3, .11, 7, 'fall'], ['c_puff', 2, .2, 3, 'float'], ['c_piston', .4, .12, 6, 'fall']], shed: ['puff', 3, .13, 1.4, 'float'] },
+  'Rusty junk': { pal: ['#e6ecf8', '#c0592a', '#5a4038'], m: ['c_spring', 'c_tap', 'c_nut', 'c_spring'], f: 'y', r: .2, spin: 5, path: 'hop', line: ['tear', { amp: .1, w: .5 }], flash: 'c_sheet',
+    hit: [['c_nut', 3, .07, 8, 'fall'], ['c_spring', 1, .12, 9, 'fall'], ['c_sheet', .6, .13, 5, 'sway']], shed: ['c_nut', .6, .05, 1.4, 'fall'] },
+  'Circuit board': { pal: ['#eafff6', '#34f5c8', '#0c7a4f'], m: 'c_bit', f: 'x', r: .18, line: ['grid', { amp: .2, w: .7 }], flash: 'c_led',
+    hit: [['c_led', 2, .1, 6, 'fall'], ['c_cap', 2, .1, 6, 'fall'], ['spark', 4, .8, 9, 'out']], shed: ['c_bit', 1, .05, 1.4, 'still'] },
+  Rainbow: { pal: ['#fff8d0', '#ff5f6e', '#7a4bff'], mix: ['#ff4a4a', '#ff9f1f', '#ffe63a', '#3fdc6a', '#3fa4ff', '#a35cff'], m: 'c_comet', f: 'x', r: .3, path: 'arch', line: ['ribbon', { n: 6, gap: .05, w: .5, full: 1 }], flash: 'c_bow',
+    hit: [['c_bow', .6, .42, 0, 'pop'], ['star', 2, .1, 6, 'fall'], ['cube', 5, .07, 8, 'fall']], shed: ['cube', 2, .05, 1.4, 'sway'] },
+  Sunset: { pal: ['#fff09a', '#ff8a3a', '#e8327f'], mix: ['#ffe45c', '#ff9a3a', '#ff5a5f', '#e8327f'], m: 'c_sun', r: .22, line: ['ribbon', { n: 4, gap: .08, w: .7, tall: 1 }], flash: 'c_sun',
+    hit: [['c_gull', 2, .17, 4, 'float'], ['c_palm', .5, .22, 0, 'pop'], ['ring', 1, 1.2]], shed: ['c_gull', .5, .09, 1.4, 'float'] },
+  Aurora: { pal: ['#e8fff4', '#4affa8', '#8f5cff'], mix: ['#4affa8', '#3fd8ff', '#8f5cff'], m: 'c_glint', spin: 5, path: 'spiral', line: ['wave', { n: 3, amp: .2, w: .6, full: 1, tall: 1 }], flash: 'c_glint',
+    hit: [['c_glint', 4, .1, 3, 'float'], ['c_fox', .35, .3, 3, 'float']], shed: ['c_glint', 1.4, .06, 1.4, 'float'] },
+  'Storm cloud': { pal: ['#eef0ff', '#8b8cc8', '#3f3d78'], m: 'c_cloud', f: 'up', r: .24, line: ['none'], flash: 'c_cloud',
+    hit: [['c_strike', 1, .55, 0, 'drop'], ['c_cloud', 1, .2, 2, 'float'], ['spark', 5, .6, 4, 'rain']], shed: ['spark', 5, .45, 1.4, 'rain'] },
+  'Black hole': { pal: ['#ffe2b0', '#ff7a2f', '#1d1038'], m: 'c_hole', f: 'up', r: .26, spin: 14, line: ['helix', { n: 2, amp: .2, w: .6, in: 1 }], flash: 'c_halo',
+    hit: [['c_rock', 6, .07, 6, 'in'], ['c_hole', .6, .34, 0, 'pop'], ['ring', 1, .9]], shed: ['c_rock', 1, .05, 1.4, 'still'] },
+  Diamond: { pal: ['#ffffff', '#8fdcff', '#7a5cd8'], mix: ['#ffb3e6', '#8fdcff', '#c9ffd8', '#fff3a0'], m: 'c_gem', f: '-y', spin: 10, line: ['dash', { w: .55, full: 1 }], flash: 'c_glint',
+    hit: [['c_glint', 3, .15, 3, 'pop'], ['c_gem', 2, .08, 7, 'fall'], ['spark', 5, .9, 14, 'out']], shed: ['c_glint', .8, .06, 1.4, 'pop'] },
+  Chrome: { pal: ['#ffffff', '#a9c3e8', '#33415f'], m: ['c_drop', 'c_spike'], f: 'y', r: .17, spin: 2, path: 'wild', line: ['wave', { n: 1, amp: .04, w: 1.2 }], flash: 'c_spike',
+    hit: [['c_drop', 6, .07, 7, 'fall'], ['c_spike', 1, .24, 0, 'pop']], shed: ['c_drop', 1.3, .045, 1.4, 'fall'] },
+};
+// by number, like ALL. Classic and skins without a line fire what the gun always fired
+export const AMMO = ALL.map(d => LIST[d.name] || null);
+// every mesh a skin needs, to send for them before the first shot
+export const meshesOf = s => { const e = AMMO[s]; return e ? [...new Set([e.m, e.flash, e.shed[0], ...e.hit.map(r => r[0])].flat())].filter(k => !DRAWN.has(k)) : []; };
+// drawn with the normal pools of fx.js, all other names are meshes
+export const DRAWN = new Set(['cube', 'spark', 'puff', 'hot', 'ring', 'splat']);
+
+// ---------- the skin that is being fired right now
+// Weapons set it around everything they do for one shot, and fx.js reads it. So the packs get the colours without knowing about skins.
+// These keep their own colours, because the colour says what they do to you. Their crumbs are still those of the skin
+const KEEP = new Set(['freeze', 'flame', 'blackhole', 'lift']), OWN = 1000;
+let now = 0, e = null, pal = null;
+// takes a number made by ammoOf, 0 = none, and gives back the one before, to put back afterwards
+export function dye(n) {
+  const was = now;
+  if (n !== was) { now = n; e = n ? AMMO[n % OWN] : null; pal = n < OWN ? e : null; }
+  return was;
+}
+export const dyeing = () => now;
+export const ammoOf = (s, w) => AMMO[s] ? s + (KEEP.has(w) ? OWN : 0) : 0;
+// its line in LIST, or null. loud: also for weapons that keep their colours
+export const ammo = loud => loud ? e : pal;
+
+// the colour of an effect in the colours of the skin. Light stays light and dark stays dark, ink stays ink
+const C = [0, 0, 0], read = c => { const n = parseInt(c.length == 4 ? c.replace(/\w/g, '$&$&').slice(1) : c.slice(1), 16); C[0] = n >> 16; C[1] = n >> 8 & 255; C[2] = n & 255; };
+const hex = () => '#' + C.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+function match(c, p) {
+  read(c);
+  const hi = Math.max(...C), lo = Math.min(...C), l = (hi + lo) / 510;
+  if (l < .2) return c;
+  if (l > .9) return p.pal[0];
+  if (hi - lo < 46) { const a = [...C]; read(p.pal[1]); a.forEach((v, i) => { C[i] = v + (C[i] - v) * .4; }); return hex(); }
+  // several colours at once stay several colours
+  if (p.mix && l < .75) return p.mix[(C[0] * 3 + C[1] * 5 + C[2] * 7) % p.mix.length];
+  return p.pal[l > .7 ? 0 : l > .36 ? 1 : 2];
+}
+export function dyed(c) {
+  if (!pal || typeof c != 'string' || c[0] != '#') return c;
+  const m = pal.seen ||= new Map();
+  let k = m.get(c);
+  if (!k) { if (m.size > 200) m.clear(); m.set(c, k = match(c, pal)); }
+  return k;
+}

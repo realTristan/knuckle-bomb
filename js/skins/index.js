@@ -4,10 +4,13 @@ import first from './first.js';
 import a from './a.js';
 import b from './b.js';
 import c from './c.js';
+import { FURS } from './furs.js';
 import gearA from './a.gear.js';
 import gearB from './b.gear.js';
 import gearC from './c.gear.js';
 export const ALL = [...first, ...a, ...b, ...c];
+// and everything toon.js can paint: after the skins come the patterns for monkes
+export const PATTERNS = [...ALL, ...FURS];
 // lists of small meshes that move around a gun, written by tools/gear.js. Each list has one file, fetched when somebody wears one of them
 export const GEARS = [gearA, gearB, gearC];
 // a skin without a colour is only a name and a price so far, and nobody gets to see it

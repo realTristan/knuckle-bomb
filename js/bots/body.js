@@ -2,6 +2,7 @@
 import { G, V, arr, clamp, rr } from '../core.js';
 import { apart, jetTime } from '../player.js';
 import { run as boost, spring } from '../powerups.js';
+import { FLOAT, LEAP, surface, swim, wet } from '../world/water.js';
 
 const T = {
   run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32, gravity: 25, jump: 11.6, coyote: .11,
@@ -17,12 +18,12 @@ const has = (p, k) => p.st[k] > G.time;
 export const makeBody = () => ({
   x: 0, z: 0, jump: false, jet: false, slide: false, slam: false,
   sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
-  coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, grabV: V(), padT: 0, safe: V(), on: false,
+  coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, grabV: V(), padT: 0, safe: V(), on: false, swim: false, out: 0,
 });
 export function clean(c) {
   Object.assign(c, {
     jump: false, jet: false, slide: false, slam: false, sliding: false, slamY: 0, slamT: 9, climbT: 0, climbing: false,
-    wallT: 0, wallJumps: 0, coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, padT: 0, on: false,
+    wallT: 0, wallJumps: 0, coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, padT: 0, on: false, swim: false, out: 0,
   });
   c.wall.set(0, 0, 0);
   c.last.set(0, 0, 0);
@@ -55,10 +56,14 @@ function step(p, c, dt) {
   c.slamT += dt;
   c.wallT -= dt;
   c.padT -= dt;
+  c.out -= dt;
   if ((c.grabT -= dt) <= 0) p.grab = null;
   const l = Math.max(1, Math.hypot(c.x, c.z)), x = c.x / l * ctl, z = c.z / l * ctl, push = Math.min(1, Math.hypot(x, z));
   if (p.ground && v.y > 2) { leave(p, c); c.slamY = 0; } // something threw us up
+  if (v.y > 14 && c.swim) c.out = .3;
+  c.swim = !bubble && !c.climbing && wet(p, c);
   if (bubble) inBubble(p, c, dt);
+  else if (c.swim) inWater(p, c, dt, x, z, push, s, stunned);
   else if (p.ground) onGround(p, c, dt, x, z, push, ice, stunned);
   else inAir(p, c, dt, x, z, push, grav, stunned);
 
@@ -78,7 +83,7 @@ function step(p, c, dt) {
   if (p.p.y < -.5) { p.p.y = Math.max(0, W.ground(p.p.x, p.p.z, 1)); v.y = 0; }
 
   if (hit.ceil && c.climbing) c.climbT = T.climb;
-  p.ground = !!hit.ground && v.y <= .5;
+  p.ground = !!hit.ground && v.y <= .5 && !c.swim;
   if (hit.wallN && Math.abs(hit.wallN.y) < .5) {
     c.wall.copy(hit.wallN);
     c.wallT = .14;
@@ -91,7 +96,7 @@ function step(p, c, dt) {
   }
   if (p.ground) {
     c.safe.copy(p.p);
-    if (!was) land(p, c, -fall, s);
+    if (!was) { land(p, c, -fall, s); if (boing(p, c, -fall)) { pads(p, c); return; } }
     c.groundT += dt;
     c.airT = 0;
     c.coyote = T.coyote;
@@ -105,7 +110,7 @@ function step(p, c, dt) {
     c.coyote -= dt;
   }
   pads(p, c);
-  p.move = c.slamY ? 'slam' : c.climbing ? 'climb' : p.jet ? 'jet' : c.sliding ? 'slide' : p.ground ? 'ground' : 'air';
+  p.move = c.slamY ? 'slam' : c.climbing ? 'climb' : c.swim ? 'swim' : p.jet ? 'jet' : c.sliding ? 'slide' : p.ground ? 'ground' : 'air';
 }
 function jump(p, c, h, push) {
   const v = p.v, big = c.slamT < .3;
@@ -126,6 +131,8 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   c.climbT = c.wallJumps = c.turns = 0;
   c.last.set(0, 0, 0);
   v.y = -1;
+  const flow = G.world.soft?.(p.p)?.flow;
+  if (flow) { v.x += flow[0] * dt; v.z += flow[1] * dt; h = Math.hypot(v.x, v.z); v.y = -1 - h; }
   if (has(p, 'dance')) {
     if (c.groundT > .22) { v.y = 7.5; leave(p, c); return; }
   }
@@ -152,6 +159,43 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
     const top = T.run * push * boost(p) * (ice ? 1.25 : 1) * (p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
     toward(v, x * to, z * to, (ice ? 13 : T.accel) * dt);
   } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
+}
+// at the surface. A jump kicks out of it, a wall in the way is climbed
+function inWater(p, c, dt, x, z, push, s, limp) {
+  const v = p.v, top = surface() - FLOAT * s - p.p.y < .5;
+  c.sliding = p.jet = c.slam = false;
+  if (c.slamY) { const y = c.slamY; land(p, c, 0, s); c.slamY = 0; c.slamT = y ? 9 : c.slamT; }
+  c.climbT = c.wallJumps = c.turns = c.airT = 0;
+  c.last.set(0, 0, 0);
+  p.fuel = Math.min(1, p.fuel + T.jetRefill * dt);
+  if (c.flingCd <= 0) c.charges = 2;
+  if (!limp && top && c.jump) {
+    v.y = LEAP * spring(p);
+    c.jump = c.swim = false;
+    c.out = .35;
+    leave(p, c);
+    return;
+  }
+  if (!limp && top && c.wallT > 0 && -(x * c.wall.x + z * c.wall.z) > .4) {
+    c.climbing = true;
+    c.swim = false;
+    c.climbP = 0;
+    c.airT = 1;
+    c.out = .1;
+    v.y = 3;
+    return;
+  }
+  swim(p, c, dt, x, z, 0, boost(p) * (p.zoom ? .8 : 1));
+}
+function boing(p, c, fall) {
+  const q = G.world.soft?.(p.p);
+  if (!q?.k || fall < 3.5) return false;
+  const up = Math.min(q.most || 15, fall * q.k);
+  if (up < 4) return false;
+  p.v.y = up;
+  leave(p, c);
+  c.charges = 2;
+  return true;
 }
 function inAir(p, c, dt, x, z, push, grav, limp) {
   const W = G.world, v = p.v, h = Math.hypot(v.x, v.z), touching = c.wallT > 0;
@@ -195,7 +239,7 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
   c.climbing = false;
   p.jet = c.jet && !limp && p.fuel > 0 && c.airT > .1;
   if (p.jet) {
-    p.fuel = Math.max(0, p.fuel - dt / jetTime());
+    p.fuel = Math.max(0, p.fuel - dt / jetTime(p));
     if (v.y < T.jetUp) v.y = Math.min(T.jetUp, v.y + (v.y < 0 ? 85 : 44) * dt);
     else v.y -= grav * dt;
     return;
@@ -247,6 +291,7 @@ export function fling(p, c, d) {
   v.copy(dir).multiplyScalar(speed).addScaledVector(n, 1.5);
   c.charges--;
   c.flingCd = T.flingEvery;
+  c.out = .3;
   c.slamY = c.climbT = 0;
   c.climbing = false;
   c.grabT = .24;

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { V, arr, clamp, lerp, rr, rng } from './core.js';
 import { toon } from './toon.js';
+import { FLOAT, WADE } from './world/water.js';
 
 const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, AWAY = 30, REACH = 4.6, RATE = 1 / 12;
 // armor: how much of each hit still reaches the rider. size: mesh scale. len, rad: two upright cylinders at +-len. seat: where the rider's feet go, in metres
@@ -23,7 +24,7 @@ export const KINDS = {
 const SPOTS = { buggy: V(-12, 0, 26), tank: V(13, 0, 4), chopper: V(27, 0, 27) };
 // stand in until the world module is there
 const FLAT = {
-  pads: [], ground: () => 0, solid: (x, y) => y < 0, collide: () => ({ ground: false, wallN: null, ceil: false }),
+  pads: [], ground: () => 0, float: () => 0, solid: (x, y) => y < 0, collide: () => ({ ground: false, wallN: null, ceil: false }),
   ray: (o, d, max) => (d.y < 0 && -o.y / d.y <= max ? { t: -o.y / d.y, n: V(0, 1, 0), p: o.clone().addScaledVector(d, -o.y / d.y) } : null),
 };
 
@@ -47,7 +48,7 @@ export function init(g) {
   G = g;
   G.vehicles = {
     list, KINDS, of, hurt, drive, simulates, snapshot, restore,
-    enter: p => ask(p), exit: p => leave(p), shore: v => !!shore(v),
+    enter: p => ask(p), exit: p => leave(p), shore: v => !!W.map?.deep || !!shore(v), // from a boat on deep water one simply jumps in
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
     // host: put a new one somewhere. Gives back its index
     spawn(kind, p, yaw = 0) {
@@ -148,7 +149,7 @@ export function reset(g, md) {
   orders.clear();
   cam.on = false;
   W = G.world?.ground ? G.world : FLAT;
-  if (mode == 'menu' || mode == 'duel') return;
+  if (mode == 'menu' || mode == 'duel' || mode == 'horror') return;
   // the map marks them as buggy, buggy2, tank, chopper...
   let named = Object.entries(G.world?.spots || {}).filter(([n, p]) => p?.isVector3 && KINDS[n.replace(/\d+$/, '')]);
   if (!named.length && !G.world?.map) named = Object.entries(SPOTS);
@@ -182,7 +183,7 @@ function leave(p) {
 // beside the door, else behind, else on the roof
 function freeSpot(v, p) {
   const s = p.scale || 1, d = v.r + .9 * s;
-  if (v.kind == 'boat') return shore(v, p) || V(v.p.x, v.p.y + v.K.h + .2, v.p.z);
+  if (v.kind == 'boat') return shore(v, p) || overboard(v, s) || V(v.p.x, v.p.y + v.K.h + .2, v.p.z);
   for (const a of [PI / 2, -PI / 2, PI, 0]) {
     ahead(v.yaw + a, a1);
     const x = clamp(v.p.x + a1.x * d, -edgeX(), edgeX()), z = clamp(v.p.z + a1.z * d, -edgeZ(), edgeZ());
@@ -200,8 +201,18 @@ function shore(v, p) {
     const x = v.p.x + Math.cos(i * TAU / 16) * d, z = v.p.z + Math.sin(i * TAU / 16) * d;
     if (Math.abs(x) > edgeX() || Math.abs(z) > edgeZ()) continue;
     const y = W.ground(x, z, v.p.y + 2.4);
-    if (W.hazard?.(x, y, z) || !W.free?.(a2.set(x, y + .05, z), .62 * s, 2.9 * s)) continue;
+    if (W.hazard?.(x, y, z) || W.map?.deep && y < W.map.deep - WADE * s || !W.free?.(a2.set(x, y + .05, z), .62 * s, 2.9 * s)) continue;
     return a2.clone();
+  }
+  return null;
+}
+// into the water next to it
+function overboard(v, s) {
+  const d = v.r + .9 * s, y = (W.map?.deep || 0) - FLOAT * s;
+  if (y > -1) for (const a of [PI / 2, -PI / 2, PI, 0]) {
+    ahead(v.yaw + a, a1);
+    a2.set(clamp(v.p.x + a1.x * d, -edgeX(), edgeX()), Math.max(0, y), clamp(v.p.z + a1.z * d, -edgeZ(), edgeZ()));
+    if (W.map?.deep && W.free?.(a2, .62 * s, 2.9 * s)) return a2.clone();
   }
   return null;
 }
@@ -284,7 +295,7 @@ function popOut(p, at, v, yaw) {
 // ---------- messages ----------
 const host = from => from === G.me || from != null && from === G.net?.hostId;
 function onVeh(d, from) {
-  if (mode == 'menu' || mode == 'duel' || !d) return;
+  if (mode == 'menu' || mode == 'duel' || mode == 'horror' || !d) return;
   if (KINDS[d.k]) {
     if (!host(from) || !Array.isArray(d.p)) return;
     if (!list.some(v => v.i == d.i) && list.length > 11) return;
@@ -369,7 +380,7 @@ function snapshot() {
 }
 const nums = a => Array.isArray(a) && a.length == 3 && a.every(x => Number.isFinite(x) && Math.abs(x) < 200);
 function restore(s) {
-  if (!Array.isArray(s?.v) || s.v.length > 12 || mode == 'menu' || mode == 'duel') return;
+  if (!Array.isArray(s?.v) || s.v.length > 12 || mode == 'menu' || mode == 'duel' || mode == 'horror') return;
   const seen = new Set();
   const good = s.v.filter(o => o && Object.hasOwn(KINDS, o.k) && Number.isInteger(o.i) && o.i >= 0 && o.i < 64 && nums(o.p) && nums(o.h));
   if (!good.length) return;
@@ -722,11 +733,11 @@ function walls(v, run, gas, dt) {
 const edgeX = () => (W.map?.bx ?? 36) - 1, edgeZ = () => (W.map?.bz ?? 36) - 1;
 
 // ---------- boat ----------
-const afloat = () => (W.map?.sea || .3) - .1;
+const afloat = () => (W.map?.deep || W.map?.sea || .3) - .1;
 const nudge = V();
 // one end of the boat against everything that stands in the water. Gives how hard it ran into it
 function hull(v, end, dt) {
-  const r = v.K.rad, M = W.map, x = v.p.x + fwd.x * v.K.len * end, z = v.p.z + fwd.z * v.K.len * end;
+  const r = v.K.rad, M = W.map, y = afloat() + .28, x = v.p.x + fwd.x * v.K.len * end, z = v.p.z + fwd.z * v.K.len * end;
   nudge.set(0, 0, 0);
   const push = (cx, cz, more) => {
     const dx = x + nudge.x - cx, dz = z + nudge.z - cz, l = Math.hypot(dx, dz), deep = r + more - l;
@@ -735,9 +746,9 @@ function hull(v, end, dt) {
   };
   for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let k = Math.floor(z - r); k <= Math.floor(z + r); k++) {
     if (M && (Math.abs(i + .5) > M.bx || Math.abs(k + .5) > M.bz)) continue;
-    if (W.solid(i + .5, .5, k + .5) || W.solid(i + .5, 1.5, k + .5) || W.solid(i + .5, 2.5, k + .5)) push(clamp(x + nudge.x, i, i + 1), clamp(z + nudge.z, k, k + 1), 0);
+    if (W.solid(i + .5, y, k + .5) || W.solid(i + .5, y + 1, k + .5) || W.solid(i + .5, y + 2, k + .5)) push(clamp(x + nudge.x, i, i + 1), clamp(z + nudge.z, k, k + 1), 0);
   }
-  for (const q of M?.posts || []) if (q.h > v.p.y) push(q.x, q.z, q.r);
+  for (const q of M?.posts || []) if (q.h > v.p.y && !(q.y > y + 2)) push(q.x, q.z, q.r);
   const l = nudge.length();
   if (l < 1e-4) return 0;
   v.p.x += nudge.x; v.p.z += nudge.z;
@@ -807,7 +818,7 @@ function fly(v, p, o, dt) {
   const K = v.K;
   if (!p) {
     // nobody in it: sink down, turning
-    const floor = W.ground(v.p.x, v.p.z, v.p.y + 1);
+    const floor = W.float(v.p.x, v.p.z, v.p.y + 1);
     v.v.x *= Math.exp(-1.2 * dt);
     v.v.z *= Math.exp(-1.2 * dt);
     if (v.p.y > floor + .05) { v.v.y = ease(v.v.y, -7, 1.5, dt); v.yaw += 1.6 * dt; v.ground = false; } else settle(v, floor, dt);
@@ -825,7 +836,7 @@ function fly(v, p, o, dt) {
   }
   edge(v, dt);
   v.p.addScaledVector(v.v, dt);
-  const floor = W.ground(v.p.x, v.p.z, v.p.y + .9);
+  const floor = W.float(v.p.x, v.p.z, v.p.y + .9);
   if (v.p.y <= floor && v.v.y <= .5) settle(v, floor, dt); else if (v.p.y > floor + .1) v.ground = false;
   const into = shove(v, v.discs[0], v.p.x, v.p.y + .5, v.p.z, K.h - .6, v.nf, dt), dy = v.discs[0].y - v.p.y - .5;
   if (dy < 0) { v.p.y = Math.max(v.p.y + Math.max(dy, -14 * dt), Math.min(floor, v.p.y)); v.v.y = Math.min(0, v.v.y); }
@@ -1247,7 +1258,7 @@ function chase(v, p, raw) {
   cam.inT = buried(C.position) ? cam.inT + raw : 0;
   for (let n = 110 * raw; n > 0 && cam.inT > .04 && cam.d > .5 && buried(C.position); n -= .25) { const d = Math.min(n, .25); cam.d -= d; C.position.addScaledVector(aim, d); }
   // over the ground, and over the beach and the sea outside the edge
-  const lx = C.position.x, lz = C.position.z, ly = C.position.y + .5, low = Math.max(W.ground(lx, lz, ly), W.ground(lx + v.v.x * .12, lz + v.v.z * .12, ly)) + .35, lift = Math.max(0, low - C.position.y);
+  const lx = C.position.x, lz = C.position.z, ly = C.position.y + .5, low = Math.max(W.float(lx, lz, ly), W.float(lx + v.v.x * .12, lz + v.v.z * .12, ly)) + .35, lift = Math.max(0, low - C.position.y);
   cam.lift = lift > cam.lift ? Math.max(ease(cam.lift, lift, 20, raw), lift - .24) : ease(cam.lift, lift, 6, raw);
   C.position.y += cam.lift;
   C.rotation.set(p.pitch, p.yaw, v.kind == 'chopper' ? -v.roll * .25 * M : 0, 'YXZ');

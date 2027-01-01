@@ -5,11 +5,13 @@ import{Bucket}from'./guard.js';
 const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat'];
 const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
 const SMALL=['assist','crate','power','smash'];
+// what Horror pays: the most at once, how often in a second, how many in a row
+const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],all:[10,.02,2],boo:[1,.12,2]};
 
 export class Watch{
  constructor(){this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
  round(first){
-  this.base=new Map();this.earned=new Map();this.last=new Map();this.first=true;this.clock=null;this.nanas=0;
+  this.base=new Map();this.earned=new Map();this.last=new Map();this.first=true;this.clock=null;this.nanas=0;this.paid=new Map();
   this.gold=new Bucket(1.15,6);this.small=new Bucket(1,14);if(!first)this.hurts.clear()}
 
  // somebody of `owner` hit a player, and the hit was a fair one. Gives true when that player should have fallen long ago
@@ -56,9 +58,20 @@ export class Watch{
  earn(id,n){this.earned.set(id,(this.earned.get(id)||0)+n)}
  chaos(k){this.nanas=k==='banana'?30:0}
  point(d){
+  if(G.mode==='horror'){
+   const w=Object.hasOwn(SPOOK,d.why)&&SPOOK[d.why],k=d.id+d.why;if(!w||!(d.n>0&&d.n<=w[0]))return;
+   if(!this.paid.has(k))this.paid.set(k,new Bucket(w[1],w[2]));
+   if(this.paid.get(k).take())this.earn(d.id,d.n);return}
   if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
   else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}
   else if(SMALL.includes(d.why)&&d.n>0&&d.n<3&&this.small.take())this.earn(d.id,d.n)}
+ // does what the host says about Horror fit what I see here?
+ spook(t,d){
+  const D=G.horror?.s,m=D&&G.players.get(D.monster);if(!D)return false;
+  if(t==='hround')return d.n>D.n&&(!D.n||D.phase==='end'||!m)&&d.at>G.time-3&&d.at<G.time+9;
+  if(t==='hhit'){const p=G.players.get(d.id);return!!m&&D.phase==='hunt'&&m.p.distanceTo(p.p)<16}
+  if(t!=='hend')return true;
+  return d.win==='runners'?G.horror.left<4:d.win==='monster'?!G.horror.runners().length:!m||!G.horror.runners().length}
  // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
  check(rows,time){
   let n=0;

@@ -5,7 +5,7 @@ import c from'./guns/c.names.js';
 import d from'./guns/d.names.js';
 import e from'./guns/e.names.js';
 import f from'./guns/f.names.js';
-import { ALL, ORDER, drawn } from './skins/index.js';
+import { ALL, ORDER, PATTERNS, drawn } from './skins/index.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rr=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 export const arr=v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)],vec=a=>V(a[0],a[1],a[2]);
@@ -37,7 +37,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
  p:V(),v:V(),yaw:0,pitch:0,                   // p = feet. yaw 0 looks along -z. eye is p.y + eye
  eye:2.3,r:.62,h:2.9,scale:1,                 // body size, multiply by scale
  hp:100,maxHp:100,alive:true,ground:false,jet:false,fuel:1,stun:0,
- look:{char:0,fit:0,skin:0},                  // char 0..3, outfit 0..5, weapon skin, a number in SKINS. skins: {gun:skin} for guns that have their own
+ look:{char:0,fit:0,skin:0},                  // char and outfit are places in CHARS and FITS, weapon skin, a number in SKINS. skins: {gun:skin} for guns that have their own
  w:'minigun',load:['minigun','rpg','shotgun'],ammo:{},power:null,
  score:0,splats:0,deaths:0,streak:0,meter:0,crown:false,golden:false,
  st:{},                                       // status effects: name -> G.time when it ends (ice, bubble, dance, shrink, burn)
@@ -45,13 +45,24 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,quality:'auto'}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto'}};
 G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={nameIx:d?.nameIx,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
 export const SKINS=ALL.map(s=>[s.name,s.rank]),SHELF=ORDER;
-export const FITS=[['Street',0],['Banana',1],['Dino',3],['Space monke',10],['King',30],['Lava monke',100]];
-export const CHARS=[['Tank Top','#2f6df6'],['Fuse','#ee2f78'],['Shades','#7c3df0'],['Boom Boom','#ff8a1e']];
+// What a monke wears. The place in the list is saved and sent: add at the end, never move one. c = what it bursts into, top = how tall.
+// An outfit is a mesh (tools/bodies.js). A fur has skin, a pattern from js/skins/furs.js over the street clothes
+const fur=(n,rank,c,by=n)=>[n,rank,{c,skin:PATTERNS.findIndex((s,i)=>i>=ALL.length&&s.name==by)}];
+export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,{c:'#35c46a',top:3.5}],['Space monke',10,{c:'#f4f1ff',top:3.35}],['King',30,{c:'#e3264a',top:3.5}],fur('Lava monke',100,'#ff5a1e','Lava'),
+ ['Chef',6,{c:'#fffaf0',top:3.65}],['Pirate',13,{c:'#3558c8',top:3.6}],['Shark',20,{c:'#5d93c4',top:3.45}],['Ninja',26,{c:'#57507c',top:3.05}],['Rock star',37,{c:'#ffc83d',top:3.55}],['Wizard',61,{c:'#6a3de0',top:3.8}],
+ ['Knight',79,{c:'#aab4cc',top:3.65}],['Deep diver',51,{c:'#d9952f',top:3.5}],['Bone pyjamas',44,{c:'#eafff4',top:3.55}],['Chimney sweep',67,{c:'#d2483a',top:3.75}],['Space racer',73,{c:'#ff6a1e',top:3.35}],['Robot',85,{c:'#2fb7c6',top:3.75}],['Mech',97,{c:'#ffb01f',top:3.6}],
+ fur('Zebra',8,'#fffaf0'),fur('Candy cane',16,'#f02345'),fur('Tie dye',23,'#ff3d7f'),fur('Tiger',33,'#ff8a24','Tiger stripe'),fur('Comic book',41,'#ffdf1f'),fur('Rainbow',48,'#35d85a'),fur('Leopard',55,'#f59a25'),fur('Ice',58,'#62ccff','Ice crystal'),
+ fur('Slime',64,'#8dff3a'),fur('Neon',70,'#ff2fc0'),fur('Glitch',76,'#1ff4ff'),fur('Galaxy',82,'#8a3dff'),fur('Solid gold',88,'#ffc83d','Liquid gold'),fur('Aurora',91,'#3dff95'),fur('Black hole',94,'#ff8a22'),fur('Chrome',99,'#d4eeff')];
+// the place of the mesh somebody wears
+export const meshFit=f=>FITS[f]?.[2].skin?0:f;
+export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Boom Boom','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Mellow','#1fa35a',3.6],['Old Grump','#d9a11f',3.3]];
+export const tallOf=l=>FITS[l?.fit]?.[2].top||CHARS[l?.char]?.[2]||3.2;
+
 // every weapon. power weapons come from crates and the banana meter, one use each
 export const WEAPONS={
  minigun:{n:'Minigun'},rpg:{n:'RPG'},shotgun:{n:'Double barrel'},sniper:{n:'Sniper'},glove:{n:'Spring glove'},boomerang:{n:'Nanarang'},
@@ -62,4 +73,5 @@ export const WEAPONS={
  ...a,...b,...c,...d,...e,...f};
 export const GUNS=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
-export const skinOf=(l,w)=>{const s=l?.skins?.[w]??l?.skin;return drawn(s)?s:0};
+// the saw of the monster in Horror is always the plain one
+export const skinOf=(l,w)=>{if(w=='chainsaw'&&G.horror?.on)return 0;const s=l?.skins?.[w]??l?.skin;return drawn(s)?s:0};

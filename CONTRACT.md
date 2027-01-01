@@ -60,3 +60,20 @@ Final report: under 150 words. What works, what you could not verify, and reques
 
 ## Zoom for every gun
 Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V toggles. Fling is F (also middle mouse). Sniper: real scope, strong zoom. Every other gun: no sight, the view eases to about 1.35x, gun pulls in to the centre, spread down about 45 percent, a little slower to walk, crosshair closes up. Thrown and melee ones zoom lightly without a spread change. G.player.zoom 0..1, weapons own defs[k].zoom {fov, spread, move}. Sliding, flinging and slamming cancel it.
+
+## Swimming (every map with `deep`, js/world/water.js)
+- `G.world.map.deep` is the height of the surface. `wet(p, c)` says whether a body swims, `swim(p, c, dt, x, z, up, hurry)` moves it, for js/player.js and js/bots/body.js alike. `p.move` is 'swim'. Everything else may ask `G.world.float(x, z, y)` instead of `ground` to lie on the water.
+- Forward goes where you look, slide dives, jump rises and leaps out at the surface, pushing against an edge climbs it. No drowning, no damage, the jetpack refills, guns and the fling work.
+- Head under: a blue veil, short sight and bubbles for the one who dives. Splashes, rings and wakes are made on every page from what it sees of `p.p` and `p.v`, nothing is sent.
+- Inflatables: js/world/soft.js. `G.world.soft(p)` is the one under your feet, {k, most, flow}. A throw is decided by the owner of the body, squash and wobble are looks.
+
+## Horror (G.mode 'horror', js/horror.js and js/horror/)
+- One monster with the chainsaw, the others run and hide. Up to 8, bots fill up. 3 to 8 rounds, the monster is a random player or bot, never the same twice in a row: 5 s in which it is shown and waits, 120 s hunt, a few seconds to see who won. Two cuts catch somebody, a caught one is a ghost until the next round and can say boo.
+- horror.js has the rounds, roles and rules, look.js the night and everything drawn, hud.js the screen, fear.js what one person hears and sees, bots.js what bots want, sound.js the sounds. `G.horror` = {on, s (the whole state), role(id) monster|runner|ghost, runners(), hit, settle, control, use, tag(p), frozen(p), snapshot, restore, done}.
+- The host says hround{n,of,seed,m,at,ids}, hhit{id,left,p,d}, hend{n,win}, hitem{n,i,id}, hdo{k,id,by}. Owners say hswing{id,to} and huse{id,k,p,d,s}. In such a room only those and HORROR_TOO (js/net/schema.js) get through. hit, hurt, die and spawn are never sent, every page makes them from hhit and hround. The relay knows the room as a match, `lobby` and `sync` carry `game`.
+- `G.rules.hit` goes to `G.horror.hit`: only the saw of the monster counts. Who is alive and what they hold follows from the state, every frame.
+- `p.pace`, `p.loom`, `p.tank`: how fast, how big it is drawn, how long the jetpack lasts, in this mode only.
+- The night takes the two lights the map has and puts them back (`G.world.day()`). The torch is one number, `TORCH` in js/toon.js, in the materials of blocks, ground, decoration and monkes. No new lights.
+- A map may bring `night`, `lamps`, `hides`, `things`, `frights`, `lairs` (js/maps/README.md). All work without. js/maps/forest.js is made for it and is the first choice, it is not in the draw of other modes.
+- Blood (`G.save.data.set.blood`, off at first) is red drops and splats in js/fx.js, on the own screen only.
+- Checks: dev/test.horror.js, pictures: dev/horror.shot.js.

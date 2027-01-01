@@ -2,6 +2,22 @@
 (async()=>{
 const o=await require('./node.js')(),{G,world:_}=o,W=G.world,V=G.V||((x,y,z)=>new o.THREE.Vector3(x,y,z)),{MAPS}=await import('../js/maps/list.js');
 let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;if(!c||process.env.ALL)console.log((c?'  pass  ':'  FAIL  ')+n+(x===''?'':'  '+x))};
+// Deep water: put a body next to everything that can be climbed from it, on every side, and let it get out the way bots do.
+// Another one is dropped on every second metre of the water, to see that it floats up with its head out
+async function swims(m,nav){
+ const{makeBody,move}=await import('../js/bots/body.js'),{makePlayer}=await import('../js/core.js'),man=await import('../js/player.js'),dt=1/60,N=nav.nodes,top=m.deep-1.5;
+ const body=(x,y,z)=>{const p=makePlayer({id:'s',name:'s',bot:true});p.p.set(x,y,z);p.v.set(0,0,0);p.alive=true;p.fuel=1;return p};
+ G.players.clear?.();man.init(G);
+ let tries=0;const lost=[];
+ for(const a of N)if(a.wet)a.to.forEach((j,e)=>{const b=N[j];if(b.wet)return;tries++;
+  const p=body(a.x,a.y,a.z),c=makeBody();let there=false;
+  for(let i=0;i<300&&!there;i++){const dx=b.x-p.p.x,dz=b.z-p.p.z,l=Math.hypot(dx,dz)||1,up=b.y-p.p.y;c.x=dx/l;c.z=dz/l;c.jump=p.move=='swim'&&a.kind[e]!=0&&l<4.5;c.jet=a.kind[e]!=0&&p.move!='swim'&&up>-.5;if(up>1.3&&l<1.5){c.x*=.5;c.z*=.5}move(p,c,dt);G.time+=dt;there=l<1.6&&Math.abs(up)<1.5&&p.move!='swim'}
+  if(!there)lost.push([a.x,a.z]+' to '+[b.x,b.y.toFixed(1),b.z]+' ended at '+[p.p.x,p.p.y,p.p.z].map(q=>q.toFixed(1)))});
+ ok('climbs out of the water on all sides',tries>20&&lost.length<=tries*.04,lost.length+' of '+tries+' do not: '+lost.slice(0,6).join(' | '));if(process.env.LOST)console.log(lost.join('\n'));
+ const sunk=[];let n=0;
+ for(let x=-m.bx+2;x<m.bx-1;x+=2)for(let z=-m.bz+2;z<m.bz-1;z+=2)for(const y of[0,20]){if(y?W.ground(x,z,90)>m.deep:W.ground(x,z,1)>0||!W.free(V(x,.02,z)))continue;n++;const p=body(x,y+.02,z),c=makeBody();for(let i=0;i<260;i++)move(p,c,dt);if(p.move!='ground'&&Math.abs(p.p.y-top)>.3&&W.free(V(p.p.x,top,p.p.z)))sunk.push([x,y,z]+' at '+p.p.y.toFixed(1)+' '+p.move)}
+ ok('everybody floats',!sunk.length,sunk.length+' of '+n+' do not: '+sunk.slice(0,6).join(' | '));
+}
 const want=process.argv.slice(2);await G.maps.all();
 for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']:[]]){
  if(want.length&&!want.includes(id))continue;
@@ -11,10 +27,11 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  let reach=0,home=0;for(const n of nav.nodes){if(nav.path(a,n,out,{now:0}))reach++;if(nav.path(n,a,out,{now:0}))home++}
  console.log(`${id} ${mode}: ${m.n} blocks, ${m.builds.length} builds, ${m.posts.length} posts, ${m.spawns.length} spawns, ${m.crates.length} crates, ${(P.power||[]).length} power, built in ${Math.round(t1-t)} ms, paths ${Math.round(t2-t1)} ms, bots reach ${reach} and come back from ${home} of ${nav.nodes.length}`);
  ok('size',m.bx<46&&m.bz<46&&m.builds.length<32&&m.n<14000);
+ const wet=m.deep?m.deep-.15:0; // how high things may stand under a boat
  // a place: on a floor, room to stand, dry. Bots must get away from a spawn, for the others it is only said
- const good=(x,y,z)=>{const g=W.ground(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
+ const good=(x,y,z)=>{const g=W.float(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
  const near=p=>{for(let r=.5;r<7;r+=.5)for(let a=0;a<6.28;a+=.4)for(const dy of[0,1,-1,.5,2,-2,3,-3]){const x=+(p.x+Math.cos(a)*r).toFixed(1),z=+(p.z+Math.sin(a)*r).toFixed(1);if(good(x,p.y+dy,z)&&good(x+.5,p.y+dy,z)&&good(x-.5,p.y+dy,z))return`try ${x}, ${p.y+dy}, ${z}`}return'nothing near'};
- const place=(k,p,strict)=>{const bad0=bad,y=W.ground(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
+ const place=(k,p,strict=!!m.deep)=>{const bad0=bad,y=W.float(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
   ok(k+' '+at(p)+' stands on something',Math.abs(y-p.y)<.3,'floor '+y);ok(k+' '+at(p)+' has room',W.free(V(p.x,y+.02,p.z)));ok(k+' '+at(p)+' is safe',!W.hazard(p.x,y,p.z));
   ok(k+' '+at(p)+' is inside',Math.abs(p.x)<m.bx-.7&&Math.abs(p.z)<m.bz-.7);
   const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p));if(bad>bad0)console.log('        '+near(p))};
@@ -22,14 +39,20 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  if(mode=='match'){
   ok('enough places',m.spawns.length>=10&&m.crates.length>=7&&(P.power||[]).length>=10);
   m.crates.forEach((p,i)=>{place('crate '+i,p);const up=W.ground(p.x,p.z,200);if(up-p.y>.6)console.log('  note  crate '+i+' falls through a roof at '+up)});
-  P.power.forEach((p,i)=>place('power '+i,p));place('banana',V(P.banana.x,W.ground(P.banana.x,P.banana.z,P.banana.y+.9),P.banana.z));
+  P.power.forEach((p,i)=>place('power '+i,p));
+  // what the mode Horror needs: everybody gets there and away again, on foot or with a climb
+  for(const k of['things','lairs','hides'])(m[k]||[]).forEach((p,i)=>place(k+' '+i,p.p||p,1));if(m.lamps)ok('6 to 14 lamps',m.lamps.length>5&&m.lamps.length<15);
+  for(const l of m.lairs||[])for(const p of m.spawns)ok('a lair is far from every spawn',Math.hypot(l.x-p.x,l.z-p.z)>=14,at(l)+' and '+at(p));
+ place('banana',V(P.banana.x,W.float(P.banana.x,P.banana.z,P.banana.y+.9),P.banana.z));
  }
  for(const k of['buggy','buggy2','tank','chopper'])if(P[k]){const p=P[k],y=W.ground(p.x,p.z,p.y+.9);ok(k+' stands',Math.abs(y-p.y)<.3&&!W.hazard(p.x,y,p.z),y);
   const r=k=='tank'?2.4:1.9;for(const[x,z]of[[r,r],[-r,r],[r,-r],[-r,-r]])ok(k+' has room',!W.solid(p.x+x,p.y+.6,p.z+z)&&!W.solid(p.x+x,p.y+1.6,p.z+z)&&W.ground(p.x+x,p.z+z,p.y+.9)>p.y-.6,`${x} ${z}`)}
- for(const k in P)if(k.startsWith('boat')){const p=P[k];let free=true;for(let x=-2;x<=2;x+=.5)for(let z=-2;z<=2;z+=.5)if(W.ground(p.x+x,p.z+z,3)>.1)free=false;ok(k+' floats with room',free&&!!W.hazard(p.x,0,p.z));
+ for(const k in P)if(k.startsWith('boat')){const p=P[k];let free=true;for(let x=-2;x<=2;x+=.5)for(let z=-2;z<=2;z+=.5)if(W.ground(p.x+x,p.z+z,3+wet)>.1+wet)free=false;ok(k+' floats with room',free&&(!!m.deep||!!W.hazard(p.x,0,p.z)));
+  if(m.deep)continue; // out of a boat on deep water you swim
   let dry=0;for(let a=0;a<6.28;a+=.2)for(const r of[2,3,4])if(W.ground(p.x+Math.cos(a)*r,p.z+Math.sin(a)*r,1.5)>=1)dry=1;ok(k+' can be reached from a dock',dry)}
  // the whole round is open water, as wide as a boat
- for(const[i,l]of(m.lanes||[]).entries())l.forEach((a,j)=>{const b=l[(j+1)%l.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let q=0;q<n;q++){const x=a[0]+(b[0]-a[0])*q/n,z=a[1]+(b[1]-a[1])*q/n;let free=true;for(let u=0;u<6.28;u+=.4)if(W.ground(x+Math.cos(u)*1.3,z+Math.sin(u)*1.3,3)>.1)free=false;if(!free){ok('lane '+i+' is free',false,`from ${a} to ${b} at ${x.toFixed(1)},${z.toFixed(1)}`);break}}});
+ for(const[i,l]of(m.lanes||[]).entries())l.forEach((a,j)=>{const b=l[(j+1)%l.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let q=0;q<n;q++){const x=a[0]+(b[0]-a[0])*q/n,z=a[1]+(b[1]-a[1])*q/n;let free=true;for(let u=0;u<6.28;u+=.4)if(W.ground(x+Math.cos(u)*1.3,z+Math.sin(u)*1.3,3+wet)>.1+wet)free=false;if(!free){ok('lane '+i+' is free',false,`from ${a} to ${b} at ${x.toFixed(1)},${z.toFixed(1)}`);break}}});
+ if(m.deep)await swims(m,nav);
  if(mode=='duel'){
   const[p,q]=P.duel,eye=V(p.x,p.y+2.3,p.z),d=V(q.x,q.y+2.3,q.z).sub(eye),l=d.length(),h=W.ray(eye,d.normalize(),l);ok('nobody sees the other at the start',h&&h.t<l-1);
   ok('both sides are the same place turned round',Math.abs(p.x+q.x)<.01&&Math.abs(p.z+q.z)<.01);

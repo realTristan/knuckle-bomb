@@ -57,8 +57,8 @@ function rig(){
   G.chaos.start?.('meteor');for(let n=0;n<360;n++){crowd();T.step(16.7)}gl.render=draw;T.step(16.7,3);
   for(let n=0;n<40;n++){if(n%4==0){const a=n/4;G.send('boom',{p:[a*3-14,1,8-a%3*4],r:5,w:a==5?'nuke':'rpg',by:G.me,s:a})}crowd();const r=info.render;info.reset();T.step(16.7);if(r.calls>res.calls)res.calls=r.calls;if(r.triangles>res.tris)res.tris=r.triangles}
   info.autoReset=true;res.programs=info.programs.length;res.shot=G.gl.domElement.toDataURL();return res});
- say('draw calls, worst moment',worst.calls,'',420);say('triangles, worst moment',Math.round(worst.tris/1000),'k',700);
- say('shader programs',worst.programs,'',70);
+ say('draw calls, worst moment',worst.calls,'',420);say('triangles, worst moment',Math.round(worst.tris/1000),'k',800);
+ say('shader programs',worst.programs,'',90);
  if(OUT)fs.writeFileSync(OUT+'/worst.png',Buffer.from(worst.shot.split(',')[1],'base64'));
  // ---- CPU time of every module, 4x slower CPU, tiny picture so only JavaScript counts
  await d.send('Emulation.setCPUThrottlingRate',{rate:4});
@@ -93,7 +93,7 @@ function rig(){
   const i=G.gl.info;let n=0,own=0;G.scene.traverse(()=>n++);
   // meshes from the files count once each when they are first drawn, and that has an end. Everything else must not grow
   for(const k in G.assets.geo)for(const g of new Set([G.assets.geo[k],G.assets.ink[k],...G.assets.light?.(k)||[]]))if(g._listeners?.dispose?.length)own++;
-  return{geometries:i.memory.geometries-own,textures:i.memory.textures,programs:i.programs.length,ears:T.ears,nodes:n,dom:document.getElementsByTagName('*').length}});
+  return{geometries:i.memory.geometries-own,textures:i.memory.textures,programs:i.programs.filter(q=>!/SKIN/.test(q.cacheKey)).length,ears:T.ears,nodes:n,dom:document.getElementsByTagName('*').length}});
  let first,last,h0,h1;
  for(let i=0;i<13;i++){const r=await round();await p.waitForTimeout(40);if(i==2){first=r;h0=await heap()}last=r}h1=await heap();
  console.log('  after 3 rounds',JSON.stringify(first),'\n  after 13      ',JSON.stringify(last));

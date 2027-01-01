@@ -1,7 +1,8 @@
 // damage, explosions and status effects
-import{G,V,arr,rr,clamp}from'../core.js';
+import{G,V,arr,rr,clamp,skinOf}from'../core.js';
 import{MORE}from'../guns/index.js';
 import{kit}from'../guns/kit.js';
+import{dye,ammoOf}from'../skins/ammo.js';
 import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
 
 const d1=V(),d2=V(),d3=V();
@@ -19,9 +20,11 @@ export function hurt(pl,dmg,by,w,dir,o={}){
   if(self)dmg*=.4;
   else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
   else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'||MORE[w]?.quick?12:35;
-  G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0});
+  plainly(()=>G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0}));
 }
-export const hurtVehicle=(v,dmg,by,w)=>G.vehicles?.hurt?.(v,dmg,{by,w});
+export const hurtVehicle=(v,dmg,by,w)=>plainly(()=>G.vehicles?.hurt?.(v,dmg,{by,w}));
+// what others do when they are hit, splat or break is not in the colours of the gun
+export function plainly(f){const was=dye(0);try{return f()}finally{dye(was)}}
 
 // The one true explosion. Call it only on the client that owns the cause. by = player id or null, direct = id of who it hit head on
 export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
@@ -40,7 +43,7 @@ export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
     const g=Math.max(0,d2.copy(v.p).sub(c).length()-(v.r||1.4));
     if(g<r)hurtVehicle(v,dmg*(1-g/r*.65),by,w);
   }
-  G.send('boom',{p:arr(c),r:+r.toFixed(2),w,by,s:newSeed()});
+  plainly(()=>G.send('boom',{p:arr(c),r:+r.toFixed(2),w,by,s:newSeed()}));
 }
 
 // ---- what an explosion looks like, per weapon
@@ -55,7 +58,9 @@ const finale={
 };
 export function onBoom(p,d){
   const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=MORE[d.w]?.bang||finale[d.w];
+  const by=G.players.get(d.by),was=dye(by&&d.w!='suck'?ammoOf(skinOf(by.look,d.w),d.w):0);
   if(f)f(p,d,near);else G.fx?.explode?.(p,d.r);
+  G.fx?.blast?.(p,d.r);dye(was);
   sound(d.w+'_boom',p);                                  // what this weapon adds to the bang
   const n=G.world?.blast?.(p,d.r*.82,d.s);
   if(n&&d.by)G.rules?.smashed?.(d.by,n);

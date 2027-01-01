@@ -1,6 +1,6 @@
 // Which map comes next, fetching it, and the curtain between two maps
 import { G, pick } from './core.js';
-import { MAPS, NAMES } from './maps/list.js';
+import { MAPS, NAMES, DRAW, HORROR } from './maps/list.js';
 import * as city from './maps/city.js';
 import * as yard from './maps/yard.js';
 
@@ -14,6 +14,17 @@ async function load(id) {
   if (!got[id] && known(id)) try { got[id] = await import(`./maps/${id}.js`); } catch (e) { console.warn('map ' + id, e.message); }
   return !!got[id];
 }
+
+// ---------- the map behind the menus: a random one at first, later the one you come from ----------
+// ?bg=sea shows a certain one
+const shown = new URLSearchParams(location.search).get('bg');
+let back = known(shown) ? shown : pick(DRAW);
+export const ready = load(back);
+const behind = () => {
+  if (G.mode == 'menu' && G.was) back = G.was == 'practice' ? pick(DRAW.filter(id => got[id] && id != back)) || back : G.mapId;
+  G.was = '';
+  return got[back] ? back : 'city';
+};
 
 // ---------- a curtain while the next map is put up ----------
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -47,18 +58,21 @@ async function go(mode, map = next(mode)) {
 }
 // the picked map, or any but the last one
 function next(mode) {
-  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : '';
+  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : '';
   if (known(want)) return want;
-  const l = MAPS.filter(id => !room || got[id]);
+  // the map made for Horror only comes up by itself there
+  const l = (mode == 'horror' ? MAPS : DRAW).filter(id => !room || got[id]);
   return pick(l.length > 1 ? l.filter(id => id != last) : l);
 }
 
 G.maps = {
-  known, load, go, next, reveal, has: id => !!got[id], get: id => got[id],
+  known, load, go, next, reveal, behind, has: id => !!got[id], get: id => got[id],
   all: () => Promise.all(MAPS.map(load)),
   here: () => MAPS.every(id => got[id]),
   // the pick for a 1v1 against a bot, '' is random. The pick for a room is in net.js
   duel: '',
+  // the same for Horror
+  horror: HORROR,
   played(id) {
     last = id;
     try { localStorage.setItem(KEY, id); } catch { /* private window */ }

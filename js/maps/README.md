@@ -29,6 +29,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `spots.duel` | the two places of a 1v1 |
 | `pads` | bounce pads, `pad()` adds them |
 | `labels` | words on signs, at most 16 different ones |
+| `deep` | height of deep water you swim in, see below. `sea` is the same number then |
 | `land` | half size of the beach around it, for the shallow water |
 | `sky`, `hemi` | `[top, horizon, sun, how strong]` and `[from above, from below, how strong]` |
 | `sea` | height of the sea, `null` for none |
@@ -41,4 +42,38 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `own` | materials made for this map, thrown away with it |
 | `after(m)` | once the blocks stand |
 
-The floor is at y 0 everywhere, also under water: who falls in stands on it, gets bitten and is thrown back. `m.signs` can hold decoration: `{ hold: [blockAt(...)], on: true, want: true, obj, still: 1 }` is gone when those blocks are.
+The floor is at y 0 everywhere. Without `deep` that is also true under water: who falls in stands on it, gets bitten and is thrown back. `m.signs` can hold decoration: `{ hold: [blockAt(...)], on: true, want: true, obj, still: 1 }` is gone when those blocks are.
+
+## Deep water
+
+`m.deep = 4.3; m.sea = 4.3` and everybody swims, wherever the floor is more than 1.25 m below it. Nobody drowns. No `hazard` is needed.
+
+- `W.ground` is the sand, `W.float(x, z, y)` is where a thing lies: on a floor or on the water. Crates, power ups and the banana use it, so places on open water are fine at y 4.
+- Decks and docks at 5 can be reached with one stroke and a pull. Higher ones need the jetpack or a jump from something.
+- `seabed(m, { h, size, paint })` draws the sand, `ground(m, h, size)` makes the same land solid. Hide the blocks of that Plan in `after`.
+- A ship: `hull()`, moved up 4, over solid cells that reach under water (`keel()` in sea.js), so it does not fall.
+- `boat`, `boat2`, `boat3`, `boat4` float at the surface. Keep 1.3 m free on both sides of a lane.
+- A tank and a buggy have nothing to do there.
+
+## Inflatables
+
+`js/world/toys.js` has them ready: `pad`, `log`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `banana`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
+
+A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} })`. `y` is the top, `cells` what is solid, `k` how much of a fall comes back, `most` the limit, `up` a fixed throw, `flow` pulls along like a slide. `draw` gets a `Vinyl` with rings, cushions, tubes, valves and handles, in metres from the top. Things of one `kind` are drawn together. They never break.
+
+## A map for Horror
+
+`HORROR` in `list.js` names the one made for it. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.
+
+| | |
+|-|-|
+| `night` | `{ top, low, fog: [near, far], sun: [colour, strength], hemi: [above, below, strength], moon: [x, y, z] }` while the mode runs. `low` is the colour of the fog, `moon` where its light comes from. A map with `night` has no clouds |
+| `lamps` | 6 to 14 places of bulbs, `.c` is the colour. The mode draws the light, makes it flicker and lets it go out. The map draws the post. `.k = 'fire'` never goes out |
+| `hides` | `{ p, r, k }`: who stands still within `r` is hidden. `k`: bush, corn, log, tree, tent, shed |
+| `things` | 12 to 18 places on a floor for what the runners look for |
+| `frights` | `{ p, r, k, go() }`: a runner comes near, and on that screen only `go()` moves something. `k` is the sound |
+| `lairs` | 2 to 4 places where the monster starts, at least 14 m from every spawn |
+
+A forest is drawn in crowds: `crowd()` in `forest.js` puts one shape in many places, `veil()` leaves out what is behind the fog, for every camera. Trees that do not break are `posts`. A post with `y` hangs in the air: a shelf to climb on.
+
+Size: one monster at 11 m/s and up to 7 runners. At 88 by 88 m it needs 8 to 10 s straight across, about 13 from corner to corner, and meets somebody every 9 s with 7 alive, 14 with 5, 23 with 3.

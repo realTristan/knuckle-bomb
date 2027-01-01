@@ -1,6 +1,7 @@
 // The dancing monkes on the cards in a lobby. Everybody is drawn in one go, side by side, then copied to the cards
 import * as THREE from 'three';
 import { SILLY } from './anim.js';
+import { tallOf } from './core.js';
 const W = 232, H = 190, EVERY = 1 / 30, BARS = 8; // a new dance every 8 beats
 let G, make, stage, cam, list = [], wait = 0, beats = 0, last = 0;
 const S = { play: 'rest', fx: 'dance', beat: 0, dance: '' };
@@ -32,7 +33,6 @@ export function drawCrew(dt) {
     const l = new THREE.DirectionalLight('#fff3dc', 2.9);
     l.position.set(5, 9, 8); stage.add(l);
     cam = new THREE.PerspectiveCamera(30, W / H, .1, 60);
-    cam.position.set(0, 1.9, 6.9); cam.lookAt(0, 1.55, 0);
   }
   const old = gl.getClearColor(new THREE.Color()), oa = gl.getClearAlpha(), fit = across * Math.floor(cv.height / H);
   gl.setClearColor(0, 0); gl.setScissorTest(true);
@@ -47,6 +47,9 @@ export function drawCrew(dt) {
       if (d.now != S.dance) { d.now = S.dance; d.m.anim.pop?.(3); }
       d.m.tick(t, S);
       stage.add(d.m.g);
+      // a tall hat needs a step back
+      const more = Math.max(0, tallOf(d.m.look) - 3.3);
+      cam.position.set(0, 1.9, 6.9 + more * 1.6); cam.lookAt(0, 1.55 + more * .31, 0);
       gl.setViewport(x / r, y / r, W / r, H / r); gl.setScissor(x / r, y / r, W / r, H / r);
       gl.render(stage, cam);
       stage.remove(d.m.g);

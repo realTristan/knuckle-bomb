@@ -82,11 +82,11 @@ export default {
 
 **move(parts,m)** moves the meshes called `key_part` in both views. m has act, k, charge, fire, inspect, t, dt. Keep notes on `parts` itself. `hinge(part,axis,angle,x,y,z)`, `grow(part,size,x,y,z)`.
 
-**sound(tools)** the shot, **sounds:{name(tools){}}** others, played with `k.sound('lemon_name',place)`. `lemon_charge` plays when a charge starts. The tools are below. `limits:{lim,prio,loud,reach,extra}` as the tables there; extra = how much of a skin's sound, 1 to 3, up to 13 for a quick one with a low `loud`.
+**sound(tools)** the shot, **sounds:{name(tools){}}** others, played with `k.sound('lemon_name',place)`. `lemon_charge` plays when a charge starts. The tools are below. `limits:{lim,prio,loud,reach}` as the tables there.
 
 ## A shot you know with closed eyes
 
-One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/old.js` and `a.js` first. Four layers, 4 to 8 sources in all, 3 or 4 for a quick gun:
+One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/old.js` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
 
 - `crack(v, f)` the first 5 ms, hard and bright. f 1300 dull, 5600 a whip.
 - `thump(f, v, d)` the punch: falls onto f, 40 a cannon to 130 a light one.
@@ -98,9 +98,48 @@ Options of each: `dl` starts later, `a` attack, `stay` share of its time it hold
 
 These names in `sounds` play by themselves: `reload` when a reload starts, `hit` on top of the tick when I hurt somebody (one short layer), `boom` on top of every explosion of this weapon, `empty` on top of the click. `loaded` is the click at the end of every reload, a `loaded` of its own goes on top.
 
-Loud comes from contrast, not from big numbers: set `loud` so that the table of `node dev/test.ui.js sound` shows it within 3 dB of the middle, and `extra` so that the skins are heard. The same table lists the closest pairs.
+`hit` and `head` have a base of their own for each kind of weapon, and so has the knockout: `limits:{feel}` is one of `shot` `blunt` `blade` `wet` `zap` `heavy` (FEEL in `js/audio.js`). Without it the locker group decides: Shotguns and Launchers heavy, Throw and punch blunt, Sprayers wet, the rest shot. Your `hit` comes on top, so it only needs the one thing that is special. `head` and `ko` in `sounds` go on top of theirs too.
+
+Loud comes from contrast, not from big numbers: set `loud` so that the table of `node dev/test.ui.js sound` shows it within 3 dB of the middle. Skins follow it by themselves. The same table lists the closest pairs.
 
 **Others.** `duel` 0 far, 1 middle, 2 close: may come up in a 1v1. `crate:false` never in crates. `bot:{arc:[gravity,upward kick],long,homing,min,feet,no}`. `melee:1` only leans in when aiming. `stand`: the old weapon shown until the file is here. `shells:[n,colour]`. `puff`: the locker's Fire button. `quick`: small bubble bonus (by itself above 6 shots a second). `onHit(p,d,by)` runs where the one who was hit lives: `k.status(p,'ice|bubble|dance|shrink|burn',seconds,by)`, `k.slow(p,seconds)`. `bang(pos,d,near)`: its own explosion look. For the tests: `fast` may splat sooner, `gentle` is no killer.
+
+## Building blocks
+
+What makes a sound a thing and not a synth: something hard touches something (noise, no pitch), the thing answers in its own partials, and the room answers last. All of that is painted into a buffer once (`js/audio/paint.js`), 3 takes a sound so no two shots are the same, and then costs ONE source, however much is in it. So paint the whole shot in one go:
+
+```js
+sound({ take }) {
+  take('pan', .6, p => {                          // the name must be its own, .6 the longest it may last (silence is cut off)
+    p.air(1500, .12, .5); p.struck('tin', 420, 1, { dl: .1, d: 2 }); p.drop(70, .8, .15, { dl: .1 }); p.room('box', .3);
+  }, 1);                                          // its loudest point. It always comes out at 1 before that
+}
+```
+
+- `take(name, seconds, paint, v, {rate, takes, wild, dl, pan, rv, lp, own})`. `rate` plays it higher and faster (`1 + streak() * .1`), `takes` how many different ones (3, for quick guns 4 or 5), `wild` how far each is played off its pitch (.025). The name stands for the sound: what changes from shot to shot goes into `rate` or into the name (`'burst' + i`), never into the painting, except `p.rr`.
+- It needs no care of when: what is in somebody's hands is painted beforehand, a few ms at a time.
+- `whirr`, `tail`, `dip`, `streak` and the other live tools go around a take as before, and are only live.
+
+Inside, `p` has `tone noise crack thump bell ticks notes rr semi` with the options you know (`dl a stay q sw lp vib hard`), plus
+`fm:[times f, how much, at the end]` in a tone: growl, clang, zap (1.41 or 2.7 sounds like metal, 1 or 2 like brass), `flut:[times a second, 0..1]` trembles, `grain: 2000` in a noise: that many crumbs a second in place of a hiss (fire 800, gravel 3000, paper 8000).
+
+These work live as well (`struck('tin', 420, .8)`, one source each, also for skins), v = loudness:
+
+| | |
+| --- | --- |
+| `struck(what, f, v, {d, hard, sag, rub})` | a knock on `wood log steel tin brass bell glass china plastic rubber skin stone flesh`. log = hollow wood, skin = a drum, flesh = a body. `d` rings that many times longer, `hard` 2 a pick, .5 a fist, `rub: .3` scraped or rolled for that long |
+| `drops(what, f, n, v, {gap, d})` | n small ones fall and hop: coins, shells, crumbs, rubble |
+| `pluck(f, seconds, v, {soft, bend})` | a string. soft 0 wire, .9 gut. bend .3 a rubber band |
+| `spring(f, seconds, v, {gap})` | a steel spring let go |
+| `say(vowels, [pitch, pitch ...], seconds, v, {rough, breath, size})` | a mouth: `'ia'` yeah, `'uau'` wow. a e i o u y, n a duck's nose, m shut. size 1.3 a small head, .7 a giant |
+| `air(f, seconds, v, {at, edge, turns, q})` | a swing. at .8 loudest at the end, edge 1 a blade that sings, turns 3 whup whup whup |
+| `drop(f, v, seconds, {dirt, from})` | the bass of a big shot, 35 to 90. dirt 1 round, 6 torn |
+| `blast(f, seconds, v, {dirt})` | air out of a barrel. f how bright it starts: 9000 rifle, 1500 mortar |
+| `part(name, v, {size})` | gun parts: `click clack bolt slide pump mag magout hinge shells`. size 2 a cannon, .6 a toy |
+
+Only when painting, for everything painted so far: `p.room('tube' 'tin' 'box' 'room' 'hall', how much)`, `p.cut('lowpass' or 'highpass', f)`, `p.drive(2)` makes it thick and dirty.
+
+A heavy shot: `crack` or `blast`, `drop`, the thing itself (`struck`, `say`, `spring`), then parts and a room at the end. Leave gaps: two clear moments are bigger than one long noise.
 
 ## The kit (inside functions only)
 

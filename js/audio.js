@@ -1,10 +1,15 @@
-import { G, WEAPONS, clamp, rr, pick } from './core.js';
+import { G, WEAPONS, skinOf, clamp, rr, pick } from './core.js';
 import { MORE } from './guns/index.js';
 import { ALL } from './skins/index.js';
 import OLD from './guns/old.js';
 import RIDES from './guns/rides.js';
+import HORROR, { bar as horrorBar } from './horror/sound.js';
+import { fear } from './horror/fear.js';
+import { SOUNDS as ENDS, endOf } from './skins/ends.js';
+import { paint, shared, lasts, RATE } from './audio/paint.js';
 
-// Every sound is made on the fly: a crack, a body and a tail, mixed per voice, placed in the world,
+// Every sound is made here, none is a file. What sounds like a thing is painted into buffers once (audio/paint.js) and played
+// with a little chance, the rest is made on the fly. A crack, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
 const MAX_VOICES = 28, MAX_SOURCES = 130, CEILING = .82, GUNS = .55, SIDE = .5;
 const PEN = [0, 2, 4, 7, 9];
@@ -166,7 +171,7 @@ function finish(src, g, t, d, o) {
 }
 // own: 1 is only there when I fire, so a crowd stays cheap and mine is the fattest
 function tone(type, f0, f1, d, v, o = {}) {
-  if (o.own && !cur.own) return;
+  if (dry || o.own && !cur.own) return;
   const c = X.ctx, k = o.to ? 1 : cur.pitch, t = (o.at || c.currentTime) + (o.dl || 0);
   const s = c.createOscillator(), g = c.createGain();
   s.type = type;
@@ -186,7 +191,7 @@ function tone(type, f0, f1, d, v, o = {}) {
   finish(s, g, t, d + (o.a || .003), o);
 }
 function noise(type, f0, f1, d, v, o = {}) {
-  if (o.own && !cur.own) return;
+  if (dry || o.own && !cur.own) return;
   const c = X.ctx, t = (o.at || c.currentTime) + (o.dl || 0), k = o.to ? 1 : cur.pitch;
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = X.noise; s.loop = true;
@@ -200,7 +205,7 @@ function noise(type, f0, f1, d, v, o = {}) {
 }
 // push the music down for a moment, scaled by how loud the sound is to you
 function dip(a, d) {
-  if (!X || !cur) return;
+  if (!X || !cur || dry) return;
   const t = X.ctx.currentTime, g = X.duck.gain, to = 1 - (1 - a) * Math.min(1, cur.near);
   if (to > .95) return;
   g.cancelScheduledValues(t);
@@ -209,14 +214,14 @@ function dip(a, d) {
 }
 // my guns step back for a moment, for what I must not miss
 function hush(a, d) {
+  if (dry) return;
   const t = X.ctx.currentTime, g = X.hush.gain;
   g.cancelScheduledValues(t);
   g.setTargetAtTime(GUNS * a, t, .006);
   g.setTargetAtTime(GUNS, t + d * .4, d * .4);
 }
-const notes = (type, base, list, gap, d, v, o = {}) =>
-  list.forEach((s, i) => tone(type, base * semi(s), base * semi(s), d, v, { ...o, dl: (o.dl || 0) + i * gap }));
 function throat(from, to, end, d, v) {
+  if (dry) return;
   const c = X.ctx, t = c.currentTime, s = c.createOscillator(), g = c.createGain(), b = from * cur.pitch;
   s.type = 'sawtooth';
   s.frequency.setValueAtTime(b, t);
@@ -233,29 +238,88 @@ function throat(from, to, end, d, v) {
 }
 
 // ---------- what shots are made of
-// the first 5 ms, hard and bright
-const crack = (v, f = 3000, o) => noise('highpass', f, f * .5, .016, v, { a: .0005, ...o });
-// the punch in the chest: drops onto f (40 to 130) at once and stays there. Bent a little, so small speakers have it too
-const thump = (f, v, d = .12, o) => tone('sine', f * 3.4, f, d, v, { a: .001, sw: .035, hard: 1, ...o });
-// metal, wood or glass: partials of f as ratios, the higher the shorter
-const bell = (f, list, d, v, o) => list.forEach((k, i) => tone(i ? 'sine' : 'triangle', f * k, f * k * .99, d / (1 + i * .6), v / (1 + i * .5), { a: .001, ...o }));
-// small clicks in a row, up: each that much higher
-const ticks = (n, gap, f, v, o = {}) => { for (let i = 0; i < n; i++) noise('bandpass', f * (o.up || 1) ** i * rr(.94, 1.06), f * .7, .022, v, { q: 3, ...o, dl: (o.dl || 0) + i * gap }); };
+const { crack, thump, bell, ticks, notes } = shared(tone, noise, rr);
+
+// ---------- painted sounds
+// A take is a whole sound worked out once (see paint.js). Each has a few takes, no two the same, and costs one source however
+// much is in it. They are made while nothing happens (warm), or on the spot if nobody saw it coming
+const takes = new Map(), ROOM_FOR = 150; // seconds of sound to keep, about 26 MB
+let held = 0, dry = false, fresh = 0;    // dry: run a recipe only to see which takes it needs
+// name: the same name is always the same sound. recipe(p) paints it, v is its loudest point.
+// o: rate pitch and speed, takes how many, wild how far off a take may be played, and dl pan rv lp own as everywhere
+function take(name, seconds, recipe, v = 1, o = {}) {
+  if (o.own && !cur.own) return;
+  let T = takes.get(name);
+  takes.delete(name); takes.set(name, T ||= { l: [], n: 0 });  // the longest unused one is first
+  if (T.l.length < (o.takes || 3) && T.n >= T.l.length && (!dry || !fresh)) {
+    const d = paint(seconds, recipe), b = X.ctx.createBuffer(1, d.length, RATE);
+    b.copyToChannel(d, 0); T.l.push(b); held += b.duration; fresh++;
+    for (const [n, old] of takes) { if (held < ROOM_FOR || old == T) break; takes.delete(n); for (const b of old.l) held -= b.duration; }
+  }
+  if (dry) { T.n = T.l.length; return; }
+  const c = X.ctx, t = c.currentTime + (o.dl || 0), s = c.createBufferSource(), g = c.createGain(), wild = o.wild ?? .025, k = cur.pitch * (o.rate || 1) * rr(1 - wild, 1 + wild);
+  s.buffer = T.l[T.n++ % T.l.length]; s.playbackRate.value = k; g.gain.value = v * mul;
+  let n = s;
+  if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; n.connect(f); n = f; }
+  n.connect(g); s.start(t);
+  finish(s, g, t, s.buffer.duration / k, o);
+}
+// one painted thing by itself, played at the pitch it is asked for. steps: how many of them an octave gets, more for what has a mouth
+const LIVE = ['dl', 'pan', 'rv', 'lp', 'own', 'takes', 'wild'], two = x => +(+x).toPrecision(2);
+function lone(steps, f, seconds, key, v, o, draw) {
+  const ref = 2 ** (Math.round(Math.log2(f) * steps) / steps), how = {}, live = { rate: f / ref };
+  for (const k in o) if (LIVE.includes(k)) live[k] = o[k]; else how[k] = typeof o[k] == 'number' ? two(o[k]) : o[k];
+  take(key + two(ref) + JSON.stringify(how), seconds * f / ref, p => draw(p, ref, how), v, live);
+}
+const struck = (what, f, v, o = {}) => lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
+const pluck = (f, d, v, o = {}) => lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
+const say = (vowels, pitch, d, v, o = {}) => lone(4, pitch[0], d, vowels + two(d) + pitch.map(x => two(x / pitch[0])), v, o, (p, f, o) => p.say(vowels, pitch.map(x => x / pitch[0] * f), d, 1, o));
+const air = (f, d, v, o = {}) => lone(1, f, d, 'air' + two(d), v, o, (p, f, o) => p.air(f, d, 1, o));
+const drop = (f, v, d = .3, o = {}) => lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
+const blast = (f, d, v, o = {}) => lone(1, f, d, 'blast' + two(d), v, o, (p, f, o) => p.blast(f, d, 1, o));
+const spring = (f, d, v, o = {}) => lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
+const drops = (what, f, n, v, o = {}) => lone(1, f, n * .12 + lasts(what, f, o), 'drops' + what + n, v, o, (p, f, o) => p.drops(what, f, n, 1, o));
+const part = (name, v, o = {}) => lone(1, 1 / (o.size || 1), 1, 'part' + name, v, { ...o, size: undefined }, (p, f) => p.part(name, 1, { size: 1 / f }));
+
+// What everybody hears all the time and what is in somebody's hands is painted before it is heard: one take at a time. Mine with all its sounds, others only the shot
+const COMMON = ['hit', 'boom', 'pop', 'land', 'step', 'swap', 'loaded', 'reload', 'empty', 'bigboom'], todo = COMMON.map(n => [() => S[n](), 20]), seen = new Set();
+let pulse = 0, rest = 0;    // a slow computer rests longer in between
+function soon(name, skin, all) {
+  const key = name + '|' + skin + (all ? '*' : '');
+  if (!SHOTS[name] || seen.has(key)) return;
+  seen.add(key); todo.push([dressed(S[name], name, skin), 20]);
+  if (endOf(skin)) soon('end_' + endOf(skin), 0);           // how this skin sends somebody off
+  if (all) {
+    for (const n in S) if (n.startsWith(name + '_')) todo.push([S[n], 20]);
+    for (const n of ['hit', 'head', 'ko']) todo.push([dressed(ofGun(n, name), n, skin), 20]);
+  }
+}
+function warm() {
+  if (++pulse % 30 == 0) for (const p of G.players.values()) if (p.w) soon(p.w, p.look ? skinOf(p.look, p.w) : 0, p.id === G.me);
+  const t = performance.now();
+  if (t < rest || !todo.length) return;
+  dry = true; fresh = 0; cur = { key: 'dry', own: true, pitch: 1, near: 0 };
+  try { todo[0][0](); } finally { dry = false; cur = null; if (!fresh || --todo[0][1] < 0) todo.shift(); rest = performance.now() * 11 - t * 10; }
+}
+
 // how many times in a row this weapon was heard, no longer than gap apart, from 0
 const rows = new Map();
-function streak(gap = .5) {
-  const t = X.ctx.currentTime, r = rows.get(cur.key), n = r && t >= r.t && t - r.t < gap ? r.n + 1 : 0;
-  rows.set(cur.key, { n, t });
+function streak(gap = .5, key = cur.key) {
+  if (dry) return Math.random() * 24 | 0;
+  const t = X.ctx.currentTime, r = rows.get(key), n = r && t >= r.t && t - r.t < gap ? r.n + 1 : 0;
+  rows.set(key, { n, t });
   return n;
 }
 // seconds until this sound's own next beat, so that it stays even however uneven the frames are
 function beat(gap) {
+  if (dry) return 0;
   const t = X.ctx.currentTime, was = rows.get(cur.key + '|')?.t ?? -9, at = was + gap > t - gap * .6 && was + gap < t + gap ? Math.max(t, was + gap) : t;
   rows.set(cur.key + '|', { t: at });
   return at - t;
 }
 // the shot comes back from the houses, louder from far away
 function tail(v) {
+  if (dry) return;
   const g = X.ctx.createGain();
   g.gain.value = v * mul * (cur.own ? 1 : 1.5);
   cur.out.connect(g); g.connect(X.slap); cur.nodes.push(g);
@@ -263,6 +327,7 @@ function tail(v) {
 // a motor that runs as long as shots keep coming and winds down after the last. One for all shots, so it costs next to nothing.
 // f pitch, v, parts: [wave or 'noise', times f, loudness, q], lp, hold seconds until it lets go, down and up seconds. Others get one buzz a shot
 function whirr(o) {
+  if (dry) return;
   const c = X.ctx, t = c.currentTime, [w, k0, , q] = o.parts[0], f = o.f * cur.pitch;
   if (!cur.own) return w == 'noise' ? noise('bandpass', o.f * k0, o.f * k0 * .8, o.hold * .7, o.v, { q, a: .02 }) : tone(w, o.f * k0, o.f * k0 * .96, o.hold * .7, o.v, { lp: o.lp, a: .008 });
   const key = cur.key + '~', off = t + (o.hold || .15), down = o.down || .5, up = o.up || .08;
@@ -280,7 +345,7 @@ function whirr(o) {
         const b = c.createBiquadFilter();
         s.buffer = X.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; s.connect(b); b.connect(a); v.nodes.push(b); p = b.frequency;
       } else { s.type = w; s.connect(a); }
-      p.setValueAtTime(f * k * .5, t);
+      p.value = f * k * .5;
       s.start(t); v.src.push(s); v.cost++; X.sources++; m.f.push([p, k]);
     }
     v.key = key; v.prio = shot.prio * 1.5; X.voices.push(v); X.motors.set(key, m);
@@ -292,26 +357,58 @@ function whirr(o) {
   m.voice.end = off + down * 1.5 + .05;
 }
 
+// ---------- how it feels to hit with it. Painted: on the body, on the head, and the last one
+const FEEL = {
+  // small and quick: a slap on a drum
+  shot: {
+    hit(p) { p.noise('bandpass', 2300, 700, .05, 1, { q: .9, a: .0006 }); p.struck('skin', 165, 1, { d: .35 }); p.struck('flesh', 300, .6); },
+    head(p) { p.struck('tin', 640, 1, { d: 1.3 }); p.struck('log', 330, .7); p.noise('highpass', 3500, 2000, .02, .8, { a: .0005 }); },
+    ko(p) { p.blast(5000, .28, .9); p.drop(58, 1, .32); p.struck('tin', 410, .6, { d: 2, dl: .03 }); p.room('room', .3); },
+  },
+  // fists, clubs and everything you get thrown at you
+  blunt: {
+    hit(p) { p.struck('flesh', 105, 1.2, { d: 1.6 }); p.struck('log', 190, .8, { d: .7 }); p.noise('lowpass', 1500, 260, .06, 1, { a: .0008 }); },
+    head(p) { p.struck('log', 440, 1.2, { d: 1.5, hard: 2 }); p.struck('wood', 690, .6, { d: 1.5 }); p.struck('flesh', 130, .7); },      // bonk
+    ko(p) { p.struck('skin', 52, 1.2, { d: 1.2 }); p.struck('log', 130, 1); p.drop(44, .8, .4, { dirt: 5 }); p.noise('lowpass', 2600, 300, .12, .9); p.room('box', .4); },
+  },
+  // a bite into a melon, and steel that sings after it
+  blade: {
+    hit(p) { p.noise('highpass', 5200, 2600, .05, .8, { a: .001 }); p.noise('bandpass', 1300, 420, .08, 1, { dl: .012, q: 1.2, grain: 3000 }); p.struck('steel', 1450, .4, { d: .3 }); p.struck('flesh', 170, .8); },
+    head(p) { p.struck('steel', 1180, 1, { d: .6, hard: 2 }); p.struck('china', 900, .6); p.noise('highpass', 6000, 3600, .04, .7); },
+    ko(p) { p.air(3200, .16, .8, { at: .7, edge: .6 }); p.struck('steel', 820, .9, { dl: .1, d: 1, hard: 2 }); p.drop(62, .9, .28, { dl: .1 }); p.noise('bandpass', 1500, 400, .12, .9, { dl: .1, grain: 4000 }); },
+  },
+  // splat
+  wet: {
+    hit(p) { p.noise('lowpass', 1900, 300, .1, 1, { q: 5 }); p.tone('sine', 420, 150, .06, .7); p.struck('flesh', 190, .7); },
+    head(p) { p.tone('sine', 300, 1150, .07, 1, { stay: .3 }); p.noise('lowpass', 2600, 500, .14, .8, { q: 7, dl: .03 }); p.struck('log', 380, .6); },
+    ko(p) { p.noise('lowpass', 3600, 240, .4, 1, { q: 3 }); p.drop(70, .8, .25); for (let i = 0; i < 6; i++) p.tone('sine', p.rr(300, 700), p.rr(800, 1500), .05, .35, { dl: p.rr(.08, .4) }); },
+  },
+  // sparks jump over
+  zap: {
+    hit(p) { p.tone('sawtooth', 900, 180, .07, .7, { fm: [2.7, 1.5] }); p.noise('highpass', 4200, 2800, .05, .8, { grain: 2500 }); p.struck('skin', 150, .7, { d: .3 }); },
+    head(p) { p.tone('square', 1900, 420, .14, .6, { fm: [1.41, 1.2, 0] }); p.struck('glass', 1250, .9, { d: .5 }); p.struck('log', 360, .6); },
+    ko(p) { p.tone('sawtooth', 1500, 46, .45, .7, { fm: [3.1, 1.3, .2], sw: .3 }); p.noise('highpass', 5200, 1800, .3, .7, { grain: 1200 }); p.drop(50, .9, .3); },
+  },
+  // something big arrived
+  heavy: {
+    hit(p) { p.drop(68, 1, .16, { dirt: 5 }); p.struck('stone', 420, .9); p.noise('lowpass', 2400, 300, .09, 1, { a: .0006 }); },
+    head(p) { p.struck('bell', 300, 1, { d: .45 }); p.struck('log', 260, .8); p.drop(80, .7, .14); },                                       // gong
+    ko(p) { p.blast(4200, .5, 1, { dirt: 4 }); p.drop(37, 1, .55, { dirt: 6 }); p.drops('stone', 520, 7, .5, { dl: .16, gap: .07 }); p.room('hall', .25); },
+  },
+};
+const GROUP = { Shotguns: 'heavy', Launchers: 'heavy', 'Throw and punch': 'blunt', Sprayers: 'wet' };
+const feelOf = w => SHOTS[w]?.limits?.feel || GROUP[WEAPONS[w]?.g] || 'shot';
+
 // ---------- recipes
 let hitN = 0, hitT = -9, popN = 0, popT = -9, pickN = 0, pickT = -9;
 const S = {
   // explosions
   boom() {
-    noise('highpass', 2400, 500, .07, .6);
-    tone('sine', 118, 26, .95, 1.25);
-    tone('triangle', 75, 28, .5, .6);
-    noise('lowpass', 2600, 70, 1.1, 1.05, { rv: .7 });
-    const n = X.sources > 70 ? 2 : 5;
-    for (let i = 0; i < n; i++) noise('bandpass', rr(600, 2200), rr(200, 500), rr(.03, .08), rr(.1, .3), { dl: rr(.12, .8), q: 2 });
+    take('boom', 1.3, p => { p.crack(.7, 2400); p.blast(5200, .75, 1.1, { dirt: 5 }); p.drop(36, 1.2, .7, { dirt: 6, curve: 1.2 }); p.struck('log', 78, .8, { d: 1.5 }); p.drops('stone', 620, 9, .5, { dl: .2, gap: .12 }); p.room('hall', .3); }, 1.25, { takes: 4, wild: .06, rv: .25 });
     dip(.12, .9);
   },
   bigboom() {
-    noise('highpass', 2000, 400, .1, .7);
-    tone('sine', 92, 25, 2.4, 1.4);
-    tone('triangle', 60, 26, 1.6, .8);
-    noise('lowpass', 2400, 60, 2.8, 1.2, { rv: .9 });
-    noise('lowpass', 500, 90, 2.4, .8, { dl: .35, a: .3 });
-    for (let i = 0; i < 9; i++) noise('bandpass', rr(300, 1800), rr(150, 400), rr(.05, .12), rr(.12, .3), { dl: rr(.3, 2.2), q: 2 });
+    take('bigboom', 2.3, p => { p.crack(.8, 2000); p.blast(4200, 1.8, 1, { dirt: 6 }); p.drop(28, 1, 1.9, { dirt: 7, curve: 1.2 }); p.blast(900, 1.8, .8, { dl: .4 }); p.drops('stone', 380, 10, .6, { dl: .3, gap: .25 }); p.room('hall', .4); }, 1.2, { takes: 1, rv: .5 });
     dip(.05, 2.4);
   },
   mine() {
@@ -319,31 +416,32 @@ const S = {
     tone('sine', 200, 90, .08, .4);
   },
   // hits and splats
-  hit() {
-    hitN = now - hitT < .5 ? hitN + 1 : 0;
-    hitT = now;
-    const f = 1050 * semi(Math.min(hitN, 12));
-    noise('bandpass', 1900, 500, .06, .6, { q: 1, a: .0008 });
-    tone('triangle', 340, 120, .07, .45);
-    tone('square', f, f, .03, .08, { lp: 3200 });
+  // feel: what kind of weapon it was, see FEEL. A little wooden note climbs with every hit in a row
+  hit(feel = 'shot') {
+    if (!dry) { hitN = now - hitT < .5 ? hitN + 1 : 0; hitT = now; }
+    take('hit ' + feel, .5, FEEL[feel].hit, 1, { takes: 4, wild: .05 });
+    struck('wood', 1050 * semi(Math.min(hitN, 12)), .2, { takes: 1, wild: 0 });
   },
-  head() {
+  // the two notes on top are always the same, so everybody learns what a head shot is
+  head(feel = 'shot') {
     hush(.6, .16);
-    [1760, 2349, 3520].forEach((f, i) => tone('sine', f, f, .5 - .1 * i, .18 / (i + 1), { rv: .4 }));
-    noise('highpass', 4200, 2600, .03, .3);
-    tone('sine', 300, 110, .08, .4);
+    take('head ' + feel, .7, FEEL[feel].head, .45, { rv: .2 });
+    take('ding', 1, p => { p.struck('bell', 1760, 1, { d: .5 }); p.struck('bell', 2349, .8, { dl: .045, d: .5 }); }, .32, { takes: 1, wild: 0, rv: .3 });
+  },
+  // I knocked somebody out
+  ko(feel = 'shot') {
+    hush(.45, .3); dip(.3, .35);
+    take('ko ' + feel, 1, FEEL[feel].ko, 1, { rv: .2 });
   },
   swell() {
     tone('sine', 190, 980, .11, .5);
     tone('square', 190, 980, .11, .1, { lp: 1800 });
   },
   pop() {
-    popN = now - popT < 1.7 ? popN + 1 : 0;
+    if (!dry) popN = now - popT < 1.7 ? popN + 1 : 0;
     const g = popN ? 1.12 : 1, b = 523 * semi(Math.min(popN, 7) * 2);
     popT = now;
-    noise('highpass', 1800, 700, .05, .75);
-    noise('bandpass', 1300, 240, .22, .7, { rv: .35 });
-    tone('sine', 260 * g, 42, .3, 1);
+    take('pop', .5, p => { p.crack(1, 1800); p.noise('lowpass', 3600, 300, .24, 1.6, { q: 3 }); p.struck('rubber', 90, 1, { d: 1.5 }); p.drop(50, 1, .24); p.drops('flesh', 420, 4, .5, { dl: .08, gap: .06 }); }, .7, { rate: g, rv: .2 });
     tone('triangle', 620 * g, 1500 * g, .08, .3, { dl: .03 });
     notes('triangle', b, [0, 4, 7, 12], .045, .14, .16, { dl: .07, rv: .3 });
     dip(.3, .35);
@@ -428,11 +526,8 @@ const S = {
     tone('sine', 190, 430, .1, .4);
     noise('bandpass', 700, 1500, .07, .14, { q: 1 });
   },
-  land() {
-    noise('lowpass', 700, 180, .1, .6);
-    tone('sine', 130, 52, .1, .6);
-  },
-  step() { noise('lowpass', rr(700, 1000), 220, .05, .3); tone('sine', rr(110, 140), 60, .05, .25); },
+  land() { take('land', .25, p => { p.noise('lowpass', 800, 180, .1, .8); p.struck('flesh', 75, 1, { d: 2 }); p.noise('bandpass', 1800, 900, .07, .4, { grain: 2500 }); }, .75, { takes: 4, wild: .08 }); },
+  step() { take('step', .15, p => { p.struck('flesh', 105, 1, { d: 1.2 }); p.noise('bandpass', 1300, 600, .05, .7, { grain: 3000, a: .006 }); }, .2, { takes: 6, wild: .12 }); },
   jet() {
     noise('lowpass', 1100, 850, .17, .3, { a: .05 });
     tone('sawtooth', 72, 78, .16, .12, { a: .05, lp: 420 });
@@ -452,6 +547,21 @@ const S = {
     noise('bandpass', 900, 2200, .22, .3, { dl: .05, q: 1.5 });
     for (let i = 0; i < 3; i++) tone('sine', rr(350, 600), rr(800, 1200), .06, .18, { dl: rr(.08, .3) });
   },
+  // head under: everything goes dull, and bubbles run up
+  dive() {
+    noise('lowpass', 1300, 140, .5, .7, { a: .02 });
+    tone('sine', 170, 60, .3, .4);
+    for (let i = 0; i < 7; i++) { const f = rr(240, 520); tone('sine', f, f * 1.9, .06, .2, { dl: .12 + i * .06 + rr(0, .04) }); }
+  },
+  // vinyl: a skin that gives way and springs back, and a little air through the seam
+  boing() {
+    tone('sine', 105, 290, .24, .6, { a: .012 });
+    tone('triangle', 215, 560, .17, .2, { dl: .015, lp: 1800 });
+    noise('bandpass', 900, 420, .07, .5, { q: 1.2 });
+    noise('highpass', 4200, 6500, .2, .1, { a: .03, dl: .05 });
+  },
+  // the water on the slide, in short pieces that overlap
+  chute() { noise('bandpass', 900, 1500, .26, .32, { a: .07, q: .8 }); noise('highpass', 3200, 4400, .2, .1, { a: .06 }); },
   ice() {
     [1320, 1760, 2217].forEach((f, i) => tone('triangle', f * rr(.98, 1.02), f, .25, .12, { dl: i * .03, rv: .5 }));
     noise('highpass', 3600, 2200, .12, .28);
@@ -472,11 +582,7 @@ const S = {
     notes('triangle', 587, [0, -5, -12], .075, .14, .26, { rv: .25 });
     noise('bandpass', 1800, 320, .26, .2, { q: 1.3 });
   },
-  clank() {
-    tone('triangle', rr(880, 960), 700, .16, .3, { rv: .3 });
-    tone('sine', rr(1760, 1900), 1500, .1, .16);
-    noise('bandpass', 2600, 1200, .04, .35, { q: 2 });
-  },
+  clank() { take('clank', .5, p => { p.struck('steel', 620, 1, { d: .4 }); p.struck('tin', 380, .7); }, .25, { wild: .08, rv: .3 }); },
   crack() {
     noise('highpass', 4200, 1800, .3, .5);
     for (let i = 0; i < 6; i++) tone('triangle', rr(1500, 3200), rr(1100, 1500), .09, .16, { dl: rr(0, .24), rv: .4 });
@@ -489,19 +595,11 @@ const S = {
       tone('sawtooth', f, f * .97, .28, .18, { lp: 1900, dl: .2, rv: .3 });
     });
   },
-  reload() {
-    noise('bandpass', 1700, 900, .05, .45, { q: 2 });
-    noise('bandpass', 2500, 1500, .05, .45, { q: 2, dl: .16 });
-    tone('triangle', 260, 130, .05, .25, { dl: .16 });
-  },
+  reload() { take('reload', .5, p => { p.part('magout', .8); p.part('mag', 1.1, { dl: .2 }); }, .15); },
   // the new clip is in
-  loaded() {
-    noise('bandpass', 1900, 1200, .03, .5, { q: 2.5 });
-    noise('bandpass', 2700, 1900, .035, .6, { q: 2.5, dl: .075 });
-    thump(120, .5, .06, { dl: .075 });
-  },
-  empty() { noise('bandpass', 2100, 1700, .025, .35, { q: 4 }); tone('triangle', 420, 300, .03, .2); },
-  swap() { tone('square', 420, 640, .05, .08, { lp: 2200 }); noise('bandpass', 2000, 1400, .04, .28, { q: 3 }); },
+  loaded() { take('loaded', .3, p => { p.part('slide', 1); p.drop(95, .4, .07, { dl: .07, from: 2 }); }, .45); },
+  empty() { take('empty', .1, p => { p.part('click', 1); p.struck('plastic', 420, .6); }, .13); },
+  swap() { take('swap', .25, p => { p.air(1400, .11, .5, { at: .4 }); p.part('clack', .7, { dl: .07, size: .8 }); }, .05); },
 };
 S.splat = S.pop; S.golden = S.crown; S.select = S.swap; S.step2 = S.step;
 
@@ -545,12 +643,12 @@ const UI = {
 
 // shortest gap between two of the same sound, most at once. Player's own sounds are counted apart from everyone else's
 const LIM = {
-  jet: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
+  jet: [.11, 3], slide: [.12, 2], chute: [.12, 2], boing: [.07, 4], splash: [.06, 4], dive: [.3, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
   boom: [.07, 5], bigboom: [.5, 1], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], siren: [.9, 1],
-  win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
+  win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], ko: [.08, 2], honk: [.3, 2],
 };
 const PRIO = {
-  bigboom: 5, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
+  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
   tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6,
 };
 const LOUD = {
@@ -560,41 +658,43 @@ const LOUD = {
 // distance where it is half as loud
 const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, honk: 20, step: 7, tap: 8, jet: 9 };
 // ---------- what a weapon skin adds on top of the gun's own sound: sound(SYNTH, q, n) in js/skins.
-// q: a quick gun, so keep it short and light. n counts the shots, for a tune
-let skinN = 0;
-const pick5 = [0, 4, 7, 11, 14], SYNTH = { tone, noise, notes, semi, pick5, rr };
-// quick guns get the extra on every second shot, or it would only be a buzz
+// q: a quick gun, so keep it short and light. n counts the times it is heard from 0, for a tune, a pause starts it again.
+// loud: how much of it, [slow guns, quick guns]. hit(SYNTH) is a very short one on top of my own hits
+let lastW;
+const pick5 = [0, 4, 7, 11, 14], PAINTED = { take, struck, pluck, say, air, drop, blast, spring, drops, part }, SYNTH = { tone, noise, notes, semi, pick5, rr, bell, ticks, ...PAINTED };
+// quick guns get the short extra, the quickest only on every second shot, or it would only be a buzz
 const QUICK = { minigun: 2, flame: 2 };
-// loud guns need more of it to be heard, quiet ones less (limits.extra). `loud` of a skin is how much that one needs
-const EXTRA = {};
 // All weapons: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
-// limits: lim, prio, loud, reach, extra, each as in the tables above
-const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak, beat };
-const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES };  // SHOTS: everything that goes through the channels for guns
+// limits: lim, prio, loud, reach, each as in the tables above
+const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak, beat, ...PAINTED };
+const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR };  // SHOTS: everything that goes through the channels for guns
 for (const k in SHOTS) {
   const D = SHOTS[k], L = D.limits || {};
   S[k] = () => D.sound(TOOLS);
   for (const n in D.sounds) S[k + '_' + n] = () => D.sounds[n](TOOLS);
   REACH[k + '_boom'] = 26;
   LIM[k] = L.lim || [D.cd ? Math.min(.05, D.cd * .7) : .05, 4];
-  for (const [n, t] of [['prio', PRIO], ['loud', LOUD], ['reach', REACH], ['extra', EXTRA]]) if (L[n]) t[k] = L[n];
+  for (const [n, t] of [['prio', PRIO], ['loud', LOUD], ['reach', REACH]]) if (L[n]) t[k] = L[n];
   REACH[k] ||= 16;
   PRIO[k] ||= 1 / (LOUD[k] || 1);                     // a quiet recipe is not a less important gun
-  if (ARMS[k] && D.cd < .1) QUICK[k] = 2;
+  if (ARMS[k] && D.cd < .24) QUICK[k] = D.cd > .1 ? 1 : 2;
 }
 // reloading, hitting and blowing up in this weapon's own way, where it has one
 const ofGun = (name, w) => {
-  const more = S[w + '_' + name];
-  return !more ? S[name] : name == 'reload' ? more : () => { S[name](); more(); };
+  const more = S[w + '_' + name], base = name == 'hit' || name == 'head' || name == 'ko' ? () => S[name](feelOf(w)) : S[name];
+  return !more ? base : name == 'reload' ? more : () => { base(); more(); };
 };
 const dressed = (base, name, skin) => {
   const D = ALL[skin], more = D?.sound, q = QUICK[name];
+  if (name == 'hit' && D?.hit) return () => { base(); mul = .45; try { D.hit(SYNTH); } finally { mul = 1; } };
   if (!more || !WEAPONS[name] || WEAPONS[name].power) return base;
   return () => {
     try {
-      mul = q ? .5 : .7; base();
-      mul = (EXTRA[name] || .5) * (D.loud || 1); skinN++;
-      if (!q || skinN % q == 0) more(SYNTH, !!q, skinN);
+      mul = q ? .22 : .45; base();
+      const n = streak(2, cur.key + '$');
+      mul = .4 * D.loud[q ? 1 : 0] / (LOUD[name] || 1);                 // as loud on every gun
+      if (!q) mul *= Math.min(1, (2 * (SHOTS[name].cd || .5)) ** .5);   // and when the long ones overlap
+      if (!q || n % q == 0) more(SYNTH, !!q, n / (q || 1));
     } finally { mul = 1; }
   };
 };
@@ -638,6 +738,7 @@ const rnd = n => { const x = Math.sin(n * 127.1 + tune * 31.7) * 43758.5453; ret
 function bar(s, t) {
   const o = { at: t, to: X.music }, b = s % 16, m = (s >> 4) % 32, part = m >> 3, menu = G.mode == 'menu';
   const root = 41.2 * semi((part == 2 ? ROOT2 : ROOT)[m % 8]);
+  if (G.mode == 'horror' && G.phase == 'play') return horrorBar(s, o, tone, noise, fear());
   const play = (type, f, d, v, x) => tone(type, f, f, d, v, x ? { ...o, ...x } : o);
   if (menu) {
     // hype before the fight: a stomping beat, a bouncing bass and a hook. In a lobby it never lets go
@@ -677,7 +778,7 @@ function bar(s, t) {
 function music() {
   const c = X.ctx, t = c.currentTime;
   const left = G.endsAt - G.time, rush = G.mode == 'match' && G.phase == 'play' && left < 30;
-  const bpm = G.mode == 'menu' ? 132 : rush ? 156 : 138, S16 = 60 / bpm / 4;
+  const bpm = G.mode == 'menu' ? 132 : G.mode == 'horror' && G.phase == 'play' ? 72 : rush ? 156 : 138, S16 = 60 / bpm / 4;
   spb = 60 / bpm;
   if (rush) heat = Math.max(heat, .75);
   if (next < t - .1) next = t + .04;                 // came back from a pause
@@ -708,7 +809,9 @@ const audio = {
   // o: {p: where, vol, pitch, skin: of the gun that fired, w: gun behind a hit or a reload, own: it came from me so no distance}
   play(name, o = {}) {
     if (!S[name] || !ready()) return;
-    const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, o.skin), gun = !!SHOTS[name], hum = name.startsWith('ride_');
+    if (name == 'hit') lastW = o.w; else if (name == 'head') o.w ||= lastW;     // comes right after the hit it belongs to
+    const skin = name == 'hit' && o.own && o.w ? skinOf(G.players.get(G.me)?.look, o.w) : o.skin;
+    const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, skin), gun = !!SHOTS[name], hum = name.startsWith('ride_');
     let vol = clamp(o.vol ?? 1, 0, 1.5) * (LOUD[name] || 1), pan = clamp(o.pan || 0, -.8, .8), cutoff = 20000;
     if (o.p && !o.own) {
       const w = place(o.p, name);
@@ -793,7 +896,10 @@ export function init() {
     else if (unlocked) X.ctx.resume().catch(() => {});
   });
   const warmer = v => { audio.intensity = Math.min(1, audio.intensity + v); };
-  G.on('die', d => warmer(d.by === G.me ? .2 : d.id === G.me ? 0 : .04));
+  G.on('die', d => {
+    warmer(d.by === G.me ? .2 : d.id === G.me ? 0 : .04);
+    if (d.by === G.me && d.id !== G.me) audio.play('ko', { own: 1, w: d.w });
+  });
   G.on('hurt', d => { if (d.by === G.me || d.id === G.me) warmer(.012); });
   G.on('chaosgo', () => warmer(.35));
 }
@@ -805,6 +911,7 @@ export function update() {
   heat += (audio.intensity - heat) * Math.min(1, raw * 1.5);
   if (ready()) {
     sweep();
+    warm();
     music();
     audio.beat = (((step / 4 - (next - X.ctx.currentTime) / spb) % 1) + 1) % 1;
   } else audio.beat = (performance.now() / 1000 / (60 / 138)) % 1;

@@ -1,6 +1,7 @@
 // A coarse map of places to stand, built once per arena from the world's own floor samples.
 // Links are walked, dropped down, jumped up with the jetpack, or leapt from roof to roof.
 import { G, V } from '../core.js';
+import { FLOAT, WADE, surface } from '../world/water.js';
 
 const GAP = 3, MAX = 4000;
 export const WALK = 0, DROP = 1, UP = 2, LEAP = 3;
@@ -10,23 +11,25 @@ export function makeNav(W) {
   const nx = Math.floor((W.bounds.x - 1) / GAP), nz = Math.floor((W.bounds.z - 1) / GAP), wide = nx * 2 + 1, deep = nz * 2 + 1;
   // with less gravity they get up higher
   const REACH_UP = Math.min(16, 11 / Math.sqrt(G.air)), wet = !!W.map?.hazard, nodes = [], cols = Array.from({ length: wide * deep }, () => []);
+  // in deep water they swim at the surface, the sand below is no place to stand
+  const swim = surface() - FLOAT, shore = surface() - WADE, sea = surface() > 0, floor = (x, z, y) => { const g = W.ground(x, z, y); return sea && g < shore && y > swim - .1 ? swim : g; };
   const free = (x, y, z) => W.free(q.set(x, y + .02, z));
   const col = (i, k) => (i < 0 || k < 0 || i >= wide || k >= deep ? null : cols[i + k * wide]);
 
   for (let k = 0; k < deep; k++) for (let i = 0; i < wide; i++) {
     const x0 = (i - nx) * GAP, z0 = (k - nz) * GAP;
     for (let top = 60, n = 0; n < 40 && nodes.length < MAX; n++) {
-      const y0 = W.ground(x0, z0, top);
+      const y0 = floor(x0, z0, top);
       // the middle first, then a step to each side
       for (const [dx, dz] of [[0, 0], [.9, 0], [-.9, 0], [0, .9], [0, -.9]]) {
-        const x = x0 + dx, z = z0 + dz, y = W.ground(x, z, y0 + .6);
+        const x = x0 + dx, z = z0 + dz, y = floor(x, z, y0 + .6);
         if (Math.abs(y - y0) > 1 || W.hazard?.(x, y, z) || !free(x, y, z)) continue;
-        const a = { i: nodes.length, x, y, z, c: i, k, to: [], kind: [], cost: [] };
+        const a = { i: nodes.length, x, y, z, c: i, k, wet: sea && y == swim, to: [], kind: [], cost: [] };
         nodes.push(a);
         cols[i + k * wide].push(a);
         break;
       }
-      if (y0 <= 0) break;
+      if (y0 <= 0 || sea && y0 == swim) break;
       top = y0 - 1;
     }
   }
@@ -36,7 +39,7 @@ export function makeNav(W) {
     const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / .6);
     let y = a.y;
     for (let i = 1; i <= n; i++) {
-      const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n, g = W.ground(x, z, y + 1);
+      const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n, g = floor(x, z, y + 1);
       if (y - g > 1.1 || W.hazard?.(x, g, z) || !free(x, g, z)) return false;
       y = g;
     }

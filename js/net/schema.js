@@ -29,7 +29,7 @@ const shape=s=>{const keys=Object.entries(s);return x=>{
  return out}};
 const text=(re,max)=>x=>typeof x==='string'&&x.length<=max&&re.test(x)?x:undefined;
 
-export const WKEYS=Object.keys(WEAPONS),MOVES=['ground','air','slide','climb','jet','slam','ride'],STATUS=['ice','bubble','dance','shrink','burn'];
+export const WKEYS=Object.keys(WEAPONS),MOVES=['ground','air','slide','climb','jet','slam','ride','swim'],STATUS=['ice','bubble','dance','shrink','burn'];
 export const id=text(/^[A-Za-z0-9]{1,24}$/,24);
 const weapon=x=>typeof x==='string'&&own(WEAPONS,x)?x:undefined;
 const key=x=>typeof x==='string'&&/^([a-z][a-z0-9_]{0,15})?$/i.test(x)&&!(x in Object.prototype)?x:undefined;                       // short made up names such as a chaos event or a cause of death
@@ -68,13 +68,23 @@ export const EVENTS={
  rematch:shape({s:opt(seed)}),
  duelround:shape({n:int(1,40),seed,at:time}),
  duelend:shape({n:int(1,40),win:nul(id),why:one(['splat','time','draw','coin','left'])}),
+ // Horror, see js/horror.js
+ hround:shape({n:int(1,12),of:int(1,12),seed,m:id,at:time,ids:list(id,8)}),
+ hswing:shape({id,to:id}),
+ hhit:shape({id,left:int(0,2),p:pos,d:dir}),
+ hend:shape({n:int(1,12),win:one(['monster','runners','left'])}),
+ hitem:shape({n:int(1,12),i:int(0,15),id}),
+ hdo:shape({k:one(['blind','slip','boo','mark']),id,by:opt(id)}),
+ huse:shape({id,k:one(['bat','peel','lunge','boo','smash']),p:pos,d:opt(dir),s:opt(seed)}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
-export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend']);
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo']);
 // what only exists in one kind of room
 export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
+// Horror has its own, and a few that are good everywhere
+export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse']),HORROR_TOO=new Set(['shot','score','over','rebuild','emote','slap','slam','brk','rematch']);
 // which field names the player that the sender must own
-export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by'};
+export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
@@ -84,8 +94,8 @@ const mapId=one(MAPS);
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId}),
- lobby:shape({bots:bool,map:one(['',...MAPS])}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId,game:opt(one(['horror']))}),
+ lobby:shape({bots:bool,map:one(['',...MAPS]),game:opt(one(['horror']))}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

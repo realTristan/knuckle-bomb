@@ -33,18 +33,16 @@ export default {
       grow(b.pop, full * (1 + .16 * bump(m.act, 0, .12)), 0, .86, -.2);
       b.pop.position.y += .12 * bump(m.act, 0, .14) + (m.k >= 0 ? .1 * abs(sin(m.k * 40)) * bump(m.k, .3, .9) : 0);
     },
-    // pop corn, no two kernels alike
-    sound({ tone, noise, thump, rr }) {
-      const f = rr(.78, 1.3);
-      tone('sine', 360 * f, 1250 * f, .05, .95, { a: .001 }); noise('bandpass', 1900 * f, 1500, .025, 1, { q: 4, a: .0006 }); thump(82, .85, .07);
-      tone('triangle', 2450 * rr(.9, 1.1), 2300, .05, .12, { dl: .03, own: 1 });
+    // pop corn: a kernel bursts, the lid of the pot answers, no two alike
+    sound({ take }) {
+      take('rifle', .16, p => { const f = p.rr(.75, 1.35); p.tone('sine', 330 * f, 1350 * f, .04, 1, { a: .0008, sw: .03 }); p.noise('bandpass', 1500 * f, 2600, .03, 1, { q: 1.4, a: .0005 }); p.struck('tin', 560 * f, .5, { d: .5 }); p.drop(92, .6, .06, { from: 2 }); }, 1, { takes: 6, wild: .08 });
     },
     sounds: {
-      // shaken in the tin
-      reload({ noise, bell, rr }) { for (let i = 0; i < 7; i++) noise('bandpass', rr(3000, 4600), 2600, .05, .5, { q: 1.5, a: .012, dl: i * .09 }); for (const t of [.1, .36, .6]) bell(430, [1, 1.9], .05, .4, { dl: t }); },
-      hit({ tone }) { tone('sine', 420, 1100, .04, .4); },
+      // shaken in the tin, a few go off early
+      reload({ take }) { take('rifle_reload', .9, p => { for (let i = 0; i < 6; i++) p.noise('bandpass', 2600, 1900, .08, .9, { q: .9, a: .025, dl: i * .1, grain: 1600 }); for (const t of [.12, .31, .5]) p.struck('tin', 430, .7, { dl: t }); for (const t of [.2, .44, .62, .66]) p.tone('sine', p.rr(380, 600), 1500, .035, .9, { dl: t, sw: .03 }); }, .12); },
+      hit({ take }) { take('rifle_hit', .1, p => { p.tone('sine', 420, 1300, .04, 1); p.noise('bandpass', 2400, 1800, .03, .5, { grain: 5000 }); }, .25); },
     },
-    limits: { lim: [.06, 5], loud: .75, extra: 1 },
+    limits: { lim: [.06, 5], loud: .58, extra: 1.4 },
     duel: 0, bot: { long: 1 }, puff: { c: '#fff3c4', d: '#ffce2e', v: 26, n: 2, s: .16, g: 14, heat: 0, life: .4, wide: 2 },
   },
 
@@ -68,15 +66,16 @@ export default {
       });
     },
     // tick tack tock on a wood block, each higher than the last
-    sound({ noise, bell, thump, streak }) {
-      const f = [1, 1.19, 1.5][streak(.16) % 3];
-      bell(880 * f, [1, 1.52, 2.74], .06, .85); noise('bandpass', 5200, 1900, .05, .8, { q: 2.5, a: .0006 }); thump(97, 1.4, .06);
+    sound({ take, streak }) {
+      const i = streak(.16) % 3;
+      take('burst' + i, .2, p => { const f = [1, 1.19, 1.5][i]; p.struck('wood', 800 * f, 1, { d: 1.6, hard: 2 }); p.struck('log', 400 * f, .5, { d: .6 }); p.noise('bandpass', 5200, 1900, .035, .5, { q: 1.5, a: .0006 }); p.drop(90, .5, .05, { from: 1 }); p.room('box', .25); });
     },
     sounds: {
-      reload({ noise, bell }) { noise('highpass', 2600, 5200, .16, .5, { a: .06 }); for (const [i, t] of [.3, .4, .5].entries()) bell(700 * (1 + i * .2), [1, 1.52], .05, .6, { dl: t }); },
-      hit({ bell }) { bell(1320, [1, 1.52], .04, .35); },
+      // sharpened, then three go into the rack
+      reload({ take }) { take('burst_reload', .8, p => { for (const t of [0, .11]) p.noise('bandpass', 2600, 3800, .1, .8, { dl: t, a: .03, q: 1, grain: 2600 }); [.3, .41, .52].forEach((t, i) => p.struck('wood', 640 * (1 + i * .2), 1, { dl: t, d: 1.4 })); p.part('click', .6, { dl: .6 }); }, .088); },
+      hit({ take }) { take('burst_hit', .1, p => p.struck('wood', 1320, 1, { hard: 2 }), .13); },
     },
-    limits: { lim: [.045, 5], loud: .45, extra: 1.3 },
+    limits: { lim: [.045, 5], loud: .36, extra: 1.6 },
     duel: 0, bot: { long: 1 }, puff: { c: '#ffe27a', d: '#35294f', v: 34, n: 1, s: .15, life: .25, cd: .11 },
   },
 
@@ -101,17 +100,16 @@ export default {
       b.jaw.position.z += b.slide.position.z;
     },
     // QUACK
-    sound({ noise, tone, throat, crack, thump, rr }) {
-      const f = rr(.92, 1.1);
-      throat(330 * f, 1.5, .62, .17, 2.4); tone('sawtooth', 470 * f, 270 * f, .13, .3, { dl: .02, lp: 1900, vib: [52, 60] });
-      crack(.5, 2200); thump(86, 1.7, .09); noise('bandpass', 1150, 800, .05, .6, { q: 3 });
+    sound({ take }) {
+      take('pistol', .32, p => { const f = p.rr(.92, 1.1); p.crack(.5, 2200); p.say('nean', [290 * f, 430 * f, 360 * f, 215 * f], .2, 1.2, { rough: .55, breath: .12, size: 1.1 }); p.struck('plastic', 520, .6); p.drop(84, .6, .08); p.room('box', .3); }, 1, { takes: 5 });
     },
     sounds: {
       // squeezed twice, then a small quack
-      reload({ tone, throat, noise }) { tone('sine', 900, 1500, .07, .3, { vib: [40, 90] }); tone('sine', 1500, 1000, .08, .3, { dl: .12, vib: [40, 90] }); noise('bandpass', 1500, 900, .04, .6, { dl: .3, q: 2 }); tone('sawtooth', 560, 380, .1, .35, { dl: .36, lp: 1900, vib: [52, 60] }); },
-      hit({ tone }) { tone('sawtooth', 620, 420, .05, .25, { lp: 2200 }); },
+      reload({ take }) { take('pistol_reload', .8, p => { p.tone('sine', 900, 1700, .09, .6, { vib: [40, 90], stay: .3 }); p.tone('sine', 1700, 950, .1, .6, { dl: .13, vib: [40, 90], stay: .3 }); p.part('slide', .9, { dl: .28, size: .7 }); p.say('nen', [520, 600, 420], .11, .9, { dl: .44, rough: .5, size: 1.4 }); }, .067); },
+      hit({ take }) { take('pistol_hit', .12, p => p.say('ne', [620, 420], .07, 1, { rough: .5, size: 1.3 }), .094); },
+      ko({ take }) { take('pistol_ko', .5, p => p.say('neaen', [460, 380, 300, 150], .38, 1, { rough: .6, breath: .2 }), .14, { dl: .06 }); },
     },
-    limits: { loud: .5, extra: 2.5 },
+    limits: { loud: .31, extra: 3.8 },
     duel: 1, puff: { c: '#ffe98a', d: '#ffb90a', v: 20, n: 3, s: .18, life: .35 },
   },
 
@@ -130,16 +128,16 @@ export default {
     hold: { p: [-.36, .98, .5], s: .62, k: .8 },
     move(b, m) { b.cap.position.z = .09 * bump(m.act, -.02, .1) - .05 * bump(m.act, .08, .2); hinge(b.cap, 'z', 1.1 * ramp(m.act, 0, .12), 0, .1); b.cap.position.z += .09 * bump(m.act, -.02, .1); },
     // shaken left and right: fine bright salt, then coarse pepper
-    sound({ noise, bell, thump, streak }) {
-      const p = streak(.6) % 2;
-      noise(p ? 'bandpass' : 'highpass', p ? 4300 : 6800, p ? 3400 : 5600, .045, 1.1, { a: .004, q: 1.2 }); noise(p ? 'bandpass' : 'highpass', p ? 3900 : 6400, p ? 3000 : 5200, .06, .7, { dl: .05, a: .01, q: 1.2 });
-      bell(p ? 2050 : 2750, [1, 1.58], .06, .5); thump(122, 1.3, .05);
+    sound({ take, streak }) {
+      const i = streak(.6) % 2;
+      take('duals' + i, .15, p => { p.noise(i ? 'bandpass' : 'highpass', i ? 3100 : 7200, i ? 2300 : 6200, .05, 1.2, { a: .006, grain: i ? 2600 : 0 }); p.noise(i ? 'bandpass' : 'highpass', i ? 2700 : 6600, i ? 2000 : 5600, .05, .8, { dl: .055, a: .012, grain: i ? 2000 : 0 }); p.struck('china', i ? 1250 : 1900, .9, { d: .9 }); p.drop(125, .3, .04, { from: 1 }); }, 1, { takes: 4, wild: .05 });
     },
     sounds: {
-      reload({ noise, bell }) { for (let i = 0; i < 9; i++) noise('highpass', i % 2 ? 4200 : 6200, 5000, .045, .6, { a: .012, dl: i * .075 }); bell(2400, [1, 1.58], .08, .4, { dl: .72 }); },
-      hit({ noise }) { noise('highpass', 6000, 5000, .05, .4); },
+      // the caps come off, filled up, and a tap on the table each
+      reload({ take }) { take('duals_reload', 1, p => { p.struck('china', 1500, .7); p.struck('china', 1900, .7, { dl: .07 }); p.noise('highpass', 5200, 6600, .4, .7, { dl: .15, a: .08, stay: .4, grain: 7000 }); for (const [t, f] of [[.6, 1200], [.7, 1600]]) { p.struck('china', f, 1, { dl: t }); p.struck('wood', 300, .8, { dl: t }); } }, .11); },
+      hit({ take }) { take('duals_hit', .1, p => p.noise('highpass', 5600, 4800, .07, 1, { grain: 4000 }), .68); },
     },
-    limits: { lim: [.07, 5], loud: .5, extra: 1.5 },
+    limits: { lim: [.07, 5], loud: .34, extra: 2.3 },
     duel: 1, puff: { c: '#ffffff', d: '#6b5a90', v: 24, n: 4, s: .09, g: 8, life: .4, wide: 3 },
   },
 
@@ -185,17 +183,17 @@ export default {
       grow(b.fuse, m.k >= 0 ? ramp(m.k, .85, 1) : ramp(m.act, .15, .4) * (1 + .12 * sin(m.t * 31)), 0, .5, -.3);
     },
     // a whole ship in one hand: the gun, its iron and the bay
-    sound({ noise, crack, thump, bell, tail, dip }) {
-      crack(.7, 1500); thump(47, 1.5, .55, { stay: .15 }); noise('lowpass', 900, 80, .5, 1, { rv: .4 });
-      bell(318, [1, 2.31, 3.87], .6, .75, { stay: .15 }); tail(.7); dip(.4, .35);
+    sound({ take, tail, dip }) {
+      take('handcannon', 1.3, p => { p.blast(2200, .22, 1.1, { dirt: 6 }); p.drop(43, 1.2, .34, { dirt: 7 }); p.struck('steel', 390, 1, { d: .9 }); });
+      tail(.25); dip(.4, .35);
     },
     sounds: {
-      clonk({ noise, bell, thump, rr }) { bell(330 * rr(.9, 1.1), [1, 2.31, 3.87], .2, .6); thump(75, .9, .1); noise('bandpass', 1500, 600, .04, .6); },
+      clonk({ take }) { take('handcannon_clonk', .5, p => { p.struck('steel', 330, 1, { d: .4 }); p.struck('stone', 260, 1); p.drop(75, .6, .1); }, .34, { wild: .1 }); },
       // it rolls down the barrel, a match, the fuse
-      reload({ noise, bell, thump }) { for (const [i, t] of [.25, .37, .46, .53].entries()) bell(250 + i * 25, [1, 2.31], .07, .5, { dl: t }); thump(62, .9, .14, { dl: .6 }); noise('highpass', 2500, 5200, .12, .5, { dl: .85, a: .02 }); noise('highpass', 5200, 5600, .45, .25, { dl: .98, a: .05 }); },
-      hit({ thump }) { thump(58, .9, .14); },
+      reload({ take }) { take('handcannon_reload', 1.5, p => { p.struck('steel', 210, .6, { rub: .3, d: .4, dl: .1 }); for (const [i, t] of [.14, .28, .39, .47].entries()) p.struck('steel', 250 + i * 25, .5, { dl: t, d: .2 }); p.struck('log', 95, 1.3, { dl: .55 }); p.noise('bandpass', 2600, 4200, .1, .7, { dl: .84, a: .01, grain: 6000 }); p.noise('highpass', 5200, 4600, .45, .5, { dl: .95, a: .03, stay: .5, grain: 2500 }); }, .21); },
+      hit({ take }) { take('handcannon_hit', .4, p => p.struck('steel', 300, 1, { d: .3 }), .18); },
     },
-    limits: { loud: .95, reach: 20, extra: 4 },
+    limits: { loud: .89, reach: 20, extra: 4.2, feel: 'heavy' },
     duel: 1, bot: { arc: [13, 0], long: 1 }, puff: { c: '#fff3c0', d: '#8f8296', v: 20, n: 6, s: .32, heat: 1.4, life: .5, wide: 2 },
   },
 
@@ -217,17 +215,15 @@ export default {
       b.needle.position.z = m.fire ? -.2 * bump(m.act, -.02, .07) : -.09 * (1 - cos(b.q)) * (b.v > 1);
     },
     // needle down, needle up, and a treadle that never rests
-    sound({ noise, tone, thump, whirr, rr }) {
-      const f = rr(.95, 1.06);
-      whirr({ f: 47, v: .14, parts: [['square', 1, 1], ['triangle', 9.1, .6]], lp: 900, hold: .16, down: .35 });
-      noise('bandpass', 3900 * f, 3300, .018, 1.6, { q: 5, a: .0006 }); noise('bandpass', 1900 * f, 1500, .02, 1.3, { q: 5, dl: .034 });
-      tone('square', 1240 * f, 1130, .022, .26, { a: .001 }); thump(112, 1.2, .04);
+    sound({ take }) {
+      take('smg', .1, p => { p.struck('steel', 1750, 1, { d: .05, hard: 3 }); p.noise('bandpass', 4300, 3600, .014, 1.3, { q: 2, a: .0005 }); p.struck('wood', 620, .8, { dl: .034 }); p.noise('bandpass', 2600, 2000, .014, .8, { q: 2, dl: .034, a: .0005 }); p.drop(115, .35, .04, { from: 1 }); }, 1, { takes: 5 });
     },
     sounds: {
-      reload({ ticks, tone }) { ticks(14, .045, 2300, .5, { q: 6 }); tone('square', 47, 70, .6, .16, { lp: 700 }); },
-      hit({ noise }) { noise('bandpass', 3700, 3000, .016, .5, { q: 5 }); },
+      // thread pulled through, the wheel turned by hand, foot down
+      reload({ take }) { take('smg_reload', .9, p => { p.noise('bandpass', 2600, 4200, .16, .4, { a: .05, q: 3 }); for (let i = 0; i < 10; i++) p.struck(i % 2 ? 'wood' : 'steel', i % 2 ? 640 : 1750, .7, { dl: .18 + i * .05 * .97 ** i, d: i % 2 ? 1 : .05 }); p.part('clack', 1, { dl: .68 }); }, .12); },
+      hit({ take }) { take('smg_hit', .06, p => { p.struck('steel', 2400, 1, { d: .04, hard: 3 }); p.noise('bandpass', 3700, 3000, .016, .8, { q: 2 }); }, .46); },
     },
-    limits: { lim: [.05, 5], loud: .3, extra: 11 },
+    limits: { lim: [.05, 5], loud: .35, extra: 9.3, feel: 'blade' },
     duel: 2, puff: { c: '#ff8fc0', d: '#4be1ff', v: 32, n: 1, s: .1, life: .22 },
   },
 
@@ -251,17 +247,16 @@ export default {
       hinge(b.a, 'z', b.q, .12, .06); hinge(b.b, 'z', -b.q, -.12, .06);
     },
     // the mixer on full, and dough that slaps the bowl
-    sound({ noise, tone, whirr, thump, rr }) {
-      const f = rr(.94, 1.08);
-      whirr({ f: 294, v: .26, parts: [['sawtooth', 1, 1], ['sawtooth', 1.51, .7], ['sine', 7.02, .2]], lp: 3000, hold: .13, down: .8, up: .14 });
-      noise('lowpass', 1000 * f, 330, .045, .5, { q: 13 }); tone('sine', 330 * f, 120, .05, .6); thump(118, 1.2, .04);
+    sound({ take, whirr }) {
+      whirr({ f: 740, v: .24, parts: [['triangle', 1, 1], ['triangle', 1.51, .8], ['sine', 3.02, .3]], lp: 2400, hold: .13, down: .8, up: .14 });
+      take('smgs', .12, p => { p.noise('lowpass', 1300, 330, .06, 1, { q: 7 }); p.struck('flesh', 210, 1, { d: .7 }); if (p.rr(0, 1) < .5) p.struck('steel', 1150, .35, { d: .1, dl: .02 }); }, .8, { takes: 6, wild: .1 });
     },
     sounds: {
       // round and round the steel bowl
-      reload({ tone, bell, rr }) { tone('sawtooth', 200, 330, .7, .2, { lp: 2400, a: .1, vib: [9, 22] }); for (let i = 0; i < 8; i++) bell(rr(1150, 1350), [1, 2.2], .05, .28, { dl: .08 + i * .08 }); },
-      hit({ noise }) { noise('lowpass', 1200, 350, .05, .4, { q: 12 }); },
+      reload({ take }) { take('smgs_reload', 1, p => { for (let i = 0; i < 9; i++) p.struck('steel', p.rr(1050, 1250), .5, { dl: i * .075, d: .18 }); p.struck('steel', 620, .6, { rub: .6, d: .2 }); p.tone('sawtooth', 160, 330, .4, .4, { dl: .5, lp: 2400, a: .1, stay: .4, vib: [11, 20] }); }, .13); },
+      hit({ take }) { take('smgs_hit', .1, p => p.noise('lowpass', 1300, 350, .07, 1, { q: 8 }), .13); },
     },
-    limits: { lim: [.045, 5], loud: .25, extra: 16 },
+    limits: { lim: [.045, 5], loud: .17, extra: 13, feel: 'wet' },
     duel: 2, puff: { c: '#ffe3ef', d: '#ff8fb4', v: 20, n: 2, s: .13, g: 8, life: .35, wide: 2 },
   },
 };

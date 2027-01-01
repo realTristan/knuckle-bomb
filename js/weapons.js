@@ -2,7 +2,8 @@
 // Flying things live in weapons/shots.js, hands in weapons/view.js.
 import{G,V,WEAPONS,arr,vec,rng,rr,clamp,skinOf}from'./core.js';
 import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
-import{explode,hurt,hurtVehicle,shove,onBoom,onHit,onStatus,stepChill,forget,forgetAll}from'./weapons/combat.js';
+import{dye,dyeing,ammoOf,ammo,meshesOf}from'./skins/ammo.js';
+import{explode,hurt,hurtVehicle,shove,plainly,onBoom,onHit,onStatus,stepChill,forget,forgetAll}from'./weapons/combat.js';
 import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
 import{MORE,AIM,LEAN}from'./guns/index.js';
 import{kit}from'./guns/kit.js';
@@ -58,7 +59,7 @@ function wallLook(w,dmg,mine){
   e2.copy(w.p);
   spark(e2,{v:off.copy(w.n).multiplyScalar(rr(3,8)).addScaledVector(UP,rr(0,3)),s:rr(.5,1),line:.6,life:.18});
   if(Math.random()<.5)smoke(e2,{v:off.copy(w.n),s:.24,c:'#fff6e8',c2:'#c9b199',op:.75,life:.35});
-  if(w.kind=='block'&&w.raw)G.world?.chip?.(w.raw,dmg,mine);
+  if(w.kind=='block'&&w.raw)plainly(()=>G.world?.chip?.(w.raw,dmg,mine));
 }
 // one bullet, gives back where it ended. far = [metres of full damage, share lost a metre after that]. Damage goes into bag (id -> {pl,dmg,head}) so pellets arrive as one hit
 const bag=new Map();
@@ -76,7 +77,8 @@ function bullet(p,o,d,{dmg,head,pierce,mine,c,w:width=.7,max=90,far}){
   if(c_){if(!pierce)end=c_.t;if(mine)hurtVehicle(c_.v,at(c_.t),p.id,p.w)}
   if(mine){const s=rayShots(o,d,end,p.id);if(s){if(!pierce)end=s.t;shootDown(s.s,p.id)}}
   if(end>=reach&&w.kind!='none')wallLook(w,dmg,mine);
-  e1.copy(o).addScaledVector(d,end);if(c)G.fx?.tracer?.(muzzle(p,m1),e1,c,width);
+  e1.copy(o).addScaledVector(d,end);
+  if(c){if(dyeing())G.fx?.bullet?.(muzzle(p,m1),e1,c,width,dmg,end<max-.1);else G.fx?.tracer?.(muzzle(p,m1),e1,c,width)}
   return e1;
 }
 function spill(p,w,d,knock){
@@ -91,7 +93,7 @@ function toss(type,p,o,d,seed,mine){
 const kickBack=(p,d,n)=>shove(p,e2.copy(d).multiplyScalar(-n));
 const aimOf=(p,out)=>{const c=Math.cos(p.pitch);return out.set(-Math.sin(p.yaw)*c,Math.sin(p.pitch),-Math.cos(p.yaw)*c)};
 // run f(p) in t seconds, unless p is gone by then
-const after=(p,t,f)=>{if(later.length<60)later.push({t,id:p.id,f})};
+const after=(p,t,f)=>{if(later.length<60)later.push({t,id:p.id,f,dye:dyeing()})};
 // one call for each bullet of a bundle. A pair of guns takes turns
 function rounds(p,mine,x,f){
   for(let i=0,n=mine?1:clamp(x|0,1,4);i<n;i++){if(i&&WEAPONS[p.w].two)p.side=p.side?0:1;f(i)}
@@ -109,7 +111,7 @@ function swing(p,mine,{dmg,knock=14,up=.35,reach=3.4,wide=.55,lag=0,send=false,h
       centre(q,e1).sub(o);const l=e1.length(),near=l-.6*q.scale;
       if(near>reach||e1.dot(d)<l*(near<1?.1:wide))continue;
       e1.divideScalar(l||1);if(rayWorld(o,e1,l).t<l-1.2)continue;
-      hitLook(e3.copy(o).addScaledVector(e1,near),true,false);
+      hitLook(e3.copy(o).addScaledVector(e1,near),true,false);G.fx?.crumbs?.(e3,.7);
       const a=V().copy(e1).setY(Math.max(e1.y,0)+up).normalize();
       hurt(q,dmg,p.id,w,a,{knock});hit?.(q,a);
     }
@@ -240,9 +242,9 @@ function shoot(p,d,x){
       const q=rr(1.5,3);
       cube(ejectAt(e1),{v:e2.set(Math.cos(p.yaw)*q+p.v.x,rr(2,3.5)+p.v.y,-Math.sin(p.yaw)*q+p.v.z),s:.055,c,life:.9,g:14});
     }
-  }else if(LOOKS[w].fl)G.fx?.muzzle?.(muzzle(p,m1),d,LOOKS[w].fl);
+  }
   sound(w,p.p,{own:self,skin:skinOf(p.look,w)});
-  GO[w](p,o,d,seed,true,x);
+  bang(p,w,o,d,seed,true,x);
   // others see the same thing. Fast guns are bundled to stay under ten messages a second
   const say={id:p.id,w,o:arr(o),d:dir3(d),s:seed};if(x!=null)say.x=x;
   if(D.batch){k.batch++;k.rest=say;if(G.time-k.sent>=.11)tell(k)}else G.send('shot',say);
@@ -252,6 +254,20 @@ function shoot(p,d,x){
     if(self)after(p,Math.min(.25,D.cd*.6),p=>{if(p.w===w&&k.rel[w]>0)sound('reload',p.p,{own:true,vol:.8,w})});
   }
   return true;
+}
+// Everything one pull of the trigger does, in the colours of the skin
+function bang(p,w,o,d,seed,mine,x){
+  const was=dye(ammoOf(skinOf(p.look,w),w)),fl=LOOKS[w].fl;
+  if(p.id===G.me)tint();
+  if(fl){if(p.id!==G.me)G.fx?.muzzle?.(muzzle(p,m1),d,fl);else if(Math.random()<DEFS[w].cd*5)G.fx?.spit?.(muzzle(p,m1),d,fl,true)}
+  GO[w](p,o,d,seed,mine,x);dye(was);
+}
+// the flash in front of my own gun is part of the view model, two materials on cones
+let cones=null,tinted=null;
+function tint(){
+  cones||=(l=>{G.cam.getObjectByName('viewmodel')?.traverse(o=>{if(o.geometry?.type=='ConeGeometry'&&o.material.isMeshBasicMaterial&&!l.includes(o.material))l.push(o.material)});return l})([]);
+  const e=ammo();if(e===tinted)return;
+  tinted=e;cones.forEach((m,i)=>m.color.set(e?e.pal[i?1:0]:i?'#ff9a1f':'#fff3a0'));
 }
 function tell(k){
   const q=k.rest;k.rest=null;q.x=q.w=='flame'?k.mark:Math.min(k.batch,4);
@@ -270,8 +286,7 @@ function remoteShot(d,from){
   if(!p.alive||!isFinite(o.x+o.y+o.z+q.x+q.y+q.z)||q.lengthSq()<.01)return;
   q.normalize();
   if(WEAPONS[d.w].two)p.side=p.side?0:1;
-  if(LOOKS[d.w].fl)G.fx?.muzzle?.(muzzle(p,m1),q,LOOKS[d.w].fl);
-  sound(d.w,p.p,{skin:skinOf(p.look,d.w)});GO[d.w](p,o,q,d.s|0,false,d.x);
+  sound(d.w,p.p,{skin:skinOf(p.look,d.w)});bang(p,d.w,o,q,d.s|0,false,d.x);
 }
 
 // ---------- choosing
@@ -330,7 +345,7 @@ function feedback(d){
   if(G.time-stopT>.1||G.time<stopT){stopT=G.time;G.hitstop(d.dmg>40?.05:.012)}
 }
 let stopT=-9;
-const fetchMine=l=>{for(const k of l)G.assets?.want?.(k)};
+const fetchMine=(l,look)=>{for(const k of l)for(const q of[k,...meshesOf(skinOf(look,k))])G.assets?.want?.(q)};
 export function init(){
   G.weapons=weapons;initView();
   G.on('shot',remoteShot);
@@ -347,9 +362,9 @@ export function init(){
     const p=G.players.get(d.id);if(!p||!G.mine(p))return;
     p.ammo={};forget(p.id);const out=owners.get(p.id)?.out;owners.delete(p.id);if(out)drop(out);
     if(DEFS[p.w]?.power&&p.power!==p.w)p.w=p.load[0];
-    if(p.id===G.me){view.draw();fetchMine(p.load)}
+    if(p.id===G.me){view.draw();fetchMine(p.load,p.look)}
   });
-  G.on('ready',()=>fetchMine(G.save.data.load));
+  G.on('ready',()=>fetchMine(G.save.data.load,G.save.data));
   // online my id changes when a match turns into a room
   G.on('renamed',d=>{
     const k=owners.get(d.from);if(k){owners.delete(d.from);owners.set(d.to,k)}
@@ -377,7 +392,7 @@ export function update(_,dt){
     if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
   }
   for(let i=later.length;i--;)if((later[i].t-=dt)<=0){
-    const q=later.splice(i,1)[0],p=G.players.get(q.id);if(p?.alive&&!riding(p))q.f(p);
+    const q=later.splice(i,1)[0],p=G.players.get(q.id);if(p?.alive&&!riding(p)){const was=dye(q.dye);q.f(p);dye(was)}
   }
   if(me&&DEFS[me.w]?.clip)me.ammo[me.w]??=DEFS[me.w].clip;       // the HUD reads this
   let firing=false;

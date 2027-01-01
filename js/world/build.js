@@ -2,7 +2,7 @@
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
 import { V, rng } from '../core.js';
-import { TIME } from '../toon.js';
+import { TIME, torchlit } from '../toon.js';
 
 export const N = 92, HALF = 46, TALL = 44, CELLS = N * N * TALL;
 export const STATIC = 65535;              // grid value of a cell that is solid and never breaks
@@ -216,14 +216,16 @@ export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82'
 
 // ------------------------------------------------------------------ materials
 
-export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
+export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, dark: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
 export const cube = new THREE.BoxGeometry(1, 1, 1);
 
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   mats.decor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mats.decor.onBeforeCompile = torchlit;
   mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
   mats.ground.onBeforeCompile = s => {
+    torchlit(s);
     s.uniforms.uIce = U.ice; s.uniforms.uT = TIME;
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = 'varying vec3 vW;uniform float uIce,uT;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -233,6 +235,7 @@ export function makeMaterials() {
   // aS = height in the middle, slope x, slope z, and a bit for every side that is open to the air
   mats.block = new THREE.MeshLambertMaterial();
   mats.block.onBeforeCompile = s => {
+    torchlit(s);
     s.vertexShader = 'attribute vec4 aS;varying vec3 vL,vF;varying float vK;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));')
       .replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;');

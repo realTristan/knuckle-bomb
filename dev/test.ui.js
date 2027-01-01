@@ -564,7 +564,7 @@ async function save() {
         const { SKINS, SHELF } = await import('./js/core.js');
         localStorage.setItem('knucklebomb', b); G.save.load(); G.ui.cleanSave();
         const d = G.save.data, s = d.set, wrong = [], int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
-        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 49) || Object.values(d.skins).some(x => !int(x, 49))) wrong.push('look');
+        if (!int(d.char, 7) || !int(d.fit, 34) || !int(d.skin, 49) || Object.values(d.skins).some(x => !int(x, 49))) wrong.push('look');
         if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
         if (d.load.length != 3 || new Set(d.load).size != 3 || d.load.some(k => ['nuke', 'piano', 'blackhole'].includes(k))) wrong.push('load ' + d.load);
         for (const k of ['vol', 'music', 'sens', 'fov', 'shake', 'freeze']) if (!Number.isFinite(s[k])) wrong.push(k);
@@ -700,6 +700,11 @@ async function fire() {
     const snap = async n => { if (!shots) return; await p.evaluate(() => { draw = true; }); await tick(p, 2); await p.screenshot({ path: `${shots}/${n}.png` }); await p.evaluate(() => { draw = false; }); };
     const full = () => p.waitForFunction(() => !G.locker.fire.on && G.locker.fire.k == 1, null, { timeout: 6000 }), [x, y] = await at(p, '#lkfire');
     await p.mouse.click(x, y); await tick(p, 2); let f = await F(); ok('a tap is a short pop', !f.on && f.shots > 0 && f.shots < 12, f);
+    // your own monke is the target
+    await full(); await p.mouse.move(x, y); await p.mouse.down(); const seen = new Set(); let gone = 0;
+    for (let i = 0; i < 24; i++) { await wait(100); const m = await p.evaluate(() => G.locker.state()[0]); seen.add(m.mode); gone = Math.max(gone, Math.hypot(m.x + 1.9, m.y - 1.5)); }
+    await p.mouse.up(); ok('shots knock your monke about', seen.has('fly') && gone > 1, [...seen].join() + ' ' + gone.toFixed(1));
+    await p.waitForFunction(() => G.locker.state()[0].mode == 'rest', null, { timeout: 15000 }).catch(() => {}); ok('and he gets up again', await p.evaluate(() => G.locker.state()[0].mode) == 'rest');
     await full(); await p.mouse.move(x, y); await p.mouse.down(); await wait(1500); f = await F();
     ok('holding keeps firing', f.on && f.shots > 15 && f.k < .8 && f.k > .4, f); ok('the fill follows', Math.abs(f.css - f.k) < .03, f); ok('the gun is pushed back', f.back > .1, f);
     await snap('fire');
@@ -737,7 +742,7 @@ async function sound() {
     // every gun with a few skins: heard, never too loud. dev/test.skins.js tries every skin
     const sk = await p.evaluate(async () => {
       const T = G.audio.test, bad = [], { WEAPONS } = await import('./js/core.js');
-      const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0; for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); e += v * v; } return [m, Math.sqrt(e)]; };
+      const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0, lo = 0; /* ears hardly hear deep bass */ for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); lo += (v - lo) * .055; e += (v - lo) ** 2; } return [m, Math.sqrt(e)]; };
       for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (const s of [1, 3, 6, 7]) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
       return bad;
     });
@@ -843,12 +848,26 @@ async function hero() {
   });
 }
 
+// everybody in a lobby is to be seen on their card, in both kinds of lobby
+async function crew() {
+  await run({ w: 900, h: 600 }, async (p, er) => {
+    await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' }); });
+    for (const duel of [false, true, false, true]) for (const n of [1, 2]) {
+      await p.evaluate(([duel, n]) => { window.fakeRoom = { random: false, duel, host: true, bots: false, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: !i, name: 'Waffle', look: { char: i, fit: i } })) }; G.setScreen('home'); G.setScreen(duel ? 'duel' : 'join'); }, [duel, n]);
+      await p.waitForTimeout(700);
+      const ink = await p.evaluate(() => [...document.querySelectorAll('.crew canvas')].filter(c => c.offsetWidth).map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) k += d[i] > 20; return k; }));
+      ok(`${n} to be seen in a ${duel ? '1v1' : 'friends'} lobby`, ink.length == n && ink.every(k => k > 1200), ink);
+    }
+    ok('no errors in the lobbies', !er.length, er);
+  });
+}
+
 (async () => {
   if (want('menus')) await menus();
   if (want('even')) await even();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

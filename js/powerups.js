@@ -19,7 +19,7 @@ const play = (n, o) => G.audio?.play?.(n, o);
 
 export const has = (p, k) => p.up?.[k] > G.time;
 // what the bodies of players and bots ask for
-export const run = p => has(p, 'speed') ? 1.4 : 1;
+export const run = p => (has(p, 'speed') ? 1.4 : 1) * (G.mode == 'horror' ? p.pace || 1 : 1);
 export const spring = p => has(p, 'jump') ? 1.55 : 1;
 // shooting gives it away for a moment
 const hidden = p => has(p, 'ghost') && !(G.time - p.loudT < LOUD);

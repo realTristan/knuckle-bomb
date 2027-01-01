@@ -7,7 +7,7 @@
 //   anim.update(dt,state);            // every frame
 //
 // state (reuse one object, every field is optional): v velocity Vector3, yaw, pitch, fire bool, gun key or null, scale,
-//   move 'ground'|'air'|'slide'|'climb'|'jet'|'slam'|'ride', steer -1..1,
+//   move 'ground'|'air'|'slide'|'climb'|'jet'|'slam'|'ride'|'swim', steer -1..1,
 //   beat 0..1 phase of the music, dances lock to it,
 //   dance a name from DANCES, or one is picked,
 //   fx null|'stun'|'ice'|'bubble'|'dance'   play null|'victory'|'sad'|'rest' (rest = idle with the gun lowered)
@@ -289,6 +289,39 @@ const POSES = {
     P[AIM] = 0;
     P[AIML] = 0;
     P[UP] = 2;
+  },
+  // upright in the water: the arms scull, the legs whisk
+  tread(a, t) {
+    const q = t * 4.4;
+    set3(HP, 0, 0.3 + sin(t * 1.9) * 0.05, 0); // high enough to keep the gun dry
+    set3(HR, 0.1 + a.lz * 0.02, sin(q) * 0.06, sin(t * 1.3) * 0.05 - a.lx * 0.02);
+    set3(CR, -0.05, 0, 0);
+    set3(HD, -0.06 - a.pitch * 0.55, 0, sin(t * 1.9) * 0.05);
+    for (let i = 0; i < 2; i++) {
+      const p = q + i * PI;
+      hand(i, 0.62 + 0.16 * cos(q), -0.14 + 0.07 * sin(q * 2), 0.3 + 0.2 * sin(q));
+      foot(i, 0.2 + 0.14 * cos(p), 0.24 + 0.1 * sin(p), 0.2 * sin(p), 0.7);
+    }
+    P[AIM] = 1;
+    P[AIML] = a.fireW;
+    P[UP] = 0.3;
+  },
+  // Crawl: the whole body lies down (a.lean), so up is ahead here and the back is where the sky is.
+  // The arms go round, the shoulders roll with them, the feet flutter
+  swim(a, t) {
+    const q = a.swimPh * TAU, back = a.lean < 0 ? -1 : 1, slow = ss(a.spd, 1, 6);
+    set3(HP, 0, 0, 0);
+    set3(HR, 0.05, sin(q) * 0.42 * slow, 0);
+    set3(CR, -0.12 * back, sin(q) * 0.2 * slow, 0);
+    set3(HD, cl(-a.lean * 0.8 - a.pitch * 0.5, -1.25, 1), sin(q) * 0.25 * slow, 0);
+    for (let i = 0; i < 2; i++) {
+      const p = back * q + i * PI, s = sin(p), c = cos(p), f = q * 3 + i * PI;
+      hand(i, 0.2 + 0.3 * Math.max(0, -s), 0.16 + 0.78 * c, s > 0 ? 0.5 * s : 0.34 * s);
+      foot(i, 0.04, 0.1 + 0.08 * sin(f), 0.3 * sin(f) - 0.05, 1.15 + 0.3 * sin(f + 1));
+    }
+    P[AIM] = a.fireW;
+    P[AIML] = 0;
+    P[UP] = 0.95;
   },
   stun(a, t) {
     const q = t * 5;
@@ -605,10 +638,12 @@ const NAMES = [
     'sad',
     'dance',
     'emote',
+    'tread',
+    'swim',
   ],
   IX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 // how quickly each pose takes over
-const RATE = [10, 14, 12, 22, 11, 30, 20, 16, 13, 20, 16, 12, 24, 9, 40, 12, 8, 12, 15];
+const RATE = [10, 14, 12, 22, 11, 30, 20, 16, 13, 20, 16, 12, 24, 9, 40, 12, 8, 12, 15, 9, 11];
 
 // how each gun is held: p = trigger hand (chest space), r and l = grips in gun space (right trigger hand, left support hand),
 // s = size, k = kick, one = one handed, l2 = support hand that wins over the measured grip, two = a gun in each hand,
@@ -668,7 +703,6 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'),
   pG = V(),
   qL = Q(),
   pL = V(),
-  act = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
   pD = V(),
   gr = V(),
   hW = [V(), V()],
@@ -769,6 +803,10 @@ export function makeAnim(body) {
     duty: 0.5,
     reach: 0.3,
     climbPh: 0,
+    swimPh: 0,
+    lean: 0,
+    soaked: false,
+    shakeT: 9,
     steer: 0,
     fireW: 0,
     rest: false,
@@ -952,7 +990,7 @@ export function makeAnim(body) {
     calm = s.fire ? 0 : calm + dt;
     const onG = mv == 'ground',
       gal = onG && calm > 1.1 ? ss(spd, 8.6, 10.4) * ss(a.dz, 0.5, 0.9) : 0;
-    if (onG && prev != 'ground' && prev != 'slide' && prev != 'ride') {
+    if (onG && prev != 'ground' && prev != 'slide' && prev != 'ride' && prev != 'swim') {
       const v = Math.max(0, -pvy);
       a.slammed = prev == 'slam';
       if (v > 3 || a.slammed) {
@@ -961,7 +999,7 @@ export function makeAnim(body) {
         a.landK = cl(v / 16, 0.35, 1);
       }
     }
-    if ((mv == 'air' || mv == 'jet') && onGround(prev) && a.vy > 3) {
+    if ((mv == 'air' || mv == 'jet') && (onGround(prev) || prev == 'swim') && a.vy > 3) {
       a.sq = Math.min(a.sq, -0.24);
       a.sv = Math.max(a.sv + 8, 8);
     } // crouch for a blink, then stretch
@@ -969,6 +1007,13 @@ export function makeAnim(body) {
       spinT = 0;
       a.sv = Math.max(a.sv, 9);
     } // bounce pad: somersault
+    // out of the water: shake it off like a wet dog
+    if (mv == 'swim') a.soaked = true;
+    else if (onG && a.soaked) {
+      a.soaked = false;
+      a.shakeT = 0;
+    }
+    a.shakeT += dt;
     pvy = a.vy;
     prev = mv;
     a.landT += dt;
@@ -987,6 +1032,7 @@ export function makeAnim(body) {
     else if (mv == 'climb') to = IX.climb;
     else if (mv == 'jet') to = IX.jet;
     else if (mv == 'slam') to = IX.slam;
+    else if (mv == 'swim') to = Math.hypot(spd, a.vy) > 2 ? IX.swim : IX.tread;
     else if (mv == 'air') to = a.vy > 1 ? IX.rise : IX.fall;
     else if ((a.landT < 0.16 && spd < 7) || (a.slammed && a.landT < 0.3)) to = IX.land;
     else {
@@ -1017,6 +1063,11 @@ export function makeAnim(body) {
         }
       }
     }
+    if (mv == 'swim') a.swimPh = (a.swimPh + (0.35 + Math.hypot(spd, a.vy) * 0.11) * dt) % 1;
+    // face down on the way forward, head first on the way down, on the back when it swims backwards
+    let lean = 0;
+    if (to == IX.swim) lean = (a.dz < -0.3 ? -0.85 : cl(1.2 - Math.atan2(a.vy, spd), -0.15, 2.6) * Math.max(0.4, a.dz)) * ss(Math.hypot(spd, a.vy), 1.5, 5);
+    a.lean += (lean - a.lean) * Math.min(1, dt * 7);
     if (mv == 'climb') a.climbPh = (a.climbPh + ((Math.abs(a.vy) + 0.4) * dt) / 1.5) % 1;
     // idle glances
     if ((a.lookT -= dt) < 0) {
@@ -1082,6 +1133,18 @@ export function makeAnim(body) {
       spin = -ss(u, 0.05, 0.95) * TAU;
       body.position.y += sin(u * PI) * 1.5;
     }
+    if (Math.abs(a.lean) > 0.01) {
+      const y = 1.6; // the shoulders stay at the surface
+      body.rotation.x += a.lean;
+      body.position.y += y - y * cos(a.lean);
+      body.position.z -= y * sin(a.lean);
+    }
+    if (a.shakeT < 0.75) {
+      const k = ss(a.shakeT, 0, 0.1) * (1 - ss(a.shakeT, 0.4, 0.75));
+      body.rotation.y += sin(a.shakeT * 46) * 0.3 * k;
+      body.rotation.z += sin(a.shakeT * 46 + 1) * 0.07 * k;
+      A[HD + 2] += sin(a.shakeT * 46 - 1.2) * 0.5 * k;
+    }
     if (spin) {
       const y = 1.3;
       body.rotation.x += spin;
@@ -1113,9 +1176,9 @@ export function makeAnim(body) {
       fbz = cl(-a.fx, -0.7, 0.7);
     pH.set(rest.hips.x + A[HP], hipY + A[HP + 1] + Math.min(0, q) * 0.25, rest.hips.z + A[HP + 2]);
     qH.setFromEuler(E.set(A[HR] + fbx * 0.35, A[HR + 1], A[HR + 2] + fbz * 0.35));
-    const aw = A[AIM] * (a.gun ? 1 : 0);
+    const aw = A[AIM] * (a.gun ? 1 : 0), aim = a.pitch + a.lean; // a body that lies down still aims where it looks
     qC.setFromEuler(
-      E.set(A[CR] - a.pitch * 0.3 * aw + fbx * 0.6 - a.rec * 0.1 * aw, A[CR + 1], A[CR + 2] + fbz * 0.6),
+      E.set(A[CR] - aim * 0.3 * aw + fbx * 0.6 - a.rec * 0.1 * aw, A[CR + 1], A[CR + 2] + fbz * 0.6),
     ).premultiply(qH);
     qD.setFromEuler(E.set(A[HD] + a.nod + fbx * 0.3, A[HD + 1], A[HD + 2] + fbz * 0.4));
     B.hips.position.copy(pH);
@@ -1128,6 +1191,7 @@ export function makeAnim(body) {
       B.tail.rotation.set(cl(-a.vy * 0.03 + a.lz * 0.02, -0.5, 0.5), w, 0);
       B.tail2?.rotation.set(0, sin(t * (3 + spd * 0.7) - 1) * 0.4, 0);
     }
+    body.live?.(dt, a); // ribbons, parrots and smoke, see wear.js
     pD.copy(rest.head).applyQuaternion(qC).add(pC);
     S.copy(skull).applyQuaternion(qD);
     pD.add(S);
@@ -1140,11 +1204,12 @@ export function makeAnim(body) {
     const kR = H.two && a.side ? 0.2 : 1,
       kL = a.side ? 1 : 0.2;
     a.shotT += dt;
+    const act = (a.swing ||= { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }); // each monke its own: swings keep notes on it
     act.x = act.y = act.z = act.rx = act.ry = act.rz = 0;
     H.act?.(a.shotT, act);
     S.set(H.p[0] + act.x, H.p[1] + act.y - rest.hips.y - rest.chest.y, H.p[2] + act.z - a.rec * 0.14 * kR - rel * 0.08);
-    S.applyQuaternion(q3.setFromEuler(E.set(-a.pitch * 0.55, 0, 0)));
-    const up = -a.pitch + rel * 0.5 + act.rx,
+    S.applyQuaternion(q3.setFromEuler(E.set(-aim * 0.55, 0, 0)));
+    const up = -aim + rel * 0.5 + act.rx,
       hop = Math.max(0, a.rec) * 0.22;
     if (H.two) qL.setFromEuler(E.set(up - hop * kL, -act.ry, -rel * 0.55 - act.rz));
     qG.setFromEuler(E.set(up - hop * kR, act.ry, rel * 0.55 + act.rz));

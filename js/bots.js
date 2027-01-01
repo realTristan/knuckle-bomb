@@ -1,7 +1,7 @@
 // Computer monkes and practice dummies. The host runs them, with the player's body (bots/body.js),
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
-import { V, WEAPONS, SHELF, makePlayer, clamp, lerp, rr, pick } from './core.js';
+import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
 import { EMOTES } from './anim.js';
@@ -49,7 +49,7 @@ function addBot() {
   while (closet.length < 3) { const s = pick(SHELF); if (s && !closet.includes(s)) closet.push(s); }
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
-    look: { char: Math.random() * 4 | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * 5 | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
+    look: { char: Math.random() * CHARS.length | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * (FITS.length - 1) | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
     load, w: load[0], alive: false,
   });
   p.p.set(0, -5, 0);
@@ -208,7 +208,7 @@ function powerFor(p, far, only) {
   let best = null;
   for (const o of G.powers?.items.values() || []) {
     if (G.time < o.at || only && o.k != only || o.k == 'heal' && p.hp > p.maxHp - 30 || G.powers.has(p, o.k)) continue;
-    const l = Math.hypot(o.p.x - p.p.x, o.p.z - p.p.z), y = W.ground(o.p.x, o.p.z, o.p.y + .5);
+    const l = Math.hypot(o.p.x - p.p.x, o.p.z - p.p.z), y = W.float(o.p.x, o.p.z, o.p.y + .5);
     // one high in the air is for jets and good luck
     if (l < far && Math.abs(y - p.p.y) < 14 && o.p.y - y < 1.5) { far = l; best = { x: o.p.x, y, z: o.p.z }; }
   }
@@ -328,10 +328,10 @@ function findPath(p, b) {
     if (flat(a, p.p) > 2.2 || Math.abs(a.y - p.p.y) > 1.6) b.at = 0;
   }
 }
-function think(p, b) {
-  const foe0 = G.players.get(b.target);
-  if (foe0 && !foe0.alive) b.target = null;
-  look(p, b);
+// what js/horror/bots.js borrows from here
+const KIT = { sees, aimFor, wander, turn: (a, b) => turn(a, b) };
+// who to go for, with what, and where
+function plan(p, b) {
   const foe = choose(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
   weaponFor(p, b, d);
   // a power weapon comes out when there is somebody worth it
@@ -339,6 +339,12 @@ function think(p, b) {
     if ((b.powerT += THINK) > lerp(11, 1, skill)) { b.powerT = 0; G.weapons.power?.(p); b.react = Math.max(b.react, G.time + .35); }
   }
   if (dueling()) tactics(p, b, foe); else decide(p, b, foe);
+}
+function think(p, b) {
+  const foe0 = G.players.get(b.target);
+  if (foe0 && !foe0.alive) b.target = null;
+  look(p, b);
+  if (G.horror?.on) G.horror.think(p, b, KIT); else plan(p, b);
   // stuck?
   if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || b.hid) {
     b.anchor.copy(p.p);
@@ -360,19 +366,21 @@ function think(p, b) {
     // walled in by something that grew or fell: shoot the way out of it is slow, so hop to the nearest open place
     if (b.tries > 4) {
       const n = nav.nearest(p.p);
-      if (n && W.free(A.set(n.x, W.ground(n.x, n.z, n.y + 1) + .05, n.z))) { p.p.copy(A); p.v.set(0, 6, 0); }
+      if (n && W.free(A.set(n.x, (n.wet ? n.y : W.ground(n.x, n.z, n.y + 1)) + .05, n.z))) { p.p.copy(A); p.v.set(0, 6, 0); }
       b.tries = 1;
     }
   }
 }
 
 // ---------- moving ----------
+// Feet on the floor, or swimming: from both a jump works
+const firm = p => p.ground || p.move == 'swim';
 // walk along the path. Sets the wishes of the body, returns false without a path
 function follow(p, b, c) {
   if (b.at < 0 || b.at >= b.path.length) return false;
   let n = nav.nodes[b.path[b.at] >> 2], kind = b.path[b.at] & 3, dx = n.x - p.p.x, dz = n.z - p.p.z, l = Math.hypot(dx, dz);
-  const dy = n.y - p.p.y, gone = dy > .8 && W.ground(n.x, n.z, n.y + .6) < n.y - 1.6;
-  if (l < (p.ground ? 1.25 : 1.7) + Math.hypot(p.v.x, p.v.z) * .05 && (Math.abs(dy) < 1.5 || gone || kind == DROP && dy < 0 && p.ground)) {
+  const dy = n.y - p.p.y, gone = dy > .8 && !n.wet && W.ground(n.x, n.z, n.y + .6) < n.y - 1.6;
+  if (l < (firm(p) ? 1.25 : 1.7) + Math.hypot(p.v.x, p.v.z) * .05 && (Math.abs(dy) < 1.5 || gone || kind == DROP && dy < 0 && firm(p))) {
     b.last = n.i;
     if (++b.at >= b.path.length) { b.at = -1; if (b.goal != 'cover') b.goalT = Math.min(b.goalT, G.time + .1); return false; }
     n = nav.nodes[b.path[b.at] >> 2]; kind = b.path[b.at] & 3;
@@ -383,14 +391,14 @@ function follow(p, b, c) {
   if (gone) return true;
   if (up > 1.3) {
     // jump, then hold the jets until the feet are over the edge
-    if (p.ground && (l < 4.5 || kind != WALK) && p.fuel > Math.min(.95, up / 12) && kind != WALK) c.jump = true;
+    if (firm(p) && (l < 4.5 || kind != WALK) && p.fuel > Math.min(.95, up / 12) && kind != WALK) c.jump = true;
     if (kind != WALK) c.jet = true;
-    if (kind == WALK && p.ground && b.lowWall) c.jump = true;
+    if (kind == WALK && firm(p) && b.lowWall) c.jump = true;
     // stay under the gap until high enough
     if (kind == UP && l < 1.5) { c.x *= .5; c.z *= .5; }
-  } else if (kind == LEAP && p.ground && l > 2.2) {
+  } else if (kind == LEAP && firm(p) && l > 2.2) {
     c.jump = true;
-  } else if (!p.ground && (kind == LEAP || kind == UP) && up > -1.5) c.jet = p.v.y < 3 && l > 1.2;
+  } else if (!firm(p) && (kind == LEAP || kind == UP) && up > -1.5) c.jet = p.v.y < 3 && l > 1.2;
   else if (p.ground && kind == WALK && v > 9 && l > 1.5) flavour(p, b, c);
   else if (!p.ground && kind == WALK && up < -8 && l < 1) c.slam = false;
   return true;
@@ -410,8 +418,8 @@ function dance(p, b, c, q, d, dt) {
   if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5); if (Math.random() < .6) b.side = -b.side; }
   const s = b.side * (1 - Math.abs(k) * .55);
   c.x = dx * k - dz * s; c.z = dz * k + dx * s;
-  if (p.ground && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1); b.jets = Math.random() < .35; }
-  if (!p.ground && b.jets && p.fuel > .25) c.jet = true;
+  if (firm(p) && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1); b.jets = Math.random() < .35; }
+  if (!firm(p) && b.jets && p.fuel > .25) c.jet = true;
   // drop on them from above
   if (!p.ground && p.p.y - q.p.y > 3.5 && d < 7 && flat(p.p, q.p) < 3 && Math.random() < dt * 5) c.slam = true;
 }
@@ -426,8 +434,8 @@ function feel(p, b, c) {
   b.lowWall = false;
   if (h) {
     const X = h.p.x + B.x * .4, Z = h.p.z + B.z * .4;
-    const top = W.ground(X, Z, p.p.y + 3.4) - p.p.y;
-    if (h.kind == 'block' && top > .9 && top < 2.6 && !W.solid(X, p.p.y + top + 1, Z)) { b.lowWall = true; if (p.ground) c.jump = true; } else { b.side = -b.side; b.sideT = G.time + .6; }
+    const top = W.ground(X, Z, p.p.y + (p.move == 'swim' ? 4.4 : 3.4)) - p.p.y;
+    if (h.kind == 'block' && top > .9 && top < 2.6 && !W.solid(X, p.p.y + top + 1, Z)) { b.lowWall = true; if (firm(p)) c.jump = true; } else { b.side = -b.side; b.sideT = G.time + .6; }
     return;
   }
   // not into the water, unless a jump over it is the plan
@@ -459,9 +467,9 @@ function steer(p, b, dt, foe) {
   else if (fight && !busy && d < Math.max(7, Math.min(range * .8, dueling() ? 30 : 24))) { b.duel = true; dance(p, b, c, foe, d, dt); }
   else if (!follow(p, b, c)) {
     const x = b.goalP.x - p.p.x, z = b.goalP.z - p.p.z, l = Math.hypot(x, z);
-    if (b.goal && b.goal != 'up' && l > .5) { c.x = x / l; c.z = z / l; if (b.goalP.y - p.p.y > 1.5 && l < 6) { c.jump ||= p.ground; c.jet = true; } }
+    if (b.goal && b.goal != 'up' && l > .5) { c.x = x / l; c.z = z / l; if (b.goalP.y - p.p.y > 1.5 && l < 6) { c.jump ||= firm(p); c.jet = true; } }
     else if (l <= .5) b.goalT = 0;
-  } else if (!p.ground && G.time > b.hopT && b.body.airT > .15 && Math.random() < dt * 5 * b.zip && p.v.y < 6) {
+  } else if (!firm(p) && G.time > b.hopT && b.body.airT > .15 && Math.random() < dt * 5 * b.zip && p.v.y < 6) {
     // a wall in reach on the way: grab it and go
     const n = nav.nodes[b.path[Math.min(b.at + 2, b.path.length - 1)] >> 2];
     C.set(n.x - p.p.x, 0, n.z - p.p.z);
@@ -476,7 +484,7 @@ function shoot(p, b, dt, foe) {
   let yaw = p.yaw, pitch = 0, ready = false, d = 99;
   p.firing = false;
   // far away and standing on something: aim down the gun, which is slower to walk with
-  const far = !!foe && !!D && visible(b, foe.id, .45) && p.ground && !b.body.sliding && p.p.distanceTo(foe.p) > (p.w == 'sniper' ? 6 : 9);
+  const far = !!foe && !!D && visible(b, foe.id, .45) && firm(p) && !b.body.sliding && p.p.distanceTo(foe.p) > (p.w == 'sniper' ? 6 : 9);
   b.zoomT = far ? b.zoomT + dt : 0;
   p.zoom = b.zoomT > .15 && s > .15 ? 1 : 0;
   if (foe && D && visible(b, foe.id, .45)) {
@@ -722,8 +730,10 @@ export function update(g, dt) {
     const foe = G.players.get(b.target);
     if (v) { p.move = 'ride'; b.body.on = false; b.anchor.copy(p.p); b.anchorT = G.time; drive(p, b, v, dt, foe?.alive ? foe : null); continue; }
     if (b.goal == 'car' && flat(b.goalP, p.p) < 4.3 && Math.abs(b.goalP.y - p.p.y) < 3) { b.goal = ''; b.rideT = b.backT = 0; G.vehicles?.enter?.(p); }
-    steer(p, b, dt, foe?.alive ? foe : null);
-    if (G.time < b.taunt) p.firing = false; else shoot(p, b, dt, foe?.alive ? foe : null);
+    const H = G.horror?.on;
+    steer(p, b, dt, !H && foe?.alive ? foe : null);
+    if (H) G.horror.act(p, b, dt);
+    else if (G.time < b.taunt) p.firing = false; else shoot(p, b, dt, foe?.alive ? foe : null);
     move(p, b.body, dt);
   }
 }

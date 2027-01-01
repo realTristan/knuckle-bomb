@@ -6,13 +6,18 @@ export default [
     name: 'Bubblegum drip', need: 10, rank: 1, own: true,
     color: `vec2 g=q*9.,c=floor(g);vec2 o=.5+.25*(h2(c)-.5);float d=length(fract(g)-o);return vec4(mix(vec3(.2,.9,.78),h1(c)>.5?vec3(1.,.95,.6):vec3(1.),step(d,.16+.05*sin(t*3.+h1(c)*6.))),.2);`,
     move: `p.y-=w*(.05+.05*sin(t*2.4+floor(p.z*6.)*2.1));p.x+=w*.015*sin(t*3.+p.z*8.);`,
-    // Bubblegum drip: a wet, stretchy pop
-    loud: 1,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      tone('sine', rr(300, 380), rr(900, 1150), q ? .05 : .09, q ? .3 : .5);
-      noise('lowpass', 1100, 300, q ? .05 : .13, q ? .3 : .55, { q: 7, dl: .02 });
-      if (!q) { tone('sine', 700, 190, .16, .35, { dl: .1, vib: [22, 60] }); noise('bandpass', 1500, 700, .05, .3, { q: 5, dl: .22 }); }
+    // chewing, a bubble gets bigger and bigger, pop
+    loud: [0.74, 0.98],
+    sound({ take }, q, n) {
+      if (q && n % 4 < 3) return take('*gum chew', .1, p => { p.noise('lowpass', 420, 1500, .06, 1, { q: 7 }); p.noise('lowpass', 1300, 500, .03, .5, { q: 6, dl: .05 }); }, .8, { rate: [1, .8, 1.15][n % 4], wild: .06 });
+      take(q ? '*gum pop' : '*gum', .36, p => {
+        const t = q ? .045 : .2;
+        p.tone('sine', 230, 690, t, .55, { a: t * .5, stay: .9, vib: [17, 30] }); p.tone('triangle', 460, 1400, t, .1, { a: t * .6, stay: .9 });
+        p.noise('highpass', 2600, 1500, .012, 1, { dl: t }); p.tone('sine', 1150, 330, .05, 1, { dl: t }); p.struck('rubber', 380, .5, { dl: t });
+        if (!q) p.noise('lowpass', 1300, 380, .07, .5, { q: 8, dl: .27 });
+      });
     },
+    hit({ take }) { take('*gum hit', .06, p => { p.tone('sine', 620, 1500, .035, 1); p.noise('lowpass', 1500, 500, .05, .5, { q: 7 }); }); },
   },
   {
     name: 'Disco', need: 30, rank: 5, own: true,
@@ -22,26 +27,29 @@ export default [
       if(!i){o.position.set(0,b.c+b.r+.42+.03*Math.sin(t*3),b.z0+b.L*.22);o.rotation.y=t*2.2}else{const a=t*1.6+i*3.14;o.position.set(Math.cos(a)*(b.r+.3),b.c+Math.sin(a)*(b.r+.3),b.m+(i-1.5)*b.L*.35);o.rotation.set(0,1.57,t*3)}
     },
     view: [.75, .3, .6],
-    // Disco: a funky synth stab that climbs with every shot
-    loud: 2.4,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      const f = 330 * semi([0, 3, 5, 7, 10, 12, 10, 7][n % 8]);
-      tone('sawtooth', f, f, q ? .06 : .16, q ? .13 : .24, { lp: q ? 2200 : 3000 });
-      tone('square', f * 2, f * 2, q ? .04 : .1, q ? .05 : .1, { lp: 3600 });
-      if (!q) { tone('sawtooth', f * 1.5, f * 1.5, .16, .16, { lp: 2600 }); noise('highpass', 7000, 6000, .05, .2, { dl: .11 }); noise('highpass', 7000, 6000, .05, .16, { dl: .22 }); }
+    // bom-tss: the bass jumps an octave and the hat opens
+    loud: [2.5, 2.5],
+    sound({ take, semi }, q, n) {
+      const bass = (p, f, t, d) => { p.tone('sawtooth', f, f, d, .9, { dl: t, lp: 900, stay: .4 }); p.tone('sine', f, f, d, .7, { dl: t, stay: .4 }); p.noise('bandpass', 2400, 1600, .01, .5, { dl: t, q: 2 }); };
+      const hat = (p, t, d) => { p.noise('highpass', 8200, 7400, d, .55, { dl: t, a: .012, stay: .35 }); p.noise('bandpass', 9800, 9600, d, .3, { dl: t, q: 6 }); };
+      const rate = semi([0, 0, 3, 5][(n >> (q ? 2 : 0)) % 4]);
+      if (!q) return take('*disco', .46, p => { bass(p, 98, 0, .1); hat(p, .12, .11); bass(p, 196, .12, .07); bass(p, 98, .25, .08); hat(p, .36, .09); }, 1, { rate, wild: 0 });
+      if (n % 2) take('*disco hat', .11, p => hat(p, 0, .1), .6); else take('*disco ' + n % 4, .11, p => bass(p, n % 4 ? 196 : 98, 0, .1), 1, { rate, wild: 0 });
     },
+    hit({ take }) { take('*disco hit', .1, p => [0, .012, .022].forEach(t => p.noise('bandpass', 1500, 1100, t ? .05 : .01, .9, { dl: t, q: 1.4 }))); },
   },
   {
     name: 'Lava', need: 100, rank: 13, own: true,
     color: `vec2 m=q*4.+vec2(t*.22,sin(t*.3)*.2);vec4 v=vor(m,t*.5);float c=v.y+ns(m*3.)*.12;float w=.1+.12*heat+.03*sin(t*3.);vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.86,.25),smoothstep(w,w*.25,c));float e=smoothstep(w+.07,w,c);return vec4(mix(vec3(.13,.05,.1)+.05*h1(v.zw),hot,e),.35+.65*e);`,
     move: `p+=n*w*.018*(1.+sin(t*4.+p.z*6.));`,
-    // Lava: a deep burn with crackling stones
-    loud: 1.7,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      tone('sawtooth', 92, 40, q ? .07 : .3, q ? .3 : .5, { lp: 420 });
-      noise('lowpass', 700, 180, q ? .07 : .4, q ? .3 : .6, { q: 2 });
-      for (let i = q ? 1 : 6; i--;) noise('bandpass', rr(1400, 3200), rr(700, 1200), .018, .35, { q: 4, dl: rr(.02, q ? .05 : .36) });
+    // blub, blorp: thick bubbles burst in the glow, and the crust crackles
+    loud: [2.5, 1.7],
+    sound({ take }, q, n) {
+      const blub = (p, f, t, d) => { p.tone('sine', f, f * 3.1, d, 1, { dl: t, a: d * .5, stay: .6 }); p.noise('lowpass', f * 2, f * 7, d, .7, { dl: t, q: 6, a: d * .6 }); p.struck('flesh', f * 1.5, .7, { dl: t + d }); };
+      if (q) return take('*lava q', .17, p => { blub(p, 78, 0, .06); p.noise('highpass', 2200, 1600, .07, .3, { dl: .03, grain: 500 }); }, 1, { rate: [1, 1.35, .85, 1.6][n % 4], wild: .08, takes: 4 });
+      take('*lava', .6, p => { blub(p, 58, 0, .1); blub(p, 86, .15, .07); blub(p, 70, .27, .09); p.noise('highpass', 1500, 2600, .5, .5, { a: .05, grain: 350 }); });
     },
+    hit({ take }) { take('*lava hit', .12, p => { p.noise('highpass', 3200, 5200, .1, 1, { grain: 2500 }); p.struck('stone', 380, .6); }, .8); },
   },
   {
     name: 'Aquarium', need: 300, rank: 26, own: true,
@@ -52,12 +60,17 @@ export default [
     at(o, i, t, b) {
       const a=-t*(.9+.2*i)+i*2.1;o.position.set(Math.cos(a)*(b.r+.34),b.c+.12+Math.sin(t*2+i*2)*.16,b.m+Math.sin(a)*(b.L*.36));o.rotation.y=Math.atan2(-Math.sin(a)*(b.r+.34),Math.cos(a)*b.L*.36)+3.14+Math.sin(t*11+i)*.22
     },
-    // Aquarium: bubbles on their way up
-    loud: .8,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      for (let i = 0; i < (q ? 1 : 5); i++) { const f = rr(420, 760) * (1 + i * .16); tone('sine', f, f * 2.1, .055, q ? .32 : .36, { dl: i * .055 }); }
-      if (!q) noise('bandpass', 620, 1500, .26, .5, { q: 2.2, a: .04 });
+    // a string of bubbles on its way up
+    loud: [0.76, 0.61],
+    sound({ take, semi }, q, n) {
+      const bubble = (p, f, t, v) => p.tone('sine', f, f * 2, .042, v, { dl: t, a: .008, stay: .3 });
+      if (q) return n % 2 ? 0 : take('*fish q', .17, p => { bubble(p, 480, 0, 1); bubble(p, 640, .048, .8); bubble(p, 860, .088, .7); }, .9, { rate: semi([0, 4, 7, 2][(n >> 1) % 4]), takes: 4, wild: .06 });
+      take('*fish', .5, p => {
+        for (let i = 0, t = 0; i < 8; i++) { bubble(p, 390 * 1.19 ** i * p.rr(.93, 1.07), t, 1 - i * .08); t += .075 * .88 ** i; }
+        p.noise('bandpass', 500, 1400, .3, .35, { q: 2, a: .08 }); p.room('tube', .5);
+      }, 1, { rv: .3 });
     },
+    hit({ take }) { take('*fish hit', .08, p => { p.tone('sine', 700, 1500, .03, 1); p.tone('sine', 1000, 2100, .03, .7, { dl: .035 }); }); },
   },
   {
     name: 'Galaxy', need: 1000, rank: 44, own: true,
@@ -68,14 +81,13 @@ export default [
       const a=t*(i?2.6:.9)+i*2;if(!i)o.position.set(-.1,b.c+b.r+.42+.05*Math.sin(t*1.7),b.z0+b.L*.25);else o.position.set(-.1+Math.cos(a)*.46,b.c+b.r+.42+Math.sin(a)*.2,b.z0+b.L*.25+Math.sin(a)*.46);o.rotation.set(.35,t*1.2,.25)
     },
     view: [.75, .3, .6],
-    // Galaxy: a shimmering laser
-    loud: .75,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      tone('sine', 2100, 380, q ? .06 : .24, q ? .2 : .36, { rv: q ? 0 : .8, vib: [38, 130] });
-      if (q) return;
-      tone('triangle', 1050, 190, .3, .24, { rv: .6 });
-      notes('sine', 1319, [0, 7, 12, 19], .06, .22, .09, { dl: .1, rv: 1.2 });
+    // a flying saucer hovers by: wee-oo-wee-oo
+    loud: [0.47, 0.52],
+    sound({ take }, q, n) {
+      if (q) return take('*ufo ' + n % 2, .1, p => { const [a, b] = n % 2 ? [1500, 820] : [820, 1500]; p.tone('sine', a, b, .09, 1, { a: .012, stay: .6 }); p.tone('triangle', a * 1.5, b * 1.5, .09, .25, { a: .012, stay: .6 }); }, .8, { takes: 1, wild: .01 });
+      take('*ufo', .62, p => { for (const [f, v] of [[860, 1], [1290, .4], [433, .5]]) p.tone('sine', f, f * 1.25, .58, v, { a: .09, stay: .5, vib: [9.5, f * .3] }); }, 1, { rv: .7 });
     },
+    hit({ take }) { take('*ufo hit', .1, p => p.tone('sine', 2600, 500, .09, 1, { vib: [45, 200] }), .7, { rv: .4 }); },
   },
   {
     name: 'Thunder', need: 3000, rank: 63, own: true,
@@ -85,15 +97,18 @@ export default [
     at(o, i, t, b) {
       const k=Math.floor(t*9+i*.37),h=Math.abs(Math.sin(k*78.233+i*37.7)*43758.5)%1,a=h*6.28;o.visible=h>.25;o.position.set(Math.cos(a)*(b.r+.1),b.c+Math.sin(a)*(b.r+.1),b.m+(i-1)*b.L*.3);o.rotation.set(0,0,a);o.scale.set(1,1,.7+h*.8)
     },
-    // Thunder: a sharp electric crack, then a roll
-    loud: 1.6,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      noise('highpass', 5200, 2600, q ? .025 : .05, q ? .3 : .6);
-      tone('square', rr(1500, 2300), 110, q ? .045 : .1, q ? .12 : .22, { vib: [95, 600] });
-      if (q) return;
-      for (let i = 0; i < 4; i++) noise('bandpass', rr(3000, 5200), 2000, .02, .34, { q: 3, dl: .05 + i * rr(.03, .05) });
-      noise('lowpass', 240, 70, .75, .8, { dl: .1, a: .05, rv: .7 });
+    // bzzt: the current jumps over, KRAK, and it rolls away
+    loud: [1.4, 1.2],
+    sound({ take }, q, n) {
+      const arc = (p, t, d, v) => { p.noise('highpass', 3600, 2600, d, v, { dl: t, grain: 1500 }); p.tone('sawtooth', 130, 190, d, v * .7, { dl: t, fm: [7.3, 5, 3], stay: .8 }); };
+      if (q) return n % 4 == 3 ? 0 : n % 4 == 2 ? take('*volt krak', .22, p => { p.noise('highpass', 4200, 900, .05, 1.4, { a: .0004 }); p.noise('bandpass', 1900, 300, .18, 1.2); }, 1) : take('*volt q', .07, p => arc(p, 0, p.rr(.03, .065), 1), .8, { takes: 6, wild: .25 });
+      take('*volt', .95, p => {
+        arc(p, 0, .035, .5); arc(p, .055, .025, .6);
+        p.noise('highpass', 4200, 900, .05, 1.6, { dl: .14, a: .0004 }); p.noise('bandpass', 1900, 400, .09, 1.5, { dl: .14 });
+        p.noise('lowpass', 460, 130, .7, 2.6, { dl: .17, flut: [11, .8], q: 1.2, stay: .25 });
+      });
     },
+    hit({ take }) { take('*volt hit', .07, p => { p.noise('highpass', 4200, 2600, .05, 1, { grain: 2200 }); p.tone('square', 2100, 300, .03, .5); }, .9); },
   },
   {
     name: 'Liquid gold', need: 10000, rank: 81, own: true,
@@ -104,13 +119,13 @@ export default [
       const q=i?-1:1,f=Math.sin(t*5)*.38;o.position.set(q*(b.r*.62),b.c+b.r*.55,b.z0+b.L*.42);o.scale.x=q;o.rotation.z=q*(.45+f)
     },
     view: [0, 0, .7],
-    // Liquid gold: a ringing coin
-    loud: .9,
-    sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
-      const f = 1568 * semi(pick5[n % 5]) / (q ? 1 : 2);
-      tone('sine', f, f, q ? .09 : .42, q ? .14 : .26, { rv: q ? 0 : .7 });
-      tone('sine', f * 2.76, f * 2.76, q ? .05 : .2, q ? .07 : .12);
-      if (!q) notes('triangle', f, [0, 7, 12], .055, .16, .12, { dl: .06, rv: .5 });
+    // a gold coin spins on the table, faster and faster, until it lies still
+    loud: [0.95, 0.89],
+    sound({ take, semi }, q, n) {
+      const coin = (p, t, v, d) => { p.struck('brass', 2350, v, { dl: t, d, hard: 2 }); p.struck('steel', 4100, v * .3, { dl: t, d: d * .5 }); };
+      if (q) return take('*coin q', .16, p => { coin(p, 0, 1, .16); coin(p, .03, .5, .1); }, .8, { rate: semi([0, 5, 2, 7, 4][n % 5]), wild: .02 });
+      take('*coin', .95, p => { coin(p, 0, 1, .5); for (let t = .17, g = .13, v = .75; g > .012; g *= .8, v *= .93) { coin(p, t, v, .1); t += g; } });
     },
+    hit({ take }) { take('*coin hit', .25, p => { p.struck('brass', 2900, 1, { d: .2 }); p.struck('brass', 3900, .7, { dl: .03, d: .2 }); }, .7); },
   },
 ];

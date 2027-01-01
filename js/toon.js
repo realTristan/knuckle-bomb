@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import{ALL,drawn}from'./skins/index.js';
+import{PATTERNS as ALL}from'./skins/index.js';
 // one cel material for everything: vertex colour + aM(gloss, skinnable, unlit); skins are animated in the shader
 // Each skin is a program of its own with only its own code in it, so 50 skins cost no more than the ones being worn.
 // js/skins/README.md lists what a skin's code can use. #rrggbb in it becomes a colour
@@ -24,16 +24,20 @@ const CODE=[],codeOf=s=>CODE[s]||(CODE[s]=(()=>{const d=ALL[s],k=d.color+(d.help
   // what a skin moves: the baked weight on the guns sculpted for it, the painted parts on all others
   vert:d.move?`float ms(float a){return sin(a)*.5+.5;}\nfloat h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nvec3 mv(vec3 p,vec3 n,vec4 m,float t){float w=m.${d.own?'w':'y'};if(w<=0.)return p;${d.move}return p;}\n`:''}})());
 const RAMP=(()=>{const t=new THREE.DataTexture(new Uint8Array([118,118,118,255,172,172,172,255,255,255,255,255,255,255,255,255]),4,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();
-const TIME={value:0},HEAT={value:0},plain=s=>s&&drawn(s)?s:0;
-function toon(o={}){const m=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:RAMP,transparent:!!o.op,opacity:o.op??1}),S=plain(o.skin),K=S?codeOf(S):null;if(K?.see)m.transparent=true;if(S)m.defines={SKIN:S};const u=m.userData.u={uF:{value:0},uC:{value:new THREE.Color('#fff')},uT:TIME,uH:HEAT};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;varying vec4 vM;varying vec3 vP,vO;uniform float uT;\n'+(K?K.vert:'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vP=position;'+(K?'vO=normal;':'')+(K?.vert?'transformed=mv(position,normal,aM,uT);':''))
+// the torch in Horror: how bright, 0 everywhere else. Seen from the camera: a round spot ahead and a little warmth close by. One number, no light
+const TORCH={value:0},TORCHED='if(uTorch>0.){float tz=vViewPosition.z,tr=length(vViewPosition.xy+vec2(-.25,.1))/max(.1,tz),td=length(vViewPosition);outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.6)*uTorch*smoothstep(.3,1.4,tz)*((smoothstep(.62,.5,tr)*.45+smoothstep(.34,.26,tr)*.5)*smoothstep(21.,3.,td)+.3*smoothstep(7.,1.,td));}';
+const torchlit=s=>{s.uniforms.uTorch=TORCH;s.fragmentShader='uniform float uTorch;\n'+s.fragmentShader.replace('#include <opaque_fragment>',TORCHED+'\n#include <opaque_fragment>')};
+const TIME={value:0},HEAT={value:0},plain=s=>ALL[s]?.color?s:0;
+function toon(o={}){const m=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:RAMP,transparent:!!o.op,opacity:o.op??1}),S=plain(o.skin),K=S?codeOf(S):null;if(K?.see)m.transparent=true;if(S)m.defines={SKIN:S};const u=m.userData.u={uF:{value:0},uC:{value:new THREE.Color('#fff')},uT:TIME,uH:HEAT,uTorch:TORCH};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;varying vec4 vM;varying vec3 vP,vO;uniform float uT;\n'+(K?K.vert:'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vP=position;'+(K?'vO=normal;':'')+(K?.vert?'transformed=mv(position,normal,aM,uT);':''))
  // baked meshes carry an alpha channel, and their colours are stored as square roots
  .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_COLOR_ALPHA\nvColor.rgb*=color.rgb;\n#endif');
- s.fragmentShader='varying vec4 vM;varying vec3 vP,vO;uniform float uF,uT,uH;uniform vec3 uC;\n'+(K?K.frag:'')+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 sk=vec4(0.);float glo=vM.x;\n'+(K?'if(vM.y>.5){sk=skinC(vP,normalize(vO),diffuseColor.rgb,uT,vM.y<.8?9.:uH,vViewPosition.xy/max(.1,vViewPosition.z),vColor.a,1.-abs(dot(normalize(vNormal),normalize(vViewPosition))));diffuseColor.rgb=sk.rgb;'+(K.shine?'if(shine>=0.)glo=shine;':'')+'}else if(vM.x>.8&&vM.z<.5)diffuseColor.rgb=metalC(vP,diffuseColor.rgb,uT);'+(K.see?'diffuseColor.a=see;':''):''))
+ s.fragmentShader='varying vec4 vM;varying vec3 vP,vO;uniform float uF,uT,uH,uTorch;uniform vec3 uC;\n'+(K?K.frag:'')+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 sk=vec4(0.);float glo=vM.x;\n'+(K?'if(vM.y>.5){sk=skinC(vP,normalize(vO),diffuseColor.rgb,uT,vM.y<.8?9.:uH,vViewPosition.xy/max(.1,vViewPosition.z),vColor.a,1.-abs(dot(normalize(vNormal),normalize(vViewPosition))));diffuseColor.rgb=sk.rgb;'+(K.shine?'if(shine>=0.)glo=shine;':'')+'}else if(vM.x>.8&&vM.z<.5)diffuseColor.rgb=metalC(vP,diffuseColor.rgb,uT);'+(K.see?'diffuseColor.a=see;':''):''))
  // a height in metres becomes real light and shadow
  .replace('#include <normal_fragment_maps>',K?.relief?'#include <normal_fragment_maps>\nif(vM.y>.5){vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),A=cross(Y,normal),B=cross(normal,X);float D=dot(X,A),k=length(X)/max(1e-6,length(dFdx(vP)));vec3 e=sign(D)*(dFdx(relief)*A+dFdy(relief)*B)*k/max(1e-9,abs(D));normal=normalize(normal+e*min(1.,1.6/max(1e-4,length(e))));}':'#include <normal_fragment_maps>')
  .replace('#include <opaque_fragment>',`vec3 vd=normalize(vViewPosition);float ndv=dot(normal,vd);
  float rim=smoothstep(.66,.7,1.-ndv)*smoothstep(-.1,.25,normal.y);outgoingLight+=diffuseColor.rgb*rim*.55+vec3(rim*.06);
  float sp=max(dot(normal,normalize(vd+normalize(vec3(-.35,.8,.45)))),0.);outgoingLight+=vec3(1.)*smoothstep(.965,.972,sp)*glo*.75+vec3(1.)*smoothstep(.86,.875,sp)*glo*.14;
+ ${TORCHED}
  outgoingLight=mix(outgoingLight,diffuseColor.rgb,max(vM.z,sk.a));outgoingLight=mix(outgoingLight,uC,uF);\n#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'toon'+!!o.op;return m}
 // the outline moves along with what it outlines, and a few skins give it a colour
 const inkMat=(w,skin)=>{const S=plain(skin),V=S?codeOf(S).vert:'',m=new THREE.MeshBasicMaterial({color:ALL[S].line||'#1c1230',side:1});if(S&&codeOf(S).see)Object.assign(m,{transparent:true,opacity:.8});if(V)m.defines={SKIN:S};const u=m.userData.u={uW:{value:w},uT:TIME};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;uniform float uT,uW;\n'+V+s.vertexShader.replace('#include <begin_vertex>',`\nvec3 transformed=${V?'mv(position,normal,aM,uT)':'vec3(position)'};\ntransformed+=normal*uW;`)};m.customProgramCacheKey=()=>'ink';return m};
@@ -61,4 +65,4 @@ function FX(n){const g=new THREE.InstancedBufferGeometry();g.setAttribute('posit
  const col={};const rgb=c=>col[c]||(col[c]=(()=>{const q=new THREE.Color(c).convertLinearToSRGB();return[q.r,q.g,q.b]})());
  return{m:M,write(L,cam){const p=cam.position;for(const o of L)o._d=(o.p.x-p.x)**2+(o.p.y-p.y)**2+(o.p.z-p.z)**2;L.sort((a,b)=>b._d-a._d);const k=Math.min(n,L.length),[A,B,C,D]=at.map(a=>a.array);for(let i=0;i<k;i++){const o=L[i],l=rgb(o.cl||'#b9aebc'),d=rgb(o.cd||'#4a3f55');A.set([o.p.x,o.p.y,o.p.z,o.sz],i*4);B.set([o.rot||0,o.age||0,o.seed||0,o.heat||0],i*4);C.set([l[0],l[1],l[2],o.ink??1],i*4);D.set([d[0],d[1],d[2],o.op??.85],i*4)}g.instanceCount=k;at.forEach(a=>a.needsUpdate=true)}}}
 
-export{RAMP,TIME,HEAT,toon,inkMat,FXTEX,FX};
+export{RAMP,TIME,HEAT,TORCH,torchlit,toon,inkMat,FXTEX,FX};

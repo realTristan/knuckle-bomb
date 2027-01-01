@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { G, V, clamp, lerp, rr, rng } from './core.js';
 import { TIME } from './toon.js';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
+import * as water from './world/water.js';
+import { under, tick as tickSoft } from './world/soft.js';
 import { N, HALF, TALL, CELLS, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
@@ -33,16 +35,16 @@ function gradientSky() {
 }
 function sea() {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uT: TIME, uL: U.land, low: U.low, hot: U.hot },
+    uniforms: { uT: TIME, uL: U.land, low: U.low, hot: U.hot, dark: U.dark },
     vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float uT,hot;uniform vec4 uL;uniform vec3 low;varying vec3 vW;
+    fragmentShader: `uniform float uT,hot,dark;uniform vec4 uL;uniform vec3 low;varying vec3 vW;
       float box(vec2 p){vec2 q=abs(p)-uL.xy+uL.z;return length(max(q,0.))+min(max(q.x,q.y),0.)-uL.z;}
       void main(){vec2 p=vW.xz;float d=box(p);float wob=sin(p.x*.35+uT*.7)*.5+sin(p.y*.42-uT*.6)*.5;
       vec3 c=mix(vec3(.02,.42,.78),vec3(.03,.62,.86),step(d+wob*1.6,22.));c=mix(c,vec3(.1,.8,.92),step(d+wob,11.));
       float f=d-4.-.45*sin(uT*.9)-wob*.35;float foam=step(abs(f),.38)+step(abs(f-2.6-.4*sin(uT*.6)),.14);
       float gl=step(.978,sin(p.x*.21+sin(p.y*.13+uT*.3)*2.)*sin(p.y*.5+uT*.5))*step(14.,d);
       c=mix(c,vec3(.95,1.,1.),clamp(foam+gl*.6,0.,1.));c=mix(c,vec3(.9,.16,.03),hot*.55);
-      c=mix(c,low,smoothstep(70.,300.,length(p)));
+      c=mix(c,low,smoothstep(70.,300.,length(p)));c=mix(c,mix(c*.14,low,smoothstep(4.,30.,length(vW-cameraPosition))),dark);
       gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}`
   });
   const o = new THREE.Mesh(new THREE.CircleGeometry(390, 48), m);
@@ -117,6 +119,7 @@ function makeEnv() {
   env.rings = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ color: '#c8f8ff', side: THREE.DoubleSide }), 16);
   env.rings.frustumCulled = false;
   env.root.add(env.hemi, s, s.target);
+  water.init(U.low);
   G.scene.add(env.root, env.sky, env.sea, env.clouds, env.lava, env.fence, env.blobs, env.rings);
   G.scene.fog = new THREE.Fog('#ffd9b0', 90, 330);
   env.tiny = new THREE.WebGLRenderTarget(1, 1);
@@ -592,7 +595,7 @@ function scan(x, y, z, r, h, step) {
   }
   for (const p of M.posts) {
     const dx = x - p.x, dz = z - p.z, R = r + p.r;
-    if (dx > R || dx < -R || dz > R || dz < -R || y >= p.h) continue;
+    if (dx > R || dx < -R || dz > R || dz < -R || y >= p.h || p.y && y + h <= p.y) continue;
     const q = Math.sqrt(dx * dx + dz * dz), d = Math.max(0, q - p.r);
     if (d >= r - SKIN * .5) continue;
     touchCell(p.h, y, r, d, dx, dz, step, x, z, -1, 0, 0, q, p.r);
@@ -775,7 +778,7 @@ function ray(o, d, max = 200) {
       const x = o.x - p.x, z = o.z - p.z, a = d.x * d.x + d.z * d.z, b = x * d.x + z * d.z, c = x * x + z * z - p.r * p.r, D = b * b - a * c;
       if (a < 1e-9 || D < 0) continue;
       const s = (-b - Math.sqrt(D)) / a, y = o.y + d.y * s;
-      if (s >= 0 && s < end && y > 0 && y < p.h) { end = s; kind = 'block'; nx = (x + d.x * s) / p.r; ny = 0; nz = (z + d.z * s) / p.r; }
+      if (s >= 0 && s < end && y > (p.y || 0) && y < p.h) { end = s; kind = 'block'; nx = (x + d.x * s) / p.r; ny = 0; nz = (z + d.z * s) / p.r; }
     }
     const stop = Math.min(end, t1);
     t = t0;
@@ -828,16 +831,30 @@ function stepMood(raw) {
   U.hot.value = lerp(U.hot.value, floor == 'lava' ? 1 : 0, a);
   lavaY = floor == 'lava' ? Math.min(.25, lavaY + raw * .4) : Math.max(-.3, lavaY - raw * .4);
   env.lava.visible = lavaY > 0; env.lava.position.y = lavaY + (lavaY >= .25 ? Math.sin(TIME.value * 1.3) * .03 : 0);
-  env.sea.visible = M.sea !== null && !(M.sea > 0 && lavaY > .2);
+  env.sea.visible = M.sea !== null && !M.deep && !(M.sea > 0 && lavaY > .2);
   if (M.sea > 0) env.sea.position.y = M.sea + Math.sin(TIME.value * .9) * .06;
   world.lavaY = lavaY;
 }
 
 // ------------------------------------------------------------------ module
 
+// the light the map was made with
+function day() {
+  const s = M.day, h = M.hemi || HEMI;
+  U.top.value.copy(s[0]); U.low.value.copy(s[1]); env.sun.color.copy(s[2]); env.sun.intensity = s[3];
+  env.hemi.color.set(h[0]); env.hemi.groundColor.set(h[1]); env.hemi.intensity = h[2];
+}
+const SKY = { top: U.top, low: U.low };
 const world = {
-  collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild,
-  ground: (x, z, y) => floorAt(x, z, y),
+  collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild, day,
+  // sky, sun and the sky light, for Horror
+  get env() { return env; },
+  // Asked from the sky, deep water counts as floor: what falls down there floats
+  ground: (x, z, y) => { const g = floorAt(x, z, y); return M?.deep && !(y < 90) ? Math.max(g, M.deep - .35) : g; },
+  // the floor, or the surface of deep water when y is above it
+  float: (x, z, y = 99) => { const g = floorAt(x, z, y); return M?.deep && y > M.deep - 1 ? Math.max(g, M.deep - .35) : g; },
+  // the inflatable under these feet (js/world/soft.js)
+  soft: p => under(M, p),
   // what bites there, or nothing. With a time (G.time, the same on every page) traps count only while they are out. Lava from the chaos event is another thing
   hazard: (x, y, z, t) => M?.hazard?.(x, y, z, t) || '',
   ice(on) { icy = !!on; },
@@ -851,7 +868,7 @@ const world = {
   // is there room for a body at this place
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
   // ice under this place: the chaos event, or the map's own
-  slick: p => icy || !!M?.slick?.(p.x, p.y, p.z),
+  slick: p => icy || !!M?.slick?.(p.x, p.y, p.z) || !!under(M, p)?.flow,
   floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
@@ -883,9 +900,7 @@ function use(id, part) {
     M = null;
     M = make(id, part);
     drawSigns(M);
-    const s = M.day, h = M.hemi || HEMI;
-    U.top.value.copy(s[0]); U.low.value.copy(s[1]); env.sun.color.copy(s[2]); env.sun.intensity = s[3];
-    env.hemi.color.set(h[0]); env.hemi.groundColor.set(h[1]); env.hemi.intensity = h[2];
+    day();
   }
   env.root.add(M.root); restore(M);
   for (const k of ['spawns', 'crates', 'spots', 'pads']) world[k] = M[k];
@@ -895,9 +910,10 @@ function use(id, part) {
   U.land.value.set(e[0], e[1], 12, 0);
   if (c.right != far) { Object.assign(c, { left: -far, right: far, top: far, bottom: -far }); c.updateProjectionMatrix(); }
   env.lava.scale.set(Math.max(e[0], M.bx + 4) * 2 - 1, Math.max(e[1], M.bz + 4) * 2 - 1, 1);
-  env.sea.position.y = M.sea || -.78; env.clouds.visible = !M.stars;
+  env.sea.position.y = M.sea || -.78; env.clouds.visible = !M.stars && !M.night;
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
+  water.use(M);
   flush(M); shadowDirty = true; shadowT = 9;
 }
 export function init() {
@@ -908,7 +924,7 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
-  use(mode == 'practice' ? 'yard' : mode == 'menu' ? 'city' : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
+  use(mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
   noBite(); floor = null; world.floor = null; icy = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
@@ -943,7 +959,7 @@ export function update(_, dt) {
   if (m.rip?.length) stepRipple(m, raw);
   flush(m);
   if (shadowDirty && (shadowT += raw) > (G.low ? .6 : .2)) bake();
-  stepMood(raw);
+  stepMood(raw); water.tick(env.sky.material.uniforms, SKY, dt); tickSoft(m, raw);
   for (const s of m.signs) if (s.obj) {
     const a = s.obj.scale.x, b = lerp(a, s.want ? 1 : 0, 1 - Math.exp(-raw * 9));
     s.obj.scale.setScalar(Math.max(b, .001)); s.obj.visible = b > .02; if (!s.still) s.obj.rotation.y = t * .5;

@@ -98,3 +98,8 @@ export const chain = (moves, gap = .8) => {
     act: others((o, fresh, was) => { if (fresh) o.n = was < gap ? ((o.n || 0) + 1) % moves.length : 0; return moves[o.n || 0].rows; }),
   };
 };
+
+// A blade that lands sticks for a moment and then pulls through. Call bite() where the swing lands, and bitten(v) first thing in look.pose
+let stuck = 0;
+export const bite = (p, t = .05) => { if (p.id === k.G.me) stuck = t; };
+export const bitten = v => { if (stuck > 0) { const d = min(stuck, v.dt); stuck -= d; v.a.act -= d; v.act = v.a.act; } };

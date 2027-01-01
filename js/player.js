@@ -4,6 +4,7 @@
 import { V, clamp, lerp, arr, rr } from './core.js';
 import { aim, firing, reset as resetAim } from './aim.js';
 import { run as boost, spring } from './powerups.js';
+import { FLOAT, LEAP, splash, surface, swim, wet } from './world/water.js';
 
 const STEP = 1 / 120;
 export const T = {
@@ -36,6 +37,7 @@ function clean() {
     sliding: false, slideCd: 0, slam: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, turns: 0, wallT: 0, wallJumps: 0,
     charges: 2, flingCd: 0, grabT: 0, hand: 1, deny: 0, pops: 0, hop: 0, jetSnd: 0, impact: 0, padT: 0,
     dip: 0, dipV: 0, step: 0, low: 0, roll: 0, fov: 0, dive: 0, bob: 0, hover: 0, pull: 0, zoom: 0, mag: 1.35, noZoom: 0, walk: 1, fx: 0, fxV: 0,
+    swim: false, out: 0, stroke: 0, float: 0, chute: 0,
   });
 }
 const death = { on: false, t: 0, by: null, yaw: 0, pitch: -.3, p: V() };
@@ -153,6 +155,7 @@ function knock(v) {
   if (v.y > 2) leave();
   a.sliding = false;
   a.slam = 0;
+  a.out = .3;
 }
 function leave() {
   P.ground = false;
@@ -166,6 +169,7 @@ export function update(G, dt) {
   if (G.mode == 'menu' || !P) return;
   W = G.world?.collide ? G.world : FLAT;
   const I = G.input, raw = G.raw || dt;
+  if (G.horror?.control(raw)) { lens(0); return; } // a ghost flies by itself
   if (!P.alive) { deadCam(raw); return; }
   death.on = false;
 
@@ -219,9 +223,9 @@ export function update(G, dt) {
   camera(raw, dt);
 }
 // before a duel round nobody moves, looking is fine
-export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready';
+export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready' || !!G.horror?.frozen(G.self());
 // how long a full jetpack burns
-export const jetTime = () => T.jetTime * (G.mode == 'duel' ? .5 : 1);
+export const jetTime = p => T.jetTime * (G.mode == 'duel' ? .5 : G.mode == 'horror' ? p.tank || 1 : 1);
 // zoom of a weapon: how much bigger things look and how fast you walk
 const ZOOM = { mag: 1.35, move: .8 };
 export function zoomOf(w) {
@@ -253,6 +257,8 @@ function step(dt) {
   a.slamT += dt;
   a.wallT -= dt;
   a.padT -= dt;
+  a.out -= dt;
+  a.chute -= dt;
   if ((a.grabT -= dt) <= 0 && !a.climbing) P.grab = null;
 
   // where the keys point
@@ -264,7 +270,10 @@ function step(dt) {
   const push = Math.min(1, il * ctl);
   const jumpKey = !!I?.jump && ctl > 0;
 
+  const dry = !a.swim;
+  a.swim = !bubble && !a.climbing && wet(P, a);
   if (bubble) inBubble(dt);
+  else if (a.swim) inWater(dt, f, r, dry, jumpKey, s);
   else if (P.ground) onGround(dt, push, ice, stunned);
   else inAir(dt, push, jumpKey, grav, s);
 
@@ -296,7 +305,7 @@ function step(dt) {
   const under = P.p.y < 0; // the ground is at 0 everywhere, never below it
   if (under) { P.p.y = 0; v.y = Math.max(0, v.y); }
 
-  P.ground = (c.ground || under) && v.y <= .5;
+  P.ground = (c.ground || under) && v.y <= .5 && !a.swim; // nobody walks on the sand below
   if (c.wallN && Math.abs(c.wallN.y) < .5) {
     wall.copy(c.wallN);
     a.wallT = .14;
@@ -317,6 +326,7 @@ function step(dt) {
   if (P.ground) {
     safe.copy(P.p);
     if (!was) land(-fall, s);
+    if (!was && boing(-fall, jumpKey)) { a.airT = 0; pads(); return; }
     a.groundT += dt;
     a.airT = 0;
     a.coyote = T.coyote;
@@ -332,7 +342,7 @@ function step(dt) {
   }
   pads();
   footsteps(dt);
-  P.move = a.slam ? 'slam' : a.climbing ? 'climb' : P.jet ? 'jet' : a.sliding ? 'slide' : P.ground ? 'ground' : 'air';
+  P.move = a.slam ? 'slam' : a.climbing ? 'climb' : a.swim ? 'swim' : P.jet ? 'jet' : a.sliding || a.chute > 0 ? 'slide' : P.ground ? 'ground' : 'air';
   G.player.charges = a.charges;
 }
 
@@ -348,6 +358,13 @@ function onGround(dt, push, ice, stunned) {
     if (a.groundT > .22) { v.y = 7.5; leave(); snd('jump', .4, rr(1.1, 1.4)); return; }
   }
   if (a.jump > 0 && !stunned) { jump(h, push); return; }
+
+  // a water slide takes you along
+  const flow = G.world?.soft?.(P.p)?.flow;
+  if (flow) {
+    if ((a.jetSnd -= dt) <= 0) { a.jetSnd = .16; snd('chute', clamp(h * .04, .2, .7), .85 + h * .015); }
+    a.chute = .15; v.x += flow[0] * dt; v.z += flow[1] * dt; h = Math.hypot(v.x, v.z); v.y = -1 - h;
+  }
 
   // slide: a fresh press, or still holding it when landing fast
   const hold = !!G.input?.slide && !stunned;
@@ -464,7 +481,7 @@ function inAir(dt, push, jumpKey, grav, s) {
   const near = v.y < 0 && a.jump > 0 && P.p.y - W.ground(P.p.x, P.p.z, P.p.y + .3) < -v.y * T.buffer;
   P.jet = jumpKey && a.jetHold > .1 && P.fuel > 0 && !near;
   if (P.jet) {
-    P.fuel = Math.max(0, P.fuel - dt / jetTime());
+    P.fuel = Math.max(0, P.fuel - dt / jetTime(P));
     if (v.y < T.jetUp) v.y = Math.min(T.jetUp, v.y + (v.y < 0 ? 85 : 44) * dt);
     else v.y -= grav * dt;
     if ((a.jetSnd -= dt) <= 0) { a.jetSnd = .13; snd('jet', .45, .9 + (1 - P.fuel) * .35); }
@@ -474,6 +491,69 @@ function inAir(dt, push, jumpKey, grav, s) {
   const hang = Math.abs(v.y) < 2.5 && jumpKey ? .6 : v.y < 0 ? 1.12 : 1;
   v.y -= grav * hang * dt;
   if (can && v.y < -5) v.y = -5; // tired arms still slow the fall
+}
+
+// Float with the head out, swim where you look, down with crouch or by looking down, up with jump.
+// At the surface a jump kicks you out of it, and a wall in front of you is climbed
+function inWater(dt, f, r, dry, jumpKey, s) {
+  const v = P.v, I = G.input, limp = P.stun > 0, over = surface() - FLOAT * s - P.p.y, top = over < .5, sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
+  a.sliding = P.jet = false;
+  a.chute = 0;
+  if (dry) { a.dipV -= clamp(-v.y * .25, 0, 6); a.hop = 0; if (v.y < -16) G.fx?.shake?.(.15); }
+  if (a.slam) slam(a.slam - P.p.y, s);
+  a.climbT = a.wallJumps = a.turns = 0;
+  lastWall.set(0, 0, 0);
+  P.fuel = Math.min(1, P.fuel + T.jetRefill * dt);
+  if (a.flingCd <= 0) a.charges = 2;
+  if (!limp && top && (a.jump > 0 || jumpKey && v.y > 4.5)) { // pressed in time, or still going up from a dive
+    v.y = LEAP * spring(P);
+    a.jump = 0;
+    a.jetHold = -.2;
+    a.out = .35;
+    a.swim = false;
+    a.dipV += 1.4;
+    leave();
+    snd('jump', .6, .9);
+    return;
+  }
+  if (!limp && top && a.wallT > 0 && I.fwd > .3 && -(wish.x * wall.x + wish.z * wall.z) > .4) {
+    a.climbing = true;
+    a.swim = false;
+    a.climbP = 0;
+    a.airT = 1;
+    a.out = .1;
+    v.y = 3;
+    pull(s);
+    return;
+  }
+  // under water forward is where the eyes point. At the surface a glance down does not dive yet
+  const free = top && P.pitch > -.55 ? 0 : P.pitch, cp = Math.cos(free);
+  const up = limp ? 0 : clamp(Math.sin(free) * f + (jumpKey ? 1 : 0) - (I?.slide ? 1 : 0), -1, 1);
+  a.slide = 0;
+  swim(P, a, dt, -sin * f * cp + cos * r, -cos * f * cp - sin * r, up, boost(P) * a.walk);
+  const h = Math.hypot(v.x, v.z, top ? 0 : v.y);
+  a.stroke += dt * (1.6 + h * .5);
+  // the free hand pulls through the water, the other one holds the gun
+  if (h < 3 || firing() || I?.fire || a.zoom > .2 || a.flingCd > 0) return;
+  const c = Math.cos(a.stroke), q = Math.sin(a.stroke), ahead = .95 + c * .5, left = .42 + Math.max(0, q) * .12;
+  P.grab = grabV.set(P.p.x - sin * ahead * s - cos * left * s, P.p.y + (P.eye - .5 + q * .42 + Math.sin(P.pitch) * .7) * s, P.p.z - cos * ahead * s + sin * left * s);
+  P.grabHand = 'L';
+  a.grabT = .1;
+}
+// vinyl throws you back up, more so with jump held
+function boing(fall, jumpKey) {
+  const q = G.world?.soft?.(P.p), v = P.v;
+  if (!q?.k || fall < 3.5) return false;
+  const up = Math.min(q.most || 15, fall * q.k + (jumpKey ? 4 : 0));
+  if (up < 4) return false;
+  v.y = up;
+  leave();
+  a.jump = 0;
+  a.jetHold = -.15;
+  a.dipV += 1.5;
+  P.fuel = Math.min(1, P.fuel + .25);
+  a.charges = 2;
+  return true;
 }
 
 function wallJump(s) {
@@ -562,6 +642,7 @@ function fling() {
   a.dipV += 2;
   a.roll += a.hand * .035;
   a.fxV += 30;
+  a.out = .3;
   leave();
   snd('fling', .9, rr(.95, 1.08));
   G.fx?.shake?.(.12);
@@ -621,6 +702,8 @@ function slam(drop, s) {
   }
 }
 function slamLook(p, k) {
+  const sea = surface();
+  if (sea - p.y > 1) { splash(p.x, p.z, .6 + k * .5); G.fx?.ring?.(p.setY(sea + .1), 5 + 3 * k, .5, '#ffffff', true); return; } // a cannonball
   p.y += .12;
   G.fx?.ring?.(p, 4 + 3 * k, .4, '#fff6e6', true);
   dust(p, 10, 6 + 4 * k);
@@ -700,6 +783,7 @@ function camera(raw, dt) {
   a.dive = ease(a.dive, m == 'slam' ? 1 : 0, 16, raw);
   a.bob = ease(a.bob, m == 'ground' && h > .6 ? .35 + .65 * clamp(h / T.run, 0, 1) : 0, 10, raw);
   a.hover = ease(a.hover, m == 'jet' ? 1 : 0, 9, raw);
+  a.float = ease(a.float, m == 'swim' ? 1 : 0, 8, raw);
   a.pull = ease(a.pull, m == 'climb' ? 1 : 0, 14, raw);
   a.roll = ease(a.roll, -strafe * (m == 'ground' ? .012 : .02), 9, raw);
   a.fov = ease(a.fov, clamp((h - 11.5) / 20, 0, 1) * 11 + (m == 'slam' ? 5 : 0), 6, raw);
@@ -709,7 +793,7 @@ function camera(raw, dt) {
   const climb = a.pull * a.hand;
   const side = (Math.sin(foot) * .035 * a.bob + Math.sin(t * 2.1) * .05 * a.hover + climb * .05) * K;
   const lift = ((Math.abs(Math.sin(foot)) - .5) * .09 * a.bob + Math.sin(t * 3.3) * .05 * a.hover
-    + Math.sin(a.climbP) ** 2 * .08 * a.pull + clamp(a.dip, -.55, .3)) * K;
+    + Math.sin(a.climbP) ** 2 * .08 * a.pull + (Math.sin(t * 1.9) * .05 + Math.sin(a.stroke * 2) * .02) * a.float + clamp(a.dip, -.55, .3)) * K;
   const k = clamp(a.acc / STEP, 0, 1), cos = Math.cos(P.yaw), sin = Math.sin(P.yaw);
   cam.position.lerpVectors(prev, P.p, k);
   cam.position.x += cos * side;
@@ -718,7 +802,7 @@ function camera(raw, dt) {
   cam.rotation.set(
     clamp(P.pitch + G.player.view.recoil + (a.dip * .05 - a.dive * .07 - Math.sin(a.climbP * 2) * .012 * a.pull) * K, -1.56, 1.56),
     P.yaw,
-    (a.roll + a.low * .05 + Math.sin(foot) * .0035 * a.bob + Math.sin(t * 1.7) * .012 * a.hover - climb * .022) * K,
+    (a.roll + a.low * .05 + Math.sin(foot) * .0035 * a.bob + Math.sin(t * 1.7) * .012 * a.hover - climb * .022 + Math.sin(a.stroke) * clamp(h / 9, 0, 1) * .022 * a.float) * K,
     'YXZ');
   lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
   G.fx?.camera?.(cam);

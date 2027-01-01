@@ -1,11 +1,12 @@
 // everything that flies, walks, buzzes or falls. One live list, one pool of meshes per type.
 // 'mine' shots belong to a player I simulate and deal damage. Other shots are visuals of somebody else's.
 import * as THREE from 'three';
-import{G,V,WEAPONS,arr,clamp,rr,rng}from'../core.js';
+import{G,V,WEAPONS,arr,clamp,rr,rng,skinOf}from'../core.js';
+import{dye,dyed,ammoOf}from'../skins/ammo.js';
 import{MORE}from'../guns/index.js';
 import{kit}from'../guns/kit.js';
 import{UP,rayWorld,rayPlayers,prey,centre,eyeOf,gap,puff,smoke,cube,spark,burst,sound,toy}from'./util.js';
-import{explode,hurt,hurtVehicle,shove}from'./combat.js';
+import{explode,hurt,hurtVehicle,shove,plainly}from'./combat.js';
 
 export const live=[];
 export const owners=new Map();           // player id -> firing state, shared with weapons.js
@@ -41,7 +42,8 @@ const LOOK={
 const BUBBLE=new THREE.MeshBasicMaterial({color:'#ffb3f2',transparent:true,opacity:.32,depthWrite:false});
 const EDGE=new THREE.MeshBasicMaterial({color:'#1c1230',side:THREE.BackSide});
 const SHINE=new THREE.MeshBasicMaterial({color:'#fff'});
-const basic=c=>mats[c]||(mats[c]=new THREE.MeshBasicMaterial({color:c}));
+// made while a skinned shot starts, it is in the colours of that skin
+const basic=c=>mats[c=dyed(c)]||(mats[c]=new THREE.MeshBasicMaterial({color:c}));
 const shared=(k,f)=>geos[k]||(geos[k]=f());
 
 function make(type){
@@ -91,6 +93,30 @@ function make(type){
   }
   g.visible=false;return g;
 }
+// A thing that flies wears the animated skin of its gun, and takes it off again for the next owner. s = number of the skin.
+// What warns or freezes keeps its look. Plain coloured parts, such as bubbles and ropes, take the colours instead
+const SAME=new Set(['freeze','puddle','blackhole','lift_shaft']),dips=new Map();
+function dip(m,s){
+  const c='#'+m.color.getHexString(),q=dyed(c);if(q===c)return m;
+  const k=m.uuid+s;let n=dips.get(k);
+  if(!n){n=m.clone();n.color.set(q);dips.set(k,n)}
+  return n;
+}
+function wear(g,type,s){
+  const A=G.assets,e=s&&!SAME.has(type)&&A.fitted(s,G.scene)?A.gunMat(s):null,own=e?.m||null;
+  if((g.wore||null)===own)return;
+  g.wore=own;
+  const was=dye(e?s:0);
+  for(const r of[g,g.extra])r?.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.userData.m0||=o.material;
+    if(o.kit){o.material=e?o.line?e.i:e.m:m;if(o.line)o.renderOrder=e?.i.transparent?1:0}
+    // a streak fades by itself, so its material is its own already
+    else if(type.endsWith('_arc')){const c=o.userData.c0||='#'+m.color.getHexString();m.color.set(dyed(c))}
+    else if(m.isMeshBasicMaterial)o.material=e?dip(m,s):m;
+  });
+  dye(was);
+}
 const pool={};
 const CAP={rpg:20,boomerang:12,jam:12,bees:40,toaster:36,freeze:36,bubble:16,plunger:10,glove:10,disco:10,
   wave:18,puddle:14,piano:8,blackhole:8,nuke:8};
@@ -98,27 +124,36 @@ const CAP={rpg:20,boomerang:12,jam:12,bees:40,toaster:36,freeze:36,bubble:16,plu
 // ---- life cycle
 export function add(type,by,mine,o,d,seed,extra){
   let n=0,old=null;for(const s of live)if(s.type==type){n++;old||=s}
-  if(n>=CAP[type]||live.length>=LIMIT&&(old||=live[0]))drop(old);
+  if(n>=CAP[type]||live.length>=LIMIT&&(old||=live[0]))drop(old,true);
   const q=pool[type]||(pool[type]=[]);let g=q.pop();
   // the real one has arrived since this stand in was made
   if(g?.toy&&G.assets.has(LOOK[type][0]))while(g){g.removeFromParent();g=q.pop()}
-  g||=make(type);
+  const at=dye(0);g||=make(type);
   if(!g.parent)G.scene.add(g);
   if(g.extra&&!g.extra.parent)G.scene.add(g.extra);
   if(g.extra)g.extra.visible=false;
   g.visible=true;g.scale.setScalar(1);g.rotation.set(0,0,0);
   const s={type,by,mine,p:o.clone(),d:d.clone(),v:V(),off:V(),t:0,seed,f:rng(seed),g,skip:by,
     life:4,r:.15,n:0,hit:[],state:0,tick:0,done:false,...extra};
-  live.push(s);TYPES[type].start?.(s);place(s);return s;
+  const w=gunOf(s),skin=skinOf(G.players.get(by)?.look,w);s.dye=ammoOf(skin,w);wear(g,type,skin);
+  live.push(s);dye(s.dye);TYPES[type].start?.(s);dye(at);place(s);return s;
 }
-export function drop(s){
+// quiet: it is only put away, so nothing of its skin bursts out
+export function drop(s,quiet){
   const i=live.indexOf(s);if(i<0)return;
+  if(!quiet&&!s.caught&&!s.got&&s.dye&&!SILENT.has(s.type)&&!TYPES[s.type].stays&&s.v.lengthSq()>4)crumble(s);
   live.splice(i,1);s.done=true;s.g.visible=false;
   if(s.g.extra)s.g.extra.visible=false;
-  pool[s.type].push(s.g);TYPES[s.type].end?.(s);
+  pool[s.type].push(s.g);const was=dye(s.dye);TYPES[s.type].end?.(s);dye(was);
 }
-export function clearShots(){while(live.length)drop(live[live.length-1])}
-export const dropOwner=id=>{for(let i=live.length;i--;)if(live[i]?.by===id)drop(live[i])};
+export function clearShots(){while(live.length)drop(live[live.length-1],true)}
+export const dropOwner=id=>{for(let i=live.length;i--;)if(live[i]?.by===id)drop(live[i],true)};
+// bits of the skin where it hit, at most once in a moment
+const SILENT=new Set(['glove','plunger','wave','puddle','piano','boomerang']);
+function crumble(s,k=.8){
+  if(!s.dye||s.t-(s.burstT??-1)<.12)return;
+  s.burstT=s.t;const was=dye(s.dye);G.fx?.crumbs?.(s.p,k);dye(was);
+}
 
 // move along velocity, stop at the first thing. Returns null | {wall} | {pl}
 const res={wall:null,pl:null,head:false,veh:null};
@@ -154,7 +189,7 @@ function place(s){
   s.g.position.copy(s.p).addScaledVector(s.off,Math.max(0,1-s.t/.22));
 }
 const face=(s,v)=>{if(v.lengthSq()>.01)s.g.quaternion.setFromUnitVectors(Z,d3.copy(v).normalize())};
-const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,gunOf(s),o);drop(s)};
+const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,gunOf(s),o);drop(s,true)};
 const owner=s=>G.players.get(s.by);
 // the weapon a flying thing belongs to. Packs may have several kinds for one weapon
 const gunOf=s=>TYPES[s.type].w||s.type;
@@ -308,7 +343,7 @@ export const TYPES={
         }else if(far<=to){
           s.len=far;s.state=1;d3.copy(s.p).addScaledVector(s.d,far);bonk(d3);
           if(s.mine){
-            if(wraw&&wb)G.world?.chip?.(wraw,60,true);
+            if(wraw&&wb)plainly(()=>G.world?.chip?.(wraw,60,true));
             if(far<5)shove(o,d2.copy(s.d).multiplyScalar(-15));     // punch a wall and fly off it
           }
         }else{s.len=to;if(to>=13)s.state=1}
@@ -335,10 +370,10 @@ export const TYPES={
           s.state=2;s.target=h.pl.id;centre(h.pl,d2);eyeOf(o,d3).sub(d2);const l=d3.length();
           d3.normalize();d3.y+=.3;d3.normalize();
           if(s.mine)hurt(h.pl,35,s.by,'plunger',d3,{knock:clamp(l*1.7,8,30)});
-          sound('plunger',s.p,{pitch:1.3});
+          sound('plunger',s.p,{pitch:1.3});crumble(s);
         }else if(h?.veh){if(s.mine)hurtVehicle(h.veh,30,s.by,'plunger');s.state=1}
         else if(h?.wall){
-          s.state=1;sound('plunger',s.p,{pitch:.8});
+          s.state=1;sound('plunger',s.p,{pitch:.8});crumble(s,.5);
           burst(smoke,s.p,6,3,2,()=>({s:.2,c:'#fff6e8',c2:'#c9b199',life:.3}));
         }else if(s.t>s.life)drop(s);
       }
@@ -422,6 +457,7 @@ export function syncHole(by,p){
 }
 function turn(s){if(!s.back){s.back=true;s.hit.length=0}}
 function strike(s,h,dmg,knock,head=1){
+  crumble(s);
   if(!s.mine)return;
   d3.copy(s.v).normalize();d3.y=Math.max(d3.y,.1);
   if(h.pl)hurt(h.pl,dmg*(h.head?head:1),s.by,gunOf(s),d3,{head:h.head&&head>1,knock});
@@ -433,6 +469,7 @@ function popBubble(s){
   sound('pop',s.p,{vol:.5,pitch:1.5});G.fx?.bubblepop?.(s.p,.9);
 }
 function bonk(p){
+  G.fx?.crumbs?.(p,1);
   sound('hit',p,{pitch:.7});G.fx?.ring?.(p,2,.22,'#fff',0);
   puff(p,{s:.5,heat:1.6,life:.14});burst(spark,p,9,13,10,()=>({s:1.1,line:1}));
 }
@@ -454,9 +491,14 @@ export function muzzle(p,out){
 export function stepShots(dt){
   for(let i=live.length;i--;){
     const s=live[i];if(!s)continue;
-    if(dt>0){s.t+=dt;TYPES[s.type].step(s,dt)}
+    dye(s.dye);
+    if(dt>0){
+      s.t+=dt;TYPES[s.type].step(s,dt);
+      if(s.dye&&!s.done&&!TYPES[s.type].stays&&s.type!='wave'&&s.v.lengthSq()>36)G.fx?.shed?.(s.g.position,s.v,dt);
+    }
     if(!s.done){place(s);TYPES[s.type].draw?.(s)}
   }
+  dye(0);
 }
 // ---- shooting at, pushing and blowing up things in the air
 // closest shootable along a ray, for hitscan guns
@@ -474,15 +516,16 @@ export function rayShots(o,d,max,by){
 }
 // pop it here. If it is not mine, a shot event naming its owner and number asks the owner to pop it
 export function shootDown(s,by){
-  if(s.mine)return TYPES[s.type].shot(s);
+  if(s.mine)return shotDown(s);
   const p=G.players.get(by);if(!p)return;
   eyeOf(p,d2);drop(s);
   G.send('shot',{id:by,w:gunOf(s),o:arr(d2),d:[0,0,1],s:s.seed,x:s.by});
 }
+const shotDown=s=>{const was=dye(s.dye);TYPES[s.type].shot(s);dye(was)};
 export function popShot(type,by,seed){
   const s=live.find(s=>gunOf(s)===type&&s.by===by&&s.seed===seed);
   if(!s||!TYPES[s.type].shot)return;
-  if(s.mine)TYPES[s.type].shot(s);else drop(s);
+  if(s.mine)shotDown(s);else drop(s);
 }
 // boom box: everything in the cone flies back where it came from
 const PUSH=new Set(['rpg','nuke','toaster','freeze','bees','bubble','disco','jam','boomerang','blackhole']);
@@ -500,7 +543,7 @@ export function onBlast(p,d){
   if(d.w=='suck')return syncHole(d.by,p);
   let best=null,bd=14;
   for(const s of live)if(!s.mine&&s.by===d.by&&gunOf(s)===d.w&&!TYPES[s.type].stays){const l=s.p.distanceTo(p);if(l<bd){bd=l;best=s}}
-  if(best)drop(best);
+  if(best)drop(best,true);
   for(const s of live)if(s.mine&&s.type=='jam'&&s.p.distanceTo(p)<d.r)s.life=Math.min(s.life,s.t+.12);
 }
 // ---- the packs bring their own. look:[mesh, toy stand in, size], cap: most at once, push: the boom box can send it back
@@ -508,4 +551,6 @@ for(const w in MORE)for(const k in MORE[w].shots||{}){
   const T=TYPES[k]=MORE[w].shots[k];
   T.w=w;LOOK[k]=T.look||['banana','slice',1];CAP[k]=T.cap||12;if(T.push)PUSH.add(k);
 }
+// [mesh, size] of what flies out of weapon w, for the locker. null when it is a bullet or something without a mesh of its own
+export const flier=w=>{for(const k in TYPES){const T=TYPES[k],L=LOOK[k];if((T.w||k)===w&&!T.make&&L)return[L[0],L[2]]}return null};
 Object.assign(kit,{live,owners,add,drop,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,basic,shared,toys:TOYS,EDGE});

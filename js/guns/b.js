@@ -115,17 +115,17 @@ export default {
       along(b.pants, 'z', s, .9);
       grow(b.sock, c ? 1 : ramp(m.act, .1, .26), 0, .6, .34); b.sock.position.z -= .56 * (s - 1); b.sock.rotation.y = 0;
     },
-    sound({ tone, noise, rr }) {
-      const f = rr(.93, 1.08);
-      noise('highpass', 3400, 1500, .025, .75); noise('bandpass', 900, 2600, .1, .5, { q: 1.6 });
-      tone('triangle', 150 * f, 262 * f, .42, .6, { vib: [27, 46] }); tone('square', 300 * f, 520 * f, .2, .12, { vib: [27, 90], lp: 1900 });
-      tone('sine', 150, 46, .13, 1);
+    // somebody's underpants pulled all the way up and let go
+    sound({ take }) {
+      take('slingshot', .7, p => { p.pluck(170, .6, 1, { soft: .75, bend: 1.3 }); p.noise('bandpass', 1900, 900, .03, 1, { dl: .05, a: .0006 }); p.struck('flesh', 130, .8, { dl: .05 }); }, 1, { takes: 4, wild: .05 });
     },
     sounds: {
-      charge({ tone, noise }) { tone('sawtooth', 96, 250, .5, .2, { lp: 900, vib: [31, 12], a: .05 }); for (let i = 0; i < 5; i++) noise('bandpass', 700 + i * 260, 900 + i * 300, .03, .3, { dl: i * .1, q: 7 }); },
-      plop({ tone, noise }) { noise('lowpass', 1500, 220, .1, .8, { q: 3 }); tone('sine', 420, 120, .09, .6); tone('sine', 120, 52, .1, .6); },
+      // the elastic creaks, higher and higher
+      charge({ take }) { take('slingshot_charge', .7, p => { p.tone('sawtooth', 90, 260, .55, .7, { lp: 1400, vib: [23, 14], a: .05, stay: .6, flut: [31, .7] }); for (let i = 0; i < 7; i++) p.noise('bandpass', 600 + i * 190, 900 + i * 230, .05, .7, { dl: i * .075, q: 5, a: .02, grain: 4000 }); }, .12); },
+      plop({ take }) { take('slingshot_plop', .3, p => { p.noise('lowpass', 1500, 220, .1, 1, { q: 4 }); p.struck('flesh', 110, 1, { d: 1.5 }); p.tone('sine', 420, 120, .09, .5); }, .53, { wild: .06 }); },
+      hit({ take }) { take('slingshot_hit', .2, p => p.noise('bandpass', 1900, 1100, .04, 1, { q: .8, a: .0005 }), .22); },
     },
-    limits: { loud: 1.7, extra: 0.33 },
+    limits: { loud: .38, extra: 1.6, feel: 'blunt' },
     duel: 1, bot: { arc: [14, 0] }, puff: { c: '#eaffb0', d: '#7fae3a', v: 22, n: 2, s: .22, g: 8, life: .5, cd: .6 },
   },
 
@@ -173,20 +173,18 @@ export default {
       const q = turning(b, m, m.inspect ? 9 : m.k >= 0 ? -7 * bump(m.k, 0, .5) : m.act < .25 ? -16 : 0, 12);
       hinge(b.wheels, 'x', q, 0, -.14, .3); hinge(b.back, 'x', q, 0, -.14, -.5);
     },
-    sound({ tone, noise, dip, rr }) {
-      const f = rr(.97, 1.04);
-      noise('highpass', 4200, 2200, .02, .8); noise('bandpass', 1900, 700, .07, .8, { q: 1.4 });
-      tone('sawtooth', 174 * f, 166 * f, .3, .3, { lp: 1300, vib: [44, 14] });                                 // the string
-      for (const [h, v] of [[1, .2], [2.76, .14], [5.4, .07]]) tone('sine', 1240 * f * h, 1232 * f * h, .55 / h + .1, v, { rv: .8 }); // the fork
-      tone('sine', 165, 42, .22, 1.1); dip(.6, .2);
-      for (const t of [.42, .62]) tone('square', 1046, 1046, .1, .07, { dl: t, lp: 2400 });                      // mind the back
+    // a fork off a thick string: wood, wire, and the fork still sings. Mind the back, beep beep
+    sound({ take, tone, dip }) {
+      take('crossbow', 1, p => { p.struck('log', 205, 1, { d: .8 }); p.pluck(87, .3, .9, { soft: .2, bend: .2 }); p.crack(.6, 4000); p.struck('steel', 1240, .55, { dl: .012, d: 1.3 }); p.drop(70, .7, .14); p.room('room', .25); });
+      dip(.6, .2); for (const t of [.46, .66]) tone('square', 1046, 1046, .1, .1, { dl: t, lp: 2400, stay: .7 });
     },
     sounds: {
-      ting({ tone, noise }) { noise('bandpass', 2600, 1300, .04, .6, { q: 2 }); for (const h of [1, 2.76]) tone('sine', 1560 * h, 1540 * h, .4, .2, { rv: .7, vib: [26, 30] }); tone('sine', 180, 70, .08, .5); },
-      lift({ tone, noise }) { tone('sawtooth', 70, 190, .8, .2, { lp: 700, a: .1, vib: [23, 6] }); noise('bandpass', 420, 1300, .8, .2, { a: .1, q: 3 }); noise('bandpass', 1500, 500, .06, .7, { dl: .95, q: 2 }); tone('triangle', 1240, 1240, .25, .2, { dl: .97, rv: .5 }); },
-      up({ tone }) { tone('triangle', 240, 980, .28, .35); tone('sine', 480, 1960, .28, .15, { dl: .03 }); },
+      ting({ take }) { take('crossbow_ting', .8, p => { p.struck('steel', 1560, 1, { d: .8, hard: 2 }); p.struck('stone', 600, .9); }, .17); },
+      lift({ take }) { take('crossbow_lift', 1.4, p => { p.tone('sawtooth', 70, 190, .8, .6, { lp: 800, a: .1, vib: [23, 6], stay: .6 }); p.struck('steel', 260, .7, { rub: .8, d: .2 }); p.part('clack', 1.3, { dl: .93, size: 1.4 }); p.struck('steel', 1240, .4, { dl: .96, d: .4 }); }, .16); },
+      up({ take }) { take('crossbow_up', .4, p => { p.tone('sawtooth', 110, 420, .28, .6, { lp: 1500, stay: .5 }); p.struck('steel', 500, .8, { dl: .24, d: .3 }); }, .15); },
+      hit({ take }) { take('crossbow_hit', .4, p => { p.struck('wood', 300, 1); p.struck('steel', 1560, .4, { d: .3 }); }, .21); },
     },
-    limits: { reach: 18, extra: 1.3 },
+    limits: { reach: 18, extra: 3.5, loud: .37, feel: 'blade' },
     duel: 0, bot: { arc: [9, 0], long: 1 }, puff: { c: '#eef4ff', d: '#9aa2b8', v: 30, n: 2, s: .2, life: .3 },
   },
 
@@ -227,16 +225,16 @@ export default {
     },
     hold: { p: [-.34, .95, .28], s: .7, k: .5 },
     move(b, m) { hinge(b.key, 'x', turning(b, m, m.fire ? 7 : m.k >= 0 ? 24 * bump(m.k, 0, .85) : m.inspect ? 3 : 0), 0, .08, -1); b.key.position.z += .05 * bump(m.act, 0, .12); },
-    sound({ tone, noise, rr }) {
-      const f = rr(.88, 1.14);
-      noise('highpass', 2000, 900, .018, .6); tone('sine', 620 * f, 120, .07, .75);
-      noise('lowpass', 900 * f, 260, .09, .75, { q: 9 }); tone('sine', 130, 50, .08, .7);
+    // thoop, splat
+    sound({ take }) {
+      take('paintball', .2, p => { const f = p.rr(.88, 1.14); p.tone('sine', 560 * f, 190, .05, 1, { a: .001 }); p.crack(.35, 1700); p.room('tube', .9); p.noise('lowpass', 1500 * f, 320, .08, .8, { q: 6, dl: .04 }); p.drop(75, .6, .07, { from: 2 }); }, 1, { takes: 6, wild: .06 });
     },
     sounds: {
-      splat({ tone, noise }) { noise('lowpass', 1900, 300, .09, .8, { q: 5 }); tone('sine', 300, 700, .05, .3); },
-      squeeze({ tone, noise }) { tone('sawtooth', 130, 330, .7, .14, { lp: 1100, vib: [19, 24], a: .1 }); for (let i = 0; i < 6; i++) noise('lowpass', 500 + i * 130, 260, .08, .6, { dl: i * .13, q: 9 }); },
+      splat({ take }) { take('paintball_splat', .25, p => { p.noise('lowpass', 2100, 300, .1, 1, { q: 5 }); p.noise('bandpass', 1500, 900, .09, .5, { dl: .04, grain: 500, q: 2 }); }, .26, { wild: .1 }); },
+      squeeze({ take }) { take('paintball_squeeze', .9, p => { for (let i = 0; i < 5; i++) p.noise('lowpass', 600 + i * 130, 260, .12, .9, { dl: i * .14, q: 8, a: .03 }); p.struck('steel', 1500, .8, { rub: .12, d: .1, dl: .7 }); p.part('click', .8, { dl: .78 }); }, .093); },
+      hit({ take }) { take('paintball_hit', .15, p => p.noise('lowpass', 2300, 400, .09, 1, { q: 6 }), .15, { takes: 4 }); },
     },
-    limits: { lim: [.06, 5], extra: 0.9 },
+    limits: { lim: [.06, 5], extra: 1.7, loud: .5 },
     duel: 1, bot: { arc: [13, 0], long: 1 }, puff: { c: '#ff5a8f', d: '#2f9bff', v: 26, n: 2, s: .2, g: 12, life: .4 },
   },
 
@@ -281,18 +279,19 @@ export default {
       hinge(b.jaw, 'x', .62 * bump(m.act, -.03, .24) + .22 * abs(sin(m.t * 24)) * chat, 0, .05, .95);
       hinge(b.crank, 'x', -2 * PI * (m.k >= 0 ? 2 * ramp(m.k, .2, .6) : ramp(m.act, .1, .6)), 0, 0, -.3);
     },
-    sound({ tone, noise, dip, rr }) {
-      const f = rr(.94, 1.07);
-      noise('highpass', 1700, 900, .02, .7); tone('sine', 170 * f, 720 * f, .07, .8); noise('bandpass', 800, 2400, .16, .8, { q: 1.4 }); tone('triangle', 300 * f, 150, .18, .4);
-      tone('sine', 120, 40, .26, 1.1); noise('lowpass', 1500, 180, .2, .6, { rv: .4 }); dip(.6, .2);
-      for (const t of [.2, .28, .36]) noise('bandpass', 2500, 2100, .022, .55, { dl: t, q: 7 });                  // the teeth
+    // ptoo, and the teeth chatter after it
+    sound({ take, dip }) {
+      take('grenade', .7, p => { p.noise('bandpass', 2600, 1200, .03, .9, { q: .8, a: .0006 }); p.say('uo', [210, 330, 190], .13, 1.3, { breath: .5, size: .9, dl: .01 }); p.drop(66, 1, .16, { dirt: 4 }); for (let i = 0; i < 7; i++) p.struck('china', 1500 + i % 2 * 260, .8 - i * .07, { dl: .2 + i * .047, d: 1.1, hard: 2 }); });
+      dip(.6, .2);
     },
     sounds: {
-      bonk({ tone }) { tone('sine', 640, 430, .09, .5); tone('triangle', 1280, 900, .04, .2); tone('sine', 150, 80, .07, .4); },
-      crunch({ noise, notes, rr }) { for (let i = 0; i < 7; i++) noise('bandpass', rr(1500, 4200), rr(900, 1600), rr(.02, .05), rr(.35, .6), { dl: .02 + i * rr(.02, .05), q: 4 }); notes('triangle', 988, [7, 3, 0, -5], .06, .1, .14, { dl: .12, rv: .4 }); },
-      coin({ tone, noise }) { noise('bandpass', 3600, 3000, .03, .4, { q: 5 }); tone('sine', 2100, 2100, .25, .2, { rv: .4 }); for (let i = 0; i < 6; i++) noise('bandpass', 1300 + i * 90, 1100, .03, .5, { dl: .3 + i * .055, q: 5 }); for (let i = 0; i < 5; i++) tone('sine', 520 + i * 70, 400, .05, .3, { dl: .75 + i * .06 }); },
+      bonk({ take }) { take('grenade_bonk', .2, p => { p.struck('china', 640, 1); p.struck('wood', 420, .8); }, .29, { wild: .08 }); },
+      crunch({ take }) { take('grenade_crunch', .8, p => { for (let i = 0, t = .01; i < 9; i++, t += p.rr(.02, .06)) { p.struck('china', p.rr(700, 2200), .7, { dl: t, d: .6 }); p.noise('bandpass', p.rr(1500, 3600), 1000, .05, .8, { dl: t, grain: 3000, q: 1 }); } p.drops('glass', 2600, 6, .4, { dl: .15, d: .3 }); }, .15); },
+      // a coin, a turn of the handle, and it rolls out
+      coin({ take }) { take('grenade_coin', 1.3, p => { p.struck('brass', 2100, .6, { d: .4 }); p.noise('bandpass', 1900, 1500, .08, .5, { dl: .1, grain: 5000 }); for (let i = 0; i < 6; i++) p.struck('steel', 700, .6, { dl: .3 + i * .055, d: .06 }); p.drops('china', 620, 6, .9, { dl: .72, gap: .1 }); }, .098); },
+      hit({ take }) { take('grenade_hit', .1, p => p.struck('china', 900, 1), .14); },
     },
-    limits: { loud: 1.8, reach: 18, extra: 0.6 },
+    limits: { loud: .48, reach: 18, extra: 2.3 },
     duel: 1, bot: { arc: [22, 4], feet: 1, min: 4 }, puff: { c: '#ffd0e4', d: '#ff3d6e', v: 18, n: 4, s: .24, g: 6, life: .5 },
   },
 
@@ -341,15 +340,17 @@ export default {
       const f = min(1, (b.v || 0) / 9); hinge(b.sheet, 'x', f * (.35 + .3 * sin(m.t * 23)) + .05 * sin(m.t * 2), 0, -.1, .125); b.sheet.scale.y = 1 + .7 * f; b.sheet.position.y += .07 * f;
       hinge(b.chain, 'x', .12 * sin(m.t * 3) + f * .2 * sin(m.t * 19), .31, .62, -.3); b.chain.position.y -= m.k >= 0 ? .2 * bump(m.k, .15, .4) : 0;
     },
-    sound({ tone, noise, rr }) {
-      noise('bandpass', 2300, 1700, .19, .5, { a: .02, q: .6 }); noise('lowpass', 620, 380, .18, .6, { a: .02, q: 2 });
-      const f = rr(260, 520); tone('sine', f, f * rr(1.4, 2), .09, .3, { dl: rr(0, .05) }); tone('sine', 82, 70, .17, .45, { a: .02 });
+    // a strong jet with a gurgle in it
+    sound({ take }) {
+      take('water', .3, p => { p.noise('bandpass', 1300, 1000, .2, .9, { a: .035, q: .9, stay: .3, flut: [p.rr(14, 24), .5] }); p.cut('highpass', 450); for (let i = 0; i < 3; i++) { const f = p.rr(220, 420); p.tone('sine', f, f * 1.8, .05, .6, { dl: p.rr(0, .15) }); } }, .8, { takes: 6, wild: .08 });
     },
     sounds: {
-      flush({ tone, noise }) { noise('bandpass', 500, 1900, .5, .7, { a: .12, q: .8 }); noise('lowpass', 1500, 160, 1, .9, { dl: .25, a: .1, q: 3, rv: .4 }); tone('sine', 260, 60, .9, .5, { dl: .3, vib: [13, 50] }); for (let i = 0; i < 4; i++) tone('sine', 170 + i * 30, 420 + i * 60, .09, .4, { dl: .85 + i * .1 }); },
-      hiss({ noise }) { noise('highpass', 3200, 5200, .5, .4, { a: .02, rv: .3 }); },
+      // the chain, the rush, the last gulp
+      flush({ take }) { take('water_flush', 1.6, p => { p.struck('steel', 800, .5, { d: .1 }); p.part('clack', .8, { dl: .06, size: 1.5 }); p.noise('bandpass', 700, 2100, .5, .9, { dl: .1, a: .12, q: .6, stay: .3 }); p.noise('lowpass', 1500, 180, .9, 1, { dl: .3, a: .1, q: 3, stay: .2, flut: [9, .6] }); for (let i = 0; i < 4; i++) p.tone('sine', 150 + i * 30, 420 + i * 60, .09, .9, { dl: 1.05 + i * .09 }); p.room('box', .3); }, .074); },
+      hiss({ take }) { take('water_hiss', .6, p => p.noise('highpass', 3200, 5200, .5, 1, { a: .02, grain: 5000 }), .23, { rv: .3 }); },
+      hit({ take }) { take('water_hit', .1, p => p.noise('bandpass', 1700, 900, .07, 1, { q: 1 }), .16); },
     },
-    limits: { lim: [.12, 3], loud: 0.99, extra: 2.4 },
+    limits: { lim: [.12, 3], loud: .31, extra: 7.3 },
     duel: 2, puff: { c: '#e6fbff', d: '#35b8f5', v: 24, n: 2, s: .2, g: 14, life: .5, star: 0 },
   },
 
@@ -378,15 +379,20 @@ export default {
       along(b.tongue, 'z', u + .15 * u * sin(m.t * 60), .42); b.tongue.visible = u > .04;
       const c = max(.001, 1 - u); b.curl.scale.set(1, c, c); b.curl.position.set(0, .13 * (1 - c), .47 * (1 - c));
     },
-    sound({ tone, noise, dip, rr }) {
-      const f = rr(.96, 1.05);
-      noise('highpass', 3000, 900, .03, .9); noise('lowpass', 3200, 150, .32, 1, { rv: .6 }); tone('sine', 150, 36, .34, 1.15); dip(.4, .3);
-      // the blower: a goose at a birthday
-      tone('sawtooth', 392 * f, 587 * f, .3, .34, { dl: .03, sw: .12, lp: 2300, vib: [31, 26] }); tone('square', 396 * f, 592 * f, .28, .16, { dl: .03, sw: .12, lp: 1500 }); tone('sawtooth', 587 * f, 300 * f, .12, .2, { dl: .33, lp: 1700 });
-      for (let i = 0; i < 4; i++) noise('highpass', 5200, 4200, .02, .2, { dl: .2 + i * .05 });
+    // a cardboard tube goes off, and the blower unrolls: a goose at a birthday
+    sound({ take, dip }) {
+      take('confetti', 1, p => {
+        p.crack(1, 3000); p.blast(3600, .16, 1, { dirt: 5 }); p.drop(56, 1, .2, { dirt: 5 }); p.struck('log', 230, .7); p.room('tube', .5);
+        for (const [t, d, k] of [[.1, .12, .9], [.28, .3, 1]]) p.say('ena', [350 * k, 590 * k, 610 * k, 580 * k, 360 * k], d, 1.3, { dl: t, rough: .35, breath: .25, size: 1.15 });
+        p.noise('highpass', 5200, 4200, .4, .4, { dl: .15, a: .1, grain: 120 });
+      }, 1);
+      dip(.4, .3);
     },
-    sounds: { wrap({ tone, noise, rr }) { for (let i = 0; i < 8; i++) noise('highpass', rr(3800, 6200), 3000, .05, .3, { dl: i * .085 }); noise('bandpass', 900, 400, .06, .7, { dl: .9, q: 2 }); tone('triangle', 523, 784, .14, .3, { dl: .95, rv: .4 }); } },
-    limits: { reach: 18, extra: 0.7 },
+    sounds: {
+      wrap({ take }) { take('confetti_wrap', 1.3, p => { for (let i = 0; i < 6; i++) p.noise('highpass', p.rr(2600, 4600), 3000, .1, .9, { dl: i * .12, a: .02, grain: 3500 }); p.struck('log', 260, 1, { dl: .88 }); p.say('e', [520, 700], .1, .6, { dl: .98, size: 1.3 }); }, .092); },
+      hit({ take }) { take('confetti_hit', .2, p => p.noise('highpass', 3600, 3000, .14, 1, { grain: 1200 }), .68); },
+    },
+    limits: { reach: 18, extra: 1.7, loud: .39 },
     duel: 2, puff: { c: '#ffcb1f', d: '#ee2f78', v: 17, n: 7, s: .2, g: 7, life: .7, wide: 5 },
   },
 
@@ -447,18 +453,20 @@ export default {
       b.q = (b.q || 0) + m.dt * (m.inspect ? 9 : m.act < 1 ? 14 : .5); hinge(b.hands, 'z', -b.q, 0, .05);
       hinge(b.hammer, 'z', m.inspect > .35 && m.inspect < .7 ? .3 * sin(m.t * 80) : 0, 0, .46);
     },
-    sound({ tone, noise }) {
-      noise('bandpass', 500, 1900, .15, .6, { a: .03, q: 1.3 }); tone('sine', 190, 60, .12, .8);
-      for (let i = 0; i < 4; i++) noise('bandpass', 3300, 2900, .012, .6, { dl: i * .035, q: 9 }); tone('triangle', 1760, 1760, .2, .22, { dl: .14, rv: .5 });
+    // thrown ticking, with one small ring when it leaves the hand
+    sound({ take }) {
+      take('sticky', .6, p => { p.air(1100, .2, .8, { at: .4 }); for (let i = 0; i < 6; i++) p.struck(i % 2 ? 'steel' : 'plastic', i % 2 ? 1500 : 1150, .9, { dl: .03 + i * .065, d: .1, hard: 2 }); p.struck('brass', 2700, .8, { dl: .1, d: .35 }); p.struck('brass', 3050, .6, { dl: .16, d: .35 }); p.drop(95, .6, .08); });
     },
     sounds: {
-      glue({ tone, noise }) { noise('lowpass', 800, 200, .14, 1, { q: 7 }); tone('sine', 330, 90, .1, .6); tone('sine', 140, 300, .09, .4, { dl: .09 }); },
-      tick({ noise }) { noise('bandpass', 3100, 2800, .014, .5, { q: 9 }); },
-      ring({ tone, noise }) { for (let i = 0; i < 4; i++) { tone('triangle', i % 2 ? 2093 : 1661, i % 2 ? 2093 : 1661, .07, .26, { dl: i * .04 }); noise('bandpass', 4200, 4000, .012, .4, { dl: i * .04, q: 6 }); } tone('square', 830, 830, .16, .06, { lp: 2600 }); },
-      crash({ tone, noise, rr }) { for (const f of [1661, 2093, 2637, 3322]) tone('triangle', f, f * .96, rr(.5, .8), .16, { rv: .8, vib: [17, 20] }); noise('highpass', 5200, 3000, .12, .4); tone('triangle', 420, 1500, .12, .3, { vib: [30, 200] }); },
-      wind({ noise }) { for (let i = 0; i < 12; i++) noise('bandpass', 1900 + i % 4 * 180, 1700, .016, .55, { dl: i * .045 + (i > 3) * .12 + (i > 7) * .12, q: 7 }); },
+      glue({ take }) { take('sticky_glue', .3, p => { p.noise('lowpass', 900, 200, .14, 1, { q: 7 }); p.struck('flesh', 150, .9); p.tone('sine', 140, 330, .09, .5, { dl: .09 }); }, .4); },
+      tick({ take }) { take('sticky_tick', .1, p => p.struck('steel', 1700, 1, { d: .07, hard: 2 }), .19, { takes: 2 }); },
+      ring({ take }) { take('sticky_ring', .3, p => { for (let i = 0; i < 5; i++) p.struck('brass', i % 2 ? 2093 : 1661, .8, { dl: i * .034, d: .3, hard: 2 }); }, .11); },
+      // the bell, the spring and every little wheel
+      crash({ take }) { take('sticky_crash', 1.2, p => { p.struck('brass', 1661, .9, { d: .5 }); p.struck('tin', 420, 1, { d: 1.5 }); p.spring(330, .4, .5, { dl: .06 }); p.drops('brass', 2900, 8, .6, { dl: .12, d: .2 }); }, .2); },
+      wind({ take }) { take('sticky_wind', 1, p => { for (let i = 0; i < 12; i++) p.struck('steel', 900 + i % 4 * 120, .8, { dl: i * .045 + (i > 3) * .12 + (i > 7) * .12, d: .05, hard: 2 }); }, .13); },
+      hit({ take }) { take('sticky_hit', .3, p => p.struck('brass', 1900, 1, { d: .25 }), .11); },
     },
-    limits: { extra: 0.8 },
+    limits: { extra: 2.4, loud: .29, feel: 'blunt' },
     duel: 1, bot: { arc: [20, 3.5], min: 3.5 }, puff: { c: '#ff9ad2', d: '#ffc21a', v: 14, n: 4, s: .2, g: 10, life: .5, star: 0 },
   },
 
@@ -503,19 +511,21 @@ export default {
       const on = c ? 1 : m.k >= 0 ? ramp(m.k, .85, 1) : ramp(m.act, .12, .28);
       grow(b.arrow, on, 0, .04, 0); b.arrow.position.z += .12 - .5 * q;
     },
-    sound({ tone, noise, notes, rr }) {
-      const f = rr(.98, 1.03);
-      noise('highpass', 3800, 2000, .018, .65); tone('triangle', 196 * f, 194 * f, .55, .7, { lp: 2600 }); tone('sine', 170, 70, .1, .6);
-      notes('triangle', 784 * f, [0, 4, 7, 11, 14], .03, .4, .3, { rv: .9 }); noise('bandpass', 900, 3200, .16, .4, { a: .02, q: 1.6 });
+    // a whole harp in one pull: the thick string first, the others ripple up after it
+    sound({ take }) {
+      take('bow', 1.1, p => { p.pluck(220, .6, 1, { soft: .7, bend: .04 }); [0, 4, 7, 11, 14, 16].forEach((n, i) => p.pluck(494 * p.semi(n), .7, 1, { dl: .08 + i * .06, soft: .6 })); }, 1, { wild: .006 });
     },
     sounds: {
-      charge({ tone, noise, notes }) { notes('triangle', 196, [0, 4, 7, 12, 16, 19, 24], .1, .16, .22, { rv: .3 }); tone('sawtooth', 70, 125, .7, .1, { lp: 500, a: .1, vib: [17, 5] }); for (let i = 0; i < 4; i++) noise('bandpass', 800 + i * 150, 700, .025, .25, { dl: .1 + i * .17, q: 8 }); },
-      chord({ notes, noise }) { notes('sine', 1568, [0, 4, 7, 12], .02, .7, .13, { rv: 1.2 }); noise('highpass', 7000, 5200, .3, .12, { a: .02, rv: .5 }); },
-      heart({ tone, noise }) { tone('sine', 88, 48, .1, 1); tone('sine', 82, 44, .14, .9, { dl: .14 }); noise('bandpass', 1900, 700, .05, .6, { q: 2 }); tone('triangle', 660, 440, .3, .25, { dl: .04, rv: .5 }); },
-      thock({ tone, noise }) { noise('bandpass', 1300, 600, .05, .8, { q: 2 }); tone('triangle', 230, 225, .3, .4, { vib: [33, 20] }); },
-      strum({ notes }) { notes('triangle', 294, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21], .07, .35, .2, { rv: .6 }); notes('triangle', 1175, [0, -5, -8, -12], .05, .3, .14, { dl: .8, rv: .6 }); },
+      // wood bends, string by string
+      charge({ take }) { take('bow_charge', 1, p => { [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => p.pluck(196 * p.semi(n), .3, .6, { dl: i * .1, soft: .6 })); for (let i = 0; i < 6; i++) p.struck('log', 260 + i * 40, .5, { dl: .05 + i * .12, rub: .04, d: .5 }); }, .073, { wild: 0 }); },
+      chord({ take }) { take('bow_chord', 1.2, p => [0, 4, 7, 12].forEach((n, i) => p.struck('glass', 1568 * p.semi(n), .7, { dl: i * .02, d: 1.5, hard: .5 })), .098, { rv: .8 }); },
+      // bu bum
+      heart({ take }) { take('bow_heart', .7, p => { p.drop(56, 1, .11, { dirt: 2, from: 2 }); p.drop(48, .9, .16, { dl: .15, dirt: 2, from: 2 }); p.pluck(660, .4, .5, { dl: .02 }); p.crack(.4, 2000); }, 1.5); },
+      thock({ take }) { take('bow_thock', .5, p => { p.struck('wood', 300, 1); p.struck('log', 180, .8); p.pluck(150, .3, .6, { dl: .01, soft: .5, bend: .2 }); }, .4); },
+      strum({ take }) { take('bow_strum', 1.6, p => { [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].forEach((n, i) => p.pluck(294 * p.semi(n), .8, .6, { dl: i * .07, soft: .4 })); [0, -5, -8, -12].forEach((n, i) => p.pluck(1175 * p.semi(n), .5, .4, { dl: .8 + i * .05 })); p.room('room', .2); }, .059, { wild: 0, takes: 1 }); },
+      hit({ take }) { take('bow_hit', .5, p => p.pluck(784, .4, 1, { soft: .3 }), .11); },
     },
-    limits: { reach: 18, extra: 1 },
+    limits: { reach: 18, extra: 3.8, loud: .22, feel: 'blade' },
     duel: 0, bot: { arc: [11, 0], long: 1 }, puff: { c: '#ffe27a', d: '#ff5a8f', v: 30, n: 2, s: .18, life: .35, cd: .7 },
   },
 
@@ -555,16 +565,17 @@ export default {
       b.up = (b.up || 0) + (busy - (b.up || 0)) * min(1, m.dt * 7);
       const s = .55 + .75 * b.up + .1 * sin(m.t * 47) * b.up; b.hair.scale.set(1 + .25 * b.up, s, 1 + .25 * b.up); b.hair.position.set(0, .2 * (1 - s), -.35 * -.25 * b.up);
     },
-    sound({ tone, noise, rr }) {
-      noise('highpass', 5600, 2600, .03, .75);
-      for (let i = 0; i < 4; i++) noise('bandpass', rr(2200, 6200), rr(1200, 2400), rr(.01, .022), .7, { dl: .012 + i * rr(.016, .032), q: 3 });
-      tone('sawtooth', rr(105, 130), 92, .13, .34, { lp: 2100, vib: [61, 40] }); tone('sine', 104, 50, .12, .8);
+    // a jumper over the head in the dark: dry snaps in a row
+    sound({ take }) {
+      take('lightning', .25, p => { p.tone('sawtooth', 95, 120, .13, .55, { fm: [1.41, 2.2, 1], flut: [61, .6] }); for (let i = 0, t = 0; i < 6; i++, t += p.rr(.01, .03)) { p.noise('bandpass', p.rr(2200, 6200), 1800, p.rr(.008, .02), 1.2, { dl: t, q: 1, a: .0004 }); p.tone('square', p.rr(1800, 3600), 300, .018, .4, { dl: t, a: .0005 }); } p.drop(95, .4, .06, { from: 1 }); }, 1, { takes: 6, wild: .08 });
     },
     sounds: {
-      hop({ tone, noise }) { noise('highpass', 4800, 2600, .025, .5); tone('square', 1500, 260, .05, .16, { lp: 3600 }); },
-      rub({ tone, noise }) { for (let i = 0; i < 6; i++) { tone('sawtooth', i % 2 ? 620 : 430, i % 2 ? 430 : 660, .11, .12, { dl: i * .15, lp: 1900, vib: [41, 50] }); noise('bandpass', 1500, 2200, .1, .3, { dl: i * .15, q: 2 }); } noise('highpass', 5600, 2600, .05, .6, { dl: 1 }); },
+      hop({ take }) { take('lightning_hop', .15, p => { p.tone('square', 2400, 260, .06, .6, { a: .0006, fm: [1.41, 1] }); p.noise('highpass', 4800, 2600, .03, 1, { a: .0005 }); }, .23); },
+      // the balloon is rubbed, it squeaks, it bites
+      rub({ take }) { take('lightning_rub', 1.2, p => { for (let i = 0; i < 6; i++) p.struck('rubber', i % 2 ? 620 : 470, 1, { dl: i * .15, rub: .12, d: 1.5, sag: .3 }); for (let i = 0; i < 6; i++) p.tone('sawtooth', i % 2 ? 660 : 430, i % 2 ? 430 : 700, .11, .25, { dl: i * .15, lp: 2600, vib: [41, 50], a: .02 }); p.noise('highpass', 4200, 2600, .14, 1, { dl: 1, grain: 900 }); }, .16); },
+      hit({ take }) { take('lightning_hit', .1, p => p.noise('highpass', 4600, 3000, .06, 1, { grain: 2000 }), 1); },
     },
-    limits: { loud: 1.6, lim: [.08, 4], extra: 0.7 },
+    limits: { loud: .39, lim: [.08, 4], extra: 2.9, feel: 'zap' },
     duel: 2, puff: { c: '#e9fbff', d: '#7a5cff', v: 26, n: 2, s: .16, life: .22, wide: 3 },
   },
 
@@ -627,16 +638,17 @@ export default {
       const f = max(b.g, i ? 1 : 0), a = m.t * 7; b.moth.scale.x = .62 + .38 * abs(sin(m.t * (f > .3 ? 38 : 4)));
       b.moth.position.set(f * .3 * sin(a), f * (.16 + .1 * sin(a * 1.7)), f * (.25 + .28 * cos(a)));
     },
-    sound({ tone, noise, rr }) {
-      const f = rr(.992, 1.008);
-      for (const [h, v] of [[1, .3], [1.498, .2], [2.01, .14]]) tone('sawtooth', 110 * f * h, 111 * f * h, .2, v, { lp: 1500, a: .02 });
-      tone('sine', 1760 * f, 1772 * f, .18, .12, { a: .02, vib: [14, 30] }); noise('bandpass', 4600, 5200, .16, .2, { a: .02, q: 2 }); tone('sine', 55, 55, .2, .6, { a: .02 });
+    // one thick beam of light: a hum you feel, and a wet finger on a glass on top
+    sound({ take }) {
+      take('laser', .3, p => { for (const [h, v] of [[1, .6], [1.498, .35], [2.01, .3]]) p.tone('sawtooth', 110 * h, 110 * h, .24, v, { lp: 1300, a: .05, stay: .5 }); p.tone('sine', 1320, 1320, .24, .55, { a: .05, stay: .5, flut: [14, .5] }); p.tone('sine', 1988, 1988, .24, .3, { a: .05, stay: .5, flut: [21, .6] }); p.noise('bandpass', 5200, 5200, .22, .3, { a: .05, q: 2, grain: 700 }); }, .75, { takes: 2, wild: .004 });
     },
     sounds: {
-      click({ tone, noise }) { noise('bandpass', 2700, 1900, .018, 1, { q: 2 }); noise('bandpass', 1500, 1100, .02, .7, { dl: .045, q: 3 }); tone('sine', 90, 220, .12, .8); tone('sine', 880, 1760, .14, .25, { dl: .03 }); },
-      cool({ tone, noise }) { noise('highpass', 3000, 6000, .8, .35, { a: .03 }); tone('sine', 900, 120, .5, .25); for (const t of [1.0, 1.2]) noise('bandpass', 2700, 1900, .02, .8, { dl: t, q: 2 }); },
+      click({ take }) { take('laser_click', .4, p => { p.part('click', 1, { size: 1.2 }); p.part('clack', .8, { dl: .05 }); p.tone('sine', 330, 1320, .2, .7, { dl: .05, a: .02, stay: .4 }); p.drop(90, .5, .1, { dl: .05 }); }, .11); },
+      // it ticks as it cools, then a new bulb
+      cool({ take }) { take('laser_cool', 1.4, p => { p.noise('highpass', 3000, 6000, .6, .6, { a: .03 }); p.tone('sine', 1320, 110, .5, .5); for (const t of [.35, .5, .72]) p.struck('tin', 1500, .5, { dl: t, d: .3 }); p.struck('glass', 1500, .6, { rub: .2, d: .1, dl: .8 }); p.part('clack', 1, { dl: 1.1 }); }, .1); },
+      hit({ take }) { take('laser_hit', .12, p => p.noise('highpass', 4200, 5600, .09, 1, { grain: 2500 }), .61); },
     },
-    limits: { lim: [.13, 3], loud: 1.44, extra: 1.9 },
+    limits: { lim: [.13, 3], loud: .28, extra: 8.5, feel: 'zap' },
     duel: 0, bot: { long: 1 }, puff: { c: '#fffbe0', d: '#ffb01f', v: 40, n: 2, s: .13, life: .22, star: 0 },
   },
 
@@ -685,19 +697,24 @@ export default {
       b.sig = (b.sig ?? -.75) + ((c >= 1 ? .55 : c ? -.5 + .6 * c : -.75) - (b.sig ?? -.75)) * min(1, m.dt * 16);
       hinge(b.signal, 'z', b.sig, -.3, .68);
     },
-    sound({ tone, noise, dip, rr }) {
-      const f = rr(.98, 1.03);
-      noise('highpass', 5000, 1200, .035, 1); noise('bandpass', 1200, 140, .8, .9, { rv: 1.1, q: .5 }); tone('sine', 170, 27, .6, 1.25, { rv: .2 }); tone('sawtooth', 1900, 70, .14, .4, { lp: 4000 }); dip(.15, .6);
-      for (const [n, v] of [[1, .2], [1.26, .16], [1.5, .13]]) tone('triangle', 622 * f * n, 560 * f * n, .5, v, { dl: .05, a: .02, rv: .9, vib: [9, 8] });  // the whistle
-      noise('highpass', 2600, 1800, .45, .22, { dl: .05, a: .02 });
+    // a whole train comes out of it: the boiler goes, the whistle screams past
+    sound({ take, dip }) {
+      take('railgun', 1.4, p => {
+        p.noise('highpass', 4600, 1600, .09, 1, { a: .0006 }); p.drop(40, 1.1, .2, { dirt: 7 }); p.struck('steel', 190, .8, { d: .25 });
+        for (const [n, v] of [[1, .42], [1.26, .36], [1.5, .32], [2.52, .15]]) p.tone('triangle', 640 * n, 500 * n, .85, v, { dl: .09, a: .03, stay: .5, sw: .5, vib: [11, 7] });
+        for (let i = 0; i < 3; i++) p.noise('bandpass', 1100, 500, .09, .7, { dl: .5 + i * .14, a: .01 });
+      }, 1);
+      dip(.15, .6);
     },
     sounds: {
       // chuff, chuff, chuff chuff chuff
-      charge({ tone, noise }) { let t = 0; for (let i = 0; i < 9; i++) { noise('bandpass', 520 + i * 90, 260 + i * 60, .085, .75, { dl: t, q: 1.1 }); tone('sine', 92 + i * 7, 50, .07, .6, { dl: t }); t += .19 * .82 ** i + .035; } tone('triangle', 110, 440, 1, .12, { a: .2, vib: [19, 9] }); },
-      crash({ tone, noise, rr }) { noise('lowpass', 2200, 160, .3, .8, { rv: .6 }); tone('sine', 120, 38, .25, .8); for (let i = 0; i < 3; i++) tone('triangle', rr(900, 2400), rr(700, 1500), .25, .14, { dl: i * .05, rv: .5 }); },
-      coal({ tone, noise }) { for (let i = 0; i < 3; i++) { noise('bandpass', 2400, 1300, .11, .5, { dl: i * .42, q: 1.2 }); for (let j = 0; j < 3; j++) noise('bandpass', 700 + j * 200, 400, .03, .5, { dl: i * .42 + .17 + j * .035, q: 3 }); } tone('triangle', 740, 700, .12, .25, { dl: 1.4, rv: .5 }); tone('triangle', 740, 700, .2, .25, { dl: 1.55, rv: .5 }); },
+      charge({ take }) { take('railgun_charge', 1.4, p => { let t = 0; for (let i = 0; i < 9; i++) { p.noise('bandpass', 620 + i * 110, 300 + i * 60, .1, 1, { dl: t, q: .8, a: .01 }); p.drop(62 + i * 4, .6, .08, { dl: t, from: 2 }); p.struck('steel', 420 + i * 20, .25, { dl: t + .05, d: .1 }); t += .19 * .82 ** i + .035; } p.tone('triangle', 110, 440, 1, .25, { a: .2, vib: [19, 9] }); }, .15, { wild: 0 }); },
+      crash({ take }) { take('railgun_crash', .9, p => { p.blast(2600, .3, 1); p.drop(40, .9, .3); p.drops('steel', 800, 6, .6, { dl: .05, d: .3 }); p.struck('stone', 300, 1); }, .39, { rv: .4 }); },
+      // three shovels of coal, toot toot
+      coal({ take }) { take('railgun_coal', 2, p => { for (let i = 0; i < 3; i++) { p.struck('steel', 700, .6, { dl: i * .42, rub: .12, d: .2 }); p.noise('bandpass', 2400, 1300, .13, .8, { dl: i * .42, q: .8, a: .02, grain: 2500 }); p.drops('stone', 700, 5, .9, { dl: i * .42 + .17, gap: .05 }); } for (const [t, d] of [[1.42, .1], [1.57, .24]]) for (const n of [1, 1.26, 1.5]) p.tone('triangle', 740 * n, 700 * n, d, .35, { dl: t, a: .02, stay: .5 }); }, .054); },
+      hit({ take }) { take('railgun_hit', .4, p => p.struck('steel', 240, 1, { d: .4 }), .19); },
     },
-    limits: { prio: 1.5, reach: 24, extra: 1.6 },
+    limits: { prio: 1.5, reach: 24, extra: 2.5, loud: .59, feel: 'heavy' },
     duel: 0, bot: { long: 1 }, puff: { c: '#ffffff', d: '#b9b0cc', v: 28, n: 7, s: .3, life: .6, cd: 1, wide: 2 },
   },
 };

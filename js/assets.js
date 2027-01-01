@@ -3,7 +3,8 @@ import { toon, inkMat } from './toon.js';
 import { ALL, GEARS, drawn } from './skins/index.js';
 import { unpack } from './unpack.js';
 import { ASSETS as A } from './assets.data.js';
-import { G, WEAPONS } from './core.js';
+import { G, WEAPONS, FITS, meshFit } from './core.js';
+import { liven } from './wear.js';
 import a from './guns/a.data.js';
 import b from './guns/b.data.js';
 import c from './guns/c.data.js';
@@ -69,18 +70,24 @@ async function download(p) {
     await sleep(400 * 3 ** i);
   }
 }
-const half = THREE.DataUtils.toHalfFloat;
+const half = THREE.DataUtils.toHalfFloat, FLIES = new Set(['warhead', 'boomerangB', 'jamB', 'nukeB', 'bee', 'toast', 'plungerB', 'discoB', 'fistB']);
 function fill(kit, b) {
   const { n, mx } = kit, u = unpack(b, kit.at, kit), P = new Uint16Array(n * 4), at = (a, norm) => new THREE.BufferAttribute(a, 4, norm);
   // half floats on the graphics card: 8 bytes for a place instead of 12
   for (let i = 0; i < n * 4; i++) P[i] = i % 4 == 3 ? 15360 : half(u.p[i] / 32767 * mx);
+  // things that are fired wear the skin of their gun, but were baked without saying where the paint goes: all but ink and lights
+  const flies = !A.boxes[kit.k] && (kit.k.includes('.') || FLIES.has(kit.k));
+  if (flies) for (let i = 0; i < n * 4; i += 4) if (u.m[i + 2] < 128 && u.c[i] + u.c[i + 1] + u.c[i + 2] > 330) u.m[i + 1] = 255;
   // guns: the unused alpha says how high a point is, 0 lowest to 255 highest painted one, for icing and snow on top
-  if (A.boxes[kit.k]) {
+  if (flies || A.boxes[kit.k]) {
     let lo = 1e9, hi = -1e9;
     const paint = i => u.m[i * 4 + 1] > 127, y = i => u.p[i * 4 + 1];
     for (let i = 0; i < n; i++) if (paint(i)) { lo = Math.min(lo, y(i)); hi = Math.max(hi, y(i)); }
     if (hi > lo) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = Math.max(0, Math.min(255, (y(i) - lo) / (hi - lo) * 255));
   }
+  // monkes: the same from the ground up, for the furs. An arm is as high as a hand hangs
+  if (/^[mt]\d+_|^jet$/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = Math.max(0, Math.min(255, u.p[i * 4 + 1] / 32767 * mx / 3.2 * 255));
+  else if (/^arm[LR]r/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = 90;
   const list = { position: new THREE.Float16BufferAttribute(P, 4), normal: at(u.N, true), color: at(u.c, true), aM: at(u.m, true) };
   list.position.array = P;
   if (u.si) { list.skinIndex = at(u.si); list.skinWeight = at(u.sw, true); }
@@ -106,7 +113,7 @@ function load(name) {
     }
     p.has = true;
     for (const f of p.then.splice(0)) f();
-  })().catch(e => { p.job = null; p.then.length = 0; throw e; }));
+  })().catch(e => { p.job = null; throw e; }));
 }
 // runs f when mesh k has arrived, and sends for it
 function when(k, f) {
@@ -116,7 +123,7 @@ function when(k, f) {
 }
 
 // ---------- meshes ----------
-const INK = inkMat(.024), BODY = toon(), guns = [], inks = {}, twins = {};
+const INK = inkMat(.024), BODY = toon(), guns = [], inks = {}, twins = {}, furs = new Map();
 // one material pair per weapon skin, shared by everyone wearing it
 function gunMat(s) {
   const e = guns[s] || (guns[s] = { m: toon({ skin: s }), i: ALL[s].move || ALL[s].line || /\bsee\b/.test(ALL[s].color) || !s ? inkMat(.02, s) : gunMat(0).i, in: new Map() });
@@ -276,7 +283,7 @@ export const assets = {
   // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
   // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
   body(char = 0, fit = 0) {
-    const lava = fit == 5, f = lava ? 0 : fit, skin = lava ? 3 : 0, g = rigged(`m${char}_${f}`, skin, LIMIT, `m${char}_0`);
+    const f = meshFit(fit), skin = FITS[fit][2].skin || 0, plain = [`m${char}_0`, `m${char % 4}_0`], g = rigged(`m${char}_${f}`, skin, LIMIT, plain.find(k => kits[k].has) || plain[0]);
     // hat and jet do not bend. With a material of their own three.js need not work out the shader again for each of them, every frame
     const mat = g.mat, m2 = g.mat2 = toon({ skin }), i2 = twins[skin] || (twins[skin] = inkMat(.024, skin));
     m2.userData.u = mat.userData.u;
@@ -289,25 +296,39 @@ export const assets = {
       return o;
     };
     g.hat = on(`t${char}_${f}`, 'head'); g.jet = on('jet', 'chest');
+    g.live = liven(g, fit);
     return g;
+  },
+  // A fur is a program for the graphics card too. One monke in it is kept for each scene, so it is built only once, on the
+  // side. False while it is not ready. change = what that scene does to the material of a body
+  furred(fit, scene, change) {
+    if (!FITS[fit][2].skin) return true;
+    const k = fit + scene.uuid;
+    let d = furs.get(k);
+    if (!d) {
+      furs.set(k, d = { ok: false, body: assets.body(0, fit) });
+      change?.(d.body);
+      Promise.race([G.gl.compileAsync(d.body, G.cam, scene), sleep(4000)]).catch(() => {}).then(() => { d.ok = true; });
+    }
+    return d.ok;
   },
   // First person forearm pointing along +z, palm down. L has its thumb on -x. Bones fore, hand, grip, tip, thumb. setGrip(0 open .. 1 fist)
   arm(side = 'R', char = 0, fit = 0) {
-    const s = fit == 2 || fit == 3 ? '_' + fit : char || '', g = rigged(`arm${side}r${s}`, fit == 5 ? 3 : 0), q = side == 'L' ? -1 : 1, b = g.bones;
+    const s = kits[`arm${side}r_${fit}`] ? '_' + fit : char || '', g = rigged(`arm${side}r${s}`, FITS[fit][2].skin || 0, null, `arm${side}r`), q = side == 'L' ? -1 : 1, b = g.bones;
     g.setGrip = k => { b.grip.rotation.x = 1.6 * k; b.tip.rotation.x = 1.75 * k; b.thumb.rotation.set(.5 * k, -.75 * q * k, 0); g.grip = k; };
     g.setGrip(.25);
     return g;
   },
   // For pictures of things ('gun:rpg:3', 'pow:speed', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture(key) {
-    const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
+    const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' ? meshFit(a) : 0;
     const need = (kind == 'pow' ? [POWERS[a]?.mesh] : kind == 'gun' ? [a, ALL[b]?.own ? a + b : a, a == 'minigun' ? 'barrels' : a, ...A.boxes[a] && ALL[b]?.gear || []] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !assets.has(k));
     for (const k of need) when(k);
     return !need.length;
   },
   // the menu: core and what you wear. Then the match files. Both give a promise, progress gets 0..1
   first(progress) {
-    const { char, fit } = G.save.data, own = `m${char}_${fit == 5 ? 0 : fit}`;
+    const { char, fit } = G.save.data, own = `m${char}_${meshFit(fit)}`;
     return group(['core', packs[own] ? own : 'm0_0'], progress);
   },
   rest: progress => group(MATCH, progress),

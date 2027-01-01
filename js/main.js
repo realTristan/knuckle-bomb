@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { G, makePlayer, skinOf } from './core.js';
 import { TIME } from './toon.js';
 import './assets.js';
-import './maps.js';
+import { ready as scenery } from './maps.js';
 import { makePace } from './pace.js';
 
 // Each module exports init(G) and optionally update(G,dt) and reset(G,mode).
 const LOAD = {
   input: () => import('./input.js'), world: () => import('./world.js'), fx: () => import('./fx.js'), audio: () => import('./audio.js'),
   player: () => import('./player.js'), vehicles: () => import('./vehicles.js'), weapons: () => import('./weapons.js'), monkes: () => import('./monkes.js'),
-  bots: () => import('./bots.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), ui: () => import('./ui.js'),
+  bots: () => import('./bots.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), horror: () => import('./horror.js'), ui: () => import('./ui.js'),
   locker: () => import('./locker.js'), powerups: () => import('./powerups.js'), net: () => import('./net.js'),
 };
 const ORDER = Object.keys(LOAD), M = {};
@@ -85,6 +85,7 @@ G.start = (mode, o = {}) => {
 G.leave = () => {
   for (const [id] of G.players) G.local('gone', { id });
   G.players.clear();
+  G.was = G.mode; // for the map behind the menus
   G.mode = 'menu'; G.phase = 'play';
   for (const n of ORDER) guard(n, 'reset', 'menu');
   G.setScreen('home'); G.local('left');
@@ -191,6 +192,7 @@ function patient(net) {
 }
 async function start() {
   try { await G.assets.first(k => show(.05 + .85 * k)); } catch (e) { console.warn(e.message); return sorry(() => { uncover(); boot.hidden = false; start(); }); }
+  await scenery;
   for (const n of ORDER) if (!skip.includes(n)) {
     try { M[n] = await mods[n]; } catch (e) {
       console.error('module ' + n, e);
