@@ -952,7 +952,7 @@ function squash(v, p) {
 }
 
 // ---------- guns ----------
-const MG = { buggy: [.1, 7], chopper: [.085, 7], boat: [.13, 10] }, muzzle = V(), aim = V(), target = V();
+const MG = { buggy: [.1, 7], chopper: [.062, 5.1], boat: [.13, 10] }, muzzle = V(), aim = V(), target = V();
 // where the driver is looking, from the camera for me and from the eyes for others
 function look(v, p) {
   const c = Math.cos(p.pitch);

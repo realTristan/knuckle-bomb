@@ -228,7 +228,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
     <button class="btn yel big" data-act="resume" data-snd="start">Resume</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button>
-    <button class="btn white" data-act="leave" data-snd="back">Leave</button><p class="cost" hidden></p></div>
+    <button class="btn white" data-act="leave" data-snd="back">Leave</button><p class="leaving" hidden></p></div>
     <div class="people" hidden><h3>Players</h3><ul class="plist"></ul><div class="blk" role="status" hidden></div></div>
     <div class="toys" hidden><h3>Weapons</h3><div class="gungrid"></div>
       <h3>Chaos</h3><div class="chips"></div>
@@ -432,7 +432,7 @@ function onScreen(s) {
   // a game that runs keeps the bots it began with
   if (s == 'settings') H($('[data-s=settings] [data-pick=bots]').closest('.seg'), !['menu', 'practice'].includes(G.mode));
   if (s == 'settings') menu.querySelectorAll('input[data-set]').forEach(showSet);
-  if (s == 'pause') { pause(); const c = $('.cost'); H(c, !career.costly()); T(c, G.mode == 'duel' ? 'Leaving now counts as a loss' : 'Leaving now counts as last place'); }
+  if (s == 'pause') { pause(); const c = $('.leaving'); H(c, !career.costly()); T(c, G.mode == 'duel' ? 'Leaving now counts as a loss' : 'Leaving now counts as last place'); }
   if (s == 'road') rewards.road();
   if (s == 'rank') career.screen();
   if (s == 'unlocked') rewards.show();

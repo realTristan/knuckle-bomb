@@ -1,6 +1,6 @@
 // Which map comes next, fetching it, and the curtain between two maps
 import { G, pick } from './core.js';
-import { MAPS, NAMES, DRAW, HORROR } from './maps/list.js';
+import { MAPS, NAMES, DRAW, HORROR, ZOMBIE } from './maps/list.js';
 import * as city from './maps/city.js';
 import * as yard from './maps/yard.js';
 

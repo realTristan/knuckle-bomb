@@ -1,18 +1,11 @@
+import OLD from './old.js';
 // What buggy, tank, helicopter and boat sound like. Same building blocks as the weapons, see README.md.
 // ride_*: the engine, asked for about nine times a second with the speed as pitch. Mine is one motor that never stops, others give a beat each.
 // A wave at .25 of the pitch is too low for a note: one hears each stroke of the engine
 const engine = (o, more) => t => { t.whirr({ hold: .2, down: .5, up: .05, ...o }); more?.(t); };
 export default {
-  // dugga dugga: a cannon as long as the helicopter, high low high low, and every link of the chain that feeds it
-  gun_chopper: {
-    cd: .085,
-    sound({ take, streak, tail }) {
-      const n = streak(.2) % 2;
-      take('gun_chopper' + n, .2, p => { p.crack(1.4, 1800); p.drop(n ? 47 : 66, .55, .06, { dirt: 4, from: 3 }); p.struck('log', n ? 150 : 215, 1.4, { d: .4, hard: 2 }); p.struck('tin', n ? 330 : 440, 1, { d: .5, hard: 2 }); p.struck('steel', n ? 2100 : 2600, .5, { dl: .042, d: .05, hard: 2 }); }, n ? .42 : 1, { takes: 4 });
-      tail(.07);
-    },
-    limits: { lim: [.045, 5], loud: 1.3, reach: 24, prio: 1.6 },
-  },
+  // the same minigun that one carries, hung under the nose
+  gun_chopper: { cd: .062, sound: OLD.minigun.sound, limits: { lim: [.045, 5], loud: .9, reach: 24, prio: 1.6 } },
   // tanka tanka: bolted onto the roof with two screws, and two tins to catch the cases
   gun_buggy: {
     cd: .1,
