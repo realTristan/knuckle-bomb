@@ -150,7 +150,7 @@ export default [
   {
     name: 'Balloon animal', need: 670, rank: 38,
     // twisted from long balloons. A puff of air wanders through it
-    color: `float x=p.z*3.1+.35,s=fract(x)-.5,i=floor(x),k=mod(i,4.);vec3 m=k<1.?#ff3d7f:k<2.?#ffb400:k<3.?#19c3ff:#8f4dff;
+    color: `float x=u.x*3.1+.35,s=fract(x)-.5,i=floor(x),k=mod(i,4.);vec3 m=k<1.?#ff3d7f:k<2.?#ffb400:k<3.?#19c3ff:#8f4dff;
       float b=sqrt(max(0.,.25-s*s)),e=(.5-abs(s))/3.1;relief=.1*b+.008*sin(u.y*70.)*(1.-smoothstep(.0,.05,e));
       vec3 o=mix(m*.82,m,smoothstep(0.,.35,hi));o=mix(o,mix(m,#ffffff,.5),smoothstep(.35,.9,rim)*.8);
       o=mix(o,INKC,cut(e-.0055));
@@ -184,7 +184,7 @@ export default [
       float b=.007+.011*ms(t*2.2+p.z*3.);relief=.05*(1.-smoothstep(-.09,-.004,e))+.004*w;
       o=mix(o,mix(#ffffff,#d9def2,step(.5,ns(u*30.))),cut(-e-b));o=inked(o,e+b,.008);
       float a=abs(f.x)*1.9>abs(f.y)*3.1?f.y:f.x,s=max(abs(fract(a*17.)-.5)/17.-.009,abs(e+.008)-.024);o=mix(o,#fff6df,cut(s));o=inked(o,s,.005);
-      float z=(hi-.4)*.5,m=.014+.075*smoothstep(.45,1.,sin(p.z*3.2-t*1.3)),d=abs(z)-m,y=abs(fract(p.z*19.)-.5);
+      float z=(hi-.4)*.5,m=.014+.075*smoothstep(.45,1.,sin(u.x*3.2-t*1.3)),d=abs(z)-m,y=abs(fract(u.x*19.)-.5);
       vec3 n=mix(#2b1230,#ffffff,cut((abs(z)-m+.05*(1.-2.*y))*-1.)*step(.03,m));
       if(no.y<.8){o=mix(o,#3a2b55,cut(d-.022));o=mix(o,n,cut(d));o=mix(o,mix(#ffd84a,#c98a1f,step(.25,y)),cut(abs(d-.008)-.008));o=inked(o,d-.022,.007);}
       shine=.05;return vec4(o,.12);`,
@@ -200,7 +200,7 @@ export default [
     },
     view: [0, 0, .7],
     // a pillow in the face, then the zip
-    loud: 1.1,
+    loud: .95,
     sound({ tone, noise }, q) {
       tone('sine', 135, 62, q ? .06 : .16, q ? .5 : .75); noise('lowpass', 480, 170, q ? .05 : .13, q ? .4 : .7, { q: 1 });
       if (!q) for (let i = 0; i < 9; i++) noise('bandpass', 1500 + i * 330, 1700 + i * 330, .012, .3, { q: 5, dl: .09 + i * .016 });
@@ -264,13 +264,13 @@ export default [
     at(o, i, t, b) {
       // they burst out with a bounce, hold, and are gone
       const k = (t * .62 + i * .37) % 1, n = Math.floor(t * .62 + i * .37), s = i % 2 ? -1 : 1, a = s * (.5 + .9 * Math.abs(Math.sin(n * 2.3 + i)));
-      const z = b.z0 + b.L * (.12 + .76 * Math.abs(Math.sin(n * 7.1 + i * 2.7))), g = k < .1 ? Math.sin(k * 10 * 2.2) * 1.3 : k < .5 ? 1.05 + .04 * Math.sin(t * 40) : Math.max(.001, 1 - (k - .5) * 9);
+      const z = b.z0 + b.L * (.12 + .76 * Math.abs(Math.sin(n * 7.1 + i * 2.7))), g = k < .1 ? .01 + Math.sin(k * 10 * 2.2) * 1.3 : k < .5 ? 1.05 + .04 * Math.sin(t * 40) : Math.max(.001, 1 - (k - .5) * 9);
       o.position.set(Math.sin(a) * (b.r + .12), b.c + Math.cos(a) * (b.r + .12) + (i == 2 || i == 3 ? .12 : 0), z);
-      o.rotation.set(0, s * 1.1, .25 * Math.sin(n * 5 + i)); o.scale.setScalar(g);
+      o.rotation.set(0, s * .75, .25 * Math.sin(n * 5 + i)); o.scale.setScalar(g);
     },
     view: [0, 0, .6],
     // one huge fist, and the page turns
-    loud: 1,
+    loud: .8,
     sound({ tone, noise }, q) {
       noise('bandpass', 1250, 420, q ? .04 : .09, q ? .6 : .9, { q: 1.1 }); tone('square', 310, 58, q ? .05 : .13, q ? .2 : .34, { lp: 1200 });
       if (q) return;
@@ -349,9 +349,9 @@ export default [
   {
     name: 'Tiger stripe', need: 1450, rank: 50,
     // muscles roll under the stripes, and now and then three claws tear it open
-    color: `float j=.05*abs(fract(u.y*23.)-.5)+.03*ns(u*19.),x=p.z*3.3+.28*sin(hi*5.+t*1.3+p.z*2.)+.3,i=floor(x),f=abs(fract(x)-.5),l=.3*h1(vec2(i,4.));
+    color: `float j=.05*abs(fract(u.y*23.)-.5)+.03*ns(u*19.),x=u.x*3.3+.28*sin(hi*5.+t*1.3+u.x*2.)+.3,i=floor(x),f=abs(fract(x)-.5),l=.3*h1(vec2(i,4.));
       vec3 o=mix(#ffb03a,#ff7414,smoothstep(.25,.95,hi+j));o=mix(o,#ffca6a,.55*smoothstep(.55,.9,ms(p.z*5.-t*2.4))*(1.-abs(hi-.5)));
-      float b=(hi-.24+.05*sin(p.z*9.+t))*.5-j*.6;o=mix(o,#fff4e2,cut(b));
+      float b=(hi-.24+.05*sin(u.x*9.+t))*.5-j*.6;o=mix(o,#fff4e2,cut(b));
       float y=abs(fract(x+.5)-.5),d=min((f-.34*smoothstep(.16+l,1.05,hi))/3.3,(y-.2*(1.-smoothstep(.1,.62-l,hi)))/3.3)+j*.35;o=mix(o,#221428,cut(d));
       o=mix(o,o*.86,step(.6,ns(vec2(u.x*20.,u.y*70.))));relief=.022*ms(p.z*5.-t*2.4)+.006*(1.-smoothstep(-.01,.012,d));
       float X=u.x*.8+.2,n=floor(X),T=t*.33+h1(vec2(n,1.)),k=fract(T);vec2 g=vec2((fract(X)-.5)/.8+(h1(vec2(n,floor(T)))-.5)*.4,u.y)*rot(-.95);
@@ -373,7 +373,7 @@ export default [
     },
     view: [0, 0, .65],
     // a growl from deep down and a swipe through the air
-    loud: 1.2,
+    loud: 1,
     sound({ tone, noise, rr }, q) {
       tone('sawtooth', rr(95, 115), 64, q ? .07 : .34, q ? .4 : .55, { lp: 720, vib: [27, 30], a: .008 });
       if (q) return;
@@ -427,7 +427,7 @@ export default [
         vec3 m=mix(#067a70,#12b892,id);m=mix(m,#7b35ff,smoothstep(.55,1.,wv)*.85);m*=.5+.5*smoothstep(.1,.75,l);m=mix(m,mix(m,#ffffff,.4),cut((abs(f)-.05*(1.35-l))/6.4)*step(.45,l));
         vec3 h=mix(#ff2605,#ff7a10,wv);o=mix(o,mix(#14082a,h,smoothstep(.3,.9,wv)),cut(e-.034));fire=mix(fire,smoothstep(.3,.9,wv),cut(e-.034));
         o=mix(o,#ffcf4a,cut(e));o=mix(o,m,cut(e+.011));o=inked(o,e,.007);rl=mix(rl,.05*l-.03*f*f*4.,cut(e));fire=mix(fire,0.,cut(e));}
-      float b=(hi-.2)*.5,z=abs(fract(p.z*5.-.6*abs(p.x)*5.)-.5);vec3 k=mix(#ffd873,#e8962a,smoothstep(.1,.5,fract(p.z*5.-.6*abs(p.x)*5.)));k=mix(k,INKC,cut((.5-z)/5.-.006));
+      float b=(hi-.2)*.5,bx=fract(u.x*5.-3.*u.y*sign(u.y)),z=abs(bx-.5);vec3 k=mix(#ffd873,#e8962a,smoothstep(.1,.5,bx));k=mix(k,INKC,cut((.5-z)/5.-.006));
       o=mix(o,k,cut(b));o=inked(o,b,.012);rl=mix(rl,.03*(1.-z),cut(b));relief=rl;fire*=1.-cut(b);return vec4(o,.14+.8*fire);`,
     move: `p+=n*w*.017*sin(p.z*3.41-t*2.6);`,
     metal: `mix(base,mix(#ffc93a,#a8641a,step(.5,fract(p.z*4.))),.6)`,
@@ -446,7 +446,7 @@ export default [
     },
     view: [-.1, 0, .6],
     // a throat full of fire, and leather wings
-    loud: 1,
+    loud: .8,
     sound({ tone, noise, rr }, q) {
       tone('sawtooth', rr(74, 84), 38, q ? .07 : .5, q ? .4 : .6, { lp: 900, vib: [19, 20], a: .01 });
       noise('lowpass', 2600, 420, q ? .06 : .48, q ? .35 : .65, { q: 1.3, a: .02 });
@@ -458,8 +458,8 @@ export default [
   {
     name: 'Skeleton', need: 6700, rank: 75,
     // ribs over a green ghost light. Every few seconds the whole lot rattles
-    color: `float a=step(.72,fract(t*.45)),x=p.z*3.5+2.1*(hi-.42)*(hi-.42)-.3*hi+.03*a*sin(t*55.+floor(p.z*3.5)*2.),i=floor(x),f=fract(x)-.5,top=smoothstep(.62,.85,no.y);
-      float pl=ms(t*3.+i*.4)*.5+ms(t*6.)*.2+a*.3,g=ns(vec2(p.z*5.+t*.4,hi*5.-t*1.3));
+    color: `float a=step(.72,fract(t*.45)),x=u.x*3.5+2.1*(hi-.42)*(hi-.42)-.3*hi+.03*a*sin(t*55.+floor(u.x*3.5)*2.),i=floor(x),f=fract(x)-.5,top=smoothstep(.62,.85,no.y);
+      float pl=ms(t*3.+i*.4)*.5+ms(t*6.)*.2+a*.3,g=ns(vec2(u.x*5.+t*.4,hi*5.-t*1.3));
       vec3 o=mix(#170d2b,#2c1a4d,g);o=mix(o,#0cff8c,smoothstep(.45,.72,g)*(.45+.55*pl)*(1.-abs(hi-.45)*1.2));o=mix(o,#c8ffd8,smoothstep(.72,.85,g)*pl);
       float w=.155+.06*smoothstep(.55,.95,hi)+.05*(1.-smoothstep(.0,.16,hi-.13-.07*h1(vec2(i,2.))))+.018*sin(hi*15.+i*3.),e0=(.13+.07*h1(vec2(i,2.))-hi)*.9;
       float d=length(max(vec2(abs(f)-w+.1,e0*3.5+.1),0.))-.1;d=max(d,min(max(abs(f)-w,e0*3.5),0.)+step(abs(f)-w+.1,0.)*(e0*3.5))/3.5;
@@ -476,7 +476,7 @@ export default [
       if (i < 2) {
         // the jaw hangs on the same hinge as the skull and chatters
         b.sit(o, .6, 0, .02); o.position.y += .02 * rattle * Math.abs(Math.sin(t * 27)); o.scale.setScalar(1.2);
-        o.rotateY(.95 * Math.sin(t * 1.1) + .25 * Math.sin(t * 2.7)); o.rotateZ(.1 * Math.sin(t * 2.2));
+        o.rotateY(2.6 * Math.sin(t * .7) + .25 * Math.sin(t * 2.7)); o.rotateZ(.1 * Math.sin(t * 2.2));
         if (i) o.rotateX(rattle ? .28 * Math.abs(Math.sin(t * 27)) : .1 + .09 * Math.sin(t * 2)); return;
       }
       if (i < 4) { orbit(o, t * 1.3 + i * Math.PI, b.r + .25, b, b.m + (i - 2.5) * b.L * .4); o.rotation.set(t * 3 + i, t * 1.1, t * 2); return; }
@@ -485,7 +485,7 @@ export default [
     },
     view: [0, 0, .6],
     // somebody plays the ribs like a xylophone
-    loud: 1.3,
+    loud: 1,
     sound({ tone, noise, semi }, q, n) {
       const bone = (f, dl, v) => { tone('triangle', f, f * .97, .045, v, { dl }); tone('sine', f * 3.9, f * 3.8, .016, v * .5, { dl }); };
       const f = 622 * semi([0, 3, 6, 9, 7, 3][n % 6]);
