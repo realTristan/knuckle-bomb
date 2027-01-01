@@ -6,7 +6,7 @@ The place of a skin in the list is its number. It is saved and sent over the net
 
 ## Recipe
 
-1. In `tools/gear_b.js` model 1 to 3 pieces (see `gear_a.js`): `b_bee: [() => parts, triangles, cell size]`. Names start with the letter of the set. Shapes come from `tools/forge.js`: `Sp` ball, `El` egg, `Cp` capsule, `Bx` box, `Cy` cylinder, `To` ring, `Tu` tube, `Poly` flat outline, `U` join, `Su` cut away, `In` overlap, `Of` grow, `Xf` move and turn. `P(shape, colour, {cl: 1 shiny, m: 1 metal, e: 1 glows})`. Keep a piece to 200 to 700 triangles and about .1 to .4 m.
+1. In `tools/gear_b.js` model 1 to 3 pieces (see `gear_a.js`): `b_bee: [() => parts, triangles, cell size]`. Names start with the letter of the set. Shapes come from `tools/forge.js`: `Sp` ball, `El` egg, `Cp` capsule, `Bx` box, `Cy` cylinder, `To` ring, `Tu` tube, `Poly` flat outline, `U` join, `Su` cut away, `In` overlap, `Of` grow, `Xf` move and turn. `P(shape, colour, {cl: 1 shiny, m: 1 metal, e: 1 glows, nl: 1 no outline})`, `nl` for small things like sprinkles and seeds, an outline would swallow them. Keep a piece to 200 to 700 triangles and about .1 to .4 m.
 2. Bake: `cd tools && node gear.js b` (or `node gear.js b b_bee` for one). This needs `tools/node_modules` with three and meshoptimizer.
 3. Fill in the skin in `js/skins/b.js`.
 4. Look: `node tools/sheet.js out.png '{"skins":[22],"guns":["shotgun","minigun","freeze","sniper"]}'`. Add `"t":2` for another moment. Redo what is weak.
@@ -27,11 +27,13 @@ The place of a skin in the list is its number. It is saved and sent over the net
 
 In `color`: `p` place in metres (z to the front, y up, x left), `no` which way the surface looks, `u` flat coordinates on the side that is looked at (no stretching on any gun), `hi` 0 at the bottom of the gun to 1 at the top, `base` its own colour, `t` seconds, `heat` 0 to 1 from firing, `sc` place on the screen, `q` coordinates unrolled along the gun. Write `#ff6fb5` for a colour.
 
+`rim` is 0 where the surface faces you to 1 at the edge of the shape. Set `see` under 1 to look through it, for ghosts and light.
+
 Set `relief` to a height in metres (about .005 to .04) and it gets real light and shadow. Set `shine` 0 to 1 for the white highlight.
 
 Functions: `h1(v)` `h2(v)` random per cell, `ns(v)` soft noise, `vor(v, t)` cells (distance, distance to the edge, id), `hue(h)`, `ms(a)` sine from 0 to 1, `cut(d)` 1 inside a shape where `d < 0` with a clean edge, `inked(colour, d, width)` an ink line where `d` is 0, `rot(a)`, `seg(p, a, b)` distance to a line, `box(p, half, round)`.
 
-In `move`: `p`, `n` outwards, `w` how much this part may move, `t`, `ms`.
+In `move`: `p`, `n` outwards, `w` how much this part may move, `t`, `ms`, `h1`.
 
 In `at`: `b` is the gun: `z0` back, `z1` front, `L` length, `m` middle, `c` height of its centre, `r` radius. Set `o.position`, `o.rotation`, `o.scale`. `b.sit(o, along, angle, up)` puts a piece on the surface of any gun, standing outwards: along 0 back to 1 front, angle 0 on top, 1.57 on the left, -1.57 on the right, the same numbers every time; turn it with `o.rotateY()` afterwards. Hide a piece with a scale of .001, not with `visible`. Make no new objects here, it runs every frame.
 

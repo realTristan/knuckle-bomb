@@ -108,7 +108,7 @@ function when(k, f) {
 const INK = inkMat(.024), BODY = toon(), guns = [], inks = {}, twins = {};
 // one material pair per weapon skin, shared by everyone wearing it
 function gunMat(s) {
-  const e = guns[s] || (guns[s] = { m: toon({ skin: s }), i: ALL[s].move || ALL[s].line || !s ? inkMat(.02, s) : gunMat(0).i, in: new Map() });
+  const e = guns[s] || (guns[s] = { m: toon({ skin: s }), i: ALL[s].move || ALL[s].line || /\bsee\b/.test(ALL[s].color) || !s ? inkMat(.02, s) : gunMat(0).i, in: new Map() });
   e.used = performance.now();
   return e;
 }
@@ -188,13 +188,13 @@ function sit(kit, b, o, u, a, up = 0) {
     r = b.r;
     if (kit.has) {
       const P = kit.g[0].attributes.position, M = kit.g[0].attributes.aM, z = b.z0 + (b.z1 - b.z0) * u, s = Math.sin(a), c = Math.cos(a);
-      r = 0;
+      r = -1e9;
       for (let i = 0; i < P.count; i++) {
-        if (M.getY(i) < .5 || Math.abs(P.getZ(i) - z) > .11) continue;
+        if (M.getY(i) < .5 || Math.abs(P.getZ(i) - z) > .07) continue;
         const x = P.getX(i), y = P.getY(i) - b.c, d = x * s + y * c;
         if (d > r && Math.abs(x * c - y * s) < .09) r = d;
       }
-      o.seat = r = r || b.r * .8;
+      o.seat = r = r > -1e9 ? r : b.r * .8;
     }
   }
   out.set(Math.sin(a), Math.cos(a), 0);
@@ -223,7 +223,8 @@ export const assets = {
   gun(k, s = 0, scene = G.scene) {
     if (!drawn(s)) s = 0;
     const g = new THREE.Group(), D = ALL[s], own = D.own ? k + s : k, late = [];
-    const mesh = k => { const o = assets.mesh(k, M.m, M.i); late.push(o); return o; }, go = () => { const M = gunMat(s); for (const o of late) { o.material = M.m; o.children[0].material = M.i; } };
+    const mesh = k => { const o = assets.mesh(k); wear(o, M); late.push(o); return o; }, wear = (o, M) => { o.material = M.m; o.children[0].material = M.i; o.children[0].renderOrder = M.i.transparent ? 1 : 0; }, go = () => { for (const o of late) wear(o, gunMat(s)); };
+    // the outline of a see-through gun comes after it, so it only shows around it
     const M = gunMat(fitted(s, scene, go) ? s : 0);
     const m = mesh(kits[own]?.has ? own : k);
     g.add(m); g.body = m;
