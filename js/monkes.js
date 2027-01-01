@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, PAL, clamp, rr } from './core.js';
+import { V, PAL, clamp, rr, skinOf } from './core.js';
 import { makeAnim, setGrips, EMOTES } from './anim.js';
 import { toon } from './toon.js';
 import { paint } from './rules.js';
@@ -79,12 +79,12 @@ function strip(m) {
   m.body = null;
 }
 function gun(m, p) {
-  if (m.gunW == p.w && m.gunS == p.look.skin && m.gunKey) return;
-  m.gunW = p.w; m.gunS = p.look.skin; m.gunKey = 'x';
+  if (m.gunW == p.w && m.gunS == skinOf(p.look, p.w) && m.gunKey) return;
+  m.gunW = p.w; m.gunS = skinOf(p.look, p.w); m.gunKey = 'x';
   m.anim.hold.clear();
   m.gun = null;
   if (!p.w) return;
-  const o = m.gun = G.assets.gun(G.assets.has(p.w) ? p.w : 'rpg', clamp(p.look.skin | 0, 0, 7));
+  const o = m.gun = G.assets.gun(G.assets.has(p.w) ? p.w : 'rpg', m.gunS);
   o.traverse(q => { if (q.isMesh) q.castShadow = false; });
   m.gunInk = []; m.gear = [];
   for (const c of o.children) {

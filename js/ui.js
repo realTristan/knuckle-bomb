@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, clamp, WEAPONS, SKINS, FITS, CHARS } from './core.js';
+import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,8 +58,9 @@ function cleanSave() {
   set.aim = ['off', 'low', 'high'].includes(old.aim) ? old.aim : 'auto';
   set.autofire = old.autofire === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
+  const owned = () => all ? 1e9 : splats, skin = part(d.skin, SKINS, owned);
   G.save.data = { name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, () => all ? 1e9 : wins),
-    skin: part(d.skin, SKINS, () => all ? 1e9 : splats), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
+    skin, skins: GUNS.map((_, i) => d.skins?.[i] === undefined ? skin : part(d.skins[i], SKINS, owned)), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
     taught: d.taught === true, set };
 }
 // the game open in two tabs: progress only ever goes up
@@ -908,7 +909,7 @@ function hudFrame(raw) {
   for (let i = 0; i < POW; i++) {
     const s = E.slots[i], k = me.load[i];
     H(s.d, !k); C(s.d, 'on', k == me.w);
-    if (k) setPic(s.p, `gun:${k}:${me.look.skin | 0}`, 1);
+    if (k) setPic(s.p, `gun:${k}:${skinOf(me.look, k)}`, 1);
   }
   const P = E.slots[POW], m = Math.round(clamp(me.power ? 100 : me.meter, 0, 100));
   C(P.d, 'full', m >= 100); C(P.d, 'has', me.power); C(P.d, 'on', !!me.power && me.w == me.power);

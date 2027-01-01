@@ -28,6 +28,7 @@ Every random thing all clients must agree on uses `rng(seed)` with the seed in t
 - `G.player` = local first person body: {fling(), knock(v), view:{recoil,punch}, teleport(p,yaw), zoom}. Sets self.p v yaw pitch ground jet, moves cam, footstep sounds. Movement is monke tag spirit made for mouse and keys: bunny hops, grab a wall and fling off it, wall climb, jetpack with fuel, slide that keeps speed, ground slam. First person arms/gun mesh belongs to weapons.
 - `G.weapons` = {defs, fire(player,dir) used by bots too, select(k), list, explode(p,r,dmg,by,w) the one true explosion: sends 'boom', projectiles, give(player,power)}. Draws first person gun with skin and recoil.
 - `G.vehicles` = {list, enter(player), exit(player), spawn(kind,p), of(playerId)}.
+- `skinOf(look, w)` = the skin on gun `w`; `look.skins` holds one for each of `GUNS`, `look.skin` is the last picked.
 - `G.monkes` = visuals for every non-self player (and self when in third person or dead): {get(id), flash(id), pose(id,name), nameplate}; death swell then pop; outfits, hats fly, weapon in hand, status looks.
 - `G.bots` = {fill(n), remove(id), dummies}. Bots are normal Players with bot:true owner=host.
 - `G.rules` = {hit(target,dmg,{by,w,head,dir,knock}) the one true damage call; addScore(id,n,why) host only; leader(); respawn(p); ranks() sorted list; feed:[...]; results}.

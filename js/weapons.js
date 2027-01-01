@@ -1,5 +1,5 @@
 // The 18 weapons: numbers, triggers, clips and hitscan. Flying things live in weapons/shots.js, hands in weapons/view.js.
-import{G,V,WEAPONS,arr,vec,rng,rr,clamp}from'./core.js';
+import{G,V,WEAPONS,arr,vec,rng,rr,clamp,skinOf}from'./core.js';
 import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
 import{explode,hurt,hurtVehicle,shove,onBoom,onHit,onStatus,stepChill,forget,forgetAll}from'./weapons/combat.js';
 import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
@@ -188,7 +188,7 @@ function fire(p,d){
       cube(ejectAt(e1),{v:e2.set(Math.cos(p.yaw)*q+p.v.x,rr(2,3.5)+p.v.y,-Math.sin(p.yaw)*q+p.v.z),s:.055,c:w=='shotgun'?'#ee2f78':'#e0ac3c',life:.9,g:14});
     }
   }else if(LOOKS[w].fl)G.fx?.muzzle?.(muzzle(p,m1),d,LOOKS[w].fl);
-  sound(w,p.p,{own:self,skin:p.look?.skin});
+  sound(w,p.p,{own:self,skin:skinOf(p.look,w)});
   GO[w](p,o,d,seed,true);
   // others see the same thing. Fast guns are bundled to stay under ten messages a second
   if(w=='minigun'||w=='flame'){
@@ -214,7 +214,7 @@ function remoteShot(d,from){
   if(!p.alive||!isFinite(o.x+o.y+o.z+q.x+q.y+q.z)||q.lengthSq()<.01)return;
   q.normalize();
   if(LOOKS[d.w].fl)G.fx?.muzzle?.(muzzle(p,m1),q,LOOKS[d.w].fl);
-  sound(d.w,p.p,{skin:p.look?.skin});GO[d.w](p,o,q,d.s|0,false,d.x);
+  sound(d.w,p.p,{skin:skinOf(p.look,d.w)});GO[d.w](p,o,q,d.s|0,false,d.x);
 }
 
 // ---------- choosing

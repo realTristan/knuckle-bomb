@@ -1,6 +1,6 @@
 // first person view model: gun, two arms and everything they do
 import * as THREE from 'three';
-import{G,V,clamp}from'../core.js';
+import{G,V,clamp,skinOf}from'../core.js';
 import{on}from'./util.js';
 import{tip}from'./shots.js';
 
@@ -136,7 +136,7 @@ export function updateView(dt,s){
   rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson);
   tip.on=rig.visible;
   if(!rig.visible){flash.visible=false;return}
-  dress(me.look);setGun(me.w,me.look.skin|0);
+  dress(me.look);setGun(me.w,skinOf(me.look,me.w));
 
   // the rig looks the same at every field of view: undo the camera's own stretch
   const cam=G.cam,f=tan(cam.fov*PI/360)/tan(31*PI/180),thin=cam.aspect<1?.5:1;

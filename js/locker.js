@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { V, clamp, rr, pick, WEAPONS, SKINS, FITS, CHARS } from './core.js';
+import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim } from './anim.js';
 import { starGeometry } from './fx.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GUNS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power);
 let G, A;
 
 // ---------- monke on show: used by the stage, the home screen and the podium ----------
@@ -590,7 +589,7 @@ function dom() {
   for (let i = 0; i < 3; i++) {
     const b = el('button', 'slot');
     b.append(el('b', '', i + 1), pic('gun:' + G.save.data.load[i] + ':0', 116));
-    b.onclick = () => { slot = i; gunKey = G.save.data.load[i]; dress('gun'); refresh(); };
+    b.onclick = () => { slot = i; hold(G.save.data.load[i]); dress('gun'); refresh(); };
     els.slots.append(b);
   }
   fireButton(els.fire);
@@ -604,12 +603,12 @@ function openTab(k) {
   tab = k;
   const d = G.save.data;
   // leaving a tab drops any preview of something you do not own
-  Object.assign(look, { char: d.char, fit: d.fit, skin: d.skin });
-  gunKey = d.load[slot];
+  Object.assign(look, { char: d.char, fit: d.fit });
+  hold(d.load[slot]);
   const list = k == 'skin' ? SKINS.map((s, i) => [s[0], `gun:${gunKey}:${i}`, s[1], 'splats', d.splats])
     : k == 'fit' ? FITS.map((s, i) => [s[0], `fit:${i}:${d.char}`, s[1], 'wins', d.wins])
     : k == 'char' ? CHARS.map((s, i) => [s[0], 'char:' + i, 0])
-    : GUNS.map(g => [WEAPONS[g].n, `gun:${g}:0`, 0]);
+    : GUNS.map(g => [WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 0]);
   cards = list.map(([name, key, need, unit, have], i) => {
     const b = el('button', 'card'), no = !d.all && need > 0 && have < need;
     b.dataset.snd = no ? 'press' : 'equip';
@@ -628,21 +627,45 @@ function openTab(k) {
     b.onclick = () => choose(i);
     return b;
   });
-  els.cards.replaceChildren(...cards);
+  picks = [];
+  els.cards.replaceChildren(...k == 'skin' ? [gunPicker(), ...cards, every] : cards);
   els.cards.scrollTop = 0;
   dress();
   refresh();
 }
+const hold = k => { gunKey = k; look.skin = skinOf(G.save.data, k); };
+// on top of the skins: which gun to dress, the three you carry first
+let picks = [], every = null;
+function gunPicker() {
+  const d = G.save.data, box = el('div', 'picks');
+  picks = [...d.load, ...GUNS.filter(k => !d.load.includes(k))].map(k => {
+    const b = el('button', 'slot');
+    b._k = k;
+    b.setAttribute('aria-label', WEAPONS[k].n);
+    b.append(pic(`gun:${k}:${skinOf(d, k)}`, 116));
+    b.onclick = () => {
+      hold(k); dress('gun');
+      cards.forEach((c, i) => setPic(c.firstChild, `gun:${k}:${i}`, 1));
+      refresh();
+    };
+    return b;
+  });
+  box.append(...picks);
+  every = el('button', 'btn white every', 'Use on all guns');
+  every.dataset.snd = 'equip';
+  every.onclick = () => { d.skin = look.skin; d.skins.fill(look.skin); G.save.write(); wear(); refresh(); };
+  return box;
+}
 function choose(i) {
   const d = G.save.data, no = cards[i]._no;
-  if (tab == 'skin') { look.skin = i; if (!no) d.skin = i; }
+  if (tab == 'skin') { look.skin = i; if (!no) { d.skin = i; d.skins[GUNS.indexOf(gunKey)] = i; } }
   if (tab == 'fit') { look.fit = i; if (!no) d.fit = i; }
   // a costume hides who you are, so picking a monke goes back to street clothes
   if (tab == 'char') { look.char = d.char = i; look.fit = d.fit = 0; }
   if (tab == 'gun') {
     const k = GUNS[i], at = d.load.indexOf(k);
     if (at >= 0) d.load[at] = d.load[slot];
-    d.load[slot] = gunKey = k;
+    d.load[slot] = k; hold(k);
   }
   if (!no) { G.save.write(); wear(); }
   dress(tab == 'skin' || tab == 'gun' ? 'gun' : 'monke');
@@ -652,7 +675,7 @@ function choose(i) {
 function wear() {
   const d = G.save.data, me = G.self();
   if (!me) return;
-  Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin });
+  Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin, skins: [...d.skins] });
   G.local('look', { id: me.id });
   // practice may have handed you other weapons, and new clothes do not change those
   if (tab != 'gun') return;
@@ -670,13 +693,13 @@ function refresh() {
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
     b.setAttribute('aria-label', `Slot ${i + 1}, ${WEAPONS[d.load[i]].n}`);
-    setPic(b.lastChild, `gun:${d.load[i]}:0`, 1);
+    setPic(b.lastChild, `gun:${d.load[i]}:${skinOf(d, d.load[i])}`, 1);
   });
   const on = tab == 'skin' ? look.skin : tab == 'fit' ? look.fit : tab == 'char' ? look.char : GUNS.indexOf(gunKey);
   cards.forEach((b, i) => {
     b.setAttribute('aria-pressed', i == on);
     if (b._no) return;
-    const worn = tab == 'gun' ? d.load.includes(GUNS[i]) : i == d[tab];
+    const worn = tab == 'gun' ? d.load.includes(GUNS[i]) : i == (tab == 'skin' ? skinOf(d, gunKey) : d[tab]);
     const at = tab == 'gun' ? 'Slot ' + (d.load.indexOf(GUNS[i]) + 1) : 'On';
     b._stat.innerHTML = worn ? TICK : '';
     if (worn) b._stat.append(at);
@@ -684,6 +707,8 @@ function refresh() {
   const c = cards[on];
   els.name.classList.toggle('no', !!c?._no);
   els.name.innerHTML = c?._no ? LOCK : '';
+  for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); setPic(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`, 1); }
+  if (every) every.disabled = !!c?._no || GUNS.every(k => skinOf(d, k) == look.skin);
   els.name.append(c ? c.querySelector('.cname').textContent : '');
 }
 
