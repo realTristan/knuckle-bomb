@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, makePlayer } from './core.js';
+import { G, makePlayer, skinOf } from './core.js';
 import { TIME } from './toon.js';
 import './assets.js';
 import { makePace } from './pace.js';
@@ -166,8 +166,9 @@ async function warm() {
   try {
     const A = G.assets, g = new THREE.Group(), plain = A.body(0, 0), lava = A.body(0, 5);
     for (const b of [plain, lava]) M.monkes?.fadeable?.(b.mat, b.mat.userData.u);
-    g.add(plain, lava, A.arm('L', 0, 0), A.arm('L', 0, 5), A.mesh('crate'), A.gun('minigun', 1));
-    await ready(g);
+    g.add(plain, lava, A.arm('L', 0, 0), A.arm('L', 0, 5), A.mesh('crate'));
+    const d = G.save.data;
+    await Promise.all([ready(g), ...d.load.map(k => A.wear(skinOf(d, k)))]);
     // three.js throws a shader away when nothing uses it, so these stay
     G.kept = g;
   } catch (e) { console.warn('warm', e); }

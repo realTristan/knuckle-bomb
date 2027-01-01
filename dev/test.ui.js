@@ -405,12 +405,21 @@ async function secret() {
     await p.evaluate(() => G.setScreen('locker')); await wait(450);
     // each gun its own skin
     await click(p, '[data-tab=skin]');
-    const press = s => p.evaluate(s => document.querySelector(s).click(), s), dress = async (g, s) => { await press(`.picks .slot:nth-child(${g})`); await press(`.card:nth-of-type(${s + 1})`); };
+    const press = s => p.evaluate(s => document.querySelector(s).click(), s), dress = async (g, s) => { await press(`.picks .slot:nth-child(${g})`); await press(`.card[data-id="${s}"]`); };
     await dress(1, 3); await dress(2, 1); await dress(4, 5);
     const each = () => p.evaluate(async () => { const c = await import('./js/core.js'), d = G.save.data; return [...d.load, 'sniper'].map(k => c.skinOf(d, k)) + ''; });
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
     ok('and is saved', await p.evaluate(() => JSON.parse(localStorage.knucklebomb).skins.slice(0, 4) + '') == '3,1,0,5');
     await press('.every'); ok('one skin for all guns', await each() == '5,5,5,5', await each());
+    // from cheap to dear, and the pictures come as they are scrolled to
+    await click(p, '[data-tab=skin]');
+    const shelf = () => p.evaluate(async () => { const c = await import('./js/core.js'), n = [...document.querySelectorAll('.card')].map(b => +b.dataset.id); return [n + '' == c.SHELF + '', n.every((i, k) => !k || c.SKINS[i][1] > c.SKINS[n[k - 1]][1]), n.length]; });
+    const drawn = () => p.evaluate(() => [...document.querySelectorAll('.card .pic')].map(c => c.dataset.ready == '1'));
+    let sh = await shelf(); ok('skins stand in the order of their price', sh[0] && sh[1] && sh[2] >= 9, sh);
+    for (let i = 0; i < 60 && !(await drawn())[0]; i++) await wait(200);
+    ok('pictures at the top are drawn', (await drawn())[0]);
+    await p.evaluate(() => [...document.querySelectorAll('.card')].at(-1).scrollIntoView()); for (let i = 0; i < 60 && !(await drawn()).at(-1); i++) await wait(200);
+    ok('and at the bottom after scrolling', (await drawn()).at(-1)); await look('locker end of the skins');
     for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => !document.querySelector('.card.locked') && document.querySelectorAll('.card').length > 5)); }
     ok('no errors with the code', !er.length, er);
   });
@@ -470,7 +479,7 @@ async function lost() {
 async function save() {
   const bad = ['null', '5', '"x"', '[]', '{', '{"set":null,"load":null}', '{"load":5,"char":"abc","fit":99,"skin":-3,"splats":"many","wins":null,"set":{"pad":"foot","aim":7,"autofire":"yes","quality":{}}}',
     '{"splats":1e999,"wins":-5,"load":["nuke","toString","rpg","rpg",{}],"set":{"vol":"loud","fov":1e9,"sens":null,"music":-4,"shake":[],"freeze":{}}}',
-    '{"fit":5,"skin":7,"wins":2,"splats":50,"nameIx":[1e9,"a"],"name":"<img src=x onerror=alert(1)>"}', '{"splats":1e300,"wins":1e300,"nameIx":[3,3],"skin":7,"fit":5,"char":1.5,"load":["sniper"]}', '{"splats":40,"skin":1,"skins":[2,7,"x",null,-1,1.5,{}]}', '{"skins":5}'];
+    '{"fit":5,"skin":7,"wins":2,"splats":50,"nameIx":[1e9,"a"],"name":"<img src=x onerror=alert(1)>"}', '{"splats":1e300,"wins":1e300,"nameIx":[3,3],"skin":7,"fit":5,"char":1.5,"load":["sniper"]}', '{"splats":40,"skin":1,"skins":[2,7,"x",null,-1,1.5,{}]}', '{"skins":5}', '{"all":true,"skin":50,"skins":[49,8,999]}'];
   await run({ w: 900, h: 560 }, async (p, er, { context, base }) => {
     await p.close();
     const open = async (url, f, v) => { const c = await context.browser().newContext({ viewport: { width: 900, height: 560 } }), q = await c.newPage(); q.on('pageerror', e => er.push(e.message)); await q.addInitScript(f, v); await q.goto(base + url); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 }); return q; };
@@ -479,15 +488,16 @@ async function save() {
     for (const b of bad) {
       // the cleaning code runs again for each
       const r = await q.evaluate(async b => {
+        const { SKINS, SHELF } = await import('./js/core.js');
         localStorage.setItem('knucklebomb', b); G.save.load(); G.ui.cleanSave();
         const d = G.save.data, s = d.set, wrong = [], int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
-        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 7) || d.skins.length != 15 || d.skins.some(x => !int(x, 7))) wrong.push('look');
+        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 49) || d.skins.length != 15 || d.skins.some(x => !int(x, 49))) wrong.push('look');
         if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
         if (d.load.length != 3 || new Set(d.load).size != 3 || d.load.some(k => ['nuke', 'piano', 'blackhole'].includes(k))) wrong.push('load ' + d.load);
         for (const k of ['vol', 'music', 'sens', 'fov', 'shake', 'freeze']) if (!Number.isFinite(s[k])) wrong.push(k);
         if (s.fov > 110 || s.vol > 1 || s.music < 0) wrong.push('range');
         if (s.pad !== '' || s.aim != 'auto' || s.autofire !== false || s.quality != 'auto') wrong.push('controls');
-        const n = [0, 10, 30, 100, 300, 1000, 3000, 10000], f = [0, 1, 3, 10, 30, 100];
+        const n = SKINS.map((s, i) => SHELF.includes(i) ? s[1] : 1e9), f = [0, 1, 3, 10, 30, 100];
         if (d.splats < n[d.skin] || d.skins.some(x => d.splats < n[x]) || d.wins < f[d.fit]) wrong.push('wears something locked');
         for (const x of ['home', 'settings', 'locker', 'home']) G.setScreen(x);
         G.start('match'); await new Promise(r => setTimeout(r, 60)); G.leave();
@@ -497,17 +507,22 @@ async function save() {
       ok('save file ' + b.slice(0, 46), !r.length, r);
     }
     ok('good settings are kept', await q.evaluate(() => { localStorage.setItem('knucklebomb', '{"set":{"pad":"trackpad","aim":"high","autofire":true,"quality":"low","sens":2}}'); G.save.load(); G.ui.cleanSave(); const s = G.save.data.set; return s.pad == 'trackpad' && s.aim == 'high' && s.autofire && s.quality == 'low' && s.sens == 2; }));
-    const u = await q.evaluate(() => {
-      const out = [], d = G.save.data, card = (t, i) => { G.setScreen('locker'); document.querySelector(`[data-tab=${t}]`).click(); return document.querySelectorAll('.card')[i]; };
+    const u = await q.evaluate(async () => {
+      const { SKINS, SHELF } = await import('./js/core.js'), dear = SHELF.at(-1);
+      const out = [], d = G.save.data, card = (t, i) => { G.setScreen('locker'); document.querySelector(`[data-tab=${t}]`).click(); return document.querySelector(`.card[data-id="${i}"]`); };
       const text = () => { G.setScreen('home'); const b = document.querySelector('.next'); return b.hidden ? 'none' : b.innerText.replace(/\s+/g, ' '); };
       Object.assign(d, { splats: 9, wins: 0, skin: 0, fit: 0 }); card('skin', 1).click(); if (d.skin != 0) out.push('wore a locked skin');
       document.querySelector('[data-tab=char]').click(); document.querySelectorAll('.card')[0].click(); if (d.skin || d.fit || JSON.parse(localStorage.knucklebomb).skin) out.push('locked thing worn on the way');
       if (!/9 \/ 10 splats/.test(text())) out.push('bar at 9: ' + text());
       d.splats = 10; card('skin', 1).click(); if (d.skin != 1) out.push('10 splats did not unlock');
       card('fit', 1).click(); if (d.fit) out.push('wore a locked outfit'); d.wins = 1; card('fit', 1).click(); if (d.fit != 1) out.push('1 win did not unlock');
-      Object.assign(d, { splats: 1e4, wins: 100 }); if (text() != 'none') out.push('something left: ' + text());
-      card('skin', 7).click(); card('fit', 5).click(); if (d.skin != 7 || d.fit != 5) out.push('last ones'); G.setScreen('home');
-      dispatchEvent(new StorageEvent('storage', { key: 'knucklebomb', newValue: '{"splats":20000,"wins":"x"}' })); if (d.splats != 20000 || d.wins != 100) out.push('two tabs');
+      // what was worn stays, the next one is the cheapest still locked, and nobody loses what they had
+      for (const n of [10, 99, 100, 2999, 1e4]) { d.splats = n; const s = SHELF.find(i => SKINS[i][1] > n), w = document.createElement('p'); w.textContent = s && SKINS[s][0]; d.wins = 100; if (s && !text().toLowerCase().includes(w.textContent.toLowerCase())) out.push('next at ' + n + ': ' + text()); }
+      d.splats = 1e4; for (let i = 0; i < 8; i++) { card('skin', i).click(); if (d.skin != i) out.push('lost skin ' + i); }
+      d.skin = 1; d.skins.fill(1); G.ui.cleanSave(); if (G.save.data.skin != 1) out.push('skin gone after loading'); Object.assign(d, { skin: 1 }); G.save.data = d;
+      Object.assign(d, { splats: 1e6, wins: 100 }); if (text() != 'none') out.push('something left: ' + text());
+      card('skin', dear).click(); card('fit', 5).click(); if (d.skin != dear || d.fit != 5) out.push('last ones'); G.setScreen('home');
+      dispatchEvent(new StorageEvent('storage', { key: 'knucklebomb', newValue: '{"splats":2000000,"wins":"x"}' })); if (d.splats != 2000000 || d.wins != 100) out.push('two tabs');
       return out;
     });
     ok('unlocking at the right numbers', !u.length, u);
@@ -592,11 +607,11 @@ async function sound() {
       out.pile = loud((await T.render(4, q)).out); return out;
     });
     ok(`${r.n} sounds stay under the ceiling`, r.peak > .1 && r.peak < .9 && r.pile < .9, r); ok('and all stop', r.tail < .01, r);
-    // every gun with every skin: heard, never too loud, and not the plain sound
+    // every gun with a few skins: heard, never too loud. dev/test.skins.js tries every skin
     const sk = await p.evaluate(async () => {
-      const T = G.audio.test, bad = [], { WEAPONS, SKINS } = await import('./js/core.js');
+      const T = G.audio.test, bad = [], { WEAPONS } = await import('./js/core.js');
       const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0; for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); e += v * v; } return [m, Math.sqrt(e)]; };
-      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (let s = 1; s < SKINS.length; s++) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
+      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (const s of [1, 3, 6, 7]) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
       return bad;
     });
     ok('skin sounds are loud enough and not too loud', !sk.length, sk);

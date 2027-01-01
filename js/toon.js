@@ -1,48 +1,42 @@
 import * as THREE from 'three';
+import{ALL,drawn}from'./skins/index.js';
 // one cel material for everything: vertex colour + aM(gloss, skinnable, unlit); skins are animated in the shader
-const SKINGLSL=`
+// Each skin is a program of its own with only its own code in it, so 50 skins cost no more than the ones being worn.
+// js/skins/README.md lists what a skin's code can use. #rrggbb in it becomes a colour
+const HELP=`#define INKC #1c1230
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.3));}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float ms(float a){return sin(a)*.5+.5;}
 vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}
 vec4 vor(vec2 p,float t){vec2 n=floor(p),f=fract(p);float a=8.,b=8.;vec2 id=n;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j)),o=h2(n+g);o=.5+.4*sin(t+6.28*o);float d=length(g+o-f);if(d<a){b=a;a=d;id=n+g;}else if(d<b)b=d;}return vec4(a,b-a,id);}
-float fish(vec2 q,float w){float b=length(q*vec2(1.,1.9))-.115;vec2 k=q+vec2(.15,0.);k.y+=sin(w)*.02;float tl=max(abs(k.y)-(-k.x+.02)*.9,max(-k.x-.085,k.x-.02));return min(b,tl);}
-vec4 skinC(int s,vec3 p,vec3 base,float t,float heat,vec3 n,vec2 sc){vec2 q=vec2(p.z,p.y+p.x*.35);
- if(s==1){vec2 g=q*9.,c=floor(g);vec2 o=.5+.25*(h2(c)-.5);float d=length(fract(g)-o);return vec4(mix(vec3(.2,.9,.78),h1(c)>.5?vec3(1.,.95,.6):vec3(1.),step(d,.16+.05*sin(t*3.+h1(c)*6.))),.2);}
- if(s==2){vec2 g=vec2(p.z*7.,atan(p.y-.12,p.x)*3.2);vec2 c=floor(g),f=abs(fract(g)-.5);float k=h1(c+floor(t*3.+h1(c)*2.));vec3 o=hue(k+t*.1);o=mix(o,vec3(1.),step(.82,k)*.8);return vec4(mix(o*(.55+.6*k),vec3(.1,.05,.2),smoothstep(.41,.45,max(f.x,f.y))),.85);}
- if(s==3){vec2 m=q*4.+vec2(t*.22,sin(t*.3)*.2);vec4 v=vor(m,t*.5);float c=v.y+ns(m*3.)*.12;float w=.1+.12*heat+.03*sin(t*3.);vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.86,.25),smoothstep(w,w*.25,c));float e=smoothstep(w+.07,w,c);return vec4(mix(vec3(.13,.05,.1)+.05*h1(v.zw),hot,e),.35+.65*e);}
- if(s==4){vec3 o=mix(vec3(.02,.25,.62),vec3(.15,.8,.95),smoothstep(-.35,.45,q.y));float ca=vor(q*5.+t*.25,t).y;o+=.35*smoothstep(.09,.02,ca)*smoothstep(-.2,.4,q.y);for(int i=0;i<4;i++){float f=float(i),d=mod(f,2.)*2.-1.;vec2 c=vec2(mod(t*(.22+.06*f)+f*.83,3.4)-1.2,.12+.2*sin(f*2.3)+.05*sin(t*1.4+f));vec2 r=(q-vec2(c.x*d+ (d<0.?1.:0.),c.y))*vec2(d,1.);float k=fish(r,t*9.+f);vec3 fc=i==0?vec3(1.,.5,.08):i==1?vec3(1.,.85,.15):i==2?vec3(1.,.25,.55):vec3(.95);if(k<.016)o=vec3(.05,.06,.2);if(k<0.)o=mix(fc,vec3(1.),step(abs(r.x),.018));if(length(r-vec2(.065,.018))<.017)o=vec3(.03);}for(int i=0;i<7;i++){float f=float(i);vec2 b=vec2(fract(f*.37)*2.4-.8+.03*sin(t*3.+f),fract(t*.25+f*.29)*1.3-.6);float d=length(q-b);if(d<.03+.012*mod(f,3.))o=mix(o,vec3(.9,1.,1.),.75);}return vec4(o,.8);}
- if(s==5){vec2 u=sc*1.4+p.zy*1.5;float a=ns(u*1.3+t*.08)*.6+ns(u*3.1-t*.1)*.4;vec3 o=mix(vec3(.06,.02,.2),vec3(.5,.1,.75),smoothstep(.3,.7,a));o=mix(o,vec3(1.,.3,.6),smoothstep(.6,.85,a));o=mix(o,vec3(.1,.6,.95),smoothstep(.55,.8,ns(u*1.7+9.-t*.06))*.7);for(int i=0;i<3;i++){float f=float(i)+1.;vec2 g=u*(3.+2.5*f)+vec2(t*.15*f,f*7.);vec2 c=floor(g);float r=h1(c);vec2 d=abs(fract(g)-.5);float st=(.06*r)/(d.x*d.y*40.+.25*length(d)+.02);o+=step(.55,r)*smoothstep(.16,.7,st)*(.9+.5*sin(t*4.+r*40.));}return vec4(o,.92);}
- if(s==6){vec3 o=mix(vec3(.05,.07,.25),vec3(.14,.2,.55),ns(q*3.+t*.3));float fl=0.;for(int i=0;i<3;i++){float f=float(i),sd=floor(t*5.+f*.33);float y=(ns(vec2(q.x*4.+sd*3.1,sd+f*9.))-.5)*.7+(ns(vec2(q.x*14.,sd*2.+f))-.5)*.16+.1;float d=abs(q.y-y);float on=step(.35,h1(vec2(sd,f)));fl+=on*(smoothstep(.035,.012,d)*1.4+.02/(d+.05));}o+=vec3(.45,.75,1.)*fl;return vec4(o,.85);}
- if(s==7){float w=sin(q.x*7.+t*1.5+3.*ns(q*3.+t*.4))*.5+.5;vec3 o=mix(vec3(.86,.45,.05),vec3(1.,.83,.2),smoothstep(.25,.55,w));o=mix(o,vec3(1.,.98,.75),smoothstep(.78,.84,w));float sw=abs(fract(q.x*.35+q.y*.2-t*.35)-.5);o+=vec3(1.)*smoothstep(.04,.02,sw);return vec4(o,.5);}
- return vec4(base,0.);}
+`,MORE=`float cut(float d){float w=max(fwidth(d),.0005);return 1.-smoothstep(-w,w,d);}
+vec2 side(vec3 p,vec3 o){o=abs(o);return o.y>o.x&&o.y>o.z?p.zx:o.x>=o.z?p.zy:p.xy;}
+vec3 inked(vec3 c,float d,float w){return mix(c,INKC,cut(abs(d)-w*.5));}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
+float box(vec2 p,vec2 h,float r){p=abs(p)-h+r;return length(max(p,0.))+min(max(p.x,p.y),0.)-r;}
 `;
-const MOVE=`vec3 mv(vec3 p,vec3 n,float w,int s,float t){if(w<=0.)return p;
- if(s==1){p.y-=w*(.05+.05*sin(t*2.4+floor(p.z*6.)*2.1));p.x+=w*.015*sin(t*3.+p.z*8.);}
- if(s==3)p+=n*w*.018*(1.+sin(t*4.+p.z*6.));
- if(s==4){p.x+=w*.08*sin(t*2.6+p.y*7.+p.z*3.);p.z+=w*.05*cos(t*2.1+p.y*6.);}
- if(s==5)p+=n*w*.016*sin(t*3.+p.z*9.);
- if(s==6)p.x+=w*.02*sin(t*43.+p.z*9.)*step(.55,fract(t*1.7+p.z));
- if(s==7)p.y-=w*(.03+.04*sin(t*1.8+floor(p.z*5.)*1.7));return p;}\n`;
+const paint=s=>s.replace(/#[0-9a-f]{6}\b/gi,c=>{const k=new THREE.Color(c);return`vec3(${[k.r,k.g,k.b].map(v=>v.toFixed(4))})`});
+const CODE=[],codeOf=s=>CODE[s]||(CODE[s]=(()=>{const d=ALL[s],k=d.color+(d.help||'')+(d.metal||'');
+ return{relief:/\brelief\b/.test(k),shine:/\bshine\b/.test(k),
+  frag:paint(HELP+(d.own?'':MORE)+`float relief=0.,shine=-1.;\n${d.help||''}\nvec4 skinC(vec3 p,vec3 no,vec3 base,float t,float heat,vec2 sc,float hi){vec2 q=vec2(p.z,p.y+p.x*.35);${d.own?'':'vec2 u=side(p,no);'}${d.color}}\nvec3 metalC(vec3 p,vec3 base,float t){return ${d.metal||'base'};}\n`),
+  // what a skin moves: the baked weight on the guns sculpted for it, the painted parts on all others
+  vert:d.move?`float ms(float a){return sin(a)*.5+.5;}\nvec3 mv(vec3 p,vec3 n,vec4 m,float t){float w=m.${d.own?'w':'y'};if(w<=0.)return p;${d.move}return p;}\n`:''}})());
 const RAMP=(()=>{const t=new THREE.DataTexture(new Uint8Array([118,118,118,255,172,172,172,255,255,255,255,255,255,255,255,255]),4,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();
-const TIME={value:0},HEAT={value:0};
-function toon(o={}){const m=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:RAMP,transparent:!!o.op,opacity:o.op??1});if(o.skin)m.defines={SKIN:''};const u=m.userData.u={uF:{value:0},uC:{value:new THREE.Color('#fff')},uS:{value:o.skin||0},uT:TIME,uH:HEAT};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;varying vec4 vM;varying vec3 vP;uniform int uS;uniform float uT;\n'+MOVE+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vP=position;\n#ifdef SKIN\ntransformed=mv(position,normal,aM.w,uS,uT);\n#endif')
+const TIME={value:0},HEAT={value:0},plain=s=>s&&drawn(s)?s:0;
+function toon(o={}){const m=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:RAMP,transparent:!!o.op,opacity:o.op??1}),S=plain(o.skin),K=S?codeOf(S):null;if(S)m.defines={SKIN:S};const u=m.userData.u={uF:{value:0},uC:{value:new THREE.Color('#fff')},uT:TIME,uH:HEAT};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;varying vec4 vM;varying vec3 vP,vO;uniform float uT;\n'+(K?K.vert:'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vP=position;'+(K?'vO=normal;':'')+(K?.vert?'transformed=mv(position,normal,aM,uT);':''))
  // baked meshes carry an alpha channel, and their colours are stored as square roots
  .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_COLOR_ALPHA\nvColor.rgb*=color.rgb;\n#endif');
- s.fragmentShader='varying vec4 vM;varying vec3 vP;uniform float uF,uT,uH;uniform vec3 uC;uniform int uS;\n#ifdef SKIN\n'+SKINGLSL+'\n#endif\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 sk=vec4(0.);\n#ifdef SKIN\nif(vM.y>.5){sk=skinC(uS,vP,diffuseColor.rgb,uT,vM.y<.8?9.:uH,vNormal,vViewPosition.xy/max(.1,vViewPosition.z));diffuseColor.rgb=sk.rgb;}\n#endif')
+ s.fragmentShader='varying vec4 vM;varying vec3 vP,vO;uniform float uF,uT,uH;uniform vec3 uC;\n'+(K?K.frag:'')+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 sk=vec4(0.);float glo=vM.x;\n'+(K?'if(vM.y>.5){sk=skinC(vP,normalize(vO),diffuseColor.rgb,uT,vM.y<.8?9.:uH,vViewPosition.xy/max(.1,vViewPosition.z),vColor.a);diffuseColor.rgb=sk.rgb;'+(K.shine?'if(shine>=0.)glo=shine;':'')+'}else if(vM.x>.8&&vM.z<.5)diffuseColor.rgb=metalC(vP,diffuseColor.rgb,uT);':''))
+ // a height in metres becomes real light and shadow
+ .replace('#include <normal_fragment_maps>',K?.relief?'#include <normal_fragment_maps>\nif(vM.y>.5){vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),A=cross(Y,normal),B=cross(normal,X);float D=dot(X,A),k=length(X)/max(1e-6,length(dFdx(vP)));vec3 e=sign(D)*(dFdx(relief)*A+dFdy(relief)*B)*k/max(1e-9,abs(D));normal=normalize(normal+e*min(1.,1.6/max(1e-4,length(e))));}':'#include <normal_fragment_maps>')
  .replace('#include <opaque_fragment>',`vec3 vd=normalize(vViewPosition);float ndv=dot(normal,vd);
  float rim=smoothstep(.66,.7,1.-ndv)*smoothstep(-.1,.25,normal.y);outgoingLight+=diffuseColor.rgb*rim*.55+vec3(rim*.06);
- float sp=max(dot(normal,normalize(vd+normalize(vec3(-.35,.8,.45)))),0.);outgoingLight+=vec3(1.)*smoothstep(.965,.972,sp)*vM.x*.75+vec3(1.)*smoothstep(.86,.875,sp)*vM.x*.14;
+ float sp=max(dot(normal,normalize(vd+normalize(vec3(-.35,.8,.45)))),0.);outgoingLight+=vec3(1.)*smoothstep(.965,.972,sp)*glo*.75+vec3(1.)*smoothstep(.86,.875,sp)*glo*.14;
  outgoingLight=mix(outgoingLight,diffuseColor.rgb,max(vM.z,sk.a));outgoingLight=mix(outgoingLight,uC,uF);\n#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'toon'+!!o.op;return m}
-const inkMat=(w,skin)=>{const m=new THREE.MeshBasicMaterial({color:'#1c1230',side:1});if(skin)m.defines={SKIN:''};const u=m.userData.u={uS:{value:skin||0},uW:{value:w},uT:TIME};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;uniform int uS;uniform float uT,uW;\n'+MOVE+s.vertexShader.replace('#include <begin_vertex>',`\n#ifdef SKIN\nvec3 transformed=mv(position,normal,aM.w,uS,uT);\n#else\nvec3 transformed=vec3(position);\n#endif\ntransformed+=normal*uW;`)};m.customProgramCacheKey=()=>'ink';return m};
-// moving 3D pieces that live around a skinned gun. A={z0,z1,c,r}
-const GEAR={2:['ball','star','star'],4:['fishA','fishB','fishA'],5:['planet','moon'],6:['arc','arc','arc'],7:['wing','wing']};
-function gearAt(s,i,o,t,A){const L=A.z1-A.z0,m=(A.z0+A.z1)/2,y=A.c,r=A.r;o.visible=true;o.scale.setScalar(1);o.rotation.set(0,0,0);
- if(s==2){if(!i){o.position.set(0,y+r+.42+.03*Math.sin(t*3),A.z0+L*.22);o.rotation.y=t*2.2}else{const a=t*1.6+i*3.14;o.position.set(Math.cos(a)*(r+.3),y+Math.sin(a)*(r+.3),m+(i-1.5)*L*.35);o.rotation.set(0,1.57,t*3)}}
- if(s==4){const a=-t*(.9+.2*i)+i*2.1;o.position.set(Math.cos(a)*(r+.34),y+.12+Math.sin(t*2+i*2)*.16,m+Math.sin(a)*(L*.36));o.rotation.y=Math.atan2(-Math.sin(a)*(r+.34),Math.cos(a)*L*.36)+3.14+Math.sin(t*11+i)*.22}
- if(s==5){const a=t*(i?2.6:.9)+i*2;if(!i)o.position.set(-.1,y+r+.42+.05*Math.sin(t*1.7),A.z0+L*.25);else o.position.set(-.1+Math.cos(a)*.46,y+r+.42+Math.sin(a)*.2,A.z0+L*.25+Math.sin(a)*.46);o.rotation.set(.35,t*1.2,.25)}
- if(s==6){const k=Math.floor(t*9+i*.37),h=Math.abs(Math.sin(k*78.233+i*37.7)*43758.5)%1,a=h*6.28;o.visible=h>.25;o.position.set(Math.cos(a)*(r+.1),y+Math.sin(a)*(r+.1),m+(i-1)*L*.3);o.rotation.set(0,0,a);o.scale.set(1,1,.7+h*.8)}
- if(s==7){const q=i?-1:1,f=Math.sin(t*5)*.38;o.position.set(q*(r*.62),y+r*.55,A.z0+L*.42);o.scale.x=q;o.rotation.z=q*(.45+f)}}
+// the outline moves along with what it outlines, and a few skins give it a colour
+const inkMat=(w,skin)=>{const S=plain(skin),V=S?codeOf(S).vert:'',m=new THREE.MeshBasicMaterial({color:ALL[S].line||'#1c1230',side:1});if(V)m.defines={SKIN:S};const u=m.userData.u={uW:{value:w},uT:TIME};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;uniform float uT,uW;\n'+V+s.vertexShader.replace('#include <begin_vertex>',`\nvec3 transformed=${V?'mv(position,normal,aM,uT)':'vec3(position)'};\ntransformed+=normal*uW;`)};m.customProgramCacheKey=()=>'ink';return m};
 // cartoon smoke and fire: lumpy puffs with flat colour bands. Each band is drawn for every puff before the next, so puffs merge into one bold shape.
 const FXTEX=(()=>{const N=256,A=N*2,d=new Uint8Array(A*A*4);let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;const G=Float32Array.from({length:4096},r);const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const q=(a,b)=>G[(a&63)+(b&63)*64];return(q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v};
  for(let t=0;t<4;t++){const n=5+t%3,o=r()*6.28,L=[[0,0,.5]];for(let i=0;i<n;i++){const a=o+i/n*6.28+(r()-.5)*.45,R=.24+r()*.17,c=.9-R-r()*.1;L.push([Math.cos(a)*c,Math.sin(a)*c,R])}
@@ -67,4 +61,4 @@ function FX(n){const g=new THREE.InstancedBufferGeometry();g.setAttribute('posit
  const col={};const rgb=c=>col[c]||(col[c]=(()=>{const q=new THREE.Color(c).convertLinearToSRGB();return[q.r,q.g,q.b]})());
  return{m:M,write(L,cam){const p=cam.position;for(const o of L)o._d=(o.p.x-p.x)**2+(o.p.y-p.y)**2+(o.p.z-p.z)**2;L.sort((a,b)=>b._d-a._d);const k=Math.min(n,L.length),[A,B,C,D]=at.map(a=>a.array);for(let i=0;i<k;i++){const o=L[i],l=rgb(o.cl||'#b9aebc'),d=rgb(o.cd||'#4a3f55');A.set([o.p.x,o.p.y,o.p.z,o.sz],i*4);B.set([o.rot||0,o.age||0,o.seed||0,o.heat||0],i*4);C.set([l[0],l[1],l[2],o.ink??1],i*4);D.set([d[0],d[1],d[2],o.op??.85],i*4)}g.instanceCount=k;at.forEach(a=>a.needsUpdate=true)}}}
 
-export{SKINGLSL,RAMP,TIME,HEAT,toon,inkMat,GEAR,gearAt,FXTEX,FX};
+export{RAMP,TIME,HEAT,toon,inkMat,FXTEX,FX};

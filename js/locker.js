@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
+import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim } from './anim.js';
 import { starGeometry } from './fx.js';
@@ -35,11 +35,11 @@ export function showMonke(look) {
 
 // ---------- weapon centred on its own box and scaled to one length ----------
 const box = new THREE.Box3(), tmp = V(), fitCache = {};
-function buildGun(k, s) {
-  return A.has(k) ? A.gun(k, s) : G.weapons?.model?.(k, s) || null;
+function buildGun(k, s, where) {
+  return A.has(k) ? A.gun(k, s, where) : G.weapons?.model?.(k, s) || null;
 }
-function showGun(k, s, len = 3.5) {
-  const m = buildGun(k, s), g = new THREE.Group();
+function showGun(k, s, where, len = 3.5) {
+  const m = buildGun(k, s, where), g = new THREE.Group();
   if (!m) return { g, k, s, animate() {} };
   const f = fitCache[k] || (fitCache[k] = (() => {
     const b = buildGun(k, 0);
@@ -56,7 +56,7 @@ function showGun(k, s, len = 3.5) {
 }
 
 // ---------- pictures: every card and icon is rendered from the real model, once ----------
-const TW = 232, TH = 190, cache = new Map(), queue = [], wait = new Map();
+const TW = 232, TH = 190, KEEP = 240, cache = new Map(), queue = [], wait = new Map();
 let studio, tcam, tkey;
 const paint = (c, src) => {
   const x = c.getContext('2d');
@@ -69,8 +69,17 @@ function request(key, first) {
   wait.set(key, []);
   first ? queue.unshift(key) : queue.push(key);
 }
-// true when the meshes for a picture are here. Otherwise it sends for them
-const here = key => !A.picture || A.picture(key);
+function room() {
+  studio = new THREE.Scene(); lights(studio);
+  tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
+  tkey = new THREE.Group(); studio.add(tkey);
+}
+// true when the meshes and the skin for a picture are here. Otherwise it sends for them
+function here(key) {
+  if (!studio) room();
+  const [kind, , s] = key.split(':'), meshes = !A.picture || A.picture(key);
+  return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && meshes;
+}
 // points a canvas at a picture. keys: gun:rpg:3  fit:2:0 (outfit, monke)  char:1
 export function setPic(c, key, first) {
   if (c._key === key) return;
@@ -103,14 +112,9 @@ function snapOne() {
   const key = queue.splice(at, 1)[0];
   const [kind, a, b] = key.split(':'), gl = G.gl, cv = gl.domElement;
   if (cv.width < TW || cv.height < TH) { queue.unshift(key); return false; }
-  if (!studio) {
-    studio = new THREE.Scene(); lights(studio);
-    tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
-    tkey = new THREE.Group(); studio.add(tkey);
-  }
   let it;
   if (kind == 'gun') {
-    it = showGun(a, +b, 4.25);
+    it = showGun(a, +b, studio, 4.25);
     it.animate(1.1);
     // the piano shows its keys, everything else its left side
     it.g.rotation.set(.3, a == 'piano' ? .95 + Math.PI : .95, 0);
@@ -139,6 +143,8 @@ function snapOne() {
   tkey.clear();
   it.drop?.();
   cache.set(key, c);
+  // every gun in every skin would be thousands
+  if (cache.size > KEEP) cache.delete(cache.keys().next().value);
   for (const t of wait.get(key) || []) if (t._key === key) paint(t, c);
   wait.delete(key);
   return true;
@@ -159,7 +165,7 @@ export const unlocked = (kind, i) => G.save.data.all ? true : kind == 'skin' ? G
 export function nextUnlock() {
   const d = G.save.data, all = [];
   if (d.all) return null;
-  const s = SKINS.findIndex(x => d.splats < x[1]), f = FITS.findIndex(x => d.wins < x[1]);
+  const s = SHELF.find(i => d.splats < SKINS[i][1]) || 0, f = FITS.findIndex(x => d.wins < x[1]);
   if (s > 0) all.push({ kind: 'skin', i: s, have: d.splats, need: SKINS[s][1], unit: 'splats',
     name: SKINS[s][0], key: `gun:${d.load[0]}:${s}` });
   if (f > 0) all.push({ kind: 'fit', i: f, have: d.wins, need: FITS[f][1], unit: 'wins',
@@ -224,7 +230,7 @@ function dress(pop) {
   if (shownGun?.id !== id) {
     if (shownGun) N.body.remove(shownGun.g);
     here(`gun:${gunKey}:${look.skin}`);
-    if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin), { id }));
+    if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin, scene), { id }));
     shownGun = stageGuns.get(id);
     N.body.add(shownGun.g);
   }
@@ -605,14 +611,17 @@ function openTab(k) {
   // leaving a tab drops any preview of something you do not own
   Object.assign(look, { char: d.char, fit: d.fit });
   hold(d.load[slot]);
-  const list = k == 'skin' ? SKINS.map((s, i) => [s[0], `gun:${gunKey}:${i}`, s[1], 'splats', d.splats])
+  // what gets saved for each card. Skins stand in the order of their price
+  ids = k == 'skin' ? SHELF : null;
+  const list = ids ? ids.map(i => [SKINS[i][0], `gun:${gunKey}:${i}`, SKINS[i][1], 'splats', d.splats])
     : k == 'fit' ? FITS.map((s, i) => [s[0], `fit:${i}:${d.char}`, s[1], 'wins', d.wins])
     : k == 'char' ? CHARS.map((s, i) => [s[0], 'char:' + i, 0])
     : GUNS.map(g => [WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 0]);
   cards = list.map(([name, key, need, unit, have], i) => {
     const b = el('button', 'card'), no = !d.all && need > 0 && have < need;
     b.dataset.snd = no ? 'press' : 'equip';
-    b.append(pic(key), el('span', 'cname', name));
+    b.dataset.id = idOf(i); b._want = key;
+    b.append(ids ? blank() : pic(key), el('span', 'cname', name));
     const s = el('span', 'cstat');
     if (no) {
       b.classList.add('locked');
@@ -628,10 +637,22 @@ function openTab(k) {
     return b;
   });
   picks = [];
-  els.cards.replaceChildren(...k == 'skin' ? [gunPicker(), ...cards, every] : cards);
+  els.cards.replaceChildren(...ids ? [gunPicker(), ...cards, every] : cards);
   els.cards.scrollTop = 0;
+  seen.disconnect();
+  if (ids) for (const b of cards) seen.observe(b);
   dress();
   refresh();
+}
+// fifty pictures are drawn as they scroll into view
+let ids = null;
+const idOf = i => ids ? ids[i] : i;
+const seen = new IntersectionObserver(l => { for (const e of l) { e.target._in = e.isIntersecting; if (e.isIntersecting) show(e.target); } }, { rootMargin: '120px' });
+const show = b => setPic(b.firstChild, b._want);
+function blank() {
+  const c = document.createElement('canvas');
+  c.width = TW; c.height = TH; c.className = 'pic'; c.setAttribute('aria-hidden', 'true');
+  return c;
 }
 const hold = k => { gunKey = k; look.skin = skinOf(G.save.data, k); };
 // on top of the skins: which gun to dress, the three you carry first
@@ -645,7 +666,7 @@ function gunPicker() {
     b.append(pic(`gun:${k}:${skinOf(d, k)}`, 116));
     b.onclick = () => {
       hold(k); dress('gun');
-      cards.forEach((c, i) => setPic(c.firstChild, `gun:${k}:${i}`, 1));
+      cards.forEach((c, i) => { c._want = `gun:${k}:${idOf(i)}`; if (c._in) show(c); });
       refresh();
     };
     return b;
@@ -658,6 +679,7 @@ function gunPicker() {
 }
 function choose(i) {
   const d = G.save.data, no = cards[i]._no;
+  i = idOf(i);
   if (tab == 'skin') { look.skin = i; if (!no) { d.skin = i; d.skins[GUNS.indexOf(gunKey)] = i; } }
   if (tab == 'fit') { look.fit = i; if (!no) d.fit = i; }
   // a costume hides who you are, so picking a monke goes back to street clothes
@@ -697,6 +719,7 @@ function refresh() {
   });
   const on = tab == 'skin' ? look.skin : tab == 'fit' ? look.fit : tab == 'char' ? look.char : GUNS.indexOf(gunKey);
   cards.forEach((b, i) => {
+    i = idOf(i);
     b.setAttribute('aria-pressed', i == on);
     if (b._no) return;
     const worn = tab == 'gun' ? d.load.includes(GUNS[i]) : i == (tab == 'skin' ? skinOf(d, gunKey) : d[tab]);
@@ -704,7 +727,7 @@ function refresh() {
     b._stat.innerHTML = worn ? TICK : '';
     if (worn) b._stat.append(at);
   });
-  const c = cards[on];
+  const c = cards[ids ? ids.indexOf(on) : on];
   els.name.classList.toggle('no', !!c?._no);
   els.name.innerHTML = c?._no ? LOCK : '';
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); setPic(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`, 1); }

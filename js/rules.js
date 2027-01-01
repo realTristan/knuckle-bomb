@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, arr, clamp, pick, SKINS, FITS, WEAPONS, PAL } from './core.js';
+import { V, arr, clamp, pick, SKINS, SHELF, FITS, WEAPONS, PAL } from './core.js';
 import { toon, inkMat } from './toon.js';
 import * as duel from './duel.js';
 
@@ -614,8 +614,9 @@ function finish(list, won, mine) {
   R.results = {
     ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, before, after: { splats: s.splats, wins: s.wins },
     unlocks: [
-      ...fresh(SKINS, before.splats, s.splats).map(i => ({ kind: 'skin', i, n: SKINS[i][0] })),
+      // the screen has room for three: outfits are rare, then the dearest skins
       ...fresh(FITS, before.wins, s.wins).map(i => ({ kind: 'fit', i, n: FITS[i][0] })),
+      ...fresh(SKINS, before.splats, s.splats).filter(i => SHELF.includes(i)).sort((a, b) => SKINS[b][1] - SKINS[a][1]).map(i => ({ kind: 'skin', i, n: SKINS[i][0] })),
     ],
     next: RESULTS,
   };

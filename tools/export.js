@@ -8,10 +8,10 @@ process.chdir(__dirname);
 const FILE=path.resolve('../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
 
 // the sculpting code is written for a browser page, but only needs three.js maths
-function forge(){
+function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),scene=src('scene.js').split('const renderer=')[0];
- const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('props.js')+'\n'+src('jobs.js')+'\nfunction boom(');
- return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS}')(require('three'),{},{});
+ const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('props.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
+ return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
 function simplify(S,r,tris){
@@ -136,7 +136,7 @@ async function write({meta,data}){
   // the name changes with the content, so browsers never mix an old file with a new list
   fs.writeFileSync(path.join(DIR,name),z);names[k]=[name,z.length];sum+=z.length;
  }
- for(const f of old)if(!Object.values(names).some(n=>n[0]==f))fs.unlinkSync(path.join(DIR,f));
+ for(const f of old)if(!f.startsWith('gear_')&&!Object.values(names).some(n=>n[0]==f))fs.unlinkSync(path.join(DIR,f));
  const row=o=>'{'+Object.entries(o).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}';
  fs.writeFileSync(FILE+'.tmp','export const ASSETS={"packs":'+row(names)+',\n"mesh":'+row(mesh)+',\n"rigs":'+JSON.stringify(rigs)+',\n"boxes":'+JSON.stringify(meta._A)+',\n"grips":'+JSON.stringify(meta._G)+'};\n');
  fs.renameSync(FILE+'.tmp',FILE);
@@ -167,4 +167,5 @@ async function main(){
  });
  write(db);
 }
-process.argv[2]=='--worker'?worker():main();
+if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze};
+else process.argv[2]=='--worker'?worker():main();

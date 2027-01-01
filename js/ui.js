@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
+import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from './core.js';
 import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,7 +48,7 @@ const LOAD = ['minigun', 'rpg', 'shotgun'];
 function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
-  const part = (v, list, have) => Number.isInteger(v) && list[v] && (!have || list[v][1] <= have()) ? v : 0;
+  const part = (v, list, have) => Number.isInteger(v) && list[v] && (!have || list[v][1] <= have()) && (list != SKINS || SHELF.includes(v)) ? v : 0;
   const all = d.all === true, splats = count(d.splats), wins = count(d.wins);
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power);
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);

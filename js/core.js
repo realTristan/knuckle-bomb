@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ALL, ORDER, drawn } from './skins/index.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rr=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 export const arr=v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)],vec=a=>V(a[0],a[1],a[2]);
@@ -28,7 +29,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
  p:V(),v:V(),yaw:0,pitch:0,                   // p = feet. yaw 0 looks along -z. eye is p.y + eye
  eye:2.3,r:.62,h:2.9,scale:1,                 // body size, multiply by scale
  hp:100,maxHp:100,alive:true,ground:false,jet:false,fuel:1,stun:0,
- look:{char:0,fit:0,skin:0},                  // char 0..3, outfit 0..5, weapon skin 0..7. skins: one for each gun, see skinOf
+ look:{char:0,fit:0,skin:0},                  // char 0..3, outfit 0..5, weapon skin, a number in SKINS. skins: one for each gun, see skinOf
  w:'minigun',load:['minigun','rpg','shotgun'],ammo:{},power:null,
  score:0,splats:0,deaths:0,streak:0,meter:0,crown:false,golden:false,
  st:{},                                       // status effects: name -> G.time when it ends (ice, bubble, dance, shrink, burn)
@@ -38,7 +39,8 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 const DEF={name:'',char:0,fit:0,skin:0,skins:null,load:['minigun','rpg','shotgun'],splats:0,wins:0,matches:0,best:0,set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,quality:'auto'}};
 G.save={data:structuredClone(DEF),load(){try{const d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // what you can unlock. need = splats for skins, wins for outfits
-export const SKINS=[['Classic',0],['Bubblegum drip',10],['Disco',30],['Lava',100],['Aquarium',300],['Galaxy',1000],['Thunder',3000],['Liquid gold',10000]];
+// skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, cheapest first
+export const SKINS=ALL.map(s=>[s.name,s.need]),SHELF=ORDER;
 export const FITS=[['Street',0],['Banana',1],['Dino',3],['Space monke',10],['King',30],['Lava monke',100]];
 export const CHARS=[['Tank Top','#2f6df6'],['Fuse','#ee2f78'],['Shades','#7c3df0'],['Boom Boom','#ff8a1e']];
 // every weapon. power weapons come from crates and the banana meter, one use each
@@ -48,5 +50,5 @@ export const WEAPONS={
  plunger:{n:'Plunger hook'},boombox:{n:'Boom box'},disco:{n:'Disco bomb'},
  piano:{n:'Piano strike',power:1},blackhole:{n:'Pocket black hole',power:1},nuke:{n:'Mini nuke',power:1}};
 export const GUNS=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].power);
-// the skin on one gun. Crate weapons have none of their own and take the one picked last
-export const skinOf=(l,w)=>clamp(l?.skins?.[GUNS.indexOf(w)]??l?.skin??0,0,SKINS.length-1)|0;
+// the skin on one gun. Crate weapons have none of their own and take the one picked last. One this page does not know is plain
+export const skinOf=(l,w)=>{const s=l?.skins?.[GUNS.indexOf(w)]??l?.skin;return drawn(s)?s:0};
