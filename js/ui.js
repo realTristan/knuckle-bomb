@@ -608,7 +608,7 @@ function netLook() {
   menu.querySelectorAll('.roomcode').forEach(e => T(e, code));
   H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
-  H($('#room'), !on); H($('.status'), lobby() ? on && !hunt : !$('#netmsg').textContent);
+  H($('#room'), !on || !lobby()); H($('.status'), lobby() ? on && !hunt : !$('#netmsg').textContent);
   people();
   party(room);
   // a room you made shows its code until somebody joins
