@@ -132,7 +132,8 @@ function hold(){
  if(!pub)tellLobby();
  status(pub?'alone':'lobby');G.local('lobby')}
 const myLevel=()=>LEVELS.includes(G.save.data.set.bots)?G.save.data.set.bots:'medium';
-function tellLobby(){hi();queue('lobby',{bots:!S.nobots,level:myLevel(),map:S.map||'',...guest()&&{game:S.game}});pump(true)}
+const mySize=()=>S.tr.pub||duel()||zombie()?'l':G.save.data.set.size||'l';
+function tellLobby(){hi();queue('lobby',{bots:!S.nobots,level:myLevel(),map:S.map||'',size:mySize(),...guest()&&{game:S.game}});pump(true)}
 // alone in a duel: back to waiting for somebody, in the same room
 function regroup(){
  const s=S;s.starting=true;s.on=s.go=false;s.round=0;s.ref.clear();s.watch=new Watch;s.nobots=false;G.online=false;G.isHost=true;
@@ -140,12 +141,12 @@ function regroup(){
 function lead(){
  if(!S.go&&(!S.tr.pub||S.kind==='quick'&&!S.peers.size))return hold();
  S.hold=S.lobby=false;begin(true);S.round=1;for(const p of S.peers.values())admit(p);hi();sync()}
-function begin(host,map=G.maps.next(S.game)){
+function begin(host,map=G.maps.next(S.game),size=mySize()){
  if(!G.maps.has(map)){net.leave();return status('failed','offline')}   // its file never came
  const s=S,first=!S.on,keep=first&&host&&S.kind==='public'&&!duel()&&G.mode==='match';
  S.on=true;S.onAt=now();G.online=true;G.isHost=host;
  if(keep)rename(S.tr.id);
- else{S.starting=true;G.me=S.tr.id;G.start(S.game,{map});S.starting=false}
+ else{S.starting=true;G.me=S.tr.id;G.start(S.game,{map,size});S.starting=false}
  // not at once: whoever takes over must have heard first that it began
  if(document.hidden)setTimeout(()=>{if(S===s&&S.on&&document.hidden)S.tr.tell('away')},2000);
  if(host)fill();
@@ -226,7 +227,7 @@ function sync(){
  const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameOf(p.name),
   look(p.look),clamp(p.score,-1000,10000),p.splats|0,p.deaths|0]);
  const gold=[...G.players.values()].find(p=>p.golden);S.syncAt=now();S.dirty=false;
- queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots,map:G.mapId,...guest()&&{game:S.game}})}
+ queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots,map:G.mapId,size:G.mapSize,...guest()&&{game:S.game}})}
 
 // a match, Horror or Zombies: its host knows
 function kindOf(d){if(!duel())net.last=S.game=d.game||'match'}
@@ -237,7 +238,7 @@ function applySync(d){
   // starting over in the middle of a duel wipes out rounds I won
   if(S.on)doubt(duel()&&S.ref.begun&&S.ref.top<WIN?3:now()-S.roundAt<8?1:0);
   if(S!==s)return;
-  S.ref.clear();if(S.seat){S.ref.load(S.seat);S.had=S.seat.hp;S.seat=null}S.round=d.round;S.roundAt=now();kindOf(d);S.watch.round();begin(false,d.map);if(S!==s)return}
+  S.ref.clear();if(S.seat){S.ref.load(S.seat);S.had=S.seat.hp;S.seat=null}S.round=d.round;S.roundAt=now();kindOf(d);S.watch.round();begin(false,d.map,d.size);if(S!==s)return}
  // somebody I blocked still plays for the others, so I miss part of what happens
  if(![...blocked].some(id=>S.tr.ids.has(id)))doubt(S.watch.check(duel()?[]:d.rows,d.t));
  if(S!==s)return;
@@ -293,7 +294,7 @@ function item(p,t,raw,isHost,late){
   const d=CONTROL[t](raw);if(d===undefined)return bad(p,2);
   if(HOST_CONTROL.has(t)&&!isHost)return soft(p);
   if(t==='hi'){const fresh=!p.hi;p.hi||(p.hi=d);p.hi.rank=d.rank;if(fresh&&S.lobbied&&!S.on)who(p,'joined');if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}
-  else if(t==='lobby'){if(!S.on&&!S.hold){S.lobby=true;S.nobots=!d.bots;S.level=d.level;S.map=d.map;kindOf(d);if(!S.lobbied)setTimeout(s=>{s.lobbied=true},1500,S);status('lobby');G.local('lobby')}}
+  else if(t==='lobby'){if(!S.on&&!S.hold){S.lobby=true;S.nobots=!d.bots;S.level=d.level;S.map=d.map;S.size=d.size;kindOf(d);if(!S.lobbied)setTimeout(s=>{s.lobbied=true},1500,S);status('lobby');G.local('lobby')}}
   else if(t==='look'){
    if(!p.hi||!p.guard.rate('look',''))return;
    p.hi.look=d;const o=G.players.get(p.id);if(o){Object.assign(o.look,d);G.local('look',{id:p.id},p.id)}}
@@ -458,9 +459,11 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
   const host=S.tr.host,one=(id,h,me)=>({id,me,host:id===host,name:nameOf(h.n),look:h.look,rank:h.rank|0});
   const people=[one(S.tr.id,{n:S.name,look:look(G.save.data),rank:myRank()},true),...[...S.peers.values()].filter(p=>p.hi).map(p=>one(p.id,p.hi,false))],had=[];
   for(const p of people)had.push(p.name=alone(p.name,had));
-  return{random:S.tr.pub,duel:duel(),horror:horror(),zombie:zombie(),host:!!S.hold,bots:!S.nobots,level:S.hold?myLevel():S.level||'medium',map:S.map||'',full:people.length>=seats(),people:people.sort((a,b)=>b.host-a.host)}},
+  return{random:S.tr.pub,duel:duel(),horror:horror(),zombie:zombie(),host:!!S.hold,bots:!S.nobots,level:S.hold?myLevel():S.level||'medium',map:S.map||'',size:S.hold?mySize():S.size||'l',full:people.length>=seats(),people:people.sort((a,b)=>b.host-a.host)}},
  start(){if(!S?.hold||duel()&&!S.peers.size)return;S.go=true;lead()},
  // '' is a new random one every time
+ setSize(){if(S?.hold){tellLobby();G.local('lobby')}},
+ get size(){return S?.tr?mySize():''},
  setMap(id){if(S?.hold){S.map=G.maps.known(id)?id:'';tellLobby();G.local('lobby')}},
  get map(){return S?.map||''},
  // how good the bots of the room are, as its host said. Empty for the host itself

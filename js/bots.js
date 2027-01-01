@@ -786,9 +786,10 @@ export function reset(g, mode) {
   ready();
 }
 function ready() {
-  if (nav && navMap === W.map) return true;
+  if (nav && navMap === W.map && nav.size == W.bounds.x) return true;
   navMap = W.map;
   nav = W.free && W.map ? makeNav(W) : null;
+  if (nav) nav.size = W.bounds.x;
   G.bots.nav = nav;
   return !!nav;
 }

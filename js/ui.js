@@ -69,6 +69,7 @@ function cleanSave() {
   set.blood = old.blood === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
   set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
+  set.size = ['s', 'm'].includes(old.size) ? old.size : 'l';
   set.mode = Object.hasOwn(MODES, old.mode) ? old.mode : 'match';
   set.who = Object.hasOwn(WHO, old.who) ? old.who : 'bots';
   const skin = part(d.skin, SKINS, 'skin');
@@ -151,7 +152,7 @@ const keyRows = () => keyList().map(([n, k]) => `<div><dt>${n}</dt><dd>${k.map(c
 // pick one of a few
 const PICKS = [['pad', 'Controls', [['mouse', 'Mouse'], ['trackpad', 'Trackpad']]], ['aim', 'Aim help', [['auto', 'Auto'], ['off', 'Off'], ['low', 'Low'], ['high', 'High']]],
   ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
-  ['bots', 'Bots', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]]];
+  ['bots', 'Bots', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]], ['size', 'Map size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]];
 const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`; };
 const PLUS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg>';
 const GEAR = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2 .9 2.600-1.700 2.800 2.800L20.300 8.600l.9 2 2.800.5v4l-2.900.6-.9 2 1.700 2.500-2.800 2.800-2.600-1.700-2 .9-.5 2.800h-4l-.6-2.900-2-.9-2.500 1.700-2.800-2.800 1.700-2.600-.9-2L0 15v-4l2.900-.6.9-2L2.100 5.900l2.800-2.800 2.600 1.700 2-.9zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>';
@@ -193,6 +194,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Start</button></aside></div>
 <div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
+  ${picks('size')}
   <div class="scroll"><div class="maps"></div></div></div></div>
 <section class="screen pad" data-s="pad" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Mouse or trackpad?</h2></header>
@@ -288,7 +290,7 @@ function build() {
     });
     i.addEventListener('change', () => G.save.write());
   }
-  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); if (b.dataset.pick == 'bots') G.net?.setLevel?.(); });
+  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); if (b.dataset.pick == 'bots') G.net?.setLevel?.(); if (b.dataset.pick == 'size') { G.net?.setSize?.(); setup(); } });
   $('.secret').addEventListener('submit', e => { e.preventDefault(); secret(e.target); });
   for (const f of menu.querySelectorAll('.codes')) f.addEventListener('submit', e => { e.preventDefault(); joinCode($('input', f)); });
   for (const i of menu.querySelectorAll('.codes input')) i.addEventListener('input', e => {
@@ -373,7 +375,7 @@ function setup() {
   H($('[data-pick=bots]', side).closest('.seg'), w != 'bots');
   const map = $('.mapb', side);
   H(map, w != 'bots');
-  mapName(map, m == 'zombie' ? 'stop' : G.maps?.[m] || '', m != 'zombie');
+  mapName(map, m == 'zombie' ? 'stop' : G.maps?.[m] || '', m != 'zombie', m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
   H($('.codes', side), w != 'friends');
   const go = $('[data-act=go]');
   T(go, w == 'friends' ? 'Host a lobby' : 'Play');
@@ -623,18 +625,21 @@ function netLook() {
 let crewSig = '', title = '';
 // the button with the picked map. Guests see it, but cannot press it
 const mapIn = id => { const s = el('span', 'mpic'); s.innerHTML = PICS[id]; return [s, el('b', '', MAPN[id] || 'Random map')]; };
-function mapName(b, id, free) {
-  const sig = id + free;
+function mapName(b, id, free, size) {
+  const sig = id + free + size, big = { s: 'Small', m: 'Medium' }[size];
   if (b.sig === sig) return;
   b.sig = sig;
   b.disabled = !free;
-  b.setAttribute('aria-label', 'Map: ' + (MAPN[id] || 'Random'));
-  b.replaceChildren(...mapIn(id), ...free ? [el('span', 'chg', 'Change')] : []);
+  b.setAttribute('aria-label', 'Map: ' + (MAPN[id] || 'Random') + (big ? ', ' + big : ''));
+  const [p, name] = mapIn(id);
+  if (big) name.append(el('small', '', big));
+  b.replaceChildren(p, name, ...free ? [el('span', 'chg', 'Change')] : []);
 }
 function mapSheet(open) {
   const box = $('#maps'), was = !box.hidden, r = G.net?.room, spooky = r ? r.horror : now() == 'horror', on = r ? r.map : G.maps[now()];
   box.hidden = !open;
   if (open == was) return;
+  H($('[data-pick=size]', box).closest('.seg'), r ? r.duel : now() == 'duel');
   openedAt = performance.now();
   if (open) {
     $('.maps', box).replaceChildren(...['', ...spooky ? [HORROR, ...MAPS.filter(id => id != HORROR)] : MAPS].map(id => {
@@ -669,7 +674,7 @@ function party(r) {
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
   // zombies only come out on their own map
-  if (r && !r.random) mapName(mine, zombie ? 'stop' : r.map, r.host && !zombie);
+  if (r && !r.random) mapName(mine, zombie ? 'stop' : r.map, r.host && !zombie, r.size);
   // the lobby closed, began, or belongs to somebody else
   if (!$('#maps').hidden && (r ? !r.host : asking || cur != 'home')) mapSheet(false);
   // seen from another tab: how many are here, or that it began

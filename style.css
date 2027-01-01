@@ -72,7 +72,7 @@ button:disabled{opacity:.5;cursor:default}
 
 .mpic svg{width:100%;height:auto;border-radius:9px;display:block}
 #maps{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:22px;background:#150c2ecc;pointer-events:auto}#maps[hidden]{display:none}
-#maps .sheet{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:20px;padding:24px 26px 26px;border-radius:24px;background:#4a2aa5}#maps .top{padding:0;margin:0}#maps .scroll{min-height:0;overflow-y:auto;padding:6px}
+#maps .sheet{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:20px;padding:24px 26px 26px;border-radius:24px;background:#4a2aa5}#maps .top{padding:0;margin:0}#maps .seg{min-height:0;justify-content:flex-start;flex:none;font-weight:700}#maps .seg button{background:#2c1a66;min-width:84px}#maps .seg button[aria-pressed=true]{background:#fff;color:var(--ink)}#maps .scroll{min-height:0;overflow-y:auto;padding:6px}
 .maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
 .mcard{padding:10px 10px 14px;border:4px solid transparent;border-radius:18px;background:#2c1a66;color:#fff;display:grid;gap:12px;justify-items:center;font:700 16px/1 Figtree,sans-serif;transition:background .15s,border-color .15s}.mcard .mpic{width:100%}.mcard:hover{background:#3d2590}.mcard[aria-pressed=true]{border-color:var(--yel);color:var(--ink)}
 @media(max-height:560px){#maps{padding:12px}#maps .sheet{padding:14px 18px 16px;gap:12px}.maps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}.mcard{gap:9px;padding:7px 7px 11px}}
@@ -167,9 +167,9 @@ kbd.m{background:none;box-shadow:none;color:#fff;padding:0;min-width:30px}kbd.m 
 .slot{flex:1;min-width:0;position:relative;border-radius:14px;background:var(--soft);padding:6px;display:grid;justify-items:center}
 .slot .pic{width:min(100%,96px)}.slot b{position:absolute;left:11px;top:9px;font-size:16px;line-height:1}
 .cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:14px;padding:6px 20px 24px;align-content:start;scrollbar-width:thin;scrollbar-color:#8d7cc4 transparent}
-.card{position:relative;background:var(--soft);border-radius:16px;padding:10px 12px 14px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:5px;align-content:start;min-width:0}
+.card{position:relative;background:var(--soft);border-radius:16px;padding:10px 9px 14px;display:grid;container-type:inline-size;grid-template-columns:minmax(0,1fr);justify-items:center;gap:5px;align-content:start;min-width:0}
 .card .pic{width:min(100%,150px)}
-.cname{font:400 15px/1.15 var(--big);text-align:center}
+.cname{font:400 15px/1.15 var(--big);font-size:min(15px,calc(100cqw / (var(--n,8)*.7)));text-align:center;max-width:100%}
 .cstat{display:flex;align-items:center;gap:7px;min-height:22px;font-size:14px;color:var(--dim)}
 [aria-pressed=true] .cstat{color:var(--ink)}
 .card.locked .pic{opacity:.8}
@@ -279,7 +279,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @media(max-width:1180px){#feed .nm{max-width:84px}.row{gap:14px}.wd{display:none}}
 /* small and wide */
 @media(max-width:960px) and (orientation:landscape){
-.lkhead{gap:16px}.tabs{gap:6px;padding:0 14px}.tab{font-size:11px;padding:0 4px}.cards{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));padding:6px 14px 20px;gap:12px}.cname{font-size:13px}.slots3{padding:4px 14px 0}
+.lkhead{gap:16px}.tabs{gap:6px;padding:0 14px}.tab{font-size:11px;padding:0 4px}.cards{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));padding:6px 14px 20px;gap:12px}.cname{font-size:min(13px,calc(100cqw / (var(--n,8)*.7)))}.slots3{padding:4px 14px 0}
 
 .tile p,.tile label{font-size:16px}.tile .btn{font-size:14px;min-height:50px}.tile input{min-height:50px}
 .h-tl{width:196px}.h-tr{width:170px}.h-top{width:calc(100vw - 464px)}#lb li{min-height:26px;font-size:14px}#lb b{font-size:14px}.gt{gap:10px}.gt b{font-size:15px}.gt .mine b{font-size:22px}
@@ -331,7 +331,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .picks{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.picks .slot{border-radius:11px;padding:5px 3px}.every{grid-column:1/-1;justify-self:center}@media(max-width:820px) and (orientation:portrait){.every .btn{min-height:48px;height:48px}}
 /* a long list: about three rows of guns that scroll on their own, and a heading that stays in sight */
 .picks.long{height:63cqw;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#8d7cc4 transparent}
-.picks.streaks{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.streaks h3{grid-column:1/-1}.streaks .slot{align-content:start;gap:3px;padding:6px 4px 8px;text-align:center}.streaks .cname{font-size:12px;line-height:1.15}.streaks .slot[aria-pressed=false] .pic{opacity:.35}
+.picks.streaks{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.streaks h3{grid-column:1/-1}.streaks .slot{align-content:start;gap:3px;padding:6px 4px 8px;text-align:center}.streaks .cname{font-size:min(12px,calc(100cqw / (var(--n,8)*.7)));line-height:1.15}.streaks .slot[aria-pressed=false] .pic{opacity:.35}
 @media(max-height:560px),(max-width:820px) and (orientation:portrait){.picks.long{height:44cqw}}
 .sect{grid-column:1/-1;position:sticky;top:-6px;z-index:1;margin:0 -4px;padding:10px 4px 8px;background:#1d1236;font-size:16px}
 .cards{position:relative;container-type:inline-size}

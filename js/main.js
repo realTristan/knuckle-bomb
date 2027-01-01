@@ -75,6 +75,7 @@ G.start = (mode, o = {}) => {
   G.players.clear();
   const was = G.mapId + G.mode;
   G.mapId = mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
+  G.mapSize = o.size || G.net?.size || G.save.data.set.size || 'l';
   if (mode != 'practice') G.maps.played(G.mapId);
   G.mode = mode; G.phase = 'play'; G.time = 0; G.endsAt = mode == 'match' ? 300 : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;

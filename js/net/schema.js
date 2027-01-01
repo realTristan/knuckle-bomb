@@ -38,6 +38,7 @@ const key=x=>typeof x==='string'&&/^([a-z][a-z0-9_]{0,15})?$/i.test(x)&&!(x in O
 const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
 const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
 // a skin this page does not know is plain, see skinOf
+const SIZES=['s','m','l'];
 const skin=int(0,9999),skins=shape(Object.fromEntries(GUNS.map(k=>[k,opt(skin)])));
 const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),tag:opt(int(0,99)),title:opt(int(0,99)),skin,skins:opt(skins)});
 const name=x=>typeof x==='string'&&x.length<=40&&cleanName(x)||undefined;
@@ -120,8 +121,8 @@ export const LEVELS=['easy','medium','hard'];                       // how good 
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look,rank:opt(int(0,7))}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId,game:opt(one(['horror','zombie']))}),
- lobby:shape({bots:bool,level:one(LEVELS),map:one(['',...MAPS]),game:opt(one(['horror','zombie']))}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId,size:one(SIZES),game:opt(one(['horror','zombie']))}),
+ lobby:shape({bots:bool,level:one(LEVELS),map:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie']))}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

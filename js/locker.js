@@ -43,6 +43,12 @@ export function showMonke(look) {
 
 // ---------- weapon centred on its own box and scaled to one length ----------
 const box = new THREE.Box3(), tmp = V(), fitCache = {};
+// a name on a card. Its longest word must fit on one line, style.css makes it smaller when it does not
+function label(t) {
+  const e = el('span', 'cname', t);
+  e.style.setProperty('--n', Math.max(1, ...String(t).split(' ').map(w => w.length)));
+  return e;
+}
 function buildGun(k, s, where) {
   return A.has(k) ? A.gun(k, s, where) : G.weapons?.model?.(k, s) || null;
 }
@@ -695,7 +701,7 @@ function openTab(k) {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
     const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && (find(id)?.price || 0).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
-    b.append(shots.pic(key), el('span', 'cname', name));
+    b.append(shots.pic(key), label(name));
     const s = el('span', 'cstat');
     if (tier) b.insertAdjacentHTML('beforeend', badge(tier));
     if (no) {
@@ -733,10 +739,10 @@ function openName() {
   cards = list.map(([i, name, yours, need]) => {
     const b = el('button', 'card word'), s = el('span', 'cstat');
     if (part == 'tag') {
-      const t = el('span', 'cname', d.name);
+      const t = label(d.name);
       paintName(t, { tag: i });
       b.append(t, el('span', 'what', name));
-    } else b.append(el('span', 'cname', name));
+    } else b.append(label(name));
     b.dataset.id = b._i = i; b._stat = s; b._no = !yours;
     b.dataset.snd = yours ? 'equip' : part == 'tag' ? 'open' : 'error';
     if (!yours) {
@@ -809,7 +815,7 @@ function streakRow() {
       s.append(on ? 'On' : 'Off');
     };
     b.dataset.snd = 'none'; b.dataset.streak = k;
-    b.append(shots.pic(`gun:${k}:0`, 116), el('span', 'cname', WEAPONS[k].n), s);
+    b.append(shots.pic(`gun:${k}:0`, 116), label(WEAPONS[k].n), s);
     b.onclick = () => {
       const off = d.streaksOff.includes(k), last = !off && streaks().length < 2;
       G.audio?.ui?.(last ? 'error' : 'equip');

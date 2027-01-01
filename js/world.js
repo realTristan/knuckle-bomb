@@ -94,10 +94,10 @@ function lavaPlane() {
 // the edge of the arena only shows itself when you get close
 function fence() {
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: TIME, eye: { value: V() } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: TIME, eye: { value: V() }, all: { value: 0 } },
     vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float uT;uniform vec3 eye;varying vec3 vW;void main(){float d=distance(vW,eye);float s=fract((vW.x+vW.z+vW.y)*.55-uT*.5);
-      float a=smoothstep(5.5,.8,d)*(.1+.5*step(s,.4));if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.3,.88,1.),vec3(1.),step(s,.08)),a);}`
+    fragmentShader: `uniform float uT,all;uniform vec3 eye;varying vec3 vW;void main(){float d=distance(vW,eye);float s=fract((vW.x+vW.z+vW.y)*.55-uT*.5);
+      float a=smoothstep(5.5,.8,d)*(.1+.5*step(s,.4));a=max(a,all*smoothstep(24.,2.,vW.y)*(.1+.16*step(s,.4)));if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.3,.88,1.),vec3(1.),step(s,.08)),a);}`
   });
   const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m);
   o.visible = false; o.renderOrder = 4;
@@ -898,7 +898,36 @@ function make(id, part) {
   m.day = tint(m.sky || DAY);
   return m;
 }
-function use(id, part) {
+// Small and Medium pull the border in. What lies outside stays as scenery, and nobody starts or finds anything there
+const SIZES = { s: .56, m: .78 }, KEPT = ['bx', 'bz', 'spawns', 'crates', 'spots', 'props', 'lairs', 'things'];
+function shrink(k) {
+  const m = M;
+  m.bx = Math.max(Math.min(24, m.bx), Math.round(m.bx * k)); m.bz = Math.max(Math.min(24, m.bz), Math.round(m.bz * k));
+  const inside = p => Math.abs(p.x) < m.bx - 1.5 && Math.abs(p.z) < m.bz - 1.5, near = q => (q.a && q.b ? inside(q.a) && inside(q.b) : inside(q.p || q));
+  const starts = m.spawns, high = Math.max(...starts.map(p => p.y)) + .5;
+  for (const n of ['spawns', 'crates', 'props', 'lairs', 'things']) if (m[n]) m[n] = m[n].filter(near);
+  m.spots = Object.fromEntries(Object.entries(m.spots).map(([n, q]) => [n, Array.isArray(q) ? q.filter(near) : near(q) ? q : null]).filter(e => e[1]));
+  // open places under the sky, the same on every page
+  const open = [];
+  for (let x = 2.5 - m.bx; x < m.bx - 2; x += 2) for (let z = 2.5 - m.bz; z < m.bz - 2; z += 2) {
+    const y = floorAt(x, z, m.roof ? high : 90), p = V(x, y + .02, z);
+    if (y <= high && y >= (m.deep || 0) && !m.hazard?.(x, y, z) && world.free(p, 1.2, 3) && [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].every(([a, b]) => Math.abs(floorAt(x + a, z + b, y + 1) - y) < .6)) open.push(p);
+  }
+  const more = (l, n) => {
+    l = l.slice();
+    while (l.length < n && open.length) {
+      let best = null, far = 3;
+      for (const p of open) { const d = Math.min(99 - Math.hypot(p.x, p.z), ...l.map(q => Math.hypot(q.x - p.x, q.z - p.z))); if (d > far) { far = d; best = p; } }
+      if (!best) break;
+      l.push(best.clone());
+    }
+    return l;
+  };
+  m.spawns = more(m.spawns, 10);
+  if (!m.spawns.length) m.spawns = [starts[0]];
+  m.crates = more(m.crates, 6);
+}
+function use(id, part, size) {
   if (!M || M.id != id || M.part != part) {
     if (M) free(M);
     M = null;
@@ -906,18 +935,21 @@ function use(id, part) {
     drawSigns(M);
     day();
   }
+  if (M.full) Object.assign(M, M.full); else M.full = Object.fromEntries(KEPT.map(k => [k, M[k]]));
   env.root.add(M.root); restore(M);
-  for (const k of ['spawns', 'crates', 'spots', 'pads']) world[k] = M[k];
-  world.bounds.x = M.bx; world.bounds.z = M.bz;
   G.air = M.air || 1;
   const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
   U.land.value.set(e[0], e[1], 12, 0);
   if (c.right != far) { Object.assign(c, { left: -far, right: far, top: far, bottom: -far }); c.updateProjectionMatrix(); }
   env.lava.scale.set(Math.max(e[0], M.bx + 4) * 2 - 1, Math.max(e[1], M.bz + 4) * 2 - 1, 1);
   env.sea.position.y = M.sea || -.78; env.clouds.visible = !M.stars && !M.night;
+  water.use(M);
+  if (SIZES[size]) shrink(SIZES[size]);
+  for (const k of ['spawns', 'crates', 'spots', 'pads']) world[k] = M[k];
+  world.bounds.x = M.bx; world.bounds.z = M.bz;
+  env.fence.material.uniforms.all.value = SIZES[size] ? 1 : 0;
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
-  water.use(M);
   props.use(M);
   flush(M); shadowDirty = true; shadowT = 9;
 }
@@ -930,7 +962,7 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
-  use(mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
+  use(mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match', mode == 'match' || mode == 'horror' ? G.mapSize : 'l');
   noBite(); floor = null; world.floor = null; icy = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
@@ -985,6 +1017,6 @@ export function update(_, dt) {
   }
   const c = cam.position;
   env.clouds.rotation.y = t * .004;
-  env.fence.visible = G.mode != 'menu' && (Math.abs(c.x) > m.bx - 5.5 || Math.abs(c.z) > m.bz - 5.5 || c.y > (m.roof || 99) - 3);
+  env.fence.visible = G.mode != 'menu' && (env.fence.material.uniforms.all.value > 0 || Math.abs(c.x) > m.bx - 5.5 || Math.abs(c.z) > m.bz - 5.5 || c.y > (m.roof || 99) - 3);
   env.fence.material.uniforms.eye.value.copy(c);
 }
