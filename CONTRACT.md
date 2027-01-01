@@ -34,7 +34,7 @@ Every random thing all clients must agree on uses `rng(seed)` with the seed in t
 - `G.rules` = {hit(target,dmg,{by,w,head,dir,knock}) the one true damage call; addScore(id,n,why) host only; leader(); respawn(p); ranks() sorted list; feed:[...]; results}.
 - `G.chaos` = {next:{k,n,at}, active:{k,n,end}|null, start(k), list, pause}.
 - `G.ui` = screens home, join, settings, pause, results, HUD, scoreboard; {toast(txt,c), banner(txt,sub)}.
-- `G.locker` = {active, open(), close()}. G.screen=='locker'.
+- `G.locker` = {active, open(), close()}. G.screen=='locker'. Above 16 guns or skins the locker shows headings: `WEAPONS[k].g` names the group of a gun (the list is KINDS in js/locker.js).
 - `G.net` = {host(pub),join(code),quick(),leave(),broadcast(t,d),to(id,t,d),status,code,peers}.
 - Online rooms: a private room waits in a lobby (`G.net.room`) until its host calls `G.net.start()`, a random one until a second player comes. The code stays in the address bar, so loading the page again leads back in. Local events: `net` {status,why}, `lobby` (something in it changed), `who` {name,what: joined, left or host}. A hidden tab goes on through js/beat.js and hands the job of host to somebody who is looking; a new host waits 0.7 s (`G.net.settling`) before it decides anything in a duel. `PROTOCOL` in js/net/schema.js goes up with every change to messages or to the lists they point into.
 
