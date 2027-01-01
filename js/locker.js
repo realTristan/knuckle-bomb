@@ -712,8 +712,8 @@ function openTab(k) {
     }
     b.append(s);
     b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
-    // a locked one shows where it waits on the reward road
-    b.onclick = () => !no ? choose(b) : tier ? G.setScreen('rank') : G.rewards.open(id);
+    // a locked one shows where it waits on the reward road, a rank one is tried on
+    b.onclick = () => !no ? choose(b) : tier ? tryOn(i) : G.rewards.open(id);
     all.push(b);
     return b;
   });
@@ -789,7 +789,9 @@ function gunPicker() {
     b.setAttribute('aria-label', WEAPONS[k].n);
     b.append(shots.pic(`gun:${k}:${skinOf(d, k)}`, 116));
     b.onclick = () => {
-      hold(k); dress('gun');
+      const s = look.skin;
+      hold(k); if (!owns('skin', s)) look.skin = s;
+      dress('gun');
       for (const c of cards) shots.set(c.firstChild, `gun:${k}:${c._i}`);
       refresh();
     };
@@ -827,6 +829,11 @@ function streakRow() {
     return b;
   }));
   return box;
+}
+// a skin you have not earned, only to look at and shoot with in here. Nothing is saved
+function tryOn(i) {
+  look.skin = i;
+  dress('gun'); refresh();
 }
 function choose(c) {
   const d = G.save.data, i = c._i;
@@ -883,8 +890,9 @@ function refresh() {
   }
   els.name.textContent = '';
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
-  if (every) every.firstChild.disabled = GUNS.every(k => skinOf(d, k) == look.skin);
+  if (every) every.firstChild.disabled = !owns('skin', look.skin) || GUNS.every(k => skinOf(d, k) == look.skin);
   els.name.append(c ? c.querySelector('.cname').textContent : '');
+  if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
 }
 
 // ---------- module ----------
@@ -900,6 +908,13 @@ export function init(g) {
     press(on) { on ? trigger() : release(); },
     get stage() { return { held: stage.held, busy: stage.busy, flying: stage.flying, hits: stage.count.hits }; },
     open() { G.setScreen('locker'); },
+    preview(i) {
+      tab = 'skin';
+      G.setScreen('locker');
+      if (!owns('skin', i)) tryOn(i);
+      const c = cards.find(b => b._i == i);
+      if (c) els.cards.scrollTop = c.offsetTop - (els.cards.clientHeight - c.offsetHeight) / 2;
+    },
     close() { G.ui?.back ? G.ui.back() : G.setScreen('home'); },
   };
   // warm up the pictures the menus and the HUD need first

@@ -35,14 +35,14 @@ const SEATS = 8, THINK = .1, PI = Math.PI;
 // How good the bots are, picked by the player. Medium changes nothing, the others bend what a bot does anyway.
 // skill, lift: on top of the skill that follows the player. react, aim (error), settle, turn, lead, burst, rest, memory, dodge,
 // jet, ups (way it goes for power ups), pick (of weapons), wait (for the power weapon) are factors. head: chance to aim there.
-// pause: stops a second, per second. mercy: lets a person with less health than this off. Rest is Horror, see horror/bots.js
+// pause: stops a second, per second. lifts: how far it goes to lift a friend. mercy: lets a person with less health than this off. Rest is Horror, see horror/bots.js
 export const LEVEL = {
   easy: { skill: .35, lift: 0, react: 2.4, aim: 1.3, settle: .5, turn: .55, lead: .3, head: 0, burst: .7, rest: 1.7, memory: .4, dodge: .35, jet: 0,
-    ups: .45, pick: .35, wait: 1.5, power: false, cover: false, mercy: 35, pause: .22, see: .65, lunge: .3, hides: .4, pace: .9, bolt: 2.6, sneak: false },
+    ups: .45, pick: .35, wait: 1.5, power: false, cover: false, mercy: 35, pause: .22, see: .65, lunge: .3, hides: .4, pace: .9, bolt: 2.6, sneak: false, lifts: 16 },
   medium: { skill: 1, lift: 0, react: 1, aim: 1, settle: 1, turn: 1, lead: 1, head: 0, burst: 1, rest: 1, memory: 1, dodge: 1, jet: 1,
-    ups: 1, pick: 1, wait: 1, power: true, cover: false, mercy: 0, pause: 0, see: 1, lunge: 1, hides: 1, pace: 1, bolt: 1, sneak: true },
+    ups: 1, pick: 1, wait: 1, power: true, cover: false, mercy: 0, pause: 0, see: 1, lunge: 1, hides: 1, pace: 1, bolt: 1, sneak: true, lifts: 30 },
   hard: { skill: .45, lift: .55, react: .75, aim: .6, settle: 1.6, turn: 1.2, lead: 1.2, head: .3, burst: 1.4, rest: .6, memory: 2, dodge: 1.8, jet: 2,
-    ups: 1.6, pick: 1.5, wait: .4, power: true, cover: true, mercy: 0, pause: 0, see: 1.3, lunge: 2.2, hides: 2, pace: 1, bolt: 1, sneak: true },
+    ups: 1.6, pick: 1.5, wait: .4, power: true, cover: true, mercy: 0, pause: 0, see: 1.3, lunge: 2.2, hides: 2, pace: 1, bolt: 1, sneak: true, lifts: 90 },
 };
 export const level = () => LEVEL[G.save.data.set.bots] || LEVEL.medium;
 
@@ -380,7 +380,7 @@ function mark(p, b) {
   let best = null;
   for (const z of near) if (z && sees(p, z)) { b.seen.set(z.id, G.time); best = z; break; }
   const id = best?.id ?? null;
-  if (id && id != b.target) { b.react = G.time + rr(.15, .3); b.track = 0; b.burst = 0; }
+  if (id && id != b.target) { b.react = G.time + rr(.15, .3) * level().react; b.track = 0; b.burst = 0; }
   b.target = id;
   return best;
 }
@@ -405,7 +405,7 @@ function guard(p, b) {
   weaponFor(p, b, d);
   if (p.power && !WEAPONS[p.w]?.power && foe && d > 7 && d < 34) G.weapons.power?.(p);
   if (Z.isDown(p)) { b.goal = ''; return; }
-  let friend = null, fd = 30;
+  let friend = null, fd = level().lifts;
   for (const q of G.players.values()) {
     if (q === p || !Z.isDown(q)) continue;
     const l = p.p.distanceTo(q.p);

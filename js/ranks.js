@@ -10,6 +10,7 @@ const KONG = RANKS.length - 1, STEP = 100, RANK = 3 * STEP;
 // rank index -> the skin only that rank gives. A skin says so with tier
 export const SKINS = {};
 ALL.forEach((s, i) => { if (s.tier) SKINS[s.tier] = i; });
+export const skinName = i => ALL[i][0];
 export const tierOf = i => ALL[i]?.tier | 0;
 
 const labelOf = pts => {

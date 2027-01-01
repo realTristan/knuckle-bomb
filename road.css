@@ -78,7 +78,7 @@
 .ladder{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;flex:none}
 .ladder li{display:grid;justify-items:center;align-content:start;gap:6px;padding:10px 4px 8px;border-radius:16px;border:4px solid transparent;background:#2c1a66}
 .ladder li.at{border-color:var(--yel);background:#5d3bc2}.ladder .face{width:min(100%,60px);aspect-ratio:1}.ladder b{font-size:12px;line-height:1.1}
-.ladder .pic{width:min(100%,100px)}.ladder .shut .pic{filter:brightness(.42) saturate(.55)}
+.ladder .pic{width:min(100%,100px)}.ladder .shut .pic{filter:brightness(.8)}.ladder .see{display:grid;justify-items:center;gap:4px;width:100%;padding:0;border:0;background:none;color:#fff;cursor:pointer}.ladder .see span{padding:6px 10px;border-radius:10px;background:#ffffff24;font:600 12px/1 Figtree,sans-serif}.ladder .see:hover span,.ladder .see:focus-visible span{background:#fff;color:var(--ink)}
 .myruns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;flex:none}
 .run{background:#2c1a66;border-radius:16px;padding:12px 10px;display:grid;gap:8px;justify-items:center;text-align:center;align-content:space-between}
 .run h3{font-size:15px}.run>div{display:flex;gap:28px}.run span{display:grid}.run b{font-size:26px;line-height:1.1;color:var(--yel)}.run small{font-size:14px;color:var(--dim)}

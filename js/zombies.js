@@ -9,6 +9,7 @@ import * as brain from './zombies/brain.js';
 import * as look from './zombies/look.js';
 import * as hud from './zombies/hud.js';
 import * as moves from './zombies/moves.js';
+import { levelNow } from './rules.js';
 import * as areas from './zombies/areas.js';
 import { effects } from './weapons/combat.js';
 
@@ -40,7 +41,7 @@ function refresh() {
 }
 function make(n, kind, at, yaw = 0) {
   const K = KINDS[kind], wave = Math.max(1, D.wave);
-  const hp = Math.round(K.boss ? K.hp + 700 * (people().length - 1) : K.hp * (1 + .07 * (wave - 1)));
+  const hp = Math.round(brain.TOUGH[levelNow()] * (K.boss ? K.hp + 700 * (people().length - 1) : K.hp * (1 + .07 * (wave - 1))));
   // what weapons read from a player is here too
   const z = {
     id: 'z' + n, n, k: kind, zombie: true, name: K.n, p: at.clone(), v: V(), yaw, pitch: 0, hp, maxHp: hp, scale: K.scale, r: K.r, h: K.h,

@@ -63,7 +63,14 @@ export function screen() {
   ladder.append(...RANKS.map((k, i) => {
     const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
     li.append(svg(badge(i), 'face'), el('b', '', k.name));
-    if (skin != null) li.append(skinPic(skin));
+    if (i && skin != null) {
+      const b = el('button', 'see');
+      b.dataset.snd = 'open';
+      b.setAttribute('aria-label', `Preview ${ranks.skinName(skin)}`);
+      b.append(skinPic(skin), el('span', '', 'Preview'));
+      b.onclick = () => G.locker.preview(skin);
+      li.append(b);
+    } else if (skin != null) li.append(skinPic(skin));
     return li;
   }));
   const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Knockouts in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };

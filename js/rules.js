@@ -19,6 +19,9 @@ const BOUND = 34.5;
 const PAY = { double: 2, streak: 3, assist: 2, crate: 1 }, HELPED = 25, SMASH = 40, SMASHES = 5;
 // Only for you, when it is over. Somebody who stood around, or came for the last seconds, did not play it.
 const END = 10, PLACE = [40, 25, 15], ROUND_WON = 10, ROUND = 3, DUEL = 30, PLAYED = 40, TRIED = 5, MOST = 250;
+// what you collected, again on top of it, for stronger bots
+export const BONUS = { easy: 0, medium: .25, hard: .5 };
+export const levelNow = () => { const l = G.net?.level || G.save.data.set.bots; return l in BONUS ? l : 'medium'; };
 export const KING_HP = 500;
 
 // most damage one hit may do, whatever a client claims
@@ -726,6 +729,8 @@ function finish(list, won, mine) {
       const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? PLACE[place - 1] || 0 : 0;
       parts.push(['Finish', END]);
       if (prize) parts.push([inDuel() ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);
+      const l = levelNow(), more = inZombie() || [...G.players.values()].some(p => p.bot && !p.dummy) ? Math.round(got * BONUS[l]) : 0;
+      if (more) parts.push([l == 'hard' ? 'Hard' : 'Medium', more]);
       for (const [, n] of parts) road.earn(n);
     }
     road.settle();

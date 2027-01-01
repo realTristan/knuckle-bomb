@@ -152,7 +152,7 @@ const keyRows = () => keyList().map(([n, k]) => `<div><dt>${n}</dt><dd>${k.map(c
 // pick one of a few
 const PICKS = [['pad', 'Controls', [['mouse', 'Mouse'], ['trackpad', 'Trackpad']]], ['aim', 'Aim help', [['auto', 'Auto'], ['off', 'Off'], ['low', 'Low'], ['high', 'High']]],
   ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
-  ['bots', 'Bots', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]], ['size', 'Map size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]];
+  ['bots', 'Bots', [['easy', 'Easy'], ['medium', `Medium<small>${ico('banana')}+25%</small>`], ['hard', `Hard<small>${ico('banana')}+50%</small>`]]], ['size', 'Map size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]];
 const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`; };
 const PLUS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg>';
 const GEAR = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2 .9 2.600-1.700 2.800 2.800L20.300 8.600l.9 2 2.800.5v4l-2.900.6-.9 2 1.700 2.500-2.800 2.800-2.600-1.700-2 .9-.5 2.800h-4l-.6-2.900-2-.9-2.500 1.700-2.800-2.800 1.700-2.600-.9-2L0 15v-4l2.900-.6.9-2L2.100 5.900l2.800-2.800 2.600 1.700 2-.9zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>';
