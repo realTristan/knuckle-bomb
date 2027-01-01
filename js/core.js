@@ -41,7 +41,8 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
  p:V(),v:V(),yaw:0,pitch:0,                   // p = feet. yaw 0 looks along -z. eye is p.y + eye
  eye:2.3,r:.62,h:2.9,scale:1,                 // body size, multiply by scale
  hp:100,maxHp:100,alive:true,ground:false,jet:false,fuel:1,stun:0,
- look:{char:0,fit:0,skin:0},                  // char and outfit are places in CHARS and FITS, weapon skin, a number in SKINS. skins: {gun:skin} for guns that have their own
+ look:{char:0,fit:0,skin:0},                  // also tag and title, how the name looks: js/names.js
+                  // char and outfit are places in CHARS and FITS, weapon skin, a number in SKINS. skins: {gun:skin} for guns that have their own
  w:'minigun',load:['minigun','rpg','shotgun'],ammo:{},power:null,
  score:0,splats:0,deaths:0,streak:0,meter:0,crown:false,golden:false,
  st:{},                                       // status effects: name -> G.time when it ends (ice, bubble, dance, shrink, burn)
@@ -49,8 +50,8 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium'}};
-G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={nameIx:d?.nameIx,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium'}};
+G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={name:d?.name,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
 export const SKINS=ALL.map(s=>[s.name,s.rank]),SHELF=ORDER;

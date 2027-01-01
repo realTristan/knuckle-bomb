@@ -92,3 +92,6 @@ Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V
 - The host sends zbreak{n,until}, zwave{n}, zover{n}, zdown{id}, zup{id,by}, zdie, zbite, zspit, zpop, zstomp and eight times a second zs{t,l}. A client says what it hit with zhit. What a match has and Zombies has not is in NOT_ZOMBIE (js/net/schema.js).
 - The map is `stop`. It has `hold` (where everybody starts) and `gates` (where zombies come from).
 - Checks: dev/test.zombie.js waves, down, bots, net.
+
+## Names
+`js/names.js`: names are typed (cleanName, 16 letters), styles (`look.tag`) and titles (`look.title`) are places in two lists. Styles are on the reward road (kind `tag`), titles follow from numbers in the save. `paint(e, look, plain)` colours a name on a page, js/monkes.js does the same over heads. A name comes from other people: only ever `textContent`.

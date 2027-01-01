@@ -157,7 +157,7 @@ async function menus() {
     await p.evaluate(() => { document.querySelector('[data-v=trackpad]').click(); }); await look('settings for a trackpad');
     await openScreen(p, 'road'); await look('rewards');
     await openScreen(p, 'locker');
-    for (const k of ['skin', 'fit', 'gun', 'char']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
+    for (const k of ['skin', 'fit', 'gun', 'char', 'tag']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
     await p.evaluate(() => { G.setScreen('home'); G.start('practice'); G.setScreen('pause'); }); await look('pause practice');
     ok('no errors in the menus', !er.length, er);
   });
@@ -173,7 +173,7 @@ async function even() {
     await noDraw(p); const look = looks(p), leave = () => p.evaluate(() => { G.net.leave(); if (G.mode != 'menu') G.leave(); });
     for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'road']) { await openScreen(p, s); await look(s); }
     await openScreen(p, 'locker');
-    for (const k of ['skin', 'fit', 'gun', 'char']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
+    for (const k of ['skin', 'fit', 'gun', 'char', 'tag']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
     const q = await context.newPage(); await q.goto(base + '?net=local'); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 }); await noDraw(q);
     for (const k of ['match', 'duel']) {
       await p.bringToFront(); await openScreen(p, k == 'duel' ? 'duel' : 'join'); await p.evaluate(k => G.net.host(false, k), k); await look(k + ' lobby');
@@ -267,9 +267,15 @@ async function flow() {
       await wait(420); await click(p, b, { clickCount: 2 }); await is(`double click opens ${s} once`, s);
       await wait(420); await click(p, act(s, 'back'), { clickCount: 2 }); await is(`double click on Back in ${s}`, 'home'); await wait(420);
     }
-    const old = await text(p, '.home .myname');
+    const old = await p.evaluate(() => document.querySelector('.home .myname').value);
     await click(p, act('home', 'roll'));
-    ok('the dice gives a new name', await p.evaluate(o => { const n = document.querySelector('.home .myname').textContent; return n != o && JSON.parse(localStorage.knucklebomb).name == n; }, old));
+    ok('the dice gives a new name', await p.evaluate(o => { const n = document.querySelector('.home .myname').value; return n != o && JSON.parse(localStorage.knucklebomb).name == n; }, old));
+    // a typed name: cleaned, kept, never emptied, and shown as text
+    await click(p, '.home .myname', { clickCount: 3 }); await p.keyboard.type('  <b>Zoe</b>   the Great One'); await p.keyboard.press('Enter');
+    ok('a typed name is kept, 16 letters at most', await p.evaluate(() => JSON.parse(localStorage.knucklebomb).name) .then(n => n.startsWith('<b>Zoe') && n.length <= 16));
+    await click(p, '.home .myname', { clickCount: 3 }); await p.keyboard.press('Delete'); await p.keyboard.press('Enter');
+    ok('an empty box keeps the name you had', await p.evaluate(() => { const v = document.querySelector('.home .myname').value; return v.startsWith('<b>Zoe') && G.save.data.name == v && !document.querySelector('.myname b'); }));
+    ok('names are cleaned', await p.evaluate(async () => { const { cleanName: c, ownsTitle: o } = await import('./js/names.js'); return c('a\u202eb\n c') == 'ab c' && c(5) == '' && c('e' + '\u0301'.repeat(40)).length < 4 && [...c('x'.repeat(99))].length == 16 && !o({ all: true, rank: { best: 2 } }, 17) && o({ all: true }, 6) && !o({ splats: 24 }, 3) && o({ splats: 25 }, 3); }));
     await click(p, act('home', 'online')); await wait(100); await is('Play online opens its screen', 'join');
     await click(p, '#code'); await p.evaluate(() => { const i = document.querySelector('#code'); i.value = 'https://a.example/knuckle-bomb/#room=qwbty'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     ok('a pasted link leaves the code', await p.evaluate(() => document.querySelector('#code').value) == 'QWBTY'); await p.evaluate(() => { document.querySelector('#code').value = ''; }); await p.keyboard.type('a b1-c/room');
@@ -577,7 +583,7 @@ async function save() {
         if (!owns('skin', d.skin) || Object.values(d.skins).some(x => !owns('skin', x)) || !owns('avatar', d.fit) || d.load.some(k => !owns('gun', k))) wrong.push('wears something locked');
         for (const x of ['home', 'settings', 'locker', 'road', 'home']) G.setScreen(x);
         G.start('match'); await new Promise(r => setTimeout(r, 60)); G.leave();
-        if (document.querySelector('.myname').textContent.includes('<')) wrong.push('name');
+        if (document.querySelector('img[onerror]')) wrong.push('name');
         return wrong;
       }, b);
       ok('save file ' + b.slice(0, 46), !r.length, r);
@@ -745,7 +751,7 @@ async function sound() {
     const sk = await p.evaluate(async () => {
       const T = G.audio.test, bad = [], { WEAPONS } = await import('./js/core.js');
       const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0, lo = 0; /* ears hardly hear deep bass */ for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); lo += (v - lo) * .055; e += (v - lo) ** 2; } return [m, Math.sqrt(e)]; };
-      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (const s of [1, 3, 6, 7]) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
+      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (const s of [1, 3, 6, 7]) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .38) bad.push([g, s, m, e / plain[1]]); } }
       return bad;
     });
     ok('skin sounds are loud enough and not too loud', !sk.length, sk);

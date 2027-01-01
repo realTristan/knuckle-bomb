@@ -8,25 +8,26 @@ import * as road from './road.js';
 import * as rewards from './rewards.js';
 import * as career from './career.js';
 import * as ranks from './ranks.js';
+import { STYLES, ownsTitle, titleOf, paint as paintName, cleanName, NAMEBOX, roll as newName } from './names.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s);
 let G, me, hud, menu;
 
-// ---------- names are rolled from two fixed lists, never typed ----------
-export const NAMES = [
-  ['Wobbly', 'Turbo', 'Sneaky', 'Breezy', 'Jumpy', 'Sleepy', 'Crispy', 'Zippy', 'Wiggly', 'Grumpy', 'Cosmic', 'Speedy',
-    'Dizzy', 'Mighty', 'Spicy', 'Cheesy', 'Funky', 'Lucky', 'Rusty', 'Noisy', 'Fancy', 'Giddy', 'Groovy', 'Mellow'],
-  ['Mango', 'Waffle', 'Noodle', 'Crouton', 'Biscuit', 'Pretzel', 'Nacho', 'Turnip', 'Coconut', 'Pancake', 'Walnut', 'Dumpling',
-    'Radish', 'Toaster', 'Kazoo', 'Teapot', 'Bagel', 'Lemon', 'Yoyo', 'Papaya', 'Cupcake', 'Gumball', 'Pinata', 'Rocket'],
-];
-const okName = a => Array.isArray(a) && NAMES.every((l, i) => Number.isInteger(a[i]) && a[i] >= 0 && a[i] < l.length);
-export const nameOf = a => okName(a) ? NAMES[0][a[0]] + ' ' + NAMES[1][a[1]] : 'Mystery Monke';
+// ---------- names: js/names.js ----------
 function roll() {
   const d = G.save.data, old = d.name;
-  do d.nameIx = NAMES.map(l => Math.random() * l.length | 0); while (nameOf(d.nameIx) == old);
-  d.name = nameOf(d.nameIx);
+  do d.name = newName(); while (d.name == old);
   G.save.write();
+}
+// typed. An empty box keeps the name you had
+function typed(i) {
+  const d = G.save.data, n = cleanName(i.value), me = G.self();
+  if (!n || n == d.name) return;
+  d.name = n;
+  if (me) me.name = n;
+  G.save.write();
+  names(i);
 }
 
 // ---------- the secret code opens everything. Only its fingerprint is written here ----------
@@ -69,7 +70,8 @@ function cleanSave() {
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
   set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
   const skin = part(d.skin, SKINS, 'skin');
-  G.save.data = { v: d.v, name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'),
+  G.save.data = { v: d.v, name: cleanName(d.name), char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'), tag: part(d.tag, STYLES, 'tag'),
+    title: Number.isInteger(d.title) && ownsTitle({ ...d, all, rank, runs }, d.title) ? d.title : 0,
     skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
     // streak items switched off, so new ones are on
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
@@ -131,6 +133,7 @@ const bar = (id, c = '') => `<div class="bar ${c}"><i id="${id}"></i></div>`;
 const num = n => Math.round(n || 0).toLocaleString('en-US');
 const TINT = ['#9cc4ff', '#ff9cc4', '#c9a8ff', '#ffbd80'];
 const tint = p => TINT[p?.look?.char | 0] || '#fff';
+const nick = (e, p, plain = tint(p)) => paintName(e, p?.look, plain);
 
 // ---------- screens ----------
 const onPad = () => G.save.data.set.pad == 'trackpad', auto = () => G.save.data.set.autofire;
@@ -158,7 +161,7 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 const HTML = `
 <section class="screen home" data-s="home" hidden>
   <header><h1 class="logo">Knuckle<br>Bomb</h1>
-    <div class="who"><button class="btn ink myrank" data-act="rank" data-snd="open"></button><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
+    <div class="who"><button class="btn ink myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
       <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>
   <footer><nav>${picks('bots')}<div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
@@ -174,7 +177,7 @@ const HTML = `
 </section>
 <section class="screen join" data-s="join" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Play online</h2>
-    <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div></header>
+    <div class="who">${NAMEBOX}<button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div></header>
   <div class="trio">
     <div class="tile yel"><h3>Random match</h3><p>Play with anyone</p><button class="btn ink" data-act="quick" data-snd="start">Find players</button></div>
     <div class="tile pink"><h3>Your lobby</h3><p>Invite friends with a code</p><button class="btn ink" data-act="make">Host a lobby</button></div>
@@ -420,7 +423,7 @@ function onScreen(s) {
     if (keys) (s == 'locker' ? $('.tab[aria-selected=true]', sec) : [...sec.querySelectorAll('.btn.yel.big')].find(b => b.offsetWidth) || $('.btn', sec))?.focus({ preventScroll: true });
   } else document.activeElement?.blur?.();
 }
-const names = () => menu.querySelectorAll('.myname').forEach(e => { e.textContent = G.save.data.name; });
+const names = but => document.querySelectorAll('.myname').forEach(i => { if (i != but) i.value = G.save.data.name; paintName(i, G.save.data); });
 function home() {
   names();
   if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
@@ -681,7 +684,10 @@ function party(r) {
   clearCrew();
   $('.crew', box).replaceChildren(...(r && !r.random ? r.people : []).map((p, i) => {
     const li = el('li', p.me ? 'me' : '');
-    const name = el('b', '', p.name);
+    const name = el('b'), word = el('span', '', p.name), title = titleOf(p.look.title);
+    nick(word, p, '');
+    name.append(word);
+    if (title) name.append(el('i', 'ttl', title));
     name.insertAdjacentHTML('afterbegin', career.badge(p.me ? career.mine().i : p.rank | 0));
     li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1) : dancer(p.look, i), name, el('small', '', p.me ? p.host ? 'You, host' : 'You' : p.host ? 'Host' : ''));
     if (!p.me) li.append(banButton(p));
@@ -842,7 +848,7 @@ function people() {
   H($('.people'), !l.length && !blk);
   $('.plist').replaceChildren(...l.map(p => {
     const li = el('li'), n = el('span', 'nm', p.name);
-    n.style.color = tint(p);
+    nick(n, p);
     li.append(n, banButton(p));
     return li;
   }));
@@ -851,7 +857,7 @@ function people() {
 }
 function rankRow(p, i) {
   const li = el('li', p.id == G.me ? 'me' : ''), n = el('span', 'nm', p.id == G.me ? 'You' : p.name), c = el('span', 'cr');
-  n.style.color = p.id == G.me ? '' : tint(p);
+  nick(n, p, p.id == G.me ? '' : tint(p));
   if (!i) c.innerHTML = ico('crown');
   li.append(el('b', 'rk', i + 1), n, c, el('b', 'sc', num(p.score)));
   if (p.dmg != null) li.append(el('b', 'dm', num(p.dmg)));
@@ -995,8 +1001,7 @@ function board() {
     if (!p) continue;
     T(r.r, String(n + 1)); T(r.n, p == me ? 'You' : p.name); T(r.s, String(Math.floor(p.score)));
     H(r.c, !p.crown); C(r.li, 'me', p == me); C(r.li, 'gold', p.golden);
-    const c = p == me ? '#fff' : tint(p);
-    if (r.col !== c) { r.col = c; r.n.style.color = c; }
+    nick(r.n, p, p == me ? '#fff' : tint(p));
   }
   H(E.lb, l.length < 2);
   const top = l[0] == me ? null : l[0];
@@ -1013,7 +1018,7 @@ function board() {
   $('ol', E.tab).replaceChildren(...l.slice(0, 12).map((p, i) => {
     const li = el('li', p == me ? 'me' : ''), n = el('span', 'nm');
     const t = el('span', '', p == me ? 'You' : p.name);
-    t.style.color = p == me ? '' : tint(p);
+    nick(t, p, p == me ? '' : tint(p));
     n.append(el('b', 'rk', i + 1), t);
     t.insertAdjacentHTML('beforebegin', career.badge(career.rankIx(p)));
     if (p.crown) n.insertAdjacentHTML('beforeend', ico('crown'));
@@ -1139,14 +1144,14 @@ function splat({ id, by, w, head }) {
     killer = by;
     T(E.dt, by == G.me || !a ? 'Splatted' : 'Splatted by');
     T(E.dn, by == G.me || !a ? 'Your own fault' : a.name);
-    E.dn.style.color = a && by != G.me ? tint(a) : '#fff';
+    nick(E.dn, by == G.me ? null : a, a && by != G.me ? tint(a) : '#fff');
     E.dk.querySelector('canvas')?.remove();
     if (a && WEAPONS[w]) E.dk.append(pic(`gun:${w}:0`, 116, 1));
   }
   if (G.mode == 'duel') return;
   const li = el('li', id == G.me || by == G.me ? 'me' : ''), N = p => {
     const s = el('span', 'nm', p.id == G.me ? 'You' : p.name);
-    if (p.id != G.me) s.style.color = tint(p);
+    nick(s, p, p.id == G.me ? '' : tint(p));
     return s;
   };
   if (a && a != b) li.append(N(a));
@@ -1246,10 +1251,13 @@ export function init(g) {
   const room = /^#room=([a-z]{5})$/i.exec(location.hash);
   if (room) $('#code').value = room[1].toUpperCase();
   const d = G.save.data;
-  if (!okName(d.nameIx)) roll(); else d.name = nameOf(d.nameIx);
-  G.ui = { toast, banner, back, ask, cleanSave, hint: null, nameOf, NAMES, get killer() { return killer; } };
+  if (!d.name) roll();
+  G.ui = { toast, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
   menu.addEventListener('click', onClick);
   addEventListener('keydown', onKey, true);
+  document.addEventListener('input', e => { if (e.target.matches?.('.myname')) typed(e.target); });
+  document.addEventListener('focusout', e => { if (e.target.matches?.('.myname')) names(); });
+  document.addEventListener('keydown', e => { if (e.key == 'Enter' && e.target.matches?.('.myname')) e.target.blur(); });
   addEventListener('click', guard, true);
   addEventListener('storage', otherTab);
   addEventListener('pointerdown', () => { keys = false; }, true);

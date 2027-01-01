@@ -2,6 +2,7 @@
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
+import { STYLES } from './names.js';
 import { tierOf } from './ranks.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
@@ -66,7 +67,8 @@ function addBot() {
   while (closet.length < 3) { const s = pick(SHELF); if (s && !tierOf(s) && !closet.includes(s)) closet.push(s); }
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
-    look: { char: Math.random() * CHARS.length | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * (FITS.length - 1) | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
+    look: { char: Math.random() * CHARS.length | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * (FITS.length - 1) | 0), skin: Math.random() < .2 ? 0 : pick(closet),
+      tag: Math.random() < .5 ? 0 : Math.random() * STYLES.length | 0, title: Math.random() < .6 ? 0 : 1 + (Math.random() * 7 | 0) },
     load, w: load[0], alive: false,
   });
   p.p.set(0, -5, 0);

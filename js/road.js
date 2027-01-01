@@ -7,11 +7,12 @@
 import * as CORE from './core.js';
 import { POWERS } from './powers.js';
 import { tierOf } from './ranks.js';
+import { STYLES } from './names.js';
 const { G, WEAPONS, GUNS, SKINS, FITS } = CORE;
 
-export const KINDS = ['gun', 'skin', 'avatar', 'power', 'streak'];
+export const KINDS = ['gun', 'skin', 'avatar', 'tag', 'power', 'streak'];
 // everybody has these from the first minute
-export const START = ['gun:minigun', 'gun:shotgun', 'gun:sniper', 'gun:boomerang', 'skin:0', 'avatar:0', 'power:' + Object.keys(POWERS)[0], 'streak:piano'];
+export const START = ['gun:minigun', 'gun:shotgun', 'gun:sniper', 'gun:boomerang', 'skin:0', 'avatar:0', 'tag:0', 'power:' + Object.keys(POWERS)[0], 'streak:piano'];
 const RANK = { rpg: 1, bees: 6, toaster: 12, glove: 19, bubble: 27, freeze: 35, flame: 43, plunger: 51, boombox: 60, jam: 72, disco: 86, blackhole: 30, nuke: 80 };
 const FIRST = 40, LAST = 50000, LAST_KEY = 'nukelauncher', LAST_ID = 'gun:' + LAST_KEY;
 
@@ -23,7 +24,7 @@ const place = l => l.map((s, i) => [i, s]).filter(([i]) => l != SKINS || !tierOf
 function everything() {
   const by = (kind, o, keys) => keys.map(k => ({ kind, key: k, name: o[k].n, r: rank(k, o[k]) })).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
   const flat = (kind, l) => place(l).map(([i, s]) => ({ kind, key: String(i), name: s[0] }));
-  return [by('gun', WEAPONS, GUNS), flat('skin', SKINS), flat('avatar', FITS), by('power', POWERS, Object.keys(POWERS)),
+  return [by('gun', WEAPONS, GUNS), flat('skin', SKINS), flat('avatar', FITS), flat('tag', STYLES), by('power', POWERS, Object.keys(POWERS)),
     by('streak', WEAPONS, Object.keys(WEAPONS).filter(k => WEAPONS[k].power))].map(l => l.filter(x => !START.includes(x.kind + ':' + x.key) && x.kind + ':' + x.key != LAST_ID));
 }
 // Every kind is spread over the whole road, short lists a little towards the start, and never the same kind twice in a row
@@ -96,6 +97,6 @@ export function settle() {
 }
 // any save in, a good one out. A key this page does not know stays: another version of the game may
 export function clean(d) {
-  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|power|streak):\w{1,24}$/.test(k)).slice(0, 600);
+  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|power|streak):\w{1,24}$/.test(k)).slice(0, 600);
   return { bananas: count(d.bananas), own: [...new Set([...START, ...own])] };
 }

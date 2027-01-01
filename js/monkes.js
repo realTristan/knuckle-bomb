@@ -5,6 +5,7 @@ import { toon } from './toon.js';
 import { paint } from './rules.js';
 import { MORE } from './guns/index.js';
 import * as Ends from './skins/ends.js';
+import { STYLES, styleOf, titleOf } from './names.js';
 
 // Draws every player. You only see your own monke when it is popping, riding, or self.third is set.
 //
@@ -130,8 +131,8 @@ function drop(id) {
 
 // ---------- name tags: one picture, one draw call for everybody ----------
 function makeTags() {
-  const cv = document.createElement('canvas'), c = cv.getContext('2d'), W = 256, H = 40, used = new Array(MAX_TAG).fill(null);
-  cv.width = 512; cv.height = 512;
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), W = 256, H = 64, used = new Array(MAX_TAG).fill(null);
+  cv.width = 512; cv.height = 1024;
   const tex = new THREE.CanvasTexture(cv), g = new THREE.InstancedBufferGeometry();
   tex.premultiplyAlpha = true;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -140,25 +141,37 @@ function makeTags() {
   const iP = many(), iH = many();
   g.setAttribute('iP', iP); g.setAttribute('iH', iH);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex }, k: { value: 1 } }, transparent: true, depthWrite: false,
+    uniforms: { map: { value: tex }, k: { value: 1 }, t: { value: 0 }, uC: { value: STYLES.flatMap(s => s.slice(3).map(c => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace))) }, uK: { value: STYLES.map(s => s[2]) } }, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    // iP = place and slot, iH = health, lagging health, fade. Lower 30% is the bar, the rest is the name
-    vertexShader: `attribute vec4 iP, iH; uniform float k; varying vec2 U, L; varying vec3 B;
+    // iP = place and slot, iH = health, lagging health, fade. and how the name is painted. From the bottom:
+    // the bar .435, the name 1.015, the title .6. In the picture a name is white and a title green
+    vertexShader: `attribute vec4 iP, iH; uniform float k; uniform vec3 uC[${STYLES.length * 3}]; uniform float uK[${STYLES.length}]; varying vec2 U, L; varying vec3 B; varying vec3 C0, C1, C2; varying float K;
       void main() {
         vec4 m = viewMatrix * vec4(iP.xyz, 1.);
-        m.xy += vec2(position.x * 3.2, position.y * 1.45) * clamp(-m.z, 5., 34.) * k;
-        L = position.xy; B = iH.xyz;
+        m.xy += vec2(position.x * 3.2, position.y * 2.05) * clamp(-m.z, 5., 34.) * k;
+        L = vec2(position.x, position.y * 2.05); B = iH.xyz;
+        int s = int(iH.w + .5); K = uK[s]; C0 = uC[s * 3]; C1 = uC[s * 3 + 1]; C2 = uC[s * 3 + 2];
         float c = mod(iP.w, 2.), r = floor(iP.w / 2.);
-        U = vec2((position.x * .5 + .5 + c) * .5, 1. - (r + 1. - (position.y - .3) / .7) * ${(H / 512).toFixed(6)});
+        U = vec2((position.x * .5 + .5 + c) * .5, 1. - (r + 1. - (L.y - .435) / 1.615) * ${(H / 1024).toFixed(6)});
         gl_Position = projectionMatrix * m;
       }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 U, L; varying vec3 B;
+    fragmentShader: `uniform sampler2D map; uniform float t; varying vec2 U, L; varying vec3 B, C0, C1, C2; varying float K;
+      vec3 three(float x) { x = fract(x) * 3.; return x < 1. ? mix(C0, C1, x) : x < 2. ? mix(C1, C2, x - 1.) : mix(C2, C0, x - 2.); }
+      vec3 nick() {
+        float x = L.x * 1.6, y = clamp((L.y - .62) / .6, 0., 1.);
+        if (K < 1.5) return y > .5 ? mix(C1, C0, y * 2. - 1.) : mix(C2, C1, y * 2.);
+        if (K < 2.5) return three(x * .45 - t * .25);
+        if (K < 3.5) return mix(C0, C1, .5 + .5 * sin(t * 3.));
+        if (K < 4.5) return mix(mix(C0, C1, y), C2, 1. - smoothstep(.05, .22, abs(mod(x + y * .3 - t * 1.3, 4.) - 2.)));
+        if (K < 5.5) { float s = abs(fract((x + y * .35) * 2.2 - t * .6) - .5), w = fwidth(s) + .01; return mix(C0, C1, smoothstep(.25 - w, .25 + w, s)); }
+        return .62 + .38 * cos(6.283 * (x * .3 - t * .25 + vec3(0., .33, .67)));
+      }
       void main() {
         vec4 c;
-        vec4 t = texture2D(map, U);
-        vec2 q = abs(vec2(L.x * 3.2, (L.y - .15) * 1.45)) - vec2(1.05, 0.);
+        vec4 m = texture2D(map, U);
+        vec2 q = abs(vec2(L.x * 3.2, L.y - .2175)) - vec2(1.05, 0.);
         float d = length(max(q, 0.)), w = fwidth(d) + .001;
-        if (L.y > .3) c = t; else {
+        if (L.y > .435) c = vec4(vec3(.11, .07, .19) * (m.a - m.g) + nick() * m.r + vec3(1., .8, .12) * (m.g - m.r), m.a); else {
           float a = 1. - smoothstep(.18, .18 + w, d), i = 1. - smoothstep(.1, .1 + w, d), x = (L.x * 3.2 + 1.15) / 2.3;
           vec3 f = x < B.x ? (B.x > .5 ? vec3(.21, .77, .42) : B.x > .25 ? vec3(1., .8, .12) : vec3(.95, .2, .3)) : x < B.y ? vec3(1.) : vec3(.3, .24, .42);
           c = vec4(mix(vec3(.11, .07, .19), f, i) * a, a);
@@ -173,13 +186,16 @@ function makeTags() {
   mesh.renderOrder = 12;
   G.scene.add(mesh);
   const draw = i => {
-    const x = i % 2 * W, y = (i >> 1) * H, name = used[i];
+    const x = i % 2 * W, y = (i >> 1) * H, [name, title] = used[i];
+    const line = (text, at, s, w, fill) => {
+      do c.font = `${s}px Bungee, Impact, sans-serif`; while (c.measureText(text).width > W - 20 && --s > 10);
+      c.lineWidth = w; c.strokeStyle = '#000'; c.strokeText(text, x + W / 2, y + at);
+      c.fillStyle = fill; c.fillText(text, x + W / 2, y + at);
+    };
     c.clearRect(x, y, W, H);
-    let s = 27;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    do c.font = `${s}px Bungee, Impact, sans-serif`; while (c.measureText(name).width > W - 20 && --s > 10);
-    c.lineWidth = 8; c.strokeStyle = '#1c1230'; c.strokeText(name, x + W / 2, y + H / 2 + 1);
-    c.fillStyle = PAL.cream; c.fillText(name, x + W / 2, y + H / 2 + 1);
+    if (title) line(title, 13, 16, 6, '#0f0');
+    line(name, 45, 27, 8, '#fff');
     tex.needsUpdate = true;
   };
   document.fonts?.ready?.then(() => used.forEach((n, i) => n && draw(i)));
@@ -187,18 +203,18 @@ function makeTags() {
   return {
     mesh,
     // plain text only, control characters removed
-    take(name, slot) {
+    take(name, title, slot) {
       if (slot < 0) slot = used.indexOf(null);
       if (slot < 0) return -1;
-      used[slot] = String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').slice(0, 16) || ' ';
+      used[slot] = [String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').slice(0, 16) || ' ', title];
       draw(slot);
       return slot;
     },
     free(i) { used[i] = null; },
-    begin() { n = 0; mat.uniforms.k.value = .05 * Math.tan(G.cam.fov * Math.PI / 360) / .9 * clamp(720 / G.H, 1, 1.5); },
-    put(x, y, z, slot, hp, lag, a) {
+    begin() { n = 0; mat.uniforms.t.value = performance.now() / 1000 % 1000; mat.uniforms.k.value = .05 * Math.tan(G.cam.fov * Math.PI / 360) / .9 * clamp(720 / G.H, 1, 1.5); },
+    put(x, y, z, slot, hp, lag, a, style) {
       if (n >= MAX_TAG) return;
-      iP.setXYZW(n, x, y, z, slot); iH.setXYZW(n++, hp, lag, a, 0);
+      iP.setXYZW(n, x, y, z, slot); iH.setXYZW(n++, hp, lag, a, style);
     },
     end() { g.instanceCount = n; mesh.visible = n > 0; iP.needsUpdate = iH.needsUpdate = true; },
   };
@@ -570,13 +586,14 @@ function drawOne(m, p, dt, raw) {
   if (p.golden) { A.copy(m.vis).y += 3.4 * sc; G.fx?.trail?.('golden', A); }
 }
 function drawTag(m, p) {
-  if (m.name !== p.name) { m.name = p.name; m.slot = tags.take(p.name, m.slot); }
+  const title = titleOf(p.look.title);
+  if (m.name !== p.name || m.title !== title) { m.name = p.name; m.title = title; m.slot = tags.take(p.name, title, m.slot); }
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
   m.see += ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : 42) && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
   if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03) return;
   const y = topOf(p) * (p.scale || 1) + .25 + (p.crown ? 1.15 : 0) + (p.golden ? 1 : 0);
-  tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see);
+  tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see, styleOf(p.look.tag));
 }
 
 export function init(g) {

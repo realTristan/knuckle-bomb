@@ -60,12 +60,16 @@ const monster = async () => {
   step(2, hunt); key();
   ok('and catches, for bananas', H.role(q.id) == 'ghost' && me.score >= score + 6, me.score - score);
   // a wall that can break, seen from a place to stand
-  let wall = null;
-  for (const s of G.world.spawns) for (let a = 0; a < 6.2 && !wall; a += .4) { const h = G.world.ray(G.V(s.x, s.y + 1, s.z), G.V(-Math.sin(a), 0, -Math.cos(a)), 20); if (h?.kind == 'block' && h.t > 2) wall = [h.p, a]; }
-  const [p, a] = wall, back = G.V(p.x + Math.sin(a) * 1.5, p.y - 1, p.z + Math.cos(a) * 1.5), before = G.world.state().length ?? JSON.stringify(G.world.state()).length;
-  G.player.teleport(back, a); me.pitch = 0;
-  key({ fire: true, fwd: 1 }); step(1, free); key();
-  ok('walls do not stop it', (G.world.state().length ?? JSON.stringify(G.world.state()).length) != before);
+  const walls = [];
+  for (const s of G.world.spawns) for (let a = 0; a < 6.2; a += .4) { const h = G.world.ray(G.V(s.x, s.y + 1, s.z), G.V(-Math.sin(a), 0, -Math.cos(a)), 20); if (h?.kind == 'block' && h.t > 2 && walls.length < 40) walls.push([h.p, a]); }
+  const size = () => G.world.state().length ?? JSON.stringify(G.world.state()).length, before = size();
+  // some corners are too tight to stand in, so a few different walls
+  for (let i = 0; i < walls.length && size() == before; i += 8) {
+    const [p, a] = walls[i];
+    G.player.teleport(G.V(p.x + Math.sin(a) * 1.5, p.y - 1, p.z + Math.cos(a) * 1.5), a); me.pitch = 0;
+    key({ fire: true, fwd: 1 }); step(1, free); key();
+  }
+  ok('walls do not stop it', size() != before);
   for (const p of H.runners()) for (let i = 0; i < 2; i++) { D.safe = {}; D.used = {}; free(); me.p.copy(p.p); G.rules.hit(p, 10, { by: me, w: 'chainsaw' }); }
   step(.05);
   ok('nobody left: the monster wins', D.phase == 'end' && D.win == 'monster');

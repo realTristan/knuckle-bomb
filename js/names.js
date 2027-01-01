@@ -1,0 +1,59 @@
+// Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
+// A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
+// sent: add at the end, never move or remove one.
+export const NAMES = [
+  ['Wobbly', 'Turbo', 'Sneaky', 'Breezy', 'Jumpy', 'Sleepy', 'Crispy', 'Zippy', 'Wiggly', 'Grumpy', 'Cosmic', 'Speedy',
+    'Dizzy', 'Mighty', 'Spicy', 'Cheesy', 'Funky', 'Lucky', 'Rusty', 'Noisy', 'Fancy', 'Giddy', 'Groovy', 'Mellow',
+    'Bouncy', 'Salty', 'Fluffy', 'Stormy', 'Jazzy', 'Cheeky', 'Swift', 'Hungry', 'Silent', 'Royal', 'Frosty', 'Toasty',
+    'Sunny', 'Shiny', 'Epic', 'Rapid', 'Bold', 'Super', 'Hyper', 'Clumsy', 'Brave', 'Sparkly', 'Electro', 'Atomic'],
+  ['Mango', 'Waffle', 'Noodle', 'Crouton', 'Biscuit', 'Pretzel', 'Nacho', 'Turnip', 'Coconut', 'Pancake', 'Walnut', 'Dumpling',
+    'Radish', 'Toaster', 'Kazoo', 'Teapot', 'Bagel', 'Lemon', 'Yoyo', 'Papaya', 'Cupcake', 'Gumball', 'Pinata', 'Rocket',
+    'Monke', 'Meteor', 'Cactus', 'Pickle', 'Muffin', 'Donut', 'Taco', 'Burrito', 'Pirate', 'Ninja', 'Wizard', 'Robot',
+    'Comet', 'Panda', 'Yeti', 'Goblin', 'Falcon', 'Badger', 'Tornado', 'Hammer', 'Thunder', 'Dragon', 'Penguin', 'Legend'],
+];
+export const roll = () => NAMES.map(l => l[Math.random() * l.length | 0]).join(' ');
+// what somebody typed, here or on another computer: any letters, one line, 16 at most, and no marks piled up or turned around
+export const LONG = 16;
+export const cleanName = s => [...String(typeof s == 'string' ? s.slice(0, 80) : '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, LONG).join('').trim();
+
+// name, rank on the reward road, kind of paint, three colours
+// kinds: 0 as ever, 1 top to bottom, 2 colours that flow along, 3 two that take turns, 4 a shine that sweeps over, 5 stripes that walk
+export const STYLES = [
+  ['Plain', 0, 0, '#fff6e6', '#fff6e6', '#fff6e6'],
+  ['Sunshine', 3, 1, '#fff27a', '#ffcb1f', '#ff9d1f'], ['Bubblegum', 8, 1, '#ffd0ea', '#ff7ac0', '#ff4f9e'], ['Minty', 13, 1, '#e4ffe9', '#7cf0b4', '#2fd0a0'],
+  ['Deep sea', 19, 2, '#4be1ff', '#3f8dff', '#8ff5e2'], ['Candy cane', 25, 5, '#ffffff', '#ff4b5f', '#ffffff'], ['Watermelon', 31, 1, '#ff6a7d', '#ff8d98', '#63e07a'],
+  ['Hot lava', 37, 2, '#ffd53d', '#ff6a1f', '#ff3a3a'], ['Toxic', 43, 3, '#a8ff3d', '#4fd63a', '#a8ff3d'], ['Bumblebee', 49, 5, '#ffee6a', '#ff9a1f', '#ffee6a'],
+  ['Icicle', 55, 4, '#9fe4ff', '#d8f6ff', '#ffffff'], ['Sunset', 61, 2, '#ff9a4d', '#ff5f9e', '#b07bff'], ['Ghostly', 66, 3, '#f4f0ff', '#9d8fd6', '#f4f0ff'],
+  ['Chrome', 72, 4, '#aebad6', '#eef3ff', '#ffffff'], ['Neon', 78, 3, '#ff5ce1', '#3df5ff', '#ff5ce1'], ['Solid gold', 84, 4, '#ffb81f', '#ffe27a', '#ffffff'],
+  ['Galaxy', 90, 2, '#a77bff', '#ff7ae0', '#6fa8ff'], ['Rainbow', 96, 6, '#ff6a6a', '#ffe04a', '#5fb4ff'],
+];
+export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" maxlength="${LONG}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></span>`;
+// what it takes: a number in the save, how much, and how the locker says it. Nothing: for everybody
+export const TITLES = [
+  ['No title'], ['Rookie'], ['Banana fan'],
+  ['Troublemaker', 'splats', 25, '25 splats'], ['Splat artist', 'splats', 150, '150 splats'], ['Wrecking crew', 'splats', 600, '600 splats'], ['Walking disaster', 'splats', 2500, '2,500 splats'],
+  ['Winner', 'wins', 1, 'Win a match'], ['Champion', 'wins', 25, '25 wins'], ['Hall of famer', 'wins', 100, '100 wins'],
+  ['On a roll', 'winBest', 5, '5 wins in a row'], ['Untouchable', 'koBest', 8, '8 knockouts in one life'], ['Regular', 'daysBest', 7, '7 days in a row'],
+  ['Silver fist', 'best', 2, 'Reach Silver'], ['Golden fist', 'best', 3, 'Reach Gold'], ['Diamond fist', 'best', 5, 'Reach Diamond'], ['Monke master', 'best', 6, 'Reach Master'], ['Top banana', 'best', 7, 'Reach Kong'],
+];
+// the secret code opens all but those that a rank gives
+export function ownsTitle(d, i) {
+  const [, k, n] = TITLES[i] || [, 'never', 1];
+  if (!k) return true;
+  if (k == 'best') return (d.rank?.best | 0) >= n;
+  return d.all === true || ((k in (d.runs || {}) ? d.runs[k] : d[k]) | 0) >= n;
+}
+export const styleOf = i => STYLES[i] ? i | 0 : 0;
+export const titleOf = i => i && TITLES[i] ? TITLES[i][0] : '';
+
+// a name on a page. plain: the colour it has without a style
+export function paint(e, look, plain = '') {
+  const i = styleOf(look?.tag), key = i || plain;
+  if (e._nick === key) return;
+  e._nick = key;
+  const [, , kind, a, b, c] = STYLES[i];
+  for (let k = 1; k < 7; k++) e.classList.toggle('n' + k, k == kind);
+  e.classList.toggle('nick', !!i);
+  e.style.color = i ? '' : plain;
+  for (const [k, v] of [['--na', a], ['--nb', b], ['--nc', c]]) i ? e.style.setProperty(k, v) : e.style.removeProperty(k);
+}

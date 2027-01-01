@@ -4,6 +4,7 @@
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
 export const PROTOCOL=11;
 import{MAPS}from'../maps/list.js';
+import{cleanName}from'../names.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
 import{KINDS}from'../powers.js';
 import{IDS,ACTS}from'../zombies/kinds.js';
@@ -38,8 +39,8 @@ const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),
 const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
 // a skin this page does not know is plain, see skinOf
 const skin=int(0,9999),skins=shape(Object.fromEntries(GUNS.map(k=>[k,opt(skin)])));
-const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),skin,skins:opt(skins)});
-const name=tuple(int(0,255),int(0,255));
+const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),tag:opt(int(0,99)),title:opt(int(0,99)),skin,skins:opt(skins)});
+const name=x=>typeof x==='string'&&x.length<=40&&cleanName(x)||undefined;
 
 // events. by, id and who may send them are checked in guard.js
 export const EVENTS={

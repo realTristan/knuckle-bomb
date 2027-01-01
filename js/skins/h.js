@@ -31,7 +31,7 @@ export default [
     },
     view: [0, 0, .65],
     // the smith at work: TANK, tink tink
-    loud: [1.3, 1],
+    loud: [1, .9],
     sound({ take }, q, n) {
       const anvil = (p, t, f, v, d) => { p.struck('steel', f, v, { dl: t, d, hard: 2 }); p.struck('tin', f * .52, v * .4, { dl: t }); p.noise('highpass', 4200, 3000, .012, v * .6, { dl: t }); };
       if (q) return n % 4 == 3 ? 0 : take('*scrap q', .13, p => anvil(p, 0, n % 4 ? 1500 : 890, 1, n % 4 ? .1 : .2), .8, { wild: .06 });

@@ -4,6 +4,7 @@ import { POWERS } from './powers.js';
 import { pic, setPic, BANANA, LOCK, TICK } from './locker.js';
 import * as R from './road.js';
 import { busy } from './career.js';
+import { paint } from './names.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, E = {};
@@ -21,6 +22,7 @@ const KIND = {
   gun: ['Gun', '#ff8a1e', 'M3 8h17v5h-8l-2 7H5l2-7H3z'],
   skin: ['Skin', '#ff6aa5', 'M12 2c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13z'],
   avatar: ['Outfit', '#7cf08a', 'M9 2 2 6l2 6 3-1v11h10V11l3 1 2-6-7-4c-1 3-5 3-6 0z'],
+  tag: ['Name', '#b58cff', 'M2 6h14l6 6-6 6H2zM6 10.500h7v3H6z'],
   power: ['Power up', '#4be1ff', 'M14 2 5 14h6l-2 8 10-13h-7z'],
   streak: ['Streak', '#ffcb1f', 'M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 3-6 2-11z'],
 };
@@ -34,6 +36,12 @@ const rays = (x, y, w, h) => `<svg class="rays" viewBox="0 0 ${w} ${h}" preserve
 // ---------- pictures ----------
 const keyOf = x => x.kind == 'skin' ? `gun:${G.save.data.load[0]}:${x.key}` : x.kind == 'avatar' ? `fit:${x.key}:${G.save.data.char}` : x.kind == 'power' ? 'pow:' + x.key : `gun:${x.key}:0`;
 function art(x, w = 232, big) {
+  if (x.kind == 'tag') {
+    const e = el('span', 'pic sample'), t = el('span', '', G.save.data.name);
+    paint(t, { tag: +x.key });
+    e.append(t);
+    return e;
+  }
   // a power up without a mesh is its drawn sign
   if (x.kind == 'power' && !G.assets.geo[POWERS[x.key]?.mesh]) {
     return svg('span', `<svg viewBox="-3 -3 30 30" fill="${POWERS[x.key]?.c}" stroke="#1c1230" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="${KIND.power[2]}"/></svg>`, 'pic sign');
@@ -49,7 +57,7 @@ const short = x => `${num(Math.min(G.save.data.bananas, x.price))} / ${num(x.pri
 const fits = x => x.kind != 'power' && x.kind != 'streak';
 function isOn(x) {
   const d = G.save.data;
-  return x.kind == 'gun' ? d.load.includes(x.key) : x.kind == 'skin' ? d.load.every(k => skinOf(d, k) == x.key) : x.kind == 'avatar' && d.fit == x.key;
+  return x.kind == 'gun' ? d.load.includes(x.key) : x.kind == 'skin' ? d.load.every(k => skinOf(d, k) == x.key) : x.kind == 'avatar' ? d.fit == x.key : x.kind == 'tag' && d.tag == x.key;
 }
 export function use(x) {
   const d = G.save.data;
@@ -58,6 +66,7 @@ export function use(x) {
   if (x.kind == 'gun') d.load = [x.key, ...d.load.filter(k => k != x.key)].slice(0, 3);
   if (x.kind == 'skin') { d.skin = +x.key; for (const k of d.load) d.skins[k] = d.skin; }
   if (x.kind == 'avatar') d.fit = +x.key;
+  if (x.kind == 'tag') d.tag = +x.key;
   G.save.write();
   G.locker?.wear?.(x.kind == 'gun');
 }

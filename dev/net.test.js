@@ -116,7 +116,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   const raw=window.raw=s=>post('d',s),j=window.j=(...ev)=>raw(JSON.stringify([Math.round(performance.now()),null,ev]));
   window.st=l=>raw(JSON.stringify([Math.round(performance.now()),l,[]]));window.post=post;
   // a new face each time, or being muted would hide what the later messages do
-  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:PROTOCOL,n:[1,1],look:{char:0,fit:0,skin:0}}]);
+  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:PROTOCOL,n:'Hostile',look:{char:0,fit:0,skin:0}}]);
    await new Promise(r=>setTimeout(r,500));st([[0,0,0,0,0,0,0,0,0,100,0,0,1]])}},a.code);
  await H.evaluate(()=>window.enter());
  await until('hostile page gets a seat like anyone',async()=>humans(await see(A))===4);
@@ -155,7 +155,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  ok(n+' kinds of bad messages ignored');
  await H.evaluate(()=>{window.raw('x'.repeat(3e6));window.fl=setInterval(()=>{for(let i=0;i<300;i++)window.j(['boom',{p:[0,0,0],r:3,by:window.id}])},50)});
  await until('flooder thrown out',async()=>(await Promise.all([A,B,C].map(p=>p.evaluate(()=>G.net.blocked.size)))).every(n=>n===1),25000);
- await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:PROTOCOL,n:[1,1],look:{char:0,fit:0,skin:0}}])});await wait(800);
+ await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:PROTOCOL,n:'Hostile',look:{char:0,fit:0,skin:0}}])});await wait(800);
  a2=await see(A);assert.equal(humans(a2),3);assert((await see(B)).on&&(await see(C)).on);
  await H.evaluate(()=>window.post('out'));await H.close();ok('flooder dropped for the session');
 
@@ -163,7 +163,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  const U=await context.newPage();await U.goto(base+'style.css');
  await U.evaluate(room=>{const ch=new BroadcastChannel('kb:'+room),id='NeverFalls1',post=window.post=(k,s)=>ch.postMessage({f:id,k,s}),say=(st,ev)=>post('d',JSON.stringify([Math.round(performance.now()),st,ev]));
   ch.onmessage=e=>{if(e.data.k==='c'&&e.data.s==='kick '+id)window.kicked=true};
-  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:PROTOCOL,n:[1,1],look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
+  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:PROTOCOL,n:'Hostile',look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
  await until('U plays',()=>A.evaluate(()=>G.players.get('NeverFalls1')?.alive));
  // a few hits are nothing odd
  const shootU=(p,n)=>p.evaluate(async n=>{for(let i=0;i<n;i++){const u=G.players.get('NeverFalls1');if(!u)return;u.safe=0;G.rules.hit(u,100,{by:G.self(),w:'rpg'});await new Promise(r=>setTimeout(r,60))}},n);
@@ -203,7 +203,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('quick players meet',async()=>humans(await see(A))===2&&humans(await see(C))===2&&(await see(A)).hostId===(await see(C)).hostId,12000);ok('quick match');
  const F=await context.newPage();await F.goto(base+'style.css');
  await F.evaluate(code=>{for(let i=0;i<6;i++){const ch=new BroadcastChannel('kb:'+code),id='FillerFill'+i,post=(k,s,to)=>ch.postMessage({f:id,k,s,to}),me={at:Date.now()+1e5+i,away:0,n:3};
-  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:PROTOCOL,n:[1,1],look:{char:0,fit:0,skin:0}}]]]));
+  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:PROTOCOL,n:'Hostile',look:{char:0,fit:0,skin:0}}]]]));
   ch.onmessage=e=>{if(e.data.k==='in')post('ok',me,e.data.f)};post('in',me);setInterval(say,900)}},(await see(A)).code);
  await until('room is full',async()=>humans(await see(A))===8);assert.equal((await see(A)).pl.length,8);
  const D=await tab('D');assert.equal(await D.evaluate(()=>G.net.quick()),true);

@@ -143,7 +143,7 @@ export default {
     },
     look: { s: .3, p: [.44, -.42, -1.05], m: [0, .8], fl: 0, held: 1 }, hold: { toss: 1 },
     // a stone that hums to the sky
-    sound({ take }) { take('meteor', .8, p => { p.air(500, .2, .8, { at: .7 }); p.struck('stone', 240, 1); p.tone('triangle', 220, 880, .5, .5, { dl: .08, vib: [13, 30], a: .1 }); }, .45); },
+    sound({ take }) { take('meteor', .8, p => { p.air(500, .2, .8, { at: .7 }); p.struck('stone', 240, 1); p.tone('triangle', 220, 880, .5, .5, { dl: .08, vib: [13, 30], a: .1 }); }, .65); },
     sounds: {
       call({ take }) { take('meteor_call', 1.4, p => { [0, 6, 12, 18].forEach((n, i) => p.struck('bell', 330 * p.semi(n), .8, { dl: .4 + i * .14, d: .8 })); p.room('hall', .4); }, .25); },
       fall({ take }) { take('meteor_fall', .8, p => { p.noise('bandpass', 2600, 240, .72, 1, { a: .45, q: 1.6, grain: 1800 }); p.tone('sine', 760, 130, .7, .35, { a: .35 }); }, .2, { wild: .12 }); },

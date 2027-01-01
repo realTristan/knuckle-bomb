@@ -10,6 +10,7 @@ import { owns, owned, find, streaks } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
 import { badge } from './career.js';
 import { POWERS } from './powers.js';
+import { STYLES, TITLES, NAMEBOX, ownsTitle, titleOf, paint as paintName } from './names.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, A;
@@ -694,7 +695,7 @@ function monkeState() {
 export const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/></svg>';
 export const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const BANANA = '<svg class="ico nana" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.500 2.500c2.800 9-2 16-11.800 15.800-1.700 0-2.600 1.900-1 2.700 9 4.300 19.800-2.300 17-13.700-.4-1.700-1.400-3-1.700-5.100z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/><path d="M15.800 1.400h3.400l.4 3-3 .6zM2.600 18.300l2.800-.2-.2 3.200-2.200-.8z" fill="#6b4320" stroke="#1c1230" stroke-width="1.500" stroke-linejoin="round"/></svg>';
-const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes']];
+const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes'], ['tag', 'Name']];
 // headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
 const KINDS = ['Melee', 'Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
 const KIND = { minigun: 2, rpg: 5, shotgun: 3, sniper: 4, glove: 7, boomerang: 7, jam: 8, bees: 6, flame: 6, freeze: 6, toaster: 5, bubble: 6, plunger: 8, boombox: 8, disco: 7 };
@@ -713,9 +714,9 @@ function dom() {
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
     <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
-    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkslots" class="slots3"></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
+    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
   stageEl = root.querySelector('#lkstage');
-  els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), cards: root.querySelector('#lkcards'),
+  els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), naming: root.querySelector('#lkparts'), parts: root.querySelector('.parts'), cards: root.querySelector('#lkcards'),
     name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire') };
   for (const [k, n] of TABS) {
     const b = el('button', 'tab', n);
@@ -735,7 +736,15 @@ function dom() {
     b.onclick = () => { slot = i; hold(G.save.data.load[i]); dress('gun'); refresh(); };
     els.slots.append(b);
   }
+  for (const [k, n] of PARTS) {
+    const b = el('button', 'slot');
+    b.append(el('small', '', n), el('b'));
+    b.dataset.part = k;
+    b.onclick = () => { part = k; openTab('tag'); };
+    els.parts.append(b);
+  }
   shots = lazy(els.cards);
+  els.naming.addEventListener('input', () => showName());
   fireButton(els.fire);
   stageEl.addEventListener('pointerdown', down);
   stageEl.addEventListener('pointermove', move);
@@ -749,6 +758,7 @@ function openTab(k) {
   Object.assign(look, { char: d.char, fit: d.fit });
   hold(d.load[slot]);
   // number, name, picture, what it is called on the reward road, heading
+  if (k == 'tag') return openName();
   let list = k == 'skin' ? shelf().map(i => [i, SKINS[i][0], `gun:${gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked'])
     : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
     : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i])
@@ -786,6 +796,57 @@ function openTab(k) {
   // what you wear is in view
   const c = cards.find(b => b.getAttribute('aria-pressed') == 'true'), h = els.cards.clientHeight;
   els.cards.scrollTop = long && c.offsetTop + c.offsetHeight > h ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2) : 0;
+}
+// ---------- your name: what it says, a style and a title ----------
+const PARTS = [['tag', 'Style'], ['title', 'Title']];
+let part = 'tag';
+function openName() {
+  const d = G.save.data, all = [];
+  shots.clear();
+  picks = []; every = null;
+  const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), (find('tag:' + i)?.price || 0).toLocaleString('en-US')])
+    : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
+  cards = list.map(([i, name, yours, need]) => {
+    const b = el('button', 'card word'), s = el('span', 'cstat');
+    if (part == 'tag') {
+      const t = el('span', 'cname', d.name);
+      paintName(t, { tag: i });
+      b.append(t, el('span', 'what', name));
+    } else b.append(el('span', 'cname', name));
+    b.dataset.id = b._i = i; b._stat = s; b._no = !yours;
+    b.dataset.snd = yours ? 'equip' : part == 'tag' ? 'open' : 'error';
+    if (!yours) {
+      b.classList.add('locked');
+      b.setAttribute('aria-label', `${name}, locked, ${need}${part == 'tag' ? ' bananas' : ''}`);
+      s.innerHTML = part == 'tag' ? LOCK + BANANA : LOCK;
+      s.append(need);
+    }
+    b.append(s);
+    b.onclick = () => yours ? rename(i) : part == 'tag' && G.rewards.open('tag:' + i);
+    all.push(b);
+    return b;
+  });
+  els.cards.replaceChildren(...all);
+  dress();
+  refresh();
+  const c = cards.find(b => b.getAttribute('aria-pressed') == 'true');
+  els.cards.scrollTop = c && c.offsetTop + c.offsetHeight > els.cards.clientHeight ? c.offsetTop - els.cards.clientHeight / 2 : 0;
+}
+function rename(i) {
+  G.save.data[part] = i;
+  G.save.write(); wear(); refresh();
+}
+function showName() {
+  const d = G.save.data, now = { tag: STYLES[d.tag][0], title: TITLES[d.title][0] }, t = el('span', '', d.name), title = titleOf(d.title);
+  for (const b of els.parts.children) { b.lastChild.textContent = now[b.dataset.part]; b.setAttribute('aria-pressed', b.dataset.part == part); }
+  for (const b of cards) {
+    b.setAttribute('aria-pressed', b._i == d[part]);
+    if (!b._no) b._stat.innerHTML = b._i == d[part] ? TICK + 'On' : '';
+    if (part == 'tag') b.firstChild.textContent = d.name;
+  }
+  paintName(t, d);
+  G.ui?.names?.(document.activeElement);
+  els.name.replaceChildren(t, ...title ? [el('small', 'ttl', title)] : []);
 }
 const hold = k => { gunKey = k; look.skin = skinOf(G.save.data, k); };
 // on top of the skins: which gun to dress, the three you carry first
@@ -856,7 +917,7 @@ function choose(c) {
 function wear(guns) {
   const d = G.save.data, me = G.self();
   if (!me) return;
-  Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin, skins: { ...d.skins } });
+  Object.assign(me.look, { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins } });
   G.local('look', { id: me.id });
   // practice may have handed you other weapons, and new clothes do not change those
   if (!guns) return;
@@ -870,7 +931,9 @@ function wear(guns) {
 function refresh() {
   const d = G.save.data;
   els.slots.hidden = tab != 'gun';
+  els.naming.hidden = tab != 'tag';
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
+  if (tab == 'tag') return showName();
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
     b.setAttribute('aria-label', `Slot ${i + 1}, ${WEAPONS[d.load[i]].n}`);

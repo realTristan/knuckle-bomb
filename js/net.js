@@ -3,6 +3,7 @@
 import{G,V,clamp,makePlayer,GUNS,CHARS,FITS,skinOf}from'./core.js';
 import{PROTOCOL,EVENTS,CONTROL,MATCH_ONLY,DUEL_ONLY,HORROR_ONLY,HORROR_TOO,ZOMBIE_ONLY,NOT_ZOMBIE,STATE,WKEYS,MOVES,STATUS,LEVELS}from'./net/schema.js';
 import{rankOf}from'./ranks.js';
+import{cleanName}from'./names.js';
 import{Guard}from'./net/guard.js';
 import{Watch}from'./net/watch.js';
 import{Referee,WIN}from'./net/referee.js';
@@ -10,21 +11,14 @@ import{open,isLocal,canPlay,CODE,MAX,SEATS}from'./net/transport.js';
 const SETTLE=.7;                                  // seconds a new host waits for what the last one said
 const FAST=.1,FAR=.19,SLOW=.5,LATE=.15;                // seconds between frames: in a fight, with nobody near, and when still. Others are drawn LATE behind
 const OWN=Object.hasOwn,now=()=>performance.now()/1000;
-let cast=[],names=[['Big','Tiny','Mad','Lazy','Loud'],['Banana','Chimp','Bongo','Mango','Monke']],S=null;
+let S=null;
 let wish=0;                                      // goes up when the player decides something, so an old try to get back in stops
 let turnAt=-99;                                  // when the last duel round began, both are put back to their ends then
 const blocked=new Set(),left=new Set();          // players, and public rooms I walked out of
 
-// names and looks travel as numbers, so nobody can write anything
-const nameOf=n=>n[0]===255?cast[n[1]]||'Bot':n.map((k,i)=>names[i][k%names[i].length]).join(' ');
-function nameIds(s){
- if(cast.includes(s))return[255,cast.indexOf(s)];
- const w=String(s||Math.random()).split(' '),a=names[0].indexOf(w[0]),b=names[1].indexOf(w.slice(1).join(' '));
- if(a>=0&&b>=0)return[a,b];
- let h=7;for(const c of w.join(' '))h=h*31+c.charCodeAt(0)>>>0;
- return[h%names[0].length,(h>>>8)%names[1].length]}
-function myName(){const d=G.save.data,x=d.nameIx;return Array.isArray(x)&&x.length===2&&x.every((k,i)=>Number.isInteger(k)&&k>=0&&k<names[i].length)?[...x]:nameIds(d.name)}
-const look=l=>({char:clamp(l.char|0,0,CHARS.length-1),fit:clamp(l.fit|0,0,FITS.length-1),skin:skinOf({skin:l.skin}),skins:Object.fromEntries(GUNS.map(k=>[k,skinOf(l,k)]).filter(q=>q[1]!==l.skin))});
+// a look travels as numbers, a name as cleaned text that is only ever shown as text
+const nameOf=n=>cleanName(n)||'Monke';
+const look=l=>({char:clamp(l.char|0,0,CHARS.length-1),fit:clamp(l.fit|0,0,FITS.length-1),tag:clamp(l.tag|0,0,99),title:clamp(l.title|0,0,99),skin:skinOf({skin:l.skin}),skins:Object.fromEntries(GUNS.map(k=>[k,skinOf(l,k)]).filter(q=>q[1]!==l.skin))});
 
 function status(s,why=''){if(net.status===s&&net.why===why)return;net.status=s;net.why=net.error=why;G.local('net',{status:s,why})}
 const queue=(t,d)=>{if(S.tr.ids.size&&S.out.length<400)S.out.push([t,d])};
@@ -50,7 +44,7 @@ const guest=()=>horror()||zombie();
 async function enter(kind,o={},tries=0){
  if(!o.quiet)wish++;
  end();
- const s=S={kind,tries,game:o.game||'match',ref:new Referee,tr:null,on:false,round:0,peers:new Map(),guards:new Map(),out:[],name:myName(),sentAt:0,last:'',watch:new Watch,doubt:0,doubtAt:0,chief:null};
+ const s=S={kind,tries,game:o.game||'match',ref:new Referee,tr:null,on:false,round:0,peers:new Map(),guards:new Map(),out:[],name:nameOf(G.save.data.name),sentAt:0,last:'',watch:new Watch,doubt:0,doubtAt:0,chief:null};
  s.on_=listeners(s);
  net.last=s.game;if(!o.quiet)status(kind==='quick'?'finding':kind==='join'?'joining':'making');
  try{
@@ -229,7 +223,7 @@ function restore(o){for(const k of SNAP)if(o&&OWN(o,k))try{G[k]?.restore?.(o[k])
 
 function sync(){
  if(!live()||!G.isHost)return;
- const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameIds(p.name),
+ const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameOf(p.name),
   look(p.look),clamp(p.score,-1000,10000),p.splats|0,p.deaths|0]);
  const gold=[...G.players.values()].find(p=>p.golden);S.syncAt=now();S.dirty=false;
  queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots,map:G.mapId,...guest()&&{game:S.game}})}
@@ -496,11 +490,6 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
 G.noNet=!canPlay;
 
 export async function init(){
- try{
-  const n=(await import('./ui.js')).NAMES;
-  if(Array.isArray(n)&&n.length===2&&n.every(l=>Array.isArray(l)&&l.length&&l.length<=256&&l.every(x=>typeof x==='string')))names=n}catch{}
- // bots have names of their own
- try{const c=(await import('./bots.js')).CAST;if(Array.isArray(c))cast=c.slice(0,255).map(x=>String(Array.isArray(x)?x[0]:x))}catch{}
  setInterval(tick,500);
  const dirty=()=>{if(S)S.dirty=true};G.on('join',dirty);G.on('gone',dirty);
  // what my own players do counts as seen too
