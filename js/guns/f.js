@@ -142,7 +142,7 @@ function sleeve(n, closed) {
   const I = [], T = k.THREE;
   for (let i = 0; i < SEG; i++) for (let j = 0; j < (closed ? n : n - 1); j++) {
     const a = i * n + j, b = i * n + (j + 1) % n;
-    I.push(a, b, a + n, b, b + n, a + n);
+    I.push(a, a + n, b, b, a + n, b + n);   // facing out
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array((SEG + 1) * n * 3), 3)); g.setIndex(I); return g;
 }

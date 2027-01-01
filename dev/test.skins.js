@@ -1,15 +1,15 @@
 // node dev/test.skins.js [set] [shots=file.png]   every weapon skin on four very different guns: no shader errors, moves, unlike plain and
-// unlike every other one, sounds within limits. set: a, b or c for only that one. Under a minute for a set
+// unlike every other one, sounds within limits. set: a, b, c or h (ranks) for only that one. Under a minute for a set
 const run=require('./run.js'),fs=require('fs'),args=process.argv.slice(2),shot=args.find(a=>a.startsWith('shots='))?.slice(6),set=args.find(a=>/^[a-z]$/.test(a));let bad=0,done=0;
 const ok=(name,pass,note='')=>{if(!pass)bad++;console.log((pass?'pass  ':'FAIL  ')+name+(pass||note===''?'':'  '+JSON.stringify(note).slice(0,900)))};
 run({url:'',w:900,h:560},async(p,er)=>{
  const r=await p.evaluate(async([set])=>{
   const T=await import('three'),{ALL,ORDER,GEARS,drawn}=await import('./js/skins/index.js'),{TIME}=await import('./js/toon.js'),A=G.assets,out={};
-  const at=set?8+14*(set.charCodeAt(0)-97):0,mine=ORDER.filter(i=>!set||i>=at&&i<at+14);out.mine=mine;
+  const tier=i=>!!ALL[i].tier,ROAD=ORDER.filter(i=>!tier(i)),at=set?8+14*(set.charCodeAt(0)-97):0,mine=set=='h'?ORDER.filter(tier):set?ROAD.filter(i=>i>=at&&i<at+14):ORDER;out.mine=mine;
   // ---- the list
-  const need=ALL.map(s=>s.need),sorted=[...need].sort((a,b)=>a-b),gap=sorted.slice(1).map((x,i)=>x-sorted[i]);
-  out.old=need.slice(0,8)+'';out.n=ALL.length;out.names=new Set(ALL.map(s=>s.name)).size;out.same=new Set(need).size;out.steps=gap.every((g,i)=>g>0&&(!i||g>=gap[i-1]*.9))&&gap.every((g,i)=>i<8||g<=sorted[i]*.25);
-  out.order=ORDER.every((i,k)=>!k||need[i]>need[ORDER[k-1]]);
+  const need=ALL.filter(s=>!s.tier).map(s=>s.need),sorted=[...need].sort((a,b)=>a-b),gap=sorted.slice(1).map((x,i)=>x-sorted[i]);
+  out.old=need.slice(0,8)+'';out.n=need.length;out.tiers=ALL.filter(s=>s.tier).map(s=>s.tier)+'';out.names=new Set(ALL.map(s=>s.name)).size;out.same=new Set(need).size;out.steps=gap.every((g,i)=>g>0&&(!i||g>=gap[i-1]*.9))&&gap.every((g,i)=>i<8||g<=sorted[i]*.25);
+  out.order=ROAD.every((i,k)=>!k||need[i]>need[ROAD[k-1]])&&ORDER.slice(ROAD.length).every(tier);
   const B=ALL.flatMap((s,i)=>!s.gear?[]:s.gear.filter(k=>!A.light(k)).map(k=>[i,k]));out.lost=B;out.many=ALL.filter(s=>(s.gear||[]).length>8).map(s=>s.name);
   // ---- pictures
   const W=120,H=84,guns=['shotgun','minigun','freeze','boombox'],gl=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});gl.setSize(W*guns.length,H*(mine.length+1));gl.setScissorTest(true);
@@ -32,7 +32,7 @@ run({url:'',w:900,h:560},async(p,er)=>{
   out.unknown=[99,-1,1.5,'x',null].every(x=>A.gun('rpg',x).body.material===A.gun('rpg',0).body.material);
   return out},[set]);
  if(shot)fs.writeFileSync(shot,Buffer.from(r.sheet.split(',')[1],'base64'));
- ok('the first eight kept their places and prices',r.old=='0,10,30,100,300,1000,3000,10000',r.old);ok('50 names, 50 prices',r.n==50&&r.names==50&&r.same==50,[r.n,r.names,r.same]);ok('prices climb smoothly',r.steps);ok('the locker goes from cheap to dear',r.order);
+ ok('the first eight kept their places and prices',r.old=='0,10,30,100,300,1000,3000,10000',r.old);ok('50 names, 50 prices',r.n==50&&r.names==57&&r.same==50,[r.n,r.names,r.same]);ok('and seven for ranks',r.tiers=='1,2,3,4,5,6,7',r.tiers);ok('prices climb smoothly',r.steps);ok('the locker goes from cheap to dear',r.order);
  ok('every piece of gear has its mesh, and at most 8 a skin',!r.lost.length&&!r.many.length,[r.lost,r.many]);ok('gear is light',!r.heavy.length,r.heavy);
  ok(r.mine.length+' skins: none looks plain',!r.plain.length,r.plain);ok('no two look alike',!r.twins.length,r.twins);ok('all of them move',!r.still.length,r.still);if(r.late)ok('plain while its program is built, then dressed',r.late.every(Boolean),r.late);ok('a number nobody knows is plain',r.unknown);
  // sounds: heard, never too loud

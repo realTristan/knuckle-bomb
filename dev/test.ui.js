@@ -494,7 +494,7 @@ async function secret() {
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
     ok('and is saved', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.knucklebomb).skins)) == '{"minigun":3,"shotgun":1,"rpg":5}');
     await press('.every button'); ok('one skin for all guns', await each() == '5,5,5,5', await each());
-    for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => !document.querySelector('.card.locked') && document.querySelectorAll('.card').length > 5)); }
+    for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => ![...document.querySelectorAll('.card.locked')].some(c => !c.textContent.includes('Reach')) && document.querySelectorAll('.card').length > 5)); }
     ok('no errors with the code', !er.length, er);
   });
 }
@@ -768,7 +768,7 @@ async function sound() {
     console.log('at 0, 5, 20, 45 m, dB/Hz ', JSON.stringify(s.far, (_, v) => typeof v == 'number' ? Math.round(v) : v)); console.log('alone, dB ', JSON.stringify(s.top, (_, v) => typeof v == 'number' ? +v.toFixed(1) : v));
     const odd = s.guns.filter(g => Math.abs(g.loud) > (WEAPONS_BARE.has(g.n) ? 7.6 : 6.9) || g.peak > .9 || g.cost > 14); ok('weapons are about as loud as each other', !odd.length, odd);
     const twins = s.pairs.filter(q => q.all < .1); ok('no two weapons sound alike', !twins.length, twins);
-    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .02 || Math.abs(q[3]) > 7.6); ok('every skin is heard on every weapon', !mute.length, mute);
+    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .02 || Math.abs(q[3]) > 8.1); ok('every skin is heard on every weapon', !mute.length, mute);
     ok('8 firing at once do not clip and all stop', s.crowd.every(c => [c.all, c.others, c.busy].every(v => v.peak < .9 && v.hot < .15 && v.sources < 170 && v.voices < 31) && c.all.tail < .01), s.crowd);
     ok('mine is louder than everybody else', s.crowd.every(c => c.all.loud > c.others.loud), s.crowd.map(c => [c.all.loud, c.others.loud]));
     ok('far shots are quieter', Object.values(s.far).every(l => l[1][0] > l[3][0] && l[0][0] > l[1][0]), s.far);

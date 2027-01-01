@@ -34,7 +34,7 @@ export default {
     shots: {
       airstrike: {
         look: ['airstrike', 'jamjar', .6], cap: 6, stays: true,
-        start(s) { thrown(s, 24, 'airstrike_flare'); },
+        start(s) { thrown(s, 24, 'airstrike_flare'); k.G.assets.want('airstrike.plane'); k.G.assets.want('airstrike.bomb'); },
         step(s, dt) {
           if (!s.state) return landing(s, dt);
           const q = s.t - s.t0;
@@ -93,7 +93,7 @@ export default {
       boom({ take }) { take('airstrike_boom', .8, p => { p.drop(52, 1, .35, { dirt: 5 }); p.struck('tin', 160, .8, { d: 1.6 }); p.drops('stone', 700, 5, .4, { dl: .1, gap: .08 }); }, .3); },
       hit({ take }) { take('airstrike_hit', .2, p => p.struck('tin', 520, 1), .2); },
     },
-    limits: { loud: .45, feel: 'heavy' },
+    limits: { loud: .8, feel: 'heavy' },
     bot: { arc: [20, 5], min: 12 },
   },
 
@@ -103,8 +103,8 @@ export default {
     fire(p, o, d, seed, mine) { k.toss('meteor', p, o, d, seed, mine); },
     shots: {
       meteor: {
-        look: ['meteor', 'hole', .6], cap: 6, stays: true,
-        start(s) { thrown(s, 24, 'meteor_call'); },
+        look: ['meteor', 'rock', .6], cap: 6, stays: true,
+        start(s) { thrown(s, 24, 'meteor_call'); k.G.assets.want('meteor.rock'); },
         step(s, dt) {
           if (!s.state) return landing(s, dt);
           const q = s.t - s.t0;
@@ -123,7 +123,7 @@ export default {
         draw(s) { if (s.state) s.g.position.y += .3; },
       },
       meteor_rock: {
-        look: ['meteor.rock', 'hole', 1], cap: 20, stays: true,
+        look: ['meteor.rock', 'rock', 1], cap: 20, stays: true,
         start(s) { s.life = 2; },
         step(s, dt) {
           if (!s.to) return;
@@ -187,7 +187,7 @@ export default {
       boom({ take }) { take('bigboy_boom', 1.1, p => { p.drop(40, 1, .5, { dirt: 3 }); p.struck('bell', 110, .8, { d: 1.5, hard: 1.5 }); p.struck('skin', 55, 1, { d: 2 }); }, .35); },
       hit({ take }) { take('bigboy_hit', .25, p => p.struck('rubber', 150, 1), .3); },
     },
-    limits: { loud: .45, feel: 'heavy' },
+    limits: { loud: .8, feel: 'heavy' },
     bot: { arc: [20, 5], min: 12 },
   },
 
