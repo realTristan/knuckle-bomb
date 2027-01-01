@@ -633,9 +633,9 @@ function blood(d, k) {
   const p = G.players.get(d.id), old = bled.get(d.id);
   if (!G.save.data.set.blood || !p || p.dummy || k < 2 && now - old < .12) return;
   bled.set(d.id, now);
-  const more = k > 1 ? .45 : .1 + k * .25, near = G.players.get(d.by);
-  smear(d.id, more);
-  if (near && near !== p && near.p.distanceTo(p.p) < 7) smear(d.by, more * .6);
+  // only from close by: a shot across the street leaves both clean
+  const near = G.players.get(d.by), more = k > 1 ? .45 : .1 + k * .25;
+  if (near && near !== p && near.p.distanceTo(p.p) < 5) { smear(d.id, more); smear(d.by, more * .6); }
   const at = A2.copy(p.p); at.y += 1.5 * p.scale;
   const by = G.players.get(d.by), x = by ? clamp(at.x - by.p.x, -4, 4) : 0, z = by ? clamp(at.z - by.p.z, -4, 4) : 0, f = budget(at);
   // right before my own eyes drops would only be in the way
