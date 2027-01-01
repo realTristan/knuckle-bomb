@@ -1,6 +1,6 @@
 // A base in the snow: a hollow mountain, a frozen lake to slide over, a cable car across it, and something very old in the ice.
 import { Group, Points, PointsMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
-import { V, rng } from '../core.js';
+import { G, V, rng } from '../core.js';
 import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
@@ -42,7 +42,7 @@ function mountain(P, m) {
   s.fill(-10, 7, -37, 12, 3, 1, (i, j) => j == 1 && i % 3 ? i % 2 ? CYAN : '#7dffb0' : '#2c3560');
   s.fill(-8, 12, -34, 8, 1, 7, (i, j, k) => i > 1 && i < 6 && k > 1 && k < 6 ? null : steel(i, j, k)); for (const [x, z] of [[-8, -34], [-1, -34], [-8, -28], [-1, -28]]) s.fill(x, 7, z, 1, 5, 1, '#ff7a3d');
   // teeth of ice over the gate. Shoot them off
-  for (let i = 0; i < 9; i++) { const n = 1 + Math.floor(hash(8, i) * 3); for (let j = 0; j < n; j++) s.set(-8 + i, 5 - j, -17, ice(i, j, 0), { glass: 1 }); }
+  for (let i = 0; i < 9; i++) { const n = 1 + Math.floor(hash(8, i) * 3); for (let j = 0; j < n; j++) s.set(-8 + i, 5 - j, -17, ice(i, j, 0), { glass: 1 }); m.fangs.add(-8 + i, 5, -17, n); }
   // the run: smooth ice from the second ledge down to the lake
   rise(s, SLIDE[0], 0, SLIDE[2], 24, 4, 'n', 2, (i, q) => ICE[(i >> 1) + q & 1]);
   for (let i = 0; i < 24; i += 1) { const y = Math.floor((23 - i) / 2); for (const x of [SLIDE[0] - 1, SLIDE[1]]) { s.set(x, y, SLIDE[2] + i, i % 6 < 3 ? PINK : '#ffffff'); s.set(x, y + 1, SLIDE[2] + i, i % 6 < 3 ? PINK : '#ffffff'); } }
@@ -80,7 +80,8 @@ function frozen(P, m) {
 export function match() {
   const m = newMap('snow', 44, 44, WAIT), P = [], b = new Batch(), g = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, land: [47, 47], without: ['ice', 'lava'] });
-  m.hazard = (x, y, z) => y < .6 && HOLES.some(h => Math.hypot(x - h[0], z - h[1]) < h[2]) ? 'shark' : '';
+  m.fangs = icicles(m);
+  m.hazard = (x, y, z, t) => y < .6 && HOLES.some(h => Math.hypot(x - h[0], z - h[1]) < h[2]) ? 'shark' : t !== undefined && m.fangs.hits(x, y, z, t) ? 'icicle' : '';
   m.slick = (x, y, z) => y < .3 && onLake(x, z) || x > SLIDE[0] - .3 && x < SLIDE[1] + .3 && z > SLIDE[2] - 1 && z < SLIDE[3] && y < 13;
   mountain(P, m);
   const dish = radar(P, m, b);
@@ -104,7 +105,7 @@ export function match() {
     fix(m, x, y, z, 1, 1, 1); b.box(INK, 3.9, .5, .7, x + .5, y + .9, z + .5, .04, -Math.atan2(side.z, side.x)); b.box('#647493', 1, 1, 1, x + .5, y + .5, z + .5, .04);
     cab.fill(x, y - 2, z, 1, 2, 1, INK); cab.fill(x - 2, y - 3, z - 2, 5, 1, 5, c);
     cab.fill(x - 2, y - 8, z - 2, 5, 5, 5, (i, j, k) => { const e = (i == 0 || i == 4) + (k == 0 || k == 4); return j == 0 ? steel(i, j, k) : e > 1 ? c : e && j == 1 && i != 2 && k != 2 ? '#ffffff' : null; });
-    for (const [u, v] of [[-2, 0], [2, -1], [0, 2], [-1, -2]]) { const n = 1 + Math.floor(hash(6, i * 9 + u + v + 4) * 3); for (let j = 0; j < n; j++) cab.set(x + u, y - 9 - j, z + v, ice(u + 2, j, v + 2), { glass: 1 }); }
+    for (const [u, v] of [[-2, 0], [2, -1], [0, 2], [-1, -2]]) { const n = 1 + Math.floor(hash(6, i * 9 + u + v + 4) * 3); for (let j = 0; j < n; j++) cab.set(x + u, y - 9 - j, z + v, ice(u + 2, j, v + 2), { glass: 1 }); m.fangs.add(x + u, y - 9, z + v, n); }
   }
   P.push(cab);
   const seats = [];
@@ -112,7 +113,7 @@ export function match() {
 
   // ---------- a bridge with icicles, from the radar roof to the ledge of the mountain
   const br = new Plan('bridge');
-  for (let x = -28; x < -12; x++) for (let k = 0; k < 3; k++) { const z = -9 - Math.max(0, Math.round((x + 28) * .8)) + k; br.set(x, 10, z, wood(x + 30, 0, 0)); br.set(x, 10, z - 1, wood(x + 30, 0, 0)); if (k == 1 && x % 3 == 0) for (let j = 0, n = 1 + Math.floor(hash(4, x + 50) * 4); j < n; j++) br.set(x, 9 - j, z, ice(x + 40, j, 0), { glass: 1 }); }
+  for (let x = -28; x < -12; x++) for (let k = 0; k < 3; k++) { const z = -9 - Math.max(0, Math.round((x + 28) * .8)) + k; br.set(x, 10, z, wood(x + 30, 0, 0)); br.set(x, 10, z - 1, wood(x + 30, 0, 0)); if (k == 1 && x % 3 == 0) { const n = 1 + Math.floor(hash(4, x + 50) * 4); for (let j = 0; j < n; j++) br.set(x, 9 - j, z, ice(x + 40, j, 0), { glass: 1 }); m.fangs.add(x, 9, z, n); } }
   for (const [x, z] of [[-26, -10], [-20, -15]]) br.fill(x, 0, z, 1, 10, 1, '#8d5a3a');
   P.push(br);
 
@@ -162,7 +163,7 @@ export function match() {
 
   const flakes = snowfall(m);
   m.tick = t => {
-    dish.rotation.y = t * .5;
+    dish.rotation.y = t * .5; m.fangs.tick();
     flakes.position.y = -(t * 2.4 % 40); flakes.position.x = Math.sin(t * .3) * 1.5;
     seats.forEach((o, i) => { const s = (t * .018 + i / seats.length) % 1, k = s < .5 ? s * 2 : 2 - s * 2, [p, q] = two[s < .5 ? 0 : 1]; o.position.set(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); o.rotation.set(Math.sin(t * 1.4 + i) * .1, Math.atan2(side.x, side.z) + Math.PI / 2, 0); });
   };
@@ -172,6 +173,54 @@ export function match() {
   m.spots = { buggy: spot(-20, 0, -6, 0), buggy2: spot(22, 0, 38, 2), tank: spot(-34, 0, 13, 1), chopper: spot(24, 0, -29, 2), banana: V(-4, 7, -34),
     power: [[-3.5, 0, -33], [-11, 7, -32], [-4, 13, -33], [-31.4, 10, -.2], [-35, 5, 1], [33.5, 0, -6.5], [35, 5, 27], [27.5, 10, 32], [3, 0, 37], [-28.5, 0, 27.5], [10, 0, 18], [16, 0, 9], [5.5, 17, -13.5], [19.5, 14, 12.5]].map(p => V(...p)) };
   return m;
+}
+
+// ---------- icicles come down: one after the other by the clock of the match, with a shake first, and those that lose their hold
+const EACH = 1.5, SHAKE = 1, PULL = 15;
+function icicles(m) {
+  const rows = [], cells = new Map(), loose = [], spikes = [], now = [];
+  for (let i = 0; i < 8; i++) { const c = new Batch(); c.cyl('#d6f6ff', .3, .02, 1.5, 0, 0, 0, .05, 6); const o = c.mesh(mats.decor, true); o.visible = false; m.root.add(o); spikes.push(o); }
+  // its tip u seconds after it let go, null once it is on the ground
+  const tip = (q, u) => { const y = q.y - PULL * u * u; return y < G.world.ground(q.x, q.z, q.y - .2) ? null : y; };
+  // everything in the air at time t, as [x, y of the tip, z, seconds since it let go]
+  const list = t => {
+    now.length = 0;
+    const put = (q, u) => { const y = u < 0 ? q.y : tip(q, u); if (y !== null) now.push([q.x, y, q.z, u]); return y; };
+    if (rows.length && G.mode != 'menu') for (let k = Math.floor(t / EACH), i = k; i > k - 3 && i >= 0; i--) {
+      const q = rows[Math.floor(hash(i, 77) * rows.length)], u = t - i * EACH - SHAKE;
+      if (G.world.solid(q.x, q.y + 1.2, q.z)) put(q, u);
+    }
+    for (let i = loose.length; i--;) { const u = t - loose[i].t; if (u < 0 || u > 3 || put(loose[i], u) === null) loose.splice(i, 1); }
+    return now;
+  };
+  // m.fell: a block that lost its hold, see drop() in js/world.js. A whole column is one icicle
+  m.fell = (x, y, z) => {
+    if (cells.get(x + ',' + z)?.(y) && loose.length < 12 && !loose.some(q => q.x == x + .5 && q.z == z + .5 && G.time - q.t < .3)) loose.push({ x: x + .5, y: y - .2, z: z + .5, t: G.time });
+  };
+  let was = new Set();
+  return {
+    add(x, y, z, n) { cells.set(x + ',' + z, v => v <= y && v > y - n); rows.push({ x: x + .5, y: y - n, z: z + .5 }); },
+    hits: (x, y, z, t) => list(t).some(q => q[3] > 0 && q[1] < y + 3 && q[1] > y - .6 && Math.hypot(q[0] - x, q[2] - z) < .95),
+    tick() {
+      const all = list(G.time), on = new Set();
+      spikes.forEach((o, i) => {
+        const q = all[i];
+        o.visible = !!q;
+        if (!q) return;
+        const k = Math.min(1, (q[3] + SHAKE) * 2.5), id = q[0] + ',' + q[2];
+        on.add(id); o.userData.at = [q[0], q[1], q[2]];
+        o.scale.set(k, k, k); o.position.set(q[0] + (q[3] < 0 ? Math.sin(G.time * 55) * .07 : 0), q[1] + .75 * k, q[2]);
+        if (!was.has(id) && q[3] < 0) G.audio?.play?.('crack', { p: V(...o.userData.at), vol: .6, pitch: 1.5 });
+      });
+      for (const id of was) if (!on.has(id)) { const [x, z] = id.split(',').map(Number), y = G.world.ground(x, z, 9); shatter(x, y, z); }
+      was = on;
+    },
+  };
+}
+function shatter(x, y, z) {
+  if (G.cam.position.distanceTo(V(x, y, z)) > 45) return;
+  G.audio?.play?.('ice', { p: V(x, y, z), vol: .7 });
+  for (let i = 0; i < 7; i++) G.fx?.cube?.({ p: V(x, y + .3, z), v: V(Math.cos(i * .9) * 3, 3 + i % 3, Math.sin(i * .9) * 3), s: .17, c: i % 2 ? '#e4f8ff' : '#7fcdf0', life: .6, g: 18, b: 0, fl: -2 });
 }
 
 export const duel = () => arena({

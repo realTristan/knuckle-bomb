@@ -41,7 +41,7 @@ function croc() {
 }
 const LOOK = {
   shark: ['#ffffff', '#7fdcff', 'splash'], croc: ['#dfffb0', '#4fb58a', 'splash'], magma: ['#ffcb1f', '#ff5a1f', 'toast'],
-  void: ['#9ff5ff', '#8c5cf0', 'bubble'], spike: ['#e9edf8', '#8d93b8', 'punch'], boulder: ['#b9ae94', '#8a8068', 'land'],
+  void: ['#9ff5ff', '#8c5cf0', 'bubble'], spike: ['#e9edf8', '#8d93b8', 'punch'], boulder: ['#b9ae94', '#8a8068', 'land'], icicle: ['#e4f8ff', '#7fcdf0', 'punch'],
 };
 // d is a 'hurt' event
 export function bite(d) {

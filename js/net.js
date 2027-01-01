@@ -7,7 +7,7 @@ import{Watch}from'./net/watch.js';
 import{Referee,WIN}from'./net/referee.js';
 import{open,isLocal,canPlay,CODE,MAX,SEATS}from'./net/transport.js';
 const SETTLE=.7;                                  // seconds a new host waits for what the last one said
-const FAST=.1,SLOW=.5,LATE=.15;                // seconds between frames, when busy and when still. Others are drawn LATE behind
+const FAST=.1,FAR=.19,SLOW=.5,LATE=.15;                // seconds between frames: in a fight, with nobody near, and when still. Others are drawn LATE behind
 const OWN=Object.hasOwn,now=()=>performance.now()/1000;
 let cast=[],names=[['Big','Tiny','Mad','Lazy','Loud'],['Banana','Chimp','Bongo','Mango','Monke']],S=null;
 let wish=0;                                      // goes up when the player decides something, so an old try to get back in stops
@@ -52,9 +52,15 @@ async function enter(kind,o={},tries=0){
   const tr=await open(kind,o,s.on_);
   if(S!==s){tr.close();return}
   s.tr=tr;s.game=tr.game;s.t0=now();s.chief=tr.host;net.last=tr.game;
+  // I loaded the page again in the middle of a 1v1. Keep the seat warm until the game is here, then hear how it stands
+  if(o.seat&&tr.id===o.seat.id){
+   s.early=true;let got=!o.seat.map;if(!got)Promise.resolve(G.maps.load(o.seat.map)).catch(()=>{}).then(()=>{got=true});
+   for(let i=0;!G.ready||!got;i++){if(i%30===0)tr.send(frame(null,[]));await sleep(.05);if(S!==s)return}
+   s.early=false;s.t0=now();s.chief=tr.host;if(o.seat.n){s.seat=o.seat;s.returned=true}}
   if(kind==='quick'&&left.has(tr.code))return another();
   mark(tr.code);
   for(const id of tr.ids)peer(id);
+  if(s.said){receive(...s.said);if(S!==s)return}  // who the other one is
   if(tr.host===tr.id)lead();else{if(!o.quiet)status('joining');hi();pump(true)}
   return true}
  catch(e){if(S!==s)return;S=null;
@@ -69,11 +75,29 @@ async function backIn(code){
   const r=await enter('join',{code,quiet:true});if(w!==wish||r===true)return;
   if(r&&!['offline','full'].includes(r))break}
  status('failed','lost')}
+// the page was closed or loaded again a moment ago, in a 1v1 with somebody
+const SEAT='kb.seat';
+function keepSeat(){
+ if(!duel()||!S.tr?.key||!S.tr.ids.size||!S.tr.snap||net.status==='off')return;
+ const d=G.rules?.duel;if(d?.left||G.phase==='results')return;
+ try{sessionStorage.setItem(SEAT,JSON.stringify({code:S.tr.code,key:S.tr.key,id:S.tr.id,at:Date.now(),map:d?.n?G.mapId:'',hp:d?.cut?.hp??G.self()?.hp??100,...S.ref.note()}))}catch{return}
+ S.tr.snap()}
+async function takeSeat(){
+ let o=null;try{o=JSON.parse(sessionStorage.getItem(SEAT));sessionStorage.removeItem(SEAT)}catch{}
+ if(!o||!(Date.now()-o.at<25000)||typeof o.code!=='string'||!Array.isArray(o.wins)||!Array.isArray(o.harm))return false;
+ G.setScreen('duel');
+ const w=++wish;
+ for(let i=0;i<9;i++){
+  status('again');
+  const r=await enter('join',{code:o.code,key:o.key,game:'duel',quiet:true,seat:o});if(w!==wish||r===true)return true;
+  if(r&&r!=='offline')break;
+  await sleep(1);if(w!==wish)return true}
+ mark('');status('failed','lost');return true}
 function listeners(s){
- const is=f=>(...a)=>{if(S===s&&s.tr)f(...a)};
+ const is=(f,any)=>(...a)=>{if(S===s&&s.tr&&(any||!s.early))f(...a)};
  return{join:is(id=>{const p=peer(id);if(p){p.initAt=-99;hi()}
   if(s.on)return;
-  s.waiting=false;if(s.hold&&s.tr.pub&&p)net.start();else pump(true);G.local('lobby')}),leave:is(gone),host:is(newHost),data:is(receive),lost:is(solo),broken:is(()=>{s.waiting=true})}}
+  s.waiting=false;if(s.hold&&s.tr.pub&&p)net.start();else pump(true);G.local('lobby')}),leave:is(gone),host:is(newHost),data:(id,raw)=>{if(S!==s||!s.tr)return;if(!s.early)receive(id,raw);else if(raw.includes('"hi"'))s.said=[id,raw]},lost:is(solo,true),broken:is(()=>{s.waiting=true})}}
 // a duel is too good to lose to a bad connection. The relay keeps my seat for ten seconds once it notices, and it can take
 // ten more to notice a line that died quietly. I know after four, so keep asking until the seat is gone for sure
 async function comeBack(why){
@@ -210,7 +234,7 @@ function applySync(d){
   // starting over in the middle of a duel wipes out rounds I won
   if(S.on)doubt(duel()&&S.ref.begun&&S.ref.top<WIN?3:now()-S.roundAt<8?1:0);
   if(S!==s)return;
-  S.ref.clear();S.round=d.round;S.roundAt=now();S.watch.round();begin(false,d.map);if(S!==s)return}
+  S.ref.clear();if(S.seat){S.ref.load(S.seat);S.had=S.seat.hp;S.seat=null}S.round=d.round;S.roundAt=now();S.watch.round();begin(false,d.map);if(S!==s)return}
  // somebody I blocked still plays for the others, so I miss part of what happens
  if(![...blocked].some(id=>S.tr.ids.has(id)))doubt(S.watch.check(duel()?[]:d.rows,d.t));
  if(S!==s)return;
@@ -328,16 +352,20 @@ function pack(p){
 const frame=(st,ev)=>JSON.stringify([Math.round(performance.now()),st,ev]);
 // One frame holds everything: my players and all that happened since the last one. Messages to the relay are what costs,
 // so none go out when nobody else is there, and few when I stand still or wait to respawn.
+// somebody may look closely at me or at one of my bots
+function close(){
+ for(const p of G.players.values())if(!p.bot&&p.owner!==G.me)for(const q of G.players.values())if(q.owner===G.me&&!q.dummy&&q.p.distanceToSquared(p.p)<1000)return true;
+ return false}
 function pump(force){
- if(!S?.tr||S.trying)return;
+ if(!S?.tr||S.trying||S.early)return;
  const t=now();
  if(!S.tr.ids.size){S.out.length=0;return}
- if(!force&&t-S.sentAt<FAST)return;
+ const gap=force||S.out.length||close()?FAST:FAR;if(!force&&t-S.sentAt<gap)return;
  const mine=[];if(S.on)for(const p of G.players.values())if(p.owner===G.me&&!p.dummy)mine.push(pack(p));
  const s=JSON.stringify(mine),still=s===S.last||mine.length===1&&!G.self()?.alive;
  if(!force&&still&&!S.out.length&&t-S.sentAt<SLOW)return;
  // keep a steady beat instead of sliding by a frame each time
- S.sentAt=force||t-S.sentAt>FAST*2?t:S.sentAt+FAST;S.last=s;
+ S.sentAt=force||t-S.sentAt>gap*2?t:S.sentAt+gap;S.last=s;
  const ev=S.out.splice(0,G.isHost?400:80);
  S.tr.send(frame(mine.length?mine:null,ev))}
 
@@ -379,7 +407,7 @@ function smooth(){
 
 // twice a second, on a timer because frames stop in a hidden tab
 function tick(){
- if(!S?.tr||S.trying)return;
+ if(!S?.tr||S.trying||S.early)return;
  const t=now();
  if(!S.on){if(S.hold||S.lobby){if(t-S.sentAt>2.5)pump(true);return}   // the relay drops who says nothing
  if(t-S.t0>6)another();else if(t-S.t0>2&&!S.again){S.again=true;hi();pump(true)}return}
@@ -434,6 +462,7 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
  to(id,t,d){net.broadcast(t,d)},
  block,
  get busy(){return!!S?.tr},tick,
+ get had(){return S?.had},                         // hp I had before I loaded the page again
  get kind(){return S?S.game:''},                 // 'match' or 'duel'
  get waiting(){return live()&&!!S.waiting},       // a duel where one side just lost the connection, for ten seconds at most
  get code(){return live()||net.room?S.tr.code:''},
@@ -481,6 +510,7 @@ export async function init(){
  const invited=()=>{
   const c=/^#room=([A-Za-z]{5})$/.exec(location.hash)?.[1].toUpperCase();if(!c||S?.tr?.code===c)return;
   const go=()=>G.net.join(c,true);G.ui?.ask?G.ui.ask(go):go()};
- G.on('shown',invited);addEventListener('hashchange',invited)}
+ addEventListener('pagehide',keepSeat);
+ G.on('shown',async()=>{if(!await takeSeat())invited()});addEventListener('hashchange',invited)}
 
 export function update(){if(!live())return;smooth();pump()}

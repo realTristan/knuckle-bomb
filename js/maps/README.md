@@ -24,7 +24,8 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `crates` | 10 or so points for weapon crates, the sky above them open |
 | `spots.power` | 10 to 14 points for things lying around, some easy, some high up |
 | `spots.banana` | where the golden banana starts |
-| `spots.buggy`, `buggy2`, `tank`, `chopper` | vehicles, leave out what does not fit |
+| `spots.buggy`, `buggy2`, `tank`, `chopper`, `boat` | vehicles, leave out what does not fit. A boat floats at `sea` |
+| `lanes` | for bots in boats: rounds of `[x, z]` over open water |
 | `spots.duel` | the two places of a 1v1 |
 | `pads` | bounce pads, `pad()` adds them |
 | `labels` | words on signs, at most 16 different ones |
@@ -33,7 +34,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `sea` | height of the sea, `null` for none |
 | `stars` | no clouds |
 | `air` | gravity, 1 is normal. Everything that moves multiplies with `G.grav` |
-| `hazard(x, y, z, t)` | `'shark'`, `'croc'`, `'magma'`, `'void'`, `'spike'` or `'boulder'` where it bites, nothing where it does not. `t` is `G.time`, the same on every page: a trap may use it. Without `t` the bots ask where not to walk |
+| `hazard(x, y, z, t)` | `'shark'`, `'croc'`, `'magma'`, `'void'`, `'spike'`, `'boulder'` or `'icicle'` where it bites, nothing where it does not. `t` is `G.time`, the same on every page: a trap may use it. Without `t` the bots ask where not to walk |
 | `slick(x, y, z)` | true where the floor is ice |
 | `without` | chaos events that make no sense here |
 | `tick(t, dt, now)` | things that move. Only looks: what moves on one page must not decide anything on another |

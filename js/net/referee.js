@@ -7,6 +7,9 @@ export const WIN=5;
 export class Referee{
  constructor(){this.clear()}
  clear(){this.n=0;this.wins=new Map();this.open=false;this.draws=0;this.again=false;this.fresh()}
+ // what a page that loads again has to know
+ note(){return{n:this.n,wins:[...this.wins],draws:this.draws,open:this.open,played:now()-this.at,harm:[...this.harm]}}
+ load(o){this.n=o.n;this.wins=new Map(o.wins);this.draws=o.draws|0;this.open=!!o.open;this.at=now()-(+o.played||0);this.harm=new Map(o.harm)}
  fresh(){this.fell=new Set();this.harm=new Map();this.at=now();this.loose=false}
  // a round begins: the next one, or the same number once more after a draw
  // mine: I run this duel myself

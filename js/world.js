@@ -330,7 +330,7 @@ function drop(m, q) {
     for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= q.s && o < q.e && (on[o] || due[o]) && !seen[o]) { seen[o] = 1; stack[top++] = o; } }
   }
   for (let id = q.s; id < q.e; id++) if ((on[id] || due[id]) && !seen[id]) {
-    kill(m, id); n++;
+    kill(m, id); n++; m.fell?.(m.X[id], m.Y[id], m.Z[id]);
     chunk(m, id, rr(-1.5, 1.5), rr(-2, 1), rr(-1.5, 1.5));
     if (n % 14 == 1) dust(m.X[id] + .5, m.Y[id] * .5, m.Z[id] + .5, rr(1, 2));
   }

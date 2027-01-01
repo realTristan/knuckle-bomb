@@ -2,6 +2,7 @@ import { G, WEAPONS, clamp, rr, pick } from './core.js';
 import { MORE } from './guns/index.js';
 import { ALL } from './skins/index.js';
 import OLD from './guns/old.js';
+import RIDES from './guns/rides.js';
 
 // Every sound is made on the fly: a crack, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
@@ -247,6 +248,12 @@ function streak(gap = .5) {
   rows.set(cur.key, { n, t });
   return n;
 }
+// seconds until this sound's own next beat, so that it stays even however uneven the frames are
+function beat(gap) {
+  const t = X.ctx.currentTime, was = rows.get(cur.key + '|')?.t ?? -9, at = was + gap > t - gap * .6 && was + gap < t + gap ? Math.max(t, was + gap) : t;
+  rows.set(cur.key + '|', { t: at });
+  return at - t;
+}
 // the shot comes back from the houses, louder from far away
 function tail(v) {
   const g = X.ctx.createGain();
@@ -306,13 +313,6 @@ const S = {
     noise('lowpass', 500, 90, 2.4, .8, { dl: .35, a: .3 });
     for (let i = 0; i < 9; i++) noise('bandpass', rr(300, 1800), rr(150, 400), rr(.05, .12), rr(.12, .3), { dl: rr(.3, 2.2), q: 2 });
     dip(.05, 2.4);
-  },
-  cannon() {
-    noise('lowpass', 2400, 120, .5, 1, { rv: .5 });
-    tone('sine', 150, 32, .5, 1.2);
-    noise('highpass', 2400, 800, .05, .5);
-    tone('square', 90, 40, .15, .3, { lp: 500 });
-    dip(.35, .5);
   },
   mine() {
     notes('square', 980, [0, 0, 5], .07, .05, .16, { lp: 2600 });
@@ -483,11 +483,6 @@ const S = {
     tone('sine', 300, 60, .25, .7);
   },
   // rides
-  engine() {
-    tone('sawtooth', 62, 66, .15, .24, { a: .03, lp: 420 });
-    tone('square', 93, 99, .14, .1, { a: .03, lp: 500 });
-    noise('lowpass', 420, 300, .13, .16, { a: .03 });
-  },
   honk() {
     [330, 415].forEach(f => {
       tone('sawtooth', f, f, .16, .18, { lp: 1900 });
@@ -550,20 +545,20 @@ const UI = {
 
 // shortest gap between two of the same sound, most at once. Player's own sounds are counted apart from everyone else's
 const LIM = {
-  jet: [.11, 3], engine: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
+  jet: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
   boom: [.07, 5], bigboom: [.5, 1], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], siren: [.9, 1],
   win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
 };
 const PRIO = {
   bigboom: 5, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
-  tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6, engine: .7,
+  tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6,
 };
 const LOUD = {
-  boom: 1.25, bigboom: 1.5, jet: .7, step: .6, rebuild: .8, engine: .9, tap: 1.2, coin: 1.5, hit: 1.9,
+  boom: 1.25, bigboom: 1.5, jet: .7, step: .6, rebuild: .8, tap: 1.2, coin: 1.5, hit: 1.9,
   swap: 2, select: 2, empty: 1.5, low: .7, whistle: .6, hurt: 1.8, yell: 1.4, error: .6, hover: 1.6,
 };
 // distance where it is half as loud
-const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, cannon: 26, honk: 20, step: 7, tap: 8, jet: 9 };
+const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, honk: 20, step: 7, tap: 8, jet: 9 };
 // ---------- what a weapon skin adds on top of the gun's own sound: sound(SYNTH, q, n) in js/skins.
 // q: a quick gun, so keep it short and light. n counts the shots, for a tune
 let skinN = 0;
@@ -574,10 +569,10 @@ const QUICK = { minigun: 2, flame: 2 };
 const EXTRA = {};
 // All weapons: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
 // limits: lim, prio, loud, reach, extra, each as in the tables above
-const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak };
-const ARMS = { ...OLD, ...MORE };
-for (const k in ARMS) {
-  const D = ARMS[k], L = D.limits || {};
+const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak, beat };
+const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES };  // SHOTS: everything that goes through the channels for guns
+for (const k in SHOTS) {
+  const D = SHOTS[k], L = D.limits || {};
   S[k] = () => D.sound(TOOLS);
   for (const n in D.sounds) S[k + '_' + n] = () => D.sounds[n](TOOLS);
   REACH[k + '_boom'] = 26;
@@ -585,7 +580,7 @@ for (const k in ARMS) {
   for (const [n, t] of [['prio', PRIO], ['loud', LOUD], ['reach', REACH], ['extra', EXTRA]]) if (L[n]) t[k] = L[n];
   REACH[k] ||= 16;
   PRIO[k] ||= 1 / (LOUD[k] || 1);                     // a quiet recipe is not a less important gun
-  if (D.cd < .1) QUICK[k] = 2;
+  if (ARMS[k] && D.cd < .1) QUICK[k] = 2;
 }
 // reloading, hitting and blowing up in this weapon's own way, where it has one
 const ofGun = (name, w) => {
@@ -705,7 +700,7 @@ function place(p, name) {
   return {
     gain: 1 / (1 + (d / half) ** 2),
     pan: clamp(side * .75 * Math.min(1, d / 4), -.75, .75),
-    cutoff: Math.max(400, 17000 * Math.exp(-d / (half * (ARMS[name] ? 1.5 : 2.2))) * behind),
+    cutoff: Math.max(400, 17000 * Math.exp(-d / (half * (SHOTS[name] ? 1.5 : 2.2))) * behind),
   };
 }
 const audio = {
@@ -713,15 +708,15 @@ const audio = {
   // o: {p: where, vol, pitch, skin: of the gun that fired, w: gun behind a hit or a reload, own: it came from me so no distance}
   play(name, o = {}) {
     if (!S[name] || !ready()) return;
-    const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, o.skin), gun = !!ARMS[name];
+    const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, o.skin), gun = !!SHOTS[name], hum = name.startsWith('ride_');
     let vol = clamp(o.vol ?? 1, 0, 1.5) * (LOUD[name] || 1), pan = clamp(o.pan || 0, -.8, .8), cutoff = 20000;
     if (o.p && !o.own) {
       const w = place(o.p, name);
       vol *= w.gain * .85; pan = w.pan; cutoff = w.cutoff;
     }
     if (!(vol > .025)) return;
-    const t = X.ctx.currentTime, turn = gun ? rr(.975, 1.025) : 1;     // no two shots alike
-    if (gun && o.own) {
+    const t = X.ctx.currentTime, turn = gun && !hum ? rr(.975, 1.025) : 1;     // no two shots alike
+    if (gun && o.own && !hum) {
       const g = X.side.gain;                          // the others step back while I fire
       g.cancelScheduledValues(t); g.setTargetAtTime(SIDE * .6, t, .01); g.setTargetAtTime(SIDE, t + .12, .15);
     }
@@ -782,7 +777,7 @@ audio.test = {
   arms: () => Object.keys(ARMS),
   // far: 0 is my own gun, above that one of somebody else with that many metres in between
   sound(name, vol = 1, skin = 0, far = 0) {
-    const gun = ARMS[name], half = REACH[name] || 13, v = vol * (LOUD[name] || 1) * (far ? .85 / (1 + (far / half) ** 2) : 1), cut = far ? Math.max(400, 17000 * Math.exp(-far / (half * 1.5))) : 20000;
+    const gun = SHOTS[name], half = REACH[name] || 13, v = vol * (LOUD[name] || 1) * (far ? .85 / (1 + (far / half) ** 2) : 1), cut = far ? Math.max(400, 17000 * Math.exp(-far / (half * 1.5))) : 20000;
     perform(S[name] ? dressed(S[name], name, skin) : UI[name], name + (far ? '' : '*'), name, v, 0, cut, 1, !S[name] ? X.ui : !gun ? X.sfx : !far ? X.own : cut < 9000 ? X.far : X.rest, !far);
   },
   cost: () => [X.sources, X.voices.length],

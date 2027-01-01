@@ -525,13 +525,24 @@ function shoot(p, b, dt, foe) {
 
 // ---------- driving ----------
 const wheel = { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false };
+// a boat: the map says where there is room for one. Join the round that is closest
+function laneFor(b, v) {
+  if (b.lane) return;
+  let best = 1e9;
+  for (const l of W.map?.lanes || []) l.forEach((q, i) => {
+    const r = l[(i + 1) % l.length], x = r[0] - q[0], z = r[1] - q[1], t = clamp(((v.p.x - q[0]) * x + (v.p.z - q[1]) * z) / (x * x + z * z), 0, 1), d = Math.hypot(q[0] + x * t - v.p.x, q[1] + z * t - v.p.z);
+    if (d < best) { best = d; b.lane = l; b.laneAt = (i + 1) % l.length; }
+  });
+}
 function drive(p, b, v, dt, foe) {
   b.rideT += dt;
   p.jet = p.firing = false;
+  if (v.kind != 'boat') b.lane = null;
   const seen = foe && visible(b, foe.id, .6), d = foe ? flat(v.p, foe.p) : 99;
   Object.assign(wheel, { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false });
   if (v.p.distanceTo(b.wall) > 2.5) { b.wall.copy(v.p); b.backT = 0; } else b.backT += dt;
-  if (b.rideT > 24 || v.hp < v.maxHp * .22 || b.backT > 3.6) {
+  const boat = v.kind == 'boat', done = boat ? b.rideT > 30 && G.vehicles.shore(v) : b.rideT > 24;
+  if (done || (v.hp < v.maxHp * .22 || b.backT > (boat ? 9 : 3.6)) && (!boat || G.vehicles.shore(v))) {
     b.rideT = b.backT = 0;
     b.rideOff = G.time + rr(15, 30);
     b.goal = '';
@@ -550,12 +561,22 @@ function drive(p, b, v, dt, foe) {
   p.yaw = turn(0, p.yaw + clamp(off, -rate, rate));
   p.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -rate, rate), -1.2, 1.2);
   wheel.fire = !!seen && Math.abs(off) < .2 && d < 45 && G.time > b.react && G.time % 2.4 < .5 + smart(b);
+  if (boat) laneFor(b, v);
   if (v.kind == 'chopper') {
     const up = (foe ? foe.p.y : 0) + 12 - v.p.y;
     wheel.up = clamp(up / 3, -1, 1);
     wheel.fwd = up < 5 ? clamp((d - 16) / 6, -1, 1) : 0;
     wheel.strafe = d < 24 ? b.side * .6 : 0;
     if (G.time > b.sideT) { b.sideT = G.time + rr(2, 4); b.side = -b.side; }
+  } else if (boat) {
+    if (!b.lane) return;
+    // along the round, slower where it bends
+    let to = b.lane[b.laneAt];
+    if (Math.hypot(to[0] - v.p.x, to[1] - v.p.z) < 3.2) to = b.lane[b.laneAt = (b.laneAt + 1) % b.lane.length];
+    const e = turn(v.yaw, Math.atan2(v.p.x - to[0], v.p.z - to[1])), far = Math.hypot(to[0] - v.p.x, to[1] - v.p.z), back = b.backT > 1 && b.backT % 2.4 < 1.5;
+    wheel.strafe = clamp(-e * 2.4, -1, 1) * (back ? -1 : 1);
+    wheel.fwd = back ? -1 : Math.abs(e) > .5 ? .25 : clamp(far / 14, .4, 1);
+    wheel.boost = !back && Math.abs(e) < .06 && far > 22;
   } else {
     if (G.time > b.goalT) { const q = foe || b.goalP; aimFor(p, b, 'hunt', (q.p || q).x, 0, (q.p || q).z, 2); }
     if (b.want) findPath(p, b);
@@ -700,7 +721,7 @@ export function update(g, dt) {
     if (b.cheer && G.time > b.cheer) cheer(p, b);
     const foe = G.players.get(b.target);
     if (v) { p.move = 'ride'; b.body.on = false; b.anchor.copy(p.p); b.anchorT = G.time; drive(p, b, v, dt, foe?.alive ? foe : null); continue; }
-    if (b.goal == 'car' && flat(b.goalP, p.p) < 3.6 && Math.abs(b.goalP.y - p.p.y) < 3) { b.goal = ''; b.rideT = b.backT = 0; G.vehicles?.enter?.(p); }
+    if (b.goal == 'car' && flat(b.goalP, p.p) < 4.3 && Math.abs(b.goalP.y - p.p.y) < 3) { b.goal = ''; b.rideT = b.backT = 0; G.vehicles?.enter?.(p); }
     steer(p, b, dt, foe?.alive ? foe : null);
     if (G.time < b.taunt) p.firing = false; else shoot(p, b, dt, foe?.alive ? foe : null);
     move(p, b.body, dt);

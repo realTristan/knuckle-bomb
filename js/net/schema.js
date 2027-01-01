@@ -2,7 +2,7 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=6;
+export const PROTOCOL=7;
 import{MAPS}from'../maps/list.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
 import{KINDS}from'../powers.js';

@@ -362,7 +362,7 @@ function onScreen(s) {
   cur = s; openedAt = performance.now();
   // a question does not follow you to another screen, the answer does
   if (blk) setBlk(blk.ask ? null : { ...blk, t: openedAt + 2000 });
-  for (const e of menu.children) e.hidden = e.dataset.s != s;
+  for (const e of menu.children) e.hidden = !s || e.dataset.s != s; // the map picker has no name and always closes
   hud.hidden = !!s || G.mode == 'menu';
   E.tab.hidden = true; E.tab._h = true;
   if (s != 'results') dropPodium();
@@ -1026,6 +1026,7 @@ const WASD = ['W', 'A', 'S', 'D'];
 const RIDE = {
   buggy: () => [[WASD, 'Drive'], [['Space'], 'Boost'], [['Shift'], 'Drift'], [trig(), 'Fire']],
   tank: () => [[WASD, 'Drive'], [trig(), 'Fire']],
+  boat: () => [[WASD, 'Steer'], [['Space'], 'Boost'], [['Shift'], 'Sharp turn'], [trig(), 'Fire']],
   chopper: () => [[WASD, 'Fly'], [['Space'], 'Up'], [['Shift'], 'Down'], [trig(), 'Fire'], [[onPad() ? 'V' : 'rmb'], 'Bomb']],
 };
 const trig = () => [onPad() ? 'J' : 'lmb'];

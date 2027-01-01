@@ -115,6 +115,33 @@ run({ url: '?skip=fx,audio,monkes', w: 300, h: 170 }, async (first, errors, { co
     await until('A wins', async () => (await see(A)).screen === 'results', 26000);
     ok('never coming back loses the duel', (await see(A)).why === 'left');
   };
+  // somebody loads the page again in the middle of it: same seat, same round, same health and the score stays
+  const reload = async (A, B, a, b) => {
+    const turn = async (p, q, me, he, n, t, kept) => {
+      await shoot(q, me); await until('hurt', async () => (await see(q)).hp[me] < 100 && (await see(p)).hp[me] === (await see(q)).hp[me]);
+      await wait(2600);
+      const was = await see(q), t0 = Date.now();
+      await p.reload(); await p.waitForFunction(() => window.G && G.ready, null, { timeout: 60000 });
+      await both(n, t);
+      const x = await see(p), y = await see(q), info = JSON.stringify([x, y, was].map(d => [d.me, d.host, d.hp, d.len, d.dmg, d.wins]));
+      ok('back in the same seat', x.me === me && x.code === y.code && x.host !== y.host, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+      ok('same round and score', x.n === n && [a, b].every(i => (x.wins[i] | 0) === (y.wins[i] | 0) && (x.wins[i] | 0) === (kept[i] | 0)), info);
+      ok('same health, clock and damage', x.hp[me] === was.hp[me] && y.hp[me] === was.hp[me] && x.hp[he] === was.hp[he] && Math.abs(x.len - y.len) < .1 && y.len <= was.t + .1 && x.dmg[he] === y.dmg[he], info);
+    };
+    await turn(A, B, a, b, 1, 2, {});                          // the host
+    await turn(A, B, a, b, 1, 3, {});                          // now the guest
+    // B wins the round, then loads the page as host: A must believe the score
+    const kill = async (p, to) => { for (let i = 0; i < 14; i++) { await shoot(p, to); await wait(350); if ((await see(p)).phase !== 'fight') break; } };
+    await kill(B, a); await both(2, 4).catch(() => {});
+    const y = await see(B); ok('a round counts after that', (await see(A)).wins[b] === 1 && y.wins[b] === 1, JSON.stringify(y.wins));
+    await turn(B, A, b, a, y.n, y.turn + 1, { [b]: 1 });
+    ok('both still trust each other', (await see(A)).screen === 'play' && (await see(B)).screen === 'play');
+    // the time runs out in a round that was broken by a reload
+    await until('round over by time', async () => (await see(A)).wins[a] + (await see(A)).wins[b] === 2 || (await see(A)).phase === 'end', 80000);
+    await wait(700); ok('a round that ends by time is believed too', (await see(B)).screen === 'play' && (await see(A)).screen === 'play' && await B.evaluate(() => G.online), JSON.stringify(await see(B)));
+    // a closed page does not come back
+    await B.close(); await until('A wins', async () => (await see(A)).screen === 'results', 26000); ok('closing the page loses', (await see(A)).why === 'left');
+  };
   const hidden = async () => {
     for (const p of [A, B]) await p.evaluate(() => { lag = 90; });
     const view = p => p.evaluate(() => { const D = G.rules.duel, l = [...G.players.values()].filter(q => !q.bot).sort((a, b) => a.id < b.id ? -1 : 1);
@@ -169,6 +196,7 @@ run({ url: '?skip=fx,audio,monkes', w: 300, h: 170 }, async (first, errors, { co
     await both(1, 1);
     const a = (await see(A)).me, b = (await see(B)).me;
 
+    if (process.argv.includes('reload')) { await reload(A, B, a, b); return console.log(steps + ' checks passed'); }
     if (process.argv.includes('silent')) { await silent(A, B, a, b); return console.log(steps + ' checks passed'); }
     await shoot(B, a);
     await until('A is hurt', async () => (await see(B)).hp[a] < 100);

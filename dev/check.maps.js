@@ -26,6 +26,10 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  }
  for(const k of['buggy','buggy2','tank','chopper'])if(P[k]){const p=P[k],y=W.ground(p.x,p.z,p.y+.9);ok(k+' stands',Math.abs(y-p.y)<.3&&!W.hazard(p.x,y,p.z),y);
   const r=k=='tank'?2.4:1.9;for(const[x,z]of[[r,r],[-r,r],[r,-r],[-r,-r]])ok(k+' has room',!W.solid(p.x+x,p.y+.6,p.z+z)&&!W.solid(p.x+x,p.y+1.6,p.z+z)&&W.ground(p.x+x,p.z+z,p.y+.9)>p.y-.6,`${x} ${z}`)}
+ for(const k in P)if(k.startsWith('boat')){const p=P[k];let free=true;for(let x=-2;x<=2;x+=.5)for(let z=-2;z<=2;z+=.5)if(W.ground(p.x+x,p.z+z,3)>.1)free=false;ok(k+' floats with room',free&&!!W.hazard(p.x,0,p.z));
+  let dry=0;for(let a=0;a<6.28;a+=.2)for(const r of[2,3,4])if(W.ground(p.x+Math.cos(a)*r,p.z+Math.sin(a)*r,1.5)>=1)dry=1;ok(k+' can be reached from a dock',dry)}
+ // the whole round is open water, as wide as a boat
+ for(const[i,l]of(m.lanes||[]).entries())l.forEach((a,j)=>{const b=l[(j+1)%l.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let q=0;q<n;q++){const x=a[0]+(b[0]-a[0])*q/n,z=a[1]+(b[1]-a[1])*q/n;let free=true;for(let u=0;u<6.28;u+=.4)if(W.ground(x+Math.cos(u)*1.3,z+Math.sin(u)*1.3,3)>.1)free=false;if(!free){ok('lane '+i+' is free',false,`from ${a} to ${b} at ${x.toFixed(1)},${z.toFixed(1)}`);break}}});
  if(mode=='duel'){
   const[p,q]=P.duel,eye=V(p.x,p.y+2.3,p.z),d=V(q.x,q.y+2.3,q.z).sub(eye),l=d.length(),h=W.ray(eye,d.normalize(),l);ok('nobody sees the other at the start',h&&h.t<l-1);
   ok('both sides are the same place turned round',Math.abs(p.x+q.x)<.01&&Math.abs(p.z+q.z)<.01);

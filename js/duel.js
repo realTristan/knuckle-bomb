@@ -270,7 +270,7 @@ export function restore(s) {
     read(D.keep.dmg, mine ? D.dmg : s.keep.dmg, 200);
     for (const id of D.ids) D.keep.hp[id] = clamp(num(s.keep.hp?.[id], 100), 1, 100);
     // a host cannot make me weaker than I was
-    const was = D.cut?.hp ?? G.self()?.hp;
+    const was = D.cut?.hp ?? G.net?.had ?? G.self()?.hp;
     if (G.me in D.keep.hp) D.keep.hp[G.me] = clamp(Math.max(D.keep.hp[G.me], num(was)), 1, 100);
   }
   D.at = clamp(num(s.at), G.time - ROUND - 5, G.time + COUNT + 1);

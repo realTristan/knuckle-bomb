@@ -16,7 +16,7 @@ const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sni
  boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
  boombox:[3.6,90,180,25],disco:[1.9,100,300],piano:[.2,300,600],blackhole:[.2,250,500],nuke:[.2,400,800]};
 // harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
-const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240]},BODY={slam:[45,80,14]};
+const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240],boat:[140,240]},BODY={slam:[45,80,14]};
 // explosions: how wide, how many a second and at once, and the gun they come from
 const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[3.5,.2,3],blackhole:[5.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
 // the packs say what one shot can do, the rest follows from how fast they fire

@@ -41,7 +41,9 @@ function openRelay(kind,{code='',not='',game='match',key=''},on){return new Prom
     check(){const t=performance.now();if(t-me.heard<1200)return;
      if(!me.asked)me.asked=t;else if(t-me.asked>2800){ws.close();return over({code:0})}
      ping()},
-    close(){shut=true;clearInterval(beat);ws.close(1000)}};
+    close(){shut=true;clearInterval(beat);ws.close(1000)},
+    // the page goes away but may come right back: to the relay this is a broken line, so a duellist keeps the seat
+    snap(){shut=true;ws.close(4999)}};
    beat=setInterval(ping,20000);ping();done(me);return}
   if(!me)return;
   if(k==='q'){if(ws.readyState===1)ws.send('!q'+s.slice(0,10));return}   // yes, I read all that

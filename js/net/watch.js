@@ -2,7 +2,7 @@
 // and everybody looks for a host whose scores or clock do not fit what they saw happen.
 import{G}from'../core.js';
 import{Bucket}from'./guard.js';
-const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper'];
+const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat'];
 const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
 const SMALL=['assist','crate','power','smash'];
 

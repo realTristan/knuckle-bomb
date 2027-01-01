@@ -1,4 +1,4 @@
-// Buggy, tank and helicopter.
+// Buggy, tank, helicopter and boat.
 // The client that owns the driver moves the vehicle, the host moves empty ones. The host alone decides who gets in,
 // when one blows up and when it comes back.
 // 'veh' event, k: ask exit own s(tate) hurt hp die smash gun, or a kind name (this vehicle now stands here, brand new).
@@ -15,6 +15,9 @@ export const KINDS = {
     top: 10, boost: 10, back: 7, acc: 16, turn: 1.7, grip: 12, drift: 12 },
   chopper: { hp: 300, size: 1.2, r: 2.3, h: 3.6, len: 0, rad: 1.9, seat: [0, .5, .3], cam: [13, 5], armor: .15, hide: true,
     top: 21, rise: 11, acc: 2.6, ceil: 46 },
+  // it knows only the water: m.sea of the map, and every block that stands in it is a wall
+  boat: { hp: 280, size: 1, r: 2, h: 3.3, len: 1.45, rad: 1.15, seat: [0, .42, -.75], cam: [9.5, 4.8], armor: .4,
+    top: 21, boost: 33, back: 8, acc: 20, turn: 2.3, grip: 2.6, drift: .9 },
 };
 // used when the map names no spots
 const SPOTS = { buggy: V(-12, 0, 26), tank: V(13, 0, 4), chopper: V(27, 0, 27) };
@@ -34,6 +37,8 @@ const ease = (x, to, k, dt) => x + (to - x) * (1 - Math.exp(-k * dt));
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const ahead = (yaw, out) => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
 const play = (n, p, vol = 1, pitch = 1) => G.audio?.play?.(n, { p, vol, pitch });
+// guns and engines: loud and close for whoever drives
+const sound = (n, v, by, vol = 1, pitch = 1) => G.audio?.play?.(n, { p: v.p, vol, pitch, own: by == G.me });
 const simulates = v => (v.driver ? G.mine(P(v.driver)) : G.isHost);
 const of = id => { for (const v of list) if (v.driver === id && id != null) return v; return null; };
 const say = (k, v, d = {}) => G.send('veh', { i: v.i, k, ...d });
@@ -42,7 +47,7 @@ export function init(g) {
   G = g;
   G.vehicles = {
     list, KINDS, of, hurt, drive, simulates, snapshot, restore,
-    enter: p => ask(p), exit: p => leave(p),
+    enter: p => ask(p), exit: p => leave(p), shore: v => !!shore(v),
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
     // host: put a new one somewhere. Gives back its index
     spawn(kind, p, yaw = 0) {
@@ -84,6 +89,14 @@ function build(kind) {
     part('tankB', body);
     m.turret = part('tankT', body, [0, 1.7, -.2]);
     m.turret.rotation.order = 'YXZ';
+  } else if (kind == 'boat') {
+    part('boatB', body);
+    m.motor = part('boatM', body, [0, .75, -2.45]);
+    m.gun = A.gun('minigun');
+    m.gun.position.set(0, 1.42, 1.5);
+    m.gun.rotation.order = 'YXZ';
+    m.gun.scale.setScalar(.72);
+    body.add(m.gun);
   } else {
     part('chopB', body);
     m.rotor = part('chopR', body, [0, 3.3, -.1]);
@@ -105,6 +118,7 @@ function place(i, kind, p, yaw) {
   fresh(v);
   return v;
 }
+const faced = v => v.kind == 'buggy' || v.kind == 'boat';   // the rider looks where it goes
 function fresh(v) {
   v.p.copy(v.home);
   v.v.set(0, 0, 0);
@@ -112,7 +126,7 @@ function fresh(v) {
   Object.assign(v, {
     yaw: v.homeYaw, hp: v.maxHp, driver: null, dead: false, backAt: 0, by: null, lastBy: null, lastByT: -99,
     steer: 0, pitch: 0, roll: 0, ground: true, climb: 0, fuel: 1, boosting: false, aimYaw: v.homeYaw, aimPitch: 0,
-    seatYaw: v.kind == 'buggy' ? v.homeYaw : undefined, hideRider: !!v.K.hide,
+    seatYaw: faced(v) ? v.homeYaw : undefined, hideRider: !!v.K.hide,
     bounce: 0, bounceV: 0, lean: 0, leanV: 0, tilt: 0, kick: 0, spin: 0, roll0: 0, flash: 0, gunT: 0, bombT: 0, sndT: 0, smokeT: 0,
     smashT: 0, sendT: 0, restT: 0, hpT: 0, stuckT: 0, stuck: 0, stuckP: v.p.clone(), padT: 0, netT: -9, netAt: -9, emptyT: now, yawV: 0, toYawV: 0,
     touchF: 0, touchB: 0, nf: V(), nb: V(), dry: false, bumpT: 0, edgeSide: 0, wallTurn: 0, brakeT: 0, brake: 0, free: 0, freeTurn: 0, freeDir: 1, tries: 0,
@@ -140,7 +154,7 @@ export function reset(g, md) {
   if (!named.length && !G.world?.map) named = Object.entries(SPOTS);
   named.forEach(([n, at], i) => {
     const p = at.clone();
-    p.y = W.ground(p.x, p.z, p.y + 1);
+    p.y = n.startsWith('boat') ? afloat() : W.ground(p.x, p.z, p.y + 1);
     place(i, n.replace(/\d+$/, ''), p, at.yaw || 0);
   });
 }
@@ -168,6 +182,7 @@ function leave(p) {
 // beside the door, else behind, else on the roof
 function freeSpot(v, p) {
   const s = p.scale || 1, d = v.r + .9 * s;
+  if (v.kind == 'boat') return shore(v, p) || V(v.p.x, v.p.y + v.K.h + .2, v.p.z);
   for (const a of [PI / 2, -PI / 2, PI, 0]) {
     ahead(v.yaw + a, a1);
     const x = clamp(v.p.x + a1.x * d, -edgeX(), edgeX()), z = clamp(v.p.z + a1.z * d, -edgeZ(), edgeZ());
@@ -177,6 +192,18 @@ function freeSpot(v, p) {
     if (W.free ? W.free(a2, .62 * s, 2.9 * s) : ![.3, 1.4, 2.6].some(h => W.solid(x, y + h * s, z))) return a2.clone();
   }
   return V(v.p.x, v.p.y + v.K.h + .2, v.p.z);
+}
+// out of a boat: the nearest dry place, if there is one
+function shore(v, p) {
+  const s = p?.scale || 1;
+  for (let d = 1.8; d < 6.5; d += .6) for (let i = 0; i < 16; i++) {
+    const x = v.p.x + Math.cos(i * TAU / 16) * d, z = v.p.z + Math.sin(i * TAU / 16) * d;
+    if (Math.abs(x) > edgeX() || Math.abs(z) > edgeZ()) continue;
+    const y = W.ground(x, z, v.p.y + 2.4);
+    if (W.hazard?.(x, y, z) || !W.free?.(a2.set(x, y + .05, z), .62 * s, 2.9 * s)) continue;
+    return a2.clone();
+  }
+  return null;
 }
 function seat(v, id) {
   const old = of(id);
@@ -193,7 +220,7 @@ function seat(v, id) {
   p.yaw = v.yaw;
   p.pitch = v.kind == 'chopper' ? -.12 : -.16;
   cam.on = false;
-  play(v.kind == 'buggy' ? 'honk' : 'engine', v.p, .8);
+  if (v.kind != 'chopper') play('honk', v.p, .8, { tank: .5, boat: .7 }[v.kind]);
   G.input?.rumble?.(.3, 80);
 }
 function unseat(id) {
@@ -246,7 +273,7 @@ function wreck(v, d) {
     G.fx?.cube?.({ p: p.clone(), v: V(rr(-11, 11), rr(6, 17), rr(-11, 11)), s: rr(.2, .6), c: [COLOUR[v.kind], '#231a3a', '#9aa2b8'][i % 3], life: rr(1, 2) });
   }
 }
-const COLOUR = { buggy: '#ff8a1e', tank: '#ee2f78', chopper: '#23a99b' };
+const COLOUR = { boat: '#ff5a3c', buggy: '#ff8a1e', tank: '#ee2f78', chopper: '#23a99b' };
 function popOut(p, at, v, yaw) {
   if (p.id == G.me && G.player?.teleport) {
     G.player.teleport(at, p.yaw ?? yaw);
@@ -420,7 +447,7 @@ function step(v, dt) {
   if (v.driver && !p?.alive) { unseat(v.driver); return; }
   const o = control(p), local = simulates(v);
   // wheels do not like water or lava
-  if (local && v.kind != 'chopper' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
+  if (local && v.kind != 'chopper' && v.kind != 'boat' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
   v.aimYaw += turnTo(v.aimYaw, p ? p.yaw : v.yaw) * (1 - Math.exp(-(v.kind == 'tank' ? 9 : 16) * dt));
   v.aimPitch = ease(v.aimPitch, p ? p.pitch : 0, 14, dt);
   if (local) {
@@ -428,6 +455,7 @@ function step(v, dt) {
     // one frame is cut into small equal steps, so a slow computer drives the same road
     const n = Math.max(1, Math.ceil(dt * 60 - .01)), h = dt / n;
     for (let i = 0; i < n; i++) {
+      if (v.kind == 'boat') { sail(v, p, o, h); continue; }
       if (v.kind == 'chopper') fly(v, p, o, h); else roll(v, p, o, h);
       guard(v, h);
     }
@@ -436,7 +464,8 @@ function step(v, dt) {
   } else follow(v, dt);
   v.turnV = ease(v.turnV, turnTo(v.lastYaw, v.yaw) / dt, 12, dt);
   v.lastYaw = v.yaw;
-  if (!local || v.kind != 'buggy') v.steer = clamp(v.turnV / -2, -1, 1);
+  if (v.kind == 'boat') rock(v, dt);
+  if (!local || !faced(v)) v.steer = clamp(v.turnV / -2, -1, 1);
   if (G.isHost && v.hp < v.maxHp && (v.hpT -= dt) < 0) { v.hpT = 1.5; if (G.online) say('hp', v, { hp: Math.ceil(v.hp) }); }
   noise(v, p, dt);
 }
@@ -456,7 +485,8 @@ function follow(v, dt) {
     v.yawV += turnTo(v.yaw, v.toYaw + v.toYawV * (age - (n - 1) * h)) * 64 * h + (v.toYawV - v.yawV) * (1 - Math.exp(-16 * h));
     v.yaw += v.yawV * h;
   }
-  if (v.kind != 'chopper') {
+  if (v.kind == 'boat') v.ground = true;
+  else if (v.kind != 'chopper') {
     const y = floorUnder(v);
     v.ground = v.p.y < y + .3;
     slope(v, v.ground, dt);
@@ -691,6 +721,87 @@ function walls(v, run, gas, dt) {
 }
 const edgeX = () => (W.map?.bx ?? 36) - 1, edgeZ = () => (W.map?.bz ?? 36) - 1;
 
+// ---------- boat ----------
+const afloat = () => (W.map?.sea || .3) - .1;
+const nudge = V();
+// one end of the boat against everything that stands in the water. Gives how hard it ran into it
+function hull(v, end, dt) {
+  const r = v.K.rad, M = W.map, x = v.p.x + fwd.x * v.K.len * end, z = v.p.z + fwd.z * v.K.len * end;
+  nudge.set(0, 0, 0);
+  const push = (cx, cz, more) => {
+    const dx = x + nudge.x - cx, dz = z + nudge.z - cz, l = Math.hypot(dx, dz), deep = r + more - l;
+    if (deep <= 0) return;
+    if (l < 1e-4) { nudge.x -= fwd.x * end * deep; nudge.z -= fwd.z * end * deep; } else { nudge.x += dx / l * deep; nudge.z += dz / l * deep; }
+  };
+  for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let k = Math.floor(z - r); k <= Math.floor(z + r); k++) {
+    if (M && (Math.abs(i + .5) > M.bx || Math.abs(k + .5) > M.bz)) continue;
+    if (W.solid(i + .5, .5, k + .5) || W.solid(i + .5, 1.5, k + .5) || W.solid(i + .5, 2.5, k + .5)) push(clamp(x + nudge.x, i, i + 1), clamp(z + nudge.z, k, k + 1), 0);
+  }
+  for (const q of M?.posts || []) if (q.h > v.p.y) push(q.x, q.z, q.r);
+  const l = nudge.length();
+  if (l < 1e-4) return 0;
+  v.p.x += nudge.x; v.p.z += nudge.z;
+  // pushed at one end it swings round
+  v.yaw -= clamp((nudge.x * side.x + nudge.z * side.z) * end * .45, -2.5 * dt, 2.5 * dt);
+  nudge.divideScalar(l);
+  const into = -(v.v.x * nudge.x + v.v.z * nudge.z);
+  stop(v, nudge, into > 7 ? 1.35 : 1);
+  return Math.max(0, into);
+}
+function sail(v, p, o, dt) {
+  const K = v.K;
+  if (!isFinite(v.p.x + v.p.z + v.v.x + v.v.z + v.yaw)) { v.p.copy(v.home); v.v.set(0, 0, 0); v.yaw = v.homeYaw; }
+  ahead(v.yaw, fwd);
+  side.set(-fwd.z, 0, fwd.x);
+  let run = v.v.x * fwd.x + v.v.z * fwd.z, slip = v.v.x * side.x + v.v.z * side.z;
+  const boost = o.boost && !v.dry && (o.fwd > 0 || run > 6);
+  v.boosting = !!boost;
+  v.fuel = clamp(v.fuel + (boost ? -dt / 2.2 : dt / 3.5), 0, 1);
+  if (!v.fuel) v.dry = true; else if (!o.boost || v.fuel > .3) v.dry = false;
+  const gas = boost ? 1 : o.fwd;
+  if (gas > 0) { const top = boost ? K.boost : K.top * gas; if (run < top) run = Math.min(top, run + K.acc * (boost ? 1.8 : 1) * dt); else run = ease(run, top, 1.2, dt); }
+  else if (gas < 0) run = Math.max(-K.back, run + gas * K.acc * (run > 0 ? 1.5 : .7) * dt);
+  else run = ease(run, 0, p ? .7 : 1.6, dt);
+  v.steer = ease(v.steer, o.strafe, 7, dt);
+  const sharp = o.drift && run > 6, turn = v.steer * K.turn * clamp(Math.abs(run) / 7, gas ? .35 : 0, 1) * (sharp ? 1.45 : 1) * (run < -.5 ? -1 : 1);
+  slip *= Math.exp(-(sharp ? K.drift : K.grip) * dt);
+  v.v.set(fwd.x * run + side.x * slip, 0, fwd.z * run + side.z * slip);
+  edge(v, dt);
+  v.yaw += clamp(turnIn(v, Math.sign(gas), o.strafe, dt) - turn * dt, -4 * dt, 4 * dt);
+  v.p.x = clamp(v.p.x + v.v.x * dt, -edgeX(), edgeX());
+  v.p.z = clamp(v.p.z + v.v.z * dt, -edgeZ(), edgeZ());
+  v.p.y = ease(v.p.y, afloat(), 10, dt);
+  v.ground = true;
+  ahead(v.yaw, fwd);
+  side.set(-fwd.z, 0, fwd.x);
+  const hit = Math.max(hull(v, 1, dt), hull(v, -1, dt));
+  if (hit > 6 && v.bumpT < now) {
+    v.bumpT = now + .25;
+    play('hit', v.p, clamp(hit / 18, .4, 1), .5);
+    v.leanV += rr(-3, 3); v.bounceV += 1.5;
+    if (v.driver == G.me) { G.fx?.shake?.(clamp(hit * .012, 0, .3)); G.input?.rumble?.(.5, 100); }
+  }
+}
+// nose up when it is fast, a hop now and then, spray and a white trail. The same for everybody
+function rock(v, dt) {
+  const sp = Math.hypot(v.v.x, v.v.z);
+  ahead(v.yaw, fwd);
+  const run = v.v.x * fwd.x + v.v.z * fwd.z;
+  v.pitch = ease(v.pitch, clamp(run * .0075, -.05, .24) + Math.sin(now * 1.5 + v.i) * .025, 4, dt);
+  v.bounce += Math.sin(now * 1.9 + v.i * 2) * .035 * dt * 9;
+  if (sp > 13 && (v.hopT = (v.hopT || 0) - dt) < 0) { v.hopT = rr(.35, .8); v.bounceV += sp * .07; }
+  if (sp < 4 || (v.smokeT -= dt) > 0 || G.cam.position.distanceToSquared(v.p) > 3600) return;
+  v.smokeT = .045;
+  const y = afloat() + .2, k = clamp(sp / 24, .3, 1.3);
+  side.set(-fwd.z, 0, fwd.x);
+  for (let s = -1; s < 2; s += 2) {
+    at(v, 1.2 - rr(0, 1.4), s * 1.1, a1);
+    G.fx?.puff?.({ p: V(a1.x, y, a1.z), v: V(v.v.x * .35 + side.x * s * rr(2, 5) * k, rr(1.5, 3.6) * k, v.v.z * .35 + side.z * s * rr(2, 5) * k), drag: 2, s: rr(.16, .34) * k, grow: .1, c: '#ffffff', c2: '#a9e6ff', op: .8, life: rr(.25, .5) });
+  }
+  at(v, -2.6, rr(-.5, .5), a1);
+  G.fx?.puff?.({ p: V(a1.x, y, a1.z), v: V(v.v.x * .1, rr(.8, 2.4) * k, v.v.z * .1), drag: 3, s: rr(.35, .6) * k, grow: .5, c: '#ffffff', c2: '#a9e6ff', op: .75, life: rr(.5, .9) });
+}
+
 // ---------- helicopter ----------
 function fly(v, p, o, dt) {
   const K = v.K;
@@ -826,7 +937,7 @@ function squash(v, p) {
 }
 
 // ---------- guns ----------
-const MG = { buggy: [.1, 7], chopper: [.085, 7] }, muzzle = V(), aim = V(), target = V();
+const MG = { buggy: [.1, 7], chopper: [.085, 7], boat: [.13, 10] }, muzzle = V(), aim = V(), target = V();
 // where the driver is looking, from the camera for me and from the eyes for others
 function look(v, p) {
   const c = Math.cos(p.pitch);
@@ -871,7 +982,7 @@ function muzzleAt(v, n) {
     v.m.turret.updateWorldMatrix(true, false);
     return muzzle.set(0, .32, 4.1).applyMatrix4(v.m.turret.matrixWorld);
   }
-  if (v.kind == 'buggy') {
+  if (v.m.gun) {
     v.m.gun.updateWorldMatrix(true, false);
     return muzzle.set(0, .12, 2.7).applyMatrix4(v.m.gun.matrixWorld);
   }
@@ -919,7 +1030,7 @@ function bullet(v, p, dmg, real = true) {
   const w = W.ray(muzzle, a2, 130), h = body(muzzle, a2, w ? w.t : 130, p, v), end = muzzle.clone().addScaledVector(a2, h ? h.t : w ? w.t : 130);
   G.fx?.tracer?.(muzzle.clone(), end, '#ffe45c', .06);
   G.fx?.muzzle?.(muzzle.clone(), a2.clone(), 1);
-  play('minigun', v.p, .8, .9);
+  sound('gun_' + v.kind, v, p.id);
   if (h?.pl) { if (real) G.rules?.hit?.(h.pl, dmg * (h.head ? 1.5 : 1), { by: p.id, w: v.kind, head: h.head, dir: a2.clone(), knock: 1 }); }
   else if (h?.veh) { if (real) hurt(h.veh, dmg * 1.3, { by: p.id, w: v.kind }); }
   else if (w) W.chip?.(w, dmg * 1.5, real);
@@ -942,11 +1053,11 @@ function shoot(v, p, d, by) {
   if (tank) {
     v.kick = 1;
     v.leanV += 1.5;
-    play('cannon', p, 1);
+    sound('gun_tank', v, by);
     G.fx?.muzzle?.(p.clone(), d.clone().normalize(), 3);
     for (let i = 0; i < 6; i++) G.fx?.puff?.({ p: p.clone(), v: d.clone().multiplyScalar(rr(.03, .16)).add(a3.set(rr(-3, 3), rr(-2, 3), rr(-3, 3))), s: rr(.4, .8), heat: i < 3 ? 1.5 : 0, life: rr(.25, .5), drag: 5, c: '#fff6e8', c2: '#9a8f86' });
     if (by == G.me) { G.fx?.shake?.(.35); G.input?.rumble?.(.9, 140); }
-  } else play('whistle', p, .6);
+  } else sound('gun_rocket', v, by);
 }
 function flyShells(dt) {
   for (const s of shells) {
@@ -1011,7 +1122,7 @@ function pose(v, dt) {
     if (v.ground && sp < 1) pitch = rollA = 0;
   } else {
     pitch = v.pitch + push;
-    rollA = clamp(v.turnV * run * (v.kind == 'tank' ? .002 : .0045), -.2, .2);
+    rollA = v.kind == 'boat' ? clamp(-v.turnV * run * .007, -.36, .36) + Math.sin(now * 1.1 + v.i) * .03 : clamp(v.turnV * run * (v.kind == 'tank' ? .002 : .0045), -.2, .2); // a boat leans into the bend
   }
   v.tilt = ease(v.tilt, pitch, chop ? 5 : 16, dt);
   v.roll = ease(v.roll, rollA, chop ? 5 : 9, dt);
@@ -1022,7 +1133,7 @@ function pose(v, dt) {
   m.body.rotation.set(-v.tilt - (v.kind == 'tank' ? v.kick * .09 : 0), 0, v.roll + v.lean * .25);
   m.body.position.y = v.bounce + (chop && !v.ground ? Math.sin(now * 2.3) * .08 : 0);
   m.body.scale.set(K.size * (1 - v.bounce * .25), K.size * (1 + v.bounce * .4), K.size * (1 - v.bounce * .25));
-  if (v.driver) v.seatYaw = v.kind == 'buggy' ? v.yaw : undefined;
+  if (v.driver) v.seatYaw = faced(v) ? v.yaw : undefined;
 
   v.flash = Math.max(0, v.flash - dt * 8);
   const low = v.hp < v.maxHp * .25 ? .18 + .18 * Math.sin(now * 14) : 0;
@@ -1036,6 +1147,9 @@ function pose(v, dt) {
       w.hub.rotation.y = w.front ? -v.steer * .45 : 0;
       w.hub.position.y = w.y - v.bounce * .7;
     }
+  }
+  if (m.motor) m.motor.rotation.y = v.steer * .5;
+  if (m.gun) {
     m.gun.rotation.set(-v.aimPitch - v.tilt, turnTo(v.yaw, v.aimYaw), 0);
     const firing = !!P(v.driver)?.firing;
     v.roll0 = ease(v.roll0, firing ? 30 : 0, 6, dt);
@@ -1078,10 +1192,10 @@ function ride(v) {
 function noise(v, p, dt) {
   if (!p || (v.sndT -= dt) > 0) { remoteFire(v, p, dt); return; }
   const sp = v.v.length(), d = G.cam.position.distanceTo(v.p);
-  v.sndT = .115;
-  if (d < 40) {
-    const pitch = v.kind == 'chopper' ? 1.5 + v.v.y * .02 : v.kind == 'tank' ? .55 + sp * .03 : .8 + sp * .04;
-    play('engine', v.p, (v.kind == 'tank' ? .7 : .5) * (v.driver == G.me ? .7 : 1), pitch + (v.boosting ? .4 : 0));
+  v.sndT = Math.max(v.sndT + .1, .05);
+  if (d < 55) {
+    const pitch = v.kind == 'chopper' ? 1 + v.v.y * .012 + sp * .004 : v.kind == 'tank' ? .8 + sp * .05 : .75 + sp * .032;
+    sound('ride_' + v.kind, v, v.driver, v.driver == G.me ? .34 : 1.3, pitch + (v.boosting ? .3 : 0));
   }
   remoteFire(v, p, dt);
 }
@@ -1105,7 +1219,7 @@ function chase(v, p, raw) {
   // the view swings back behind the buggy when the mouse rests
   const moved = Math.abs(I?.lookX || 0) + Math.abs(I?.lookY || 0) > .0005;
   cam.quiet = moved || I?.fire ? 0 : cam.quiet + raw;
-  if (v.kind == 'buggy' && cam.quiet > .6 && sp > 4) {
+  if (faced(v) && cam.quiet > .6 && sp > 4) {
     const run = v.v.x * -Math.sin(v.yaw) + v.v.z * -Math.cos(v.yaw);
     if (run > 2) {
       p.yaw += turnTo(p.yaw, v.yaw) * (1 - Math.exp(-3.2 * raw));
