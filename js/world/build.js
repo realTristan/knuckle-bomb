@@ -165,6 +165,15 @@ export function palm(b, map, x, z, h, lean = 0) {
   map.posts.push({ x: x + tx * .3, z: z + tz * .3, r: .3, h });
 }
 
+// a fir with snow on it
+export function pine(b, map, x, z, h, c = '#1f7a5c') {
+  b.cyl('#7a4a30', .3, .42, h * .3, x, h * .15, z, .05, 8);
+  for (let i = 0; i < 3; i++) {
+    const r = h * (.27 - i * .06), y = h * (.36 + i * .22), t = h * .34;
+    b.cyl(c, r * .25, r, t, x, y, z, .08, 9); b.cyl('#ffffff', .02, r * .62, t * .62, x, y + t * .25, z, .03, 9);
+  }
+  map.posts.push({ x, z, r: .42, h: h * .9 });
+}
 export function umbrella(b, map, x, z, c) {
   b.cyl(CREAM, .07, .07, 3.6, x, 1.8, z, .03, 8);
   for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(2, .8, 2, 1, true, i / 8 * 6.283, .7854), i % 2 ? c : CREAM, b.at(x, 3.7, z));
@@ -190,8 +199,8 @@ export function rim(hx, hz, R, seg = 8) {
   return o;
 }
 // flat land, then a beach that runs into the sea
-export function land(b, hx, hz) {
-  const R = 12, rings = [[0, 0, '#f2dcc0'], [3, -.55, '#f7e3c4'], [4.6, -1, '#e3bd92'], [9, -2.4, '#d9ae82']];
+export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82']) {
+  const R = 12, rings = [[0, 0], [3, -.55], [4.6, -1], [9, -2.4]].map((r, i) => [...r, c4[i]]);
   const pts = rings.map(r => rim(hx + r[0], hz + r[0], R + r[0])), n = pts[0].length, c = new THREE.Color();
   const tri = (a, e, f, color) => {
     const s = b.p.length / 3, u = V().subVectors(e, a), w = V().subVectors(f, a).cross(u).negate().normalize(); c.set(color);

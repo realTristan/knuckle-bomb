@@ -46,7 +46,7 @@ export function move(p, c, dt) {
 }
 function step(p, c, dt) {
   const W = G.world, v = p.v, s = p.scale || 1, grav = T.gravity * (G.grav ?? 1);
-  const stunned = p.stun > 0, bubble = has(p, 'bubble'), ice = has(p, 'ice') || !!W.slippery;
+  const stunned = p.stun > 0, bubble = has(p, 'bubble'), ice = has(p, 'ice') || !!W.slick?.(p.p);
   const ctl = stunned || bubble ? 0 : has(p, 'dance') ? .35 : 1;
   if (stunned) p.stun -= dt;
   c.slideCd -= dt;

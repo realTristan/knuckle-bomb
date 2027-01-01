@@ -850,6 +850,8 @@ const world = {
   },
   // is there room for a body at this place
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
+  // ice under this place: the chaos event, or the map's own
+  slick: p => icy || !!M?.slick?.(p.x, p.y, p.z),
   slippery: false, floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
