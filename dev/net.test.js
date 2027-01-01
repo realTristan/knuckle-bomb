@@ -16,6 +16,7 @@ async function stubs(p){if(!real)await p.evaluate(()=>{
  return import('/js/core.js').then(m=>{window.mk=m.makePlayer})})}
 
 run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
+ await context.addInitScript('window.PROTOCOL='+/PROTOCOL=(\d+)/.exec(require('fs').readFileSync(__dirname+'/../js/net/schema.js','utf8'))[1]);
  const tab=async n=>{
   const p=await context.newPage();
   p.on('pageerror',e=>er.push(n+' page: '+e.message));
