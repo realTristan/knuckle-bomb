@@ -103,15 +103,15 @@ export default {
       },
     },
     look: {
-      s: .38, p: [.3, -.44, -.62], m: [.55, 1.1], fl: 0, load: 'dip',
-      pose(v) { const c = ease(v.charge), f = bump(v.act, 0, .2); v.rh.z += .27 * c; v.rh.y -= .05 * c; v.rh.x += .03 * c; v.o.z -= .07 * c - .1 * f; v.o.rx -= .06 * c - .25 * f; if (v.charge >= 1) { v.o.x += sin(v.t * 71) * .004; v.o.y += sin(v.t * 57) * .003; } v.rh.z -= .16 * f; },
+      s: .36, p: [.32, -.4, -.72], m: [.55, 1.1], fl: 0, load: 'dip',
+      pose(v) { const c = ease(v.charge), f = bump(v.act, 0, .2); v.rh.z += .135 * c; v.o.z -= .07 * c - .1 * f; v.o.rx -= .06 * c - .25 * f; if (v.charge >= 1) { v.o.x += sin(v.t * 71) * .004; v.o.y += sin(v.t * 57) * .003; } v.rh.z -= .16 * f; },
       draw(v, d) { v.o.y -= d * .6; v.o.rx += d * .6; v.o.rz += d * 1.4; },
       // ping, ping, ping
       inspect(v, q, e) { v.o.x -= .12 * e; v.o.y += .16 * e; v.o.ry += (.7 + .25 * sin(q * 11)) * e; v.rh.y -= .5 * e; v.o.rx += .1 * sin(q * 60) * exp(-(q * 4 % 1) * 5) * e; },
     },
     hold: { p: [-.2, 1.08, .42], s: .74, k: .9 },
     move(b, m) {
-      const c = m.charge, wob = m.act < .6 ? sin(m.act * 46) * exp(-m.act * 9) : 0, s = 1 + .85 * ease(c) - .45 * wob - .12 * bump(m.act, 0, .1);
+      const c = m.charge, wob = m.act < .6 ? sin(m.act * 46) * exp(-m.act * 9) : 0, s = 1 + .5 * ease(c) - .45 * wob - .12 * bump(m.act, 0, .1);
       along(b.pants, 'z', s, .9);
       grow(b.sock, c ? 1 : ramp(m.act, .1, .26), 0, .6, .34); b.sock.position.z -= .56 * (s - 1); b.sock.rotation.y = 0;
     },
@@ -338,7 +338,7 @@ export default {
     move(b, m) {
       const q = turning(b, m, m.fire && m.k < 0 ? 15 : m.inspect ? 3 : 0, 5);
       hinge(b.roll, 'x', -q, 0, -.02, 0);
-      const f = min(1, (b.v || 0) / 9); hinge(b.sheet, 'x', f * (.35 + .3 * sin(m.t * 23)) + .05 * sin(m.t * 2), 0, -.1, .125); b.sheet.scale.y = 1 + .7 * f;  b.sheet.position.y += .07 * f;
+      const f = min(1, (b.v || 0) / 9); hinge(b.sheet, 'x', f * (.35 + .3 * sin(m.t * 23)) + .05 * sin(m.t * 2), 0, -.1, .125); b.sheet.scale.y = 1 + .7 * f; b.sheet.position.y += .07 * f;
       hinge(b.chain, 'x', .12 * sin(m.t * 3) + f * .2 * sin(m.t * 19), .31, .62, -.3); b.chain.position.y -= m.k >= 0 ? .2 * bump(m.k, .15, .4) : 0;
     },
     sound({ tone, noise, rr }) {
@@ -368,7 +368,7 @@ export default {
     look: {
       s: .34, p: [.46, -.46, -.86], m: [.12, 1.25], fl: 2.4,
       // lid off, fill up, lid on
-      load(t, v) { const b = bump(t, 0, .9); v.o.rx -= .75 * b; v.o.y -= .04 * b; v.lh.y += (.55 - .35 * bump(t, .5, .75)) * b; v.lh.z += .45 * b; v.lh.x += .1 * b; v.o.y -= .09 * bump(t, .55, .7); v.o.rz += .1 * sin(t * 48) * bump(t, .25, .6); },
+      load(t, v) { const b = bump(t, 0, .9); v.o.rx -= .75 * b; v.o.y -= .04 * b; v.lh.y += (.3 - .22 * bump(t, .5, .75)) * b; v.lh.z += .22 * b; v.o.y -= .09 * bump(t, .55, .7); v.o.rz += .1 * sin(t * 48) * bump(t, .25, .6); },
       // rattle it, what is inside
       inspect(v, q, e) { v.o.x -= .18 * e; v.o.y += .14 * e; v.o.ry += .85 * e; const r = bump(q, .3, .6); v.o.y += .05 * sin(q * 90) * r * e; v.o.rz += .18 * sin(q * 70) * r * e; v.lh.y += .05 * e; },
     },
@@ -668,7 +668,7 @@ export default {
       },
     },
     look: {
-      s: .31, p: [.42, -.44, -.78], m: [.2, 2.05], fl: 2,
+      s: .31, p: [.45, -.42, -.94], m: [.2, 2.05], fl: 2,
       pose(v) { const c = v.charge, r = bump(v.act, 0, .5); if (c) { v.o.z += .07 * c; v.o.x += sin(v.t * 47) * .006 * c; v.o.y += abs(sin(v.t * (8 + 26 * c))) * .012 * c; v.o.rz += sin(v.t * 39) * .012 * c; } v.o.rx -= .32 * r; v.o.y += .05 * r; },
       // shovel, shovel, shovel
       load(t, v) { const b = ease(t / .15) * (1 - ease((t - .85) / .15)), q = t * PI * 7; v.o.rz -= .22 * b; v.o.ry += .25 * b; v.o.x -= .06 * b; v.lh.z += (.55 - .18 * max(0, sin(q))) * b; v.lh.y += (-.1 + .22 * max(0, cos(q))) * b; v.lh.x -= .04 * b; v.o.y -= .015 * max(0, sin(q)) * b; },

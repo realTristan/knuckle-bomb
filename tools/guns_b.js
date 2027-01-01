@@ -167,7 +167,7 @@ const PACK=(()=>{
  const railgun_signal=()=>[P(U(.01,Bx([-.12,.68,.25],[.17,.05,.018],.015),Cy([-.3,.68,.23],[-.3,.68,.27],.055,.01)),RED,{r:.3,cl:.5,cf:x=>x>-.03&&x<.01?CREAM:RED}),P(Sp([-.3,.68,.225],.03),'#ffe45c',{e:1})];
 
  // ---- a balloon, a woolly sock and dry air
- const wool=(x,y,z)=>.012*(sin(x*71+sin(z*37)*2)+sin(y*67+x*11)*sin(z*73));
+ const wool=(x,y,z)=>.006*(sin(x*71+sin(z*37)*2)+sin(y*67+x*11)*sin(z*73));
  const lightning=()=>[
   P(Su(.03,U(.1,Bx([0,.05,-.35],[.2,.2,.32],.1),two(s=>Bx([s*.3,.12,.1],[.045,.13,.42],.045)),Bx([0,-.08,.1],[.3,.06,.3],.05)),Bx([0,.05,-.68],[.12,.1,.03],.02)),GRAPE,PAINT),
   P(U(0,[0,1,2].map(i=>Bx([0,.0+i*.055,-.655],[.1,.014,.015],.01))),INK,{}),
@@ -181,7 +181,7 @@ const PACK=(()=>{
   P(U(.02,Cy([0,-.2,.0],[0,-.2,.42],.115,.03),Cy([0,-.2,.42],[0,-.2,.47],.045,.01)),'#35c46a',{r:.3,cl:.6,cf:(x,y,z)=>z>.28?GOLD:INK}),
   P(Tu(.02,[[0,-.2,.48],[.14,-.2,.56],[.22,-.02,.5],[.2,.06,.4]],.022),RED,RUB),
   trigger(-.17,-.12),GRIP(-.45,-.1)];
- const lightning_drum=()=>[P(Di(U(.05,Cy([-.235,.24,.24],[.235,.24,.24],.26,.1),To([.0,.24,.24],[1,0,0],.22,.07)),wool,.04),'#ffb01f',{r:.95,cf:(x,y,z)=>frac(x*5.2+.25)<.5?'#ff8a1e':CREAM}),
+ const lightning_drum=()=>[P(Di(U(.05,Cy([-.235,.24,.24],[.235,.24,.24],.26,.1),To([.0,.24,.24],[1,0,0],.22,.07)),wool,.04),'#ffb01f',{r:.95,cell:.017,cf:(x,y,z)=>frac(x*3.4+.25)<.5?'#ff8a1e':CREAM}),
   P(U(0,ring(5,a=>Sp([.0,.24+cos(a)*.285,.24+sin(a)*.285],.045))),'#2f9bff',{r:.9})];
  // hair that stands up
  const lightning_hair=()=>[P(U(.02,Array.from({length:13},(_,i)=>{const a=i*2.4,r=.02+.035*Math.sqrt(i);return Tu(.01,[[cos(a)*r,.2,-.35+sin(a)*r],[cos(a)*r*1.5,.4,-.35+sin(a)*r*1.5],[cos(a)*r*2.5,.58+.05*sin(i*7),-.36+sin(a)*r*2.3]],[.045,.036,.01])}),El([0,.23,-.35],[.15,.07,.15])),'#35e0d0',{r:.6})];
@@ -256,7 +256,8 @@ const PACK=(()=>{
  const hatU=(x,y,z)=>frac(atan2(y-.12,x)/6.2832*2+z*1.15),HAT=['#4be1ff','#ffcb1f','#ff5a8f','#fff6e6'];
  const frill=(z,R,n,r)=>U(.02,To([0,.12,z],[0,0,1],R,r),ring(n,a=>El([cos(a)*(R+r*.6),.12+sin(a)*(R+r*.6),z],[r*.95,r*.95,r*1.15])));
  const confetti=()=>[
-  P(Bx([0,.1,-.34],[.3,.3,.34],.05),'#ff5a8f',{r:.35,cl:.7,sk:1,cf:(x,y,z)=>{const a=frac(x*4+.5)-.5,b=frac(y*4+.1)-.5,c=frac(z*4+.2)-.5;return[a*a+b*b,b*b+c*c,a*a+c*c].some((q,i)=>q<.035&&[abs(z+.34)>.3,abs(x)>.27,abs(y-.1)>.27][i])?'#ffd0e4':'#ff5a8f'}}),
+  P(Bx([0,.1,-.34],[.3,.3,.34],.05),'#ff5a8f',{r:.35,cl:.7,sk:1}),
+  P(U(0,[[-.19,.2],[.17,.14],[-.14,-.02],[.2,-.1],[-.21,-.14]].flatMap(([a,y])=>[El([a,y,-.665],[.045,.045,.035]),...two(s=>El([s*.285,y,-.34+a*s],[.035,.045,.045]))])),'#ffd0e4',{r:.4,nl:1}),
   P(Su(0,U(.01,Of(In(.01,Bx([0,.1,-.34],[.3,.3,.34],.05),Bx([0,.1,-.34],[.065,1,1],.01)),.016),Of(In(.01,Bx([0,.1,-.34],[.3,.3,.34],.05),Bx([0,.1,-.34],[1,1,.065],.01)),.016)),Bx([0,.1,-.34],[.28,.28,.32],.05)),YEL,PAINT),
   P(Bx([0,.36,-.34],[.335,.065,.375],.04),'#ff5a8f',PAINT),
   P(U(.005,Bx([0,.37,-.34],[.07,.075,.39],.02),Bx([0,.37,-.34],[.35,.075,.07],.02)),YEL,PAINT),
@@ -290,7 +291,7 @@ const PACK=(()=>{
   tris:{crossbow:3100,crossbow_fork:500,crossbow_string:120,crossbow_wheels:380,crossbow_back:300,'crossbow.fork':300,bow:3300,bow_string:160,bow_arrow:420,'bow.arrow':300,
    grenade:3600,grenade_jaw:600,grenade_crank:220,'grenade.ball':360,sticky:3300,sticky_hammer:150,sticky_hands:130,'sticky.bomb':900,
    laser:3100,laser_bulb:300,laser_chain:260,laser_moth:420,railgun:2500,railgun_train:1700,railgun_signal:160,'railgun.train':700,
-   lightning:2600,lightning_drum:800,lightning_hair:600,slingshot:1700,slingshot_pants:900,slingshot_sock:500,'slingshot.sock':300,
+   lightning:2600,lightning_drum:1100,lightning_hair:600,slingshot:1700,slingshot_pants:900,slingshot_sock:500,'slingshot.sock':300,
    water:3500,water_roll:260,water_sheet:60,water_chain:220,paintball:3500,paintball_key:420,confetti:3400,confetti_curl:600,confetti_tongue:300},
   // where hands go, in gun space: r = trigger hand, l = support hand
   grips:{crossbow:{r:[0,-.31,-.48],l:[0,-.14,.5]},bow:{r:[0,.02,.06],l:[0,-.02,.72]},grenade:{r:[0,-.35,-.51],l:[0,-.16,.62]},sticky:{r:[0,-.36,.45],l:[-.4,.05,.5]},
