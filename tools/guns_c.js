@@ -231,10 +231,10 @@ const PACK=(()=>{
   P(U(.02,To([0,0,-.56],[0,1,0],.075,.03),To([0,.04,.33],[0,0,1],.1,.03)),YEL,GOLD)];
  const pan_egg=()=>[
   P(In(.02,Di(El([0,.0,PC[2]],[.4,.07,.37]),(x,y,z)=>.13*Math.max(0,Math.hypot(x,z-PC[2])-.12)*Math.sin(Math.atan2(z-PC[2],x)*5+1),.06),Bx([0,.04,PC[2]],[1,.07,1],.01)),WHITE,{r:.3,cl:.8}),
-  P(both(s=>El([s*.15,.05,PC[2]-.1],[.115,.09,.115])),'#ffb31f',SHINY),
-  P(both(s=>Sp([s*.16,.13,PC[2]-.13],.032)),INK,SHINY),
+  P(both(s=>El([s*.15,.05,PC[2]+.1],[.115,.09,.115])),'#ffb31f',SHINY),
+  P(both(s=>Sp([s*.16,.13,PC[2]+.07],.032)),INK,SHINY),
   // the bacon smiles
-  P(Di(Tu(.04,[[-.25,.06,PC[2]+.05],[-.15,.07,PC[2]+.2],[0,.06,PC[2]+.25],[.15,.07,PC[2]+.2],[.25,.06,PC[2]+.05]],.055),(x,y,z)=>.014*Math.sin(x*38),.02),'#d8452f',{r:.3,cl:.7,cf:(x,y,z)=>{const r=Math.hypot(x,z-PC[2]+.02);return r>.215&&r<.25?'#ffc9a8':'#d8452f'}})];
+  P(Di(Tu(.04,[[-.25,.06,PC[2]-.05],[-.15,.07,PC[2]-.2],[0,.06,PC[2]-.25],[.15,.07,PC[2]-.2],[.25,.06,PC[2]-.05]],.055),(x,y,z)=>.014*Math.sin(x*38),.02),'#d8452f',{r:.3,cl:.7,cf:(x,y,z)=>{const r=Math.hypot(x,z-PC[2]-.02);return r>.215&&r<.25?'#ffc9a8':'#d8452f'}})];
 
  // ---- a baseball bat that is also the other kind
  const PUR='#6f46c9';

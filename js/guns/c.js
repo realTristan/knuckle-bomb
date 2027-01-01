@@ -23,7 +23,7 @@ const inHand = (v, to) => { const [x, y, z, rx, ry, rz] = glide(v, to, v.dt), o 
 // pick(out, fresh, gap) may choose between moves: fresh = a new swing has just started, gap = seconds since the one before
 const others = pick => (t, out) => {
   const was = out.was ?? 9, fresh = t < was, [x, y, z, rx, ry, rz] = glide(out, pose(pick(out, fresh, was), t), fresh ? .016 : t - was);
-  out.was = t; out.x = -x * 1.1; out.y = y; out.z = -z * 1.5; out.rx = rx; out.ry = ry; out.rz = rz;
+  out.was = t; out.x = -x * 1.1; out.y = y; out.z = -z * (z > 0 ? .6 : 1.5); out.rx = rx; out.ry = ry; out.rz = rz;
 };
 // What a swing looks and sounds like when it lands. Every screen works it out for itself. f(where, who or null)
 const land = (p, lag, reach, wide, f) => k.after(p, lag, p => {
@@ -73,25 +73,25 @@ const streak = (c, R) => ({
   step(s) { const o = k.owner(s); if (!o?.alive || s.t > s.lag + .22) return k.drop(s); k.eyeOf(o, s.p).y -= .4 * o.scale; },
   draw(s) {
     const o = k.owner(s), q = (s.t - s.lag) / .22; if (!(s.g.visible = q > 0) || !o) return;
-    s.g.lookAt(k.aimOf(o, k.V()).add(s.g.position)); s.g.rotateZ(s.tilt); s.g.rotateY((.8 - 1.7 * ease(q * 1.3)) * s.dir);
-    s.g.scale.set(s.dir < 0 ? 1 : -1, 1, 1);
+    s.g.lookAt(k.aimOf(o, k.V()).add(s.g.position)); s.g.rotateZ(s.tilt); s.g.rotateY((1.7 * ease(q * 1.3) - .8) * s.dir);
+    s.g.scale.set(s.dir, 1, 1);
     s.g.m.forEach((m, i) => { m.material.opacity = (i ? .5 : .35) * (1 - q * q); });
   },
 });
-// dir 1 = from right to left
+// dir 1 = from right to left, -1 = back again. Tilted far it goes up, or down
 const sweep = (p, o, d, s, mine, lag, tilt, dir) => {
   k.add(p.w + '_arc', p.id, mine, o, d, s, { lag, tilt, dir });
   k.smoke(k.muzzle(p, k.V()), { s: .09, op: .3, life: .2 });
 };
 
 const FISH = [0, .02, 0, -.9, .12, .22], SLAPS = [
-  [[0, ...FISH], [.06, .2, .07, .06, -.75, -1.05, .6], [.14, -.45, .05, -.18, -.25, 1, -.4], [.25, -.5, -.05, -.05, -.3, 1.35, -.6], [.52, ...FISH]],
-  [[0, ...FISH], [.06, -.5, .07, .04, -.6, 1.3, -.6], [.14, .1, .05, -.18, -.25, -.7, .5], [.25, .2, -.05, -.05, -.3, -1.1, .6], [.52, ...FISH]],
-  [[0, ...FISH], [.1, -.1, .28, .14, -2.05, .1, 0], [.17, -.28, 0, -.25, .3, .2, 0], [.32, -.28, -.14, -.12, .5, .2, 0], [.62, ...FISH]]];
+  [[0, ...FISH], [.06, .2, .07, .06, -.75, -1.05, .6], [.14, -.45, .1, -.18, -.25, 1, -.4], [.25, -.5, .02, -.05, -.3, 1.35, -.6], [.52, ...FISH]],
+  [[0, ...FISH], [.06, -.5, .07, .04, -.6, 1.3, -.6], [.14, .1, .1, -.18, -.25, -.7, .5], [.25, .2, .02, -.05, -.3, -1.1, .6], [.52, ...FISH]],
+  [[0, ...FISH], [.1, -.1, .28, .14, -2.05, .1, 0], [.17, -.3, .12, -.28, -.05, .2, 0], [.32, -.3, .02, -.16, .25, .2, 0], [.62, ...FISH]]];
 let slapN = 0;
-const PAN = [[0, 0, .04, 0, -1.05, .1, .15], [.07, .14, .1, .16, -1.5, -.55, .35], [.14, -.32, .12, -.36, -.7, .45, -.1], [.19, -.34, .12, -.3, -.95, .4, 0], [.34, -.34, .1, -.28, -.95, .38, 0], [.5, 0, .04, 0, -1.05, .1, .15]];
-const GAVEL = [[0, 0, .05, 0, -1, .22, .3], [.19, -.14, .32, .2, -2.3, .1, 0], [.25, -.14, .34, .22, -2.45, .1, 0], [.34, -.34, -.1, -.28, .5, .22, 0], [.58, -.34, -.16, -.24, .55, .22, .04], [.66, -.34, -.12, -.24, .42, .22, .02], [1.02, 0, .05, 0, -1, .22, .3]];
-const BAT = [0, .03, 0, -.95, .2, .3], WOUND = [.22, .14, .12, -1.3, -1, .75];
+const PAN = [[0, 0, .04, 0, -1.05, .1, .15], [.07, .08, .1, .1, -1.5, -.4, .3], [.14, -.32, .12, -.36, -.7, .45, -.1], [.19, -.34, .12, -.3, -.95, .4, 0], [.34, -.34, .1, -.28, -.95, .38, 0], [.5, 0, .04, 0, -1.05, .1, .15]];
+const GAVEL = [[0, 0, .05, 0, -1, .22, .3], [.19, -.14, .32, .2, -2.3, .1, 0], [.25, -.14, .34, .22, -2.45, .1, 0], [.34, -.34, .06, -.2, .3, .24, 0], [.58, -.34, .02, -.16, .36, .24, .04], [.66, -.34, .05, -.16, .22, .24, .02], [1.02, 0, .05, 0, -1, .22, .3]];
+const BAT = [0, .03, 0, -.95, .2, .3], WOUND = [.1, .1, .08, -1.3, -.72, .7];
 const HOMER = [[0, ...WOUND], [.03, ...WOUND], [.11, -.5, .02, -.3, -.2, 1.25, -.7], [.24, -.55, .06, -.08, -.55, 1.65, -1], [.52, ...BAT]];
 const TOSS = [[0, 0, 0, 0, -.08, .08, 0], [.05, .05, .14, .12, -.65, 0, 0], [.13, -.1, -.06, -.22, .28, .1, 0], [.5, -.06, 0, -.12, 0, .1, 0], [.62, -.04, .1, .08, -.5, .05, 0], [.9, 0, -.05, .04, .08, .08, 0], [1, 0, 0, 0, -.08, .08, 0]];
 
@@ -442,7 +442,7 @@ export default {
     fire(p, o, d, s, mine) {
       const q = k.state(p), t = k.G.time, n = q.slap = t >= q.slapT && t - q.slapT < .75 ? (q.slap + 1) % 3 : 0, lag = n == 2 ? .16 : .1;
       q.slapT = t; if (p.id === k.G.me) slapN = n;
-      sweep(p, o, d, s, mine, lag - .07, [.35, -.35, 1.15][n], n == 1 ? -1 : 1);
+      sweep(p, o, d, s, mine, lag - .07, [.35, -.35, 1.15][n], n ? -1 : 1);
       k.swing(p, mine, { dmg: n == 2 ? 30 : 18, knock: n == 2 ? 24 : 5, up: n == 2 ? .55 : .2, reach: 3.5, wide: .5, lag });
       land(p, lag, 3.5, .5, (at, who) => {
         say(p, 'fish_slap', at, { pitch: [1, 1.12, .78][n] }); feel(p, who, n == 2 ? .34 : .14);
@@ -484,7 +484,7 @@ export default {
   hammer: {
     cd: 1.15, kick: 4, shake: .05, punch: 0, range: 5, reach: 14, hit: 62, boom: 4, melee: 1, stand: 'plunger',
     fire(p, o, d, s, mine) {
-      sweep(p, o, d, s, mine, .24, 1.2, 1);
+      sweep(p, o, d, s, mine, .24, 1.2, -1);
       k.after(p, .34, p => gavel(p, mine));
     },
     shots: { hammer_arc: streak('#ffcb1f', 2.7) },
@@ -701,7 +701,7 @@ export default {
         // the whole hand goes, one at a time
         const h = g.parent, s = h.position.x < 0 ? -1 : 1;
         h.position.x -= s * (.3 * q - .07 * w); h.position.y += .17 * q - .04 * w; h.position.z -= .52 * q - .12 * w;
-        h.rotation.x += .3 * q; h.rotation.y -= s * .14 * q; h.rotation.z -= s * 1 * q; h.updateMatrix(); return;
+        h.rotation.x += .3 * q; h.rotation.y -= s * .14 * q; h.rotation.z -= s * 1 * q; h.scale.multiplyScalar(1 + .4 * q); h.updateMatrix(); return;
       }
       // from afar a long stripy arm tells the story
       const z = 1 + 1.15 * q / .16;
