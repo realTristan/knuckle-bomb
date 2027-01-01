@@ -292,7 +292,7 @@ export default [
     gear: ['c_sun', 'c_palm', 'c_palm', 'c_gull', 'c_gull', 'c_gull'],
     at(o, i, t, b) {
       // rises behind the gun, stands, goes down again
-      if (!i) { b.sit(o, .42, 0, 0); o.position.y += -.28 + .36 * Math.sin(t * .55 + .4); o.rotation.set(0, 1.57, 0); o.scale.setScalar(1.2); return; }
+      if (!i) { b.sit(o, .42, 0, 0); const k = Math.sin(t * .55 + .4); o.position.y += .07 * k - .02; o.rotation.set(0, 1.57, 0); o.scale.setScalar(Math.max(.001, Math.min(1.2, .75 + k))); return; }
       if (i < 3) { b.sit(o, i == 1 ? .1 : .7, i == 1 ? .25 : -.3, -.01); o.rotateY(i * 2.2); o.rotateX(.1 * Math.sin(t * 1.3 + i)); o.rotateZ((i == 1 ? .16 : -.16) + .07 * Math.sin(t * 1.8 + i)); o.scale.setScalar(i == 1 ? 1 : .75); return; }
       const a = t * .7 + i * 2.1, f = Math.sin(t * 9 + i * 2);
       o.position.set(Math.cos(a) * (b.r + .3), b.c + b.r + .22 + .1 * Math.sin(t * 1.7 + i * 2), b.m + Math.sin(a) * b.L * .36);
