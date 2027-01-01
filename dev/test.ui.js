@@ -319,7 +319,9 @@ async function flow() {
     ok('new look is worn at once', await p.evaluate(() => G.self().look.char == 2 && G.save.data.char == 2));
     await click(p, act('locker', 'back')); await is('back to pause', 'pause');
     ok('and the match is still there', await p.evaluate(() => G.mode == 'match' && G.players.size > 3));
+    await p.evaluate(() => { window.seen = 0; const e = document.querySelector('#maps'), f = () => { if (!e.hidden) seen++; if (window.seen >= 0) requestAnimationFrame(f); }; f(); });
     await wait(420); await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc resumes', null);
+    await wait(500); ok('and the map picker does not flash', await p.evaluate(() => { const n = seen; seen = -1; return n; }) === 0);
 
     // the match ends while fire and jump are held down
     await p.mouse.move(640, 500); await p.mouse.down(); await p.keyboard.down('Space');
