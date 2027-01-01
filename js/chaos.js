@@ -179,8 +179,11 @@ const EV = {
     tick() {
       for (const p of G.players.values()) {
         if (!G.mine(p) || p.dummy) continue;
-        if (!p.keepW) p.keepW = { w: p.w, ammo: p.ammo?.minigun };
-        if (p.w != 'minigun') setWeapon(p, 'minigun');
+        // put in their hands once, as one more to choose from. Who wants another weapon may switch
+        if (p.keepW) continue;
+        p.keepW = { w: p.w, ammo: p.ammo?.minigun, extra: !p.load.includes('minigun') };
+        if (p.keepW.extra) p.load = [...p.load, 'minigun'];
+        setWeapon(p, 'minigun');
       }
     },
     end() {
@@ -190,7 +193,8 @@ const EV = {
         p.keepW = null;
         if (k.ammo === undefined) delete p.ammo.minigun;
         else p.ammo.minigun = k.ammo;
-        setWeapon(p, WEAPONS[k.w]?.power && p.power != k.w ? p.load[0] : k.w);
+        if (k.extra) p.load = p.load.filter(w => w != 'minigun');
+        if (p.w == 'minigun') setWeapon(p, WEAPONS[k.w]?.power && p.power != k.w ? p.load[0] : k.w);
       }
     },
   },
