@@ -6,7 +6,7 @@ import { chilled } from '../weapons/combat.js';
 import * as moves from './moves.js';
 import { levelNow } from '../rules.js';
 
-const GRAV = 25, CLIMB = 4.2, TALL = 10, RISE = 1.3, STUCK = 12, FORCE = 30, HIGH = 1.5;
+const GRAV = 25, CLIMB = 4.2, TALL = 10, RISE = 1.3, BOSS_RISE = 3, STUCK = 12, FORCE = 30, HIGH = 1.5;
 const LEAP = 3, UP = 2;                  // kinds of a step, see bots/nav.js
 let G, Z, paths = 0, smashT = 0;
 const bitten = new Map();
@@ -70,6 +70,11 @@ function choose(z, b) {
     if (!Z.standing(p) || Z.shut?.(p.p) || G.powers.hidden(p) && flat(z.p, p.p) > 6) continue;
     const s = flat(z.p, p.p) + Math.abs(z.p.y - p.p.y) * 2 - (p === b.goal ? 4 : 0);
     if (s < top) { top = s; best = p; }
+  }
+  // a decoy balloon fools them (guns/h.js)
+  for (const q of G.extra) {
+    const s = q.decoy && q.alive ? flat(z.p, q.p) + Math.abs(z.p.y - q.p.y) * 2 - 10 : 1e9;
+    if (s < top) { top = s; best = q; }
   }
   if (best !== b.goal) { b.goal = best; b.best = 1e9; b.bestT = G.time; b.pathT = Math.min(b.pathT, G.time); }
 }
@@ -177,7 +182,7 @@ function think(z, dt) {
   if (st.burn && (b.burnT -= dt) <= 0) { b.burnT = .5; Z.hit(z, 5, { by: z.burnBy, w: null }); if (!z.alive) return; }
   if (z.stun > 0) z.stun -= dt;
   if (z.act == 'rise') {
-    if (t - z.actT < RISE) return;
+    if (t - z.actT < (K.boss ? BOSS_RISE : RISE)) return;
     z.act = 'walk';
     b.bestT = t;
   }
@@ -192,7 +197,7 @@ function think(z, dt) {
   }
 
   let wx = 0, wz = 0, kind = 0;
-  const busy = ice || bubble || dance || z.stun > 0;
+  const busy = ice || bubble || dance || z.stun > 0 || st.lift > t;
   // a special move, see moves.js
   const held = moves.run(z, b, p, d, busy, dt);
   if (held == 'own') { b.bestT = t; return; }
@@ -230,7 +235,7 @@ function think(z, dt) {
   b.wantX = wx;
   b.wantZ = wz;
 
-  const speed = K.speed * (chilled(z) ? .45 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1);
+  const speed = K.speed * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1);
   const grip = 1 - Math.exp(-(z.ground ? 9 : 2) * dt);
   v.x += (wx * speed - v.x) * grip;
   v.z += (wz * speed - v.z) * grip;
@@ -259,7 +264,7 @@ function think(z, dt) {
     if (wall) {
       const x = z.p.x - c.wallN.x * (r + .35), zz = z.p.z - c.wallN.z * (r + .35), top = W.ground(x, zz, z.p.y + 2.7) - z.p.y;
       if (z.ground && top > .03 && top <= 1.15 && !W.solid(x, z.p.y + top + 1.5, zz)) z.p.y += top;
-      else if (z.k == 'brute' || z.k == 'chief') { smash(z, wx, wz, 2.4); if (b.tries) climb(z, b); }
+      else if (z.k == 'brute' || K.boss) { smash(z, wx, wz, 2.4); if (b.tries) climb(z, b); }
       else if (up > 1.2 || b.tries || W.ground(x, zz, z.p.y + TALL) - z.p.y < 2.7) climb(z, b);
     }
   }

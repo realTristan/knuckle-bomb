@@ -1,0 +1,341 @@
+// Twelve more outfits, places 35 to 46 in FITS of js/core.js. Read by avatars.js, after bodies.js and wear.js.
+// Same toolbox and tags as wear.js. Their bones are moved by js/wear_av.js
+const AVJOB=(()=>{
+const GOLD={m:1,cl:1},OWN={keep:1};
+const hex=(c,k)=>new T.Color(c).lerp(new T.Color(k<0?'#1c1230':'#ffffff'),Math.abs(k)).getStyle();
+const HEAD=(x,y,z)=>[x,y+2.16,z+.1],inHead=f=>(x,y,z)=>f(x,y-2.16,z-.1);
+const near=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),dir=(a,b)=>b.map((v,i)=>v-a[i]);
+const band=(a,b,t,R,r)=>To(near(a,b,t),dir(a,b),R,r);
+const LIMB=s=>{const n=s>0?'L':'R',j=k=>JOINTS[k+n][1];return{arm:[j('arm'),j('fore'),j('hand')],leg:[j('leg'),j('shin'),j('foot')]}};
+const both=f=>[-1,1].flatMap(s=>f(s,LIMB(s)));
+const strip=(a,b,w,h)=>{const d=V(...dir(a,b)),L=d.length(),x=V(0,1,0).cross(d.normalize());if(x.lengthSq()<.01)x.set(1,0,0);x.normalize();const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,V(0,0,0).crossVectors(d,x),d));return Xf(Bx([0,0,0],[w,h,L/2+h],Math.min(h,.03)),near(a,b,.5),q)};
+const ribbon=(pts,w,h=.03)=>U(.05,pts.slice(1).map((p,i)=>strip(pts[i],p,w,h)));
+const starD=(x,y,R,k=.5)=>{const a=((Math.atan2(x,y)/(Math.PI*2)*5+5.5)%1-.5)*1.2566,r=Math.hypot(x,y);return(r*Math.cos(a)*(1-k)+Math.abs(Math.sin(a))*r*(k+.28)-R*(1-k))*.8};
+const bananaD=(x,y,s=1)=>Math.max(Math.hypot(x,y)-.1*s,.085*s-Math.hypot(x-.025*s,y-.06*s));
+const DB=f=>mk((x,y,z)=>z>0?9:f(x,y),[-9,-9,-9,9,9,0]);
+const long=(X,r=.05)=>Of(U(.03,X.arms),r),legs_=(X,r=.045)=>In(.03,Of(U(.08,El([0,.84,.02],[.4,.28,.34]),X.legs),r),Bx([0,.6,0],[.9,.4,.9],.03));
+const coat=(X,r,y0,y1)=>In(.03,Of(U(.05,X.torso),r),Bx([0,(y0+y1)/2,0],[1,(y1-y0)/2,1],.03));
+const suitOf=(X,r=.06)=>U(.05,Of(X.torso,r),long(X,r-.01),Of(U(0,X.legs),r));
+const belt=(X,r=.1,y=.86,h=.06)=>In(.02,Of(X.torso,r),Bx([0,y,0],[.9,h,.9],.02));
+const front=(X,r,f)=>In(.01,Of(X.torso,r),D2(f)),behind=(X,r,f)=>In(.01,Of(X.torso,r),DB(f));
+const bell=(y0,R,top=1.02)=>Cy([0,y0,-.05],[0,top,-.02],R,.05,.43);
+const TL=REST.tail,tailOf=(r,n=6)=>Tu(.08,TL.slice(0,n),r);
+const noise=(x,y,z,k)=>Math.sin(x*k+y*3)*Math.sin(y*k*1.13+z*5)*Math.sin(z*k*.9+x*7);
+// eyelids on one bone, shut for a blink. js/wear_av.js keeps them away the rest of the time
+const LID={lid:['head',HEAD(0,.18,.5)]};
+const lids=X=>{const{p_,hd,Sk,o}=X;for(const[s,i]of[[-1,0],[1,1]]){if(s>0&&o.who=='boss')continue;const k=o.peep?.[i]?.[0]||1,ey=El([s*.225,.18,.5],[.205*k,.255*k,.17*k]);
+ p_(hd(In(.01,Of(ey,.058),Pl([0,0,-1],-.5))),hex(Sk,-.1),{tag:'@lid',e:1,nl:1,cs:.5});
+ p_(hd(In(.008,Of(ey,.07),D2((x,y)=>Math.max(Math.abs(y-.13+.9*(x-s*.225)**2)-.022,Math.abs(x-s*.225)-.17*k)))),'#1c1230',{tag:'@lid',e:1,nl:1,cs:.45})}};
+// rings of wool, fur or straw that stick out
+const tufts=(c,R,n,len,r,down=.6)=>ring(n,(a,i)=>{const l=len*(.75+rnd(i*7+n)*.5),x=Math.sin(a),z=Math.cos(a);return Cp([c[0]+x*R[0],c[1],c[2]+z*R[1]],[c[0]+x*(R[0]+l*(1-down*.6)),c[1]-l*down,c[2]+z*(R[1]+l*(1-down*.6))],r,.012)});
+
+const NEW={};
+// ---------- Yeti ----------
+NEW.yeti={suit:1,glove:'#7fb6e6',shoe:'#7fb6e6',sole:'#eef4ff',cuff:'#eef4ff',plain:1,
+ bones:{...LID,ice:['head',HEAD(0,-.62,.55)]},
+ arm:['#7fb6e6','#eef4ff',s=>[P(U(.05,[0,1,2].flatMap(j=>ring(9,a=>Cp([Math.cos(a)*.21,Math.sin(a)*.21,-.45-j*.36],[Math.cos(a)*(.36+j*.01),Math.sin(a)*(.36+j*.01),-.68-j*.36],.09,.012)))),'#eef4ff',{sk:1,tag:'fore'}),P(U(.01,[-.17,0,.17].map(x=>Cp([x,.1,.42],[x*1.05,.02,.62],.05,.006))),'#ffffff',{tag:'hand'})]],
+ make(X){const{p_,hd,cran,fh}=X,w='#eef4ff',sh=(x,y,z)=>noise(x,y,z,17)>.22?'#c9dcf5':y<.5?'#dbe8fa':w,F={sk:1,cf:sh};
+  p_(Di(suitOf(X,.09),(x,y,z)=>.03*noise(x,y,z,19),.05),w,{...F,tag:'vest'});
+  p_(U(.04,tufts([0,1.47,-.02],[.4,.34],13,.3,.11,.75),tufts([0,1.24,-.02],[.44,.36],11,.22,.09,.85)),w,{...F,tag:'vest'});
+  p_(U(.04,tufts([0,.82,0],[.42,.36],13,.24,.09,.9)),w,{...F,tag:'robe'});
+  both((s,l)=>[p_(U(.05,Di(Sp([s*.54,1.4,-.03],.24),(x,y,z)=>.03*noise(x,y,z,23),.05),[0,1,2,3,4].map(i=>Cp([s*(.52+i*.04),1.5-i*.04,-.2+i*.1],[s*(.78+i*.03),1.52-i*.1,-.3+i*.13],.1,.012))),w,{...F,tag:'pad'}),
+   p_(U(.04,tufts(near(l.leg[1],l.leg[2],.62),[.17,.17],9,.2,.085,.9)),w,{...F,tag:'vest'}),
+   p_(U(.01,[-1,0,1].map(i=>Cp([s*.36+i*.1+s*.04,.14,.42],[s*.36+i*.12+s*.05,.05,.58],.05,.008))),'#ffffff',{tag:'shoe',cs:.6})]);
+  p_(In(.02,Of(X.torso,.135),D2((x,y)=>Math.hypot(x/.25,(y-1.02)/.34)*.25-.25+.02*Math.sin(Math.atan2(x,y-1)*11))),'#9cc4ee',{tag:'vest',cs:.7});
+  const hood=Su(.05,hd(Di(U(.12,Of(cran,.17),Sp([0,.62,-.1],.4)),(x,y,z)=>.028*noise(x,y,z,18),.05)),fh(.66,.98));
+  p_(hood,w,{...F,tag:'hood'});p_(hd(U(.05,[-1,0,1].map(i=>Cp([i*.16,.82,.2],[i*.34,1.16-Math.abs(i)*.1,.12],.16,.012)),[-1,1].flatMap(s=>[0,1,2].map(i=>Cp([s*.72,.1-i*.22,.15],[s*1.02,-.04-i*.27,.08],.15,.012))))),w,{...F,tag:'hood'});
+  p_(hd(In(.03,Of(To([0,-.02,.54],[0,0,1],.62,.085),0),Pl([0,-1,0],.6))),'#8fa9c9',{tag:'hood',cl:.4});
+  p_(hd(U(0,[-.34,-.15,.15,.34].map((x,i)=>Cp([x,.52-x*x*.5,.68-x*x*.4],[x,.33-x*x*.5-(i%3?0:.06),.74-x*x*.4],.06,.006)))),'#ffffff',{tag:'hood',cs:.6});
+  p_(hd(U(.04,[-1,1].map(s=>Tu(.03,[[s*.54,.56,.06],[s*.86,.74,.05],[s*1.02,1.04,.1],[s*.9,1.26,.22]],[.17,.13,.08,.02])))),'#b7a98c',{tag:'hood',sk:1,cf:(x,y,z)=>Math.sin((Math.abs(x)+y)*34)>.55?'#8a7a66':'#c9bb9c'});
+  p_(hd(U(.02,[-.26,-.09,.08,.25].map((x,i)=>Cp([x,-.6,.54-x*x*.4],[x,-.86-(i%2)*.14,.56-x*x*.4],.07,.006)))),'#bfeaff',{tag:'@ice',cl:1});
+  p_(Di(tailOf(.125),(x,y,z)=>.025*noise(x,y,z,21),.04),w,{...F,tag:'fur'});p_(Di(Sp(TL[5],.22),(x,y,z)=>.04*noise(x,y,z,25),.06),w,{...F,tag:'fur'});
+  lids(X)}};
+// ---------- Vampire ----------
+NEW.vampire={flat:1,neat:1,glove:'#f4f1ff',shoe:'#1f1a2e',sole:'#c1143c',cuff:'#c1143c',plain:1,
+ bones:{...LID,cp1:['chest',[0,1.5,-.4]],cp2:['cp1',[0,.95,-.62]]},
+ arm:['#f4f1ff','#241c38',s=>[P(U(.03,Cy([0,0,-.72],[0,0,-.46],.31,.04,.25)),'#c1143c',{sk:1,tag:'fore'}),P(U(.01,ring(9,a=>Sp([Math.cos(a)*.22,Math.sin(a)*.22,-.4],.06))),'#fff6e6',{tag:'fore'}),P(U(0,Sp([0,.28,-.6],.045)),'#ffc83d',{...GOLD,tag:'fore'})]],
+ make(X){const{p_,hd,cran,skin}=X,k='#241c38',r='#c1143c';
+  p_(legs_(X,.045),'#1f1a2e',{sk:1,tag:'vest'});
+  p_(coat(X,.045,.8,1.62),'#fff6e6',{sk:1,tag:'vest'});
+  p_(Su(.02,coat(X,.075,.78,1.4),D2((x,y)=>Math.abs(x)-.55*Math.max(0,y-1.02))),r,{sk:1,tag:'vest'});
+  p_(U(0,[0,1,2].map(i=>Sp([0,.84+i*.1,.45-.004*i],.034))),'#ffc83d',{...GOLD,tag:'vest',cs:.6});
+  p_(U(.05,Su(.03,coat(X,.1,.86,1.62),D2((x,y)=>Math.abs(x)-.2-.12*Math.max(0,y-1.1))),long(X,.06)),k,{sk:1,tag:'vest'});
+  p_(U(.03,both((s)=>[strip([s*.22,1.5,.4],[s*.2,.96,.47],.07,.022)])),r,{sk:1,tag:'vest'});
+  p_(U(.04,[0,1,2].map(i=>El([0,1.36-i*.1,.44-.004*i],[.17-.035*i,.07,.07]))),'#fff6e6',{tag:'cape'});p_(Sp([0,1.4,.52],.07),'#ff2f55',{cl:1,tag:'cape',cs:.6});
+  p_(strip([-.22,1.38,.41],[0,1.06,.49],.016,.012),'#ffc83d',{m:1,tag:'vest',cs:.4,nl:1});p_(strip([.22,1.38,.41],[0,1.06,.49],.016,.012),'#ffc83d',{m:1,tag:'vest',cs:.4,nl:1});p_(Su(.01,Cy([0,1.04,.47],[0,1.04,.53],.085,.02),Sp([0,1.04,.57],.05)),'#ffc83d',{...GOLD,tag:'vest',cs:.6});
+  // the cape, red inside, cut for the tail
+  const shell=(R0,R1,t)=>Su(.02,In(.02,Cy([0,.28,-.2],[0,1.55,-.08],R0,.05,R1),Pl([0,0,1],-.22)),Cy([0,.1,-.2],[0,1.7,-.08],R0-t,.02,R1-t),Bx([0,.4,-1],[.14,.55,.6],.08),[-.74,-.4,.4,.74].map(x=>Cy([x,.24,-1.5],[x,.24,0],.17,.02)));
+  const T_={sk:1,tag:'@cp1>cp2'};p_(shell(.98,.46,.055),k,T_);p_(shell(.93,.42,.045),r,{...T_,nl:1});
+  // a collar that stands up behind the ears
+  const col=(s,d,w)=>Poly([[s*.1,1.5],[s*(1.08-w),2.86-w*2],[s*(.86-w),2.1],[s*(.8-w),1.55]],d,.03);
+  p_(U(.03,[-1,1].map(s=>Xf(col(s,.04,0),[0,0,-.52],[-.06,0,0]))),k,{sk:1,tag:'cape'});p_(U(.02,[-1,1].map(s=>Xf(Poly([[s*.2,1.6],[s*.99,2.68],[s*.82,2.08],[s*.72,1.62]],.022,.015),[0,0,-.47],[-.06,0,0]))),r,{tag:'cape'});
+  p_(U(.04,To([0,1.52,-.05],[0,1,.14],.37,.08),[-1,1].map(s=>Sp([s*.3,1.52,.22],.09))),k,{sk:1,tag:'cape'});
+  // slick hair with a point, and two teeth
+  const H_=Su(.03,In(.03,Of(cran,.085),Pl([0,-1,.5],-.36)),D2((x,y)=>Math.min(Math.hypot((x-.27)/.34,(y-.3)/.3),Math.hypot((x+.27)/.34,(y-.3)/.3))*.3-.3));
+  p_(hd(U(.06,H_,Tu(.05,[[0,.72,.18],[0,.86,-.2],[0,.62,-.62]],[.16,.2,.08]))),'#191428',{sk:1,cl:1,tag:'hood'});
+  p_(hd(U(0,[-1,1].map(s=>Cp([s*.1,-.31,.75],[s*.105,-.48,.75],.042,.004)))),'#ffffff',{tag:'face',cs:.45});
+  p_(tailOf(.105,5),k,{sk:1,tag:'fur'});p_(Xf(Poly([[0,0],[.2,.16],[.16,.04],[.28,-.02],[.08,-.06],[0,-.2],[-.08,-.06],[-.28,-.02],[-.16,.04],[-.2,.16]],.03,.02),TL[5],[0,.6,0]),r,{tag:'fur',cs:.6});
+  lids(X)}};
+// ---------- Mummy ----------
+const wrap=(x,y,z)=>{const v=(y+.28*Math.sin(x*4.3+z*3.1)+.12*x)*8.5,f=v-Math.floor(v);return f<.14?'#6d5a48':['#efe6c9','#e0d3ac','#d3c39a'][((Math.floor(v)%3)+3)%3]};
+const ridge=(x,y,z)=>{const v=(y+.28*Math.sin(x*4.3+z*3.1)+.12*x)*8.5;return .02*Math.max(0,.3-Math.abs(v-Math.floor(v)-.1))*3-.006};
+NEW.mummy={suit:1,glove:'#e0d3ac',shoe:'#d3c39a',sole:'#a8946e',cuff:'#efe6c9',plain:1,
+ bones:{...LID,e1:['head',HEAD(.34,.4,-.7)],e2:['e1',HEAD(.52,.06,-.98)],f1:['foreL',[.9,.94,.02]],g1:['foreR',[-.9,.94,.02]],h1:['hips',[-.34,.84,.3]]},
+ arm:['#e0d3ac','#e0d3ac',s=>[P(U(.01,[0,1,2,3,4,5].map(i=>To([0,0,-.42-i*.19],[(i&1?.22:-.16),(i%3-1)*.12,1],.23+i*.006,.04))),'#efe6c9',{sk:1,tag:'fore'}),P(ribbon([[s*.2,-.06,-.6],[s*.36,-.3,-.72],[s*.34,-.52,-.92]],.07,.02),'#efe6c9',{sk:1,tag:'fore'})]],
+ make(X){const{p_,hd,cran,skin,C}=X,W_={sk:1,cf:wrap};
+  p_(Di(suitOf(X,.06),ridge,.03),'#e0d3ac',{...W_,tag:'vest',cs:.8});
+  const all=U(.1,Of(cran,.085),Of(skin,.06)),slit=U(.08,Xf(El([0,0,0],[.52,.25,.6]),[0,.18,.78],[0,0,.1]));
+  p_(hd(Su(.035,all,slit)),'#e0d3ac',{...W_,tag:'hood',cs:.75,cf:inHead((x,y,z)=>wrap(x,y*1.15+x*.3,z))});
+  p_(hd(In(.02,Of(all,.035),Xf(Bx([0,0,0],[1.3,.075,1.3],.03),[0,.55,0],[.1,0,-.3]))),'#efe6c9',{sk:1,tag:'hood'});
+  p_(hd(In(.02,Of(all,.03),Xf(Bx([0,0,0],[1.3,.065,1.3],.03),[0,-.5,0],[-.15,0,.2]))),'#d3c39a',{sk:1,tag:'hood'});
+  p_(ribbon([HEAD(.3,.42,-.68),HEAD(.46,.3,-.9),HEAD(.54,.04,-1)],.1,.025),'#efe6c9',{sk:1,tag:'@e1>e2'});p_(ribbon([HEAD(.54,.04,-1),HEAD(.6,-.3,-1.04),HEAD(.54,-.6,-.98)],.08,.022),'#e0d3ac',{sk:1,tag:'@e2'});
+  for(const[s,n]of[[1,'f1'],[-1,'g1']])p_(ribbon([[s*.9,.94,.04],[s*.98,.62,0],[s*.92,.34,-.06]],.07,.022),'#efe6c9',{sk:1,tag:'@'+n});
+  p_(ribbon([[-.34,.86,.36],[-.46,.52,.46],[-.4,.22,.44]],.085,.024),'#efe6c9',{sk:1,tag:'@h1'});
+  p_(belt(X,.115,.86,.06),'#a8946e',{tag:'cape'});p_(front(X,.12,(x,y)=>Math.hypot(x/.14,(y-1.3)/.17)*.14-.14),'#ffc83d',{...GOLD,tag:'vest',cs:.6});p_(front(X,.14,(x,y)=>Math.hypot(x/.06,(y-1.3)/.09)*.06-.06),'#2fd6b4',{cl:1,tag:'vest',cs:.45});
+  p_(front(X,.125,(x,y)=>Math.max(Math.abs(Math.abs(x)-.22)-.07,Math.abs(y-1.34+.35*Math.abs(x))-.028)),'#ffc83d',{...GOLD,tag:'vest',cs:.5,nl:1});
+  p_(Di(tailOf(.11),ridge,.03),'#e0d3ac',{...W_,tag:'fur'});p_(ribbon([TL[5],near(TL[5],[.2,1.2,-1.2],.8),[.06,.92,-1.24]],.06,.022),'#efe6c9',{sk:1,tag:'fur'});
+  lids(X)}};
+// ---------- Samurai ----------
+const LACE=(c,h)=>(x,y,z)=>{const v=y/h,f=v-Math.floor(v);return f<.2?'#2a2544':f<.34&&Math.floor((Math.atan2(x,z)+7)*9)&1?'#ffe7a8':c};
+NEW.samurai={suit:1,glove:'#2a2544',shoe:'#2a2544',sole:'#ffc83d',cuff:'#ffc83d',plain:1,
+ bones:{...LID,flag:['chest',[0,3.18,-.66]],sword:['hips',[.48,.92,.1]]},
+ arm:['#2a2544','#3d3760',s=>[P(U(.02,[0,1,2].map(i=>Xf(Bx([0,0,0],[.17,.05,.15],.04),[0,.25+i*.012,-.5-i*.34],[.03,0,0]))),'#c2262e',{cl:1,sk:1,tag:'fore'}),P(U(0,[0,1,2,3].map(i=>To([0,0,-.34-i*.34],[0,0,1],.215+i*.014,.028))),'#ffc83d',{...GOLD,tag:'fore'})]],
+ make(X){const{p_,hd,K,C,cran,skin}=X,red='#c2262e',g='#ffc83d',dk='#2a2544',L={sk:1,cl:.7};
+  p_(suitOf(X,.05),dk,{sk:1,tag:'vest'});
+  const cu=In(.04,Of(U(.05,X.torso,El([0,1.22,.1],[.34,.3,.32])),.095),Bx([0,1.18,0],[1,.34,1],.05));p_(cu,red,{...L,tag:'vest',cf:LACE(red,.13)});
+  p_(U(0,In(.01,Of(cu,.022),Bx([0,1.5,0],[1,.035,1],.01)),In(.01,Of(cu,.022),Bx([0,.87,0],[1,.035,1],.01))),g,{...GOLD,tag:'vest'});
+  p_(In(.01,Of(cu,.035),D2((x,y)=>bananaD(x,y-1.3,1.2))),g,{...GOLD,tag:'vest',cs:.5});
+  p_(belt(X,.13,.84,.06),'#f4f1ff',{sk:1,tag:'cape'});p_(U(.03,Sp([.04,.84,.5],.085),[-1,1].map(s=>strip([.04,.82,.5],[.04+s*.13,.6,.54],.045,.025))),'#f4f1ff',{tag:'robe',cs:.8});
+  // plates round the hips
+  p_(U(0,ring(6,a=>Xf(Bx([0,0,.5],[.19,.2,.045],.05),[0,.62,-.02],[-.16,a+.52,0]))),red,{...L,tag:'robe',cf:LACE(red,.12)});p_(U(0,ring(6,a=>Xf(Bx([0,-.19,.5],[.2,.035,.06],.025),[0,.62,-.02],[-.16,a+.52,0]))),g,{...GOLD,tag:'robe'});
+  both((s,l)=>{const e=l.arm[1],k=l.leg[1],pl=(i,f)=>Xf(f,[s*(.66+.075*i),1.56-.17*i,-.02],[0,0,-s*(.5+.16*i)]);
+   p_(U(0,[0,1,2].map(i=>pl(i,Bx([0,0,0],[.14,.065,.34],.045)))),red,{...L,tag:'pad'});p_(U(0,[0,1,2].map(i=>pl(i,Bx([.13,-.02,0],[.03,.06,.36],.025)))),g,{...GOLD,tag:'pad'});
+   p_(U(.03,Cy(near(e,l.arm[2],.3),near(e,l.arm[2],.86),.23,.04,.27)),red,{...L,tag:'vest'});p_(band(e,l.arm[2],.84,.27,.035),g,{...GOLD,tag:'vest'});
+   p_(U(.04,Cy(near(k,l.leg[2],.15),near(k,l.leg[2],.82),.215,.04,.19),Sp([k[0],k[1],k[2]+.12],.12)),red,{...L,tag:'vest',cf:(x,y,z)=>Math.abs(Math.abs(x)-.34)<.045&&z>.1?g:red})});
+  // the helmet: a ribbed bowl, neck guard in three steps, and horns
+  const bowl=In(.04,Of(cran,.14),Pl([0,-1,0],-.43));K(Su(.015,bowl,ring(10,a=>Xf(Bx([0,.9,.75],[.018,.5,.35],.012),[0,0,0],[-.5,a,0]))),'#a51d28',{sk:1,cl:1});
+  const step=(i)=>Su(.02,Cy([0,.38-i*.19,-.06],[0,.52-i*.19,-.04],.99+i*.1,.03,.86+i*.08),Cy([0,.2-i*.19,-.06],[0,.75,-.04],.8+i*.09,.02,.74+i*.08),Bx([0,.3,.86],[1.5,1,.72],.05));
+  [0,1,2].forEach(i=>{K(step(i),red,{sk:1,cl:.7});K(In(.01,Of(step(i),.012),Bx([0,.39-i*.19,0],[1.6,.028,1.6],.008)),g,GOLD)});
+  K(U(.02,[-1,1].map(s=>Xf(Bx([0,0,0],[.06,.2,.15],.05),[s*.89,.42,.34],[0,s*.7,-s*.3]))),red,{sk:1,cl:.7});K(U(0,[-1,1].map(s=>Sp([s*.93,.42,.44],.055))),g,GOLD);
+  K(In(.02,Of(cran,.22),Bx([0,.49,.7],[.62,.05,.42],.03)),dk,{cl:1});
+  K(U(.04,[-1,1].map(s=>Tu(.03,[[s*.08,.68,.76],[s*.36,.8,.74],[s*.58,1.06,.64],[s*.62,1.4,.52],[s*.5,1.58,.46]],[.085,.105,.085,.055,.012]))),g,{...GOLD,sk:1});
+  K(Cy([0,.68,.72],[0,.7,.86],.16,.04),g,GOLD);K(Sp([0,.7,.87],.075),'#ff3b3b',{cl:1,cs:.6});K(Sp([0,.98,-.04],.1),g,GOLD);
+  p_(hd(In(.02,Of(skin,.045),Pl([0,1,0],-.5),Pl([0,0,-1],-.3))),'#a51d28',{sk:1,cl:.8,tag:'face',cs:.7});
+  // swords and a banner
+  p_(U(0,Cp([.54,1.02,.34],[.72,.44,-.62],.062,.05),Cp([.62,.96,.34],[.76,.5,-.4],.045,.038)),'#3a2450',{cl:1,tag:'@sword',cs:.7});p_(U(0,To([.552,1.06,.41],[-.16,.55,.78],.07,.04),Sp([.52,1.24,.66],.055),Sp([.62,1.12,.54],.045)),g,{...GOLD,tag:'@sword',cs:.6});p_(U(0,Cp([.55,1.08,.43],[.52,1.22,.63],.043),Cp([.62,1.0,.4],[.62,1.11,.53],.035)),'#f4f1ff',{tag:'@sword',cs:.5});
+  p_(U(.02,Cp([0,1.2,-.46],[0,1.9,-.64],.045),Cp([0,1.9,-.64],[0,3.44,-.66],.04),Cp([0,3.34,-.66],[.6,3.34,-.66],.028)),'#8a5a2c',{tag:'cape',cs:.8});p_(Sp([0,3.5,-.66],.075),g,{...GOLD,tag:'cape',cs:.7});
+  const fl=Bx([.33,2.86,-.66],[.27,.47,.03],.02);p_(fl,C,{sk:1,tag:'@flag'});p_(U(0,[-1,1].map(q=>In(.005,Of(fl,.012),mk((x,y,z)=>Math.max(bananaD(x-.33,y-2.92,2.1),-q*(z+.66)),[-9,-9,-9,9,9,9])))),'#ffe14a',{tag:'@flag',cs:.6});
+  p_(tailOf(.105),dk,{sk:1,tag:'fur'});p_(U(0,[1,2,3].map(i=>Sp(TL[i+1],.135))),red,{sk:1,cl:.7,tag:'fur'});
+  lids(X)}};
+// ---------- Astronaut chef ----------
+NEW.astrochef={suit:1,glove:'#ff6a1e',shoe:'#c3cbe0',sole:'#6a7088',cuff:'#c3cbe0',plain:1,
+ bones:{...LID,orb:['chest',[0,1.9,0]],pan:['hips',[-.52,.9,.12]]},
+ arm:['#ff6a1e','#fffaf0',s=>[P(U(.01,To([0,0,-.44],[0,0,1],.22,.07),To([0,0,-1.1],[0,0,1],.255,.05)),'#c3cbe0',{m:1,tag:'fore'}),P(U(.02,Cy([0,0,-1.02],[0,0,-.76],.29,.05)),'#fffaf0',{sk:1,tag:'fore'}),P(U(0,[0,1].map(i=>Sp([s*(-.07+i*.14),.28,-.9],.04))),'#ff6a1e',{cl:1,tag:'fore'})]],
+ make(X){const{p_,hd,K,C,cran}=X,w='#fffaf0',o='#ff6a1e';
+  p_(Di(suitOf(X,.095),(x,y,z)=>.014*Math.sin(y*24),.03),w,{sk:1,tag:'vest'});
+  p_(front(X,.115,(x,y)=>Math.max(Math.abs(x-.2+.14*(y-1.15))-.013,Math.abs(y-1.2)-.28)),'#b9b2d6',{tag:'vest',cs:.6,nl:1});
+  p_(U(0,[0,1,2].flatMap(i=>[-.12,.12].map(x=>Sp([x,1.04+i*.15,.46-.014*i],.046)))),o,{cl:1,tag:'vest',cs:.6});
+  p_(In(.03,Of(U(.12,X.torso,El([0,.66,.06],[.44,.4,.36])),.125),D2((x,y)=>Math.hypot(Math.max(0,Math.abs(x)-.2),Math.max(0,Math.abs(y-.65)-.16))-.1)),C,{sk:1,tag:'robe'});
+  p_(In(.01,Of(U(.12,X.torso,El([0,.66,.06],[.44,.4,.36])),.145),D2((x,y)=>Math.max(Math.hypot(x,y-.62)-.11,.075-Math.hypot(x,y-.62)))),w,{tag:'robe',cs:.6});
+  p_(belt(X,.14,.88,.045),'#c3cbe0',{m:1,tag:'cape'});p_(U(.02,To([0,1.53,0],[0,1,.08],.47,.1)),'#c3cbe0',{m:1,sk:1,tag:'cape'});
+  p_(U(.04,Sp([0,1.4,.46],.09),[-1,1].map(s=>strip([s*.02,1.38,.5],[s*.17,1.17,.54],.065,.025))),'#e3264a',{sk:1,tag:'cape'});
+  both((s,l)=>[p_(U(0,[.4,.6].map(t=>band(l.arm[0],l.arm[1],t,.235,.035)),[.55,.75].map(t=>band(l.leg[1],l.leg[2],t,.215,.04))),o,{tag:'vest'}),p_(El([s*.6,1.42,.02],[.14,.14,.14]),'#3558c8',{cl:1,tag:'pad'})]);
+  // the helmet stays open so he can taste, and wears the tall hat on top
+  const shell=Su(.02,Sp([0,.08,-.02],1.0),Sp([0,.08,-.02],.92)),hole=El([0,.02,.95],[.72,.68,.8]);
+  K(Su(.04,shell,hole,Bx([0,-1.06,0],[1.3,.34,1.3],.05)),w,{sk:1,cl:1});
+  K(In(.02,Of(shell,.04),Su(.02,El([0,.02,.95],[.82,.78,.9]),El([0,.02,.95],[.69,.65,.9]))),o,{cl:1});
+  K(U(.02,[-1,1].map(s=>Cy([s*.92,.04,-.04],[s*1.1,.04,-.04],.22,.06))),'#c3cbe0',{m:1});
+  K(Cy([0,.94,-.06],[0,1.24,-.07],.44,.04,.46),w,{sk:1});K(In(.01,Of(Cy([0,.94,-.06],[0,1.24,-.07],.44,.04,.46),.015),Bx([0,1.04,0],[1,.05,1],.01)),C);
+  K(U(.1,El([0,1.38,-.08],[.52,.24,.5]),ring(6,a=>Sp([Math.cos(a)*.36,1.4,-.08+Math.sin(a)*.34],.22)),Sp([.06,1.52,-.08],.24)),w,{sk:1});
+  // lunch is still in orbit
+  const egg=[1.34,2.5,0];p_(Di(El(egg,[.21,.055,.18]),(x,y,z)=>.018*Math.sin(x*31)*Math.sin(z*27),.03),'#ffffff',{cl:1,tag:'@orb',cs:.6});p_(Sp([egg[0],egg[1]+.05,egg[2]],.085),'#ffb31f',{cl:1,tag:'@orb',cs:.6});
+  p_(Sp([-1.32,1.85,.1],.15),'#e3353a',{cl:1,tag:'@orb',cs:.7});p_(U(0,ring(4,a=>Cp([-1.32,2.0,.1],[-1.32+Math.cos(a)*.09,1.98,.1+Math.sin(a)*.09],.025,.008))),'#35a84a',{tag:'@orb',cs:.4});
+  p_(Su(.015,Cp([.1,1.75,-1.32],[-.12,1.66,-1.34],.07,.1),Sp([-2,0,0],.01)),'#f08a2e',{cl:1,tag:'@orb',cs:.6});p_(Cp([.1,1.75,-1.32],[.24,1.82,-1.31],.035,.015),'#35a84a',{tag:'@orb',cs:.5});
+  p_(strip([-.6,.9,.12],[-.66,.62,.12],.035,.03),'#3a2450',{tag:'@pan',cs:.6});p_(Su(.02,Xf(Cy([0,-.04,0],[0,.04,0],.22,.03),[-.7,.4,.12],[0,0,1.5]),Xf(Cy([0,.0,0],[0,.1,0],.17,.02),[-.7,.4,.12],[0,0,1.5])),'#4b4668',{m:1,tag:'@pan',cs:.6});
+  p_(tailOf(.11,5),w,{sk:1,tag:'fur'});p_(U(0,[1,2,3].map(i=>Sp(TL[i],.14))),o,{tag:'fur'});p_(Sp(TL[5],.13),'#c3cbe0',{m:1,tag:'fur'});
+  lids(X)}};
+// ---------- Beekeeper ----------
+const BEES=[[.98,2.75],[1.2,2.0],[1.05,1.5],[.85,3.15]];
+NEW.beekeeper={suit:1,glove:'#c98f46',shoe:'#6b4a2a',sole:'#3f2c1c',cuff:'#a5713a',plain:1,
+ bones:{...LID,...Object.fromEntries(BEES.map(([r,y],i)=>['bee'+(i+1),['chest',[r,y,0]]])),can:['hips',[.5,.88,.16]],s1:['can',[.66,.86,.3]],s2:['can',[.66,.86,.3]]},
+ arm:['#c98f46','#f3ead0',s=>[P(U(.03,Cy([0,0,-.78],[0,0,-.3],.24,.04,.34)),'#c98f46',{sk:1,tag:'fore'}),P(To([0,0,-.78],[0,0,1],.335,.035),'#a5713a',{tag:'fore'}),P(Xf(Bx([0,0,0],[.12,.02,.14],.02),[0,.27,-1.15],[.03,.2,0]),'#d9952f',{tag:'fore'})]],
+ make(X){const{p_,hd,K,cran}=X,c='#f3ead0',br='#a5713a',straw='#e8c46a';
+  p_(Di(suitOf(X,.085),(x,y,z)=>.012*Math.sin(y*22+3*Math.sin(x*5+z*4)),.03),c,{sk:1,tag:'vest'});
+  p_(front(X,.1,(x,y)=>Math.abs(x)-.022),'#8a7a5c',{tag:'vest',cs:.5,nl:1});
+  p_(belt(X,.13,.87,.06),br,{sk:1,tag:'cape'});p_(Bx([0,.87,.49],[.09,.075,.04],.025),'#ffc83d',{...GOLD,tag:'cape',cs:.6});
+  p_(front(X,.115,(x,y)=>{const h=(cx,cy)=>{const a=Math.abs(x-cx),b=Math.abs(y-cy);return Math.max(a*.866+b*.5,b)-.072};return Math.min(h(.2,1.28),h(.2,1.135),h(.075,1.208))}),'#ffb01f',{cl:1,tag:'vest',cs:.45});
+  both((s,l)=>[p_(Sp([l.arm[1][0]+s*.08,l.arm[1][1],l.arm[1][2]-.1],.16),br,{tag:'vest'}),p_(In(.01,Of(U(0,X.legs),.11),Bx([s*.3,.44,.25],[.13,.12,.2],.04)),br,{tag:'vest'}),p_(band(l.leg[1],l.leg[2],.72,.21,.05),br,{tag:'vest'})]);
+  // a hat with a veil all round
+  K(U(.06,Cy([0,.6,-.02],[0,.68,-.02],1.1,.04),El([0,.8,-.02],[.64,.4,.62])),straw,{sk:1,cf:(x,y,z)=>Math.sin(Math.hypot(x,z-.1)*34)>.5?'#cda24d':straw});
+  K(Cy([0,.68,-.02],[0,.84,-.02],.65,.03,.63),br);
+  const veil={cell:.018,nl:1};K(U(0,ring(22,a=>{const x=Math.sin(a),z=Math.cos(a);return z>.8?[]:[Cp([x*1.03,.6,z*1.0-.02],[x*.82,-.6,z*.78-.02],.014)]}).flat()),'#5b5374',veil);
+  K(To([0,-.6,-.02],[0,1,0],.8,.022),'#5b5374',veil);K(To([0,.6,-.02],[0,1,0],1.06,.04),br);
+  p_(U(.04,To([0,1.52,0],[0,1,.1],.42,.1)),c,{sk:1,tag:'cape'});
+  // the smoker, and who it is for
+  p_(Cy([.6,.62,.18],[.62,.9,.18],.14,.04),'#c3cbe0',{m:1,tag:'@can',cs:.7});p_(U(.02,Cy([.62,.9,.18],[.66,1.0,.3],.1,.02,.035),strip([.58,.68,.04],[.56,.86,.02],.05,.03)),'#8a5a2c',{tag:'@can',cs:.6});
+  [1,2].forEach(i=>p_(U(.04,Sp([.68,1.04,.33],.075),Sp([.73,1.07,.33],.05)),'#d9d2e6',{tag:'@s'+i,cs:.8}));
+  BEES.forEach(([r,y],i)=>{const t='@bee'+(i+1),o=[r,y,0],q=(a,b,c_)=>[o[0]+a,o[1]+b,o[2]+c_];
+   p_(El(o,[.09,.085,.13]),'#ffcb1f',{cl:1,tag:t,cs:.45,cf:(x,yy,z)=>Math.floor((z+5)/.055)&1?'#1c1230':'#ffcb1f'});p_(Sp(q(0,.02,.13),.062),'#1c1230',{cl:1,tag:t,cs:.45});p_(U(0,[-1,1].map(s=>Xf(El([0,0,0],[.085,.016,.055]),q(s*.09,.09,-.01),[0,s*.4,s*.5]))),'#eafaff',{e:1,tag:t,cs:.45})});
+  p_(tailOf(.11,5),c,{sk:1,tag:'fur'});p_(Sp(TL[5],.14),br,{tag:'fur'});
+  lids(X)}};
+// ---------- Disco ball head ----------
+const BALL=[0,.12,-.02],facet=inHead((x,y,z)=>{const X_=x-BALL[0],Y=y-BALL[1],Z=z-BALL[2],la=Math.asin(Math.max(-1,Math.min(1,Y/Math.hypot(X_,Y,Z))))/.23+20,row=Math.floor(la),n=Math.max(5,Math.round(27*Math.cos((row-19.5)*.23))),lo=(Math.atan2(X_,Z)/6.2832+1)*n,col=Math.floor(lo);
+ if(la-row<.1||lo-col<.1)return'#4a4a6e';const q=rnd(row*31+col%n*7);return q>.93?'#ff8ad4':q>.86?'#7cf2ff':q>.6?'#ffffff':q>.3?'#c9d2ee':'#939dc4'});
+NEW.disco={suit:1,glove:'#fffaf0',shoe:'#ffc83d',sole:'#b0367f',cuff:'#ffc83d',plain:1,
+ bones:{ball:['head',HEAD(...BALL)],...Object.fromEntries([[1.08,.55,.35],[-1.12,.2,.25],[.6,1.12,.3],[-.72,.92,.4],[.95,-.38,.5]].map((p,i)=>['spk'+(i+1),['head',HEAD(...p)]]))},
+ arm:['#fffaf0','#7c3df0',s=>[P(U(.04,Cy([0,0,-.7],[0,0,-.42],.33,.04,.22)),'#fffaf0',{sk:1,tag:'fore'}),P(U(0,[0,1,2,3,4,5].map(i=>Sp([(i%2?.07:-.07),.25+i*.004,-.85-i*.14],.04))),'#ffc83d',{...GOLD,tag:'fore'})]],
+ make(X){const{p_,hd,C}=X,v='#7c3df0',w='#fffaf0',g='#ffc83d';
+  p_(suitOf(X,.06),v,{sk:1,cl:.8,tag:'vest',cf:(x,y,z)=>noise(x,y,z,29)>.33?'#c9a8ff':v});
+  p_(front(X,.08,(x,y)=>Math.abs(x)-.3*(y-1.02)),'#8a4a22',{tag:'vest',cs:.7,nl:1});
+  p_(U(.03,both((s)=>[strip([s*.02,1.02,.44],[s*.27,1.5,.37],.045,.03),Xf(Poly([[s*.1,1.56],[s*.52,1.44],[s*.24,1.26]],.03,.02),[0,0,.38],[0,s*.28,0])])),w,{sk:1,tag:'cape'});
+  p_(strip([-.22,1.42,.4],[0,1.14,.47],.018,.016),g,{...GOLD,tag:'vest',cs:.4,nl:1});p_(strip([.22,1.42,.4],[0,1.14,.47],.018,.016),g,{...GOLD,tag:'vest',cs:.4,nl:1});p_(Xf(In(.01,El([0,0,0],[.11,.11,.05]),mk((x,y)=>starD(x,y,.1),[-9,-9,-9,9,9,9])),[0,1.1,.49]),g,{...GOLD,tag:'vest',cs:.5});
+  p_(belt(X,.12,.87,.07),w,{tag:'cape'});p_(Cy([0,.87,.44],[0,.87,.51],.11,.02),g,{...GOLD,tag:'cape',cs:.6});
+  both((s,l)=>[p_(Cy(near(l.leg[1],l.leg[2],.25),near(l.leg[1],l.leg[2],1),.17,.05,.35),v,{sk:1,cl:.8,tag:'shin'}),p_(band(l.leg[1],l.leg[2],.98,.31,.045),g,{...GOLD,tag:'shin'})]);
+  p_(hd(Sp(BALL,.98)),'#c9d2ee',{m:1,tag:'@ball',cs:.5,cf:facet});
+  p_(hd(U(.02,Cy([0,1.06,-.02],[0,1.2,-.02],.17,.03),To([0,1.3,-.02],[0,0,1],.1,.035))),'#ffc83d',{...GOLD,tag:'hood'});
+  const ball=Sp(BALL,.98),two=k=>(x,y)=>Math.min(starD(x-.34,y-.22,k),starD(x+.34,y-.22,k));
+  p_(hd(In(.008,Of(ball,.045),D2((x,y)=>Math.min(two(.37)(x,y),Math.max(Math.abs(x)-.15,Math.abs(y-.25)-.03))))),g,{cl:1,tag:'face',cs:.5});
+  p_(hd(In(.006,Of(ball,.065),D2(two(.27)))),'#2a1c48',{cl:1,tag:'face',cs:.45,nl:1});p_(hd(In(.005,Of(ball,.08),D2((x,y)=>Math.max(two(.2)(x,y),Math.abs((Math.abs(x)-.34)+.6*(y-.24)+.05)-.022)))),'#ffffff',{e:1,tag:'face',cs:.4,nl:1});
+  const grin=(x,y)=>Math.max((Math.hypot(x/.34,(y+.25)/.22)-1)*.2,y+.27-.3*x*x);
+  p_(hd(In(.008,Of(ball,.04),D2((x,y)=>grin(x,y)-.032))),'#1c1230',{tag:'face',cs:.5});p_(hd(In(.006,Of(ball,.058),D2(grin))),'#ffffff',{tag:'face',cs:.45,nl:1});
+  [[1.08,.55,.35],[-1.12,.2,.25],[.6,1.12,.3],[-.72,.92,.4],[.95,-.38,.5]].forEach((q,i)=>p_(hd(Xf(U(.006,[0,1,2,3].map(j=>Xf(Cp([0,0,0],[0,.17,0],.028,.004),[0,0,0],[0,0,j*1.5708]))),q)),'#ffffff',{e:1,tag:'@spk'+(i+1),cs:.4,nl:1}));
+  p_(tailOf(.105,5),v,{sk:1,tag:'fur'});p_(Sp(TL[5],.17),'#c9d2ee',{m:1,tag:'fur',cs:.6})}};
+// ---------- Cardboard robot ----------
+const CB='#c99a5b',card=(x,y,z)=>noise(x,y,z,31)>.4?'#bb8a4c':CB;
+NEW.cardboard={suit:1,glove:'#b88546',shoe:'#c99a5b',sole:'#8a6236',cuff:'#c3cbe0',plain:1,
+ bones:{...LID,key:['chest',[0,1.2,-.52]],needle:['chest',[-.2,1.2,.5]],flap:['chest',[0,.84,-.44]]},
+ arm:['#b88546','#c3cbe0',s=>[P(U(0,Array.from({length:8},(_,i)=>To([0,0,-.4-i*.17],[0,0,1],.225,.065))),'#c3cbe0',{m:1,tag:'fore'}),P(Bx([0,0,-.58],[.3,.28,.2],.04),CB,{sk:1,tag:'fore'}),P(Bx([0,.285,-.58],[.31,.012,.07],.006),'#e8d39a',{cl:1,tag:'fore'})]],
+ make(X){const{p_,hd,K,C}=X,B_={sk:1,cf:card},tp='#ecd9a0',ink='#3a2a24';
+  p_(Di(U(.05,long(X,.035),Of(U(0,X.legs),.035),X.torso),(x,y,z)=>.022*Math.sin((Math.abs(x)*.75-y)*52),.03),'#9aa6c6',{m:1,tag:'vest',cs:.9});
+  p_(Bx([0,1.17,0],[.54,.4,.44],.045),CB,{...B_,tag:'cape'});p_(Bx([0,.74,.0],[.47,.13,.39],.035),CB,{...B_,tag:'cape'});p_(Bx([0,.89,0],[.42,.03,.35],.02),ink,{tag:'cape'});
+  p_(U(0,Bx([0,1.57,0],[.12,.014,.45],.008),Bx([0,1.4,.445],[.12,.18,.012],.008),Bx([0,1.4,-.445],[.12,.18,.012],.008)),tp,{cl:1,tag:'cape',cs:.7});
+  p_(Cy([-.2,1.2,.43],[-.2,1.2,.47],.17,.015),'#fff6e6',{tag:'cape',cs:.6});p_(To([-.2,1.2,.47],[0,0,1],.17,.028),ink,{tag:'cape',cs:.5});p_(strip([-.2,1.19,.5],[-.2,1.33,.5],.018,.012),'#e3264a',{tag:'@needle',cs:.35,nl:1});
+  [[.13,1.28,'#e3264a'],[.33,1.28,'#2f6df6'],[.13,1.09,'#35c46a'],[.33,1.09,'#ffcb1f']].forEach(([x,y,c])=>p_(Su(.01,Cy([x,y,.43],[x,y,.51],.078,.02),To([x,y,.52],[0,0,1],.04,.012)),c,{cl:1,tag:'cape',cs:.5}));
+  p_(U(0,[.955,.99,1.025].map(y=>Bx([.05,y,.443],[.24,.01,.008],.004))),ink,{tag:'cape',cs:.45,nl:1});
+  p_(Bx([0,.72,-.45],[.3,.16,.022],.01),CB,{...B_,tag:'@flap'});
+  p_(U(.02,Cy([0,1.2,-.42],[0,1.2,-.62],.05,.02),[-1,1].map(s=>To([s*.15,1.2,-.64],[0,0,1],.12,.045))),'#c3cbe0',{m:1,tag:'@key',cs:.7});
+  both((s,l)=>{const k=l.leg[1],e=l.arm[1];p_(Xf(Bx([0,0,0],[.25,.22,.3],.035),[s*.6,1.43,-.02],[0,0,-s*.28]),CB,{...B_,tag:'pad'});p_(Xf(Bx([0,.225,0],[.08,.012,.31],.006),[s*.6,1.43,-.02],[0,0,-s*.28]),tp,{cl:1,tag:'pad',cs:.7});
+   const q=new T.Quaternion().setFromUnitVectors(V(0,0,1),V(...dir(e,l.arm[2])).normalize());p_(Xf(Bx([0,0,0],[.23,.23,.18],.035),near(e,l.arm[2],.6),q),CB,{...B_,tag:'vest'});
+   p_(Bx([k[0]+s*.03,.34,.06],[.21,.17,.2],.035),CB,{...B_,tag:'shin'});p_(Cy([k[0]+s*.03,.38,.25],[k[0]+s*.03,.38,.29],.075,.015),s>0?'#2f6df6':'#e3264a',{cl:1,tag:'shin',cs:.6})});
+  // the head is a box with a window cut out. It flies off
+  const b=Bx([0,.1,-.04],[.88,.8,.8],.06),hole=Bx([0,.0,.9],[.64,.6,.75],.06);K(Su(.02,b,Bx([0,.08,-.04],[.8,.72,.72],.04),hole,Bx([0,-1.12,0],[1.4,.46,1.4],.02)),CB,B_);
+  K(Su(.01,Bx([0,0,.76],[.73,.69,.022],.012),Bx([0,0,.76],[.64,.6,.2],.06)),ink,{nl:1});
+  K(U(0,Bx([0,.905,-.04],[.14,.012,.82],.006),Bx([0,.66,.765],[.14,.24,.012],.006),Bx([0,.55,-.845],[.14,.35,.012],.006)),tp,{cl:1,cs:.7});
+  K(U(0,[-1,1].map(s=>Cy([s*.86,.12,-.04],[s*1.02,.12,-.04],.2,.04))),'#c3cbe0',{m:1});K(U(0,[-1,1].map(s=>Cy([s*1.0,.12,-.04],[s*1.08,.12,-.04],.1,.025))),'#e3264a',{cl:1});
+  K(Xf(Poly([[0,.2],[.14,.02],[.055,.02],[.055,-.18],[-.055,-.18],[-.055,.02],[-.14,.02]],.016,.008),[.885,.5,-.25],[0,1.5708,0]),ink,{nl:1,cs:.5});
+  K(Xf(Bx([0,0,0],[.24,.012,.28],.006),[-.52,.93,.1],[0,.3,.16]),CB,B_);
+  K(U(.01,Tu(.01,[[.34,.88,-.1],[.4,1.2,-.1],[.58,1.3,-.08]],.04),Tu(.01,[[-.3,.88,-.2],[-.3,1.34,-.2]],.035)),'#f4f1ff',{cf:(x,y)=>Math.floor(y*11)&1?'#e3264a':'#ffffff'});K(Cy([.56,1.3,-.08],[.66,1.33,-.08],.11,.02),'#2f6df6',{cl:1,cs:.6});K(Cy([-.3,1.34,-.2],[-.3,1.44,-.2],.13,.02),'#e3264a',{cl:1,cs:.6});
+  p_(U(.02,TL.slice(1).map((p,i)=>strip(TL[i],near(TL[i],p,.82),.095,.095))),CB,{...B_,tag:'fur'});p_(Sp(TL[5],.14),C,{cl:1,tag:'fur'});
+  lids(X)}};
+// ---------- Scarecrow ----------
+const plaid=(x,y,z)=>{const a=Math.floor((x+z*.6+9)/.13)&1,b=Math.floor(y/.13)&1;return a&&b?'#7c1f2c':a||b?'#c2392f':'#e8683f'};
+const STRAW='#f0cd5e';
+NEW.scarecrow={flat:1,glove:'#c9a066',shoe:'#6b4a2a',sole:'#3f2c1c',cuff:'#c9a066',plain:1,
+ bones:{...LID,crow:['chest',[.76,1.66,-.02]],wingL:['crow',[.86,1.84,-.04]],wingR:['crow',[.66,1.84,-.04]]},
+ arm:['#c9a066','#c2392f',s=>[P(U(.02,ring(13,(a,i)=>Cp([Math.cos(a)*.2,Math.sin(a)*.2,-.5],[Math.cos(a)*(.28+rnd(i)*.08),Math.sin(a)*(.28+rnd(i)*.08),-.22-rnd(i+3)*.1],.04,.008))),STRAW,{tag:'fore'}),P(To([0,0,-.52],[0,0,1],.22,.05),'#8a6236',{tag:'fore'}),P(Xf(Bx([0,0,0],[.12,.02,.14],.02),[0,.25,-1.05],[.03,.2,0]),'#2f6df6',{tag:'fore'})]],
+ make(X){const{p_,hd,K,C,cran,skin}=X,den='#3f62a8',rope='#d9b470';
+  p_(U(.04,coat(X,.055,.8,1.62),long(X,.055)),'#c2392f',{sk:1,tag:'vest',cf:plaid});
+  p_(U(.04,legs_(X,.065),In(.02,Of(X.torso,.085),D2((x,y)=>Math.max(Math.abs(x)-.25,y-1.24,.7-y)))),den,{sk:1,tag:'vest'});
+  p_(U(0,[-1,1].map(s=>In(.01,Of(X.torso,.095),D2((x,y)=>Math.max(Math.abs(x-s*(.22+.12*(y-1.24)))-.045,1.18-y))))),den,{tag:'vest'});p_(U(0,[-1,1].map(s=>Sp([s*.21,1.22,.47],.045))),'#ffc83d',{...GOLD,tag:'vest',cs:.6});
+  p_(front(X,.105,(x,y)=>Math.max(Math.abs(x+.09)-.085,Math.abs(y-1.04+.3*x)-.085)),'#e8a03a',{tag:'vest',cs:.6});
+  p_(belt(X,.115,.87,.04),rope,{tag:'cape',cf:(x,y,z)=>Math.sin(x*40+y*60)>0?rope:'#b08c4a'});p_(U(.02,Sp([.12,.87,.48],.07),[-1,1].map(s=>Tu(.01,[[.12,.86,.5],[.12+s*.09,.68,.52],[.12+s*.07,.52,.5]],.028))),rope,{tag:'robe',cs:.7});
+  const st=(c,R,n,l,d,t)=>p_(U(.02,tufts(c,R,n,l,.045,d)),STRAW,{sk:1,tag:t,cs:.8,cf:(x,y,z)=>noise(x,y,z,25)>.2?'#d9ab3f':STRAW});
+  st([0,1.55,-.02],[.34,.3],17,.28,.55,'cape');st([0,.72,0],[.4,.34],13,.17,.9,'robe');
+  both((s,l)=>{st(near(l.leg[1],l.leg[2],.84),[.14,.14],11,.2,.75,'shin');st(near(l.arm[1],l.arm[2],.6),[.17,.17],9,.2,.7,'vest');p_(band(l.leg[1],l.leg[2],.8,.19,.035),rope,{tag:'shin'});p_(In(.01,Of(U(0,X.legs),.09),Bx([s*.3,.46+s*.06,.25],[.1,.09,.2],.02)),s>0?'#e8a03a':'#c2392f',{tag:'vest'})});
+  // sewn on nose and grin
+  p_(hd(Cp([0,-.1,.72],[0,-.13,.96],.085,.012)),'#f08a2e',{cl:.5,tag:'face',cs:.5});
+  p_(hd(In(.005,Of(skin,.04),D2((x,y)=>Math.min(...[-.3,-.22,.22,.3].map(u=>Math.max(Math.abs(x-u)-.012,Math.abs(y+.36-.9*(Math.abs(u)-.18)**1)-.06)))))),'#3a2a24',{tag:'face',cs:.4,nl:1});
+  // the hat has been out in all weathers
+  const A=f=>Xf(f,[0,.02,-.04],[-.08,0,.08]),felt='#8a6236';
+  K(A(U(.1,Di(Cy([0,.5,0],[0,.6,0],1.06,.04),(x,y,z)=>.05*Math.sin(Math.atan2(x,z)*5),.06),Tu(.1,[[0,.6,0],[.02,.98,-.04],[.14,1.3,-.14],[.46,1.38,-.24]],[.6,.38,.2,.06]))),felt,{sk:1});
+  K(A(In(.02,Of(El([0,.72,0],[.57,.25,.57]),.02),Bx([0,.72,0],[1,.065,1],.02))),C,{sk:1});K(A(Xf(Bx([0,0,0],[.13,.12,.03],.01),[-.22,.96,.38],[-.35,-.5,.15])),'#e8a03a',{cs:.6});
+  K(A(U(.02,ring(19,(a,i)=>Cp([Math.sin(a)*.66,.54,Math.cos(a)*.66],[Math.sin(a)*(1.08+rnd(i)*.16),.34-rnd(i+4)*.1,Math.cos(a)*(1.08+rnd(i)*.16)],.045,.008)).filter((q,i)=>i>2&&i<17))),STRAW,{sk:1,cs:.8});
+  // a crow who is not scared at all
+  const q=[.76,1.66,-.02],at=(x,y,z)=>[q[0]+x,q[1]+y,q[2]+z],k='#231c3a';
+  p_(U(.05,El(at(0,.16,0),[.14,.16,.2]),Sp(at(0,.34,.1),.115),Cp(at(0,.14,-.14),at(0,.06,-.38),.07,.02)),k,{sk:1,cl:.7,tag:'@crow',cs:.6});
+  p_(Cp(at(0,.33,.18),at(0,.3,.34),.05,.008),'#ffb01f',{cl:1,tag:'@crow',cs:.45});p_(U(0,[-1,1].map(s=>Sp(at(s*.075,.37,.17),.038))),'#ffffff',{tag:'@crow',cs:.35,nl:1});p_(U(0,[-1,1].map(s=>Sp(at(s*.092,.372,.19),.02))),'#1c1230',{tag:'@crow',cs:.3,nl:1});
+  for(const[s,n]of[[1,'L'],[-1,'R']])p_(U(.02,El(at(s*.14,.16,-.04),[.045,.12,.17]),Cp(at(s*.15,.12,-.12),at(s*.16,.04,-.3),.04,.01)),'#3a3060',{cl:.7,tag:'@wing'+n,cs:.5});
+  p_(U(0,[-1,1].map(s=>Cp(at(s*.05,.03,0),at(s*.06,-.06,.05),.02))),'#ffb01f',{tag:'@crow',cs:.4,nl:1});
+  p_(tailOf(.1,5),den,{sk:1,tag:'fur'});p_(U(.02,[0,1,2,3,4,5,6].map(i=>Cp(TL[4],[TL[5][0]+(rnd(i)-.5)*.5,TL[5][1]+(rnd(i+7)-.4)*.4,TL[5][2]+(rnd(i+3)-.3)*.4],.05,.008))),STRAW,{sk:1,tag:'fur',cs:.8});
+  lids(X)}};
+// ---------- Snow globe ----------
+const GC=[0,.14,.02],flakeAt=i=>{const a=i*2.4;return[Math.sin(a)*(.6+rnd(i)*.25),GC[1]-.5+rnd(i+2)*1.1,GC[2]+Math.cos(a)*(.6+rnd(i)*.25)]};
+NEW.snowglobe={suit:1,glove:'#e3264a',shoe:'#6b4a2a',sole:'#f4f8ff',cuff:'#fffaf0',plain:1,
+ bones:{...LID,...Object.fromEntries(Array.from({length:8},(_,i)=>['fk'+(i+1),['head',HEAD(...flakeAt(i))]]))},
+ arm:['#e3264a','#2f8a58',s=>[P(U(.03,Array.from({length:12},(_,i)=>Sp([Math.cos(i*.524)*.22,Math.sin(i*.524)*.22,-.46],.085))),'#fffaf0',{sk:1,tag:'fore'}),P(U(0,[0,1,2].map(i=>To([0,0,-.85-i*.18],[0,0,1],.238+i*.006,.028))),'#fffaf0',{tag:'fore',nl:1})]],
+ make(X){const{p_,hd,C}=X,gr='#2f8a58',w='#fffaf0',red='#e3264a',wood='#8a3f2c';
+  p_(U(.04,coat(X,.06,.8,1.62),long(X,.06)),gr,{sk:1,tag:'vest',cf:(x,y,z)=>{const u=((Math.atan2(x,z)*1.4+9)%.3)-.15,v=y-1.16;return Math.abs(v)<.14&&(Math.abs(u)<.022||Math.abs(v)<.022||Math.abs(Math.abs(u)-Math.abs(v))<.025&&Math.abs(v)<.1)?w:Math.abs(Math.abs(v)-.2)<.028?red:gr}});
+  p_(legs_(X,.055),'#3a3f6e',{sk:1,tag:'vest'});p_(belt(X,.08,.8,.05),w,{sk:1,tag:'cape'});
+  both((s,l)=>p_(U(.03,tufts(near(l.leg[1],l.leg[2],.9),[.17,.17],12,.07,.08,.3)),w,{sk:1,tag:'shin'}));
+  // the stand the globe sits on, with its brass plate
+  p_(U(.03,Cy([0,1.34,0],[0,1.47,.01],.76,.05,.68),Cy([0,1.47,.01],[0,1.62,.02],.62,.04,.58),To([0,1.62,.02],[0,1,0],.58,.05)),wood,{sk:1,cl:.8,tag:'cape',cf:(x,y,z)=>Math.sin(y*70+Math.sin(x*6+z*5)*2)>.7?'#72301f':wood});
+  p_(In(.01,Of(Cy([0,1.34,0],[0,1.47,.01],.76,.05,.68),.02),D2((x,y)=>Math.max(Math.abs(x)-.23,Math.abs(y-1.4)-.048))),'#ffc83d',{...GOLD,tag:'cape',cs:.6});
+  p_(U(.06,ring(13,(a,i)=>Sp([Math.cos(a)*.54,1.65+rnd(i)*.02,.02+Math.sin(a)*.54],.085+rnd(i+3)*.03))),'#f4faff',{cl:.4,tag:'cape'});
+  for(const[x,z,h]of[[.62,-.3,.36],[-.56,-.42,.46],[-.74,-.12,.28]])p_(U(.02,[0,1,2].map(i=>Cy([x,1.66+i*h*.24,z],[x,1.66+h*.4+i*h*.26,z],h*(.34-i*.07),.012,.01))),'#1f7a48',{tag:'cape',cs:.5});
+  // glints. The glass itself is added in the game
+  const on=(a,b,r=1.09)=>[GC[0]+Math.sin(a)*Math.cos(b)*r,GC[1]+Math.sin(b)*r,GC[2]+Math.cos(a)*Math.cos(b)*r];
+  p_(hd(U(.005,Tu(.005,[on(-.95,.35),on(-.85,.62),on(-.55,.84)],[.012,.032,.012]),Sp(on(-1.0,.14),.026),Tu(.005,[on(.85,-.28),on(.72,-.46),on(.55,-.56)],[.008,.02,.008]))),'#ffffff',{e:1,nl:1,tag:'hood',cs:.45});
+  p_(hd(Cy([0,GC[1]+1.04,GC[2]],[0,GC[1]+1.13,GC[2]],.15,.03,.08)),'#c3cbe0',{m:1,tag:'hood'});
+  Array.from({length:8},(_,i)=>p_(hd(Sp(flakeAt(i),.032+rnd(i+11)*.022)),'#ffffff',{e:1,nl:1,tag:'@fk'+(i+1),cs:.4}));
+  p_(tailOf(.11,5),gr,{sk:1,tag:'fur',cf:(x,y,z)=>Math.floor(z*6+20)&1?red:w});p_(Sp(TL[5],.17),w,{sk:1,tag:'fur'});
+  lids(X)}};
+// ---------- Plush toy ----------
+// dashes of thread along a line on the surface of f, seen from the front or the back
+const stitch=(f,r,pts)=>In(.004,Of(f,r),mk((x,y,z)=>{if(z<0)return 9;let d=9;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,along=(x-a[0])*ux+(y-a[1])*uy,perp=Math.abs((y-a[1])*ux-(x-a[0])*uy),end=Math.max(-along,along-L),m=((along/.13)%1+1)%1-.5;
+  d=Math.min(d,Math.max(perp-.012,end),Math.max(perp-.055,end,Math.abs(m)*.13-.018))}return d},[-9,-9,-9,9,9,9]));
+NEW.plush={suit:1,glove:'#d9925a',shoe:'#d9925a',sole:'#f29ab4',cuff:'#f7e0bd',plain:1,
+ bones:{...tailBones('chest')},
+ arm:['#d9925a','#d9925a',s=>[P(U(.01,[0,1,2,3,4,5,6,7].map(i=>Bx([0,.265,-.42-i*.17],[.018,.018,.045],.01))),'#5a2f22',{tag:'fore',nl:1}),P(Xf(Bx([0,0,0],[.14,.025,.15],.02),[-s*.06,.255,-1.0],[.03,.4,0]),'#6fb7d9',{tag:'fore'}),P(Cy([0,0,-.52],[0,0,-.36],.25,.06),'#f7e0bd',{sk:1,tag:'fore'})]],
+ make(X){const{p_,hd,C,cran,fh,skin}=X,f='#d9925a',cr='#f7e0bd',th='#5a2f22';
+  const body=suitOf(X,.1);p_(body,f,{sk:1,tag:'vest'});
+  p_(In(.02,Of(X.torso,.125),D2((x,y)=>Math.hypot(x/.29,(y-1.02)/.4)*.29-.29)),cr,{tag:'vest'});
+  p_(stitch(X.torso,.145,[[0,1.4],[0,.66]]),th,{tag:'vest',cs:.4,nl:1});
+  p_(In(.01,Of(X.torso,.14),D2((x,y)=>Math.max(Math.abs(x-.2)-.12,Math.abs(y-.9-.2*x)-.11))),'#6fb7d9',{tag:'vest',cs:.6});p_(stitch(X.torso,.16,[[.07,.99],[.31,1.04],[.34,.83],[.1,.78],[.07,.99]]),th,{tag:'vest',cs:.4,nl:1});
+  p_(U(.06,[[-.47,1.02,.14,.085],[-.52,.95,.16,.07],[-.5,1.09,.18,.06],[-.55,1.04,.1,.06]].map(q=>Sp(q.slice(0,3),q[3]))),'#ffffff',{sk:1,tag:'cape',cs:.6});
+  const hood=Su(.05,hd(U(.1,Of(cran,.13),Sp([0,.3,-.1],.64))),fh(.68,.98));p_(hood,f,{sk:1,tag:'hood'});
+  p_(stitch(hd(U(.1,Of(cran,.13),Sp([0,.3,-.1],.64))),.022,[[0,3.2],[0,2.72]]),th,{tag:'hood',cs:.4,nl:1});
+  p_(hd(U(.02,[-1,1].map(s=>Xf(El([0,0,0],[.34,.36,.14]),[s*.86,.62,-.06],[0,0,-s*.4])))),f,{sk:1,tag:'hood'});p_(hd(U(.02,[-1,1].map(s=>Xf(El([0,0,0],[.22,.24,.06]),[s*.87,.63,.07],[0,0,-s*.4])))),'#f29ab4',{tag:'hood'});
+  // two odd buttons for eyes
+  for(const[s,r,c]of[[-1,.22,'#3a2450'],[1,.25,'#2f6df6']]){const x=s*.23,y=.19;p_(hd(Su(.012,Cy([x,y,.56],[x,y,.71],r,.04),Cy([x,y,.69],[x,y,.8],r*.66,.02),[-1,1].flatMap(a=>[-1,1].map(b=>Sp([x+a*r*.24,y+b*r*.24,.7],.03))))),c,{cl:1,tag:'face',cs:.45});
+   p_(hd(U(.004,Cp([x-r*.24,y-r*.24,.705],[x+r*.24,y+r*.24,.705],.018),Cp([x-r*.24,y+r*.24,.705],[x+r*.24,y-r*.24,.705],.018))),cr,{tag:'face',cs:.35,nl:1});p_(hd(Sp([x-r*.45,y+r*.45,.715],.035)),'#ffffff',{e:1,tag:'face',cs:.35,nl:1})}
+  p_(hd(In(.005,Of(skin,.05),D2((x,y)=>Math.min(...[-.24,.24].map(u=>Math.max(Math.abs(x-u*1.2)-.014,Math.abs(y+.33)-.065)),Math.max(Math.abs(y+.33)-.012,Math.abs(x)-.31))))),th,{tag:'face',cs:.4,nl:1});
+  // a bow that trails when he runs
+  p_(U(.03,[-1,1].map(s=>Xf(El([0,0,0],[.21,.13,.08]),[s*.2,1.5,.42],[0,s*.3,s*.35])),Sp([0,1.46,.48],.09)),C,{sk:1,cl:.5,tag:'cape'});
+  for(const[s,n]of[[-1,'a'],[1,'b']])p_(ribbon([[s*.05,1.42,.5],[s*.17,1.2,.56],[s*.24,.96,.56]],.07,.022),C,{sk:1,tag:`@${n}1>${n}2`});
+  p_(tailOf(.13),f,{sk:1,tag:'fur'});p_(U(0,[1,2,3,4].map(i=>To(TL[i],dir(TL[i-1],TL[i+1]),.135,.018))),th,{tag:'fur',cs:.5,nl:1});p_(Xf(Bx([0,0,0],[.022,.14,.11],.01),[TL[3][0]+.16,TL[3][1]-.04,TL[3][2]]),'#fffaf0',{tag:'fur',cs:.6});
+ }};
+function tailBones(p){return{a1:[p,[-.05,1.42,.5]],a2:['a1',[-.17,1.2,.56]],b1:[p,[.05,1.42,.5]],b2:['b1',[.17,1.2,.56]]}}
+// ---------- Statue ----------
+const leaf=(a,b,r)=>{const m=near(a,b,.5),d=V(...dir(a,b)),L=d.length();return Xf(El([0,0,0],[r,L/2,r*.45]),m,new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()))};
+NEW.statue={flat:1,glove:'#b9bdca',shoe:'#a4a9b8',sole:'#8a8fa0',cuff:'#c9ccd8',plain:1,
+ bones:{dove:['chest',[-.66,1.66,0]],beak:['dove',[-.66,1.9,.1]]},
+ arm:['#b9bdca','#a4a9b8',s=>[P(U(.03,Cy([0,0,-.76],[0,0,-.5],.265,.04,.29)),'#d7dae3',{sk:1,tag:'fore'}),P(ribbon([[s*.02,.24,-.4],[-s*.1,.275,-.66],[s*.06,.27,-.84],[-s*.04,.29,-1.2]],.012,.02),'#3f4254',{tag:'fore',nl:1,keep:1}),P(Su(.03,Xf(El([0,0,0],[.13,.06,.24]),[s*.14,.22,-1.5],[0,.3,0]),Sp([0,-2,0],.1)),'#5f9a54',{tag:'fore',keep:1})]],
+ make(X){const{p_,hd,K,cran}=X,st='#c9ccd8',dk='#3f4254';
+  p_(coat(X,.04,.8,1.6),'#a4a9b8',{sk:1,tag:'vest'});
+  const sash=Su(.02,Di(coat(X,.085,.8,1.62),(x,y,z)=>.018*Math.sin((x*1.6+y)*26),.03),D2((x,y)=>x*.75+y-1.42),DB((x,y)=>-x*.75+y-1.42));p_(sash,st,{sk:1,tag:'vest'});
+  p_(Di(Su(.03,bell(.3,.58),Cy([0,.1,-.05],[0,.9,-.02],.5,.03,.37),Bx([0,.4,-.75],[.16,.5,.4],.06)),(x,y,z)=>.025*Math.sin(Math.atan2(x,z)*17),.04),st,{sk:1,tag:'robe'});
+  p_(belt(X,.115,.9,.045),'#8a8fa0',{tag:'cape'});p_(Sp([.36,1.44,.24],.11),'#e8eaf2',{tag:'cape',cs:.6});
+  p_(ribbon([[.16,1.24,.47],[.08,1.16,.49],[.14,1.08,.48],[.04,.98,.48]],.011,.016),dk,{tag:'vest',keep:1,nl:1,cs:.4});p_(hd(ribbon([[-.34,.62,.52],[-.24,.52,.59],[-.3,.42,.66],[-.2,.34,.66]],.012,.018)),dk,{tag:'face',keep:1,nl:1,cs:.4});
+  p_(Di(Sp([.5,1.5,-.16],.13),(x,y,z)=>.02*noise(x,y,z,33),.04),'#5f9a54',{tag:'pad',keep:1,cs:.7});p_(Di(In(.02,Of(X.torso,.1),Bx([-.3,.94,.3],[.12,.08,.3],.04)),(x,y,z)=>.018*noise(x,y,z,33),.04),'#5f9a54',{tag:'vest',keep:1,cs:.6});
+  // a wreath of stone leaves
+  K(To([0,.5,-.05],[0,1,.14],.68,.04),'#a4a9b8');K(U(0,ring(18,(a,i)=>{const x=Math.sin(a),z=Math.cos(a),y=.52-z*.08;return Math.abs(a-Math.PI*2)<.2||a<.2?[]:[leaf([x*.7,y,z*.68-.05],[Math.sin(a+(a<Math.PI?-.34:.34))*.8,y+(i&1?.24:.02),Math.cos(a+(a<Math.PI?-.34:.34))*.78-.05],.085)]}).flat()),'#d7dae3',{cs:.6});
+  // and somebody who likes to sit on him
+  const q=[-.66,1.66,0],at=(x,y,z)=>[q[0]+x,q[1]+y,q[2]+z],b='#8d9bc4';
+  p_(U(.06,El(at(0,.13,-.02),[.13,.13,.19]),Cp(at(0,.14,-.16),at(0,.18,-.36),.07,.03)),b,{sk:1,tag:'@dove',keep:1,cs:.6});p_(U(.01,[-1,1].map(s=>El(at(s*.12,.14,-.08),[.04,.09,.15]))),'#5f6c96',{tag:'@dove',keep:1,cs:.5});
+  p_(U(.04,Sp(at(0,.31,.11),.095),Cp(at(0,.16,.08),at(0,.3,.11),.075,.06)),'#6fc2b0',{cl:.6,tag:'@beak',keep:1,cs:.5});p_(Cp(at(0,.3,.19),at(0,.28,.3),.032,.008),'#ffb01f',{tag:'@beak',keep:1,cs:.4});p_(U(0,[-1,1].map(s=>Sp(at(s*.075,.33,.15),.028))),'#ff7a2f',{e:1,tag:'@beak',keep:1,cs:.3,nl:1});
+  p_(U(0,[-1,1].map(s=>Cp(at(s*.055,.02,0),at(s*.065,-.07,.03),.022))),'#ff7a6a',{tag:'@dove',keep:1,cs:.4,nl:1});
+ }};
+
+// places in FITS
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue'];
+ORDER_.forEach((n,i)=>{CLOTHES['av_'+n]=NEW[n];WEAR[35+i]={fit:'av_'+n,hat:null}});
+// everything of a statue is the same rock, but for what has since grown or sat down on it
+const stone=p=>{if(p.o.keep)return p;const c=new T.Color(p.c),l=Math.sqrt(Math.max(0,.3*c.r+.6*c.g+.1*c.b)),base=new T.Color('#454a5e').lerp(new T.Color('#dde0e9'),Math.min(1,l)).getStyle(),hi=hex(base,.16),lo=hex(base,-.16);
+ return{f:p.f,c:base,o:{...p.o,e:0,m:0,cl:0,cf:(x,y,z)=>{const n=noise(x,y,z,27);return n>.3?hi:n<-.3?lo:base}}}};
+return()=>{const J=JOBS(),out={};
+ for(const k in J){const f=+(/^(?:[mt]\d+|arm[LR]r)_(\d+)$/.exec(k)?.[1]??-1);if(f<35||f>46)continue;const j=out[k]=J[k],orig=j.parts;
+  if(f==46)j.parts=()=>orig().map(stone);
+  // thin and busy things need more triangles than a plain suit
+  if(/^m/.test(k))j.tris=f==41?9500:8200;else if(/^t/.test(k))j.tris=f==40?3200:2400;else j.tris=2800}
+ return out};
+})();

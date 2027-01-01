@@ -7,10 +7,15 @@ import d from './d.js';
 import e from './e.js';
 import f from './f.js';
 import g from './g.js';
+import h from './h.js';
+import j from './j.js';
+import packI from './i.js';
 
-export const MORE = { ...a, ...b, ...c, ...d, ...e, ...f, ...g };
+export const MORE = { ...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h };
 // zoom: fov = how many times bigger things look, spread = what is left of it, move = walking speed
 export const AIM = { fov: 1.35, spread: .55, move: .8 }, LEAN = { fov: 1.15, move: .9 };
+Object.assign(MORE, j);
+Object.assign(MORE, packI);
 for (const k in MORE) {
   const D = MORE[k], [n, gap] = D.burst || [1, 0], wait = D.charge ? .05 : 0;
   // one is enough for a gun that only swings, grabs or places

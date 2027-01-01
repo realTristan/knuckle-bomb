@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { V, PAL, WEAPONS, FITS, CHARS, clamp, rr, skinOf, tallOf } from './core.js';
+import { feed } from './skins/i.live.js';
 import { makeAnim, setGrips, EMOTES } from './anim.js';
 import { toon } from './toon.js';
 import { paint } from './rules.js';
 import { MORE } from './guns/index.js';
 import * as Ends from './skins/ends.js';
 import { STYLES, styleOf, titleOf } from './names.js';
+import { danceKey } from './extras/list.js';
 
 // Draws every player. You only see your own monke when it is popping, riding, or self.third is set.
 //
@@ -22,7 +24,8 @@ const NEAR = 1.2, CLEAR = 1.65; // metres from the camera where a body is gone, 
 const DELAY = .1, EXTRA = .15, KEEP = 24, MAX_TAG = 24;
 export const colourOf = p => FITS[p?.look?.fit]?.[2].c || CHARS[p?.look?.char]?.[1] || PAL.pink;
 
-let G, flames, ices, bubbles, crown, tags, losI = 0, warm = 4, emoteT = 0, emoteI = 0;
+const TEAM = ['#2f8bff', '#ff8a1e'].map(c => new THREE.Color(c));
+let G, rings, flames, ices, bubbles, crown, tags, losI = 0, warm = 4, emoteT = 0, emoteI = 0;
 const M = new Map(), near = [];
 const A = V(), B = V(), C = V(), camP = V(), camF = V();
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), X = new THREE.Matrix4();
@@ -130,6 +133,7 @@ function drop(id) {
 }
 
 // ---------- name tags: one picture, one draw call for everybody ----------
+const LOOKS = [...STYLES, ...['#5aa8ff', '#ffa043'].map(c => ['', 0, 1, c, c, c])];   // the last two are the teams
 function makeTags() {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), W = 256, H = 64, used = new Array(MAX_TAG).fill(null);
   cv.width = 512; cv.height = 1024;
@@ -140,12 +144,13 @@ function makeTags() {
   const many = () => new THREE.InstancedBufferAttribute(new Float32Array(MAX_TAG * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const iP = many(), iH = many();
   g.setAttribute('iP', iP); g.setAttribute('iH', iH);
+  const raw = c => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex }, k: { value: 1 }, t: { value: 0 }, uC: { value: STYLES.flatMap(s => s.slice(3).map(c => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace))) }, uK: { value: STYLES.map(s => s[2]) } }, transparent: true, depthWrite: false,
+    uniforms: { map: { value: tex }, k: { value: 1 }, t: { value: 0 }, uH: { value: ['#35c46a', '#ffcc1f', '#f2334d'].map(raw) }, cb: { value: 0 }, uC: { value: LOOKS.flatMap(s => s.slice(3).map(c => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace))) }, uK: { value: LOOKS.map(s => s[2]) } }, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     // iP = place and slot, iH = health, lagging health, fade. and how the name is painted. From the bottom:
     // the bar .435, the name 1.015, the title .6. In the picture a name is white and a title green
-    vertexShader: `attribute vec4 iP, iH; uniform float k; uniform vec3 uC[${STYLES.length * 3}]; uniform float uK[${STYLES.length}]; varying vec2 U, L; varying vec3 B; varying vec3 C0, C1, C2; varying float K;
+    vertexShader: `attribute vec4 iP, iH; uniform float k; uniform vec3 uC[${LOOKS.length * 3}]; uniform float uK[${LOOKS.length}]; varying vec2 U, L; varying vec3 B; varying vec3 C0, C1, C2; varying float K;
       void main() {
         vec4 m = viewMatrix * vec4(iP.xyz, 1.);
         m.xy += vec2(position.x * 3.2, position.y * 2.05) * clamp(-m.z, 5., 34.) * k;
@@ -155,7 +160,7 @@ function makeTags() {
         U = vec2((position.x * .5 + .5 + c) * .5, 1. - (r + 1. - (L.y - .435) / 1.615) * ${(H / 1024).toFixed(6)});
         gl_Position = projectionMatrix * m;
       }`,
-    fragmentShader: `uniform sampler2D map; uniform float t; varying vec2 U, L; varying vec3 B, C0, C1, C2; varying float K;
+    fragmentShader: `uniform sampler2D map; uniform float t, cb; uniform vec3 uH[3]; varying vec2 U, L; varying vec3 B, C0, C1, C2; varying float K;
       vec3 three(float x) { x = fract(x) * 3.; return x < 1. ? mix(C0, C1, x) : x < 2. ? mix(C1, C2, x - 1.) : mix(C2, C0, x - 2.); }
       vec3 nick() {
         float x = L.x * 1.6, y = clamp((L.y - .62) / .6, 0., 1.);
@@ -173,7 +178,8 @@ function makeTags() {
         float d = length(max(q, 0.)), w = fwidth(d) + .001;
         if (L.y > .435) c = vec4(vec3(.11, .07, .19) * (m.a - m.g) + nick() * m.r + vec3(1., .8, .12) * (m.g - m.r), m.a); else {
           float a = 1. - smoothstep(.18, .18 + w, d), i = 1. - smoothstep(.1, .1 + w, d), x = (L.x * 3.2 + 1.15) / 2.3;
-          vec3 f = x < B.x ? (B.x > .5 ? vec3(.21, .77, .42) : B.x > .25 ? vec3(1., .8, .12) : vec3(.95, .2, .3)) : x < B.y ? vec3(1.) : vec3(.3, .24, .42);
+          // colour blind: low health is striped too, not only another colour
+          vec3 f = x < B.x ? (B.x > .5 ? uH[0] : B.x > .25 ? uH[1] : uH[2] * (cb > .5 && fract((L.x * 3.2 + L.y) * 4.) > .6 ? .4 : 1.)) : x < B.y ? vec3(1.) : vec3(.3, .24, .42);
           c = vec4(mix(vec3(.11, .07, .19), f, i) * a, a);
         }
         c *= B.z;
@@ -185,6 +191,16 @@ function makeTags() {
   mesh.frustumCulled = false;
   mesh.renderOrder = 12;
   G.scene.add(mesh);
+  // the colours of comfort.js: health, and the two team names
+  G.on('colours', () => {
+    const u = mat.uniforms;
+    u.cb.value = PAL.blind ? 1 : 0;
+    PAL.health?.forEach((c, i) => u.uH.value[i].copy(raw(c)));
+    const teams = PAL.blind ? PAL.team : ['#5aa8ff', '#ffa043'];
+    teams.forEach((c, t) => { for (let i = 0; i < 3; i++) u.uC.value[(LOOKS.length - 2 + t) * 3 + i].copy(raw(t && i && PAL.blind ? '#ffffff' : c)); });
+    // and the second team's names are striped, so colour is not the only sign
+    u.uK.value[LOOKS.length - 1] = PAL.blind ? 5 : 1;
+  });
   const draw = i => {
     const x = i % 2 * W, y = (i >> 1) * H, [name, title] = used[i];
     const line = (text, at, s, w, fill) => {
@@ -262,6 +278,8 @@ function makeShared() {
         gl_FragColor = vec4(mix(c, vec3(1.), max(e * .55, g)), mix(${lo}, ${hi}, e) + g * .5);
       }`,
   }), 16, 6);
+  rings = makeMany(new THREE.RingGeometry(.82, 1.02, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false }), 16, 2);
+  for (let i = 0; i < 16; i++) rings.setColorAt(i, TEAM[0]);
   ices = shell(new THREE.BoxGeometry(1.9, 3.1, 1.9).translate(0, 1.5, 0), '#8fe6ff', '.42', '.75', '.985');
   bubbles = shell(new THREE.SphereGeometry(1.95, 28, 20), '#a8ecff', '.16', '.6', '.975');
 
@@ -503,7 +521,7 @@ function drawOne(m, p, dt, raw) {
   m.step = clamp(m.step * Math.exp(-raw * 14), -1.3, 1.3);
   m.vis.y += m.step;
   m.fresh = false;
-  m.g.visible = (!me || !!ride || !!p.third) && !ride?.hideRider;
+  m.g.visible = (!me || !!ride || !!p.third) && !ride?.hideRider && !G.horror?.in?.(p.id);
   m.d = camP.distanceTo(m.vis);
   // ice and bubbles burst when they end
   const ice = ended(m, p, 'ice', sc), bub = ended(m, p, 'bubble', sc), burn = on(p, 'burn');
@@ -514,10 +532,22 @@ function drawOne(m, p, dt, raw) {
   // down in Zombies: flat on the back, until somebody lifts them
   const flat = G.mode == 'zombie' && G.zombies.isDown(p);
   if (G.mode == 'zombie') { m.g.rotation.order = 'YXZ'; m.g.rotation.x = flat ? -Math.PI / 2 : 0; if (flat) m.g.position.y += .45 * sc; }
+  // falling up (guns/h.js): head over heels around the same middle
+  m.flip = (m.flip || 0) + ((on(p, 'lift') ? 1 : 0) - (m.flip || 0)) * Math.min(1, dt * 9);
+  if (m.flip > .005) { m.g.rotation.order = 'YXZ'; m.g.rotation.x = Math.PI * m.flip; m.g.position.y += 1.45 * sc * (1 - Math.cos(Math.PI * m.flip)); m.flipped = true; }
+  else if (m.flipped) { m.flipped = false; m.g.rotation.x = 0; }
   m.g.scale.setScalar(sc);
+  if (G.mode == 'horror' && p.thin) m.g.scale.set(sc * p.thin, sc * p.tall, sc * p.thin); // monsters are pulled long or wide
   m.near = Math.min(me && !ride ? 1 : closeness(m, sc), G.powers?.haze(p) ?? 1);
   m.u.uA.value = m.near;
   if (m.near <= 0) m.g.visible = false;
+  // just arriving: out of the crate, down from the parachute
+  const come = G.extras?.off(p.id);
+  if (come) {
+    const s = Math.sin(m.g.rotation.y), c = Math.cos(m.g.rotation.y);
+    m.g.position.x += (come.x * c + come.z * s) * sc; m.g.position.y += come.y * sc; m.g.position.z += (come.z * c - come.x * s) * sc;
+    if (come.hide) m.g.visible = false;
+  }
   B.copy(m.vis).y += 1.5 * sc;
   const ahead = C.subVectors(B, camP).dot(camF);
   m.seen = m.d < 9 || ahead > m.d * .4;
@@ -534,12 +564,14 @@ function drawOne(m, p, dt, raw) {
     state.v = p.v; state.yaw = yaw; state.pitch = p.pitch; state.move = move; state.scale = sc; state.gun = ride ? null : p.w;
     state.fire = !!p.firing || m.shot > 0; state.steer = ride ? ride.steer ?? p.steer ?? 0 : 0;
     state.fx = ice ? 'ice' : bub ? 'bubble' : on(p, 'dance') ? 'dance' : p.stun > .3 ? 'stun' : null;
-    state.play = null; state.beat = G.audio?.beat;
+    state.play = null; state.dance = null; state.beat = G.audio?.beat;
     if (G.phase == 'results') {
       // three on the podium are happy, the rest are not
       const at = G.rules?.results?.ranks?.findIndex(r => r.id == p.id) ?? -1;
       state.fx = null;
       if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
+      // the winner does the dance they brought
+      if (at == 0 && state.play == 'victory' && (state.dance = danceKey(p.look.dance))) state.play = 'dance';
     }
     m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > .5;
     m.body.still = m.d > (G.low ? 14 : 45);
@@ -556,6 +588,7 @@ function drawOne(m, p, dt, raw) {
         motion.act = m.hot[0]; mv(m.gun.parts, motion);
         if (m.gun.second) { motion.act = m.hot[1]; mv(m.gun.second.parts, motion); }
       }
+      if (m.gun.live) feed(m.gun, p, rel, state.fire);
       if (m.gear[0]?.visible) m.gun.animate?.(G.time);
     }
     if (m.anim.step && dt && sc > 1.5) { play('land', { p: m.vis, vol: .8 }); G.fx?.shake?.(.22 * clamp(1 - m.d / 30, 0, 1)); }
@@ -578,6 +611,8 @@ function drawOne(m, p, dt, raw) {
     }
     G.fx?.trail?.('jet', A);
   }
+  const side = G.variants.sides ? G.variants.team(p) : -1;
+  if (side >= 0 && p.alive) { A.copy(m.vis).y += .06; put(rings, X.compose(A, Q.identity(), C.setScalar(sc))); rings.setColorAt(rings.count - 1, TEAM[side]); rings.instanceColor.needsUpdate = true; }
   if (ice && m.near > 0) put(ices, X.compose(m.vis, Q.setFromEuler(E.set(0, p.yaw, 0)), C.setScalar(sc)));
   if (bub) { const w = Math.sin(G.time * 6) * .04; put(bubbles, X.compose(B, Q.identity(), C.set(sc * (1 + w), sc * (1 - w), sc * (1 + w)))); }
   if (!dt) return;
@@ -591,9 +626,9 @@ function drawTag(m, p) {
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
   m.see += ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : 42) && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
-  if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03) return;
+  if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03 || G.photo?.on) return;
   const y = topOf(p) * (p.scale || 1) + .25 + (p.crown ? 1.15 : 0) + (p.golden ? 1 : 0);
-  tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see, styleOf(p.look.tag));
+  tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see, G.variants.sides && G.variants.team(p) >= 0 ? STYLES.length + G.variants.team(p) : styleOf(p.look.tag));
 }
 
 export function init(g) {
@@ -623,24 +658,34 @@ export function init(g) {
 export function reset() {
   for (const id of [...M.keys()]) drop(id);
   crown.visible = false;
-  for (const o of [flames, ices, bubbles]) { o.count = 0; o.visible = false; }
+  for (const o of [rings, flames, ices, bubbles]) { o.count = 0; o.visible = false; }
   tags.begin(); tags.end();
   Ends.begin(); Ends.end();
   losI = 0; warm = 4; emoteT = 0;
 }
 
 const byD = (a, b) => a.d - b.d;
+function hideAll() {
+  for (const m of M.values()) { m.g.visible = false; if (m.hatT <= 3.2) { m.hatT = 9; G.scene.remove(m.hatG); } }
+  crown.visible = false;
+  for (const o of [flames, ices, bubbles]) { o.count = 0; o.visible = false; }
+  tags.begin(); tags.end();
+  Ends.begin(); Ends.end();
+}
 export function update(g, dt) {
   if (G.mode == 'menu') return;
+  if (G.replay?.on) return hideAll(); // the play of the match draws its own
   const raw = G.raw || 0, self = G.self();
   if (G.input?.emoteHit && self?.alive && G.canPlay() && G.time > emoteT && !G.vehicles?.of?.(G.me)) {
     emoteT = G.time + 1.2;
-    G.send('emote', { id: G.me, k: EMOTES[emoteI++ % EMOTES.length] });
+    // with a dance of your own, every other press is that one
+    const dance = danceKey(self.look.dance), n = emoteI++;
+    G.send('emote', { id: G.me, k: dance ? n & 1 ? EMOTES[(n >> 1) % EMOTES.length] : dance : EMOTES[n % EMOTES.length] });
   }
   G.cam.updateMatrixWorld();
   camP.setFromMatrixPosition(G.cam.matrixWorld);
   G.cam.getWorldDirection(camF);
-  flames.count = ices.count = bubbles.count = near.length = 0;
+  rings.count = flames.count = ices.count = bubbles.count = near.length = 0;
   tags.begin();
   Ends.begin();
   let king = null, kp = null;
@@ -672,7 +717,7 @@ export function update(g, dt) {
   }
   // right after a reset draw one invisible speck of each, so nothing has to compile in the middle of a fight
   if (warm > 0) { warm--; X.makeScale(0, 0, 0); for (const o of [flames, ices, bubbles]) put(o, X); }
-  for (const o of [flames, ices, bubbles]) { o.visible = o.count > 0; if (o.count) o.instanceMatrix.needsUpdate = true; }
+  for (const o of [rings, flames, ices, bubbles]) { o.visible = o.count > 0; if (o.count) o.instanceMatrix.needsUpdate = true; }
   tags.end();
   Ends.end();
 }

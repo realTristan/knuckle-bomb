@@ -194,7 +194,7 @@ function finish(map, plans) {
 }
 function openSides(m, id) {
   const i = m.X[id] + HALF, j = m.Y[id], k = m.Z[id] + HALF;
-  const gone = (a, b, c) => { if (b < 0) return 0; if (a < 0 || c < 0 || a >= N || c >= N || b >= TALL) return 1; const v = m.grid[cellAt(a, b, c)]; return !v || (v != STATIC && !m.on[v - 1]) ? 1 : 0; };
+  const gone = (a, b, c) => { if (b < 0) return 0; if (a < 0 || c < 0 || a >= N || c >= N || b >= TALL) return 1; const v = m.grid[cellAt(a, b, c)]; return !v || (v != STATIC && (v >= PUT || !m.on[v - 1])) ? 1 : 0; };
   return gone(i + 1, j, k) + 2 * gone(i - 1, j, k) + 4 * gone(i, j + 1, k) + 8 * gone(i, j - 1, k) + 16 * gone(i, j, k + 1) + 32 * gone(i, j, k - 1) + 64 * m.glass[id];
 }
 function touch(q, id) { if (id < q.lo) q.lo = id; if (id > q.hi) q.hi = id; }
@@ -222,7 +222,7 @@ function neighbour(m, id, d) {
   const i = m.X[id] + HALF + d[0], j = m.Y[id] + d[1], k = m.Z[id] + HALF + d[2];
   if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1;
   const v = m.grid[cellAt(i, j, k)];
-  return !v || v == STATIC ? -1 : v - 1;
+  return !v || v >= PUT ? -1 : v - 1;
 }
 function refreshAround(m, id) { for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= 0) writeSides(m, o); } }
 // hand only the changed part of each buffer to the GPU
@@ -370,6 +370,7 @@ function blast(p, r, seed = 1) {
   let n = 0, hit = 0, chunks = 0;
   for (let j = Math.max(0, Math.floor(p.y - R)); j <= j1; j++) for (let k = lo(p.z); k <= hi(p.z); k++) for (let i = lo(p.x); i <= hi(p.x); i++) {
     const g = m.grid[cellAt(i, j, k)];
+    if (g >= PUT && g < STATIC) { if (Math.hypot(i - HALF + .5 - p.x, j + .5 - p.y, k - HALF + .5 - p.z) < r) unput(cellAt(i, j, k)); continue; }
     if (!g || g == STATIC) continue;
     const id = g - 1, dx = i - HALF + .5 - p.x, dy = j + .5 - p.y, dz = k - HALF + .5 - p.z;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz), e = r + hash(seed, id) - .5;
@@ -385,6 +386,8 @@ function blast(p, r, seed = 1) {
 function chip(hit, n = 10, own = true) {
   const id = hit?.b, m = M;
   if (hit?.post?.prop != null) { if (own) props.struck(hit, n); return false; }
+  // a put block: the shooter counts the damage and tells everyone when it breaks
+  if (m && id < -1) { const c = -2 - id, q = m.put?.get(c); if (own && q && (q.hp -= n) <= 0) { G.send('hbrk', { id: G.me, c }); return true; } return false; }
   if (!m || !(id >= 0) || id >= m.n || !m.on[id]) return false;
   const q = m.builds[m.B[id]];
   BUDGET.cubes = 1; BUDGET.smoke = 0;
@@ -510,7 +513,30 @@ function stepPops(m, dt) {
   }
   L.length = k;
 }
+// Blocks that players put into empty cells. Solid for everybody like any block, whoever put them takes them away again
+const PUT = 64000;
+function put(c) {
+  const m = M;
+  if (!m || !(c >= 0) || c >= m.grid.length || m.put?.has(c)) return false;
+  const v = m.grid[c];
+  if (v && (v >= PUT || m.on[v - 1] || m.due[v - 1])) return false;      // taken, or a block that is about to grow back
+  (m.put ||= new Map()).set(c, { was: v, hp: 45 });
+  m.grid[c] = PUT;
+  return true;
+}
+function unput(c) {
+  const q = M?.put?.get(c);
+  if (!q) return;
+  M.put.delete(c); M.grid[c] = q.was;
+}
+// the cell of a point, -1 outside the arena, and back
+const cellOf = p => {
+  const i = Math.floor(p.x) + HALF, j = Math.floor(p.y), k = Math.floor(p.z) + HALF;
+  return !M || Math.abs(p.x) >= M.bx || Math.abs(p.z) >= M.bz || j < 0 || j >= TALL || i < 0 || k < 0 || i >= N || k >= N ? -1 : cellAt(i, j, k);
+};
+const cellPos = (c, out) => out.set(c % N - HALF + .5, Math.floor(c / (N * N)) + .5, Math.floor(c / N) % N - HALF + .5);
 function restore(m) {
+  if (m.put) { for (const [c, q] of m.put) m.grid[c] = q.was; m.put.clear(); }
   for (const q of m.builds) { q.lost = q.burnt = q.due = 0; q.hitAt = -99; q.grow = null; q.stop = false; q.wait = m.wait; }
   for (let id = 0; id < m.n; id++) {
     const fresh = m.on[id] == 1 && !m.sc[id];
@@ -577,9 +603,9 @@ function setState(s) {
 // Bodies are upright cylinders with a cone shaped foot: a ledge at the rim lifts the body a little, a ledge
 // under the middle lifts it fully. That is what makes one block steps and stairs smooth.
 let lift = 0, liftD = 0, lnx = 0, lnz = 0, deep = 0, pnx = 0, pnz = 0;
-const filled = v => v == STATIC || (v > 0 && M.on[v - 1] == 1);
+const filled = v => v >= PUT || (v > 0 && M.on[v - 1] == 1);
 function topOf(v, j, x, z) {
-  if (v == STATIC || !M.slope[v - 1]) return j + 1;
+  if (v >= PUT || !M.slope[v - 1]) return j + 1;
   const id = v - 1;
   return j + clamp(M.A[id] + M.SX[id] * (x - M.X[id] - .5) + M.SZ[id] * (z - M.Z[id] - .5), 0, 1);
 }
@@ -801,7 +827,7 @@ function ray(o, d, max = 200) {
       if (i >= 0 && k >= 0 && i < N && k < N && j >= 0 && j < TALL) {
         const v = M.grid[cellAt(i, j, k)];
         if (v && filled(v)) {
-          const id = v == STATIC ? -1 : v - 1;
+          const id = v == STATIC ? -1 : v >= PUT ? -2 - cellAt(i, j, k) : v - 1;      // below -1: a put block
           if (id < 0 || !M.slope[id]) return { t, p: V(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), n: fx || fy || fz ? V(fx, fy, fz) : V(-d.x, -d.y, -d.z), kind: 'block', b: id };
           const a = o.y + d.y * t - topOf(v, j, o.x + d.x * t, o.z + d.z * t), b = o.y + d.y * next - topOf(v, j, o.x + d.x * next, o.z + d.z * next);
           if (a <= 1e-5 || b < 0) {
@@ -830,7 +856,7 @@ const DAY = ['#1596d6', '#ffd9b0', '#fff0d0', 3], HEMI = ['#dff3ff', '#c98a6a', 
 let mood = 'day', floor = null, lavaY = -.3, icy = false, warn = 0;
 function setFloor(k) { floor = k == 'lava' ? 'lava' : null; world.floor = floor; warn = 0; if (floor) { lavaY = -.3; G.audio?.play?.('splash', { vol: .7, pitch: .5 }); } }
 function stepMood(raw) {
-  const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day', T = MOODS[k] || M.day, a = 1 - Math.exp(-raw * (warn > 0 ? .6 : 2));
+  const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day', T = MOODS[k] || k == 'day' && world.wx || M.day, a = 1 - Math.exp(-raw * (warn > 0 ? .6 : 2));
   if (warn > 0) warn -= raw;
   U.top.value.lerp(T[0], a); U.low.value.lerp(T[1], a); env.sun.color.lerp(T[2], a); env.sun.intensity = lerp(env.sun.intensity, T[3], a);
   G.scene.fog?.color.copy(U.low.value);
@@ -853,6 +879,7 @@ function day() {
 }
 const SKY = { top: U.top, low: U.low };
 const world = {
+  put, unput, cellOf, cellPos, isPut: c => !!M?.put?.has(c),
   collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild, day,
   // sky, sun and the sky light, for Horror
   get env() { return env; },
@@ -876,6 +903,7 @@ const world = {
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
   // ice under this place: the chaos event, or the map's own
   slick: p => icy || !!M?.slick?.(p.x, p.y, p.z) || !!under(M, p)?.flow,
+  wx: null,                          // the sky of the weather, see js/weather.js
   floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
@@ -1007,7 +1035,7 @@ export function update(_, dt) {
   }
   m.tick?.(t, raw, now); tickBite(dt);
   if (m.ball) m.ball.rotation.set(Math.sin(t * .8) * .09, 0, Math.cos(t * .63) * .14);
-  for (let i = 0; i < env.rings.count; i++) {
+  for (let i = 0, n = Math.min(env.rings.count, m.pads.length); i < n; i++) {
     const p = m.pads[i], k = (t * .8 + i * .37) % 1, s = 1.35 * (1 - k * .75);
     env.rings.setMatrixAt(i, tmpM.compose(tmpP.set(p.p.x, p.p.y + .45 + k * 2.2, p.p.z), tmpQ.identity(), tmpS.set(s, 1, s)));
   }

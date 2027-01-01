@@ -218,7 +218,7 @@ export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82'
 
 // ------------------------------------------------------------------ materials
 
-export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, dark: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
+export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, dark: { value: 0 }, lit: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
 export const cube = new THREE.BoxGeometry(1, 1, 1);
 
 export function makeMaterials() {
@@ -238,10 +238,12 @@ export function makeMaterials() {
   mats.block = new THREE.MeshLambertMaterial();
   mats.block.onBeforeCompile = s => {
     torchlit(s);
-    s.vertexShader = 'attribute vec4 aS;varying vec3 vL,vF;varying float vK;\n' + s.vertexShader
+    // some windows are lit at night (js/weather.js)
+    s.uniforms.uLit = U.lit;
+    s.vertexShader = 'attribute vec4 aS;varying vec3 vL,vF;varying float vK,vH;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));')
-      .replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;');
-    s.fragmentShader = `varying vec3 vL,vF;varying float vK;
+      .replace('#include <begin_vertex>', 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;vH=fract(sin(dot(floor(instanceMatrix[3].xyz*.5),vec3(12.99,78.23,37.72)))*43758.5453);');
+    s.fragmentShader = `uniform float uLit;varying vec3 vL,vF;varying float vK,vH;
       float open_(float s,float a,float b){return s>0.?mod(floor(vK/a),2.):mod(floor(vK/b),2.);}
       float edge_(float q,float w){float f=fwidth(q)*.75+.002;return smoothstep(.5-w-f,.5-w+f,abs(q))*min(1.,w*2.2/f);}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -250,7 +252,8 @@ export function makeMaterials() {
       if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.));seam=max(seam,edge_(vL.y,.012));}
       if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.));seam=max(seam,edge_(vL.z,.012));}
       if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
-      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`);
+      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`)
+      .replace('#include <opaque_fragment>', 'if(uLit>0.&&vK>63.5&&vH<.55&&abs(vF.y)<.5)outgoingLight=mix(outgoingLight,vec3(1.,.62,.16),uLit*.85*(1.-ink));\n#include <opaque_fragment>');
   };
   // shadows need the sloped tops too
   mats.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
@@ -269,7 +272,7 @@ export function newMap(kind, bx, bz, wait) {
   N = HALF * 2;
   return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(N * N * TALL), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
 }
-export const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v != STATIC ? v - 1 : -1; };
+export const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v < 64000 ? v - 1 : -1; };
 export const fix = (m, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) m.grid[cellAt(x + i + HALF, y + j, z + k + HALF)] = STATIC; };
 export const spot = (x, y, z, yaw) => { const v = V(x, y, z); v.yaw = yaw ?? Math.atan2(x, z); return v; };
 

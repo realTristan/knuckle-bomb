@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { MORE } from './guns/index.js';
 import { WEAPONS } from './core.js';
+import { dancePoses } from './extras/dances.js';
 const Q = () => new THREE.Quaternion(),
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -616,6 +617,8 @@ const POSES = {
 };
 // seconds of dance time per beat
 const BEAT = { groove: 0.748, twist: 0.374, floss: 0.349, disco: 0.374, victory: 0.838, noodle: 1, wiggle: 1, itchy: 1, penguin: 1 };
+// the dances that are earned join as poses and as emotes
+for (const [k, f] of Object.entries(dancePoses({ P, HP, HR, CR, HD, UP, hand, foot, set3 }))) { POSES[k] = f; BEAT[k] = 1; EM_T[k] = 4.4; }
 export const SILLY = ['noodle', 'wiggle', 'itchy', 'penguin'],
   DANCES = ['groove', 'twist', 'floss', 'disco', ...SILLY];
 const NAMES = [
@@ -951,7 +954,9 @@ export function makeAnim(body) {
     const e = Math.min(dt, 0.033),
       sc = s.scale || 1,
       mv = s.move || 'ground';
-    a.t += dt;
+    // a statue (wear_av.js) holds its last pose as long as it stands
+    const still = body.statue && mv == 'ground' && a.spd < 0.4 && !em && !s.fire && !s.fx && s.play != 'victory' && s.play != 'sad';
+    if (!still) a.t += dt;
     const t = a.t;
     a.yaw = s.yaw || 0;
     a.pitch = cl(s.pitch || 0, -1.4, 1.4);
@@ -1070,7 +1075,7 @@ export function makeAnim(body) {
     a.lean += (lean - a.lean) * Math.min(1, dt * 7);
     if (mv == 'climb') a.climbPh = (a.climbPh + ((Math.abs(a.vy) + 0.4) * dt) / 1.5) % 1;
     // idle glances
-    if ((a.lookT -= dt) < 0) {
+    if (!still && (a.lookT -= dt) < 0) {
       a.lookT = 0.8 + Math.random() * 2.4;
       a.lookTo = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * (a.rest ? 1.1 : 0.35);
     }

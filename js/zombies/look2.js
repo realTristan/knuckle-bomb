@@ -451,7 +451,7 @@ export function pose(z, Q, v, t, dead) {
       Q.lean = lerp(Q.lean, 1.02, k); Q.hx = lerp(Q.hx, -.3, k); Q.aL = lerp(Q.aL, .9 + shake, k); Q.aR = lerp(Q.aR, .9 - shake, k);
       Q.oL = lerp(Q.oL, .75, k); Q.oR = lerp(Q.oR, -.75, k); Q.lL = lerp(Q.lL, -.5, k); Q.lR = lerp(Q.lR, .5, k); Q.roll += shake * k; Q.jaw = lerp(Q.jaw, .7, k);
     }
-  } else if (z.k == 'digger') {
+  } else if (z.k == 'digger' || z.k == 'mole') {
     if (go) { Q.lean += .26; Q.aL = -.55 - step * .8 * walk; Q.aR = -.55 + step * .8 * walk; Q.oL = .22; Q.oR = -.22; }
     if (sk == 'under') {
       // head first down, then up with both shovels in the air
@@ -495,7 +495,7 @@ function mound(c, x, y, z, s) {
 }
 // true when all of it is below ground and only the heap shows
 export function under(z, c) {
-  if (z.k != 'digger' || z.sk != 'under' || !(z.sp > 0)) return false;
+  if (z.k != 'digger' && z.k != 'mole' || z.sk != 'under' || !(z.sp > 0)) return false;
   const sp = clamp(z.sp, 0, 1), { x, y, z: w } = z.p, buried = sp > .22 && sp < .78;
   c.K.setRGB(1, 1, 1);
   mound(c, x, y, w, z.scale * (buried ? 1 + Math.sin(c.t * 18) * .07 : .6 + Math.sin(Math.min(1, Math.min(sp, 1 - sp) / .22) * PI / 2) * .5));

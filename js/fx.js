@@ -590,6 +590,8 @@ let soft, cubes, sparks, bans, rings, splats, stars, flares, pieces, light;
 let cv, c2, gradRed = null;
 let trauma = 0, punch = 0, warm = 4, stopAt = 0, shookAt = 0, glowAt = -9, late = false, now = 0;
 let hm = 0, hmc = '#fff', hmK = 1, dirty = true, lastKey = '';
+// the system asks for less motion, or the Calm switch of the settings does
+const still = () => calm.matches || G.save.data.set.calm;
 let flashA = 0, flashC = '#fff', flashAt = -9, hurtA = 0, speedK = 0;
 let kills = 0, killT = -9, streak = null, golden = null;
 const pops = [], arcs = [], later = [];
@@ -923,7 +925,7 @@ const fx = {
     if (t - flashAt < .4) return;
     flashAt = t;
     flashC = c;
-    flashA = Math.min(a, calm.matches ? .12 : .5);
+    flashA = Math.min(a, still() ? .1 : .5);
   },
   streak(txt, size = 46) { streak = { txt, s: size, t: 0, r: rr(-.05, .05) }; },
   // wipe the 2D layer, used when another screen takes over
@@ -970,6 +972,7 @@ function kick(s, stop, p) {
   if (stop && now - stopAt > .35) { stopAt = now; G.hitstop?.(stop); }
 }
 function glow(p, power, reach) {
+  if (G.save.data.set.calm) power *= .35;
   // at most two fresh lights a second and a half, or a row of blasts would strobe
   if (now - glowAt < .38) power = Math.min(power, light.power0);
   else glowAt = now;
@@ -1096,13 +1099,13 @@ function shakeCamera(cam) {
   if (cam.rotation.x === keep.ox && cam.rotation.y === keep.oy && cam.rotation.z === keep.oz) cam.rotation.set(keep.x, keep.y, keep.z, cam.rotation.order);
   keep.fov = cam.fov; keep.p.copy(cam.position);
   keep.x = cam.rotation.x; keep.y = cam.rotation.y; keep.z = cam.rotation.z;
-  const amt = calm.matches ? 0 : G.save.data.set.shake ?? 1, sh = trauma * trauma * amt, t = performance.now();
+  const amt = calm.matches ? 0 : (G.save.data.set.shake ?? 1) * (G.save.data.set.calm ? .3 : 1), sh = trauma * trauma * amt, t = performance.now();
   const n = s => Math.sin(t * .05 * s + s * 7) * .6 + Math.sin(t * .083 * s + s) * .4;
   if (sh > .0005) {
     cam.rotation.x += sh * .07 * n(1.1); cam.rotation.y += sh * .07 * n(1.3); cam.rotation.z += sh * .09 * n(.9);
     cam.position.x += sh * .3 * n(1.7); cam.position.y += sh * .3 * n(1.5);
   }
-  if (amt && punch > .002) cam.fov += punch * 6 * Math.min(1, cam.fov / 85);
+  if (amt && !G.save.data.set.calm && punch > .002) cam.fov += punch * 6 * Math.min(1, cam.fov / 85);
   if (Math.abs(cam.fov - keep.outFov) > .0005) cam.updateProjectionMatrix();
   keep.outFov = cam.fov; keep.outP.copy(cam.position); keep.ox = cam.rotation.x; keep.oy = cam.rotation.y; keep.oz = cam.rotation.z;
 }
@@ -1192,7 +1195,7 @@ function draw(cam, raw) {
   hm = Math.max(0, hm - raw * 6);
   flashA *= Math.exp(-raw * 7); if (flashA < .01) flashA = 0;
   hurtA = Math.max(0, hurtA - raw * 1.8);
-  const fast = playing && !calm.matches ? clamp((me.v.length() - 20) / 14, 0, 1) : 0;
+  const fast = playing && !still() ? clamp((me.v.length() - 20) / 14, 0, 1) : 0;
   speedK += (fast - speedK) * Math.min(1, raw * 8); if (speedK < .03) speedK = 0;
   for (let i = pops.length; i--;) if ((pops[i].t += raw) > (pops[i].big ? 1 : .6)) pops.splice(i, 1);
   for (let i = arcs.length; i--;) if ((arcs[i].t += raw) > 1.1) arcs.splice(i, 1);
@@ -1223,8 +1226,8 @@ function draw(cam, raw) {
   c2.lineJoin = 'round'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
 
   if (flashA) { c2.globalAlpha = flashA; c2.fillStyle = flashC; c2.fillRect(0, 0, W, H); c2.globalAlpha = 1; }
-  const pulse = calm.matches ? .8 : .75 + .25 * Math.sin(performance.now() * .006);
-  const red = Math.max(hurtA * .45, lowHp * .7 * pulse);
+  const pulse = still() ? .8 : .75 + .25 * Math.sin(performance.now() * .006);
+  const red = Math.max(hurtA * .45, lowHp * .7 * pulse) * (G.save.data.set.calm ? .6 : 1);
   if (red > .01) { c2.globalAlpha = red; c2.drawImage(redEdge(), 0, 0, W, H); c2.globalAlpha = 1; }
   if (speedK) speedLines(W, H, speedK);
 

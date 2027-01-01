@@ -42,6 +42,7 @@ function leave(p, c) { p.ground = false; c.coyote = 0; c.airT = 0; c.sliding = f
 export function move(p, c, dt) {
   if (!(dt > 0)) return;
   if (!c.on) { c.on = true; c.safe.copy(p.p); }
+  if (G.world.map?.carry?.(p, dt, c.jump)) { c.jump = c.slam = false; return; }
   const all = Math.min(dt, .1), n = Math.ceil(all / (STEP * 1.2));
   for (let i = 0; i < n; i++) step(p, c, all / n);
   c.jump = c.slam = false;
@@ -156,9 +157,9 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   }
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
-    const top = T.run * push * boost(p) * (ice ? 1.25 : 1) * (p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
-    toward(v, x * to, z * to, (ice ? 13 : T.accel) * dt);
-  } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
+    const top = T.run * push * boost(p) * (p.st.shrink > G.time ? 1.35 : 1) * (ice ? 1.25 : 1) *(p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
+    toward(v, x * to, z * to, (ice ? 13 : T.accel * (G.weather?.grip(p.p) ?? 1)) * dt);
+  } else toward(v, 0, 0, (ice ? 2 : (h > T.run + 2 ? 34 : T.stop) * (G.weather?.grip(p.p) ?? 1)) * dt);
 }
 // at the surface. A jump kicks out of it, a wall in the way is climbed
 function inWater(p, c, dt, x, z, push, s, limp) {

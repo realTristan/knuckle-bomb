@@ -1,9 +1,9 @@
 // The monster up close, in a scene of its own drawn over the picture of the game: the fright when it gets you, and its head
-// floating over the name when a round begins. Its lights are its own, so the night of the map does not matter
+// floating over the name when a round begins. Each of the four comes at you its own way. Its lights are its own, so the night of the map does not matter
 import * as THREE from 'three';
 import { clamp, rng } from '../core.js';
 import { TORCH } from '../toon.js';
-import { PARTS, makeHead } from './beast.js';
+import { PARTS, HEADS, makeHead } from './beast.js';
 
 const DUR = 1.25, SIDE = 1.6, FAR = 5, DROPS = 14;   // seconds, and the smaller half of the screen at depth 0, seen from FAR
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,7 +13,7 @@ const span = (t, a, b) => ease((t - a) / (b - a));
 const back = x => { x = clamp(x, 0, 1) - 1; return 1 + 2.7 * x * x * x + 1.7 * x * x; };   // runs past and settles
 const mix = THREE.MathUtils.lerp;
 
-let G, scene, cam, rig, head, shade, black, shine, spit, drops;
+let G, scene, cam, rig, head, heads = {}, halos, kind = 'saw', shade, black, shine, spit, drops;
 let time = DUR, reveal = false, mine = false, since = 0, warm = false, box = null;
 
 // a flat shape over the whole screen: colour and cover, in the middle and at the edge. behind: drawn before the head, which is
@@ -45,17 +45,22 @@ export function init(g) {
   black.set('#000', '#000', 0, 0);
 
   rig = new THREE.Group();
-  head = makeHead(.016);
-  head.position.set(0, -2.16, -.1);
-  rig.add(head);
+  for (const k in HEADS) {
+    const h = heads[k] = makeHead(k, .016);
+    h.position.set(0, -2.16, -.1);
+    h.visible = k == kind;
+    rig.add(h);
+  }
+  head = heads[kind];
   // the light round the eyes
   shine = new THREE.ShaderMaterial({
-    uniforms: { k: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { k: { value: 1 }, c: { value: new THREE.Color() } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform float k;varying vec2 v;void main(){float d=max(0.,1.-length(v)*2.);gl_FragColor=vec4(1.,.45,.06,d*d*k);}',
+    fragmentShader: 'uniform float k;uniform vec3 c;varying vec2 v;void main(){float d=max(0.,1.-length(v)*2.);gl_FragColor=vec4(c,d*d*k);}',
   });
   const halo = new THREE.PlaneGeometry(.75, .5);
-  for (const s of [-1, 1]) { const o = new THREE.Mesh(halo, shine); o.position.set(s * .285, .135, .87); o.renderOrder = 2; rig.add(o); }
+  halos = [0, 1].map(() => { const o = new THREE.Mesh(halo, shine); o.renderOrder = 2; rig.add(o); return o; });
+  wear(kind);
   scene.add(rig);
 
   spit = new THREE.InstancedMesh(new THREE.SphereGeometry(.011, 6, 5), new THREE.MeshBasicMaterial({ color: '#e6d6ee', transparent: true, opacity: .7 }), DROPS);
@@ -65,6 +70,16 @@ export function init(g) {
   scene.add(spit);
 }
 
+// which of them it is
+function wear(k) {
+  kind = k;
+  for (const n in heads) heads[n].visible = n == k;
+  head = heads[k];
+  head.eyeAt.forEach((e, i) => halos[i].position.set(e.x, e.y - 2.16, e.z - .1));
+  // red on nothing, and small: the other shine is the size of a lamp
+  shine.uniforms.c.value.setStyle(head.glow, THREE.LinearSRGBColorSpace);
+  for (const o of halos) o.scale.setScalar(k == 'stalk' ? .45 : k == 'howl' ? .7 : 1);
+}
 export function play() { time = 0; }
 export function stop() { time = DUR; reveal = false; }
 export const busy = () => time < DUR;
@@ -105,8 +120,24 @@ function fright(t) {
   }
   if (t < .85) {
     const u = (t - .14) / .21, b = back(u), q = span(t, .35, .85), k = span(t, .3, .42);
-    head.open(.95 * back(u * 1.15) + Math.sin(t * 75) * .07 * k);
-    place(mix(-.12, .5, ease(u)), mix(.7, 1.08, b) + .1 * q, mix(0, .2, ease(u)) + .25 * q, Math.sin(t * 27) * .15 * k, Math.sin(t * 19) * .06 * k, Math.sin(t * 33) * .03 * k);
+    if (kind == 'stalk') {
+      // it does not jump: it leans in, slowly, and its head goes over and over to one side
+      const o = span(t, .14, .8);
+      head.open(.12 + .8 * span(t, .55, .82));
+      place(mix(-.12, .42, o), mix(.7, 1.3, o * o), mix(0, .45, o), Math.sin(t * 2) * .08, 1.25 * span(t, .2, .68) + Math.sin(t * 60) * .02 * k, 0);
+    } else if (kind == 'howl') {
+      // from below, and the mouth never stops growing
+      head.open(.55 + .45 * b + Math.sin(t * 95) * .09);
+      place(mix(-.75, .55, ease(u)) + Math.sin(t * 71) * .025, mix(.8, 1.12, b) + .22 * q, mix(0, .35, ease(u)), Math.sin(t * 47) * .06 * k, Math.sin(t * 39) * .07 * k, mix(-.5, .05, ease(u)));
+    } else if (kind == 'puppet') {
+      // in jerks, like something pulled by strings
+      const f = Math.floor(t * 13), j = n => Math.sin(f * n * 7.31);
+      head.open(f % 2 ? .9 : .1);
+      place(mix(-.12, .46, ease(u)) + j(1) * .09, mix(.75, 1.12, Math.min(1, b)) + .14 * q, mix(0, .25, ease(u)), t < .3 ? (1 - ease((t - .14) / .16)) * 6.283 : j(2) * .35, j(3) * .5 * k, j(5) * .15);
+    } else {
+      head.open(.95 * back(u * 1.15) + Math.sin(t * 75) * .07 * k);
+      place(mix(-.12, .5, ease(u)), mix(.7, 1.08, b) + .1 * q, mix(0, .2, ease(u)) + .25 * q, Math.sin(t * 27) * .15 * k, Math.sin(t * 19) * .06 * k, Math.sin(t * 33) * .03 * k);
+    }
   } else {
     // into the mouth, which then shuts: upper teeth from the top, lower from the bottom
     const go = span(t, .85, .94), shut = clamp((t - .93) / .08, 0, 1) ** 2, s = mix(1.18, 2.4, go);
@@ -137,7 +168,7 @@ function float(raw) {
   shade.set(mine ? '#07040f' : '#05030d', mine ? '#07040f' : '#05030d', mine ? 1 : .6, mine ? 1 : .2);
   rig.visible = G.assets.has(PARTS[0]);
   const h = SIDE / Math.min(1, cam.aspect), px = G.H / (2 * h);
-  // the head is about 3.2 high with its horns and 3.3 wide with its ears
+  // a head is about 3.2 high with its horns and 3.3 wide with its ears
   const s = Math.min(box.size / px / 3.2, 1.84 * h * cam.aspect / 3.3), grow = still ? 1 : back(t / .6);
   skin(true);
   head.open(still ? .22 : .22 + Math.sin(t * 2.1) * .07);
@@ -145,7 +176,8 @@ function float(raw) {
   shine.uniforms.k.value = .45;
   const y = h - (box.top + box.size / 2) / px - .22 * s;
   if (still) place(y, s, 0);
-  else place(y + Math.sin(t * 1.6) * .04 * s, s * grow, 0, Math.sin(t * 1.3) * .4 + Math.sin(t * 2.9) * .06, Math.sin(t * .7) * .06, Math.sin(t * .9) * .07);
+  else if (kind == 'puppet') { const f = Math.floor(t * 3); place(y, s * grow, 0, Math.sin(f * 2.1) * .45, Math.sin(f * 3.7) * .28, 0); head.open(Math.sin(t * 2) > .5 && Math.floor(t * 12) % 2 ? .55 : 0); }
+  else place(y + Math.sin(t * 1.6) * .04 * s, s * grow, 0, Math.sin(t * 1.3) * .4 + Math.sin(t * 2.9) * .06, Math.sin(t * .7) * .06 + (kind == 'stalk' ? Math.sin(t * .5) * .3 : 0), Math.sin(t * .9) * .07);
 }
 
 // every frame, right after the game has been drawn (js/main.js)
@@ -158,6 +190,8 @@ export function draw(gl, raw) {
     gl.compile(scene, cam);
   }
   if (time >= DUR && !reveal) return;
+  const is = G.horror.s?.kind;
+  if (is && is != kind && heads[is]) wear(is);
   const a = G.W / G.H;
   if (cam.aspect != a) {
     cam.aspect = a;

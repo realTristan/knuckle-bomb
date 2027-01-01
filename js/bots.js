@@ -2,6 +2,7 @@
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
 import { gone } from './zombies/moves.js';
+import { KINDS } from './zombies/kinds.js';
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { STYLES } from './names.js';
 import { tierOf } from './ranks.js';
@@ -86,7 +87,7 @@ function fill(n) {
   if (!G.isHost || G.mode == 'menu') return;
   const bots = [], all = [...G.players.values()].filter(p => !p.dummy);
   for (const p of all) if (p.bot) bots.push(p);
-  n = clamp(n | 0, 0, (dueling() ? 2 : SEATS) - (all.length - bots.length));
+  n = clamp(n | 0, 0, (dueling() && !G.cup?.on ? 2 :G.variants.seats(SEATS)) - (all.length - bots.length));
   // the ones with the fewest bananas leave first
   bots.sort((a, b) => a.score - b.score);
   for (let i = bots.length; i > n; i--) remove(bots.shift().id);
@@ -147,14 +148,22 @@ function sees(p, q) {
   ray++;
   return !W.ray(A, B.multiplyScalar(1 / d), d - .7);
 }
+// the players, and the decoy balloons of others, which they take for players (guns/h.js)
+function withDecoys(p) {
+  const l = [...G.players.values()];
+  for (const q of G.extra) if (q.decoy && q.by !== p.id) l.push(q);
+  return l;
+}
 function look(p, b) {
   // the target every time, everybody else in turn
-  const list = [...G.players.values()];
+  const list = withDecoys(p);
   for (let n = 0; n < 2; n++) {
-    const q = n ? list[b.scan++ % list.length] : G.players.get(b.target);
+    const q = n ? list[b.scan++ % list.length] : G.target(b.target);
     if (!q || q === p || !q.alive || q.dummy || n && q.id == b.target) continue;
     const dx = q.p.x - p.p.x, dz = q.p.z - p.p.z, d = Math.hypot(dx, dz) || 1;
     if (d > 8 && G.powers?.hidden(q)) continue;
+    // night, rain and fog shorten how far they see, unless they were just hurt by that one
+    if (d > (G.weather?.sight ?? 1e9) && !(b.hurtBy == q.id && G.time - b.hurtT < 2)) continue;
     const front = (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d;
     // behind the back they only notice what is close or has hurt them
     if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3 * level().memory)) continue;
@@ -168,8 +177,8 @@ const visible = (b, id, ago = .3) => G.time - (b.seen.get(id) ?? -99) < ago;
 function choose(p, b) {
   let best = null, top = -1e9;
   const L = level();
-  for (const q of G.players.values()) {
-    if (q === p || !q.alive || q.dummy) continue;
+  for (const q of withDecoys(p)) {
+    if (q === p || !q.alive || q.dummy || !G.variants.foe(p, q.decoy && G.players.get(q.by) || q)) continue;
     const d = p.p.distanceTo(q.p), ago = G.time - (b.seen.get(q.id) ?? -99);
     let s = -d * 1.5 + (ago < .7 ? 70 : ago < 4 * L.memory ? 20 : 0);
     if (q.golden) s += 55;
@@ -239,7 +248,8 @@ function powerFor(p, far, only) {
 function decide(p, b, foe) {
   const L = level(), R = G.rules, ck = chaosKind(), d = foe ? p.p.distanceTo(foe.p) : 99, near = foe && visible(b, foe.id) && d < 22;
   if (b.goal != 'cover') b.hid = 0;
-  if (ck == 'lava' && p.p.y < 3) {
+  const tide = W.map?.flood?.() || 0;      // a map whose own lava comes up
+  if (ck == 'lava' && p.p.y < 3 || p.p.y < tide) {
     if (b.goal != 'up' || G.time > b.goalT) aimFor(p, b, 'up', 0, 0, 0, 5);
     return;
   }
@@ -353,9 +363,10 @@ function findPath(p, b) {
   if (paths > 0) return;
   paths++;
   b.want = false;
-  const ride = G.vehicles?.of?.(p.id), lava = chaosKind() == 'lava', drive = ride && ride.kind != 'chopper', from = nav.nearest(p.p, drive);
+  const over = G.world.map?.flood?.() || 0;
+  const ride = G.vehicles?.of?.(p.id), lava = chaosKind() == 'lava' || over > 0, drive = ride && ride.kind != 'chopper', from = nav.nearest(p.p, drive);
   const high = b.goal == 'up', to = high ? null : nav.nearest(b.goalP, drive);
-  const ok = nav.path(from, to, b.path, { lava, high, drive, now: G.time });
+  const ok = nav.path(from, to, b.path, { lava, high, drive, over, now: G.time });
   b.at = ok ? Math.min(1, b.path.length - 1) : -1;
   b.last = -1;
   if (ok && !drive && b.path.length > 1) {
@@ -374,7 +385,7 @@ function mark(p, b) {
   for (const z of G.zombies.list) {
     // not one that cannot be hit just now
     if (!z.alive || gone(z)) continue;
-    let s = p.p.distanceTo(z.p) - (z.k == 'spitter' || z.k == 'chief' ? 3 : 0) - (z.id == b.target ? 2 : 0);
+    let s = p.p.distanceTo(z.p) - (z.k == 'spitter' || KINDS[z.k].boss ? 3 : 0) - (z.id == b.target ? 2 : 0);
     for (let i = 0, q = z; i < 3; i++) if (s < far[i]) { const t = far[i], o = near[i]; far[i] = s; near[i] = q; s = t; q = o; }
   }
   let best = null;
@@ -412,11 +423,28 @@ function guard(p, b) {
     if (l < fd) { fd = l; friend = q; }
   }
   if (friend && d > 3) return aimFor(p, b, 'lift', friend.p.x, friend.p.y, friend.p.z, 2);
+  // something to buy, between waves
+  const stall = Z.wants?.(p);
+  if (stall) { if (b.goal != 'shop' || G.time > b.goalT) aimFor(p, b, 'shop', stall.x, stall.y, stall.z, 2); return; }
   const c = group(p);
   if (p.p.distanceTo(c) > 7) { if (b.goal != 'group' || G.time > b.goalT) aimFor(p, b, 'group', c.x, c.y, c.z, 2); return; }
   if (G.time < b.goalT && b.goal && b.goal != 'group' && b.goal != 'lift') return;
   for (const o of G.rules.crates.values()) if (Math.hypot(o.x - c.x, o.z - c.z) < 10) return aimFor(p, b, 'crate', o.x, W.ground(o.x, o.z, 200), o.z, 4);
   wander(p, b, 'roam', n => -Math.hypot(n.x - c.x, n.z - c.z) - Math.abs(n.y - c.y), 3);
+}
+// what the kind of match wants of this bot, see js/variants.js
+function wish(p, b) {
+  const o = b.wish = (G.variant && G.variants.bot(p)) || null;
+  if (!o) return false;
+  const foe = o.at === undefined ? choose(p, b) : o.at;
+  b.target = foe?.id ?? null;
+  // asked for by name, so it knows where that one is
+  if (o.at && p.p.distanceTo(o.at.p) < 40 && sees(p, o.at)) b.seen.set(o.at.id, G.time);
+  if (!G.variant.weapon) weaponFor(p, b, foe ? p.p.distanceTo(foe.p) : 30);
+  if (p.power && foe && !WEAPONS[p.w]?.power && visible(b, foe.id) && o.fire !== false && Math.random() < .03) G.weapons.power?.(p);
+  if (o.go) { if (b.goal != 'go' || G.time > b.goalT || flat(b.goalP, o.go) > 1.5 || Math.abs(b.goalP.y - o.go.y) > 2) aimFor(p, b, 'go', o.go.x, o.go.y, o.go.z, 2.5); }
+  else if (b.goal != 'roam' || G.time > b.goalT) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3, 4);
+  return true;
 }
 // who to go for, with what, and where
 function plan(p, b) {
@@ -436,7 +464,7 @@ function think(p, b) {
   if (G.mode == 'zombie') guard(p, b);
   else {
     look(p, b);
-    if (G.horror?.on) G.horror.think(p, b, KIT); else plan(p, b);
+    if (G.horror?.on) G.horror.think(p, b, KIT); else if (!wish(p, b)) plan(p, b);
   }
   // stuck?
   if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || G.time < b.idle || b.hid || b.goal == 'lift' && flat(p.p, b.goalP) < 1.5) {
@@ -552,7 +580,7 @@ function steer(p, b, dt, foe) {
   const bang = G.props?.danger(p.p);
   if (bang) { const x = p.p.x - bang.x, z = p.p.z - bang.z, l = Math.hypot(x, z) || 1; c.x = x / l; c.z = z / l; return; }
   const d = foe ? Math.max(.5, flat(p.p, foe.p)) : 99, fight = foe && visible(b, foe.id, .5) && Math.abs(foe.p.y - p.p.y) < 9;
-  const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover', 'lift', 'group'].includes(b.goal);
+  const range = G.weapons.defs?.[p.w]?.range || 20, busy = b.goal == 'go' && (b.wish?.run || b.wish?.fire === false) || ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover', 'lift', 'group'].includes(b.goal);
   b.duel = false;
   if (G.time < b.idle && !busy) return;
   const cx = b.goalP.x - p.p.x, cz = b.goalP.z - p.p.z, cl = Math.hypot(cx, cz);
@@ -630,7 +658,7 @@ function shoot(p, b, dt, foe) {
   if (has(p, 'dance')) p.yaw += .7 * dt;
   p.yaw = turn(0, p.yaw);
   p.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -rate, rate), -1.5, 1.5);
-  if (!ready) { b.burst = 0; return; }
+  if (!ready || b.wish?.fire === false) { b.burst = 0; return; }
   // short bursts with a breath in between
   if (b.burst <= 0 && (b.rest -= dt) <= 0) { b.burst = (rr(.25, .6) + s * .6) * L.burst; b.rest = lerp(2.4, .15, s) * rr(.6, 1.4) * (HOMING.includes(p.w) ? 2.2 : 1) * L.rest * (easeOff ? 2.5 : 1); }
   if (b.burst <= 0) return;
@@ -696,7 +724,8 @@ function drive(p, b, v, dt, foe) {
     wheel.fwd = back ? -1 : Math.abs(e) > .5 ? .25 : clamp(far / 14, .4, 1);
     wheel.boost = !back && Math.abs(e) < .06 && far > 22;
   } else {
-    if (G.time > b.goalT) { const q = foe || b.goalP; aimFor(p, b, 'hunt', (q.p || q).x, 0, (q.p || q).z, 2); }
+    if (b.wish?.go) { if (G.time > b.goalT) aimFor(p, b, 'go', b.wish.go.x, b.wish.go.y, b.wish.go.z, 1); foe = null; }
+    else if (G.time > b.goalT) { const q = foe || b.goalP; aimFor(p, b, 'hunt', (q.p || q).x, 0, (q.p || q).z, 2); }
     if (b.want) findPath(p, b);
     let to = foe ? foe.p : b.goalP;
     while (b.at >= 0 && b.at < b.path.length) {
@@ -708,6 +737,16 @@ function drive(p, b, v, dt, foe) {
     wheel.strafe = clamp(-e * 2.2, -1, 1) * (back ? -1 : 1);
     wheel.fwd = back ? -1 : Math.abs(e) > 1.9 ? .45 : 1;
     wheel.boost = v.kind == 'buggy' && !back && Math.abs(e) < .15 && flat(to, v.p) > 9;
+    if (v.kind == 'mech') {
+      // it walks any way it likes: look at the foe, step towards the next place, punch what is close
+      if (!seen) p.yaw = turn(0, p.yaw + clamp(turn(p.yaw, Math.atan2(v.p.x - to.x, v.p.z - to.z)), -rate * 2, rate * 2));
+      const x = to.x - v.p.x, z = to.z - v.p.z, l = Math.hypot(x, z) || 1, s = Math.sin(p.yaw), c = Math.cos(p.yaw), close = d < 6;
+      wheel.fwd = close ? 0 : (-x * s - z * c) / l;
+      wheel.strafe = close ? 0 : (x * c - z * s) / l;
+      wheel.up = to.y - v.p.y > 2.5 ? 1 : 0;
+      wheel.fire = !!seen && d < 7.5;
+      if (wheel.fire) b.backT = 0;
+    }
   }
   G.vehicles.drive(p, wheel);
 }
@@ -780,6 +819,7 @@ export function reset(g, mode) {
   // whoever takes over as the host needs the paths at once
   if (mode == 'zombie' && !G.isHost && W?.collide) ready();
   if (mode == 'menu' || !G.isHost || !W?.collide) return;
+  if (mode == 'den') return;   // a hideout is for people
   if (mode == 'practice') return addDummies();
   // in Zombies they only fill up to four in all. js/duel.js asks for its one bot
   if (mode != 'duel') fill(mode == 'zombie' ? 4 - [...G.players.values()].filter(p => !p.bot).length : SEATS);

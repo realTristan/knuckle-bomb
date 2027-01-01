@@ -7,12 +7,17 @@
 import * as CORE from './core.js';
 import { POWERS } from './powers.js';
 import { tierOf } from './ranks.js';
-import { STYLES } from './names.js';
+import { GOLD, goldOf } from './skins/i.gold.js';
+import { STYLES, TITLES } from './names.js';
+import * as season from './season.js';
+// furniture is bought in the hideout, not on the road
+import { spent as furnished } from './hideout/items.js';
+import { LISTS, EXTRA } from './extras/list.js';
 const { G, WEAPONS, GUNS, SKINS, FITS } = CORE;
 // what the five upgrades of a weapon cost, see upgrades.js
 export const UPS = [100, 250, 600, 1500, 4000];
 
-export const KINDS = ['gun', 'skin', 'avatar', 'tag', 'power', 'streak'];
+export const KINDS = ['gun', 'skin', 'avatar', 'tag', 'power', 'streak', ...EXTRA];
 // everybody has these from the first minute
 export const START = ['gun:minigun', 'gun:shotgun', 'gun:sniper', 'gun:boomerang', 'skin:0', 'avatar:0', 'tag:0', 'power:' + Object.keys(POWERS)[0], 'streak:piano'];
 const RANK = { rpg: 1, bees: 6, toaster: 12, glove: 19, bubble: 27, freeze: 35, flame: 43, plunger: 51, boombox: 60, jam: 72, disco: 86, blackhole: 30, nuke: 80 };
@@ -27,7 +32,9 @@ function everything() {
   const by = (kind, o, keys) => keys.map(k => ({ kind, key: k, name: o[k].n, r: rank(k, o[k]) })).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
   const flat = (kind, l) => place(l).map(([i, s]) => ({ kind, key: String(i), name: s[0] }));
   return [by('gun', WEAPONS, GUNS), flat('skin', SKINS), flat('avatar', FITS), flat('tag', STYLES), by('power', POWERS, Object.keys(POWERS)),
-    by('streak', WEAPONS, Object.keys(WEAPONS).filter(k => WEAPONS[k].power))].map(l => l.filter(x => !START.includes(x.kind + ':' + x.key) && x.kind + ':' + x.key != LAST_ID));
+    by('streak', WEAPONS, Object.keys(WEAPONS).filter(k => WEAPONS[k].power)),
+    // dances, trails and the like, without the plain one at 0
+    ...EXTRA.map(kind => LISTS[kind].map(([name, r], i) => ({ kind, key: String(i), name, r })).slice(1).sort((a, b) => a.r - b.r))].map(l => l.filter(x => !START.includes(x.kind + ':' + x.key) && x.kind + ':' + x.key != LAST_ID && !season.SEASONAL.has(x.kind + ':' + x.name)));
 }
 // Every kind is spread over the whole road, short lists a little towards the start, and never the same kind twice in a row
 // while there is another way
@@ -74,8 +81,10 @@ export const find = id => items().find(x => x.id == id);
 
 // ---------- what you have ----------
 // the one place that answers whether something is yours
-export const owns = (kind, key) => {
+export const owns = (kind, key, gun) => {
   const d = G.save.data, tier = kind == 'skin' && tierOf(key);
+  // the gold finish belongs to one gun at a time, and only its splats give it
+  if (kind == 'skin' && +key === GOLD) return !!gun && goldOf(d, gun);
   // a rank skin is yours once you have been there
   return tier ? (d.rank?.best | 0) >= tier : d.all === true || d.own.includes(kind + ':' + key); // the secret code opens no rank skin
 };
@@ -87,13 +96,24 @@ export const next = () => G.save.data.all ? null : items().find(x => !owns(x.kin
 
 const MOST = 1e7;
 export const count = v => typeof v == 'number' && v > 0 ? Math.min(MOST, Math.floor(v)) : 0;
-export function earn(n) { const d = G.save.data; d.bananas = count(d.bananas + n); }
+export function earn(n) { const d = G.save.data; d.bananas = count(d.bananas + n); season.add(d, n); grant(d); }
+// the rewards of a season: free, and yours once its bananas are earned. key is the place in STYLES, TITLES or FITS
+const placeOf = (kind, name) => (kind == 'tag' ? STYLES : kind == 'title' ? TITLES : FITS).findIndex(x => x[0] == name);
+export const seasonRewards = (n = season.seasonIx()) => season.rewardsOf(n).map(r => { const key = placeOf(r.kind, r.name); return { ...r, key, id: r.kind + ':' + key }; });
+// what was just reached, for the results
+export const reached = [];
+function grant(d) {
+  const got = season.gotNow(d);
+  for (const r of seasonRewards()) if (got >= r.at && !d.own.includes(r.id)) { d.own.push(r.id); reached.push(r); }
+}
 // What is left to spend. Nothing keeps count of it: it is all you ever earned, less what the things you have did cost,
 // so a save and a second tab can never disagree about it
 export function wallet(d = G.save.data) {
   let n = d.bananas;
   for (const x of items()) if (d.own.includes(x.id)) n -= x.cost;
-  for (const k in d.ups) for (let i = Math.min(d.ups[k], UPS.length); i--;) n -= UPS[i];
+  // a step costs its price, and half of it again for every time you changed it (upgrades.js)
+  for (const k in d.ups) if (Array.isArray(d.ups[k])) for (let i = Math.min(d.ups[k].length, UPS.length); i--;) n -= UPS[i] * (1 + (d.ups[k][i] >> 1) / 2);
+  n -= furnished(d.den);
   return Math.max(0, n);
 }
 // what stands between you and x: everything before it has to be opened first
@@ -113,6 +133,6 @@ export function unlock() {
 export function buy() { G.save.write(); G.local('purse'); }
 // any save in, a good one out. A key this page does not know stays: another version of the game may
 export function clean(d) {
-  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|power|streak):\w{1,24}$/.test(k)).slice(0, 600);
+  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|title|power|streak|dance|trail|stamp|entry|pet):\w{1,24}$/.test(k)).slice(0, 600);
   return { bananas: count(d.bananas), own: [...new Set([...START, ...own])] };
 }

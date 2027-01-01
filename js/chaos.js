@@ -9,7 +9,9 @@ import { paint, KING_HP } from './rules.js';
 
 let G, C;
 const WARN = 5, SLOTS = [45, 90, 135, 180, 225], NUKE_AT = 255;
-const MAIN = ['minigun', 'piano', 'moon', 'king', 'lava'], EXTRA = ['banana', 'meteor', 'disco', 'ice', 'tiny'];
+const MAIN = ['minigun', 'piano', 'moon', 'king', 'lava', 'flip', 'duck'], EXTRA = ['banana', 'meteor', 'disco', 'ice', 'tiny', 'swap', 'hiccup', 'sneeze'];
+const FLIP_UP = 7, FLIP_HIGH = 17;
+const SNEEZES = [2.5, 6.5, 10.5];
 const COLS = [PAL.pink, PAL.yel, PAL.cyan, PAL.purple, PAL.green, PAL.orange];
 const NUKE_R = 24;
 
@@ -169,6 +171,104 @@ function hurtNear(p, r, dmg, w) {
 function endFall(pool) {
   marks.visible = rings.visible = false;
   for (const p of pool) p.visible = false;
+}
+
+// ---------- the giant duck ----------
+// Its way follows from the seed: in from one side, three things to sit on, out on the other.
+const STRIDE = 3.4, SIT = 2.2, DUCK_SIZE = 1.25;
+let duck = null;
+function buildDuck() {
+  const ball = (x, y, z) => new THREE.SphereGeometry(1, 20, 14).scale(x, y, z);
+  const cone = (r, h, tilt) => new THREE.ConeGeometry(r, h, 12).rotateX(tilt);
+  const Y = '#ffd52e', Y2 = '#f5b614', O = '#ff8a1e', O2 = '#d95f0e';
+  const body = paint([
+    [ball(2.2, 1.75, 2.8), Y, 0, 2.9, -.1], [ball(1.65, 1.6, 1.35), Y, 0, 2.9, 1.5], [ball(1.5, .9, 2), Y2, 0, 2.05, -.2],
+    [cone(1.15, 2.2, -1), Y, 0, 3.6, -2.7], [cone(.6, 1.4, -.7), Y2, 0, 4.2, -2.8],
+    ...[-1, 1].flatMap(k => [
+      [ball(.5, 1.05, 1.8).rotateX(.2), Y2, k * 2.05, 3.1, -.3], [cone(.42, 1.5, -1.9), Y2, k * 2.15, 3.15, -1.9], [cone(.34, 1.1, -1.6), Y, k * 2.05, 2.6, -1.8],
+      [ball(.36, .42, .24), '#fffaf0', k * .62, 6.2, 3.02], [ball(.17, .22, .14), PAL.ink, k * .65, 6.17, 3.23], [ball(.06, .07, .05), '#ffffff', k * .6, 6.27, 3.36],
+      [ball(.34, .24, .14), '#ff8fa8', k * 1.08, 5.55, 2.75],
+      [new THREE.BoxGeometry(.6, .16, .2).rotateZ(k * .25), Y2, k * .65, 6.72, 2.9],
+    ]),
+    [new THREE.CylinderGeometry(.85, 1.15, 1.7, 16).rotateX(.18), Y, 0, 4.4, 1.6], [ball(1.5, 1.45, 1.45), Y, 0, 5.75, 1.85],
+    [ball(.9, .3, 1.15).rotateX(-.08), O, 0, 5.5, 3.35], [ball(.68, .2, .9).rotateX(.22), O2, 0, 5.08, 3.15],
+    [ball(.07, .06, .1), O2, -.25, 5.8, 3.65], [ball(.07, .06, .1), O2, .25, 5.8, 3.65],
+    [cone(.28, 1.1, -.5), Y, 0, 7.35, 1.6], [cone(.2, .8, -1.1), Y2, .25, 7.2, 1.25], [cone(.18, .7, -.1), Y, -.25, 7.25, 1.95],
+  ]);
+  const foot = () => paint([
+    [new THREE.CylinderGeometry(.26, .34, 1.4, 10), O, 0, 1, -.1], [ball(.75, .2, .8), O, 0, .24, .25],
+    ...[-1, 0, 1].map(k => [ball(.26, .17, .6).rotateY(k * .42), O, k * .52, .2, .85]),
+  ]);
+  const skin = toon(), ink = inkMat(.07), make = g => {
+    const m = new THREE.Mesh(g.geo, skin);
+    m.castShadow = true;
+    m.add(new THREE.Mesh(g.ink, ink));
+    return m;
+  };
+  const group = new THREE.Group(), top = make(body), feet = [make(foot()), make(foot())];
+  feet[0].position.x = -1.15;
+  feet[1].position.x = 1.15;
+  group.add(top, ...feet);
+  group.scale.setScalar(DUCK_SIZE);
+  duck = { group: hide(group), top, feet };
+}
+function planDuck(a) {
+  const r = rng(a.s), hx = edge('x', 5), hz = edge('z', 5), side = r() < .5 ? 1 : -1;
+  a.path = [{ x: -side * hx, z: (r() * 2 - 1) * hz }];
+  // of a few places, the one that stands highest: something to sit on
+  for (let i = 0; i < 3; i++) {
+    let best = null, high = -1e9;
+    for (let n = 0; n < 7; n++) {
+      const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz, y = topAt(x, z);
+      if (Number.isFinite(y) && y > high) { high = y; best = { x, z }; }
+    }
+    a.path.push(best || { x: 0, z: 0 });
+  }
+  a.path.push({ x: side * hx, z: (r() * 2 - 1) * hz });
+  a.sat = [];
+  // joined late: what it sat on before we came is done with
+  for (let i = 0; i < 3; i++) if (a.t > (i + 1) * STRIDE + i * SIT + .5) a.sat[i] = true;
+  a.y = null;
+  a.step = 0;
+}
+function quack(p, pitch = .55) { sound('pistol', p, pitch); }
+function squash(a, i, p) {
+  a.sat[i] = true;
+  G.local('boom', { p: arr(p), r: 4.5, w: 'duck', by: null, s: a.s + i });
+  hurtNear(p, 5.5, 80, 'duck');
+  hurtCars(v => 200 * (1 - Math.max(0, v.p.distanceTo(p) - v.r) / 5.5));
+  G.fx?.shake?.(.45);
+  quack(p);
+}
+function walkDuck(a, dt) {
+  const leg = STRIDE + SIT, i = Math.min(3, a.t / leg | 0), t = a.t - i * leg, walk = t < STRIDE || i == 3;
+  const from = a.path[i], to = a.path[i + 1], k = walk ? clamp(t / STRIDE, 0, 1) : 1, x = from.x + (to.x - from.x) * k, z = from.z + (to.z - from.z) * k;
+  let ground = topAt(x, z);
+  if (!Number.isFinite(ground)) ground = 0;
+  a.y = a.y == null ? ground : a.y + (ground - a.y) * Math.min(1, dt * 7);
+  const { group, top, feet } = duck, step = a.t * 8, sit = walk ? 0 : Math.min(1, (t - STRIDE) / .3, (leg - t) / .3);
+  group.visible = true;
+  group.position.set(x, a.y, z);
+  group.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+  group.scale.setScalar(DUCK_SIZE * Math.max(.01, Math.min(1, a.t / .6, (EV.duck.dur - a.t) / .6)));
+  top.position.y = walk ? Math.abs(Math.sin(step)) * .45 : -1.25 * sit;
+  top.rotation.z = walk ? Math.sin(step) * .11 : 0;
+  top.scale.set(1 + .14 * sit, 1 - .14 * sit + (walk ? 0 : Math.sin(a.t * 14) * .02), 1 + .1 * sit);
+  feet.forEach((f, n) => {
+    f.position.y = walk ? Math.max(0, Math.sin(step + n * Math.PI)) * .9 : 0;
+    f.position.z = walk ? Math.cos(step + n * Math.PI) * .7 : sit * 1.2;
+  });
+  if (walk) {
+    const n = step / Math.PI | 0;
+    if (n != a.step) {
+      a.step = n;
+      sound('land', group.position, .5);
+      if (G.cam.position.distanceToSquared(group.position) < 500) G.fx?.shake?.(.1);
+    }
+    return;
+  }
+  // down it goes
+  if (t - STRIDE > .2 && !a.sat[i]) squash(a, i, V(x, ground + .6, z));
 }
 
 // ---------- the events ----------
@@ -391,9 +491,132 @@ const EV = {
     go() { G.world?.ice?.(true); sound('ice'); },
     end() { G.world?.ice?.(false); },
   },
+  flip: {
+    n: 'Gravity flip', sub: 'Up you go', dur: 11,
+    go(a) {
+      const r = rng(a.s), hx = edge('x'), hz = edge('z');
+      a.cubes = Array.from({ length: cubes.count }, () => ({ x: (r() * 2 - 1) * hx, z: (r() * 2 - 1) * hz, v: 3 + r() * 5, s: .3 + r() * .6, q: r() * 6 }));
+      cubes.visible = true;
+      G.world?.mood?.('moon');
+      if (!a.late) each(p => { if (!G.vehicles?.of?.(p.id)) hop(p, 9); });
+      sound('jet', null, .5);
+    },
+    tick(a, dt) {
+      const up = a.t < FLIP_UP;
+      G.grav = (up ? .02 : .4) * G.air;
+      each(p => {
+        if (G.vehicles?.of?.(p.id)) return;
+        // down again, never fast enough to matter
+        if (!up) { p.v.y = Math.max(p.v.y, -13); return; }
+        if (p.ground) hop(p, 6);
+        const want = clamp((FLIP_HIGH + Math.sin(a.t * 2 + p.r * 9) - p.p.y) * 2.2, -5, 12);
+        p.v.y += (want - p.v.y) * Math.min(1, dt * 5);
+      });
+      if (!up && !a.down) { a.down = true; sound('fling', null, .6); ui('And down'); }
+      const k = clamp(Math.min(a.t, this.dur - a.t), .001, 1);
+      a.cubes.forEach((c, i) => put(cubes, i, c.x, .5 + (up ? c.v * a.t : Math.max(0, c.v * FLIP_UP - (a.t - FLIP_UP) * c.v * 3)), c.z, c.s * k, c.q + a.t * 2, c.q, a.t));
+      cubes.instanceMatrix.needsUpdate = true;
+    },
+    end() { G.grav = G.air; cubes.visible = false; G.world?.mood?.('day'); },
+  },
+  swap: {
+    n: 'Weapon swap', sub: 'Not yours', dur: 18,
+    go(a) {
+      const l = [...G.players.values()].filter(p => p.alive && !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (l.length < 2) return;
+      // everybody gets what somebody else was holding, the same number of places along for all
+      const off = 1 + Math.abs(Math.floor(a.s)) % (l.length - 1);
+      const held = l.map(p => (WEAPONS[p.w] && !WEAPONS[p.w].power ? p.w : p.load[0]));
+      l.forEach((p, i) => {
+        const k = held[(i + off) % l.length];
+        if (!G.mine(p) || !k || !p.load.length) return;
+        p.swapW = { w: p.w, load: p.load };
+        G.assets?.want?.(k);
+        p.load = [k];
+        setWeapon(p, k);
+        G.fx?.puff?.({ p: V(p.p.x, p.p.y + 2, p.p.z), s: 1, grow: .2, c: PAL.cyan, c2: PAL.purple });
+      });
+      sound('equip');
+      sound('boomerang');
+    },
+    end() {
+      for (const p of G.players.values()) {
+        const k = p.swapW;
+        if (!k) continue;
+        p.swapW = null;
+        p.load = k.load;
+        setWeapon(p, k.load.includes(k.w) || p.power == k.w ? k.w : k.load[0]);
+      }
+    },
+  },
+  duck: {
+    n: 'Giant duck', sub: 'It sits where it likes', dur: 20.5,
+    warn() { if (!duck) buildDuck(); quack(null, .45); },
+    go(a) {
+      if (!duck) buildDuck();
+      planDuck(a);
+      quack(null, .5);
+    },
+    tick(a, dt) { walkDuck(a, dt); },
+    end() { if (duck) duck.group.visible = false; },
+  },
+  hiccup: {
+    n: 'Hiccups', sub: 'Everybody has them', dur: 15,
+    go(a) { a.beats = new Map(); sound('pop', null, 1.6); },
+    // each has their own beat from the seed, so every page hears the same
+    tick(a) {
+      for (const p of G.players.values()) {
+        if (!p.alive || p.dummy) continue;
+        let n = 0;
+        for (const c of p.id) n = n * 31 + c.charCodeAt(0) | 0;
+        const r = rng(a.s + n), gap = 1.2 + r() * 1.1, beat = (a.t + r() * gap) / gap | 0, was = a.beats.get(p.id);
+        a.beats.set(p.id, beat);
+        if (was === undefined || was === beat) continue;
+        sound('pop', p.p, 1.7);
+        if (p.id != G.me) G.fx?.pop?.('Hic!', V(p.p.x, p.p.y + 4, p.p.z), 24, PAL.cyan);
+        if (!G.mine(p) || G.vehicles?.of?.(p.id)) continue;
+        const way = Math.random() * Math.PI * 2;
+        shove(p, V(Math.sin(way) * 7, 8, Math.cos(way) * 7));
+        if (p.id == G.me) G.fx?.shake?.(.2);
+      }
+    },
+  },
+  sneeze: {
+    n: 'Big sneeze', sub: 'Hold on to something', dur: 13,
+    go(a) {
+      a.n = SNEEZES.filter(t => t < a.t).length;
+      a.told = a.n;
+    },
+    tick(a) {
+      const at = SNEEZES[a.n];
+      if (at === undefined) return;
+      const way = rng(a.s + a.n)() * Math.PI * 2, dx = Math.sin(way), dz = Math.cos(way);
+      if (a.told == a.n && a.t > at - 1.4) {
+        a.told++;
+        ui('Ah... ah...');
+        sound('swell', null, .8);
+      }
+      if (a.t < at) return;
+      a.n++;
+      ui('CHOO');
+      sound('boom', null, 1.7);
+      sound('splash', null, .7);
+      G.fx?.shake?.(.6);
+      for (let i = 0; i < 24; i++) {
+        const x = (Math.random() * 2 - 1) * edge('x'), z = (Math.random() * 2 - 1) * edge('z'), y = topAt(x, z);
+        G.fx?.puff?.({ p: V(x, (Number.isFinite(y) ? y : 0) + 1 + Math.random() * 5, z), v: V(dx * 22, 2, dz * 22), s: .6 + Math.random(), grow: .6, c: '#eaffb0', c2: '#9fd04a' });
+      }
+      each(p => { if (!G.vehicles?.of?.(p.id)) shove(p, V(dx * 24, 10, dz * 24)); });
+    },
+  },
   // the size itself is set in rules, from G.chaos.active
   tiny: { n: 'Tiny monkes', sub: 'Small but angry', dur: 15 },
 };
+// throws one of my own players, off the ground at once
+function shove(p, v) {
+  if (p.id == G.me && G.player?.knock) G.player.knock(v);
+  else { p.v.add(v); p.ground = false; }
+}
 function setWeapon(p, k) {
   if (p.id == G.me && G.weapons?.select) G.weapons.select(k);
   p.w = k;
@@ -448,7 +671,7 @@ function lastPlace() {
   const l = G.rules?.ranks() || [], up = l.filter(p => p.alive);
   return (up.length ? up : l).pop()?.id ?? null;
 }
-const playing = () => !['menu', 'duel', 'horror', 'zombie'].includes(G.mode) && G.phase == 'play';
+const playing = () => !['menu', 'duel', 'horror', 'zombie', 'den'].includes(G.mode) && G.phase == 'play';
 
 function onWarn(d, from) {
   if (!fromHost(from) || !playing()) return;
@@ -479,6 +702,15 @@ function begin(a) {
 }
 function onEnd(d, from) {
   if (fromHost(from) && C.active?.k == d.k) stop();
+}
+// host: one banana of the rain, fetched for somebody
+function grab(i, id) {
+  const a = C.active;
+  if (!G.isHost || a?.k != 'banana' || !a.items?.[i] || a.taken[i]) return;
+  const b = a.items[i], at = V(b.x, topAt(b.x, b.z) + 1, b.z);
+  a.taken[i] = true;
+  if (G.mode == 'match') G.rules?.addScore(id, 1, 'banana', at);
+  else { G.fx?.banana?.(at, 1, id); sound('coin'); }
 }
 // practice: try any event now, with a short warning
 function start(k) {
@@ -519,7 +751,7 @@ export function init(g) {
   G.grav = G.air;
   C = G.chaos = {
     next: null, active: null, warn: null, pause: false, order: [], slot: 0, seed: 0,
-    list: Object.keys(EV).map(k => ({ k, n: EV[k].n })), start, stop, snapshot, restore,
+    list: Object.keys(EV).map(k => ({ k, n: EV[k].n })), start, stop, snapshot, restore, grab,
   };
   buildMeshes();
   G.on('chaos', onWarn);

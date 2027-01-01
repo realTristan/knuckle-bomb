@@ -1,10 +1,13 @@
 // Which map comes next, fetching it, and the curtain between two maps
 import { G, pick } from './core.js';
-import { MAPS, NAMES, DRAW, HORROR, ZOMBIE } from './maps/list.js';
+import { fits } from './variants/list.js';
+import { MAPS, NAMES, DRAW, HORROR, HORRORS, ZOMBIE, ZOMBIES } from './maps/list.js';
 import * as city from './maps/city.js';
 import * as yard from './maps/yard.js';
+// the hideout: not in MAPS, no match is ever played there
+import * as den from './maps/den.js';
 
-const got = { city, yard }, KEY = 'kb.map';
+const got = { city, yard, den }, KEY = 'kb.map';
 let last = '';
 try { last = localStorage.getItem(KEY) || ''; } catch { /* then it only remembers until the page closes */ }
 
@@ -21,7 +24,7 @@ const shown = new URLSearchParams(location.search).get('bg');
 let back = known(shown) ? shown : pick(DRAW);
 export const ready = load(back);
 const behind = () => {
-  if (G.mode == 'menu' && G.was) back = G.was == 'practice' ? pick(DRAW.filter(id => got[id] && id != back)) || back : G.mapId;
+  if (G.mode == 'menu' && G.was) back = G.was == 'practice' || G.was == 'den' ? pick(DRAW.filter(id => got[id] && id != back)) || back : G.mapId;
   G.was = '';
   return got[back] ? back : 'city';
 };
@@ -50,7 +53,7 @@ async function go(mode, map = next(mode)) {
   const was = [G.mode, G.online, G.isHost].join();
   going = true;
   close(map);
-  await Promise.all([load(map), wait(calm.matches ? 0 : 200)]);
+  await Promise.all([load(map), mode == 'match' && G.variants.load(G.variants.kindNow()), wait(calm.matches ? 0 : 200)]);
   going = false;
   // somebody pressed back, or a room opened meanwhile
   if ([G.mode, G.online, G.isHost].join() == was) G.start(mode, { map: got[map] ? map : 'city' });
@@ -58,12 +61,18 @@ async function go(mode, map = next(mode)) {
 }
 // the picked map, or any but the last one
 function next(mode) {
-  if (mode == 'zombie') return ZOMBIE;
-  const room = G.net?.busy, want = room ? G.net.map : mode == 'match' ? G.maps.match : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
-  if (known(want)) return want;
-  // the map made for Horror only comes up by itself there
-  const l = (mode == 'horror' ? MAPS : DRAW).filter(id => !room || got[id]);
-  return pick(l.length > 1 ? l.filter(id => id != last) : l);
+  if (mode == 'den') return 'den';
+  const room = G.net?.busy, suits = id => mode != 'match' || fits(G.variants.kindNow(), id), want = room ? G.net.map : mode == 'match' ? G.maps.match : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
+  // Zombies only ever come out on their own maps
+  if (mode == 'zombie') {
+    if (ZOMBIES.includes(want)) return want;
+    const z = ZOMBIES.filter(id => !room || got[id]);
+    return pick(z.length > 1 ? z.filter(id => id != last) : z.length ? z : [ZOMBIE]);
+  }
+  if (known(want) && suits(want)) return want;
+  // the maps made for Horror only come up by themselves there
+  const l = (mode == 'horror' ? HORRORS : DRAW).filter(id => suits(id) && (!room || got[id]));
+  return pick(l.length > 1 ? l.filter(id => id != last) : l.length ? l : [HORROR]);
 }
 
 G.maps = {
@@ -74,7 +83,7 @@ G.maps = {
   // the pick for a 1v1 against a bot, '' is random. The pick for a room is in net.js
   duel: '',
   // the same for Horror
-  horror: HORROR,
+  horror: '',
   // and for Zombies
   zombie: 'stop',
   played(id) {

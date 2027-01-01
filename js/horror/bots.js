@@ -1,11 +1,13 @@
 // Computer players in Horror. js/bots.js walks, climbs and finds the way, here is what they want.
-// The monster only knows what it sees and hears. Runners keep out of sight, hide, use what they find, and shoot back.
+// The monster only knows what it sees and hears. Runners keep out of sight, hide, do the jobs, get out, and shoot back.
 // How good they are comes from level() of js/bots.js: see, lunge, hides, pace, rest, turn, aim, bolt, sneak.
 import { V, clamp, rr, pick } from '../core.js';
 import { level } from '../bots.js';
+import { MONSTERS, aimStep } from './monsters.js';
+import * as noise from './noise.js';
 let G, kit;
 const mind = new Map();                      // id -> what it remembers
-const SEE = 24, BACK = 6, HEAR = 20;
+const SEE = 24, BACK = 6, BLIND = 7;   // the Howler only knows what is right by it
 const WANT = 30, SHOOT = [4, 25], MISS = .11;  // how far a gun is worth the walk, between which distances it shoots, how far off it aims
 const HURT = .35, DUCK = [3, 5];               // health left when the monster starts to get out of sight, and for how many seconds
 const A = V(), B = V(), AT = V();
@@ -14,7 +16,7 @@ const reach = (p, b) => flat(p.p, b.goalP) < 1.7 && Math.abs(p.p.y - b.goalP.y) 
 function mem(id) {
   const n = G.horror.s.n;
   let h = mind.get(id);
-  if (h?.n !== n) mind.set(id, h = { n, prey: null, seenT: -99, seen: V(), act: now() + rr(.3, .7), shy: rr(0, 1), rest: 0, calm: 0, flash: 0, fight: false, next: 0, fire: 0, off: 0, lift: 0, duck: 0, peek: 0, been: [], swing: 0, boo: now() + rr(4, 9), turn: rr(0, 6) });
+  if (h?.n !== n) mind.set(id, h = { n, prey: null, seenT: -99, seen: V(), act: now() + rr(.3, .7), shy: rr(0, 1), rest: 0, calm: 0, flash: 0, fight: false, next: 0, fire: 0, off: 0, lift: 0, duck: 0, peek: 0, been: [], swing: 0, boo: now() + rr(4, 9), turn: rr(0, 6), ear: 0, ability: now() + rr(3, 8), check: -1, given: 0, out: 0, nohide: 0, peep: 0, pulse: 0, slip: 0, start: now() + rr(8, 24) });
   return h;
 }
 // how much of q is before the eyes of p, 1: straight ahead
@@ -25,6 +27,13 @@ export function think(p, b, k) {
   const H = G.horror, D = H.s, h = mem(p.id);
   b.hid = 0;
   p.zoom = 0;
+  const i = D.in[p.id];
+  if (i != null) {
+    // inside: comes out after a while, when the monster is not at the door
+    const m = G.players.get(D.monster);
+    if (!h.out) h.out = now() + rr(5, 11);
+    if (now() > h.out && (!m || m.p.distanceTo(p.p) > 9 || D.blind > now()) || now() > h.out + 12) { if (H.use(p, 'hide')) { h.out = 0; h.nohide = now() + rr(14, 22); } }
+  } else h.out = 0;
   if (D.phase == 'wait' || H.frozen(p)) { b.goal = ''; b.path.length = 0; b.at = -1; b.hid = now(); return; }
   if (H.role(p.id) == 'monster') hunt(p, b, h); else run(p, b, h);
 }
@@ -46,21 +55,38 @@ function hunt(p, b, h) {
     }
     return;
   }
+  const M = MONSTERS[D.kind];
   let best = null, top = 99;
   for (const q of H.runners()) {
-    if (!q.alive) continue;
+    if (!q.alive || D.in[q.id] != null) continue;
     const d = q.p.distanceTo(p.p), a = ahead(p, q);
     const far = L.see * (D.off[q.id] ? .6 : 1); // no light, harder to see
-    if (D.hid[q.id] ? d < 2.6 : d < BACK * far || d < SEE * far && a > .3) {
+    if (D.kind == 'howl' ? d < BLIND : D.hid[q.id] ? d < 2.6 : d < BACK * far || d < SEE * far && a > .3) {
       if (d < top && kit.sees(p, q)) { top = d; best = q; }
-    } else if (!D.hid[q.id] && d < HEAR * L.see && t - h.seenT > 2 && (q.jet || Math.hypot(q.v.x, q.v.z) > 9)) {
-      // it heard something over there, about
-      h.seen.set(q.p.x + rr(-4, 4), q.p.y, q.p.z + rr(-4, 4)); h.seenT = t - 1;
     }
+    // a string, the puppet or a scream told on it
+    if (D.seen[q.id] > t && t - h.seenT > .5) { h.seen.copy(q.p); h.seenT = t - .4; b.goalT = 0; }
+  }
+  // what it heard since it last listened, about where. The Howler is surest of it
+  for (const q of noise.list) {
+    if (q.n <= h.ear) continue;
+    h.ear = q.n;
+    if (q.id === p.id || flat(q.p, p.p) > M.hear * L.see * (q.loud > 1 ? 1.5 : .65) || t - h.seenT < (D.kind == 'howl' ? .4 : 2)) continue;
+    const off = D.kind == 'howl' ? 1.5 : 4;
+    h.seen.set(q.p.x + rr(-off, off), q.p.y, q.p.z + rr(-off, off)); h.seenT = t - 1;
+  }
+  abilities(p, h, best);
+  // it saw somebody vanish about here: one of the doors
+  const door = D.hides[h.check];
+  if (door && !best) {
+    if (flat(door.p, p.p) < door.r + 2 && Math.abs(door.p.y - p.p.y) < 2.5) { H.use(p, 'open', null, p.p, { i: h.check }); h.check = -1; h.rest = t + .8; }
+    else if (t > h.given) h.check = -1;
+    else if (b.goalP.distanceTo(door.p) > 1) kit.aimFor(p, b, 'gold', door.p.x, door.p.y, door.p.z, 7);
+    return;
   }
   if (best) {
     if (h.prey !== best.id && t - h.seenT > 3) h.act = t + .35 * L.react;
-    h.prey = best.id; h.seenT = t;
+    h.prey = best.id; h.seenT = t; h.check = -1;
     h.seen.copy(best.p).addScaledVector(best.v, .35);
     if (b.goal != 'run' || t > b.goalT || b.goalP.distanceTo(h.seen) > 3) kit.aimFor(p, b, 'run', h.seen.x, best.p.y, h.seen.z, 1);
     return;
@@ -68,17 +94,42 @@ function hunt(p, b, h) {
   h.prey = null;
   // where it was last
   if (t - h.seenT < 7) {
-    if (flat(p.p, h.seen) < 2.5) { h.seenT = -99; h.rest = t + rr(.6, 1.2) * L.rest; b.goalT = 0; }
+    if (flat(p.p, h.seen) < 2.5) {
+      h.seenT = -99; h.rest = t + rr(.6, 1.2) * L.rest; b.goalT = 0;
+      if (Math.random() < .55 * Math.min(1, L.hides)) { h.check = D.hides.findIndex(q => flat(q.p, h.seen) < 8); h.given = t + 8; }
+    }
     else if (b.goal != 'flee' || b.goalP.distanceTo(h.seen) > 1) kit.aimFor(p, b, 'flee', h.seen.x, h.seen.y, h.seen.z, 7);
     return;
   }
   if (t < h.rest) { b.hid = t; b.goal = ''; b.path.length = 0; b.at = -1; return; }
   if (t < b.goalT && !reach(p, b) && b.goal == 'gold') return;
   h.been.push(p.p.clone()); if (h.been.length > 6) h.been.shift();
-  // somewhere it has not been lately, hiding places now and then
-  const l = G.world.map?.hides;
-  if (l?.length && Math.random() < .35 * L.hides) { const q = l.filter(q => flat(q.p, p.p) < 30 && h.been.every(e => flat(e, q.p) > 7)); if (q.length) { const s = pick(q).p; return kit.aimFor(p, b, 'gold', s.x, s.y, s.z, 9); } }
+  // a door on the way, just to see
+  const near = D.hides.findIndex(q => flat(q.p, p.p) < 6);
+  if (near >= 0 && Math.random() < .12 * L.hides) { h.check = near; h.given = t + 8; return; }
+  // the way out, once it is open, or work that is not done
+  if (D.open && D.exit && Math.random() < .5) { const s = D.exit.p; return kit.aimFor(p, b, 'gold', s.x + rr(-6, 6), s.y, s.z + rr(-6, 6), 12); }
+  const job = D.jobs.filter(q => !q.done && h.been.every(e => flat(e, q.p) > 9));
+  if (job.length && Math.random() < .4) { const s = pick(job).p; return kit.aimFor(p, b, 'gold', s.x, s.y, s.z, 11); }
+  // or somewhere it has not been lately
   kit.wander(p, b, 'gold', n => Math.min(...h.been.map(q => flat(q, n)), 34) - Math.max(0, flat(p.p, n) - 40) * .6, 10);
+}
+// what each of them does besides running and biting
+function abilities(p, h, best) {
+  const H = G.horror, D = H.s, t = now(), L = level();
+  if (D.kind == 'saw' || t < h.ability || D.blind > t) return;
+  h.ability = t + rr(.8, 1.6) / Math.min(1, L.lunge || .5);
+  const knows = t - h.seenT < 3, l = flat(h.seen, p.p);
+  if (D.kind == 'stalk') {
+    if (!H.able(p.id, 'step') || !(knows ? l > 14 : Math.random() < .12)) return;
+    const to = knows ? h.seen : pick(D.jobs)?.p, q = to && aimStep(D, p, to);
+    if (q && flat(q, to) < flat(p.p, to) - 5) H.use(p, 'step', null, p.p, { q: [q.x, q.y, q.z] });
+  } else if (D.kind == 'howl') {
+    if (knows && l < 15) H.use(p, 'scream');
+  } else {
+    if (knows && l > 8 && l < 40 && H.able(p.id, 'puppet')) H.use(p, 'puppet', V(h.seen.x - p.p.x, 0, h.seen.z - p.p.z).normalize());
+    else if (!best && H.able(p.id, 'string') && (D.jobs.some(q => !q.done && flat(q.p, p.p) < 6) || Math.random() < .2) && !D.strings.some(s => flat(s.p, p.p) < 9)) H.use(p, 'string', dir(p));
+  }
 }
 function run(p, b, h) {
   const L = level(), D = G.horror.s, t = now(), m = G.players.get(D.monster);
@@ -92,6 +143,19 @@ function run(p, b, h) {
   if (gun) {
     h.rest = 0;
     if (b.goal != 'gold' || t > b.goalT || b.goalP.distanceTo(gun.p) > 1) kit.aimFor(p, b, 'gold', gun.p.x, gun.p.y, gun.p.z, 9);
+    return;
+  }
+  // into a wardrobe or a bin when it is near and the monster is not looking
+  if (D.phase == 'hunt' && t > h.peep && t > h.nohide && (close ? d > 5 : d < 16) && (D.blind > t || !kit.sees(p, m))) {
+    h.peep = t + rr(1, 2);
+    const i = freeHide(D, p, 2.2);
+    if (i >= 0 && Math.random() < (close ? .6 : .2) * Math.min(1, L.hides) && G.horror.use(p, 'hide', null, p.p, { i })) return;
+  }
+  // the way is open: out
+  if (D.open && D.exit && (d > 7 || flat(p.p, D.exit.p) < flat(m.p, D.exit.p))) {
+    const s = D.exit.p;
+    h.rest = 0; h.scared = close;
+    if (b.goal != 'flee' || t > b.goalT || b.goalP.distanceTo(s) > 1) kit.aimFor(p, b, 'flee', s.x, s.y, s.z, 9);
     return;
   }
   // quiet in the bush, until it almost steps on one
@@ -109,14 +173,36 @@ function run(p, b, h) {
   }
   if (t < h.calm && b.goal == 'flee' && !reach(p, b)) return;
   h.scared = false;
+  // the nearest job that is not done, unless the monster is by it. Not all are in a hurry, and now and then one slips
+  let j = -1, best = 1e9;
+  if (D.phase == 'hunt' && !D.open && t > h.start) for (let i = 0; i < D.jobs.length; i++) {
+    const q = D.jobs[i], l = flat(q.p, p.p);
+    if (!q.done && l < best && flat(q.p, m.p) > 11) { best = l; j = i; }
+  }
+  if (j >= 0 && h.shy < .8) {
+    const q = D.jobs[j];
+    h.rest = 0;
+    if (best < 2.6 && Math.abs(q.p.y - p.p.y) < 2) {
+      b.hid = t; b.goal = ''; b.path.length = 0; b.at = -1;
+      if (t > h.pulse) { h.pulse = t + .75; G.horror.use(p, 'work', null, p.p, { i: j }); }
+      if (t > h.slip) { h.slip = t + rr(2, 3.5); if (Math.random() < .12 * L.aim) G.horror.use(p, 'miss', null, p.p, { i: j }); }
+    } else if (b.goal != 'gold' || t > b.goalT || b.goalP.distanceTo(q.p) > 1) kit.aimFor(p, b, 'gold', q.p.x, q.p.y, q.p.z, 12);
+    return;
+  }
   if (t < h.rest) { b.hid = t; b.goal = ''; b.path.length = 0; b.at = -1; return; }
   if (b.goal && t < b.goalT && !reach(p, b)) return;
   if (b.goal == 'gold' && reach(p, b) && Math.random() < .55) { b.goal = ''; h.rest = t + rr(2, 7); return; }
   const bag = D.bag[p.id], q = D.items.filter(q => t > q.back && (bag?.[q.k] ?? 2) < 2 && flat(q.p, p.p) < 28 && flat(q.p, m.p) > 12).sort((a, b) => flat(a.p, p.p) - flat(b.p, p.p))[0];
   if (q && Math.random() > h.shy * .6) return kit.aimFor(p, b, 'gold', q.p.x, q.p.y, q.p.z, 9);
-  const others = G.horror.runners(), l = (G.world.map?.hides || []).filter(q => flat(q.p, p.p) < 32 && others.every(o => o === p || flat(o.p, q.p) > 3));
+  const others = G.horror.runners(), l = D.hides.filter(q => flat(q.p, p.p) < 32 && others.every(o => o === p || flat(o.p, q.p) > 3));
   if (l.length && Math.random() < (.35 + h.shy * .5) * Math.min(1, L.hides)) { const s = pick(l).p; return kit.aimFor(p, b, 'hide', s.x, s.y, s.z, 12); }
   kit.wander(p, b, 'gold', n => Math.min(26, flat(n, m.p)) * .6 + Math.min(14, ...others.filter(o => o !== p).map(o => flat(o.p, n))) - Math.abs(flat(n, p.p) - 16) * .6, 9);
+}
+
+// a hiding place with nobody in it, close enough to get into
+function freeHide(D, p, more) {
+  const taken = Object.values(D.in);
+  return D.hides.findIndex((q, i) => !taken.includes(i) && flat(q.p, p.p) < q.r + more - .8 && Math.abs(q.p.y - p.p.y) < 2.5);
 }
 
 // every frame, after js/bots.js has set where the feet want to go (b.body)
@@ -129,15 +215,18 @@ export function act(p, b, dt) {
   if (r == 'monster') {
     if (D.blind > t) { still(); return face(p, p.yaw + Math.sin(t * 5), .2, dt); }
     const q = G.players.get(h.prey), d = q ? q.p.distanceTo(p.p) : 99;
-    if (q?.alive && H.role(q.id) == 'runner' && d < 13 && t - h.seenT < .5) {
+    if (q?.alive && H.role(q.id) == 'runner' && D.in[q.id] == null && d < 13 && t - h.seenT < .5) {
       const x = q.p.x - p.p.x, z = q.p.z - p.p.z, l = Math.hypot(x, z) || 1;
       yaw = Math.atan2(-x, -z); pitch = Math.atan2(q.p.y - p.p.y - .5, l);
       // straight at it when nothing is in between
       if (Math.abs(q.p.y - p.p.y) < 1.6 && !G.world.ray(A.copy(p.p).setY(p.p.y + .6), B.set(x / l, 0, z / l), Math.min(l, 4))) { const s = l > 1.6 ? 1 : .2; c.x = x / l * s; c.z = z / l * s; c.slide = false; }
       else if (q.p.y - p.p.y > 2.2 && l < 5) c.jet = c.jump = true;
       const on = Math.abs(kit?.turn(p.yaw, yaw) ?? 1) < .35;
-      if (on && d > 5 && d < 12 && t > h.act && Math.random() < dt * 2 * L.lunge) H.use(p, 'lunge', dir(p));
-      if (d < 4.4 && t > h.act) { p.firing = true; G.weapons.fire?.(p, dir(p)); }
+      if (D.kind != 'saw') { if (d < MONSTERS[D.kind].reach + .2 && t > h.act && on) H.use(p, 'claw', dir(p)); }
+      else {
+        if (on && d > 5 && d < 12 && t > h.act && Math.random() < dt * 2 * L.lunge) H.use(p, 'lunge', dir(p));
+        if (d < 4.4 && t > h.act) { p.firing = true; G.weapons.fire?.(p, dir(p)); }
+      }
     } else if (t >= h.duck) {
       // looks left and right while it walks
       yaw += Math.sin(t * 1.3 + h.turn) * .7;
@@ -146,7 +235,7 @@ export function act(p, b, dt) {
     const w = Math.hypot(c.x, c.z);
     if (w > .3) H.bump(p, c.x / w, c.z / w);
     // stuck: cut the way out
-    if (b.tries > 0) { p.firing = true; H.saw(p); }
+    if (b.tries > 0) { p.firing = D.kind == 'saw'; H.saw(p); }
     c.x *= .93 * L.pace; c.z *= .93 * L.pace;
     quick *= L.turn;
   } else {
@@ -188,7 +277,7 @@ export function ghosts(dt) {
   const H = G.horror, D = H.s, m = G.players.get(D.monster);
   if (!m || D.phase != 'hunt') return;
   for (const p of G.players.values()) {
-    if (!p.bot || p.dummy || !G.mine(p) || H.role(p.id) != 'ghost' || now() - (D.free[p.id] ?? -9) < 1.5) continue;
+    if (!p.bot || p.dummy || !G.mine(p) || H.role(p.id) != 'ghost' || p.id in D.out || now() - (D.free[p.id] ?? -9) < 1.5) continue;
     const h = mem(p.id), near = h.boo - now() < 1.5, a = now() * .4 + h.turn, d = near ? 4 : 13;
     A.set(m.p.x + Math.sin(a) * d, m.p.y + (near ? 1 : 3), m.p.z + Math.cos(a) * d).sub(p.p);
     const l = A.length();

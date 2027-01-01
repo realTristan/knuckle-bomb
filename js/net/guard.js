@@ -8,9 +8,9 @@ export class Bucket{
  take(k=1){const t=now();this.n=Math.min(this.max,this.n+(t-this.t)*this.rate);this.t=t;if(this.n<k)return false;this.n-=k;return true}}
 
 // events a second and burst, for each player the sender controls
-const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
- score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
- place:[1,14],smash:[6,12],gun:[4,8],phit:[30,45],prop:[40,300]};
+const RATE={den:[3,8],denuse:[5,10],drone:[14,20],shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
+ vteam:[2,10],vpoint:[10,30],vx:[60,140],vq:[25,50],score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],zbuy:[3,8],zbought:[6,16],zuse:[2,5],zsec:[8,20],zboss:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],dagain:[.5,4],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
+ say:[.7,3],vote:[2,6],ballot:[.2,3],cup:[1,6],ready:[2,6],shopgun:[2,10],hput:[10,14],hbrk:[20,40],hpop:[3,6],place:[1,14],smash:[6,12],gun:[4,8],phit:[30,45],prop:[40,300],wagon:[3,12]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
  boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
@@ -27,6 +27,10 @@ for(const k in MORE){
 // used once or slow to load, and a streak item does its harm in many blasts: shots and harm a second, blasts
 Object.assign(GUN,{bigboy:[.2,350,700],airstrike:[.2,330,660],meteor:[.2,400,800],nukelauncher:[.3,226,452]});
 Object.assign(BOOM,{bigboy:[8.1,1.8,4],airstrike:[4.1,8,10],meteor:[7.1,4,8],nukelauncher:[7.1,.3,3]});
+// pack j: each lasts a while and does its harm many times over
+Object.assign(GUN,{orbital:[.2,520,1040],giant:[.2,600,1200],ghosttrain:[.2,340,680],tornado:[.2,420,840],mechdrop:[.2,160,320]});
+Object.assign(BOOM,{orbital:[7.1,14,34],giant:[9.1,6,14],ghosttrain:[8.6,9,24],tornado:[8.1,4,12],mechdrop:[5.1,.5,3]});
+CAR.mech=[220,400];
 // room for weapon upgrades: harder hits, quicker swings and every tenth shot a blast, or a bigger one
 for(const k in GUN){
  if(WEAPONS[k]?.power)continue;
@@ -37,8 +41,10 @@ export const fair=k=>GUN[k];
 // guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
 const BATCH={minigun:[17,14,100],flame:[0,0,56]};
 for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most*1.4];
+for(const k in BATCH)BATCH[k][0]*=1.18;              // the faster trigger of a weapon upgrade
 // Horror: how often somebody can flash, drop a peel, lunge, say boo and break a wall
-const USE={lamp:[4,5],bat:[1,2],peel:[1.5,2],lunge:[.25,2],boo:[.12,2],smash:[4,6]};
+const USE={lamp:[4,5],bat:[1,2],peel:[1.5,2],lunge:[.25,2],boo:[.12,2],smash:[4,6],
+ pick:[3,4],hide:[2,3],open:[.8,2],work:[2.5,3],miss:[1.6,2],claw:[1.5,2],step:[.12,2],scream:[.1,2],string:[.4,2],puppet:[.12,2]};
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport
 
 export class Guard{
@@ -79,13 +85,17 @@ export class Guard{
   if(t==='hshot'&&far(d.p,me.p,14))return false;
   // only a thing that is there, and no further off than a gun reaches
   if(t==='phit'){const q=G.props?.list[d.i];if(!q||Math.hypot(q.x-me.p.x,q.z-me.p.z)>90||now()-(this.fired.get(who)??-99)>15&&!G.vehicles?.of?.(who))return false}
+  // wall gun (guns/h.js): a block only near somebody who just fired one, and only a gun breaks it
+  if(t==='hput'){const c={set(x,y,z){this.x=x;this.y=y;this.z=z;return this}};G.world?.cellPos?.(d.c,c);
+   if(now()-(this.fired.get('wallgun'+who)??-99)>3||!(Math.hypot(c.x-me.p.x,c.y-me.p.y,c.z-me.p.z)<14))return false}
+  if(t==='hbrk'&&now()-(this.fired.get(who)??-99)>15&&!G.vehicles?.of?.(who))return false;
   // it breaks where it stands, a loose bottle a little way off, and comes back after a while
   if(t==='prop'){const q=G.props?.list[d.i];
    if(!q||d.e===0&&(q.s!==2||G.time-q.t<35)||d.p&&far(d.p,{x:q.x,y:q.y,z:q.z},q.k==='gas'?26:4))return false}
   if((t==='slap'||t==='slam')&&far(d.p,P.get(from).p,16)&&!isHost)return false;
   if(t==='spawn'){
    if(me.bot&&!isHost)return'bad';
-   if(me.alive||now()-(me.diedAt||-99)<1.5)return false}            // no fresh health without falling first
+   if(!G.variant&&(me.alive||now()-(me.diedAt||-99)<1.5))return false}            // no fresh health without falling first
   for(const k of['by','to'])if(d[k]!=null&&!P.has(d[k]))return false;
   if((t==='score'||t==='take'||t==='nana'||t==='hhit'||t==='hitem'||t==='hdo'||t==='zdown'||t==='zup'||t==='zbite')&&!P.has(d.id)||(t==='golden'||t==='pow')&&d.id&&!P.has(d.id))return false;
   if(t==='shot'&&typeof d.x==='string')return this.rate('pop',who);  // shoots something down, which is not a shot of that weapon
@@ -94,6 +104,11 @@ export class Guard{
   if(t==='pow'&&d.id){const o=G.powers?.items.get(d.i);
    if(!d.g||!o||o.k!==d.g||G.time<o.at-2||dist(o.p,P.get(d.id).p)>20||!this.some('pow'+d.id,.125,4))d.id=d.g=null}
   if(t==='die'&&d.p&&far(d.p,me.p,45))d.p=[me.p.x,me.p.y,me.p.z];
+  // only a duck that was sent off a moment ago, and it drives, it does not jump
+  if(t==='drone'){
+   if(!(now()-(this.fired.get('duck'+who)??-1e9)<15))return false;
+   let c=this.cars.get('duck'+who);if(!c)this.cars.set('duck'+who,c={ok:null,at:0});
+   return this.move(c,d.p,now())}
   if(t==='shot'){
    const g=GUN[d.w],k=d.w+who;
    if(!g||!me.alive&&!me.fresh||!this.some('shot '+k,g[0],g[0]*1.5+1.6)||far(d.o,me.p,14))return false;

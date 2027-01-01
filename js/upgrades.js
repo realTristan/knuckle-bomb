@@ -1,4 +1,6 @@
-// Weapon upgrades: five for every gun, bought in order with bananas, the last two only from a certain rank on.
+// Weapon upgrades: five steps for every gun, bought in order with bananas, the last two only from a certain rank on.
+// Each step is one of two, so two of the same gun can differ. Changing your mind later costs half.
+// save.ups[gun] = one number for each step bought: 0 or 1 is which of the two, plus 2 for every time you changed it.
 // Only my own guns have them: everybody works out their own shots, and bots have none.
 import { G, GUNS } from './core.js';
 import { MORE } from './guns/index.js';
@@ -9,31 +11,49 @@ export { COST };
 export const RANK = [0, 0, 0, 3, 5], STEPS = COST.length;
 // guns whose shots do not all go to the same spot
 const WIDE = new Set('minigun shotgun sniper freeze bees rifle burst pistol duals smg smgs handcannon crossbow paintball confetti fireworks pizza hotwash gum'.split(' '));
-const blasts = w => ['rpg', 'jam', 'disco'].includes(w) || !!MORE[w]?.boom && !MORE[w].melee;
+const boomy = w => ['rpg', 'jam', 'disco'].includes(w) || !!MORE[w]?.boom;
+const blasts = w => boomy(w) && !MORE[w]?.melee;
 const defs = () => G.weapons.defs;
 const more = w => Math.max(1, Math.round(defs()[w].clip * .25));
 
-// [kind, name, what it does], in the order you buy them
+// the two of every step, [kind, name, what it does]
 export function list(w) {
-  const { clip } = defs()[w], n = clip > 1 && more(w);
-  return [
-    n ? ['clip', 'Big clip', clip >= 8 ? '25% more ammo' : n + (n > 1 ? ' more shots' : ' more shot')] : ['feet', 'Fast feet', 'Run 8% faster with it'],
-    clip ? ['hands', 'Quick hands', 'Reloads 25% faster'] : ['quick', 'Quick hands', '15% faster attacks'],
-    WIDE.has(w) ? ['aim', 'Steady aim', '30% tighter shots'] : ['knock', 'Hard knock', 'Pushes 30% harder'],
-    ['hit', 'Hard hitter', '10% more damage'],
-    ['over', 'Overdrive', blasts(w) ? 'Every 10th blast is bigger' : `Every 10th ${MORE[w]?.melee ? 'hit' : 'shot'} explodes`],
-  ];
+  const { clip } = defs()[w], n = clip > 1 && more(w), boom = boomy(w), melee = !!MORE[w]?.melee;
+  const O = {
+    clip: ['Big clip', clip >= 8 ? '25% more ammo' : n + (n > 1 ? ' more shots' : ' more shot')],
+    hands: ['Quick hands', 'Reloads 25% faster'], quick: [melee ? 'Fast swings' : 'Fast trigger', '15% faster attacks'],
+    aim: ['Steady aim', '30% tighter shots'], knock: ['Hard knock', 'Pushes 30% harder'], splash: ['Wide splash', '15% bigger blast'],
+    hit: ['Hard hitter', '10% more damage'], tough: ['Thick skin', '8% less harm'],
+    feet: ['Fast feet', 'Run 8% faster'], fuel: ['Big tank', 'Jetpack 20% longer'], mend: ['Snack break', 'Splat heals 20'], draw: ['Quick draw', 'Ready at once'],
+    over: ['Boom shot', blasts(w) ? 'Every 10th blast bigger' : `Every 10th ${melee ? 'hit' : 'shot'} explodes`], rush: ['Sugar rush', 'Splat speeds you up'],
+  };
+  const steps = !(clip > 1) ? [clip ? 'hands feet' : 'quick feet', boom ? 'knock splash' : 'knock fuel', clip ? 'quick fuel' : 'hit tough', clip ? 'hit tough' : 'mend draw', 'over rush']
+    : boom ? ['clip hands', 'knock splash', 'quick feet', 'hit tough', 'over rush']
+    : WIDE.has(w) ? ['clip hands', 'aim quick', 'knock feet', 'hit tough', 'over rush']
+    : ['clip hands', 'knock quick', 'feet fuel', 'hit tough', 'over rush'];
+  return (MORE[w]?.ups || steps).map(s => s.split(' ').map(k => [k, ...O[k]]));
 }
-export const level = w => G.save.data.ups[w] | 0;
+export const level = w => G.save.data.ups[w]?.length | 0;
+// which of the two is on, for a step you have
+export const pickOf = (w, i) => (G.save.data.ups[w]?.[i] | 0) & 1;
 export const RANKED = i => (G.save.data.rank?.best | 0) >= RANK[i];
+export const swapCost = i => COST[i] / 2;
 // why the next one can not be bought: 'done', 'rank', 'poor', or nothing
 export function stop(w) {
   const i = level(w);
   return i >= STEPS ? 'done' : !RANKED(i) ? 'rank' : wallet() < COST[i] ? 'poor' : '';
 }
-export function buy(w) {
+export function buy(w, pick = 0) {
   if (!GUNS.includes(w) || stop(w)) return false;
-  G.save.data.ups[w] = level(w) + 1;
+  (G.save.data.ups[w] ||= []).push(pick & 1);
+  pay();
+  return true;
+}
+// the other one of a step you have
+export function swap(w, i) {
+  if (!(i >= 0 && i < level(w)) || wallet() < swapCost(i)) return false;
+  const v = G.save.data.ups[w][i];
+  G.save.data.ups[w][i] = ((v >> 1) + 1) * 2 + (v & 1 ^ 1);
   pay();
   return true;
 }
@@ -45,19 +65,36 @@ export const on = () => !G.horror?.on && G.net?.opts?.ups !== false;
 // the locker shoots without a player in the game, so this asks for the id
 const kinds = new Map();
 function has(id, w, kind) {
-  if (id !== G.me || !(G.save.data.ups[w] > 0) || !on()) return false;
+  if (id !== G.me) return false;
+  const mine = G.save.data.ups[w];
+  if (!mine?.length || !on()) return false;
   let l = kinds.get(w);
-  if (!l) kinds.set(w, l = list(w).map(x => x[0]));
-  const i = l.indexOf(kind);
-  return i >= 0 && i < G.save.data.ups[w];
+  if (!l) kinds.set(w, l = list(w).map(s => s.map(x => x[0])));
+  for (let i = 0; i < mine.length; i++) if (l[i][mine[i] & 1] === kind) return true;
+  return false;
 }
 export const clipOf = (p, w = p.w) => defs()[w].clip + (has(p.id, w, 'clip') ? more(w) : 0);
 export const relOf = (p, w = p.w) => defs()[w].rel * (has(p.id, w, 'hands') ? .75 : 1);
 export const cdOf = (p, w = p.w) => has(p.id, w, 'quick') ? .85 : 1;
 export const aimOf = p => has(p.id, p.w, 'aim') ? .7 : 1;
-export const feetOf = p => has(p.id, p.w, 'feet') ? 1.08 : 1;
+export const feetOf = p => (p.st?.shrink > G.time ? 1.35 : 1) * (has(p.id, p.w, 'feet') ? 1.08 : 1) *(p.id === G.me && G.time < rushT && on() ? 1.15 : 1);
 export const hitOf = (by, w) => has(by, w, 'hit') ? 1.1 : 1;
 export const knockOf = (by, w) => has(by, w, 'knock') ? 1.3 : 1;
+export const splashOf = (by, w) => has(by, w, 'splash') ? 1.15 : 1;
+export const toughOf = p => has(p.id, p.w, 'tough') ? .92 : 1;
+export const fuelOf = p => has(p.id, p.w, 'fuel') ? 1.2 : 1;
+export const drawn = p => has(p.id, p.w, 'draw');
+
+// what a splat gives back
+let rushT = 0;
+function splatted(d) {
+  if (d.by !== G.me || d.id === G.me) return;
+  if (has(G.me, d.w, 'rush')) rushT = G.time + 3;
+  const me = G.self();
+  if (me?.alive && has(G.me, d.w, 'mend')) me.hp = Math.min(me.maxHp, me.hp + 20);
+}
+G.on('die', splatted);
+G.on('zdie', splatted);
 
 // overdrive: the tenth shot stays loaded until it lands
 let n = 0, hot = null, hotT = 0;
@@ -72,8 +109,15 @@ export function spark(by, w, big) {
   return G.time >= hotT && G.time - hotT < 8;
 }
 export const HURT = { base: 24, r: 2.6 };
-export function clear() { n = 0; hot = null; }
+export function clear() { n = rushT = 0; hot = null; }
 
 // any save in, a good one out
-export const clean = d => Object.fromEntries(GUNS.map(k => [k, Number.isInteger(d?.[k]) ? Math.max(0, Math.min(STEPS, d[k])) : 0]).filter(x => x[1]));
-export const merge = (a, b) => { const c = clean(b); for (const k in c) a[k] = Math.max(a[k] | 0, c[k]); };
+export const clean = d => Object.fromEntries(GUNS.filter(k => Array.isArray(d?.[k]) && d[k].length).map(k => [k, d[k].slice(0, STEPS).map(v => Number.isInteger(v) && v >= 0 && v < 400 ? v : 0)]));
+// another tab: what is bought stays, and of two choices the one changed more often is the newer
+export function merge(a, b) {
+  const c = clean(b);
+  for (const k in c) {
+    const m = a[k] || [];
+    a[k] = Array.from({ length: Math.max(m.length, c[k].length) }, (_, i) => i >= m.length || c[k][i] >> 1 > m[i] >> 1 ? c[k][i] : m[i]);
+  }
+}

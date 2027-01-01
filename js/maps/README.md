@@ -76,13 +76,15 @@ Zombies must get everywhere players do, on foot, by stairs and ramps or up a wal
 
 ## A map for Horror
 
-`HORROR` in `list.js` names the one made for it. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.
+`HORRORS` in `list.js` names the ones made for it, the mode draws between them. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.
 
 | | |
 |-|-|
 | `night` | `{ top, low, fog: [near, far], sun: [colour, strength], hemi: [above, below, strength], moon: [x, y, z] }` while the mode runs. `low` is the colour of the fog, `moon` where its light comes from. A map with `night` has no clouds |
 | `lamps` | 6 to 14 places of bulbs, `.c` is the colour. The mode draws the light, makes it flicker and lets it go out. The map draws the post. `.k = 'fire'` never goes out |
-| `hides` | `{ p, r, k }`: who stands still within `r` is hidden. `k`: bush, corn, log, tree, tent, shed |
+| `hides` | `{ p, r, k, yaw }`: who stands still within `r` is hidden, and use gets all the way in. `k`: bush, corn, log, tree, tent, shed, or furniture the map draws: wardrobe, closet, bin, locker, bed. A map without furniture gets a few bins and wardrobes from the mode |
+| `jobs` | 3 or more `{ p, k, yaw }` on a floor: work for the runners. `k`: gen, wires, valve, bell, fuse. The mode draws them. Without, it finds places |
+| `exit` | `{ p, yaw }`: where the way out opens. Without, it finds one |
 | `things` | 12 to 18 places on a floor for what the runners look for |
 | `frights` | `{ p, r, k, go() }`: a runner comes near, and on that screen only `go()` moves something. `k` is the sound |
 | `lairs` | 2 to 4 places where the monster starts, at least 14 m from every spawn |

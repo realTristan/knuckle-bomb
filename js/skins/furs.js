@@ -6,6 +6,7 @@ import first from './first.js';
 import b from './b.js';
 import c from './c.js';
 import a from './a.js';
+import { SEASON_FURS } from '../season.js';
 
 const from = (name, o) => ({ ...[...first, ...a, ...b, ...c].find(s => s.name == name), ...o });
 // the same code with a few pieces of it exchanged
@@ -58,3 +59,10 @@ export const FURS = [
   but('Black hole', [['u.x*1.05+.25', 'u.x*.72+.5'], ['-.5)/1.05', '-.5)/.9'], ['(hi-.56)*.8', '(hi-.38)*2.5']]),
   grow(.75, from('Chrome')),
 ];
+
+// the furs of the seasons: one of those above in other colours
+const OWN = { Zebra: ['#fffaf0', '#201830', '#ff5fb0', '#7c2cff'], Leopard: ['#ffd27a', '#f59a25', '#c9641b', '#2b1830'], 'Tie dye': ['#ff3d7f', '#ff9a2e', '#ffe14a', '#3fd67a', '#38b6ff', '#9a55ff', '#fffdf5'] };
+for (const [name, base, to] of SEASON_FURS) {
+  const s = FURS.find(x => x.name == base);
+  FURS.push({ ...s, name, color: s.color.replace(/#[0-9a-f]{6}/g, h => to[OWN[base].indexOf(h)] || h) });
+}

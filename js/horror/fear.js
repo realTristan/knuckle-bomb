@@ -1,10 +1,12 @@
-// What frightens, only for the one it is meant for: heart and breath, the saw out there, crows and creaking wood, eyes in the
+// What frightens, only for the one it is meant for: heart and breath, the monster out there, crows and creaking wood, eyes in the
 // dark, the little frights of the map, and the silence just before the monster comes. Nothing here changes the game.
 import { V, clamp, rr } from '../core.js';
 import * as look from './look.js';
 let G, t, beat, wind, saw, noise, stare, calm, sting, step, sees = null, foot = 0;
 const sound = (n, o) => G.audio?.play?.(n, o);
 const A = V(), B = V();
+// what each monster gives itself away with: the sound, how often, how far
+const OWN = { saw: ['horror_saw', .46, 999], stalk: ['horror_tick', 1.3, 26], howl: ['horror_sniff', 2.2, 24], puppet: ['horror_clack', .7, 22] };
 
 export function init(g) { G = g; round(); }
 export function round() { t = 0; beat = wind = saw = 0; noise = rr(7, 12); stare = rr(9, 16); calm = 0; sting = -1; step = 0; sees = new Map(); }
@@ -22,10 +24,11 @@ export function update(raw) {
     const v = Math.hypot(m.v.x, m.v.z);
     if (m.ground && (foot += v * raw) > 3.3) { foot = 0; sound('horror_step', { p: m.p }); }
     if ((saw -= raw) < 0 && !m.firing) {
-      saw = .46;
-      // from further than sounds reach it is still there, thin, from the right side
+      const [name, every, far] = OWN[D.kind] || OWN.saw;
+      saw = every * rr(.9, 1.15);
+      // from further than sounds reach the saw is still there, thin, from the right side. The others are only heard close by
       const d = A.subVectors(m.p, G.cam.position).length();
-      sound('horror_saw', { p: d > 20 ? B.copy(G.cam.position).addScaledVector(A, 20 / d) : m.p, vol: clamp(1.15 - d / 70, .22, 1) });
+      if (d < far) sound(name, { p: d > 20 ? B.copy(G.cam.position).addScaledVector(A, 20 / d) : m.p, vol: clamp(1.15 - d / 70, .22, 1) });
     }
   }
   if (r == 'runner' && D.phase == 'hunt') {

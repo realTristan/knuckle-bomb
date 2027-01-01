@@ -1,0 +1,109 @@
+// What moves on the outfits of tools/wear_av.js (places 35 to 46 in FITS), and what cannot be baked: the glass of the
+// snow globe. Bones and their rest places come from the mesh. Same arguments as the moves in wear.js
+import * as THREE from 'three';
+const { sin, cos, max, min, PI } = Math;
+const cl = (x, a, b) => x < a ? a : x > b ? b : x;
+const SHUT = .001;
+const wink = (B, t) => B.lid.scale.setScalar(t % 3.7 < .12 ? 1 : SHUT);
+// hangs down, and trails out behind when he moves
+const trail = (a, b, m, t, q = 0) => {
+  const fly = .06 + m.w * .8 + cl(-m.vy * .05, -.1, .9);
+  a.rotation.set(max(-.05, fly + .05 * sin(t * 2 + q) + .14 * m.w * sin(t * 9 + q)), 0, m.s * .6 + .06 * sin(t * 1.7 + q));
+  if (b) b.rotation.set(fly * .4 + (.08 + .16 * m.w) * sin(t * 9 + q - 1.3), 0, m.s * .4);
+};
+const swing = (o, m, k = 1) => o.rotation.set(m.b * k, 0, m.s * k);
+
+export const AV = {
+  35: (B, R, t, m) => { wink(B, t); swing(B.ice, m, .35); },
+  36: (B, R, t, m) => {
+    wink(B, t);
+    const fly = cl(.04 + m.w * .7 + cl(-m.vy * .05, -.1, .8) + .03 * sin(t * 2), 0, 1.3);
+    B.cp1.rotation.set(fly * .7, 0, m.s * .35);
+    B.cp2.rotation.set(fly * .45 + (.03 + .14 * m.w) * sin(t * 10), 0, m.s * .45);
+  },
+  37: (B, R, t, m) => { wink(B, t); trail(B.e1, B.e2, m, t); trail(B.f1, null, m, t, 1); trail(B.g1, null, m, t, 2.4); trail(B.h1, null, m, t, 4); B.h1.rotation.x *= -.5; },
+  38: (B, R, t, m) => { wink(B, t); swing(B.sword, m, .22); B.flag.rotation.set(0, m.s * .8 + (.06 + .3 * m.w) * sin(t * 8), 0); },
+  39: (B, R, t, m, a) => {
+    wink(B, t);
+    swing(B.pan, m, .7); B.pan.rotation.x += sin(a.ph * PI * 2) * .35 * m.w;
+    B.orb.rotation.y = t * 1.15; B.orb.position.y = R.orb.y + .1 * sin(t * 1.9);
+  },
+  40: (B, R, t, m, a) => {
+    wink(B, t);
+    for (let i = 1; i < 5; i++) {
+      // each goes round at its own distance. The rest place is the far left of the round
+      const o = B['bee' + i], r = R['bee' + i].x, q = t * (1.5 + i * .33) * (i & 1 ? 1 : -1) + i * 1.9;
+      o.position.set(cos(q) * r, R['bee' + i].y + .16 * sin(t * 3.1 + i * 2) + .025 * sin(t * 31 + i), sin(q) * r);
+      o.rotation.set(0, i & 1 ? -q : PI - q, .25 * sin(t * 17 + i));
+    }
+    swing(B.can, m, .6);
+    for (let i = 1; i < 3; i++) {
+      const o = B['s' + i], k = (t * .6 + i * .5) % 1;
+      o.position.copy(R['s' + i]); o.position.y += k * .7; o.position.z += k * .15 - k * k * m.w * .8;
+      o.scale.setScalar(max(SHUT, min(1, k * 4) * (.6 + k) * cl((1 - k) * 3, 0, 1)));
+    }
+  },
+  41: (B, R, t, m, a, dt) => {
+    B.ball.rotation.y += dt * (.7 + m.w * 2.5);
+    for (let i = 1; i < 6; i++) {
+      const o = B['spk' + i], k = max(0, sin(t * 2.6 + i * 2.3)) ** 6;
+      o.scale.setScalar(SHUT + k * 1.35); o.rotation.z = t * (i & 1 ? 1.4 : -1.4);
+    }
+  },
+  42: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    B.key.rotation.z += dt * (1.2 + m.w * 8);
+    B.needle.rotation.z = .9 - 1.8 * m.w + .1 * sin(t * 19) * (.3 + m.w);
+    B.flap.rotation.x = .05 + m.w * .5 + max(0, m.b) * .4 + .12 * m.w * sin(t * 13);
+  },
+  43: (B, R, t, m) => {
+    wink(B, t);
+    // it hops when it is bored and flaps when things get fast
+    const q = t % 6, hop = q < .5 ? sin(q * PI * 2) ** 2 : 0, fly = max(hop, cl(Math.abs(m.vy) / 9, 0, 1), m.w > .85 ? .6 : 0);
+    B.crow.position.copy(R.crow).y += hop * .15 + fly * .04 * sin(t * 24);
+    B.crow.rotation.set(m.b * .3, sin(t * .8) * .45 + sin(t * 2.1) * .25, m.s * .3);
+    const f = .05 + fly * (1.2 + .8 * sin(t * 26));
+    B.wingL.rotation.z = f; B.wingR.rotation.z = -f;
+  },
+  44: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    // shaken up when he moves, settles again when he stands
+    const s = B.fk1.userData;
+    s.k = max(min(1, m.w * 1.6 + Math.abs(m.vy) * .08), (s.k || 0) - dt * .45);
+    s.a = (s.a || 0) + dt * (.2 + s.k * 5);
+    for (let i = 0; i < 8; i++) {
+      // the middle of the globe, above the head bone
+      const o = B['fk' + (i + 1)], fall = (t * (.09 + (i % 3) * .035) + i * .131) % 1;
+      const y = (.72 - fall * 1.35) * (1 - s.k) + sin(s.a * 1.3 + i * 1.7) * .62 * s.k;
+      const r = Math.sqrt(max(.04, .9 - y * y)) * (.72 + (i % 4) * .08), q = i * 2.4 + s.a * (1 + (i % 3) * .2);
+      o.position.set(sin(q) * r, .7 + y, .1 + cos(q) * r);
+    }
+  },
+  45: (B, R, t, m) => { for (const [n, q] of [['a', 0], ['b', 1.4]]) trail(B[n + '1'], B[n + '2'], m, t, q); B.a1.rotation.x *= -.6; B.b1.rotation.x *= -.6; B.a2.rotation.x *= -.5; B.b2.rotation.x *= -.5; },
+  // anim.js holds him still when he stands. The pigeon does not care
+  46: (B, R, t, m, a) => {
+    a.body.statue = true;
+    const q = t % 5;
+    B.dove.rotation.y = sin(t * .7) > .3 ? .7 : -.3;
+    B.beak.rotation.x = q < 1.2 ? .5 * Math.abs(sin(q * 10)) : 0;
+  },
+};
+
+// one glass for everybody: clear in the middle, bright at the rim, with a window shine
+let glass;
+const globe = () => glass || (glass = new THREE.Mesh(new THREE.SphereGeometry(1.08, 24, 18), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 N, V; void main() { vec4 m = modelViewMatrix * vec4(position, 1.); N = normalMatrix * normal; V = -m.xyz; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: `varying vec3 N, V; void main() {
+    vec3 n = normalize(N); float e = 1. - abs(dot(n, normalize(V))), s = smoothstep(.955, .975, dot(n, normalize(vec3(-.45, .55, .7))));
+    gl_FragColor = vec4(mix(vec3(.72, .9, 1.), vec3(1.), s), .05 + .6 * e * e * e + .6 * s); }`,
+})));
+
+// runs when a body is built, before anything moves: pictures show it like this
+export function dressAv(rig, fit) {
+  rig.bones.lid?.scale.setScalar(SHUT);
+  if (fit != 44) return;
+  const o = globe().clone();
+  o.position.set(0, .7, .1); o.renderOrder = 4;
+  rig.bones.head.add(o);
+}

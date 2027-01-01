@@ -1,7 +1,7 @@
 // damage, explosions and status effects
 import{G,V,arr,rr,clamp,skinOf}from'../core.js';
 import{MORE}from'../guns/index.js';
-import{hitOf,knockOf,spark as sparkUp,HURT}from'../upgrades.js';
+import{hitOf,knockOf,splashOf,spark as sparkUp,HURT}from'../upgrades.js';
 import{kit}from'../guns/kit.js';
 import{dye,ammoOf}from'../skins/ammo.js';
 import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
@@ -36,7 +36,7 @@ export function plainly(f){const was=dye(0);try{return f()}finally{dye(was)}}
 export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
   if(by&&by.id)by=by.id;
   const c=p.clone();
-  if(dmg>0&&sparkUp(by,w,true)){r*=1.35;dmg*=1.35}
+  if(dmg>0&&sparkUp(by,w,true)){r*=1.35;dmg*=1.35}else if(dmg>0)r*=splashOf(by,w);
   if(dmg>0)for(const pl of G.targets()){
     if(!pl.alive||o.safe&&pl.id===by)continue;
     const g=pl.id===o.direct?0:gap(c,pl);if(g>r)continue;

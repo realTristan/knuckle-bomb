@@ -5,6 +5,7 @@ import { V, clamp, lerp, rr, pick } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { KINDS } from './kinds.js';
 import * as more from './look2.js';
+import * as bosses from './bosses.js';
 
 const PI = Math.PI, TAU = PI * 2, ZOMBIES = 48, GATES = 32;
 const A = V(), B = V(), S = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
@@ -22,6 +23,13 @@ const BUILD = {
   chief: { ...brute, tall: 3.3, head: 1.08, neck: [1.36, .34], extra: 'crown', tint: [1.08, .74, 1.02] },
 };
 Object.assign(BUILD, more.build(walker));
+// the later bosses are the others, grown, and dressed by bosses.js
+Object.assign(BUILD, {
+  mole: { ...BUILD.digger, tint: [.86, .66, .52] },
+  bride: { ...walker, wide: [.86, 1.05, .86], arms: [.8, 1.08, .8], tint: [1.25, 1.2, 1.3] },
+  baby: { ...walker, tall: 2.7, wide: [1.2, .9, 1.3], head: 1.75, neck: [1, .1], arms: [1.15, .75, 1.15], hip: .62, legs: [1.4, .65, 1.3], tint: [1.5, 1, .9] },
+  mirror: { ...brute, wide: [.82, 1, .82], head: 1.05, tint: [.8, 1.05, 1.5] },
+});
 const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'], RED = ['#7a0f1d', '#520811'];
 
 let G, root, mat, mesh = {}, ink, glowDisc, glowWall, bars, ready = false, views = new WeakMap(), flying = [], gates = [], rev;
@@ -105,7 +113,6 @@ function began(z, v) {
   if (G.time - z.actT > .5) return;
   if (z.act == 'swing' && z.k != 'spitter' && z.k != 'popper') play('zombie_swing', { p: z.p });
   else if (z.act == 'run' && hash(z.seed, z.actT) < .5) play('zombie_run', { p: z.p });
-  else if (z.act == 'rise' && z.k == 'chief') play('zombie_chief', { p: z.p, own: true });
 }
 // who it looks at: the nearest player still there
 function stare(z) {
@@ -145,7 +152,7 @@ function pose(z, v, now, dt) {
       P.lean = lerp(-.18 * up + .68 * down, .14, back); P.jaw = .65 * (1 - back);
     }
   } else if (z.act == 'rise') {
-    const k = clamp(at / 1.3, 0, 1);
+    const k = clamp(at / (KINDS[z.k].boss ? 3 : 1.3), 0, 1);
     P.y = -(1 - ease(k)) * 2.8; P.aL = -2.8 + k * .9 + Math.sin(t * 11) * .3; P.aR = -2.8 + k * .9 - Math.sin(t * 11) * .3; P.hx = -.4; P.roll = Math.sin(t * 8 + s) * .18 * (1 - k);
   }
   const flinch = clamp(1 - (now - v.flinch) / .28, 0, 1), stagger = z.act == 'hurt' ? Math.max(flinch, clamp(1 - at / .5, 0, 1)) : flinch * .6;
@@ -195,8 +202,9 @@ function draw(z, dt) {
   }
 
   if (k.kind) more.extras(z, ctx(v, dead));
+  if (KINDS[z.k].boss) bosses.wear(z, HEAD, TORSO);
 
-  if (!dead && (k.body == 'brute' || z.k == 'tin') && z.hp < z.maxHp) bar(z, size * k.tall, z.k == 'chief' ? 2.4 : 1.6);
+  if (!dead && (k.body == 'brute' || z.k == 'tin' || KINDS[z.k].boss) && z.hp < z.maxHp) bar(z, size * k.tall, KINDS[z.k].boss ? 2.4 : 1.6);
   if (!dead) effects(z, size, fuse);
 }
 // what look2.js draws with
@@ -260,7 +268,7 @@ function drawShots() {
     f.p.copy(q.p);
     if (q.k == 'case') { more.need('porter', G.assets); put(mesh['porter.case'], M.compose(q.p, Q.setFromEuler(E.set(t * 9, t * 4, 0)), S.set(1, 1, 1)), K.set('#fff')); }
     else if (q.k == 'rock') put(mesh.rock, M.compose(q.p, Q.setFromEuler(E.set(t * 7, t * 3, 0)), S.set(1.25, 1.25, 1.25)), K.set('#fff'));
-    else {
+    else if (q.k != 'car') {
       put(mesh.goo, M.compose(q.p, Q.setFromUnitVectors(A.set(0, 0, 1), f.dir), S.set(1, 1, 1.2 + Math.sin(t * 30) * .15)), K.set('#fff'));
       if (tick) bit('cube', q.p.x, q.p.y, q.p.z, rr(-1, 1), rr(-1, 1), rr(-1, 1), rr(.08, .14), .4, pick(GOO), 9);
     }
@@ -270,7 +278,7 @@ function drawShots() {
     if (f.seen) continue;
     flying.splice(i, 1);
     f.p.y -= .3;
-    if (f.k == 'rock' || f.k == 'case') dust(f.p, 8, 4);
+    if (f.k == 'rock' || f.k == 'case' || f.k == 'car') dust(f.p, 8, f.k == 'car' ? 9 : 4);
     else { splash(f.p, .3, 10, 1); play('zombie_splash', { p: f.p }); }
   }
 }
@@ -299,7 +307,7 @@ function moan(raw) {
   const z = list[Math.random() * list.length | 0];
   if (!z.alive || z.act == 'rise' || z.p.distanceToSquared(G.cam.position) > 900) return;
   moans[i] = t + rr(1.4, 2.4);
-  play('zombie_moan', { p: z.p, vol: rr(.7, 1), pitch: z.k == 'brute' || z.k == 'chief' ? .7 : z.k == 'runner' ? 1.3 : rr(.9, 1.12) });
+  play('zombie_moan', { p: z.p, vol: rr(.7, 1), pitch: z.k == 'brute' || KINDS[z.k].boss ? .7 : z.k == 'runner' ? 1.3 : rr(.9, 1.12) });
 }
 
 // ---------- what happens to them and to us
@@ -316,7 +324,7 @@ function events() {
   G.on('zdie', d => {
     // a popper has its own end
     if (d.k == 'popper') return;
-    const z = find(d.id), p = vec(d.p) || z?.p, size = d.k == 'chief' ? 2 : d.k == 'brute' ? 1.5 : 1;
+    const z = find(d.id), p = vec(d.p) || z?.p, size = KINDS[d.k].boss ? 2 : d.k == 'brute' ? 1.5 : 1;
     if (!p) return;
     splash(p, 1.3 * size, 10 * size | 0, size);
     play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });

@@ -2,20 +2,18 @@
 // lookX and lookY are radians for this frame, already scaled by the settings. + = right, + = up.
 import { clamp } from './core.js';
 import { clipOf } from './upgrades.js';
+import { actionOf, boundTo, held, keyOf } from './keys.js';
 
 const BASE = .0022; // radians per pixel at sensitivity 1
 const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
-const KEYS = {
-  Space: 'jump', KeyV: 'zoom', ShiftLeft: 'slide', ShiftRight: 'slide', KeyC: 'slide', KeyF: 'fling',
-  KeyE: 'use', KeyQ: 'power', KeyR: 'reload', KeyG: 'emote', Enter: 'fire', NumpadEnter: 'fire', KeyJ: 'fire',
-};
+// what a press counts as for one frame, by action (js/keys.js says which key does which)
+const TAPS = { jump: 'jump', slide: 'slide', fire: 'fire', fling: 'fling', use: 'use', power: 'power', reload: 'reload', emote: 'emote' };
 const CTRL_OK = /^(Key[ADSEQFGJV]|Enter|Space|Shift|Digit|Arrow|Tab)/;
-const down = {};                       // e.code -> held
+const down = {};                       // e.code or Mouse0 to Mouse4 -> held
 let zoomed = false;                    // V on a trackpad and the touch button switch it on and off
-const mouse = { fire: false, alt: false, fling: false };
 const tap = {};                        // pressed since the last frame
 const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [], on: false, i: -1 };
-const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, free: null };
+const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, use: false, free: null };
 let mx = 0, my = 0;                    // mouse pixels since the last frame
 let edgeX = 0, edgeY = 0;              // steering by mouse position when the lock is refused
 let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0;
@@ -31,7 +29,7 @@ export function init(g) {
   const I = G.input = {
     fwd: 0, strafe: 0, jet: false, lookX: 0, lookY: 0, locked: false, score: false, pad: false, assist: 0,
     touch: matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches,
-    lock, unlock, rumble, clear, unzoom: () => { zoomed = false; },
+    keyOf, lock, unlock, rumble, clear, unzoom: () => { zoomed = false; },
   };
   for (const k of HITS) I[k] = I[k + 'Hit'] = tap[k] = false;
 
@@ -98,30 +96,31 @@ export function update(G, dt) {
   else if (Math.abs(mx) + Math.abs(my) > 3) device = 'mouse';
   const pointer = device == 'mouse' && s.pad != 'trackpad';
   I.assist = s.aim == 'auto' || !(s.aim in LEVEL) ? (pointer ? 0 : device == 'touch' ? LEVEL.high : LEVEL.medium) : LEVEL[s.aim];
-  I.strafe = clamp((d.KeyD ? 1 : 0) - (d.KeyA ? 1 : 0) + pad.x + touch.x, -1, 1);
-  I.fwd = clamp((d.KeyW ? 1 : 0) - (d.KeyS ? 1 : 0) + pad.y + touch.y, -1, 1);
+  I.strafe = clamp((held(d, 'right') ? 1 : 0) - (held(d, 'left') ? 1 : 0) + pad.x + touch.x, -1, 1);
+  I.fwd = clamp((held(d, 'fwd') ? 1 : 0) - (held(d, 'back') ? 1 : 0) + pad.y + touch.y, -1, 1);
   for (const k of HITS) {
     // a press shorter than one frame still counts as held for that frame
     I[k] = I[k + 'Hit'] = tap[k];
     tap[k] = false;
   }
-  I.jump ||= !!d.Space || touch.jump || !!pad.was[0];
-  I.slide ||= !!(d.ShiftLeft || d.ShiftRight || d.KeyC) || touch.slide || !!(pad.was[1] || pad.was[10]);
-  I.fire ||= mouse.fire || touch.fire || !!(d.Enter || d.NumpadEnter || d.KeyJ) || !!pad.was[7];
+  I.jump ||= held(d, 'jump') || touch.jump || !!pad.was[0];
+  I.slide ||= held(d, 'slide') || touch.slide || !!(pad.was[1] || pad.was[10]);
+  I.fire ||= held(d, 'fire') || touch.fire || !!pad.was[7];
   if (tap.zoom) {
     if (s.pad == 'trackpad') zoomed = !zoomed;
     tap.zoom = false;
   }
   const w = G.self()?.w;
   if (w != zoomW) { zoomW = w; zoomed = false; }
-  I.alt ||= mouse.alt || touch.alt || zoomed || !!d.KeyV && s.pad != 'trackpad' || !!pad.was[6];
-  I.fling ||= mouse.fling || !!d.KeyF || !!pad.was[4];
-  I.use ||= !!d.KeyE || !!pad.was[2];
-  I.power ||= !!d.KeyQ || !!pad.was[5];
-  I.reload ||= !!d.KeyR;
-  I.emote ||= !!d.KeyG;
+  // a mouse button is held. On a trackpad a key switches the zoom instead
+  I.alt ||= touch.alt || zoomed || held(d, 'zoom') && (s.pad != 'trackpad' || !!d[boundTo('zoom')] && boundTo('zoom').startsWith('Mouse')) || !!pad.was[6];
+  I.fling ||= held(d, 'fling') || !!pad.was[4];
+  I.use ||= held(d, 'use') || touch.use || !!pad.was[2];
+  I.power ||= held(d, 'power') || !!pad.was[5];
+  I.reload ||= held(d, 'reload');
+  I.emote ||= held(d, 'emote');
   I.jet = I.jump;
-  I.score = !!d.Tab || !!pad.was[8];
+  I.score = held(d, 'score') || !!pad.was[8];
 
   const gain = BASE * (s.pad == 'trackpad' && !I.touch ? 1.6 : 1);
   let x = mx * gain, y = -my * gain;
@@ -148,7 +147,7 @@ export function reset() { clear(); showTouch(); }
 function clear() {
   for (const k in down) down[k] = false;
   for (const k in tap) tap[k] = false;
-  mouse.fire = mouse.alt = mouse.fling = zoomed = false;
+  zoomed = false;
   touch.x = touch.y = mx = my = edgeX = edgeY = wheel = keyX = keyY = 0;
   touch.jump = touch.slide = touch.fire = touch.alt = false;
 }
@@ -214,25 +213,35 @@ function keydown(e) {
   }
   if (e.ctrlKey) ctrlAt = performance.now();
   // browser shortcuts stay browser shortcuts, but a finger resting on Ctrl must not save the page or drop a key
-  if (e.metaKey || e.ctrlKey && !CTRL_OK.test(e.code)) return;
+  if (e.metaKey || e.ctrlKey && !CTRL_OK.test(e.code) && !actionOf(e.code)) return;
   if (/^F\d+$/.test(e.code)) return;
   e.preventDefault();
-  if (e.repeat && !down[e.code] && KEYS[e.code]) return; // still held from the menu
+  if (e.repeat && !down[e.code] && actionOf(e.code)) return; // still held from the menu
   const fresh = !e.repeat && !down[e.code];
   down[e.code] = true;
   if (!fresh) return;
-  const k = KEYS[e.code];
-  if (k) tap[k] = true;
-  const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
-  if (n) pickWeapon(n[1] - 1);
+  press(e.code);
+  // the find from a crate sits on 4, and on whatever digit nothing else was put
+  const n = /^(?:Digit|Numpad)([4-9])$/.exec(e.code);
+  if (n && !actionOf(e.code)) pickWeapon(n[1] - 1);
+}
+function press(code) {
+  const a = actionOf(code);
+  if (!a) return;
+  if (TAPS[a]) tap[TAPS[a]] = true;
+  else if (a == 'zoom') {
+    // V keeps doing what it did. A button or a key you chose counts as a press too
+    if (code == boundTo('zoom')) tap.alt = true;
+    if (!code.startsWith('Mouse')) tap.zoom = true;
+  } else if (a[0] == 'w') pickWeapon(a[1] - 1);
 }
 
 // mouse
 function button(b, on) {
-  const k = b == 0 ? 'fire' : b == 2 ? 'alt' : b == 1 || b == 3 || b == 4 ? 'fling' : null;
-  if (!k) return;
-  mouse[k] = on;
-  if (on) tap[k] = true;
+  if (b < 0 || b > 4) return;
+  const code = 'Mouse' + b;
+  down[code] = on;
+  if (on) press(code);
 }
 function mousedown(e) {
   if (!G.canPlay() || G.input.touch || e.target.closest?.('button, a, input, select, textarea')) return;
@@ -251,9 +260,7 @@ function mousedown(e) {
 function mousemove(e) {
   if (!G.canPlay() || G.input.touch) return;
   // a release outside the window never arrives
-  if (!(e.buttons & 1)) mouse.fire = false;
-  if (!(e.buttons & 2)) mouse.alt = false;
-  if (!(e.buttons & 28)) mouse.fling = false;
+  for (let b = 0; b < 5; b++) if (down[BUTTONS[b][0]] && !(e.buttons & BUTTONS[b][1])) down[BUTTONS[b][0]] = false;
   const x = e.movementX || 0, y = e.movementY || 0;
   if (Math.abs(x) < 600 && Math.abs(y) < 600) { mx += x; my += y; } // some browsers report wild jumps
   if (!G.input.locked) {
@@ -261,6 +268,7 @@ function mousemove(e) {
     edgeY = edge(e.clientY / innerHeight);
   }
 }
+const BUTTONS = [['Mouse0', 1], ['Mouse1', 4], ['Mouse2', 2], ['Mouse3', 8], ['Mouse4', 16]];
 const edge = k => k < .22 ? clamp((k - .22) / .2, -1, 0) : k > .78 ? clamp((k - .78) / .2, 0, 1) : 0;
 
 function onWheel(e) {
@@ -358,9 +366,9 @@ function touchLook() {
   const left = ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
   const k = left.toFixed(2);
   if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
-  show('use', near);
+  show('use', near || !!G.ui?.hint || !!G.horror?.prompt?.());
   const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
-  show('power', !ride && !!p?.alive && (lamp || !!p.power));
+  show('power', !ride && !!p?.alive && (lamp || !!p.power || !!G.horror?.puppeteer?.()));
   if (lamp != lampAs) { lampAs = lamp; const b = touch.el.querySelector('[data-k=power]'); b.firstChild.innerHTML = lamp ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>' : ICON.power; b.setAttribute('aria-label', lamp ? 'Light on or off' : LABEL.power); }
   show('alt', !ride || G.vehicles.of(G.me).kind == 'chopper');
   // the zoom button does other things in Horror and in the chopper

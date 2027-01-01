@@ -1,0 +1,71 @@
+// One line with the goal and its counter, hearts, boss health and an arrow to what comes next
+import { G, V } from '../core.js';
+import { WHAT } from './missions.js';
+
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z" stroke="#1c1230" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12L7 3l3 9-3 9z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+const el = (t, c, txt) => { const e = document.createElement(t); e.className = c; if (txt != null) e.textContent = txt; return e; };
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const v = V();
+
+export function makeHud(root, S, lives) {
+  const line = el('div', 'adv-line'), text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)), count = el('span', 'adv-count'), hearts = el('div', 'adv-hearts'), bars = el('div', 'adv-bars');
+  line.append(text, count);
+  hearts.innerHTML = HEART.repeat(lives);
+  root.append(line, hearts, bars);
+  const arrow = el('div', 'adv-arrow');
+  arrow.innerHTML = ARROW;
+  arrow.hidden = true;
+  const page = document.getElementById('hud');
+  page?.append(arrow);
+  page?.classList.add('adv-on');
+  let was = '', boss = [];
+  return {
+    update() {
+      const g = S.m.goal.type, parts = [];
+      if (S.of && g != 'boss') parts.push(`${Math.min(S.n, S.of)}/${S.of}`);
+      if (S.gold) parts.push(`${Math.max(0, Math.round(S.gold.hp * 100))}%`);
+      if (S.left > 0) parts.push(clock(Math.ceil(S.left)));
+      const s = parts.join('  '), key = s + S.splats;
+      if (key != was) {
+        was = key;
+        count.textContent = s;
+        count.hidden = !s;
+        [...hearts.children].forEach((h, i) => h.classList.toggle('off', i >= lives - S.splats));
+        count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop');
+      }
+      for (let i = boss.length; i < (S.bosses?.length || 0); i++) {
+        const b = el('div', 'adv-bar'), fill = el('i', '');
+        b.append(fill, el('span', '', S.bosses[i].name));
+        bars.append(b);
+        boss.push({ fill, k: -1 });
+      }
+      boss.forEach((q, i) => {
+        const b = S.bosses[i], k = Math.ceil(b.hp / b.maxHp * 100);
+        if (k != q.k) { q.k = k; q.fill.style.width = k + '%'; q.fill.parentElement.classList.toggle('out', !k); }
+      });
+      this.arrow();
+    },
+    // on the thing when it is in view, at the edge of the screen when not
+    arrow() {
+      const t = S.target, cam = G.cam, me = G.self();
+      if (!t || !me?.alive || S.end) { arrow.hidden = true; return; }
+      v.copy(t).applyMatrix4(cam.matrixWorldInverse);
+      const behind = v.z > 0;
+      v.applyMatrix4(cam.projectionMatrix);
+      let x = behind ? -v.x : v.x, y = behind ? -v.y : v.y;
+      const W = innerWidth, H = innerHeight, on = !behind && Math.abs(x) < .8 && Math.abs(y) < .7;
+      let angle = Math.PI / 2;
+      if (!on) {
+        if (behind && Math.abs(x) < .05 && Math.abs(y) < .05) y = -1;
+        const k = 1 / Math.max(Math.abs(x) / .82, Math.abs(y) / .62, .001);
+        x *= k; y *= k;
+        angle = Math.atan2(-y * H, x * W);
+      }
+      const px = (x + 1) / 2 * W, py = (1 - y) / 2 * H - (on ? 44 + Math.abs(Math.sin(G.time * 5)) * 10 : 0);
+      arrow.hidden = false;
+      arrow.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px) rotate(${angle.toFixed(2)}rad)`;
+    },
+    remove() { arrow.remove(); page?.classList.remove('adv-on'); },
+  };
+}

@@ -1,4 +1,4 @@
-// What Horror looks like: night and fog over any map, lamps that flicker, torches, the monster's head and spikes, ghosts, and the
+// What Horror looks like: night and fog over any map, lamps that flicker, torches, what the monsters wear, ghosts, and the
 // things on the floor. Only looks, nothing here is known to the rules. The lights are the ones the map has anyway: a new one
 // would make the graphics card build every material again. What a map may bring for it is in js/maps/README.md.
 import * as THREE from 'three';
@@ -6,17 +6,22 @@ import { V, clamp, rng, rr } from '../core.js';
 import { toon, inkMat, TORCH } from '../toon.js';
 import { U } from '../world/build.js';
 import { paint } from '../rules.js';
-import { makeHead } from './beast.js';
+import { makeHead, part } from './beast.js';
+import { MONSTERS } from './monsters.js';
+import * as noise from './noise.js';
 
 // maps that say nothing about the night get this one
 const NIGHT = { top: '#070b1e', low: '#0c1224', fog: [1, 17], sun: ['#9db8ff', .2], hemi: ['#7088d8', '#241d3c', .15], moon: [40, 62, 35] };
 const DEEP = new THREE.Color('#06223a'), BOLT = new THREE.Color('#b9c8ff'), LAMP = new THREE.Color('#ffc45c');
-const FUR = new THREE.Color('#120a22'), MOSTGLOW = 96, LAMPS = 24;
+const FUR = new THREE.Color(), MOSTGLOW = 96, LAMPS = 24, BLIND = 9.5, RINGS = 30;
+// how big the head sits on each, as the body is pulled long or wide
+const FIT = { saw: [1, 1, 1], stalk: [1.2, .86, 1.2], howl: [.95, 1.04, .95], puppet: [1.1, .94, 1.1] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const UP = V(0, 1, 0), A = V(), B = V(), C = V(), Q = new THREE.Quaternion(), ONE = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 
 let G, root, N = null, dark = false, lamps = [], t = 0, bolt = 0, gloom = 0, boltT = 20, out = false;
-let stow = 0, moon, glows, cones, pools, posts, bats, peels, torches, rings, beast, hand, ghosts = [], ripples = [], flashes = [], eyes = null, lastRip = new Map();
+let stow = 0, moon, glows, cones, pools, posts, bats, peels, torches, rings, beast, hand, ghosts = [], ripples = [], flashes = [], eyes = null, heard = 0;
+const sightless = () => S().kind == 'howl' && S().monster === G.me && S().phase != 'wait';
 
 const S = () => G.horror.s;
 const basic = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, ...o });
@@ -83,53 +88,81 @@ function makeGlows() {
 }
 
 // ---------- the monster ----------
-// The monke it was, gone dark, with the sculpted head over its own and spikes down its back
+// The monke it was, gone dark, with a sculpted head over its own, something on its back and, for three of them, long hands
 // The head of the monke is drawn smaller under it, so that no ear or hair looks out
 const HEADK = .8;
-function makeBeast() {
+function spikes() {
   const c = ['#1d1236', '#2a1a4c', '#3c2568'], back = [];
   for (let i = 0; i < 7; i++) for (const s of [-1, 0, 1]) back.push([tuft(s * .3, 1.75 - i * .15, -.34 - (s ? 0 : .08), s * .3, .2 - i * .05, -.62 + i * .03 - (s ? 0 : .22), .14), c[(i + s + 3) % 3]]);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) back.push([tuft(s * (.42 + i * .03), 1.62, .16 - i * .12, s * .5, .1 - i * .03, -.1, .13), c[i % 3]]);
-  const spikes = paint(back), o = new THREE.Mesh(spikes.geo, toon());
-  o.add(new THREE.Mesh(spikes.ink, inkMat(.03)));
-  o.traverse(q => { q.frustumCulled = false; });
-  return { head: makeHead(.03), back: o, body: null, shut: 0, jaw: 0 };
+  const q = paint(back), o = new THREE.Mesh(q.geo, toon());
+  o.add(new THREE.Mesh(q.ink, inkMat(.03)));
+  return o;
 }
+// made the first time somebody is it
+function wardrobe(kind) {
+  let w = beast.made[kind];
+  if (w) return w;
+  w = beast.made[kind] = { head: makeHead(kind, .03), hands: [] };
+  if (kind == 'saw') w.back = spikes();
+  else {
+    const pre = kind == 'puppet' ? 'beast_doll' : 'beast_' + kind, mat = toon(), ink = inkMat(.03);
+    w.back = part(pre + '_back', mat, ink);
+    for (const s of [1, -1]) { const o = part(pre + '_hand', mat, ink); o.side = s; o.rotation.z = s * .7; w.hands.push(o); }
+  }
+  for (const o of [w.head, w.back, ...w.hands]) o.traverse(q => { q.frustumCulled = false; });
+  return w;
+}
+const makeBeast = () => ({ made: {}, on: null, body: null, shut: 0, jaw: 0 });
 function undress() {
   if (!beast.body) return;
-  beast.head.removeFromParent(); beast.back.removeFromParent();
+  const w = beast.on;
+  w.head.removeFromParent(); w.back.removeFromParent();
+  for (const o of w.hands) o.removeFromParent();
   beast.body.bones.head.scale.setScalar(1);
   if (beast.body.hat) beast.body.hat.visible = true;
-  beast.body = null;
+  beast.body = beast.on = null;
 }
 function monster(dt) {
   const D = S(), m = D.phase != 'wait' && G.monkes.get(D.monster), p = G.players.get(D.monster);
   if (!m?.body || !p) return undress();
-  // the body is built again when its clothes change
-  if (beast.body !== m.body) {
+  const kind = D.kind, w = wardrobe(kind), head = w.head;
+  // the body is built again when its clothes change, and the one it is may still change its mind
+  if (beast.body !== m.body || beast.on !== w) {
     undress();
     beast.body = m.body;
-    const h = m.body.rest.head, c = m.body.rest.chest;
-    m.body.bones.head.scale.setScalar(HEADK);
-    beast.head.scale.setScalar(1 / HEADK); beast.head.position.copy(h).divideScalar(-HEADK);
-    beast.back.position.copy(c).negate();
-    m.body.bones.head.add(beast.head); m.body.bones.chest.add(beast.back);
+    beast.on = w;
+    const B_ = m.body.bones, h = m.body.rest.head, c = m.body.rest.chest, fit = FIT[kind];
+    B_.head.scale.setScalar(HEADK);
+    head.scale.set(...fit).divideScalar(HEADK);
+    // pulled about its own middle, so it stays on the neck
+    head.position.set(0, 2.16 * (1 - fit[1]), .1 * (1 - fit[2])).sub(h).divideScalar(HEADK);
+    w.back.position.copy(c).negate();
+    B_.head.add(head); B_.chest.add(w.back);
+    for (const o of w.hands) (o.side > 0 ? B_.handL : B_.handR).add(o);
   }
   // no funny hats on a monster
   if (m.body.hat) m.body.hat.visible = false;
   if (!m.g.visible) return;
-  if (!(m.fl > .05)) { m.u.uC.value.copy(FUR); m.u.uF.value = .93; }
-  const w = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time, head = beast.head;
-  beast.back.rotation.set(Math.sin(t * 9) * .03 * Math.min(1, w / 8), 0, Math.sin(t * 1.7) * .03);
-  // it breathes, gapes with the saw or a lunge, and its teeth chatter while it is dazed
-  const jaw = shut ? .22 + Math.sin(t * 38) * .18 : p.firing || D.dash > G.time ? .8 : .1 + Math.sin(t * 2.3) * .06;
+  if (!(m.fl > .05)) { m.u.uC.value.copy(FUR.set(MONSTERS[kind].fur)); m.u.uF.value = .93; }
+  const speed = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time, swipe = clamp((G.time - D.swipe) / .35, 0, 1), hit = Math.sin(swipe * Math.PI);
+  w.back.rotation.set(Math.sin(t * 9) * .03 * Math.min(1, speed / 8), 0, Math.sin(t * 1.7) * .03);
+  for (const o of w.hands) {
+    o.scale.setScalar(1.05 + hit * .25);
+    o.rotation.set(-hit * 2.1 + Math.sin(t * 7 + o.side) * .12 * Math.min(1, speed / 6), 0, o.side * (.7 - hit * .4));
+  }
+  // it breathes, gapes with the saw, a lunge, a swipe or a scream, and its teeth chatter while it is dazed
+  const yell = G.time - (D.used[D.monster + 'scream'] - 14 || -99) < 1.4;
+  const jaw = shut ? .22 + Math.sin(t * 38) * .18 : yell ? .95 + Math.sin(t * 50) * .05 : p.firing || D.dash > G.time || hit > .05 ? .8 : kind == 'puppet' ? (Math.sin(t * 2.3) > .8 ? .5 + Math.sin(t * 22) * .4 : .06) : .1 + Math.sin(t * 2.3) * .06;
   beast.jaw += (jaw - beast.jaw) * Math.min(1, dt * (shut ? 60 : 14));
   head.open(beast.jaw);
   // it blinks now and then, and does not look at all after a flash
   beast.shut += ((shut || t % 4.3 < .12 ? 1 : 0) - beast.shut) * Math.min(1, dt * 30);
   head.blink(beast.shut);
+  // the Stalker holds its head on one side while it is looked at
+  head.rotation.z = kind == 'stalk' ? (D.watched ? .45 : Math.sin(t * .8) * .12) : kind == 'puppet' ? Math.sin(Math.floor(t * 3) * 2.4) * .2 : 0;
   head.updateWorldMatrix(true, false);
-  for (const s of [-1, 1]) glows.put(A.set(s * .285, 2.295, .95).applyMatrix4(head.matrixWorld), K.set('#ff8a1e'), shut ? .5 : 1.5 + Math.sin(t * 7) * .12, shut ? .2 : .7);
+  for (const e of head.eyeAt) glows.put(A.copy(e).applyMatrix4(head.matrixWorld), K.set(head.glow), shut ? .5 : (kind == 'stalk' ? .55 : kind == 'howl' ? .8 : 1.4) + Math.sin(t * 7) * .12, shut ? .2 : .7);
 }
 
 // ---------- ghosts, torches, things ----------
@@ -229,9 +262,10 @@ function drawLamps(raw) {
   out = gone;
   gloom += ((gone ? 1 : 0) - gloom) * Math.min(1, raw * 3);
   const m = S().phase != 'wait' && G.players.get(S().monster);
+  const none = sightless();
   for (const l of lamps) {
     const d = l.p.distanceTo(c);
-    if (d > far + 12) continue;
+    if (d > far + 12 || none && d > BLIND + 3) continue;
     const seen = clamp(1.25 - d / (far + 12), 0, 1), bad = l.i % 4 == 1 ? (Math.sin(t * 31) + Math.sin(t * 7.3 + l.i) > 1.1 ? .15 : 1) : 1;
     // the light does not like the monster: it trembles, and dies when it stands below
     const e = m ? m.p.distanceTo(l.p) : 99, shy = e < 7.5 ? 0 : e < 15 ? (Math.sin(t * 41 + l.i) + Math.sin(t * 17) > .2 ? .25 : 1) : 1;
@@ -248,9 +282,12 @@ function drawLamps(raw) {
 function drawPlayers(raw) {
   const D = S(), me = G.self(), mine = D.phase == 'wait' ? '' : G.horror.role(G.me);
   let g = 0;
+  const none = sightless();
   for (const p of G.players.values()) {
     if (p.dummy || D.phase == 'wait') continue;
     const r = G.horror.role(p.id);
+    // who got away is gone
+    if (p.id in D.out) continue;
     if (r == 'ghost' && G.time - (D.free[p.id] ?? -9) > 1.2) {
       const o = ghosts[g++];
       if (!o) continue;
@@ -263,7 +300,8 @@ function drawPlayers(raw) {
       if (o.visible) glows.put(A.copy(o.position).setY(o.position.y + 1.1), K.set('#5f8fff'), 3.2, .28);
       continue;
     }
-    if (r == 'runner' && p !== me && p.alive && !D.hid[p.id] && !D.off[p.id]) {
+    // without eyes there are no lights to see
+    if (r == 'runner' && p !== me && p.alive && !D.hid[p.id] && !D.off[p.id] && !(none && p.p.distanceTo(me.p) > BLIND)) {
       const k = clamp(1.3 - p.p.distanceTo(G.cam.position) / 42, 0, 1) * (Math.sin(t * 43 + p.p.x) > -.96 ? 1 : .2);
       Q.setFromEuler(E.set(p.pitch, p.yaw, 0));
       A.set(.55, 0, -.5).applyAxisAngle(UP, p.yaw).add(p.p).setY(p.p.y + 1.5);
@@ -275,17 +313,24 @@ function drawPlayers(raw) {
       cones.put(tip, Q, V(2.4, 2.4, 8), K.set('#ffe9b0').multiplyScalar(.16 * k));
       glows.put(tip, K.set('#ffe9b0'), 1.1, .9 * k);
     }
-    // loud feet: the monster sees rings go out from there, through walls
-    if (mine == 'monster' && r == 'runner' && p.alive && !D.hid[p.id] && D.phase == 'hunt' && p.p.distanceTo(me.p) < 32 && (p.jet || Math.hypot(p.v.x, p.v.z) > 8.5) && t - (lastRip.get(p.id) || 0) > .6) {
-      lastRip.set(p.id, t);
-      if (ripples.length < 14) ripples.push({ p: V(p.p.x, p.p.y + 1.3, p.p.z), t: 0 });
-    }
   }
   for (; g < ghosts.length; g++) ghosts[g].visible = false;
+  // what is heard: the monster sees rings go out from there, through walls
+  for (const q of noise.list) {
+    if (q.n <= heard) continue;
+    heard = q.n;
+    if (mine == 'monster' && D.phase == 'hunt' && me && q.p.distanceTo(me.p) < MONSTERS[D.kind].hear * (q.loud > 1 ? 1.8 : 1) && ripples.length < RINGS - 4) ripples.push({ p: V(q.p.x, q.p.y + 1.3, q.p.z), t: 0, big: q.loud });
+  }
   for (let i = ripples.length; i--;) {
     const q = ripples[i], k = (q.t += raw) / 1.1;
     if (k >= 1) { ripples.splice(i, 1); continue; }
-    rings.put(q.p, G.cam.quaternion, .5 + k * 2.6, K.set('#ff7a3c').multiplyScalar((1 - k) * .8));
+    rings.put(q.p, G.cam.quaternion, (.5 + k * 2.6) * (q.big > 1 ? 1.8 : 1), K.set(q.big > 1 ? '#ffcb1f' : '#ff7a3c').multiplyScalar((1 - k) * .8));
+  }
+  // a string, the puppet or a scream has given a runner away
+  if (mine == 'monster') for (const p of G.players.values()) {
+    if (!p.alive || !(D.seen[p.id] > G.time) || D.in[p.id] != null || G.horror.role(p.id) != 'runner') continue;
+    const q = (t * 1.2) % 1;
+    rings.put(A.set(p.p.x, p.p.y + 1.4, p.p.z), G.cam.quaternion, .6 + q * 1.3, K.set('#ff5ad0').multiplyScalar(1 - q));
   }
   // a ghost has called: for a while everybody sees where the monster is, through walls
   const m = G.players.get(D.monster);
@@ -334,7 +379,7 @@ function night(raw) {
   const b = (calm.matches ? .25 : 1) * bolt * (bolt > .72 || bolt < .5 ? 1 : .2);
   U.top.value.copy(N.top).lerp(BOLT, b * .5); U.low.value.copy(under ? DEEP : N.low).lerp(BOLT, b * .3);
   f.color.copy(U.low.value);
-  f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18);
+  f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : sightless() ? BLIND : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18);
   env.sun.color.copy(N.sun); env.sun.intensity = N.power + b * 2.2;
   env.hemi.color.copy(N.up); env.hemi.groundColor.copy(N.down); env.hemi.intensity = N.hemi * (r == 'monster' || r == 'ghost' ? 3 : 1) + b * .9;
   U.dark.value = 1;
@@ -393,7 +438,7 @@ function drawEyes(raw) {
   A.set(1, 0, 0).applyQuaternion(G.cam.quaternion).multiplyScalar(eyes.y);
   for (const s of [-1, 1]) glows.put(C.copy(eyes.p).addScaledVector(A, s), K.set('#e8ffb0'), eyes.s, k * .9);
 }
-export function round() { eyes = null; ripples.length = flashes.length = 0; lastRip.clear(); boltT = rr(8, 16); }
+export function round() { eyes = null; ripples.length = flashes.length = 0; boltT = rr(8, 16); }
 
 export function init(g) {
   G = g;
@@ -403,7 +448,7 @@ export function init(g) {
   const cone = fade(new THREE.CylinderGeometry(1, .05, 1, 18, 5, true).translate(0, .5, 0).rotateX(-Math.PI / 2), (x, y, z) => (1 + z) ** 1.5);
   const pool = fade(new THREE.RingGeometry(0, 1, 26, 5).rotateX(-Math.PI / 2), (x, y, z) => (1 - Math.min(1, Math.hypot(x, z))) ** 1.4);
   cones = many(cone, light(), 40); pools = many(pool, light({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), LAMPS + 8);
-  rings = many(fade(new THREE.RingGeometry(.8, 1, 30), () => 1), light({ depthTest: false }), 14);
+  rings = many(fade(new THREE.RingGeometry(.8, 1, 30), () => 1), light({ depthTest: false }), RINGS);
   cones.renderOrder = 6; rings.renderOrder = 8; pools.renderOrder = 2;
   const q = things();
   bats = many(q.bat, toon(), 16, .03); peels = many(q.peel, toon(), 24, .03); torches = many(torchShape(), toon(), 8, .02); posts = many(lanternShape(), toon(), 9, .035);

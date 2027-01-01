@@ -3,6 +3,7 @@ import { toon, inkMat } from './toon.js';
 import { ALL, GEARS, drawn } from './skins/index.js';
 import { unpack } from './unpack.js';
 import { ASSETS as A } from './assets.data.js';
+import fits from './avatars.data.js';
 import { G, WEAPONS, FITS, meshFit } from './core.js';
 import { liven } from './wear.js';
 import a from './guns/a.data.js';
@@ -12,10 +13,21 @@ import d from './guns/d.data.js';
 import e from './guns/e.data.js';
 import f from './guns/f.data.js';
 import g from './guns/g.data.js';
+import h from './guns/h.data.js';
 import { POWERS } from './powers.js';
 import { MORE } from './guns/index.js';
+import packJ from './guns/j.data.js';
+import packI from './guns/i.data.js';
+for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], packJ[k]);
+for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], packI[k]);
 
-for (const q of [a, b, c, d, e, f, g]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
+for (const q of [a, b, c, d, e, f, g, h]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
+// the outfits of tools/avatars.js have a list of their own. Their skeletons go behind the others
+{
+  const n = A.rigs.length;
+  A.rigs.push(...fits.rigs); Object.assign(A.packs, fits.packs);
+  for (const [k, q] of Object.entries(fits.mesh)) A.mesh[k] = q[12] ? [...q.slice(0, 12), q[12] + n] : q;
+}
 
 // Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
@@ -254,7 +266,11 @@ export const assets = {
       return g;
     }
     const g = new THREE.Group(), D = ALL[s], own = D.own ? k + s : k, late = [];
-    const mesh = k => { const o = assets.mesh(k); wear(o, M); late.push(o); return o; }, wear = (o, M) => { o.material = M.m; o.children[0].material = M.i; o.children[0].renderOrder = M.i.transparent ? 1 : 0; }, go = () => { for (const o of late) wear(o, gunMat(s)); };
+    // a skin that changes during a match needs a material of its own on every gun: the program is the same one
+    const live = D.idle && { v: new THREE.Vector4(...D.idle), t: 0, skin: s };
+    let mine; const body = M => live && M === guns[s] ? mine ||= toon({ skin: s, live: live.v }) : M.m;
+    g.live = live || undefined;
+    const mesh = k => { const o = assets.mesh(k); wear(o, M); late.push(o); return o; }, wear = (o, M) => { o.material = body(M); o.children[0].material = M.i; o.renderOrder = o.under ? -1 : 0; o.children[0].renderOrder = o.under ? -1 : M.i.transparent ? 1 : 0; }, go = () => { for (const o of late) wear(o, gunMat(s)); };
     // the outline of a see-through gun comes after it, so it only shows around it
     const M = gunMat(fitted(s, scene, go) ? s : 0);
     const m = mesh(kits[own]?.has ? own : k);
@@ -272,8 +288,10 @@ export const assets = {
       for (const q of g.moving) o.add(o.parts[q.name] = mesh(k + '_' + q.name));
       o.position.set(.4, .5, -.2); o.rotation.set(-.3, -.45, 0); g.add(o);
     }
-    const box = A.boxes[k], b = box && { z0: box.z0, z1: box.z1, c: box.c, r: box.r, L: box.z1 - box.z0, m: (box.z0 + box.z1) / 2, sit: (o, u, a, up) => sit(kits[k], box, o, u, a, up) };
+    const box = A.boxes[k], b = box && { z0: box.z0, z1: box.z1, c: box.c, r: box.r, L: box.z1 - box.z0, m: (box.z0 + box.z1) / 2, v: live?.v, sit: (o, u, a, up) => sit(kits[k], box, o, u, a, up) };
     const L = b ? (D.gear || []).filter(n => kits[n]).map(n => { const o = mesh(n); o.castShadow = false; g.add(o); return o; }) : [];
+    // pieces inside a see through gun are drawn before it
+    for (const i of D.under || []) if (L[i]) { const o = L[i]; o.under = true; o.renderOrder = o.children[0].renderOrder = -1; }
     g.animate = t => L.forEach((o, i) => { o.visible = true; o.scale.setScalar(1); o.rotation.set(0, 0, 0); D.at(o, i, t, b); });
     g.animate(0);
     return g;

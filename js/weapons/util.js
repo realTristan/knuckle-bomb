@@ -34,6 +34,8 @@ function ball(o,d,x,y,z,r){
 // body = three balls standing in for a capsule, head = one ball
 const BODY=[[1.55,.66],[1.05,.68],[.5,.55]];
 export function rayPlayer(o,d,p,pad,out){
+  // a part of something big (G.extra) is one ball
+  if(p.ball){out.t=ball(o,d,p.p.x,p.p.y+1.35*p.scale,p.p.z,p.ball+pad);out.head=false;return out.t>=0}
   const s=p.scale;let t=ball(o,d,p.p.x,p.p.y+2.3*s,p.p.z,.7*s+pad),head=t>=0;
   for(const[y,r]of BODY){
     const u=ball(o,d,p.p.x,p.p.y+y*s,p.p.z,r*s+pad);
@@ -45,24 +47,25 @@ export function rayPlayer(o,d,p,pad,out){
 const ph={t:0,pl:null,head:false},tmp={t:0,head:false};
 export function rayPlayers(o,d,max,skip,pad=0,seen=null){
   ph.pl=null;ph.t=max;
-  const coop=G.mode=='zombie';                          // friends are no cover there, shots go past them
+  const coop=G.mode=='zombie'||!!G.variant?.coop;        // friends are no cover there, shots go past them
   for(const p of G.targets()){
-    if(coop&&!p.zombie||!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
+    if(coop&&!p.zombie&&!p.extra||!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
     if(rayPlayer(o,d,p,pad,tmp)&&tmp.t<=ph.t&&!riding(p)){ph.t=tmp.t;ph.pl=p;ph.head=tmp.head}
   }
   return ph.pl?ph:null;
 }
 // gap between a point and a body surface, 0 when touching
 export function gap(p,pl){
+  if(pl.ball)return Math.max(0,Math.hypot(p.x-pl.p.x,p.y-pl.p.y-1.35*pl.scale,p.z-pl.p.z)-pl.ball);
   const s=pl.scale,y=clamp(p.y,pl.p.y+.5*s,pl.p.y+2.3*s);
   return Math.max(0,Math.hypot(p.x-pl.p.x,p.y-y,p.z-pl.p.z)-.66*s);
 }
 // nearest monke to chase. Prefers what is in front when a direction is given
 export function prey(p,by,max,dir){
   let best=null,bs=1e9;
-  const coop=G.mode=='zombie';
+  const coop=G.mode=='zombie'||!!G.variant?.coop;
   for(const q of G.targets()){
-    if(coop&&!q.zombie||!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
+    if(coop&&!q.zombie&&!q.extra||!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
     centre(q,b).sub(p);const d=b.length();if(d>max)continue;
     let s=d;
     if(dir){const k=b.dot(dir)/(d||1);if(k<.55)continue;s=d*(2-k*1.6)}

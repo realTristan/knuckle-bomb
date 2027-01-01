@@ -10,8 +10,15 @@ import { owns, owned, find, streaks, wallet } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
 import { badge } from './career.js';
 import * as ups from './upgrades.js';
+import * as mastery from './mastery.js';
+import { GOLD, levelOf } from './skins/i.gold.js';
+import { demo } from './skins/i.live.js';
 import { POWERS } from './powers.js';
 import { STYLES, TITLES, NAMEBOX, ownsTitle, titleOf, paint as paintName } from './names.js';
+import { SEASONAL } from './season.js';
+import { wornBy } from './extras/list.js';
+import { exModel } from './extras/models.js';
+import { makeExtras } from './extras/locker.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, A;
@@ -93,6 +100,8 @@ function room() {
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
+  // pets and entrances are built here, nothing to wait for
+  if (key.startsWith('ex:')) return true;
   const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
   return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && (kind != 'fit' || A.furred(+a, studio)) && meshes;
 }
@@ -168,6 +177,12 @@ function snapOne() {
     it = { g: A.mesh(POWERS[a].mesh) };
     it.g.rotation.set(.15, -.45, 0);
     tcam.position.set(0, 0, 2.6); tcam.lookAt(0, 0, 0);
+  } else if (kind == 'ex') {
+    it = { g: exModel(a, +b) };
+    it.g.rotation.y = .45;
+    box.setFromObject(it.g);
+    const c = box.getCenter(V()), s = box.getSize(tmp), d = Math.max(s.y * 1.15, s.x, s.z) * 2.1;
+    tcam.position.set(c.x, c.y + d * .14, c.z + d); tcam.lookAt(c);
   } else {
     const fit = kind == 'fit' ? +a : 0;
     it = showMonke({ char: kind == 'char' ? +a : +b || 0, fit });
@@ -252,7 +267,7 @@ function build() {
   fx = FX(110); scene.add(fx.m);
   stage = makeStage({ scene, cam, mount: N.body, struck, late: () => 1 + (F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0) * .6,
     // what a hit can leave on him
-    status(k, t) { if (k == 'dance') { act('dance', t); if (M.show.anim) M.show.anim.danceK = 0; } if (k == 'shrink') M.small = t; },
+    status(k, t) { if (k == 'dance') { act('dance', t); if (M.show.anim) M.show.anim.danceK = 0; } if (k == 'shrink') M.small = t; if (k == 'lift') M.up = t; },
     monke: () => ({ p: M.p, away: M.mode == 'back', nudge }) });
 }
 function nudge(v, dt) {
@@ -444,6 +459,13 @@ function stepHits(dt) {
   if (u) { M.white = Math.max(0, (M.white || 0) - dt * 7); u.uF.value = M.white * .6; }
   M.small = Math.max(0, (M.small || 0) - dt);
   M.show.g.scale.setScalar(M.small ? .6 : 1);
+  // falling up: on its head and off the floor
+  if (M.up > 0 || M.flip) {
+    M.up = Math.max(0, (M.up || 0) - dt);
+    M.flip = (M.flip || 0) + ((M.up ? 1 : 0) - (M.flip || 0)) * Math.min(1, dt * 9);
+    if (!M.up && M.flip < .01) M.flip = 0;
+    M.show.g.rotation.z = Math.PI * M.flip; M.show.g.position.y = -M.half + 3.4 * M.flip;
+  }
 }
 function trigger() {
   if (F.on) return;
@@ -623,14 +645,14 @@ function monkeState() {
 export const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/></svg>';
 export const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const BANANA = '<svg class="ico nana" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.500 2.500c2.800 9-2 16-11.800 15.800-1.700 0-2.600 1.900-1 2.700 9 4.300 19.800-2.300 17-13.700-.4-1.700-1.400-3-1.700-5.100z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/><path d="M15.800 1.400h3.400l.4 3-3 .6zM2.600 18.300l2.800-.2-.2 3.200-2.200-.8z" fill="#6b4320" stroke="#1c1230" stroke-width="1.500" stroke-linejoin="round"/></svg>';
-const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes'], ['tag', 'Name']];
+const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes'], ['tag', 'Name'], ['extra', 'Extras']];
 // headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
 const KINDS = ['Melee', 'Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
 const KIND = { minigun: 2, rpg: 5, shotgun: 3, sniper: 4, glove: 7, boomerang: 7, jam: 8, bees: 6, flame: 6, freeze: 6, toaster: 5, bubble: 6, plunger: 8, boombox: 8, disco: 7 };
 const kindOf = k => MORE[k]?.melee ? 'Melee' : KINDS[KIND[k]] || (KINDS.includes(WEAPONS[k].g) ? WEAPONS[k].g : 'More');
 // skins by price. Their place in SKINS is the number that is saved
 const shelf = () => SHELF;
-let root, tab = 'skin', slot = 0, els = {}, cards = [], shots;
+let root, tab = 'skin', slot = 0, els = {}, cards = [], shots, extras = null;
 const el = (t, c, txt) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -675,6 +697,17 @@ function dom() {
     els.parts.append(b);
   }
   shots = lazy(els.cards);
+  extras = makeExtras({ G, cards: els.cards, pics: shots, LOCK, BANANA, TICK, wear,
+    done: name => { els.name.textContent = name; },
+    // the monke in an outfit and the gun in a skin, to look at. Without them, as worn
+    dress(fit, skin) {
+      const d = G.save.data;
+      Object.assign(look, { char: d.char, fit: fit ?? d.fit });
+      hold(d.load[slot]);
+      if (skin != null) look.skin = skin;
+      dress();
+    } });
+  els.cards.before(extras.row);
   els.naming.addEventListener('input', () => showName());
   fireButton(els.fire);
   stageEl.addEventListener('pointerdown', down);
@@ -690,9 +723,16 @@ function openTab(k) {
   Object.assign(look, { char: d.char, fit: d.fit });
   hold(d.load[slot]);
   // number, name, picture, what it is called on the reward road, heading
+  if (k != 'extra') extras.leave();
+  else {
+    cards = []; picks = []; every = null;
+    extras.open();
+    dress();
+    return refresh();
+  }
   if (k == 'tag') return openName();
   let list = k == 'skin' ? shelf().map(i => [i, SKINS[i][0], `gun:${gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked'])
-    : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
+    : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).filter(q => owns('avatar', q[0]) || !SEASONAL.has('avatar:' + q[1])).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
     : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i])
     : GUNS.map((g, i) => [i, WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 'gun:' + g, kindOf(g)]);
   const long = list.length > LONG, all = [];
@@ -721,7 +761,9 @@ function openTab(k) {
   });
   picks = [];
   if (k == 'gun') all.unshift(streakRow());
-  if (k == 'skin') { all.unshift(gunPicker()); all.splice(long ? 1 : all.length, 0, every); }
+  strip = null;
+  if (k == 'gun') for (const b of cards) { const l = levelOf(d, GUNS[b._i]); if (l) { b.insertAdjacentHTML('beforeend', mastery.badge(l)); b.lastElementChild.classList.add('ms-mark'); } }
+  if (k == 'skin') { all.unshift(gunPicker()); all.splice(long ? 1 : all.length, 0, every); all.splice(1, 0, masteryStrip()); }
   els.cards.replaceChildren(...all);
   dress();
   refresh();
@@ -738,7 +780,9 @@ function openName() {
   picks = []; every = null;
   const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), (find('tag:' + i)?.price || 0).toLocaleString('en-US')])
     : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
-  cards = list.map(([i, name, yours, need]) => {
+  // those of a season show once they are yours
+  const seen = list.filter(([, name, yours]) => yours || !SEASONAL.has(part + ':' + name));
+  cards = seen.map(([i, name, yours, need]) => {
     const b = el('button', 'card word'), s = el('span', 'cstat');
     if (part == 'tag') {
       const t = label(d.name);
@@ -792,7 +836,7 @@ function gunPicker() {
     b.append(shots.pic(`gun:${k}:${skinOf(d, k)}`, 116));
     b.onclick = () => {
       const s = look.skin;
-      hold(k); if (!owns('skin', s)) look.skin = s;
+      hold(k); if (s != GOLD && !owns('skin', s)) look.skin = s;
       dress('gun');
       for (const c of cards) shots.set(c.firstChild, `gun:${k}:${c._i}`);
       refresh();
@@ -806,6 +850,34 @@ function gunPicker() {
   b.onclick = () => { d.skin = look.skin; d.skins = {}; G.save.write(); wear(); refresh(); };
   every.append(b);
   return box;
+}
+// under the guns: how far this one is on the way to its gold finish, and that finish
+let strip = null;
+function masteryStrip() {
+  const box = el('div', 'ms-strip'), face = el('span', 'ms-face'), mid = el('div', 'ms-mid'), bar = el('span', 'bar'), fill = el('i'), text = el('b'), gold = el('button', 'btn ms-gold');
+  bar.append(fill); mid.append(bar, text);
+  const look1 = shots.pic(`gun:${gunKey}:${GOLD}`, 116), mark = el('span');
+  gold.append(look1, mark);
+  gold.onclick = () => {
+    if (!owns('skin', GOLD, gunKey)) return tryOn(GOLD);
+    look.skin = G.save.data.skins[gunKey] = GOLD;
+    G.save.write(); wear(); dress('gun'); refresh();
+  };
+  box.append(face, mid, gold);
+  strip = { face, fill, text, gold, pic: look1, mark };
+  return box;
+}
+function drawStrip() {
+  const d = G.save.data, p = mastery.progress(d, gunKey), yours = owns('skin', GOLD, gunKey);
+  strip.face.innerHTML = mastery.badge(p.l);
+  strip.fill.style.transform = `translateX(${(p.k - 1) * 100}%)`;
+  strip.text.textContent = p.l == 5 ? `${p.n.toLocaleString('en-US')} splats` : `${p.n} / ${p.to} splats`;
+  shots.set(strip.pic, `gun:${gunKey}:${GOLD}`);
+  strip.mark.innerHTML = yours ? skinOf(d, gunKey) == GOLD ? TICK : '' : LOCK;
+  strip.gold.classList.toggle('ms-shut', !yours);
+  strip.gold.dataset.snd = yours ? 'equip' : 'press';
+  strip.gold.setAttribute('aria-pressed', look.skin == GOLD);
+  strip.gold.setAttribute('aria-label', yours ? 'Gold finish' : 'Gold finish, locked, 1000 splats');
 }
 // which streak items a match may hand you. At least one stays on
 function streakRow() {
@@ -850,52 +922,73 @@ const UPI = {
   feet: '<path d="M7 4v9l11 3.500a3 3 0 0 1 2 3V21H5V4zM1 8h2M1 13h2"/>',
   aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   knock: '<path d="M3 12h13M11 6l6 6-6 6M21 4v16"/>',
+  splash: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   hit: '<path d="M12 3l2.500 6 6.500.500-5 4.300 1.600 6.400L12 16.700 6.400 20.200 8 13.800 3 9.500 9.500 9z"/>',
+  tough: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+  fuel: '<path d="M7 7h10v14H7zM9 7V3h6v4M7 13h10"/>',
+  mend: '<path d="M12 20C6 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-3 7-9 11z"/>',
+  draw: '<path d="M4 20l9-9M11 5l8 8M13 3l8 8M3 9h5M3 14h3"/>',
   over: '<path d="M13 2 5 13h6l-1 9 8-12h-6z"/>',
+  rush: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6M12 2v3"/>',
 };
-const many = n => n.toLocaleString('en-US');
+const many = n => n.toLocaleString('en-US'), brief = n => n < 1000 ? String(n) : n / 1000 + 'k';
+// the card looked at: which gun, step and one of the two
+let sel = null;
 function showUps(on) {
   if (on && upping) return;
   upping = on;
+  sel = null;
   refresh();
-  (on ? els.ups.querySelector('.buy') : els.up).focus({ preventScroll: true });
+  (on ? els.ups.querySelector('.lku-card[aria-pressed=true]') : els.up).focus({ preventScroll: true });
 }
 function drawUps() {
-  const at = ups.level(gunKey), why = ups.stop(gunKey), head = el('div', 'uph'), back = el('button', 'btn white', 'Weapons'), rows = el('div', 'rows'), b = el('button', 'btn yel big buy');
+  const w = gunKey, at = ups.level(w), head = el('div', 'uph'), back = el('button', 'btn white', 'Weapons'), rows = el('div', 'rows'), b = el('button', 'btn yel big buy');
+  if (sel?.w != w) sel = { w, i: Math.min(at, ups.STEPS - 1), k: at >= ups.STEPS ? ups.pickOf(w, ups.STEPS - 1) : 0 };
   back.dataset.snd = 'back';
   back.onclick = () => showUps(false);
-  head.append(el('h3', '', WEAPONS[gunKey].n), back);
-  rows.append(...ups.list(gunKey).map(([k, name, text], i) => {
-    const row = el('div', 'up' + (i < at ? ' got' : i == at ? ' now' : ' no')), c = el('span', 'c'), words = el('div');
-    row.innerHTML = `<i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UPI[k]}</svg></i>`;
-    words.append(el('b', '', name), el('small', '', text));
-    if (i < at) c.innerHTML = TICK;
-    else if (!ups.RANKED(i)) { c.innerHTML = badge(ups.RANK[i]); c.append(el('span', '', ups.rankName(i))); }
-    else { c.innerHTML = BANANA; c.append(many(ups.COST[i])); }
-    row.append(words, c);
+  head.append(el('h3', '', WEAPONS[w].n), back);
+  rows.append(...ups.list(w).map((pair, i) => {
+    const row = el('div', 'lku-step' + (i < at ? ' got' : i == at ? ' now' : ' no')), tag = el('span', 'lku-tag');
+    if (i < at) tag.innerHTML = TICK;
+    else if (!ups.RANKED(i)) { tag.innerHTML = badge(ups.RANK[i]); tag.title = ups.rankName(i); }
+    else { tag.innerHTML = BANANA; tag.append(brief(ups.COST[i])); }
+    row.append(tag, ...pair.map(([kind, name, text], k) => {
+      const c = el('button', 'lku-card' + (i < at && ups.pickOf(w, i) == k ? ' mine' : ''));
+      c.innerHTML = `<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UPI[kind]}</svg></i>`;
+      c.append(el('b', '', name), el('small', '', text));
+      c.dataset.c = i + '-' + k;
+      c.dataset.snd = 'equip';
+      c.setAttribute('aria-pressed', sel.i == i && sel.k == k);
+      c.onclick = () => { sel = { w, i, k }; drawUps(); els.ups.querySelector(`[data-c="${i}-${k}"]`).focus({ preventScroll: true }); };
+      return c;
+    }));
     return row;
   }));
+  const { i, k } = sel, mine = i < at && ups.pickOf(w, i) == k, cost = i < at ? ups.swapCost(i) : ups.COST[i];
+  // what the button does with the card looked at
+  const why = mine ? 'mine' : i > at ? 'early' : i == at && !ups.RANKED(i) ? 'rank' : wallet() < cost ? 'poor' : '';
   b.disabled = !!why;
   b.dataset.snd = 'none';
-  if (why == 'done') { b.innerHTML = TICK; b.append('Fully upgraded'); }
-  else if (why == 'rank') b.append('Reach ' + ups.rankName(at));
+  if (why == 'mine') { b.innerHTML = TICK; b.append(at >= ups.STEPS ? 'Fully upgraded' : 'Yours'); }
+  else if (why == 'early') b.append(ups.RANKED(i) ? 'One at a time' : 'Reach ' + ups.rankName(i));
+  else if (why == 'rank') b.append('Reach ' + ups.rankName(i));
   else {
-    b.append('Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(ups.COST[at]));
+    b.append(i < at ? 'Switch' : 'Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(cost));
   }
   b.onclick = () => {
-    if (!ups.buy(gunKey)) return;
+    if (!(i < at ? ups.swap(w, i) : ups.buy(w, k))) return;
     play('levelup', { own: 1 });
     N.ayv += 9; puff(tmp.copy(N.p), 8, .5);
+    if (i == at) sel = null;
     refresh();
-    if (!calm) els.ups.querySelectorAll('.up')[at].animate([{ transform: 'scale(1.05)' }, { transform: 'none' }], 260);
-    els.ups.querySelector('.buy').focus({ preventScroll: true });
+    if (!calm) els.ups.querySelector(`[data-c="${i}-${k}"]`)?.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], 260);
+    (els.ups.querySelector('.buy:not(:disabled)') || els.ups.querySelector('.lku-card[aria-pressed=true]'))?.focus({ preventScroll: true });
   };
-  const left = why == 'poor' && ups.COST[at] - wallet();
+  const left = why == 'poor' && cost - wallet();
   els.ups.replaceChildren(head, rows, ...left ? [el('p', 'more', `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}`)] : [], b);
-  // the one to buy is in view
-  const now = rows.children[Math.min(at, ups.STEPS - 1)];
+  // the one looked at is in view
+  const now = rows.children[i];
   rows.scrollTop = now.offsetTop - rows.offsetTop - (rows.clientHeight - now.offsetHeight) / 2;
-  return at;
 }
 const pips = n => { const p = el('span', 'pips'); p.setAttribute('role', 'img'); p.setAttribute('aria-label', `Level ${n} of ${ups.STEPS}`); for (let i = 0; i < ups.STEPS; i++) p.append(el('i', i < n ? 'y' : '')); return p; };
 function choose(c) {
@@ -917,7 +1010,7 @@ function choose(c) {
 function wear(guns) {
   const d = G.save.data, me = G.self();
   if (!me) return;
-  Object.assign(me.look, { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins } });
+  Object.assign(me.look, { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins }, ...wornBy(d) });
   G.local('look', { id: me.id });
   // practice may have handed you other weapons, and new clothes do not change those
   if (!guns) return;
@@ -936,6 +1029,7 @@ function refresh() {
   root.classList.toggle('upping', upping);
   els.naming.hidden = tab != 'tag';
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
+  if (tab == 'extra') return extras.refresh();
   if (tab == 'tag') return showName();
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
@@ -957,7 +1051,8 @@ function refresh() {
   els.name.textContent = '';
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
   if (every) every.firstChild.disabled = !owns('skin', look.skin) || GUNS.every(k => skinOf(d, k) == look.skin);
-  els.name.append(c ? c.querySelector('.cname').textContent : '');
+  els.name.append(c ? c.querySelector('.cname').textContent : tab == 'skin' && look.skin == GOLD ? 'Gold finish' : '');
+  if (tab == 'skin' && strip) drawStrip();
   if (tab == 'gun') { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }
   if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
 }
@@ -1007,13 +1102,15 @@ function stop() {
   G.locker.active = false;
   release();
   stage.clear(); shownGun.g.visible = true;
-  F.k = 1; M.small = 0;
+  F.k = 1; M.small = M.up = M.flip = 0; M.show.g.rotation.z = 0;
   grab = null; sore = 0;
   stageEl.classList.remove('grab', 'over');
   for (const o of [M, N]) {
     o.mode = 'rest'; o.p.copy(o.home); o.v.set(0, 0, 0); o.yawV = o.ax = o.axv = o.ay = o.ayv = o.kick = o.back = 0;
   }
   M.actT = 0; puffs.length = 0;
+  extras?.leave();
+  M.show.g.position.set(0, -M.half, 0); M.show.g.visible = true;
   for (const [k, v] of stageGuns) if (v != shownGun) stageGuns.delete(k);
   G.gl.setScissorTest(false);
   G.gl.setViewport(0, 0, G.W, G.H);
@@ -1025,9 +1122,15 @@ export function update(g, raw) {
   // short fixed steps keep the springs steady on slow machines
   const n = Math.max(1, Math.ceil(raw / .0125));
   for (let i = 0; i < n; i++) { step(M, raw / n); step(N, raw / n); bump(); }
-  M.show.tick(raw, monkeState());
+  const ex = extras.tick(raw, scene, tmp.set(M.p.x, M.p.y - M.half, M.p.z)), st = monkeState();
+  st.dance = null;
+  if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
+  if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
+  M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide;
+  M.show.tick(raw, st);
   // its mesh was still on the way
   if (!shownGun.m && A.has(gunKey)) { N.body.remove(shownGun.g); stageGuns.delete(shownGun.id); shownGun = null; dress(); }
+  if (shownGun.m?.live) demo(shownGun.m, gunKey);
   shownGun.animate(performance.now() / 1000);
   if (shownGun.m?.spin) shownGun.m.spin.rotation.z += raw * (F.on ? 34 : 1 + N.kick * 30);
   for (const p of puffs) {

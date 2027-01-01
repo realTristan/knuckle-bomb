@@ -2,6 +2,7 @@
 // outfit (bones in tools/wear.js), so none of it costs another draw call.
 //   rig.live = liven(rig, fit)      gives null where nothing moves: plain clothes on a monke without a tongue
 //   rig.live(dt, anim)              anim.js calls it every frame. rig.still = true stops it, for monkes far away
+import { AV, dressAv } from './wear_av.js';
 const { sin, cos, max, min, abs, PI } = Math, TAU = PI * 2, OFF = .001;
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 // b = swing to the back and front, s = sideways. Both lag behind the body and swing on when it stops. w = how fast it goes, 0 to 1
@@ -84,7 +85,8 @@ const lick = (B, R, t, m, a, dt) => {
   });
 };
 export function liven(rig, fit) {
-  const go = MOVES[fit], tongue = rig.bones.tng1 && lick;
+  dressAv(rig, fit);
+  const go = MOVES[fit] || AV[fit], tongue = rig.bones.tng1 && lick;
   if (!go && !tongue) return null;
   const B = rig.bones, R = {}, m = { b: 0, bv: 0, s: 0, sv: 0, w: 0, vy: 0, j: 0, jv: 0 };
   for (const k in B) R[k] = B[k].position.clone();

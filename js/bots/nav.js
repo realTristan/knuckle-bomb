@@ -130,7 +130,7 @@ function measure(W) {
     return best;
   }
   // fills out with node * 4 + kind. lava: low places cost a lot. high: any place above the lava will do. drive: streets only
-  function path(a, b, out, { lava, high, drive, now } = {}) {
+  function path(a, b, out, { lava, high, drive, now, over } = {}) {
     out.length = 0;
     if (!a || !b && !high) return false;
     look();
@@ -142,12 +142,12 @@ function measure(W) {
       const i = pull(), n = nodes[i];
       if (shut[i] == run) continue;
       shut[i] = run;
-      if (high ? n.y > 3.5 : n === b) { end = i; break; }
+      if (high ? n.y > (over ? over + .3 : 3.5) : n === b) { end = i; break; }
       for (let e = 0; e < n.to.length; e++) {
         const j = n.to[e], t = nodes[j];
         if (shut[j] == run || off[j] || drive && (n.kind[e] != WALK || t.y > 1.2)) continue;
         let c = g[i] + n.cost[e];
-        if (lava && !high && t.y < 1.5) c += 40;
+        if (lava && !high && t.y < (over || 1.5)) c += 40;
         if (bad.size && bad.get(i * MAX + j) > now) c += 60;
         if (seen[j] == run && g[j] <= c) continue;
         seen[j] = run; g[j] = c; from[j] = i; via[j] = n.kind[e];

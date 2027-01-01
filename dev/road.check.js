@@ -54,16 +54,18 @@ const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
   // ---------- weapon upgrades ----------
   const U = await import(ROOT + 'js/upgrades.js');
   G.weapons = { defs: (await import(ROOT + 'js/weapons.js')).DEFS };
-  ok('five for every gun, each different', CORE.GUNS.every(k => U.list(k).length == 5 && new Set(U.list(k).map(x => x[0])).size == 5));
+  ok('five steps of two for every gun, the two never the same', CORE.GUNS.every(k => U.list(k).length == 5 && U.list(k).every(s => s.length == 2 && s[0][0] != s[1][0])));
   d = fresh({ bananas: 1000, ups: {} });
   ok('bought in order, with what is left', U.buy('rpg') && U.buy('rpg') && U.buy('rpg') && R.wallet() == 50 && !U.buy('rpg') && U.level('rpg') == 3);
   ok('and the road sees it', !!R.unlock() && R.wallet() == 50 - l[0].cost);
   d.bananas = 9000; ok('the fourth needs Gold', U.stop('rpg') == 'rank'); d.rank = { best: 3 }; ok('and then works', U.buy('rpg') && U.stop('rpg') == 'rank');
   d.rank.best = 5; ok('the last needs Diamond', U.buy('rpg') && U.stop('rpg') == 'done' && !U.buy('rpg'));
-  G.me = 'me'; const me = { id: 'me', w: 'minigun' }, you = { id: 'you', w: 'minigun' }; d.ups.minigun = 3;
-  ok('they change my gun and nobody else\'s', U.clipOf(me) == 113 && U.clipOf(you) == 90 && U.relOf(me) < U.relOf(you) && U.aimOf(me) == .7 && U.hitOf('me', 'minigun') == 1);
+  G.me = 'me'; const me = { id: 'me', w: 'minigun' }, you = { id: 'you', w: 'minigun' }; d.ups.minigun = [0, 0, 0];
+  ok('they change my gun and nobody else\'s', U.clipOf(me) == 113 && U.clipOf(you) == 90 && U.aimOf(me) == .7 && U.aimOf(you) == 1 && U.cdOf(me) == 1 && U.hitOf('me', 'minigun') == 1);
+  d.bananas += 200; const before = R.wallet();
+  ok('changing your mind costs half', U.swap('minigun', 1) && U.cdOf(me) == .85 && U.aimOf(me) == 1 && R.wallet() == before - U.COST[1] / 2 && !U.swap('minigun', 3));
   G.net = { opts: { ups: false } }; ok('a lobby can switch them off', U.clipOf(me) == 90 && U.aimOf(me) == 1); G.net = null;
-  ok('broken upgrades', JSON.stringify(U.clean({ rpg: 99, minigun: 'x', nope: 3, sniper: -1, bees: 2 })) == '{"rpg":5,"bees":2}');
+  ok('broken upgrades', JSON.stringify(U.clean({ rpg: [0, 1, 0, 1, 0, 1], minigun: 'x', nope: [1], sniper: [], bees: [-1, 3] })) == '{"rpg":[0,1,0,1,0],"bees":[0,3]}');
 
   // ---------- how long it takes ----------
   // bananas of one match: collected + finish 10 + place 40, 25, 15. About five minutes each, so twelve an hour

@@ -1,6 +1,6 @@
-// The parts of the map that open as the waves go up. The map says where they are and opens them (maps/stop.js). Which
+// The parts of the map that open as the waves go up. Every map brings its own (m.areas, see maps/areas.js). Which
 // are open follows from the wave alone, so everybody, late joiners and a new host too, has the same, with no message.
-import * as STOP from '../maps/stop.js';
+// Also what runs over zombies on a map (m.trains, see maps/subway.js): the host's job.
 import { V, arr, pick } from '../core.js';
 import { specials } from '../guns/index.js';
 import { KINDS, IDS } from './kinds.js';
@@ -10,11 +10,12 @@ const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><p
 let G, at = 0, door = null, doorT = -99, named = 0;
 let row = null, text = null, label = null;
 
-const here = () => G.world?.map?.kind == 'stop' && !!STOP.openArea;
+const areas = () => G.world?.map?.areas;
+const here = () => !!areas();
 // those that open later, in the order they do
-const all = () => (here() ? STOP.AREAS.filter(a => a.wave > 1) : []);
-const open = i => !!STOP.isOpen?.(i);
-const areaOf = p => STOP.areaAt?.(p.x, p.z) || 0;
+const all = () => areas()?.AREAS.filter(a => a.wave > 1) || [];
+const open = i => !!areas()?.isOpen(i);
+const areaOf = p => areas()?.areaAt(p.x, p.z) || 0;
 // in a part that is still closed
 export const shut = p => !!G.world.map?.shut?.(p.x, p.z);
 const ground = (x, z) => G.world.ground(x, z, 3);
@@ -25,8 +26,8 @@ export function clear() { at = 0; door = null; doorT = -99; named = 0; }
 export function sync(D) {
   const l = all(), wave = D && D.phase != 'wait' ? D.wave : 0, fresh = [];
   if (!D) return fresh;
-  if (l.some(a => a.wave > wave && open(a.id))) STOP.closeAll();
-  for (const a of l) if (a.wave <= wave && !open(a.id)) { STOP.openArea(a.id); fresh.push(a); }
+  if (l.some(a => a.wave > wave && open(a.id))) areas().closeAll();
+  for (const a of l) if (a.wave <= wave && !open(a.id)) { areas().openArea(a.id); fresh.push(a); }
   return fresh;
 }
 // a break has begun: the big moment. Only the host puts down the treat
@@ -111,7 +112,20 @@ function build() {
   top.querySelector('.z-info').after(row, label);
   return true;
 }
+// a train goes through what stands on the track. at() gives a number for each passing, its sign the way it runs
+function trains() {
+  const T = G.world?.map?.trains;
+  if (!T || !G.isHost || G.net?.settling || G.phase != 'play' || !(G.dt > 0)) return;
+  for (const z of G.zombies.list) {
+    const n = z.alive && T.at(z.p.x, z.p.y, z.p.z, G.time);
+    if (!n || z.train == n) continue;
+    z.train = n;
+    // the chief takes one hit, everything else is gone
+    for (let i = z.k == 'chief' ? 1 : 12; i-- && z.alive;) G.zombies.hit(z, 400, { dir: [Math.sign(n) * .6, .8, 0], knock: 30 });
+  }
+}
 export function update() {
+  trains();
   if (!row && !build()) return;
   const next = all().find(a => !open(a.id)), D = G.zombies.s, me = G.self();
   const show = !!next && D.phase != 'wait' && D.phase != 'over';
@@ -122,7 +136,7 @@ export function update() {
   if (i != at) {
     at = i;
     if (i) {
-      label.textContent = STOP.AREAS[i].name;
+      label.textContent = areas().AREAS[i].name;
       // starts the fade again
       label.hidden = true; void label.offsetWidth; label.hidden = false;
       named = performance.now() + NAME_FOR * 1000;

@@ -42,14 +42,16 @@ function croc() {
 const LOOK = {
   shark: ['#ffffff', '#7fdcff', 'splash'], croc: ['#dfffb0', '#4fb58a', 'splash'], magma: ['#ffcb1f', '#ff5a1f', 'toast'],
   void: ['#9ff5ff', '#8c5cf0', 'bubble'], spike: ['#e9edf8', '#8d93b8', 'punch'], boulder: ['#b9ae94', '#8a8068', 'land'], icicle: ['#e4f8ff', '#7fcdf0', 'punch'],
+  train: ['#fff6e6', '#ffcb1f', 'punch'],
 };
 // d is a 'hurt' event
 export function bite(d) {
   if (!Array.isArray(d.p)) return;
   at.fromArray(d.p);
   const w = d.w, near = d.id == G.me ? null : at;
-  if (!Object.hasOwn(LOOK, w)) return;
-  const c = LOOK[w];
+  // the train map's own: off the train, and the tunnel beam
+  const c = Object.hasOwn(LOOK, w) ? LOOK[w] : w == 'rails' ? ['#ffffff', '#b9ae94', 'land'] : w == 'tunnel' ? ['#ffcb1f', '#8c566a', 'punch'] : null;
+  if (!c) return;
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * 6.283;
     G.fx?.cube?.({ p: V(at.x + Math.cos(a) * .7, at.y + .3, at.z + Math.sin(a) * .7), v: V(Math.cos(a) * 3, 6 + i % 3 * 2, Math.sin(a) * 3), s: .2, c: c[i % 2], life: .9, g: 18, b: 0, fl: -2 });

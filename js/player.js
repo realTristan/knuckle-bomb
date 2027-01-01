@@ -4,7 +4,7 @@
 import { V, clamp, lerp, arr, rr } from './core.js';
 import { aim, firing, reset as resetAim } from './aim.js';
 import { run, spring } from './powerups.js';
-import { feetOf } from './upgrades.js';
+import { feetOf, fuelOf } from './upgrades.js';
 import { FLOAT, LEAP, splash, surface, swim, wet } from './world/water.js';
 
 const boost = p => run(p) * feetOf(p);
@@ -52,7 +52,7 @@ export function apart(p, dt, diving) {
   const v = p.v, s = p.scale || 1;
   let on = null;
   for (const q of G.targets()) {
-    if (q === p || !q.alive || G.vehicles?.of?.(q.id)) continue;
+    if (q === p || !q.alive || q.ghost || G.vehicles?.of?.(q.id)) continue;
     const k = q.scale || 1;
     if (shove(p, q.p.x, q.p.z, p.p.y - q.p.y, (p.r * s + q.r * k) + ROOM * Math.min(1, s), q.h * k, p.h * s, p.id < q.id ? 1 : -1, dt) && !diving) on = q;
   }
@@ -171,9 +171,12 @@ export function update(G, dt) {
   if (G.mode == 'menu' || !P) return;
   W = G.world?.collide ? G.world : FLAT;
   const I = G.input, raw = G.raw || dt;
+  // the play of the match, a photo, or watching somebody: their own camera
+  if (G.replay?.camera(raw) || G.photo?.camera(raw) || G.watch?.camera(raw)) return;
   if (G.horror?.control(raw)) { lens(0); return; } // a ghost flies by itself
   if (!P.alive) { deadCam(raw); return; }
   death.on = false;
+  if (G.drone && I) G.drone.take(I); // a remote controlled thing has my keys, I just stand
 
   // look, slower while zoomed in
   const z = a.zoom, held = frozen(), glass = zoomOf(P.w);
@@ -182,7 +185,7 @@ export function update(G, dt) {
   a.walk = lerp(1, glass.move, z);
   const ride = !!G.vehicles?.of?.(G.me);
   if (I) {
-    const h = ride ? null : aim(P, I, raw), k = slow * (h ? h.slow : 1);
+    const h = ride || G.drone ? null : aim(P, I, raw), k = slow * (h ? h.slow : 1);
     P.yaw += (h ? h.yaw : 0) - I.lookX * k;
     P.pitch = clamp(P.pitch + (h ? h.pitch : 0) + I.lookY * k, -1.54, 1.54);
     if (h && firing()) I.fire = true;
@@ -219,6 +222,8 @@ export function update(G, dt) {
   a.noZoom -= dt;
   if (I?.alt && (a.sliding || a.slam > 0 || a.noZoom > 0)) { I.alt = false; I.unzoom?.(); }
 
+  // a map may carry me along (escalators) or hold me on a ride, see js/maps/park.js
+  if (W.map?.carry?.(P, dt, I?.jumpHit)) { prev.copy(P.p); safe.copy(P.p); a.acc = a.jump = a.slam = 0; a.sliding = false; camera(raw, dt); return; }
   a.acc = Math.min(a.acc + dt, .1);
   while (a.acc >= STEP) {
     a.acc -= STEP;
@@ -230,7 +235,7 @@ export function update(G, dt) {
 // before a duel round nobody moves, looking is fine
 export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready' || !!G.horror?.frozen(G.self());
 // how long a full jetpack burns
-export const jetTime = p => T.jetTime * (G.mode == 'duel' ? .5 : G.mode == 'horror' ? p.tank || 1 : 1);
+export const jetTime = p => T.jetTime * fuelOf(p) * (G.mode == 'duel' ? .5 : G.mode == 'horror' ? p.tank || 1 : 1);
 // zoom of a weapon: how much bigger things look and how fast you walk
 const ZOOM = { mag: 1.35, move: .8 };
 export function zoomOf(w) {
@@ -398,8 +403,8 @@ function onGround(dt, push, ice, stunned) {
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
     const top = T.run * push * boost(P) * (ice ? 1.25 : 1) * a.walk, keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
-    toward(v, wish.x * to, wish.z * to, (ice ? 13 : T.accel) * dt);
-  } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
+    toward(v, wish.x * to, wish.z * to, (ice ? 13 : T.accel * (G.weather?.grip(P.p) ?? 1)) * dt);
+  } else toward(v, 0, 0, (ice ? 2 : (h > T.run + 2 ? 34 : T.stop) * (G.weather?.grip(P.p) ?? 1)) * dt);
 }
 
 function jump(h, push) {
@@ -809,7 +814,17 @@ function camera(raw, dt) {
     P.yaw,
     (a.roll + a.low * .05 + Math.sin(foot) * .0035 * a.bob + Math.sin(t * 1.7) * .012 * a.hover - climb * .022 + Math.sin(a.stroke) * clamp(h / 9, 0, 1) * .022 * a.float) * K,
     'YXZ');
+  // a giant is watched from behind, so there is something to see
+  if (P.giantT > t) {
+    const cp = Math.cos(cam.rotation.x);
+    dir.set(sin * cp, -Math.sin(cam.rotation.x), cos * cp);
+    const hit = W.ray?.(cam.position, dir, 15);
+    cam.position.addScaledVector(dir, hit ? Math.max(5, hit.t - .5) : 14);
+    cam.position.y += 2.5;
+    P.third = P.giantSee = true;
+  } else if (P.giantSee) P.third = P.giantSee = false;
   lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
+  G.drone?.camera(cam);
   G.fx?.camera?.(cam);
 }
 // the setting is the sideways view on a 4:3 screen, as in most shooters

@@ -1,0 +1,80 @@
+/* goals, seasons, the code to move, match codes. Everything here starts with gl- */
+.gl-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:62px;padding:6px 2px;border-radius:18px;background:var(--panel);color:#fff;font:400 11px/1 var(--big);transition:transform .09s}
+.gl-btn:hover{transform:translateY(-3px);background:var(--soft)}.gl-btn:active{transform:translateY(2px)}.gl-btn svg{width:30px;height:30px}.gl-btn:hover svg{animation:gl-wob .5s}
+.gl-btn b{font-size:11px;color:var(--yel)}.gl-btn.all b{color:#7cf08a}
+.home .corner{width:calc(clamp(210px,23vw,320px) + 66px);grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+.home .corner>.secret,.home .corner>.gl-flag{grid-column:1/-1}.corner>.next{grid-column:1}.corner>.gl-btn{grid-column:-2;justify-self:start}
+.gl-flag{justify-self:start;display:flex;align-items:center;gap:8px;max-width:100%;min-height:32px;padding:4px 14px 4px 8px;border-radius:16px;border:3px solid var(--ink);background:var(--gl-d);color:#fff;white-space:nowrap;box-shadow:0 4px 0 #0006;transition:transform .09s}
+.gl-flag:hover{transform:translateY(-2px)}.gl-flag b{font-size:13px;color:var(--gl-c);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-transform:uppercase}.gl-flag small{font-size:13px}
+.gl-mark{display:flex;flex:none}.gl-mark svg{width:22px;height:22px;animation:gl-wob 3s ease-in-out infinite}
+.home .corner>.next{border-bottom:4px solid var(--gl-c,transparent)}
+.home>#bar{position:relative;z-index:3}
+.gl-fall{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}.picking .gl-fall,.picking .gl-flag{display:none}
+.gl-fall i{position:absolute;top:-40px;opacity:.75;animation:gl-drop 14s linear infinite}.gl-fall svg{display:block;width:100%;height:auto}
+@keyframes gl-drop{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(30px,55vh) rotate(170deg)}100%{transform:translate(-10px,112vh) rotate(340deg)}}
+@keyframes gl-wob{0%,100%{transform:rotate(0)}30%{transform:rotate(-14deg) scale(1.1)}70%{transform:rotate(12deg)}}
+@keyframes gl-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* the two panels */
+.gl-panel{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:12px;background:#140b2ecc;pointer-events:auto}
+.gl-sheet{width:min(100%,560px);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px;border-radius:22px;border:4px solid var(--ink);background:#4a2aa6;animation:gl-in .22s ease-out}
+.gl-top{display:flex;align-items:center;gap:12px;flex:none}.gl-top>svg{width:38px;height:38px}.gl-top h2{flex:1;text-transform:uppercase;font-size:26px}
+.btn.gl-x{width:42px;min-height:42px;background:var(--panel);color:#fff}.btn.gl-x .ico{width:20px;height:20px}
+.gl-body{display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.gl-body>*{flex:none}
+.gl-body header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.gl-body h4{margin:4px 0 0;font:400 16px/1.1 var(--big);text-transform:uppercase}.gl-body header small{color:var(--dim);font-size:13px}
+.gl-body ul{display:grid;gap:7px}
+.gl-body li{display:grid;grid-template-columns:minmax(0,1fr) auto 68px;align-items:center;gap:12px;min-height:52px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--panel);animation:gl-in .25s ease-out backwards;animation-delay:calc(var(--gl-i) * 45ms)}
+.gl-body li>div{display:grid;gap:6px;min-width:0}.gl-body li b{font-size:14px;line-height:1.15}.gl-body li .bar{height:9px}
+.gl-body li small{color:var(--dim);font-size:13px;white-space:nowrap}.gl-body li small .ico{color:#7cf08a;width:22px;height:22px}
+.gl-body li.gl-done{background:#2f6b52}.gl-body li.gl-done .gl-pay{opacity:.6}.gl-body li.gl-all{border:3px solid var(--yel)}
+.gl-pay{display:flex;align-items:center;justify-content:flex-end;gap:4px;font:400 15px/1 var(--big);color:var(--yel)}.gl-pay .ico{width:18px;height:18px}
+.gl-ok{flex:none}
+@media(max-height:520px){.gl-sheet{width:min(100%,640px);padding:10px 14px 14px;gap:8px}.gl-top>svg{width:28px;height:28px}.gl-top h2{font-size:19px}.btn.gl-x{width:36px;min-height:36px}.gl-body li{min-height:40px;padding-block:5px}.gl-ok{min-height:40px}}
+@media(max-width:480px){.gl-sheet{padding:14px 12px 16px}.gl-body li{grid-template-columns:minmax(0,1fr) auto 58px;gap:8px;padding-left:10px}.gl-body li b{font-size:12px}}
+
+/* line on the results */
+.gl-res{display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.2;color:#7cf08a;animation:gl-in .3s .5s backwards}.gl-res .ico{flex:none}
+@media(max-width:820px) and (orientation:portrait){.gl-res{order:1}}
+.gl-res span:last-child{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* the season row over the reward road */
+.gl-season{flex:none;display:flex;align-items:stretch;gap:12px;margin:0 var(--edge);padding:8px 10px;border-radius:18px;background:var(--gl-d);border:3px solid var(--ink);min-width:0}
+.gl-shead{display:grid;grid-template-columns:auto auto;align-content:center;justify-content:start;gap:3px 8px;flex:none}.gl-shead .gl-mark{grid-row:span 2;align-self:center}
+.gl-shead b{font-size:14px;text-transform:uppercase;line-height:1.1}.gl-shead small{font-size:13px;grid-column:2}.gl-got{grid-column:1/-1;display:flex;align-items:center;gap:4px;font:400 14px/1 var(--big);color:var(--yel)}.gl-got .ico{width:17px;height:17px}
+.gl-season ol{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;padding:3px;scrollbar-width:none}.gl-season ol::-webkit-scrollbar{display:none}
+.gl-season li{flex:1 0 84px;animation:gl-in .25s ease-out backwards;animation-delay:calc(var(--gl-i) * 30ms)}
+.gl-season li button{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;width:100%;height:100%;padding:4px 4px 7px;border-radius:12px;background:var(--panel);color:#fff;overflow:hidden;border:3px solid transparent}
+.gl-season li button:hover{transform:translateY(-2px)}.gl-season button.soon{border-color:var(--yel)}.gl-season button.on{border-color:#7cf08a}
+.gl-season button.shut>.pic,.gl-season button.shut>.gl-art{filter:brightness(.5) saturate(.6)}
+.gl-season .pic,.gl-art{width:44px;height:34px;object-fit:contain}.gl-art{display:grid;place-items:center}.gl-art svg{width:100%;height:100%}.gl-art b{font-size:18px}
+.gl-season em{font:600 12px/1.05 Figtree,sans-serif;font-style:normal;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gl-at{display:flex;align-items:center;gap:3px;min-height:14px;font:400 11px/1 var(--big);color:var(--dim)}.gl-at .ico{width:12px;height:12px}.yours .gl-at{color:#7cf08a}
+.gl-prog{position:absolute;left:0;bottom:0;height:4px;background:var(--yel)}
+@media(max-width:820px) and (orientation:portrait){.gl-season{flex-direction:column;gap:6px}.gl-shead{display:flex;align-items:center}.gl-got{margin-left:auto}.gl-season li{flex-basis:78px}}
+@media(max-height:680px){.gl-season{padding:4px 8px}.gl-season .pic,.gl-art{height:26px}.gl-season em{display:none}}
+/* a low screen has no room for all of it: the road page scrolls */
+@media(max-height:520px){.road{overflow-y:auto}.road .gl-season,.road .rail{flex:none}.road .hero{flex:1 0 150px}.gl-season li{flex-basis:64px}}
+
+/* the best rank of seasons gone by */
+.gl-past{display:flex;gap:8px;flex:none;overflow-x:auto;scrollbar-width:none}.gl-past>div{flex:none;display:grid;justify-items:center;gap:2px;min-width:78px;padding:6px 8px;border-radius:14px;background:#2c1a66;border-bottom:4px solid var(--gl-c);animation:gl-in .25s ease-out backwards}
+.gl-past .face{width:34px;height:34px}.gl-past .bdg{display:block;width:100%;height:100%}.gl-past small{font-size:12px;line-height:1.1;white-space:nowrap}
+
+/* move to another computer */
+.btn.gl-movebtn{display:flex;width:max-content;max-width:100%;margin:22px auto 4px;font-size:15px}.gl-movebtn svg{width:28px;height:28px}
+.gl-code{width:100%;height:72px;resize:none;border:0;border-radius:12px;background:var(--panel);color:#fff;padding:10px 12px;font:600 13px/1.35 ui-monospace,Menlo,monospace;word-break:break-all;user-select:text;-webkit-user-select:text}
+.gl-row{display:flex;flex-wrap:wrap;gap:10px;padding-bottom:5px}.gl-row .btn{min-height:42px;font-size:14px;padding:0 16px}
+.gl-say{min-height:18px;font-size:14px;color:#ffd76a}.gl-who{display:grid;gap:3px;padding:10px 14px;border-radius:14px;background:var(--panel)}.gl-who.gl-next{border:3px solid var(--yel)}.gl-who small{color:var(--dim)}.gl-who b{font-size:15px;overflow-wrap:anywhere}
+@media(max-height:520px){.gl-code{height:46px}.btn.gl-movebtn{margin-top:12px}}
+
+/* the code of a match, in the match settings */
+.gl-match{display:grid;gap:8px;padding:8px 10px 11px 14px;border-radius:14px;background:#3a2a66}
+.gl-match>div{display:flex;align-items:center;gap:10px}.gl-match>div span{font-size:15px}.gl-match>div b{flex:1;min-width:0;font-size:16px;letter-spacing:.06em;color:var(--yel);user-select:text;-webkit-user-select:text;text-align:right}
+.gl-match form{display:flex;gap:8px}.gl-match input{flex:1;min-width:0;width:0;min-height:36px;border:2px solid transparent;border-radius:10px;background:#150d28;padding:0 10px;font:400 15px/1 var(--big);text-transform:uppercase;user-select:text;-webkit-user-select:text}
+.gl-match input::placeholder{font:600 14px/1 Figtree,sans-serif;text-transform:none;color:#c9bde6}.gl-match .no input{border-color:var(--pink);animation:gl-wob .4s}
+.gl-match .btn{flex:none;min-height:36px;padding:0 12px;font-size:13px;box-shadow:0 4px 0 var(--ink)}
+
+@media(max-width:900px) and (orientation:landscape){.home .corner{width:200px}.corner>.next .pic{display:none}.corner>.gl-btn{width:48px}.gl-flag small{display:none}}
+@media(max-width:760px) and (orientation:landscape){.home .corner{width:196px}}
+@media(max-width:820px) and (orientation:portrait){.home .corner{width:auto}.home .corner .nc{right:90px}.gl-btn{width:54px}.gl-flag{min-height:34px;padding-block:2px}.gl-flag .gl-mark svg{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){.gl-fall{display:none}.gl-mark svg,.gl-btn svg,.gl-sheet,.gl-body li,.gl-season li,.gl-past>div,.gl-res,.gl-match .no input{animation:none!important}}

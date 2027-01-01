@@ -2,13 +2,16 @@
 // see, and the health of the chief. The look is at the end of style.css.
 import { V } from '../core.js';
 import * as areas from './areas.js';
+import * as shop from './shop.js';
+import { KINDS } from './kinds.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
-let G, E = null, phase = '', wave = 0, chief = false;
+let G, E = null, phase = '', wave = 0;
 const chips = new Map(), at = V();
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const HEAD = svg('<path d="M12 3c4.6 0 7.600 3 7.800 6.900 2.800-.7 3.100 4.100.2 4.600-.7 4-3.900 6.500-8 6.500s-7.300-2.500-8-6.500c-2.900-.5-2.600-5.300.2-4.600C4.400 6 7.400 3 12 3Z"/><path fill="#1c1230" d="M6.300 10.200a2.600 2.600 0 1 1 5.200 0 2.600 2.600 0 1 1-5.200 0Zm7.700.6a1.500 1.500 0 1 1 3 0 1.500 1.500 0 1 1-3 0ZM7 15.200l10.200 1.300c-.9 2-2.700 2.900-5 2.800-2.500-.2-4.400-1.700-5.200-4.100Z"/><path d="M9 15.4l1 2.100 1.300-1.800ZM14 16l.7 1.900 1.300-1.6Z"/>', 'z-head');
 const LIFT = svg('<path d="M12 2l8 9h-4.500v5h-7v-5H4ZM4 18.5h16V22H4Z"/>', 'z-lift');
 const DOOR = svg('<path d="M3 3h3v18H3ZM18 3h3v18h-3ZM7 7h4v11H7ZM13 7h4v11h-4Z"/>', 'z-door');
+const SHOP = svg('<path d="M5 2h14l1 4H4ZM5 7h14v15h-3v-2H8v2H5ZM8 9v5h8V9Zm0 7v2h8v-2Z" fill-rule="evenodd"/>', 'z-shop');
 const ARROW = svg('<path stroke="#1c1230" stroke-width="1" stroke-linejoin="round" d="M23.4 12 18 7.5v9Z"/>', 'z-point');
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
@@ -25,7 +28,7 @@ function build() {
   const hud = document.querySelector('#hud'), top = hud?.querySelector('.h-top');
   if (!top) return false;
   E = {
-    top: make('z-top', '<div class="z-boss box" hidden><b>Chief</b><span class="bar"><i></i></span></div><div class="z-info box"><b class="z-wave"></b><span class="z-count">' + HEAD + '<b></b></span><span class="z-next">Next wave <b></b></span></div><div class="z-crew"></div>'),
+    top: make('z-top', '<div class="z-boss box" hidden><b></b><span class="bar"><i></i></span></div><div class="z-info box"><b class="z-wave"></b><span class="z-count">' + HEAD + '<b></b></span><span class="z-next">Next wave <b></b></span></div><div class="z-crew"></div>'),
     edge: make('z-edge'),
     down: make('z-down box', '<b></b><span class="bar"><i></i></span><span class="z-say"></span>'),
     help: make('z-help box', `<span class="z-ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="z-done" cx="20" cy="20" r="16" pathLength="100"/></svg>${LIFT}</span><span></span>`),
@@ -36,12 +39,12 @@ function build() {
   hud.append(E.down, E.help);
   const q = s => hud.querySelector(s);
   Object.assign(E, {
-    boss: q('.z-boss'), bossBar: q('.z-boss i'), wave: q('.z-wave'), count: q('.z-count'), left: q('.z-count b'),
+    boss: q('.z-boss'), bossName: q('.z-boss b'), bossBar: q('.z-boss i'), wave: q('.z-wave'), count: q('.z-count'), left: q('.z-count b'),
     next: q('.z-next'), secs: q('.z-next b'), crew: q('.z-crew'), downT: q('.z-down>b'), downBar: q('.z-down .bar'), downFill: q('.z-down i'), say: q('.z-say'),
     ring: q('.z-done'), helpT: q('.z-help>span:last-child'), arrows: [],
   });
   for (let i = 0; i < ARROWS; i++) {
-    const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + '</i>');
+    const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + '</i>');
     a.point = a.querySelector('.z-point');
     E.marks.append(a);
     E.arrows.push(a);
@@ -63,10 +66,9 @@ export function update() {
   hide(E.count, brk); set(E.left, String(G.zombies.left | 0));
   hide(E.next, !brk); set(E.secs, String(Math.max(0, Math.ceil(Z.until - t))));
   let boss = null;
-  for (const z of G.zombies.list) if (z.k == 'chief' && z.alive) { boss = z; break; }
-  if (boss && !chief) G.ui?.banner?.('The chief is here');
-  chief = !!boss;
+  for (const z of G.zombies.list) if (KINDS[z.k].boss && z.alive) { boss = z; break; }
   hide(E.boss, !boss);
+  if (boss) set(E.bossName, KINDS[boss.k].n);
   if (boss) fill(E.bossBar, boss.hp / boss.maxHp);
   crew(Z);
   self(Z, me, t);
@@ -135,16 +137,18 @@ function marks(Z) {
   }
   if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) for (const z of G.zombies.list) if (z.alive) mark(z.p, false);
   const me = G.self(), door = me && areas.way(me);
-  if (door) mark(door, false, true);
+  if (door) mark(door, false, 'door');
+  const vend = me && shop.way(me);
+  if (vend) mark(vend, false, 'shop');
   for (let i = used; i < ARROWS; i++) hide(E.arrows[i], true);
 }
-function mark(p, friend, door) {
+function mark(p, friend, place) {
   if (used >= ARROWS) return;
   const c = G.cam, w = G.W / 2, h = G.H / 2, k = Math.tan(c.fov * Math.PI / 360);
   at.copy(p); at.y += 1.5; at.applyMatrix4(c.matrixWorldInverse);
   const seen = at.z < 0 && Math.abs(at.x / (-at.z * k * c.aspect)) < .9 && Math.abs(at.y / (-at.z * k)) < .8;
   // a gate keeps its mark while you look at it, just over it and pointing down
-  if (seen && !door) return;
+  if (seen && !place) return;
   // behind you points down, so turning either way brings it into sight
   const x = at.x, y = at.z > 0 ? at.z : -at.y;
   // kept clear of the boxes at the top and the bottom
@@ -152,14 +156,15 @@ function mark(p, friend, door) {
   const a = E.arrows[used++];
   hide(a, false);
   a.classList.toggle('friend', friend);
-  a.classList.toggle('door', !!door);
+  a.classList.toggle('door', place == 'door');
+  a.classList.toggle('shop', place == 'shop');
   const sx = seen ? w + at.x / (-at.z * k * c.aspect) * w : w + x * s, sy = seen ? h - at.y / (-at.z * k) * h - 40 : h + y * s;
   a.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px)`;
   a.point.style.transform = `rotate(${(seen ? Math.PI / 2 : Math.atan2(y, x)).toFixed(2)}rad)`;
 }
 
 export function reset() {
-  phase = ''; wave = 0; chief = false;
+  phase = ''; wave = 0;
   if (!E) return;
   for (const k of ['top', 'edge', 'down', 'help', 'marks']) E[k].hidden = true;
   for (const c of chips.values()) c.e.remove();

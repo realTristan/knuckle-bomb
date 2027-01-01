@@ -4,6 +4,7 @@
 // again with another seed. An old or doubled message is known by these two and does nothing.
 import { V, clamp, rng } from './core.js';
 import { MORE } from './guns/index.js';
+import { RULE_IDS } from './options.js';
 
 const BEST = 5, COUNT = 3.2, ROUND = 75, END = 1.8, SLOW = 1.2;
 const TRADE = .25;     // both splatted within this time is a draw
@@ -27,21 +28,59 @@ const rules = () => G.isHost && !G.net?.settling;
 const P = id => G.players.get(id);
 // the two of them, in an order both sides agree on
 function pair() {
+  // in a tournament js/cup.js says who fights, the others watch
   const l = [];
-  for (const p of G.players.values()) if (!p.dummy) l.push(p.id);
+  if (G.cup?.on) l.push(...G.cup.pair());
+  else for (const p of G.players.values()) if (!p.dummy) l.push(p.id);
   return l.sort((a, b) => (a < b ? -1 : 1)).slice(0, 2);
 }
 const same = ids => ids.length == 2 && D.ids.length == 2 && ids[0] == D.ids[0] && ids[1] == D.ids[1];
-export function loadFor(seed) {
+const MELEE = Object.keys(MORE).filter(k => MORE[k].melee && !MORE[k].power);
+export function loadFor(seed, rule) {
+  if (rule == 'sniper') return ['sniper'];
+  if (rule == 'rockets') return ['rpg'];
   const r = rng(seed | 0);
+  if (rule == 'melee') {
+    const all = [...MELEE];
+    return [0, 1, 2].map(() => all.splice(r() * all.length | 0, 1)[0]);
+  }
   return POOL.map(row => row[r() * row.length | 0]);
+}
+// the host's pick, said with every round so both have the same
+const ruleNow = () => G.net?.opts?.rule || G.save.data.set.rule || 'all';
+
+// Best of three against the same one. It lives here, as a rematch makes everything else new.
+// key: who. me, him: matches won. bot: the same bot comes back
+let series = null;
+function tally() {
+  const him = D.ids.find(id => id !== G.me), w = D.who[him];
+  if (D.set || D.left || !w || !D.ids.includes(G.me) || !D.ids.includes(D.win)) return;
+  const key = w.bot ? 'b:' + w.name : 'p:' + him;
+  if (!series || series.key != key || series.me > 1 || series.him > 1) series = { key, me: 0, him: 0, bot: w.bot ? { name: w.name, look: { ...w.look } } : null };
+  series[D.win == G.me ? 'me' : 'him']++;
+  D.set = { me: series.me, him: series.him, over: series.me > 1 || series.him > 1 };
+}
+function sameBot() {
+  const b = series?.bot && [...G.players.values()].find(p => p.bot && !p.dummy);
+  if (!b) return;
+  b.name = series.bot.name;
+  Object.assign(b.look, series.bot.look);
+}
+// after a 1v1 against a person: when both have pressed Rematch it starts at once
+export function press() {
+  if (on() && D && G.phase == 'results' && !D.again[G.me]) G.send('dagain', { id: G.me });
+}
+function onAgain(d, from) {
+  if (!on() || !D || G.phase != 'results' || !D.ids.includes(d.id) || P(d.id)?.owner !== from) return;
+  D.again[d.id] = true;
+  if (G.isHost && D.ids.every(id => !P(id) || P(id).bot || D.again[id])) tools.rematch();
 }
 
 function fresh() {
   return {
     n: 0, round: 0, best: BEST, phase: 'wait', t: 0, at: 0, seed: 0, load: [], ids: [], who: {},
     wins: {}, dmg: {}, total: {}, ties: 0, win: null, why: '', endT: 0, down: {}, goneT: 0, waitT: 0, left: false, net: G.online,
-    turn: 0, len: ROUND, keep: null, cut: null, pauses: {}, sore: {}, held: false, away: null, told: true, backT: 0,
+    turn: 0, len: ROUND, rule: 'all', set: null, again: {}, keep: null, cut: null, pauses: {}, sore: {}, held: false, away: null, told: true, backT: 0,
   };
 }
 const open = () => !!D && D.phase == 'fight';
@@ -62,18 +101,27 @@ function place(p, i) {
   G.local('spawn', { id: p.id, p: s.p, yaw: s.yaw });
   if (D.load.length) p.w = D.load[0];
   p.safe = 0;
+  if (D.rule == 'onehit') p.hp = p.maxHp = 1;
 }
 // my own players, before a round or when one got lost
 export function settle(p) {
   const ids = pair();
+  if (G.cup?.on && !ids.includes(p.id)) { p.alive = false; return; }
   place(p, Math.max(0, ids.indexOf(p.id)) + D.n);
+}
+// the next fight of a tournament starts from nothing. turn goes on, so the arena is built new again
+export function restart() {
+  if (!D) return;
+  const turn = D.turn;
+  D = G.rules.duel = fresh();
+  D.turn = turn;
 }
 
 // ---------- rounds ----------
 function begin(d, late) {
-  const ids = pair(), keep = d.n === D.n ? D.keep : null;
+  const ids = pair(), keep = d.n === D.n ? D.keep : null, rule = RULE_IDS.includes(d.rule) ? d.rule : 'all';
   Object.assign(D, {
-    n: d.n, round: d.n, seed: d.seed | 0, at: clamp(num(d.at), G.time, G.time + COUNT + 1), phase: 'ready', load: loadFor(d.seed),
+    n: d.n, round: d.n, seed: d.seed | 0, at: clamp(num(d.at), G.time, G.time + COUNT + 1), phase: 'ready', load: loadFor(d.seed, rule), rule,
     ids, dmg: {}, down: {}, win: null, why: '', endT: 0, goneT: 0, waitT: 0, net: G.online,
     turn: D.turn + 1, len: keep ? keep.t : ROUND, keep: null, cut: null, sore: {}, held: false, away: null,
   });
@@ -131,11 +179,13 @@ function onEnd(d, from) {
 }
 const over = () => D.left || Object.values(D.wins).some(n => n >= BEST);
 function finish() {
+  if (G.cup?.on) return G.cup.won(D.win);
   const ids = Object.keys(D.who), win = D.win, me = D.who[G.me] ? G.me : null;
   const ranks = ids.map(id => {
     const p = P(id), w = D.who[id], n = D.wins[id] || 0;
     return { id, name: w.name, look: w.look, bot: w.bot, score: n, rounds: n, dmg: Math.round(D.total[id] || 0), splats: p?.splats ?? 0, deaths: p?.deaths ?? 0 };
   }).sort((a, b) => (b.id == win) - (a.id == win) || b.score - a.score).slice(0, 2);
+  tally();
   // a room can see more than two people in a row, the last opponent is the one that counts
   tools.finish(ranks, win === me, !!me);
 }
@@ -155,7 +205,7 @@ function judge() {
 }
 const draw = () => (D.ties < REPLAYS ? say(null, 'draw') : say(D.ids[rng(D.seed + D.n)() * 2 | 0], 'coin'));
 function next() {
-  G.send('duelround', { n: D.phase == 'end' && D.win == null ? D.n : D.n + 1, seed: Math.random() * 2e9 | 0, at: +(G.time + COUNT).toFixed(3) });
+  G.send('duelround', { n: D.phase == 'end' && D.win == null ? D.n : D.n + 1, seed: Math.random() * 2e9 | 0, at: +(G.time + COUNT).toFixed(3), rule: ruleNow() });
 }
 
 // ---------- a broken line ----------
@@ -204,7 +254,7 @@ export function update(dt) {
   if (D.phase == 'wait') {
     // online the other side needs a moment to get here
     D.waitT = ids.length == 2 ? D.waitT + raw : 0;
-    if (G.isHost && ids.length < 2 && !G.online) G.bots?.fill?.(1);
+    if (G.isHost && ids.length < 2 && !G.online && !G.cup?.on) { G.bots?.fill?.(1); sameBot(); }
     if (rules() && D.waitT > (G.online ? 1.5 : .2)) next();
     return;
   }
@@ -247,8 +297,8 @@ export function snapshot() {
   if (!D) return null;
   checkLine(); // this can be asked for before the next frame sees the broken line
   D.told = true;
-  const { n, round, seed, at, phase, ties, wins, dmg, total, win, why, left, turn, pauses, len, keep } = D;
-  return { n, round, seed, at, phase, ties, wins: { ...wins }, dmg: { ...dmg }, total: { ...total }, win, why, left, turn, pauses: { ...pauses }, len, keep };
+  const { n, round, seed, at, phase, ties, wins, dmg, total, win, why, left, turn, pauses, len, keep, rule } = D;
+  return { n, round, seed, at, phase, ties, wins: { ...wins }, dmg: { ...dmg }, total: { ...total }, win, why, left, turn, pauses: { ...pauses }, len, keep, rule };
 }
 export function restore(s) {
   if (!D || !s || typeof s != 'object' || !Number.isInteger(s.n) || s.n < D.n || !s.n) return;
@@ -291,6 +341,7 @@ export function init(g, t) {
   tools = t;
   G.on('duelround', onRound);
   G.on('duelend', onEnd);
+  G.on('dagain', onAgain);
   // every side adds up the same numbers
   G.on('hurt', d => {
     if (!on() || !open() || d.by == null || d.by == d.id || !D.ids.includes(d.by) || !D.ids.includes(d.id)) return;
@@ -313,5 +364,6 @@ export function init(g, t) {
   });
 }
 export function reset(mode) {
+  if (mode != 'duel') series = null;
   D = G.rules.duel = mode == 'duel' ? fresh() : null;
 }

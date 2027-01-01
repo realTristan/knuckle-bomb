@@ -30,6 +30,9 @@ function watch(z, tick) {
     else if (z.sk == 'zap' && fresh) play('zombie_zap', { p });
     else if (z.sk == 'fade' && fresh) play('zombie_ghost', { p });
     else if (z.sk == 'under' && fresh) play('zombie_dig', { p, vol: .6, pitch: 1.3 });
+    else if (z.sk == 'charge' && fresh) play('zombie_chief', { p, pitch: 1.35 });
+    else if (z.sk == 'wail' && fresh) play('zombie_ghost', { p, pitch: .6 });
+    else if (z.sk == 'heave' && fresh) play('zombie_throw', { p, pitch: .6 });
     else if (z.sk == 'ooze') { play('zombie_ooze', { p }); ring(p, 1.75, .7, '#c9ff5a'); }
     v.sk = z.sk;
     v.sp = z.sk == 'doze' ? ASLEEP : 0;

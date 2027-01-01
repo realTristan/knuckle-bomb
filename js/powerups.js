@@ -21,7 +21,7 @@ const play = (n, o) => G.audio?.play?.(n, o);
 
 export const has = (p, k) => p.up?.[k] > G.time;
 // what the bodies of players and bots ask for
-export const run = p => (has(p, 'speed') ? 1.4 : 1) * (G.mode == 'horror' ? p.pace || 1 : G.mode == 'zombie' && G.zombies.isDown(p) ? .18 : 1);
+export const run = p => (has(p, 'speed') ? 1.4 : 1) * (G.mode == 'horror' ? p.pace || 1 : G.mode == 'zombie' && G.zombies.isDown(p) ? .18 : 1) * (G.variant?.pace?.(p) || 1);
 export const spring = p => has(p, 'jump') ? 1.55 : 1;
 // shooting gives it away for a moment
 const hidden = p => has(p, 'ghost') && !(G.time - p.loudT < LOUD);
@@ -87,6 +87,13 @@ function drop(at) {
   while (i < MOST && items.has(i)) i++;
   if (i == MOST) i = Math.random() * MOST | 0;
   G.send('pow', { i, id: null, g: null, k, p: arr(at), t: .6 });
+}
+// host: item i goes to somebody who did not walk to it, a fetching monkey
+function give(i, id) {
+  const o = items.get(i), q = P(id);
+  if (!G.isHost || !o || !q?.alive || G.time < o.at) return;
+  if (G.mode == 'match') { next(i, rr(...BACK), id); G.rules?.addScore?.(id, 1, 'power'); }
+  else { grant(q, o.k); o.at = G.time + 3; o.t = 0; }
 }
 const touches = (q, p) => q.alive && Math.hypot(q.p.x - p.x, q.p.z - p.z) < REACH + q.r * q.scale
   && p.y > q.p.y - 1.9 && p.y < q.p.y + q.h * q.scale + .9;
@@ -378,7 +385,7 @@ function drawHud() {
 
 // ---------- module ----------
 export function init() {
-  G.powers = { items, drop, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
+  G.powers = { items, drop, give, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
   buildLooks(); buildHud();
   G.on('pow', onPow);
   G.on('hurt', onHurt);

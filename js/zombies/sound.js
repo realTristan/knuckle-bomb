@@ -36,6 +36,13 @@ export default {
   zombie_ooze: { sound({ take }) { take('z ooze', 2.4, p => { p.noise('lowpass', 1800, 200, .2, .9, { q: 8 }); for (let i = 0; i < 11; i++) p.tone('sine', 190 + i * 71 % 260, 520 + i * 97 % 300, .07, .55, { dl: .15 + i * .19, a: .01 }); p.noise('bandpass', 4200, 3200, 1.8, .15, { dl: .2, a: .1, q: 1.5, grain: 700 }); }, .9, { takes: 2, wild: .1 }); }, limits: { ...near, lim: [.3, 2], reach: 20 } },
   // the ground answers
   zombie_stomp: { sound({ take, dip }) { take('z stomp', 1.3, p => { p.drop(34, 1, .7, { dirt: 6, from: 2.4 }); p.struck('skin', 48, 1, { d: 1.6 }); p.blast(420, .8, .6, { dl: .04, dirt: 4 }); p.drops('log', 260, 9, .35, { dl: .15, gap: .07 }); }, 1.4, { takes: 2, wild: .06 }); dip(.4, .8); }, limits: { lim: [.3, 2], loud: 1.2, reach: 34, prio: 4 } },
+  // the machine eats: coins down a pipe, a burp of a bell
+  zombie_buy: { sound({ take }) { take('z buy', .9, p => { for (let i = 0; i < 4; i++) p.struck('tin', 1300 + i * 210, .5, { dl: i * .06, d: .25 }); p.struck('bell', 1568, .6, { dl: .28, d: .6 }); p.struck('steel', 180, .6, { dl: .26 }); }, .8, { takes: 2, wild: .06 }); }, limits: { lim: [.12, 2], loud: .9, reach: 24, prio: 3 } },
+  // static and a wobbly whistle from an old radio
+  zombie_radio: { sound({ take }) { take('z radio', 1.4, p => { p.noise('bandpass', 1800, 2600, 1, .5, { a: .05, q: 3, grain: 500 }); p.tone('sine', 900, 520, .9, .35, { dl: .15, a: .05, vib: [9, 60] }); p.struck('tin', 700, .5, { dl: 1 }); }, .8, { takes: 2, wild: .06 }); }, limits: { lim: [.5, 2], loud: .9, reach: 26, prio: 4 } },
+  zombie_note: { sound({ take }) { take('z note', .6, p => { p.tone('triangle', 523, 523, .45, .7, { a: .01, stay: .4 }); p.struck('bell', 1046, .3, { d: .5 }); }, .8); }, limits: { lim: [.1, 3], loud: .9, reach: 26, prio: 4 } },
+  // found it: a rising run and a long chord
+  zombie_secret: { sound({ take, dip }) { take('z secret', 2.2, p => { [392, 494, 587, 784, 988].forEach((f, i) => { p.tone('triangle', f, f, i == 4 ? 1 : .18, .6, { dl: i * .11, a: .006, stay: .4 }); p.struck('bell', f * 2, .25, { dl: i * .11, d: .6 }); }); p.room('hall', .4); }, 1.1); dip(.4, 1.4); }, limits: { lim: [1, 1], loud: 1, reach: 30, prio: 5 } },
   // the big one roars: long, low and with an echo
   zombie_chief: { sound({ take, dip }) { take('z chief', 2.6, p => { p.say('uaaou', [62, 104, 92, 70, 44], 1.9, 1, { rough: .9, size: .52, breath: .25 }); p.tone('sawtooth', 44, 36, 1.6, .6, { flut: [19, .9], lp: 420, a: .2, stay: .5 }); p.drop(30, .8, 1.2, { dirt: 5, dl: .1 }); p.room('hall', .45); }, 1.4); dip(.3, 1.6); }, limits: { lim: [2, 1], loud: 1.2, reach: 60, prio: 5 } },
   // a wave: three war drums, then a horn over them

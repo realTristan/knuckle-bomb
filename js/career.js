@@ -3,6 +3,7 @@ import { pic } from './locker.js';
 import * as road from './road.js';
 import { turning, stopGuns, drawGuns } from './turning.js';
 import * as ranks from './ranks.js';
+import { themeOf } from './season.js';
 const { RANKS, SKINS, rankOf } = ranks;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,9 +77,20 @@ function counts() {
   versus ??= data().set.bots;
   pick.append(...LEVELS.map(([v, name]) => { const b = el('button', '', name); b.type = 'button'; b.dataset.v = v; b.dataset.snd = 'press'; b.onclick = () => { versus = v; draw(); }; return b; }));
   head.append(el('h3', '', 'What counts'), pick);
-  box.append(head, el('p', '', 'Your place at the end counts. Leaving after the first minute counts as last. A rank you reached is yours to keep.'), cards);
+  box.append(head, el('p', '', 'Your place at the end counts. Leaving after the first minute counts as last. A new season takes you one rank down.'), cards);
   draw();
   return box;
+}
+
+// the second ladder: 1v1s against real people. n: what the last one moved
+function people(l, n) {
+  const r = rankOf(l?.pts), row = el('div', 'fg-vs'), info = el('div'), top = el('b', '', r.label + ' '), bar = el('span', 'bar'), fill = el('i');
+  fill.style.transform = `translateX(${(r.into - 1) * 100}%)`;
+  bar.append(fill);
+  if (n != null) top.append(el('em', n < 0 ? 'less' : '', (n < 0 ? '' : '+') + n));
+  info.append(el('small', '', '1v1 people'), top, bar);
+  row.append(svg(badge(r.i, r.step), 'fg-face'), info);
+  return row;
 }
 
 // ---------- the Rank page ----------
@@ -106,7 +118,16 @@ export function screen() {
     t.append(el('h3', '', name), row);
     return t;
   }));
-  page.querySelector('.scroll').replaceChildren(you, counts(), ladder, runs);
+  // the best rank of every season gone by, newest first
+  const past = el('div', 'gl-past');
+  past.append(...[...d.rank.past || []].reverse().map(([n, i]) => {
+    const t = el('div'), name = el('small', '', themeOf(n).name);
+    t.style.setProperty('--gl-c', themeOf(n).c);
+    t.append(svg(badge(i), 'face'), name, el('small', '', String(Math.floor(n / 6))));
+    t.title = `${themeOf(n).name} ${Math.floor(n / 6)}: ${RANKS[i].name}`;
+    return t;
+  }));
+  page.querySelector('.scroll').replaceChildren(you, people(d.duel), ...past.children.length ? [past] : [], counts(), ladder, runs);
 }
 
 // ---------- the panel on the results ----------
@@ -130,7 +151,7 @@ export function panel(box) {
     li.className = 'best';
     return li;
   }));
-  box.replaceChildren(head, list);
+  box.replaceChildren(head, ...report.vs ? [people(report.vs, report.vs.n)] : [], list);
   show = { box, face, label, fill, t: report.seen || calm ? WAIT + COUNT : 0, shown: -1, heard: 0, up: report.seen };
   report.seen = true;
   count(0);
@@ -178,7 +199,7 @@ const players = () => [...G.players.values()].filter(p => !p.dummy);
 function started() {
   report = show = null; none = '';
   // the easiest the bots were counts
-  m = { done: G.mode == 'practice', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
+  m = { done: G.mode == 'practice' || G.mode == 'den', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
   ranks.down(data());
 }
 const survived = () => m.wins > 0 && m.wins * 2 >= m.rounds;
@@ -188,6 +209,8 @@ function over() {
   if (m.done || !res || G.phase != 'results' || !res.ranks.some(r => r.id == G.me)) return;
   const mode = G.mode, D = G.rules.duel;
   const t = G.rules.take.t, off = why => { m.done = true; none = why; };
+  if (G.cup?.on) { ranks.today(data()); G.save.write(); return off('Tournaments are not ranked'); }
+  if (G.variant) { ranks.today(data()); G.save.write(); return off((G.variants.name || 'This mode') + ' is not ranked'); }
   if (mode == 'zombie') { ranks.today(data()); G.save.write(); return off('Zombies is not ranked'); }
   // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
   if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
@@ -198,7 +221,7 @@ function over() {
   pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? survived() : res.won, draw: mode == 'duel' && res.winner == null, late: G.time - t > LEAVE, short: G.goal < 150 });
 }
 // leaving now is a last place or a lost 1v1. The first minute is free, and Horror has nothing to lose
-export const costly = () => !m.done && ['match', 'duel'].includes(G.mode) && G.phase == 'play' && !G.net?.waiting && G.rules.take.t > LEAVE;
+export const costly = () => !m.done && !G.watch?.viewer && !G.cup?.on && ['match', 'duel'].includes(G.mode) && G.phase == 'play' && !G.net?.waiting && G.rules.take.t > LEAVE;
 // I pressed Leave. A line that broke or a host that left never comes here
 export function quit() {
   if (!costly()) return;
@@ -223,7 +246,7 @@ function round({ n, win }) {
   if (G.mode != 'horror' || !s || s.phase != 'end' || s.n != n || m.round == n || win == 'left' || !s.ids.includes(G.me)) return;
   m.round = n;
   m.rounds++;
-  if (s.monster == G.me ? win == 'monster' : G.horror.role(G.me) == 'runner' && win != 'monster') m.wins++;
+  if (s.monster == G.me ? win == 'monster' : s.out?.[G.me] != null || G.horror.role(G.me) == 'runner' && win != 'monster') m.wins++;
 }
 
 export function init(g, menu) {

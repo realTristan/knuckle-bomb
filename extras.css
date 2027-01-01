@@ -1,0 +1,24 @@
+/* The Extras tab of the locker, and the drawn pictures of what is in it. Names start with ex- */
+.ex-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 20px;flex:none}
+.ex-parts[hidden]{display:none}
+.ex-parts .ex-part{font:400 13px/1 var(--big);min-height:38px;padding:4px 2px;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+.ex-parts .ex-part[aria-pressed=true]{background:#fff;color:var(--ink)}
+.ex-art{display:block;aspect-ratio:232/190}
+.ex-art svg{display:block;width:100%;height:100%;overflow:visible}
+.card .ex-art{width:min(100%,150px)}
+.card.locked .ex-art{filter:brightness(.42) saturate(.55)}
+.rw .ex-art{width:100%}
+.unlocked .ex-art,.road .show .ex-art{width:min(100%,348px);margin:0 auto}
+.ex-card:hover .ex-art svg,.ex-card[aria-pressed=true] .ex-art svg{animation:ex-bob .9s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes ex-bob{0%,100%{transform:none}25%{transform:rotate(-7deg) scale(1.04,.96)}50%{transform:translateY(-4px) scale(.97,1.04)}75%{transform:rotate(7deg) scale(1.04,.96)}}
+.ex-four{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%}
+.ex-four i{position:relative;display:grid;place-items:center;min-width:0;background:#1d1236;border-radius:14px;padding:2px}
+.ex-four .pic{width:100%}
+.ex-four i.no .pic{filter:brightness(.42) saturate(.55)}
+.ex-four i.no>.ico{position:absolute;right:4px;bottom:4px;width:16px;height:16px;color:#fff}
+.ex-kit .ex-art svg{animation:none}
+@media(max-width:1180px),(max-height:680px){.ex-parts{gap:6px;padding:0 14px}.ex-parts .ex-part{font-size:11px;min-height:32px}}
+/* six tabs now: they have to fit a narrow phone in a row and a low one in a column */
+@media(max-width:420px){.tabs .tab{font-size:10px;padding:0 3px}}
+@media(max-height:400px) and (orientation:landscape){.withbar .tabs{gap:4px}.withbar .tabs .tab{min-height:33px}.ex-parts .ex-part{min-height:28px}.locker .ex-parts{gap:4px}}
+@media(prefers-reduced-motion:reduce){.ex-card .ex-art svg{animation:none!important}}

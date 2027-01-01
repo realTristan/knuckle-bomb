@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { V, arr, clamp, pick, WEAPONS, GUNS, PAL } from './core.js';
+import { toughOf } from './upgrades.js';
 import { toon, inkMat } from './toon.js';
 import * as duel from './duel.js';
+import * as fights from './fights.js';
 import { MORE, specials } from './guns/index.js';
 import * as road from './road.js';
 
@@ -28,11 +30,11 @@ export const KING_HP = 500;
 const MAX_DMG = {
   minigun: 60, rpg: 150, shotgun: 200, sniper: 250, glove: 150, boomerang: 120, jam: 150, bees: 50, flame: 50,
   freeze: 90, toaster: 120, bubble: 90, plunger: 100, boombox: 120, disco: 120, piano: 500, blackhole: 250, nuke: 999,
-  fall: 999, lava: 60, shark: 30, magma: 30, void: 30, croc: 30, spike: 30, boulder: 50, icicle: 30, meteor: 200, fling: 120, slam: 120,
+  fall: 999, lava: 60, shark: 30, magma: 30, void: 30, croc: 30, spike: 30, boulder: 50, icicle: 30, meteor: 200, fling: 120, slam: 120, train: 60, rails: 30, tunnel: 30,
 };
 const DMG_DEFAULT = 200;
 // longest time each status may last
-const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6 };
+const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6, lift: 3.5 };
 const STUNS = { ice: 1, bubble: 1, dance: 1 };
 const STREAKS = Object.keys(WEAPONS).filter(k => WEAPONS[k].power);
 for (const k in MORE) MAX_DMG[k] = Math.max(MORE[k].most, MORE[k].total || 0);
@@ -44,6 +46,7 @@ const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
 const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
 const P = id => G.players.get(id);
 const inMatch = () => G.mode == 'match';
+const normal = () => inMatch() && G.variants.normal;
 const inDuel = () => G.mode == 'duel';
 const inHorror = () => G.mode == 'horror'; // js/horror.js says who gets hurt and who is put where
 const inZombie = () => G.mode == 'zombie'; // js/zombies.js: down instead of splatted, everybody on one side
@@ -154,7 +157,7 @@ function freshPlayer(p) {
   Object.assign(p, {
     score: 0, splats: 0, deaths: 0, streak: 0, multi: 0, multiT: -99, meter: 0, crown: false, golden: false,
     nemesis: null, lastHit: null, lastHitT: -99, hurtT: -99, power: null, king: false, st: {}, stEnd: {},
-    harm: {}, smash: 0, hp: 100, maxHp: 100, scale: 1, safe: 0, respawnAt: 0, stun: 0,
+    harm: {}, grudge: {}, smash: 0, hp: 100, maxHp: 100, scale: 1, safe: 0, respawnAt: 0, stun: 0,
   });
 }
 
@@ -163,9 +166,10 @@ function freshPlayer(p) {
 const dirV = V();
 function hit(target, dmg, o = {}) {
   const t = typeof target == 'string' ? P(target) : target;
-  if (!t || !t.alive || !playing() || !duel.live()) return;
+  if (!t || !t.alive || !playing() || !duel.live() || G.mode == 'den') return;   // nobody gets hurt in a hideout
   if (inHorror()) return G.horror.hit(t, dmg, o);
   if (t.zombie) return G.zombies.hit(t, dmg, o);
+  if (t.extra) return t.hit(dmg, o);
   const by = o.by && typeof o.by == 'object' ? o.by.id : o.by ?? null;
   if (inZombie()) {
     if (o.w == 'fall') { if (G.mine(t)) G.zombies.putBack(t); return; }
@@ -204,11 +208,12 @@ function onHit(d, from) {
   // other clients may only speak for players they own
   if (from !== G.me && (!by || by.owner !== from)) return;
   if (G.time < t.safe && by !== t) return;
-  const raw = Number(d.dmg);
+  let raw = Number(d.dmg);
   if (!isFinite(raw) || raw < 0) return;
+  if (G.variant && !G.variants.allow(t, by, d)) return;
   // a vehicle takes most of it. The open buggy protects least
-  const ride = G.vehicles?.of?.(t.id), full = Math.min(raw, Object.hasOwn(MAX_DMG, d.w) ? MAX_DMG[d.w] : DMG_DEFAULT) * (ride ? G.vehicles.armor(t.id) : 1);
-  const [dmg, soak] = G.powers?.defend(t, by, full) || [full];
+  const ride = G.vehicles?.of?.(t.id), full = Math.min(Math.max(0, num(d.dmg)), Object.hasOwn(MAX_DMG, d.w) ? MAX_DMG[d.w] : DMG_DEFAULT) * (ride ? G.vehicles.armor(t.id) : 1);
+  const [dmg, soak] = G.powers?.defend(t, by, full * (by !== t ? toughOf(t) : 1)) || [full * (by !== t ? toughOf(t) : 1)];
   const other = by && by !== t;
   if (other) { t.lastHit = by.id; t.lastHitT = G.time; }
   const force = ride ? 0 : applyKnock(t, d);
@@ -235,7 +240,7 @@ function onHurt(d, from) {
 
 // ---------- places that bite: deep water, lava, open space ----------
 // hp it costs, and how hard it throws you back up. Worked out by whoever owns the player, everybody sees the 'hurt' it sends
-const BITE = { shark: [14, 17], magma: [15, 14], void: [18, 17], croc: [14, 17], spike: [16, 13], boulder: [28, 15], icicle: [24, 5, 1.5] };  // harm, up, and how far to the side
+const BITE = { shark: [14, 17], magma: [15, 14], void: [18, 17], croc: [14, 17], spike: [16, 13], boulder: [28, 15], icicle: [24, 5, 1.5], train: [55, 16], rails: [14, 18] };  // harm, up, and how far to the side
 function tickHazard(p, dt) {
   p.biteT = (p.biteT || 0) - dt;
   const k = p.biteT <= 0 && !G.vehicles?.of?.(p.id) && G.world?.hazard?.(p.p.x, p.p.y, p.p.z, G.time);
@@ -263,10 +268,11 @@ function setStatus(t, k, time, by) {
 // k = ice | bubble | dance | shrink | burn, time in seconds. Called by the owner of the target
 function status(target, k, time, by) {
   const t = typeof target == 'string' ? P(target) : target;
-  if (!t || !t.alive || !playing() || !duel.live() || inHorror()) return;
+  if (!t || t.extra || !t.alive || !playing() || !duel.live() || inHorror()) return;
   const src = by && typeof by == 'object' ? by : P(by);
   if (t.zombie) return G.zombies.status(t, k, clamp(num(time, 2), 0, STATUS[k] || 0), src);
   if (!G.mine(t) || inZombie() && src && src !== t) return;
+  if (src && src !== t && !G.variants.foe(t, src)) return;
   if (G.time < t.safe && src !== t || G.vehicles?.of?.(t.id)) return;
   if (src && src !== t) { t.lastHit = src.id; t.lastHitT = G.time; }
   setStatus(t, k, time, src);
@@ -280,6 +286,8 @@ function onStatus(d, from) {
   if (d.k == 'burn') { p.burnBy = d.by; p.burnT = .5; }
 }
 function tickStatus(p, dt) {
+  // rain puts a fire out sooner
+  if (p.st.burn && G.weather?.now == 'rain') p.st.burn -= dt;
   for (const k in p.st) {
     if (G.time < p.st[k]) continue;
     delete p.st[k];
@@ -293,7 +301,7 @@ function tickStatus(p, dt) {
 // giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
 function tickScale(p, dt) {
   const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
-  const want = p.king ? 2.2 : small ? .5 : 1;
+  const want = p.giantT > G.time ? 4.2 : p.king ? 2.2 : small ? .5 : 1;
   if (p.scale == want) return;
   p.scale += (want - p.scale) * Math.min(1, dt * 7);
   if (Math.abs(p.scale - want) < .01) p.scale = want;
@@ -312,17 +320,26 @@ function onDie(d, from) {
   p.hp = 0;
   p.deaths++;
   p.streak = p.multi = 0;
-  p.respawnAt = G.time + RESPAWN;
+  p.respawnAt = G.time + G.variants.delay;
   p.st = {};
   p.firing = false;
   p.lastHit = null;
   if (p.golden) dropGold(d.p);
   R.feed.unshift({ by: k?.id ?? null, id: p.id, w: d.w, head: !!d.head, t: G.time });
   if (R.feed.length > 6) R.feed.length = 6;
-  if (!p.dummy) for (const id in p.harm) if (id !== k?.id && id !== p.id && p.harm[id] >= HELPED) addScore(id, PAY.assist, 'assist');
+  if (!p.dummy && G.variants.normal) for (const id in p.harm) if (id !== k?.id && id !== p.id && p.harm[id] >= HELPED) addScore(id, PAY.assist, 'assist');
   p.harm = {};
   if (!k) return;
   if (inHorror()) { k.splats++; if (k.id == G.me) R.mySplats++; return; }
+  // three in a row without an answer and the splatter is marked. Getting even pays double
+  let even = false;
+  if (inMatch() && (!G.variant || G.variant.plain) && !p.dummy && !k.dummy) {
+    even = (k.grudge?.[p.id] | 0) >= fights.OWED;
+    if (k.grudge) delete k.grudge[p.id];
+    const owed = (p.grudge ||= {})[k.id] = (p.grudge[k.id] | 0) + 1;
+    if (owed == fights.OWED && p.id == G.me) { G.ui?.toast?.('Get even with ' + k.name, PAL.pink); G.audio?.play?.('siren', { own: 1 }); }
+  }
+  if (G.variant && !G.variant.plain) { k.streak++; if (!p.dummy) k.splats++; if (k.id == G.me) { R.mySplats++; say('Splat!', over(d.p, 3.2), 38, PAL.yel, 1); } addMeter(k, 20); return; }
   const revenge = k.nemesis == p.id;
   if (revenge) k.nemesis = null;
   p.nemesis = k.id;
@@ -334,10 +351,13 @@ function onDie(d, from) {
   addMeter(k, 20);
   // two at once, and every third without falling
   const bounty = crowned && inMatch(), more = (k.multi > 1 ? PAY.double : 0) + (k.streak % 3 ? 0 : PAY.streak);
-  if (k.id == G.me) cheer(p, k, d, revenge, bounty, more);
-  if (G.isHost && inMatch()) addScore(k.id, 5 + (d.head ? 2 : 0) + (bounty ? 10 : 0) + more, 'splat', d.p);
+  if (k.id == G.me) cheer(p, k, d, revenge, bounty, more, even);
+  const worth = 5 + (d.head ? 2 : 0) + (bounty ? 10 : 0) + more;
+  if (G.isHost && inMatch()) addScore(k.id, worth, 'splat', d.p);
+  // said apart, so no single score is more than a splat can be
+  if (G.isHost && even) addScore(k.id, worth, 'revenge', d.p);
 }
-function cheer(p, k, d, revenge, bounty, more) {
+function cheer(p, k, d, revenge, bounty, more, even) {
   const plus = n => (inMatch() ? ' +' + n : '');
   // the words keep their size on screen, so far away they need more room between them
   const gap = Math.max(.75, G.cam.position.distanceTo(over(d.p, 3)) * .085);
@@ -349,7 +369,11 @@ function cheer(p, k, d, revenge, bounty, more) {
   if (d.head) line('Bonk' + plus(2), 26, PAL.cream);
   if (more && inMatch()) line('Streak' + plus(more), 26, PAL.cyan);
   if (bounty) line('Crown' + plus(10), 30, PAL.orange, 1);
-  if (revenge) line('Revenge', 28, PAL.pink, 1);
+  if (even) {
+    line('Got even' + plus(5 + (d.head ? 2 : 0) + (bounty ? 10 : 0) + more), 40, PAL.pink, 1);
+    G.audio?.play?.('crown', { own: 1 });
+    G.fx?.confetti?.(over(d.p, 2), 30);
+  } else if (revenge) line('Revenge', 28, PAL.pink, 1);
 }
 
 // host only. Sends the new total too, so nobody can drift
@@ -427,7 +451,7 @@ function crownCheck() {
     if (p.crown) now = p;
   }
   // a tie never moves the crown
-  const next = !top || !inMatch() ? null : now && now.score == top ? now : ranks()[0];
+  const next = !top || !normal() ? null : now && now.score == top ? now : ranks()[0];
   if (next === now) return;
   for (const p of G.players.values()) p.crown = p === next;
   if (next && next.id == G.me) {
@@ -470,7 +494,7 @@ function spawnPoint(p) {
   let best = null, top = -1e9;
   const test = (x, y, z, cost) => {
     if (!isFinite(y) || !free(x, y, z)) return;
-    if (lava && y < 1.5 || W.hazard?.(x, y, z)) cost += 1000;
+    if (lava && y < 1.5 || W.hazard?.(x, y, z) || W.hazard?.(x, y, z, G.time)) cost += 1000;
     let near = 60;
     for (const q of G.players.values()) {
       if (q === p || !q.alive || q.dummy) continue;
@@ -511,8 +535,10 @@ function respawn(p) {
   if (inDuel()) return duel.settle(p);
   if (inHorror()) return G.horror.settle(p);
   if (inZombie()) return G.zombies.settle(p);
-  const s = p.dummy && p.home ? p.home : spawnPoint(p);
-  G.send('spawn', { id: p.id, p: arr(s), yaw: +facing(s).toFixed(3) });
+  const h = G.variant && !p.dummy ? G.variants.home(p) : undefined;
+  if (h === false) { p.respawnAt = G.time + .25; return; }
+  const s = h?.p || (p.dummy && p.home ? p.home : spawnPoint(p));
+  G.send('spawn', { id: p.id, p: arr(s), yaw: +(h?.yaw || facing(s)).toFixed(3) });
 }
 function onSpawn(d, from) {
   const p = P(d.id);
@@ -695,6 +721,11 @@ function draw(t) {
 // ---------- end, results, rematch ----------
 function checkEnd() {
   if (!G.isHost || G.phase != 'play') return;
+  if (G.variant && inMatch()) {
+    const o = G.variants.end();
+    if (o) G.send('over', { ...o, ranks: ranks().slice(0, 8).map(p => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })) });
+    return;
+  }
   let top = 0;
   for (const p of G.players.values()) top = Math.max(top, p.score);
   if (inHorror() ? !G.horror.done : inZombie() ? G.zombies.s.phase != 'over' : !inMatch() || top < G.goal && G.time < G.endsAt) return;
@@ -711,10 +742,13 @@ function onOver(d, from) {
     if (p) list.push({ id: p.id, name: p.name, bot: p.bot, look: { ...p.look }, score: num(r.score), splats: num(r.splats), deaths: num(r.deaths) });
   }
   const place = list.findIndex(r => r.id == G.me) + 1;
-  finish(list, inHorror() ? !!G.horrorWon?.() : place == 1 && list.length > 1 && !inZombie(), place > 0);
+  const v = G.variant ? { win: Array.isArray(d.win) ? d.win : [], team: num(d.team, -1), score: [...G.variants.score], name: G.variants.name } : null;
+  // whoever won stands on top
+  if (v) list.sort((a, b) => v.win.includes(b.id) - v.win.includes(a.id) || b.score - a.score);
+  finish(list, v ? v.win.includes(G.me) : inHorror() ? !!G.horrorWon?.() : place == 1 && list.length > 1 && !inZombie(), place > 0, v);
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
-function finish(list, won, mine) {
+function finish(list, won, mine, v = null) {
   if (G.phase != 'play') return;
   G.phase = 'results';
   for (const p of G.players.values()) p.firing = p.jet = false;
@@ -729,9 +763,9 @@ function finish(list, won, mine) {
     if (inMatch()) s.best = Math.max(s.best, num(list[place - 1].score));
     // leaving and coming back, or doing nothing, pays nothing extra
     if (R.take.t > PLAYED && got >= TRIED) {
-      const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? Math.round((PLACE[place - 1] || 0) * Math.min(1, G.goal / 150)) : 0;
+      const prize = v ? won ? 40 : 0 : inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? Math.round((PLACE[place - 1] || 0) * Math.min(1, G.goal / 150)) : 0;
       parts.push(['Finish', END]);
-      if (prize) parts.push([inDuel() ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);
+      if (prize) parts.push([inDuel() || v ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);
       const l = levelNow(), more = inZombie() || [...G.players.values()].some(p => p.bot && !p.dummy) ? Math.round((got + END + prize) * BONUS[l]) : 0;
       if (more) parts.push([l == 'hard' ? 'Hard' : 'Medium', more]);
       for (const [, n] of parts) road.earn(n);
@@ -739,7 +773,7 @@ function finish(list, won, mine) {
     G.save.write();
   }
   R.results = {
-    ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, take: { from, got, parts, total: s.bananas - from },
+    kind: v, ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, take: { from, got, parts, total: s.bananas - from },
     next: RESULTS,
   };
   R.mySplats = 0;
@@ -749,6 +783,7 @@ function finish(list, won, mine) {
 function tickResults() {
   // no new match under somebody who looks at what just opened. Online it cannot wait
   if (G.screen == 'unlocked' && !G.online) return;
+  if (G.replay?.busy()) return; // the play of the match comes first
   R.resT -= G.raw || G.dt || 0;
   if (R.results) R.results.next = Math.max(0, Math.ceil(R.resT));
   // let the winning splat play out first
@@ -761,8 +796,9 @@ function tickResults() {
 // G.start makes a clean match, online the net module passes it on. Only the host may skip the wait
 function rematch() {
   if (!inMatch() && !inDuel() && !inHorror() && !inZombie() || G.phase != 'results') return;
-  if (G.isHost) G.maps.go(G.mode);
-  else G.ui?.toast?.('Waiting for the host', PAL.cyan);
+  // the map that was voted for, and in a private room Again from a guest means ready (js/party.js)
+  if (G.isHost) G.maps.go(G.mode, G.party?.nextMap());
+  else if (!G.party?.again()) G.ui?.toast?.('Waiting for the host', PAL.cyan);
 }
 function spawnMine() {
   for (const p of G.players.values()) if (G.mine(p)) { p.alive = false; }
@@ -781,7 +817,7 @@ function snapshot() {
   return {
     time: G.time, endsAt: G.endsAt,
     golden: { state: g.state, id: g.id, p: arr(g.p), t: g.t }, nextCrate: R.nextCrate,
-    crates: [...R.crates.values()].map(c => ({ ...c })), players, duel: duel.snapshot(), horror: G.horror?.snapshot(), zombie: G.zombies?.snapshot(),
+    crates: [...R.crates.values()].map(c => ({ ...c })), players, duel: duel.snapshot(), variant: G.variants.snapshot(), horror: G.horror?.snapshot(), zombie: G.zombies?.snapshot(),
   };
 }
 function restore(s) {
@@ -806,6 +842,7 @@ function restore(s) {
   if (inDuel()) return duel.restore(s.duel);
   if (inHorror()) return G.horror.restore(s.horror);
   if (inZombie()) G.zombies.restore(s.zombie);
+  if (G.variant) G.variants.restore(s.variant);
   const g = s.golden || {};
   R.golden = freshGold();
   if (['ground', 'held'].includes(g.state) && isPos(g.p)) {
@@ -827,20 +864,23 @@ export function init(g) {
   G = g;
   R = G.rules = {
     hit, status, addScore, smashed, splat, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
+    marked: id => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED, duelAgain: duel.press,
     feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
     resT: 0, shown: false, mySplats: 0, take: { got: 0, t: 0 },
   };
   buildMeshes();
-  duel.init(G, { round: won => pay(won ? ROUND_WON : ROUND, 'round'), finish: (...a) => { finish(...a); G.local('over', { ranks: a[0] }); } });
+  // the end of a tournament, see js/cup.js
+  R.finish = (list, won, mine) => { finish(list, won, mine); G.local('over', { ranks: list }); };
+  duel.init(G, { round: won => pay(won ? ROUND_WON : ROUND, 'round'), finish: (...a) => { finish(...a); G.local('over', { ranks: a[0] }); }, rematch });
   G.on('hit', onHit);
-  G.on('hurt', onHurt);
+  G.on('hurt', (d, from) => { onHurt(d, from); if (G.variant) G.variants.call('onHurt', d); });
   // the sound of taking a hit, and a heartbeat when nearly out
   G.on('hurt', d => {
     if (d.id !== G.me || !d.dmg) return;
     G.audio?.play?.('hurt', { own: true });
     if (d.hp > 0 && d.hp < 30) G.audio?.play?.('low', { own: true });
   });
-  G.on('die', onDie);
+  G.on('die', (d, from) => { const p = P(d.id), was = p?.alive; onDie(d, from); if (G.variant && was && !p.alive) G.variants.call('onDie', d); });
   G.on('status', onStatus);
   G.on('spawn', onSpawn);
   G.on('score', onScore);
@@ -861,6 +901,7 @@ export function init(g) {
   });
   G.on('gone', d => {
     const p = P(d.id);
+    for (const q of G.players.values()) if (q.grudge) delete q.grudge[d.id];
     if (R.golden.state == 'held' && R.golden.id === d.id) dropGold(arr(p ? p.p : R.golden.p));
     if (p) { p.score = 0; p.crown = false; }
     crownCheck();
@@ -882,6 +923,7 @@ export function reset(g, mode) {
   G.chaos?.stop?.(); // or lava from the last round still picks the first spawn
   bank();
   freshMatch();
+  fights.hideMarks();
   duel.reset(mode);
   G.horror?.clear();
   G.zombies?.clear();
@@ -891,6 +933,7 @@ export function reset(g, mode) {
     freshPlayer(p);
   }
   R.live = true;
+  G.variants.begin();
   spawnMine();
 }
 
@@ -899,6 +942,7 @@ export function update(g, dt) {
   if (G.phase == 'play') { R.take.t += dt; bring(); }
   if (G.phase == 'results') {
     draw(performance.now() / 1000);
+    fights.hideMarks();
     return tickResults();
   }
   for (const p of G.players.values()) {
@@ -918,7 +962,7 @@ export function update(g, dt) {
       hit(p, 999, { w: 'fall' });
     }
   }
-  if (inMatch()) {
+  if (normal()) {
     crownCheck();
     tickGold(dt);
     tickCrates(dt);
@@ -928,4 +972,5 @@ export function update(g, dt) {
   if (inDuel()) duel.update(dt);
   while (R.feed.length && G.time - R.feed[R.feed.length - 1].t > 6) R.feed.pop();
   draw(G.time);
+  fights.drawMarks(G, P(G.me)?.grudge);
 }

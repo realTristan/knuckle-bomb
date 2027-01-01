@@ -1,10 +1,10 @@
-// The areas of Last Stop: number 0 is open from the start, the others lie round it behind walls and open at a wave.
-// Here is what they are and what opens and closes them. What they look like: stop.js.
-// Nobody calls openArea() or closeAll() from here. Outside of Zombies everything is open.
+// Areas of a Zombies map: number 0 is open from the start, the others lie round it behind walls and open at a wave.
+// makeAreas() opens and closes them, every map brings its own (m.areas after setup). Here are also those of Last Stop,
+// what they look like: stop.js. Nobody calls openArea() or closeAll() from here. Outside of Zombies everything is open.
 import { G, V } from '../core.js';
 import { HALF, TALL, STATIC, cellAt, spot } from '../world/build.js';
 
-const WALL = 3, DOOR = 5;                 // how high the walls are that stay, how wide a gate
+const DOOR = 5;                 // how wide a gate
 // the walls: between a and b, one cell thick. axis: the way it runs, at: where it stands, doors: where each gate starts
 export const BARS = [
   { a: 0, b: 1, axis: 'z', at: -45, from: -44, to: 44, doors: [-26, 13] },
@@ -33,70 +33,80 @@ export const AREAS = [
   { id: 4, name: 'Power plant', wave: 12, box: [44, -44, 60, 60],
     spawns: [[57, -42, 'hole'], [57.5, 15.5, 'gap'], [57, 40, 'hole'], [50, 57, 'hole']], crates: [[48, -26], [55, 2, 5], [48, 36]], power: [[58.5, -28], [55, 0], [47, 8], [57, 24]], players: [[48, -41], [48, 44]] },
 ];
-// x, z: the middle of a gate, w: how wide, yaw: looking in from the other side, to: the area on the other side.
-// A gate between two areas opens when both are open
-for (const w of BARS) for (const s of w.doors) for (const [me, to] of w.a ? [[w.a, w.b], [w.b, w.a]] : [[w.b, 0]]) {
-  const [x0, z0, x1, z1] = AREAS[me].box, x = w.axis == 'x' ? s + DOOR / 2 : w.at + .5, z = w.axis == 'x' ? w.at + .5 : s + DOOR / 2;
-  (AREAS[me].gates ||= []).push({ x, z, w: DOOR, yaw: w.axis == 'x' ? ((z0 + z1) / 2 > z ? Math.PI : 0) : ((x0 + x1) / 2 > x ? -Math.PI / 2 : Math.PI / 2), to });
-}
-AREAS[0].gates = [];
+// AREAS and BARS as above, wall: how high the walls are that stay
+export function makeAreas(AREAS, BARS, { wall: WALL = 3 } = {}) {
+  // x, z: the middle of a gate, w: how wide, yaw: looking in from the other side, to: the area on the other side.
+  // A gate between two areas opens when both are open
+  for (const w of BARS) for (const s of w.doors) for (const [me, to] of w.a ? [[w.a, w.b], [w.b, w.a]] : [[w.b, 0]]) {
+    const [x0, z0, x1, z1] = AREAS[me].box, x = w.axis == 'x' ? s + DOOR / 2 : w.at + .5, z = w.axis == 'x' ? w.at + .5 : s + DOOR / 2;
+    (AREAS[me].gates ||= []).push({ x, z, w: DOOR, yaw: w.axis == 'x' ? ((z0 + z1) / 2 > z ? Math.PI : 0) : ((x0 + x1) / 2 > x ? -Math.PI / 2 : Math.PI / 2), to });
+  }
+  AREAS[0].gates = [];
 
-let m = null;
-const open = AREAS.map(() => true);
-export const isOpen = i => !!open[i];
-// the number of the area at a place
-export function areaAt(x, z) {
-  for (let i = 1; i < AREAS.length; i++) { const b = AREAS[i].box; if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return i; }
-  return 0;
-}
-// the cells of a wall. A closed one goes up to the sky, unseen. Blocks are left alone
-function fill(w, shut) {
-  for (let u = w.from; u < w.to; u++) {
-    const door = w.doors.some(s => u >= s && u < s + DOOR), x = w.axis == 'x' ? u : w.at, z = w.axis == 'x' ? w.at : u;
-    for (let y = 0; y < TALL; y++) {
-      const i = cellAt(x + HALF, y, z + HALF), v = m.grid[i];
-      if (!v || v == STATIC) m.grid[i] = shut || !door && y < WALL ? STATIC : 0;
+  let m = null;
+  const open = AREAS.map(() => true);
+  const isOpen = i => !!open[i];
+  // the number of the area at a place
+  function areaAt(x, z) {
+    for (let i = 1; i < AREAS.length; i++) { const b = AREAS[i].box; if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return i; }
+    return 0;
+  }
+  // the cells of a wall. A closed one goes up to the sky, unseen. Blocks are left alone
+  function fill(w, shut) {
+    for (let u = w.from; u < w.to; u++) {
+      const door = w.doors.some(s => u >= s && u < s + DOOR), x = w.axis == 'x' ? u : w.at, z = w.axis == 'x' ? w.at : u;
+      for (let y = 0; y < TALL; y++) {
+        const i = cellAt(x + HALF, y, z + HALF), v = m.grid[i];
+        if (!v || v == STATIC) m.grid[i] = shut || !door && y < WALL ? STATIC : 0;
+      }
     }
   }
+  const closed = w => !open[w.a] || !open[w.b];
+  // walls, pictures and lists follow from what is open. The lists stay the same arrays, others hold on to them
+  function apply() {
+    if (!m) return;
+    for (const w of BARS) { fill(w, closed(w)); if (w.shut) w.shut.visible = closed(w); }
+    const all = k => AREAS.flatMap(a => (open[a.id] ? a[k] : [])), put = (l, n) => l.splice(0, l.length, ...n);
+    put(m.spawns, all('players').map(([x, z]) => spot(x, 0, z)));
+    put(m.gates, all('spawns').map(([x, z, k]) => { const p = spot(x, 0, z); return { p, yaw: p.yaw, k }; }));
+    put(m.crates, all('crates').map(([x, z, y = 0]) => V(x, y, z)));
+    put(m.spots.power, all('power').map(([x, z, y = 0]) => V(x, y, z)));
+    m.rev++;
+    if (G.world?.map === m) G.world.shadows?.();
+  }
+  const api = {
+    AREAS, BARS, isOpen, areaAt,
+    // A new map, with everything open. rev goes up with every change, for bots/nav.js and zombies/look.js
+    setup(map) {
+      m = map;
+      open.fill(true);
+      Object.assign(m, { areas: api, rev: 0, gates: [], shut: (x, z) => !open[areaAt(x, z)],
+        // run f with every gate open: the paths are found once for the whole map
+        whole(f) { for (const w of BARS) fill(w, false); try { return f(); } finally { for (const w of BARS) fill(w, closed(w)); } } });
+      m.spots.power = [];
+      apply();
+    },
+    // opens one area for good: its gates are gone, and bots, zombies, crates and power ups may use it
+    openArea(i) {
+      if (!AREAS[i] || open[i]) return;
+      open[i] = true;
+      apply();
+    },
+    // for a new game: only the middle is open
+    closeAll() {
+      if (open.every((o, i) => o == !i)) return;
+      open.fill(false);
+      open[0] = true;
+      apply();
+    },
+    openAll() {
+      if (open.every(o => o)) return;
+      open.fill(true);
+      apply();
+    },
+  };
+  return api;
 }
-const closed = w => !open[w.a] || !open[w.b];
-// walls, pictures and lists follow from what is open. The lists stay the same arrays, others hold on to them
-function apply() {
-  if (!m) return;
-  for (const w of BARS) { fill(w, closed(w)); if (w.shut) w.shut.visible = closed(w); }
-  const all = k => AREAS.flatMap(a => (open[a.id] ? a[k] : [])), put = (l, n) => l.splice(0, l.length, ...n);
-  put(m.spawns, all('players').map(([x, z]) => spot(x, 0, z)));
-  put(m.gates, all('spawns').map(([x, z, k]) => { const p = spot(x, 0, z); return { p, yaw: p.yaw, k }; }));
-  put(m.crates, all('crates').map(([x, z, y = 0]) => V(x, y, z)));
-  put(m.spots.power, all('power').map(([x, z, y = 0]) => V(x, y, z)));
-  m.rev++;
-  if (G.world?.map === m) G.world.shadows?.();
-}
-// A new map, with everything open. rev goes up with every change, for bots/nav.js and zombies/look.js
-export function setup(map) {
-  m = map;
-  open.fill(true);
-  Object.assign(m, { rev: 0, gates: [], shut: (x, z) => !open[areaAt(x, z)],
-    // run f with every gate open: the paths are found once for the whole map
-    whole(f) { for (const w of BARS) fill(w, false); try { return f(); } finally { for (const w of BARS) fill(w, closed(w)); } } });
-  m.spots.power = [];
-  apply();
-}
-// opens one area for good: its gates are gone, and bots, zombies, crates and power ups may use it
-export function openArea(i) {
-  if (!AREAS[i] || open[i]) return;
-  open[i] = true;
-  apply();
-}
-// for a new game: only the middle is open
-export function closeAll() {
-  if (open.every((o, i) => o == !i)) return;
-  open.fill(false);
-  open[0] = true;
-  apply();
-}
-export function openAll() {
-  if (open.every(o => o)) return;
-  open.fill(true);
-  apply();
-}
+
+// those of Last Stop
+export const { setup, openArea, closeAll, openAll, isOpen, areaAt } = makeAreas(AREAS, BARS);

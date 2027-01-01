@@ -1,0 +1,270 @@
+// Sky islands: rocks hanging over a sea of cloud, tied together with rope bridges. Shoot the knot that holds a bridge
+// and it swings down, hangs there to be climbed and is hoisted back when the knot has grown again.
+import * as THREE from 'three';
+import { G, V } from '../core.js';
+import { TIME } from '../toon.js';
+import { Plan, Batch, pad, newMap, fix, spot, hash, mats, blockAt, cellAt, HALF, STATIC, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { arena } from '../world/duel.js';
+
+const SKY = ['#1f86e0', '#cdeeff', '#fff2d2', 3.1], HEMI = ['#eefaff', '#8fa6d8', 1.45];
+const GRASS = ['#6fc95a', '#7fd668', '#62b94f'], DIRT = ['#b0744a', '#9d6440', '#bb8054'], ROPE = '#d9a866', WOOD = ['#a8623a', '#c98a52'];
+const HIGH = 7, OUT = 22;            // the height of the bridges, and how far from the middle their hinges are
+
+// a floating rock: two layers of blocks on a heart that never breaks, and stone hanging below it
+function island(s, m, b, cx, cz, R, h) {
+  const core = Math.max(1.6, R - 3.5), n = Math.ceil(R);
+  for (let i = -n; i < n; i++) for (let k = -n; k < n; k++) {
+    const d = Math.hypot(i + .5, k + .5), x = cx + i, z = cz + k, q = (i * 5 + k * 3 + 99) % 3;
+    if (d <= R) s.set(x, h - 1, z, GRASS[q]);
+    if (d <= R - 1) s.set(x, h - 2, z, DIRT[q]);
+    if (d <= core) fix(m, x, h - 3, z, 1, 1, 1);
+  }
+  b.cyl('#8f7fb0', core + .5, core + .2, 1, cx, h - 2.52, cz, .07, 11);
+  let r = core + .2, y = h - 3;
+  for (let i = 0; i < 4; i++) {
+    const next = r * (.74 - hash(i, cx * 31 + cz + 99) * .1), tall = .7 + R * .16;
+    b.cyl(i % 2 ? '#7a6a9e' : '#8f7fb0', r, next, tall, cx, y - tall / 2, cz, .08, 9);
+    r = next; y -= tall;
+  }
+  b.cyl('#6a5a8c', r, .05, R * .3 + .5, cx, y - R * .15 - .25, cz, .07, 7);
+  // tufts and roots over the edge
+  for (let i = 0; i < R * 1.5; i++) {
+    const a = i * 2.4 + cx, e = core + .6;
+    b.beam('#5a9a4a', .09, [cx + Math.cos(a) * e, h - 2.1, cz + Math.sin(a) * e], [cx + Math.cos(a) * (e + .3), h - 3.4 - hash(i, 7) * 1.8, cz + Math.sin(a) * (e + .3)], .02, 5);
+  }
+}
+function tree(s, x, y, z, c) {
+  s.fill(x, y, z, 1, 3, 1, '#8d5a3a');
+  s.fill(x - 1, y + 3, z - 1, 3, 2, 3, (i, j, k) => j && (i + k) % 2 == 0 && (i != 1 || k != 1) ? null : c[(i + j + k) % 2]);
+  s.set(x, y + 5, z, c[0]);
+}
+
+// ---------- the four bridges. (ax, az): which way from the middle ----------
+function bridge(m, P, b, n, ax, az) {
+  const deckY = HIGH - 1;
+  // cell r metres out from the middle, q across
+  const at = (r, q) => [ax ? (ax > 0 ? r : -r - 1) : q, az ? (az > 0 ? r : -r - 1) : q];
+  const taken = (x, y, z) => { const k = x + ',' + y + ',' + z; return P.some(s => s.cells.has(k)); };
+  const free = new Set();
+  const key = (r, q, y) => { const [x, z] = at(r, q); return taken(x, y, z) ? -1 : cellAt(x + HALF, y, z + HALF); };
+  // lay the cells of the deck as it hangs at angle a. Only cells of my own are ever taken away again
+  const lay = a => {
+    for (const i of free) m.grid[i] = 0;
+    free.clear();
+    const c = Math.cos(a), s = Math.sin(a);
+    for (let u = 0; u < 12; u++) for (let q = -1; q < 2; q++) {
+      const r = Math.floor(OUT - Math.max(.5, (u + .5) * c)), y = Math.floor(HIGH - .5 - (u + .5) * s);
+      if (y < 0 || r < 0) continue;
+      const i = key(r, q, y);
+      if (i >= 0 && !m.grid[i]) { m.grid[i] = STATIC; free.add(i); }
+    }
+  };
+  lay(0);
+
+  // the knot that holds it, on two posts by the free end
+  const knot = new Plan('knot' + n), ids = [];
+  for (const q of [-3, 2]) {
+    const [x, z] = at(9, q);
+    fix(m, x, HIGH, z, 1, 1, 1);
+    b.cyl('#8d5a3a', .42, .52, 1, x + .5, HIGH + .5, z + .5, .06, 9); b.cyl(YEL, .55, .55, .14, x + .5, HIGH + .94, z + .5, .04, 12);
+    knot.set(x, HIGH + 1, z, '#ff5a3c');
+    ids.push([x + .5, HIGH + 1.5, z + .5]);
+  }
+  // and the posts it turns on
+  const dir = [-ax, -az], hx = ax ? ax * OUT : .5, hz = az ? az * OUT : .5, side = [az ? 1 : 0, ax ? 1 : 0];
+  for (const e of [-1.75, 1.75]) {
+    const x = hx + side[0] * e + ax * .6, z = hz + side[1] * e + az * .6;
+    b.cyl('#8d5a3a', .24, .3, 1.5, x, HIGH + .75, z, .05, 8); b.ball(YEL, .24, x, HIGH + 1.6, z, .04, 1, 8);
+    m.posts.push({ x, z, r: .28, y: HIGH, h: HIGH + 1.6 });
+  }
+
+  const deck = new Batch(), len = 11.2;
+  for (let u = 0; u < 12; u++) deck.box(WOOD[u % 2], 3.1, .16, .82, 0, -.08, u * .92 + .46, .05, (hash(n, u) - .5) * .07);
+  for (const x of [-1.45, 1.45]) {
+    deck.rope(ROPE, .09, [x, -.2, 0], [x, -.2, len], 0, 1);
+    deck.rope(ROPE, .07, [x, 1.15, 0], [x, 1.15, len], .3, 8);
+    for (let i = 1; i < 5; i++) { const t = i / 5; deck.beam(ROPE, .045, [x, -.1, len * t], [x, 1.15 - Math.sin(t * Math.PI) * .3, len * t], 0, 5); }
+  }
+  const turn = new THREE.Group(), hang = deck.mesh(mats.decor);
+  turn.position.set(hx, HIGH, hz); turn.rotation.y = Math.atan2(dir[0], dir[1]); turn.add(hang); m.root.add(turn);
+  // the two ties, which are only there while the knot is
+  const tie = new Batch();
+  for (const e of [-1, 1]) {
+    const q = e < 0 ? -3 : 2, [x, z] = at(9, q), ex = hx + dir[0] * len + side[0] * e * 1.45, ez = hz + dir[1] * len + side[1] * e * 1.45;
+    tie.rope(ROPE, .11, [x + .5, HIGH + 1.5, z + .5], [ex, HIGH, ez], .15, 3);
+  }
+  const ties = tie.mesh(mats.decor); m.root.add(ties);
+
+  const end = V(hx + dir[0] * 8, HIGH, hz + dir[1] * 8);
+  let held = [], k = 0, since = 0, step = 0, was = 0;
+  return {
+    knot,
+    after() { held = ids.map(p => blockAt(m, ...p)).filter(i => i >= 0); },
+    tick(dt) {
+      const ok = held.every(i => m.on[i]);
+      // a new match starts with everything as it was
+      if (G.time < was - 1) k = ok ? 0 : 1;
+      was = G.time;
+      if (!ok && k == 0 && dt > 0) G.audio?.play?.('clank', { p: end, vol: 1, pitch: .6 });
+      const before = k;
+      k = ok ? Math.max(0, k - dt / 2.8) : Math.min(1, k + dt / 1.15);
+      if (k == 1 && before < 1) { since = 0; G.audio?.play?.('land', { p: end, vol: 1, pitch: .6 }); }
+      since += dt;
+      let a = 1.52 * (ok ? k * k * (3 - 2 * k) : k * k);
+      // it knocks against the rock and settles
+      if (!ok && k == 1) a -= Math.abs(Math.sin(since * 6)) * .22 * Math.exp(-since * 2);
+      const q = k == 1 ? 18 : Math.round(a * 11);
+      if (q != step) { step = q; lay(k == 1 ? 1.52 : q / 11); }
+      turn.position.set(hx + dir[0] * Math.sin(a) * .9, HIGH, hz + dir[1] * Math.sin(a) * .9);
+      hang.rotation.x = a + Math.sin(TIME.value * 1.4 + n * 2) * (k ? .012 : .004);
+      ties.visible = ok && k < .04;
+    },
+  };
+}
+
+// ---------- the windmill ----------
+function mill(P, m) {
+  const s = new Plan('mill'), X = -6, Z = -8;
+  for (let y = 0; y < 7; y++) for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) {
+    if (i % 4 && k % 4) continue;
+    if (k == 4 && i > 0 && i < 4 && y < 4 || k == 0 && i == 2 && y < 4) continue;
+    const win = y == 5 && (i == 2 || k == 2);
+    s.set(X + i, HIGH + y, Z + k, win ? '#7de3ff' : y == 0 || y == 6 ? '#c98a52' : (i + k + y) % 5 ? CREAM : '#f2e2c4', win ? { glass: 1 } : {});
+  }
+  for (let j = 0; j < 3; j++) s.fill(X + j, HIGH + 7 + j, Z + j, 5 - j * 2, 1, 5 - j * 2, (i, q, k) => (i + k + j) % 2 ? '#e8433f' : '#c4432f');
+  P.push(s);
+  const b = new Batch();
+  b.cyl(INK, .45, .45, .9, 0, 0, 0, .05, 12, [Math.PI / 2, 0, 0]); b.ball(YEL, .42, 0, 0, .5, .05, 1, 10);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, c = Math.cos(a), q = Math.sin(a), at = (u, v, z = .25) => [c * u - q * v, q * u + c * v, z];
+    b.beam('#8d5a3a', .14, [0, 0, .25], at(5.4, 0), .04);
+    for (let u = 1.4; u < 5.4; u += .8) b.box(Math.round(u / .8) % 2 ? CREAM : '#ff8a5c', .74, 1.2, .08, ...at(u + .2, .66, .25), .04, [0, 0, a]);
+  }
+  const sails = b.mesh(mats.decor), hub = new THREE.Group();
+  hub.position.set(X + 2.5, HIGH + 5.5, Z + 5.5); hub.add(sails); m.root.add(hub);
+  return { sails, hub };
+}
+
+// ---------- water that falls off the edge into the clouds ----------
+function falls(m, list) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: TIME },
+    vertexShader: 'varying vec2 U;varying float vH;void main(){U=uv;vH=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float uT;varying vec2 U;varying float vH;void main(){
+      float s=sin(U.x*17.+sin(U.x*5.)*2.),v=fract(vH*.22+uT*1.1+s*.4);
+      vec3 c=mix(vec3(.25,.72,.95),vec3(.95,1.,1.),step(.62,v)*.9+step(.46,abs(U.x-.5)));
+      gl_FragColor=vec4(c,.86*smoothstep(0.,.45,U.y));\n#include <colorspace_fragment>\n}`
+  });
+  (m.own ||= []).push(mat);
+  for (const [x, y, z, ry, wide] of list) {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(wide, y + 10, 1, 1), mat);
+    o.position.set(x, (y - 10) / 2, z); o.rotation.y = ry; m.root.add(o);
+  }
+}
+// the sea of cloud far below, and a few that stand about
+function clouds(m) {
+  const b = new Batch(), under = new THREE.MeshBasicMaterial({ color: '#dff1ff' });
+  (m.own ||= []).push(under);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(390, 40).rotateX(-Math.PI / 2), under);
+  floor.position.y = -13; m.root.add(floor);
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.4, q = 6 + Math.sqrt(i / 90) * 120, r = 6 + hash(3, i) * 8;
+    b.ball(i % 3 ? '#ffffff' : '#e9f4ff', r, Math.cos(a) * q, -12 - r * .15, Math.sin(a) * q, 0, .45, 10);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * 6.283 + .3, y = 2 + hash(8, i) * 30;
+    for (const [u, v, r] of [[0, 0, 11], [10, -2, 8], [-10, -3, 7]]) b.ball('#ffffff', r, Math.cos(a) * 160 - Math.sin(a) * u, y + v, Math.sin(a) * 160 + Math.cos(a) * u, 0, .65, 10);
+  }
+  const o = b.mesh(mats.decor); o.receiveShadow = false; m.root.add(o);
+}
+
+export function match() {
+  const m = newMap('sky', 44, 44, WAIT), P = [], b = new Batch();
+  Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, stars: 1, without: ['lava', 'ice'] });
+  m.hazard = (x, y) => y < .5 ? 'void' : '';
+  const isle = (name, list) => { const s = new Plan(name); for (const l of list) island(s, m, b, ...l); P.push(s); return s; };
+
+  isle('middle', [[0, 0, 11, HIGH]]);
+  for (const [n, x, z] of [['north', 0, -30], ['south', 0, 30], ['east', 30, 0], ['west', -30, 0]]) isle(n, [[x, z, 8, HIGH]]);
+  isle('ne', [[28, -28, 6, 6]]); isle('sw', [[-28, 28, 6, 6]]); isle('nw', [[-28, -28, 6, 9]]); isle('se', [[28, 28, 6, 9]]);
+  // stepping stones round the outside, and two perches high over the middle
+  isle('steps', [[15, -30, 2.5, HIGH], [-15, -30, 2.5, HIGH], [15, 30, 2.5, HIGH], [-15, 30, 2.5, HIGH], [30, -15, 2.5, HIGH], [-30, -15, 2.5, HIGH], [30, 15, 2.5, HIGH], [-30, 15, 2.5, HIGH]]);
+  isle('perches', [[15, 15, 3, 12], [-15, 15, 3, 12]]);
+
+  const wind = mill(P, m);
+  const barn = new Plan('barn');
+  barn.fill(2, HIGH, -8, 5, 3, 5, (i, j, k) => i % 4 && k % 4 ? null : k == 4 && i > 0 && i < 4 || i == 4 && k == 2 && j == 1 ? null : i % 2 && k % 4 == 0 || k % 2 && i % 4 == 0 ? '#c4432f' : '#e8574a');
+  barn.fill(2, HIGH + 3, -8, 5, 1, 5, (i, j, k) => (i + k) % 2 ? '#e8c55c' : '#d9ad45');
+  P.push(barn);
+  // fences, hay and walls to hide behind
+  const cover = new Plan('cover'), hay = (i, j, k) => (i + j + k) % 2 ? '#e8c55c' : '#d9ad45';
+  cover.fill(2, HIGH, 3, 3, 1, 1, ROPE); cover.fill(-5, HIGH, 3, 3, 1, 1, ROPE); cover.set(-4, HIGH + 1, 3, CREAM); cover.set(3, HIGH + 1, 3, CREAM);
+  for (const [x, z] of [[-2, -34], [1, 32], [32, -2], [-33, 1]]) cover.fill(x, HIGH, z, 2, 2, 2, hay);
+  for (const [x, y, z] of [[25, 6, -29], [-27, 6, 25], [-28, 9, -26], [23, 9, 26]]) cover.fill(x, y, z, 1, 2, 3, (i, j, k) => j ? '#b4a8c4' : '#988cab');
+  P.push(cover);
+  const trees = new Plan('trees'), G1 = ['#35c46a', '#2fa85a'], G2 = ['#ff8ac0', '#ff6fa8'];
+  tree(trees, -5, HIGH, -34, G1); tree(trees, 4, HIGH, 34, G2); tree(trees, 34, HIGH, -5, G2); tree(trees, -35, HIGH, 3, G1); tree(trees, 31, 6, -30, G1); tree(trees, -31, 6, 30, G2); tree(trees, -31, 9, -31, G2); tree(trees, 30, 9, 31, G1);
+  P.push(trees);
+  m.plans = P;
+
+  // the bridges know which cells the rocks have taken
+  const bridges = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ax, az], n) => bridge(m, P, b, n, ax, az));
+  for (const q of bridges) P.push(q.knot);
+
+  for (const [x, y, z, up] of [[7, HIGH, 6, 21], [-7, HIGH, 6, 21], [4.5, HIGH, -27, 18], [-4.5, HIGH, 27, 18], [27, HIGH, 4.5, 18], [-27, HIGH, -4.5, 18], [29.5, 6, -25.5, 20], [-29.5, 6, 25.5, 20], [-25.5, 9, -29.5, 15], [25.5, 9, 29.5, 15]]) pad(b, m, x, y, z, up);
+
+  // a pond on each side island that runs over the edge
+  for (const [x, z] of [[37, 0], [-37, 0], [0, -37], [0, 37]]) b.box('#4fd0ff', 2, .04, 2, x, HIGH + .02, z, 0);
+  falls(m, [[38.06, HIGH, 0, Math.PI / 2, 2], [-38.06, HIGH, 0, -Math.PI / 2, 2], [0, HIGH, -38.06, Math.PI, 2], [0, HIGH, 38.06, 0, 2], [34.1, 9, 28, Math.PI / 2, 1.6], [-34.1, 9, -28, -Math.PI / 2, 1.6]]);
+  clouds(m);
+  m.root.add(b.mesh(mats.decor, true));
+
+  // birds that go round
+  const birds = [0, 1, 2, 3, 4, 5].map(i => {
+    const q = new Batch(); q.ball(CREAM, .3, 0, 0, 0, .05, .8, 8); q.box(YEL, .14, .1, .3, 0, 0, .36, .02); for (const e of [-1, 1]) q.box(CREAM, .8, .07, .34, e * .6, .14, 0, .03, [0, 0, e * .3]);
+    const o = q.mesh(mats.decor); m.root.add(o); return { o, i };
+  });
+
+  m.after = () => {
+    for (const q of bridges) q.after();
+    m.signs.push({ hold: [blockAt(m, -3.5, HIGH + 5.5, -3.5), blockAt(m, -3.5, HIGH + 6.5, -3.5)].filter(i => i >= 0), on: true, want: true, obj: wind.hub, still: 1 });
+  };
+  m.tick = t => {
+    const dt = G.dt || 0;
+    for (const q of bridges) q.tick(dt);
+    wind.sails.rotation.z = -t * .7;
+    for (const { o, i } of birds) { const a = t * (.09 + i % 3 * .02) + i * 1.7, r = 24 + i * 5; o.position.set(Math.cos(a) * r, 24 + i % 3 * 3 + Math.sin(t + i) * .6, Math.sin(a) * r); o.rotation.y = -a; o.scale.y = 1 + Math.sin(t * 9 + i) * .5; }
+  };
+
+  m.labels.push({ t: 'UP HIGH', c: CYAN, x: 4.5, y: HIGH + 3.5, z: -2.96, w: 3.8 });
+  m.spawns = [[0, 7, 8], [0, 7, -7], [-3, 7, -33], [4, 7, -33], [-3, 7, 34], [4.5, 7, 31], [33, 7, -3.5], [33, 7, 4], [-33, 7, -4], [-33, 7, 5], [30, 6, -27], [-30, 6, 27], [-26, 9, -30], [26, 9, 30]].map(p => spot(...p));
+  m.crates = [[0, 7, 5], [-7, 7, 2], [7, 7, 2], [0, 7, -27], [0, 7, 27], [26.5, 7, 0], [-26.5, 7, 0], [27, 6, -27], [-28.4, 6, 27.5], [-27, 9, -28], [27, 9, 28]].map(p => V(...p));
+  m.spots = { banana: V(0, HIGH, 0),
+    power: [[15, 7, -30], [-15, 7, 30], [30, 7, 15], [-30, 7, -15], [15, 12, 15], [-15, 12, 15], [.5, 7, -35], [.5, 7, 35.5], [35, 7, .5], [-35, 7, .5], [-8, 7, -2], [28, 6, -31]].map(p => V(...p)) };
+  m.props = [
+    { k: 'barrel', x: 1, z: -3.5, y: HIGH }, { k: 'barrel', x: 29, z: -5.5, y: HIGH }, { k: 'barrel', x: -29, z: 5.5, y: HIGH },
+    { k: 'ball', x: -3, z: 7, y: HIGH }, { k: 'tire', x: 3, z: -29, y: HIGH }, { k: 'tire', x: -3, z: 28, y: HIGH },
+    { k: 'ball', x: -8.5, z: -1.5, y: HIGH }, { k: 'cone', x: 7.5, z: -1.8, y: HIGH }, { k: 'cone', x: -7.5, z: 2.8, y: HIGH },
+    { k: 'gas', x: 5, z: -32, y: HIGH }, { k: 'gas', x: -5, z: 32, y: HIGH },
+  ];
+  return m;
+}
+
+export const duel = () => arena({
+  kind: 'sky1v1', sky: SKY, hemi: HEMI, sea: null, land: [25, 30],
+  skin: { wall: ['#ff8a5c', '#5fa8ff'], shield: ['#ff8a1e', '#7c5cf0'], pane: ['#f5547f', '#2f6df6'], tower: [CREAM, '#b4a8c4'], low: ['#e8c55c', '#6fc95a'], glass: ['#ffe27a', '#8ff0ff'] },
+  mid: [PINK, '#e8c55c', '#d9ad45'], tiles: ['#7fd668', '#6fc95a', '#62b94f', INK, '#d9a866'],
+  ground(m, g) {
+    // one long rock with its point in the clouds
+    for (let i = 0; i < 4; i++) g.box(i % 2 ? '#7a6a9e' : i ? '#8f7fb0' : '#b0744a', 36 - i * 8, 2, 46 - i * 10, 0, -1.03 - i * 2, 0, .09);
+    clouds(m);
+  },
+  out(m, b, twice) {
+    twice(s => {
+      for (const [x, z, h, r] of [[-26, 10, 5, 4], [24, 20, 9, 3]]) {
+        b.cyl('#6fc95a', r, r, 1, s * x, h, s * z, .08, 11); b.cyl('#8f7fb0', r - .2, .1, r * 1.6, s * x, h - .5 - r * .8, s * z, .08, 9);
+        b.cyl('#8d5a3a', .25, .35, 2.4, s * x, h + 1.7, s * z, .05, 8); b.ball('#35c46a', 1.6, s * x, h + 3.6, s * z, .07, .9, 12);
+      }
+    });
+  },
+});

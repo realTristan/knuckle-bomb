@@ -613,6 +613,7 @@ export function match() {
     post(x, z, .18, 5.6);
     const bulb = bad ? new Batch() : bulbs, pool = bad ? new Batch() : pools;
     bulb.ball(LAMP, .24, ex, 5.66, ez, 0, .7, 9);
+    if (!bad) (m.glow ||= []).push([ex, 5.66, ez]);   // they glow in bad weather
     disc(pool, '#fff', 2.7, ex, ez, .09 + i * .002, 20); disc(pool, '#fff', 1.5, ex, ez, .101 + i * .002, 16);
     if (bad) { const o = bulb.mesh(glow); o.add(pool.mesh(shine)); m.root.add(odd(o, i * 5)); }
   });

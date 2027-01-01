@@ -7,6 +7,7 @@ import HORROR, { bar as horrorBar } from './horror/sound.js';
 import { fear } from './horror/fear.js';
 import ZOMBIE from './zombies/sound.js';
 import PROPS from './world/props.sound.js';
+import TRAINS from './maps/subway.sound.js';
 import { SOUNDS as ENDS, endOf } from './skins/ends.js';
 import { paint, shared, lasts, RATE } from './audio/paint.js';
 
@@ -669,7 +670,7 @@ const QUICK = { minigun: 2, flame: 2 };
 // All weapons: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
 // limits: lim, prio, loud, reach, each as in the tables above
 const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak, beat, ...PAINTED };
-const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR, ...ZOMBIE, ...PROPS };  // SHOTS: everything that goes through the channels for guns
+const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR, ...ZOMBIE, ...PROPS, ...TRAINS };  // SHOTS: everything that goes through the channels for guns
 for (const k in SHOTS) {
   const D = SHOTS[k], L = D.limits || {};
   S[k] = () => D.sound(TOOLS);
@@ -825,7 +826,48 @@ const audio = {
       const g = X.side.gain;                          // the others step back while I fire
       g.cancelScheduledValues(t); g.setTargetAtTime(SIDE * .6, t, .01); g.setTargetAtTime(SIDE, t + .12, .15);
     }
-    perform(recipe, o.own ? name + '*' : name, name, vol, pan, cutoff, clamp(o.pitch || 1, .25, 4) * turn, !gun ? X.sfx : o.own ? X.own : cutoff < 9000 ? X.far : X.rest, !!o.own || !gun);
+    perform(recipe, o.own ? name + '*' : name, name, vol, pan, cutoff, clamp(o.pitch || 1, .25, 4) * turn * (G.squeaky?.(o) ? 1.55 : 1), !gun ? X.sfx : o.own ? X.own : cutoff < 9000 ? X.far : X.rest, !!o.own || !gun);
+  },
+  // the weather (js/weather.js): one quiet loop that stays. k 'rain', 'sand', 'wind', 'night', '' ends it. v 0..1 how strong right now
+  bed(k = '', v = 1) {
+    if (!X) return;
+    const c = X.ctx, t = c.currentTime;
+    let b = X.bed;
+    if (b && b.k != k) {
+      b.g.gain.setTargetAtTime(0, t, .2);
+      for (const s of b.src) s.stop(t + 1.2);
+      const old = b; b.src[0].onended = () => { for (const n of old.nodes) n.disconnect(); };
+      X.bed = b = null;
+    }
+    if (!k || !ready()) return;
+    if (!b) {
+      const g = c.createGain(), nodes = [g], src = [];
+      g.gain.value = 0; g.connect(X.sfx);
+      const amp = (v, to) => { const a = c.createGain(); a.gain.value = v; a.connect(to); nodes.push(a); return a; };
+      const osc = (type, f, to) => { const s = c.createOscillator(); s.type = type; s.frequency.value = f; s.connect(to); s.start(t); src.push(s); nodes.push(s); };
+      // noise through a filter. sway: [times a second, Hz either way]
+      const air = (type, f, q, loud, sway) => {
+        const s = c.createBufferSource(), w = c.createBiquadFilter();
+        s.buffer = X.noise; s.loop = true; w.type = type; w.frequency.value = f; w.Q.value = q;
+        s.connect(w); w.connect(amp(loud, g)); s.start(t, Math.random()); src.push(s); nodes.push(s, w);
+        if (sway) osc('sine', sway[0], amp(sway[1], w.frequency));
+      };
+      if (k == 'rain') { air('bandpass', 3200, .4, .5); air('lowpass', 520, .5, .35); }
+      else if (k == 'sand') { air('bandpass', 850, 1.1, .6, [.23, 260]); air('highpass', 3800, .5, .12); }
+      else if (k == 'wind') air('bandpass', 340, 1.4, .28, [.11, 120]);
+      else {
+        // crickets: a high note chopped fast, in little bursts
+        const burst = amp(.5, g), chop = amp(.5, burst);
+        osc('sine', 4300, amp(.07, chop));
+        osc('square', 27, amp(.5, chop.gain));
+        osc('square', 1.6, amp(.5, burst.gain));
+        air('lowpass', 300, .5, .12);
+      }
+      X.bed = b = { k, g, src, nodes, at: -1 };
+    }
+    if (Math.abs(b.at - v) < .03) return;
+    b.at = v;
+    b.g.gain.setTargetAtTime(.22 * v, t, .3);
   },
   ui(name) {
     const recipe = UI[name];

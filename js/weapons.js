@@ -5,7 +5,7 @@ import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spa
 import{dye,dyeing,ammoOf,ammo,meshesOf}from'./skins/ammo.js';
 import{explode,hurt,hurtVehicle,shove,plainly,onBoom,onHit,onStatus,stepChill,goBombs,forget,forgetAll}from'./weapons/combat.js';
 import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
-import{clipOf,relOf,cdOf,aimOf as steady,shot as shotUp,clear as clearUps}from'./upgrades.js';
+import{clipOf,relOf,cdOf,aimOf as steady,shot as shotUp,clear as clearUps,drawn as quickDraw}from'./upgrades.js';
 import{MORE,AIM,LEAN}from'./guns/index.js';
 import{kit}from'./guns/kit.js';
 import{LOOKS,initView,updateView,view,ejectAt}from'./weapons/view.js';
@@ -64,8 +64,9 @@ function wallLook(w,dmg,mine){
 }
 // one bullet, gives back where it ended. far = [metres of full damage, share lost a metre after that]. Damage goes into bag (id -> {pl,dmg,head}) so pellets arrive as one hit
 const bag=new Map();
-function bullet(p,o,d,{dmg,head,pierce,mine,c,w:width=.7,max=90,far}){
-  const w=rayWorld(o,d,max),reach=w.t,seen=pierce?[]:null,at=t=>dmg*(far?clamp(1-(t-far[0])*far[1],.2,1):1);let end=reach;
+function bullet(p,o,d,{dmg,head,pierce,mine,c,w:width=.7,max=90,far,from}){
+  const gate=!from&&kit.through?.(o,d,max);       // a portal pipe in the way (guns/h.js)
+  const w=rayWorld(o,d,gate?gate.t:max),reach=MORE.trampo?.mirror(p,o,d,w.t,dmg,mine)??w.t,seen=pierce?[]:null,at=t=>dmg*(far?clamp(1-(t-far[0])*far[1],.2,1):1);let end=reach;
   for(let n=0;n<7;n++){
     const h=rayPlayers(o,d,reach,p.id,0,seen);if(!h)break;
     const pl=h.pl,hd=h.head,hurts=at(h.t)*(hd?head:1);e1.copy(o).addScaledVector(d,h.t);
@@ -77,9 +78,12 @@ function bullet(p,o,d,{dmg,head,pierce,mine,c,w:width=.7,max=90,far}){
   const c_=hitCar(o,d,end,p.id);
   if(c_){if(!pierce)end=c_.t;if(mine)hurtVehicle(c_.v,at(c_.t),p.id,p.w)}
   if(mine){const s=rayShots(o,d,end,p.id);if(s){if(!pierce)end=s.t;shootDown(s.s,p.id)}}
-  if(end>=reach&&w.kind!='none')wallLook(w,dmg,mine);
+  if(end>=w.t&&w.kind!='none')wallLook(w,dmg,mine);
   e1.copy(o).addScaledVector(d,end);
-  if(c){if(dyeing())G.fx?.bullet?.(muzzle(p,m1),e1,c,width,dmg,end<max-.1);else G.fx?.tracer?.(muzzle(p,m1),e1,c,width)}
+  const tip=()=>from?m1.copy(from):muzzle(p,m1);
+  if(c){if(dyeing())G.fx?.bullet?.(tip(),e1,c,width,dmg,end<max-.1);else G.fx?.tracer?.(tip(),e1,c,width)}
+  // into one mouth, on out of the other
+  if(gate&&w.kind=='none'&&end>=w.t)return bullet(p,gate.o,gate.d,{dmg,head,pierce,mine,c,w:width,max:max-gate.t,far,from:gate.o});
   return e1;
 }
 function spill(p,w,d,knock){
@@ -203,7 +207,7 @@ for(const k in MORE)GO[k]=MORE[k].fire;
 Object.assign(kit,{bullet,spill,scatter,toss,kickBack,aimOf,after,rounds,swing,state,hitLook,wallLook,tight:p=>tight(p),plain});
 
 // ---------- the trigger. Call it every frame while it is held
-const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready';
+const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time);
 function fire(p,d){
   const w=p?.w,D=DEFS[w];
   if(!D||!d||!may(p))return false;
@@ -217,7 +221,7 @@ function fire(p,d){
   if(w=='boombox'&&G.audio?.beat>.3&&G.time-k.fired<.5)return false;     // wait for the drum, one beat at most
   if(D.clip&&!endless()&&(p.ammo[w]??clipOf(p))<=0){reload(p);return false}
   // held back until it is let go, see loose
-  if(D.charge){if(!k.pull){k.pull=G.time;sound(w+'_charge',p.p,{own:p.id===G.me})}return false}
+  if(D.charge){if(!k.pull){k.pull=G.time;D.aimStart?.(p,k);sound(w+'_charge',p.p,{own:p.id===G.me})}return false}
   if(D.burst)k.left=D.burst[0];
   return shoot(p,d);
 }
@@ -225,7 +229,7 @@ function fire(p,d){
 function loose(p,k){
   const D=DEFS[p.w];if(!D?.charge){k.pull=0;return}
   const x=clamp((G.time-k.pull)/D.charge.full,.15,1);k.pull=0;
-  return may(p)&&shoot(p,aimOf(p,V()),+x.toFixed(2));
+  return may(p)&&shoot(p,aimOf(p,V()),D.aimX?D.aimX(p,k):+x.toFixed(2));
 }
 function shoot(p,d,x){
   const w=p.w,D=DEFS[w],k=state(p);
@@ -295,13 +299,15 @@ function remoteShot(d,from){
 function setW(p,w){
   if(!DEFS[w]||p.w===w)return;
   const k=state(p);if(!DEFS[p.w]?.power)k.prev=p.w;
-  p.w=k.last=w;k.cool=Math.max(k.cool,.16);k.back=k.left=k.pull=0;
+  p.w=k.last=w;k.cool=Math.max(k.cool,quickDraw(p)?.02:.16);k.back=k.left=k.pull=0;
   if(p.id===G.me){view.draw();sound('swap',p.p,{own:true})}
 }
 const weapons={
   defs:DEFS,list:live,fire,explode,reload,view,
+  // a shot seen again in the play of the match (js/replay.js): looks and noise, nobody is hurt
+  echo(p,d){if(!Object.hasOwn(GO,d.w)||!Array.isArray(d.o)||!Array.isArray(d.d))return;sound(d.w,p.p,{skin:skinOf(p.look,d.w)});bang(p,d.w,vec(d.o),vec(d.d).normalize(),d.s|0,false,d.x)},
   // everything in the air is gone and every clip is full, for a new duel round
-  clear(){clearShots();later.length=0;owners.clear();forgetAll();for(const p of G.players.values())if(G.mine(p))p.ammo={}},
+  clear(){clearShots();for(const k in MORE)MORE[k].clear?.();later.length=0;owners.clear();forgetAll();for(const p of G.players.values())if(G.mine(p))p.ammo={}},
   // my own weapon, by key
   select(w){const p=G.self();if(p&&DEFS[w]&&!(DEFS[w].power&&p.power!==w))setW(p,w)},
   // crate finds become the fourth weapon, power weapons wait on Q
@@ -373,9 +379,11 @@ export function init(){
     for(const s of live){if(s.by===d.from)s.by=d.to;if(s.skip===d.from)s.skip=d.to;if(s.target===d.from)s.target=d.to}
   });
   G.on('emote',d=>{if(d.id===G.me)view.emote(d.k)});
+  for(const k in MORE)MORE[k].init?.(G);          // packs with messages or hooks of their own
 }
 export function reset(){
   clearShots();clearUps();owners.clear();forgetAll();later.length=0;bag.clear();zoom=0;G.fx?.scope?.(0);
+  for(const k in MORE)MORE[k].clear?.();
   if(G.player)G.player.zoom=0;
   view.reset();updateView(0,{reload:-1,spin:0,firing:false,out:false,zoom:0});
 }
@@ -392,6 +400,7 @@ export function update(_,dt){
     // let go, or held for too long
     const c=DEFS[p.w]?.charge;
     if(k.pull&&(!c||k.want<=G.time||G.time-k.pull>c.full+(c.keep??.8)))loose(p,k);
+    if(k.pull&&p.id===G.me)DEFS[p.w]?.aimTrace?.(p,k,dt);
     if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
   }
   goBombs();
@@ -419,4 +428,5 @@ export function update(_,dt){
   stepChill(dt);
   updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull&&DEFS[me.w]?.charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
   stepShots(dt);
+  for(const k in MORE)MORE[k].tick?.(G,dt);
 }

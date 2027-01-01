@@ -1,0 +1,18 @@
+/* weapon mastery: the badge on a weapon, the strip over the skins and the line on the results */
+.ms-bdg{display:block;width:100%;height:auto}
+.card>.ms-mark{position:absolute;left:6px;top:6px;width:clamp(24px,24cqw,32px);pointer-events:none;animation:ms-pop .35s backwards}
+.ms-strip{grid-column:1/-1;display:flex;align-items:center;gap:12px;min-width:0;padding:8px 10px;border-radius:16px;background:var(--soft)}
+.ms-face{width:44px;flex:none;animation:ms-pop .35s backwards}
+.ms-mid{flex:1;min-width:0;display:grid;gap:6px}.ms-mid .bar{height:12px}.ms-mid .bar i{transition:transform .4s}
+.ms-mid b{font-size:13px;line-height:1;white-space:nowrap}
+.ms-strip .ms-gold{position:relative;flex:none;min-height:52px;height:52px;width:76px;padding:0 4px;background:#6b4a12}
+.ms-gold .pic{width:44px!important;margin-right:20px;height:auto;max-height:40px}.ms-gold .ico{position:absolute;right:2px;bottom:3px;width:18px;height:18px;color:#fff;filter:drop-shadow(0 2px 0 var(--ink))}
+.ms-gold.ms-shut .pic{filter:brightness(.5) saturate(.6)}
+.ms-gold[aria-pressed=true]{box-shadow:0 0 0 4px var(--yel)}
+.ms-news{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ms-news li{display:flex;align-items:center;gap:9px;padding:5px 10px;border-radius:14px;background:var(--soft);font:400 14px/1.15 var(--big);color:#fff;animation:ms-pop .45s .25s backwards}
+.ms-news .ms-bdg{width:32px;flex:none}.ms-news span{flex:1;min-width:0;text-align:left}
+.ms-news b{display:flex;align-items:center;gap:4px;color:var(--yel);white-space:nowrap}.ms-news b .ico{width:18px;height:18px}
+@keyframes ms-pop{from{transform:scale(.4) rotate(-14deg);opacity:0}}
+@media(max-height:520px){.ms-strip{padding:5px 8px;gap:8px}.ms-face{width:34px}.ms-strip .ms-gold{min-height:44px;height:44px;width:64px}.ms-gold .pic{width:52px}.ms-news{gap:4px}.ms-news li{padding:2px 8px;font-size:12px}.ms-news .ms-bdg{width:24px}}
+@media(prefers-reduced-motion:reduce){.card>.ms-mark,.ms-face,.ms-news li{animation:none}}

@@ -190,5 +190,5 @@ async function main(){
  for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
-if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze};
+if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze,far};
 else WORK?worker():main();

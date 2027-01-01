@@ -6,7 +6,11 @@ import d from'./guns/d.names.js';
 import e from'./guns/e.names.js';
 import f from'./guns/f.names.js';
 import g from'./guns/g.names.js';
+import h from'./guns/h.names.js';
+import j from'./guns/j.names.js';
+import packI from'./guns/i.names.js';
 import { ALL, ORDER, PATTERNS, drawn } from './skins/index.js';
+import { SEASON_FURS } from './season.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rr=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 export const arr=v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)],vec=a=>V(a[0],a[1],a[2]);
@@ -31,12 +35,14 @@ export const G={V,PAL,
  mine:p=>!!p&&p.owner===G.me,                 // do I simulate this player (me, or a bot if I host)
  self:()=>G.players.get(G.me),
  // what weapons can hit: the players, and in Zombies the zombies too
- targets:()=>G.mode=='zombie'?G.zombies.targets:G.players.values(),
- target:id=>G.players.get(id)||G.mode=='zombie'&&G.zombies.get(id)||undefined,
+ extra:[],                                   // things that are not players but can be hit: {id,extra,p,v,alive,hit(dmg,o),...}. A variant fills and empties it
+ targets:()=>G.mode=='zombie'?G.zombies.targets:G.extra.length?withExtra():G.players.values(),
+ target:id=>G.players.get(id)||(G.mode=='zombie'?G.zombies.get(id):G.extra.find(e=>e.id===id))||undefined,
  canPlay:()=>G.mode!='menu'&&G.phase=='play'&&!G.screen,
  hitstop(s){if(!G.online)G.freeze=Math.max(G.freeze,s*G.save.data.set.freeze)},
  slowmo(k,s){if(!G.online){G.slow=k;G._slowT=s}},
 };
+function*withExtra(){yield*G.players.values();yield*G.extra}
 export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false,dummy:false,owner:G.me,
  p:V(),v:V(),yaw:0,pitch:0,                   // p = feet. yaw 0 looks along -z. eye is p.y + eye
  eye:2.3,r:.62,h:2.9,scale:1,                 // body size, multiply by scale
@@ -50,7 +56,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],ups:{},splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium',ups:true,pows:true,strk:true,wild:true,goal:150}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},dance:0,trail:0,stamp:0,entry:0,pet:0,load:['minigun','shotgun','boomerang'],hints:[],duel:{pts:0,best:0,wins:0,games:0},bananas:0,own:[],ups:{},season:null,goals:null,splats:0,wins:0,matches:0,best:0,mastery:{},story:{},den:{own:[],w:0,f:0,p:[]},streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,chat:true,quality:'auto',bots:'medium',ups:true,pows:true,strk:true,wild:true,goal:150,sky:'mix',rule:'all',blind:'off',big:'0',calm:false,keys:{}}};
 G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={name:d?.name,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
@@ -62,7 +68,12 @@ export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,
  ['Chef',6,{c:'#fffaf0',top:3.65}],['Pirate',13,{c:'#3558c8',top:3.6}],['Shark',20,{c:'#5d93c4',top:3.45}],['Ninja',26,{c:'#57507c',top:3.05}],['Rock star',37,{c:'#ffc83d',top:3.55}],['Wizard',61,{c:'#6a3de0',top:3.8}],
  ['Knight',79,{c:'#aab4cc',top:3.65}],['Deep diver',51,{c:'#d9952f',top:3.5}],['Bone pyjamas',44,{c:'#eafff4',top:3.55}],['Chimney sweep',67,{c:'#d2483a',top:3.75}],['Space racer',73,{c:'#ff6a1e',top:3.35}],['Robot',85,{c:'#2fb7c6',top:3.75}],['Mech',97,{c:'#ffb01f',top:3.6}],
  fur('Zebra',8,'#fffaf0'),fur('Candy cane',16,'#f02345'),fur('Tie dye',23,'#ff3d7f'),fur('Tiger',33,'#ff8a24','Tiger stripe'),fur('Comic book',41,'#ffdf1f'),fur('Rainbow',48,'#35d85a'),fur('Leopard',55,'#f59a25'),fur('Ice',58,'#62ccff','Ice crystal'),
- fur('Slime',64,'#8dff3a'),fur('Neon',70,'#ff2fc0'),fur('Glitch',76,'#1ff4ff'),fur('Galaxy',82,'#8a3dff'),fur('Solid gold',88,'#ffc83d','Liquid gold'),fur('Aurora',91,'#3dff95'),fur('Black hole',94,'#ff8a22'),fur('Chrome',99,'#d4eeff')];
+ fur('Slime',64,'#8dff3a'),fur('Neon',70,'#ff2fc0'),fur('Glitch',76,'#1ff4ff'),fur('Galaxy',82,'#8a3dff'),fur('Solid gold',88,'#ffc83d','Liquid gold'),fur('Aurora',91,'#3dff95'),fur('Black hole',94,'#ff8a22'),fur('Chrome',99,'#d4eeff'),
+ // outfits 35 to 46: tools/wear_av.js, js/avatars.data.js
+ ['Yeti',36,{c:'#bfe4ff',top:3.5}],['Vampire',50,{c:'#c1143c',top:3.35}],['Mummy',12,{c:'#e0d3ac',top:3.15}],['Samurai',75,{c:'#c2262e',top:3.75}],['Astronaut chef',57,{c:'#ff6a1e',top:3.95}],['Beekeeper',29,{c:'#ffcb1f',top:3.45}],
+ ['Disco ball head',86,{c:'#ff8ad4',top:3.65}],['Cardboard robot',4,{c:'#c99a5b',top:3.6}],['Scarecrow',21,{c:'#f0cd5e',top:3.75}],['Snow globe',65,{c:'#d6f1ff',top:3.5}],['Plush toy',43,{c:'#f29ab4',top:3.2}],['Statue',93,{c:'#b9bdca',top:3.1}],
+ // the furs of the seasons, see js/season.js
+ ...SEASON_FURS.map(([n,,c])=>fur(n,101,c[0]))];
 // the place of the mesh somebody wears
 export const meshFit=f=>FITS[f]?.[2].skin?0:f;
 export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Boom Boom','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Mellow','#1fa35a',3.6],['Old Grump','#d9a11f',3.3],['Slobber','#86d11f',3.2]];
@@ -75,7 +86,9 @@ export const WEAPONS={
  plunger:{n:'Plunger hook'},boombox:{n:'Boom box'},disco:{n:'Disco bomb'},
  piano:{n:'Piano strike',power:1},blackhole:{n:'Pocket black hole',power:1},nuke:{n:'Mini nuke',power:1},
  // the packs in js/guns
- ...a,...b,...c,...d,...e,...f,...g};
+ ...a,...b,...c,...d,...e,...f,...g,...h};
+Object.assign(WEAPONS,j);
+Object.assign(WEAPONS,packI);
 export const GUNS=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
 // the saw of the monster in Horror is always the plain one

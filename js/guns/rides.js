@@ -73,4 +73,10 @@ export default {
       ({ take, rr }) => take('ride_boat', .2, p => { p.noise('lowpass', 1500, 420, .15, 1, { a: .03, q: 3 }); p.struck('flesh', 120, .6); p.tone('sine', p.rr(260, 420), p.rr(600, 900), .05, .3, { dl: .05, stay: .3 }); }, rr(.15, .4), { takes: 5, wild: .1 })),
     limits: { lim: [.06, 4], loud: .5, reach: 16, prio: .7 },
   },
+  // a heavy motor under the floor, and hydraulics that sigh
+  ride_mech: {
+    sound: engine({ f: 62, v: .45, parts: [['sawtooth', 1, 1], ['square', .5, .7], ['sawtooth', 2.02, .5], ['sine', 7.9, .2], ['noise', 6, .8, .7]], lp: 1500 },
+      ({ take, rr }) => take('ride_mech', .24, p => { p.tone('sawtooth', p.rr(240, 330), p.rr(420, 560), .16, .25, { a: .06, lp: 1600 }); p.noise('highpass', 3000, 4600, .12, .35, { dl: .08, a: .04 }); }, rr(.2, .45), { takes: 5, wild: .08 })),
+    limits: { lim: [.06, 4], loud: .5, reach: 18, prio: .7 },
+  },
 };

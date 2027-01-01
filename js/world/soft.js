@@ -138,7 +138,7 @@ export function under(m, p) {
   if (i < 0 || k < 0 || i >= N || k >= N || j < 0 || j >= 44) return null;
   const n = m.softAt[i + N * k];
   const v = n && m.grid[cellAt(i, j, k)];
-  return v == STATIC || v && m.builds[m.B[v - 1]].hard ? m.soft[n - 1] : null;
+  return v == STATIC || v && v < 64000 && m.builds[m.B[v - 1]].hard ? m.soft[n - 1] : null;
 }
 const feet = new Map();
 function press(s, p, hard) {

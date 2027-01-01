@@ -5,6 +5,9 @@ import { pic, setPic, BANANA, LOCK, TICK } from './locker.js';
 import * as R from './road.js';
 import { busy } from './career.js';
 import { paint } from './names.js';
+import * as seasonui from './seasonui.js';
+import { EXTRA, DRAWN, picKey } from './extras/list.js';
+import { art as extraArt } from './extras/pics.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, E = {};
@@ -25,6 +28,11 @@ const KIND = {
   tag: ['Name', '#b58cff', 'M2 6h14l6 6-6 6H2zM6 10.500h7v3H6z'],
   power: ['Power up', '#4be1ff', 'M14 2 5 14h6l-2 8 10-13h-7z'],
   streak: ['Streak', '#ffcb1f', 'M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 3-6 2-11z'],
+  dance: ['Dance', '#ff6aa5', 'M13 2a3 3 0 1 1-.1 0zM4 7l5 3h5l5-6 2 2-5 7v3l4 6-3 1-4-6-5 5-3-2 5-6v-2L3 9z'],
+  trail: ['Trail', '#4be1ff', 'M17 3a6 6 0 1 1-.1 0zM8 11a4 4 0 1 1-.1 0zM4 17a3 3 0 1 1-.1 0z'],
+  stamp: ['Stamp', '#7cf08a', 'M9 3h6l-1 8h6v6H4v-6h6zM4 19h16v3H4z'],
+  entry: ['Entrance', '#ffcb1f', 'M9 2h6v9h5l-8 9-8-9h5zM4 20h16v3H4z'],
+  pet: ['Pet', '#ff8a1e', 'M12 11c4 0 7 6 6 9s-4 1-6 1-5 2-6-1 2-9 6-9zM5 7a2.5 3 0 1 1-.1 0zM10 3a2.5 3 0 1 1-.1 0zM15 3a2.5 3 0 1 1-.1 0zM19.500 8a2.5 3 0 1 1-.1 0z'],
 };
 export const icon = k => `<svg class="ico" viewBox="0 0 24 24" fill="${KIND[k][1]}" aria-hidden="true"><path d="${KIND[k][2]}"/></svg>`;
 const DONE = '<svg class="done" viewBox="0 0 24 24" role="img" aria-label="Yours"><circle cx="12" cy="12" r="11" fill="#7cf08a" stroke="#1c1230" stroke-width="2"/><path d="M7 12.500l3.500 3.500L17 9" fill="none" stroke="#1c1230" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -34,7 +42,7 @@ const rays = (x, y, w, h) => `<svg class="rays" viewBox="0 0 ${w} ${h}" preserve
 }).join('')}</g></svg>`;
 
 // ---------- pictures ----------
-const keyOf = x => x.kind == 'skin' ? `gun:${G.save.data.load[0]}:${x.key}` : x.kind == 'avatar' ? `fit:${x.key}:${G.save.data.char}` : x.kind == 'power' ? 'pow:' + x.key : `gun:${x.key}:0`;
+const keyOf = x => EXTRA.includes(x.kind) ? picKey(x.kind, +x.key) : x.kind == 'skin' ?`gun:${G.save.data.load[0]}:${x.key}` : x.kind == 'avatar' ? `fit:${x.key}:${G.save.data.char}` : x.kind == 'power' ? 'pow:' + x.key : `gun:${x.key}:0`;
 function art(x, w = 232, big) {
   if (x.kind == 'tag') {
     const e = el('span', 'pic sample'), t = el('span', '', G.save.data.name);
@@ -42,6 +50,7 @@ function art(x, w = 232, big) {
     e.append(t);
     return e;
   }
+  if (DRAWN.includes(x.kind)) return extraArt(x.kind, +x.key);
   // a power up without a mesh is its drawn sign
   if (x.kind == 'power' && !G.assets.geo[POWERS[x.key]?.mesh]) {
     return svg('span', `<svg viewBox="-3 -3 30 30" fill="${POWERS[x.key]?.c}" stroke="#1c1230" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="${KIND.power[2]}"/></svg>`, 'pic sign');
@@ -58,6 +67,7 @@ const ready = (x, have = R.wallet()) => have >= R.need(x);
 const fits = x => x.kind != 'power' && x.kind != 'streak';
 function isOn(x) {
   const d = G.save.data;
+  if (EXTRA.includes(x.kind)) return d[x.kind] == x.key;
   return x.kind == 'gun' ? d.load.includes(x.key) : x.kind == 'skin' ? d.load.every(k => skinOf(d, k) == x.key) : x.kind == 'avatar' ? d.fit == x.key : x.kind == 'tag' && d.tag == x.key;
 }
 export function use(x) {
@@ -68,6 +78,7 @@ export function use(x) {
   if (x.kind == 'skin') { d.skin = +x.key; for (const k of d.load) d.skins[k] = d.skin; }
   if (x.kind == 'avatar') d.fit = +x.key;
   if (x.kind == 'tag') d.tag = +x.key;
+  if (EXTRA.includes(x.kind)) d[x.kind] = +x.key;
   G.save.write();
   G.locker?.wear?.(x.kind == 'gun');
 }
@@ -79,7 +90,7 @@ export const back = () => G.setScreen(from);
 function build() {
   const bar = E.road.querySelector('#bar');
   E.road.innerHTML = `<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rewards</h2><div class="purse">${BANANA}<b></b></div></header>
-    <div class="hero"></div><div class="rail"><div class="track"><i class="line"></i><i class="line got"></i><ol></ol></div></div>`;
+    <div class="gl-season"></div><div class="hero"></div><div class="rail"><div class="track"><i class="line"></i><i class="line got"></i><ol></ol></div></div>`;
   if (bar) E.road.prepend(bar);
   E.purse = E.road.querySelector('.purse b'); E.hero = E.road.querySelector('.hero'); E.rail = E.road.querySelector('.rail');
   E.got = E.road.querySelector('.got');
@@ -148,6 +159,7 @@ export function road() {
   if (!cards.length) build();
   const n = R.next();
   E.purse.textContent = num(R.wallet());
+  seasonui.row(E.road.querySelector('.gl-season'), G);
   for (const c of cards) {
     const yours = R.owns(c.x.kind, c.x.key);
     c.li.className = yours ? 'yours' : c.x == n ? 'soon' : 'locked';

@@ -1,6 +1,7 @@
 // first person view model: gun, two arms and everything they do
 import * as THREE from 'three';
 import{G,V,WEAPONS,clamp,skinOf}from'../core.js';
+import{feed}from'../skins/i.live.js';
 import{ALL}from'../skins/index.js';
 import{on}from'./util.js';
 import{tip}from'./shots.js';
@@ -143,7 +144,7 @@ const LOAD={
 // s: {reload 0..1 or -1, spin, firing, out (thrown thing not back yet), zoom}
 export function updateView(dt,s){
   const me=G.self(),raw=min(G.raw||dt||0,.05),W=LOOKS[me?.w];
-  rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson);
+  rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson&&!(me.giantT>G.time));
   tip.on=rig.visible;
   if(!rig.visible){flash.visible=false;return}
   dress(me.look);setGun(me.w,skinOf(me.look,me.w));
@@ -243,6 +244,7 @@ export function updateView(dt,s){
   if(gun.spin){a.spin+=s.spin*raw*34;gun.spin.rotation.z=a.spin}
   const move=!gun.toy&&MORE[me.w]?.move;
   if(move){move(gun.parts,hv);if(gun.second){hv.act=a.act2;move(gun.second.parts,hv)}}
+  if(gun.live)feed(gun,me,s.reload,s.firing);
   gun.animate(t);
   const fp=ALL[gun.skin].view;                                                               // keeps the view free
   if(fp)for(const g of gun.gear){g.position.z+=fp[0];g.position.x+=fp[1];g.scale.multiplyScalar(fp[2])}

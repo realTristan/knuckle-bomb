@@ -1,21 +1,26 @@
-// Horror: one player is the monster and has a saw, all others run and hide until the time is up. Somebody else every round.
-// Here are the rounds, the roles and the rules. What it looks like: horror/look.js, on the screen: horror/hud.js, computer players:
-// horror/bots.js, sounds: horror/sound.js.
+// Horror: one player is a monster, all others run, hide and get jobs done until the time is up or the way out opens. Somebody else
+// every round. Here are the rounds, the roles and the rules. The four monsters: horror/monsters.js, jobs and hiding places:
+// horror/jobs.js, what is heard: horror/noise.js. What it looks like: horror/look.js, on the screen: horror/hud.js, computer
+// players: horror/bots.js, sounds: horror/sound.js.
 // Everybody keeps the whole state in D, so anybody can go on as the host. The host alone says what counts (hround, hhit, hend,
 // hitem, hdo). What a player does (hswing, huse, hshot) is said by its owner, and the host looks at it again before it counts.
 // Guns turn up now and then. With one a runner can hurt the monster, and with enough of them bring it down.
-import { V, arr, clamp, rng } from './core.js';
+import { V, arr, clamp, rng, rr } from './core.js';
 import * as look from './horror/look.js';
 import * as hud from './horror/hud.js';
 import * as bots from './horror/bots.js';
 import * as fear from './horror/fear.js';
+import * as monsters from './horror/monsters.js';
+import * as jobs from './horror/jobs.js';
+import * as noise from './horror/noise.js';
 
 const REVEAL = 5, HUNT = 120, END = 4.5, MOST = 8, LEAST = 3;
 const LIVES = 2, SAFE = 1.1;                 // cuts somebody can take, and how long nobody can cut them again
 const BLIND = 2, SLIP = 1.3, MARK = 4, BAG = 2, BACK = 25, NEAR = 1.7;
-const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3, lamp: .3 };
+const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3, lamp: .3, pick: 0, hide: .5, open: 2, work: .45, miss: .6, claw: .85, step: 11, scream: 14, string: 4, puppet: 12 };
+const { MONSTERS, KINDS } = monsters, BEAT = 1.3, ZONE = .22, PULSE = .5, SNEAK = .55;
 const PAYS = { alive: 2, win: 5, catch: 6, all: 10, boo: 1, hit: 1, last: 6 }, PAYDAY = 10;
-const PACE = 1.22, DASH = [27, .6];           // the monster outruns everybody in the open: how much faster, and its lunge: speed, seconds
+const DASH = [27, .6];                        // the lunge of the Sawman: speed, seconds. How fast each monster is: monsters.js
 const SAW = 'chainsaw', WINS = ['monster', 'runners', 'left', 'slain'];
 // the guns: shots, and the most one shot can do to the monster
 const GUNS = { shotgun: [4, 100], rpg: [2, 90], sniper: [3, 120], minigun: [45, 12], handcannon: [3, 77], crossbow: [3, 80], railgun: [1, 120] };
@@ -43,10 +48,13 @@ function fresh() {
 }
 // what starts again with every round. free: when somebody was caught, hid: who sits still in a hiding place
 const round = () => ({ off: {}, hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
-  ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0 });
+  ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0,
+  // in: who sits in which hiding place, out: who got away early, seen: runners the monster is shown
+  kind: 'saw', jobs: [], exit: null, need: 0, open: false, hides: [], in: {}, out: {}, strings: [], sn: 0, puppet: null, seen: {}, slow: {}, dazed: {}, swipe: -9, watched: false, look: 0 });
 
-// monster, runner, or ghost: caught, or came in the middle of a round
-const role = id => (id === D.monster ? 'monster' : D.ids.includes(id) && !(id in D.free) ? 'runner' : 'ghost');
+// monster, runner, or ghost: caught, got away, or came in the middle of a round
+const role = id => (id === D.monster ? 'monster' : D.ids.includes(id) && !(id in D.free) && !(id in D.out) ? 'runner' : 'ghost');
+const beast = () => MONSTERS[D.kind];
 const runners = () => people().filter(p => role(p.id) == 'runner');
 const saved = id => (D.safe[id] || 0) > G.time;
 
@@ -75,7 +83,7 @@ function things() {
   const W = G.world, r = rng(D.seed + 7), own = W.map?.things, l = [];
   for (const s of own?.length ? own : [...W.crates || [], ...W.spots?.power || [], ...W.spawns || []]) {
     const p = stand(s);
-    if (W.hazard?.(p.x, p.y, p.z) || p.y - (W.map?.deep || -9) < 0 || l.some(q => flat(q, p) < 5)) continue;
+    if (W.hazard?.(p.x, p.y, p.z) || p.y - (W.map?.deep || -9) < 0 || l.some(q => flat(q, p) < 5) || D.jobs.some(q => flat(q.p, p) < 2.5)) continue;
     l.push(p);
   }
   shuffle(l, r);
@@ -131,10 +139,15 @@ function begin(d, late) {
   G.slow = 1;
   const W = G.world, gone = late && W.state?.();
   W.rebuild?.(D.n);
-  if (gone) W.setState(gone);
   G.weapons?.clear?.();
   D.hp = D.hpMax = HP[0] + HP[1] * (d.ids.length - 1);
+  // which monster it is, unless the one it is picks another while it is announced
+  D.kind = KINDS[rng(D.seed + 3)() * KINDS.length | 0];
+  noise.clear();
   places();
+  // against the whole walls, so that a late page finds the same places
+  jobs.place(D);
+  if (gone) W.setState(gone);
   things();
   for (const p of people()) {
     p.st = {};
@@ -167,6 +180,7 @@ function onEnd(d, from) {
   if (out) for (const p of runners()) pay(p.id, 'win');
   if (D.win == 'slain' && D.last) pay(D.last, 'last');
   if (D.win == 'monster') pay(D.monster, 'all');
+  D.puppet = null;
 }
 const pay = (id, why) => G.rules.addScore(id, PAYS[why], why);
 // shot down: it falls like anybody else, and stays down until the next round
@@ -222,7 +236,7 @@ function guns() {
 }
 
 // ---------- the saw ----------
-const open = id => on() && D.phase == 'hunt' && role(id) == 'runner' && !!P(id)?.alive && !saved(id);
+const open = id => on() && D.phase == 'hunt' && role(id) == 'runner' && !!P(id)?.alive && !saved(id) && D.in[id] == null;
 // Every hit in the game comes through here instead (js/rules.js). Only the saw of the monster and the guns against it count,
 // nothing else hurts or pushes anybody
 function hit(t, dmg, o) {
@@ -266,22 +280,33 @@ function onHit(d, from) {
 }
 function push(p, v) { if (p.id === G.me) G.player.knock(v); else { p.v.add(v); if (v.y > 2) p.ground = false; } }
 
-// ---------- what hands can do: flash, peel, lunge, boo, and the saw through a wall ----------
+// ---------- what hands can do: flash, peel, hide, work, boo, and what the monsters do ----------
 // slack: the host forgives a clock that is a little off
 function able(id, k, slack = 0) {
-  if (!on() || D.phase != 'hunt' || G.phase != 'play' || G.time + slack < (D.used[id + k] || 0)) return false;
-  const r = role(id), b = D.bag[id];
-  if (k == 'bat' || k == 'peel') return r == 'runner' && b?.[k] > 0;
-  if (k == 'lamp') return r == 'runner';
-  if (k == 'boo') return r == 'ghost';
-  return r == 'monster' && (k == 'smash' || D.blind < G.time);
+  if (!on() || G.phase != 'play') return false;
+  // the monster picks what it is while it is announced
+  if (k == 'pick') return id === D.monster && (D.phase == 'reveal' || D.phase == 'hunt' && G.time < D.at + slack);
+  if (D.phase != 'hunt' || G.time + slack < (D.used[id + k] || 0)) return false;
+  const r = role(id), b = D.bag[id], inside = D.in[id] != null, dazed = !slack && D.dazed[id] > G.time;
+  if (k == 'bat' || k == 'peel') return r == 'runner' && !inside && b?.[k] > 0 && !(k == 'bat' && dazed);
+  if (k == 'lamp') return r == 'runner' && !dazed;
+  if (k == 'hide') return r == 'runner';
+  if (k == 'work' || k == 'miss') return r == 'runner' && !inside;
+  if (k == 'boo') return r == 'ghost' && !(id in D.out);
+  if (r != 'monster') return false;
+  return k == 'smash' || D.blind < G.time && (k == 'open' || k == 'claw' && D.kind != 'saw' || beast().tools.some(q => q[0] == k));
 }
-// called for my own players. d: where they look
-function use(p, k, d, at = p.p) {
+// called for my own players. d: where they look. more: { i, q }
+function use(p, k, d, at = p.p, more) {
   if (!able(p.id, k)) return false;
-  const o = { id: p.id, k, p: arr(at) };
+  const o = { id: p.id, k, p: arr(at), ...more };
   if (d) o.d = arr(d);
   if (k == 'smash') o.s = Math.random() * 1e6 | 0;
+  if (k == 'step') {
+    const to = more?.q || monsters.aimStep(D, p, V(p.p.x - Math.sin(p.yaw) * 16, p.p.y, p.p.z - Math.cos(p.yaw) * 16));
+    if (!to) return false;
+    o.q = Array.isArray(to) ? to : arr(to);
+  }
   G.send('huse', o);
   if (k == 'lunge') {
     const v = V(d.x, 0, d.z).normalize().multiplyScalar(DASH[0]);
@@ -289,19 +314,33 @@ function use(p, k, d, at = p.p) {
     p.v.set(0, 0, 0);
     push(p, v);
   }
+  if (k == 'claw') claw(p);
   return true;
+}
+// hands reach whoever is right in front
+function claw(p) {
+  const far = beast().reach;
+  for (const q of runners()) {
+    if (!open(q.id)) continue;
+    const x = q.p.x - p.p.x, z = q.p.z - p.p.z, l = Math.hypot(x, z);
+    if (l > far || Math.abs(q.p.y - p.p.y) > 2.4 || l > 1.2 && x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw) < l * .55 || !clear(eye(p), V(q.p.x, q.p.y + 1.6, q.p.z))) continue;
+    return void G.send('hswing', { id: p.id, to: q.id });
+  }
 }
 const eye = p => V(p.p.x, p.p.y + p.eye, p.p.z);
 function clear(a, b) {
   const d = V().subVectors(b, a), l = d.length();
   return l < 1 || !G.world.ray(a, d.multiplyScalar(1 / l), l - .5);
 }
+const inHide = i => Object.keys(D.in).find(id => D.in[id] === i);
 function onUse(d, from) {
   const p = P(d.id), m = P(D?.monster);
   if (!p || !fromOwner(p, from) || !able(p.id, d.k, .5)) return;
   const at = V(...d.p), dir = V(...d.d || [0, 0, 0]).normalize();
   D.used[p.id + d.k] = G.time + WAIT[d.k];
-  if (d.k == 'lamp') {
+  if (d.k == 'pick') {
+    if (KINDS[d.i] && D.kind != KINDS[d.i]) { D.kind = KINDS[d.i]; if (p.id === G.me) G.audio?.ui?.('press'); }
+  } else if (d.k == 'lamp') {
     // dark, and hard to see
     D.off[p.id] = !D.off[p.id];
     if (p.id === G.me) G.audio?.ui?.('press');
@@ -319,13 +358,40 @@ function onUse(d, from) {
     D.peels.push({ p: at, t: G.time });
     if (D.peels.length > MOST) D.peels.shift();
     sound('drop', { p: at });
+  } else if (d.k == 'hide') {
+    if (!rules()) return;
+    const h = D.hides[d.i];
+    if (d.i == null) { if (D.in[p.id] != null) G.send('hdo', { k: 'unhide', id: p.id, i: D.in[p.id] }); }
+    else if (h && D.in[p.id] == null && !inHide(d.i) && flat(h.p, p.p) < h.r + 1.6 && Math.abs(h.p.y - p.p.y) < 3) G.send('hdo', { k: 'hide', id: p.id, i: d.i });
+  } else if (d.k == 'open') {
+    const h = D.hides[d.i];
+    if (!rules() || !h || flat(h.p, p.p) > h.r + 3) return;
+    G.send('hdo', { k: 'open', id: p.id, i: d.i });
+    const who = P(inHide(d.i));
+    if (!who) return;
+    // dragged out, with one cut to show for it
+    G.send('hdo', { k: 'unhide', id: who.id, i: d.i });
+    const v = V().subVectors(who.p, p.p).setY(0).normalize();
+    G.send('hhit', { id: who.id, left: Math.max(0, LIVES - 1 - (D.hits[who.id] || 0)), p: arr(who.p), d: arr(v) });
+  } else if (d.k == 'work' || d.k == 'miss') {
+    const j = D.jobs[d.i];
+    if (!j || flat(j.p, p.p) > 5) return;
+    if (d.k == 'miss') {
+      noise.add(j.p, 2, p.id);
+      sound('miss', { p: j.p });
+      G.fx?.ring?.(V(j.p.x, j.p.y + 1.4, j.p.z), 3, .4, '#ff7a3c');
+    }
+    if (rules() && !j.done) G.send('hdo', { k: 'job', id: p.id, i: d.i, hp: d.k == 'work' ? Math.min(jobs.JOB, +(j.at + PULSE).toFixed(1)) : Math.max(0, +(j.at - 1.5).toFixed(1)) });
   } else if (d.k == 'lunge') {
     D.dash = G.time + DASH[1];
     sound('lunge', near(p));
+  } else if (d.k == 'claw') {
+    D.swipe = G.time;
+    sound('claw', near(p));
   } else if (d.k == 'smash') {
     if (at.distanceTo(p.p) > 6) return;
     if (G.world.blast(at, 1.7, d.s | 0)) { G.audio?.play?.('chainsaw_wall', { p: at }); if (p.id === G.me) G.fx?.shake?.(.16); }
-  } else {
+  } else if (d.k == 'boo') {
     look.boo(p.p);
     sound('boo', near(p));
     if (!rules() || !m?.alive) return;
@@ -333,12 +399,49 @@ function onUse(d, from) {
     if (l > 26) return;
     G.send('hdo', { k: l < 7 ? 'boo' : 'mark', id: m.id, by: p.id });
     pay(p.id, 'boo');
-  }
+  } else monsters.use(D, p, d);
+}
+const JOBSOUND = { gen: 'gen', wires: 'spark', valve: 'valve', bell: 'bell', fuse: 'fuse' };
+// what the host saw happen to somebody who is not the monster
+function done(d, p) {
+  const own = p.id === G.me ? { own: true } : { p: p.p };
+  if (d.k == 'hide' || d.k == 'unhide') {
+    const h = D.hides[d.i];
+    if (d.k == 'hide') { if (!h || role(p.id) != 'runner') return; D.in[p.id] = d.i; D.hid[p.id] = true; p.v.set(0, 0, 0); }
+    else { delete D.in[p.id]; delete D.hid[p.id]; D.still[p.id] = 0; }
+    jobs.swing(d.i);
+    sound('door', own);
+  } else if (d.k == 'job') {
+    const j = D.jobs[d.i];
+    if (!j || j.done || d.hp == null) return;
+    if (d.hp > j.at) {
+      j.by = G.time;
+      if (Math.floor(d.hp) > Math.floor(j.at)) sound(JOBSOUND[j.k], { p: j.p });
+    }
+    j.at = clamp(d.hp, 0, jobs.JOB);
+    if (j.at < jobs.JOB) return;
+    j.done = true;
+    sound('done', { own: true, vol: .7 });
+    G.fx?.confetti?.(V(j.p.x, j.p.y + 2, j.p.z), 16);
+    if (!D.open && jobs.done(D) >= D.need) { D.open = true; sound('gate', { own: true }); hud.wayOut(); }
+  } else if (d.k == 'out') {
+    if (role(p.id) != 'runner') return;
+    D.out[p.id] = G.time;
+    p.alive = false;
+    drop(p.id);
+    delete D.hid[p.id];
+    sound('free', own);
+    if (D.exit) G.fx?.confetti?.(V(D.exit.p.x, D.exit.p.y + 2.5, D.exit.p.z), 40);
+    if (rules()) pay(p.id, 'win');
+  } else if (role(p.id) == 'runner') monsters.snag(D, p, d.i);
 }
 // what the host saw happen to the monster
 function onDo(d, from) {
   const m = P(d.id);
-  if (!on() || !fromHost(from) || !m || d.id !== D.monster || D.phase != 'hunt') return;
+  if (!on() || !fromHost(from) || !m || D.phase != 'hunt') return;
+  if (d.k == 'hide' || d.k == 'unhide' || d.k == 'job' || d.k == 'out' || d.k == 'snag') return done(d, m);
+  if (d.id !== D.monster) return;
+  if (d.k == 'open') { jobs.swing(d.i); return void sound('smash', { p: D.hides[d.i]?.p }); }
   if (d.k == 'mark') { D.mark = G.time + MARK; return; }
   if (d.k == 'hurt') return hurt(m, d);
   if (d.k == 'blind') {
@@ -398,8 +501,10 @@ function judge() {
   const m = P(D.monster), l = runners(), t = G.time;
   if (!m) return G.send('hend', { n: D.n, win: 'left' });
   if (D.phase != 'hunt') return;
-  if (!l.length) return G.send('hend', { n: D.n, win: Object.keys(D.free).length ? 'monster' : 'left' });
+  if (!l.length) return G.send('hend', { n: D.n, win: Object.keys(D.out).length ? 'runners' : Object.keys(D.free).length ? 'monster' : 'left' });
   if (t >= D.at + HUNT) return G.send('hend', { n: D.n, win: 'runners' });
+  const e = D.open && D.exit?.p;
+  if (e) for (const p of l) if (p.alive && D.in[p.id] == null && flat(e, p.p) < 1.6 && Math.abs(e.y - p.p.y) < 2.5) G.send('hdo', { k: 'out', id: p.id });
   for (const p of l) D.items.forEach((q, i) => {
     const free = q.k == 'gun' ? !D.gun[p.id] : (D.bag[p.id]?.[q.k] ?? BAG) < BAG;
     if (t > q.back && p.alive && free && flat(q.p, p.p) < NEAR && Math.abs(q.p.y - p.p.y) < 2.2) G.send('hitem', { n: D.n, i, id: p.id });
@@ -410,12 +515,48 @@ function judge() {
 // ---------- my own hands ----------
 const was = { alt: false, fire: false }, aimV = V(), walk = V();
 function dress(p) {
-  const g = D.gun[p.id], w = D.phase == 'wait' ? null : p.id === D.monster ? SAW : g?.w ?? null;
+  const g = D.gun[p.id], w = D.phase == 'wait' ? null : p.id === D.monster ? (D.kind == 'saw' ? SAW : null) : g?.w ?? null;
   if (p.w === w) return;
   p.w = w; p.load = w ? [w] : []; p.power = null;
   if (g && w) p.ammo[w] = g.n;
 }
 const lookOf = p => { const k = Math.cos(p.pitch); return aimV.set(-Math.sin(p.yaw) * k, Math.sin(p.pitch), -Math.cos(p.yaw) * k); };
+// what the use key would do for me right now: { k: 'open'|'leave'|'work'|'hide', i }, or null
+const ask = { k: '', i: 0 }, answer = (k, i) => { ask.k = k; ask.i = i; return ask; };
+function prompt() {
+  const p = G.self();
+  if (!on() || D.phase != 'hunt' || !p?.alive) return null;
+  const r = role(p.id), near = (h, more) => flat(h.p, p.p) < h.r + more && Math.abs(h.p.y - p.p.y) < 2.5;
+  if (r == 'monster') {
+    const i = D.hides.findIndex(h => near(h, .8));
+    return i < 0 || !able(p.id, 'open') ? null : answer('open', i);
+  }
+  if (r != 'runner') return null;
+  if (D.in[p.id] != null) return answer('leave', D.in[p.id]);
+  let i = D.jobs.findIndex(j => !j.done && flat(j.p, p.p) < 2.8 && Math.abs(j.p.y - p.p.y) < 2.5);
+  if (i >= 0) return answer('work', i);
+  i = D.hides.findIndex(h => near(h, .3));
+  return i < 0 || inHide(i) ? null : answer('hide', i);
+}
+// my own job: held down, and now and then a beat to hit with the jump key. D.beat is for the HUD
+const beat = { i: -1, at: -1, next: 0, pulse: 0, zone: .6, t: -9, ok: 0 };
+function work(p, I, i) {
+  const t = G.time;
+  if (beat.i !== i || t - beat.t > .3) { beat.i = i; beat.at = -1; beat.next = t + rr(1.4, 2.4); beat.pulse = 0; }
+  beat.t = t;
+  if (t >= beat.pulse) { beat.pulse = t + PULSE; use(p, 'work', null, p.p, { i }); }
+  if (beat.at < 0 && t >= beat.next) { beat.at = t; beat.zone = rr(.45, .7); G.audio?.ui?.('press'); }
+  if (beat.at >= 0) {
+    const k = (t - beat.at) / BEAT;
+    if (I.jumpHit || k > 1) {
+      if (I.jumpHit && k >= beat.zone - .03 && k <= beat.zone + ZONE + .03) { beat.ok = t; sound('ok', { own: true }); }
+      else use(p, 'miss', null, p.p, { i });
+      beat.at = -1; beat.next = t + rr(1.6, 3);
+    }
+  }
+  I.jump = I.jumpHit = I.jet = false;
+  I.fwd = I.strafe = 0;
+}
 // Called by js/player.js before it looks at the keys. True: a ghost flies, and the camera is done
 function control(raw) {
   const I = G.input, p = G.self();
@@ -424,24 +565,36 @@ function control(raw) {
   was.alt = I.alt; was.fire = I.fire;
   // nobody zooms here, that button does something else
   if (I.alt) { I.alt = false; I.unzoom?.(); }
+  p.sneak = false;
   if (p.alive) {
+    const q = play ? prompt() : null;
     if (r == 'monster') {
-      if (alt) use(p, 'lunge', lookOf(p));
+      const key = beast().tools[1][0];
+      if (D.kind == 'puppet') { if (alt) use(p, 'string', lookOf(p)); if (I.powerHit) use(p, 'puppet', lookOf(p)); }
+      else if (alt) use(p, key, lookOf(p));
+      if (q && I.useHit) use(p, 'open', null, p.p, { i: q.i });
       if (D.blind > G.time || D.phase != 'hunt') I.fire = false;
-      else if (I.fire) saw(p);
+      else if (I.fire) {
+        saw(p);
+        if (D.kind != 'saw') { use(p, 'claw'); I.fire = false; }
+      }
       if (I.fwd > 0 && play) bump(p, -Math.sin(p.yaw), -Math.cos(p.yaw));
     } else if (r) {
+      // the slide key sneaks here: slow, and not heard
+      if (I.slide) { p.sneak = true; I.slide = I.slideHit = false; }
+      if (q?.k == 'work') { if (I.use) work(p, I, q.i); }
+      else if (q && I.useHit) use(p, 'hide', null, p.p, q.k == 'hide' ? { i: q.i } : undefined);
       // with a gun the button is the trigger, as everywhere
       const gun = !!D.gun[p.id];
       // a torch that is away comes out first
       if (I.powerHit || fire && !gun && D.off[p.id]) use(p, 'lamp');
       else if (fire && !gun) use(p, 'bat', lookOf(p));
       if (alt) use(p, 'peel', null, walk.set(p.p.x + Math.sin(p.yaw) * .9, p.p.y, p.p.z + Math.cos(p.yaw) * .9));
-      if (!gun || D.phase == 'reveal') I.fire = false;
+      if (!gun || D.phase == 'reveal' || D.in[p.id] != null) I.fire = false;
     }
     return false;
   }
-  if (r != 'ghost' || G.time - (D.free[p.id] ?? -9) < 2) return false;
+  if (r != 'ghost' || G.time - (D.free[p.id] ?? D.out[p.id] ?? -9) < 2) return false;
   if (fire || alt) use(p, 'boo');
   fly(p, I, raw, play);
   return true;
@@ -482,28 +635,34 @@ function drift(p, dt) {
 
 // ---------- every frame ----------
 function roles(dt) {
-  const t = G.time, m = P(D.monster);
+  const t = G.time, m = P(D.monster), M = beast();
   D.close = 99;
+  // the Stalker is slow while somebody looks at it. Asked a few times a second
+  if (D.kind == 'stalk' && m && D.phase == 'hunt' && t > D.look) { D.look = t + .15; D.watched = monsters.watched(D, m); }
   for (const p of people()) {
     const r = D.phase == 'wait' ? 'runner' : role(p.id);
     dress(p);
-    if (r == 'ghost') { p.alive = false; delete D.hid[p.id]; continue; }
+    p.thin = p.tall = 1;
+    if (r == 'ghost') { p.alive = false; delete D.hid[p.id]; delete D.in[p.id]; continue; }
     if (r == 'monster' && D.win == 'slain') { p.alive = false; continue; }
     if (!p.alive && D.phase != 'wait') { if (G.mine(p)) settle(p); else p.alive = true; }
-    const beast = r == 'monster' && D.phase != 'wait';
-    p.loom = beast ? 1.32 : 1;                                   // how big it is drawn. The body stays the same, so it fits where others fit
-    p.pace = beast ? (D.sore > t ? 1 : PACE) : (D.burst[p.id] || 0) > t ? 1.38 : 1;
-    p.tank = beast ? 1 : .5;
-    if (beast) {
+    const it = r == 'monster' && D.phase != 'wait';
+    p.loom = it ? 1.32 : 1;                                      // how big it is drawn. The body stays the same, so it fits where others fit
+    if (it) { p.thin = M.thin; p.tall = M.tall; }
+    p.pace = it ? (D.sore > t ? 1 : D.kind == 'stalk' && D.watched ? .55 : M.pace)
+      : (D.slow[p.id] || 0) > t ? .45 : (D.burst[p.id] || 0) > t ? 1.38 : p.sneak ? SNEAK : 1;
+    p.tank = it ? 1 : .5;
+    if (it) {
       // whoever is in the way of a lunge gets the saw
       if (D.dash > t && G.mine(p)) for (const q of runners()) if (q.p.distanceTo(p.p) < 2.5) hit(q, 1, { w: SAW, by: p.id });
       continue;
     }
+    if (m && p.id === G.me) D.close = m.p.distanceTo(p.p);
+    if (D.in[p.id] != null) { D.hid[p.id] = true; p.v.set(0, 0, 0); continue; }
     // somebody who does not move in a bush is not there
     const in_ = (G.world.map?.hides || []).some(h => flat(h.p, p.p) < h.r && Math.abs(h.p.y - p.p.y) < 2);
     D.still[p.id] = in_ && Math.hypot(p.v.x, p.v.y, p.v.z) < 1.6 ? (D.still[p.id] || 0) + dt : 0;
     if (D.still[p.id] > .5) D.hid[p.id] = true; else delete D.hid[p.id];
-    if (m && p.id === G.me) D.close = m.p.distanceTo(p.p);
   }
 }
 export function update(g, dt) {
@@ -520,6 +679,7 @@ export function update(g, dt) {
       if ((D.endT -= raw) <= 0) { if (D.n >= D.of) D.done = true; else if (rules()) next(); }
     } else if (rules()) judge();
     guns();
+    if (D.phase != 'wait') { noise.update(D); monsters.update(D, dt, rules()); }
     // everybody counts along, so that the next host does not pay twice
     const day = Math.floor((G.time - D.at) / PAYDAY);
     if (D.phase == 'hunt' && day > D.paid) { D.paid = day; if (rules()) for (const p of runners()) pay(p.id, 'alive'); }
@@ -527,6 +687,8 @@ export function update(g, dt) {
   }
   if (G.phase == 'play') fear.update(G.raw || 0);
   look.update(dt);
+  if (D.phase == 'wait' || G.screen == 'results' || G.screen == 'unlocked') { jobs.hide(); monsters.hide(); }
+  else { jobs.draw(D, G.raw || 0); monsters.draw(D); }
   hud.update(G.raw || 0);
 }
 
@@ -534,7 +696,7 @@ export function update(g, dt) {
 function snapshot() {
   if (!on()) return null;
   const { n, of, phase, monster, seed, at, ids, win, endT, hits, free, bag, paid } = D;
-  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, off: { ...D.off }, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, hp: D.hp, gun: structuredClone(D.gun), turns: D.items.map(q => q.t || 0), away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
+  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, kind: KINDS.indexOf(D.kind), jobs: jobs.snap(D), in: { ...D.in }, out: { ...D.out }, strings: D.strings.map(q => [...arr(q.p), +q.yaw.toFixed(2), q.n]), off: { ...D.off }, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, hp: D.hp, gun: structuredClone(D.gun), turns: D.items.map(q => q.t || 0), away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !Number.isInteger(s.n) || s.n < 1 || s.n < D.n || !P(s.monster) || !Array.isArray(s.ids)) return;
@@ -560,6 +722,17 @@ function restore(s) {
     const g = s.gun && Object.hasOwn(s.gun, p.id) ? s.gun[p.id] : null;
     if (g && Object.hasOwn(GUNS, g.w)) D.gun[p.id] = { w: g.w, n: clamp(num(g.n) | 0, 0, GUNS[g.w][0]), dmg: clamp(num(g.dmg), 0, GUNS[g.w][0] * GUNS[g.w][1]) };
   }
+  if (KINDS[s.kind]) D.kind = KINDS[s.kind];
+  D.jobs.forEach((j, i) => { j.at = clamp(num(s.jobs?.[i]), 0, jobs.JOB); j.done = j.at >= jobs.JOB; });
+  D.open = D.need > 0 && jobs.done(D) >= D.need;
+  D.in = {}; D.out = {};
+  for (const p of people()) {
+    const o = k => (s[k] && Object.hasOwn(s[k], p.id) ? s[k][p.id] : null), i = o('in');
+    if (Number.isInteger(i) && D.hides[i]) D.in[p.id] = i;
+    if (o('out') != null) D.out[p.id] = num(o('out'));
+  }
+  D.strings = (Array.isArray(s.strings) ? s.strings : []).slice(0, 6).filter(q => Array.isArray(q) && q.length == 5 && q.every(x => Number.isFinite(x))).map(q => ({ p: V(q[0], q[1], q[2]), yaw: q[3], n: q[4] & 63 }));
+  D.sn = D.strings.at(-1)?.n || 0;
   D.hp = clamp(num(s.hp, D.hpMax), 0, D.hpMax);
   if (P(D.monster)) P(D.monster).hp = 100 * D.hp / D.hpMax;
   D.peels = (Array.isArray(s.peels) ? s.peels : []).slice(0, MOST).filter(q => Array.isArray(q) && q.length == 3 && q.every(x => isFinite(x))).map(q => ({ p: V(...q), t: G.time }));
@@ -570,13 +743,17 @@ function restore(s) {
 // ---------- module ----------
 export function init(g) {
   G = g;
-  look.init(G); hud.init(G); bots.init(G); fear.init(G);
+  look.init(G); hud.init(G); bots.init(G); fear.init(G); monsters.init(G); jobs.init(G); noise.init(G);
   G.horror = {
     get on() { return on(); }, get s() { return D; }, get done() { return !!D?.done; },
     get left() { return D?.phase == 'wait' ? HUNT : D?.phase == 'end' ? 0 : clamp(D.at + HUNT - G.time, 0, HUNT); },
-    role, runners, hit, armed, settle, control, use, able, drift, bump, saw, snapshot, restore, WAIT,
-    // nobody moves before the hunt begins, if it is the monster
-    frozen: p => on() && D.phase == 'reveal' && p.id === D.monster,
+    role, runners, hit, armed, settle, control, use, able, drift, bump, saw, snapshot, restore, WAIT, prompt, beat, BEAT, ZONE,
+    // nobody moves before the hunt begins, if it is the monster. Nor does who sits in a hiding place
+    frozen: p => on() && (D.phase == 'reveal' && p.id === D.monster || D.in[p?.id] != null),
+    // not drawn: they are inside something
+    in: id => on() && D.in[id] != null,
+    // the touch buttons ask
+    puppeteer: () => on() && D.kind == 'puppet' && D.monster === G.me,
     // how far away a name can be read: a hidden runner or the monster never gives itself away
     tag: p => (D.phase == 'wait' || D.hid[p.id] || p.id === D.monster ? 0 : role(G.me) == 'ghost' ? 30 : role(G.me) == 'monster' ? 9 : 14),
     think: bots.think, act: bots.act,
@@ -590,7 +767,7 @@ export function init(g) {
     D.ids = D.ids.map(id => (id === from ? to : id));
     if (D.monster === from) D.monster = to;
     if (D.last === from) D.last = to;
-    for (const k of ['hits', 'safe', 'free', 'bag', 'burst', 'hid', 'still', 'spots', 'gun', 'had', 'pend', 'sent', 'paidHit']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
+    for (const k of ['hits', 'safe', 'free', 'bag', 'burst', 'hid', 'still', 'spots', 'gun', 'had', 'pend', 'sent', 'paidHit', 'off', 'in', 'out', 'seen', 'slow', 'dazed']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
   });
 }
 export function reset(g, mode) {
@@ -599,4 +776,7 @@ export function reset(g, mode) {
   look.reset(mode);
   hud.reset();
   bots.reset();
+  noise.clear();
+  jobs.reset();
+  monsters.hide();
 }

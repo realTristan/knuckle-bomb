@@ -1,12 +1,19 @@
-// Horror on the screen: who is left and how long, what is in the bag or the hands, how much the monster still takes, who it is,
-// dark edges that close in with the fear. The head of the monster and the fright are js/horror/fright.js. The look is at the end of style.css.
+// Horror on the screen: who is left and how long, the jobs, what is in the bag or the hands, what can be used here, heart and
+// noise, how much the monster still takes, who it is and which one it wants to be, dark edges that close in with the fear. The
+// head of the monster and the fright are js/horror/fright.js. The look is at the end of style.css and in horror2.css.
+import * as THREE from 'three';
 import { fear } from './fear.js';
+import { MONSTERS, KINDS } from './monsters.js';
+import { JOB, NAMES, done } from './jobs.js';
+import * as noise from './noise.js';
 import { cap } from '../ui.js';
 import { pic } from '../locker.js';
-import { WEAPONS, skinOf } from '../core.js';
+import { WEAPONS, skinOf, clamp } from '../core.js';
 import * as face from './fright.js';
 export { draw as after } from './fright.js';
-let G, E = null, sig = '', bagSig = '';
+let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '';
+const V3 = new THREE.Vector3(), MARKS = 6;
+const line = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 const svg = (d, c = '', box = '0 0 24 24') => `<svg class="${c}" viewBox="${box}" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const HEAD = svg('<path d="M12 3c4 0 7 2.8 7.3 6.4A3.2 3.2 0 0 1 19 15.700c-1 3-3.700 5.300-7 5.300s-6-2.300-7-5.300a3.200 3.200 0 0 1-.3-6.300C5 5.800 8 3 12 3Z"/><path fill="#1c1230" d="M8.300 10.500a1.400 1.700 0 1 1 2.800 0 1.400 1.700 0 1 1-2.800 0Zm4.600 0a1.400 1.700 0 1 1 2.800 0 1.400 1.700 0 1 1-2.800 0ZM8.500 15.200h7c-.6 2-1.900 3-3.500 3s-2.900-1-3.500-3Z"/>');
 const GHOST = svg('<path d="M12 2.500c4.300 0 7 3.200 7 7.500v11l-2.300-1.800-2.400 1.800-2.300-1.800-2.300 1.800-2.400-1.800L5 21V10c0-4.300 2.700-7.500 7-7.500Z"/><path fill="#1c1230" d="M8.200 10a1.300 1.800 0 1 1 2.600 0 1.300 1.800 0 1 1-2.600 0Zm5 0a1.300 1.800 0 1 1 2.600 0 1.300 1.800 0 1 1-2.600 0ZM10.500 14.500a1.500 1.600 0 1 1 3 0 1.500 1.600 0 1 1-3 0Z"/>');
@@ -17,12 +24,40 @@ const ICON = {
   lunge: svg('<path d="M12 3l9 9-9 9v-5.500H8.500v-7H12ZM5 8.500h2v7H5Zm-3 1.500h1.700v4H2Z"/>'),
   boo: GHOST,
   saw: SAWS,
+  claw: svg(line('M5 3q-2 9 2 18M12 3q-1 9 1 18M19 3q0 10-4 18')),
+  step: svg('<path d="M5 20c-2-4 0-9 3-9s3 5 2 9c-.6 2.4-4 2.400-5 0ZM14 12c-1-5 1-10 4-10s4 5 2 9c-1.200 2.800-5.500 3.500-6 1Z"/>' + line('M3 7h5M2 3h8')),
+  scream: svg('<path d="M4 8c4 0 7 1.500 7 4s-3 5-7 5Z"/>' + line('M14 9q2 3 0 7M17.500 6q4 6 0 12M7 3l2 3')),
+  string: svg(line('M3 20V8M21 20V8M3 12q9 5 18 0') + '<circle cx="12" cy="14.500" r="2.600"/>'),
+  puppet: svg('<circle cx="12" cy="9" r="4"/><path d="M8.500 14h7l1.500 7h-3l-1-3h-2l-1 3H7Z"/>' + line('M5 2h14M7 2l1.500 11M17 2l-1.500 11')),
   lamp: svg('<path d="M1.500 9.500h8v5h-8zM10.500 9l4-2.500v11l-4-2.500z"/><path d="M17 8l4-3M18 12h5M17 16l4 3" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>'),
 };
+const JOBI = {
+  gen: svg('<path d="M3 8h13v10H3zM17 11h4v5h-4zM5 4h3v4H5zM5 18h2.500v3H5zM12 18h2.500v3H12z"/><path fill="#1c1230" d="m11 9-4 5h3l-1 3 4-5h-3Z"/>'),
+  wires: svg(line('M3 6q8 0 9 6t9 6M3 18q8 0 9-6t9-6') + '<path d="M2 3h3v6H2zM19 3h3v6h-3zM2 15h3v6H2zM19 15h3v6h-3z"/>'),
+  valve: svg(line('M12 3v18M3 12h18') + '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="3"/>'),
+  bell: svg('<path d="M12 2.500c4 0 6 3 6 7.500 0 4 1 6 3 7.500H3c2-1.500 3-3.500 3-7.500 0-4.500 2-7.500 6-7.500Z"/><circle cx="12" cy="20.500" r="2.300"/>'),
+  fuse: svg('<path d="M7 2h10v4H7zM7 18h10v4H7zM8 7h8v10H8z"/><path fill="#1c1230" d="m13 8-3.500 4.500H12L11 16l3.500-4.500H12Z"/>'),
+};
+const EXIT = svg('<path d="M4 2h11v20H4z"/><circle fill="#1c1230" cx="12" cy="12.500" r="1.500"/>' + line('M17 12h5M19.500 8.500 23 12l-3.500 3.500'));
+const HEART = svg('<path d="M12 21C5 15.500 2 12 2 8.200 2 5 4.300 3 7 3c2.300 0 4 1.300 5 3 1-1.700 2.700-3 5-3 2.700 0 5 2 5 5.200C22 12 19 15.500 12 21Z"/>');
+const EAR = svg(line('M7 9a6 6 0 0 1 12 0c0 4-4 4.500-4 8a3.500 3.500 0 0 1-6.500 1.800M10 9.500a3 3 0 0 1 6 0') + line('M3 6q-2 5 0 10'));
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
 
-export function init(g) { G = g; face.init(g); }
+export function init(g) {
+  G = g; face.init(g);
+  // which monster: a number key, or a tap. With the mouse caught there is nothing to click with
+  const pick = i => { const me = G.self(); if (me && i >= 0 && i < KINDS.length && G.horror?.on) G.horror.use(me, 'pick', null, me.p, { i }); };
+  const open = () => E && !E.pick.hidden && !E.cover.hidden && G.canPlay();
+  addEventListener('keydown', e => { const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n && !e.repeat && open()) pick(n[1] - 1); });
+  addEventListener('pointerdown', e => {
+    if (!open()) return;
+    for (const b of E.pick.children) {
+      const r = b.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return pick(+b.dataset.i);
+    }
+  }, true);
+}
 // ui.js makes the page after this file has started, so these wait for the first round
 function build() {
   const top = document.querySelector('#hud .h-top'), hud = document.querySelector('#hud');
@@ -30,23 +65,34 @@ function build() {
   const make = (c, html) => { const d = document.createElement('div'); d.className = c; d.innerHTML = html; d.hidden = true; return d; };
   E = {
     top: make('box h-hunt', '<span class="hr"></span><div class="heads"></div><b class="ht"></b>'),
-    hp: make('box h-hp', '<span>Monster</span><div><i></i></div>'), bag: make('h-bag', ''), edge: make('h-edge', ''), blind: make('h-blind', ''), cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b>'),
+    hp: make('box h-hp', '<span></span><div><i></i></div>'), bag: make('h-bag', ''), edge: make('h-edge', ''), blind: make('h-blind', ''), cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b><div class="h2-pick"></div>'),
+    jobs: make('box h2-jobs', ''), use: make('h2-use', '<div class="h2-ask"></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>'),
+    peek: make('h2-peek', ''), marks: make('h2-marks', '<i></i>'.repeat(MARKS)),
   };
-  for (const e of [E.top, E.hp]) top.insertBefore(e, top.querySelector('#banner'));
-  hud.prepend(E.edge, E.blind);
-  hud.append(E.bag, E.cover);
+  for (const e of [E.top, E.hp, E.jobs]) top.insertBefore(e, top.querySelector('#banner'));
+  hud.prepend(E.peek, E.edge, E.blind, E.marks);
+  hud.append(E.bag, E.use, E.cover);
   E.hud = hud;
   const q = s => hud.querySelector(s);
-  Object.assign(E, { round: q('.hr'), heads: q('.heads'), time: q('.ht'), name: q('.hn'), say: q('.hs'), count: q('.hc'), life: q('.h-hp i') });
+  Object.assign(E, { round: q('.hr'), heads: q('.heads'), time: q('.ht'), name: q('.hn'), say: q('.hs'), count: q('.hc'), life: q('.h-hp i'), who: q('.h-hp span'), pick: q('.h2-pick'), ask: q('.h2-ask'), bar: q('.h2-bar'), fill: q('.h2-bar i'), beat: q('.h2-beat'), zone: q('.h2-beat i'), needle: q('.h2-beat b'), hit: q('.h2-beat span') });
   return true;
 }
 export function round() {
   if (!E && !build()) return;
-  const D = G.horror.s, p = G.players.get(D.monster), mine = D.monster === G.me, r = G.horror.role(G.me);
-  sig = bagSig = '';
-  set(E.name, mine ? 'You are the monster' : `${p?.name || 'Somebody'} is the monster`);
-  set(E.say, mine ? 'Catch them all' : r == 'ghost' ? 'You are a ghost until the next round' : 'Run and hide');
+  sig = bagSig = jobSig = useSig = pickSig = '';
   face.show(false);
+}
+// who it is and what it is, while it is announced. It may still change its mind
+function announce(D, r) {
+  const p = G.players.get(D.monster), mine = D.monster === G.me, kind = MONSTERS[D.kind].name;
+  set(E.name, mine ? `You are the ${kind}` : `${p?.name || 'Somebody'} is the ${kind}`);
+  set(E.say, mine ? 'Catch them all' : r == 'ghost' ? 'You are a ghost until the next round' : 'Run and hide');
+  hide(E.pick, !mine);
+  E.cover.classList.toggle('h2-picking', mine);
+  if (!mine || pickSig == D.kind) return;
+  pickSig = D.kind;
+  const touch = G.input?.touch;
+  E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
 }
 export function hunt() { if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(G.horror.s.monster === G.me ? 'Hunt' : 'It is coming', ''); }
 export function ended() {
@@ -55,57 +101,133 @@ export function ended() {
     { monster: 'Nobody got away', runners: `${n} got away`, slain: 'The runners win', left: 'Next round' }[D.win]);
 }
 export const fright = () => face.play();
+export const wayOut = () => { G.ui?.banner?.(G.horror.s.monster === G.me ? 'They can get out' : 'The way out is open', ''); jobSig = ''; };
 // nothing is written over the fright
 const clear = on => { const v = on ? 'hidden' : ''; if (E.hud.style.visibility != v) E.hud.style.visibility = v; };
 export function update() {
   if (!E && !build()) return;
   const D = G.horror.s, play = G.phase == 'play', me = G.self(), r = D.phase == 'wait' || !me ? '' : G.horror.role(G.me), t = G.time;
-  hide(E.top, !r); hide(E.edge, !r); hide(E.cover, D.phase != 'reveal' || !play); hide(E.bag, !r || !play || D.phase == 'end');
+  hide(E.top, !r); hide(E.edge, !r); hide(E.cover, D.phase != 'reveal' || !play); hide(E.bag, !r || !play || D.phase == 'end' || D.out[G.me] != null);
+  hide(E.jobs, !r || D.phase == 'reveal');
+  hide(E.peek, !r || !play || D.in[G.me] == null);
   // its health shows once it has been hurt
   hide(E.hp, !r || D.hp >= D.hpMax);
   if (!E.hp.hidden && E.life._v !== D.hp) { E.life._v = D.hp; E.life.style.transform = `scaleX(${(D.hp / D.hpMax).toFixed(3)})`; }
   face.show(!E.cover.hidden, D.monster === G.me);
   clear(face.busy());
-  if (!r) { E.blind.hidden = true; return; }
-  if (!E.cover.hidden) set(E.count, String(Math.max(1, Math.ceil(D.at - t))));
+  if (!r) { E.blind.hidden = E.use.hidden = E.marks.hidden = true; return; }
+  if (!E.cover.hidden) { announce(D, r); set(E.count, String(Math.max(1, Math.ceil(D.at - t)))); }
+  if (!E.hp.hidden) set(E.who, MONSTERS[D.kind].name);
   const left = Math.ceil(G.horror.left);
   set(E.round, `Round ${D.n} of ${D.of}`);
   set(E.time, `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`);
   E.top.classList.toggle('hot', left < 20 && D.phase == 'hunt');
-  const s = [D.n, D.monster, ...D.ids.map(id => id + G.horror.role(id) + G.players.has(id) + (D.hits[id] || 0))].join();
+  const s = [D.n, D.monster, ...D.ids.map(id => id + G.horror.role(id) + G.players.has(id) + (D.hits[id] || 0) + (id in D.out))].join();
   if (s != sig) {
     sig = s;
-    E.heads.innerHTML = D.ids.filter(id => id !== D.monster && G.players.has(id)).map(id => `<i class="${id in D.free ? 'out' : D.hits[id] ? 'hurt' : ''}${id === G.me ? ' me' : ''}">${id in D.free ? GHOST : HEAD}</i>`).join('') + `<i class="saw">${SAWS}</i>`;
+    E.heads.innerHTML = D.ids.filter(id => id !== D.monster && G.players.has(id)).map(id => `<i class="${id in D.out ? 'h2-safe' : id in D.free ? 'out' : D.hits[id] ? 'hurt' : ''}${id === G.me ? ' me' : ''}">${id in D.out ? EXIT : id in D.free ? GHOST : HEAD}</i>`).join('') + `<i class="saw">${SAWS}</i>`;
   }
   bag(D, r, t);
+  jobs(D);
+  ask(D, r, t, play);
+  marks(D, r, play);
   const f = r == 'runner' ? fear() : 0;
-  E.edge.style.opacity = (r == 'monster' ? .55 : .5 + f * .5).toFixed(2);
+  E.edge.style.opacity = (r == 'monster' && D.kind == 'howl' ? 1 : r == 'monster' ? .55 : .5 + f * .5).toFixed(2);
   E.edge.classList.toggle('red', r == 'monster');
   E.edge.classList.toggle('bush', !!D.hid[G.me]);
   const k = r == 'monster' && D.blind > t ? Math.min(1, (D.blind - t) * 1.6) : 0;
   hide(E.blind, k <= 0);
   if (k > 0) E.blind.style.opacity = k.toFixed(2);
 }
-// one button for the left hand of the mouse, one for the right, with what they do now
+// one small tile for each thing the hands can do, with its key under it
 function bag(D, r, t) {
-  const pad = G.save.data.set.pad == 'trackpad', touch = G.input?.touch, keys = pad ? ['J', 'V'] : ['lmb', 'rmb'], b = D.bag[G.me] || {};
+  const touch = G.input?.touch, key = a => G.input?.keyOf?.(a) || '', b = D.bag[G.me] || {};
   const wait = k => Math.max(0, Math.ceil((D.used[G.me + k] || 0) - t));
   // with a gun the left button shoots: its picture, its name and the shots left
   const me = G.self(), gun = r == 'runner' && D.gun[G.me];
-  const l = r == 'runner' ? [gun ? ['gun', WEAPONS[gun.w].n, '', keys[0], `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, keys[0]], ['peel', 'Peel', b.peel | 0, keys[1]], ['lamp', 'Light', '', 'Q', !D.off[G.me]]] : r == 'monster' ? [['saw', 'Saw', '', keys[0]], ['lunge', 'Lunge', wait('lunge') || '', keys[1]]] : [['boo', 'Boo', wait('boo') || '', keys[0]]];
-  const s = JSON.stringify(l) + touch;
+  // [class, name, count, key, lit]
+  let l;
+  if (r == 'runner') l = [gun ? ['gun', WEAPONS[gun.w].n, '', key('fire'), `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, key('fire')], ['peel', 'Peel', b.peel | 0, key('zoom')], ['lamp', 'Light', '', key('power'), !D.off[G.me]]];
+  else if (r == 'monster') {
+    const keys = D.kind == 'puppet' ? ['zoom', 'power'] : ['fire', 'zoom'];
+    l = MONSTERS[D.kind].tools.map(([k, n], i) => [k, n, wait(k) > 1 ? wait(k) : '', key(keys[i])]);
+  } else l = [['boo', 'Boo', wait('boo') || '', key('fire')]];
+  const s = JSON.stringify(l) + touch + r;
   if (s != bagSig) {
     bagSig = s;
-    // a tile with its picture, how many are left in the corner, and the key with the name under it. A wait counts down on top
-    E.bag.innerHTML = l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
-    if (gun) E.bag.querySelector('.face').prepend(pic(l[0][4], 116, 1));
+    // heart and ear for who runs, then a tile with its picture, how many are left in the corner, and the key with the name under it
+    E.bag.innerHTML = (r == 'runner' ? `<div class="h2-me"><i class="h2-heart">${HEART}</i><i class="h2-ear">${EAR}</i></div>` : '')
+      + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
+    if (gun) E.bag.querySelector('.gun .face').prepend(pic(l[0][4], 116, 1));
     E.shots = gun ? E.bag.querySelector('.gun b') : null;
+    E.heart = E.bag.querySelector('.h2-heart'); E.ear = E.bag.querySelector('.h2-ear');
   }
   if (gun) set(E.shots, String(me.ammo[gun.w] ?? gun.n));
+  if (r != 'runner' || !E.heart) return;
+  // the heart goes with the fear, the ear lights up while I can be heard
+  const f = fear(), beat = f > .12 ? 1.15 - f * .72 : 0;
+  const k = beat ? 1 + Math.max(0, Math.sin(t * 6.283 / beat)) ** 6 * .35 : 1;
+  E.heart.style.transform = `scale(${k.toFixed(2)})`;
+  E.heart.classList.toggle('h2-on', f > .12);
+  E.ear.classList.toggle('h2-on', noise.since(G.me) < .8);
+  E.ear.classList.toggle('h2-quiet', !!me?.sneak);
+}
+function jobs(D) {
+  const s = D.jobs.map(j => j.k + (j.done ? 1 : 0)).join() + D.need + D.open;
+  if (s == jobSig) return;
+  jobSig = s;
+  E.jobs.innerHTML = D.jobs.map(j => `<i class="${j.done ? 'h2-done' : ''}">${JOBI[j.k]}</i>`).join('')
+    + (D.open ? `<b class="h2-out">${EXIT}Way out</b>` : `<b>${Math.min(done(D), D.need)}/${D.need}</b>`);
+}
+// what the use key does here, and a job that is being done
+function ask(D, r, t, play) {
+  const q = play && D.phase == 'hunt' ? G.horror.prompt() : null;
+  hide(E.use, !q);
+  if (!q) return;
+  const j = q.k == 'work' ? D.jobs[q.i] : null, touch = G.input?.touch, B = G.horror.beat;
+  const word = j ? NAMES[j.k] : { open: 'Open', leave: 'Get out', hide: 'Hide' }[q.k];
+  const s = word + touch;
+  if (s != useSig) {
+    useSig = s;
+    E.ask.innerHTML = `${touch ? '' : cap(G.input?.keyOf?.('use') || 'E')}<b>${word}</b>`;
+    E.hit.innerHTML = touch ? 'Jump' : cap(G.input?.keyOf?.('jump') || 'Space');
+  }
+  hide(E.bar, !j);
+  const beating = !!j && B.i === q.i && B.at >= 0 && t - B.t < .2;
+  hide(E.beat, !beating);
+  E.use.classList.toggle('h2-good', t - B.ok < .35);
+  if (j) E.fill.style.transform = `scaleX(${(j.at / JOB).toFixed(3)})`;
+  if (!beating) return;
+  E.zone.style.left = `${(B.zone * 100).toFixed(1)}%`; E.zone.style.width = `${G.horror.ZONE * 100}%`;
+  E.needle.style.left = `${(clamp((t - B.at) / G.horror.BEAT, 0, 1) * 100).toFixed(1)}%`;
+}
+// where the jobs and the way out are, for who runs: a small sign at the place, or at the edge towards it
+function marks(D, r, play) {
+  const on = r == 'runner' && play && D.phase == 'hunt' && D.in[G.me] == null;
+  hide(E.marks, !on);
+  if (!on) return;
+  let n = 0;
+  const me = G.self(), put = (p, kind, icon) => {
+    const e = E.marks.children[n++];
+    if (!e) return;
+    V3.set(p.x, p.y + 3.4, p.z).applyMatrix4(G.cam.matrixWorldInverse);
+    const back = V3.z > 0;
+    V3.applyMatrix4(G.cam.projectionMatrix);
+    let x = (back ? -V3.x : V3.x) * .5 + .5, y = .5 - V3.y * .5;
+    if (back) { x = x < .5 ? 0 : 1; y = .5; }
+    x = clamp(x * G.W, 28, G.W - 28); y = clamp(y * G.H, Math.min(150, G.H * .36), G.H - Math.min(170, G.H * .36));
+    if (e._k !== kind) { e._k = kind; e.innerHTML = icon; e.className = kind == 'out' ? 'h2-out' : ''; }
+    e.hidden = false;
+    e.style.transform = `translate(${x | 0}px,${y | 0}px)`;
+    e.style.opacity = Math.hypot(p.x - me.p.x, p.z - me.p.z) < 3 ? 0 : .85;
+  };
+  if (D.open && D.exit) put(D.exit.p, 'out', EXIT);
+  else for (const j of D.jobs) if (!j.done) put(j.p, j.k, JOBI[j.k]);
+  for (; n < MARKS; n++) E.marks.children[n].hidden = true;
 }
 export function reset() {
   face.stop();
   if (!E) return;
   clear(false);
-  for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover']) E[k].hidden = true;
+  for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks']) E[k].hidden = true;
 }

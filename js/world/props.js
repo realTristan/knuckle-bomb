@@ -476,7 +476,17 @@ function restore(l) {
 export function init() {
   root = new THREE.Group(); G.scene.add(root);
   mat = material();
-  G.props = { struck, danger, bait, snapshot, restore, get list() { return list; } };
+  // a magnet drags the loose things in
+  const tug = (at, r, dt) => {
+    for (const q of list) {
+      if (!light(q)) continue;
+      const p = q.o.p, dx = at.x - p.x, dz = at.z - p.z, l = Math.hypot(dx, dz);
+      if (l > r || l < .6 || Math.abs(p.y - at.y) > r) continue;
+      const f = 34 * dt / l;
+      kick(q, dx * f, p.y < at.y + .8 ? 2 : 0, dz * f, true);
+    }
+  };
+  G.props = { struck, danger, bait, snapshot, restore, tug, get list() { return list; } };
   G.on('prop', onProp); G.on('phit', onHit); G.on('shot', onShot); G.on('boom', onBoom);
   for (const e of ['duelround', 'hround', 'rematch']) G.on(e, all);
   G.on('renamed', ({ from, to }) => { for (const q of list) if (q.by === from) q.by = to; });

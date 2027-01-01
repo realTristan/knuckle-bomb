@@ -4,15 +4,19 @@ import { G, makePlayer, skinOf } from './core.js';
 import { TIME } from './toon.js';
 import './assets.js';
 import { ready as scenery } from './maps.js';
-import { makePace } from './pace.js';
+import { makePace, LEVELS } from './pace.js';
+import { wornBy } from './extras/list.js';
 
 // Each module exports init(G) and optionally update(G,dt) and reset(G,mode).
 const LOAD = {
-  input: () => import('./input.js'), world: () => import('./world.js'), fx: () => import('./fx.js'), audio: () => import('./audio.js'),
-  player: () => import('./player.js'), vehicles: () => import('./vehicles.js'), weapons: () => import('./weapons.js'), monkes: () => import('./monkes.js'),
-  bots: () => import('./bots.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), horror: () => import('./horror.js'),
-  zombies: () => import('./zombies.js'), ui: () => import('./ui.js'),
+  input: () => import('./input.js'), wheel: () => import('./wheel.js'), world: () => import('./world.js'), fx: () => import('./fx.js'), audio: () => import('./audio.js'),
+  player: () => import('./player.js'), vehicles: () => import('./vehicles.js'), weapons: () => import('./weapons.js'), den: () => import('./hideout/index.js'),
+  replay: () => import('./replay.js'), watch: () => import('./watch.js'), photo: () => import('./photo.js'), monkes: () => import('./monkes.js'),
+  bots: () => import('./bots.js'), variants: () => import('./variants.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), horror: () => import('./horror.js'),
+  zombies: () => import('./zombies.js'), weather: () => import('./weather.js'), ui: () => import('./ui.js'),
   locker: () => import('./locker.js'), powerups: () => import('./powerups.js'), net: () => import('./net.js'),
+  cup: () => import('./cup.js'), party: () => import('./party.js'),
+  extras: () => import('./extras/game.js'),
 };
 const ORDER = Object.keys(LOAD), M = {};
 const NEEDED = ['input', 'world', 'fx', 'player', 'weapons', 'monkes', 'rules', 'ui'];
@@ -26,33 +30,39 @@ let gl, scene, cam;
 
 // ---------- picture quality ----------
 // G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and
-// drops to low detail when that does not help. G.low says whether low detail is on right now.
-const remember = k => { try { return k === undefined ? +localStorage.getItem('kb.pace') || 0 : localStorage.setItem('kb.pace', k); } catch { return 0; } };
-const pace = makePace(Math.min(3, Math.max(0, remember() | 0)));
-let helped = false;
+// steps down a ladder of detail (js/pace.js) when that does not help. G.low says whether low detail is on.
+// This computer remembers where it got to.
+const remember = (key, v) => { try { return v === undefined ? +localStorage.getItem(key) || 0 : localStorage.setItem(key, v); } catch { return 0; } };
+const kept = (key, most) => Math.min(most, Math.max(0, remember(key) | 0));
+const pace = makePace(kept('kb.pace', 3), kept('kb.detail', LEVELS.length - 1));
+const FIXED = { low: { q: .3, lim: 90, ink: 16, low: true, far: 420, shadow: 1024 }, high: { q: 1, lim: 34, ink: 0, low: false, far: 420, shadow: 2048 } };
+let level = -1, shadowSize = 0;
 const sharp = () => {
   const full = Math.min(devicePixelRatio || 1, 1.5);
   return Math.max(.5, set().quality == 'high' ? full : set().quality == 'low' ? Math.min(full, 1) * Math.min(.85, pace.scale) : full * pace.scale);
 };
 function detail() {
-  const low = set().quality == 'low' || set().quality == 'auto' && helped;
+  const L = FIXED[set().quality] || LEVELS[pace.level];
+  level = pace.level;
   // pixels: below this size on screen a mesh uses its light version, and below noInk it loses its outline
-  G.farSize = low ? 90 : 34;
-  G.noInk = low ? 16 : 0;
-  if (G.fx) G.fx.lockQ = low ? .3 : set().quality == 'high' ? 1 : null;
+  G.farSize = L.lim;
+  G.noInk = L.ink;
+  G.far = L.far;
+  if (G.fx) G.fx.lockQ = L.q;
   // changing the kind of shadow builds every shader again, so only when somebody asks for it
   const type = set().quality == 'low' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   if (gl.shadowMap.type != type) {
     gl.shadowMap.type = type;
     scene.traverse(o => { if (o.receiveShadow && o.material) o.material.needsUpdate = true; });
   }
-  if (G.low !== low) { G.low = low; G.world?.shadows?.(low ? 1024 : 2048); }
+  G.low = L.low;
+  if (G.world?.shadows && shadowSize != L.shadow) { shadowSize = L.shadow; G.world.shadows(L.shadow); }
 }
 Object.defineProperty(G, 'quality', {
   get: () => set().quality,
   set(v) {
     if (!['auto', 'low', 'high'].includes(v)) return;
-    set().quality = v; helped = false; pace.help = false;
+    set().quality = v; pace.clear();
     G.save.write(); pace.rest(); detail(); resized = 1;
   },
 });
@@ -75,12 +85,12 @@ G.start = (mode, o = {}) => {
   for (const [id] of G.players) G.local('gone', { id });
   G.players.clear();
   const was = G.mapId + G.mode;
-  G.mapId = mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
+  G.mapId = mode == 'den' ? 'den' : mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
   G.mapSize = o.size || G.net?.size || G.save.data.set.size || 'l';
-  if (mode != 'practice') G.maps.played(G.mapId);
+  if (mode != 'practice' && mode != 'den') G.maps.played(G.mapId);
   G.mode = mode; G.phase = 'play'; G.time = 0; G.goal = G.net?.opts.goal || 150; G.endsAt = mode == 'match' ? LONG[G.goal] : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;
-  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins } }, load: [...d.load], w: d.load[0] }));
+  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins }, ...wornBy(d) }, load: [...d.load], w: d.load[0] }));
   for (const n of ORDER) guard(n, 'reset', mode);
   if (was != G.mapId + mode) G.maps.reveal();
   G.setScreen(null); G.local('started', { mode });
@@ -146,8 +156,11 @@ function frame(t) {
   if (G.locker?.active) { guard('locker', 'update', Math.min(all, .05)); return; }
   gl.render(scene, cam);
   G.horror?.after(gl, all);
-  if (set().quality != 'high' && !document.hidden && G.ready && pace.feed(ms, performance.now() - t0)) { resized = 1; remember(pace.tier); }
-  if (pace.help && !helped) { helped = true; detail(); }
+  if (set().quality != 'high' && !document.hidden && G.ready && pace.feed(ms, performance.now() - t0)) { resized = 1; remember('kb.pace', pace.tier); }
+  if (pace.level != level && set().quality == 'auto') { remember('kb.detail', pace.extra); detail(); }
+  else if (!shadowSize && G.world?.shadows) detail();
+  // Horror sees only as far as its lamp, and says so itself
+  if (G.mode != 'horror' && G.far && cam.far != G.far) { cam.far = G.far; cam.updateProjectionMatrix(); }
 }
 
 // ---------- loading ----------
@@ -187,15 +200,15 @@ async function warm() {
 // online rooms also wait for the files, and for every map, because the host may pick any of them
 function patient(net) {
   let turn = 0;
-  for (const k of ['quick', 'host', 'join']) {
+  for (const k of ['quick', 'host', 'join', 'watch']) {
     const f = net[k];
     net[k] = (...a) => {
       const n = ++turn;
-      if (G.ready && G.maps.here()) return f(...a);
+      if (G.ready && G.maps.here() && G.variants.here()) return f(...a);
       // say so at once. Leaving, or asking for another room, calls this one off
-      if (k != 'join' || /^[a-z]{5}$/i.test(a[0])) G.local('net', { status: { quick: 'finding', host: 'making', join: 'joining' }[k], why: '' });
+      if (!['join', 'watch'].includes(k) || /^[a-z]{5}$/i.test(a[0])) G.local('net', { status: { quick: 'finding', host: 'making', join: 'joining', watch: 'joining' }[k], why: '' });
       return new Promise(r => {
-        const go = () => G.maps.all().then(() => r(n == turn ? f(...a) : false));
+        const go = () => Promise.all([G.maps.all(), G.variants.all()]).then(() => r(n == turn ? f(...a) : false));
         if (G.ready) go(); else whenReady(go);
       });
     };

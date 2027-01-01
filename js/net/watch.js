@@ -2,7 +2,7 @@
 // and everybody looks for a host whose scores or clock do not fit what they saw happen.
 import{G}from'../core.js';
 import{Bucket}from'./guard.js';
-const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat'];
+const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat','mech'];
 const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
 const SMALL=['assist','crate','power','smash'];
 // what Horror pays: the most at once, how often in a second, how many in a row
@@ -23,9 +23,9 @@ export class Watch{
   const duel=G.rules?.duel;if(duel&&duel.phase!=='fight')return false;
   if(G.time<(p.safe||0)+.3||p.owner!==p.id||!awake||G.vehicles?.of?.(p.id))return false;
   // one count for each shooter: the player may have blocked one of them, and then does not hear those hits
-  const k=d.to+'<'+owner,full=p.king?500:100;let e=this.hurts.get(k);
-  if(!e)this.hurts.set(k,e={to:d.to,owner,hp:full+(t-(this.gifts.get(d.to)??-99)<12?100:0),t,missed:0,king:p.king});
-  if(p.king&&!e.king)e.hp=full;else if(e.king&&!p.king)e.hp=Math.min(full,e.hp);e.king=p.king;
+  const big=!!(p.king||p.giantT>G.time),k=d.to+'<'+owner,full=big?500:100;let e=this.hurts.get(k);
+  if(!e)this.hurts.set(k,e={to:d.to,owner,hp:full+(t-(this.gifts.get(d.to)??-99)<12?100:0),t,missed:0,king:big});
+  if(big&&!e.king)e.hp=full;else if(e.king&&!big)e.hp=Math.min(full,e.hp);e.king=big;
   if(t-e.t>5&&!duel)e.hp=Math.max(e.hp,Math.min(full,e.hp+20*(t-e.t-5)));
   e.hp-=Math.min(d.dmg,150)*.7;e.t=t;
   if(e.hp>-100)return false;
@@ -67,7 +67,9 @@ export class Watch{
    const w=ZOMB[d.why],k=d.id+d.why;if(!(d.n>0&&d.n<=w[0]))return;
    if(!this.paid.has(k))this.paid.set(k,new Bucket(w[1],w[2]));
    if(this.paid.get(k).take())this.earn(d.id,d.n);return}
-  if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
+  // getting even pays a splat twice over, see rules.js
+  if(d.why==='revenge'){let b=this.paid.get('even'+d.id);if(!b)this.paid.set('even'+d.id,b=new Bucket(.2,3));if(d.n>0&&d.n<=SPLAT&&b.take())this.earn(d.id,d.n)}
+  else if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
   else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}
   else if(SMALL.includes(d.why)&&d.n>0&&d.n<3&&this.small.take())this.earn(d.id,d.n)}
  // does what the host says about Horror fit what I see here?
@@ -77,7 +79,7 @@ export class Watch{
   if(t==='hhit'){const p=G.players.get(d.id);return!!m&&D.phase==='hunt'&&m.p.distanceTo(p.p)<16}
   if(t!=='hend')return true;
   if(d.win==='slain')return D.hp<=D.hpMax*.15;
-  return d.win==='runners'?G.horror.left<4:d.win==='monster'?!G.horror.runners().length:!m||!G.horror.runners().length}
+  return d.win==='runners'?G.horror.left<4||Object.keys(D.out).length>0&&!G.horror.runners().length:d.win==='monster'?!G.horror.runners().length:!m||!G.horror.runners().length}
  // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
  check(rows,time){
   let n=0;
@@ -96,5 +98,6 @@ export class Watch{
  // is it really over?
  fair(ranks){
   if(G.mode==='zombie')return G.zombies.s.phase==='over'&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK);
+  if(G.variant)return true;                                      // only its host knows, and it pays what it paid
   let top=0;for(const p of G.players.values())top=Math.max(top,Math.min(p.score,(this.base.get(p.id)||0)+(this.earned.get(p.id)||0)));
   return(G.time>=G.endsAt-5||top>=G.goal-SLACK)&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK)}}

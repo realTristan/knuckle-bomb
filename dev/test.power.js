@@ -112,7 +112,7 @@ const streaks = async () => {
     const mid = at && foe('mid', at[0], at[1], at[2]);
     G.world.blast = (...a) => { const n = blast(...a); broke += n; return n; };
     booms = []; hits = broke = 0;
-    G.weapons.give(m, k); G.weapons.power(m); step(.3); step(11, t => { key({ fire: t < .6 }); m.hp = 100; m.safe = 0; if (mid) { mid.p.set(...at); mid.v.set(0, 0, 0); mid.hp = 100; mid.alive = true; mid.safe = 0; } });
+    G.weapons.give(m, k); G.weapons.power(m); step(.3); step(k == 'giant' ? 16 : 11, t => { key({ fire: t < .6, fwd: k == 'giant' ? 1 : 0 }); m.hp = 100; m.safe = 0; if (mid) { const s = ['tornado', 'giant'].includes(k) && live.find(s => s.type == k); mid.p.set(...(s ? [s.p.x + 2, s.p.y, s.p.z] : at)); mid.v.set(0, 0, 0); mid.hp = 100; mid.alive = true; mid.safe = 0; } });
     G.world.blast = blast; key(); G.players.delete('mid'); G.local('gone', { id: 'mid' });
     return m;
   };

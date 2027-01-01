@@ -318,7 +318,7 @@ const zooms = () => {
 // every weapon of the packs in js/guns. only = pack letters or weapon names, empty = all
 const pickGuns = async only => {
   const { MORE } = await import('/js/guns/index.js'), { GUNS } = await import('/js/core.js'), names = {};
-  for (const p of 'abcdefg') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
+  for (const p of 'abcdefghij') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
   // streak items are checked in test.power.js streaks
   return Object.keys(MORE).filter(w => GUNS.includes(w)).filter(w => !only.length || only.some(o => o == w || names[o]?.includes(w)));
 };
@@ -354,6 +354,8 @@ const guns = async only => {
     const body = log, hits = body.filter(e => e[1] == 'hit' && e[2].to == q.id), shots = body.filter(e => e[1] == 'shot');
     first = shots[0]?.[0] ?? 0; let sum = 0;
     for (const e of hits) if (!down && (sum += e[2].dmg) >= 100) down = e[0] - first + .001;
+    // tools: they fetch, swap, hold, steer or fool instead
+    if (['decoy', 'monkey', 'swapper', 'magnetmine', 'duck', 'trampo'].includes(w)) { ok(w + ' goes off', shots.length > 0); continue; }
     ok(w + ' splats in good time', shots.length > 1 && (down >= (D.rel > 4 ? .15 : D.fast ? .3 : .75) && down < 5 || !!D.gentle && hits.length > 0), 'after ' + down.toFixed(2) + ' s, ' + shots.length + ' shots, ' + hits.length + ' hits, ' + Math.round(sum) + ' damage in 6 s at ' + far.toFixed(1) + ' m');
     if (D.clip) { const reloaded = () => { m.ammo[w] = 0; let t = 0; for (; t < D.rel + 3 && !(m.ammo[w] > 0); t += .1) hold(m, q, .1, t => false), G.weapons.reload(m); return m.ammo[w] == D.clip; }; ok(w + ' reloads', reloaded()); }
     [m, q] = scene(w, far, true); hold(m, q, 4);

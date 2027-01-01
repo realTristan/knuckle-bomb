@@ -140,7 +140,7 @@ export function add(type,by,mine,o,d,seed,extra){
   g.visible=true;g.scale.setScalar(1);g.rotation.set(0,0,0);
   const s={type,by,mine,p:o.clone(),d:d.clone(),v:V(),off:V(),t:0,seed,f:rng(seed),g,skip:by,
     life:4,r:.15,n:0,hit:[],state:0,tick:0,done:false,...extra};
-  const w=gunOf(s),skin=skinOf(G.players.get(by)?.look,w);s.dye=ammoOf(skin,w);wear(g,type,skin);
+  const w=gunOf(s),skin=skinOf((G.players.get(by)||G.replay?.owner(by))?.look,w);s.dye=ammoOf(skin,w);wear(g,type,skin);
   live.push(s);dye(s.dye);TYPES[type].start?.(s);dye(at);place(s);return s;
 }
 // quiet: it is only put away, so nothing of its skin bursts out
@@ -165,6 +165,7 @@ const res={wall:null,pl:null,head:false,veh:null};
 function sweep(s,dt,o={}){
   const sp=s.v.length(),len=sp*dt;if(len<1e-5)return null;
   d1.copy(s.v).divideScalar(sp);
+  if(kit.warp?.(s,d1,len))return null;             // into a portal pipe, out of the other (guns/h.js)
   const w=o.ghost?null:rayWorld(s.p,d1,len+s.r),wt=w&&w.kind!='none'&&w.t<=len+s.r?w.t:1e9;
   const h=o.noPl?null:rayPlayers(s.p,d1,Math.min(len,wt),s.skip,s.r,s.hit.length?s.hit:null);
   res.wall=res.pl=res.veh=null;
@@ -195,7 +196,7 @@ function place(s){
 }
 const face=(s,v)=>{if(v.lengthSq()>.01)s.g.quaternion.setFromUnitVectors(Z,d3.copy(v).normalize())};
 const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,gunOf(s),o);drop(s,true)};
-const owner=s=>G.players.get(s.by);
+const owner=s=>G.players.get(s.by)||G.replay?.owner(s.by);   // the play of the match has its own
 // the weapon a flying thing belongs to. Packs may have several kinds for one weapon
 const gunOf=s=>TYPES[s.type].w||s.type;
 
@@ -562,6 +563,14 @@ export function pushShots(o,d,R,cone,by){
     burst(spark,s.p,5,8,7,()=>({c:'#4be1ff'}));
   }
 }
+// a trampoline: what falls onto it (not its owner's own) goes back the way it came
+export function sendBack(at,R,by,f){
+  for(const s of live){
+    if(!PUSH.has(s.type)||s.by===by||s.v.y>=0||s.type=='blackhole'&&s.state||d2.copy(s.p).addScaledVector(s.v,.04).distanceTo(at)>R)continue;
+    s.v.multiplyScalar(-1);s.skip=null;s.life+=1.5;s.target=s.by;if(s.type=='jam'){s.state=0;s.p.y+=.4}if(s.type=='boomerang')turn(s);
+    f(s);
+  }
+}
 // an explosion elsewhere ended somebody's shot: remove the copy nearest to it. Jam jars caught in it go off too
 export function onBlast(p,d){
   if(d.w=='suck')return syncHole(d.by,p);
@@ -577,4 +586,4 @@ for(const w in MORE)for(const k in MORE[w].shots||{}){
 }
 // [mesh, size] of what flies out of weapon w, for the locker. null when it is a bullet or something without a mesh of its own
 export const flier=w=>{for(const k in TYPES){const T=TYPES[k],L=LOOK[k];if((T.w||k)===w&&!T.make&&L)return[L[0],L[2]]}return null};
-Object.assign(kit,{live,owners,add,drop,reel,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,basic,shared,toys:TOYS,EDGE});
+Object.assign(kit,{live,owners,add,drop,reel,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,sendBack,basic,shared,toys:TOYS,EDGE});

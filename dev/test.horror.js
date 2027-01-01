@@ -4,7 +4,7 @@ const run = require('./run.js'), setup = require('./horror.page.js');
 const runner = async () => {
   const { ok, step, key, begin, be } = T, H = G.horror;
   await begin();
-  ok('the forest is the first choice', G.maps.next('horror') == 'forest');
+  ok('the scary maps come first', ['forest', 'mansion'].includes(G.maps.next('horror')));
   const D = be('runner', false), me = G.self(), m = G.players.get(D.monster);
   ok('eight play, one is the monster', G.players.size == 8 && H.runners().length == 7);
   ok('no gun for a runner, no name over the monster', !me.w && !me.load.length && H.tag(m) === 0);
@@ -44,13 +44,14 @@ const monster = async () => {
   const { ok, step, key, begin, be } = T, H = G.horror;
   await begin('city');
   const D = be('monster', false), me = G.self(), at = me.p.clone(), free = () => { D.blind = -9; me.stun = 0; };
+  D.kind = 'saw'; // the round draws one of four
   key({ fwd: 1 }); step(2);
   ok('it does not run before the hunt', Math.hypot(at.x - me.p.x, at.z - me.p.z) < .5 && me.w == 'chainsaw');
   key(); step(3.2);
   let top = 0;
   key({ fwd: 1 }); step(2.5, () => { free(); top = Math.max(top, Math.hypot(me.v.x, me.v.z)); });
   ok('it is faster than a runner', top > 12.8, top.toFixed(1) + ' m/s');
-  free(); D.used = {}; key(); step(.03); key({ alt: true }); step(.03); key();
+  G.player.teleport(at, 0); be('monster', false); D.kind = 'saw'; D.phase = 'hunt'; free(); D.used = {}; key(); step(.03); key({ alt: true }); step(.03); key();
   ok('it lunges', Math.hypot(me.v.x, me.v.z) > 20, Math.hypot(me.v.x, me.v.z).toFixed(1) + ' m/s');
   step(1);
   const q = H.runners()[0], spot = G.V(...D.spots[q.id].p), score = me.score;
@@ -67,7 +68,7 @@ const monster = async () => {
   for (let i = 0; i < walls.length && size() == before; i += 8) {
     const [p, a] = walls[i];
     G.player.teleport(G.V(p.x + Math.sin(a) * 1.5, p.y - 1, p.z + Math.cos(a) * 1.5), a); me.pitch = 0;
-    key({ fire: true, fwd: 1 }); step(1, free); key();
+    D.phase = 'hunt'; D.used = {}; key({ fire: true, fwd: 1 }); step(1, free); key();
   }
   ok('walls do not stop it', size() != before);
   for (const p of H.runners()) for (let i = 0; i < 2; i++) { D.safe = {}; D.used = {}; free(); me.p.copy(p.p); G.rules.hit(p, 10, { by: me, w: 'chainsaw' }); }
@@ -141,6 +142,7 @@ const bots = async () => {
 const normal = async () => {
   const { ok, step, begin } = T;
   const look = () => [G.scene.fog.far, G.cam.far, G.world.env.sun.intensity, G.world.env.hemi.intensity].map(x => +x.toFixed(2)).join();
+  G.save.data.set.sky = 'day';
   await begin('city', 'match'); step(1); const day = look();
   await begin('city'); step(1);
   ok('night falls', look() != day && G.scene.fog.far < 35, look());

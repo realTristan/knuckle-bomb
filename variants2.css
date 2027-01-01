@@ -1,0 +1,50 @@
+/* Team match (tm-) and banana heist (hv-) */
+/* the team bars take the place of the bananas of one monke */
+#hud .h-top:has(.v-team,.v-heist) .goal{display:none}
+.tm-team,.hv-heist{display:flex;justify-content:center;gap:10px;margin:0 auto;width:min(420px,100%)}
+.tm-side{flex:1;min-width:0;background:var(--panel);border:3px solid var(--ink);border-radius:16px;padding:6px 10px 9px;box-shadow:0 5px 0 #0006;position:relative}
+.tm-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.tm-side:last-child .tm-head{flex-direction:row-reverse}
+.tm-head b{font:400 28px/1.1 var(--big);color:var(--team);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;display:inline-block}
+.tm-head span{font:400 13px/1 var(--big);color:#fff}
+.tm-bar{height:14px;border-radius:9px;background:#0007;overflow:hidden;border:2px solid var(--ink)}
+.tm-bar i{display:block;height:100%;background:var(--team);transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.3,1.6,.5,1);box-shadow:inset 0 3px 0 #fff5}
+.tm-side:last-child .tm-bar i{transform-origin:right}
+.tm-out{position:absolute;top:calc(100% + 8px);left:0;right:0;display:flex;gap:4px;justify-content:flex-start}
+.tm-side:last-child .tm-out{justify-content:flex-end}
+.tm-out span{width:34px;height:34px;border-radius:11px;background:var(--panel);border:2.5px solid var(--team);overflow:hidden;display:grid;place-items:center;animation:tm-in .3s}
+.tm-out .pic{width:44px;flex:none;filter:grayscale(.8) brightness(.8)}
+.tm-head b.tm-pop{animation:tm-pop .3s}
+.tm-close .tm-bar{animation:tm-pulse .7s infinite alternate}
+@keyframes tm-pop{40%{transform:scale(1.3) rotate(-4deg)}}
+@keyframes tm-in{from{transform:scale(0)}70%{transform:scale(1.2)}}
+@keyframes tm-pulse{to{box-shadow:0 0 0 3px #ffcb1f}}
+
+.hv-side{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--panel);border:3px solid var(--ink);border-bottom:6px solid var(--team);border-radius:16px;padding:5px 10px}
+.hv-side:last-child{flex-direction:row-reverse}
+.hv-side>div{display:grid;gap:3px;justify-items:center;flex:1;min-width:0}
+.hv-ico svg{width:36px;height:36px;display:block}
+.hv-out .hv-ico{animation:hv-shake .6s infinite}
+.hv-pips{display:flex;gap:5px}
+.hv-pips i{width:18px;height:18px;border-radius:50%;background:#0007;border:2.5px solid var(--ink)}
+.hv-pips i.on{background:var(--team);animation:tm-in .4s}
+.hv-side b{font:400 13px/1.1 var(--big);color:#fff;white-space:nowrap}
+.hv-out b{color:var(--yel)}
+@keyframes hv-shake{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.hv-marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.hv-mark{position:absolute;left:0;top:0;width:0;height:0}
+.hv-mark span,.hv-mark b,.hv-mark i{position:absolute;left:0;top:0}
+.hv-mark span{width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--panel);border:3px solid var(--team);display:grid;place-items:center;animation:hv-bob 1s ease-in-out infinite alternate}
+.hv-mark span svg{width:28px;height:28px}
+.hv-mark b{transform:translate(-50%,22px);font:400 12px/1 var(--big);color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;white-space:nowrap}
+.hv-mark i{width:0;height:0}
+.hv-mark i::after{content:'';position:absolute;left:23px;top:-8px;border:8px solid transparent;border-left:12px solid var(--team);filter:drop-shadow(0 0 2px #1c1230)}
+@keyframes hv-bob{to{translate:0 -4px}}
+
+@media(max-width:960px),(max-height:520px){
+.tm-team,.hv-heist{gap:6px}
+.tm-side{padding:3px 7px 5px;border-radius:14px}.tm-head b{font-size:20px}.tm-head span{font-size:11px}.tm-bar{height:10px}
+.tm-out{top:calc(100% + 5px);gap:2px}.tm-out span{width:24px;height:24px;border-radius:8px;border-width:2px}.tm-out .pic{width:31px}
+.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side b{font-size:11px}
+.hv-mark span{width:32px;height:32px;margin:-16px 0 0 -16px}.hv-mark span svg{width:22px;height:22px}.hv-mark i::after{left:19px}.hv-mark b{transform:translate(-50%,18px)}
+}

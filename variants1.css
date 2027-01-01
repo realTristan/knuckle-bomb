@@ -1,0 +1,67 @@
+/* Gun climb, Hot potato and King of the tower: what stands in the top middle (js/variants/climb, potato, tower) */
+.mo-cl,.mo-po,.mo-tw{margin:8px auto 0;width:min(340px,100%);box-sizing:border-box}
+.mo-cl,.mo-tw{background:#231a3aed;border-radius:16px;padding:8px 12px 10px}
+
+.mo-cl-guns{display:flex;align-items:center;justify-content:center;gap:4px}
+.mo-cl-guns span{flex:1 1 0;min-width:0;max-width:52px;background:#3a2d5c;border-radius:14px;box-shadow:inset 0 0 0 2px var(--ink)}
+.mo-cl-guns span[hidden]{display:none}
+.mo-cl-guns .pic{display:block;width:100%;height:auto}
+.mo-cl-guns .was{opacity:.4}
+.mo-cl-guns .now{flex-grow:1.7;max-width:90px;background:var(--yel);box-shadow:inset 0 0 0 3px var(--ink);animation:mo-bob 1.6s ease-in-out infinite}
+.mo-cl-guns .last{margin-left:8px;background:var(--pink)}
+.mo-cl.up .now{animation:mo-pop .45s}
+.mo-cl.down{animation:mo-shake .45s}
+.mo-cl-track{position:relative;height:10px;margin:9px 8px 6px;border-radius:5px;background:repeating-linear-gradient(90deg,#4b3d6e 0 calc(5% - 2px),var(--ink) 0 5%)}
+.mo-cl-track i{position:absolute;inset:0 auto 0 0;width:0;border-radius:5px;background:var(--yel);transition:width .3s}
+.mo-cl-track b{position:absolute;top:-9px;left:0;width:18px;height:18px;transform:translateX(-50%);transition:left .3s}
+.mo-cl-track svg,.mo-cl-lead svg,.mo-tw-head svg{display:block;width:100%;height:100%}
+.mo-cl-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
+.mo-cl-me{font-family:var(--big);font-weight:400;color:var(--yel)}
+.mo-cl-lead{display:flex;align-items:center;gap:5px;min-width:0}
+.mo-cl-lead svg{flex:none;width:16px;height:16px}
+.mo-cl-lead span{overflow:hidden;text-overflow:ellipsis}
+
+.mo-po{display:grid;justify-items:center;gap:4px}
+.mo-po-clock{display:flex;align-items:center;gap:8px;background:#231a3aed;border-radius:18px;padding:4px 18px 4px 10px;box-shadow:0 0 0 3px var(--ink)}
+.mo-po-clock svg{width:44px;height:44px;animation:mo-bob .8s ease-in-out infinite}
+.mo-po-clock b{font:400 38px/1.1 var(--big);min-width:2ch;text-align:center}
+.mo-po-spark{transform-origin:41px 9px;animation:mo-spin .5s linear infinite}
+.mo-po-who{font:400 16px/1.2 var(--big);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill}
+.mo-po.mine .mo-po-clock{background:var(--pink)}
+.mo-po.mine .mo-po-who{color:var(--yel)}
+.mo-po.hot .mo-po-clock{animation:mo-beat .5s ease-in-out infinite}
+.mo-po.hot .mo-po-clock b{color:var(--yel)}
+.mo-po.idle .mo-po-clock{opacity:.7}
+.mo-po.idle svg{animation:none}
+
+.mo-tw-head{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px}
+.mo-tw-head svg{flex:none;width:22px;height:22px}
+.mo-tw-who{font:400 16px/1.2 var(--big);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mo-tw-head span{margin-left:auto}
+.mo-tw-bar{position:relative;height:14px;margin-top:6px;border-radius:7px;background:#4b3d6e;overflow:hidden;box-shadow:0 0 0 2px var(--ink)}
+.mo-tw-bar i{position:absolute;inset:0 auto 0 0;width:0;transition:width .4s}
+.mo-tw-bar .lead{background:var(--pink)}
+.mo-tw-bar .me{background:var(--yel)}
+.mo-tw.mine{box-shadow:0 0 0 3px var(--green,#35c46a)}
+.mo-tw.mine .mo-tw-who{color:#5ee88f}
+.mo-tw.mine svg{animation:mo-beat 1s ease-in-out infinite}
+.mo-tw.theirs{box-shadow:0 0 0 3px var(--pink)}
+.mo-tw.fight{animation:mo-shake .4s infinite}
+.mo-tw.fight .mo-tw-who{color:#ff7aa8}
+
+@keyframes mo-bob{50%{transform:translateY(-3px)}}
+@keyframes mo-pop{0%{transform:scale(.5) rotate(-12deg)}60%{transform:scale(1.25) rotate(5deg)}}
+@keyframes mo-shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@keyframes mo-beat{50%{transform:scale(1.1)}}
+@keyframes mo-spin{to{transform:rotate(360deg)}}
+
+@media(max-width:960px),(max-height:520px){
+  .mo-cl,.mo-po,.mo-tw{margin-top:4px}
+  .mo-cl{width:min(240px,100%);padding:5px 7px 6px;border-radius:14px}
+  .mo-cl-guns{gap:3px}.mo-cl-guns .last{margin-left:3px}
+  .mo-cl-track{margin:7px 6px 4px;height:8px}
+  .mo-cl-row,.mo-tw-head{font-size:12px;gap:5px}
+  .mo-tw{width:min(240px,100%);padding:5px 8px 7px;border-radius:14px}
+  .mo-tw-who{font-size:13px}.mo-tw-head svg{width:17px;height:17px}.mo-tw-bar{height:10px;margin-top:4px}
+  .mo-po-clock{padding:2px 12px 2px 6px;gap:5px}.mo-po-clock svg{width:30px;height:30px}.mo-po-clock b{font-size:26px}.mo-po-who{font-size:13px}
+}

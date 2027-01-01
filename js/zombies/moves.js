@@ -8,8 +8,8 @@ import { bite, sight, turn } from './brain.js';
 import * as draw from './moves.fx.js';
 import { chilled } from '../weapons/combat.js';
 
-const SK = ['throw', 'doze', 'pull', 'under', 'fade', 'zap', 'ooze'];   // the place in this list goes over the network
-const LONG = { throw: 1, doze: .875, pull: 2.1, fade: 2.4, zap: .8, ooze: .7 };  // seconds
+const SK = ['throw', 'doze', 'pull', 'under', 'fade', 'zap', 'ooze', 'charge', 'wail', 'heave', 'copy'];   // the place in this list goes over the network
+const LONG = { throw: 1, doze: .875, pull: 2.1, fade: 2.4, zap: .8, ooze: .7, charge: 1.7, wail: 2.2, heave: 1.5, copy: 4 };  // seconds
 // look2.js draws by sp too: when the case is gone from the hand, how deep the digger is, how faint the ghost
 const LET = .6, TUG = .6 / 2.1;                                         // sp when the case leaves the hand, and when the pull starts
 const WAKE = 12, DOZE_MOST = 30, ZAP = 5, DIG = 9, DIG_MOST = 4, RUMBLE = .8, SINK = .22, UP = .78, SOLID = 3.4, SLOWED = 5;
@@ -19,7 +19,7 @@ let G, api;
 const A = V(), B = V();
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
-const mind = z => z.mv ||= { cool: G.time + rr(1.5, 3.5), solid: G.time + SOLID, dozed: 0 };
+export const mind = z => z.mv ||= { cool: G.time + rr(1.5, 3.5), solid: G.time + SOLID, dozed: 0 };
 
 // ---------- what the rules ask ----------
 export function born(z) { z.sk = z.k == 'sleeper' ? 'doze' : null; z.sp = z.sk ? ASLEEP : 0; z.mv = null; }
@@ -37,8 +37,14 @@ export function lasts(z) {
 }
 // how much of a hit gets through: a tin one has its plate in front
 export function harm(z, m) {
+  if (weak(z, m)) return +(m.dmg * 2.5).toFixed(1);
   if (z.k != 'tin' || !m.d) return m.dmg;
   return front(z, -m.d[0], -m.d[2]) ? +(m.dmg * .25).toFixed(1) : m.dmg;
+}
+// a boss has one place that hurts much more: its head, or its back
+export function weak(z, m) {
+  const w = KINDS[z.k].weak;
+  return w == 'head' ? !!m.head : w == 'back' && !!m.d && front(z, m.d[0], m.d[2]);
 }
 // is the way x,zz from it within 60 degrees of where it faces
 export function front(z, x, zz) {
@@ -68,10 +74,10 @@ export function puddles(l) {
 }
 
 // ---------- one zombie, on the host ----------
-function start(z, sk) { z.sk = sk; z.sp = sk ? .01 : 0; }
-function stop(z, rest) { z.sk = null; z.sp = 0; mind(z).cool = G.time + rest; }
+export function start(z, sk) { z.sk = sk; z.sp = sk ? .01 : 0; }
+export function stop(z, rest) { z.sk = null; z.sp = 0; mind(z).cool = G.time + rest; }
 // moves sp on. True at the moment it passes k
-function passes(z, dt, k) {
+export function passes(z, dt, k) {
   const was = z.sp;
   z.sp = Math.min(1, was + dt / LONG[z.sk]);
   return was < k && z.sp >= k;
@@ -88,7 +94,7 @@ export function run(z, b, p, d, busy, dt) {
   return MOVE[z.k]?.(z, b, p, d, busy, dt) || false;
 }
 // what porter, magnet and sparky share: wait, then stand and do it
-function special(sk, rest, may, during) {
+export function special(sk, rest, may, during) {
   return (z, b, p, d, busy, dt) => {
     const m = mind(z);
     if (z.sk != sk) {
@@ -102,7 +108,7 @@ function special(sk, rest, may, during) {
     return true;
   };
 }
-const MOVE = {
+export const MOVE = {
   porter: special('throw', () => rr(3.5, 5.5), d => d > 4 && d < 18, (z, p, dt) => {
     if (!passes(z, dt, LET) || !p) return;
     const from = A.copy(z.p).setY(z.p.y + 2.8 * z.scale), t = .5 + flat(z.p, p.p) / 16;

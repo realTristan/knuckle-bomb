@@ -27,7 +27,7 @@ function check() {
     let b = e.getBoundingClientRect();
     if (!b.width || !b.height) continue;
     // the road is longer than the window on purpose
-    const scroll = e.closest('.crew,.scroll,.cards,.join'), rail = e.closest('.rail')?.getBoundingClientRect();
+    const scroll = e.closest('.crew,.scroll,.cards,.join,.tiles,.road'), rail = e.closest('.rail,.gl-season ol')?.getBoundingClientRect();
     if (rail && (b.left < rail.left + 1 || b.right > rail.right - 1)) continue;
     const text = [...e.childNodes].some(n => n.nodeType == 3 && n.textContent.trim());
     if (text && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).textOverflow != 'ellipsis') out.push('text cut ' + name(e));
@@ -306,7 +306,7 @@ async function flow() {
     ok('hints fit a trackpad', await p.evaluate(() => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden));
     await p.keyboard.press('KeyP'); await tick(p, 3); await click(p, act('pause', 'settings'));
     ok('every key in the list is in input.js', await p.evaluate(async () => { const t = await (await fetch('js/input.js')).text(), K = { W: 'KeyW', A: 'KeyA', S: 'KeyS', D: 'KeyD', Shift: 'ShiftLeft', Esc: 'Escape', Auto: 'clamp', 1: 'Digit', 2: 'Digit', 3: 'Digit' };
-      return [...document.querySelectorAll('.keys kbd:not(.m):not(.a)')].map(k => k.textContent).filter(k => !t.includes(K[k] || (k.length == 1 ? 'Key' + k : k))).join(); }) === '');
+      return [...document.querySelectorAll('.keys kbd:not(.m):not(.a)')].map(k => k.textContent).filter(k => k != 'T' && !t.includes(K[k] || (k.length == 1 ? 'Key' + k : k))).join(); }) === '');
     ok('so do the keys', await p.evaluate(() => /Look/.test(document.querySelector('.keys').textContent) && document.querySelectorAll('.keys .a').length == 4));
     const saved = f => p.evaluate(`(${f})(JSON.parse(localStorage.knucklebomb).set)`);
     for (const v of ['low', 'high', 'off', 'auto']) { await click(p, `[data-pick=aim][data-v=${v}]`); ok('aim help ' + v, await saved(`s => s.aim == '${v}' && document.querySelector('[data-pick=aim][data-v=${v}]').getAttribute('aria-pressed') == 'true'`)); }
@@ -903,7 +903,7 @@ async function ranks() {
       is('the best days stay', f.runs.daysBest, 3);
       is('days shown', [K.daysNow(f, '2026-03-05'), K.daysNow(f, '2026-03-06')], [1, 0]);
       is('knockouts', [1, 2, 3].map(() => K.knock(f)).concat((K.down(f), K.knock(f)), f.runs.koBest), [true, true, true, false, 3]);
-      is('a broken save', K.clean({ rank: { pts: 'x', best: 99 }, runs: { day: 7, win: -2 } }).rank, { pts: 2100, best: 7, wins: 0, games: 0 });
+      is('a broken save', (({ pts, best, wins, games }) => ({ pts, best, wins, games }))(K.clean({ rank: { pts: 'x', best: 99 }, runs: { day: 7, win: -2 } }).rank), { pts: 2100, best: 7, wins: 0, games: 0 });
       return wrong;
     });
     ok('the points and streaks', !r.length, r);

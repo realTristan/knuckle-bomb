@@ -1,3 +1,4 @@
+import { SEASON_STYLES, SEASON_TITLES } from './season.js';
 // Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
 // A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
 // sent: add at the end, never move or remove one.
@@ -26,6 +27,7 @@ export const STYLES = [
   ['Icicle', 55, 4, '#9fe4ff', '#d8f6ff', '#ffffff'], ['Sunset', 61, 2, '#ff9a4d', '#ff5f9e', '#b07bff'], ['Ghostly', 66, 3, '#f4f0ff', '#9d8fd6', '#f4f0ff'],
   ['Chrome', 72, 4, '#aebad6', '#eef3ff', '#ffffff'], ['Neon', 78, 3, '#ff5ce1', '#3df5ff', '#ff5ce1'], ['Solid gold', 84, 4, '#ffb81f', '#ffe27a', '#ffffff'],
   ['Galaxy', 90, 2, '#a77bff', '#ff7ae0', '#6fa8ff'], ['Rainbow', 96, 6, '#ff6a6a', '#ffe04a', '#5fb4ff'],
+  ...SEASON_STYLES,
 ];
 export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" maxlength="${LONG}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></span>`;
 // what it takes: a number in the save, how much, and how the locker says it. Nothing: for everybody
@@ -35,11 +37,13 @@ export const TITLES = [
   ['Winner', 'wins', 1, 'Win a match'], ['Champion', 'wins', 25, '25 wins'], ['Hall of famer', 'wins', 100, '100 wins'],
   ['On a roll', 'winBest', 5, '5 wins in a row'], ['Untouchable', 'koBest', 8, '8 knockouts in one life'], ['Regular', 'daysBest', 7, '7 days in a row'],
   ['Silver fist', 'best', 2, 'Reach Silver'], ['Golden fist', 'best', 3, 'Reach Gold'], ['Diamond fist', 'best', 5, 'Reach Diamond'], ['Monke master', 'best', 6, 'Reach Master'], ['Top banana', 'best', 7, 'Reach Kong'],
+  ...SEASON_TITLES,
 ];
 // the secret code opens all but those that a rank gives
 export function ownsTitle(d, i) {
   const [, k, n] = TITLES[i] || [, 'never', 1];
   if (!k) return true;
+  if (k == 'season') return d.all === true || !!d.own?.includes('title:' + i);
   if (k == 'best') return (d.rank?.best | 0) >= n;
   return d.all === true || ((k in (d.runs || {}) ? d.runs[k] : d[k]) | 0) >= n;
 }

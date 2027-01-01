@@ -76,6 +76,13 @@ const WHO = [
   ['prism', ['#ff4d5e', '#ff9a1f', '#ffe02e', '#35c46a', '#2f8df6', '#8c5cf0']],  // Prism
   ['tempest', ['#fff04a', '#7fd8ff', '#6a4cff']],                                 // Stormcaller
   ['kong', ['#ff4a0a', '#ffd23a', '#241a30']],                                    // Kong
+  ['melt', ['#ff6a0a', '#ffd23a', '#231a28'], { hot: 1 }],                        // Molten
+  ['statue', ['#ffc21f', '#fff0a8'], { bits: 'i_cup' }],                          // Trophy case
+  ['rainbow', ['#ff1440', '#ff8a1e', '#1fb4ff', '#27d977']],                      // Mood ring
+  ['bubble', ['#d4f6ff', '#3ed0f2']],                                             // Fish tank
+  ['ghost', ['#6dffb8', '#eefcff']],                                              // Haunted
+  ['flat', ['#1c52c8', '#f4f8ff'], { bits: 'i_ruler' }],                          // Blueprint
+  ['statue', ['#ffc91f', '#ffe884'], { bits: 'i_star' }],                         // Gold finish
 ];
 export const endOf = skin => WHO[skin]?.[0] || null;
 
