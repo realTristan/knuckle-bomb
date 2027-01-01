@@ -1,4 +1,4 @@
-// What you see when the water, the lava or open space bites: a shark that jumps out after you, a splash, a spring of light
+// What you see when the water, the lava or open space bites: a shark or a crocodile that jumps out after you, a splash, a spring of light
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.js';
 import { Batch, mats } from './build.js';
@@ -27,22 +27,38 @@ function shark() {
   G.scene.add(g);
   return { g, t: 9, x: 0, z: 0, yaw: 0, y: 0 };
 }
+function croc() {
+  const b = new Batch(), g = new THREE.Group(), green = '#4f9a3f', dark = '#3a7a33', white = '#fffbe6';
+  b.cyl(green, .7, .95, 1.8, 0, 0, -.3, .07, 8, [Math.PI / 2, 0, 0]); b.cyl(green, .12, .7, 2.2, 0, .05, -2.3, .06, 8, [-Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 6; i++) b.box(dark, .5 - i * .05, .35, .25, 0, .85 - i * .1, .3 - i * .55, .04);
+  b.box(green, 1.1, .4, 2.3, 0, .85, 1.5, .06, [-.55, 0, 0]); b.box(green, 1, .35, 2.1, 0, -.5, 1.5, .06, [.3, 0, 0]); b.box('#d9304f', .8, .8, .3, 0, .1, .7, 0);
+  for (const s of [1, -1]) {
+    b.ball(white, .28, s * .38, 1.15, .7, .04); b.box('#1c1230', .1, .3, .1, s * .38, 1.17, .96, 0); b.box(green, .9, .25, .4, s * .95, -.5, -.2, .05, [0, 0, -s * .4]);
+    for (let i = 0; i < 4; i++) { b.box(white, .12, .25, .14, s * .42, .55 + i * .27, 1 + i * .42, .02); b.box(white, .12, .25, .14, s * .38, -.15 - i * .12, 1 + i * .4, .02); }
+  }
+  g.add(b.mesh(mats.decor)); g.visible = false; G.scene.add(g);
+  return { g, t: 9, x: 0, z: 0, yaw: 0, y: 0 };
+}
+const LOOK = {
+  shark: ['#ffffff', '#7fdcff', 'splash'], croc: ['#dfffb0', '#4fb58a', 'splash'], magma: ['#ffcb1f', '#ff5a1f', 'toast'],
+  void: ['#9ff5ff', '#8c5cf0', 'bubble'], spike: ['#e9edf8', '#8d93b8', 'punch'], boulder: ['#b9ae94', '#8a8068', 'land'],
+};
 // d is a 'hurt' event
 export function bite(d) {
   if (!Array.isArray(d.p)) return;
   at.fromArray(d.p);
   const w = d.w, near = d.id == G.me ? null : at;
-  if (w != 'shark' && w != 'magma' && w != 'void') return;
-  const c = { shark: ['#ffffff', '#7fdcff'], magma: ['#ffcb1f', '#ff5a1f'], void: ['#9ff5ff', '#8c5cf0'] }[w];
+  if (!Object.hasOwn(LOOK, w)) return;
+  const c = LOOK[w];
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * 6.283;
     G.fx?.cube?.({ p: V(at.x + Math.cos(a) * .7, at.y + .3, at.z + Math.sin(a) * .7), v: V(Math.cos(a) * 3, 6 + i % 3 * 2, Math.sin(a) * 3), s: .2, c: c[i % 2], life: .9, g: 18, b: 0, fl: -2 });
   }
-  G.audio?.play?.({ shark: 'splash', magma: 'toast', void: 'bubble' }[w], { p: near });
-  if (w != 'shark') return;
+  G.audio?.play?.(c[2], { p: near });
+  if (w != 'shark' && w != 'croc') return;
   G.audio?.play?.('chomp', { p: near });
-  let s = all.find(q => q.t >= TIME);
-  if (!s) { if (all.length >= MOST) return; all.push(s = shark()); }
+  let s = all.find(q => q.w == w && q.t >= TIME);
+  if (!s) { if (all.filter(q => q.w == w).length >= MOST) return; all.push(s = w == 'croc' ? croc() : shark()); s.w = w; }
   const p = G.players.get(d.id);
   Object.assign(s, { t: 0, x: at.x, z: at.z, y: G.world.map.sea || 0, yaw: p ? p.yaw + Math.PI : 0 });
 }

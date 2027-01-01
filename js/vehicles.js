@@ -420,7 +420,7 @@ function step(v, dt) {
   if (v.driver && !p?.alive) { unseat(v.driver); return; }
   const o = control(p), local = simulates(v);
   // wheels do not like water or lava
-  if (local && v.kind != 'chopper' && W.hazard?.(v.p.x, v.p.y, v.p.z) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
+  if (local && v.kind != 'chopper' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
   v.aimYaw += turnTo(v.aimYaw, p ? p.yaw : v.yaw) * (1 - Math.exp(-(v.kind == 'tank' ? 9 : 16) * dt));
   v.aimPitch = ease(v.aimPitch, p ? p.pitch : 0, 14, dt);
   if (local) {

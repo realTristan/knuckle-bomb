@@ -33,7 +33,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `sea` | height of the sea, `null` for none |
 | `stars` | no clouds |
 | `air` | gravity, 1 is normal. Everything that moves multiplies with `G.grav` |
-| `hazard(x, y, z)` | `'shark'`, `'magma'` or `'void'` where it bites, nothing where it does not |
+| `hazard(x, y, z, t)` | `'shark'`, `'croc'`, `'magma'`, `'void'`, `'spike'` or `'boulder'` where it bites, nothing where it does not. `t` is `G.time`, the same on every page: a trap may use it. Without `t` the bots ask where not to walk |
 | `slick(x, y, z)` | true where the floor is ice |
 | `without` | chaos events that make no sense here |
 | `tick(t, dt, now)` | things that move. Only looks: what moves on one page must not decide anything on another |

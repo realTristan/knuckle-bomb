@@ -838,8 +838,8 @@ function stepMood(raw) {
 const world = {
   collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild,
   ground: (x, z, y) => floorAt(x, z, y),
-  // what bites there: 'shark', 'magma' or 'void', the map knows. Lava from the chaos event is another thing
-  hazard: (x, y, z) => M?.hazard?.(x, y, z) || '',
+  // what bites there, or nothing. With a time (G.time, the same on every page) traps count only while they are out. Lava from the chaos event is another thing
+  hazard: (x, y, z, t) => M?.hazard?.(x, y, z, t) || '',
   ice(on) { icy = !!on; world.slippery = icy; },
   mood(k) { mood = MOODS[k] ? k : 'day'; },
   // draw the city's shadows again, at another size when one is given
