@@ -59,4 +59,4 @@ The game has explosions, flashes and shaking. Blood is off unless you turn it on
 
 ## Credits
 
-three.js, and the fonts Bungee and Figtree. See `LICENSES.md`.
+three.js, the fonts Bungee and Figtree, and a rain recording by alex36917. See `LICENSES.md`.

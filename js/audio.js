@@ -872,8 +872,20 @@ function keep(k, ears) {
   ears.forEach((d, i) => b.copyToChannel(d, i));
   X.beds.set(k, b);
 }
+// recorded, not painted: 24 seconds that come round without a seam, and one more, as a browser may cut the ends of an mp3
+const TAPES = { rain: new URL('./audio/tapes/rain.mp3', import.meta.url) }, TAPE = 24, TAPE_AT = .5;
+async function tape(k) {
+  try {
+    const r = await fetch(TAPES[k]);
+    if (r.ok) X.beds.set(k, await X.ctx.decodeAudioData(await r.arrayBuffer()));
+  } catch { /* no network: rain without a sound */ }
+}
 function loopOf(k) {
   if (X.beds.has(k)) return X.beds.get(k);
+  if (TAPES[k]) {
+    if (!asked.has(k)) { asked.add(k); tape(k); }
+    return;
+  }
   if (painter === null) try {
     painter = new Worker(new URL('./audio/beds.js', import.meta.url), { type: 'module' });
     painter.onmessage = ({ data }) => keep(data.k, data.ears);
@@ -943,7 +955,9 @@ const audio = {
       const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = buffer; s.loop = true; f.type = 'lowpass'; f.frequency.value = 11000; f.Q.value = .3; g.gain.value = 0;
       s.connect(f); f.connect(g); g.connect(X.sfx);
-      s.start(t, rr(0, buffer.duration));
+      const from = TAPES[k] ? TAPE_AT : 0, long = TAPES[k] ? TAPE : buffer.duration;
+      if (from) { s.loopStart = from; s.loopEnd = from + long; }
+      s.start(t, from + rr(0, long));
       X.bed = b = { k, s, f, g, at: -1, dull: false };
     }
     if (Math.abs(b.at - v) < .03 && b.dull == dull) return;

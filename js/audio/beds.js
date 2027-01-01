@@ -50,18 +50,6 @@ function flurry(out, at, n, seconds, d, cut, v) {
 
 // [loudness of the finished loop, recipe]
 const BEDS = {
-  // Soft and low. Anything bright and close together here is heard as radio static
-  rain: [.075, out => {
-    const gust = t => (.65 + .35 * swell(t, 2)) * (.8 + .4 * swell(t, 5, 1));
-    // the whole shower, far off and dull, a little different in each ear
-    for (const side of [.12, .88]) band(out, 'lowpass', .5, t => 430 + 170 * swell(t, 2, side), t => .5 * gust(t), side);
-    // round drops on leaves and roofs: each has a pitch and falls a little
-    often(620, t => { const f = rr(260, 820); note(out, t, rr(.02, .05), f, f * .6, (.04 + Math.random() ** 3 * .3) * gust(t), rr(.08, .92), .003); });
-    // drips into puddles close by, rising
-    often(130, t => { const f = rr(650, 1500); note(out, t, rr(.03, .075), f, f * rr(1.3, 1.8), (.05 + Math.random() ** 2 * .24) * gust(t), rr(.08, .92), .003); });
-    // now and then a dull pat on the ground
-    often(170, t => tick(out, t, rr(.012, .025), rr(450, 1200), (.2 + Math.random() ** 3) * gust(t), rr(.05, .95)));
-  }],
   // fog: a few narrow whistles that come and go, buffeting, and leaves when it picks up
   wind: [.08, out => {
     [[270, 9, 1, 0, .1], [420, 12, 2, 2, .35], [640, 15, 3, 4, .8]].forEach(([f, q, n, at, side]) =>
