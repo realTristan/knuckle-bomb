@@ -348,7 +348,7 @@ async function block() {
   await run({ w: 800, h: 450, url: '?net=local' }, async (p, er, { context, base }) => {
     const q = await context.newPage(); q.on('pageerror', e => er.push(e.message)); await q.goto(base + '?net=local'); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 });
     await noDraw(p); await noDraw(q);
-    const meet = async kind => { await p.evaluate(k => G.net.host(false, k), kind); const code = await p.evaluate(() => G.net.code); await q.evaluate(c => G.net.join(c), code); for (const x of [p, q]) await x.waitForFunction(() => G.net.peers.length == 1, null, { timeout: 15000 }); return q.evaluate(() => G.net.peers[0].id); };
+    const meet = async kind => { await p.evaluate(k => G.net.host(false, k), kind); const code = await p.evaluate(() => G.net.code); await q.evaluate(c => G.net.join(c), code); await p.waitForFunction(() => G.net.room?.people.length == 2); await p.evaluate(() => G.net.start()); for (const x of [p, q]) await x.waitForFunction(() => G.net.peers.length == 1, null, { timeout: 15000 }); return q.evaluate(() => G.net.peers[0].id); };
     await meet('match'); await p.evaluate(() => { G.setScreen(null); G.setScreen('pause'); }); await p.waitForFunction(() => document.querySelector('[data-s=pause] .ban')); await wait(450);
     const name = await q.evaluate(() => G.self().name);
     ok('the real player is listed', await p.evaluate(() => [...document.querySelectorAll('.plist .nm')].map(e => e.textContent).join()) == await p.evaluate(() => G.players.get(G.net.peers[0].id).name), name);

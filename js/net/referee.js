@@ -11,20 +11,23 @@ export class Referee{
  // a round begins: the next one, or the same number once more after a draw
  // mine: I run this duel myself
  start(d,mine){
-  const ok=mine||!this.open&&this.top<WIN&&(d.n===this.n+1||this.again&&d.n===this.n);
+  // both of us may have begun this round, while the job of host changed hands. Then theirs counts
+  const ok=mine||this.twice(d)||!this.open&&this.top<WIN&&(d.n===this.n+1||this.again&&d.n===this.n);
   if(ok){
    // the same round goes on after a broken line, with the time and the harm in this book
    const on=d.n===this.n,{harm,open}=this;
    const spent=!on?null:mine?open?75-(G.rules?.duel?.len??75):null:this.spent;
-   this.n=d.n;this.open=true;this.again=false;this.spent=null;this.fresh();this.loose=!!mine;
+   this.n=d.n;this.open=true;this.again=false;this.spent=null;this.fresh();this.loose=this.own=!!mine;
    if(spent!=null){this.at=now()-spent;this.harm=harm}}
   return ok}
+ twice(d){return this.loose&&this.own&&d.n===this.n&&now()-this.at<6}
  get top(){return Math.max(0,...this.wins.values())}
  get begun(){return this.n>0}
  died(id){if(this.open)this.fell.add(id)}
  hurt(d){if(this.open&&d.by!=null&&d.by!==d.id)this.harm.set(d.by,(this.harm.get(d.by)||0)+Math.min(100,d.dmg))}
  end(d,mine){
-  if(mine){this.open=true;this.n=d.n}
+  if(mine){this.open=true;this.n=d.n;this.ended=now()}
+  else if(!this.open&&d.n===this.n&&now()-this.ended<6)return true;   // said twice, for the same reason
   if(!this.open||d.n!==this.n)return false;
   const ids=[...G.players.values()].filter(p=>!p.dummy).map(p=>p.id),other=ids.find(id=>id!==d.win),late=now()-this.at>LONG;
   const a=this.harm.get(d.win)||0,b=this.harm.get(other)||0,even=Math.abs(a-b)<=NEAR;

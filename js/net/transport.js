@@ -16,7 +16,7 @@ const text=(n,abc)=>{
  let s='';const max=256-256%abc.length;
  while(s.length<n)for(const b of crypto.getRandomValues(new Uint8Array(n)))if(b<max&&s.length<n)s+=abc[b%abc.length];
  return s};
-const REASON={4001:'version',4002:'not found',4003:'full',4004:'many',4008:'today',4009:'removed',4010:'unavailable'};
+const REASON={4001:'version',4002:'not found',4003:'full',4004:'many',4006:'idle',4008:'today',4009:'removed',4010:'unavailable'};
 
 function openRelay(kind,{code='',not='',game='match',key=''},on){return new Promise((done,fail)=>{
  const ws=new WebSocket(`${URL_}/${kind}?v=${VERSION}&code=${code}&not=${not}&kind=${game}&key=${key}`),ids=new Set();

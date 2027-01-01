@@ -1,6 +1,7 @@
 // node dev/line.test.js <folder that has wrangler or miniflare in node_modules>   a real duel between two pages over relay/,
-// where the line of one is cut again and again. With the word silent the line goes dead without closing instead
-const fs = require('fs'), path = require('path'), run = require('./run.js'), ROOT = path.join(__dirname, '..');
+// where the line of one is cut again and again. With the word silent the line goes dead without closing instead,
+// and with hidden the two tabs take turns in being hidden, as when one person looks at the other tab, on a slow line
+const assert = require('assert'), fs = require('fs'), path = require('path'), run = require('./run.js'), ROOT = path.join(__dirname, '..');
 const { Miniflare, convertV4MiniflareOptions: old = x => x } = require(path.resolve(process.argv[2] || '.', 'node_modules/miniflare'));
 const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'relay/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 const PORT = 9951, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -59,11 +60,18 @@ run({ url: '?skip=fx,audio,monkes', w: 300, h: 170 }, async (first, errors, { co
     p.on('pageerror', e => errors.push(n + e.message));
     p.on('console', m => m.type() == 'error' && !/ERR_|fonts|WebSocket/.test(m.text()) && errors.push(n + m.text().slice(0, 200)));
     await p.addInitScript(() => {
-      const W = WebSocket;
-      window.socks = []; window.gone = false;
+      const W = WebSocket, raf = requestAnimationFrame.bind(window), tick = setInterval.bind(window), held = [];
+      window.socks = []; window.gone = false; window.lag = 0;
+      // a hidden tab draws nothing and its clock ticks once a second at most
+      let hid = false;
+      window.requestAnimationFrame = f => hid ? held.push(f) : raf(f);
+      window.setInterval = (f, ms, ...a) => { let was = 0; return tick(() => { const t = performance.now(); if (hid && t - was < 990) return; was = t; f(...a); }, ms); };
+      Object.defineProperty(document, 'hidden', { get: () => hid });
+      window.hide = h => { hid = h; document.dispatchEvent(new Event('visibilitychange')); if (!h) held.splice(0).forEach(f => raf(f)); };
       window.WebSocket = class extends W { constructor(u) { super(gone ? 'ws://127.0.0.1:1/' : u); socks.push(this); this.addEventListener('message', e => { if (this.dead) e.stopImmediatePropagation(); }); }
+        set onmessage(f) { super.onmessage = e => lag ? setTimeout(f, lag, e) : f(e); }
         // dead: nothing gets through either way, not even the news that it is closed
-        send(s) { if (!this.dead) super.send(s); }
+        send(s) { if (this.dead) return; if (lag) setTimeout(() => super.send(s), lag); else super.send(s); }
         close(...a) { if (!this.dead) super.close(...a); } };
     });
     await p.goto(base + '?skip=fx,audio,monkes&relay=ws://127.0.0.1:' + PORT);
@@ -107,9 +115,44 @@ run({ url: '?skip=fx,audio,monkes', w: 300, h: 170 }, async (first, errors, { co
     await until('A wins', async () => (await see(A)).screen === 'results', 26000);
     ok('never coming back loses the duel', (await see(A)).why === 'left');
   };
+  const hidden = async () => {
+    for (const p of [A, B]) await p.evaluate(() => { lag = 90; });
+    const view = p => p.evaluate(() => { const D = G.rules.duel, l = [...G.players.values()].filter(q => !q.bot).sort((a, b) => a.id < b.id ? -1 : 1);
+      return { on: G.online, host: G.isHost, time: G.time, bots: G.players.size - l.length, hp: l.map(q => q.alive ? q.hp : 0), same: JSON.stringify(D ? [D.n, D.phase, D.wins && l.map(q => D.wins[q.id] | 0)] : [G.phase, l.map(q => q.score)]) }; });
+    const fire = (p, dmg) => p.evaluate(dmg => {
+      const me = G.self(), he = [...G.players.values()].find(q => !q.bot && q.id !== G.me), D = G.rules.duel;
+      if (!he?.alive || !me.alive || D && D.phase !== 'fight') return;
+      he.safe = 0; const w = D ? D.load[0] : 'sniper';
+      G.send('shot', { id: me.id, w, o: me.p.toArray(), d: [0, 0, -1], s: 1 }); G.rules.hit(he.id, dmg, { by: me.id, w });
+    }, dmg);
+    for (const kind of ['duel', 'match']) {
+      await B.evaluate(() => hide(false)); await A.evaluate(() => hide(false));
+      await A.evaluate(k => G.net.host(false, k), kind); const code = await A.evaluate(() => G.net.code);
+      // the one who made the room looks away before the other comes in
+      await A.evaluate(() => hide(true)); assert(await B.evaluate(c => G.net.join(c), code), 'joined');
+      await until('both in the lobby', () => A.evaluate(() => G.net.room?.people.length === 2)); await wait(10500); await A.evaluate(() => G.net.start());
+      await until('both play', async () => (await Promise.all([view(A), view(B)])).every(v => v.on), 8000); ok(kind + ': a hidden host can start, also after ten seconds in the lobby');
+      await A.evaluate(() => { if (G.mode === 'match') G.time = Math.max(G.time, 1); });
+      let front = B, back = A, hurt = 0, most = 0, swaps = 0; const seen = new Set();
+      for (const t0 = Date.now(); Date.now() - t0 < (kind === 'duel' ? 75000 : 40000); swaps++) {
+        const gap = 1200 + swaps * 1733 % 5000;
+        for (const k = Date.now(); Date.now() - k < gap; await wait(260)) await fire(front, kind === 'duel' ? 10 : 20);
+        const was = Date.now(); let a, b;
+        await until('both sides agree', async () => { [a, b] = await Promise.all([view(A), view(B)]); return a.on && b.on && a.same === b.same && a.host !== b.host && a.hp.join() === b.hp.join() && a.bots === b.bots && Math.abs(a.time - b.time) < 1; }, 6000)
+          .catch(e => { throw Error(e.message + ' ' + JSON.stringify([a, b])); });
+        most = Math.max(most, Date.now() - was); seen.add(a.same); if (Math.min(...a.hp) < 100) hurt++;
+        if (kind === 'duel' && await A.evaluate(() => G.phase === 'results')) break;
+        await front.evaluate(() => hide(true)); await back.evaluate(() => hide(false)); [front, back] = [back, front];
+      }
+      ok(kind + ': both sides agree after every one of ' + swaps + ' swaps', seen.size > 3 && hurt > 2, seen.size + ' states, ' + hurt + ' hurt, ' + most + ' ms');
+      for (const p of [A, B]) await p.evaluate(() => G.net.leave());
+    }
+  };
   try {
+    if (process.argv.includes('hidden')) { await hidden(); return console.log(steps + ' checks passed'); }
     await A.evaluate(() => G.net.host(false, 'duel'));
     await B.evaluate(c => G.net.join(c), (await see(A)).code);
+    await until('both in the lobby', () => A.evaluate(() => G.net.room?.people.length === 2)); await A.evaluate(() => G.net.start());
     await both(1, 1);
     const a = (await see(A)).me, b = (await see(B)).me;
 
