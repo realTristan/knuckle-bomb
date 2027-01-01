@@ -2,14 +2,16 @@
 // The list of them is js/adventure/missions.js, the things to do js/adventure/goals.js
 import { G, V } from '../core.js';
 import { MISSIONS, WHAT } from '../adventure/missions.js';
-import { GOALS } from '../adventure/goals.js';
+import { GOALS, TWISTS, heat, late } from '../adventure/goals.js';
+import { pool, stepPool, bombs } from '../adventure/boss.js';
 import { makeHud } from '../adventure/hud.js';
 import { facts, state } from '../adventure/state.js';
 import * as story from '../adventure/progress.js';
 import { earn } from '../road.js';
 
-const LIVES = 5;
+const LIVES = 5, HEAVY_HP = 260, BOMB_EVERY = 2.8;
 let S = null, hud = null;
+const botGo = V();
 
 // places to stand, from the map the bots walk on
 function places(X) {
@@ -21,11 +23,58 @@ function places(X) {
 }
 function finish(won, why) {
   if (S.end) return;
-  S.end = { won, why, at: G.time + (won ? 2.2 : 1.6) };
+  // a boss takes a moment longer to blow up
+  S.end = { won, why, at: G.time + (won ? S.bosses ? 3.6 : 2.2 : 1.6) };
   S.time = G.time;
   G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed', won ? '' : why || '');
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
   if (won) { const me = G.self(); if (me) G.fx?.confetti?.(V(me.p.x, me.p.y + 3, me.p.z), 80); }
+}
+// how many monkes are out: one fewer at the start, one more near the end
+function crowd() {
+  // in a boss fight the helpers only come when he is hurt
+  if (S.bosses) return S.bosses[0].hp < S.bosses[0].maxHp * .66 ? 2 : 0;
+  const k = heat(S);
+  return Math.max(1, S.m.on - (k < .3 ? 1 : 0) + (k > .6 ? 1 : 0)) + S.more;
+}
+// a monke that just came in may be one of the big ones
+function dress(p) {
+  if (p.advAt === p.safe) return;
+  p.advAt = p.safe;
+  let big = 0;
+  for (const q of G.players.values()) if (q !== p && q.bot && q.alive && q.advBig) big++;
+  p.advBig = big < S.heavies;
+  p.scale = p.advBig ? 1.35 : 1;
+  if (p.advBig) p.hp = p.maxHp = HEAVY_HP;
+}
+function twist() {
+  const t = S.m.twist;
+  if (!t || S.twisted || S.end || !late(S)) return;
+  S.twisted = true;
+  TWISTS[t[0]](S);
+  G.ui?.banner?.(t[1], t[2]);
+  G.audio?.play?.('siren', { own: 1, vol: .5 });
+  G.fx?.shake?.(.4);
+}
+// a race needs wheels, also after a crash or a splat
+function wheels(me, dt) {
+  if (G.vehicles?.of?.(me.id)) { S.onFoot = 0; return; }
+  if ((S.onFoot += dt) < 2) return;
+  S.onFoot = 0;
+  const q = S.list[S.n]?.p;
+  G.vehicles?.spawn?.('buggy', me.p, q ? Math.atan2(me.p.x - q.x, me.p.z - q.z) : me.yaw);
+  G.vehicles?.enter?.(me);
+}
+// not all of them do the same: one rushes, one keeps away and shoots, one comes round the side
+function hunt(p, me) {
+  const role = p.advBig ? 0 : p.id.charCodeAt(p.id.length - 1) % 3;
+  if (!role) return me.p;
+  const a = Math.atan2(p.p.x - me.p.x, p.p.z - me.p.z) + (role == 2 ? 1.2 : 0), r = role == 2 ? 7 : 15, B = G.world.bounds;
+  botGo.set(Math.max(2 - B.x, Math.min(B.x - 2, me.p.x + Math.sin(a) * r)), 0, Math.max(2 - B.z, Math.min(B.z - 2, me.p.z + Math.cos(a) * r)));
+  const y = G.world.ground(botGo.x, botGo.z, Math.max(p.p.y, me.p.y) + 2);
+  if (!isFinite(y)) return me.p;
+  botGo.y = y;
+  return botGo;
 }
 // stars: done, quick (or the banana, or few splats), never splatted
 function record() {
@@ -47,7 +96,8 @@ export default {
   start(X) {
     const n0 = X.data?.mission, m = MISSIONS[n0 - 1] || MISSIONS[0];
     const P = places(X), rnd = X.rng(1000 + n0);
-    S = { X, m, n0, rnd, ...P, n: 0, of: 0, splats: 0, left: 0, target: null, end: null, time: 0, begun: false, item: 20, start: null, posts: [], list: [] };
+    S = { X, m, n0, rnd, ...P, n: 0, of: 0, splats: 0, left: 0, target: null, end: null, time: 0, begun: false, item: 20, start: null, posts: [], list: [],
+      twisted: false, more: 0, heavies: 0, bombs: false, bombT: 1, runner: false, low: 0, onFoot: 0, pool: pool(X.layer) };
     S.win = () => finish(true);
     S.lose = why => finish(false, why);
     // where I begin: a calm place, some way from the middle
@@ -65,7 +115,8 @@ export default {
   hud(root) { if (S) hud = makeHud(root, S, LIVES); },
   stop() {
     hud?.remove(); hud = null;
-    if (S?.m.low) G.grav = G.air;
+    if (S?.m.low || S?.low) G.grav = G.air;
+    for (const p of G.players.values()) if (p.advBig) { p.scale = 1; p.advBig = false; }
     S = null;
   },
 
@@ -77,15 +128,26 @@ export default {
     if (!S || !me) return;
     // nothing random happens in the middle of the story
     if (G.chaos) G.chaos.pause = true;
-    if (S.m.low) G.grav = S.m.low * G.air;
+    const low = S.low || S.m.low;
+    if (low) G.grav = low * G.air;
     if (!S.begun && me.alive) {
       S.begun = true;
       G.ui?.banner?.(S.m.name, WHAT[S.m.goal.type](S.m));
       if (S.m.goal.drive) G.vehicles?.enter?.(me);
     }
+    if (!S.begun) return;
+    const at = me.alive && !S.end ? me : null;
+    stepPool(S.pool, at, dt);
     // the fallen boss still has to fall
-    if (!S.begun || S.end && !S.bosses) return;
+    if (S.end && !S.bosses) return;
     GOALS[S.m.goal.type].step(S, dt, me);
+    for (const p of G.players.values()) if (p.bot && p.alive) dress(p);
+    twist();
+    if (S.bombs && at && (S.bombT -= dt) <= 0) {
+      S.bombT = BOMB_EVERY;
+      bombs(S.pool, at, 3, 18);
+    }
+    if (S.m.goal.drive && at) wheels(at, dt);
     if (S.m.items && !S.end && me.alive && (S.item -= dt) <= 0) {
       S.item = 30;
       if (!me.power) G.rules.give(me, S.rnd() < .5 ? 'piano' : 'blackhole');
@@ -107,9 +169,8 @@ export default {
     }
     if (S.end || G.time < 3) return false;
     const me = G.players.get(G.me);
-    let on = S.m.on, out = 0;
-    // in a boss fight the helpers only come when he is hurt
-    if (S.bosses) on = S.bosses[0].hp < S.bosses[0].maxHp * .66 ? 2 : 0;
+    const on = crowd();
+    let out = 0;
     for (const q of G.players.values()) if (q.bot && q.alive) out++;
     if (out >= on) return false;
     const list = S.posts.length ? S.posts : S.ground.filter(q => !me || q.distanceTo(me.p) > 18);
@@ -120,10 +181,10 @@ export default {
     const me = G.players.get(G.me);
     if (!S || !me) return null;
     const at = me.alive && !S.end ? me : null;
-    // lookouts stay on their roofs
-    if (S.posts.length) return { go: S.posts[(+p.id.charCodeAt(p.id.length - 1) || 0) % S.posts.length], at, fire: true, run: false };
+    // lookouts stay on their roofs, the big ones come down for me
+    if (S.posts.length && !p.advBig) return { go: S.posts[(+p.id.charCodeAt(p.id.length - 1) || 0) % S.posts.length], at, fire: true, run: false };
     if (S.post) return { go: S.post, at: at && p.p.distanceTo(at.p) < 14 ? at : null, fire: true, run: true };
-    return { go: at?.p, at, fire: true, run: true };
+    return { go: at ? hunt(p, at) : undefined, at, fire: true, run: !p.advBig };
   },
   // they are on one team against me
   allow(to, by) { return !to.bot || !by.bot; },

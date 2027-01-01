@@ -12,7 +12,7 @@ import * as noise from './noise.js';
 
 // maps that say nothing about the night get this one
 const NIGHT = { top: '#070b1e', low: '#0c1224', fog: [1, 17], sun: ['#9db8ff', .2], hemi: ['#7088d8', '#241d3c', .15], moon: [40, 62, 35] };
-const DEEP = new THREE.Color('#06223a'), BOLT = new THREE.Color('#b9c8ff'), LAMP = new THREE.Color('#ffc45c');
+const BLOOD = new THREE.Color('#3a030c'), ALARM = new THREE.Color('#ff3048'), DEEP = new THREE.Color('#06223a'), BOLT = new THREE.Color('#b9c8ff'), LAMP = new THREE.Color('#ffc45c');
 const FUR = new THREE.Color(), MOSTGLOW = 96, LAMPS = 24, BLIND = 9.5, RINGS = 30;
 // how big the head sits on each, as the body is pulled long or wide
 const FIT = { saw: [1, 1, 1], stalk: [1.2, .86, 1.2], howl: [.95, 1.04, .95], puppet: [1.1, .94, 1.1] };
@@ -269,12 +269,14 @@ function drawLamps(raw) {
     const seen = clamp(1.25 - d / (far + 12), 0, 1), bad = l.i % 4 == 1 ? (Math.sin(t * 31) + Math.sin(t * 7.3 + l.i) > 1.1 ? .15 : 1) : 1;
     // the light does not like the monster: it trembles, and dies when it stands below
     const e = m ? m.p.distanceTo(l.p) : 99, shy = e < 7.5 ? 0 : e < 15 ? (Math.sin(t * 41 + l.i) + Math.sin(t * 17) > .2 ? .25 : 1) : 1;
-    const k = (l.fire ? .85 + Math.sin(t * 11) * .1 + Math.sin(t * 17) * .07 : gone ? 0 : bad * shy * (.93 + Math.sin(t * 9 + l.i) * .05)) * seen;
+    // in the last half minute every lamp turns to a red alarm
+    const panic = S().panic, c2 = panic ? ALARM : l.c, alarm = panic ? .45 + .55 * Math.max(0, Math.sin(t * 7)) : 1;
+    const k = (l.fire ? .85 + Math.sin(t * 11) * .1 + Math.sin(t * 17) * .07 : gone && !panic ? 0 : bad * shy * alarm * (.93 + Math.sin(t * 9 + l.i) * .05)) * seen;
     if (k < .02) continue;
-    glows.put(l.p, l.c, l.fire ? 7 : 3.4, k * .8);
+    glows.put(l.p, c2, l.fire ? 7 : 3.4, k * .8);
     const r = l.fire ? 9 : l.r, h = l.p.y - l.y;
-    pools.put(A.set(l.p.x, l.y, l.p.z), ONE, V(r, 1, r), K.copy(l.c).multiplyScalar(k * .42));
-    if (!l.fire && h > 1.2) cones.put(l.p, Q.setFromUnitVectors(C.set(0, 0, -1), A.set(0, -1, 0)), V(r * .55, r * .55, h), K.copy(l.c).multiplyScalar(k * .13));
+    pools.put(A.set(l.p.x, l.y, l.p.z), ONE, V(r, 1, r), K.copy(c2).multiplyScalar(k * .42));
+    if (!l.fire && h > 1.2) cones.put(l.p, Q.setFromUnitVectors(C.set(0, 0, -1), A.set(0, -1, 0)), V(r * .55, r * .55, h), K.copy(c2).multiplyScalar(k * .13));
   }
 }
 
@@ -378,6 +380,7 @@ function night(raw) {
   bolt = Math.max(0, bolt - raw * 1.9);
   const b = (calm.matches ? .25 : 1) * bolt * (bolt > .72 || bolt < .5 ? 1 : .2);
   U.top.value.copy(N.top).lerp(BOLT, b * .5); U.low.value.copy(under ? DEEP : N.low).lerp(BOLT, b * .3);
+  if (S().panic && S().phase == 'hunt' && !calm.matches) U.low.value.lerp(BLOOD, Math.max(0, Math.sin(t * 7)) * .6);
   f.color.copy(U.low.value);
   f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : sightless() ? BLIND : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18);
   env.sun.color.copy(N.sun); env.sun.intensity = N.power + b * 2.2;

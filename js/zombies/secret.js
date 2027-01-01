@@ -8,9 +8,10 @@ import { Batch, mats } from '../world/build.js';
 import * as shop from './shop.js';
 
 const PRIZES = ['lightning', 'laser', 'railgun', 'fireworks'], COLS = ['#ff4d5e', '#4be1ff', '#ffcb1f'];
-const BOOST = 2.5, REACH = 2.6, TAKE = 1.8, LAMP_Y = 2.9;
+const BOOST = 2.5, REACH = 2.6, TAKE = 1.8, LAMP_Y = 2.9, TONES = [.75, 1, 1.35];
+const TIPS = { 1: 'Shoot the lamps', 2: 'Find three things', 3: 'Shoot them in order' };
 let G, api, group = null, glow = null, map = null, at = null, view = null;
-let S = null, seen = null, lastHit = [-9, -9, -9], playT = -99, saidT = -99;
+let S = null, seen = null, lastHit = [-9, -9, -9], playT = -99, saidT = -99, callT = 0, flash = -1, flashT = -99;
 const A = V(), B = V();
 
 // n: 0 nothing yet, 1 lamps, 2 things, 3 the order, 4 done. i: which lamps or things, j: how far in the order
@@ -37,7 +38,8 @@ function used(p) {
 }
 // a shot that goes through a lamp, with nothing in the way
 function onShot(d) {
-  if (!api.on() || !S || !at || S.n != 1 && S.n != 3 || !api.rules() || !Array.isArray(d.o) || !Array.isArray(d.d)) return;
+  // only people: a computer friend that shoots at a zombie must not undo the order
+  if (!api.on() || !S || !at || S.n != 1 && S.n != 3 || !api.rules() || G.players.get(d.id)?.bot || !Array.isArray(d.o) || !Array.isArray(d.d)) return;
   A.fromArray(d.o); B.fromArray(d.d).normalize();
   for (let k = 0; k < 3; k++) {
     const q = at.lamps[k], x = q.x - A.x, y = q.y + LAMP_Y - A.y, z = q.z - A.z, t = x * B.x + y * B.y + z * B.z;
@@ -64,7 +66,7 @@ function gather() {
     if (S.i & 1 << k) continue;
     const q = at.things[k];
     for (const p of G.players.values()) {
-      if (p.dummy || !api.standing(p) || Math.hypot(p.p.x - q.x, p.p.z - q.z) > TAKE || Math.abs(p.p.y - q.y) > 2) continue;
+      if (p.dummy || p.bot || !api.standing(p) || Math.hypot(p.p.x - q.x, p.p.z - q.z) > TAKE || Math.abs(p.p.y - q.y) > 2) continue;
       S.i |= 1 << k;
       if (S.i == 7) { S.n = 3; S.i = 0; S.j = 0; }
       return say(1);
@@ -81,18 +83,36 @@ function onSec(d, from) {
   seen = { ...S };
   if (d.e == 3 || !at) return;
   const step = was ? S.n - was.n : 1;
-  if (d.e == 2) { playT = -99; G.audio?.play?.('zombie_radio', { p: at.radio, pitch: .6 }); return; }
-  if (S.n == 4 && step > 0) return win();
-  if (S.n == 3 && (step > 0 || was && S.j == 0 && was.j == 0)) playT = G.time + 1.2;
-  if (step > 0 || was && S.n == 1 && S.i == was.i) G.audio?.play?.('zombie_radio', { p: at.radio });
-  else if (S.n == 3) G.audio?.play?.('zombie_note', { own: true, pitch: [.75, 1, 1.35][S.l[S.j - 1]] || 1 });
-  else if (was && S.i != was.i) {
-    const k = Math.log2(S.i & ~was.i) | 0, q = (was.n == 1 ? at.lamps : at.things)[k];
-    if (!q) return;
-    G.audio?.play?.('zombie_note', { own: true, pitch: .8 + k * .25 });
-    G.fx?.ring?.(V(q.x, q.y + (was.n == 1 ? LAMP_Y : .5), q.z), 3, .45, '#ffcb1f', 0);
-    G.fx?.confetti?.(V(q.x, q.y + 1, q.z), 14);
+  if (d.e == 2) {
+    playT = -99;
+    G.ui?.toast?.('Wrong lamp', '#ff8fb8');
+    G.audio?.play?.('zombie_radio', { p: at.radio, pitch: .6 });
+    return;
   }
+  if (S.n == 4 && step > 0) return win();
+  if (step > 0 && TIPS[S.n]) G.ui?.toast?.(TIPS[S.n], '#ffcb1f');
+  // one more lamp or thing than before
+  if (was && S.n < 3 && S.i & ~was.i) found(Math.log2(S.i & ~was.i) | 0, S.n);
+  if (S.n == 3 && S.j > 0) return note(S.l[S.j - 1]);
+  // the radio plays the order from the start
+  if (S.n == 3) playT = G.time + 1.2;
+  G.audio?.play?.('zombie_radio', { p: at.radio });
+}
+function found(k, n) {
+  const q = (n == 1 ? at.lamps : at.things)[k];
+  if (!q) return;
+  G.audio?.play?.('zombie_note', { own: true, pitch: .8 + k * .25 });
+  G.fx?.ring?.(V(q.x, q.y + (n == 1 ? LAMP_Y : .5), q.z), 3, .45, '#ffcb1f', 0);
+  G.fx?.confetti?.(V(q.x, q.y + 1, q.z), 14);
+}
+// one right: that lamp answers, so the progress can be seen
+function note(k) {
+  const q = at.lamps[k];
+  flash = k;
+  flashT = G.time + .6;
+  G.audio?.play?.('zombie_note', { own: true, pitch: TONES[k] });
+  G.fx?.ring?.(V(q.x, q.y + LAMP_Y, q.z), 2.5, .4, COLS[k], 0);
+  G.fx?.confetti?.(V(q.x, q.y + LAMP_Y, q.z), 10);
 }
 function arm(p) {
   const w = prize();
@@ -194,9 +214,12 @@ function animate() {
     const k = Math.floor((G.time - playT) / .75);
     if (k >= 0 && k < S.l.length && (G.time - playT) % .75 < .5) {
       blink = S.l[k];
-      if (saidT != playT + k * .75) { saidT = playT + k * .75; G.audio?.play?.('zombie_note', { p: at.radio, pitch: [.75, 1, 1.35][blink] }); }
+      if (saidT != playT + k * .75) { saidT = playT + k * .75; G.audio?.play?.('zombie_note', { p: at.radio, pitch: TONES[blink] }); }
     }
   }
+  if (G.time < flashT) blink = flash;
+  // an odd radio calls now and then, until somebody looks into it
+  else if (S.n == 0 && G.time > callT) { callT = G.time + 9; G.audio?.play?.('zombie_radio', { p: at.radio, vol: .45 }); }
   view.lamps.forEach(({ bulb }, k) => {
     const on = S.n == 4 || S.n == 2 || S.n == 1 && S.i & 1 << k || blink == k;
     const c = on ? COLS[k] : S.n == 1 && Math.sin(t * 9 + k * 2) > .6 ? '#8a7ab0' : '#453a5c';
@@ -249,7 +272,8 @@ export function clear() {
   unbuild();
   S = seen = at = map = null;
   lastHit = [-9, -9, -9];
-  playT = saidT = -99;
+  playT = saidT = flashT = -99;
+  callT = 0;
   reset();
 }
 export function reset() { if (group) group.visible = false; }

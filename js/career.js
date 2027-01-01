@@ -4,6 +4,7 @@ import * as road from './road.js';
 import { turning, stopGuns, drawGuns } from './turning.js';
 import * as ranks from './ranks.js';
 import { themeOf } from './season.js';
+import * as stats from './stats.js';
 const { RANKS, SKINS, rankOf } = ranks;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,8 +84,11 @@ function counts() {
 }
 
 // ---------- the Rank page ----------
+let part = 'rank';
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
+  for (const b of page.querySelectorAll('.top .seg button')) b.setAttribute('aria-pressed', b.dataset.v == part);
+  if (part == 'stats') { stopGuns(); page.querySelector('.scroll').replaceChildren(...stats.page()); return; }
   const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns'); let n = 0;
   stopGuns();
   const bar = el('span', 'bar'), f = el('i');
@@ -201,8 +205,8 @@ function over() {
   const mode = G.mode, D = G.rules.duel;
   const t = G.rules.take.t, off = why => { m.done = true; none = why; };
   if (G.cup?.on) { ranks.today(data()); G.save.write(); return off('Tournaments are not ranked'); }
-  if (G.variant) { ranks.today(data()); G.save.write(); return off((G.variants.name || 'This mode') + ' is not ranked'); }
-  if (mode == 'zombie') { ranks.today(data()); G.save.write(); return off('Zombies is not ranked'); }
+  // a mode without rank points says nothing about them
+  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(''); }
   // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
   if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
   if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off('They left too early to count');
@@ -245,8 +249,10 @@ export function init(g, menu) {
   G.horrorWon = survived;
   page = el('section', 'screen career');
   page.dataset.s = 'rank'; page.hidden = true;
-  page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2></header><div class="scroll"></div>';
+  page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2><div class="seg"><button type="button" data-v="rank" data-snd="press">Rank</button><button type="button" data-v="stats" data-snd="press">Stats</button></div></header><div class="scroll"></div>';
   menu.append(page);
+  for (const b of page.querySelectorAll('.top .seg button')) b.onclick = () => { part = b.dataset.v; screen(); page.querySelector('.scroll').scrollTop = 0; };
+  stats.init();
   G.on('started', started);
   G.on('over', over);
   G.on('die', splat);

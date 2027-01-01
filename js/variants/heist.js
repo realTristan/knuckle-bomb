@@ -5,19 +5,23 @@ import { V, arr, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
 
-const WIN = 3, BASE = 4.6, TAKE = 1.9, HOME = 0, HELD = 1, DOWN = 2, BACK = 20, WALLS = 45, SLOW = 7.5;
+const WIN = 3, BASE = 4.6, TAKE = 1.9, HOME = 0, HELD = 1, DOWN = 2, BACK = 15, WALLS = 45, SLOW = 7.5;
+// seconds a dropped banana flies before anybody can grab it
+const FLY = .7, SLAP = 40, SHOVE = 28;
 // the vault: an L of three columns in every corner, two blocks high, so each side has a way in
 const COLS = [];
 for (const x of [-1, 1]) for (const z of [-1, 1]) COLS.push([3 * x, 3 * z], [3 * x, 2 * z], [2 * x, 3 * z]);
-const N = COLS.length * 2, HP = 6, FULL = 2 ** N - 1;
+const N = COLS.length * 2, HP = 4, FULL = 2 ** N - 1;
 const tell = (t, mask) => X.send('hw', { i: t, v: [mask % 4096, Math.floor(mask / 4096)] });   // too wide for one number
 const INK = '#1c1230';
 const NANA = c => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l3 .5C9 10 13 14 21 13.500c-2 5-7 8-11.500 6.500C4.500 18.500 3 11 6 3Z" fill="#ffcb1f" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M7.500 12c1.500 3.500 5 5.500 9 4.500" fill="none" stroke="${c}" stroke-width="2.600" stroke-linecap="round"/></svg>`;
 
-let X, G, hud = null, marks = null, made = null, clock = 0, slapT, fixT, fixed, wallT = 0, hinted = false, placed = false;
+let X, G, hud = null, marks = null, made = null, clock = 0, slapT, fixT, fixed, wallT = 0, placed = false;
+let hinted = null, waveT = 0, sirenT = 0, trailT = 0, raidT = 0, lastMinute = false;
 const base = [V(), V()];
-const ban = [0, 1].map(() => ({ s: HOME, id: null, p: V(), t: 0, lock: 0, locked: null }));
+const ban = [0, 1].map(() => ({ s: HOME, id: null, p: V(), t: 0, air: 0 }));
 const wall = [0, 1].map(() => ({ mask: FULL, hp: new Array(N).fill(HP), posts: new Array(N).fill(null), cells: [] }));
+const SLAP_HINT = { key: 'Fire', text: 'Slap' }, WALL_HINT = { key: 'E', text: 'Build walls' };
 const wants = new Map();                            // what each bot was told last, one object each
 const held = new Map();                             // what a carrier had in their hands
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), T = V(), COL = new THREE.Color();
@@ -25,7 +29,8 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), T = V(), CO
 const num = x => (typeof x == 'number' && isFinite(x) ? x : 0);
 const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const near = (p, q, r) => flat(p, q) < r && Math.abs(p.y - q.y) < 3;
+// a tall can, so that jumping or jetting over a place still counts
+const near = (p, q, r, up = 3) => flat(p, q) < r && p.y - q.y > -3 && p.y - q.y < up;
 const carried = p => (ban[0].s == HELD && ban[0].id === p.id ? 0 : ban[1].s == HELD && ban[1].id === p.id ? 1 : -1);
 const mineTeam = () => { const me = G.self(), t = me ? X.team(me) : -1; return t < 0 ? 0 : t; };
 
@@ -124,10 +129,21 @@ function build() {
     own.push(mat);
     const beam = new THREE.Mesh(beamGeo, mat);
     L.add(beam);
-    made.bases.push({ cloth, nana, beam });
+    made.bases.push({ cloth, nana, beam, mat, glow: buildGlow(col), from: V(), fly: 0 });
     cells(t);
   }
   for (let t = 0; t < 2; t++) setMask(t, wall[t].mask, true);
+}
+// the shape of a thief, drawn only where something is in front of it, so walls do not hide them
+function buildGlow(col) {
+  const geo = new THREE.CapsuleGeometry(.58, 1.5, 4, 12);
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
+  made.own.push(geo, mat);
+  const m = new THREE.Mesh(geo, mat);
+  m.renderOrder = 11;
+  m.visible = false;
+  X.layer.add(m);
+  return m;
 }
 function cells(t) {
   const W = G.world, at = base[t], C = wall[t].cells;
@@ -166,15 +182,29 @@ function setMask(t, mask, quiet) {
         if (j >= 0) posts.splice(j, 1);
         w.posts[i] = null;
         broke = c;
-        if (!quiet) G.fx?.puff?.({ p: c.clone(), s: .7, c: X.TEAMC[t], c2: '#fff6e6' });
+        if (!quiet) crumble(t, c);
       }
       made.pop[t * N + i] = 1;
       drawBlock(t * N + i, 0);
     }
   }
   w.mask = mask;
-  if (!quiet && broke) X.sound('crack', broke);
+  if (!quiet && broke) smash(broke);
   else if (!quiet && built) X.sound('rebuild', base[t]);
+}
+const vel = V();
+function crumble(t, c) {
+  G.fx?.puff?.({ p: c, s: .8, c: '#fff3c0', c2: X.TEAMC[t], grow: .3, life: .45 });
+  for (let i = 0; i < 6; i++) {
+    vel.set(Math.random() * 12 - 6, 3 + Math.random() * 9, Math.random() * 12 - 6);
+    G.fx?.cube?.({ p: c, v: vel, s: .12 + Math.random() * .2, c: i % 3 ? X.TEAMC[t] : '#fff6e6', g: 24, b: .4, life: 1.4, fl: c.y - 1.4 });
+  }
+}
+function smash(at) {
+  X.sound('crack', at);
+  G.fx?.ring?.(at, 2.6, .25, '#fff3c0', 0);
+  const me = G.self();
+  if (me && me.p.distanceTo(at) < 18) G.fx?.shake?.(.22);
 }
 function unpost() {
   const posts = made?.map?.posts;
@@ -198,14 +228,21 @@ function send(t, s, id, at) {
   X.send('hb', { i: t, n: s, ...id != null && { a: id }, p: arr(at) });
 }
 const goHome = t => send(t, HOME, null, base[t]);
-function fall(t, at) {
-  const b = ban[t], W = G.world;
-  T.set(at.x, at.y, at.z);
-  T.y = W.float(T.x, T.z, T.y + .6);
-  b.locked = b.id;
-  b.lock = 1.2;
-  if (T.y < -5 || !isFinite(T.y) || W.hazard?.(T.x, T.y, T.z)) return goHome(t);
-  send(t, DOWN, null, T);
+// it pops out of their hands and lands a few steps away: a scramble for both sides
+function scatter(at) {
+  const W = G.world, B = W.bounds, start = Math.random() * Math.PI * 2;
+  for (let i = 0; i < 8; i++) {
+    const a = start + i * Math.PI / 4, r = 2.5 + Math.random() * 2.5, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
+    const y = W.float(x, z, at.y + 1.5);
+    if (Math.abs(x) < B.x - 1 && Math.abs(z) < B.z - 1 && Math.abs(y - at.y) < 2.5 && !W.hazard?.(x, y, z) && W.free(T.set(x, y + .02, z), .6, 1.5)) return T.set(x, y, z);
+  }
+  return T.set(at.x, W.float(at.x, at.z, at.y + .6), at.z);
+}
+function fall(t, from) {
+  const at = scatter(from);
+  if (at.y < -5 || !isFinite(at.y) || G.world.hazard?.(at.x, at.y, at.z)) return goHome(t);
+  ban[t].air = FLY;
+  send(t, DOWN, null, at);
 }
 // a wall block may not grow inside somebody
 function taken(c) {
@@ -270,13 +307,13 @@ function run(dt) {
   if ((wallT += dt) > WALLS) { wallT = 0; fix(0, N); fix(1, N); }
   for (let t = 0; t < 2; t++) {
     const b = ban[t];
-    b.lock -= dt;
+    b.air -= dt;
     if (b.s == HELD) {
       const p = G.players.get(b.id);
       if (!p || !p.alive || X.team(p) != 1 - t) { fall(t, p ? p.p : b.p); continue; }
       const c = 1 - t;
       // home with it is enough, wherever your own banana is
-      if (near(p.p, base[c], BASE)) {
+      if (near(p.p, base[c], BASE + .4, 12)) {
         X.point(c, 1);
         X.add(p.id, 15, arr(p.p), 'capture');
         X.send('hscore', { i: c, a: p.id });
@@ -286,11 +323,13 @@ function run(dt) {
       continue;
     }
     if (b.s == DOWN && (b.t > BACK || G.world.hazard?.(b.p.x, b.p.y, b.p.z))) { goHome(t); continue; }
+    if (b.s == DOWN && b.air > 0) continue;
     for (const p of G.players.values()) {
-      if (!p.alive || p.dummy || G.vehicles?.of?.(p.id) || !near(p.p, b.p, TAKE + p.r * p.scale - .6)) continue;
+      // from a ride too: own() makes them climb out
+      if (!p.alive || p.dummy || !near(p.p, b.p, TAKE + p.r * p.scale - .6, 5)) continue;
       const team = X.team(p);
       if (team == t && b.s == DOWN) { X.add(p.id, 3, arr(p.p), 'assist'); goHome(t); break; }
-      if (team != 1 - t || carried(p) >= 0 || b.locked === p.id && b.lock > 0) continue;
+      if (team != 1 - t || carried(p) >= 0) continue;
       send(t, HELD, p.id, p.p);
       break;
     }
@@ -298,34 +337,69 @@ function run(dt) {
 }
 
 // ---------- heard by everybody ----------
+const matchPoint = t => (X.score[t] | 0) == WIN - 1;
+function onTaken(t, id, by) {
+  const mine = t == mineTeam(), at = by ? by.p : ban[t].p;
+  if (id === G.me) X.say('You got it', 'Slap and run home');
+  else if (mine) X.say(matchPoint(1 - t) ? 'Stop them!' : 'They have your banana', 'Chase the thief');
+  else if (by) X.say('Your team has theirs', 'Cover them');
+  X.sound(mine ? 'siren' : 'crown', at);
+  G.fx?.ring?.(V(at.x, at.y + .3, at.z), 5, .4, X.TEAMC[1 - t]);
+  sirenT = 0;
+}
+function onDropped(t, from) {
+  const o = made?.bases[t], mine = t == mineTeam();
+  if (o) { o.from.copy(from); o.fly = FLY; }
+  X.say(mine ? 'Your banana is loose' : 'Their banana is loose', mine ? 'Touch it!' : 'Grab it!');
+  X.sound('clank', from);
+  X.sound('pop', from);
+  G.fx?.confetti?.(V(from.x, from.y + 1, from.z), 30);
+  G.fx?.ring?.(V(from.x, from.y + 1.5, from.z), 4, .3, '#ffcb1f', 0);
+}
 function onBanana(d) {
   const t = d.i;
   if (t !== 0 && t !== 1 || !isPos(d.p) || ![HOME, HELD, DOWN].includes(d.n)) return;
-  const b = ban[t], was = b.s, mine = t == mineTeam(), by = d.n == HELD ? G.players.get(d.a) : null;
+  const b = ban[t], was = b.s, from = V().copy(b.p), by = d.n == HELD ? G.players.get(d.a) : null;
   Object.assign(b, { s: d.n, id: d.n == HELD ? d.a ?? null : null, t: 0 });
   b.p.fromArray(d.p);
-  if (d.n == HELD) {
-    if (d.a === G.me) X.say('You got it', 'Run to your base');
-    else if (mine) X.say('They have your banana', '');
-    else if (by) X.say('Your team has theirs', 'Cover them');
-    X.sound(mine ? 'siren' : 'crown', by ? by.p : b.p);
-  } else if (d.n == DOWN) {
-    X.say(mine ? 'Your banana dropped' : 'Their banana dropped', mine ? 'Touch it' : '');
-    X.sound('clank', b.p);
-  } else if (was == DOWN) {
-    X.say(mine ? 'Your banana is back' : 'Their banana is back', '');
+  if (d.n == HELD) onTaken(t, d.a, by);
+  else if (d.n == DOWN) onDropped(t, from);
+  else if (was != HOME) {
+    X.say(t == mineTeam() ? 'Your banana is back' : 'Their banana is back', '');
     X.sound('coin', b.p);
   }
 }
+function scoreWords(c, p, id) {
+  const ours = c == mineTeam();
+  if (matchPoint(0) && matchPoint(1)) return X.say('Next one wins', '');
+  if (matchPoint(c)) return X.say('Match point', ours ? 'One more!' : 'Guard your banana');
+  X.say(id === G.me ? 'Banana stolen' : ours ? 'Your team scores' : 'They score', id === G.me ? '+1 for your team' : p?.name || '');
+}
 function onScored(d) {
-  const t = d.i;
-  if (t !== 0 && t !== 1) return;
-  const p = G.players.get(d.a), mine = t == mineTeam();
-  X.say(d.a === G.me ? 'Banana stolen' : mine ? 'Your team scores' : 'They score', d.a === G.me ? '+1 for your team' : p?.name || '');
-  if (d.a === G.me) { G.fx?.shake?.(.5); G.fx?.pop?.('Stolen', V(base[t].x, base[t].y + 4, base[t].z), 44, '#ffcb1f'); }
-  G.fx?.confetti?.(V(base[t].x, base[t].y + 3, base[t].z), 90);
-  G.fx?.ring?.(V(base[t].x, base[t].y + .3, base[t].z), 7, .5, X.TEAMC[t]);
-  X.sound(mine ? 'win' : 'lose', base[t]);
+  const c = d.i;
+  if (c !== 0 && c !== 1) return;
+  const at = base[c], ours = c == mineTeam();
+  // it is home already: the message that follows says nothing more
+  ban[1 - c].s = HOME;
+  waveT = G.time;
+  scoreWords(c, G.players.get(d.a), d.a);
+  if (d.a === G.me) G.fx?.pop?.('Stolen!', V(at.x, at.y + 4, at.z), 44, '#ffcb1f', 1);
+  G.fx?.shake?.(.5);
+  G.fx?.explode?.(V(at.x, at.y + 7, at.z), 4.5, { c: X.TEAMC[c], c2: '#ffcb1f' });
+  G.fx?.confetti?.(V(at.x, at.y + 3, at.z), 110);
+  G.fx?.ring?.(V(at.x, at.y + .3, at.z), 9, .6, X.TEAMC[c]);
+  X.sound(ours ? 'win' : 'lose', at);
+}
+// the slap of a thief, seen by everybody
+function onSlap(d) {
+  const by = G.players.get(d.by), at = G.players.get(d.id);
+  if (d.w != 'slam' || !by || !at || carried(by) < 0 || !isPos(d.p)) return;
+  const p = V(d.p[0], d.p[1] + 1.8, d.p[2]);
+  G.fx?.pop?.('Smack!', V(p.x, p.y + 1, p.z), 34, '#ffcb1f', 1);
+  G.fx?.ring?.(p, 3.5, .25, '#fff', 0);
+  G.fx?.puff?.({ p, s: 1, c: '#fff3c0', c2: '#ff9a1f', grow: .3, life: .35 });
+  X.sound('head', p);
+  if (d.id === G.me || d.by === G.me) G.fx?.shake?.(.5);
 }
 // hold use at home, one block at a time
 function onFix(d, from) {
@@ -359,7 +433,7 @@ function slap(p) {
   X.sound('land', p.p);
   if (!best) return;
   const l = far || 1;
-  G.rules.hit(best, 34, { by: p, w: 'slam', dir: [(best.p.x - p.p.x) / l, .5, (best.p.z - p.p.z) / l], knock: 20 });
+  G.rules.hit(best, SLAP, { by: p, w: 'slam', dir: [(best.p.x - p.p.x) / l, .6, (best.p.z - p.p.z) / l], knock: SHOVE });
   G.send('slap', { p: arr(best.p) });
 }
 function own(dt) {
@@ -370,12 +444,21 @@ function own(dt) {
     p.fuel = Math.min(p.fuel, .35);
     if (p.bot || p === me && I?.fire && G.canPlay()) slap(p);
   }
-  const t = me ? X.team(me) : -1, home = t >= 0 && me.alive && near(me.p, base[t], BASE + 1.5) && carried(me) < 0 && missing(t);
-  if (home && I?.use && G.canPlay()) {
+  homeWork(me, dt);
+}
+// hold use at home to put walls back. One hint at a time, and only mine is ever taken away
+function homeWork(me, dt) {
+  const t = me ? X.team(me) : -1, has = me?.alive && carried(me) >= 0;
+  const home = t >= 0 && me.alive && !has && near(me.p, base[t], BASE + 1.5) && missing(t);
+  if (home && G.input?.use && G.canPlay()) {
     if ((fixT -= dt) <= 0) { fixT = .35; X.ask('hfix', { a: G.me, i: t }); X.sound('tap', me.p); }
   } else fixT = 0;
-  if (home && !hinted) { G.ui.hint = { key: 'E', text: 'Build walls' }; hinted = true; }
-  else if (!home && hinted) { G.ui.hint = null; hinted = false; }
+  hint(has ? SLAP_HINT : home ? WALL_HINT : null);
+}
+function hint(h) {
+  if (h === hinted || !G.ui) return;
+  if (h || G.ui.hint === hinted) G.ui.hint = h;
+  hinted = h;
 }
 
 // ---------- bots ----------
@@ -388,6 +471,61 @@ function foeNear(b, at, r) {
   }
   return best;
 }
+// a point on the way from base a to base b, a bit to the side so that they do not queue
+function between(w, a, b, k, side) {
+  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+  const x = a.x + dx * k - dz / l * side, z = a.z + dz * k + dx / l * side;
+  w.go.set(x, G.world.ground(x, z, Math.max(a.y, b.y) + 6), z);
+}
+// 0 raids early, 1 guards, 2 holds the middle, 3 raids later. A bot alone raids
+const ROLE_GO = [5, Infinity, 22, 12];
+function circle(w, at, i, r) {
+  const a = Math.floor(G.time / 4 + i) * 2.4;
+  w.go.set(at.x + Math.sin(a) * r, at.y, at.z + Math.cos(a) * r);
+}
+// our banana is in their hands: run them down, or get there first
+function chase(w, b, t, i, thief) {
+  const far = flat(b.p, thief.p) > 14;
+  if (far && i % 2) between(w, thief.p, base[1 - t], .55, 0);
+  else w.go.copy(thief.p);
+  w.at = thief; w.run = true;
+}
+function escort(w, b, i, friend) {
+  const a = i * 2.4;
+  w.go.set(friend.p.x + Math.sin(a) * 3.5, friend.p.y, friend.p.z + Math.cos(a) * 3.5);
+  w.at = foeNear(b, friend.p, 20);
+  w.run = flat(b.p, friend.p) > 8;
+}
+// nothing on fire: do the job of the role
+function job(w, b, t, i, role, theirs) {
+  if (role == 1) {
+    circle(w, base[t], i, 6);
+    w.at = foeNear(b, base[t], 20);
+  } else if (G.time - waveT < ROLE_GO[role]) {
+    between(w, base[t], base[1 - t], role == 2 ? .42 : .3, (i % 2 ? 1 : -1) * (4 + i * 2));
+    w.at = foeNear(b, b.p, 18);
+  } else {
+    w.go.copy(theirs.p);
+    w.at = foeNear(b, b.p, 12);
+    w.run = flat(b.p, theirs.p) < 12;
+  }
+}
+function decideBot(w, b, t, i, n) {
+  const theirs = ban[1 - t], ours = ban[t], role = n > 1 ? i % 4 : 0;
+  if (theirs.s == HELD && theirs.id === b.id) {
+    w.go.copy(base[t]);
+    w.at = null; w.fire = false; w.run = true;
+    return;
+  }
+  const thief = ours.s == HELD ? G.players.get(ours.id) : null, friend = theirs.s == HELD ? G.players.get(theirs.id) : null;
+  if (thief && (role == 1 || role == 2 || flat(b.p, thief.p) < 22)) chase(w, b, t, i, thief);
+  else if (ours.s == DOWN && (role == 1 || flat(b.p, ours.p) < 25)) {
+    w.go.copy(ours.p); w.at = foeNear(b, b.p, 14); w.run = true;
+  } else if (theirs.s == DOWN && flat(b.p, theirs.p) < 25) {
+    w.go.copy(theirs.p); w.at = foeNear(b, b.p, 12); w.run = true;
+  } else if (friend && (role != 1 || n < 3)) escort(w, b, i, friend);
+  else job(w, b, t, i, role, theirs);
+}
 function bot(b) {
   const t = X.team(b);
   if (t < 0 || !placed) return null;
@@ -395,33 +533,9 @@ function bot(b) {
   if (!w) wants.set(b.id, w = { go: V(), at: null, fire: undefined, run: false });
   let n = 0, i = 0;
   for (const p of G.players.values()) if (p.bot && !p.dummy && X.team(p) === t) { if (p === b) i = n; n++; }
-  const theirs = ban[1 - t], ours = ban[t], guard = n > 1 && i % 3 == 1;
   w.fire = undefined;
   w.run = false;
-  if (theirs.s == HELD && theirs.id === b.id) {
-    w.go.copy(base[t]);
-    w.at = null; w.fire = false; w.run = true;
-    return w;
-  }
-  const thief = ours.s == HELD ? G.players.get(ours.id) : null, friend = theirs.s == HELD ? G.players.get(theirs.id) : null;
-  if (thief && (guard || i % 2 == 0 || flat(b.p, thief.p) < 25)) {
-    w.go.copy(thief.p); w.at = thief; w.run = true;
-  } else if (ours.s == DOWN && (guard || flat(b.p, ours.p) < 30)) {
-    w.go.copy(ours.p); w.at = foeNear(b, b.p, 14); w.run = true;
-  } else if (friend) {
-    const a = i * 2.4;
-    w.go.set(friend.p.x + Math.sin(a) * 3.5, friend.p.y, friend.p.z + Math.cos(a) * 3.5);
-    w.at = foeNear(b, friend.p, 20);
-    w.run = flat(b.p, friend.p) > 8;
-  } else if (guard) {
-    const a = Math.floor(G.time / 4 + i) * 2.4;
-    w.go.set(base[t].x + Math.sin(a) * 5.5, base[t].y, base[t].z + Math.cos(a) * 5.5);
-    w.at = foeNear(b, base[t], 18);
-  } else {
-    w.go.copy(theirs.p);
-    w.at = foeNear(b, b.p, 13);
-    w.run = flat(b.p, theirs.p) < 9;
-  }
+  decideBot(w, b, t, i, n);
   return w;
 }
 
@@ -451,6 +565,7 @@ function draw() {
     }
     if (s.n != sc) {
       s.pips.forEach((p, i) => p.classList.toggle('on', i < sc));
+      s.d.classList.toggle('hv-point', sc == WIN - 1);
       s.n = sc;
     }
     const k = b.s == HOME ? 'Home' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Down ' + Math.max(0, Math.ceil(BACK - b.t));
@@ -501,31 +616,78 @@ function hook() {
 }
 function reset() {
   for (let t = 0; t < 2; t++) {
-    Object.assign(ban[t], { s: HOME, id: null, t: 0, lock: 0, locked: null });
+    Object.assign(ban[t], { s: HOME, id: null, t: 0, air: 0 });
     ban[t].p.copy(base[t]);
     wall[t].mask = FULL;
   }
 }
+function drawBanana(t, dt) {
+  const b = ban[t], o = made.bases[t], p = b.s == HELD ? G.players.get(b.id) : null;
+  if (b.s == DOWN) b.t += dt;
+  if (p) b.p.copy(p.p);
+  else if (b.s == HOME) b.p.copy(base[t]);
+  o.cloth.rotation.y = Math.sin(clock * 2.6 + t * 3) * .35;
+  o.cloth.scale.x = 1 + Math.sin(clock * 5.2 + t) * .06;
+  const scale = p ? 1.25 : b.s == DOWN ? 1.8 : 2.8;
+  o.nana.scale.setScalar(scale * (p ? p.scale : 1));
+  // over the head of who carries it
+  const y = p ? p.h * p.scale + 1 : b.s == DOWN ? 1.3 : 2.4;
+  o.nana.position.set(b.p.x, b.p.y + y + Math.sin(clock * (p ? 9 : 2.4) + t) * .15, b.p.z);
+  if (b.s == DOWN && o.fly > 0) {
+    // on its way to where it lands, in a high arc
+    const u = 1 - (o.fly = Math.max(0, o.fly - dt)) / FLY;
+    o.nana.position.lerpVectors(o.from, b.p, u).y += 1.3 + Math.sin(u * Math.PI) * 4;
+  }
+  o.nana.rotation.y = p ? p.yaw + Math.PI / 2 : clock * (o.fly > 0 ? 14 : 1.3);
+  // my own screen: not in front of my eyes
+  o.nana.visible = !(p && p.id === G.me);
+  // only the side that was robbed sees the thief through walls
+  o.glow.visible = !!p && p.id !== G.me && mineTeam() == t;
+  if (o.glow.visible) { o.glow.position.set(p.p.x, p.p.y + p.h * p.scale * .5, p.p.z); o.glow.scale.setScalar(p.scale); }
+  beam(t, o, p);
+}
+// over the banana, and over the robbed base it flashes as an alarm
+function beam(t, o, carrier) {
+  const flash = Math.abs(Math.sin(clock * 6));
+  o.beam.position.copy(carrier ? base[t] : ban[t].p);
+  o.beam.scale.x = o.beam.scale.z = carrier ? 2 + flash * 2 : 1;
+  o.mat.opacity = carrier ? .1 + flash * .3 : .22;
+}
+// sirens, ground rings and the gold a thief leaves behind
+function noise(dt) {
+  const ring = (sirenT -= dt) <= 0, trail = (trailT -= dt) <= 0;
+  if (ring) sirenT = 2.4;
+  if (trail) trailT = .12;
+  for (let t = 0; t < 2; t++) {
+    const p = ban[t].s == HELD ? G.players.get(ban[t].id) : null;
+    if (!p) continue;
+    if (ring) {
+      X.sound('siren', base[t]);
+      G.fx?.ring?.(T.set(base[t].x, base[t].y + .3, base[t].z), 8, .8, X.TEAMC[t]);
+    }
+    if (trail && p.id !== G.me) G.fx?.puff?.({ p: T.set(p.p.x, p.p.y + 1, p.p.z), s: .25, c: '#fff3c0', c2: '#ffcb1f', life: .6 });
+  }
+}
+// somebody sneaks into my base while the banana still sits there
+function raiders(dt) {
+  const me = G.self(), t = mineTeam();
+  if ((raidT -= dt) > 0 || !me?.alive || ban[t].s != HOME || near(me.p, base[t], BASE + 10, 12)) return;
+  for (const q of G.players.values()) {
+    if (!q.alive || q.dummy || !X.foe(me, q) || !near(q.p, base[t], BASE + 4, 6)) continue;
+    raidT = 15;
+    G.ui?.toast?.('Raiders at your base', '#ff4d5e');
+    X.sound('siren', me.p);
+    return;
+  }
+}
+function clockWords() {
+  if (lastMinute || !(G.endsAt - G.time < 60) || G.time < 5) return;
+  lastMinute = true;
+  X.say('Last minute', 'Steal one now');
+}
 function look(dt) {
   clock += dt;
-  for (let t = 0; t < 2; t++) {
-    const b = ban[t], o = made.bases[t], p = b.s == HELD ? G.players.get(b.id) : null;
-    if (b.s == DOWN) b.t += dt;
-    if (p) b.p.copy(p.p);
-    else if (b.s == HOME) b.p.copy(base[t]);
-    o.cloth.rotation.y = Math.sin(clock * 2.6 + t * 3) * .35;
-    o.cloth.scale.x = 1 + Math.sin(clock * 5.2 + t) * .06;
-    const scale = p ? 1.25 : b.s == DOWN ? 1.8 : 2.8;
-    o.nana.scale.setScalar(scale * (p ? p.scale : 1));
-    // over the head of who carries it
-    const y = p ? p.h * p.scale + 1 : b.s == DOWN ? 1.3 : 2.4;
-    o.nana.position.set(b.p.x, b.p.y + y + Math.sin(clock * (p ? 9 : 2.4) + t) * .15, b.p.z);
-    o.nana.rotation.y = p ? p.yaw + Math.PI / 2 : clock * 1.3;
-    // my own screen: not in front of my eyes
-    o.nana.visible = !(p && p.id === G.me);
-    o.beam.visible = !p;
-    o.beam.position.copy(b.p);
-  }
+  for (let t = 0; t < 2; t++) drawBanana(t, dt);
   for (let k = 0; k < N * 2; k++) {
     let q = made.pop[k];
     if (q >= 1) continue;
@@ -544,7 +706,8 @@ const mode = {
     X = x; G = x.G;
     hook();
     slapT = new Map(); fixed = new Map(); wants.clear(); held.clear();
-    wallT = 0; fixT = 0; hinted = false; clock = 0;
+    wallT = 0; fixT = 0; hinted = null; clock = 0;
+    waveT = G.time; sirenT = trailT = raidT = 0; lastMinute = false;
     place();
     placed = true;
     reset();
@@ -561,8 +724,7 @@ const mode = {
     marks = hud = null;
     placed = false;
     wants.clear();
-    if (hinted && G?.ui) G.ui.hint = null;
-    hinted = false;
+    hint(null);
   },
   update(dt) {
     if (!made || !dt) return;
@@ -570,6 +732,9 @@ const mode = {
     if (made.map && made.map !== G.world.map) { unpost(); made.map = null; place(); reset(); build(); }
     look(dt);
     if (G.phase != 'play') return;
+    noise(dt);
+    raiders(dt);
+    clockWords();
     own(dt);
     if (X.host) run(dt);
     hands();
@@ -598,6 +763,7 @@ const mode = {
     return { team: !d ? -1 : d > 0 ? 0 : 1 };
   },
   bot,
+  onHurt: onSlap,
   hud: buildHud,
   draw,
   snapshot() {

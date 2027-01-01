@@ -3,7 +3,8 @@
 // zombies/hud.js. What computer friends want: js/bots.js.
 // Everybody keeps the whole state in D, so anybody can go on as the host. The host alone runs the zombies and says what
 // counts. A client says what it hit (zhit), and the host takes it from there.
-import { V, arr, clamp } from './core.js';
+import { V, arr, clamp, pick } from './core.js';
+import { specials } from './guns/index.js';
 import { KINDS, IDS, ACTS } from './zombies/kinds.js';
 import * as brain from './zombies/brain.js';
 import * as look from './zombies/look.js';
@@ -16,14 +17,15 @@ import { levelNow } from './rules.js';
 import * as areas from './zombies/areas.js';
 import { effects } from './weapons/combat.js';
 
-const FIRST = 6, BREAK = 16, MOST = 26, FALLEN = 1.6, SEND = .125;
+const FIRST = 6, BREAK = 12, BACK = 18, MOST = 26, FALLEN = 1.6, SEND = .125;
 const NEAR = 22, FAR = 40;              // how far from people zombies like to come out
 const BLEED = 25, LIFT = 3, REACH = 2.2, UP_HP = 40, EYE = 2.3, LOW = .9;
-const PAYS = { zsplat: 1, zwave: 3, zchief: 8 }, PER = 4;        // splats for one banana
+const PAYS = { zsplat: 1, zwave: 3, zchief: 8 }, PER = 2;        // splats for one banana
+const CHAIN = 2.5, CALLS = { 3: 'Triple!', 5: 'Rampage!', 8: 'Massacre!', 12: 'Unstoppable!', 20: 'Monster!' };
 const PHASES = ['wait', 'break', 'wave', 'over'];
 export const STATUS = ['ice', 'bubble', 'dance', 'shrink', 'burn', 'lift'];
 
-let G, D = null, sendT = 0, next = 1;
+let G, D = null, sendT = 0, next = 1, chain = 0, chainT = -9;
 const list = [], byId = new Map(), targets = [];
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
 const on = () => !!D && G.mode == 'zombie';
@@ -87,10 +89,33 @@ function spot(g) {
 }
 // everybody starts in a ring round the middle, looking out
 function settle(p) {
-  const h = hold(), i = Math.max(0, [...G.players.keys()].sort().indexOf(p.id)), a = i * Math.PI / 4 + (i > 7 ? .4 : 0);
+  // back in the middle of a wave: next to somebody who still stands, wherever the fight is
+  const friend = D?.phase == 'wave' && people().find(q => q !== p && standing(q));
+  const h = friend ? friend.p : hold(), i = Math.max(0, [...G.players.keys()].sort().indexOf(p.id)), a = i * Math.PI / 4 + (i > 7 ? .4 : 0);
   let x = h.x + Math.cos(a) * 2.4, z = h.z + Math.sin(a) * 2.4;
   if (G.world.free?.(A.set(x, h.y + .05, z)) === false) { x = h.x; z = h.z; }
   G.send('spawn', { id: p.id, p: arr(V(x, G.world.ground(x, z, h.y + 1), z)), yaw: +Math.atan2(-Math.cos(a), -Math.sin(a)).toFixed(3) });
+}
+// whoever comes back throws those around off their feet, or they would be down again at once
+function shock(p) {
+  if (D.phase != 'wave') return;
+  G.fx?.ring?.(V(p.p.x, p.p.y + .2, p.p.z), 7, .45, '#fff3a0', 1);
+  G.fx?.confetti?.(V(p.p.x, p.p.y + 2, p.p.z), 30);
+  if (p.id === G.me) G.fx?.shake?.(.5);
+  if (!rules()) return;
+  for (const z of list) {
+    if (!z.alive || z.p.distanceTo(p.p) > 6) continue;
+    apply(z, { id: p.id, dmg: 60, w: null, head: false, d: arr(V().subVectors(z.p, p.p).setY(.6).normalize()), k: 26 });
+  }
+}
+function onSpawn(d) {
+  const p = on() && P(d.id);
+  if (!p) return;
+  delete D.down[p.id];
+  delete D.lift[p.id];
+  p.eye = EYE;
+  p.backAt = 0;
+  shock(p);
 }
 // fell out of the world
 function putBack(p) {
@@ -183,12 +208,33 @@ function onDie(d, from) {
   if (rules()) bosses.died(d);
   bosses.beaten(d, D.wave);
   if (rules() && KINDS[d.k].boss) for (const q of people()) pay(q.id, 'zchief');
+  if (D.phase == 'wave' && !D.todo && !alive() && Array.isArray(d.p)) finale(d.p);
   const p = d.by != null && P(d.by);
   if (!p) return;
+  if (p.id === G.me && Array.isArray(d.p)) streak(d.p);
   const n = D.splats[p.id] = (D.splats[p.id] || 0) + 1;
   G.rules.splat(p);
   if (!rules()) return;
   if (!KINDS[d.k].boss && n % PER == 0) pay(p.id, 'zsplat');
+}
+
+// the last one of a wave goes out with a bang
+function finale(at) {
+  const p = V(at[0], at[1] + 1.2, at[2]);
+  G.fx?.explode?.(p, 5);
+  G.fx?.confetti?.(p, 90);
+  G.fx?.ring?.(p, 11, .6, '#ffcb1f', 0);
+  G.fx?.shake?.(.6);
+}
+// many at once, by me
+function streak(at) {
+  chain = G.time - chainT < CHAIN && G.time >= chainT ? chain + 1 : 1;
+  chainT = G.time;
+  if (!CALLS[chain]) return;
+  const p = V(at[0], at[1] + 3.2, at[2]);
+  G.fx?.pop?.(CALLS[chain], p, 30 + Math.min(14, chain), '#ffcb1f', true);
+  G.fx?.confetti?.(p, 12 + chain * 3);
+  G.audio?.play?.('levelup', { own: true, vol: .5 });
 }
 
 // ---------- going down and getting up ----------
@@ -220,6 +266,7 @@ function onUp(d, from) {
   rise(p, UP_HP);
   p.alive = true;
   p.safe = G.time + 1.5;
+  shock(p);
 }
 // everybody works out alone how long is left and how far a lift is. Only the host says that somebody is up
 function fallen(dt) {
@@ -234,7 +281,16 @@ function fallen(dt) {
     }
     D.lift[id] = clamp((D.lift[id] || 0) + (by ? dt : -dt) / LIFT, 0, 1);
     if (D.lift[id] >= 1) { if (rules()) G.send('zup', { id, by }); }
-    else if (!by && G.time - D.down[id] > BLEED) { rise(p, 0); p.alive = false; }
+    else if (!by && G.time - D.down[id] > BLEED) { rise(p, 0); p.alive = false; p.backAt = G.time + BACK; }
+  }
+}
+// bled out is not out for the whole wave: back after a while
+function comeBack() {
+  if (D.phase != 'wave') return;
+  for (const p of G.players.values()) {
+    if (!p.backAt || p.alive || G.time < p.backAt || !G.mine(p)) continue;
+    p.backAt = 0;
+    G.rules.respawn(p);
   }
 }
 
@@ -262,7 +318,7 @@ function fly() {
 }
 
 // ---------- waves ----------
-const count = n => Math.round(6 + 3.2 * n + 2 * (people().length - 1));
+const count = n => Math.round(9 + 3.5 * n + 2 * (people().length - 1));
 function choose(g) {
   if (D.boss && D.todo <= count(D.wave) / 2) { D.boss = false; return bosses.pickFor(D.wave); }
   const local = areas.kind(g, D.wave);
@@ -278,14 +334,22 @@ function onBreak(d, from) {
   Object.assign(D, { phase: 'break', wave: d.n, at: G.time, until: d.until, todo: 0 });
   for (const p of people()) {
     if (isDown(p)) rise(p, p.maxHp);
+    p.backAt = 0;
     if (!p.alive) { if (G.mine(p)) G.rules.respawn(p); }
     else p.hp = p.maxHp;
     if (d.n > 1 && rules()) pay(p.id, 'zwave');
   }
-  areas.onBreak(D, rules());
+  if (!areas.onBreak(D, rules()) && d.n > 1 && rules()) supply(d.n);
   shop.onBreak(d.n);
   secret.onBreak();
   if (d.n == 1 && rules()) secret.start();
+}
+// something to run for while nothing bites
+function supply(wave) {
+  const h = hold(), a = Math.random() * 6.28;
+  let x = h.x + Math.cos(a) * 7, z = h.z + Math.sin(a) * 7;
+  if (G.world.free?.(A.set(x, h.y + .05, z)) === false) { x = h.x; z = h.z; }
+  G.send('crate', { i: 400 + wave, p: arr(V(x, G.world.ground(x, z, h.y + 1), z)), k: pick(specials()) });
 }
 function onWave(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || D.phase != 'break') return;
@@ -310,7 +374,7 @@ function lead(raw) {
   const n = alive();
   if (D.todo > 0) {
     if (n < MOST && t >= D.spawnT) {
-      D.spawnT = t + Math.max(.3, 1.2 - D.wave * .06);
+      D.spawnT = t + Math.max(.25, .95 - D.wave * .06);
       const g = gate();
       make(next, choose(g), spot(g), g.yaw);
       D.todo--;
@@ -403,6 +467,9 @@ function clear() {
   bosses.clear();
   next = 1;
   sendT = 0;
+  chain = 0;
+  chainT = -9;
+  for (const p of G.players.values()) p.backAt = 0;
   if (D) refresh();
 }
 export function init(g) {
@@ -412,7 +479,10 @@ export function init(g) {
     isDown, settle, putBack, wants: shop.wants,
     get left() { return D ? D.todo + alive() : 0; },
   };
-  brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut });
+  brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut,
+    // nothing more is coming and only a few are left: they stop dawdling
+    rush: () => D.phase == 'wave' && !D.todo && alive() <= 3,
+  });
   look.init(G);
   moves.init(G, { standing, hold, kill, data: from => (on() && fromHost(from) ? D : null) });
   hud.init(G);
@@ -423,6 +493,7 @@ export function init(g) {
   bosses.init(G, api);
   for (const [t, f] of Object.entries({ zbreak: onBreak, zwave: onWave, zover: onOver, zdown: onDown, zup: onUp, zdie: onDie, zhit: onHit, zs: onState, zspit: onSpit, hurt: onHurt, zbite: brain.onBite })) G.on(t, f);
   for (const t of ['join', 'gone']) G.on(t, () => { if (D) refresh(); });
+  G.on('spawn', onSpawn);
   G.on('renamed', ({ from, to }) => {
     if (!D) return;
     for (const k of ['down', 'lift', 'splats']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
@@ -443,6 +514,7 @@ export function update(g, dt) {
   areas.sync(D);
   if (G.phase == 'play' && dt > 0) {
     fallen(dt);
+    comeBack();
     fly();
     moves.update(dt);
     for (let i = list.length; i--;) if (!list[i].alive && G.time - list[i].actT > FALLEN) remove(i);

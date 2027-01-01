@@ -1,9 +1,10 @@
 // What there is to do. Each type: setup(S), step(S, dt, me), and perhaps die(S, d).
 // S is the running mission: m, X, places, n of `of` done, target for the arrow, win(), lose(why).
+// Near the end each mission turns on you: TWISTS, which one and its line are in missions.js
 import * as THREE from 'three';
 import { G, V } from '../core.js';
 import { banana, crate, hoop, plinth, statue, mark } from './models.js';
-import { makeBoss, pool, stepPool } from './boss.js';
+import { makeBoss } from './boss.js';
 
 const tmp = V();
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -48,6 +49,46 @@ const thing = (id, p, hp, mesh, size, done) => ({
   },
 });
 
+// how far along, 0..1
+export const heat = S => {
+  if (S.of) return S.n / S.of;
+  const secs = S.m.goal.secs;
+  return secs ? 1 - S.left / secs : 0;
+};
+// the last third, or the last half minute
+export const late = S => (S.of ? S.of - S.n <= Math.max(1, Math.round(S.of * .3)) : S.left > 0 && S.left <= 32);
+
+export const TWISTS = {
+  bombs(S) { S.bombs = true; },
+  backup(S) { S.more = 3; },
+  heavy(S) { S.more = 1; S.heavies = 2; },
+  // the prize grows legs, or the way out will not hold still
+  runner(S) { S.runner = true; },
+  giant(S) {
+    const q = G.extra.find(e => e.alive);
+    if (!q) return;
+    q.scale = 2.2; q.ball = 3.2; q.hp = q.maxHp = 500;
+    q.mesh.scale.setScalar(1.9);
+    G.fx?.explode?.(tmp.copy(q.p).setY(q.p.y + 3), 4);
+    S.bombs = true;
+  },
+  moon(S) { S.low = .22; S.bombs = true; },
+};
+// away from me, with a breather now and then so it can be caught
+function flee(q, me, dt) {
+  if (d2(q.p, me.p) > 14 || G.time % 4 > 3) return;
+  let a = Math.atan2(q.p.x - me.p.x, q.p.z - me.p.z);
+  const W = G.world;
+  for (let i = 0; i < 6; i++, a += 1.1) {
+    const x = q.p.x + Math.sin(a) * 6.5 * dt, z = q.p.z + Math.cos(a) * 6.5 * dt;
+    const y = W.ground(x, z, q.p.y + .6);
+    if (!isFinite(y) || y < q.p.y - 5 || Math.abs(x) > W.bounds.x - 2 || Math.abs(z) > W.bounds.z - 2 || W.solid(x + Math.sin(a) * .6, y + 1.2, z + Math.cos(a) * .6)) continue;
+    q.p.set(x, y + .9, z);
+    q.m.position.x = x; q.m.position.z = z;
+    return;
+  }
+}
+
 export const GOALS = {
   splat: {
     setup(S) { S.of = S.m.goal.n; },
@@ -70,7 +111,8 @@ export const GOALS = {
       tmp.copy(me.p).y += 1.2;
       for (const q of S.list) {
         if (q.got) continue;
-        q.m.rotation.y += dt * 2;
+        if (S.runner) flee(q, me, dt);
+        q.m.rotation.y += dt * (S.runner ? 9 : 2);
         q.m.position.y = q.p.y + Math.sin(G.time * 3 + q.p.x) * .2;
         if (d2(q.p, tmp) < 1.9 && Math.abs(q.p.y - tmp.y) < 2.4) take(S, q);
       }
@@ -157,6 +199,11 @@ export const GOALS = {
       const g = S.m.goal, q = S.list[S.n], after = S.list[S.n + 1];
       if (!q) return S.win();
       q.m.visible = true;
+      if (S.runner) {
+        q.home ||= q.p.clone();
+        q.p.x = q.home.x + Math.sin(G.time * 1.6) * 6;
+        q.m.position.x = q.p.x;
+      }
       q.m.rotation.y = Math.atan2(me.p.x - q.p.x, me.p.z - q.p.z);
       q.m.scale.setScalar(1 + Math.sin(G.time * 6) * .06);
       if (after) { after.m.visible = true; after.m.scale.setScalar(.6); }
@@ -201,22 +248,24 @@ export const GOALS = {
   },
   boss: {
     setup(S) {
-      S.pool = pool(S.X.layer);
       S.home = S.X.spot('mid')[0];
       S.bosses = [];
-      S.add = (kind, at) => { const b = makeBoss(kind, S.X.layer, at); S.bosses.push(b); G.extra.push(b); return b; };
+      S.add = (kind, at) => { const b = makeBoss(kind, S.X.layer, at); S.bosses.push(b); G.extra.push(b, ...b.spots); return b; };
       const list = S.m.goal.list;
       list.forEach((k, i) => S.add(k, S.home.clone().add(tmp.set((i - (list.length - 1) / 2) * 7, 0, 0))));
     },
     step(S, dt, me) {
       const at = me.alive && !S.end ? me : null;
-      stepPool(S.pool, at, dt);
       for (const b of S.bosses) b.step(S.pool, at, dt);
       // the last fight: the twins come when he is half done
       if (S.m.goal.list[0] == 'baron2' && S.bosses.length == 1 && S.bosses[0].hp < S.bosses[0].maxHp / 2) {
         for (const [i, k] of ['nut', 'bolt'].entries()) S.add(k, S.home);
         G.ui?.banner?.('Havoc! Vex! Kill him!', '');
-        for (const b of S.bosses.slice(1)) b.hp = b.maxHp = Math.round(b.maxHp * .6);
+        for (const b of S.bosses.slice(1)) {
+          b.hp = b.maxHp = Math.round(b.maxHp * .6);
+          for (const q of b.spots) q.hp = q.maxHp = Math.round(q.maxHp * .6);
+          G.fx?.explode?.(tmp.copy(b.p).setY(b.p.y + 2), 5);
+        }
       }
       const alive = S.bosses.filter(b => b.alive);
       S.target = alive[0] ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6) : null;

@@ -18,10 +18,10 @@ const LOOK = {
 const tint = k => { const c = s => new THREE.Color(s), L = LOOK[k]; return [c(L.top), c(L.low), c(L.sun[0]), L.sun[1]]; };
 const SIGHT = { night: 45, rain: 70, sand: 55, fog: 36 };
 const BED = { night: 'night', rain: 'rain', sand: 'sand', fog: 'wind' };
-const N = 128, HALF = N / 2, MOST = 24;
+const N = 128, HALF = N / 2, MOST = 24, STRIKE = 17;   // one lightning every STRIKE seconds of rain
 
 let now = 'day', dirty = false, root, rain, sand, splashes, cards, stars, moon, glows, lanterns, ink, pools;
-let spots = [], row = 0, mapRef = null, bedT = 0, gustK = 0, wx = 1, wz = 0;
+let spots = [], row = 0, mapRef = null, bedT = 0, gustK = 0, wx = 1, wz = 0, flashed = -1, rolled = -1;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = V(1, 1, 1), P = V(), S = V(), E = new THREE.Euler(), C = new THREE.Color();
 
 // ---------- how high the roof is over every square metre, so that nothing falls indoors ----------
@@ -205,6 +205,25 @@ function push(dt) {
   }
 }
 
+// ---------- what is heard ----------
+// what the place itself sounds like, while the sky has nothing to say
+function placeSound() {
+  if (G.mode == 'menu') return '';
+  if (G.world?.floor == 'lava' || G.mapId == 'volcano') return 'lava';
+  return G.world?.map?.deep != null ? 'sea' : '';
+}
+function loop() {
+  const p = G.cam.position, under = now == 'rain' && p.y + .5 < topAt(p.x, p.z);
+  const loud = now == 'sand' ? .45 + gustK * .55 : under ? .55 : 1;
+  G.audio?.bed?.(BED[now] || placeSound(), loud, under);
+}
+// far off lightning, at the same moment on every page: the flash, and the thunder a beat behind it
+function storm() {
+  const n = Math.floor(G.time / STRIKE), r = rng(n * 97 + 3), age = G.time - n * STRIKE - 2 - r() * (STRIKE - 6);
+  if (n != flashed && age >= 0 && age < .4) { flashed = n; G.fx?.flash?.('#eaf2ff', .16); }
+  if (n != rolled && age >= 1.1 && age < 1.6) { rolled = n; G.audio?.play?.('horror_thunder', { own: true, vol: .3 + r() * .3 }); }
+}
+
 export function init() {
   heights.needsUpdate = true;
   root = new THREE.Group();
@@ -237,7 +256,7 @@ export function init() {
   };
 }
 export function reset() {
-  now = 'day'; mapRef = null; gustK = 0;
+  now = 'day'; mapRef = null; gustK = 0; flashed = rolled = -1;
   apply();
   if (!playing() || !G.isHost) return;
   const want = G.net?.opts.sky || 'mix';
@@ -245,10 +264,7 @@ export function reset() {
 }
 export function update() {
   const raw = G.raw || 0, t = TIME.value, cam = G.cam;
-  if ((bedT -= raw) < 0) {
-    bedT = .15;
-    G.audio?.bed?.(BED[now] || '', now == 'sand' ? .45 + gustK * .55 : G.cam.position.y + .5 < topAt(G.cam.position.x, G.cam.position.z) && now == 'rain' ? .45 : 1);
-  }
+  if ((bedT -= raw) < 0) { bedT = .15; loop(); }
   if (now == 'day' || !playing()) return;
   const f = G.scene.fog, L = LOOK[now];
   if (!f) return;
@@ -259,6 +275,7 @@ export function update() {
     heights.needsUpdate = true;
   }
   if (now == 'rain') {
+    storm();
     const u = rain.material.uniforms, o = u.uOff.value, v = u.uVel.value, b = u.uBox.value;
     o.set((o.x + v.x * raw) % b.x, (o.y + v.y * raw) % b.y, (o.z + v.z * raw) % b.z);
     rain.geometry.instanceCount = G.low ? 400 : rain.most;

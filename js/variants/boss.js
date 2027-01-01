@@ -1,12 +1,15 @@
 // Boss raid: everybody together against one huge mech monke. Its parts come off one by one, the chest core last.
 // The host walks it and says what it does. Every page draws it and hurts the players it owns, so an attack needs one
 // message. A part is a thing in G.extra, so every weapon can hit it: a client gathers what it did and asks the host (bh).
+// Every ten seconds something huge happens, and who is down still fights: shooting then calls a rocket on it (bc).
 import * as THREE from 'three';
 import { V, clamp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
 
 const PI = Math.PI, SEND = .2, MINIS = 6, LIFT = 2.5, DOWN = 8, PAY_PART = 10, PAY_WIN = 60;
+const BIG_EVERY = 10, STRIKE_EVERY = 2.5, FINALE = 3, FIRES = 6;
+const BIGS = ['leap', 'carpet', 'gift'];
 const HARD = { easy: .7, medium: 1, hard: 1.4 };
 // the parts: share of all health, radius of the ball that is hit, which group it hangs on and where its middle is
 const PARTS = [
@@ -19,6 +22,7 @@ const PARTS = [
   { n: 'core', share: .34, r: 1, on: 'torso', at: [0, 2.3, 1.65] },
 ];
 const CORE = 6;
+const GONE = { cannon: 'Cannon off', rocket: 'Rockets off', knee: 'Knee gone' };
 // what only stops shots
 const ARMOUR = [['torso', [0, 2.3, -.35], 1.95], ['head', [0, 1, 0], 1.35], ['body', [0, 5.2, 0], 1.5], ['legL', [0, -3.7, 0], .9], ['legR', [0, -3.7, 0], .9]];
 const C = { steel: '#6c5c93', dark: '#2d2247', light: '#9d8fc2', yel: '#ffcb1f', orange: '#ff8a1e', skin: '#f2b98a', red: '#ff3048', cyan: '#4be1ff', white: '#fff6e6', pink: '#ee2f78' };
@@ -62,7 +66,7 @@ const flat = (geo, colour, op) => {
 };
 
 function build() {
-  M = { mat: toon(), ink: inkMat(.09), thin: inkMat(.045), root: new THREE.Group(), fx: new THREE.Group(), rings: [], marks: [], rockets: [], balls: [], minis: [], downs: [] };
+  M = { mat: toon(), ink: inkMat(.09), thin: inkMat(.045), root: new THREE.Group(), fx: new THREE.Group(), rings: [], marks: [], rockets: [], balls: [], minis: [], downs: [], fires: [] };
   const body = M.body = group(M.root);
   solid(body, [[bev(3.5, 1.2, 2.2, .3), C.dark, 0, 5.2, 0], [bev(1.5, 1, 2.5, .25), C.yel, 0, 5, 0], [across(cyl(.6, .6, 4)), C.light, 0, 5.1, 0]]);
   for (const [name, s] of [['legL', 1], ['legR', -1]]) {
@@ -129,6 +133,7 @@ function build() {
     const o = flat(ringGeo, C.red, .9), d = flat(discGeo, C.red, .28);
     o.add(d); d.visible = true; M.fx.add(M.marks[i] = o);
   }
+  for (let i = 0; i < FIRES; i++) M.fx.add(M.fires[i] = flat(discGeo, C.orange, .7));
   for (let i = 0; i < 12; i++) {
     const o = solid(M.fx, [[cyl(.3, .3, 1.2), C.white, 0, .9, 0], [cone(.3, .6).rotateX(PI), C.red, 0, 0, 0], [bev(1, .4, .12, .04), C.pink, 0, 1.4, 0], [bev(.12, .4, 1, .04), C.pink, 0, 1.4, 0]], true);
     o.visible = false; M.rockets[i] = o;
@@ -177,7 +182,7 @@ function struck(i, q, dmg, o) {
   if (!S || S.deadAt || !(dmg > 0) || G.phase != 'play') return;
   const p = mine(o);
   if (!p) return;
-  if (i == CORE && broken() < CORE) return clink(q);
+  if (i == CORE && broken() < CORE) { if (p.id == G.me) warn('Break the parts first'); return clink(q); }
   dmg = Math.min(dmg, 600);
   G.local('zhurt', { id: q.id, dmg, by: p.id, head: i == CORE });
   if (X.host) return harm(p.id, i, dmg);
@@ -228,11 +233,16 @@ function start(x) {
   const b = G.world.bounds, z = -Math.max(0, b.z - 12);
   S = {
     x: 0, z, yaw: PI, f: PARTS.map(() => 1), max: 0, lives: 8, tx: 0, tz: z, tyaw: PI,
-    began: G.time, deadAt: 0, stag: 0, busy: 0, cd: 6, shotCd: 4, prey: null, preyT: 0, step: 0, stepT: 1, sendT: 0, walk: 0, moving: 0, phase: 1, paid: false, look: null, arm: 0, leg: 0, gun: 0,
+    began: G.time, deadAt: 0, stag: 0, busy: 0, cd: 5, shotCd: 4, prey: null, preyT: 0, step: 0, stepT: 1, sendT: 0, walk: 0, moving: 0, phase: 1, paid: false, look: null, arm: 0, leg: 0, gun: 0,
+    y: 0, crouch: 0, sized: false, big: BIG_EVERY, bigs: 0, wreck: [], wreckT: 0, fires: [], burnT: 0, strikes: new Map(), cool: 0, word: '', wordT: 0, boomed: false,
   };
   flushT = 0;
   X.layer.add(M.root, M.fx);
   M.root.rotation.set(0, 0, 0);
+  M.root.visible = true;
+  M.head.position.set(0, 4.25, 0);
+  M.armL.position.set(3, 3.1, 0);
+  M.armR.position.set(-3, 3.1, 0);
   for (const q of parts) { q.parent.add(q.o); q.o.position.copy(q.home); q.o.rotation.set(0, 0, 0); q.o.scale.setScalar(1); q.o.visible = true; q.off = 0; }
   targets.length = minis.length = atks.length = 0;
   PARTS.forEach((q, i) => targets.push(thing('boss' + i, 'Mech', q.r, false, function (dmg, o) { struck(i, this, dmg, o); })));
@@ -246,7 +256,7 @@ function start(x) {
   for (const q of targets) G.extra.push(q);
   down.clear();
   pending.clear();
-  for (const o of [...M.rings, ...M.marks, ...M.rockets, ...M.balls, ...M.minis, ...M.downs, M.beam, M.beamIn, M.line]) o.visible = false;
+  for (const o of [...M.rings, ...M.marks, ...M.rockets, ...M.balls, ...M.minis, ...M.downs, ...M.fires, M.beam, M.beamIn, M.line]) o.visible = false;
   X.say('Boss raid', 'Shoot it apart');
   pose(0);
 }
@@ -286,7 +296,6 @@ function attack() {
   if (ph >= 2 && minis.filter(m => m.hp > 0).length < 3) l.push('minis');
   const k = pick(l);
   if (!k) return;
-  const b = G.world.bounds, inX = x => r1(clamp(x, -b.x + 1, b.x - 1)), inZ = z => r1(clamp(z, -b.z + 1, b.z - 1));
   if (k == 'stomp') { S.busy = G.time + 2; X.send('batk', { k, p: [r1(S.x), 0, r1(S.z)] }); }
   else if (k == 'rain') {
     const v = [], n = Math.min(12, 6 + ph + (up.length / 2 | 0));
@@ -309,15 +318,13 @@ function attack() {
 }
 function lead(dt) {
   const t = G.time;
-  if (!S.max) {
-    // wait a moment for everybody to be here, then it is as tough as there are many
-    if (t - S.began < 2) return;
-    let n = 0;
-    for (const p of X.people()) n += p.bot ? .6 : 1;
-    S.max = Math.round((2600 + 1900 * Math.max(1, n)) * HARD[levelNow()]);
-    S.lives = 3 + 2 * Math.max(1, X.people().length);
+  // as tough as there are many. Early hits count too, and it is measured once more when everybody is here
+  if (!S.max || !S.sized && t - S.began >= 2) {
+    S.sized = t - S.began >= 2;
+    size();
   }
   if (S.deadAt) return;
+  demolish(dt);
   const ph = phase();
   if (t > S.preyT || !P(S.prey) || !standing(P(S.prey))) { S.prey = prey()?.id ?? null; S.preyT = t + 4; }
   const p = P(S.prey);
@@ -342,9 +349,13 @@ function lead(dt) {
     G.weapons?.explode?.(A.set(S.x + fx * 2.2 + fz * s, 1.4, S.z + fz * 2.2 - fx * s), 2.8, 0, null, 'zsmash');
     if (S.step % 2) G.weapons?.explode?.(A.set(S.x + fx * 2.4, 5.5, S.z + fz * 2.4), 3.2, 0, null, 'zsmash');
   }
-  if (t - S.began >= S.cd && t > S.busy && t > S.stag) {
+  const age = t - S.began, free = t > S.busy && t > S.stag;
+  if (age >= S.big && free) {
+    huge();
+    S.big = age + BIG_EVERY;
+  } else if (age >= S.cd && free) {
     attack();
-    S.cd = t - S.began + (ph == 3 ? 3.4 : ph == 2 ? 4.2 : 5.2) + Math.random();
+    S.cd = age + (ph == 3 ? 2.8 : ph == 2 ? 3.4 : 4.2) + Math.random();
   }
   if ((S.shotCd -= dt) <= 0) {
     S.shotCd = ph == 1 ? 3 : 2.4;
@@ -400,10 +411,89 @@ function onMinis(d) {
   });
 }
 
+function size() {
+  let n = 0;
+  for (const p of X.people()) n += p.bot ? .6 : 1;
+  S.max = Math.round((2600 + 1900 * Math.max(1, n)) * HARD[levelNow()]);
+  if (!S.deadAt && !down.size) S.lives = 3 + 2 * Math.max(1, X.people().length);
+}
+// kept on the map, `edge` metres in
+const inX = (x, edge = 1) => r1(clamp(x, edge - G.world.bounds.x, G.world.bounds.x - edge));
+const inZ = (z, edge = 1) => r1(clamp(z, edge - G.world.bounds.z, G.world.bounds.z - edge));
+// the every ten seconds one
+function huge() {
+  const up = [...G.players.values()].filter(standing);
+  if (!up.length) return;
+  const k = BIGS[S.bigs++ % BIGS.length], p = pick(up);
+  if (k == 'leap') {
+    S.busy = G.time + 3.2;
+    X.send('batk', { k, p: [r1(S.x), 0, r1(S.z)], q: [inX(p.p.x, 5), 0, inZ(p.p.z, 5)] });
+  } else if (k == 'carpet') {
+    // a line of rockets that sweeps right through somebody
+    const a = rr(0, PI), v = [];
+    for (let i = -5; i <= 6; i++) v.push(inX(p.p.x + Math.cos(a) * i * 3.5), inZ(p.p.z + Math.sin(a) * i * 3.5));
+    S.busy = G.time + 2.4;
+    X.send('batk', { k: 'rain', v, n: Math.random() * 1e6 | 0, i: 1 });
+  } else X.send('batk', { k });
+}
+// buildings that go one after the other
+function demolish(dt) {
+  if (!S.wreck.length || (S.wreckT -= dt) > 0) return;
+  S.wreckT = .16;
+  G.weapons?.explode?.(A.copy(S.wreck.shift()), 4.2, 0, null, 'mechwreck');
+}
+const ringOf = (x, z, y, r, n) => Array.from({ length: n }, (_, i) => V(x + Math.cos(i / n * PI * 2) * r, y, z + Math.sin(i / n * PI * 2) * r));
+// host: a new phase changes the place. First the high spots go, later the ground burns
+function rearrange(ph) {
+  if (ph == 2) S.wreck.push(...X.spot('high').slice(0, 10).map(p => p.clone().setY(p.y + .5)));
+  else {
+    S.wreck.push(...ringOf(S.x, S.z, 1.5, 12, 10));
+    const v = [];
+    for (let i = 0; i < FIRES; i++) { const a = i / FIRES * PI * 2 + Math.random(), r = rr(8, 18); v.push(inX(S.x + Math.cos(a) * r), inZ(S.z + Math.sin(a) * r)); }
+    X.send('batk', { k: 'fire', v });
+  }
+}
+// somebody who is down wants a rocket on it
+function strike(d, from) {
+  const p = P(d.a);
+  if (!X.host || !S || S.deadAt || !S.max || !p || p.owner !== from || p.alive || G.time < (S.strikes.get(p.id) || 0)) return;
+  S.strikes.set(p.id, G.time + STRIKE_EVERY - .2);
+  const live = PARTS.map((_, i) => i).filter(i => S.f[i] > 0 && (i != CORE || broken() >= CORE));
+  if (live.length) X.send('batk', { k: 'strike', a: p.id, i: pick(live) });
+}
+function askStrike() {
+  const me = G.self(), I = G.input;
+  if (!me || me.alive || S.deadAt || G.time < S.cool || !G.canPlay() || !(I?.fireHit || I?.jumpHit)) return;
+  S.cool = G.time + STRIKE_EVERY;
+  X.ask('bc', { a: me.id });
+}
+function warn(word) {
+  if (!S) return;
+  S.word = word;
+  S.wordT = G.time + 1.4;
+}
+function setFires(v) {
+  S.fires = [];
+  for (let i = 0; i + 1 < Math.min(v.length, FIRES * 2); i += 2) {
+    const x = num(v[i]), z = num(v[i + 1]), y = G.world.ground(x, z, 3);
+    if (isFinite(y)) S.fires.push({ x, z, y });
+  }
+}
+function gift() {
+  X.say('Supply drop', 'Big guns for everybody');
+  for (const p of G.players.values()) {
+    if (!standing(p)) continue;
+    G.fx?.confetti?.(A.copy(p.p).setY(p.p.y + 3), 20);
+    if (G.mine(p) && !p.power) G.rules.give(p, Math.random() < .5 ? 'piano' : 'blackhole');
+  }
+}
+
 // ---------- what it does, on every page ----------
 const pos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
 function onAttack(d) {
-  if (!S || atks.length > 8) return;
+  if (!S || atks.length > 20) return;
+  if (d.k == 'gift') return gift();
+  if (d.k == 'fire') { if (Array.isArray(d.v)) { setFires(d.v); warn('The floor burns'); } return; }
   const a = { k: d.k, at: G.time, done: {}, t: 0, p: V(), q: V(), tick: 0 };
   if (pos(d.p)) a.p.fromArray(d.p);
   if (pos(d.q)) a.q.fromArray(d.q);
@@ -416,10 +506,14 @@ function onAttack(d) {
       a.marks.push({ x, z, y: G.world.ground(x, z, 60), t: 1.6 + i * .07, hit: false });
     }
     play('whistle', A.set(S.x, 8, S.z));
-  } else if (d.k == 'grab') a.b = d.b;
-  else if (d.k == 'laser') play('power', A.set(S.x, 10, S.z));
+    warn(d.i ? 'Take cover!' : 'Move!');
+  } else if (d.k == 'grab') { a.b = d.b; if (d.b === G.me) warn('Run!'); }
+  else if (d.k == 'laser') { play('power', A.set(S.x, 10, S.z)); warn('Laser!'); }
+  else if (d.k == 'leap') { play('siren', a.p); warn('Get clear!'); }
+  else if (d.k == 'stomp') warn('Jump!');
   else if (d.k == 'shot') play('zap', a.p);
-  else if (d.k != 'stomp') return;
+  else if (d.k == 'strike' && Number.isInteger(d.i) && PARTS[d.i]) { a.by = d.a; a.i = d.i; play('whistle', targets[d.i].p); }
+  else return;
   atks.push(a);
 }
 // hurt the players I own within reach of a place
@@ -443,11 +537,21 @@ function acts(dt) {
   for (const o of M.rings) o.visible = false;
   let ring = 0, mark = 0, rocket = 0, fire = 0;
   S.look = null;
-  S.arm = S.leg = S.gun = 0;
+  S.arm = S.leg = S.gun = S.crouch = S.y = 0;
   for (let i = atks.length; i--;) {
     const a = atks[i], t = a.t = G.time - a.at;
     let done = t > 5;
-    if (a.k == 'stomp') {
+    if (a.k == 'leap') leaping(a, t, M.marks[mark++], dt);
+    else if (a.k == 'strike') {
+      const o = t < .7 && M.rockets[rocket++];
+      mid(targets[a.i], A);
+      if (o) { o.visible = true; o.position.set(A.x, A.y + (.7 - t) * 40, A.z); o.rotation.y = t * 12; o.scale.setScalar(2); }
+      else if (t >= .7) {
+        done = true;
+        land(A, 3);
+        if (X.host && P(a.by)) harm(a.by, a.i, S.max * .008);
+      }
+    } else if (a.k == 'stomp') {
       if (t < .9) S.leg = t / .9;
       else {
         if (!a.bang) {
@@ -475,7 +579,7 @@ function acts(dt) {
           done = false;
           const o = M.marks[mark++], r = left < .8 && M.rockets[rocket++];
           if (o) { o.visible = true; o.position.set(m.x, m.y + .12 + j * .003, m.z); o.scale.setScalar(2.6 * (1 + .1 * Math.sin(t * 16))); }
-          if (r) { r.visible = true; r.position.set(m.x, m.y + left * 34, m.z); r.rotation.y = t * 8; }
+          if (r) { r.visible = true; r.position.set(m.x, m.y + left * 34, m.z); r.rotation.y = t * 8; r.scale.setScalar(1); }
         } else if (!m.hit) {
           m.hit = true;
           A.set(m.x, m.y + .4, m.z);
@@ -537,12 +641,52 @@ function acts(dt) {
   }
 }
 
+// crouch, jetpacks up, come down where the ring is, and the ground shakes
+function leaping(a, t, mark, dt) {
+  if (t < .9) S.crouch = t / .9;
+  const k = clamp((t - .9) / 1.2, 0, 1);
+  S.x = S.tx = a.p.x + (a.q.x - a.p.x) * k;
+  S.z = S.tz = a.p.z + (a.q.z - a.p.z) * k;
+  S.y = Math.sin(k * PI) * 18;
+  if (mark && k < 1) { mark.visible = true; mark.position.set(a.q.x, .2, a.q.z); mark.scale.setScalar(8 * (1 + .06 * Math.sin(t * 18))); }
+  if (k > 0 && k < 1) {
+    if ((a.tick -= dt) <= 0) {
+      a.tick = .06;
+      for (const s of [-1.5, 1.5]) G.fx?.smoke?.({ p: V(S.x + s, S.y + 1, S.z), v: V(0, -9, 0), s: 1, c: '#ff9a1f', c2: '#8f8296', life: .5 });
+    }
+    return;
+  }
+  if (k < 1) return;
+  G.fx?.shake?.(.7);
+  for (const q of ringOf(a.q.x, a.q.z, 1, 5, 7)) G.fx?.explode?.(q, 3);
+  blow(a.q.x, a.q.z, 0, 8, 34, 'slam', 18);
+  if (X.host) S.wreck.push(...ringOf(a.q.x, a.q.z, 2, 6, 6));
+  // from here on it is a stomp that has just landed
+  a.k = 'stomp';
+  a.at = G.time - .9;
+  a.p.copy(a.q);
+}
+function burn(dt) {
+  const tick = (S.burnT -= dt) <= 0;
+  if (tick) S.burnT = .5;
+  M.fires.forEach((o, i) => {
+    const f = !S.deadAt && S.fires[i];
+    o.visible = !!f;
+    if (!f) return;
+    o.position.set(f.x, f.y + .1 + i * .004, f.z);
+    o.scale.setScalar(2.6 + .25 * Math.sin(G.time * 9 + i));
+    if (!tick) return;
+    G.fx?.smoke?.({ p: V(f.x + rr(-1.5, 1.5), f.y + .3, f.z + rr(-1.5, 1.5)), v: V(0, rr(3, 5), 0), s: rr(.5, .9), c: '#ffcb1f', c2: '#ff5a1e', life: .6 });
+    blow(f.x, f.z, f.y, 2.6, 7, 'flame', 4);
+  });
+}
+
 // ---------- drawing ----------
 function tumble(q, dt) {
   q.off += dt;
   const o = q.o;
   if (o.position.y > 1) { q.v.y -= 22 * dt; o.position.addScaledVector(q.v, dt); o.rotation.x += q.w.x * dt; o.rotation.z += q.w.z * dt; }
-  else { o.position.y = 1; if (q.v.y < -8) { q.v.y *= -.35; q.v.x *= .5; q.v.z *= .5; o.position.y = 1.05; play('clank', o.position); } }
+  else { o.position.y = 1; if (q.v.y < -8) { q.v.y *= -.35; q.v.x *= .5; q.v.z *= .5; o.position.y = 1.05; play('clank', o.position); land(o.position, 2); } }
   if (q.off > 6) o.scale.setScalar(Math.max(.001, 7 - q.off));
   if (q.off > 7) o.visible = false;
 }
@@ -550,9 +694,14 @@ function pose(dt) {
   const R = M.root, t = G.time, dead = S.deadAt ? t - S.deadAt : 0;
   S.walk += S.moving && !S.deadAt ? dt * 3.5 : 0;
   const sw = S.moving ? Math.sin(S.walk) : 0, stag = clamp((S.stag - t) * 2, 0, 1);
-  R.position.set(S.x, -Math.max(0, dead - 2) * 2.2, S.z);
-  R.rotation.set(Math.min(1.1, dead * dead * .25), S.yaw + PI, 0, 'YXZ');
-  M.body.position.y = Math.abs(sw) * .3 - stag * .5 + Math.sin(t * 2) * .06;
+  R.position.set(S.x, S.y, S.z);
+  R.rotation.set(Math.min(.35, dead * dead * .08), S.yaw + PI, dead ? Math.sin(t * 25) * .04 : 0, 'YXZ');
+  M.body.position.y = Math.abs(sw) * .3 - stag * .5 - S.crouch * 1.2 + Math.sin(t * 2) * .06;
+  // dying: the head takes off and the arms give up
+  const up = Math.max(0, dead - 1.4), out = Math.max(0, dead - .8);
+  M.head.position.y = 4.25 + up * up * 16;
+  M.armL.position.set(3 + out * out * 5, 3.1 + out * 4 - out * out * 4, 0);
+  M.armR.position.set(-M.armL.position.x, M.armL.position.y, 0);
   M.legL.rotation.x = sw * .38;
   M.legR.rotation.x = -sw * .38 - S.leg * .9;
   M.torso.rotation.set(stag * .35 + S.arm * .2, sw * .08, stag * Math.sin(t * 20) * .06);
@@ -564,7 +713,7 @@ function pose(dt) {
     turn = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1, 1);
     nod = clamp(Math.atan2(10, Math.hypot(S.look.x - S.x, S.look.z - S.z)), 0, .7);
   }
-  M.head.rotation.set(nod, turn, 0, 'YXZ');
+  M.head.rotation.set(nod, turn + up * 12, 0, 'YXZ');
   M.eyes.visible = !S.deadAt && (phase() < 3 || Math.sin(t * 14) > -.6);
   const open = broken() >= CORE;
   M.lids.forEach((lid, i) => { const k = i ? 1 : -1; lid.position.x += (k * (.5 + (open ? 1.35 : 0)) - lid.position.x) * Math.min(1, dt * 3); });
@@ -582,13 +731,15 @@ function pose(dt) {
         M.fx.attach(q.o);
         q.off = .001;
         q.v.set(rr(-6, 6), rr(8, 13), rr(-6, 6)); q.w.set(rr(-6, 6), 0, rr(-6, 6));
-        land(q.o.position, 2.4);
+        land(q.o.position, 3.6);
+        G.fx?.confetti?.(q.o.position, 30);
         play('clank', q.o.position);
+        if (!S.deadAt && GONE[info.n]) X.say(GONE[info.n], i < CORE && broken() < CORE ? `${CORE - broken()} to go` : '');
       }
       if (dt) tumble(q, dt);
     }
     // smoke from where something was, or is badly hurt
-    if (dt && S.f[i] < .35 && i != CORE && Math.random() < dt * 5) {
+    if (dt && !S.boomed && S.f[i] < .35 && i != CORE && Math.random() < dt * 5) {
       T.set(...info.at).applyMatrix4(q.parent.matrixWorld);
       G.fx?.smoke?.({ p: T.clone(), v: V(rr(-1, 1), rr(2, 4), rr(-1, 1)), s: rr(.4, .8), c: '#8f8296', c2: '#3a2d44', life: rr(.7, 1.2) });
     }
@@ -629,20 +780,30 @@ function update(dt) {
     S.x += (S.tx - S.x) * k; S.z += (S.tz - S.z) * k;
     S.yaw += Math.atan2(Math.sin(S.tyaw - S.yaw), Math.cos(S.tyaw - S.yaw)) * k;
   }
-  if (!S.deadAt && health() <= 0) { S.deadAt = G.time; atks.length = 0; X.say('It is down'); play('win', A.set(S.x, 6, S.z)); }
-  if (S.deadAt && G.time - S.deadAt < 2.6 && Math.random() < dt * 9) land(A.set(S.x + rr(-2.5, 2.5), rr(1, 10), S.z + rr(-2.5, 2.5)), rr(1.5, 3));
+  if (!S.deadAt && health() <= 0) { S.deadAt = G.time; atks.length = 0; S.wreck.length = 0; X.say('It is down', 'Stand back'); play('siren', A.set(S.x, 6, S.z)); }
+  if (S.deadAt) dying(dt);
   flush(dt);
+  askStrike();
   acts(dt);
+  burn(dt);
   pose(dt);
   helpers(dt);
   // nobody walks through its legs
   for (const p of G.players.values()) {
-    if (S.deadAt || !standing(p) || !G.mine(p) || p.p.y > 5 || G.vehicles?.of?.(p.id)) continue;
+    if (S.deadAt || S.y > 1 || !standing(p) || !G.mine(p) || p.p.y > 5 || G.vehicles?.of?.(p.id)) continue;
     const dx = p.p.x - S.x, dz = p.p.z - S.z, d = Math.hypot(dx, dz);
     if (d < 2.4) { p.p.x = S.x + (d > .01 ? dx / d : 1) * 2.4; p.p.z = S.z + (d > .01 ? dz / d : 0) * 2.4; }
   }
   const ph = phase();
-  if (ph != S.phase) { if (ph > S.phase && !S.deadAt) { X.say(ph == 2 ? 'Now it is angry' : 'The core is open'); play('countdown', A.set(S.x, 8, S.z)); } S.phase = ph; }
+  if (ph != S.phase) {
+    if (ph > S.phase && !S.deadAt) {
+      X.say(ph == 2 ? 'Now it is angry' : 'The core is open', ph == 2 ? 'There goes the neighbourhood' : 'Finish it');
+      play('countdown', A.set(S.x, 8, S.z));
+      G.fx?.shake?.(.5);
+      if (X.host) rearrange(ph);
+    }
+    S.phase = ph;
+  }
   let n = 0;
   for (const [id, d] of down) {
     const p = P(id), o = M.downs[n];
@@ -652,6 +813,23 @@ function update(dt) {
     o.visible = true; o.position.set(d.x, d.y + .15, d.z); o.rotation.y = G.time * 2; o.scale.setScalar(1.4 + .12 * Math.sin(G.time * 5) + d.lift * .6);
   }
   for (; n < M.downs.length; n++) M.downs[n].visible = false;
+}
+
+// bigger and faster bangs, then one that is far too big
+function dying(dt) {
+  const t = G.time - S.deadAt;
+  if (t < FINALE) {
+    if (Math.random() < dt * (6 + t * 8)) land(A.set(S.x + rr(-3, 3), rr(1, 11), S.z + rr(-3, 3)), rr(1.5, 2.5 + t));
+    return;
+  }
+  if (S.boomed) return;
+  S.boomed = true;
+  M.root.visible = false;
+  G.fx?.explode?.(A.set(S.x, 5, S.z), 16);
+  for (const q of ringOf(S.x, S.z, 3, 7, 8)) { G.fx?.explode?.(q, 4); G.fx?.confetti?.(q, 40); }
+  for (const p of X.people()) G.fx?.banana?.(A.set(S.x, 8, S.z), 16, p.id);
+  X.say('KABOOM', `+${PAY_WIN} bananas`);
+  play('win', A.set(S.x, 6, S.z));
 }
 
 // ---------- going down and coming back ----------
@@ -682,7 +860,7 @@ function respawn(p) {
 function over(late) {
   if (!S) return late ? { win: [] } : null;
   if (S.deadAt) {
-    if (!late && G.time - S.deadAt < 3.5) return null;
+    if (!late && G.time - S.deadAt < FINALE + 2.5) return null;
     const win = X.people().map(p => p.id);
     if (!S.paid) { S.paid = true; for (const id of win) X.add(id, PAY_WIN); }
     return { win };
@@ -704,14 +882,29 @@ function bot(b) {
   }
   let friend = null;
   for (const [id, d] of down) if (!d.up && id !== b.id && Math.hypot(d.x - b.p.x, d.z - b.p.z) < 18 && P(id) && !P(id).alive) { friend = d; break; }
-  if (friend) botGo.set(friend.x, friend.y, friend.z);
+  const bad = danger(b.p), w = G.world.bounds;
+  if (bad) {
+    const dx = b.p.x - bad.x, dz = b.p.z - bad.z, d = Math.hypot(dx, dz) || 1;
+    botGo.set(clamp(b.p.x + dx / d * 7, -w.x + 2, w.x - 2), 0, clamp(b.p.z + (d > .1 ? dz / d : 1) * 7, -w.z + 2, w.z - 2));
+    botGo.y = G.world.ground(botGo.x, botGo.z, b.p.y + 1);
+  } else if (friend) botGo.set(friend.x, friend.y, friend.z);
   else {
-    // round it, not under it
-    const a = Math.atan2(b.p.x - S.x, b.p.z - S.z) + .35, r = 15, w = G.world.bounds;
+    // round it, not under it, and not all the same way
+    const n = b.id.charCodeAt(b.id.length - 1), a = Math.atan2(b.p.x - S.x, b.p.z - S.z) + (n % 2 ? .35 : -.35), r = 10 + n % 4 * 3;
     botGo.set(clamp(S.x + Math.sin(a) * r, -w.x + 2, w.x - 2), 0, clamp(S.z + Math.cos(a) * r, -w.z + 2, w.z - 2));
     botGo.y = G.world.ground(botGo.x, botGo.z, b.p.y + 1);
   }
-  return { go: botGo.clone(), at: foe, fire: !!foe, run: false };
+  return { go: botGo.clone(), at: foe, fire: !!foe, run: !!bad };
+}
+// a warning on the floor near this place, the middle of it
+function danger(p) {
+  const near = (q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r;
+  for (const a of atks) {
+    if (a.k == 'leap' && near(a.q, 9)) return a.q;
+    if (a.k == 'shot' && near(a.q, 3)) return a.q;
+    if (a.k == 'rain') { const m = a.marks.find(q => !q.hit && near(q, 3.2)); if (m) return m; }
+  }
+  return S.fires.find(f => near(f, 3.5)) || null;
 }
 
 // ---------- late joiners ----------
@@ -721,6 +914,7 @@ function snapshot() {
     x: r1(S.x), z: r1(S.z), yaw: +S.yaw.toFixed(2), f: S.f.map(f => +f.toFixed(3)), max: S.max, lives: S.lives, dead: S.deadAt ? 1 : 0,
     down: [...down].map(([id, d]) => [id, r1(d.x), r1(d.y), r1(d.z), d.out ? 1 : 0]),
     minis: minis.map(m => [r1(m.x), r1(m.z), +m.hp.toFixed(2)]),
+    fires: S.fires.flatMap(f => [r1(f.x), r1(f.z)]),
   };
 }
 function restore(s) {
@@ -731,7 +925,12 @@ function restore(s) {
   S.phase = phase();
   S.began = G.time - 8;
   S.cd = 12;
+  S.big = 18;
+  S.sized = true;
   if (s.dead) S.deadAt = G.time;
+  if (Array.isArray(s.fires)) setFires(s.fires);
+  // what is gone already does not blow off again for me
+  parts.forEach((q, i) => { if (!(S.f[i] > 0)) { q.off = 8; q.o.visible = false; } });
   down.clear();
   for (const e of Array.isArray(s.down) ? s.down.slice(0, 8) : []) {
     if (Array.isArray(e) && P(e[0])) down.set(e[0], { x: num(e[1]), y: num(e[2]), z: num(e[3]), at: G.time, up: false, out: !!e[4], lift: 0 });
@@ -754,10 +953,10 @@ const HEART = svg('<path d="M12 21C6 16.500 2.500 13 2.500 8.800A5 5 0 0 1 12 6.
 function makeHud(root) {
   const e = document.createElement('div');
   e.className = 'vb';
-  e.innerHTML = `<div class="vb-top box"><b>Mech</b><span class="vb-bar"><i></i></span><span class="vb-lives">${HEART}<b></b></span></div><div class="vb-parts">${PARTS.map(q => `<i>${ICON[q.n]}<s></s></i>`).join('')}</div><div class="vb-down box" hidden><b></b><span class="vb-bar"><i></i></span></div>`;
+  e.innerHTML = `<div class="vb-top box"><b>Mech</b><span class="vb-bar"><i></i></span><span class="vb-lives">${HEART}<b></b></span></div><div class="vb-parts">${PARTS.map(q => `<i>${ICON[q.n]}<s></s></i>`).join('')}</div><div class="vb-down box" hidden><b></b><span class="vb-bar"><i></i></span><em>Shoot: rocket strike</em></div><div class="vb-warn box" hidden></div>`;
   root.append(e);
   const q = s => e.querySelector(s);
-  hud = { bar: q('.vb-top .vb-bar i'), lives: q('.vb-lives b'), parts: [...e.querySelectorAll('.vb-parts i')], down: q('.vb-down'), downT: q('.vb-down b'), downFill: q('.vb-down .vb-bar i') };
+  hud = { bar: q('.vb-top .vb-bar i'), lives: q('.vb-lives b'), parts: [...e.querySelectorAll('.vb-parts i')], down: q('.vb-down'), downT: q('.vb-down b'), downFill: q('.vb-down .vb-bar i'), hint: q('.vb-down em'), warn: q('.vb-warn') };
 }
 const put = (e, k) => { k = Math.round(clamp(k, 0, 1) * 200) / 200; if (e._k !== k) { e._k = k; e.style.transform = `translateX(${(k - 1) * 100}%)`; } };
 const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
@@ -774,7 +973,14 @@ function draw() {
   });
   const me = G.self(), d = me && !me.alive && down.get(me.id);
   if (hud.down.hidden == !!d) hud.down.hidden = !d;
-  if (d) { write(hud.downT, d.out ? 'Out' : 'Down'); put(hud.downFill, d.lift); }
+  if (d) {
+    write(hud.downT, d.out ? 'Out' : 'Down');
+    put(hud.downFill, d.lift);
+    write(hud.hint, G.time < S.cool ? 'Reloading' : 'Shoot: rocket strike');
+  }
+  const word = me?.alive && !S.deadAt && G.time < S.wordT ? S.word : '';
+  if (hud.warn.hidden == !!word) hud.warn.hidden = !word;
+  if (word) write(hud.warn, word);
 }
 
 export default {
@@ -783,6 +989,6 @@ export default {
   allow: () => false,
   start, stop, update, onDie, respawn, over, bot, snapshot, restore, draw,
   hud: makeHud,
-  asks: ['bh'],
-  on: { bh: hits, bs: onState, bm: onMinis, batk: onAttack, bup: onUp },
+  asks: ['bh', 'bc'],
+  on: { bh: hits, bc: strike, bs: onState, bm: onMinis, batk: onAttack, bup: onUp },
 };

@@ -5,7 +5,7 @@ import * as areas from './areas.js';
 import * as shop from './shop.js';
 import { KINDS } from './kinds.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
-let G, E = null, phase = '', wave = 0;
+let G, E = null, phase = '', wave = 0, tick = 0, called = 0;
 const chips = new Map(), at = V();
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const HEAD = svg('<path d="M12 3c4.6 0 7.600 3 7.800 6.900 2.800-.7 3.100 4.100.2 4.600-.7 4-3.900 6.500-8 6.500s-7.300-2.500-8-6.500c-2.900-.5-2.600-5.300.2-4.600C4.400 6 7.400 3 12 3Z"/><path fill="#1c1230" d="M6.300 10.200a2.600 2.600 0 1 1 5.200 0 2.600 2.600 0 1 1-5.200 0Zm7.700.6a1.500 1.500 0 1 1 3 0 1.500 1.500 0 1 1-3 0ZM7 15.200l10.200 1.300c-.9 2-2.700 2.900-5 2.800-2.500-.2-4.400-1.700-5.200-4.100Z"/><path d="M9 15.4l1 2.100 1.300-1.800ZM14 16l.7 1.900 1.300-1.6Z"/>', 'z-head');
@@ -62,9 +62,13 @@ export function update() {
   if (brk && phase == 'wave' && !areas.news()) G.ui?.banner?.(`Wave ${wave} cleared`);
   phase = Z.phase;
   if (phase == 'wave') wave = Z.wave;
+  // the last three seconds of a break are counted down aloud
+  const secs = brk ? Math.max(0, Math.ceil(Z.until - t)) : 0;
+  if (secs != tick) { tick = secs; if (secs > 0 && secs <= 3) G.audio?.play?.('countdown', { own: true }); }
+  if (phase == 'wave' && !Z.todo && G.zombies.left == 1 && called != Z.wave) { called = Z.wave; G.ui?.banner?.('Last one!'); }
   set(E.wave, `Wave ${Z.wave}`); hide(E.wave, !(Z.wave > 0));
   hide(E.count, brk); set(E.left, String(G.zombies.left | 0));
-  hide(E.next, !brk); set(E.secs, String(Math.max(0, Math.ceil(Z.until - t))));
+  hide(E.next, !brk); set(E.secs, String(secs));
   let boss = null;
   for (const z of G.zombies.list) if (KINDS[z.k].boss && z.alive) { boss = z; break; }
   hide(E.boss, !boss);
@@ -109,8 +113,8 @@ function self(Z, me, t) {
   set(E.downT, down ? 'You are down' : 'You are out');
   hide(E.downBar, !down);
   if (down) fill(E.downFill, 1 - (t - Z.down[G.me]) / BLEED);
-  set(E.say, lifted ? 'Hold on, help is coming' : out ? 'Back at the next break' : '');
-  hide(E.say, !lifted && !out);
+  const back = me.backAt > t && Z.phase == 'wave' ? `Back in ${Math.ceil(me.backAt - t)}` : 'Back at the next break';
+  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : 'Crawl to a friend');
 }
 
 // standing by a friend who is down
@@ -164,7 +168,7 @@ function mark(p, friend, place) {
 }
 
 export function reset() {
-  phase = ''; wave = 0;
+  phase = ''; wave = tick = called = 0;
   if (!E) return;
   for (const k of ['top', 'edge', 'down', 'help', 'marks']) E[k].hidden = true;
   for (const c of chips.values()) c.e.remove();

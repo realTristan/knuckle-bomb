@@ -177,7 +177,7 @@ export function draw(D, raw) {
     else m.rotation.y += ((j.done ? 0 : on ? -2 + Math.sin(t * 20) * .08 : -1.2) - m.rotation.y) * Math.min(1, raw * 6);
   });
   if (gate) {
-    const open = done(D) >= D.need && D.need > 0;
+    const open = D.open;
     wide += ((open ? 1.9 : 0) - wide) * Math.min(1, raw * 2.5);
     gate.left.rotation.y = wide; gate.right.rotation.y = -wide;
     gate.light.visible = open; glow.opacity = .35 + Math.sin(t * 3) * .1;

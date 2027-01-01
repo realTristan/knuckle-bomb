@@ -6,25 +6,25 @@ const floor = (k, n, cost, w, d, h, o) => ({ k, n, cost, w, d, h, at: 'floor', .
 const rug = (k, n, cost, w, d) => floor(k, n, cost, w, d, .08, { at: 'rug' });
 const wall = (k, n, cost, w, h, o) => floor(k, n, cost, w, .35, h, { at: 'wall', ...o });
 const hang = (k, n, cost, w, h, o) => floor(k, n, cost, w, w, h, { at: 'hang', ...o });
-// use: something happens when you press it or shoot it. cat 'trophy' is the second tab
+// cat 'trophy' is the second tab
 export const ITEMS = [
   floor('sofa', 'Sofa', 150, 3.4, 1.5, 1.6), floor('armchair', 'Armchair', 90, 1.9, 1.5, 1.6), floor('beanbag', 'Beanbag', 50, 1.6, 1.6, 1),
   floor('table', 'Table', 60, 2, 1.4, 1), floor('stool', 'Stool', 30, .9, .9, 1), floor('bed', 'Bed', 160, 2.2, 3.4, 1.3),
-  floor('hammock', 'Hammock', 110, 3.6, 1.4, 1.5), floor('shelf', 'Bookshelf', 100, 2.4, .8, 3), floor('lamp', 'Floor lamp', 50, .9, .9, 3, { use: 1 }),
-  floor('lava', 'Lava lamp', 80, .9, .9, 2, { use: 1 }), floor('palm', 'Palm', 40, 1.2, 1.2, 3), floor('cactus', 'Cactus', 40, 1, 1, 2),
-  floor('flowers', 'Flowers', 30, .9, .9, 1.4), floor('bonsai', 'Bonsai', 70, 1.4, 1, 1.5), floor('tv', 'Telly', 140, 2.6, 1, 2.2, { use: 1 }),
-  floor('arcade', 'Arcade', 300, 1.5, 1.4, 3.2, { use: 1 }), floor('aquarium', 'Aquarium', 250, 2.8, 1.1, 2.3, { use: 1 }), floor('jukebox', 'Jukebox', 260, 1.8, 1, 2.8, { use: 1 }),
-  floor('fridge', 'Banana fridge', 280, 1.6, 1.4, 3.3, { use: 1 }), floor('drums', 'Drum kit', 300, 2.8, 2.2, 2, { use: 1 }), floor('guitar', 'Guitar', 120, 1, .8, 2.2, { use: 1 }),
-  floor('globe', 'Globe', 90, 1.1, 1.1, 1.9), floor('chest', 'Chest', 130, 1.8, 1.1, 1.2, { use: 1 }), floor('bag', 'Punching bag', 110, 1.3, 1.3, 3.2, { use: 1 }),
-  floor('bath', 'Duck bath', 200, 2.8, 1.6, 1.2, { use: 1 }), floor('fire', 'Campfire', 120, 1.6, 1.6, 1),
+  floor('hammock', 'Hammock', 110, 3.6, 1.4, 1.5), floor('shelf', 'Bookshelf', 100, 2.4, .8, 3), floor('lamp', 'Floor lamp', 50, .9, .9, 3),
+  floor('lava', 'Lava lamp', 80, .9, .9, 2), floor('palm', 'Palm', 40, 1.2, 1.2, 3), floor('cactus', 'Cactus', 40, 1, 1, 2),
+  floor('flowers', 'Flowers', 30, .9, .9, 1.4), floor('bonsai', 'Bonsai', 70, 1.4, 1, 1.5), floor('tv', 'Telly', 140, 2.6, 1, 2.2),
+  floor('arcade', 'Arcade', 300, 1.5, 1.4, 3.2), floor('aquarium', 'Aquarium', 250, 2.8, 1.1, 2.3), floor('jukebox', 'Jukebox', 260, 1.8, 1, 2.8),
+  floor('fridge', 'Banana fridge', 280, 1.6, 1.4, 3.3), floor('drums', 'Drum kit', 300, 2.8, 2.2, 2), floor('guitar', 'Guitar', 120, 1, .8, 2.2),
+  floor('globe', 'Globe', 90, 1.1, 1.1, 1.9), floor('chest', 'Chest', 130, 1.8, 1.1, 1.2), floor('bag', 'Punching bag', 110, 1.3, 1.3, 3.2),
+  floor('bath', 'Duck bath', 200, 2.8, 1.6, 1.2), floor('fire', 'Campfire', 120, 1.6, 1.6, 1),
   rug('rug', 'Round rug', 40, 3, 3), rug('bananarug', 'Banana rug', 80, 3.4, 2), rug('striperug', 'Stripy rug', 40, 4, 2.6),
-  hang('disco', 'Disco ball', 220, 1.4, 2.2, { use: 1 }), hang('lantern', 'Lantern', 50, 1, 1.8),
+  hang('disco', 'Disco ball', 220, 1.4, 2.2), hang('lantern', 'Lantern', 50, 1, 1.8),
   wall('neon', 'Neon sign', 150, 2.6, 1.4), wall('clock', 'Clock', 60, 1.3, 1.3), wall('flags', 'Flags', 40, 3, .9), wall('mirror', 'Mirror', 70, 1.4, 2.2),
   floor('cup', 'Cup', 0, 1.2, 1.2, 2.2, { wins: 1, cat: 'trophy' }), floor('throne', 'Throne', 0, 2, 1.6, 3.2, { wins: 10, cat: 'trophy' }),
   floor('goldnana', 'Golden banana', 0, 1.4, 1.4, 2.8, { rank: 3, cat: 'trophy' }), floor('fountain', 'Diamond fountain', 0, 2.2, 2.2, 2.4, { rank: 5, cat: 'trophy' }),
-  wall('poster', 'Poster', 40, 1.5, 2, { cat: 'trophy', pick: 'skin' }), wall('mount', 'Gun on the wall', 60, 2.4, 1.2, { cat: 'trophy', pick: 'gun', max: 16, use: 1 }),
+  wall('poster', 'Poster', 40, 1.5, 2, { cat: 'trophy', pick: 'skin' }), wall('mount', 'Gun on the wall', 60, 2.4, 1.2, { cat: 'trophy', pick: 'gun', max: 16 }),
   wall('medal', 'Gun medal', 0, 1.2, 1.6, { cat: 'trophy', pick: 'medal' }), wall('badge', 'Rank badge', 0, 1.5, 1.7, { cat: 'trophy', pick: 'badge' }),
-  floor('stand', 'Monke stand', 80, 1.6, 1.6, 3.4, { cat: 'trophy', pick: 'monke', max: 6, use: 1 }),
+  floor('stand', 'Monke stand', 80, 1.6, 1.6, 3.4, { cat: 'trophy', pick: 'monke', max: 6 }),
 ];
 // [name, price, ...colours]. The first of each is free
 export const WALLS = [['Planks', 0], ['Cream', 60], ['Stripes', 80], ['Brick', 100], ['Logs', 100], ['Dots', 120], ['Leaves', 140], ['Night', 200]];

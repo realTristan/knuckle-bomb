@@ -1,16 +1,19 @@
 // Kart chaos: three laps in buggies on a track that hangs over the map and loses pieces every lap.
-// The buggies are the ones of js/vehicles.js. They drive on ground of our own (G.surface), so everything they can do
-// elsewhere they can do here. The track follows from X.seed alone. The host says who sits where, who got a box,
-// what flies and who is hit; every page moves its own buggies.
+// The buggies are the ones of js/vehicles.js, but on this track they drive by drive() below (G.surface), an arcade
+// kart: raised edges bounce, drifting charges a turbo, a gap always has a ramp before it and a broken half leaves a lane.
+// The track follows from X.seed alone. The host says who sits where, who got a box, what flies and who is hit;
+// every page moves its own buggies.
 import * as THREE from 'three';
-import { V, arr, clamp, rr } from '../core.js';
+import { V, arr, clamp, lerp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
 
-const PI = Math.PI, TAU = PI * 2, LAPS = 3, WIDE = 4.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
-const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 14, BOXBACK = 4, FAST = 34;
-const ITEMS = ['boost', 'rocket', 'peel'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
-const HANDS = { easy: .84, medium: .93, hard: 1 };
+const PI = Math.PI, TAU = PI * 2, LAPS = 3, WIDE = 5.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
+const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 12, PARTY = 3.5, BOXBACK = 3;
+// metres a second, and what pulls a kart down
+const TOP = 27, BOOST = 41, GRAV = 27, RAIL = WIDE - .9, WARN = 3.5;
+const ITEMS = ['boost', 'rocket', 'peel', 'blast'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+const HANDS = { easy: .9, medium: .96, hard: 1 };
 
 let X = null, G = null, S = null, hud = null;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = V(), B = V(), C = V(), ONE = V(1, 1, 1), NONE = V(), COL = new THREE.Color();
@@ -57,75 +60,241 @@ function shape() {
       }
   });
   const pads = [.12, .37, .62, .87].map(k => Math.round(N * k)), rows = [.25, .5, .75].map(k => Math.round(N * k));
-  // which pieces go, and in what order. Never at the start, under a pad or a box, or two in a row
-  const cand = [];
-  for (let i = 10; i < N - 12; i++) if (![...pads, ...rows].some(j => Math.abs(i - j) < 3)) cand.push(i);
-  for (let i = cand.length; --i > 0;) { const j = r() * (i + 1) | 0; [cand[i], cand[j]] = [cand[j], cand[i]]; }
-  const holes = [[], []], used = [];
-  for (const [n, want, full] of [[0, 9, 3], [1, 12, 5]]) for (const i of cand) {
-    if (holes[n].length >= want) break;
-    if (used.some(j => Math.abs(i - j) < 3)) continue;
-    used.push(i);
-    holes[n].push({ i, keep: holes[n].length < full ? 0 : r() < .5 ? 1 : 2 });
-  }
-  return { N, seg, grid, pads, rows, holes, high };
+  return { N, seg, grid, pads, rows, holes: breaks(r, N, pads, rows), high };
 }
-// the piece under a place: its number, how far to the side, and the height there. f gets every one
-const hit = { i: 0, s: 0, t: 0, y: 0 };
-function over(x, z, wide, f) {
+// what goes at the second and at the last lap. keep 0: the whole width for two pieces, with a ramp before it.
+// keep 1 or 2: one half for three pieces, the other stays. Never near the start, a pad, a box or another hole
+function breaks(r, N, pads, rows) {
+  const free = [], holes = [], taken = [...pads, ...rows];
+  for (let i = 12; i < N - 12; i++) free.push(i);
+  for (let i = free.length; --i > 0;) { const j = r() * (i + 1) | 0; [free[i], free[j]] = [free[j], free[i]]; }
+  return [[0, 1, 1, 1], [0, 0, 1, 1, 1]].map(wants => {
+    const out = [];
+    for (const want of wants) {
+      // no pad or box in the hole, and four whole pieces between two holes
+      const len = want ? 3 : 2, i = free.find(i => !taken.some(j => j >= i && j < i + len) && holes.every(h => i + len + 4 <= h.i || h.i + h.len + 4 <= i));
+      if (i == null) break;
+      holes.push({ i, len });
+      out.push({ i, len, keep: want && (r() < .5 ? 1 : 2) });
+    }
+    return out;
+  });
+}
+// the piece under a place: its number, how far to the side, how far past its ends, and the height there
+const hit = { i: 0, s: 0, t: 0, y: 0, past: 0, d: 0 };
+function measure(i, x, z) {
+  const s = S.seg[i], ax = x - s.p.x, az = z - s.p.z, t = (ax * s.dx + az * s.dz) / s.l;
+  hit.i = i; hit.t = t; hit.s = ax * s.side.x + az * s.side.z;
+  hit.past = t < 0 ? -t * s.l : t > 1 ? (t - 1) * s.l : 0;
+  hit.y = s.p.y + (s.q.y - s.p.y) * clamp(t, 0, 1);
+  return hit;
+}
+const mod = i => ((i % S.N) + S.N) % S.N;
+// the piece nearest to a place, looked for only around `from`: where the loop crosses itself this never jumps
+function locate(x, z, from) {
+  let best = from, d = 1e9;
+  for (let k = -4; k <= 6; k++) {
+    const i = mod(from + k), h = measure(i, x, z), q = h.past * h.past + Math.max(0, Math.abs(h.s) - WIDE) ** 2 + h.s * h.s * .01;
+    if (q < d) { d = q; best = i; }
+  }
+  return measure(best, x, z);
+}
+// is there deck under this spot of this piece. The wheels still hold a little way over a missing half
+const solid = h => !!(S.mask[h.i] & (h.s < 0 ? 1 : 2)) || !!S.mask[h.i] && Math.abs(h.s) < .7;
+// highest deck at or below y, for the camera and for karts that other pages drive. Where two pieces meet,
+// the one the place is really over counts, so the height runs smoothly
+function ground(x, z, y = 99) {
   const l = S.grid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
-  if (!l) return;
-  for (const i of l) {
-    const s = S.seg[i], ax = x - s.p.x, az = z - s.p.z, t = (ax * s.dx + az * s.dz) / s.l;
-    if (t < -.2 || t > 1.2) continue;
-    const side = ax * s.side.x + az * s.side.z;
-    if (Math.abs(side) > wide) continue;
-    hit.i = i; hit.s = side; hit.t = t; hit.y = s.p.y + (s.q.y - s.p.y) * clamp(t, 0, 1);
-    f(hit);
+  let best = 0, past = 1e9;
+  if (l) for (const i of l) {
+    const h = measure(i, x, z);
+    if (h.t < -.2 || h.t > 1.2 || Math.abs(h.s) > WIDE || !solid(h) || h.y > y + .05 || h.y < best - 2.5) continue;
+    if (h.y > best + 2.5 || h.past < past - .01 || h.past <= past + .01 && h.y > best) { best = h.y; past = h.past; }
   }
+  return best;
 }
-const there = h => S.mask[h.i] & (h.s < 0 ? 1 : 2);
-let gY = 0, gBest = 0;
-const higher = h => { if (there(h) && h.y <= gY + .05 && h.y > gBest) gBest = h.y; };
-function ground(x, z, y = 99) { gY = y; gBest = 0; over(x, z, WIDE, higher); return gBest; }
-// low walls at the edges, where there still is an edge
-let cP = null, cR = 0, cW = false;
-const cN = V();
-function rail(h) {
-  const m = S.mask[h.i];
-  if (!m || Math.abs(h.y - cP.y) > 2.5 || h.t < 0 || h.t > 1) return;
-  const lim = WIDE - cR * .7, s = S.seg[h.i], out = h.s > lim && m & 2 ? h.s - lim : h.s < -lim && m & 1 ? h.s + lim : 0;
-  if (!out) return;
-  cP.x -= s.side.x * out; cP.z -= s.side.z * out;
-  cN.copy(s.side).multiplyScalar(-Math.sign(out));
-  cW = true;
-}
-const solidHit = { ground: false, wallN: null, ceil: false };
 function surface() {
   const b = G.world.bounds;
   return {
-    pads: [], map: { bx: b.x + 4, bz: b.z + 4, deep: 0, sea: null },
-    ground, float: ground, solid: () => false, free: () => true, slick: () => false, hazard: () => '', blast: () => 0, chip() {},
-    collide(p, r) {
-      cP = p; cR = r; cW = false;
-      over(p.x, p.z, WIDE + 1.5, rail);
-      solidHit.wallN = cW ? cN : null;
-      return solidHit;
-    },
-    ray(o, d, max) {
-      let y = o.y, t = 0;
-      while (t < max) {
-        const u = Math.min(max, t + 1.4), x = o.x + d.x * u, z = o.z + d.z * u, ny = o.y + d.y * u;
-        const deck = ground(x, z, Math.max(y, ny));
-        if (deck && (y - deck) * (ny - deck) < 0) {
-          const at = t + (u - t) * (y - deck) / (y - ny);
-          return { t: at, p: V(o.x + d.x * at, deck, o.z + d.z * at), n: V(0, d.y < 0 ? 1 : -1, 0), kind: 'floor', b: null };
-        }
-        t = u; y = ny;
-      }
-      return null;
-    },
+    // our own driving, and no wrecks: only items knock a kart about
+    tough: true, drive, fence,
+    pads: [], map: { bx: b.x + 6, bz: b.z + 6, deep: 0, sea: null },
+    ground, float: ground, solid: () => false, slick: () => false, hazard: () => '', ray: () => null,
   };
+}
+
+// ---------- the kart ----------
+function kartOf(id) {
+  let k = S.kart.get(id);
+  if (!k) S.kart.set(id, k = { at: mod(S.prog.get(id) ?? 0), rev: 0, started: false, jumped: -1, dir: 0, charge: 0, held: false, stun: 0, safe: 0, puff: 0, wrong: 0 });
+  return k;
+}
+const turbo = (id, t) => S.boost.set(id, Math.max(S.boost.get(id) || 0, t));
+const mineNow = p => p.id === G.me;
+// the raised edges: put back inside, and what went outwards comes back in. Gives how hard it hit
+function rails(v, h) {
+  const s = S.seg[h.i], out = Math.abs(h.s) - RAIL, way = Math.sign(h.s);
+  if (out <= 0 || v.p.y < h.y - 1.2 || v.p.y > h.y + 7) return 0;
+  v.p.x -= s.side.x * way * out; v.p.z -= s.side.z * way * out;
+  const go = (v.v.x * s.side.x + v.v.z * s.side.z) * way;
+  if (go <= 0) return .01;
+  const back = go + Math.min(go * .5 + 2, 8);
+  v.v.x -= s.side.x * way * back; v.v.z -= s.side.z * way * back;
+  return go;
+}
+// karts that pushed each other stay on the road too
+function fence(v) {
+  if (S && v.driver) rails(v, locate(v.p.x, v.p.z, kartOf(v.driver).at));
+}
+// how fast this one may go today: the race stays close
+function pace(p) {
+  const q = S.prog.get(p.id) ?? 0;
+  if (p.bot) return clamp(1 - (q - S.human) * .012, .8, 1.22) * HANDS[levelNow()];
+  return 1 + clamp((S.first - q - 4) * .007, 0, .17);
+}
+// hold jump or slide while steering: the kart slides round the bend and the longer it does, the bigger the kick after
+const CHARGE = [[1.9, 1.5, '#ff4df0'], [1.1, 1, '#ffb01f'], [.5, .55, '#4be1ff']];
+function drifting(v, p, k, o, run, dt) {
+  const press = !!(o.drift || o.boost);
+  if (press && !k.held && v.ground && !k.stun) { v.v.y = 5; v.ground = false; v.bounceV += 2; if (mineNow(p)) G.audio?.play?.('jump', { own: 1, vol: .6 }); }
+  k.held = press;
+  if (press && !k.dir && Math.abs(o.strafe) > .25 && run > 12 && !k.stun) k.dir = Math.sign(o.strafe);
+  if (!k.dir) return;
+  if (press && run > 9 && !k.stun) { k.charge += dt * (o.strafe * k.dir > .2 ? 1.25 : .85); return; }
+  const got = !k.stun && CHARGE.find(c => k.charge >= c[0]);
+  if (got) { turbo(p.id, got[1]); kick(v, p); }
+  k.dir = k.charge = 0;
+}
+function kick(v, p) {
+  play('jet', v.p);
+  if (mineNow(p)) { G.fx?.shake?.(.22); G.input?.rumble?.(.6, 140); }
+}
+function sparks(v, k, dt) {
+  if (!k.dir || !v.ground || (k.puff -= dt) > 0) return;
+  k.puff = .04;
+  const c = CHARGE.find(q => k.charge >= q[0])?.[2] || '#fff6e8', fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  for (const way of [-1, 1]) G.fx?.puff?.({ p: V(v.p.x - fx * 1.9 - fz * way * 1.4, v.p.y + .25, v.p.z - fz * 1.9 + fx * way * 1.4), v: V(rr(-2, 2), rr(1, 4), rr(-2, 2)), s: rr(.16, .34), heat: 1.6, life: .24, c, c2: c });
+}
+// off the deck too far: straight back onto the next whole piece, facing on, safe for a moment
+function rescue(v, p, k) {
+  let i = k.at;
+  for (let n = 0; n < S.N && (S.mask[i] != 3 || S.mask[mod(i + 1)] != 3 || S.mask[mod(i + 2)] != 3); n++) i = mod(i + 1);
+  const s = S.seg[i];
+  v.p.copy(s.mid);
+  v.v.set(s.dx * 16, 0, s.dz * 16);
+  v.yaw = s.yaw; v.ground = true; v.steer = 0;
+  Object.assign(k, { at: i, jumped: -1, dir: 0, charge: 0, stun: 0, safe: G.time + 2.2 });
+  S.boost.delete(p.id);
+  G.fx?.ring?.(V(v.p.x, v.p.y + .2, v.p.z), 5, .45, '#ffcb1f', true);
+  play('crate', v.p);
+  if (mineNow(p)) { p.yaw = v.yaw; G.fx?.flash?.('#ffffff', .25); }
+}
+// one fixed step of one kart of mine, called by js/vehicles.js in place of its own driving
+function drive(v, p, o, dt) {
+  if (!S || !p) return;
+  const k = kartOf(p.id);
+  if (G.time < GO) {
+    // stand dead still on the grid; a late foot on the gas gives a flying start
+    v.v.set(0, 0, 0); v.boosting = false; v.ground = true;
+    if (o.fwd > 0) k.rev += dt;
+    return;
+  }
+  if (!k.started) { k.started = true; if (p.bot ? Math.random() < .5 : k.rev > .1 && k.rev < 1.3) { turbo(p.id, 1.4); kick(v, p); } }
+  if (v.p.distanceToSquared(S.seg[k.at].mid) > 400) k.at = mod(S.prog.get(p.id) ?? 0);
+  let h = locate(v.p.x, v.p.z, k.at);
+  k.at = h.i;
+  if (!isFinite(v.p.x + v.p.y + v.p.z + v.v.x + v.v.y + v.v.z + v.yaw) || v.p.y < h.y - 5 || Math.abs(h.s) > WIDE + 8) { rescue(v, p, k); return; }
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  let run = v.v.x * fx + v.v.z * fz, slip = v.v.x * -fz + v.v.z * fx;
+  k.stun = Math.max(0, k.stun - dt);
+  drifting(v, p, k, o, run, dt);
+
+  // pads, ramps and the engine
+  if (v.ground && S.pads.includes(h.i)) { if (!(S.boost.get(p.id) > .3)) kick(v, p); turbo(p.id, .9); }
+  const left = S.boost.get(p.id) || 0;
+  if (left > 0) S.boost.set(p.id, left - dt);
+  v.boosting = left > 0;
+  const gas = o.fwd < 0 ? -1 : o.fwd > 0 ? 1 : .6, top = TOP * pace(p);
+  if (k.stun) run = lerp(run, Math.min(run, TOP * .35), Math.min(1, dt * 4));
+  else if (left > 0) run = lerp(run, Math.max(BOOST, top + 8), Math.min(1, dt * 7));
+  else if (gas < 0) run = Math.max(-10, run - (run > 0 ? 50 : 22) * dt);
+  else run = run < top * gas ? Math.min(top * gas, run + (run < 14 ? 40 : 22) * dt) : lerp(run, top * gas, Math.min(1, dt * 1.6));
+
+  // steering, on the road and in the air alike
+  v.steer = lerp(v.steer, k.stun ? 0 : o.strafe, Math.min(1, dt * 12));
+  const bite = clamp(Math.abs(run) / 7, 0, 1) * (run < -.5 ? -1 : 1);
+  const turn = k.dir ? k.dir * (1.75 + v.steer * k.dir * 1.05) : v.steer * lerp(2.5, 1.9, clamp((run - 14) / 25, 0, 1));
+  v.yaw -= turn * bite * dt;
+  // hands off: the kart leans into the road. Facing the wrong way for a while turns it round
+  const ahead2 = S.seg[mod(h.i + 2)], off = wrap(ahead2.yaw - v.yaw);
+  k.wrong = Math.abs(off) > 2 ? k.wrong + dt : 0;
+  if (!k.dir && Math.abs(o.strafe) < .15 && Math.abs(off) < 1.2 && run > 3) v.yaw += off * Math.min(1, dt * 1.5);
+  else if (k.wrong > 1.2) v.yaw += off * Math.min(1, dt * 4);
+  slip = slip * Math.exp(-(k.dir ? 3.5 : v.ground ? 10 : 2) * dt) - k.dir * run * .45 * dt;
+  v.slide = lerp(v.slide || 0, -k.dir * .38, Math.min(1, dt * 10));
+
+  const nx = -Math.sin(v.yaw), nz = -Math.cos(v.yaw);
+  v.v.x = nx * run - nz * slip;
+  v.v.z = nz * run + nx * slip;
+  v.p.x += v.v.x * dt;
+  v.p.z += v.v.z * dt;
+  h = locate(v.p.x, v.p.z, k.at);
+  k.at = h.i;
+  steerClear(v, h, dt);
+  bounce(v, p, h, dt);
+  upDown(v, p, k, h, dt);
+  sparks(v, k, dt);
+}
+// off the edge and on: the speed stays and the nose comes round to the road, so nobody sticks to a wall
+function bounce(v, p, h, dt) {
+  const before = Math.hypot(v.v.x, v.v.z), into = rails(v, h);
+  if (!into) return;
+  const after = Math.hypot(v.v.x, v.v.z), off = wrap(S.seg[h.i].yaw - v.yaw);
+  if (after > 1) { const k = before * (into > 5 ? .92 : 1) / after; v.v.x *= k; v.v.z *= k; }
+  v.yaw += off * Math.min(1, dt * (Math.abs(off) < 1.6 ? 7 : 3));
+  if (into <= 5) return;
+  play('boing', v.p);
+  v.leanV += rr(-3, 3); v.bounceV += 1.5;
+  if (mineNow(p)) G.fx?.shake?.(Math.min(.25, into * .015));
+}
+// a broken half a little way ahead nudges the kart over to the half that stays
+function steerClear(v, h, dt) {
+  for (let n = 0; n <= 8; n++) {
+    const m = S.mask[mod(h.i + n)];
+    if (m != 1 && m != 2) continue;
+    const s = S.seg[h.i], way = m == 1 ? -1 : 1, short = WIDE * .45 - h.s * way;
+    if (short > 0) { const d = Math.min(short, 11 * dt) * way; v.p.x += s.side.x * d; v.p.z += s.side.z * d; }
+    return;
+  }
+}
+function upDown(v, p, k, h, dt) {
+  const s = S.seg[h.i], on = solid(h), along = Math.cos(wrap(s.yaw - v.yaw));
+  // the ramp before a gap throws every kart over it, however slow it came
+  if (k.jumped != h.i && on && along > 0 && v.p.y < h.y + 2.5 && !S.mask[mod(h.i + 1)]) {
+    k.jumped = h.i;
+    v.ground = false;
+    v.v.y = 11;
+    turbo(p.id, .8);
+    const run = Math.hypot(v.v.x, v.v.z), up = Math.max(28, run) / (run || 1);
+    v.v.x *= up; v.v.z *= up;
+    play('boing', v.p);
+    if (mineNow(p)) { G.fx?.shake?.(.3); G.fx?.pop?.('Jump', V(v.p.x, v.p.y + 4, v.p.z), 40, '#ffcb1f', true); }
+  }
+  if (v.ground && on) { v.p.y = h.y; v.v.y = 0; }
+  else {
+    v.ground = false;
+    v.v.y -= GRAV * (v.v.y < 0 ? 1.15 : 1) * dt;
+    v.p.y += v.v.y * dt;
+    // down onto the deck, or the deck came up under it
+    if (on && v.p.y <= h.y && (v.v.y <= 0 || v.p.y < h.y - .15) && v.p.y > h.y - 1.5) {
+      const hard = -v.v.y;
+      v.p.y = h.y; v.v.y = 0; v.ground = true;
+      v.bounceV -= Math.min(hard * .3, 4);
+      if (hard > 7) { play('land', v.p); if (mineNow(p)) G.fx?.shake?.(.15); }
+    }
+  }
+  const want = v.ground ? Math.atan2(s.q.y - s.p.y, s.l) * along : clamp(v.v.y * .025, -.35, .4);
+  v.pitch = lerp(v.pitch, want, Math.min(1, dt * 12));
 }
 
 // ---------- looks ----------
@@ -144,18 +313,37 @@ function halfPiece(i, side, drop, turn) {
   const s = S.seg[i], n = i * 2 + (side > 0 ? 1 : 0), gone = drop > 40;
   const yaw = Math.atan2(s.dx, s.dz), pitch = -Math.atan2(s.q.y - s.p.y, s.l);
   put(S.deck, n, s.mid.x + s.side.x * side * WIDE / 2, s.mid.y - .35 - drop, s.mid.z + s.side.z * side * WIDE / 2, yaw, pitch + turn * .6, turn, gone ? NONE : ONE);
-  put(S.curb, n, s.mid.x + s.side.x * side * (WIDE - .15), s.mid.y + .2 - drop, s.mid.z + s.side.z * side * (WIDE - .15), yaw, pitch + turn * .6, turn, gone ? NONE : ONE);
+  put(S.curb, n, s.mid.x + s.side.x * side * (WIDE - .15), s.mid.y + .45 - drop, s.mid.z + s.side.z * side * (WIDE - .15), yaw, pitch + turn * .6, turn, gone ? NONE : ONE);
   S.deck.instanceMatrix.needsUpdate = S.curb.instanceMatrix.needsUpdate = true;
 }
-function tint(i, side, c) {
-  const n = i * 2 + (side > 0 ? 1 : 0);
-  S.deck.setColorAt(n, COL.set(c));
-  S.deck.instanceColor.needsUpdate = true;
+// what shows where the track will go: a red glow on the doomed pieces, ramps before gaps, arrows on the half that stays
+function warnings(long, ink, chevron) {
+  const all = S.holes.flat();
+  S.glow = new THREE.InstancedMesh(box(WIDE - .2, .12, long), new THREE.MeshBasicMaterial({ color: '#ff2a3d', transparent: true, opacity: .6, depthWrite: false }), all.reduce((n, h) => n + h.len * 2, 0) || 1);
+  S.glow.frustumCulled = false;
+  X.layer.add(S.glow);
+  for (let i = 0; i < S.glow.count; i++) put(S.glow, i, 0, 0, 0, 0, 0, 0, NONE);
+  const ramps = many(paint([[box(WIDE * 2 - 1.2, .3, long), '#ffcb1f'], [chevron(), '#ee2f78', -2.4, .3, 0], [chevron(), '#ee2f78', 2.4, .3, 0]]), 5, ink);
+  const arrows = many(paint([[chevron(), '#ffcb1f']]), 16, ink);
+  for (let i = 0; i < 5; i++) put(ramps, i, 0, 0, 0, 0, 0, 0, NONE);
+  for (let i = 0; i < 16; i++) put(arrows, i, 0, 0, 0, 0, 0, 0, NONE);
+  let g = 0, r = 0, a = 0;
+  for (const h of all) {
+    h.glow = g;
+    g += h.len * 2;
+    h.signs = [];
+    const s = S.seg[mod(h.i - 1)], yaw = Math.atan2(s.dx, s.dz), pitch = -Math.atan2(s.q.y - s.p.y, s.l);
+    if (!h.keep && r < 5) h.signs.push({ o: ramps, n: r++, p: V(s.mid.x, s.mid.y + .55, s.mid.z), yaw, pitch: pitch - .3 });
+    else if (h.keep) for (let back = 1; back < 3 && a < 16; back++) {
+      const q = S.seg[mod(h.i - back)], x = (h.keep == 1 ? -1 : 1) * WIDE / 2;
+      h.signs.push({ o: arrows, n: a++, p: V(q.mid.x + q.side.x * x, q.mid.y + .1, q.mid.z + q.side.z * x), yaw: Math.atan2(q.dx, q.dz), pitch: -Math.atan2(q.q.y - q.p.y, q.l) });
+    }
+  }
 }
 function build() {
   const { N, seg } = S, ink = inkMat(.08), long = seg[0].l + .7;
   S.deck = many(paint([[box(WIDE, .7, long), '#554a78'], [box(WIDE - .5, .1, long * .45), '#6a5e92', 0, .34, 0]]), N * 2, ink);
-  S.curb = many(paint([[box(.55, .45, long * .5), '#ff3d5e', 0, 0, long * .25], [box(.55, .45, long * .5), '#fff6e6', 0, 0, -long * .25]]), N * 2, ink);
+  S.curb = many(paint([[box(.6, .9, long * .5), '#ff3d5e', 0, 0, long * .25], [box(.6, .9, long * .5), '#fff6e6', 0, 0, -long * .25]]), N * 2, ink);
   for (let i = 0; i < N; i++) { halfPiece(i, -1, 0, 0); halfPiece(i, 1, 0, 0); }
   // the line
   const flag = [];
@@ -169,10 +357,11 @@ function build() {
   for (let g = 0; g < N / CP; g++) { const s = seg[g * CP]; put(S.gates, g, s.p.x, s.p.y, s.p.z, Math.atan2(s.dx, s.dz), 0, 0); }
   const arrow = new THREE.Shape([[-1.6, -1], [0, .6], [1.6, -1], [1.6, 0], [0, 1.6], [-1.6, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
   const chevron = () => new THREE.ExtrudeGeometry(arrow, { depth: .12, bevelEnabled: false }).rotateX(PI / 2);
-  const pads = many(paint([[box(4.4, .12, 3.6), '#ff8a1e'], [chevron(), '#ffcb1f', 0, .2, 0], [chevron(), '#fff6e6', 0, .19, -1.4]]), S.pads.length, ink);
+  const pads = many(paint([[box(6, .12, 3.6), '#ff8a1e'], [chevron(), '#ffcb1f', 0, .2, 0], [chevron(), '#fff6e6', 0, .19, -1.4]]), S.pads.length, ink);
   S.pads.forEach((i, n) => { const s = seg[i]; put(pads, n, s.mid.x, s.mid.y + .04, s.mid.z, Math.atan2(s.dx, s.dz), -Math.atan2(s.q.y - s.p.y, s.l)); });
+  warnings(long, ink, chevron);
   S.boxes = [];
-  for (const i of S.rows) for (const side of [-2.4, 0, 2.4]) S.boxes.push({ p: seg[i].mid.clone().addScaledVector(seg[i].side, side), back: 0 });
+  for (const i of S.rows) for (const side of [-3.4, 0, 3.4]) S.boxes.push({ p: seg[i].mid.clone().addScaledVector(seg[i].side, side), back: 0 });
   S.cubes = many(paint([
     [box(1.2, 1.2, 1.2), '#4be1ff'], [box(1.32, .22, 1.32), '#ffcb1f', 0, .52, 0], [box(1.32, .22, 1.32), '#ffcb1f', 0, -.52, 0],
     [box(.4, .4, 1.3), '#ee2f78'], [box(1.3, .4, .4), '#ee2f78'],
@@ -198,6 +387,7 @@ function start(x) {
   S = {
     ...t, mask: new Array(t.N).fill(3), level: 0, falls: [], car: new Map(), prog: new Map(), fin: [], finAt: 0, hold: new Map(), lost: new Map(),
     boost: new Map(), rockets: [], peels: [], shot: 0, tick: 0, went: G.time > GO, bots: new Map(), done: new Map(), paid: false,
+    kart: new Map(), spun: new Map(), first: 0, human: 0, lastFin: 0, pop: 0, flame: 0, tell: 0,
   };
   build();
   G.surface = surface();
@@ -251,7 +441,7 @@ const order = () => [...S.car.keys()].filter(P).sort((a, b) => {
 // ---------- the host ----------
 function lead(dt) {
   const people = X.people();
-  for (const id of [...S.car.keys()]) if (!P(id)) { S.car.delete(id); S.prog.delete(id); S.hold.delete(id); S.lost.delete(id); }
+  for (const id of [...S.car.keys()]) if (!P(id)) for (const m of [S.car, S.prog, S.hold, S.lost, S.kart, S.boost, S.spun, S.bots]) m.delete(id);
   for (const p of people) {
     if (!S.car.has(p.id)) {
       const used = new Set(S.car.values());
@@ -264,7 +454,8 @@ function lead(dt) {
       S.lost.set(p.id, 9);
     }
     const v = car(p.id), q = S.prog.get(p.id), s = S.seg[((q % S.N) + S.N) % S.N];
-    const gone = !v || v.dead || v.p.y < S.high - 5 || v.p.distanceTo(s.mid) > 22, out = !gone && v.driver !== p.id;
+    // a kart that fell puts itself back (rescue). This is for one that is lost altogether
+    const gone = !v || v.dead || v.p.y < s.mid.y - 14 || v.p.distanceTo(s.mid) > 30, out = !gone && v.driver !== p.id;
     if (!gone && !out) { S.lost.set(p.id, 0); continue; }
     const n = (S.lost.get(p.id) || 0) + dt;
     S.lost.set(p.id, n);
@@ -289,9 +480,10 @@ function lead(dt) {
     if (b.back > G.time) continue;
     for (const p of people) {
       const v = car(p.id);
-      if (!v || v.dead || v.driver !== p.id || S.hold.has(p.id) || Math.hypot(v.p.x - b.p.x, v.p.z - b.p.z) > 2.4 || Math.abs(v.p.y - b.p.y) > 2.5) continue;
+      if (!v || v.dead || v.driver !== p.id || S.hold.has(p.id) || Math.hypot(v.p.x - b.p.x, v.p.z - b.p.z) > 2.8 || Math.abs(v.p.y - b.p.y) > 4) continue;
       const l = order(), behind = l.indexOf(p.id) / Math.max(1, l.length - 1), r = Math.random();
-      X.send('kbox', { i, a: p.id, k: l[0] === p.id ? r < .7 ? 'peel' : 'boost' : r < .25 + behind * .25 ? 'boost' : r < .8 ? 'rocket' : 'peel' });
+      // the leader gets things to defend with, the back of the field gets the big ones
+      X.send('kbox', { i, a: p.id, k: l[0] === p.id ? r < .65 ? 'peel' : 'boost' : r < .25 ? 'boost' : r < .6 ? 'rocket' : r < .65 + behind * .35 ? 'blast' : 'peel' });
       break;
     }
   }
@@ -328,35 +520,62 @@ function onFin(d) {
   if (!S || S.fin.includes(d.a) || !P(d.a)) return;
   if (!S.fin.length) S.finAt = G.time;
   S.fin.push(d.a);
+  S.lastFin = G.time;
+  G.fx?.confetti?.(S.seg[0].mid.clone().setY(S.seg[0].mid.y + 3), 60);
+  G.fx?.explode?.(S.seg[0].mid.clone().setY(S.seg[0].mid.y + 9), 5);
   X.say(d.a === G.me ? 'You finished' : P(d.a).name + ' finished', ORD[S.fin.length - 1]);
   play('win', P(d.a).p);
 }
-// pieces flash, then drop
+// a piece glows and shakes for a moment, then goes with a bang
 function fall(level, now) {
-  for (let n = S.level; n < level; n++) for (const h of S.holes[n]) S.falls.push({ i: h.i, keep: h.keep, t: now ? 9 : -2.5 - (h.i % 5) * .12, cut: false });
+  for (let n = S.level; n < level; n++) for (const h of S.holes[n]) {
+    S.falls.push({ h, t: now ? 9 : -WARN, cut: false });
+    for (const q of h.signs) { put(q.o, q.n, q.p.x, q.p.y, q.p.z, q.yaw, q.pitch); q.o.instanceMatrix.needsUpdate = true; }
+  }
   S.level = level;
 }
 function onFall(d) {
   const n = Math.min(2, num(d.n) | 0);
   if (!S || n <= S.level) return;
   fall(n, false);
-  X.say(n == 1 ? 'The track is breaking' : 'Last lap');
-  G.audio?.play?.('countdown', { own: 1 });
+  X.say(n == 1 ? 'Track breaking' : 'Last lap', n == 1 ? 'Take the ramps' : 'All of it');
+  G.audio?.play?.('siren', { own: 1 });
+  G.fx?.shake?.(.4);
+}
+const sidesOf = keep => (keep == 0 ? [-1, 1] : [keep == 1 ? 1 : -1]);
+// the glow over every doomed piece, and the shiver of the piece under it
+function warn(f, on) {
+  const { h } = f, sides = sidesOf(h.keep);
+  let n = h.glow;
+  for (let j = 0; j < h.len; j++) {
+    const i = mod(h.i + j), s = S.seg[i], shiver = on ? Math.sin(G.time * 55 + j * 2) * .16 : 0;
+    for (const side of sides) {
+      if (on) halfPiece(i, side, -shiver, shiver * .2);
+      put(S.glow, n++, s.mid.x + s.side.x * side * WIDE / 2, s.mid.y + .1 + shiver, s.mid.z + s.side.z * side * WIDE / 2, Math.atan2(s.dx, s.dz), -Math.atan2(s.q.y - s.p.y, s.l), 0, on ? ONE : NONE);
+    }
+  }
+  S.glow.instanceMatrix.needsUpdate = true;
+}
+function cut(f) {
+  const { h } = f;
+  f.cut = true;
+  warn(f, false);
+  for (let j = 0; j < h.len; j++) S.mask[mod(h.i + j)] = h.keep;
+  if (f.t > 1.75) return;
+  const mid = S.seg[mod(h.i + (h.len >> 1))].mid;
+  G.fx?.explode?.(mid.clone(), 4);
+  play('rebuild', mid);
 }
 function falling(dt) {
+  if (S.falls.some(f => f.t < 0)) S.glow.material.opacity = .45 + .35 * Math.sin(G.time * 14);
   for (let j = S.falls.length; j--;) {
     const f = S.falls[j];
     f.t += dt;
-    const sides = f.keep == 0 ? [-1, 1] : [f.keep == 1 ? 1 : -1];
-    if (f.t < 0) { for (const s of sides) tint(f.i, s, Math.sin(f.t * 18) > 0 ? '#ff4060' : '#ffb0b0'); continue; }
-    if (!f.cut) {
-      f.cut = true;
-      S.mask[f.i] = f.keep;
-      play('rebuild', S.seg[f.i].mid);
-      for (let n = 0; n < 5; n++) G.fx?.puff?.({ p: S.seg[f.i].mid.clone().add(B.set(rr(-3, 3), 0, rr(-3, 3))), s: rr(.5, 1), c: '#fff6e8', c2: '#8f8296', life: rr(.4, .8) });
-    }
-    for (const s of sides) halfPiece(f.i, s, Math.min(41, 14 * f.t * f.t), f.t * s * 1.6);
-    if (f.t > 1.75) { for (const s of sides) halfPiece(f.i, s, 50, 0); S.falls.splice(j, 1); }
+    if (f.t < 0) { warn(f, true); continue; }
+    if (!f.cut) cut(f);
+    const drop = f.t > 1.75 ? 50 : Math.min(41, 14 * f.t * f.t);
+    for (let n = 0; n < f.h.len; n++) for (const s of sidesOf(f.h.keep)) halfPiece(mod(f.h.i + n), s, drop, f.t * s * 1.6);
+    if (f.t > 1.75) S.falls.splice(j, 1);
   }
 }
 
@@ -366,8 +585,11 @@ function onBox(d) {
   if (!b || !ITEMS.includes(d.k) || !P(d.a)) return;
   b.back = G.time + BOXBACK;
   S.hold.set(d.a, d.k);
+  if (d.a === G.me) S.tell ||= G.time + 4;
   play('crate', b.p);
-  G.fx?.confetti?.(b.p.clone().setY(b.p.y + 1), 14);
+  const at = b.p.clone().setY(b.p.y + 1);
+  G.fx?.confetti?.(at, 24);
+  G.fx?.ring?.(at, 3.5, .35, '#4be1ff', false);
 }
 // host: somebody pressed the button
 function use(d, from) {
@@ -385,7 +607,8 @@ function onGo(d) {
   if (!p) return;
   S.hold.delete(p.id);
   if (!v) return;
-  if (d.k == 'boost') { S.boost.set(p.id, 1.6); play('jet', v.p); }
+  if (d.k == 'boost') { turbo(p.id, 2.2); kick(v, p); }
+  else if (d.k == 'blast') shockwave(p, v);
   else if (d.k == 'rocket') {
     if (S.rockets.length >= S.rocketMesh.length) S.rockets.shift();
     const at = S.prog.get(p.id) ?? 0;
@@ -399,21 +622,39 @@ function onGo(d) {
     play('drop', m.p);
   }
 }
+// thrown up and round. The owner slows it, everybody sees it turn; a moment of protection follows
+function spin(id, v) {
+  const p = v.driver && P(v.driver);
+  if (!p) return;
+  const k = kartOf(id);
+  if (G.time < k.safe) return;
+  S.spun.set(id, G.time + .9);
+  if (!G.mine(p)) return;
+  v.v.multiplyScalar(.4); v.v.y = 10; v.ground = false; v.leanV += rr(-7, 7);
+  Object.assign(k, { stun: .9, safe: G.time + 2.5, dir: 0, charge: 0 });
+  S.boost.delete(id);
+  if (mineNow(p)) { G.fx?.shake?.(.5); G.fx?.flash?.('#ff8a1e', .3); G.input?.rumble?.(1, 300); }
+}
+// everybody near goes flying
+function shockwave(p, v) {
+  const at = v.p.clone().setY(v.p.y + 1.5);
+  G.fx?.explode?.(at, 8);
+  G.fx?.ring?.(at, 18, .5, '#ffcb1f', true);
+  turbo(p.id, .8);
+  for (const [id] of S.car) {
+    const t = id !== p.id && car(id);
+    if (!t || t.dead || t.p.distanceTo(v.p) > 18) continue;
+    G.fx?.explode?.(t.p.clone().setY(t.p.y + 1), 2.5);
+    spin(id, t);
+  }
+}
 function onHit(d) {
   if (!S) return;
   const list = d.k == 'rocket' ? S.rockets : S.peels, j = list.findIndex(m => m.n === d.i);
   if (j < 0) return;
   const [m] = list.splice(j, 1), p = P(d.b), v = p && car(p.id);
-  if (d.k == 'rocket') G.fx?.explode?.(m.p, 2.4);
-  if (!v) return;
-  play('boing', v.p);
-  if (v.driver && G.mine(P(v.driver))) {
-    v.v.multiplyScalar(.15); v.v.y = 9; v.ground = false; v.leanV += rr(-7, 7);
-    S.boost.delete(p.id);
-  }
-  // no name: the host speaks for the buggy
-  if (X.host) G.vehicles.hurt(v, d.k == 'rocket' ? 55 : 25, {});
-  if (p.id === G.me) { G.fx?.shake?.(.35); G.input?.rumble?.(.8, 200); }
+  G.fx?.explode?.(m.p.clone().setY(m.p.y + .6), d.k == 'rocket' ? 4.5 : 3);
+  if (v) spin(p.id, v);
 }
 function flying(dt) {
   for (let j = S.rockets.length; j--;) {
@@ -435,67 +676,67 @@ function flying(dt) {
   for (let j = S.peels.length; j--;) if (G.time - S.peels[j].at > 25) S.peels.splice(j, 1);
 }
 
-// ---------- driving ----------
+// ---------- the drivers ----------
 // a bot at the wheel
 function wheel(p, v, dt) {
   let b = S.bots.get(p.id);
-  if (!b) S.bots.set(p.id, b = { lane: rr(-2.2, 2.2), wait: 0, o: { fwd: 0, strafe: 0, fire: false, boost: false } });
-  const q = S.prog.get(p.id) ?? 0, i = ((q % S.N) + S.N) % S.N;
-  let lane = b.lane, gap = false;
-  for (let k = 5; k >= 0; k--) {
-    const m = S.mask[(i + k) % S.N];
-    if (m == 1) lane = -2.4; else if (m == 2) lane = 2.4; else if (!m) gap = true;
+  if (!b) S.bots.set(p.id, b = { lane: rr(-3.5, 3.5), wait: 0, o: { fwd: 1, strafe: 0, drift: false } });
+  const i = kartOf(p.id).at;
+  let lane = b.lane;
+  for (let n = 8; n >= 0; n--) {
+    const m = S.mask[mod(i + n)];
+    if (m == 1) lane = -WIDE / 2; else if (m == 2) lane = WIDE / 2;
   }
-  const s = S.seg[(i + 3) % S.N];
+  const s = S.seg[mod(i + 4)];
   B.copy(s.mid).addScaledVector(s.side, lane);
-  const off = wrap(Math.atan2(v.p.x - B.x, v.p.z - B.z) - v.yaw), skill = HANDS[levelNow()];
-  b.o.strafe = clamp(-off * 2.6, -1, 1);
-  b.o.fwd = Math.abs(off) > 1 ? .45 : gap ? 1 : skill;
-  let first = 0;
-  for (const other of S.prog.values()) first = Math.max(first, other);
-  b.o.boost = Math.abs(off) < .2 && (gap || first - q > 12);
-  // shoots at whoever is just ahead
-  b.o.fire = false;
+  const off = wrap(Math.atan2(v.p.x - B.x, v.p.z - B.z) - v.yaw);
+  b.o.strafe = clamp(-off * 2.4, -1, 1);
+  b.o.fwd = Math.abs(off) > 1.4 ? 0 : 1;
+  // drifts into bends like a person, and gets the same kick for it
+  b.o.drift = Math.abs(off) > (b.o.drift ? .12 : .38);
   p.yaw = v.yaw; p.pitch = -.05;
-  for (const [id] of S.car) {
-    const t = id !== p.id && car(id);
-    if (!t || t.dead) continue;
-    const dx = t.p.x - v.p.x, dz = t.p.z - v.p.z, d = Math.hypot(dx, dz), yaw = Math.atan2(-dx, -dz);
-    if (d > 28 || Math.abs(wrap(yaw - v.yaw)) > .3 || Math.abs(t.p.y - v.p.y) > 4) continue;
-    p.yaw = yaw; p.pitch = Math.atan2(t.p.y - v.p.y - 1, d);
-    b.o.fire = G.time % 2.6 < skill - .35;
-    break;
-  }
-  if (S.hold.has(p.id) && (b.wait += dt) > 1.5) { b.wait = -rr(0, 2); X.ask('kuse', { a: p.id }); }
+  if (S.hold.has(p.id) && (b.wait += dt) > 1.2) { b.wait = -rr(0, 2); X.ask('kuse', { a: p.id }); }
   G.vehicles.drive(p, b.o);
 }
 function drivers(dt) {
+  S.first = 0; S.human = -1;
+  for (const [id, q] of S.prog) { S.first = Math.max(S.first, q); const p = P(id); if (p && !p.bot) S.human = Math.max(S.human, q); }
+  if (S.human < 0) S.human = S.first;
   for (const [id] of S.car) {
     const p = P(id), v = p && car(id);
     if (!v || v.dead || v.driver !== id) continue;
     if (G.time >= GO) follow(id, v);
     if (!G.mine(p)) continue;
-    // on the grid until it says go
-    if (G.time < GO) { v.p.copy(v.home); v.v.set(0, 0, 0); v.yaw = v.homeYaw; continue; }
-    const q = S.prog.get(id) ?? 0, i = ((q % S.N) + S.N) % S.N;
-    if (v.ground && S.pads.some(j => Math.abs(j - i) < 2 && Math.hypot(v.p.x - S.seg[j].mid.x, v.p.z - S.seg[j].mid.z) < 2.8 && Math.abs(v.p.y - S.seg[j].mid.y) < 1.5)) {
-      if (!S.boost.has(id)) play('jet', v.p);
-      S.boost.set(id, Math.max(S.boost.get(id) || 0, .8));
-    }
-    const left = S.boost.get(id);
-    if (left > 0) {
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), run = v.v.x * fx + v.v.z * fz;
-      if (run < FAST) { v.v.x += fx * (FAST - run) * Math.min(1, dt * 6); v.v.z += fz * (FAST - run) * Math.min(1, dt * 6); }
-      G.fx?.puff?.({ p: v.p.clone().add(B.set(-fx * 2.6, 1.4, -fz * 2.6)), s: rr(.3, .5), heat: 1.5, life: .2, c: '#ffb01f', c2: '#ff5a1f' });
-      if (left - dt <= 0) S.boost.delete(id); else S.boost.set(id, left - dt);
-    }
     if (p.bot) wheel(p, v, dt);
-    // the second button, or get in and out, which has nothing else to do here
-    else if (id === G.me && G.canPlay() && (G.input?.altHit || G.input?.useHit)) {
+    // any of the buttons that fire or use does the item
+    else if (id === G.me && G.canPlay() && (G.input?.fireHit || G.input?.altHit || G.input?.useHit)) {
       G.input.altHit = G.input.useHit = false;
       if (S.hold.has(id)) X.ask('kuse', { a: id });
     }
   }
+}
+// flames, the turning of a hit one and the blinking of a protected one
+function karts(dt) {
+  const flame = (S.flame -= dt) <= 0;
+  if (flame) S.flame = .03;
+  for (const [id] of S.car) {
+    const v = car(id);
+    if (!v || v.dead) continue;
+    const spun = Math.max(0, (S.spun.get(id) || 0) - G.time), safe = S.kart.get(id)?.safe || 0;
+    v.twirl = (v.slide || 0) + spun * spun * TAU * 2.5;
+    v.m.g.visible = !(safe > G.time && !spun && (G.time * 12 | 0) % 2);
+    if (!flame || !v.boosting) continue;
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    for (const way of [-1, 1]) G.fx?.puff?.({ p: V(v.p.x - fx * 2.5 - fz * way * .7, v.p.y + 1.4, v.p.z - fz * 2.5 + fx * way * .7), s: rr(.35, .65), heat: 1.6, life: .2, c: '#ffb01f', c2: '#ff5a1f' });
+  }
+}
+// fireworks over the line once somebody is home
+function party(dt) {
+  if (!S.fin.length || G.time - S.finAt > 9 || (S.pop -= dt) > 0) return;
+  S.pop = rr(.2, .45);
+  const s = S.seg[0], at = s.mid.clone().addScaledVector(s.side, rr(-14, 14)).setY(s.mid.y + rr(6, 14));
+  G.fx?.explode?.(at, rr(2, 4));
+  G.fx?.confetti?.(at, 30);
 }
 function looks() {
   const t = G.time;
@@ -518,6 +759,8 @@ function update(dt) {
   drivers(dt);
   falling(dt);
   flying(dt);
+  karts(dt);
+  party(dt);
   looks();
   if (!S.went && G.time >= GO) { S.went = true; X.say('Go'); G.audio?.play?.('honk', { own: 1 }); }
 }
@@ -533,7 +776,7 @@ function respawn(p) {
 function end(late) {
   if (!S) return late ? { win: [] } : null;
   const racers = X.people(), all = racers.length && racers.every(p => S.fin.includes(p.id));
-  if (!late && !(S.fin.length && (all || G.time - S.finAt > WAIT))) return null;
+  if (!late && !(S.fin.length && (all && G.time - S.lastFin > PARTY || G.time - S.finAt > WAIT))) return null;
   const l = order();
   if (!S.paid) { S.paid = true; l.forEach((id, i) => { if (!S.fin.includes(id)) X.add(id, Math.ceil((PRIZE[i] || 10) / 2)); }); }
   return { win: l.slice(0, 1) };
@@ -554,7 +797,7 @@ function snapshot() {
 }
 function restore(s) {
   if (!S || !s || typeof s != 'object' || !Array.isArray(s.car)) return;
-  S.car.clear(); S.prog.clear(); S.hold.clear();
+  S.car.clear(); S.prog.clear(); S.hold.clear(); S.kart.clear();
   for (const e of s.car.slice(0, 8)) {
     if (!Array.isArray(e) || !P(e[0]) || !Number.isInteger(e[1]) || e[1] < 0 || e[1] > 7) continue;
     S.car.set(e[0], e[1]);
@@ -573,18 +816,28 @@ const svg = d => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true
 const ICON = {
   boost: svg('<path d="M3 4h6l8 8-8 8H3l8-8Zm9 0h4l8 8-8 8h-4l8-8Z"/>'),
   rocket: svg('<path d="M22 2c-6 0-11 3-13.500 8H5l-3 5 5 .5L8.500 17l.5 5 5-3v-3.500C19 13 22 8 22 2Zm-6 4.500a2 2 0 1 1-.01 0ZM2 18l4-1.500 1.500 1.500L6 22Z"/>'),
+  blast: svg('<path d="M12 1l2.6 6 5.900-3-2 6.300L23 12l-4.500 1.700 2 6.300-5.900-3L12 23l-2.600-6-5.900 3 2-6.300L1 12l4.500-1.700-2-6.300 5.900 3Z"/>'),
   peel: svg('<path d="M12 3c1.500 0 2 1.500 1.700 3 2.800 2.700 3.300 6 2.800 8.500L22 19c-3 2-6 1-8-2l-1 5h-2l-1-5c-2 3-5 4-8 2l5.500-4.500C7 12 7.500 8.700 10.300 6 10 4.500 10.500 3 12 3Z"/>'),
 };
 const ARROW = svg('<path stroke="#1c1230" stroke-width="1.5" stroke-linejoin="round" d="M12 2l9 10h-5v10H8V12H3Z"/>');
 function makeHud(root) {
   const e = document.createElement('div');
   e.className = 'vk';
-  e.innerHTML = `<div class="vk-top box"><b class="vk-place"></b><span class="vk-lap"></span><i class="vk-arrow">${ARROW}</i><i class="vk-item"></i></div><b class="vk-count" hidden></b>`;
+  e.innerHTML = `<div class="vk-top box"><b class="vk-place"></b><span class="vk-lap"></span><i class="vk-arrow">${ARROW}</i><i class="vk-item"></i></div><b class="vk-count" hidden></b><span class="vk-hint box" hidden></span>`;
   root.append(e);
   const q = s => e.querySelector(s);
-  hud = { place: q('.vk-place'), lap: q('.vk-lap'), arrow: q('.vk-arrow'), item: q('.vk-item'), count: q('.vk-count') };
+  hud = { place: q('.vk-place'), lap: q('.vk-lap'), arrow: q('.vk-arrow'), item: q('.vk-item'), count: q('.vk-count'), hint: q('.vk-hint') };
 }
 const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
+// one short line: how to drift at the start, how to use the first item, how long is left once somebody is home
+function hint() {
+  let text = '';
+  if (S.fin.length && !S.fin.includes(G.me)) text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
+  else if (S.hold.has(G.me) && G.time < S.tell) text = 'Fire to use it';
+  else if (G.time < GO + 6) text = 'Hold jump to drift';
+  if (hud.hint.hidden == !!text) hud.hint.hidden = !text;
+  write(hud.hint, text);
+}
 function draw() {
   if (!hud || !S) return;
   const q = S.prog.get(G.me) ?? 0, at = order().indexOf(G.me);
@@ -597,6 +850,7 @@ function draw() {
     const a = Math.round(wrap(Math.atan2(me.p.x - s.p.x, me.p.z - s.p.z) - me.yaw) * 20) / 20;
     if (hud.arrow._a !== a) { hud.arrow._a = a; hud.arrow.style.transform = `rotate(${-a}rad)`; }
   }
+  hint();
   const n = G.time < GO && G.time > GO - 3 ? Math.ceil(GO - G.time) : 0;
   if (hud.count.hidden == !!n) hud.count.hidden = !n;
   if (n && hud.count._t !== n) {
@@ -608,6 +862,8 @@ function draw() {
 
 export default {
   locked: true, delay: 2,
+  // empty hands: fire is for the item
+  weapon: () => '',
   // only the buggies take the knocks
   allow: () => false,
   start, stop, update, respawn, over: end, bot, snapshot, restore, draw,

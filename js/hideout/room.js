@@ -8,8 +8,18 @@ import { make, free, screens, tend } from './models.js';
 import * as edit from './tray.js';
 
 const TAU = Math.PI * 2, REST = { play: 'rest' }, DANCE = { play: 'dance', dance: 'groove', beat: 0 };
-// the word beside E
-const SAY = { lamp: 'Light', lava: 'Light', tv: 'Channel', arcade: 'Play', aquarium: 'Feed', jukebox: 'Play', fridge: 'Open', drums: 'Drum', guitar: 'Strum', chest: 'Open', bag: 'Punch', bath: 'Squeak', disco: 'Spin', mount: 'Spin', stand: 'Dance' };
+// the word beside E. Everything in the room does something, pressed or shot
+const SAY = {
+  lamp: 'Light', lava: 'Light', tv: 'Channel', arcade: 'Play', aquarium: 'Feed', jukebox: 'Play', fridge: 'Open', drums: 'Drum', guitar: 'Strum', chest: 'Open', bag: 'Punch', bath: 'Squeak', disco: 'Spin', mount: 'Spin', stand: 'Dance',
+  sofa: 'Bounce', armchair: 'Bounce', beanbag: 'Bounce', bed: 'Bounce', hammock: 'Bounce', throne: 'Bounce', table: 'Bang', stool: 'Kick', shelf: 'Shake', palm: 'Shake', cactus: 'Poke', flowers: 'Sniff', bonsai: 'Trim',
+  globe: 'Spin', fire: 'Stoke', rug: 'Stomp', striperug: 'Stomp', bananarug: 'Slip', lantern: 'Swing', neon: 'Zap', clock: 'Ring', flags: 'Wave', mirror: 'Pose', poster: 'Poke', medal: 'Polish', badge: 'Polish',
+  cup: 'Cheer', goldnana: 'Rub', fountain: 'Splash',
+};
+// jumping onto these throws you back up
+const SOFT = { sofa: 11, armchair: 11, beanbag: 13, bed: 13, hammock: 15, throne: 11 };
+// these squash when used, the others have a movement of their own
+const OWN = new Set(['lamp', 'lava', 'tv', 'aquarium', 'fridge', 'drums', 'guitar', 'bag', 'disco', 'mount', 'chest']);
+const BOOKS = ['#ee2f78', '#4be1ff', '#ffcb1f', '#35c46a', '#7c3df0'], LEAVES = ['#35a862', '#57c872', '#2b8a52'], PETALS = ['#ff9ccb', '#ffcb1f', '#fff6e6'];
 export const group = new THREE.Group();
 export let objs = [];
 let map = null, held = '', hud = null, decorate = null, code = null, hint = null, slid = false;
@@ -34,7 +44,7 @@ export function init() {
     else if (G.canPlay() && G.den.mine) edit.open();
   });
   G.on('shot', shot);
-  G.on('slap', d => { if (G.den.on && Array.isArray(d.p)) objs.forEach((o, i) => { if (o.userData.use && Math.hypot(o.position.x - d.p[0], o.position.z - d.p[2]) < 1.9 && Math.abs(o.position.y - d.p[1]) < 3) use(i); }); });
+  G.on('slap', d => { if (G.den.on && Array.isArray(d.p)) objs.forEach((o, i) => { if (Math.hypot(o.position.x - d.p[0], o.position.z - d.p[2]) < 1.9 && Math.abs(o.position.y - d.p[1]) < 3) use(i); }); });
   G.on('screen', ({ s }) => { if (s != 'den') edit.closed(); });
 }
 
@@ -42,7 +52,7 @@ export function init() {
 function born(p) {
   const o = make(p[0], p[5], p[6]), parts = {};
   o.traverse(c => { if (c.name) (parts[c.name] ||= []).push(c); });
-  Object.assign(o.userData, { key: p.join(), p, k: ITEMS[p[0]].k, use: ITEMS[p[0]].use, parts, on: true, t: -99, hit: {} });
+  Object.assign(o.userData, { key: p.join(), p, k: ITEMS[p[0]].k, parts, on: true, t: -99, hit: {} });
   at(o, p);
   return o;
 }
@@ -97,19 +107,62 @@ export function clear() {
 // ---------- pressing, shooting ----------
 const play = (n, o, pitch = 1, vol = .8) => G.audio?.play?.(n, { p: o.position, pitch, vol });
 const later = (ms, f) => setTimeout(() => { if (map) f(); }, ms);
-function tune(o, notes, n, gap) { notes.forEach((k, i) => later(i * gap, () => play(n, o, 2 ** (k / 12), .6))); }
+function tune(o, notes, n, gap) { notes.forEach((k, i) => later(i * gap, () => play(n, o, .45 * 2 ** (k / 12), .7))); }
 
-export function use(i) {
+// bits flying off a thing
+function burst(o, colours, up = 1, n = 14) {
+  const p = o.position;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, v = 2 + i % 4;
+    G.fx?.cube?.({ p: V(p.x, p.y + up, p.z), v: V(Math.cos(a) * v, 4 + i % 5, Math.sin(a) * v), s: .1 + i % 3 * .04, c: colours[i % colours.length], life: .9, g: 18, b: .4, fl: p.y + .08 });
+  }
+}
+const party = (o, up, n = 30) => G.fx?.confetti?.(V(o.position.x, o.position.y + up, o.position.z), n);
+const word = (o, text, up, colour = '#ffcb1f') => G.fx?.pop?.(text, V(o.position.x, o.position.y + up, o.position.z), 24, colour, true);
+// by: who pressed it, so only that one is thrown about. Nobody for a shot or a slap
+export function use(i, by) {
   const o = objs[i], u = o?.userData;
-  if (!u?.use || G.time - u.t < .35) return;
+  if (!u || G.time - u.t < .35 && G.time >= u.t) return;
   u.t = G.time;
   u.n = (u.n | 0) + 1;
+  const me = by === G.me ? G.self() : null, h = ITEMS[u.p[0]].h;
   switch (u.k) {
-    case 'lamp': case 'lava': case 'disco': u.on = !u.on; play(u.k == 'disco' ? 'disco' : 'tap', o, u.on ? 1.4 : .8); break;
+    case 'sofa': case 'armchair': case 'beanbag': case 'bed': case 'hammock': case 'throne':
+      play('jump', o, .8); burst(o, ['#fff6e6'], h, 10);
+      if (me) me.v.y = SOFT[u.k];
+      if (u.k == 'throne') { play('win', o); party(o, h + 1); word(o, 'All hail', h + 1); }
+      break;
+    case 'table': play('hit', o, 1.4); burst(o, ['#fff6e6', '#4be1ff'], h); break;
+    case 'stool': play('hit', o, 1.8); party(o, h, 10); break;
+    case 'shelf': play('hit', o, .8); burst(o, BOOKS, 2, 22); break;
+    case 'palm': play('tap', o, .7); burst(o, LEAVES, 2.6); burst(o, ['#ffcb1f'], 2.6, 3); break;
+    case 'bonsai': play('tap', o, 2); burst(o, LEAVES, 1.2, 10); break;
+    case 'flowers': play('tap', o, 2.4); burst(o, PETALS, 1.2); word(o, 'Ahh', 2, '#ff9ccb'); break;
+    case 'cactus':
+      play('yell', o, 1.4); word(o, 'Ow!', 2.4, '#ff6a8a');
+      if (me) { const x = me.p.x - o.position.x, z = me.p.z - o.position.z, l = Math.hypot(x, z) || 1; me.v.x = x / l * 12; me.v.z = z / l * 12; me.v.y = 9; }
+      break;
+    case 'globe': play('slide', o, 1.6, .5); break;
+    case 'fire': play('boom', o, 1.8, .35); burst(o, ['#ff9a1f', '#ffcb1f', '#ff4d2e'], .8, 20); break;
+    case 'rug': case 'striperug': play('land', o); burst(o, ['#e8dcc8'], .1, 12); break;
+    case 'bananarug':
+      play('slide', o, 1.4); word(o, 'Whoops!', 1);
+      if (me) { me.v.x = -Math.sin(me.yaw) * 16; me.v.z = -Math.cos(me.yaw) * 16; me.v.y = 7; }
+      break;
+    case 'lantern': play('tap', o, 1.2); break;
+    case 'neon': play('hit', o, 2.4, .5); party(o, 0, 12); break;
+    case 'clock': tune(o, [24, 20, 24, 20], 'toast', 180); word(o, 'Cuckoo!', .8); break;
+    case 'flags': play('whistle', o, 1.3, .5); party(o, 0); break;
+    case 'mirror': play('bubble', o, 1.5); G.fx?.flash?.('#dff6ff', .25); word(o, 'Looking good', 1); break;
+    case 'poster': case 'medal': case 'badge': play('coin', o, 1.3); party(o, 0, 16); break;
+    case 'cup': play('win', o); party(o, h, 60); word(o, 'Champion!', h + .6); break;
+    case 'goldnana': tune(o, [12, 19, 24, 31], 'toast', 90); burst(o, ['#ffcb1f', '#fff3a0'], h, 30); break;
+    case 'fountain': play('splash', o, 1.2); burst(o, ['#4be1ff', '#dff6ff'], h, 30); break;
+    case 'lamp': case 'lava': case 'disco': u.on = !u.on; play(u.k == 'disco' ? 'disco' : 'tap', o, u.on ? 1.4 : .8); if (u.k == 'disco' && u.on) party(o, -1.5, 50); break;
     case 'tv': screens.tv.color.setHSL(u.n * .23 % 1, .8, .65); play('tap', o, 1.8); break;
-    case 'arcade': play('coin', o); tune(o, [0, 4, 7, 12, 7, 12], 'coin', 110); break;
+    case 'arcade': play('coin', o); tune(o, [12, 16, 19, 24, 19, 24], 'toast', 110); word(o, `Score ${u.n * 370 + 1200}`, 3.6, '#4be1ff'); break;
     case 'aquarium': play('splash', o, 1.5, .5); break;
-    case 'jukebox': tune(o, [[0, 4, 7, 4, 9, 7, 4, 0], [0, 0, 7, 7, 9, 9, 7, 5], [7, 5, 4, 2, 0, 4, 7, 12]][u.n % 3], 'piano', 260); break;
+    case 'jukebox': tune(o, [[0, 4, 7, 4, 9, 7, 4, 0], [0, 0, 7, 7, 9, 9, 7, 5], [7, 5, 4, 2, 0, 4, 7, 12]][u.n % 3], 'toast', 260); break;
     case 'fridge': case 'chest': u.open = G.time + 2.2; play(u.k == 'fridge' ? 'tap' : 'crate', o, 1.2); break;
     case 'drums': {
       const hit = (n, s, pitch, t) => later(t, () => { u.hit[n] = G.time; play(s, o, pitch, .55); });
@@ -117,8 +170,8 @@ export function use(i) {
       else { hit('floor', 'boom', 1.8, 0); hit('snare', 'tap', 1.6, 130); hit('snare', 'tap', 1.6, 250); hit('crashL', 'splash', 2.6, 400); hit('kick', 'boom', 2.2, 400); }
       break;
     }
-    case 'guitar': tune(o, [[0, 4, 7, 12], [-3, 0, 4, 9], [-5, -1, 2, 7]][u.n % 3], 'piano', 55); break;
-    case 'bag': play('hit', o, .7); break;
+    case 'guitar': tune(o, [[0, 4, 7, 12], [-3, 0, 4, 9], [-5, -1, 2, 7]][u.n % 3], 'toast', 70); break;
+    case 'bag': play('hit', o, .7); word(o, u.n % 5 ? 'Pow!' : 'KAPOW!', 2.6); if (!(u.n % 5)) party(o, 2); break;
     case 'bath': play('whistle', o, 2.1, .5); play('splash', o, 1.8, .35); break;
     case 'mount': play('tap', o, .7); break;
     case 'stand': u.dance = !u.dance; play('tap', o, 1.5); break;
@@ -135,12 +188,19 @@ function along(x, y, z, r) {
 function shot(d) {
   if (!map || !G.den.on || !Array.isArray(d.o) || !Array.isArray(d.d)) return;
   ro.fromArray(d.o); rd.fromArray(d.d).normalize();
-  for (const t of map.targets) if (along(t.x, t.y, t.z, t.r) >= 0 && G.time > t.down) { t.down = G.time + 2.2; G.audio?.play?.('hit', { p: t.o.position, pitch: 1.3 }); }
+  for (const t of map.targets) {
+    if (along(t.x, t.y, t.z, t.r) < 0 || G.time <= t.down) continue;
+    t.down = G.time + 2.2;
+    const p = V(t.x, t.y, t.z);
+    G.audio?.play?.('hit', { p, pitch: 1.3 });
+    G.fx?.confetti?.(p, 14);
+    // all three lie flat at once
+    if (map.targets.every(q => G.time < q.down)) { G.audio?.play?.('win', { p }); G.fx?.confetti?.(p, 70); G.fx?.pop?.('All three!', p, 30, '#ffcb1f', true); }
+  }
   let best = -1, near = 40;
   objs.forEach((o, i) => {
-    if (!o.userData.use) return;
     const it = ITEMS[o.userData.p[0]], p = o.position;
-    const t = along(p.x, p.y + (it.at == 'floor' ? it.h / 2 : it.at == 'hang' ? -it.h * .7 : 0), p.z, Math.min(it.w, it.h) * .45);
+    const t = along(p.x, p.y + (it.at == 'floor' ? it.h / 2 : it.at == 'hang' ? -it.h * .7 : 0), p.z, it.at == 'rug' ? it.w * .3 : Math.min(it.w, it.h) * .45);
     if (t >= 0 && t < near) { near = t; best = i; }
   });
   if (best >= 0) use(best);
@@ -149,6 +209,11 @@ function shot(d) {
 // ---------- every frame ----------
 function move(o, dt) {
   const u = o.userData, P = u.parts, t = G.time, age = t - u.t, part = n => P[n]?.[0];
+  if (!OWN.has(u.k)) {
+    // squash and stretch, and back to rest
+    const b = age >= 0 && age < .6 ? Math.sin(age * 22) * .16 * (1 - age / .6) : 0;
+    o.scale.set(1 - b * .5, 1 + b, 1 - b * .5);
+  }
   switch (u.k) {
     case 'lamp': part('glow').visible = part('halo').visible = u.on; break;
     case 'lava': part('glow').visible = u.on; for (let i = 0; i < 3; i++) { const q = part('blob' + i); q.visible = u.on; q.position.y = .72 + (Math.sin(t * (.5 + i * .17) + i * 2) + 1) * .42; } break;
@@ -167,10 +232,10 @@ function move(o, dt) {
     case 'chest': { const q = part('lid'); q.rotation.x += ((t < u.open ? -1.8 : 0) - q.rotation.x) * Math.min(1, dt * 8); break; }
     case 'drums': for (const n in u.hit) { const q = part(n), a = t - u.hit[n]; if (a < .8) { q.rotation.z = n.startsWith('crash') ? Math.sin(a * 26) * .3 * (1 - a / .8) : 0; q.scale.setScalar(1 + Math.max(0, .16 - a) * 1.4); } else { q.rotation.z = 0; q.scale.setScalar(1); delete u.hit[n]; } } break;
     case 'guitar': o.rotation.z = age < 1 ? Math.sin(age * 40) * .04 * (1 - age) : 0; break;
-    case 'globe': part('spin').rotation.y += dt * .35; break;
+    case 'globe': part('spin').rotation.y += dt * (age < 3 ? .35 + (3 - age) * 7 : .35); break;
     case 'bag': part('swing').rotation.x = age < 2.5 ? -Math.sin(age * 5) * .5 * (1 - age / 2.5) : 0; break;
     case 'bath': { const q = part('duck'); q.position.y = 1.02 + Math.sin(t * 2.2) * .03 + (age < .5 ? Math.sin(age * TAU) * .3 : 0); q.rotation.y = Math.sin(t * .5) * .7; break; }
-    case 'fire': for (let i = 0; i < 3; i++) { const q = part('flame' + i); q.scale.set(1, 1 + Math.sin(t * (9 + i * 3) + i) * .2, 1); q.rotation.y = t * (2 + i); } break;
+    case 'fire': for (let i = 0; i < 3; i++) { const q = part('flame' + i); q.scale.set(1, (1 + Math.sin(t * (9 + i * 3) + i) * .2) * (age < 2 ? 2.4 - age * .7 : 1), 1); q.rotation.y = t * (2 + i); } break;
     case 'disco': {
       const s = part('spin');
       if (u.on) s.rotation.y += dt * 1.2;
@@ -216,17 +281,26 @@ export function update(dt) {
     slid = true;
   } else if (me && (me.p.y < .1 || !inside(SLIDE, me.p))) slid = false;
 
+  // jumping onto something soft
+  if (me?.alive && !deco && me.ground) for (let i = 0; i < objs.length; i++) {
+    const u = objs[i].userData, p = objs[i].position, it = ITEMS[u.p[0]];
+    if (!SOFT[u.k] || me.p.y - p.y < .35 || me.p.y - p.y > it.h + .3 || Math.hypot(me.p.x - p.x, me.p.z - p.z) > Math.max(it.w, it.d) * .45) continue;
+    me.v.y = SOFT[u.k];
+    me.ground = false;
+    if (G.time - u.t > .35) G.send('denuse', { id: G.me, i });
+  }
+
   // what E does
   let near = -1, best = 1e9;
   if (me?.alive && !deco) objs.forEach((o, i) => {
     const u = o.userData;
-    if (!u.use) return;
-    const it = ITEMS[u.p[0]], p = o.position, d = Math.hypot(p.x - me.p.x, p.z - me.p.z) - (it.at == 'floor' ? it.w / 2 : 0), dy = p.y - me.p.y;
+    // a rug loses against whatever stands on it
+    const it = ITEMS[u.p[0]], p = o.position, d = Math.hypot(p.x - me.p.x, p.z - me.p.z) - (it.at == 'floor' ? it.w / 2 : it.at == 'rug' ? -1 : 0), dy = p.y - me.p.y;
     if (d < 1.6 && d < best && (it.at == 'floor' ? Math.abs(dy) < 2 : dy > -1 && dy < 7.6)) { best = d; near = i; }
   });
-  const word = near < 0 ? '' : SAY[objs[near].userData.k];
-  if (word && hint?.text != word) hint = { key: 'E', text: word };
-  if (word) { if (!G.ui.hint || G.ui.hint.den) G.ui.hint = Object.assign(hint, { den: true }); }
+  const say = near < 0 ? '' : SAY[objs[near].userData.k];
+  if (say && hint?.text != say) hint = { key: 'E', text: say };
+  if (say) { if (!G.ui.hint || G.ui.hint.den) G.ui.hint = Object.assign(hint, { den: true }); }
   else if (G.ui?.hint?.den) G.ui.hint = null;
   if (near >= 0 && G.input?.useHit && G.canPlay()) { G.input.useHit = false; G.send('denuse', { id: G.me, i: near }); }
 

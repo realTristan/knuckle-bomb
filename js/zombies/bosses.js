@@ -11,7 +11,7 @@ import { bite, sight, turn } from './brain.js';
 const ORDER = ['chief', 'mole', 'bride', 'baby', 'mirror'], PRIZE = ['nuke', 'blackhole', 'piano'];
 let G, api, group = null, marks = [], gun = null, gunW = '', cars = [];
 const worn = new Map();
-const seen = new Map(), fallen = [];
+const seen = new Map(), fallen = [], booms = [];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = p => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
 
@@ -183,6 +183,9 @@ export function died(d) {
 export function beaten(d, wave) {
   if (!KINDS[d.k]?.boss || !Array.isArray(d.p)) return;
   for (const p of G.players.values()) if (p.alive && !api.isDown(p)) p.hp = p.maxHp;
+  // it comes apart in a string of blasts
+  for (let i = 0; i < 7; i++) booms.push({ at: G.time + i * .22, p: V(d.p[0] + rr(-2.5, 2.5), d.p[1] + rr(.5, 4), d.p[2] + rr(-2.5, 2.5)), r: i == 6 ? 7 : rr(2.5, 4) });
+  G.ui?.banner?.(`${KINDS[d.k].n} is down`);
   G.fx?.confetti?.(V(d.p[0], d.p[1] + 3, d.p[2]), 90);
   G.fx?.shake?.(.7);
   G.audio?.play?.('zombie_secret', { own: true });
@@ -294,15 +297,29 @@ function drawCars() {
 }
 
 // ---------- on every page ----------
+function blasts() {
+  while (booms.length && G.time >= booms[0].at) {
+    const b = booms.shift();
+    G.fx?.explode?.(b.p, b.r);
+    G.fx?.confetti?.(b.p, 24);
+  }
+}
 function entrance(z) {
   const s = seen.get(z.id);
   if (!s) {
-    seen.set(z.id, { next: 0 });
+    // show: this page saw it climb out, so it gets the burst at the end of that too
+    seen.set(z.id, { next: 0, show: z.act == 'rise' });
     // somebody who joins in the middle of a fight does not get the show
     if (z.act != 'rise') return;
     G.ui?.banner?.(KINDS[z.k].n);
     G.audio?.play?.('zombie_chief', { own: true });
     return;
+  }
+  if (z.act != 'rise' && s.show) {
+    s.show = false;
+    G.fx?.explode?.(V(z.p.x, z.p.y + 1, z.p.z), 5);
+    G.fx?.ring?.(V(z.p.x, z.p.y + .2, z.p.z), 12, .6, '#ee2f78', 1);
+    G.fx?.shake?.(.8);
   }
   if (z.act != 'rise' || G.time < s.next) return;
   s.next = G.time + .4;
@@ -341,6 +358,7 @@ export function update() {
   for (; n < marks.length; n++) marks[n].visible = false;
   holding(mirror);
   drawCars();
+  blasts();
   // not drawn just now (underground): hidden. Gone for good: thrown away
   for (const [id, w] of worn) {
     if (!w.seen && !G.zombies.get(id)) undress(id);
@@ -351,7 +369,7 @@ export function update() {
 // ---------- module ----------
 export function clear() {
   seen.clear();
-  fallen.length = 0;
+  fallen.length = booms.length = 0;
   for (const id of [...worn.keys()]) undress(id);
   reset();
 }

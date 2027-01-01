@@ -1,20 +1,28 @@
-// What the looks of everybody add to a match: trails behind jetpacks, stamps on the floor, entrances and pets.
-import { wornBy, EXTRA } from './list.js';
+// What the looks of everybody add to a match: trails behind jetpacks, stamps on the floor, entrances, dance parties and pets.
+import { wornBy, EXTRA, DANCE_KEYS, STAMPS } from './list.js';
 import { makeTrails, everyOf } from './trails.js';
 import { makeStamps } from './stamps.js';
 import { makeEntries } from './entries.js';
 import { makePet } from './pets.js';
 
 let G, trails, stamps, entries;
-const pets = new Map(), spare = [], due = new Map();
+const pets = new Map(), spare = [], due = new Map(), hunt = new Map(), parties = new Map();
+// seconds a pet rests between two goes at somebody, and how near they have to be
+const REST = 4, SNIFF = 11;
+const PARTY = ['#ff3d7f', '#ffcb1f', '#4be1ff', '#7cf08a', '#b58cff'];
 const hidden = p => !!G.powers?.hidden(p);
 const floorAt = (x, z, y) => G.world?.ground ? G.world.ground(x, z, y) : 0;
 const sound = (n, p) => G.audio?.play?.(n, { p, vol: .6 });
 
 function arrive(d) {
   const p = G.players.get(d.id);
-  if (!p || p.dummy || !p.look?.entry || G.mode == 'horror' || !Array.isArray(d.p)) return;
+  if (!p || p.dummy || G.mode == 'horror' || !Array.isArray(d.p)) return;
   let [x, y, z] = d.p;
+  // without an entrance there is still a thud, for everybody who can see it
+  if (!p.look?.entry) {
+    if (p.id !== G.me && !hidden(p)) { G.fx?.ring?.({ x, y: y + .2, z }, 3, .35, '#fff6e6'); G.fx?.confetti?.({ x, y: y + 1, z }, 14); }
+    return;
+  }
   const yaw = Number.isFinite(d.yaw) ? d.yaw : p.yaw;
   // mine plays out a few steps ahead of me, where I can see it
   if (p.id === G.me && !p.third) {
@@ -31,13 +39,57 @@ function arrive(d) {
 function down(d) {
   const p = G.players.get(d.id), by = d.by !== d.id && G.players.get(d.by);
   if (!by) return;
-  pets.get(by.id)?.cheer();
+  // their pet runs over to rub it in
+  const pet = pets.get(by.id), fell = d.p || (p && [p.p.x, p.p.y, p.p.z]);
+  if (pet && fell && Math.hypot(fell[0] - by.p.x, fell[2] - by.p.z) < SNIFF) pet.attack({ p: { x: fell[0], y: floorAt(fell[0], fell[2], fell[1] + .5), z: fell[2] } });
+  else pet?.cheer();
   const stamp = by.look?.stamp, at = d.p || (p && [p.p.x, p.p.y, p.p.z]);
   if (!stamp || !at) return;
   const y = floorAt(at[0], at[2], at[1] + .5);
   // nothing to mark high over the ground or on water
   if (at[1] - y > 8 || y < (G.world?.map?.deep ?? -1e9)) return;
   stamps.add(stamp, at[0], y, at[2], Math.random() * 6.28);
+  splash(STAMPS[stamp]?.[0], at[0], y, at[2]);
+}
+// the stamp comes down with a splash in its own colour
+function splash(colour, x, y, z) {
+  if (!colour) return;
+  G.fx?.ring?.({ x, y: y + .15, z }, 3, .35, colour);
+  for (let i = 0; i < 14; i++) G.fx?.cube?.({ p: { x, y: y + .4, z }, v: { x: Math.random() * 10 - 5, y: 5 + Math.random() * 6, z: Math.random() * 10 - 5 }, s: .1 + Math.random() * .14, c: colour, life: .8, g: 20 });
+}
+// an earned dance throws its own party
+function dance(d) {
+  if (DANCE_KEYS.includes(d.k) && G.players.get(d.id)) parties.set(d.id, { left: 4, beat: 0, n: 0 });
+}
+function party(p, dt) {
+  const q = parties.get(p.id);
+  if (!q) return;
+  // moving or dying ends it, as the dance ends
+  if ((q.left -= dt) <= 0 || !p.alive || hidden(p) || Math.hypot(p.v.x, p.v.z) > 2) return void parties.delete(p.id);
+  if ((q.beat -= dt) > 0) return;
+  q.beat = .5;
+  const c = PARTY[q.n++ % PARTY.length];
+  G.fx?.ring?.({ x: p.p.x, y: p.p.y + .15, z: p.p.z }, 3.4, .4, c);
+  if (q.n % 2) G.fx?.confetti?.({ x: p.p.x, y: p.p.y + 3, z: p.p.z }, 18);
+}
+// a pet never gives away somebody behind a wall
+const eye = { x: 0, y: 0, z: 0 };
+function inSight(p, q) {
+  if (!G.world?.ray) return true;
+  eye.x = p.p.x; eye.y = p.p.y + 2.3; eye.z = p.p.z;
+  const dir = p.p.clone().set(q.p.x - eye.x, q.p.y + 1.5 - eye.y, q.p.z - eye.z), far = dir.length();
+  return !G.world.ray(eye, dir.divideScalar(far || 1), far);
+}
+// who its pet would go for: the nearest enemy in reach that can be seen
+function foeOf(p) {
+  let best = null, near = SNIFF;
+  const coop = G.mode == 'zombie';
+  for (const q of G.targets()) {
+    if (q === p || !q.alive || coop && !q.zombie || hidden(q)) continue;
+    const d = Math.hypot(q.p.x - p.p.x, q.p.z - p.p.z);
+    if (d < near && Math.abs(q.p.y - p.p.y) < 4 && inSight(p, q)) { near = d; best = q; }
+  }
+  return best;
 }
 function part(id) {
   const q = pets.get(id);
@@ -57,6 +109,13 @@ function follow(p, dt) {
   }
   q.g.visible = p.alive && !hidden(p) && !G.vehicles?.of?.(p.id) && !G.replay?.on;
   if (!q.g.visible) { q.reset(); return; }
+  const wait = (hunt.get(p.id) ?? 2) - dt;
+  hunt.set(p.id, wait);
+  if (wait <= 0 && !q.busy) {
+    const foe = foeOf(p);
+    if (foe) q.attack(foe);
+    hunt.set(p.id, foe ? REST + Math.random() * 3 : .5);
+  }
   // mine runs a little ahead and to the side, where I see it now and then. Others have theirs at the heel
   const mine = p.id === G.me && !p.third, ahead = mine ? 3.2 : -1, side = mine ? 2.1 : 1.1;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), still = Math.hypot(p.v.x, p.v.z) < .4 && Math.abs(p.v.y) < 1;
@@ -67,7 +126,7 @@ function follow(p, dt) {
 }
 function smoke(p, dt) {
   const kind = p.look.trail | 0;
-  if (!kind || !p.alive || p.move != 'jet' && !p.jet || hidden(p) || G.vehicles?.of?.(p.id)) return;
+  if (!kind || !p.alive || p.move != 'jet' && p.move != 'slide' && p.move != 'slam' && !p.jet || hidden(p) || G.vehicles?.of?.(p.id)) return;
   let t = (due.get(p.id) || 0) - dt;
   if (t <= 0) {
     t = everyOf(kind);
@@ -79,17 +138,18 @@ function smoke(p, dt) {
 
 export function init(g) {
   G = g;
-  trails = makeTrails(G.scene); stamps = makeStamps(G.scene); entries = makeEntries(G.scene);
+  trails = makeTrails(G.scene); stamps = makeStamps(G.scene); entries = makeEntries(G.scene, () => G.fx);
   // off(id): where monkes.js draws one who is just arriving, or null
   G.extras = { off: id => entries.off(id), worn: () => wornBy(G.save.data), kinds: EXTRA };
   G.on('spawn', arrive);
   G.on('die', down);
-  G.on('gone', d => { part(d.id); due.delete(d.id); entries.drop(d.id); });
+  G.on('emote', dance);
+  G.on('gone', d => { part(d.id); due.delete(d.id); hunt.delete(d.id); parties.delete(d.id); entries.drop(d.id); });
 }
 export function reset() {
   for (const id of [...pets.keys()]) part(id);
   // not the entrances: rules.js has already sent the first spawns. Those of the last match went with 'gone'
-  due.clear(); trails.clear(); stamps.clear();
+  due.clear(); hunt.clear(); parties.clear(); trails.clear(); stamps.clear();
 }
 export function update(g, dt) {
   if (G.mode == 'menu' || !dt) return;
@@ -97,6 +157,7 @@ export function update(g, dt) {
     if (p.dummy || !p.look) continue;
     follow(p, dt);
     smoke(p, dt);
+    party(p, dt);
   }
   trails.update(dt);
   stamps.update(dt, floorAt);

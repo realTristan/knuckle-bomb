@@ -2,8 +2,12 @@
 const wood = (p, f, d) => { p.struck('log', f, 1, { rub: d, d: .5 }); p.tone('sawtooth', f * 1.9, f * 2.7, d, .5, { a: .1, stay: .5, flut: [19, .9], lp: 1500 }); };
 const far = { lim: [.5, 2], loud: .8, reach: 22, prio: 2 }, mine = { lim: [.1, 2], loud: 1, reach: 20, prio: 4 };
 export default {
-  // wind that comes and goes between the trunks
-  horror_wind: { sound({ take }) { take('h wind', 6, p => { p.noise('bandpass', 240, 420, 5.8, .9, { a: 2.2, q: 2.2, stay: .15 }); p.noise('bandpass', 620, 380, 5, .35, { a: 2.6, q: 6, dl: .6 }); p.noise('lowpass', 160, 120, 5.8, .9, { a: 2, stay: .2 }); }, 1, { takes: 2, wild: .1 }); }, limits: { lim: [3, 2], loud: .4, prio: 2 } },
+  // wind that comes and goes between the trunks: narrow howls, and leaves that stir in each gust
+  horror_wind: { sound({ take }) { take('h wind', 6, p => {
+    p.noise('bandpass', 250, 430, 3.2, 1, { a: 1.7, q: 11 }); p.noise('bandpass', 430, 290, 3.4, .8, { dl: 2.4, a: 1.5, q: 12 }); p.noise('bandpass', 620, 780, 2.6, .4, { dl: 1.1, a: 1.3, q: 15 });
+    for (const at of [1.1, 3.6]) for (let i = 0; i < 70; i++) p.noise('bandpass', p.rr(1800, 4600), 1500, p.rr(.008, .02), p.rr(.05, .22), { dl: at + p.rr(0, 1.5), q: 1.5 });
+    p.tone('sine', 62, 55, 5.6, .18, { a: 2, flut: [3, .6] });
+  }, 1, { takes: 2, wild: .1 }); }, limits: { lim: [3, 2], loud: .4, prio: 2 } },
   // lub dub, and the pitch goes up with the fear
   horror_beat: { sound({ take }) { take('h beat', .42, p => { p.drop(46, 1, .13, { dirt: 2, from: 1.2 }); p.struck('skin', 62, .5, { d: .3 }); p.drop(39, .8, .16, { dirt: 2, from: 1, dl: .17 }); }, 1.1, { takes: 2, wild: .01 }); }, limits: { lim: [.2, 2], loud: 1, prio: 5 } },
   horror_breath: { sound({ take, streak }) { const out = streak(4) % 2; take('h breath' + out, .6, p => { p.noise('bandpass', out ? 1500 : 900, out ? 700 : 1900, .5, 1, { a: .16, q: 1.6 }); p.say(out ? 'ea' : 'ie', out ? [190, 130] : [170, 210], .4, .12, { breath: 1 }); }, .5, { takes: 3, wild: .08 }); }, limits: { lim: [.4, 1], loud: .6, prio: 3 } },
@@ -32,7 +36,13 @@ export default {
   horror_drop: { sound({ take }) { take('h drop', .2, p => { p.noise('lowpass', 1700, 500, .08, 1, { q: 4 }); p.struck('flesh', 260, .8); }, .9); }, limits: mine },
   horror_free: { sound({ take }) { take('h free', 1.5, p => { p.tone('sine', 220, 660, 1.1, .5, { vib: [5, 14], a: .2, stay: .4 }); p.tone('sine', 331, 990, 1.1, .3, { vib: [5, 20], a: .3, stay: .4 }); p.noise('bandpass', 900, 2600, 1, .3, { a: .4, q: 4 }); p.room('hall', .5); }, .9); }, limits: mine },
   horror_dark: { sound({ take }) { take('h dark', .8, p => { p.struck('tin', 180, 1, { d: 1.2 }); p.tone('sawtooth', 120, 30, .6, .6, { flut: [31, 1], lp: 900 }); p.struck('glass', 2400, .4, { dl: .05, d: .3 }); }, 1); }, limits: { ...far, loud: 1 } },
-  horror_thunder: { sound({ take, dip }) { take('h thunder', 3.6, p => { p.blast(1500, 3.2, 1, { dirt: 5 }); p.drop(31, .9, 2.4, { dirt: 6, curve: 1.3, from: 1 }); p.blast(600, 2.4, .8, { dl: .6, dirt: 3 }); p.room('hall', .4); }, 1, { takes: 2, wild: .1 }); dip(.4, 1.5); }, limits: { lim: [2, 1], loud: .8, prio: 2 } },
+  // a tearing crack, the clap, and claps further and further off that roll it away
+  horror_thunder: { sound({ take, dip }) { take('h thunder', 6, p => {
+    for (let i = 0; i < 8; i++) p.noise('highpass', p.rr(900, 2800), 600, p.rr(.02, .05), p.rr(.3, .9), { dl: i * p.rr(.014, .028), a: .0005 });
+    p.crack(1.2, 1400, { dl: .2 }); p.blast(4800, .4, 1, { dl: .2, dirt: 4 }); p.drop(34, 1.1, 1.2, { dl: .2, dirt: 5, from: 1.5 });
+    for (let i = 0, t = .55; i < 10; i++, t += p.rr(.22, .5)) { p.blast(1100 - i * 85, p.rr(.5, 1.1), .75 * .84 ** i, { dl: t, dirt: 2.5 }); p.drop(p.rr(28, 46), .5 * .85 ** i, .8, { dl: t, dirt: 2, from: .4 }); }
+    p.noise('lowpass', 240, 70, 5.4, .8, { dl: .4, a: .3, stay: .2, flut: [7, .8] }); p.room('hall', .5);
+  }, 1, { takes: 2, wild: .1 }); dip(.4, 1.5); }, limits: { lim: [2, 1], loud: .8, prio: 2 } },
   horror_owl: { sound({ take }) { take('h owl', 1.5, p => { p.say('uu', [370, 350], .2, 1, { breath: .3 }); p.say('uuu', [380, 400, 330], .6, 1, { dl: .42, breath: .3 }); p.room('hall', .5); }, 1, { takes: 2, wild: .06 }); }, limits: far },
   horror_branch: { sound({ take }) { take('h branch', .45, p => { p.struck('wood', 520, 1.3, { hard: 2, d: .5 }); p.noise('bandpass', 2600, 1200, .05, 1, { grain: 2600 }); p.drops('wood', 800, 4, .5, { dl: .07, gap: .05 }); }, 1.2, { takes: 3, wild: .1 }); }, limits: far },
   horror_bats: { sound({ take }) { take('h bats', 1.2, p => { for (let i = 0; i < 16; i++) p.noise('bandpass', p.rr(900, 1700), 600, .04, p.rr(.3, .8), { dl: i * .06 + p.rr(0, .03), q: 2 }); for (let i = 0; i < 7; i++) p.tone('sine', p.rr(4200, 5600), p.rr(3000, 3600), .05, .4, { dl: p.rr(0, .9) }); }, .9, { takes: 2, wild: .08 }); }, limits: far },

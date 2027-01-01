@@ -1,6 +1,8 @@
 // Prop hide: half of the people are things of the map, the others hunt them. Time to hide first, with the hunters' eyes
 // shut, then the hunt. Things of the same kinds stand all over (from the seed, the same on every page), and a hunter
-// who shoots one pays with health. Sides swap every round.
+// who shoots one gets it in the face. A found hider joins the hunters, so nobody sits and watches. Hiders can make noise
+// for bananas, hunters can shout Boo so that things jump, and the last hider runs faster and blows the hunters away.
+// Sides swap every round.
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.js';
 import { KINDS } from '../world/props.js';
@@ -8,7 +10,13 @@ import { Many, material } from '../world/props.look.js';
 import { Vinyl } from '../world/soft.js';
 import { mats } from '../world/build.js';
 
-const ROUNDS = 4, HIDE = 15, HUNT = 75, PAUSE = 5, CHANGES = 3, WHISTLE = 13, SEATS = 8, HARM = 7;
+const ROUNDS = 4, HIDE = 12, HUNT = 75, PAUSE = 5, CHANGES = 3, SEATS = 8, HARM = 7;
+const WHISTLE = 13, RUSH = 20, RUSH_WHISTLE = 6;
+// seconds before a taunt, a blast and a boo are ready again, and how far the last two reach
+const TAUNT_EVERY = 6, BLAST_EVERY = 7, BOO_EVERY = 16, BLAST_R = 9, BOO_R = 10;
+// how long a hunter who blew up stays away, and what a find gives back
+const DAZE = 5, HEAL = 35, LAST_PACE = 1.45, NEAR = 14;
+const NOISES = ['chicken', 'duck', 'cuckoo', 'honk', 'pistol', 'boing', 'yell'];
 const ALWAYS = ['crate', 'barrel', 'cone', 'trash'], FROM_MAP = ['gas', 'hydrant', 'vend', 'pump', 'bell', 'ball', 'tire'];
 const NAMES = { crate: 'Crate', barrel: 'Barrel', cone: 'Cone', trash: 'Bin', gas: 'Gas bottle', hydrant: 'Hydrant', vend: 'Machine', pump: 'Pump', bell: 'Bell', ball: 'Ball', tire: 'Tyres' };
 const SIZE = k => (k == 'crate' ? { w: 1.2, h: 1.25 } : KINDS[k]);
@@ -18,10 +26,16 @@ const fromHost = from => from === G.me || G.net?.hostId == null || from === G.ne
 let X = null, S = null, world = null, hooked = false, E = null, blind = null, snapT = 0, wobbles = 0;
 const EYE = V(), AIM = V(), used = new Set();
 const A = V(), B = V(), C = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), UP = V(0, 1, 0), FWD = V(0, 0, 1), ONE = V(1, 1, 1);
-const fresh = () => ({ round: 0, phase: 'wait', until: 0, hide: [], out: new Set(), forms: new Map(), wins: new Map(), hiderWon: false, anchor: new Map(), heard: new Map(), beat: new Map(), hurt: new Map(), shown: new Map() });
+// hide: who started the round as a thing, out: which of them are found. cool, back, hop: times by player
+const fresh = () => ({
+  round: 0, phase: 'wait', until: 0, hide: [], out: new Set(), forms: new Map(), wins: new Map(), last: null, rushed: false,
+  anchor: new Map(), heard: new Map(), beat: new Map(), hurt: new Map(), shown: new Map(), cool: new Map(), back: new Map(), hop: new Map(), oops: new Map(),
+});
 
-const hider = p => !!S && S.hide.includes(p.id);
+const hider = p => !!S && S.hide.includes(p.id) && !S.out.has(p.id);
 const hunting = () => S?.phase == 'hunt';
+const spin = p => p.map(x => +x.toFixed(2));
+const ready = id => G.time >= (S.cool.get(id) ?? 0);
 
 // ---------- the things ----------
 function crates(n, mat) {
@@ -53,7 +67,7 @@ function build() {
     const s = starts[c * starts.length | 0], near = i % 2 == 0 && s;
     const x = clamp(near ? s.x + (d - .5) * 14 : (d * 2 - 1) * b.x, 2 - b.x, b.x - 2), z = clamp(near ? s.z + (e - .5) * 14 : (e * 2 - 1) * b.z, 2 - b.z, b.z - 2);
     if (list.some(q => Math.hypot(q.x - x, q.z - z) < 1.7)) continue;
-    list.push({ k: kinds[a * kinds.length | 0], x, z, y: 0, y0: near ? s.y + 1.5 : c < .7 ? 3 : 14, yaw: g * 6.28, wob: 0, mesh: null, at: 0 });
+    list.push({ k: kinds[a * kinds.length | 0], x, z, y: 0, y0: near ? s.y + 1.5 : c < .7 ? 3 : 14, yaw: g * 6.28, wob: 0, hop: 0, mesh: null, at: 0 });
   }
   const mat = material(), sets = new Map();
   for (const k of kinds) {
@@ -75,14 +89,16 @@ function pose(x, y, z, yaw, tilt = 0) {
   if (tilt) Q.multiply(R.setFromAxisAngle(FWD, tilt));
   return M.compose(A.set(x, y, z), Q, ONE);
 }
+const leap = k => Math.sin(clamp(k, 0, 1) * Math.PI) * .9;
 function settle(dt) {
   const all = (snapT -= dt) < 0;
   if (all) snapT = .6;
   for (const q of world.list) {
-    if (!all && !q.wob) continue;
+    if (!all && !q.wob && !q.hop) continue;
     if (all) q.y = G.world.ground(q.x, q.z, q.y0);
     q.wob = Math.max(0, q.wob - dt * 2.5);
-    q.mesh.set(q.at, pose(q.x, q.y, q.z, q.yaw, Math.sin(q.wob * 18) * q.wob * .25));
+    q.hop = Math.max(0, q.hop - dt * 1.7);
+    q.mesh.set(q.at, pose(q.x, q.y + leap(q.hop), q.z, q.yaw, Math.sin(q.wob * 18) * q.wob * .25));
   }
 }
 // every thing that is only a thing: ours and those of the map that still stand
@@ -119,7 +135,7 @@ function looks(dt) {
   let mine = false;
   used.clear();
   for (const p of G.players.values()) {
-    const i = S.hide.indexOf(p.id), form = S.forms.get(p.id), on = i >= 0 && i < SEATS && !!form && p.alive && S.phase != 'wait';
+    const i = S.hide.indexOf(p.id), form = S.forms.get(p.id), on = hider(p) && i < SEATS && !!form && p.alive && (S.phase == 'hide' || S.phase == 'hunt');
     if (!on) { if (p.disguised) disguise(p, false); S.shown.delete(p.id); continue; }
     disguise(p, true);
     const set = world.sets.get(form.k);
@@ -128,7 +144,8 @@ function looks(dt) {
     let v = S.shown.get(p.id);
     if (!v) S.shown.set(p.id, v = p.p.clone());
     if (G.mine(p) || v.distanceToSquared(p.p) > 30) v.copy(p.p); else v.lerp(p.p, 1 - Math.exp(-dt * 20));
-    const pace = Math.min(1, Math.hypot(p.v.x, p.v.z) / 8), hop = p.ground ? Math.abs(Math.sin(G.time * 11)) * pace * .14 : 0;
+    const pace = Math.min(1, Math.hypot(p.v.x, p.v.z) / 8), jump = 1 - (G.time - (S.hop.get(p.id) ?? -9)) * 1.7;
+    const hop = (p.ground ? Math.abs(Math.sin(G.time * 11)) * pace * .14 : 0) + (jump > 0 ? leap(jump) : 0);
     set.mesh.set(set.base + i, pose(v.x, v.y + hop, v.z, (form.lock ?? p.yaw) + Math.PI, Math.sin(G.time * 11) * pace * .08));
     used.add(form.k + i);
     if (p.id === G.me) mine = true;
@@ -142,7 +159,15 @@ function pull(cam) {
   if (!X || !me?.disguised || !me.alive) return;
   B.set(0, 0, 1).applyQuaternion(cam.quaternion);
   C.set(me.p.x, me.p.y + 2.2, me.p.z);
-  const hit = G.world.ray(C, B, 6.4), far = hit ? Math.max(.4, hit.t - .4) : 6;
+  const room = () => { const hit = G.world.ray(C, B, 6.4); return hit ? Math.max(.4, hit.t - .4) : 6; };
+  let far = room();
+  // the back against a wall: look down from above instead of from inside the thing
+  if (far < 2.5) {
+    const flat = Math.hypot(B.x, B.z) || 1, near = far, x = B.x / flat, z = B.z / flat;
+    C.y -= 1;
+    for (const up of [1.2, 2.5, 6]) { B.set(x, up, z).normalize(); far = room(); if (far >= 2.5) break; }
+    if (far > near) { cam.position.copy(C).addScaledVector(B, far); cam.lookAt(C); return; }
+  }
   cam.position.copy(C).addScaledVector(B, far);
   cam.position.y = Math.max(.5, cam.position.y);
 }
@@ -158,21 +183,121 @@ function hook() {
 }
 
 // ---------- shooting the wrong thing ----------
+// the hunter's own page takes the health, the host tells everybody about the bang
 function pay(p, q, n) {
   if (G.time - (S.hurt.get(p.id) ?? -9) < .4) return;
   S.hurt.set(p.id, G.time);
-  if (!q.real) q.wob = 1;
-  if (p.id === G.me) {
-    G.fx?.pop?.('Only a ' + NAMES[q.k].toLowerCase(), V(q.x, q.y + SIZE(q.k).h + .6, q.z), 22, '#ff8a1e');
-    X.sound('tap');
-  }
+  X.ask('poops', { a: p.id, k: q.k, p: spin([q.x, q.y, q.z]) });
   p.safe = 0;
   G.rules.hit(p, n, { by: p.id, w: 'spike' });
 }
+// the wrong guess goes off in their face and throws them on their back
+function backfire(p, k, at) {
+  const thing = world.list.find(q => q.k == k && Math.hypot(q.x - at[0], q.z - at[2]) < .5);
+  if (thing) thing.wob = 1;
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), face = V(p.p.x + fx * 1.6, p.p.y + 2.3 * p.scale, p.p.z + fz * 1.6);
+  G.fx?.explode?.(face, 1.6, { quiet: true });
+  G.fx?.confetti?.(face, 24);
+  G.fx?.pop?.('Only a ' + NAMES[k].toLowerCase(), V(at[0], at[1] + SIZE(k).h + .8, at[2]), p.id == G.me ? 30 : 22, '#ff8a1e', p.id == G.me);
+  X.sound('boing', p);
+  X.sound('boom', p);
+  shove(p, V(-fx, 0, -fz), 9);
+}
+// throws somebody I run that way
+function shove(p, dir, power) {
+  if (!G.mine(p) || !p.alive) return;
+  const v = V(dir.x, 0, dir.z).setLength(power).setY(power * .75);
+  if (p.id == G.me) G.player?.knock?.(v);
+  else { p.v.copy(v); p.ground = false; }
+}
+
+// ---------- noise, boo and the last one ----------
+// a loud silly noise from where they stand: bananas, and more of them under a hunter's nose
+function noise(p, n) {
+  const at = V(p.p.x, p.p.y + 1.6, p.p.z);
+  S.heard.set(p.id, { t: G.time, p: p.p.clone() });
+  S.cool.set(p.id, G.time + TAUNT_EVERY);
+  G.audio?.play?.(NOISES[n % NOISES.length], p.id == G.me ? { own: 1 } : { p: at, vol: 1.5 });
+  for (const r of [2, 4, 6]) G.fx?.ring?.(at, r, .25 + r * .07, '#ffcb1f', 0);
+  G.fx?.confetti?.(at, 12);
+  G.fx?.pop?.('Yoo hoo', V(at.x, at.y + 1.4, at.z), 30, '#ffcb1f', true);
+}
+function blast(p) {
+  const at = V(p.p.x, p.p.y + 1, p.p.z);
+  S.cool.set(p.id, G.time + BLAST_EVERY);
+  S.heard.set(p.id, { t: G.time, p: p.p.clone() });
+  G.fx?.explode?.(at, 5.5);
+  G.fx?.ring?.(at, BLAST_R, .45, '#ee2f78', 0);
+  G.fx?.confetti?.(at, 60);
+  G.fx?.shake?.(clamp(1 - G.cam.position.distanceTo(at) / 30, 0, .8));
+  G.audio?.play?.('bigboom', { p: at });
+  for (const q of G.players.values()) if (!hider(q) && q.p.distanceTo(p.p) < BLAST_R) shove(q, V().subVectors(q.p, p.p), 20);
+}
+// everything near jumps with fright: hiders for sure, and some plain things so it proves nothing
+function boo(p, seed) {
+  const at = V(p.p.x, p.p.y + .2, p.p.z), f = X.rng(seed), spots = [];
+  S.cool.set(p.id, G.time + BOO_EVERY);
+  for (const r of [BOO_R * .5, BOO_R]) G.fx?.ring?.(at, r, .5, '#4be1ff');
+  G.fx?.pop?.('Boo', V(at.x, at.y + 3.4, at.z), 40, '#4be1ff', true);
+  X.sound('yell', p);
+  const jump = (v, who, thing) => {
+    spots.push({ at: v.clone(), who, thing });
+    G.fx?.pop?.('Eek', V(v.x, v.y + 2, v.z), 22, '#fff');
+    X.sound('boing', v);
+  };
+  for (const q of G.players.values()) if (q.alive && hider(q) && q.p.distanceTo(p.p) < BOO_R) { S.hop.set(q.id, G.time); jump(q.p, q, null); }
+  let fakes = 3;
+  for (const q of world.list) {
+    if (Math.hypot(q.x - p.p.x, q.z - p.p.z) >= BOO_R || f() > .35 || fakes <= 0) continue;
+    fakes--;
+    q.hop = 1;
+    jump(V(q.x, q.y, q.z), null, q);
+  }
+  // a hunting bot goes for something it saw jump, true or not
+  if (!X.host || !p.bot) return;
+  const seen = spots.filter(e => ahead(p, e.at) > WIDE && sight(p, e.at));
+  if (seen.length) mind(p).check = seen[Math.random() * seen.length | 0];
+}
+function lastOne(p) {
+  S.last = p.id;
+  S.cool.delete(p.id);
+  if (G.mine(p)) p.hp = p.maxHp;
+  const at = V(p.p.x, p.p.y + 1, p.p.z);
+  G.fx?.confetti?.(at, 60);
+  X.say(p.id == G.me ? 'Last one standing' : 'One hider left', p.id == G.me ? 'Run and blast' : 'Get ' + p.name);
+  X.sound('chaos');
+}
+// confetti, a bang and the name: being found is everybody's business
+function found(p, by) {
+  const at = V(p.p.x, p.p.y + 1, p.p.z);
+  G.fx?.explode?.(at, 3, { quiet: true });
+  G.fx?.confetti?.(at, 70);
+  G.fx?.pop?.('Found', V(at.x, at.y + 2, at.z), 44, '#ff8a1e', true);
+  X.sound('pop', p.p);
+  X.sound('siren');
+  const left = S.hide.filter(id => !S.out.has(id) && G.players.has(id)).length;
+  const title = p.id == G.me ? 'Found you' : by?.id == G.me ? 'You found ' + p.name : p.name + ' is found';
+  X.say(title, p.id == G.me ? 'Now you hunt' : left ? left + ' left' : '');
+  if (!by) return;
+  if (by.id == G.me) G.fx?.shake?.(.5);
+  if (G.mine(by) && by.alive) by.hp = Math.min(by.maxHp, by.hp + HEAL);
+}
+// the end of a round: whoever is still a thing pops out of it
+function reveal(won) {
+  for (const id of S.hide) {
+    const p = G.players.get(id);
+    if (!p?.alive || S.out.has(id)) continue;
+    const at = V(p.p.x, p.p.y + 1, p.p.z);
+    G.fx?.explode?.(at, 2.5, { quiet: true });
+    G.fx?.confetti?.(at, won ? 90 : 30);
+    X.sound('pop', p.p);
+  }
+}
+
 // a hider in the way takes the shot instead of the thing behind
 const shields = (o, d, t) => S.hide.some(id => {
   const p = G.players.get(id);
-  if (!p?.alive) return false;
+  if (!p?.alive || !hider(p)) return false;
   B.copy(p.p).y += 1.1 * p.scale;
   B.sub(o);
   const u = B.dot(d);
@@ -195,7 +320,7 @@ function onBoom(d) {
   const p = G.players.get(d.by);
   if (!guilty(p) || !Array.isArray(d.p) || !(d.r > 0) || d.w == 'suck') return;
   const at = V().fromArray(d.p), r = Math.min(d.r, 10);
-  if (S.hide.some(id => { const q = G.players.get(id); return q?.alive && at.distanceTo(q.p) < r + .5; })) return;
+  if (X.people().some(q => hider(q) && q.alive && at.distanceTo(q.p) < r + .5)) return;
   for (const q of things()) if (Math.hypot(q.x - at.x, q.y + .6 - at.y, q.z - at.z) < r * .7) return pay(p, q, HARM * 2);
 }
 
@@ -211,17 +336,17 @@ function phase(k, secs, n = 0) {
 }
 function run() {
   if (!S.round || S.phase == 'end' && G.time >= S.until && S.round < ROUNDS) {
-    if (G.time > .6) X.send('pround', { i: S.round + 1, n: Math.round((G.time + HIDE) * 10), l: sides(S.round + 1) });
+    if (G.time > .6 && X.people().length > 1) X.send('pround', { i: S.round + 1, n: Math.round((G.time + HIDE) * 10), l: sides(S.round + 1) });
     return;
   }
   if (S.phase == 'hide') { if (G.time >= S.until) phase('hunt', HUNT); return; }
   if (S.phase != 'hunt') return;
-  const all = X.people(), hidden = all.filter(p => hider(p) && !S.out.has(p.id)), hunters = all.filter(p => !hider(p));
-  const dead = hunters.length && hunters.every(p => S.out.has(p.id));
+  const all = X.people(), hidden = all.filter(hider), hunters = all.filter(p => !S.hide.includes(p.id));
+  if (hidden.length == 1 && !S.last && (S.hide.length > 1 || S.until - G.time < RUSH + 5)) X.send('plast', { a: hidden[0].id });
   let won = null;
-  if (!hidden.length) won = 0; else if (G.time >= S.until || dead) won = 1;
+  if (!hidden.length) won = 0; else if (G.time >= S.until) won = 1;
   if (won === null) return;
-  if (won) for (const p of hidden) X.add(p.id, 25, [+p.p.x.toFixed(2), +p.p.y.toFixed(2), +p.p.z.toFixed(2)]);
+  if (won) for (const p of hidden) X.add(p.id, 25, spin([p.p.x, p.p.y, p.p.z]));
   else for (const p of hunters) X.add(p.id, 15);
   phase('end', PAUSE, won);
 }
@@ -243,37 +368,71 @@ function wanted(p) {
   if (!form) return null;
   AIM.set(0, 0, -1).applyQuaternion(G.cam.quaternion);
   const found = along(EYE.copy(G.cam.position), AIM, 16, .25, q => q.k != form.k && world.sets.has(q.k) && Math.hypot(q.x - p.p.x, q.z - p.p.z) < 9);
-  return found?.q.k || null;
+  return found?.q || null;
 }
 const lockNow = p => {
   const f = S.forms.get(p.id);
   if (f) X.ask('pfix', { a: p.id, i: f.lock == null ? 1 : 0, n: Math.round((p.yaw % 6.2832 + 6.2832) % 6.2832 * 100) });
 };
 function become(p) {
-  const k = wanted(p);
-  if (k && S.forms.get(p.id).left > 0) X.ask('pbe', { a: p.id, k });
+  const q = wanted(p);
+  if (q && S.forms.get(p.id).left > 0) X.ask('pbe', { a: p.id, k: q.k });
 }
+// every hider gives a little sound away now and then, more often towards the end
 function whistles() {
-  const start = S.until - HUNT;
+  const start = S.until - HUNT, gap = S.until - G.time < RUSH ? RUSH_WHISTLE : WHISTLE;
   S.hide.forEach((id, i) => {
-    const p = G.players.get(id), n = Math.floor((G.time - start - 4 - i * 1.7) / WHISTLE);
-    if (n < 0 || S.beat.get(id) === n) return;
-    S.beat.set(id, n);
-    if (!p?.alive) return;
-    S.heard.set(id, G.time);
+    const p = G.players.get(id);
+    if (!p?.alive || S.out.has(id)) return;
+    const at = S.beat.get(id) ?? start + 5 + i * 1.7;
+    if (G.time < at) { S.beat.set(id, Math.min(at, G.time + gap)); return; }
+    S.beat.set(id, G.time + gap);
+    S.heard.set(id, { t: G.time, p: p.p.clone() });
     X.sound('whistle', p.p);
+    G.fx?.ring?.(V(p.p.x, p.p.y + 1.4, p.p.z), 1.6, .4, '#fff', 0);
   });
+}
+function rush() {
+  const left = Math.ceil(S.until - G.time);
+  if (left > RUSH) return;
+  if (!S.rushed) { S.rushed = true; X.say('Hurry', ''); X.sound('siren'); }
+  if (left <= 5 && left > 0 && left !== S.tick) { S.tick = left; X.sound('countdown'); }
+}
+// a ring under the thing E would turn me into
+let aimT = 0;
+function point(me, dt) {
+  if ((aimT -= dt) > 0) return;
+  aimT = .25;
+  const form = S.forms.get(me.id), q = form?.left > 0 && wanted(me);
+  if (q) G.fx?.ring?.(B.set(q.x, q.y + .12, q.z), 1.4, .3, '#ffcb1f');
+}
+// what my keys do right now
+function act(me, k) {
+  if (!me?.alive || !S || !world || !G.canPlay()) return;
+  const mine = hider(me);
+  if (mine && (S.phase == 'hide' || S.phase == 'hunt')) {
+    if (k == 'lock') lockNow(me);
+    if (k == 'copy') become(me);
+    if (k == 'taunt' && hunting() && ready(me.id)) X.ask('ptaunt', { a: me.id });
+  } else if (!mine && hunting() && k == 'boo' && ready(me.id)) X.ask('phoot', { a: me.id });
 }
 function update(dt) {
   if (!S || !world) return;
   settle(dt);
   looks(dt);
   const me = G.self(), I = G.input;
-  if (hunting()) whistles();
-  if (me?.alive && hider(me) && S.phase != 'end' && S.phase != 'wait' && G.canPlay() && I) {
-    if (I.reloadHit) lockNow(me);
-    if (I.useHit) become(me);
+  if (hunting()) { whistles(); rush(); }
+  if (me && I) {
+    if (hider(me)) {
+      if (I.reloadHit) act(me, 'lock');
+      if (I.useHit) act(me, 'copy');
+      if (I.emoteHit) act(me, 'taunt');
+      if (me.alive && (S.phase == 'hide' || S.phase == 'hunt')) point(me, dt);
+    } else if (I.useHit) act(me, 'boo');
   }
+  // the last one never runs out of jetpack
+  const last = S.last && G.players.get(S.last);
+  if (last && hunting() && G.mine(last)) last.fuel = 1;
   if (X.host) run();
 }
 function cover(on, secs) {
@@ -288,56 +447,85 @@ function cover(on, secs) {
     if (on) { const n = String(secs), b = blind.querySelector('b'); if (b.textContent != n) { b.textContent = n; X.sound('countdown'); } }
   }
 }
+const BUTTONS = [['lock', 'ink', 'press'], ['copy', 'yel', 'equip'], ['taunt', 'white', 'start'], ['boo', 'yel', 'start']];
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-props';
-  box.innerHTML = '<div class="m3-pill"><span class="m3-role"></span><b></b><i></i></div><div class="m3-btns"><button type="button" class="btn ink m3-lock" data-snd="press"><span></span><kbd>R</kbd></button><button type="button" class="btn yel m3-copy" data-snd="equip"><span></span><kbd>E</kbd></button></div><small></small>';
+  box.innerHTML = '<div class="m3-pill"><span class="m3-role"></span><b></b><i></i></div><div class="m3-btns">'
+    + BUTTONS.map(([k, c, snd]) => `<button type="button" class="btn ${c} m3-${k}" data-snd="${snd}" hidden><span></span><kbd></kbd></button>`).join('') + '</div><small></small>';
   root.append(box);
   const q = s => box.querySelector(s);
-  E = { box, lockK: q('.m3-lock kbd'), copyK: q('.m3-copy kbd'), role: q('.m3-role'), time: q('b'), left: q('i'), btns: q('.m3-btns'), lock: q('.m3-lock span'), copy: q('.m3-copy'), text: q('.m3-copy span'), soon: q('small') };
-  q('.m3-lock').onclick = () => { const me = G.self(); if (me?.alive && S && hider(me)) lockNow(me); };
-  E.copy.onclick = () => { const me = G.self(); if (me?.alive && S && world && hider(me)) become(me); };
+  E = { box, role: q('.m3-role'), time: q('b'), left: q('i'), soon: q('small'), btn: {} };
+  for (const [k] of BUTTONS) {
+    const b = q('.m3-' + k);
+    E.btn[k] = { e: b, text: b.querySelector('span'), key: b.querySelector('kbd') };
+    b.onclick = () => act(G.self(), k);
+  }
 }
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const show = (e, v) => { if (e.hidden == v) e.hidden = !v; };
+// one button: what it says, which key, and whether it can be pressed now
+function button(k, on, text, key, can = true) {
+  const b = E.btn[k];
+  show(b.e, on);
+  if (!on) return;
+  set(b.text, text);
+  set(b.key, G.input?.keyOf?.(key) || '');
+  b.e.classList.toggle('m3-off', !can);
+}
+const wait = id => Math.max(0, Math.ceil((S.cool.get(id) ?? 0) - G.time));
 function draw() {
   if (!E || !S || !world) return;
   const me = G.self(), mine = !!me && hider(me), t = Math.max(0, Math.ceil(S.until - G.time)), form = me && S.forms.get(me.id);
+  const playing = !!me?.alive && G.phase == 'play' && (S.phase == 'hide' || S.phase == 'hunt'), thing = playing && mine && !!form;
+  const hunter = playing && !mine && hunting();
   cover(!!me && !mine && S.phase == 'hide' && G.phase == 'play', t);
-  set(E.role, mine ? 'Hide' : 'Hunt');
-  set(E.time, S.phase == 'wait' ? '' : String(t));
+  // a thing holds no gun, so the weapon boxes go (variants3.css)
+  E.box.classList.toggle('m3-hiding', thing);
+  const back = me && !me.alive ? Math.max(0, Math.ceil((S.back.get(me.id) ?? 0) - G.time)) : 0;
+  set(E.role, S.phase == 'wait' ? 'Get ready' : back ? 'Dazed' : mine ? 'Hide' : 'Hunt');
+  set(E.time, S.phase == 'wait' ? '' : String(back || t));
   set(E.left, S.round ? S.hide.filter(id => !S.out.has(id) && G.players.has(id)).length + ' hidden' : '');
-  const playing = mine && !!me.alive && (S.phase == 'hide' || S.phase == 'hunt');
-  show(E.btns, playing);
-  show(E.soon, playing && S.phase == 'hunt');
-  if (!playing || !form) return;
-  const k = form.left > 0 ? wanted(me) : null, i = S.hide.indexOf(me.id), since = G.time - (S.until - HUNT) - 4 - i * 1.7;
-  set(E.lock, form.lock == null ? 'Lock' : 'Turn');
-  set(E.lockK, G.input?.keyOf?.('reload') || 'R');
-  set(E.copyK, G.input?.keyOf?.('use') || 'E');
-  set(E.text, (k ? NAMES[k] : 'Copy') + ' ' + form.left);
-  E.copy.classList.toggle('m3-off', !k);
-  set(E.soon, S.phase == 'hunt' ? 'Whistle in ' + Math.ceil(since < 0 ? -since : WHISTLE - since % WHISTLE) : '');
+  const last = thing && S.last === me.id, cd = me ? wait(me.id) : 0, what = thing && form.left > 0 ? wanted(me) : null;
+  button('lock', thing, form?.lock == null ? 'Lock' : 'Turn', 'reload');
+  button('copy', thing, (what ? NAMES[what.k] : 'Copy') + ' ' + form?.left, 'use', !!what);
+  button('taunt', thing && hunting(), (last ? 'Blast' : 'Taunt') + (cd ? ' ' + cd : ''), 'emote', !cd);
+  button('boo', hunter, 'Boo' + (cd ? ' ' + cd : ''), 'use', !cd);
+  let note = '';
+  if (thing && hunting()) note = last ? 'You are the last one' : 'Taunt for bananas';
+  else if (thing) note = 'Copy a thing, then lock';
+  else if (hunter) note = 'Wrong guesses blow up';
+  set(E.soon, note);
 }
 
 // ---------- bots ----------
 const minds = new Map();
 function mind(b) {
   let o = minds.get(b.id);
-  if (!o) minds.set(b.id, o = { go: V(), at: null, fire: false, run: true, round: 0, spot: null, next: 0, saw: null, sawT: -9, still: 0, swapped: false, sus: new Map(), check: null });
-  if (o.round != S.round) Object.assign(o, { round: S.round, spot: null, next: 0, saw: null, sawT: -9, still: 0, sus: new Map(), check: null });
+  if (!o) minds.set(b.id, o = { go: V(), last: V(), at: null, fire: false, run: true, round: -1, swapped: false });
+  if (o.round != S.round) Object.assign(o, { round: S.round, spot: null, next: 0, saw: null, sawT: -9, still: 0, sus: new Map(), check: null, taunt: G.time + HIDE + Math.random() * 15, boo: G.time + HIDE + 5 + Math.random() * 12 });
   return o;
 }
-const clear = (a, b) => {
-  C.set(b.p.x - a.p.x, b.p.y + b.scale - a.p.y - 2.3 * a.scale, b.p.z - a.p.z);
+// from the eyes of a to a point, up = how high above it to look
+function sight(a, at, up = .8) {
+  C.set(at.x - a.p.x, at.y + up - a.p.y - 2.3 * a.scale, at.z - a.p.z);
   const d = C.length() || 1;
   return !G.world.ray(V(a.p.x, a.p.y + 2.3 * a.scale, a.p.z), C.divideScalar(d), d - .8);
-};
+}
+const clear = (a, b) => sight(a, b.p, b.scale);
 function hideBot(b, o) {
   let near = null, far = 9;
   for (const p of X.people()) if (!hider(p) && p.alive) { const d = p.p.distanceTo(b.p); if (d < far) { far = d; near = p; } }
+  if (hunting() && G.time > o.taunt) {
+    const last = S.last === b.id;
+    // the last one keeps its blast for company, the others show off when nobody is close
+    if (ready(b.id) && (last ? far < BLAST_R - 2 : far > 10)) {
+      X.ask('ptaunt', { a: b.id });
+      o.taunt = G.time + (last ? 1 : 10 + Math.random() * 18);
+    } else o.taunt = G.time + 1;
+  }
   // found out: off to another place
-  const chased = hunting() && near && (G.time - (b.hurtT ?? -9) < 3 || far < 4 && G.time > o.still);
+  const chased = hunting() && near && G.time > o.still && (G.time - (b.hurtT ?? -9) < 3 || far < 4);
   if (!o.spot || chased) {
     let best = null, top = -1e9;
     for (let i = 0; i < 8; i++) {
@@ -377,7 +565,7 @@ function watch(b, o) {
     const moves = pace > .8 && d < SIGHT && (d < 3 || ahead(b, p.p) > WIDE) && clear(b, p);
     const now = moves ? was + LOOK * skill(KEEN) * Math.min(1, pace / 5) * (1.1 - d / SIGHT) : Math.max(0, was - LOOK * .2);
     o.sus.set(p.id, now);
-    if (now >= 1) { o.sus.set(p.id, 0); o.saw = p; o.sawT = G.time; return; }
+    if (now >= 1) { o.sus.set(p.id, 0); o.saw = p; o.sawT = G.time; o.last.copy(p.p); return; }
   }
 }
 // something close by to try: a real thing or a hider, all the same to it
@@ -385,45 +573,64 @@ function pick(b) {
   const l = [];
   for (const q of things()) { const d = Math.hypot(q.x - b.p.x, q.z - b.p.z); if (d < 11 && Math.abs(q.y - b.p.y) < 4) l.push(q); }
   for (const p of X.people()) if (hider(p) && p.alive && Math.hypot(p.p.x - b.p.x, p.p.z - b.p.z) < 11 && Math.abs(p.p.y - b.p.y) < 4) l.push(p);
-  return l[Math.random() * l.length | 0] || null;
+  const q = l[Math.random() * l.length | 0];
+  if (!q) return null;
+  // only where it stands now: if it walks off, the bot does not know where to
+  return q.p ? { at: q.p.clone(), who: q, thing: null } : { at: V(q.x, q.y, q.z), who: null, thing: q };
 }
+// a whack at the place it picked. A hider who is still there is caught, a thing is paid for
 function strike(b, o) {
-  const q = o.check, at = q.p || q;
+  const { at, who, thing } = o.check;
   o.check = null;
-  if (q.p) {
-    if (!q.alive || Math.hypot(at.x - b.p.x, at.z - b.p.z) > 4.5) return;
-    o.saw = q; o.sawT = G.time;
-    G.rules.hit(q, 12, { by: b.id, w: 'spike' });
-  } else if (X.host) pay(b, q, HARM);
-  G.fx?.pop && X.sound("tap", b.p);
+  const mid = V(at.x, at.y + .8, at.z);
+  G.fx?.ring?.(mid, 1.4, .2, '#fff', 0);
+  X.sound('tap', mid);
+  if (who) {
+    if (!who.alive || !hider(who) || Math.hypot(who.p.x - at.x, who.p.z - at.z) > 1.5 || !clear(b, who)) return;
+    o.saw = who; o.sawT = G.time; o.last.copy(who.p);
+    G.fx?.pop?.('Bonk', mid, 30, '#ffcb1f', true);
+    G.rules.hit(who, 20, { by: b.id, w: 'spike' });
+  } else if (X.host) pay(b, thing, HARM);
+}
+// the newest noise it could hear from here, and where that came from
+function heard(b) {
+  let call = null, last = G.time - 6;
+  for (const p of X.people()) {
+    const n = S.heard.get(p.id);
+    if (hider(p) && p.alive && n && n.t > last && n.p.distanceTo(b.p) < 35) { last = n.t; call = n.p; }
+  }
+  return call;
 }
 function huntBot(b, o) {
-  if (S.phase != 'hunt') { o.go.copy(b.p); o.at = null; o.fire = false; o.run = false; still(b); return o; }
+  o.at = null; o.fire = false; o.run = true;
+  if (S.phase != 'hunt') { o.go.copy(b.p); o.run = false; still(b); return o; }
+  if (G.time > o.boo && ready(b.id)) {
+    o.boo = G.time + 3 + Math.random() * 6;
+    const call = heard(b);
+    if (call && call.distanceTo(b.p) < BOO_R || Math.random() < .25) X.ask('phoot', { a: b.id });
+  }
   if (G.time > o.still) { o.still = G.time + LOOK; if (!o.saw) watch(b, o); }
-  if (o.saw?.alive && hider(o.saw) && G.time - o.sawT < LOSE) {
-    const p = o.saw;
-    o.at = p; o.fire = clear(b, p); o.run = true; o.check = null;
-    o.go.copy(p.p);
-    // out of sight and standing among other things: lost
-    if (o.fire) o.sawT = G.time;
+  const p = o.saw;
+  if (p?.alive && hider(p) && G.time - o.sawT < LOSE) {
+    o.at = p; o.fire = clear(b, p); o.check = null;
+    // out of sight it only knows where that one was last
+    if (o.fire) { o.sawT = G.time; o.last.copy(p.p); }
+    o.go.copy(o.last);
     return o;
   }
-  if (o.saw) { o.saw = null; o.next = 0; }
-  o.at = null; o.fire = false; o.run = true;
+  if (p) { o.saw = null; o.next = G.time + 3; o.go.copy(o.last); }
   if (o.check) {
-    const at = o.check.p || o.check;
+    const { at } = o.check;
     o.go.copy(at);
     if (Math.hypot(at.x - b.p.x, at.z - b.p.z) < 3.2) strike(b, o);
     else if (G.time > o.next) o.check = null;
     return o;
   }
-  // round the things, and towards where a whistle came from, roughly
+  // round the things, and towards where a noise came from, roughly
   if (G.time > o.next || Math.hypot(o.go.x - b.p.x, o.go.z - b.p.z) < 2.5) {
     o.next = G.time + 7;
     if (b.hp > 35 && Math.random() < skill(GUESS) && (o.check = pick(b))) return o;
-    let call = null, last = G.time - 6;
-    for (const p of X.people()) { const t = S.heard.get(p.id) ?? -99; if (hider(p) && p.alive && t > last && p.p.distanceTo(b.p) < 35) { last = t; call = p; } }
-    const q = call || world.list[Math.random() * world.list.length | 0], c = q.p || q, turn = Math.random() * 6.28, off = call ? 5 + Math.random() * 7 : 2;
+    const call = heard(b), c = call || world.list[Math.random() * world.list.length | 0], turn = Math.random() * 6.28, off = call ? 5 + Math.random() * 7 : 2;
     o.go.set(c.x + Math.sin(turn) * off, c.y, c.z + Math.cos(turn) * off);
   }
   return o;
@@ -442,7 +649,7 @@ const owns = (d, from) => G.players.get(d.a)?.owner === from;
 
 export default {
   plain: false,
-  asks: ['pbe', 'pfix'],
+  asks: ['pbe', 'pfix', 'ptaunt', 'phoot', 'poops'],
   start(x) {
     X = x; S = fresh();
     minds.clear();
@@ -461,29 +668,28 @@ export default {
   update,
   onDie(d) {
     if (!S?.round || S.phase == 'end') return;
-    S.out.add(d.id);
     const p = G.players.get(d.id), by = d.by != null && d.by !== d.id && G.players.get(d.by);
-    if (p && hider(p)) {
-      disguise(p, false);
-      G.fx?.confetti?.(V().copy(p.p).setY(p.p.y + 1), 26);
-      X.sound('pop', p.p);
-      if (by) {
-        if (by.id === G.me) X.say('Found one', p.name);
-        else if (p.id === G.me) X.say('Found you', '');
-        if (X.host) X.add(by.id, 10, d.p);
-      }
-    }
+    if (!p) return;
+    // a hunter is only away for a moment
+    if (!hider(p)) { S.back.set(p.id, G.time + DAZE); return; }
+    disguise(p, false);
+    S.out.add(p.id);
+    found(p, by);
+    if (by && X.host) X.add(by.id, 10, d.p);
   },
   // nothing hurts while they hide, and only hunters hurt, only hiders
   allow(to, by) { return hunting() && hider(to) && !hider(by); },
   weapon(p) {
     if (S && (S.phase == 'hide' || hider(p) && S.phase != 'wait')) return '';
-    return p.w ? null : p.load[0];
+    // handed back here, as handing it to js/variants.js would leave them that one gun only
+    if (!p.w) p.w = p.load[0];
+    return null;
   },
   respawn(p) {
-    if (S && S.phase != 'wait' && S.out.has(p.id)) return false;
+    if (S && S.phase == 'hunt' && G.time < (S.back.get(p.id) ?? 0)) return false;
   },
   delay: 1,
+  pace: p => (S && hunting() && S.last === p.id && hider(p) ? LAST_PACE : 1),
   // the hunters wait where they are
   move(p, v) {
     if (!S || S.phase != 'hide' || hider(p) || !p.alive) return;
@@ -499,7 +705,7 @@ export default {
   draw,
   snapshot() {
     if (!S) return null;
-    return { r: S.round, ph: S.phase, until: S.until, hide: S.hide, out: [...S.out], forms: [...S.forms].map(([id, f]) => [id, f.k, f.left, f.lock]), wins: [...S.wins] };
+    return { r: S.round, ph: S.phase, until: S.until, hide: S.hide, out: [...S.out], last: S.last, forms: [...S.forms].map(([id, f]) => [id, f.k, f.left, f.lock]), wins: [...S.wins] };
   },
   restore(s) {
     if (!S || !world || !s) return;
@@ -509,6 +715,7 @@ export default {
     S.until = num(s.until) ? s.until : G.time;
     S.hide = ids(s.hide).slice(0, SEATS);
     S.out = new Set(ids(s.out));
+    S.last = typeof s.last == 'string' ? s.last : null;
     S.forms = new Map();
     for (const e of Array.isArray(s.forms) ? s.forms : []) {
       if (Array.isArray(e) && typeof e[0] == 'string' && world.sets.has(e[1])) S.forms.set(e[0], { k: e[1], left: clamp(e[2] | 0, 0, CHANGES), lock: num(e[3]) ? e[3] : null });
@@ -519,10 +726,11 @@ export default {
     pround(d, from) {
       if (!S || !world || !fromHost(from) || !(d.i >= 1 && d.i <= ROUNDS) || !Array.isArray(d.l)) return;
       Object.assign(S, { round: d.i, phase: 'hide', until: (d.n || 0) / 10, hide: d.l.slice(0, SEATS) });
-      S.out.clear(); S.anchor.clear(); S.beat.clear(); S.heard.clear(); S.hurt.clear();
+      for (const m of [S.out, S.anchor, S.beat, S.heard, S.hurt, S.cool, S.back, S.hop, S.oops]) m.clear();
+      Object.assign(S, { last: null, rushed: false, tick: 0 });
       deal();
       const me = G.self();
-      if (me) X.say(hider(me) ? 'Hide' : 'Hunt', 'Round ' + d.i);
+      if (me) X.say(hider(me) ? 'Hide' : 'Hunt', 'Round ' + d.i + ' of ' + ROUNDS);
       for (const p of G.players.values()) if (G.mine(p) && !p.dummy) G.rules.respawn(p);
     },
     pphase(d, from) {
@@ -535,17 +743,61 @@ export default {
         X.sound('siren');
         return;
       }
-      S.hiderWon = d.v?.[0] === 1;
-      for (const p of X.people()) if (hider(p) == S.hiderWon && !(S.hiderWon && S.out.has(p.id))) S.wins.set(p.id, (S.wins.get(p.id) || 0) + 1);
-      X.say(S.hiderWon ? 'Hiders win' : 'Hunters win', '');
-      X.sound(me && hider(me) == S.hiderWon ? 'win' : 'crown');
+      const won = d.v?.[0] === 1;
+      // the ones who were found do not win with anybody
+      for (const p of X.people()) if (won ? hider(p) : !S.hide.includes(p.id)) S.wins.set(p.id, (S.wins.get(p.id) || 0) + 1);
+      reveal(won);
+      X.say(won ? 'Hiders win' : 'Hunters win', '');
+      X.sound(me && S.hide.includes(me.id) == won ? 'win' : 'crown');
     },
     // a hider asks
     pbe(d, from) {
       if (!X.host || !S || !world || !owns(d, from) || !world.sets.has(d.k)) return;
       const p = G.players.get(d.a), f = S.forms.get(d.a);
-      if (!p.alive || !f || f.left <= 0 || f.k == d.k || S.phase != 'hide' && S.phase != 'hunt') return;
+      if (!p.alive || !hider(p) || !f || f.left <= 0 || f.k == d.k || S.phase != 'hide' && S.phase != 'hunt') return;
       for (const q of things()) if (q.k == d.k && Math.hypot(q.x - p.p.x, q.z - p.p.z) < 11) return X.send('pform', { a: p.id, k: d.k, n: f.left - 1 });
+    },
+    // a taunt, or for the last one the blast
+    ptaunt(d, from) {
+      if (!X.host || !S || !hunting() || !owns(d, from) || !ready(d.a)) return;
+      const p = G.players.get(d.a);
+      if (!p.alive || !hider(p)) return;
+      if (S.last === p.id) return X.send('pblast', { a: p.id });
+      const near = X.people().some(q => q.alive && !hider(q) && q.p.distanceTo(p.p) < NEAR);
+      X.add(p.id, near ? 5 : 2, spin([p.p.x, p.p.y, p.p.z]));
+      X.send('pnoise', { a: p.id, i: Math.random() * 1e6 | 0 });
+    },
+    phoot(d, from) {
+      if (!X.host || !S || !hunting() || !owns(d, from) || !ready(d.a)) return;
+      const p = G.players.get(d.a);
+      if (p.alive && !hider(p)) X.send('pboo', { a: p.id, i: Math.random() * 1e6 | 0 });
+    },
+    // a hunter says what they just shot that was only a thing
+    poops(d, from) {
+      if (!X.host || !S || !hunting() || !owns(d, from) || !Object.hasOwn(NAMES, d.k) || !Array.isArray(d.p)) return;
+      if (G.time - (S.oops.get(d.a) ?? -9) < .8) return;
+      S.oops.set(d.a, G.time);
+      X.send('poof', { a: d.a, k: d.k, p: d.p });
+    },
+    poof(d, from) {
+      const p = G.players.get(d.a);
+      if (S && world && p && fromHost(from) && Object.hasOwn(NAMES, d.k) && Array.isArray(d.p)) backfire(p, d.k, d.p);
+    },
+    pnoise(d, from) {
+      const p = G.players.get(d.a);
+      if (S && p && fromHost(from)) noise(p, d.i | 0);
+    },
+    pboo(d, from) {
+      const p = G.players.get(d.a);
+      if (S && world && p && fromHost(from)) boo(p, d.i | 0);
+    },
+    plast(d, from) {
+      const p = G.players.get(d.a);
+      if (S && p && fromHost(from) && S.last !== p.id) lastOne(p);
+    },
+    pblast(d, from) {
+      const p = G.players.get(d.a);
+      if (S && p && fromHost(from)) blast(p);
     },
     pfix(d, from) {
       if (X.host && S && owns(d, from) && S.forms.has(d.a)) X.send('plock', { a: d.a, i: d.i ? 1 : 0, n: clamp(d.n | 0, 0, 628) });

@@ -30,7 +30,7 @@ button:disabled{opacity:.5;cursor:default}
 .btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink);filter:brightness(1.06)}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
 .btn.yel{background:var(--yel);color:var(--ink)}.btn.white{background:#5d4a9c;color:#fff}
-.btn.pink{background:var(--pink);color:#fff}.btn.ink{background:var(--panel);color:#fff;box-shadow:0 5px 0 #0008}
+.btn.pink{background:var(--pink);color:#fff}.btn.ink{background:var(--soft);color:#fff;box-shadow:0 5px 0 #0008}
 .btn.big{font-size:30px;min-height:74px;padding:0 42px;border-radius:18px}
 .btn.sq{padding:0;width:52px;font-size:22px;--hole:var(--yel)}
 .btn.spin .ico{animation:spin .45s ease-out}

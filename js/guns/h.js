@@ -213,6 +213,34 @@ function onPop(d) {
 
 // ------------------------------------------------------------------ falling up
 const floating = new Set(), again = new Map(), small = new Set();
+// who I sent up, on my page only: where they land, it goes off
+const landings = new Map(), squished = new Map();
+function crashDown(dt) {
+  for (const [id, fall] of landings) {
+    const q = G.target(id);
+    fall.t += dt;
+    if (!q?.alive || fall.t > 7) { landings.delete(id); continue; }
+    // only somebody who really went up
+    if (q.st?.lift > G.time) { fall.up = true; continue; }
+    if (!fall.up) { if (fall.t > 1) landings.delete(id); continue; }
+    if (q.p.y - floor(q.p.x, q.p.z, q.p.y + .5) > .6) continue;
+    landings.delete(id);
+    G.fx?.pop?.('Slam', t1.copy(q.p).setY(q.p.y + 2.5), 34, '#c9a2ff', true);
+    k.explode(t1.copy(q.p).setY(q.p.y + .6), 4, 40, fall.by, 'upgun', { knock: 1.4, safe: true });
+  }
+}
+// a tiny monke under the feet of whoever shrank them goes squish
+function squish() {
+  for (const [id, by] of squished) {
+    const q = G.target(id), p = G.players.get(by);
+    if (!q?.alive || !(q.st?.shrink > G.time)) continue;
+    if (!p?.alive || hypot(p.p.x - q.p.x, p.p.z - q.p.z) > 1.2 || abs(p.p.y - q.p.y) > 1.6) continue;
+    squished.delete(id);
+    G.fx?.pop?.('Squish', t1.copy(q.p).setY(q.p.y + 2), 34, '#8ee03a', true);
+    G.fx?.splat?.(q.p, '#8ee03a', 2.5);
+    k.hurt(q, 50, by, 'shrinkray', UP, { knock: 12 });
+  }
+}
 function lift(q, dt) {
   if (q.extra) return;
   if (q.alive && q.st?.lift > G.time) {
@@ -363,7 +391,7 @@ export default {
 
   // ---- tiny, quick, and very high voiced
   shrinkray: {
-    cd: .55, clip: 6, rel: 1.4, kick: 6, shake: .06, punch: .1, range: 34, speed: 55, hit: 18,
+    cd: .55, clip: 6, rel: 1.4, kick: 6, shake: .06, punch: .1, range: 34, speed: 55, hit: 18, total: 70,
     init() {
       // what a shrunk monke says and does sounds high, see audio.js
       G.squeaky = o => {
@@ -372,8 +400,8 @@ export default {
         return false;
       };
     },
-    tick() { for (const q of G.players.values()) squeak(q); if (G.mode == 'zombie') for (const q of G.targets()) squeak(q); },
-    clear() { small.clear(); },
+    tick() { for (const q of G.players.values()) squeak(q); if (G.mode == 'zombie') for (const q of G.targets()) squeak(q); squish(); },
+    clear() { small.clear(); squished.clear(); },
     fire(p, o, d, seed, mine) {
       k.toss('shrinkray', p, o, d, seed, mine);
       k.muzzle(p, m1); stars(m1, 7, '#c9ff6a', 5); k.puff(m1, { s: .35, grow: .12, c: '#eaffc9', life: .16 });
@@ -396,6 +424,7 @@ export default {
           // the rings close up as it goes, like what it does to you
           for (let i = 0; i < 3; i++) s.g.rings[i].scale.setScalar(1.15 + i * .35 + .25 * sin(s.t * 34 - i * 1.7));
           if (h?.pl || h?.veh) k.strike(s, h, 18, 4);
+          if (h?.pl && s.mine) squished.set(h.pl.id, s.by);
           if (h || s.t > s.life) {
             cloud(s.p, 4, '#eaffc9', '#8ee03a', .22); stars(s.p, 9, '#c9ff6a', 8);
             G.fx?.ring?.(s.p, 1.6, .22, '#8ee03a', 0);
@@ -541,14 +570,14 @@ export default {
 
   // ---- gravity boots, on somebody else, the wrong way round
   upgun: {
-    cd: .7, clip: 5, rel: 1.6, kick: 11, shake: .12, punch: .22, range: 36, speed: 42, hit: 24,
+    cd: .7, clip: 5, rel: 1.6, kick: 11, shake: .12, punch: .22, range: 36, speed: 42, hit: 24, total: 70, boom: 4,
     // kings stay down, and nobody goes up twice in a row
     onHit(p, d, by) {
       if (d.by === d.to || p.king || (again.get(p.id) || 0) > G.time) return;
       again.set(p.id, G.time + 5.5); k.status(p, 'lift', 3, by);
     },
-    tick(g, dt) { for (const q of G.players.values()) lift(q, dt); if (G.mode == 'zombie') for (const q of G.targets()) lift(q, dt); },
-    clear() { floating.clear(); again.clear(); },
+    tick(g, dt) { for (const q of G.players.values()) lift(q, dt); if (G.mode == 'zombie') for (const q of G.targets()) lift(q, dt); crashDown(dt); },
+    clear() { floating.clear(); again.clear(); landings.clear(); },
     fire(p, o, d, seed, mine) {
       k.toss('upgun', p, o, d, seed, mine);
       if (mine) k.kickBack(p, d, p.ground ? 2 : 5);
@@ -562,6 +591,7 @@ export default {
           const h = k.sweep(s, dt); k.face(s, s.v); s.g.rotateX(s.t * 14);
           if ((s.tick -= dt) < 0) { s.tick = .03; k.spark(s.p, { v: { x: k.rr(-1, 1), y: k.rr(4, 8), z: k.rr(-1, 1) }, c: Math.random() < .5 ? '#c9a2ff' : '#8ee03a', s: .9, life: .22, g: 0 }); }
           if (h?.pl || h?.veh) k.strike(s, h, 24, 3);
+          if (h?.pl && s.mine && !h.pl.king) landings.set(h.pl.id, { by: s.by, t: 0 });
           if (h || s.t > s.life) {
             cloud(s.p, 5, '#fff', '#a35cff', .3); stars(s.p, 12, '#c9a2ff', 9);
             G.fx?.ring?.(s.p, 2, .3, '#a35cff', 0);

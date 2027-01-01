@@ -1,14 +1,17 @@
-// Hot potato: one monke has the bomb. Hit somebody, or slap them, and it is theirs. Who holds it when the time is up is out.
+// Hot potato: one monke has the bomb. Hit somebody, or run into them, and it is theirs. Who holds it when the time is up is
+// out, and comes back tiny: no bomb for them, but they can still shove everybody about.
 // The host says who holds it and when it blows, and every page has the whole state, so any of them can go on.
 import * as THREE from 'three';
 import { V, arr, PAL, tallOf, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
 
-const FIRST = 5, GAP = 2.2, BREAK = 5, NOBACK = 2, REACH = 3.2, FAST = 1.17, SURVIVE = 2, WIN = 10;
+const FIRST = 4, GAP = 1.5, BREAK = 4, NOBACK = 1.6, TOUCH = 2.1, SLAP = 3.4, FAST = 1.22, SURVIVE = 2, WIN = 10;
+// a pass in the last moment still leaves this long to get rid of it, once for each bomb
+const GRACE = 1.5, BLAST = 8, SHOVED = 11;
 const BOMB = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 14c1-7 7-9 11-5" fill="none" stroke="#1c1230" stroke-width="4" stroke-linecap="round"/><path d="M22 14l3-5 9 5-3 5" fill="#8d7f99" stroke="#1c1230" stroke-width="3" stroke-linejoin="round"/><circle cx="21" cy="29" r="15" fill="#3a2b59" stroke="#1c1230" stroke-width="4"/><path d="M12 27c1-5 4-8 9-9" fill="none" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path class="mo-po-spark" d="M41 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 
-let X, G, S = null, el = null, shown = '', tick = 0, pulse = 0, kit = null;
+let X, G, S = null, el = null, panic = null, shown = '', tick = 0, pulse = 0, kit = null;
 const out = new Set(), wins = new Map(), flee = new Map(), A = V(), B = V();
 
 const P = id => G.players.get(id);
@@ -16,6 +19,8 @@ const live = () => S.phase == 'live';
 const inside = () => X.people().filter(p => !out.has(p.id));
 const name = p => (p.id == G.me ? 'You' : p.name);
 const whole = (n, most) => (Number.isInteger(n) ? clamp(n, 0, most) : 0);
+// the last seconds
+const hot = () => live() && S.at - G.time <= 3.5;
 
 // ---------- the bomb on the head and the mark over it ----------
 // kept for the whole page, so the room's clearing away leaves them alone
@@ -52,9 +57,10 @@ function place(dt) {
   K.mark.visible = show && p.id != G.me;
   if (!show) return;
   pulse = Math.max(0, pulse - dt * 6);
-  const y = p.p.y + tallOf(p.look) * p.scale, left = S.at - G.time;
-  K.bomb.position.set(p.p.x, y + .25, p.p.z);
-  K.bomb.scale.setScalar(p.scale * (1 + pulse * .28 + (left < 3 ? .15 : 0)));
+  const y = p.p.y + tallOf(p.look) * p.scale, k = clamp(1 - (S.at - G.time) / S.len, 0, 1), jitter = hot() ? .12 : 0;
+  // it swells as it goes, and at the end it will not hold still
+  K.bomb.position.set(p.p.x + Math.sin(G.time * 61) * jitter, y + .25 + k * .3, p.p.z + Math.cos(G.time * 53) * jitter);
+  K.bomb.scale.setScalar(p.scale * (1 + k * .6 + pulse * .28));
   K.bomb.rotation.y = G.time * 1.3;
   K.spark.rotation.set(G.time * 9, G.time * 7, 0);
   K.spark.scale.setScalar(1 + pulse);
@@ -63,21 +69,21 @@ function place(dt) {
 }
 
 // ---------- host ----------
-const fuse = n => Math.min(16, 8 + n * 1.1);
+// short, shorter with fewer left, and never quite the same
+const fuse = n => Math.min(12, 5 + n * .7) + Math.random() * 2;
 function give(id, n, len, at = G.time + len) { X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] }); }
 const random = l => l[Math.random() * l.length | 0];
 function may(q, h) {
   return q && q !== h && q.alive && !q.dummy && !out.has(q.id) && !(q.id == S.back && G.time < S.backT) && G.time - S.passT > .3;
 }
-// a slap: the trigger pulled right in front of somebody
+// running into somebody is enough, pulling the trigger reaches a bit further
 function slap(h) {
-  // bots only have to get there
-  if (!h.alive || !h.firing && !h.bot) return;
-  const reach = h.firing ? REACH : REACH - .8;
+  if (!h.alive) return;
+  const reach = h.firing ? SLAP : TOUCH;
   for (const q of G.players.values()) {
     if (!may(q, h)) continue;
     const x = q.p.x - h.p.x, z = q.p.z - h.p.z, l = Math.hypot(x, z);
-    if (l > reach || Math.abs(q.p.y - h.p.y) > 2.6 || l > 1 && (x * -Math.sin(h.yaw) + z * -Math.cos(h.yaw)) / l < .3) continue;
+    if (l > reach || Math.abs(q.p.y - h.p.y) > 2.6 || l > TOUCH && (x * -Math.sin(h.yaw) + z * -Math.cos(h.yaw)) / l < .3) continue;
     return X.send('ppass', { a: h.id, b: q.id });
   }
 }
@@ -103,6 +109,56 @@ function run() {
   }
   slap(h);
 }
+// throws somebody I run away from a place
+function shove(p, from, power) {
+  if (!G.mine(p) || !p.alive) return;
+  B.set(p.p.x - from.x, 0, p.p.z - from.z);
+  B.setLength(power).setY(power * .8);
+  if (p.id == G.me) G.player?.knock?.(B.clone());
+  else { p.v.copy(B); p.ground = false; }
+}
+function boom(p, seed) {
+  A.copy(p.p).y += 1.5;
+  G.fx?.explode?.(A, BLAST);
+  for (let i = 0; i < 4; i++) G.fx?.explode?.(B.set(A.x + Math.sin(i * 1.6) * 3.4, A.y + i % 2 * 2, A.z + Math.cos(i * 1.6) * 3.4), 3, { quiet: true });
+  G.fx?.ring?.(A, 12, .5, PAL.orange, 0);
+  G.fx?.confetti?.(A, 80);
+  G.fx?.pop?.('Boom', A, 64, PAL.orange, true);
+  const near = clamp(1 - G.cam.position.distanceTo(A) / 45, 0, 1);
+  G.fx?.shake?.(.3 + near * .7);
+  if (near > .5) G.fx?.flash?.('#ffd27a', near * .5);
+  G.audio?.play?.('bigboom', { p: A });
+  G.world?.blast?.(A, 3.5, seed);
+  for (const q of G.players.values()) if (q !== p && q.p.distanceTo(p.p) < 10) shove(q, p.p, SHOVED * 1.6);
+}
+// those who are out stay tiny, on every page
+function shrink() {
+  for (const p of G.players.values()) if (out.has(p.id) && p.alive) p.st.shrink = G.time + .5;
+}
+function grow() {
+  for (const i of out) delete P(i)?.st.shrink;
+  out.clear();
+}
+// red round the edge of my own screen while it is mine
+function alarm() {
+  if (!panic) {
+    panic = document.createElement('div');
+    panic.className = 'mo-po-panic';
+    panic.hidden = true;
+    document.getElementById('hud')?.prepend(panic);
+  }
+  const mine = G.phase == 'play' && live() && S.holder == G.me && !!G.self()?.alive;
+  if (panic.hidden == mine) panic.hidden = !mine;
+  const cls = hot() ? 'mo-po-panic hot' : 'mo-po-panic';
+  if (panic.className != cls) panic.className = cls;
+}
+function win(p) {
+  A.copy(p.p).y += 3;
+  G.fx?.confetti?.(A, 120);
+  for (let i = 0; i < 5; i++) G.fx?.explode?.(B.set(p.p.x + Math.sin(i * 1.25) * 5, p.p.y + 5 + i % 3, p.p.z + Math.cos(i * 1.25) * 5), 2, { quiet: i > 1 });
+  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'));
+  X.sound('crown');
+}
 function end(l) {
   const w = l[0];
   if (w) X.add(w.id, WIN, w.p, 'potato');
@@ -116,8 +172,8 @@ export default {
       if (!P(d.a) || !Number.isFinite(at) || !Number.isFinite(len)) return;
       const fresh = d.i !== S.round || S.phase != 'live', round = whole(d.i, 999);
       // a new round: the ones who were out come back by themselves, see respawn
-      if (round != S.round) out.clear();
-      Object.assign(S, { phase: 'live', holder: d.a, round, at: clamp(at, G.time - 1, G.time + 30), len: clamp(len, 1, 30), back: null, passT: G.time });
+      if (round != S.round) grow();
+      Object.assign(S, { phase: 'live', holder: d.a, round, at: clamp(at, G.time - 1, G.time + 30), len: clamp(len, 1, 30), back: null, passT: G.time, grace: fresh ? false : S.grace });
       tick = 0;
       if (!fresh) return;
       const p = P(d.a);
@@ -128,10 +184,13 @@ export default {
       const p = P(d.b), q = P(d.a);
       if (!p || !live()) return;
       Object.assign(S, { holder: p.id, back: d.a, backT: G.time + NOBACK, passT: G.time });
+      if (!S.grace && S.at - G.time < GRACE) Object.assign(S, { at: G.time + GRACE, grace: true });
       pulse = 1; tick = 0;
       A.copy(p.p).y += 2.2;
-      G.fx?.ring?.(A, 2.6, .35, PAL.orange, 0);
-      G.fx?.pop?.('Tag', A, 36, PAL.orange, true);
+      G.fx?.ring?.(A, 3.5, .35, PAL.orange, 0);
+      G.fx?.confetti?.(A, 14);
+      G.fx?.pop?.('Tag', A, 40, PAL.orange, true);
+      if (q) shove(p, q.p, SHOVED * .6);
       X.sound('boing', p);
       if (p.id == G.me) { X.say('You have it'); G.audio?.play?.('low', { own: 1 }); G.fx?.shake?.(.4); }
       else if (q?.id == G.me) { G.audio?.play?.('coin', { own: 1 }); G.fx?.pop?.('Passed', A, 28, PAL.cyan); }
@@ -141,49 +200,50 @@ export default {
       if (!p) return;
       out.add(p.id);
       Object.assign(S, { phase: 'gap', holder: null, next: G.time + GAP });
-      A.copy(p.p).y += 1.5;
-      G.fx?.explode?.(A, 5.5);
-      G.fx?.confetti?.(A, 40);
-      G.fx?.pop?.('Boom', A, 52, PAL.orange, true);
-      G.fx?.shake?.(clamp(1 - G.cam.position.distanceTo(A) / 40, .15, .8));
-      G.audio?.play?.('bigboom', { p: A });
-      G.world?.blast?.(A, 2.6, whole(d.i, 1e6));
-      X.say(name(p) + (p.id == G.me ? ' are out' : ' is out'));
+      boom(p, whole(d.i, 1e6));
+      X.say(name(p) + (p.id == G.me ? ' are out' : ' is out'), p.id == G.me ? 'Shove them' : inside().length + ' left');
       if (G.mine(p) && p.alive) G.send('die', { id: p.id, by: null, w: 'bomb', head: false, p: arr(p.p), dir: [0, 1, 0], f: 40 });
     },
     pwin(d) {
       const p = d.a && P(d.a);
       Object.assign(S, { phase: 'wait', holder: null, next: G.time + BREAK });
-      out.clear();
+      grow();
       if (!p) return;
       wins.set(p.id, whole(d.i, 999));
-      A.copy(p.p).y += 3;
-      G.fx?.confetti?.(A, 90);
-      X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'));
-      X.sound('crown');
+      win(p);
     },
   },
 
   start(x) {
     X = x; G = x.G;
     out.clear(); wins.clear(); flee.clear();
-    S = { phase: 'wait', holder: null, round: 0, at: 0, len: 15, next: G.time + FIRST, back: null, backT: 0, passT: 0 };
+    S = { phase: 'wait', holder: null, round: 0, at: 0, len: 15, next: G.time + FIRST, back: null, backT: 0, passT: 0, grace: false };
     shown = ''; tick = pulse = 0;
     const K = make();
     K.bomb.visible = K.mark.visible = false;
     X.layer.add(K.bomb, K.mark);
   },
-  stop() { out.clear(); wins.clear(); flee.clear(); S = null; el = null; },
+  stop() {
+    grow();
+    wins.clear(); flee.clear();
+    panic?.remove();
+    S = el = panic = null;
+  },
 
   update(dt) {
     if (X.host) run();
+    shrink();
     // faster and higher the less there is left
     const p = live() && S.holder && P(S.holder);
-    if (!p || (tick -= dt) > 0) return;
+    if (!p) return;
     const k = clamp((S.at - G.time) / S.len, 0, 1);
-    tick = .11 + k * .85;
+    if (G.audio) G.audio.intensity = Math.max(G.audio.intensity || 0, 1 - k);
+    if ((tick -= dt) > 0) return;
+    tick = .09 + k * .8;
     pulse = 1;
-    G.audio?.play?.('mine', p.id == G.me ? { own: 1, pitch: 1.7 - k * .7 } : { p: p.p, pitch: 1.7 - k * .7, vol: 1.3 });
+    G.audio?.play?.('mine', p.id == G.me ? { own: 1, pitch: 1.9 - k * .9 } : { p: p.p, pitch: 1.9 - k * .9, vol: 1.3 });
+    G.fx?.ring?.(A.copy(p.p).setY(p.p.y + .15), 2.4 + (1 - k) * 2, .3, PAL.pink);
+    if (p.id == G.me && hot()) G.fx?.shake?.(.12);
   },
   // hits do no harm here, they only push. Falling off the map is still falling
   allow(to, by, d) {
@@ -195,7 +255,6 @@ export default {
     const h = P(d.by), q = P(d.id);
     if (h && may(q, h)) X.send('ppass', { a: h.id, b: q.id });
   },
-  respawn: p => (out.has(p.id) ? false : undefined),
   // the one with the bomb is a bit quicker, see run() in js/powerups.js
   pace: p => (S && live() && S.holder == p.id ? FAST : 1),
 
@@ -222,10 +281,12 @@ export default {
     const d = p.p.distanceTo(h.p);
     if (d > 24) return null;
     let f = flee.get(p.id);
-    if (!f) flee.set(p.id, f = { go: V(), t: -9 });
+    // each one runs its own way, or they would all go as one
+    if (!f) flee.set(p.id, f = { go: V(), t: -9, lean: 0 });
     if (G.time > f.t || f.t > G.time + 2) {
-      f.t = G.time + .8;
-      const W = G.world, bx = W.bounds.x - 3, bz = W.bounds.z - 3, away = Math.atan2(p.p.z - h.p.z, p.p.x - h.p.x);
+      f.t = G.time + .5 + Math.random() * .6;
+      f.lean = (Math.random() - .5) * 1.4;
+      const W = G.world, bx = W.bounds.x - 3, bz = W.bounds.z - 3, away = Math.atan2(p.p.z - h.p.z, p.p.x - h.p.x) + f.lean;
       // straight away from it, or off to one side where the map ends
       for (const turn of [0, .8, -.8, 1.6, -1.6, 2.4, -2.4]) {
         const x = p.p.x + Math.cos(away + turn) * 12, z = p.p.z + Math.sin(away + turn) * 12;
@@ -245,9 +306,12 @@ export default {
   draw(dt = 0) {
     if (!S) return;
     place(dt);
+    alarm();
     if (!el) return;
     const on = live(), p = on && P(S.holder), s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
-    const who = p ? (p.id == G.me ? 'You have it' : p.name + ' has it') : out.has(G.me) ? 'You are out' : 'Next bomb';
+    const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
+    const carrier = p ? (p.id == G.me ? 'Pass it on' : p.name + ' has it') : idle;
+    const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier + ', ' + inside().length + ' left' : carrier;
     const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
     const sig = cls + s + who;
     if (sig == shown) return;
@@ -262,6 +326,7 @@ export default {
     if (!S || !s || typeof s != 'object') return;
     const n = (x, lo, hi, d = lo) => (Number.isFinite(x) ? clamp(x, lo, hi) : d);
     Object.assign(S, {
+      grace: !!s.grace,
       phase: ['wait', 'gap', 'live'].includes(s.phase) ? s.phase : 'wait', holder: typeof s.holder == 'string' ? s.holder : null, round: whole(s.round, 999),
       at: n(s.at, G.time - 1, G.time + 30), len: n(s.len, 1, 30, 15), next: n(s.next, 0, G.time + 10, G.time), back: typeof s.back == 'string' ? s.back : null, backT: n(s.backT, 0, G.time + NOBACK), passT: G.time,
     });

@@ -11,7 +11,7 @@ const OWN = { saw: ['horror_saw', .46, 999], stalk: ['horror_tick', 1.3, 26], ho
 export function init(g) { G = g; round(); }
 export function round() { t = 0; beat = wind = saw = 0; noise = rr(7, 12); stare = rr(9, 16); calm = 0; sting = -1; step = 0; sees = new Map(); }
 // 0: far away, 1: right behind me
-export const fear = () => (G.horror?.on && G.horror.role(G.me) == 'runner' && G.horror.s.phase == 'hunt' ? clamp(1 - (G.horror.s.close - 3) / 24, 0, 1) : 0);
+export const fear = () => (G.horror?.on && G.horror.role(G.me) == 'runner' && G.horror.s.phase == 'hunt' ? Math.max(G.horror.s.panic ? .65 : 0, clamp(1 - (G.horror.s.close - 3) / 24, 0, 1)) : 0);
 
 export function update(raw) {
   const D = G.horror.s, me = G.self(), m = G.players.get(D.monster);

@@ -33,7 +33,7 @@ export function sync(D) {
 // a break has begun: the big moment. Only the host puts down the treat
 export function onBreak(D, host) {
   const fresh = sync(D);
-  if (!fresh.length || G.phase != 'play') return;
+  if (!fresh.length || G.phase != 'play') return false;
   // a gate to a part that is still closed stays
   door = fresh.flatMap(a => (a.gates || []).filter(g => g.to == null || open(g.to)));
   doorT = G.time;
@@ -42,12 +42,12 @@ export function onBreak(D, host) {
   for (const g of door) burst(g);
   G.fx?.shake?.(.6);
   G.audio?.play?.('zombie_open', { own: true });
-  if (!host) return;
-  for (const o of fresh) {
+  for (const o of host ? fresh : []) {
     // on the floor if there is such a spot
     const c = o.crates?.find(q => !q[2]) || o.crates?.[0];
     if (c) G.send('crate', { i: CRATE + o.id, p: arr(V(c[0], c[2] || 0, c[1])), k: pick(specials()) });
   }
+  return true;
 }
 // true right after the banner, so that nothing else writes over it
 export const news = () => G.time >= doorT && G.time - doorT < 1;
@@ -120,8 +120,8 @@ function trains() {
     const n = z.alive && T.at(z.p.x, z.p.y, z.p.z, G.time);
     if (!n || z.train == n) continue;
     z.train = n;
-    // the chief takes one hit, everything else is gone
-    for (let i = z.k == 'chief' ? 1 : 12; i-- && z.alive;) G.zombies.hit(z, 400, { dir: [Math.sign(n) * .6, .8, 0], knock: 30 });
+    // a boss takes one hit, everything else is gone
+    for (let i = KINDS[z.k].boss ? 1 : 12; i-- && z.alive;) G.zombies.hit(z, 400, { dir: [Math.sign(n) * .6, .8, 0], knock: 30 });
   }
 }
 export function update() {

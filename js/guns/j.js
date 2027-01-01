@@ -1,5 +1,6 @@
 // Pack j: five streak items with a big finish. What every field means is in README.md
 import { kit as k } from './kit.js';
+import { land, sky, shout } from './g.js';
 const { sin, cos, hypot, min, max, floor: whole, atan2, PI } = Math;
 
 // no bounds: the little stage of the locker, where everything is small
@@ -18,8 +19,15 @@ function spot(p, o, d, far = 80) {
   const w = k.rayWorld(o, d, far), h = k.rayPlayers(o, d, w.t, p.id, .5), v = k.V().copy(o).addScaledVector(d, h ? h.t : w.t);
   if (!h && w.kind == 'block' && Math.abs(w.n.y) < .5) v.addScaledVector(w.n, 1);
   v.x = inside(v.x, 'x'); v.z = inside(v.z, 'z'); v.y = ground(v.x, v.z, v.y + .4);
-  return v;
+  return small() ? v : land(v);
 }
+function cluster(s, at, n, ring, r, dmg, w) {
+  for (let i = 0; i < n; i++) {
+    const a = i / n * PI * 2, q = k.V(inside(at.x + cos(a) * ring, 'x'), at.y, inside(at.z + sin(a) * ring, 'z'));
+    k.explode(q, r, dmg, s.by, w, { knock: 1.2 });
+  }
+}
+const party = (p, y = 2) => k.G.fx?.confetti?.(k.V(p.x, p.y + y, p.z), 70);
 const flat = d => { const l = hypot(d.x, d.z); return l > .01 ? k.V(d.x / l, 0, d.z / l) : k.V(0, 0, 1); };
 const mark = (x, y, z, r, c = '#ff3b4a') => k.G.fx?.ring?.(k.V(x, y + .2, z), r, .5, c);
 const shake = (p, v) => { const n = near(p); if (n > 0) k.G.fx?.shake?.(v * n); };
@@ -58,7 +66,31 @@ const aimed = (p, far = 90) => spot(p, k.eyeOf(p, k.V()), k.aimOf(p, k.V()), far
 const heading = p => (atan2(-cos(p.yaw), -sin(p.yaw)) * 180 / PI + 360) % 360;
 function beamAt(s, u, out) { return out.copy(s.p).lerp(s.b, k.clamp(u, 0, 1)); }
 
-const TRAIN = { warn: 2, speed: 36, cars: 3, gap: 5.6 };
+// the fist: me when I fire, a bot when somebody is near enough
+function wantsSlam(q) {
+  if (q.id === k.G.me) return !!k.G.input?.fire && k.G.canPlay();
+  return !!q.bot && !!k.prey(q.p, q.id, 14);
+}
+function slam(s, q) {
+  const x = inside(q.p.x - sin(q.yaw) * 7, 'x'), z = inside(q.p.z - cos(q.yaw) * 7, 'z'), at = k.V(x, ground(x, z, q.p.y + 6) + 1, z);
+  k.explode(at, 5.5, 75, s.by, 'giant', { knock: 1.8, safe: true });
+  k.sound('giant_step', at);
+}
+
+// the way a tornado goes: after whoever is nearest at each turn, and over solid ground
+function wander(s) {
+  const way = [s.p.clone()];
+  let a = atan2(s.d.z, s.d.x);
+  for (let i = 0; i < 8; i++) {
+    const from = way[i], prey = !small() && k.prey(from, s.by, 60), turn = s.f() - .5;
+    a = prey && i % 3 != 2 ? atan2(prey.p.z - from.z, prey.p.x - from.x) + turn * 1.4 : a + turn * 3.4;
+    const to = k.V(inside(from.x + cos(a) * 9, 'x'), from.y, inside(from.z + sin(a) * 9, 'z'));
+    way.push(small() || !k.G.world.hazard?.(to.x, ground(to.x, to.z, 40) + .02, to.z) ? to : from.clone());
+  }
+  return way;
+}
+
+const TRAIN = { warn: 1.4, speed: 36, cars: 3, gap: 5.6 };
 const Y = () => k.V(0, 1, 0);
 
 export default {
@@ -98,11 +130,12 @@ export default {
         },
         start(s) {
           if (!s.b) return k.drop(s, true);
-          s.len = hypot(s.b.x - s.p.x, s.b.z - s.p.z); s.warn = small() ? .4 : 1.3; s.secs = k.clamp(s.len / 14, 1.2, 3.6); s.life = s.warn + s.secs + .7;
+          s.len = hypot(s.b.x - s.p.x, s.b.z - s.p.z); s.warn = small() ? .4 : 1.3; s.secs = k.clamp(s.len / 14, 1.2, 3.6); s.life = s.warn + s.secs + .9;
           s.at = s.p.clone(); s.gy = ground(s.p.x, s.p.z);
-          s.high = small() ? 3 : max(ground(s.p.x, s.p.z), ground(s.b.x, s.b.z)) + 26;
+          s.high = small() ? 3 : sky(max(ground(s.p.x, s.p.z), ground(s.b.x, s.b.z)) + 26);
           s.g.sat.scale.setScalar(small() ? .22 : 1.4);
           k.G.assets.want('orbital.sat'); k.sound('orbital_sat', s.b);
+          shout('Orbital', s.b, '#ffd21f');
         },
         step(s, dt) {
           const u = (s.t - s.warn) / s.secs;
@@ -128,6 +161,11 @@ export default {
           } else if (s.state == 1) {
             s.state = 2;
             if (s.mine) { const q = s.b.clone(); q.y = ground(q.x, q.z) + 1; k.explode(q, 7, 150, s.by, 'orbital', { knock: 1.6 }); }
+            party(s.b);
+          }
+          if (s.state == 2 && s.t > s.warn + s.secs + .3) {
+            s.state = 3;
+            if (s.mine) cluster(s, k.V(s.b.x, ground(s.b.x, s.b.z) + 1, s.b.z), 5, 7, 4, 70, 'orbital');
           }
           if (s.t > s.life) k.drop(s, true);
         },
@@ -182,7 +220,9 @@ export default {
           k.sound('giant_grow', s.p); s.life = 14.5; s.walk = 0; s.last = s.p.clone(); s.boomT = .35;
           k.G.fx?.ring?.(k.V(s.p.x, s.p.y + .2, s.p.z), 10, .6, '#ffd21f');
           if (!q || small()) { s.life = .7; return; }
-          q.giantT = k.G.time + s.life + .3; q.giantS = s; q.maxHp = 500; q.hp = 500;
+          q.giantT = k.G.time + s.life + .3; q.giantS = s; q.maxHp = 500; q.hp = 500; s.slam = .6;
+          shout('Giant', s.p);
+          if (q.id === k.G.me) k.G.ui?.toast?.('Fire to slam', '#ffcb1f');
         },
         step(s, dt) {
           const q = k.G.players.get(s.by);
@@ -208,6 +248,7 @@ export default {
               }
               for (const v of cars()) if (!v.dead && hypot(v.p.x - s.p.x, v.p.z - s.p.z) < 4 + v.r && Math.abs(v.p.y - s.p.y) < 6) k.hurtVehicle(v, 90, s.by, 'giant');
             }
+            if (grown && (s.slam -= dt) < 0 && wantsSlam(q)) { s.slam = 1.1; slam(s, q); }
             // whatever is in the way of that body comes down
             if (grown && (s.boomT -= dt) < 0) {
               s.boomT = .12;
@@ -267,7 +308,8 @@ export default {
         t0 = max(t0, min(u, w)); t1 = min(t1, max(u, w));
       }
       if (small()) { t0 = -5; t1 = 5; }
-      const y = min(b.y, 6);
+      // low through a town. On the sky maps as high as what was pointed at, or it would run under the islands
+      const y = min(b.y, k.G.world?.hazard?.(0, -1, 0) === 'void' ? 20 : 6);
       k.add('ghosttrain', p.id, mine, k.V(b.x + f.x * t0, y, b.z + f.z * t0), f, seed, { len: min(260, max(4, t1 - t0)) });
     },
     shots: {
@@ -288,6 +330,7 @@ export default {
           // the horn comes from where you are standing nearest to the track
           const c = k.G.cam.position, along = k.clamp((c.x - s.p.x) * s.d.x + (c.z - s.p.z) * s.d.z, 0, s.len);
           k.sound('ghosttrain_horn', s.p.clone().addScaledVector(s.d, along));
+          shout('Train', s.p.clone().addScaledVector(s.d, along), '#7dffd9');
         },
         step(s, dt) {
           const u = (s.t - s.warn) * s.speed, y = s.p.y;
@@ -327,7 +370,9 @@ export default {
             s.state = 2;
             const q = k.V(inside(s.end.x, 'x'), y + 2, inside(s.end.z, 'z'));
             k.explode(q, 8.5, 150, s.by, 'ghosttrain', { knock: 1.6 });
+            cluster(s, q, 4, 5, 4.5, 60, 'ghosttrain');
           }
+          if (u >= s.len - 4 && !s.cheered) { s.cheered = true; party(s.end, 3); }
           if (s.t > s.life) k.drop(s, true);
         },
         draw(s) {
@@ -383,21 +428,17 @@ export default {
         },
         start(s) {
           s.life = small() ? 3 : 10; s.caught = new Map(); s.roarT = 0; s.boomT = 1;
-          // the way it wanders, the same on every page
-          s.way = [s.p.clone()];
-          let a = atan2(s.d.z, s.d.x);
-          for (let i = 0; i < 8; i++) {
-            const from = s.way[i];
-            a += (s.f() - .5) * 3.4;
-            s.way.push(k.V(inside(from.x + cos(a) * 9, 'x'), 0, inside(from.z + sin(a) * 9, 'z')));
-          }
+          s.way = wander(s);
+          shout('Tornado', s.p, '#e9dcf2');
           k.G.assets.want('tornado.ring'); k.G.assets.want('tornado.bit');
           mark(s.p.x, s.p.y, s.p.z, 9);
         },
         step(s, dt) {
           const q = k.clamp((s.t - .6) / 1.4, 0, 7.99), i = whole(q), a = s.way[i], b = s.way[i + 1], f = small() ? 0 : q - i;
           s.p.x = small() ? s.p.x : a.x + (b.x - a.x) * f; s.p.z = small() ? s.p.z : a.z + (b.z - a.z) * f;
-          s.p.y += (ground(s.p.x, s.p.z, 2.5) - s.p.y) * min(1, dt * 6);
+          // it climbs what is a step up, and stays level over a gap between islands
+          const under = ground(s.p.x, s.p.z, max(2.5, s.p.y + 1.5));
+          if (under > .5 || !k.G.world?.hazard?.(s.p.x, .02, s.p.z)) s.p.y += (under - s.p.y) * min(1, dt * 6);
           if ((s.roarT -= dt) < 0) { s.roarT = .95; k.sound('tornado_roar', s.p); }
           if ((s.tick -= dt) < 0) {
             s.tick = .05;
@@ -504,7 +545,7 @@ export default {
           g.add(pod);
         },
         start(s) {
-          s.life = small() ? 2.4 : 1.6; s.g.pod.scale.setScalar(small() ? .3 : 1);
+          s.life = 2.4; s.g.pod.scale.setScalar(small() ? .3 : 1);
           for (const n of ['body', 'leg', 'arm']) k.G.assets.want('mechdrop.' + n);
           k.sound('mechdrop_fall', s.p);
         },
@@ -518,7 +559,11 @@ export default {
             if (s.mine) k.explode(k.V(s.p.x, s.p.y + 1.6, s.p.z), 5, 100, s.by, 'mechdrop', { knock: 1.5 });
             // only the host makes vehicles
             if (k.G.isHost) k.G.vehicles?.spawn?.('mech', s.p.clone(), atan2(-s.d.x, -s.d.z));
+            if (s.by === k.G.me) shout('Your mech', s.p);
           }
+          // the spawn has arrived by now: whoever stands on the spot climbs in
+          const q = k.G.players.get(s.by);
+          if (s.mine && s.state == 1 && s.t > 1.9 && q?.alive && hypot(q.p.x - s.p.x, q.p.z - s.p.z) < 8) { s.state = 2; k.G.vehicles?.enter?.(q); }
           if (s.t > s.life) k.drop(s, true);
         },
         draw(s) {

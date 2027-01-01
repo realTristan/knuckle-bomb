@@ -129,7 +129,7 @@ async function launch(n) {
   going = true;
   close();
   at = n;
-  facts.bots = m.bots + 1;   // everybody in the match, me too
+  facts.bots = Math.min(7, m.bots + 3) + 1;   // me, and room for the ones a twist brings
   state.result = null;
   state.running = true;
   if (G.net?.busy || G.net?.room) G.net.leave();

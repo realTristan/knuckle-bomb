@@ -14,11 +14,12 @@ import * as monsters from './horror/monsters.js';
 import * as jobs from './horror/jobs.js';
 import * as noise from './horror/noise.js';
 
-const REVEAL = 5, HUNT = 120, END = 4.5, MOST = 8, LEAST = 3;
+const REVEAL = 5, HUNT = 100, END = 4.5, MOST = 8, LEAST = 3;
+const PANIC = 30, SMELL = 5, RAGE = 1.12;     // the last seconds of a hunt: how long, how often the monster smells everybody, how much faster it is
 const LIVES = 2, SAFE = 1.1;                 // cuts somebody can take, and how long nobody can cut them again
 const BLIND = 2, SLIP = 1.3, MARK = 4, BAG = 2, BACK = 25, NEAR = 1.7;
 const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3, lamp: .3, pick: 0, hide: .5, open: 2, work: .45, miss: .6, claw: .85, step: 11, scream: 14, string: 4, puppet: 12 };
-const { MONSTERS, KINDS } = monsters, BEAT = 1.3, ZONE = .22, PULSE = .5, SNEAK = .55;
+const { MONSTERS, KINDS } = monsters, BEAT = 1.45, ZONE = .22, PULSE = .5, SNEAK = .55;
 const PAYS = { alive: 2, win: 5, catch: 6, all: 10, boo: 1, hit: 1, last: 6 }, PAYDAY = 10;
 const DASH = [27, .6];                        // the lunge of the Sawman: speed, seconds. How fast each monster is: monsters.js
 const SAW = 'chainsaw', WINS = ['monster', 'runners', 'left', 'slain'];
@@ -48,7 +49,7 @@ function fresh() {
 }
 // what starts again with every round. free: when somebody was caught, hid: who sits still in a hiding place
 const round = () => ({ off: {}, hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
-  ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0,
+  panic: false, smell: 0, tick: 0, ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0,
   // in: who sits in which hiding place, out: who got away early, seen: runners the monster is shown
   kind: 'saw', jobs: [], exit: null, need: 0, open: false, hides: [], in: {}, out: {}, strings: [], sn: 0, puppet: null, seen: {}, slow: {}, dazed: {}, swipe: -9, watched: false, look: 0 });
 
@@ -233,6 +234,30 @@ function guns() {
   if (D.phase == 'hunt') for (const q of D.items) if (q.k == 'gun' && !q.up && G.time >= q.back) { q.up = true; sound('gun', { p: q.p }); }
   for (const id in D.gun) { const g = D.gun[id]; if (g.n <= 0 && G.time >= (g.toss ??= G.time + TOSS)) drop(id); }
   report();
+}
+
+// ---------- the last half minute ----------
+// The way out breaks open whatever was done, the monster is wild and smells whoever is not inside something.
+// Every page works it out from the clock, so nothing is sent
+function endgame() {
+  const left = D.at + HUNT - G.time;
+  if (D.phase != 'hunt' || left > PANIC) return;
+  if (!D.panic) {
+    D.panic = true;
+    D.smell = G.time + 2;
+    G.audio?.play?.('siren', { own: true, vol: .6 });
+    if (!D.open && D.exit) sound('gate', { own: true });
+    hud.panic();
+  }
+  // said again each time: a late page may have counted the jobs after
+  if (D.exit) D.open = true;
+  if (G.time >= D.smell) {
+    D.smell = G.time + SMELL;
+    for (const q of runners()) if (D.in[q.id] == null) D.seen[q.id] = G.time + 1.5;
+    if (D.monster === G.me || role(G.me) == 'runner') sound('sniff', { own: true });
+  }
+  const s = Math.ceil(left);
+  if (s <= 10 && s > 0 && s != D.tick) { D.tick = s; G.audio?.play?.('countdown', { own: true }); }
 }
 
 // ---------- the saw ----------
@@ -539,10 +564,10 @@ function prompt() {
   return i < 0 || inHide(i) ? null : answer('hide', i);
 }
 // my own job: held down, and now and then a beat to hit with the jump key. D.beat is for the HUD
-const beat = { i: -1, at: -1, next: 0, pulse: 0, zone: .6, t: -9, ok: 0 };
+const beat = { i: -1, at: -1, next: 0, pulse: 0, zone: .6, t: -9, ok: -9, bad: -9 };
 function work(p, I, i) {
   const t = G.time;
-  if (beat.i !== i || t - beat.t > .3) { beat.i = i; beat.at = -1; beat.next = t + rr(1.4, 2.4); beat.pulse = 0; }
+  if (beat.i !== i || t - beat.t > .3 || t < beat.t) { beat.i = i; beat.ok = beat.bad = -9; beat.at = -1; beat.next = t + rr(1.4, 2.4); beat.pulse = 0; }
   beat.t = t;
   if (t >= beat.pulse) { beat.pulse = t + PULSE; use(p, 'work', null, p.p, { i }); }
   if (beat.at < 0 && t >= beat.next) { beat.at = t; beat.zone = rr(.45, .7); G.audio?.ui?.('press'); }
@@ -550,7 +575,7 @@ function work(p, I, i) {
     const k = (t - beat.at) / BEAT;
     if (I.jumpHit || k > 1) {
       if (I.jumpHit && k >= beat.zone - .03 && k <= beat.zone + ZONE + .03) { beat.ok = t; sound('ok', { own: true }); }
-      else use(p, 'miss', null, p.p, { i });
+      else { beat.bad = t; use(p, 'miss', null, p.p, { i }); }
       beat.at = -1; beat.next = t + rr(1.6, 3);
     }
   }
@@ -649,7 +674,7 @@ function roles(dt) {
     const it = r == 'monster' && D.phase != 'wait';
     p.loom = it ? 1.32 : 1;                                      // how big it is drawn. The body stays the same, so it fits where others fit
     if (it) { p.thin = M.thin; p.tall = M.tall; }
-    p.pace = it ? (D.sore > t ? 1 : D.kind == 'stalk' && D.watched ? .55 : M.pace)
+    p.pace = it ? (D.sore > t ? 1 : D.kind == 'stalk' && D.watched ? .55 : M.pace) * (D.panic ? RAGE : 1)
       : (D.slow[p.id] || 0) > t ? .45 : (D.burst[p.id] || 0) > t ? 1.38 : p.sneak ? SNEAK : 1;
     p.tank = it ? 1 : .5;
     if (it) {
@@ -671,6 +696,7 @@ export function update(g, dt) {
   if (G.phase == 'play') {
     if (D.phase == 'reveal' && G.time >= D.at) { D.phase = 'hunt'; hud.hunt(); }
     roles(dt);
+    endgame();
     if (D.phase == 'wait') {
       // others need a moment to get here
       D.waitT += raw;

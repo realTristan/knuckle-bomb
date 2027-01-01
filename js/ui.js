@@ -16,6 +16,8 @@ import { SKY_NAMES, SKY_ICONS, nextSky } from './weather.list.js';
 import { initGuns } from './turning.js';
 import * as rewards from './rewards.js';
 import * as career from './career.js';
+import * as stats from './stats.js';
+import * as pop from './pop.js';
 import * as ranks from './ranks.js';
 import * as hideout from './hideout/items.js';
 import * as goals from './goals.js';
@@ -69,7 +71,7 @@ function secret(f) {
   C(f, 'yes', yes); C(f, 'no', !yes);
   i.disabled = yes;
   G.audio?.ui?.(yes ? 'equip' : 'error');
-  secretT = setTimeout(() => { C(f, 'no', false); i.placeholder = 'Secret code'; f.hidden = !!G.save.data.all; }, yes ? 2600 : 1400);
+  secretT = setTimeout(() => { C(f, 'no', false); i.placeholder = 'Secret code'; f.hidden = !!G.save.data.all; H($('.allopen'), !G.save.data.all); }, yes ? 2600 : 1400);
 }
 
 // ---------- the save file can hold anything: keep only what makes sense ----------
@@ -103,7 +105,7 @@ function cleanSave() {
   G.save.data = { v: d.v, name: cleanName(d.name), char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'), tag: part(d.tag, STYLES, 'tag'),
     title: Number.isInteger(d.title) && ownsTitle({ ...d, all, rank, runs }, d.title) ? d.title : 0,
     ...Object.fromEntries(EXTRA.map(k => [k, part(d[k], LISTS[k], k)])),
-    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, d.skins[k] === GOLD && goldOf({ mastery: splatted }, k) ? GOLD : part(d.skins[k], SKINS, 'skin')])), mastery: splatted, load: load.slice(0, 3), bananas, own, ups: ups.clean(d.ups), splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
+    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, d.skins[k] === GOLD && goldOf({ mastery: splatted }, k) ? GOLD : part(d.skins[k], SKINS, 'skin')])), mastery: splatted, stats: stats.clean(d.stats), load: load.slice(0, 3), bananas, own, ups: ups.clean(d.ups), splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
     // streak items switched off, so new ones are on
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
     taught: d.taught === true, set, rank, runs, duel, season: seasons.clean(d.season), goals: goals.clean(d.goals), story: story.clean(d.story), den: hideout.clean(d.den),
@@ -117,6 +119,7 @@ function otherTab(e) {
     const d = JSON.parse(e.newValue), me = G.save.data;
     if (d.all === true) me.all = true;
     ranks.merge(me, d);
+    stats.merge(me, d.stats);
     // furniture bought in the other tab stays bought
     me.den = hideout.clean({ ...me.den, own: [...me.den?.own || [], ...hideout.clean(d.den).own] });
     if (Array.isArray(d.own)) me.own = road.clean({ own: [...me.own, ...d.own] }).own;
@@ -224,13 +227,13 @@ const HTML = `
 <section class="screen home" data-s="home" hidden>
   <div id="bar"><h1 class="logo">Knuckle <br>Bomb</h1>
     <nav class="nav">${[['home', 'Play'], ['locker', 'Locker'], ['road', 'Rewards'], ['rank', 'Rank']].map(([k, n]) => `<button data-act="${k}" data-to="${k}" data-snd="open">${n}</button>`).join('')}</nav>
-    <button class="bunch" data-act="road" data-snd="open">${ico('banana')}<b></b></button>
-    <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div>
-      <button class="btn ink sq dn-homebtn" data-act="den" data-snd="open" aria-label="Hideout"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1c1230" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 13h3l1 10h-5z" fill="#e0a463"/><path d="M5 9h14v7H5z" fill="#ffcb1f"/><path d="M3 10l9-8 9 8z" fill="#ee2f78"/><path d="M10 16v-3a2 2 0 0 1 4 0v3z" fill="#1c1230"/></svg></button>
+    <button class="bunch" data-act="road" data-snd="open" data-tip="Your bananas">${ico('banana')}<b></b></button>
+    <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open" data-tip="Your rank"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name" data-tip="Random name">${ico('dice')}</button></div>
+      <button class="btn ink sq dn-homebtn" data-act="den" data-snd="open" aria-label="Hideout" data-tip="Your hideout"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1c1230" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 13h3l1 10h-5z" fill="#e0a463"/><path d="M5 9h14v7H5z" fill="#ffcb1f"/><path d="M3 10l9-8 9 8z" fill="#ee2f78"/><path d="M10 16v-3a2 2 0 0 1 4 0v3z" fill="#1c1230"/></svg></button>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
   <div class="tiles" hidden><div class="tmain">${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip">${art(k)}<em${RANKED.includes(k) ? '' : ' class="no"'}>${tag(k)}</em><span><b>${n}</b></span></button>`).join('')}</div><div class="tkinds">${Object.entries(options.KINDS).map(([k, { name, text }]) => `<button class="mode" data-act="mode" data-mode="match" data-kind="${k}" data-snd="equip">${art(k)}<span><b>${name}</b></span></button>`).join('')}</div></div>
   <div class="above" aria-hidden="true" hidden></div>
-  <div class="corner"><form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form>
+  <div class="corner"><form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>
     <button class="next" data-act="road" data-snd="open"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}">${n}</button>`).join('')}</div></div>
@@ -242,7 +245,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
 <div id="room" hidden><div class="floor"></div><ul class="dancers" aria-hidden="true"></ul>
   <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
   <aside class="side"><ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>${picks('bots')}</div>
+    <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><div class="withbots"><span>Bots</span><div class="seg" role="group" aria-label="Bots">${[['', 'Off'], ...PICKS.find(p => p[0] == 'bots')[2]].map(([v, n]) => `<button type="button" data-lbots="${v}" data-snd="press">${n}</button>`).join('')}</div></div></div>
     <p class="rsay" role="status"></p>
     <div class="gorow"><button class="btn yel big" data-act="enter" data-snd="start">Start</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside></div>
 <div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
@@ -276,7 +279,7 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
       <button class="btn white" data-act="resetarena" data-snd="start">Reset arena</button></div></div></div></div>
 </section>
 <section class="screen results" data-s="results" hidden>
-  <h1 class="wintitle"></h1><div class="gap"></div>
+  <h1 class="wintitle"></h1><span class="newrec" hidden>New record</span><div class="gap"></div>
   <div class="sheet"><div class="scroll"><div class="rcols"><div class="rlist"><h3 class="lbn">Leaderboard</h3><ol class="ranks"></ol><div class="blk" role="status" hidden></div></div>
     <div class="earn"><h3>You</h3><div class="rankbox" hidden></div><div class="mine"></div><div class="news"></div></div></div></div>
     <div class="rfoot"><p class="nextin"></p><div class="row"><button class="btn white" data-act="leave" data-snd="back">Menu</button><button class="btn yel big" data-act="again" data-snd="start">Play again</button></div></div></div>
@@ -507,7 +510,7 @@ function home() {
   $('.home .gorow').before($('.status'));
   joinNote('');
   picking(false); setup();
-  if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
+  if (!$('.secret.yes')) { H($('.secret'), !!G.save.data.all); H($('.allopen'), !G.save.data.all); }
   const n = rewards.nextUp('Next unlock'), b = $('.next');
   b.hidden = !n;
   if (n) b.replaceChildren(...n);
@@ -564,7 +567,20 @@ const ACT = {
   rank: () => G.setScreen('rank'),
   back,
   resume: () => G.setScreen(null),
-  leave() { career.quit(); leaveNet(); if (G.mode != 'menu') G.leave(); },
+  async leave(b) {
+    const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.variant);
+    if (asks && !await pop.sure(b, { title: 'Leave the match?', text: career.costly() ? G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.' : 'It goes on without you.', yes: 'Leave', no: 'Stay', bad: true })) return;
+    career.quit(); leaveNet(); if (G.mode != 'menu') G.leave();
+  },
+  // back to what was really earned
+  async lockall(b) {
+    if (!await pop.sure(b, { title: 'Turn the code off?', text: 'You keep what you earned yourself. The code works again later.', yes: 'Turn off', bad: true })) return;
+    G.save.data.all = false;
+    cleanSave();
+    G.save.write();
+    G.local('purse');
+    home();
+  },
   roll(b) {
     roll(); names();
     b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
@@ -818,14 +834,14 @@ function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), zombie = !!r && G.net.kind == 'zombie', stuck = !!r?.host && !r.random && n < 2 && !zombie && (r.duel || !r.bots);
   C(box, 'hunt', r?.random); C(box, 'many', n > 4);
   for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
-  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r || r.random || r.duel || !!blk); $('#lbots').disabled = !r?.host; H($('.rsay', box), !r || r.random);
+  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r || r.random || r.duel || !!blk); H($('.rsay', box), !r || r.random);
   H(go, !r?.host);
   T($('.join[data-s=join] h2'), r && options.KINDS[r.opts?.kind]?.name || 'Lobby');
   T(go, r?.random ? r.duel ? 'Fight a bot' : 'Play with bots' : 'Start');
   if (go.disabled != stuck) go.disabled = stuck;
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
-  $('#lbots').checked = !!r?.bots;
+  for (const b of menu.querySelectorAll('[data-lbots]')) { b.setAttribute('aria-pressed', b.dataset.lbots == (r?.bots ? G.save.data.set.bots : '')); b.disabled = !r?.host; }
   drawOpts();
   // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
   const lv = $('.lset .seg', box);
@@ -1051,6 +1067,7 @@ function results() {
   rows = ranksNow();
   const duel = G.mode == 'duel' && !G.cup?.on, zombie = G.mode == 'zombie', win = rows[0], at = rows.findIndex(p => p.id == G.me);
   const waves = zombie ? held ?? Math.max(0, (G.zombies?.s?.wave | 0) - 1) : 0;
+  H($('.newrec'), !(zombie && stats.isRecord()));
   $('.wintitle').textContent = wonBy() || (zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You survived' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!');
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
@@ -1382,7 +1399,7 @@ function splat({ id, by, w, head }) {
   if (id == G.me) {
     killer = by;
     T(E.dt, by == G.me || !a ? 'Killed' : 'Killed by');
-    T(E.dn, by == G.me || !a ? 'Your own fault' : a.name);
+    T(E.dn, G.variants?.id == 'lava' && (!a || by == G.me) ? 'Melted' : by == G.me || !a ? 'Your own fault' : a.name);
     nick(E.dn, by == G.me ? null : a, a && by != G.me ? tint(a) : '#fff');
     E.dk.querySelector('canvas')?.remove();
     if (a && WEAPONS[w]) E.dk.append(pic(`gun:${w}:0`, 116, 1));
@@ -1488,6 +1505,7 @@ export function init(g) {
   build();
   rewards.init(G, menu);
   adventure.init(G, menu);
+  pop.init(G);
   career.init(G, menu);
   goalsui.init(G, menu);
   transfer.init(G, menu);
@@ -1519,7 +1537,12 @@ export function init(g) {
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
   G.on('purse', bunch);
-  $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));
+  for (const b of menu.querySelectorAll('[data-lbots]')) b.addEventListener('click', () => {
+    const v = b.dataset.lbots;
+    G.net?.setBots?.(!!v);
+    if (v) { choose('bots', v); showPicks(); G.net?.setLevel?.(); }
+    netLook();
+  });
   G.on('who', onWho);
   G.on('net', e => setTimeout(onNet, 0, e));
   document.addEventListener('visibilitychange', () => { title = ''; netLook(); });

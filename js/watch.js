@@ -145,8 +145,9 @@ function watchRoom(code) {
 function buttons() {
   for (const form of document.querySelectorAll('.codes')) {
     const i = form.querySelector('input'), b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn ink sq wa-watch'; b.dataset.snd = 'start'; b.innerHTML = EYE;
+    b.type = 'button'; b.className = 'btn white sq wa-watch'; b.dataset.snd = 'start'; b.innerHTML = EYE;
     b.setAttribute('aria-label', 'Watch');
+    b.dataset.tip = 'Watch this room without playing';
     b.onclick = () => {
       if (i.value.length < 5) { G.audio?.ui?.('error'); i.focus(); return; }
       watchRoom(i.value);

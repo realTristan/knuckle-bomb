@@ -18,6 +18,7 @@ import { STYLES, TITLES, NAMEBOX, ownsTitle, titleOf, paint as paintName } from 
 import { SEASONAL } from './season.js';
 import { wornBy } from './extras/list.js';
 import { exModel } from './extras/models.js';
+import { sure } from './pop.js';
 import { makeExtras } from './extras/locker.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -982,7 +983,8 @@ function drawUps() {
   else {
     b.append(i < at ? 'Switch' : 'Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(cost));
   }
-  b.onclick = () => {
+  b.onclick = async () => {
+    if (cost >= 150 && !await sure(b, { title: `Buy for ${many(cost)}?`, text: `That leaves you ${many(wallet() - cost)}.`, yes: 'Buy' })) return;
     if (!(i < at ? ups.swap(w, i) : ups.buy(w, k))) return;
     play('levelup', { own: 1 });
     N.ayv += 9; puff(tmp.copy(N.p), 8, .5);

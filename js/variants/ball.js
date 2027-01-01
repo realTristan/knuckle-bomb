@@ -1,11 +1,13 @@
-// Monke ball: a giant beach ball and two goals. Explosions move it, bullets a little, punches and bodies a little.
-// The host simulates it and says where it is a few times a second, the other pages glide after it.
+// Monke ball: a giant beach ball, two goals and every gun there is. The host simulates the balls and says where they are a
+// few times a second, the other pages glide after them. Each ball is also a thing in G.extra, so every weapon hits it: rockets
+// burst on it, bees chase it, and the page that shot tells the host how hard.
 import * as THREE from 'three';
 import { G, V, arr, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
 import { Vinyl } from '../world/soft.js';
 
-const R = 2.5, WIDE = 11, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 3.5, SEND = .12, MOST = 34, STILL = 7;
+const R = 2.5, WIDE = 12, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 2.6, KICK = 1.4, SEND = .11, MOST = 38, STILL = 5;
+const GRAV = 21, BOUNCE = .68, LATE = 60, OVERTIME = 90, PUSH = .1;
 const num = x => typeof x == 'number' && isFinite(x);
 const is3 = a => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && num(a[2]);
 const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
@@ -13,15 +15,34 @@ const fromHost = from => from === G.me || G.net?.hostId == null || from === G.ne
 let X = null, S = null, view = null, goals = [], mid = V(), hooked = false, E = null;
 const A = V(), B = V(), C = V(), N = V(), Q = new THREE.Quaternion();
 
-const fresh = () => ({ p: V(), v: V(), at: V(), av: V(), wait: 0, send: 0, still: 0, mark: V(), hop: 0, last: null, cheer: 0, into: -1, pop: 0, solidT: 2 });
+// ---------- the balls ----------
+// what the weapons see of a ball: a thing with one round body
+function thing(b) {
+  return {
+    id: 'ball' + b.i, name: 'Ball', extra: true, ghost: true, ball: R, scale: R / .66, r: .62, h: 2.9, eye: 1.35, p: V(), v: b.v, yaw: 0, pitch: 0,
+    hp: 100, maxHp: 100, alive: false, owner: null, bot: false, dummy: false, king: false, safe: 0, st: {}, look: { char: 0, fit: 0, skin: 0 }, w: null, load: [], move: 'ground', firing: false,
+    hit(dmg, o) { struck(b, dmg, o); },
+  };
+}
+// ball 0 is the one that is always there, ball 1 the golden one that comes late
+function makeBall(i) {
+  const b = { i, on: false, p: V(), v: V(), at: V(), av: V(), mark: V(), push: V(), by: null, wait: 0, send: 0, still: 0, hop: 0, last: null, cheer: 0, into: -1, bump: 0, trail: 0, mine: 0 };
+  b.t = thing(b);
+  return b;
+}
+const live = b => X && S && b.on && b.into < 0 && G.phase == 'play' && G.time >= b.wait;
 
 // ---------- where things go ----------
 const floor = (x, z, y = 1.2) => (G.world.float || ((a, b, c) => G.world.ground(a, b, c)))(x, z, y);
 function cluttered(g) {
   let n = 0;
   const tx = -g.nz, tz = g.nx;
-  for (let l = -6; l <= 6; l += 2) for (let d = -3; d <= 6; d += 1.5) for (const h of [.6, 2.4, 4.4, 6.2]) {
-    if (G.world.solid(g.x + tx * l + g.nx * d, g.y + h, g.z + tz * l + g.nz * d)) n++;
+  for (let l = -6; l <= 6; l += 2) {
+    for (let d = -3; d <= 6; d += 1.5) {
+      for (const h of [.6, 2.4, 4.4, 6.2]) {
+        if (G.world.solid(g.x + tx * l + g.nx * d, g.y + h, g.z + tz * l + g.nz * d)) n++;
+      }
+    }
   }
   return n;
 }
@@ -33,35 +54,42 @@ function place() {
   const from = X.side(0), to = X.side(1), along = Math.abs(to.x - from.x) > Math.abs(to.z - from.z) ? 1 : 0;
   for (const axis of [0, 1]) {
     const half = axis ? b.x : b.z, wide = axis ? b.z : b.x;
-    for (const u of [0, -5, 5, -10, 10, -15, 15]) for (const d of [3.6, 5, 7, 10, 13]) {
-      if (Math.abs(u) + WIDE / 2 + 1 > wide) continue;
-      const pair = [-1, 1].map(s => {
-        const x = axis ? s * (half - d) : s * u, z = axis ? s * u : s * (half - d);
-        return { x, y: floor(x, z), z, nx: axis ? -s : 0, nz: axis ? 0 : -s };
-      });
-      const cost = cluttered(pair[0]) + cluttered(pair[1]) + Math.abs(u) * .2 + (d - 3.6) * .4 + (axis != along ? 6 : 0);
-      if (cost < top) { top = cost; best = pair; }
+    for (const u of [0, -5, 5, -10, 10, -15, 15]) {
+      for (const d of [3.6, 5, 7, 10, 13]) {
+        if (Math.abs(u) + WIDE / 2 + 1 > wide) continue;
+        const pair = [-1, 1].map(s => {
+          const x = axis ? s * (half - d) : s * u, z = axis ? s * u : s * (half - d);
+          return { x, y: floor(x, z), z, nx: axis ? -s : 0, nz: axis ? 0 : -s };
+        });
+        const cost = cluttered(pair[0]) + cluttered(pair[1]) + Math.abs(u) * .2 + (d - 3.6) * .4 + (axis != along ? 6 : 0);
+        if (cost < top) { top = cost; best = pair; }
+      }
     }
   }
   return best;
 }
+function openAt(x, y, z) {
+  for (let h = 1; h < 12; h += 2) {
+    for (const [a, c] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) if (G.world.solid(x + a, y + h, z + c)) return false;
+  }
+  return true;
+}
 // the open place nearest the middle
 function middle() {
-  for (let r = 0; r < 24; r += 2.5) for (let i = 0; i < (r ? 10 : 1); i++) {
-    const x = Math.cos(i * .628) * r, z = Math.sin(i * .628) * r, y = floor(x, z, 40);
-    if (y > 3) continue;
-    let open = true;
-    for (let h = 1; h < 12 && open; h += 2) for (const [a, c] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) if (G.world.solid(x + a, y + h, z + c)) { open = false; break; }
-    if (open) return V(x, y + R, z);
+  for (let r = 0; r < 24; r += 2.5) {
+    for (let i = 0; i < (r ? 10 : 1); i++) {
+      const x = Math.cos(i * .628) * r, z = Math.sin(i * .628) * r, y = floor(x, z, 40);
+      if (y <= 3 && openAt(x, y, z)) return V(x, y + R, z);
+    }
   }
   return V(0, floor(0, 0, 60) + R, 0);
 }
 
 // ---------- drawing ----------
-function ballMesh() {
-  const b = new Vinyl(), cols = ['#e8333f', '#fff6e6', '#4be1ff', '#fff6e6', '#ffcb1f', '#fff6e6'];
+function ballMesh(cols, cap) {
+  const b = new Vinyl();
   cols.forEach((c, i) => b.add(new THREE.SphereGeometry(R, 7, 22, i * Math.PI / 3, Math.PI / 3), c, b.at(0, 0, 0), .13));
-  for (const s of [1, -1]) b.egg('#fff6e6', 0, s * (R - .06), 0, .62, .16, .62, .07);
+  for (const s of [1, -1]) b.egg(cap, 0, s * (R - .06), 0, .62, .16, .62, .07);
   return b.mesh(mats.decor, true);
 }
 function goalMesh(g, c) {
@@ -77,301 +105,464 @@ function goalMesh(g, c) {
   b.beam(c, .34, at(-w, HIGH, 0), at(w, HIGH, 0), .07, 10);
   b.beam(c, .2, at(-w, HIGH * .7, DEEP), at(w, HIGH * .7, DEEP), .05, 8);
   b.beam(c, .16, at(-w, .15, DEEP), at(w, .15, DEEP), .04, 6);
-  for (let l = -w + 1.1; l < w; l += 1.1) { b.beam('#fff6e6', .045, at(l, HIGH, 0), at(l, HIGH * .7, DEEP), 0, 4); b.beam('#fff6e6', .045, at(l, HIGH * .7, DEEP), at(l, 0, DEEP), 0, 4); }
+  // a wide stripe on the ground, so the mouth reads from far away
+  b.beam(c, .18, at(-w, .06, -.6), at(w, .06, -.6), 0, 6);
+  for (let l = -w + 1.1; l < w; l += 1.1) {
+    b.beam('#fff6e6', .045, at(l, HIGH, 0), at(l, HIGH * .7, DEEP), 0, 4);
+    b.beam('#fff6e6', .045, at(l, HIGH * .7, DEEP), at(l, 0, DEEP), 0, 4);
+  }
   for (let y = 1; y < HIGH * .7; y += 1.2) b.beam('#fff6e6', .045, at(-w, y, DEEP), at(w, y, DEEP), 0, 4);
   return b.mesh(mats.decor, true);
 }
 function drop() {
   if (!view) return;
-  for (const o of [view.ball, view.ring, ...view.goals]) {
+  for (const o of [...view.balls, ...view.rings, ...view.goals]) {
     o.removeFromParent();
     o.traverse(m => m.geometry?.dispose());
   }
-  view.ring.material.dispose();
+  for (const o of view.rings) o.material.dispose();
   view = null;
 }
 function build() {
   drop();
   if (!goals.length) return;
   const col = t => '#' + new THREE.Color(X.TEAMC[t]).getHexString();
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff6e6', transparent: true, opacity: .7, depthWrite: false }));
-  view = { ball: ballMesh(), ring, goals: goals.map((g, t) => goalMesh(g, col(t))) };
-  X.layer.add(view.ball, ring, ...view.goals);
+  const ring = c => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .75, depthWrite: false }));
+    m.visible = false;
+    return m;
+  };
+  view = {
+    balls: [ballMesh(['#e8333f', '#fff6e6', '#4be1ff', '#fff6e6', '#ffcb1f', '#fff6e6'], '#fff6e6'), ballMesh(['#ffcb1f', '#ffe680', '#ff9a1f', '#ffcb1f', '#ffe680', '#ff9a1f'], '#fff6e6')],
+    rings: [ring('#fff6e6'), ring('#ffcb1f')],
+    goals: goals.map((g, t) => goalMesh(g, col(t))),
+  };
+  for (const m of view.balls) m.visible = false;
+  X.layer.add(...view.balls, ...view.rings, ...view.goals);
+}
+
+// ---------- pushing ----------
+function shove(b, x, y, z, by = null) {
+  b.v.x += x; b.v.y += y; b.v.z += z;
+  b.v.clampLength(0, MOST);
+  if (by != null) b.last = by;
+  b.still = Math.max(b.still, G.time);
+}
+// a weapon got it, on the page that shot
+function struck(b, dmg, o) {
+  if (!live(b) || !(dmg > 0) || o.w == 'slam') return;
+  const by = o.by?.id ?? o.by ?? null, p = by != null && G.players.get(by);
+  if (by != null ? !p || !G.mine(p) : !X.host) return;
+  const f = Math.min(28, dmg * .1 + (o.knock || 0) * .7);
+  if (o.dir?.isVector3) C.copy(o.dir); else if (is3(o.dir)) C.fromArray(o.dir); else C.set(0, 1, 0);
+  C.normalize();
+  C.y = Math.max(C.y, 0) + .2;
+  C.multiplyScalar(f);
+  if (by === G.me && G.time > b.mine) {
+    b.mine = G.time + .08;
+    G.fx?.hitmark?.(false);
+    A.copy(b.p).addScaledVector(B.copy(C).normalize(), -R);
+    G.fx?.puff?.({ p: A.clone(), s: .3, grow: .12, c: '#ffffff', c2: '#ffcb1f', life: .22 });
+  }
+  if (X.host) { shove(b, C.x, C.y, C.z, by); b.hop = 0; return; }
+  b.push.add(C);
+  b.by = by;
+}
+// a guest sends what it did a few times a second, not once a bullet
+let pushT = 0;
+function flush(dt) {
+  if ((pushT -= dt) > 0) return;
+  pushT = PUSH;
+  for (const b of S.balls) {
+    if (!b.by || b.push.lengthSq() < .01) continue;
+    b.push.clampLength(0, 30);
+    X.ask('bpush', { a: b.by, i: b.i, v: [+b.push.x.toFixed(2), +b.push.y.toFixed(2), +b.push.z.toFixed(2)] });
+    b.push.set(0, 0, 0);
+    b.by = null;
+  }
+}
+function onSlam(d) {
+  if (!S || !X.host || !is3(d.p)) return;
+  for (const b of S.balls) {
+    if (!live(b)) continue;
+    C.copy(b.p).sub(A.fromArray(d.p));
+    const l = C.length() || 1;
+    if (l <= R + 5) shove(b, C.x / l * 10, 13, C.z / l * 10);
+  }
 }
 
 // ---------- the host ----------
-function shove(x, y, z, by = null) {
-  S.v.x += x; S.v.y += y; S.v.z += z;
-  S.v.clampLength(0, MOST);
-  if (by != null) S.last = by;
-}
-const live = () => X && S && X.host && G.phase == 'play' && G.time >= S.wait && S.into < 0;
-function onBoom(d) {
-  if (!live() || d.w == 'suck' || !is3(d.p) || !(d.r > 0)) return;
-  C.copy(S.p).sub(A.fromArray(d.p));
-  const l = C.length() || 1, gap = Math.max(0, l - R), r = Math.min(d.r, 12);
-  if (gap > r) return;
-  const k = 1 - gap / (r + .5), f = Math.min(30, r * 3.4) * k;
-  C.divideScalar(l);
-  shove(C.x * f, C.y * f + k * 5, C.z * f, d.by);
-  S.hop = 0;
-}
-// how far along the ray it meets the ball, -1 not at all
-function meets(o, d) {
-  C.copy(S.p).sub(o);
-  const t = C.dot(d), q = C.lengthSq() - t * t, rr2 = R * R;
-  return t < 0 || q > rr2 ? -1 : Math.max(0, t - Math.sqrt(rr2 - q));
-}
-function onShot(d) {
-  if (!X || !S || !is3(d.o) || !is3(d.d) || typeof d.x == 'string') return;
-  const D = G.weapons?.defs?.[d.w];
-  if (!D || !D.melee && D.speed != Infinity) return;   // what flies ends in a bang of its own
-  A.fromArray(d.o); B.fromArray(d.d).normalize();
-  const t = meets(A, B), reach = D.melee ? 5 : Math.min(D.range || 40, 90);
-  if (t < 0 || t > reach) return;
-  const wall = G.world.ray(A, B, t);
-  if (wall && wall.t < t - .3) return;
-  C.copy(B).multiplyScalar(t).add(A);
-  G.fx?.puff?.({ p: C.clone(), s: .22, grow: .1, c: '#ffffff', c2: '#ffcb1f', life: .25 });
-  if (!live()) return;
-  const f = D.melee ? 9 : clamp((D.hit || 8) * .045 * (num(d.x) ? clamp(d.x, 1, 4) : 1), .35, 5);
-  shove(B.x * f, Math.max(B.y, 0) * f + f * .25, B.z * f, d.id);
-}
-function onSlam(d) {
-  if (!live() || !is3(d.p)) return;
-  C.copy(S.p).sub(A.fromArray(d.p));
-  const l = C.length() || 1;
-  if (l > R + 5) return;
-  shove(C.x / l * 10, 8, C.z / l * 10);
-}
-function bodies() {
+function bodies(b) {
   for (const p of G.players.values()) {
     if (!p.alive) continue;
     const s = p.scale || 1;
-    A.set(p.p.x, clamp(S.p.y, p.p.y + .5 * s, p.p.y + 2.3 * s), p.p.z);
-    C.copy(S.p).sub(A);
+    A.set(p.p.x, clamp(b.p.y, p.p.y + .5 * s, p.p.y + 2.3 * s), p.p.z);
+    C.copy(b.p).sub(A);
     const l = C.length() || 1, over = R + .65 * s - l;
     if (over <= 0) continue;
     C.divideScalar(l);
-    const into = (p.v.x - S.v.x) * C.x + (p.v.y - S.v.y) * C.y + (p.v.z - S.v.z) * C.z;
-    const f = Math.max(into, 0) * .55 + over * 1.4 + .3;
-    shove(C.x * f, Math.max(0, C.y) * f + Math.max(into, 0) * .12, C.z * f, p.id);
-    S.hop = 0;
+    const into = (p.v.x - b.v.x) * C.x + (p.v.y - b.v.y) * C.y + (p.v.z - b.v.z) * C.z;
+    // a running start sends it flying, standing in the way only nudges
+    const f = Math.max(into, 0) * .7 + over * 1.4 + .3;
+    shove(b, C.x * f, Math.max(0, C.y) * f + Math.max(into, 0) * .2, C.z * f, p.id);
+    b.hop = 0;
   }
 }
 const DIRS = [];
-for (let y = -1; y <= 1; y++) for (let i = 0; i < 8; i++) {
-  const a = i * Math.PI / 4, c = y ? .72 : 1;
-  DIRS.push(V(Math.cos(a) * c, y * .7, Math.sin(a) * c).normalize());
+for (let y = -1; y <= 1; y++) {
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, c = y ? .72 : 1;
+    DIRS.push(V(Math.cos(a) * c, y * .7, Math.sin(a) * c).normalize());
+  }
 }
 DIRS.push(V(0, 1, 0));
-function blocks() {
+const crumble = (p, r) => G.send('boom', { p: arr(p), r, w: 'suck', by: null, s: Math.random() * 1e9 | 0 });
+function blocks(b) {
   N.set(0, 0, 0);
   let n = 0;
+  const bd = G.world.bounds;
   for (const d of DIRS) {
-    A.copy(S.p).addScaledVector(d, R * .96);
-    if (A.y > .2 && Math.abs(A.x) < G.world.bounds.x && Math.abs(A.z) < G.world.bounds.z && G.world.solid(A.x, A.y, A.z)) { N.sub(d); n++; }
+    A.copy(b.p).addScaledVector(d, R * .96);
+    if (A.y > .2 && Math.abs(A.x) < bd.x && Math.abs(A.z) < bd.z && G.world.solid(A.x, A.y, A.z)) { N.sub(d); n++; }
   }
   if (!n || N.lengthSq() < 1e-4) return;
   N.normalize();
-  const into = S.v.dot(N);
+  const into = b.v.dot(N);
   if (into < 0) {
     // hit hard: the wall gives
-    if (into < -17) G.send('boom', { p: arr(A.copy(S.p).addScaledVector(N, -R)), r: 2.2, w: 'suck', by: null, s: Math.random() * 1e9 | 0 });
-    S.v.addScaledVector(N, -into * 1.65);
+    if (into < -14) crumble(A.copy(b.p).addScaledVector(N, -R), 2.4);
+    b.v.addScaledVector(N, -into * (1 + BOUNCE));
   }
-  S.p.addScaledVector(N, .08);
+  b.p.addScaledVector(N, .08);
 }
 // the floor under a round thing
-function rest() {
-  let y = floor(S.p.x, S.p.z, S.p.y) + R;
+function rest(b) {
+  let y = floor(b.p.x, b.p.z, b.p.y) + R;
   for (const o of [R * .55, R * .85]) {
     const up = Math.sqrt(R * R - o * o);
-    for (const [a, c] of [[o, 0], [-o, 0], [0, o], [0, -o]]) y = Math.max(y, floor(S.p.x + a, S.p.z + c, S.p.y - up * .6) + up);
+    for (const [a, c] of [[o, 0], [-o, 0], [0, o], [0, -o]]) y = Math.max(y, floor(b.p.x + a, b.p.z + c, b.p.y - up * .6) + up);
   }
   return y;
 }
-function posts() {
-  for (const g of goals) for (const s of [-WIDE / 2, WIDE / 2]) {
-    const x = g.x - g.nz * s, z = g.z + g.nx * s, dx = S.p.x - x, dz = S.p.z - z, l = Math.hypot(dx, dz) || 1;
-    if (l >= R + .34 || S.p.y > g.y + HIGH + R) continue;
-    const nx = dx / l, nz = dz / l, into = S.v.x * nx + S.v.z * nz;
-    S.p.x = x + nx * (R + .34); S.p.z = z + nz * (R + .34);
-    if (into < 0) { S.v.x -= nx * into * 1.7; S.v.z -= nz * into * 1.7; if (into < -5) X.sound('tap', S.p); }
-  }
-}
 const depth = (g, p) => -((p.x - g.x) * g.nx + (p.z - g.z) * g.nz);
 const side = (g, p) => (p.x - g.x) * -g.nz + (p.z - g.z) * g.nx;
-function hopHome() {
-  const up = 21, grav = 16 * G.grav, t = 2 * up / grav;
-  S.v.set((mid.x - S.p.x) / t, up, (mid.z - S.p.z) / t);
-  S.hop = G.time + t * .85;
-  S.still = G.time;
-  X.sound('jump', S.p);
+function posts(b, g) {
+  for (const s of [-WIDE / 2, WIDE / 2]) {
+    const x = g.x - g.nz * s, z = g.z + g.nx * s, dx = b.p.x - x, dz = b.p.z - z, l = Math.hypot(dx, dz) || 1;
+    if (l >= R + .34 || b.p.y > g.y + HIGH + R) continue;
+    const nx = dx / l, nz = dz / l, into = b.v.x * nx + b.v.z * nz;
+    b.p.x = x + nx * (R + .34); b.p.z = z + nz * (R + .34);
+    if (into < 0) {
+      b.v.x -= nx * into * 1.8; b.v.z -= nz * into * 1.8;
+      if (into < -5) X.sound('tap', b.p);
+    }
+  }
 }
-function simulate(dt) {
-  const n = Math.max(1, Math.ceil(dt * S.v.length() / .5)), h = dt / n, b = G.world.bounds;
+// the net and the roof are solid from outside, so the only way in is through the mouth
+function net(b, g) {
+  const d = depth(g, b.p), l = side(g, b.p), y = b.p.y - g.y, pad = R * .8;
+  if (d <= .3 || d >= DEEP + pad || Math.abs(l) >= WIDE / 2 + pad || y >= HIGH + pad) return;
+  const top = HIGH + pad - y, flank = WIDE / 2 + pad - Math.abs(l), back = DEEP + pad - d;
+  const bd = G.world.bounds, roomBehind = Math.abs(b.p.x - g.nx * back) < bd.x - R && Math.abs(b.p.z - g.nz * back) < bd.z - R;
+  if (top <= flank && (!roomBehind || top <= back)) {
+    b.p.y += top;
+    b.v.y = Math.abs(b.v.y) * BOUNCE + 4;
+  } else if (roomBehind && back < flank) {
+    b.p.x -= g.nx * back; b.p.z -= g.nz * back;
+    const into = b.v.x * g.nx + b.v.z * g.nz;
+    if (into > 0) { b.v.x -= g.nx * into * 1.7; b.v.z -= g.nz * into * 1.7; }
+  } else {
+    const s = Math.sign(l) || 1, tx = -g.nz * s, tz = g.nx * s, into = b.v.x * tx + b.v.z * tz;
+    b.p.x += tx * flank; b.p.z += tz * flank;
+    if (into < 0) { b.v.x -= tx * into * 1.7; b.v.z -= tz * into * 1.7; }
+  }
+}
+function hopHome(b) {
+  const up = 22, grav = GRAV * G.grav, t = 2 * up / grav;
+  b.v.set((mid.x - b.p.x) / t, up, (mid.z - b.p.z) / t);
+  b.hop = G.time + t * .85;
+  b.still = G.time;
+  X.sound('jump', b.p);
+}
+// the arena walls: a fast ball rides up them, a slow one rolls back off so nobody has to dig it out of a corner
+function walls(b, h) {
+  const bd = G.world.bounds;
+  for (const a of ['x', 'z']) {
+    const edge = bd[a] - R * .8, s = Math.sign(b.p[a]);
+    if (Math.abs(b.p[a]) > edge) {
+      b.p[a] = s * edge;
+      const out = b.v[a] * s;
+      if (out > 0) {
+        b.v[a] *= -.75;
+        if (out > 9) b.v.y += out * .3;
+      }
+    } else if (Math.abs(b.p[a]) > edge - 1.2 && b.v.lengthSq() < 20) b.v[a] -= s * 5 * h;
+  }
+}
+function simulate(b, dt) {
+  const n = Math.max(1, Math.ceil(dt * b.v.length() / .5)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    const before = goals.map(g => depth(g, S.p));
-    S.v.y -= 16 * G.grav * h;
-    S.v.multiplyScalar(Math.exp(-(S.hop ? 0 : .22) * h));
-    S.p.addScaledVector(S.v, h);
-    for (const a of ['x', 'z']) {
-      const edge = b[a] - R * .8;
-      if (Math.abs(S.p[a]) > edge) { S.p[a] = Math.sign(S.p[a]) * edge; if (S.v[a] * S.p[a] > 0) S.v[a] *= -.7; }
-    }
-    if (S.p.y > 45) { S.p.y = 45; S.v.y = Math.min(S.v.y, 0); }
+    const d0 = depth(goals[0], b.p), d1 = depth(goals[1], b.p);
+    b.v.y -= GRAV * G.grav * h;
+    b.v.multiplyScalar(Math.exp(-(b.hop ? 0 : .2) * h));
+    b.p.addScaledVector(b.v, h);
+    walls(b, h);
+    if (b.p.y > 45) { b.p.y = 45; b.v.y = Math.min(b.v.y, 0); }
     // on its way home it flies over everything
-    if (!S.hop || S.v.y < 0 && G.time > S.hop) { blocks(); S.hop = 0; }
-    posts();
-    const y = rest();
-    if (S.p.y <= y) {
-      S.p.y += (y - S.p.y) * Math.min(1, h * 25);
-      if (S.v.y < -4) { X.sound('tap', S.p); S.v.y *= -.62; } else if (S.v.y < 0) S.v.y = 0;
-      const k = Math.exp(-.7 * h);
-      S.v.x *= k; S.v.z *= k;
+    if (!b.hop || b.v.y < 0 && G.time > b.hop) { blocks(b); b.hop = 0; }
+    const y = rest(b);
+    if (b.p.y <= y) {
+      b.p.y += (y - b.p.y) * Math.min(1, h * 25);
+      if (b.v.y < -4) b.v.y *= -BOUNCE;
+      else if (b.v.y < 0) b.v.y = 0;
+      const k = Math.exp(-.65 * h);
+      b.v.x *= k; b.v.z *= k;
     }
-    for (let t = 0; t < goals.length; t++) {
-      const g = goals[t], d = depth(g, S.p);
-      if (before[t] <= .3 && d > .3 && Math.abs(side(g, S.p)) < WIDE / 2 - .6 && S.p.y - g.y < HIGH) return scored(t);
+    for (let t = 0; t < 2; t++) {
+      const g = goals[t], was = t ? d1 : d0;
+      posts(b, g);
+      if (was <= .3 && depth(g, b.p) > .3 && Math.abs(side(g, b.p)) < WIDE / 2 - .4 && b.p.y - g.y < HIGH) return scored(b, t);
+      net(b, g);
     }
   }
 }
 // t: whose goal it went into
-function scored(t) {
-  const team = 1 - t, last = G.players.get(S.last);
-  X.point(team, 1);
+function scored(b, t) {
+  const team = 1 - t, last = G.players.get(b.last), worth = b.i ? 2 : 1;
+  X.point(team, worth);
   for (const p of X.teams[team]) X.add(p.id, 5, arr(p.p));
-  if (last && X.team(last) == team) X.add(last.id, 10, arr(last.p));
-  X.send('bgoal', { i: t, a: last ? last.id : undefined, n: Math.round((G.time + CHEER) * 10), p: arr(S.p) });
+  if (last && X.team(last) == team) X.add(last.id, 10 * worth, arr(last.p));
+  X.send('bgoal', { i: t, a: last?.id, n: Math.round((G.time + CHEER) * 10), p: arr(b.p), v: [b.i, worth] });
 }
-function tell() {
-  X.send('bat', { p: arr(S.p), v: [+S.v.x.toFixed(1), +S.v.y.toFixed(1), +S.v.z.toFixed(1)] });
+const decided = () => X.score[0] != X.score[1] && (S.ot || Math.max(...X.score) >= WIN);
+// back to the middle. all: everybody starts again from their own goal
+function kickoff(b, all) {
+  A.copy(mid);
+  // the golden one drops beside the other
+  if (b.i && openAt(mid.x + 6, mid.y - R, mid.z)) A.x += 6;
+  X.send('bkick', { i: b.i, p: arr(A), n: Math.round((G.time + KICK) * 10), k: all ? 'all' : 'one' });
 }
-function run(dt) {
-  if (S.into >= 0) {
-    // in the net: it slows and stays there while they cheer
-    const g = goals[S.into];
-    if (depth(g, S.p) > 1.1) S.v.x = S.v.z = 0;
-    S.v.y -= 16 * G.grav * dt;
-    S.p.addScaledVector(S.v, dt);
-    S.p.y = Math.max(S.p.y, g.y + R);
-    S.v.multiplyScalar(Math.exp(-3 * dt));
-    if (G.time >= S.cheer && Math.max(X.score[0], X.score[1]) < WIN) X.send('bkick', { p: arr(mid), n: Math.round((G.time + 2) * 10) });
-  } else if (G.time >= S.wait) {
-    bodies();
-    simulate(Math.min(dt, .05));
-    if (S.into >= 0) return;
-    // never stuck
-    if (S.p.distanceToSquared(S.mark) > 2.5 || G.time < S.still) { S.mark.copy(S.p); S.still = G.time; }
-    else if (G.time - S.still > STILL) {
-      if (Math.hypot(S.p.x - mid.x, S.p.z - mid.z) > 3) hopHome();
-      else { shove(rr(-7, 7), 12, rr(-7, 7)); S.still = G.time; }
-    }
-    if (G.world.solid(S.p.x, S.p.y, S.p.z) || !num(S.p.x + S.p.y + S.p.z)) { if (!num(S.p.x + S.p.y + S.p.z)) { S.p.copy(mid); S.v.set(0, 0, 0); } else S.p.y += 20 * dt; }
-    // blocks that grew back into a goal go again
-    if ((S.solidT -= dt) < 0) {
-      S.solidT = 3;
-      for (const g of goals) if (cluttered(g) > 2) G.send('boom', { p: [+(g.x + g.nx).toFixed(2), +(g.y + 3.5).toFixed(2), +(g.z + g.nz).toFixed(2)], r: 6, w: 'suck', by: null, s: Math.random() * 1e9 | 0 });
-    }
+function never(b, dt) {
+  // never stuck: one that has not gone anywhere for a while breaks what holds it and flies home
+  if (b.p.distanceToSquared(b.mark) > 6) { b.mark.copy(b.p); b.still = G.time; }
+  else if (G.time - b.still > STILL) {
+    crumble(b.p, 3.5);
+    if (Math.hypot(b.p.x - mid.x, b.p.z - mid.z) > 5) hopHome(b);
+    else { shove(b, rr(-8, 8), 14, rr(-8, 8)); b.still = G.time; }
   }
-  if ((S.send -= dt) < 0) { S.send = S.v.lengthSq() > .1 ? SEND : .7; tell(); }
+  if (!num(b.p.x + b.p.y + b.p.z)) { b.p.copy(mid); b.v.set(0, 0, 0); }
+  else if (G.world.solid(b.p.x, b.p.y, b.p.z)) b.p.y += 20 * dt;
+}
+function tell(b) {
+  X.send('bat', { i: b.i, p: arr(b.p), v: [+b.v.x.toFixed(1), +b.v.y.toFixed(1), +b.v.z.toFixed(1)] });
+}
+function collide() {
+  const [a, b] = S.balls;
+  if (!live(a) || !live(b)) return;
+  C.copy(b.p).sub(a.p);
+  const l = C.length() || 1, over = R * 2 - l;
+  if (over <= 0) return;
+  C.divideScalar(l);
+  const into = Math.max(0, (a.v.x - b.v.x) * C.x + (a.v.y - b.v.y) * C.y + (a.v.z - b.v.z) * C.z);
+  const f = into * .9 + over * 3;
+  shove(a, -C.x * f, -C.y * f, -C.z * f);
+  shove(b, C.x * f, C.y * f, C.z * f);
+}
+let clutterT = 2;
+function run(dt) {
+  // the last minute brings the golden one, worth two
+  if (!S.balls[1].on && G.endsAt - G.time < LATE && !decided()) {
+    X.send('bgold', {});
+    kickoff(S.balls[1], false);
+  }
+  for (const b of S.balls) {
+    if (!b.on) continue;
+    if (b.into >= 0) {
+      // with both balls in play nobody is sent home, it just goes on
+      if (G.time >= b.cheer && !decided()) kickoff(b, !S.balls[1].on);
+    } else if (G.time >= b.wait) {
+      bodies(b);
+      simulate(b, Math.min(dt, .05));
+      if (b.into >= 0) continue;
+      never(b, dt);
+    }
+    if ((b.send -= dt) < 0) { b.send = b.v.lengthSq() > .1 ? SEND : .7; tell(b); }
+  }
+  collide();
+  // blocks that grew back into a goal go again
+  if ((clutterT -= dt) < 0) {
+    clutterT = 3;
+    for (const g of goals) if (cluttered(g) > 2) crumble(A.set(g.x + g.nx, g.y + 3.5, g.z + g.nz), 6);
+  }
 }
 
 // ---------- what bots want ----------
 const want = new Map();
-// bots only aim at monkes by themselves, so their shots at the ball are pulled here
-function gunners() {
-  for (const [id, o] of want) {
-    const p = G.players.get(id);
-    if (!p?.alive || !o.shoot || G.time < o.next) continue;
-    if (G.time > o.until) { o.until = G.time + rr(.4, 1); o.next = o.until + rr(.5, 1.6); continue; }
-    A.set(S.p.x - p.p.x + rr(-1, 1), S.p.y - p.p.y - p.eye * (p.scale || 1) + rr(-1, 1), S.p.z - p.p.z + rr(-1, 1)).normalize();
-    p.yaw = Math.atan2(-A.x, -A.z);
-    p.pitch = Math.asin(clamp(A.y, -1, 1));
-    G.weapons.fire?.(p, A.clone());
-  }
-}
 function botWant(b) {
   if (!S || !goals.length) return null;
   const t = X.team(b);
   if (t < 0) return null;
-  for (const q of X.teams[1 - t]) if (q.alive && q.p.distanceToSquared(b.p) < 40) { const w = want.get(b.id); if (w) w.shoot = false; return null; }   // somebody in the face
+  const mates = X.teams[t], nr = mates.indexOf(b), keeper = mates.length > 2 && nr == 0;
+  const both = S.balls.filter(q => q.on && q.into < 0), mine = goals[t], theirs = goals[1 - t];
+  if (!both.length) return null;
+  // the keeper minds whatever is nearest its goal, the others share the balls between them
+  const q = keeper
+    ? both.reduce((a, c) => (Math.hypot(c.p.x - mine.x, c.p.z - mine.z) < Math.hypot(a.p.x - mine.x, a.p.z - mine.z) ? c : a))
+    : both[nr % both.length];
+  // somebody right in the face comes first, unless the ball is here too
+  if (b.p.distanceTo(q.p) > 12) for (const e of X.teams[1 - t]) if (e.alive && e.p.distanceToSquared(b.p) < 36) return null;
   let o = want.get(b.id);
-  if (!o) want.set(b.id, o = { go: V(), at: null, fire: false, run: true, shoot: false, next: 0, until: 0 });
-  const mine = goals[t], theirs = goals[1 - t], keeper = X.teams[t].length > 2 && X.teams[t].indexOf(b) == 0;
-  // the way it should go
-  A.set(theirs.x - S.p.x, 0, theirs.z - S.p.z).normalize();
-  B.set(S.p.x - b.p.x, 0, S.p.z - b.p.z);
+  if (!o) want.set(b.id, o = { go: V(), at: null, fire: false, run: true });
+  A.set(theirs.x - q.p.x, 0, theirs.z - q.p.z).normalize();
+  B.set(q.p.x - b.p.x, 0, q.p.z - b.p.z);
   const d = B.length(), behind = B.normalize().dot(A);
-  if (keeper && Math.hypot(S.p.x - mine.x, S.p.z - mine.z) > 22) o.go.set(mine.x + (S.p.x - mine.x) * .25, mine.y, mine.z + (S.p.z - mine.z) * .25);
+  if (keeper && Math.hypot(q.p.x - mine.x, q.p.z - mine.z) > 22) o.go.set(mine.x + (q.p.x - mine.x) * .25, mine.y, mine.z + (q.p.z - mine.z) * .25);
   else {
-    const back = behind > .6 ? 1.5 : R + 5;
-    o.go.set(S.p.x - A.x * back, 0, S.p.z - A.z * back);
+    // each comes in from its own angle, so they do not queue up
+    const back = behind > .6 ? 1.5 : R + 5, wide = (nr % 3 - 1) * (behind > .6 ? .5 : 3);
+    o.go.set(q.p.x - A.x * back - A.z * wide, 0, q.p.z - A.z * back + A.x * wide);
     // round it, not through it
-    if (behind < 0 && d < 10) { const s = (b.id.charCodeAt(b.id.length - 1) & 1) ? 6 : -6; o.go.x += -A.z * s; o.go.z += A.x * s; }
+    if (behind < 0 && d < 10) { const s = nr & 1 ? 6 : -6; o.go.x += -A.z * s; o.go.z += A.x * s; }
     const bd = G.world.bounds;
     o.go.x = clamp(o.go.x, 1 - bd.x, bd.x - 1); o.go.z = clamp(o.go.z, 1 - bd.z, bd.z - 1);
-    o.go.y = floor(o.go.x, o.go.z, S.p.y);
+    o.go.y = floor(o.go.x, o.go.z, q.p.y);
   }
-  o.shoot = G.time >= S.wait && S.into < 0 && d < 26 && d > R + 2 && behind > .35;
+  // shoot only when the push goes the right way, never into the own goal
+  const shoot = G.time >= q.wait && d < 30 && d > R + 2 && behind > .2;
+  o.at = shoot ? q.t : null;
+  o.fire = shoot;
   return o;
 }
 
-// ---------- everybody ----------
+// ---------- the screen ----------
+const BALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff6e6" stroke="#1c1230" stroke-width="2"/><path d="M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z" fill="#e8333f" stroke="#1c1230" stroke-width="1.6"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 13h-5v9H8v-9H3Z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 function hud(root) {
   const box = document.createElement('div');
-  box.className = 'm3-score';
-  box.innerHTML = '<b></b><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff6e6" stroke="#1c1230" stroke-width="2"/><path d="M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z" fill="#e8333f" stroke="#1c1230" stroke-width="1.6"/></svg></span><b></b>';
+  box.className = 'm3-ball';
+  box.innerHTML = `<div class="m3-score"><b></b><span>${BALL}</span><b></b></div><div class="m3-pill m3-find"><i class="m3-arrow">${ARROW}</i><span></span><em></em></div>`;
   root.append(box);
-  E = { box, n: box.querySelectorAll('b') };
+  E = { box, n: box.querySelectorAll('b'), arrow: box.querySelector('.m3-arrow'), far: box.querySelector('.m3-find span'), tag: box.querySelector('em'), turn: null };
   E.n.forEach((b, t) => { b.style.background = '#' + new THREE.Color(X.TEAMC[t]).getHexString(); });
 }
+const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 function draw() {
-  if (!E || !X) return;
-  E.n.forEach((b, t) => { const s = String(X.score[t] || 0); if (b.textContent != s) b.textContent = s; });
-  const me = X.team(G.self());
-  E.n.forEach((b, t) => b.classList.toggle('m3-mine', t == me));
+  if (!E || !X || !S) return;
+  const me = G.self(), t = X.team(me);
+  E.n.forEach((b, i) => { set(b, String(X.score[i] || 0)); b.classList.toggle('m3-mine', i == t); });
+  set(E.tag, S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : '');
+  E.tag.classList.toggle('m3-gold', S.ot || S.balls[1].on);
+  // which way the nearest ball is
+  let q = null;
+  for (const b of S.balls) if (b.on && b.into < 0 && (!q || b.p.distanceToSquared(me.p) < q.p.distanceToSquared(me.p))) q = b;
+  E.arrow.parentNode.classList.toggle('m3-none', !q);
+  if (!q || !me) return;
+  const yaw = Math.atan2(me.p.x - q.p.x, me.p.z - q.p.z);
+  const turn = Math.round((me.yaw - yaw) * 36 / Math.PI) * 5;
+  if (turn !== E.turn) { E.turn = turn; E.arrow.style.transform = `rotate(${turn}deg)`; }
+  set(E.far, Math.round(Math.hypot(q.p.x - me.p.x, q.p.z - me.p.z)) + ' m');
 }
-function look(dt) {
+
+// ---------- everybody ----------
+function bang(p, r, c) {
+  G.fx?.explode?.(p, r, { c, c2: '#3a2d44' });
+  G.fx?.ring?.(p, r * 2.4, .6, c, 0);
+}
+function look(b, dt) {
   if (!view) return;
-  const m = view.ball;
-  if (X.host) m.position.copy(S.p);
-  else {
+  const m = view.balls[b.i], ring = view.rings[b.i], seen = b.on && b.into < 0;
+  m.visible = ring.visible = seen;
+  b.t.alive = seen && G.time >= b.wait;
+  if (!seen) return;
+  const was = m.userData.vy || 0;
+  if (!X.host) {
     // carry on the way it went, and pull towards what was said
-    S.av.y -= 16 * G.grav * dt * (Math.abs(S.av.y) > .5 ? 1 : 0);
-    S.at.addScaledVector(S.av, dt);
-    S.at.y = Math.max(S.at.y, R);
-    if (S.p.distanceToSquared(S.at) > 120) S.p.copy(S.at);
-    else { S.p.addScaledVector(S.av, dt); S.p.lerp(S.at, 1 - Math.exp(-dt * 12)); }
-    S.v.copy(S.av);
-    m.position.copy(S.p);
+    if (G.time >= b.wait && Math.abs(b.av.y) > .5) b.av.y -= GRAV * G.grav * dt;
+    b.at.addScaledVector(b.av, dt);
+    b.at.y = Math.max(b.at.y, R);
+    if (b.p.distanceToSquared(b.at) > 120) b.p.copy(b.at);
+    else { b.p.addScaledVector(b.av, dt); b.p.lerp(b.at, 1 - Math.exp(-dt * 12)); }
+    b.v.copy(b.av);
   }
-  const s = Math.hypot(S.v.x, S.v.z);
-  if (s > .1) m.quaternion.premultiply(Q.setFromAxisAngle(C.set(S.v.z / s, 0, -S.v.x / s), s * dt / R));
-  view.ring.position.set(S.p.x, floor(S.p.x, S.p.z, S.p.y) + .08, S.p.z);
+  b.t.p.set(b.p.x, b.p.y - 1.35 * b.t.scale, b.p.z);
+  m.position.copy(b.p);
+  const s = Math.hypot(b.v.x, b.v.z);
+  if (s > .1) m.quaternion.premultiply(Q.setFromAxisAngle(C.set(b.v.z / s, 0, -b.v.x / s), s * dt / R));
+  const y = floor(b.p.x, b.p.z, b.p.y);
+  // a hard bounce: it swells, dust flies and whoever is near feels it
+  if (was < -9 && b.v.y > 2) {
+    b.bump = 1;
+    X.sound('land', b.p);
+    G.fx?.ring?.(A.set(b.p.x, y + .15, b.p.z), 3 + Math.min(4, -was * .15), .4, '#fff6e6', true);
+    G.fx?.shake?.(clamp(.3 - G.cam.position.distanceTo(b.p) * .01, 0, .25));
+  }
+  m.userData.vy = b.v.y;
+  b.bump = Math.max(0, b.bump - dt * 5);
+  m.scale.setScalar(1 + Math.sin(b.bump * Math.PI) * .09);
+  ring.position.set(b.p.x, y + .08, b.p.z);
+  ring.scale.setScalar(1 + clamp((b.p.y - y - R) * .06, 0, 1));
+  // fast ones leave a streak, the golden one always glitters
+  const fast = b.v.lengthSq() > 300;
+  if (dt > 0 && (fast || b.i) && (b.trail -= dt) <= 0) {
+    b.trail = fast ? .04 : .2;
+    A.copy(b.p);
+    if (!fast) A.add(B.set(rr(-R, R), rr(0, R), rr(-R, R)));
+    G.fx?.puff?.({ p: A.clone(), s: fast ? .8 : .25, grow: .1, c: b.i ? '#ffcb1f' : '#fff6e6', c2: b.i ? '#ff9a1f' : '#b9a9d6', op: .7, life: .35 });
+  }
+}
+// everybody near a goal that goes off is thrown away from it
+function blowAway(at) {
+  for (const p of G.players.values()) {
+    if (!p.alive || !G.mine(p)) continue;
+    const dx = p.p.x - at.x, dz = p.p.z - at.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 22) continue;
+    const f = 30 * (1 - d / 26), v = V(dx / d * f, 7 + f * .35, dz / d * f);
+    if (p.id == G.me && G.player?.knock) G.player.knock(v);
+    else { p.v.add(v); p.ground = false; }
+  }
 }
 function cheers(dt) {
-  if (S.into < 0 || (S.pop -= dt) > 0 || G.time > S.cheer) return;
-  S.pop = .28;
-  const g = goals[S.into], l = rr(-WIDE / 2, WIDE / 2);
-  G.fx?.confetti?.(V(g.x - g.nz * l, g.y + rr(2, HIGH + 2), g.z + g.nx * l), 22);
+  for (const b of S.balls) {
+    if (b.into < 0 || (b.trail -= dt) > 0 || G.time > b.cheer) continue;
+    b.trail = .28;
+    const g = goals[b.into], l = rr(-WIDE / 2, WIDE / 2), at = V(g.x - g.nz * l, g.y + rr(2, HIGH + 2), g.z + g.nx * l);
+    G.fx?.confetti?.(at, 22);
+    bang(at, rr(1.5, 2.6), X.TEAMC[1 - b.into]);
+  }
+}
+function clear() {
+  if (!S) return;
+  for (const b of S.balls) {
+    b.t.alive = false;
+    const i = G.extra.indexOf(b.t);
+    if (i >= 0) G.extra.splice(i, 1);
+  }
 }
 
 export default {
   plain: false,
+  delay: 2,
+  asks: ['bpush'],
   start(x) {
-    X = x; S = fresh();
+    X = x;
+    S = { balls: [makeBall(0), makeBall(1)], ot: false };
+    for (const b of S.balls) G.extra.push(b.t);
     want.clear();
     mid = middle();
     goals = place();
-    S.p.copy(mid).y += 6; S.at.copy(S.p);
-    S.wait = G.time + 3;
+    const b = S.balls[0];
+    b.on = true;
+    b.p.copy(mid).y += 6; b.at.copy(b.p); b.mark.copy(b.p);
+    b.wait = G.time + 3;
+    b.still = b.wait;
     build();
-    if (!hooked) { hooked = true; G.on('boom', onBoom); G.on('shot', onShot); G.on('slam', onSlam); }
+    const t = X.team(G.self());
+    X.say('Monke ball', t < 0 ? 'Blast the ball in' : 'Blast it into ' + X.TEAMN[1 - t]);
+    if (!hooked) { hooked = true; G.on('slam', onSlam); }
   },
   stop() {
     drop();
+    clear();
     E?.box.remove();
     E = X = S = null;
     goals = [];
@@ -379,8 +570,11 @@ export default {
   },
   update(dt) {
     if (!S || !goals.length) return;
-    if (dt > 0 && G.phase == 'play') { if (X.host) { run(dt); gunners(); } cheers(dt); }
-    if (S) look(dt);
+    if (dt > 0 && G.phase == 'play') {
+      if (X.host) run(dt); else flush(dt);
+      cheers(dt);
+    }
+    if (S) for (const b of S.balls) look(b, dt);
   },
   // everybody starts in front of the goal they look after
   respawn(p) {
@@ -389,31 +583,43 @@ export default {
     for (let i = 0; i < 30; i++) {
       const l = rr(-9, 9), d = rr(3, 9 + i * .4), x = g.x - g.nz * l + g.nx * d, z = g.z + g.nx * l + g.nz * d;
       const at = V(x, floor(x, z, g.y + 2 + i * .5) + .02, z);
-      if (G.world.free(at) && (!S || at.distanceTo(S.p) > R + 2)) return { p: at, yaw: Math.atan2(-g.nx, -g.nz) };
+      if (G.world.free(at) && (!S || at.distanceTo(S.balls[0].p) > R + 2)) return { p: at, yaw: Math.atan2(-g.nx, -g.nz) };
     }
   },
   // nobody walks through it
   move(p, v, dt) {
     if (!S || !p.alive) return;
     const s = p.scale || 1;
-    const y = clamp(S.p.y, p.p.y + .5 * s, p.p.y + 2.3 * s), dx = p.p.x - S.p.x, dy = y - S.p.y, dz = p.p.z - S.p.z, l = Math.hypot(dx, dy, dz) || 1, over = R + .6 * s - l;
-    if (over <= 0) return;
-    const nx = dx / l, nz = dz / l, into = v.x * nx + v.z * nz;
-    if (into < 0) { v.x -= nx * into; v.z -= nz * into; }
-    v.x += nx * over * 60 * dt; v.z += nz * over * 60 * dt;
+    for (const b of S.balls) {
+      if (!b.on || b.into >= 0) continue;
+      const y = clamp(b.p.y, p.p.y + .5 * s, p.p.y + 2.3 * s), dx = p.p.x - b.p.x, dy = y - b.p.y, dz = p.p.z - b.p.z, l = Math.hypot(dx, dy, dz) || 1, over = R + .6 * s - l;
+      if (over <= 0) continue;
+      const nx = dx / l, nz = dz / l, into = v.x * nx + v.z * nz;
+      if (into < 0) { v.x -= nx * into; v.z -= nz * into; }
+      v.x += nx * over * 60 * dt; v.z += nz * over * 60 * dt;
+    }
   },
   over(last) {
     if (!X || !S) return last ? { win: [] } : null;
     const [a, b] = X.score, team = a > b ? 0 : b > a ? 1 : -1;
-    if (!last && (Math.max(a, b) < WIN || G.time < S.cheer)) return null;
-    return team < 0 ? { win: [] } : { win: X.teams[team].map(p => p.id), team };
+    if (S.balls.some(q => q.into >= 0 && G.time < q.cheer)) return null;
+    if (!last && !decided()) return null;
+    if (team < 0 && !S.ot) {
+      X.send('bover', { n: Math.round((G.time + OVERTIME) * 10) });
+      for (const q of S.balls) if (q.on) kickoff(q, !q.i);
+      return null;
+    }
+    return team < 0 ? { win: [], team } : { win: X.teams[team].map(p => p.id), team };
   },
   bot: botWant,
   hud,
   draw,
   snapshot() {
     if (!S) return null;
-    return { g: goals.map(g => [g.x, g.y, g.z, g.nx, g.nz]), m: arr(mid), p: arr(S.p), v: arr(S.v), wait: S.wait, cheer: S.cheer, into: S.into, last: S.last };
+    return {
+      g: goals.map(g => [g.x, g.y, g.z, g.nx, g.nz]), m: arr(mid), ot: S.ot,
+      b: S.balls.map(q => ({ on: q.on, p: arr(q.p), v: arr(q.v), wait: q.wait, cheer: q.cheer, into: q.into, last: q.last })),
+    };
   },
   restore(s) {
     if (!S || !s) return;
@@ -422,41 +628,81 @@ export default {
       build();
     }
     if (is3(s.m)) mid.fromArray(s.m);
-    if (is3(s.p)) { S.p.fromArray(s.p); S.at.copy(S.p); }
-    if (is3(s.v)) { S.v.fromArray(s.v).clampLength(0, MOST); S.av.copy(S.v); }
-    S.wait = num(s.wait) ? s.wait : 0;
-    S.cheer = num(s.cheer) ? s.cheer : 0;
-    S.into = s.into === 0 || s.into === 1 ? s.into : -1;
-    S.last = typeof s.last == 'string' ? s.last : null;
+    S.ot = s.ot === true;
+    S.balls.forEach((q, i) => {
+      const o = s.b?.[i];
+      if (!o) return;
+      q.on = o.on === true;
+      if (is3(o.p)) { q.p.fromArray(o.p); q.at.copy(q.p); q.mark.copy(q.p); }
+      if (is3(o.v)) { q.v.fromArray(o.v).clampLength(0, MOST); q.av.copy(q.v); }
+      q.wait = num(o.wait) ? o.wait : 0;
+      q.cheer = num(o.cheer) ? o.cheer : 0;
+      q.into = o.into === 0 || o.into === 1 ? o.into : -1;
+      q.last = typeof o.last == 'string' ? o.last : null;
+      q.still = G.time;
+    });
   },
   on: {
     bat(d, from) {
-      if (!S || X.host || !fromHost(from) || !is3(d.p) || !is3(d.v)) return;
-      S.at.fromArray(d.p);
-      S.av.fromArray(d.v).clampLength(0, MOST);
+      const b = S?.balls[d.i];
+      if (!b || X.host || !fromHost(from) || !is3(d.p) || !is3(d.v)) return;
+      b.at.fromArray(d.p);
+      b.av.fromArray(d.v).clampLength(0, MOST);
+    },
+    bpush(d, from) {
+      const b = S?.balls[d.i], p = G.players.get(d.a);
+      if (!b || !p || p.owner !== from || !is3(d.v) || !live(b)) return;
+      C.fromArray(d.v).clampLength(0, 30);
+      shove(b, C.x, C.y, C.z, p.id);
+      b.hop = 0;
     },
     bgoal(d, from) {
-      const g = goals[d.i];
-      if (!S || !g || !fromHost(from)) return;
-      S.into = d.i;
-      S.cheer = (d.n || 0) / 10;
-      S.v.multiplyScalar(.4);
-      const who = G.players.get(d.a);
-      X.say('Goal', who ? who.name : '');
+      const g = goals[d.i], b = S?.balls[d.v?.[0]];
+      if (!g || !b || !fromHost(from) || !is3(d.p)) return;
+      const team = 1 - d.i, who = G.players.get(d.a), own = who && X.team(who) != team;
+      b.into = d.i;
+      b.cheer = (d.n || 0) / 10;
+      b.v.set(0, 0, 0);
+      b.t.alive = false;
+      const at = V().fromArray(d.p);
+      bang(at, 9, X.TEAMC[team]);
+      blowAway(at);
+      X.say(d.v[1] > 1 ? 'Golden goal, 2 points' : 'Goal', own ? 'Own goal by ' + who.name : who ? who.name : X.TEAMN[team]);
       X.sound('win', V(g.x, g.y + 3, g.z));
-      G.fx?.shake?.(.5);
-      for (const l of [-WIDE / 2, 0, WIDE / 2]) { const at = V(g.x - g.nz * l, g.y + HIGH, g.z + g.nx * l); G.fx?.confetti?.(at, 30); G.fx?.ring?.(at, 4, .5, '#ffcb1f', 0); }
+      X.sound('boom', at);
+      G.fx?.shake?.(.8);
+      G.fx?.flash?.(X.TEAMC[team], .35);
+      for (const l of [-WIDE / 2, 0, WIDE / 2]) {
+        const q = V(g.x - g.nz * l, g.y + HIGH, g.z + g.nx * l);
+        G.fx?.confetti?.(q, 40);
+        G.fx?.ring?.(q, 5, .6, '#ffcb1f', 0);
+      }
+    },
+    bgold(d, from) {
+      if (!S || !fromHost(from) || S.balls[1].on) return;
+      S.balls[1].on = true;
+      X.say('Golden ball', 'Worth 2');
+      X.sound('crown');
+    },
+    bover(d, from) {
+      if (!S || !fromHost(from) || !d.n) return;
+      S.ot = true;
+      G.endsAt = d.n / 10;
+      X.say('Overtime', 'Next goal wins');
+      X.sound('siren');
     },
     bkick(d, from) {
-      if (!S || !fromHost(from) || !is3(d.p)) return;
-      mid.fromArray(d.p);
-      S.p.copy(mid).y += 7; S.at.copy(S.p);
-      S.v.set(0, 0, 0); S.av.set(0, 0, 0); S.mark.copy(S.p);
-      S.into = -1; S.last = null; S.hop = 0;
-      S.wait = (d.n || 0) / 10;
-      S.still = S.wait;
-      X.sound('whistle', S.p);
-      for (const p of G.players.values()) if (G.mine(p) && !p.dummy) G.rules.respawn(p);
+      const b = S?.balls[d.i];
+      if (!b || !fromHost(from) || !is3(d.p)) return;
+      b.on = true;
+      b.p.fromArray(d.p).y += 7; b.at.copy(b.p); b.mark.copy(b.p);
+      b.v.set(0, 0, 0); b.av.set(0, 0, 0); b.push.set(0, 0, 0);
+      b.into = -1; b.last = null; b.hop = 0;
+      b.wait = (d.n || 0) / 10;
+      b.still = b.wait;
+      X.sound('whistle', b.p);
+      G.fx?.ring?.(A.fromArray(d.p), 5, .6, b.i ? '#ffcb1f' : '#fff6e6', true);
+      if (d.k == 'all') for (const p of G.players.values()) if (G.mine(p) && !p.dummy) G.rules.respawn(p);
     },
   },
 };

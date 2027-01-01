@@ -83,6 +83,14 @@ function cling(s, q) {
   s.state = 2; s.goal = { kind: 'who', key: q.id }; s.t0 = s.t; s.next = s.t + .25; s.yanks = 0; chatter(s);
   streaks(s.p, 8, '#ffd21f', 8);
 }
+// nothing to fetch: it throws a fit, and the fit is loud
+function tantrum(s) {
+  if (!s.mine) return goHome(s);
+  t1.copy(s.p).y += .6;
+  bits(t1, 24, ['#ffcb1f', '#ffe27a', '#8a5230'], .2, 11);
+  k.explode(t1, 3, 35, s.by, 'monkey', { knock: 1.4, safe: true });
+  vanish(s);
+}
 function goHome(s) { s.state = 3; s.goal = null; s.g.loot.visible = false; }
 // run along the ground towards a point, hopping over what is in the way
 function scamper(s, to, speed, dt) {
@@ -109,7 +117,7 @@ const monkeyShot = {
     }
     if (s.state == 1) {                                      // looking, then after it
       if ((s.wait -= dt) > 0) return;
-      if (!s.goal || !where(s.goal, t2)) { s.goal = seek(s, o); if (!s.goal) return goHome(s); chatter(s, 1.4); }
+      if (!s.goal || !where(s.goal, t2)) { s.goal = seek(s, o); if (!s.goal) return tantrum(s); chatter(s, 1.4); }
       const to = where(s.goal, t2);
       if (scamper(s, to, 15, dt) > 1.1) return;
       if (s.goal.kind == 'who') return cling(s, G.target(s.goal.key));
@@ -124,8 +132,10 @@ const monkeyShot = {
       if (s.mine && s.t >= s.next && s.yanks < 3) {
         s.next = s.t + .34; s.yanks++;
         t1.copy(o.p).sub(q.p).setY(0).normalize().y = .3;
-        k.hurt(q, 3, s.by, 'monkey', t1.normalize(), { knock: 15 });
+        const last = s.yanks == 3;
+        k.hurt(q, last ? 24 : 8, s.by, 'monkey', t1.normalize(), { knock: last ? 22 : 15 });
         chatter(s, 1 + s.yanks * .15);
+        if (last) { G.fx?.pop?.('Bonk', s.p, 34, '#ffd21f', true); bits(s.p, 16, ['#ffd21f', '#fff6e6'], .16, 9); }
       }
       return;
     }
@@ -164,18 +174,24 @@ const swapShot = {
     if (h?.pl && fair(h.pl)) {
       const q = h.pl, me = k.owner(s);
       if (s.mine && me?.alive) {
-        const there = q.p.clone(), scale = q.scale;
+        const there = q.p.clone(), scale = q.scale, left = me.p.clone().setY(me.p.y + .8);
         k.hurt(q, 5, s.by, 'swapper', UP);
         // a moment later, so that whoever moves the other one still sees me here
         k.after(me, .25, () => {
           if (!me.alive || k.riding(me) || !roomy(there, min(scale, me.scale))) return;
           swapFx(k.centre(me, t2), '#39d5ff'); place(me, there); swapFx(k.centre(me, t2), '#ff8a1e');
           k.sound('swapper_swap', me.p, { own: me.id === G.me });
+          // they are standing in my old spot by now, and so is a little surprise
+          k.after(me, .35, () => k.explode(left, 3.5, 45, s.by, 'swapper', { knock: 1.3, safe: true }));
         });
       }
       swapFx(s.p, '#ff8a1e'); return k.drop(s, true);
     }
-    if (h || s.t > s.life) { streaks(s.p, 8, '#39d5ff', 8); k.sound('swapper_fizz', s.p); k.drop(s, true); }
+    if (h || s.t > s.life) {
+      streaks(s.p, 8, '#39d5ff', 8); k.sound('swapper_fizz', s.p);
+      // a miss still pops
+      k.boom(s, 2.6, 25, { safe: true });
+    }
   },
 };
 
@@ -188,7 +204,7 @@ function arm(s) {
 function burstMine(s) {
   t3.copy(s.p).y += .6;
   G.fx?.ring?.(t3, PULL, .35, '#ff4f5a'); streaks(t3, 20, '#ffcb1f', 22); bits(t3, 18, ['#9aa2b8', '#c3cbe0', '#e3271c', '#4a2f7a'], .18, 12);
-  if (s.mine) { s.p.y += .6; k.explode(s.p, 6, 45, s.by, 'magnetmine', { knock: 2.1 }); }
+  if (s.mine) { s.p.y += .6; k.explode(s.p, 6, 70, s.by, 'magnetmine', { knock: 2.1 }); }
   k.drop(s, true);
 }
 function drag(s, dt) {
@@ -306,7 +322,7 @@ const duckShot = {
     s.p.y -= 1.2;
     if (s.mine) {
       for (const q of k.live.filter(q => q !== s && q.type == 'duck' && q.by == s.by)) vanish(q);   // one duck each
-      if (s.by === G.me && G.me !== 'lk') drive(s);
+      if (s.by === G.me && G.me !== 'lk') { drive(s); G.ui?.toast?.('Fire to go boom', '#ffd21f'); }
     }
     quack(s);
   },
@@ -334,7 +350,8 @@ const duckShot = {
       k.smoke(s.p, { s: .16, c: wet ? '#ffffff' : '#fff6e8', c2: wet ? '#8fdcf5' : '#c9b199', life: .3 });
     }
     if (G.online && (s.send -= dt) < 0) { s.send = .1; G.send('drone', { id: s.by, p: k.arr(s.p), y: +s.yaw.toFixed(2), s: s.seed }); }
-    if (s.pull || s.t > s.life) bang(s);
+    const lost = G.world?.hazard?.(s.p.x, s.p.y + .02, s.p.z) === 'void';
+    if (s.pull || lost || s.t > s.life) bang(s);
   },
   draw(s) {
     const go = s.to ? s.p.distanceTo(s.to) > .1 : !!(s.fwd || s.side);
@@ -360,19 +377,24 @@ const padShot = {
         if (s.mine) h.pl ? k.hurt(h.pl, 12, s.by, 'trampo', t1.normalize(), { knock: 24 }) : k.hurtVehicle(h.veh, 12, s.by, 'trampo');
         boing(s, false, 1.3); s.skip = h.pl?.id; s.v.set(-s.v.x * .1, 5, -s.v.z * .1);
       } else if (h?.wall) {
-        if (h.wall.n.y > .5) { s.state = 1; s.t = 0; s.life = 15; s.v.set(0, 0, 0); s.p.y = floor(s.p); only(s, 2); boing(s, false, .8); dust(s.p, 8); G.fx?.ring?.(s.p, 2.6, .3, '#ffcb1f', 0); }
+        if (h.wall.n.y > .5) { s.state = 1; s.t = 0; s.life = 12; s.v.set(0, 0, 0); s.p.y = floor(s.p); only(s, 2); boing(s, false, .8); dust(s.p, 8); G.fx?.ring?.(s.p, 2.6, .3, '#ffcb1f', 0); }
         else k.bounce(s, h.wall.n, .3, .5);
       } else if (s.t > s.life) k.drop(s, true);
       return;
     }
     const y = floor(s.p);
     s.p.y = s.p.y > y + .02 ? max(y, s.p.y - 10 * dt) : y;
-    if (s.t > s.life) { dust(s.p, 10); bits(s.p, 8, ['#2f6df6', '#ffcb1f', '#c3cbe0']); return k.drop(s, true); }
+    if (s.t > s.life) {
+      dust(s.p, 10); bits(s.p, 20, ['#2f6df6', '#ffcb1f', '#c3cbe0'], .18, 12); boing(s, false, .6);
+      s.p.y += .5;
+      return k.boom(s, 3.5, 35, { safe: true, knock: 2 });
+    }
     for (const q of G.targets()) {
       const dy = q.p.y - s.p.y;
       if (!fair(q) || s.next.get(q.id) > G.time || hypot(q.p.x - s.p.x, q.p.z - s.p.z) > 1.45 + q.r * q.scale * .4 || dy < -.4 || dy > 1 || q.v.y > 4) continue;
       s.next.set(q.id, G.time + .5); boing(s, q.id === G.me); bits(t1.copy(s.p).setY(s.p.y + .6), 6, ['#ffcb1f', '#fff6e6']);
       if (moves(q)) { q.fuel = 1; fling(q, 0, 23, 0); }
+      if (s.mine && q.id !== s.by) k.hurt(q, 15, s.by, 'trampo', UP);
     }
     // rockets and the like that fall on it go back the way they came
     t1.copy(s.p).y += .8;
@@ -414,7 +436,7 @@ const toss = type => (p, o, d, s, mine) => { k.toss(type, p, o, d, s, mine); if 
 export default {
   // ---- a tiny monke on a mission
   monkey: {
-    cd: 1.3, clip: 3, rel: 1.8, kick: 5, shake: .05, punch: .15, range: 28, speed: 26, hit: 3, total: 60, push: 18, stand: 'glove',
+    cd: 1.3, clip: 3, rel: 1.8, kick: 5, shake: .05, punch: .15, range: 28, speed: 26, hit: 24, total: 60, push: 22, boom: 3, stand: 'glove',
     ups: ['clip hands', 'knock quick', 'feet fuel', 'tough mend', 'draw rush'],
     fire: toss('monkey'),
     shots: { monkey: monkeyShot },
@@ -446,7 +468,7 @@ export default {
 
   // ---- where you were, there I am
   swapper: {
-    cd: 1.2, clip: 2, rel: 2.2, kick: 9, shake: .07, punch: .22, range: 34, speed: 60, hit: 5, total: 5, stand: 'freeze',
+    cd: 1.2, clip: 2, rel: 2.2, kick: 9, shake: .07, punch: .22, range: 34, speed: 60, hit: 45, total: 50, boom: 3.5, stand: 'freeze',
     ups: ['clip hands', 'quick feet', 'fuel mend', 'tough draw', 'rush over'],
     fire(p, o, d, s, mine) { k.toss('swapper', p, o, d, s, mine); swapFx(k.muzzle(p, t2), '#39d5ff'); if (mine) k.kickBack(p, d, 2); },
     shots: { swapper: swapShot },
@@ -485,7 +507,7 @@ export default {
 
   // ---- everybody come here. Now go away
   magnetmine: {
-    cd: .9, clip: 2, rel: 2.4, kick: 7, shake: .08, punch: .2, range: 26, speed: 24, hit: 45, total: 45, push: 28, boom: 6, stand: 'jam',
+    cd: .9, clip: 2, rel: 2.4, kick: 7, shake: .08, punch: .2, range: 26, speed: 24, hit: 70, total: 70, push: 28, boom: 6, stand: 'jam',
     fire: toss('magnetmine'),
     shots: { magnetmine: mineShot },
     look: held([.46, -.46, -.84], (t, v) => { const b = bump(t); v.o.y -= .5 * b; v.o.rx -= .5 * b; v.o.ry += ramp(t, .25, .85) * PI * 2; v.o.y += .12 * bump(t, .8, 1); }, {
@@ -553,7 +575,7 @@ export default {
 
   // ---- up you go
   trampo: {
-    cd: .9, clip: 2, rel: 2, kick: 14, shake: .14, punch: .35, range: 24, speed: 24, hit: 12, total: 12, push: 24, stand: 'rpg',
+    cd: .9, clip: 2, rel: 2, kick: 14, shake: .14, punch: .35, range: 24, speed: 24, hit: 15, total: 60, push: 24, boom: 3.5, stand: 'rpg',
     ups: ['clip hands', 'knock quick', 'feet fuel', 'tough mend', 'draw rush'],
     fire(p, o, d, s, mine) { k.toss('trampo', p, o, d, s, mine); dust(k.muzzle(p, t2), 6, '#ffffff', '#bcd4ff'); if (mine) k.kickBack(p, d, p.ground ? 3 : 7); },
     shots: { trampo: padShot },

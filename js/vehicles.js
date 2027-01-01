@@ -138,7 +138,7 @@ function fresh(v) {
   Object.assign(v, {
     yaw: v.homeYaw, hp: v.maxHp, driver: null, dead: false, backAt: 0, by: null, lastBy: null, lastByT: -99,
     steer: 0, pitch: 0, roll: 0, ground: true, climb: 0, fuel: 1, boosting: false, aimYaw: v.homeYaw, aimPitch: 0,
-    seatYaw: faced(v) ? v.homeYaw : undefined, hideRider: !!v.K.hide,
+    seatYaw: faced(v) ? v.homeYaw : undefined, hideRider: !!v.K.hide, twirl: 0, slide: 0,
     bounce: 0, bounceV: 0, lean: 0, leanV: 0, tilt: 0, kick: 0, spin: 0, roll0: 0, flash: 0, gunT: 0, bombT: 0, sndT: 0, smokeT: 0,
     smashT: 0, sendT: 0, restT: 0, hpT: 0, stuckT: 0, stuck: 0, stuckP: v.p.clone(), padT: 0, netT: -9, netAt: -9, emptyT: now, yawV: 0, toYawV: 0,
     touchF: 0, touchB: 0, nf: V(), nb: V(), dry: false, bumpT: 0, edgeSide: 0, wallTurn: 0, brakeT: 0, brake: 0, free: 0, freeTurn: 0, freeDir: 1, tries: 0,
@@ -259,7 +259,7 @@ function unseat(id) {
 // called by the client that owns the shooter
 function hurt(v, dmg, o = {}) {
   if (typeof v == 'number') v = list.find(q => q.i == v);
-  if (!v || v.dead || !(dmg > 0) || G.phase != 'play') return;
+  if (W.tough || !v || v.dead || !(dmg > 0) || G.phase != 'play') return;
   const by = typeof o.by == 'object' ? o.by?.id : o.by, rider = v.driver && v.driver !== by && P(v.driver);
   // rules lets a part through. Without a by every client does this for its own players
   if (rider && by) G.rules?.hit?.(rider, dmg, { by, w: o.w || v.kind });
@@ -493,11 +493,13 @@ function step(v, dt) {
     // one frame is cut into small equal steps, so a slow computer drives the same road
     const n = Math.max(1, Math.ceil(dt * 60 - .01)), h = dt / n;
     for (let i = 0; i < n; i++) {
+      if (W.drive) { W.drive(v, p, o, h); continue; }
       if (v.kind == 'boat') { sail(v, p, o, h); continue; }
       if (v.kind == 'chopper') fly(v, p, o, h); else if (v.kind == 'mech') march(v, p, o, h); else roll(v, p, o, h);
       guard(v, h);
     }
-    if (p) { squash(v, p); trigger(v, p, o, dt); }
+    if (p && W.drive) p.firing = false;
+    else if (p) { squash(v, p); trigger(v, p, o, dt); }
     if (v.dead) return;
     report(v, dt);
   } else follow(v, dt);
@@ -1066,6 +1068,7 @@ function bump(dt) {
       v.p.z += dz / l * move;
       // it gives way the more they overlap, which feels like rubber
       if (into > 0) { const q = into * k * Math.min(1, (gap * 22 + 3) * dt); v.v.x += dx / l * q; v.v.z += dz / l * q; if (into > 6 && v.bumpT < now) { v.bumpT = now + .3; play('hit', v.p, .9, .5); v.leanV += 2; } }
+      W.fence?.(v); // pushed, but never off a road that has edges
     }
     for (const t of G.players.values()) {
       if (!t.alive || !G.mine(t) || of(t.id)) continue;
@@ -1314,7 +1317,7 @@ function pose(v, dt) {
   v.roll = ease(v.roll, rollA, chop ? 5 : 9, dt);
   v.kick = ease(v.kick, 0, 7, dt);
   m.g.position.copy(v.p);
-  m.g.rotation.y = v.yaw + PI;
+  m.g.rotation.y = v.yaw + PI + v.twirl;
   // the model looks along +z, so positive x rotation points the nose down
   m.body.rotation.set(-v.tilt - (v.kind == 'tank' ? v.kick * .09 : 0), 0, v.roll + v.lean * .25);
   m.body.position.y = v.bounce + (chop && !v.ground ? Math.sin(now * 2.3) * .08 : 0);
@@ -1445,11 +1448,13 @@ function chase(v, p, raw) {
   if (!cam.on) { cam.on = true; cam.d = 3; cam.h = K.cam[1]; cam.lift = cam.hold = cam.inT = 0; cam.p.copy(v.p); cam.quiet = 0; cam.fov = 0; }
   // the view swings back behind the buggy when the mouse rests
   const moved = Math.abs(I?.lookX || 0) + Math.abs(I?.lookY || 0) > .0005;
-  cam.quiet = moved || I?.fire ? 0 : cam.quiet + raw;
-  if (faced(v) && cam.quiet > .6 && sp > 4) {
+  cam.quiet = moved || I?.fire && !W.drive ? 0 : cam.quiet + raw;
+  // on a race track the view swings back sooner and faster, and nothing of the road pushes it in
+  const racing = !!W.drive;
+  if (faced(v) && cam.quiet > (racing ? .25 : .6) && sp > 4) {
     const run = v.v.x * -Math.sin(v.yaw) + v.v.z * -Math.cos(v.yaw);
     if (run > 2) {
-      p.yaw += turnTo(p.yaw, v.yaw) * (1 - Math.exp(-3.2 * raw));
+      p.yaw += turnTo(p.yaw, v.yaw) * (1 - Math.exp(-(racing ? 6 : 3.2) * raw));
       p.pitch = ease(p.pitch, -.17, 1.5, raw);
     }
   }

@@ -1,12 +1,33 @@
 // Pack g: the loud ones. Three streak items and the nuke launcher. What every field means is in README.md
 import { kit as k } from './kit.js';
-const { sin, sqrt, hypot, min, max, PI } = Math;
+const { sin, cos, sqrt, hypot, min, max, PI } = Math;
 
 // the way it was thrown, flat on the ground
 function ahead(s) { const l = hypot(s.d.x, s.d.z); s.ax = l > .01 ? s.d.x / l : 0; s.az = l > .01 ? s.d.z / l : 1; }
 // what falls stays on the map, however big it is
 const inside = (v, a) => { const e = (k.G.world?.bounds?.[a] || 35) - 1; return k.clamp(v, -e, e); };
 const floor = (x, z, y) => k.G.world?.ground?.(x, z, y) ?? 0;
+const deep = () => k.G.world?.map?.deep || 0;
+// what comes from the sky starts under the lid of an indoor map, where it can be seen
+export const sky = y => min(y, (k.G.world?.map?.roof ?? 1e9) - 1);
+// The nearest place worth hitting: things lie on water, and nothing is thrown away on the void under a sky map
+export function land(v) {
+  const W = k.G.world;
+  // the little stage of the locker has no edges and no hazards
+  if (!W?.bounds) { v.y = floor(v.x, v.z, v.y + .4); return v; }
+  const own = max(v.y, deep()) + .4;
+  for (let r = 0; r <= 35; r += 2.5) for (let i = 0; i < (r ? 12 : 1); i++) {
+    const x = v.x + cos(i * PI / 6) * r, z = v.z + sin(i * PI / 6) * r;
+    if (Math.abs(x) >= W.bounds.x || Math.abs(z) >= W.bounds.z) continue;
+    // further out, anything up to a roof will do
+    const h = r ? 60 : own, y = W.float?.(x, z, h) ?? floor(x, z, h);
+    if (!W.hazard?.(x, y + .02, z)) return v.set(x, y, z);
+  }
+  v.y = floor(v.x, v.z, own);
+  return v;
+}
+// a word over a place, for everybody
+export const shout = (text, p, colour = '#ffcb1f') => k.G.fx?.pop?.(text, { x: p.x, y: p.y + 2.5, z: p.z }, 34, colour, true);
 // a thrown marker: flies in an arc, slides off walls, and stays where it comes down
 function thrown(s, speed, sound) {
   s.v.copy(s.d).multiplyScalar(speed); s.v.y += 5; s.life = 12; s.r = .25; ahead(s); k.sound(sound, s.p);
@@ -16,8 +37,9 @@ function landing(s, dt) {
   const h = k.sweep(s, dt);
   s.g.rotation.x += dt * 9;
   if (h?.wall && h.wall.n.y < .5) return k.bounce(s, h.wall.n, .3, .4);
-  if (!h && s.t < 1.8) return;
-  s.state = 1; s.t0 = s.t; s.p.y = floor(s.p.x, s.p.z, s.p.y + .4); s.v.set(0, 0, 0); s.g.rotation.set(0, 0, 0); s.tick = 0;
+  if (!h && s.t < 1.8 && !(s.p.y < deep() - .35)) return;
+  s.state = 1; s.t0 = s.t; land(s.p); s.v.set(0, 0, 0); s.g.rotation.set(0, 0, 0); s.tick = 0;
+  shout('Incoming', s.p, '#ff5a4a');
 }
 // something that falls along a fixed line, the same on every page, and goes off at the end
 function aim(s, from, to, secs) { s.from = from; s.to = to; s.secs = secs; s.v.copy(to).sub(from).divideScalar(secs); s.life = secs + .1; }
@@ -25,6 +47,20 @@ function fall(s, ease = 1) {
   const u = min(1, s.t / s.secs);
   s.p.lerpVectors(s.from, s.to, u); s.p.y = s.from.y + (s.to.y - s.from.y) * u ** ease;
   return u >= 1;
+}
+
+// each bounce goes after whoever is nearest
+function hop(s) {
+  const prey = k.prey(s.p, s.by, 24);
+  s.v.y = 11;
+  if (!prey) { s.v.x *= .8; s.v.z *= .8; return; }
+  s.v.x = k.clamp((prey.p.x - s.p.x) * .9, -14, 14);
+  s.v.z = k.clamp((prey.p.z - s.p.z) * .9, -14, 14);
+}
+function bomb(s, to, seed) {
+  to.y += .3;
+  const from = k.V(to.x - s.ax * 6, sky(to.y + 20), to.z - s.az * 6);
+  aim(k.add('airstrike_bomb', s.by, s.mine, from, k.V(s.ax, 0, s.az), seed), from, to, .5);
 }
 
 export default {
@@ -40,20 +76,27 @@ export default {
           if (!s.state) return landing(s, dt);
           const q = s.t - s.t0;
           if ((s.tick -= dt) < 0) { s.tick = .07; k.smoke(s.p, { v: k.V(k.rr(-.5, .5), k.rr(3, 5), k.rr(-.5, .5)), s: .3, grow: .4, c: '#ff5a4a', c2: '#a81f2a', op: .65, life: 1.3 }); }
-          // the plane is over the flare 1.2 s after it landed
-          if (!s.n && q > .33) {
+          // the plane is over the flare a second after it landed
+          if (!s.n && q > .05) {
             s.n = 1;
-            const d = k.V(s.ax, 0, s.az), o = s.p.clone().addScaledVector(d, -28); o.y += 21;
+            const d = k.V(s.ax, 0, s.az), o = s.p.clone().addScaledVector(d, -28); o.y = sky(o.y + 21);
             k.add('airstrike_plane', s.by, s.mine, o, d, s.seed);
             k.sound('airstrike_roar', s.p);
           }
-          while (s.n && s.n <= 9 && q > 1.2 + (s.n - 1) * .14) {
-            const i = s.n++ - 1, x = inside(s.p.x + s.ax * i * 4.5, 'x'), z = inside(s.p.z + s.az * i * 4.5, 'z');
-            const to = k.V(x, floor(x, z, s.p.y + 18) + .3, z), from = k.V(x - s.ax * 6, s.p.y + 20, z - s.az * 6);
-            const b = k.add('airstrike_bomb', s.by, s.mine, from, k.V(s.ax, 0, s.az), s.seed + i);
-            aim(b, from, to, .5);
+          while (s.n && s.n <= 9 && q > .8 + (s.n - 1) * .13) {
+            const i = s.n++ - 1, mark = k.V(inside(s.p.x + s.ax * i * 4.5, 'x'), s.p.y + 18, inside(s.p.z + s.az * i * 4.5, 'z'));
+            // a bomb that would just miss somebody steers onto them
+            const prey = k.prey(mark, s.by, 7);
+            if (prey) mark.set(prey.p.x, prey.p.y + 1, prey.p.z);
+            bomb(s, land(mark), s.seed + i);
           }
-          if (q > 2.5) k.drop(s);
+          // and a fat cluster where the line ends
+          if (s.n == 10 && q > 2.25) {
+            s.n++;
+            const end = land(k.V(inside(s.p.x + s.ax * 36, 'x'), s.p.y + 18, inside(s.p.z + s.az * 36, 'z')));
+            for (let i = 0; i < 3; i++) bomb(s, land(k.V(end.x + cos(i * 2.1) * 3, end.y, end.z + sin(i * 2.1) * 3)), s.seed + 20 + i);
+          }
+          if (q > 3) k.drop(s);
         },
         draw(s) { if (s.state) s.g.position.y += .25; },
       },
@@ -110,13 +153,17 @@ export default {
           if (!s.state) return landing(s, dt);
           const q = s.t - s.t0;
           if ((s.tick -= dt) < 0) { s.tick = .8; k.G.fx?.ring?.(k.V(s.p.x, s.p.y + .15, s.p.z), 14, .7, '#ff7a1f'); }
-          // thirteen small ones, seeded, then one on the mark
-          while (s.n < 14 && q > (s.n < 13 ? .2 + s.n * .36 : 5)) {
+          // thirteen small ones, seeded, every other one after somebody. Then the big one
+          while (s.n < 14 && q > (s.n < 13 ? .05 + s.n * .33 : 4.6)) {
             const big = s.n++ == 13, a = s.f() * 2 * PI, r = big ? 0 : 14 * sqrt(s.f()), way = s.f() * 2 * PI;
-            const x = inside(s.p.x + Math.cos(a) * r, 'x'), z = inside(s.p.z + sin(a) * r, 'z'), to = k.V(x, floor(x, z, s.p.y + 18) + .3, z);
-            const lean = big ? 6 : 10, from = k.V(x + Math.cos(way) * lean, to.y + (big ? 42 : 30), z + sin(way) * lean);
+            const at = k.V(inside(s.p.x + cos(a) * r, 'x'), s.p.y + 18, inside(s.p.z + sin(a) * r, 'z'));
+            const prey = (big || s.n % 2) && k.prey(s.p, s.by, 18);
+            if (prey) at.set(inside(prey.p.x, 'x'), prey.p.y + 1, inside(prey.p.z, 'z'));
+            const to = land(at); to.y += .3;
+            const lean = big ? 6 : 10, from = k.V(to.x + cos(way) * lean, sky(to.y + (big ? 42 : 30)), to.z + sin(way) * lean);
             const m = k.add('meteor_rock', s.by, s.mine, from, k.V(0, -1, 0), s.seed + s.n, { big });
-            aim(m, from, to, big ? 1.3 : .75);
+            aim(m, from, to, big ? 1.3 : .65);
+            if (big) shout('Big one', to, '#ff7a1f');
             k.sound(big ? 'meteor_giant' : 'meteor_fall', to);
           }
           if (s.n >= 14) k.drop(s);
@@ -166,14 +213,18 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(19); s.v.y += 5; s.life = 9; s.r = .6; s.fuse = 0; },
         step(s, dt) {
           s.v.y -= 20 * k.G.grav * dt; s.fuse += dt;
-          const h = k.sweep(s, dt);
-          if (!h && s.fuse < 2.2) return;
+          let h = k.sweep(s, dt);
+          // it skips off water like off a floor
+          const wet = s.p.y < deep() - .35;
+          if (wet) s.p.y = deep() - .35;
+          if (!h && !wet && s.fuse < 1.6) return;
           const i = s.n++;
           if (s.mine) k.explode(k.V(s.p.x, s.p.y + .3, s.p.z), 4 + i * 2, [90, 110, 140][i], s.by, 'bigboy', { knock: 1 + i * .35, direct: h?.pl?.id });
-          if (i == 2) return k.drop(s, true);
+          shout(['Boing', 'Boom', 'KABOOM'][i], s.p, ['#ffcb1f', '#ff8a1e', '#ff3b4a'][i]);
+          if (i == 2) { k.G.fx?.confetti?.(s.p, 50); return k.drop(s, true); }
           if (h?.pl) s.hit.push(h.pl.id);
           if (h?.wall && h.wall.n.y < .5) { k.bounce(s, h.wall.n, .8, .9); s.v.y = max(s.v.y, 10); }
-          else { s.v.x *= .8; s.v.z *= .8; s.v.y = 11; }
+          else hop(s);
           s.fuse = 0; k.sound('bigboy_bounce', s.p, { pitch: 1 - i * .2 });
         },
         // fatter every time
@@ -207,7 +258,7 @@ export default {
           const h = k.sweep(s, dt); k.face(s, s.v); s.g.rotateZ(s.t * 3);
           if ((s.tick -= dt) < 0) { s.tick = .05; k.smoke(s.p, { s: k.rr(.18, .3), grow: .15, c: '#fff', c2: '#b9a3ae', op: .5, life: .8 }); }
           if ((s.beep -= dt) < 0) { s.beep = max(.07, .42 - s.t * .2); k.sound('nukelauncher_beep', s.p, { pitch: 1 + min(.8, s.t * .4) }); }
-          if (h || s.t > s.life) k.boom(s, 7, 150, { direct: h?.pl?.id, knock: 1.5 });
+          if (h || s.t > s.life || s.p.y < deep() - .35) k.boom(s, 7, 150, { direct: h?.pl?.id, knock: 1.5 });
         },
       },
     },

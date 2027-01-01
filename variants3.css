@@ -4,19 +4,40 @@
 .m3-score{display:flex;align-items:center;gap:10px;animation:m3-in .35s}
 .m3-score b{min-width:52px;padding:6px 12px 7px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 #0006;font:400 26px/1 var(--big);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-align:center}
 .m3-score b.m3-mine{outline:3px solid #fff}
+.m3-ball{display:grid;justify-items:center;gap:8px}
+.m3-find{gap:8px;padding:4px 12px 5px}
+.m3-find.m3-none{visibility:hidden}
+.m3-find em{font-style:normal}
+.m3-find em:empty{display:none}
+.m3-find em.m3-gold{color:var(--yel)}
+.m3-arrow{display:block;width:22px;height:22px;font-style:normal}
+.m3-arrow svg{display:block;width:100%;height:100%}
 .m3-score svg{display:block;width:32px;height:32px;animation:m3-bob 1s ease-in-out infinite alternate}
 .m3-pill{display:flex;align-items:center;gap:12px;padding:7px 16px 8px;border:3px solid var(--ink);border-radius:16px;background:var(--panel);box-shadow:0 5px 0 #0006;white-space:nowrap;font:400 14px/1 var(--big);color:#fff;animation:m3-in .35s}
 .m3-pill b{min-width:2.2ch;font-size:22px;color:var(--yel);text-align:center}
 .m3-pill i{font-style:normal;color:var(--dim)}
-.m3-lava svg{width:24px;height:24px;animation:m3-bob .6s ease-in-out infinite alternate}
+.m3-lava>svg{width:24px;height:24px;animation:m3-bob .6s ease-in-out infinite alternate}
+.m3-climb{display:grid;justify-items:center;gap:8px}
+.m3-spare{display:block;width:22px;height:22px}
+.m3-spare svg{display:block;width:100%;height:100%}
+.m3-spare.m3-gone{filter:grayscale(1);opacity:.35}
+/* how far up the tower: lava behind, me yellow, the best of the others pink */
+.m3-race{position:relative;width:min(220px,60vw);height:12px;margin-right:22px;border:2px solid var(--ink);border-radius:8px;background:var(--panel)}
+.m3-race i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;background:#ff5a1f}
+.m3-race u,.m3-race s{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--ink);border-radius:50%;background:var(--pink)}
+.m3-race s{background:var(--yel)}
+.m3-race svg{position:absolute;right:-24px;top:-10px;width:22px;height:22px}
 .m3-hot{background:#8f1d2c;animation:m3-throb .4s ease-in-out infinite alternate}
 .m3-props{display:grid;justify-items:center;gap:10px}
-.m3-btns{display:flex;gap:10px}
+/* a thing has no gun, and a hunter with shut eyes none yet */
+#hud:has(.v-props .m3-hiding,.m3-blind:not([hidden])) :is(.h-bm,.h-br,#cfh,[data-tip="fire"],[data-tip="zoom"],[data-tip="fling"]){display:none}
+.m3-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 #hud .m3-btns:not([hidden]) .btn{pointer-events:auto}
 .m3-btns .btn{min-height:42px;padding:0 14px;font-size:14px;gap:8px}
 .m3-btns kbd{min-width:26px;height:26px;padding:0 6px;border-radius:7px;font-size:13px;box-shadow:none}
 .touch .m3-btns kbd{display:none}
 .m3-btns .m3-off{background:var(--soft);color:#fff}
+@media(max-width:760px){.m3-btns{gap:6px}.m3-btns .btn{padding:0 9px}}
 .m3-props small{font:400 14px/1 var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
 /* hunters see nothing while the others hide */
 .m3-blind{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(circle,#3a2a66,#150c2e 75%);animation:m3-fade .25s}

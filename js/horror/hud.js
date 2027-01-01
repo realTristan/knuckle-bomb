@@ -95,6 +95,13 @@ function announce(D, r) {
   E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
 }
 export function hunt() { if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(G.horror.s.monster === G.me ? 'Hunt' : 'It is coming', ''); }
+export function panic() {
+  const r = G.horror.role(G.me);
+  if (r == 'ghost') return;
+  G.ui?.banner?.(r == 'monster' ? 'Finish them' : 'Get out now', '');
+  G.fx?.shake?.(.5);
+  jobSig = '';
+}
 export function ended() {
   const D = G.horror.s, n = G.horror.runners().length;
   G.ui?.banner?.({ monster: 'The monster wins', runners: 'The runners win', slain: 'The monster is down', left: 'The monster is gone' }[D.win],
@@ -121,7 +128,8 @@ export function update() {
   const left = Math.ceil(G.horror.left);
   set(E.round, `Round ${D.n} of ${D.of}`);
   set(E.time, `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`);
-  E.top.classList.toggle('hot', left < 20 && D.phase == 'hunt');
+  E.top.classList.toggle('hot', D.panic && D.phase == 'hunt');
+  E.edge.classList.toggle('h2-panic', D.panic && D.phase == 'hunt');
   const s = [D.n, D.monster, ...D.ids.map(id => id + G.horror.role(id) + G.players.has(id) + (D.hits[id] || 0) + (id in D.out))].join();
   if (s != sig) {
     sig = s;
@@ -185,21 +193,29 @@ function ask(D, r, t, play) {
   hide(E.use, !q);
   if (!q) return;
   const j = q.k == 'work' ? D.jobs[q.i] : null, touch = G.input?.touch, B = G.horror.beat;
-  const word = j ? NAMES[j.k] : { open: 'Open', leave: 'Get out', hide: 'Hide' }[q.k];
-  const s = word + touch;
+  const holding = !!j && B.i === q.i && t - B.t < .2;
+  // how the last beat went is said for a moment
+  const word = !j ? { open: 'Open', leave: 'Get out', hide: 'Hide' }[q.k]
+    : t - B.ok < .6 ? 'Nice' : t - B.bad < .9 ? 'Missed' : holding ? NAMES[j.k] : `Fix ${NAMES[j.k]}`;
+  const how = j && !holding && !touch ? 'Hold ' : '';
+  const s = how + word + touch;
   if (s != useSig) {
     useSig = s;
-    E.ask.innerHTML = `${touch ? '' : cap(G.input?.keyOf?.('use') || 'E')}<b>${word}</b>`;
+    E.ask.innerHTML = `${how}${touch ? '' : cap(G.input?.keyOf?.('use') || 'E')}<b>${word}</b>`;
     E.hit.innerHTML = touch ? 'Jump' : cap(G.input?.keyOf?.('jump') || 'Space');
   }
   hide(E.bar, !j);
-  const beating = !!j && B.i === q.i && B.at >= 0 && t - B.t < .2;
+  const beating = holding && B.at >= 0;
   hide(E.beat, !beating);
-  E.use.classList.toggle('h2-good', t - B.ok < .35);
+  E.use.classList.toggle('h2-good', !!j && t - B.ok < .6);
+  E.use.classList.toggle('h2-bad', !!j && t - B.bad < .9);
   if (j) E.fill.style.transform = `scaleX(${(j.at / JOB).toFixed(3)})`;
   if (!beating) return;
   E.zone.style.left = `${(B.zone * 100).toFixed(1)}%`; E.zone.style.width = `${G.horror.ZONE * 100}%`;
-  E.needle.style.left = `${(clamp((t - B.at) / G.horror.BEAT, 0, 1) * 100).toFixed(1)}%`;
+  const k = (t - B.at) / G.horror.BEAT;
+  E.needle.style.left = `${(clamp(k, 0, 1) * 100).toFixed(1)}%`;
+  // now: the whole beat lights up
+  E.beat.classList.toggle('h2-now', k >= B.zone && k <= B.zone + G.horror.ZONE);
 }
 // where the jobs and the way out are, for who runs: a small sign at the place, or at the edge towards it
 function marks(D, r, play) {

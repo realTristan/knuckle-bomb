@@ -235,7 +235,7 @@ function think(z, dt) {
   b.wantX = wx;
   b.wantZ = wz;
 
-  const speed = K.speed * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1);
+  const speed = K.speed * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1) * (!K.boss && Z.rush() ? 1.5 : 1);
   const grip = 1 - Math.exp(-(z.ground ? 9 : 2) * dt);
   v.x += (wx * speed - v.x) * grip;
   v.z += (wz * speed - v.z) * grip;

@@ -1,8 +1,30 @@
-// A small helper that follows, hops, cheers and dozes. It is only a picture: nothing hits it and it changes nothing.
+// A small helper that follows, hops, cheers, dozes and goes after people. It is only a picture: nothing hits it and it changes nothing.
 import * as THREE from 'three';
+import { G } from '../core.js';
 import { pet, ball } from './models.js';
 
-const BAT = 4, NAP = 6;
+const DUCK = 1, BOT = 2, BLOB = 3, BAT = 4, CRAB = 5, BALLOON = 6, NAP = 6, CHARGE = 2.2;
+// what each one does when it gets there: how far off it stops, how often it strikes, its noise, its colours
+const ATTACKS = [null,
+  { at: .8, every: .22, sound: 'duck_quack', colours: ['#ffd21f', '#fff6e6'] },
+  { at: 3.5, every: .3, sound: 'tap', colours: ['#4be1ff', '#fff'] },
+  { at: .9, every: .55, sound: 'bubble', colours: ['#7cf08a', '#c9ff6a'] },
+  { at: 1.1, every: .18, sound: 'tap', colours: ['#b58cff', '#ff6aa5'] },
+  { at: .7, every: .2, sound: 'tap', colours: ['#ff8a1e', '#ffcb1f'] },
+  { at: .5, every: .5, sound: 'pop', colours: ['#ff3d7f', '#4be1ff'] },
+];
+const from = new THREE.Vector3(), hit = new THREE.Vector3(), vel = new THREE.Vector3();
+function strike(kind, p, foe) {
+  const A = ATTACKS[kind];
+  hit.set(foe.p.x, foe.p.y + (kind == CRAB ? .3 : 2), foe.p.z);
+  for (let i = 0; i < 5; i++) {
+    vel.set(Math.random() * 10 - 5, Math.random() * 7, Math.random() * 10 - 5);
+    G.fx?.cube?.({ p: hit, v: vel, s: .09 + Math.random() * .08, c: A.colours[i & 1], life: .5, g: 20 });
+  }
+  if (kind == BOT) G.fx?.tracer?.(from.set(p.x, p.y + .55, p.z), hit, A.colours[0], 1.2);
+  if (kind == BLOB || kind == BALLOON) G.fx?.ring?.(hit, 1.4, .25, A.colours[0], 0);
+  G.audio?.play?.(A.sound, { p: hit, vol: .45, pitch: 1.2 + Math.random() * .4 });
+}
 let snore = null, glass = null;
 export function makePet(kind) {
   const g = new THREE.Group(), body = pet(kind), wings = [body.getObjectByName('wing1'), body.getObjectByName('wing-1')];
@@ -11,31 +33,54 @@ export function makePet(kind) {
   const bubble = new THREE.Mesh(snore, glass);
   bubble.position.set(.12, .55, .45); bubble.visible = false;
   g.add(body, bubble);
-  let t = Math.random() * 9, hop = 0, cheer = 0, idle = 0, placed = false, y = 0;
+  let t = Math.random() * 9, hop = 0, cheer = 0, idle = 0, placed = false, y = 0, foe = null, charge = 0, next = 0;
   return {
     g, kind,
     cheer() { cheer = 1.3; idle = 0; },
-    reset() { placed = false; cheer = idle = hop = 0; },
+    // go for somebody: anything with a place p
+    attack(who) { foe = who; charge = CHARGE; next = 0; idle = cheer = 0; },
+    get busy() { return charge > 0; },
+    reset() { placed = false; cheer = idle = hop = charge = 0; foe = null; },
     // x, z: where it wants to be. base: the floor it should be on there. still: its friend does nothing
     update(dt, x, base, z, still, face) {
       const p = g.position;
       if (!placed || Math.hypot(x - p.x, z - p.z) > 14 || Math.abs(base - y) > 14) { p.set(x, base, z); y = base; g.rotation.y = face; placed = true; }
       t += dt;
+      let near = false;
+      if (charge > 0) {
+        charge -= dt;
+        const A = ATTACKS[kind], fx = foe.p.x - p.x, fz = foe.p.z - p.z, far = Math.hypot(fx, fz);
+        near = far < A.at + .2;
+        // it stops just short, and the bat goes round their head
+        const round = kind == BAT && near ? t * 9 : null;
+        x = round == null ? foe.p.x - fx / (far || 1) * A.at : foe.p.x + Math.cos(round) * 1.1;
+        z = round == null ? foe.p.z - fz / (far || 1) * A.at : foe.p.z + Math.sin(round) * 1.1;
+        base = foe.p.y;
+        face = Math.atan2(fx, fz);
+        if (near && (next -= dt) <= 0) { next = A.every; strike(kind, p, foe); }
+        if (charge <= 0 || foe.alive === false) { charge = 0; foe = null; cheer = 1; }
+      }
       const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), go = d > .3;
       idle = still && !go && cheer <= 0 ? idle + dt : 0;
       if (go) {
-        const step = Math.min(d, Math.min(20, d * 4) * dt);
+        const step = Math.min(d, Math.min(20, charge > 0 ? 8 + d * 4 : d * 4) * dt);
         p.x += dx / d * step; p.z += dz / d * step;
         face = Math.atan2(dx, dz);
       }
       g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 9);
-      y += (base - y) * Math.min(1, dt * 7);
+      y += (base - y) * Math.min(1, dt * (charge > 0 ? 12 : 7));
       const asleep = idle > NAP, fly = kind == BAT;
       // the hop goes on until its feet are down again
       if (go) hop += dt * 11; else if (hop % Math.PI > .15) hop += dt * 11; else hop = 0;
       let up = Math.abs(Math.sin(hop)) * (kind == 1 || kind == 5 ? .18 : .45), sq = 1 + (go ? (Math.abs(Math.sin(hop)) - .5) * .18 : Math.sin(t * 3) * .025);
       body.rotation.set(0, 0, kind == 1 && go ? Math.sin(hop) * .18 : 0);
       if (fly) up = asleep ? 0 : 1.5 + Math.sin(t * 3) * .18;
+      // in the fight: pecks, pounces and bonks
+      if (near && !asleep) {
+        const beat = Math.abs(Math.sin(t * 14));
+        up = kind == BAT ? 2.2 : kind == CRAB ? .05 : kind == BALLOON ? 1.8 + beat * 1.2 : kind == BLOB ? beat * 2 : .5 + beat;
+        body.rotation.x = kind == DUCK ? beat * .6 : 0;
+      }
       if (asleep) { sq = .74 + Math.sin(t * 2) * .05; body.rotation.z = kind == 2 ? 0 : .22; }
       if (cheer > 0) {
         cheer -= dt;

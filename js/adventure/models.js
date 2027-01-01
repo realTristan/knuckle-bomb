@@ -48,6 +48,12 @@ export function hoop(r, colour = '#ffcb1f') {
   g.add(new THREE.Mesh(new THREE.TorusGeometry(r, .24, 10, 36), new THREE.MeshBasicMaterial({ color: colour })), new THREE.Mesh(new THREE.TorusGeometry(r, .36, 10, 36), new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide })));
   return g;
 }
+// a weak point: a glowing battery with an ink edge and a ring round it
+export function weakSpot(colour = '#4be1ff') {
+  const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(.45, 1);
+  g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colour })), new THREE.Mesh(geo, inkMat(.09)), new THREE.Mesh(new THREE.TorusGeometry(.66, .07, 8, 24), new THREE.MeshBasicMaterial({ color: '#fff6e6' })));
+  return g;
+}
 // a mark on the floor that says: not here
 export function mark() {
   const m = new THREE.Mesh(new THREE.RingGeometry(.74, 1, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3d6e', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }));

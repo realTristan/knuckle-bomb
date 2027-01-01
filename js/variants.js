@@ -6,7 +6,7 @@ import { forMode } from './options.js';
 // The modes that are a kind of normal match: picks the module, gives it its kit, teams and messages.
 // Each kind is js/variants/<id>.js, its facts are in js/variants/list.js. Which one comes with the rules of the room, see js/options.js.
 // G.variant is the module that runs, or null. Everybody else asks G.variants, never the module itself.
-let G, X = null, id = '', root = null, want = '', wantData = null, over = false, sortT = 0, told = '';
+let G, X = null, id = '', root = null, want = '', wantData = null, over = false, sortT = 0, told = '', tellT = 0;
 const got = {}, team = new Map(), score = [0, 0], TEAMC = ['#2f8bff', '#ff8a1e'], TEAMN = ['Blue', 'Orange'];
 const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
 const facts = k => KINDS[k] || got[k]?.facts || {};
@@ -41,11 +41,15 @@ function sort() {
     const big = +(n[1] > n[0]), b = l.find(p => p.bot && team.get(p.id) == big) || (h[big] > h[1 - big] + 1 ? l.findLast(p => team.get(p.id) == big) : null);
     if (!b) break;
     n[big]--; n[1 - big]++; team.set(b.id, 1 - big);
+    if (!b.bot) { h[big]--; h[1 - big]++; }
   }
   const sig = l.map(p => p.id + team.get(p.id)).sort().join();
-  if (sig == told) return;
+  // said again now and then: a page that was still starting the round over missed it
+  if (sig == told && G.time < tellT) return;
   told = sig;
+  tellT = G.time + 3;
   G.send('vteam', { a: l.filter(p => !team.get(p.id)).map(p => p.id).slice(0, 8), b: l.filter(p => team.get(p.id)).map(p => p.id).slice(0, 8) });
+  for (const t of [0, 1]) G.send('vpoint', { t, n: score[t] });
 }
 function onTeam(d, from) {
   if (!X || !fromHost(from)) return;
@@ -53,9 +57,14 @@ function onTeam(d, from) {
   team.clear();
   for (const i of d.a) team.set(i, 0);
   for (const i of d.b) team.set(i, 1);
-  // I only hear now which side I am on, so I start again from there
-  for (const p of G.players.values()) if (G.mine(p) && G.time < 4 && was.get(p.id) != team.get(p.id) && G.phase == 'play') { p.alive = false; G.rules.respawn(p); }
-  G.local('teams');
+  // I only hear now which side I am on, so I start again from there: at the start, or as a late joiner
+  let changed = false;
+  for (const p of G.players.values()) {
+    if (was.get(p.id) == team.get(p.id)) continue;
+    changed = true;
+    if (G.mine(p) && G.phase == 'play' && (G.time < 4 || !was.has(p.id))) { p.alive = false; G.rules.respawn(p); }
+  }
+  if (changed) G.local('teams');
 }
 
 // ---------- places ----------
@@ -201,11 +210,13 @@ export function init(g) {
   G.on('vx', (d, from) => { const f = X && fromHost(from) && Object.hasOwn(G.variant.on || {}, d.w) && G.variant.on[d.w]; if (f) try { f.call(G.variant.on, d.d, from); } catch (e) { if (bad++ < 8) console.error(id + ' ' + d.w, e); } });
   G.on('vq', (d, from) => { const f = X && G.isHost && G.phase == 'play' && G.variant.asks?.includes(d.w) && G.variant.on?.[d.w]; if (f) try { f.call(G.variant.on, d.d, from); } catch (e) { if (bad++ < 8) console.error(id + ' ' + d.w, e); } });
   G.on('gone', d => { team.delete(d.id); });
+  // a match that turns into a room gives me another id, and my side stays with me
+  G.on('renamed', d => { if (team.has(d.from)) { team.set(d.to, team.get(d.from)); team.delete(d.from); } });
   G.on('left', () => { want = ''; wantData = null; });
 }
 export function reset(g, mode) {
   off();
-  team.clear(); score[0] = score[1] = 0; over = false; homes = null; told = ''; sortT = 0; bad = 0;
+  team.clear(); score[0] = score[1] = 0; over = false; homes = null; told = ''; tellT = 0; sortT = 0; bad = 0;
   const k = mode == 'match' ? kindNow() : '';
   if (!k || !got[k]) return;
   // a guest was told by the sync that started this
