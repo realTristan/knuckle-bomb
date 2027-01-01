@@ -543,7 +543,7 @@ function bot(b) {
 function buildHud(root) {
   // the bars stay put, banners come below them
   document.getElementById('banner')?.before(root);
-  root.innerHTML = `<div class="hv-heist">${[0, 1].map(() => '<div class="hv-side"><span class="hv-ico"></span><div><span class="hv-pips"><i></i><i></i><i></i></span><b></b></div></div>').join('')}</div>`;
+  root.innerHTML = `<div class="hv-heist">${[0, 1].map(n => '<div class="hv-side"><span class="hv-ico"></span><div><small>' + (n ? 'Them' : 'Us') + '</small><span class="hv-pips"><i></i><i></i><i></i></span><b></b></div></div>').join('')}</div>`;
   hud = { root, sides: [...root.querySelectorAll('.hv-side')].map(d => ({ d, ico: d.querySelector('.hv-ico'), pips: [...d.querySelectorAll('.hv-pips i')], say: d.querySelector('b'), t: -1, n: -1, k: '' })) };
 }
 function buildMarks() {
@@ -568,7 +568,7 @@ function draw() {
       s.d.classList.toggle('hv-point', sc == WIN - 1);
       s.n = sc;
     }
-    const k = b.s == HOME ? 'Home' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Down ' + Math.max(0, Math.ceil(BACK - b.t));
+    const k = b.s == HOME ? 'Home' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
     if (s.k != k) { s.say.textContent = s.k = k; s.d.classList.toggle('hv-out', b.s != HOME); }
   }
   if (!marks) return;

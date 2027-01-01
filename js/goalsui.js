@@ -166,6 +166,12 @@ export function init(g, menu) {
     if (panel.hidden) return;
     // the arrows stay in here
     if (e.code.startsWith('Arrow')) return e.stopImmediatePropagation();
+    // and so does Tab: the page behind is covered
+    if (e.code == 'Tab') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const [x, ok] = panel.querySelectorAll('button');
+      return (document.activeElement === ok ? x : ok).focus();
+    }
     if (e.code != 'Escape') return;
     e.preventDefault(); e.stopImmediatePropagation();
     G.audio?.ui?.('back');

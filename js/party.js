@@ -45,7 +45,7 @@ function open() {
   const r = G.net?.room;
   if (!r?.host) return;
   const now = modeOf(r), top = el('header'), x = button('btn sq white pt-x', null, 'back'), grid = el('div', 'pt-modes'), done = button('btn yel', 'Done', 'back');
-  x.innerHTML = CROSS; x.setAttribute('aria-label', 'Done');
+  x.innerHTML = CROSS; x.setAttribute('aria-label', 'Close');
   x.onclick = done.onclick = shut;
   top.append(el('h2', '', 'Mode'), x);
   for (const [k, name] of Object.entries(OWN)) {
@@ -60,7 +60,12 @@ function open() {
   sheet.hidden = false;
   grid.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
 }
-const shut = () => { sheet.hidden = true; };
+// back to where it was opened from
+const shut = () => {
+  if (sheet.hidden) return;
+  sheet.hidden = true;
+  if (modeBtn.isConnected && !modeBtn.hidden) modeBtn.focus({ preventScroll: true });
+};
 function choose(k) {
   const kind = Object.hasOwn(KINDS, k);
   G.save.data.set.kind = kind ? k : '';
@@ -152,6 +157,13 @@ export function init(g) {
   const menu = document.getElementById('menu'), foot = menu.querySelector('.results .rfoot');
   sheet = el('div'); sheet.id = 'pt-sheet'; sheet.hidden = true; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Mode');
   sheet.onclick = e => { if (e.target == sheet) shut(); };
+  // Tab stays on the sheet
+  sheet.addEventListener('keydown', e => {
+    if (e.code != 'Tab') return;
+    const l = [...sheet.querySelectorAll('button')], i = l.indexOf(document.activeElement);
+    e.preventDefault();
+    l.at((i + (e.shiftKey ? -1 : 1)) % l.length)?.focus();
+  });
   menu.append(sheet);
   modeBtn = button('btn ink pt-modeb', null, 'open'); modeBtn.hidden = true;
   modeBtn.append(el('b'), el('span', '', 'Change'));

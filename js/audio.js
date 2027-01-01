@@ -864,14 +864,27 @@ function music() {
 }
 
 // ---------- loops
+// Painted in a worker, and until it is there the answer is nothing. Where there is no worker it is painted here
+let painter = null;        // false: this browser cannot
+const asked = new Set();
+function keep(k, ears) {
+  const b = X.ctx.createBuffer(2, ears[0].length, BED_RATE);
+  ears.forEach((d, i) => b.copyToChannel(d, i));
+  X.beds.set(k, b);
+}
 function loopOf(k) {
-  if (!X.beds.has(k)) {
-    const ears = paintBed(k);
-    if (!ears) return;
-    const b = X.ctx.createBuffer(2, ears[0].length, BED_RATE);
-    ears.forEach((d, i) => b.copyToChannel(d, i));
-    X.beds.set(k, b);
+  if (X.beds.has(k)) return X.beds.get(k);
+  if (painter === null) try {
+    painter = new Worker(new URL('./audio/beds.js', import.meta.url), { type: 'module' });
+    painter.onmessage = ({ data }) => keep(data.k, data.ears);
+    painter.onerror = () => { painter = false; };
+  } catch { painter = false; }
+  if (painter) {
+    if (!asked.has(k)) { asked.add(k); painter.postMessage(k); }
+    return;
   }
+  const ears = paintBed(k);
+  if (ears) keep(k, ears);
   return X.beds.get(k);
 }
 

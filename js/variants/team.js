@@ -80,7 +80,7 @@ function hook() {
   if (hooked === G) return;
   hooked = G;
   G.on('score', (d, from) => {
-    if (G.variant !== mode || !X.host || !fromHost(from)) return;
+    if (G.variant !== mode || !X.host || !fromHost(from) || d.why == 'played') return;
     const p = G.players.get(d.id), t = p ? X.team(p) : -1;
     if (t >= 0 && Number.isFinite(d.n)) X.point(t, d.n * worth(t));
   });
@@ -139,7 +139,7 @@ function sparks(dt) {
 }
 
 // ---------- on the screen ----------
-const SIDE = n => `<div class="tm-side"><div class="tm-head"><b></b><em hidden></em><span>${n ? 'Them' : 'Us'}</span></div><div class="tm-bar"><i></i></div><div class="tm-rage"><i></i></div><div class="tm-out"></div></div>`;
+const SIDE = n => `<div class="tm-side"><div class="tm-head"><i><b></b><small>of ${GOAL}</small></i><em hidden></em><span>${n ? 'Them' : 'Us'}</span></div><div class="tm-bar"><i></i></div><div class="tm-rage"><i></i></div><div class="tm-out"></div></div>`;
 function build(root) {
   // the bars stay put, banners come below them
   document.getElementById('banner')?.before(root);

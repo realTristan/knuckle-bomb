@@ -41,7 +41,7 @@ function clean() {
     sliding: false, slideCd: 0, slam: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, runT: 0, wallRun: 0, turns: 0, wallT: 0, wallJumps: 0,
     charges: 2, flingCd: 0, grabT: 0, hand: 1, deny: 0, pops: 0, hop: 0, jetSnd: 0, impact: 0, padT: 0,
     dip: 0, dipV: 0, step: 0, low: 0, roll: 0, fov: 0, dive: 0, bob: 0, hover: 0, pull: 0, zoom: 0, mag: 1.35, noZoom: 0, walk: 1, fx: 0, fxV: 0,
-    swim: false, out: 0, stroke: 0, float: 0, chute: 0,
+    swim: false, out: 0, loose: 0, stroke: 0, float: 0, chute: 0,
   });
 }
 const death = { on: false, t: 0, by: null, yaw: 0, pitch: -.3, p: V() };
@@ -93,6 +93,9 @@ export function init(g) {
   G.player = {
     fling, knock, teleport, zoom: 0, charges: 2, T,
     view: { recoil: 0, punch: 0 },
+    // strength left in the arms, 1 to 0, and is this a run along a wall
+    get arms() { return Math.max(0, 1 - a.climbT / strength()); },
+    get onRun() { return a.wallRun !== 0; },
   };
   G.on('spawn', d => {
     if (d.id != G.me || !G.self()) return;
@@ -160,6 +163,8 @@ function knock(v) {
   a.sliding = false;
   a.slam = 0;
   a.out = .3;
+  a.climbing = false; // a hard hit tears you off a wall
+  a.loose = .25;
 }
 function leave() {
   P.ground = false;
@@ -270,6 +275,7 @@ function step(dt) {
   a.wallT -= dt;
   a.padT -= dt;
   a.out -= dt;
+  a.loose -= dt;
   a.chute -= dt;
   if ((a.grabT -= dt) <= 0 && !a.climbing) P.grab = null;
 
@@ -288,6 +294,7 @@ function step(dt) {
   else if (a.swim) inWater(dt, f, r, dry, jumpKey, s);
   else if (P.ground) onGround(dt, push, ice, stunned);
   else inAir(dt, push, jumpKey, grav, s);
+  if (bubble || a.swim || P.ground || a.slam) a.wallRun = 0; // or the view stays tilted
 
   // limits
   const h = Math.hypot(v.x, v.z);
@@ -322,7 +329,7 @@ function step(dt) {
     wall.copy(c.wallN);
     a.wallT = .14;
     if (P.ground) stepUp(s);
-  } else if (a.climbing && !P.ground && a.wallT < .1) {
+  } else if (a.climbing && !P.ground && a.wallT < .1 && v.y > 0) {
     // reached the top: pop over the edge
     a.climbing = false;
     v.y = Math.max(v.y, 7);
@@ -356,7 +363,7 @@ function step(dt) {
   }
   pads();
   footsteps(dt);
-  P.move = a.slam ? 'slam' : a.climbing ? 'climb' : a.swim ? 'swim' : P.jet ? 'jet' : a.sliding || a.chute > 0 ? 'slide' : P.ground ? 'ground' : 'air';
+  P.move = a.slam ? 'slam' : a.climbing || a.wallRun ? 'climb' : a.swim ? 'swim' : P.jet ? 'jet' : a.sliding || a.chute > 0 ? 'slide' : P.ground ? 'ground' : 'air';
   G.player.charges = a.charges;
 }
 
@@ -438,7 +445,7 @@ function inAir(dt, push, jumpKey, grav, s) {
 
   if (a.jump > 0 && P.stun <= 0 && !a.slam) {
     if (a.coyote > 0) { jump(h, push); return; }
-    if (touching) { if (facesWall() && P.pitch > -.5) leapUp(s); else wallJump(s); return; }
+    if (touching) { if (facesWall() && P.pitch > -.5 && !a.wallRun && a.climbT < strength()) leapUp(s); else wallJump(s); return; }
   }
   if (a.slam) {
     v.y = -T.slam;
@@ -474,9 +481,11 @@ function inAir(dt, push, jumpKey, grav, s) {
     lastWall.copy(wall);
     if (++a.turns < 4) a.climbT = Math.max(0, a.climbT - T.climb * .6); // a new wall gives new strength, a corner not forever
   }
-  const can = touching && into > (a.climbing ? .1 : .4) && G.input.fwd > .3 && a.airT > .05;
+  const can = touching && a.loose <= 0 && into > (a.climbing ? .1 : .4) && G.input.fwd > .3 && a.airT > .05;
+  // coming in fast at a flat angle is a wall run, not a climb that would stop you
+  const runs = !a.climbing && into < .7 && a.runT < T.wallRun && Math.abs(v.z * wall.x - v.x * wall.z) > T.wallRunMin;
   // the last bit to an edge always works, however tired the arms are
-  if (can && (a.climbT < strength() || edgeNear(s)) && (a.climbing || v.y < 9)) { climb(dt, s); return; }
+  if (can && !runs && (a.climbT < strength() || edgeNear(s)) && (a.climbing || v.y < 9)) { climb(dt, s); return; }
   if (wallRun(dt, push, grav)) return;
   a.climbing = false;
 
@@ -502,8 +511,9 @@ function inAir(dt, push, jumpKey, grav, s) {
 const strength = () => (G.mode == 'horror' ? 1.2 : T.climb);
 const facesWall = () => G.input.fwd > .3 && -(wish.x * wall.x + wish.z * wall.z) > .4;
 function edgeNear(s) {
-  const d = P.r * s + .5, top = W.ground(P.p.x - wall.x * d, P.p.z - wall.z * d, P.p.y + 3.2 * s) - P.p.y;
-  return top > .1 && top < 2.8 * s;
+  const d = P.r * s + .5, x = P.p.x - wall.x * d, z = P.p.z - wall.z * d, y = W.ground(x, z, P.p.y + 3.2 * s), top = y - P.p.y;
+  // only with air above it: half way up a tall wall is no edge
+  return top > .1 && top < 2.8 * s && !W.solid(x, y + .3, z) && !W.solid(x, y + 1.3, z);
 }
 // hand over hand: up, down when looking down, and sideways
 function climb(dt, s) {
@@ -524,12 +534,12 @@ function climb(dt, s) {
 }
 // jump while climbing: a big pull up the same wall
 function leapUp(s) {
-  const v = P.v, tired = a.climbT >= strength();
+  const v = P.v;
   a.jump = 0;
   a.jetHold = -.2;
   a.climbT += T.leapCost;
   a.climbing = false;
-  v.y = tired ? T.jump * .7 : Math.max(v.y, T.leap);
+  v.y = Math.max(v.y, G.mode == 'horror' ? T.jump : T.leap);
   v.x = v.x * .5 - wall.x;
   v.z = v.z * .5 - wall.z;
   a.dipV += 1.8;
@@ -540,7 +550,7 @@ function leapUp(s) {
 // fast along a wall: run on it for a moment
 function wallRun(dt, push, grav) {
   const v = P.v, tx = -wall.z, tz = wall.x, along = v.x * tx + v.z * tz, fast = Math.abs(along);
-  const on = a.wallT > 0 && !P.stun && push > .5 && G.input.fwd > .3 && fast > T.wallRunMin && v.y < 7 && a.runT < T.wallRun && wish.x * wall.x + wish.z * wall.z < .45;
+  const on = a.wallT > 0 && a.loose <= 0 && !(P.stun > 0) && push > .5 && G.input.fwd > .3 && fast > T.wallRunMin && v.y < 7 && a.runT < T.wallRun && wish.x * wall.x + wish.z * wall.z < .45;
   if (!on) { a.wallRun = 0; return false; }
   const way = Math.sign(along);
   if (!a.wallRun) { v.y = Math.max(v.y, 3.5); snd('tap', .6, 1.1); }
@@ -580,7 +590,7 @@ function inWater(dt, f, r, dry, jumpKey, s) {
     snd('jump', .6, .9);
     return;
   }
-  if (!limp && top && a.wallT > 0 && I.fwd > .3 && -(wish.x * wall.x + wish.z * wall.z) > .4) {
+  if (!limp && top && a.wallT > 0 && a.loose <= 0 && I.fwd > .3 && -(wish.x * wall.x + wish.z * wall.z) > .4) {
     a.climbing = true;
     a.swim = false;
     a.climbP = 0;
@@ -598,7 +608,7 @@ function inWater(dt, f, r, dry, jumpKey, s) {
   const h = Math.hypot(v.x, v.z, top ? 0 : v.y);
   a.stroke += dt * (1.6 + h * .5);
   // the free hand pulls through the water, the other one holds the gun
-  if (h < 3 || firing() || I?.fire || a.zoom > .2 || a.flingCd > 0) return;
+  if (h < 3 || firing() || I?.fire || I?.alt || a.zoom > .2 || a.flingCd > 0) return;
   const c = Math.cos(a.stroke), q = Math.sin(a.stroke), ahead = .95 + c * .5, left = .42 + Math.max(0, q) * .12;
   P.grab = grabV.set(P.p.x - sin * ahead * s - cos * left * s, P.p.y + (P.eye - .5 + q * .42 + Math.sin(P.pitch) * .7) * s, P.p.z - cos * ahead * s + sin * left * s);
   P.grabHand = 'L';
@@ -634,7 +644,7 @@ function wallJump(s) {
   a.jump = a.wallT = 0;
   a.climbing = false;
   a.jetHold = -.2;
-  a.climbT = Math.max(0, a.climbT - .5);
+  if (a.climbT < strength()) a.climbT = Math.max(0, a.climbT - .5); // tired arms stay tired
   a.dipV += 1.2;
   a.roll += (wall.x * Math.cos(P.yaw) - wall.z * Math.sin(P.yaw)) * .05;
   a.hand = -a.hand;
@@ -708,6 +718,7 @@ function fling() {
   a.roll += a.hand * .035;
   a.fxV += 30;
   a.out = .3;
+  a.loose = .2;
   leave();
   snd('fling', .9, rr(.95, 1.08));
   G.fx?.shake?.(.12);
@@ -731,7 +742,7 @@ function pull(s) {
     tmp.z += wall.x * side * 2;
   }
   handAt(tmp, .3);
-  snd('tap', .5, rr(.85, 1.1));
+  snd('tap', .5, rr(.85, 1.1) * (a.climbT > strength() - .9 ? .6 : 1)); // the arms are going
 }
 
 function land(v, s) {
@@ -808,6 +819,7 @@ function pads() {
     if (dx * dx + dz * dz > q.r * q.r || y < -.6 || y > .8) continue;
     a.padT = .3;
     a.slam = a.climbT = 0;
+    a.climbing = false;
     P.v.y = q.up || 20;
     P.fuel = 1;
     a.charges = 2;

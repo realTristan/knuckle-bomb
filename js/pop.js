@@ -83,7 +83,7 @@ function onKey(e) {
     e.stopImmediatePropagation();
     G.audio?.ui?.('back');
     close(false);
-  } else if (['Tab', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+  } else if (['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
     e.preventDefault();
     e.stopImmediatePropagation();
     const [a, b] = box.querySelectorAll('button');

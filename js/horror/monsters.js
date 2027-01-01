@@ -7,10 +7,10 @@ import * as noise from './noise.js';
 // pace: how much faster than a runner. hear: how far noise reaches it. reach: its hands, the Sawman has the saw instead
 // thin, tall: how the body is pulled. tools: its two tiles, [key, name]
 export const MONSTERS = {
-  saw: { name: 'Sawman', pace: 1.22, hear: 32, reach: 0, thin: 1, tall: 1, fur: '#120a22', tools: [['saw', 'Saw'], ['lunge', 'Lunge']] },
-  stalk: { name: 'Stalker', pace: 1.28, hear: 28, reach: 3.7, thin: .66, tall: 1.16, fur: '#1a1d24', tools: [['claw', 'Claw'], ['step', 'Step']] },
-  howl: { name: 'Howler', pace: 1.22, hear: 75, reach: 3.6, thin: 1.12, tall: .96, fur: '#2a120e', tools: [['claw', 'Bite'], ['scream', 'Scream']] },
-  puppet: { name: 'Puppeteer', pace: 1.2, hear: 30, reach: 3.4, thin: .88, tall: 1.06, fur: '#2a0a26', tools: [['string', 'String'], ['puppet', 'Puppet']] },
+  saw: { name: 'Sawman', say: 'Chainsaw and a lunge', pace: 1.22, hear: 32, reach: 0, thin: 1, tall: 1, fur: '#120a22', tools: [['saw', 'Saw'], ['lunge', 'Lunge']] },
+  stalk: { name: 'Stalker', say: 'Steps unseen. Slow while watched', pace: 1.28, hear: 28, reach: 3.7, thin: .66, tall: 1.16, fur: '#1a1d24', tools: [['claw', 'Claw'], ['step', 'Step']] },
+  howl: { name: 'Howler', say: 'Blind, hears far, screams', pace: 1.22, hear: 75, reach: 3.6, thin: 1.12, tall: .96, fur: '#2a120e', tools: [['claw', 'Bite'], ['scream', 'Scream']] },
+  puppet: { name: 'Puppeteer', say: 'String traps and a puppet', pace: 1.2, hear: 30, reach: 3.4, thin: .88, tall: 1.06, fur: '#2a0a26', tools: [['string', 'String'], ['puppet', 'Puppet']] },
 };
 export const KINDS = Object.keys(MONSTERS);
 const STEP = 30, SCREAM = 18, DAZE = 4, STRINGS = 6, HALF = 1.8, WALK = 7.5, LIFE = 6;

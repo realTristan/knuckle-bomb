@@ -31,7 +31,7 @@ export async function unpack(code) {
   return JSON.parse(new TextDecoder().decode(out));
 }
 
-let G, panel;
+let G, panel, opener;
 const el = (t, c, txt) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -57,7 +57,8 @@ const about = d => `${d.name}, ${d.bananas.toLocaleString('en-US')} bananas, ${d
 
 function open(on) {
   panel.hidden = !on;
-  if (on) start();
+  if (on) { start(); panel.querySelector('.gl-body .btn').focus({ preventScroll: true }); }
+  else opener.focus({ preventScroll: true });
 }
 function start() {
   const body = panel.querySelector('.gl-body');
@@ -131,12 +132,17 @@ export function init(g, menu) {
     if (panel.hidden) return;
     // the arrows stay in here
     if (e.code.startsWith('Arrow')) return e.stopImmediatePropagation();
+    if (e.code == 'Tab') {
+      const l = [...panel.querySelectorAll('button,textarea')].filter(b => b.offsetWidth), i = l.indexOf(document.activeElement);
+      if (i < 0 || i == (e.shiftKey ? 0 : l.length - 1)) { e.preventDefault(); l.at(e.shiftKey ? -1 : 0)?.focus(); }
+      return;
+    }
     if (e.code != 'Escape') return;
     e.preventDefault(); e.stopImmediatePropagation();
     G.audio?.ui?.('back');
     open(false);
   }, true);
-  const btn = button('white gl-movebtn', '', 'open', () => open(true));
+  const btn = opener = button('white gl-movebtn', '', 'open', () => open(true));
   btn.innerHTML = MOVE;
   btn.append('Move to another computer');
   menu.querySelector('.settings .scroll').append(btn);

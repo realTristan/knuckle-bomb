@@ -314,7 +314,7 @@ function land(p, c, fall, s) {
   c.slamY = c.slamT = 0;
   snd('land', p.p, 1, .6);
   G.send('slam', { p: arr(p.p), k: +k.toFixed(2) });
-  for (const t of G.players.values()) {
+  for (const t of G.targets()) {
     if (t === p || !t.alive) continue;
     const dx = t.p.x - p.p.x, dz = t.p.z - p.p.z, d = Math.hypot(dx, dz);
     if (d > R || Math.abs(t.p.y - p.p.y) > 2.6) continue;

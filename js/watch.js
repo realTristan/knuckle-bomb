@@ -105,9 +105,9 @@ function build() {
   box = document.createElement('div');
   box.id = 'wa-box'; box.hidden = true;
   box.innerHTML = `<div class="wa-top">${EYE}<b></b></div><div class="wa-bar">
-    <button class="btn white sq wa-prev" data-snd="press" aria-label="Previous">${LEFT}</button>
+    <button class="btn white sq wa-prev" data-snd="press" aria-label="Previous" data-tip="Previous player (A)">${LEFT}</button>
     <div class="wa-who"><b></b></div>
-    <button class="btn white sq wa-next" data-snd="press" aria-label="Next">${RIGHT}</button>
+    <button class="btn white sq wa-next" data-snd="press" aria-label="Next" data-tip="Next player (D)">${RIGHT}</button>
     <button class="btn ink sq wa-fly" data-snd="press" aria-label="Free camera" aria-pressed="false">${FLY}</button></div>`;
   document.body.append(box);
   E = { top: box.querySelector('.wa-top'), clock: box.querySelector('.wa-top b'), who: box.querySelector('.wa-who b'), chip: box.querySelector('.wa-who'), fly: box.querySelector('.wa-fly') };
@@ -145,8 +145,7 @@ function watchRoom(code) {
 function buttons() {
   for (const form of document.querySelectorAll('.codes')) {
     const i = form.querySelector('input'), b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn white sq wa-watch'; b.dataset.snd = 'start'; b.innerHTML = EYE;
-    b.setAttribute('aria-label', 'Watch');
+    b.type = 'button'; b.className = 'btn white wa-watch'; b.dataset.snd = 'start'; b.textContent = 'Watch';
     b.dataset.tip = 'Watch this room without playing';
     b.onclick = () => {
       if (i.value.length < 5) { G.audio?.ui?.('error'); i.focus(); return; }
@@ -159,7 +158,7 @@ function buttons() {
 function offer(code) {
   ask = document.createElement('div');
   ask.id = 'wa-ask';
-  ask.innerHTML = `<div role="alertdialog" aria-label="Room is full"><h3>Room is full</h3><button class="btn yel big" data-snd="start">Watch</button><button class="btn white" data-snd="back">Back</button></div>`;
+  ask.innerHTML = `<div role="alertdialog" aria-modal="true" aria-label="Room is full"><h3>Room is full</h3><button class="btn yel big" data-snd="start">Watch</button><button class="btn white" data-snd="back">Back</button></div>`;
   const [yes, no] = ask.querySelectorAll('button');
   yes.onclick = () => { close(); watchRoom(code); };
   no.onclick = close;
@@ -177,8 +176,11 @@ export function init(g) {
   build();
   // registered before ui.js, so Esc closes the question first
   addEventListener('keydown', e => {
-    if (!ask || e.code != 'Escape') return;
-    e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); close();
+    if (!ask || e.code != 'Escape' && e.code != 'Tab') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    // Tab stays with the two answers
+    if (e.code == 'Tab') { const [a, b] = ask.querySelectorAll('button'); return void (document.activeElement === a ? b : a).focus(); }
+    G.audio?.ui?.('back'); close();
   }, true);
   G.on('shown', buttons);
   G.on('net', ({ status, why }) => {

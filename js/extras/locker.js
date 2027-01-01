@@ -1,6 +1,6 @@
 // The Extras tab of the locker: dances, trails, stamps, entrances, pets and kits, each shown on the monke on the stage.
 import * as THREE from 'three';
-import { FITS, SKINS } from '../core.js';
+import { FITS, SKINS, skinOf } from '../core.js';
 import { owns, find } from '../road.js';
 import { LISTS, KITS, STAMPS, danceKey } from './list.js';
 import { art } from './pics.js';
@@ -35,7 +35,7 @@ export function makeExtras(api) {
   const pieces = q => [['avatar', q.avatar], ['skin', q.skin], ['trail', q.trail], ['dance', q.dance]];
   const isOn = q => {
     const d = G.save.data;
-    return pieces(q).every(([k, i]) => k == 'avatar' ? d.fit == i : k == 'skin' ? d.skin == i : d[k] == i);
+    return pieces(q).every(([k, i]) => k == 'avatar' ? d.fit == i : k == 'skin' ? d.load.every(g => skinOf(d, g) == i) : d[k] == i);
   };
   function wearKit(n) {
     const d = G.save.data, q = KITS[n];
@@ -79,7 +79,8 @@ export function makeExtras(api) {
     pieces(q).forEach(([k, i], at) => {
       const c = el('i');
       c.append(cells[at]);
-      if (!owns(k, String(i))) { c.className = 'no'; c.insertAdjacentHTML('beforeend', api.LOCK); }
+      c.dataset.tip = names[at];
+      if (!owns(k, String(i))) { c.className = 'no'; c.dataset.tip += ', locked'; c.insertAdjacentHTML('beforeend', api.LOCK); }
       four.append(c);
     });
     b.append(four, el('span', 'cname', q.n), s);

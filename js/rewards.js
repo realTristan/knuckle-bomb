@@ -6,6 +6,7 @@ import * as R from './road.js';
 import { busy } from './career.js';
 import { paint } from './names.js';
 import * as seasonui from './seasonui.js';
+import { sure } from './pop.js';
 import { EXTRA, DRAWN, picKey } from './extras/list.js';
 import { art as extraArt } from './extras/pics.js';
 
@@ -194,7 +195,11 @@ function select(x) {
     const b = el('button', 'btn yel big buy');
     b.append('Unlock', svg('span', BANANA, 'bn'), num(x.cost));
     b.dataset.snd = 'start';
-    b.onclick = () => { if (R.unlock()) G.setScreen('unlocked'); };
+    b.onclick = async () => {
+      // the same question as in the locker before a big spend
+      if (x.cost >= 150 && !await sure(b, { title: `Unlock for ${num(x.cost)}?`, text: `That leaves you ${num(R.wallet() - x.cost)}.`, yes: 'Unlock' })) return;
+      if (x == R.next() && R.unlock()) G.setScreen('unlocked');
+    };
     info.append(b);
   } else {
     const row = el('div', 'far'), left = R.need(x) - R.wallet();

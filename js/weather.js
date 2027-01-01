@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, V, rng, rr } from './core.js';
 import { TIME, toon, inkMat } from './toon.js';
 import { U } from './world/build.js';
+import { below } from './world/water.js';
 import { paint } from './rules.js';
 import { DRAWN, allowed, draw } from './weather.list.js';
 
@@ -27,9 +28,15 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = V(1, 1, 1), P 
 // ---------- how high the roof is over every square metre, so that nothing falls indoors ----------
 const high = new Uint8Array(N * N);
 const heights = new THREE.DataTexture(high, N, N, THREE.RedFormat);
+// true when something in that row changed
 function measure(k) {
   const W = G.world;
-  for (let i = 0; i < N; i++) high[k * N + i] = Math.min(255, Math.ceil(W.ground(i - HALF + .5, k - HALF + .5) * 4));
+  let changed = false;
+  for (let i = 0; i < N; i++) {
+    const h = Math.min(255, Math.ceil(W.ground(i - HALF + .5, k - HALF + .5) * 4));
+    if (high[k * N + i] != h) { high[k * N + i] = h; changed = true; }
+  }
+  return changed;
 }
 function topAt(x, z) {
   const i = Math.floor(x) + HALF, k = Math.floor(z) + HALF;
@@ -213,6 +220,8 @@ function placeSound() {
   return G.world?.map?.deep != null ? 'sea' : '';
 }
 function loop() {
+  // the match is over: the results have sounds of their own
+  if (G.phase == 'results') return G.audio?.bed?.('');
   const p = G.cam.position, under = now == 'rain' && p.y + .5 < topAt(p.x, p.z);
   const loud = now == 'sand' ? .45 + gustK * .55 : under ? .55 : 1;
   G.audio?.bed?.(BED[now] || placeSound(), loud, under);
@@ -268,11 +277,11 @@ export function update() {
   if (now == 'day' || !playing()) return;
   const f = G.scene.fog, L = LOOK[now];
   if (!f) return;
-  f.near = L.fog[0]; f.far = L.fog[1];
+  // with the eyes under water the water says how far you see
+  if (!below()) { f.near = L.fog[0]; f.far = L.fog[1]; }
   if (now == 'rain' || now == 'sand') {
     // what breaks and grows back changes where it can fall: a few rows each frame
-    for (let i = 0; i < 4; i++) { measure(row); row = (row + 1) % N; }
-    heights.needsUpdate = true;
+    for (let i = 0; i < 4; i++) { if (measure(row)) heights.needsUpdate = true; row = (row + 1) % N; }
   }
   if (now == 'rain') {
     storm();

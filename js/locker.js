@@ -711,6 +711,7 @@ function dom() {
   els.cards.before(extras.row);
   els.naming.addEventListener('input', () => showName());
   fireButton(els.fire);
+  els.fire.dataset.tip = 'Hold to fire';
   stageEl.addEventListener('pointerdown', down);
   stageEl.addEventListener('pointermove', move);
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stageEl.addEventListener(t, up);
@@ -763,7 +764,7 @@ function openTab(k) {
   picks = [];
   if (k == 'gun') all.unshift(streakRow());
   strip = null;
-  if (k == 'gun') for (const b of cards) { const l = levelOf(d, GUNS[b._i]); if (l) { b.insertAdjacentHTML('beforeend', mastery.badge(l)); b.lastElementChild.classList.add('ms-mark'); } }
+  if (k == 'gun') for (const b of cards) { const l = levelOf(d, GUNS[b._i]); if (l) { b.insertAdjacentHTML('beforeend', mastery.badge(l)); b.lastElementChild.classList.add('ms-mark'); b.lastElementChild.dataset.tip = mastery.NAMES[l] + ' medal'; } }
   if (k == 'skin') { all.unshift(gunPicker()); all.splice(long ? 1 : all.length, 0, every); all.splice(1, 0, masteryStrip()); }
   els.cards.replaceChildren(...all);
   dress();
@@ -779,7 +780,7 @@ function openName() {
   const d = G.save.data, all = [];
   shots.clear();
   picks = []; every = null;
-  const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), (find('tag:' + i)?.price || 0).toLocaleString('en-US')])
+  const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), (find('tag:' + i)?.cost || 0).toLocaleString('en-US')])
     : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
   // those of a season show once they are yours
   const seen = list.filter(([, name, yours]) => yours || !SEASONAL.has(part + ':' + name));
@@ -848,7 +849,12 @@ function gunPicker() {
   every = el('div', 'every');
   const b = el('button', 'btn white', 'Use on all guns');
   b.dataset.snd = 'equip';
-  b.onclick = () => { d.skin = look.skin; d.skins = {}; G.save.write(); wear(); refresh(); };
+  b.onclick = async () => {
+    const skin = look.skin, own = Object.values(d.skins).filter(s => s != skin && s != d.skin).length;
+    // several guns dressed by hand: that work would be gone
+    if (own > 1 && !await sure(b, { title: 'Use on all guns?', text: `${own} guns lose their own skin.`, yes: 'Use' })) return;
+    d.skin = skin; d.skins = {}; G.save.write(); wear(); refresh();
+  };
   every.append(b);
   return box;
 }
@@ -923,6 +929,15 @@ function tryOn(i) {
 }
 // ---------- upgrades of the weapon on show ----------
 let upping = false;
+// Esc is one step back: out of the upgrades first. Added as this file loads, so it comes before the keys of the menu.
+// An open question has Esc for itself
+addEventListener('keydown', e => {
+  if (e.code != 'Escape' || !G?.locker?.active || !upping || document.querySelector('.pop:not([hidden])')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat) return;
+  G.audio?.ui?.('back');
+  showUps(false);
+}, true);
 const UPI = {
   clip: '<path d="M7 21V9l2-5 2 5v12zM14 21V9l2-5 2 5v12z"/>',
   hands: '<path d="M20 12a8 8 0 1 1-3-6.200M20 3v5h-5"/>',
@@ -1043,6 +1058,7 @@ function refresh() {
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
     b.setAttribute('aria-label', `Slot ${i + 1}, ${WEAPONS[d.load[i]].n}`);
+    b.dataset.tip = WEAPONS[d.load[i]].n;
     setPic(b.lastChild, `gun:${d.load[i]}:${skinOf(d, d.load[i])}`, 1);
   });
   const on = tab == 'skin' ? look.skin : tab == 'fit' ? look.fit : tab == 'char' ? look.char : GUNS.indexOf(gunKey);

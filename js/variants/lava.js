@@ -434,7 +434,7 @@ const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3" stro
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-climb';
-  box.innerHTML = `<div class="m3-pill m3-lava"><span></span>${FLAME}<b></b><i class="m3-spare">${HEART}</i></div><div class="m3-race"><i></i><u></u><s></s>${FLAG}</div>`;
+  box.innerHTML = `<div class="m3-pill m3-lava"><span></span>${FLAME}<b></b><i class="m3-spare" role="img" aria-label="Spare life">${HEART}</i></div><div class="m3-race"><i></i><u></u><s></s>${FLAG}</div>`;
   root.append(box);
   const q = n => box.querySelector(n);
   E = { box, pill: q('.m3-pill'), round: q('.m3-pill span'), gap: q('b'), spare: q('.m3-spare'), lava: q('.m3-race i'), rival: q('.m3-race u'), me: q('.m3-race s') };
@@ -450,7 +450,8 @@ function draw() {
   set(E.round, `${Math.max(1, S.round)}/${ROUNDS}`);
   set(E.gap, S.phase == 'climb' && wait > 0 ? String(wait) : me?.alive ? Math.max(0, Math.round(me.p.y - h)) + ' m' : inIt().length + ' left');
   E.pill.classList.toggle('m3-hot', !!me?.alive && S.phase == 'climb' && wait <= 0 && me.p.y - h < 4);
-  E.spare.classList.toggle('m3-gone', S.used.has(G.me));
+  const spent = S.used.has(G.me);
+  if (E.spare._gone !== spent) { E.spare._gone = spent; E.spare.classList.toggle('m3-gone', spent); E.spare.setAttribute('aria-label', spent ? 'Spare life used' : 'Spare life'); }
   let best = 0;
   for (const p of X.people()) if (p !== me && p.alive) best = Math.max(best, p.p.y);
   put(E.lava, 'width', h);
@@ -483,7 +484,7 @@ export default {
     if (by && X.host) X.add(by.id, 10, d.p);
     if (S.used.has(d.id)) {
       S.out.add(d.id);
-      if (d.id === G.me) X.say('Out', 'Next round soon');
+      if (d.id === G.me) X.say('Out', S.round < ROUNDS ? 'Next round soon' : '');
     } else {
       S.used.add(d.id);
       S.back.set(d.id, G.time + 3);

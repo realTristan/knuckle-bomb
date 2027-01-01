@@ -115,6 +115,21 @@ const LIST = {
     hit: [['h_bolt', 2, .5, 0, 'drop'], ['h_storm', 2, .22, 2, 'float'], ['spark', 9, 1.2, 16, 'out'], ['ring', 1, 1.3]], shed: ['h_bolt', 2.4, .09, 1.4, 'jump'] },
   Kong: { fire: 1, pal: ['#ffe27a', '#ff4a0a', '#241a30'], m: 'h_fist', r: .36, spin: 5, line: ['helix', { n: 3, amp: .17, w: .8 }], flash: 'h_ape',
     hit: [['h_ape', 1, .55, 0, 'pop'], ['h_fist', 3, .16, 8, 'fall'], ['hot', 4, .4, 3, 'float'], ['ring', 1, 1.7], ['splat', 1, 1.6]], shed: ['h_ember', 5, .09, 1.4, 'float'] },
+  // set I
+  Molten: { fire: 1, pal: ['#ffd23a', '#ff6a0a', '#34303f'], m: 'i_ember', r: .22, f: 't', spin: 12, line: ['dash', { w: 1.2 }], flash: 'i_ember',
+    hit: [['i_ember', 6, .09, 7, 'fall'], ['hot', 2, .3, 2, 'float'], ['cube', 4, .1, 6, 'fall']], shed: ['i_ember', 2, .06, 1.4, 'float'] },
+  'Trophy case': { pal: ['#fff3b0', '#ffc21f', '#8a1230'], m: 'i_cup', r: .22, f: 't', spin: 10, line: ['ribbon', { n: 2, gap: .1, w: .4 }], flash: 'i_star',
+    hit: [['i_cup', .6, .13, 5, 'fall'], ['i_star', 3, .16, 3, 'pop'], ['cube', 5, .08, 7, 'fall']], shed: ['i_star', .8, .1, 1.4, 'pop'] },
+  'Mood ring': { pal: ['#e6fbff', '#27d977', '#1b5fc4'], mix: ['#27d977', '#1fb4ff', '#ff8a1e', '#ff1440'], m: ['i_joy', 'i_meh', 'i_fear'], r: .24, f: 'up', line: ['wave', { n: 1, amp: .08, w: .7 }], flash: 'i_joy',
+    hit: [['i_joy', .7, .16, 4, 'float'], ['i_fear', .7, .16, 5, 'fall'], ['ring', 1, 1.2]], shed: ['i_meh', .6, .08, 1.4, 'float'] },
+  'Fish tank': { pal: ['#d4f6ff', '#3ed0f2', '#1160c8'], m: 'i_fish', r: .24, path: 'wave', line: ['none'], flash: 'i_bubble',
+    hit: [['i_bubble', 5, .11, 3, 'float'], ['i_fish', .7, .14, 6, 'fall'], ['i_weed', .4, .13, 5, 'fall']], shed: ['i_bubble', 3, .06, 1.4, 'float'] },
+  Haunted: { pal: ['#f4feff', '#6dffb8', '#4a3a66'], m: 'i_ghost', r: .26, f: 'up', path: 'glide', line: ['wave', { n: 2, amp: .14, w: .4 }], flash: 'i_ghost',
+    hit: [['i_ghost', 2, .17, 2, 'float'], ['i_hand', .6, .16, 5, 'fall'], ['i_tomb', .4, .17, 4, 'fall']], shed: ['puff', 2, .1, 1.4, 'float'] },
+  Blueprint: { pal: ['#f4f8ff', '#3f7fe0', '#1c3f8a'], m: 'i_pencil', r: .22, f: '-y', line: ['grid', { amp: .16, w: .6 }], flash: 'i_star',
+    hit: [['i_ruler', .6, .13, 6, 'fall'], ['i_pencil', .7, .12, 7, 'fall'], ['cube', 5, .07, 7, 'fall']], shed: ['cube', 1.4, .05, 1.4, 'still'] },
+  'Gold finish': { pal: ['#fff3b0', '#ffc21f', '#a35a08'], m: 'i_star', r: .22, f: 'w', spin: 16, line: ['dash', { w: .9, full: 1 }], flash: 'i_star',
+    hit: [['i_star', 4, .14, 6, 'fall'], ['a_coin', 2, .09, 6, 'fall'], ['ring', 1, 1.1]], shed: ['i_star', 1, .07, 1.4, 'fall'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);

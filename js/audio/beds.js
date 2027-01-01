@@ -123,3 +123,8 @@ export function bed(kind) {
   for (const c of out) for (let i = 0; i < N; i++) c[i] = Math.tanh(c[i] * k / .9) * .9;
   return out;
 }
+// Also runs as a worker of js/audio.js: painted away from the game, a slow laptop does not stop for it
+if (typeof document == 'undefined' && typeof postMessage == 'function') onmessage = ({ data }) => {
+  const ears = bed(data);
+  if (ears) postMessage({ k: data, ears }, ears.map(c => c.buffer));
+};

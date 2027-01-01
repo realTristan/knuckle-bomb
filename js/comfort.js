@@ -1,6 +1,7 @@
 // Comfort: colours for colour blind eyes, bigger text, and the Keys page of the settings.
 import { G, PAL } from './core.js';
 import { ACTIONS, codesOf, nameOf, bind, resetKeys } from './keys.js';
+import { sure } from './pop.js';
 
 export const KINDS = [['off', 'Off'], ['red', 'Red'], ['green', 'Green'], ['blue', 'Blue']];
 // health high, middle, low, the two teams, an enemy, a mark. Blue against orange for red and green weak eyes,
@@ -43,7 +44,13 @@ export function keysPage(o) {
     const b = e.target.closest('[data-key]');
     if (b) wait(b.dataset.key);
   });
-  o.reset.addEventListener('click', () => { wait(null); resetKeys(); changed(); });
+  o.reset.addEventListener('click', async () => {
+    wait(null);
+    // nothing of yours to lose: no question
+    if (Object.keys(G.save.data.set.keys || {}).length && !await sure(o.reset, { title: 'Reset the keys?', text: 'Your own keys are lost.', yes: 'Reset', bad: true })) return;
+    resetKeys(); changed();
+    o.reset.focus({ preventScroll: true });
+  });
   addEventListener('mousedown', onMouse, true);
   draw();
 }

@@ -5,6 +5,9 @@
 .tm-side{flex:1;min-width:0;background:var(--panel);border:3px solid var(--ink);border-radius:16px;padding:6px 10px 9px;box-shadow:0 5px 0 #0006;position:relative}
 .tm-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 .tm-side:last-child .tm-head{flex-direction:row-reverse}
+.tm-head i{display:flex;align-items:baseline;gap:4px;font-style:normal;white-space:nowrap}
+.tm-head small{font:400 14px/1 var(--big);color:var(--dim)}
+@media(max-width:520px){.tm-head small{display:none}}
 .tm-head b{font:400 28px/1.1 var(--big);color:var(--team);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;display:inline-block}
 .tm-head span{font:400 14px/1 var(--big);color:#fff}
 .tm-head em{font:400 14px/1 var(--big);font-style:normal;color:var(--ink);background:var(--yel);border:2px solid var(--ink);border-radius:8px;padding:2px 6px;animation:tm-in .3s}
@@ -36,7 +39,7 @@
 .hv-pips{display:flex;gap:5px}
 .hv-pips i{width:18px;height:18px;border-radius:50%;background:#0007;border:2.5px solid var(--ink)}
 .hv-pips i.on{background:var(--team);animation:tm-in .4s}
-.hv-side b{font:400 14px/1.1 var(--big);color:#fff;white-space:nowrap}
+.hv-side b,.hv-side small{font:400 14px/1.1 var(--big);color:#fff;white-space:nowrap}
 .hv-out b{color:var(--yel)}
 /* my banana is away: the whole card calls for help */
 .hv-side.hv-out:first-child{animation:hv-alarm .4s infinite alternate}
@@ -57,6 +60,6 @@
 .tm-team,.hv-heist{gap:6px}
 .tm-side{padding:3px 7px 5px;border-radius:14px}.tm-head b{font-size:20px}.tm-head em{padding:1px 4px}.tm-bar{height:10px}.tm-rage{height:7px;margin-top:3px}
 .tm-out{top:calc(100% + 5px);gap:2px}.tm-out span{width:24px;height:24px;border-radius:8px;border-width:2px}.tm-out .pic{width:31px}
-.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side b{font-size:14px}
+.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side>div{gap:2px}
 .hv-mark span{width:32px;height:32px;margin:-16px 0 0 -16px}.hv-mark span svg{width:22px;height:22px}.hv-mark i::after{left:19px}.hv-mark b{transform:translate(-50%,18px)}
 }

@@ -260,7 +260,7 @@ export const GOALS = {
       // the last fight: the twins come when he is half done
       if (S.m.goal.list[0] == 'baron2' && S.bosses.length == 1 && S.bosses[0].hp < S.bosses[0].maxHp / 2) {
         for (const [i, k] of ['nut', 'bolt'].entries()) S.add(k, S.home);
-        G.ui?.banner?.('Havoc! Vex! Kill him!', '');
+        G.ui?.banner?.('Nut! Bolt! Kill him!', '');
         for (const b of S.bosses.slice(1)) {
           b.hp = b.maxHp = Math.round(b.maxHp * .6);
           for (const q of b.spots) q.hp = q.maxHp = Math.round(q.maxHp * .6);

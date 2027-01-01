@@ -29,6 +29,7 @@
 .m3-race svg{position:absolute;right:-24px;top:-10px;width:22px;height:22px}
 .m3-hot{background:#8f1d2c;animation:m3-throb .4s ease-in-out infinite alternate}
 .m3-props{display:grid;justify-items:center;gap:10px}
+.m3-when{display:flex;align-items:center;gap:5px}.m3-when[hidden]{display:none}.m3-when svg{width:18px;height:18px}
 /* a thing has no gun, and a hunter with shut eyes none yet */
 #hud:has(.v-props .m3-hiding,.m3-blind:not([hidden])) :is(.h-bm,.h-br,#cfh,[data-tip="fire"],[data-tip="zoom"],[data-tip="fling"]){display:none}
 .m3-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}

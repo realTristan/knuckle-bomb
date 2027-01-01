@@ -60,19 +60,20 @@ export function row(box, G) {
   const ix = season.seasonIx(), t = season.themeOf(ix), d = G.save.data, got = season.gotNow(d), list = road.seasonRewards(ix), next = list.find(r => !road.owns(r.kind, r.key));
   box.style.setProperty('--gl-c', t.c); box.style.setProperty('--gl-d', t.dark);
   const head = el('div', 'gl-shead'), ol = el('ol');
-  head.append(svg('span', mark(ix % season.THEMES.length, t.c), 'gl-mark'), el('b', '', t.name), el('small', '', `${season.daysLeft()} days left`), svg('span', next ? `${BANANA}${num(got)} / ${num(next.at)}` : TICK + 'All yours', 'gl-got'));
+  head.append(svg('span', mark(ix % season.THEMES.length, t.c), 'gl-mark'), el('b', '', t.name), el('small', '', `${season.daysLeft()} ${season.daysLeft() == 1 ? 'day' : 'days'} left`), svg('span', next ? `${BANANA}${num(got)} / ${num(next.at)}` : TICK + 'All yours', 'gl-got'));
   ol.append(...list.map((r, i) => {
     const li = el('li'), b = el('button'), yours = road.owns(r.kind, r.key), slot = SLOT[r.kind], on = yours && d[slot] == r.key;
     li.style.setProperty('--gl-i', i);
-    b.type = 'button'; b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : ''); b.dataset.snd = yours ? 'equip' : 'press';
-    b.title = `${KIND[r.kind]}: ${r.name}`;
+    b.type = 'button'; b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : ''); b.dataset.snd = yours ? 'equip' : 'error';
+    b.title = yours ? `${KIND[r.kind]}: ${r.name}` : `${num(Math.max(0, r.at - got))} more season bananas`;
     b.setAttribute('aria-label', `${KIND[r.kind]} ${r.name}, ${yours ? on ? 'in use' : 'yours' : num(r.at) + ' season bananas'}`);
     const foot = svg('span', yours ? on ? TICK : '' : LOCK, 'gl-at');
     foot.append(yours ? on ? 'Wearing' : 'Wear' : num(r.at));
     b.append(el('small', 'gl-kind', KIND[r.kind]), art(r, G), ...r.kind == 'title' ? [] : [el('em', '', r.name)], foot);
     if (r == next) { const f = el('i', 'gl-prog'); f.style.width = Math.min(100, got / r.at * 100) + '%'; b.append(f); }
     b.onclick = () => {
-      if (!yours) return;
+      // not there yet: a shake of the head
+      if (!yours) return void (matchMedia('(prefers-reduced-motion: reduce)').matches || b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 220));
       d[slot] = r.key;
       G.save.write();
       G.locker?.wear?.(false);

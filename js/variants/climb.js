@@ -275,12 +275,12 @@ export default {
       if (off) return;
       const key = `gun:${order[n]}:0`;
       if (!s.firstChild) s.append(pic(key, 116, true)); else setPic(s.firstChild, key, true);
-      s.title = WEAPONS[order[n]].n;
+      s.dataset.tip = WEAPONS[order[n]].n;
     });
     el.next.textContent = now == HOOK ? 'One hook wins' : 'Next: ' + gunName(now + 1);
     el.fill.style.width = mine / TOP * 100 + '%';
     el.mark.style.left = best / TOP * 100 + '%';
-    el.me.textContent = Math.min(mine + 1, TOP) + ' of ' + TOP;
+    el.me.textContent = 'Gun ' + Math.min(mine + 1, TOP) + ' of ' + TOP;
     el.name.textContent = name;
     el.lead.textContent = Math.min(best + 1, TOP);
   },

@@ -300,10 +300,10 @@ function step(o, r, dt, bounce) {
   }
   return came;
 }
-function loose(q, dt) {
+function loose(q, dt, about) {
   const o = q.o, r = q.K.w / 2;
   // whoever walks into it sends it off
-  if (dt > 0) for (const p of G.targets()) {
+  if (about) for (const p of about) {
     if (!p.alive || p.move == 'ride') continue;
     const dx = o.p.x - p.p.x, dz = o.p.z - p.p.z, R2 = r + p.r * (p.scale || 1);
     if (dx * dx + dz * dz > R2 * R2 || o.p.y > p.p.y + 2.6 || o.p.y + q.K.h < p.p.y) continue;
@@ -533,8 +533,13 @@ export function tick(dt) {
     if (runs() && G.mode != 'menu' && G.phase == 'play' && (checkT += dt) > .05) { checkT = 0; lead(); }
   }
   if (wet) wet.mesh.visible = list.some(q => q.k == 'hydrant' && q.s == BURST && G.time - q.t < SPOUT);
+  let about = null;
   for (const q of list) {
-    if (light(q)) { loose(q, dt); continue; }
+    if (light(q)) {
+      // one list for all of them: G.targets() gives a walk that can only be done once
+      about ||= dt > 0 ? [...G.targets()] : null;
+      loose(q, dt, about); continue;
+    }
     if (q.k == 'hydrant' && q.s == BURST) spout(q, dt);
     if (q.s == LIT) {
       if (q.k == 'gas') { if (q.path) fly(q, dt); continue; }

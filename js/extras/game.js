@@ -50,6 +50,7 @@ function down(d) {
   if (at[1] - y > 8 || y < (G.world?.map?.deep ?? -1e9)) return;
   stamps.add(stamp, at[0], y, at[2], Math.random() * 6.28);
   splash(STAMPS[stamp]?.[0], at[0], y, at[2]);
+  sound('land', { x: at[0], y, z: at[2] });
 }
 // the stamp comes down with a splash in its own colour
 function splash(colour, x, y, z) {
@@ -143,6 +144,8 @@ export function init(g) {
   G.extras = { off: id => entries.off(id), worn: () => wornBy(G.save.data), kinds: EXTRA };
   G.on('spawn', arrive);
   G.on('die', down);
+  // pets and stamps count a zombie too
+  G.on('zdie', down);
   G.on('emote', dance);
   G.on('gone', d => { part(d.id); due.delete(d.id); hunt.delete(d.id); parties.delete(d.id); entries.drop(d.id); });
 }

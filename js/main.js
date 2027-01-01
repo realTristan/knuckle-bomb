@@ -67,6 +67,8 @@ Object.defineProperty(G, 'quality', {
   },
 });
 let resized = 1, sizeT = 0;
+// forget the last frames. A trial that was running is undone, so the picture may need its old size back
+function settle(k) { pace.rest(k); if (gl && G.dpr != sharp()) resized = 1; }
 function size() {
   resized = 0; sizeT = performance.now();
   G.W = Math.max(1, innerWidth); G.H = Math.max(1, innerHeight); G.dpr = sharp();
@@ -106,7 +108,7 @@ G.leave = () => {
 // exactly one screen is ever open, so nothing can overlap
 G.setScreen = s => {
   if (s == 'locker' && !G.ready && G.shown) { whenReady(() => G.setScreen(s)); return; }
-  G.screen = s; pace.rest(10); G.local('screen', { s });
+  G.screen = s; settle(10); G.local('screen', { s });
 };
 
 // ---------- every frame ----------
@@ -256,7 +258,7 @@ if (!window.KB_NO) {
   G.low = false; G.dpr = sharp();
   addEventListener('resize', () => { resized ||= 2; });
   document.getElementById('gl').addEventListener('webglcontextrestored', () => { G.world?.shadows?.(); resized = 1; pace.rest(); });
-  document.addEventListener('visibilitychange', () => pace.rest());
+  document.addEventListener('visibilitychange', () => settle());
   show(.05);
   // scripts and meshes travel at the same time
   mods = {};

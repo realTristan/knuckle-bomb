@@ -120,10 +120,10 @@ function place() {
   items.forEach((b, i) => {
     const right = i < half, k = right ? i : n - 1 - i, y = (k - (half - 1) / 2) * step;
     const bulge = Math.sqrt(Math.max(0, 1 - (y / (half * step * .62)) ** 2));
-    const x = (right ? 1 : -1) * ((page == 1 ? 72 : 54) + bulge * Math.max(0, Math.min(90, innerWidth / 2 - 185)));
+    const x = (right ? 1 : -1) * ((page == 1 ? 72 : 54) + bulge * Math.max(0, Math.min(90, innerWidth / 2 - 199)));
     b.style.transform = `translate(${x}px,${y}px) translate(${right ? 0 : -100}%,-50%)`;
     b.style.setProperty('--i', k);
-    spots.push({ x: x + (right ? 56 : -56), y });
+    spots.push({ x: x + (right ? 63 : -63), y });
   });
 }
 function send(i) {

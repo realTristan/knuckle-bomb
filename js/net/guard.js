@@ -9,14 +9,14 @@ export class Bucket{
 
 // events a second and burst, for each player the sender controls
 const RATE={den:[3,8],denuse:[5,10],drone:[14,20],shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
- vteam:[2,10],vpoint:[10,30],vx:[60,140],vq:[25,50],score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],zbuy:[3,8],zbought:[6,16],zuse:[2,5],zsec:[8,20],zboss:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],dagain:[.5,4],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
+ vteam:[2,10],vpoint:[10,30],vx:[60,140],vq:[25,50],score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[120,240],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],zbuy:[3,8],zbought:[6,16],zuse:[2,5],zsec:[8,20],zboss:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],dagain:[.5,4],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
  say:[.7,3],vote:[2,6],ballot:[.2,3],cup:[1,6],ready:[2,6],shopgun:[2,10],hput:[10,14],hbrk:[20,40],hpop:[3,6],place:[1,14],smash:[6,12],gun:[4,8],phit:[30,45],prop:[40,300],wagon:[3,12]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
  boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
  boombox:[3.6,90,180,25],disco:[1.9,100,300],piano:[.2,420,840],blackhole:[.2,250,500],nuke:[.2,400,800]};
 // harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
-const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240],boat:[140,240]},BODY={slam:[45,80,14]};
+const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240],boat:[140,240]},BODY={slam:[45,80,14]},WHACK=[20,40,8];
 // explosions: how wide, how many a second and at once, and the gun they come from
 const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[7.1,.2,3],blackhole:[7.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
 // the packs say what one shot can do, the rest follows from how fast they fire
@@ -77,10 +77,11 @@ export class Guard{
   const who=ACTOR[t]&&d[ACTOR[t]],P=G.players,me=who==null?null:P.get(who);
   if(who!=null){if(!me)return false;if(me.owner!==from)return'bad'}
   if(t==='boom'){
-   if(who==null){if(!isHost||d.r>6||!this.some('boom',2,8))return false}
+   if(who==null){// its own bucket: 'boom' alone is the one of the general rate below. A mech falls through buildings
+    if(!isHost||d.r>6||!this.some('boom*',8,32))return false}
    else{const B=Object.hasOwn(BOOM,d.w)&&BOOM[d.w];
     if(!B||d.r>B[0]||!this.some('boom '+d.w+who,B[1],B[2]))return false;
-    if(!Object.hasOwn(CAR,d.w)&&!(now()-(this.fired.get((B[3]||d.w)+who)??-1e9)<15))return false}}
+    if(!Object.hasOwn(CAR,d.w)&&!(now()-(this.fired.get((B[3]||d.w)+who)??-1e9)<22))return false}}
   if(t==='huse'&&(far(d.p,me.p,9)||!this.some(d.k+who,...USE[d.k])))return false;
   if(t==='hshot'&&far(d.p,me.p,14))return false;
   // only a thing that is there, and no further off than a gun reaches
@@ -117,7 +118,9 @@ export class Guard{
    this.fired.set(k,now());this.fired.set(who,now())}
   if(t==='hit'){
    if(d.by===d.to)return'bad';
-   const to=P.get(d.to),w=d.w||'',g=Object.hasOwn(GUN,w)&&GUN[w],c=Object.hasOwn(CAR,w)&&CAR[w],b=Object.hasOwn(BODY,w)&&BODY[w];
+   const to=P.get(d.to),w=d.w||'',g=Object.hasOwn(GUN,w)&&GUN[w],c=Object.hasOwn(CAR,w)&&CAR[w];
+   // Prop hide: the host's bot hunters whack with their bare hands
+   const b=w==='spike'?isHost&&me.bot&&G.variants?.id==='props'&&WHACK:Object.hasOwn(BODY,w)&&BODY[w];
    // a push costs as much as harm, or people could be thrown about for free
    const push=Array.isArray(d.k)?Math.hypot(...d.k):Math.abs(d.k||0),cost=Math.max(d.dmg,push);
    if(!g&&!c&&!b||g&&cost>g[1])return'bad';

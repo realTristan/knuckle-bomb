@@ -1073,7 +1073,7 @@ export function makeAnim(body) {
     let lean = 0;
     if (to == IX.swim) lean = (a.dz < -0.3 ? -0.85 : cl(1.2 - Math.atan2(a.vy, spd), -0.15, 2.6) * Math.max(0.4, a.dz)) * ss(Math.hypot(spd, a.vy), 1.5, 5);
     a.lean += (lean - a.lean) * Math.min(1, dt * 7);
-    if (mv == 'climb') a.climbPh = (a.climbPh + ((Math.abs(a.vy) + 0.4) * dt) / 1.5) % 1;
+    if (mv == 'climb') a.climbPh = (a.climbPh + ((Math.hypot(a.vy, spd) + 0.4) * dt) / 1.5) % 1;
     // idle glances
     if (!still && (a.lookT -= dt) < 0) {
       a.lookT = 0.8 + Math.random() * 2.4;

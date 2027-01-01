@@ -12,6 +12,7 @@ export function makeHud(root, S, lives) {
   const line = el('div', 'adv-line'), text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)), count = el('span', 'adv-count'), hearts = el('div', 'adv-hearts'), bars = el('div', 'adv-bars');
   line.append(text, count);
   hearts.innerHTML = HEART.repeat(lives);
+  hearts.setAttribute('role', 'img');
   root.append(line, hearts, bars);
   const arrow = el('div', 'adv-arrow');
   arrow.innerHTML = ARROW;
@@ -32,6 +33,7 @@ export function makeHud(root, S, lives) {
         count.textContent = s;
         count.hidden = !s;
         [...hearts.children].forEach((h, i) => h.classList.toggle('off', i >= lives - S.splats));
+        hearts.setAttribute('aria-label', `${Math.max(0, lives - S.splats)} of ${lives} lives left`);
         count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop');
       }
       for (let i = boss.length; i < (S.bosses?.length || 0); i++) {

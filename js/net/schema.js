@@ -72,7 +72,7 @@ export const EVENTS={
  phit:shape({id,i:int(0,254),dmg:num(0,400)}),
  // the gun lying in a shop of js/maps/mall.js is taken. No id: only that it is gone
  shopgun:shape({i:int(0,3),id:nul(id)}),
- score:shape({id,n:num(-20,50),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
+ score:shape({id,n:num(-20,100),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
  rebuild:shape({b:or(int(0,65535),list(int(0,65535),400)),s:opt(seed)}),
  chaos:shape({k:key,at:opt(time),s:opt(seed),m:opt(seed)}),
  chaosgo:shape({k:key,s:opt(or(seed,nul(id))),id:opt(nul(id))}),

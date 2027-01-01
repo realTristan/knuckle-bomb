@@ -13,7 +13,7 @@ const css = ops => ops.map(([k, v]) => `${k}(${v}${k == 'hue-rotate' ? 'deg' : '
 // name, emote of js/anim.js or how to stand, and with the gun or without
 const POSES = [
   ['Stand', {}, true], ['Wave', { emote: 'wave' }], ['Flex', { emote: 'flex' }], ['Point', { emote: 'point' }], ['Laugh', { emote: 'laugh' }],
-  ['Floss', { emote: 'floss' }], ['Disco', { emote: 'disco' }], ['Cheer', { play: 'victory' }], ['Sad', { play: 'sad' }], ['Jump', { move: 'air' }, true], ['Hide', null],
+  ['Floss', { emote: 'floss' }], ['Disco', { emote: 'disco' }], ['Cheer', { play: 'victory' }], ['Sad', { play: 'sad' }], ['Jump', { move: 'air' }, true], ['Gone', null],
 ];
 const RAD = Math.PI / 180;
 const held = new Set(), touches = new Map(), at = V(), fwd = V();
@@ -73,6 +73,7 @@ function enter() {
   pick(0);
   stand(0);
   E.poserow.hidden = !rig;
+  E.hint.textContent = G.input?.touch ? 'Drag to look, pinch to fly' : 'Drag to look. WASD, Q and E to fly';
   G.setScreen('photo');
 }
 function leave() {
@@ -198,15 +199,16 @@ function build() {
   box.innerHTML = `<div class="ph-frame" aria-hidden="true"><b>Knuckle Bomb</b></div><i class="ph-light"></i>
     <button class="btn white sq ph-x" data-snd="none" aria-label="Done">${CROSS}</button>
     <div class="ph-panel">
+      <p class="ph-hint"></p>
       <div class="ph-row" role="group" aria-label="Filter">${chips(FILTERS, 'f')}</div>
       <div class="ph-row ph-poses" role="group" aria-label="Pose">${chips(POSES, 'p')}</div>
       <label class="ph-slide"><span>View</span><input type="range" class="ph-fov" min="18" max="110" step="1"></label>
       <label class="ph-slide"><span>Tilt</span><input type="range" class="ph-roll" min="-45" max="45" step="1"></label>
-      <div class="ph-acts"><button class="btn white ph-fr" data-snd="press" aria-pressed="false">Frame</button><button class="btn white ph-hide" data-snd="press">Hide</button><button class="btn yel ph-save" data-snd="equip">Save</button></div>
+      <div class="ph-acts"><button class="btn white ph-fr" data-snd="press" aria-pressed="false">Frame</button><button class="btn white ph-hide" data-snd="press" data-tip="Hide the buttons. Esc or a tap brings them back">Hide</button><button class="btn yel ph-save" data-snd="equip">Save</button></div>
     </div>`;
   document.body.append(box);
   const q = s => box.querySelector(s);
-  E = { fov: q('.ph-fov'), roll: q('.ph-roll'), frame: q('.ph-fr'), poserow: q('.ph-poses'), filters: [...box.querySelectorAll('[data-f]')], poses: [...box.querySelectorAll('[data-p]')] };
+  E = { hint: q('.ph-hint'), fov: q('.ph-fov'), roll: q('.ph-roll'), frame: q('.ph-fr'), poserow: q('.ph-poses'), filters: [...box.querySelectorAll('[data-f]')], poses: [...box.querySelectorAll('[data-p]')] };
   E.filters.forEach((b, i) => b.addEventListener('click', () => pick(i)));
   E.poses.forEach((b, i) => b.addEventListener('click', () => stand(i)));
   E.fov.addEventListener('input', () => { S.fov = +E.fov.value; });

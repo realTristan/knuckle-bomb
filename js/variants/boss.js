@@ -400,6 +400,8 @@ function onState(d) {
   S.moving = d.v[9] ? 1 : 0;
   S.stag = G.time + clamp(num(d.v[10]), 0, 5);
   S.lives = clamp(num(d.n), 0, 99);
+  // measured by the host that said it: taking over must not measure again and hand out new lives
+  if (S.max) S.sized = true;
 }
 function onMinis(d) {
   if (!S || X.host || !Array.isArray(d.v)) return;

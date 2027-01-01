@@ -7,6 +7,8 @@ import { forMode } from './options.js';
 // Each kind is js/variants/<id>.js, its facts are in js/variants/list.js. Which one comes with the rules of the room, see js/options.js.
 // G.variant is the module that runs, or null. Everybody else asks G.variants, never the module itself.
 let G, X = null, id = '', root = null, want = '', wantData = null, over = false, sortT = 0, told = '', tellT = 0;
+// host: how far each one has gone, and where they were, to know who played
+const walked = new Map(), was = new Map();
 const got = {}, team = new Map(), score = [0, 0], TEAMC = ['#2f8bff', '#ff8a1e'], TEAMN = ['Blue', 'Orange'];
 const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
 const facts = k => KINDS[k] || got[k]?.facts || {};
@@ -140,7 +142,8 @@ function home(p) {
     for (const e of G.players.values()) if (e.alive && e !== p) n += Math.min(20, e.p.distanceTo(q)) * (foe(p, e) ? 1 : .2);
     if (n > top) { top = n; best = q; }
   }
-  return best ? { p: best, yaw: Math.atan2(best.x, best.z) } : undefined;
+  // no yaw: js/rules.js turns them to where it is open, not nose first into a wall
+  return best ? { p: best } : undefined;
 }
 // host, each frame: null, or how it ended
 function end() {
@@ -150,8 +153,25 @@ function end() {
   if (!o && late && (!G.variant?.over || G.time > G.endsAt + 5)) o = X.sides ? { team: score[0] == score[1] ? -1 : +(score[1] > score[0]) } : { win: [G.rules.ranks()[0]?.id] };
   if (!o) return null;
   over = true;
+  thank();
   const t = o.team === 0 || o.team === 1 ? o.team : -1;
   return { team: t, win: (o.win || people().filter(p => teamOf(p) == t).map(p => p.id)).filter(i => P(i)).slice(0, 8) };
+}
+function steps() {
+  for (const p of G.players.values()) {
+    if (p.bot || p.dummy) continue;
+    let q = was.get(p.id);
+    if (!q) was.set(p.id, q = p.p.clone());
+    const d = Math.hypot(p.p.x - q.x, p.p.z - q.z);
+    // a jump this long is a spawn, not a walk
+    if (p.alive && d < 3) walked.set(p.id, (walked.get(p.id) || 0) + d);
+    q.copy(p.p);
+  }
+}
+// win or lose, whoever took part gets a few bananas, and with them the pay for finishing (js/rules.js)
+function thank() {
+  if (G.time < 40 || id == 'adventure') return;
+  for (const p of people()) if (!p.bot && walked.get(p.id) > 60) G.rules.addScore(p.id, 5, 'played');
 }
 function weapon(p) {
   const w = call('weapon', p);
@@ -216,7 +236,7 @@ export function init(g) {
 }
 export function reset(g, mode) {
   off();
-  team.clear(); score[0] = score[1] = 0; over = false; homes = null; told = ''; tellT = 0; sortT = 0; bad = 0;
+  team.clear(); walked.clear(); was.clear(); score[0] = score[1] = 0; over = false; homes = null; told = ''; tellT = 0; sortT = 0; bad = 0;
   const k = mode == 'match' ? kindNow() : '';
   if (!k || !got[k]) return;
   // a guest was told by the sync that started this
@@ -239,9 +259,13 @@ export function update(g, dt) {
   if (!X || G.mode != 'match') return;
   if (G.phase == 'play') {
     if (G.isHost && (sortT -= dt) < 0) { sortT = .5; sort(); }
+    if (G.isHost) steps();
     call('update', dt);
     if (!X) return;
+    // a mode without streak items hands none out: the meter stays empty
+    const noStreaks = id != 'adventure' && !X.facts.has?.includes('strk');
     for (const p of G.players.values()) if (G.mine(p) && p.alive && !p.dummy) {
+      if (noStreaks) p.meter = 0;
       if (G.variant.weapon) weapon(p);
       if (G.variant.move) call('move', p, p.v, dt);
     }

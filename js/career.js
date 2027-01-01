@@ -9,7 +9,7 @@ const { RANKS, SKINS, rankOf } = ranks;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LATE = 40, LEAVE = 60, WAIT = .5, COUNT = 1.2;
-let G, page;
+let G, page, sw;
 const data = () => G.save.data;
 const el = (t, c, txt) => {
   const e = document.createElement(t);
@@ -87,8 +87,8 @@ function counts() {
 let part = 'rank';
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
-  for (const b of page.querySelectorAll('.top .seg button')) b.setAttribute('aria-pressed', b.dataset.v == part);
-  if (part == 'stats') { stopGuns(); page.querySelector('.scroll').replaceChildren(...stats.page()); return; }
+  for (const b of sw.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v == part);
+  if (part == 'stats') { stopGuns(); page.querySelector('.scroll').replaceChildren(sw, ...stats.page()); return; }
   const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns'); let n = 0;
   stopGuns();
   const bar = el('span', 'bar'), f = el('i');
@@ -122,7 +122,7 @@ export function screen() {
     t.title = `${themeOf(n).name} ${Math.floor(n / 6)}: ${RANKS[i].name}`;
     return t;
   }));
-  page.querySelector('.scroll').replaceChildren(you, ...past.children.length ? [past] : [], counts(), ladder, runs);
+  page.querySelector('.scroll').replaceChildren(sw, you, ...past.children.length ? [past] : [], counts(), ladder, runs);
 }
 
 // ---------- the panel on the results ----------
@@ -249,9 +249,17 @@ export function init(g, menu) {
   G.horrorWon = survived;
   page = el('section', 'screen career');
   page.dataset.s = 'rank'; page.hidden = true;
-  page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2><div class="seg"><button type="button" data-v="rank" data-snd="press">Rank</button><button type="button" data-v="stats" data-snd="press">Stats</button></div></header><div class="scroll"></div>';
+  page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2></header><div class="scroll"></div>';
   menu.append(page);
-  for (const b of page.querySelectorAll('.top .seg button')) b.onclick = () => { part = b.dataset.v; screen(); page.querySelector('.scroll').scrollTop = 0; };
+  // the header of this page goes when the bar moves in, so the switch is part of what scrolls
+  sw = el('div', 'seg st-switch');
+  sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Rank or stats');
+  sw.innerHTML = '<div><button type="button" data-v="rank" data-snd="press">Rank</button><button type="button" data-v="stats" data-snd="press">Stats</button></div>';
+  for (const b of sw.querySelectorAll('button')) b.onclick = () => {
+    part = b.dataset.v; screen();
+    page.querySelector('.scroll').scrollTop = 0;
+    b.focus({ preventScroll: true });
+  };
   stats.init();
   G.on('started', started);
   G.on('over', over);

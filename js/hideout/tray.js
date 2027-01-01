@@ -9,6 +9,7 @@ import { levelOf as mastery } from '../skins/i.gold.js';
 import { pic } from '../locker.js';
 import { tile } from '../maps/den.js';
 import { ITEMS, WALLS, FLOORS as FLOORINGS, MOST, priceOf } from './items.js';
+import { sure } from '../pop.js';
 import { make, free, coreGun } from './models.js';
 import * as room from './room.js';
 
@@ -23,7 +24,7 @@ const NANA = '<svg class="dn-nana" viewBox="0 0 24 24" aria-hidden="true"><path 
 const TABS = ['Furniture', 'Trophies', 'Walls', 'Floors'];
 
 let sec = null, list = null, tools = null, count = null, purse = null, upBtn = null, invite = null;
-let settled = false, tab = 0, choosing = -1, armed = -1, open_ = false, level = 0, yaw = 0, dist = 20;
+let settled = false, tab = 0, choosing = -1, open_ = false, level = 0, yaw = 0, dist = 20;
 // what is in the hand: a new piece, or the place in the list of the one picked
 let hand = null, sel = -1, ghost = null, mark = null, drag = null;
 // eye: where this camera is. The player's own camera is set again every frame, so G.cam cannot remember it
@@ -46,13 +47,14 @@ function buildUi() {
   upBtn = btn('ink sq', ICON.up, 'Upstairs or downstairs', 'press', () => { level ^= 1; aim.set(-4, level * 5, level ? -7 : 0); upBtn.setAttribute('aria-pressed', !!level); });
   count = el('span', 'dn-chip');
   purse = el('span', 'dn-chip dn-purse');
-  invite = btn('cyan dn-invite', '', 'Invite friends', 'start', share);
-  top.append(upBtn, btn('ink sq', ICON.left, 'Look from the left', 'press', () => { yaw -= PI / 4; }), btn('ink sq', ICON.turn, 'Look from the right', 'press', () => { yaw += PI / 4; }), count, el('i'), purse, invite, btn('yel', 'Done', '', 'back', () => G.setScreen(null)));
+  invite = btn('cyan dn-invite', '', '', 'start', share);
+  invite.dataset.tip = 'Get a link for friends';
+  top.append(upBtn, btn('ink sq', ICON.left, 'Look from the left (Q)', 'press', () => { yaw -= PI / 4; }), btn('ink sq', ICON.turn, 'Look from the right (E)', 'press', () => { yaw += PI / 4; }), count, el('i'), purse, invite, btn('yel', 'Done', '', 'back', () => G.setScreen(null)));
   tools = el('div', 'dn-tools');
-  tools.append(btn('ink sq', ICON.turn, 'Turn', 'press', turn), btn('pink sq', ICON.bin, 'Take away', 'back', remove), btn('ink sq', ICON.tick, 'Put down', 'equip', () => { if (hand) put(); else { sel = -1; settle(); } }));
+  tools.append(btn('ink sq', ICON.turn, 'Turn (R)', 'press', turn), btn('pink sq', ICON.bin, 'Take away (Del)', 'back', remove), btn('ink sq', ICON.tick, 'Put down', 'equip', () => { if (hand) put(); else { sel = -1; settle(); } }));
   tools.hidden = true;
   const tabs = el('div', 'dn-tabs');
-  TABS.forEach((n, i) => tabs.append(btn('ink', n, '', 'press', () => { tab = i; choosing = -1; armed = -1; fill(); })));
+  TABS.forEach((n, i) => tabs.append(btn('ink', n, '', 'press', () => { tab = i; choosing = -1; fill(); })));
   list = el('div', 'dn-list');
   foot.append(tools, tabs, list);
   sec.append(top, foot);
@@ -91,7 +93,7 @@ export function open() {
   level = me && me.p.y > 3.5 && me.p.z < -3 ? 1 : 0;
   if (me) aim.set(clamp(me.p.x, -11, 13), level * 5, clamp(me.p.z, -9, 13));
   upBtn.setAttribute('aria-pressed', !!level);
-  choosing = armed = -1;
+  choosing = -1;
   settled = false; keysDown.clear();
   open_ = true;
   fill();
@@ -139,18 +141,18 @@ function thumb(i) {
   return c;
 }
 
-// buy first, with a second press to be sure
-function pay(i, b) {
+// buying asks first
+async function pay(i, b, name) {
   if (G.den.has(i)) return true;
-  if (wallet() < priceOf(i)) { sound('error'); return false; }
-  if (armed != i) { armed = i; for (const q of list.children) q.classList.remove('dn-buy'); b.classList.add('dn-buy'); b.querySelector('b').textContent = 'Buy'; return false; }
-  armed = -1;
-  if (!G.den.buy(i)) return false;
+  if (wallet() < priceOf(i)) { sound('error'); G.ui?.toast?.('Not enough bananas', '#ff8fb8'); return false; }
+  if (!await sure(b, { title: `Buy ${name}?`, text: `${priceOf(i)} bananas`, yes: 'Buy' })) return false;
+  if (G.screen != 'den' || !G.den.buy(i)) return false;
+  b.focus({ preventScroll: true });
   sound('equip');
   return true;
 }
 function fill() {
-  const lay = G.den.lay, at = list.scrollLeft;
+  const lay = G.den.lay, at = list.scrollLeft, kept = [...list.children].indexOf(document.activeElement);
   [...sec.querySelector('.dn-tabs').children].forEach((b, i) => b.setAttribute('aria-pressed', i == tab));
   list.replaceChildren();
   if (choosing >= 0) { choices(); return; }
@@ -158,8 +160,9 @@ function fill() {
     if ((it.cat == 'trophy') != (tab == 1)) return;
     const locked = G.den.locked(i), has = !locked && G.den.has(i);
     const why = it.wins ? `${it.wins} ${it.wins > 1 ? 'wins' : 'win'}` : it.rank ? RANKS[it.rank].name : '';
-    const b = card(thumb(i), it.n, locked ? ICON.lock + why : has ? '' : price(it.cost), () => {
-      if (locked || !locked && !pay(i, b)) { if (locked) sound('error'); return; }
+    const b = card(thumb(i), it.n, locked ? ICON.lock + why : has ? '' : price(it.cost), async () => {
+      if (locked) { sound('error'); G.ui?.toast?.(it.wins ? `Needs ${why}` : `Needs rank ${why}`, '#ff8fb8'); return; }
+      if (!await pay(i, b, it.n)) return;
       if (it.pick) { choosing = i; fill(); } else { take(i, 0, 0); if (!has) fill(); }
     });
     if (locked) b.classList.add('dn-locked');
@@ -171,8 +174,8 @@ function fill() {
       const id = (walls ? 1000 : 1100) + n, img = el('canvas');
       img.width = img.height = 128;
       img.getContext('2d').drawImage(tile(walls ? 'wall' : 'floor', n).image, 0, 0);
-      const b = card(img, name, G.den.has(id) ? '' : price(cost), () => {
-        if (!pay(id, b)) return;
+      const b = card(img, name, G.den.has(id) ? '' : price(cost), async () => {
+        if (!await pay(id, b, `${name} ${walls ? 'walls' : 'floor'}`)) return;
         G.den.change({ ...G.den.lay, [walls ? 'w' : 'f']: n });
         fill();
       }, lay[walls ? 'w' : 'f'] == n);
@@ -180,6 +183,7 @@ function fill() {
     });
   }
   list.scrollLeft = at;
+  list.children[kept]?.focus({ preventScroll: true });
 }
 // which skin, gun, medal, badge or monke
 function choices() {

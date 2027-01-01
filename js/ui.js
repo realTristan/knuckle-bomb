@@ -60,6 +60,14 @@ const print = t => {
   return x.toString(16) + '-' + y.toString(16);
 };
 let secretT = 0;
+// the box as it is when nothing was typed
+function secretRest() {
+  const f = $('.secret'), i = $('input', f);
+  clearTimeout(secretT);
+  C(f, 'yes', false); C(f, 'no', false);
+  i.disabled = false; i.placeholder = 'Secret code';
+  H(f, !!G.save.data.all); H($('.allopen'), !G.save.data.all);
+}
 function secret(f) {
   const i = $('input', f), t = i.value.trim().toLowerCase(), yes = print(t) == '8dd5fbf2-1a1d8fc8';
   if (!t) return i.focus();
@@ -67,11 +75,11 @@ function secret(f) {
   clearTimeout(secretT);
   if (yes) { G.save.data.all = true; G.save.write(); home(); }
   i.placeholder = yes ? 'All unlocked' : 'Wrong code';
-  f.hidden = false;
+  H(f, false);
   C(f, 'yes', yes); C(f, 'no', !yes);
   i.disabled = yes;
   G.audio?.ui?.(yes ? 'equip' : 'error');
-  secretT = setTimeout(() => { C(f, 'no', false); i.placeholder = 'Secret code'; f.hidden = !!G.save.data.all; H($('.allopen'), !G.save.data.all); }, yes ? 2600 : 1400);
+  secretT = setTimeout(secretRest, yes ? 2600 : 1400);
 }
 
 // ---------- the save file can hold anything: keep only what makes sense ----------
@@ -110,21 +118,24 @@ function cleanSave() {
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
     taught: d.taught === true, set, rank, runs, duel, season: seasons.clean(d.season), goals: goals.clean(d.goals), story: story.clean(d.story), den: hideout.clean(d.den),
     // weapons whose hint was shown
-    hints: [...new Set(Array.isArray(d.hints) ? d.hints : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k)) };
+    hints: [...new Set(Array.isArray(d.hints) ? d.hints : [])].filter(k => typeof k == 'string' && Object.hasOwn(hints.HINTS, k)) };
 }
 // the game open in two tabs: progress only ever goes up
 function otherTab(e) {
   if (e.key != 'knucklebomb' || !e.newValue) return;
   try {
-    const d = JSON.parse(e.newValue), me = G.save.data;
-    if (d.all === true) me.all = true;
+    // only a change counts for the secret code: a tab that still has it open must not undo Turn off
+    const d = JSON.parse(e.newValue), was = !!e.oldValue && JSON.parse(e.oldValue).all === true;
+    if (was && d.all !== true && G.save.data.all) { G.save.data.all = false; cleanSave(); if (G.screen == 'home') home(); G.local('purse'); }
+    const me = G.save.data;
+    if (d.all === true && !was) me.all = true;
     ranks.merge(me, d);
     stats.merge(me, d.stats);
     // furniture bought in the other tab stays bought
     me.den = hideout.clean({ ...me.den, own: [...me.den?.own || [], ...hideout.clean(d.den).own] });
     if (Array.isArray(d.own)) me.own = road.clean({ own: [...me.own, ...d.own] }).own;
     ups.merge(me.ups, d.ups);
-    if (Array.isArray(d.hints)) me.hints = [...new Set([...me.hints || [], ...d.hints.filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k))])];
+    if (Array.isArray(d.hints)) me.hints = [...new Set([...me.hints || [], ...d.hints.filter(k => typeof k == 'string' && Object.hasOwn(hints.HINTS, k))])];
     seasons.merge(me, d.season);
     goals.merge(me, d.goals);
     mastery.merge(me, d.mastery);
@@ -192,12 +203,15 @@ const fixedKeys = () => [['Look', onPad() ? ARROWS : ['mouse', ...ARROWS]], ...o
 const SLIDES = [['vol', 'Volume', 0, 1, .05, v => Math.round(v * 100), .8], ['music', 'Music', 0, 1, .05, v => Math.round(v * 100), .6],
   ['sens', 'Look speed', .2, 3, .1, v => v.toFixed(1), 1], ['fov', 'Field of view', 70, 110, 1, v => Math.round(v), 85],
   ['shake', 'Screen shake', 0, 1.5, .1, v => Math.round(v * 100), 1], ['freeze', 'Freeze on hit', 0, 2, .1, v => Math.round(v * 100), 1]];
+// what a word alone does not say (js/pop.js shows it)
+const TIPS = { 'who bots': 'Right away, no network', 'who online': 'Whoever else is looking', 'who friends': 'Share a room code',
+  'pad trackpad': 'Turns auto fire on', 'aim auto': 'Off with a mouse, on with gamepad or touch', 'quality auto': 'Picks what your computer can do' };
 // pick one of a few
 const PICKS = [['blind', 'Colour blind', comfort.KINDS], ['big', 'Bigger text', [['0', 'Off'], ['1', 'Big'], ['2', 'Huge']]],
 ['pad', 'Controls', [['mouse', 'Mouse'], ['trackpad', 'Trackpad']]], ['aim', 'Aim help', [['auto', 'Auto'], ['off', 'Off'], ['low', 'Low'], ['high', 'High']]],
   ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
   ['bots', 'Bots', [['easy', 'Easy'], ['medium', `Medium<small>${ico('banana')}+25%</small>`], ['hard', `Hard<small>${ico('banana')}+50%</small>`]]], ['size', 'Map size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]];
-const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`; };
+const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}"${TIPS[k + ' ' + v] ? ` data-tip="${TIPS[k + ' ' + v]}"` : ''}>${t}</button>`).join('')}</div></div>`; };
 const PLUS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg>';
 const GEAR = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2 .9 2.600-1.700 2.800 2.800L20.300 8.600l.9 2 2.800.5v4l-2.900.6-.9 2 1.700 2.500-2.800 2.800-2.600-1.700-2 .9-.5 2.800h-4l-.6-2.900-2-.9-2.500 1.700-2.800-2.800 1.700-2.600-.9-2L0 15v-4l2.900-.6.9-2L2.100 5.900l2.800-2.800 2.600 1.700 2-.9zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>';
 const PAD = {
@@ -207,8 +221,9 @@ const PAD = {
 // three you chose, one from a crate, then the power weapon
 const SLOT = [0, 1, 2, 3], POW = 4;
 // one line of the settings with a slider, and one with a switch
-const slide = k => { const [, n, a, b, s] = SLIDES.find(q => q[0] == k); return `<label class="slide"><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`; };
-const tog = (k, n) => `<label class="slide tog"><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
+const tip = t => t ? ` data-tip="${t}"` : '';
+const slide = (k, t) => { const [, n, a, b, s] = SLIDES.find(q => q[0] == k); return `<label class="slide"${tip(t)}><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`; };
+const tog = (k, n, t) => `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
 const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${rows.join('')}</div>`;
 
 const CODE = id => `<form class="codes"><input ${id} aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
@@ -228,15 +243,15 @@ const HTML = `
   <div id="bar"><h1 class="logo">Knuckle <br>Bomb</h1>
     <nav class="nav">${[['home', 'Play'], ['locker', 'Locker'], ['road', 'Rewards'], ['rank', 'Rank']].map(([k, n]) => `<button data-act="${k}" data-to="${k}" data-snd="open">${n}</button>`).join('')}</nav>
     <button class="bunch" data-act="road" data-snd="open" data-tip="Your bananas">${ico('banana')}<b></b></button>
-    <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open" data-tip="Your rank"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name" data-tip="Random name">${ico('dice')}</button></div>
+    <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name" data-tip="Random name">${ico('dice')}</button></div>
       <button class="btn ink sq dn-homebtn" data-act="den" data-snd="open" aria-label="Hideout" data-tip="Your hideout"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1c1230" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 13h3l1 10h-5z" fill="#e0a463"/><path d="M5 9h14v7H5z" fill="#ffcb1f"/><path d="M3 10l9-8 9 8z" fill="#ee2f78"/><path d="M10 16v-3a2 2 0 0 1 4 0v3z" fill="#1c1230"/></svg></button>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
-  <div class="tiles" hidden><div class="tmain">${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip">${art(k)}<em${RANKED.includes(k) ? '' : ' class="no"'}>${tag(k)}</em><span><b>${n}</b></span></button>`).join('')}</div><div class="tkinds">${Object.entries(options.KINDS).map(([k, { name, text }]) => `<button class="mode" data-act="mode" data-mode="match" data-kind="${k}" data-snd="equip">${art(k)}<span><b>${name}</b></span></button>`).join('')}</div></div>
+  <div class="tiles" hidden><div class="tmain">${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip" data-tip="${t}">${art(k)}<em${RANKED.includes(k) ? '' : ' class="no"'}>${tag(k)}</em><span><b>${n}</b></span></button>`).join('')}</div><div class="tkinds">${Object.entries(options.KINDS).map(([k, { name, text }]) => `<button class="mode" data-act="mode" data-mode="match" data-kind="${k}" data-snd="equip" data-tip="${text}">${art(k)}<span><b>${name}</b></span></button>`).join('')}</div></div>
   <div class="above" aria-hidden="true" hidden></div>
   <div class="corner"><form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>
     <button class="next" data-act="road" data-snd="open"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
-    <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}">${n}</button>`).join('')}</div></div>
+    <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}" data-tip="${TIPS['who ' + k]}">${n}</button>`).join('')}</div></div>
     ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button>${CODE('id="code"')}
     <div class="status" role="status"><p id="netmsg"></p><button class="btn white" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
     <div class="gorow"><button class="btn yel big" data-act="go" data-snd="start">Play</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside>
@@ -259,10 +274,10 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
 <section class="screen panel settings" data-s="settings" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Settings</h2></header>
   <div class="scroll"><div class="cols cfg">${[
-    group('Controls', picks('pad'), slide('sens'), picks('aim'), tog('autofire', 'Auto fire'), tog('invert', 'Invert up and down'), '<button class="btn ink cfk-open" data-act="keys" data-snd="open">Keys</button>'),
-    group('Picture', picks('quality'), slide('fov'), slide('freeze'), slide('shake'), tog('blood', 'Blood')),
-    group('Sound', slide('vol'), slide('music')), group('Game', picks('bots'), tog('chat', 'Quick chat')),
-    group('Accessibility', picks('blind'), picks('big'), tog('calm', 'Less motion'))].join('')}</div>
+    group('Controls', picks('pad'), slide('sens'), picks('aim'), tog('autofire', 'Auto fire', 'Shoots when your aim is on somebody'), tog('invert', 'Invert up and down'), '<button class="btn ink cfk-open" data-act="keys" data-snd="open">Keys</button>'),
+    group('Picture', picks('quality'), slide('fov', 'How much you see at once'), slide('freeze', 'A tiny stop when a hit lands'), slide('shake'), tog('blood', 'Blood', 'Red drops, only on your screen')),
+    group('Sound', slide('vol'), slide('music')), group('Game', picks('bots'), tog('chat', 'Quick chat', 'Short messages with T')),
+    group('Accessibility', picks('blind'), picks('big'), tog('calm', 'Less motion', 'Calmer screens and effects'))].join('')}</div>
     <div class="cfk" hidden><div class="cfk-top"><h3>Keys</h3><button class="btn ink cfk-reset" type="button">Reset</button><button class="btn yel" data-act="keysdone" data-snd="back">Done</button></div><dl class="keys"></dl></div></div>
 </section>
 <section class="screen panel pause" data-s="pause" hidden>
@@ -444,7 +459,8 @@ function setup() {
   H($('[data-pick=bots]', side).closest('.seg'), w != 'bots');
   const map = $('.mapb', side);
   H(map, w != 'bots');
-  mapName(map, G.maps?.[m] || '', true, m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
+  const id = G.maps?.[m] || '';
+  mapName(map, m != 'match' || fits(kd, id) ? id : '', true, m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
   drawOpts();
   H($('.codes', side), w != 'friends');
   const go = $('[data-act=go]');
@@ -455,8 +471,10 @@ const roomScreen = () => ['duel', 'horror', 'zombie'].includes(G.net?.last) ? G.
 function back() {
   if (cur == 'den') return G.den.back();   // decorating, see js/hideout
   if (lobby()) {
-    leaveNet();
-    return G.mode != 'menu' ? G.leave() : G.setScreen('home');
+    const r = G.net?.room;
+    if (!r?.host || r.random || r.people.length < 2) return leaveLobby();
+    return void pop.sure($(`[data-s=${cur}] [data-act=back]`, menu), { title: 'Leave the lobby?', text: 'Your friends are in it with you.', yes: 'Leave', no: 'Stay', bad: true })
+      .then(yes => { if (yes && lobby()) leaveLobby(); });
   }
   if (cur == 'home') return picking(false);
   // one step at a time: out of the keys page first
@@ -467,6 +485,10 @@ function back() {
   if (cur == 'road') return rewards.back();
   if (cur == 'rank') return G.setScreen(rankFrom);
   G.setScreen(cur == 'locker' || cur == 'settings' ? from : cur == 'pause' ? null : 'home');
+}
+function leaveLobby() {
+  leaveNet();
+  return G.mode != 'menu' ? G.leave() : G.setScreen('home');
 }
 function onScreen(s) {
   if ((s == 'locker' || s == 'settings') && ['home', 'pause', 'results'].includes(cur)) from = cur;
@@ -568,8 +590,8 @@ const ACT = {
   back,
   resume: () => G.setScreen(null),
   async leave(b) {
-    const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.variant);
-    if (asks && !await pop.sure(b, { title: 'Leave the match?', text: career.costly() ? G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.' : 'It goes on without you.', yes: 'Leave', no: 'Stay', bad: true })) return;
+    const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.mode == 'horror' || G.variant);
+    if (asks && !await pop.sure(b, { title: 'Leave the match?', text: career.costly() ? G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.' : G.online ? 'It goes on without you.' : 'This game ends here.', yes: 'Leave', no: 'Stay', bad: true })) return;
     career.quit(); leaveNet(); if (G.mode != 'menu') G.leave();
   },
   // back to what was really earned
@@ -579,7 +601,9 @@ const ACT = {
     cleanSave();
     G.save.write();
     G.local('purse');
+    secretRest();
     home();
+    if (keys) $('.secret input').focus({ preventScroll: true });
   },
   roll(b) {
     roll(); names();
@@ -630,6 +654,11 @@ function onKey(e) {
     e.preventDefault(); return;
   }
   if (!overlay.hidden) { if (e.code == 'Escape') e.preventDefault(); return; }
+  if (e.code == 'Tab' && !$('#maps').hidden) {
+    const l = [...$('#maps').querySelectorAll('button')].filter(b => b.offsetWidth), i = l.indexOf(document.activeElement);
+    if (i < 0 || i == (e.shiftKey ? 0 : l.length - 1)) { e.preventDefault(); l.at(e.shiftKey ? -1 : 0)?.focus(); }
+    return;
+  }
   if (e.code == 'Escape' && !$('#maps').hidden) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return mapSheet(false); }
   if (e.code == 'Escape' && G.party?.esc()) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return; }
   if (e.code == 'Escape' && optOpen) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return optSheet(false); }
@@ -737,6 +766,7 @@ function mapName(b, id, free, size) {
   if (b.sig === sig) return;
   b.sig = sig;
   b.disabled = !free;
+  if (free) delete b.dataset.tip; else b.dataset.tip = 'The host picks the map';
   b.setAttribute('aria-label', 'Map: ' + (MAPN[id] || 'Random') + (big ? ', ' + big : ''));
   const [p, name] = mapIn(id);
   if (big) name.append(el('small', '', big));
@@ -802,6 +832,7 @@ function drawOpts() {
     // the weather: one button that steps to the next
     const w = el('div', 'wx-row'), b = el('button', 'btn wx-btn'), k = o.sky || 'mix';
     b.type = 'button'; b.dataset.o = 'sky'; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-label', 'Weather: ' + SKY_NAMES[k]);
+    if (!fixed) b.dataset.tip = 'Press for the next one';
     b.innerHTML = SKY_ICONS[k]; b.append(el('span', '', SKY_NAMES[k])); b.onclick = () => setOpt('sky', nextSky(k));
     w.append(el('span', '', 'Weather'), b); rows.append(w);
   }
@@ -827,7 +858,7 @@ function mapSheet(open) {
       b.append(...mapIn(id));
       return b;
     }));
-    $('[aria-pressed=true]', box).focus({ preventScroll: true });
+    ($('[aria-pressed=true]', box) || $('.mcard', box))?.focus({ preventScroll: true });
   } else if (was) [...menu.querySelectorAll('.mapb')].find(b => b.offsetWidth)?.focus({ preventScroll: true });
 }
 function party(r) {
@@ -839,6 +870,7 @@ function party(r) {
   T($('.join[data-s=join] h2'), r && options.KINDS[r.opts?.kind]?.name || 'Lobby');
   T(go, r?.random ? r.duel ? 'Fight a bot' : 'Play with bots' : 'Start');
   if (go.disabled != stuck) go.disabled = stuck;
+  if (stuck) go.dataset.tip = 'Needs two players'; else delete go.dataset.tip;
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   for (const b of menu.querySelectorAll('[data-lbots]')) { b.setAttribute('aria-pressed', b.dataset.lbots == (r?.bots ? G.save.data.set.bots : '')); b.disabled = !r?.host; }
@@ -1085,7 +1117,7 @@ function results() {
   more.textContent = zombie ? 'Again' : duel ? 'Rematch' : 'Play again';
   more.classList.remove('fg-asked', 'fg-ready');
   fights.setPanel(G, $('.wintitle'));
-  $('.rfoot [data-act=leave]').textContent = zombie ? 'Home' : 'Menu';
+  $('.rfoot [data-act=leave]').textContent = 'Menu';
   makePodium(rows.slice(0, 3));
 }
 function again() {
@@ -1247,6 +1279,8 @@ function board() {
     T(r.r, String(n + 1)); T(r.n, p == me ? 'You' : p.name); T(r.s, String(Math.floor(p.score)));
     H(r.c, !p.crown); C(r.li, 'me', p == me); C(r.li, 'gold', p.golden);
     nick(r.n, p, p == me ? '#fff' : tint(p));
+    const side = G.variants?.sides ? G.variants.team(p) : -1, edge = side >= 0 ? G.variants.TEAMC[side] : '';
+    if (r._edge !== edge) { r._edge = edge; r.li.style.boxShadow = edge && `inset 5px 0 0 ${edge}`; }
     C(r.li, 'fg-grudge', G.rules?.marked?.(p.id));
   }
   H(E.lb, l.length < 2 || !G.variants.normal && G.variants.id != 'team');
@@ -1309,7 +1343,9 @@ function hudFrame(raw) {
   if (hp < lastHp - 1 && !calm) kick(E.hpBox, 'hit');
   lastHp = hp;
   const car = me.alive && G.vehicles?.of?.(me.id) || null;
-  B(E.fub, car ? car.fuel : me.fuel); C(hud, 'driving', car);
+  // on a wall the lower bar is the strength left in the arms
+  const arms = !car && me.move == 'climb' ? G.player.arms : -1;
+  B(E.fub, car ? car.fuel : arms >= 0 ? arms : me.fuel); C(hud, 'driving', car); C(hud, 'arms', arms >= 0);
   // what the mech has ready
   const mech = car?.kind == 'mech';
   H(E.ab, !mech);

@@ -50,6 +50,8 @@ export function init(g) {
   const pick = i => { const me = G.self(); if (me && i >= 0 && i < KINDS.length && G.horror?.on) G.horror.use(me, 'pick', null, me.p, { i }); };
   const open = () => E && !E.pick.hidden && !E.cover.hidden && G.canPlay();
   addEventListener('keydown', e => { const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n && !e.repeat && open()) pick(n[1] - 1); });
+  // Enter or Space on a button that has the focus
+  addEventListener('click', e => { const b = !e.detail && e.target.closest?.('.h2-kind'); if (b && open()) pick(+b.dataset.i); });
   addEventListener('pointerdown', e => {
     if (!open()) return;
     for (const b of E.pick.children) {
@@ -92,7 +94,7 @@ function announce(D, r) {
   if (!mine || pickSig == D.kind) return;
   pickSig = D.kind;
   const touch = G.input?.touch;
-  E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
+  E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
 }
 export function hunt() { if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(G.horror.s.monster === G.me ? 'Hunt' : 'It is coming', ''); }
 export function panic() {
@@ -140,7 +142,8 @@ export function update() {
   ask(D, r, t, play);
   marks(D, r, play);
   const f = r == 'runner' ? fear() : 0;
-  E.edge.style.opacity = (r == 'monster' && D.kind == 'howl' ? 1 : r == 'monster' ? .55 : .5 + f * .5).toFixed(2);
+  const fog = (r == 'monster' ? D.kind == 'howl' ? 1 : .55 : .5 + f * .5).toFixed(2);
+  if (E.edge._o !== fog) E.edge.style.opacity = E.edge._o = fog;
   E.edge.classList.toggle('red', r == 'monster');
   E.edge.classList.toggle('bush', !!D.hid[G.me]);
   const k = r == 'monster' && D.blind > t ? Math.min(1, (D.blind - t) * 1.6) : 0;

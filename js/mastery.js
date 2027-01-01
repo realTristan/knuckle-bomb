@@ -6,7 +6,7 @@ import { earn } from './road.js';
 
 const PAY = [20, 40, 80, 150, 300], ZOMBIE = .25, INK = '#1c1230';
 export const GOLD_AT = AT[AT.length - 1];
-export const NAMES = ['No badge', 'Bronze', 'Silver', 'Gold', 'Diamond', 'Legend'];
+export const NAMES = ['No medal', 'Bronze', 'Silver', 'Gold', 'Diamond', 'Legend'];
 const COL = [['#6a5a96', '#463871'], ['#f29a55', '#8a4320'], ['#e4ebfa', '#6f7ca8'], ['#ffcb1f', '#a86c00'], ['#8fe6ff', '#2459e0'], ['#ff6aa5', '#9c0f4c']];
 
 export const clean = m => Object.fromEntries(GUNS.map(k => [k, Math.min(1e6, Math.floor((+m?.[k] || 0) * 4) / 4)]).filter(x => x[1] > 0));
@@ -42,7 +42,7 @@ function splat(w, n) {
     reached.push({ w, l: now, pay: PAY[now - 1] });
     earn(PAY[now - 1]);
     // practice has no results to tell it on
-    if (G.mode == 'practice') G.ui?.toast?.(`${WEAPONS[w].n}: ${NAMES[now]} badge`);
+    if (G.mode == 'practice') G.ui?.toast?.(`${WEAPONS[w].n}: ${NAMES[now]} medal`);
     G.audio?.play?.('levelup', { own: 1 });
   }
   G.save.write();

@@ -33,7 +33,7 @@ export function makePace(tier = 0, extra = 0) {
   let sum = 0, n = 0, own = 0, list = [], slow = 0, good = 0, now = 0, hold = 0, wait = 10, skip = 20, trial = null, raised = 0;
   const go = t => { p.tier = Math.max(0, Math.min(SCALES.length - 1, t)); p.scale = SCALES[p.tier]; skip = 6; slow = good = 0; rung(); };
   // forget the last moments after a pause, a new screen or a resize
-  p.rest = (k = 20) => { skip = k; sum = n = slow = good = 0; list = []; if (trial) { go(trial.tier); trial = null; } };
+  p.rest = (k = 20) => { if (trial) { go(trial.tier); trial = null; } skip = k; sum = n = slow = good = 0; list = []; };
   // one frame took ms, and our own code was busy for some of that. Returns true when the sharpness changed
   p.feed = (ms, busy = 0) => {
     now += ms / 1000;
@@ -44,8 +44,9 @@ export function makePace(tier = 0, extra = 0) {
     const avg = p.ms = sum / n, was = p.tier;
     list.sort((a, b) => a - b);
     // the beat of the screen: the quickest frames seen lately
+    // While our own code fills the frames, the processor sets that pace and not the screen, so the beat may only go down
     const q = Math.max(4, list[n * .1 | 0]);
-    p.beat = q < p.beat ? q : Math.min(34, p.beat + (q - p.beat) * .03);
+    p.beat = q < p.beat ? q : own < p.beat * .7 ? Math.min(34, p.beat + (q - p.beat) * .03) : p.beat;
     sum = n = 0; list = [];
     // fast screens do not need every beat, sixty a second is enough. A slow screen is not a slow computer
     const want = Math.max(16.7, p.beat), late = avg > want * 1.2;

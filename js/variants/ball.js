@@ -450,7 +450,7 @@ function draw() {
   if (!E || !X || !S) return;
   const me = G.self(), t = X.team(me);
   E.n.forEach((b, i) => { set(b, String(X.score[i] || 0)); b.classList.toggle('m3-mine', i == t); });
-  set(E.tag, S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : '');
+  set(E.tag, S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : 'First to ' + WIN);
   E.tag.classList.toggle('m3-gold', S.ot || S.balls[1].on);
   // which way the nearest ball is
   let q = null;

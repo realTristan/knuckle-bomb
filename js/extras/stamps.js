@@ -56,8 +56,8 @@ export function makeStamps(scene) {
         mesh.setMatrixAt(n, M.compose(P.set(m.x, m.y + .03, m.z), Q.setFromAxisAngle(UP, m.yaw), S.set(s, 1, s)));
         a.setXY(n++, m.i, Math.max(0, Math.min(1, m.t * 12, (STAY - m.t) / FADE)));
       }
+      if (n || mesh.count) mesh.instanceMatrix.needsUpdate = a.needsUpdate = true;
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = a.needsUpdate = true;
     },
     clear() { marks.length = 0; next = 0; if (mesh) mesh.count = 0; },
   };

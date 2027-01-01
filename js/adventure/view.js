@@ -19,7 +19,7 @@ const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0
 const BOSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8l5 4 4-8 4 8 5-4v12z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 const CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
 const BANANA = '<svg class="ico" viewBox="0 0 24 24" fill="#ffcb1f" aria-hidden="true"><path d="M5 3c1 8 5 13 14 13 1 0 2 1 1 2-2 2-5 3-8 3C6 21 2 16 2 10c0-3 1-5 1-7z"/></svg>';
-const stars = n => { const s = el('span', 'adv-stars'); s.innerHTML = [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}" style="animation-delay:${i * .25}s">${STAR}</i>`).join(''); return s; };
+const stars = n => { const s = el('span', 'adv-stars'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `${n} of 3 stars`); s.innerHTML = [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}" style="animation-delay:${i * .25}s">${STAR}</i>`).join(''); return s; };
 
 export function init(g, section) {
   G = g;
@@ -40,6 +40,7 @@ export function draw() {
   const d = G.save.data;
   const head = el('header', 'top'), total = el('div', 'adv-total'), seg = el('div', 'seg adv-level');
   const back = btn('btn white', 'Back', 'back', () => G.setScreen('home'));
+  total.dataset.tip = 'Stars earned';
   total.innerHTML = STAR; total.append(el('b', '', `${MISSIONS.reduce((s, _, i) => s + story.stars(d, i + 1), 0)}/${MISSIONS.length * 3}`));
   const pick = el('div');
   for (const k of ['easy', 'medium', 'hard']) {
@@ -56,9 +57,10 @@ export function draw() {
     const n = i + 1, can = story.open(d, n), got = story.stars(d, n);
     if (can && !got && next == 1) next = n;
     const b = btn(`adv-stop${can ? '' : ' adv-shut'}${m.boss ? ' adv-boss' : ''}${got ? ' adv-done' : ''}`, '', can ? 'open' : 'error', () => { if (can) open(n); });
+    if (!can) b.dataset.tip = `Finish mission ${n - 1} first`;
     const [x, y] = where(i, 5, 3), [px, py] = where(i, 3, 5);
     b.style.cssText = `--x:${x}%;--y:${y}%;--px:${px}%;--py:${py}%;animation-delay:${i * .03}s`;
-    b.setAttribute('aria-label', `${n}. ${m.name}${can ? '' : ', locked'}`);
+    b.setAttribute('aria-label', can ? `${n}. ${m.name}, ${got} of 3 stars` : `Mission ${n}, locked`);
     // the place, its number, and its name once it is open
     const face = el('span', 'adv-face'), num = el('em', '', n);
     face.innerHTML = `<img src="art/maps/${m.map}.webp" alt="" draggable="false">`;
@@ -80,11 +82,19 @@ function sheet(cls) {
   const box = el('div', 'adv-card');
   card.append(box);
   page.append(card);
+  // the keyboard stays on the card
+  for (const e of page.children) e.inert = e != card;
   return box;
 }
 function close() {
   card?.remove(); card = null;
   play = null;
+  for (const e of page.children) e.inert = false;
+}
+// closed by hand: the focus goes back to the stop of that mission
+function shut() {
+  close();
+  page.querySelectorAll('.adv-stop')[at - 1]?.focus({ preventScroll: true });
 }
 const second = m => SECOND[m.goal.type] || `Under ${Math.floor(m.par / 60)}:${String(m.par % 60).padStart(2, '0')}`;
 const wants = (m, got) => {
@@ -100,7 +110,7 @@ const wants = (m, got) => {
 };
 function open(n) {
   at = n;
-  const m = MISSIONS[n - 1], box = sheet('adv-pick'), x = btn('btn sq adv-x', '', 'back', close), row = el('div', 'adv-row');
+  const m = MISSIONS[n - 1], box = sheet('adv-pick'), x = btn('btn sq adv-x', '', 'back', shut), row = el('div', 'adv-row');
   x.innerHTML = CROSS; x.setAttribute('aria-label', 'Close');
   const got = story.stars(G.save.data, n);
   const go = btn('btn yel big', 'Play', 'start', () => begin(n));
@@ -176,6 +186,7 @@ export function result() {
   draw();
   if (!r) return;
   const m = MISSIONS[r.n - 1];
+  at = r.n;
   const show = () => {
     const box = sheet('adv-end' + (r.won ? ' won' : '')), row = el('div', 'adv-row');
     box.append(el('small', '', m.name), el('h3', '', r.won ? (r.n == MISSIONS.length ? 'The end' : 'Done') : 'Try again'));
@@ -184,11 +195,11 @@ export function result() {
       if (r.gain) { const s = el('b', 'adv-gain'); s.innerHTML = BANANA; s.append('+' + r.gain); box.append(s); }
       G.audio?.play?.('levelup', { own: 1 });
       if (r.n < MISSIONS.length) row.append(btn('btn yel big', 'Next', 'start', () => open(r.n + 1)));
-      row.append(btn(r.n < MISSIONS.length ? 'btn white' : 'btn yel big', 'Map', 'back', close));
+      row.append(btn(r.n < MISSIONS.length ? 'btn white' : 'btn yel big', 'Map', 'back', shut));
       if (r.stars < 3) row.append(btn('btn white', 'Again', 'start', () => launch(r.n)));
     } else {
       if (r.why) box.append(el('p', '', r.why));
-      row.append(btn('btn yel big', 'Again', 'start', () => launch(r.n)), btn('btn white', 'Map', 'back', close));
+      row.append(btn('btn yel big', 'Again', 'start', () => launch(r.n)), btn('btn white', 'Map', 'back', shut));
     }
     box.append(row);
     row.firstChild.focus({ preventScroll: true });
@@ -199,6 +210,6 @@ export function result() {
 // Esc: one step back. False when there is nothing to close here
 export function escape() {
   if (play) { play.back(); return true; }
-  if (card) { close(); return true; }
+  if (card) { shut(); return true; }
   return false;
 }

@@ -17,7 +17,7 @@ const FUR = new THREE.Color(), MOSTGLOW = 96, LAMPS = 24, BLIND = 9.5, RINGS = 3
 // how big the head sits on each, as the body is pulled long or wide
 const FIT = { saw: [1, 1, 1], stalk: [1.2, .86, 1.2], howl: [.95, 1.04, .95], puppet: [1.1, .94, 1.1] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const UP = V(0, 1, 0), A = V(), B = V(), C = V(), Q = new THREE.Quaternion(), ONE = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
+const UP = V(0, 1, 0), A = V(), B = V(), C = V(), PV = V(), SV = V(), Q = new THREE.Quaternion(), ONE = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 
 let G, root, N = null, dark = false, lamps = [], t = 0, bolt = 0, gloom = 0, boltT = 20, out = false;
 let stow = 0, moon, glows, cones, pools, posts, bats, peels, torches, rings, beast, hand, ghosts = [], ripples = [], flashes = [], eyes = null, heard = 0;
@@ -275,8 +275,8 @@ function drawLamps(raw) {
     if (k < .02) continue;
     glows.put(l.p, c2, l.fire ? 7 : 3.4, k * .8);
     const r = l.fire ? 9 : l.r, h = l.p.y - l.y;
-    pools.put(A.set(l.p.x, l.y, l.p.z), ONE, V(r, 1, r), K.copy(c2).multiplyScalar(k * .42));
-    if (!l.fire && h > 1.2) cones.put(l.p, Q.setFromUnitVectors(C.set(0, 0, -1), A.set(0, -1, 0)), V(r * .55, r * .55, h), K.copy(c2).multiplyScalar(k * .13));
+    pools.put(A.set(l.p.x, l.y, l.p.z), ONE, SV.set(r, 1, r), K.copy(c2).multiplyScalar(k * .42));
+    if (!l.fire && h > 1.2) cones.put(l.p, Q.setFromUnitVectors(C.set(0, 0, -1), A.set(0, -1, 0)), SV.set(r * .55, r * .55, h), K.copy(c2).multiplyScalar(k * .13));
   }
 }
 
@@ -310,9 +310,9 @@ function drawPlayers(raw) {
       // with a gun the hands are full, the light stays
       if (!D.gun[p.id]) torches.put(A, Q, 1.15);
       // a small warm light round everybody who runs
-      pools.put(V(p.p.x, G.world.float(p.p.x, p.p.z, p.p.y + .6) + .08, p.p.z), ONE, V(4, 1, 4), K.set('#ffb45c').multiplyScalar(.3 * k));
-      const tip = V(0, 0, -.52).applyQuaternion(Q).add(A);
-      cones.put(tip, Q, V(2.4, 2.4, 8), K.set('#ffe9b0').multiplyScalar(.16 * k));
+      pools.put(PV.set(p.p.x, G.world.float(p.p.x, p.p.z, p.p.y + .6) + .08, p.p.z), ONE, SV.set(4, 1, 4), K.set('#ffb45c').multiplyScalar(.3 * k));
+      const tip = PV.set(0, 0, -.52).applyQuaternion(Q).add(A);
+      cones.put(tip, Q, SV.set(2.4, 2.4, 8), K.set('#ffe9b0').multiplyScalar(.16 * k));
       glows.put(tip, K.set('#ffe9b0'), 1.1, .9 * k);
     }
   }

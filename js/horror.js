@@ -702,7 +702,8 @@ export function update(g, dt) {
       D.waitT += raw;
       if (rules() && people().length > 1 && D.waitT > (G.online ? 1.5 : .2)) next();
     } else if (D.phase == 'end') {
-      if ((D.endT -= raw) <= 0) { if (D.n >= D.of) D.done = true; else if (rules()) next(); }
+      // all alone there is no next round, or empty ones would race by
+      if ((D.endT -= raw) <= 0) { if (D.n >= D.of || rules() && people().length < 2) D.done = true; else if (rules()) next(); }
     } else if (rules()) judge();
     guns();
     if (D.phase != 'wait') { noise.update(D); monsters.update(D, dt, rules()); }
@@ -726,7 +727,11 @@ function snapshot() {
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !Number.isInteger(s.n) || s.n < 1 || s.n < D.n || !P(s.monster) || !Array.isArray(s.ids)) return;
-  if (s.n > D.n) begin({ n: s.n, of: clamp(s.of | 0, 1, 12), m: s.monster, seed: num(s.seed), at: num(s.at), ids: s.ids.slice(0, 8) }, true);
+  if (s.n > D.n) {
+    begin({ n: s.n, of: clamp(s.of | 0, 1, 12), m: s.monster, seed: num(s.seed), at: num(s.at), ids: s.ids.slice(0, 8) }, true);
+    // came in the middle of a round: say why there is nothing to hold
+    if (!s.ids.includes(G.me) && s.phase == 'hunt') G.ui?.banner?.('You are a ghost', 'Until the next round');
+  }
   D.at = clamp(num(s.at), G.time - HUNT - 9, G.time + REVEAL + 1);
   G.endsAt = D.at + HUNT;
   D.paid = clamp(num(s.paid) | 0, 0, 12);

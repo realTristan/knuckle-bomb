@@ -29,7 +29,7 @@ export function merge(mine, other) {
 const saved = () => G.save.data.stats ||= clean();
 
 // ---------- counting ----------
-let run = { zombies: 0, told: false, record: false, over: true };
+let run = { zombies: 0, told: false, record: false, over: true, first: 0 };
 const counts = () => G.mode != 'menu' && G.mode != 'practice' && G.mode != 'den' && !G.watch?.viewer;
 const level = () => G.net?.level || G.save.data.set.bots || 'medium';
 const modeKey = () => (G.mode == 'match' ? G.variants?.id || 'match' : G.mode);
@@ -84,7 +84,12 @@ const clock = secs => {
   const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 };
-const fact = (value, name) => { const e = el('div', 'st-fact'); e.append(el('b', '', value), el('span', '', name)); return e; };
+const fact = (value, name, tip) => {
+  const e = el('div', 'st-fact');
+  e.append(el('b', '', value), el('span', '', name));
+  if (tip) { e.dataset.tip = tip; }
+  return e;
+};
 function card(title, ...inside) {
   const e = el('section', 'st-card');
   e.append(el('h3', '', title), ...inside);
@@ -105,7 +110,9 @@ function zombies(s) {
 function records(s, d) {
   const e = el('div', 'st-facts st-two');
   e.append(fact(num(d.runs.winBest), 'Wins in a row'), fact(num(d.runs.koBest), 'Kills in one life'), fact(num(d.runs.daysBest), 'Days in a row'), fact(s.far + ' m', 'Longest kill'));
-  return card('Records', e);
+  const c = card('Records', e);
+  c.classList.add('st-records');
+  return c;
 }
 function modes(s) {
   const list = el('ul', 'st-modes'), all = Object.entries(s.modes).sort((a, b) => b[1][0] - a[1][0]);
@@ -132,17 +139,18 @@ function guns(d) {
 export function page() {
   const d = G.save.data, s = saved(), games = Object.values(s.modes).reduce((n, m) => n + m[0], 0), top = el('div', 'st-top'), grid = el('div', 'st-grid');
   const kills = s.kills + s.zkills;
-  top.append(fact(num(kills), 'Kills'), fact(num(d.wins), 'Wins'), fact(num(games), 'Matches'), fact(s.deaths ? (s.kills / s.deaths).toFixed(1) : num(s.kills), 'Kills per death'), fact(clock(s.secs), 'Played'));
+  top.append(fact(num(kills), 'Kills', 'Zombies count too'), fact(num(s.deaths), 'Deaths'), fact(num(d.wins), 'Wins'), fact(num(games), 'Matches'), fact(s.deaths ? (s.kills / s.deaths).toFixed(1) : num(s.kills), 'Kills per death', 'Without zombies'), fact(clock(s.secs), 'Played'));
   grid.append(zombies(s), records(s, d), modes(s), guns(d));
   return [top, grid];
 }
 
 export function init() {
-  G.on('started', () => { run = { zombies: 0, told: false, record: false, over: !counts() }; });
+  G.on('started', () => { run = { zombies: 0, told: false, record: false, over: !counts(), first: 0 }; });
   G.on('die', onDie);
   G.on('zdie', onZombie);
-  G.on('zbreak', d => onHeld(d.n - 1));
-  G.on('zover', d => onHeld(d.n));
+  // somebody who came late only gets the waves they were there for
+  G.on('zbreak', d => { run.first ||= d.n; onHeld(d.n - run.first); });
+  G.on('zover', d => { if (run.first) { onHeld(d.n + 1 - run.first); } });
   G.on('over', onOver);
-  setInterval(() => { if (counts() && G.phase == 'play' && !document.hidden && G.screen != 'pause') { saved().secs += TICK; } }, TICK * 1000);
+  setInterval(() => { if (counts() && G.phase == 'play' && !document.hidden && !G.screen) { saved().secs += TICK; } }, TICK * 1000);
 }

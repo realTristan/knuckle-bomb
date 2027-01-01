@@ -8,11 +8,12 @@ import { V, arr, clamp, lerp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
 
-const PI = Math.PI, TAU = PI * 2, LAPS = 3, WIDE = 5.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
+const PI = Math.PI, TAU = PI * 2, LAPS = 4, WIDE = 5.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
 const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 12, PARTY = 3.5, BOXBACK = 3;
 // metres a second, and what pulls a kart down
 const TOP = 27, BOOST = 41, GRAV = 27, RAIL = WIDE - .9, WARN = 3.5;
 const ITEMS = ['boost', 'rocket', 'peel', 'blast'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+const NAMES = { boost: 'Turbo', rocket: 'Rocket', peel: 'Banana peel', blast: 'Shockwave' };
 const HANDS = { easy: .9, medium: .96, hard: 1 };
 
 let X = null, G = null, S = null, hud = null;
@@ -228,7 +229,7 @@ function drive(v, p, o, dt) {
   // hands off: the kart leans into the road. Facing the wrong way for a while turns it round
   const ahead2 = S.seg[mod(h.i + 2)], off = wrap(ahead2.yaw - v.yaw);
   k.wrong = Math.abs(off) > 2 ? k.wrong + dt : 0;
-  if (!k.dir && Math.abs(o.strafe) < .15 && Math.abs(off) < 1.2 && run > 3) v.yaw += off * Math.min(1, dt * 1.5);
+  if (!k.dir && Math.abs(o.strafe) < .15 && Math.abs(off) < 1.2 && run > 3) v.yaw += off * Math.min(1, dt * 2.6);
   else if (k.wrong > 1.2) v.yaw += off * Math.min(1, dt * 4);
   slip = slip * Math.exp(-(k.dir ? 3.5 : v.ground ? 10 : 2) * dt) - k.dir * run * .45 * dt;
   v.slide = lerp(v.slide || 0, -k.dir * .38, Math.min(1, dt * 10));
@@ -269,7 +270,8 @@ function steerClear(v, h, dt) {
 }
 function upDown(v, p, k, h, dt) {
   const s = S.seg[h.i], on = solid(h), along = Math.cos(wrap(s.yaw - v.yaw));
-  // the ramp before a gap throws every kart over it, however slow it came
+  // the ramp before a gap throws every kart over it, however slow it came. Once a visit: next lap it throws again
+  if (k.jumped != h.i) k.jumped = -1;
   if (k.jumped != h.i && on && along > 0 && v.p.y < h.y + 2.5 && !S.mask[mod(h.i + 1)]) {
     k.jumped = h.i;
     v.ground = false;
@@ -513,6 +515,8 @@ function onState(d) {
     if (!Number.isInteger(k) || k < 0 || k > 7) return;
     S.car.set(id, k);
     if (Math.abs((S.prog.get(id) ?? 1e9) - q) > 4) S.prog.set(id, q);
+    // should the host leave, laps already paid are not paid again
+    S.done.set(id, Math.max(S.done.get(id) || 0, Math.floor(q / S.N)));
   });
   if (d.n > S.level) fall(Math.min(2, d.n), true);
 }
@@ -538,7 +542,7 @@ function onFall(d) {
   const n = Math.min(2, num(d.n) | 0);
   if (!S || n <= S.level) return;
   fall(n, false);
-  X.say(n == 1 ? 'Track breaking' : 'Last lap', n == 1 ? 'Take the ramps' : 'All of it');
+  X.say(n == 1 ? 'Track breaking' : S.lastLap ? 'Last lap' : 'More track gone', 'Take the ramps');
   G.audio?.play?.('siren', { own: 1 });
   G.fx?.shake?.(.4);
 }
@@ -585,7 +589,7 @@ function onBox(d) {
   if (!b || !ITEMS.includes(d.k) || !P(d.a)) return;
   b.back = G.time + BOXBACK;
   S.hold.set(d.a, d.k);
-  if (d.a === G.me) S.tell ||= G.time + 4;
+  if (d.a === G.me) S.tell = G.time + 3;
   play('crate', b.p);
   const at = b.p.clone().setY(b.p.y + 1);
   G.fx?.confetti?.(at, 24);
@@ -605,6 +609,7 @@ function use(d, from) {
 function onGo(d) {
   const p = S && P(d.a), v = p && car(p.id);
   if (!p) return;
+  S.shot = Math.max(S.shot, num(d.i));
   S.hold.delete(p.id);
   if (!v) return;
   if (d.k == 'boost') { turbo(p.id, 2.2); kick(v, p); }
@@ -823,7 +828,7 @@ const ARROW = svg('<path stroke="#1c1230" stroke-width="1.5" stroke-linejoin="ro
 function makeHud(root) {
   const e = document.createElement('div');
   e.className = 'vk';
-  e.innerHTML = `<div class="vk-top box"><b class="vk-place"></b><span class="vk-lap"></span><i class="vk-arrow">${ARROW}</i><i class="vk-item"></i></div><b class="vk-count" hidden></b><span class="vk-hint box" hidden></span>`;
+  e.innerHTML = `<div class="vk-top box"><b class="vk-place"></b><span class="vk-lap"></span><i class="vk-arrow" role="img" aria-label="Way to the next gate">${ARROW}</i><i class="vk-item" role="img" aria-label="No item"></i></div><b class="vk-count" hidden></b><span class="vk-hint box" hidden></span>`;
   root.append(e);
   const q = s => e.querySelector(s);
   hud = { place: q('.vk-place'), lap: q('.vk-lap'), arrow: q('.vk-arrow'), item: q('.vk-item'), count: q('.vk-count'), hint: q('.vk-hint') };
@@ -833,7 +838,7 @@ const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 function hint() {
   let text = '';
   if (S.fin.length && !S.fin.includes(G.me)) text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
-  else if (S.hold.has(G.me) && G.time < S.tell) text = 'Fire to use it';
+  else if (S.hold.has(G.me) && G.time < S.tell) text = NAMES[S.hold.get(G.me)] + ': fire to use';
   else if (G.time < GO + 6) text = 'Hold jump to drift';
   if (hud.hint.hidden == !!text) hud.hint.hidden = !text;
   write(hud.hint, text);
@@ -842,9 +847,12 @@ function draw() {
   if (!hud || !S) return;
   const q = S.prog.get(G.me) ?? 0, at = order().indexOf(G.me);
   write(hud.place, ORD[at] || '');
-  write(hud.lap, 'Lap ' + clamp(Math.floor(q / S.N) + 1, 1, LAPS) + '/' + LAPS);
+  const lap = clamp(Math.floor(q / S.N) + 1, 1, LAPS);
+  write(hud.lap, 'Lap ' + lap + '/' + LAPS);
+  // said when it is my own last one, whatever the leader is on
+  if (lap == LAPS && !S.lastLap && !S.fin.includes(G.me)) { S.lastLap = true; X.say('Last lap'); }
   const item = S.hold.get(G.me) || '';
-  if (hud.item._k !== item) { hud.item._k = item; hud.item.innerHTML = ICON[item] || ''; hud.item.className = 'vk-item' + (item ? ' has' : ''); }
+  if (hud.item._k !== item) { hud.item._k = item; hud.item.innerHTML = ICON[item] || ''; hud.item.className = 'vk-item' + (item ? ' has' : ''); hud.item.setAttribute('aria-label', NAMES[item] || 'No item'); }
   const me = G.self(), s = S.seg[((Math.floor(Math.max(q, -1) / CP) + 1) * CP) % S.N];
   if (me) {
     const a = Math.round(wrap(Math.atan2(me.p.x - s.p.x, me.p.z - s.p.z) - me.yaw) * 20) / 20;

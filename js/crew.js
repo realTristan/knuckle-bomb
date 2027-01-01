@@ -5,7 +5,7 @@ import { tallOf } from './core.js';
 const SHAPE = 285 / 348, MOST = 760, BARS = 8; // a new dance every 8 beats
 let W = 348, H = 285, sized = 0, tiny = false;
 let G, make, stage, cam, list = [], wait = 0, odd = false, beats = 0, last = 0;
-const S = { play: 'rest', fx: 'dance', beat: 0, dance: '' };
+const S = { play: 'rest', fx: 'dance', beat: 0, dance: '' }, OLD = new THREE.Color();
 export function initCrew(g, showMonke) { G = g; make = showMonke; }
 export function dancer(look, seed) {
   const c = document.createElement('canvas');
@@ -51,7 +51,7 @@ export function drawCrew(dt) {
     l.position.set(5, 9, 8); stage.add(l);
     cam = new THREE.PerspectiveCamera(30, W / H, .1, 60);
   }
-  const old = gl.getClearColor(new THREE.Color()), oa = gl.getClearAlpha(), fit = across * Math.floor(cv.height / H);
+  const old = gl.getClearColor(OLD), oa = gl.getClearAlpha(), fit = across * Math.floor(cv.height / H);
   gl.setClearColor(0, 0); gl.setScissorTest(true);
   const at = i => [i % across * W, Math.floor(i / across) * H];
   S.beat = G.audio?.beat ?? beats % 1;

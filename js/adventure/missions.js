@@ -10,7 +10,7 @@ export const MISSIONS = [
     intro: [
       ['lair', ['pile', '*baron:grin'], 'Every golden banana in the city. Mine.'],
       ['city', ['*hero:shock', 'stand'], 'You robbed the wrong monke.'],
-      ['lair', ['*baron:grin', 'nut', 'bolt'], 'Havoc. Vex. Make him disappear.'],
+      ['lair', ['*baron:grin', 'nut', 'bolt'], 'Nut. Bolt. Make him disappear.'],
     ],
     outro: [['city', ['hero:happy', '*nut:shock'], 'Boss... he took out the whole crew.']],
   }),
@@ -57,7 +57,7 @@ export const MISSIONS = [
   M('Road rage', 'island', { type: 'rings', n: 8, drive: true, secs: 100 }, {
     on: 2, bots: 2, par: 65, twist: ['bombs', 'Road works ahead', 'Explosive ones'],
     intro: [
-      ['island', ['*baron:grin', 'buggy'], 'The getaway car leaves in one minute.'],
+      ['island', ['*baron:grin', 'buggy'], 'The getaway car is about to leave.'],
       ['island', ['*hero:grin', 'buggy'], 'Nice ride. Mine now.'],
     ],
     outro: [['island', ['hero:happy', '*bolt:shock'], 'Who gave you a licence?!']],
@@ -112,7 +112,7 @@ export const MISSIONS = [
 // what the card and the HUD say
 export const WHAT = {
   splat: m => `Kill ${m.goal.n}`, collect: m => `Grab ${m.goal.n}`, statues: m => `Smash ${m.goal.n} statues`, walls: m => `Break ${m.goal.n} walls`,
-  rings: m => (m.goal.drive ? 'Win the race' : m.goal.top ? 'Reach the top' : 'Fly the rings'), protect: () => 'Guard the gold', survive: () => 'Stay alive', boss: () => 'Boss fight',
+  rings: m => (m.goal.drive ? 'Beat the clock' : m.goal.top ? 'Reach the top' : 'Fly the rings'), protect: () => 'Guard the gold', survive: () => 'Stay alive', boss: () => 'Boss fight',
 };
 // the second star: quick, or where the clock is fixed, something else
 export const SECOND = { protect: 'Gold half safe', survive: 'Die once at most' };

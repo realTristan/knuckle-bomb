@@ -19,6 +19,8 @@ export class Watch{
  hit(d,owner,awake){
   const p=G.players.get(d.to),t=now();
   if(!p||!p.alive||p.dummy||d.by===d.to||G.phase!=='play')return false;
+  // a mode that lets nothing through, or only a part of it: its players do not fall of that
+  if(G.variant){const c={...d};if(!G.variants.allow(p,G.players.get(d.by),c))return false;d=c}
   this.saw.set(d.by+'>'+d.to,t);
   const duel=G.rules?.duel;if(duel&&duel.phase!=='fight')return false;
   if(G.time<(p.safe||0)+.3||p.owner!==p.id||!awake||G.vehicles?.of?.(p.id))return false;
@@ -83,7 +85,8 @@ export class Watch{
  // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
  check(rows,time){
   let n=0;
-  for(const r of rows){
+  // what a kind of match pays only its host knows, see fair() below
+  for(const r of G.variant?[]:rows){
    const id=r[0],score=r[4];
    if(!this.base.has(id))this.base.set(id,this.first?score:0);
    const over=score-this.base.get(id)-(this.earned.get(id)||0);
