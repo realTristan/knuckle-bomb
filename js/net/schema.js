@@ -30,7 +30,8 @@ const weapon=x=>typeof x==='string'&&own(WEAPONS,x)?x:undefined;
 const key=x=>typeof x==='string'&&/^([a-z][a-z0-9_]{0,15})?$/i.test(x)&&!(x in Object.prototype)?x:undefined;                       // short made up names such as a chaos event or a cause of death
 const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
 const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
-const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),skin:int(0,SKINS.length-1),skins:opt(tuple(...GUNS.map(()=>int(0,SKINS.length-1))))});
+const skin=int(0,SKINS.length-1),skins=shape(Object.fromEntries(GUNS.map(k=>[k,opt(skin)])));
+const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),skin,skins:opt(skins)});
 const name=tuple(int(0,255),int(0,255));
 
 // events. by, id and who may send them are checked in guard.js

@@ -3,6 +3,7 @@ import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from '.
 import { HEAT, FX } from './toon.js';
 import { makeAnim } from './anim.js';
 import { starGeometry } from './fx.js';
+import { MORE } from './guns/index.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, A;
@@ -79,9 +80,17 @@ export function setPic(c, key, first) {
   if (src) return paint(c, src);
   c.getContext('2d').clearRect(0, 0, c.width, c.height);
   delete c.dataset.ready;
-  request(key, first);
-  wait.get(key).push(c);
+  // every weapon of the packs is a download, so only the ones that come into view are sent for
+  if (key.startsWith('gun:') && MORE[key.split(':')[1]] && !A.has(key.split(':')[1])) { seen.observe(c); return; }
+  ask(c, key, first);
 }
+function ask(c, key, first) { request(key, first); wait.get(key).push(c); }
+const seen = new IntersectionObserver(l => {
+  for (const e of l) if (e.isIntersecting) {
+    seen.unobserve(e.target);
+    if (e.target._key && !e.target.dataset.ready) ask(e.target, e.target._key);
+  }
+});
 export function pic(key, w = TW, first) {
   const c = document.createElement('canvas');
   c.width = w; c.height = Math.round(w * TH / TW);
@@ -367,7 +376,7 @@ const SHOT = {
   disco: { c: '#ff9ce0', d: '#4be1ff', v: 11, n: 6, s: .2, g: 10, life: .7, wide: 5, star: 0 },
 };
 function shoot() {
-  const q = SHOT[gunKey] || SHOT.minigun, D = G.weapons?.defs?.[gunKey], hard = D?.kick ?? 8;
+  const q = SHOT[gunKey] || MORE[gunKey]?.puff || SHOT.minigun, D = G.weapons?.defs?.[gunKey], hard = D?.kick ?? 8;
   const d = V(0, 0, 1).applyQuaternion(N.turn.quaternion), a = d.clone().multiplyScalar(1.7).add(N.p);
   // the last second and a bit climbs in pitch, so you hear the end coming
   const late = F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0;
@@ -406,7 +415,7 @@ function fireStep(dt) {
   if (F.star > 0 && (F.star -= dt) <= 0) star.visible = false;
   if (F.on) {
     F.t += dt; F.cool -= dt; F.k = Math.max(0, F.k - dt / HOLD);
-    const cd = SHOT[gunKey]?.cd || G.weapons?.defs?.[gunKey]?.cd || .3;
+    const cd = SHOT[gunKey]?.cd || MORE[gunKey]?.puff?.cd || G.weapons?.defs?.[gunKey]?.cd || .3;
     for (let i = 0; F.cool <= 0 && i < 4; i++) { shoot(); F.cool += cd; }
     if (F.k <= 0) {
       release();
@@ -653,12 +662,12 @@ function gunPicker() {
   box.append(...picks);
   every = el('button', 'btn white every', 'Use on all guns');
   every.dataset.snd = 'equip';
-  every.onclick = () => { d.skin = look.skin; d.skins.fill(look.skin); G.save.write(); wear(); refresh(); };
+  every.onclick = () => { d.skin = look.skin; d.skins = {}; G.save.write(); wear(); refresh(); };
   return box;
 }
 function choose(i) {
   const d = G.save.data, no = cards[i]._no;
-  if (tab == 'skin') { look.skin = i; if (!no) { d.skin = i; d.skins[GUNS.indexOf(gunKey)] = i; } }
+  if (tab == 'skin') { look.skin = i; if (!no) { d.skins[gunKey] = i; } }
   if (tab == 'fit') { look.fit = i; if (!no) d.fit = i; }
   // a costume hides who you are, so picking a monke goes back to street clothes
   if (tab == 'char') { look.char = d.char = i; look.fit = d.fit = 0; }
@@ -675,7 +684,7 @@ function choose(i) {
 function wear() {
   const d = G.save.data, me = G.self();
   if (!me) return;
-  Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin, skins: [...d.skins] });
+  Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin, skins: { ...d.skins } });
   G.local('look', { id: me.id });
   // practice may have handed you other weapons, and new clothes do not change those
   if (tab != 'gun') return;
@@ -725,7 +734,7 @@ export function init(g) {
   };
   // warm up the pictures the menus and the HUD need first
   const d = G.save.data;
-  for (const k of [...d.load, ...GUNS]) request(`gun:${k}:0`);
+  for (const k of [...d.load, ...GUNS]) if (!MORE[k]) request(`gun:${k}:0`);
   G.on('screen', ({ s }) => {
     if (s == 'locker') start(); else if (L.active) stop();
   });

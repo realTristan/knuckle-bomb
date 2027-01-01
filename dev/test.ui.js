@@ -409,7 +409,7 @@ async function secret() {
     await dress(1, 3); await dress(2, 1); await dress(4, 5);
     const each = () => p.evaluate(async () => { const c = await import('./js/core.js'), d = G.save.data; return [...d.load, 'sniper'].map(k => c.skinOf(d, k)) + ''; });
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
-    ok('and is saved', await p.evaluate(() => JSON.parse(localStorage.knucklebomb).skins.slice(0, 4) + '') == '3,1,0,5');
+    ok('and is saved', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.knucklebomb).skins)) == '{"minigun":3,"rpg":1,"sniper":5}');
     await press('.every'); ok('one skin for all guns', await each() == '5,5,5,5', await each());
     for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => !document.querySelector('.card.locked') && document.querySelectorAll('.card').length > 5)); }
     ok('no errors with the code', !er.length, er);
@@ -481,14 +481,14 @@ async function save() {
       const r = await q.evaluate(async b => {
         localStorage.setItem('knucklebomb', b); G.save.load(); G.ui.cleanSave();
         const d = G.save.data, s = d.set, wrong = [], int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
-        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 7) || d.skins.length != 15 || d.skins.some(x => !int(x, 7))) wrong.push('look');
+        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 7) || Object.values(d.skins).some(x => !int(x, 7))) wrong.push('look');
         if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
         if (d.load.length != 3 || new Set(d.load).size != 3 || d.load.some(k => ['nuke', 'piano', 'blackhole'].includes(k))) wrong.push('load ' + d.load);
         for (const k of ['vol', 'music', 'sens', 'fov', 'shake', 'freeze']) if (!Number.isFinite(s[k])) wrong.push(k);
         if (s.fov > 110 || s.vol > 1 || s.music < 0) wrong.push('range');
         if (s.pad !== '' || s.aim != 'auto' || s.autofire !== false || s.quality != 'auto') wrong.push('controls');
         const n = [0, 10, 30, 100, 300, 1000, 3000, 10000], f = [0, 1, 3, 10, 30, 100];
-        if (d.splats < n[d.skin] || d.skins.some(x => d.splats < n[x]) || d.wins < f[d.fit]) wrong.push('wears something locked');
+        if (d.splats < n[d.skin] || Object.values(d.skins).some(x => d.splats < n[x]) || d.wins < f[d.fit]) wrong.push('wears something locked');
         for (const x of ['home', 'settings', 'locker', 'home']) G.setScreen(x);
         G.start('match'); await new Promise(r => setTimeout(r, 60)); G.leave();
         if (document.querySelector('.myname').textContent.includes('<')) wrong.push('name');

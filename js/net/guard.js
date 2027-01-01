@@ -1,6 +1,7 @@
 // Limits what one connected stranger can do: how much they send, for whom, and how far fetched it may be.
 import{G}from'../core.js';
 import{HOST_ONLY,ACTOR}from'./schema.js';
+import{MORE}from'../guns/index.js';
 const now=()=>performance.now()/1000;
 export class Bucket{
  constructor(rate,burst){this.rate=rate;this.max=this.n=burst;this.t=now()}
@@ -18,6 +19,14 @@ const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sni
 const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240]},BODY={slam:[45,80,14]};
 // explosions: how wide, how many a second and at once, and the gun they come from
 const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[3.5,.2,3],blackhole:[5.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
+// the packs say what one shot can do, the rest follows from how fast they fire
+for(const k in MORE){
+ const{rate:r,most,total=0,reach,batch,boom}=MORE[k],all=Math.max(most,total);
+ GUN[k]=[batch?10:r*1.08,all,all*Math.max(2,Math.ceil(r)),reach];
+ if(boom)BOOM[k]=[boom+.1,r*1.08,Math.max(3,r*3)]}
+// guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
+const BATCH={minigun:[17,14,72],flame:[0,0,40]};
+for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most];
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport
 
 export class Guard{
@@ -66,8 +75,8 @@ export class Guard{
   if(t==='shot'){
    const g=GUN[d.w],k=d.w+who;
    if(!g||!me.alive&&!me.fresh||!this.some('shot '+k,g[0],g[0]*1.5+1.6)||far(d.o,me.p,14))return false;
-   const n=d.w==='minigun'?Math.max(1,Math.min(4,d.x|0)):1;
-   if(n===1||this.some('bullets'+who,17,14,n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
+   const q=BATCH[d.w],n=q?.[0]?Math.max(1,Math.min(4,d.x|0)):1;
+   if(n===1||this.some('bullets'+k,q[0],q[1],n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
    this.fired.set(k,now())}
   if(t==='hit'){
    if(d.by===d.to)return'bad';
@@ -79,7 +88,7 @@ export class Guard{
    if(reach&&dist(me.p,to.p)>reach)return false;
    if(c&&!this.drives(who,w))return false;
    // fast guns report their shots a moment after the hits
-   if(g?!this.pay(w+who,d.to,cost,g[2],w==='minigun'?72:w==='flame'?40:0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
+   if(g?!this.pay(w+who,d.to,cost,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
    if(!this.some('harm'+d.to,450,900,d.dmg))return false;
    return to.owner===G.me?true:'seen'}
   if(t==='veh'){

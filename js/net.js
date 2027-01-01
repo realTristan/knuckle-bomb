@@ -21,7 +21,7 @@ function nameIds(s){
  let h=7;for(const c of w.join(' '))h=h*31+c.charCodeAt(0)>>>0;
  return[h%names[0].length,(h>>>8)%names[1].length]}
 function myName(){const d=G.save.data,x=d.nameIx;return Array.isArray(x)&&x.length===2&&x.every((k,i)=>Number.isInteger(k)&&k>=0&&k<names[i].length)?[...x]:nameIds(d.name)}
-const look=l=>({char:clamp(l.char|0,0,3),fit:clamp(l.fit|0,0,5),skin:clamp(l.skin|0,0,7),...l.skins&&{skins:GUNS.map(k=>skinOf(l,k))}});
+const look=l=>({char:clamp(l.char|0,0,3),fit:clamp(l.fit|0,0,5),skin:clamp(l.skin|0,0,7),skins:Object.fromEntries(GUNS.map(k=>[k,skinOf(l,k)]).filter(q=>q[1]!==l.skin))});
 
 function status(s,why=''){if(net.status===s&&net.why===why)return;net.status=s;net.why=net.error=why;G.local('net',{status:s,why})}
 const queue=(t,d)=>{if(S.tr.ids.size&&S.out.length<400)S.out.push([t,d])};

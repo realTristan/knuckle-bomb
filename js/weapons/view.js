@@ -3,10 +3,13 @@ import * as THREE from 'three';
 import{G,V,clamp,skinOf}from'../core.js';
 import{on}from'./util.js';
 import{tip}from'./shots.js';
+import{MORE}from'../guns/index.js';
+import{kit}from'../guns/kit.js';
 
 const{sin,cos,PI,abs,min,max,exp,tan}=Math;
 // s size, p place on screen, m muzzle height and length in gun space, fl muzzle flash size,
-// turn = face shown to you, held = a thing in the hand instead of a gun, load = reload move, l r = hand spots when the baked grips do not fit
+// The packs add: load as a function (k,v), pose(v) every frame, draw(v,d) and inspect(v,q,e) in place of the usual ones, see guns/README.md.
+// turn = face shown to you, held = a thing in the hand instead of a gun, one = held like a gun with one hand, load = reload move, l r = hand spots when the baked grips do not fit
 export const LOOKS={
   minigun:{s:.34,p:[.5,-.46,-.72],m:[.12,2.6],fl:1,l:[-.3,.0,1],load:'spin'},
   rpg:{s:.34,p:[.5,-.4,-.8],m:[.25,2.4],fl:2,load:'feed'},
@@ -27,19 +30,20 @@ export const LOOKS={
   blackhole:{s:.3,p:[.42,-.38,-1.05],m:[0,.6],held:1},
   nuke:{s:.34,p:[.46,-.36,-1.1],turn:1.1,m:[.1,1.5],held:1},
 };
+for(const k in MORE)LOOKS[k]={s:.36,p:[.46,-.42,-.8],m:[.1,1.6],fl:1,...MORE[k].look};
 export const ARM=.42;                                     // arm size in the view
-let rig,hold,gun=null,gunKey='',flash,flashT=0,L=null,R=null,worn='';
-const o={x:0,y:0,z:0,rx:0,ry:0,rz:0};                     // animation offsets for the gun this frame
+let rig,hold,hold2,gun=null,gunKey='',flash,flashT=0,L=null,R=null,worn='';
+const o={x:0,y:0,z:0,rx:0,ry:0,rz:0},o2={...o},was={...o};    // animation offsets for the gun this frame, and for the left one of a pair
 const lh=V(),rh=V(),le=V(),re=V(),t1=V(),t2=V(),t3=V(),m4=new THREE.Matrix4(),UPV=V(0,1,0);
 const blend={run:0,slide:0,climb:0,jet:0,slam:0,air:0,reach:0,emote:0,tuck:0};
-const zero={rec:0,recV:0,draw:1,idle:0,inspect:0,swayX:0,swayY:0,yaw:0,pitch:0,land:0,landV:0,landAt:-9,throwT:9,
+const zero={rec:0,recV:0,draw:1,idle:0,inspect:0,swayX:0,swayY:0,yaw:0,pitch:0,land:0,landV:0,landAt:-9,throwT:9,act2:9,rec2:0,recV2:0,
   fling:9,emoteT:9,emoteN:0,act:9,spin:0,boltT:9,zoom:0,gl:1,gr:1};
 const a={...zero};
 const grabAt=V();let grabSide='L';
 
 export function initView(){
   rig=new THREE.Group();rig.name='viewmodel';G.cam.add(rig);
-  hold=new THREE.Group();hold.rotation.order='YXZ';rig.add(hold);
+  hold=new THREE.Group();hold.rotation.order='YXZ';hold2=new THREE.Group();hold2.rotation.order='YXZ';rig.add(hold,hold2);
   flash=new THREE.Group();
   const c1=new THREE.MeshBasicMaterial({color:'#fff3a0'}),c2=new THREE.MeshBasicMaterial({color:'#ff9a1f'});
   const ray=new THREE.ConeGeometry(.13,1,6);
@@ -74,11 +78,12 @@ function putArm(q,hand,elbow,roll,grip){
 
 // ---- the gun in the hands
 function setGun(w,skin){
-  const key=w+skin;if(gunKey===key&&gun)return;
-  if(gun)hold.remove(gun);
-  gunKey=key;const A=G.assets;
-  gun=A.gun(A.has(w)?w:'rpg',skin);gun.skin=skin;
-  gun.gear=gun.children.filter(c=>c!==gun.body&&c!==gun.spin);
+  const A=G.assets,key=w+skin+A.has(w);if(gunKey===key&&gun)return;
+  if(gun){hold.remove(gun);hold2.clear()}
+  gunKey=key;
+  gun=A.gun(w,skin);gun.skin=skin;
+  gun.gear=gun.children.filter(c=>c!==gun.body&&c!==gun.spin&&c!==gun.second&&!gun.moving.includes(c));
+  if(gun.second){hold2.add(front(gun.second));gun.second.position.set(0,0,0);gun.second.rotation.set(0,0,0)}
   const turn=LOOKS[w].turn||0;
   if(turn){gun.rotation.y=turn;gun.position.set(-sin(turn)*.5,0,.5-cos(turn)*.5)}       // spun around its middle
   front(gun);hold.add(gun);hold.add(flash);
@@ -101,9 +106,11 @@ const NOGRIP={r:[0,-.35,-.3],l:[0,-.1,.7]};
 
 // ---- things the rest of the weapon code tells the view
 export const view={
-  draw(){Object.assign(a,{draw:1,idle:0,inspect:0,act:9,throwT:9,boltT:9,rec:0,recV:0})},
-  kick(D,soft=1){
-    const k=LOOKS[D.k];a.recV+=D.kick*soft;a.idle=a.inspect=0;a.act=0;
+  draw(){Object.assign(a,{draw:1,idle:0,inspect:0,act:9,act2:9,throwT:9,boltT:9,rec:0,recV:0,rec2:0,recV2:0})},
+  kick(D,soft=1,side=0){
+    const k=LOOKS[D.k];a.idle=a.inspect=0;
+    if(side){a.recV2+=D.kick*soft;a.act2=0}else{a.recV+=D.kick*soft;a.act=0}
+    (side?hold2:hold).add(flash);
     if(k.held)a.throwT=0;
     if(k.fl){flashT=.045;flash.rotation.z=Math.random()*6;flash.scale.setScalar(k.fl*(.8+Math.random()*.4));flash.position.set(0,k.m[0],k.m[1])}
     if(D.k=='sniper')a.boltT=0;
@@ -126,6 +133,8 @@ const LOAD={
   bolt(k){o.rz+=.4*bump(k);o.y-=.16*bump(k);lh.y-=.5*bump(k,.1,.65)},
   shake(k){const b=bump(k);o.y+=.05*b+sin(k*PI*10)*.085*b;o.rz+=.5*b;o.rx-=.35*b},
   pump(k){const b=bump(k),q=abs(sin(k*PI*4))*b;o.rx-=.25*b;lh.z+=.2*q;o.y+=.03*q},
+  // a pair: up, once around the finger, and back
+  twirl(k){const q=ease(clamp((k-.15)/.6,0,1));o.y-=.1*bump(k);o.z+=.06*bump(k);o.rx-=q*PI*4;o.rz+=.2*bump(k)},
   slap(k){const b=bump(k);o.rz+=.35*b;o.y-=.05*b;lh.x-=.25*abs(sin(k*PI*3))*b;lh.y+=.3*b;o.x+=.02*sin(k*PI*6)*b},
   dunk(k){o.rx+=.95*bump(k,0,.7);o.y-=.3*bump(k,0,.7);o.rx-=.5*bump(k,.6,1);o.y+=sin(k*50)*.02*bump(k,.6,1)},
 };
@@ -148,7 +157,7 @@ export function updateView(dt,s){
   toward('slide',mv=='slide'?1:0,13,raw);toward('climb',mv=='climb'?1:0,16,raw);
   toward('jet',mv=='jet'?1:0,8,raw);toward('slam',mv=='slam'?1:0,20,raw);
   toward('air',mv=='air'?clamp(me.v.y/12,-1,1):0,9,raw);
-  a.emoteT+=raw;a.act+=raw;a.throwT+=raw;a.boltT+=raw;
+  a.emoteT+=raw;a.act+=raw;a.act2+=raw;a.throwT+=raw;a.boltT+=raw;
   toward('emote',a.emoteT<1.7||dance?1:0,11,raw);
   // a hand reaches for whatever the body grabbed, then pulls it down
   if(me.grab){grabAt.copy(me.grab);grabSide=mv=='climb'&&me.grabHand=='R'?'R':'L'}   // on a fling the right hand keeps the gun
@@ -160,18 +169,19 @@ export function updateView(dt,s){
   for(let left=raw;left>0;left-=.008){
     const h=min(.008,left);
     a.recV+=(-a.rec*260-a.recV*22)*h;a.rec+=a.recV*h;
+    a.recV2+=(-a.rec2*260-a.recV2*22)*h;a.rec2+=a.recV2*h;
     a.landV+=(-a.land*190-a.landV*17)*h;a.land+=a.landV*h;
   }
-  a.rec=clamp(a.rec,-1.4,2.2);
+  a.rec=clamp(a.rec,-1.4,2.2);a.rec2=clamp(a.rec2,-1.4,2.2);
   let dy=me.yaw-a.yaw;dy=Math.atan2(sin(dy),cos(dy));const dp=me.pitch-a.pitch;a.yaw=me.yaw;a.pitch=me.pitch;
   const kS=1-exp(-9*raw),per=.016/max(raw,.004);
   a.swayX+=(clamp(dy*per,-.1,.1)-a.swayX)*kS;a.swayY+=(clamp(dp*per,-.08,.08)-a.swayY)*kS;
   a.draw=max(0,a.draw-raw*4.2);a.zoom=s.zoom;
-  const busy=s.firing||s.reload>=0||sp>1||mv!='ground'||dance||a.emoteT<2||a.act<2||abs(dy)>.002||abs(dp)>.002;
+  const busy=s.firing||s.reload>=0||sp>1||mv!='ground'||dance||a.emoteT<2||a.act<2||a.act2<2||abs(dy)>.002||abs(dp)>.002;
   a.idle=busy?0:a.idle+raw;
   if(a.idle>7&&!a.inspect)a.inspect=.001;
   if(a.inspect){a.inspect+=raw/2.6;if(a.inspect>=1||busy)a.inspect=a.idle=0}
-  if(G.player?.view)G.player.view.recoil=max(0,a.rec)*.008;
+  if(G.player?.view)G.player.view.recoil=max(0,a.rec,a.rec2)*.008;
 
   // ---- gun offsets
   o.x=o.y=o.z=o.rx=o.ry=o.rz=0;lh.set(0,0,0);rh.set(0,0,0);
@@ -186,14 +196,21 @@ export function updateView(dt,s){
   o.rz+=sl*.55;o.x-=sl*.08;o.y+=sl*(.06+sin(t*31)*.004);                                     // on its side
   o.y+=j*(.05+sin(t*3.4)*.022);o.x+=j*(sin(t*2.3)*.018+sin(t*67)*.0022);o.rz+=j*sin(t*2)*.05;o.rx-=j*.07;
   o.x+=tk*.13;o.y-=tk*.3;o.rx+=tk*.75;o.rz-=tk*.35;o.z+=tk*.08;
-  const d=ease(a.draw);o.y-=d*.55;o.rx+=d*1.1;o.rz-=d*.3;
-  if(a.inspect){
+  Object.assign(was,o);
+  Object.assign(hv,{act:a.act,k:s.reload,t,dt:raw,fire:s.firing,charge:s.charge||0,zoom:a.zoom,inspect:a.inspect});
+  const d=ease(a.draw);
+  if(W.draw)W.draw(hv,d);else{o.y-=d*.55;o.rx+=d*1.1;o.rz-=d*.3}
+  if(a.inspect&&W.inspect)W.inspect(hv,a.inspect,ease(clamp(min(a.inspect*6,(1-a.inspect)*6),0,1)));
+  else if(a.inspect){
     const q=a.inspect,e=ease(clamp(min(q*6,(1-q)*6),0,1));
     o.x-=.2*e;o.y+=.12*e;o.z-=.1*e;o.ry+=(.95+sin(q*9)*.22)*e;o.rz+=sin(q*12)*.14*e;o.rx-=.1*e;lh.y-=.55*e;
   }
-  o.z+=rec*.16;o.y+=min(0,a.rec)*.35;
   let size=1;
-  if(s.reload>=0&&!W.held)LOAD[W.load||'dip'](s.reload);
+  if(s.reload>=0&&!W.held)typeof W.load=='function'?W.load(s.reload,hv):LOAD[W.load||(gun.second?'twirl':'dip')](s.reload);
+  hv.size=1;W.pose?.(hv);size=hv.size;
+  // the left gun does the same in the mirror, and each has its own kick
+  for(const k in o)o2[k]=was[k]+(o[k]-was[k])*(k=='x'||k=='ry'||k=='rz'?-1:1);
+  o.z+=rec*.16;o.y+=min(0,a.rec)*.35;o2.z+=max(0,a.rec2)*.16;o2.y+=min(0,a.rec2)*.35;
   if(me.w=='sniper'&&a.boltT<.7){const b=bump(a.boltT,.22,.66);o.rz+=.3*b;o.y-=.04*b;rh.set(.1*b,.1*b,.16*b)}
   if(me.w=='toaster'&&a.act<.3)o.rx-=.2*bump(a.act/.3);
   if(me.w=='boombox')size=1+.05*(1-(G.audio?.beat??0))**4+(a.act<.2?.1*(1-a.act/.2):0);
@@ -215,9 +232,16 @@ export function updateView(dt,s){
   const hx=-hold.position.x+o.x,hy=-hold.position.y+o.y;
   hold.rotation.set(-Math.atan2(hy,16)+o.rx-rec*.13,Math.atan2(hx,-16)+o.ry,o.rz);
   hold.scale.setScalar(W.s*size);
+  if(gun.second){
+    hold2.position.set(-P[0]*thin*(1-z*.62)+o2.x,P[1]+o2.y-z*.07,P[2]+o2.z+z*.1);
+    hold2.rotation.set(-Math.atan2(-hold2.position.y+o2.y,16)+o2.rx-max(0,a.rec2)*.13,Math.atan2(-hold2.position.x+o2.x,-16)+o2.ry,o2.rz);
+    hold2.scale.setScalar(W.s*size);hold2.updateMatrix();
+  }
   const hide=glass&&a.zoom>=.75;
   gun.visible=!gone&&!hide;
   if(gun.spin){a.spin+=s.spin*raw*34;gun.spin.rotation.z=a.spin}
+  const move=!gun.toy&&MORE[me.w]?.move;
+  if(move){move(gun.parts,hv);if(gun.second){hv.act=a.act2;move(gun.second.parts,hv)}}
   gun.animate(t);
   if(gun.skin==2||gun.skin==5)for(const g of gun.gear){g.position.z+=.75;g.position.x+=.3;g.scale.multiplyScalar(.6)}
   if(gun.skin==7)for(const g of gun.gear)g.scale.multiplyScalar(.7);
@@ -231,8 +255,12 @@ export function updateView(dt,s){
   t1.set(gr[0],gr[1],gr[2]).applyMatrix4(hold.matrix);rh.add(t1);
   le.set(lh.x-.48*thin,lh.y-.42,lh.z+.5);re.set(rh.x+.2,rh.y-.5,rh.z+.42);
   let rollL=W.rl??2.4,rollR=W.rr??(W.held?2.9:-1.3),gripL=.75,gripR=W.held?(gone?.1:.45):1;
+  if(gun.second){
+    lh.set(gr[0],gr[1],gr[2]).applyMatrix4(hold2.matrix);
+    le.set(lh.x-.2*thin,lh.y-.5,lh.z+.42);rollL=-rollR;gripL=1;
+  }
   // one handed things leave the left arm free: it swings with the run and balances in the air
-  if(W.held){
+  if(W.held||W.one){
     lh.set(-.5*thin+sin(st+PI)*.05*run,-.56-abs(cos(st))*.05*run+j*.1+abs(blend.air)*.16+.2*whip,-.78-sin(st)*.12*run+.15*whip);
     le.set(lh.x-.18,lh.y-.5,lh.z+.5);rollL=.2;gripL=.3+.5*blend.run;
   }
@@ -274,7 +302,12 @@ export function updateView(dt,s){
   putArm(L,lh,le,rollL,gripL);putArm(R,rh,re,rollR,gripR);
 
   rig.updateMatrixWorld(true);
-  tip.p.set(0,W.m[0],away?.15:W.m[1]).applyMatrix4(hold.matrixWorld);
+  tip.p.set(W.m[2]||0,W.m[0],away?.15:W.m[1]).applyMatrix4(hold.matrixWorld);
+  if(gun.second)tip.q.set(W.m[2]||0,W.m[0],W.m[1]).applyMatrix4(hold2.matrixWorld);
 }
+// what the packs get: o = gun offsets, lh rh = hand offsets, act = seconds since this gun fired, k = reload 0..1 or -1, size = scale of the gun.
+// One object for every frame
+const hv={o,lh,rh,a,blend,act:9,k:-1,t:0,dt:0,fire:false,charge:0,zoom:0,inspect:0,first:true,size:1,bump,ease,clamp};
+kit.LOAD=LOAD;
 // shell cases leave the gun here
 export const ejectAt=out=>out.set(.3,.2,.3).applyMatrix4(hold.matrixWorld);

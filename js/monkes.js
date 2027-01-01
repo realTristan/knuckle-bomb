@@ -3,6 +3,7 @@ import { V, PAL, clamp, rr, skinOf } from './core.js';
 import { makeAnim, setGrips, EMOTES } from './anim.js';
 import { toon } from './toon.js';
 import { paint } from './rules.js';
+import { MORE } from './guns/index.js';
 
 // Draws every player. You only see your own monke when it is popping, riding, or self.third is set.
 //
@@ -26,6 +27,7 @@ const M = new Map(), near = [];
 const A = V(), B = V(), C = V(), camP = V(), camF = V();
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), X = new THREE.Matrix4();
 const ICE = new THREE.Color('#8fe6ff'), HOT = new THREE.Color('#ff5a10'), WHITE = new THREE.Color('#ffffff');
+const motion = { act: 9, k: -1, t: 0, dt: 0, fire: false, charge: 0, first: false };   // what moves the parts of a gun
 const state = { v: null, yaw: 0, pitch: 0, move: 'ground', fire: false, gun: null, scale: 1, steer: 0, fx: null, play: null };
 const play = (n, o) => G.audio?.play?.(n, o);
 const now = () => performance.now() / 1000;
@@ -79,19 +81,21 @@ function strip(m) {
   m.body = null;
 }
 function gun(m, p) {
-  if (m.gunW == p.w && m.gunS == skinOf(p.look, p.w) && m.gunKey) return;
+  // a stand in makes way when the real one has arrived
+  if (m.gunW == p.w && m.gunS == skinOf(p.look, p.w) && m.gunKey && !(m.gun?.toy && G.assets.has(p.w))) return;
   m.gunW = p.w; m.gunS = skinOf(p.look, p.w); m.gunKey = 'x';
-  m.anim.hold.clear();
+  m.anim.hold.clear(); m.anim.hold2.clear();
   m.gun = null;
   if (!p.w) return;
-  const o = m.gun = G.assets.gun(G.assets.has(p.w) ? p.w : 'rpg', m.gunS);
+  const o = m.gun = G.assets.gun(p.w, m.gunS);
   o.traverse(q => { if (q.isMesh) q.castShadow = false; });
   m.gunInk = []; m.gear = [];
   for (const c of o.children) {
-    if (c === o.body || c === o.spin) c.traverse(q => { if (q.isMesh && q.material.side === THREE.BackSide) m.gunInk.push(q); });
+    if (c === o.second || c === o.body || c === o.spin || o.moving.includes(c)) c.traverse(q => { if (q.isMesh && q.material.side === THREE.BackSide) m.gunInk.push(q); });
     else m.gear.push(c);
   }
   m.anim.hold.add(o);
+  if (o.second) m.anim.hold2.add(o.second);
   m.anim.pop(3);
 }
 function get(p) {
@@ -99,7 +103,7 @@ function get(p) {
   if (!m) {
     m = {
       id: p.id, g: new THREE.Group(), body: null, slot: -1, name: null, buf: [], off: null, gunKey: '', gun: null, gunInk: [], gear: [],
-      fl: 0, dying: 0, popped: false, by: null, head: false, dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, near: 1, step: 0, lastY: 0, seen: true, lag: 1,
+      fl: 0, dying: 0, popped: false, by: null, head: false, hot: [9, 9], dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, near: 1, step: 0, lastY: 0, seen: true, lag: 1,
       was: { ice: false, bubble: false }, lod: -1, hatG: new THREE.Group(), hatT: 9, hatV: V(), hatW: V(), hatS: 1, vis: V(), fresh: true,
     };
     G.scene.add(m.g);
@@ -481,13 +485,20 @@ function drawOne(m, p, dt, raw) {
       state.fx = null;
       if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
     }
-    m.anim.hold.visible = !ride && m.near > .5;
+    m.anim.hold.visible = m.anim.hold2.visible = !ride && m.near > .5;
     m.anim.update(dt, state);
     const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : -1;
     if (rel >= 0 && !m.rel) m.anim.reload((G.weapons.defs[p.w]?.rel || 1) * (1 - rel));
     m.rel = rel >= 0;
     if (m.gun && m.d < 40) {
       if (m.gun.spin) { m.spin += ((state.fire ? 34 : 0) - m.spin) * Math.min(1, dt * 7); m.gun.spin.rotation.z += m.spin * dt; }
+      const mv = m.gun.moving.length && MORE[p.w]?.move;
+      if (mv) {
+        motion.t = G.time; motion.dt = dt; motion.fire = state.fire; motion.k = rel; motion.first = false; motion.charge = 0;
+        m.hot[0] += dt; m.hot[1] += dt;
+        motion.act = m.hot[0]; mv(m.gun.parts, motion);
+        if (m.gun.second) { motion.act = m.hot[1]; mv(m.gun.second.parts, motion); }
+      }
       if (m.gear[0]?.visible) m.gun.animate?.(G.time);
     }
     if (m.anim.step && dt && sc > 1.5) { play('land', { p: m.vis, vol: .8 }); G.fx?.shake?.(.22 * clamp(1 - m.d / 30, 0, 1)); }
@@ -540,9 +551,12 @@ export function init(g) {
   G.on('shot', d => {
     const m = M.get(d.id);
     if (!m) return;
+    if (typeof d.x == 'string') return;   // popping something in the air
     m.shot = .22;
-    m.anim.recoil();
-    if (d.w == 'jam' || d.w == 'disco' || d.w == 'boomerang') m.anim.toss();
+    const side = G.players.get(d.id)?.side | 0;
+    m.hot[side] = 0;
+    m.anim.recoil(side);
+    if (d.w == 'jam' || d.w == 'disco' || d.w == 'boomerang' || MORE[d.w]?.hold.toss) m.anim.toss();
   });
   G.on('emote', d => M.get(d.id)?.anim.emote(d.k));
 }

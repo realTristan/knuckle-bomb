@@ -48,8 +48,8 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('B sees A move',async()=>{const x=(await see(B)).pl.find(x=>x.id===a.me);return Math.abs(x.x-2)<.2&&Math.abs(x.z)<.2&&(real||x.move==='climb'&&x.grab&&x.grab[2]===-1)});
  await until('A sees B move',async()=>{const x=(await see(A)).pl.find(x=>x.id===b.me);return Math.abs(x.z-6)<.2});ok('both see each other move');
 
- await B.evaluate(()=>{Object.assign(G.self().look,{char:2,fit:3,skin:4,skins:Array.from({length:15},(x,i)=>i%8)});G.local('look',{id:G.me})});
- await until('new clothes',()=>A.evaluate(id=>{const l=G.players.get(id).look;return l.char===2&&l.fit===3&&l.skin===4&&l.skins+''==='0,1,2,3,4,5,6,7,0,1,2,3,4,5,6'},b.me));ok('new clothes reach the others');
+ await B.evaluate(()=>{Object.assign(G.self().look,{char:2,fit:3,skin:4,skins:{minigun:2,pistol:5}});G.local('look',{id:G.me})});
+ await until('new clothes',()=>A.evaluate(id=>{const l=G.players.get(id).look;return l.char===2&&l.fit===3&&l.skin===4&&JSON.stringify(l.skins)==='{"minigun":2,"pistol":5}'},b.me));ok('new clothes reach the others');
 
  // hit, die, score
  const hitHim=p=>p.evaluate(to=>{const me=G.self();G.players.get(to).safe=0;G.send('shot',{id:me.id,w:'sniper',o:[me.p.x,2,me.p.z],d:[0,0,1],s:1});G.rules.hit(to,70,{by:me,w:'sniper',head:false})},b.me);
