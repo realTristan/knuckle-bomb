@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
+import { init as initHero, tossed } from './hero.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s);
@@ -849,8 +850,11 @@ function menuFrame(raw) {
     hero.y = (1 - 2 * low / G.H) * k * hero.z + .06 * hero.k;
     hero.x = (2 * x / G.W - 1) * k * c.aspect * hero.z;
   }
+  hero.yaw = tall ? 0 : -.45;
+  // in somebody's hand, or on his way back
+  if (tossed(hero, raw)) return;
   hero.g.position.set(hero.x, hero.y + bob * hero.k, -hero.z);
-  hero.g.rotation.set(0, (tall ? 0 : -.45) + (calm ? 0 : Math.sin(hero.t * .7) * .15), calm ? 0 : Math.sin(hero.t * 1.1) * .03);
+  hero.g.rotation.set(0, hero.yaw + (calm ? 0 : Math.sin(hero.t * .7) * .15), calm ? 0 : Math.sin(hero.t * 1.1) * .03);
   hero.tick(raw, IDLE);
 }
 function leaveMenuCam() {
@@ -1121,6 +1125,7 @@ export function init(g) {
   addEventListener('storage', otherTab);
   addEventListener('pointerdown', () => { keys = false; }, true);
   sounds();
+  initHero(G, $('.home'));
   applySet('vol');
   G.on('screen', ({ s }) => onScreen(s));
   G.on('started', started);
