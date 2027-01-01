@@ -19,7 +19,9 @@ jobs:
       - name: Keep only what the game needs
         run: |
           mkdir site
-          cp -r index.html style.css road.css js lib LICENSES.md site/
+          cp -r index.html *.css art js lib LICENSES.md site/
+          # every file the page names has to be there
+          grep -oE '(href|src)="[^":]+"' index.html | cut -d'"' -f2 | while read -r f; do test -f "site/$f" || { echo "missing $f"; exit 1; }; done
           test -z "$(find site -type l -o -name '.*' -o -name 'CONTRACT*' -o -name '*.jsonc')"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
