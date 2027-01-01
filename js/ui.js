@@ -160,7 +160,7 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 
 const HTML = `
 <section class="screen home" data-s="home" hidden>
-  <header><h1 class="logo">Knuckle<br>Bomb</h1>
+  <header><h1 class="logo">Knuckle <br>Bomb</h1>
     <div class="who"><button class="btn ink myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
       <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>

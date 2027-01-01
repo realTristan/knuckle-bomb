@@ -144,6 +144,8 @@ const duels = async () => {
   G.on('duelend', d => ends.push(d)); G.on('duelround', d => rounds.push(d));
   const without = ['fx', 'audio', 'monkes'], go = s => step(s, null, without);
   const until = (f, most) => { for (let t = 0; t < most && !f(); t += .1) go(.1); return !!f(); };
+  // the map has to load first, on a busy computer that takes a while
+  const again = async () => { for (let i = 0; i < 100 && G.phase == 'results'; i++) await new Promise(r => setTimeout(r, 100)); };
   let D, me, he;
   const begin = () => {
     T.key(); ends.length = rounds.length = 0;
@@ -175,7 +177,7 @@ const duels = async () => {
   go(1);
   ok('it counts once', save.wins == before.wins + 1 && save.splats == before.splats + 5 && save.matches == before.matches + 1,
     save.wins - before.wins + ' win, ' + (save.splats - before.splats) + ' splats');
-  G.rules.rematch(); await new Promise(r => setTimeout(r, 900)); D = G.rules.duel;
+  G.rules.rematch(); await again(); D = G.rules.duel;
   ok('a rematch starts from nothing', G.phase == 'play' && D.n == 0 && !Object.values(D.wins).some(x => x));
 
   // time out, draws, the coin
@@ -263,7 +265,7 @@ const duels = async () => {
   G.local('gone', { id: he.id }); G.players.delete(he.id); G.online = true; D.net = true;
   until(() => G.phase == 'results', 6);
   ok('when the other one leaves you win', G.phase == 'results' && D.why == 'left' && save.wins == wins + 1 && G.rules.results.ranks.length == 2);
-  G.rules.rematch(); await new Promise(r => setTimeout(r, 900)); go(3);
+  G.rules.rematch(); await again(); go(3);
   ok('then it waits for somebody new', G.phase == 'play' && G.rules.duel.phase == 'wait');
   G.online = false;
 
