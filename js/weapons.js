@@ -222,7 +222,7 @@ function fire(p,d){
 }
 // let go of a charged weapon: x = how full it is, .15 to 1
 function loose(p,k){
-  const D=DEFS[p.w];if(!D.charge){k.pull=0;return}
+  const D=DEFS[p.w];if(!D?.charge){k.pull=0;return}
   const x=clamp((G.time-k.pull)/D.charge.full,.15,1);k.pull=0;
   return may(p)&&shoot(p,aimOf(p,V()),+x.toFixed(2));
 }
@@ -249,7 +249,7 @@ function shoot(p,d,x){
   const say={id:p.id,w,o:arr(o),d:dir3(d),s:seed};if(x!=null)say.x=x;
   if(D.batch){k.batch++;k.rest=say;if(G.time-k.sent>=.11)tell(k)}else G.send('shot',say);
   if(D.power){p.power=null;k.back=.55}
-  else if(D.clip&&p.ammo[w]<=0&&!endless()){
+  else if(D.clip&&p.ammo[w]<=0&&!endless()&&!G.horror?.on){
     k.rel[w]=D.rel+D.cd*.6;
     if(self)after(p,Math.min(.25,D.cd*.6),p=>{if(p.w===w&&k.rel[w]>0)sound('reload',p.p,{own:true,vol:.8,w})});
   }
@@ -274,7 +274,7 @@ function tell(k){
   G.send('shot',q);k.batch=k.mark=0;k.sent=G.time;
 }
 function reload(p){
-  const D=DEFS[p?.w];if(!D?.clip)return;
+  const D=DEFS[p?.w];if(!D?.clip||G.horror?.on)return;        // a gun found in Horror has only what is in it
   const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??D.clip)>=D.clip)return;
   k.rel[p.w]=D.rel;k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
 }
@@ -388,7 +388,8 @@ export function update(_,dt){
     if(k.rest&&G.time-k.sent>=.11&&p.alive)tell(k);
     if(k.left>0&&k.cool<=0)may(p)&&k.last===p.w?shoot(p,aimOf(p,V())):k.left=0;
     // let go, or held for too long
-    if(k.pull&&(!DEFS[p.w].charge||k.want<=G.time||G.time-k.pull>DEFS[p.w].charge.full+(DEFS[p.w].charge.keep??.8)))loose(p,k);
+    const c=DEFS[p.w]?.charge;
+    if(k.pull&&(!c||k.want<=G.time||G.time-k.pull>c.full+(c.keep??.8)))loose(p,k);
     if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
   }
   for(let i=later.length;i--;)if((later[i].t-=dt)<=0){
@@ -413,6 +414,6 @@ export function update(_,dt){
   G.fx?.scope?.(me?.w=='sniper'?clamp((zoom-.55)/.35,0,1):0);
   if(G.fx&&me?.w=='minigun'&&k)G.fx.spread=Math.max(G.fx.spread||0,k.spin*5*tight(me));
   stepChill(dt);
-  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull&&DEFS[me.w].charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
+  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull&&DEFS[me.w]?.charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
   stepShots(dt);
 }

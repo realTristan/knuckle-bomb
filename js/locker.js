@@ -6,7 +6,9 @@ import { starGeometry, Pieces, shower } from './fx.js';
 import { AMMO, meshesOf } from './skins/ammo.js';
 import { flier } from './weapons/shots.js';
 import { MORE } from './guns/index.js';
-import { owns, find } from './road.js';
+import { owns, owned, find, streaks } from './road.js';
+import { RANKS, tierOf } from './ranks.js';
+import { badge } from './career.js';
 import { POWERS } from './powers.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -757,24 +759,26 @@ function openTab(k) {
   shots.clear();
   cards = list.map(([i, name, key, id, head]) => {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
-    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), price = no && (find(id)?.price || 0).toLocaleString('en-US');
+    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && (find(id)?.price || 0).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
     b.append(shots.pic(key), el('span', 'cname', name));
     const s = el('span', 'cstat');
+    if (tier) b.insertAdjacentHTML('beforeend', badge(tier));
     if (no) {
       b.classList.add('locked');
-      b.setAttribute('aria-label', `${name}, locked, ${price} bananas`);
-      s.innerHTML = LOCK + BANANA;
-      s.append(price);
+      b.setAttribute('aria-label', tier ? `${name}, locked, reach ${RANKS[tier].name}` : `${name}, locked, ${price} bananas`);
+      s.innerHTML = tier ? LOCK : LOCK + BANANA;
+      s.append(tier ? 'Reach ' + RANKS[tier].name : price);
     }
     b.append(s);
     b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
     // a locked one shows where it waits on the reward road
-    b.onclick = () => no ? G.rewards.open(id) : choose(b);
+    b.onclick = () => !no ? choose(b) : tier ? G.setScreen('rank') : G.rewards.open(id);
     all.push(b);
     return b;
   });
   picks = [];
+  if (k == 'gun') all.unshift(streakRow());
   if (k == 'skin') { all.unshift(gunPicker()); all.splice(long ? 1 : all.length, 0, every); }
   els.cards.replaceChildren(...all);
   dress();
@@ -806,6 +810,31 @@ function gunPicker() {
   b.dataset.snd = 'equip';
   b.onclick = () => { d.skin = look.skin; d.skins = {}; G.save.write(); wear(); refresh(); };
   every.append(b);
+  return box;
+}
+// which streak items a match may hand you. At least one stays on
+function streakRow() {
+  const d = G.save.data, box = el('div', 'picks streaks');
+  box.append(el('h3', 'sect', 'Streak items'), ...owned('streak').map(k => {
+    const b = el('button', 'slot'), s = el('span', 'cstat');
+    const show = () => {
+      const on = !d.streaksOff.includes(k);
+      b.setAttribute('aria-pressed', on);
+      s.innerHTML = on ? TICK : '';
+      s.append(on ? 'On' : 'Off');
+    };
+    b.dataset.snd = 'none'; b.dataset.streak = k;
+    b.append(shots.pic(`gun:${k}:0`, 116), el('span', 'cname', WEAPONS[k].n), s);
+    b.onclick = () => {
+      const off = d.streaksOff.includes(k), last = !off && streaks().length < 2;
+      G.audio?.ui?.(last ? 'error' : 'equip');
+      if (last) return;
+      d.streaksOff = off ? d.streaksOff.filter(x => x != k) : [...d.streaksOff, k];
+      G.save.write(); show();
+    };
+    show();
+    return b;
+  }));
   return box;
 }
 function choose(c) {

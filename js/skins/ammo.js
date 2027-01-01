@@ -101,6 +101,20 @@ const LIST = {
     hit: [['c_glint', 3, .15, 3, 'pop'], ['c_gem', 2, .08, 7, 'fall'], ['spark', 5, .9, 14, 'out']], shed: ['c_glint', .8, .06, 1.4, 'pop'] },
   Chrome: { pal: ['#ffffff', '#a9c3e8', '#33415f'], m: ['c_drop', 'c_spike'], f: 'y', r: .17, spin: 2, path: 'wild', line: ['wave', { n: 1, amp: .04, w: 1.2 }], flash: 'c_spike',
     hit: [['c_drop', 6, .07, 7, 'fall'], ['c_spike', 1, .24, 0, 'pop']], shed: ['c_drop', 1.3, .045, 1.4, 'fall'] },
+  Scrapyard: { pal: ['#ffe2b0', '#d98f3a', '#2f8a6e'], m: 'h_scrap', f: 'w', r: .2, spin: 14, line: ['dash', { w: .8 }], flash: 'h_spark',
+    hit: [['h_scrap', 3, .08, 7, 'fall'], ['spark', 5, .8, 11, 'out']], shed: ['h_spark', .8, .05, 1.4, 'fall'] },
+  Quicksilver: { pal: ['#ffffff', '#c3d0e4', '#4a5874'], m: 'h_drop', r: .22, path: 'wave', line: ['wave', { n: 1, amp: .08, w: 1 }], flash: 'h_blob',
+    hit: [['h_drop', 6, .09, 6, 'fall'], ['h_ring', 1, .4, 0, 'pop'], ['splat', .5, 1]], shed: ['h_blob', 1.4, .05, 1.4, 'fall'] },
+  'Royal flush': { pal: ['#fff0a8', '#ffc21f', '#a30f30'], mix: ['#ffc21f', '#b0102f', '#fffaf0'], m: 'h_coin', f: 'w', r: .22, spin: 22, line: ['ribbon', { n: 2, gap: .14, w: .6 }], flash: 'h_glint',
+    hit: [['h_coin', 5, .11, 8, 'fall'], ['h_cards', .6, .16, 4, 'sway'], ['h_crown', .4, .13, 5, 'fall']], shed: ['h_coin', 1, .07, 1.4, 'fall'] },
+  Frostforge: { pal: ['#f4fbff', '#5fd0ff', '#1a4fb8'], m: 'h_ice', f: 'y', r: .24, spin: 9, line: ['helix', { n: 2, amp: .13, w: .5 }], flash: 'h_puff',
+    hit: [['h_ice', 4, .12, 7, 'fall'], ['h_puff', 3, .18, 3, 'float'], ['ring', 1, 1.2]], shed: ['h_puff', 2, .08, 1.4, 'float'] },
+  Prism: { pal: ['#ffffff', '#8fd8ff', '#7a4bff'], mix: ['#ff4a6a', '#ff9f1f', '#ffe63a', '#3fdc6a', '#3fa4ff', '#a35cff'], m: 'h_jewel', r: .24, spin: 11, path: 'spiral', line: ['ribbon', { n: 6, gap: .045, w: .45, full: 1 }], flash: 'h_glint',
+    hit: [['h_jewel', 5, .09, 8, 'fall'], ['h_rays', 1, .5, 0, 'pop'], ['ring', 1, 1.3], ['spark', 6, 1, 15, 'out']], shed: ['h_jewel', 1.6, .045, 1.4, 'float'] },
+  Stormcaller: { pal: ['#f4f6ff', '#7fc8ff', '#3b2f90'], mix: ['#fff04a', '#7fd8ff', '#6a4cff'], m: 'h_orb', r: .26, spin: 18, line: ['bolt', { amp: .34, w: 1.1 }], flash: 'h_bolt',
+    hit: [['h_bolt', 2, .5, 0, 'drop'], ['h_storm', 2, .22, 2, 'float'], ['spark', 9, 1.2, 16, 'out'], ['ring', 1, 1.3]], shed: ['h_bolt', 2.4, .09, 1.4, 'jump'] },
+  Kong: { fire: 1, pal: ['#ffe27a', '#ff4a0a', '#241a30'], m: 'h_fist', r: .36, spin: 5, line: ['helix', { n: 3, amp: .17, w: .8 }], flash: 'h_ape',
+    hit: [['h_ape', 1, .55, 0, 'pop'], ['h_fist', 3, .16, 8, 'fall'], ['hot', 4, .4, 3, 'float'], ['ring', 1, 1.7], ['splat', 1, 1.6]], shed: ['h_ember', 5, .09, 1.4, 'float'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);

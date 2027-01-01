@@ -228,8 +228,8 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
    {fake:false,fell:true,early:false,gift:true,backSplat:false,backTime:false,clock:false,two:false,stolen:false,honest:true});ok('made up round wins are refused, also after a broken connection');
   const duel=p=>p.evaluate(()=>{const d=G.rules.duel;return d&&{n:d.n,phase:d.phase,wins:d.wins,load:d.load,win:d.win,why:d.why,left:d.left}});
   const fight=(n,...l)=>until('round '+n,async()=>(await Promise.all(l.map(duel))).every(d=>d?.n===n&&d.phase==='fight'),12000);
-  const shoot=(p,to)=>p.evaluate(async to=>{const me=G.self(),w=G.rules.duel.load[1];G.players.get(to).safe=0;
-   for(let i=0;i<9&&G.players.get(to)?.alive;i++){G.send('shot',{id:me.id,w,o:[me.p.x,me.p.y+1,me.p.z],d:[0,0,1],s:1});G.rules.hit(to,80,{by:me,w,head:false});await new Promise(r=>setTimeout(r,480))}},to);
+  const shoot=(p,to)=>p.evaluate(async to=>{const me=G.self(),w=G.rules.duel.load[1],[rate,most]=(await import('/js/net/guard.js')).fair(w);G.players.get(to).safe=0;
+   for(let i=0;i<60&&G.players.get(to)?.alive;i++){G.send('shot',{id:me.id,w,o:[me.p.x,me.p.y+1,me.p.z],d:[0,0,1],s:1});G.rules.hit(to,Math.min(80,most*.9),{by:me,w,head:false});await new Promise(r=>setTimeout(r,Math.max(60,1150/rate)))}},to);
   assert.equal(await A.evaluate(()=>G.net.host(false,'duel')),true);
   const code=(await see(A)).code,B=await tab('B'),C=await tab('C');
   assert.equal(await B.evaluate(c=>G.net.join(c),code),true);await together(A,B);
@@ -247,7 +247,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
    const arena=p=>p.evaluate(()=>G.world.state()),both=async n=>until(n,async()=>{const x=await arena(A);return x===await arena(B)&&x},8000);
    await fight(3,A,B);const whole=await both('same arena');
    await A.evaluate(()=>{const g=G.world;window.late=[];const f=G.net.broadcast;G.net.broadcast=(t,d)=>{if(t==='brk')late.push(JSON.parse(JSON.stringify(d)));f(t,d)};
-    for(const[x,y,z]of[[0,1,0],[3,1,4],[-3,1,-4],[5,1,0]])for(let a=0;a<8;a++){const h=g.ray(G.V(x,y+a*.2,z),G.V(Math.cos(a),0,Math.sin(a)),30);if(h?.b>=0)g.chip(h,999)}});
+    for(const[x,y,z]of[[0,1,0],[3,1,4],[-3,1,-4],[5,1,0],...g.spawns.map(s=>[s.x,s.y+1,s.z])])for(let a=0;a<8;a++){const h=g.ray(G.V(x,y+a*.2,z),G.V(Math.cos(a),0,Math.sin(a)),30);if(h?.b>=0)g.chip(h,999)}});
    await wait(600);const broken=await both('same holes');assert.notEqual(broken,whole);const late=await A.evaluate(()=>late);assert(late.length>0,'something broke');
    await shoot(A,b.me);await fight(4,A,B);assert.equal(await both('whole again'),await arena(A));
    const before=await arena(B);await A.evaluate(()=>{for(const d of late.splice(0))G.net.broadcast('brk',d)});await wait(600);assert.equal(await arena(B),before);

@@ -1,4 +1,4 @@
-// What Horror looks like: night and fog over any map, lamps that flicker, torches, the monster's fur and eyes, ghosts, and the
+// What Horror looks like: night and fog over any map, lamps that flicker, torches, the monster's head and spikes, ghosts, and the
 // things on the floor. Only looks, nothing here is known to the rules. The lights are the ones the map has anyway: a new one
 // would make the graphics card build every material again. What a map may bring for it is in js/maps/README.md.
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import { V, clamp, rng, rr } from '../core.js';
 import { toon, inkMat, TORCH } from '../toon.js';
 import { U } from '../world/build.js';
 import { paint } from '../rules.js';
+import { makeHead } from './beast.js';
 
 // maps that say nothing about the night get this one
 const NIGHT = { top: '#070b1e', low: '#1a2440', fog: [1.5, 22], sun: ['#9db8ff', .4], hemi: ['#7088d8', '#241d3c', .3], moon: [40, 62, 35] };
@@ -82,34 +83,22 @@ function makeGlows() {
 }
 
 // ---------- the monster ----------
-// The monke it was, gone dark, with a mane, crooked horns, back spikes, and a face that is only light
+// The monke it was, gone dark, with the sculpted head over its own and spikes down its back
+// The head of the monke is drawn smaller under it, so that no ear or hair looks out
+const HEADK = .8;
 function makeBeast() {
-  const c = ['#1d1236', '#2a1a4c', '#3c2568'], r = rng(4), head = [], back = [], face = [];
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * Math.PI * 2 + r() * .2, s = Math.sin(a), q = Math.cos(a), l = .5 + r() * .34;
-    head.push([tuft(s * .52, 2.24 + q * .5, -.02 - r() * .18, s * l, q * l * .75 - .12, -.42 - r() * .3, .17), c[i % 3]]);
-  }
-  for (let i = 0; i < 9; i++) head.push([tuft((i - 4) * .1, 1.72, .52 + .1 * Math.cos(i - 4), (i - 4) * .05, -.34 - r() * .2, .1, .085), c[i % 3]]);
-  for (const s of [-1, 1]) {
-    head.push([tuft(s * .34, 2.68, .05, s * .34, .42, -.02, .15), '#d8c9a4'], [tuft(s * .66, 3.06, .03, -s * .1, .5, .1, .1), '#fff0cf'], [tuft(s * .82, 2.3, 0, s * .72, .3, -.22, .2), c[1]]);
-    // a slanted eye with a slit in it
-    face.push([at(new THREE.SphereGeometry(.2, 14, 10).scale(1, .62, .4), s * .25, 2.24, .86, 0, s * .22, s * .42), '#ffd21f'], [at(new THREE.SphereGeometry(.07, 8, 8).scale(.6, 1.5, .6), s * .235, 2.235, .935), '#c4102f']);
-  }
-  // a grin from ear to ear: one row of teeth up, one down
-  for (let i = 0; i < 9; i++) {
-    const x = (i - 4) * .105, y = 1.83 + x * x * .62, z = .93 - x * x * .9;
-    for (const s of [-1, 1]) face.push([at(new THREE.ConeGeometry(.058, i % 2 ? .13 : .19, 4), x + (s > 0 ? .05 : 0), y + s * .05, z, 0, 0, s > 0 ? Math.PI : 0), '#fff3c4']);
-  }
+  const c = ['#1d1236', '#2a1a4c', '#3c2568'], back = [];
   for (let i = 0; i < 7; i++) for (const s of [-1, 0, 1]) back.push([tuft(s * .3, 1.75 - i * .15, -.34 - (s ? 0 : .08), s * .3, .2 - i * .05, -.62 + i * .03 - (s ? 0 : .22), .14), c[(i + s + 3) % 3]]);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) back.push([tuft(s * (.42 + i * .03), 1.62, .16 - i * .12, s * .5, .1 - i * .03, -.1, .13), c[i % 3]]);
-  const mat = toon(), ink = inkMat(.03), fur = l => { const g = paint(l), o = new THREE.Mesh(g.geo, mat); o.add(new THREE.Mesh(g.ink, ink)); return o; };
-  const b = { head: fur(head), back: fur(back), face: new THREE.Mesh(paint(face).geo, basic()), body: null };
-  for (const k of ['head', 'back', 'face']) b[k].traverse(o => { o.frustumCulled = false; });
-  return b;
+  const spikes = paint(back), o = new THREE.Mesh(spikes.geo, toon());
+  o.add(new THREE.Mesh(spikes.ink, inkMat(.03)));
+  o.traverse(q => { q.frustumCulled = false; });
+  return { head: makeHead(.03), back: o, body: null, shut: 0, jaw: 0 };
 }
 function undress() {
   if (!beast.body) return;
-  for (const k of ['head', 'back', 'face']) beast[k].removeFromParent();
+  beast.head.removeFromParent(); beast.back.removeFromParent();
+  beast.body.bones.head.scale.setScalar(1);
   if (beast.body.hat) beast.body.hat.visible = true;
   beast.body = null;
 }
@@ -120,22 +109,27 @@ function monster(dt) {
   if (beast.body !== m.body) {
     undress();
     beast.body = m.body;
-    for (const [k, b] of [['head', 'head'], ['face', 'head'], ['back', 'chest']]) { const r = m.body.rest[b]; beast[k].position.set(-r.x, -r.y, -r.z); m.body.bones[b].add(beast[k]); }
+    const h = m.body.rest.head, c = m.body.rest.chest;
+    m.body.bones.head.scale.setScalar(HEADK);
+    beast.head.scale.setScalar(1 / HEADK); beast.head.position.copy(h).divideScalar(-HEADK);
+    beast.back.position.copy(c).negate();
+    m.body.bones.head.add(beast.head); m.body.bones.chest.add(beast.back);
   }
   // no funny hats on a monster
   if (m.body.hat) m.body.hat.visible = false;
   if (!m.g.visible) return;
   if (!(m.fl > .05)) { m.u.uC.value.copy(FUR); m.u.uF.value = .93; }
-  const w = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time;
+  const w = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time, head = beast.head;
   beast.back.rotation.set(Math.sin(t * 9) * .03 * Math.min(1, w / 8), 0, Math.sin(t * 1.7) * .03);
-  beast.head.rotation.z = Math.sin(t * 2.3) * .025;
+  // it breathes, gapes with the saw or a lunge, and its teeth chatter while it is dazed
+  const jaw = shut ? .22 + Math.sin(t * 38) * .18 : p.firing || D.dash > G.time ? .8 : .1 + Math.sin(t * 2.3) * .06;
+  beast.jaw += (jaw - beast.jaw) * Math.min(1, dt * (shut ? 60 : 14));
+  head.open(beast.jaw);
   // it blinks now and then, and does not look at all after a flash
-  const k = shut ? .08 : t % 4.3 < .12 ? .1 : 1;
-  beast.face.scale.y += (k - beast.face.scale.y) * Math.min(1, dt * 30);
-  beast.face.position.y = -m.body.rest.head.y + 2.24 * (1 - beast.face.scale.y);
-  const h = m.body.bones.head, r = m.body.rest.head;
-  h.updateWorldMatrix(true, false);
-  for (const s of [-1, 1]) glows.put(A.set(s * .26, 2.24 - r.y, .95 - r.z).applyMatrix4(h.matrixWorld), K.set('#ff5a1e'), shut ? .6 : 1.9 + Math.sin(t * 7) * .15, shut ? .2 : .75);
+  beast.shut += ((shut || t % 4.3 < .12 ? 1 : 0) - beast.shut) * Math.min(1, dt * 30);
+  head.blink(beast.shut);
+  head.updateWorldMatrix(true, false);
+  for (const s of [-1, 1]) glows.put(A.set(s * .285, 2.295, .95).applyMatrix4(head.matrixWorld), K.set('#ff8a1e'), shut ? .5 : 1.5 + Math.sin(t * 7) * .12, shut ? .2 : .7);
 }
 
 // ---------- ghosts, torches, things ----------
@@ -158,6 +152,19 @@ function torchShape() {
     [z(new THREE.CylinderGeometry(.16, .16, .07, 14), -.43), '#ee2f78'], [z(new THREE.CylinderGeometry(.13, .13, .02, 14), -.47), '#fff6d0'],
     [z(new THREE.CylinderGeometry(.09, .09, .05, 12), .25), '#1c1230'], [new THREE.BoxGeometry(.05, .03, .1).translate(0, .09, -.08), '#ee2f78'],
   ]);
+}
+// a gun that lies about: the real thing, turning slowly. Made the first time one turns up in its place
+const lying = new Map();
+function gunMesh(i, w) {
+  if (!G.assets.has(w)) return null;
+  let o = lying.get(i + w);
+  if (!o) {
+    const g = G.assets.gun(w), s = G.assets.geo[w].boundingSphere;
+    g.position.copy(s.center).negate();
+    o = new THREE.Group(); o.add(g); o.scale.setScalar(.8 / s.radius);
+    root.add(o); lying.set(i + w, o);
+  }
+  return o;
 }
 // my own torch, in a hand, drawn in front of everything like the guns are
 function holdTorch(p) {
@@ -260,7 +267,8 @@ function drawPlayers(raw) {
       const k = clamp(1.3 - p.p.distanceTo(G.cam.position) / 42, 0, 1) * (Math.sin(t * 43 + p.p.x) > -.96 ? 1 : .2);
       Q.setFromEuler(E.set(p.pitch, p.yaw, 0));
       A.set(.55, 0, -.5).applyAxisAngle(UP, p.yaw).add(p.p).setY(p.p.y + 1.5);
-      torches.put(A, Q, 1.15);
+      // with a gun the hands are full, the light stays
+      if (!D.gun[p.id]) torches.put(A, Q, 1.15);
       // a small warm light round everybody who runs
       pools.put(V(p.p.x, G.world.float(p.p.x, p.p.z, p.p.y + .6) + .08, p.p.z), ONE, V(4, 1, 4), K.set('#ffb45c').multiplyScalar(.3 * k));
       const tip = V(0, 0, -.52).applyQuaternion(Q).add(A);
@@ -291,7 +299,7 @@ function drawPlayers(raw) {
   // my own torch
   const on_ = mine == 'runner' && me?.alive && !G.screen && G.phase == 'play';
   if (on_) holdTorch(me);
-  if (hand) hand.visible = on_;
+  if (hand) hand.visible = on_ && !D.gun[G.me];
   const scared = D.close < 9 ? (Math.sin(t * 37) + Math.sin(t * 13.7) > 1.15 ? .25 : 1) : 1, f = flashes.find(q => q.mine);
   const want = on_ || mine == 'runner' && me?.alive ? (D.hid[G.me] ? .2 : scared) : .22;
   TORCH.value += (want - TORCH.value) * Math.min(1, raw * 22);
@@ -299,9 +307,16 @@ function drawPlayers(raw) {
 }
 function drawThings() {
   const D = S(), see = D.phase != 'wait' && G.horror.role(G.me) != 'monster';
-  if (see) for (const q of D.items) {
+  for (const o of lying.values()) o.visible = false;
+  if (see) for (const [i, q] of D.items.entries()) {
     if (G.time < q.back) continue;
     const y = G.world.float(q.p.x, q.p.z, q.p.y + .6) + .35 + Math.sin(t * 2.2 + q.p.x) * .1;
+    if (q.k == 'gun') {
+      const o = gunMesh(i, q.w);
+      if (o) { o.visible = true; o.position.set(q.p.x, y + .45, q.p.z); o.rotation.y = t * .9 + q.p.z; }
+      glows.put(A.set(q.p.x, y + .45, q.p.z), K.set('#ff7ab8'), 2.6, .36 + Math.sin(t * 3 + q.p.x) * .08);
+      continue;
+    }
     (q.k == 'bat' ? bats : peels).put(A.set(q.p.x, y, q.p.z), Q.setFromAxisAngle(UP, t * 1.5 + q.p.z), q.k == 'bat' ? 1 : .85);
     glows.put(A.setY(y + .35), K.set(q.k == 'bat' ? '#4be1ff' : '#ffcb1f'), 2, .34 + Math.sin(t * 3 + q.p.x) * .08);
   }

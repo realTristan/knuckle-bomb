@@ -41,6 +41,15 @@ const doubles = l => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
     ok('broken save ' + JSON.stringify(s), Number.isInteger(c.bananas) && c.bananas >= 0 && c.bananas <= 1e7 && c.own.every(k => typeof k == 'string' && !k.includes('<')) && R.START.every(k => c.own.includes(k)), c);
   }
 
+  // ---------- rank skins ----------
+  const K = await import(ROOT + 'js/ranks.js');
+  ok('seven rank skins, one for each rank from Bronze up', Object.keys(K.SKINS).join() == '1,2,3,4,5,6,7', K.SKINS);
+  ok('none of them is on the road', !l.some(x => x.kind == 'skin' && K.tierOf(x.key)));
+  d = fresh({ bananas: last.price, own: ['skin:' + K.SKINS[3]] }); R.settle();
+  ok('bananas never give a rank skin', Object.values(K.SKINS).every(i => !R.owns('skin', i)));
+  d.rank = { best: 3 }; ok('a rank reached gives its skin and those below', [1, 2, 3].every(t => R.owns('skin', K.SKINS[t])) && !R.owns('skin', K.SKINS[4]));
+  d.all = true; ok('the secret code does not give the others', !R.owns('skin', K.SKINS[7]));
+
   // ---------- how long it takes ----------
   // bananas of one match: collected + finish 10 + place 40, 25, 15. About five minutes each, so twelve an hour
   const WHO = { beginner: 40, average: 90, good: 145 }, road = R.prices(112), at = (have, list) => list.filter(p => p <= have).length;

@@ -132,6 +132,110 @@ const arc = streak('#ffffff', 2.7), ROOT = .5;
 let drawn = false, power = 1, hum = 0;
 const glowing = () => k.shared('glow', () => ({ rod: new k.THREE.MeshBasicMaterial(), halo: new k.THREE.MeshBasicMaterial({ transparent: true, opacity: .25, depthWrite: false, blending: k.THREE.AdditiveBlending }) }));
 
+// ---------- tongue: a wind up frog with a very long reach
+const REACH = 14, OUT = .12, BACK = .18, SEG = 24, SIDES = 8, PINK = '#ff5c93';
+const TA = k.V(), TB = k.V(), TT = k.V(), TS = k.V(), TU = k.V(), TP = k.V(), UPW = k.V(0, 1, 0), PTS = new Float32Array((SEG + 1) * 3);
+// two strips along the top, [from, to] round the tube: the groove and the wet shine
+const STRIPS = [['#d82a6c', 1.4, 1.74], ['#ffd3e4', 2.08, 2.38]];
+// rings of n points each, joined up
+function sleeve(n, closed) {
+  const I = [], T = k.THREE;
+  for (let i = 0; i < SEG; i++) for (let j = 0; j < (closed ? n : n - 1); j++) {
+    const a = i * n + j, b = i * n + (j + 1) % n;
+    I.push(a, b, a + n, b, b + n, a + n);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array((SEG + 1) * n * 3), 3)); g.setIndex(I); return g;
+}
+function build(g) {
+  const T = k.THREE, mesh = (geo, mat, at = g) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; at.add(m); return m; };
+  g.tube = mesh(sleeve(SIDES, true), k.basic(PINK)).geometry;
+  g.ink = mesh(sleeve(SIDES, true), k.EDGE).geometry;
+  g.strips = STRIPS.map(q => mesh(sleeve(2), k.basic(q[0])).geometry);
+  const ball = k.shared('lickball', () => new T.SphereGeometry(1, 16, 12));
+  g.tip = new T.Group(); g.add(g.tip);
+  mesh(ball, k.basic(PINK), g.tip).scale.set(.23, .17, .24);
+  mesh(ball, k.EDGE, g.tip).scale.set(.265, .205, .275);
+  const shine = mesh(ball, k.basic('#ffd3e4'), g.tip); shine.scale.set(.05, .025, .08); shine.position.set(-.09, .16, .02);
+}
+// from the mouth to the tip. It ripples on the way out, sags when it holds on and curls up on the way home
+function shape(s) {
+  const o = k.owner(s), g = s.g; if (!o) return;
+  g.position.set(0, 0, 0); k.muzzle(o, TA);
+  if (s.state === 3) TB.copy(s.from).lerp(TA, ease((s.t - s.at) / BACK));
+  else TB.copy(s.p).addScaledVector(s.off, max(0, 1 - s.t / OUT));
+  TT.copy(TB).sub(TA); const len = TT.length();
+  if (!(g.visible = len > .15)) return;
+  TT.divideScalar(len); TS.crossVectors(TT, UPW); if (TS.lengthSq() < 1e-4) TS.set(1, 0, 0); TS.normalize(); TU.crossVectors(TS, TT);
+  const back = s.state === 3 ? min(1, (s.t - s.at) / BACK) : 0, held = s.state === 1 || s.state === 2;
+  const wave = (held ? .34 * exp(-s.stuck * 9) : s.state ? 0 : .2) * min(1, len / 5), sag = held ? -.25 * min(1, s.stuck * 6) : .22 * (s.state ? 0 : 1);
+  const curl = back ? sin(min(1, back * 1.2) * PI) * min(1, len * .2) : 0;
+  for (let i = 0; i <= SEG; i++) {
+    const u = i / SEG, mid = sin(u * PI), roll = u * u * u * 6.5;
+    TP.copy(TA).lerp(TB, u).addScaledVector(TU, sag * mid + curl * (1 - cos(roll)) * .55).addScaledVector(TS, wave * mid * sin(u * 11 - s.t * 48));
+    TP.addScaledVector(TT, -curl * sin(roll) * .45).toArray(PTS, i * 3);
+  }
+  const P = g.tube.attributes.position, K = g.ink.attributes.position, Q = g.strips.map(q => q.attributes.position);
+  for (let i = 0; i <= SEG; i++) {
+    const u = i / SEG, a = max(0, i - 1) * 3, b = min(SEG, i + 1) * 3, at = i * 3;
+    TT.set(PTS[b] - PTS[a], PTS[b + 1] - PTS[a + 1], PTS[b + 2] - PTS[a + 2]).normalize();
+    TS.crossVectors(TT, UPW); if (TS.lengthSq() < 1e-4) TS.set(1, 0, 0); TS.normalize(); TU.crossVectors(TS, TT);
+    // thick at the root, thin in the middle, fat again before the end
+    const r = .075 + .045 * (1 - u) * (1 - u) + .06 * max(0, u - .6) / .4;
+    const ring = (out, n, ang, w) => {
+      const x = cos(ang) * (r * 1.35 + w), y = sin(ang) * (r * .75 + w);
+      out.setXYZ(n, PTS[at] + TS.x * x + TU.x * y, PTS[at + 1] + TS.y * x + TU.y * y, PTS[at + 2] + TS.z * x + TU.z * y);
+    };
+    for (let j = 0; j < SIDES; j++) { const ang = j / SIDES * PI * 2; ring(P, i * SIDES + j, ang, 0); ring(K, i * SIDES + j, ang, .032); }
+    STRIPS.forEach((q, n) => { ring(Q[n], i * 2, q[1], .012); ring(Q[n], i * 2 + 1, q[2], .012); });
+  }
+  P.needsUpdate = K.needsUpdate = true; for (const q of Q) q.needsUpdate = true;
+  g.tip.position.copy(TB); g.tip.lookAt(TP.copy(TB).add(TT));
+  g.tip.scale.setScalar(min(1, .35 + len * .25) * (1 + (held ? .35 * exp(-s.stuck * 12) : 0)));
+}
+const homeward = s => { s.state = 3; s.at = s.t; s.from.copy(s.p); say(k.owner(s), 'tongue_back', s.p, { vol: .7 }); };
+const slime = (at, n, size) => {
+  k.G.fx?.splat?.(at, '#ff7ab8', size); stars(at, 5, ['#ffffff', '#ff9ac8'], 8); bits(at, n, ['#ff5c93', '#ffd3e4', '#ff9ac8'], .11, 5, 6);
+  for (let i = 0; i < 5; i++) k.puff(at, { v: k.V(k.rr(-4, 4), k.rr(-1, 5), k.rr(-4, 4)), s: k.rr(.12, .24), c: '#ff9ac8', c2: '#d82a6c', g: 14, life: .35 });
+};
+// caught: the pull is an arc that comes down about 2.5 metres in front of me
+function catchOne(s, o, q) {
+  s.state = 2; s.target = q.id; s.stuck = 0; k.centre(q, s.p);
+  say(o, 'tongue_slap', s.p); slime(s.p, 8, 1.5); feel(o, q, .3); ring(s.p, 1.6, .2, '#ff9ac8');
+  if (!s.mine) return;
+  const to = k.V(o.p.x - q.p.x, 0, o.p.z - q.p.z), far = to.length(), rise = o.p.y - q.p.y, g = 25 * k.G.grav;
+  const vy = k.clamp(Math.sqrt(2 * g * (max(0, rise) + 1.1)), 6, 22), h = vy * vy / (2 * g);
+  const vx = max(0, far - 2.5) / (vy / g + Math.sqrt(2 * max(.1, h - rise) / (g * 1.12)));
+  to.setLength(vx).y = vy;
+  const knock = to.length();
+  k.hurt(q, 34, s.by, 'tongue', to.divideScalar(knock), { knock: min(40, knock) });
+}
+const lick = {
+  look: ['tongue', 'banana', 1], cap: 12, stays: 1, make: build,
+  start(s) { s.v.copy(s.d).multiplyScalar(REACH / OUT); s.r = .3; s.stuck = 0; s.at = 0; s.from = k.V(); s.g.visible = false; },
+  step(s, dt) {
+    const o = k.owner(s);
+    if (!o?.alive || s.mine && o.w !== 'tongue') return k.drop(s);
+    if (s.state === 0) {
+      // never past its length, however long the frame was
+      const h = k.sweep(s, min(dt, max(0, OUT - s.t + dt)));
+      if (h?.pl) catchOne(s, o, h.pl);
+      else if (h?.veh) { if (s.mine) k.hurtVehicle(h.veh, 34, s.by, 'tongue'); say(o, 'tongue_slap', s.p); slime(s.p, 7, 1.2); homeward(s); }
+      else if (h?.wall) {
+        say(o, 'tongue_stick', s.p); slime(s.p, 6, 1.3);
+        // a wall or something overhead holds. The floor at my feet does not
+        if (h.wall.n.y < .7 || s.p.y > o.p.y + 1.5) { s.state = 1; s.stuck = 0; } else homeward(s);
+      } else if (s.t >= OUT) homeward(s);
+    } else if (s.state === 1) {
+      if (k.reel(s, o, dt, 24, 2.4, .4)) homeward(s);
+    } else if (s.state === 2) {
+      const q = k.G.players.get(s.target); if (q?.alive) k.centre(q, s.p);
+      if ((s.stuck += dt) > .2) homeward(s);
+    } else if (s.t - s.at > BACK) k.drop(s);
+  },
+  draw: shape,
+};
+let wound = false;
+
 export default {
   clawhammer: {
     cd: .22, kick: 2.5, shake: 0, punch: 0, range: 3.5, reach: 12, hit: 34, melee: 1, stand: 'glove',
@@ -214,6 +318,49 @@ export default {
     },
     limits: { prio: 1.5, reach: 20, extra: .8, feel: 'heavy' },
     duel: 2, puff: { c: '#fff3a0', d: '#ff6a10', v: 13, n: 9, s: .32, heat: .9, life: .45, wide: 5, cd: .95 },
+  },
+
+  // everybody hates it, nobody can get away
+  tongue: {
+    cd: 1, kick: 5, shake: .05, punch: .2, range: REACH, speed: REACH / OUT, reach: 17, hit: 34, stand: 'glove',
+    fire(p, o, d, s, mine) {
+      k.toss('tongue', p, o, d, s, mine);
+      k.smoke(k.muzzle(p, k.V()), { s: .14, c: '#ffd3e4', c2: '#ff9ac8', op: .5, life: .25 });
+    },
+    shots: { tongue: lick },
+    look: {
+      s: .34, p: [.44, -.45, -.86], m: [-.02, 1.3], fl: 0,
+      // wound up fresh every time it comes out
+      draw(v, d) {
+        v.o.y -= d * .6; v.o.rx += d * .9; v.o.rz += d * .6;
+        if (d > .6) wound = true;
+        if (wound && d < .55) { wound = false; k.sound('tongue_wind', k.G.self().p, { own: true }); }
+      },
+      // have a look down its throat
+      inspect(v, q, e) { v.o.x -= .24 * e; v.o.y += .06 * e; v.o.ry += (1.5 + .3 * sin(q * 9)) * e; v.o.rx -= .3 * e; v.o.rz += .25 * bump(q, .35, .75); },
+    },
+    hold: { p: [-.3, 1, .34], s: .76, k: 1.2 },
+    move(b, m) {
+      // the mouth flies open, the little tongue is gone while the long one is out, then the key winds it up again
+      const open = ramp(m.act, 0, .05) * (1 - ramp(m.act, .34, .52)), croak = bump(m.t % 3.1, 0, .3);
+      hinge(b.jaw, 'x', .07 + .04 * croak + .62 * open + .3 * bump(m.inspect || 0, .2, .85), 0, 0, .3);
+      grow(b.lick, m.act < .5 ? 0 : 1 + .12 * croak, 0, -.04, .9);
+      b.lick.position.y -= .03 * croak;
+      hinge(b.key, 'x', m.t * .8 - ramp(m.act, .45, .95) * PI * 4, 0, .08, .05);
+    },
+    // a rude noise and a long elastic whip
+    sound({ take }) { take('tongue', .42, p => { p.noise('bandpass', 420, 240, .09, 1, { q: 5, flut: [55, .9] }); p.tone('sawtooth', 150, 90, .08, .5, { flut: [55, .8] }); p.tone('sine', 240, 1250, .13, .9, { dl: .04, a: .02, stay: .5 }); p.air(900, .16, .8, { dl: .03, at: .7, q: 2 }); p.struck('rubber', 320, .5, { dl: .14, rub: .1 }); }, .55, { takes: 4, wild: .05 }); },
+    sounds: {
+      // wet fish on a kitchen floor
+      slap({ take }) { take('tongue_slap', .5, p => { p.crack(.9, 1700); p.struck('flesh', 165, 1.5, { hard: 2, d: .8 }); p.noise('lowpass', 3200, 350, .11, 1.1, { q: 4 }); p.tone('sine', 300, 70, .12, .8); p.drops('flesh', 620, 4, .35, { dl: .09, gap: .05 }); }, .7); },
+      stick({ take }) { take('tongue_stick', .4, p => { p.struck('flesh', 230, 1.1, { hard: 1.5 }); p.noise('lowpass', 2200, 500, .07, .8, { q: 6 }); p.struck('rubber', 520, .7, { dl: .07, rub: .16 }); p.tone('sine', 380, 620, .14, .35, { dl: .07, vib: [24, 60] }); }, .5); },
+      back({ take }) { take('tongue_back', .3, p => { p.noise('bandpass', 600, 2800, .17, .9, { a: .1, q: 4, grain: 260 }); p.tone('sine', 190, 760, .17, .45, { a: .08 }); p.struck('plastic', 900, .6, { dl: .18 }); }, .3); },
+      // the spring ratchets up and the frog has something to say
+      wind({ take }) { take('tongue_wind', .75, p => { p.ticks(9, .036, 2300, .7, { up: 1.06, q: 7 }); p.struck('brass', 880, .4, { dl: .34, d: .3 }); p.say('oa', [190, 130], .12, .8, { dl: .42, rough: .6, size: 1.3 }); p.say('ea', [170, 240], .1, .6, { dl: .57, rough: .6, size: 1.3 }); }, .55); },
+      hit({ take }) { take('tongue_hit', .25, p => { p.tone('sine', 640, 180, .07, .9); p.noise('lowpass', 1500, 500, .05, .5, { q: 5 }); }, .3); },
+    },
+    limits: { lim: [.1, 4], extra: .8, feel: 'wet' },
+    duel: 1, puff: { c: '#ffd3e4', d: '#ff5c93', v: 12, n: 4, s: .22, life: .35, wide: 3, cd: 1 },
   },
 
   // somebody left the door locked

@@ -4,12 +4,21 @@ const run = require('./run.js'), path = require('path'), setup = require('./horr
 run({ url: '?mode=match', w: 960, h: 540 }, async page => {
   await page.evaluate(setup);
   for (const map of list.length ? list : ['forest', 'city']) {
-    const shot = async (name, f) => {
-      await page.evaluate(`(async () => { await (${f})('${map}'); G.gl.render(G.scene, G.cam); })()`);
+    // later: how far the head and the fright have got when the picture is taken
+    const shot = async (name, f, later = 1) => {
+      await page.evaluate(`(async () => { await (${f})('${map}'); G.gl.render(G.scene, G.cam); G.horror?.after(G.gl, ${later}); })()`);
       await page.screenshot({ path: path.join(out, `${map}.${name}.png`) });
     };
-    await shot('reveal', async map => { await T.begin(map); T.be('runner', false); T.step(1); });
+    await shot('reveal', async map => {
+      await T.begin(map); T.be('runner', false); T.step(1);
+      G.horror.after(G.gl, 0);
+      for (let i = 0; i < 200 && !G.assets.has('beast_head'); i++) await new Promise(r => setTimeout(r, 40));
+    });
     await shot('runner', () => { T.step(4.6); });
+    await shot('fright1', async () => { (await import('/js/horror/fright.js')).play(); T.step(T.DT); }, .25);
+    await shot('fright2', () => {}, .35);
+    await shot('fright3', () => {}, .4);
+    await page.evaluate(() => { G.horror.after(G.gl, 1); T.step(T.DT); });
     await shot('near', () => {
       const D = G.horror.s, me = G.self(), m = G.players.get(D.monster), s = D.spots[me.id];
       G.player.teleport(G.V(...s.p), s.yaw);

@@ -993,8 +993,9 @@ function collarTick(o) {
   o.p.set(n.x + Math.cos(o.a1) * R, n.y + n.r * (.62 + .2 * k), n.z + Math.sin(o.a1) * R);
 }
 function nuke(p, r, o) {
-  r = clamp(r, 10, 34);
-  const f = .55 + .45 * fx.q, d = camP.distanceTo(p), near = clamp(1.25 - d / 110, .35, 1);
+  r = clamp(r, 6, 34);
+  const size = Math.min(1, r / 10);                   // a small nuke shakes less
+  const f = .55 + .45 * fx.q, d = camP.distanceTo(p), near = clamp(1.25 - d / 110, .35, 1) * size;
   const n = { x: p.x, y: floorAt(p.x, p.z, p.y + .5), z: p.z, r };
   if (!o.quiet) SOUND('bigboom', { p, vol: 1.3 });
   fx.flash('#fff3c0', .45 * near);

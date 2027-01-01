@@ -20,11 +20,12 @@ function packWeights(names,rows,groups){const n=rows.length,si=new Uint8Array(n*
   L.forEach(([k,v],j)=>{const b=Math.round(v/t*255);si[i*4+j]=names.indexOf(k);sw[i*4+j]=b;left-=b});sw[i*4]+=left});
  return{si,sw,groups:groups.map(g=>Float32Array.from(rows,w=>g.reduce((a,k)=>a+(w[k]||0),0)))}}
 
-// the bones of an outfit: everybody's, in the order of BN, and then what moves on it
-const rigOf=fit=>{const J={};for(const n of BN)J[n]=JOINTS[n];return Object.assign(J,CLOTHES[fit]?.bones)};
-const soft=(J,[a,b],x,y,z,put)=>{if(!b)return put(a,1);const p=J[a][1],q=J[b][1],d=q.map((v,i)=>v-p[i]),L=Math.hypot(...d),k=sstep(-.16,.16,((x-q[0])*d[0]+(y-q[1])*d[1]+(z-q[2])*d[2])/L);put(a,1-k);put(b,k)};
-function weighBody(limbs,fit){return r=>{
- const J=rigOf(fit),names=Object.keys(J),beast=fit=='dino'||fit=='shark',n=r.P0.length/3,rows=[];
+// the bones of an outfit: everybody's, in the order of BN, and then what moves on it and on who wears it
+const rigOf=(fit,who)=>{const J={};for(const n of BN)J[n]=JOINTS[n];return Object.assign(J,CLOTHES[fit]?.bones,WHO[who]?.bones)};
+// a chain of bones, each takes over from the one before it at its joint
+const soft=(J,L,x,y,z,put)=>{let left=1;for(let i=1;i<L.length;i++){const p=J[L[i-1]][1],q=J[L[i]][1],d=q.map((v,j)=>v-p[j]),k=sstep(-.16,.16,((x-q[0])*d[0]+(y-q[1])*d[1]+(z-q[2])*d[2])/Math.hypot(...d));put(L[i-1],left*(1-k));left*=k}put(L[L.length-1],left)};
+function weighBody(limbs,fit,who){return r=>{
+ const J=rigOf(fit,who),names=Object.keys(J),beast=fit=='dino'||fit=='shark',n=r.P0.length/3,rows=[];
  const elbow=['R','L'].map(s=>bend(J,'arm'+s,'fore'+s,J['hand'+s][1],.13)),wrist=['R','L'].map((s,i)=>bend(J,'fore'+s,'hand'+s,REST.hands[i],.05));
  const knee=['R','L'].map(s=>bend(J,'leg'+s,'shin'+s,J['foot'+s][1],.1)),tl=bend(J,'tail','tail2',[.58,.84,-1.44],.3);
  for(let i=0;i<n;i++){
@@ -58,10 +59,11 @@ function weighBody(limbs,fit){return r=>{
  return packWeights(names,rows,[['armL','armR'],['foreL','foreR'],['handL','handR'],['legL','legR'],['shinL','shinR'],['head'],['chest']]);
 }}
 
-// core CHARS: Tank Top, Fuse, Shades, Boom Boom, Loudmouth, Handlebar, Mellow, Old Grump. who is somebody in wear.js
+// core CHARS: Tank Top, Fuse, Shades, Boom Boom, Loudmouth, Handlebar, Mellow, Old Grump, Slobber. who is somebody in wear.js
 const CAST=[{c:TEAM.blue,hat:'helmet',angry:1,mouth:.6},{c:TEAM.pink,hat:'goggles',mouth:.9},{c:'#7c3df0',fur:'#a7a3bd',hat:'shades',eyes:1,mouth:.25},{c:TEAM.lime,fur:'#4a3a6e',hat:'cone',mouth:1.15},
  {c:'#e8352e',fur:'#7d7136',skin:'#4d3f73',who:'loud',angry:1,mouth:.55},{c:'#12b5a6',fur:'#e59a35',skin:'#ffd9ac',who:'tash',mouth:.35},
- {c:'#1fa35a',fur:'#d9571c',skin:'#f0c9a4',who:'dude',lid:.14,brow:-.13,mouth:.2},{c:'#d9a11f',fur:'#34313f',skin:'#6a6183',who:'boss',angry:1,sm:-.5,mouth:.2}];
+ {c:'#1fa35a',fur:'#d9571c',skin:'#f0c9a4',who:'dude',lid:.14,brow:-.13,mouth:.2},{c:'#d9a11f',fur:'#34313f',skin:'#6a6183',who:'boss',angry:1,sm:-.5,mouth:.2},
+ {c:'#86d11f',fur:'#3f7fd0',skin:'#ffd7ad',who:'slob',mouth:.1,peep:[[.9,-.02,.035],[1.27,.03,-.03]]}];
 // place = number of the outfit in FITS of js/core.js. 5 and the furs have no mesh of their own
 const WEAR=[{},{fit:'banana'},{fit:'dino'},{fit:'space',hat:'dome'},{fit:'king',hat:'crown'},null,...['chef','pirate','shark','ninja','rock','wizard','knight','diver','bones','sweep','racer','robot','mech'].map(fit=>({fit,hat:null}))];
 function outfit(c,f,limbs){const C=CAST[c],o={...C,...WEAR[f],...REST,hs:['fist','fist'],limbs};if(f==1||f==2)o.hat=c==2?'shades':null;return monkeParts(o).filter(p=>!p.o.op)}
@@ -97,7 +99,7 @@ function BODIES(job){
   WEAR.forEach((w,f)=>{
    if(!w)return;
    const limbs={};
-   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?6700:7000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit)),rigOf(w.fit)),weigh:r=>weighBody(limbs,w.fit)(r)});
+   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?6700:7000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit,C.who)),rigOf(w.fit,C.who)),weigh:r=>weighBody(limbs,w.fit,C.who)(r)});
    if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,f>5?1900:1500);
   });
   for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r${c||''}`,()=>armParts(s,C.c,C.fur||'#8a4a22'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});

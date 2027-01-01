@@ -16,6 +16,8 @@ const ribbon=(pts,w,h=.03)=>U(.05,pts.slice(1).map((p,i)=>strip(pts[i],p,w,h)));
 const starD=(x,y,R,k=.5)=>{const a=((Math.atan2(x,y)/(Math.PI*2)*5+5.5)%1-.5)*1.2566,r=Math.hypot(x,y);return(r*Math.cos(a)*(1-k)+Math.abs(Math.sin(a))*r*(k+.28)-R*(1-k))*.8};
 const bananaD=(x,y,s=1)=>Math.max(Math.hypot(x,y)-.1*s,.085*s-Math.hypot(x-.025*s,y-.06*s));
 
+const HEAD=(x,y,z)=>[x,y+2.16,z+.1],inHead=f=>(x,y,z)=>f(x,y-2.16,z-.1);   // head space and back, for the colours of a hat
+
 // ---------- the second crew ----------
 const WHO={
  // a mandrill: born with the loudest face in the jungle, and a sweatband to go with it
@@ -53,6 +55,26 @@ const WHO={
   if(!suit&&(bare||!hatOn||!X.o.fit))p_(hd(U(.15,El([0,.52,-.1],[.42,.46,.5]),Cp([0,.5,-.4],[0,-.2,-.6],.3,.25))),X.o.fit?Fc:sv,{sk:1,tag:'fur'});
   if(!X.o.fit){const A=f=>Xf(f,[0,.66,-.06],[-.16,0,.1]);K(A(U(.06,Cy([0,-.02,0],[0,.16,0],.6,.05,.64),El([0,.24,-.02],[.78,.17,.74]))),X.C,{sk:1});K(A(Cy([0,-.05,0],[0,.13,0],.625,.03,.65)),hex(X.C,-.5));K(A(In(.03,El([0,-.05,.42],[.52,.09,.5]),Pl([0,0,-1],-.3))),INK,{cl:1});K(A(In(.01,Of(Cy([0,-.05,0],[0,.3,0],.64,.03,.68),.03),D2((x,y)=>starD(x,y-.1,.13)))),YEL,GOLD);
    p_(In(.01,Of(X.jac,.045),D2((x,y)=>Math.min(Math.hypot(x+.2,y-1.12)-.065,Math.hypot(x+.36,y-1.12)-.065))),YEL,{...GOLD,tag:'vest',cs:.5});p_(In(.01,Of(X.jac,.035),D2((x,y)=>Math.min(Math.max(Math.abs(x+.2)-.045,Math.abs(y-1.24)-.07),Math.max(Math.abs(x+.36)-.045,Math.abs(y-1.24)-.07)))),'#e3264a',{tag:'vest',cs:.5})}}},
+ // Slobber: one eye too big, and a tongue that never fitted back in
+ slob:{bones:{tng1:['head',HEAD(.17,-.4,.76)],tng2:['tng1',HEAD(.34,-.64,.86)],tng3:['tng2',HEAD(.4,-.9,.86)],drip1:['tng3',HEAD(.4,-1.2,.9)],drip2:['tng3',HEAD(.46,-1.14,.86)]},
+  face(X){const{p_,hd,K,dec,cran}=X;
+   // a lopsided grin that is open on the tongue's side, with two big teeth
+   const grin=(x,y)=>{const u=x-.05,v=y+.34-.16*u;return Math.max((Math.hypot(u/.27,v/.14)-1)*.14,v-.045)};
+   dec((x,y)=>grin(x,y)-.028,.032,INK);dec(grin,.04,'#7d0f36');dec((x,y)=>Math.max(grin(x,y)+.004,Math.min(Math.max(Math.abs(x+.1)-.042,.02-y-.35+.16*(x-.05)-.04),Math.max(Math.abs(x+.005)-.042,.02-y-.35+.16*(x-.05)-.01))),.05,'#ffffff');
+   // the tongue: flat and wide, a groove down the middle and a wet shine
+   const pts=[[.02,-.35,.58],[.17,-.4,.78],[.29,-.54,.87],[.36,-.74,.87],[.39,-.95,.86],[.41,-1.1,.88]],R=[.07,.082,.09,.098,.108,.1],T_={tag:'@tng1>tng2>tng3'};
+   const side=(dx,dz,r,from=0)=>Tu(.04,pts.slice(from).map(p=>[p[0]+dx,p[1],p[2]+dz]),r);
+   const tg=U(.09,side(-.05,0,R),side(.05,0,R));
+   p_(hd(tg),'#ff5c93',{...T_,cl:.8});
+   p_(hd(In(.01,Of(tg,.008),side(0,.1,.03,1))),'#d82a6c',{...T_,cs:.5,nl:1});
+   p_(hd(In(.008,Of(tg,.012),side(.075,.085,.026,2))),'#ffd3e4',{...T_,cs:.45,nl:1});
+   // drool: a string at the other corner, and drops off the tip that js/wear.js lets fall
+   p_(hd(U(.04,Cp([-.2,-.4,.69],[-.215,-.55,.68],.014,.01),Sp([-.217,-.57,.68],.04))),'#c4eeff',{tag:'face',cl:1,cs:.4});
+   [[.4,-1.22,.9,.042],[.47,-1.15,.86,.03]].forEach(([x,y,z,r],i)=>p_(hd(U(.03,Sp([x,y,z],r),Cp([x,y,z],[x,y+r*2,z],r*.6,.008))),'#c4eeff',{tag:'@drip'+(i+1),cl:1,cs:.4}));
+   // a cap on backwards and sideways, as it should be
+   if(!X.o.fit){const A=f=>Xf(f,[0,.5,-.04],[-.1,0,.13]),crown=Su(.04,U(.06,Of(cran,.085),A(El([0,.08,0],[.6,.34,.6]))),A(Bx([0,-1,0],[2,1,2],.02)));
+    K(crown,X.C,{sk:1,cl:.4});K(A(In(.03,El([0,.04,-.62],[.4,.06,.36]),Pl([0,0,1],-.42))),INK,{cl:.6});K(A(U(.02,Sp([0,.44,0],.08))),YEL,{cl:.7,cs:.6});
+    K(In(.01,Of(crown,.018),D2((x,y)=>starD(x+.16,y-.67,.13))),YEL,{cs:.45})}}},
 };
 
 // ---------- clothes ----------
@@ -67,7 +89,6 @@ const bell=(y0,R,w,top=1.02)=>{const b=Cy([0,y0,-.05],[0,top,-.02],R,.05,.43);re
 const scarf=(X,c,w=.1)=>{X.p_(U(.05,To([0,1.5,-.02],[0,1,.12],.37,.12),Sp([.2,1.42,.34],.12)),c,{sk:1,tag:'cape'})};
 const tails=(X,c,x,y,z,w)=>{for(const[s,n]of[[-1,'a'],[1,'b']])X.p_(ribbon([[x+s*.05,y,z],[x+s*.15,y-.06,z-.3],[x+s*.2,y-.22,z-.58],[x+s*.24,y-.44,z-.8]],.03,w),c,{sk:1,tag:`@${n}1>${n}2`})};
 const tailBones=(p,x,y,z)=>({a1:[p,[x-.05,y,z]],a2:['a1',[x-.18,y-.14,z-.46]],b1:[p,[x+.05,y,z]],b2:['b1',[x+.18,y-.14,z-.46]]});
-const HEAD=(x,y,z)=>[x,y+2.16,z+.1],inHead=f=>(x,y,z)=>f(x,y-2.16,z-.1);   // head space and back, for the colours of a hat
 
 const CLOTHES={
  chef:{flat:1,glove:'#e3264a',shoe:'#2b2440',plain:1,cuff:'#fffaf0',

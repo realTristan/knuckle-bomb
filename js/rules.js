@@ -422,7 +422,7 @@ function addMeter(p, n) {
   p.meter = Math.min(100, p.meter + n * (needsHelp(p) ? 1.7 : 1));
   if (p.meter < 100 || p.power || !p.alive) return;
   // the meter gives you one of your own. Bots, and practice, have everything
-  const k = pick(p.id == G.me ? road.owned('streak', G.mode == 'practice') : STREAKS);
+  const k = pick(p.id == G.me ? road.streaks(G.mode == 'practice') : STREAKS);
   p.meter = 0;
   give(p, k);
   if (p.id == G.me) G.audio?.play?.('levelup', { own: 1 });
@@ -602,7 +602,8 @@ function onTake(d, from) {
   const at = V(c.x, c.y + 1, c.z);
   G.fx?.confetti?.(at, 24);
   G.audio?.play?.('crate', { p: at });
-  if (G.mine(p)) give(p, c.k);
+  // one you switched off is swapped for one you want
+  if (G.mine(p)) give(p, p.id == G.me && G.save.data.streaksOff?.includes(c.k) ? pick(road.streaks(G.mode == 'practice')) : c.k);
   addScore(p.id, PAY.crate, 'crate');
 }
 const crateP = V();

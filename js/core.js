@@ -5,6 +5,7 @@ import c from'./guns/c.names.js';
 import d from'./guns/d.names.js';
 import e from'./guns/e.names.js';
 import f from'./guns/f.names.js';
+import g from'./guns/g.names.js';
 import { ALL, ORDER, PATTERNS, drawn } from './skins/index.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rr=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
@@ -45,7 +46,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto'}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,skin:0,skins:{},load:['minigun','shotgun','boomerang'],bananas:0,own:[],splats:0,wins:0,matches:0,best:0,streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,quality:'auto',bots:'medium'}};
 G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={nameIx:d?.nameIx,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
@@ -60,7 +61,7 @@ export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,
  fur('Slime',64,'#8dff3a'),fur('Neon',70,'#ff2fc0'),fur('Glitch',76,'#1ff4ff'),fur('Galaxy',82,'#8a3dff'),fur('Solid gold',88,'#ffc83d','Liquid gold'),fur('Aurora',91,'#3dff95'),fur('Black hole',94,'#ff8a22'),fur('Chrome',99,'#d4eeff')];
 // the place of the mesh somebody wears
 export const meshFit=f=>FITS[f]?.[2].skin?0:f;
-export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Boom Boom','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Mellow','#1fa35a',3.6],['Old Grump','#d9a11f',3.3]];
+export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Boom Boom','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Mellow','#1fa35a',3.6],['Old Grump','#d9a11f',3.3],['Slobber','#86d11f',3.2]];
 export const tallOf=l=>FITS[l?.fit]?.[2].top||CHARS[l?.char]?.[2]||3.2;
 
 // every weapon. power weapons come from crates and the banana meter, one use each
@@ -70,7 +71,7 @@ export const WEAPONS={
  plunger:{n:'Plunger hook'},boombox:{n:'Boom box'},disco:{n:'Disco bomb'},
  piano:{n:'Piano strike',power:1},blackhole:{n:'Pocket black hole',power:1},nuke:{n:'Mini nuke',power:1},
  // the packs in js/guns
- ...a,...b,...c,...d,...e,...f};
+ ...a,...b,...c,...d,...e,...f,...g};
 export const GUNS=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
 // the saw of the monster in Horror is always the plain one

@@ -1,6 +1,6 @@
 // What moves on the clothes: ribbons, a parrot, chimney smoke, lights. Each piece has a bone of its own in the mesh of the
 // outfit (bones in tools/wear.js), so none of it costs another draw call.
-//   rig.live = liven(rig, fit)      gives null for clothes where nothing moves
+//   rig.live = liven(rig, fit)      gives null where nothing moves: plain clothes on a monke without a tongue
 //   rig.live(dt, anim)              anim.js calls it every frame. rig.still = true stops it, for monkes far away
 const { sin, cos, max, min, abs, PI } = Math, TAU = PI * 2, OFF = .001;
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -66,10 +66,27 @@ const MOVES = {
     puffs([B.pipe1], [R.pipe1], t, .9, .8, m); puffs([B.pipe2], [R.pipe2], t + .55, .9, .8, m);
   },
 };
+// Slobber's tongue, whatever he wears. It trails out to the side in a run, flies up in a fall and slaps down when he lands.
+// x never goes far above 0, that way lies the chest
+const lick = (B, R, t, m, a, dt) => {
+  const e = min(dt, .033), step = sin(a.ph * TAU) * m.w, idle = sin(t * 2.1);
+  m.jv += ((cl(m.vy * .09, -1.1, .25) - m.j) * 130 - m.jv * 5) * e; m.j += m.jv * e;
+  B.tng1.rotation.set(cl(m.j * .5 - abs(m.b) * .3 + .05 * step, -.8, .06), 0, m.s * .5 + .3 * m.w + .1 * idle);
+  B.tng2.rotation.set(cl(m.j * .6 - .12 * abs(step), -.8, .08), 0, m.s * .6 + .35 * step + .13 * sin(t * 2.1 - .9));
+  B.tng3.rotation.set(cl(m.j * .8 + .2 * step, -.9, .1), 0, m.s * .7 + .5 * sin(a.ph * TAU - 1.2) * m.w + .18 * sin(t * 2.1 - 1.8));
+  // it stretches as it flops
+  B.tng2.scale.y = 1 + cl(m.jv * .025, -.15, .25);
+  // drool: a drop swells, lets go and falls
+  ['drip1', 'drip2'].forEach((n, i) => {
+    const o = B[n], k = (t * .7 + i * .55) % 1, fall = max(0, k - .55) / .45;
+    o.position.copy(R[n]).y -= fall * fall * .55;
+    o.scale.setScalar(max(OFF, min(1, k * 2.2) * (1 - fall * fall)));
+  });
+};
 export function liven(rig, fit) {
-  const go = MOVES[fit];
-  if (!go) return null;
-  const B = rig.bones, R = {}, m = { b: 0, bv: 0, s: 0, sv: 0, w: 0, vy: 0 };
+  const go = MOVES[fit], tongue = rig.bones.tng1 && lick;
+  if (!go && !tongue) return null;
+  const B = rig.bones, R = {}, m = { b: 0, bv: 0, s: 0, sv: 0, w: 0, vy: 0, j: 0, jv: 0 };
   for (const k in B) R[k] = B[k].position.clone();
   let yaw = null, t = Math.random() * 9;
   return (dt, a) => {
@@ -80,6 +97,6 @@ export function liven(rig, fit) {
     m.vy += (a.vy - m.vy) * min(1, dt * 9);
     m.bv += ((cl(a.lz * .06, -.7, .7) - m.b) * 90 - m.bv * 7) * e; m.b += m.bv * e;
     m.sv += ((cl(-a.lx * .06 - turn * .07, -.7, .7) - m.s) * 90 - m.sv * 7) * e; m.s += m.sv * e;
-    go(B, R, t, m, a, dt);
+    go?.(B, R, t, m, a, dt); tongue?.(B, R, t, m, a, dt);
   };
 }

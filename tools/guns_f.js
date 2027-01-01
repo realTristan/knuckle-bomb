@@ -172,15 +172,45 @@ const PACK=(()=>{
   P(U(0,[[.07,.085,.8,.022],[.09,.05,1.05,.03],[.06,.09,1.32,.018],[.085,.05,1.55,.025]].map(([x,y,z,r])=>Sp([x,y,z],r))),WHITE,{e:1,nl:1}),
   P(U(.01,[1.76,1.83,1.9].map((z,i)=>To([0,0,z],[0,0,1],.125+i*.012,.03))),YEL,GOLD)];
 
+ // ---- a wind up frog. It keeps its tongue to itself until you ask. The long one is drawn by js/guns/f.js
+ const FROG='#52c43a',BELLY='#fff0a8',MAW='#7d0f36',TONGUE='#ff5c93';
+ const head=U(.14,El([0,.14,.72],[.52,.34,.66]),El([0,.06,.22],[.42,.34,.46]),both(s=>Sp([s*.27,.4,.58],.22)));
+ const tongue=()=>[
+  P(Su(.03,head,Bx([0,-.5,.9],[.8,.5,.8],.04)),FROG,{...PAINT,cf:(x,y,z)=>Math.sin(x*11+z*3)*Math.sin(z*10+1)*Math.sin(y*9)>.38?'#338a2a':FROG}),
+  // the roof of the mouth, two small teeth it should not have
+  P(In(.01,Of(El([0,.14,.72],[.52,.34,.66]),.012),Bx([0,0,1.05],[.42,.03,.42],.02)),MAW,{r:.5}),
+  P(U(.01,[-.14,.14].map(x=>Bx([x,-.035,1.29],[.06,.06,.035],.02))),CREAM,SHINY),
+  // eyes that look two ways, heavy lids
+  P(both(s=>Sp([s*.27,.44,.66],.18)),WHITE,{r:.15,cl:1}),
+  P(U(0,Sp([-.29,.47,.825],.075),Sp([.25,.41,.832],.095)),INK,{r:.12,cl:1}),P(U(0,Sp([-.27,.5,.888],.024),Sp([.28,.44,.915],.028)),WHITE,{e:1,nl:1}),
+  P(both(s=>In(.015,Of(Sp([s*.27,.44,.66],.18),.018),Pl([0,-1,-.15],s<0?-.5:-.56))),FROG,PAINT),
+  P(U(0,[-.07,.07].map(x=>Sp([x,.3,1.31],.03))),'#1f5a1c',{r:.5}),
+  P(U(0,both(s=>El([s*.46,.08,.9],[.04,.06,.1]))),'#ff8fb0',{r:.6}),
+  // a brass collar with rivets holds the two halves of the workshop job together
+  P(In(.01,Of(head,.018),Bx([0,.5,.2],[.9,.5,.05],.02)),YEL,GOLD),bolts([-.9,-.45,.45,.9].map(a=>[Math.sin(a)*.43,.06+Math.cos(a)*.35,.2])),
+  P(Cy([0,.08,.05],[-.55,.08,.05],.045,.01),CHROME,STEEL),
+  GRIP(-.05)];
+ // the lower jaw, with the throat that puffs
+ const tongue_jaw=()=>[
+  P(Su(.02,U(.08,El([0,-.04,.74],[.48,.22,.62]),El([0,-.13,.52],[.34,.2,.34])),Bx([0,.44,.8],[.8,.46,.8],.03)),FROG,PAINT),
+  P(In(.01,Of(El([0,-.04,.74],[.48,.22,.62]),.012),Bx([0,-.4,.9],[.6,.32,.6],.05)),BELLY,{r:.4,cl:.5,sk:1}),
+  P(El([0,-.028,.82],[.38,.035,.48]),MAW,{r:.45}),
+  P(U(0,both(s=>Sp([s*.43,-.02,.4],.065))),YEL,GOLD)];
+ // the bit that peeks out, curled over the lip
+ const tongue_lick=()=>[P(U(.07,Tu(.05,[[0,.0,.9],[0,.015,1.25],[0,-.04,1.44],[0,-.16,1.48]],[.1,.12,.12,.095]),El([0,-.17,1.48],[.14,.1,.09])),TONGUE,{r:.18,cl:1}),
+  P(Tu(.01,[[0,.135,1.0],[0,.14,1.25],[0,.085,1.4]],.018),'#d82a6c',{r:.3,nl:1}),P(Cp([.06,.12,1.12],[.065,.11,1.34],.016),'#ffd3e4',{e:1,nl:1})];
+ // the key that winds it
+ const tongue_key=()=>[P(U(.02,Cp([-.52,.08,.05],[-.64,.08,.05],.04),both(s=>To([-.65,.08+s*.13,.05],[1,0,0],.085,.04))),YEL,GOLD)];
+
  return{
-  meshes:{clawhammer,clawhammer_nail,sledge,sledge_fire,crowbar,crowbar_lock,axe,axe_tag,'axe.fly':fly,nunchucks,nunchucks_chain,nunchucks_leg,
+  meshes:{tongue,tongue_jaw,tongue_lick,tongue_key,clawhammer,clawhammer_nail,sledge,sledge_fire,crowbar,crowbar_lock,axe,axe_tag,'axe.fly':fly,nunchucks,nunchucks_chain,nunchucks_leg,
    guitar,guitar_strings,guitar_whammy,stopsign,stopsign_plate,glowstick,glowstick_rod,glowstick_shine},
   // triangles, where 4000 for a weapon and 900 for a part do not fit
-  tris:{clawhammer:3000,clawhammer_nail:200,sledge:4000,sledge_fire:500,crowbar:3000,crowbar_lock:400,axe:3200,axe_tag:400,'axe.fly':1800,nunchucks:1500,nunchucks_chain:600,nunchucks_leg:1500,
+  tris:{tongue:4000,tongue_jaw:1200,tongue_lick:500,tongue_key:300,clawhammer:3000,clawhammer_nail:200,sledge:4000,sledge_fire:500,crowbar:3000,crowbar_lock:400,axe:3200,axe_tag:400,'axe.fly':1800,nunchucks:1500,nunchucks_chain:600,nunchucks_leg:1500,
    guitar:4200,guitar_strings:160,guitar_whammy:200,stopsign:2400,stopsign_plate:1300,glowstick:2200,glowstick_rod:500,glowstick_shine:360},
   cell:{guitar_strings:.012,nunchucks_chain:.014,axe_tag:.014},
   // where hands go, in gun space: r = trigger hand, l = the other
-  grips:{clawhammer:{r:[0,0,-.1],l:[0,0,.3]},sledge:{r:[0,0,.16],l:[0,0,-.4]},crowbar:{r:[0,0,.05],l:[0,0,-.24]},axe:{r:[0,0,.08],l:[0,0,-.28]},nunchucks:{r:[0,0,.1],l:[0,0,.4]},
+  grips:{tongue:{r:[0,-.38,-.14],l:[0,-.24,.6]},clawhammer:{r:[0,0,-.1],l:[0,0,.3]},sledge:{r:[0,0,.16],l:[0,0,-.4]},crowbar:{r:[0,0,.05],l:[0,0,-.24]},axe:{r:[0,0,.08],l:[0,0,-.28]},nunchucks:{r:[0,0,.1],l:[0,0,.4]},
    guitar:{r:[0,0,.12],l:[0,0,-.24]},stopsign:{r:[0,0,.1],l:[0,0,-.36]},glowstick:{r:[0,0,.02],l:[0,0,-.3]}},
-  boxes:{clawhammer:[.3,1.7,0,.3],sledge:[.4,2,0,.5],crowbar:[.35,1.8,0,.3],axe:[.35,1.8,0,.45],nunchucks:[-.3,.8,0,.24],guitar:[.2,2.1,0,.5],stopsign:[.35,2.1,0,.4],glowstick:[-.3,1.9,0,.28]}};
+  boxes:{tongue:[-.2,1.3,.1,.5],clawhammer:[.3,1.7,0,.3],sledge:[.4,2,0,.5],crowbar:[.35,1.8,0,.3],axe:[.35,1.8,0,.45],nunchucks:[-.3,.8,0,.24],guitar:[.2,2.1,0,.5],stopsign:[.35,2.1,0,.4],glowstick:[-.3,1.9,0,.28]}};
 })();
