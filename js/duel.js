@@ -119,6 +119,7 @@ function onEnd(d, from) {
   else {
     D.ties = 0;
     if (!D.left) D.wins[win] = Math.min(BEST, (D.wins[win] || 0) + 1);
+    if (!D.left && D.ids.includes(G.me)) tools.round(win === G.me);
   }
   count();
   for (const id of D.ids) { const p = P(id); if (p) p.st = {}; }

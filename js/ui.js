@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { initCrew, dancer, clearCrew, drawCrew, moveAt, clock } from './crew.js';
-import { pic, setPic, lazy, showMonke, snapSome, nextUnlock } from './locker.js';
+import { pic, setPic, lazy, showMonke, snapSome } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
+import * as road from './road.js';
+import * as rewards from './rewards.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s);
@@ -46,13 +48,13 @@ function secret(f) {
 }
 
 // ---------- the save file can hold anything: keep only what makes sense ----------
-const LOAD = ['minigun', 'rpg', 'shotgun'];
+const LOAD = ['minigun', 'shotgun', 'boomerang'];
 function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
-  const part = (v, list, have) => Number.isInteger(v) && list[v] && (!have || list[v][1] <= have()) ? v : 0;
-  const all = d.all === true, splats = count(d.splats), wins = count(d.wins);
-  const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power);
+  const all = d.all === true, { bananas, own } = road.clean(d), has = id => all || own.includes(id);
+  const part = (v, list, kind) => Number.isInteger(v) && list[v] && (!kind || has(kind + ':' + v)) ? v : 0;
+  const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k));
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);
   for (const [k, , lo, hi, , , def] of SLIDES) set[k] = typeof old[k] == 'number' && isFinite(old[k]) ? clamp(old[k], lo, hi) : def;
   set.invert = old.invert === true;
@@ -60,9 +62,9 @@ function cleanSave() {
   set.aim = ['off', 'low', 'high'].includes(old.aim) ? old.aim : 'auto';
   set.autofire = old.autofire === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
-  const owned = () => all ? 1e9 : splats, skin = part(d.skin, SKINS, owned);
-  G.save.data = { name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, () => all ? 1e9 : wins),
-    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, owned)])), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
+  const skin = part(d.skin, SKINS, 'skin');
+  G.save.data = { v: d.v, name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'),
+    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
     taught: d.taught === true, set };
 }
 // the game open in two tabs: progress only ever goes up
@@ -71,7 +73,8 @@ function otherTab(e) {
   try {
     const d = JSON.parse(e.newValue), me = G.save.data;
     if (d.all === true) me.all = true;
-    for (const k of ['splats', 'wins', 'matches', 'best']) if (Number.isFinite(d[k])) me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
+    if (Array.isArray(d.own)) me.own = road.clean({ own: [...me.own, ...d.own] }).own;
+    for (const k of ['bananas', 'splats', 'wins', 'matches', 'best']) if (Number.isFinite(d[k])) me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
   } catch {}
 }
 
@@ -153,8 +156,9 @@ const HTML = `
     <div class="row"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
     <button class="btn white" data-act="practice" data-snd="start">Practice</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
+    <button class="btn white" data-act="road" data-snd="open">Rewards</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button></div></nav>
-    <button class="next" data-act="locker" data-snd="open"></button></footer>
+    <button class="next" data-act="road" data-snd="open"></button></footer>
 </section>
 <section class="screen join" data-s="join" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Play online</h2>
@@ -262,7 +266,7 @@ function build() {
     const m = el('i', 'meter');
     if (i == POW) d.append(m);
     d.append(p, k);
-    if (i == POW) { const b = el('span', 'mb'); b.innerHTML = ico('banana'); d.append(b); }
+    if (i == POW) { const b = el('span', 'mb'); b.innerHTML = rewards.icon('streak'); d.append(b); }
     $('.h-bm').append(d);
     return { d, p, m };
   });
@@ -344,10 +348,13 @@ function back() {
     leaveNet();
     if (G.mode != 'menu') return G.leave();
   }
+  if (cur == 'unlocked') return rewards.on();
+  if (cur == 'road') return rewards.back();
   G.setScreen(cur == 'locker' || cur == 'settings' ? from : cur == 'pause' ? null : 'home');
 }
 function onScreen(s) {
   if ((s == 'locker' || s == 'settings') && ['home', 'pause', 'results'].includes(cur)) from = cur;
+  rewards.leaving(s, cur);
   cur = s; openedAt = performance.now();
   // a question does not follow you to another screen, the answer does
   if (blk) setBlk(blk.ask ? null : { ...blk, t: openedAt + 2000 });
@@ -364,6 +371,8 @@ function onScreen(s) {
   for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
   if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
   if (s == 'pause') pause();
+  if (s == 'road') rewards.road();
+  if (s == 'unlocked') rewards.show();
   if (s == 'results') results();
   const sec = s && $(`[data-s=${s}]`, menu);
   if (sec) {
@@ -375,15 +384,9 @@ const names = () => menu.querySelectorAll('.myname').forEach(e => { e.textConten
 function home() {
   names();
   if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
-  const n = nextUnlock(), b = $('.next');
+  const n = rewards.nextUp('Next unlock'), b = $('.next');
   b.hidden = !n;
-  if (!n) return;
-  const t = el('span', 'nt'), c = el('span', 'nc', num(n.have) + ' / ' + num(n.need) + ' ' + n.unit);
-  const br = el('span', 'bar'), f = el('i');
-  f.style.transform = `translateX(${(n.have / n.need - 1) * 100}%)`;
-  br.append(f);
-  t.append(el('small', '', 'Next unlock'), el('b', '', n.name), br, c);
-  b.replaceChildren(pic(n.key, 232, 1), t);
+  if (n) b.replaceChildren(...n);
 }
 const play = mode => {
   G.start(mode);
@@ -423,6 +426,7 @@ const ACT = {
   join: () => G.setScreen('join'),
   locker: () => G.setScreen('locker'),
   settings: () => G.setScreen('settings'),
+  road: () => rewards.open(),
   back,
   resume: () => G.setScreen(null),
   leave() { leaveNet(); if (G.mode != 'menu') G.leave(); },
@@ -449,7 +453,7 @@ const ACT = {
 };
 // the second half of a double click must not press something on the next screen,
 // and neither may the trigger finger when a match ends
-const tooSoon = () => G.screen && performance.now() - openedAt < (G.screen == 'results' ? 800 : 0);
+const tooSoon = () => G.screen && performance.now() - openedAt < (G.screen == 'results' ? 800 : G.screen == 'unlocked' ? 500 : 0);
 function guard(e) {
   const on = e.target.closest?.('#menu');
   if (on && (tooSoon() || e.detail > 1 && performance.now() - openedAt < 400)) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -478,7 +482,7 @@ function onKey(e) {
   }
   // arrows move to the closest control in that direction
   const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
-  if (!D || typing || e.target.type == 'range' && D[0] || e.target.getAttribute?.('role') == 'tab' && D[0]) return;
+  if (!D || typing || e.target.type == 'range' && D[0] || (e.target.getAttribute?.('role') == 'tab' || e.target.closest?.('.rail')) && D[0]) return;
   const sec = $(`[data-s=${G.screen}]`, menu), at = document.activeElement?.getBoundingClientRect();
   if (!sec || !at) return;
   e.preventDefault();
@@ -749,10 +753,9 @@ function rankRow(p, i) {
   if (reals().some(q => q.id == p.id)) li.append(banButton(p));
   return li;
 }
-function stat(n, t) { const d = el('div'); d.append(el('b', '', num(n)), el('span', '', t)); return d; }
 function results() {
   rows = ranksNow();
-  const duel = G.mode == 'duel', win = rows[0], at = rows.findIndex(p => p.id == G.me), mine = rows[at];
+  const duel = G.mode == 'duel', win = rows[0], at = rows.findIndex(p => p.id == G.me);
   $('.wintitle').textContent = !win ? 'Match over' : win.id == G.me ? 'You win!' : win.name + ' wins!';
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
@@ -761,27 +764,7 @@ function results() {
   const lbn = $('.lbn');
   if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = 'Leaderboard';
   $('.ranks').replaceChildren(...show.map(([p, i]) => rankRow(p, i)));
-  $('.mine', $('.earn')).replaceChildren(...mine ? [stat(mine.score, duel ? 'rounds' : 'bananas'), stat(mine.splats, mine.splats == 1 ? 'splat' : 'splats'),
-    duel ? stat(mine.dmg, 'damage') : stat(mine.deaths, 'splatted')] : []);
-  const d = G.save.data;
-  const news = (G.rules?.results?.unlocks || []).map(u => [u.n, u.kind == 'skin' ? `gun:${d.load[0]}:${u.i}` : `fit:${u.i}:${d.char}`]);
-  const box = $('.news');
-  C(box, 'won', news.length);
-  if (news.length) {
-    box.replaceChildren(...news.slice(0, 3).map(([n, k]) => {
-      const c = el('div', 'new'); c.append(pic(k, 232, 1), el('small', '', 'Unlocked'), el('b', '', n)); return c;
-    }));
-    G.audio?.play?.('levelup', { own: 1 });
-  } else {
-    const n = nextUnlock();
-    if (n) {
-      const t = el('div', 'nt'), br = el('div', 'bar'), f = el('i');
-      f.style.transform = `translateX(${(n.have / n.need - 1) * 100}%)`;
-      br.append(f);
-      t.append(el('b', '', n.name), br, el('span', 'nc', num(n.have) + ' / ' + num(n.need) + ' ' + n.unit));
-      box.replaceChildren(pic(n.key, 232, 1), t);
-    } else box.replaceChildren();
-  }
+  rewards.takeHome($('.mine', $('.earn')), $('.news'));
   $('[data-act=again]').hidden = G.online;
   makePodium(rows.slice(0, 3));
 }
@@ -1139,6 +1122,7 @@ export function init(g) {
   cleanSave();
   menu = $('#menu'); hud = $('#hud'); overlay = $('#overlay');
   build();
+  rewards.init(G, menu);
   $clock = E.clock; $low = $('.h-low'); $next = $('.next');
   document.body.classList.toggle('touch', !!G.input?.touch);
   lostPicture();
@@ -1178,6 +1162,7 @@ export function update(g, dt) {
   const raw = G.raw;
   if (G.screen == 'join') { clock(raw); drawCrew(raw); }
   snapSome();
+  rewards.update(raw);
   // alone, a menu really pauses the game
   if (G.screen && G.screen != 'results' && !G.online && G.mode != 'menu' && G.phase == 'play') G.freeze = Math.max(G.freeze, .1);
   if (G.mode == 'menu') menuFrame(raw);

@@ -2,7 +2,7 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=3;
+export const PROTOCOL=4;
 import{WEAPONS,GUNS,CHARS,FITS,SKINS}from'../core.js';
 const own=Object.hasOwn;
 const num=(a,b)=>x=>typeof x==='number'&&x>=a&&x<=b?x:undefined;   // NaN and infinities fail both tests
@@ -47,6 +47,7 @@ export const EVENTS={
  boom:shape({p:pos,r:num(0,30),w:opt(nul(key)),by:opt(nul(id)),s:opt(seed)}),
  status:shape({id,k:one(STATUS),t:num(0,20),by:opt(nul(id))}),
  take:shape({i:int(0,1e6),id}),
+ brings:shape({id,l:list(key,24)}),
  emote:shape({id,k:or(int(0,15),key)}),
  score:shape({id,n:num(-20,50),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
  rebuild:shape({b:or(int(0,65535),list(int(0,65535),400)),s:opt(seed)}),
@@ -67,9 +68,9 @@ export const EVENTS={
 };
 export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','rematch','duelround','duelend']);
 // what only exists in one kind of room
-export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','veh','spawn','over','rematch']),DUEL_ONLY=new Set(['duelround','duelend']);
+export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
 // which field names the player that the sender must own
-export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',boom:'by'};
+export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
