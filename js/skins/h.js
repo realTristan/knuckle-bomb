@@ -17,6 +17,8 @@ export default [
       float r=length(abs(m)-vec2(.18,.14))-.019;o=mix(o,#ffd58a,cut(r));o=inked(o,r,.008);if(r<0.)relief=.03;
       o=mix(o,#3a1c14,cut(-d));o=inked(o,d,.012);
       vec2 s=u*15.;float on=step(.9,h1(floor(s)+floor(t*9.)*7.3))*step(-.025,d)*cut((length(fract(s)-.5)-.24)/15.);o=mix(o,#ffe27a,on);
+      // the light of the forge wanders along it
+      float gl=sin(p.z*3.2+p.y*1.4-t*2.1);o=mix(o,#ffb54a,.55*smoothstep(.72,.8,gl)*step(-.03,d)+.35*smoothstep(.9,.93,gl));
       return vec4(o,.08+on*.9);`,
     metal: `mix(base*#e0a060*1.2,#3fa886,step(.62,ns(vec2(p.z*9.,p.y*13.))))`,
     gear: ['h_plate', 'h_scrap', 'h_spark', 'h_spark'],
