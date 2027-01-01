@@ -24,6 +24,8 @@ for(const k in MORE){
  const{rate:r,most,total=0,reach,batch,boom}=MORE[k],all=Math.max(most,total);
  GUN[k]=[batch?10:r*1.08,all,all*Math.max(2,Math.ceil(r)),reach];
  if(boom)BOOM[k]=[boom+.1,r*1.08,Math.max(3,r*3)]}
+// for the tests: shots a second and harm a shot that an honest player can have
+export const fair=k=>GUN[k];
 // guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
 const BATCH={minigun:[17,14,72],flame:[0,0,40]};
 for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most];
