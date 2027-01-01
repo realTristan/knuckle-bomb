@@ -333,3 +333,4 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .picks{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.picks .slot{border-radius:11px;padding:5px 3px}.every{grid-column:1/-1;justify-self:center}
 @media(max-width:480px){.rcode{padding:14px 14px 14px 18px;gap:12px}#room .roomcode{font-size:32px}}
 @media(max-height:560px){.inroom{gap:10px}.inroom #room{gap:8px}.rcode{padding:9px 12px 9px 20px}#room .roomcode{font-size:32px}.rcode>div{gap:6px}.rcode .btn{min-height:46px}.crew li{padding:6px 8px 8px;gap:2px}.crew .pic{width:76px}.crew b{min-height:0}.withbots{min-height:36px}#room .btn.big{min-height:54px}}
+@media(max-height:560px){#room.many .crew{gap:6px}#room.many .crew li{width:84px;padding:6px 2px}#room.many .crew .pic{width:70px}#room.many .crew b{font-size:11px}#room.many .crew .ban{width:32px;height:32px}}@media(max-width:480px){#room.many{gap:8px}}

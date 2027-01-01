@@ -36,17 +36,22 @@ export function drawCrew(dt) {
   }
   const old = gl.getClearColor(new THREE.Color()), oa = gl.getClearAlpha(), fit = across * Math.floor(cv.height / H);
   gl.setClearColor(0, 0); gl.setScissorTest(true);
-  const all = list.slice(0, fit), at = i => [i % across * W, Math.floor(i / across) * H];
-  all.forEach((d, i) => {
-    const [x, y] = at(i);
-    S.beat = G.audio?.beat ?? beats % 1; S.dance = moveAt(beats, d.seed);
-    if (d.now != S.dance) { d.now = S.dance; d.m.anim.pop?.(3); }
-    d.m.tick(t, S);
-    stage.add(d.m.g);
-    gl.setViewport(x / r, y / r, W / r, H / r); gl.setScissor(x / r, y / r, W / r, H / r);
-    gl.render(stage, cam);
-    stage.remove(d.m.g);
-  });
-  all.forEach((d, i) => { const [x, y] = at(i); d.x.clearRect(0, 0, W, H); d.x.drawImage(cv, x, cv.height - y - H, W, H, 0, 0, W, H); });
+  const at = i => [i % across * W, Math.floor(i / across) * H];
+  S.beat = G.audio?.beat ?? beats % 1;
+  // a small window takes more than one go
+  for (let n = 0; n < list.length; n += fit) {
+    const some = list.slice(n, n + fit);
+    some.forEach((d, i) => {
+      const [x, y] = at(i);
+      S.dance = moveAt(beats, d.seed);
+      if (d.now != S.dance) { d.now = S.dance; d.m.anim.pop?.(3); }
+      d.m.tick(t, S);
+      stage.add(d.m.g);
+      gl.setViewport(x / r, y / r, W / r, H / r); gl.setScissor(x / r, y / r, W / r, H / r);
+      gl.render(stage, cam);
+      stage.remove(d.m.g);
+    });
+    some.forEach((d, i) => { const [x, y] = at(i); d.x.clearRect(0, 0, W, H); d.x.drawImage(cv, x, cv.height - y - H, W, H, 0, 0, W, H); });
+  }
   gl.setScissorTest(false); gl.setViewport(0, 0, G.W, G.H); gl.setClearColor(old, oa);
 }
