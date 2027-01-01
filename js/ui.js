@@ -164,13 +164,13 @@ const HTML = `
       <input id="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
       <button class="btn ink" type="submit" data-snd="start">Join</button></form>
   </div>
-  <div class="status" role="status"><p id="netmsg"></p></div>
+  <div class="status" role="status"><p id="netmsg"></p><button class="btn yel" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
   <div id="room" hidden>
     <div class="rcode"><span class="lab">Room code</span><b class="roomcode"></b><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
+    <div class="rgo"><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
     <p class="rsay" role="status"></p>
-    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div>
+    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
 </section>
 <section class="screen join" data-s="duel" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>1v1</h2></header>
@@ -357,7 +357,7 @@ function onScreen(s) {
   if (lobby()) {
     // both share the message and the room code
     $(`[data-s=${s}]`, menu).append($('.status'), $('#room'));
-    joinNote(''); names(); hud.hidden = true;
+    H($('[data-act=refresh]'), true); joinNote(''); names(); hud.hidden = true;
   }
   for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
   if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
@@ -437,6 +437,12 @@ const ACT = {
     if (r) G.net.start();
   },
   copy,
+  // a browser may keep old scripts for a while, so ask for each again
+  async refresh() {
+    const l = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u));
+    await Promise.allSettled(l.map(u => fetch(u, { cache: 'reload' })));
+    location.reload();
+  },
   resetarena() { G.start('practice'); sparring(); },
 };
 // the second half of a double click must not press something on the next screen,
@@ -496,11 +502,11 @@ function joinNote(t, bad) {
   netLook();
 }
 const WHY = {
-  closed: 'That room is closed now', lost: 'Connection lost', nobody: 'Nobody came, so the room closed', full: 'That room is full', 'not found': 'No room with that code', version: 'Refresh the page to update',
+  closed: 'That room is closed now', lost: 'Connection lost', nobody: 'Nobody came, so the room closed', full: 'That room is full', 'not found': 'No room with that code', version: 'Refresh the page', 'old host': 'Ask the host to refresh the page',
   many: 'Too many tries. Wait a minute', today: 'Online play is full for today', removed: 'You were taken out of that room',
   unavailable: 'Online play is not open yet', away: 'You were away for too long',
 };
-const SAY = { finding: 'Looking for monkes', joining: 'Joining', alone: 'Looking for players', again: 'Connection lost, trying again' };
+const SAY = { finding: 'Looking for players', making: 'Opening your room', joining: 'Joining', alone: 'Looking for players', again: 'Connection lost, trying again' };
 let asking = false, note = '', noteT = 0;
 function onNet({ status, why }) {
   const asked = asking, duel = G.net?.last == 'duel';
@@ -515,6 +521,7 @@ function onNet({ status, why }) {
   // the second half of a double click must not press something in a room that just opened
   if (status == 'lobby') openedAt = performance.now();
   if (bad && lobby()) G.audio?.ui?.('error');
+  H($('[data-act=refresh]'), !bad || why != 'version');
   joinNote(bad || SAY[status] || '', bad);
 }
 // who came and went: a line in the lobby, a short message in the match
@@ -553,14 +560,14 @@ function netLook() {
 let crewSig = '', title = '';
 function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
-  C(box, 'hunt', r?.random);
+  C(box, 'hunt', r?.random); C(box, 'many', n > 4);
   for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
   H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random);
   H(go, !r?.host);
   T(go, r?.random ? r.duel ? 'Fight a bot' : 'Play with bots' : 'Start');
   if (go.disabled != stuck) go.disabled = stuck;
   if (note && performance.now() > noteT) note = '';
-  T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? 'Waiting for friends' : 'Ready when you are'));
+  T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
   // seen from another tab: how many are here, or that it began
   const t = (r && n > 1 ? `(${n}) ` : document.hidden && G.online && !r ? 'Go! ' : '') + 'Knuckle Bomb';

@@ -1,11 +1,11 @@
 // Online play. Every player simulates only itself. One of them, the host, also runs the clock, the scores,
 // the bots and the chaos. Messages go through the relay in relay/, which only passes them on.
 import{G,V,clamp,makePlayer,GUNS,skinOf}from'./core.js';
-import{EVENTS,CONTROL,MATCH_ONLY,DUEL_ONLY,STATE,WKEYS,MOVES,STATUS}from'./net/schema.js';
+import{PROTOCOL,EVENTS,CONTROL,MATCH_ONLY,DUEL_ONLY,STATE,WKEYS,MOVES,STATUS}from'./net/schema.js';
 import{Guard}from'./net/guard.js';
 import{Watch}from'./net/watch.js';
 import{Referee,WIN}from'./net/referee.js';
-import{open,isLocal,canPlay,VERSION,CODE,MAX,SEATS}from'./net/transport.js';
+import{open,isLocal,canPlay,CODE,MAX,SEATS}from'./net/transport.js';
 const SETTLE=.7;                                  // seconds a new host waits for what the last one said
 const FAST=.1,SLOW=.5,LATE=.15;                // seconds between frames, when busy and when still. Others are drawn LATE behind
 const OWN=Object.hasOwn,now=()=>performance.now()/1000;
@@ -27,7 +27,7 @@ const look=l=>({char:clamp(l.char|0,0,3),fit:clamp(l.fit|0,0,5),skin:clamp(l.ski
 
 function status(s,why=''){if(net.status===s&&net.why===why)return;net.status=s;net.why=net.error=why;G.local('net',{status:s,why})}
 const queue=(t,d)=>{if(S.tr.ids.size&&S.out.length<400)S.out.push([t,d])};
-const hi=()=>queue('hi',{v:VERSION,n:S.name,look:look(G.save.data)});
+const hi=()=>queue('hi',{v:PROTOCOL,n:S.name,look:look(G.save.data)});
 const humans=()=>[...G.players.values()].filter(p=>!p.bot);
 const sleep=s=>new Promise(r=>setTimeout(r,s*1000));
 // two can roll the same name
@@ -35,7 +35,7 @@ const alone=(n,taken)=>{let k=1,m=n;while(taken.includes(m))m=n+' '+ ++k;return 
 // the room stays in the address bar, so loading the page again leads back in
 const mark=c=>{const h=c?'#room='+c:'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)};
 // tell the player who came and went
-const who=(p,what)=>G.local('who',{name:G.players.get(p.id)?.name||nameOf(p.hi.n),what});
+const who=(p,what)=>G.local('who',{name:(G.players.get(p.id)||net.room?.people.find(x=>x.id===p.id))?.name||nameOf(p.hi.n),what});
 const live=()=>!!S&&S.on,seats=()=>SEATS[S.game],duel=()=>S?.game==='duel';
 
 // joining
@@ -47,7 +47,7 @@ async function enter(kind,o={},tries=0){
  end();
  const s=S={kind,tries,game:o.game||'match',ref:new Referee,tr:null,on:false,round:0,peers:new Map(),guards:new Map(),out:[],name:myName(),sentAt:0,last:'',watch:new Watch,doubt:0,doubtAt:0,chief:null};
  s.on_=listeners(s);
- net.last=s.game;if(!o.quiet)status('finding');
+ net.last=s.game;if(!o.quiet)status(kind==='quick'?'finding':kind==='join'?'joining':'making');
  try{
   const tr=await open(kind,o,s.on_);
   if(S!==s){tr.close();return}
@@ -55,10 +55,11 @@ async function enter(kind,o={},tries=0){
   if(kind==='quick'&&left.has(tr.code))return another();
   mark(tr.code);
   for(const id of tr.ids)peer(id);
-  if(tr.host===tr.id)lead();else{o.quiet||status('joining');hi();pump(true)}
+  if(tr.host===tr.id)lead();else{if(!o.quiet)status('joining');hi();pump(true)}
   return true}
  catch(e){if(S!==s)return;S=null;
   const why=/^[a-z ]{1,20}$/.test(e.message)?e.message:'offline';if(o.quiet)return why;
+  if(why!=='offline')mark('');                   // or loading the page again is another try
   status('failed',o.link&&why==='not found'?'closed':why);return false}}
 // The line broke while others were in the room. They are still there, so go back to them
 async function backIn(code){
@@ -180,7 +181,8 @@ function add(p,say){
 function drop(id){if(G.players.has(id)&&id!==G.me){G.local('gone',{id});G.players.delete(id)}}
 function gone(id){
  const p=S.peers.get(id);if(!p)return;
- S.peers.delete(id);if(p.hi&&!(duel()&&live()&&G.rules?.duel?.n))who(p,'left');
+ if(p.hi&&!(duel()&&live()&&G.rules?.duel?.n))who(p,'left');
+ S.peers.delete(id);
  G.local('lobby');
  S.waiting=false;
  if(duel()&&live()&&!S.peers.size)G.isHost=true;   // whoever stays runs the duel, and says that the other one left
@@ -211,7 +213,7 @@ function applySync(d){
  // somebody I blocked still plays for the others, so I miss part of what happens
  if(![...blocked].some(id=>S.tr.ids.has(id)))doubt(S.watch.check(duel()?[]:d.rows,d.t));
  if(S!==s)return;
- S.syncAt=now();S.nobots=d.bots===false;
+ S.syncAt=now();S.nobots=!d.bots;
  const want=clamp(d.t+Math.min(S.tr.rtt,1000)/1000+.06,0,1e5),off=want-G.time;
  G.time=Math.abs(off)>.4?want:Math.max(0,G.time+off*.15);
  const keep=new Set([G.me]);
@@ -252,11 +254,17 @@ function receive(id,text){
  for(const e of hits){if(!S?.tr||blocked.has(id))return;item(p,e[0],e[1],id===S.tr.host,wasHost(id))}   // a hit is said before the shot it came from
  if(!S?.tr)return;
  if(m[1]!==null&&live()&&!blocked.has(id))states(p,m[1],m[0]/1000+p.off,id===S.tr.host)}
+// the room belongs to a page of another version. Before the rest of its words, which may mean something else
+function other(v){
+ const{code,pub}=S.tr;
+ if(v<PROTOCOL&&pub)return void another();
+ end();mark(code);status('failed',v>PROTOCOL?'version':'old host')}
 function item(p,t,raw,isHost,late){
+ if(t==='hi'&&raw&&Number.isInteger(raw.v)&&raw.v!==PROTOCOL){if(isHost&&!S.on&&!S.hold)other(raw.v);return}
  if(OWN(CONTROL,t)){
   const d=CONTROL[t](raw);if(d===undefined)return bad(p,2);
   if(HOST_CONTROL.has(t)&&!isHost)return soft(p);
-  if(t==='hi'){if(d.v===VERSION){const fresh=!p.hi;p.hi||(p.hi=d);if(fresh&&S.lobbied&&!S.on)who(p,'joined');if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}}
+  if(t==='hi'){const fresh=!p.hi;p.hi||(p.hi=d);if(fresh&&S.lobbied&&!S.on)who(p,'joined');if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}
   else if(t==='lobby'){if(!S.on&&!S.hold){S.lobby=true;S.nobots=!d.bots;if(!S.lobbied)setTimeout(s=>{s.lobbied=true},1500,S);status('lobby');G.local('lobby')}}
   else if(t==='look'){
    if(!p.hi||!p.guard.rate('look',''))return;
@@ -404,7 +412,7 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
   const c=String(code||'').toUpperCase();
   if(c.length!==5||[...c].some(x=>!CODE.includes(x))){net.status='';status('failed','not found');return false}
   return enter('join',{code:c,link})},
- leave(){wish++;end();status('off')},
+ leave(){wish++;end();mark('');status('off')},
  // the lobby: who is in it, and what its host can do. null once the match runs
  get room(){
   if(!S?.tr||S.on||!S.hold&&!S.lobby)return null;

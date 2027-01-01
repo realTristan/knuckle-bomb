@@ -148,8 +148,21 @@ run({ url: '?skip=fx,audio,monkes', w: 300, h: 170 }, async (first, errors, { co
       for (const p of [A, B]) await p.evaluate(() => G.net.leave());
     }
   };
+  // a line that breaks in the lobby or in a match: back to the others by itself
+  const again = async () => {
+    await A.evaluate(() => G.net.host(false, 'match')); const code = await A.evaluate(() => G.net.code); await B.evaluate(c => G.net.join(c), code);
+    const two = p => p.evaluate(() => G.net.room?.people.length === 2), plays = p => p.evaluate(() => G.online && [...G.players.values()].filter(q => !q.bot).length === 2);
+    const all = (n, f) => until(n, async () => (await Promise.all([f(A), f(B)])).every(x => x), 15000);
+    await all('both in the lobby', two); await cut(A); await until('B is the host', () => B.evaluate(() => G.net.room.host)); await all('back in the lobby', two); ok('a broken line in the lobby: back in');
+    await B.evaluate(() => G.net.start()); await all('both play', plays); await wait(2500); await cut(B);
+    await until('bots fill in for B', () => B.evaluate(() => !G.online && G.mode === 'match' && G.players.size === 8 && G.net.status === 'again')); await all('back in the match', plays);
+    ok('a broken line in a match: bots play on, then back in', await A.evaluate(() => G.isHost) && !(await B.evaluate(() => G.isHost)));
+    // walking away stops the tries
+    await B.evaluate(() => socks.at(-1).close(4999)); await until('tries', () => B.evaluate(() => G.net.status === 'again')); await B.evaluate(() => G.leave()); await wait(2500); ok('leaving stops the tries', await B.evaluate(() => !G.online && !G.net.busy && G.mode === 'menu'));
+    await A.evaluate(() => G.net.leave()); await A.evaluate(() => G.net.host(false, 'match')); await A.evaluate(() => socks.at(-1).dispatchEvent(new MessageEvent('message', { data: 'x4006' }))); ok('nobody came for half an hour', await A.evaluate(() => G.net.status === 'failed' && G.net.why === 'nobody'));
+  };
   try {
-    if (process.argv.includes('hidden')) { await hidden(); return console.log(steps + ' checks passed'); }
+    if (process.argv.includes('hidden')) { await again(); await hidden(); return console.log(steps + ' checks passed'); }
     await A.evaluate(() => G.net.host(false, 'duel'));
     await B.evaluate(c => G.net.join(c), (await see(A)).code);
     await until('both in the lobby', () => A.evaluate(() => G.net.room?.people.length === 2)); await A.evaluate(() => G.net.start());

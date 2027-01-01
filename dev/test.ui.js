@@ -115,6 +115,11 @@ async function menus() {
     await openScreen(p, 'join'); await look('online');
     await p.evaluate(() => document.querySelector('.join form .btn').click()); await look('online note');
     await openScreen(p, 'duel'); await p.evaluate(() => document.querySelector('[data-act=duelquick]').click()); await look('1v1');
+    // lobbies of every kind
+    await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' });
+      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
+    for (const [n, o] of [[1, {}], [8, {}], [4, { host: false }], [1, { duel: true }], [2, { duel: true }], [1, { random: true }], [1, { random: true, duel: true }]]) { await p.evaluate(([n, o]) => lobby(n, o), [n, o]); await look('lobby ' + n + ' ' + Object.keys(o)); }
+    await p.evaluate(() => { lobby(8, {}); document.querySelector('.crew .ban').click(); }); await look('lobby asking'); await p.evaluate(() => { document.querySelector('#room .blk .white').click(); window.fakeRoom = null; });
     await openScreen(p, 'pad'); await look('mouse or trackpad');
     await openScreen(p, 'settings'); await look('settings');
     await p.evaluate(() => { document.querySelector('[data-v=trackpad]').click(); }); await look('settings for a trackpad');
@@ -184,25 +189,30 @@ async function flow() {
     const is = async (name, s) => { const a = await screen(p), b = await vis(p); ok(name, a === s && b === (s || ''), [a, b]); };
     await is('starts at home', 'home');
     await p.keyboard.press('Escape'); await is('Esc at home stays', 'home');
+    await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
     for (const s of ['join', 'duel', 'locker', 'settings']) {
-      await click(p, act('home', s)); await is('home to ' + s, s);
+      const b = s == 'join' ? 'online' : s;
+      await click(p, act('home', b)); await is('home to ' + s, s);
       await p.keyboard.press('Escape'); await tick(p, 2); await is(`Esc leaves ${s}`, 'home');
-      await wait(420); await click(p, act('home', s), { clickCount: 2 }); await is(`double click opens ${s} once`, s);
+      await wait(420); await click(p, act('home', b), { clickCount: 2 }); await is(`double click opens ${s} once`, s);
       await wait(420); await click(p, act(s, 'back'), { clickCount: 2 }); await is(`double click on Back in ${s}`, 'home'); await wait(420);
     }
     const old = await text(p, '.home .myname');
     await click(p, act('home', 'roll'));
     ok('the dice gives a new name', await p.evaluate(o => { const n = document.querySelector('.home .myname').textContent; return n != o && JSON.parse(localStorage.knucklebomb).name == n; }, old));
     await click(p, act('home', 'online')); await wait(100); await is('Play online opens its screen', 'join');
-    ok('it says online is not open', /not open yet/.test(await text(p, '#netmsg')));
-    await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
-    await click(p, act('home', 'join')); await click(p, '#code'); await p.keyboard.type('a b1-c/room');
+    await click(p, '#code'); await p.evaluate(() => { const i = document.querySelector('#code'); i.value = 'https://a.example/knuckle-bomb/#room=qwbty'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    ok('a pasted link leaves the code', await p.evaluate(() => document.querySelector('#code').value) == 'QWBTY'); await p.evaluate(() => { document.querySelector('#code').value = ''; }); await p.keyboard.type('a b1-c/room');
     ok('codes keep letters only', await p.evaluate(() => document.querySelector('#code').value) == 'ABCRO');
     await p.keyboard.press('Enter'); await wait(150); ok('a code gives an answer', (await text(p, '#netmsg')).length > 5);
     await p.keyboard.press('Escape'); await is('Esc first clears the code', 'join');
     await p.keyboard.press('Escape'); await tick(p, 2); await is('then goes back', 'home');
     await p.evaluate(() => { location.hash = '#room=QWBTY'; }); await wait(500); await is('a room link shows the join screen', 'join');
     ok('and a reason', (await text(p, '#netmsg')).length > 5);
+    await p.evaluate(() => G.local('net', { status: 'joining', why: '' })); await wait(60); await p.keyboard.press('Escape'); await tick(p, 2);
+    ok('Esc stops the search first', await p.evaluate(() => G.screen == 'join' && !document.querySelector('#netmsg').textContent && !document.querySelector('[data-s=join] .trio').hidden && !location.hash));
+    await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
+    await p.evaluate(() => { G.save.data.set.pad = ''; location.hash = '#room=QWBTY'; }); await wait(300); await is('the first time a link asks for mouse or trackpad too', 'pad');
     await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
 
     // the first Play asks what you play with, once

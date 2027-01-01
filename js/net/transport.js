@@ -10,7 +10,8 @@ export const isLocal=LOCALHOST&&q.get('net')==='local';
 // inside somebody else's page there is no online play
 const URL_=window.top!==window?'':TEST||(/^wss:\/\/[a-z0-9.-]+$/.test(RELAY_URL)?RELAY_URL:'');
 export const canPlay=isLocal||!!URL_;
-export const VERSION=1,CODE='BCDFGHJKMNPQRTVWXY',MAX=8,SEATS={match:8,duel:2};
+const RELAY_V=1;                                 // what the relay in relay/ speaks. Pages compare PROTOCOL in schema.js
+export const CODE='BCDFGHJKMNPQRTVWXY',MAX=8,SEATS={match:8,duel:2};
 const ID=/^[A-Za-z0-9]{6,20}$/,ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const text=(n,abc)=>{
  let s='';const max=256-256%abc.length;
@@ -19,7 +20,7 @@ const text=(n,abc)=>{
 const REASON={4001:'version',4002:'not found',4003:'full',4004:'many',4006:'idle',4008:'today',4009:'removed',4010:'unavailable'};
 
 function openRelay(kind,{code='',not='',game='match',key=''},on){return new Promise((done,fail)=>{
- const ws=new WebSocket(`${URL_}/${kind}?v=${VERSION}&code=${code}&not=${not}&kind=${game}&key=${key}`),ids=new Set();
+ const ws=new WebSocket(`${URL_}/${kind}?v=${RELAY_V}&code=${code}&not=${not}&kind=${game}&key=${key}`),ids=new Set();
  let me=null,asked=0,beat=0,shut=false;
  const late=setTimeout(()=>{shut=true;ws.close();fail(Error('offline'))},10000);
  const ping=()=>{if(ws.readyState===1){asked=performance.now();ws.send('ping')}};

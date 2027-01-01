@@ -36,6 +36,7 @@ Every random thing all clients must agree on uses `rng(seed)` with the seed in t
 - `G.ui` = screens home, join, settings, pause, results, HUD, scoreboard; {toast(txt,c), banner(txt,sub)}.
 - `G.locker` = {active, open(), close()}. G.screen=='locker'.
 - `G.net` = {host(pub),join(code),quick(),leave(),broadcast(t,d),to(id,t,d),status,code,peers}.
+- Online rooms: a private room waits in a lobby (`G.net.room`) until its host calls `G.net.start()`, a random one until a second player comes. The code stays in the address bar, so loading the page again leads back in. Local events: `net` {status,why}, `lobby` (something in it changed), `who` {name,what: joined, left or host}. A hidden tab goes on through js/beat.js and hands the job of host to somebody who is looking; a new host waits 0.7 s (`G.net.settling`) before it decides anything in a duel. `PROTOCOL` in js/net/schema.js goes up with every change to messages or to the lists they point into.
 
 ## Events: G.send(t,d) = here and every client, G.local = here only. Plain JSON, positions as arr(v)
 ready, started, left, screen{s}, resize, gone{id} (local)
