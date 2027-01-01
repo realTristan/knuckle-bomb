@@ -317,3 +317,5 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @media(max-height:520px) and (orientation:landscape){.touch #banner{margin-right:54px}.touch .h-low{left:334px;right:190px;bottom:24px;transform:none;width:auto;max-width:none;text-align:center}}
 @media(max-width:820px) and (orientation:portrait){.touch .h-top{right:76px}.touch .h-tr{top:104px;right:12px}.touch .h-br{left:12px;bottom:88px}.touch .gt{gap:9px}.touch .gt b{font-size:16px}.touch .gt .mine b{font-size:24px}.touch .h-bm{left:12px;bottom:200px}.touch .h-low{left:12px;right:104px;bottom:276px;width:auto;max-width:none;transform:none;text-align:center}.touch #banner b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+@media(max-width:760px) and (orientation:landscape){#feed li:nth-last-child(n+3){display:none}#feed .nm{max-width:64px}#hud:has(#dead:not([hidden])) #feed{display:none}}

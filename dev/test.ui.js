@@ -342,7 +342,7 @@ async function block() {
     ok('it says that it worked', await p.evaluate(q => !!window.was && document.querySelector(q).textContent == 'Blocked Cosmic Dumpling', question('pause'))); await p.evaluate(() => { delete performance.now; }); await tick(p, 3);
     const over = duel => p.evaluate(duel => { G.mode = duel ? 'duel' : 'match'; G.phase = 'results'; const l = [...G.players.values()].filter(q => !q.dummy).sort((a, b) => (b.id == G.me) - (a.id == G.me)).slice(0, duel ? 2 : 8);
       G.rules.results = { winner: G.me, next: 9, unlocks: [], ranks: l.map((q, i) => ({ id: q.id, name: q.name, look: q.look, splats: 9, deaths: 3, score: 100 - i, ...duel && { rounds: 5 - i, dmg: 1640 } })) }; G.setScreen('home'); G.setScreen('results'); }, duel);
-    for (const d of [0, 1]) { const n = d ? '1v1 results' : 'results'; await p.waitForFunction(() => document.querySelector('.blk').hidden, null, { timeout: 8000 }); await p.evaluate(() => { window.was = 0; }); await over(d); await look(n + ' with players'); ok('block buttons on the ' + n, await p.evaluate(() => document.querySelectorAll('.ranks .ban').length) == (d ? 1 : 5)); await ask('results'); await look(n + ' asking'); await wait(400); await sure('results', 'pink'); ok('and they work', await p.evaluate(q => !!window.was && /^Blocked/.test(document.querySelector(q).textContent), question('results'))); }
+    for (const d of [0, 1]) { const n = d ? '1v1 results' : 'results'; await p.waitForFunction(() => document.querySelector('.blk').hidden, null, { timeout: 8000 }); await p.evaluate(() => { window.was = 0; }); await over(d); await look(n + ' with players'); ok('block buttons on the ' + n, await p.evaluate(() => document.querySelectorAll('.ranks .ban').length) == (d ? 1 : 5)); await wait(850); /* results ignore the first clicks */ await ask('results'); await look(n + ' asking'); await wait(400); await sure('results', 'pink'); ok('and they work', await p.evaluate(q => !!window.was && /^Blocked/.test(document.querySelector(q).textContent), question('results'))); }
     ok('no errors around blocking', !er.length, er);
   });
   await run({ w: 800, h: 450, url: '?net=local' }, async (p, er, { context, base }) => {
@@ -371,7 +371,7 @@ async function block() {
 
 // the hints fit the thing you sit in
 async function ride() {
-  await run({ w: 800, h: 450 }, async (p, er) => {
+  await run({ url: '?skip=bots', w: 800, h: 450 }, async (p, er) => { // bots would take the rides
     await noDraw(p); const look = looker(p, [[800, 450], ...SIZES]);
     await p.evaluate(() => { G.start('match'); }); await tick(p, 6);
     const seen = () => p.evaluate(() => [...document.querySelectorAll('#ride span,#tips span,#hint')].filter(e => e.offsetWidth).map(e => e.querySelector('b').textContent).join());
