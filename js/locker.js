@@ -711,10 +711,12 @@ const el = (t, c, txt) => {
 };
 function dom() {
   root = document.querySelector('[data-s=locker]');
+  const bar = root.querySelector('#bar');
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
     <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
     <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
+  if (bar) root.prepend(bar);
   stageEl = root.querySelector('#lkstage');
   els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), naming: root.querySelector('#lkparts'), parts: root.querySelector('.parts'), cards: root.querySelector('#lkcards'),
     name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire') };
@@ -725,7 +727,7 @@ function dom() {
     els.tabs.append(b);
   }
   els.tabs.addEventListener('keydown', e => {
-    const d = e.key == 'ArrowRight' ? 1 : e.key == 'ArrowLeft' ? -1 : 0;
+    const d = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? -1 : 0;
     if (!d) return;
     const i = (TABS.findIndex(t => t[0] == tab) + d + TABS.length) % TABS.length;
     openTab(TABS[i][0]); els.tabs.children[i].focus();
@@ -795,7 +797,7 @@ function openTab(k) {
   refresh();
   // what you wear is in view
   const c = cards.find(b => b.getAttribute('aria-pressed') == 'true'), h = els.cards.clientHeight;
-  els.cards.scrollTop = long && c.offsetTop + c.offsetHeight > h ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2) : 0;
+  els.cards.scrollTop = long && c != cards[0] && c.offsetTop + c.offsetHeight > h ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2) : 0;
 }
 // ---------- your name: what it says, a style and a title ----------
 const PARTS = [['tag', 'Style'], ['title', 'Title']];

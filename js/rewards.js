@@ -76,8 +76,10 @@ let cards = [], at = null, target = null, from = 'home', seen = null, glide = 0,
 export function open(id) { target = id || null; G.setScreen('road'); }
 export const back = () => G.setScreen(from);
 function build() {
+  const bar = E.road.querySelector('#bar');
   E.road.innerHTML = `<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rewards</h2><div class="purse">${BANANA}<b></b></div></header>
     <div class="hero"></div><div class="rail"><div class="track"><i class="line"></i><i class="line got"></i><ol></ol></div></div>`;
+  if (bar) E.road.prepend(bar);
   E.purse = E.road.querySelector('.purse b'); E.hero = E.road.querySelector('.hero'); E.rail = E.road.querySelector('.rail');
   E.got = E.road.querySelector('.got');
   // pictures are made as they come near

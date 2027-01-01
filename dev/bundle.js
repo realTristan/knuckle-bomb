@@ -11,7 +11,7 @@ const esbuild=require(path.resolve(process.argv[2]||'.','node_modules/esbuild'))
   .replace('<script type="module" src="js/main.js"></script>','<script src="game.js"></script>');
  if(/type="(module|importmap)"/.test(html)||!html.includes('src="game.js"'))throw Error('index.html changed, adjust dev/bundle.js');
  fs.writeFileSync(path.join(OUT,'index.html'),html);
- fs.copyFileSync(path.join(R,'style.css'),path.join(OUT,'style.css'));fs.copyFileSync(path.join(R,'road.css'),path.join(OUT,'road.css'));fs.copyFileSync(path.join(R,'LICENSES.md'),path.join(OUT,'LICENSES.md'));
+ fs.copyFileSync(path.join(R,'style.css'),path.join(OUT,'style.css'));fs.copyFileSync(path.join(R,'road.css'),path.join(OUT,'road.css'));fs.copyFileSync(path.join(R,'menu.css'),path.join(OUT,'menu.css'));fs.cpSync(path.join(R,'art'),path.join(OUT,'art'),{recursive:true});fs.copyFileSync(path.join(R,'LICENSES.md'),path.join(OUT,'LICENSES.md'));
  fs.cpSync(path.join(R,'lib/fonts'),path.join(OUT,'lib/fonts'),{recursive:true});
  // the meshes stay separate files next to the page, and the browser check runs first
  fs.cpSync(path.join(R,'js/data'),path.join(OUT,'js/data'),{recursive:true});fs.copyFileSync(path.join(R,'js/check.js'),path.join(OUT,'js/check.js'));

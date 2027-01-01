@@ -42,7 +42,7 @@ function stand() {
   q.copy(hero.g.quaternion);
   p.copy(hero.g.position).divideScalar(hero.k).setZ(0).add(a.set(0, MID, 0).applyQuaternion(q).setZ(0));
 }
-const busy = e => !!e.target.closest?.('button,input,a');
+const busy = e => !!e.target.closest?.('button,input,a,aside');
 function look(k) {
   if (k == cursor) return;
   cursor = k;

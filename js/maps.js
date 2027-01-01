@@ -58,7 +58,7 @@ async function go(mode, map = next(mode)) {
 }
 // the picked map, or any but the last one
 function next(mode) {
-  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
+  const room = G.net?.busy, want = room ? G.net.map : mode == 'match' ? G.maps.match : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
   if (known(want)) return want;
   // the map made for Horror only comes up by itself there
   const l = (mode == 'horror' ? MAPS : DRAW).filter(id => !room || got[id]);
@@ -69,6 +69,7 @@ G.maps = {
   known, load, go, next, reveal, behind, has: id => !!got[id], get: id => got[id],
   all: () => Promise.all(MAPS.map(load)),
   here: () => MAPS.every(id => got[id]),
+  match: '',
   // the pick for a 1v1 against a bot, '' is random. The pick for a room is in net.js
   duel: '',
   // the same for Horror

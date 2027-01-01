@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SILLY } from './anim.js';
 import { tallOf } from './core.js';
-const W = 232, H = 190, EVERY = 1 / 30, BARS = 8; // a new dance every 8 beats
+const W = 348, H = 285, EVERY = 1 / 30, BARS = 8; // a new dance every 8 beats
 let G, make, stage, cam, list = [], wait = 0, beats = 0, last = 0;
 const S = { play: 'rest', fx: 'dance', beat: 0, dance: '' };
 export function initCrew(g, showMonke) { G = g; make = showMonke; }
