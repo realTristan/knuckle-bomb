@@ -52,7 +52,11 @@ const finale={
   // a zombie broke something, no bang
   zsmash(p){G.fx?.crumbs?.(p,1.5)},
   nuke(p,d){G.fx?.explode?.(p,Math.max(10,d.r),{nuke:1})},
-  blackhole(p,d){G.fx?.explode?.(p,d.r,{c:'#a35cff',c2:'#2a1250'});G.fx?.ring?.(p,d.r*2,.4,'#4be1ff',0)},
+  blackhole(p,d){
+    G.fx?.explode?.(p,d.r,{c:'#a35cff',c2:'#2a1250'});G.fx?.ring?.(p,d.r*2,.4,'#4be1ff',0);G.fx?.ring?.(p,d.r*2.8,.7,'#a35cff');
+    burst(cube,p,40,17,15,i=>({c:['#a35cff','#4be1ff','#2a1250','#d9b3ff'][i%4],s:rr(.18,.5),life:rr(.8,1.6)}));
+    burst(spark,p,30,26,22,i=>({c:i%2?'#d9b3ff':'#fff',s:rr(1,2),line:1.6,life:rr(.3,.6)}));
+  },
   jam(p,d){
     G.fx?.explode?.(p,d.r,{c:'#ff6a9c',c2:'#8b1239'});G.fx?.splat?.(p,'#d3134f',d.r*1.5);
     burst(cube,p,14,8,11,i=>({c:i%3?'#d3134f':'#ff6a9c',s:rr(.1,.28),life:rr(.7,1.4)}));
@@ -67,12 +71,13 @@ export function onBoom(p,d){
   const n=G.world?.blast?.(p,d.r*.82,d.s);
   if(n&&d.by)G.rules?.smashed?.(d.by,n);
 }
+// it goes off: keys and strings everywhere
 function pianoCrash(p,d,near){
-  sound('boom',p,{vol:.7});G.fx?.shake?.(.9*near);G.fx?.punch?.(near);
+  G.fx?.explode?.(p,d.r);G.fx?.shake?.(.5*near);G.fx?.punch?.(near);
   if(near>.3)G.hitstop(.09);
-  d1.copy(p).y+=.15;G.fx?.ring?.(d1,6,.45,'#fff',1);
-  burst(smoke,d1,20,8,3,()=>({drag:4,s:rr(.3,.7),c:'#fff6e8',c2:'#c9b199',op:.75,life:rr(.5,.9)}));
-  burst(cube,d1,34,8,12,i=>({s:i%2?rr(.12,.24):rr(.2,.5),c:i%2?'#fff9ee':'#33244e',life:rr(.9,1.7),b:.45}));
+  d1.copy(p).y+=.15;G.fx?.ring?.(d1,d.r*2,.55,'#fff',1);
+  burst(cube,d1,46,15,18,i=>({s:i%3?rr(.14,.3):rr(.25,.6),c:['#fff9ee','#15101f','#33244e'][i%3],life:rr(1.2,2.2),b:.45}));
+  burst(spark,d1,26,18,20,i=>({c:i%2?'#ffcb1f':'#fff9ee',s:rr(1.4,2.6),line:2.2,life:rr(.4,.9),g:16}));
 }
 const PARTY=['#ee2f78','#ffcb1f','#4be1ff','#35c46a','#7c3df0'];
 function discoPop(p,d,near){

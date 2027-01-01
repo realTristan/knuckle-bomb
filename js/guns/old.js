@@ -219,6 +219,8 @@ export default {
       take('piano', 1, p => { p.crack(.9, 3000); p.pluck(150, .12, .8, { soft: .5, bend: .5 }); p.struck('log', 170, .35, { dl: .02, d: .5 }); [19, 16, 12, 7, 4, 0, -5, -8].forEach((n, i) => p.pluck(523 * p.semi(n), .4, .75, { dl: .06 + i * .075, soft: .25 })); p.room('box', .3); });
     },
     sounds: {
+      // it lands on every wrong key and stays there
+      chord({ take }) { take('piano_chord', .6, p => { p.crack(.8, 2600); p.struck('log', 95, 1.2, { d: 1.2 }); for (const f of [131, 139, 185, 196, 277, 294, 415]) p.pluck(f, .55, .6, { soft: .15 }); p.room('box', .25); }, .6, { takes: 1 }); },
       // everything in it at once: strings, wood, and the lid comes down last
       boom({ take, dip }) {
         take('piano_boom', 2.6, p => {

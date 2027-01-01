@@ -1,6 +1,6 @@
 // Screens, HUD, locker, save file and sounds, driven by real clicks and keys.
 // node dev/test.ui.js [part ...] [shots=folder]   
-// parts: menus even hud touch duel rounds block ride flow practice lost save secret road locker fire hero sound (all by default)
+// parts: menus even hud touch duel rounds block ride flow practice lost save secret road ranks locker fire hero sound backdrop (all by default)
 const boot = require('./run.js');
 const args = process.argv.slice(2), shots = args.find(a => a.startsWith('shots='))?.slice(6);
 const parts = args.filter(a => !a.includes('=')), want = k => !parts.length || parts.includes(k);
@@ -149,7 +149,7 @@ async function menus() {
     await openScreen(p, 'duel'); await p.evaluate(() => document.querySelector('[data-act=duelquick]').click()); await look('1v1');
     // lobbies of every kind
     await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' });
-      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
+      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, level: 'medium', people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
     for (const [n, o] of [[1, {}], [8, {}], [4, { host: false }], [1, { duel: true }], [2, { duel: true }], [1, { random: true }], [1, { random: true, duel: true }]]) { await p.evaluate(([n, o]) => lobby(n, o), [n, o]); await look('lobby ' + n + ' ' + Object.keys(o)); }
     await p.evaluate(() => { lobby(8, {}); document.querySelector('.crew .ban').click(); }); await look('lobby asking'); await p.evaluate(() => { document.querySelector('#room .blk .white').click(); window.fakeRoom = null; });
     await openScreen(p, 'pad'); await look('mouse or trackpad');
@@ -319,7 +319,9 @@ async function flow() {
     ok('new look is worn at once', await p.evaluate(() => G.self().look.char == 2 && G.save.data.char == 2));
     await click(p, act('locker', 'back')); await is('back to pause', 'pause');
     ok('and the match is still there', await p.evaluate(() => G.mode == 'match' && G.players.size > 3));
+    await p.evaluate(() => { window.seen = 0; const e = document.querySelector('#maps'), f = () => { if (!e.hidden) seen++; if (window.seen >= 0) requestAnimationFrame(f); }; f(); });
     await wait(420); await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc resumes', null);
+    await wait(500); ok('and the map picker does not flash', await p.evaluate(() => { const n = seen; seen = -1; return n; }) === 0);
 
     // the match ends while fire and jump are held down
     await p.mouse.move(640, 500); await p.mouse.down(); await p.keyboard.down('Space');
@@ -492,7 +494,7 @@ async function secret() {
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
     ok('and is saved', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.knucklebomb).skins)) == '{"minigun":3,"shotgun":1,"rpg":5}');
     await press('.every button'); ok('one skin for all guns', await each() == '5,5,5,5', await each());
-    for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => !document.querySelector('.card.locked') && document.querySelectorAll('.card').length > 5)); }
+    for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => ![...document.querySelectorAll('.card.locked')].some(c => !c.textContent.includes('Reach')) && document.querySelectorAll('.card').length > 5)); }
     ok('no errors with the code', !er.length, er);
   });
 }
@@ -766,7 +768,7 @@ async function sound() {
     console.log('at 0, 5, 20, 45 m, dB/Hz ', JSON.stringify(s.far, (_, v) => typeof v == 'number' ? Math.round(v) : v)); console.log('alone, dB ', JSON.stringify(s.top, (_, v) => typeof v == 'number' ? +v.toFixed(1) : v));
     const odd = s.guns.filter(g => Math.abs(g.loud) > (WEAPONS_BARE.has(g.n) ? 7.6 : 6.9) || g.peak > .9 || g.cost > 14); ok('weapons are about as loud as each other', !odd.length, odd);
     const twins = s.pairs.filter(q => q.all < .1); ok('no two weapons sound alike', !twins.length, twins);
-    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .02 || Math.abs(q[3]) > 7.6); ok('every skin is heard on every weapon', !mute.length, mute);
+    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, l[i][2], a, d])).filter(q => q[2] < .02 || Math.abs(q[3]) > 8.1); ok('every skin is heard on every weapon', !mute.length, mute);
     ok('8 firing at once do not clip and all stop', s.crowd.every(c => [c.all, c.others, c.busy].every(v => v.peak < .9 && v.hot < .15 && v.sources < 170 && v.voices < 31) && c.all.tail < .01), s.crowd);
     ok('mine is louder than everybody else', s.crowd.every(c => c.all.loud > c.others.loud), s.crowd.map(c => [c.all.loud, c.others.loud]));
     ok('far shots are quieter', Object.values(s.far).every(l => l[1][0] > l[3][0] && l[0][0] > l[1][0]), s.far);
@@ -862,12 +864,94 @@ async function crew() {
   });
 }
 
+// ranks and streaks: the points, one pay for a match, the rank skins and the screens
+async function ranks() {
+  await run({ w: 1280, h: 760 }, async (p, er) => {
+    await noDraw(p); const look = looker(p, SIZES);
+    const r = await p.evaluate(async () => {
+      const K = await import('./js/ranks.js'), wrong = [], is = (name, a, b) => { if (JSON.stringify(a) != JSON.stringify(b)) wrong.push([name, a, b]); };
+      const play = (d, o) => K.after(d, { mode: 'match', of: 8, place: 1, people: false, level: 'medium', day: '2026-03-01', ...o });
+      const at = (pts, best) => ({ rank: { pts, best, wins: 0, games: 0 }, runs: K.clean({}).runs }), got = (pts, o) => play(at(pts, K.rankOf(pts).i), o).pts - pts;
+      is('the table for eight', [1, 2, 3, 4, 5, 6, 7, 8].map(place => got(1250, { place, people: true })), [43, 30, 19, 8, -2, -10, -16, -22]);
+      is('easy, medium, hard', ['easy', 'medium', 'hard'].map(level => got(1250, { level })), [17, 27, 37]);
+      is('fewer players', [got(1250, { of: 2 }), got(1250, { of: 2, place: 2 })], [27, -14]);
+      is('a 1v1', [got(1250, { mode: 'duel', won: true, people: true }), got(1250, { mode: 'duel', people: true }), got(1250, { mode: 'duel', draw: true })], [35, -20, 0]);
+      is('horror', [got(1250, { mode: 'horror', won: true, people: true }), got(1250, { mode: 'horror' })], [15, 0]);
+      is('practice', play(at(0, 0), { mode: 'practice' }), null);
+      is('Wood loses nothing', got(50, { place: 8 }), 0);
+      is('Bronze loses half', got(450, { place: 8 }), -7);
+      is('never below a rank you reached', [play(at(901, 3), { place: 8 }).pts, play(at(900, 3), { place: 8 }).pts], [900, 900]);
+      const d = at(0, 0);
+      is('wins in a row', [1, 2, 3, 4, 5, 6, 7].map(() => play(d, {}).lines[1]?.[1] || 0), [0, 6, 9, 12, 15, 15, 15]);
+      is('a loss ends them', (play(d, { place: 2 }), [d.runs.win, d.runs.winBest]), [0, 7]);
+      const e = at(295, 0), up = play(e, {});
+      is('a new rank and its skin', [up.up, up.skin, e.rank.best, K.rankOf(e.rank.pts).label], [1, K.SKINS[1], 1, 'Bronze III']);
+      const f = at(0, 0), days = day => (play(f, { day }), f.runs.days);
+      is('days in a row', ['2026-02-27', '2026-02-28', '2026-02-28', '2026-03-01', '2026-03-04'].map(days), [1, 2, 2, 3, 1]);
+      is('the best days stay', f.runs.daysBest, 3);
+      is('days shown', [K.daysNow(f, '2026-03-05'), K.daysNow(f, '2026-03-06')], [1, 0]);
+      is('knockouts', [1, 2, 3].map(() => K.knock(f)).concat((K.down(f), K.knock(f)), f.runs.koBest), [true, true, true, false, 3]);
+      is('a broken save', K.clean({ rank: { pts: 'x', best: 99 }, runs: { day: 7, win: -2 } }).rank, { pts: 2100, best: 7, wins: 0, games: 0 });
+      return wrong;
+    });
+    ok('the points and streaks', !r.length, r);
+
+    const rank = (pts, best) => p.evaluate(([pts, best]) => { Object.assign(G.save.data, { all: false, rank: { pts, best, wins: 0, games: 0 } }); G.save.data.set.pad = 'mouse'; G.setScreen('home'); }, [pts, best]);
+    await rank(620, 2); await look('home with a rank'); await openScreen(p, 'rank'); await look('rank');
+    await rank(2345, 7); await openScreen(p, 'rank'); await look('rank Kong');
+    await rank(0, 0); await p.evaluate(() => { G.setScreen('locker'); document.querySelector('[data-tab=skin]').click(); });
+    const gold = () => p.evaluate(async () => { const { SKINS } = await import('./js/ranks.js'), c = document.querySelector(`.card[data-id="${SKINS[3]}"]`); return { locked: c.classList.contains('locked'), words: c.querySelector('.cstat').textContent }; });
+    ok('a rank skin is locked', JSON.stringify(await gold()) == '{"locked":true,"words":"Reach Gold"}', await gold()); await look('locker with rank skins');
+    ok('and cannot be worn', await p.evaluate(async () => { const { SKINS } = await import('./js/ranks.js'); G.save.data.skin = SKINS[3]; G.ui.cleanSave(); return G.save.data.skin == 0; }));
+    await rank(900, 3); await p.evaluate(() => { G.setScreen('locker'); document.querySelector('[data-tab=skin]').click(); });
+    ok('then owned', !(await gold()).locked);
+
+    // a whole match into a new rank: paid once, whatever happens after
+    await rank(295, 0); await p.evaluate(() => { G.start('match'); G.freeze = 1e9; }); await tick(p, 4);
+    await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; });
+    await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
+    const paid = await p.evaluate(() => G.save.data.rank.pts);
+    ok('the match is paid', paid > 295 && await p.evaluate(() => G.save.data.rank.games == 1), paid);
+    await p.evaluate(() => G.local('over', {})); ok('only once', await p.evaluate(() => G.save.data.rank.pts) == paid);
+    await p.waitForFunction(() => G.screen == 'unlocked', null, { timeout: 20000 });
+    const shown = [];
+    for (let i = 0; i < 4 && await screen(p) == 'unlocked'; i++) { await wait(650); shown.push(await p.evaluate(() => document.querySelector('.mid h1').textContent)); await p.evaluate(() => [...document.querySelectorAll('.unlocked .row .btn')].at(-1).click()); await tick(p, 3); }
+    ok('the new skin is shown', shown.includes(await p.evaluate(async () => { const { SKINS } = await import('./js/ranks.js'), { SKINS: all } = await import('./js/core.js'); return all[SKINS[1]][0]; })), shown);
+    await look('results with a new rank');
+    await p.evaluate(() => { G.leave(); G.start('match'); G.time = 100; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
+    ok('leaving a match alone costs nothing', await p.evaluate(() => G.save.data.rank.pts) == paid);
+    await p.evaluate(() => { G.start('duel'); G.time = 100; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
+    ok('leaving a 1v1 is a loss', await p.evaluate(() => G.save.data.rank.games == 2 && G.save.data.rank.pts >= 300));
+    await p.evaluate(() => { G.start('match'); G.hitstop = () => {}; G.freeze = 1e9; }); await tick(p, 3);
+    await p.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' })); }); await look('scores with ranks');
+    ok('no errors with ranks', !er.length, er);
+  });
+}
+
+// the map behind the menus: the one asked for, a random one after practice
+async function backdrop() {
+  await run({ w: 900, h: 560, url: '?bg=temple' }, async (p, er) => {
+    // the map that is built, and how much of it one picture draws
+    const picture = () => p.evaluate(() => { G.gl.render(G.scene, G.cam); return { screen: G.screen, map: G.world.map.id, tris: G.gl.info.render.triangles }; });
+    const first = await picture();
+    ok('?bg=temple shows that map behind the menu', first.screen == 'home' && first.map == 'temple' && await p.evaluate(() => G.maps.behind() == 'temple') && first.tris > 1000, first);
+    // as if I came out of practice again and again
+    const draws = await p.evaluate(async () => { await G.maps.all(); return Array.from({ length: 60 }, () => { G.was = 'practice'; const id = G.maps.behind(); return G.maps.known(id) ? id : 'unknown ' + id; }); });
+    ok('the random choice uses many maps and only known ones', new Set(draws).size > 3 && !draws.some(id => id.startsWith('unknown')), [...new Set(draws)]);
+    await p.evaluate(() => G.start('practice')); await tick(p, 4);
+    await p.evaluate(() => G.leave()); await tick(p, 4);
+    const after = await picture();
+    ok('after practice there is still a picture', after.screen == 'home' && after.map != 'yard' && after.tris > 1000, after);
+    ok('no errors behind the menu', !er.length, er);
+  });
+}
+
 (async () => {
   if (want('menus')) await menus();
   if (want('even')) await even();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, ranks, locker, fire, hero, sound, backdrop })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

@@ -2,6 +2,7 @@
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
+import { tierOf } from './ranks.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
 import { EMOTES } from './anim.js';
@@ -29,6 +30,20 @@ for (const k in MORE) {
 }
 const SEATS = 8, THINK = .1, PI = Math.PI;
 
+// How good the bots are, picked by the player. Medium changes nothing, the others bend what a bot does anyway.
+// skill, lift: on top of the skill that follows the player. react, aim (error), settle, turn, lead, burst, rest, memory, dodge,
+// jet, ups (way it goes for power ups), pick (of weapons), wait (for the power weapon) are factors. head: chance to aim there.
+// pause: stops a second, per second. mercy: lets a person with less health than this off. Rest is Horror, see horror/bots.js
+export const LEVEL = {
+  easy: { skill: .35, lift: 0, react: 2.4, aim: 1.3, settle: .5, turn: .55, lead: .3, head: 0, burst: .7, rest: 1.7, memory: .4, dodge: .35, jet: 0,
+    ups: .45, pick: .35, wait: 1.5, power: false, cover: false, mercy: 35, pause: .22, see: .65, lunge: .3, hides: .4, pace: .9, bolt: 2.6, sneak: false },
+  medium: { skill: 1, lift: 0, react: 1, aim: 1, settle: 1, turn: 1, lead: 1, head: 0, burst: 1, rest: 1, memory: 1, dodge: 1, jet: 1,
+    ups: 1, pick: 1, wait: 1, power: true, cover: false, mercy: 0, pause: 0, see: 1, lunge: 1, hides: 1, pace: 1, bolt: 1, sneak: true },
+  hard: { skill: .45, lift: .55, react: .75, aim: .6, settle: 1.6, turn: 1.2, lead: 1.2, head: .3, burst: 1.4, rest: .6, memory: 2, dodge: 1.8, jet: 2,
+    ups: 1.6, pick: 1.5, wait: .4, power: true, cover: true, mercy: 0, pause: 0, see: 1.3, lunge: 2.2, hides: 2, pace: 1, bolt: 1, sneak: true },
+};
+export const level = () => LEVEL[G.save.data.set.bots] || LEVEL.medium;
+
 let G, W, nav = null, navMap = null, count = 0, skill = .28, tuneT = 0, order = 0, paths = 0, ray = 0;
 const brains = new Map(), dummies = [], closet = [];
 const A = V(), B = V(), C = V(), aim = V();
@@ -46,7 +61,9 @@ function addBot() {
   const more = specials().filter(k => !MORE[k].bot.no), all = [...MAIN, ...more, ...more], load = [pick([...LONG, ...more.filter(k => MORE[k].bot.long)])];
   while (load.length < 3) { const k = pick(all); if (!load.includes(k) && (!HOMING.includes(k) || Math.random() < .35)) load.push(k); }
   // every other skin is one more program for the graphics card, so a match has only a few
-  while (closet.length < 3) { const s = pick(SHELF); if (s && !closet.includes(s)) closet.push(s); }
+  // the nuke launcher is rare, and only for the far shot
+  if (Math.random() < .07) load[2] = 'nukelauncher';
+  while (closet.length < 3) { const s = pick(SHELF); if (s && !tierOf(s) && !closet.includes(s)) closet.push(s); }
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
     look: { char: Math.random() * CHARS.length | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * (FITS.length - 1) | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
@@ -110,7 +127,7 @@ function fresh(b) {
   b.path.length = 0;
   Object.assign(b, {
     think: (order++ % 7) * THINK / 7, target: null, goal: '', goalT: 0, want: false, at: -1, last: -1, react: 0, track: 0, lostT: 0,
-    ex: 0, ey: 0, tx: 0, ty: 0, errT: 0, burst: 0, rest: 0, side: Math.random() < .5 ? 1 : -1, sideT: 0, hopT: G.time + rr(.5, 2), slideT: 0,
+    ex: 0, ey: 0, tx: 0, ty: 0, errT: 0, high: false, idle: 0, burst: 0, rest: 0, side: Math.random() < .5 ? 1 : -1, sideT: 0, hopT: G.time + rr(.5, 2), slideT: 0,
     anchorT: G.time, tries: 0, freeT: 0, fx: 0, fz: 0, swapT: 0, goldOff: 0, hurtBy: null, hurtT: -9, taunt: 0, powerT: 0, scan: 0, rideT: 0, rideOff: 0, backT: 0, jets: false,
     lowWall: false, duel: false, cheer: 0, hid: 0, hidAt: 0, open: 0, nerve: rr(1.5, 3.5), coverOff: 0, unseen: 9, from: G.time, zoomT: 0,
   });
@@ -137,7 +154,7 @@ function look(p, b) {
     if (d > 8 && G.powers?.hidden(q)) continue;
     const front = (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d;
     // behind the back they only notice what is close or has hurt them
-    if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3)) continue;
+    if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3 * level().memory)) continue;
     if (sees(p, q)) b.seen.set(q.id, G.time);
   }
 }
@@ -147,10 +164,11 @@ const visible = (b, id, ago = .3) => G.time - (b.seen.get(id) ?? -99) < ago;
 
 function choose(p, b) {
   let best = null, top = -1e9;
+  const L = level();
   for (const q of G.players.values()) {
     if (q === p || !q.alive || q.dummy) continue;
     const d = p.p.distanceTo(q.p), ago = G.time - (b.seen.get(q.id) ?? -99);
-    let s = -d * 1.5 + (ago < .7 ? 70 : ago < 4 ? 20 : 0);
+    let s = -d * 1.5 + (ago < .7 ? 70 : ago < 4 * L.memory ? 20 : 0);
     if (q.golden) s += 55;
     if (q.crown) s += 10 + b.brave * 8;
     if (b.hurtBy == q.id && G.time - b.hurtT < 4) s += 22;
@@ -169,23 +187,24 @@ function choose(p, b) {
   if (id == b.target) return best;
   b.target = id;
   b.track = 0;
-  b.react = G.time + rr(.25, .45) + (1 - smart(b)) * .12;
+  b.react = G.time + (rr(.25, .45) + (1 - smart(b)) * .12) * L.react;
   b.burst = 0;
   return best;
 }
-const smart = b => dueling() ? clamp(G.save.data.duelSkill ?? .35, .05, .95) : clamp((G.mode == 'zombie' ? .5 : skill) + b.bias, .02, .95);
+const smart = b => (dueling() ? clamp(G.save.data.duelSkill ?? .35, .05, .95) : clamp((G.mode == 'zombie' ? .5 : skill) + b.bias, .02, .95)) * level().skill + level().lift;
 function weaponFor(p, b, d) {
   if (WEAPONS[p.w]?.power || chaosKind() == 'minigun' || G.time < b.swapT) return;
   let best = p.w, top = -9;
+  const L = level();
   for (const k of p.load) {
     const D = G.weapons.defs?.[k];
-    if (!D || D.power) continue;
+    if (!D || D.power || d < TIP[k]?.min) continue;
     const far = Math.min(D.range, 80);
-    let s = (d < far * .85 ? 2 : 0) - Math.abs(far * .4 - d) / 22 + (b.fav[k] || 0) + (k == p.w ? .4 : 0);
+    let s = (d < far * .85 ? 2 : 0) - Math.abs(far * .4 - d) / 22 * L.pick + (b.fav[k] || 0) + (k == p.w ? .4 : 0);
     if (D.clip && p.ammo[k] === 0) s -= 1.5;
     if (s > top) { top = s; best = k; }
   }
-  if (best != p.w) { p.w = best; b.swapT = G.time + rr(2, 4); }
+  if (best != p.w) { p.w = best; b.swapT = G.time + rr(2, 4) / L.pick; }
 }
 
 // where to go. b.goal is a short word, b.goalP the place
@@ -215,7 +234,8 @@ function powerFor(p, far, only) {
   return best;
 }
 function decide(p, b, foe) {
-  const R = G.rules, ck = chaosKind(), d = foe ? p.p.distanceTo(foe.p) : 99, near = foe && visible(b, foe.id) && d < 22;
+  const L = level(), R = G.rules, ck = chaosKind(), d = foe ? p.p.distanceTo(foe.p) : 99, near = foe && visible(b, foe.id) && d < 22;
+  if (b.goal != 'cover') b.hid = 0;
   if (ck == 'lava' && p.p.y < 3) {
     if (b.goal != 'up' || G.time > b.goalT) aimFor(p, b, 'up', 0, 0, 0, 5);
     return;
@@ -232,10 +252,20 @@ function decide(p, b, foe) {
     return;
   }
   if (p.hp < 38 * (1.3 - b.brave) + 8 && near && d < 20 && !G.powers?.has(p, 'shield')) {
-    const h = powerFor(p, 24, 'heal');
+    const h = powerFor(p, 24 * L.ups, 'heal');
     if (h) { if (b.goal != 'crate' || over) aimFor(p, b, 'crate', h.x, h.y, h.z, 3.5); return; }
     if (b.goal != 'flee' || over) wander(p, b, 'flee', n => Math.hypot(n.x - foe.p.x, n.z - foe.p.z) - Math.hypot(n.x - p.p.x, n.z - p.p.z) * .7, 3.5);
     return;
+  }
+  // the good ones reload behind something
+  if (b.goal == 'cover') {
+    if (G.time < (b.hid || b.goalT)) return;
+    b.goal = '';
+    b.hid = 0;
+    b.coverOff = G.time + rr(3, 6);
+  } else if (L.cover && near && dry(p) && G.time > b.coverOff) {
+    if (place(p, b, foe, true)) return;
+    b.coverOff = G.time + 1.5;
   }
   if (!over && b.goal && b.goal != 'hunt' && b.goal != 'hide') return;
   const g = R?.golden;
@@ -244,7 +274,7 @@ function decide(p, b, foe) {
     if (Math.random() < .25 + b.greed * .3 + skill * .3) return aimFor(p, b, 'gold', g.p.x, g.p.y, g.p.z, 3);
     b.goldOff = G.time + rr(5, 9);
   }
-  const up = powerFor(p, near ? 12 : 20 + b.greed * 20);
+  const up = powerFor(p, (near ? 12 : 20 + b.greed * 20) * L.ups);
   if (up) return aimFor(p, b, 'crate', up.x, up.y, up.z, 4);
   let crate = null, cd = near ? 9 : 14 + b.greed * 22;
   if (R?.crates) for (const c of R.crates.values()) {
@@ -258,9 +288,12 @@ function decide(p, b, foe) {
       if (!v.driver && !v.dead && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 18 && Math.abs(v.p.y - p.p.y) < 8) return aimFor(p, b, 'car', v.p.x, v.p.y, v.p.z, 6);
     }
   }
-  if (foe) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
+  if (foe && !spare(foe)) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
   if (over || !b.goal) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3 + n.y * .5, 7);
 }
+// an easy bot does not go for the last bit of a person
+const spare = q => !q.bot && q.hp < level().mercy;
+const dry = p => (G.weapons.reloading?.(p) ?? -1) >= 0 || !!G.weapons.defs?.[p.w]?.clip && p.ammo[p.w] === 0;
 // duel: fight in the open for a while, go behind something to reload or when it hurts, then peek out again
 function blocked(n, foe) {
   A.copy(foe.p).y += foe.eye * foe.scale;
@@ -286,12 +319,12 @@ function place(p, b, foe, hide) {
 }
 function tactics(p, b, foe) {
   if (!foe) { b.hid = 0; if (G.time > b.goalT || !b.goal) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3, 4); return; }
-  const see = visible(b, foe.id, .25), D = G.weapons.defs?.[p.w], empty = (G.weapons.reloading?.(p) ?? -1) >= 0 || !!D?.clip && p.ammo[p.w] === 0;
+  const L = level(), see = visible(b, foe.id, .25), empty = dry(p);
   b.open = see ? b.open + THINK : Math.max(0, b.open - THINK * .5);
   if (see) b.unseen = 0;
   else if ((b.unseen += THINK) > .7) b.lost = true;
   // everybody needs a moment when somebody comes around a corner
-  if (see && b.lost) { b.lost = false; b.react = G.time + rr(.24, .42) + (1 - smart(b)) * .2; b.track *= .3; b.burst = 0; }
+  if (see && b.lost) { b.lost = false; b.react = G.time + (rr(.24, .42) + (1 - smart(b)) * .2) * L.react; b.track *= .3; b.burst = 0; }
   const late = G.time - b.from > 50; // time runs out, so go and get it
   if (b.goal == 'cover') {
     if (!b.hid && G.time < b.goalT) return;
@@ -308,7 +341,7 @@ function tactics(p, b, foe) {
   }
   if (see) { if (b.goal != 'hunt' || G.time > b.goalT) aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, 1); return; }
   if (b.goal && G.time < b.goalT) return;
-  if (b.unseen < 4 && Math.random() < .6 && place(p, b, foe, false)) return;
+  if (b.unseen < 4 * L.memory && Math.random() < .6 && place(p, b, foe, false)) return;
   // no peeking through walls: only a rough idea where the other one is
   const e = Math.min(6, 1 + b.unseen);
   aimFor(p, b, 'hunt', foe.p.x + rr(-e, e), foe.p.y, foe.p.z + rr(-e, e), rr(1.2, 2));
@@ -381,11 +414,13 @@ function guard(p, b) {
 }
 // who to go for, with what, and where
 function plan(p, b) {
+  const L = level();
+  if (L.pause && Math.random() < L.pause * THINK) b.idle = G.time + rr(.5, 1.1);
   const foe = choose(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
   weaponFor(p, b, d);
   // a power weapon comes out when there is somebody worth it
-  if (p.power && !WEAPONS[p.w]?.power && foe && visible(b, foe.id) && d > 9 && d < 34) {
-    if ((b.powerT += THINK) > lerp(11, 1, skill)) { b.powerT = 0; G.weapons.power?.(p); b.react = Math.max(b.react, G.time + .35); }
+  if (p.power && (L.power || foe?.bot) && !WEAPONS[p.w]?.power && foe && visible(b, foe.id) && d > 9 && d < 34) {
+    if ((b.powerT += THINK) > lerp(11, 1, skill) * L.wait) { b.powerT = 0; G.weapons.power?.(p); b.react = Math.max(b.react, G.time + .35 * L.react); }
   }
   if (dueling()) tactics(p, b, foe); else decide(p, b, foe);
 }
@@ -398,7 +433,7 @@ function think(p, b) {
     if (G.horror?.on) G.horror.think(p, b, KIT); else plan(p, b);
   }
   // stuck?
-  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || b.hid || b.goal == 'lift' && flat(p.p, b.goalP) < 1.5) {
+  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || G.time < b.idle || b.hid || b.goal == 'lift' && flat(p.p, b.goalP) < 1.5) {
     b.anchor.copy(p.p);
     b.anchorT = G.time;
     b.tries = 0;
@@ -461,19 +496,20 @@ function flavour(p, b, c) {
   const next = nav.nodes[b.path[Math.min(b.at + 2, b.path.length - 1)] >> 2], x = next.x - p.p.x, z = next.z - p.p.z, l = Math.hypot(x, z);
   if (l < 5 || Math.abs(next.y - p.p.y) > 1 || (x * c.x + z * c.z) / l < .85) return;
   if (Math.random() < .45) b.slideT = G.time + rr(.4, .8); else c.jump = true;
-  b.hopT = G.time + lerp(3.2, .7, b.zip) * rr(.6, 1.4);
+  b.hopT = G.time + lerp(3.2, .7, b.zip) * rr(.6, 1.4) / level().dodge;
 }
 // circle around the one we are fighting
 function dance(p, b, c, q, d, dt) {
+  const L = level();
   const D = G.weapons.defs?.[p.w] || {}, want = clamp((D.range || 20) * .42, 3.6, 15) * (p.hp < 40 ? 1.4 : 1);
   const dx = (q.p.x - p.p.x) / d, dz = (q.p.z - p.p.z) / d, k = clamp((d - want) / 5, -1, 1);
-  if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5); if (Math.random() < .6) b.side = -b.side; }
-  const s = b.side * (1 - Math.abs(k) * .55);
+  if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5) / L.dodge; if (Math.random() < .6) b.side = -b.side; }
+  const s = b.side * (1 - Math.abs(k) * .55) * Math.min(1, L.dodge);
   c.x = dx * k - dz * s; c.z = dz * k + dx * s;
-  if (firm(p) && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1); b.jets = Math.random() < .35; }
+  if (firm(p) && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1) / L.dodge; b.jets = Math.random() < .35 * L.jet; }
   if (!firm(p) && b.jets && p.fuel > .25) c.jet = true;
   // drop on them from above
-  if (!p.ground && p.p.y - q.p.y > 3.5 && d < 7 && flat(p.p, q.p) < 3 && Math.random() < dt * 5) c.slam = true;
+  if (!p.ground && p.p.y - q.p.y > 3.5 && d < 7 && flat(p.p, q.p) < 3 && Math.random() < dt * 5 * L.jet) c.slam = true;
 }
 // look at the ground and the wall just ahead
 function feel(p, b, c) {
@@ -509,6 +545,7 @@ function steer(p, b, dt, foe) {
   const d = foe ? Math.max(.5, flat(p.p, foe.p)) : 99, fight = foe && visible(b, foe.id, .5) && Math.abs(foe.p.y - p.p.y) < 9;
   const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover', 'lift', 'group'].includes(b.goal);
   b.duel = false;
+  if (G.time < b.idle && !busy) return;
   const cx = b.goalP.x - p.p.x, cz = b.goalP.z - p.p.z, cl = Math.hypot(cx, cz);
   if (b.goal == 'cover' && p.ground && cl < 2.3) {
     if (!b.hid) { b.hidAt = G.time; b.hid = G.time + rr(.9, 1.8); }
@@ -523,7 +560,7 @@ function steer(p, b, dt, foe) {
     const x = b.goalP.x - p.p.x, z = b.goalP.z - p.p.z, l = Math.hypot(x, z);
     if (b.goal && b.goal != 'up' && l > .5) { c.x = x / l; c.z = z / l; if (b.goalP.y - p.p.y > 1.5 && l < 6) { c.jump ||= firm(p); c.jet = true; } }
     else if (l <= .5) b.goalT = 0;
-  } else if (!firm(p) && G.time > b.hopT && b.body.airT > .15 && Math.random() < dt * 5 * b.zip && p.v.y < 6) {
+  } else if (!firm(p) && G.time > b.hopT && b.body.airT > .15 && Math.random() < dt * 5 * b.zip * level().jet && p.v.y < 6) {
     // a wall in reach on the way: grab it and go
     const n = nav.nodes[b.path[Math.min(b.at + 2, b.path.length - 1)] >> 2];
     C.set(n.x - p.p.x, 0, n.z - p.p.z);
@@ -534,7 +571,7 @@ function steer(p, b, dt, foe) {
 
 // ---------- aiming and firing ----------
 function shoot(p, b, dt, foe) {
-  const D = G.weapons.defs?.[p.w], s = smart(b);
+  const L = level(), D = G.weapons.defs?.[p.w], s = smart(b), easeOff = !!foe && spare(foe);
   let yaw = p.yaw, pitch = 0, ready = false, d = 99;
   p.firing = false;
   // far away and standing on something: aim down the gun, which is slower to walk with
@@ -544,39 +581,42 @@ function shoot(p, b, dt, foe) {
   if (foe && D && visible(b, foe.id, .45)) {
     b.lostT = 0;
     if (G.time > b.react) b.track += dt;
-    aim.copy(foe.p).y += (TIP[p.w]?.feet && foe.ground ? .5 : 1.3) * foe.scale;
+    aim.copy(foe.p).y += (TIP[p.w]?.feet && foe.ground ? .5 : b.high && D.speed == Infinity ? 2.3 : 1.3) * foe.scale;
     A.copy(p.p).y += p.eye * p.scale;
     d = aim.distanceTo(A);
     const t = D.speed ? Math.min(1.2, d / D.speed) : 0;
-    if (t) { aim.addScaledVector(foe.v, t * lerp(.55, 1, s)); if (!foe.ground) aim.y -= foe.v.y * t * .5; }
+    if (t) { aim.addScaledVector(foe.v, t * Math.min(1, lerp(.55, 1, s) * L.lead)); if (!foe.ground) aim.y -= foe.v.y * t * .5; }
     const arc = ARC[p.w];
     if (arc) aim.y += Math.max(-2, arc[0] * G.grav * t * t / 2 - arc[1] * t);
     aim.sub(A);
     // human hands: a wandering error that settles down the longer they track somebody
     if ((b.errT -= dt) < 0) {
       b.errT = rr(.3, .65);
-      const run = Math.hypot(foe.v.x, foe.v.z), e = lerp(.3, .02, Math.sqrt(s)) * (1 + 1.9 * Math.exp(-b.track * 1.1)) * (1 + Math.min(run, 22) * .035) * (p.zoom ? .75 : 1);
+      const run = Math.hypot(foe.v.x, foe.v.z), e = lerp(.3, .02, Math.sqrt(s)) * (1 + 1.9 * Math.exp(-b.track * 1.1 * L.settle)) * (1 + Math.min(run, 22) * .035) * (p.zoom ? .75 : 1) * L.aim * (easeOff ? 2 : 1);
       b.tx = gauss() * e * 1.3; b.ty = gauss() * e * .8;
+      b.high = !!L.head && Math.random() < L.head;
     }
     yaw = Math.atan2(-aim.x, -aim.z) + b.ex;
     pitch = Math.atan2(aim.y, Math.hypot(aim.x, aim.z)) + b.ey;
     ready = G.time > b.react && d < D.range * 1.15 && !(d < TIP[p.w]?.min);
   } else {
     b.track = Math.max(0, b.track - dt);
+    // nobody in sight: a good time to fill up
+    if (L.cover && D?.clip && p.ammo[p.w] < D.clip * .4) G.weapons.reload?.(p);
     const c = b.body, v = Math.hypot(c.x, c.z);
     if (b.hid && foe) yaw = Math.atan2(p.p.x - foe.p.x, p.p.z - foe.p.z);
     else if (v > .3) yaw = Math.atan2(-c.x, -c.z);
   }
   const ease = 1 - Math.exp(-dt * 6);
   b.ex += (b.tx - b.ex) * ease; b.ey += (b.ty - b.ey) * ease;
-  const off = turn(p.yaw, yaw), rate = lerp(3.5, 9, s) * (.35 + Math.abs(off) * 2.5) * dt;
+  const off = turn(p.yaw, yaw), rate = lerp(3.5, 9, s) * (.35 + Math.abs(off) * 2.5) * L.turn * dt;
   p.yaw += clamp(off, -rate, rate);
   if (has(p, 'dance')) p.yaw += .7 * dt;
   p.yaw = turn(0, p.yaw);
   p.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -rate, rate), -1.5, 1.5);
   if (!ready) { b.burst = 0; return; }
   // short bursts with a breath in between
-  if (b.burst <= 0 && (b.rest -= dt) <= 0) { b.burst = rr(.25, .6) + s * .6; b.rest = lerp(2.4, .15, s) * rr(.6, 1.4) * (HOMING.includes(p.w) ? 2.2 : 1); }
+  if (b.burst <= 0 && (b.rest -= dt) <= 0) { b.burst = (rr(.25, .6) + s * .6) * L.burst; b.rest = lerp(2.4, .15, s) * rr(.6, 1.4) * (HOMING.includes(p.w) ? 2.2 : 1) * L.rest * (easeOff ? 2.5 : 1); }
   if (b.burst <= 0) return;
   b.burst -= dt;
   if (Math.abs(turn(p.yaw, yaw)) > .16 || Math.abs(pitch - p.pitch) > .16) return;
@@ -617,9 +657,9 @@ function drive(p, b, v, dt, foe) {
     aim.sub(A.copy(v.p).setY(v.p.y + 2.6));
     yaw = Math.atan2(-aim.x, -aim.z) + b.ex;
     pitch = Math.atan2(aim.y, Math.hypot(aim.x, aim.z)) + b.ey;
-    if ((b.errT -= dt) < 0) { b.errT = rr(.3, .7); b.ex = gauss() * lerp(.2, .04, smart(b)); b.ey = b.ex * .4; }
+    if ((b.errT -= dt) < 0) { b.errT = rr(.3, .7); b.ex = gauss() * lerp(.2, .04, smart(b)) * level().aim; b.ey = b.ex * .4; }
   }
-  const off = turn(p.yaw, yaw), rate = 4 * dt;
+  const off = turn(p.yaw, yaw), rate = 4 * level().turn * dt;
   p.yaw = turn(0, p.yaw + clamp(off, -rate, rate));
   p.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -rate, rate), -1.2, 1.2);
   wheel.fire = !!seen && Math.abs(off) < .2 && d < 45 && G.time > b.react && G.time % 2.4 < .5 + smart(b);
@@ -697,6 +737,8 @@ export function init(g) {
     if (!b || !d.by || d.by == d.id) return;
     b.hurtBy = d.by;
     b.hurtT = G.time;
+    // the good ones change direction when hit
+    if (level().dodge > 1 && Math.random() < .5) { b.side = -b.side; b.sideT = G.time + .4; }
   });
   G.on('die', d => {
     const k = G.players.get(d.by), p = G.players.get(d.id);

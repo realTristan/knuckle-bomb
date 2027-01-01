@@ -1,0 +1,119 @@
+// Ranks and personal streaks. Plain logic on the save data: no screen and no three.js.
+// d.rank = { pts, best (highest rank ever reached, 0 to 7), wins, games }
+// d.runs = { win, winBest, ko, koBest, day 'YYYY-MM-DD', days, daysBest }. It is all for show, nothing here is trusted by others
+import { ALL } from './skins/index.js';
+
+// c: the bright colour of the badge, dark: what is behind it
+export const RANKS = [['Wood', '#d9a066', '#7a4f26'], ['Bronze', '#f29a55', '#8a4320'], ['Silver', '#e4ebfa', '#6f7ca8'], ['Gold', '#ffcb1f', '#a86c00'],
+  ['Platinum', '#8ff5e2', '#1e8f86'], ['Diamond', '#8fd4ff', '#2459e0'], ['Master', '#cf9bff', '#5a24b8'], ['Kong', '#ff6aa5', '#9c0f4c']].map(([name, c, dark]) => ({ name, c, dark }));
+const KONG = RANKS.length - 1, STEP = 100, RANK = 3 * STEP;
+// rank index -> the skin only that rank gives. A skin says so with tier
+export const SKINS = {};
+ALL.forEach((s, i) => { if (s.tier) SKINS[s.tier] = i; });
+export const tierOf = i => ALL[i]?.tier | 0;
+
+const labelOf = pts => {
+  const i = Math.min(KONG, pts / RANK | 0);
+  return i == KONG ? RANKS[i].name : RANKS[i].name + ' ' + ['III', 'II', 'I'][pts % RANK / STEP | 0];
+};
+// step: 3, 2, 1 as on the badge, 0 for Kong
+export function rankOf(pts) {
+  const p = Math.max(0, pts | 0), i = Math.min(KONG, p / RANK | 0), top = i == KONG, at = p - p % STEP + STEP;
+  return { i, pts: p, step: top ? 0 : 3 - (p % RANK / STEP | 0), name: RANKS[i].name, label: labelOf(p), into: top ? 1 : p % STEP / STEP,
+    next: top ? null : { label: labelOf(at), need: at - p } };
+}
+
+// ---------- the save ----------
+const int = (v, max = 1e6) => Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0;
+const DAY = /^\d{4}-\d\d-\d\d$/;
+export function clean(d) {
+  const a = d?.rank || {}, b = d?.runs || {};
+  let pts = int(a.pts);
+  const best = Math.max(int(a.best, KONG), rankOf(pts).i);
+  pts = Math.max(pts, best * RANK);
+  return {
+    rank: { pts, best, wins: int(a.wins), games: int(a.games) },
+    runs: { win: int(b.win), winBest: int(b.winBest), ko: int(b.ko), koBest: int(b.koBest), day: typeof b.day == 'string' && DAY.test(b.day) ? b.day : '', days: int(b.days), daysBest: int(b.daysBest) },
+  };
+}
+// the game open in two tabs: the one that played more has the points, and no best gets smaller
+export function merge(d, other) {
+  const a = clean(d), b = clean(other);
+  if (b.rank.games > a.rank.games) { a.rank = { ...b.rank, best: Math.max(a.rank.best, b.rank.best) }; a.runs = { ...b.runs, winBest: Math.max(a.runs.winBest, b.runs.winBest), koBest: Math.max(a.runs.koBest, b.runs.koBest), daysBest: Math.max(a.runs.daysBest, b.runs.daysBest) }; }
+  a.rank.best = Math.max(a.rank.best, b.rank.best);
+  for (const k of ['winBest', 'koBest', 'daysBest']) a.runs[k] = Math.max(a.runs[k], b.runs[k]);
+  Object.assign(d, clean(a));
+}
+const ready = d => { if (!d.rank || !d.runs) Object.assign(d, clean(d)); return d; };
+
+// ---------- days, by the local date ----------
+export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+const before = day => { const [y, m, n] = day.split('-').map(Number); return dayOf(new Date(y, m - 1, n - 1)); };
+// a missed day just starts again
+export const daysNow = (d, today = dayOf()) => [today, before(today)].includes(ready(d).runs.day) ? d.runs.days : 0;
+
+// ---------- knockouts in one life ----------
+// one more. True when it is more than ever before
+export function knock(d) {
+  const r = ready(d).runs;
+  if (++r.ko <= r.koBest) return false;
+  r.koBest = r.ko;
+  return true;
+}
+export const down = d => { ready(d).runs.ko = 0; };
+
+// ---------- after a match ----------
+const PLACE = [34, 24, 15, 6, -2, -8, -13, -18], DUEL = { win: 28, loss: -16 }, HORROR = 12;
+const VS = { easy: .5, medium: .8, hard: 1.1 }, PEOPLE = 1.25, ROW = 3, ROW_MOST = 15;
+const ordinal = n => n + (['st', 'nd', 'rd'][n - 1] || 'th');
+// the table is for eight, fewer players are spread over it
+function placed(place, of) {
+  if (of < 2) return 0;
+  const x = (Math.min(place, of) - 1) / (of - 1) * (PLACE.length - 1), i = Math.min(PLACE.length - 2, x | 0);
+  return PLACE[i] + (PLACE[i + 1] - PLACE[i]) * (x - i);
+}
+// result = { mode: match | duel | horror | practice, place, of, won, draw, left, people (others were there), level (of the bots),
+// ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
+export function after(d, result) {
+  const { mode, place, of, draw, left, people, level } = result;
+  if (!['match', 'duel', 'horror'].includes(mode)) return null;
+  const { rank, runs } = ready(d), from = rank.pts, was = rank.best, now = rankOf(from);
+  const won = !left && !draw && (mode == 'match' ? place == 1 && of > 1 : !!result.won);
+  let base, why;
+  if (mode == 'match') { base = placed(left ? of : place, of); why = `${ordinal(place)} place`; }
+  else if (mode == 'duel') { base = draw && !left ? 0 : won ? DUEL.win : DUEL.loss; why = draw ? 'Draw' : won ? 'Win' : 'Loss'; }
+  else { base = won ? HORROR : 0; why = won ? 'You won' : 'Good try'; }
+  let n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
+  // losing costs less at the start
+  if (n < 0) n = now.i == 0 ? 0 : now.i == 1 ? Math.round(n / 2) : n;
+  const lines = [[left ? 'You left' : why, n]], streaks = [];
+  rank.games++;
+  if (won) {
+    rank.wins++;
+    runs.win++;
+    if (runs.win > 1) lines.push([`${runs.win} wins in a row`, Math.min(ROW_MOST, ROW * runs.win)]);
+    if (runs.win > runs.winBest) { runs.winBest = runs.win; if (runs.win > 1) streaks.push({ k: 'win', n: runs.win }); }
+  } else if (!draw || left) runs.win = 0;
+  const raw = from + lines.reduce((a, l) => a + l[1], 0);
+  rank.pts = Math.max(was * RANK, raw);
+  if (rank.pts > raw) lines.push([`Safe in ${RANKS[was].name}`, rank.pts - raw]);
+  const i = rankOf(rank.pts).i, up = i > was ? i : null;
+  rank.best = Math.max(was, i);
+  if (result.ko > result.koWas && result.ko > 1) streaks.push({ k: 'ko', n: result.ko });
+  const today = result.day || dayOf();
+  if (runs.day != today) {
+    runs.days = runs.day == before(today) ? runs.days + 1 : 1;
+    runs.day = today;
+    if (runs.days > runs.daysBest) { runs.daysBest = runs.days; if (runs.days > 1) streaks.push({ k: 'day', n: runs.days }); }
+  }
+  return { from, pts: rank.pts, lines, up, skin: up != null ? SKINS[up] ?? null : null, streaks };
+}
+
+// a bot has a believable rank, the same on every screen with the same name and difficulty
+const BOTS = { easy: [0, 2], medium: [1, 4], hard: [3, 7] };
+export function botRank(name, level) {
+  const [lo, hi] = BOTS[level] || BOTS.medium;
+  let h = 7;
+  for (const c of String(name)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return lo + (h >>> 8) % (hi - lo + 1);
+}

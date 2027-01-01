@@ -1,4 +1,4 @@
-// Power ups: node dev/test.power.js [rules] [look]. Steps the game by hand. 'look' writes pictures to the folder in SHOTS.
+// Power ups and streak items: node dev/test.power.js [rules] [streaks] [look]. Steps the game by hand. 'look' writes pictures to the folder in SHOTS.
 // Two pages in one room are in net.test.js real
 const run = require('./run.js'), OUT = process.env.SHOTS || '/tmp', want = k => process.argv.length < 3 || process.argv.includes(k);
 
@@ -92,12 +92,68 @@ const alone = async () => {
   return [...T.out, ...[...T.errs].map(e => 'FAIL  error ' + e)];
 };
 
+// every streak item fires, breaks blocks, hurts whoever stands in the middle and ends cleanly. Off ones are never given
+const streaks = async () => {
+  const { ok, step, key, fresh, foe } = T, V = G.V, { WEAPONS } = await import('/js/core.js'), road = await import('/js/road.js'), { live } = await import('/js/weapons/shots.js');
+  const all = Object.keys(WEAPONS).filter(k => WEAPONS[k].power);
+  let booms = [], hits = 0, broke = 0, here = null;
+  G.on('boom', d => { if (d.by == G.me && d.w != 'suck') booms.push(d); });
+  G.on('hit', d => { if (d.by == G.me && d.to == 'mid') hits += d.dmg; });
+  const use = (k, at) => {
+    const m = fresh('match'); for (const o of G.powers.items.values()) o.at = 1e9;
+    const blast = G.world.blast;
+    // 12 m before a wall
+    if (!here) for (let x = -28; x < 29 && !here; x++) for (let z = 30; z > -20; z--) {
+      if (G.world.ground(x, z, 60) > .05) continue;
+      const h = G.world.ray(V(x, 1.5, z), V(0, 0, -1), 14);
+      if (h?.kind == 'block' && h.t > 11) { here = [x, z]; break; }
+    }
+    G.player.teleport(V(here[0], 0, here[1]), 0); step(.3);
+    if (at) foe('mid', at[0], at[1], at[2]).hp = 1e6;
+    G.world.blast = (...a) => { const n = blast(...a); broke += n; return n; };
+    booms = []; hits = broke = 0;
+    G.weapons.give(m, k); step(.1); step(11, t => { key({ fire: t < .6 }); m.hp = 100; m.safe = 0; });
+    G.world.blast = blast; key(); G.players.delete('mid'); G.local('gone', { id: 'mid' });
+    return m;
+  };
+  for (const k of all) {
+    const m = use(k);
+    ok(k + ' goes off', booms.length > 0, booms.length + ' blasts');
+    ok(k + ' breaks blocks', broke > 0, broke);
+    ok(k + ' ends cleanly', !live.length && !m.power && m.w != k, live.map(s => s.type));
+    // the middle is where its biggest blast was
+    const b = booms.reduce((a, q) => (q.r > a.r ? q : a), booms[0] || { p: [0, 0, 0], r: 0 });
+    use(k, [b.p[0], G.world.ground(b.p[0], b.p[2], b.p[1] + .5), b.p[2]]);
+    ok(k + ' hurts who stands in the middle', hits > 30, hits);
+  }
+  const m = fresh('match');
+  G.save.data.streaksOff = all.filter(k => k != 'meteor');
+  ok('switched off ones are not offered', road.streaks().join() == 'meteor', road.streaks());
+  let got = new Set();
+  for (let i = 0; i < 8; i++) {
+    G.local('crate', { i, p: [0, 0, 0], k: all[i % all.length] }); m.power = null; G.local('take', { i, id: G.me }); got.add(m.power);
+  }
+  ok('and never given', [...got].join() == 'meteor', [...got]);
+  G.save.data.streaksOff = [];
+  G.setScreen('locker'); document.querySelector('[data-s=locker] [data-tab=gun]').click();
+  const tiles = [...document.querySelectorAll('[data-streak]')];
+  ok('one tile for each in the locker', tiles.length == all.length, tiles.length);
+  for (const b of tiles) b.click();
+  ok('the last one cannot be switched off', tiles.filter(b => b.getAttribute('aria-pressed') == 'true').length == 1 && G.save.data.streaksOff.length == all.length - 1, G.save.data.streaksOff);
+  return [...T.out, ...[...T.errs].map(e => 'FAIL  error ' + e)];
+};
+
 const main = async () => {
   let bad = 0;
   const say = l => { bad++; console.log(l); };
   if (want('rules')) await run({ url: '', w: 480, h: 270 }, async (p, errors) => {
     p.on('console', m => /^(pass|FAIL)/.test(m.text()) && console.log(m.text()));
     console.log('started'); await p.evaluate(helpers); for (const l of await p.evaluate(alone)) say(l);
+    for (const e of errors) say('FAIL  page: ' + e);
+  });
+  if (want('streaks')) await run({ url: '', w: 960, h: 540 }, async (p, errors) => {
+    p.on('console', m => /^(pass|FAIL)/.test(m.text()) && console.log(m.text()));
+    await p.evaluate(helpers); for (const l of await p.evaluate(streaks)) say(l);
     for (const e of errors) say('FAIL  page: ' + e);
   });
   if (want('look')) await run({ url: '', w: 1100, h: 620 }, async (p, errors) => {

@@ -69,6 +69,13 @@ const WHO = [
   ['hole', ['#ff8a22', '#c23fb8', '#fffbe0'], { rocks: ['c_rock', 'c_rock', 'c_rock'] }], // Black hole
   ['ice', ['#d9fbff', '#ffffff'], { bits: ['c_gem'], gem: 1 }],                   // Diamond
   ['statue', ['#cfd9ee', '#ffffff'], { bits: 'c_drop' }],                         // Chrome
+  ['robot', ['#c07a2c', '#ffd58a'], { bits: ['h_scrap', 'h_plate'], steam: 1 }],  // Scrapyard
+  ['melt', ['#c3d0e4', '#ffffff', '#5f6d87'], { bits: ['h_drop', 'h_blob'] }],    // Quicksilver
+  ['statue', ['#ffc21f', '#fff0a8'], { bits: 'h_coin' }],                         // Royal flush
+  ['ice', ['#cfeeff', '#ffffff'], { bits: ['h_ice'] }],                           // Frostforge
+  ['prism', ['#ff4d5e', '#ff9a1f', '#ffe02e', '#35c46a', '#2f8df6', '#8c5cf0']],  // Prism
+  ['tempest', ['#fff04a', '#7fd8ff', '#6a4cff']],                                 // Stormcaller
+  ['kong', ['#ff4a0a', '#ffd23a', '#241a30']],                                    // Kong
 ];
 export const endOf = skin => WHO[skin]?.[0] || null;
 
@@ -1018,6 +1025,103 @@ const ENDS = {
       p.tone('sine', 170, 620, .2, 1); p.tone('sine', 260, 820, .1, .5, { dl: .1 }); for (let i = 0; i < 11; i++) { const f = rr(380, 900); p.tone('sine', f, f * 1.8, .05, .5, { dl: .26 + i * .085 + rr(0, .03) }); }
       p.say('ouo', [300, 420, 340], .7, .35, { dl: .35 }); p.cut('lowpass', 1800);
       p.noise('bandpass', 3000, 1500, .05, 1.2, { dl: 1.2 }); p.tone('sine', 500, 1700, .04, 1, { dl: 1.19 }); p.noise('lowpass', 2400, 600, .2, .6, { dl: 1.22 }); p.struck('flesh', 330, .6, { dl: 1.42 }); p.struck('flesh', 390, .5, { dl: 1.52 });
+    }),
+  },
+  // light goes through it in six colours, and what is left is one small jewel
+  prism: {
+    T: 1.75, air: 1, props: ['h_jewel', 'h_prism', 'h_glint'],
+    go(t) {
+      const { sc, cols, c, r, off } = this, up = ss(t, 0, .5), k = ss(t, .55, 1), y = c.y + .7 * sc * up;
+      this.st.fx = 'bubble'; this.still = t > .35; off.y = .7 * sc * up; this.rot.y = 22 * k * k; this.pivot = 1.45;
+      this.paint('#ffffff', .85 * ss(t, .1, .4), 1, .45); this.a.u.eK.value.y = 1 + t * 1.4;
+      this.size.setScalar(1 - .45 * k);
+      this.bend(4, c.x, y, c.z, k, (1.5 - 1.15 * k) * sc);
+      // white light into a prism on the left, six rays out of it and through the monke
+      H.copy(c).addScaledVector(r, -2.6 * sc).y = y;
+      const beam = ss(t, .02, .2) * (1 - ss(t, 1, 1.12));
+      if (beam > .01) {
+        prop('h_prism', H.x, H.y, H.z, 0, this.facing(H), t * 2, 5 * sc * back(ss(t, 0, .2)) * (1 - ss(t, 1, 1.12)));
+        stick(C.copy(H).addScaledVector(r, -2.4 * sc), H, .12 * sc * beam, .12 * sc * beam, '#ffffff');
+        if (t > .18) for (let i = 0; i < 6; i++) { D.copy(H).addScaledVector(r, 5.2 * sc * ss(t, .18, .4)).y += (2.5 - i) * .42 * sc * ss(t, .18, .4); stick(H, D, .14 * sc * beam, .14 * sc * beam, cols[i]); }
+      }
+      if (this.at(.4)) this.sparks(c, 10, cols, 12);
+      if (t >= 1.05) {
+        this.hide();
+        // the jewel drops, bounces once, and twinkles
+        const f = t - 1.05, low = this.floor + .34 * sc, yy = max(low, y - 22 * f * f), hop = f > .4 ? max(0, sin((f - .4) * 10)) * .35 * sc * max(0, 1 - (f - .4) * 2) : 0;
+        prop('h_jewel', c.x, yy + hop, c.z, 0, t * 7, .12, 5.5 * sc * (1 - ss(t, 1.6, 1.74)));
+        const w = ss(t, 1.4, 1.5) * (1 - ss(t, 1.52, 1.68));
+        if (w > .01) prop('h_glint', c.x + r.x * .25 * sc, yy + .35 * sc, c.z + r.z * .25 * sc, 0, this.facing(c), t * 4, 4 * w * sc);
+      }
+      if (this.at(1.05)) { B.set(c.x, y, c.z); this.ring(B, 3.6, .3, '#ffffff', 0); this.sparks(B, 18, cols, 18, 1.5); this.toss('h_jewel', 6, { p: B, s: 1.8, up: 8, c: cols }); this.fx?.confetti?.(B, 20); this.shake(.25); }
+    },
+    loud: .9,
+    sound: one('prism', 1.75, p => {
+      p.tone('sine', 400, 1600, .35, .7, { a: .2 }); [1047, 1175, 1319, 1568, 1760, 2093].forEach((f, i) => p.tone('sine', f, f, .45, .35, { dl: .2 + i * .045, fm: [2.01, .2, 0] }));
+      p.tone('sawtooth', 220, 2200, .5, .35, { dl: .55, lp: 4000, a: .4 }); p.struck('glass', 1400, 1.2, { dl: 1.05, d: .5, hard: 2 }); p.drops('glass', 2600, 7, .5, { dl: 1.08, gap: .05, d: .2 });
+      p.struck('glass', 2100, .9, { dl: 1.45, d: .3 }); p.struck('bell', 4186, .25, { dl: 1.5, d: .15 }); p.room('hall', .3);
+    }),
+  },
+  // a cloud of its own, three strikes, a heap of soot, and then it rains on that
+  tempest: {
+    T: 1.75, props: ['h_storm', 'h_bolt'],
+    go(t) {
+      const { sc, cols, p, c } = this, HIT = [.3, .52, .82], since = min(...HIT.map(h => t >= h ? t - h : 9)), lit = since < .11;
+      const y = p.y + 4.3 * sc, grow = back(ss(t, 0, .25)) * (1 - ss(t, 1.6, 1.74));
+      this.st.fx = 'stun'; this.still = t > .82;
+      this.paint(lit ? '#ffffff' : '#1a1420', lit ? .95 : .85 * ss(t, .3, .9), 0, lit ? .8 : 0);
+      this.off.x = since < .16 ? .09 * sin(t * 110) : 0;
+      for (let i = -1; i < 2; i++) prop('h_storm', c.x + this.r.x * i * .75 * sc, y + (i ? 0 : .2) * sc, c.z + this.r.z * i * .75 * sc, 0, this.facing(c), .06 * sin(t * 9 + i), (i ? 6.5 : 8.5) * sc * grow * (lit ? 1.08 : 1));
+      if (lit) {
+        const n = HIT.filter(h => t >= h).length, lean = (n - 2) * .35 * sc;
+        prop('h_bolt', c.x + this.r.x * lean, p.y + 2.5 * sc, c.z + this.r.z * lean, 0, this.facing(c), (n - 2) * .22, (n == 3 ? 13 : 9.5) * sc);
+      }
+      HIT.forEach((h, i) => { if (this.at(h)) { this.sparks(c, 10 + i * 4, [cols[0], '#ffffff'], 17, 1.4); this.ring(p, 2.5 + i, .25, cols[1], 1); this.spot(p, '#241c30', 2.4 + i * .6); this.shake(.15 + i * .1); } });
+      this.edge(cols[0]); this.crumble(ss(t, 1, 1.35), .13);
+      for (let i = this.rate(t > 1 && t < 1.35 ? 40 : 0); i--;) this.fx?.cube?.({ p: A.set(p.x + rr(-.5, .5) * sc, p.y + rr(.2, 2.6) * sc * (1 - ss(t, 1, 1.35)), p.z + rr(-.5, .5) * sc), v: D.set(rr(-1, 1), rr(0, 1), rr(-1, 1)), s: .17 * sc, life: rr(.5, .8), c: '#241c30', g: 22, b: .15, fl: this.floor + .08 });
+      for (let i = this.rate(t > 1.25 && t < 1.62 ? 50 : 0); i--;) { A.set(p.x + rr(-1, 1) * sc, y - .5 * sc, p.z + rr(-1, 1) * sc); this.fx?.spark?.({ p: A, v: D.set(0, -13, 0), s: .9 * sc, life: .25, c: cols[1], line: 1.2 }); }
+      if (this.at(1.35)) this.puffs(B.copy(p).setY(p.y + .4), 7, '#6a6078', '#241c30', .45, 3);
+    },
+    loud: 1.2,
+    sound: one('tempest', 1.75, p => {
+      p.noise('lowpass', 260, 90, .5, .9, { a: .15, flut: [10, .7] });
+      for (const [t, v] of [[.3, .8], [.52, .9], [.82, 1.4]]) { p.noise('highpass', 2800, 1500, .03, v, { dl: t, a: .001 }); p.noise('bandpass', 1800, 450, .1, v, { dl: t + .03, grain: 1100 }); p.drop(55, v, .2, { dl: t + .03, dirt: 3 }); }
+      p.say('aeaeae', [480, 520, 380], .25, .6, { dl: .84, size: 1.2, rough: .7, flut: [22, .8] }); p.noise('highpass', 4200, 3600, .45, .35, { dl: 1.25, grain: 900, a: .05 }); p.tone('sine', 620, 240, .09, .6, { dl: 1.62 });
+    }),
+  },
+  // a very big fist flattens it, and the ape roars over what is left
+  kong: {
+    T: 1.75, props: ['h_fist', 'h_ape', 'h_jaw', 'h_ember'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, HIT = .55, fall = clamp((t - .36) / (HIT - .36), 0, 1) ** 2, flat = ss(t, HIT - .03, HIT + .03);
+      this.st.fx = 'stun'; this.still = t > .3;
+      this.paint(cols[2], .75 * flat, .3); this.edge(cols[0]);
+      this.size.set(1 + .8 * flat, 1 - .9 * flat, 1 + .8 * flat);
+      // from high up, waits a moment, and down
+      const high = t < .36 ? 5.2 + .6 * ss(t, .15, .36) : lerp(5.8, .95, fall), gone = ss(t, .85, 1.05), s = 14 * sc * back(ss(t, 0, .22)) * (1 - gone);
+      if (gone < 1) prop('h_fist', p.x, p.y + (high + 3 * gone) * sc, p.z, PI / 2, this.facing(p), 0, s);
+      if (this.at(HIT)) {
+        this.shake(.7); B.copy(p).setY(this.floor + .15);
+        this.ring(B, 5.5, .45, cols[0], 1); this.ring(B, 3.5, .3, cols[1], 1); this.spot(p, '#241a30', 5); this.spot(p, cols[0], 2.8);
+        this.sparks(B, 20, [cols[0], cols[1]], 18, 1.7); this.cubes(B, 22, [cols[2], cols[2], cols[0]], .22, 9); this.toss('h_ember', 12, { p: B, s: 3.4, up: 10, out: 6 });
+      }
+      for (let i = this.rate(t > HIT && t < 1.5 ? 14 : 0); i--;) this.fx?.smoke?.({ p: A.set(p.x + rr(-1, 1) * sc, p.y + .1, p.z + rr(-1, 1) * sc), v: D.set(rr(-.5, .5), rr(1.5, 3), rr(-.5, .5)), s: .25 * sc, life: .6, c: '#7a5a60', c2: '#241a30' });
+      // the head rises out of the smoke, opens wide, and goes
+      const show = back(ss(t, .9, 1.1)) * (1 - ss(t, 1.58, 1.74));
+      if (show > .01) {
+        const roar = ss(t, 1.1, 1.22) * (1 - ss(t, 1.5, 1.6)), q = this.facing(p), h = 13 * sc * show, x = p.x + r.x * .04 * sin(t * 50) * roar, y = p.y + (1.5 + .6 * ss(t, .9, 1.15)) * sc, z = p.z + r.z * .04 * sin(t * 50) * roar;
+        prop('h_ape', x, y, z, -.2 * roar, q, 0, h);
+        // the jaw hangs a little below and in front of the middle of the head, and swings there
+        propQ('h_jaw', R.set(x + sin(q) * .025 * h, y - .045 * h, z + cos(q) * .025 * h), Q.setFromEuler(E.set(.07 + .6 * roar - .2 * roar, q, 0)), h, h, h);
+      }
+      if (this.at(1.15)) { this.shake(.35); B.copy(p).y += 2 * sc; this.ring(B, 4.5, .35, cols[1], 0); this.toss('h_ember', 8, { p: B, s: 2.6, up: 6, out: 6 }); }
+      if (this.at(1.6)) { this.hide(); this.puffs(B.copy(p).setY(p.y + .3), 10, cols[1], cols[2], .5, 6); this.toss('star', 4, { p: B, s: 1.8, up: 9 }); }
+    },
+    loud: 1.9,
+    sound: one('kong', 1.75, p => {
+      p.air(700, .35, .8, { dl: .15, at: .95 });
+      p.drop(42, 1.6, .35, { dl: .55, dirt: 4 }); p.struck('stone', 160, 1.4, { dl: .55, d: .6, hard: 2 }); p.noise('lowpass', 1800, 300, .35, 1.2, { dl: .56, grain: 2200 }); p.drops('stone', 700, 8, .5, { dl: .65, gap: .05, d: .2 });
+      p.say('uaaaa', [120, 300, 270, 90], .6, 1.5, { dl: 1.08, size: .6, rough: 1, breath: .3 }); p.tone('sine', 500, 1200, .05, .6, { dl: 1.6 }); p.room('hall', .25);
     }),
   },
 };

@@ -6,6 +6,8 @@ import { pic, setPic, lazy, showMonke, snapSome } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 import * as road from './road.js';
 import * as rewards from './rewards.js';
+import * as career from './career.js';
+import * as ranks from './ranks.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s);
@@ -54,7 +56,8 @@ function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
   const all = d.all === true, { bananas, own } = road.clean(d), has = id => all || own.includes(id);
-  const part = (v, list, kind) => Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || has(kind + ':' + v)) ? v : 0;
+  const { rank, runs } = ranks.clean(d), yours = (v, list, kind) => list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v);
+  const part = (v, list, kind) => Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || yours(v, list, kind)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k));
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);
   for (const [k, , lo, hi, , , def] of SLIDES) set[k] = typeof old[k] == 'number' && isFinite(old[k]) ? clamp(old[k], lo, hi) : def;
@@ -64,10 +67,13 @@ function cleanSave() {
   set.autofire = old.autofire === true;
   set.blood = old.blood === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
+  set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
   const skin = part(d.skin, SKINS, 'skin');
   G.save.data = { v: d.v, name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'),
     skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
-    taught: d.taught === true, set };
+    // streak items switched off, so new ones are on
+    streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
+    taught: d.taught === true, set, rank, runs };
 }
 // the game open in two tabs: progress only ever goes up
 function otherTab(e) {
@@ -75,6 +81,7 @@ function otherTab(e) {
   try {
     const d = JSON.parse(e.newValue), me = G.save.data;
     if (d.all === true) me.all = true;
+    ranks.merge(me, d);
     if (Array.isArray(d.own)) me.own = road.clean({ own: [...me.own, ...d.own] }).own;
     for (const k of ['bananas', 'splats', 'wins', 'matches', 'best']) if (Number.isFinite(d[k])) me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
   } catch {}
@@ -138,7 +145,8 @@ const SLIDES = [['vol', 'Volume', 0, 1, .05, v => Math.round(v * 100), .8], ['mu
 const keyRows = () => keyList().map(([n, k]) => `<div><dt>${n}</dt><dd>${k.map(cap).join('')}</dd></div>`).join('');
 // pick one of a few
 const PICKS = [['pad', 'Controls', [['mouse', 'Mouse'], ['trackpad', 'Trackpad']]], ['aim', 'Aim help', [['auto', 'Auto'], ['off', 'Off'], ['low', 'Low'], ['high', 'High']]],
-  ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]]];
+  ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
+  ['bots', 'Bots', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]]];
 const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`; };
 const PAD = {
   mouse: '<svg viewBox="0 0 200 170" aria-hidden="true"><path d="M100 30C100 8 128 22 128 2" fill="none" stroke="#1c1230" stroke-width="8" stroke-linecap="round"/><rect x="54" y="30" width="92" height="132" rx="46" fill="#fff" stroke="#1c1230" stroke-width="8"/><path d="M58 84V76a42 42 0 0 1 42-42v50z" fill="#ee2f78"/><path d="M54 88h92M100 32v56" stroke="#1c1230" stroke-width="8"/><rect x="90" y="50" width="20" height="34" rx="10" fill="#ffcb1f" stroke="#1c1230" stroke-width="7"/></svg>',
@@ -150,10 +158,10 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 const HTML = `
 <section class="screen home" data-s="home" hidden>
   <header><h1 class="logo">Knuckle<br>Bomb</h1>
-    <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
+    <div class="who"><button class="btn ink myrank" data-act="rank" data-snd="open"></button><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
       <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>
-  <footer><nav><div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
+  <footer><nav>${picks('bots')}<div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
     <button class="btn pink big" data-act="online" data-snd="open">Play online</button></div>
     <div class="row modes"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
     <button class="btn cyan" data-act="horror" data-snd="open">Horror</button>
@@ -178,14 +186,14 @@ const HTML = `
   <div id="room" hidden>
     <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="rgo"><div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label></div>
+    <div class="rgo"><div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>${picks('bots')}</div>
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
 </section>
 <section class="screen join" data-s="duel" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>1v1</h2></header>
   <div class="trio">
-    <div class="tile yel"><h3>Bot</h3><p>First to 5 rounds</p><button class="btn ink" data-act="duelbot" data-snd="start">Fight a bot</button></div>
+    <div class="tile yel"><h3>Bot</h3><p>First to 5 rounds</p>${picks('bots')}<button class="btn ink" data-act="duelbot" data-snd="start">Fight a bot</button></div>
     <div class="tile cyan"><h3>Online</h3><p>Random player</p><button class="btn ink" data-act="duelquick" data-snd="start">Find a fight</button></div>
     <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
@@ -195,7 +203,7 @@ const HTML = `
 <section class="screen join" data-s="horror" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Horror</h2></header>
   <div class="trio pair">
-    <div class="tile yel"><h3>Bots</h3><p>One is the monster, the others run</p><button class="btn ink" data-act="horrorbot" data-snd="start">Play</button></div>
+    <div class="tile yel"><h3>Bots</h3><p>One is the monster, the others run</p>${picks('bots')}<button class="btn ink" data-act="horrorbot" data-snd="start">Play</button></div>
     <form class="tile pink"><h3>Friends</h3><button class="btn ink" type="button" data-act="horrormake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
@@ -221,7 +229,7 @@ const HTML = `
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Settings</h2></header>
   <div class="scroll"><div class="cols"><div class="sliders">${SLIDES.map(([k, n, a, b, s]) =>
     `<label class="slide"><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`).join('')}
-    ${picks('pad')}${picks('aim')}
+    ${picks('pad')}${picks('aim')}${picks('bots')}
     <label class="slide tog"><span>Auto fire</span><input type="checkbox" role="switch" data-set="autofire"></label>
     <label class="slide tog"><span>Invert up and down</span><input type="checkbox" role="switch" data-set="invert"></label>
     <label class="slide tog"><span>Blood</span><input type="checkbox" role="switch" data-set="blood"></label>${picks('quality')}</div>
@@ -242,7 +250,7 @@ const HTML = `
 </section>
 <section class="screen results" data-s="results" hidden>
   <h1 class="wintitle"></h1><div class="gap"></div>
-  <div class="sheet"><div class="scroll"><div class="rcols"><div><h3 class="lbn">Leaderboard</h3><ol class="ranks"></ol><div class="blk" role="status" hidden></div></div>
+  <div class="sheet"><div class="scroll"><div class="rcols"><div class="rankbox" hidden></div><div><h3 class="lbn">Leaderboard</h3><ol class="ranks"></ol><div class="blk" role="status" hidden></div></div>
     <div class="earn"><h3>You</h3><div class="mine"></div><div class="news"></div>
     <div class="row"><button class="btn yel big" data-act="again" data-snd="start">Play again</button>
     <button class="btn white" data-act="leave" data-snd="back">Menu</button></div><p class="nextin"></p></div></div></div></div>
@@ -253,7 +261,7 @@ const HUD = `
 <div class="h-tl"><ol id="lb" class="box"></ol></div>
 <div class="h-top"><div class="box goal"><div class="gt"><b><span class="gn">First to 150</span><span class="wd"> bananas</span></b><span class="lead">${ico('crown')}<b id="hi"></b></span>
   <span class="mine">${ico('banana')}<b id="my"></b></span></div><div class="bar"><i id="hib"></i><i id="myb"></i></div></div>
-  <div class="h-duel" hidden>${[0, 1].map(() => '<div class="box fighter"><span class="face"></span><div><span class="nm"></span><span class="pips"><i></i><i></i><i></i><i></i><i></i></span></div><div class="bar"><i></i></div></div>').join(`<div class="box dclock"><b></b></div>`)}</div>
+  <div class="h-duel" hidden>${[0, 1].map(() => '<div class="box fighter"><span class="face"></span><div><span class="nr"><i></i><span class="nm"></span></span><span class="pips"><i></i><i></i><i></i><i></i><i></i></span></div><div class="bar"><i></i></div></div>').join(`<div class="box dclock"><b></b></div>`)}</div>
   <div id="banner" hidden><b></b><span></span></div></div>
 <div class="h-tr"><div id="roomtag" class="box" hidden><span>Room code</span><b></b></div><div id="clock" class="box">${ico('clock')}<b></b></div><div id="chaos" class="box"><span></span><b></b></div><ul id="feed"></ul></div>
 <div id="count" hidden><span></span><b></b></div>
@@ -272,7 +280,7 @@ function build() {
   for (const i of ['hi', 'my', 'hib', 'myb', 'lb', 'banner', 'toast', 'clock', 'chaos', 'feed', 'hint', 'dead', 'tips', 'ride', 'hpb', 'hpn', 'fub', 'wn', 'am', 'tab'])
     E[i] = $('#' + i);
   E.duel = $('.h-duel'); E.dclock = $('.dclock'); E.dtime = $('.dclock b'); E.count = $('#count'); E.countS = $('#count span'); E.countN = $('#count b');
-  E.men = [...E.duel.querySelectorAll('.fighter')].map(d => ({ d, face: $('.face', d), n: $('.nm', d), pips: [...d.querySelectorAll('.pips i')], hp: $('.bar', d), bar: $('.bar i', d) }));
+  E.men = [...E.duel.querySelectorAll('.fighter')].map(d => ({ d, face: $('.face', d), n: $('.nm', d), rb: $('.nr i', d), pips: [...d.querySelectorAll('.pips i')], hp: $('.bar', d), bar: $('.bar i', d) }));
   E.lead = $('.lead'); E.mine = $('.goal .mine'); E.goal = $('.gn'); E.word = $('.wd');
   E.clockT = $('#clock b'); E.chaosN = $('#chaos span'); E.chaosT = $('#chaos b');
   E.room = $('#roomtag'); E.roomT = $('#roomtag b');
@@ -306,7 +314,7 @@ function build() {
     });
     i.addEventListener('change', () => G.save.write());
   }
-  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); });
+  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); if (b.dataset.pick == 'bots') G.net?.setLevel?.(); });
   $('.secret').addEventListener('submit', e => { e.preventDefault(); secret(e.target); });
   for (const f of menu.querySelectorAll('.join form')) f.addEventListener('submit', e => { e.preventDefault(); joinCode($('input', f)); });
   for (const i of menu.querySelectorAll('.join input')) i.addEventListener('input', e => {
@@ -365,7 +373,7 @@ function sounds() {
 }
 
 // ---------- moving between screens ----------
-let keys = false, from = 'home', cur = null, botsOn = false, made = false, openedAt = 0;
+let keys = false, from = 'home', rankFrom = 'home', cur = null, botsOn = false, made = false, openedAt = 0;
 const lobby = () => ['join', 'duel', 'horror', 'zombie'].includes(cur);
 // the screen of the kind of room I asked for last
 const roomScreen = () => ['duel', 'horror', 'zombie'].includes(G.net?.last) ? G.net.last : 'join';
@@ -378,11 +386,13 @@ function back() {
   }
   if (cur == 'unlocked') return rewards.on();
   if (cur == 'road') return rewards.back();
+  if (cur == 'rank') return G.setScreen(rankFrom);
   G.setScreen(cur == 'locker' || cur == 'settings' ? from : cur == 'pause' ? null : 'home');
 }
 function onScreen(s) {
   if ((s == 'locker' || s == 'settings') && ['home', 'pause', 'results'].includes(cur)) from = cur;
   rewards.leaving(s, cur);
+  if (s == 'rank' && ['home', 'locker'].includes(cur)) rankFrom = cur;
   cur = s; openedAt = performance.now();
   // a question does not follow you to another screen, the answer does
   if (blk) setBlk(blk.ask ? null : { ...blk, t: openedAt + 2000 });
@@ -391,15 +401,17 @@ function onScreen(s) {
   E.tab.hidden = true; E.tab._h = true;
   if (s != 'results') dropPodium();
   if (s == 'home') home();
+  showPicks();
   if (lobby()) {
     // both share the message and the room code
     $(`[data-s=${s}]`, menu).append($('.status'), $('#room'));
     H($('[data-act=refresh]'), true); joinNote(''); names(); hud.hidden = true;
   }
   for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake', 'horrormake', 'zombiemake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
-  if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
+  if (s == 'settings') menu.querySelectorAll('input[data-set]').forEach(showSet);
   if (s == 'pause') pause();
   if (s == 'road') rewards.road();
+  if (s == 'rank') career.screen();
   if (s == 'unlocked') rewards.show();
   if (s == 'results') results();
   const sec = s && $(`[data-s=${s}]`, menu);
@@ -412,6 +424,7 @@ const names = () => menu.querySelectorAll('.myname').forEach(e => { e.textConten
 function home() {
   names();
   if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
+  career.chip($('.myrank'));
   const n = rewards.nextUp('Next unlock'), b = $('.next');
   b.hidden = !n;
   if (n) b.replaceChildren(...n);
@@ -462,9 +475,10 @@ const ACT = {
   locker: () => G.setScreen('locker'),
   settings: () => G.setScreen('settings'),
   road: () => rewards.open(),
+  rank: () => G.setScreen('rank'),
   back,
   resume: () => G.setScreen(null),
-  leave() { leaveNet(); if (G.mode != 'menu') G.leave(); },
+  leave() { career.quit(); leaveNet(); if (G.mode != 'menu') G.leave(); },
   roll(b) {
     roll(); names();
     b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
@@ -642,6 +656,14 @@ function party(r) {
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
+  // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
+  const lv = $('.lset .seg', box);
+  H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots));
+  if (r) for (const b of lv.querySelectorAll('button')) {
+    const on = String(b.dataset.v == r.level);
+    if (b.getAttribute('aria-pressed') != on) b.setAttribute('aria-pressed', on);
+    if (b.disabled == !!r.host) b.disabled = !r.host;
+  }
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
   // zombies only come out on their own map
@@ -659,7 +681,9 @@ function party(r) {
   clearCrew();
   $('.crew', box).replaceChildren(...(r && !r.random ? r.people : []).map((p, i) => {
     const li = el('li', p.me ? 'me' : '');
-    li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1) : dancer(p.look, i), el('b', '', p.name), el('small', '', p.me ? p.host ? 'You, host' : 'You' : p.host ? 'Host' : ''));
+    const name = el('b', '', p.name);
+    name.insertAdjacentHTML('afterbegin', career.badge(p.me ? career.mine().i : p.rank | 0));
+    li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1) : dancer(p.look, i), name, el('small', '', p.me ? p.host ? 'You, host' : 'You' : p.host ? 'Host' : ''));
     if (!p.me) li.append(banButton(p));
     return li;
   }));
@@ -847,6 +871,7 @@ function results() {
   if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = zombie ? 'Splats' : 'Leaderboard';
   $('.ranks').replaceChildren(...show.map(([p, i]) => rankRow(p, i)));
   rewards.takeHome($('.mine', $('.earn')), $('.news'));
+  career.panel($('.rankbox'));
   const more = $('[data-act=again]');
   more.hidden = G.online;
   more.textContent = zombie ? 'Again' : 'Play again';
@@ -990,6 +1015,7 @@ function board() {
     const t = el('span', '', p == me ? 'You' : p.name);
     t.style.color = p == me ? '' : tint(p);
     n.append(el('b', 'rk', i + 1), t);
+    t.insertAdjacentHTML('beforebegin', career.badge(career.rankIx(p)));
     if (p.crown) n.insertAdjacentHTML('beforeend', ico('crown'));
     li.append(n, el('b', '', splats(p)), el('b', '', p.deaths), el('b', 'sc', Math.floor(p.score)));
     return li;
@@ -1149,6 +1175,8 @@ function duelFrame(raw) {
   [me, he].forEach((p, i) => {
     const q = E.men[i], n = D.wins?.[p?.id] | 0, hp = p?.alive ? p.hp / p.maxHp : 0;
     T(q.n, p == me ? 'You' : !p ? 'Waiting' : p.name);
+    const r = p ? career.rankIx(p) : -1;
+    if (q.r !== r) { q.r = r; q.rb.innerHTML = r < 0 ? '' : career.badge(r); }
     const c = p == me ? '#fff' : tint(p), look = p ? `fit:${p.look.fit | 0}:${p.look.char | 0}` : '';
     if (q.c !== c) q.n.style.color = q.c = c;
     if (q.look !== look) { q.look = look; q.face.replaceChildren(...look ? [pic(look, 116, 1)] : []); }
@@ -1211,6 +1239,7 @@ export function init(g) {
   menu = $('#menu'); hud = $('#hud'); overlay = $('#overlay');
   build();
   rewards.init(G, menu);
+  career.init(G, menu);
   $clock = E.clock; $low = $('.h-low'); $next = $('.next');
   document.body.classList.toggle('touch', !!G.input?.touch);
   lostPicture();
@@ -1251,6 +1280,7 @@ export function update(g, dt) {
   const raw = G.raw;
   if (lobby()) { clock(raw); drawCrew(raw); }
   snapSome();
+  career.update(raw);
   rewards.update(raw);
   // alone, a menu really pauses the game
   if (G.screen && G.screen != 'results' && !G.online && G.mode != 'menu' && G.phase == 'play') G.freeze = Math.max(G.freeze, .1);

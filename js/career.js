@@ -1,0 +1,197 @@
+// Ranks on screen: the badge, the Rank page, the panel on the results, and what a match tells js/ranks.js.
+import { pic } from './locker.js';
+import * as road from './road.js';
+import * as ranks from './ranks.js';
+const { RANKS, SKINS, rankOf } = ranks;
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LATE = 40, LEAVE = 60, WAIT = .5, COUNT = 1.2;
+let G, page;
+const data = () => G.save.data;
+const el = (t, c, txt) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+const num = n => Math.round(n).toLocaleString('en-US');
+
+// ---------- the badge: a knuckle fist that gets richer with every rank ----------
+const INK = '#1c1230';
+const CROWN = 'M15 17V6l5 4 4-7 4 7 5-4v11z', WINGS = 'M11 17 1 12l3 9-3 4 4 3-1 6 9-3zM37 17l10-5-3 9 3 4-4 3 1 6-9-3z';
+const STAR = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 18 : 24, a = i * Math.PI / 10; return `${(24 + Math.sin(a) * r).toFixed(1)} ${(24 - Math.cos(a) * r).toFixed(1)}`; }).join(' ');
+export function badge(i, step = 0) {
+  const { c, dark } = RANKS[i], gold = i == 7 ? '#ffcb1f' : c;
+  let s = '';
+  if (i >= 6) s += `<polygon points="${STAR}" fill="${gold}"/>`;
+  if (i >= 4) s += `<path d="${WINGS}" fill="${c}"/>`;
+  s += i ? `<path d="M24 5 41 12v17L24 45 7 29V12z" fill="${dark}"/>` : `<circle cx="24" cy="25" r="19" fill="${dark}"/>`;
+  // four knuckles, the hand and the thumb across it
+  s += [0, 1, 2, 3].map(k => `<rect x="${13 + k * 5.5}" y="${k == 1 || k == 2 ? 16 : 18}" width="5.5" height="12" rx="2.7" fill="${c}"/>`).join('');
+  s += `<rect x="13" y="23" width="22" height="13" rx="5" fill="${c}"/><rect x="11" y="27.500" width="17" height="5.500" rx="2.700" fill="${c}"/>`;
+  if (i >= 2) s += `<rect x="17" y="35" width="14" height="5" rx="1.500" fill="${i >= 3 ? gold : '#fff'}"/>`;
+  if (i >= 3) s += `<path d="${CROWN}" fill="#ffcb1f"${i == 7 ? ' transform="translate(-7.2 -3) scale(1.3)"' : ''}/>`;
+  if (i >= 5) s += '<path d="M31 27.500 35 31.500 31 35.500 27 31.500z" fill="#fff"/>';
+  if (step) {
+    const w = step * 5 + 3, x = 24 - w / 2;
+    s += `<rect x="${x - 1}" y="36" width="${w + 2}" height="12" rx="3" fill="${INK}"/><path d="${Array.from({ length: step }, (_, k) => `M${x + 4 + k * 5} 39v6`).join('')}M${x + 2} 39h${w - 4}M${x + 2} 45h${w - 4}" fill="none" stroke="#fff" stroke-width="1.800"/>`;
+  }
+  return `<svg class="bdg" viewBox="-1 -1 50 50" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round" role="img" aria-label="${RANKS[i].name}">${s}</svg>`;
+}
+const svg = (html, c) => { const e = el('span', c); e.innerHTML = html; return e; };
+
+// ---------- who has which rank ----------
+export const mine = () => rankOf(data().rank?.pts);
+const level = () => G.net?.level || data().set.bots;
+export const rankIx = p => p.id == G.me ? mine().i : p.bot ? ranks.botRank(p.name, level()) : p.rank | 0;
+export function chip(b) {
+  const r = mine();
+  b.innerHTML = badge(r.i, r.step);
+  b.append(el('span', '', r.name));
+  b.setAttribute('aria-label', 'Rank: ' + r.label);
+}
+
+// ---------- the Rank page ----------
+const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
+export function screen() {
+  const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns');
+  const bar = el('span', 'bar'), f = el('i');
+  f.style.transform = `translateX(${(r.into - 1) * 100}%)`;
+  bar.append(f);
+  info.append(el('h3', '', r.label), bar, el('p', '', r.next ? `${r.next.need} points to ${r.next.label}` : `${num(r.pts)} points`));
+  you.append(svg(badge(r.i, r.step)), info);
+  ladder.append(...RANKS.map((k, i) => {
+    const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
+    li.append(svg(badge(i), 'face'), el('b', '', k.name));
+    if (skin != null) li.append(skinPic(skin));
+    return li;
+  }));
+  const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Knockouts in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };
+  runs.append(...Object.values(now).map(([name, n, top]) => {
+    const t = el('div', 'run'), row = el('div');
+    for (const [v, w] of [[n, 'Now'], [top, 'Best']]) { const s = el('span'); s.append(el('b', '', num(v)), el('small', '', w)); row.append(s); }
+    t.append(el('h3', '', name), row);
+    return t;
+  }));
+  page.querySelector('.scroll').replaceChildren(you, ladder, runs);
+}
+
+// ---------- the panel on the results ----------
+// report: what the last match changed. show: where it is on its way up or down
+let report = null, show = null;
+export function panel(box) {
+  box.hidden = !report;
+  box.parentElement.classList.toggle('ranked', !!report);
+  show = null;
+  if (!report) return;
+  const head = el('div', 'rkhead'), info = el('div'), face = el('span', 'face'), label = el('b'), bar = el('span', 'bar'), fill = el('i'), list = el('ul');
+  bar.append(fill);
+  info.append(label, bar);
+  head.append(face, info);
+  const line = (name, n) => { const li = el('li'); li.append(el('span', '', name)); if (n != null) li.append(el('b', n < 0 ? 'less' : '', (n < 0 ? '' : '+') + n)); return li; };
+  list.append(...report.lines.map(([name, n]) => line(name, n)), ...report.streaks.map(s => {
+    const li = line(`New best: ${s.n} ${s.k == 'win' ? 'wins in a row' : s.k == 'ko' ? 'knockouts in one life' : 'days in a row'}`);
+    li.className = 'best';
+    return li;
+  }));
+  box.replaceChildren(head, list);
+  show = { box, face, label, fill, t: report.seen || calm ? WAIT + COUNT : 0, shown: -1, heard: 0, up: report.seen };
+  report.seen = true;
+  count(0);
+}
+function count(raw) {
+  const q = show, { from, pts } = report;
+  q.t = Math.min(q.t + raw, WAIT + COUNT + 2);
+  const k = Math.max(0, Math.min(1, (q.t - WAIT) / COUNT)), n = Math.round(from + (pts - from) * (1 - (1 - k) ** 2));
+  if (n == q.shown) return;
+  const r = rankOf(n);
+  if (q.shown >= 0 && performance.now() - q.heard > 70) { q.heard = performance.now(); G.audio?.play?.('tap', { own: 1, pitch: 1 + k }); }
+  q.shown = n;
+  if (q.at !== r.label) { q.at = r.label; q.face.innerHTML = badge(r.i, r.step); q.label.textContent = r.label; }
+  q.fill.style.transform = `translateX(${(r.into - 1) * 100}%)`;
+  if (report.up != null && r.i >= report.up && !q.party) celebrate(q);
+}
+function celebrate(q) {
+  q.party = true;
+  q.box.classList.add('up');
+  q.label.textContent = 'New rank: ' + RANKS[report.up].name;
+  if (q.up || calm) return;
+  G.audio?.play?.('levelup', { own: 1 });
+  G.audio?.play?.('crown', { own: 1 });
+  for (const x of [-6, 0, 6]) G.fx?.confetti?.(G.V(x, 60, 1));
+}
+// whatever opens waits until the new points have landed
+export const busy = () => G.screen == 'results' && !!show && show.t < WAIT + COUNT + (report.up != null ? 1.2 : 0);
+export function update(raw) {
+  if (G.screen == 'results' && show) count(raw);
+}
+
+// ---------- what a match tells ----------
+let m = { done: true };
+function pay(result) {
+  m.done = true;
+  report = ranks.after(data(), { ...result, people: m.people, level: m.level, ko: m.ko, koWas: m.koWas });
+  if (!report) return;
+  G.save.write();
+  // a new rank skin also gets the big picture
+  const i = report.skin;
+  if (i != null) road.fresh.push({ id: 'skin:' + i, kind: 'skin', key: String(i), name: road.skinName(i) });
+}
+const players = () => [...G.players.values()].filter(p => !p.dummy);
+function started() {
+  report = show = null;
+  // the easiest the bots were counts
+  m = { done: G.mode == 'practice', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
+  ranks.down(data());
+}
+const EASE = ['easy', 'medium', 'hard'];
+function over() {
+  const res = G.rules.results;
+  if (m.done || !res || G.phase != 'results' || !res.ranks.some(r => r.id == G.me)) return;
+  const mode = G.mode, D = G.rules.duel;
+  // somebody who came for the last seconds did not play it, and a rival who was gone at once gave no fight
+  if (mode != 'duel' && G.rules.take.t <= LATE || mode == 'duel' && D?.left && G.time <= LEAVE) { m.done = true; return; }
+  if (EASE.indexOf(data().set.bots) < EASE.indexOf(m.level)) m.level = data().set.bots;
+  pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? m.wins > 0 && m.wins * 2 >= m.rounds : res.won, draw: mode == 'duel' && res.winner == null });
+}
+// I pressed Leave. A line that broke or a host that left never comes here
+export function quit() {
+  if (m.done || G.mode == 'menu' || G.phase != 'play' || G.mode != 'duel' && !G.online || G.net?.waiting || G.time <= LEAVE) return;
+  const n = Math.max(2, players().length);
+  pay({ mode: G.mode, place: n, of: n, left: true });
+}
+function splat({ id, by }) {
+  if (G.phase != 'play' || G.mode != 'match' && G.mode != 'duel') return;
+  if (id == G.me) { ranks.down(data()); m.told = false; return; }
+  if (by != G.me || G.players.get(id)?.dummy) return;
+  const beat = ranks.knock(data()), n = data().runs.ko;
+  m.ko = Math.max(m.ko, n);
+  if (!beat) return;
+  G.save.write();
+  if (m.told || n < 2) return;
+  m.told = true;
+  G.ui?.banner?.('New best', n + ' knockouts in one life');
+}
+// Horror is won when at least half of my rounds went my way
+function round({ n, win }) {
+  const s = G.horror?.s;
+  if (G.mode != 'horror' || !s || s.phase != 'end' || s.n != n || m.round == n || win == 'left' || !s.ids.includes(G.me)) return;
+  m.round = n;
+  m.rounds++;
+  if (s.monster == G.me ? win == 'monster' : G.horror.role(G.me) == 'runner' && win != 'monster') m.wins++;
+}
+
+export function init(g, menu) {
+  G = g;
+  page = el('section', 'screen career');
+  page.dataset.s = 'rank'; page.hidden = true;
+  page.innerHTML = '<header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Rank</h2></header><div class="scroll"></div>';
+  menu.append(page);
+  G.on('started', started);
+  G.on('over', over);
+  G.on('die', splat);
+  G.on('hend', round);
+  // a new round of a 1v1 is a new life
+  G.on('spawn', ({ id }) => { if (id == G.me && G.mode == 'duel') { ranks.down(data()); m.told = false; } });
+  G.on('join', ({ id }) => { if (G.players.get(id)?.bot === false && id != G.me) m.people = true; });
+}

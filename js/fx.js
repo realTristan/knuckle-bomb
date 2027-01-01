@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, V, PAL, clamp, lerp, rr, pick } from './core.js';
-import { FX, HEAT, toon, inkMat } from './toon.js';
+import { FX, HEAT, GORE, toon, inkMat } from './toon.js';
+import { surface } from './world/water.js';
 import { ammo, dye, dyed, dyeing, DRAWN } from './skins/ammo.js';
 
 // Every effect in the game lives in a handful of fixed size pools: soft cartoon puffs, cubes, sparks,
@@ -607,10 +608,34 @@ const after = (t, f) => { if (later.length < 60) later.push({ t, f, d: dyeing() 
 // Only with the switch in the settings, and only on this screen: round red drops that fly off and a flat splat on the floor.
 // k: 0 to 1 for a hit, 2 for a knock out. Quick guns leave some now and then, not with every bullet
 const bled = new Map(), RED = ['#ff2d4a', '#e0193a', '#b80f30'];
+// and it sticks: to whoever was hit, and to whoever did it from close by, with all they wear and hold. It wears off, and water washes it away
+const stained = new Map(), smear = (id, n) => { if (G.players.has(id)) stained.set(id, Math.min(.8, (stained.get(id) || 0) + n)); };
+function dry(dt) {
+  for (const [id, n] of stained) {
+    const p = G.players.get(id), left = n - dt * (p?.p.y < surface() - .6 ? .5 : .022);
+    if (p && left > 0 && G.save.data.set.blood) stained.set(id, left); else stained.delete(id);
+  }
+}
+// the six nearest, seen from the camera that is about to draw the world
+function showBlood(cam) {
+  const l = [];
+  for (const [id, n] of stained) {
+    const p = G.players.get(id);
+    if (p?.alive && id !== G.me) l.push([A.copy(p.p).setY(p.p.y + .9 * p.scale).applyMatrix4(cam.matrixWorldInverse).toArray(), n]);
+  }
+  l.sort((a, b) => b[0][2] - a[0][2]);
+  l.slice(0, 6).forEach(([v, n], i) => GORE.at.value[i].set(...v, n));
+  GORE.mine.value = stained.get(G.me) || 0;
+  GORE.n.value = Math.min(6, Math.max(l.length, GORE.mine.value ? 1 : 0));
+  if (!l.length) GORE.at.value[0].w = 0;
+}
 function blood(d, k) {
   const p = G.players.get(d.id), old = bled.get(d.id);
   if (!G.save.data.set.blood || !p || p.dummy || k < 2 && now - old < .12) return;
   bled.set(d.id, now);
+  const more = k > 1 ? .45 : .1 + k * .25, near = G.players.get(d.by);
+  smear(d.id, more);
+  if (near && near !== p && near.p.distanceTo(p.p) < 7) smear(d.by, more * .6);
   const at = A2.copy(p.p); at.y += 1.5 * p.scale;
   const by = G.players.get(d.by), x = by ? clamp(at.x - by.p.x, -4, 4) : 0, z = by ? clamp(at.z - by.p.z, -4, 4) : 0, f = budget(at);
   // right before my own eyes drops would only be in the way
@@ -993,8 +1018,9 @@ function collarTick(o) {
   o.p.set(n.x + Math.cos(o.a1) * R, n.y + n.r * (.62 + .2 * k), n.z + Math.sin(o.a1) * R);
 }
 function nuke(p, r, o) {
-  r = clamp(r, 10, 34);
-  const f = .55 + .45 * fx.q, d = camP.distanceTo(p), near = clamp(1.25 - d / 110, .35, 1);
+  r = clamp(r, 6, 34);
+  const size = Math.min(1, r / 10);                   // a small nuke shakes less
+  const f = .55 + .45 * fx.q, d = camP.distanceTo(p), near = clamp(1.25 - d / 110, .35, 1) * size;
   const n = { x: p.x, y: floorAt(p.x, p.z, p.y + .5), z: p.z, r };
   if (!o.quiet) SOUND('bigboom', { p, vol: 1.3 });
   fx.flash('#fff3c0', .45 * near);
@@ -1305,6 +1331,9 @@ export function init() {
   G.on('screen', () => { dirty = true; });
   G.on('hurt', d => { if (d.dmg > 0) blood(d, clamp(d.dmg / 45, .15, 1)); });
   G.on('die', d => blood(d, 2));
+  G.on('spawn', d => stained.delete(d.id));
+  G.scene.onBeforeRender = (_, __, cam) => showBlood(cam);
+  G.scene.onAfterRender = () => { GORE.n.value = 0; };
   G.on('hurt', d => {
     if (d.id !== G.me) return;
     if (d.dmg) hurtA = Math.min(1, hurtA + .25 + d.dmg / 90);
@@ -1339,6 +1368,7 @@ export function update(_, dt) {
   light.intensity = light.power0 < 1 ? 0 : light.power0;
   HEAT.value += (clamp(G.audio?.intensity || 0, 0, 1) - HEAT.value) * Math.min(1, raw * 4);
   for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const q = later.splice(i, 1)[0], was = dye(q.d); q.f(); dye(was); }
+  dry(dt);
   soft.step(dt);
   cubes.m.castShadow = fx.q > .5;
   for (const b of [cubes, sparks, bans, stars, flares]) b.step(dt);

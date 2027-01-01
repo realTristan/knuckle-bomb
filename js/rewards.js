@@ -3,6 +3,7 @@ import { skinOf } from './core.js';
 import { POWERS } from './powers.js';
 import { pic, setPic, BANANA, LOCK, TICK } from './locker.js';
 import * as R from './road.js';
+import { busy } from './career.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, E = {};
@@ -289,7 +290,7 @@ export function init(g, menu) {
 export function update(raw) {
   if (G.screen == 'results' && tally) count(raw);
   if (G.screen == 'road' && Math.abs(glide) > 20 && !drag) { E.rail.scrollLeft += glide * raw; glide *= Math.exp(-raw * 4); }
-  if (G.screen != 'results' && G.screen != 'home' || !R.fresh.length || !G.ready) return;
+  if (G.screen != 'results' && G.screen != 'home' || !R.fresh.length || !G.ready || busy()) return;
   // let the numbers land first
   if ((wait += raw) > (G.screen == 'home' ? .6 : tally ? COUNT + .8 : .8)) G.setScreen('unlocked');
 }

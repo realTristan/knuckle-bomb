@@ -9,21 +9,24 @@ export class Bucket{
 
 // events a second and burst, for each player the sender controls
 const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
- score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[2,8],hswing:[6,8],look:[.5,4],
+ score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
  place:[1,14],smash:[6,12],gun:[4,8]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
  boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
- boombox:[3.6,90,180,25],disco:[1.9,100,300],piano:[.2,300,600],blackhole:[.2,250,500],nuke:[.2,400,800]};
+ boombox:[3.6,90,180,25],disco:[1.9,100,300],piano:[.2,420,840],blackhole:[.2,250,500],nuke:[.2,400,800]};
 // harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
 const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240],boat:[140,240]},BODY={slam:[45,80,14]};
 // explosions: how wide, how many a second and at once, and the gun they come from
-const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[3.5,.2,3],blackhole:[5.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
+const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[7.1,.2,3],blackhole:[7.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
 // the packs say what one shot can do, the rest follows from how fast they fire
 for(const k in MORE){
  const{rate:r,most,total=0,reach,batch,boom}=MORE[k],all=Math.max(most,total);
  GUN[k]=[batch?10:r*1.08,all,all*Math.max(2,Math.ceil(r)),reach];
  if(boom)BOOM[k]=[boom+.1,r*1.08,Math.max(3,r*3)]}
+// used once or slow to load, and a streak item does its harm in many blasts: shots and harm a second, blasts
+Object.assign(GUN,{bigboy:[.2,350,700],airstrike:[.2,330,660],meteor:[.2,400,800],nukelauncher:[.3,226,452]});
+Object.assign(BOOM,{bigboy:[8.1,1.8,4],airstrike:[4.1,8,10],meteor:[7.1,4,8],nukelauncher:[7.1,.3,3]});
 // for the tests: shots a second and harm a shot that an honest player can have
 export const fair=k=>GUN[k];
 // guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
@@ -68,6 +71,7 @@ export class Guard{
     if(!B||d.r>B[0]||!this.some('boom '+d.w+who,B[1],B[2]))return false;
     if(!Object.hasOwn(CAR,d.w)&&!(now()-(this.fired.get((B[3]||d.w)+who)??-1e9)<15))return false}}
   if(t==='huse'&&(far(d.p,me.p,9)||!this.some(d.k+who,...USE[d.k])))return false;
+  if(t==='hshot'&&far(d.p,me.p,14))return false;
   if((t==='slap'||t==='slam')&&far(d.p,P.get(from).p,16)&&!isHost)return false;
   if(t==='spawn'){
    if(me.bot&&!isHost)return'bad';

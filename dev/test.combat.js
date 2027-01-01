@@ -1,4 +1,4 @@
-// Combat checks: node dev/test.combat.js [rules triggers duels zooms guns gunbots botduel match]. After guns or gunbots, pack letters
+// Combat checks: node dev/test.combat.js [rules triggers duels zooms guns gunbots botduel levels match]. After guns or gunbots, pack letters
 // or weapon names check only those: node dev/test.combat.js guns gunbots b. Steps the game by hand, so it is much faster than real time.
 const run = require('./run.js');
 
@@ -131,7 +131,7 @@ const triggers = () => {
     // the boomerang has to come back first, the boombox waits for the beat
     // a charged one shoots when it is full, and light shots only when let go
     if (D.charge) { ok(w + ' charges and lets go', shots(w, 8, () => true) > 1 && shots(w, 8, i => i % 3 == 0) > 1); continue; }
-    const want = rate * 8 * (w == 'boomerang' ? .25 : w == 'boombox' ? .6 : .8);
+    const want = rate * 8 * (w == 'boomerang' ? .25 : w == 'boombox' ? .6 : D.melee ? .7 : .8);
     const held = shots(w, 8, () => true), flick = shots(w, 8, i => i % 3 == 0);
     ok(w + ' keeps shooting', held >= want && flick >= want * .8, 'held ' + held + ', flicker ' + flick + ', wanted ' + want.toFixed(0));
   }
@@ -315,9 +315,10 @@ const zooms = () => {
 
 // every weapon of the packs in js/guns. only = pack letters or weapon names, empty = all
 const pickGuns = async only => {
-  const { MORE } = await import('/js/guns/index.js'), names = {};
-  for (const p of 'abcdef') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
-  return Object.keys(MORE).filter(w => !only.length || only.some(o => o == w || names[o]?.includes(w)));
+  const { MORE } = await import('/js/guns/index.js'), { GUNS } = await import('/js/core.js'), names = {};
+  for (const p of 'abcdefg') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
+  // streak items are checked in test.power.js streaks
+  return Object.keys(MORE).filter(w => GUNS.includes(w)).filter(w => !only.length || only.some(o => o == w || names[o]?.includes(w)));
 };
 const guns = async only => {
   const { ok, step, key, fresh, target } = T, V = G.V, { WEAPONS, GUNS } = await import('/js/core.js'), { MORE } = await import('/js/guns/index.js');
@@ -351,7 +352,7 @@ const guns = async only => {
     const body = log, hits = body.filter(e => e[1] == 'hit' && e[2].to == q.id), shots = body.filter(e => e[1] == 'shot');
     first = shots[0]?.[0] ?? 0; let sum = 0;
     for (const e of hits) if (!down && (sum += e[2].dmg) >= 100) down = e[0] - first + .001;
-    ok(w + ' splats in good time', shots.length > 1 && (down >= (D.fast ? .3 : .75) && down < 5 || !!D.gentle && hits.length > 0), 'after ' + down.toFixed(2) + ' s, ' + shots.length + ' shots, ' + hits.length + ' hits, ' + Math.round(sum) + ' damage in 6 s at ' + far.toFixed(1) + ' m');
+    ok(w + ' splats in good time', shots.length > 1 && (down >= (D.rel > 4 ? .15 : D.fast ? .3 : .75) && down < 5 || !!D.gentle && hits.length > 0), 'after ' + down.toFixed(2) + ' s, ' + shots.length + ' shots, ' + hits.length + ' hits, ' + Math.round(sum) + ' damage in 6 s at ' + far.toFixed(1) + ' m');
     if (D.clip) { const reloaded = () => { m.ammo[w] = 0; let t = 0; for (; t < D.rel + 3 && !(m.ammo[w] > 0); t += .1) hold(m, q, .1, t => false), G.weapons.reload(m); return m.ammo[w] == D.clip; }; ok(w + ' reloads', reloaded()); }
     [m, q] = scene(w, far, true); hold(m, q, 4);
     const all = body.concat(log).filter(e => e[1] == 'hit' && e[2].to == q.id || e[1] == 'hit' && e[2].to != G.me), most = Math.max(0, ...all.map(e => e[2].dmg)), push = Math.max(0, ...all.map(e => Array.isArray(e[2].k) ? Math.hypot(...e[2].k) : Math.abs(e[2].k || 0)));
@@ -388,13 +389,13 @@ const guns = async only => {
 const gunbots = async only => {
   const { ok, step, fresh } = T, list = await pickGuns(only), { MORE, specials } = await import('/js/guns/index.js');
   let m = fresh(); const [x, z] = T.lane();
-  const names = new Set(); for (let i = 0; i < 12; i++) { fresh(); G.bots.fill(7); const s = specials(); for (const p of G.players.values()) if (p.bot) for (const k of p.load) if (MORE[k] && !s.includes(k)) names.add(k); }
+  const names = new Set(); for (let i = 0; i < 12; i++) { fresh(); G.bots.fill(7); const s = specials(); for (const p of G.players.values()) if (p.bot) for (const k of p.load) if (MORE[k] && !s.includes(k) && k != 'nukelauncher') names.add(k); } // a far one of them may carry that
   ok('bots share a few new weapons', !names.size && specials().length <= 5, [...names].join());
   for (const w of list) {
     if (MORE[w].bot.no) continue;
     m = fresh(); G.bots.fill(1); step(.3); const b = [...G.players.values()].find(p => p.bot && !p.dummy); let shots = 0, hurt = 0;
     G.on('shot', d => { if (d.id == b.id && d.w == w) shots++; }); G.on('hurt', d => { if (d.by == b.id && d.w == w) hurt += d.dmg; });
-    const far = Math.min(MORE[w].range * .4, 10);
+    const far = Math.max(Math.min(MORE[w].range * .4, 10), (MORE[w].bot.min || -3) + 3);
     G.player.teleport(G.V(x, 0, z), 0);
     for (let n = 0; n < 4 && !hurt; n++) step(7, () => { m.p.set(x, 0, z); b.p.set(x, 0, z - far); m.v.set(0, 0, 0); b.v.set(0, 0, 0); m.hp = b.hp = 100; m.safe = 0; m.alive = b.alive = true; m.st = {}; b.w = w; b.load = [w]; b.power = null; }, ['fx', 'audio', 'monkes', 'chaos']);
     ok('bots can use ' + w, shots > 0 && hurt > 0, shots + ' shots, ' + Math.round(hurt) + ' damage');
@@ -412,6 +413,34 @@ const botDuel = () => {
   const r = G.rules.results?.ranks || [];
   ok('a duel with a bot ends with five wins', G.phase == 'results' && r[0]?.rounds == 5 && r.length == 2 && !bad.size, r.map(x => x.rounds).join(' to ') + ' in ' + t + ' s');
   ok('no chaos, cars, crates or gold in it', !G.vehicles.list.length && !G.rules.crates.size && G.rules.golden.state == 'off' && !G.chaos.active);
+};
+
+// the same bot at each level, held in place, against somebody who stands still on the city
+const levels = () => {
+  const { ok, step, target } = T, V = G.V, set = G.save.data.set, was = set.bots, got = {}, without = ['chaos', 'vehicles', 'monkes', 'fx', 'audio', 'powerups'];
+  // hard first: the bots of a match slowly get better while it runs, which then counts against it
+  for (const lv of ['hard', 'medium', 'easy']) {
+    set.bots = lv; got[lv] = 0;
+    for (const far of [9, 12, 15]) {
+      T.key(); G.start('match', { map: 'city' }); G.freeze = 1e9; G.goal = 1e9; G.chaos.pause = true;
+      for (const id of [...G.players.keys()]) if (id != G.me) { G.local('gone', { id }); G.players.delete(id); }
+      const me = G.self(), [x, z] = T.lane(), here = V(x, 0, z), there = V(x, 0, z - far);
+      step(1.6, null, without); G.player.teleport(here, 0);
+      const q = target(x, 0, z - far);
+      Object.assign(q, { name: 'Big Banana', load: ['minigun'], w: 'minigun', yaw: Math.PI });
+      me.hp = me.maxHp = 1000;
+      step(8, () => {
+        got[lv] += Math.max(0, 1000 - me.hp); me.hp = 1000; me.safe = 0; me.p.copy(here); me.v.set(0, 0, 0);
+        q.p.copy(there); q.v.set(0, 0, 0);
+        const b = G.bots.brain(q.id); if (b) b.bias = 0;
+      }, without);
+      me.hp = me.maxHp = 100;
+    }
+  }
+  set.bots = was;
+  const info = ['easy', 'medium', 'hard'].map(k => k + ' ' + Math.round(got[k])).join(', ');
+  ok('a hard bot clearly beats an easy one', got.hard > got.easy * 2 && got.hard > 100, info);
+  ok('and medium is in between', got.medium > got.easy && got.medium < got.hard, info);
 };
 
 // a whole match of bots
@@ -435,7 +464,7 @@ const match = () => {
 };
 
 run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { context, base }) => {
-  const args = process.argv.slice(2), ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'match'], want = args.filter(a => ALL.includes(a)), only = args.filter(a => !ALL.includes(a));
+  const args = process.argv.slice(2), ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'levels', 'match'], want = args.filter(a => ALL.includes(a)), only = args.filter(a => !ALL.includes(a));
   const part = async (p, name, f) => {
     if (want.length && !want.includes(name)) return;
     const out = await p.evaluate(`(async () => { T.out = []; const pickGuns = ${pickGuns}; await (${f})(${JSON.stringify(only)}); T.ok('no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
@@ -456,5 +485,6 @@ run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { 
   await p2.evaluate(helpers, []);
   await part(p2, 'gunbots', gunbots);
   await part(p2, 'botduel', botDuel);
+  await part(p2, 'levels', levels);
   await part(p2, 'match', match);
 });

@@ -30,7 +30,7 @@ const TOYS={
   ball8:()=>toy([[new THREE.IcosahedronGeometry(.4,1),'#cfd6ee'],[C(.1,.1,.14,0,.42,0),'#ee2f78']]),
   jamjar:()=>toy([[C(.42,.42,.7),'#d3134f'],[C(.44,.44,.16,0,.43,0),'#ffcb1f'],[S(.13,.17,-.45,.05),'#8b1239'],[S(.13,-.17,-.45,.05),'#8b1239'],
     [S(.08,.14,.08,.4),'#1c1230'],[S(.08,-.14,.08,.4),'#1c1230']]),
-  hole:()=>toy([[S(.55),'#0b0616']]),
+  hole:()=>toy([[S(.55),'#0b0616']]),rock:()=>toy([[new THREE.IcosahedronGeometry(.5,1),'#6b4a45'],[S(.2,.3,.25,.2),'#ff8a2a'],[S(.17,-.3,-.1,.32),'#ffb01f'],[S(.18,0,-.38,-.2),'#ff8a2a']]),
   bomb:()=>toy([[S(.6).scale(1,1,1.5),'#ffcb1f'],[B(1.3,.08,.5,0,0,-.9),'#e3271c'],[B(.08,1.3,.5,0,0,-.9),'#e3271c']]),
 };
 // type -> [baked key, toy stand in, size]
@@ -39,6 +39,7 @@ const LOOK={
   blackhole:['blackhole','hole',.85],piano:['piano','jamjar',1.7],bees:['bee','bee',.75],toaster:['toast','slice',1],
   freeze:['iceB','scoop',1],plunger:['plungerB','plunge',1],disco:['discoB','ball8',.8],glove:['fistB','fist',1],
 };
+const PARTY=['#ffe14a','#4be1ff','#ff4f93','#7cf08a'];
 const BUBBLE=new THREE.MeshBasicMaterial({color:'#ffb3f2',transparent:true,opacity:.32,depthWrite:false});
 const EDGE=new THREE.MeshBasicMaterial({color:'#1c1230',side:THREE.BackSide});
 const SHINE=new THREE.MeshBasicMaterial({color:'#fff'});
@@ -80,6 +81,10 @@ function make(type){
     const s=new THREE.Mesh(shared('dot',()=>new THREE.CircleGeometry(2.3,32).rotateX(-Math.PI/2)),
       new THREE.MeshBasicMaterial({color:'#1c1230',transparent:true,opacity:.2,depthWrite:false}));
     g.shadow=s;g.extra=s;
+    // keys that light up when it lands
+    const keys=g.keys=new THREE.Group(),bar=shared('key',()=>B(.28,.09,.13));
+    for(let i=0;i<9;i++){const m=new THREE.Mesh(bar,basic(PARTY[i%4]));m.position.set(.8,.18,-.25+i*.19);keys.add(m)}
+    g.m.add(keys);
   }
   if(type=='plunger'||type=='glove'){
     const r=new THREE.Group(),k=type=='glove';
@@ -95,7 +100,7 @@ function make(type){
 }
 // A thing that flies wears the animated skin of its gun, and takes it off again for the next owner. s = number of the skin.
 // What warns or freezes keeps its look. Plain coloured parts, such as bubbles and ropes, take the colours instead
-const SAME=new Set(['freeze','puddle','blackhole','lift_shaft']),dips=new Map();
+const SAME=new Set(['freeze','puddle','blackhole','lift_shaft','tongue']),dips=new Map();
 function dip(m,s){
   const c='#'+m.color.getHexString(),q=dyed(c);if(q===c)return m;
   const k=m.uuid+s;let n=dips.get(k);
@@ -193,6 +198,14 @@ const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,gunOf(s),o);drop(s,tru
 const owner=s=>G.players.get(s.by);
 // the weapon a flying thing belongs to. Packs may have several kinds for one weapon
 const gunOf=s=>TYPES[s.type].w||s.type;
+
+// drags whoever fired towards s.p, on a rope or a tongue. True once there, or after `most` seconds. s.stuck starts at 0
+function reel(s,o,dt,speed=30,near=2.1,most=1.15){
+  s.stuck+=dt;eyeOf(o,d2).y-=.9;d3.copy(s.p).sub(d2);const l=d3.length();
+  if(!s.mine)return l<near+.3||s.stuck>most+.05;
+  if(l<near||s.stuck>most){if(l<5)o.v.y=Math.max(o.v.y,8);return true}
+  o.v.lerp(d3.multiplyScalar(speed/l),Math.min(1,dt*16));o.ground=false;return false;
+}
 
 // ---- behaviours. step returns nothing, it calls drop or boom when finished
 export const TYPES={
@@ -356,11 +369,7 @@ export const TYPES={
     step(s,dt){
       const o=owner(s);if(!o?.alive)return drop(s);
       if(s.state==1){                                 // pulling the owner
-        s.stuck+=dt;eyeOf(o,d2).y-=.9;d3.copy(s.p).sub(d2);const l=d3.length();
-        if(s.mine){
-          if(l<2.1||s.stuck>1.15){if(l<5)o.v.y=Math.max(o.v.y,8);return drop(s)}
-          o.v.lerp(d3.multiplyScalar(30/l),Math.min(1,dt*16));o.ground=false;
-        }else if(l<2.4||s.stuck>1.2)return drop(s);
+        if(reel(s,o,dt))drop(s);
       }else if(s.state==2){                           // the monke is on its way to you
         s.stuck+=dt;const q=G.target(s.target);if(!q?.alive||s.stuck>.45)return drop(s);
         centre(q,s.p);
@@ -401,16 +410,29 @@ export const TYPES={
   piano:{start(s){s.life=2;s.g.shadow.visible=true;s.yaw=s.f()*6.28;sound('whistle',s.p)},
     step(s){
       const k=Math.min(1,s.t/.85),h=s.g.shadow;
-      h.position.copy(s.p).y+=.1;h.material.opacity=.15+k*.45;h.scale.setScalar(1.5-k*.45);
+      h.position.copy(s.p).y+=.1;h.material.opacity=.15+k*.45;h.scale.setScalar(.35+k*1.25);
       if(k<1)return;
-      if(s.mine)for(const q of G.targets()){
-        if(!q.alive||Math.hypot(q.p.x-s.p.x,q.p.z-s.p.z)>2.7||q.p.y>s.p.y+4||q.p.y<s.p.y-3)continue;
-        hurt(q,q.id===s.by?100:130,s.by,'piano',d2.set(0,-1,0));
+      if(!s.state){                                   // the first crash
+        s.state=1;h.visible=false;
+        if(s.mine)for(const q of G.targets()){
+          if(!q.alive||Math.hypot(q.p.x-s.p.x,q.p.z-s.p.z)>2.7||q.p.y>s.p.y+4||q.p.y<s.p.y-3)continue;
+          hurt(q,q.id===s.by?100:130,s.by,'piano',d2.set(0,-1,0));
+        }
+        if(s.mine)for(const v of G.vehicles?.list||[])if(!v.dead&&Math.hypot(v.p.x-s.p.x,v.p.z-s.p.z)<2.7+v.r&&Math.abs(v.p.y-s.p.y)<4)hurtVehicle(v,130,s.by,'piano');
+        sound('piano_chord',s.p);d2.copy(s.p).y+=.15;G.fx?.ring?.(d2,6,.45,'#fff',1);
+        burst(smoke,d2,16,8,3,()=>({drag:4,s:rr(.3,.7),c:'#fff6e8',c2:'#c9b199',op:.7,life:rr(.5,.9)}));
+        G.fx?.shake?.(clamp(1-G.cam.position.distanceTo(s.p)/35,0,.6));
+        return;
       }
-      if(s.mine)for(const v of G.vehicles?.list||[])if(!v.dead&&Math.hypot(v.p.x-s.p.x,v.p.z-s.p.z)<2.7+v.r&&Math.abs(v.p.y-s.p.y)<4)hurtVehicle(v,130,s.by,'piano');
-      boom(s,3.4,55,{knock:1.1});
+      if(s.t<1.35)return;
+      s.p.y+=.6;boom(s,7,120,{knock:1.8});
     },
-    draw(s){const k=Math.min(1,s.t/.85);const q=Math.min(1,s.t/.14);
+    draw(s){const k=Math.min(1,s.t/.85);const q=Math.min(1,s.t/.14),keys=s.g.keys;
+      keys.visible=!!s.state;
+      if(s.state){
+        const w=s.t-.85;s.g.position.y+=1.25;s.g.rotation.set(0,s.yaw,.14+Math.sin(w*70)*.05*(1+w*2));s.g.scale.setScalar(1+w*.25);
+        keys.children.forEach((c,i)=>{c.visible=(i+(s.t*18|0))%3>0});return;
+      }
       // hangs in the air for a moment, then drops
       s.g.position.y+=1.25+10*(1-k*k*k*k);s.g.rotation.set(0,s.yaw,Math.sin(s.t*22)*.12*(1-k));s.g.scale.setScalar(q*(1.7-.7*q))}},
   blackhole:{start(s){s.v.copy(s.d).multiplyScalar(22);s.v.y+=3;s.life=9;s.r=.5},
@@ -443,7 +465,7 @@ export const TYPES={
       }
       if(s.mine&&(s.bite=(s.bite??.3)-dt)<0){s.bite=.55;explode(s.p,3.2+k*2,0,s.by,'suck')}
       G.fx?.shake?.(dt*clamp(1.6-G.cam.position.distanceTo(s.p)/14,0,1));
-      if(k>=1)boom(s,5.5,130,{knock:1.7});
+      if(k>=1)boom(s,7.5,130,{knock:2.2});
     }},
 };
 function openHole(s){
@@ -553,4 +575,4 @@ for(const w in MORE)for(const k in MORE[w].shots||{}){
 }
 // [mesh, size] of what flies out of weapon w, for the locker. null when it is a bullet or something without a mesh of its own
 export const flier=w=>{for(const k in TYPES){const T=TYPES[k],L=LOOK[k];if((T.w||k)===w&&!T.make&&L)return[L[0],L[2]]}return null};
-Object.assign(kit,{live,owners,add,drop,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,basic,shared,toys:TOYS,EDGE});
+Object.assign(kit,{live,owners,add,drop,reel,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,basic,shared,toys:TOYS,EDGE});

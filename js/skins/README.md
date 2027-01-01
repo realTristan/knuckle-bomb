@@ -2,7 +2,7 @@
 
 A set is two files you write, `js/skins/a.js` (the skins) and `tools/gear_a.js` (small meshes that move around the gun), and two that are made for you, `js/skins/a.gear.js` and `js/data/gear_a.*.bin`. Nothing else has to change, so several people can each make a set at the same time.
 
-The place of a skin in the list is its number. It is saved and sent over the network: never move, insert or remove one. Names, `need` (price) and `rank` (1 early to 100 the proudest goal) are already in the list. A skin without a `color` is not shown anywhere.
+The place of a skin in the list is its number. It is saved and sent over the network: never move, insert or remove one. Names, `need` (price) and `rank` (1 early to 100 the proudest goal) are already in the list. The seven of set H have `tier` (1 Bronze to 7 Kong) instead: only that rank unlocks them. A skin without a `color` is not shown anywhere.
 
 ## Recipe
 
