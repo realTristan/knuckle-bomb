@@ -2,7 +2,7 @@
 // the view turns slower near a target, follows a little of its movement while you move or look, and starting
 // to fire closes a small gap. Also decides when auto fire pulls the trigger.
 import { G, V, clamp } from './core.js';
-import { eyeOf, rayPlayer } from './weapons/util.js';
+import { eyeOf, rayPlayer, friend } from './weapons/util.js';
 
 const FRICTION = .55, FOLLOW = .85, PULL = .6; // at assist 1
 const MAGNET = .16, REACT = .12, LET_GO = .18; // seconds
@@ -27,7 +27,7 @@ function list(me, D) {
   let n = 0;
   const reach = D?.range ? D.range * 1.15 + 3 : 60;
   for (const q of G.targets()) {
-    if (q === me || !q.alive || q.safe > G.time || G.mode == 'zombie' && !q.zombie || q.dud || G.variant?.coop && !q.extra) continue;
+    if (q === me || !q.alive || q.safe > G.time || q.dud || friend(me.id, q)) continue;
     // in Horror only the monster is worth a shot, and it does not feel who hides
     if (G.horror?.on && (me.id != G.horror.s.monster ? q.id != G.horror.s.monster : G.horror.s.hid[q.id])) continue;
     const car = G.vehicles?.of?.(q.id);

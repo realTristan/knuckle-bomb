@@ -66,12 +66,16 @@ function arm(){
  const limb=U(.08,Tu(.07,[[0,0,0],[0,-.52,-.09],[0,-1,.14]],[.15,.115,.13]),ball([0,0,0],.17));
  const hand=U(.06,El([0,-1.14,.2],[.17,.15,.14]),[-1,0,1].map(i=>Tu(.03,[[i*.1,-1.22,.24],[i*.13,-1.4,.3],[i*.12,-1.45,.42]],[.065,.055,.04])),Tu(.03,[[-.13,-1.1,.25],[-.17,-1.18,.38]],[.06,.035]));
  return[fur(Su(.01,limb,ball([.13,-.76,.06],.05))),P(hand,SKIN,{r:.7}),cloth(limb,CLOTH,-.34,.2),
+  P(U(0,[-1,0,1].map(i=>Cp([i*.12,-1.43,.39],[i*.12,-1.47,.49],.032,.006))),DARK,{r:.4,nl:1}),
   fur(U(.03,[[0,-.5,-.14,.04,-.64,-.3],[-.06,-.46,-.1,-.2,-.56,-.22],[0,-.9,.04,.02,-1.02,-.1]].map(([a,b,c,d,e,f])=>Cp([a,b,c],[d,e,f],.07,.006))),{cs:.8})];
 }
 // ---------- leg: short and crooked with a flat foot. Joint at the hip, the sole is .95 below
 function leg(){
  const limb=Tu(.08,[[0,0,0],[0,-.42,.11],[0,-.8,-.02]],[.18,.125,.105]);
- return[fur(limb),cloth(limb,PANTS,-.44,.2),P(U(.05,El([0,-.85,.1],[.17,.1,.25]),[-1,0,1].map(i=>ball([i*.1,-.88,.33-Math.abs(i)*.04],.07))),SKIN,{r:.7})];
+ return[fur(limb),cloth(limb,PANTS,-.5,.2,[ball([0,-.4,.25],.1)]),P(U(.05,El([0,-.85,.1],[.17,.1,.25]),[-1,0,1].map(i=>ball([i*.1,-.88,.33-Math.abs(i)*.04],.07))),SKIN,{r:.7}),
+  P(U(0,[-1,0,1].map(i=>El([i*.11,-.86,.39-Math.abs(i)*.04],[.035,.028,.035]))),DARK,{r:.5,nl:1}),
+  // a patch sewn on, crooked
+  P(In(.01,Of(limb,.055),Xf(Bx([0,0,0],[.09,.085,.2],.02),[.05,-.2,.18],[0,0,.35])),'#c98a3c',{r:.9})];
 }
 // ---------- the big one: shoulders like a wall, a small waist
 function brute(){
@@ -111,12 +115,16 @@ function crown(){
   P(U(0,[-.24,0,.24].map(x=>Cp([x,.98,.38-x*x],[x*1.25,1.24-Math.abs(x)*.5,.44-x*x],.07,.006))),STEM,{r:.4,cl:.4,cs:.7}),
   leaves([[[.74,1.68,.06],[.3,1,0],.28],[[-1.1,1.64,.1],[-.6,1,.2],.26],[[-.48,1.66,-.06],[.4,1,0],.22],[[.62,1.24,-.06],[1,.2,-.5],.24]]),...shroom([-.5,1.08,.02],[-.3,1,.5],.9)];
 }
-const rock=()=>[P(Di(U(.2,El([0,0,0],[.42,.36,.38]),ball([.18,.14,.1],.24),ball([-.22,-.1,-.08],.24)),(x,y,z)=>.03*Math.sin(x*13+y*5)*Math.sin(y*11-z*9),.04),STONE,{r:.9,cf:patch(STONE,'#746d83',1.5)}),
- fur(In(.02,Of(El([0,0,0],[.42,.36,.38]),.02),band(.14,.9,.06)),{cf:patch('#93b53c','#6f9a34',3)})];
-const blob=()=>[P(U(.1,ball([0,0,0],.26),ball([.14,.1,-.08],.13),ball([-.15,-.06,-.12],.12),ball([.02,-.16,.1],.11),ball([0,.06,-.34],.08),ball([-.04,0,-.5],.05)),GOO,{e:1,cf:patch(GOO,'#d6ff5a',3)}),
- P(U(0,ball([.09,.14,.2],.05),ball([-.14,.08,.18],.03)),'#f4ffd0',{e:1,cs:.6,nl:1})];
+// a broken lump of paving: flat snapped faces with bright edges, moss on the shoulder, two chips still hanging on
+const lump=Su(0,U(.08,El([0,0,0],[.46,.4,.43]),ball([.16,.12,.1],.26),ball([-.2,-.1,-.08],.27)),[[[1,.35,.25],.4],[[-.8,.6,.35],.36],[[.1,1,-.2],.36],[[-.3,-.25,1],.37],[[.25,-1,.1],.3],[[-1,-.35,-.4],.39],[[.4,.2,-1],.38],[[.7,-.5,.7],.41]].map(([n,h])=>Pl(n.map(v=>-v),-h)));
+const rock=()=>[P(lump,STONE,{r:.6,cl:.25,cf:(x,y,z)=>y<-.16?'#625b74':patch(STONE,'#a9a3b6',1.4)(x,y,z)}),
+ P(Di(In(.03,Of(lump,.028),mk((x,y,z)=>.2-y+.25*x+.06*Math.sin(x*15)+.05*Math.sin(z*17),[-9,-9,-9,9,9,9])),(x,y,z)=>.012*Math.sin(x*29)*Math.sin(z*31),.02),'#93b53c',{r:.9,cf:patch('#93b53c','#6f9a34',3)}),
+ P(U(0,ball([.4,-.22,.22],.09),ball([-.38,.2,.26],.075)),'#a9a3b6',{r:.6})];
+const blob=()=>[P(U(.1,ball([0,0,0],.26),ball([.16,.11,-.08],.13),ball([-.17,-.07,-.12],.12),ball([.02,-.18,.1],.11),ball([0,.07,-.35],.085),ball([-.04,0,-.52],.05)),GOO,{e:1,cf:(x,y,z)=>y>.13?'#d6ff5a':y<-.1-.05*Math.sin(x*11+z*7)?'#52c41a':GOO}),
+ P(U(0,ball([.1,.17,.17],.07),ball([-.16,.11,.17],.035)),'#f4ffd0',{e:1,cs:.6,nl:1}),
+ P(U(0,ball([-.09,-.05,.22],.055),ball([.17,-.09,.12],.04),ball([.09,.05,-.28],.04)),'#2f8f22',{e:1,cs:.7,nl:1})];
 // name: parts, cell, triangles, width of the ink line
-const q={head:[head,.03,600,.03],jaw:[jaw,.022,130,.025],body:[body,.032,420],arm:[arm,.028,170],leg:[leg,.028,90],brute:[brute,.038,1500,.035],fist:[fist,.032,500],pod:[pod,.034,800,.035],
- crest:[crest,.026,150],cheeks:[cheeks,.028,200],crown:[crown,.026,700],rock:[rock,.032,200],goo:[blob,.028,150]};
+const q={head:[head,.03,600,.03],jaw:[jaw,.022,220,.025],body:[body,.03,780],arm:[arm,.027,320],leg:[leg,.027,210],brute:[brute,.038,1500,.035],fist:[fist,.032,500],pod:[pod,.034,800,.035],
+ crest:[crest,.026,150],cheeks:[cheeks,.028,200],crown:[crown,.026,700],rock:[rock,.028,520],goo:[blob,.028,340]};
 const out={};for(const[k,[f,cell,tris,ink]]of Object.entries(q))out['zombie_'+k]=[f,cell,tris,ink||.028];
 return out})();

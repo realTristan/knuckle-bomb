@@ -64,7 +64,7 @@ export default [
     at(o, i, t, b) {
       const flash = b.v?.y ?? 0;
       // the cup hops and spins for every new one
-      if (!i) { b.sit(o, .24, 0, -.005 + .13 * Math.sin(flash * Math.PI)); o.rotation.set(0, 1.57 + flash * TAU + .25 * Math.sin(t * 1.4), 0); size(o, 1 + flash * .25); return; }
+      if (!i) { b.sit(o, .68, 0, -.01 + .13 * Math.sin(flash * Math.PI)); o.rotation.set(0, 1.57 + flash * TAU + .25 * Math.sin(t * 1.4), 0); size(o, 2.2 + flash * .45); return; }
       const k = turn(t, .7, i, 3);
       b.sit(o, .2 + .27 * (i - 1), [.9, -.6, 1.4][i - 1], .05); o.rotation.set(0, 1.57, t); size(o, Math.sin(k * Math.PI) ** 4 * (.6 + flash));
     },
@@ -123,7 +123,7 @@ export default [
     metal: `mix(base,#3a3266,.55)`,
     gear: ['i_fish', 'i_weed', 'i_bubble', 'i_bubble', 'i_bubble', 'i_bubble'], under: [0, 1],
     at(o, i, t, b) {
-      const panic = b.v?.x ?? 0, a = b.v?.y ?? t, s = Math.min(1.25, b.r / .13);
+      const panic = b.v?.x ?? 0, a = b.v?.y ?? t, s = Math.min(2.3, b.r / .17);
       if (!i) {
         // strolls up and down. In a panic it races, shakes and loops
         const dart = panic * Math.sin(a * 2.3);

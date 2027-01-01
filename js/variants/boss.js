@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { V, clamp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
+import { icon } from '../icons.js';
 
 const PI = Math.PI, SEND = .2, MINIS = 6, LIFT = 2.5, DOWN = 8, PAY_PART = 10, PAY_WIN = 60;
 const BIG_EVERY = 10, STRIKE_EVERY = 2.5, FINALE = 3, FIRES = 6;
@@ -951,7 +952,7 @@ const ICON = {
   knee: svg('<path d="M5 3h14l2 5-2 11-7 3-7-3L3 8Zm3 6v2.500h8V9Zm1.500 5v2.500h5V14Z"/>'),
   core: svg('<path fill-rule="evenodd" d="M12 2l8.700 5v10L12 22l-8.700-5V7Zm0 5.500a4.500 4.500 0 1 0 .01 0Z"/>'),
 };
-const HEART = svg('<path d="M12 21C6 16.500 2.500 13 2.500 8.800A5 5 0 0 1 12 6.500a5 5 0 0 1 9.500 2.300c0 4.200-3.500 7.700-9.500 12.200Z"/>');
+const HEART = icon('heart', '');
 function makeHud(root) {
   const e = document.createElement('div');
   e.className = 'vb';

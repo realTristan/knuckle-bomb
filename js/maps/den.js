@@ -2,6 +2,28 @@
 // Not one of the maps a match can be played on, js/hideout loads the room into it.
 import * as THREE from 'three';
 import { Plan, Batch, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN } from '../world/build.js';
+import { G } from '../core.js';
+
+// a box with round edges and smooth shading, for the room and the pieces in it
+export function rounded(w, h, d, r = .08) {
+  r = Math.min(r, w / 2.2, h / 2.2, d / 2.2);
+  const n = r < .08 ? 3 : 5, g = new THREE.BoxGeometry(w, h, d, n, n, n), P = g.attributes.position, N = g.attributes.normal, half = [w / 2, h / 2, d / 2];
+  const p = [0, 0, 0], q = [0, 0, 0];
+  for (let i = 0; i < P.count; i++) {
+    p[0] = P.getX(i); p[1] = P.getY(i); p[2] = P.getZ(i);
+    for (let j = 0; j < 3; j++) {
+      // the cuts of the box move to where the edge bends
+      const H = half[j], k = Math.round((p[j] / H + 1) * n / 2), m = Math.min(k, n - k);
+      p[j] = (2 * k < n ? -1 : 1) * (H - (m == 0 ? 0 : m == 1 && n == 5 ? r * .3 : r));
+      q[j] = p[j] - Math.max(r - H, Math.min(H - r, p[j]));
+    }
+    const l = Math.hypot(q[0], q[1], q[2]) || 1;
+    for (let j = 0; j < 3; j++) { p[j] += q[j] / l * r - q[j]; q[j] /= l; }
+    P.setXYZ(i, p[0], p[1], p[2]); N.setXYZ(i, q[0], q[1], q[2]);
+  }
+  return g;
+}
+const bev = (b, c, w, h, d, x, y, z, ink = .05, r = .08, turn = [0, 0, 0]) => b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...turn), ink);
 
 // faces things can hang on. ax: the way the wall runs, at: where its face is, a to b along it, n: which side it looks to
 const F = (ax, at, a, b, y1, n, look, y0 = 0) => ({ ax, at, a, b, y0, y1, n, look });
@@ -93,11 +115,37 @@ export function match() {
   m.faces = FACES.map(s => {
     const g = new THREE.Group(), b = new Batch(), along = s.ax == 'x', len = s.b - s.a, mid = (s.a + s.b) / 2, t = .45, back = s.at - s.n * (t / 2 + .02), h = s.y1 - s.y0;
     const at = (u, y, v) => along ? [u, y, v] : [v, y, u];
-    const box = (c, u, y, v, w, hh, d, ink) => { const p = at(u, y, v); b.box(c, along ? w : d, hh, along ? d : w, p[0], p[1], p[2], ink); };
+    const box = (c, u, y, v, w, hh, d, ink) => { const p = at(u, y, v); bev(b, c, along ? w : d, hh, along ? d : w, p[0], p[1], p[2], ink, .07); };
     const trim = s.look == 'rock' ? '#4c4266' : '#6b3f24';
     box(trim, mid, s.y0 + h / 2, back, len - .02, h, t, .05);
     box(s.look == 'rock' ? '#8a7fa8' : '#e0a463', mid, s.y1 + .1, back + s.n * .04, len + .1, .28, t + .22, .05);
     if (!s.y0) box(trim, mid, .14, s.at + s.n * .05, len - .04, .28, .1, .03);
+    // a frame of thick timber round the two ways out, a banana over each
+    const post = (u, v, top, deep) => {
+      const p = at(u, top / 2, v), e = at(u, .16, v), slabAt = (c, w, h, d, q, ink) => bev(b, c, along ? w : d, h, along ? d : w, q[0], q[1], q[2], ink, .11);
+      slabAt('#8f5a33', .34, top, deep, p, .045);
+      slabAt('#6b3f24', .46, .32, deep + .12, e, .04);
+    };
+    const over = (u, y, v) => {
+      if (!G.assets?.geo.banana) return;
+      const o = G.assets.mesh('banana');
+      o.position.set(...at(u, y, v)); o.rotation.y = along ? 0 : Math.PI / 2; o.scale.setScalar(.6); g.add(o);
+    };
+    if (s.ax == 'z' && s.y0 == 5 && s.at == 4) {
+      const v = s.at + s.n * .04;
+      for (const [u, k] of [[s.a + .1, 1], [s.b - .1, -1]]) {
+        post(u, v, s.y0 - .04, .34);
+        const p = at(u, s.y0 - .45, v), q = at(u + k * .65, s.y0 - .02, v);
+        b.beam('#a96f40', .11, p, q, .04, 8);
+      }
+      over(mid, s.y0 + .42, s.at + s.n * .12);
+    }
+    if (s.ax == 'x' && s.at == 6 && s.a == -1) {
+      const v = 6.5, l = -5, r = -1, arch = i => at(l + (r - l) * i / 8, s.y1 + .25 + Math.sin(i / 8 * Math.PI) * .85, v);
+      for (const u of [l + .06, r - .06]) { post(u, v, s.y1 + .25, 1.06); b.ball(YEL, .22, ...at(u, s.y1 + .45, v), .045, .85, 10); }
+      for (let i = 0; i < 8; i++) { b.beam('#a96f40', .17, arch(i), arch(i + 1), .045, 10); b.ball('#a96f40', .17, ...arch(i + 1), 0, 1, 8); }
+      over((l + r) / 2, s.y1 + 1.45, v);
+    }
     const c = s.at + s.n * .001, y0 = s.y0, y1 = s.y1;
     g.add(b.mesh(mats.decor), sheet([...at(s.a, y0, c), ...at(s.b, y0, c), ...at(s.b, y1, c), ...at(s.a, y1, c)], [s.a, y0, s.b, y0, s.b, y1, s.a, y1], mat[s.look]));
     m.root.add(g);
@@ -107,13 +155,13 @@ export function match() {
   const b = new Batch(), ground = new Batch(), loft = new Batch(), top = new Batch();
   // floors: boards in the house, rock in the cave, planks on the range
   m.root.add(flat(mat.floor, -12, -10, 4, 6, .012), flat(mat.floor, -12, 6, 5, 14, .012), flat(mat.rock, 4, -10, 14, 2, .01), flat(mat.wood, 5, 2, 14, 14, .011));
-  ground.box('#5d3a26', 26.6, .7, 24.6, 1, -.36, 2, .09);
+  bev(ground, '#5d3a26', 26.6, .7, 24.6, 1, -.36, 2, .09, .22);
   // the cliff it all sits on
   for (const [y, r0, r1, c] of [[-2.4, 15.5, 13, '#8a6f8f'], [-6.4, 13, 12, '#765c80'], [-11.5, 12, 15, '#654d70']]) ground.cyl(c, r0, r1, y == -11.5 ? 6 : 4.2, 1, y, 2, .14, 11);
   // the loft
   const lm = new THREE.Group();
-  loft.box('#6b3f24', 16, .7, 6, -4, 4.62, -7, .06);
-  for (let x = -12; x <= 4; x += 2) if (x != -12 && x != 2) { loft.cyl('#8f5a33', .1, .12, 1.1, x, 5.55, -4.1, .04, 8); loft.ball(YEL, .15, x, 6.16, -4.1, .04); }
+  bev(loft, '#6b3f24', 16, .7, 6, -4, 4.62, -7, .06, .16);
+  for (let x = -12; x <= 4; x += 2) if (x != -12 && x != 2) { loft.cyl('#8f5a33', .09, .13, 1.1, x, 5.55, -4.1, .04, 8); loft.cyl('#6b3f24', .14, .14, .1, x, 6.03, -4.1, .03, 8); loft.ball(YEL, .15, x, 6.18, -4.1, .04); }
   loft.beam('#a96f40', .09, [-10, 6, -4.1], [1, 6, -4.1]); loft.beam('#a96f40', .09, [3, 6, -4.1], [4, 6, -4.1]);
   loft.cyl('#6b3f24', .22, .26, 4.3, -4.5, 2.15, -4.2, .05, 10);
   lm.add(loft.mesh(mats.decor, true), flat(mat.floor, -12, -10, 4, -4, 4.985));
@@ -125,7 +173,7 @@ export function match() {
     b.add(g, c, b.at(x0, 0, 0, 0, Math.PI / 2, 0), .06);
   };
   wedge(-12, -10, '#6b3f24');
-  for (let i = 0; i < 10; i++) b.box(i % 2 ? '#e0a463' : '#c98a52', 1.9, .16, .96, -11, (i + .5) / 2, 5.5 - i, .035);
+  for (let i = 0; i < 10; i++) bev(b, i % 2 ? '#e0a463' : '#c98a52', 1.9, .18, .98, -11, (i + .5) / 2, 5.5 - i, .035, .07);
   wedge(1, 3, '#7c3df0');
   const tilt = Math.atan(.5), long = Math.hypot(10, 5);
   b.box(CYAN, 1.5, .1, long, 2, 2.56, 1, .03, [tilt, 0, 0]);
@@ -138,15 +186,15 @@ export function match() {
   };
   rail(-11.9, 7.4, -11.9, 13.9); rail(-11.9, 13.9, 4.9, 13.9);
   // the range: a counter to lean on, a mat to stand on and three targets
-  for (let i = 0; i < 8; i++) { b.box(i % 2 ? CREAM : PINK, 1, .85, .5, 6.5 + i, .43, 8.5, .04); }
-  b.box('#a96f40', 8.2, .16, .85, 10, .93, 8.5, .05);
+  for (let i = 0; i < 8; i++) { bev(b, i % 2 ? CREAM : PINK, .99, .85, .5, 6.5 + i, .43, 8.5, .04, .14); }
+  bev(b, '#a96f40', 8.2, .18, .85, 10, .93, 8.5, .05, .08);
   b.box(YEL, 7, .03, .2, 9.5, .02, 7.4, 0);
   m.targets = [6.8, 9.4, 12].map((x, i) => {
     const t = new Batch(), face = (c, r, z) => t.cyl(c, r, r, .1, 0, 1.5, z, r > .6 ? .05 : 0, 22, [Math.PI / 2, 0, 0]);
-    t.box('#6b3f24', .16, 1, .12, 0, .5, 0, .04);
+    bev(t, '#6b3f24', .18, 1, .14, 0, .5, 0, .04, .05);
     face(CREAM, .85, 0); face(PINK, .62, -.03); face(CREAM, .4, -.06); face(YEL, .18, -.09);
     const o = t.mesh(mats.decor); o.position.set(x, .2 + (i == 1 ? .8 : 0), 13.2); m.root.add(o);
-    b.box('#4c4266', 1.2, o.position.y, .6, x, o.position.y / 2, 13.2, .05);
+    bev(b, '#4c4266', 1.2, o.position.y, .6, x, o.position.y / 2, 13.2, .05, .12);
     return { o, x, y: o.position.y + 1.5, z: 13.2, r: .85, down: 0 };
   });
   // in the cave: crystals and toadstools in the corners

@@ -3,6 +3,7 @@
 import { clamp } from './core.js';
 import { clipOf } from './upgrades.js';
 import { actionOf, boundTo, held, keyOf } from './keys.js';
+import { SHAPE } from './icons.js';
 
 const BASE = .0022; // radians per pixel at sensitivity 1
 const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
@@ -149,7 +150,7 @@ function clear() {
   for (const k in tap) tap[k] = false;
   zoomed = false;
   touch.x = touch.y = mx = my = edgeX = edgeY = wheel = keyX = keyY = 0;
-  touch.jump = touch.slide = touch.fire = touch.alt = false;
+  touch.jump = touch.slide = touch.fire = touch.alt = touch.use = false;
 }
 function pause() {
   clear();
@@ -338,7 +339,7 @@ const ICON = {
   jump: '<path d="M5 13l7-8 7 8M5 20l7-8 7 8"/>',
   fling: '<path d="M7 13V7a1.5 1.5 0 013 0v4V5a1.5 1.5 0 013 0v6V6a1.5 1.5 0 013 0v5V8a1.5 1.5 0 013 0v6c0 4-2 7-6 7-3.5 0-5-2-8-6.5 0-1.5 1.5-2 3-.5z"/>',
   slide: '<path d="M3 21h18M5 16l8-3 6 3M13 13l-2-5"/><circle cx="10" cy="5" r="1.6"/>',
-  power: '<path d="M13 2L5 13h6l-1 9 9-12h-6z"/>',
+  power: `<path d="${SHAPE.bolt}"/>`,
   use: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11h7M14 11h7M12 14v7"/>',
   alt: '<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7v6M7 10h6"/>',
   swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',

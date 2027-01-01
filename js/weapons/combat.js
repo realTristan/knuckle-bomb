@@ -4,7 +4,7 @@ import{MORE}from'../guns/index.js';
 import{hitOf,knockOf,splashOf,spark as sparkUp,HURT}from'../upgrades.js';
 import{kit}from'../guns/kit.js';
 import{dye,ammoOf}from'../skins/ammo.js';
-import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
+import{on,friend,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
 
 const d1=V(),d2=V(),d3=V();
 
@@ -112,6 +112,7 @@ const end=(p,k)=>{if(!on(p,k))return;if(p.zombie)delete p.st[k];else G.send('sta
 export function onHit(d,from){
   const p=G.players.get(d.to);if(!p||!G.mine(p)||!p.alive||!(d.dmg>0))return;
   const by=G.players.get(d.by);if(from!==G.me&&by?.owner!==from)return;
+  if(by&&friend(d.by,p))return;               // no freezing, slowing or painting your own side
   effects(p,d,by);
 }
 // also for zombies, which the host runs

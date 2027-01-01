@@ -2,6 +2,7 @@
 // G.watch = { on, viewer, follow(id), stop(), camera(raw) }. A viewer has a stand in for self that takes no part.
 import { V, clamp, lerp } from './core.js';
 import { paint } from './names.js';
+import { icon } from './icons.js';
 
 const OUT = 4.5, DIST = 6.5, RAD = Math.PI / 180;
 const S = { on: false, viewer: false, free: false, id: null, yaw: 0, off: 0, pitch: -.22, pos: V(), at: V(), snap: true, lost: 0, out: 0, side: 0 };
@@ -11,7 +12,7 @@ let G, box, E = {}, ask, shown = false, cls = '', name = null, clock = '';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}${extra}</svg>`;
 const EYE = svg('<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/>', '<circle cx="12" cy="12" r="3" fill="currentColor"/>');
-const LEFT = svg('<path d="M15 5l-7 7 7 7"/>'), RIGHT = svg('<path d="M9 5l7 7-7 7"/>');
+const LEFT = icon('prev', ''), RIGHT = icon('next', '');
 const FLY = svg('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>');
 
 const targets = () => [...G.players.values()].filter(p => !p.dummy && p.alive && p.id !== G.me);

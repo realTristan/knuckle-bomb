@@ -2,6 +2,17 @@
 const PACK=(()=>{
  const{cos,sin,PI,atan2}=Math;
  const RED='#e3271c',GLOSS={r:.15,cl:1,sk:1};
+ // the sculpted banana, put somewhere
+ const banana=(p,r=[0,0,0],s=1,o={})=>bananaParts().map(q=>({f:Xf(q.f,p,r,s),c:q.c,o:{...q.o,...o}}));
+ // a flame: a fat root, a licking tip and two side tongues, painted pale at the root and red at the tips
+ const flame=([x,y,z],h,r,bend=1)=>{
+  const lick=a=>Math.abs(Math.cos(a*2.5))**3;
+  const f=U(r*.45,El([x,y+r*.7,z],[r,r*.9,r]),
+   Tu(.04,[[x,y+r*.6,z],[x+r*.45*bend,y+h*.46,z],[x-r*.3*bend,y+h*.74,z],[x+r*.22*bend,y+h,z]],[r*.8,r*.5,r*.27,.012]),
+   Tu(.03,[[x-r*.4,y+r*.6,z+r*.2],[x-r*1.05,y+h*.36,z+r*.45],[x-r*.85,y+h*.68,z+r*.25]],[r*.52,r*.27,.01]),
+   Tu(.03,[[x+r*.4,y+r*.6,z-r*.2],[x+r*1.05,y+h*.3,z-r*.45],[x+r*1.15,y+h*.55,z-r*.3]],[r*.48,r*.24,.01]));
+  return P(f,'#ff7a14',{e:.82,cs:.75,cf:(a,b,c)=>{const t=(b-y)/h,q=Math.atan2(c-z,a-x);return t<.14+.24*lick(q)?'#fff6c0':t<.36+.28*lick(q+.5)?'#ffc21f':t<.68+.16*lick(q+1)?'#ff7a14':'#ee2a1c'}});
+ };
  // ---- a smoke flare
  const airstrike=()=>[
   P(Cy([0,-.6,.5],[0,.5,.5],.26,.08),RED,PAINT),
@@ -9,15 +20,13 @@ const PACK=(()=>{
   P(U(.03,Cy([0,.48,.5],[0,.66,.5],.2,.04),Cy([0,-.72,.5],[0,-.58,.5],.22,.04)),PLUM,{r:.4,m:.4}),
   P(U(.02,To([.24,.62,.5],[0,0,1],.13,.03),Tu(.02,[[0,.66,.5],[.14,.74,.5]],.04)),CHROME,STEEL),
   P(Tu(.02,[[.2,.4,.5],[.32,.2,.5],[.31,-.2,.5]],.04),YEL,PAINT),
-  P(U(.14,Sp([0,.8,.5],.16),Sp([-.13,.98,.46],.2),Sp([.08,1.2,.54],.25)),'#ff5a4a',{e:1})];
+  flame([0,.6,.5],.84,.2)];
  // ---- a plane that is a banana, nose along +z
- const bent=[[0,.9,-2.6],[0,.25,-1.9],[0,-.2,-.7],[0,-.25,.7],[0,.1,1.9],[0,.75,2.6]];
  const plane=()=>[
-  P(Tu(.06,bent,[.14,.42,.68,.68,.44,.14]),'#ffd21f',{r:.35,cl:.6,sk:1}),
-  P(U(.03,Cp(bent[0],[0,1.25,-2.75],.17,.12),Cp(bent[5],[0,.95,2.72],.16,.07)),'#6a4420',{r:.8}),
+  ...banana([0,.4,0],[0,-PI/2,0],2.8),
   P(U(.05,Bx([0,-.1,.1],[2.5,.07,.42],.06),Bx([0,.55,-2.15],[.95,.05,.24],.04)),RED,PAINT),
   P(Xf(Bx([0,0,0],[.06,.5,.3],.05),[0,1,-2.2],[-.4,0,0]),RED,PAINT),
-  P(El([0,.42,.75],[.34,.3,.55]),'#39d5ff',{r:.05,cl:1}),
+  P(El([0,.7,.75],[.38,.34,.58]),'#39d5ff',{r:.05,cl:1}),
   P(U(0,[-1.5,1.5].map(x=>Cy([x,-.18,.1],[x,-.18,.75],.23,.08))),PLUM,PAINT),
   P(U(0,[-1.5,1.5].map(x=>U(.02,Bx([x,-.18,.82],[.5,.05,.03],.025),Bx([x,-.18,.82],[.05,.5,.03],.025)))),CHROME,STEEL)];
  const bomb=()=>[
@@ -30,8 +39,7 @@ const PACK=(()=>{
   P(b,'#4a3440',{r:.9,sk:1,cf:(x,y,z)=>sin(x*8+y*5)*sin(z*9-y*6)>.45?'#ff8a1e':'#4a3440'}),
   P(In(.02,Of(b,.02),U(.02,To(c,[1,1,.3],r,.035),To(c,[-.5,1,1],r,.03))),'#ffb22a',{e:1})]};
  const meteor=()=>[...stone([0,.05,.5],.5),
-  P(U(.12,Cp([0,.45,.5],[.05,1.05,.38],.24,.02),Cp([-.22,.4,.5],[-.38,.85,.45],.16,.02),Cp([.22,.38,.55],[.4,.82,.55],.15,.02)),'#ff6a1f',{e:1}),
-  P(U(.08,Cp([0,.46,.54],[.03,.85,.48],.12,.01)),'#ffe27a',{e:1})];
+  flame([0,.4,.48],.78,.25),flame([-.27,.32,.44],.5,.15,-1),flame([.28,.28,.56],.46,.15)];
  // ---- a very fat bomb with three bands, one for each bang
  const bigboy=()=>{const body=Sp([0,.1,.5],.62);return[
   P(body,'#4a2f7a',{r:.2,cl:1,sk:1}),
@@ -63,7 +71,7 @@ const PACK=(()=>{
  const shell=()=>[...head(0,1.2),fins(-.55,1.15),P(Cy([0,.18,-.75],[0,.18,-.5],.16,.03,.2),PLUM,{r:.4,m:.4})]
   .map(p=>({...p,f:Xf(p.f,[0,-.18,0])}));
  return{meshes:{airstrike,'airstrike.plane':plane,'airstrike.bomb':bomb,meteor,'meteor.rock':()=>stone([0,0,0],.62),bigboy,nukelauncher,'nukelauncher.bomb':shell},
-  tris:{airstrike:1900,'airstrike.plane':1800,'airstrike.bomb':320,meteor:2200,'meteor.rock':700,bigboy:2600,nukelauncher:3800,'nukelauncher.bomb':800},
+  tris:{airstrike:2700,'airstrike.plane':3000,'airstrike.bomb':320,meteor:3400,'meteor.rock':700,bigboy:2600,nukelauncher:3800,'nukelauncher.bomb':800},
   cell:{'airstrike.plane':.035},
   grips:{airstrike:{r:[0,-.2,.5],l:[-.5,-.2,.6]},meteor:{r:[0,-.4,.5],l:[-.5,-.15,.6]},bigboy:{r:[0,-.52,.5],l:[-.55,-.2,.6]},nukelauncher:{r:[0,-.38,-.27],l:[0,-.34,.5]}}};
 })();

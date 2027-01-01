@@ -1,15 +1,9 @@
 // The same body the player has (js/player.js), driven by a few wishes instead of keys.
-import { G, V, arr, clamp, rr } from '../core.js';
-import { apart, jetTime } from '../player.js';
+import { G, V, arr, clamp, lerp, rr } from '../core.js';
+import { T, apart, jetTime } from '../player.js';
 import { run as boost, spring } from '../powerups.js';
 import { FLOAT, LEAP, surface, swim, wet } from '../world/water.js';
 
-const T = {
-  run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32, gravity: 25, jump: 11.6, coyote: .11,
-  slideBoost: 4.5, slideMin: 15, slideMax: 24, slideDrag: 3.5, slideEvery: .8, slideJump: 2.5,
-  slam: 42, slamR: 5, slamJump: 16.5, jetTime: 1.4, jetUp: 9.5, jetRefill: 2.5,
-  climb: 1.2, flingReach: 6, flingMin: 19, flingMax: 30, flingAdd: 9, flingEvery: .26,
-};
 const STEP = 1 / 60, dir = V(), eye = V(), grab = V();
 const snd = (n, p, vol = 1, pitch = 1) => G.audio?.play?.(n, { p, vol, pitch });
 const has = (p, k) => p.st[k] > G.time;
@@ -17,12 +11,12 @@ const has = (p, k) => p.st[k] > G.time;
 // wishes: x z (a direction up to 1 long), jump (once), jet (hold), slide (hold), slam (once)
 export const makeBody = () => ({
   x: 0, z: 0, jump: false, jet: false, slide: false, slam: false,
-  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
+  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, runT: 0, wallRun: false, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
   coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, grabV: V(), padT: 0, safe: V(), on: false, swim: false, out: 0,
 });
 export function clean(c) {
   Object.assign(c, {
-    jump: false, jet: false, slide: false, slam: false, sliding: false, slamY: 0, slamT: 9, climbT: 0, climbing: false,
+    jump: false, jet: false, slide: false, slam: false, sliding: false, slamY: 0, slamT: 9, climbT: 0, climbing: false, runT: 0, wallRun: false,
     wallT: 0, wallJumps: 0, coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, padT: 0, on: false, swim: false, out: 0,
   });
   c.wall.set(0, 0, 0);
@@ -67,6 +61,7 @@ function step(p, c, dt) {
   else if (c.swim) inWater(p, c, dt, x, z, push, s, stunned);
   else if (p.ground) onGround(p, c, dt, x, z, push, ice, stunned);
   else inAir(p, c, dt, x, z, push, grav, stunned);
+  if (bubble || c.swim || p.ground || c.slamY) c.wallRun = false;
 
   const h = Math.hypot(v.x, v.z);
   if (h > T.cap) setSpeed(v, T.cap + (h - T.cap) * Math.exp(-7 * dt));
@@ -111,7 +106,7 @@ function step(p, c, dt) {
     c.coyote -= dt;
   }
   pads(p, c);
-  p.move = c.slamY ? 'slam' : c.climbing ? 'climb' : c.swim ? 'swim' : p.jet ? 'jet' : c.sliding ? 'slide' : p.ground ? 'ground' : 'air';
+  p.move = c.slamY ? 'slam' : c.climbing || c.wallRun ? 'climb' : c.swim ? 'swim' : p.jet ? 'jet' : c.sliding ? 'slide' : p.ground ? 'ground' : 'air';
 }
 function jump(p, c, h, push) {
   const v = p.v, big = c.slamT < .3;
@@ -129,7 +124,7 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   const v = p.v;
   let h = Math.hypot(v.x, v.z);
   p.jet = c.climbing = false;
-  c.climbT = c.wallJumps = c.turns = 0;
+  c.climbT = c.wallJumps = c.turns = c.runT = 0;
   c.last.set(0, 0, 0);
   v.y = -1;
   const flow = G.world.soft?.(p.p)?.flow;
@@ -203,7 +198,11 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
   c.sliding = false;
   if (c.jump && !limp && !c.slamY) {
     if (c.coyote > 0) { jump(p, c, h, push); return; }
-    if (touching) { wallJump(p, c, x, z); return; }
+    if (touching) {
+      // facing it: a big pull up the same wall. Else a kick off it
+      if (-(x * c.wall.x + z * c.wall.z) > .4 && !c.wallRun && c.climbT < strength()) leapUp(p, c); else wallJump(p, c, x, z);
+      return;
+    }
   }
   if (c.slamY) { v.y = -T.slam; toward(v, 0, 0, 20 * dt); return; }
   if (c.slam && !limp && p.p.y - W.ground(p.p.x, p.p.z, p.p.y + .3) > 1.7) {
@@ -224,19 +223,11 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
   }
   const into = -(x * c.wall.x + z * c.wall.z);
   if (touching && c.last.dot(c.wall) < .5) { c.last.copy(c.wall); if (++c.turns < 4) c.climbT = Math.max(0, c.climbT - T.climb * .6); }
-  const can = touching && into > .4 && c.airT > .08;
-  if (can && c.climbT < T.climb && (c.climbing || v.y < 6.5)) {
-    if (!c.climbing) { c.climbing = true; c.climbP = 0; }
-    c.climbT += dt;
-    c.climbP += dt * Math.PI / .24;
-    const k = Math.sin(c.climbP);
-    v.y = 2.6 + 5.6 * k * k;
-    const keep = Math.pow(.9, dt * 120);
-    v.x = v.x * keep - c.wall.x * 3 * (1 - keep);
-    v.z = v.z * keep - c.wall.z * 3 * (1 - keep);
-    p.jet = false;
-    return;
-  }
+  const can = touching && into > (c.climbing ? .1 : .4) && c.airT > .05;
+  // coming in fast at a flat angle is a run along the wall, not a climb
+  const runs = !c.climbing && into < .7 && c.runT < T.wallRun && Math.abs(v.z * c.wall.x - v.x * c.wall.z) > T.wallRunMin;
+  if (can && !runs && (c.climbT < strength() || edgeNear(p, c)) && (c.climbing || v.y < 9)) { climb(p, c, dt, x, z); return; }
+  if (wallRun(p, c, dt, x, z, push, grav)) return;
   c.climbing = false;
   p.jet = c.jet && !limp && p.fuel > 0 && c.airT > .1;
   if (p.jet) {
@@ -248,6 +239,49 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
   v.y -= grav * (v.y < 0 ? 1.12 : 1) * dt;
   if (can && v.y < -5) v.y = -5;
 }
+// the walls, as js/player.js has them
+const strength = () => (G.mode == 'horror' ? 1.2 : T.climb);
+// the last bit to an edge always works, however tired the arms are
+function edgeNear(p, c) {
+  const W = G.world, s = p.scale || 1, d = p.r * s + .5, x = p.p.x - c.wall.x * d, z = p.p.z - c.wall.z * d, y = W.ground(x, z, p.p.y + 3.2 * s), top = y - p.p.y;
+  return top > .1 && top < 2.8 * s && !W.solid(x, y + .3, z) && !W.solid(x, y + 1.3, z);
+}
+// hand over hand: up and sideways
+function climb(p, c, dt, x, z) {
+  const v = p.v, w = c.wall;
+  if (!c.climbing) { c.climbing = true; c.climbP = 0; }
+  c.climbT += dt;
+  c.climbP += dt * Math.PI / .2;
+  const k = Math.sin(c.climbP), up = T.climbUp * (.8 + .4 * k * k);
+  v.y = v.y > up ? Math.max(up, v.y - T.gravity * .6 * dt) : lerp(v.y, up, 1 - Math.exp(-22 * dt));
+  const tx = -w.z, tz = w.x, go = lerp(v.x * tx + v.z * tz, (x * tx + z * tz) * T.climbSide, 1 - Math.exp(-14 * dt));
+  v.x = tx * go - w.x * .6;
+  v.z = tz * go - w.z * .6;
+  p.jet = false;
+}
+function leapUp(p, c) {
+  const v = p.v;
+  c.jump = c.climbing = false;
+  c.climbT += T.leapCost;
+  v.y = Math.max(v.y, G.mode == 'horror' ? T.jump : T.leap);
+  v.x = v.x * .5 - c.wall.x;
+  v.z = v.z * .5 - c.wall.z;
+  snd('fling', p.p, .5, 1.3);
+}
+function wallRun(p, c, dt, x, z, push, grav) {
+  const v = p.v, tx = -c.wall.z, tz = c.wall.x, along = v.x * tx + v.z * tz, fast = Math.abs(along);
+  const on = c.wallT > 0 && !(p.stun > 0) && push > .5 && fast > T.wallRunMin && v.y < 7 && c.runT < T.wallRun && x * c.wall.x + z * c.wall.z < .45;
+  if (!on) { c.wallRun = false; return false; }
+  if (!c.wallRun) v.y = Math.max(v.y, 3.5);
+  c.wallRun = true;
+  c.runT += dt;
+  c.climbing = p.jet = false;
+  const go = Math.sign(along) * Math.min(Math.max(fast, T.wallRunTop), fast + 12 * dt);
+  v.x = tx * go - c.wall.x * 1.5;
+  v.z = tz * go - c.wall.z * 1.5;
+  v.y -= grav * (c.runT < T.wallRun * .6 ? .18 : .5) * dt;
+  return true;
+}
 function wallJump(p, c, x, z) {
   const v = p.v, w = c.wall, k = Math.max(.45, 1 - c.wallJumps * .14), into = Math.min(0, x * w.x + z * w.z);
   const dx = x - w.x * into * 1.6, dz = z - w.z * into * 1.6, go = clamp(Math.max(0, v.x * dx + v.z * dz) * .6 + 6, 8, 20);
@@ -255,6 +289,7 @@ function wallJump(p, c, x, z) {
   v.z = w.z * 7 + dz * go;
   v.y = 12 * k;
   c.wallJumps++;
+  c.runT = Math.max(0, c.runT - .8);
   c.jump = c.climbing = false;
   c.wallT = 0;
   c.climbT = Math.max(0, c.climbT - .5);

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G, V, arr, rng, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
+import { icon } from '../icons.js';
 
 const ROUNDS = 3, CALM = 4, LONG = 110, PAUSE = 4.5, STEP = 2.2, RING = 6.6, DISC = 1.85, BACK = 9, FUSE = .8, LATE = 6, FAR = 11;
 const num = x => typeof x == 'number' && isFinite(x);
@@ -428,8 +429,8 @@ function move(p, v, dt) {
 }
 
 // ---------- the screen ----------
-const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2c1 5 7 7 7 13a8 7 0 0 1-16 0c0-3 2-5 3-7 0 2 1 3 2 3 2-2 1-6 4-9Z" fill="#ff5a1f" stroke="#1c1230" stroke-width="1.8"/></svg>';
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11.5 2.6 8 3.4 3.6 9 2.6 12 6.5 15 2.6 20.6 3.6 21.4 8c.6 3.5-1.4 7-9.4 13Z" fill="#ff4d7e" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
+const FLAME = icon('flame', '', '#ff5a1f');
+const HEART = icon('heart', '', '#ff4d7e');
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3" stroke="#1c1230" stroke-width="3" stroke-linecap="round"/><path d="M6 3h14l-4 5 4 5H6Z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 function hud(root) {
   const box = document.createElement('div');

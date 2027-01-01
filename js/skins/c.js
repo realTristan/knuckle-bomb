@@ -404,9 +404,10 @@ export default [
     metal: `mix(#0c0620,mix(#ff8a22,#fff3b0,ms(p.z*20.-t*8.)),step(.72,fract(p.z*1.9-t*.8)))`,
     gear: ['c_hole', 'c_halo', 'c_rock', 'c_rock', 'c_rock', 'c_rock', 'c_glint'],
     at(o, i, t, b) {
-      b.sit(o, .26, 0, .34 + .02 * Math.sin(t * 1.6)); o.rotation.set(0, 0, 0);
-      if (!i) { o.rotation.set(.34, 0, .3 * Math.sin(t * .5) + .3); o.rotateY(-t * 2.6); return; }
-      if (i == 1) { o.rotation.y = 1.3 + .2 * Math.sin(t * .6); o.scale.setScalar(1 + .035 * Math.sin(t * 9)); return; }
+      b.sit(o, .5, 0, .42 + .02 * Math.sin(t * 1.6)); o.rotation.set(0, 0, 0);
+      // tipped well over towards whoever looks, so the ring never turns edge on
+      if (!i) { o.rotation.set(-.45, 0, .85 + .15 * Math.sin(t * .5)); o.rotateY(-t * 2.6); o.scale.setScalar(1.35); return; }
+      if (i == 1) { o.rotation.order = 'YXZ'; o.rotation.set(-.45, 1.2 + .2 * Math.sin(t * .6), 0); o.scale.setScalar(1.35 + .04 * Math.sin(t * 9)); return; }
       // rocks fall in on a spiral, faster and longer the closer they get. The last flash is a star
       const k = i == 6 ? (t * .9) % 1 : turn(t, .28, i, 4), r = i == 6 ? .13 : .1 + .62 * (1 - k) ** .7, a = i * 1.57 - 1.9 / (r + .12) - t * .6;
       o.position.x += Math.cos(a) * r; o.position.z += Math.sin(a) * r; o.position.y += -Math.sin(a) * r * .33;

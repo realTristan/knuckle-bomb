@@ -2,18 +2,21 @@
 // Nothing typed travels, only a small number. Others see a balloon over the head and a small line.
 import * as THREE from 'three';
 import { EMOTES } from './anim.js';
+import { iconBody } from './icons.js';
 
 export const SAYS = ['Nice one', 'Good game', 'Thank you', 'Oops', 'My bad', 'So close', 'Over here', 'Help me', 'Banana time', 'Nice hat', 'Run', 'One more'];
 const DANCES = ['wave', 'flex', 'laugh', 'flip', 'groove', 'twist', 'floss', 'disco'];
 const INK = '#1c1230';
 const svg = s => `<svg viewBox="0 0 48 48" aria-hidden="true" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
+// the banana, heart, crown and flame are those of js/icons.js, twice as large
+const sticker = (k, c = '#ffcb1f') => svg(`<g fill="${c}" transform="scale(2)">${iconBody(k)}</g>`);
 const STICKERS = [
-  svg('<path d="M11 7c1 16 10 25 28 24l3 4c-4 7-12 9-19 7C11 39 5 28 6 18l2-10z" fill="#ffcb1f"/><path d="M11 17c3 11 10 17 21 19" fill="none"/>'),
-  svg('<path d="M24 42C12 33 5 26 5 17c0-6 4-10 10-10 4 0 7 2 9 6 2-4 5-6 9-6 6 0 10 4 10 10 0 9-7 16-19 25z" fill="#ee2f78"/><path d="M11 16c0-3 2-5 5-5" stroke="#fff" fill="none"/>'),
+  sticker('banana'),
+  sticker('heart', '#ee2f78'),
   svg('<path d="M15 22l8-17c5 0 7 4 5 10l-1 4h12c4 0 5 5 2 7 2 2 1 6-2 7 1 3-1 5-3 5 0 3-2 5-6 5H19l-4-3z" fill="#ffd9a0"/><path d="M5 21h10v21H5z" fill="#2f6df6"/>'),
-  svg('<path d="M6 38V12l11 11 7-16 7 16 11-11v26z" fill="#ffcb1f"/><path d="M6 31h36" fill="none"/><circle cx="24" cy="36" r="2" fill="#ee2f78"/>'),
+  sticker('crown'),
   svg('<path d="M9 43V21C9 11 16 5 24 5s15 6 15 16v22l-5-4-5 4-5-4-5 4-5-4z" fill="#fff"/><ellipse cx="18" cy="21" rx="3" ry="4" fill="#1c1230"/><ellipse cx="30" cy="21" rx="3" ry="4" fill="#1c1230"/><ellipse cx="24" cy="31" rx="4" ry="3" fill="#ee2f78"/>'),
-  svg('<path d="M25 4c2 9 14 14 14 26 0 8-6 14-15 14S9 38 9 30c0-6 3-9 6-13 0 4 2 6 4 7-1-9 2-15 6-20z" fill="#ff7a1e"/><path d="M24 25c1 5 8 7 8 12 0 3-3 6-8 6s-8-3-8-6c0-4 5-7 8-12z" fill="#ffcb1f"/>'),
+  sticker('flame', '#ff7a1e'),
   svg('<circle cx="10" cy="22" r="7" fill="#a8623a"/><circle cx="38" cy="22" r="7" fill="#a8623a"/><circle cx="24" cy="25" r="18" fill="#a8623a"/><ellipse cx="24" cy="31" rx="13" ry="11" fill="#ffd9a0"/><path d="M13 20l7 3-7 3M35 20l-7 3 7 3" fill="none"/><path d="M16 31h16c-1 9-15 9-16 0z" fill="#7d1240"/>'),
   svg('<path d="M14 10H6c0 9 3 13 10 13M34 10h8c0 9-3 13-10 13" fill="none"/><path d="M13 6h22v13c0 8-5 13-11 13s-11-5-11-13z" fill="#ffcb1f"/><path d="M20 31h8v7h-8z" fill="#ffcb1f"/><path d="M13 38h22v6H13z" fill="#7c3df0"/>'),
 ];

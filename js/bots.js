@@ -280,7 +280,7 @@ function decide(p, b, foe) {
     if (place(p, b, foe, true)) return;
     b.coverOff = G.time + 1.5;
   }
-  if (!over && b.goal && b.goal != 'hunt' && b.goal != 'hide') return;
+  if (!over && b.goal && b.goal != 'hunt' && b.goal != 'rough' && b.goal != 'hide') return;
   const g = R?.golden;
   if (g?.state == 'ground' && G.time > b.goldOff && g.p.distanceTo(p.p) < 15 + b.greed * 30) {
     // not everybody runs for it every time, that leaves room for people
@@ -301,7 +301,12 @@ function decide(p, b, foe) {
       if (!v.driver && !v.dead && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 18 && Math.abs(v.p.y - p.p.y) < 8) return aimFor(p, b, 'car', v.p.x, v.p.y, v.p.z, 6);
     }
   }
-  if (foe && !spare(foe)) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
+  if (foe && !spare(foe)) {
+    // not through walls: of somebody not seen lately they only have a rough idea. The Golden Banana is on show
+    if (foe.golden || G.time - (b.seen.get(foe.id) ?? -99) < 2 * L.memory) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
+    if (b.goal != 'rough' || over) aimFor(p, b, 'rough', foe.p.x + rr(-9, 9), foe.p.y, foe.p.z + rr(-9, 9), rr(2, 3.5));
+    return;
+  }
   if (over || !b.goal) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3 + n.y * .5, 7);
 }
 // an easy bot does not go for the last bit of a person
@@ -467,7 +472,9 @@ function think(p, b) {
     if (G.horror?.on) G.horror.think(p, b, KIT); else if (!wish(p, b)) plan(p, b);
   }
   // stuck?
-  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || G.time < b.idle || b.hid || b.goal == 'lift' && flat(p.p, b.goalP) < 1.5) {
+  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || G.time < b.idle || b.hid
+    // standing where they want to be: by a friend, on the spot of the mode, at the machine
+    || (b.goal == 'lift' || b.goal == 'go' || b.goal == 'shop') && flat(p.p, b.goalP) < 1.5 && Math.abs(p.p.y - b.goalP.y) < 1.5) {
     b.anchor.copy(p.p);
     b.anchorT = G.time;
     b.tries = 0;
@@ -510,6 +517,8 @@ function follow(p, b, c) {
   c.x = dx / (l || 1); c.z = dz / (l || 1);
   const up = n.y - p.p.y, v = Math.hypot(p.v.x, p.v.z);
   if (gone) return true;
+  // a high wall: the keen ones leap up it on the way
+  if (c.climbing && up > 4 && b.zip > .4 && level().dodge >= 1 && c.climbT > .5 && c.climbT < .56) c.jump = true;
   if (up > 1.3) {
     // jump, then hold the jets until the feet are over the edge
     if (firm(p) && (l < 4.5 || kind != WALK) && p.fuel > Math.min(.95, up / 12) && kind != WALK) c.jump = true;
@@ -532,6 +541,14 @@ function flavour(p, b, c) {
   if (Math.random() < .45) b.slideT = G.time + rr(.4, .8); else c.jump = true;
   b.hopT = G.time + lerp(3.2, .7, b.zip) * rr(.6, 1.4) / level().dodge;
 }
+// would a hop that way end in the water, the void or on the rails
+function brink(p, x, z) {
+  if (W.map?.hazard) for (const d of [3, 5.5]) {
+    const X = p.p.x + x * d, Z = p.p.z + z * d;
+    if (W.hazard(X, W.ground(X, Z, p.p.y + .5), Z)) return true;
+  }
+  return false;
+}
 // circle around the one we are fighting
 function dance(p, b, c, q, d, dt) {
   const L = level();
@@ -540,7 +557,7 @@ function dance(p, b, c, q, d, dt) {
   if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5) / L.dodge; if (Math.random() < .6) b.side = -b.side; }
   const s = b.side * (1 - Math.abs(k) * .55) * Math.min(1, L.dodge);
   c.x = dx * k - dz * s; c.z = dz * k + dx * s;
-  if (firm(p) && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1) / L.dodge; b.jets = Math.random() < .35 * L.jet; }
+  if (firm(p) && G.time > b.hopT && !brink(p, c.x, c.z)) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1) / L.dodge; b.jets = Math.random() < .35 * L.jet; }
   if (!firm(p) && b.jets && p.fuel > .25) c.jet = true;
   // drop on them from above
   if (!p.ground && p.p.y - q.p.y > 3.5 && d < 7 && flat(p.p, q.p) < 3 && Math.random() < dt * 5 * L.jet) c.slam = true;
@@ -696,7 +713,9 @@ function drive(p, b, v, dt, foe) {
     return;
   }
   let yaw = p.yaw, pitch = -.05;
-  if (foe) {
+  // not seen: look where they are going, no turret that follows through walls. The chopper has to fly there
+  if (!seen && v.kind != 'chopper' && v.kind != 'mech') yaw = v.yaw;
+  if (foe && (seen || v.kind == 'chopper')) {
     aim.copy(foe.p).y += 1.2;
     aim.sub(A.copy(v.p).setY(v.p.y + 2.6));
     yaw = Math.atan2(-aim.x, -aim.z) + b.ex;
@@ -725,9 +744,9 @@ function drive(p, b, v, dt, foe) {
     wheel.boost = !back && Math.abs(e) < .06 && far > 22;
   } else {
     if (b.wish?.go) { if (G.time > b.goalT) aimFor(p, b, 'go', b.wish.go.x, b.wish.go.y, b.wish.go.z, 1); foe = null; }
-    else if (G.time > b.goalT) { const q = foe || b.goalP; aimFor(p, b, 'hunt', (q.p || q).x, 0, (q.p || q).z, 2); }
+    else if (G.time > b.goalT) { const q = seen ? foe.p : b.goalP; aimFor(p, b, 'hunt', q.x, 0, q.z, 2); }
     if (b.want) findPath(p, b);
-    let to = foe ? foe.p : b.goalP;
+    let to = foe && seen ? foe.p : b.goalP;
     while (b.at >= 0 && b.at < b.path.length) {
       to = nav.nodes[b.path[b.at] >> 2];
       if (flat(to, v.p) > 4) break;

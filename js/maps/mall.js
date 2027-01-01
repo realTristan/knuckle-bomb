@@ -3,6 +3,7 @@
 import { Group, InstancedMesh, BoxGeometry, MeshBasicMaterial, MeshLambertMaterial, Matrix4, Quaternion, Vector3, Euler } from 'three';
 import { G, V } from '../core.js';
 import { Plan, Batch, rise, palm, pad, land, newMap, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#2f86e0', '#ffe0c4', '#fff4dc', 3], HEMI = ['#f4f8ff', '#b79ac0', 1.6];
@@ -78,7 +79,11 @@ function upstairs(P) {
   for (let x = -28; x < 28; x++) for (let z = -22; z < 22; z++) {
     if (x >= -12 && x < 12 && z >= -9 && z < 9) {
       if ((x + 12) % 8 == 0 || z == 0) roof.set(x, 12, z, CREAM); else glass.set(x, 12, z, '#c4f1ff', { glass: 1 });
-    } else roof.set(x, 12, z, x == -28 || x == 27 || z == -22 || z == 21 ? PINK : (x + z + 80) % 8 < 4 ? '#b9aed0' : '#c6bcdb');
+    } else {
+      // from below a ceiling of beams and coloured fields, not one grey one
+      const beam = (x + 603) % 6 == 0 || (z + 603) % 6 == 0, field = ['#b79be8', '#8fc9e8', '#f2a3bd', '#f5cf8a'][(Math.floor((x + 603) / 6) + Math.floor((z + 603) / 6) * 2) % 4];
+      roof.set(x, 12, z, x == -28 || x == 27 || z == -22 || z == 21 ? PINK : beam ? CREAM : field);
+    }
   }
   P.push(roof, glass);
 }
@@ -242,6 +247,7 @@ export function match() {
     { k: 'trash', x: -5, z: 12 }, { k: 'trash', x: 5, z: -12 }, { k: 'ball', x: 18, z: -14 }, { k: 'ball', x: 24, z: -19 },
     { k: 'glass', x: -16, y: 6, z: -14 }, { k: 'cone', x: -6, z: 26 }, { k: 'cone', x: 6, z: -26 }, { k: 'hydrant', x: 32, z: 24 },
   ];
+  dress(m, ['banana', 'flowers', 'wanted', 'boom', 'panel'], { max: 36, gap: 7, ceil: 6, skip: ['cars', 'court'] });
   return m;
 }
 

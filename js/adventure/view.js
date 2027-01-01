@@ -4,6 +4,7 @@ import { MISSIONS, WHAT, SECOND } from './missions.js';
 import { panel, poster, speaker } from './art.js';
 import { facts, state } from './state.js';
 import * as story from './progress.js';
+import { icon } from '../icons.js';
 
 let G, page, card = null, play = null, at = 1;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,11 +15,11 @@ const el = (t, c, txt) => {
   return e;
 };
 const btn = (cls, txt, snd, f) => { const b = el('button', cls, txt); b.type = 'button'; b.dataset.snd = snd; b.onclick = f; return b; };
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1-5.4-4.9 7.2-.8z" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10" width="16" height="12" rx="3" fill="currentColor"/></svg>';
-const BOSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8l5 4 4-8 4 8 5-4v12z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
-const CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
-const BANANA = '<svg class="ico" viewBox="0 0 24 24" fill="#ffcb1f" aria-hidden="true"><path d="M5 3c1 8 5 13 14 13 1 0 2 1 1 2-2 2-5 3-8 3C6 21 2 16 2 10c0-3 1-5 1-7z"/></svg>';
+const STAR = icon('star', '', 'inherit');
+const LOCK = icon('lock', '');
+const BOSS = icon('crown', '');
+const CROSS = icon('cross');
+const BANANA = icon('banana');
 const stars = n => { const s = el('span', 'adv-stars'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `${n} of 3 stars`); s.innerHTML = [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}" style="animation-delay:${i * .25}s">${STAR}</i>`).join(''); return s; };
 
 export function init(g, section) {

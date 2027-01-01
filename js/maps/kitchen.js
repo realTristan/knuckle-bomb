@@ -134,6 +134,9 @@ export function match() {
   for (const [x, z] of PLATES) { g.cyl('#8d97b4', PR + .35, PR + .35, .02, x, .075, z, 0, 32); g.cyl('#453d66', PR, PR, .02, x, .09, z, 0, 32); g.cyl('#2c2748', 2.2, 2.2, .02, x, .1, z, 0, 24); g.cyl('#453d66', 1, 1, .02, x, .11, z, 0, 18); }
   for (const x of [18, 24, 30, 36]) { b.cyl(STEEL[0], 1.1, 1.3, 1.6, x, .8, 41.5, .07, 14); b.box('#ee2f78', .35, .3, 1.6, x, 1.72, 41.5, .04, x); m.posts.push({ x, z: 41.5, r: 1.2, h: 1.7 }); }
 
+  // the posts of the HOT sign
+  for (const x of [23.7, 28.3]) { b.cyl(STEEL[0], .14, .18, 3.6, x, 1.8, 40.12, .03, 8); m.posts.push({ x, z: 40.12, r: .18, h: 3.6 }); }
+
   // ---------- the counter, and the rest of the kitchen far beyond it
   g.box('#eadfc8', 96, 1, 96, 0, -.52, 0, 0);
   for (let x = -44; x < 48; x += 8) for (let z = -44; z < 48; z += 8) if ((x + z + 88) / 8 % 2) g.box('#e2d3b6', 8, .02, 8, x, -.005, z, 0);

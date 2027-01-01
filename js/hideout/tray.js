@@ -12,15 +12,16 @@ import { ITEMS, WALLS, FLOORS as FLOORINGS, MOST, priceOf } from './items.js';
 import { sure } from '../pop.js';
 import { make, free, coreGun } from './models.js';
 import * as room from './room.js';
+import { icon } from '../icons.js';
 
 const PI = Math.PI;
 const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   turn: svg('<path d="M20 12a8 8 0 1 1-3-6.3M20 3v5h-5"/>'), left: svg('<path d="M4 12a8 8 0 1 0 3-6.300M4 3v5h5"/>'), bin: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
-  tick: svg('<path d="M5 13l5 5 9-11"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), up: svg('<path d="M4 20h5v-5h5v-5h6V5"/>'), lock: svg('<path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/>'),
+  tick: icon('tick', ''), x: icon('cross', ''), up: svg('<path d="M4 20h5v-5h5v-5h6V5"/>'), lock: icon('lock', ''),
 };
-const NANA = '<svg class="dn-nana" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 1c2 8-3 17-16 16l-1-3c9 0 13-5 14-14z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
+const NANA = icon('banana', 'dn-nana');
 const TABS = ['Furniture', 'Trophies', 'Walls', 'Floors'];
 
 let sec = null, list = null, tools = null, count = null, purse = null, upBtn = null, invite = null;

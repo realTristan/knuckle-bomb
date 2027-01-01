@@ -4,9 +4,10 @@
 import { V, arr, pick } from '../core.js';
 import { specials } from '../guns/index.js';
 import { KINDS, IDS } from './kinds.js';
+import { icon } from '../icons.js';
 
 const ARROW_FOR = 12, NAME_FOR = 2.6, CRATE = 64;   // crate numbers below are the map's own, see js/rules.js
-const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10Zm3 0h6V7a3 3 0 0 0-6 0Z"/></svg>';
+const LOCK = icon('lock', '');
 let G, at = 0, door = null, doorT = -99, named = 0;
 let row = null, text = null, label = null;
 

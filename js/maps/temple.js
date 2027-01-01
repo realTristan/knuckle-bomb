@@ -2,6 +2,7 @@
 import { Points, PointsMaterial, BufferGeometry, Float32BufferAttribute, Group } from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, building, crateStack, rise, pad, land, tidy, newMap, fix, spot, hash, mats, INK, YEL, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#1b8a86', '#ffe9b0', '#fff0c0', 3.1], HEMI = ['#efffdc', '#5f7d4a', 1.45], LAND = ['#5f9e4c', '#7fb35a', '#8d7a4e', '#5b6f4a'];
@@ -209,6 +210,8 @@ export function match() {
     { k: 'barrel', x: 8, z: -32.2 }, { k: 'barrel', x: -6, z: -5.4 }, { k: 'bell', x: -15.8, z: -10 },
     { k: 'bell', x: 17.4, z: 31.2 }, { k: 'bell', x: -2.2, z: 8.4, y: 9 }, { k: 'bell', x: 36.4, z: 2.6 },
   ];
+  // the walls were big and plain: vines, old faces and flowers that grew out of them
+  dress(m, ['vine', 'mask', 'vine', 'flowers'], { max: 44, gap: 6, skip: ['serpent', 'bridges'] });
   return m;
 }
 

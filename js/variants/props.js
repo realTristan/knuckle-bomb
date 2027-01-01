@@ -9,6 +9,7 @@ import { KINDS } from '../world/props.js';
 import { Many, material } from '../world/props.look.js';
 import { Vinyl } from '../world/soft.js';
 import { mats } from '../world/build.js';
+import { icon } from '../icons.js';
 
 const ROUNDS = 4, HIDE = 12, HUNT = 75, PAUSE = 5, CHANGES = 3, SEATS = 8, HARM = 7;
 const WHISTLE = 13, RUSH = 20, RUSH_WHISTLE = 6;
@@ -451,7 +452,7 @@ function cover(on, secs) {
     if (on) { const n = String(secs), b = blind.querySelector('b'); if (b.textContent != n) { b.textContent = n; X.sound('countdown'); } }
   }
 }
-const CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"><circle cx="12" cy="13" r="8.500"/><path d="M12 8.500V13l3 2M9 2h6"/></g></svg>';
+const CLOCK = icon('clock', '', '#4be1ff');
 const TIPS = { lock: 'Stay facing this way', Turn: 'Turn with your view again', copy: 'Look at a thing to become it', taunt: 'Make noise for bananas', Blast: 'Blow the hunters away', boo: 'Nearby hiders jump' };
 const clock = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0');
 const BUTTONS = [['lock', 'ink', 'press'], ['copy', 'yel', 'equip'], ['taunt', 'white', 'start'], ['boo', 'yel', 'start']];

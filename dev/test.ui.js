@@ -652,7 +652,7 @@ async function road() {
     await p.evaluate(() => G.rules.addScore([...G.players.keys()].find(k => k != G.me), 7, 'splat')); ok("somebody else's does not", await p.evaluate(() => G.save.data.bananas) == at0 + 7);
     await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; }); await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     ok('finish and first place on top', await p.evaluate(() => G.rules.results.take.total >= 57 && /Finish/.test(document.querySelector('.earn .mine').textContent)));
-    await p.waitForSelector('.news .btn', { timeout: 15000 }); await look('results can unlock'); await wait(900); await click(p, '.news .btn'); await is('which goes to the road', 'road'); await wait(400); await look('rewards can unlock'); await click(p, '.info .buy');
+    await p.waitForSelector('.news .btn', { timeout: 15000 }); await look('results can unlock'); await wait(900); await click(p, '.news .btn'); await is('which goes to the road', 'road'); await wait(400); await look('rewards can unlock'); await click(p, '.info .buy'); await wait(300); await p.evaluate(() => document.querySelector('.pop .btn.yel')?.click());
     await p.waitForFunction(() => G.screen == 'unlocked', null, { timeout: 15000 }); await wait(700);
     ok('the picture of the first one', await p.evaluate(() => document.querySelector('.mid h1').textContent == G.rewards.road.items()[0].name)); await look('unlocked');
     for (let i = 0; i < 4 && await screen(p) == 'unlocked'; i++) { await wait(650); await p.evaluate(() => [...document.querySelectorAll('.unlocked .row .btn')].at(-1).click()); await tick(p, 3); }

@@ -42,7 +42,7 @@ const clear = (o, q, l) => { const d = k.centre(q, k.V()).sub(o).normalize(); re
 function spark(o, max, skip, d) {
   let best = null, bs = 1e9;
   for (const q of k.G.targets()) {
-    if (!q.alive || skip.includes(q.id) || k.riding(q)) continue;
+    if (!q.alive || skip.includes(q.id) || k.friend(skip[0], q) || k.riding(q)) continue;
     const v = k.centre(q, k.V()).sub(o), l = v.length(), c = d ? v.dot(d) / (l || 1) : 1;
     if (l > max || d && c < (l < 3 ? .6 : .9)) continue;
     const s = l * (4 - 3 * c);
@@ -529,7 +529,7 @@ export default {
     duel: 0, bot: { arc: [11, 0], long: 1 }, puff: { c: '#ffe27a', d: '#ff5a8f', v: 30, n: 2, s: .18, life: .35, cd: .7 },
   },
 
-  // no need to aim well. Better not stand next to a friend
+  // no need to aim well. It jumps to whoever stands next to them
   lightning: {
     cd: .15, clip: 26, rel: 1.5, kick: 2.6, shake: .05, punch: .06, range: 14, reach: 38, hit: 12,
     fire(p, o, d, seed, mine) {

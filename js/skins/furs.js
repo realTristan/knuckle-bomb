@@ -55,10 +55,34 @@ export const FURS = [
   but('Galaxy', [['vec2 u=sc*1.4+p.zy*1.5;', 'u=sc*.7+u*1.1;']], { own: 0 }),
   but('Liquid gold', [['q.x*7.', 'u.x*3.+u.y*5.'], ['q*3.', 'u*2.'], ['q.x*.35+q.y*.2', 'u.x*.2+u.y*.35'], ['vec3(.86,.45,.05),vec3(1.,.83,.2)', '#b8600a,#ffb51a'], ['vec3(1.,.98,.75)', '#ffe37a'], ['o,.5', 'o,.25']], { own: 0, move: '' }),
   grow(.7, from('Aurora')),
-  // one hole, and it sits in the belly
-  but('Black hole', [['u.x*1.05+.25', 'u.x*.72+.5'], ['-.5)/1.05', '-.5)/.9'], ['(hi-.56)*.8', '(hi-.38)*2.5']]),
+  {
+    // holes all over, each with its burning ring, and what is left of the light going round and in
+    name: 'Black hole',
+    color: `vec2 g=u*1.18+vec2(.5,.35);g.x+=.5*mod(floor(g.y),2.);vec2 c=floor(g),d=rot(.35)*(fract(g)-.5);float r=length(d),a=atan(d.y,d.x),k=log(max(r,.02));
+      float s=a/6.2832+k*.5-t*.12+h1(c),arm=abs(fract(s*3.)-.5);
+      vec3 o=#241052;o=mix(o,#6a2ab8,cut((arm-.2)*.07)*(1.-smoothstep(.3,.62,r)));o=mix(o,#e044b0,cut((arm-.07)*.07)*(1.-smoothstep(.28,.55,r)));
+      vec2 st=vec2(s*15.,k*4.+t*.9),sc2=floor(st),sf=fract(st)-.5;o=mix(o,#ffe9b0,step(.8,h1(vec2(mod(sc2.x,15.),sc2.y)))*cut((length(sf*vec2(1.,.45))-.14)*.04));
+      vec2 e=vec2(d.x,d.y*2.7);float w=length(e),disc=max(w-.44,.21-w);vec3 m=w<.28?#fff0a0:w<.36?#ffa21f:#f0365a;
+      if(d.y>=0.)o=mix(o,m,cut(disc*.5));
+      o=mix(o,#ff8a22,cut((r-.225)*.5));o=mix(o,#fff3b0,cut((r-.19)*.5));o=mix(o,#04020a,cut((r-.16)*.5));
+      if(d.y<0.)o=mix(o,m,cut(disc*.5));
+      relief=-.03*(1.-smoothstep(0.,.3,r));return vec4(o,.9);`,
+  },
   grow(.75, from('Chrome')),
 ];
+
+// Some furs get a drawing of their own over the pattern, big enough to read from across a yard, and something for the hat
+// (hi is near 1 up there). It is a block of code ahead of the skin's own, which leaves early where it draws
+const over = (name, code) => { const s = FURS.find(x => x.name == name); s.color = `{${code}}\n` + s.color; };
+// the top of every hat is a crater that has boiled over
+over('Lava', `float d=hi-.875-.035*sin(p.x*13.+1.)-.022*sin(p.z*19.)+.05*pow(ms(p.x*23.+p.z*17.),6.);
+  if(d>0.){float c=ns(vec2(p.x*9.+t*.6,p.z*9.-t*.4));vec3 o=mix(#ff3a08,#ffb21f,step(.42,c));o=mix(o,#fff3a8,step(.68,c));o=mix(#2a0c14,o,cut(-d+.014));return vec4(o,.95);}`);
+// ringed planets and fat twinkling stars
+over('Galaxy', `vec2 g=u*1.75+vec2(.2,.35);g.x+=.5*mod(floor(g.y),2.);vec2 c=floor(g),d=fract(g)-.5;float h=h1(c+2.);
+  if(h>.55){float body=length(d)-.19;vec2 e=rot(.4)*d;float ring=abs(length(vec2(e.x,e.y*3.))-.33)-.05;bool nf=e.y<0.;
+    if(ring<0.&&(nf||body>0.))return vec4(#fff1a0,.92);
+    if(body<0.)return vec4(mix(#ff8fd0,#ffd27a,step(.5,fract(e.y*8.+h*5.))),.75);}
+  else if(h>.2){vec2 a=abs(d);float s=sqrt(a.x)+sqrt(a.y)-.5-.08*sin(t*3.+h*40.);if(s<0.)return vec4(mix(#ffffff,#8ffaff,step(.38,h)),.95);}`);
 
 // the furs of the seasons: one of those above in other colours
 const OWN = { Zebra: ['#fffaf0', '#201830', '#ff5fb0', '#7c2cff'], Leopard: ['#ffd27a', '#f59a25', '#c9641b', '#2b1830'], 'Tie dye': ['#ff3d7f', '#ff9a2e', '#ffe14a', '#3fd67a', '#38b6ff', '#9a55ff', '#fffdf5'] };

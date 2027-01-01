@@ -11,6 +11,16 @@ const PACK=(()=>{
  const grain=(a,b)=>(x,y,z)=>Math.sin(x*30+Math.sin(z*5+y*3)*3)>.55?b:a;
  const star=(R,r,n=5)=>Array.from({length:n*2},(_,i)=>{const q=i%2?r:R,a=i*Math.PI/n;return[Math.sin(a)*q,Math.cos(a)*q]});
 
+ // a flame: a fat root, a licking tip and two side tongues, painted pale at the root and red at the tips
+ const flame=([x,y,z],h,r,bend=1)=>{
+  const lick=a=>Math.abs(Math.cos(a*2.5))**3;
+  const f=U(r*.45,El([x,y+r*.7,z],[r,r*.9,r]),
+   Tu(.04,[[x,y+r*.6,z],[x+r*.45*bend,y+h*.46,z],[x-r*.3*bend,y+h*.74,z],[x+r*.22*bend,y+h,z]],[r*.8,r*.5,r*.27,.012]),
+   Tu(.03,[[x-r*.4,y+r*.6,z+r*.2],[x-r*1.05,y+h*.36,z+r*.45],[x-r*.85,y+h*.68,z+r*.25]],[r*.52,r*.27,.01]),
+   Tu(.03,[[x+r*.4,y+r*.6,z-r*.2],[x+r*1.05,y+h*.3,z-r*.45],[x+r*1.15,y+h*.55,z-r*.3]],[r*.48,r*.24,.01]));
+  return P(f,'#ff7a14',{e:.82,cs:.75,cf:(a,b,c)=>{const t=(b-y)/h,q=Math.atan2(c-z,a-x);return t<.14+.24*lick(q)?'#fff6c0':t<.36+.28*lick(q+.5)?'#ffc21f':t<.68+.16*lick(q+1)?'#ff7a14':'#ee2a1c'}});
+ };
+
  // ---- a claw hammer that keeps count, with a nail that did not go in
  const HZ=1.52;
  const clawhammer=()=>[
@@ -52,7 +62,7 @@ const PACK=(()=>{
   P(Tu(.02,[[.05,.12,.5],[.1,.08,.72],[.03,.125,.92],[-.07,.11,1.1],[.03,.125,1.28],[.08,.15,1.42]],.028),PINK,RUB),
   P(U(.02,Bx([0,.11,.47],[.07,.04,.1],.02)),INK,PAINT),P(Cy([0,.13,.47],[0,.18,.47],.042,.01),PINK,SHINY),
   P(both(s=>Xf(Poly(star(.12,.055),.02,.008),[s*.345,-.1,SZ],[0,H,0])),CREAM,PAINT)];
- const sledge_fire=()=>[['#ff6a10',.21,.98],['#ffb01f',.15,.72],['#fff3c0',.09,.46]].map(([c,r,l],i)=>P(Di(Cp([0,.84,SZ],[0,.84+l,SZ],r,.02),(x,y,z)=>.03*Math.sin(Math.atan2(z-SZ,x)*5+y*7),.04),c,{e:1,nl:i>0}));
+ const sledge_fire=()=>[flame([0,.86,SZ],.96,.21)];
 
  // ---- a crowbar with bits of two doors still on it
  const chip=(a,b)=>(x,y,z)=>Math.sin(x*41+z*9)*Math.sin(y*37+2)*Math.sin(z*13+1)>.42?b:a;
@@ -125,7 +135,7 @@ const PACK=(()=>{
   P(U(0,[[.22,1.66],[.27,1.5]].map(([x,z])=>U(.01,Cy([x,.11,z],[x,.19,z],.05,.012,.042)))),YEL,{r:.3,cl:.7}),
   // tape across the crack, and a sticker from a bunch of fruit
   P(Xf(Di(Bx([0,0,0],[.09,.13,.28],.02),(x,y,z)=>.004*Math.sin(z*70),.01),[.5,0,1.78],[0,-.75,0]),'#aeb4c4',{r:.45,m:.3}),
-  P(Xf(Tu(.02,[[-.1,0,.03],[-.05,0,-.03],[.05,0,-.03],[.1,0,.03]],[.018,.034,.034,.018]),[-.45,.105,1.9],[0,.5,0]),YEL,{r:.3,cl:.7}),
+  ...bananaParts().map(q=>P(Xf(q.f,[-.43,.12,1.9],[-H,0,.5],.15),q.c,{...q.o,cs:.5})),
   // the lead was still plugged in
   P(Tu(.02,[[.5,-.02,1.98],[.56,-.1,2.14],[.44,-.22,2.22],[.3,-.18,2.34],[.36,-.3,2.42]],.028),INK,RUB),P(U(.01,Cy([.36,-.3,2.42],[.39,-.35,2.49],.045,.01),Cp([.39,-.35,2.49],[.43,-.42,2.57],.018)),YEL,GOLD),
   P(flat(star(.13,.06),.02,.008,[0,-.105,1.6]),YEL,PAINT)];
@@ -170,7 +180,14 @@ const PACK=(()=>{
  // light that stays white, bubbles, and the thread of the bulb
  const glowstick_shine=()=>[P(U(.01,Cp([-.05,.106,GZ+.1],[-.045,.098,1.72],.024),Xf(El([0,0,0],[.045,.03,.075]),[-.11,.2,2.18],[.3,-.3,0])),WHITE,{e:1,nl:1}),
   P(U(0,[[.07,.085,.8,.022],[.09,.05,1.05,.03],[.06,.09,1.32,.018],[.085,.05,1.55,.025]].map(([x,y,z,r])=>Sp([x,y,z],r))),WHITE,{e:1,nl:1}),
-  P(U(.01,[1.76,1.83,1.9].map((z,i)=>To([0,0,z],[0,0,1],.125+i*.012,.03))),YEL,GOLD)];
+  P(U(.01,[1.76,1.83,1.9].map((z,i)=>To([0,0,z],[0,0,1],.125+i*.012,.03))),YEL,GOLD),
+  // bracelets from every party so far
+  ...[[.66,'#ff4fa0',.28,0],[.8,'#ffd21f',-.22,.18],[.95,'#39d5ff',.12,-.25]].map(([z,c,a,b])=>P(To([b*.12,-a*.1,z],[a,b,1],.165,.034),c,{e:.6})),
+  // the bulb is having a great night: shades and a grin, on both sides
+  P(both(s=>U(.015,...[-.095,.095].map(y=>In(.012,El([s*.235,y,2.19],[.06,.092,.075]),Bx([s*.27,y,2.165],[.08,.1,.065],.02))),Cp([s*.255,-.1,2.23],[s*.255,.1,2.23],.017),Cp([s*.25,s*.16,2.23],[s*.12,s*.23,2.2],.016))),INK,{r:.15,cl:1,sk:1}),
+  P(U(0,[-1,1].flatMap(s=>[-.095,.095].map(y=>Cp([s*.29,y-.03,2.17],[s*.29,y+.01,2.2],.009)))),WHITE,{e:1,nl:1}),
+  P(both(s=>Tu(.01,[[s*.23,-.11,2.07],[s*.25,-.03,2.005],[s*.25,.06,2.01],[s*.22,.12,2.08]],[.018,.028,.028,.018])),INK,{r:.4}),
+  P(both(s=>Cp([s*.262,-.035,2.035],[s*.262,.045,2.035],.016)),WHITE,{e:.7,nl:1})];
 
  // ---- a wind up frog. It keeps its tongue to itself until you ask. The long one is drawn by js/guns/f.js
  const FROG='#52c43a',BELLY='#fff0a8',MAW='#7d0f36',TONGUE='#ff5c93';
@@ -206,9 +223,9 @@ const PACK=(()=>{
   meshes:{tongue,tongue_jaw,tongue_lick,tongue_key,clawhammer,clawhammer_nail,sledge,sledge_fire,crowbar,crowbar_lock,axe,axe_tag,'axe.fly':fly,nunchucks,nunchucks_chain,nunchucks_leg,
    guitar,guitar_strings,guitar_whammy,stopsign,stopsign_plate,glowstick,glowstick_rod,glowstick_shine},
   // triangles, where 4000 for a weapon and 900 for a part do not fit
-  tris:{tongue:4000,tongue_jaw:1200,tongue_lick:500,tongue_key:300,clawhammer:3000,clawhammer_nail:200,sledge:4000,sledge_fire:500,crowbar:3000,crowbar_lock:400,axe:3200,axe_tag:400,'axe.fly':1800,nunchucks:1500,nunchucks_chain:600,nunchucks_leg:1500,
-   guitar:4200,guitar_strings:160,guitar_whammy:200,stopsign:2400,stopsign_plate:1300,glowstick:2200,glowstick_rod:500,glowstick_shine:360},
-  cell:{guitar_strings:.012,nunchucks_chain:.014,axe_tag:.014},
+  tris:{tongue:4000,tongue_jaw:1200,tongue_lick:500,tongue_key:300,clawhammer:3000,clawhammer_nail:200,sledge:4000,sledge_fire:1100,crowbar:3000,crowbar_lock:400,axe:3200,axe_tag:400,'axe.fly':1800,nunchucks:1500,nunchucks_chain:600,nunchucks_leg:1500,
+   guitar:4200,guitar_strings:160,guitar_whammy:200,stopsign:2400,stopsign_plate:1300,glowstick:2200,glowstick_rod:500,glowstick_shine:2200},
+  cell:{guitar_strings:.012,sledge_fire:.018,glowstick_shine:.012,nunchucks_chain:.014,axe_tag:.014},
   // where hands go, in gun space: r = trigger hand, l = the other
   grips:{tongue:{r:[0,-.38,-.14],l:[0,-.24,.6]},clawhammer:{r:[0,0,-.1],l:[0,0,.3]},sledge:{r:[0,0,.16],l:[0,0,-.4]},crowbar:{r:[0,0,.05],l:[0,0,-.24]},axe:{r:[0,0,.08],l:[0,0,-.28]},nunchucks:{r:[0,0,.1],l:[0,0,.4]},
    guitar:{r:[0,0,.12],l:[0,0,-.24]},stopsign:{r:[0,0,.1],l:[0,0,-.36]},glowstick:{r:[0,0,.02],l:[0,0,-.3]}},

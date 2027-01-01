@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, tallOf } from './core.js';
 import { RULES } from './options.js';
+import { icon } from './icons.js';
 
 const INK = '#1c1230';
 const el = (t, c, txt) => {
@@ -10,7 +11,6 @@ const el = (t, c, txt) => {
   if (txt != null) e.textContent = txt;
   return e;
 };
-const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
 // ---------- revenge: a mark only you see ----------
 export const OWED = 3;
@@ -56,10 +56,10 @@ export function drawMarks(G, owed) {
 export function ruleRow(rule, fixed, set) {
   const row = el('div', 'seg fg-rule'), box = el('div'), name = el('b', '', RULES.find(r => r[0] == rule)?.[1] || RULES[0][1]);
   const at = Math.max(0, RULES.findIndex(r => r[0] == rule));
-  for (const [by, d, o, label] of [[-1, 'M15 5l-8 7 8 7', 'rl', 'Rule before'], [1, 'M9 5l8 7-8 7', 'rr', 'Next rule']]) {
+  for (const [by, d, o, label] of [[-1, 'prev', 'rl', 'Rule before'], [1, 'next', 'rr', 'Next rule']]) {
     const b = el('button');
     b.type = 'button'; b.dataset.snd = 'press'; b.dataset.o = o; b.disabled = fixed; b.setAttribute('aria-label', label);
-    b.innerHTML = svg(`<path d="${d}" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+    b.innerHTML = icon(d, '');
     b.onclick = () => set(RULES[(at + by + RULES.length) % RULES.length][0]);
     box.append(b);
   }
@@ -69,7 +69,7 @@ export function ruleRow(rule, fixed, set) {
 }
 
 // ---------- the best of three, on the results ----------
-const CROWN = '<path d="M3 19V7l5 5 4-8 4 8 5-5v12z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/>';
+const CROWN = icon('crown', '');
 let strip = null, shown = null;
 // title: the heading of the results. Gives nothing back, and takes itself away when there is no set to show
 export function setPanel(G, title) {
@@ -85,7 +85,7 @@ export function setPanel(G, title) {
   const mine = s.me > s.him;
   title.textContent = mine ? 'You take the set!' : him + ' takes the set';
   const crown = el('span', 'fg-crown');
-  crown.innerHTML = svg(CROWN);
+  crown.innerHTML = CROWN;
   strip.append(crown);
   if (!mine || shown === s) return;
   shown = s;

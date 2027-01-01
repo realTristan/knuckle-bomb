@@ -9,7 +9,7 @@ export const KINDS = {
   props: { name: 'Prop hide', text: 'Hide as a thing, or hunt', time: 420, has: [] },
   tower: { name: 'King of the tower', text: 'Hold the top while it breaks', time: 360, has: ['ups', 'pows', 'strk'] },
   boss: { name: 'Boss raid', text: 'All together against one huge mech', time: 480, has: ['ups', 'pows', 'strk'], not: ['train', 'sky', 'sea', 'ship'] },
-  kart: { name: 'Kart chaos', text: 'Three laps, and the track falls apart', time: 420, has: ['pows'] },
+  kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, has: [] },
   lava: { name: 'Lava race', text: 'First to the flag', time: 420, has: ['pows'], not: ['train', 'sky', 'sea', 'ship'] },
 };
 export const KEYS = Object.keys(KINDS);

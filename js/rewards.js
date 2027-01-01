@@ -9,6 +9,7 @@ import * as seasonui from './seasonui.js';
 import { sure } from './pop.js';
 import { EXTRA, DRAWN, picKey } from './extras/list.js';
 import { art as extraArt } from './extras/pics.js';
+import { icon as drawn } from './icons.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, E = {};
@@ -23,19 +24,19 @@ const num = n => Math.round(n).toLocaleString('en-US');
 
 // ---------- drawn icons ----------
 const KIND = {
-  gun: ['Gun', '#ff8a1e', 'M3 8h17v5h-8l-2 7H5l2-7H3z'],
-  skin: ['Skin', '#ff6aa5', 'M12 2c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13z'],
-  avatar: ['Outfit', '#7cf08a', 'M9 2 2 6l2 6 3-1v11h10V11l3 1 2-6-7-4c-1 3-5 3-6 0z'],
-  tag: ['Name', '#b58cff', 'M2 6h14l6 6-6 6H2zM6 10.500h7v3H6z'],
-  power: ['Power up', '#4be1ff', 'M14 2 5 14h6l-2 8 10-13h-7z'],
-  streak: ['Streak', '#ffcb1f', 'M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 3-6 2-11z'],
-  dance: ['Dance', '#ff6aa5', 'M13 2a3 3 0 1 1-.1 0zM4 7l5 3h5l5-6 2 2-5 7v3l4 6-3 1-4-6-5 5-3-2 5-6v-2L3 9z'],
-  trail: ['Trail', '#4be1ff', 'M17 3a6 6 0 1 1-.1 0zM8 11a4 4 0 1 1-.1 0zM4 17a3 3 0 1 1-.1 0z'],
-  stamp: ['Stamp', '#7cf08a', 'M9 3h6l-1 8h6v6H4v-6h6zM4 19h16v3H4z'],
-  entry: ['Entrance', '#ffcb1f', 'M9 2h6v9h5l-8 9-8-9h5zM4 20h16v3H4z'],
-  pet: ['Pet', '#ff8a1e', 'M12 11c4 0 7 6 6 9s-4 1-6 1-5 2-6-1 2-9 6-9zM5 7a2.5 3 0 1 1-.1 0zM10 3a2.5 3 0 1 1-.1 0zM15 3a2.5 3 0 1 1-.1 0zM19.500 8a2.5 3 0 1 1-.1 0z'],
+  gun: ['Gun', '#ff8a1e', 'gun'],
+  skin: ['Skin', '#ff6aa5', 'skin'],
+  avatar: ['Outfit', '#7cf08a', 'avatar'],
+  tag: ['Name', '#b58cff', 'tag'],
+  power: ['Power up', '#4be1ff', 'bolt'],
+  streak: ['Streak', '#ffcb1f', 'flame'],
+  dance: ['Dance', '#ff6aa5', 'dance'],
+  trail: ['Trail', '#4be1ff', 'trail'],
+  stamp: ['Stamp', '#7cf08a', 'stamp'],
+  entry: ['Entrance', '#ffcb1f', 'entry'],
+  pet: ['Pet', '#ff8a1e', 'pet'],
 };
-export const icon = k => `<svg class="ico" viewBox="0 0 24 24" fill="${KIND[k][1]}" aria-hidden="true"><path d="${KIND[k][2]}"/></svg>`;
+export const icon = k => drawn(KIND[k][2], 'ico', KIND[k][1]);
 const DONE = '<svg class="done" viewBox="0 0 24 24" role="img" aria-label="Yours"><circle cx="12" cy="12" r="11" fill="#7cf08a" stroke="#1c1230" stroke-width="2"/><path d="M7 12.500l3.500 3.500L17 9" fill="none" stroke="#1c1230" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const rays = (x, y, w, h) => `<svg class="rays" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g>${Array.from({ length: 10 }, (_, i) => {
   const p = a => `${x + Math.cos(a) * 1800} ${y + Math.sin(a) * 1800}`, a = i * .6283 + (i % 3) * .07;
@@ -54,7 +55,7 @@ function art(x, w = 232, big) {
   if (DRAWN.includes(x.kind)) return extraArt(x.kind, +x.key);
   // a power up without a mesh is its drawn sign
   if (x.kind == 'power' && !G.assets.geo[POWERS[x.key]?.mesh]) {
-    return svg('span', `<svg viewBox="-3 -3 30 30" fill="${POWERS[x.key]?.c}" stroke="#1c1230" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="${KIND.power[2]}"/></svg>`, 'pic sign');
+    return svg('span', drawn('bolt', '', POWERS[x.key]?.c), 'pic sign');
   }
   return pic((big ? 'big:' : '') + keyOf(x), w, 1);
 }

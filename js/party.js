@@ -2,10 +2,11 @@
 // after a game it is Again or back to the lobby, and the next map of a match is voted for.
 import { MAPS, DRAW, NAMES, picOf } from './maps/list.js';
 import { KINDS, fits } from './variants/list.js';
+import { icon } from './icons.js';
 
 const OWN = { match: 'Normal match', ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.name])), horror: 'Horror', zombie: 'Zombies', cup: 'Tournament' };
-const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+const TICK = icon('tick', '');
+const CROSS = icon('cross', '');
 const VOTE = 13.4;                                    // the results open 1.4 s in, so 12 s to vote
 
 let G, sheet, modeBtn, readyBtn, need, res, cards, who, lobbyBtn, ballot = null, sig = '', tick = 0, last = '';

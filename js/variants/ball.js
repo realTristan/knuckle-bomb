@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, V, arr, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
 import { Vinyl } from '../world/soft.js';
+import { icon } from '../icons.js';
 
 const R = 2.5, WIDE = 12, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 2.6, KICK = 1.4, SEND = .11, MOST = 38, STILL = 5;
 const GRAV = 21, BOUNCE = .68, LATE = 60, OVERTIME = 90, PUSH = .1;
@@ -436,7 +437,7 @@ function botWant(b) {
 
 // ---------- the screen ----------
 const BALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff6e6" stroke="#1c1230" stroke-width="2"/><path d="M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z" fill="#e8333f" stroke="#1c1230" stroke-width="1.6"/></svg>';
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 13h-5v9H8v-9H3Z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
+const ARROW = icon('up', '', '#ffcb1f');
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-ball';

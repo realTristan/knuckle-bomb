@@ -2,6 +2,7 @@
 // a pose, and the picture is saved as a PNG.
 import { V, clamp, skinOf } from './core.js';
 import { showMonke } from './locker.js';
+import { icon } from './icons.js';
 
 // each filter as CSS functions, so the screen and the saved picture can do the very same
 const FILTERS = [
@@ -191,7 +192,7 @@ function save() {
 }
 
 // ---------- controls ----------
-const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+const CROSS = icon('cross', '');
 function build() {
   box = document.createElement('div');
   box.id = 'ph-box'; box.hidden = true;

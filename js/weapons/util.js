@@ -11,6 +11,8 @@ export const on=(p,k)=>(p.st[k]||0)>G.time;
 // a monke inside a vehicle is shielded by it
 export const riding=p=>!!G.vehicles?.of?.(p.id);
 export const newSeed=()=>Math.random()*1e9|0;
+// somebody `by` can not harm: a fellow survivor, or somebody of the same team. Nothing should go hunting them
+export const friend=(by,q)=>q.id!==by&&(G.mode=='zombie'||G.variant?.coop?!q.zombie&&!q.extra:!!G.variants?.foe&&!G.variants.foe(by,q.id));
 
 // where a ray meets the map. Always returns something, so callers never check for null.
 const wh={t:0,p:V(),n:V(),kind:'none',b:null,raw:null};
@@ -63,9 +65,8 @@ export function gap(p,pl){
 // nearest monke to chase. Prefers what is in front when a direction is given
 export function prey(p,by,max,dir){
   let best=null,bs=1e9;
-  const coop=G.mode=='zombie'||!!G.variant?.coop;
   for(const q of G.targets()){
-    if(coop&&!q.zombie&&!q.extra||!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
+    if(friend(by,q)||!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
     centre(q,b).sub(p);const d=b.length();if(d>max)continue;
     let s=d;
     if(dir){const k=b.dot(dir)/(d||1);if(k<.55)continue;s=d*(2-k*1.6)}

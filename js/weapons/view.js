@@ -154,7 +154,9 @@ export function updateView(dt,s){
   rig.scale.set(f,f,1);
 
   // ---- what the body is doing
-  const mv=me.move||(me.ground?'ground':'air'),sp=Math.hypot(me.v.x,me.v.z),t=G.time,dance=on(me,'dance');
+  const sp=Math.hypot(me.v.x,me.v.z),t=G.time,dance=on(me,'dance');
+  // a run along a wall is 'climb' too, but that fast the gun stays up
+  const mv=me.move=='climb'&&sp>6.8?'ground':me.move||(me.ground?'ground':'air');
   toward('run',mv=='ground'?clamp(sp/10,0,1.25):0,10,raw);
   toward('slide',mv=='slide'?1:0,13,raw);toward('climb',mv=='climb'?1:0,16,raw);
   toward('jet',mv=='jet'?1:0,8,raw);toward('slam',mv=='slam'?1:0,20,raw);
@@ -162,7 +164,7 @@ export function updateView(dt,s){
   a.emoteT+=raw;a.act+=raw;a.act2+=raw;a.throwT+=raw;a.boltT+=raw;
   toward('emote',a.emoteT<1.7||dance?1:0,11,raw);
   // a hand reaches for whatever the body grabbed, then pulls it down
-  if(me.grab){grabAt.copy(me.grab);grabSide=mv=='climb'&&me.grabHand=='R'?'R':'L'}   // on a fling the right hand keeps the gun
+  if(me.grab){grabAt.copy(me.grab);grabSide=me.move=='climb'&&me.grabHand=='R'?'R':'L'}   // on a fling the right hand keeps the gun
   toward('reach',me.grab?1:0,me.grab?34:12,raw);
   toward('tuck',max(blend.climb,blend.slam,blend.emote*.9),14,raw);
   if(me.landT!=null&&me.landT!==a.landAt){a.landAt=me.landT;if(t-me.landT<.3)a.landV-=clamp((me.landV||0)*.11,0,2.6)}

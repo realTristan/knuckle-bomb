@@ -8,19 +8,20 @@ import { specials } from '../guns/index.js';
 import { KINDS } from './kinds.js';
 import { gone } from './moves.js';
 import * as secret from './secret.js';
+import { icon } from '../icons.js';
 
 const REACH = 3.4, SHIELD = 80, SHIELD_FOR = 90, UP = V(0, 1, 0);
 const svg = s => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${s}</svg>`;
-const BANANA = svg('<path d="M18 2l2 1v3c2 5 0 12-6 14.500-4 1.800-8 1-10-1.500 6 0 12-3.500 13-9 .4-2 0-4-.5-5z"/>');
+const BANANA = icon('banana', '');
 // base price, and how many waves a trap lasts
 const ITEMS = [
   { n: 'Ammo', d: 'No reloading for one wave', c: 2, i: svg('<path d="M5 9l2.500-6L10 9v12H5zM14 9l2.500-6L19 9v12h-5z"/>') },
   { n: 'Weapon', d: 'A random special weapon', c: 6, i: svg('<path d="M2 7h18v5h-7l-1 3H9l-2 6H3l2-8-3-1z"/><path d="M19 15v3h3v2h-3v3h-2v-3h-3v-2h3v-3z"/>') },
-  { n: 'Armour', d: 'A shield that soaks up hits', c: 4, i: svg('<path d="M12 1l9 3v7c0 6-4 9.800-9 12-5-2.200-9-6-9-12V4z"/>') },
+  { n: 'Armour', d: 'A shield that soaks up hits', c: 4, i: icon('shield', '') },
   { n: 'Repair', d: 'Rebuilds broken walls', c: 2, i: svg('<path d="M3 4h8v5H3zM13 4h8v5h-8zM3 11h4v5H3zM9 11h8v5H9zM19 11h2v5h-2zM3 18h8v4H3zM13 18h8v4h-8z"/>') },
   { n: 'Spikes', d: 'Spike trap, lasts 3 waves', c: 6, life: 3, i: svg('<path d="M2 20L5 6l3 14L12 3l4 17 3-14 3 14z"/><path d="M1 20h22v3H1z"/>') },
   { n: 'Saws', d: 'Spinning blades, last 3 waves', c: 8, life: 3, i: svg('<path d="M12 1l2.500 4 4.500-1v5l4 2.500-4 2.500v5l-4.500-1L12 22l-2.500-4L5 19v-5l-4-2.500L5 9V4l4.500 1zm0 7a4 4 0 1 0 .1 0z"/>') },
-  { n: 'Flames', d: 'Sets them on fire, lasts 3 waves', c: 10, life: 3, i: svg('<path d="M12 1c5 4 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 1-9z"/>') },
+  { n: 'Flames', d: 'Sets them on fire, lasts 3 waves', c: 10, life: 3, i: icon('flame', '') },
   { n: 'Turret', d: 'Shoots by itself, lasts 2 waves', c: 14, life: 2, i: svg('<path d="M6 6h9v3h8v3h-8v3H6zM10 15h2l4 8h-3l-2-4-2 4H6z"/>') },
 ];
 let G, api, group = null, map = null, glow = null;

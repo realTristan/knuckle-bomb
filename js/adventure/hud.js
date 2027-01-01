@@ -1,9 +1,10 @@
 // One line with the goal and its counter, hearts, boss health and an arrow to what comes next
 import { G, V } from '../core.js';
 import { WHAT } from './missions.js';
+import { icon } from '../icons.js';
 
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z" stroke="#1c1230" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12L7 3l3 9-3 9z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+const HEART = icon('heart', '');
+const ARROW = icon('right', '', '#ffcb1f');
 const el = (t, c, txt) => { const e = document.createElement(t); e.className = c; if (txt != null) e.textContent = txt; return e; };
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v = V();

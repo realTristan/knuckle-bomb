@@ -200,7 +200,7 @@ function onProp(d, from) {
     G.fx?.confetti?.(at, 24);
   } else if (q.k == 'glass') {
     play('prop_glass', at);
-    for (let i = 14; i--;) G.fx?.spark?.({ p: at, v: V(rr(-7, 7), rr(-3, 7), rr(-7, 7)), c: i % 2 ? '#fff3a0' : '#ffffff', s: rr(.5, 1.1), line: .8, life: rr(.15, .45), g: 16 });
+    for (let i = 14; i--;) G.fx?.spark?.({ p: at, v: V(rr(-7, 7), rr(-3, 7), rr(-7, 7)), c: i % 2 ? '#8dffb0' : '#ffffff', s: rr(.5, 1.1), line: .8, life: rr(.15, .45), g: 16 });
   }
   draw(q);
 }

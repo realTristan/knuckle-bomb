@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, V } from '../core.js';
 import { Plan, Batch, building, planter, crateStack, container, palm, umbrella, pad, land, stripe, newMap, fix, spot, blockAt, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 
 export { duel } from '../world/duel.js';
 // like building(), with ground doors 5 m high and stairs 4 m wide
@@ -138,6 +139,7 @@ export function match() {
     { k: 'trash', x: -26, z: 23.2 }, { k: 'trash', x: 23.2, z: -34.2 }, { k: 'vend', x: -6, z: 5.6 },
     { k: 'vend', x: -26, z: -31.8 }, { k: 'vend', x: 28.4, z: -11.2 },
   ];
+  dress(m, ['banana', 'lamp', 'flowers', 'wanted', 'lamp', 'boom', 'panel', 'flowers'], { max: 40, gap: 7, ceil: 6, skip: ['board', 'bridge'] });
   return m;
 }
 // the big banana on the roof of the bank

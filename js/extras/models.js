@@ -92,6 +92,36 @@ const named = (o, name, x = 0, y = 0, z = 0) => { o.name = name; o.position.set(
 const plank = '#d8943f', dark = '#9a5c24';
 const side = () => [[slab(1.9, 3, .14), plank, 0, 1.5, 0], ...[.18, 2.82].map(y => [slab(2, .3, .22), dark, 0, y, .02]), ...[-.86, .86].map(x => [slab(.28, 2.9, .2), dark, x, 1.5, .01]),
   [slab(.24, 2.9, .17).rotateZ(-.54), dark, 0, 1.5, .02], ...[-.86, .86].flatMap(x => [.18, 2.82].map(y => [ball(.06, 1, 1, .6, 8), '#d7def2', x, y, .15]))];
+// a line from one place to another
+function line(a, b, r) {
+  const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length();
+  return new THREE.CylinderGeometry(r, r, l, 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+}
+// the big banana: how far its middle leans to the side at height y, how fat it is there, where a strip hinges
+const bend = y => .17 * (y - 1.9) ** 2 - .25, FOOT = .42;
+const FAT = [[0, .17], [.22, .36], [.7, .74], [1.5, .93], [2.3, .9], [3, .66], [3.6, .36], [4, .15]];
+// one strip, yellow outside with darker edges like the real one, pale inside, brown at the foot
+function peel(i) {
+  const turn = i * Math.PI / 2, OUT = ['#d99a0c', '#ffcb1f', '#ffcb1f', '#ffe35a', '#ffe35a', '#ffcb1f', '#ffcb1f', '#d99a0c'], parts = [];
+  // a: round the banana from -45 to 45 degrees of this strip, the corners a little proud
+  const point = (a, [y, r], less) => {
+    const k = (r - less) * (1 - .08 * Math.cos(4 * a)), x = Math.sin(a + turn) * k + bend(y), z = Math.cos(a + turn) * k;
+    return [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn) - FOOT];
+  };
+  const band = (a0, a1, from, to, less, colour) => {
+    const P = [], ix = [], n = to - from + 1;
+    for (const a of [a0, a1]) for (let k = from; k <= to; k++) P.push(...point(a, FAT[k], less));
+    for (let k = 0; k < n - 1; k++) less ? ix.push(k, k + 1, k + n, k + 1, k + n + 1, k + n) : ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals();
+    parts.push([g, colour]);
+  };
+  for (let s = 0; s < 8; s++) {
+    const a0 = -Math.PI / 4 + s * Math.PI / 16, a1 = a0 + Math.PI / 16;
+    band(a0, a1, 0, 1, 0, '#6b4320'); band(a0, a1, 1, FAT.length - 1, 0, OUT[s]); band(a0, a1, 0, FAT.length - 1, .07, '#fff0b8');
+  }
+  return parts;
+}
 const ENTRIES = [null,
   () => group(named(part('piano', () => [[slab(2.5, 1.5, 1.1, .2), '#2a2140', 0, 1.25, 0], [slab(2.6, .18, 1.25, .08), '#473a6c', 0, 2.08, .02], [slab(2.3, .2, .5, .06), '#473a6c', 0, 1.15, .72], [slab(2.1, .07, .34, .02), WHITE, 0, 1.28, .77],
     ...[-.84, -.6, -.24, 0, .24, .6, .84].map(x => [slab(.11, .08, .22, .02), INK, x, 1.33, .7]), ...[-1.05, 1.05].flatMap(x => [[cyl(.14, .09, .55), '#2a2140', x, .3, .35], [ball(.12), '#ffcb1f', x, .07, .35], [cyl(.14, .09, .55), '#2a2140', x, .3, -.35], [ball(.12), '#ffcb1f', x, .07, -.35]]),
@@ -106,7 +136,8 @@ const ENTRIES = [null,
     return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => gore(i, i & 1 ? WHITE : '#ff3d5f')), [ball(.14), '#ffcb1f', 0, 1.43, 0],
       // it is also seen from underneath
       ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const [g, c] = gore(i, i & 1 ? '#d9cbb8' : '#c4203c'); g.scale(-.97, .97, .97); return [g, c, 0, 0, 0]; }),
-      ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a), z = Math.sin(a); return [cyl(.022, .022, 2.2, 5).rotateZ(x * .5).rotateX(-z * .5), INK, x * 1.15, -.38, z * 1.15]; })];
+      // the lines run from the rim down to one knot
+      ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + Math.PI / 4; return [line([Math.cos(a) * 1.72, .58, Math.sin(a) * 1.72], [0, -1.1, 0], .022), INK, 0, 0, 0]; }), [ball(.11), '#ffcb1f', 0, -1.1, 0]];
   }), 'chute', 0, 4.4)),
   () => {
     const leaf = part('leaf', () => [[slab(1.6, 3.1, .16), '#ff8a1e', .8, 1.55, 0], ...[.75, 2.15].map(y => [slab(1.15, 1, .24, .06), '#ffab3a', .8, y, 0]), [ball(.13), '#ffcb1f', 1.36, 1.45, .17], [ball(.13), '#ffcb1f', 1.36, 1.45, -.17]]);
@@ -119,19 +150,14 @@ const ENTRIES = [null,
     const f = part('fire', () => [[cone(.36, 1.2, 12).rotateX(Math.PI), '#ff6a1e', 0, -.6, 0], [cone(.22, .75, 10).rotateX(Math.PI), '#ffcb1f', 0, -.36, .02]]);
     return group(named(group(r, named(f, 'fire', 0, .25)), 'all'));
   },
+  // a banana as high as a door. Its skin comes down in four strips
   () => group(...[0, 1, 2, 3].map(i => {
-    const hinge = new THREE.Group(), flap = part('peel', () => {
-      // a quarter of the skin, yellow outside and pale inside
-      const out = [[.86, 0], [1.22, .8], [1.28, 1.8], [1, 2.8], [.5, 3.5], [.1, 3.9]].map(([x, y]) => new THREE.Vector2(x, y));
-      const inn = out.map(p => new THREE.Vector2(p.x - .08, p.y)).reverse();
-      const shell = pts => new THREE.LatheGeometry(pts, 7, -Math.PI / 4, Math.PI / 2).translate(0, 0, -.86);
-      return [[shell(out), '#ffcb1f', 0, 0, 0], [shell(inn), '#fff0b8', 0, 0, 0]];
-    });
+    const hinge = new THREE.Group(), flap = part('peel' + i, () => peel(i));
     hinge.rotation.y = i * Math.PI / 2;
     const at = new THREE.Group();
-    at.position.z = .86; at.add(named(flap, 'flap')); hinge.add(at);
+    at.position.z = FOOT; at.add(named(flap, 'flap')); hinge.add(at);
     return named(hinge, 'w' + i);
-  }), named(part('stalk', () => [[cyl(.14, .2, .45, 8), '#6b4320', 0, 0, 0]]), 'lid', 0, 4)),
+  }), named(part('stalk', () => [[cyl(.11, .17, .34, 8), '#8f9a2a', 0, .1, 0], [cyl(.13, .11, .22, 8).rotateZ(-.25), '#6b4320', .03, .36, 0]]), 'lid', bend(4), 4)),
 ];
 export const entry = i => ENTRIES[i]();
 // what a picture of one is taken of
@@ -140,7 +166,7 @@ export function exModel(kind, i) {
   const o = entry(i);
   if (i == 3) o.getObjectByName('chute').position.y = 0;
   if (i == 4) o.getObjectByName('leaf').rotation.y = -.9;
-  if (i == 6) for (let n = 0; n < 2; n++) o.getObjectByName('w' + n).getObjectByName('flap').rotation.x = .9;
+  if (i == 6) for (let n = 0; n < 2; n++) o.getObjectByName('w' + n).getObjectByName('flap').rotation.x = .6;
   if (i == 2) o.getObjectByName('lid').rotation.set(.25, 0, .15);
   return o;
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, V, clamp, rr } from './core.js';
 import { POWERS, KINDS } from './powers.js';
+import { icon } from './icons.js';
 
 // Power ups float about the map and work for a few seconds. The host says where they are and who got one ('pow').
 // Everybody then runs the same clock: p.up = { kind: end time }, p.soak = what the shield still takes.
@@ -334,21 +335,14 @@ function aura(p, dt, raw) {
 }
 
 // ---------- on screen ----------
-const ICON = {
-  speed: '<path d="M14 1 4 14h6l-2 9L20 9h-7z"/>',
-  jump: '<path d="M12 1l6.500 7H14v3h-4V8H5.500z"/><path d="M6 14h12M7.500 18h9M6 22h12" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
-  shield: '<path d="M12 1l9 3v7c0 6-4 9.800-9 12-5-2.200-9-6-9-12V4z"/>',
-  rage: '<path d="M4 10.500a2 2 0 0 1 4-.5V8.500a2 2 0 0 1 4-.5 2 2 0 0 1 4 .5V10a2 2 0 0 1 4 .5V16c0 3-2 4.500-4 5.500V24H8v-2.500c-2-1-4-2.500-4-5.500zM4.500 6.500L6 1l1.500 4.500zM8.500 5L10 0l1.500 4.500zM12.500 4.500L14 0l1.500 5zM16.500 6L18 1l1.500 5.500z"/>',
-  fuel: '<path d="M12 1c5 4 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 1-9z"/>',
-  ghost: '<path d="M6.500 9L8 3c1-1.500 3 0 4 0s3-1.500 4 0l1.500 6H22v2.500H2V9zM3 13.500h7l2 1 2-1h7c0 4.500-1.500 7-4 7s-4-1.500-5-4.500c-1 3-2.500 4.500-5 4.500s-4-2.500-4-7z"/>',
-  heal: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>',
-};
+// which drawing of js/icons.js each power up wears
+const ICON = { speed: 'bolt', jump: 'jump', shield: 'shield', rage: 'rage', fuel: 'flame', ghost: 'disguise', heal: 'heal' };
 function buildHud() {
   const low = document.querySelector('#hud .h-low');
   if (!low) return;
   hud = { el: document.createElement('div'), k: {}, key: null };
   hud.el.id = 'pows'; hud.el.hidden = true;
-  hud.el.innerHTML = '<b hidden></b><div>' + KINDS.map(k => `<i data-k="${k}" style="--c:${POWERS[k].c}" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[k]}</svg></i>`).join('') + '</div>';
+  hud.el.innerHTML = '<b hidden></b><div>' + KINDS.map(k => `<i data-k="${k}" style="--c:${POWERS[k].c}" hidden>${icon(ICON[k], '')}</i>`).join('') + '</div>';
   low.append(hud.el);
   for (const i of hud.el.querySelectorAll('i')) hud.k[i.dataset.k] = i;
   hud.name = hud.el.firstChild;

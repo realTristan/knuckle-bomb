@@ -515,9 +515,9 @@ export default {
           // zombies: it goes off among them
           if (s.mine && G.mode == 'zombie' && t?.alive && s.t > .6) {
             let near = false;
-            for (const z of G.targets()) if (z.alive && hypot(z.p.x - s.p.x, z.p.z - s.p.z) < 1.9 && abs(z.p.y - s.p.y) < 2.5) { near = true; break; }
+            for (const z of G.targets()) if (z.zombie && z.alive && hypot(z.p.x - s.p.x, z.p.z - s.p.z) < 1.9 && abs(z.p.y - s.p.y) < 2.5) { near = true; break; }
             if (near) {
-              for (const z of G.targets()) if (z.alive && z.p.distanceTo(s.p) < 3.6) k.hurt(z, 45, s.by, 'decoy', t1.copy(z.p).sub(s.p).setY(1).normalize(), { knock: 18 });
+              for (const z of G.targets()) if (z.zombie && z.alive && z.p.distanceTo(s.p) < 3.6) k.hurt(z, 45, s.by, 'decoy', t1.copy(z.p).sub(s.p).setY(1).normalize(), { knock: 18 });
               tagged(t, { by: s.by });
               return;
             }

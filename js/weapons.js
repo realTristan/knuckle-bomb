@@ -335,7 +335,7 @@ let zoom=0;
 const zoomed=p=>p.id===G.me?zoom:p.zoom?1:0;
 // what is left of the spread of this gun
 const tight=p=>(1-(1-(DEFS[p.w].zoom.spread??1))*zoomed(p))*steady(p);
-const busyHands=p=>p.move=='slide'||p.move=='slam'||p.move=='climb'||!!p.grab||on(p,'bubble')||on(p,'dance')||on(p,'ice');
+const busyHands=p=>p.move=='slide'||p.move=='slam'||p.move=='climb'&&!(p.id==G.me&&G.player?.onRun)||!!p.grab||on(p,'bubble')||on(p,'dance')||on(p,'ice');
 
 // numbers, tick and bonk when I hurt somebody. Small quick hits add up into one number
 let sum=0,sumT=-9,sumId=null;

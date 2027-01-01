@@ -2,6 +2,7 @@
 import { Group, Points, PointsMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#1d6fd6', '#d3efff', '#fff1dc', 3.1], HEMI = ['#eaf6ff', '#8fb0dc', 1.5], LAND = ['#eaf3fc', '#ffffff', '#c3ddf2', '#8fc0e6'];
@@ -159,11 +160,13 @@ export function match() {
   m.plans = P;
 
   // ---------- pines, lights, the ground
+  // nobody starts inside a tree: the pines keep away from these
+  const starts = [[-10, 0, 42], [40, 0, 40], [-40, 0, 40.5], [41, 0, 6], [-41, 0, 11], [41, 0, -24], [-41, 0, -40], [22, 0, -33], [-36, 0, -14], [13, 0, 36], [21, 0, 3], [-14, 0, 9], [-3.5, 0, -24], [-16, 0, 28]];
   const r = rng(12), full = new Set(); for (const p of P) for (const q of p.cells.values()) if (q.y < 4) full.add(q.x + ',' + q.z);
   for (let i = 0, n = 0; i < 600 && n < 17; i++) {
     const x = r() * 82 - 41, z = r() * 82 - 41; let ok = !onLake(x, z) && Math.max(Math.abs(x), Math.abs(z)) > 35 && !(z < -15 && Math.abs(x + 4) < 24);
     for (let u = -2; u < 3 && ok; u++) for (let v = -2; v < 3; v++) if (full.has(Math.floor(x + u) + ',' + Math.floor(z + v))) { ok = false; break; }
-    if (!ok || m.posts.some(p => Math.hypot(p.x - x, p.z - z) < 5)) continue;
+    if (!ok || m.posts.some(p => Math.hypot(p.x - x, p.z - z) < 5) || starts.some(p => Math.hypot(p[0] - x, p[2] - z) < 6)) continue;
     pine(b, m, x, z, 5.5 + r() * 4, n % 3 ? '#1f7a5c' : '#2a9070'); n++;
   }
   land(g, 47, 47, LAND);
@@ -187,7 +190,7 @@ export function match() {
     seats.forEach((o, i) => { const s = (t * .018 + i / seats.length) % 1, k = s < .5 ? s * 2 : 2 - s * 2, [p, q] = two[s < .5 ? 0 : 1]; o.position.set(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); o.rotation.set(Math.sin(t * 1.4 + i) * .1, Math.atan2(side.x, side.z) + Math.PI / 2, 0); });
   };
   m.labels.push({ t: 'BASE ZERO', c: CYAN, x: -3.5, y: 8, z: -15.9, w: 7 }, { t: 'HOT COCOA', c: YEL, x: 31, y: 4.6, z: 21.94, w: 6, ry: Math.PI }, { t: 'DO NOT THAW', c: '#ff7a3d', x: 33.5, y: 2, z: -1.9, w: 7 });
-  m.spawns = [[-10, 0, 42], [40, 0, 40], [-40, 0, 40.5], [41, 0, 6], [-41, 0, 11], [41, 0, -24], [-41, 0, -40], [22, 0, -33], [-36, 0, -14], [13, 0, 36], [21, 0, 3], [-14, 0, 9], [-3.5, 0, -24], [-16, 0, 28]].map(p => spot(...p));
+  m.spawns = starts.map(p => spot(...p));
   m.crates = [[-3.5, 20, -33], [-37.5, 10, 0], [30.5, 10, 31], [-29, 22, 27], [33, 9, -6.5], [4, 0, 15], [-22, 0, 7], [10, 12, -23], [24, 0, 0], [1.5, 7, 37.5], [36, 0, -30]].map(p => V(...p));
   m.spots = { buggy: spot(-20, 0, -6, 0), buggy2: spot(22, 0, 38, 2), tank: spot(-34, 0, 13, 1), chopper: spot(24, 0, -29, 2), banana: V(-4, 7, -34),
     power: [[-3.5, 0, -33], [-11, 7, -32], [-4, 13, -33], [-30.5, 10, -5], [-35, 5, 1], [33.5, 0, 1], [35, 5, 27], [27.5, 10, 32], [1, 0, 37], [-28.5, 0, 27.5], [10, 0, 18], [16, 0, 9], [5.5, 17, -13.5], [19.5, 14, 12.5]].map(p => V(...p)) };
@@ -200,6 +203,7 @@ export function match() {
     { k: 'gas', x: -7.2, z: -40.2 }, { k: 'gas', x: 25.8, z: 30 }, { k: 'gas', x: -34.2, z: -6 },
     { k: 'vend', x: 12.8, z: -38.8 }, { k: 'vend', x: 28.8, z: 27.8 }, { k: 'vend', x: -31.2, z: 1 },
   ];
+  dress(m, ['lamp', 'boom', 'panel', 'wanted', 'hazard'], { max: 26, gap: 7, skip: ['mountain', 'frozen', 'snowman', 'forts', 'cabins'] });
   return m;
 }
 

@@ -10,6 +10,7 @@ import { cap } from '../ui.js';
 import { pic } from '../locker.js';
 import { WEAPONS, skinOf, clamp } from '../core.js';
 import * as face from './fright.js';
+import { icon } from '../icons.js';
 export { draw as after } from './fright.js';
 let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '';
 const V3 = new THREE.Vector3(), MARKS = 6;
@@ -39,7 +40,7 @@ const JOBI = {
   fuse: svg('<path d="M7 2h10v4H7zM7 18h10v4H7zM8 7h8v10H8z"/><path fill="#1c1230" d="m13 8-3.500 4.500H12L11 16l3.500-4.500H12Z"/>'),
 };
 const EXIT = svg('<path d="M4 2h11v20H4z"/><circle fill="#1c1230" cx="12" cy="12.500" r="1.500"/>' + line('M17 12h5M19.500 8.500 23 12l-3.500 3.500'));
-const HEART = svg('<path d="M12 21C5 15.500 2 12 2 8.200 2 5 4.300 3 7 3c2.300 0 4 1.300 5 3 1-1.700 2.700-3 5-3 2.700 0 5 2 5 5.200C22 12 19 15.500 12 21Z"/>');
+const HEART = icon('heart', '');
 const EAR = svg(line('M7 9a6 6 0 0 1 12 0c0 4-4 4.500-4 8a3.500 3.500 0 0 1-6.500 1.800M10 9.500a3 3 0 0 1 6 0') + line('M3 6q-2 5 0 10'));
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };

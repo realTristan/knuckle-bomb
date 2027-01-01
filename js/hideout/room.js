@@ -235,7 +235,19 @@ function move(o, dt) {
     case 'globe': part('spin').rotation.y += dt * (age < 3 ? .35 + (3 - age) * 7 : .35); break;
     case 'bag': part('swing').rotation.x = age < 2.5 ? -Math.sin(age * 5) * .5 * (1 - age / 2.5) : 0; break;
     case 'bath': { const q = part('duck'); q.position.y = 1.02 + Math.sin(t * 2.2) * .03 + (age < .5 ? Math.sin(age * TAU) * .3 : 0); q.rotation.y = Math.sin(t * .5) * .7; break; }
-    case 'fire': for (let i = 0; i < 3; i++) { const q = part('flame' + i); q.scale.set(1, (1 + Math.sin(t * (9 + i * 3) + i) * .2) * (age < 2 ? 2.4 - age * .7 : 1), 1); q.rotation.y = t * (2 + i); } break;
+    case 'fire': {
+      const up = age < 2 ? 1 - age / 2 : 0;
+      P.tongue.forEach((q, i) => {
+        q.scale.set(1 + Math.sin(t * 7 + i * 2) * .08, (1 + Math.sin(t * (8 + i % 3 * 3) + i * 2.4) * .2 + Math.sin(t * 17 + i) * .08) * (1 + up), 1);
+        q.rotation.set(Math.sin(t * 4.3 + i * 2.9) * .1, 0, Math.sin(t * 5 + i * 1.7) * .12);
+      });
+      P.ember.forEach((q, i) => {
+        const h = (t * (.5 + i * .07) + i * .23) % 1;
+        q.position.set(Math.sin(i * 2.4 + t) * .3 * h, .7 + h * (1.2 + up), Math.cos(i * 3.1 + t) * .3 * h);
+        q.scale.setScalar(.45 * (1 - h));
+      });
+      break;
+    }
     case 'disco': {
       const s = part('spin');
       if (u.on) s.rotation.y += dt * 1.2;

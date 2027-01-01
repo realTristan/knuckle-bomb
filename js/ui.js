@@ -32,6 +32,7 @@ import { STYLES, ownsTitle, titleOf, paint as paintName, cleanName, NAMEBOX, rol
 import { LISTS, EXTRA, danceKey } from './extras/list.js';
 import * as story from './adventure/progress.js';
 import * as adventure from './adventure/screen.js';
+import { icon, hasIcon } from './icons.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s);
@@ -144,33 +145,10 @@ function otherTab(e) {
   } catch {}
 }
 
-// ---------- drawn icons ----------
-const ICONS = {
-  banana: '<path d="M5 3c1 8 5 13 14 13 1 0 2 1 1 2-2 2-5 3-8 3C6 21 2 16 2 10c0-3 1-5 1-7z"/>',
-  crown: '<path d="M3 20V7l5 5 4-8 4 8 5-5v13z"/>',
-  clock: '<circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 7v5.500l3.500 2" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
-  heart: '<path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z"/>',
-  jet: '<path d="M12 1c5 4 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 1-9z"/>',
-  head: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="3"/>',
-  dice: '<rect x="2.500" y="2.500" width="19" height="19" rx="5"/><g fill="var(--hole,#fff)"><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/></g>',
-  block: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.400"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="3.400"/>',
-  tick: '<path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
-  dials: '<path d="M3 7h6M17 7h4M3 17h3M14 17h7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="13" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/>',
-  cross: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
-  copy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.500H6A2 2 0 0 0 4 6.500V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
-  mouse: '<rect x="5" y="2" width="14" height="20" rx="7" fill="none" stroke="currentColor" stroke-width="2.600"/><path d="M12 3v7" stroke="currentColor" stroke-width="2.600"/>',
-  car: '<path d="M2 17v-5l3-1 3-5h8l3 5 3 1v5h-2a3 3 0 0 0-6 0h-4a3 3 0 0 0-6 0z"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="18" r="2.2"/>',
-  up: '<path d="M12 4l8 9h-5v7H9v-7H4z"/>', down: '<path d="M12 20l-8-9h5V4h6v7h5z"/>',
-  left: '<path d="M4 12l9-8v5h7v6h-7v5z"/>', right: '<path d="M20 12l-9 8v-5H4V9h7V4z"/>',
-  bolt: '<path d="M14 1 4 14h6l-2 9L20 9h-7z"/>',
-  inf: '<path d="M8 8a4 4 0 1 0 0 8c4 0 4-8 8-8a4 4 0 1 1 0 8c-4 0-4-8-8-8z" fill="none" stroke="currentColor" stroke-width="3"/>',
-};
-ICONS.lmb = ICONS.mouse + '<path d="M5 10V9a7 7 0 0 1 7-7v8z"/>';
-ICONS.rmb = ICONS.mouse + '<path d="M19 10V9a7 7 0 0 0-7-7v8z"/>';
-ICONS.wheel = ICONS.mouse + '<rect x="10" y="5" width="4" height="7" rx="2"/>';
-const ico = (k, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
+// ---------- drawn icons (js/icons.js) ----------
+const ico = (k, c = '') => icon(k, `ico ${c}`);
 const ARROWS = ['left', 'up', 'down', 'right'];
-export const cap = k => ARROWS.includes(k) ? `<kbd class="a">${ico(k)}</kbd>` : ICONS[k] ? `<kbd class="m">${ico(k)}</kbd>` : `<kbd>${k}</kbd>`;
+export const cap = k => ARROWS.includes(k) ? `<kbd class="a">${ico(k)}</kbd>` : hasIcon(k) ? `<kbd class="m">${ico(k)}</kbd>` : `<kbd>${k}</kbd>`;
 
 const el = (t, c, txt) => {
   const e = document.createElement(t);
@@ -212,8 +190,8 @@ const PICKS = [['blind', 'Colour blind', comfort.KINDS], ['big', 'Bigger text', 
   ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
   ['bots', 'Bots', [['easy', 'Easy'], ['medium', `Medium<small>${ico('banana')}+25%</small>`], ['hard', `Hard<small>${ico('banana')}+50%</small>`]]], ['size', 'Map size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]];
 const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}"${TIPS[k + ' ' + v] ? ` data-tip="${TIPS[k + ' ' + v]}"` : ''}>${t}</button>`).join('')}</div></div>`; };
-const PLUS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg>';
-const GEAR = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2 .9 2.600-1.700 2.800 2.800L20.300 8.600l.9 2 2.800.5v4l-2.900.6-.9 2 1.700 2.500-2.800 2.800-2.600-1.700-2 .9-.5 2.800h-4l-.6-2.900-2-.9-2.500 1.700-2.800-2.800 1.700-2.600-.9-2L0 15v-4l2.900-.6.9-2L2.100 5.900l2.800-2.800 2.600 1.700 2-.9zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>';
+const PLUS = icon('plus');
+const GEAR = icon('gear');
 const PAD = {
   mouse: '<svg viewBox="0 0 200 170" aria-hidden="true"><path d="M100 30C100 8 128 22 128 2" fill="none" stroke="#1c1230" stroke-width="8" stroke-linecap="round"/><rect x="54" y="30" width="92" height="132" rx="46" fill="#fff" stroke="#1c1230" stroke-width="8"/><path d="M58 84V76a42 42 0 0 1 42-42v50z" fill="#ee2f78"/><path d="M54 88h92M100 32v56" stroke="#1c1230" stroke-width="8"/><rect x="90" y="50" width="20" height="34" rx="10" fill="#ffcb1f" stroke="#1c1230" stroke-width="7"/></svg>',
   trackpad: '<svg viewBox="0 0 200 170" aria-hidden="true"><path d="M34 10h132a10 10 0 0 1 10 10v62H24V20a10 10 0 0 1 10-10z" fill="#2f6df6" stroke="#1c1230" stroke-width="8" stroke-linejoin="round"/><path d="M24 82h152l18 70a8 8 0 0 1-8 10H14a8 8 0 0 1-8-10z" fill="#fff" stroke="#1c1230" stroke-width="8" stroke-linejoin="round"/><path d="M40 97h120M36 110h128" stroke="#1c1230" stroke-width="7" stroke-dasharray="13 8"/><path d="M73 124h54l6 26H67z" fill="#ee2f78" stroke="#1c1230" stroke-width="7" stroke-linejoin="round"/></svg>',
@@ -312,7 +290,7 @@ const HUD = `
 <div id="dead" hidden><b class="dt"></b><div class="dk"><span class="dn"></span></div><b class="ds"></b></div>
 <div class="h-low"><div id="hint" hidden><kbd></kbd><b></b></div><div id="toast" hidden></div><div id="ride" hidden></div><div id="tips" hidden><span data-tip="move">${['W', 'A', 'S', 'D'].map(cap).join('')}<b>Move</b></span>
   <span data-tip="look">${ARROWS.map(cap).join('')}<b>Look</b></span><span data-tip="fly">${cap('Space')}<b>Hold to fly</b></span><span data-tip="zoom"><b></b></span><span data-tip="fling">${cap('F')}<b>Fling</b></span><span data-tip="fire">${cap('lmb')}<b>Fire</b></span></div></div>
-<div class="h-bl box"><div>${ico('heart', 'hp')}${bar('hpb', 'white')}<b id="hpn"></b></div><div>${ico('jet', 'fuel')}${ico('bolt', 'boost')}${bar('fub', 'cyan')}<b></b></div></div>
+<div class="h-bl box"><div>${ico('heart', 'hp')}${bar('hpb', 'white')}<b id="hpn"></b></div><div>${ico('flame', 'fuel')}${ico('bolt', 'boost')}${bar('fub', 'cyan')}<b></b></div></div>
 <div class="h-bm"></div>
 <div class="h-ab" hidden>${[['dash', 'slide', 'Dash', '<path d="M3 5l8 7-8 7M12 5l8 7-8 7"/>'], ['swarm', 'zoom', 'Missiles', '<path d="M12 2c3 3 4 6 4 10v3H8v-3c0-4 1-7 4-10zM8 12l-3 5h3M16 12l3 5h-3M12 18v4"/>']].map(a => `<div data-a="${a[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${a[3]}</svg><b>${a[2]}</b><i></i></div>`).join('')}</div>
 <div class="h-br box"><span id="wn"></span><div>${ico('car')}<b id="am"></b></div></div>

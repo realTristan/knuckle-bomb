@@ -20,6 +20,7 @@ import { wornBy } from './extras/list.js';
 import { exModel } from './extras/models.js';
 import { sure } from './pop.js';
 import { makeExtras } from './extras/locker.js';
+import { icon, SHAPE } from './icons.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, A;
@@ -643,9 +644,9 @@ function monkeState() {
 }
 
 // ---------- the panel ----------
-export const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/></svg>';
-export const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const BANANA = '<svg class="ico nana" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.500 2.500c2.800 9-2 16-11.800 15.800-1.700 0-2.600 1.900-1 2.700 9 4.300 19.800-2.300 17-13.700-.4-1.700-1.400-3-1.700-5.100z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/><path d="M15.800 1.400h3.400l.4 3-3 .6zM2.600 18.300l2.800-.2-.2 3.200-2.200-.8z" fill="#6b4320" stroke="#1c1230" stroke-width="1.500" stroke-linejoin="round"/></svg>';
+export const LOCK = icon('lock');
+export const TICK = icon('tick');
+export const BANANA = icon('banana', 'ico nana');
 const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes'], ['tag', 'Name'], ['extra', 'Extras']];
 // headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
 const KINDS = ['Melee', 'Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
@@ -946,12 +947,12 @@ const UPI = {
   aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   knock: '<path d="M3 12h13M11 6l6 6-6 6M21 4v16"/>',
   splash: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
-  hit: '<path d="M12 3l2.500 6 6.500.500-5 4.300 1.600 6.400L12 16.700 6.400 20.200 8 13.800 3 9.500 9.500 9z"/>',
-  tough: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+  hit: `<path d="${SHAPE.star}"/>`,
+  tough: `<path d="${SHAPE.shield}"/>`,
   fuel: '<path d="M7 7h10v14H7zM9 7V3h6v4M7 13h10"/>',
-  mend: '<path d="M12 20C6 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-3 7-9 11z"/>',
+  mend: `<path d="${SHAPE.heart}"/>`,
   draw: '<path d="M4 20l9-9M11 5l8 8M13 3l8 8M3 9h5M3 14h3"/>',
-  over: '<path d="M13 2 5 13h6l-1 9 8-12h-6z"/>',
+  over: `<path d="${SHAPE.bolt}"/>`,
   rush: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6M12 2v3"/>',
 };
 const many = n => n.toLocaleString('en-US'), brief = n => n < 1000 ? String(n) : n / 1000 + 'k';

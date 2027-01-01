@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, V, clamp } from '../core.js';
 import { TIME } from '../toon.js';
 import { Plan, Batch, building, can, rise, pad, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { seabed, splash } from '../world/water.js';
 import { arena } from '../world/duel.js';
 
@@ -324,6 +325,7 @@ export function match() {
     { k: 'ball', x: 0, z: 2.5, y: DECK }, { k: 'ball', x: 21, z: 1.5, y: DECK }, { k: 'cone', x: -12, z: 2, y: DECK }, { k: 'cone', x: 14, z: -2, y: DECK },
     { k: 'trash', x: -18, z: 2.5, y: DECK }, { k: 'trash', x: 4, z: -2.5, y: DECK }, { k: 'bell', x: 28, z: -3, y: DECK }, { k: 'tire', x: 13, z: 9, y: DECK },
   ];
+  dress(m, ['ring', 'hazard', 'lamp', 'banana', 'panel', 'lamp'], { max: 44, gap: 6, ceil: 6 });
   return m;
 }
 

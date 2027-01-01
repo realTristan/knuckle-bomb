@@ -1,9 +1,19 @@
 // The pictures of the maps: node dev/map.shot.js folder [map ...]   <id>.webp from above, <id>.eye.webp from the ground. The better one goes to art/maps
 const run = require('./run.js'), fs = require('fs'), [out, ...want] = process.argv.slice(2);
+// maps whose picture needs its own spot: [from, to, angle] for each of the three shots, and how much to brighten it
+const SPOTS = {
+  // inside, from the upper floor over the atrium: a roof says nothing about a mall
+  mall: { views: [[[-23, 10.4, 15], [4, 3, -4], 76], [[23, 10.4, -15], [-4, 3, 4], 76], [[24, 3.6, 7], [-6, 4, -3], 76]] },
+  // under the lid of the station, looking across the great hall
+  subway: { light: 1.55, views: [[[-27, 10.4, 37], [3, 1.5, -8], 68], [[30, 10.4, 35], [-5, 2, -9], 68], [[-22, 4, 14], [4, 3, -12], 72]] },
+  ship: { light: 1.6, views: [[[-14, 25, 40], [-3, 11, 0], 54], [[35, 22, 30], [-6, 12, -2], 52], [[27, 14, 7], [-12, 12, -2], 68]] },
+  mansion: { light: 1.55, views: [[[17, 13, 29], [-2, 9, -8], 62], [[-20, 12, 28], [1, 9, -8], 62], [[5, 3, 25], [-1, 9, -6], 72]] },
+  volcano: { light: 1.3, views: [[[17, 20, 30], [-2, 6, -4], 54], [[-30, 22, 14], [2, 6, -2], 54], [[3, 7, 27], [-1, 8, -2], 72]] },
+};
 run({ w: 960, h: 600, url: '?skip=audio' }, async p => {
   await p.evaluate(() => { G.save.data.set.quality = 'high'; G.save.data.set.sky = 'day'; G.save.data.set.mode = 'match'; G.save.data.set.kind = ''; });
   for (const id of want) {
-    const l = await p.evaluate(async id => {
+    const l = await p.evaluate(async ([id, own]) => {
       if (G.mode != 'menu') G.leave();
       await G.maps.go('match', id);
       await new Promise(f => setTimeout(f, 3000));
@@ -29,10 +39,11 @@ run({ w: 960, h: 600, url: '?skip=audio' }, async p => {
         for (const o of G.scene.children) if (o.renderOrder == 12) o.visible = false;
         cam.fov = fov; cam.aspect = 1.6; cam.updateProjectionMatrix(); cam.position.copy(at); cam.lookAt(to); cam.updateMatrixWorld();
         const fog = G.scene.fog; G.scene.fog = null; G.gl.render(G.scene, cam); G.scene.fog = fog;
-        c.getContext('2d').drawImage(G.gl.domElement, 0, 0, 480, 300); done(c.toDataURL('image/webp', .8));
+        const x = c.getContext('2d'); x.filter = own?.light ? `brightness(${own.light}) saturate(1.1)` : 'none'; x.drawImage(G.gl.domElement, 0, 0, 480, 300); done(c.toDataURL('image/webp', .8));
       }; f(); });
+      if (own) { const got = []; for (const [at, to, fov] of own.views) got.push(await shoot([G.V(...at), G.V(...to)], fov)); return got; }
       return [await shoot(top[0], 52), await shoot(top[3], 52), eye.length ? await shoot(eye[0], 68) : null];
-    }, id);
+    }, [id, SPOTS[id] || null]);
     ['', '.b', '.eye'].forEach((s, i) => l[i] && fs.writeFileSync(`${out}/${id}${s}.webp`, Buffer.from(l[i].split(',')[1], 'base64')));
   }
 });

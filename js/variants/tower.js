@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { V, arr, PAL, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { icon } from '../icons.js';
 
 const R = 3.8, GOAL = 120, FIRST = 3, CALM = 9, AGAIN = 7, WARN = 3.5, FLOORS = 3, LONGEST = 60;
 const HOT = 5, BEHIND = 25, LAST = 60, FINALE = 3.4, PAD_R = 1.6;
-const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19L2 6l6 4.5L12 3l4 7.5L22 6l-1 13z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
+const CROWN = icon('crown', '');
 const RING = [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [2.9, 0], [-2.9, 0], [0, 2.9], [0, -2.9]];
 
 let X, G, T = null, el = null, shown = '', kit = null, look = 0, pay = 0, padT = 0;

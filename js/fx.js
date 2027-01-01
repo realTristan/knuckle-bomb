@@ -1409,6 +1409,7 @@ export function update(_, dt) {
 export function reset() {
   for (const b of [soft, cubes, sparks, bans, stars, flares, pieces, rings, splats]) b.clear();
   pops.length = arcs.length = later.length = 0;
+  bled.clear(); stained.clear();
   trauma = punch = hm = flashA = hurtA = speedK = kills = fx.spread = light.power0 = light.intensity = 0;
   stopAt = shookAt = 0; glowAt = killT = -9; now = 0;
   streak = golden = null;

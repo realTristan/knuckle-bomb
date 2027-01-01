@@ -322,6 +322,7 @@ function onDie(d) {
   if (d.p) m.at.fromArray(d.p); else m.at.copy(p.p);
   m.g.position.copy(m.at);
   m.g.rotation.y = p.yaw + Math.PI;
+  m.g.rotation.z = m.lean = 0;
   m.g.visible = true;
   // the skin of the gun that did it may have a way of its own. Everybody works it out from the killer's look
   const by = d.by !== d.id && Object.hasOwn(WEAPONS, d.w) && G.players.get(d.by), skin = by ? skinOf(by.look, d.w) : 0;
@@ -554,7 +555,16 @@ function drawOne(m, p, dt, raw) {
   m.seen = m.d < 9 || ahead > m.d * .4;
   m.shot -= dt;
   m.fl = Math.max(0, m.fl - raw * 9);
-  const move = ride ? 'ride' : p.move && p.move != 'ride' ? p.move : p.jet ? 'jet' : p.ground ? 'ground' : 'air';
+  let move = ride ? 'ride' : p.move && p.move != 'ride' ? p.move : p.jet ? 'jet' : p.ground ? 'ground' : 'air';
+  // js/player.js calls a run along a wall 'climb' too. Only a run is this fast: legs going, gun up, leaning off the wall
+  let lean = 0;
+  if (move == 'climb' && Math.hypot(p.v.x, p.v.z) > 6.8) {
+    move = 'ground';
+    const wall = s => G.world?.solid?.(p.p.x + Math.cos(yaw) * s, p.p.y + 1.2 * sc, p.p.z - Math.sin(yaw) * s);
+    if (m.seen) lean = wall(1) ? -.32 : wall(-1) ? .32 : 0;
+  }
+  m.lean = (m.lean || 0) + (lean - (m.lean || 0)) * Math.min(1, raw * 12);
+  m.g.rotation.z = m.lean;
   // the arm that grabs walls. Bots and remote players bring p.grab too
   if (p.grab && !m.grab && move == 'air' && m.seen && !me) {
     m.g.updateWorldMatrix(true, true);

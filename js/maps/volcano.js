@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, building, rise, pad, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
-const SKY = ['#3a1440', '#ff8a5c', '#ffb080', 2.4], HEMI = ['#ffd9c8', '#7a3040', 1.4];
+const SKY = ['#3a1440', '#ff8a5c', '#ffb080', 2.4], HEMI = ['#ffe6d8', '#a85a62', 1.75];
 const ROCK = ['#5a3b55', '#6a4660', '#4d3249'], STEEL = ['#8b97b8', '#99a5c5'], GREEN = '#7dffb0', ORANGE = '#ff7a3d';
 const grate = (i, j, k) => (i + k) & 1 ? STEEL[0] : STEEL[1];
 const walk = (i, j, k) => (i + k) % 4 == 0 ? YEL : STEEL[(i + k) & 1];
@@ -71,7 +72,8 @@ function pool(m, x, z, w, d, y) {
 
 export function match() {
   const m = newMap('volcano', 32, 32, WAIT), b = new Batch(), g = new Batch(), legs = [];
-  Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, without: ['lava'] });
+  // dusk: how much more light from all round the weather's night leaves, as half of it is under a roof
+  Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, without: ['lava'], dusk: 1.8 });
   m.hazard = (x, y, z, t) => pit(x, y, z) || t !== undefined && G.mode != 'menu' && y < level(t) - .2 ? 'magma' : '';
   // for the bots: how high they have to be, now or in a moment
   m.flood = () => { const h = Math.max(level(G.time), level(G.time + 6)); return h > 0 ? h : 0; };
@@ -193,6 +195,7 @@ export function match() {
     { k: 'barrel', x: -19.5, z: -12 }, { k: 'barrel', x: 19.5, z: 12 }, { k: 'gas', x: -6.5, z: 20 }, { k: 'gas', x: 6.5, z: -20 },
     { k: 'barrel', x: -11, y: 5, z: -13 }, { k: 'barrel', x: 11, y: 5, z: 13 },
   ];
+  dress(m, ['panel', 'hazard', 'lamp'], { max: 30, gap: 7, ceil: 5 });
   return m;
 }
 

@@ -169,7 +169,8 @@ function hit(target, dmg, o = {}) {
   if (!t || !t.alive || !playing() || !duel.live() || G.mode == 'den') return;   // nobody gets hurt in a hideout
   if (inHorror()) return G.horror.hit(t, dmg, o);
   if (t.zombie) return G.zombies.hit(t, dmg, o);
-  if (t.extra) return t.hit(dmg, o);
+  // Rage counts against the boss and the ball too
+  if (t.extra) return t.hit(G.powers?.defend(t, P(o.by?.id ?? o.by), dmg)[0] ?? dmg, o);
   const by = o.by && typeof o.by == 'object' ? o.by.id : o.by ?? null;
   if (inZombie()) {
     if (o.w == 'fall') { if (G.mine(t)) G.zombies.putBack(t); return; }
@@ -422,7 +423,8 @@ function smashed(id, n) {
 }
 // which power ups may lie around: what one of the people here has opened. Everything to try in practice
 function powers() {
-  if (G.net?.opts.pows === false) return [];
+  // in Kart chaos everybody sits in a kart all the way, so nobody could ever take one
+  if (G.net?.opts.pows === false || G.variants.id == 'kart') return [];
   const out = new Set(road.owned('power', G.mode == 'practice'));
   for (const p of G.players.values()) if (!p.bot) for (const k of p.brings || []) out.add(k);
   return road.owned('power', true).filter(k => out.has(k));
@@ -757,7 +759,7 @@ function finish(list, won, mine, v = null) {
   const place = list.findIndex(r => r.id == G.me) + 1;
   const s = G.save.data, got = R.take.got, parts = [], from = s.bananas - got;
   if (mine) {
-    s.splats += R.mySplats;
+    s.splats += R.mySplats - R.banked;
     s.matches++;
     if (won) s.wins++;
     if (inMatch()) s.best = Math.max(s.best, num(list[place - 1].score));
@@ -776,7 +778,7 @@ function finish(list, won, mine, v = null) {
     kind: v, ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, take: { from, got, parts, total: s.bananas - from },
     next: RESULTS,
   };
-  R.mySplats = 0;
+  R.mySplats = R.banked = 0;
   G.slowmo(.2, 1.1);
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
 }
@@ -866,7 +868,7 @@ export function init(g) {
     hit, status, addScore, smashed, splat, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
     marked: id => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED, duelAgain: duel.press,
     feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
-    resT: 0, shown: false, mySplats: 0, take: { got: 0, t: 0 },
+    resT: 0, shown: false, mySplats: 0, banked: 0, take: { got: 0, t: 0 },
   };
   buildMeshes();
   // the end of a tournament, see js/cup.js
@@ -911,8 +913,8 @@ export function init(g) {
 // left in the middle of a match, or closed the tab: keep what was earned
 function bank() {
   if (!R?.mySplats && !R?.take.got) return;
-  G.save.data.splats += R.mySplats;
-  R.mySplats = 0;
+  G.save.data.splats += R.mySplats - R.banked;
+  R.banked = R.mySplats;
   G.save.write();
 }
 addEventListener('pagehide', bank);
@@ -922,6 +924,7 @@ export function reset(g, mode) {
   R.live = false;
   G.chaos?.stop?.(); // or lava from the last round still picks the first spawn
   bank();
+  R.mySplats = R.banked = 0;
   freshMatch();
   fights.hideMarks();
   duel.reset(mode);

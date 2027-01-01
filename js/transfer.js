@@ -1,6 +1,7 @@
 // Move to another computer: the whole save as one code (or a file), and back. Nothing is sent anywhere.
 // KB1.<the save, deflated, base64url>.<checksum>
 import { copyText } from './matchcode.js';
+import { icon } from './icons.js';
 
 const HEAD = 'KB1', LONGEST = 4e5, BIGGEST = 2e6;
 const sum = bytes => { let h = 2166136261; for (const b of bytes) h = Math.imul(h ^ b, 16777619) >>> 0; return h.toString(36); };
@@ -39,7 +40,7 @@ const el = (t, c, txt) => {
   return e;
 };
 const button = (c, txt, snd, f) => { const b = el('button', 'btn ' + c, txt); b.type = 'button'; b.dataset.snd = snd; b.onclick = f; return b; };
-const CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+const CROSS = icon('cross');
 const MOVE = '<svg viewBox="0 0 32 32" aria-hidden="true" stroke="#1c1230" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="5" width="19" height="14" rx="3" fill="#4be1ff"/><path d="M8 24h7M11.500 19v5" fill="none"/><path d="M14 13h9V9l7 8-7 8v-4h-9z" fill="#ffcb1f"/></svg>';
 
 // the other save as the game would keep it. Goes through the same cleaning as the one in this browser

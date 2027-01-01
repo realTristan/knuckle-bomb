@@ -63,16 +63,23 @@ NEW.vampire={flat:1,neat:1,glove:'#f4f1ff',shoe:'#1f1a2e',sole:'#c1143c',cuff:'#
   p_(U(.03,both((s)=>[strip([s*.22,1.5,.4],[s*.2,.96,.47],.07,.022)])),r,{sk:1,tag:'vest'});
   p_(U(.04,[0,1,2].map(i=>El([0,1.36-i*.1,.44-.004*i],[.17-.035*i,.07,.07]))),'#fff6e6',{tag:'cape'});p_(Sp([0,1.4,.52],.07),'#ff2f55',{cl:1,tag:'cape',cs:.6});
   p_(strip([-.22,1.38,.41],[0,1.06,.49],.016,.012),'#ffc83d',{m:1,tag:'vest',cs:.4,nl:1});p_(strip([.22,1.38,.41],[0,1.06,.49],.016,.012),'#ffc83d',{m:1,tag:'vest',cs:.4,nl:1});p_(Su(.01,Cy([0,1.04,.47],[0,1.04,.53],.085,.02),Sp([0,1.04,.57],.05)),'#ffc83d',{...GOLD,tag:'vest',cs:.6});
-  // the cape, red inside, cut for the tail
-  const shell=(R0,R1,t)=>Su(.02,In(.02,Cy([0,.28,-.2],[0,1.55,-.08],R0,.05,R1),Pl([0,0,1],-.22)),Cy([0,.1,-.2],[0,1.7,-.08],R0-t,.02,R1-t),Bx([0,.4,-1],[.14,.55,.6],.08),[-.74,-.4,.4,.74].map(x=>Cy([x,.24,-1.5],[x,.24,0],.17,.02)));
-  const T_={sk:1,tag:'@cp1>cp2'};p_(shell(.98,.46,.055),k,T_);p_(shell(.93,.42,.045),r,{...T_,nl:1});
-  // a collar that stands up behind the ears
-  const col=(s,d,w)=>Poly([[s*.1,1.5],[s*(1.08-w),2.86-w*2],[s*(.86-w),2.1],[s*(.8-w),1.55]],d,.03);
-  p_(U(.03,[-1,1].map(s=>Xf(col(s,.04,0),[0,0,-.52],[-.06,0,0]))),k,{sk:1,tag:'cape'});p_(U(.02,[-1,1].map(s=>Xf(Poly([[s*.2,1.6],[s*.99,2.68],[s*.82,2.08],[s*.72,1.62]],.022,.015),[0,0,-.47],[-.06,0,0]))),r,{tag:'cape'});
+  // the cape: black with a red lining, wide enough to show past both arms, cut into bat wing points
+  const shell=(R0,R1,t)=>Su(.02,In(.02,Cy([0,.22,-.2],[0,1.55,-.08],R0,.05,R1),Pl([0,0,1],-.2)),Cy([0,.04,-.2],[0,1.7,-.08],R0-t,.02,R1-t),Bx([0,.35,-1.1],[.13,.55,.7],.08),
+   [-1.05,-.62,-.24,.24,.62,1.05].map(x=>Cy([x,.22,-1.9],[x,.22,.3],.2,.02)));
+  const T_={sk:1,tag:'@cp1>cp2'};p_(shell(1.25,.47,.078),k,T_);p_(shell(1.16,.4,.045),r,{...T_,nl:1});
+  // a collar taller than manners allow, red side to the front
+  const fan=(s,pts,d,z)=>Xf(Poly(pts.map(([x,y])=>[s*x,y]),d,.03),[0,0,z],[-.06,0,0]);
+  p_(U(.03,[-1,1].map(s=>fan(s,[[.06,1.46],[.7,2.02],[1.42,2.74],[1.24,2.2],[1.28,2.04],[1.04,1.74],[1.0,1.46]],.045,-.47))),k,{sk:1,tag:'cape'});
+  p_(U(.02,[-1,1].map(s=>fan(s,[[.14,1.54],[.72,2.07],[1.28,2.6],[1.14,2.14],[1.16,2.02],[.94,1.76],[.9,1.54]],.025,-.41))),r,{tag:'cape',cl:.4});
   p_(U(.04,To([0,1.52,-.05],[0,1,.14],.37,.08),[-1,1].map(s=>Sp([s*.3,1.52,.22],.09))),k,{sk:1,tag:'cape'});
-  // slick hair with a point, and two teeth
-  const H_=Su(.03,In(.03,Of(cran,.085),Pl([0,-1,.5],-.36)),D2((x,y)=>Math.min(Math.hypot((x-.27)/.34,(y-.3)/.3),Math.hypot((x+.27)/.34,(y-.3)/.3))*.3-.3));
-  p_(hd(U(.06,H_,Tu(.05,[[0,.72,.18],[0,.86,-.2],[0,.62,-.62]],[.16,.2,.08]))),'#191428',{sk:1,cl:1,tag:'hood'});
+  // hair combed back hard: a point on the forehead, comb marks, three locks that flick up behind, grey at the temples, sideburns
+  const peak=D2((x,y)=>Math.min(Math.hypot((Math.abs(x)-.31)/.36,(y-.27)/.4)*.34-.34,y+.05+0*x));
+  const H_=Su(.03,In(.03,Of(cran,.075),Pl([0,-1,.5],-.36)),peak);
+  const locks=[-1,0,1].map(i=>Tu(.05,[[i*.2,.72,.42],[i*.34,.9-Math.abs(i)*.08,.02],[i*.46,.82-Math.abs(i)*.14,-.42],[i*.62,.74-Math.abs(i)*.2,-.86]],[.07,.13,.09,.008]));
+  const comb=(x,y,z)=>{const a=Math.atan2(x,Math.max(.1,y+.25))*15+Math.sin(z*5)*.6;return Math.sin(a)};
+  const inkHair={sk:1,r:.35,cl:.35,cs:.8,tag:'hood',cf:inHead((x,y,z)=>Math.abs(x)>.6&&y<.52&&y>.08&&z>-.3?'#d9d6ea':comb(x,y,z)>.55?'#4a3a72':'#1b1430')};
+  p_(hd(Di(U(.07,H_,locks),(x,y,z)=>-.014*Math.max(0,comb(x,y,z)),.02)),'#1b1430',inkHair);
+  p_(hd(U(.02,[-1,1].map(s=>Tu(.02,[[s*.64,.4,.38],[s*.66,.08,.46],[s*.56,-.18,.56]],[.09,.06,.006])))),'#1b1430',{sk:1,r:.4,tag:'hood'});
   p_(hd(U(0,[-1,1].map(s=>Cp([s*.1,-.31,.75],[s*.105,-.48,.75],.042,.004)))),'#ffffff',{tag:'face',cs:.45});
   p_(tailOf(.105,5),k,{sk:1,tag:'fur'});p_(Xf(Poly([[0,0],[.2,.16],[.16,.04],[.28,-.02],[.08,-.06],[0,-.2],[-.08,-.06],[-.28,-.02],[-.16,.04],[-.2,.16]],.03,.02),TL[5],[0,.6,0]),r,{tag:'fur',cs:.6});
   lids(X)}};
@@ -317,6 +324,11 @@ NEW.statue={flat:1,glove:'#b9bdca',shoe:'#a4a9b8',sole:'#8a8fa0',cuff:'#c9ccd8',
   p_(belt(X,.115,.9,.045),'#8a8fa0',{tag:'cape'});p_(Sp([.36,1.44,.24],.11),'#e8eaf2',{tag:'cape',cs:.6});
   p_(ribbon([[.16,1.24,.47],[.08,1.16,.49],[.14,1.08,.48],[.04,.98,.48]],.011,.016),dk,{tag:'vest',keep:1,nl:1,cs:.4});p_(hd(ribbon([[-.34,.62,.52],[-.24,.52,.59],[-.3,.42,.66],[-.2,.34,.66]],.012,.018)),dk,{tag:'face',keep:1,nl:1,cs:.4});
   p_(Di(Sp([.5,1.5,-.16],.13),(x,y,z)=>.02*noise(x,y,z,33),.04),'#5f9a54',{tag:'pad',keep:1,cs:.7});p_(Di(In(.02,Of(X.torso,.1),Bx([-.3,.94,.3],[.12,.08,.3],.04)),(x,y,z)=>.018*noise(x,y,z,33),.04),'#5f9a54',{tag:'vest',keep:1,cs:.6});
+  // a carved face: rims round both eyes, heavy upper lids, a nose and a lower lip with a real edge to catch the light
+  p_(hd(U(.012,[-1,1].map(s=>Tu(.012,Array.from({length:13},(_,i)=>{const a=i/12*Math.PI*2;return[s*.225+.215*Math.cos(a),.18+.265*Math.sin(a),.6-.035*Math.abs(Math.cos(a))]}),.036)))),'#aeb2c2',{tag:'face',cs:.5});
+  p_(hd(U(0,[-1,1].map(s=>In(.012,Of(El([s*.225,.18,.5],[.205,.255,.17]),.05),D2((x,y)=>.3-y+.35*s*(x-s*.225)))))),'#b9bdca',{tag:'face',cs:.5});
+  p_(hd(U(.05,El([0,-.08,.68],[.075,.1,.085]),[-1,1].map(s=>Sp([s*.07,-.13,.69],.055)))),'#c9ccd8',{tag:'face',cs:.5});
+  p_(hd(Tu(.02,[[-.24,-.47,.62],[-.1,-.54,.69],[.1,-.54,.69],[.24,-.47,.62]],[.018,.042,.042,.018])),'#c9ccd8',{tag:'face',cs:.5});
   // a wreath of stone leaves
   K(To([0,.5,-.05],[0,1,.14],.68,.04),'#a4a9b8');K(U(0,ring(18,(a,i)=>{const x=Math.sin(a),z=Math.cos(a),y=.52-z*.08;return Math.abs(a-Math.PI*2)<.2||a<.2?[]:[leaf([x*.7,y,z*.68-.05],[Math.sin(a+(a<Math.PI?-.34:.34))*.8,y+(i&1?.24:.02),Math.cos(a+(a<Math.PI?-.34:.34))*.78-.05],.085)]}).flat()),'#d7dae3',{cs:.6});
   // and somebody who likes to sit on him
@@ -330,7 +342,9 @@ NEW.statue={flat:1,glove:'#b9bdca',shoe:'#a4a9b8',sole:'#8a8fa0',cuff:'#c9ccd8',
 const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue'];
 ORDER_.forEach((n,i)=>{CLOTHES['av_'+n]=NEW[n];WEAR[35+i]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
-const stone=p=>{if(p.o.keep)return p;const c=new T.Color(p.c),l=Math.sqrt(Math.max(0,.3*c.r+.6*c.g+.1*c.b)),base=new T.Color('#454a5e').lerp(new T.Color('#dde0e9'),Math.min(1,l)).getStyle(),hi=hex(base,.16),lo=hex(base,-.16);
+const stone=p=>{if(p.o.keep)return p;
+ // carved eyes are pale: what was painted black on an eyeball is only scored into the stone
+ const c=new T.Color(p.o.tag=='face'&&p.c=='#1c1230'&&p.f.b[1]>2?'#6f6a7c':p.c),l=Math.sqrt(Math.max(0,.3*c.r+.6*c.g+.1*c.b)),base=new T.Color('#3a3f54').lerp(new T.Color('#e4e6ee'),Math.max(0,Math.min(1,(l-.5)*1.45+.5))).getStyle(),hi=hex(base,.16),lo=hex(base,-.16);
  return{f:p.f,c:base,o:{...p.o,e:0,m:0,cl:0,cf:(x,y,z)=>{const n=noise(x,y,z,27);return n>.3?hi:n<-.3?lo:base}}}};
 return()=>{const J=JOBS(),out={};
  for(const k in J){const f=+(/^(?:[mt]\d+|arm[LR]r)_(\d+)$/.exec(k)?.[1]??-1);if(f<35||f>46)continue;const j=out[k]=J[k],orig=j.parts;

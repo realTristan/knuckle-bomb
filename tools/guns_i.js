@@ -3,32 +3,24 @@ const PACK=(()=>{
  const{cos,sin,PI}=Math;
  const RED='#e3271c',BLUE='#2f6df6',FUR='#8a5230',SKIN='#f2c48a',DUCK='#ffd21f',BEAK='#ff8a1e',GLOSS={r:.15,cl:1,sk:1};
  const move=(parts,to,s=1)=>parts.map(p=>({...p,f:Xf(p.f,to,[0,0,0],s)}));
- // ---- a tiny monke, sitting at the origin and looking along +z
- const monke=()=>[
-  P(Su(.04,El([0,-.08,0],[.25,.3,.23]),Sp([0,.34,.03],.27),[-1,1].map(s=>Sp([s*.27,.38,0],.11)),[-1,1].map(s=>Cp([s*.18,.06,.04],[s*.34,-.08,.3],.085,.065)),[-1,1].map(s=>Cp([s*.13,-.3,.02],[s*.24,-.42,.24],.1,.075))),FUR,{r:.7,sk:1}),
-  P(U(.05,El([0,.24,.24],[.19,.14,.12]),[-1,1].map(s=>El([s*.09,.39,.23],[.11,.12,.08]))),SKIN,{r:.6}),
-  P(U(0,[-1,1].flatMap(s=>[El([s*.33,.38,.07],[.055,.06,.04]),Sp([s*.35,-.1,.33],.085),El([s*.25,-.44,.3],[.09,.06,.13])])),SKIN,{r:.6}),
-  P(U(0,[-1,1].map(s=>El([s*.09,.41,.3],[.068,.085,.04]))),'#fff',{cl:1}),
-  P(U(0,[-1,1].map(s=>Sp([s*.08,.4,.345],.035))),INK,{r:.2}),
-  P(U(.02,[-1,1].map(s=>Cp([s*.16,.53,.28],[s*.03,.49,.33],.028))),INK,RUB),
-  P(Tu(.01,[[-.12,.23,.34],[0,.17,.37],[.12,.25,.33]],.028),'#5a0e2c',{r:.5}),
-  P(U(0,[-1,1].map(s=>Sp([s*.03,.29,.355],.018))),INK,{r:.5}),
-  P(U(.03,To([0,.53,0],[0,1,0],.2,.05),Cp([.18,.53,-.12],[.34,.44,-.26],.05,.025),Cp([.18,.53,-.12],[.3,.6,-.3],.05,.02)),RED,PAINT)];
+ // ---- a real monke, small: the same sculpt as the players, feet near y -.5, looking along +z
+ // lk:0 because locked pupils would eat the whole triangle budget of something this small
+ const small=(parts,to,s)=>parts.map(p=>({...p,f:Xf(p.f,to,[0,0,0],s),o:p.o.cf?{...p.o,cf:(x,y,z)=>p.o.cf((x-to[0])/s,(y-to[1])/s,(z-to[2])/s)}:{...p.o,lk:0}}));
+ const stub=[.1,.14,.18,.21,.23,.25].map(z=>[0,.9,-z]);
+ const monke=(pose={})=>small(monkeParts({c:RED,hat:'goggles',mouth:.9,tail:stub,...pose}),[0,-.5,0],.3);
  const tail=()=>[
-  P(Tu(.02,[[0,-.25,-.18],[.05,-.28,-.48],[.14,-.05,-.62],[.16,.22,-.56],[.1,.3,-.4]],.055),FUR,{r:.7}),
+  P(Tu(.02,[[0,-.23,-.06],[.03,-.28,-.4],[.14,-.05,-.62],[.16,.22,-.56],[.1,.3,-.4]],.055),FUR,{r:.7}),
   P(U(.02,Cp([.1,.3,-.4],[.1,.36,-.24],.045),[-1,0,1].map(i=>Tu(.02,[[.1,.36,-.24],[.1+i*.11,.47,-.17],[.1+i*.17,.4,-.04]],.032))),CHROME,STEEL)];
  // held: on a coil of rope, ready to be thrown
- const pal_m=()=>move(monke(),[0,.24,.5]);
+ const pal_m=()=>move(monke({hands:[[-1.25,2.05,.5],[1,1.85,1]],hs:['open','fist']}),[0,.24,.5]);
  const monkey=()=>[
   P(U(.02,[0,1,2].map(i=>To([0,-.18+i*.07,.5],[0,1,0],.26-i*.02,.045))),'#c99a5a',{r:.9}),
   P(Tu(.02,[[.24,-.1,.5],[.36,.05,.66],[.3,.22,.78]],.035),'#c99a5a',{r:.9}),
   P(U(.02,Cp([.3,.22,.78],[.3,.34,.8],.05),[-1,0,1].map(i=>Tu(.02,[[.3,.34,.8],[.3+i*.11,.46,.83],[.3+i*.18,.38,.86]],.032))),CHROME,STEEL),
   GRIP(.5,-.08)];
- const runner=()=>[...move([...monke(),...tail()],[0,.5,0])];
- const loot=()=>[
-  P(Bx([0,0,0],[.22,.18,.22],.05),'#d99a55',{r:.6}),
-  P(U(0,[-1,1].map(s=>Bx([s*.16,0,0],[.035,.2,.235],.02))),'#8a5a2a',{r:.7}),
-  P(Tu(.04,[[-.24,.22,0],[-.1,.33,0],[.1,.34,0],[.24,.27,0]],[.03,.08,.08,.03]),'#ffd21f',GLOSS)];
+ const runner=()=>move([...monke({hands:[[-.9,1.35,1.05],[.9,1.7,1]],hs:['open','open'],feet:[[-.5,.2,-.35],[.48,.42,-.55]],mouth:1.15}),...tail()],[0,.5,0]);
+ // what it took: a crate, with a banana for the road
+ const loot=()=>[...small(PROPS.crate[0](),[0,-.21,0],.28),...bananaParts().map(q=>({...q,f:Xf(q.f,[0,.27,0],[0,.4,0],.3)}))];
  // ---- swap cannon: a fork with two balls going round each other
  const swapper=()=>[
   P(Su(.03,U(.1,Bx([0,.12,-.25],[.25,.26,.48],.13),Cy([0,.14,.1],[0,.14,.6],.2,.05),El([0,.14,-.75],[.2,.22,.17])),[-1,1].map(s=>Bx([s*.27,.12,-.25],[.03,.07,.28],.02))),MINT,PAINT),
@@ -41,11 +33,12 @@ const PACK=(()=>{
   P(U(.02,Tu(.02,[[.16,.42,.1],[.06,.6,-.06],[-.08,.62,-.3],[-.15,.52,-.46]],.03),Cy([-.15,.52,-.45],[-.2,.41,-.56],.085,.01,.005)),'#39d5ff',PAINT),
   bolts([[.24,.28,-.5],[-.24,.28,-.5],[.24,-.05,-.5],[-.24,-.05,-.5]],.035),
   GRIP(-.42,-.12)];
- const orbs=(z,r,gap)=>[
-  P(Sp([gap,.14,z],r),BEAK,{r:.1,cl:1,e:1}),P(Sp([-gap,.14,z],r),'#39d5ff',{r:.1,cl:1,e:1}),
-  P(U(0,[To([gap,.14,z],[1,0,1],r*1.25,.022),To([-gap,.14,z],[1,0,-1],r*1.25,.022)]),CREAM,PAINT)];
- const rotor=()=>orbs(1.14,.14,.2);
- const bolt=()=>[...move(orbs(0,.17,.24),[0,-.14,0]),P(Tu(.02,[[-.24,0,0],[-.08,.12,.06],[.08,-.12,-.06],[.24,0,0]],.03),'#fff',{e:1})];
+ // the two who are about to change places
+ const head=(c,at,s)=>monkeParts({c,hat:'helmet',mouth:.9,tail:stub}).filter(p=>p.f.b[4]>1.6&&!['glove','shoe','vest'].includes(p.o.tag))
+  .map(p=>({...p,o:{...p.o,lk:0},f:Xf(Xf(In(.03,p.f,Pl([0,-1,0],-1.4)),[0,-2.16,-.1]),at,[0,-1.9,0],s)}));
+ const orbs=(z,y,s,gap)=>[...head(RED,[gap,y,z],s),...head(BLUE,[-gap,y,z],s)];
+ const rotor=()=>orbs(1.14,.14,.17,.2);
+ const bolt=()=>[...orbs(0,0,.2,.24),P(Tu(.02,[[-.24,-.14,0],[-.08,.02,.06],[.08,-.22,-.06],[.24,-.1,0]],.032),'#fff6a0',{e:1})];
  // ---- magnet mine: a fat puck with a horseshoe magnet on its back. Flat side down at y = 0
  const puck=()=>[
   P(Su(.04,Cy([0,.04,0],[0,.24,0],.56,.09),Cy([0,.18,0],[0,.34,0],.36,.08)),'#4a2f7a',{r:.3,cl:.8,sk:1}),
@@ -112,8 +105,8 @@ const PACK=(()=>{
   P(U(0,[0,1,2,3,4].map(i=>Cp([0,.505,0],[sin(i*PI*.4)*.42,.505,cos(i*PI*.4)*.42],.1,.02))),YEL,PAINT)];
  return{meshes:{monkey,monkey_pal:pal_m,monkey_tail:()=>move(tail(),[0,.24,.5]),'monkey.run':runner,'monkey.loot':loot,swapper,swapper_rotor:rotor,'swapper.bolt':bolt,
    magnetmine,magnetmine_puck:magPuck,magnetmine_lamp:magLamp,'magnetmine.mine':mine,duck,duck_stick:sticks,duck_pal:pal,'duck.bird':bird,trampo,trampo_pad:folded,'trampo.pad':pad,'trampo.mat':mat},
-  tris:{monkey:1400,monkey_pal:2600,monkey_tail:600,'monkey.run':2400,'monkey.loot':420,swapper:3400,swapper_rotor:700,'swapper.bolt':600,magnetmine:1200,magnetmine_puck:2800,magnetmine_lamp:200,'magnetmine.mine':2200,
+  tris:{monkey:1400,monkey_pal:4200,monkey_tail:600,'monkey.run':4200,'monkey.loot':1600,swapper:3400,swapper_rotor:3000,'swapper.bolt':2600,magnetmine:1200,magnetmine_puck:2800,magnetmine_lamp:200,'magnetmine.mine':2200,
    duck:2800,duck_stick:400,duck_pal:900,'duck.bird':2200,trampo:3400,trampo_pad:900,'trampo.pad':2200,'trampo.mat':600},
-  cell:{'trampo.pad':.03},
+  cell:{'trampo.pad':.03,monkey_pal:.009,'monkey.run':.01,'monkey.loot':.009,swapper_rotor:.008,'swapper.bolt':.009},
   grips:{monkey:{r:[0,-.3,.44],l:[-.46,.1,.6]},swapper:{r:[0,-.32,-.5],l:[-.3,-.05,.3]},magnetmine:{r:[0,-.5,.25],l:[-.6,-.1,.5]},duck:{r:[.52,-.14,.08],l:[-.52,-.14,.08]},trampo:{r:[0,-.4,-.46],l:[0,-.4,.38]}}};
 })();

@@ -3,15 +3,19 @@
 const run = require('./run.js'), fs = require('fs'), [out, ...want] = process.argv.slice(2);
 const SET = {
   climb: { map: 'city', open: 1, cam: [0, 2.1, 6.6], look: 2, crew: [[-3.3, .2, .6, 'pistol', 2], [-1.1, .5, .2, 'minigun', 0], [1.2, .5, -.2, 'rpg', 4], [3.4, .2, -.6, 'sniper', 3]] },
-  team: { map: 'city', open: 1, cam: [0, 2.1, 7.4], look: 2, crew: [[-2.6, 0, 1.3, 'minigun', 0], [-4, -2.4, 1.2, 'rpg', 2], [2.6, 0, -1.3, 'shotgun', 1], [4, -2.4, -1.2, 'minigun', 4]] },
+  // two sides at each other with everything going off between them, one of them in the air
+  team: { map: 'city', open: 1, still: 1, cam: [0, 2.3, 9], look: 1.9, crew: [[-2.6, .6, 1.25, 'minigun', 0], [-4.4, -1.6, 1.1, 'rpg', 2], [2.6, .4, -1.25, 'shotgun', 1], [4.4, -1.6, -1.1, 'rpg', 4], [.4, -2.6, .3, 'minigun', 3, 2.3]], boom: [[0, 1.4, -3.4, 3], [-6, 1, -5, 2.4], [5.8, 2, -6, 2.4]] },
   heist: { map: 'island', near: 1, cam: [4.5, 2.6, 8.5], look: 2.2, crew: [[-3.4, 2.6, .9, 'minigun', 2], [3.2, 2, -.4, 'shotgun', 4]] },
   ball: { map: 'island', goal: 12, cam: [1.5, 2.2, 8.5], look: 2.4, crew: [[-3.6, 1.6, 1.2, 'rpg', 0], [4.2, 1, -1.2, 'shotgun', 1]] },
   potato: { map: 'park', open: 1, cam: [0, 2.8, 9], look: 3, hot: 1, wait: 6500, crew: [[0, 1, 0, 'minigun', 0], [-3.4, -1.2, -2.4, 'shotgun', 2], [3.5, -1.4, 2.5, 'minigun', 3]] },
-  props: { map: 'kitchen', open: 1, wait: 9000, cam: [0, 2, 7.6], look: 1.7, crew: [[-3, .4, 1, 'shotgun', 3], [-.6, -.8, .3, 'minigun', 1], [1.8, .4, -.5, 'minigun', 1], [4, -1, -.8, 'minigun', 1], [-4.8, -2, .5, 'minigun', 2]] },
-  tower: { map: 'temple', top: 1, cam: [3, 3.6, 7.5], look: 1.6, crew: [[0, .5, .3, 'minigun', 4], [-4.2, -2.5, 1.2, 'rpg', 2, 1.2], [2.6, -3.5, -1, 'shotgun', 0, .6]] },
+  // one hides in a bin with the head sticking out, the hunters blow up the wrong one
+  props: { map: 'kitchen', open: 1, still: 1, wait: 9000, cam: [0, 2.6, 8.4], look: 1.3, bins: [[0, 1.2, 1], [3.9, -2.2, 0], [-3.2, -3, 0]], crew: [[0, 1.2, .35, 'pistol', 1], [-3.7, .6, 1.15, 'shotgun', 3], [3.4, 1, 2.3, 'minigun', 4]], boom: [[4.1, 1.2, -2.4, 2.4]] },
+  tower: { map: 'temple', top: 1, still: 1, cam: [2.4, 3.2, 8.6], look: 1.8, crew: [[0, .5, .25, 'minigun', 4], [-3.6, -1.4, 1.1, 'rpg', 2, 1.4], [3.2, -1.6, -1, 'shotgun', 0, .8]], boom: [[-5.5, 1, -4, 2.8], [5.5, 2.4, -5, 3]] },
   boss: { map: 'city', near: 1, cam: [6, 1.8, 17], look: 5.5, crew: [[1.8, 9, 3.5, 'rpg', 4], [6.6, 8.4, 3.7, 'minigun', 3]] },
-  kart: { map: 'snow', kart: 1, cam: [4.5, 3.4, 12], look: 1.4 },
-  lava: { map: 'city', layer: 5, wait: 7000, cam: [-3, 3, 8], look: 1.6, crew: [[0, 0, .3, 'minigun', 0, .3]] },
+  // three cars side by side, nose to the camera: x, z, turn
+  kart: { map: 'snow', open: 1, kart: [[-3.9, .6, .45], [3.9, -.2, -.45], [.3, -4.6, .1]], cam: [0, 3.6, 13.5], look: 1.1, boom: [[-5.5, 1.2, -8, 3], [5, 2, -10, 3.2]] },
+  // high up the tower with the lava just under the feet: two stand, one leaps, one is further up
+  lava: { map: 'city', lava: 1, still: 1, wait: 5000, cam: [2.2, 3, 11], look: 1.1, crew: [[0, 0, .5, 'minigun', 0], [0, 0, -.6, 'rpg', 2], [0, 0, .2, 'shotgun', 1], [0, 0, -.2, 'pistol', 4]], boom: [[-4, -.8, 1, 2.6], [4.5, -.8, -2, 2.2]] },
 };
 run({ w: 960, h: 540, url: '?skip=audio' }, async p => {
   await p.evaluate(() => { G.save.data.set.quality = 'high'; G.save.data.set.sky = 'day'; });
@@ -22,6 +26,11 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async p => {
       await G.maps.go('match', S.map);
       const nap = ms => new Promise(f => setTimeout(f, ms)), { default: X } = { default: null };
       await nap(S.wait || 2500);
+      // the lava: a round that has run for a while, so that it stands about ten metres high
+      let snap = null;
+      if (S.lava) { snap = G.variant.snapshot(); G.variant.restore({ ...snap, r: Math.max(1, snap.r), ph: 'climb', t0: G.time - 23, x: 0, out: [], gone: [] }); await nap(700); }
+      // prop hide: everybody hunts, so that no monke is turned into a thing and vanishes
+      if (S.bins) { G.variant.restore({ ...G.variant.snapshot(), ph: 'hunt', until: G.time + 60, hide: [], out: [], forms: [] }); await nap(400); }
       let turn = 0; const W = G.world, me = G.self(), at = G.V(...(S.at || [0, 0, 0]));
       if (S.at) at.y = G.world.ground(at.x, at.z, 3);
       // flat and empty, with a free view to it
@@ -46,13 +55,40 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async p => {
         const last = all.at(-(S.layer || 1)); if (last) at.copy(last); if (S.drop) at.y = 0;
       }
       if (S.near || S.layer) turn = Math.atan2(-at.x, -at.z);
+      // the discs of the lava tower are the round posts that float
+      let discs = [];
+      if (S.lava) {
+        discs = W.map.posts.filter(q => Math.abs(q.h - q.y - .55) < .01 && q.r < 3 && q.h > 11.5).sort((a, b) => a.h - b.h);
+        const D = discs[0]; at.set(D.x, D.h, D.z); turn = Math.atan2(D.x - snap.at[0], D.z - snap.at[1]);
+      }
       const put = (x, y, z) => G.V(x * Math.cos(turn) + z * Math.sin(turn), y, -x * Math.sin(turn) + z * Math.cos(turn)).add(at);
       const l = [...G.players.values()].filter(q => q != me), cam = G.cam.clone(), C = put(...S.cam); cam.fov = 42; cam.updateProjectionMatrix();
       const hot = S.hot && G.variant.snapshot();
       if (hot) G.variant.restore({ ...hot, phase: 'live', at: G.time + 9, len: 12, holder: l[0].id });
       G.rules.hit = () => {};
-      const pose = () => { if (!S.crew) return; me.p.copy(put(0, 1, 30)); me.v.set(0, 0, 0); me.hp = 100; if (window.ball && S.goal) { ball.position.copy(at); ball.position.y += 2.2; } l.forEach((q, i) => { const c = S.crew[i]; if (!c) { q.p.y = -40; return; } q.look.fit = c[4]; q.alive = true; q.p.copy(put(c[0], c[5] || 0, c[1])); q.v.set(0, 0, 0); q.ground = true; q.move = 'ground'; q.yaw = turn + c[2] + Math.PI; q.pitch = 0; if (id != 'props' && q.w != c[3]) { q.load = [c[3]]; q.w = c[3]; } }); };
-      return new Promise(done => { let n = 0; const f = () => { pose(); G.ui.cam = 0; if (n++ > 60) { if (S.kart) { const k = l.map(q => G.vehicles.of(q.id)).filter(Boolean), near = v => k.filter(o => o.p.distanceTo(v.p) < 9).length, v = k.sort((a, b) => near(b) - near(a))[0]; at.copy(v.p); turn = Math.atan2(v.v.x, v.v.z); C.copy(put(...S.cam)); } cam.position.copy(C); cam.lookAt(at.x, at.y + S.look, at.z); cam.updateMatrixWorld(); for (const o of G.scene.children) if (o.renderOrder == 12) o.visible = false; G.gl.render(G.scene, cam); return done(G.gl.domElement.toDataURL('image/png')); } requestAnimationFrame(f); }; f(); });
+      if (S.bins) {
+        const L = await import(new URL('js/world/props.look.js', document.baseURI).href), bins = new L.Many(G.scene, 'trash', '', S.bins.length, L.material());
+        S.bins.forEach(([x, z], i) => { const p = put(x, 0, z); p.y = W.ground(p.x, p.z, at.y + 2); bins.set(i, new (G.scene.matrix.constructor)().compose(p, G.scene.quaternion.clone(), G.V(1.6, 1.15, 1.6))); });
+      }
+      const karts = S.kart ? l.map(q => G.vehicles.of(q.id)).filter(Boolean) : [];
+      const park = () => karts.forEach((v, i) => { const f = S.kart[i], p = f ? put(f[0], 0, f[1]) : put(i * 5 - 20, 0, -45); p.y = W.ground(p.x, p.z, at.y + 3); v.p.copy(p); v.v.set(0, 0, 0); if (f) v.yaw = turn + f[2] + Math.PI; });
+      // on a disc each, the second one between the first two and in the air
+      const ride = () => l.forEach((q, i) => {
+        const c = S.crew[i]; if (!c) { q.p.y = -40; return; }
+        const a = discs[0], b = discs[1] || a, d = [a, b, b, discs[2] || b][i];
+        if (i == 2) q.p.set((a.x + b.x) / 2, Math.max(a.h, b.h) + 2, (a.z + b.z) / 2); else q.p.set(d.x, d.h, d.z);
+        q.look.fit = c[4]; q.alive = true; q.bot = false; q.v.set(0, 0, 0); q.ground = i != 2; q.move = i != 2 ? 'ground' : 'air'; q.yaw = turn + c[2] + Math.PI; q.pitch = 0; if (q.w != c[3]) { q.load = [c[3]]; q.w = c[3]; }
+      });
+      const pose = () => { if (S.kart) return park(); if (!S.crew) return; if (S.lava) { me.p.copy(put(0, 25, 30)); me.v.set(0, 0, 0); me.hp = 100; return ride(); } me.p.copy(put(0, 1, 30)); me.v.set(0, 0, 0); me.hp = 100; if (window.ball && S.goal) { ball.position.copy(at); ball.position.y += 2.2; } l.forEach((q, i) => { const c = S.crew[i]; if (!c) { q.p.y = -40; return; } q.look.fit = c[4]; q.alive = true; q.p.copy(put(c[0], c[5] || 0, c[1])); q.v.set(0, 0, 0); if (S.still) { q.bot = false; q.scale = 1; } q.ground = !c[5]; q.move = c[5] ? 'air' : 'ground'; q.yaw = turn + c[2] + Math.PI; q.pitch = 0; if (id != 'props' && q.w != c[3]) { q.load = [c[3]]; q.w = c[3]; } }); };
+      return new Promise(done => { let n = 0; const f = () => {
+        pose(); G.ui.cam = 0; n++;
+        // set off a moment before the shot, so that the fireballs are at their fullest
+        if (n == 54) for (const [x, y, z, r] of S.boom || []) { const p = put(x, y, z); G.fx.explode(p, r); G.fx.blast?.(p, r); }
+        if (n <= 61) return requestAnimationFrame(f);
+        cam.position.copy(C); cam.lookAt(at.x, at.y + S.look, at.z); cam.updateMatrixWorld();
+        for (const o of G.scene.children) if (o.renderOrder == 12) o.visible = false;
+        G.gl.render(G.scene, cam); done(G.gl.domElement.toDataURL('image/png'));
+      }; f(); });
     }, [id, SET[id]]);
     fs.writeFileSync(`${out}/${id}.png`, Buffer.from(d.split(',')[1], 'base64'));
   }

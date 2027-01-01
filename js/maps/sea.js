@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { V, clamp } from '../core.js';
 import { Plan, Batch, rise, hull, palm, tidy, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { dress } from './dress.js';
 import { ground, seabed } from '../world/water.js';
 import { inflate } from '../world/soft.js';
 import * as toys from '../world/toys.js';
@@ -11,7 +12,8 @@ import * as toys from '../world/toys.js';
 const DEEP = 4.3, LINE = 4;
 const SKY = ['#0f7fd6', '#c8f1ff', '#fff3d6', 3.1], HEMI = ['#e9fbff', '#5fa9bd', 1.45];
 const WOOD = ['#a8623a', '#b9713f', '#9c5833'], plank = (i, k) => WOOD[(i * 3 + (k >> 2) + 300) % 3];
-const ROCK = ['#a79bb8', '#b4a8c4', '#988cab'], rock = (x, y, z) => ROCK[(x * 7 + y * 3 + z * 5 + 999) % 3];
+// warm cliff in layers, not one grey wall
+const ROCK = [['#d98b5f', '#cf8055'], ['#f0bd7e', '#e8b273'], ['#b9705a', '#ad6650'], ['#e3a06c', '#d99562']], rock = (x, y, z) => ROCK[(y >> 1) % 4][(x * 7 + z * 5 + 999) % 2];
 
 const up = (s, by) => { const L = [...s.cells.values()]; s.cells.clear(); for (const q of L) s.set(q.x, q.y + by, q.z, q.c, { glass: q.glass, a: q.a, bx: q.bx, bz: q.bz }); return s; };
 // what is under water of a ship: round, solid, and nothing to blow up
@@ -313,6 +315,7 @@ export function match() {
     { k: 'bell', x: -17, z: -34.2, y: 13 }, { k: 'bell', x: -17, z: -26.6, y: 13 }, { k: 'bell', x: -6.6, z: 38.6, y: 9 },
     { k: 'tire', x: 31.8, z: 14.6, y: 6 }, { k: 'tire', x: -2.2, z: -34.2, y: 5 }, { k: 'tire', x: 7, z: -27, y: 5 },
   ];
+  dress(m, ['vine', 'ring', 'lamp', 'vine', 'flowers'], { max: 30, gap: 5, skip: ['sand', 'chute'] });
   return m;
 }
 

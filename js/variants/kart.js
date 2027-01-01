@@ -1,4 +1,4 @@
-// Kart chaos: three laps in buggies on a track that hangs over the map and loses pieces every lap.
+// Kart chaos: four laps in buggies on a track that hangs over the map and loses pieces every lap.
 // The buggies are the ones of js/vehicles.js, but on this track they drive by drive() below (G.surface), an arcade
 // kart: raised edges bounce, drifting charges a turbo, a gap always has a ramp before it and a broken half leaves a lane.
 // The track follows from X.seed alone. The host says who sits where, who got a box, what flies and who is hit;
@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { V, arr, clamp, lerp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
+import { icon } from '../icons.js';
 
 const PI = Math.PI, TAU = PI * 2, LAPS = 4, WIDE = 5.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
 const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 12, PARTY = 3.5, BOXBACK = 3;
@@ -393,7 +394,7 @@ function start(x) {
   };
   build();
   G.surface = surface();
-  X.say('Kart chaos', 'Three laps');
+  X.say('Kart chaos', 'Four laps');
 }
 function stop() {
   if (!G) return;
@@ -824,7 +825,7 @@ const ICON = {
   blast: svg('<path d="M12 1l2.6 6 5.900-3-2 6.300L23 12l-4.500 1.700 2 6.300-5.900-3L12 23l-2.600-6-5.900 3 2-6.300L1 12l4.500-1.700-2-6.300 5.900 3Z"/>'),
   peel: svg('<path d="M12 3c1.500 0 2 1.500 1.700 3 2.800 2.700 3.300 6 2.800 8.500L22 19c-3 2-6 1-8-2l-1 5h-2l-1-5c-2 3-5 4-8 2l5.500-4.500C7 12 7.500 8.700 10.300 6 10 4.500 10.500 3 12 3Z"/>'),
 };
-const ARROW = svg('<path stroke="#1c1230" stroke-width="1.5" stroke-linejoin="round" d="M12 2l9 10h-5v10H8V12H3Z"/>');
+const ARROW = icon('up', '');
 function makeHud(root) {
   const e = document.createElement('div');
   e.className = 'vk';

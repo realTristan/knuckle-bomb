@@ -5,6 +5,7 @@ import { V, WEAPONS, PAL } from '../core.js';
 import { MORE } from '../guns/index.js';
 import { pic, setPic } from '../locker.js';
 import { crownMesh } from './tower.js';
+import { icon } from '../icons.js';
 
 // one list for each feel, and the order the feels come in, so the next one is always something else
 const FEEL = {
@@ -17,7 +18,7 @@ const FEEL = {
 };
 const PATTERN = 'abedfcbefadecfb', LAST = 'plunger', TOP = PATTERN.length + 1, HOOK = TOP - 1;
 const AGAIN = 2.5, FAR = 5, DRY = 3, LEADS = 3, LATE = 20;
-const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19L2 6l6 4.5L12 3l4 7.5L22 6l-1 13z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
+const CROWN = icon('crown', '');
 const OOPS = { fall: ['Gravity took your gun', 'Butterfingers', 'The floor wins'], back: ['Bonked. Gun gone', 'Yoinked', 'Right in the behind'] };
 
 let X, G, order = [], el = null, shown = '', watching = false, king = '', kit = null;

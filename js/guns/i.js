@@ -63,7 +63,7 @@ function seek(s, o) {
   if (best) return best;
   top = 11;
   for (const q of G.targets()) {
-    if (!fair(q) || q.id === s.by || G.mode == 'zombie' && !q.zombie) continue;
+    if (!fair(q) || q.id === s.by || k.friend(s.by, q)) continue;
     const d = hypot(q.p.x - s.p.x, q.p.z - s.p.z);
     if (d < top && abs(q.p.y - s.p.y) < 5 && q.p.distanceTo(o.p) < 24) { top = d; best = { kind: 'who', key: q.id }; }
   }

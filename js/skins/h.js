@@ -219,8 +219,8 @@ export default [
     at(o, i, t, b) {
       if (i < 2) {
         // the head looks back over your shoulder, and roars every few seconds
-        const k = (t * .4) % 1, roar = k < .3 ? Math.sin(k / .3 * Math.PI) : 0, yaw = 2.05 + .25 * Math.sin(t * .9), s = 1.4 + .16 * roar;
-        b.sit(o, .24, .35, .09 + .015 * Math.sin(t * 2.2)); o.rotation.set(-.22 * roar, yaw, .05 * roar * Math.sin(t * 45)); o.scale.setScalar(s);
+        const k = (t * .4) % 1, roar = k < .3 ? Math.sin(k / .3 * Math.PI) : 0, yaw = 2.05 + .25 * Math.sin(t * .9), s = 1.85 + .2 * roar;
+        b.sit(o, .52, .3, .11 + .015 * Math.sin(t * 2.2)); o.rotation.set(-.22 * roar, yaw, .05 * roar * Math.sin(t * 45)); o.scale.setScalar(s);
         if (i) { o.position.x += Math.sin(yaw) * .025 * s; o.position.z += Math.cos(yaw) * .025 * s; o.position.y -= .045 * s; o.rotateX(.07 + .55 * roar + .06 * Math.sin(t * 5)); }
         return;
       }

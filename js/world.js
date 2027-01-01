@@ -444,6 +444,8 @@ function occupied(m, id) {
   const x = m.X[id], y = m.Y[id], z = m.Z[id];
   const inside = (p, r, h) => p && p.x + r > x && p.x - r < x + 1 && p.z + r > z && p.z - r < z + 1 && p.y < y + 1.05 && p.y + h > y - .05;
   for (const p of G.players.values()) if (p.alive && inside(p.p, p.r * p.scale + .2, p.h * p.scale + .1)) return true;
+  // nor on a zombie: one that is walled in can hold up the whole wave
+  if (G.mode == 'zombie') for (const z of G.zombies.list) if (z.alive && inside(z.p, .62 * z.scale + .2, 2.9 * z.scale + .1)) return true;
   const L = G.vehicles?.list;
   if (L) for (const v of L) if (inside(v.p, (v.r || 2) + .5, v.h || 2.6)) return true;
   return false;
@@ -931,9 +933,21 @@ function make(id, part) {
 }
 // Small and Medium pull the border in. What lies outside stays as scenery, and nobody starts or finds anything there
 const SIZES = { s: .56, m: .78 }, KEPT = ['bx', 'bz', 'spawns', 'crates', 'spots', 'props', 'lairs', 'things'];
+// the border goes where it cuts the fewest blocks, at most 4 m from where it would be
+function clearLine(want, across, cell) {
+  let best = want, least = Infinity;
+  for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+    const at = want + step;
+    let cut = 0;
+    for (const side of [-at, at]) for (let u = -across; u < across; u++) for (let y = 0; y < 6; y++) if (cell(side - 1, y, u) && cell(side, y, u)) cut++;
+    if (cut < least) { least = cut; best = at; }
+  }
+  return best;
+}
 function shrink(k) {
-  const m = M;
-  m.bx = Math.max(Math.min(24, m.bx), Math.round(m.bx * k)); m.bz = Math.max(Math.min(24, m.bz), Math.round(m.bz * k));
+  const m = M, line = (full, across, cell) => Math.min(full, clearLine(Math.max(Math.min(24, full), Math.round(full * k)), across, cell));
+  const bx = line(m.bx, m.bz, (a, y, u) => gridAt(m, a, y, u)), bz = line(m.bz, m.bx, (a, y, u) => gridAt(m, u, y, a));
+  m.bx = bx; m.bz = bz;
   const inside = p => Math.abs(p.x) < m.bx - 1.5 && Math.abs(p.z) < m.bz - 1.5, near = q => (q.a && q.b ? inside(q.a) && inside(q.b) : inside(q.p || q));
   const starts = m.spawns, high = Math.max(...starts.map(p => p.y)) + .5;
   for (const n of ['spawns', 'crates', 'props', 'lairs', 'things']) if (m[n]) m[n] = m[n].filter(near);

@@ -167,7 +167,7 @@ function apply() {
   T[0].multiplyScalar(dim); T[1].multiplyScalar(dim); T[3] *= dim;
   W.wx = T;
   U.top.value.copy(T[0]); U.low.value.copy(T[1]); env.sun.color.copy(T[2]); env.sun.intensity = T[3];
-  env.hemi.color.set(L.hemi[0]); env.hemi.groundColor.set(L.hemi[1]); env.hemi.intensity = L.hemi[2] * (m.night ? .75 : 1);
+  env.hemi.color.set(L.hemi[0]); env.hemi.groundColor.set(L.hemi[1]); env.hemi.intensity = L.hemi[2] * (m.night ? .75 : now == 'night' && m.dusk || 1);
   f.color.copy(T[1]); f.near = L.fog[0]; f.far = L.fog[1];
   env.clouds.visible = !!L.cloud && !m.stars && !m.night;
   if (L.cloud) env.clouds.material.color.set(L.cloud);

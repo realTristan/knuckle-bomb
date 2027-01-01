@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, arr, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { teamBanana } from '../icons.js';
 
 const WIN = 3, BASE = 4.6, TAKE = 1.9, HOME = 0, HELD = 1, DOWN = 2, BACK = 15, WALLS = 45, SLOW = 7.5;
 // seconds a dropped banana flies before anybody can grab it
@@ -14,7 +15,7 @@ for (const x of [-1, 1]) for (const z of [-1, 1]) COLS.push([3 * x, 3 * z], [3 *
 const N = COLS.length * 2, HP = 4, FULL = 2 ** N - 1;
 const tell = (t, mask) => X.send('hw', { i: t, v: [mask % 4096, Math.floor(mask / 4096)] });   // too wide for one number
 const INK = '#1c1230';
-const NANA = c => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l3 .5C9 10 13 14 21 13.500c-2 5-7 8-11.500 6.500C4.500 18.500 3 11 6 3Z" fill="#ffcb1f" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M7.500 12c1.500 3.500 5 5.500 9 4.500" fill="none" stroke="${c}" stroke-width="2.600" stroke-linecap="round"/></svg>`;
+const NANA = c => teamBanana(c);
 
 let X, G, hud = null, marks = null, made = null, clock = 0, slapT, fixT, fixed, wallT = 0, placed = false;
 let hinted = null, waveT = 0, sirenT = 0, trailT = 0, raidT = 0, lastMinute = false;

@@ -38,6 +38,20 @@ const PROPS={
   return[P(Su(.03,Cy([0,0,0],[0,.2,0],1.3,.07,1.2),Cy([0,.12,0],[0,.5,0],.98,.03)),YEL,{r:.35,cl:.5,cf:hazard}),P(Tu(0,h,.06),'#a5adc2',STEEL),P(U(.03,Cy([0,.38,0],[0,.52,0],.98,.06),To([0,.45,0],[0,1,0],.97,.07)),PINK,PAINT),P(Cy([0,.5,0],[0,.55,0],.82,.02),'#ffd84a',{r:.2,cl:.5}),
    P(U(0,[0,.4].map(d=>Xf(chev(0),[0,.02,-.14+d]))),PINK,{r:.3}),P(U(0,ring(6,a=>Sp([Math.cos(a)*1.12,.2,Math.sin(a)*1.12],.055))),'#9aa2b8',STEEL)]},.04,2600],
 
+ // small things that skins and weapons send round a gun. The disco ball: square mirrors with dark seams, no deep grooves for the ink to poke through
+ ball:[()=>{const R=.25,cols=['#f4f7ff','#aeb9e2','#4be1ff','#ff7fc0','#d5dcf7','#ffd84a','#b59bff'];
+  const cell=(x,y,z)=>{const v=Math.asin(Math.max(-1,Math.min(1,y/(Math.hypot(x,y,z)||1))))/Math.PI*7+3.5,k=Math.floor(v),m=Math.max(4,Math.round(Math.cos((k+.5-3.5)/7*Math.PI)*13)),u=(Math.atan2(z,x)/6.2832+.5)*m;return{i:Math.floor(u)%m,k,e:Math.max(Math.abs(u-Math.floor(u)-.5),Math.abs(v-k-.5))}};
+  return[P(Sp([0,0,0],R),'#d9def2',{r:.1,m:1,cl:1,sk:1,cf:(x,y,z)=>{const q=cell(x,y,z);return q.e>.41?'#454a7a':cols[Math.floor(rnd(q.i*7+q.k*31)*cols.length)]}})]},.0085,2600],
+ // a bolt of lightning along z: sharp corners, fat in the middle, a blue fork
+ arc:[()=>[P(Tu(0,[[0,0,-.43],[.11,.025,-.17],[-.015,-.01,-.15],[.1,.015,.09],[-.04,-.02,.1],[.015,0,.44]],[.006,.058,.05,.064,.05,.006]),'#fff36a',{e:1,cf:(x,y,z)=>y>.012?'#ffffff':'#fff36a'}),
+  P(U(0,Tu(0,[[.08,.01,.05],[.2,.05,.07],[.17,.06,.14],[.27,.09,.27]],[.034,.028,.022,.004]),Tu(0,[[-.01,0,-.14],[-.13,-.03,-.1],[-.17,-.05,.04]],[.03,.018,.004])),'#5fdcff',{e:1})],.009,700],
+ // a wing, root at 0, reaching out and up along +x +y: a thick leading edge, five long flight feathers and a row of short ones over them
+ wing:[()=>{const feather=(a,b,w,z,t=.028)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return Xf(El([0,0,0],[L/2+.02,w,t]),[(a[0]+b[0])/2,(a[1]+b[1])/2,z],[0,0,Math.atan2(dy,dx)])};
+  const long=[[[.6,.6],[.79,.47],.052],[[.5,.54],[.75,.23],.064],[[.38,.46],[.62,.02],.07],[[.25,.35],[.43,-.1],.07],[[.11,.2],[.21,-.11],.066]];
+  return[...long.map(([a,b,w],i)=>P(feather(a,b,w,(i-2)*.022),i&1?'#ffa812':'#ffc81f',{m:1,sk:1,r:.3})),
+   ...[[[.54,.6],[.66,.42],.048],[[.42,.53],[.54,.27],.056],[[.3,.43],[.4,.15],.06],[[.16,.28],[.23,.04],.058]].flatMap(([a,b,w])=>[-1,1].map(s=>P(feather(a,b,w,s*.075,.022),'#ffe676',{m:1,sk:1,r:.3}))),
+   P(Tu(.04,[[0,0,0],[.15,.27,0],[.38,.49,0],[.58,.62,0],[.73,.62,0]],[.075,.085,.07,.052,.02]),'#fff3b0',{m:1,sk:1,r:.3})]},.011,2400],
+
  // power ups, all about a metre tall around the middle
  pwSpeed:[()=>{const wing=s=>U(.02,[0,1,2].map(i=>Xf(El([0,0,-.24],[.035,.075,.3-i*.05]),[s*(.25+.03*i),.13-i*.1,-.1+i*.02],[.75-i*.3,-s*.45,0])));
   const top=U(.1,Xf(El([0,0,0],[.2,.17,.4]),[0,-.12,.2],[.16,0,0]),Cy([0,-.2,-.25],[0,.26,-.3],.21,.07),El([0,-.16,-.1],[.2,.2,.42]));
