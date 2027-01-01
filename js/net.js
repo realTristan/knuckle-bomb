@@ -147,7 +147,7 @@ function gone(id){
  drop(id);if(live()&&G.isHost){fill();sync()}}
 
 // what other modules want a late joiner to know. rules and chaos first, they set the clock
-const SNAP=['rules','chaos','vehicles','weapons'];
+const SNAP=['rules','chaos','vehicles','weapons','powers'];
 function collect(){const o={};for(const k of SNAP)try{const v=G[k]?.snapshot?.();if(v!=null)o[k]=v}catch(e){console.error('snapshot '+k,e)}return o}
 function restore(o){for(const k of SNAP)if(o&&OWN(o,k))try{G[k]?.restore?.(o[k])}catch(e){console.error('restore '+k,e)}}
 
@@ -400,6 +400,7 @@ export async function init(){
  G.on('veh',(d,from)=>{if(live()&&from===G.me&&d.k==='hurt')S.watch.car(d.by)});
  G.on('die',d=>{if(live()){S.watch.died(d);S.ref.died(d.id)}});
  G.on('hurt',d=>{if(live())S.ref.hurt(d)});
+ G.on('pow',d=>{if(live()&&(d.g==='heal'||d.g==='shield'))S.watch.gift(d.id)});
  // rounds I run myself go in the same book. Those of the other side were checked before they got here
  G.on('duelround',(d,from)=>{turnAt=now();if(live()){S.watch.hurts.clear();if(from===G.me)S.ref.start(d,true)}});
  G.on('duelend',(d,from)=>{if(live()&&from===G.me)S.ref.end(d,true)});

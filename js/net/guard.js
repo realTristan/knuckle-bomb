@@ -7,7 +7,7 @@ export class Bucket{
  take(k=1){const t=now();this.n=Math.min(this.max,this.n+(t-this.t)*this.rate);this.t=t;if(this.n<k)return false;this.n-=k;return true}}
 
 // events a second and burst, for each player the sender controls
-const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],emote:[1.5,4],veh:[45,60],
+const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],emote:[1.5,4],veh:[45,60],
  score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],look:[.5,4],
  place:[1,14],smash:[6,12],gun:[4,8]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
@@ -59,9 +59,12 @@ export class Guard{
    if(me.bot&&!isHost)return'bad';
    if(me.alive||now()-(me.diedAt||-99)<1.5)return false}            // no fresh health without falling first
   for(const k of['by','to'])if(d[k]!=null&&!P.has(d[k]))return false;
-  if((t==='score'||t==='take'||t==='nana')&&!P.has(d.id)||t==='golden'&&d.id&&!P.has(d.id))return false;
+  if((t==='score'||t==='take'||t==='nana')&&!P.has(d.id)||(t==='golden'||t==='pow')&&d.id&&!P.has(d.id))return false;
   if(t==='shot'&&typeof d.x==='string')return this.rate('pop',who);  // shoots something down, which is not a shot of that weapon
   if(t!=='veh'&&!this.rate(t,who||''))return false;
+  // a host may not hand out power ups from nowhere: one in eight seconds for each player, near where it was
+  if(t==='pow'&&d.id){const o=G.powers?.items.get(d.i);
+   if(!d.g||!o||o.k!==d.g||G.time<o.at-2||dist(o.p,P.get(d.id).p)>20||!this.some('pow'+d.id,.125,4))d.id=d.g=null}
   if(t==='die'&&d.p&&far(d.p,me.p,45))d.p=[me.p.x,me.p.y,me.p.z];
   if(t==='shot'){
    const g=GUN[d.w],k=d.w+who;

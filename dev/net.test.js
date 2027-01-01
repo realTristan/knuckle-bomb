@@ -61,6 +61,15 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('B sees the score',async()=>(await see(B)).pl.find(x=>x.id===a.me).score>=sc+5);ok('hit, splat and score reach both');
  await until('B is back',async()=>me(await see(B)).alive&&(await see(A)).pl.find(x=>x.id===b.me).alive);ok('respawn');
 
+ // power ups: everybody sees the same ones, and who has what
+ if(real){
+  const pows=p=>p.evaluate(()=>JSON.stringify([...G.powers.items.values()].map(o=>[o.i,o.k,o.p.toArray().map(x=>+x.toFixed(1))]).sort()));
+  await until('same power ups',async()=>{const x=await pows(A);return x.length>90&&x===await pows(B)});
+  await B.evaluate(()=>{clearInterval(window.hold)});
+  await until('B picks one up',async()=>{await B.evaluate(()=>{const o=[...G.powers.items.values()].find(o=>G.time>o.at);if(o&&G.self().alive)G.player.teleport(o.p,0)});
+   return A.evaluate(id=>{const q=G.players.get(id);return Object.keys(q.up||{}).length>0},b.me)},40000);
+  await until('B knows it too',()=>B.evaluate(()=>Object.keys(G.self().up||{}).length>0),3000);ok('power ups agree')}
+
  // late joiner
  const C=await tab('C');await C.evaluate(c=>G.net.join(c),a.code);
  await until('C is in',async()=>humans(await see(C))===3&&humans(await see(A))===3&&humans(await see(B))===3);
@@ -81,7 +90,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   const{j,raw,st}=window,p=[0,1,0];let id;
   const list=()=>[
    ()=>j(['score',{id,n:50,total:9999}]),()=>j(['over',{ranks:[]}]),()=>j(['golden',{id}]),()=>j(['chaosgo',{k:'nuke'}]),()=>j(['rematch',{s:1}]),
-   ()=>j(['rebuild',{b:1}]),()=>j(['take',{i:1,id}]),()=>j(['crate',{i:1,p,k:'nuke'}]),()=>j(['veh',{i:1,k:'tank',p}]),
+   ()=>j(['rebuild',{b:1}]),()=>j(['take',{i:1,id}]),()=>j(['pow',{i:1,id,g:'shield',k:'rage',p,t:1}]),()=>j(['pow',{i:99,id,g:'x',k:'__proto__',p,t:-1}]),()=>j(['crate',{i:1,p,k:'nuke'}]),()=>j(['veh',{i:1,k:'tank',p}]),
    ()=>j(['sync',{t:1,end:1,phase:'results',rows:[],golden:null,round:99}]),()=>j(['init',{world:'x',mods:{}}]),
    ()=>j(['die',{id:B,by:id,p}]),()=>j(['hurt',{id:B,dmg:1,hp:1,by:id}]),()=>j(['spawn',{id:A,p}]),()=>j(['status',{id:B,k:'ice',t:5}]),
    ()=>j(['hit',{to:B,by:A,dmg:100,w:'sniper'}]),()=>j(['hit',{to:B,by:id,dmg:1e9,w:'rpg'}]),()=>j(['hit',{to:B,by:id,dmg:-50,w:'rpg'}]),

@@ -1,6 +1,7 @@
 // The same body the player has (js/player.js), driven by a few wishes instead of keys.
 import { G, V, arr, clamp, rr } from '../core.js';
 import { apart, jetTime } from '../player.js';
+import { run as boost, spring } from '../powerups.js';
 
 const T = {
   run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32, gravity: 25, jump: 11.6, coyote: .11,
@@ -108,7 +109,7 @@ function step(p, c, dt) {
 }
 function jump(p, c, h, push) {
   const v = p.v, big = c.slamT < .3;
-  v.y = big ? T.slamJump : T.jump;
+  v.y = (big ? T.slamJump : T.jump) * spring(p);
   if (c.sliding) {
     if (h < 26) setSpeed(v, h + T.slideJump);
     v.y += .8;
@@ -148,7 +149,7 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   }
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
-    const top = T.run * push * (ice ? 1.25 : 1) * (p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
+    const top = T.run * push * boost(p) * (ice ? 1.25 : 1) * (p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
     toward(v, x * to, z * to, (ice ? 13 : T.accel) * dt);
   } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
 }
@@ -170,7 +171,7 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
     return;
   }
   if (push) {
-    const most = Math.max(h, T.run * push), acc = (p.jet ? 40 : T.airAccel) * dt;
+    const most = Math.max(h, T.run * push * boost(p)), acc = (p.jet ? 40 : T.airAccel) * dt;
     v.x += x * acc;
     v.z += z * acc;
     const n = Math.hypot(v.x, v.z);

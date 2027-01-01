@@ -479,6 +479,27 @@ const S = {
     tone('triangle', 1320, 1320, .3, .22, { rv: .4 });
     noise('bandpass', 1700, 600, .06, .5, { q: 1.5 });
   },
+  // power ups
+  power() {
+    noise('bandpass', 500, 3800, .22, .35, { a: .12, q: 1.4 });
+    notes('triangle', 392, [0, 7, 12, 19], .045, .22, .3, { rv: .5 });
+    notes('square', 784, [0, 12], .09, .09, .07, { lp: 3000, dl: .05 });
+    tone('sine', 120, 52, .24, .9, { dl: .03 });
+  },
+  powerend() {
+    notes('triangle', 587, [0, -5, -12], .075, .14, .26, { rv: .25 });
+    noise('bandpass', 1800, 320, .26, .2, { q: 1.3 });
+  },
+  clank() {
+    tone('triangle', rr(880, 960), 700, .16, .3, { rv: .3 });
+    tone('sine', rr(1760, 1900), 1500, .1, .16);
+    noise('bandpass', 2600, 1200, .04, .35, { q: 2 });
+  },
+  crack() {
+    noise('highpass', 4200, 1800, .3, .5);
+    for (let i = 0; i < 6; i++) tone('triangle', rr(1500, 3200), rr(1100, 1500), .09, .16, { dl: rr(0, .24), rv: .4 });
+    tone('sine', 300, 60, .25, .7);
+  },
   // rides
   engine() {
     tone('sawtooth', 62, 66, .15, .24, { a: .03, lp: 420 });
@@ -543,7 +564,7 @@ const UI = {
 const LIM = {
   minigun: [.045, 5], flame: [.1, 3], jet: [.11, 3], engine: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
   boom: [.07, 5], bigboom: [.5, 1], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], piano: [.25, 2], siren: [.9, 1],
-  win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], bees: [.07, 4], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
+  clank: [.06, 3], win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], bees: [.07, 4], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
 };
 const PRIO = {
   bigboom: 5, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hurt: 2, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,

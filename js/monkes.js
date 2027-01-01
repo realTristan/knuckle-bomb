@@ -455,7 +455,7 @@ function drawOne(m, p, dt, raw) {
   const yaw = Number.isFinite(ride?.seatYaw) ? ride.seatYaw : p.yaw;
   m.g.rotation.y = yaw + Math.PI;
   m.g.scale.setScalar(sc);
-  m.near = me && !ride ? 1 : closeness(m, sc);
+  m.near = Math.min(me && !ride ? 1 : closeness(m, sc), G.powers?.haze(p) ?? 1);
   m.u.uA.value = m.near;
   if (m.near <= 0) m.g.visible = false;
   B.copy(m.vis).y += 1.5 * sc;
@@ -521,7 +521,7 @@ function drawTag(m, p) {
   if (m.name !== p.name) { m.name = p.name; m.slot = tags.take(p.name, m.slot); }
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
-  m.see += ((m.clear && m.d < 42 ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
+  m.see += ((m.clear && m.d < 42 && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
   if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03) return;
   const y = topOf(p) * (p.scale || 1) + .25 + (p.crown ? 1.15 : 0) + (p.golden ? 1 : 0);
   tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see);

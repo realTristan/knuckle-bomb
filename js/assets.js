@@ -3,12 +3,13 @@ import { toon, inkMat, GEAR, gearAt } from './toon.js';
 import { unpack } from './unpack.js';
 import { ASSETS as A } from './assets.data.js';
 import { G } from './core.js';
+import { POWERS } from './powers.js';
 
 // Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
 // Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
 const geo = {}, ink = {}, kits = {}, packs = {};
-const MATCH = ['match', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
+const MATCH = ['match', 'power', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
 const NONE = { position: [4, Uint16Array], normal: [4, Int8Array], color: [4, Uint8Array], aM: [4, Uint8Array] };
 const empty = {};
 for (const k in NONE) empty[k] = new THREE.BufferAttribute(new NONE[k][1](0), NONE[k][0], k != 'position');
@@ -202,10 +203,10 @@ export const assets = {
     g.setGrip(.25);
     return g;
   },
-  // For pictures of things ('gun:rpg:3', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
+  // For pictures of things ('gun:rpg:3', 'pow:speed', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture(key) {
     const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
-    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !kits[k].has);
+    const need = (kind == 'pow' ? [POWERS[a]?.mesh] : kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !kits[k].has);
     for (const k of need) when(k);
     return !need.length;
   },

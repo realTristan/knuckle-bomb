@@ -972,7 +972,7 @@ export function init() {
   G.on('screen', () => { dirty = true; });
   G.on('hurt', d => {
     if (d.id !== G.me) return;
-    hurtA = Math.min(1, hurtA + .25 + (d.dmg || 0) / 90);
+    if (d.dmg) hurtA = Math.min(1, hurtA + .25 + d.dmg / 90);
     const from = G.players.get(d.by);
     if (!from || from === G.self()) return;
     const old = arcs.find(a => a.by == d.by);

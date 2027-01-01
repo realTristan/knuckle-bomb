@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
+import { POWERS } from './powers.js';
 import { makeAnim } from './anim.js';
 import { starGeometry } from './fx.js';
 
@@ -115,6 +116,10 @@ function snapOne() {
     // the piano shows its keys, everything else its left side
     it.g.rotation.set(.3, a == 'piano' ? .95 + Math.PI : .95, 0);
     tcam.position.set(.2, .05, 6.9); tcam.lookAt(.2, .05, 0);
+  } else if (kind == 'pow') {
+    it = { g: A.mesh(POWERS[a].mesh) };
+    it.g.rotation.set(.15, -.45, 0);
+    tcam.position.set(0, 0, 2.6); tcam.lookAt(0, 0, 0);
   } else {
     const fit = kind == 'fit' ? +a : 0;
     it = showMonke({ char: kind == 'char' ? +a : +b || 0, fit });

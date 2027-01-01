@@ -146,7 +146,7 @@ async function hud(touch) {
     if (!touch) { await p.setViewportSize({ width: 844, height: 390 }); await tick(p, 2); await p.evaluate(() => { Object.assign(G.save.data.set, { pad: 'trackpad', autofire: true }); G.start('match'); G.freeze = 1e9; }); await tick(p, 8); await look('first steps on a trackpad'); }
     await p.evaluate(busy);
     await p.evaluate(() => { window.busyT = setInterval(() => {
-      setScores(); G.ui.toast('Cosmic Dumpling has the Golden Banana'); G.ui.banner('You got the Golden Banana', '+1 a second');
+      setScores(); Object.assign(G.self(), { soak: 60, up: { speed: G.time + 9, jump: G.time + 11, shield: G.time + 9, fuel: G.time + 8, rage: G.time + 7 } }); G.ui.toast('Cosmic Dumpling has the Golden Banana'); G.ui.banner('You got the Golden Banana', '+1 a second');
     }, 300); });
     if (touch) {
       await buttons(p); await tick(p, 4);

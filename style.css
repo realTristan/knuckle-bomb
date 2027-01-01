@@ -192,6 +192,11 @@ kbd.m{background:none;box-shadow:none;color:#fff;padding:0;min-width:30px}kbd.m 
 #banner b{display:block;font-size:clamp(18px,min(2.3vw,3.6vh),38px);line-height:1.05}
 #banner span{display:inline-block;margin-top:6px;background:#231a3aed;border-radius:10px;padding:3px 13px;font-size:15px}
 .h-low{position:absolute;left:50%;bottom:108px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px)}
+#pows{display:grid;justify-items:center;gap:7px}#pows>b{font:400 22px/1.1 var(--big);white-space:nowrap;-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill;animation:powname 1.1s}
+#pows>div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}#pows i{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--k,1)*1turn),#4b3d6e 0);box-shadow:0 0 0 3px var(--ink);color:var(--c);animation:pop .3s}
+#pows i::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#231a3a}#pows svg{position:relative;width:24px;height:24px}#pows i.end{animation:powend .33s infinite alternate}
+#powedge{position:absolute;inset:0;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 90px -18px var(--c)}#powedge.on{opacity:.75}
+@keyframes powname{0%{transform:translateY(12px) scale(.6);opacity:0}18%{transform:none;opacity:1}80%{transform:none;opacity:1}to{transform:translateY(-8px);opacity:0}}@keyframes powend{to{transform:scale(.86);opacity:.55}}
 kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!important}
 #toast{text-align:center;background:#231a3aed;border-radius:12px;padding:8px 18px;font:400 17px/1.15 var(--big)}
 #banner.in{animation:pop .4s}#toast.in{animation:pop .3s}

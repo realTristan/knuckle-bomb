@@ -60,7 +60,7 @@ export function gap(p,pl){
 export function prey(p,by,max,dir){
   let best=null,bs=1e9;
   for(const q of G.players.values()){
-    if(!q.alive||q.id===by||riding(q))continue;
+    if(!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
     centre(q,b).sub(p);const d=b.length();if(d>max)continue;
     let s=d;
     if(dir){const k=b.dot(dir)/(d||1);if(k<.55)continue;s=d*(2-k*1.6)}

@@ -57,7 +57,7 @@ async function worker(){
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
 // The rest (outfits, weapon skins) is fetched one by one when somebody wears it
 const CORE=['banana','piano','crate','goldban','jet'];
-const packOf=k=>CORE.includes(k)?'core':/^[mt]\d_\d$/.test(k)?'m'+k.slice(1):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:'match';
+const packOf=k=>CORE.includes(k)?'core':/^[mt]\d_\d$/.test(k)?'m'+k.slice(1):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
 const farTris=(k,t)=>k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?k.endsWith('3')?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
@@ -113,12 +113,15 @@ async function read(){
  const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
  for(const k in A.mesh){const[pack,o,n,t,ink,l,fk,mx,,,,,s]=A.mesh[k],b=A._bin?.[pack]||((A._bin||={})[pack]=zlib.gunzipSync(fs.readFileSync(path.join(DIR,A.packs[pack][0])))),u=unpack(b,o,{n,t,l,s});
   meta[k]={n,t,k:ink,mx};data[k]={};for(const f of FIELDS)if(u[f])data[k][f]=buf(u[f]);if(s)meta._R[k]={bones:A.rigs[s-1]}}
- return{meta,data};
+ return{meta,data,list:A};
 }
-async function write({meta,data}){
+// done: the keys baked just now. Files with none of them stay as they are, byte for byte
+async function write({meta,data,list:was},done){
  const{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await E.ready;await S.ready;
- const packs={},size={},mesh={},rigs=[],old=fs.existsSync(DIR)?fs.readdirSync(DIR):[];let tris=0;
+ const fresh=done&&new Set(done.map(packOf)),packs={},size={},mesh={},rigs=[],old=fs.existsSync(DIR)?fs.readdirSync(DIR):[];let tris=0;
+ const names={},keep=k=>fresh&&was?.packs[packOf(k)]&&!fresh.has(packOf(k));
  for(const k in data){
+  if(keep(k)){const q=was.mesh[k],pack=packOf(k);if(q[12])rigs[q[12]-1]=was.rigs[q[12]-1];mesh[k]=q;names[pack]=was.packs[pack];tris+=q[3]/3;continue}
   const m=meta[k],d=data[k],pack=packOf(k),list=packs[pack]||(packs[pack]=[]);tris+=m.t/3;m.key=k;
   if(m.n>65535)throw Error(k+' has too many vertices');
   const f=far(S,m,d),o=order(E,m,d,f),b=squeeze(m,o);
@@ -130,7 +133,7 @@ async function write({meta,data}){
   mesh[k]=[pack,size[pack]||0,m.n,m.t,m.k,o.far.length,f?f.a.length:0,m.mx,...c.map(x=>+x.toFixed(4)),+r.toFixed(4),rig];
   size[pack]=(size[pack]||0)+b.length;list.push(b);
  }
- fs.mkdirSync(DIR,{recursive:true});let sum=0;const names={};
+ fs.mkdirSync(DIR,{recursive:true});let sum=0;for(const k in names)sum+=names[k][1];
  for(const k in packs){
   const z=zlib.gzipSync(Buffer.concat(packs[k]),{level:9}),name=k+'.'+require('crypto').createHash('sha256').update(z).digest('hex').slice(0,8)+'.bin';
   // the name changes with the content, so browsers never mix an old file with a new list
@@ -165,6 +168,6 @@ async function main(){
    });
   }
  });
- write(db);
+ write(db,todo);
 }
 process.argv[2]=='--worker'?worker():main();

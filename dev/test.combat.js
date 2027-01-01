@@ -3,7 +3,7 @@ const run = require('./run.js');
 
 // runs in the page. Stops the real loop and gives T: step, key, target, clear
 const helpers = async skip => {
-  const names = ['world', 'fx', 'audio', 'player', 'vehicles', 'weapons', 'monkes', 'bots', 'rules', 'chaos'].filter(n => !skip.includes(n));
+  const names = ['world', 'fx', 'audio', 'player', 'vehicles', 'weapons', 'monkes', 'bots', 'rules', 'chaos', 'powerups'].filter(n => !skip.includes(n));
   const mods = {}, I = G.input;
   for (const n of names) mods[n] = await import('/js/' + n + '.js');
   const KEYS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
