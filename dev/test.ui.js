@@ -23,18 +23,18 @@ function check() {
   const name = e => (e.id ? '#' + e.id : e.className?.baseVal ?? '.' + [...e.classList].join('.')) + ':' + (e.textContent || '').trim().slice(0, 18);
   const items = [];
   for (const r of roots) for (const e of r.querySelectorAll('button,input,kbd,.box,.pic,h1,h2,h3,p,b,small,label,li,.nm,.lab,.myname,.roomcode,.tag,#toast,#hint,#dead,#banner,.sl,.ico,.nc,.news')) {
-    if (!seen(e)) continue;
+    if (!seen(e) || e.closest('.dancers')) continue;             // those stand shoulder to shoulder on the stage
     let b = e.getBoundingClientRect();
     if (!b.width || !b.height) continue;
     // the road is longer than the window on purpose
-    const scroll = e.closest('.scroll,.cards,.join'), rail = e.closest('.rail')?.getBoundingClientRect();
+    const scroll = e.closest('.crew,.scroll,.cards,.join'), rail = e.closest('.rail')?.getBoundingClientRect();
     if (rail && (b.left < rail.left + 1 || b.right > rail.right - 1)) continue;
     const text = [...e.childNodes].some(n => n.nodeType == 3 && n.textContent.trim());
     if (text && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).textOverflow != 'ellipsis') out.push('text cut ' + name(e));
     if (text) { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); if (t.width > p.width + 2 && !e.classList.contains('nm')) out.push('text wider than its box ' + name(e)); }
     if (b.left < -1 || b.right > W + 1) out.push('off the side ' + name(e));
     if (!scroll && (b.top < -1 || b.bottom > H + 1)) out.push('off the top or bottom ' + name(e));
-    if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) out.push('scrolls sideways ' + name(scroll));
+    if (scroll && scroll.scrollWidth > scroll.clientWidth + 1 && getComputedStyle(scroll).overflowX != 'hidden') out.push('scrolls sideways ' + name(scroll));
     if (scroll) { const c = scroll.getBoundingClientRect(); b = { left: b.left, right: b.right, top: Math.max(b.top, c.top), bottom: Math.min(b.bottom, c.bottom) };
       // a heading that stays in sight covers the cards that pass under it, and a list in the list cuts off its own
       if (!e.closest('.sect')) for (const q of scroll.querySelectorAll('.sect')) { const s = q.getBoundingClientRect(); if (s.top <= c.top + 2) b.top = Math.max(b.top, s.bottom); }

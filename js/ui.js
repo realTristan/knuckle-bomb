@@ -175,9 +175,11 @@ const HTML = `
 <section class="screen home" data-s="home" hidden>
   <div id="bar"><h1 class="logo">Knuckle <br>Bomb</h1>
     <nav class="nav">${[['home', 'Play'], ['locker', 'Locker'], ['road', 'Rewards'], ['rank', 'Rank']].map(([k, n]) => `<button data-act="${k}" data-to="${k}" data-snd="open">${n}</button>`).join('')}</nav>
+    <button class="bunch" data-act="road" data-snd="open">${ico('banana')}<b></b></button>
     <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
   <div class="tiles" hidden>${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip">${art(k)}<span><b>${n}</b>${t}</span></button>`).join('')}</div>
+  <div class="above" aria-hidden="true" hidden></div>
   <div class="corner"><form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form>
     <button class="next" data-act="road" data-snd="open"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><span><b></b></span><i>Change</i></button>
@@ -409,6 +411,7 @@ function onScreen(s) {
   showPicks();
   const sec0 = s && $(`[data-s=${s}]`, menu), bar = $('#bar');
   C(menu, 'withbar', barOn(s));
+  bunch();
   if (barOn(s)) {
     sec0.prepend(bar); names(); career.chip($('.myrank'));
     for (const b of bar.querySelectorAll('[data-to]')) b.toggleAttribute('aria-current', b.dataset.to == s);
@@ -444,6 +447,11 @@ const play = mode => {
 };
 function quick(kind = 'match') {
   net(() => G.net.quick(kind));
+}
+// all the bananas I ever earned, on top of every menu page
+function bunch() {
+  const n = G.save.data.bananas || 0, t = n < 1e5 ? n.toLocaleString('en-US') : Math.floor(n / 1000).toLocaleString('en-US') + 'K';
+  T($('.bunch b'), t); $('.bunch').setAttribute('aria-label', n + ' bananas');
 }
 function leaveNet() { made = asking = false; note = ''; try { G.net?.leave?.(); } catch {} }
 
@@ -685,7 +693,8 @@ function party(r) {
   crewSig = sig;
   clearCrew();
   const all = r && !r.random ? r.people : [];
-  $('.dancers', box).replaceChildren(...all.map((p, i) => { const li = el('li'); li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 232, 1) : dancer(p.look, i)); return li; }));
+  C($('.dancers', box), 'two', all.length > 3);
+  $('.dancers', box).replaceChildren(...all.map((p, i) => { const li = el('li'); li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 232, 1) : dancer(p.look, i), plate(el('div'), p.name, p.look, p.me ? career.mine().i : p.rank | 0)); stand(li, i, all.length); return li; }));
   const rows = all.map(p => {
     const li = el('li', p.me ? 'me' : ''), name = el('b'), word = el('span', '', p.name), title = titleOf(p.look.title);
     nick(word, p, '');
@@ -970,13 +979,16 @@ function menuFrame(raw) {
   hero.set(d);
   hero.g.visible = s == 'home' && !pickMode;
   if (!hero.g.visible) return;
+  requestAnimationFrame(overHead);
   hero.t += raw;
   const tall = G.W < G.H, k = Math.tan(c.fov * Math.PI / 360), bob = calm ? 0 : (Math.sin(hero.t * 1.3) + 1) * .05;
   if (hero.w != G.W || hero.h != G.H || hero.n != $next.hidden) {
     // it stands in the free space, left of the panel and right of the next thing to unlock. On a phone between the two
     hero.w = G.W; hero.h = G.H; hero.n = $next.hidden;
     const box = q => $(q).getBoundingClientRect(), bar = box('#bar'), side = box('.home .side'), card = box('.corner');
-    const top = tall ? card.bottom + 8 : bar.bottom + 18, low = tall ? side.top - 10 : G.H - Math.max(22, G.H * .05);
+    const top = (tall ? card.bottom + 8 : bar.bottom + 18) + 12;
+    hero.roof = top - 20;
+    const low = tall ? side.top - 10 : G.H - Math.max(22, G.H * .05);
     const right = tall ? G.W : side.left, left = tall || card.right > right * .6 ? 0 : card.right * .55;
     const px = Math.max(80, Math.min(low - top, (right - left) * 1.1)), x = (left + right) / 2;
     const z = Math.max(6.5, 4 * G.H / px / (2 * k));
@@ -992,6 +1004,40 @@ function menuFrame(raw) {
   hero.g.rotation.set(0, hero.yaw + (calm ? 0 : Math.sin(hero.t * .7) * .15), calm ? 0 : Math.sin(hero.t * 1.1) * .03);
   if (!calm) { DANCE.beat = G.audio?.beat ?? 0; DANCE.dance = moveAt(clock(raw), 0); }
   hero.tick(raw, calm ? IDLE : DANCE);
+}
+// rank, name and title, to stand over a head
+function plate(e, name, look, rank, step) {
+  const b = el('b', '', name), w = el('span'), t = titleOf(look.title);
+  e.classList.add('plate');
+  e.innerHTML = career.badge(rank, step);
+  nick(b, { look }, '');
+  w.append(b);
+  if (t) w.append(el('i', 'ttl', t));
+  e.append(w);
+  return e;
+}
+// where somebody stands on the stage: one row, or two with the back one a little to the side
+function stand(li, i, n) {
+  const two = n > 3, front = two ? n >> 1 : n, back = i >= front, m = back ? n - front : front, gap = two ? 23 : 31;
+  const side = two && !(n % 2) ? back ? -5 : 5 : 0, s = li.style;
+  s.left = 50 + (back ? i - front - (m - 1) / 2 : i - (m - 1) / 2) * gap + side + '%';
+  s.bottom = (two ? back ? 74 : 4 : 26) + '%';
+  s.zIndex = back ? 0 : 1;
+}
+// my own over his head, wherever he is thrown
+function overHead() {
+  const e = $('.above');
+  if (!hero?.g.visible) return;
+  const d = G.save.data, rank = career.mine(), sig = [d.name, d.tag, d.title, rank.i, rank.step].join('|'), p = hero.g.position, k = Math.tan(G.cam.fov * Math.PI / 360), far = -p.z;
+  if (e.sig !== sig || e.w != G.W) {
+    e.sig = sig; e.w = G.W; H(e, false);
+    plate(e, d.name, d, rank.i, rank.step);
+    e.tall = e.offsetHeight;
+  }
+  const y = (1 - (p.y + 3.35 * hero.g.scale.y) / (far * k)) / 2 * G.H;
+  // no room under the bar: no name
+  H(e, !(far > .1) || y - e.tall < hero.roof);
+  e.style.transform = `translate(${((p.x / (far * k * G.cam.aspect) + 1) / 2 * G.W).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
 }
 function leaveMenuCam() {
   menuCam = false;

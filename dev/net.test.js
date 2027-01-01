@@ -7,6 +7,7 @@ const until=async(name,f,ms=15000)=>{const t=Date.now();let last;while(Date.now(
 let steps=0;const ok=n=>{steps++;console.log('ok  '+n)};
 
 async function stubs(p){if(!real)await p.evaluate(()=>{
+ G.world={spawns:[],crates:[],spots:{},pads:[],bounds:{x:40,z:40}};
  G.bots={fill(n){
   const have=[...G.players.values()].filter(x=>x.bot);
   for(const b of have.splice(n))this.remove(b.id);
@@ -48,15 +49,17 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('B has the job',async()=>(await room(B)).host&&(await room(L)).people.some(x=>x[2]&&!x[1]));assert((await room(B)).people.length===2&&!(await see(B)).on);
  assert.deepEqual(await B.evaluate(()=>seen),['left','host'].sort().reverse());
  // the same page again, and back in
- await L.reload();await L.waitForFunction(()=>window.G&&G.ready);await until('L is back after a reload',async()=>(await room(L))?.people.length===2&&(await room(B)).people.length===2);
+ await L.reload();await L.waitForFunction(()=>window.G&&G.ready);await stubs(L);await wait(600);
+ // somebody new is asked first what they play with
+ await L.evaluate(()=>{if(G.screen==='pad')document.querySelector('[data-s=pad] [data-act=mouse]').click()});await until('L is back after a reload',async()=>(await room(L))?.people.length===2&&(await room(B)).people.length===2);
  assert.equal(await A.evaluate(c=>G.net.join(c),a.code),true);await until('A too',async()=>(await room(A))?.people.length===3);
  await B.evaluate(()=>G.net.block(G.net.room.people.find(p=>!p.me).id));await until('thrown out of the lobby',async()=>(await room(B)).people.length===2);
  const out=(await see(A)).st==='failed'?A:L;assert.equal(await out.evaluate(()=>G.net.why),'removed');
  for(const p of[A,B,L])await p.evaluate(()=>{G.net.leave();G.net.blocked.clear()});assert.equal(await B.evaluate(()=>G.net.join('QWRTY',true)),false);assert.equal(await B.evaluate(()=>G.net.why),'closed');
  // another version of the page: the one who joins leaves, and knows who has to refresh
- for(const[v,why]of[[5,'version'],[1,'old host']]){
+ for(const[v,why]of[[99,'version'],[1,'old host']]){
   await A.evaluate(()=>G.net.host(false));const c=(await see(A)).code;
-  await A.evaluate(v=>{const s=BroadcastChannel.prototype,f=s.postMessage;window.fix=()=>{s.postMessage=f};s.postMessage=function(m){if(m.k==='d')m={...m,s:m.s.replace('"v":4','"v":'+v)};f.call(this,m)}},v);
+  await A.evaluate(v=>{const s=BroadcastChannel.prototype,f=s.postMessage;window.fix=()=>{s.postMessage=f};s.postMessage=function(m){if(m.k==='d')m={...m,s:m.s.replace(/"v":\d+/,'"v":'+v)};f.call(this,m)}},v);
   await B.evaluate(c=>G.net.join(c),c);await until('refused: '+why,()=>B.evaluate(w=>G.net.why===w&&!G.net.busy,why),4000);await A.evaluate(()=>{fix();G.net.leave()});await B.evaluate(()=>G.net.leave())}
  ok('pages of different versions refuse each other');
  // started a moment before somebody comes in: they go straight into the match
