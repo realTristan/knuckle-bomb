@@ -4,8 +4,10 @@ import a from './a.js';
 import b from './b.js';
 import c from './c.js';
 import d from './d.js';
+import e from './e.js';
+import f from './f.js';
 
-export const MORE = { ...a, ...b, ...c, ...d };
+export const MORE = { ...a, ...b, ...c, ...d, ...e, ...f };
 // zoom: fov = how many times bigger things look, spread = what is left of it, move = walking speed
 export const AIM = { fov: 1.35, spread: .55, move: .8 }, LEAN = { fov: 1.15, move: .9 };
 for (const k in MORE) {

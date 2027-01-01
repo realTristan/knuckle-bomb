@@ -3,6 +3,8 @@ import a from'./guns/a.names.js';
 import b from'./guns/b.names.js';
 import c from'./guns/c.names.js';
 import d from'./guns/d.names.js';
+import e from'./guns/e.names.js';
+import f from'./guns/f.names.js';
 import { ALL, ORDER, drawn } from './skins/index.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rr=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
@@ -57,7 +59,7 @@ export const WEAPONS={
  plunger:{n:'Plunger hook'},boombox:{n:'Boom box'},disco:{n:'Disco bomb'},
  piano:{n:'Piano strike',power:1},blackhole:{n:'Pocket black hole',power:1},nuke:{n:'Mini nuke',power:1},
  // the packs in js/guns
- ...a,...b,...c,...d};
+ ...a,...b,...c,...d,...e,...f};
 export const GUNS=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
 export const skinOf=(l,w)=>{const s=l?.skins?.[w]??l?.skin;return drawn(s)?s:0};

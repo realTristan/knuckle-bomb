@@ -316,7 +316,7 @@ const zooms = () => {
 // every weapon of the packs in js/guns. only = pack letters or weapon names, empty = all
 const pickGuns = async only => {
   const { MORE } = await import('/js/guns/index.js'), names = {};
-  for (const p of 'abcd') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
+  for (const p of 'abcdef') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
   return Object.keys(MORE).filter(w => !only.length || only.some(o => o == w || names[o]?.includes(w)));
 };
 const guns = async only => {

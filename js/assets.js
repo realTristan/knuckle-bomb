@@ -8,10 +8,12 @@ import a from './guns/a.data.js';
 import b from './guns/b.data.js';
 import c from './guns/c.data.js';
 import d from './guns/d.data.js';
+import e from './guns/e.data.js';
+import f from './guns/f.data.js';
 import { POWERS } from './powers.js';
 import { MORE } from './guns/index.js';
 
-for (const q of [a, b, c, d]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
+for (const q of [a, b, c, d, e, f]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
 
 // Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
