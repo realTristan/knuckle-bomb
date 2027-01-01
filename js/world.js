@@ -840,7 +840,7 @@ const world = {
   ground: (x, z, y) => floorAt(x, z, y),
   // what bites there, or nothing. With a time (G.time, the same on every page) traps count only while they are out. Lava from the chaos event is another thing
   hazard: (x, y, z, t) => M?.hazard?.(x, y, z, t) || '',
-  ice(on) { icy = !!on; world.slippery = icy; },
+  ice(on) { icy = !!on; },
   mood(k) { mood = MOODS[k] ? k : 'day'; },
   // draw the city's shadows again, at another size when one is given
   shadows(n) {
@@ -852,7 +852,7 @@ const world = {
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
   // ice under this place: the chaos event, or the map's own
   slick: p => icy || !!M?.slick?.(p.x, p.y, p.z),
-  slippery: false, floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
+  floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
   spawns: [], crates: [], spots: {}, pads: [],
   get map() { return M; }
 };
@@ -909,7 +909,7 @@ export function init() {
 }
 export function reset(_, mode) {
   use(mode == 'practice' ? 'yard' : mode == 'menu' ? 'city' : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match');
-  noBite(); floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
+  noBite(); floor = null; world.floor = null; icy = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
   cam.fov = mode == 'menu' ? 46 : G.save.data.set.fov || 85; cam.updateProjectionMatrix();
