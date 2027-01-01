@@ -205,8 +205,8 @@ function makeMany(geo, mat, n, order = 0) {
   return o;
 }
 const put = (o, m) => { if (o.count < o.instanceMatrix.count) o.setMatrixAt(o.count++, m); };
-function makeShared() {
-  // jet flame: three cones in one, tip down, biggest first so the hot core shows through
+// jet flame: three cones in one, tip down, biggest first so the hot core shows through
+export function flameGeometry() {
   const pos = [], col = [], ix = [], k = new THREE.Color();
   for (const [c, r, l] of [['#ff6a1e', .2, 1.3], ['#ffb01f', .14, .95], ['#fff3b0', .075, .6]]) {
     const g = new THREE.ConeGeometry(r, l, 10, 1, true).rotateX(Math.PI).translate(0, -l / 2, 0), o = pos.length / 3;
@@ -220,7 +220,10 @@ function makeShared() {
   fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   fg.setIndex(ix);
-  flames = makeMany(fg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false, transparent: true }), 48, 3);
+  return fg;
+}
+function makeShared() {
+  flames = makeMany(flameGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false, transparent: true }), 48, 3);
 
   const shell = (geo, c, lo, hi, shine) => makeMany(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,

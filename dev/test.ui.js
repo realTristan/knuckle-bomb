@@ -1,6 +1,6 @@
 // Screens, HUD, locker, save file and sounds, driven by real clicks and keys.
 // node dev/test.ui.js [part ...] [shots=folder]   
-// parts: menus hud touch duel rounds block ride flow practice lost save secret locker fire sound (all by default)
+// parts: menus hud touch duel rounds block ride flow practice lost save secret locker fire hero sound (all by default)
 const boot = require('./run.js');
 const args = process.argv.slice(2), shots = args.find(a => a.startsWith('shots='))?.slice(6);
 const parts = args.filter(a => !a.includes('=')), want = k => !parts.length || parts.includes(k);
@@ -635,11 +635,54 @@ async function sound() {
 }
 
 module.exports = { run, ok, tick, screen, check };
+// fling the monke on the home page
+async function hero() {
+  const film = p => p.evaluate(() => {
+    // pictures on demand, so a throw takes the same steps on every machine
+    let cb = null, now = performance.now();
+    // drawing is most of the time here, and nothing below looks at the picture
+    G.gl.render = () => {};
+    window.requestAnimationFrame = f => { cb = f; return 1; };
+    window.go = n => { for (; n--;) { now += 16; const f = cb; cb = null; f?.(now); } return G.hero(); };
+    // on until he is in this mode, and every mode on the way there
+    window.until = (m, max = 500) => { const seen = []; while (max-- && G.hero().mode != m) { const s = go(1); if (seen.at(-1) != s.mode) seen.push(s.mode); } return seen; };
+  }).then(() => p.waitForTimeout(200)).then(() => p.evaluate(() => go(2)));
+  const fling = async (p, s, dx, dy) => {
+    await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.mouse.move(s.x - 20, s.y - 20, { steps: 3 }); await p.evaluate(() => go(4));
+    for (let i = 1; i < 5; i++) await p.mouse.move(s.x - 20 + dx * i / 4, s.y - 20 + dy * i / 4);
+    await p.mouse.up();
+  };
+  for (const [w, h] of [[800, 450], [390, 844]]) await run({ w, h }, async p => {
+    const at = w + 'x' + h + ' ', s = await film(p), cls = () => p.evaluate(() => document.querySelector('.home').className);
+    await p.mouse.move(s.x, s.y); const on = await cls();
+    await p.mouse.move(6, h - 6); ok(at + 'grab cursor only over the monke', /over/.test(on) && !/over/.test(await cls()), on);
+    await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.mouse.up();
+    ok(at + 'a click only pokes him', (await p.evaluate(() => go(3))).mode == 'rest');
+    await p.evaluate(() => go(60));
+    await fling(p, s, w > h ? -60 : 60, -40);
+    const fly = await p.evaluate(() => go(2)), seen = await p.evaluate(() => until('rest')), back = await p.evaluate(() => go(90));
+    ok(at + 'he flies, catches himself and jets back to his place', fly.mode == 'fly' && fly.worried && /jet,drop,rest$/.test(seen.join()) && Math.hypot(back.x - s.x, back.y - s.y) < 14 && !back.lit && !back.worried && !back.puffs, { fly, seen, back, s });
+    await fling(p, s, w > h ? -500 : 300, 0); await p.evaluate(() => until('jet')); const m = await p.evaluate(() => go(70));
+    await p.mouse.move(m.x, m.y);
+    const free = await p.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('button,input,a'), [m.x, m.y]);
+    await p.mouse.down(); const again = await p.evaluate(() => go(2)); await p.mouse.up();
+    ok(at + (free ? 'grabbed again on the way back' : 'a button in front of him wins'), (again.mode == 'held') == free, again);
+    // leave in the middle of it
+    await p.evaluate(() => { G.setScreen('settings'); go(3); G.setScreen('home'); go(2); });
+    const home = await p.evaluate(() => G.hero());
+    ok(at + 'back in his place after another screen', home.mode == 'rest' && !home.lit && !home.puffs && Math.hypot(home.x - s.x, home.y - s.y) < 14, home);
+    await fling(p, s, w > h ? -60 : 60, -40); await p.evaluate(() => go(5));
+    await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
+    await p.click('[data-act=play]'); await p.evaluate(() => go(5));
+    ok(at + 'Play works while he flies', await p.evaluate(() => G.mode == 'match' && G.screen == null && G.hero().mode == 'rest'));
+  });
+}
+
 (async () => {
   if (want('menus')) await menus();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, secret, locker, fire, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, secret, locker, fire, hero, sound })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;
