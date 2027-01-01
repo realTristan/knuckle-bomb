@@ -1,13 +1,14 @@
 // Limits what one connected stranger can do: how much they send, for whom, and how far fetched it may be.
 import{G}from'../core.js';
 import{HOST_ONLY,ACTOR}from'./schema.js';
+import{MORE}from'../guns/index.js';
 const now=()=>performance.now()/1000;
 export class Bucket{
  constructor(rate,burst){this.rate=rate;this.max=this.n=burst;this.t=now()}
  take(k=1){const t=now();this.n=Math.min(this.max,this.n+(t-this.t)*this.rate);this.t=t;if(this.n<k)return false;this.n-=k;return true}}
 
 // events a second and burst, for each player the sender controls
-const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],emote:[1.5,4],veh:[45,60],
+const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
  score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],look:[.5,4],
  place:[1,14],smash:[6,12],gun:[4,8]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
@@ -18,6 +19,14 @@ const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sni
 const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240]},BODY={slam:[45,80,14]};
 // explosions: how wide, how many a second and at once, and the gun they come from
 const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[3.5,.2,3],blackhole:[5.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
+// the packs say what one shot can do, the rest follows from how fast they fire
+for(const k in MORE){
+ const{rate:r,most,total=0,reach,batch,boom}=MORE[k],all=Math.max(most,total);
+ GUN[k]=[batch?10:r*1.08,all,all*Math.max(2,Math.ceil(r)),reach];
+ if(boom)BOOM[k]=[boom+.1,r*1.08,Math.max(3,r*3)]}
+// guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
+const BATCH={minigun:[17,14,72],flame:[0,0,40]};
+for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most];
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport
 
 export class Guard{
@@ -59,15 +68,18 @@ export class Guard{
    if(me.bot&&!isHost)return'bad';
    if(me.alive||now()-(me.diedAt||-99)<1.5)return false}            // no fresh health without falling first
   for(const k of['by','to'])if(d[k]!=null&&!P.has(d[k]))return false;
-  if((t==='score'||t==='take'||t==='nana')&&!P.has(d.id)||t==='golden'&&d.id&&!P.has(d.id))return false;
+  if((t==='score'||t==='take'||t==='nana')&&!P.has(d.id)||(t==='golden'||t==='pow')&&d.id&&!P.has(d.id))return false;
   if(t==='shot'&&typeof d.x==='string')return this.rate('pop',who);  // shoots something down, which is not a shot of that weapon
   if(t!=='veh'&&!this.rate(t,who||''))return false;
+  // a host may not hand out power ups from nowhere: one in eight seconds for each player, near where it was
+  if(t==='pow'&&d.id){const o=G.powers?.items.get(d.i);
+   if(!d.g||!o||o.k!==d.g||G.time<o.at-2||dist(o.p,P.get(d.id).p)>20||!this.some('pow'+d.id,.125,4))d.id=d.g=null}
   if(t==='die'&&d.p&&far(d.p,me.p,45))d.p=[me.p.x,me.p.y,me.p.z];
   if(t==='shot'){
    const g=GUN[d.w],k=d.w+who;
    if(!g||!me.alive&&!me.fresh||!this.some('shot '+k,g[0],g[0]*1.5+1.6)||far(d.o,me.p,14))return false;
-   const n=d.w==='minigun'?Math.max(1,Math.min(4,d.x|0)):1;
-   if(n===1||this.some('bullets'+who,17,14,n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
+   const q=BATCH[d.w],n=q?.[0]?Math.max(1,Math.min(4,d.x|0)):1;
+   if(n===1||this.some('bullets'+k,q[0],q[1],n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
    this.fired.set(k,now())}
   if(t==='hit'){
    if(d.by===d.to)return'bad';
@@ -79,7 +91,7 @@ export class Guard{
    if(reach&&dist(me.p,to.p)>reach)return false;
    if(c&&!this.drives(who,w))return false;
    // fast guns report their shots a moment after the hits
-   if(g?!this.pay(w+who,d.to,cost,g[2],w==='minigun'?72:w==='flame'?40:0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
+   if(g?!this.pay(w+who,d.to,cost,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
    if(!this.some('harm'+d.to,450,900,d.dmg))return false;
    return to.owner===G.me?true:'seen'}
   if(t==='veh'){

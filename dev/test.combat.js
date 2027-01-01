@@ -1,9 +1,10 @@
-// Combat checks: node dev/test.combat.js. Steps the game by hand, so it is much faster than real time.
+// Combat checks: node dev/test.combat.js [rules triggers duels zooms guns gunbots botduel match]. After guns or gunbots, pack letters
+// or weapon names check only those: node dev/test.combat.js guns gunbots b. Steps the game by hand, so it is much faster than real time.
 const run = require('./run.js');
 
 // runs in the page. Stops the real loop and gives T: step, key, target, clear
 const helpers = async skip => {
-  const names = ['world', 'fx', 'audio', 'player', 'vehicles', 'weapons', 'monkes', 'bots', 'rules', 'chaos'].filter(n => !skip.includes(n));
+  const names = ['world', 'fx', 'audio', 'player', 'vehicles', 'weapons', 'monkes', 'bots', 'rules', 'chaos', 'powerups'].filter(n => !skip.includes(n));
   const mods = {}, I = G.input;
   for (const n of names) mods[n] = await import('/js/' + n + '.js');
   const KEYS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
@@ -31,6 +32,15 @@ const helpers = async skip => {
       G.players.set(id, p); G.local('join', { id });
       p.alive = true; p.p.set(x, y, z); p.safe = 0; p.hp = 100;
       return p;
+    },
+    // a place with nothing in the way for 18 m along -z
+    lane() {
+      const o = G.V(), d = G.V(0, 0, -1);
+      for (let x = -28; x < 29; x += 1) for (let z = 30; z > -12; z -= 2) {
+        if (G.world.ground(x, z, 60) > .05) continue;
+        if ([-.9, 0, .9].every(a => [.4, 1.5, 2.8].every(y => !G.world.ray(o.set(x + a, y, z + 2), d, 20))) && [-1, 1].every(s => !G.world.ray(o.set(x, 1, z), G.V(s, 0, 0), 1.5))) return [x, z];
+      }
+      return [20, 8];
     },
     chaos(k) { G.send('chaos', { k, at: G.time + .1, s: 1 }); },
   };
@@ -301,6 +311,93 @@ const zooms = () => {
   ok('no zoom in the menu', !G.player.zoom);
 };
 
+// every weapon of the packs in js/guns. only = pack letters or weapon names, empty = all
+const pickGuns = async only => {
+  const { MORE } = await import('/js/guns/index.js'), names = {};
+  for (const p of 'abcd') names[p] = Object.keys((await import(`/js/guns/${p}.names.js`)).default);
+  return Object.keys(MORE).filter(w => !only.length || only.some(o => o == w || names[o]?.includes(w)));
+};
+const guns = async only => {
+  const { ok, step, key, fresh, target } = T, V = G.V, { WEAPONS, GUNS } = await import('/js/core.js'), { MORE } = await import('/js/guns/index.js');
+  const { Guard } = await import('/js/net/guard.js'), list = await pickGuns(only), D_ = G.weapons.defs, without = ['chaos', 'rules', 'monkes', 'audio', 'vehicles'];
+  ok('old weapons keep their places', GUNS.slice(0, 15).join() == 'minigun,rpg,shotgun,sniper,glove,boomerang,jam,bees,flame,freeze,toaster,bubble,plunger,boombox,disco');
+  ok('every weapon has a name, a rank and numbers', Object.keys(MORE).every(w => WEAPONS[w]?.n && WEAPONS[w].rank >= 1 && WEAPONS[w].rank <= 100) && Object.keys(WEAPONS).slice(18).every(w => MORE[w]), list.length + ' weapons');
+  let log = [], spot = null;
+  for (const t of ['shot', 'hit', 'boom', 'status']) G.on(t, d => { if (d.id == G.me || d.by == G.me) log.push([G.time, t, JSON.parse(JSON.stringify(d))]); });
+  // stand before somebody and hold the trigger. Gives back when they went down, in seconds from the first shot
+  const scene = (w, far, head) => {
+    for (const p of [...G.players.values()]) if (p.id != G.me) { G.local('gone', { id: p.id }); G.players.delete(p.id); }
+    const m = fresh(), [x, z] = spot ||= T.lane(); G.player.teleport(V(x, 0, z), 0); m.w = w; m.load = [w, 'rpg', 'minigun'];
+    const q = target(x, 0, z - far);
+    m.pitch = Math.atan2((head ? 2.35 : 1.45) - 2.3, far); step(.6, null, without); m.ammo = {}; log = [];
+    return [m, q];
+  };
+  const hold = (m, q, sec, each, home = m.p.clone(), there = q.p.clone()) => step(sec, t => {
+    key({ fire: each ? each(t) : true }); m.hp = 100; m.p.copy(home); m.v.set(0, 0, 0); m.safe = 0;
+    q.p.copy(there); q.v.set(0, 0, 0); q.st = {}; m.st = {}; q.hp = q.maxHp = 1e6; q.alive = true; G.player.view.recoil = 0;
+  }, ['chaos', 'monkes', 'audio', 'vehicles']);
+  for (const w of list) {
+    const D = D_[w], power = WEAPONS[w].power, far = Math.min(Math.max(D.range * .35, 2.4), 9), miss = [];
+    if (!G.assets.grips[w] && !D.look.held && !(D.look.l && D.look.r)) miss.push('no grips');
+    for (let i = 0; i < 80 && !G.assets.has(w); i++) { G.assets.want(w); await new Promise(r => setTimeout(r, 50)); }
+    if (!G.assets.has(w)) miss.push('no mesh');
+    if (!(D.hit > 0) || !(D.range > 0)) miss.push('hit or range missing');
+    ok(w + ' is complete', !miss.length, miss.join(', '));
+    if (power) continue;
+    // honest play, kept to replay through the guard
+    let [m, q] = scene(w, far), down = 0, first = 0; hold(m, q, 6);
+    const body = log, hits = body.filter(e => e[1] == 'hit' && e[2].to == q.id), shots = body.filter(e => e[1] == 'shot');
+    first = shots[0]?.[0] ?? 0; let sum = 0;
+    for (const e of hits) if (!down && (sum += e[2].dmg) >= 100) down = e[0] - first + .001;
+    ok(w + ' splats in good time', shots.length > 1 && (down >= (D.fast ? .3 : .75) && down < 5 || !!D.gentle && hits.length > 0), 'after ' + down.toFixed(2) + ' s, ' + shots.length + ' shots, ' + hits.length + ' hits, ' + Math.round(sum) + ' damage in 6 s at ' + far.toFixed(1) + ' m');
+    if (D.clip) { const reloaded = () => { m.ammo[w] = 0; let t = 0; for (; t < D.rel + 3 && !(m.ammo[w] > 0); t += .1) hold(m, q, .1, t => false), G.weapons.reload(m); return m.ammo[w] == D.clip; }; ok(w + ' reloads', reloaded()); }
+    [m, q] = scene(w, far, true); hold(m, q, 4);
+    const all = body.concat(log).filter(e => e[1] == 'hit' && e[2].to == q.id || e[1] == 'hit' && e[2].to != G.me), most = Math.max(0, ...all.map(e => e[2].dmg)), push = Math.max(0, ...all.map(e => Array.isArray(e[2].k) ? Math.hypot(...e[2].k) : Math.abs(e[2].k || 0)));
+    ok(w + ' does what it says', most <= D.hit + .05 && push <= D.most, 'at most ' + most.toFixed(1) + ' of ' + D.hit + ', push ' + push.toFixed(1) + ' of ' + D.most);
+    // the same events over a line that stutters, then a cheat who sends every shot's harm twice
+    const real = performance.now, run = (events, twice) => {
+      const g = new Guard(), bad = []; let at = 0, last = 0; const t0 = events[0]?.[0] || 0;
+      const slotOf = e => Math.ceil((e[0] - t0) * 10); events = [...events].sort((a, b) => slotOf(a) - slotOf(b) || (a[1] != 'shot') - (b[1] != 'shot'));
+      const ids = new Set(events.flatMap(e => [e[2].to, e[2].id, e[2].by])), had = []; for (const i of ids) if (i && !G.players.has(i)) { had.push(i); G.players.set(i, { ...q, id: i }); }
+      for (const [t, k, d] of events) {
+        // packets ten times a second, each up to a quarter second late, never out of order
+        const slot = Math.ceil((t - t0) * 10); if (slot > at) { at = slot; last = Math.max(last, slot * .1 + (slot * 7919 % 100) / 400); }
+        performance.now = () => 5e6 + last * 1000;
+        for (let n = 0; n < (twice && k == 'hit' ? 2 : 1); n++) { const r = g.event(k, { ...d }, G.me, false); if (r === false || r === 'bad') bad.push(k + ' ' + r); }
+      }
+      performance.now = real; for (const i of had) G.players.delete(i);
+      return bad;
+    };
+    const fine = run(body), cheat = run(body.map(e => e[1] == 'hit' ? [e[0], 'hit', { ...e[2], dmg: D.most }] : e), true);
+    ok(w + ' passes the guard, a cheat does not', !fine.length && cheat.length > 0, fine.length + ' of ' + body.length + ' refused, cheating ' + cheat.length + (fine[0] ? ', ' + fine[0] : ''));
+    // what the others see: the same things flying the same way
+    [m, q] = scene(w, far + 6); const kinds = s => G.weapons.list.filter(s).map(s => [s.type, ...s.d.toArray().map(x => x.toFixed(2)), s.seed].join()).sort().join(' ');
+    let mine = '', say = null; hold(m, q, D.charge ? D.charge.full + 1.5 : 1, t => { if (!say && log.some(e => e[1] == 'shot')) { say = log.find(e => e[1] == 'shot')[2]; mine = kinds(s => s.by == G.me); } return !say; });
+    const o = target(spot[0], 0, spot[1]); o.owner = 'x'; o.w = w; o.yaw = 0; G.weapons.clear();
+    let seen = 0; const fx = {}; for (const k in G.fx) if (typeof G.fx[k] == 'function') { fx[k] = G.fx[k]; G.fx[k] = (...a) => { seen++; return fx[k].apply(G.fx, a); }; }
+    if (say) { const s = { ...say, id: o.id }; G.local('shot', s, 'x'); } const theirs = kinds(s => s.by == o.id);
+    Object.assign(G.fx, fx); step(1, null, without);
+    ok(w + ' looks the same to others', !!say && (seen > 0 || theirs != '') && mine.split(' ').length == theirs.split(' ').length && (D.batch || mine == theirs), mine != theirs ? 'mine ' + mine.slice(0, 160) + ' theirs ' + theirs.slice(0, 160) : theirs ? theirs.slice(0, 50) : seen + ' effects');
+  }
+  T.key();
+};
+// bots with each of them, me in the open
+const gunbots = async only => {
+  const { ok, step, fresh } = T, list = await pickGuns(only), { MORE, specials } = await import('/js/guns/index.js');
+  let m = fresh(); const [x, z] = T.lane();
+  const names = new Set(); for (let i = 0; i < 12; i++) { fresh(); G.bots.fill(7); const s = specials(); for (const p of G.players.values()) if (p.bot) for (const k of p.load) if (MORE[k] && !s.includes(k)) names.add(k); }
+  ok('bots share a few new weapons', !names.size && specials().length <= 5, [...names].join());
+  for (const w of list) {
+    if (MORE[w].bot.no) continue;
+    m = fresh(); G.bots.fill(1); step(.3); const b = [...G.players.values()].find(p => p.bot && !p.dummy); let shots = 0, hurt = 0;
+    G.on('shot', d => { if (d.id == b.id && d.w == w) shots++; }); G.on('hurt', d => { if (d.by == b.id && d.w == w) hurt += d.dmg; });
+    const far = Math.min(MORE[w].range * .4, 10);
+    G.player.teleport(G.V(x, 0, z), 0);
+    for (let n = 0; n < 4 && !hurt; n++) step(7, () => { m.p.set(x, 0, z); b.p.set(x, 0, z - far); m.v.set(0, 0, 0); b.v.set(0, 0, 0); m.hp = b.hp = 100; m.safe = 0; m.alive = b.alive = true; m.st = {}; b.w = w; b.load = [w]; b.power = null; }, ['fx', 'audio', 'monkes', 'chaos']);
+    ok('bots can use ' + w, shots > 0 && hurt > 0, shots + ' shots, ' + Math.round(hurt) + ' damage');
+  }
+};
+
 // a duel against the real bot
 const botDuel = () => {
   const { ok, step } = T, bad = new Set(); let t = 0;
@@ -335,22 +432,26 @@ const match = () => {
 };
 
 run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { context, base }) => {
-  const part = async (p, f) => {
-    const out = await p.evaluate(`(() => { T.out = []; (${f})(); T.ok('no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
+  const args = process.argv.slice(2), ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'match'], want = args.filter(a => ALL.includes(a)), only = args.filter(a => !ALL.includes(a));
+  const part = async (p, name, f) => {
+    if (want.length && !want.includes(name)) return;
+    const out = await p.evaluate(`(async () => { T.out = []; const pickGuns = ${pickGuns}; await (${f})(${JSON.stringify(only)}); T.ok('no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
     console.log(out.join('\n'));
     if (out.some(l => l.startsWith('FAIL'))) process.exitCode = 1;
   };
   await page.evaluate(helpers, ['bots']);
-  await part(page, rules);
-  await part(page, triggers);
-  await part(page, duels);
-  await part(page, zooms);
+  await part(page, 'rules', rules);
+  await part(page, 'triggers', triggers);
+  await part(page, 'duels', duels);
+  await part(page, 'zooms', zooms);
+  await part(page, 'guns', guns);
   await page.close();
   const p2 = await context.newPage();
   p2.on('pageerror', e => errors.push('page: ' + e.message));
   await p2.goto(base + '?mode=match&skip=ui');
   await p2.waitForFunction(() => window.G && G.ready, null, { timeout: 60000 });
   await p2.evaluate(helpers, []);
-  await part(p2, botDuel);
-  await part(p2, match);
+  await part(p2, 'gunbots', gunbots);
+  await part(p2, 'botduel', botDuel);
+  await part(p2, 'match', match);
 });

@@ -1,7 +1,9 @@
 // everything that flies, walks, buzzes or falls. One live list, one pool of meshes per type.
 // 'mine' shots belong to a player I simulate and deal damage. Other shots are visuals of somebody else's.
 import * as THREE from 'three';
-import{G,V,arr,clamp,rr,rng}from'../core.js';
+import{G,V,WEAPONS,arr,clamp,rr,rng}from'../core.js';
+import{MORE}from'../guns/index.js';
+import{kit}from'../guns/kit.js';
 import{UP,rayWorld,rayPlayers,prey,centre,eyeOf,gap,puff,smoke,cube,spark,burst,sound,toy}from'./util.js';
 import{explode,hurt,hurtVehicle,shove}from'./combat.js';
 
@@ -43,8 +45,9 @@ const basic=c=>mats[c]||(mats[c]=new THREE.MeshBasicMaterial({color:c}));
 const shared=(k,f)=>geos[k]||(geos[k]=f());
 
 function make(type){
-  const g=new THREE.Group(),A=G.assets,L=LOOK[type];
-  if(type=='bubble'){
+  const g=new THREE.Group(),A=G.assets,L=LOOK[type],own=TYPES[type].make;
+  if(own)own(g);
+  else if(type=='bubble'){
     const ball=shared('ball',()=>new THREE.SphereGeometry(1,24,16));
     g.add(new THREE.Mesh(ball,BUBBLE));
     const rim=new THREE.Mesh(shared('rim',()=>new THREE.TorusGeometry(1,.045,8,40)),basic('#ee5ac8'));g.add(rim);g.rim=rim;
@@ -63,7 +66,9 @@ function make(type){
     }
   }else{
     const baked=A.has(L[0]),key=baked?L[0]:'toy_'+L[1];
-    if(!A.geo[key])A.geo[key]=A.ink[key]=TOYS[L[1]]();
+    if(!A.geo[key])A.geo[key]=A.ink[key]=(TOYS[L[1]]||TOYS.bomb)();
+    g.toy=!baked;
+    if(!baked)A.want?.(L[0]);
     const m=A.mesh(key);m.castShadow=type=='piano'||type=='nuke'||type=='jam';m.receiveShadow=false;
     const holder=new THREE.Group();holder.scale.setScalar(L[2]);
     if(baked&&type!='piano'){const q=A.geo[key];q.boundingBox||q.computeBoundingBox();q.boundingBox.getCenter(m.position).negate()}
@@ -94,7 +99,10 @@ const CAP={rpg:20,boomerang:12,jam:12,bees:40,toaster:36,freeze:36,bubble:16,plu
 export function add(type,by,mine,o,d,seed,extra){
   let n=0,old=null;for(const s of live)if(s.type==type){n++;old||=s}
   if(n>=CAP[type]||live.length>=LIMIT&&(old||=live[0]))drop(old);
-  const g=(pool[type]||(pool[type]=[])).pop()||make(type);
+  const q=pool[type]||(pool[type]=[]);let g=q.pop();
+  // the real one has arrived since this stand in was made
+  if(g?.toy&&G.assets.has(LOOK[type][0]))while(g){g.removeFromParent();g=q.pop()}
+  g||=make(type);
   if(!g.parent)G.scene.add(g);
   if(g.extra&&!g.extra.parent)G.scene.add(g.extra);
   if(g.extra)g.extra.visible=false;
@@ -146,8 +154,10 @@ function place(s){
   s.g.position.copy(s.p).addScaledVector(s.off,Math.max(0,1-s.t/.22));
 }
 const face=(s,v)=>{if(v.lengthSq()>.01)s.g.quaternion.setFromUnitVectors(Z,d3.copy(v).normalize())};
-const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,s.type,o);drop(s)};
+const boom=(s,r,dmg,o)=>{if(s.mine)explode(s.p,r,dmg,s.by,gunOf(s),o);drop(s)};
 const owner=s=>G.players.get(s.by);
+// the weapon a flying thing belongs to. Packs may have several kinds for one weapon
+const gunOf=s=>TYPES[s.type].w||s.type;
 
 // ---- behaviours. step returns nothing, it calls drop or boom when finished
 export const TYPES={
@@ -203,7 +213,7 @@ export const TYPES={
         s.v.lerp(d2.multiplyScalar(l<5?15:20),Math.min(1,dt*(5+s.t*3)));
       }
       const h=sweep(s,dt);face(s,s.v);s.g.rotateZ(Math.sin(s.t*40+s.ph)*.3);s.g.scale.setScalar(Math.min(1,.3+s.t*3));
-      if((s.tick-=dt)<0){s.tick=.5;sound('bees',s.p,{vol:.25,pitch:rr(.9,1.2)})}
+      if((s.tick-=dt)<0){s.tick=.5;sound('bees_hum',s.p,{vol:.4,pitch:rr(.9,1.2)})}
       if(h?.pl||h?.veh){strike(s,h,9,2);popBee(s);return drop(s)}
       if(h?.wall){bounce(s,h.wall.n,1,.9);s.v.y+=5}
       if(s.t>s.life){popBee(s);drop(s)}
@@ -271,7 +281,7 @@ export const TYPES={
         const h=sweep(s,dt,{ghost:true});
         if(h?.pl||h?.veh){strike(s,h,40,9,1.5);s.hit.push(h.veh||h.pl.id);sound('hit',s.p)}
       }
-      if((s.tick-=dt)<0){s.tick=.16;sound('boomerang',s.p,{vol:.3,pitch:1.2})}
+      if((s.tick-=dt)<0){s.tick=.16;sound('boomerang_spin',s.p,{vol:.5})}
       spark(s.g.position,{v:d3.copy(s.v).multiplyScalar(-.1),s:.5,c:'#ffe27a',life:.13,g:0});
       s.g.rotation.set(1.57,0,0);s.g.rotateX(s.t*24);
     },
@@ -402,7 +412,7 @@ export const TYPES={
     }},
 };
 function openHole(s){
-  s.state=1;s.t0=s.t;s.v.set(0,0,0);s.tick=0;sound('blackhole',s.p);
+  s.state=1;s.t0=s.t;s.v.set(0,0,0);s.tick=0;sound('blackhole_open',s.p);
   G.fx?.ring?.(s.p,7,.5,'#a35cff',0);
 }
 // the owner's client keeps telling where its black hole is
@@ -414,8 +424,8 @@ function turn(s){if(!s.back){s.back=true;s.hit.length=0}}
 function strike(s,h,dmg,knock,head=1){
   if(!s.mine)return;
   d3.copy(s.v).normalize();d3.y=Math.max(d3.y,.1);
-  if(h.pl)hurt(h.pl,dmg*(h.head?head:1),s.by,s.type,d3,{head:h.head&&head>1,knock});
-  else if(h.veh)hurtVehicle(h.veh,dmg,s.by,s.type);
+  if(h.pl)hurt(h.pl,dmg*(h.head?head:1),s.by,gunOf(s),d3,{head:h.head&&head>1,knock});
+  else if(h.veh)hurtVehicle(h.veh,dmg,s.by,gunOf(s));
 }
 const crumbs=(s,n=8)=>burst(cube,s.p,n,5,6,i=>({c:i%2?'#e8a94f':'#8a4a22',s:rr(.05,.14),life:.6}));
 const popBee=s=>{puff(s.p,{s:.25,c:'#ffe27a',c2:'#e8a01c',life:.25});burst(spark,s.p,3,6,5,()=>({c:'#ffcb1f',life:.16}))};
@@ -433,11 +443,12 @@ function rope(s){
   r.visible=l>.1;r.position.copy(d2);r.quaternion.copy(q1.setFromUnitVectors(Z,d3.divideScalar(l||1)));r.scale.set(1,1,l);
 }
 // where shots leave the gun. The view model reports the real tip for me
-export const tip={on:false,p:V()};
+export const tip={on:false,p:V(),q:V()};
 export function muzzle(p,out){
-  if(p.id===G.me&&tip.on)return out.copy(tip.p);
+  const left=WEAPONS[p.w]?.two&&p.side,x=left?-.45:.45;
+  if(p.id===G.me&&tip.on)return out.copy(left?tip.q:tip.p);
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
-  return out.set(p.p.x+(c*.45-s*1.1)*p.scale,p.p.y+1.6*p.scale,p.p.z+(-s*.45-c*1.1)*p.scale);
+  return out.set(p.p.x+(c*x-s*1.1)*p.scale,p.p.y+1.6*p.scale,p.p.z+(-s*x-c*1.1)*p.scale);
 }
 
 export function stepShots(dt){
@@ -453,7 +464,7 @@ const sh={t:0,s:null};
 export function rayShots(o,d,max,by){
   sh.s=null;sh.t=max;
   for(const s of live){
-    const T=TYPES[s.type];if(!T.size||s.by===by&&s.type!='jam'&&s.type!='bubble')continue;
+    const T=TYPES[s.type];if(!T.size||s.by===by&&s.type!='jam'&&s.type!='bubble'&&!T.own)continue;
     if(s.by===by&&s.t<.15)continue;
     d2.copy(s.p).sub(o);if(T.up&&s.state)d2.y+=T.up;
     const t=d2.dot(d);if(t<0||t>sh.t||d2.lengthSq()-t*t>T.size*T.size)continue;
@@ -466,12 +477,12 @@ export function shootDown(s,by){
   if(s.mine)return TYPES[s.type].shot(s);
   const p=G.players.get(by);if(!p)return;
   eyeOf(p,d2);drop(s);
-  G.send('shot',{id:by,w:s.type,o:arr(d2),d:[0,0,1],s:s.seed,x:s.by});
+  G.send('shot',{id:by,w:gunOf(s),o:arr(d2),d:[0,0,1],s:s.seed,x:s.by});
 }
 export function popShot(type,by,seed){
-  const s=live.find(s=>s.type===type&&s.by===by&&s.seed===seed);
-  if(!s||!TYPES[type].shot)return;
-  if(s.mine)TYPES[type].shot(s);else drop(s);
+  const s=live.find(s=>gunOf(s)===type&&s.by===by&&s.seed===seed);
+  if(!s||!TYPES[s.type].shot)return;
+  if(s.mine)TYPES[s.type].shot(s);else drop(s);
 }
 // boom box: everything in the cone flies back where it came from
 const PUSH=new Set(['rpg','nuke','toaster','freeze','bees','bubble','disco','jam','boomerang','blackhole']);
@@ -488,7 +499,13 @@ export function pushShots(o,d,R,cone,by){
 export function onBlast(p,d){
   if(d.w=='suck')return syncHole(d.by,p);
   let best=null,bd=14;
-  for(const s of live)if(!s.mine&&s.by===d.by&&s.type===d.w){const l=s.p.distanceTo(p);if(l<bd){bd=l;best=s}}
+  for(const s of live)if(!s.mine&&s.by===d.by&&gunOf(s)===d.w&&!TYPES[s.type].stays){const l=s.p.distanceTo(p);if(l<bd){bd=l;best=s}}
   if(best)drop(best);
   for(const s of live)if(s.mine&&s.type=='jam'&&s.p.distanceTo(p)<d.r)s.life=Math.min(s.life,s.t+.12);
 }
+// ---- the packs bring their own. look:[mesh, toy stand in, size], cap: most at once, push: the boom box can send it back
+for(const w in MORE)for(const k in MORE[w].shots||{}){
+  const T=TYPES[k]=MORE[w].shots[k];
+  T.w=w;LOOK[k]=T.look||['banana','slice',1];CAP[k]=T.cap||12;if(T.push)PUSH.add(k);
+}
+Object.assign(kit,{live,owners,add,drop,sweep,bounce,face,boom,strike,owner,rope,muzzle,hitCar,rayShots,shootDown,pushShots,basic,shared,toys:TOYS,EDGE});

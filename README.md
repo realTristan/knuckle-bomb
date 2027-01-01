@@ -41,7 +41,7 @@ To switch online play off, empty `RELAY_URL` again or delete the worker.
 
 ## Privacy and safety
 
-Offline, the game talks to nobody but the website it is loaded from. Your splats, wins, clothes, rolled name and settings are saved in your own browser.
+Offline, the game talks to nobody but the website it is loaded from. Your bananas, what you unlocked, clothes, rolled name and settings are saved in your own browser.
 
 Online, your browser also talks to the relay. It sends your moves, shots, clothes, emotes and the numbers of your rolled name. Players never connect to each other, so they never see each other's IP address. GitHub and Cloudflare, which host the page and the relay, do see it, as any website host does. The relay keeps no log and no list of players. It counts connections for each address in memory, and while you are in a room it keeps a scrambled mark made from your address, so that somebody who was thrown out cannot walk straight back in. In a duel your seat is kept for ten seconds if your connection breaks. The mark goes when you leave, or when the room empties if you were thrown out.
 

@@ -3,6 +3,7 @@
 // (stride grows by PI per footstep, the foot lands at every multiple of PI).
 import { V, clamp, lerp, arr, rr } from './core.js';
 import { aim, firing, reset as resetAim } from './aim.js';
+import { run as boost, spring } from './powerups.js';
 
 const STEP = 1 / 120;
 export const T = {
@@ -374,7 +375,7 @@ function onGround(dt, push, ice, stunned) {
   // run: snappy up to run speed, extra speed fades slowly so a late hop still keeps it
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
-    const top = T.run * push * (ice ? 1.25 : 1) * a.walk, keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
+    const top = T.run * push * boost(P) * (ice ? 1.25 : 1) * a.walk, keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
     toward(v, wish.x * to, wish.z * to, (ice ? 13 : T.accel) * dt);
   } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
 }
@@ -382,7 +383,7 @@ function onGround(dt, push, ice, stunned) {
 function jump(h, push) {
   const v = P.v;
   const big = a.slamT < .3;
-  v.y = big ? T.slamJump : T.jump;
+  v.y = (big ? T.slamJump : T.jump) * spring(P);
   if (a.sliding) {
     if (h < 26) setSpeed(h + T.slideJump);
     v.y += .8;
@@ -429,7 +430,7 @@ function inAir(dt, push, jumpKey, grav, s) {
 
   // steer: turning never adds speed beyond what we have
   if (push) {
-    const most = Math.max(h, T.run * push), acc = (P.jet ? 40 : T.airAccel) * dt;
+    const most = Math.max(h, T.run * push * boost(P)), acc = (P.jet ? 40 : T.airAccel) * dt;
     v.x += wish.x * acc;
     v.z += wish.z * acc;
     const n = Math.hypot(v.x, v.z);

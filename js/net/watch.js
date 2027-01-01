@@ -3,13 +3,14 @@
 import{G}from'../core.js';
 import{Bucket}from'./guard.js';
 const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper'];
-const SLACK=12,SPLAT=17;                        // points that may be off, and the most one splat can give (5, head 2, crown 10)
+const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
+const SMALL=['assist','crate','power','smash'];
 
 export class Watch{
- constructor(){this.hurts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
+ constructor(){this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
  round(first){
   this.base=new Map();this.earned=new Map();this.last=new Map();this.first=true;this.clock=null;this.nanas=0;
-  this.gold=new Bucket(1.15,6);if(!first)this.hurts.clear()}
+  this.gold=new Bucket(1.15,6);this.small=new Bucket(1,14);if(!first)this.hurts.clear()}
 
  // somebody of `owner` hit a player, and the hit was a fair one. Gives true when that player should have fallen long ago
  hit(d,owner,awake){
@@ -20,14 +21,16 @@ export class Watch{
   if(G.time<(p.safe||0)+.3||p.owner!==p.id||!awake||G.vehicles?.of?.(p.id))return false;
   // one count for each shooter: the player may have blocked one of them, and then does not hear those hits
   const k=d.to+'<'+owner,full=p.king?500:100;let e=this.hurts.get(k);
-  if(!e)this.hurts.set(k,e={to:d.to,owner,hp:full,t,missed:0,king:p.king});
-  if(p.king&&!e.king)e.hp=full;e.king=p.king;
-  if(t-e.t>5&&!duel)e.hp+=20*(t-e.t-5);
-  e.hp=Math.min(full,e.hp)-Math.min(d.dmg,150)*.7;e.t=t;
+  if(!e)this.hurts.set(k,e={to:d.to,owner,hp:full+(t-(this.gifts.get(d.to)??-99)<12?100:0),t,missed:0,king:p.king});
+  if(p.king&&!e.king)e.hp=full;else if(e.king&&!p.king)e.hp=Math.min(full,e.hp);e.king=p.king;
+  if(t-e.t>5&&!duel)e.hp=Math.max(e.hp,Math.min(full,e.hp+20*(t-e.t-5)));
+  e.hp-=Math.min(d.dmg,150)*.7;e.t=t;
   if(e.hp>-100)return false;
   e.hp=full;e.missed++;
   let n=0;for(const o of this.hurts.values())if(o.to===d.to&&o.missed>=(duel?2:3)){if(o.owner===G.me)return true;n++}
   return n>1}
+ // a shield or a heal: that much more before anybody wonders
+ gift(id){this.gifts.set(id,now());for(const e of this.hurts.values())if(e.to===id)e.hp+=100}
  car(by){if(by!=null)this.cars.set(by,now())}
  // who a fallen player says did it, or who it was when they keep quiet about it
  who(d){
@@ -41,7 +44,7 @@ export class Watch{
   for(const e of this.hurts.values())if(e.to===d.id){e.hp=100;e.missed=Math.max(0,e.missed-1.5)}
   for(const k of this.saw.keys())if(k.endsWith('>'+d.id))this.saw.delete(k);
   if(by!=null&&by!==d.id)this.earn(by,SPLAT)}
- gone(id){for(const m of[this.base,this.earned,this.last,this.cars])m.delete(id);
+ gone(id){for(const m of[this.gifts,this.base,this.earned,this.last,this.cars])m.delete(id);
   for(const[k,e]of this.hurts)if(e.to===id||e.owner===id)this.hurts.delete(k);
   for(const k of this.saw.keys())if(k.startsWith(id+'>')||k.endsWith('>'+id))this.saw.delete(k)}
 
@@ -54,7 +57,8 @@ export class Watch{
  chaos(k){this.nanas=k==='banana'?30:0}
  point(d){
   if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
-  else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}}
+  else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}
+  else if(SMALL.includes(d.why)&&d.n>0&&d.n<3&&this.small.take())this.earn(d.id,d.n)}
  // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
  check(rows,time){
   let n=0;

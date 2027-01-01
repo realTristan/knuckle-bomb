@@ -40,7 +40,7 @@ const ok=(name,pass,note='')=>{if(!pass)bad++;console.log((pass?'pass  ':'FAIL  
   const p=await open(p=>p.addInitScript(f));await p.waitForTimeout(1200);const t=await text(p);ok(name+': '+t.slice(0,60),want.test(t),t);ok('no errors',!p.errs.length,p.errs);await snap(p,name.replace(/ /g,'-'));await p.context().close()}
  {const p=await open(p=>p.route(/js\/core\.js/,r=>r.abort()));await p.waitForTimeout(1500);ok('a script that never comes',/Could not load/.test(await text(p)));await p.context().close()}
  // scripts missing from the preload list arrive one after the other, which is slow on a bad line
- {const fs=require('fs'),R=require('path').join(__dirname,'..'),h=fs.readFileSync(R+'/index.html','utf8'),all=fs.readdirSync(R+'/js',{recursive:true}).map(f=>'js/'+f.replace(/\\/g,'/')).filter(f=>f.endsWith('.js')&&!/js\/(main|check)\.js/.test(f)&&!(/js\/maps\//.test(f)&&!/(city|yard|list)\.js/.test(f)));
+ {const fs=require('fs'),R=require('path').join(__dirname,'..'),h=fs.readFileSync(R+'/index.html','utf8'),all=fs.readdirSync(R+'/js',{recursive:true}).map(f=>'js/'+f.replace(/\\/g,'/')).filter(f=>f.endsWith('.js')&&!/js\/(main|check|beat)\.js/.test(f)&&!(/js\/maps\//.test(f)&&!/(city|yard|list)\.js/.test(f)));
   const miss=all.filter(f=>!h.includes('modulepreload" href="'+f)),gone=[...h.matchAll(/modulepreload" href="(js[^"]+)/g)].filter(m=>!all.includes(m[1])).map(m=>m[1]);ok('preload list in index.html is right',!miss.length&&!gone.length,{miss,gone})}
  // the sharpness control, without a browser
  const{makePace}=await import('../js/pace.js');

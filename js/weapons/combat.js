@@ -1,5 +1,7 @@
 // damage, explosions and status effects
 import{G,V,arr,rr,clamp}from'../core.js';
+import{MORE}from'../guns/index.js';
+import{kit}from'../guns/kit.js';
 import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
 
 const d1=V(),d2=V(),d3=V();
@@ -16,7 +18,7 @@ export function hurt(pl,dmg,by,w,dir,o={}){
   const self=pl.id===by;
   if(self)dmg*=.4;
   else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
-  else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'?12:35;
+  else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'||MORE[w]?.quick?12:35;
   G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0});
 }
 export const hurtVehicle=(v,dmg,by,w)=>G.vehicles?.hurt?.(v,dmg,{by,w});
@@ -52,12 +54,14 @@ const finale={
   },
 };
 export function onBoom(p,d){
-  const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=finale[d.w];
+  const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=MORE[d.w]?.bang||finale[d.w];
   if(f)f(p,d,near);else G.fx?.explode?.(p,d.r);
-  G.world?.blast?.(p,d.r*.82,d.s);
+  sound(d.w+'_boom',p);                                  // what this weapon adds to the bang
+  const n=G.world?.blast?.(p,d.r*.82,d.s);
+  if(n&&d.by)G.rules?.smashed?.(d.by,n);
 }
 function pianoCrash(p,d,near){
-  sound('piano',p);sound('boom',p,{vol:.7});G.fx?.shake?.(.9*near);G.fx?.punch?.(near);
+  sound('boom',p,{vol:.7});G.fx?.shake?.(.9*near);G.fx?.punch?.(near);
   if(near>.3)G.hitstop(.09);
   d1.copy(p).y+=.15;G.fx?.ring?.(d1,6,.45,'#fff',1);
   burst(smoke,d1,20,8,3,()=>({drag:4,s:rr(.3,.7),c:'#fff6e8',c2:'#c9b199',op:.75,life:rr(.5,.9)}));
@@ -65,7 +69,7 @@ function pianoCrash(p,d,near){
 }
 const PARTY=['#ee2f78','#ffcb1f','#4be1ff','#35c46a','#7c3df0'];
 function discoPop(p,d,near){
-  sound('disco',p);sound('pop',p);G.fx?.shake?.(.35*near);
+  sound('pop',p);G.fx?.shake?.(.35*near);
   for(let i=0;i<3;i++){d1.copy(p).y+=.1;G.fx?.ring?.(d1,d.r*(.5+i*.25),.3+i*.12,PARTY[i],i!=1)}
   for(let i=0;i<16;i++){
     d1.set(rr(-1,1),rr(-.2,1),rr(-1,1)).normalize();
@@ -100,6 +104,7 @@ export function onHit(d,from){
   if(w=='flame'&&by&&d.dmg!=4)give(p,'burn',2.1,by);     // 4 is the burn tick itself
   if(w=='toaster')give(p,'burn',1.1,by);
   if(w=='disco')give(p,'dance',2.5,by);
+  MORE[w]?.onHit?.(p,d,by);
 }
 // popping and shattering looks. Runs before rules clears the timer
 export function onStatus(d){
@@ -119,3 +124,6 @@ export function stepChill(dt){
     const k=Math.exp(-3*dt);p.v.x*=k;p.v.z*=k;
   }
 }
+// heavy legs for s seconds, for a player I simulate
+const slow=(p,s=1.3)=>{info(p).chillT=G.time-1.3+s};
+Object.assign(kit,{hurt,hurtVehicle,explode,shove,slow,status:give});

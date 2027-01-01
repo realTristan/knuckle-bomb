@@ -1,10 +1,11 @@
 // Computer monkes and practice dummies. The host runs them, with the player's body (bots/body.js),
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
-import { V, WEAPONS, makePlayer, clamp, lerp, rr, pick } from './core.js';
+import { V, WEAPONS, SHELF, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
 import { EMOTES } from './anim.js';
+import { MORE, specials, newSpecials } from './guns/index.js';
 
 // Names come from the same two word lists the net module uses, so they read the same on every screen.
 // brave: fights on when hurt. zip: hops, slides and flings. greed: bananas and crates. drives: loves a car. taunt: shows off.
@@ -16,13 +17,20 @@ export const CAST = [
 ];
 // gravity and upward kick of things that fly in an arc, so bots can aim over the distance
 const ARC = { toaster: [17, 2.2], freeze: [10, 1.4], disco: [20, 4], jam: [22, 5], nuke: [9, 3.5], blackhole: [13, 3] };
-const MAIN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power);
+const MAIN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power && !MORE[k]);
 const LONG = ['minigun', 'rpg', 'freeze', 'toaster', 'sniper'];
 const HOMING = ['bees', 'jam']; // these find their target alone, so bots carry and use them less
+// what the packs say: arc as above, long and homing as in the lists, min = not closer than this, feet = aim at the floor
+const TIP = { rpg: { min: 4, feet: 1 }, nuke: { min: 13 } };
+for (const k in MORE) {
+  const q = TIP[k] = MORE[k].bot;
+  if (q.arc) ARC[k] = q.arc;
+  if (q.homing) HOMING.push(k);
+}
 const SEATS = 8, THINK = .1, PI = Math.PI;
 
 let G, W, nav = null, navMap = null, count = 0, skill = .28, tuneT = 0, order = 0, paths = 0, ray = 0;
-const brains = new Map(), dummies = [];
+const brains = new Map(), dummies = [], closet = [];
 const A = V(), B = V(), C = V(), aim = V();
 const has = (p, k) => p.st[k] > G.time;
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -35,11 +43,13 @@ function addBot() {
   const used = new Set();
   for (const p of G.players.values()) used.add(p.name);
   const open = CAST.filter(c => !used.has(c[0])), who = pick(open.length ? open : CAST);
-  const load = [pick(LONG)];
-  while (load.length < 3) { const k = pick(MAIN); if (!load.includes(k) && (!HOMING.includes(k) || Math.random() < .35)) load.push(k); }
+  const more = specials().filter(k => !MORE[k].bot.no), all = [...MAIN, ...more, ...more], load = [pick([...LONG, ...more.filter(k => MORE[k].bot.long)])];
+  while (load.length < 3) { const k = pick(all); if (!load.includes(k) && (!HOMING.includes(k) || Math.random() < .35)) load.push(k); }
+  // every other skin is one more program for the graphics card, so a match has only a few
+  while (closet.length < 3) { const s = pick(SHELF); if (s && !closet.includes(s)) closet.push(s); }
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
-    look: { char: Math.random() * 4 | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * 5 | 0), skin: Math.random() * 8 | 0 },
+    look: { char: Math.random() * 4 | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * 5 | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
     load, w: load[0], alive: false,
   });
   p.p.set(0, -5, 0);
@@ -89,7 +99,7 @@ function brain(p) {
     brave: who[1], zip: who[2], greed: who[3], drives: who[4], taunts: who[5], bias: rr(-.08, .08), body: makeBody(), ride: null,
     path: [], seen: new Map(), goalP: V(), anchor: V(), wall: V(), fav: {}, at: -1, last: -1,
   };
-  for (const k of MAIN) b.fav[k] = rr(0, .5);
+  for (const k of p.load) b.fav[k] = rr(0, .5);
   fresh(b);
   brains.set(p.id, b);
   return b;
@@ -124,6 +134,7 @@ function look(p, b) {
     const q = n ? list[b.scan++ % list.length] : G.players.get(b.target);
     if (!q || q === p || !q.alive || q.dummy || n && q.id == b.target) continue;
     const dx = q.p.x - p.p.x, dz = q.p.z - p.p.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 8 && G.powers?.hidden(q)) continue;
     const front = (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d;
     // behind the back they only notice what is close or has hurt them
     if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3)) continue;
@@ -192,6 +203,17 @@ function wander(p, b, k, test, secs) {
   }
   if (best) aimFor(p, b, k, best.x, best.y, best.z, secs);
 }
+// the nearest power up that is worth it. Where to stand for it
+function powerFor(p, far, only) {
+  let best = null;
+  for (const o of G.powers?.items.values() || []) {
+    if (G.time < o.at || only && o.k != only || o.k == 'heal' && p.hp > p.maxHp - 30 || G.powers.has(p, o.k)) continue;
+    const l = Math.hypot(o.p.x - p.p.x, o.p.z - p.p.z), y = W.ground(o.p.x, o.p.z, o.p.y + .5);
+    // one high in the air is for jets and good luck
+    if (l < far && Math.abs(y - p.p.y) < 14 && o.p.y - y < 1.5) { far = l; best = { x: o.p.x, y, z: o.p.z }; }
+  }
+  return best;
+}
 function decide(p, b, foe) {
   const R = G.rules, ck = chaosKind(), d = foe ? p.p.distanceTo(foe.p) : 99, near = foe && visible(b, foe.id) && d < 22;
   if (ck == 'lava' && p.p.y < 3) {
@@ -209,7 +231,9 @@ function decide(p, b, foe) {
     if (b.goal != 'run' || over) wander(p, b, 'run', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .5 + Math.min(n.y, 15) + (foe ? Math.hypot(n.x - foe.p.x, n.z - foe.p.z) * .6 : 0), 6);
     return;
   }
-  if (p.hp < 38 * (1.3 - b.brave) + 8 && near && d < 20) {
+  if (p.hp < 38 * (1.3 - b.brave) + 8 && near && d < 20 && !G.powers?.has(p, 'shield')) {
+    const h = powerFor(p, 24, 'heal');
+    if (h) { if (b.goal != 'crate' || over) aimFor(p, b, 'crate', h.x, h.y, h.z, 3.5); return; }
     if (b.goal != 'flee' || over) wander(p, b, 'flee', n => Math.hypot(n.x - foe.p.x, n.z - foe.p.z) - Math.hypot(n.x - p.p.x, n.z - p.p.z) * .7, 3.5);
     return;
   }
@@ -220,6 +244,8 @@ function decide(p, b, foe) {
     if (Math.random() < .25 + b.greed * .3 + skill * .3) return aimFor(p, b, 'gold', g.p.x, g.p.y, g.p.z, 3);
     b.goldOff = G.time + rr(5, 9);
   }
+  const up = powerFor(p, near ? 12 : 20 + b.greed * 20);
+  if (up) return aimFor(p, b, 'crate', up.x, up.y, up.z, 4);
   let crate = null, cd = near ? 9 : 14 + b.greed * 22;
   if (R?.crates) for (const c of R.crates.values()) {
     const l = Math.hypot(c.x - p.p.x, c.z - p.p.z) + Math.abs(c.y - p.p.y) * .5;
@@ -456,7 +482,7 @@ function shoot(p, b, dt, foe) {
   if (foe && D && visible(b, foe.id, .45)) {
     b.lostT = 0;
     if (G.time > b.react) b.track += dt;
-    aim.copy(foe.p).y += (p.w == 'rpg' && foe.ground ? .5 : 1.3) * foe.scale;
+    aim.copy(foe.p).y += (TIP[p.w]?.feet && foe.ground ? .5 : 1.3) * foe.scale;
     A.copy(p.p).y += p.eye * p.scale;
     d = aim.distanceTo(A);
     const t = D.speed ? Math.min(1.2, d / D.speed) : 0;
@@ -472,7 +498,7 @@ function shoot(p, b, dt, foe) {
     }
     yaw = Math.atan2(-aim.x, -aim.z) + b.ex;
     pitch = Math.atan2(aim.y, Math.hypot(aim.x, aim.z)) + b.ey;
-    ready = G.time > b.react && d < D.range * 1.15 && !(p.w == 'rpg' && d < 4) && !(p.w == 'nuke' && d < 13);
+    ready = G.time > b.react && d < D.range * 1.15 && !(d < TIP[p.w]?.min);
   } else {
     b.track = Math.max(0, b.track - dt);
     const c = b.body, v = Math.hypot(c.x, c.z);
@@ -604,8 +630,9 @@ export function init(g) {
   });
 }
 export function reset(g, mode) {
+  newSpecials();
   brains.clear();
-  dummies.length = 0;
+  dummies.length = closet.length = 0;
   W = G.world;
   tuneT = 0;
   if (mode == 'menu') nav = navMap = null;

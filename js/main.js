@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, makePlayer } from './core.js';
+import { G, makePlayer, skinOf } from './core.js';
 import { TIME } from './toon.js';
 import './assets.js';
 import './maps.js';
@@ -10,7 +10,7 @@ const LOAD = {
   input: () => import('./input.js'), world: () => import('./world.js'), fx: () => import('./fx.js'), audio: () => import('./audio.js'),
   player: () => import('./player.js'), vehicles: () => import('./vehicles.js'), weapons: () => import('./weapons.js'), monkes: () => import('./monkes.js'),
   bots: () => import('./bots.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), ui: () => import('./ui.js'),
-  locker: () => import('./locker.js'), net: () => import('./net.js'),
+  locker: () => import('./locker.js'), powerups: () => import('./powerups.js'), net: () => import('./net.js'),
 };
 const ORDER = Object.keys(LOAD), M = {};
 const NEEDED = ['input', 'world', 'fx', 'player', 'weapons', 'monkes', 'rules', 'ui'];
@@ -77,7 +77,7 @@ G.start = (mode, o = {}) => {
   if (mode != 'practice') G.maps.played(G.mapId);
   G.mode = mode; G.phase = 'play'; G.time = 0; G.endsAt = mode == 'match' ? 300 : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;
-  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, skin: d.skin, skins: d.skins && [...d.skins] }, load: [...d.load], w: d.load[0] }));
+  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, skin: d.skin, skins: { ...d.skins } }, load: [...d.load], w: d.load[0] }));
   for (const n of ORDER) guard(n, 'reset', mode);
   if (was != G.mapId + mode) G.maps.reveal();
   G.setScreen(null); G.local('started', { mode });
@@ -172,8 +172,9 @@ async function warm() {
   try {
     const A = G.assets, g = new THREE.Group(), plain = A.body(0, 0), lava = A.body(0, 5);
     for (const b of [plain, lava]) M.monkes?.fadeable?.(b.mat, b.mat.userData.u);
-    g.add(plain, lava, A.arm('L', 0, 0), A.arm('L', 0, 5), A.mesh('crate'), A.gun('minigun', 1));
-    await ready(g);
+    g.add(plain, lava, A.arm('L', 0, 0), A.arm('L', 0, 5), A.mesh('crate'));
+    const d = G.save.data;
+    await Promise.all([ready(g), ...d.load.map(k => A.wear(skinOf(d, k)))]);
     // three.js throws a shader away when nothing uses it, so these stay
     G.kept = g;
   } catch (e) { console.warn('warm', e); }

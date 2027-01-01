@@ -2,16 +2,20 @@
 // node export.js toast m0_  bake these keys again (a trailing _ or * matches a prefix)
 // node export.js --drop k   remove keys
 // node export.js --repack   write the files again without baking
+// node export.js --pack a    the same for one weapon pack: bakes tools/guns_a.js into js/guns/a.data.js and js/data/guns/*.bin,
+//                           one file for each weapon. Keys, --drop and --repack work as above, after the letter
 // Needs three and meshoptimizer in tools/node_modules. Writes js/assets.data.js (the list) and js/data/*.bin (the meshes)
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process');
 process.chdir(__dirname);
-const FILE=path.resolve('../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
+const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'';
+const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
 
 // the sculpting code is written for a browser page, but only needs three.js maths
-function forge(){
+function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),scene=src('scene.js').split('const renderer=')[0];
- const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('props.js')+'\n'+src('jobs.js')+'\nfunction boom(');
- return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS}')(require('three'),{},{});
+ if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
+ const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('props.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
+ return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
 function simplify(S,r,tris){
@@ -44,8 +48,17 @@ function pack(r,I){
  return{meta:{n,t:O.length,k:a.length,mx,w:n>=65536},data};
 }
 
+// a pack names its meshes pistol, pistol_slide (a part that moves) or pistol.ball (something that flies)
+function jobs(F){
+ if(!LETTER)return F.JOBS();
+ const J={},{meshes:M,tris={},cell={}}=F.PACK;
+ for(const k in M)J[k]={parts:M[k],cell:cell[k]||(gunOf(k)==k?.026:.02),ao:.05,tris:tris[k]||(gunOf(k)==k?4000:900),o:{cull:.025}};
+ return J;
+}
+const gunOf=k=>k.split(/[_.]/)[0];
+
 async function worker(){
- const F=forge(),J=F.JOBS(),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await S.ready;
+ const F=forge(),J=jobs(F),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await S.ready;
  process.on('message',k=>{
   const t=Date.now(),j=J[k],r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw;
   if(j.o.weigh)r.W=j.o.weigh(r);
@@ -57,7 +70,7 @@ async function worker(){
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
 // The rest (outfits, weapon skins) is fetched one by one when somebody wears it
 const CORE=['banana','piano','crate','goldban','jet'];
-const packOf=k=>CORE.includes(k)?'core':/^[mt]\d_\d$/.test(k)?'m'+k.slice(1):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:'match';
+const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d_\d$/.test(k)?'m'+k.slice(1):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
 const farTris=(k,t)=>k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?k.endsWith('3')?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
@@ -108,54 +121,62 @@ function readOld(src){
  return{meta,data};
 }
 async function read(){
+ if(!fs.existsSync(FILE))return{meta:{_A:{},_G:{},_R:{}},data:{}};
  const src=fs.readFileSync(process.env.OLD||FILE,'utf8');if(src.startsWith('window.'))return readOld(src);
- const A=JSON.parse(src.slice(src.indexOf('=')+1).replace(/;\s*$/,'')),{unpack}=await import('../js/unpack.js'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
+ const A=JSON.parse(src.slice(src.indexOf('{')).replace(/;\s*$/,'')),{unpack}=await import('../js/unpack.js'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
  const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
  for(const k in A.mesh){const[pack,o,n,t,ink,l,fk,mx,,,,,s]=A.mesh[k],b=A._bin?.[pack]||((A._bin||={})[pack]=zlib.gunzipSync(fs.readFileSync(path.join(DIR,A.packs[pack][0])))),u=unpack(b,o,{n,t,l,s});
   meta[k]={n,t,k:ink,mx};data[k]={};for(const f of FIELDS)if(u[f])data[k][f]=buf(u[f]);if(s)meta._R[k]={bones:A.rigs[s-1]}}
- return{meta,data};
+ return{meta,data,list:A};
 }
-async function write({meta,data}){
+// done: the keys baked just now. Files with none of them stay as they are, byte for byte
+async function write({meta,data,list:was},done){
  const{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await E.ready;await S.ready;
- const packs={},size={},mesh={},rigs=[],old=fs.existsSync(DIR)?fs.readdirSync(DIR):[];let tris=0;
+ const fresh=done&&!LETTER&&new Set(done.map(packOf)),packs={},size={},mesh={},rigs=[],DATA=LETTER?DIR+'/guns':DIR,old=fs.existsSync(DATA)?fs.readdirSync(DATA):[],had=LETTER&&fs.existsSync(FILE)?Object.keys(JSON.parse(fs.readFileSync(FILE,'utf8').replace(/^[^{]*|;\s*$/g,'')).packs):[];let tris=0;
+ const names={},keep=k=>fresh&&was?.packs[packOf(k)]&&!fresh.has(packOf(k));
  for(const k in data){
+  if(keep(k)){const q=was.mesh[k],pack=packOf(k);if(q[12])rigs[q[12]-1]=was.rigs[q[12]-1];mesh[k]=q;names[pack]=was.packs[pack];tris+=q[3]/3;continue}
   const m=meta[k],d=data[k],pack=packOf(k),list=packs[pack]||(packs[pack]=[]);tris+=m.t/3;m.key=k;
   if(m.n>65535)throw Error(k+' has too many vertices');
   const f=far(S,m,d),o=order(E,m,d,f),b=squeeze(m,o);
   // a ball around it, so the page does not have to measure
   const p=i=>[0,1,2].map(j=>d.p.readInt16LE(i*8+j*2)/32767*m.mx),lo=[9,9,9],hi=[-9,-9,-9];let r=0;
   for(let i=0;i<m.n;i++)p(i).forEach((x,j)=>{lo[j]=Math.min(lo[j],x);hi[j]=Math.max(hi[j],x)});
-  const c=lo.map((x,j)=>(x+hi[j])/2);for(let i=0;i<m.n;i++){const q=p(i);r=Math.max(r,Math.hypot(q[0]-c[0],q[1]-c[1],q[2]-c[2]))}
+  const c=lo.map((x,j)=>(x+hi[j])/2);
+  // where the gear of a skin may orbit, unless the pack says so
+  if(LETTER&&gunOf(k)==k&&!meta._A[k])meta._A[k]={z0:+(lo[2]+.1).toFixed(2),z1:+(hi[2]-.1).toFixed(2),c:+c[1].toFixed(2),r:+Math.max(.32,(hi[0]-lo[0])*.6).toFixed(2)};for(let i=0;i<m.n;i++){const q=p(i);r=Math.max(r,Math.hypot(q[0]-c[0],q[1]-c[1],q[2]-c[2]))}
   let rig=0;if(d.si){const s=JSON.stringify(meta._R[k].bones);rig=rigs.findIndex(x=>JSON.stringify(x)==s)+1||rigs.push(meta._R[k].bones)}
   mesh[k]=[pack,size[pack]||0,m.n,m.t,m.k,o.far.length,f?f.a.length:0,m.mx,...c.map(x=>+x.toFixed(4)),+r.toFixed(4),rig];
   size[pack]=(size[pack]||0)+b.length;list.push(b);
  }
- fs.mkdirSync(DIR,{recursive:true});let sum=0;const names={};
+ fs.mkdirSync(DATA,{recursive:true});let sum=0;for(const k in names)sum+=names[k][1];
  for(const k in packs){
   const z=zlib.gzipSync(Buffer.concat(packs[k]),{level:9}),name=k+'.'+require('crypto').createHash('sha256').update(z).digest('hex').slice(0,8)+'.bin';
   // the name changes with the content, so browsers never mix an old file with a new list
-  fs.writeFileSync(path.join(DIR,name),z);names[k]=[name,z.length];sum+=z.length;
+  fs.writeFileSync(path.join(DATA,name),z);names[k]=[LETTER?'guns/'+name:name,z.length];sum+=z.length;
  }
- for(const f of old)if(!Object.values(names).some(n=>n[0]==f))fs.unlinkSync(path.join(DIR,f));
+ // other packs keep their files in the same folder
+ for(const f of old)if(/\.bin$/.test(f)&&!f.startsWith('gear_')&&(!LETTER||had.concat(Object.keys(names)).includes(f.split('.')[0]))&&!Object.values(names).some(n=>path.basename(n[0])==f))fs.unlinkSync(path.join(DATA,f));
  const row=o=>'{'+Object.entries(o).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}';
- fs.writeFileSync(FILE+'.tmp','export const ASSETS={"packs":'+row(names)+',\n"mesh":'+row(mesh)+',\n"rigs":'+JSON.stringify(rigs)+',\n"boxes":'+JSON.stringify(meta._A)+',\n"grips":'+JSON.stringify(meta._G)+'};\n');
+ fs.writeFileSync(FILE+'.tmp',(LETTER?'export default':'export const ASSETS=')+'{"packs":'+row(names)+',\n"mesh":'+row(mesh)+',\n"rigs":'+JSON.stringify(rigs)+',\n"boxes":'+JSON.stringify(meta._A)+',\n"grips":'+JSON.stringify(meta._G)+'};\n');
  fs.renameSync(FILE+'.tmp',FILE);
- console.log('wrote '+Object.keys(names).length+' files, '+(sum/1e6).toFixed(2)+' MB in all, core '+(names.core[1]/1e6).toFixed(2)+', match '+(names.match[1]/1e6).toFixed(2)+'. '+Math.round(tris)+' triangles, '+Object.keys(data).length+' meshes');
+ console.log('wrote '+Object.keys(names).length+' files, '+(sum/1e6).toFixed(2)+' MB in all'+(LETTER?' ('+Object.values(names).map(n=>n[0].split(/[/.]/)[1]+' '+(n[1]/1e3).toFixed(0)+'K').join(', ')+')':', core '+(names.core[1]/1e6).toFixed(2)+', match '+(names.match[1]/1e6).toFixed(2))+'. '+Math.round(tris)+' triangles, '+Object.keys(data).length+' meshes');
 }
 
 async function main(){
- const args=process.argv.slice(2),db=await read(),F=forge(),J=F.JOBS(),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
+ const args=ARGS,db=await read(),F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
  db.meta._R=db.meta._R||{};
  if(args[0]=='--drop'){for(const k of Object.keys(db.data))if(args.slice(1).some(a=>hit(a,k))){delete db.data[k];delete db.meta[k];delete db.meta._R[k]}return write(db)}
  if(args[0]=='--repack')return write(db);
  const todo=Object.keys(J).filter(k=>args.length?args.some(a=>hit(a,k)):!db.meta[k]);
- for(const[k,[z0,z1,c,r]]of Object.entries(F.ANCHOR))db.meta._A[k]={z0,z1,c,r};
- db.meta._G=F.GRIPS;
+ if(LETTER){db.meta._A={};for(const k of Object.keys(db.data))if(!J[k]){delete db.data[k];delete db.meta[k]}}
+ for(const[k,[z0,z1,c,r]]of Object.entries(LETTER?F.PACK.boxes||{}:F.ANCHOR))db.meta._A[k]={z0,z1,c,r};
+ db.meta._G=LETTER?F.PACK.grips:F.GRIPS;
  await new Promise(done=>{
   let left=todo.length;if(!left)return done();
   const q=[...todo];
   for(let i=0;i<Math.min(3,todo.length);i++){
-   const w=fork(__filename,['--worker'],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
+   const w=fork(__filename,['--worker',...LETTER?['--pack',LETTER]:[]],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
    w.on('exit',c=>{if(c)process.exit(1)});
    w.on('message',m=>{
     if(m.ready)return next();
@@ -165,6 +186,7 @@ async function main(){
    });
   }
  });
- write(db);
+ write(db,todo);
 }
-process.argv[2]=='--worker'?worker():main();
+if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze};
+else WORK?worker():main();

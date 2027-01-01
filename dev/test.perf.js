@@ -64,7 +64,7 @@ function rig(){
  await d.send('Emulation.setCPUThrottlingRate',{rate:4});
  // the first frames only warm up, then 300 are timed
  const run=(W,on)=>p.evaluate(async([W,on])=>{
-  const names=['input','world','fx','audio','player','vehicles','weapons','monkes','bots','rules','chaos','ui','net'],M=T.M||(T.M={});
+  const names=['input','world','fx','audio','player','vehicles','weapons','monkes','bots','rules','chaos','ui','powerups','net'],M=T.M||(T.M={});
   if(!on){for(const n of names)M[n]=await import('/js/'+n+'.js');T.seed(5);G.start('match',{map:MAP});G.chaos.pause=true;G.bots.fill(7);G.gl.setPixelRatio(.1);T.f=0}
   const t={},all=[];for(const n of names)t[n]=0;t.render=0;
   for(let i=0;i<W;i++){const f=T.f++;let sum=0;G.raw=G.dt=1/60;G.time+=1/60;

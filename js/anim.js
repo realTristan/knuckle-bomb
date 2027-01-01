@@ -3,16 +3,20 @@
 //   const body=G.assets.body(char,fit), anim=makeAnim(body);
 //   parent.add(body);                 // parent holds position, yaw and player scale. anim owns body position, rotation and scale
 //   anim.hold.add(gun);               // the gun rides in anim.hold, anim.gun='minigun' picks the grip
+//   anim.hold2.add(other);            // the left one of a pair
 //   anim.update(dt,state);            // every frame
 //
 // state (reuse one object, every field is optional): v velocity Vector3, yaw, pitch, fire bool, gun key or null, scale,
 //   move 'ground'|'air'|'slide'|'climb'|'jet'|'slam'|'ride', steer -1..1,
 //   beat 0..1 phase of the music, dances lock to it,
+//   dance a name from DANCES, or one is picked,
 //   fx null|'stun'|'ice'|'bubble'|'dance'   play null|'victory'|'sad'|'rest' (rest = idle with the gun lowered)
-// one shots: hit(x,z,power,head) direction of the blow in the world, recoil(), reload(sec), toss(), fling(point,parent),
+// one shots: hit(x,z,power,head) direction of the blow in the world, recoil(side), reload(sec), toss(), fling(point,parent),
 //   emote(name), spawn(), die(), revive(), pop(power) squash kick
 // reads: step -1|0|1 the foot that landed this frame, dying 0..1
 import * as THREE from 'three';
+import { MORE } from './guns/index.js';
+import { WEAPONS } from './core.js';
 const Q = () => new THREE.Quaternion(),
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -523,10 +527,64 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 2;
   },
+  // the silly ones count in beats. Arms like cooked noodles
+  noodle(a, b) {
+    const s = sin(b * PI), up = Math.abs(cos(b * PI));
+    set3(HP, s * 0.16, -0.12 * up, 0);
+    set3(HR, 0, 0, -s * 0.2);
+    set3(CR, 0, sin(b * PI * 0.5) * 0.25, s * 0.34);
+    set3(HD, 0.1, 0, s * 0.4);
+    for (let i = 0; i < 2; i++) {
+      const w = sin(b * PI * 2 + i * 1.6);
+      hand(i, 0.34 + w * 0.34, 0.66 + sin(b * PI * 2 + i * 2 + 1) * 0.16, 0.1);
+      foot(i, 0.14, Math.max(0, i ? s : -s) * 0.12, 0, 0);
+    }
+    P[UP] = 2;
+  },
+  // turned round, hands on the knees, all behind
+  wiggle(a, b) {
+    const s = sin(b * TAU), look = ss(b % 8, 5.4, 6) * (1 - ss(b % 8, 7.5, 8));
+    set3(HP, s * 0.2, -0.24, 0);
+    set3(HR, 0.42, PI + s * 0.34, s * 0.2);
+    set3(CR, 0.2, -s * 0.3, -s * 0.2);
+    set3(HD, 0.15, PI - look * 2, s * 0.1);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.16, -0.58, 0.34);
+      foot(i, 0.2, 0, 0, 0);
+    }
+    P[UP] = 2;
+  },
+  // scratching both armpits while hopping from foot to foot
+  itchy(a, b) {
+    const s = sin(b * PI), hop = Math.abs(s), q = sin(b * TAU * 2) * 0.09;
+    set3(HP, s * 0.12, -0.2 + hop * 0.26, 0);
+    set3(HR, 0.08, s * 0.3, -s * 0.24);
+    set3(CR, 0.1, 0, s * 0.18);
+    set3(HD, -0.25 * hop, 0, -s * 0.3);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.06, -0.22 + q * (i ? 1 : -1), 0.16);
+      foot(i, 0.2, Math.max(0, i ? -s : s) * 0.42, 0.06, 0.3);
+    }
+    P[UP] = 2;
+  },
+  // stiff as a plank, arms flapping, feet pointing out, tipping over further and further
+  penguin(a, b) {
+    const s = sin(b * PI), f = Math.abs(sin(b * TAU)), more = 0.16 + 0.24 * ss(b % 8, 2, 7);
+    set3(HP, s * 0.2, 0.02, 0);
+    set3(HR, 0, s * 0.25, s * more);
+    set3(CR, -0.12, 0, 0);
+    set3(HD, -0.15, sin(b * PI * 0.5) * 0.5, -s * more * 0.8);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.5 + f * 0.22, -0.42 + f * 0.36, -0.06);
+      foot(i, 0.12, Math.max(0, i ? s : -s) * 0.3, 0.05, -0.3);
+    }
+    P[UP] = 2;
+  },
 };
 // seconds of dance time per beat
-const BEAT = { groove: 0.748, twist: 0.374, floss: 0.349, disco: 0.374, victory: 0.838 },
-  DANCES = ['groove', 'twist', 'floss', 'disco'];
+const BEAT = { groove: 0.748, twist: 0.374, floss: 0.349, disco: 0.374, victory: 0.838, noodle: 1, wiggle: 1, itchy: 1, penguin: 1 };
+export const SILLY = ['noodle', 'wiggle', 'itchy', 'penguin'],
+  DANCES = ['groove', 'twist', 'floss', 'disco', ...SILLY];
 const NAMES = [
     'idle',
     'run',
@@ -553,7 +611,8 @@ const NAMES = [
 const RATE = [10, 14, 12, 22, 11, 30, 20, 16, 13, 20, 16, 12, 24, 9, 40, 12, 8, 12, 15];
 
 // how each gun is held: p = trigger hand (chest space), r and l = grips in gun space (right trigger hand, left support hand),
-// s = size, k = kick, one = one handed, l2 = support hand that wins over the measured grip
+// s = size, k = kick, one = one handed, l2 = support hand that wins over the measured grip, two = a gun in each hand,
+// toss = the left arm throws, act(t,out) = move the gun t seconds after a shot: out.x y z metres, out.rx ry rz turns
 const HOLD_ = { p: [-0.34, 0.93, 0.3], r: [0, -0.1, -0.2], l: [0, -0.06, 0.42], s: 0.72, k: 1 };
 export const HOLDS = {
   minigun: { k: 0.4, p: [-0.36, 0.84, 0.3], l2: [0.34, 0.02, 0.3] },
@@ -573,11 +632,16 @@ export const HOLDS = {
   boombox: { k: 1.3, l2: [0.5, 0.1, 0.2] },
   toaster: { k: 1, l2: [0.42, 0.1, 0.2] },
 };
-for (const k in HOLDS) HOLDS[k] = { ...HOLD_, ...HOLDS[k] };
+for (const k in MORE) HOLDS[k] = { ...MORE[k].hold, two: WEAPONS[k].two };
+for (const k in HOLDS) HOLDS[k] = pair({ ...HOLD_, ...HOLDS[k] });
+function pair(h) {
+  if (h.two) h.l = [h.r[0] - (2 * h.p[0]) / h.s, h.r[1], h.r[2]];
+  return h;
+}
 const holdOf = k => HOLDS[k] || HOLD_;
 // grips measured by the model maker, G.assets.grips
 export function setGrips(g) {
-  for (const k in g || {}) HOLDS[k] = { ...holdOf(k), r: g[k].r, l: holdOf(k).l2 || g[k].l };
+  for (const k in g || {}) HOLDS[k] = pair({ ...holdOf(k), r: g[k].r, l: holdOf(k).l2 || g[k].l });
 }
 
 const E = new THREE.Euler(0, 0, 0, 'YXZ'),
@@ -602,6 +666,9 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'),
   a3 = V(),
   m1 = new THREE.Matrix4(),
   pG = V(),
+  qL = Q(),
+  pL = V(),
+  act = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
   pD = V(),
   gr = V(),
   hW = [V(), V()],
@@ -619,8 +686,9 @@ function frame(out, dir, pole) {
 
 export function makeAnim(body) {
   const B = body.bones || body.userData?.bones,
-    hold = new THREE.Group();
-  body.add(hold);
+    hold = new THREE.Group(),
+    hold2 = new THREE.Group();
+  body.add(hold, hold2);
   body.rotation.order = 'YXZ';
   // measure the rig once
   const rest = {};
@@ -681,7 +749,10 @@ export function makeAnim(body) {
   const a = {
     body,
     hold,
+    hold2,
     gun: null,
+    side: 0,
+    shotT: 9,
     t: Math.random() * 9,
     pitch: 0,
     look: 0,
@@ -787,8 +858,10 @@ export function makeAnim(body) {
     a.tv += X * 7 * power + (Math.random() - 0.5) * 3;
     if (head) a.nv -= 9 * (Z > 0 ? -1 : 1);
   };
-  a.recoil = () => {
+  a.recoil = (side = 0) => {
     const k = holdOf(a.gun).k;
+    a.side = side;
+    a.shotT = 0;
     a.rv += 20 * k;
     a.fzv -= 1.4 * k;
   };
@@ -904,7 +977,7 @@ export function makeAnim(body) {
     let to = 0,
       mixR = 0;
     const fx = s.fx;
-    if (fx == 'dance' && W[IX.dance] < 0.01) a.danceK = (Math.random() * 4) | 0;
+    if (fx == 'dance' && W[IX.dance] < 0.01) a.danceK = (Math.random() * DANCES.length) | 0;
     if (a.dead) to = IX.dead;
     else if (fx && IX[fx] !== undefined) to = IX[fx];
     else if (s.play && s.play != 'rest') to = IX[s.play] || 0;
@@ -973,7 +1046,7 @@ export function makeAnim(body) {
       if (W[i]) {
         P.fill(0);
         const n = NAMES[i],
-          k_ = n == 'dance' ? DANCES[a.danceK] : n == 'emote' ? em || a.lastEm : n;
+          k_ = n == 'dance' ? s.dance || DANCES[a.danceK] : n == 'emote' ? em || a.lastEm : n;
         if (k_) POSES[k_](a, BEAT[k_] ? beats * BEAT[k_] : n == 'emote' ? emT : t);
         const w = W[i] / sum;
         for (let j = 0; j < N; j++) A[j] += P[j] * w;
@@ -1064,13 +1137,22 @@ export function makeAnim(body) {
       rel = relT < relD ? sin(PI * cl(relT / relD, 0, 1)) : 0;
     relT += dt;
     tossT += dt;
-    S.set(H.p[0], H.p[1] - rest.hips.y - rest.chest.y, H.p[2] - a.rec * 0.14 - rel * 0.08);
+    const kR = H.two && a.side ? 0.2 : 1,
+      kL = a.side ? 1 : 0.2;
+    a.shotT += dt;
+    act.x = act.y = act.z = act.rx = act.ry = act.rz = 0;
+    H.act?.(a.shotT, act);
+    S.set(H.p[0] + act.x, H.p[1] + act.y - rest.hips.y - rest.chest.y, H.p[2] + act.z - a.rec * 0.14 * kR - rel * 0.08);
     S.applyQuaternion(q3.setFromEuler(E.set(-a.pitch * 0.55, 0, 0)));
-    qG.setFromEuler(E.set(-a.pitch - Math.max(0, a.rec) * 0.22 + rel * 0.5, 0, rel * 0.55));
+    const up = -a.pitch + rel * 0.5 + act.rx,
+      hop = Math.max(0, a.rec) * 0.22;
+    if (H.two) qL.setFromEuler(E.set(up - hop * kL, -act.ry, -rel * 0.55 - act.rz));
+    qG.setFromEuler(E.set(up - hop * kR, act.ry, rel * 0.55 + act.rz));
     gr.set(H.r[0] * gs, H.r[1] * gs, H.r[2] * gs).applyQuaternion(qG);
     pG.copy(pC).add(S).sub(gr);
     pG.y += sin(a.ph * 2 * TAU) * 0.02 * ss(spd, 1, 8);
     aimL += ((H.one ? 0 : mix(A[AIML], 1, a.fireW * A[AIM])) - aimL) * Math.min(1, dt * 18);
+    let wL = 0;
     for (let i = 0; i < 2; i++) {
       const o = HA + i * 3,
         fl = A[HG + i];
@@ -1083,7 +1165,8 @@ export function makeAnim(body) {
         a1.lerp(a2, fl);
       }
       a1.add(S);
-      const w = aw * (i ? aimL * (1 - rel) : 1);
+      const w = aw * (i ? aimL * (1 - (H.two ? 0 : rel)) : 1);
+      if (i) wL = w;
       if (w > 0.001) {
         const g = i ? H.l : H.r;
         gr.set(g[0] * gs, g[1] * gs, g[2] * gs)
@@ -1091,7 +1174,7 @@ export function makeAnim(body) {
           .add(pG);
         a1.lerp(gr, w);
       }
-      if (i && rel > 0) {
+      if (i && rel > 0 && !H.two) {
         gr.set(0.2, -0.5, 0.1).add(S);
         a1.lerp(gr, rel * 0.8);
       }
@@ -1166,6 +1249,24 @@ export function makeAnim(body) {
       hold.position.copy(pG);
       hold.quaternion.copy(qG);
       hold.scale.setScalar(gs);
+      if (H.two) {
+        // the left one sits in the left hand, slung on the other side of the back
+        a1.copy(L[1].dir).applyQuaternion(hQ[1]);
+        q3.setFromEuler(E.set(-Math.min(1, A[UP]) * 1.35, 0, 0)).premultiply(qC);
+        qL.slerp(q3, 1 - wL);
+        gr.set(H.r[0] * gs, H.r[1] * gs, H.r[2] * gs).applyQuaternion(qL);
+        pL.copy(hW[1]).addScaledVector(a1, 0.12 * (1 - wL)).sub(gr);
+        const st = ss(A[UP], 1, 1.9) * (1 - aw);
+        if (st > 0) {
+          S.set(0.2, 0.3, -0.78).applyQuaternion(qC).add(pC);
+          pL.lerp(S, st);
+          q3.setFromEuler(E.set(-0.75, -PI / 2, 0)).premultiply(qC);
+          qL.slerp(q3, st);
+        }
+        hold2.position.copy(pL);
+        hold2.quaternion.copy(qL);
+        hold2.scale.setScalar(gs);
+      }
     }
   };
   const onGround = m => m == 'ground' || m == 'slide' || m == 'climb';

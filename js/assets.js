@@ -1,20 +1,30 @@
 import * as THREE from 'three';
-import { toon, inkMat, GEAR, gearAt } from './toon.js';
+import { toon, inkMat } from './toon.js';
+import { ALL, GEARS, drawn } from './skins/index.js';
 import { unpack } from './unpack.js';
 import { ASSETS as A } from './assets.data.js';
-import { G } from './core.js';
+import { G, WEAPONS } from './core.js';
+import a from './guns/a.data.js';
+import b from './guns/b.data.js';
+import c from './guns/c.data.js';
+import d from './guns/d.data.js';
+import { POWERS } from './powers.js';
+import { MORE } from './guns/index.js';
+
+for (const q of [a, b, c, d]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
 
 // Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
+// A weapon of the packs is one file with everything it needs: pistol, pistol_slide (a part that moves), pistol.ball (flies).
 // Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
 const geo = {}, ink = {}, kits = {}, packs = {};
-const MATCH = ['match', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
+const MATCH = ['match', 'power', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
 const NONE = { position: [4, Uint16Array], normal: [4, Int8Array], color: [4, Uint8Array], aM: [4, Uint8Array] };
 const empty = {};
 for (const k in NONE) empty[k] = new THREE.BufferAttribute(new NONE[k][1](0), NONE[k][0], k != 'position');
 
-for (const k in A.mesh) {
-  const [pack, at, n, t, ti, l, li, mx, x, y, z, r, rig] = A.mesh[k], ball = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
+for (const S of [A, ...GEARS]) for (const k in S.mesh) {
+  const [pack, at, n, t, ti, l, li, mx, x, y, z, r, rig] = S.mesh[k], ball = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
   const make = () => {
     const g = new THREE.BufferGeometry();
     for (const q in empty) g.setAttribute(q, empty[q]);
@@ -25,7 +35,7 @@ for (const k in A.mesh) {
   // g = [body, outline], far = the same with fewer triangles
   kit.far = l ? [make(), make()] : kit.g;
   geo[k] = kit.g[0]; ink[k] = kit.g[1];
-  (packs[pack] || (packs[pack] = { k: pack, file: A.packs[pack][0], size: A.packs[pack][1], got: 0, has: false, job: null, kits: [], then: [] })).kits.push(kit);
+  (packs[pack] || (packs[pack] = { k: pack, file: S.packs[pack][0], size: S.packs[pack][1], got: 0, has: false, job: null, kits: [], then: [] })).kits.push(kit);
 }
 
 // ---------- fetching ----------
@@ -62,6 +72,13 @@ function fill(kit, b) {
   const { n, mx } = kit, u = unpack(b, kit.at, kit), P = new Uint16Array(n * 4), at = (a, norm) => new THREE.BufferAttribute(a, 4, norm);
   // half floats on the graphics card: 8 bytes for a place instead of 12
   for (let i = 0; i < n * 4; i++) P[i] = i % 4 == 3 ? 15360 : half(u.p[i] / 32767 * mx);
+  // guns: the unused alpha says how high a point is, 0 lowest to 255 highest painted one, for icing and snow on top
+  if (A.boxes[kit.k]) {
+    let lo = 1e9, hi = -1e9;
+    const paint = i => u.m[i * 4 + 1] > 127, y = i => u.p[i * 4 + 1];
+    for (let i = 0; i < n; i++) if (paint(i)) { lo = Math.min(lo, y(i)); hi = Math.max(hi, y(i)); }
+    if (hi > lo) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = Math.max(0, Math.min(255, (y(i) - lo) / (hi - lo) * 255));
+  }
   const list = { position: new THREE.Float16BufferAttribute(P, 4), normal: at(u.N, true), color: at(u.c, true), aM: at(u.m, true) };
   list.position.array = P;
   if (u.si) { list.skinIndex = at(u.si); list.skinWeight = at(u.sw, true); }
@@ -99,7 +116,31 @@ function when(k, f) {
 // ---------- meshes ----------
 const INK = inkMat(.024), BODY = toon(), guns = [], inks = {}, twins = {};
 // one material pair per weapon skin, shared by everyone wearing it
-const gunMat = s => guns[s] || (guns[s] = { m: toon({ skin: s }), i: inkMat(.02, s) });
+function gunMat(s) {
+  const e = guns[s] || (guns[s] = { m: toon({ skin: s }), i: ALL[s].move || ALL[s].line || /\bsee\b/.test(ALL[s].color) || !s ? inkMat(.02, s) : gunMat(0).i, in: new Map() });
+  e.used = performance.now();
+  return e;
+}
+// Every skin is a program for the graphics card, which takes a moment to build. So it is built on the side, and the gun
+// is plain until it is ready. Runs f later and gives false while a skin is not ready for a scene. No scene: dress at once
+function fitted(s, scene, f) {
+  if (!s || !scene) return true;
+  const e = gunMat(s), d = e.in.get(scene);
+  if (d?.ok) return true;
+  if (d) { if (f) d.then.push(f); return false; }
+  const job = { ok: false, then: f ? [f] : [] }, g = new THREE.Group();
+  e.in.set(scene, job);
+  g.add(new THREE.Mesh(NOTHING, e.m), new THREE.Mesh(NOTHING, e.i));
+  Promise.race([G.gl.compileAsync(g, G.cam, scene), sleep(4000)]).catch(() => {}).then(() => { job.ok = true; for (const q of job.then.splice(0)) q(); tidy(); });
+  return false;
+}
+// somebody who tries on everything in the locker should not fill the graphics card
+function tidy() {
+  const worn = new Set([0]), looks = [G.save.data, ...[...G.players.values()].map(p => p.look)];
+  for (const l of looks) for (const s of [l.skin, ...Object.values(l.skins || {})]) worn.add(s);
+  const old = guns.map((e, s) => s).filter(s => !worn.has(s) && [...guns[s].in.values()].every(d => d.ok)).sort((a, b) => guns[b].used - guns[a].used);
+  for (const s of old.slice(14)) { guns[s].m.dispose(); if (guns[s].i !== guns[0]?.i) guns[s].i.dispose(); delete guns[s]; }
+}
 const LIMIT = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 3);
 
 // Small on screen means fewer triangles. Runs as each mesh is drawn and takes effect in the next frame.
@@ -116,6 +157,9 @@ function detail(r, s, cam) {
 const NOTHING = new THREE.BufferGeometry();
 for (const q in empty) NOTHING.setAttribute(q, empty[q]);
 NOTHING.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+// the moving parts of each weapon
+const moving = {};
+for (const k in kits) { const [, w, n] = /^([a-z0-9]+)_(\w+)$/i.exec(k) || []; if (MORE[w] && kits[w] && n != 'left') (moving[w] ||= []).push(n); }
 function dress(o, k, line) {
   o.geometry = line ? ink[k] : geo[k];
   o.line = line; o.kit = kits[k];
@@ -147,10 +191,35 @@ function rigged(k, skin, limit, plain) {
   return Object.assign(g, { bones, rest, mat, inkMat: im, skeleton: sk, dispose() { mat.dispose(); g.mat2?.dispose(); sk.dispose(); } });
 }
 
+// Puts o on the outside of the gun's painted parts. u 0..1 from the back to the front, a around the barrel: 0 top, 1.57 left.
+// up moves it away from the surface. o's y axis points outwards
+const UP = new THREE.Vector3(0, 1, 0), out = new THREE.Vector3();
+function sit(kit, b, o, u, a, up = 0) {
+  let r = o.seat;
+  if (r === undefined) {
+    r = b.r;
+    if (kit.has) {
+      const P = kit.g[0].attributes.position, M = kit.g[0].attributes.aM, z = b.z0 + (b.z1 - b.z0) * u, s = Math.sin(a), c = Math.cos(a);
+      r = -1e9;
+      for (let i = 0; i < P.count; i++) {
+        if (M.getY(i) < .5 || Math.abs(P.getZ(i) - z) > .07) continue;
+        const x = P.getX(i), y = P.getY(i) - b.c, d = x * s + y * c;
+        if (d > r && Math.abs(x * c - y * s) < .09) r = d;
+      }
+      o.seat = r = r > -1e9 ? r : b.r * .8;
+    }
+  }
+  out.set(Math.sin(a), Math.cos(a), 0);
+  o.position.set(0, b.c, b.z0 + (b.z1 - b.z0) * u).addScaledVector(out, r + up);
+  o.quaternion.setFromUnitVectors(UP, out);
+}
+
 export const assets = {
   geo, ink, BODY, INK, gunMat, grips: A.grips,
   // is this mesh here right now
-  has: k => k in kits ? kits[k].has : !!geo[k],
+  has: k => k in kits ? MORE[k] ? packs[kits[k].pack].has : kits[k].has : !!geo[k],
+  // send for a mesh nobody shows yet
+  want(k) { if (kits[k] && !assets.has(k)) when(k); },
   light: k => kits[k]?.far,
   // is everything a pack name or list stands for here. ready('match') = all a match needs
   ready: k => (k == 'match' ? MATCH : [k]).every(p => packs[p]?.has),
@@ -163,20 +232,45 @@ export const assets = {
     return o;
   },
   swap(o, k) { dress(o, k, 0); dress(o.children[0], k, 1); },
-  // weapon with a skin, as a Group. Barrel points along +z. call g.animate(t) each frame for its moving pieces
-  gun(k, s = 0) {
-    const g = new THREE.Group(), M = gunMat(s), own = k + (s || ''), m = assets.mesh(kits[own]?.has ? own : k, M.m, M.i);
-    g.add(m); g.body = m;
+  // weapon with a skin, as a Group. Barrel points along +z. call g.animate(t) each frame for its moving pieces.
+  // g.parts holds the pieces that move, g.second the left one of a pair. g.toy = something else until the real one is here
+  // scene: where it will be drawn, see fitted
+  gun(k, s = 0, scene = G.scene) {
+    if (!drawn(s)) s = 0;
+    if (MORE[k] && !assets.has(k)) {
+      assets.want(k);
+      const q = MORE[k].stand || 'shotgun', g = Object.assign(assets.gun(MORE[q] ? 'shotgun' : q, s, scene), { toy: true });
+      if (WEAPONS[k].two) { g.second = assets.gun('shotgun', s, scene); g.second.position.x = .9; g.add(g.second); }
+      return g;
+    }
+    const g = new THREE.Group(), D = ALL[s], own = D.own ? k + s : k, late = [];
+    const mesh = k => { const o = assets.mesh(k); wear(o, M); late.push(o); return o; }, wear = (o, M) => { o.material = M.m; o.children[0].material = M.i; o.children[0].renderOrder = M.i.transparent ? 1 : 0; }, go = () => { for (const o of late) wear(o, gunMat(s)); };
+    // the outline of a see-through gun comes after it, so it only shows around it
+    const M = gunMat(fitted(s, scene, go) ? s : 0);
+    const m = mesh(kits[own]?.has ? own : k);
+    g.add(m); g.body = m; g.parts = {}; g.moving = [];
+    for (const n of moving[k] || []) { const o = g.parts[n] = mesh(k + '_' + n); o.name = n; g.add(o); g.moving.push(o); }
     if (kits[own] && !kits[own].has) when(own, () => assets.swap(m, own));
     if (k == 'minigun') {
-      const b = new THREE.Group(), q = assets.mesh('barrels');
+      const b = new THREE.Group(), q = mesh('barrels');
       b.position.y = .12; q.position.y = -.12; b.add(q); g.add(b); g.spin = b;
     }
-    const box = A.boxes[k], L = box ? (GEAR[s] || []).filter(n => kits[n]).map(n => { const o = assets.mesh(n, M.m, M.i); o.castShadow = false; g.add(o); return o; }) : [];
-    g.animate = t => L.forEach((o, i) => gearAt(s, i, o, t, box));
+    // a pair lies crossed until somebody takes the left one out
+    if (WEAPONS[k]?.two) {
+      const o = g.second = new THREE.Group();
+      o.parts = {}; o.add(mesh(kits[k + '_left'] ? k + '_left' : k));
+      for (const q of g.moving) o.add(o.parts[q.name] = mesh(k + '_' + q.name));
+      o.position.set(.4, .5, -.2); o.rotation.set(-.3, -.45, 0); g.add(o);
+    }
+    const box = A.boxes[k], b = box && { z0: box.z0, z1: box.z1, c: box.c, r: box.r, L: box.z1 - box.z0, m: (box.z0 + box.z1) / 2, sit: (o, u, a, up) => sit(kits[k], box, o, u, a, up) };
+    const L = b ? (D.gear || []).filter(n => kits[n]).map(n => { const o = mesh(n); o.castShadow = false; g.add(o); return o; }) : [];
+    g.animate = t => L.forEach((o, i) => { o.visible = true; o.scale.setScalar(1); o.rotation.set(0, 0, 0); D.at(o, i, t, b); });
     g.animate(0);
     return g;
   },
+  // builds a skin ahead of time. Gives a promise
+  wear: s => new Promise(r => { if (!drawn(s) || fitted(s, G.scene, r)) r(); }),
+  fitted: (s, scene) => fitted(s, scene),
   // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
   // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
   body(char = 0, fit = 0) {
@@ -202,10 +296,10 @@ export const assets = {
     g.setGrip(.25);
     return g;
   },
-  // For pictures of things ('gun:rpg:3', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
+  // For pictures of things ('gun:rpg:3', 'pow:speed', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture(key) {
     const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
-    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !kits[k].has);
+    const need = (kind == 'pow' ? [POWERS[a]?.mesh] : kind == 'gun' ? [a, ALL[b]?.own ? a + b : a, a == 'minigun' ? 'barrels' : a, ...A.boxes[a] && ALL[b]?.gear || []] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !assets.has(k));
     for (const k of need) when(k);
     return !need.length;
   },

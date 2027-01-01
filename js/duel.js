@@ -3,6 +3,7 @@
 // The host alone starts rounds (duelround) and ends them (duelend). n is the round, and a draw plays the same one
 // again with another seed. An old or doubled message is known by these two and does nothing.
 import { V, clamp, rng } from './core.js';
+import { MORE } from './guns/index.js';
 
 const BEST = 5, COUNT = 3.2, ROUND = 75, END = 1.8, SLOW = 1.2;
 const TRADE = .25;     // both splatted within this time is a draw
@@ -10,7 +11,9 @@ const REPLAYS = 2;     // draws in a row before a coin decides
 const GONE = .5;       // seconds without the other player before the one who stayed wins. The relay has already waited for them
 // One from each row: something for far, something for the middle, something for close up.
 // Nothing that stuns, holds or finds its target alone.
+// far, middle and close
 const POOL = [['minigun', 'sniper', 'rpg'], ['toaster', 'plunger', 'boomerang'], ['shotgun', 'flame', 'glove']];
+for (const k in MORE) if (MORE[k].duel >= 0) POOL[MORE[k].duel].push(k);
 // A broken line pauses the round, twice a duel for each player. It goes on from both ends with the health, damage and
 // time there was. After that, or when somebody drops out this soon after being hit, the round is lost instead
 const PAUSES = 2, SORE = 2;
@@ -116,6 +119,7 @@ function onEnd(d, from) {
   else {
     D.ties = 0;
     if (!D.left) D.wins[win] = Math.min(BEST, (D.wins[win] || 0) + 1);
+    if (!D.left && D.ids.includes(G.me)) tools.round(win === G.me);
   }
   count();
   for (const id of D.ids) { const p = P(id); if (p) p.st = {}; }
