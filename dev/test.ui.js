@@ -81,7 +81,9 @@ function check() {
 function uneven() {
   const out = new Set(), name = e => (e.textContent.trim() || e.placeholder || e.getAttribute('aria-label') || e.className).slice(0, 18);
   const l = [...document.querySelectorAll('#menu>:not([hidden]) :is(button,input,.myname),#touch:not([hidden]) button')]
-    .filter(e => e.offsetWidth && !/range|checkbox/.test(e.type)).map(e => [e, e.getBoundingClientRect()]);
+    .filter(e => e.offsetWidth && !/range|checkbox/.test(e.type)).map(e => [e, e.getBoundingClientRect()])
+    // scrolled out of its list: not to be seen
+    .filter(([e, r]) => { const c = e.closest('.cards')?.getBoundingClientRect(), y = (r.top + r.bottom) / 2; return !c || y > c.top && y < c.bottom; });
   for (const [a, r] of l) {
     if (a.matches('button,input') && Math.min(r.width, r.height) < 39.5) out.add(`small ${name(a)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     if (!a.matches('.holdfill') && a.scrollWidth > a.clientWidth + 1) out.add('cut ' + name(a));
