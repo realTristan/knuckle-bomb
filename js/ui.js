@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
+import { initCrew, dancer, clearCrew, drawCrew, moveAt, clock } from './crew.js';
 import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 
@@ -552,9 +553,10 @@ function party(r) {
   if (sig == crewSig) return;
   if (r && crewSig && !r.random && n > crewN) G.audio?.ui?.('equip');
   crewSig = sig; crewN = n;
-  $('.crew', box).replaceChildren(...(r ? r.people : []).map(p => {
+  clearCrew();
+  $('.crew', box).replaceChildren(...(r && !r.random ? r.people : []).map((p, i) => {
     const li = el('li', p.me ? 'me' : '');
-    li.append(pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1), el('b', '', p.name), el('small', '', p.host ? 'Host' : p.me ? 'You' : ''));
+    li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1) : dancer(p.look, i), el('b', '', p.name), el('small', '', p.host ? 'Host' : p.me ? 'You' : ''));
     return li;
   }));
 }
@@ -762,6 +764,7 @@ function again() {
   if (G.rules?.rematch) G.rules.rematch(); else play(G.mode);
 }
 const WIN = { play: 'victory' }, SAD = { play: 'sad' }, IDLE = { play: 'rest' };
+const DANCE = { play: 'rest', fx: 'dance', beat: 0, dance: '' };
 function makePodium(top) {
   dropPodium();
   const g = new THREE.Group(), SIZE = [[0, 3, 0], [-3.9, 1.8, .2], [3.9, 1.1, .2]], COL = ['#ffcb1f', '#ee2f78', '#2f6df6'];
@@ -854,7 +857,8 @@ function menuFrame(raw) {
   if (tossed(hero, raw)) return;
   hero.g.position.set(hero.x, hero.y + bob * hero.k, -hero.z);
   hero.g.rotation.set(0, hero.yaw + (calm ? 0 : Math.sin(hero.t * .7) * .15), calm ? 0 : Math.sin(hero.t * 1.1) * .03);
-  hero.tick(raw, IDLE);
+  if (!calm) { DANCE.beat = G.audio?.beat ?? 0; DANCE.dance = moveAt(clock(raw), 0); }
+  hero.tick(raw, calm ? IDLE : DANCE);
 }
 function leaveMenuCam() {
   menuCam = false;
@@ -1125,6 +1129,7 @@ export function init(g) {
   addEventListener('pointerdown', () => { keys = false; }, true);
   sounds();
   initHero(G, $('.home'));
+  initCrew(G, showMonke);
   applySet('vol');
   G.on('screen', ({ s }) => onScreen(s));
   G.on('started', started);
@@ -1144,6 +1149,7 @@ export function reset(g, mode) {
 let netT = 0;
 export function update(g, dt) {
   const raw = G.raw;
+  if (G.screen == 'join') { clock(raw); drawCrew(raw); }
   snapSome();
   // alone, a menu really pauses the game
   if (G.screen && G.screen != 'results' && !G.online && G.mode != 'menu' && G.phase == 'play') G.freeze = Math.max(G.freeze, .1);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
-import { makeAnim } from './anim.js';
+import { makeAnim, DANCES } from './anim.js';
 import { starGeometry } from './fx.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -229,7 +229,7 @@ function dress(pop) {
     N.body.add(shownGun.g);
   }
   if (pop == 'gun') { N.ayv += 7; N.kick = 0; }
-  if (pop == 'monke') { M.ayv += 7; act('dance', 2.2); if (M.show.anim) M.show.anim.danceK = Math.random() * 4 | 0; }
+  if (pop == 'monke') { M.ayv += 7; act('dance', 2.2); if (M.show.anim) M.show.anim.danceK = Math.random() * DANCES.length | 0; }
 }
 function act(k, s) { M.act = k; M.actT = s; }
 

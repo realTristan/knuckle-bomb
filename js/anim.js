@@ -8,6 +8,7 @@
 // state (reuse one object, every field is optional): v velocity Vector3, yaw, pitch, fire bool, gun key or null, scale,
 //   move 'ground'|'air'|'slide'|'climb'|'jet'|'slam'|'ride', steer -1..1,
 //   beat 0..1 phase of the music, dances lock to it,
+//   dance a name from DANCES, or one is picked,
 //   fx null|'stun'|'ice'|'bubble'|'dance'   play null|'victory'|'sad'|'rest' (rest = idle with the gun lowered)
 // one shots: hit(x,z,power,head) direction of the blow in the world, recoil(), reload(sec), toss(), fling(point,parent),
 //   emote(name), spawn(), die(), revive(), pop(power) squash kick
@@ -523,10 +524,64 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 2;
   },
+  // the silly ones count in beats. Arms like cooked noodles
+  noodle(a, b) {
+    const s = sin(b * PI), up = Math.abs(cos(b * PI));
+    set3(HP, s * 0.16, -0.12 * up, 0);
+    set3(HR, 0, 0, -s * 0.2);
+    set3(CR, 0, sin(b * PI * 0.5) * 0.25, s * 0.34);
+    set3(HD, 0.1, 0, s * 0.4);
+    for (let i = 0; i < 2; i++) {
+      const w = sin(b * PI * 2 + i * 1.6);
+      hand(i, 0.34 + w * 0.34, 0.66 + sin(b * PI * 2 + i * 2 + 1) * 0.16, 0.1);
+      foot(i, 0.14, Math.max(0, i ? s : -s) * 0.12, 0, 0);
+    }
+    P[UP] = 2;
+  },
+  // turned round, hands on the knees, all behind
+  wiggle(a, b) {
+    const s = sin(b * TAU), look = ss(b % 8, 5.4, 6) * (1 - ss(b % 8, 7.5, 8));
+    set3(HP, s * 0.2, -0.24, 0);
+    set3(HR, 0.42, PI + s * 0.34, s * 0.2);
+    set3(CR, 0.2, -s * 0.3, -s * 0.2);
+    set3(HD, 0.15, PI - look * 2, s * 0.1);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.16, -0.58, 0.34);
+      foot(i, 0.2, 0, 0, 0);
+    }
+    P[UP] = 2;
+  },
+  // scratching both armpits while hopping from foot to foot
+  itchy(a, b) {
+    const s = sin(b * PI), hop = Math.abs(s), q = sin(b * TAU * 2) * 0.09;
+    set3(HP, s * 0.12, -0.2 + hop * 0.26, 0);
+    set3(HR, 0.08, s * 0.3, -s * 0.24);
+    set3(CR, 0.1, 0, s * 0.18);
+    set3(HD, -0.25 * hop, 0, -s * 0.3);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.06, -0.22 + q * (i ? 1 : -1), 0.16);
+      foot(i, 0.2, Math.max(0, i ? -s : s) * 0.42, 0.06, 0.3);
+    }
+    P[UP] = 2;
+  },
+  // stiff as a plank, arms flapping, feet pointing out, tipping over further and further
+  penguin(a, b) {
+    const s = sin(b * PI), f = Math.abs(sin(b * TAU)), more = 0.16 + 0.24 * ss(b % 8, 2, 7);
+    set3(HP, s * 0.2, 0.02, 0);
+    set3(HR, 0, s * 0.25, s * more);
+    set3(CR, -0.12, 0, 0);
+    set3(HD, -0.15, sin(b * PI * 0.5) * 0.5, -s * more * 0.8);
+    for (let i = 0; i < 2; i++) {
+      hand(i, 0.5 + f * 0.22, -0.42 + f * 0.36, -0.06);
+      foot(i, 0.12, Math.max(0, i ? s : -s) * 0.3, 0.05, -0.3);
+    }
+    P[UP] = 2;
+  },
 };
 // seconds of dance time per beat
-const BEAT = { groove: 0.748, twist: 0.374, floss: 0.349, disco: 0.374, victory: 0.838 },
-  DANCES = ['groove', 'twist', 'floss', 'disco'];
+const BEAT = { groove: 0.748, twist: 0.374, floss: 0.349, disco: 0.374, victory: 0.838, noodle: 1, wiggle: 1, itchy: 1, penguin: 1 };
+export const SILLY = ['noodle', 'wiggle', 'itchy', 'penguin'],
+  DANCES = ['groove', 'twist', 'floss', 'disco', ...SILLY];
 const NAMES = [
     'idle',
     'run',
@@ -904,7 +959,7 @@ export function makeAnim(body) {
     let to = 0,
       mixR = 0;
     const fx = s.fx;
-    if (fx == 'dance' && W[IX.dance] < 0.01) a.danceK = (Math.random() * 4) | 0;
+    if (fx == 'dance' && W[IX.dance] < 0.01) a.danceK = (Math.random() * DANCES.length) | 0;
     if (a.dead) to = IX.dead;
     else if (fx && IX[fx] !== undefined) to = IX[fx];
     else if (s.play && s.play != 'rest') to = IX[s.play] || 0;
@@ -973,7 +1028,7 @@ export function makeAnim(body) {
       if (W[i]) {
         P.fill(0);
         const n = NAMES[i],
-          k_ = n == 'dance' ? DANCES[a.danceK] : n == 'emote' ? em || a.lastEm : n;
+          k_ = n == 'dance' ? s.dance || DANCES[a.danceK] : n == 'emote' ? em || a.lastEm : n;
         if (k_) POSES[k_](a, BEAT[k_] ? beats * BEAT[k_] : n == 'emote' ? emT : t);
         const w = W[i] / sum;
         for (let j = 0; j < N; j++) A[j] += P[j] * w;
