@@ -139,7 +139,7 @@ const triggers = () => {
 };
 
 // one against one, with the other side as a target that the test moves about
-const duels = () => {
+const duels = async () => {
   const { ok, step, key, target } = T, ends = [], rounds = [];
   G.on('duelend', d => ends.push(d)); G.on('duelround', d => rounds.push(d));
   const without = ['fx', 'audio', 'monkes'], go = s => step(s, null, without);

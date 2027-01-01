@@ -248,7 +248,7 @@ export default {
       ding({ tone, notes }) { tone('sine', 1047, 1047, .45, .3, { rv: .6 }); notes('triangle', 262, [0, 4, 7, 11, 14, 11, 7], .115, .16, .45, { dl: .06, rv: .3, lp: 2600 }); tone('sine', 87, 131, .8, .25, { a: .05 }); tone('sine', 110, 55, .12, .7); },
       drop({ tone, noise, dip }) { tone('sawtooth', 900, 60, .17, .75, { lp: 2200 }); noise('lowpass', 1900, 90, .5, 1.1, { dl: .05, rv: .6 }); tone('sine', 130, 29, .5, 1.3, { dl: .05 }); noise('bandpass', 2400, 900, .05, .6, { dl: .05 }); dip(.4, .4); },
     },
-    limits: { loud: 0.6, reach: 17, extra: 1.6, prio: 1.3 },
+    limits: { loud: 0.5, reach: 17, extra: 1.6, prio: 1.3 },
     bot: { arc: [13, 1.5], feet: 1 }, puff: { c: '#fff3a0', d: '#f0b429', v: 15, n: 4, s: .24, g: 6, life: .5 },
   },
 
@@ -379,7 +379,7 @@ export default {
       travel({ tone, noise, dip }) { noise('bandpass', 260, 3200, .2, 1.8, { q: 2.5 }); tone('sine', 160, 900, .17, .7, { vib: [28, 60] }); noise('lowpass', 3000, 250, .4, .8, { dl: .18, rv: .5 }); tone('sine', 150, 45, .25, 1, { dl: .18 }); dip(.6, .3); },
       clog({ tone, noise }) { for (let i = 0; i < 3; i++) tone('sine', 210 - i * 30, 95, .08, .6, { dl: i * .1 }); noise('lowpass', 600, 250, .25, .5, { q: 6 }); },
     },
-    limits: { extra: 1.3 },
+    limits: { extra: 1.5 },
     duel: 1, puff: { c: '#ffffff', d: '#4bc8f5', v: 22, n: 5, s: .2, g: 14, life: .55, wide: 2, star: 0 },
   },
 
@@ -643,7 +643,7 @@ export default {
     sound({ tone, noise, throat, rr }) {
       const f = rr(.95, 1.06);
       noise('highpass', 2800, 1500, .025, .6); tone('sine', 140, 48, .18, .8);
-      for (let i = 0; i < 7; i++) { noise('lowpass', 900 + i * 90, 260, .035, .7 - i * .06, { dl: i * .046 }); tone('sine', 78 + i * 5, 50, .035, .5 - i * .04, { dl: i * .046 }); }
+      for (let i = 0; i < 4; i++) { noise('lowpass', 900 + i * 150, 260, .045, .75 - i * .1, { dl: i * .08 }); tone('sine', 78 + i * 8, 50, .045, .5 - i * .07, { dl: i * .08 }); }
       throat(480 * f, 1.25, .8, .2, 1); tone('square', 1480, 1480, .05, .28, { lp: 3600, dl: .02 }); tone('square', 1976, 1976, .06, .28, { lp: 3600, dl: .07 });
     },
     sounds: { nag({ tone, noise, throat, rr }) { throat(rr(520, 680), rr(.8, 1.5), rr(.8, 1.2), .11, .75); noise('bandpass', 2600, 1300, .025, .5, { q: 2 }); tone('sine', 210, 90, .06, .4); } },

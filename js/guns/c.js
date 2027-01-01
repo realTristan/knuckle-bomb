@@ -466,7 +466,7 @@ export default {
     },
     sound({ tone, noise, rr }) {
       const f = rr(.9, 1.12);
-      noise('bandpass', 480 * f, 2100, .12, .7, { q: 1.5, a: .03 }); noise('lowpass', 420, 900, .1, .4, { a: .02, q: 4 });
+      noise('bandpass', 480 * f, 2100, .2, .9, { q: 1, a: .03 }); noise('lowpass', 420, 900, .1, .4, { a: .02, q: 4 });
       for (let i = 0; i < 3; i++) noise('bandpass', 950 + i * 200, 600, .025, .3, { dl: .02 + i * .034, q: 4 });
       tone('sine', 95, 150, .1, .5, { a: .02 });
     },
@@ -476,7 +476,7 @@ export default {
         for (let i = 0; i < 3; i++) tone('sine', rr(380, 700), rr(700, 1200), .04, .16, { dl: .06 + i * .035 });
       },
     },
-    limits: { loud: 2, lim: [.08, 4], extra: 0.35 },
+    limits: { loud: 2, lim: [.08, 4], extra: 0.28 },
     duel: 2, puff: { c: '#8feaff', d: '#4bb8ff', v: 9, n: 5, s: .18, g: 16, life: .5, wide: 5, star: 0 },
   },
 
@@ -557,7 +557,7 @@ export default {
         [[318, .9, .5], [577, .75, .4], [861, .6, .3], [1332, .42, .2], [1979, .3, .12]].forEach(([q, d, v], i) => tone(i ? 'sine' : 'triangle', q * f * 1.02, q * f, d, v, { rv: .5, vib: [7, q * .004] }));
       },
     },
-    limits: { loud: 1.7, lim: [.09, 4], extra: 0.35 },
+    limits: { loud: 1.7, lim: [.09, 4], extra: 0.28 },
     duel: 2, puff: { c: '#ffffff', d: '#c3cbe0', v: 8, n: 4, s: .2, life: .3, wide: 5 },
   },
 
@@ -603,7 +603,7 @@ export default {
         tone('sine', 700, 2300, .55, .17, { dl: .07, rv: .6 }); dip(.35, .4);
       },
     },
-    limits: { loud: 1.8, lim: [.08, 4], prio: 1.2, extra: 0.45 },
+    limits: { loud: 1.8, lim: [.08, 4], prio: 1.2, extra: 0.35 },
     duel: 2, puff: { c: '#a98bff', d: '#ffcb1f', v: 12, n: 5, s: .22, life: .35, wide: 5, cd: .5 },
   },
 
@@ -709,13 +709,13 @@ export default {
     },
     sound({ tone, noise, rr }) {
       const f = rr(.9, 1.15);
-      noise('bandpass', 1100 * f, 2600, .055, .6, { q: 2, a: .015 }); tone('sine', 120, 210, .05, .5, { a: .012 }); tone('triangle', 620 * f, 880 * f, .035, .1, { a: .01 });
+      noise('bandpass', 900 * f, 2600, .13, .9, { q: 1, a: .015 }); tone('sine', 120, 210, .05, .5, { a: .012 }); tone('triangle', 620 * f, 880 * f, .035, .1, { a: .01 });
     },
     sounds: {
       jab({ tone, noise }) { noise('bandpass', 1900, 800, .025, .9, { q: .8 }); noise('lowpass', 900, 300, .06, .7); tone('sine', 185, 75, .09, .9); },
       cross({ tone, noise, dip }) { noise('bandpass', 1300, 500, .03, 1, { q: .7 }); noise('lowpass', 620, 130, .15, 1); tone('sine', 128, 38, .24, 1.25); tone('triangle', 260, 120, .06, .5); noise('bandpass', 2600, 1700, .06, .2, { dl: .05, q: 5 }); dip(.6, .2); },
     },
-    limits: { loud: 2, lim: [.06, 5], extra: 0.35 },
+    limits: { loud: 2, lim: [.06, 5], extra: 0.26 },
     duel: 2, puff: { c: '#ffffff', d: '#ffb01f', v: 12, n: 3, s: .22, life: .22, wide: 4, cd: .2 },
   },
 };

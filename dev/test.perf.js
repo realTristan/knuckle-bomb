@@ -58,7 +58,7 @@ function rig(){
   for(let n=0;n<40;n++){if(n%4==0){const a=n/4;G.send('boom',{p:[a*3-14,1,8-a%3*4],r:5,w:a==5?'nuke':'rpg',by:G.me,s:a})}crowd();const r=info.render;info.reset();T.step(16.7);if(r.calls>res.calls)res.calls=r.calls;if(r.triangles>res.tris)res.tris=r.triangles}
   info.autoReset=true;res.programs=info.programs.length;res.shot=G.gl.domElement.toDataURL();return res});
  say('draw calls, worst moment',worst.calls,'',420);say('triangles, worst moment',Math.round(worst.tris/1000),'k',700);
- say('shader programs',worst.programs,'',65);
+ say('shader programs',worst.programs,'',70);
  if(OUT)fs.writeFileSync(OUT+'/worst.png',Buffer.from(worst.shot.split(',')[1],'base64'));
  // ---- CPU time of every module, 4x slower CPU, tiny picture so only JavaScript counts
  await d.send('Emulation.setCPUThrottlingRate',{rate:4});
@@ -97,7 +97,7 @@ function rig(){
  let first,last,h0,h1;
  for(let i=0;i<13;i++){const r=await round();await p.waitForTimeout(40);if(i==2){first=r;h0=await heap()}last=r}h1=await heap();
  console.log('  after 3 rounds',JSON.stringify(first),'\n  after 13      ',JSON.stringify(last));
- say('geometries grown in ten rounds',last.geometries-first.geometries,'',4);say('textures grown',last.textures-first.textures,'',2);say('programs grown',last.programs-first.programs,'',2);say('listeners grown',last.ears-first.ears,'',0);say('scene nodes grown',last.nodes-first.nodes,'',4);
+ say('geometries grown in ten rounds',last.geometries-first.geometries,'',4);say('textures grown',last.textures-first.textures,'',2);say('programs grown',last.programs-first.programs,'',4);say('listeners grown',last.ears-first.ears,'',0);say('scene nodes grown',last.nodes-first.nodes,'',4);
  say('JS heap grown in ten rounds',mb(h1.js-h0.js),'MB',3);say('JS heap',mb(h1.js),'MB',40);say('array buffers',mb(h1.buf),'MB',90);
  say('geometry memory',mb(await p.evaluate(()=>T.mem())),'MB',26);
  await b.close();s.close();

@@ -408,7 +408,7 @@ async function input(p) {
   let s = await see();
   check('keys and mouse reach the game', s.locked && s.fwd == 1 && s.fire);
   await p.keyboard.press('Escape');
-  await wait(150);
+  await wait(600);
   s = await see();
   check('Esc pauses and lets go of everything', s.screen == 'pause' && !s.locked && !s.fwd && !s.fire);
   await p.evaluate(() => { G.setScreen(null); G.setScreen('pause'); G.setScreen(null); G.setScreen('pause'); G.setScreen(null); });

@@ -460,11 +460,25 @@ function spawnPoint(p) {
   }
   return best || V(0, W?.ground ? W.ground(0, 0, 200) : 0, 0);
 }
+// towards the middle of the map, unless something stands in the way
+function facing(s) {
+  const mid = Math.atan2(s.x, s.z);
+  if (G.mode == 'practice' || !G.world.ray) return mid;
+  const o = V(s.x, s.y + 1.5, s.z), d = V(0, 0, 0);
+  let best = mid, top = -1;
+  for (const a of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.6, -2.6]) {
+    let open = 99;
+    for (const b of [-.25, 0, .25]) open = Math.min(open, G.world.ray(o, d.set(-Math.sin(mid + a + b), 0, -Math.cos(mid + a + b)), 22)?.t ?? 22);
+    const v = open - Math.abs(a) * 3;
+    if (v > top) { top = v; best = mid + a; }
+  }
+  return Math.atan2(Math.sin(best), Math.cos(best));
+}
 function respawn(p) {
   if (!p || !G.mine(p) || G.mode == 'menu') return;
   if (inDuel()) return duel.settle(p);
   const s = p.dummy && p.home ? p.home : spawnPoint(p);
-  G.send('spawn', { id: p.id, p: arr(s), yaw: +Math.atan2(s.x, s.z).toFixed(3) });
+  G.send('spawn', { id: p.id, p: arr(s), yaw: +facing(s).toFixed(3) });
 }
 function onSpawn(d, from) {
   const p = P(d.id);
