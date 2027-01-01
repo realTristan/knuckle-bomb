@@ -208,6 +208,7 @@ function fire(p,d){
   if(k.last!==w){k.last=w;k.cool=Math.max(k.cool,.2);k.left=k.pull=0}
   // pulling it again by hand may be faster than holding it
   if(D.tap&&(k.want<G.time||p.id===G.me&&!p.firing))k.cool=Math.min(k.cool,D.tap-(G.time-k.fired));
+  if(k.rel[w]>0&&k.want<G.time&&p.id===G.me&&!endless())sound('empty',p.p,{own:true,w});
   k.want=G.time+.09;
   if(k.spin<(D.spin||0)||k.cool>0||k.rel[w]>0&&!endless()||w=='boomerang'&&k.out||D.power&&p.power!==w)return false;
   if(w=='boombox'&&G.audio?.beat>.3&&G.time-k.fired<.5)return false;     // wait for the drum, one beat at most
@@ -245,7 +246,10 @@ function shoot(p,d,x){
   const say={id:p.id,w,o:arr(o),d:dir3(d),s:seed};if(x!=null)say.x=x;
   if(D.batch){k.batch++;k.rest=say;if(G.time-k.sent>=.11)tell(k)}else G.send('shot',say);
   if(D.power){p.power=null;k.back=.55}
-  else if(D.clip&&p.ammo[w]<=0&&!endless())k.rel[w]=D.rel+D.cd*.6;
+  else if(D.clip&&p.ammo[w]<=0&&!endless()){
+    k.rel[w]=D.rel+D.cd*.6;
+    if(self)after(p,Math.min(.25,D.cd*.6),p=>{if(p.w===w&&k.rel[w]>0)sound('reload',p.p,{own:true,vol:.8,w})});
+  }
   return true;
 }
 function tell(k){
@@ -255,7 +259,7 @@ function tell(k){
 function reload(p){
   const D=DEFS[p?.w];if(!D?.clip)return;
   const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??D.clip)>=D.clip)return;
-  k.rel[p.w]=D.rel;k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.7});
+  k.rel[p.w]=D.rel;k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
 }
 function remoteShot(d,from){
   const p=G.players.get(d.id);if(!p||G.mine(p)||p.owner!==from&&from!==G.me)return;
@@ -316,7 +320,7 @@ function feedback(d){
   const p=G.players.get(d.id);if(!p)return;
   centre(p,e1);e1.y+=d.head?1.5:.7;
   G.fx?.hitmark?.(!!d.head);
-  sound('hit',e1,{own:true});if(d.head)sound('head',e1,{own:true});
+  sound('hit',e1,{own:true,w:d.w});if(d.head)sound('head',e1,{own:true});
   const same=sumId===d.id&&G.time-sumT<.13&&G.time>=sumT;
   if(d.dmg>=12||d.head||!same){
     const n=Math.round(d.dmg+(sumId===d.id?sum:0));sum=0;sumId=d.id;sumT=G.time;
@@ -363,7 +367,7 @@ export function update(_,dt){
     const k=owners.get(p.id);if(!k||!G.mine(p))continue;
     const on_=k.want>G.time;k.cool-=dt;k.spin+=((on_?1:0)-k.spin)*Math.min(1,dt*(on_?9:2.5));
     for(const w in k.rel)if(k.rel[w]>0&&(k.rel[w]-=dt)<=0){
-      p.ammo[w]=DEFS[w].clip;if(p.id===G.me&&w===p.w)sound('reload',p.p,{own:true,vol:.5,pitch:1.2});
+      p.ammo[w]=DEFS[w].clip;if(p.id===G.me&&w===p.w)sound('loaded',p.p,{own:true,vol:.7,w});
     }
     if(k.rest&&G.time-k.sent>=.11&&p.alive)tell(k);
     if(k.left>0&&k.cool<=0)may(p)&&k.last===p.w?shoot(p,aimOf(p,V())):k.left=0;

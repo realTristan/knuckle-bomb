@@ -213,7 +213,7 @@ export const TYPES={
         s.v.lerp(d2.multiplyScalar(l<5?15:20),Math.min(1,dt*(5+s.t*3)));
       }
       const h=sweep(s,dt);face(s,s.v);s.g.rotateZ(Math.sin(s.t*40+s.ph)*.3);s.g.scale.setScalar(Math.min(1,.3+s.t*3));
-      if((s.tick-=dt)<0){s.tick=.5;sound('bees',s.p,{vol:.25,pitch:rr(.9,1.2)})}
+      if((s.tick-=dt)<0){s.tick=.5;sound('bees_hum',s.p,{vol:.4,pitch:rr(.9,1.2)})}
       if(h?.pl||h?.veh){strike(s,h,9,2);popBee(s);return drop(s)}
       if(h?.wall){bounce(s,h.wall.n,1,.9);s.v.y+=5}
       if(s.t>s.life){popBee(s);drop(s)}
@@ -281,7 +281,7 @@ export const TYPES={
         const h=sweep(s,dt,{ghost:true});
         if(h?.pl||h?.veh){strike(s,h,40,9,1.5);s.hit.push(h.veh||h.pl.id);sound('hit',s.p)}
       }
-      if((s.tick-=dt)<0){s.tick=.16;sound('boomerang',s.p,{vol:.3,pitch:1.2})}
+      if((s.tick-=dt)<0){s.tick=.16;sound('boomerang_spin',s.p,{vol:.5})}
       spark(s.g.position,{v:d3.copy(s.v).multiplyScalar(-.1),s:.5,c:'#ffe27a',life:.13,g:0});
       s.g.rotation.set(1.57,0,0);s.g.rotateX(s.t*24);
     },
@@ -412,7 +412,7 @@ export const TYPES={
     }},
 };
 function openHole(s){
-  s.state=1;s.t0=s.t;s.v.set(0,0,0);s.tick=0;sound('blackhole',s.p);
+  s.state=1;s.t0=s.t;s.v.set(0,0,0);s.tick=0;sound('blackhole_open',s.p);
   G.fx?.ring?.(s.p,7,.5,'#a35cff',0);
 }
 // the owner's client keeps telling where its black hole is

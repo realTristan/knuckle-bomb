@@ -7,7 +7,7 @@ export default [
     color: `vec2 g=q*9.,c=floor(g);vec2 o=.5+.25*(h2(c)-.5);float d=length(fract(g)-o);return vec4(mix(vec3(.2,.9,.78),h1(c)>.5?vec3(1.,.95,.6):vec3(1.),step(d,.16+.05*sin(t*3.+h1(c)*6.))),.2);`,
     move: `p.y-=w*(.05+.05*sin(t*2.4+floor(p.z*6.)*2.1));p.x+=w*.015*sin(t*3.+p.z*8.);`,
     // Bubblegum drip: a wet, stretchy pop
-    loud: 0.7,
+    loud: 1,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       tone('sine', rr(300, 380), rr(900, 1150), q ? .05 : .09, q ? .3 : .5);
       noise('lowpass', 1100, 300, q ? .05 : .13, q ? .3 : .55, { q: 7, dl: .02 });
@@ -23,7 +23,7 @@ export default [
     },
     view: [.75, .3, .6],
     // Disco: a funky synth stab that climbs with every shot
-    loud: 1.8,
+    loud: 2.4,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       const f = 330 * semi([0, 3, 5, 7, 10, 12, 10, 7][n % 8]);
       tone('sawtooth', f, f, q ? .06 : .16, q ? .13 : .24, { lp: q ? 2200 : 3000 });
@@ -36,7 +36,7 @@ export default [
     color: `vec2 m=q*4.+vec2(t*.22,sin(t*.3)*.2);vec4 v=vor(m,t*.5);float c=v.y+ns(m*3.)*.12;float w=.1+.12*heat+.03*sin(t*3.);vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.86,.25),smoothstep(w,w*.25,c));float e=smoothstep(w+.07,w,c);return vec4(mix(vec3(.13,.05,.1)+.05*h1(v.zw),hot,e),.35+.65*e);`,
     move: `p+=n*w*.018*(1.+sin(t*4.+p.z*6.));`,
     // Lava: a deep burn with crackling stones
-    loud: 1.4,
+    loud: 1.7,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       tone('sawtooth', 92, 40, q ? .07 : .3, q ? .3 : .5, { lp: 420 });
       noise('lowpass', 700, 180, q ? .07 : .4, q ? .3 : .6, { q: 2 });
@@ -53,7 +53,7 @@ export default [
       const a=-t*(.9+.2*i)+i*2.1;o.position.set(Math.cos(a)*(b.r+.34),b.c+.12+Math.sin(t*2+i*2)*.16,b.m+Math.sin(a)*(b.L*.36));o.rotation.y=Math.atan2(-Math.sin(a)*(b.r+.34),Math.cos(a)*b.L*.36)+3.14+Math.sin(t*11+i)*.22
     },
     // Aquarium: bubbles on their way up
-    loud: 0.7,
+    loud: .8,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       for (let i = 0; i < (q ? 1 : 5); i++) { const f = rr(420, 760) * (1 + i * .16); tone('sine', f, f * 2.1, .055, q ? .32 : .36, { dl: i * .055 }); }
       if (!q) noise('bandpass', 620, 1500, .26, .5, { q: 2.2, a: .04 });
@@ -69,7 +69,7 @@ export default [
     },
     view: [.75, .3, .6],
     // Galaxy: a shimmering laser
-    loud: 1,
+    loud: .75,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       tone('sine', 2100, 380, q ? .06 : .24, q ? .2 : .36, { rv: q ? 0 : .8, vib: [38, 130] });
       if (q) return;
@@ -86,7 +86,7 @@ export default [
       const k=Math.floor(t*9+i*.37),h=Math.abs(Math.sin(k*78.233+i*37.7)*43758.5)%1,a=h*6.28;o.visible=h>.25;o.position.set(Math.cos(a)*(b.r+.1),b.c+Math.sin(a)*(b.r+.1),b.m+(i-1)*b.L*.3);o.rotation.set(0,0,a);o.scale.set(1,1,.7+h*.8)
     },
     // Thunder: a sharp electric crack, then a roll
-    loud: 1.5,
+    loud: 1.6,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       noise('highpass', 5200, 2600, q ? .025 : .05, q ? .3 : .6);
       tone('square', rr(1500, 2300), 110, q ? .045 : .1, q ? .12 : .22, { vib: [95, 600] });
@@ -105,7 +105,7 @@ export default [
     },
     view: [0, 0, .7],
     // Liquid gold: a ringing coin
-    loud: 1.3,
+    loud: .9,
     sound({ tone, noise, notes, semi, pick5, rr }, q, n) {
       const f = 1568 * semi(pick5[n % 5]) / (q ? 1 : 2);
       tone('sine', f, f, q ? .09 : .42, q ? .14 : .26, { rv: q ? 0 : .7 });
