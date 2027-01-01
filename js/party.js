@@ -1,6 +1,6 @@
 // A private room stays together: the host picks another mode in the lobby, everybody says when they are ready,
 // after a game it is Again or back to the lobby, and the next map of a match is voted for.
-import { MAPS, DRAW, NAMES, PICS } from './maps/list.js';
+import { MAPS, DRAW, NAMES, picOf } from './maps/list.js';
 import { KINDS, fits } from './variants/list.js';
 
 const OWN = { match: 'Normal match', ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.name])), horror: 'Horror', zombie: 'Zombies', cup: 'Tournament' };
@@ -124,7 +124,7 @@ function results() {
       const row = el('div');
       ballot.l.forEach((m, i) => {
         const id = MAPS[m], b = button('pt-map', null, 'equip'), pic = el('span', 'pt-pic');
-        pic.innerHTML = PICS[id] || PICS[''];
+        pic.innerHTML = picOf(id);
         b.append(pic, el('b', '', NAMES[id]), el('i'));
         b.onclick = () => { G.send('vote', { id: G.me, i }); sig = ''; };
         row.append(b);
@@ -149,7 +149,7 @@ function results() {
 
 export function init(g) {
   G = g;
-  const menu = document.getElementById('menu'), earn = menu.querySelector('.results .earn');
+  const menu = document.getElementById('menu'), foot = menu.querySelector('.results .rfoot');
   sheet = el('div'); sheet.id = 'pt-sheet'; sheet.hidden = true; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Mode');
   sheet.onclick = e => { if (e.target == sheet) shut(); };
   menu.append(sheet);
@@ -165,10 +165,10 @@ export function init(g) {
   cards = el('div', 'pt-vote'); cards.hidden = true;
   who = el('ul', 'pt-who'); who.hidden = true;
   res.append(cards, who);
-  earn?.querySelector('.row').before(res);
+  foot?.prepend(res);
   lobbyBtn = button('btn white', 'Lobby', 'back'); lobbyBtn.hidden = true;
   lobbyBtn.onclick = () => G.net?.toLobby?.();
-  earn?.querySelector('[data-act=again]').after(lobbyBtn);
+  foot?.querySelector('[data-act=again]').before(lobbyBtn);
 
   G.party = { lobby, again, nextMap, esc: () => (sheet.hidden ? false : (shut(), true)) };
   G.on('over', () => {

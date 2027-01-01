@@ -3,14 +3,14 @@ import { SEASON_STYLES, SEASON_TITLES } from './season.js';
 // A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
 // sent: add at the end, never move or remove one.
 export const NAMES = [
-  ['Wobbly', 'Turbo', 'Sneaky', 'Breezy', 'Jumpy', 'Sleepy', 'Crispy', 'Zippy', 'Wiggly', 'Grumpy', 'Cosmic', 'Speedy',
-    'Dizzy', 'Mighty', 'Spicy', 'Cheesy', 'Funky', 'Lucky', 'Rusty', 'Noisy', 'Fancy', 'Giddy', 'Groovy', 'Mellow',
-    'Bouncy', 'Salty', 'Fluffy', 'Stormy', 'Jazzy', 'Cheeky', 'Swift', 'Hungry', 'Silent', 'Royal', 'Frosty', 'Toasty',
-    'Sunny', 'Shiny', 'Epic', 'Rapid', 'Bold', 'Super', 'Hyper', 'Clumsy', 'Brave', 'Sparkly', 'Electro', 'Atomic'],
-  ['Mango', 'Waffle', 'Noodle', 'Crouton', 'Biscuit', 'Pretzel', 'Nacho', 'Turnip', 'Coconut', 'Pancake', 'Walnut', 'Dumpling',
-    'Radish', 'Toaster', 'Kazoo', 'Teapot', 'Bagel', 'Lemon', 'Yoyo', 'Papaya', 'Cupcake', 'Gumball', 'Pinata', 'Rocket',
-    'Monke', 'Meteor', 'Cactus', 'Pickle', 'Muffin', 'Donut', 'Taco', 'Burrito', 'Pirate', 'Ninja', 'Wizard', 'Robot',
-    'Comet', 'Panda', 'Yeti', 'Goblin', 'Falcon', 'Badger', 'Tornado', 'Hammer', 'Thunder', 'Dragon', 'Penguin', 'Legend'],
+  ['Feral', 'Turbo', 'Sneaky', 'Rabid', 'Savage', 'Reckless', 'Crispy', 'Rogue', 'Unhinged', 'Grumpy', 'Cosmic', 'Ruthless',
+    'Cursed', 'Mighty', 'Spicy', 'Lethal', 'Funky', 'Lucky', 'Rusty', 'Rowdy', 'Vicious', 'Deranged', 'Shady', 'Mellow',
+    'Crooked', 'Salty', 'Filthy', 'Stormy', 'Hostile', 'Cocky', 'Swift', 'Hungry', 'Silent', 'Royal', 'Frosty', 'Toasty',
+    'Wanted', 'Greasy', 'Epic', 'Rapid', 'Bold', 'Toxic', 'Hyper', 'Broke', 'Infamous', 'Wicked', 'Electro', 'Atomic'],
+  ['Mango', 'Waffle', 'Noodle', 'Crouton', 'Biscuit', 'Pretzel', 'Nacho', 'Turnip', 'Coconut', 'Pancake', 'Walnut', 'Gorilla',
+    'Radish', 'Toaster', 'Outlaw', 'Menace', 'Bandit', 'Wrecker', 'Viper', 'Papaya', 'Reaper', 'Hitman', 'Brawler', 'Rocket',
+    'Monke', 'Meteor', 'Cactus', 'Pickle', 'Chimp', 'Primate', 'Taco', 'Burrito', 'Pirate', 'Ninja', 'Wizard', 'Robot',
+    'Comet', 'Panda', 'Yeti', 'Goblin', 'Falcon', 'Badger', 'Tornado', 'Hammer', 'Thunder', 'Dragon', 'Kong', 'Legend'],
 ];
 export const roll = () => NAMES.map(l => l[Math.random() * l.length | 0]).join(' ');
 // what somebody typed, here or on another computer: any letters, one line, 16 at most, and no marks piled up or turned around
@@ -33,9 +33,9 @@ export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" 
 // what it takes: a number in the save, how much, and how the locker says it. Nothing: for everybody
 export const TITLES = [
   ['No title'], ['Rookie'], ['Banana fan'],
-  ['Troublemaker', 'splats', 25, '25 splats'], ['Splat artist', 'splats', 150, '150 splats'], ['Wrecking crew', 'splats', 600, '600 splats'], ['Walking disaster', 'splats', 2500, '2,500 splats'],
+  ['Troublemaker', 'splats', 25, '25 kills'], ['Serial killer', 'splats', 150, '150 kills'], ['Wrecking crew', 'splats', 600, '600 kills'], ['Walking disaster', 'splats', 2500, '2,500 kills'],
   ['Winner', 'wins', 1, 'Win a match'], ['Champion', 'wins', 25, '25 wins'], ['Hall of famer', 'wins', 100, '100 wins'],
-  ['On a roll', 'winBest', 5, '5 wins in a row'], ['Untouchable', 'koBest', 8, '8 knockouts in one life'], ['Regular', 'daysBest', 7, '7 days in a row'],
+  ['On a roll', 'winBest', 5, '5 wins in a row'], ['Untouchable', 'koBest', 8, '8 kills in one life'], ['Regular', 'daysBest', 7, '7 days in a row'],
   ['Silver fist', 'best', 2, 'Reach Silver'], ['Golden fist', 'best', 3, 'Reach Gold'], ['Diamond fist', 'best', 5, 'Reach Diamond'], ['Monke master', 'best', 6, 'Reach Master'], ['Top banana', 'best', 7, 'Reach Kong'],
   ...SEASON_TITLES,
 ];

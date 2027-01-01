@@ -56,7 +56,7 @@ export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false
 },o)}
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
-const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},dance:0,trail:0,stamp:0,entry:0,pet:0,load:['minigun','shotgun','boomerang'],hints:[],duel:{pts:0,best:0,wins:0,games:0},bananas:0,own:[],ups:{},season:null,goals:null,splats:0,wins:0,matches:0,best:0,mastery:{},story:{},den:{own:[],w:0,f:0,p:[]},streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,chat:true,quality:'auto',bots:'medium',ups:true,pows:true,strk:true,wild:true,goal:150,sky:'mix',rule:'all',blind:'off',big:'0',calm:false,keys:{}}};
+const VERSION=2,DEF={v:VERSION,name:'',char:0,fit:0,tag:0,title:0,skin:0,skins:{},dance:0,trail:0,stamp:0,entry:0,pet:0,load:['minigun','shotgun','boomerang'],hints:[],bananas:0,own:[],ups:{},season:null,goals:null,splats:0,wins:0,matches:0,best:0,mastery:{},story:{},den:{own:[],w:0,f:0,p:[]},streaksOff:[],set:{vol:.8,music:.6,sens:1,shake:1,freeze:1,fov:85,invert:false,pad:'',aim:'auto',autofire:false,blood:false,chat:true,quality:'auto',bots:'medium',ups:true,pows:true,strk:true,wild:true,goal:150,sky:'mix',rule:'all',blind:'off',big:'0',calm:false,keys:{}}};
 G.save={data:structuredClone(DEF),load(){try{let d=JSON.parse(localStorage.getItem('knucklebomb')||'{}');if(d?.v!==VERSION)d={name:d?.name,set:d?.set};G.save.data={...structuredClone(DEF),...d,set:{...DEF.set,...d.set}}}catch{}return G.save.data},write(){try{localStorage.setItem('knucklebomb',JSON.stringify(G.save.data))}catch{}}};
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
@@ -71,12 +71,12 @@ export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,
  fur('Slime',64,'#8dff3a'),fur('Neon',70,'#ff2fc0'),fur('Glitch',76,'#1ff4ff'),fur('Galaxy',82,'#8a3dff'),fur('Solid gold',88,'#ffc83d','Liquid gold'),fur('Aurora',91,'#3dff95'),fur('Black hole',94,'#ff8a22'),fur('Chrome',99,'#d4eeff'),
  // outfits 35 to 46: tools/wear_av.js, js/avatars.data.js
  ['Yeti',36,{c:'#bfe4ff',top:3.5}],['Vampire',50,{c:'#c1143c',top:3.35}],['Mummy',12,{c:'#e0d3ac',top:3.15}],['Samurai',75,{c:'#c2262e',top:3.75}],['Astronaut chef',57,{c:'#ff6a1e',top:3.95}],['Beekeeper',29,{c:'#ffcb1f',top:3.45}],
- ['Disco ball head',86,{c:'#ff8ad4',top:3.65}],['Cardboard robot',4,{c:'#c99a5b',top:3.6}],['Scarecrow',21,{c:'#f0cd5e',top:3.75}],['Snow globe',65,{c:'#d6f1ff',top:3.5}],['Plush toy',43,{c:'#f29ab4',top:3.2}],['Statue',93,{c:'#b9bdca',top:3.1}],
+ ['Disco ball head',86,{c:'#ff8ad4',top:3.65}],['Cardboard robot',4,{c:'#c99a5b',top:3.6}],['Scarecrow',21,{c:'#f0cd5e',top:3.75}],['Snow globe',65,{c:'#d6f1ff',top:3.5}],['Cursed plush',43,{c:'#f29ab4',top:3.2}],['Statue',93,{c:'#b9bdca',top:3.1}],
  // the furs of the seasons, see js/season.js
  ...SEASON_FURS.map(([n,,c])=>fur(n,101,c[0]))];
 // the place of the mesh somebody wears
 export const meshFit=f=>FITS[f]?.[2].skin?0:f;
-export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Boom Boom','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Mellow','#1fa35a',3.6],['Old Grump','#d9a11f',3.3],['Slobber','#86d11f',3.2]];
+export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Demo','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Zen','#1fa35a',3.6],['Deadeye','#d9a11f',3.3],['Feral','#86d11f',3.2]];
 export const tallOf=l=>FITS[l?.fit]?.[2].top||CHARS[l?.char]?.[2]||3.2;
 
 // every weapon. power weapons come from crates and the banana meter, one use each

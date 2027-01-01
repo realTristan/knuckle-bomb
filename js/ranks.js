@@ -2,7 +2,6 @@
 // d.rank = { pts, best (highest rank ever reached, 0 to 7), wins, games,
 //   s (the season, see js/season.js), top (best rank of this season), at (games when it began), past [[season, best rank]] }
 // At a new season the points go one rank down. What the best rank ever opened stays
-// d.duel = { pts, best, wins, games }: its own ladder, moved only by a 1v1 against a real person
 // d.runs = { win, winBest, ko, koBest, day 'YYYY-MM-DD', days, daysBest }. It is all for show, nothing here is trusted by others
 import { ALL } from './skins/index.js';
 import { seasonIx } from './season.js';
@@ -46,9 +45,7 @@ export function clean(d, now = seasonIx()) {
     top = rankOf(pts).i;
     s = now; at = games;
   }
-  const c = d?.duel || {}, high = Math.max(int(c.best, KONG), rankOf(int(c.pts)).i);
   return {
-    duel: { pts: Math.max(int(c.pts), high * RANK), best: high, wins: int(c.wins), games: int(c.games) },
     rank: { pts, best, wins: int(a.wins), games, s, top, at, past },
     runs: { win: int(b.win), winBest: int(b.winBest), ko: int(b.ko), koBest: int(b.koBest), day: typeof b.day == 'string' && DAY.test(b.day) ? b.day : '', days: int(b.days), daysBest: int(b.daysBest) },
   };
@@ -58,13 +55,10 @@ export function merge(d, other) {
   const a = clean(d), b = clean(other);
   if (b.rank.s > a.rank.s || b.rank.s == a.rank.s && b.rank.games > a.rank.games) { a.rank = { ...b.rank, best: Math.max(a.rank.best, b.rank.best) }; a.runs = { ...b.runs, winBest: Math.max(a.runs.winBest, b.runs.winBest), koBest: Math.max(a.runs.koBest, b.runs.koBest), daysBest: Math.max(a.runs.daysBest, b.runs.daysBest) }; }
   a.rank.best = Math.max(a.rank.best, b.rank.best);
-  const most = Math.max(a.duel.best, b.duel.best);
-  if (b.duel.games > a.duel.games) a.duel = { ...b.duel };
-  a.duel.best = most;
   for (const k of ['winBest', 'koBest', 'daysBest']) a.runs[k] = Math.max(a.runs[k], b.runs[k]);
   Object.assign(d, clean(a));
 }
-const ready = d => { if (!d.runs || !d.duel || !(d.rank?.s >= seasonIx())) Object.assign(d, clean(d)); return d; };
+const ready = d => { if (!d.runs || !(d.rank?.s >= seasonIx())) Object.assign(d, clean(d)); return d; };
 
 // ---------- days, by the local date ----------
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -112,15 +106,6 @@ export const worth = (i, level, people) => {
   const f = n => points(n, i, level, people);
   return { places: PLACE.map(f), win: f(DUEL.win), loss: f(DUEL.loss), horror: f(HORROR) };
 };
-// the ladder of 1v1s against people. Gives what it moved
-function versus(l, won) {
-  const from = l.pts, was = l.best;
-  l.games++;
-  if (won) l.wins++;
-  l.pts = Math.max(was * RANK, from + points(won ? DUEL.win : DUEL.loss, rankOf(from).i, null, true));
-  l.best = Math.max(was, rankOf(l.pts).i);
-  return { pts: l.pts, n: l.pts - from };
-}
 // result = { mode: match | duel | horror | practice, place, of, won, draw, left, people (others were there), level (of the bots),
 // late (came in the middle), short (first to 75), ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
 export function after(d, result) {
@@ -131,7 +116,7 @@ export function after(d, result) {
   let base, why;
   if (mode == 'match') { base = placed(left ? of : place, of); why = `${ordinal(place)} place`; }
   else if (mode == 'duel') { base = draw && !left ? 0 : won ? DUEL.win : DUEL.loss; why = draw ? 'Draw' : won ? 'Win' : 'Loss'; }
-  else { base = won ? HORROR : 0; why = won ? 'You won' : 'Good try'; }
+  else { base = won ? HORROR : 0; why = won ? 'You won' : 'You lost'; }
   // who came late can only win something
   const n = Math.max(result.late ? 0 : -1e3, points(result.short ? base / 2 : base, now.i, level, people));
   const lines = [[left ? 'You left' : why, n]], streaks = [];
@@ -151,7 +136,7 @@ export function after(d, result) {
   if (result.ko > result.koWas && result.ko > 1) streaks.push({ k: 'ko', n: result.ko });
   const days = today(d, result.day);
   if (days > 1) streaks.push({ k: 'day', n: days });
-  return { from, pts: rank.pts, lines, up, skin: up > ever ? SKINS[up] ?? null : null, streaks, vs: mode == 'duel' && people && !draw ? versus(d.duel, won) : null };
+  return { from, pts: rank.pts, lines, up, skin: up > ever ? SKINS[up] ?? null : null, streaks };
 }
 
 // a bot has a believable rank, the same on every screen with the same name and difficulty

@@ -82,17 +82,6 @@ function counts() {
   return box;
 }
 
-// the second ladder: 1v1s against real people. n: what the last one moved
-function people(l, n) {
-  const r = rankOf(l?.pts), row = el('div', 'fg-vs'), info = el('div'), top = el('b', '', r.label + ' '), bar = el('span', 'bar'), fill = el('i');
-  fill.style.transform = `translateX(${(r.into - 1) * 100}%)`;
-  bar.append(fill);
-  if (n != null) top.append(el('em', n < 0 ? 'less' : '', (n < 0 ? '' : '+') + n));
-  info.append(el('small', '', '1v1 people'), top, bar);
-  row.append(svg(badge(r.i, r.step), 'fg-face'), info);
-  return row;
-}
-
 // ---------- the Rank page ----------
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
@@ -101,7 +90,9 @@ export function screen() {
   const bar = el('span', 'bar'), f = el('i');
   f.style.transform = `translateX(${(r.into - 1) * 100}%)`;
   bar.append(f);
-  info.append(el('h3', '', r.label), bar, el('p', '', r.next ? `${r.next.need} points to ${r.next.label}` : `${num(r.pts)} points`));
+  const top = el('div', 'youtop');
+  top.append(el('h3', '', r.label), el('b', '', num(r.pts) + ' points'));
+  info.append(top, bar, el('p', '', r.next ? `${r.next.need} more for ${r.next.label}` : 'Highest rank there is'));
   you.append(svg(badge(r.i, r.step)), info);
   ladder.append(...RANKS.map((k, i) => {
     const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
@@ -111,7 +102,7 @@ export function screen() {
     } else if (skin != null) li.append(calm ? skinPic(0) : turning(data().load[0], 0, n++), el('small', '', ranks.skinName(0)));
     return li;
   }));
-  const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Knockouts in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };
+  const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Kills in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };
   runs.append(...Object.values(now).map(([name, n, top]) => {
     const t = el('div', 'run'), row = el('div');
     for (const [v, w] of [[n, 'Now'], [top, 'Best']]) { const s = el('span'); s.append(el('b', '', num(v)), el('small', '', w)); row.append(s); }
@@ -127,7 +118,7 @@ export function screen() {
     t.title = `${themeOf(n).name} ${Math.floor(n / 6)}: ${RANKS[i].name}`;
     return t;
   }));
-  page.querySelector('.scroll').replaceChildren(you, people(d.duel), ...past.children.length ? [past] : [], counts(), ladder, runs);
+  page.querySelector('.scroll').replaceChildren(you, ...past.children.length ? [past] : [], counts(), ladder, runs);
 }
 
 // ---------- the panel on the results ----------
@@ -151,7 +142,7 @@ export function panel(box) {
     li.className = 'best';
     return li;
   }));
-  box.replaceChildren(head, ...report.vs ? [people(report.vs, report.vs.n)] : [], list);
+  box.replaceChildren(head, list);
   show = { box, face, label, fill, t: report.seen || calm ? WAIT + COUNT : 0, shown: -1, heard: 0, up: report.seen };
   report.seen = true;
   count(0);
@@ -238,7 +229,7 @@ function splat({ id, by }) {
   G.save.write();
   if (m.told || n < 2) return;
   m.told = true;
-  G.ui?.banner?.('New best', n + ' knockouts in one life');
+  G.ui?.banner?.('New best', n + ' kills in one life');
 }
 // Horror is won when at least half of my rounds went my way
 function round({ n, win }) {

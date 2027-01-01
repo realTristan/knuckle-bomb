@@ -13,6 +13,7 @@ import { make, free, coreGun } from './models.js';
 import * as room from './room.js';
 
 const PI = Math.PI;
+const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   turn: svg('<path d="M20 12a8 8 0 1 1-3-6.3M20 3v5h-5"/>'), left: svg('<path d="M4 12a8 8 0 1 0 3-6.300M4 3v5h5"/>'), bin: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
@@ -22,10 +23,11 @@ const NANA = '<svg class="dn-nana" viewBox="0 0 24 24" aria-hidden="true"><path 
 const TABS = ['Furniture', 'Trophies', 'Walls', 'Floors'];
 
 let sec = null, list = null, tools = null, count = null, purse = null, upBtn = null, invite = null;
-let tab = 0, choosing = -1, armed = -1, open_ = false, level = 0, yaw = 0, dist = 20;
+let settled = false, tab = 0, choosing = -1, armed = -1, open_ = false, level = 0, yaw = 0, dist = 20;
 // what is in the hand: a new piece, or the place in the list of the one picked
 let hand = null, sel = -1, ghost = null, mark = null, drag = null;
-const aim = V(-4, 0, 0), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hit = V(), plane = new THREE.Plane(V(0, 1, 0), 0);
+// eye: where this camera is. The player's own camera is set again every frame, so G.cam cannot remember it
+const keysDown = new Set(), eye = V(), aim = V(-4, 0, 0), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hit = V(), plane = new THREE.Plane(V(0, 1, 0), 0);
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, html, label, snd, f) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.innerHTML = html; b.dataset.snd = snd; if (label) b.setAttribute('aria-label', label); b.onclick = f; return b; };
@@ -67,7 +69,10 @@ function buildUi() {
     else if (e.code == 'Delete' || e.code == 'Backspace') remove();
     else if (e.code == 'KeyQ') yaw -= PI / 4;
     else if (e.code == 'KeyE') yaw += PI / 4;
+    else if (MOVE[e.code]) { e.preventDefault(); keysDown.add(e.code); }
   });
+  addEventListener('keyup', e => keysDown.delete(e.code));
+  addEventListener('blur', () => keysDown.clear());
 }
 
 async function share() {
@@ -87,6 +92,7 @@ export function open() {
   if (me) aim.set(clamp(me.p.x, -11, 13), level * 5, clamp(me.p.z, -9, 13));
   upBtn.setAttribute('aria-pressed', !!level);
   choosing = armed = -1;
+  settled = false; keysDown.clear();
   open_ = true;
   fill();
   settle();
@@ -448,11 +454,17 @@ export function update(dt) {
   const m = room.theMap();
   if (!open_ || !m) return;
   if (queue.length) snap(queue.shift());
+  for (const q of keysDown) {
+    const [x, z] = MOVE[q], v = dist * .7 * Math.min(dt, .05);
+    aim.x = clamp(aim.x + (x * Math.cos(yaw) + z * Math.sin(yaw)) * v, -11, 13);
+    aim.z = clamp(aim.z + (z * Math.cos(yaw) - x * Math.sin(yaw)) * v, -9, 13);
+  }
   const c = G.cam, far = dist * Math.max(1, .9 / Math.max(.3, c.aspect)), flat = far * .55;
   // look a little in front of the spot, so it sits above the tray
   const back = far * .14, s = Math.sin(yaw), k = Math.cos(yaw), a = Math.min(1, dt * 10 || 1);
   hit.set(aim.x + s * flat, aim.y + far * .84, aim.z + k * flat);
-  c.position.lerp(hit, a);
+  if (!settled) { eye.copy(hit); settled = true; } else eye.lerp(hit, a);
+  c.position.copy(eye);
   c.lookAt(c.position.x - s * (flat - back), c.position.y - far * .84, c.position.z - k * (flat - back));
   c.updateMatrixWorld();
   for (const f of m.faces) f.g.visible = shown(f);

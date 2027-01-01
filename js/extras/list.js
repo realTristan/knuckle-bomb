@@ -6,7 +6,7 @@ export const LISTS = {
   trail: [['Plain', 0], ['Bubbles', 5], ['Paint', 22], ['Tiny ducks', 38], ['Stars', 55], ['Confetti', 71], ['Smoke rings', 89]],
   stamp: [['None', 0], ['Splat', 3], ['Paw', 14], ['Boot', 24], ['Banana', 34], ['Kiss', 47], ['Boom', 59], ['Skull', 74], ['Crown', 87]],
   entry: [['Drop in', 0], ['Piano', 11], ['Crate', 32], ['Parachute', 45], ['Door', 63], ['Rocket', 83], ['Banana', 96]],
-  pet: [['None', 0], ['Duckling', 9], ['Tin bot', 25], ['Blob', 49], ['Bat', 68], ['Hermit crab', 81], ['Balloon dog', 95]],
+  pet: [['None', 0], ['Attack duck', 9], ['Tin bot', 25], ['Blob', 49], ['Bat', 68], ['Hermit crab', 81], ['Guard balloon', 95]],
 };
 export const EXTRA = Object.keys(LISTS);
 // the names anim.js knows the dances by

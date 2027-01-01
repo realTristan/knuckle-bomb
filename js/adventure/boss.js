@@ -6,8 +6,8 @@ import { monke, banana, hoop, mark } from './models.js';
 const KIND = {
   nut: { name: 'Nut', hp: 1300, size: 1.5, r: 1.5, speed: 6, rest: 2.2, moves: ['charge', 'throw'] },
   bolt: { name: 'Bolt', hp: 1300, size: 1.5, r: 1.5, speed: 4.5, rest: 2.4, moves: ['throw', 'pound'] },
-  baron1: { name: 'Baron Bruise', look: 'baron', hp: 3200, size: 2.2, r: 2.2, speed: 4.5, rest: 2, moves: ['throw', 'pound', 'charge'] },
-  baron2: { name: 'Baron Bruise', look: 'baron', hp: 5500, size: 3.1, r: 3, speed: 5, rest: 1.6, moves: ['throw', 'charge', 'pound', 'throw'] },
+  baron1: { name: 'The Silverback', look: 'baron', hp: 3200, size: 2.2, r: 2.2, speed: 4.5, rest: 2, moves: ['throw', 'pound', 'charge'] },
+  baron2: { name: 'The Silverback', look: 'baron', hp: 5500, size: 3.1, r: 3, speed: 5, rest: 1.6, moves: ['throw', 'charge', 'pound', 'throw'] },
 };
 const STRONG = { easy: [.65, .6, 1.3], medium: [1, 1, 1], hard: [1.3, 1.35, .8] };   // health, harm, warning time
 const dir = V(), tmp = V(), go = V();

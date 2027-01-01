@@ -24,8 +24,8 @@ export function list(w) {
     hands: ['Quick hands', 'Reloads 25% faster'], quick: [melee ? 'Fast swings' : 'Fast trigger', '15% faster attacks'],
     aim: ['Steady aim', '30% tighter shots'], knock: ['Hard knock', 'Pushes 30% harder'], splash: ['Wide splash', '15% bigger blast'],
     hit: ['Hard hitter', '10% more damage'], tough: ['Thick skin', '8% less harm'],
-    feet: ['Fast feet', 'Run 8% faster'], fuel: ['Big tank', 'Jetpack 20% longer'], mend: ['Snack break', 'Splat heals 20'], draw: ['Quick draw', 'Ready at once'],
-    over: ['Boom shot', blasts(w) ? 'Every 10th blast bigger' : `Every 10th ${melee ? 'hit' : 'shot'} explodes`], rush: ['Sugar rush', 'Splat speeds you up'],
+    feet: ['Fast feet', 'Run 8% faster'], fuel: ['Big tank', 'Jetpack 20% longer'], mend: ['Vampire', 'Kills heal 20'], draw: ['Quick draw', 'Ready at once'],
+    over: ['Boom shot', blasts(w) ? 'Every 10th blast bigger' : `Every 10th ${melee ? 'hit' : 'shot'} explodes`], rush: ['Rush', 'Kills speed you up'],
   };
   const steps = !(clip > 1) ? [clip ? 'hands feet' : 'quick feet', boom ? 'knock splash' : 'knock fuel', clip ? 'quick fuel' : 'hit tough', clip ? 'hit tough' : 'mend draw', 'over rush']
     : boom ? ['clip hands', 'knock splash', 'quick feet', 'hit tough', 'over rush']

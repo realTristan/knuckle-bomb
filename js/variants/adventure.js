@@ -23,7 +23,7 @@ function finish(won, why) {
   if (S.end) return;
   S.end = { won, why, at: G.time + (won ? 2.2 : 1.6) };
   S.time = G.time;
-  G.ui?.banner?.(won ? 'Done!' : 'Oh no', won ? '' : why || '');
+  G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed', won ? '' : why || '');
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
   if (won) { const me = G.self(); if (me) G.fx?.confetti?.(V(me.p.x, me.p.y + 3, me.p.z), 80); }
 }

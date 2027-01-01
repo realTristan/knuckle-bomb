@@ -20,7 +20,7 @@ function comeback(dt) {
   const d = total(0) - total(1), was = low;
   if (low < 0 && Math.abs(d) >= BEHIND) low = d > 0 ? 1 : 0;
   else if (low >= 0 && (low ? d : -d) < CAUGHT) low = -1;
-  if (low >= 0 && was < 0) X.say('Comeback time', low == mineTeam() ? 'Your splats pay more' : 'Their splats pay more');
+  if (low >= 0 && was < 0) X.say('Comeback time', low == mineTeam() ? 'Your kills pay more' : 'Their kills pay more');
   if (low < 0 || G.net?.opts.strk === false) return;
   // the banana meter creeps up for them. It still takes a hit to fill it
   for (const p of G.players.values()) if (p.alive && !p.dummy && G.mine(p) && !p.power && X.team(p) === low && p.meter < 98) p.meter = Math.min(98, p.meter + dt * 2);

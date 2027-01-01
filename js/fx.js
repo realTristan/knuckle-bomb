@@ -1322,7 +1322,7 @@ function quality() {
   // drop fast, recover slowly
   fx.q += (want - fx.q) * Math.min(1, (G.raw || 0) * (want < fx.q ? 1.5 : .35));
 }
-const STREAK = ['', '', 'Double splat', 'Triple splat', 'Monke mayhem', 'Banana apocalypse'];
+const STREAK = ['', '', 'Double kill', 'Triple kill', 'Monke mayhem', 'Banana apocalypse'];
 
 export function init() {
   G.fx = fx;

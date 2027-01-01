@@ -3,7 +3,7 @@
 .tmain{flex:1.55 0 0;min-height:250px;display:grid;grid-template:1fr 1fr/repeat(6,1fr);gap:var(--gap)}
 .tkinds{flex:1 0 0;min-height:190px;display:grid;grid-template:1fr 1fr/repeat(5,1fr);gap:var(--gap)}
 .tiles .tkinds .mode:nth-child(n){grid-column:auto}
-.tkinds .mode b{font-size:clamp(14px,1.300vw,19px)}.tkinds .mode span{font-size:clamp(13px,1vw,15px);left:13px;right:10px;bottom:11px;gap:4px}
+.tkinds .mode b{font-size:clamp(14px,1.350vw,20px);line-height:1.05}.tkinds .mode span{left:13px;right:10px;bottom:12px}
 /* in a match */
 #hud.other .goal{display:none}
 .vhud{display:grid;justify-items:center;gap:8px}.vhud:empty{display:none}

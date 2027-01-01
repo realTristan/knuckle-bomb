@@ -234,7 +234,7 @@ function build() {
     moved += Math.abs(dx) + Math.abs(dy);
     if (touches.size == 1) {
       const k = .0036 * S.fov / 60;
-      S.yaw += dx * k; S.pitch = clamp(S.pitch + dy * k, -1.5, 1.5);
+      S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -1.5, 1.5);
     } else {
       const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       move(spread ? (d - spread) * .03 : 0, -dx * .01, dy * .01);

@@ -854,30 +854,37 @@ function gunPicker() {
 // under the guns: how far this one is on the way to its gold finish, and that finish
 let strip = null;
 function masteryStrip() {
-  const box = el('div', 'ms-strip'), face = el('span', 'ms-face'), mid = el('div', 'ms-mid'), bar = el('span', 'bar'), fill = el('i'), text = el('b'), gold = el('button', 'btn ms-gold');
-  bar.append(fill); mid.append(bar, text);
-  const look1 = shots.pic(`gun:${gunKey}:${GOLD}`, 116), mark = el('span');
-  gold.append(look1, mark);
-  gold.onclick = () => {
+  const row = (cls, pic) => {
+    const r = el('div', cls), mid = el('div', 'ms-mid'), top = el('div', 'ms-top'), name = el('b'), num = el('span'), bar = el('span', 'bar'), fill = el('i');
+    top.append(name, num); bar.append(fill); mid.append(top, bar); r.append(pic, mid);
+    return { r, name, num, fill, bar };
+  };
+  const box = el('div', 'ms-strip'), face = el('span', 'ms-face'), look1 = shots.pic(`gun:${gunKey}:${GOLD}`, 116), next = row('ms-row', face), gold = row('ms-row', look1), use = el('button', 'btn yel ms-use');
+  gold.name.textContent = 'Gold finish';
+  gold.r.append(use);
+  use.type = 'button';
+  use.onclick = () => {
     if (!owns('skin', GOLD, gunKey)) return tryOn(GOLD);
     look.skin = G.save.data.skins[gunKey] = GOLD;
     G.save.write(); wear(); dress('gun'); refresh();
   };
-  box.append(face, mid, gold);
-  strip = { face, fill, text, gold, pic: look1, mark };
+  box.append(next.r, gold.r);
+  strip = { face, next, gold, use, pic: look1 };
   return box;
 }
 function drawStrip() {
   const d = G.save.data, p = mastery.progress(d, gunKey), yours = owns('skin', GOLD, gunKey);
-  strip.face.innerHTML = mastery.badge(p.l);
-  strip.fill.style.transform = `translateX(${(p.k - 1) * 100}%)`;
-  strip.text.textContent = p.l == 5 ? `${p.n.toLocaleString('en-US')} splats` : `${p.n} / ${p.to} splats`;
+  const n = v => Math.floor(v).toLocaleString('en-US'), all = mastery.GOLD_AT, set = (q, have, of, k) => { q.num.textContent = `${n(Math.min(have, of))} / ${n(of)} kills`; q.fill.style.transform = `translateX(${(k - 1) * 100}%)`; };
+  strip.next.r.hidden = p.l >= 4;   // the last medal is the gold finish
+  strip.face.innerHTML = mastery.badge(Math.min(5, p.l + 1));
+  strip.next.name.textContent = mastery.NAMES[Math.min(5, p.l + 1)] + ' medal';
+  set(strip.next, p.n, p.to, p.k);
+  set(strip.gold, p.n, all, Math.min(1, p.n / all));
   shots.set(strip.pic, `gun:${gunKey}:${GOLD}`);
-  strip.mark.innerHTML = yours ? skinOf(d, gunKey) == GOLD ? TICK : '' : LOCK;
-  strip.gold.classList.toggle('ms-shut', !yours);
-  strip.gold.dataset.snd = yours ? 'equip' : 'press';
-  strip.gold.setAttribute('aria-pressed', look.skin == GOLD);
-  strip.gold.setAttribute('aria-label', yours ? 'Gold finish' : 'Gold finish, locked, 1000 splats');
+  const on = yours && skinOf(d, gunKey) == GOLD;
+  strip.use.textContent = yours ? on ? 'In use' : 'Use' : 'Try it';
+  strip.use.disabled = on;
+  strip.use.dataset.snd = yours ? 'equip' : 'press';
 }
 // which streak items a match may hand you. At least one stays on
 function streakRow() {

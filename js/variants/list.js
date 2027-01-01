@@ -1,7 +1,7 @@
 // The kinds of a normal match. Plain facts, so anything may import it. The rules of each are in the file with its name.
 // name, line under it, teams, seconds, switches that make sense (see js/options.js), not: maps that do not suit it, size: bots fill up to this many
 export const KINDS = {
-  climb: { name: 'Gun climb', text: 'Every splat swaps your gun', time: 480, has: ['pows'] },
+  climb: { name: 'Gun climb', text: 'Every kill swaps your gun', time: 480, has: ['pows'] },
   team: { name: 'Team match', text: '4 against 4', teams: true, time: 420, has: ['ups', 'pows', 'strk', 'wild'] },
   heist: { name: 'Banana heist', text: 'Steal their golden banana', teams: true, time: 420, has: ['ups', 'pows', 'strk'], not: ['train'] },
   ball: { name: 'Monke ball', text: 'Blast the ball into their goal', teams: true, time: 300, has: ['pows'], not: ['train', 'sky', 'sea', 'ship', 'space'] },

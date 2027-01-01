@@ -188,7 +188,7 @@ export const GOALS = {
       S.gold.m.rotation.y += dt * (n ? 12 : 1.5);
       S.target = tmp.copy(S.post).setY(S.post.y + 2);
       S.left -= dt;
-      if (S.gold.hp <= 0) S.lose('They got the banana');
+      if (S.gold.hp <= 0) S.lose('They took the gold');
       else if (S.left <= 0) S.win();
     },
   },
@@ -215,7 +215,7 @@ export const GOALS = {
       // the last fight: the twins come when he is half done
       if (S.m.goal.list[0] == 'baron2' && S.bosses.length == 1 && S.bosses[0].hp < S.bosses[0].maxHp / 2) {
         for (const [i, k] of ['nut', 'bolt'].entries()) S.add(k, S.home);
-        G.ui?.banner?.('Boys! Help!', '');
+        G.ui?.banner?.('Havoc! Vex! Kill him!', '');
         for (const b of S.bosses.slice(1)) b.hp = b.maxHp = Math.round(b.maxHp * .6);
       }
       const alive = S.bosses.filter(b => b.alive);

@@ -6,17 +6,17 @@ export const PAY = { d: 40, w: 150, all: 300 }, COUNT = 3;
 // need: the gun you have to own ('melee' = any that is swung), max: the best single go counts, not the sum
 const g = (id, group, say, d, w, need = '', max = false) => ({ id, group, say, d, w, need, max });
 const s = (one, many) => n => (n == 1 ? one : many.replace('#', n.toLocaleString('en-US')));
-const gun = (key, name, d = 5, w = 30, need = key) => g('w:' + key, 'gun', s(`1 splat with ${name}`, `# splats with ${name}`), d, w, need);
+const gun = (key, name, d = 5, w = 30, need = key) => g('w:' + key, 'gun', s(`1 kill with ${name}`, `# kills with ${name}`), d, w, need);
 export const POOL = [
-  g('splat', 'splat', s('1 splat', '# splats'), 20, 150),
-  g('melee', 'splat', s('1 melee splat', '# melee splats'), 10, 50, 'melee'),
-  g('head', 'splat', s('1 head splat', '# head splats'), 5, 30),
-  g('air', 'splat', s('Splat from the air', '# splats from the air'), 3, 20),
-  g('low', 'splat', s('Splat while nearly out', '# splats while nearly out'), 2, 10),
-  g('far', 'splat', s('1 long shot splat', '# long shot splats'), 3, 20),
-  g('double', 'splat', s('Splat two at once', '# double splats'), 2, 10),
-  g('life', 'splat', s('1 splat in one life', '# splats in one life'), 3, 6, '', true),
-  g('power', 'splat', s('Splat with a power weapon', '# splats with power weapons'), 2, 12),
+  g('splat', 'splat', s('1 kill', '# kills'), 20, 150),
+  g('melee', 'splat', s('1 melee kill', '# melee kills'), 10, 50, 'melee'),
+  g('head', 'splat', s('1 headshot', '# headshots'), 5, 30),
+  g('air', 'splat', s('Kill from the air', '# kills from the air'), 3, 20),
+  g('low', 'splat', s('Kill while nearly out', '# kills while nearly out'), 2, 10),
+  g('far', 'splat', s('1 long shot kill', '# long shot kills'), 3, 20),
+  g('double', 'splat', s('Kill two at once', '# double kills'), 2, 10),
+  g('life', 'splat', s('1 kill in one life', '# kills in one life'), 3, 6, '', true),
+  g('power', 'splat', s('Kill with a power weapon', '# kills with power weapons'), 2, 12),
   gun('minigun', 'the Minigun', 8, 50), gun('shotgun', 'the Double barrel', 6, 40), gun('sniper', 'the Sniper', 5, 30), gun('boomerang', 'the Nanarang', 4, 25),
   gun('rpg', 'the RPG'), gun('bees', 'the Bee blaster'), gun('toaster', 'the Toaster'), gun('glove', 'the Spring glove', 4, 25), gun('bubble', 'the Bubble blaster', 4, 20),
   gun('freeze', 'Brain freeze', 4, 20), gun('flame', 'Hot sauce', 4, 25), gun('plunger', 'the Plunger hook', 3, 20),
@@ -30,7 +30,7 @@ export const POOL = [
   g('pow', 'loot', s('Grab a power up', 'Grab # power ups'), 3, 20),
   g('golden', 'loot', s('Hold the golden banana 1 second', 'Hold the golden banana # seconds'), 20, 120),
   g('smash', 'loot', s('Smash up the place', 'Smash up the place # times'), 3, 20),
-  g('assist', 'loot', s('Help with a splat', 'Help with # splats'), 3, 20),
+  g('assist', 'loot', s('Help with a kill', 'Help with # kills'), 3, 20),
   g('duel', 'duel', s('Play a 1v1', 'Play # 1v1s'), 1, 8),
   g('duelwin', 'duel', s('Win a 1v1', 'Win # 1v1s'), 1, 5),
   g('round', 'duel', s('Win a 1v1 round', 'Win # 1v1 rounds'), 4, 25),
@@ -38,14 +38,14 @@ export const POOL = [
   g('survive', 'horror', s('Survive a Horror round', 'Survive # Horror rounds'), 1, 8),
   g('hide', 'horror', s('Hide 1 second in Horror', 'Hide # seconds in Horror'), 60, 400),
   g('catch', 'horror', s('Catch a runner as the monster', 'Catch # runners as the monster'), 2, 12),
-  g('zsplat', 'zombie', s('Splat a zombie', 'Splat # zombies'), 40, 300),
+  g('zsplat', 'zombie', s('Kill a zombie', 'Kill # zombies'), 40, 300),
   g('wave', 'zombie', s('Reach wave 1', 'Reach wave #'), 6, 10, '', true),
-  g('chief', 'zombie', s('Splat a zombie chief', 'Splat # zombie chiefs'), 1, 5),
+  g('chief', 'zombie', s('Kill a zombie chief', 'Kill # zombie chiefs'), 1, 5),
   g('revive', 'zombie', s('Get a friend back up', 'Get friends back up # times'), 2, 10),
   g('ride', 'move', s('Ride 1 second', 'Ride for # seconds'), 45, 300),
-  g('ridesplat', 'move', s('Splat from a ride', '# splats from a ride'), 3, 15),
-  g('fling', 'move', s('Splat with a fling', '# fling splats'), 2, 10),
-  g('slam', 'move', s('Splat with a slam', '# slam splats'), 2, 10),
+  g('ridesplat', 'move', s('Kill from a ride', '# kills from a ride'), 3, 15),
+  g('fling', 'move', s('Kill with a fling', '# fling kills'), 2, 10),
+  g('slam', 'move', s('Kill with a slam', '# slam kills'), 2, 10),
   g('emote', 'move', s('Show off an emote', 'Show off # emotes'), 3, 20),
 ];
 export const find = id => POOL.find(x => x.id == id);

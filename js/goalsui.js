@@ -176,7 +176,7 @@ export function init(g, menu) {
   btn.onclick = () => open(true);
   menu.querySelector('.home .corner').append(btn);
   line = el('p', 'gl-res');
-  menu.querySelector('.results .earn .row').before(line);
+  menu.querySelector('.results .earn').append(line);
 
   G.on('screen', ({ s }) => {
     if (s == 'home') badge();

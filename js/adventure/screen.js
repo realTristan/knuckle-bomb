@@ -17,7 +17,7 @@ export function init(g, menu) {
   menu.append(page);
   const tile = document.createElement('button');
   tile.type = 'button'; tile.className = 'mode adv-tile'; tile.dataset.snd = 'open';
-  tile.innerHTML = poster() + '<em class="no">15 missions</em><span><b>Adventure</b>Stop Baron Bruise</span>';
+  tile.innerHTML = poster() + '<em class="no">15 missions</em><span><b>Adventure</b></span>';
   tile.onclick = () => G.setScreen('adventure');
   const duel = menu.querySelector('.tmain [data-mode="duel"]');
   if (duel) duel.after(tile); else menu.querySelector('.home .tiles')?.append(tile);
@@ -33,7 +33,7 @@ export function init(g, menu) {
       if (view) view.draw(); else load().then(v => { if (v && G.screen == 'adventure' && !state.result) v.draw(); });
     }
     // a mission ends on its own page, not on the scores of a match
-    if (s == 'results' && state.running) setTimeout(done, 0);
+    if (s == 'results' && (state.running || G.variants?.id == 'adventure')) { page.hidden = false; queueMicrotask(done); }
   });
   // left from the pause menu: back to the path
   G.on('left', () => {
@@ -43,7 +43,6 @@ export function init(g, menu) {
   });
 }
 async function done() {
-  if (!state.running) return;
   state.running = false;
   const r = state.result;
   G.variants?.forget?.();

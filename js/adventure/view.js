@@ -59,13 +59,17 @@ export function draw() {
     const [x, y] = where(i, 5, 3), [px, py] = where(i, 3, 5);
     b.style.cssText = `--x:${x}%;--y:${y}%;--px:${px}%;--py:${py}%;animation-delay:${i * .03}s`;
     b.setAttribute('aria-label', `${n}. ${m.name}${can ? '' : ', locked'}`);
-    const face = el('span', 'adv-face');
-    if (can) face.textContent = n; else face.innerHTML = LOCK;
+    // the place, its number, and its name once it is open
+    const face = el('span', 'adv-face'), num = el('em', '', n);
+    face.innerHTML = `<img src="art/maps/${m.map}.webp" alt="" draggable="false">`;
+    if (!can) num.innerHTML = LOCK;
+    face.append(num);
     if (m.boss) { const c = el('i', 'adv-crown'); c.innerHTML = BOSS; face.append(c); }
-    b.append(face, ...can ? [stars(got)] : []);
+    if (can) face.append(stars(got));
+    b.append(face, el('b', '', can ? m.name : ''));
     map.append(b);
   });
-  map.querySelectorAll('.adv-stop')[next - 1]?.classList.add('next');
+  map.querySelectorAll('.adv-stop')[next - 1]?.classList.add('adv-now');
   page.replaceChildren(head, map);
 }
 
@@ -85,7 +89,7 @@ function close() {
 const second = m => SECOND[m.goal.type] || `Under ${Math.floor(m.par / 60)}:${String(m.par % 60).padStart(2, '0')}`;
 const wants = (m, got) => {
   const l = el('ul', 'adv-wants');
-  ['Finish', second(m), 'Never splatted'].forEach((t, i) => {
+  ['Finish', second(m), 'No deaths'].forEach((t, i) => {
     const li = el('li', got[i] ? 'on' : '');
     li.innerHTML = STAR;
     li.append(el('span', '', t));

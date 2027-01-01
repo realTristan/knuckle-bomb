@@ -16,7 +16,7 @@
 .h2-pick{display:grid;grid-template-columns:repeat(4,auto);gap:10px;margin-top:2px}.h2-pick[hidden]{display:none}
 #hud .h2-pick .h2-kind{pointer-events:auto;position:relative;flex-direction:column;gap:4px;width:90px;min-height:64px;padding:7px 4px;background:var(--panel);color:#fff;font-size:13px;animation:h2-in .3s backwards}
 .h2-pick .h2-kind:nth-child(2){animation-delay:.05s}.h2-pick .h2-kind:nth-child(3){animation-delay:.1s}.h2-pick .h2-kind:nth-child(4){animation-delay:.15s}
-.h2-pick svg{width:27px;height:27px;color:#ff7a8a}.h2-pick b{font-weight:400}.h2-pick kbd{position:absolute;left:-5px;top:-6px;min-width:18px;height:18px;font-size:11px}
+.h2-pick svg{width:27px;height:27px;color:#ff7a8a}.h2-pick b{font-weight:400}.h2-pick kbd{position:absolute;left:-5px;top:-6px;min-width:18px;height:18px;font-size:12px}
 #hud .h2-pick .h2-kind[aria-pressed=true]{background:var(--yel);color:var(--ink)}.h2-pick [aria-pressed=true] svg{color:var(--ink)}
 .h-cover.h2-picking{padding-top:48vh}
 .h2-peek{position:absolute;inset:0;background:linear-gradient(#05030d 0 30%,transparent 30% 35%,#05030d 35% 40%,transparent 40% 60%,#05030d 60% 65%,transparent 65% 70%,#05030d 70%);opacity:.96;animation:h2-shut .25s}.h2-peek[hidden]{display:none}

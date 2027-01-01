@@ -43,8 +43,8 @@
 
 @media(max-width:960px),(max-height:520px){
 .tm-team,.hv-heist{gap:6px}
-.tm-side{padding:3px 7px 5px;border-radius:14px}.tm-head b{font-size:20px}.tm-head span{font-size:11px}.tm-bar{height:10px}
+.tm-side{padding:3px 7px 5px;border-radius:14px}.tm-head b{font-size:20px}.tm-head span{font-size:12px}.tm-bar{height:10px}
 .tm-out{top:calc(100% + 5px);gap:2px}.tm-out span{width:24px;height:24px;border-radius:8px;border-width:2px}.tm-out .pic{width:31px}
-.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side b{font-size:11px}
+.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side b{font-size:12px}
 .hv-mark span{width:32px;height:32px;margin:-16px 0 0 -16px}.hv-mark span svg{width:22px;height:22px}.hv-mark i::after{left:19px}.hv-mark b{transform:translate(-50%,18px)}
 }

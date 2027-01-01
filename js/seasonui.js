@@ -21,7 +21,7 @@ const MARK = [
   'M21 3C9 3 3 9 4 17l-2 4 2 1 3-4c9 2 15-5 14-15z',
 ];
 const mark = (i, c) => `<svg viewBox="-1 -1 26 26" fill="${c}" stroke="#1c1230" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="${MARK[i % MARK.length]}"/></svg>`;
-const RIBBON = '<svg viewBox="0 0 40 30" stroke="#1c1230" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h9v17l-9 0 4-8.500zM38 8h-9v17h9l-4-8.500z" fill="var(--gl-d)"/><path d="M8 4h24v17H8z" fill="var(--gl-c)"/><path d="M14 10h12M16 15h8" fill="none" stroke-linecap="round"/></svg>';
+const RIBBON = '<svg viewBox="0 0 120 34" preserveAspectRatio="none" stroke="#1c1230" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M2 9h14v22H2l6-11zM118 9h-14v22h14l-6-11z" fill="var(--gl-d)"/><path d="M10 3h100v24H10z" fill="var(--gl-c)"/></svg>';
 const num = n => n.toLocaleString('en-US');
 
 // ---------- the home page ----------
@@ -49,8 +49,8 @@ export function home(G) {
 // ---------- the row over the reward road ----------
 function art(r, G) {
   if (r.kind == 'avatar') return pic(`fit:${r.key}:${G.save.data.char}`, 116, 1);
-  if (r.kind == 'title') return svg('span', RIBBON, 'gl-art');
-  const e = el('span', 'gl-art'), t = el('b', '', 'Aa');
+  if (r.kind == 'title') { const e = svg('span', RIBBON, 'gl-art gl-title'); e.append(el('b', '', r.name)); return e; }
+  const e = el('span', 'gl-art'), t = el('b', '', G.save.data.name || 'Monke');
   paint(t, { tag: r.key });
   e.append(t);
   return e;
@@ -60,16 +60,16 @@ export function row(box, G) {
   const ix = season.seasonIx(), t = season.themeOf(ix), d = G.save.data, got = season.gotNow(d), list = road.seasonRewards(ix), next = list.find(r => !road.owns(r.kind, r.key));
   box.style.setProperty('--gl-c', t.c); box.style.setProperty('--gl-d', t.dark);
   const head = el('div', 'gl-shead'), ol = el('ol');
-  head.append(svg('span', mark(ix % season.THEMES.length, t.c), 'gl-mark'), el('b', '', t.name), el('small', '', `${season.daysLeft()} days`), svg('span', BANANA + num(got), 'gl-got'));
+  head.append(svg('span', mark(ix % season.THEMES.length, t.c), 'gl-mark'), el('b', '', t.name), el('small', '', `${season.daysLeft()} days left`), svg('span', next ? `${BANANA}${num(got)} / ${num(next.at)}` : TICK + 'All yours', 'gl-got'));
   ol.append(...list.map((r, i) => {
     const li = el('li'), b = el('button'), yours = road.owns(r.kind, r.key), slot = SLOT[r.kind], on = yours && d[slot] == r.key;
     li.style.setProperty('--gl-i', i);
     b.type = 'button'; b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : ''); b.dataset.snd = yours ? 'equip' : 'press';
     b.title = `${KIND[r.kind]}: ${r.name}`;
     b.setAttribute('aria-label', `${KIND[r.kind]} ${r.name}, ${yours ? on ? 'in use' : 'yours' : num(r.at) + ' season bananas'}`);
-    const foot = svg('span', yours ? TICK : r == next ? '' : LOCK, 'gl-at');
-    if (!yours) foot.append(num(r.at));
-    b.append(art(r, G), el('em', '', r.name), foot);
+    const foot = svg('span', yours ? on ? TICK : '' : LOCK, 'gl-at');
+    foot.append(yours ? on ? 'Wearing' : 'Wear' : num(r.at));
+    b.append(el('small', 'gl-kind', KIND[r.kind]), art(r, G), ...r.kind == 'title' ? [] : [el('em', '', r.name)], foot);
     if (r == next) { const f = el('i', 'gl-prog'); f.style.width = Math.min(100, got / r.at * 100) + '%'; b.append(f); }
     b.onclick = () => {
       if (!yours) return;

@@ -8,14 +8,15 @@
 .lku-card{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-areas:'i b' 'i s';align-content:center;align-items:center;column-gap:8px;min-width:0;min-height:58px;padding:7px 9px;border:3px solid var(--ink);border-radius:14px;background:#3a2a66;color:#fff;text-align:left;transition:transform .12s}
 .lku-card:hover{transform:translateY(-2px)}.lku-card:active{transform:scale(.97)}
 .lku-card>i{grid-area:i;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#7c3df0;color:#fff}.lku-card>i svg{width:22px;height:22px}
-.lku-card>b{grid-area:b;font:400 13px/1.1 var(--big);text-transform:uppercase;overflow-wrap:anywhere}.lku-card>small{grid-area:s;font:600 13px/1.2 Figtree,sans-serif;color:#e4dcfa}
-.lku-card[aria-pressed=true]>small{color:var(--ink)}
+.lku-card>b{grid-area:b;font:400 13px/1.1 var(--big);text-transform:uppercase;overflow-wrap:break-word}.lku-card>small{grid-area:s;font:600 13px/1.2 Figtree,sans-serif;color:#e4dcfa}
+.lku-card[aria-pressed=true],.lku-card[aria-pressed=true]>small{color:var(--ink)}
 .lku-card.mine>i{background:#35c46a}.lku-card.mine{border-color:#7cf08a}
 .lku-step.got .lku-card:not(.mine):not([aria-pressed=true]),.lku-step.no .lku-card:not([aria-pressed=true]){background:#2c2050}
 @media(max-width:820px) and (orientation:portrait),(max-height:520px) and (orientation:landscape){
-.lku-step{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr);gap:5px}.lku-tag{font-size:11px}.lku-tag .bdg{width:26px;height:26px}.lku-tag svg{width:20px;height:20px}
+.lku-step{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr);gap:5px}.lku-tag{font-size:12px}.lku-tag .bdg{width:26px;height:26px}.lku-tag svg{width:20px;height:20px}
 .lku-card{grid-template-columns:24px minmax(0,1fr);column-gap:6px;min-height:48px;padding:5px 6px;border-radius:12px}.lku-card>i{width:24px;height:24px;border-radius:8px}.lku-card>i svg{width:16px;height:16px}
-.lku-card>b{font-size:11px}.lku-card>small{font-size:11px}}
+.lku-card>b{font-size:12px}.lku-card>small{font-size:12px}}
+@media(max-height:520px) and (orientation:landscape){.lku-card{grid-template:auto auto/minmax(0,1fr);grid-template-areas:'b' 's'}.lku-card>i{display:none}}
 
 /* settings in groups */
 .cfg-group{min-width:0;align-content:start;background:#231a3acc;border-radius:18px;padding:12px 16px}

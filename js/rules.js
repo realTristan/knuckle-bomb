@@ -339,7 +339,7 @@ function onDie(d, from) {
     const owed = (p.grudge ||= {})[k.id] = (p.grudge[k.id] | 0) + 1;
     if (owed == fights.OWED && p.id == G.me) { G.ui?.toast?.('Get even with ' + k.name, PAL.pink); G.audio?.play?.('siren', { own: 1 }); }
   }
-  if (G.variant && !G.variant.plain) { k.streak++; if (!p.dummy) k.splats++; if (k.id == G.me) { R.mySplats++; say('Splat!', over(d.p, 3.2), 38, PAL.yel, 1); } addMeter(k, 20); return; }
+  if (G.variant && !G.variant.plain) { k.streak++; if (!p.dummy) k.splats++; if (k.id == G.me) { R.mySplats++; say('Kill!', over(d.p, 3.2), 38, PAL.yel, 1); } addMeter(k, 20); return; }
   const revenge = k.nemesis == p.id;
   if (revenge) k.nemesis = null;
   p.nemesis = k.id;
@@ -365,7 +365,7 @@ function cheer(p, k, d, revenge, bounty, more, even) {
   const line = (txt, size, colour, big) => { say(txt, over(d.p, y), size, colour, big); y += gap; };
   // fx writes the streak names, this is the moment that goes with them
   if (k.multi > 2) G.slowmo(.25, .32);
-  line('Splat!' + plus(5), 38, PAL.yel, 1);
+  line('Kill!' + plus(5), 38, PAL.yel, 1);
   if (d.head) line('Bonk' + plus(2), 26, PAL.cream);
   if (more && inMatch()) line('Streak' + plus(more), 26, PAL.cyan);
   if (bounty) line('Crown' + plus(10), 30, PAL.orange, 1);
