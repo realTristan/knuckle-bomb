@@ -267,3 +267,56 @@ export function crateStack(s, x, z) {
 }
 export function container(s, x, z, c, c2) { s.fill(x, 0, z, 3, 3, 6, (i, j, k) => k % 2 ? c : c2); }
 export const stripe = i => i % 2 ? INK : YEL;
+// a container anywhere, also lying the other way
+export function can(s, x, y, z, c, c2, long) { s.fill(x, y, z, long ? 6 : 3, 3, long ? 3 : 6, (i, j, k) => (long ? i : k) % 2 ? c : c2); }
+// like Plan.ramp, but from any height y on, with `under` blocks below it
+export function rise(s, x, y, z, len, wide, dir, run, c, under = 1) {
+  const t = new Plan('');
+  t.ramp(x, z, len, wide, dir, run, c);
+  for (const q of t.cells.values()) {
+    const top = q.bx || q.bz;
+    if (top || y) s.set(q.x, q.y + y, q.z, q.c, top ? { a: q.a, bx: q.bx, bz: q.bz } : {});
+    if (top) for (let j = 1; j <= under; j++) if (q.y + y - j >= 0) s.set(q.x, q.y + y - j, q.z, q.c);
+  }
+}
+// The body of a ship: floor in the water, sides, deck and rail. o: {x, z} the middle, len, wide, along 'x' or 'z' (the bow points to plus),
+// deck: height of the deck blocks, shape(t): part of the width at t, -1 stern to 1 bow, side(y), planks(u, v), rail: every how many blocks a gap.
+// Gives back put(u, y, v, c, o) that counts along and across the ship
+export function hull(s, o) {
+  const L = o.len >> 1, W = o.wide >> 1, half = u => Math.round(W * o.shape(u / L));
+  const put = (u, y, v, c, q) => o.along == 'x' ? s.set(o.x + u, y, o.z + v, c, q) : s.set(o.x + v, y, o.z + u, c, q);
+  const del = (u, y, v) => o.along == 'x' ? s.del(o.x + u, y, o.z + v) : s.del(o.x + v, y, o.z + u);
+  for (let u = -L; u <= L; u++) {
+    const h = half(u), near = u == -L || u == L ? -1 : Math.min(half(u - 1), half(u + 1));
+    for (let v = -h; v <= h; v++) {
+      const edge = Math.abs(v) == h || Math.abs(v) > near;
+      put(u, 0, v, o.side(0)); put(u, o.deck, v, edge ? o.side(o.deck) : o.planks(u, v));
+      if (edge) for (let y = 1; y < o.deck; y++) put(u, y, v, o.side(y));
+      if (edge && (!o.rail || u % o.rail)) put(u, o.deck + 1, v, o.top || o.side(o.deck + 1));
+    }
+  }
+  const fill = (u, y, v, a, h, b, c, q) => { for (let j = 0; j < h; j++) for (let k = 0; k < b; k++) for (let i = 0; i < a; i++) put(u + i, y + j, v + k, typeof c == 'function' ? c(i, j, k) : c, q); };
+  const cut = (u, y, v, a, h, b) => { for (let j = 0; j < h; j++) for (let k = 0; k < b; k++) for (let i = 0; i < a; i++) del(u + i, y + j, v + k); };
+  return { put, del, fill, cut, half };
+}
+// a white line where the lowest blocks of m.plans meet the water
+export function foam(m, y, wide = .4, c = '#ffffff') {
+  const wet = new Set(), p = [], ix = [];
+  for (const s of m.plans) for (const q of s.cells.values()) if (!q.y) wet.add(q.x + ',' + q.z);
+  for (const k of wet) {
+    const [x, z] = k.split(',').map(Number);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (wet.has(x + a + ',' + (z + b))) continue;
+      const s = p.length / 3, u = x + .5 + a * .52, v = z + .5 + b * .52;
+      // longer on a corner that sticks out
+      const e = wet.has(x + b + ',' + (z + a)) ? .5 : .5 + wide, f = wet.has(x - b + ',' + (z - a)) ? .5 : .5 + wide;
+      p.push(u + b * e, 0, v + a * e, u - b * f, 0, v - a * f, u - b * f + a * wide, 0, v - a * f + b * wide, u + b * e + a * wide, 0, v + a * e + b * wide);
+      ix.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
+  o.position.y = y; (m.own ||= []).push(o.material); m.root.add(o);
+  return o;
+}

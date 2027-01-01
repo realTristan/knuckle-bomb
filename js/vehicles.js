@@ -137,7 +137,7 @@ export function reset(g, md) {
   if (mode == 'menu' || mode == 'duel') return;
   // the map marks them as buggy, buggy2, tank, chopper...
   let named = Object.entries(G.world?.spots || {}).filter(([n, p]) => p?.isVector3 && KINDS[n.replace(/\d+$/, '')]);
-  if (!named.length) named = Object.entries(SPOTS);
+  if (!named.length && !G.world?.map) named = Object.entries(SPOTS);
   named.forEach(([n, at], i) => {
     const p = at.clone();
     p.y = W.ground(p.x, p.z, p.y + 1);

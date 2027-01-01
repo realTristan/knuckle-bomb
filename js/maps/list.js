@@ -1,6 +1,6 @@
 // The maps in the order the players see them. js/net/schema.js only lets these through.
 // Every id has a file js/maps/<id>.js. The city comes with the page, the others are fetched when they are needed
-export const NAMES = { city: 'City' };
+export const NAMES = { city: 'City', sea: 'Sea battle' };
 export const MAPS = Object.keys(NAMES);
 
 // Small drawn pictures, 96 by 60
