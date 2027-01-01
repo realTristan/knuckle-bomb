@@ -979,7 +979,7 @@ function menuFrame(raw) {
   hero.set(d);
   hero.g.visible = s == 'home' && !pickMode;
   if (!hero.g.visible) return;
-  requestAnimationFrame(overHead);
+  queueMicrotask(overHead); // once this frame has placed him
   hero.t += raw;
   const tall = G.W < G.H, k = Math.tan(c.fov * Math.PI / 360), bob = calm ? 0 : (Math.sin(hero.t * 1.3) + 1) * .05;
   if (hero.w != G.W || hero.h != G.H || hero.n != $next.hidden) {
