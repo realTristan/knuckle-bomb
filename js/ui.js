@@ -147,10 +147,9 @@ const HTML = `
       <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>
   <footer><nav><div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
-    <button class="btn pink big" data-act="online" data-snd="start">Play online</button></div>
+    <button class="btn pink big" data-act="online" data-snd="open">Play online</button></div>
     <div class="row"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
     <button class="btn white" data-act="practice" data-snd="start">Practice</button>
-    <button class="btn white" data-act="join" data-snd="open">Friends</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button></div></nav>
     <button class="next" data-act="locker" data-snd="open"></button></footer>
@@ -159,16 +158,19 @@ const HTML = `
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Play online</h2>
     <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div></header>
   <div class="trio">
-    <div class="tile yel"><h3>Quick play</h3><p>Random players</p><button class="btn ink" data-act="quick" data-snd="start">Find a match</button></div>
-    <div class="tile pink"><h3>Friends</h3><p>Share a code</p><button class="btn ink" data-act="make">Make a room</button></div>
-    <form class="tile cyan"><h3>Join a room</h3><label for="code">Room code</label>
+    <div class="tile yel"><h3>Random match</h3><p>Play with anyone</p><button class="btn ink" data-act="quick" data-snd="start">Find players</button></div>
+    <div class="tile pink"><h3>Your lobby</h3><p>Invite friends with a code</p><button class="btn ink" data-act="make">Host a lobby</button></div>
+    <form class="tile cyan"><h3>Join a lobby</h3><label for="code">Type the code</label>
       <input id="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
       <button class="btn ink" type="submit" data-snd="start">Join</button></form>
   </div>
   <div class="status" role="status"><p id="netmsg"></p></div>
-  <div id="room" hidden><span class="lab">Room code</span><b class="roomcode"></b>
-    <div class="row"><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button>
-    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
+  <div id="room" hidden>
+    <div class="rcode"><span class="lab">Room code</span><b class="roomcode"></b><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
+    <ul class="crew"></ul>
+    <label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
+    <p class="rsay" role="status"></p>
+    <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div>
 </section>
 <section class="screen join" data-s="duel" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>1v1</h2></header>
@@ -335,6 +337,8 @@ let keys = false, from = 'home', cur = null, botsOn = false, made = false, opene
 const lobby = () => cur == 'join' || cur == 'duel';
 function back() {
   if (lobby()) {
+    // out of the room first, then out of the screen
+    if (G.net?.room) return leaveNet();
     leaveNet();
     if (G.mode != 'menu') return G.leave();
   }
@@ -406,7 +410,7 @@ function padIs(v) {
 
 const ACT = {
   play: () => ask(() => play('match')),
-  online: () => G.noNet ? quick() : ask(quick),
+  online: () => ask(() => { G.setScreen('join'); if (G.noNet) quick(); }),
   duel: () => G.setScreen('duel'),
   duelbot: () => ask(() => { leaveNet(); play('duel'); }),
   duelquick: () => G.noNet ? quick('duel') : ask(() => quick('duel')),
@@ -427,7 +431,7 @@ const ACT = {
   again() { again(); },
   quick: () => quick(),
   make() { made = true; net(() => G.net.host(false, 'match')); },
-  enter: () => G.setScreen(null),
+  enter: () => G.net?.room ? G.net.start() : G.setScreen(null),
   copy,
   resetarena() { G.start('practice'); sparring(); },
 };
@@ -490,9 +494,9 @@ function joinNote(t, bad) {
 const WHY = {
   full: 'That room is full', 'not found': 'No room with that code', version: 'Refresh the page to update',
   many: 'Too many tries. Wait a minute', today: 'Online play is full for today', removed: 'You were taken out of that room',
-  unavailable: 'Online play is not open yet',
+  unavailable: 'Online play is not open yet', away: 'You were away for too long',
 };
-const SAY = { finding: 'Looking for monkes', joining: 'Joining', waiting: 'Waiting for a free spot' };
+const SAY = { finding: 'Looking for monkes', joining: 'Joining', waiting: 'Waiting for a free spot', alone: 'Looking for players' };
 let asking = false;
 function onNet({ status, why }) {
   const asked = asking;
@@ -502,7 +506,7 @@ function onNet({ status, why }) {
   // the match goes on with bots when the connection drops
   if (status == 'failed' && ['match', 'duel'].includes(G.mode) && !lobby()) toast(asked ? WHY[why] || 'Could not connect' : 'Connection lost. Bots took over');
   // a room link, or thrown out of a match: show what is going on
-  if ((status == 'failed' || asking) && G.mode == 'menu' && !lobby()) G.setScreen('join');
+  if ((status == 'failed' || asking || status == 'lobby') && G.mode == 'menu' && !lobby()) G.setScreen(G.net?.kind == 'duel' ? 'duel' : 'join');
   if (status == 'failed') { joinNote(WHY[why] || 'Could not connect. Try again', 1); if (lobby()) G.audio?.ui?.('error'); }
   else joinNote(SAY[status] || '');
   for (const e of menu.querySelectorAll('.join')) C(e, 'busy', status in SAY);
@@ -518,18 +522,42 @@ function joinCode(i) {
   net(() => G.net.join(c));
 }
 function netLook() {
-  const code = String(G.net?.code || '').slice(0, 5), on = !!code && G.online;
+  const code = String(G.net?.code || '').slice(0, 5), room = G.net?.room, on = !!code && (G.online || !!room), hunt = !!room?.random;
   menu.querySelectorAll('.roomcode').forEach(e => T(e, code));
-  H($('#pcode'), !on);
+  H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
-  H($('#room'), !on); H($('.status'), on);
+  H($('#room'), !on); H($('.status'), on && !hunt);
   for (const e of menu.querySelectorAll('.trio')) H(e, on);
   people();
   // a room you made shows its code until somebody joins
-  const alone = on && made && ![...G.players.values()].some(p => !p.bot && p.id != G.me);
+  party(room);
+  const alone = on && !room && made && ![...G.players.values()].some(p => !p.bot && p.id != G.me);
   H(E.room, !alone);
   if (alone) T(E.roomT, code);
 }
+// who is in the lobby, and what its host can set
+let crewSig = '';
+function party(r) {
+  const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
+  C(box, 'hunt', r?.random);
+  for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
+  H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random || r.host && !stuck);
+  H(go, !!r && (!r.host || r.random && r.duel));
+  T(go, !r ? 'Play' : r.random ? 'Play with bots' : 'Start');
+  if (go.disabled != stuck) go.disabled = stuck;
+  T($('.rsay', box), !r ? '' : stuck ? 'Waiting for a friend to join' : `Waiting for ${chief?.name || 'the host'} to start`);
+  $('#lbots').checked = !!r?.bots;
+  const sig = r ? JSON.stringify(r.people) : '';
+  if (sig == crewSig) return;
+  if (r && crewSig && !r.random && n > crewN) G.audio?.ui?.('equip');
+  crewSig = sig; crewN = n;
+  $('.crew', box).replaceChildren(...(r ? r.people : []).map(p => {
+    const li = el('li', p.me ? 'me' : '');
+    li.append(pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 116, 1), el('b', '', p.name), el('small', '', p.host ? 'Host' : p.me ? 'You' : ''));
+    return li;
+  }));
+}
+let crewN = 0;
 let copied = 0;
 async function copy() {
   const code = String(G.net?.link || G.net?.code || '');
@@ -1098,6 +1126,8 @@ export function init(g) {
   G.on('die', splat);
   G.on('duelround', () => { bannerT = 0; H(E.banner, true); });
   G.on('duelend', e => setTimeout(roundOver, 0, e));
+  G.on('lobby', () => { if (lobby()) netLook(); });
+  $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));
   G.on('net', e => setTimeout(onNet, 0, e));
 }
 export function reset(g, mode) {

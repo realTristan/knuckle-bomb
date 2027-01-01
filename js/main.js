@@ -106,6 +106,21 @@ function step(raw, t) {
   }
   for (const n of ORDER) if (n != 'locker') guard(n, 'update', dt);
 }
+// An online player in a hidden tab goes on existing: no pictures, but the clock runs and the others can see and hit them
+let beat = null, beats = 0;
+function unseen() {
+  if (!document.hidden || !G.net?.busy) { beat?.terminate(); beat = null; return; }
+  if (beat) return;
+  try { beat = new Worker(new URL('./beat.js', import.meta.url)); } catch { return; }
+  last = performance.now();
+  beat.onmessage = () => {
+    if (!document.hidden || !G.net.busy) return unseen();
+    const t = performance.now(), all = Math.min(.5, (t - last) / 1000), n = Math.ceil(all / .05);
+    if (G.online && t - last > 60) { last = t; for (let i = 0; i < n; i++) step(all / n, t); }
+    if (++beats % 5 == 0) G.net.tick();
+  };
+}
+document.addEventListener('visibilitychange', unseen);
 function frame(t) {
   requestAnimationFrame(frame);
   const ms = Math.max(0, t - last), t0 = performance.now();

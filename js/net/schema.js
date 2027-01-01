@@ -74,7 +74,8 @@ const json=(max)=>x=>plain(x,{n:max},0);
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6)}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:opt(bool)}),
+ lobby:shape({bots:bool}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

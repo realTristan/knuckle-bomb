@@ -78,7 +78,9 @@ button:disabled{opacity:.5;cursor:default}
 .tile input+.btn{margin-top:10px}
 .status{margin-bottom:auto;min-height:30px;font-size:20px}.status .bad{color:#ffd76a}
 .join.busy #netmsg::after{content:"";display:inline-block;width:16px;height:16px;margin-left:12px;vertical-align:-2px;border:4px solid #fff;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
-#room{margin:auto;display:grid;gap:18px;justify-items:center}#room .roomcode{font-size:clamp(48px,8vw,84px);margin-bottom:14px}#room .lab{font-size:20px}#room .row{justify-content:center;gap:24px}
+#room{margin:auto;display:grid;gap:clamp(14px,3vh,26px);justify-items:center;width:100%}.rcode{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center}#room .roomcode{font-size:clamp(38px,6vw,64px)}#room .lab{font-size:18px}.rcode .btn{margin-left:8px}
+.crew{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:860px}.crew li{width:148px;background:#2c1a66;border-radius:16px;padding:10px 8px 12px;display:grid;justify-items:center;gap:5px;text-align:center}.crew .pic{width:84px}.crew b{font-size:14px;line-height:1.15;min-height:2.3em;display:grid;align-items:center}.crew small{font-size:14px;min-height:1.2em;color:var(--yel)}
+.withbots{display:flex;align-items:center;gap:18px;font-size:18px}.rsay{font-size:19px}.inroom .who{display:none}#room.hunt{margin-top:0}.inroom .status{margin:auto auto 0;font-size:24px}.inroom #room.hunt{margin-bottom:auto}
 
 /* mouse or trackpad */
 .pad{background:#4b2aa6;display:flex;flex-direction:column;gap:clamp(20px,4vh,40px);padding:var(--pad)}

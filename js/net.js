@@ -43,13 +43,14 @@ async function enter(kind,o={},tries=0){
   s.tr=tr;s.game=tr.game;s.t0=now();
   if(kind==='quick'&&left.has(tr.code))return another();
   for(const id of tr.ids)peer(id);
-  if(document.hidden)tr.tell('away');
   if(tr.host===tr.id)lead();else{status('joining');hi();pump(true)}
   return true}
  catch(e){if(S!==s)return;S=null;status('failed',/^[a-z ]{1,20}$/.test(e.message)?e.message:'offline');return false}}
 function listeners(s){
  const is=f=>(...a)=>{if(S===s&&s.tr)f(...a)};
- return{join:is(id=>{const p=peer(id);if(p){p.initAt=-99;hi()}if(!s.on)s.waiting=false}),leave:is(gone),host:is(newHost),data:is(receive),lost:is(solo),broken:is(()=>{s.waiting=true})}}
+ return{join:is(id=>{const p=peer(id);if(p){p.initAt=-99;hi()}
+  if(s.on)return;
+  s.waiting=false;if(s.hold&&s.tr.pub&&p)net.start();else pump(true);G.local('lobby')}),leave:is(gone),host:is(newHost),data:is(receive),lost:is(solo),broken:is(()=>{s.waiting=true})}}
 // a duel is too good to lose to a bad connection. The relay keeps my seat for ten seconds once it notices, and it can take
 // ten more to notice a line that died quietly. I know after four, so keep asking until the seat is gone for sure
 async function comeBack(why){
@@ -79,14 +80,23 @@ function peer(id){
  if(!p)S.peers.set(id,p={id,hi:null,last:now(),off:null,guard:guardOf(id),initAt:-99});
  return p}
 
-function lead(){begin(true);S.round=1;for(const p of S.peers.values())admit(p);hi();sync()}
+// nobody plays yet: a lobby waits for its host to press Start, a random match for the first other player
+function hold(){
+ const pub=S.tr.pub;S.hold=true;S.lobby=false;
+ if(!pub)tellLobby();
+ status(pub?'alone':'lobby');G.local('lobby')}
+function tellLobby(){hi();queue('lobby',{bots:!S.nobots});pump(true)}
+function lead(){
+ if(!S.go&&(!S.tr.pub||S.kind==='quick'&&!S.peers.size))return hold();
+ S.hold=S.lobby=false;begin(true);S.round=1;for(const p of S.peers.values())admit(p);hi();sync()}
 function begin(host){
  const first=!S.on,keep=first&&host&&S.kind==='public'&&!duel()&&G.mode==='match';
  S.on=true;G.online=true;G.isHost=host;
  if(keep)rename(S.tr.id);
  else{S.starting=true;G.me=S.tr.id;G.start(S.game);S.starting=false}
- status('on');
- if(first&&S.kind==='private')G.setScreen('join')}   // show the code before play
+ if(document.hidden)S.tr.tell('away');
+ if(host)fill();
+ status('on');}
 // the same match goes on, but I have another id
 function rename(id){
  const old=G.me,me=G.self();G.me=id;
@@ -97,7 +107,7 @@ function rename(id){
 function bots(owner){for(const p of G.players.values())if(p.bot){p.owner=owner;p.net=null}}
 function newHost(id){
  S.moved=now();S.syncAt=now();
- if(!S.on)return id===S.tr.id?lead():hi();
+ if(!S.on){if(id===S.tr.id)return S.hold||lead();S.hold=false;return hi()}
  G.isHost=id===G.me;S.watch.host();bots(id);G.local('host',{id});
  if(G.isHost){if(!S.waiting)for(const p of S.peers.values())admit(p);fill();sync();busy()}}
 // the relay is gone: everybody else leaves and the match goes on with bots
@@ -107,7 +117,7 @@ function solo(why){
  for(const id of[...S.peers.keys()])drop(id);
  S=null;G.online=false;G.isHost=true;bots(G.me);rename('me');G.local('host',{id:'me'});fill();
  status('failed',why);G.ui?.toast?.(why==='removed'?'You were removed':'Connection lost')}
-const fill=()=>{if(G.isHost&&G.mode==='match')G.bots?.fill?.(Math.max(0,MAX-humans().length))};
+const fill=()=>{if(G.isHost&&G.mode==='match')G.bots?.fill?.(S?.nobots&&humans().length>1?0:Math.max(0,MAX-humans().length))};
 const busy=()=>{if(G.isHost)S.tr.tell(G.phase==='results'?'busy':'free')};
 
 // host: let somebody in
@@ -131,6 +141,7 @@ function add(p){
 function drop(id){if(G.players.has(id)&&id!==G.me){G.local('gone',{id});G.players.delete(id)}}
 function gone(id){
  if(!S.peers.delete(id))return;
+ G.local('lobby');
  S.waiting=false;
  if(duel()&&live()&&!S.peers.size)G.isHost=true;   // whoever stays runs the duel, and says that the other one left
  drop(id);if(live()&&G.isHost){fill();sync()}}
@@ -145,7 +156,7 @@ function sync(){
  const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameIds(p.name),
   look(p.look),clamp(p.score,-1000,10000),p.splats|0,p.deaths|0]);
  const gold=[...G.players.values()].find(p=>p.golden);S.syncAt=now();S.dirty=false;
- queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round})}
+ queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots})}
 
 function applySync(d){
  const s=S;                                            // S is another room once I walk out of this one
@@ -158,7 +169,7 @@ function applySync(d){
  // somebody I blocked still plays for the others, so I miss part of what happens
  if(![...blocked].some(id=>S.tr.ids.has(id)))doubt(S.watch.check(duel()?[]:d.rows,d.t));
  if(S!==s)return;
- S.syncAt=now();
+ S.syncAt=now();S.nobots=d.bots===false;
  const want=clamp(d.t+Math.min(S.tr.rtt,1000)/1000+.06,0,1e5),off=want-G.time;
  G.time=Math.abs(off)>.4?want:Math.max(0,G.time+off*.15);
  const keep=new Set([G.me]);
@@ -179,7 +190,7 @@ const named=l=>{if(Array.isArray(l))for(const r of l)if(r&&typeof r==='object')r
 
 // reading. A frame is [sender clock in ms, states or null, [[type,data],...]]
 
-const HOST_CONTROL=new Set(['init','sync']);
+const HOST_CONTROL=new Set(['init','sync','lobby']);
 function receive(id,text){
  const p=peer(id);if(!p)return;
  const isHost=id===S.tr.host,g=p.guard;g.wide(isHost);p.last=now();
@@ -203,7 +214,8 @@ function item(p,t,raw,isHost){
  if(OWN(CONTROL,t)){
   const d=CONTROL[t](raw);if(d===undefined)return bad(p,2);
   if(HOST_CONTROL.has(t)&&!isHost)return soft(p);
-  if(t==='hi'){if(d.v===VERSION){p.hi||(p.hi=d);if(live()&&G.isHost)admit(p)}}
+  if(t==='hi'){if(d.v===VERSION){p.hi||(p.hi=d);if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}}
+  else if(t==='lobby'){if(!S.on&&!S.hold){S.lobby=true;S.nobots=!d.bots;status('lobby');G.local('lobby')}}
   else if(t==='look'){
    if(!p.hi||!p.guard.rate('look',''))return;
    p.hi.look=d;const o=G.players.get(p.id);if(o){Object.assign(o.look,d);G.local('look',{id:p.id},p.id)}}
@@ -318,8 +330,9 @@ function smooth(){
 function tick(){
  if(!S?.tr||S.trying)return;
  const t=now();
- if(!S.on){if(t-S.t0>6)another();else if(t-S.t0>2&&!S.again){S.again=true;hi();pump(true)}return}
- if(document.hidden){S.hid||(S.hid=t);if(t-S.hid>180)return net.leave();pump()}else S.hid=0;
+ if(!S.on){if(S.hold||S.lobby){if(t-S.sentAt>2.5)pump(true);return}   // the relay drops who says nothing
+ if(t-S.t0>6)another();else if(t-S.t0>2&&!S.again){S.again=true;hi();pump(true)}return}
+ if(document.hidden){S.hid||(S.hid=t);if(t-S.hid>(S.tr.pub?180:900)){net.leave();return status('failed','away')}pump()}else S.hid=0;
  if(duel()&&!document.hidden)S.tr.check?.();if(!S?.tr||S.trying)return;
  if(G.isHost){if(S.dirty||t-S.syncAt>1.5)sync()}
  // a host that says nothing is no use. The relay drops the silent ones, this is for the stubborn
@@ -349,6 +362,14 @@ const net=G.net={status:'off',why:'',error:'',MAX,blocked,
   if(c.length!==5||[...c].some(x=>!CODE.includes(x))){net.status='';status('failed','not found');return false}
   return enter('join',{code:c})},
  leave(){end();status('off')},
+ // the lobby: who is in it, and what its host can do. null once the match runs
+ get room(){
+  if(!S?.tr||S.on||!S.hold&&!S.lobby)return null;
+  const host=S.tr.host,one=(id,h,me)=>({id,me,host:id===host,name:nameOf(h.n),look:h.look});
+  return{random:S.tr.pub,duel:duel(),host:!!S.hold,bots:!S.nobots,
+   people:[one(S.tr.id,{n:S.name,look:look(G.save.data)},true),...[...S.peers.values()].filter(p=>p.hi).map(p=>one(p.id,p.hi,false))].sort((a,b)=>b.host-a.host)}},
+ start(){if(!S?.hold||duel()&&!S.peers.size)return;S.go=true;lead()},
+ setBots(on){if(S?.hold){S.nobots=!on;tellLobby();G.local('lobby')}},
  broadcast(t,d){
   if(!live()||!OWN(EVENTS,t)||t==='hit'&&d.by==null)return;   // each client works out harm from the world for itself
   if(isLocal&&EVENTS[t](JSON.parse(JSON.stringify(d)))===undefined)console.warn('event does not fit its schema: '+t,JSON.stringify(d));
@@ -356,10 +377,11 @@ const net=G.net={status:'off',why:'',error:'',MAX,blocked,
  // all frames go to everybody, so this only says whom it is for
  to(id,t,d){net.broadcast(t,d)},
  block,
+ get busy(){return!!S?.tr},tick,
  get kind(){return S?S.game:''},                 // 'match' or 'duel'
  get waiting(){return live()&&!!S.waiting},       // a duel where one side just lost the connection, for ten seconds at most
- get code(){return live()?S.tr.code:''},
- get link(){return live()?location.origin+location.pathname+'#room='+S.tr.code:''},
+ get code(){return live()||net.room?S.tr.code:''},
+ get link(){return live()||net.room?location.origin+location.pathname+'#room='+S.tr.code:''},
  get hostId(){return live()?S.tr.host:null},
  get ping(){return live()?Math.round(S.tr.rtt):0},
  get peers(){return live()?[...S.peers.keys()].filter(id=>G.players.has(id)).map(id=>({id,host:id===S.tr.host})):[]}};
@@ -393,7 +415,7 @@ export async function init(){
   if(!G.isHost){S.round=-1;return}
   S.ref.clear();S.round++;for(const p of S.peers.values())if(p.hi)add(p);
   fill();sync();busy()});
- document.addEventListener('visibilitychange',()=>{if(S?.tr)S.tr.tell(document.hidden?'away':'back')});
+ document.addEventListener('visibilitychange',()=>{if(S?.tr&&S.on)S.tr.tell(document.hidden?'away':'back')});
  const invited=()=>{const m=/^#room=([A-Za-z]{5})$/.exec(location.hash);if(!m)return;history.replaceState(null,'',location.pathname+location.search);G.net.join(m[1])};
  G.on('ready',invited);addEventListener('hashchange',invited)}
 
