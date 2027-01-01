@@ -88,13 +88,18 @@ button:disabled{opacity:.5;cursor:default}
 /* Start stays in the window, however many there are */
 #room.many{gap:clamp(8px,2vh,20px)}#room.many .crew{gap:8px;max-width:940px}#room.many .crew li{width:108px;padding:8px 4px 6px;gap:2px}#room.many .crew .pic{width:92px}#room.many .crew b{font-size:12px}#room.many .crew small{font-size:13px}
 
-/* which map: a row of small pictures */
-.maps{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.maps[hidden]{display:none}.maps.who{margin:0 auto}
-.mapb{width:112px;padding:6px 6px 9px;border:3px solid transparent;border-radius:14px;background:#2c1a66;color:#fff;display:grid;gap:7px;justify-items:center;font:700 13px/1 Figtree,sans-serif;transition:transform .15s,background .15s,border-color .15s}
-.mapb svg{width:100%;height:auto;border-radius:8px;display:block}.mapb b{white-space:nowrap}
-button.mapb{cursor:pointer}button.mapb:hover{transform:translateY(-3px)}button.mapb[aria-pressed=true]{border-color:var(--yel);background:#3d2590;color:var(--yel)}
-@media(max-height:760px){.mapb{width:92px;font-size:12px}}@media(max-height:600px){.mapb{width:72px;padding:3px}.mapb b{display:none}}
-@media(max-width:700px){.maps{gap:8px}.mapb{width:76px;font-size:11px}}
+@media(max-height:680px){#room{gap:14px}.rgo{gap:11px}#room .crew li{padding-bottom:3px}.crew b{min-height:1.15em}.rcode{padding-top:11px;padding-bottom:11px}}
+/* which map: a button with the picked one, and a sheet with all of them */
+.lset{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 34px}
+.mapb{min-height:60px;padding:6px 18px 6px 7px;border-radius:14px;background:#2c1a66;color:#fff;display:flex;align-items:center;gap:14px;font:700 16px/1 Figtree,sans-serif;transition:background .15s}
+.mapb[hidden]{display:none}.mapb.who{margin:0 auto auto}.mapb:disabled{opacity:1;padding-right:20px}.mapb .mpic{width:76px;flex:none}.mapb b{white-space:nowrap}.mapb .chg{color:var(--yel);margin-left:6px}button.mapb:not(:disabled):hover{background:#3d2590}
+.mpic svg{width:100%;height:auto;border-radius:9px;display:block}
+#maps{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:22px;background:#150c2ecc;pointer-events:auto}#maps[hidden]{display:none}
+#maps .sheet{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:20px;padding:24px 26px 26px;border-radius:24px;background:#4a2aa5}#maps .top{padding:0;margin:0}#maps .scroll{min-height:0;overflow-y:auto;padding:6px}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+.mcard{padding:10px 10px 14px;border:4px solid transparent;border-radius:18px;background:#2c1a66;color:#fff;display:grid;gap:12px;justify-items:center;font:700 16px/1 Figtree,sans-serif;transition:background .15s,border-color .15s}.mcard .mpic{width:100%}.mcard:hover{background:#3d2590}.mcard[aria-pressed=true]{border-color:var(--yel);color:var(--ink)}
+@media(max-height:560px){.mapb{min-height:46px;font-size:15px}.mapb .mpic{width:56px}#maps{padding:12px}#maps .sheet{padding:14px 18px 16px;gap:12px}.maps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}.mcard{gap:9px;padding:7px 7px 11px}}
+@media(max-width:480px){.maps{grid-template-columns:1fr 1fr;gap:12px}#maps{padding:12px}#maps .sheet{padding:16px 14px}.mcard{font-size:14px}}
 
 /* mouse or trackpad */
 .pad{background:#4b2aa6;display:flex;flex-direction:column;gap:clamp(20px,4vh,40px);padding:var(--pad)}

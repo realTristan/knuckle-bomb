@@ -27,7 +27,7 @@ const play=async([id,mode,secs,views])=>{
  return{...out,bites,shots,phase:G.phase,time:G.time,score:Math.max(...[...G.players.values()].map(p=>p.score)),move:[...seen.values()].map(o=>[Math.round(o.far),o.most])}};
 (async()=>{
  const{MAPS}=await import('../js/maps/list.js'),want=process.argv.slice(2);
- for(const id of MAPS)if(!want.length||want.includes(id))await run({url:'?skip=locker',w:900,h:520},async(p,errors)=>{
+ for(const id of MAPS)if(!want.length||want.includes(id))await run({url:'?',w:900,h:520},async(p,errors)=>{
   const r=await p.evaluate(play,[id,'match',400,!!OUT]);
   ok(id+': the match ran on it',r.id==id);ok('it ends',r.phase=='results',`at ${r.time|0} s, best ${r.score}, ${r.splats} splats, bites ${JSON.stringify(r.bites)}`);
   ok('they meet all the time',r.splats>30,r.splats);ok('nobody outside or below',!r.bad,r.bad);ok('nobody stands still for long',r.move.every(m=>m[1]<9),r.move.join(' '));

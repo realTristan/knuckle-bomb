@@ -175,8 +175,7 @@ const HTML = `
   <div id="room" hidden>
     <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="maps" role="group" aria-label="Map"></div>
-    <div class="rgo"><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
+    <div class="rgo"><div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label></div>
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
 </section>
@@ -188,8 +187,10 @@ const HTML = `
     <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
-  <div class="maps who" role="group" aria-label="Map"></div>
+  <button class="mapb who" type="button" data-act="maps" data-snd="open"></button>
 </section>
+<div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
+  <div class="scroll"><div class="maps"></div></div></div></div>
 <section class="screen pad" data-s="pad" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Mouse or trackpad?</h2></header>
   <div class="duo"><button class="tile yel" data-act="mouse" data-snd="start">${PAD.mouse}<b>Mouse</b></button>
@@ -446,9 +447,12 @@ const ACT = {
     if (r?.random && r.duel) return ACT.duelbot();
     if (r) G.net.start();
   },
+  maps: () => mapSheet(true),
+  nomap: () => mapSheet(false),
   map(b) {
     if (G.net?.room) G.net.setMap(b.dataset.map);
-    else { G.maps.duel = b.dataset.map; netLook(); }
+    else G.maps.duel = b.dataset.map;
+    mapSheet(false); netLook();
   },
   copy,
   // a browser may keep old scripts for a while, so ask for each again
@@ -477,6 +481,7 @@ function onKey(e) {
     e.preventDefault(); return;
   }
   if (!overlay.hidden) { if (e.code == 'Escape') e.preventDefault(); return; }
+  if (e.code == 'Escape' && !$('#maps').hidden) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return mapSheet(false); }
   if (e.code == 'Escape' && blk?.ask) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return setBlk(null, blk.id); }
   if (!G.screen || e.ctrlKey || e.metaKey || e.altKey) return;
   const typing = e.target.matches?.('input:not([type=range]):not([type=checkbox])');
@@ -562,7 +567,7 @@ function netLook() {
   H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
   H($('#room'), !on); H($('.status'), on && !hunt);
-  for (const e of menu.querySelectorAll('.trio,.maps.who')) H(e, on || asking);
+  for (const e of menu.querySelectorAll('.trio,.mapb.who')) H(e, on || asking);
   people();
   party(room);
   // a room you made shows its code until somebody joins
@@ -572,21 +577,29 @@ function netLook() {
 }
 // who is in the lobby, and what its host can set
 let crewSig = '', title = '';
-// the maps to choose from, or only the picked one for those who do not choose
-function mapRow(box, on, free) {
-  const sig = on + free;
-  if (box.sig === sig) return;
-  const old = free && box.querySelector('button');
-  box.sig = sig;
-  if (!old) box.replaceChildren(...['', ...MAPS].filter(id => free || id == on).map(id => {
-    const b = el(free ? 'button' : 'div', 'mapb');
-    if (free) { b.type = 'button'; b.dataset.act = 'map'; }
-    b.dataset.map = id;
-    b.innerHTML = PICS[id];
-    b.append(el('b', '', MAPN[id] || 'Random'));
-    return b;
-  }));
-  if (free) for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.map == on);
+// the button with the picked map. Guests see it, but cannot press it
+const mapIn = id => { const s = el('span', 'mpic'); s.innerHTML = PICS[id]; return [s, el('b', '', MAPN[id] || 'Random map')]; };
+function mapName(b, id, free) {
+  const sig = id + free;
+  if (b.sig === sig) return;
+  b.sig = sig;
+  b.disabled = !free;
+  b.setAttribute('aria-label', 'Map: ' + (MAPN[id] || 'Random'));
+  b.replaceChildren(...mapIn(id), ...free ? [el('span', 'chg', 'Change')] : []);
+}
+function mapSheet(open) {
+  const box = $('#maps'), was = !box.hidden, on = G.net?.room ? G.net.room.map : G.maps.duel;
+  box.hidden = !open;
+  if (open) {
+    $('.maps', box).replaceChildren(...['', ...MAPS].map(id => {
+      const b = el('button', 'mcard');
+      b.type = 'button'; b.dataset.act = 'map'; b.dataset.map = id; b.dataset.snd = 'equip';
+      b.setAttribute('aria-pressed', id == (on || ''));
+      b.append(...mapIn(id));
+      return b;
+    }));
+    $('[aria-pressed=true]', box).focus({ preventScroll: true });
+  } else if (was) [...menu.querySelectorAll('.mapb')].find(b => b.offsetWidth)?.focus({ preventScroll: true });
 }
 function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
@@ -599,10 +612,12 @@ function party(r) {
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
-  const row = $('.maps', box);
-  H(row, !r || r.random || !!blk);
-  if (r && !r.random) mapRow(row, r.map, r.host);
-  mapRow($('.maps.who'), G.maps.duel, true);
+  const mine = $('.mapb', box);
+  H(mine, !r || r.random || !!blk);
+  if (r && !r.random) mapName(mine, r.map, r.host);
+  mapName($('.mapb.who'), G.maps.duel, true);
+  // the lobby closed, began, or belongs to somebody else
+  if (!$('#maps').hidden && (r ? !r.host : asking || cur != 'duel')) mapSheet(false);
   // seen from another tab: how many are here, or that it began
   const t = (r && n > 1 ? `(${n}) ` : document.hidden && G.online && !r ? 'Go! ' : '') + 'Knuckle Bomb';
   if (t != title) document.title = title = t;

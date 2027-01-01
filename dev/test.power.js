@@ -3,6 +3,7 @@
 const run = require('./run.js'), OUT = process.env.SHOTS || '/tmp', want = k => process.argv.length < 3 || process.argv.includes(k);
 
 const helpers = async () => {
+  G.save.data.all = true;
   const names = ['world', 'fx', 'audio', 'player', 'vehicles', 'weapons', 'monkes', 'bots', 'rules', 'powerups'], mods = {}, I = G.input;
   for (const n of names) mods[n] = await import('/js/' + n + '.js');
   const T = window.T = {
@@ -86,7 +87,7 @@ const alone = async () => {
   m = fresh('practice'); ok('practice has every kind', P.items.size == KINDS.length);
   ok('with room around each', [...P.items.values()].every(o => G.world.free(o.p.clone().setY(o.p.y + .05))));
   for (const o of [...P.items.values()]) { m.hp = 50; G.player.teleport(o.p, 0); step(.1); if (o.k == 'heal' ? m.hp < 100 : !P.has(m, o.k)) ok('practice ' + o.k, false); }
-  step(4); ok('and refills at once', [...P.items.values()].every(o => G.time > o.at));
+  G.player.teleport(G.world.spawns[0], 0); step(4); ok('and refills at once', [...P.items.values()].every(o => G.time > o.at));
   G.start('duel'); G.freeze = 1e9; step(6); ok('none in a duel', !P.items.size && !G.scene.children.some(c => c.k && POWERS[c.k] && c.visible));
   return [...T.out, ...[...T.errs].map(e => 'FAIL  error ' + e)];
 };

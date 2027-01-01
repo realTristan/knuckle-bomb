@@ -86,13 +86,13 @@ function uneven() {
     if (a.matches('button,input') && Math.min(r.width, r.height) < 39.5) out.add(`small ${name(a)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     if (!a.matches('.holdfill') && a.scrollWidth > a.clientWidth + 1) out.add('cut ' + name(a));
     // pictures with a name under them may take two lines and stand in a grid of their own
-    if (a.matches('.card,.slot,.gun,.next,.tile,.rw') || a.closest('#touch')) continue;
+    if (a.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard') || a.closest('#touch')) continue;
     const g = document.createRange(); g.selectNodeContents(a);
     const mid = [...g.getClientRects()].filter(q => q.width > 1).map(q => (q.top + q.bottom) / 2);
     if (Math.max(...mid) - Math.min(...mid) > 8) out.add('two lines ' + name(a));
     if (a.matches('.btn.yel.big') && !a.closest('.home') && r.bottom > innerHeight + 1) out.add('main button off the screen ' + name(a));
     for (const [b, q] of l) {
-      if (b === a || b.matches('.card,.slot,.gun,.next,.tile,.rw') || q.left < r.right - 1 || q.left - r.right > 60) continue;
+      if (b === a || b.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard') || q.left < r.right - 1 || q.left - r.right > 60) continue;
       if (Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) / 2) continue;
       if (Math.abs(r.height - q.height) > 2 || Math.abs(r.top - q.top) > 2) out.add(`${name(a)} ${Math.round(r.height)} next to ${name(b)} ${Math.round(q.height)}`);
     }

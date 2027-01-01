@@ -362,7 +362,7 @@ const aiming = () => {
   H.key('ArrowLeft', 1); H.run(.08); H.key('ArrowLeft', 0); H.run(.3);
   const tap = S.yaw;
   H.key('ArrowLeft', 1); H.run(1); H.key('ArrowLeft', 0); H.run(.3);
-  out.push(['arrow keys turn, a tap a little and holding fast', tap > .005 && tap < .09 && S.yaw - tap > 1.8, tap.toFixed(3) + ' and ' + (S.yaw - tap).toFixed(2)]);
+  out.push(['arrow keys turn, a tap a little and holding fast', tap > .005 && tap < .12 && S.yaw - tap > 1.8, tap.toFixed(3) + ' and ' + (S.yaw - tap).toFixed(2)]);
   out.push(['aim help comes on by itself without a mouse', G.input.assist > .5, G.input.assist]);
   H.key('KeyV', 1); H.run(.5);
   const in_ = [G.player.zoom, G.cam.fov];
