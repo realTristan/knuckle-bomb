@@ -41,7 +41,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
   m.crates.forEach((p,i)=>{place('crate '+i,p);const up=W.ground(p.x,p.z,200);if(up-p.y>.6)console.log('  note  crate '+i+' falls through a roof at '+up)});
   P.power.forEach((p,i)=>place('power '+i,p));
   // what the mode Horror needs: everybody gets there and away again, on foot or with a climb
-  for(const k of['things','lairs','hides'])(m[k]||[]).forEach((p,i)=>place(k+' '+i,p.p||p,1));if(m.lamps)ok('6 to 14 lamps',m.lamps.length>5&&m.lamps.length<15);
+  for(const k of['things','lairs','hides','gates'])(m[k]||[]).forEach((p,i)=>place(k+' '+i,p.p||p,1));if(m.gates){ok('8 to 10 gates',m.gates.length>=8&&m.gates.length<=10);place('hold',m.hold,1)}if(m.lamps)ok('6 to 14 lamps',m.lamps.length>5&&m.lamps.length<15);
   for(const l of m.lairs||[])for(const p of m.spawns)ok('a lair is far from every spawn',Math.hypot(l.x-p.x,l.z-p.z)>=14,at(l)+' and '+at(p));
  place('banana',V(P.banana.x,W.float(P.banana.x,P.banana.z,P.banana.y+.9),P.banana.z));
  }

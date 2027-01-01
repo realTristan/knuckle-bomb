@@ -9,7 +9,7 @@ const cut = (p, mine, { dmg, reach, wide, lag, f }) => k.after(p, lag, p => {
   const o = k.eyeOf(p, k.V()), d = k.aimOf(p, k.V()), w = k.rayWorld(o, d, reach), c = k.V();
   if (w.kind != 'none') k.wallLook(w, dmg, mine);
   if (!mine) return;
-  for (const q of k.G.players.values()) {
+  for (const q of k.G.targets()) {
     if (!q.alive || q.id === p.id) continue;
     const l = k.centre(q, c).sub(o).length(), near = l - .6 * q.scale;
     if (near > reach || c.dot(d) < l * (near < 1 ? .1 : wide)) continue;

@@ -58,7 +58,7 @@ async function go(mode, map = next(mode)) {
 }
 // the picked map, or any but the last one
 function next(mode) {
-  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : '';
+  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : mode == 'horror' ? G.maps.horror : mode == 'zombie' ? G.maps.zombie : '';
   if (known(want)) return want;
   // the map made for Horror only comes up by itself there
   const l = (mode == 'horror' ? MAPS : DRAW).filter(id => !room || got[id]);
@@ -73,6 +73,8 @@ G.maps = {
   duel: '',
   // the same for Horror
   horror: HORROR,
+  // and for Zombies
+  zombie: 'stop',
   played(id) {
     last = id;
     try { localStorage.setItem(KEY, id); } catch { /* private window */ }

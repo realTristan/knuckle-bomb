@@ -7,7 +7,7 @@ export const load=async(u,c,n)=>u.startsWith('file:')&&/\\/(js|lib)\\//.test(u)?
 const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k==='then'?undefined:any(),apply:()=>any(),set:()=>true});
 module.exports=async()=>{
  const el=()=>({style:{},append(){},firstChild:{},getContext:()=>any(),addEventListener(){},classList:{add(){},remove(){}}});
- Object.assign(globalThis,{document:{createElement:el,body:{append(){}},querySelector:()=>null,addEventListener(){}},window:globalThis,matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null,setItem(){}},addEventListener(){}});
+ Object.assign(globalThis,{document:{createElement:el,body:{append(){}},querySelector:()=>null,addEventListener(){}},window:globalThis,matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null,setItem(){}},location:{search:''},addEventListener(){}});
  const im=f=>import(pathToFileURL(path.join(R,'js',f)).href),THREE=await im('../lib/three.module.min.js'),{G}=await im('core.js');
  await im('maps.js');const world=await im('world.js'),nav=await im('bots/nav.js'),rules={hits:[],hit(p,n,o){this.hits.push([p.id,n,o?.w])}};
  G.scene=new THREE.Scene;G.cam=new THREE.PerspectiveCamera;G.gl={getRenderTarget:()=>null,setRenderTarget(){},render(){}};G.rules=rules;

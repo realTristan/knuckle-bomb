@@ -239,7 +239,7 @@ export const TYPES={
       s.target=prey(s.p,s.by,45,s.d)?.id;s.ph=s.f()*6.28;
     },
     step(s,dt){
-      let q=G.players.get(s.target);
+      let q=G.target(s.target);
       if(!q?.alive||s.by===s.target){q=s.t>.25?prey(s.p,s.by,24):null;s.target=q?.id}
       if(q&&s.t>s.seek*.5){
         centre(q,d2).sub(s.p);d2.y+=.25;
@@ -278,7 +278,7 @@ export const TYPES={
         if(h?.wall){if(h.wall.n.y>.5){s.state=1;s.v.set(0,3,0);s.p.y-=s.r;sound('jam',s.p)}else bounce(s,h.wall.n,.3)}
       }else{                                          // legs out, run at somebody
         if((s.tick-=dt)<0){s.tick=.25;s.target=prey(s.p,s.by,40)?.id}
-        const q=G.players.get(s.target),near=q?.alive?gap(d2.copy(s.p).setY(s.p.y+.5),q):99;
+        const q=G.target(s.target),near=q?.alive?gap(d2.copy(s.p).setY(s.p.y+.5),q):99;
         if(q?.alive){const a=Math.atan2(q.p.x-s.p.x,q.p.z-s.p.z);s.yaw+=Math.atan2(Math.sin(a-s.yaw),Math.cos(a-s.yaw))*Math.min(1,dt*9)}
         const sp=q?12.5:5;s.v.x=Math.sin(s.yaw)*sp;s.v.z=Math.cos(s.yaw)*sp;s.v.y-=26*G.grav*dt;
         d3.copy(s.v);s.p.addScaledVector(s.v,dt);
@@ -362,7 +362,7 @@ export const TYPES={
           o.v.lerp(d3.multiplyScalar(30/l),Math.min(1,dt*16));o.ground=false;
         }else if(l<2.4||s.stuck>1.2)return drop(s);
       }else if(s.state==2){                           // the monke is on its way to you
-        s.stuck+=dt;const q=G.players.get(s.target);if(!q?.alive||s.stuck>.45)return drop(s);
+        s.stuck+=dt;const q=G.target(s.target);if(!q?.alive||s.stuck>.45)return drop(s);
         centre(q,s.p);
       }else{
         const h=sweep(s,dt);face(s,s.v);
@@ -393,7 +393,7 @@ export const TYPES={
       }
       if(s.mine&&(s.zap=(s.zap??.15)-dt)<0){
         s.zap=.35;
-        for(const q of G.players.values())
+        for(const q of G.targets())
           if(q.alive&&Math.abs(q.p.y-s.p.y)<.9&&Math.hypot(q.p.x-s.p.x,q.p.z-s.p.z)<1.3+q.r*.5)hurt(q,6,s.by,'flame',UP);
       }
       if(s.t>s.life)drop(s);
@@ -403,7 +403,7 @@ export const TYPES={
       const k=Math.min(1,s.t/.85),h=s.g.shadow;
       h.position.copy(s.p).y+=.1;h.material.opacity=.15+k*.45;h.scale.setScalar(1.5-k*.45);
       if(k<1)return;
-      if(s.mine)for(const q of G.players.values()){
+      if(s.mine)for(const q of G.targets()){
         if(!q.alive||Math.hypot(q.p.x-s.p.x,q.p.z-s.p.z)>2.7||q.p.y>s.p.y+4||q.p.y<s.p.y-3)continue;
         hurt(q,q.id===s.by?100:130,s.by,'piano',d2.set(0,-1,0));
       }
@@ -424,8 +424,8 @@ export const TYPES={
       const k=(s.t-s.t0)/2.8;s.g.rotation.y+=dt*(6+k*16);
       s.g.scale.setScalar((.9+Math.min(1,k*6)*1.1+.08*Math.sin(s.t*19))*(k>.9?Math.max(.05,(1-k)*10):1));
       const R=13;
-      for(const q of G.players.values()){
-        if(!q.alive||!G.mine(q)||G.vehicles?.of?.(q.id))continue;
+      for(const q of G.targets()){
+        if(!q.alive||!(G.mine(q)||q.zombie&&G.isHost)||G.vehicles?.of?.(q.id))continue;
         centre(q,d2);d3.copy(s.p).sub(d2);const l=d3.length();if(l>R)continue;
         const f=(q.id===s.by?24:46)*(1.15-l/R)*dt;d3.divideScalar(l||1);
         q.v.addScaledVector(d3,f);if(q.v.y<3&&s.p.y>q.p.y)q.v.y+=f*.5;

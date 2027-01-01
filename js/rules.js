@@ -41,6 +41,7 @@ const P = id => G.players.get(id);
 const inMatch = () => G.mode == 'match';
 const inDuel = () => G.mode == 'duel';
 const inHorror = () => G.mode == 'horror'; // js/horror.js says who gets hurt and who is put where
+const inZombie = () => G.mode == 'zombie'; // js/zombies.js: down instead of splatted, everybody on one side
 const playing = () => G.mode != 'menu' && G.phase == 'play';
 // did this message come from someone allowed to say it
 const fromOwner = (p, from) => from === G.me || p.owner === from;
@@ -159,7 +160,14 @@ function hit(target, dmg, o = {}) {
   const t = typeof target == 'string' ? P(target) : target;
   if (!t || !t.alive || !playing() || !duel.live()) return;
   if (inHorror()) return G.horror.hit(t, dmg, o);
+  if (t.zombie) return G.zombies.hit(t, dmg, o);
   const by = o.by && typeof o.by == 'object' ? o.by.id : o.by ?? null;
+  if (inZombie()) {
+    if (o.w == 'fall') { if (G.mine(t)) G.zombies.putBack(t); return; }
+    // friends can not hurt each other. Your own blast still throws you, which is half the fun
+    if (G.zombies.isDown(t) || by && by !== t.id) return;
+    if (by) dmg = 0;
+  }
   const k = o.knock ?? 0;
   let dir = null;
   if (o.dir?.isVector3) dirV.copy(o.dir); else if (isPos(o.dir)) dirV.fromArray(o.dir); else dirV.set(0, 0, 0);
@@ -202,7 +210,7 @@ function onHit(d, from) {
   if (!full) return;
   const hp = Math.max(0, t.hp - dmg);
   G.send('hurt', { id: t.id, by: by?.id ?? null, dmg: +dmg.toFixed(1), head: !!d.head, hp: +hp.toFixed(1), p: arr(t.p), w: d.w, s: soak });
-  if (hp > 0 || !t.alive) return;
+  if (hp > 0 || !t.alive || inZombie()) return;
   let credit = other ? by.id : null;
   if (!credit && t.lastHit && G.time - t.lastHitT <= CREDIT && P(t.lastHit)) credit = t.lastHit;
   G.send('die', {
@@ -250,8 +258,10 @@ function setStatus(t, k, time, by) {
 // k = ice | bubble | dance | shrink | burn, time in seconds. Called by the owner of the target
 function status(target, k, time, by) {
   const t = typeof target == 'string' ? P(target) : target;
-  if (!t || !t.alive || !G.mine(t) || !playing() || !duel.live() || inHorror()) return;
+  if (!t || !t.alive || !playing() || !duel.live() || inHorror()) return;
   const src = by && typeof by == 'object' ? by : P(by);
+  if (t.zombie) return G.zombies.status(t, k, clamp(num(time, 2), 0, STATUS[k] || 0), src);
+  if (!G.mine(t) || inZombie() && src && src !== t) return;
   if (G.time < t.safe && src !== t || G.vehicles?.of?.(t.id)) return;
   if (src && src !== t) { t.lastHit = src.id; t.lastHitT = G.time; }
   setStatus(t, k, time, src);
@@ -340,13 +350,13 @@ function cheer(p, k, d, revenge, bounty, more) {
 // host only. Sends the new total too, so nobody can drift
 function addScore(id, n, why = '', p = null) {
   const q = P(id);
-  if (!G.isHost || !inMatch() && !inHorror() || G.phase != 'play' || !q || q.dummy || !num(n)) return;
+  if (!G.isHost || !inMatch() && !inHorror() && !inZombie() || G.phase != 'play' || !q || q.dummy || !num(n)) return;
   const at = p?.isVector3 ? arr(p) : isPos(p) ? p : arr(q.p);
   G.send('score', { id: q.id, n, why, p: at, total: q.score + n });
 }
 function onScore(d, from) {
   const p = P(d.id);
-  if (!p || !fromHost(from) || !inMatch() && !inHorror()) return;
+  if (!p || !fromHost(from) || !inMatch() && !inHorror() && !inZombie()) return;
   p.score = Math.max(0, num(d.total, p.score + num(d.n)));
   if (p.id == G.me && G.phase == 'play') pay(num(d.n), d.why);
   crownCheck();
@@ -358,6 +368,12 @@ function pay(n, why) {
   R.take.got += n;
   road.earn(n);
   G.local('paid', { n, why });
+}
+// a zombie this player splatted: it counts, and fills the banana meter
+function splat(p) {
+  p.splats++;
+  if (p.id == G.me) R.mySplats++;
+  addMeter(p, 5);
 }
 // blocks somebody broke with one blast
 function smashed(id, n) {
@@ -377,7 +393,7 @@ function powers() {
 // said again now and then, for those who come later
 let bringT = 0;
 function bring() {
-  if (!G.online || !inMatch() || (bringT -= G.raw || 0) > 0) return;
+  if (!G.online || !inMatch() && !inZombie() || (bringT -= G.raw || 0) > 0) return;
   bringT = 12;
   G.send('brings', { id: G.me, l: road.owned('power') });
 }
@@ -481,6 +497,7 @@ function respawn(p) {
   if (!p || !G.mine(p) || G.mode == 'menu') return;
   if (inDuel()) return duel.settle(p);
   if (inHorror()) return G.horror.settle(p);
+  if (inZombie()) return G.zombies.settle(p);
   const s = p.dummy && p.home ? p.home : spawnPoint(p);
   G.send('spawn', { id: p.id, p: arr(s), yaw: +facing(s).toFixed(3) });
 }
@@ -629,7 +646,7 @@ function tickCrates(dt) {
     if (!G.isHost) continue;
     crateP.set(c.x, c.y + .7, c.z);
     for (const q of G.players.values()) {
-      if (q.dummy || !touches(q, crateP, 1.4)) continue;
+      if (q.dummy || G.zombies?.isDown(q) || !touches(q, crateP, 1.4)) continue;
       G.send('take', { i: c.i, id: q.id });
       break;
     }
@@ -666,13 +683,13 @@ function checkEnd() {
   if (!G.isHost || G.phase != 'play') return;
   let top = 0;
   for (const p of G.players.values()) top = Math.max(top, p.score);
-  if (inHorror() ? !G.horror.done : !inMatch() || top < G.goal && G.time < G.endsAt) return;
+  if (inHorror() ? !G.horror.done : inZombie() ? G.zombies.s.phase != 'over' : !inMatch() || top < G.goal && G.time < G.endsAt) return;
   G.send('over', {
     ranks: ranks().slice(0, 8).map(p => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })),
   });
 }
 function onOver(d, from) {
-  if (!inMatch() && !inHorror() || G.phase != 'play' || !fromHost(from) || !Array.isArray(d.ranks)) return;
+  if (!inMatch() && !inHorror() && !inZombie() || G.phase != 'play' || !fromHost(from) || !Array.isArray(d.ranks)) return;
   // names and looks come from our own list
   const list = [];
   for (const r of d.ranks.slice(0, 8)) {
@@ -680,7 +697,7 @@ function onOver(d, from) {
     if (p) list.push({ id: p.id, name: p.name, bot: p.bot, look: { ...p.look }, score: num(r.score), splats: num(r.splats), deaths: num(r.deaths) });
   }
   const place = list.findIndex(r => r.id == G.me) + 1;
-  finish(list, place == 1 && list.length > 1, place > 0);
+  finish(list, place == 1 && list.length > 1 && !inZombie(), place > 0);
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
 function finish(list, won, mine) {
@@ -698,7 +715,7 @@ function finish(list, won, mine) {
     if (inMatch()) s.best = Math.max(s.best, num(list[place - 1].score));
     // leaving and coming back, or doing nothing, pays nothing extra
     if (R.take.t > PLAYED && got >= TRIED) {
-      const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : place < list.length ? PLACE[place - 1] || 0 : 0;
+      const prize = inDuel() ? won && !R.duel?.left ? DUEL : 0 : !inZombie() && place < list.length ? PLACE[place - 1] || 0 : 0;
       parts.push(['Finish', END]);
       if (prize) parts.push([inDuel() ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);
       for (const [, n] of parts) road.earn(n);
@@ -728,7 +745,7 @@ function tickResults() {
 }
 // G.start makes a clean match, online the net module passes it on. Only the host may skip the wait
 function rematch() {
-  if (!inMatch() && !inDuel() && !inHorror() || G.phase != 'results') return;
+  if (!inMatch() && !inDuel() && !inHorror() && !inZombie() || G.phase != 'results') return;
   if (G.isHost) G.maps.go(G.mode);
   else G.ui?.toast?.('Waiting for the host', PAL.cyan);
 }
@@ -749,11 +766,11 @@ function snapshot() {
   return {
     time: G.time, endsAt: G.endsAt,
     golden: { state: g.state, id: g.id, p: arr(g.p), t: g.t }, nextCrate: R.nextCrate,
-    crates: [...R.crates.values()].map(c => ({ ...c })), players, duel: duel.snapshot(), horror: G.horror?.snapshot(),
+    crates: [...R.crates.values()].map(c => ({ ...c })), players, duel: duel.snapshot(), horror: G.horror?.snapshot(), zombie: G.zombies?.snapshot(),
   };
 }
 function restore(s) {
-  if (!s || typeof s != 'object' || !inMatch() && !inDuel() && !inHorror()) return;
+  if (!s || typeof s != 'object' || !inMatch() && !inDuel() && !inHorror() && !inZombie()) return;
   // a new host already knows everything and must not go back to an older copy
   if (G.isHost) return;
   G.time = Math.max(0, num(s.time));
@@ -773,6 +790,7 @@ function restore(s) {
   }
   if (inDuel()) return duel.restore(s.duel);
   if (inHorror()) return G.horror.restore(s.horror);
+  if (inZombie()) G.zombies.restore(s.zombie);
   const g = s.golden || {};
   R.golden = freshGold();
   if (['ground', 'held'].includes(g.state) && isPos(g.p)) {
@@ -793,7 +811,7 @@ function restore(s) {
 export function init(g) {
   G = g;
   R = G.rules = {
-    hit, status, addScore, smashed, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
+    hit, status, addScore, smashed, splat, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
     feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
     resT: 0, shown: false, mySplats: 0, take: { got: 0, t: 0 },
   };
@@ -852,6 +870,7 @@ export function reset(g, mode) {
   freshMatch();
   duel.reset(mode);
   G.horror?.clear();
+  G.zombies?.clear();
   if (mode == 'menu') return;
   for (const p of G.players.values()) {
     if (p.dummy) p.home ||= p.p.clone();
@@ -873,10 +892,10 @@ export function update(g, dt) {
     tickStatus(p, dt);
     tickScale(p, dt);
     if (!p.alive) {
-      if (!inDuel() && !inHorror() && G.mine(p) && G.time >= p.respawnAt) respawn(p);
+      if (!inDuel() && !inHorror() && !inZombie() && G.mine(p) && G.time >= p.respawnAt) respawn(p);
       continue;
     }
-    if (!inDuel() && !inHorror() && p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
+    if (!inDuel() && !inHorror() && !G.zombies?.isDown(p) && p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
     if (!G.mine(p)) continue;
     if (!p.dummy) tickHazard(p, dt);
     if (!isFinite(p.p.x + p.p.y + p.p.z)) { respawn(p); continue; }
@@ -890,6 +909,7 @@ export function update(g, dt) {
     tickGold(dt);
     tickCrates(dt);
   }
+  if (inZombie()) tickCrates(dt);
   checkEnd();
   if (inDuel()) duel.update(dt);
   while (R.feed.length && G.time - R.feed[R.feed.length - 1].t > 6) R.feed.pop();

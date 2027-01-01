@@ -14,7 +14,7 @@ const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.dat
 function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),scene=src('scene.js').split('const renderer=')[0];
  if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
- const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
+ const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('zombie.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
@@ -70,10 +70,10 @@ async function worker(){
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
 // The rest (outfits, weapon skins) is fetched one by one when somebody wears it
 const CORE=['banana','piano','crate','goldban','jet'];
-const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^pw[A-Z]/.test(k)?'power':'match';
+const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^zombie_/.test(k)?'zombie':/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
-const farTris=(k,t)=>/^beast/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
+const farTris=(k,t)=>/^(beast|zombie_)/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
 function far(S,m,d){
  const want=farTris(m.key,m.t/3);if(!want)return null;
  const n=m.n,P=new Float32Array(n*3),p=new Int16Array(d.p.buffer.slice(d.p.byteOffset,d.p.byteOffset+d.p.length)),bones=d.si?12:0,step=6+bones,A=new Float32Array(n*step);

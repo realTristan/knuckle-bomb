@@ -8,7 +8,9 @@ const G = k.G, t1 = k.V(), t2 = k.V(), t3 = k.V(), UP = k.V(0, 1, 0), DOWN = k.V
 // ---- shared by the things that stand around
 // somebody it may touch. Whoever just came back is left alone, so nothing can block a spawn
 const fair = q => q.alive && !(q.safe > G.time) && !k.riding(q);
-const crowd = f => { for (const q of G.players.values()) if (fair(q)) f(q); };
+const crowd = f => { for (const q of G.targets()) if (fair(q)) f(q); };
+// do I push it about: my own players, and zombies where they are run
+const moves = q => G.mine(q) || q.zombie && G.isHost;
 const flat = (q, s) => hypot(q.p.x - s.p.x, q.p.z - s.p.z);
 const floor = (p, up = .4) => G.world?.ground?.(p.x, p.z, p.y + up) ?? 0;
 const solid = (x, y, z) => !!G.world?.solid?.(x, y, z);
@@ -77,7 +79,7 @@ export default {
             return;
           }
           s.n += dt;
-          if (s.state == 2) { const q = G.players.get(s.target); if (!q?.alive || s.n > .3) return k.drop(s); k.centre(q, s.p); return; }
+          if (s.state == 2) { const q = G.target(s.target); if (!q?.alive || s.n > .3) return k.drop(s); k.centre(q, s.p); return; }
           t2.copy(s.p).sub(k.eyeOf(o, t1)); const l = t2.length(); t2.divideScalar(l || 1);
           const held = s.mine ? k.state(o).want > G.time - .03 : o.firing;
           if (s.n > 2.6 || s.n > .25 && !held || l < 2) { if (s.mine && l < 5) o.v.y = max(o.v.y, 9); return k.drop(s); }
@@ -212,7 +214,7 @@ export default {
           crowd(q => {
             const dy = q.p.y - s.p.y, own = q.id === s.by;
             if (flat(q, s) > 3 || dy < -1 || dy > s.top + 3) return;
-            if (!down && G.mine(q) && !q.king) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
+            if (!down && moves(q) && !q.king) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
             // ground floor. The one who called it just hops on
             if (down && !s.state && s.mine && !own) k.hurt(q, 50, s.by, 'lift', DOWN, { knock: 30 });
           });
@@ -447,7 +449,7 @@ export default {
             if (!ready || flat(q, s) > 1.25 + q.r * q.scale * .5 || dy < -.3 || dy > .75 || q.v.y > 4) return;
             s.next.set(q.id, G.time + .45); s.sq = G.time; k.sound('bed_boing', s.p, { own: q.id === G.me }); feathers(s.p, 3);
             if (s.mine && q.id !== s.by && s.n < 3) { s.n++; k.hurt(q, 10, s.by, 'bed', UP, { knock: 1 }); }
-            if (G.mine(q)) { q.fuel = 1; fling(q, 0, 19.5, 0); }
+            if (moves(q)) { q.fuel = 1; fling(q, 0, 19.5, 0); }
           });
         },
         draw(s) {
@@ -520,7 +522,7 @@ export default {
           crowd(q => {
             if (q.id === s.by || flat(q, s) > 1.35 || abs(q.p.y - s.p.y) > .5) return;
             // heavy legs, but a jump always gets you out
-            if (G.mine(q) && q.ground) { const f = exp(-22 * dt); q.v.x *= f; q.v.z *= f; }
+            if (moves(q) && q.ground) { const f = exp(-22 * dt); q.v.x *= f; q.v.z *= f; }
             const b = s.next.get(q.id) || { n: 0, t: G.time + .25 }; s.next.set(q.id, b);
             if (G.time < b.t || b.n > 5) return;
             b.n++; b.t = G.time + .5; k.sound('gum_splat', s.p, { vol: .5, pitch: 1.4 }); if (s.mine) k.hurt(q, 4, s.by, 'gum', UP, {});
@@ -593,7 +595,7 @@ export default {
             const b = s.in.get(q.id) || { t: 0, n: 0, at: G.time + .08 }; s.in.set(q.id, b); b.t += dt;
             if (b.t > (own ? .7 : 1.6) || b.n > 4) return;
             busy ||= !own; const x = -dz / r, z = dx / r;
-            if (G.mine(q) && !q.king) {
+            if (moves(q) && !q.king) {
               const f = 1 - exp(-9 * dt), pull = r > .9 ? 6 : 0;
               q.ground = false; q.v.x += (x * 8 - dx / r * pull + s.v.x * 3 - q.v.x) * f; q.v.z += (z * 8 - dz / r * pull + s.v.z * 3 - q.v.z) * f;
               q.v.y += ((own ? 14 : k.clamp((2.4 - dy) * 5, -5, 9)) - q.v.y) * f;
@@ -676,7 +678,7 @@ export default {
           t2.copy(t1).sub(s.p).multiplyScalar(5); if (t2.length() > 30) t2.setLength(30);
           s.v.lerp(t2, min(1, dt * (s.t < .3 ? 2 : 7))); s.p.addScaledVector(s.v, dt);
           if ((s.tick -= dt) < 0) { s.tick = .2; k.aimOf(o, t3); let q = k.prey(s.p, s.by, 19, t3); if (q && !sees(s, q)) q = null; if (!q) { q = k.prey(s.p, s.by, 17); if (q && !sees(s, q)) q = null; } s.aim = q?.id; }
-          const q = G.players.get(s.aim), look = q?.alive ? atan2(q.p.x - s.p.x, q.p.z - s.p.z) : atan2(s.v.x, s.v.z);
+          const q = G.target(s.aim), look = q?.alive ? atan2(q.p.x - s.p.x, q.p.z - s.p.z) : atan2(s.v.x, s.v.z);
           s.yaw += atan2(sin(look - s.yaw), cos(look - s.yaw)) * min(1, dt * 7);
           if ((s.next -= dt) > 0 || !q?.alive || !fair(q) || s.n > 15) return;
           s.next = .58; s.n++; s.bob = G.time; k.centre(q, t1); t1.y += .3;
@@ -743,7 +745,7 @@ export default {
           if (s.t > s.life || s.n > 12) { bits(s.p, 8, ['#a8602f', '#7a3f22', '#f0b429']); return fizz(s); }
           const eye = t3.copy(s.p).setY(s.p.y + 1.15);
           if ((s.tick -= dt) < 0) { s.tick = .2; const q = k.prey(eye, s.by, 17); s.aim = q && seen(eye, q) ? q.id : null; }
-          const q = G.players.get(s.aim); s.next -= dt; if (!q?.alive || !fair(q)) { s.yaw += dt * .8 * sin(s.t * 2); return; }
+          const q = G.target(s.aim); s.next -= dt; if (!q?.alive || !fair(q)) { s.yaw += dt * .8 * sin(s.t * 2); return; }
           const a = atan2(q.p.x - s.p.x, q.p.z - s.p.z) - s.yaw, off = atan2(sin(a), cos(a)); s.yaw += k.clamp(off, -4 * dt, 4 * dt);
           if (s.next > 0 || abs(off) > .3) return;
           s.next = .5; s.n++; s.bob = G.time; t1.set(s.p.x + sin(s.yaw) * .7, s.p.y + 1.15, s.p.z + cos(s.yaw) * .7); k.centre(q, t2);
@@ -812,7 +814,7 @@ export default {
           if (s.t > s.life) return fizz(s);
           if (s.t < .3) return;
           for (const v of G.vehicles?.list || []) if (!v.dead && v.driver !== s.by && v.v.lengthSq() > 16 && hypot(v.p.x - s.p.x, v.p.z - s.p.z) < (v.r || 1.4) + .3 && abs(v.p.y - s.p.y) < 1) { if (s.mine) k.hurtVehicle(v, 45, s.by, 'peel'); return slip(s); }
-          for (const q of G.players.values()) {
+          for (const q of G.targets()) {
             const was = slipped.get(q.id) - G.time;
             if (!fair(q) || q.id === s.by || was > 0 && was < 1.1 || flat(q, s) > .55 + q.r * q.scale || abs(q.p.y - s.p.y) > .6) continue;
             slipped.set(q.id, G.time + 1);
@@ -916,7 +918,7 @@ function travel(q, s, to) {
   lately.set(q.id, G.time + 1.1);
   if (!roomy(out.x, out.y, out.z, q.scale)) return k.sound('flush_clog', s.p);
   splash(s.p, 6); splash(to.p, 9); k.sound('flush_travel', out, { own: q.id === G.me });
-  if (!G.mine(q)) return;
+  if (!moves(q)) return;
   const sp = k.clamp(q.v.length(), 9, 20), n = to.d, turn = n.y > .5 ? q.yaw : atan2(-n.x, -n.z), fuel = q.fuel;
   if (q.id === G.me && G.player?.teleport) { G.player.teleport(out, turn); q.fuel = fuel; } else { q.p.copy(out); q.yaw = turn; }
   q.ground = false; q.v.copy(n).multiplyScalar(n.y > .5 ? max(13, sp * .9) : sp); if (n.y < .5) q.v.y = 4;

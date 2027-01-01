@@ -441,7 +441,7 @@ function lastPlace() {
   const l = G.rules?.ranks() || [], up = l.filter(p => p.alive);
   return (up.length ? up : l).pop()?.id ?? null;
 }
-const playing = () => !['menu', 'duel', 'horror'].includes(G.mode) && G.phase == 'play';
+const playing = () => !['menu', 'duel', 'horror', 'zombie'].includes(G.mode) && G.phase == 'play';
 
 function onWarn(d, from) {
   if (!fromHost(from) || !playing()) return;

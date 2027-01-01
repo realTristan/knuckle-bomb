@@ -163,7 +163,7 @@ export function reset(g, md) {
 // ---------- getting in and out ----------
 const near = (p, v, d) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < d && Math.abs(p.p.y - v.p.y) < 4;
 function ask(p) {
-  if (!p?.alive || p.king || of(p.id) || ['ice', 'bubble', 'dance'].some(k => p.st[k] > G.time)) return false;
+  if (!p?.alive || p.king || of(p.id) || G.zombies?.isDown(p) || ['ice', 'bubble', 'dance'].some(k => p.st[k] > G.time)) return false;
   let best = null, d = REACH;
   for (const v of list) {
     const q = near(p, v, d) && !v.driver && !v.dead ? Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) : 99;
@@ -932,7 +932,7 @@ function squash(v, p) {
   const sp = Math.hypot(v.v.x, v.v.z), tank = v.kind == 'tank';
   if (v.kind == 'chopper' ? v.v.y > -6 && sp < 14 : sp < (tank ? 3 : 7)) return;
   ahead(v.yaw, fwd);
-  for (const t of G.players.values()) {
+  for (const t of G.targets()) {
     if (!t.alive || t === p || of(t.id) || t.safe > G.time || v.hits.get(t.id) > now) continue;
     a1.copy(t.p).sub(v.p);
     const f = a1.x * fwd.x + a1.z * fwd.z, s = a1.x * -fwd.z + a1.z * fwd.x, r = t.r * (t.scale || 1);
@@ -963,7 +963,7 @@ const found = { t: 0, pl: null, veh: null, head: false };
 function body(o, d, max, p, v) {
   found.t = max;
   found.pl = found.veh = null;
-  for (const t of G.players.values()) {
+  for (const t of G.targets()) {
     if (!t.alive || t === p || of(t.id)) continue;
     const s = t.scale || 1;
     for (let i = 0; i < 2; i++) {

@@ -50,7 +50,7 @@ function cluck(s) {
 function hop(s) {
   let best = null, far = 15;
   const c = k.V();
-  for (const q of k.G.players.values()) {
+  for (const q of k.G.targets()) {
     if (!q.alive || q.id === s.by || q.id === s.last || (s.got[q.id] || 0) > 1 || k.riding(q)) continue;
     const l = k.centre(q, c).distanceTo(s.p); if (l < far) { far = l; best = q; }
   }
@@ -366,7 +366,7 @@ export default {
           if (s.state && s.v.lengthSq() < 1) {
             s.g.rotation.set(0, s.yaw, 0); s.g.rotateX(s.turn); s.g.scale.setScalar(min(1, (s.life - s.t) * 5));
             if ((s.tick -= dt) < 0) { s.tick = .07; stars(s.p, 1, ['#ffcb1f'], 6); if (s.n++ % 5 == 0) k.sound('pizza_saw', s.p, { vol: .35 }); }
-            for (const q of k.G.players.values()) {
+            for (const q of k.G.targets()) {
               if (!q.alive || q.id === s.by || s.cut.includes(q.id) || k.gap(s.p, q) > .5) continue;
               s.cut.push(q.id); stars(s.p, 5, ['#ffcb1f', '#e5471f'], 7);
               if (s.mine) k.hurt(q, 14, s.by, 'pizza', k.centre(q, k.V()).sub(s.p).setY(.5).normalize(), { knock: 8 });
@@ -629,7 +629,7 @@ export default {
           if (t > .2 && t < .66 && (s.tick -= dt) < 0) { s.tick = .05; stars(s.p, 1, [s.n % 2 ? '#a98bff' : '#ffcb1f'], 6); }
           // once on the way out, a few bites while it hangs, once on the way back
           const part = t < .2 ? 0 : t < .66 ? 1 + min(3, (t - .2) / .115 | 0) : 9, step = from.distanceTo(s.p), n = Math.ceil(step / .5) || 1, at = k.V();
-          for (const q of k.G.players.values()) {
+          for (const q of k.G.targets()) {
             if (!q.alive || q.id === s.by || s.got[q.id] === part || k.riding(q)) continue;
             let hit = false; for (let i = 1; i <= n && !hit; i++) hit = k.gap(at.copy(from).lerp(s.p, i / n), q) < .5;
             if (!hit) continue;
@@ -736,7 +736,7 @@ function gavel(p, mine) {
   if (!mine) return;
   at.y += .15; k.explode(at, 4, 0, p.id, 'hammer');
   const c = k.V(), top = k.V().copy(at); top.y += .8;
-  for (const q of G.players.values()) {
+  for (const q of G.targets()) {
     if (!q.alive || q.id === p.id) continue;
     const l = Math.hypot(q.p.x - at.x, q.p.z - at.z), y = q.p.y - at.y, r = max(0, l - .6 * q.scale);
     if (r > 4 || y < -1.5 || y > (l < 1.7 ? 3 : 1.3)) continue;

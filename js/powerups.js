@@ -14,12 +14,14 @@ const MOST = 5, BACK = [15, 25], STAYS = 45, REACH = 1.55, LOUD = .8;
 let glow, shells, plates, spots = null, spotsOf = null, bag = [], hud = null, edge = null, label = 0;
 const items = new Map(), meshes = [], A = V(), B = V(), X = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), C = new THREE.Color();
 const P = id => G.players.get(id), arr = p => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
-const on = () => (G.mode == 'match' || G.mode == 'practice') && G.phase == 'play';
+// a match and Zombies hand them out the same way
+const shared = () => G.mode == 'match' || G.mode == 'zombie';
+const on = () => (shared() || G.mode == 'practice') && G.phase == 'play';
 const play = (n, o) => G.audio?.play?.(n, o);
 
 export const has = (p, k) => p.up?.[k] > G.time;
 // what the bodies of players and bots ask for
-export const run = p => (has(p, 'speed') ? 1.4 : 1) * (G.mode == 'horror' ? p.pace || 1 : 1);
+export const run = p => (has(p, 'speed') ? 1.4 : 1) * (G.mode == 'horror' ? p.pace || 1 : G.mode == 'zombie' && G.zombies.isDown(p) ? .18 : 1);
 export const spring = p => has(p, 'jump') ? 1.55 : 1;
 // shooting gives it away for a moment
 const hidden = p => has(p, 'ghost') && !(G.time - p.loudT < LOUD);
@@ -79,7 +81,7 @@ function next(i, wait, id = null) {
 const touches = (q, p) => q.alive && Math.hypot(q.p.x - p.x, q.p.z - p.z) < REACH + q.r * q.scale
   && p.y > q.p.y - 1.9 && p.y < q.p.y + q.h * q.scale + .9;
 function host() {
-  const match = G.mode == 'match';
+  const match = shared();
   if (match) {
     const n = Math.min(MOST, Math.ceil(places().length * .6));
     for (let i = 0; i < n; i++) if (!items.has(i)) next(i, 3 + i * 1.5);
@@ -90,7 +92,7 @@ function host() {
     if (match && G.time - o.at > STAYS + o.i * 3) { next(o.i, 1); continue; }
     A.copy(o.p).y += 1.2;
     for (const q of G.players.values()) {
-      if (q.dummy || !touches(q, A) || G.vehicles?.of?.(q.id)) continue;
+      if (q.dummy || !touches(q, A) || G.vehicles?.of?.(q.id) || G.zombies?.isDown(q)) continue;
       if (match) { next(o.i, rr(...BACK), q.id); G.rules?.addScore?.(q.id, 1, 'power'); }
       else { grant(q, o.k); o.at = G.time + 3; o.t = 0; }
       break;
@@ -170,13 +172,13 @@ function onHurt(d) {
 
 // ---------- late joiners ----------
 function snapshot() {
-  if (G.mode != 'match') return null;
+  if (!shared()) return null;
   const up = [];
   for (const p of G.players.values()) for (const k in p.up) if (has(p, k)) up.push([p.id, k, p.up[k] - G.time, p.soak || 0]);
   return { items: [...items.values()].map(o => [o.i, o.k, o.p.x, o.p.y, o.p.z, o.at - G.time]), up };
 }
 function restore(s) {
-  if (G.isHost || G.mode != 'match' || !s || typeof s != 'object') return;
+  if (G.isHost || !shared() || !s || typeof s != 'object') return;
   const num = Number.isFinite, list = x => Array.isArray(x) ? x.slice(0, 64).filter(Array.isArray) : [], kind = k => typeof k == 'string' && Object.hasOwn(POWERS, k);
   items.clear();
   for (const [i, k, x, y, z, t] of list(s.items)) {

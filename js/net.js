@@ -1,7 +1,7 @@
 // Online play. Every player simulates only itself. One of them, the host, also runs the clock, the scores,
 // the bots and the chaos. Messages go through the relay in relay/, which only passes them on.
 import{G,V,clamp,makePlayer,GUNS,CHARS,FITS,skinOf}from'./core.js';
-import{PROTOCOL,EVENTS,CONTROL,MATCH_ONLY,DUEL_ONLY,HORROR_ONLY,HORROR_TOO,STATE,WKEYS,MOVES,STATUS}from'./net/schema.js';
+import{PROTOCOL,EVENTS,CONTROL,MATCH_ONLY,DUEL_ONLY,HORROR_ONLY,HORROR_TOO,ZOMBIE_ONLY,NOT_ZOMBIE,STATE,WKEYS,MOVES,STATUS}from'./net/schema.js';
 import{Guard}from'./net/guard.js';
 import{Watch}from'./net/watch.js';
 import{Referee,WIN}from'./net/referee.js';
@@ -36,12 +36,14 @@ const alone=(n,taken)=>{let k=1,m=n;while(taken.includes(m))m=n+' '+ ++k;return 
 const mark=c=>{const h=c?'#room='+c:'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)};
 // tell the player who came and went
 const who=(p,what)=>G.local('who',{name:(G.players.get(p.id)||net.room?.people.find(x=>x.id===p.id))?.name||nameOf(p.hi.n),what});
-const live=()=>!!S&&S.on,seats=()=>SEATS[S.game]||MAX,duel=()=>S?.game==='duel',horror=()=>S?.game==='horror';
+const live=()=>!!S&&S.on,seats=()=>SEATS[S.game]||MAX,duel=()=>S?.game==='duel',horror=()=>S?.game==='horror',zombie=()=>S?.game==='zombie';
+// Horror and Zombies: for the relay a match like any other
+const guest=()=>horror()||zombie();
 
 // joining
 
-// kind: quick, public, private or join. o.game: 'match', 'duel' or 'horror'. With a code the relay says which one it is.
-// For the relay Horror is a match like any other, the host tells the others (lobby, sync)
+// kind: quick, public, private or join. o.game: 'match', 'duel', 'horror' or 'zombie'. With a code the relay says which one it is.
+// For the relay Horror and Zombies are a match like any other, the host tells the others (lobby, sync)
 // quiet: trying to get back in after the connection broke
 async function enter(kind,o={},tries=0){
  if(!o.quiet)wish++;
@@ -50,9 +52,9 @@ async function enter(kind,o={},tries=0){
  s.on_=listeners(s);
  net.last=s.game;if(!o.quiet)status(kind==='quick'?'finding':kind==='join'?'joining':'making');
  try{
-  const tr=await open(kind,{...o,game:horror()?'match':o.game},s.on_);
+  const tr=await open(kind,{...o,game:guest()?'match':o.game},s.on_);
   if(S!==s){tr.close();return}
-  s.tr=tr;if(!horror()||tr.game==='duel')s.game=tr.game;else s.map=G.maps.horror;s.t0=now();s.chief=tr.host;net.last=s.game;
+  s.tr=tr;if(!guest()||tr.game==='duel')s.game=tr.game;else s.map=G.maps[s.game];s.t0=now();s.chief=tr.host;net.last=s.game;
   // I loaded the page again in the middle of a 1v1. Keep the seat warm until the game is here, then hear how it stands
   if(o.seat&&tr.id===o.seat.id){
    s.early=true;let got=!o.seat.map;if(!got)Promise.resolve(G.maps.load(o.seat.map)).catch(()=>{}).then(()=>{got=true});
@@ -133,7 +135,7 @@ function hold(){
  const pub=S.tr.pub;S.hold=S.lobbied=true;S.lobby=false;
  if(!pub)tellLobby();
  status(pub?'alone':'lobby');G.local('lobby')}
-function tellLobby(){hi();queue('lobby',{bots:!S.nobots,map:S.map||'',...horror()&&{game:S.game}});pump(true)}
+function tellLobby(){hi();queue('lobby',{bots:!S.nobots,map:S.map||'',...guest()&&{game:S.game}});pump(true)}
 // alone in a duel: back to waiting for somebody, in the same room
 function regroup(){
  const s=S;s.starting=true;s.on=s.go=false;s.round=0;s.ref.clear();s.watch=new Watch;s.nobots=false;G.online=false;G.isHost=true;
@@ -182,7 +184,8 @@ function solo(why){
  for(const id of[...S.peers.keys()])drop(id);
  S=null;mark('');G.online=false;G.isHost=true;bots(G.me);rename('me');G.local('host',{id:'me'});fill();
  if(broke&&others)backIn(code);else status('failed',broke?'lost':why)}
-const fill=()=>{if(G.isHost&&(G.mode==='match'||G.mode==='horror'))G.bots?.fill?.(S?.nobots&&humans().length>1?0:Math.max(0,MAX-humans().length))};
+// in Zombies bots only fill up to four in all
+const fill=()=>{if(G.isHost&&(G.mode==='match'||G.mode==='horror'||G.mode==='zombie'))G.bots?.fill?.(S?.nobots&&humans().length>1?0:Math.max(0,(G.mode==='zombie'?4:MAX)-humans().length))};
 const busy=()=>{if(G.isHost)S.tr.tell(G.phase==='results'?'busy':'free')};
 
 // host: let somebody in
@@ -226,9 +229,9 @@ function sync(){
  const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameIds(p.name),
   look(p.look),clamp(p.score,-1000,10000),p.splats|0,p.deaths|0]);
  const gold=[...G.players.values()].find(p=>p.golden);S.syncAt=now();S.dirty=false;
- queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots,map:G.mapId,...horror()&&{game:S.game}})}
+ queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round,bots:!S.nobots,map:G.mapId,...guest()&&{game:S.game}})}
 
-// a match or Horror: its host knows
+// a match, Horror or Zombies: its host knows
 function kindOf(d){if(!duel())net.last=S.game=d.game||'match'}
 function applySync(d){
  const s=S;                                            // S is another room once I walk out of this one
@@ -277,7 +280,7 @@ function receive(id,text){
   if(!S||!S.tr||blocked.has(id))return;
   if(!Array.isArray(e)||e.length!==2||typeof e[0]!=='string'){bad(p,4);return}
   if(!g.item())return judge(p);
-  if(e[0]==='hit'){hits.push(e);continue}
+  if(e[0]==='hit'||e[0]==='zhit'){hits.push(e);continue}
   item(p,e[0],e[1],id===S.tr.host,wasHost(id))}
  for(const e of hits){if(!S?.tr||blocked.has(id))return;item(p,e[0],e[1],id===S.tr.host,wasHost(id))}   // a hit is said before the shot it came from
  if(!S?.tr)return;
@@ -310,7 +313,7 @@ function item(p,t,raw,isHost,late){
  if(!OWN(EVENTS,t))return bad(p,2);
  const d=EVENTS[t](raw);if(d===undefined)return bad(p,2);
  if(!S.on||!G.players.has(p.id))return;
- if(horror()?!HORROR_ONLY.has(t)&&!HORROR_TOO.has(t):HORROR_ONLY.has(t)||(duel()?MATCH_ONLY:DUEL_ONLY).has(t))return soft(p);
+ if(horror()?!HORROR_ONLY.has(t)&&!HORROR_TOO.has(t):HORROR_ONLY.has(t)||(zombie()?NOT_ZOMBIE.has(t):ZOMBIE_ONLY.has(t)||(duel()?MATCH_ONLY:DUEL_ONLY).has(t)))return soft(p);
  if(horror()&&t==='shot'&&d.w!=='chainsaw')return;
  const own=duel()&&t==='shot'&&G.rules?.duel?.load;if(Array.isArray(own)&&own.length&&!own.includes(d.w))return;   // not one of the three of this round
  const ok=p.guard.event(t,d,p.id,isHost||late);
@@ -388,9 +391,10 @@ function states(from,raw,at,isHost){
   b.push({t:at,p,v,yaw,pitch});if(b.length>12)b.shift();
   const alive=!!(f&FLAG.alive);
   // in Horror everybody works out alone who is alive and what they hold, see js/horror.js
+  // In Zombies the events say who is down or out, only somebody new is taken at their word
   if(!horror()){
-  if(alive&&!o.alive&&(o.fresh||t-(o.diedAt||0)>1.5)){o.fresh=false;o.alive=true;b.splice(0,b.length-1);o.p.set(...p)}
-  if(!alive&&o.alive){if(!n.deadAt)n.deadAt=t;else if(t-n.deadAt>1)o.alive=false}else n.deadAt=0;
+  if(alive&&!o.alive&&(o.fresh||!zombie()&&t-(o.diedAt||0)>1.5)){o.fresh=false;o.alive=true;b.splice(0,b.length-1);o.p.set(...p)}
+  if(!zombie()&&!alive&&o.alive){if(!n.deadAt)n.deadAt=t;else if(t-n.deadAt>1)o.alive=false}else n.deadAt=0;
   if(o.alive)o.hp=clamp(hp,-1000,500);
   o.w=WKEYS[w]}
   o.move=MOVES[move];o.ground=!!(f&FLAG.ground);o.jet=!!(f&FLAG.jet);o.firing=!!(f&FLAG.firing)&&o.alive;
@@ -440,7 +444,7 @@ function block(id){
  G.local('lobby');return true}
 
 // quick, host and join give a promise: true once the room answers, false when it did not work (see net.why)
-const gameOf=(k,own)=>k==='duel'||own&&k==='horror'?k:'match';
+const gameOf=(k,own)=>k==='duel'||own&&(k==='horror'||k==='zombie')?k:'match';
 const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
  quick:kind=>enter('quick',{game:gameOf(kind)}),
  host:(pub,kind)=>enter(pub?'public':'private',{game:gameOf(kind,!pub)}),
@@ -456,7 +460,7 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
   const host=S.tr.host,one=(id,h,me)=>({id,me,host:id===host,name:nameOf(h.n),look:h.look});
   const people=[one(S.tr.id,{n:S.name,look:look(G.save.data)},true),...[...S.peers.values()].filter(p=>p.hi).map(p=>one(p.id,p.hi,false))],had=[];
   for(const p of people)had.push(p.name=alone(p.name,had));
-  return{random:S.tr.pub,duel:duel(),horror:horror(),host:!!S.hold,bots:!S.nobots,map:S.map||'',full:people.length>=seats(),people:people.sort((a,b)=>b.host-a.host)}},
+  return{random:S.tr.pub,duel:duel(),horror:horror(),zombie:zombie(),host:!!S.hold,bots:!S.nobots,map:S.map||'',full:people.length>=seats(),people:people.sort((a,b)=>b.host-a.host)}},
  start(){if(!S?.hold||duel()&&!S.peers.size)return;S.go=true;lead()},
  // '' is a new random one every time
  setMap(id){if(S?.hold){S.map=G.maps.known(id)?id:'';tellLobby();G.local('lobby')}},
@@ -471,7 +475,7 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
  block,
  get busy(){return!!S?.tr},tick,
  get had(){return S?.had},                         // hp I had before I loaded the page again
- get kind(){return S?S.game:''},                 // 'match', 'duel' or 'horror'
+ get kind(){return S?S.game:''},                 // 'match', 'duel', 'horror' or 'zombie'
  get waiting(){return live()&&!!S.waiting},       // a duel where one side just lost the connection, for ten seconds at most
  get code(){return live()||net.room?S.tr.code:''},
  get link(){return live()||net.room?location.origin+location.pathname+'#room='+S.tr.code:''},

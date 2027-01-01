@@ -25,7 +25,7 @@ export const others = pick => (t, out) => {
 export const land = (p, lag, reach, wide, f) => k.after(p, lag, p => {
   const o = k.eyeOf(p, k.V()), d = k.aimOf(p, k.V()), w = k.rayWorld(o, d, reach), wall = w.kind != 'none' && w.t, c = k.V();
   let who = null, near = reach;
-  for (const q of k.G.players.values()) {
+  for (const q of k.G.targets()) {
     if (!q.alive || q.id === p.id || k.riding(q)) continue;
     const l = k.centre(q, c).sub(o).length(), r = l - .6 * q.scale;
     if (r < near && c.dot(d) > l * (r < 1 ? .1 : wide) && !(wall && wall < r - .6)) { near = r; who = q; }

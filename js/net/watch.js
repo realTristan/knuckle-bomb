@@ -7,6 +7,7 @@ const SLACK=12,SPLAT=22;                        // points that may be off, and t
 const SMALL=['assist','crate','power','smash'];
 // what Horror pays: the most at once, how often in a second, how many in a row
 const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],all:[10,.02,2],boo:[1,.12,2]};
+const ZOMB={zsplat:[1,4,12],zwave:[3,.1,2],zchief:[8,.05,2]};
 
 export class Watch{
  constructor(){this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
@@ -62,6 +63,10 @@ export class Watch{
    const w=Object.hasOwn(SPOOK,d.why)&&SPOOK[d.why],k=d.id+d.why;if(!w||!(d.n>0&&d.n<=w[0]))return;
    if(!this.paid.has(k))this.paid.set(k,new Bucket(w[1],w[2]));
    if(this.paid.get(k).take())this.earn(d.id,d.n);return}
+  if(G.mode==='zombie'&&Object.hasOwn(ZOMB,d.why)){
+   const w=ZOMB[d.why],k=d.id+d.why;if(!(d.n>0&&d.n<=w[0]))return;
+   if(!this.paid.has(k))this.paid.set(k,new Bucket(w[1],w[2]));
+   if(this.paid.get(k).take())this.earn(d.id,d.n);return}
   if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
   else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}
   else if(SMALL.includes(d.why)&&d.n>0&&d.n<3&&this.small.take())this.earn(d.id,d.n)}
@@ -89,5 +94,6 @@ export class Watch{
   return n}
  // is it really over?
  fair(ranks){
+  if(G.mode==='zombie')return G.zombies.s.phase==='over'&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK);
   let top=0;for(const p of G.players.values())top=Math.max(top,p.score);
   return(G.time>=G.endsAt-5||top>=G.goal-SLACK)&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK)}}

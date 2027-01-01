@@ -1,9 +1,9 @@
 // The maps in the order the players see them. js/net/schema.js only lets these through.
 // Every id has a file js/maps/<id>.js. The city comes with the page, the others are fetched when they are needed
-export const NAMES = { city: 'City', sea: 'Splash bay', island: 'Villain island', space: 'Space station', snow: 'Snow base', temple: 'Jungle temple', forest: 'Whisper Woods' };
+export const NAMES = { city: 'City', sea: 'Splash bay', island: 'Villain island', space: 'Space station', snow: 'Snow base', temple: 'Jungle temple', forest: 'Whisper Woods', stop: 'Last Stop' };
 export const MAPS = Object.keys(NAMES);
-// Made for the mode Horror. A host can pick it for any match, but the random draw of the others is out of DRAW
-export const HORROR = 'forest', DRAW = MAPS.filter(id => id != HORROR);
+// Made for the modes Horror and Zombies. A host can pick them for any match, but the random draw of the others leaves them out
+export const HORROR = 'forest', ZOMBIE = 'stop', DRAW = MAPS.filter(id => id != HORROR && id != ZOMBIE);
 
 // Small drawn pictures, 96 by 60
 const INK = '#1c1230', line = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
@@ -19,4 +19,5 @@ export const PICS = {
   snow: svg('#9ccdf5', p('M-4 54 22 16 42 40 62 10 100 54z', '#7f93c4') + p('M22 16 12 31 20 28 26 32 31 27zM62 10 50 28 59 25 66 30 76 26z', '#fff') + p('M30 44q16 12 30 0z', '#ff8a1e', 'transform="rotate(-24 46 44)"') + p('M-3 52H99V64H-3z', '#fff')),
   temple: svg('#ffd07a', p('M-3 50H99V64H-3z', '#3f9d4a') + p('M12 50V42H22V33H32V24H64V33H74V42H84V50z', '#9aa67c') + p('M40 24V14H56V24zM43 50V36H53V50z', '#7a8560') + p('M12 42q5 9 2 13M74 33q6 10 2 17', 'none')),
   forest: svg('#1d2b5e', `<circle cx="62" cy="22" r="15" fill="#ffefb8" ${line}/><g fill="#e5cf8e"><circle cx="57" cy="17" r="3"/><circle cx="68" cy="27" r="2.4"/></g>` + p('M-3 46q20-7 50-3t52-2V64H-3z', '#3d5f78') + p('M12 64 15 33 5 21 16 27 17 8 21 27 32 17 23 34 27 64z', '#6b4d78') + p('M76 64 79 30 70 20 80 24 82 4 86 25 97 14 88 33 91 64z', '#6b4d78') + p('M37 64q-1-14 12-14t12 14z', '#2f6b5c') + `<g fill="#ffe14a"><ellipse cx="44" cy="57" rx="3" ry="3.6"/><ellipse cx="54" cy="57" rx="3" ry="3.6"/></g><g fill="${INK}"><ellipse cx="44.6" cy="57" rx="1" ry="2.8"/><ellipse cx="53.4" cy="57" rx="1" ry="2.8"/></g>`),
+  stop: svg('#f29455', p('M-3 -3H99V15q-26 8-52 1t-50 3z', '#4f7a5c') + p('M-3 45q20-11 40-4t62-6V64H-3z', '#5c4a63') + p('M-3 47H99V64H-3z', '#8a7260') + p('M-3 55H99V64H-3z', '#564a64') + `<path d="M6 59.5h10M30 59.5h10M54 59.5h10M78 59.5h10" stroke="#ffc23d" stroke-width="2.5"/>` + p('M8 30H46V50H8z', '#79c4ae') + p('M6 30H48V35H6z', '#e0525f') + p('M13 39H21V50H13zM27 39H40V45H27z', '#ffd98a') + p('M28 39 39 45M29 45 40 40', 'none') + p('M7 14 45 11 46 24 8 27z', '#2a2040') + `<path d="M13 22v-6l6 4 0-5M22 15v5M27 20v-5h4M27 17.5h3" fill="none" stroke="#ff4f9a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 16q1 8 9 4q-5 7-10 2q-2-3 1-6z" fill="#ffe23d"/>` + p('M76 50 81 12M86 50 85 12M78 37 86 28', 'none') + p('M70 8 93 5 94 19 71 22z', '#2a2040') + `<path d="M75 13l14-2M76 17l10-1.5" stroke="#a6ff5c" stroke-width="2.2" stroke-linecap="round"/>` + p('M53 50V37H62V50z', '#e0525f') + p('M55 40H60V44H55z', '#fff6e6') + p('M62 40q8 2 4 9', 'none') + p('M23 5q4-4 7 0q3-4 7 0M54 11q3-3 5 0q2-3 5 0', 'none')),
 };

@@ -30,7 +30,7 @@ export function plainly(f){const was=dye(0);try{return f()}finally{dye(was)}}
 export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
   if(by&&by.id)by=by.id;
   const c=p.clone();
-  if(dmg>0)for(const pl of G.players.values()){
+  if(dmg>0)for(const pl of G.targets()){
     if(!pl.alive)continue;
     const g=pl.id===o.direct?0:gap(c,pl);if(g>r)continue;
     const k=1-g/r*.65;
@@ -49,6 +49,8 @@ export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
 // ---- what an explosion looks like, per weapon
 const finale={
   piano:pianoCrash,disco:discoPop,suck(){},
+  // a zombie broke something, no bang
+  zsmash(p){G.fx?.crumbs?.(p,1.5)},
   nuke(p,d){G.fx?.explode?.(p,Math.max(10,d.r),{nuke:1})},
   blackhole(p,d){G.fx?.explode?.(p,d.r,{c:'#a35cff',c2:'#2a1250'});G.fx?.ring?.(p,d.r*2,.4,'#4be1ff',0)},
   jam(p,d){
@@ -94,10 +96,14 @@ const info=p=>{
 export const forget=id=>LAST.delete(id);
 export const forgetAll=()=>LAST.clear();
 const give=(p,k,t,by)=>G.rules?.status?.(p,k,t,by);
-const end=(p,k)=>{if(on(p,k))G.send('status',{id:p.id,k,t:0})};
+const end=(p,k)=>{if(!on(p,k))return;if(p.zombie)delete p.st[k];else G.send('status',{id:p.id,k,t:0})};
 export function onHit(d,from){
   const p=G.players.get(d.to);if(!p||!G.mine(p)||!p.alive||!(d.dmg>0))return;
   const by=G.players.get(d.by);if(from!==G.me&&by?.owner!==from)return;
+  effects(p,d,by);
+}
+// also for zombies, which the host runs
+export function effects(p,d,by){
   const i=info(p),self=d.by===d.to,w=d.w;
   if(on(p,'bubble')&&!self&&w!='flame'&&G.time-i.bubT>.2)end(p,'bubble');
   else if(w=='bubble'&&!self)give(p,'bubble',2.4,by);
@@ -122,6 +128,7 @@ export function onStatus(d){
   else if(d.k=='bubble'){sound('pop',d1);G.fx?.bubblepop?.(d1,1.8);G.fx?.pop?.('Pop',d1,34,'#ff9cf0',true)}
 }
 // brain freeze makes legs heavy for a moment
+export const chilled=p=>{const i=LAST.get(p.id);return!!i&&G.time-i.chillT<=1.3};
 export function stepChill(dt){
   if(!dt||!LAST.size)return;
   for(const p of G.players.values()){

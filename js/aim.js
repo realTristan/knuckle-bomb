@@ -26,8 +26,8 @@ export function reset() {
 function list(me, D) {
   let n = 0;
   const reach = D?.range ? D.range * 1.15 + 3 : 60;
-  for (const q of G.players.values()) {
-    if (q === me || !q.alive || q.safe > G.time) continue;
+  for (const q of G.targets()) {
+    if (q === me || !q.alive || q.safe > G.time || G.mode == 'zombie' && !q.zombie) continue;
     const car = G.vehicles?.of?.(q.id);
     if (car?.dead) continue;
     const c = all[n] || (all[n] = {}), b = car || q, s = q.scale || 1;

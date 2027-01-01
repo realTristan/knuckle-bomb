@@ -173,7 +173,7 @@ function choose(p, b) {
   b.burst = 0;
   return best;
 }
-const smart = b => dueling() ? clamp(G.save.data.duelSkill ?? .35, .05, .95) : clamp(skill + b.bias, .02, .95);
+const smart = b => dueling() ? clamp(G.save.data.duelSkill ?? .35, .05, .95) : clamp((G.mode == 'zombie' ? .5 : skill) + b.bias, .02, .95);
 function weaponFor(p, b, d) {
   if (WEAPONS[p.w]?.power || chaosKind() == 'minigun' || G.time < b.swapT) return;
   let best = p.w, top = -9;
@@ -330,6 +330,55 @@ function findPath(p, b) {
 }
 // what js/horror/bots.js borrows from here
 const KIT = { sees, aimFor, wander, turn: (a, b) => turn(a, b) };
+// ---------- Zombies: stay with the others, shoot what is closest, lift friends. Never a player ----------
+const near = [null, null, null], far = [0, 0, 0], mid = V();
+// the closest zombie in sight. The chief and spitters come first when it is about the same
+function mark(p, b) {
+  near.fill(null); far.fill(1e9);
+  for (const z of G.zombies.list) {
+    if (!z.alive) continue;
+    let s = p.p.distanceTo(z.p) - (z.k == 'spitter' || z.k == 'chief' ? 3 : 0) - (z.id == b.target ? 2 : 0);
+    for (let i = 0, q = z; i < 3; i++) if (s < far[i]) { const t = far[i], o = near[i]; far[i] = s; near[i] = q; s = t; q = o; }
+  }
+  let best = null;
+  for (const z of near) if (z && sees(p, z)) { b.seen.set(z.id, G.time); best = z; break; }
+  const id = best?.id ?? null;
+  if (id && id != b.target) { b.react = G.time + rr(.15, .3); b.track = 0; b.burst = 0; }
+  b.target = id;
+  return best;
+}
+// the middle of the people who still stand, or of the bots when no person does
+function group(p) {
+  for (const people of [true, false]) {
+    let n = 0;
+    mid.set(0, 0, 0);
+    for (const q of G.players.values()) {
+      if (q === p || q.dummy || !q.alive || G.zombies.isDown(q) || people && q.bot) continue;
+      mid.add(q.p);
+      n++;
+    }
+    if (n) return mid.divideScalar(n);
+  }
+  return mid.copy(G.world.map?.hold || G.world.spawns[0]);
+}
+function guard(p, b) {
+  const Z = G.zombies, foe = mark(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
+  weaponFor(p, b, d);
+  if (p.power && !WEAPONS[p.w]?.power && foe && d > 7 && d < 34) G.weapons.power?.(p);
+  if (Z.isDown(p)) { b.goal = ''; return; }
+  let friend = null, fd = 30;
+  for (const q of G.players.values()) {
+    if (q === p || !Z.isDown(q)) continue;
+    const l = p.p.distanceTo(q.p);
+    if (l < fd) { fd = l; friend = q; }
+  }
+  if (friend && d > 3) return aimFor(p, b, 'lift', friend.p.x, friend.p.y, friend.p.z, 2);
+  const c = group(p);
+  if (p.p.distanceTo(c) > 7) { if (b.goal != 'group' || G.time > b.goalT) aimFor(p, b, 'group', c.x, c.y, c.z, 2); return; }
+  if (G.time < b.goalT && b.goal && b.goal != 'group' && b.goal != 'lift') return;
+  for (const o of G.rules.crates.values()) if (Math.hypot(o.x - c.x, o.z - c.z) < 10) return aimFor(p, b, 'crate', o.x, W.ground(o.x, o.z, 200), o.z, 4);
+  wander(p, b, 'roam', n => -Math.hypot(n.x - c.x, n.z - c.z) - Math.abs(n.y - c.y), 3);
+}
 // who to go for, with what, and where
 function plan(p, b) {
   const foe = choose(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
@@ -341,12 +390,15 @@ function plan(p, b) {
   if (dueling()) tactics(p, b, foe); else decide(p, b, foe);
 }
 function think(p, b) {
-  const foe0 = G.players.get(b.target);
+  const foe0 = G.target(b.target);
   if (foe0 && !foe0.alive) b.target = null;
-  look(p, b);
-  if (G.horror?.on) G.horror.think(p, b, KIT); else plan(p, b);
+  if (G.mode == 'zombie') guard(p, b);
+  else {
+    look(p, b);
+    if (G.horror?.on) G.horror.think(p, b, KIT); else plan(p, b);
+  }
   // stuck?
-  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || b.hid) {
+  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || b.hid || b.goal == 'lift' && flat(p.p, b.goalP) < 1.5) {
     b.anchor.copy(p.p);
     b.anchorT = G.time;
     b.tries = 0;
@@ -455,7 +507,7 @@ function steer(p, b, dt, foe) {
   if (b.want) findPath(p, b);
   if (G.time < b.taunt) return;
   const d = foe ? Math.max(.5, flat(p.p, foe.p)) : 99, fight = foe && visible(b, foe.id, .5) && Math.abs(foe.p.y - p.p.y) < 9;
-  const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover'].includes(b.goal);
+  const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover', 'lift', 'group'].includes(b.goal);
   b.duel = false;
   const cx = b.goalP.x - p.p.x, cz = b.goalP.z - p.p.z, cl = Math.hypot(cx, cz);
   if (b.goal == 'cover' && p.ground && cl < 2.3) {
@@ -463,6 +515,8 @@ function steer(p, b, dt, foe) {
     if (cl > .4) { c.x = cx / cl * .6; c.z = cz / cl * .6; }
     return;
   }
+  // standing by a friend until they are up
+  if (b.goal == 'lift' && cl < 1.5 && Math.abs(b.goalP.y - p.p.y) < 1.5) return;
   if (G.time < b.freeT) { c.x = b.fx; c.z = b.fz; c.jet = b.jets; }
   else if (fight && !busy && d < Math.max(7, Math.min(range * .8, dueling() ? 30 : 24))) { b.duel = true; dance(p, b, c, foe, d, dt); }
   else if (!follow(p, b, c)) {
@@ -624,7 +678,7 @@ function tickDummy(p, dt) {
 // ---------- the module ----------
 export function init(g) {
   G = g;
-  G.bots = { fill, remove, sparring: fill, dummies, get skill() { return skill; }, get rays() { return ray; }, brain: id => brains.get(id) };
+  G.bots = { fill, remove, sparring: fill, dummies, map: () => (ready() ? nav : null), get skill() { return skill; }, get rays() { return ray; }, brain: id => brains.get(id) };
   G.on('gone', d => { brains.delete(d.id); for (const b of brains.values()) { b.seen.delete(d.id); if (b.target == d.id) b.target = null; } });
   G.on('spawn', d => {
     const p = G.players.get(d.id), b = brains.get(d.id);
@@ -667,7 +721,8 @@ export function reset(g, mode) {
   if (mode == 'menu') nav = navMap = null;
   if (mode == 'menu' || !G.isHost || !W?.collide) return;
   if (mode == 'practice') return addDummies();
-  if (mode != 'duel') fill(SEATS); // js/duel.js asks for its one bot
+  // in Zombies they only fill up to four in all. js/duel.js asks for its one bot
+  if (mode != 'duel') fill(mode == 'zombie' ? 4 - [...G.players.values()].filter(p => !p.bot).length : SEATS);
   ready();
 }
 function ready() {
@@ -724,10 +779,12 @@ export function update(g, dt) {
     if (!p.bot || !G.mine(p)) continue;
     if (p.dummy) { tickDummy(p, dt); continue; }
     if (!p.alive || !ready()) continue;
+    // down: lie still
+    if (G.zombies?.isDown(p)) { const c = brain(p).body; c.x = c.z = 0; c.jump = c.jet = c.slide = p.firing = false; move(p, c, dt); continue; }
     const b = brain(p), v = G.vehicles?.of?.(p.id);
     if ((b.think -= dt) <= 0) { b.think += THINK; if (b.think < 0) b.think = THINK; think(p, b); if (!v) feel(p, b, b.body); }
     if (b.cheer && G.time > b.cheer) cheer(p, b);
-    const foe = G.players.get(b.target);
+    const foe = G.target(b.target);
     if (v) { p.move = 'ride'; b.body.on = false; b.anchor.copy(p.p); b.anchorT = G.time; drive(p, b, v, dt, foe?.alive ? foe : null); continue; }
     if (b.goal == 'car' && flat(b.goalP, p.p) < 4.3 && Math.abs(b.goalP.y - p.p.y) < 3) { b.goal = ''; b.rideT = b.backT = 0; G.vehicles?.enter?.(p); }
     const H = G.horror?.on;

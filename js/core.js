@@ -29,6 +29,9 @@ export const G={V,PAL,
  send(t,d={}){G.local(t,d,G.me);if(G.online&&G.net)G.net.broadcast(t,d)},
  mine:p=>!!p&&p.owner===G.me,                 // do I simulate this player (me, or a bot if I host)
  self:()=>G.players.get(G.me),
+ // what weapons can hit: the players, and in Zombies the zombies too
+ targets:()=>G.mode=='zombie'?G.zombies.targets:G.players.values(),
+ target:id=>G.players.get(id)||G.mode=='zombie'&&G.zombies.get(id)||undefined,
  canPlay:()=>G.mode!='menu'&&G.phase=='play'&&!G.screen,
  hitstop(s){if(!G.online)G.freeze=Math.max(G.freeze,s*G.save.data.set.freeze)},
  slowmo(k,s){if(!G.online){G.slow=k;G._slowT=s}},

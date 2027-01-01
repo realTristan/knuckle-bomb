@@ -5,6 +5,7 @@ import OLD from './guns/old.js';
 import RIDES from './guns/rides.js';
 import HORROR, { bar as horrorBar } from './horror/sound.js';
 import { fear } from './horror/fear.js';
+import ZOMBIE from './zombies/sound.js';
 import { SOUNDS as ENDS, endOf } from './skins/ends.js';
 import { paint, shared, lasts, RATE } from './audio/paint.js';
 
@@ -667,7 +668,7 @@ const QUICK = { minigun: 2, flame: 2 };
 // All weapons: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
 // limits: lim, prio, loud, reach, each as in the tables above
 const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak, beat, ...PAINTED };
-const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR };  // SHOTS: everything that goes through the channels for guns
+const ARMS = { ...OLD, ...MORE }, SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR, ...ZOMBIE };  // SHOTS: everything that goes through the channels for guns
 for (const k in SHOTS) {
   const D = SHOTS[k], L = D.limits || {};
   S[k] = () => D.sound(TOOLS);

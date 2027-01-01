@@ -45,8 +45,9 @@ export function rayPlayer(o,d,p,pad,out){
 const ph={t:0,pl:null,head:false},tmp={t:0,head:false};
 export function rayPlayers(o,d,max,skip,pad=0,seen=null){
   ph.pl=null;ph.t=max;
-  for(const p of G.players.values()){
-    if(!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
+  const coop=G.mode=='zombie';                          // friends are no cover there, shots go past them
+  for(const p of G.targets()){
+    if(coop&&!p.zombie||!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
     if(rayPlayer(o,d,p,pad,tmp)&&tmp.t<=ph.t&&!riding(p)){ph.t=tmp.t;ph.pl=p;ph.head=tmp.head}
   }
   return ph.pl?ph:null;
@@ -59,8 +60,9 @@ export function gap(p,pl){
 // nearest monke to chase. Prefers what is in front when a direction is given
 export function prey(p,by,max,dir){
   let best=null,bs=1e9;
-  for(const q of G.players.values()){
-    if(!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
+  const coop=G.mode=='zombie';
+  for(const q of G.targets()){
+    if(coop&&!q.zombie||!q.alive||q.id===by||riding(q)||G.powers?.hidden(q))continue;
     centre(q,b).sub(p);const d=b.length();if(d>max)continue;
     let s=d;
     if(dir){const k=b.dot(dir)/(d||1);if(k<.55)continue;s=d*(2-k*1.6)}

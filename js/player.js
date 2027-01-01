@@ -49,7 +49,7 @@ const ROOM = .5;
 export function apart(p, dt, diving) {
   const v = p.v, s = p.scale || 1;
   let on = null;
-  for (const q of G.players.values()) {
+  for (const q of G.targets()) {
     if (q === p || !q.alive || G.vehicles?.of?.(q.id)) continue;
     const k = q.scale || 1;
     if (shove(p, q.p.x, q.p.z, p.p.y - q.p.y, (p.r * s + q.r * k) + ROOM * Math.min(1, s), q.h * k, p.h * s, p.id < q.id ? 1 : -1, dt) && !diving) on = q;
@@ -200,6 +200,9 @@ export function update(G, dt) {
     a.sliding = false;
     return; // the vehicle moves us and the camera
   }
+
+  // down: crawl, and nothing else
+  if (G.zombies?.isDown(P) && I) I.fire = I.fireHit = I.jump = I.jumpHit = I.slide = I.slideHit = I.flingHit = I.jet = false;
 
   if (held && I) {
     I.fwd = I.strafe = 0;
@@ -691,7 +694,7 @@ function slam(drop, s) {
   G.fx?.shake?.(.25 + k * .3);
   G.input?.rumble?.(.9, 180);
   G.send('slam', { p: arr(P.p), k: +k.toFixed(2) });
-  for (const t of G.players.values()) {
+  for (const t of G.targets()) {
     if (t == P || !t.alive) continue;
     const dx = t.p.x - P.p.x, dz = t.p.z - P.p.z, d = Math.hypot(dx, dz);
     if (d > R || Math.abs(t.p.y - P.p.y) > 2.6) continue;

@@ -495,6 +495,9 @@ function drawOne(m, p, dt, raw) {
   m.g.position.copy(m.vis);
   const yaw = Number.isFinite(ride?.seatYaw) ? ride.seatYaw : p.yaw;
   m.g.rotation.y = yaw + Math.PI;
+  // down in Zombies: flat on the back, until somebody lifts them
+  const flat = G.mode == 'zombie' && G.zombies.isDown(p);
+  if (G.mode == 'zombie') { m.g.rotation.order = 'YXZ'; m.g.rotation.x = flat ? -Math.PI / 2 : 0; if (flat) m.g.position.y += .45 * sc; }
   m.g.scale.setScalar(sc);
   m.near = Math.min(me && !ride ? 1 : closeness(m, sc), G.powers?.haze(p) ?? 1);
   m.u.uA.value = m.near;
@@ -522,7 +525,7 @@ function drawOne(m, p, dt, raw) {
       state.fx = null;
       if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
     }
-    m.anim.hold.visible = m.anim.hold2.visible = !ride && m.near > .5;
+    m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > .5;
     m.body.still = m.d > (G.low ? 14 : 45);
     m.anim.update(dt, state);
     const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : -1;

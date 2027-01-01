@@ -9,7 +9,7 @@ export class Bucket{
 
 // events a second and burst, for each player the sender controls
 const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
- score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[2,8],hswing:[6,8],look:[.5,4],
+ score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[2,8],hswing:[6,8],look:[.5,4],
  place:[1,14],smash:[6,12],gun:[4,8]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
@@ -24,6 +24,8 @@ for(const k in MORE){
  const{rate:r,most,total=0,reach,batch,boom}=MORE[k],all=Math.max(most,total);
  GUN[k]=[batch?10:r*1.08,all,all*Math.max(2,Math.ceil(r)),reach];
  if(boom)BOOM[k]=[boom+.1,r*1.08,Math.max(3,r*3)]}
+// for the tests: shots a second and harm a shot that an honest player can have
+export const fair=k=>GUN[k];
 // guns that bundle their shots: how many a second, how many at once, and how much harm may be reported before its shot
 const BATCH={minigun:[17,14,72],flame:[0,0,40]};
 for(const k in MORE)if(MORE[k].batch)BATCH[k]=[MORE[k].rate*1.08,14,Math.ceil(MORE[k].rate*.11+1)*MORE[k].most];
@@ -71,7 +73,7 @@ export class Guard{
    if(me.bot&&!isHost)return'bad';
    if(me.alive||now()-(me.diedAt||-99)<1.5)return false}            // no fresh health without falling first
   for(const k of['by','to'])if(d[k]!=null&&!P.has(d[k]))return false;
-  if((t==='score'||t==='take'||t==='nana'||t==='hhit'||t==='hitem'||t==='hdo')&&!P.has(d.id)||(t==='golden'||t==='pow')&&d.id&&!P.has(d.id))return false;
+  if((t==='score'||t==='take'||t==='nana'||t==='hhit'||t==='hitem'||t==='hdo'||t==='zdown'||t==='zup'||t==='zbite')&&!P.has(d.id)||(t==='golden'||t==='pow')&&d.id&&!P.has(d.id))return false;
   if(t==='shot'&&typeof d.x==='string')return this.rate('pop',who);  // shoots something down, which is not a shot of that weapon
   if(t!=='veh'&&!this.rate(t,who||''))return false;
   // a host may not hand out power ups from nowhere: one in eight seconds for each player, near where it was
@@ -97,6 +99,15 @@ export class Guard{
    if(g?!this.pay(w+who,d.to,cost,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
    if(!this.some('harm'+d.to,450,900,d.dmg))return false;
    return to.owner===G.me?true:'seen'}
+  // the same rules as a hit on a player, against the zombie where I have it
+  if(t==='zhit'){
+   const z=G.zombies?.get(d.z),w=d.w||'',g=Object.hasOwn(GUN,w)&&GUN[w],c=Object.hasOwn(CAR,w)&&CAR[w],b=Object.hasOwn(BODY,w)&&BODY[w];
+   if(!z?.alive)return false;
+   if(!g&&!c&&!b||g&&d.dmg>g[1])return'bad';
+   const reach=g?g[3]:b?b[2]:0;
+   if(reach&&dist(me.p,z.p)>reach+4||c&&!this.drives(who,w))return false;
+   if(g?!this.pay(w+who,d.z,d.dmg,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.z,(c||b)[0],(c||b)[1],d.dmg))return false;
+   return this.some('zharm'+who,2000,6000,d.dmg)}
   if(t==='veh'){
    const v=G.vehicles?.list?.find?.(q=>q.i===d.i);
    if(d.id!=null&&P.has(d.id)&&P.get(d.id).owner!==from&&(!isHost||d.k==='exit'))return'bad';

@@ -155,9 +155,10 @@ const HTML = `
   <div class="gap"></div>
   <footer><nav><div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
     <button class="btn pink big" data-act="online" data-snd="open">Play online</button></div>
-    <div class="row"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
+    <div class="row modes"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
     <button class="btn cyan" data-act="horror" data-snd="open">Horror</button>
-    <button class="btn white" data-act="practice" data-snd="start">Practice</button>
+    <button class="btn cyan" data-act="zombie" data-snd="open">Zombies</button></div>
+    <div class="row rest"><button class="btn white" data-act="practice" data-snd="start">Practice</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="road" data-snd="open">Rewards</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button></div></nav>
@@ -196,6 +197,15 @@ const HTML = `
   <div class="trio pair">
     <div class="tile yel"><h3>Bots</h3><p>One is the monster, the others run</p><button class="btn ink" data-act="horrorbot" data-snd="start">Play</button></div>
     <form class="tile pink"><h3>Friends</h3><button class="btn ink" type="button" data-act="horrormake">Host a lobby</button>
+      <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
+  </div>
+  <button class="mapb who" type="button" data-act="maps" data-snd="open"></button>
+</section>
+<section class="screen join" data-s="zombie" hidden>
+  <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Zombies</h2></header>
+  <div class="trio pair">
+    <div class="tile yel"><h3>Bots</h3><p>Hold out together</p><button class="btn ink" data-act="zombiebot" data-snd="start">Play</button></div>
+    <form class="tile pink"><h3>Friends</h3><button class="btn ink" type="button" data-act="zombiemake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
   <button class="mapb who" type="button" data-act="maps" data-snd="open"></button>
@@ -356,9 +366,9 @@ function sounds() {
 
 // ---------- moving between screens ----------
 let keys = false, from = 'home', cur = null, botsOn = false, made = false, openedAt = 0;
-const lobby = () => ['join', 'duel', 'horror'].includes(cur);
+const lobby = () => ['join', 'duel', 'horror', 'zombie'].includes(cur);
 // the screen of the kind of room I asked for last
-const roomScreen = () => ['duel', 'horror'].includes(G.net?.last) ? G.net.last : 'join';
+const roomScreen = () => ['duel', 'horror', 'zombie'].includes(G.net?.last) ? G.net.last : 'join';
 function back() {
   if (lobby()) {
     // out of the room first, then out of the screen
@@ -386,7 +396,7 @@ function onScreen(s) {
     $(`[data-s=${s}]`, menu).append($('.status'), $('#room'));
     H($('[data-act=refresh]'), true); joinNote(''); names(); hud.hidden = true;
   }
-  for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake', 'horrormake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
+  for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake', 'horrormake', 'zombiemake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
   if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
   if (s == 'pause') pause();
   if (s == 'road') rewards.road();
@@ -442,6 +452,9 @@ const ACT = {
   horror: () => G.setScreen('horror'),
   horrorbot: () => ask(() => { leaveNet(); play('horror'); }),
   horrormake: () => ask(() => { made = true; net(() => G.net.host(false, 'horror')); }),
+  zombie: () => G.setScreen('zombie'),
+  zombiebot: () => ask(() => { leaveNet(); play('zombie'); }),
+  zombiemake: () => ask(() => { made = true; net(() => G.net.host(false, 'zombie')); }),
   practice: () => ask(() => { leaveNet(); play('practice'); }),
   mouse: () => padIs('mouse'),
   trackpad: () => padIs('trackpad'),
@@ -549,7 +562,7 @@ function onNet({ status, why }) {
   asking = status in SAY;
   const bad = status == 'failed' && (WHY[why] || 'Could not connect. Try again');
   // the match goes on with bots when the connection drops
-  if (['match', 'duel', 'horror'].includes(G.mode) && !lobby()) {
+  if (['match', 'duel', 'horror', 'zombie'].includes(G.mode) && !lobby()) {
     if (bad) toast(why == 'lost' ? 'Connection lost. Bots took over' : bad);
     else if (status == 'again') toast(SAY.again);
   } else if ((bad || asking || status == 'lobby') && G.screen != 'locker' && cur != at) G.setScreen(at);
@@ -619,7 +632,7 @@ function mapSheet(open) {
   } else if (was) [...menu.querySelectorAll('.mapb')].find(b => b.offsetWidth)?.focus({ preventScroll: true });
 }
 function party(r) {
-  const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
+  const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), zombie = !!r && G.net.kind == 'zombie', stuck = !!r?.host && !r.random && n < 2 && !zombie && (r.duel || !r.bots);
   C(box, 'hunt', r?.random); C(box, 'many', n > 4);
   for (const e of menu.querySelectorAll('.join')) C(e, 'inroom', r);
   H($('.rcode', box), !!r?.random); H($('.crew', box), !r || r.random || !!blk); H($('.withbots', box), !r?.host || r.random || r.duel); H($('.rsay', box), !r || r.random);
@@ -631,7 +644,9 @@ function party(r) {
   $('#lbots').checked = !!r?.bots;
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
-  if (r && !r.random) mapName(mine, r.map, r.host);
+  // zombies only come out on their own map
+  if (r && !r.random) mapName(mine, zombie ? 'stop' : r.map, r.host && !zombie);
+  mapName($('[data-s=zombie] .mapb.who'), 'stop', false);
   for (const k of ['duel', 'horror']) mapName($(`[data-s=${k}] .mapb.who`), G.maps[k], true);
   // the lobby closed, began, or belongs to somebody else
   if (!$('#maps').hidden && (r ? !r.host : asking || cur != 'duel' && cur != 'horror')) mapSheet(false);
@@ -731,15 +746,21 @@ function lostPicture() {
   c.addEventListener('webglcontextrestored', () => { overlay.hidden = true; menu.inert = false; });
 }
 
-let podium = null, rows = [];
+let podium = null, rows = [], held = null;
 function ranksNow() {
   if (G.mode == 'duel') return duelRanks();
+  if (G.mode == 'zombie') return zombieRanks();
   const r = G.rules?.results, l = (Array.isArray(r) ? r : r?.ranks) || G.rules?.ranks?.() || [...G.players.values()].sort((a, b) => b.score - a.score);
   return l.map(x => {
     const p = typeof x == 'object' ? x : { id: x }, live = G.players.get(p.id);
     return { id: p.id, name: p.name || live?.name || 'Monke', score: p.score ?? p.n ?? live?.score ?? 0,
       splats: p.splats ?? live?.splats ?? 0, deaths: p.deaths ?? live?.deaths ?? 0, look: p.look || live?.look || { char: 0, fit: 0, skin: 0 } };
   });
+}
+// in Zombies everybody is on one side, so the splats alone give the order
+function zombieRanks() {
+  const n = G.zombies?.s?.splats || {};
+  return [...G.players.values()].filter(p => !p.dummy).map(p => ({ id: p.id, name: p.name, look: p.look, score: n[p.id] | 0 })).sort((a, b) => b.score - a.score);
 }
 // the two of a 1v1: rounds first, then damage
 function duelRanks() {
@@ -815,17 +836,21 @@ function rankRow(p, i) {
 }
 function results() {
   rows = ranksNow();
-  const duel = G.mode == 'duel', win = rows[0], at = rows.findIndex(p => p.id == G.me);
-  $('.wintitle').textContent = !win ? 'Match over' : win.id == G.me ? 'You win!' : win.name + ' wins!';
+  const duel = G.mode == 'duel', zombie = G.mode == 'zombie', win = rows[0], at = rows.findIndex(p => p.id == G.me);
+  const waves = zombie ? held ?? Math.max(0, (G.zombies?.s?.wave | 0) - 1) : 0;
+  $('.wintitle').textContent = zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : win.id == G.me ? 'You win!' : win.name + ' wins!';
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
   C($('.ranks'), 'soc', reals().length);
   C($('.results'), 'two', duel);
   const lbn = $('.lbn');
-  if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = 'Leaderboard';
+  if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = zombie ? 'Splats' : 'Leaderboard';
   $('.ranks').replaceChildren(...show.map(([p, i]) => rankRow(p, i)));
   rewards.takeHome($('.mine', $('.earn')), $('.news'));
-  $('[data-act=again]').hidden = G.online;
+  const more = $('[data-act=again]');
+  more.hidden = G.online;
+  more.textContent = zombie ? 'Again' : 'Play again';
+  $('.earn [data-act=leave]').textContent = zombie ? 'Home' : 'Menu';
   makePodium(rows.slice(0, 3));
 }
 function again() {
@@ -955,8 +980,9 @@ function board() {
   B(E.myb, me.score / G.goal); B(E.hib, top ? top.score / G.goal : 0);
   // Tab: everyone
   if (E.tab._h) return;
-  T($('h2', E.tab), G.mode == 'horror' ? 'Horror' : G.mode == 'practice' ? 'Practice' : 'First to ' + G.goal);
-  const sig = l.map(p => [p.id, p.score | 0, p.splats, p.deaths, p.crown]).join();
+  T($('h2', E.tab), G.mode == 'zombie' ? 'Zombies' : G.mode == 'horror' ? 'Horror' : G.mode == 'practice' ? 'Practice' : 'First to ' + G.goal);
+  const zs = G.mode == 'zombie' && G.zombies?.s?.splats, splats = p => zs ? zs[p.id] | 0 : p.splats;
+  const sig = l.map(p => [p.id, p.score | 0, splats(p), p.deaths, p.crown]).join();
   if (sig == tabSig) return;
   tabSig = sig;
   $('ol', E.tab).replaceChildren(...l.slice(0, 12).map((p, i) => {
@@ -965,7 +991,7 @@ function board() {
     t.style.color = p == me ? '' : tint(p);
     n.append(el('b', 'rk', i + 1), t);
     if (p.crown) n.insertAdjacentHTML('beforeend', ico('crown'));
-    li.append(n, el('b', '', p.splats), el('b', '', p.deaths), el('b', 'sc', Math.floor(p.score)));
+    li.append(n, el('b', '', splats(p)), el('b', '', p.deaths), el('b', 'sc', Math.floor(p.score)));
     return li;
   }));
 }
@@ -979,8 +1005,8 @@ function hudFrame(raw) {
   me = G.self();
   if (!me) return;
   const now = performance.now(), I = G.input || {};
-  const duel = G.mode == 'duel', horror = G.mode == 'horror';   // that one has js/horror/hud.js on top
-  C(hud, 'haunted', horror); C(hud, 'duelling', duel); H(E.duel, !duel);
+  const duel = G.mode == 'duel', horror = G.mode == 'horror', zombie = G.mode == 'zombie';   // those two have a hud.js of their own on top
+  C(hud, 'haunted', horror); C(hud, 'undead', zombie); C(hud, 'duelling', duel); H(E.duel, !duel);
   if (duel) duelFrame(raw); else H(E.count, true);
   H(E.tab, !I.score || duel); C(hud, 'tabbed', I.score && !duel);
   if (!duel && (lbT -= raw) < 0 || I.score && E.tab._was != I.score) { lbT = .2; board(); }
@@ -1028,7 +1054,8 @@ function hudFrame(raw) {
   H(E.hint, !h);
   if (h) { T(E.hintK, h.key || 'E'); T(E.hintT, h.text || h); }
   // waiting to come back
-  H(E.dead, me.alive || duel || horror); H($low, !me.alive && !horror); H(E.banner, !me.alive && !duel && !horror || !bannerT);
+  const own = horror || zombie;   // they say themselves what it means to be out
+  H(E.dead, me.alive || duel || own); H($low, !me.alive && !own); H(E.banner, !me.alive && !duel && !own || !bannerT);
   if (!me.alive) {
     const s = Math.max(0, me.respawnAt - G.time);
     T(E.ds, s > .05 ? 'Back in ' + Math.ceil(s) : 'Here we go');
@@ -1111,7 +1138,7 @@ function toast(t, c) {
 }
 function banner(t, sub) {
   T(E.banner.firstChild, String(t)); T(E.banner.lastChild, sub ? String(sub) : ''); H(E.banner.lastChild, !sub);
-  H(E.banner, !!G.self() && !G.self().alive && G.mode != 'duel' && G.mode != 'horror'); bannerT = performance.now() + 2600;
+  H(E.banner, !!G.self() && !G.self().alive && !['duel', 'horror', 'zombie'].includes(G.mode)); bannerT = performance.now() + 2600;
   if (!calm) kick(E.banner, 'in');
 }
 // ---------- 1v1 ----------
@@ -1173,7 +1200,7 @@ function started({ mode }) {
     setTimeout(() => { if (G.self()) startP.copy(G.self().p); }, 400);
   }
   H(E.tips, !tips);
-  goT = wasN = 0; wasPhase = '';
+  goT = wasN = 0; wasPhase = ''; held = null;
   if (mode == 'match') banner('First to ' + G.goal, 'Splat monkes, grab bananas');
 }
 
@@ -1204,6 +1231,7 @@ export function init(g) {
   G.on('screen', ({ s }) => onScreen(s));
   G.on('started', started);
   G.on('die', splat);
+  G.on('zover', e => { held = e.n; });
   G.on('duelround', () => { bannerT = 0; H(E.banner, true); });
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
@@ -1229,6 +1257,6 @@ export function update(g, dt) {
   if (G.mode == 'menu') menuFrame(raw);
   else if (podium && G.screen == 'results') podiumFrame(raw);
   else if (!G.screen) hudFrame(raw);
-  if (G.screen == 'results') T(E.nextin, (G.mode != 'duel' ? 'Next match in ' : G.online && !rival() ? 'Back to the lobby in ' : 'Next fight in ') + (G.rules?.results?.next ?? 0));
+  if (G.screen == 'results') T(E.nextin, (G.mode == 'zombie' ? 'Next game in ' : G.mode != 'duel' ? 'Next match in ' : G.online && !rival() ? 'Back to the lobby in ' : 'Next fight in ') + (G.rules?.results?.next ?? 0));
   if ((netT -= raw) < 0 && (G.mode != 'menu' || G.net?.room)) { netT = .3; netLook(); }
 }

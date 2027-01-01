@@ -41,7 +41,7 @@ const clear = (o, q, l) => { const d = k.centre(q, k.V()).sub(o).normalize(); re
 // closest monke to a spot that is not in the list yet. With d only those in front
 function spark(o, max, skip, d) {
   let best = null, bs = 1e9;
-  for (const q of k.G.players.values()) {
+  for (const q of k.G.targets()) {
     if (!q.alive || skip.includes(q.id) || k.riding(q)) continue;
     const v = k.centre(q, k.V()).sub(o), l = v.length(), c = d ? v.dot(d) / (l || 1) : 1;
     if (l > max || d && c < (l < 3 ? .6 : .9)) continue;
@@ -313,7 +313,7 @@ export default {
       }
       if (!mine) return;
       if (!p.ground) k.kickBack(p, d, 1.45);
-      for (const q of k.G.players.values()) {
+      for (const q of k.G.targets()) {
         if (!q.alive || q.id === p.id) continue;
         const v = k.centre(q, k.V()).sub(o), l = v.length(), t = v.dot(d);
         if (l > 15.5 || t < 0 || hypot(0, max(0, l * l - t * t) ** .5) > .55 + l * .06 + .45 * q.scale) continue;
@@ -418,7 +418,7 @@ export default {
             else if (s.t > s.life) k.drop(s);
             return;
           }
-          const q = s.on, left = q && (s.car ? q.dead || q.hp <= 0 : !q.alive || k.G.players.get(q.id) !== q);
+          const q = s.on, left = q && (s.car ? q.dead || q.hp <= 0 : !q.alive || k.G.target(q.id) !== q);
           if (left) { s.on = null; s.fuse = min(s.fuse, .25); }
           else if (q) {
             const y = (q.yaw || 0) - s.yaw, up = k.V(0, 1, 0);

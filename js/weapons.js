@@ -106,7 +106,7 @@ function swing(p,mine,{dmg,knock=14,up=.35,reach=3.4,wide=.55,lag=0,send=false,h
     if(wall.kind!='none')wallLook(wall,dmg,mine);
     if(send)pushShots(o,d,reach+1.5,.4,p.id);
     if(!mine)return;
-    for(const q of G.players.values()){
+    for(const q of G.targets()){
       if(!q.alive||q.id===p.id)continue;
       centre(q,e1).sub(o);const l=e1.length(),near=l-.6*q.scale;
       if(near>reach||e1.dot(d)<l*(near<1?.1:wide))continue;
@@ -160,7 +160,7 @@ const GO={
       e1.copy(w.p).y+=.04;add('puddle',p.id,mine,e1,d,seed);
     }
     if(!mine)return;
-    for(const q of G.players.values()){
+    for(const q of G.targets()){
       if(!q.alive||q.id===p.id)continue;
       centre(q,e1).sub(o);const l=e1.length(),t=e1.dot(d);if(l>10.5||t<0)continue;
       if(Math.sqrt(Math.max(0,l*l-t*t))>.9+l*.14+.5*q.scale)continue;
@@ -176,7 +176,7 @@ const GO={
     pushShots(o,d,13,.55,p.id);
     if(!mine)return;
     kickBack(p,d,p.ground?2:5);
-    for(const q of G.players.values()){
+    for(const q of G.targets()){
       if(!q.alive||q.id===p.id)continue;
       centre(q,e1).sub(o);const l=e1.length();if(l>12||e1.dot(d)<l*(l<3?.2:.62))continue;
       e1.divideScalar(l||1);if(rayWorld(o,e1,l).t<l-1.5)continue;
@@ -202,7 +202,7 @@ for(const k in MORE)GO[k]=MORE[k].fire;
 Object.assign(kit,{bullet,spill,scatter,toss,kickBack,aimOf,after,rounds,swing,state,hitLook,wallLook,tight:p=>tight(p),plain});
 
 // ---------- the trigger. Call it every frame while it is held
-const may=p=>p.alive&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready';
+const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready';
 function fire(p,d){
   const w=p?.w,D=DEFS[w];
   if(!D||!d||!may(p))return false;
@@ -333,7 +333,7 @@ const busyHands=p=>p.move=='slide'||p.move=='slam'||p.move=='climb'||!!p.grab||o
 let sum=0,sumT=-9,sumId=null;
 function feedback(d){
   if(d.by!==G.me||d.id===G.me||!(d.dmg>0))return;
-  const p=G.players.get(d.id);if(!p)return;
+  const p=G.target(d.id);if(!p)return;
   centre(p,e1);e1.y+=d.head?1.5:.7;
   G.fx?.hitmark?.(!!d.head);
   sound('hit',e1,{own:true,w:d.w});if(d.head)sound('head',e1,{own:true});
@@ -353,7 +353,7 @@ export function init(){
     if(!Array.isArray(d.p)||!(d.r>=0)||!isFinite(d.p[0]+d.p[1]+d.p[2]))return;
     const p=vec(d.p);onBlast(p,d);onBoom(p,{...d,r:Math.min(d.r,34)});
   });
-  G.on('hurt',feedback);G.on('hit',onHit);G.on('status',onStatus);
+  G.on('hurt',feedback);G.on('zhurt',feedback);G.on('hit',onHit);G.on('status',onStatus);
   G.on('gone',d=>{
     dropOwner(d.id);owners.delete(d.id);forget(d.id);
     for(let i=later.length;i--;)if(later[i].id===d.id)later.splice(i,1);

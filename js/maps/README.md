@@ -61,6 +61,17 @@ The floor is at y 0 everywhere. Without `deep` that is also true under water: wh
 
 A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} })`. `y` is the top, `cells` what is solid, `k` how much of a fall comes back, `most` the limit, `up` a fixed throw, `flow` pulls along like a slide. `draw` gets a `Vinyl` with rings, cushions, tubes, valves and handles, in metres from the top. Things of one `kind` are drawn together. They never break.
 
+## A map for Zombies
+
+`ZOMBIE` in `list.js` names the one made for it, and like `HORROR` it is not in `DRAW`.
+
+| | |
+|-|-|
+| `gates` | 8 to 10 `{ p, yaw, k }` all round the edge where zombies come out, `yaw` looking at the middle. `k`: grave, hole, gap, bus. Each needs a way on the ground to the middle. The map draws the place |
+| `hold` | `spot()` where the players start together |
+
+Zombies must get everywhere players do, on foot, by stairs and ramps or up a wall of at most 9 m.
+
 ## A map for Horror
 
 `HORROR` in `list.js` names the one made for it. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.

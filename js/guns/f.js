@@ -89,7 +89,7 @@ function encore(p, mine, m) {
   k.pushShots(c, d, 5, -1, p.id); if (!mine) return;
   // everybody near the stage gets the sound
   const to = k.V();
-  for (const q of k.G.players.values()) {
+  for (const q of k.G.targets()) {
     if (!q.alive || q.id === p.id || got.includes(q.id) || k.gap(c, q) > 4.6) continue;
     k.centre(q, to).sub(c); const l = to.length() || 1; if (k.rayWorld(c, to.divideScalar(l), l).t < l - 1.2) continue;
     to.y = max(to.y, 0) + .5; k.hurt(q, 20, p.id, 'guitar', to.normalize(), { knock: 19 });
@@ -300,7 +300,7 @@ export default {
             }
             s.v.copy(to).multiplyScalar(sp / l); s.p.addScaledVector(s.v, dt);
             // once more for everybody on the way home
-            for (const q of G.players.values()) {
+            for (const q of G.targets()) {
               if (!q.alive || q.id === s.by || s.got.includes(q.id) || k.riding(q) || min(k.gap(s.p, q), k.gap(from, q)) > .45) continue;
               s.got.push(q.id); say(o, 'axe_chop', s.p, { pitch: 1.1 }); stars(s.p, 6, ['#ffcb1f', '#ffffff'], 10);
               if (s.mine) k.hurt(q, 24, s.by, 'axe', k.V().copy(s.v).normalize().setY(.4).normalize(), { knock: 9 });
