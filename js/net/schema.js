@@ -2,8 +2,9 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=4;
+export const PROTOCOL=5;
 import{WEAPONS,GUNS,CHARS,FITS,SKINS}from'../core.js';
+import{KINDS}from'../powers.js';
 const own=Object.hasOwn;
 const num=(a,b)=>x=>typeof x==='number'&&x>=a&&x<=b?x:undefined;   // NaN and infinities fail both tests
 const int=(a,b)=>x=>Number.isInteger(x)&&x>=a&&x<=b?x:undefined;
@@ -41,13 +42,14 @@ const name=tuple(int(0,255),int(0,255));
 export const EVENTS={
  shot:shape({id,w:weapon,o:pos,d:dir,s:opt(seed),x:opt(or(num(-1000,1000),bool,id))}),
  hit:shape({to:id,by:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),dir:opt(nul(dir)),k:opt(nul(or(num(-90,90),push))),st:opt(one(STATUS)),stT:opt(num(0,20))}),
- hurt:shape({id,by:opt(nul(id)),dmg:num(0,1000),head:opt(bool),hp:num(-1000,1000),p:opt(nul(pos)),w:opt(nul(key))}),
+ hurt:shape({id,by:opt(nul(id)),dmg:num(0,1000),head:opt(bool),hp:num(-1000,1000),p:opt(nul(pos)),w:opt(nul(key)),s:opt(num(0,100))}),
  die:shape({id,by:opt(nul(id)),w:opt(nul(key)),head:opt(bool),p:opt(nul(pos)),dir:opt(nul(push)),f:opt(nul(or(num(-200,200),push,bool)))}),
  spawn:shape({id,p:pos,yaw:opt(num(-1000,1000))}),
  boom:shape({p:pos,r:num(0,30),w:opt(nul(key)),by:opt(nul(id)),s:opt(seed)}),
  status:shape({id,k:one(STATUS),t:num(0,20),by:opt(nul(id))}),
  take:shape({i:int(0,1e6),id}),
  brings:shape({id,l:list(key,24)}),
+ pow:shape({i:int(0,4),id:nul(id),g:nul(one(KINDS)),k:one(KINDS),p:pos,t:num(0,30)}),
  emote:shape({id,k:or(int(0,15),key)}),
  score:shape({id,n:num(-20,50),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
  rebuild:shape({b:or(int(0,65535),list(int(0,65535),400)),s:opt(seed)}),
@@ -66,9 +68,9 @@ export const EVENTS={
  duelend:shape({n:int(1,40),win:nul(id),why:one(['splat','time','draw','coin','left'])}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
-export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','rematch','duelround','duelend']);
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend']);
 // what only exists in one kind of room
-export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
+export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
 // which field names the player that the sender must own
 export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by'};
 

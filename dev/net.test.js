@@ -88,6 +88,15 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('B sees the score',async()=>(await see(B)).pl.find(x=>x.id===a.me).score>=sc+5);ok('hit, splat and score reach both');
  await until('B is back',async()=>me(await see(B)).alive&&(await see(A)).pl.find(x=>x.id===b.me).alive);ok('respawn');
 
+ // power ups: everybody sees the same ones, and who has what
+ if(real){
+  const pows=p=>p.evaluate(()=>JSON.stringify([...G.powers.items.values()].map(o=>[o.i,o.k,o.p.toArray().map(x=>+x.toFixed(1))]).sort()));
+  await until('same power ups',async()=>{const x=await pows(A);return x.length>90&&x===await pows(B)});
+  await B.evaluate(()=>{clearInterval(window.hold)});
+  await until('B picks one up',async()=>{await B.evaluate(()=>{const o=[...G.powers.items.values()].find(o=>G.time>o.at);if(o&&G.self().alive)G.player.teleport(o.p,0)});
+   return A.evaluate(id=>{const q=G.players.get(id);return Object.keys(q.up||{}).length>0},b.me)},40000);
+  await until('B knows it too',()=>B.evaluate(()=>Object.keys(G.self().up||{}).length>0),3000);ok('power ups agree')}
+
  // late joiner
  const C=await tab('C');await C.evaluate(c=>G.net.join(c),a.code);
  await until('C is in',async()=>humans(await see(C))===3&&humans(await see(A))===3&&humans(await see(B))===3);
@@ -100,7 +109,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   const raw=window.raw=s=>post('d',s),j=window.j=(...ev)=>raw(JSON.stringify([Math.round(performance.now()),null,ev]));
   window.st=l=>raw(JSON.stringify([Math.round(performance.now()),l,[]]));window.post=post;
   // a new face each time, or being muted would hide what the later messages do
-  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:4,n:[1,1],look:{char:0,fit:0,skin:0}}]);
+  window.enter=async()=>{if(n)post('out');window.id='HostileHost'+ ++n;post('in',{at:Date.now()+1e6});await new Promise(r=>setTimeout(r,200));j(['hi',{v:5,n:[1,1],look:{char:0,fit:0,skin:0}}]);
    await new Promise(r=>setTimeout(r,500));st([[0,0,0,0,0,0,0,0,0,100,0,0,1]])}},a.code);
  await H.evaluate(()=>window.enter());
  await until('hostile page gets a seat like anyone',async()=>humans(await see(A))===4);
@@ -108,7 +117,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
   const{j,raw,st}=window,p=[0,1,0];let id;
   const list=()=>[
    ()=>j(['score',{id,n:50,total:9999}]),()=>j(['over',{ranks:[]}]),()=>j(['golden',{id}]),()=>j(['chaosgo',{k:'nuke'}]),()=>j(['rematch',{s:1}]),
-   ()=>j(['rebuild',{b:1}]),()=>j(['take',{i:1,id}]),()=>j(['crate',{i:1,p,k:'nuke'}]),()=>j(['veh',{i:1,k:'tank',p}]),
+   ()=>j(['rebuild',{b:1}]),()=>j(['take',{i:1,id}]),()=>j(['pow',{i:1,id,g:'shield',k:'rage',p,t:1}]),()=>j(['pow',{i:99,id,g:'x',k:'__proto__',p,t:-1}]),()=>j(['crate',{i:1,p,k:'nuke'}]),()=>j(['veh',{i:1,k:'tank',p}]),
    ()=>j(['sync',{t:1,end:1,phase:'results',rows:[],golden:null,round:99}]),()=>j(['init',{world:'x',mods:{}}]),
    ()=>j(['die',{id:B,by:id,p}]),()=>j(['hurt',{id:B,dmg:1,hp:1,by:id}]),()=>j(['spawn',{id:A,p}]),()=>j(['status',{id:B,k:'ice',t:5}]),
    ()=>j(['hit',{to:B,by:A,dmg:100,w:'sniper'}]),()=>j(['hit',{to:B,by:id,dmg:1e9,w:'rpg'}]),()=>j(['hit',{to:B,by:id,dmg:-50,w:'rpg'}]),
@@ -120,7 +129,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
    ()=>raw('{{{'),()=>raw(''),()=>raw('['.repeat(2000)),()=>raw(123),()=>raw({a:1}),()=>raw('"s"'),()=>raw('[1e400,null,[]]'),()=>raw('[1,null,'+'['.repeat(500)+']'.repeat(500)+']'),
    ()=>st([[A,...p,0,0,0,0,0,100,0,0,1]]),()=>st([[0,1e5,0,0,0,0,0,0,0,100,0,0,1]]),()=>st([[0,null,0,0,0,0,0,0,0,100,0,0,1]]),()=>st('x'),()=>st([[0]]),
    ()=>j(['brings',{id:B,l:['speed']}]),()=>j(['brings',{id,l:Array(500).fill('rage')}]),()=>j(['brings',{id,l:['<img>',5,null]}]),
-   ()=>j(['emote',{id,k:'<img src=x onerror=alert(1)>'}]),()=>j(['hi',{v:4,n:['<b>','x'],look:{}}]),()=>j(['shot',{id,w:'rpg',o:[80,80,80],d:[0,0,1]}]),
+   ()=>j(['emote',{id,k:'<img src=x onerror=alert(1)>'}]),()=>j(['hi',{v:5,n:['<b>','x'],look:{}}]),()=>j(['shot',{id,w:'rpg',o:[80,80,80],d:[0,0,1]}]),
    ()=>j(['hit',{to:B,by:id,dmg:400,w:'fall'}]),()=>j(['hit',{to:B,by:id,dmg:200}]),()=>j(['hit',{to:B,by:id,dmg:70,w:'tank'}]),   // no such weapon, no weapon, not driving
    ()=>j(['hit',{to:B,by:id,dmg:0,w:'minigun',dir:[0,1,0],k:90}]),                                                  // a push without a shot
    ()=>j(['shot',{id,w:'nuke',o:[0,2,0],d:[0,0,1],s:1,x:A}],['hit',{to:B,by:id,dmg:255,w:'nuke'}]),                 // shooting one down is not firing one
@@ -139,7 +148,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  ok(n+' kinds of bad messages ignored');
  await H.evaluate(()=>{window.raw('x'.repeat(3e6));window.fl=setInterval(()=>{for(let i=0;i<300;i++)window.j(['boom',{p:[0,0,0],r:3,by:window.id}])},50)});
  await until('flooder thrown out',async()=>(await Promise.all([A,B,C].map(p=>p.evaluate(()=>G.net.blocked.size)))).every(n=>n===1),25000);
- await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:4,n:[1,1],look:{char:0,fit:0,skin:0}}])});await wait(800);
+ await H.evaluate(()=>{clearInterval(window.fl);window.j(['hi',{v:5,n:[1,1],look:{char:0,fit:0,skin:0}}])});await wait(800);
  a2=await see(A);assert.equal(humans(a2),3);assert((await see(B)).on&&(await see(C)).on);
  await H.evaluate(()=>window.post('out'));await H.close();ok('flooder dropped for the session');
 
@@ -147,7 +156,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  const U=await context.newPage();await U.goto(base+'style.css');
  await U.evaluate(room=>{const ch=new BroadcastChannel('kb:'+room),id='NeverFalls1',post=window.post=(k,s)=>ch.postMessage({f:id,k,s}),say=(st,ev)=>post('d',JSON.stringify([Math.round(performance.now()),st,ev]));
   ch.onmessage=e=>{if(e.data.k==='c'&&e.data.s==='kick '+id)window.kicked=true};
-  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:4,n:[1,1],look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
+  post('in',{at:Date.now()+1e6});setTimeout(()=>say(null,[['hi',{v:5,n:[1,1],look:{char:0,fit:0,skin:0}}]]),200);setInterval(()=>say([[0,3,0,3,0,0,0,0,0,100,0,0,1]],[]),100)},a.code);
  await until('U plays',()=>A.evaluate(()=>G.players.get('NeverFalls1')?.alive));
  // a few hits are nothing odd
  const shootU=(p,n)=>p.evaluate(async n=>{for(let i=0;i<n;i++){const u=G.players.get('NeverFalls1');if(!u)return;u.safe=0;G.rules.hit(u,100,{by:G.self(),w:'rpg'});await new Promise(r=>setTimeout(r,60))}},n);
@@ -187,7 +196,7 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
  await until('quick players meet',async()=>humans(await see(A))===2&&humans(await see(C))===2&&(await see(A)).hostId===(await see(C)).hostId,12000);ok('quick match');
  const F=await context.newPage();await F.goto(base+'style.css');
  await F.evaluate(code=>{for(let i=0;i<6;i++){const ch=new BroadcastChannel('kb:'+code),id='FillerFill'+i,post=(k,s,to)=>ch.postMessage({f:id,k,s,to}),me={at:Date.now()+1e5+i,away:0,n:3};
-  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:4,n:[1,1],look:{char:0,fit:0,skin:0}}]]]));
+  const say=()=>post('d',JSON.stringify([Math.round(performance.now()),null,[['hi',{v:5,n:[1,1],look:{char:0,fit:0,skin:0}}]]]));
   ch.onmessage=e=>{if(e.data.k==='in')post('ok',me,e.data.f)};post('in',me);setInterval(say,900)}},(await see(A)).code);
  await until('room is full',async()=>humans(await see(A))===8);assert.equal((await see(A)).pl.length,8);
  const D=await tab('D');assert.equal(await D.evaluate(()=>G.net.quick()),true);

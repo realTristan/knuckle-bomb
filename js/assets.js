@@ -7,6 +7,7 @@ import a from './guns/a.data.js';
 import b from './guns/b.data.js';
 import c from './guns/c.data.js';
 import d from './guns/d.data.js';
+import { POWERS } from './powers.js';
 import { MORE } from './guns/index.js';
 
 for (const q of [a, b, c, d]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
@@ -16,7 +17,7 @@ for (const q of [a, b, c, d]) for (const k of ['packs', 'mesh', 'boxes', 'grips'
 // A weapon of the packs is one file with everything it needs: pistol, pistol_slide (a part that moves), pistol.ball (flies).
 // Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
 const geo = {}, ink = {}, kits = {}, packs = {};
-const MATCH = ['match', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
+const MATCH = ['match', 'power', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
 const NONE = { position: [4, Uint16Array], normal: [4, Int8Array], color: [4, Uint8Array], aM: [4, Uint8Array] };
 const empty = {};
 for (const k in NONE) empty[k] = new THREE.BufferAttribute(new NONE[k][1](0), NONE[k][0], k != 'position');
@@ -230,10 +231,10 @@ export const assets = {
     g.setGrip(.25);
     return g;
   },
-  // For pictures of things ('gun:rpg:3', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
+  // For pictures of things ('gun:rpg:3', 'pow:speed', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture(key) {
     const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
-    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !assets.has(k));
+    const need = (kind == 'pow' ? [POWERS[a]?.mesh] : kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !assets.has(k));
     for (const k of need) when(k);
     return !need.length;
   },

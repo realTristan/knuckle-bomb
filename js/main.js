@@ -9,7 +9,7 @@ const LOAD = {
   input: () => import('./input.js'), world: () => import('./world.js'), fx: () => import('./fx.js'), audio: () => import('./audio.js'),
   player: () => import('./player.js'), vehicles: () => import('./vehicles.js'), weapons: () => import('./weapons.js'), monkes: () => import('./monkes.js'),
   bots: () => import('./bots.js'), rules: () => import('./rules.js'), chaos: () => import('./chaos.js'), ui: () => import('./ui.js'),
-  locker: () => import('./locker.js'), net: () => import('./net.js'),
+  locker: () => import('./locker.js'), powerups: () => import('./powerups.js'), net: () => import('./net.js'),
 };
 const ORDER = Object.keys(LOAD), M = {};
 const NEEDED = ['input', 'world', 'fx', 'player', 'weapons', 'monkes', 'rules', 'ui'];

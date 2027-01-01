@@ -192,13 +192,14 @@ function onHit(d, from) {
   const raw = Number(d.dmg);
   if (!isFinite(raw) || raw < 0) return;
   // a vehicle takes most of it. The open buggy protects least
-  const ride = G.vehicles?.of?.(t.id), dmg = Math.min(raw, Object.hasOwn(MAX_DMG, d.w) ? MAX_DMG[d.w] : DMG_DEFAULT) * (ride ? G.vehicles.armor(t.id) : 1);
+  const ride = G.vehicles?.of?.(t.id), full = Math.min(raw, Object.hasOwn(MAX_DMG, d.w) ? MAX_DMG[d.w] : DMG_DEFAULT) * (ride ? G.vehicles.armor(t.id) : 1);
+  const [dmg, soak] = G.powers?.defend(t, by, full) || [full];
   const other = by && by !== t;
   if (other) { t.lastHit = by.id; t.lastHitT = G.time; }
   const force = ride ? 0 : applyKnock(t, d);
-  if (!dmg) return;
+  if (!full) return;
   const hp = Math.max(0, t.hp - dmg);
-  G.send('hurt', { id: t.id, by: by?.id ?? null, dmg: +dmg.toFixed(1), head: !!d.head, hp: +hp.toFixed(1), p: arr(t.p), w: d.w });
+  G.send('hurt', { id: t.id, by: by?.id ?? null, dmg: +dmg.toFixed(1), head: !!d.head, hp: +hp.toFixed(1), p: arr(t.p), w: d.w, s: soak });
   if (hp > 0 || !t.alive) return;
   let credit = other ? by.id : null;
   if (!credit && t.lastHit && G.time - t.lastHitT <= CREDIT && P(t.lastHit)) credit = t.lastHit;
@@ -763,7 +764,7 @@ export function init(g) {
   G.on('hurt', onHurt);
   // the sound of taking a hit, and a heartbeat when nearly out
   G.on('hurt', d => {
-    if (d.id !== G.me) return;
+    if (d.id !== G.me || !d.dmg) return;
     G.audio?.play?.('hurt', { own: true });
     if (d.hp > 0 && d.hp < 30) G.audio?.play?.('low', { own: true });
   });

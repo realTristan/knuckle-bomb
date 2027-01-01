@@ -132,6 +132,7 @@ function look(p, b) {
     const q = n ? list[b.scan++ % list.length] : G.players.get(b.target);
     if (!q || q === p || !q.alive || q.dummy || n && q.id == b.target) continue;
     const dx = q.p.x - p.p.x, dz = q.p.z - p.p.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 8 && G.powers?.hidden(q)) continue;
     const front = (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d;
     // behind the back they only notice what is close or has hurt them
     if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3)) continue;
@@ -200,6 +201,17 @@ function wander(p, b, k, test, secs) {
   }
   if (best) aimFor(p, b, k, best.x, best.y, best.z, secs);
 }
+// the nearest power up that is worth it. Where to stand for it
+function powerFor(p, far, only) {
+  let best = null;
+  for (const o of G.powers?.items.values() || []) {
+    if (G.time < o.at || only && o.k != only || o.k == 'heal' && p.hp > p.maxHp - 30 || G.powers.has(p, o.k)) continue;
+    const l = Math.hypot(o.p.x - p.p.x, o.p.z - p.p.z), y = W.ground(o.p.x, o.p.z, o.p.y + .5);
+    // one high in the air is for jets and good luck
+    if (l < far && Math.abs(y - p.p.y) < 14 && o.p.y - y < 1.5) { far = l; best = { x: o.p.x, y, z: o.p.z }; }
+  }
+  return best;
+}
 function decide(p, b, foe) {
   const R = G.rules, ck = chaosKind(), d = foe ? p.p.distanceTo(foe.p) : 99, near = foe && visible(b, foe.id) && d < 22;
   if (ck == 'lava' && p.p.y < 3) {
@@ -217,7 +229,9 @@ function decide(p, b, foe) {
     if (b.goal != 'run' || over) wander(p, b, 'run', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .5 + Math.min(n.y, 15) + (foe ? Math.hypot(n.x - foe.p.x, n.z - foe.p.z) * .6 : 0), 6);
     return;
   }
-  if (p.hp < 38 * (1.3 - b.brave) + 8 && near && d < 20) {
+  if (p.hp < 38 * (1.3 - b.brave) + 8 && near && d < 20 && !G.powers?.has(p, 'shield')) {
+    const h = powerFor(p, 24, 'heal');
+    if (h) { if (b.goal != 'crate' || over) aimFor(p, b, 'crate', h.x, h.y, h.z, 3.5); return; }
     if (b.goal != 'flee' || over) wander(p, b, 'flee', n => Math.hypot(n.x - foe.p.x, n.z - foe.p.z) - Math.hypot(n.x - p.p.x, n.z - p.p.z) * .7, 3.5);
     return;
   }
@@ -228,6 +242,8 @@ function decide(p, b, foe) {
     if (Math.random() < .25 + b.greed * .3 + skill * .3) return aimFor(p, b, 'gold', g.p.x, g.p.y, g.p.z, 3);
     b.goldOff = G.time + rr(5, 9);
   }
+  const up = powerFor(p, near ? 12 : 20 + b.greed * 20);
+  if (up) return aimFor(p, b, 'crate', up.x, up.y, up.z, 4);
   let crate = null, cd = near ? 9 : 14 + b.greed * 22;
   if (R?.crates) for (const c of R.crates.values()) {
     const l = Math.hypot(c.x - p.p.x, c.z - p.p.z) + Math.abs(c.y - p.p.y) * .5;

@@ -38,7 +38,7 @@ function list(me, D) {
     c.z = b.p.z - eye.z;
     c.flat = Math.hypot(c.x, c.z);
     c.d = Math.hypot(c.flat, c.y + 1.3);
-    if (c.d > reach || c.d < .3) continue;
+    if (c.d > reach || c.d < .3 || c.d > 8 && !car && G.powers?.hidden(q)) continue;
     c.low = car ? .5 : .5 * s;
     c.high = car ? car.K.h * .75 : 1.55 * s;
     c.head = car ? c.high : 2.3 * s;
