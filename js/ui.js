@@ -166,7 +166,7 @@ const HTML = `
   </div>
   <div class="status" role="status"><p id="netmsg"></p></div>
   <div id="room" hidden>
-    <div class="rcode"><span class="lab">Room code</span><b class="roomcode"></b><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
+    <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul>
     <label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
     <p class="rsay" role="status"></p>

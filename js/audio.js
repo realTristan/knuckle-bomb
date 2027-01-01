@@ -662,16 +662,24 @@ function bar(s, t) {
   const root = 41.2 * semi((part == 2 ? ROOT2 : ROOT)[m % 8]);
   const play = (type, f, d, v, x) => tone(type, f, f, d, v, x ? { ...o, ...x } : o);
   if (menu) {
-    // calm: soft pulse, warm chords, a few plucks
-    if (b == 0 || b == 10) tone('sine', 105, 44, .2, .5, o);
-    if (b % 4 == 2) noise('highpass', 6500, 5500, .03, .07, o);
-    if (b == 0) for (const n of [12, 19, 24, 27]) play('triangle', root * 2 * semi(n), 1.5, .07, { a: .12 });
-    if (b == 0 || b == 6 || b == 11) play('triangle', root * 2, .3, .4, { lp: 500 });
-    if (b % 2 == 0 && rnd(s % 64 + part * 64) < .34) {
-      const f = 329.6 * semi(PEN[rnd(s % 64 + 9) * 5 | 0] + (rnd(s) < .25 ? 12 : 0));
-      play('sine', f, .35, .17);
-      play('triangle', f * 2, .12, .04);
+    // hype before the fight: a stomping beat, a bouncing bass and a hook. In a lobby it never lets go
+    const room = !!G.net?.room, rest = part == 2 && m % 8 < 4 && !room, rise = part == 2 && m % 8 >= 6, last = m % 8 == 7;
+    const r = 41.2 * semi([0, 0, 3, 5, 0, 0, 7, 5][m % 8]), four = b % 4 == 0;
+    if (!rest && four || last && b == 14) tone('sine', 165, 44, .2, .95, o);
+    if (!rest && b % 8 == 4) { noise('bandpass', 1800, 900, .13, .5, { ...o, q: .7 }); noise('highpass', 3500, 2500, .07, .2, o); }
+    if (rise && (m % 8 == 6 ? b % 2 == 0 : true)) noise('bandpass', 1200 + (m % 2 * 16 + b) * 90, 1000, .06, .16 + b * .014, { ...o, q: .8 });
+    noise('highpass', b % 4 == 2 ? 6200 : 7200, 6000, b % 4 == 2 ? .07 : .025, b % 4 == 2 ? .2 : .1, o);
+    if (!rest && !four) play('sawtooth', r * (b % 4 == 3 ? 4 : 2), .1, .36, { lp: rise ? 500 + b * 60 : 620 });
+    if (rest && b == 0) play('sawtooth', r * 2, 1.2, .3, { lp: 300, a: .02 });
+    if ([0, 3, 6, 10, 12].includes(b)) for (const n of [12, 15, 19]) play(rest ? 'triangle' : 'sawtooth', r * 4 * semi(n - 12), .12, rest ? .1 : .075, { lp: 2400 });
+    // the hook: the same four bars with a new end each time, so it sticks
+    const hook = [[0, 0], [3, 0], [6, 3], [8, 5], [10, 3], [12, 0], [14, 7]], up = m % 4 == 3 ? 5 : m % 4 == 1 ? 3 : 0, hit = hook.find(x => x[0] == b);
+    if (hit && (part != 0 || room || m >= 4)) {
+      const f = 329.6 * semi(hit[1] + (b > 9 ? up : 0) + (part == 3 && m % 8 > 3 ? 12 : 0));
+      play('square', f, .11, .13, { lp: 2600 });
+      if (part == 3 || room) play('triangle', f * 2, .09, .09);
     }
+    if (m % 8 == 0 && b == 0 && !rest) noise('highpass', 5000, 3000, .9, .2, o);
     return;
   }
   const h = heat, fill = m % 8 == 7 && b >= 12, drop = part == 3 && m % 8 < 2 && h < .6;
@@ -691,7 +699,7 @@ function bar(s, t) {
 function music() {
   const c = X.ctx, t = c.currentTime;
   const left = G.endsAt - G.time, rush = G.mode == 'match' && G.phase == 'play' && left < 30;
-  const bpm = G.mode == 'menu' ? 104 : rush ? 156 : 138, S16 = 60 / bpm / 4;
+  const bpm = G.mode == 'menu' ? 132 : rush ? 156 : 138, S16 = 60 / bpm / 4;
   spb = 60 / bpm;
   if (rush) heat = Math.max(heat, .75);
   if (next < t - .1) next = t + .04;                 // came back from a pause
