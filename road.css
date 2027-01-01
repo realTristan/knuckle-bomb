@@ -65,7 +65,7 @@
 .home .who{grid-template-columns:auto auto auto}
 /* no room beside the name: the badge alone, under the dice */
 @media(max-width:900px){.home .who{grid-template-columns:auto auto}.home .who .secret{grid-column:1;grid-row:2}.myrank{grid-column:2;grid-row:2;width:52px;min-height:44px;padding:0}.myrank .bdg{width:38px;height:38px}.myrank span{display:none}}
-.crew b{display:flex;align-items:center;justify-content:center;gap:4px}.crew b .bdg{width:20px;height:20px}#room.many .crew b .bdg{width:14px;height:14px}
+.crew b .bdg{width:20px;height:20px}#room.many .crew b .bdg{width:14px;height:14px}
 .scoped .nr{display:none}
 .nr{display:flex;align-items:center;gap:5px;min-width:0}.nr i{flex:none}.nr .bdg{width:20px;height:20px}.nr .nm{min-width:0}
 #tab li .nm .bdg{width:22px;height:22px}

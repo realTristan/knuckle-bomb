@@ -51,7 +51,7 @@ const alone = async () => {
   hide();
 
   const speed = () => { G.player.teleport(V(0, 0, 33), 0); let top = 0; key({ fwd: 1 }); step(.5, () => { top = Math.max(top, Math.hypot(m.v.x, m.v.z)); }); key(); return top; };
-  const leap = () => { G.player.teleport(V(33, 0, 33), 0); step(.2); key({ jumpHit: true }); let top = 0; step(1.5, () => { top = Math.max(top, m.p.y); }); return top; };
+  const leap = () => { G.player.teleport(V(0, 0, 33), 0); step(.2); key({ jumpHit: true }); let top = 0; step(1.5, () => { top = Math.max(top, m.p.y); }); return top; };
   m = fresh('match'); hide();
   const s0 = speed(), j0 = leap();
   give(m, 'speed'); const s1 = speed(); ok('speed', s1 > s0 * 1.3, s0.toFixed(1) + ' to ' + s1.toFixed(1));
@@ -60,7 +60,7 @@ const alone = async () => {
   step(13); ok('they run out', !P.has(m, 'speed') && !P.has(m, 'jump') && !Object.keys(m.up).length);
   ok('and then all is as before', Math.abs(speed() - s0) < .5);
   m.hp = 20; m.st.burn = G.time + 5; give(m, 'heal'); ok('heal', m.hp == 100 && !m.st.burn);
-  give(m, 'fuel'); G.player.teleport(V(33, 0, 33), 0); m.fuel = .1; key({ jump: true, jumpHit: true }); step(3); ok('endless jet', m.fuel == 1 && m.p.y > 12, m.p.y.toFixed(1) + ' m up'); key();
+  give(m, 'fuel'); G.player.teleport(V(0, 0, 33), 0); m.fuel = .1; key({ jump: true, jumpHit: true }); step(3); ok('endless jet', m.fuel == 1 && m.p.y > 12, m.p.y.toFixed(1) + ' m up'); key();
 
   // fights
   m = fresh('match'); hide();

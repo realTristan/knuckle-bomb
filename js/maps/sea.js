@@ -305,6 +305,14 @@ export function match() {
   // rounds on the water, for the bots: one round the island, one along the edge, one through the gaps in the west
   const round = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283) * r, Math.sin(i / n * 6.283) * r]);
   m.lanes = [round(21.6, 16), [[41.6, -37], [41.6, 36], [36, 41.8], [-36, 41.8], [-41.6, 36], [-41.6, -36], [-36, -41.6], [37, -41.6]]];
+  // things that react, see js/world/props.js
+  m.props = [
+    { k: 'ball', x: -36.2, z: 13, y: 6 }, { k: 'ball', x: 0.2, z: 7, y: 6 }, { k: 'ball', x: -3, z: 38.2, y: 5 },
+    { k: 'ball', x: 15, z: -32.2, y: 5 }, { k: 'barrel', x: -22.2, z: -33.4, y: 9 }, { k: 'barrel', x: -22.2, z: -27.8, y: 9 },
+    { k: 'barrel', x: -7.8, z: -34.2, y: 9 }, { k: 'barrel', x: -4.2, z: -26.6, y: 9 }, { k: 'barrel', x: -33, z: 17.8, y: 6 },
+    { k: 'bell', x: -17, z: -34.2, y: 13 }, { k: 'bell', x: -17, z: -26.6, y: 13 }, { k: 'bell', x: -6.6, z: 38.6, y: 9 },
+    { k: 'tire', x: 31.8, z: 14.6, y: 6 }, { k: 'tire', x: -2.2, z: -34.2, y: 5 }, { k: 'tire', x: 7, z: -27, y: 5 },
+  ];
   return m;
 }
 

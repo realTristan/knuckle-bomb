@@ -10,7 +10,7 @@ export class Bucket{
 // events a second and burst, for each player the sender controls
 const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],veh:[45,60],
  score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[60,120],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
- place:[1,14],smash:[6,12],gun:[4,8]};
+ place:[1,14],smash:[6,12],gun:[4,8],phit:[30,45],prop:[40,300]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
  boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
@@ -72,6 +72,11 @@ export class Guard{
     if(!Object.hasOwn(CAR,d.w)&&!(now()-(this.fired.get((B[3]||d.w)+who)??-1e9)<15))return false}}
   if(t==='huse'&&(far(d.p,me.p,9)||!this.some(d.k+who,...USE[d.k])))return false;
   if(t==='hshot'&&far(d.p,me.p,14))return false;
+  // only a thing that is there, and no further off than a gun reaches
+  if(t==='phit'){const q=G.props?.list[d.i];if(!q||Math.hypot(q.x-me.p.x,q.z-me.p.z)>90||now()-(this.fired.get(who)??-99)>15&&!G.vehicles?.of?.(who))return false}
+  // it breaks where it stands, a loose bottle a little way off, and comes back after a while
+  if(t==='prop'){const q=G.props?.list[d.i];
+   if(!q||d.e===0&&(q.s!==2||G.time-q.t<35)||d.p&&far(d.p,{x:q.x,y:q.y,z:q.z},q.k==='gas'?26:4))return false}
   if((t==='slap'||t==='slam')&&far(d.p,P.get(from).p,16)&&!isHost)return false;
   if(t==='spawn'){
    if(me.bot&&!isHost)return'bad';
@@ -89,7 +94,7 @@ export class Guard{
    if(!g||!me.alive&&!me.fresh||!this.some('shot '+k,g[0],g[0]*1.5+1.6)||far(d.o,me.p,14))return false;
    const q=BATCH[d.w],n=q?.[0]?Math.max(1,Math.min(4,d.x|0)):1;
    if(n===1||this.some('bullets'+k,q[0],q[1],n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
-   this.fired.set(k,now())}
+   this.fired.set(k,now());this.fired.set(who,now())}
   if(t==='hit'){
    if(d.by===d.to)return'bad';
    const to=P.get(d.to),w=d.w||'',g=Object.hasOwn(GUN,w)&&GUN[w],c=Object.hasOwn(CAR,w)&&CAR[w],b=Object.hasOwn(BODY,w)&&BODY[w];

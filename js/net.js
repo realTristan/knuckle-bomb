@@ -217,7 +217,7 @@ function gone(id){
  fill();sync()}
 
 // what other modules want a late joiner to know. rules and chaos first, they set the clock
-const SNAP=['rules','chaos','vehicles','weapons','powers'];
+const SNAP=['rules','chaos','vehicles','weapons','powers','props'];
 function collect(){const o={};for(const k of SNAP)try{const v=G[k]?.snapshot?.();if(v!=null)o[k]=v}catch(e){console.error('snapshot '+k,e)}return o}
 function restore(o){for(const k of SNAP)if(o&&OWN(o,k))try{G[k]?.restore?.(o[k])}catch(e){console.error('restore '+k,e)}}
 
@@ -319,7 +319,7 @@ function item(p,t,raw,isHost,late){
  if(ok==='bad')return soft(p);
  if(!ok||document.hidden&&(t==='shot'&&!horror()||t==='emote'))return;   // Horror counts shots
  if(t==='die'){const v=G.players.get(d.id);if(!v.alive)return;v.diedAt=now();if(G.isHost)d.by=S.watch.who(d)}
- if(t==='spawn'){const o=G.players.get(d.id);if(o.net)o.net.track.ok=null}
+ if(t==='spawn'){const o=G.players.get(d.id);if(o.net)o.net.track.ok=null;o.fresh=false}
  if(t==='golden'&&d.id&&G.rules?.golden?.state==='ground'&&G.rules.golden.p.distanceTo(G.players.get(d.id).p)>20){const s=S;doubt(1);if(S!==s)return}
  if(t==='duelround'&&!S.ref.start(d)||t==='duelend'&&!S.ref.end(d))return doubt(3);
  if(HORROR_ONLY.has(t)&&!S.watch.spook(t,d))return doubt(1);
@@ -519,7 +519,7 @@ export async function init(){
  document.addEventListener('visibilitychange',()=>{if(S?.tr&&S.on)S.tr.tell(document.hidden?'away':'back')});
  const invited=()=>{
   const c=/^#room=([A-Za-z]{5})$/.exec(location.hash)?.[1].toUpperCase();if(!c||S?.tr?.code===c)return;
-  const go=()=>G.net.join(c,true);G.ui?.ask?G.ui.ask(go):go()};
+  const go=()=>{if(G.mode!=='menu')G.leave();G.net.join(c,true)};G.ui?.ask?G.ui.ask(go):go()};
  addEventListener('pagehide',keepSeat);
  G.on('shown',async()=>{if(!await takeSeat())invited()});addEventListener('hashchange',invited)}
 

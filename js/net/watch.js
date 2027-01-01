@@ -38,7 +38,7 @@ export class Watch{
  // who a fallen player says did it, or who it was when they keep quiet about it
  who(d){
   const t=now(),hit=by=>t-(this.saw.get(by+'>'+d.id)??-99);
-  if(d.by!=null&&d.by!==d.id)return hit(d.by)<12||CARS.includes(d.w)||t-(this.cars.get(d.by)??-99)<12?d.by:null;
+  if(d.by!=null&&d.by!==d.id)return hit(d.by)<12||CARS.includes(d.w)||G.props?.list.some(q=>q.k===d.w&&q.s===2&&q.by===d.by&&G.time-q.t<2)||t-(this.cars.get(d.by)??-99)<12?d.by:null;
   let best=d.by??null,at=4;
   for(const p of G.players.values())if(p.id!==d.id&&hit(p.id)<at){at=hit(p.id);best=p.id}
   return best}
@@ -96,5 +96,5 @@ export class Watch{
  // is it really over?
  fair(ranks){
   if(G.mode==='zombie')return G.zombies.s.phase==='over'&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK);
-  let top=0;for(const p of G.players.values())top=Math.max(top,p.score);
+  let top=0;for(const p of G.players.values())top=Math.max(top,Math.min(p.score,(this.base.get(p.id)||0)+(this.earned.get(p.id)||0)));
   return(G.time>=G.endsAt-5||top>=G.goal-SLACK)&&ranks.every(r=>!G.players.has(r.id)||Math.abs(r.score-G.players.get(r.id).score)<=SLACK)}}

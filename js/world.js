@@ -3,6 +3,7 @@ import { G, V, clamp, lerp, rr, rng } from './core.js';
 import { TIME } from './toon.js';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
 import * as water from './world/water.js';
+import * as props from './world/props.js';
 import { under, tick as tickSoft } from './world/soft.js';
 import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
 
@@ -380,6 +381,7 @@ function blast(p, r, seed = 1) {
 // a bullet hit. n is its damage. Only the shooter decides, then everyone hears about it.
 function chip(hit, n = 10, own = true) {
   const id = hit?.b, m = M;
+  if (hit?.post?.prop != null) { if (own) props.struck(hit, n); return false; }
   if (!m || !(id >= 0) || id >= m.n || !m.on[id]) return false;
   const q = m.builds[m.B[id]];
   BUDGET.cubes = 1; BUDGET.smoke = 0;
@@ -761,7 +763,7 @@ function solid(x, y, z) {
 // d must be a unit vector
 function ray(o, d, max = 200) {
   if (!M || !isFinite(o.x + o.y + o.z + d.x + d.y + d.z)) return null;
-  let t = 0, end = max, kind = null, nx = 0, ny = 0, nz = 0;
+  let t = 0, end = max, kind = null, nx = 0, ny = 0, nz = 0, post = null;
   // the box of the arena: start at its edge when outside, stop at its edge when inside
   let t0 = 0, t1 = max, inside = Math.abs(o.x) <= M.bx && Math.abs(o.z) <= M.bz, bx = 0, bz = 0;
   for (const a of [0, 2]) {
@@ -776,9 +778,11 @@ function ray(o, d, max = 200) {
   if (t0 <= Math.min(t1, end)) {
     for (const p of M.posts) {
       const x = o.x - p.x, z = o.z - p.z, a = d.x * d.x + d.z * d.z, b = x * d.x + z * d.z, c = x * x + z * z - p.r * p.r, D = b * b - a * c;
+      // a prop can be hit from above too
+      if (p.prop != null && d.y < -1e-6) { const s = (p.h - o.y) / d.y; if (s >= 0 && s < end && (x + d.x * s) ** 2 + (z + d.z * s) ** 2 < p.r * p.r) { end = s; kind = 'block'; nx = nz = 0; ny = 1; post = p; } }
       if (a < 1e-9 || D < 0) continue;
       const s = (-b - Math.sqrt(D)) / a, y = o.y + d.y * s;
-      if (s >= 0 && s < end && y > (p.y || 0) && y < p.h) { end = s; kind = 'block'; nx = (x + d.x * s) / p.r; ny = 0; nz = (z + d.z * s) / p.r; }
+      if (s >= 0 && s < end && y > (p.y || 0) && y < p.h) { end = s; kind = 'block'; nx = (x + d.x * s) / p.r; ny = 0; nz = (z + d.z * s) / p.r; post = p; }
     }
     const stop = Math.min(end, t1);
     t = t0;
@@ -808,7 +812,7 @@ function ray(o, d, max = 200) {
     }
   }
   if (!kind) return null;
-  return { t: end, p: V(o.x + d.x * end, o.y + d.y * end, o.z + d.z * end), n: V(nx, ny, nz), kind, b: -1 };
+  return { t: end, p: V(o.x + d.x * end, o.y + d.y * end, o.z + d.z * end), n: V(nx, ny, nz), kind, b: -1, ...post?.prop != null && { post, o: o.clone() } };
 }
 
 // ------------------------------------------------------------------ floor and sky moods
@@ -914,11 +918,13 @@ function use(id, part) {
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
   water.use(M);
+  props.use(M);
   flush(M); shadowDirty = true; shadowT = 9;
 }
 export function init() {
   makeMaterials(); mats.sign.map = signTexture(); makeEnv();
   G.world = world;
+  props.init();
   G.on('rebuild', onRebuild); G.on('brk', onBreak); G.on('hurt', bite);
   G.on('chaos', d => { if (d.k == 'lava') warn = 6; });
   reset(G, 'menu');
@@ -959,7 +965,7 @@ export function update(_, dt) {
   if (m.rip?.length) stepRipple(m, raw);
   flush(m);
   if (shadowDirty && (shadowT += raw) > (G.low ? .6 : .2)) bake();
-  stepMood(raw); water.tick(env.sky.material.uniforms, SKY, dt); tickSoft(m, raw);
+  stepMood(raw); water.tick(env.sky.material.uniforms, SKY, dt); tickSoft(m, raw); props.tick(dt);
   for (const s of m.signs) if (s.obj) {
     const a = s.obj.scale.x, b = lerp(a, s.want ? 1 : 0, 1 - Math.exp(-raw * 9));
     s.obj.scale.setScalar(Math.max(b, .001)); s.obj.visible = b > .02; if (!s.still) s.obj.rotation.y = t * .5;

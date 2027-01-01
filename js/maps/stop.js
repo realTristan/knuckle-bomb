@@ -380,10 +380,6 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
   for (const a of [.3, 1.4, 2.5]) bw.beam(WOOD, .1, [-22 - Math.cos(a) * .6, .14, -33.6 - Math.sin(a) * .6], [-22 + Math.cos(a) * .6, .24, -33.6 + Math.sin(a) * .6], .02, 5);
   fire.add(new ConeGeometry(.42, 1.1, 6), '#ff8a3c', fire.at(-22, .7, -33.6)); fire.add(new ConeGeometry(.26, .8, 6), '#ffe08a', fire.at(-21.9, .62, -33.32));
   m.root.add(odd(fire.mesh(glow), 21)); post(-22, -33.6, .7, .5);
-  // old tyres
-  const tyre = new TorusGeometry(.5, .24, 6, 11).rotateX(Math.PI / 2);
-  for (const [x, z, n] of [[19.4, 29, 3], [-22.6, 5, 2], [34.6, -24, 3]]) { for (let i = 0; i < n; i++) side(x, z).add(tyre.clone(), i % 2 ? '#352b4a' : '#40355a', bw.at(x + (r() - .5) * .18, .24 + i * .46, z + (r() - .5) * .18), .045); post(x, z, .72, n * .46); }
-  tyre.dispose();
   for (const b of [bn, be, bs, bw]) m.root.add(b.mesh(mats.decor, true));
 }
 // ---------- the four areas behind the walls: one batch each, and a group for every wall
@@ -401,16 +397,15 @@ function outer(m, { g, post, hang, glow, stone }) {
   lights.box(PINK, .1, .12, 20, -51.9, 5.05, -32, 0); lights.box(SKYBLUE, .1, .12, 10, -51.9, 5.05, 5, 0);
   for (let i = 0; i < 5; i++) flat(g, PAINT, 4.4, .14, -49, 26 + i * 3, .045);
 
-  // ---------- junkyard: a crane with its magnet, heaps of scrap, old tyres
+  // ---------- junkyard: a crane with its magnet, heaps of scrap
   junk.box(MUSTARD, 2.6, 1.6, 3, -2.4, 1, -50, .07); junk.box(IRON, 3, .8, 3.6, -2.4, .4, -50, .05); junk.box('#3b4a66', 1, .9, 2.4, -1.6, 2.2, -50, .05); post(-2.4, -50, 1.7, 2.4);
   junk.beam(MUSTARD, .24, [-2.6, 1.8, -50], [-8, 10, -54], .06, 6); junk.beam(IRON, .05, [-8, 10, -54], [-8, 5.4, -54], 0, 5); junk.cyl(IRON, .9, .9, .5, -8, 5.2, -54, .05, 12); junk.box(WRECKS[3], 2.4, .8, 1.4, -8, 4.5, -54, .05, .4);
   for (let i = 0; i < 46; i++) {
     const at = i % 4, x = [-20, 33, 11, -42][at] + (r() - .5) * 3, z = [-58.4, -56.6, -47.4, -49][at] + (r() - .5) * 2;
     junk.box([RUST[0], RUST[1], STEEL, WRECKS[i % 6]][i % 4], .5 + r() * .9, .14 + r() * .4, .4 + r() * .7, x, .15 + r() * .5, z, .035, [r() - .5, r() * 3, r() - .5]);
   }
-  const tyre = new TorusGeometry(.5, .24, 6, 11).rotateX(Math.PI / 2);
-  for (const [x, z, n] of [[-43, -58.6, 4], [-31, -58.8, 3], [11.6, -58.8, 4], [34.6, -47, 2], [56.5, -47, 3]]) { for (let i = 0; i < n; i++) junk.add(tyre.clone(), i % 2 ? '#352b4a' : '#40355a', junk.at(x + (r() - .5) * .18, .24 + i * .46, z + (r() - .5) * .18), .045); post(x, z, .72, n * .46); }
-  tyre.dispose();
+  // the tyre stacks used to take these, the rest stays where it was
+  for (let i = 0; i < 32; i++) r();
   for (let i = 0; i < 12; i++) disc(g, i % 2 ? '#4a3a44' : '#8a5a44', .7 + r() * 1.4, r() * 98 - 42, -59 + r() * 13, .052 + i * .0006, 9);
 
   // ---------- graveyard: rows of stones, candles, dead trees, and the chapel bell
@@ -517,18 +512,8 @@ export function match() {
   for (const [x, z] of [[-17.9, -6], [-12.2, 7.5], [-13, 17.6], [2.5, 13], [-6, 18], [18, 12.8], [-16, -15]]) weed(b, x, z, r, 1.1);
   for (const [x, z, s, c] of [[-16.8, -11, 1.3, '#c86ad0'], [-12.4, 2.4, 1, RED], [-7, 13.2, .9, LIME], [6.5, 18, 1.2, '#c86ad0'], [-19.6, 17.8, 1.4, RED], [22, -6, 1.5, LIME], [-22, -22, 1.6, '#c86ad0'], [2, -22.4, 1.1, RED], [-11, -22, 1.4, LIME], [22.3, 22, 1.3, RED], [9.6, -12.4, .9, LIME]]) shroom(b, x, z, s, c);
 
-  // ---------- pumps with their hoses, on two islands
-  for (const [x, c] of [[-3, RED], [2, MUSTARD]]) {
-    b.box('#c9bfc4', 2.2, .16, 3.4, x, .08, 5.5, .04);
-    b.box(c, .9, 1.9, .65, x, 1.1, 5.5, .06); b.box(CREAM, 1, .5, .75, x, 2.3, 5.5, .05); b.ball(CREAM, .36, x, 2.95, 5.5, .05, 1, 10); b.cyl(c, .1, .1, .3, x, 2.6, 5.5, .03, 7);
-    for (const s of [-1, 1]) {
-      b.box('#2f3e5c', .56, .4, .05, x, 1.65, 5.5 + s * .34, 0); for (let i = 0; i < 3; i++) b.box(LIME, .1, .16, .06, x - .17 + i * .17, 1.65, 5.5 + s * .345, 0);
-      // the hose: out of the side, a loop down to the ground, up into the nozzle
-      const a = [x + s * .48, 1.9, 5.5], mid = [x + s * 1.1, .22, 5.9], e = [x + s * .55, 1.25, 5.35];
-      b.rope(INK, .06, a, mid, .35, 6).rope(INK, .06, mid, e, -.1, 6); b.box(STEEL, .14, .34, .22, e[0], e[1] + .1, e[2], .03); b.beam(STEEL, .04, [e[0], e[1] + .25, e[2]], [e[0] - s * .1, e[1] + .42, e[2] - .18], .02, 5);
-    }
-    post(x, 5.5, .55, 2.5);
-  }
+  // ---------- two islands for the pumps, which are props
+  for (const x of [-3, 2]) b.box('#c9bfc4', 2.2, .16, 3.4, x, .08, 5.5, .04);
 
   // ---------- neon. The letters are tubes, their boards hang a little crooked
   const neon = (w, h, draw, seed) => {
@@ -588,13 +573,8 @@ export function match() {
   b.box(IRON, .16, .16, 3.8, 18.4, 2.75, -10.5, .03);
   for (let i = 0; i < 4; i++) { b.box(STEEL, .1, .7 + i % 2 * .3, .14, 20.94, 2.3, -11.6 + i * .6, .02); b.box(RED, .14, .22, .34, 20.92, 2.75 + i % 2 * .16, -11.6 + i * .6, .02); }
 
-  // ---------- stacks of old tyres
-  const tyre = new TorusGeometry(.5, .24, 7, 14).rotateX(Math.PI / 2);
-  for (const [x, z, n] of [[10.4, -4.4, 4], [11.2, -3.2, 2], [-8.8, 8.6, 3], [20.6, -15.4, 5], [-19.6, 11, 3], [10.5, 10.4, 2], [-9.2, -15.5, 4], [20.4, 10.8, 3]]) {
-    for (let i = 0; i < n; i++) b.add(tyre.clone(), i % 2 ? '#352b4a' : '#40355a', b.at(x + (hash(41, i + n * 9) - .5) * .18, .24 + i * .46, z + (hash(42, i + n * 9) - .5) * .18), .045);
-    post(x, z, .72, n * .46);
-  }
-  b.add(tyre, '#352b4a', b.at(9.2, .5, -6.2, 1.2, .6), .045);
+  // ---------- one tyre that rolled off. The stacks are props
+  b.add(new TorusGeometry(.5, .24, 7, 14).rotateX(Math.PI / 2), '#352b4a', b.at(9.2, .5, -6.2, 1.2, .6), .045);
 
   // ---------- the water tank on its legs
   const TX = 13, TZ = -19;
@@ -692,6 +672,21 @@ export function match() {
 
   m.hold = spot(0, 0, -.5, Math.PI);
   Object.assign(m.spots, { buggy: spot(-15, 0, 3, 0), banana: V(-.5, 0, 5.5) });
+  // pumps that blow up, tyres to bounce on, and more that reacts
+  m.props = [
+    { k: 'barrel', x: 13.6, z: -6.6 }, { k: 'barrel', x: -28.2, z: 1 }, { k: 'barrel', x: 30, z: -27.6 },
+    { k: 'barrel', x: 21.2, z: 25.4 }, { k: 'barrel', x: -27.8, z: 27.8 }, { k: 'barrel', x: 56.2, z: 31.6 },
+    { k: 'bell', x: -8.6, z: 50.2 }, { k: 'cone', x: -6.4, z: 22.4 }, { k: 'gas', x: 7, z: -12.8 },
+    { k: 'gas', x: -20, z: -29.8 }, { k: 'gas', x: 12.4, z: 19.4 }, { k: 'glass', x: 1.2, z: -12.4 },
+    { k: 'hydrant', x: -19.2, z: 26.6 }, { k: 'hydrant', x: -20.6, z: -1 }, { k: 'pump', x: -3, z: 5.5 },
+    { k: 'pump', x: 2, z: 5.5 }, { k: 'tire', x: 10.8, z: -3.9 }, { k: 'tire', x: -19.6, z: 11 },
+    { k: 'tire', x: 10.5, z: 10.4 }, { k: 'tire', x: -31, z: -58.8 }, { k: 'tire', x: -9, z: 8.2 },
+    { k: 'tire', x: 20.6, z: -15.2 }, { k: 'tire', x: -9.2, z: -16.9 }, { k: 'tire', x: 20.8, z: 10.6 },
+    { k: 'tire', x: -24.2, z: 4.2 }, { k: 'tire', x: 33.4, z: -25 }, { k: 'tire', x: 11.8, z: -58.8 },
+    { k: 'tire', x: 33.8, z: -46.2 }, { k: 'tire', x: 54.1, z: -47 }, { k: 'tire', x: 19.4, z: 29 },
+    { k: 'tire', x: -43, z: -58.6 }, { k: 'trash', x: 11, z: -10.8 }, { k: 'trash', x: -9.8, z: 21 },
+    { k: 'vend', x: -5.6, z: -13 }, { k: 'vend', x: 11.2, z: -16.6 }, { k: 'vend', x: -27, z: -18 },
+  ];
   return m;
 }
 

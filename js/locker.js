@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS, tallOf } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim, DANCES } from './anim.js';
-import { starGeometry, Pieces, shower } from './fx.js';
-import { AMMO, meshesOf } from './skins/ammo.js';
+import { meshesOf } from './skins/ammo.js';
 import { flier } from './weapons/shots.js';
+import { makeStage } from './locker.fire.js';
 import { MORE } from './guns/index.js';
 import { owns, owned, find, streaks } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
@@ -60,7 +60,7 @@ function showGun(k, s, where, len = 3.5) {
   m.position.set(-f.c.x, -f.c.y, -f.c.z);
   const q = new THREE.Group();
   q.scale.setScalar(f.s * len); q.add(m); g.add(q);
-  return { g, k, s, m, animate: t => m.animate?.(t) };
+  return { g, k, s, m, f, animate: t => m.animate?.(t) };
 }
 
 // ---------- pictures: every card and icon is rendered from the real model, once ----------
@@ -204,9 +204,9 @@ export function snapSome() {
 }
 
 // ---------- the 3D stage ----------
-let scene, cam, fx, star, puffs = [], built = false;
+let scene, cam, fx, stage, puffs = [], built = false;
 const rect = { x: 0, y: 0, w: 1, h: 1 }, view = { hw: 4, top: 4, d: 10 };
-const UP = V(0, 1, 0), FW = V(0, 0, 1), q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
+const UP = V(0, 1, 0), FW = V(0, 0, 1), aimAt = V(), q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = V();
 
 function thing(o) {
@@ -243,64 +243,19 @@ function build() {
   ped('#ffcb1f', M.home.x, 1.75); ped('#ee2f78', N.home.x, 1.35);
   M.p.copy(M.home); N.p.copy(N.home);
   fx = FX(110); scene.add(fx.m);
-  star = new THREE.Mesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
-  star.visible = false; scene.add(star);
-  STAR.plain = star.geometry; STAR.dyed = starGeometry('#ffffff', '#c9c9c9');
-  bits = new Pieces(scene, 140, 8, () => cam);
-  bits.arrive = (o, k) => burst(o.e, o.to, k);
-  // ready before the first shot
-  for (const k of ['m', 'i']) G.gl.compileAsync(bits.sets[0][k], cam, scene).catch(() => {});
-  for (let i = 0; i < 8; i++) { const m = A.mesh('warhead'); m.visible = m.castShadow = m.receiveShadow = false; scene.add(m); fliers.push({ m, p: V(), v: V(), c: V(), t: 9, life: 0, e: null }); }
+  stage = makeStage({ scene, cam, mount: N.body, struck, late: () => 1 + (F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0) * .6,
+    // what a hit can leave on him
+    status(k, t) { if (k == 'dance') { act('dance', t); if (M.show.anim) M.show.anim.danceK = 0; } if (k == 'shrink') M.small = t; },
+    monke: () => ({ p: M.p, away: M.mode == 'back', nudge }) });
 }
-// What a skin makes the gun fire flies over the stage too, a lot slower than in a match, and bursts at its edge
-const STAR = {}, fliers = [], back3 = V(), turn3 = new THREE.Quaternion();
-let bits = null;
+function nudge(v, dt) {
+  if (v.lengthSq() < .04) return;
+  if (M.mode == 'rest') M.p.addScaledVector(v, dt * 2);
+  else M.v.addScaledVector(v, .5);
+}
 const cloud = (x, y, z, vx, vy, vz, r, life, c, d, heat = 0) => {
   if (puffs.length < 100) puffs.push({ p: V(x, y, z), v: V(vx, vy, vz), sz: r, s0: r, rot: rr(0, 6.28), seed: Math.random() * 4 | 0, age: 0, life: Math.min(life, .6), heat, h0: heat, cl: c, cd: d, op: .9, free: 1 });
-  return null;
 };
-const STAGE = {
-  piece: (...a) => bits.add(...a),
-  cube: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx, vy, vz, r * .9, life * .6, pick(e.mix || e.pal), e.pal[1]),
-  spark: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx * .5, vy * .5, vz * .5, .07, life, e.pal[0], pick(e.mix || e.pal)),
-  puff: (x, y, z, vx, vy, vz, r, life, e) => cloud(x, y, z, vx, vy, vz, r, life, pick(e.mix || e.pal), e.pal[1]),
-  hot: (x, y, z, vx, vy, vz, r, life) => cloud(x, y, z, vx, vy, vz, r, life, '#8f8296', '#5a3344', 1.5),
-  floor: (p, r) => r * .7 - .3,
-};
-const burst = (e, p, k) => shower(e, e.hit, p, STAGE, calm ? k * .4 : k, 1.3, .8);
-// how far it goes before it leaves the picture
-function reach(a, d) {
-  const x = d.x > 0 ? view.hw * .9 - a.x : -view.hw * .9 - a.x, y = d.y > 0 ? 1.75 + view.hh * .75 - a.y : -.1 - a.y;
-  return clamp(Math.min(Math.abs(d.x) < .05 ? 9 : x / d.x, Math.abs(d.y) < .05 ? 9 : y / d.y, d.z > 0 ? (view.d * .6 - a.z) / d.z : 9), .8, 9);
-}
-function launch(e, a, d, q, far) {
-  const own = flier(gunKey), still = q.star === 0 || MORE[gunKey]?.melee, L = far || reach(a, d), b = d.clone().multiplyScalar(L).add(a);
-  if (own && A.has(own[0])) {
-    const o = fliers.find(o => o.t >= o.life) || fliers[0], s = look.skin && A.fitted(look.skin, scene) ? A.gunMat(look.skin) : null;
-    A.swap(o.m, own[0]);
-    o.m.material = s ? s.m : A.BODY; o.m.children[0].material = s ? s.i : A.INK;
-    o.p.copy(a); o.v.copy(d).multiplyScalar(11); o.c.copy(A.geo[own[0]].boundingSphere.center); o.m.scale.setScalar(own[1]);
-    o.t = 0; o.life = L / 11; o.e = e; o.m.visible = true;
-  } else if (own) A.want(own[0]);
-  else if (!still) {
-    for (let i = calm || q.n < 5 ? 1 : 4; i--;) {
-      const c = i ? b.clone().add(V(rr(-.8, .8), rr(-.6, .6), rr(-.5, .5))) : b, o = bits.fly(e, a, c, (e.r || .19) * 1.25, .9);
-      if (o) o.life = L / 12;
-    }
-  }
-  if (!own && still) shower(e, e.hit, a, STAGE, .6, 1.1, 1, back3.copy(d).multiplyScalar(1.5));
-}
-function stepAmmo(dt) {
-  for (const o of fliers) {
-    if (!o.m.visible) continue;
-    o.p.addScaledVector(o.v, dt);
-    if ((o.t += dt) >= o.life) { o.m.visible = false; burst(o.e, o.p, 1.6); continue; }
-    o.m.quaternion.setFromUnitVectors(FW, back3.copy(o.v).normalize()).multiply(turn3.setFromAxisAngle(FW, o.t * 6));
-    o.m.position.copy(o.p).sub(back3.copy(o.c).multiplyScalar(o.m.scale.x).applyQuaternion(o.m.quaternion));
-    shower(o.e, [o.e.shed], o.p, STAGE, dt * (calm ? 3 : 9), 1.5);
-  }
-  bits.step(dt);
-}
 const look = { char: 0, fit: 0, skin: 0 }, stageGuns = new Map();
 let gunKey = 'minigun', shownGun = null;
 function dress(pop) {
@@ -311,13 +266,15 @@ function dress(pop) {
   } else M.show.set(look);
   const id = gunKey + look.skin;
   if (shownGun?.id !== id) {
-    if (shownGun) N.body.remove(shownGun.g);
+    // null: the same gun again, its mesh has arrived
+    if (shownGun) { N.body.remove(shownGun.g); stage.clear(); }
     here(`gun:${gunKey}:${look.skin}`);
     for (const k of [...meshesOf(look.skin), flier(gunKey)?.[0]]) if (k) A.want?.(k);
     if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin, scene), { id }));
     shownGun = stageGuns.get(id);
     N.body.add(shownGun.g);
   }
+  stage.arm(gunKey, look, shownGun);
   if (pop == 'gun') { N.ayv += 7; N.kick = 0; }
   if (pop == 'monke') { M.ayv += 7; act('dance', 2.2); if (M.show.anim) M.show.anim.danceK = Math.random() * DANCES.length | 0; }
 }
@@ -343,6 +300,7 @@ function layout() {
   cam.lookAt(0, 1.75, 0);
   cam.setViewOffset(rect.w, rect.h, -rect.x, -rect.y, G.W, G.H);
   cam.updateMatrixWorld();
+  stage.bounds(view.hw, 1.8 + view.hh, view.d);
 }
 
 // ---------- grab, spin, fling ----------
@@ -437,64 +395,19 @@ function poke(o) {
 
 // ---------- the Fire button: hold it to keep going until the time in the button runs out ----------
 const HOLD = 4, REFILL = 1;
-const F = { on: false, k: 1, cool: 0, shots: 0, t: 0, shown: -1 };
-// what leaves the barrel. c and d = light and dark colour, v speed, n how many, s size, heat = fire, g falls, life
-const SHOT = {
-  minigun: { c: '#fff3a0', d: '#ff9a1f', v: 34, n: 1, s: .13, heat: 1.8, life: .2 },
-  flame: { c: '#8f8296', d: '#5a3344', v: 11, n: 2, s: .3, heat: 1.7, life: .55, wide: 1.3, star: 0 },
-  bubble: { c: '#eafaff', d: '#7fdcf7', v: 6, n: 1, s: .32, life: .8, wide: 1.6, star: 0, cd: .11 },
-  rpg: { c: '#ffffff', d: '#aaa2b6', v: 20, n: 5, s: .34, heat: 1.5, life: .5 },
-  shotgun: { c: '#fff3a0', d: '#ff9a1f', v: 26, n: 7, s: .16, heat: 1.7, life: .28, wide: 6 },
-  sniper: { c: '#ffffff', d: '#b9a5e8', v: 44, n: 3, s: .2, heat: 1.6, life: .25 },
-  glove: { c: '#ffb0d0', d: '#ee2f78', v: 12, n: 4, s: .26, life: .3, star: 0 },
-  boomerang: { c: '#fff3a0', d: '#f2a51a', v: 10, n: 3, s: .2, life: .35, star: 0 },
-  jam: { c: '#ff5f9a', d: '#a5164b', v: 13, n: 4, s: .26, g: 16, life: .7, wide: 2, star: 0 },
-  bees: { c: '#ffcb1f', d: '#4a3c00', v: 9, n: 4, s: .14, life: .8, wide: 4, star: 0 },
-  freeze: { c: '#f2fdff', d: '#8fdcf5', v: 17, n: 2, s: .25, life: .45, wide: 1.5, star: 0 },
-  toaster: { c: '#f0c987', d: '#b06a2a', v: 15, n: 3, s: .24, g: 12, life: .55 },
-  plunger: { c: '#ffffff', d: '#e0562f', v: 22, n: 3, s: .22, life: .35, star: 0 },
-  boombox: { c: '#4be1ff', d: '#7c3df0', v: 11, n: 7, s: .3, life: .35, wide: 5, star: 0 },
-  disco: { c: '#ff9ce0', d: '#4be1ff', v: 11, n: 6, s: .2, g: 10, life: .7, wide: 5, star: 0 },
-};
-// a flame thrower stays one, all other puffs take the colours of the skin
-const heat = (e, q) => e && !e.fire && gunKey != 'flame' ? 0 : q.heat || 0;
-function shoot() {
-  const q = SHOT[gunKey] || MORE[gunKey]?.puff || SHOT.minigun, D = G.weapons?.defs?.[gunKey], hard = D?.kick ?? 8;
-  const d = V(0, 0, 1).applyQuaternion(N.turn.quaternion), a = d.clone().multiplyScalar(1.7).add(N.p);
-  // the last second and a bit climbs in pitch, so you hear the end coming
-  const late = F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0;
+const F = { on: false, k: 1, shots: 0, t: 0, shown: -1 };
+// what the barrel points at, and one go of the real weapon
+const barrel = () => aimAt.set(0, 0, 1).applyQuaternion(N.turn.quaternion);
+function fired(at) {
+  if (at == null) return;
+  const hard = G.weapons.defs[gunKey]?.kick ?? 8;
   F.shots++;
-  play(gunKey, { own: 1, skin: look.skin, vol: .65, pitch: 1 + late * .6 });
-  N.kick = Math.min(1.3, N.kick + .25 + hard * .05);
-  N.back = Math.min(.55, N.back + .03 + hard * .012);
-  N.ayv -= Math.min(3, .3 + hard * .13); N.idle = 0;
-  if (gunKey == 'boomerang') N.yawV = 17;
-  if (N.mode == 'fly') N.v.addScaledVector(d, -hard * .12);
-  const e = AMMO[look.skin];
-  const far = target(a, d), wait = far && (q.n && !e ? far / Math.max(14, q.v) : far / 12);
-  if (far) hits.push({ t: wait, d, k: clamp(.1 + hard * .03, .12, 1), c: e ? e.pal : [q.c, q.d] });
-  if (e) launch(e, a, d, q, far);
-  for (let i = calm ? 1 : e ? Math.ceil(q.n / 2) : q.n; i-- && puffs.length < 110;) {
-    const w = q.wide || .7, s = q.s * rr(.75, 1.25), m = rr(.75, 1.1) * q.v;
-    puffs.push({ p: a.clone(), v: V(d.x * m + rr(-w, w), d.y * m + rr(-w, w), d.z * m + rr(-w, w) * .5), sz: s, s0: s * 1.6, rot: rr(0, 6.28),
-      seed: i % 4, age: 0, life: q.life * rr(.75, 1.1), heat: heat(e, q), h0: heat(e, q), cl: e ? e.pal[0] : q.c, cd: e ? e.pal[1] : q.d, op: .95, g: q.g || 0, free: 1 });
-  }
-  if (q.star !== 0 && !calm) {
-    star.visible = true; F.star = .05;
-    star.geometry = e ? STAR.dyed : STAR.plain; star.material.color.set(e ? pick(e.mix || e.pal) : '#ffffff');
-    star.position.copy(a); star.quaternion.copy(N.turn.quaternion); star.rotateZ(rr(0, 6));
-    star.scale.setScalar(.45 + Math.min(.6, hard * .03));
-  }
+  N.back = Math.min(.55, N.back + .03 + hard * .012); N.idle = 0;
+  if (N.mode == 'fly') N.v.addScaledVector(barrel(), -hard * .12);
 }
 // Shots at your own monke. Small ones shove him, and when it gets too much he flies off, hops back up and has another go
-const hits = [], spot = V();
+const spot = V();
 let sore = 0;
-// how far the barrel is from him, 0 when it points somewhere else
-function target(a, d) {
-  if (M.mode == 'back') return 0;
-  const l = spot.copy(M.p).sub(a).dot(d);
-  return l > .2 && spot.addScaledVector(d, -l).length() < 1.5 ? Math.max(.3, l - .8) : 0;
-}
 // the barrel follows him while Fire is held, unless you turn the gun yourself
 function track(dt) {
   if (!F.on || N.mode != 'rest' || grab?.o == N || M.mode == 'back') return;
@@ -520,31 +433,33 @@ function struck(h) {
 }
 function stepHits(dt) {
   sore = Math.max(0, sore - dt * .25);
-  for (let i = hits.length; i--;) if ((hits[i].t -= dt) <= 0) struck(hits.splice(i, 1)[0]);
   const u = M.show?.rig?.mat.userData.u;
   if (u) { M.white = Math.max(0, (M.white || 0) - dt * 7); u.uF.value = M.white * .6; }
+  M.small = Math.max(0, (M.small || 0) - dt);
+  M.show.g.scale.setScalar(M.small ? .6 : 1);
 }
 function trigger() {
   if (F.on) return;
   // nothing left yet
   if (F.k < .06) { play('empty', { own: 1, w: gunKey }); return; }
-  F.on = true; F.t = 0; F.cool = 0;
+  F.on = true; F.t = 0;
   // the very first shot goes at him too
   if (N.mode == 'rest' && grab?.o != N && M.mode != 'back') { track(1); N.turn.quaternion.setFromEuler(e0.set(N.pitch, N.yaw, 0, 'XYZ')); }
   els.fire.classList.add('on');
+  N.g.updateMatrixWorld(true);
+  fired(stage.press(N.p, barrel()));
   fireStep(0);
 }
 function release() {
   if (!F.on) return;
   F.on = false;
   els.fire.classList.remove('on');
+  // a charged one lets fly now
+  if (G.locker.active && stage.charging) fired(stage.step(.001, false, N.p, barrel()));
 }
 function fireStep(dt) {
-  if (F.star > 0 && (F.star -= dt) <= 0) star.visible = false;
   if (F.on) {
-    F.t += dt; F.cool -= dt; F.k = Math.max(0, F.k - dt / HOLD);
-    const cd = SHOT[gunKey]?.cd || MORE[gunKey]?.puff?.cd || G.weapons?.defs?.[gunKey]?.cd || .3;
-    for (let i = 0; F.cool <= 0 && i < 4; i++) { shoot(); F.cool += cd; }
+    F.t += dt; F.k = Math.max(0, F.k - dt / HOLD);
     if (F.k <= 0) {
       release();
       play('empty', { own: 1, w: gunKey });
@@ -553,6 +468,12 @@ function fireStep(dt) {
   } else if (F.k < 1) F.k = Math.min(1, F.k + dt / REFILL);
   const k = Math.round(F.k * 250) / 250;
   if (k !== F.shown) { F.shown = k; els.fire.style.setProperty('--k', k); }
+}
+// the gun on show steps aside while the hands' one is at work
+function stageStep(dt) {
+  fired(stage.step(Math.min(dt, .05), F.on, N.p, barrel()));
+  if (stage.held) N.idle = 0;
+  shownGun.g.visible = !stage.held;
 }
 function fireButton(b) {
   let pressed = -9e9;
@@ -569,7 +490,7 @@ function fireButton(b) {
   b.addEventListener('keydown', e => { if (key(e)) { e.preventDefault(); if (!e.repeat) go(); } });
   b.addEventListener('keyup', e => { if (key(e)) { e.preventDefault(); release(); } });
   // a screen reader only sends a click
-  b.addEventListener('click', () => { if (performance.now() - pressed > HOLD * 1000 + 800 && !F.on && !F.t) shoot(); F.t = 0; });
+  b.addEventListener('click', () => { if (performance.now() - pressed > HOLD * 1000 + 800 && !F.on && !F.t) { trigger(); release(); } F.t = 0; });
   for (const t of ['pointerup', 'blur', 'pagehide']) addEventListener(t, release);
   document.addEventListener('visibilitychange', release);
 }
@@ -755,6 +676,7 @@ function dom() {
   addEventListener('blur', () => { if (grab) up({ type: 'blur', pointerId: grab.id, clientX: grab.x, clientY: grab.y }); });
 }
 function openTab(k) {
+  if (k != tab) stage.clear();
   tab = k;
   const d = G.save.data;
   Object.assign(look, { char: d.char, fit: d.fit });
@@ -967,6 +889,10 @@ export function init(g) {
     // where the two things are and what the Fire button does, for the tests
     state: () => [M, N].map(o => ({ mode: o.mode, x: o.p.x, y: o.p.y, hw: view.hw, top: 1.8 + view.hh, back: o.back })),
     get fire() { return { on: F.on, k: F.k, shots: F.shots }; },
+    // for the tests: any weapon by key, the button, and what is going on on the stage
+    arm(k) { hold(k); dress('gun'); },
+    press(on) { on ? trigger() : release(); },
+    get stage() { return { held: stage.held, busy: stage.busy, flying: stage.flying, hits: stage.count.hits }; },
     open() { G.setScreen('locker'); },
     close() { G.ui?.back ? G.ui.back() : G.setScreen('home'); },
   };
@@ -992,14 +918,14 @@ function start() {
 function stop() {
   G.locker.active = false;
   release();
-  F.k = 1; F.star = 0; star.visible = false;
-  grab = null; hits.length = 0; sore = 0;
+  stage.clear(); shownGun.g.visible = true;
+  F.k = 1; M.small = 0;
+  grab = null; sore = 0;
   stageEl.classList.remove('grab', 'over');
   for (const o of [M, N]) {
     o.mode = 'rest'; o.p.copy(o.home); o.v.set(0, 0, 0); o.yawV = o.ax = o.axv = o.ay = o.ayv = o.kick = o.back = 0;
   }
-  M.actT = 0; puffs.length = 0; bits.clear();
-  for (const o of fliers) o.m.visible = false;
+  M.actT = 0; puffs.length = 0;
   for (const [k, v] of stageGuns) if (v != shownGun) stageGuns.delete(k);
   G.gl.setScissorTest(false);
   G.gl.setViewport(0, 0, G.W, G.H);
@@ -1021,7 +947,7 @@ export function update(g, raw) {
     p.sz += raw * p.s0 * .8; p.heat = p.h0 * (1 - p.age);
   }
   puffs = puffs.filter(p => p.life > 0);
-  stepAmmo(raw);
+  stageStep(raw);
   fx.write(puffs, cam);
   snapSome();
   G.gl.render(scene, cam);

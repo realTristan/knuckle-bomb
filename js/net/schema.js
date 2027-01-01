@@ -2,7 +2,7 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=12;
+export const PROTOCOL=13;
 import{MAPS}from'../maps/list.js';
 import{cleanName}from'../names.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
@@ -55,6 +55,9 @@ export const EVENTS={
  brings:shape({id,l:list(key,24)}),
  pow:shape({i:int(0,4),id:nul(id),g:nul(one(KINDS)),k:one(KINDS),p:pos,t:num(0,30)}),
  emote:shape({id,k:or(int(0,15),key)}),
+ // things on the map that react, see js/world/props.js
+ prop:shape({i:int(0,254),e:int(0,3),by:opt(nul(id)),s:opt(seed),p:opt(pos),d:opt(dir)}),
+ phit:shape({id,i:int(0,254),dmg:num(0,400)}),
  score:shape({id,n:num(-20,50),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
  rebuild:shape({b:or(int(0,65535),list(int(0,65535),400)),s:opt(seed)}),
  chaos:shape({k:key,at:opt(time),s:opt(seed),m:opt(seed)}),
@@ -88,7 +91,7 @@ export const EVENTS={
  zdie:shape({id,k:one(IDS),p:pos,by:opt(nul(id)),w:opt(nul(key))}),
  zbite:shape({id,dmg:num(0,150),d:dir,k:num(0,30)}),
  zhit:shape({id,z:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),d:opt(nul(dir)),k:num(0,45)}),
- zs:shape({t:int(0,5000),l:list(tuple(int(1,1e7),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,31),int(0,1023)),32)}),
+ zs:shape({t:int(0,5000),l:list(tuple(int(1,1e6),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,31),int(0,1023)),32)}),
  zspit:shape({id,p:pos,aim:pos,t:num(0,8),rock:bool}),
  zpop:shape({p:pos}),
  zstomp:shape({p:pos}),
@@ -97,16 +100,16 @@ export const EVENTS={
  zzap:shape({p:pos,ids:list(id,8)}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
-export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp','zbag','zpull','zzap']);
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp','zbag','zpull','zzap','prop']);
 // what only exists in one kind of room
 export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
 // Horror has its own, and a few that are good everywhere
 export const ZOMBIE_ONLY=new Set(['zbreak','zwave','zover','zdown','zup','zdie','zbite','zhit','zs','zspit','zpop','zstomp','zbag','zpull','zzap']);
 // what a match has and Zombies has not: nobody hurts anybody there, and no event comes by
 export const NOT_ZOMBIE=new Set(['hit','die','chaos','chaosgo','chaosend','nana','golden','duelround','duelend']);
-export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','slap','slam','brk','rematch']);
+export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','slap','slam','brk','rematch','prop','phit']);
 // which field names the player that the sender must own
-export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id'};
+export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id',phit:'id'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];

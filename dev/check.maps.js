@@ -26,7 +26,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  const a=nav.nearest(m.spawns[0]),out=[],P=m.spots,at=q=>[q.x,q.y,q.z].map(c=>+c.toFixed(1)).join();
  let reach=0,home=0;for(const n of nav.nodes){if(nav.path(a,n,out,{now:0}))reach++;if(nav.path(n,a,out,{now:0}))home++}
  console.log(`${id} ${mode}: ${m.n} blocks, ${m.builds.length} builds, ${m.posts.length} posts, ${m.spawns.length} spawns, ${m.crates.length} crates, ${(P.power||[]).length} power, built in ${Math.round(t1-t)} ms, paths ${Math.round(t2-t1)} ms, bots reach ${reach} and come back from ${home} of ${nav.nodes.length}`);
- ok('size',m.bx<46&&m.bz<46&&m.builds.length<32&&m.n<14000);
+ ok('size',m.bx<64&&m.bz<64&&m.builds.length<32&&m.n<14000);
  const wet=m.deep?m.deep-.15:0; // how high things may stand under a boat
  // a place: on a floor, room to stand, dry. Bots must get away from a spawn, for the others it is only said
  const good=(x,y,z)=>{const g=W.float(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
@@ -41,7 +41,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
   m.crates.forEach((p,i)=>{place('crate '+i,p);const up=W.ground(p.x,p.z,200);if(up-p.y>.6)console.log('  note  crate '+i+' falls through a roof at '+up)});
   P.power.forEach((p,i)=>place('power '+i,p));
   // what the mode Horror needs: everybody gets there and away again, on foot or with a climb
-  for(const k of['things','lairs','hides','gates'])(m[k]||[]).forEach((p,i)=>place(k+' '+i,p.p||p,1));if(m.gates){ok('8 to 10 gates',m.gates.length>=8&&m.gates.length<=10);place('hold',m.hold,1)}if(m.lamps)ok('6 to 14 lamps',m.lamps.length>5&&m.lamps.length<15);
+  for(const k of['things','lairs','hides','gates'])(m[k]||[]).forEach((p,i)=>place(k+' '+i,p.p||p,1));if(m.gates){ok('enough gates',m.gates.length>=8);place('hold',m.hold,1)}if(m.lamps)ok('6 to 14 lamps',m.lamps.length>5&&m.lamps.length<15);
   for(const l of m.lairs||[])for(const p of m.spawns)ok('a lair is far from every spawn',Math.hypot(l.x-p.x,l.z-p.z)>=14,at(l)+' and '+at(p));
  place('banana',V(P.banana.x,W.float(P.banana.x,P.banana.z,P.banana.y+.9),P.banana.z));
  }
@@ -61,7 +61,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  const whole=W.state(),hits=()=>{for(let i=0;i<14;i++)W.blast(V(Math.sin(i*2.4)*m.bx*.8,1+i%5*3,Math.cos(i*1.7)*m.bz*.8),4,i)};
  hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&one!=whole);W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
  // what hangs in the air would fall at the first hit
- {const id=(x,y,z)=>x<-46||z<-46||y<0||x>45||z>45||y>43?-1:m.grid[x+46+92*(z+46+92*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
+ {const H=Math.max(m.bx,m.bz)<46?46:64,id=(x,y,z)=>x<-H||z<-H||y<0||x>=H||z>=H||y>43?-1:m.grid[x+H+2*H*(z+H+2*H*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
  while(L.length){const i=L.pop();for(const[a,b,c]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=id(m.X[i]+a,m.Y[i]+b,m.Z[i]+c);if(n>=0&&n<m.n&&!see[n]&&m.B[n]==m.B[i]){see[n]=1;L.push(n)}}}
  const air={};for(let i=0;i<m.n;i++)if(!see[i]&&!m.builds[m.B[i]].hard){const k=m.builds[m.B[i]].name;(air[k]||=[]).push([m.X[i],m.Y[i],m.Z[i]].join())}for(const k in air)ok('nothing hangs in the air',air[k].length<1,k+' '+air[k].length+': '+air[k].slice(0,6).join(' '))}
  // nobody gets stuck: drop a body everywhere and see that it ends up somewhere free

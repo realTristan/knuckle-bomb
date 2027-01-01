@@ -78,6 +78,16 @@ function next(i, wait, id = null) {
   }
   G.send('pow', { i, id, g: id ? old.k : null, k, p: arr(best), t: +wait.toFixed(1) });
 }
+// host: a broken machine gives one out. It is one of the usual ones, moved here
+function drop(at) {
+  if (!G.isHost || !shared() || G.phase != 'play') return;
+  const k = deal();
+  if (!k) return;
+  let i = 0;
+  while (i < MOST && items.has(i)) i++;
+  if (i == MOST) i = Math.random() * MOST | 0;
+  G.send('pow', { i, id: null, g: null, k, p: arr(at), t: .6 });
+}
 const touches = (q, p) => q.alive && Math.hypot(q.p.x - p.x, q.p.z - p.z) < REACH + q.r * q.scale
   && p.y > q.p.y - 1.9 && p.y < q.p.y + q.h * q.scale + .9;
 function host() {
@@ -368,7 +378,7 @@ function drawHud() {
 
 // ---------- module ----------
 export function init() {
-  G.powers = { items, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
+  G.powers = { items, drop, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
   buildLooks(); buildHud();
   G.on('pow', onPow);
   G.on('hurt', onHurt);

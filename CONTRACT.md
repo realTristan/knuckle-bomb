@@ -73,6 +73,11 @@ Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V
 - Head under: a blue veil, short sight and bubbles for the one who dives. Splashes, rings and wakes are made on every page from what it sees of `p.p` and `p.v`, nothing is sent.
 - Inflatables: js/world/soft.js, the ready made ones in js/world/toys.js. `G.world.soft(p)` is the one under your feet, {k, most, flow}. A throw is decided by the owner of the body, squash and wobble are looks.
 
+## Props (js/world/props.js, looks props.look.js, sounds props.sound.js)
+- A map lists `m.props = [{ k, x, y, z, yaw?, c? }]`, k = pump gas barrel tire hydrant vend trash cone ball glass bell, y the floor it stands on (a bulb hangs from y to y + .5).
+- Solid ones are posts with `prop`, so bodies and shots stop there. `G.world.ray` gives `post` for them and `G.world.chip` passes the hit on, so a weapon needs nothing of its own. Blasts and shots are heard from `boom` and `shot`.
+- The host says `prop {i,e,by,s,p,d}` (0 back, 1 set off, 2 broken, 3 shaken), a client says what it hit with `phit`. Each page hurts the players it runs. `G.props` = {struck, danger, bait, snapshot, restore, list}.
+
 ## Horror (G.mode 'horror', js/horror.js and js/horror/)
 - One monster with the chainsaw, the others run and hide. Up to 8, bots fill up. 3 to 8 rounds, the monster is a random player or bot, never the same twice in a row: 5 s in which it is shown and waits, 120 s hunt, a few seconds to see who won. Two cuts catch somebody, a caught one is a ghost until the next round and can say boo.
 - horror.js has the rounds, roles and rules, look.js the night and everything drawn, hud.js the screen, fear.js what one person hears and sees, bots.js what bots want, sound.js the sounds. `G.horror` = {on, s (the whole state), role(id) monster|runner|ghost, runners(), hit, armed(id, gun), settle, control, use, tag(p), frozen(p), snapshot, restore, done}.

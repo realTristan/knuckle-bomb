@@ -60,5 +60,12 @@ export function practice() {
     rails: [{ a: V(-6.5, 0, -4), b: V(6.5, 0, -4) }, { a: V(-6.5, 0, -23), b: V(6.5, 0, -23) }],
     power: [V(-20.5, 5, -15.5), V(-13.5, 3, -11.5), V(-20, 14, -31.5), V(20.5, 2, 8), V(20.5, 3, -33.5), V(-4, 0, 30), V(12, 0, 0), V(-14, 0, 9)]
   };
+  // one of each thing that reacts, in a row to try them
+  m.props = [
+    { k: 'pump', x: 9, z: -25 }, { k: 'gas', x: 9, z: -19.9 }, { k: 'barrel', x: 9, z: -14.9 },
+    { k: 'tire', x: 9, z: -9.6 }, { k: 'hydrant', x: 9, z: -4.4 }, { k: 'vend', x: 9, z: 0.7 },
+    { k: 'trash', x: 9, z: 5.9 }, { k: 'cone', x: 9, z: 10.8 }, { k: 'ball', x: 9, z: 15.8 },
+    { k: 'glass', x: 9, z: 20.8 }, { k: 'bell', x: 9, z: 25.5 },
+  ];
   return m;
 }

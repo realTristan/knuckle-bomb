@@ -50,9 +50,10 @@ function make(n, kind, at, yaw = 0) {
     from: at.clone(), to: at.clone(), blend: 1, yawTo: yaw,
   };
   moves.born(z);
+  if (kind == 'chief') D.boss = false;
   list.push(z);
   byId.set(z.id, z);
-  next = Math.max(next, n + 1);
+  next = n > 9e5 ? 1 : Math.max(next, n + 1);
   return z;
 }
 function remove(i) {
@@ -165,6 +166,7 @@ const pay = (id, why) => G.rules.addScore(id, PAYS[why], why);
 function onDie(d, from) {
   if (!on() || !fromHost(from)) return;
   const z = byId.get(d.id);
+  if (!z && !rules()) return;
   if (z?.alive) { z.alive = false; z.hp = 0; z.act = 'dead'; z.actT = G.time; }
   moves.died(d);
   const p = d.by != null && P(d.by);
@@ -200,7 +202,8 @@ function rise(p, hp) {
 }
 function onUp(d, from) {
   const p = P(d.id);
-  if (!on() || !fromHost(from) || !p || !isDown(p)) return;
+  if (!on() || !fromHost(from) || !p || standing(p)) return;
+  // also somebody who had just bled out on this screen: what the host says counts
   rise(p, UP_HP);
   p.alive = true;
   p.safe = G.time + 1.5;
@@ -303,7 +306,7 @@ function pack(z) {
   return [z.n, IDS.indexOf(z.k), clamp(r2(z.p.x), -90, 90), clamp(r2(z.p.y), -30, 160), clamp(r2(z.p.z), -90, 90), r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))), ACTS.indexOf(z.act), Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6), bits, moves.code(z)];
 }
 const packed = () => list.filter(z => z.alive).map(pack);
-const fits = e => Array.isArray(e) && e.length == 10 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && IDS[e[1]] && ACTS[e[6]];
+const fits = e => Array.isArray(e) && e.length == 10 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && e[0] <= 1e6 && IDS[e[1]] && ACTS[e[6]];
 // what the host saw, for those who only draw
 function take(l) {
   const seen = new Set();
@@ -345,7 +348,7 @@ function glide(z, dt) {
 function snapshot() {
   if (!on()) return null;
   const { wave, phase, at, until, todo, survived = 0, boss = false } = D;
-  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, l: packed() };
+  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, goo: moves.puddles(), l: packed() };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !PHASES.includes(s.phase) || !Number.isInteger(s.wave) || s.wave < 0 || s.wave > 999) return;
@@ -360,6 +363,7 @@ function restore(s) {
   byId.clear();
   take(Array.isArray(s.l) ? s.l.slice(0, MOST * 2) : []);
   for (const z of list) { z.p.copy(z.to); z.from.copy(z.to); z.yaw = z.yawTo; }
+  moves.puddles(s.goo);
   areas.sync(D);
 }
 

@@ -1,6 +1,6 @@
 // first person view model: gun, two arms and everything they do
 import * as THREE from 'three';
-import{G,V,clamp,skinOf}from'../core.js';
+import{G,V,WEAPONS,clamp,skinOf}from'../core.js';
 import{ALL}from'../skins/index.js';
 import{on}from'./util.js';
 import{tip}from'./shots.js';
@@ -42,8 +42,8 @@ const zero={rec:0,recV:0,draw:1,idle:0,inspect:0,swayX:0,swayY:0,yaw:0,pitch:0,l
 const a={...zero};
 const grabAt=V();let grabSide='L';
 
-export function initView(){
-  rig=new THREE.Group();rig.name='viewmodel';G.cam.add(rig);
+export function initView(at=G.cam){
+  rig=new THREE.Group();rig.name='viewmodel';at.add(rig);
   hold=new THREE.Group();hold.rotation.order='YXZ';hold2=new THREE.Group();hold2.rotation.order='YXZ';rig.add(hold,hold2);
   flash=new THREE.Group();
   const c1=new THREE.MeshBasicMaterial({color:'#fff3a0'}),c2=new THREE.MeshBasicMaterial({color:'#ff9a1f'});
@@ -98,7 +98,7 @@ function stub(g){
   q.setIndex(out);q.setDrawRange(0,1e9);return stubs[g.uuid]=q;
 }
 function fistAway(out){
-  const b=gun.body;if(!!b.whole===out)return;
+  const b=gun.body;if(!!b.whole===out||!b.geometry.index)return;   // no index: the mesh is not here yet
   const m=[b,b.children[0]];
   if(out){b.whole=m.map(x=>x.geometry);for(const x of m)x.geometry=stub(x.geometry)}
   else{m.forEach((x,i)=>x.geometry=b.whole[i]);b.whole=null}
@@ -310,5 +310,32 @@ export function updateView(dt,s){
 // One object for every frame
 const hv={o,lh,rh,a,blend,act:9,k:-1,t:0,dt:0,fire:false,charge:0,zoom:0,inspect:0,first:true,size:1,bump,ease,clamp};
 kit.LOAD=LOAD;
+// ---- a second view model for the locker: the same code with its own meshes, hung from parent
+const pack=()=>({rig,hold,hold2,gun,gunKey,flash,flashT,L,R,worn,a:{...a},blend:{...blend}});
+function unpack(s){({rig,hold,hold2,gun,gunKey,flash,flashT,L,R,worn}=s);Object.assign(a,s.a);Object.assign(blend,s.blend)}
+export function spareView(parent){
+  let mine=null,seen=null;
+  // the depth trick is for walls in a match, here the gun sits among other things
+  const plain=m=>{if(m.isMesh){m.onBeforeRender=m.onAfterRender=THREE.Object3D.prototype.onBeforeRender}};
+  return{
+    looks:w=>LOOKS[w],
+    two:w=>!!WEAPONS[w].two,
+    // f runs with this view model in place of the game's. pal = colours of the skin, for the flash
+    run(f,pal){
+      const was=pack();
+      if(mine)unpack(mine);
+      else{gun=L=R=null;gunKey=worn='';flashT=0;Object.assign(a,zero);for(const k in blend)blend[k]=0;initView(parent)}
+      try{return f()}finally{
+        flash.children.forEach((c,i)=>c.material.color.set(pal?pal[i<5&&i%2?1:0]:i<5&&i%2?'#ff9a1f':'#fff3a0'));
+        mine=pack();unpack(was);
+      }
+    },
+    // after an update, inside run: no arms, and new meshes lose the depth trick
+    place(){
+      if(L)L.visible=R.visible=false;
+      if(seen!==gun){seen=gun;rig.traverse(plain)}
+    },
+  };
+}
 // shell cases leave the gun here
 export const ejectAt=out=>out.set(.3,.2,.3).applyMatrix4(hold.matrixWorld);

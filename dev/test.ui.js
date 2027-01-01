@@ -17,8 +17,8 @@ const SIZES = [[1920, 1080], [1708, 960], [1366, 768], [1024, 600], [844, 390], 
 function check() {
   const W = innerWidth, H = innerHeight, out = [];
   const seen = e => e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true });
-  const roots = [...document.querySelectorAll('#menu>:not([hidden])'), ...document.querySelectorAll('#hud:not([hidden]),#overlay:not([hidden]),#touch:not([hidden])')];
-  const open = document.querySelectorAll('#menu>:not([hidden])').length;
+  const sheet = document.querySelector('#maps:not([hidden])'), roots = sheet ? [sheet] : [...document.querySelectorAll('#menu>:not([hidden])'), ...document.querySelectorAll('#hud:not([hidden]),#overlay:not([hidden]),#touch:not([hidden])')];
+  const open = sheet ? 1 : document.querySelectorAll('#menu>:not([hidden])').length;
   if (open > 1) out.push('screens open ' + open);
   const name = e => (e.id ? '#' + e.id : e.className?.baseVal ?? '.' + [...e.classList].join('.')) + ':' + (e.textContent || '').trim().slice(0, 18);
   const items = [];
@@ -88,13 +88,13 @@ function uneven() {
     if (a.matches('button,input') && Math.min(r.width, r.height) < 39.5) out.add(`small ${name(a)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     if (!a.matches('.holdfill') && a.scrollWidth > a.clientWidth + 1) out.add('cut ' + name(a));
     // pictures with a name under them may take two lines and stand in a grid of their own
-    if (a.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard') || a.closest('#touch')) continue;
+    if (a.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode') || a.closest('#touch')) continue;
     const g = document.createRange(); g.selectNodeContents(a);
     const mid = [...g.getClientRects()].filter(q => q.width > 1).map(q => (q.top + q.bottom) / 2);
     if (Math.max(...mid) - Math.min(...mid) > 8) out.add('two lines ' + name(a));
     if (a.matches('.btn.yel.big') && !a.closest('.home') && r.bottom > innerHeight + 1) out.add('main button off the screen ' + name(a));
     for (const [b, q] of l) {
-      if (b === a || b.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard') || q.left < r.right - 1 || q.left - r.right > 60) continue;
+      if (b === a || b.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode') || a.closest('.rcode') || q.left < r.right - 1 || q.left - r.right > 60) continue;
       if (Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) / 2) continue;
       if (Math.abs(r.height - q.height) > 2 || Math.abs(r.top - q.top) > 2) out.add(`${name(a)} ${Math.round(r.height)} next to ${name(b)} ${Math.round(q.height)}`);
     }
@@ -328,7 +328,7 @@ async function flow() {
     await click(p, act('pause', 'locker')); await is('locker in the middle of a match', 'locker');
     await click(p, '[data-tab=char]'); await click(p, '.card:nth-child(3)');
     ok('new look is worn at once', await p.evaluate(() => G.self().look.char == 2 && G.save.data.char == 2));
-    await click(p, '[data-s=locker] .top [data-act=back]'); await is('back to pause', 'pause');
+    await click(p, '.lkhead [data-act=back]'); await is('back to pause', 'pause');
     ok('and the match is still there', await p.evaluate(() => G.mode == 'match' && G.players.size > 3));
     await p.evaluate(() => { window.seen = 0; const e = document.querySelector('#maps'), f = () => { if (!e.hidden) seen++; if (window.seen >= 0) requestAnimationFrame(f); }; f(); });
     await wait(420); await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc resumes', null);
@@ -457,7 +457,7 @@ async function block() {
     await p.evaluate(() => G.net.leave()); await q.evaluate(() => { G.net.leave(); if (G.mode != 'menu') G.leave(); });
     await meet('duel'); await q.evaluate(() => { G.setScreen('pause'); }); await q.waitForFunction(() => document.querySelector('[data-s=pause] .ban')); await q.bringToFront(); await wait(450);
     await click(q, '[data-s=pause] .ban'); await wait(450); await click(q, question('pause') + ' .pink'); await wait(200);
-    ok('blocking the owner leads to the menu and says so', await q.evaluate(() => G.mode == 'menu' && G.screen == 'duel' && /^Blocked /.test(document.querySelector('#netmsg').textContent)), await q.evaluate(() => [G.mode, G.screen, document.querySelector('#netmsg').textContent]));
+    ok('blocking the owner leads to the menu and says so', await q.evaluate(() => G.mode == 'menu' && G.screen == 'home' && /^Blocked /.test(document.querySelector('#netmsg').textContent)), await q.evaluate(() => [G.mode, G.screen, document.querySelector('#netmsg').textContent]));
     if (shots) await q.screenshot({ path: shots + '/blocked-owner.png' });
     ok('no errors between two tabs', !er.length, er);
   });
@@ -513,7 +513,7 @@ async function secret() {
 async function practice() {
   await run({ w: 1100, h: 640 }, async (p, er) => {
     await noDraw(p);
-    await click(p, act('home', 'practice')); await click(p, act('pad', 'mouse')); await tick(p, 4); ok('practice starts', await screen(p) === null);
+    await p.evaluate(() => document.querySelector('.tiles [data-mode=practice]').click()); await click(p, act('home', 'go')); await click(p, act('pad', 'mouse')); await tick(p, 4); ok('practice starts', await screen(p) === null);
     await p.keyboard.press('KeyP'); await tick(p, 3);
     await wait(600); await click(p, '.gun[data-k=sniper]'); ok('pick a weapon', await p.evaluate(() => G.self().load.includes('sniper') && document.querySelector('[data-k=sniper]').getAttribute('aria-pressed') == 'true'));
     const fighters = () => p.evaluate(() => [...G.players.values()].filter(q => q.bot && !q.dummy).length), show = s => p.evaluate(s => document.querySelector(s).scrollIntoView(), s);
@@ -642,7 +642,7 @@ async function road() {
     await have(0); await p.evaluate(() => { G.setScreen('locker'); document.querySelector('[data-tab=gun]').click(); }); await look('locker with locks');
     const load = await p.evaluate(() => G.save.data.load.join()); await p.evaluate(() => document.querySelector('.card.locked').click()); await is('a locked gun opens the road', 'road');
     ok('and was not taken', await p.evaluate(() => G.save.data.load.join()) == load); ok('at the right place', /^gun:/.test(await chosen()));
-    await p.keyboard.press('Escape'); await is('back in the locker', 'locker'); await wait(420); await p.keyboard.press('Escape'); await is('and home', 'home');
+    await p.keyboard.press('Escape'); await is('Esc on the road goes home', 'home');
     ok('a loadout you do not own falls back', await p.evaluate(() => { Object.assign(G.save.data, { load: ['rpg', 'bees', 'nuke'], skin: 3, fit: 2 }); G.ui.cleanSave(); const q = G.save.data; return q.load.join() == 'minigun,shotgun,boomerang' && !q.skin && !q.fit; }));
 
     // a whole match, a few bananas before the first unlock
@@ -868,7 +868,7 @@ async function crew() {
     for (const duel of [false, true, false, true]) for (const n of [1, 2]) {
       await p.evaluate(([duel, n]) => { window.fakeRoom = { random: false, duel, host: true, bots: false, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: !i, name: 'Waffle', look: { char: i, fit: i } })) }; G.setScreen('home'); G.setScreen(duel ? 'duel' : 'join'); }, [duel, n]);
       await p.waitForTimeout(700);
-      const ink = await p.evaluate(() => [...document.querySelectorAll('.crew canvas')].filter(c => c.offsetWidth).map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) k += d[i] > 20; return k; }));
+      const ink = await p.evaluate(() => [...document.querySelectorAll('.dancers canvas')].filter(c => c.offsetWidth).map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 16) k += d[i] > 20; return k; }));
       ok(`${n} to be seen in a ${duel ? '1v1' : 'friends'} lobby`, ink.length == n && ink.every(k => k > 1200), ink);
     }
     ok('no errors in the lobbies', !er.length, er);

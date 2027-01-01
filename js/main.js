@@ -184,13 +184,22 @@ async function warm() {
 }
 // online rooms also wait for the files, and for every map, because the host may pick any of them
 function patient(net) {
+  let turn = 0;
   for (const k of ['quick', 'host', 'join']) {
     const f = net[k];
-    net[k] = (...a) => G.ready && G.maps.here() ? f(...a) : new Promise(r => {
-      const go = () => G.maps.all().then(() => r(f(...a)));
-      if (G.ready) go(); else whenReady(go);
-    });
+    net[k] = (...a) => {
+      const n = ++turn;
+      if (G.ready && G.maps.here()) return f(...a);
+      // say so at once. Leaving, or asking for another room, calls this one off
+      if (k != 'join' || /^[a-z]{5}$/i.test(a[0])) G.local('net', { status: { quick: 'finding', host: 'making', join: 'joining' }[k], why: '' });
+      return new Promise(r => {
+        const go = () => G.maps.all().then(() => r(n == turn ? f(...a) : false));
+        if (G.ready) go(); else whenReady(go);
+      });
+    };
   }
+  const leave = net.leave;
+  net.leave = (...a) => { turn++; return leave.apply(net, a); };
 }
 async function start() {
   try { await G.assets.first(k => show(.05 + .85 * k)); } catch (e) { console.warn(e.message); return sorry(() => { uncover(); boot.hidden = false; start(); }); }

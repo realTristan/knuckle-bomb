@@ -19,10 +19,11 @@ const cut = (s, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 
 
 // the creek, from north to south. You wade through it
 const creek = z => -14 + Math.sin(z * .09 + 1) * 3, WET = 2.7;
-// trodden paths, all from the fire. No tree stands on them
+// trodden paths, 5 m wide and more: spokes from the fire and a long way round. No tree stands on them
 const PATHS = [
   [[0, 0], [-6, -8], [-13, -13], [-22, -18], [-33, -18], [-38, -8], [-38, 8], [-35, 20]], [[0, 0], [2, -11], [1, -24], [3, -28]], [[2, -11], [15, -19], [23, -22], [34, -22], [36, -10]],
-  [[0, 0], [12, 1], [23, -2], [31, 1], [41, 3]], [[0, 0], [6, 7], [14, 21], [20, 29], [30, 31]], [[0, 0], [-6, 10], [-10, 26], [-25, 32], [-34, 33]], [[20, 29], [9, 38], [-10, 40], [-25, 32]], [[31, 1], [33, 12], [30, 21]],
+  [[0, 0], [12, 1], [23, -2], [31, 1], [41, 3]], [[0, 0], [6, 7], [14, 21], [20, 29], [30, 31]], [[0, 0], [-6, 10], [-10, 26], [-25, 32], [-34, 33]], [[20, 29], [9, 38], [-10, 40], [-25, 32]], [[31, 1], [33, 12], [30, 21], [30, 31]],
+  [[-34, 33], [-35, 20], [-31, 12]], [[-31, 12], [-38, 8]], [[3, -28], [12, -21.5], [15, -19]], [[-13, -13], [-6, -22], [1, -24]], [[36, -10], [41, -3], [41, 3]],
 ];
 
 // ---------- a round limb that tapers along its points. Smooth, so a tree is one grown thing
@@ -112,46 +113,35 @@ function veil(m) {
   return o;
 }
 
-// ---------- a giant tree of blocks: hollow, two ways in, a ring of boughs to run on and windows that lead out to it
-function giant(P, m, name, x, z, h, side, skip = []) {
+// ---------- a giant tree of blocks: it stands on four roots you walk between, with a ring of boughs to run on above
+function giant(P, m, name, x, z, h) {
   const s = new Plan(name);
-  for (let y = 0; y <= h; y++) for (let i = -2; i < 3; i++) for (let k = -2; k < 3; k++) {
-    const e = Math.max(Math.abs(i), Math.abs(k)), corner = Math.abs(i) == 2 && Math.abs(k) == 2;
-    if (e == 2 && (!corner || y < 3 - (i + k > 0 ? 1 : 0))) if (y < h - 1 || hash(x, i * 7 + k * 3 + y) < .6) s.set(x + i, y, z + k, bark(x + i, y, z + k));
+  for (let y = 0; y < 5; y++) for (const i of [-3, 2]) for (const k of [-3, 2]) s.set(x + i, y, z + k, bark(x + i, y, z + k));
+  for (let i = -4; i < 4; i++) for (let k = -4; k < 4; k++) {
+    const e = Math.max(Math.abs(i + .5), Math.abs(k + .5)), n = Math.min(Math.abs(i + .5), Math.abs(k + .5));
+    if (e > 3 && n > 2 || e < 1) continue;
+    s.set(x + i, 5, z + k, e > 3 ? MOSS[(i + k) & 1] : plank(i + 9, 0, k + 9));
   }
-  const door = (d, y, j) => { for (let u = 0; u < 2; u++) for (let v = 0; v < j; v++) for (const t of [2, 3]) s.del(...(d == 'x' ? [x + t, y + v, z - 1 + u] : d == '-x' ? [x - t, y + v, z - 1 + u] : d == 'z' ? [x - 1 + u, y + v, z + t] : [x - 1 + u, y + v, z - t])); };
-  const [a, b] = side ? [['x', '-x'], ['z', '-z']] : [['z', '-z'], ['x', '-x']];
-  for (const d of a) door(d, 0, 4);
-  for (const d of b) door(d, 6, 4);
-  // roots outside, one step high
-  for (const [i, k] of [[3, 2], [-3, 2], [3, -2], [-3, -2], [2, 3], [-2, 3], [2, -3], [-2, -3]]) if (hash(x + 5, i * 9 + k) < .7) s.set(x + i, 0, z + k, bark(x + i, 0, z + k), { a: .7 });
-  for (let i = -4; i < 5; i++) for (let k = -4; k < 5; k++) {
-    const e = Math.max(Math.abs(i), Math.abs(k)), n = Math.min(Math.abs(i), Math.abs(k));
-    if (e < 3 || e == 4 && (n > 2 || hash(x + 9, i * 13 + k) < .2 && n > 1)) continue;
-    s.set(x + i, 5, z + k, e == 4 ? MOSS[(i + k) & 1] : plank(i + 9, 0, k + 9));
-  }
-  for (const [i, k] of skip) for (let y = 0; y < 9; y++) s.del(x + i, y, z + k);
+  for (let y = 6; y <= h; y++) for (let i = -2; i < 2; i++) for (let k = -2; k < 2; k++) if (i == -2 || i == 1 || k == -2 || k == 1) if (y < h - 1 || hash(x, i * 7 + k * 3 + y) < .6) s.set(x + i, y, z + k, bark(x + i, y, z + k));
   tidy(s); P.push(s);
-  (m.crowns ||= []).push({ x: x + .5, y: h - 1, z: z + .5, r: 2.1, hold: [[x + 2, h - 2, z], [x - 2, h - 2, z], [x, h - 2, z + 2]] });
+  (m.crowns ||= []).push({ x, y: h - 1, z, r: 1.6, hold: [[x + 1, h - 2, z], [x - 2, h - 2, z], [x, h - 2, z + 1]] });
 }
 function crown(b, c) {
   for (let i = 0; i < 6; i++) { const a = i * 1.047 + c.x, l = 5 + i % 3 * 1.1, o = [Math.cos(a) * c.r, Math.sin(a) * c.r]; limb(b, BARK[i % 3], [[c.x + o[0], c.y - 1.5, c.z + o[1]], [c.x + o[0] * 1.15, c.y + 1, c.z + o[1] * 1.15]], .75, .6, 6, .08); bough(b, BARK[(i + 1) % 3], c.x + o[0] * 1.1, c.y + .7, c.z + o[1] * 1.1, a, l, .5, .6, .08); }
 }
-// a fallen trunk you walk through
+// a fallen trunk, low enough to jump over
 function fallen(s, x, z, len) {
-  for (let u = 0; u < len; u++) for (let j = 0; j < 5; j++) for (let k = 0; k < 5; k++) {
-    const e = (k == 0 || k == 4) + (j == 0 || j == 4);
-    if (!e || j == 0 || hash(x, u * 31 + j * 7 + k) < .1 && u % 3 && j < 4) continue;
-    s.set(x + u, j - 1, z + k, j == 4 && hash(3, u * 3 + k) < .45 ? MOSS[k & 1] : u == 0 || u == len - 1 ? '#c79a72' : bark(x + u, 9, z + k));
-  }
+  for (let u = 0; u < len; u++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++)
+    s.set(x + u, j, z + k, j == 1 && hash(3, u * 3 + k) < .45 ? MOSS[k & 1] : u == 0 || u == len - 1 ? '#c79a72' : bark(x + u, 9, z + k));
 }
 
 // ---------- the places
 function camp(P) {
   const s = new Plan('camp');
-  for (const [x, z, w, d] of [[-5, -2, 1, 4], [-2, 4, 4, 1], [-2, -6, 4, 1]]) box(s, x, 0, z, w, 1, d, (i, j, k) => WOOD[(i + k + 90) % 3]);
-  // a tent, open at both ends
-  [[0, 0], [0, 1], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4], [3, 4], [3, 3], [4, 3], [4, 2], [5, 2], [5, 1], [5, 0]].forEach(([i, j]) => box(s, 6 + i, j, -3, 1, 1, 6, (x, y, z) => z == -3 || z == 2 ? '#ffe1a0' : j > 3 ? '#ffe1a0' : (z & 1) ? '#e0664f' : '#cf5646'));
+  for (const [x, z, w, d] of [[-6, -2, 1, 4], [-2, 5, 4, 1], [-2, -7, 4, 1]]) box(s, x, 0, z, w, 1, d, (i, j, k) => WOOD[(i + k + 90) % 3]);
+  // a high tent, open at both ends
+  const skin = (x, y, z) => z == -3 || z == 2 ? '#ffe1a0' : (z & 1) ? '#e0664f' : '#cf5646';
+  box(s, 6, 0, -3, 1, 5, 6, skin); box(s, 11, 0, -3, 1, 5, 6, skin); box(s, 6, 5, -3, 6, 1, 6, skin); box(s, 8, 6, -3, 2, 1, 6, '#ffe1a0');
   P.push(s);
 }
 function camper(P) {
@@ -163,11 +153,7 @@ function camper(P) {
   });
   for (const k of [Z, Z + 4]) for (const i of [2, 3, 8, 9]) if (k == Z || i > 4) box(s, X + i, 3, k, 1, 1, 1, '#8ff0ff', { glass: 1 });
   box(s, X, 3, Z + 1, 1, 1, 3, '#8ff0ff', { glass: 1 });
-  // side door, back door, both with a step
-  cut(s, X + 4, 1, Z + 4, 3, 4, 1); cut(s, X + 11, 1, Z + 1, 1, 4, 3);
-  box(s, X + 4, 0, Z + 5, 3, 1, 1, '#7d7396', { a: .5 }); box(s, X + 12, 0, Z + 1, 1, 1, 3, '#7d7396', { a: .5 });
-  // table with two benches, and the nose
-  box(s, X + 2, 1, Z + 1, 2, 1, 1, '#e0664f'); box(s, X + 9, 1, Z + 1, 1, 2, 1, '#b57d52');
+  // shut for good, and the nose
   box(s, X - 2, 0, Z, 2, 2, 5, (x, y, z) => y == 1 && x == X - 2 && (z == Z || z == Z + 4) ? null : y ? '#46b3a2' : '#4a4264');
   P.push(s);
 }
@@ -183,82 +169,76 @@ function cabin(P) {
   for (const [x, z, w, d] of [[2, D - 1, 2, 1], [10, D - 1, 2, 1], [3, 0, 2, 1], [W - 1, 7, 1, 2], [0, 8, 1, 2]]) box(s, X + x, 6, Z + z, w, 2, d, '#ffd98a', { glass: 1 });
   // the roof, with a hole the storm made
   for (let k = -1; k <= D; k++) for (let x = -1; x <= W; x++) { const q = Math.min(k + 1, D - k), y = 9 + q; if (q < 7 && !(x > 8 && x < 12 && k > 1 && k < 5)) { s.set(X + x, y, Z + k, q == 6 ? '#8c7bb0' : (x + k) % 4 == 0 ? '#5a4a80' : '#6b5a94'); if (x == 0 || x == W - 1) for (let j = 10; j < y; j++) if (k >= 0 && k < D) s.set(X + x, j, Z + k, log(x, j, k)); } }
-  box(s, X + 2, 5, Z + 1, 2, 12, 2, stone); cut(s, X + 2, 5, Z + 2, 2, 2, 1); cut(s, X + 2, 16, Z + 1, 2, 1, 1);
-  // from the cellar up to the room
-  for (let i = 0; i < 5; i++) for (const k of [1, 2]) { for (let j = Math.max(0, i - 1); j < i; j++) s.set(X + 7 + i, j, Z + k, '#7a4c3a'); s.del(X + 7 + i, 4, Z + k); s.set(X + 7 + i, i, Z + k, WOOD[i & 1], { a: .5, bx: 1 }); }
-  // doors: front and west upstairs, south and west in the cellar
-  cut(s, X + 6, 5, Z + D - 1, 2, 4, 1); cut(s, X, 5, Z + 2, 1, 4, 3); cut(s, X + 3, 0, Z + D - 1, 3, 4, 1); cut(s, X, 0, Z + 7, 1, 4, 3);
-  // two lockers to stand in, a bed, a table
-  for (const x of [1, 9]) { if (x > 1) box(s, X + x - 1, 5, Z + 9, 1, 4, 2, '#5b8fa8'); box(s, X + x + 2, 5, Z + 9, 1, 4, 2, '#5b8fa8'); box(s, X + x, 8, Z + 9, 2, 1, 2, '#6fa6bd'); }
-  box(s, X + 11, 5, Z + 4, 2, 1, 3, (x, y, z) => z == Z + 4 ? '#efe6d2' : '#c65a6a'); box(s, X + 4, 5, Z + 6, 2, 1, 2, '#b57d52');
-  // shelves and barrels in the cellar
-  box(s, X + 1, 0, Z + 1, 4, 3, 1, (x, y) => y == 1 ? '#7a4c3a' : (x & 1) ? '#9ad06a' : '#e0864f'); box(s, X + 11, 0, Z + 8, 2, 2, 2, (x, y) => y ? '#b57d52' : '#96603f');
-  // the porch and its stairs
-  for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) s.set(X + x, 4, Z + D + k, plank(x, 1, k)); for (const x of [0, 7, 13]) { box(s, X + x, 0, Z + D + 2, 1, 4, 1, '#7a4c3a'); box(s, X + x, 5, Z + D + 2, 1, 4, 1, '#7a4c3a'); }
-  for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) if (hash(12, x * 5 + k) < .9) s.set(X + x, 9, Z + D + k, (x & 1) ? '#5a4a80' : '#6b5a94'); for (const x of [2, 3, 4, 9, 10, 11]) s.set(X + x, 5, Z + D + 2, '#96603f', { a: .9 });
-  rise(s, X + W, 0, Z + D, 5, 2, 'w', 1, i => WOOD[i & 1]);
+  box(s, X + 1, 5, Z + 9, 2, 12, 2, stone); cut(s, X + 1, 5, Z + 9, 2, 2, 1);
+  // doors upstairs: the front one and the side one
+  cut(s, X + 5, 5, Z + D - 1, 4, 5, 1); cut(s, X, 5, Z + 2, 1, 5, 4);
+  box(s, X + 11, 5, Z + 4, 2, 1, 3, (x, y, z) => z == Z + 4 ? '#efe6d2' : '#c65a6a'); box(s, X + 9, 5, Z + 1, 2, 1, 2, '#b57d52');
+  // the porch, shut underneath, with wide stairs at both ends
+  for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) s.set(X + x, 4, Z + D + k, plank(x, 1, k));
+  box(s, X, 0, Z + D + 3, W, 4, 1, stone); for (const x of [0, W - 1]) box(s, X + x, 0, Z + D, 1, 4, 3, stone);
+  for (const x of [0, 13]) box(s, X + x, 5, Z + D + 3, 1, 5, 1, '#7a4c3a');
+  for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) if (hash(12, x * 5 + k) < .9) s.set(X + x, 10, Z + D + k, (x & 1) ? '#5a4a80' : '#6b5a94'); for (const x of [2, 3, 10, 11]) s.set(X + x, 5, Z + D + 3, '#96603f', { a: .9 });
+  rise(s, X + W, 0, Z + D, 5, 4, 'w', 1, i => WOOD[i & 1], 9);
+  rise(s, X - 5, 0, Z + D, 5, 4, 'e', 1, i => WOOD[i & 1], 9);
+  // and up to the side door
+  rise(s, X - 5, 0, Z + 2, 5, 4, 'e', 1, i => WOOD[i & 1], 9);
   tidy(s); P.push(s);
 }
 // the hill with the well in it, and the tunnel under it
 function hill(P) {
   const s = new Plan('hill'), grass = ['#4c7565', '#44695e', '#558070'];
-  for (let x = -7; x < 14; x++) for (let z = -43; z < -28; z++) {
-    const h = clamp(Math.floor(Math.min(x + 8, 14 - x, -28 - z) + (Math.min(x + 8, 14 - x) < 4 && -28 - z < 4 ? -1 : 0)), 0, 5);
+  for (let x = -7; x < 11; x++) for (let z = -44; z < -28; z++) {
+    const h = clamp(Math.floor(Math.min(x + 8, 14 - x, -28 - z) + (Math.min(x + 8, 14 - x) < 4 && -28 - z < 4 ? -1 : 0)), 0, 6);
     for (let y = 0; y < h; y++) s.set(x, y, z, y == h - 1 ? grass[(x * 5 + z * 3 + 300) % 3] : y == h - 2 ? '#6b5470' : stone(x, y, z));
   }
-  box(s, 1, 5, -40, 5, 1, 5, (x, y, z) => (x == 1 || x == 5) && (z == -40 || z == -36) ? null : stone(x, y, z));
-  cut(s, 2, 0, -39, 3, 6, 3); cut(s, -7, 0, -39, 10, 4, 3); cut(s, 2, 0, -37, 3, 4, 9);
+  box(s, 1, 6, -40, 6, 1, 6, (x, y, z) => (x == 1 || x == 6) && (z == -40 || z == -35) ? null : stone(x, y, z));
+  cut(s, 2, 0, -39, 4, 7, 4); cut(s, -7, 0, -39, 10, 5, 4); cut(s, 2, 0, -36, 4, 5, 8);
   tidy(s); P.push(s);
 }
 function crypt(P) {
   const s = new Plan('crypt'), X = 33, Z = -7;
   box(s, X, 0, Z, 7, 7, 7, (x, y, z) => { const i = x - X, k = z - Z, e = i == 0 || i == 6 || k == 0 || k == 6; return y < 5 ? e ? (y == 4 ? '#b3b8cc' : stone(x, y, z)) : null : y == 5 ? (i > 3 && i < 6 && k > 0 && k < 3 ? null : stone(x, y, z)) : i > 0 && i < 6 && k == 3 ? '#b3b8cc' : null; });
-  cut(s, X, 0, Z + 2, 1, 4, 3); cut(s, X + 2, 0, Z + 6, 3, 4, 1);
-  box(s, X + 3, 0, Z + 1, 3, 1, 2, '#b3b8cc'); box(s, X + 1, 0, Z + 7, 1, 5, 1, '#b3b8cc'); box(s, X + 5, 0, Z + 7, 1, 5, 1, '#b3b8cc'); box(s, X + 1, 5, Z + 7, 5, 1, 1, stone);
+  cut(s, X, 0, Z + 1, 1, 5, 4); cut(s, X + 1, 0, Z + 6, 4, 5, 1);
+  box(s, X + 3, 0, Z + 1, 3, 1, 2, '#b3b8cc'); box(s, X, 0, Z + 7, 1, 5, 1, '#b3b8cc'); box(s, X + 5, 0, Z + 7, 1, 5, 1, '#b3b8cc'); box(s, X, 5, Z + 7, 6, 1, 1, stone);
   P.push(s);
 }
 function playground(P) {
   const s = new Plan('playground'), X = 23, Z = 23;
-  for (const [i, k] of [[0, 0], [3, 0], [0, 3], [3, 3]]) { box(s, X + i, 0, Z + k, 1, 4, 1, '#e0664f'); box(s, X + i, 5, Z + k, 1, 4, 1, '#e0664f'); }
-  box(s, X, 4, Z, 4, 1, 4, (x, y, z) => (x + z) & 1 ? '#e8b64a' : '#d9a23c');
-  for (let j = 0; j < 3; j++) box(s, X + (j > 1 ? 1 : 0), 9 + j, Z + (j > 1 ? 1 : 0), j > 1 ? 2 : 4, 1, j > 1 ? 2 : 4, (x, y, z) => j < 2 && (x == X + 1 || x == X + 2) && (z == Z + 1 || z == Z + 2) ? null : j == 1 && ((x == X || x == X + 3) && (z == Z || z == Z + 3)) ? null : (x + z) & 1 ? '#4a9fb5' : '#efe6d2');
-  rise(s, X + 4, 0, Z, 5, 2, 'w', 1, i => i & 1 ? '#4a9fb5' : '#3d8ba3');
-  rise(s, X + 1, 0, Z + 4, 10, 2, 'n', 2, i => '#e8b64a');
-  // the edge of the sand, and two giant toy blocks
-  for (const [x, z, w, d] of [[31, 31, 8, 1], [31, 38, 8, 1], [31, 32, 1, 2], [38, 36, 1, 2]]) box(s, x, 0, z, w, 1, d, (i, j, k) => (i + k) & 1 ? '#e0664f' : '#efe6d2', { a: .5 });
-  box(s, 36, 0, 23, 2, 2, 2, '#9b6fd0'); box(s, 38, 0, 24, 2, 2, 2, '#4a9fb5'); box(s, 37, 2, 24, 2, 2, 2, '#e8b64a');
+  for (const [i, k] of [[0, 0], [5, 0], [0, 5], [5, 5]]) { box(s, X + i, 0, Z + k, 1, 5, 1, '#e0664f'); box(s, X + i, 6, Z + k, 1, 5, 1, '#e0664f'); }
+  box(s, X, 5, Z, 6, 1, 6, (x, y, z) => (x + z) & 1 ? '#e8b64a' : '#d9a23c');
+  for (let j = 0; j < 2; j++) box(s, X + j, 11 + j, Z + j, 6 - j * 2, 1, 6 - j * 2, (x, y, z) => (x + z) & 1 ? '#4a9fb5' : '#efe6d2');
+  rise(s, X + 6, 0, Z, 6, 4, 'w', 1, i => i & 1 ? '#4a9fb5' : '#3d8ba3', 9);
+  // two giant toy blocks by the edge
+  box(s, 42, 0, 22, 2, 2, 2, '#9b6fd0'); box(s, 42, 0, 24, 2, 2, 2, '#4a9fb5'); box(s, 42, 2, 23, 2, 2, 2, '#e8b64a');
   tidy(s); P.push(s);
 }
 function tower(P) {
-  const s = new Plan('tower'), X = -39, Z = 22, TOP = 14;
-  for (const i of [0, 8]) for (const k of [0, 8]) box(s, X + i, 0, Z + k, 1, TOP + 5, 1, (x, y) => y % 5 == 4 ? '#7a4c3a' : WOOD[y & 1]);
-  for (const y of [4, 9, TOP]) for (let i = 0; i < 9; i++) for (let k = 0; k < 9; k++) if (y == TOP || i < 2 || i > 6 || k < 4 || k > 6 || hash(y, i * 9 + k) < .35) s.set(X + i, y, Z + k, plank(i, y, k));
-  for (let f = 0; f < 3; f++) for (let i = 0; i < 5; i++) for (const r of f == 1 ? [6, 7] : [1, 2]) {
-    const e = f == 1, x = X + (e ? 6 - i : 2 + i), y = f * 5;
-    for (let j = Math.max(0, i - 1); j < i; j++) s.set(x, y + j, Z + r, '#7a4c3a');
-    s.del(x, y + 4, Z + r); s.set(x, y + i, Z + r, WOOD[i & 1], { a: .5, bx: e ? -1 : 1 });
-  }
-  // landings where the stairs turn, the rail and the roof
-  box(s, X + 7, 4, Z + 1, 1, 1, 7, '#b57d52'); box(s, X + 1, 9, Z + 1, 1, 1, 7, '#b57d52'); box(s, X + 7, 14, Z + 1, 1, 1, 7, '#b57d52');
-  for (let i = 1; i < 8; i++) for (const [a, b] of [[i, 0], [i, 8], [0, i], [8, i]]) if (i < 3 || i > 5) s.set(X + a, TOP + 1, Z + b, '#96603f');
-  for (let q = 0; q < 4; q++) for (let i = q - 1; i < 10 - q; i++) for (let k = q - 1; k < 10 - q; k++) if (Math.min(i - q + 1, 9 - q - i, k - q + 1, 9 - q - k) < 1 + (q > 2 ? 9 : 0)) s.set(X + i, TOP + 5 + q, Z + k, (i + k) & 1 ? '#6b5a94' : '#5a4a80');
+  const s = new Plan('tower'), X = -39, Z = 22, TOP = 11;
+  for (const i of [0, 8]) for (const k of [0, 8]) box(s, X + i, 0, Z + k, 1, TOP + 6, 1, (x, y) => y % 5 == 4 ? '#7a4c3a' : WOOD[y & 1]);
+  for (const y of [5, TOP]) box(s, X, y, Z, 9, 1, 9, (x, y, z) => plank(x, y, z));
+  // a wide ramp from the ground, another from floor to floor
+  rise(s, X, 0, Z + 9, 6, 4, 'e', 1, i => WOOD[i & 1], 9);
+  cut(s, X + 1, TOP, Z + 1, 6, 1, 4);
+  rise(s, X + 1, 6, Z + 1, 6, 4, 'w', 1, i => WOOD[i & 1], 0);
+  // the rail and the roof
+  for (let i = 1; i < 8; i++) for (const [a, b] of [[i, 0], [i, 8], [0, i], [8, i]]) if (i < 2 || i > 6) s.set(X + a, TOP + 1, Z + b, '#96603f');
+  for (let q = 0; q < 4; q++) for (let i = q - 1; i < 10 - q; i++) for (let k = q - 1; k < 10 - q; k++) if (Math.min(i - q + 1, 9 - q - i, k - q + 1, 9 - q - k) < 1 + (q > 2 ? 9 : 0)) s.set(X + i, TOP + 6 + q, Z + k, (i + k) & 1 ? '#6b5a94' : '#5a4a80');
   tidy(s); P.push(s);
 }
 function bridges(P, b) {
   const s = new Plan('bridges');
   // dips: how far it hangs through
   const deck = (x0, x1, z, y, wide, dips, c) => { let was = y; for (let x = x0; x <= x1; x++) { const t = (x - x0 + 1) / (x1 - x0 + 2), h = Math.round(y - Math.sin(t * Math.PI) * dips); for (let k = 0; k < wide; k++) { s.set(x, h, z + k, c(x, h, z + k)); if (h != was) s.set(h > was ? x : x - 1, Math.min(h, was), z + k, '#7a4c3a'); } was = h; } };
-  deck(-15, -9, 19, 5, 3, 1.3, (x, y, z) => x % 3 == 0 && z == 19 ? null : plank(x, 0, z));                   // over the creek
-  for (const z of [19.1, 21.9]) { b.rope('#cdb48a', .07, [-16, 7.4, z], [-8, 7.4, z], 1.2, 8); for (let x = -15; x < -8; x += 2) { const t = (x + 16) / 8; b.beam('#cdb48a', .04, [x, 7.4 - Math.sin(t * Math.PI) * 1.2, z], [x, 5.4 - Math.sin(t * Math.PI) * 1.3, z], 0, 4); } for (const x of [-16, -8]) b.cyl('#7a4c3a', .16, .2, 2, x, 7, z, .05, 7); }
-  deck(-20, -3, -40, 5, 2, 0, (x, y, z) => hash(2, x * 3 + z) < .25 ? MOSS[z & 1] : bark(x, 8, z));                // a trunk from the tree by the camper to the hill
-  deck(11, 15, -35, 4, 3, 0, (x, y, z) => plank(x, 1, z)); deck(13, 15, -24, 4, 2, 0, (x, y, z) => plank(x, 2, z)); // hill, cabin, porch, tree
-  deck(-30, -25, 22, 5, 2, 0, (x, y, z) => plank(x, 2, z)); box(s, 24, 5, 19, 2, 1, 4, (x, y, z) => plank(x, 2, z)); // to the watch tower, to the playground
+  deck(-17, -9, 19, 5, 4, 0, (x, y, z) => x % 3 == 0 && z == 19 ? null : plank(x, 0, z));                   // over the creek
+  for (const z of [19.1, 22.9]) { b.rope('#cdb48a', .07, [-16, 7.4, z], [-9, 7.4, z], .5, 8); for (let x = -15; x < -9; x += 2) { const t = (x + 16) / 7; b.beam('#cdb48a', .04, [x, 7.4 - Math.sin(t * Math.PI) * .5, z], [x, 6, z], 0, 4); } for (const x of [-16, -9]) b.cyl('#7a4c3a', .16, .2, 2, x, 7, z, .05, 7); }
+  deck(-21, -6, -39, 5, 4, 0, (x, y, z) => hash(2, x * 3 + z) < .25 ? MOSS[z & 1] : bark(x, 8, z));                // a trunk from the tree by the camper to the hill
+  deck(-30, -26, 22, 5, 4, 0, (x, y, z) => plank(x, 2, z)); box(s, 22, 5, 18, 4, 1, 5, (x, y, z) => plank(x, 2, z)); // to the watch tower, to the playground
   P.push(s);
 }
 function rest(P) {
   const s = new Plan('logs'), r = new Plan('rocks');
-  fallen(s, -32, 4, 10); fallen(s, 3, 31, 11); P.push(s);
-  for (const [x, z, a, h] of [[-4, -19, 2.3, 3], [14, -7, 2.6, 4], [-26, -9, 2.4, 3], [32, 15, 2.5, 4], [-21, 34, 2.8, 4], [-40, -38, 2.6, 4], [40, -28, 2.7, 4], [-3, 30, 2, 2], [17, 39, 2.2, 3], [-41, 14, 2, 3]])
+  fallen(s, -32, 4, 8); fallen(s, 3, 31, 8); P.push(s);
+  for (const [x, z, a, h] of [[14, -7, 2.6, 4], [-26, -9, 2.4, 3], [35, 16, 2.5, 4], [-18, 36, 2.6, 4], [-42, -42, 2.6, 4], [42, -29, 2.6, 4]])
     for (let i = -3; i < 4; i++) for (let k = -3; k < 4; k++) for (let y = 0; y < h; y++) if (Math.hypot(i, k) + y * .45 + hash(x + 50, i * 7 + k * 3) * .7 < a) r.set(x + i, y, z + k, y == h - 1 || hash(z + 60, i + k * 9 + y) < .2 ? MOSS[(i + k) & 1] : stone(x + i, y, z + k));
   tidy(r); P.push(r);
 }
@@ -283,12 +263,12 @@ function grave(b, m, x, z, a, lean, kind) {
 // one batch into another, with its outline made there
 function addTo(b, q, M) { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new Float32BufferAttribute(q.n, 3)); g.setIndex(q.i); const s = b.c.length; b.add(g, '#fff', M, .045); for (let i = 0; i < q.c.length; i++) b.c[s + i] = q.c[i]; }
 
-const SPAWNS = [[-37, 0, 38.5], [-9, 0, 41], [14, 0, 41.5], [40, 0, 40], [40.5, 0, 17], [40.5, 0, -19], [37.5, 0, -41], [12.5, 0, -22.5], [-10, 0, -41.5], [-37, 0, -41], [-41, 0, -20], [-41.5, 0, 10], [-20, 0, 8], [18, 0, 4]];
-const CRATES = [[3, 0, -14], [-23, 0, -18], [26, 0, -19], [-10, 0, 12.5], [28.5, 0, 9.5], [13, 0, 26.5], [-28, 0, 15], [-2.5, 5, -35], [6, 0, 9.5], [-24, 0, 38], [41, 0, 27]];
-const POWER = [[24, 5, -29.5], [20, 0, -32], [3.5, 0, -37.5], [-35, 15, 26.5], [-29.5, 1, -25.3], [36.5, 0, -2.5], [25, 5, 25], [-24.5, 6, -41.5], [-4, 6, 17], [20, 6, 11], [7.5, 0, 33.5], [-27, 0, 6.5], [9, 0, -.5], [7.5, 6, -21]];
-const THINGS = [[9, 0, .5], [-27.5, 1, -25.3], [27.3, 5, -28.8], [18, 0, -28], [-2, 0, -37.5], [37.6, 0, -1.7], [26, 0, 5], [21, 0, 30], [35, 0, 35], [10.7, 0, 13.6], [-36, 0, 27], [-37.5, 10, 27], [-34.5, 0, -3], [10, 0, 33.5], [-12, 0, 36], [-4, 0, -14], [-35, 0, -31], [9, 5, -39]];
+const SPAWNS = [[-37, 0, 38.5], [-9, 0, 41], [14, 0, 41.5], [40, 0, 40], [40.5, 0, 17], [40.5, 0, -19], [37.5, 0, -41], [12.5, 0, -19], [-10, 0, -41.5], [-37, 0, -41], [-41, 0, -20], [-41.5, 0, 10], [-20, 0, 8], [18, 0, 4]];
+const CRATES = [[1, 0, -11], [-23, 0, -18], [26, 0, -19], [-10, 0, 12.5], [28.5, 0, 9.5], [13, 0, 26.5], [-28, 0, 15], [-0.5, 6, -35], [6, 0, 9.5], [-24, 0, 38], [41, 0, 27]];
+const POWER = [[24, 5, -29.5], [13, 0, -29], [3.5, 0, -37.5], [-32, 12, 28], [-29.5, 0, -20.5], [36.5, 0, -2.5], [26, 6, 26], [-24.5, 6, -41.5], [-4, 6, 17], [20, 6, 11], [7.5, 0, 36], [-27, 0, 8.5], [9, 0, -.5], [7.5, 6, -21]];
+const THINGS = [[9, 0, .5], [-27.5, 0, -20.5], [27.3, 5, -28.8], [18, 0, -19], [-2, 0, -37.5], [37.6, 0, -1.7], [27, 0, 1], [21, 0, 30], [35, 0, 35], [10.7, 0, 13.6], [-36, 0, 27], [-36, 6, 28.5], [-34.5, 0, -3], [10, 0, 36], [-12, 0, 36], [-4, 0, -14], [-35, 0, -31], [8, 6, -38]];
 const PADS = [[-9, -5, 26], [16, -12.5, 26], [-34, 16, 27], [19, 25, 26]];
-const BUSH = [[-9, 7], [11, -10], [-24, -14], [30, -21], [-3, -25], [39, 10], [17, 29], [-30, 20], [-19, 29], [-39, -31], [5, 24], [34, -33], [-36, 11], [30, -12], [-22, 1]];
+const BUSH = [[-9, 7], [11, -10], [-24, -14], [31, -18], [-3, -25], [39, 10], [17, 29], [-30, 20], [-19, 29], [-39, -31], [5, 24], [34, -33], [-36, 11], [30, -12], [-22, 1]];
 
 export function match() {
   const m = newMap('forest', 44, 44, WAIT), P = [], g = new Batch(), r = rng(77), sets = [], local = () => { const b = new Batch(); sets.push(b); return b; };
@@ -296,7 +276,7 @@ export function match() {
   m.night = { top: '#070b1e', low: '#22305a', fog: [3, 34], sun: ['#a9c0ff', .8], hemi: ['#7f97e6', '#2c2348', .55], moon: [40, 62, 35] };
   const air = local();
   camp(P); camper(P); cabin(P); hill(P); crypt(P); playground(P); tower(P);
-  giant(P, m, 'oak west', -25, -38, 13, 0); giant(P, m, 'oak far west', -35, -3, 12, 1); giant(P, m, 'oak creek', -20, 20, 13, 0); giant(P, m, 'oak bridge', -4, 20, 14, 1); giant(P, m, 'oak cabin', 8, -18, 12, 0); giant(P, m, 'oak corn', 22, 14, 13, 1); 
+  giant(P, m, 'oak west', -25, -38, 13); giant(P, m, 'oak far west', -35, -3, 12); giant(P, m, 'oak creek', -21, 20, 13); giant(P, m, 'oak bridge', -4, 20, 14); giant(P, m, 'oak cabin', 6, -17, 12); giant(P, m, 'oak corn', 22, 14, 13);
   bridges(P, air); rest(P);
   m.plans = P;
 
@@ -305,30 +285,33 @@ export function match() {
   for (const p of [...SPAWNS, ...CRATES, ...THINGS, ...POWER]) if (p[1] < 2) keep.push([p[0], p[2], 2]);
   for (const [x, z] of [...BUSH, ...PADS]) keep.push([x, z, 2.1]);
   const line = (x, z) => { let best = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dz = p[i][1] - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); best = Math.min(best, Math.hypot(x - a - dx * t, z - b - dz * t)); } return best; };
-  const room = (x, z, q) => { for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (full.has(Math.floor(x + u * q) + ',' + Math.floor(z + v * q))) return false; return Math.abs(x - creek(z)) > WET + q * .6 && !keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2] + q * .4); };
+  const room = (x, z, q) => {
+    const n = Math.ceil(q); for (let u = -n; u <= n; u++) for (let v = -n; v <= n; v++) { const i = Math.floor(x) + u, j = Math.floor(z) + v; if (full.has(i + ',' + j) && Math.hypot(Math.max(i - x, 0, x - i - 1), Math.max(j - z, 0, z - j - 1)) < q) return false; }
+    return Math.abs(x - creek(z)) > WET + .4 && !keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2] + .4);
+  };
   const open = (x, z) => x > 23 && x < 41.5 && z > -10 && z < 9 || x > 7 && x < 18 && z > 10 && z < 19 && room(x, z, .5) || x > 21 && z > 21 && x < 41 && z < 40;
 
   // ---------- graves, corn, swings, lanterns
   const gr = local(), pl = local(), cb = local(), cv = local(), tw = local(), fi = local(), we = local(), lamps = [];
   const lamp = (v, c = LIGHT, k) => { v.c = c; if (k) v.k = k; lamps.push(v); return v; };
-  [[26, -6], [29, -6.5], [26.5, -2.5], [29.5, -3], [26, 3], [29, 4], [32.5, 4], [36, 4.5], [39, 4], [27.5, 6.5], [31, 7.3], [34.5, 7.5], [38, 7]].forEach(([x, z], i) => { if (i != 4) grave(gr, m, x, z, (hash(3, i) - .5) * .7, (hash(5, i) - .5) * .42, i); });
+  [[24.5, -6.5], [29, -7], [25, 5], [29.5, 5.5], [34, 5], [38.5, 5.5], [27, 9.8], [36, 10], [24, -15]].forEach(([x, z], i) => grave(gr, m, x, z, (hash(3, i) - .5) * .7, (hash(5, i) - .5) * .42, i));
   for (const [x, z, n, a] of [[24, -9, 5, 0], [32, 9.2, 6, 0], [24, -7, 4, Math.PI / 2], [41, -6, 7, Math.PI / 2], [24, 4, 4, Math.PI / 2]]) for (let i = 0; i < n * 2; i++) { const u = i * .55, px = x + Math.cos(a) * u, pz = z + Math.sin(a) * u, l = (hash(i, x + z * 50 + 999) - .5) * .25; gr.beam('#4a4264', .05, [px, 0, pz], [px + l, 1.25, pz + l * .6], .025, 4); gr.cyl('#4a4264', .01, .1, .22, px + l, 1.36, pz + l * .6, .02, 4); if (i) gr.beam('#4a4264', .035, [px - Math.cos(a) * .55, .85, pz - Math.sin(a) * .55], [px, .85, pz], .02, 4); }
-  lamp(lantern(gr, m, 30.8, 1.6, 2.6), '#9dffcf'); lamp(lantern(cb, m, 30.4, -27.5, 2.2));
+  lamp(lantern(gr, m, 30.8, 1.6, 2.6), '#9dffcf'); lamp(lantern(cb, m, 31.5, -28, 2.2));
   // upstairs under the porch roof, and one in the cellar
-  for (const [x, y, z] of [[23, 9, -23.6], [22.5, 4, -31]]) { hang(cb, x, y, z); lamp(V(x, y - .6, z)); }
-  hang(we, 3.5, 4, -36.2); lamp(V(3.5, 3.4, -36.2), GLOW); lamp(lantern(air, m, -7, 15.4, -2.2, 3.2, 6)); lamp(lantern(air, m, -16.7, 24.6, 1, 3.2, 6)); lamp(lantern(tw, m, -29.2, 32, 3.6)); lamp(lantern(pl, m, 30, 28.6, .8, 4.6), '#ffe08a');
+  for (const [x, y, z] of [[23, 10, -23.6], [22.5, 9, -31]]) { hang(cb, x, y, z); lamp(V(x, y - .6, z)); }
+  hang(we, 3.5, 5, -36.2); lamp(V(3.5, 4.4, -36.2), GLOW); lamp(lantern(air, m, -7, 16.6, -2.2, 3.2, 6)); lamp(lantern(air, m, -18.7, 23.4, 1, 3.2, 6)); lamp(lantern(tw, m, -29.2, 32, 3.6)); lamp(lantern(pl, m, 30, 28.6, .8, 4.6), '#ffe08a');
   // the well: two posts, a roof, a bucket
-  for (const x of [1.5, 5.5]) we.box('#7a4c3a', .3, 3.4, .3, x, 7.2, -37.5, .05); for (const s of [-1, 1]) we.box('#6b5a94', 5.6, .2, 2.4, 3.5, 9.1, -37.5 + s * .95, .06, [s * .6, 0, 0]); we.beam('#96603f', .17, [1.5, 7.7, -37.5], [5.5, 7.7, -37.5], .04, 7); we.beam('#cdb48a', .04, [3.5, 7.6, -37.5], [3.5, 6.4, -37.5], 0, 4); we.cyl('#96603f', .36, .28, .6, 3.5, 6.1, -37.5, .05, 9); we.cyl('#4a4264', .375, .36, .09, 3.5, 6.28, -37.5, 0, 9);
+  for (const x of [1.5, 6.5]) we.box('#7a4c3a', .3, 3.4, .3, x, 8.2, -37.5, .05); for (const s of [-1, 1]) we.box('#6b5a94', 6.6, .2, 2.4, 4, 10.1, -37.5 + s * .95, .06, [s * .6, 0, 0]); we.beam('#96603f', .17, [1.5, 8.7, -37.5], [6.5, 8.7, -37.5], .04, 7); we.beam('#cdb48a', .04, [4, 8.6, -37.5], [4, 7.4, -37.5], 0, 4); we.cyl('#96603f', .36, .28, .6, 4, 7.1, -37.5, .05, 9); we.cyl('#4a4264', .375, .36, .09, 4, 7.28, -37.5, 0, 9);
   // the camper: wheels, bumper, lamps, an awning that has seen better days
   for (const x of [-33.2, -24.8]) for (const z of [-28.05, -22.95]) { const flat = x < -28 && z > -25 ? .8 : 1; cv.cyl('#2c2344', .85, .85, .36, x, .8 * flat, z, .05, 14, [Math.PI / 2, 0, 0]); cv.cyl('#cfc6dd', .42, .42, .42, x, .8 * flat, z, .03, 10, [Math.PI / 2, 0, 0]); }
   cv.box('#cfc6dd', .3, .35, 5.4, -36.15, .55, -25.5, .05); for (const z of [-27.3, -23.7]) { cv.cyl('#cfc6dd', .44, .44, .3, -36.1, 1.35, z, .05, 12, [0, 0, Math.PI / 2]); if (z < -25) cv.cyl('#4a4264', .3, .3, .34, -36.12, 1.35, z, 0, 10, [0, 0, Math.PI / 2]); } lamp(V(-36.5, 1.35, -23.7), '#fff0b0');
   for (let i = 0; i < 4; i++) cv.box('#4a4264', .12, .8, .14, -36.05, 1.2, -26.4 + i * .6, .02); cv.box('#e0664f', 11.9, .34, .06, -28, 2.95, -22.97, 0); cv.box('#e0664f', 11.9, .34, .06, -28, 2.95, -28.03, 0);
-  for (let i = 0; i < 6; i++) cv.box(i & 1 ? '#efe6d2' : '#e0664f', 1, .1, 3, -31.5 + i, 4.25 - i * .07, -21.5, .03, [.28, 0, -.07]); for (const [x, h] of [[-31.9, 3.9], [-26.1, 3.4]]) { cv.beam('#cfc6dd', .07, [x, 0, -20.2], [x, h, -20.2], .03, 6); m.posts.push({ x, z: -20.2, r: .1, h }); }
+  for (let i = 0; i < 6; i++) cv.box(i & 1 ? '#efe6d2' : '#e0664f', 1, .1, 3, -31.5 + i, 4.25 - i * .07, -21.5, .03, [.28, 0, -.07]); for (const [x, h] of [[-31.9, 3.9], [-26.1, 3.4]]) { cv.beam('#cfc6dd', .07, [x, 0, -20.2], [x, h, -20.2], .03, 6); }
   for (const z of [-27.4, -23.6]) cv.beam('#4a4264', .06, [-32.5, 6.3, z], [-24.5, 6.3, z], .03, 5); for (let x = -32; x < -24; x += 1.9) cv.beam('#4a4264', .05, [x, 6.3, -27.4], [x, 6.3, -23.6], .03, 5); cv.box('#96603f', 2, 1, 1.3, -26.3, 6.85, -25.4, .05, .2); cv.box('#c65a6a', 1.4, .7, 1, -28.6, 6.7, -25.8, .05, -.3);
   // the fire
   for (let i = 0; i < 9; i++) { const a = i * .698; fi.ball(STONE[i % 3], .38, Math.cos(a) * 1.35, .14, Math.sin(a) * 1.35, .05, .8, 7); } for (let i = 0; i < 5; i++) { const a = i * 1.257; fi.beam('#7a4c3a', .16, [Math.cos(a) * 1, .1, Math.sin(a) * 1], [-Math.cos(a) * .12, 1.05, -Math.sin(a) * .12], .05, 6); } lamp(V(0, 1, 0), '#ff9a3c', 'fire'); m.posts.push({ x: 0, z: 0, r: 1, h: .7 });
   // the searchlight hangs on the tower, the swing in its frame
-  for (const x of [32.6, 37.4]) for (const s of [-1, 1]) { pl.beam('#4a9fb5', .13, [x, 0, 34.5 + s * 1.5], [x, 5, 34.5], .05, 7); m.posts.push({ x, z: 34.5 + s * 1.2, r: .2, h: 3 }); } pl.beam('#e0664f', .13, [32.3, 5, 34.5], [37.7, 5, 34.5], .05, 7);
+  for (const x of [32.6, 37.4]) for (const s of [-1, 1]) { pl.beam('#4a9fb5', .13, [x, 0, 34.5 + s * 1.5], [x, 5, 34.5], .05, 7); } for (const x of [32.6, 37.4]) m.posts.push({ x, z: 34.5, r: .4, h: 3 }); pl.beam('#e0664f', .13, [32.3, 5, 34.5], [37.7, 5, 34.5], .05, 7);
   pl.cyl('#4a4264', .2, .3, .5, 33.5, .25, 27.5, .04, 9); m.posts.push({ x: 33.5, z: 27.5, r: 1.75, h: .55 });
   // stalks around the scarecrow
   const corn = []; for (let x = 7.6; x < 17.4; x += 1.25) for (let z = 10.6; z < 19; z += 1.2) { const px = x + (r() - .5) * .5, pz = z + (r() - .5) * .5; if (Math.hypot(px - 12.5, pz - 14.5) > 1.7 && line(px, pz) > 1.2 && !full.has(Math.floor(px) + ',' + Math.floor(pz)) && r() < .9) corn.push({ x: px, z: pz, a: r() * 6.3, s: .9 + r() * .3 }); }
@@ -336,17 +319,19 @@ export function match() {
 
   // ---------- the trees, then mushrooms to climb on, then what grows below
   const trees = KINDS.map(() => []), all = [], shelves = [];
-  for (let i = 0; i < 6000 && all.length < 190; i++) {
-    const x = r() * 85 - 42.5, z = r() * 85 - 42.5, far = Math.max(Math.abs(x), Math.abs(z));
-    if (open(x, z) || line(x, z) < 1.9 || !room(x, z, 1.2)) continue;
-    const gap = far > 36 ? 3.9 : 4.3; if (all.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < gap * gap) || m.posts.some(t => Math.hypot(t.x - x, t.z - z) < 2.4 + t.r)) continue;
-    const h = r(), k = h < .34 ? 0 : h < .66 ? 1 : h < .87 ? 2 : 3, s = .88 + r() * .34, t = { x, z, a: r() * 6.283, s, k }; all.push(t); trees[k].push(t); 
+  for (let i = 0; i < 20000 && all.length < 190; i++) {
+    const x = r() * 85 - 42.5, z = r() * 85 - 42.5;
+    const h = r(), k = h < .34 ? 0 : h < .66 ? 1 : h < .87 ? 2 : 3, s = .88 + r() * .34, w = KINDS[k].r * s;
+    if (open(x, z) || line(x, z) < 2.5 + w || Math.max(Math.abs(x), Math.abs(z)) + w > 41 || !room(x, z, w + 3)) continue;
+    if (all.some(t => Math.hypot(t.x - x, t.z - z) < w + KINDS[t.k].r * t.s + 3) || m.posts.some(t => Math.hypot(t.x - x, t.z - z) < w + t.r + 3)) continue;
+    const t = { x, z, a: r() * 6.283, s, k }; all.push(t); trees[k].push(t);
   }
   for (const t of all) m.posts.push({ x: t.x, z: t.z, r: KINDS[t.k].r * t.s, h: KINDS[t.k].top * t.s });
-  all.forEach((t, i) => { if (i % 4 || t.k == 3) return; let a = r() * 6.283; for (const y of t.k == 2 ? [3.42] : [3.42, 6.7]) { const d = KINDS[t.k].r * t.s + .55, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; shelves.push({ x, y, z, a: -a, s: 1 }); m.posts.push({ x, z, r: .95, y: y - .3, h: y }); a += 2.4; } });
+  all.forEach((t, i) => { if (i % 4 || t.k == 3 || line(t.x, t.z) < 4.6) return; let a = r() * 6.283; for (const y of t.k == 2 ? [3.42] : [3.42, 6.7]) { const d = KINDS[t.k].r * t.s + .55, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; shelves.push({ x, y, z, a: -a, s: 1 }); m.posts.push({ x, z, r: .95, y: y - .3, h: y }); a += 2.4; } });
   // and outside, where nobody gets to
   for (let i = 0; i < 130; i++) { const a = i * 2.39996, q = 48 + r() * 16, k = i % 3, x = clamp(Math.cos(a) * q * 1.3, -62, 62), z = clamp(Math.sin(a) * q * 1.3, -62, 62); if (Math.max(Math.abs(x), Math.abs(z)) > 46.5) trees[k].push({ x, z, a: r() * 6, s: 1 + r() * .4 }); }
-  const grass = [], fern = [], caps = [];
+  const grass = [], fern = [], caps = [], thin = [];
+  for (let i = 0; i < 3000 && thin.length < 150; i++) { const x = r() * 84 - 42, z = r() * 84 - 42; if (!open(x, z) && line(x, z) > 3 && room(x, z, 1) && !m.posts.some(t => Math.hypot(t.x - x, t.z - z) < 1.6) && !thin.some(t => Math.hypot(t.x - x, t.z - z) < 3)) thin.push({ x, z, a: r() * 6.3, s: .7 + r() * .6 }); }
   for (let i = 0; i < 1500; i++) { const x = r() * 92 - 46, z = r() * 92 - 46; if (line(x, z) > 1.3 && Math.hypot(x, z) > 4 && Math.abs(x - creek(z)) > WET + .2 && !full.has(Math.floor(x) + ',' + Math.floor(z)) && !(x > 31 && x < 39 && z > 31 && z < 39)) (i % 7 ? grass : fern).push({ x, z, a: r() * 6.3, s: .7 + r() * .7 }); }
   for (let i = 0; i < 120; i++) { const t = all[i * 7 % all.length], a = r() * 6.3, d = 1.3 + r() * .8; if (!full.has(Math.floor(t.x + Math.cos(a) * d) + ',' + Math.floor(t.z + Math.sin(a) * d))) caps.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, a, s: .6 + r() * .8 }); }
 
@@ -368,6 +353,7 @@ export function match() {
   herd(b => { for (let i = 0; i < 7; i++) blade(b, ['#5f9a80', '#4f8672', '#73ad8d'][i % 3], i * .9, .25 + i % 3 * .12, .07, .55 + i % 4 * .12); }, grass, { reach: 30 });
   herd(b => { for (let i = 0; i < 8; i++) blade(b, i & 1 ? '#568f74' : '#467c68', i * .785, 1, .17, .8 + i % 3 * .15); }, fern, { reach: 34 });
   herd(b => { for (const [x, z, h] of [[0, 0, .55], [.35, .15, .38], [-.2, .32, .3]]) { b.cyl('#efe6d2', .05, .08, h, x, h / 2, z, .02, 5); b.ball(h > .5 ? '#e0664f' : GLOW, .2 + h * .12, x, h, z, .03, .62, 8); } }, caps, { reach: 30 });
+  herd(b => { limb(b, '#5f4c68', [[0, -.1, 0], [.12, 2.2, 0], [-.05, 4.4, .08], [.2, 6.4, .1]], .13, .04, 5, .04); for (const [y, a] of [[2.9, 1], [4.1, 3.8], [5.2, 5.6]]) bough(b, '#5f4c68', 0, y, 0, a, 1.5, .07, .8, .03); }, thin, { reach: 44 });
   // bushes are rings of leaves with room inside: you can look out between them
   herd(b => { for (let i = 0; i < 26; i++) { const a = i * 2.39996, q = 1.05 + i % 3 * .28, h = 1.5 + (i * 7 % 5) * .42; b.ball(['#4f8a6c', '#3f755f', '#62a07c', '#386655'][i % 4], .44 + i % 2 * .1, Math.cos(a) * q, h * .32 + .1, Math.sin(a) * q, .06, 1.15, 5); limb(b, i % 2 ? '#62a07c' : '#467c68', [[Math.cos(a) * q, h * .4, Math.sin(a) * q], [Math.cos(a) * q * 1.15, h, Math.sin(a) * q * 1.15], [Math.cos(a) * q * 1.5, h + .5, Math.sin(a) * q * 1.5]], .3, .04, 3, .04); } }, BUSH.map(([x, z], i) => ({ x, z, a: i * 1.3 })), { cast: 1 });
   herd(b => { limb(b, '#b7a25e', [[0, 0, 0], [.04, 1.5, 0], [0, 3.1, .05]], .08, .04, 5, .03); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = .5 + i * .36, x = Math.cos(a), z = Math.sin(a); limb(b, i % 2 ? '#a3a055' : '#8b9450', [[0, y, 0], [x * .4, y + .4, z * .4], [x * .85, y + .12, z * .85]], .11, .02, 3, .025); } b.ball('#e8b64a', .15, .12, 1.75, 0, .03, 1.8, 7); }, corn, { cast: 1 });
@@ -375,7 +361,7 @@ export function match() {
   // ---------- crowns and trappings go when the blocks go that carry them
   const loose = (b, hold) => { const o = b.mesh(mats.decor, true); o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center.clone(); for (const q of [o, ...o.children]) q.geometry.translate(-c.x, -c.y, -c.z); o.position.copy(c); hide.add2(o); return { obj: o, on: true, want: true, still: 1, hold }; };
   const signs = m.crowns.map(c => { const b = new Batch(); crown(b, c); return loose(b, c.hold); });
-  for (const [b, hold] of [[cv, [[-34, 2, -25], [-29, 5, -26]]], [we, [[1, 5, -38], [5, 5, -38]]]]) { sets.splice(sets.indexOf(b), 1); signs.push(loose(b, hold)); }
+  for (const [b, hold] of [[cv, [[-34, 2, -24], [-29, 5, -26]]], [we, [[1, 6, -38], [6, 6, -38]]]]) { sets.splice(sets.indexOf(b), 1); signs.push(loose(b, hold)); }
   for (const b of sets) hide.add2(b.mesh(mats.decor, true));
   m.after = () => { for (const s of signs) { s.hold = s.hold.map(h => blockAt(m, ...h)).filter(i => i >= 0); m.signs.push(s); } for (const q of m.builds) { const e = q.mesh; m.root.remove(e); hide.add(e); } };
 
@@ -385,8 +371,8 @@ export function match() {
   m.spawns = SPAWNS.map(p => spot(...p)); m.crates = CRATES.map(p => V(...p)); m.things = THINGS.map(p => V(...p));
   m.spots = { banana: V(0, 0, -3.5), power: POWER.map(p => V(...p)) };
   m.lairs = [V(35.5, 0, -2.5), V(-35, 0, -2.5), V(1, 0, 27.5)];
-  m.hides = [...BUSH.map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'bush' })), ...[[9.5, 16], [15.5, 12], [15, 17]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'corn' })), ...[[26, 5, -27], [18, 5, -27]].map(p => ({ p: V(...p), r: 1, k: 'shed' })),
-    ...[[-27, 6.5], [8.5, 33.5]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.5, k: 'log' })), ...[[-24.5, -37.5], [-34.5, -2.5], [-19.5, 20.5], [-3.5, 20.5], [8.5, -17.5], [22.5, 14.5]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'tree' })), { p: V(-24.5, 1, -25.3), r: 1.3, k: 'shed' }, { p: V(38.3, 0, -3), r: 1.2, k: 'shed' }, { p: V(9, 0, 0), r: 1.6, k: 'tent' }];
+  m.hides = [...BUSH.map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'bush' })), ...[[9.5, 16], [15.5, 12], [15, 17]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'corn' })), ...[[26, 5, -27], [19, 5, -33]].map(p => ({ p: V(...p), r: 1, k: 'shed' })),
+    ...[[-27, 7], [8.5, 34]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.5, k: 'log' })), ...[[-25, -38], [-35, -3], [-21, 20], [-4, 20], [6, -17], [22, 14]].map(([x, z]) => ({ p: V(x, 0, z), r: 1.3, k: 'tree' })), { p: V(38.3, 0, -3), r: 1.2, k: 'shed' }, { p: V(9, 0, 0), r: 1.6, k: 'tent' }];
   return m;
 }
 
@@ -437,13 +423,13 @@ function scares(m, trees, lamps, hide) {
   // the searchlight turns by the clock of the match
   const head = new Group(), hb = new Batch(); hb.cyl('#4a4264', .62, .5, 1.1, 0, 0, -.1, .06, 12, [Math.PI / 2, 0, 0]); hb.cyl('#cfc6dd', .7, .7, .16, 0, 0, .48, .04, 14, [Math.PI / 2, 0, 0]); hb.box('#4a4264', 1.7, .14, .3, 0, -.85, 0, .04); for (const x of [-.8, .8]) hb.box('#4a4264', .12, 1, .3, x, -.4, 0, .04);
   const lens = new Batch().cyl('#fff6d0', .56, .56, .06, 0, 0, .55, 0, 14, [Math.PI / 2, 0, 0]).mesh(glow), LONG = 38, ray = new BufferGeometry(), rp = [], rc = [], ri = []; for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, n = (i + 1) % 20 * 2; rp.push(Math.cos(a) * .5, Math.sin(a) * .5, .6, Math.cos(a) * 4.2, Math.sin(a) * 4.2, LONG); rc.push(.2, .19, .13, 0, 0, 0); ri.push(i * 2, i * 2 + 1, n, n, i * 2 + 1, n + 1); }
-  ray.setAttribute('position', new Float32BufferAttribute(rp, 3)); ray.setAttribute('color', new Float32BufferAttribute(rc, 3)); ray.setIndex(ri); const beam = new Mesh(ray, shine); shine.side = 2; beam.renderOrder = 6; head.add(hb.mesh(mats.decor), lens, beam); head.position.set(-34.5, 17.6, 26.5); m.root.add(head);
+  ray.setAttribute('position', new Float32BufferAttribute(rp, 3)); ray.setAttribute('color', new Float32BufferAttribute(rc, 3)); ray.setIndex(ri); const beam = new Mesh(ray, shine); shine.side = 2; beam.renderOrder = 6; head.add(hb.mesh(mats.decor), lens, beam); head.position.set(-34.5, 15.6, 26.5); m.root.add(head);
 
   // playground: one swing goes by itself, the other hangs. And the roundabout is never quite still
   const seat = x => { const b = new Batch(); for (const s of [-.4, .4]) b.beam('#cfc6dd', .035, [s, 0, 0], [s, -3.6, 0], .02, 4); b.box('#e8b64a', 1.1, .12, .5, 0, -3.65, 0, .04); const o = b.mesh(mats.decor, false); o.position.set(x, 4.95, 34.5); m.root.add(o); return o; }, swing = seat(34), still = seat(36);
   const rb = new Batch(); for (let i = 0; i < 6; i++) { const a = i * 1.047; rb.beam('#efe6d2', .06, [Math.cos(a) * 1.5, .5, Math.sin(a) * 1.5], [Math.cos(a) * 1.5, 1.5, Math.sin(a) * 1.5], .03, 5); rb.beam('#efe6d2', .05, [0, 1.3, 0], [Math.cos(a) * 1.5, 1.5, Math.sin(a) * 1.5], .03, 5); rb.add(disc([[1.7, '#fff']], 6), i & 1 ? '#e0664f' : '#4a9fb5', rb.at(0, .55 - i * .001, 0, -Math.PI / 2, a), 0); } rb.cyl('#9b6fd0', 1.72, 1.6, .2, 0, .44, 0, .05, 18); const round = rb.mesh(mats.decor, false); round.position.set(33.5, 0, 27.5); m.root.add(round);
   // the front door of the cabin
-  const db = new Batch(); db.box('#a04f45', 1.9, 3.7, .16, .95, 1.85, 0, .05); for (const y of [.8, 2.9]) db.box('#7a3a38', 1.7, .22, .06, .95, y, .1, 0); db.box('#7a3a38', .22, 2.6, .06, .95, 1.85, .1, 0, [0, 0, .62]); db.ball('#e8b64a', .11, 1.66, 1.8, .16, .03); const door = db.mesh(mats.decor, true); door.position.set(22.02, 5, -25.9); m.root.add(door);
+  const db = new Batch(); db.box('#a04f45', 1.9, 3.7, .16, .95, 1.85, 0, .05); for (const y of [.8, 2.9]) db.box('#7a3a38', 1.7, .22, .06, .95, y, .1, 0); db.box('#7a3a38', .22, 2.6, .06, .95, 1.85, .1, 0, [0, 0, .62]); db.ball('#e8b64a', .11, 1.66, 1.8, .16, .03); const door = db.mesh(mats.decor, true); door.position.set(21.02, 5, -25.9); m.root.add(door);
   // the scarecrow: a sack for a head, a grin, a torn coat
   const sb = new Batch(); sb.beam('#7a4c3a', .13, [0, 0, 0], [0, 3, 0], .05, 6); sb.beam('#7a4c3a', .1, [-1.35, 2.25, 0], [1.35, 2.45, 0], .04, 6); limb(sb, '#5f7fb0', [[0, 1, 0], [0, 1.7, .02], [0, 2.5, 0]], .5, .26, 7, .06); for (const s of [-1, 1]) { limb(sb, '#5f7fb0', [[s * .1, 2.35, 0], [s * .7, 2.36 + s * .05, 0], [s * 1.15, 2.2 + s * .08, .03]], .2, .24, 6, .05); for (let i = 0; i < 4; i++) sb.beam('#e8c65a', .035, [s * 1.1, 2.24 + s * .08, 0], [s * (1.45 + i % 2 * .08), 2.02 + i * .12 + s * .08, (i - 1.5) * .07], 0, 3); }
   sb.ball('#d9b98a', .42, 0, 3.05, 0, .06, 1.1, 12); sb.cyl('#4b3a5c', .72, .8, .08, 0, 3.36, 0, .05, 14); sb.cyl('#4b3a5c', .1, .42, .8, .05, 3.76, 0, .05, 10, [.1, 0, -.16]); for (const x of [-.15, .15]) sb.add(disc([[.1, '#fff']], 8), '#241a38', sb.at(x, 3.12, .41, 0, x), 0); for (let i = 0; i < 5; i++) sb.box('#241a38', .05, .13, .03, -.18 + i * .09, 2.87 + Math.abs(i - 2) * .035, .385, 0);
@@ -495,7 +481,7 @@ function scares(m, trees, lamps, hide) {
     head.rotation.set(.46 + Math.sin(T * .23) * .09, 1.9 + Math.sin(T * .17) * 1.5, 0, 'YXZ');
     swing.rotation.x = Math.sin(t * 1.9) * (.42 + Math.sin(t * .13) * .2); still.rotation.x = Math.sin(t * 1.1) * .03; round.rotation.y = t * .25 + Math.sin(t * .4) * .5;
     fly.position.set(Math.sin(t * .3) * 1.5, Math.sin(t * .7) * .5, Math.cos(t * .25) * 1.5); dots.opacity = .45 + Math.sin(t * 1.7) * .4;
-    let someone = false; for (const p of G.players.values()) if (p.alive && Math.abs(p.p.y - 5) < 1.5 && Math.hypot(p.p.x - 23, p.p.z + 26) < 2.8) someone = true;
+    let someone = false; for (const p of G.players.values()) if (p.alive && Math.abs(p.p.y - 5) < 1.5 && Math.hypot(p.p.x - 23, p.p.z + 26) < 3.4) someone = true;
     openT -= dt; if (someone && openT <= 0 && wide < 1) { openT = 4; G.audio?.play?.('creak', { p: door.position }); }
     wide += ((someone ? 1.9 : .5 + Math.sin(t * .8) * .09) - wide) * (1 - Math.exp(-dt * (someone ? 5 : 1.2))); door.rotation.y = wide;
     // it only ever turns while nobody looks here

@@ -361,9 +361,16 @@ function onScore(d, from) {
   if (p.id == G.me && G.phase == 'play') pay(num(d.n), d.why);
   crownCheck();
 }
+let purse = 90, purseT = 0;
 // straight into the save, so leaving early keeps them too
 function pay(n, why) {
   n = clamp(Math.floor(n), 0, MOST - R.take.got);
+  // somebody else's game pays no faster than anybody could earn it
+  if (!G.isHost) {
+    const t = performance.now() / 1000;
+    purse = Math.min(90, purse + (t - purseT) * 3); purseT = t;
+    n = Math.min(n, Math.floor(purse)); purse -= n;
+  }
   if (!n) return;
   R.take.got += n;
   road.earn(n);

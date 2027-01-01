@@ -60,6 +60,13 @@ export function died(d) {
   l.push({ p, at: G.time - LONG.ooze, next: G.time });
 }
 
+// the puddles for somebody who comes later: where, and how old. With a list: lay those down
+export function puddles(l) {
+  const s = G.zombies.s;
+  if (!l) return (s.puddles || []).map(q => [...arr(q.p), +(G.time - q.at).toFixed(1)]);
+  if (Array.isArray(l)) s.puddles = l.slice(0, 24).filter(q => Array.isArray(q) && q.length == 4 && q.every(Number.isFinite)).map(q => ({ p: V(q[0], q[1], q[2]), at: G.time - clamp(q[3], 0, OOZE), next: G.time }));
+}
+
 // ---------- one zombie, on the host ----------
 function start(z, sk) { z.sk = sk; z.sp = sk ? .01 : 0; }
 function stop(z, rest) { z.sk = null; z.sp = 0; mind(z).cool = G.time + rest; }

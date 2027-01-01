@@ -38,7 +38,7 @@ Object.assign(DEFS,MORE);
 for(const k in DEFS)Object.assign(DEFS[k],{k,n:WEAPONS[k].n,speed:DEFS[k].speed||Infinity});
 
 const e1=V(),e2=V(),e3=V(),m1=V(),dir=V(),off=V(),aim=V();
-const later=[];                                            // what a shot still has to do, such as the second toast slice
+export const later=[];                                            // what a shot still has to do, such as the second toast slice
 const dir3=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
 
 // firing state per player I simulate
@@ -265,7 +265,8 @@ function bang(p,w,o,d,seed,mine,x){
 // the flash in front of my own gun is part of the view model, two materials on cones
 let cones=null,tinted=null;
 function tint(){
-  cones||=(l=>{G.cam.getObjectByName('viewmodel')?.traverse(o=>{if(o.geometry?.type=='ConeGeometry'&&o.material.isMeshBasicMaterial&&!l.includes(o.material))l.push(o.material)});return l})([]);
+  if(!cones?.length)cones=(l=>{G.cam.getObjectByName('viewmodel')?.traverse(o=>{if(o.geometry?.type=='ConeGeometry'&&o.material.isMeshBasicMaterial&&!l.includes(o.material))l.push(o.material)});return l})([]);
+  if(!cones.length)return;
   const e=ammo();if(e===tinted)return;
   tinted=e;cones.forEach((m,i)=>m.color.set(e?e.pal[i?1:0]:i?'#ff9a1f':'#fff3a0'));
 }

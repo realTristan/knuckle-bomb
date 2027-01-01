@@ -122,7 +122,7 @@ function wear(g,type,s){
   });
   dye(was);
 }
-const pool={};
+export const pool={};
 const CAP={rpg:20,boomerang:12,jam:12,bees:40,toaster:36,freeze:36,bubble:16,plunger:10,glove:10,disco:10,
   wave:18,puddle:14,piano:8,blackhole:8,nuke:8};
 
@@ -171,7 +171,7 @@ function sweep(s,dt,o={}){
   const car=o.noPl?null:hitCar(s.p,d1,Math.min(len,h?h.t:wt),s.by,s.hit);
   if(car){s.p.addScaledVector(d1,car.t);res.veh=car.v;return res}
   if(h){s.p.addScaledVector(d1,h.t);res.pl=h.pl;res.head=h.head;return res}
-  if(wt<1e9){s.p.addScaledVector(d1,Math.max(0,wt-s.r));res.wall=w;return res}
+  if(wt<1e9){if(s.mine&&w.raw?.post)G.props?.struck(w.raw,25,s.by);s.p.addScaledVector(d1,Math.max(0,wt-s.r));res.wall=w;return res}
   s.p.addScaledVector(s.v,dt);return null;
 }
 const car={t:0,v:null};
@@ -511,6 +511,7 @@ export function muzzle(p,out){
 }
 
 export function stepShots(dt){
+  dt*=G.shotPace||1;                                      // slow motion for the locker's stage
   for(let i=live.length;i--;){
     const s=live[i];if(!s)continue;
     dye(s.dye);

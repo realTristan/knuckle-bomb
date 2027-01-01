@@ -83,7 +83,14 @@ const speeds = () => {
     out.push([n + ' is the same at 20, 60, 144 and 240 fps', far(0) < .6 && far(1) < .25, far(0).toFixed(2) + ' m, ' + far(1).toFixed(2) + ' m high']);
   }
   // one block up and down again, without the view jumping
-  H.at(10, 0, 20);
+  const y = (x, z) => G.world.ground(x, z, 9), W = G.world;
+  let at = null;
+  for (let x = -40; x < 40 && !at; x++) for (let z = -36; z < 36 && !at; z++) {
+    const wide = (d, h) => [0].every(i => Math.abs(y(x + i + .5, z - d + .5) - h) < .01);
+    if ([-3, -2, -1, 0].every(d => wide(d, 0)) && wide(1, 1) && wide(2, 1) && W.free(G.V(x + .5, 1, z - 1), .7, 3)) at = [x + .5, z + 2.5];
+  }
+  out.push(['there is a ledge to try', !!at, at]);
+  H.at(at[0], 0, at[1]);
   H.run(.2);
   H.key('KeyW', 1);
   let jolt = 0, was = G.cam.position.y, high = 0;

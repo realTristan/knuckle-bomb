@@ -355,12 +355,14 @@ const barOn = s => G.mode == 'menu' && ['home', 'locker', 'road', 'rank', 'setti
 let pickMode = false;
 const now = () => G.save.data.set.mode, withWho = () => { const l = MODES[now()][2], w = G.save.data.set.who; return l.includes(w) ? w : l[0] || ''; };
 function picking(on) {
+  if (on != pickMode) openedAt = performance.now();
   pickMode = on;
   C($('.home'), 'picking', on); H($('.tiles'), !on);
   if (keys) $(on ? '.tiles [aria-pressed=true]' : '.home .btn.yel.big').focus({ preventScroll: true });
 }
 // the panel on the right of the home page
 function setup() {
+  if (hero) hero.w = 0;
   const m = now(), w = withWho(), [n, , l] = MODES[m], side = $('.home .side'), img = $('.now img');
   const src = `art/${m}.webp`;
   if (img.getAttribute('src') != src) img.src = src;
@@ -460,7 +462,7 @@ function padIs(v) {
 const ACT = {
   home: () => cur == 'home' ? picking(false) : G.setScreen('home'),
   modes: () => picking(!pickMode),
-  mode(b) { choose('mode', b.dataset.mode); setup(); joinNote(''); },
+  mode(b) { choose('mode', b.dataset.mode); setup(); joinNote(''); if (G.W < G.H) picking(false); },
   who(b) { choose('who', b.dataset.who); setup(); joinNote(''); },
   go() {
     const m = now(), w = withWho();
@@ -536,7 +538,7 @@ function onKey(e) {
   // arrows move to the closest control in that direction
   const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
   if (!D || typing || e.target.type == 'range' && D[0] || (e.target.getAttribute?.('role') == 'tab' || e.target.closest?.('.rail')) && D[0]) return;
-  const sec = $(`[data-s=${G.screen}]`, menu), at = document.activeElement?.getBoundingClientRect();
+  const sec = $('#maps').hidden ? $(`[data-s=${G.screen}]`, menu) : $('#maps'), at = document.activeElement?.getBoundingClientRect();
   if (!sec || !at) return;
   e.preventDefault();
   if (!sec.contains(document.activeElement)) { ($('.btn.yel.big', sec) || $('button', sec))?.focus(); return; }
@@ -578,6 +580,7 @@ function onNet({ status, why }) {
   } else if ((asking || status == 'lobby') && G.screen != 'locker' && cur != at) G.setScreen(at);
   // no room: back to where you can try again
   else if (bad && lobby() && !G.net?.room) { G.audio?.ui?.('error'); G.setScreen('home'); }
+  else if (bad && cur == 'pad') G.setScreen('home');
   else if (bad && cur == 'home') G.audio?.ui?.('error');
   for (const e of menu.querySelectorAll('.join')) C(e, 'busy', asking);
   // the second half of a double click must not press something in a room that just opened
@@ -608,7 +611,7 @@ function netLook() {
   menu.querySelectorAll('.roomcode').forEach(e => T(e, code));
   H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
-  H($('#room'), !on); H($('.status'), lobby() ? on && !hunt : !$('#netmsg').textContent);
+  H($('#room'), !on || !lobby()); H($('.status'), lobby() ? on && !hunt : !$('#netmsg').textContent);
   people();
   party(room);
   // a room you made shows its code until somebody joins
@@ -631,6 +634,8 @@ function mapName(b, id, free) {
 function mapSheet(open) {
   const box = $('#maps'), was = !box.hidden, r = G.net?.room, spooky = r ? r.horror : now() == 'horror', on = r ? r.map : G.maps[now()];
   box.hidden = !open;
+  if (open == was) return;
+  openedAt = performance.now();
   if (open) {
     $('.maps', box).replaceChildren(...['', ...spooky ? [HORROR, ...MAPS.filter(id => id != HORROR)] : MAPS].map(id => {
       const b = el('button', 'mcard');

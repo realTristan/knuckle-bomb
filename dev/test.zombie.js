@@ -49,10 +49,13 @@ const areas = async () => {
   const through = a => a.gates.filter(g => !g.to).every(g => { const x = g.x, z = g.z; return !G.world.solid(x, 1, z); });
   ok('the others are shut', A.AREAS.slice(1).every(a => !through(a)));
   const met = new Set();
-  for (const [n, want] of [[3, '01'], [6, '012'], [9, '0123'], [12, '01234']]) {
+  const own = Object.keys(KINDS).filter(k => KINDS[k].area);
+  // which of them come is by chance, so the last wave may run a few more times
+  for (const [n, want] of [[3, '01'], [6, '012'], [9, '0123'], [12, '01234'], [13, '01234'], [14, '01234'], [16, '01234']]) {
+    if (n > 12 && own.every(k => met.has(k))) break;
     const crates = G.chaos.crates?.length;
     G.send('zbreak', { n, until: G.time + 2 }); go(.5, null, ['bots']);
-    ok('wave ' + n + ' opens one more', open() == want && through(A.AREAS[want.length - 1]), open());
+    ok('wave ' + n + (n > 12 ? ' opens nothing' : ' opens one more'), open() == want && through(A.AREAS[want.length - 1]), open());
     // with somebody in there its own zombies come
     const b = A.AREAS[want.length - 1].players[0]; me.p.set(b[0], .1, b[1]);
     until(() => Z.s.phase == 'wave', 8, null, ['bots']);
@@ -60,7 +63,6 @@ const areas = async () => {
     ok('wave ' + n + ' can be won', Z.s.phase == 'break', Z.s.phase + ' ' + Z.list.filter(z => z.alive).map(z => z.k + ':' + z.sk));
   }
   ok('nobody in a shut part', !met.has('in a shut part'));
-  const own = Object.keys(KINDS).filter(k => KINDS[k].area);
   ok('every new kind turns up', own.every(k => met.has(k)), own.filter(k => !met.has(k)).join());
   await T.zombies(); ok('a new game starts shut', open() == '0', open());
 };
@@ -71,7 +73,7 @@ const kinds = async () => {
   const calm = () => { Z.s.until = G.time + 999; Z.s.phase = 'break'; };
   for (const k of Object.keys(KINDS).filter(k => KINDS[k].area)) {
     me.safe = 0; me.hp = me.maxHp = 400; me.p.set(-15, .1, -20); me.v.set(0, 0, 0); Z.list.length = 0;
-    const z = Z.make(k, G.V(-15, .1, k == 'sparky' || k == 'glow' ? -23.5 : k == 'digger' ? -39 : -35)), did = new Set(); let close = 99;
+    const z = Z.make(k, G.V(-15, .1, k == 'sparky' || k == 'glow' ? -23.5 : k == 'digger' ? -39 : k == 'sleeper' ? -30 : -35)), did = new Set(); let close = 99;
     if (!z) { ok(k + ' can be made', false); continue; }
     if (k == 'glow') { G.rules.hit(z, 1e4, { by: me, w: 'minigun' }); }
     go(9, () => { calm(); if (k != 'magnet') { me.p.x = -15; me.p.z = -20; } if (z.sk) did.add(z.sk); close = Math.min(close, Math.hypot(z.p.x - me.p.x, z.p.z - me.p.z)); }, ['bots']);

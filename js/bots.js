@@ -548,6 +548,9 @@ function steer(p, b, dt, foe) {
   c.x = c.z = 0; c.jet = false; c.slide = false;
   if (b.want) findPath(p, b);
   if (G.time < b.taunt) return;
+  // not next to something that is about to blow
+  const bang = G.props?.danger(p.p);
+  if (bang) { const x = p.p.x - bang.x, z = p.p.z - bang.z, l = Math.hypot(x, z) || 1; c.x = x / l; c.z = z / l; return; }
   const d = foe ? Math.max(.5, flat(p.p, foe.p)) : 99, fight = foe && visible(b, foe.id, .5) && Math.abs(foe.p.y - p.p.y) < 9;
   const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover', 'lift', 'group'].includes(b.goal);
   b.duel = false;
@@ -595,6 +598,13 @@ function shoot(p, b, dt, foe) {
     const arc = ARC[p.w];
     if (arc) aim.y += Math.max(-2, arc[0] * G.grav * t * t / 2 - arc[1] * t);
     aim.sub(A);
+    // now and then: shoot the pump or barrel they stand next to
+    const pot = !D.melee && (G.time + b.bias * 40 + 9) % 6 < 3 && G.props?.bait(p, foe);
+    if (pot) {
+      B.copy(pot).sub(A);
+      const l = B.length();
+      if (W.ray(A, B.divideScalar(l || 1), l)?.post?.prop != null) { d = l; aim.copy(B).multiplyScalar(l); if (arc) aim.y += Math.max(-2, arc[0] * G.grav * (l / D.speed) ** 2 / 2 - arc[1] * l / D.speed); }
+    }
     // human hands: a wandering error that settles down the longer they track somebody
     if ((b.errT -= dt) < 0) {
       b.errT = rr(.3, .65);
@@ -767,6 +777,8 @@ export function reset(g, mode) {
   W = G.world;
   tuneT = 0;
   if (mode == 'menu') nav = navMap = null;
+  // whoever takes over as the host needs the paths at once
+  if (mode == 'zombie' && !G.isHost && W?.collide) ready();
   if (mode == 'menu' || !G.isHost || !W?.collide) return;
   if (mode == 'practice') return addDummies();
   // in Zombies they only fill up to four in all. js/duel.js asks for its one bot

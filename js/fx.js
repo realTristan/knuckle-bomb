@@ -1395,3 +1395,30 @@ export function reset() {
   warm = 4;
   dirty = true;
 }
+
+// ---------- the locker borrows the pools for its own small scene. Empty on the way there and on the way back
+export function borrow(scene) {
+  if (!soft) return;
+  const pools = [soft, cubes, sparks, bans, stars, flares, pieces, rings, splats];
+  for (const b of pools) b.clear();
+  later.length = 0;
+  trauma = punch = light.power0 = light.intensity = 0;
+  const meshes = [soft.group, light, ...pieces.sets.flatMap(q => [q.m, q.i]), ...[cubes, sparks, bans, stars, flares, rings, splats].map(b => b.m)];
+  for (const m of meshes) { scene.add(m); if (m !== light) m.visible = false; }
+}
+// one step of the particles alone, seen from cam
+export function stageStep(dt, cam) {
+  if (!soft) return;
+  for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const q = later.splice(i, 1)[0], was = dye(q.d); q.f(); dye(was); }
+  light.power0 *= Math.exp(-dt * 11);
+  light.intensity = light.power0 < 1 ? 0 : light.power0;
+  camP.setFromMatrixPosition(cam.matrixWorld);
+  camF.set(0, 0, -1).transformDirection(cam.matrixWorld);
+  soft.step(dt);
+  for (const b of [cubes, sparks, bans, stars, flares]) b.step(dt);
+  pieces.step(dt);
+  rings.step(dt, ringShape);
+  splats.step(dt, splatShape);
+  soft.write(false);
+  for (const b of [cubes, sparks, bans, stars, flares, rings, splats]) b.m.visible = b.m.count > 0;
+}

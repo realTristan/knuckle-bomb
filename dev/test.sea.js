@@ -45,8 +45,10 @@ const boats = async () => {
 const vinyl = async () => {
   const { ok, step, begin } = T;
   const me = await begin('sea', 'match'); G.chaos.pause = true; G.bots.fill(0);
-  ok('a pad lies on the water', !!G.world.soft(G.V(37, 5, 4)));
-  G.player.teleport(G.V(37, 12, 4), 0); me.v.set(0, 0, 0);
+  let pad = null;
+  for (let x = 28; x < 40 && !pad; x++) for (let z = -4; z < 10 && !pad; z++) if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, k]) => G.world.soft(G.V(x + i + .5, 5, z + k + .5)))) pad = [x + .5, z + .5];
+  ok('a pad lies on the water', !!pad);
+  G.player.teleport(G.V(pad[0], 12, pad[1]), 0); me.v.set(0, 0, 0);
   let landed = false, up = 0;
   step(3, () => { if (me.p.y < 5.6) landed = true; if (landed) up = Math.max(up, me.v.y); });
   ok('and throws up who falls on it', landed && up > 6, up.toFixed(1) + ' m/s');
