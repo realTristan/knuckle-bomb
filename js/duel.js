@@ -19,7 +19,8 @@ const WHY = ['splat', 'time', 'draw', 'coin', 'left'];
 let G, D = null, tools;
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
 const on = () => G.mode == 'duel';
-const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
+const fromHost = from => from === G.me || G.net?.hostId == null || G.net.rules(from);
+const rules = () => G.isHost && !G.net?.settling;
 const P = id => G.players.get(id);
 // the two of them, in an order both sides agree on
 function pair() {
@@ -100,10 +101,11 @@ function begin(d, late) {
 function count() {
   for (const id in D.wins) { const p = P(id); if (p) p.score = D.wins[id]; }
 }
-const newer = d => d.n > D.n || d.n === D.n && D.phase == 'end' && D.win == null && d.seed !== D.seed;
+const newer = d => d.n > D.n || d.n === D.n && (D.phase == 'end' && D.win == null || D.own && !G.isHost && D.phase == 'ready') && d.seed !== D.seed;
 function onRound(d, from) {
   if (!on() || !D || !fromHost(from) || G.phase != 'play' || !Number.isInteger(d.n) || !newer(d)) return;
   begin(d);
+  D.own = from === G.me;
 }
 function onEnd(d, from) {
   if (!on() || !D || !fromHost(from) || G.phase != 'play' || d.n !== D.n || D.phase == 'end' || D.phase == 'wait') return;
@@ -199,7 +201,7 @@ export function update(dt) {
     // online the other side needs a moment to get here
     D.waitT = ids.length == 2 ? D.waitT + raw : 0;
     if (G.isHost && ids.length < 2 && !G.online) G.bots?.fill?.(1);
-    if (G.isHost && D.waitT > (G.online ? 1.5 : .2)) next();
+    if (rules() && D.waitT > (G.online ? 1.5 : .2)) next();
     return;
   }
   // somebody who already fell stays down, the host still counts that
@@ -215,12 +217,12 @@ export function update(dt) {
     if (over()) return finish();
     // the other one may still be on the way back, and has to hear the score before the next round
     if (same(ids)) {
-      if (G.isHost && !broken && (D.told || (D.backT += raw) > 4)) next();
+      if (rules() && !broken && (D.told || (D.backT += raw) > 4)) next();
       return;
     }
   }
   D.goneT = same(ids) ? 0 : D.goneT + raw;
-  if (G.isHost && D.goneT > GONE) {
+  if (rules() && D.goneT > GONE) {
     const stay = D.ids.find(id => P(id));
     if (D.phase == 'end') D.phase = 'fight'; // the last round was over already, this ends the whole duel
     return say(stay ?? null, 'left');
@@ -232,7 +234,7 @@ export function update(dt) {
     D.t = Math.max(0, D.at + D.len - G.time);
     // a broken line can swallow the news that somebody fell
     for (const id of D.ids) if (P(id)?.alive === false) D.down[id] ??= G.time;
-    if (G.isHost && same(ids)) judge();
+    if (rules() && same(ids)) judge();
   }
 }
 

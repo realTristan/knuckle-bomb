@@ -1,5 +1,8 @@
 // Every message from another player is hostile until it has been through here.
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
+// Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
+// Pages with different numbers do not play together: the joining one leaves and says who has to refresh
+export const PROTOCOL=2;
 import{WEAPONS,GUNS,CHARS,FITS,SKINS}from'../core.js';
 const own=Object.hasOwn;
 const num=(a,b)=>x=>typeof x==='number'&&x>=a&&x<=b?x:undefined;   // NaN and infinities fail both tests
@@ -74,7 +77,7 @@ const json=(max)=>x=>plain(x,{n:max},0);
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:opt(bool)}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool}),
  lobby:shape({bots:bool}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
