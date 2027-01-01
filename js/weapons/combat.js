@@ -1,5 +1,7 @@
 // damage, explosions and status effects
 import{G,V,arr,rr,clamp}from'../core.js';
+import{MORE}from'../guns/index.js';
+import{kit}from'../guns/kit.js';
 import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
 
 const d1=V(),d2=V(),d3=V();
@@ -16,7 +18,7 @@ export function hurt(pl,dmg,by,w,dir,o={}){
   const self=pl.id===by;
   if(self)dmg*=.4;
   else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
-  else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'?12:35;
+  else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'||MORE[w]?.quick?12:35;
   G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0});
 }
 export const hurtVehicle=(v,dmg,by,w)=>G.vehicles?.hurt?.(v,dmg,{by,w});
@@ -52,7 +54,7 @@ const finale={
   },
 };
 export function onBoom(p,d){
-  const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=finale[d.w];
+  const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=MORE[d.w]?.bang||finale[d.w];
   if(f)f(p,d,near);else G.fx?.explode?.(p,d.r);
   G.world?.blast?.(p,d.r*.82,d.s);
 }
@@ -100,6 +102,7 @@ export function onHit(d,from){
   if(w=='flame'&&by&&d.dmg!=4)give(p,'burn',2.1,by);     // 4 is the burn tick itself
   if(w=='toaster')give(p,'burn',1.1,by);
   if(w=='disco')give(p,'dance',2.5,by);
+  MORE[w]?.onHit?.(p,d,by);
 }
 // popping and shattering looks. Runs before rules clears the timer
 export function onStatus(d){
@@ -119,3 +122,6 @@ export function stepChill(dt){
     const k=Math.exp(-3*dt);p.v.x*=k;p.v.z*=k;
   }
 }
+// heavy legs for s seconds, for a player I simulate
+const slow=(p,s=1.3)=>{info(p).chillT=G.time-1.3+s};
+Object.assign(kit,{hurt,hurtVehicle,explode,shove,slow,status:give});

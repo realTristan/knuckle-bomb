@@ -62,7 +62,7 @@ function cleanSave() {
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
   const owned = () => all ? 1e9 : splats, skin = part(d.skin, SKINS, owned);
   G.save.data = { name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, () => all ? 1e9 : wins),
-    skin, skins: GUNS.map((_, i) => d.skins?.[i] === undefined ? skin : part(d.skins[i], SKINS, owned)), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
+    skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, owned)])), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
     taught: d.taught === true, set };
 }
 // the game open in two tabs: progress only ever goes up

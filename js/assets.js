@@ -2,10 +2,18 @@ import * as THREE from 'three';
 import { toon, inkMat, GEAR, gearAt } from './toon.js';
 import { unpack } from './unpack.js';
 import { ASSETS as A } from './assets.data.js';
-import { G } from './core.js';
+import { G, WEAPONS } from './core.js';
+import a from './guns/a.data.js';
+import b from './guns/b.data.js';
+import c from './guns/c.data.js';
+import d from './guns/d.data.js';
+import { MORE } from './guns/index.js';
+
+for (const q of [a, b, c, d]) for (const k of ['packs', 'mesh', 'boxes', 'grips']) Object.assign(A[k], q[k]);
 
 // Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
+// A weapon of the packs is one file with everything it needs: pistol, pistol_slide (a part that moves), pistol.ball (flies).
 // Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
 const geo = {}, ink = {}, kits = {}, packs = {};
 const MATCH = ['match', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
@@ -116,6 +124,9 @@ function detail(r, s, cam) {
 const NOTHING = new THREE.BufferGeometry();
 for (const q in empty) NOTHING.setAttribute(q, empty[q]);
 NOTHING.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+// the moving parts of each weapon
+const moving = {};
+for (const k in kits) { const [, w, n] = /^([a-z0-9]+)_(\w+)$/i.exec(k) || []; if (MORE[w] && kits[w] && n != 'left') (moving[w] ||= []).push(n); }
 function dress(o, k, line) {
   o.geometry = line ? ink[k] : geo[k];
   o.line = line; o.kit = kits[k];
@@ -150,7 +161,9 @@ function rigged(k, skin, limit, plain) {
 export const assets = {
   geo, ink, BODY, INK, gunMat, grips: A.grips,
   // is this mesh here right now
-  has: k => k in kits ? kits[k].has : !!geo[k],
+  has: k => k in kits ? MORE[k] ? packs[kits[k].pack].has : kits[k].has : !!geo[k],
+  // send for a mesh nobody shows yet
+  want(k) { if (kits[k] && !assets.has(k)) when(k); },
   light: k => kits[k]?.far,
   // is everything a pack name or list stands for here. ready('match') = all a match needs
   ready: k => (k == 'match' ? MATCH : [k]).every(p => packs[p]?.has),
@@ -164,13 +177,28 @@ export const assets = {
   },
   swap(o, k) { dress(o, k, 0); dress(o.children[0], k, 1); },
   // weapon with a skin, as a Group. Barrel points along +z. call g.animate(t) each frame for its moving pieces
+  // g.parts holds the pieces that move, g.second the left one of a pair. g.toy = something else until the real one is here
   gun(k, s = 0) {
+    if (MORE[k] && !assets.has(k)) {
+      assets.want(k);
+      const q = MORE[k].stand || 'shotgun', g = Object.assign(assets.gun(MORE[q] ? 'shotgun' : q, s), { toy: true });
+      if (WEAPONS[k].two) { g.second = assets.gun('shotgun', s); g.second.position.x = .9; g.add(g.second); }
+      return g;
+    }
     const g = new THREE.Group(), M = gunMat(s), own = k + (s || ''), m = assets.mesh(kits[own]?.has ? own : k, M.m, M.i);
-    g.add(m); g.body = m;
+    g.add(m); g.body = m; g.parts = {}; g.moving = [];
+    for (const n of moving[k] || []) { const o = g.parts[n] = assets.mesh(k + '_' + n, M.m, M.i); o.name = n; g.add(o); g.moving.push(o); }
     if (kits[own] && !kits[own].has) when(own, () => assets.swap(m, own));
     if (k == 'minigun') {
       const b = new THREE.Group(), q = assets.mesh('barrels');
       b.position.y = .12; q.position.y = -.12; b.add(q); g.add(b); g.spin = b;
+    }
+    // a pair lies crossed until somebody takes the left one out
+    if (WEAPONS[k]?.two) {
+      const o = g.second = new THREE.Group();
+      o.parts = {}; o.add(assets.mesh(kits[k + '_left'] ? k + '_left' : k, M.m, M.i));
+      for (const q of g.moving) o.add(o.parts[q.name] = assets.mesh(k + '_' + q.name, M.m, M.i));
+      o.position.set(.4, .5, -.2); o.rotation.set(-.3, -.45, 0); g.add(o);
     }
     const box = A.boxes[k], L = box ? (GEAR[s] || []).filter(n => kits[n]).map(n => { const o = assets.mesh(n, M.m, M.i); o.castShadow = false; g.add(o); return o; }) : [];
     g.animate = t => L.forEach((o, i) => gearAt(s, i, o, t, box));
@@ -205,7 +233,7 @@ export const assets = {
   // For pictures of things ('gun:rpg:3', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture(key) {
     const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
-    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !kits[k].has);
+    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !assets.has(k));
     for (const k of need) when(k);
     return !need.length;
   },

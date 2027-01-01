@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, arr, clamp, pick, SKINS, FITS, WEAPONS, PAL } from './core.js';
 import { toon, inkMat } from './toon.js';
 import * as duel from './duel.js';
+import { MORE, specials } from './guns/index.js';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -24,7 +25,8 @@ const DMG_DEFAULT = 200;
 const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6 };
 const STUNS = { ice: 1, bubble: 1, dance: 1 };
 const POWERS = Object.keys(WEAPONS).filter(k => WEAPONS[k].power);
-const FUN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power && !['minigun', 'rpg', 'shotgun', 'sniper'].includes(k));
+for (const k in MORE) MAX_DMG[k] = Math.max(MORE[k].most, MORE[k].total || 0);
+const FUN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power && !MORE[k] && !['minigun', 'rpg', 'shotgun', 'sniper'].includes(k));
 
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
 const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
@@ -496,12 +498,13 @@ function callCrate() {
   const low = ranks().pop();
   let i = pick(open);
   if (low && needsHelp(low)) i = open.reduce((a, b) => (spots[a].distanceToSquared(low.p) < spots[b].distanceToSquared(low.p) ? a : b));
-  const k = Math.random() < .4 ? pick(POWERS) : pick(FUN);
+  const k = Math.random() < .4 ? pick(POWERS) : pick([...FUN, ...specials()]);
   G.send('crate', { i, p: arr(spots[i]), k });
 }
 function onCrate(d, from) {
   if (!fromHost(from) || !isPos(d.p) || !Object.hasOwn(WEAPONS, d.k) || !playing() || inDuel()) return;
   R.nextCrate = G.time + CRATE_EVERY;
+  G.assets?.want?.(d.k);
   if (R.crates.size > MAX_CRATES) R.crates.delete(R.crates.keys().next().value);
   R.crates.set(d.i, { i: d.i, x: d.p[0], z: d.p[2], k: d.k, t: 0, y: d.p[1] + 32, down: false });
   G.audio?.play?.('crate', { p: V(d.p[0], d.p[1] + 6, d.p[2]) });

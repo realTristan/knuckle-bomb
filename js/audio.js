@@ -1,4 +1,5 @@
 import { G, WEAPONS, clamp, rr, pick } from './core.js';
+import { MORE } from './guns/index.js';
 
 // Every sound is made on the fly: a click, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
@@ -610,6 +611,17 @@ const SKIN = [null,
 const QUICK = { minigun: 2, flame: 2 };
 // loud guns need more of it to be heard, quiet ones less. Then how much each skin needs
 const EXTRA = { minigun: 3, flame: 3, shotgun: 2.6, sniper: 2.3, rpg: 1.1, glove: .8, jam: 1.1, plunger: 1.3, boombox: 1.8, disco: 1.5 }, EVEN = [0, .7, 1.8, 1.4, .7, 1, 1.5, 1.3];
+// The packs: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
+// limits: lim, prio, loud, reach, extra, each as in the tables above
+const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick };
+for (const k in MORE) {
+  const D = MORE[k], L = D.limits || {};
+  S[k] = () => D.sound(TOOLS);
+  for (const n in D.sounds) S[k + '_' + n] = () => D.sounds[n](TOOLS);
+  LIM[k] = L.lim || [Math.min(.05, D.cd * .7), 4];
+  for (const [n, t] of [['prio', PRIO], ['loud', LOUD], ['reach', REACH], ['extra', EXTRA]]) if (L[n]) t[k] = L[n];
+  if (D.cd < .1) QUICK[k] = 2;
+}
 const dressed = (base, name, skin) => {
   const more = SKIN[skin], q = QUICK[name];
   if (!more || !WEAPONS[name] || WEAPONS[name].power) return base;

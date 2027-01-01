@@ -5,6 +5,7 @@ const ALL='input,world,fx,audio,player,vehicles,weapons,monkes,bots,rules,chaos,
 run({url:'?skip='+ALL,w:400,h:300},async p=>{
  const d=await p.evaluate(async o=>{
   const T=await import('three'),A=G.assets,cols=o.cols||4,rows=Math.ceil(o.items.length/cols),W=o.w||360,H=o.h||280;
+  for(let n=0;n<100&&o.items.filter(q=>q.gun?!A.picture('gun:'+q.gun+':'+(q.skin||0)):q.k&&!A.has(q.k)&&(A.want(q.k),1)).length;n++)await new Promise(r=>setTimeout(r,50));
   const gl=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});gl.setSize(cols*W,rows*H);gl.setScissorTest(true);gl.shadowMap.enabled=true;
   for(let i=0;i<o.items.length;i++){
    const q=o.items[i],s=new T.Scene();s.background=new T.Color(q.bg||o.bg||'#7fb6e8');

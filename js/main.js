@@ -72,7 +72,7 @@ G.start = (mode, o = {}) => {
   G.players.clear();
   G.mode = mode; G.phase = 'play'; G.time = 0; G.endsAt = mode == 'match' ? 300 : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;
-  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, skin: d.skin, skins: d.skins && [...d.skins] }, load: [...d.load], w: d.load[0] }));
+  G.players.set(G.me, makePlayer({ id: G.me, name: d.name || 'You', look: { char: d.char, fit: d.fit, skin: d.skin, skins: { ...d.skins } }, load: [...d.load], w: d.load[0] }));
   for (const n of ORDER) guard(n, 'reset', mode);
   G.setScreen(null); G.local('started', { mode });
 };
