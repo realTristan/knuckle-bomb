@@ -466,6 +466,10 @@ const S = {
     tone('sine', 150, 460, .14, .45);
   },
   tap() { noise('bandpass', rr(500, 1300), 300, .05, .2, { pan: rr(-.6, .6), q: 2 }); tone('sine', rr(170, 260), 110, .04, .12); },
+  chomp() {
+    for (const t of [.12, .3]) { noise('bandpass', 1400, 500, .06, .7, { dl: t, q: 2 }); tone('square', 240, 90, .07, .3, { dl: t, lp: 900 }); }
+    tone('sawtooth', 70, 130, .3, .3, { lp: 400 });
+  },
   splash() {
     noise('lowpass', 2600, 300, .4, .7, { rv: .3 });
     noise('bandpass', 900, 2200, .22, .3, { dl: .05, q: 1.5 });

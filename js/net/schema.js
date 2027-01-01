@@ -2,7 +2,8 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=5;
+export const PROTOCOL=6;
+import{MAPS}from'../maps/list.js';
 import{WEAPONS,GUNS,CHARS,FITS,SKINS}from'../core.js';
 import{KINDS}from'../powers.js';
 const own=Object.hasOwn;
@@ -78,11 +79,12 @@ export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id'
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
 const row=tuple(id,bool,name,look,...score3);                        // id, bot, name, look, score, splats, deaths
 const json=(max)=>x=>plain(x,{n:max},0);
+const mapId=one(MAPS);
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
  look,
- sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool}),
- lobby:shape({bots:bool}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId}),
+ lobby:shape({bots:bool,map:one(['',...MAPS])}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

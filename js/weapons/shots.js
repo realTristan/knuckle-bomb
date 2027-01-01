@@ -169,14 +169,14 @@ export const TYPES={
     }},
   nuke:{start(s){s.v.copy(s.d).multiplyScalar(21);s.v.y+=3.5;s.life=7;s.r=.8},
     step(s,dt){
-      s.v.y-=9*dt;const h=sweep(s,dt);face(s,s.v);s.g.rotateZ(s.t*2);
+      s.v.y-=9*G.grav*dt;const h=sweep(s,dt);face(s,s.v);s.g.rotateZ(s.t*2);
       if((s.tick-=dt)<0){s.tick=.05;d3.copy(s.p).addScaledVector(s.v,-.05);smoke(d3,{s:rr(.16,.3),op:.45,life:.7,grow:.15})}
       s.g.scale.setScalar(1+.05*Math.sin(s.t*22));
       if(h||s.t>s.life)boom(s,9.5,170,{direct:h?.pl?.id,knock:1.7});
     }},
   toaster:{start(s){s.v.copy(s.d).multiplyScalar(33);s.v.y+=2.2;s.life=2.2;s.r=.22},
     step(s,dt){
-      s.v.y-=17*dt;const h=sweep(s,dt);
+      s.v.y-=17*G.grav*dt;const h=sweep(s,dt);
       face(s,s.v);s.g.rotateX(s.t*17);s.g.rotateZ(s.seed%7*.3);
       if((s.tick-=dt)<0){s.tick=.035;puff(s.g.position,{v:vv.set(0,1.5,0),s:rr(.1,.19),heat:1.5,life:.2})}
       if(h?.pl||h?.veh){strike(s,h,23,5);crumbs(s);return drop(s)}
@@ -189,7 +189,7 @@ export const TYPES={
     }},
   freeze:{start(s){s.v.copy(s.d).multiplyScalar(44);s.v.y+=1.4;s.life=1.8;s.r=.24},
     step(s,dt){
-      s.v.y-=10*dt;const h=sweep(s,dt);s.g.rotation.set(s.t*8,s.t*5,0);
+      s.v.y-=10*G.grav*dt;const h=sweep(s,dt);s.g.rotation.set(s.t*8,s.t*5,0);
       if((s.tick-=dt)<0){s.tick=.05;smoke(s.g.position,{s:.13,c:'#e9fcff',c2:'#9fe3f5',life:.35})}
       if(h?.pl||h?.veh)strike(s,h,16,2);
       if(h||s.t>s.life){
@@ -228,7 +228,7 @@ export const TYPES={
     },shot(s){popBubble(s);drop(s)},size:.75},
   disco:{start(s){s.v.copy(s.d).multiplyScalar(23);s.v.y+=4;s.life=3;s.r=.38;s.fuse=9},
     step(s,dt){
-      s.v.y-=20*dt;const h=sweep(s,dt);s.fuse-=dt;
+      s.v.y-=20*G.grav*dt;const h=sweep(s,dt);s.fuse-=dt;
       s.g.rotation.set(0,s.t*7,0);s.g.scale.setScalar(s.fuse<.5?1+.25*Math.abs(Math.sin(s.fuse*24)):1);
       if((s.tick-=dt)<0){s.tick=.07;spark(s.p,{v:vv.set(rr(-7,7),rr(-2,7),rr(-7,7)),c:['#ee2f78','#4be1ff','#ffcb1f'][s.n++%3],life:.25})}
       if(h?.pl||h?.veh)s.fuse=0;
@@ -238,14 +238,14 @@ export const TYPES={
   jam:{start(s){s.v.copy(s.d).multiplyScalar(17);s.v.y+=5;s.life=7;s.r=.45;s.yaw=Math.atan2(s.d.x,s.d.z);s.hop=0},
     step(s,dt){
       if(!s.state){                                   // thrown through the air
-        s.v.y-=22*dt;const h=sweep(s,dt);s.g.rotation.set(s.t*9,s.yaw,0);
+        s.v.y-=22*G.grav*dt;const h=sweep(s,dt);s.g.rotation.set(s.t*9,s.yaw,0);
         if(h?.pl||h?.veh)return boom(s,3.2,78,{direct:h.pl?.id});
         if(h?.wall){if(h.wall.n.y>.5){s.state=1;s.v.set(0,3,0);s.p.y-=s.r;sound('jam',s.p)}else bounce(s,h.wall.n,.3)}
       }else{                                          // legs out, run at somebody
         if((s.tick-=dt)<0){s.tick=.25;s.target=prey(s.p,s.by,40)?.id}
         const q=G.players.get(s.target),near=q?.alive?gap(d2.copy(s.p).setY(s.p.y+.5),q):99;
         if(q?.alive){const a=Math.atan2(q.p.x-s.p.x,q.p.z-s.p.z);s.yaw+=Math.atan2(Math.sin(a-s.yaw),Math.cos(a-s.yaw))*Math.min(1,dt*9)}
-        const sp=q?12.5:5;s.v.x=Math.sin(s.yaw)*sp;s.v.z=Math.cos(s.yaw)*sp;s.v.y-=26*dt;
+        const sp=q?12.5:5;s.v.x=Math.sin(s.yaw)*sp;s.v.z=Math.cos(s.yaw)*sp;s.v.y-=26*G.grav*dt;
         d3.copy(s.v);s.p.addScaledVector(s.v,dt);
         const c=G.world?.collide?.(s.p,.4,1,s.v);let g=c?.ground;
         const fl=G.world?.ground?.(s.p.x,s.p.z,s.p.y+.4)??0;
@@ -381,7 +381,7 @@ export const TYPES={
   blackhole:{start(s){s.v.copy(s.d).multiplyScalar(22);s.v.y+=3;s.life=9;s.r=.5},
     step(s,dt){
       if(!s.state){
-        s.v.y-=13*dt;const h=sweep(s,dt);s.g.rotation.y=s.t*8;
+        s.v.y-=13*G.grav*dt;const h=sweep(s,dt);s.g.rotation.y=s.t*8;
         if(h||s.t>1.1){if(h?.wall)s.p.addScaledVector(h.wall.n,1.3);else s.p.y+=.4;openHole(s);
           if(s.mine)explode(s.p,1.5,0,s.by,'suck')}        // tells the others where it opened
         return;

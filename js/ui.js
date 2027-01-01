@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAPS, NAMES as MAPN, PICS } from './maps/list.js';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { initCrew, dancer, clearCrew, drawCrew, moveAt, clock } from './crew.js';
 import { pic, setPic, lazy, showMonke, snapSome } from './locker.js';
@@ -174,6 +175,7 @@ const HTML = `
   <div id="room" hidden>
     <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul><div class="blk" role="status" hidden></div>
+    <div class="maps" role="group" aria-label="Map"></div>
     <div class="rgo"><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
@@ -186,6 +188,7 @@ const HTML = `
     <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
+  <div class="maps who" role="group" aria-label="Map"></div>
 </section>
 <section class="screen pad" data-s="pad" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Mouse or trackpad?</h2></header>
@@ -389,8 +392,9 @@ function home() {
   if (n) b.replaceChildren(...n);
 }
 const play = mode => {
+  if (mode != 'practice') return G.maps.go(mode);
   G.start(mode);
-  if (mode == 'practice') sparring();
+  sparring();
 };
 function quick(kind = 'match') {
   const s = kind == 'duel' ? kind : 'join';
@@ -441,6 +445,10 @@ const ACT = {
     const r = G.net?.room;
     if (r?.random && r.duel) return ACT.duelbot();
     if (r) G.net.start();
+  },
+  map(b) {
+    if (G.net?.room) G.net.setMap(b.dataset.map);
+    else { G.maps.duel = b.dataset.map; netLook(); }
   },
   copy,
   // a browser may keep old scripts for a while, so ask for each again
@@ -554,7 +562,7 @@ function netLook() {
   H($('#pcode'), !on || !!room);
   // a fresh room waits here so you can send the link before you play
   H($('#room'), !on); H($('.status'), on && !hunt);
-  for (const e of menu.querySelectorAll('.trio')) H(e, on || asking);
+  for (const e of menu.querySelectorAll('.trio,.maps.who')) H(e, on || asking);
   people();
   party(room);
   // a room you made shows its code until somebody joins
@@ -564,6 +572,22 @@ function netLook() {
 }
 // who is in the lobby, and what its host can set
 let crewSig = '', title = '';
+// the maps to choose from, or only the picked one for those who do not choose
+function mapRow(box, on, free) {
+  const sig = on + free;
+  if (box.sig === sig) return;
+  const old = free && box.querySelector('button');
+  box.sig = sig;
+  if (!old) box.replaceChildren(...['', ...MAPS].filter(id => free || id == on).map(id => {
+    const b = el(free ? 'button' : 'div', 'mapb');
+    if (free) { b.type = 'button'; b.dataset.act = 'map'; }
+    b.dataset.map = id;
+    b.innerHTML = PICS[id];
+    b.append(el('b', '', MAPN[id] || 'Random'));
+    return b;
+  }));
+  if (free) for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.map == on);
+}
 function party(r) {
   const box = $('#room'), n = r ? r.people.length : 0, chief = r?.people.find(p => p.host), go = $('[data-act=enter]', box), stuck = !!r?.host && !r.random && n < 2 && (r.duel || !r.bots);
   C(box, 'hunt', r?.random); C(box, 'many', n > 4);
@@ -575,6 +599,10 @@ function party(r) {
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
+  const row = $('.maps', box);
+  H(row, !r || r.random || !!blk);
+  if (r && !r.random) mapRow(row, r.map, r.host);
+  mapRow($('.maps.who'), G.maps.duel, true);
   // seen from another tab: how many are here, or that it began
   const t = (r && n > 1 ? `(${n}) ` : document.hidden && G.online && !r ? 'Go! ' : '') + 'Knuckle Bomb';
   if (t != title) document.title = title = t;

@@ -88,6 +88,14 @@ button:disabled{opacity:.5;cursor:default}
 /* Start stays in the window, however many there are */
 #room.many{gap:clamp(8px,2vh,20px)}#room.many .crew{gap:8px;max-width:940px}#room.many .crew li{width:108px;padding:8px 4px 6px;gap:2px}#room.many .crew .pic{width:92px}#room.many .crew b{font-size:12px}#room.many .crew small{font-size:13px}
 
+/* which map: a row of small pictures */
+.maps{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.maps[hidden]{display:none}.maps.who{margin:0 auto}
+.mapb{width:112px;padding:6px 6px 9px;border:3px solid transparent;border-radius:14px;background:#2c1a66;color:#fff;display:grid;gap:7px;justify-items:center;font:700 13px/1 Figtree,sans-serif;transition:transform .15s,background .15s,border-color .15s}
+.mapb svg{width:100%;height:auto;border-radius:8px;display:block}.mapb b{white-space:nowrap}
+button.mapb{cursor:pointer}button.mapb:hover{transform:translateY(-3px)}button.mapb[aria-pressed=true]{border-color:var(--yel);background:#3d2590;color:var(--yel)}
+@media(max-height:760px){.mapb{width:92px;font-size:12px}}@media(max-height:600px){.mapb{width:72px;padding:3px}.mapb b{display:none}}
+@media(max-width:700px){.maps{gap:8px}.mapb{width:76px;font-size:11px}}
+
 /* mouse or trackpad */
 .pad{background:#4b2aa6;display:flex;flex-direction:column;gap:clamp(20px,4vh,40px);padding:var(--pad)}
 .duo{margin:auto;width:min(100%,900px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,3vw,36px);grid-template-rows:minmax(0,1fr);flex:0 1 min(440px,64vw);min-height:0}
@@ -345,3 +353,6 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @media(max-width:480px){.rcode{padding:14px 14px 14px 18px;gap:12px}#room .roomcode{font-size:32px}}
 @media(max-height:560px){.inroom{gap:10px}.inroom #room{gap:8px}.rcode{padding:9px 12px 9px 20px}#room .roomcode{font-size:32px}.rcode>div{gap:6px}.rcode .btn{min-height:46px}.crew li{padding:6px 8px 8px;gap:2px}.crew .pic{width:66px}.crew b{min-height:0}.withbots{min-height:36px}#room .btn.big{min-height:54px}}
 @media(max-height:560px){#room.many .crew{gap:6px}#room.many .crew li{width:84px;padding:6px 2px}#room.many .crew .pic{width:70px}#room.many .crew b{font-size:11px}#room.many .crew small{line-height:30px;min-height:30px}#room.many .crew .ban{height:32px}}@media(max-width:480px){#room.many{gap:8px}}
+/* between two maps */
+#curtain{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1c1230;color:var(--yel);font:400 clamp(34px,7vw,84px)/1 var(--big);text-align:center;transform:translateY(-102%);transition:transform .2s cubic-bezier(.3,.9,.4,1);pointer-events:none}
+#curtain.shut{transform:none;pointer-events:auto}

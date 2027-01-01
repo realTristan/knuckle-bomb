@@ -1,4 +1,4 @@
-// node dev/test.perf.js [other copy of the game]   under two minutes. Prints the numbers and pass or fail against the budgets.
+// node dev/test.perf.js [other copy of the game]   under two minutes. MAP=sea measures that map. Prints the numbers and pass or fail against the budgets.
 // CPU times swing by half when other programs are busy.
 // Rendering is done in software here, so there is no GPU frame rate: draw calls, triangles and pixels covered stand in for it.
 const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
@@ -31,7 +31,7 @@ function rig(){
   await d.send('Network.enable');d.on('Network.loadingFinished',e=>{bytes+=e.encodedDataLength;if(!ready)p._menu=bytes});
   if(net)await d.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:net*125000,uploadThroughput:net*125000});
   if(cpu)await d.send('Emulation.setCPUThrottlingRate',{rate:cpu});
-  await p.addInitScript(rig);const t=Date.now();await p.goto(base+url,{waitUntil:'commit'});
+  await p.addInitScript(rig);await p.addInitScript(m=>{window.MAP=m},process.env.MAP||'city');const t=Date.now();await p.goto(base+url,{waitUntil:'commit'});
   await p.waitForFunction(()=>window.G&&(G.shown||G.ready),null,{timeout:120000});const menu=Date.now()-t,menuBytes=bytes;ready=1;
   return{p,d,c,menu,menuBytes,t,get bytes(){return bytes}};
  };
@@ -47,11 +47,11 @@ function rig(){
  // ---- one page for the rest
  const o=await open(''),{p,d}=o,gc=async()=>{for(let i=0;i<2;i++)await d.send('HeapProfiler.collectGarbage')};
  const heap=async()=>{await gc();const u=await d.send('Runtime.getHeapUsage');return{js:u.usedSize,buf:u.backingStorageSize||0}};
- await p.waitForFunction(()=>G.ready);
+ await p.waitForFunction(()=>G.ready);await p.evaluate(()=>G.maps.load(MAP));
  if(OUT){await p.waitForTimeout(500);await p.screenshot({path:OUT+'/menu.png'})}
  // ---- the worst moment
  const worst=await p.evaluate(async()=>{
-  await T.hold();T.seed(11);G.start('match');G.chaos.pause=true;G.bots.fill(7);const gl=G.gl,draw=gl.render;gl.render=()=>{};T.step(16.7,90);
+  await T.hold();T.seed(11);G.start('match',{map:MAP});G.chaos.pause=true;G.bots.fill(7);const gl=G.gl,draw=gl.render;gl.render=()=>{};T.step(16.7,90);
   const info=gl.info,res={calls:0,tris:0};info.autoReset=false;
   const me=G.self(),crowd=()=>{let i=0;for(const q of G.players.values()){q.alive=true;q.hp=q.maxHp=1e9;q.v.set(0,0,0);if(q!==me){const d=6+i*3.5,w=(i%3-1)*.35;q.p.set(33-d*Math.sin(Math.PI/4+w),24-d*.25,33-d*Math.cos(Math.PI/4+w));q.yaw=i}i++}me.p.set(33,24,33);me.yaw=Math.PI/4;me.pitch=-.3};
   G.chaos.start?.('meteor');for(let n=0;n<360;n++){crowd();T.step(16.7)}gl.render=draw;T.step(16.7,3);
@@ -65,7 +65,7 @@ function rig(){
  // the first frames only warm up, then 300 are timed
  const run=(W,on)=>p.evaluate(async([W,on])=>{
   const names=['input','world','fx','audio','player','vehicles','weapons','monkes','bots','rules','chaos','ui','powerups','net'],M=T.M||(T.M={});
-  if(!on){for(const n of names)M[n]=await import('/js/'+n+'.js');T.seed(5);G.start('match');G.chaos.pause=true;G.bots.fill(7);G.gl.setPixelRatio(.1);T.f=0}
+  if(!on){for(const n of names)M[n]=await import('/js/'+n+'.js');T.seed(5);G.start('match',{map:MAP});G.chaos.pause=true;G.bots.fill(7);G.gl.setPixelRatio(.1);T.f=0}
   const t={},all=[];for(const n of names)t[n]=0;t.render=0;
   for(let i=0;i<W;i++){const f=T.f++;let sum=0;G.raw=G.dt=1/60;G.time+=1/60;
    if(f%50==0)G.send('boom',{p:[Math.sin(f)*12,1,Math.cos(f)*12],r:4,w:'rpg',by:G.me,s:f});
@@ -87,7 +87,7 @@ function rig(){
  // ---- ten rounds of everything, nothing may grow
  const round=()=>p.evaluate(async()=>{
   const wait=n=>{T.step(33,n)};T.seed(3);
-  G.start('match');G.bots.fill(7);wait(8);G.setScreen('pause');wait(1);G.setScreen(null);G.start('match');G.bots.fill(4);wait(5);G.start('practice');wait(5);
+  G.start('match',{map:MAP});G.bots.fill(7);wait(8);G.setScreen('pause');wait(1);G.setScreen(null);G.start('match',{map:MAP});G.bots.fill(4);wait(5);G.start('practice');wait(5);
   for(let i=0;i<5;i++){G.self().look.skin=i;G.self().look.fit=i;wait(1)}
   G.leave();wait(2);G.setScreen('locker');wait(4);G.setScreen('home');wait(2);
   const i=G.gl.info;let n=0,own=0;G.scene.traverse(()=>n++);

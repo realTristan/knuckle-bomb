@@ -1,0 +1,66 @@
+// Which map comes next, fetching it, and the curtain between two maps
+import { G, pick } from './core.js';
+import { MAPS, NAMES } from './maps/list.js';
+import * as city from './maps/city.js';
+import * as yard from './maps/yard.js';
+
+const got = { city, yard }, KEY = 'kb.map';
+let last = '';
+try { last = localStorage.getItem(KEY) || ''; } catch { /* then it only remembers until the page closes */ }
+
+const known = id => MAPS.includes(id);
+// true when it is here
+async function load(id) {
+  if (!got[id] && known(id)) try { got[id] = await import(`./maps/${id}.js`); } catch (e) { console.warn('map ' + id, e.message); }
+  return !!got[id];
+}
+
+// ---------- a curtain while the next map is put up ----------
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), wait = ms => new Promise(r => setTimeout(r, ms));
+const curtain = document.createElement('div');
+curtain.id = 'curtain';
+curtain.append(document.createElement('b'));
+document.body.append(curtain);
+let going = false;
+function close(id) {
+  curtain.firstChild.textContent = NAMES[id] || '';
+  curtain.className = 'shut';
+}
+// the first picture of a new map takes a moment
+function reveal() {
+  const fresh = curtain.className != 'shut';
+  if (fresh) { curtain.style.transition = 'none'; close(G.mapId); void curtain.offsetWidth; curtain.style.transition = ''; }
+  setTimeout(() => { if (!going) curtain.className = ''; }, fresh ? 250 : 420);
+}
+// pick a map, fetch it behind the curtain and start
+async function go(mode, map = next(mode)) {
+  if (going) return;
+  if (!G.ready) { load(map); return G.start(mode, { map }); }
+  const was = [G.mode, G.online, G.isHost].join();
+  going = true;
+  close(map);
+  await Promise.all([load(map), wait(calm.matches ? 0 : 200)]);
+  going = false;
+  // somebody pressed back, or a room opened meanwhile
+  if ([G.mode, G.online, G.isHost].join() == was) G.start(mode, { map: got[map] ? map : 'city' });
+  reveal();
+}
+// the picked map, or any but the last one
+function next(mode) {
+  const room = G.net?.busy, want = room ? G.net.map : mode == 'duel' ? G.maps.duel : '';
+  if (known(want)) return want;
+  const l = MAPS.filter(id => !room || got[id]);
+  return pick(l.length > 1 ? l.filter(id => id != last) : l);
+}
+
+G.maps = {
+  known, load, go, next, reveal, has: id => !!got[id], get: id => got[id],
+  all: () => Promise.all(MAPS.map(load)),
+  here: () => MAPS.every(id => got[id]),
+  // the pick for a 1v1 against a bot, '' is random. The pick for a room is in net.js
+  duel: '',
+  played(id) {
+    last = id;
+    try { localStorage.setItem(KEY, id); } catch { /* private window */ }
+  },
+};

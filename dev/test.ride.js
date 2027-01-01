@@ -187,7 +187,7 @@ const parts = {
       H.keys('KeyW', a && 'Space');
       H.watch(v, kind + ' roof', 2.6, fps);
     }
-    if (kind == 'buggy') for (const [x, z, yaw] of G.mode == 'practice' ? [[15.5, 24, 0], [15.5, 22, 0]] : [[33, 0, Math.PI / 2], [0, -33.5, Math.PI]]) for (const fast of [0, 1]) {
+    if (kind == 'buggy') for (const [x, z, yaw] of G.mode == 'practice' ? [[20.5, 26, 0], [20.5, 24, 0]] : [[41, 0, Math.PI / 2], [0, -41.5, Math.PI]]) for (const fast of [0, 1]) {
       H.note = `ramp ${x} ${z}`; H.put(v, x, 0, z, yaw, 8); H.keys('KeyW', fast && 'Space'); H.watch(v, kind + ' ramp', 1.6, fps);
     }
     H.keys(); H.note = '';
