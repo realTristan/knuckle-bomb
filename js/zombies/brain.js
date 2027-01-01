@@ -3,6 +3,7 @@
 import { V, arr, clamp, rr } from '../core.js';
 import { KINDS } from './kinds.js';
 import { chilled } from '../weapons/combat.js';
+import * as moves from './moves.js';
 
 const GRAV = 25, CLIMB = 4.2, TALL = 10, RISE = 1.3, STUCK = 12, FORCE = 30, HIGH = 1.5;
 const LEAP = 3, UP = 2;                  // kinds of a step, see bots/nav.js
@@ -17,7 +18,7 @@ export function clear() { bitten.clear(); smashT = 0; }
 
 // ---------- harm ----------
 // the host says who was bitten, the owner of that player takes it
-function bite(p, dmg, from, knock) {
+export function bite(p, dmg, from, knock) {
   A.subVectors(p.p, from).setY(0).normalize().y = .45;
   const harm = dmg * (1 + .04 * Math.max(0, G.zombies.s.wave - 1));
   G.send('zbite', { id: p.id, dmg: +Math.min(harm, 150).toFixed(1), d: arr(A.normalize()), k: knock });
@@ -42,7 +43,7 @@ function open(a, b) {
   const l = C.length();
   return l < 1 || !G.world.ray(a, C.multiplyScalar(1 / l), l - .5);
 }
-const sight = (z, p) => open(A.copy(z.p).setY(z.p.y + 1.8 * z.scale), B.copy(p.p).setY(p.p.y + 1.6));
+export const sight = (z, p) => open(A.copy(z.p).setY(z.p.y + 1.8 * z.scale), B.copy(p.p).setY(p.p.y + 1.6));
 // does anybody look at it
 function seen(z) {
   for (const p of G.players.values()) {
@@ -64,14 +65,14 @@ function mind(z) {
 function choose(z, b) {
   let best = null, top = 1e9;
   for (const p of G.players.values()) {
-    if (!Z.standing(p)) continue;
+    if (!Z.standing(p) || Z.shut?.(p.p)) continue;
     const s = flat(z.p, p.p) + Math.abs(z.p.y - p.p.y) * 2 - (p === b.goal ? 4 : 0);
     if (s < top) { top = s; best = p; }
   }
   if (best !== b.goal) { b.goal = best; b.best = 1e9; b.bestT = G.time; b.pathT = Math.min(b.pathT, G.time); }
 }
 function findPath(z, b, to) {
-  const nav = G.bots?.map?.();
+  const nav = G.bots?.map?.(), was = b.at >= 0 && b.at < b.path.length && !b.tries ? b.path[b.at] : -1;
   b.at = -1;
   if (!nav) return;
   const from = nav.nearest(z.p), end = nav.nearest(to);
@@ -80,6 +81,9 @@ function findPath(z, b, to) {
   // already past the first place: do not turn back for it
   const n = nav.nodes[b.path[0] >> 2];
   if (b.path.length > 1 && flat(n, z.p) < 2.2 && Math.abs(n.y - z.p.y) < 1.6) b.at = 1;
+  // on its way to a place that is on the new path too: go on, or it would walk to and fro between two
+  const on = b.path.indexOf(was);
+  if (on > b.at && on < 4) b.at = on;
 }
 // where to walk now: the next place on the path, or straight at the goal. Gives the kind of the step
 const way = V();
@@ -185,10 +189,15 @@ function think(z, dt) {
 
   let wx = 0, wz = 0, kind = 0;
   const busy = ice || bubble || dance || z.stun > 0;
+  // a special move, see moves.js
+  const held = moves.run(z, b, p, d, busy, dt);
+  if (held == 'own') { b.bestT = t; return; }
   if (z.act == 'hurt' && t - z.actT > .3) z.act = 'walk';
   if (busy) {
     if (z.act == 'swing') z.act = 'walk';
     if (dance) z.yaw += dt * 7;
+  } else if (held) {
+    b.bestT = t;
   } else if (z.act == 'swing') {
     const gone = t - z.actT;
     if (!b.done && gone >= K.swing * .55) { b.done = true; strike(z, b, p); if (!z.alive) return; }
@@ -277,7 +286,7 @@ function climb(z, b) {
   b.climbing = true;
   b.from = z.p.y;
 }
-function turn(z, x, zz, k) {
+export function turn(z, x, zz, k) {
   const a = Math.atan2(-x, -zz);
   z.yaw += Math.atan2(Math.sin(a - z.yaw), Math.cos(a - z.yaw)) * Math.min(1, k);
 }
@@ -286,10 +295,10 @@ function apart(dt) {
   const l = Z.list, k = Math.min(1, dt * 12);
   for (let i = 0; i < l.length; i++) {
     const a = l[i];
-    if (!a.alive) continue;
+    if (!a.alive || a.sk == 'under') continue;
     for (let j = i + 1; j < l.length; j++) {
       const q = l[j];
-      if (!q.alive || Math.abs(a.p.y - q.p.y) > HIGH) continue;
+      if (!q.alive || q.sk == 'under' || Math.abs(a.p.y - q.p.y) > HIGH) continue;
       let x = q.p.x - a.p.x, z = q.p.z - a.p.z;
       const d = Math.hypot(x, z), over = a.r * a.scale + q.r * q.scale - d;
       if (over <= 0) continue;

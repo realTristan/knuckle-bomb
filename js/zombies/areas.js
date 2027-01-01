@@ -1,0 +1,135 @@
+// The parts of the map that open as the waves go up. The map says where they are and opens them (maps/stop.js). Which
+// are open follows from the wave alone, so everybody, late joiners and a new host too, has the same, with no message.
+import * as STOP from '../maps/stop.js';
+import { V, arr, pick } from '../core.js';
+import { specials } from '../guns/index.js';
+import { KINDS, IDS } from './kinds.js';
+
+const ARROW_FOR = 12, NAME_FOR = 2.6, CRATE = 64;   // crate numbers below are the map's own, see js/rules.js
+const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10Zm3 0h6V7a3 3 0 0 0-6 0Z"/></svg>';
+let G, at = 0, door = null, doorT = -99, named = 0;
+let row = null, text = null, label = null;
+
+const here = () => G.world?.map?.kind == 'stop' && !!STOP.openArea;
+// those that open later, in the order they do
+const all = () => (here() ? STOP.AREAS.filter(a => a.wave > 1) : []);
+const open = i => !!STOP.isOpen?.(i);
+const areaOf = p => STOP.areaAt?.(p.x, p.z) || 0;
+// in a part that is still closed
+export const shut = p => !!G.world.map?.shut?.(p.x, p.z);
+const ground = (x, z) => G.world.ground(x, z, 3);
+
+export function init(g) { G = g; }
+export function clear() { at = 0; door = null; doorT = -99; named = 0; }
+// opens or closes to fit the state. Gives the areas that opened just now
+export function sync(D) {
+  const l = all(), wave = D && D.phase != 'wait' ? D.wave : 0, fresh = [];
+  if (!D) return fresh;
+  if (l.some(a => a.wave > wave && open(a.id))) STOP.closeAll();
+  for (const a of l) if (a.wave <= wave && !open(a.id)) { STOP.openArea(a.id); fresh.push(a); }
+  return fresh;
+}
+// a break has begun: the big moment. Only the host puts down the treat
+export function onBreak(D, host) {
+  const fresh = sync(D);
+  if (!fresh.length || G.phase != 'play') return;
+  // a gate to a part that is still closed stays
+  door = fresh.flatMap(a => (a.gates || []).filter(g => g.to == null || open(g.to)));
+  doorT = G.time;
+  const a = fresh[fresh.length - 1];
+  G.ui?.banner?.(`The ${a.name} is open`, D.wave > 1 ? `Wave ${D.wave - 1} cleared` : '');
+  for (const g of door) burst(g);
+  G.fx?.shake?.(.6);
+  G.audio?.play?.('zombie_open', { own: true });
+  if (!host) return;
+  for (const o of fresh) {
+    // on the floor if there is such a spot
+    const c = o.crates?.find(q => !q[2]) || o.crates?.[0];
+    if (c) G.send('crate', { i: CRATE + o.id, p: arr(V(c[0], c[2] || 0, c[1])), k: pick(specials()) });
+  }
+}
+// true right after the banner, so that nothing else writes over it
+export const news = () => G.time >= doorT && G.time - doorT < 1;
+// where the HUD arrow points: the nearest of the gates that just went
+export function way(me) {
+  if (!door?.length || G.time - doorT > ARROW_FOR || G.time < doorT) return null;
+  let best = null, top = 1e9;
+  for (const g of door) {
+    const d = Math.hypot(g.x - me.p.x, g.z - me.p.z);
+    if (d < top) { top = d; best = g; }
+  }
+  return V(best.x, ground(best.x, best.z) + 1, best.z);
+}
+const R = (a, b) => a + Math.random() * (b - a);
+function burst(g) {
+  const fx = G.fx;
+  if (!fx) return;
+  const y = ground(g.x, g.z), c = Math.cos(g.yaw || 0), s = Math.sin(g.yaw || 0), w = g.w || 4;
+  for (let i = 0; i < 14; i++) {
+    const u = (i / 13 - .5) * w, p = V(g.x + c * u, y + R(.3, 2.4), g.z - s * u);
+    fx.smoke?.({ p, v: V(R(-2, 2), R(.5, 3), R(-2, 2)), s: R(.8, 1.5), life: R(.8, 1.5), grow: .3, drag: 2, c: '#fff6e8', c2: '#c9b199' });
+    fx.cube?.({ p, v: V(R(-6, 6), R(4, 11), R(-6, 6)), s: R(.14, .34), c: i % 3 ? '#c6823c' : '#ffcb1f', life: R(.7, 1.3), g: 20, b: .4, fl: y + .1 });
+  }
+  fx.ring?.(V(g.x, y + .2, g.z), w * 1.4, .5, '#fff3a0', 1);
+}
+
+// ---------- zombies ----------
+const standing = () => [...G.players.values()].filter(p => !p.dummy && p.alive && !G.zombies.isDown(p));
+// the ways in to choose from. The map lists those of open areas only: mostly one with people in it is picked
+export function from(gates) {
+  const opened = all().filter(a => open(a.id));
+  if (!opened.length) return gates;
+  const people = standing(), among = people.map(p => areaOf(p.p)).filter(i => i);
+  let i = 0;
+  if (among.length && Math.random() < .8 * among.length / people.length) i = pick(among);
+  else if (Math.random() < .15) i = pick(opened).id;
+  const out = gates.filter(g => areaOf(g.p) == i);
+  return out.length ? out : gates;
+}
+// the kinds of an area come once it is open, mostly out of its own ways in
+export function kind(g, wave) {
+  if (!here()) return null;
+  const i = areaOf(g.p);
+  const may = IDS.filter(k => { const own = KINDS[k].area; return own && open(own) && (!i || own == i) && (KINDS[k].from || 0) <= wave; });
+  const inside = i && standing().some(p => areaOf(p.p) == i);
+  if (!may.length || Math.random() >= (!i ? .05 : inside ? .65 : .35)) return null;
+  let r = Math.random() * may.reduce((s, k) => s + (KINDS[k].weight || 1), 0);
+  return may.find(k => (r -= KINDS[k].weight || 1) < 0) || may[0];
+}
+
+// ---------- on screen ----------
+function build() {
+  const top = document.querySelector('#hud .z-top');
+  if (!top) return false;
+  row = document.createElement('div');
+  row.className = 'z-area box';
+  row.innerHTML = LOCK + '<span></span>';
+  text = row.lastChild;
+  label = document.createElement('div');
+  label.className = 'z-place';
+  row.hidden = label.hidden = true;
+  top.querySelector('.z-info').after(row, label);
+  return true;
+}
+export function update() {
+  if (!row && !build()) return;
+  const next = all().find(a => !open(a.id)), D = G.zombies.s, me = G.self();
+  const show = !!next && D.phase != 'wait' && D.phase != 'over';
+  row.hidden = !show;
+  const t = show ? `${next.name} opens at wave ${next.wave}` : '';
+  if (text.textContent !== t) text.textContent = t;
+  const i = me?.alive && here() ? areaOf(me.p) : 0;
+  if (i != at) {
+    at = i;
+    if (i) {
+      label.textContent = STOP.AREAS[i].name;
+      // starts the fade again
+      label.hidden = true; void label.offsetWidth; label.hidden = false;
+      named = performance.now() + NAME_FOR * 1000;
+    }
+  }
+  if (!label.hidden && performance.now() > named) label.hidden = true;
+}
+export function reset() {
+  if (row) row.hidden = label.hidden = true;
+}

@@ -1,6 +1,7 @@
 // Computer monkes and practice dummies. The host runs them, with the player's body (bots/body.js),
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
+import { gone } from './zombies/moves.js';
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { STYLES } from './names.js';
 import { tierOf } from './ranks.js';
@@ -219,7 +220,7 @@ function aimFor(p, b, k, x, y, z, secs) {
 function wander(p, b, k, test, secs) {
   let best = null, top = -1e9;
   for (let i = 0; i < 9; i++) {
-    const n = pick(nav.nodes), s = test(n) + Math.random() * 6;
+    const n = pick(nav.open), s = test(n) + Math.random() * 6;
     if (s > top) { top = s; best = n; }
   }
   if (best) aimFor(p, b, k, best.x, best.y, best.z, secs);
@@ -308,7 +309,7 @@ function place(p, b, foe, hide) {
   const want = clamp((G.weapons.defs?.[p.w]?.range || 20) * .42, 5, 15);
   let best = null, top = -1e9;
   for (let i = 0, n = 0; i < 40 && n < 10; i++) {
-    const q = pick(nav.nodes), l = Math.hypot(q.x - p.p.x, q.z - p.p.z);
+    const q = pick(nav.open), l = Math.hypot(q.x - p.p.x, q.z - p.p.z);
     if (l > 13 || l < 1.5 || Math.abs(q.y - p.p.y) > 4) continue;
     n++;
     const d = Math.hypot(q.x - foe.p.x, q.z - foe.p.z), s = -l - Math.abs(d - want) * (hide ? .25 : .7) - (d < 4 ? 8 : 0);
@@ -371,7 +372,8 @@ const near = [null, null, null], far = [0, 0, 0], mid = V();
 function mark(p, b) {
   near.fill(null); far.fill(1e9);
   for (const z of G.zombies.list) {
-    if (!z.alive) continue;
+    // not one that cannot be hit just now
+    if (!z.alive || gone(z)) continue;
     let s = p.p.distanceTo(z.p) - (z.k == 'spitter' || z.k == 'chief' ? 3 : 0) - (z.id == b.target ? 2 : 0);
     for (let i = 0, q = z; i < 3; i++) if (s < far[i]) { const t = far[i], o = near[i]; far[i] = s; near[i] = q; s = t; q = o; }
   }
@@ -385,14 +387,16 @@ function mark(p, b) {
 // the middle of the people who still stand, or of the bots when no person does
 function group(p) {
   for (const people of [true, false]) {
-    let n = 0;
+    let n = 0, by = null;
     mid.set(0, 0, 0);
     for (const q of G.players.values()) {
       if (q === p || q.dummy || !q.alive || G.zombies.isDown(q) || people && q.bot) continue;
       mid.add(q.p);
       n++;
+      if (!by || p.p.distanceToSquared(q.p) < p.p.distanceToSquared(by.p)) by = q;
     }
-    if (n) return mid.divideScalar(n);
+    // far apart, say in two parts of the map: the middle is nowhere, so stay with the nearest
+    if (n) return mid.divideScalar(n).distanceTo(by.p) > 12 ? mid.copy(by.p) : mid;
   }
   return mid.copy(G.world.map?.hold || G.world.spawns[0]);
 }

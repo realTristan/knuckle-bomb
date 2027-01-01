@@ -121,7 +121,7 @@ function galleon(P, m, b) {
   h.fill(-9, 5, -3, 2, 2, 2, '#d9a866'); h.fill(5, 5, 2, 2, 2, 2, '#c98a52'); h.fill(-5, 5, 2, 1, 1, 3, INK);
   // the bowsprit, and a plank to walk on each side
   for (let i = 0; i < 6; i++) h.put(19 + i, 5, 0, i % 2 ? '#8a4a30' : YEL);
-  h.fill(1, 4, -8, 1, 1, 3, '#d9a866'); h.fill(-2, 4, 6, 1, 1, 4, '#d9a866'); h.del(-2, 5, 5); h.del(1, 5, -5);
+  h.fill(1, 4, -8, 1, 1, 3, '#d9a866'); h.fill(-2, 4, 6, 1, 1, 2, '#d9a866'); h.del(-2, 5, 5); h.del(1, 5, -5);
   // masts never break. Nests, yards and sails hang on them and do
   for (const [u, top, wide] of [[-9, 19, 4], [5, 21, 5]]) {
     const x = o.x + u, z = o.z;
@@ -277,15 +277,13 @@ export function match() {
 
   // ---------- the inflatables
   toys.slide(m, chute, 33, -34); P.push(chute);
-  toys.flamingo(m, 31, -4, 2); toys.duck(m, -31, -5, 0);
-  toys.pillow(m, -34, -28, 1); toys.tramp(m, -25, -18, 24);
-  toys.iceberg(m, 14, 32); toys.course(m, -28, 36); toys.banana(m, -20, 28, 0);
-  toys.tramp(m, 26, 9, 23); toys.tramp(m, 4, 27, 22);
-  toys.donut(m, 23, -19); toys.donut(m, 23, 27); toys.donut(m, -27, 5);
-  toys.log(m, -35, -15, 1); toys.log(m, 24, 38, 0);
-  // stepping pads: one at the beach, one on the other side of the lane where the boats go
-  [[0, -17], [-13, -11], [13, -11], [17, 2], [-17, 3], [12, 12], [-11, 12], [1, 17], [26, -12], [-36, -35], [37, 4], [37, -13], [-38, 1], [-7, 28], [29, 2]]
-    .forEach(([x, z], i) => toys.pad(m, x, z, PADS[i % 6]));
+  // three jumping routes far out, so the water round the island stays open
+  // west: galleon to fishing boat
+  toys.pillow(m, -34, -32); toys.pad(m, -29, -23, PADS[0]); toys.duck(m, -32, -13, 0); toys.donut(m, -32, -1);
+  // east: slide to yacht
+  toys.tramp(m, 24, -21, 24); toys.flamingo(m, 32, -8, 2); toys.pad(m, 32, 2, PADS[2]);
+  // south: yacht, wreck, fishing boat
+  toys.iceberg(m, 18, 33); toys.course(m, -25, 36);
   inflate(m);
   m.plans = P;
 
@@ -296,14 +294,14 @@ export function match() {
   }
   m.root.add(b.mesh(mats.decor, true));
   floor(m);
-  const far = afar(m), near = floats(m, [[-20, -11], [25, 18], [-24, 17.5], [39, -26], [13, 24], [-40, -22]], [[-22, 12, 3, '#ffb52e', '#ff6f2e'], [22, -9, 3.4, '#4fa3ff', YEL], [8, 22, 2.6, '#ff6fa8', CREAM], [-14, -22, 3, '#8df08a', '#2f9e57']]);
+  const far = afar(m), near = floats(m, [[39, -26], [-40, -22]], [[-22, 12, 3, '#ffb52e', '#ff6f2e'], [22, -9, 3.4, '#4fa3ff', YEL], [8, 22, 2.6, '#ff6fa8', CREAM], [-14, -22, 3, '#8df08a', '#2f9e57']]);
   m.tick = t => { far(t); near(t); };
 
   m.labels.push({ t: 'SPLASH BAY', c: YEL, x: -3.5, y: 6.5, z: -24.96, w: 7 }, { t: 'FISH', c: CYAN, x: -27.96, y: 5.1, z: 15.5, w: 3.6, ry: Math.PI / 2 }, { t: 'JUICE', c: '#ff8ac0', x: -1, y: 11.5, z: 10.04, w: 3.6 });
-  m.spawns = [[5.5, 6, 6.5], [-8.5, 6, -1], [8.5, 6, -2.5], [-13.6, 9, -27.1], [1, 9, -34], [-33, 6, 9.5], [-33, 7, 27], [32.5, 6, 33], [30.5, 6, 11], [31, 12, -35], [24, 5, 38], [-36, 5, 36], [-33, 5, -4.5], [33, 5, -5]].map(p => spot(...p));
-  m.crates = [[4.5, 9, -28.3], [-18, 13, -30.5], [-30.7, 8, 11.4], [32, 10, 25], [-4.5, sand(-4.5, 12), 12], [14, 11, 32], [33, 12, -33], [-24, 5, 28], [24, 4, -4], [-22, 4, 20], [6.5, 4, 41]].map(p => V(...p));
+  m.spawns = [[5.5, 6, 6.5], [-8.5, 6, -1], [8.5, 6, -2.5], [-13.6, 9, -27.1], [1, 9, -34], [-33, 6, 9.5], [-33, 7, 27], [32.5, 6, 33], [30.5, 6, 11], [31, 12, -35], [-34.5, 5, -13], [-32.5, 5, 36], [-34.2, 5, -1], [30, 5, -8]].map(p => spot(...p));
+  m.crates = [[4.5, 9, -28.3], [-18, 13, -30.5], [-30.7, 8, 11.4], [32, 10, 25], [-4.5, sand(-4.5, 12), 12], [18, 11, 33], [33, 12, -33], [-24, 4, 28], [24, 4, -4], [-22, 4, 20], [6.5, 4, 41]].map(p => V(...p));
   m.spots = { banana: V(0, 6, -1), chopper: spot(32.5, 10, 21.5, Math.PI), boat: spot(21.5, 4, 3, 0), boat2: spot(-21.5, 4, 0, 0), boat3: spot(41, 4, -18, 0), boat4: spot(-14, 4, -41, Math.PI / 2),
-    power: [[-12.2, 20, -32.3], [1.8, 22, -32.3], [20.5, 10, -30.5], [-32.5, 6, 7.7], [-30.8, 11, 20], [-1.6, 18, -2.3], [27, 13, -4], [-29, 9, -5], [4, 16, 33.4], [-4, 5, -31], [-34, 5, -28], [33, 4, -24], [23, 4, -19], [-27, 4, 5]].map(p => V(...p)) };
+    power: [[-12.2, 20, -32.3], [1.8, 22, -32.3], [20.5, 10, -30.5], [-32.5, 6, 7.7], [-30.8, 11, 20], [-1.6, 18, -2.3], [28, 13, -8], [-30, 9, -13], [4, 16, 33.4], [-4, 5, -31], [-34, 5, -32], [33, 4, -24], [17, 4, -22], [-27, 4, 5]].map(p => V(...p)) };
   // rounds on the water, for the bots: one round the island, one along the edge, one through the gaps in the west
   const round = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283) * r, Math.sin(i / n * 6.283) * r]);
   m.lanes = [round(21.6, 16), [[41.6, -37], [41.6, 36], [36, 41.8], [-36, 41.8], [-41.6, 36], [-41.6, -36], [-36, -41.6], [37, -41.6]]];
@@ -346,9 +344,9 @@ export function duel() {
   // in the water: a fat ring with a trampoline in the middle, and things to hide behind on both sides
   toys.tramp(m, 0, 0, 20);
   const twice = (f, x, z, ...a) => { f(m, x, z, ...a); f(m, -x, -z, ...a); };
-  twice(toys.pad, 4, 10, PADS[0]); twice(toys.pad, -4, 11, PADS[2]); twice(toys.pad, 9, 4, PADS[1]); twice(toys.pad, -13, 7, PADS[5]);
-  for (const s of [1, -1]) { toys.tower(m, 5 * s, 6 * s); toys.tower(m, -11 * s, 3 * s); toys.tower(m, 13 * s, 8 * s); toys.tower(m, -5 * s, 6 * s); }
-  toys.log(m, 8, -1, 0); toys.log(m, -8, 1, 2);
+  // few things and wide water between them
+  twice(toys.pad, 0, 9, PADS[0]); twice(toys.pad, 12, 1, PADS[1]);
+  for (const s of [1, -1]) { toys.tower(m, 8 * s, 7 * s); toys.tower(m, -8 * s, 7 * s); }
   inflate(m);
   seabed(m, { half: 50 });
   // palms on small islands look over the walls, and a mast with a flag in each colour

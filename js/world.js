@@ -4,7 +4,7 @@ import { TIME } from './toon.js';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
 import * as water from './world/water.js';
 import { under, tick as tickSoft } from './world/soft.js';
-import { N, HALF, TALL, CELLS, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
+import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
 // rays and destruction all read the same numbers and every client gets the same result from the same seed.

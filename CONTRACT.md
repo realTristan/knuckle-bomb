@@ -90,7 +90,9 @@ Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V
 - zombies.js has the waves, going down and getting up, damage and the network. kinds.js the numbers of each kind, brain.js walking and attacking (host only), look.js drawing, hud.js the screen, sound.js the sounds. Bots that help: js/bots.js.
 - Everybody keeps the whole state, so anybody can go on as host. `G.targets()` gives players and zombies: use it, and not G.players, for whatever looks for somebody to hurt. `G.rules.hit` on a zombie goes to `G.zombies.hit`.
 - The host sends zbreak{n,until}, zwave{n}, zover{n}, zdown{id}, zup{id,by}, zdie, zbite, zspit, zpop, zstomp and eight times a second zs{t,l}. A client says what it hit with zhit. What a match has and Zombies has not is in NOT_ZOMBIE (js/net/schema.js).
+- areas.js: parts of `stop` open at the break before waves 3, 6, 9 and 12. Which ones follows from the wave alone (no message); the host drops a crate in a new one. Kinds with `area` only come once it is open.
 - The map is `stop`. It has `hold` (where everybody starts) and `gates` (where zombies come from).
+- It has five areas, js/maps/areas.js: `AREAS` (name, wave, box, gates, spawns, crates, power), `closeAll()` for a new game leaves only the middle open, `openArea(i)` opens one. Both may be called again without harm. Paths, `gates`, crates and power ups follow. Every page has to call them, nothing is sent.
 - Checks: dev/test.zombie.js waves, down, bots, net.
 
 ## Names

@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { V, clamp, lerp, rr, pick } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { KINDS } from './kinds.js';
+import * as more from './look2.js';
 
-const PI = Math.PI, TAU = PI * 2, ZOMBIES = 48, GATES = 12;
+const PI = Math.PI, TAU = PI * 2, ZOMBIES = 48, GATES = 32;
 const A = V(), B = V(), S = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 const ROOT = new THREE.Matrix4(), TORSO = new THREE.Matrix4(), HEAD = new THREE.Matrix4(), ARM = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4();
 
@@ -20,9 +21,10 @@ const BUILD = {
   brute,
   chief: { ...brute, tall: 3.3, head: 1.08, neck: [1.36, .34], extra: 'crown', tint: [1.08, .74, 1.02] },
 };
+Object.assign(BUILD, more.build(walker));
 const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'], RED = ['#7a0f1d', '#520811'];
 
-let G, root, mat, mesh = {}, ink, glowDisc, glowWall, bars, ready = false, views = new WeakMap(), flying = [], gates = [];
+let G, root, mat, mesh = {}, ink, glowDisc, glowWall, bars, ready = false, views = new WeakMap(), flying = [], gates = [], rev;
 let t = 0, moanT = 0, moans = [0, 0, 0], mist = 0, coming = 0, since = 0, tick = false, dying = -1, part = 0, seed = 0, floor = 0, map = null;
 const HIT = V();
 
@@ -150,6 +152,7 @@ function pose(z, v, now, dt) {
   if (stagger) {
     P.lean -= .5 * stagger; P.hx -= .45 * stagger; P.hz += odd * .3 * stagger; P.aL -= .5 * stagger; P.oL += .6 * stagger; P.oR -= .6 * stagger; P.jaw += .4 * stagger;
   }
+  more.pose(z, P, v, t, !z.alive || z.act == 'dead');
   v.hy += (stare(z) - v.hy) * Math.min(1, dt * 6);
   P.hy = v.hy - P.twist;
 }
@@ -158,6 +161,8 @@ function draw(z, dt) {
   if (dead && G.time - z.actT > 1.6) return;
   const size = z.scale || 1, fuse = z.k == 'popper' && z.act == 'swing' && !dead ? clamp((G.time - z.actT) / (KINDS.popper.swing * .55), 0, 1) : 0;
   if (!dead) v.ph += dt * (v.speed / size) * (z.act == 'run' ? 1.5 : 2.6);
+  if (k.kind) more.need(k.kind, G.assets);
+  if (!dead && more.under(z, ctx())) return;
   pose(z, v, now, dead ? 0 : dt);
   seed = z.seed | 0; part = 0; floor = z.p.y; dying = dead ? G.time - z.actT : -1;
   HIT.copy(z.hitDir || A.set(0, 0, 0));
@@ -167,18 +172,18 @@ function draw(z, dt) {
   if (fuse) { const g = fuse * (1.2 + Math.sin(t * (18 + fuse * 30))); K.r *= 1 + g * 1.4; K.g *= 1 + g * .35; }
 
   joint(ROOT, M.identity(), z.p.x, z.p.y + P.y * size, z.p.z, 0, z.yaw + PI, 0, size);
-  const swell = 1 + fuse * .3 + (z.k == 'popper' ? Math.sin(t * 5 + seed) * .025 : 0);
+  const swell = 1 + fuse * .3 + more.swell(z, t) + (z.k == 'popper' ? Math.sin(t * 5 + seed) * .025 : 0);
   joint(TORSO, ROOT, 0, k.hip, 0, P.lean, P.twist, P.roll);
-  piece(k.body, joint(M, TORSO, 0, 0, 0, 0, 0, 0, k.wide[0] * swell, k.wide[1] * swell, k.wide[2] * swell));
+  piece(more.faded(z, k.body), joint(M, TORSO, 0, 0, 0, 0, 0, 0, k.wide[0] * swell, k.wide[1] * swell, k.wide[2] * swell));
   for (const side of [1, -1]) {
     const left = side > 0;
     joint(ARM, TORSO, side * k.sh[0] * swell, k.sh[1], 0, (left ? P.aL : P.aR) - P.lean, 0, left ? P.oL : P.oR, ...k.arms);
-    piece(k.arm, ARM);
-    piece('leg', joint(M, ROOT, side * .24 * k.legs[0], k.hip, 0, left ? P.lL : P.lR, 0, side * .04, ...k.legs));
+    piece(more.faded(z, k.arm), ARM);
+    if (k.leg !== null) piece(k.leg || 'leg', joint(M, ROOT, side * .24 * k.legs[0], k.hip, 0, left ? P.lL : P.lR, 0, side * .04, ...k.legs));
   }
   joint(HEAD, TORSO, 0, k.neck[0] * swell, k.neck[1], P.hx - P.lean * .6, P.hy, P.hz - P.roll * .5, k.head);
-  piece('head', HEAD);
-  piece('jaw', joint(M, HEAD, 0, .17, .14, P.jaw, 0, .07));
+  piece(more.faded(z, k.skull || 'head'), HEAD);
+  piece(more.faded(z, k.jaw || 'jaw'), joint(M, HEAD, 0, .17, .14, P.jaw, 0, .07));
   if (k.extra == 'cheeks') {
     const k2 = z.act == 'swing' && !dead ? (G.time - z.actT) / KINDS.spitter.swing : 0, full = ease(clamp(k2 / .45, 0, 1)) * (k2 < .55 ? 1 : .3), c = 1.05 + Math.sin(t * 3 + seed) * .09 + full * .75;
     piece('cheeks', joint(M, HEAD, 0, .23, .45, 0, 0, 0, c * (1 + full * .15), c, c));
@@ -189,8 +194,15 @@ function draw(z, dt) {
     piece('rock', joint(M, ARM, -.05, -1.5, .34, t * .1, seed, 0, .95));
   }
 
-  if (!dead && k.body == 'brute' && z.hp < z.maxHp) bar(z, size * k.tall, z.k == 'chief' ? 2.4 : 1.6);
+  if (k.kind) more.extras(z, ctx(v, dead));
+
+  if (!dead && (k.body == 'brute' || z.k == 'tin') && z.hp < z.maxHp) bar(z, size * k.tall, z.k == 'chief' ? 2.4 : 1.6);
   if (!dead) effects(z, size, fuse);
+}
+// what look2.js draws with
+const C = { put, joint, piece, bit, K, ARM, HEAD, P, Q: new THREE.Quaternion(), S: V(), spin: a => C.Q.setFromEuler(E.set(0, a, 0)) };
+function ctx(v, dead) {
+  return Object.assign(C, { v, dead, t, tick, now: G.time, cam: G.cam.quaternion, speed: v?.speed });
 }
 function bar(z, h, w) {
   const share = clamp(z.hp / z.maxHp, 0, 1);
@@ -246,7 +258,8 @@ function drawShots() {
     A.subVectors(q.p, f.p);
     if (A.lengthSq() > 1e-6) f.dir.copy(A).normalize();
     f.p.copy(q.p);
-    if (q.k == 'rock') put(mesh.rock, M.compose(q.p, Q.setFromEuler(E.set(t * 7, t * 3, 0)), S.set(1.25, 1.25, 1.25)), K.set('#fff'));
+    if (q.k == 'case') { more.need('porter', G.assets); put(mesh['porter.case'], M.compose(q.p, Q.setFromEuler(E.set(t * 9, t * 4, 0)), S.set(1, 1, 1)), K.set('#fff')); }
+    else if (q.k == 'rock') put(mesh.rock, M.compose(q.p, Q.setFromEuler(E.set(t * 7, t * 3, 0)), S.set(1.25, 1.25, 1.25)), K.set('#fff'));
     else {
       put(mesh.goo, M.compose(q.p, Q.setFromUnitVectors(A.set(0, 0, 1), f.dir), S.set(1, 1, 1.2 + Math.sin(t * 30) * .15)), K.set('#fff'));
       if (tick) bit('cube', q.p.x, q.p.y, q.p.z, rr(-1, 1), rr(-1, 1), rr(-1, 1), rr(.08, .14), .4, pick(GOO), 9);
@@ -257,7 +270,7 @@ function drawShots() {
     if (f.seen) continue;
     flying.splice(i, 1);
     f.p.y -= .3;
-    if (f.k == 'rock') dust(f.p, 8, 4);
+    if (f.k == 'rock' || f.k == 'case') dust(f.p, 8, 4);
     else { splash(f.p, .3, 10, 1); play('zombie_splash', { p: f.p }); }
   }
 }
@@ -355,10 +368,12 @@ export function init(g) {
   bars = many(new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false }), ZOMBIES);
   bars.setColorAt(0, K.set('#fff'));
   bars.renderOrder = 9;
+  more.init(mesh, many, mat, ink);
   events();
 }
 // a new game, or none: the meshes are sent for
 export function clear() {
+  more.clear();
   views = new WeakMap(); flying.length = 0; moans.fill(0); coming = mist = moanT = 0;
   root.visible = false;
   map = null;
@@ -373,8 +388,9 @@ export function update(dt) {
     ready = true;
     G.gl.compileAsync(root, G.cam, G.scene).catch(() => {});
   }
-  if (map !== G.world.map) {
-    map = G.world.map;
+  // areas that open bring new gates
+  if (map !== G.world.map || rev !== map.rev) {
+    map = G.world.map; rev = map.rev;
     gates = (map.gates || []).slice(0, GATES).map(q => ({ p: vec(q.p) }));
   }
   const raw = G.raw || 0;
@@ -382,8 +398,10 @@ export function update(dt) {
   // dirt and drips come in steps, not with every frame
   tick = (since += raw) > .07;
   if (tick) since = 0;
+  more.prepare(G.assets);
   for (const o of root.children) o.count = 0;
   for (const z of G.zombies.list) draw(z, dt);
+  more.drawPuddles(ctx());
   drawShots();
   drawGates(raw);
   moan(raw);

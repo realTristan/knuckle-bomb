@@ -8,9 +8,12 @@ import { KINDS, IDS, ACTS } from './zombies/kinds.js';
 import * as brain from './zombies/brain.js';
 import * as look from './zombies/look.js';
 import * as hud from './zombies/hud.js';
+import * as moves from './zombies/moves.js';
+import * as areas from './zombies/areas.js';
 import { effects } from './weapons/combat.js';
 
 const FIRST = 6, BREAK = 12, MOST = 26, FALLEN = 1.6, SEND = .125;
+const NEAR = 22, FAR = 40;              // how far from people zombies like to come out
 const BLEED = 25, LIFT = 3, REACH = 2.2, UP_HP = 40, EYE = 2.3, LOW = .9;
 const PAYS = { zsplat: 1, zwave: 3, zchief: 8 }, PER = 4;        // splats for one banana
 const PHASES = ['wait', 'break', 'wave', 'over'];
@@ -33,7 +36,7 @@ const fresh = () => ({ wave: 0, phase: 'wait', at: 0, until: 0, todo: 0, down: {
 function refresh() {
   targets.length = 0;
   for (const p of G.players.values()) targets.push(p);
-  for (const z of list) targets.push(z);
+  for (const z of list) if (!moves.gone(z)) targets.push(z);
 }
 function make(n, kind, at, yaw = 0) {
   const K = KINDS[kind], wave = Math.max(1, D.wave);
@@ -46,6 +49,7 @@ function make(n, kind, at, yaw = 0) {
     act: 'rise', actT: G.time, hitT: -9, hitDir: V(0, 0, 1), by: null, burnBy: null, seed: Math.imul(n, 2654435761) >>> 0,
     from: at.clone(), to: at.clone(), blend: 1, yawTo: yaw,
   };
+  moves.born(z);
   list.push(z);
   byId.set(z.id, z);
   next = Math.max(next, n + 1);
@@ -60,13 +64,13 @@ const alive = () => { let n = 0; for (const z of list) if (z.alive) n++; return 
 // ---------- places ----------
 const hold = () => G.world.map?.hold || G.world.spawns[0];
 const gates = () => G.world.map?.gates || G.world.spawns.map(p => ({ p, yaw: 0 }));
-// far from everybody, mostly, and never twice the same way
+// out of reach of everybody, but not at the other end of a big map, and never twice the same way
 function gate() {
   let best = null, top = -1e9;
-  for (const g of gates()) {
-    let near = 22;
+  for (const g of areas.from(gates())) {
+    let near = 1e9;
     for (const p of G.players.values()) if (standing(p)) near = Math.min(near, Math.hypot(p.p.x - g.p.x, p.p.z - g.p.z));
-    const s = near + Math.random() * 14;
+    const s = near > 1e8 ? Math.random() : Math.min(near, NEAR) - Math.max(0, near - FAR) * .6 + Math.random() * 14;
     if (s > top) { top = s; best = g; }
   }
   return best;
@@ -93,7 +97,7 @@ function putBack(p) {
 // ---------- damage ----------
 // Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
 function hit(z, dmg, o = {}) {
-  if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') return;
+  if (!on() || !z.alive || moves.gone(z) || !(dmg > 0) || G.phase != 'play') return;
   const by = o.by?.id ?? o.by ?? null;
   const d = o.dir?.isVector3 ? o.dir : Array.isArray(o.dir) ? A.fromArray(o.dir) : null;
   const m = {
@@ -104,11 +108,13 @@ function hit(z, dmg, o = {}) {
   const p = P(by);
   if (!p || !G.mine(p)) return;
   z.hitT = G.time;
-  G.local('zhurt', { id: z.id, dmg: m.dmg, by, head: m.head });
+  G.local('zhurt', { id: z.id, dmg: moves.harm(z, m), by, head: m.head });
   G.net?.broadcast('zhit', m);
 }
 function apply(z, m) {
   const K = KINDS[z.k];
+  if (moves.gone(z)) return;
+  m.dmg = moves.harm(z, m);
   z.hp -= m.dmg;
   z.hitT = G.time;
   z.by = m.id;
@@ -120,7 +126,7 @@ function apply(z, m) {
     if (z.v.y > 3) z.ground = false;
   }
   G.local('zhurt', { id: z.id, dmg: m.dmg, by: m.id, head: m.head });
-  if (z.hp <= 0) return kill(z);
+  if (z.hp <= 0) return moves.lasts(z) || kill(z);
   const p = m.id != null && P(m.id);
   if (p) effects(z, { to: z.id, by: m.id, w: m.w, dmg: m.dmg }, p);
   // a good one makes it stagger. The big ones do not care
@@ -160,6 +166,7 @@ function onDie(d, from) {
   if (!on() || !fromHost(from)) return;
   const z = byId.get(d.id);
   if (z?.alive) { z.alive = false; z.hp = 0; z.act = 'dead'; z.actT = G.time; }
+  moves.died(d);
   const p = d.by != null && P(d.by);
   if (!p) return;
   const n = D.splats[p.id] = (D.splats[p.id] || 0) + 1;
@@ -227,6 +234,7 @@ function fly() {
     const q = D.shots[i], k = (G.time - q.at) / q.t;
     if (k < 1) { q.p.lerpVectors(q.from, q.to, k).y += q.t * q.t * 14 * k * (1 - k); continue; }
     D.shots.splice(i, 1);
+    if (q.k == 'case') { moves.land(q); continue; }
     const rock = q.k == 'rock';
     if (rules()) brain.splash(A.copy(q.to).setY(q.to.y + 1), rock ? 2.8 : 2, rock ? 28 : KINDS.spitter.dmg, rock ? 16 : 5);
   }
@@ -234,11 +242,13 @@ function fly() {
 
 // ---------- waves ----------
 const count = n => Math.round(6 + 3.2 * n + 2 * (people().length - 1));
-function choose() {
+function choose(g) {
   if (D.boss && D.todo <= count(D.wave) / 2) { D.boss = false; return 'chief'; }
+  const local = areas.kind(g, D.wave);
+  if (local) return local;
   let brutes = 0;
   for (const z of list) if (z.alive && z.k == 'brute') brutes++;
-  const open = IDS.filter(k => KINDS[k].from <= D.wave && (k != 'brute' || brutes < 3));
+  const open = IDS.filter(k => !KINDS[k].area && KINDS[k].from <= D.wave && (k != 'brute' || brutes < 3));
   let r = Math.random() * open.reduce((s, k) => s + KINDS[k].weight, 0);
   return open.find(k => (r -= KINDS[k].weight) < 0) || 'walker';
 }
@@ -251,6 +261,7 @@ function onBreak(d, from) {
     else p.hp = p.maxHp;
     if (d.n > 1 && rules()) pay(p.id, 'zwave');
   }
+  areas.onBreak(D, rules());
 }
 function onWave(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || D.phase != 'break') return;
@@ -277,7 +288,7 @@ function lead(raw) {
     if (n < MOST && t >= D.spawnT) {
       D.spawnT = t + Math.max(.3, 1.2 - D.wave * .06);
       const g = gate();
-      make(next, choose(), spot(g), g.yaw);
+      make(next, choose(g), spot(g), g.yaw);
       D.todo--;
       refresh();
     }
@@ -289,20 +300,21 @@ const r2 = x => Math.round(x * 100) / 100;
 function pack(z) {
   let bits = 0;
   for (let i = 0; i < STATUS.length; i++) if (z.st[STATUS[i]] > G.time) bits |= 1 << i;
-  return [z.n, IDS.indexOf(z.k), clamp(r2(z.p.x), -90, 90), clamp(r2(z.p.y), -30, 160), clamp(r2(z.p.z), -90, 90), r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))), ACTS.indexOf(z.act), Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6), bits];
+  return [z.n, IDS.indexOf(z.k), clamp(r2(z.p.x), -90, 90), clamp(r2(z.p.y), -30, 160), clamp(r2(z.p.z), -90, 90), r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))), ACTS.indexOf(z.act), Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6), bits, moves.code(z)];
 }
 const packed = () => list.filter(z => z.alive).map(pack);
-const fits = e => Array.isArray(e) && e.length == 9 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && IDS[e[1]] && ACTS[e[6]];
+const fits = e => Array.isArray(e) && e.length == 10 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && IDS[e[1]] && ACTS[e[6]];
 // what the host saw, for those who only draw
 function take(l) {
   const seen = new Set();
   for (const e of l) {
     if (!fits(e)) continue;
-    const [n, k, x, y, zz, yaw, act, share, bits] = e;
+    const [n, k, x, y, zz, yaw, act, share, bits, sk] = e;
     let z = byId.get('z' + n);
     if (z && !z.alive) continue;
     if (!z) z = make(n, IDS[k], A.set(x, y, zz), yaw);
     seen.add(z.id);
+    moves.unpack(z, sk);
     z.from.copy(z.p);
     z.to.set(x, y, zz);
     z.blend = 0;
@@ -348,6 +360,7 @@ function restore(s) {
   byId.clear();
   take(Array.isArray(s.l) ? s.l.slice(0, MOST * 2) : []);
   for (const z of list) { z.p.copy(z.to); z.from.copy(z.to); z.yaw = z.yawTo; }
+  areas.sync(D);
 }
 
 // ---------- module ----------
@@ -356,6 +369,8 @@ function clear() {
   list.length = targets.length = 0;
   byId.clear();
   brain.clear();
+  moves.clear();
+  areas.clear();
   next = 1;
   sendT = 0;
   if (D) refresh();
@@ -363,13 +378,15 @@ function clear() {
 export function init(g) {
   G = g;
   G.zombies = {
-    get on() { return on(); }, get s() { return D; }, list, targets, get: id => byId.get(id), hit, status, snapshot, restore, clear,
+    get on() { return on(); }, get s() { return D; }, list, targets, get: id => byId.get(id), make: (kind, at) => make(next, kind, at), hit, status, snapshot, restore, clear,
     isDown, settle, putBack,
     get left() { return D ? D.todo + alive() : 0; },
   };
-  brain.init(G, { list, standing, gate, spot, pop, hit, hold });
+  brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut });
   look.init(G);
+  moves.init(G, { standing, hold, kill, data: from => (on() && fromHost(from) ? D : null) });
   hud.init(G);
+  areas.init(G);
   for (const [t, f] of Object.entries({ zbreak: onBreak, zwave: onWave, zover: onOver, zdown: onDown, zup: onUp, zdie: onDie, zhit: onHit, zs: onState, zspit: onSpit, hurt: onHurt, zbite: brain.onBite })) G.on(t, f);
   for (const t of ['join', 'gone']) G.on(t, () => { if (D) refresh(); });
   G.on('renamed', ({ from, to }) => {
@@ -381,12 +398,15 @@ export function init(g) {
 export function reset() {
   look.clear();
   hud.reset();
+  areas.reset();
 }
 export function update(g, dt) {
   if (!on()) return;
+  areas.sync(D);
   if (G.phase == 'play' && dt > 0) {
     fallen(dt);
     fly();
+    moves.update(dt);
     for (let i = list.length; i--;) if (!list[i].alive && G.time - list[i].actT > FALLEN) remove(i);
     if (G.isHost) {
       if (rules()) lead(G.raw || dt);
@@ -396,5 +416,7 @@ export function update(g, dt) {
     refresh();
   }
   look.update(dt);
+  moves.look();
   hud.update(G.raw || 0);
+  areas.update();
 }

@@ -34,7 +34,7 @@ function rocks(P, m, list) {
   for (const [x, z, r, y = 2] of list) {
     fix(m, x, y, z, 1, r > 3 ? 2 : 1, 1);
     for (let i = -r - 1; i <= r + 1; i++) for (let k = -r - 1; k <= r + 1; k++) for (let j = -r; j <= 2; j++) {
-      const d = Math.hypot(i, k) + hash(x, i * 31 + k) * .9, w = j < 0 ? r * (1 - (j / r) ** 2) + .4 : j == 2 ? r * .45 : r + .2;
+      const d = Math.hypot(i, k) + hash(x, i * 31 + k) * .9, w = j < 0 ? r * (1 - (j / r) ** 2) + .4 : r + .2;
       if (d < w && !(i == 0 && k == 0 && (j == 0 || r > 3 && j == 1))) s.set(x + i, y + j, z + k, hash(7, i * 7 + k * 13 + j * 3 + x) < .09 ? '#8ff0ff' : ['#8a7bb5', '#9b8cc6', '#7a6ba5'][(i * 5 + k * 3 + j + 300) % 3]);
     }
   }
@@ -65,18 +65,13 @@ export function match() {
     if (edge) for (let y = Y + 1; y < Y + 12; y++) {
       if (y == Y + 6) continue;
       const low = y < Y + 6, h = (y - Y) % 6;
-      if (low && door && h < 5) continue;
+      if (door && h < 6) continue;
       if (!low && h > 1 && h < 5) { if (a % 3) hub.set(x, y, z, '#7de3ff', { glass: 1 }); else hub.set(x, y, z, '#ffffff'); continue; }
       hub.set(x, y, z, h == 1 ? '#3aa0ff' : a % 4 ? WHITE[0] : ORANGE);
     }
-    // a rail with gaps on the roof
-    if (edge && a % 6 < 4) hub.set(x, Y + 13, z, a % 2 ? ORANGE : '#ffffff');
   }
-  // openings upstairs, and holes in the floors to float through
-  for (const [x, z, w, d] of [[-9, 4, 4, 5], [5, -9, 5, 4], [6, 5, 4, 4], [-9, -8, 4, 4]]) for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) for (let y = Y + 8; y < Y + 11; y++) hub.del(x + i, y, z + k);
-  for (const [x, z, y] of [[3, 3, Y + 6], [-6, -6, Y + 6], [3, -6, Y + 12], [-6, 3, Y + 12]]) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) hub.del(x + i, y, z + k);
-  for (const [x, z] of [[-6, 3], [5, 5], [-4, -7], [5, -5]]) hub.fill(x, Y + 1, z, 2, 2, 1, (i, j) => j ? CYAN : '#3a2f6c');
-  for (const [x, z] of [[-5, 4], [4, -2]]) hub.fill(x, Y + 7, z, 1, 2, 2, (i, j) => j ? PINK : '#3a2f6c');
+  // wide hatches in the floors to float through
+  for (const [x, z, y] of [[2, 2, Y + 6], [-5, -5, Y + 6], [2, -5, Y + 12], [-5, 2, Y + 12]]) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) hub.del(x + i, y, z + k);
   P.push(hub);
   // the keel under it and the reactor column
   for (let i = 0; i < 5; i++) b.cyl(i % 2 ? '#545d8c' : ORANGE, 2.2 + i * 1.5, 1.6 + i * 1.2, 1, .5, -3 + i * 1.35, .5, .07, 18);
@@ -86,22 +81,22 @@ export function match() {
   const d1 = dish.mesh(mats.decor, true), d2 = new Group(); d1.position.y = .6; d1.rotation.x = .9; d2.add(d1); d2.position.set(.5, 21.5, .5); m.root.add(d2);
 
   // ---------- the ring and four spokes. Their keel never breaks, so there is always a way
-  const ring = new Plan('ring'), IN = 23, OUT = 28;
+  const ring = new Plan('ring'), IN = 21, OUT = 28;
+  // no wall where a module, a mast or a pad stands next to it
+  const busy = (x, z) => Math.abs(x) < 17 && Math.abs(z) > 24 || Math.abs(x) > 24 && Math.abs(z) < 13 || [[19, -19], [-20, 19], [19, 19], [-19, -19]].some(([a, c]) => Math.hypot(x - a, z - c) < 7);
   for (let x = -OUT - 1; x <= OUT + 1; x++) for (let z = -OUT - 1; z <= OUT + 1; z++) {
     const d = out(x, z), a = Math.round((Math.atan2(z, x) / 6.2832 + 1) * 96), edge = d < IN + .9 || d > OUT - .9;
     if (d > IN && d < OUT) {
       ring.set(x, Y, z, edge ? a % 4 < 2 ? ORANGE : '#ffffff' : tile(x, z));
-      // low walls, windows and a few roofed bits of tunnel
-      const q = (a % 24 + 24) % 24, t = Math.floor((a % 96) / 24);
-      if (edge && q > 7 && q < 17) { ring.set(x, Y + 1, z, '#3aa0ff'); if (d > OUT - .9 || q > 9 && q < 15) { ring.set(x, Y + 2, z, '#7de3ff', { glass: 1 }); ring.set(x, Y + 3, z, '#7de3ff', { glass: 1 }); ring.set(x, Y + 4, z, '#ffffff'); } }
-      if (q > 8 && q < 16) ring.set(x, Y + 5, z, q % 4 ? WHITE[x & 1] : ORANGE);
+      // windows along the outer side only, so the way stays wide
+      const q = (a % 24 + 24) % 24;
+      if (d > OUT - .9 && q > 7 && q < 17 && !busy(x, z)) { ring.set(x, Y + 1, z, '#3aa0ff'); for (const h of [2, 3, 4]) ring.set(x, Y + h, z, '#7de3ff', { glass: 1 }); ring.set(x, Y + 5, z, q % 4 ? '#ffffff' : ORANGE); }
     }
     if (d > 25 && d < 26.2) fix(m, x, Y - 1, z, 1, 1, 1);
   }
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = R; i <= IN + 1; i++) for (let q = -2; q <= 2; q++) {
-    const x = dx * i + (dz ? q : 0), z = dz * i + (dx ? q : 0), e = Math.abs(q) == 2;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = R; i <= IN + 1; i++) for (let q = -3; q <= 3; q++) {
+    const x = dx * i + (dz ? q : 0), z = dz * i + (dx ? q : 0), e = Math.abs(q) == 3;
     ring.set(x, Y, z, e ? i % 4 < 2 ? YEL : INK : dark(x, z)); if (q == 0) fix(m, x, Y - 1, z, 1, 1, 1);
-    if (e && i % 7 > 3 && i < IN - 1) ring.set(x, Y + 1, z, '#ffffff');
   }
   P.push(ring);
   for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, e = (i + 1) / 48 * 6.283, q = 26; b.beam(i % 2 ? '#545d8c' : ORANGE, .5, [.5 + Math.cos(a) * q, Y - .6, .5 + Math.sin(a) * q], [.5 + Math.cos(e) * q, Y - .6, .5 + Math.sin(e) * q], .05, 7); }
@@ -116,30 +111,32 @@ export function match() {
   for (const x of [-11, 11]) bay.fill(x, Y + 1, 29, 1, 8, 12, (i, j, k) => k % 4 == 0 || j > 5 ? '#ffffff' : j > 0 && j < 4 ? '#7de3ff' : '#3aa0ff');
   for (let x = -11; x <= 11; x++) { const h = Y + 9 + Math.round(Math.cos(x / 11 * 1.5) * 3); for (let y = Y + 9; y <= h; y++) for (let z = 29; z < 41; z++) if (y == h || z == 29 || z == 40 || Math.abs(x) == 11) bay.set(x, y, z, (z - 29) % 4 == 0 ? ORANGE : WHITE[x & 1]); if (Math.abs(x) < 11) for (let y = Y + 6; y < Y + 9; y++) bay.set(x, y, 29, y == Y + 8 ? INK : WHITE[0]); }
   for (const x of [-10, -9, -8, 8, 9, 10]) bay.fill(x, Y + 1, 29, 1, 5, 1, '#3aa0ff');
-  for (let u = 0; u < 13; u++) { const w = u < 3 ? u : u > 10 ? 2 : 3; for (let v = -w; v <= w; v++) { bay.set(v, Y + 2, 41 - u, Math.abs(v) == w ? ORANGE : '#ffffff'); if (Math.abs(v) < 3 && u > 1) bay.set(v, Y + 3, 41 - u, u < 5 ? '#7de3ff' : Math.abs(v) == 2 ? '#3aa0ff' : '#ffffff'); if (u > 8) bay.set(Math.sign(v) * (Math.abs(v) + 3), Y + 2, 41 - u, PINK); } }
-  for (const [x, z] of [[-2, 31], [2, 31], [0, 38]]) bay.set(x, Y + 1, z, INK);
-  bay.fill(0, Y + 4, 29, 1, 3, 4, (i, j, k) => j <= 3 - k ? PINK : null);
-  can(bay, -8, Y + 1, 31, '#35c46a', '#52d883'); can(bay, 6, Y + 1, 32, '#ffcb1f', '#ffd968');
+  // the shuttle is parked against the east wall, solid down to the floor
+  for (let z = 30; z <= 40; z++) for (let v = -2; v <= 2; v++) {
+    const e = Math.abs(v) == 2;
+    bay.set(8 + v, Y + 1, z, e ? ORANGE : '#ffffff'); bay.set(8 + v, Y + 2, z, e ? PINK : '#ffffff'); bay.set(8 + v, Y + 3, z, z > 35 && z < 39 && !e ? '#7de3ff' : e ? '#3aa0ff' : '#ffffff');
+  }
+  bay.fill(10, Y + 4, 30, 1, 3, 4, (i, j, k) => j <= 3 - k ? PINK : null);
+  can(bay, -10, Y + 1, 30, '#35c46a', '#52d883');
   P.push(bay);
   // east: the greenhouse, glass over a small jungle
   const green = new Plan('green');
   keel(28, -1, 7, 3); keel(34, -5, 2, 11);
   for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) {
     const d = out(x, z), X = 35 + x; if (d > 8.4 || X > 43) continue;
-    green.set(X, Y, z, d > 7.4 ? '#35c46a' : d > 3 && d < 6 && (x + z) % 5 ? '#4fbf5a' : tile(x, z));
-    const inside = (x, y, z) => x * x + z * z + y * y * .78 <= 70;
-    for (let y = 1; y < 10; y++) if (inside(x, y, z) && !inside(Math.abs(x) + 1, y + 1, Math.abs(z) + 1) && !(x < -4 && Math.abs(z) < 3 && y < 5) && !(Math.abs(x) < 2 && y < 5) && d > 2.4)
+    green.set(X, Y, z, d > 7.4 ? '#35c46a' : d > 3 && d < 6 && (x + z) % 5 ? '#4fbf5a' : x > 2 && Math.abs(z) > 3 ? (x + z) % 3 ? '#35c46a' : '#ff7ad9' : tile(x, z));
+    // walls go straight up before the dome starts, so nothing leans over your head
+    const inside = (x, y, z) => x * x + z * z + Math.max(0, y - 5) ** 2 * 3 <= 70;
+    for (let y = 1; y < 12; y++) if (inside(x, y, z) && !inside(Math.abs(x) + 1, y + 1, Math.abs(z) + 1) && !(x < -3 && Math.abs(z) < 3 && y < 6) && !(Math.abs(x) < 3 && y < 6) && d > 2.4 || x > 6 && Math.abs(z) < 2 && y < 6)
       green.set(X, Y + y, z, x % 4 == 0 || z % 4 == 0 || y == 1 ? '#ffffff' : '#9dffcf', x % 4 && z % 4 && y > 1 ? { glass: 1 } : {});
   }
-  for (const [x, z, h] of [[32, -4, 3], [39, 3, 4], [33, 5, 2]]) { green.fill(x, Y + 1, z, 1, h, 1, '#8d5a3a'); for (let i = -2; i < 3; i++) for (let k = -2; k < 3; k++) for (let j = 0; j < 2; j++) if (Math.abs(i) + Math.abs(k) + j < 4) green.set(x + i, Y + 1 + h + j, z + k, (i + k) % 2 ? '#ff7ad9' : '#7c5cf0'); }
   tidyAir(green, m); P.push(green);
   // west: the reactor, a big humming ball in a cage you can stand on
   const react = new Plan('reactor');
   keel(-35, -1, 7, 3); keel(-37, -5, 2, 11); fix(m, -37, Y + 1, -1, 3, 13, 3);
-  for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) { const d = out(x, z), X = -36 + x; if (d > 8.4 || X < -43) continue; react.set(X, Y, z, d > 7.4 ? stripe(Math.round(Math.atan2(z, x) * 5) + 40) : dark(x, z)); if (d > 3.3 && d < 6.6 && !(x > 1 && Math.abs(z) < 2)) react.set(X, Y + 7, z, d > 5.6 ? YEL : tile(x, z)); }
-  for (const [x, z] of [[-5, 0], [4, 4], [4, -5], [-3, 5], [-3, -6]]) react.fill(-36 + x, Y + 1, z, 1, 6, 1, (i, j) => j % 3 ? '#ff5a8c' : INK);
+  for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) { const d = out(x, z), X = -36 + x; if (d > 8.4 || X < -43) continue; react.set(X, Y, z, d > 7.4 ? stripe(Math.round(Math.atan2(z, x) * 5) + 40) : dark(x, z)); if (d > 3.3 && d < 7.6 && !(x > 1 && Math.abs(z) < 3)) react.set(X, Y + 7, z, d > 6.6 ? YEL : tile(x, z)); }
+  for (const [x, z] of [[-5, -5], [-5, 5], [5, -5], [5, 5]]) react.fill(-36 + x, Y + 1, z, 1, 6, 1, (i, j) => j % 3 ? '#ff5a8c' : INK);
   for (const [x, z] of [[-36, 2], [-36, -2], [-34, 0], [-38, 0]]) react.fill(x, Y + 7, z, 1, 1, 1, '#ffffff');
-  react.fill(-31, Y + 1, 5, 2, 2, 2, PINK); react.fill(-41, Y + 1, -4, 2, 2, 2, '#3aa0ff');
   P.push(react);
   const fire = new MeshBasicMaterial({ vertexColors: true }); m.own = [fire];
   const core = new Batch(); core.ball('#ff5a8c', 2.9, 0, 0, 0, .1, 1, 18); const ball = core.mesh(fire); ball.position.set(-35.5, Y + 11.5, .5); m.root.add(ball);
@@ -149,13 +146,13 @@ export function match() {
   // north: where they sleep and eat. Two cabins with a bar between them
   const home = new Plan('home');
   keel(-13, -36, 27, 2); keel(-1, -35, 3, 8);
-  home.fill(-15, Y, -42, 31, 1, 14, (i, j, k) => i == 0 || i == 30 || k == 0 ? '#3aa0ff' : tile(i, k));
+  home.fill(-15, Y, -42, 31, 1, 15, (i, j, k) => i == 0 || i == 30 || k == 0 ? '#3aa0ff' : tile(i, k));
   for (const x of [-15, 5]) {
-    home.fill(x, Y + 1, -42, 11, 5, 10, (i, j, k) => { const e = i == 0 || i == 10 || k == 0 || k == 9; return j == 4 ? e ? ORANGE : WHITE[(i + k) & 1] : !e ? null : (k == 9 && i > 3 && i < 7 || (i == 0 || i == 10) && k > 2 && k < 6) && j < 3 ? null : j == 0 ? '#3aa0ff' : j == 2 && (i + k) % 3 ? '#ffe27a' : '#ffffff'; });
-    home.fill(x + 1, Y + 1, -41, 2, 1, 3, (i, j, k) => k ? PINK : '#ffffff'); home.fill(x + 8, Y + 1, -41, 2, 2, 1, '#8c5cf0');
+    home.fill(x, Y + 1, -42, 11, 6, 10, (i, j, k) => { const e = i == 0 || i == 10 || k == 0 || k == 9; return j == 5 ? e ? ORANGE : WHITE[(i + k) & 1] : !e ? null : (k == 9 && i > 2 && i < 8 || (i == 0 || i == 10) && k > 1 && k < 7) ? null : j == 0 ? '#3aa0ff' : j == 2 && (i + k) % 3 ? '#ffe27a' : '#ffffff'; });
+    home.fill(x + 1, Y + 1, -41, 3, 1, 1, (i) => i ? PINK : '#ffffff');
   }
-  home.fill(-3, Y + 1, -40, 7, 1, 1, ORANGE); home.fill(-3, Y + 1, -42, 7, 4, 1, (i, j) => j == 3 ? '#3a2f6c' : j % 2 && i % 2 ? CYAN : '#8c5cf0');
-  home.fill(-4, Y + 9, -39, 9, 1, 4, (i, j, k) => stripe(i)); for (const [x, z] of [[-4, -39], [4, -39], [-4, -36], [4, -36]]) home.fill(x, Y + 1, z, 1, 8, 1, '#ffffff');
+  home.fill(-4, Y + 1, -42, 9, 4, 1, (i, j) => j == 3 ? '#3a2f6c' : j % 2 && i % 2 ? CYAN : '#8c5cf0');
+  home.fill(-5, Y + 9, -39, 11, 1, 4, (i, j, k) => stripe(i)); for (const x of [-5, 5]) home.fill(x, Y + 7, -39, 1, 2, 4, '#ffffff');
   P.push(home);
 
   // ---------- solar wings: wide flat roofs to run on, on masts that stay
@@ -166,13 +163,13 @@ export function match() {
     for (let u = -4; u < 20; u++) for (let v = -3; v <= 3; v++) { const X = x + s * u, Z = z - s * u + v, c = Math.abs(v) == 3 || u % 5 == 0 ? '#ffffff' : (u + v) % 2 ? '#2f5fe0' : '#3a74f5'; if (Math.abs(X) < 43 && Math.abs(Z) < 43) wing.set(X, Y + 8, Z, c); }
   }
   P.push(wing);
+  // close any slit in the floor between the ring and what stands beside it
+  const floor = (x, z) => P.some(p => p.cells.has(x + ',' + Y + ',' + z));
+  const slit = (x, z, a, b) => { const to = s => [1, 2, 3].find(i => floor(x + a * s * i, z + b * s * i)) || 9; return to(1) + to(-1) <= 4; };
+  for (let pass = 0; pass < 2; pass++) for (let x = -43; x < 43; x++) for (let z = -43; z < 43; z++)
+    if (Math.max(Math.abs(x), Math.abs(z)) > 1 && !floor(x, z) && (slit(x, z, 1, 0) || slit(x, z, 0, 1))) ring.set(x, Y, z, dark(x, z));
   // ---------- rocks to hop over in the corners
-  rocks(P, m, [[36, 36, 5], [27, 31, 2, 3], [-36, -36, 5], [-28, -30, 2, 3], [-35, 33, 4], [34, -34, 4], [15, 16, 3, 3], [-15, -15, 3, 3], [-14, 15, 2, 4], [14, -14, 2, 4], [37, 20, 3, 3], [-38, -19, 3, 3], [-22, 40, 2, 4], [23, -39, 2, 4], [20, 36, 2, 4], [-21, -38, 2, 4], [41, 11, 2, 4], [-41, 13, 2, 4]]);
-  // covers on the ring
-  const bits = new Plan('bits');
-  for (let i = 0; i < 12; i++) { const a = (i * 30 + 15) / 57.3, x = Math.round(Math.cos(a) * 25.4), z = Math.round(Math.sin(a) * 25.4); if (i % 3 == 0) can(bits, x - 1, Y + 1, z - 1, ...(i % 2 ? ['#8c5cf0', '#9d70f5'] : ['#35c46a', '#52d883']), i % 2); else bits.fill(x, Y + 1, z, 2, 2, 2, i % 3 == 1 ? (q, j) => j ? '#ffffff' : ORANGE : '#3aa0ff'); }
-  P.push(bits);
-  for (const [x, z] of [[0, 13], [0, -14], [13, 0], [-14, 0]]) bits.fill(x - 1, Y + 1, z, 3, 1, 1, '#ffffff');
+  rocks(P, m, [[36, 36, 5], [-36, -36, 5], [-35, 33, 4], [34, -34, 4], [37, 20, 3, 3], [-38, -19, 3, 3], [-22, 40, 2, 4], [23, -39, 2, 4], [40, 14, 2, 4]]);
   m.plans = P;
 
   // everything that lights up bounces. Little gravity, so less of a push
@@ -191,10 +188,10 @@ export function match() {
     for (const [o, a, q, y, s] of drift) { const e = a + t * .02 * (s > 1.5 ? 1 : -1); o.position.set(Math.cos(e) * q, y + Math.sin(t * .4 + a) * .6, Math.sin(e) * q); o.rotation.set(t * .2 + s, t * .15, s); }
   };
   m.labels.push({ t: 'DOCK 7', c: YEL, x: .5, y: Y + 7.5, z: 28.96, w: 6, ry: Math.PI }, { t: 'SNACKS', c: '#8ff0ff', x: .5, y: Y + 9.5, z: -34.96, w: 6 });
-  m.spawns = [[36, 5, 36], [-36, 5, -36], [-35, 5, 32.5], [11, 5, -30.5], [8.5, 5, 39], [-8, 5, 41], [0, 5, -36.5], [22.3, 5, 13.2], [-21.7, 5, 13.2], [25, 5, -8], [-21.7, 5, -12.4], [-9, 5, 24], [13, 5, -21.8], [-37.4, 6, -18.2]].map(p => spot(...p));
-  m.crates = [[0, 17, 6], [-6.5, 17, -1], [25.6, 13, -24.5], [-27, 13, 26], [12.8, 5, 22.3], [25, 5, 2.5], [-25.5, 5, 2.8], [10.5, 10, -37], [-9, 10, -37], [14, 5, 17.2], [-3, 5, -31], [37.1, 6, 20.8]].map(p => V(...p));
+  m.spawns = [[36, 5, 36], [-36, 5, -36], [-35, 5, 32.5], [11, 5, -30.5], [-4, 5, 39], [-8, 5, 41], [0, 5, -36.5], [22.3, 5, 13.2], [-21.7, 5, 13.2], [25, 5, -8], [-21.7, 5, -12.4], [-9, 5, 24], [13, 5, -21.8], [-37.4, 6, -18.2]].map(p => spot(...p));
+  m.crates = [[0, 17, 6], [-6.5, 17, -1], [25.6, 13, -24.5], [-27, 13, 26], [12.8, 5, 22.3], [25, 5, 2.5], [-25.5, 5, 2.8], [10.5, 11, -37], [-9, 11, -37], [14, 5, 17.2], [-3, 5, -31], [37.1, 6, 20.8]].map(p => V(...p));
   m.spots = { banana: V(3.6, 17, .5),
-    power: [[35.5, 13, -35], [-36.5, 13, 36], [35, 13, 4], [-35.5, 12, -4.5], [.5, 14, -37.5], [0, 17, 35], [-14, 7.2, 15], [14, 7.2, -14], [41, 7, 11], [-22, 7, 40], [23, 7, -39], [3.5, 11, -4], [-3.5, 5, 6], [41, 4, 36]].map(p => V(...p)) };
+    power: [[35.5, 13, -35], [-36.5, 13, 36], [35, 14, 4], [-35.5, 12, -4.5], [.5, 14, -37.5], [0, 17, 35], [-17, 5, 17], [17, 5, -17], [40, 7, 14], [-22, 7, 40], [23, 7, -39], [3.5, 11, -4], [-3.5, 5, 6], [41.3, 5, 36.4]].map(p => V(...p)) };
   return m;
 }
 
@@ -204,11 +201,13 @@ export const duel = () => arena({
   mid: ['#8c5cf0', '#e9edf8', '#d9dff0'], tiles: ['#545d8c', '#6a6498', '#4f6aa8', CYAN, '#3a2f6c'],
   ground(m, g) { for (let i = 0; i < 4; i++) g.box(i % 2 ? '#ff8a1e' : '#dfe6f7', 36 - i * 7, 1.4, 46 - i * 8, 0, -.72 - i * 1.4, 0, .09); sky(m); },
   cover(both, hole, capped, S) {
-    // floating steps, as there is time in the air
-    both(-14, 0, 9, 6, 4, 1, capped(S.pane, 3)); hole(-13, 1, 9, 4, 2, 1);
+    // the crawl through the middle is closed up, nobody fits in it
+    both(-1, 1, 2, 2, 2, 1, S.low); both(-4, 0, 0, 8, 3, 2, S.low);
+    // floating steps, as there is time in the air. Each stands against a wall or well clear of it
+    both(-16, 0, 9, 8, 4, 1, capped(S.pane, 3));
     both(5, 0, 9, 2, 6, 2, capped(S.tower, 5)); both(11, 0, 3, 1, 5, 7, capped(S.tower, 4)); both(11, 1, 5, 1, 2, 3, S.glass, { glass: 1 });
-    both(-3, 0, 9, 4, 2, 1, capped(S.low, 1)); both(5, 0, 5, 3, 2, 1, capped(S.low, 1)); both(-10, 0, 16, 2, 3, 2, capped(S.low, 2));
-    both(-15, 0, 0, 4, 2, 1, capped(S.low, 1)); both(-12, 0, 4, 1, 4, 2, capped(S.pane, 3)); both(10, 0, 13, 2, 3, 2, capped(S.pane, 2));
+    both(-10, 0, 16, 2, 3, 2, capped(S.low, 2));
+    both(-16, 0, 0, 5, 2, 1, capped(S.low, 1)); both(-12, 0, 4, 1, 4, 2, capped(S.pane, 3)); both(10, 0, 13, 2, 3, 2, capped(S.pane, 2));
   },
   out(m, b, twice) {
     twice((s) => {

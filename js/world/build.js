@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { V, rng } from '../core.js';
 import { TIME, torchlit } from '../toon.js';
 
-export const N = 92, HALF = 46, TALL = 44, CELLS = N * N * TALL;
+// cells across and half of that, for the map in use: see newMap
+export let N = 92, HALF = 46;
+export const TALL = 44;
 export const STATIC = 65535;              // grid value of a cell that is solid and never breaks
 export const WAIT = 12;              // seconds of quiet before broken blocks grow back
 export const INK = '#1c1230', YEL = '#ffcb1f', CREAM = '#fff6e6', PINK = '#ee2f78', CYAN = '#4be1ff';
@@ -260,10 +262,12 @@ export function makeMaterials() {
 
 // ------------------------------------------------------------------ a map
 
-// What every map starts as. bx, bz: half its size. wait: seconds of quiet before broken blocks grow back.
+// What every map starts as. bx, bz: half its size, above 45 the grid gets wider, 63 at most. wait: seconds of quiet before broken blocks grow back.
 // The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
 export function newMap(kind, bx, bz, wait) {
-  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(CELLS), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
+  HALF = Math.max(bx, bz) < 46 ? 46 : 64;
+  N = HALF * 2;
+  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(N * N * TALL), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
 }
 export const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v != STATIC ? v - 1 : -1; };
 export const fix = (m, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) m.grid[cellAt(x + i + HALF, y + j, z + k + HALF)] = STATIC; };

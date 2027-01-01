@@ -7,7 +7,9 @@ const GAP = 3, MAX = 4000;
 export const WALK = 0, DROP = 1, UP = 2, LEAP = 3;
 const q = V(), DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
-export function makeNav(W) {
+// a map with closed areas (maps/areas.js) is measured with all of them open, path() and nearest() leave out what is closed
+export const makeNav = W => (W.map?.whole ? W.map.whole(() => measure(W)) : measure(W));
+function measure(W) {
   const nx = Math.floor((W.bounds.x - 1) / GAP), nz = Math.floor((W.bounds.z - 1) / GAP), wide = nx * 2 + 1, deep = nz * 2 + 1;
   // with less gravity they get up higher
   const REACH_UP = Math.min(16, 11 / Math.sqrt(G.air)), wet = !!W.map?.hazard, nodes = [], cols = Array.from({ length: wide * deep }, () => []);
@@ -82,6 +84,14 @@ export function makeNav(W) {
   const N = nodes.length, g = new Float32Array(N), from = new Int32Array(N), via = new Int8Array(N), seen = new Int32Array(N), shut = new Int32Array(N);
   const heap = new Int32Array(N * 12), f = new Float32Array(N * 12), bad = new Map();
   let run = 0, size = 0;
+  const M = W.map, off = new Uint8Array(N), open = [...nodes];
+  let rev = -1;
+  function look() {
+    if (!M?.shut || rev == M.rev) return;
+    rev = M.rev;
+    open.length = 0;
+    for (const n of nodes) if (!(off[n.i] = M.shut(n.x, n.z) ? 1 : 0)) open.push(n);
+  }
   function push(i, v) {
     if (size >= heap.length) return;
     let k = size++;
@@ -106,12 +116,13 @@ export function makeNav(W) {
     return out;
   }
   function nearest(p, low) {
+    look();
     const i = Math.round(p.x / GAP) + nx, k = Math.round(p.z / GAP) + nz;
     let best = null, bs = 1e9;
     for (let r = 1; r < 5 && !best; r += 2) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       const list = col(i + a, k + b);
       if (list) for (const n of list) {
-        if (low && n.y > 1.2) continue;
+        if (low && n.y > 1.2 || off[n.i]) continue;
         const dy = n.y - p.y, s = Math.hypot(n.x - p.x, n.z - p.z) + (dy > 1.2 ? dy * 4 : -dy * 1.5);
         if (s < bs) { bs = s; best = n; }
       }
@@ -122,6 +133,7 @@ export function makeNav(W) {
   function path(a, b, out, { lava, high, drive, now } = {}) {
     out.length = 0;
     if (!a || !b && !high) return false;
+    look();
     run++; size = 0;
     seen[a.i] = run; g[a.i] = 0; from[a.i] = -1;
     push(a.i, 0);
@@ -133,7 +145,7 @@ export function makeNav(W) {
       if (high ? n.y > 3.5 : n === b) { end = i; break; }
       for (let e = 0; e < n.to.length; e++) {
         const j = n.to[e], t = nodes[j];
-        if (shut[j] == run || drive && (n.kind[e] != WALK || t.y > 1.2)) continue;
+        if (shut[j] == run || off[j] || drive && (n.kind[e] != WALK || t.y > 1.2)) continue;
         let c = g[i] + n.cost[e];
         if (lava && !high && t.y < 1.5) c += 40;
         if (bad.size && bad.get(i * MAX + j) > now) c += 60;
@@ -149,6 +161,8 @@ export function makeNav(W) {
   }
   return {
     nodes, nearest, path,
+    // the places of the areas that are open
+    get open() { look(); return open; },
     // this link did not work out: avoid it for a while
     block(a, b, until) { if (bad.size > 300) bad.clear(); bad.set(a * MAX + b, until); },
   };

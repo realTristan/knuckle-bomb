@@ -2,7 +2,7 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=11;
+export const PROTOCOL=12;
 import{MAPS}from'../maps/list.js';
 import{cleanName}from'../names.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
@@ -88,17 +88,20 @@ export const EVENTS={
  zdie:shape({id,k:one(IDS),p:pos,by:opt(nul(id)),w:opt(nul(key))}),
  zbite:shape({id,dmg:num(0,150),d:dir,k:num(0,30)}),
  zhit:shape({id,z:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),d:opt(nul(dir)),k:num(0,45)}),
- zs:shape({t:int(0,5000),l:list(tuple(int(1,1e7),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,31)),32)}),
+ zs:shape({t:int(0,5000),l:list(tuple(int(1,1e7),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,31),int(0,1023)),32)}),
  zspit:shape({id,p:pos,aim:pos,t:num(0,8),rock:bool}),
  zpop:shape({p:pos}),
  zstomp:shape({p:pos}),
+ zbag:shape({p:pos,aim:pos,t:num(0,8)}),
+ zpull:shape({id,to:id}),
+ zzap:shape({p:pos,ids:list(id,8)}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
-export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp']);
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp','zbag','zpull','zzap']);
 // what only exists in one kind of room
 export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
 // Horror has its own, and a few that are good everywhere
-export const ZOMBIE_ONLY=new Set(['zbreak','zwave','zover','zdown','zup','zdie','zbite','zhit','zs','zspit','zpop','zstomp']);
+export const ZOMBIE_ONLY=new Set(['zbreak','zwave','zover','zdown','zup','zdie','zbite','zhit','zs','zspit','zpop','zstomp','zbag','zpull','zzap']);
 // what a match has and Zombies has not: nobody hurts anybody there, and no event comes by
 export const NOT_ZOMBIE=new Set(['hit','die','chaos','chaosgo','chaosend','nana','golden','duelround','duelend']);
 export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','slap','slam','brk','rematch']);

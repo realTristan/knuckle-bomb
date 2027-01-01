@@ -1,9 +1,10 @@
-// Zombies checks: node dev/test.zombie.js [waves down bots net]. Steps the game by hand, so it is much faster than real time.
+// Zombies checks: node dev/test.zombie.js [waves areas kinds down bots net]. Steps the game by hand, so it is much faster than real time.
 const run = require('./run.js'), setup = require('./horror.page.js');
 
 // the page: T from horror.page.js, and go() which steps the zombies too
 const more = async () => {
-  const Z = await import('/js/zombies.js');
+  const Z = await import('/js/zombies.js'), M = await import('/js/zombies/moves.js');
+  window.M0 = M;
   T.go = (sec, each, without) => T.step(sec, t => { each?.(t); Z.update(G, T.DT); }, without);
   T.zombies = async () => { await T.begin('stop', 'zombie'); G.chaos.pause = true; T.go(.5); return [G.zombies, G.self()]; };
   T.until = (done, sec, each, without) => { for (let t = 0; t < sec && !done(); t += .25) T.go(.25, each, without); return done(); };
@@ -13,9 +14,11 @@ const more = async () => {
     T.until(() => Z.s.phase != 'wave', 240, () => {
       me.safe = G.time + 1;
       for (const z of Z.list) if (z.alive) {
+        if (M.gone(z)) continue;
         if (![...G.targets()].includes(z)) deaf++;
         G.rules.hit(z, 1e4, { by: me, w: 'minigun' });
-        if (z.alive) deaf++; else n++;
+        // a tin one takes less from the front, a glow one swells before it goes
+        if (z.alive && z.sk != 'ooze') deaf++; else n++;
       }
     }, ['bots', 'fx', 'audio', 'ui']);
     return [n, deaf];
@@ -36,6 +39,49 @@ const waves = async () => {
   until(() => Z.s.phase == 'wave', 20, null, ['bots']);
   const [second] = T.clear(Z, me);
   ok('and a bigger wave', second > first, first + ' then ' + second);
+};
+
+// areas open with the waves and close again in a new game
+const areas = async () => {
+  const { ok, go, until } = T, [Z, me] = await T.zombies(), A = await import('/js/maps/areas.js'), { KINDS } = await import('/js/zombies/kinds.js');
+  const open = () => A.AREAS.filter(a => A.isOpen(a.id)).map(a => a.id).join('');
+  ok('only the first part is open', open() == '0', open());
+  const through = a => a.gates.filter(g => !g.to).every(g => { const x = g.x, z = g.z; return !G.world.solid(x, 1, z); });
+  ok('the others are shut', A.AREAS.slice(1).every(a => !through(a)));
+  const met = new Set();
+  for (const [n, want] of [[3, '01'], [6, '012'], [9, '0123'], [12, '01234']]) {
+    const crates = G.chaos.crates?.length;
+    G.send('zbreak', { n, until: G.time + 2 }); go(.5, null, ['bots']);
+    ok('wave ' + n + ' opens one more', open() == want && through(A.AREAS[want.length - 1]), open());
+    // with somebody in there its own zombies come
+    const b = A.AREAS[want.length - 1].players[0]; me.p.set(b[0], .1, b[1]);
+    until(() => Z.s.phase == 'wave', 8, null, ['bots']);
+    until(() => Z.s.phase != 'wave', 150, () => { me.safe = G.time + 1; me.hp = me.maxHp; me.p.set(b[0], .1, b[1]); for (const z of Z.list) { if (!KINDS[z.k]) continue; met.add(z.k); if (A.AREAS.some(a => !A.isOpen(a.id) && A.areaAt(z.p.x, z.p.z) == a.id)) met.add('in a shut part'); if (z.alive && !window.M0.gone(z) && G.time - (z.bornT ??= G.time) > 1.5) G.rules.hit(z, 1e4, { by: me, w: 'minigun' }); } }, ['bots', 'fx', 'audio', 'ui']);
+    ok('wave ' + n + ' can be won', Z.s.phase == 'break', Z.s.phase + ' ' + Z.list.filter(z => z.alive).map(z => z.k + ':' + z.sk));
+  }
+  ok('nobody in a shut part', !met.has('in a shut part'));
+  const own = Object.keys(KINDS).filter(k => KINDS[k].area);
+  ok('every new kind turns up', own.every(k => met.has(k)), own.filter(k => !met.has(k)).join());
+  await T.zombies(); ok('a new game starts shut', open() == '0', open());
+};
+// what the new kinds do: each one alone against you
+const kinds = async () => {
+  const { ok, go } = T, [Z, me] = await T.zombies(), { KINDS } = await import('/js/zombies/kinds.js');
+  for (const p of [...G.players.values()]) if (p != me) p.p.set(-38, .1, 35);
+  const calm = () => { Z.s.until = G.time + 999; Z.s.phase = 'break'; };
+  for (const k of Object.keys(KINDS).filter(k => KINDS[k].area)) {
+    me.safe = 0; me.hp = me.maxHp = 400; me.p.set(-15, .1, -20); me.v.set(0, 0, 0); Z.list.length = 0;
+    const z = Z.make(k, G.V(-15, .1, k == 'sparky' || k == 'glow' ? -23.5 : k == 'digger' ? -39 : -35)), did = new Set(); let close = 99;
+    if (!z) { ok(k + ' can be made', false); continue; }
+    if (k == 'glow') { G.rules.hit(z, 1e4, { by: me, w: 'minigun' }); }
+    go(9, () => { calm(); if (k != 'magnet') { me.p.x = -15; me.p.z = -20; } if (z.sk) did.add(z.sk); close = Math.min(close, Math.hypot(z.p.x - me.p.x, z.p.z - me.p.z)); }, ['bots']);
+    const nice = k == 'tin' ? true : did.size > 0;
+    ok(k + ' does its trick and reaches you', nice && (k == 'glow' ? !z.alive : close < 5), [...did] + ' ' + close.toFixed(1) + ' hp ' + me.hp);
+    if (k == 'porter' || k == 'sparky') ok(k + ' hurts', me.hp < 400, me.hp);
+  }
+  Z.list.length = 0; const t = Z.make('tin', G.V(-15, .1, -28)); t.yaw = Math.PI; const h = t.hp;
+  G.rules.hit(t, 40, { by: me, w: 'minigun', dir: [0, 0, -1] }); const a = h - t.hp; G.rules.hit(t, 40, { by: me, w: 'minigun', dir: [0, 0, 1] });
+  ok('a tin one is hard from the front only', a == 10 && h - t.hp == 50, a + ' ' + (h - t.hp));
 };
 
 const down = async () => {
@@ -117,7 +163,7 @@ run({ url: '?mode=match', w: 480, h: 270 }, async page => {
   const want = process.argv.slice(2);
   await page.evaluate(setup);
   await page.evaluate(more);
-  for (const [name, f] of Object.entries({ waves, down, bots, net })) {
+  for (const [name, f] of Object.entries({ waves, areas, kinds, down, bots, net })) {
     if (want.length && !want.includes(name)) continue;
     const out = await page.evaluate(`(async () => { T.out = []; T.errs.clear(); await (${f})(); T.ok('${name}: no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
     console.log(out.join('\n'));

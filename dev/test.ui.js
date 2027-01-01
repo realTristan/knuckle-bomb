@@ -146,13 +146,16 @@ async function menus() {
     await noDraw(p);
     const look = looker(p, SIZES);
     await look('home');
-    await openScreen(p, 'join'); await look('online');
-    await p.evaluate(() => document.querySelector('.join form .btn').click()); await look('online note');
-    await openScreen(p, 'duel'); await p.evaluate(() => document.querySelector('[data-act=duelquick]').click()); await look('1v1');
+    for (const w of ['online', 'friends']) { await p.evaluate(w => document.querySelector(`[data-who=${w}]`).click(), w); await look('home ' + w); }
+    await p.evaluate(() => document.querySelector('.codes .btn').click()); await look('home note');
+    await p.evaluate(() => document.querySelector('[data-act=modes]').click()); await look('modes');
+    for (const m of ['duel', 'horror', 'zombie', 'practice']) { await p.evaluate(m => document.querySelector(`.tiles [data-mode=${m}]`).click(), m); await look('mode ' + m); }
+    await p.evaluate(() => { document.querySelector('.tiles [data-mode=match]').click(); document.querySelector('.home [data-act=maps]').click(); }); await look('maps'); await p.evaluate(() => document.querySelector('[data-act=nomap]').click());
+    await openScreen(p, 'rank'); await look('rank');
     // lobbies of every kind
     await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' });
-      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, level: 'medium', people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
-    for (const [n, o] of [[1, {}], [8, {}], [4, { host: false }], [1, { duel: true }], [2, { duel: true }], [1, { random: true }], [1, { random: true, duel: true }]]) { await p.evaluate(([n, o]) => lobby(n, o), [n, o]); await look('lobby ' + n + ' ' + Object.keys(o)); }
+      window.lobby = (n, o) => { const s = o.duel ? 'duel' : o.kind || 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, level: 'medium', people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
+    for (const [n, o] of [[1, {}], [8, {}], [4, { host: false }], [1, { duel: true }], [2, { duel: true }], [1, { random: true }], [1, { random: true, duel: true }], [4, { kind: 'zombie' }], [6, { kind: 'horror' }]]) { await p.evaluate(([n, o]) => lobby(n, o), [n, o]); await look('lobby ' + n + ' ' + Object.keys(o)); }
     await p.evaluate(() => { lobby(8, {}); document.querySelector('.crew .ban').click(); }); await look('lobby asking'); await p.evaluate(() => { document.querySelector('#room .blk .white').click(); window.fakeRoom = null; });
     await openScreen(p, 'pad'); await look('mouse or trackpad');
     await openScreen(p, 'settings'); await look('settings');
@@ -173,7 +176,7 @@ async function even() {
   };
   await run({ w: 1366, h: 768, url: '?net=local' }, async (p, er, { context, base }) => {
     await noDraw(p); const look = looks(p), leave = () => p.evaluate(() => { G.net.leave(); if (G.mode != 'menu') G.leave(); });
-    for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'road']) { await openScreen(p, s); await look(s); }
+    for (const s of ['home', 'pad', 'rank', 'settings', 'road']) { await openScreen(p, s); await look(s); }
     await openScreen(p, 'locker');
     for (const k of ['skin', 'fit', 'gun', 'char', 'tag']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
     const q = await context.newPage(); await q.goto(base + '?net=local'); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 }); await noDraw(q);
@@ -262,12 +265,12 @@ async function flow() {
     await allOpen(p); await is('starts at home', 'home');
     await p.keyboard.press('Escape'); await is('Esc at home stays', 'home');
     await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
-    for (const s of ['join', 'duel', 'locker', 'road', 'settings']) {
-      const b = act('home', s == 'join' ? 'online' : s);
+    for (const s of ['locker', 'road', 'rank', 'settings']) {
+      const b = `#bar [data-act=${s}]`;
       await click(p, b); await is('home to ' + s, s);
       await p.keyboard.press('Escape'); await tick(p, 2); await is(`Esc leaves ${s}`, 'home');
       await wait(420); await click(p, b, { clickCount: 2 }); await is(`double click opens ${s} once`, s);
-      await wait(420); await click(p, act(s, 'back'), { clickCount: 2 }); await is(`double click on Back in ${s}`, 'home'); await wait(420);
+      await wait(420); await click(p, '#bar .nav [data-act=home]', { clickCount: 2 }); await is(`double click on Play in ${s}`, 'home'); await wait(420);
     }
     const old = await p.evaluate(() => document.querySelector('.home .myname').value);
     await click(p, act('home', 'roll'));
@@ -278,27 +281,27 @@ async function flow() {
     await click(p, '.home .myname', { clickCount: 3 }); await p.keyboard.press('Delete'); await p.keyboard.press('Enter');
     ok('an empty box keeps the name you had', await p.evaluate(() => { const v = document.querySelector('.home .myname').value; return v.startsWith('<b>Zoe') && G.save.data.name == v && !document.querySelector('.myname b'); }));
     ok('names are cleaned', await p.evaluate(async () => { const { cleanName: c, ownsTitle: o } = await import('./js/names.js'); return c('a\u202eb\n c') == 'ab c' && c(5) == '' && c('e' + '\u0301'.repeat(40)).length < 4 && [...c('x'.repeat(99))].length == 16 && !o({ all: true, rank: { best: 2 } }, 17) && o({ all: true }, 6) && !o({ splats: 24 }, 3) && o({ splats: 25 }, 3); }));
-    await click(p, act('home', 'online')); await wait(100); await is('Play online opens its screen', 'join');
+    await click(p, '.home [data-who=friends]'); ok('with friends there is a place for a code', await p.evaluate(() => !!document.querySelector('#code').offsetWidth));
     await click(p, '#code'); await p.evaluate(() => { const i = document.querySelector('#code'); i.value = 'https://a.example/knuckle-bomb/#room=qwbty'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     ok('a pasted link leaves the code', await p.evaluate(() => document.querySelector('#code').value) == 'QWBTY'); await p.evaluate(() => { document.querySelector('#code').value = ''; }); await p.keyboard.type('a b1-c/room');
     ok('codes keep letters only', await p.evaluate(() => document.querySelector('#code').value) == 'ABCRO');
     await p.keyboard.press('Enter'); await wait(150); ok('a code gives an answer', (await text(p, '#netmsg')).length > 5);
-    await p.keyboard.press('Escape'); await is('Esc first clears the code', 'join');
-    await p.keyboard.press('Escape'); await tick(p, 2); await is('then goes back', 'home');
-    await p.evaluate(() => { location.hash = '#room=QWBTY'; }); await wait(500); await is('a room link shows the join screen', 'join');
+    await p.keyboard.press('Escape'); ok('Esc clears the code', await p.evaluate(() => G.screen == 'home' && !document.querySelector('#code').value));
+    await p.keyboard.press('Escape'); await tick(p, 2); await is('and another one stays home', 'home');
+    await p.evaluate(() => { location.hash = '#room=QWBTY'; }); await wait(500); await is('a room link that fails ends at home', 'home');
     ok('and a reason', (await text(p, '#netmsg')).length > 5);
-    await p.evaluate(() => G.local('net', { status: 'joining', why: '' })); await wait(60); await p.keyboard.press('Escape'); await tick(p, 2);
-    ok('Esc stops the search first', await p.evaluate(() => G.screen == 'join' && !document.querySelector('#netmsg').textContent && !document.querySelector('[data-s=join] .trio').hidden && !location.hash));
+    await p.evaluate(() => G.local('net', { status: 'joining', why: '' })); await wait(60); await is('a search has its own screen', 'join'); await p.keyboard.press('Escape'); await tick(p, 2);
+    ok('Esc stops the search', await p.evaluate(() => G.screen == 'home' && !document.querySelector('#netmsg').textContent && !location.hash)); await p.evaluate(() => document.querySelector('[data-who=bots]').click());
     await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
     await p.evaluate(() => { G.save.data.set.pad = ''; location.hash = '#room=QWBTY'; }); await wait(300); await is('the first time a link asks for mouse or trackpad too', 'pad');
     await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
 
     // the first Play asks what you play with, once
     await p.evaluate(() => { G.save.data.set.pad = ''; });
-    await click(p, act('home', 'play')); await is('the first Play asks: mouse or trackpad', 'pad');
+    await click(p, act('home', 'go')); await is('the first Play asks: mouse or trackpad', 'pad');
     await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc goes home', 'home');
     ok('and nothing was chosen', await p.evaluate(() => G.save.data.set.pad) === '');
-    await wait(420); await click(p, act('home', 'play')); await click(p, act('pad', 'trackpad')); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Trackpad starts the match', null);
+    await wait(420); await click(p, act('home', 'go')); await click(p, act('pad', 'trackpad')); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Trackpad starts the match', null);
     ok('with auto fire, saved', await p.evaluate(() => { const s = JSON.parse(localStorage.knucklebomb).set; return s.pad == 'trackpad' && s.autofire === true; }));
     ok('hints fit a trackpad', await p.evaluate(() => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden));
     await p.keyboard.press('KeyP'); await tick(p, 3); await click(p, act('pause', 'settings'));
@@ -314,7 +317,7 @@ async function flow() {
     await p.keyboard.press('Escape'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); await wait(420);
 
     // play, die, come back
-    await click(p, act('home', 'play'), { clickCount: 2 }); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play starts at once now', null);
+    await click(p, act('home', 'go'), { clickCount: 2 }); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play starts at once now', null);
     ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
     await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
     await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
@@ -325,7 +328,7 @@ async function flow() {
     await click(p, act('pause', 'locker')); await is('locker in the middle of a match', 'locker');
     await click(p, '[data-tab=char]'); await click(p, '.card:nth-child(3)');
     ok('new look is worn at once', await p.evaluate(() => G.self().look.char == 2 && G.save.data.char == 2));
-    await click(p, act('locker', 'back')); await is('back to pause', 'pause');
+    await click(p, '[data-s=locker] .top [data-act=back]'); await is('back to pause', 'pause');
     ok('and the match is still there', await p.evaluate(() => G.mode == 'match' && G.players.size > 3));
     await p.evaluate(() => { window.seen = 0; const e = document.querySelector('#maps'), f = () => { if (!e.hidden) seen++; if (window.seen >= 0) requestAnimationFrame(f); }; f(); });
     await wait(420); await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc resumes', null);
@@ -390,7 +393,7 @@ async function duel(touch) {
 async function rounds() {
   await run({ w: 1100, h: 640 }, async (p, er) => {
     await noDraw(p); await allOpen(p); await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
-    await click(p, act('home', 'duel')); await click(p, act('duel', 'duelbot')); await p.waitForFunction(() => G.mode == 'duel' && G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {});
+    await p.evaluate(() => { document.querySelector('.tiles [data-mode=duel]').click(); document.querySelector('[data-who=bots]').click(); }); await click(p, act('home', 'go')); await p.waitForFunction(() => G.mode == 'duel' && G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {});
     ok('1v1 with a bot starts', await p.evaluate(() => G.mode == 'duel' && G.screen === null));
     await p.waitForFunction(() => !document.querySelector('#count').hidden && /Round 1/.test(document.querySelector('#count').textContent), null, { timeout: 15000 }); ok('the intro counts', true);
     ok('two players, three weapons', await p.evaluate(() => [...G.players.values()].filter(q => !q.dummy).length == 2 && document.querySelectorAll('.h-bm .sl:not([hidden]):not(.pow)').length == 3));
@@ -782,7 +785,7 @@ async function sound() {
     ok('far shots are quieter', Object.values(s.far).every(l => l[1][0] > l[3][0] && l[0][0] > l[1][0]), s.far);
     await p.evaluate(() => { window.said = []; const u = G.audio.ui; G.audio.ui = n => { said.push(n); u(n); }; });
     const quiet = [], press = [];
-    for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'locker', 'road']) {
+    for (const s of ['home', 'pad', 'rank', 'settings', 'locker', 'road']) {
       await p.evaluate(s => G.setScreen(s), s); await tick(p, 2);
       for (const [i, b] of (await p.$$(`[data-s=${s}] button, [data-s=${s}] input`)).entries()) {
         const q = await b.boundingBox(); if (!q || await b.isDisabled() || !await b.evaluate((e, [x, y]) => { const t = document.elementFromPoint(x, y); return t && (e.contains(t) || t.closest('.slide')?.contains(e)); }, [q.x + q.width / 2, q.y + q.height / 2])) continue;
@@ -853,7 +856,7 @@ async function hero() {
     ok(at + 'back in his place after another screen', home.mode == 'rest' && !home.lit && !home.puffs && Math.hypot(home.x - s.x, home.y - s.y) < 14, home);
     await fling(p, s, w > h ? -60 : 60, -40); await p.evaluate(() => go(5));
     await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
-    await p.click('[data-act=play]'); await p.waitForFunction(() => G.screen == null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await p.evaluate(() => go(5));
+    await p.click('[data-act=go]'); await p.waitForFunction(() => G.screen == null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await p.evaluate(() => go(5));
     ok(at + 'Play works while he flies', await p.evaluate(() => G.mode == 'match' && G.screen == null && G.hero().mode == 'rest'));
   });
 }
