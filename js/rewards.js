@@ -299,10 +299,18 @@ export function init(g, menu) {
   // the small "+2" next to your bananas. The Golden Banana pays every second and only makes the number jump
   const box = document.querySelector('.goal .mine'), chip = el('span', 'gain');
   box.append(chip);
+  // Horror and Zombies have no race to show, just what you earned
+  const took = el('div', 'box took'), count = el('b', '', '0'), gain = el('span', 'gain');
+  took.innerHTML = box.querySelector('.ico').outerHTML;
+  took.append(count, gain);
+  document.querySelector('.h-tr').prepend(took);
+  G.on('started', () => { count.textContent = '0'; });
   let sum = 0, t = 0;
   G.on('paid', ({ n, why }) => {
-    if (G.mode != 'match' || calm) return;
-    box.querySelector('.ico').animate([{ transform: 'scale(1.35) rotate(-14deg)' }, { transform: 'none' }], 240);
+    const match = G.mode == 'match', chip = match ? box.lastChild : gain;
+    if (!match) count.textContent = G.rules.take.got;
+    if (calm) return;
+    (match ? box : took).querySelector('.ico').animate([{ transform: 'scale(1.35) rotate(-14deg)' }, { transform: 'none' }], 240);
     if (why == 'golden') return;
     const now = performance.now();
     sum = now - t < 900 ? sum + n : n; t = now;

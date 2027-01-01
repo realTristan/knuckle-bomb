@@ -193,7 +193,7 @@ const GO={
     const w=rayWorld(o,d,75),h=rayPlayers(o,d,w.t,p.id,.5);
     e1.copy(o).addScaledVector(d,h?h.t:w.t);
     if(!h&&w.kind=='block'&&Math.abs(w.n.y)<.5)e1.addScaledVector(w.n,1.2);
-    e1.x=clamp(e1.x,-35,35);e1.z=clamp(e1.z,-35,35);
+    const b=G.world.bounds,bx=b.x-1,bz=b.z-1;e1.x=clamp(e1.x,-bx,bx);e1.z=clamp(e1.z,-bz,bz);
     e1.y=G.world?.ground?.(e1.x,e1.z,e1.y+.4)??0;
     add('piano',p.id,m,e1,UP,s);
   },

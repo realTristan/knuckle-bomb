@@ -172,6 +172,8 @@ const MODES = {
   match: ['Normal match', 'First to 150 bananas', ['bots', 'online', 'friends']], duel: ['1v1', 'First to 5 rounds', ['bots', 'online', 'friends']],
   horror: ['Horror', 'One is the monster', ['bots', 'friends']], zombie: ['Zombies', 'Hold out together', ['bots', 'friends']], practice: ['Practice', 'Try every weapon', []],
 };
+// does it count towards your rank
+const RANKED = ['match', 'duel', 'horror'], tag = m => RANKED.includes(m) ? 'Ranked' : 'Not ranked';
 const WHO = { bots: 'Bots', online: 'Online', friends: 'Friends' }, HALL = { join: 'match', duel: 'duel', horror: 'horror', zombie: 'zombie' };
 const art = k => `<img src="art/${k}.webp" alt="" draggable="false">`;
 const HTML = `
@@ -181,13 +183,13 @@ const HTML = `
     <button class="bunch" data-act="road" data-snd="open">${ico('banana')}<b></b></button>
     <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
-  <div class="tiles" hidden>${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip">${art(k)}<span><b>${n}</b>${t}</span></button>`).join('')}</div>
+  <div class="tiles" hidden>${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip">${art(k)}<em${RANKED.includes(k) ? '' : ' class="no"'}>${tag(k)}</em><span><b>${n}</b>${t}</span></button>`).join('')}</div>
   <div class="above" aria-hidden="true" hidden></div>
   <div class="corner"><form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form>
     <button class="next" data-act="road" data-snd="open"></button></div>
-  <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><span><b></b></span><i>Change</i></button>
+  <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}">${n}</button>`).join('')}</div></div>
-    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button>${CODE('id="code"')}
+    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog soloups"><span>Weapon upgrades</span><input type="checkbox" role="switch" id="sups"></label>${CODE('id="code"')}
     <div class="status" role="status"><p id="netmsg"></p><button class="btn white" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
     <button class="btn yel big" data-act="go" data-snd="start">Play</button></aside>
 </section>
@@ -373,7 +375,7 @@ function setup() {
   const m = now(), w = withWho(), [n, , l] = MODES[m], side = $('.home .side'), img = $('.now img');
   const src = `art/${m}.webp`;
   if (img.getAttribute('src') != src) img.src = src;
-  T($('.now b'), n);
+  T($('.now b'), n); T($('.now em'), tag(m)); C($('.now em'), 'no', !RANKED.includes(m));
   for (const b of menu.querySelectorAll('.tiles .mode')) b.setAttribute('aria-pressed', b.dataset.mode == m);
   H($('.with', side), !l.length);
   for (const b of side.querySelectorAll('[data-who]')) { H(b, !l.includes(b.dataset.who)); b.setAttribute('aria-pressed', b.dataset.who == w); }
@@ -381,6 +383,8 @@ function setup() {
   const map = $('.mapb', side);
   H(map, w != 'bots');
   mapName(map, m == 'zombie' ? 'stop' : G.maps?.[m] || '', m != 'zombie', m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
+  // Zombies always has them and Horror never, a lobby has its own switch, and strangers all play the same
+  H($('.soloups', side), !(w == 'bots' && (m == 'match' || m == 'duel') || m == 'practice')); $('#sups').checked = G.save.data.set.ups !== false;
   H($('.codes', side), w != 'friends');
   const go = $('[data-act=go]');
   T(go, w == 'friends' ? 'Host a lobby' : 'Play');
@@ -675,7 +679,7 @@ function party(r) {
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
   // guests see whether upgrades count, only the host can change it
-  H($('.withups', box), !r || r.random || !!blk); $('#lups').checked = !!r?.ups; $('#lups').disabled = !r?.host;
+  H($('.withups', box), !r || r.random || r.zombie || r.horror || !!blk); $('#lups').checked = !!r?.ups; $('#lups').disabled = !r?.host;
   // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
   const lv = $('.lset .seg', box);
   H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots));
@@ -1332,6 +1336,7 @@ export function init(g) {
   G.on('duelround', () => { bannerT = 0; H(E.banner, true); });
   G.on('duelend', e => setTimeout(roundOver, 0, e));
   G.on('lobby', () => { if (lobby()) netLook(); });
+  $('#sups').addEventListener('change', e => { G.save.data.set.ups = e.target.checked; G.save.write(); });
   $('#lups').addEventListener('change', e => G.net?.setUps?.(e.target.checked));
   G.on('purse', bunch);
   $('#lbots').addEventListener('change', e => G.net?.setBots?.(e.target.checked));

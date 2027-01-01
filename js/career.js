@@ -51,6 +51,35 @@ export function chip(b) {
   b.setAttribute('aria-label', 'Rank: ' + r.label);
 }
 
+// ---------- what counts ----------
+const LEVELS = [['easy', 'Easy bots'], ['medium', 'Medium bots'], ['hard', 'Hard bots'], ['', 'Real players']];
+let versus = null;
+function counts() {
+  const box = el('div', 'counts'), head = el('div', 'chead'), pick = el('div', 'seg'), cards = el('div', 'ccards');
+  const signed = n => (n > 0 ? '+' : '') + n;
+  const draw = () => {
+    const w = ranks.worth(mine().i, versus, !versus);
+    for (const b of pick.children) b.setAttribute('aria-pressed', b.dataset.v == versus);
+    cards.replaceChildren(...[
+      ['Normal match', ...['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((n, i) => [n, w.places[i]])],
+      ['1v1', ['Win', w.win], ['Lose', w.loss]],
+      ['Horror', ['Win half your rounds', w.horror], ['Lose', 0]],
+      ['Extras', ['Each win in a row', 'up to +15'], ['Zombies', 'No points'], ['Practice', 'No points']],
+    ].map(([name, ...rows]) => {
+      const c = el('div', 'ccard'), l = el('ul');
+      l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 || n == 'No points' ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
+      c.append(el('h4', '', name), l);
+      return c;
+    }));
+  };
+  versus ??= data().set.bots;
+  pick.append(...LEVELS.map(([v, name]) => { const b = el('button', '', name); b.type = 'button'; b.dataset.v = v; b.dataset.snd = 'press'; b.onclick = () => { versus = v; draw(); }; return b; }));
+  head.append(el('h3', '', 'What counts'), pick);
+  box.append(head, el('p', '', 'Only how you finish counts. Bananas and splats do not. A rank you reached is yours to keep.'), cards);
+  draw();
+  return box;
+}
+
 // ---------- the Rank page ----------
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
@@ -80,7 +109,7 @@ export function screen() {
     t.append(el('h3', '', name), row);
     return t;
   }));
-  page.querySelector('.scroll').replaceChildren(you, ladder, runs);
+  page.querySelector('.scroll').replaceChildren(you, counts(), ladder, runs);
 }
 
 // ---------- the panel on the results ----------
@@ -120,7 +149,7 @@ function count(raw) {
 }
 function celebrate(q) {
   q.party = true;
-  q.box.classList.add('up');
+  q.box.classList.add('ranup');
   q.label.textContent = 'New rank: ' + RANKS[report.up].name;
   if (q.up || calm) return;
   G.audio?.play?.('levelup', { own: 1 });

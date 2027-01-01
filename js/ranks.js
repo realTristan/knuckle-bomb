@@ -73,6 +73,16 @@ function placed(place, of) {
   const x = (Math.min(place, of) - 1) / (of - 1) * (PLACE.length - 1), i = Math.min(PLACE.length - 2, x | 0);
   return PLACE[i] + (PLACE[i + 1] - PLACE[i]) * (x - i);
 }
+// i: my rank. Losing costs less at the start
+function points(base, i, level, people) {
+  const n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
+  return n >= 0 ? n : i == 0 ? 0 : i == 1 ? Math.round(n / 2) : n;
+}
+// what a finish is worth against these bots, before any extras. For the Rank page
+export const worth = (i, level, people) => {
+  const f = n => points(n, i, level, people);
+  return { places: PLACE.map(f), win: f(DUEL.win), loss: f(DUEL.loss), horror: f(HORROR) };
+};
 // result = { mode: match | duel | horror | practice, place, of, won, draw, left, people (others were there), level (of the bots),
 // ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
 export function after(d, result) {
@@ -84,9 +94,7 @@ export function after(d, result) {
   if (mode == 'match') { base = placed(left ? of : place, of); why = `${ordinal(place)} place`; }
   else if (mode == 'duel') { base = draw && !left ? 0 : won ? DUEL.win : DUEL.loss; why = draw ? 'Draw' : won ? 'Win' : 'Loss'; }
   else { base = won ? HORROR : 0; why = won ? 'You won' : 'Good try'; }
-  let n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
-  // losing costs less at the start
-  if (n < 0) n = now.i == 0 ? 0 : now.i == 1 ? Math.round(n / 2) : n;
+  const n = points(base, now.i, level, people);
   const lines = [[left ? 'You left' : why, n]], streaks = [];
   rank.games++;
   if (won) {

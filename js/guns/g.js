@@ -4,7 +4,8 @@ const { sin, sqrt, hypot, min, max, PI } = Math;
 
 // the way it was thrown, flat on the ground
 function ahead(s) { const l = hypot(s.d.x, s.d.z); s.ax = l > .01 ? s.d.x / l : 0; s.az = l > .01 ? s.d.z / l : 1; }
-const inside = v => k.clamp(v, -34, 34);
+// what falls stays on the map, however big it is
+const inside = (v, a) => { const e = (k.G.world?.bounds?.[a] || 35) - 1; return k.clamp(v, -e, e); };
 const floor = (x, z, y) => k.G.world?.ground?.(x, z, y) ?? 0;
 // a thrown marker: flies in an arc, slides off walls, and stays where it comes down
 function thrown(s, speed, sound) {
@@ -47,7 +48,7 @@ export default {
             k.sound('airstrike_roar', s.p);
           }
           while (s.n && s.n <= 9 && q > 1.2 + (s.n - 1) * .14) {
-            const i = s.n++ - 1, x = inside(s.p.x + s.ax * i * 4.5), z = inside(s.p.z + s.az * i * 4.5);
+            const i = s.n++ - 1, x = inside(s.p.x + s.ax * i * 4.5, 'x'), z = inside(s.p.z + s.az * i * 4.5, 'z');
             const to = k.V(x, floor(x, z, s.p.y + 18) + .3, z), from = k.V(x - s.ax * 6, s.p.y + 20, z - s.az * 6);
             const b = k.add('airstrike_bomb', s.by, s.mine, from, k.V(s.ax, 0, s.az), s.seed + i);
             aim(b, from, to, .5);
@@ -112,7 +113,7 @@ export default {
           // thirteen small ones, seeded, then one on the mark
           while (s.n < 14 && q > (s.n < 13 ? .2 + s.n * .36 : 5)) {
             const big = s.n++ == 13, a = s.f() * 2 * PI, r = big ? 0 : 14 * sqrt(s.f()), way = s.f() * 2 * PI;
-            const x = inside(s.p.x + Math.cos(a) * r), z = inside(s.p.z + sin(a) * r), to = k.V(x, floor(x, z, s.p.y + 18) + .3, z);
+            const x = inside(s.p.x + Math.cos(a) * r, 'x'), z = inside(s.p.z + sin(a) * r, 'z'), to = k.V(x, floor(x, z, s.p.y + 18) + .3, z);
             const lean = big ? 6 : 10, from = k.V(x + Math.cos(way) * lean, to.y + (big ? 42 : 30), z + sin(way) * lean);
             const m = k.add('meteor_rock', s.by, s.mine, from, k.V(0, -1, 0), s.seed + s.n, { big });
             aim(m, from, to, big ? 1.3 : .75);

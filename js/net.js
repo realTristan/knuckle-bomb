@@ -133,7 +133,7 @@ function hold(){
  status(pub?'alone':'lobby');G.local('lobby')}
 const myLevel=()=>LEVELS.includes(G.save.data.set.bots)?G.save.data.set.bots:'medium';
 const mySize=()=>S.tr.pub||duel()||zombie()?'l':G.save.data.set.size||'l';
-const myUps=()=>S.tr.pub?!duel():G.save.data.set.ups!==false;
+const myUps=()=>zombie()||S.tr.pub?!duel():G.save.data.set.ups!==false;
 function tellLobby(){hi();queue('lobby',{bots:!S.nobots,ups:myUps(),level:myLevel(),map:S.map||'',size:mySize(),...guest()&&{game:S.game}});pump(true)}
 // alone in a duel: back to waiting for somebody, in the same room
 function regroup(){
@@ -470,7 +470,7 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
  // how good the bots of the room are, as its host said. Empty for the host itself
  get level(){return S?.tr&&S.tr.id!==S.tr.host?S.level:''},
  // whether weapon upgrades count here. Without a room they do
- get ups(){return!S?.tr||(S.tr.id===S.tr.host?myUps():S.ups!==false&&!(S.tr.pub&&duel()))},
+ get ups(){return!S?.tr?G.mode==='zombie'||G.mode==='menu'||G.save.data.set.ups!==false:(S.tr.id===S.tr.host?myUps():S.ups!==false&&!(S.tr.pub&&duel()))},
  setUps(on){if(S?.hold){G.save.data.set.ups=!!on;G.save.write();tellLobby();G.local('lobby')}},
  setBots(on){if(S?.hold){S.nobots=!on;tellLobby();G.local('lobby')}},
  // my choice of how good the bots are changed, see js/bots.js
