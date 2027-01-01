@@ -15,7 +15,7 @@ export const G={V,PAL,
  me:'me',isHost:true,online:false,            // my client id, whether I run the match
  players:new Map(),                           // id -> Player (see makePlayer)
  mode:'menu',phase:'play',screen:'home',      // menu|match|practice, play|results, home|locker|join|settings|pause|results|null
- time:0,dt:0,endsAt:0,goal:100,slow:1,freeze:0,// time = match clock in seconds (host synced)
+ time:0,dt:0,endsAt:0,goal:150,slow:1,freeze:0,// time = match clock in seconds (host synced)
  mapId:'city',air:1,                          // the map, and how strong gravity is there
  grav:1,                                     // the same, with moon gravity and the like on top
  scene:null,cam:null,gl:null,W:1,H:1,dpr:1,

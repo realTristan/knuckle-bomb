@@ -356,7 +356,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .cards{position:relative;container-type:inline-size}
 .gungrid:has(:nth-child(26)){max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8d7cc4 transparent}
 @media(max-width:480px){.rcode{padding:14px 14px 14px 18px;gap:12px}#room .roomcode{font-size:32px}}
-@media(max-height:560px){.inroom{gap:10px}.inroom #room{gap:8px}.rcode{padding:9px 12px 9px 20px}#room .roomcode{font-size:32px}.rcode>div{gap:6px}.rcode .btn{min-height:46px}.crew li{padding:6px 8px 8px;gap:2px}.crew .pic{width:66px}.crew b{min-height:0}.withbots{min-height:36px}#room .btn.big{min-height:54px}}
+@media(max-height:560px){.inroom{gap:10px}.inroom #room{gap:7px}.rgo{gap:5px}#room .mapb{min-height:42px}.inroom .rsay{font-size:16px}.rcode{padding:9px 12px 9px 20px}#room .roomcode{font-size:32px}.rcode>div{gap:6px}.rcode .btn{min-height:46px}.crew li{padding:6px 8px 8px;gap:2px}.crew .pic{width:66px}.crew b{min-height:0}.withbots{min-height:36px}#room .btn.big{min-height:54px}}
 @media(max-height:560px){#room.many .crew{gap:6px}#room.many .crew li{width:84px;padding:6px 2px}#room.many .crew .pic{width:70px}#room.many .crew b{font-size:11px}#room.many .crew small{line-height:30px;min-height:30px}#room.many .crew .ban{height:32px}}@media(max-width:480px){#room.many{gap:8px}}
 /* between two maps */
 #curtain{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1c1230;color:var(--yel);font:400 clamp(34px,7vw,84px)/1 var(--big);text-align:center;transform:translateY(-102%);transition:transform .2s cubic-bezier(.3,.9,.4,1);pointer-events:none}

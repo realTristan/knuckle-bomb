@@ -220,7 +220,8 @@ function fire(p,d){
 }
 // let go of a charged weapon: x = how full it is, .15 to 1
 function loose(p,k){
-  const D=DEFS[p.w],x=clamp((G.time-k.pull)/D.charge.full,.15,1);k.pull=0;
+  const D=DEFS[p.w];if(!D.charge){k.pull=0;return}
+  const x=clamp((G.time-k.pull)/D.charge.full,.15,1);k.pull=0;
   return may(p)&&shoot(p,aimOf(p,V()),+x.toFixed(2));
 }
 function shoot(p,d,x){
@@ -372,7 +373,7 @@ export function update(_,dt){
     if(k.rest&&G.time-k.sent>=.11&&p.alive)tell(k);
     if(k.left>0&&k.cool<=0)may(p)&&k.last===p.w?shoot(p,aimOf(p,V())):k.left=0;
     // let go, or held for too long
-    if(k.pull&&(k.want<=G.time||G.time-k.pull>DEFS[p.w].charge.full+(DEFS[p.w].charge.keep??.8)))loose(p,k);
+    if(k.pull&&(!DEFS[p.w].charge||k.want<=G.time||G.time-k.pull>DEFS[p.w].charge.full+(DEFS[p.w].charge.keep??.8)))loose(p,k);
     if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
   }
   for(let i=later.length;i--;)if((later[i].t-=dt)<=0){
@@ -397,6 +398,6 @@ export function update(_,dt){
   G.fx?.scope?.(me?.w=='sniper'?clamp((zoom-.55)/.35,0,1):0);
   if(G.fx&&me?.w=='minigun'&&k)G.fx.spread=Math.max(G.fx.spread||0,k.spin*5*tight(me));
   stepChill(dt);
-  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
+  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull&&DEFS[me.w].charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
   stepShots(dt);
 }

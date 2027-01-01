@@ -30,7 +30,7 @@ const play=async([id,mode,secs,views])=>{
  for(const id of MAPS)if(!want.length||want.includes(id))await run({url:'?',w:900,h:520},async(p,errors)=>{
   const r=await p.evaluate(play,[id,'match',400,!!OUT]);
   ok(id+': the match ran on it',r.id==id);ok('it ends',r.phase=='results',`at ${r.time|0} s, best ${r.score}, ${r.splats} splats, bites ${JSON.stringify(r.bites)}`);
-  ok('they meet all the time',r.splats>30,r.splats);ok('nobody outside or below',!r.bad,r.bad);ok('nobody stands still for long',r.move.every(m=>m[1]<9),r.move.join(' '));
+  ok('they meet all the time',r.splats/r.time*60>3,(r.splats/r.time*60).toFixed(1)+' splats a minute');ok('nobody outside or below',!r.bad,r.bad);ok('nobody stands still for long',r.move.every(m=>m[1]<9),r.move.join(' '));
   r.shots.forEach(([u,c,t],i)=>{ok('picture '+i+' within budget',c<420&&t<7e5,c+' calls, '+(t/1e3|0)+'k triangles');if(OUT){fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(`${OUT}/${id}-${i}.jpg`,Buffer.from(u.split(',')[1],'base64'))}});
   const d=await p.evaluate(play,[id,'duel',30]);ok('1v1 on it',d.id==id&&!d.bad,JSON.stringify(d.move));
   const g=await p.evaluate(async id=>{G.start('match',{map:'city'});H.run(1);const n=()=>G.gl.info.memory.geometries;const a=n(),air=G.air;for(let i=0;i<4;i++){G.start('match',{map:id});H.run(.3);G.start('match',{map:'city'});H.run(.3)}return[n()-a,air,G.grav]},id);

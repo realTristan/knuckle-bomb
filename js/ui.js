@@ -229,7 +229,7 @@ const HTML = `
 
 const HUD = `
 <div class="h-tl"><ol id="lb" class="box"></ol></div>
-<div class="h-top"><div class="box goal"><div class="gt"><b><span class="gn">First to 100</span><span class="wd"> bananas</span></b><span class="lead">${ico('crown')}<b id="hi"></b></span>
+<div class="h-top"><div class="box goal"><div class="gt"><b><span class="gn">First to 150</span><span class="wd"> bananas</span></b><span class="lead">${ico('crown')}<b id="hi"></b></span>
   <span class="mine">${ico('banana')}<b id="my"></b></span></div><div class="bar"><i id="hib"></i><i id="myb"></i></div></div>
   <div class="h-duel" hidden>${[0, 1].map(() => '<div class="box fighter"><span class="face"></span><div><span class="nm"></span><span class="pips"><i></i><i></i><i></i><i></i><i></i></span></div><div class="bar"><i></i></div></div>').join(`<div class="box dclock"><b></b></div>`)}</div>
   <div id="banner" hidden><b></b><span></span></div></div>

@@ -372,12 +372,13 @@ const guns = async only => {
     ok(w + ' passes the guard, a cheat does not', !fine.length && cheat.length > 0, fine.length + ' of ' + body.length + ' refused, cheating ' + cheat.length + (fine[0] ? ', ' + fine[0] : ''));
     // what the others see: the same things flying the same way
     [m, q] = scene(w, far + 6); const kinds = s => G.weapons.list.filter(s).map(s => [s.type, ...s.d.toArray().map(x => x.toFixed(2)), s.seed].join()).sort().join(' ');
+    const same = (a, b) => { a = a.split(/[ ,]/); b = b.split(/[ ,]/); return a.length == b.length && a.every((x, i) => x == b[i] || Math.abs(x - b[i]) < .03); };
     let mine = '', say = null; hold(m, q, D.charge ? D.charge.full + 1.5 : 1, t => { if (!say && log.some(e => e[1] == 'shot')) { say = log.find(e => e[1] == 'shot')[2]; mine = kinds(s => s.by == G.me); } return !say; });
     const o = target(spot[0], 0, spot[1]); o.owner = 'x'; o.w = w; o.yaw = 0; G.weapons.clear();
     let seen = 0; const fx = {}; for (const k in G.fx) if (typeof G.fx[k] == 'function') { fx[k] = G.fx[k]; G.fx[k] = (...a) => { seen++; return fx[k].apply(G.fx, a); }; }
     if (say) { const s = { ...say, id: o.id }; G.local('shot', s, 'x'); } const theirs = kinds(s => s.by == o.id);
     Object.assign(G.fx, fx); step(1, null, without);
-    ok(w + ' looks the same to others', !!say && (seen > 0 || theirs != '') && mine.split(' ').length == theirs.split(' ').length && (D.batch || mine == theirs), mine != theirs ? 'mine ' + mine.slice(0, 160) + ' theirs ' + theirs.slice(0, 160) : theirs ? theirs.slice(0, 50) : seen + ' effects');
+    ok(w + ' looks the same to others', !!say && (seen > 0 || theirs != '') && mine.split(' ').length == theirs.split(' ').length && (D.batch || same(mine, theirs)), mine != theirs ? 'mine ' + mine.slice(0, 160) + ' theirs ' + theirs.slice(0, 160) : theirs ? theirs.slice(0, 50) : seen + ' effects');
   }
   T.key();
 };

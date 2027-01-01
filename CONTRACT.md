@@ -10,7 +10,7 @@ Read `js/core.js` (G, makePlayer, WEAPONS, SKINS, FITS, save), `js/main.js` (boo
 - Bold ink outline look. Palette in G.PAL. Fonts Bungee (display) and Figtree.
 - Nothing may overlap: one screen open at a time (G.screen), roomy spacing, works at 1024x600 up and at 390px wide.
 - Every button makes a sound on hover and press.
-- Objective always clear: first to 100 bananas.
+- Objective always clear: first to 150 bananas.
 
 ## Ownership
 Edit ONLY your own files. Need a change elsewhere? Say so in your final report (one line each). Shared files (core, main, assets, toon, index.html, dev/) belong to the lead. Other agents are writing the other modules right now: guard calls with `G.x?.fn?.()`, and check what exists with a quick look at the file. Never kill processes you did not start. Do not install packages or publish anything.

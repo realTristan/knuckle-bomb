@@ -151,7 +151,7 @@ function choose(p, b) {
     if (q === p || !q.alive || q.dummy) continue;
     const d = p.p.distanceTo(q.p), ago = G.time - (b.seen.get(q.id) ?? -99);
     let s = -d * 1.5 + (ago < .7 ? 70 : ago < 4 ? 20 : 0);
-    if (q.golden) s += 34;
+    if (q.golden) s += 55;
     if (q.crown) s += 10 + b.brave * 8;
     if (b.hurtBy == q.id && G.time - b.hurtT < 4) s += 22;
     if (p.nemesis == q.id) s += 8;

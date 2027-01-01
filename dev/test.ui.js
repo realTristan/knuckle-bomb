@@ -306,7 +306,7 @@ async function flow() {
 
     // play, die, come back
     await click(p, act('home', 'play'), { clickCount: 2 }); await tick(p, 4); await is('Play starts at once now', null);
-    ok('the goal is on screen', await p.evaluate(() => /First to 100 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
+    ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
     await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
     await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
     ok('splatted, and by whom', await p.evaluate(() => /Splatted by/.test(document.querySelector('#dead').textContent) && document.querySelector('#dead .dn').textContent.length > 2));
