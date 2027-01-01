@@ -56,7 +56,8 @@ const finale={
 export function onBoom(p,d){
   const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=MORE[d.w]?.bang||finale[d.w];
   if(f)f(p,d,near);else G.fx?.explode?.(p,d.r);
-  G.world?.blast?.(p,d.r*.82,d.s);
+  const n=G.world?.blast?.(p,d.r*.82,d.s);
+  if(n&&d.by)G.rules?.smashed?.(d.by,n);
 }
 function pianoCrash(p,d,near){
   sound('piano',p);sound('boom',p,{vol:.7});G.fx?.shake?.(.9*near);G.fx?.punch?.(near);
