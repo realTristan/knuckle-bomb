@@ -692,11 +692,11 @@ function monkeState() {
 export const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/></svg>';
 export const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const BANANA = '<svg class="ico nana" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.500 2.500c2.800 9-2 16-11.800 15.800-1.700 0-2.600 1.900-1 2.700 9 4.300 19.800-2.300 17-13.700-.4-1.700-1.400-3-1.700-5.100z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/><path d="M15.800 1.400h3.400l.4 3-3 .6zM2.600 18.300l2.800-.2-.2 3.200-2.200-.8z" fill="#6b4320" stroke="#1c1230" stroke-width="1.500" stroke-linejoin="round"/></svg>';
-const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Guns'], ['char', 'Monkes']];
+const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Weapons'], ['char', 'Monkes']];
 // headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
-const KINDS = ['Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
-const KIND = { minigun: 1, rpg: 4, shotgun: 2, sniper: 3, glove: 6, boomerang: 6, jam: 7, bees: 5, flame: 5, freeze: 5, toaster: 4, bubble: 5, plunger: 7, boombox: 7, disco: 6 };
-const kindOf = k => KINDS[KIND[k]] || (KINDS.includes(WEAPONS[k].g) ? WEAPONS[k].g : 'More');
+const KINDS = ['Melee', 'Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
+const KIND = { minigun: 2, rpg: 5, shotgun: 3, sniper: 4, glove: 7, boomerang: 7, jam: 8, bees: 6, flame: 6, freeze: 6, toaster: 5, bubble: 6, plunger: 8, boombox: 8, disco: 7 };
+const kindOf = k => MORE[k]?.melee ? 'Melee' : KINDS[KIND[k]] || (KINDS.includes(WEAPONS[k].g) ? WEAPONS[k].g : 'More');
 // skins by price. Their place in SKINS is the number that is saved
 const shelf = () => SHELF;
 let root, tab = 'skin', slot = 0, els = {}, cards = [], shots;
