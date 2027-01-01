@@ -84,20 +84,19 @@ export default [
   },
   {
     name: 'Pixel', need: 590, rank: 36,
-    // a little jumping game scrolls by: sky, hills, grass and earth, all made of blocks
-    color: `vec2 g=vec2(u.x*13.,hi*9.);float s=floor(t*5.);vec2 c=floor(g);vec2 m=c+vec2(s,0.);
-      vec3 o=c.y>6.?#4fb8ff:#8fd8ff;
-      vec2 d=floor(vec2(c.x+floor(s*.4),c.y));if(c.y>5.&&h1(vec2(floor(d.x/4.),d.y*.0+7.))>.45&&(c.y>6.||mod(d.x,4.)>0.)&&c.y<8.)o=#ffffff;
-      float hill=2.+floor(3.2*ns(vec2(m.x*.28,3.)));
-      if(c.y<=hill+1.)o=mod(m.x+c.y,2.)<1.?#4cc94a:#3fb244;
-      if(c.y<hill)o=h1(m)>.8?#7a431d:mod(m.x+c.y,2.)<1.?#b9713a:#a66231;
-      if(c.y==hill+3.&&h1(vec2(m.x,5.))>.82)o=ms(t*8.)>.35?#ffd21f:#fff3a0;
-      if(c.y<1.&&h1(vec2(floor(m.x/5.),9.))>.6)o=mod(s,2.)<1.?#ff7a1f:#ffb52e;
+    // slow colour waves in chunky dots, with shooting stars crossing them
+    color: `vec2 g=vec2(u.x*14.,hi*10.),c=floor(g);float s=floor(t*6.);
+      float q=ns(c*.16+vec2(s*.05,-s*.03))*3.4+ns(c*.3-vec2(s*.06,0.))*1.5;
+      q=floor(q+mod(c.x+c.y,2.)*.5);
+      vec3 o=q<1.?#25104f:q<2.?#4b1fa8:q<3.?#a32bd6:q<4.?#ff4fa3:#ffb13d;
+      if(h1(c+floor(s*.2))>.965)o=#ffffff;
+      float lane=mod(c.y,4.),x=mod(c.x+s*(1.+h1(vec2(floor(c.y/4.),3.)))+c.y*7.,23.);
+      if(lane<1.&&x<5.)o=x>3.?#ffffff:x>1.?#5ff5e6:#1fa8c9;
       vec2 f=abs(fract(g)-.5);float e=max(f.x,f.y);relief=-.02*smoothstep(.34,.5,e);shine=.1;
-      return vec4(mix(o,o*.62,cut(.455-e)),.3);`,
+      return vec4(mix(o,o*.62,cut(.455-e)),.5);`,
     move: `vec3 k=floor(p/.05+.5)*.05;p=mix(p,k,w*.5);`,
     metal: `mix(base,mod(floor(p.z*13.)+floor(p.y*13.)+floor(p.x*13.),2.)<1.?#d8deee:#98a2bd,.8)`,
-    gear: ['a_pheart', 'a_pcoin', 'a_pcoin', 'a_pcoin'],
+    gear: ['a_pnana', 'a_pstar', 'a_pstar', 'a_pstar'],
     at(o, i, t, b) {
       // everything moves in steps, like an old game
       const s = Math.floor(t * 10) / 10;

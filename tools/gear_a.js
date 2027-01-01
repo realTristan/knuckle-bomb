@@ -11,8 +11,8 @@ const SET_A={
  a_nbolt:[()=>[P(Tu(0,[[.05,.17,0],[-.08,-.01,0],[0,-.01,0],[-.05,-.17,0],[.08,.03,0],[.005,.03,0],[.05,.17,0]],.02),'#ffe93a',{e:1})],420,.013],
  a_nstar:[()=>[P(Tu(0,[0,1,2,3,4,5,6,7,8,9,10].map(i=>{const a=i*Math.PI/5,r=i%2?.065:.15;return[Math.sin(a)*r,Math.cos(a)*r,0]}),.018),'#35f2ff',{e:1})],460,.013],
  // pixel
- a_pheart:[()=>pix(['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],{r:'#ff3355',w:'#ffffff'}),380,.014],
- a_pcoin:[()=>pix(['.yyyy.','ywyyoy','ywyooy','yyyyoy','yyyyoy','.yyyy.'],{y:'#ffd21f',w:'#fff8c8',o:'#e08a00'}),380,.014],
+ a_pnana:[()=>pix(['.....k','....yy','.y..yy','.yyyyw','..yyw.','...y..'],{y:'#ffd21f',w:'#fff0a0',k:'#5a3418'}),380,.014],
+ a_pstar:[()=>pix(['..w..','..c..','wcwcw','..c..','..w..'],{w:'#ffffff',c:'#5ff5e6'}),380,.014],
  // hologram
  a_hring:[()=>[P(To([0,0,0],[0,0,1],.5,.012),'#8ffaff',{e:1}),P(U(0,ring(12,a=>Bx([Math.cos(a)*.5,Math.sin(a)*.5,0],[.022,.022,.03],.005))),'#e8ffff',{e:1})],560,.018],
  a_hcube:[()=>{const s=.1,L=[];for(const a of[-s,s])for(const b of[-s,s])L.push(Cp([a,b,-s],[a,b,s],.011),Cp([a,-s,b],[a,s,b],.011),Cp([-s,a,b],[s,a,b],.011));return[P(U(0,L),'#8ffaff',{e:1}),P(Xf(Bx([0,0,0],[.045,.045,.045],.004),[0,0,0],[.6,.6,0]),'#ffffff',{e:1})]},520,.012],
