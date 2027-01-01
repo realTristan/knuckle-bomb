@@ -12,10 +12,12 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  console.log(`${id} ${mode}: ${m.n} blocks, ${m.builds.length} builds, ${m.posts.length} posts, ${m.spawns.length} spawns, ${m.crates.length} crates, ${(P.power||[]).length} power, built in ${Math.round(t1-t)} ms, paths ${Math.round(t2-t1)} ms, bots reach ${reach} and come back from ${home} of ${nav.nodes.length}`);
  ok('size',m.bx<46&&m.bz<46&&m.builds.length<32&&m.n<14000);
  // a place: on a floor, room to stand, dry. Bots must get away from a spawn, for the others it is only said
- const place=(k,p,strict)=>{const y=W.ground(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
+ const good=(x,y,z)=>{const g=W.ground(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
+ const near=p=>{for(let r=.5;r<7;r+=.5)for(let a=0;a<6.28;a+=.4)for(const dy of[0,1,-1,.5,2,-2,3,-3]){const x=+(p.x+Math.cos(a)*r).toFixed(1),z=+(p.z+Math.sin(a)*r).toFixed(1);if(good(x,p.y+dy,z)&&good(x+.5,p.y+dy,z)&&good(x-.5,p.y+dy,z))return`try ${x}, ${p.y+dy}, ${z}`}return'nothing near'};
+ const place=(k,p,strict)=>{const bad0=bad,y=W.ground(p.x,p.z,p.y+.9),n=nav.nearest(V(p.x,y,p.z));
   ok(k+' '+at(p)+' stands on something',Math.abs(y-p.y)<.3,'floor '+y);ok(k+' '+at(p)+' has room',W.free(V(p.x,y+.02,p.z)));ok(k+' '+at(p)+' is safe',!W.hazard(p.x,y,p.z));
   ok(k+' '+at(p)+' is inside',Math.abs(p.x)<m.bx-.7&&Math.abs(p.z)<m.bz-.7);
-  const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p))};
+  const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p));if(bad>bad0)console.log('        '+near(p))};
  m.spawns.forEach((p,i)=>place('spawn '+i,p,1));
  if(mode=='match'){
   ok('enough places',m.spawns.length>=10&&m.crates.length>=7&&(P.power||[]).length>=10);

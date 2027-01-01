@@ -493,7 +493,7 @@ function tickGold(dt) {
   if (W?.ground) {
     let y = W.ground(g.p.x, g.p.z, g.p.y + .6);
     if (W.solid?.(g.p.x, y + .5, g.p.z)) y = W.ground(g.p.x, g.p.z, 200);
-    g.p.y = y > g.p.y ? y : Math.max(y, g.p.y - 14 * dt);
+    g.p.y = y > g.p.y ? y : Math.max(y, g.p.y - 14 * Math.sqrt(G.air) * dt);
   }
   if (!G.isHost) return;
   const c = goldCentre(), home = Math.hypot(g.p.x - c.x, g.p.z - c.z) < 1;
@@ -551,7 +551,7 @@ function tickCrates(dt) {
       continue;
     }
     const y = G.world?.ground ? G.world.ground(c.x, c.z, 200) : 0;
-    c.y = Math.max(y, c.y - (c.down ? 16 : 8) * dt);
+    c.y = Math.max(y, c.y - (c.down ? 16 : 8) * Math.sqrt(G.air) * dt);
     if (c.y <= y && !c.down) {
       c.down = true;
       G.fx?.puff?.({ p: V(c.x, y + .2, c.z), s: 1.1, grow: .1, c: '#fff6e8', c2: '#c9b199' });

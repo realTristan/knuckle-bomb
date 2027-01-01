@@ -134,6 +134,9 @@ function bake() {
 
 function finish(map, plans) {
   let n = 0;
+  // two plans in one place: the later one wins, or the faces would flicker
+  const taken = new Set();
+  for (const p of [...plans].reverse()) for (const k of [...p.cells.keys()]) taken.has(k) ? p.cells.delete(k) : taken.add(k);
   for (const p of plans) n += p.cells.size;
   Object.assign(map, {
     n, X: new Int8Array(n), Y: new Uint8Array(n), Z: new Int8Array(n), B: new Uint8Array(n), on: new Uint8Array(n).fill(1), due: new Uint8Array(n), hp: new Uint8Array(n),
@@ -766,7 +769,7 @@ function ray(o, d, max = 200) {
     if (w < t1) { t1 = w; bx = a ? 0 : -Math.sign(q); bz = a ? -Math.sign(q) : 0; }
   }
   if (inside && t1 < end) { end = Math.max(0, t1); kind = 'bound'; nx = bx; nz = bz; }
-  if (d.y < -1e-6) { const f = -o.y / d.y; if (f >= 0 && f < end) { end = f; kind = 'floor'; nx = nz = 0; ny = 1; } }
+  if (d.y < -1e-6 && !M.stars) { const f = -o.y / d.y; if (f >= 0 && f < end) { end = f; kind = 'floor'; nx = nz = 0; ny = 1; } }
   if (t0 <= Math.min(t1, end)) {
     for (const p of M.posts) {
       const x = o.x - p.x, z = o.z - p.z, a = d.x * d.x + d.z * d.z, b = x * d.x + z * d.z, c = x * x + z * z - p.r * p.r, D = b * b - a * c;
@@ -914,6 +917,7 @@ function shadowsUnder() {
   const put = (p, r) => {
     if (n >= 32 || !p) return;
     const y = floorAt(p.x, p.z, p.y + .3), k = clamp(1 - (p.y - y) / 26, .25, 1);
+    if (M.stars && y <= 0) return;
     tmpM.compose(tmpP.set(p.x, y + .09 + n * .0012, p.z), tmpQ.identity(), tmpS.setScalar(r * k)); env.blobs.setMatrixAt(n++, tmpM);
   };
   for (const p of G.players.values()) if (p.alive) put(p.p, .95 * p.scale);
