@@ -191,8 +191,8 @@ export default [
     move: `p+=n*w*.013*sin(t*2.2+p.z*3.);`,
     gear: ['b_button', 'b_button', 'b_ear', 'b_ear', 'b_needle', 'b_fluff', 'b_fluff'],
     at(o, i, t, b) {
-      if (i < 2) { b.sit(o, .7, i ? -.85 : .85, 0); o.rotateY(.5 * Math.sin(t * 1.4 + i)); o.scale.setScalar(i ? .85 : 1.15); return; }
-      if (i < 4) { b.sit(o, .5, i == 2 ? .6 : -.6, -.02); o.rotateZ((i == 2 ? -1 : 1) * (.35 + .22 * Math.sin(t * 2.6 + i))); o.rotateX(.18 * Math.sin(t * 3.7 + i)); return; }
+      if (i < 2) { b.sit(o, .58, i ? -.95 : .95, 0); o.rotateY(.5 * Math.sin(t * 1.4 + i)); o.scale.setScalar(i ? .85 : 1.15); return; }
+      if (i < 4) { b.sit(o, .5, i == 2 ? .6 : -.6, -.04); o.scale.setScalar(1.25); o.rotateZ((i == 2 ? -1 : 1) * (.35 + .22 * Math.sin(t * 2.6 + i))); o.rotateX(.18 * Math.sin(t * 3.7 + i)); return; }
       // the needle dives in and comes out again, always sewing
       if (i == 4) { const k = t * 2.4; b.sit(o, .24, .9, .1 + .1 * Math.sin(k)); o.position.z += .1 * Math.cos(k); o.rotateX(.5 * Math.cos(k)); return; }
       const k = turn(t, .25, i, 2); b.sit(o, .3 + .25 * (i - 5), .2, -.05 + .5 * k); o.position.x += .12 * Math.sin(t * 2 + i) * k;
@@ -346,8 +346,151 @@ export default [
       noise('highpass', 7600, 5600, .05, .34); for (let i = 0; i < 3; i++) tone('sine', f * (5 + i * 1.3), f * (5 + i * 1.3), .09, .1, { dl: .05 + i * .035, rv: .8 });
     },
   },
-  { name: 'Tiger stripe', need: 1450, rank: 50 },
-  { name: 'Shark', need: 4500, rank: 69 },
-  { name: 'Dragon scales', need: 23500, rank: 96 },
-  { name: 'Skeleton', need: 6700, rank: 75 },
+  {
+    name: 'Tiger stripe', need: 1450, rank: 50,
+    // muscles roll under the stripes, and now and then three claws tear it open
+    color: `float j=.05*abs(fract(u.y*23.)-.5)+.03*ns(u*19.),x=p.z*3.3+.28*sin(hi*5.+t*1.3+p.z*2.)+.3,i=floor(x),f=abs(fract(x)-.5),l=.3*h1(vec2(i,4.));
+      vec3 o=mix(#ffb03a,#ff7414,smoothstep(.25,.95,hi+j));o=mix(o,#ffca6a,.55*smoothstep(.55,.9,ms(p.z*5.-t*2.4))*(1.-abs(hi-.5)));
+      float b=(hi-.24+.05*sin(p.z*9.+t))*.5-j*.6;o=mix(o,#fff4e2,cut(b));
+      float y=abs(fract(x+.5)-.5),d=min((f-.34*smoothstep(.16+l,1.05,hi))/3.3,(y-.2*(1.-smoothstep(.1,.62-l,hi)))/3.3)+j*.35;o=mix(o,#221428,cut(d));
+      o=mix(o,o*.86,step(.6,ns(vec2(u.x*20.,u.y*70.))));relief=.022*ms(p.z*5.-t*2.4)+.006*(1.-smoothstep(-.01,.012,d));
+      float X=u.x*.8+.2,n=floor(X),T=t*.33+h1(vec2(n,1.)),k=fract(T);vec2 g=vec2((fract(X)-.5)/.8+(h1(vec2(n,floor(T)))-.5)*.4,u.y)*rot(-.95);
+      float s=clamp((g.x+.3)/.6,0.,1.),c=floor(g.y/.1+.5),w=abs(g.y-c*.1-.05*(s-.5)*(s-.5))-.036*sqrt(max(0.,s*(1.-s)*4.))*(1.-smoothstep(.55,.8,k))+step(1.5,abs(c))+step(.5,abs(s-.5)+.001)+step(smoothstep(0.,.1,k),s)+step(.78,k);
+      o=inked(o,w,.014);o=mix(o,mix(#ffe94a,#ff2a12,smoothstep(.2,.45,k)),cut(w));relief-=.02*cut(w);shine=.15;
+      return vec4(o,.1+.85*cut(w));`,
+    move: `p+=n*w*.014*sin(p.z*5.-t*2.4);`,
+    metal: `mix(base,#ffb03a,.35)`,
+    gear: ['b_tear', 'b_tear', 'b_teye', 'b_teye', 'b_ttail', 'b_paw', 'b_paw'],
+    at(o, i, t, b) {
+      const s = i % 2 ? -1 : 1;
+      // the ears twitch at flies
+      if (i < 2) { b.sit(o, .5, .5 * s, .02); o.rotateY(.3 * s + (Math.sin(t * 1.3 + i * 2) > .7 ? .5 * Math.sin(t * 30) : 0)); o.scale.setScalar(1.3); return; }
+      if (i < 4) { b.sit(o, .59, .85 * s, -.01); o.rotateY(s * .25 * Math.sin(t * .9)); const k = (t * .31) % 1; o.scale.set(1.25 * (k > .95 ? .15 : 1), 1.25, 1.25); return; }
+      if (i == 4) { b.sit(o, .05, 0, -.03); o.rotateX(-.5 + .2 * Math.sin(t * 1.7)); o.rotateZ(.75 * Math.sin(t * 2.3)); o.scale.setScalar(1.2); return; }
+      // a paw strikes out of the fur
+      const k = turn(t, .4, i, 2), q = k < .2 ? k / .2 : k < .32 ? 1 : k < .5 ? 1 - (k - .32) / .18 : 0;
+      b.sit(o, .46 - .16 * (k > .2 ? Math.min(1, (k - .2) * 8) : 0), 1.25 * s, -.16 + .17 * q); o.rotateX(k < .2 ? .8 * q : .8 - 1.5 * Math.min(1, (k - .2) * 8)); o.scale.setScalar(q > 0 ? 1.1 : .001);
+    },
+    view: [0, 0, .65],
+    // a growl from deep down and a swipe through the air
+    loud: 1.2,
+    sound({ tone, noise, rr }, q) {
+      tone('sawtooth', rr(95, 115), 64, q ? .07 : .34, q ? .4 : .55, { lp: 720, vib: [27, 30], a: .008 });
+      if (q) return;
+      tone('sawtooth', 190, 118, .26, .24, { lp: 1300, vib: [34, 42], a: .03 }); noise('bandpass', 700, 380, .3, .5, { q: 2, a: .04 });
+      noise('bandpass', 2100, 5200, .07, .55, { q: 1.6, dl: .04, a: .025 });
+    },
+  },
+  {
+    name: 'Shark', need: 4500, rank: 69,
+    // wet hide with gills that breathe. The jaws are hungry
+    color: `float b=(hi-.36)*.5+.022*sin(p.z*7.+.6*sin(t*.9))+.012*sin(p.z*17.),j=.5*ns(u*vec2(26.,40.));
+      vec3 o=mix(#5f8fb5,#23405f,smoothstep(.4,1.,hi));o=mix(o,o*1.18,step(.36,j));
+      o=mix(o,#8fd3ea,.55*smoothstep(.0,.25,b)*cut(abs(ns(u*4.2+vec2(t*.35,t*.2))-.5+.18*sin(u.x*9.+t))/5.-.006));
+      o=mix(o,#f4f8ff,cut(b));o=mix(o,#c3d3e6,cut(b)*step(.37,j));o=inked(o,b,.011);
+      float X=u.x*.78+.38,n=floor(X);vec2 g=vec2((fract(X)-.5)/.78,u.y-.0);
+      float c=clamp(floor(g.x/.062+.5),-2.,2.),op=.0055+.015*ms(t*2.4-c*.5),l=.155-.02*abs(c),gx=g.x-c*.062+.9*g.y*g.y,d=abs(gx)-op*sqrt(max(0.,1.-g.y*g.y/l/l))+step(l,abs(g.y)),on=step(no.y,.75);
+      o=mix(o,#c2203f,cut(d)*on);o=mix(o,#5c0f2c,cut(d+.007)*on);o=inked(o,d+step(l-.01,abs(g.y)),.01*on);relief=.016*on*(1.-smoothstep(0.,.04,abs(gx-.018)))*step(abs(g.y),l)*step(abs(g.x),.17);
+      vec2 s=fract(u*1.3+vec2(.1,.3))-.5;s=s*rot(.5);float z=max(abs(s.y+.035*sign(fract(s.x*12.)-.5)*0.)-.006,abs(s.x)-.13);z=min(z,max(abs(fract(s.x*17.)-.5)/17.-.005,max(abs(s.y)-.034,abs(s.x)-.11)));
+      o=mix(o,#a9c6da,cut(z)*step(.02,b)*step(.45,h1(floor(u*1.3+vec2(.1,.3)))));relief+=.02*smoothstep(0.,.03,b);shine=.95;
+      return vec4(o,.1);`,
+    move: `p.x+=w*.022*sin(t*3.-p.z*3.5);`,
+    metal: `mix(base,#9fc4de,.35)`,
+    gear: ['b_jawup', 'b_jawlo', 'b_dorsal', 'b_sfin', 'b_sfin', 'b_stail', 'b_seye', 'b_seye'],
+    at(o, i, t, b) {
+      const s = i % 2 ? -1 : 1, sway = Math.sin(t * 3.2);
+      if (i < 2) {
+        // opens slowly and snaps shut twice
+        const k = (t * .55) % 1, a = k < .45 ? k / .45 : k < .5 ? 1 - (k - .45) * 20 : k < .62 ? (k - .5) * 6 : k < .66 ? .72 - (k - .62) * 18 : 0;
+        o.position.set(0, b.c + .08, b.z1 - .2); o.rotation.x = (i ? .12 + .62 * Math.max(0, a) : -.04 - .42 * Math.max(0, a)); o.scale.setScalar(Math.min(2.5, (b.r + .04) * 5)); return;
+      }
+      if (i == 2) { b.sit(o, .56, 0, -.05); o.rotateZ(.14 * sway); o.scale.setScalar(1.3); return; }
+      if (i < 5) { b.sit(o, .44, i == 3 ? -1.9 : 1.9, -.05); o.rotateX(.22 * Math.sin(t * 2.1 + i)); o.scale.setScalar(1.1); return; }
+      if (i == 5) { b.sit(o, .05, 0, -.06); o.rotation.y = .6 * Math.sin(t * 3.2 - 1); o.scale.setScalar(1.15); return; }
+      b.sit(o, .59, 1.1 * (i == 6 ? 1 : -1), -.02); o.scale.setScalar(1.3);
+    },
+    view: [-.3, 0, .6],
+    // two low notes that come closer, and the snap
+    loud: 1,
+    sound({ tone, noise }, q, n) {
+      if (q) { tone('triangle', n % 4 < 2 ? 82 : 87, 80, .06, .6); return noise('bandpass', 2600, 1700, .018, .3, { q: 3 }); }
+      tone('sawtooth', 82, 82, .09, .5, { lp: 620 }); tone('sawtooth', 87, 87, .12, .55, { lp: 700, dl: .11 });
+      noise('bandpass', 3000, 1500, .022, .8, { q: 2.4, dl: .22 }); tone('triangle', 720, 210, .035, .5, { dl: .22 }); noise('lowpass', 900, 300, .2, .4, { dl: .24, q: 2 });
+    },
+  },
+  {
+    name: 'Dragon scales', need: 23500, rank: 96,
+    // fire glows under the scales each time a breath runs along them
+    color: `vec2 g=vec2(u.x*6.2,u.y*6.6);float n0=floor(g.x),fx=fract(g.x);vec3 o=#ffb41f;float rl=0.,fire=0.;shine=.9;
+      for(int i=0;i<2;i++){float n=n0+float(i),l=float(i)+1.-fx,y=g.y+.5*mod(n,2.),c=floor(y),f=fract(y)-.5,wv=ms(n*.55-t*2.6);
+        float d=length(vec2(max(0.,l-.72)*(1.+.25*wv),f))-.56+.1*max(0.,l-1.1),id=h1(vec2(n,c)),e=d/6.4+.02*wv*wv;
+        vec3 m=mix(#067a70,#12b892,id);m=mix(m,#7b35ff,smoothstep(.55,1.,wv)*.85);m*=.5+.5*smoothstep(.1,.75,l);m=mix(m,mix(m,#ffffff,.4),cut((abs(f)-.05*(1.35-l))/6.4)*step(.45,l));
+        vec3 h=mix(#ff2605,#ff7a10,wv);o=mix(o,mix(#14082a,h,smoothstep(.3,.9,wv)),cut(e-.034));fire=mix(fire,smoothstep(.3,.9,wv),cut(e-.034));
+        o=mix(o,#ffcf4a,cut(e));o=mix(o,m,cut(e+.011));o=inked(o,e,.007);rl=mix(rl,.05*l-.03*f*f*4.,cut(e));fire=mix(fire,0.,cut(e));}
+      float b=(hi-.2)*.5,z=abs(fract(p.z*5.-.6*abs(p.x)*5.)-.5);vec3 k=mix(#ffd873,#e8962a,smoothstep(.1,.5,fract(p.z*5.-.6*abs(p.x)*5.)));k=mix(k,INKC,cut((.5-z)/5.-.006));
+      o=mix(o,k,cut(b));o=inked(o,b,.012);rl=mix(rl,.03*(1.-z),cut(b));relief=rl;fire*=1.-cut(b);return vec4(o,.14+.8*fire);`,
+    move: `p+=n*w*.017*sin(p.z*3.41-t*2.6);`,
+    metal: `mix(base,mix(#ffc93a,#a8641a,step(.5,fract(p.z*4.))),.6)`,
+    gear: ['b_dwing', 'b_dwing', 'b_deye', 'b_deye', 'b_dhorn', 'b_dhorn', 'b_smoke', 'b_smoke'],
+    at(o, i, t, b) {
+      const s = i % 2 ? -1 : 1;
+      if (i < 2) {
+        // a slow beat, pulled in a little on the way up
+        const f = Math.sin(t * 3.4); o.position.set(s * b.r * .55, b.c + b.r * .6, b.z0 + b.L * .36);
+        o.rotation.order = 'ZYX'; o.rotation.set(0, (i ? Math.PI : 0) + s * .35, s * (.35 + .5 * f)); o.scale.set(1.5 - .16 * f, 1.5, 1.5); return;
+      }
+      if (i < 4) { b.sit(o, .59, .95 * s, -.03); const k = (t * .27) % 1; o.rotateY(.35 * Math.sin(t * .8) * s); o.scale.set(1.3 * (k > .955 ? .12 : 1), 1.3, 1.3); return; }
+      if (i < 6) { b.sit(o, .54, .42 * s, -.04); o.rotateZ(-.18 * s + .05 * Math.sin(t * 2.6)); o.rotateY(.2 * s); o.scale.setScalar(1.25); return; }
+      const k = turn(t, .42, i, 2); b.sit(o, .86, .5 * s, .02 + .55 * k); o.position.z += .1 * k; o.position.x += .06 * s * Math.sin(k * 7);
+      o.rotation.set(t, i + t * .8, 0); o.scale.setScalar(Math.max(.001, k < .2 ? .5 + k * 5 : 1.5 * (1 - (k - .2) * 1.25)));
+    },
+    view: [-.1, 0, .6],
+    // a throat full of fire, and leather wings
+    loud: 1,
+    sound({ tone, noise, rr }, q) {
+      tone('sawtooth', rr(74, 84), 38, q ? .07 : .5, q ? .4 : .6, { lp: 900, vib: [19, 20], a: .01 });
+      noise('lowpass', 2600, 420, q ? .06 : .48, q ? .35 : .65, { q: 1.3, a: .02 });
+      if (q) return;
+      tone('sawtooth', 148, 312, .17, .3, { lp: 1900, vib: [41, 55] }); tone('sawtooth', 312, 92, .33, .26, { lp: 1700, vib: [37, 48], dl: .17, rv: .6 });
+      for (let i = 0; i < 2; i++) noise('lowpass', 560, 190, .09, .6, { q: 2, a: .03, dl: .2 + i * .17 });
+    },
+  },
+  {
+    name: 'Skeleton', need: 6700, rank: 75,
+    // ribs over a green ghost light. Every few seconds the whole lot rattles
+    color: `float a=step(.72,fract(t*.45)),x=p.z*3.5+2.1*(hi-.42)*(hi-.42)-.3*hi+.03*a*sin(t*55.+floor(p.z*3.5)*2.),i=floor(x),f=fract(x)-.5,top=smoothstep(.62,.85,no.y);
+      float pl=ms(t*3.+i*.4)*.5+ms(t*6.)*.2+a*.3,g=ns(vec2(p.z*5.+t*.4,hi*5.-t*1.3));
+      vec3 o=mix(#170d2b,#2c1a4d,g);o=mix(o,#0cff8c,smoothstep(.45,.72,g)*(.45+.55*pl)*(1.-abs(hi-.45)*1.2));o=mix(o,#c8ffd8,smoothstep(.72,.85,g)*pl);
+      float w=.155+.06*smoothstep(.55,.95,hi)+.05*(1.-smoothstep(.0,.16,hi-.13-.07*h1(vec2(i,2.))))+.018*sin(hi*15.+i*3.),e0=(.13+.07*h1(vec2(i,2.))-hi)*.9;
+      float d=length(max(vec2(abs(f)-w+.1,e0*3.5+.1),0.))-.1;d=max(d,min(max(abs(f)-w,e0*3.5),0.)+step(abs(f)-w+.1,0.)*(e0*3.5))/3.5;
+      float v=box(vec2(f/3.5,p.x),vec2(.098,.078+.02*cos(f*9.)),.04),on=step(.7,no.y);v=on>.5?v:box(vec2(f/3.5,(hi-.9)*.5),vec2(.108,.05+.012*cos(f*9.)),.035);d=min(d,v);
+      float r=.045*sqrt(clamp(-d/.07,0.,1.));relief=r+.03*(1.-smoothstep(-.035,.0,v));
+      vec3 b=mix(#d6b98e,#fff4dc,smoothstep(.0,.032,-d));b=mix(b,#8a6a55,cut(abs(f*.28+.04*sin(hi*31.+i*5.))-.0022)*step(.62,h1(vec2(i,7.)))*step(hi,.7)*step(.3,hi));
+      o=mix(o,o*.35,cut(d-.022));o=mix(o,b,cut(d));o=inked(o,d,.011);o=mix(o,INKC,cut(abs(v)-.004)*cut(d)*.9);shine=.35*cut(d);
+      return vec4(o,mix(.75+.25*pl,.1,cut(d)));`,
+    move: `float a=step(.72,fract(t*.45)),i=floor(p.z*3.5);p.y+=w*a*.016*sin(t*55.+i*2.);p.z+=w*a*.012*sin(t*47.+i*3.);p+=n*w*.006*sin(t*2.);`,
+    metal: `mix(#fff0d2,#c9a87e,smoothstep(.3,.5,abs(fract(p.z*2.6)-.5)))`,
+    gear: ['b_skull', 'b_skjaw', 'b_bone', 'b_bone', 'b_hand', 'b_hand'],
+    at(o, i, t, b) {
+      const rattle = (t * .45) % 1 > .72 ? 1 : 0;
+      if (i < 2) {
+        // the jaw hangs on the same hinge as the skull and chatters
+        b.sit(o, .6, 0, .02); o.position.y += .02 * rattle * Math.abs(Math.sin(t * 27)); o.scale.setScalar(1.2);
+        o.rotateY(.95 * Math.sin(t * 1.1) + .25 * Math.sin(t * 2.7)); o.rotateZ(.1 * Math.sin(t * 2.2));
+        if (i) o.rotateX(rattle ? .28 * Math.abs(Math.sin(t * 27)) : .1 + .09 * Math.sin(t * 2)); return;
+      }
+      if (i < 4) { orbit(o, t * 1.3 + i * Math.PI, b.r + .25, b, b.m + (i - 2.5) * b.L * .4); o.rotation.set(t * 3 + i, t * 1.1, t * 2); return; }
+      // a hand that crawls along on its fingers
+      const s = i % 2 ? -1 : 1; b.sit(o, .24 + .18 * (i - 4), 1.05 * s, .005 + .018 * Math.abs(Math.sin(t * 6 + i))); o.rotateY(s * .4 + .3 * Math.sin(t * 3 + i * 2)); o.rotateX(.12 * Math.sin(t * 12 + i)); o.scale.setScalar(1.15);
+    },
+    view: [0, 0, .6],
+    // somebody plays the ribs like a xylophone
+    loud: 1.3,
+    sound({ tone, noise, semi }, q, n) {
+      const bone = (f, dl, v) => { tone('triangle', f, f * .97, .045, v, { dl }); tone('sine', f * 3.9, f * 3.8, .016, v * .5, { dl }); };
+      const f = 622 * semi([0, 3, 6, 9, 7, 3][n % 6]);
+      if (q) return bone(f, 0, .42);
+      [0, 3, 7, 6, 12].forEach((k, i) => bone(f * semi(k), i * .042, .5 - i * .06)); noise('bandpass', 2700, 2300, .018, .5, { q: 6 }); noise('bandpass', 480, 900, .3, .22, { q: 7, a: .1, dl: .1, rv: .9 });
+    },
+  },
 ];
