@@ -316,7 +316,7 @@ export function match() {
   m.spawns = [[-11, DECK, 0], [0, DECK, 0], [2, DECK, 8], [22, DECK, -3], [22, DECK, 4], [29, DECK, 1], [-24, DECK, 8], [-6, HOLD, 13.5], [10, HOLD, -14], [16, HOLD, 13.5], [-6, HOLD, -13.5], [-9, HOLD, 5], [9, HOLD, -6], [-29, HOLD, 4]].map(p => spot(...p));
   m.crates = [[-11, DECK, 3], [1, DECK, -9], [13, DECK, 1], [25, DECK, -2], [-23, DECK, 3], [-2, DECK, 8], [-6, HOLD, -13.5], [9.5, HOLD, 13.7], [-21.5, HOLD, 13.7], [0, HOLD, 5], [-27.5, DECK + 1, -10.1]].map(p => V(...p));
   m.spots = { banana: V(2.5, DECK, -3), boat: spot(0, 4, 21, Math.PI / 2), boat2: spot(0, 4, -21, -Math.PI / 2),
-    power: [[-10.5, DECK + 10, 1.5], [10.5, DECK + 10, -1.5], [-27.5, DECK + 15, 4], [29, DECK, 3], [-4, HOLD, -7], [12.5, HOLD, 6], [-20, HOLD, 5], [-19, DECK + 6, -6.5], [10, DECK + 6, 7.5], [18, 6, 29.5], [-18, 6, -29.5], [-28, HOLD, 13.5]].map(p => V(...p)) };
+    power: [[-10.5, DECK + 10, 1.5], [10.5, DECK + 10, -1.5], [-19, DECK + 3, 6.5], [29, DECK, 3], [-4, HOLD, -7], [12.5, HOLD, 6], [-20, HOLD, 5], [-19, DECK + 6, -6.5], [10, DECK + 6, 7.5], [18, 6, 29.5], [-18, 6, -29.5], [-28, HOLD, 13.5]].map(p => V(...p)) };
   // rounds for the bots in boats: close by and far out
   m.lanes = [[[41, -21], [41, 21], [-41, 21], [-41, -21]], [[41.5, -38], [41.5, 38], [-41.5, 38], [-41.5, -38]]];
   m.props = [

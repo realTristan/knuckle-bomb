@@ -204,7 +204,7 @@ const slide = (k, t) => { const [, n, a, b, s] = SLIDES.find(q => q[0] == k); re
 const tog = (k, n, t) => `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
 const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${rows.join('')}</div>`;
 
-const CODE = id => `<form class="codes"><input ${id} aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
+const CODE = id => `<form class="codes"><input ${id} aria-label="Room code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
 // what you can play: name, one line about it, and who with
 const MODES = {
   match: ['Normal match', 'Most bananas wins', ['bots', 'online', 'friends']], duel: ['1v1', 'First to 5', ['bots', 'online', 'friends']],
@@ -1046,12 +1046,15 @@ function people() {
   if (sig == peopleSig) return;
   peopleSig = sig;
   H($('.people'), !l.length && !blk);
+  // the list is made anew, and the keyboard stays on the same button
+  const held = document.activeElement?.closest?.('.plist') && document.activeElement.dataset.id;
   $('.plist').replaceChildren(...l.map(p => {
     const li = el('li'), n = el('span', 'nm', p.name);
     nick(n, p);
     li.append(n, banButton(p));
     return li;
   }));
+  if (held) $(`.plist .ban[data-id="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
   // somebody who left needs no button any more
   for (const b of menu.querySelectorAll('.ranks .ban')) if (!l.some(p => p.id == b.dataset.id)) b.remove();
 }

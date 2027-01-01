@@ -30,3 +30,11 @@
 @media(max-width:820px) and (orientation:portrait){.st-switch{align-self:stretch}.st-switch>div{flex:1}.st-switch button{flex:1;min-width:0}.st-card{padding:16px}.st-waves{grid-template-columns:1fr}.st-big{justify-self:center}}
 @media(max-height:520px){.st-top{padding:14px 4px}.st-switch button{min-height:40px}.allopen{min-height:44px}}
 .arms .h-bl .cyan i{background:var(--yel)}
+#bar .who{align-self:stretch}#bar .myid{height:100%}
+/* a big message needs the room of the code, and the dead need no weapon boxes under a finger */
+@media(orientation:portrait){#hud:has(#banner:not([hidden])) #roomtag{display:none!important}}
+.touch #hud:has(#dead:not([hidden])) .h-bm{display:none}
+@media(max-width:700px) and (orientation:landscape){.seg button>small{font-size:11px}.seg button{padding-inline:2px}}
+@media(max-height:520px){.opts button{min-height:40px}}
+@media(max-height:520px) and (orientation:landscape){.pause .pcols{gap:24px}}
+@media(max-height:520px){#menu .mode{min-height:40px}}.gl-season button:has(.pic) .pic{height:38px}

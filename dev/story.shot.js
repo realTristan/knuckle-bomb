@@ -179,6 +179,8 @@ run({ w: 960, h: 720, url: '?skip=audio' }, async p => {
             const open = ['none', 'bound'].includes(W.ray(G.V(x, y + 1, z), G.V(0, 1, 0), 60)?.kind ?? 'none');
             for (let a = 0; a < 6.2; a += .785) {
               let n = open || roofed ? 0 : -60;
+              // no fountain, pillar or lamp post on the stage or before the camera
+              for (const q of W.map.posts || []) { if (q.h < y + .5 || q.y > y + 4) continue; const f = Math.max(-3, Math.min(9, (q.x - x) * Math.sin(a) + (q.z - z) * Math.cos(a))); if (Math.hypot(q.x - x - f * Math.sin(a), q.z - z - f * Math.cos(a)) < q.r + 3) n -= 40; }
               for (let u = -4.5; u <= 4.5; u += 1.5) for (let w = -2; w <= 9; w += 1.5) { const X = x + u * Math.cos(a) + w * Math.sin(a), Z = z - u * Math.sin(a) + w * Math.cos(a), g = W.ground(X, Z, y + 5); if (Math.abs(g - y) < .35) n++; else n -= 4; }
               for (let u = -12; u <= 12; u += 3) { const h = W.ray(G.V(x + u * Math.cos(a), y + 4, z - u * Math.sin(a)), G.V(-Math.sin(a), .05, -Math.cos(a)), 60); if (h?.kind == 'block' && h.t > 7) n += 2.5 - h.t / 30; }
               // the sun on their faces, not behind their heads

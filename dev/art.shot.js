@@ -13,7 +13,7 @@ const SET = {
   tower: { map: 'temple', top: 1, still: 1, cam: [2.4, 3.2, 8.6], look: 1.8, crew: [[0, .5, .25, 'minigun', 4], [-3.6, -1.4, 1.1, 'rpg', 2, 1.4], [3.2, -1.6, -1, 'shotgun', 0, .8]], boom: [[-5.5, 1, -4, 2.8], [5.5, 2.4, -5, 3]] },
   boss: { map: 'city', near: 1, cam: [6, 1.8, 17], look: 5.5, crew: [[1.8, 9, 3.5, 'rpg', 4], [6.6, 8.4, 3.7, 'minigun', 3]] },
   // three cars side by side, nose to the camera: x, z, turn
-  kart: { map: 'snow', open: 1, kart: [[-3.9, .6, .45], [3.9, -.2, -.45], [.3, -4.6, .1]], cam: [0, 3.6, 13.5], look: 1.1, boom: [[-5.5, 1.2, -8, 3], [5, 2, -10, 3.2]] },
+  kart: { map: 'snow', wait: 12000, kart: 1, cam: [5.2, 4.6, 15], look: 1.8, boom: [[-4, 2, -9, 3], [5, 1.5, -12, 3.2]] },
   // high up the tower with the lava just under the feet: two stand, one leaps, one is further up
   lava: { map: 'city', lava: 1, still: 1, wait: 5000, cam: [2.2, 3, 11], look: 1.1, crew: [[0, 0, .5, 'minigun', 0], [0, 0, -.6, 'rpg', 2], [0, 0, .2, 'shotgun', 1], [0, 0, -.2, 'pistol', 4]], boom: [[-4, -.8, 1, 2.6], [4.5, -.8, -2, 2.2]] },
 };
@@ -71,7 +71,7 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async p => {
         S.bins.forEach(([x, z], i) => { const p = put(x, 0, z); p.y = W.ground(p.x, p.z, at.y + 2); bins.set(i, new (G.scene.matrix.constructor)().compose(p, G.scene.quaternion.clone(), G.V(1.6, 1.15, 1.6))); });
       }
       const karts = S.kart ? l.map(q => G.vehicles.of(q.id)).filter(Boolean) : [];
-      const park = () => karts.forEach((v, i) => { const f = S.kart[i], p = f ? put(f[0], 0, f[1]) : put(i * 5 - 20, 0, -45); p.y = W.ground(p.x, p.z, at.y + 3); v.p.copy(p); v.v.set(0, 0, 0); if (f) v.yaw = turn + f[2] + Math.PI; });
+      const park = () => S.kart !== 1 && karts.forEach((v, i) => { const f = S.kart[i], p = f ? put(f[0], 0, f[1]) : put(i * 5 - 20, 0, -45); p.y = W.ground(p.x, p.z, at.y + 3); v.p.copy(p); v.v.set(0, 0, 0); if (f) v.yaw = turn + f[2] + Math.PI; });
       // on a disc each, the second one between the first two and in the air
       const ride = () => l.forEach((q, i) => {
         const c = S.crew[i]; if (!c) { q.p.y = -40; return; }
@@ -82,6 +82,11 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async p => {
       const pose = () => { if (S.kart) return park(); if (!S.crew) return; if (S.lava) { me.p.copy(put(0, 25, 30)); me.v.set(0, 0, 0); me.hp = 100; return ride(); } me.p.copy(put(0, 1, 30)); me.v.set(0, 0, 0); me.hp = 100; if (window.ball && S.goal) { ball.position.copy(at); ball.position.y += 2.2; } l.forEach((q, i) => { const c = S.crew[i]; if (!c) { q.p.y = -40; return; } q.look.fit = c[4]; q.alive = true; q.p.copy(put(c[0], c[5] || 0, c[1])); q.v.set(0, 0, 0); if (S.still) { q.bot = false; q.scale = 1; } q.ground = !c[5]; q.move = c[5] ? 'air' : 'ground'; q.yaw = turn + c[2] + Math.PI; q.pitch = 0; if (id != 'props' && q.w != c[3]) { q.load = [c[3]]; q.w = c[3]; } }); };
       return new Promise(done => { let n = 0; const f = () => {
         pose(); G.ui.cam = 0; n++;
+        // the thickest bunch of karts on the track, seen from in front
+        if (S.kart === 1 && (n == 54 || n > 61)) {
+          const near = v => karts.filter(o => o.p.distanceTo(v.p) < 9).length, v = karts.sort((c, d) => near(d) - near(c))[0];
+          at.copy(v.p); turn = Math.atan2(v.v.x, v.v.z); C.copy(put(...S.cam));
+        }
         // set off a moment before the shot, so that the fireballs are at their fullest
         if (n == 54) for (const [x, y, z, r] of S.boom || []) { const p = put(x, y, z); G.fx.explode(p, r); G.fx.blast?.(p, r); }
         if (n <= 61) return requestAnimationFrame(f);

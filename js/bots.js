@@ -516,6 +516,7 @@ function follow(p, b, c) {
   }
   c.x = dx / (l || 1); c.z = dz / (l || 1);
   const up = n.y - p.p.y, v = Math.hypot(p.v.x, p.v.z);
+  if (!gone) c.top = n.y + .4;
   if (gone) return true;
   // a high wall: the keen ones leap up it on the way
   if (c.climbing && up > 4 && b.zip > .4 && level().dodge >= 1 && c.climbT > .5 && c.climbT < .56) c.jump = true;
@@ -590,7 +591,7 @@ function feel(p, b, c) {
 }
 function steer(p, b, dt, foe) {
   const c = b.body;
-  c.x = c.z = 0; c.jet = false; c.slide = false;
+  c.x = c.z = 0; c.top = Infinity; c.jet = false; c.slide = false;
   if (b.want) findPath(p, b);
   if (G.time < b.taunt) return;
   // not next to something that is about to blow

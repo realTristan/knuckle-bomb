@@ -95,7 +95,7 @@ export function setPanel(G, title) {
 }
 // the big button, which says who has pressed it
 export function againLook(G, b) {
-  const D = G.rules?.duel, him = D?.ids.find(id => id !== G.me), ready = !!D?.again?.[G.me], asked = !ready && !!D?.again?.[him];
+  const D = G.rules?.duel, him = D?.ids?.find(id => id !== G.me), ready = !!D?.again?.[G.me], asked = !ready && !!D?.again?.[him];
   const t = ready ? 'Waiting' : 'Rematch';
   if (b.textContent !== t) b.textContent = t;
   b.classList.toggle('fg-asked', asked);

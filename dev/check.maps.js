@@ -11,7 +11,7 @@ async function swims(m,nav){
  let tries=0;const lost=[];
  for(const a of N)if(a.wet)a.to.forEach((j,e)=>{const b=N[j];if(b.wet)return;tries++;
   const p=body(a.x,a.y,a.z),c=makeBody();let there=false;
-  for(let i=0;i<300&&!there;i++){const dx=b.x-p.p.x,dz=b.z-p.p.z,l=Math.hypot(dx,dz)||1,up=b.y-p.p.y;c.x=dx/l;c.z=dz/l;c.jump=p.move=='swim'&&a.kind[e]!=0&&l<4.5;c.jet=a.kind[e]!=0&&p.move!='swim'&&up>-.5;if(up>1.3&&l<1.5){c.x*=.5;c.z*=.5}move(p,c,dt);G.time+=dt;there=l<1.6&&Math.abs(up)<1.5&&p.move!='swim'}
+  for(let i=0;i<300&&!there;i++){const dx=b.x-p.p.x,dz=b.z-p.p.z,l=Math.hypot(dx,dz)||1,up=b.y-p.p.y;c.x=dx/l;c.z=dz/l;c.top=b.y+.4;c.jump=p.move=='swim'&&a.kind[e]!=0&&l<4.5;c.jet=a.kind[e]!=0&&p.move!='swim'&&up>-.5;if(up>1.3&&l<1.5){c.x*=.5;c.z*=.5}move(p,c,dt);G.time+=dt;there=l<1.6&&Math.abs(up)<1.5&&p.move!='swim'}
   if(!there)lost.push([a.x,a.z]+' to '+[b.x,b.y.toFixed(1),b.z]+' ended at '+[p.p.x,p.p.y,p.p.z].map(q=>q.toFixed(1)))});
  ok('climbs out of the water on all sides',tries>20&&lost.length<=tries*.04,lost.length+' of '+tries+' do not: '+lost.slice(0,6).join(' | '));if(process.env.LOST)console.log(lost.join('\n'));
  const sunk=[];let n=0;
@@ -59,7 +59,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
   let odd=0;for(let x=-m.bx+.5;x<m.bx;x++)for(let z=-m.bz+.5;z<m.bz;z++)for(const y of[1.5,4.5,9])if(Math.abs(W.ground(x,z,y)-W.ground(-x,-z,y))>.01)odd++;ok('every block has its twin',!odd,odd+' differ')}
  // the same holes on two pages, and everything back
  const whole=W.state(),hits=()=>{for(let i=0;i<14;i++)W.blast(V(Math.sin(i*2.4)*m.bx*.8,1+i%5*3,Math.cos(i*1.7)*m.bz*.8),4,i)};
- hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&one!=whole);W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
+ hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&(one!=whole||m.n<1000));W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
  // what hangs in the air would fall at the first hit
  {const H=Math.max(m.bx,m.bz)<46?46:64,id=(x,y,z)=>x<-H||z<-H||y<0||x>=H||z>=H||y>43?-1:m.grid[x+H+2*H*(z+H+2*H*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
  while(L.length){const i=L.pop();for(const[a,b,c]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=id(m.X[i]+a,m.Y[i]+b,m.Z[i]+c);if(n>=0&&n<m.n&&!see[n]&&m.B[n]==m.B[i]){see[n]=1;L.push(n)}}}

@@ -182,7 +182,7 @@ export function died(d) {
 // the reward, on every page: breath for everybody, and the host drops something big where it fell
 export function beaten(d, wave) {
   if (!KINDS[d.k]?.boss || !Array.isArray(d.p)) return;
-  for (const p of G.players.values()) if (p.alive && !api.isDown(p)) p.hp = p.maxHp;
+  for (const p of G.players.values()) if (p.alive && !G.zombies.isDown(p)) p.hp = p.maxHp;
   // it comes apart in a string of blasts
   for (let i = 0; i < 7; i++) booms.push({ at: G.time + i * .22, p: V(d.p[0] + rr(-2.5, 2.5), d.p[1] + rr(.5, 4), d.p[2] + rr(-2.5, 2.5)), r: i == 6 ? 7 : rr(2.5, 4) });
   G.ui?.banner?.(`${KINDS[d.k].n} is down`);

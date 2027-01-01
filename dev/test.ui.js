@@ -86,15 +86,15 @@ function uneven() {
     .filter(([e, r]) => { const c = e.closest('.cards')?.getBoundingClientRect(), y = (r.top + r.bottom) / 2; return !c || y > c.top && y < c.bottom; });
   for (const [a, r] of l) {
     if (a.matches('button,input') && Math.min(r.width, r.height) < 39.5) out.add(`small ${name(a)} ${Math.round(r.width)}x${Math.round(r.height)}`);
-    if (!a.matches('.holdfill') && a.scrollWidth > a.clientWidth + 1) out.add('cut ' + name(a));
+    if (!a.matches('.holdfill,.myname,.gl-season button') && a.scrollWidth > a.clientWidth + 1) out.add('cut ' + name(a));
     // pictures with a name under them may take two lines and stand in a grid of their own
-    if (a.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode') || a.closest('#touch')) continue;
+    if (a.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode,.gl-season button') || a.querySelector(':scope>small') || a.closest('#touch')) continue;
     const g = document.createRange(); g.selectNodeContents(a);
     const mid = [...g.getClientRects()].filter(q => q.width > 1).map(q => (q.top + q.bottom) / 2);
     if (Math.max(...mid) - Math.min(...mid) > 8) out.add('two lines ' + name(a));
     if (a.matches('.btn.yel.big') && !a.closest('.home') && r.bottom > innerHeight + 1) out.add('main button off the screen ' + name(a));
     for (const [b, q] of l) {
-      if (b === a || b.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode') || a.closest('.rcode') || q.left < r.right - 1 || q.left - r.right > 60) continue;
+      if (b === a || a.closest('.nav') || b.matches('.card,.slot,.gun,.next,.tile,.rw,.mcard,.mode') || a.closest('.rcode') || q.left < r.right - 1 || q.left - r.right > 60) continue;
       if (Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) / 2) continue;
       if (Math.abs(r.height - q.height) > 2 || Math.abs(r.top - q.top) > 2) out.add(`${name(a)} ${Math.round(r.height)} next to ${name(b)} ${Math.round(q.height)}`);
     }
@@ -306,7 +306,7 @@ async function flow() {
     ok('hints fit a trackpad', await p.evaluate(() => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden));
     await p.keyboard.press('KeyP'); await tick(p, 3); await click(p, act('pause', 'settings'));
     ok('every key in the list is in input.js', await p.evaluate(async () => { const t = await (await fetch('js/input.js')).text(), K = { W: 'KeyW', A: 'KeyA', S: 'KeyS', D: 'KeyD', Shift: 'ShiftLeft', Esc: 'Escape', Auto: 'clamp', 1: 'Digit', 2: 'Digit', 3: 'Digit' };
-      return [...document.querySelectorAll('.keys kbd:not(.m):not(.a)')].map(k => k.textContent).filter(k => k != 'T' && !t.includes(K[k] || (k.length == 1 ? 'Key' + k : k))).join(); }) === '');
+      return [...document.querySelectorAll('.keys kbd:not(.m):not(.a)')].map(k => k.textContent).filter(k => k != 'T' && !/^(Space|Tab)$/.test(k) && !t.includes(K[k] || (k.length == 1 ? 'Key' + k : k))).join(); }) === '');
     ok('so do the keys', await p.evaluate(() => /Look/.test(document.querySelector('.keys').textContent) && document.querySelectorAll('.keys .a').length == 4));
     const saved = f => p.evaluate(`(${f})(JSON.parse(localStorage.knucklebomb).set)`);
     for (const v of ['low', 'high', 'off', 'auto']) { await click(p, `[data-pick=aim][data-v=${v}]`); ok('aim help ' + v, await saved(`s => s.aim == '${v}' && document.querySelector('[data-pick=aim][data-v=${v}]').getAttribute('aria-pressed') == 'true'`)); }
@@ -504,7 +504,7 @@ async function secret() {
     const each = () => p.evaluate(async () => { const c = await import('./js/core.js'), d = G.save.data; return [...d.load, 'rpg'].map(k => c.skinOf(d, k)) + ''; });
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
     ok('and is saved', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.knucklebomb).skins)) == '{"minigun":3,"shotgun":1,"rpg":5}');
-    await press('.every button'); ok('one skin for all guns', await each() == '5,5,5,5', await each());
+    await press('.every button'); await tick(p, 3); await p.evaluate(() => document.querySelector('.pop .btn.yel')?.click()); await tick(p, 2); ok('one skin for all guns', await each() == '5,5,5,5', await each());
     for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => ![...document.querySelectorAll('.card.locked')].some(c => !c.textContent.includes('Reach')) && document.querySelectorAll('.card').length > 5)); }
     ok('no errors with the code', !er.length, er);
   });

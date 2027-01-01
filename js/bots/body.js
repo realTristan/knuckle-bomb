@@ -11,12 +11,12 @@ const has = (p, k) => p.st[k] > G.time;
 // wishes: x z (a direction up to 1 long), jump (once), jet (hold), slide (hold), slam (once)
 export const makeBody = () => ({
   x: 0, z: 0, jump: false, jet: false, slide: false, slam: false,
-  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, runT: 0, wallRun: false, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
+  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, runT: 0, wallRun: false, top: Infinity, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
   coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, grabV: V(), padT: 0, safe: V(), on: false, swim: false, out: 0,
 });
 export function clean(c) {
   Object.assign(c, {
-    jump: false, jet: false, slide: false, slam: false, sliding: false, slamY: 0, slamT: 9, climbT: 0, climbing: false, runT: 0, wallRun: false,
+    jump: false, jet: false, slide: false, slam: false, sliding: false, slamY: 0, slamT: 9, climbT: 0, climbing: false, runT: 0, wallRun: false, top: Infinity,
     wallT: 0, wallJumps: 0, coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, padT: 0, on: false, swim: false, out: 0,
   });
   c.wall.set(0, 0, 0);
@@ -223,7 +223,8 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
   }
   const into = -(x * c.wall.x + z * c.wall.z);
   if (touching && c.last.dot(c.wall) < .5) { c.last.copy(c.wall); if (++c.turns < 4) c.climbT = Math.max(0, c.climbT - T.climb * .6); }
-  const can = touching && into > (c.climbing ? .1 : .4) && c.airT > .05;
+  // c.top: how high the way goes, no higher than that
+  const can = touching && into > (c.climbing ? .1 : .4) && c.airT > .05 && p.p.y < c.top;
   // coming in fast at a flat angle is a run along the wall, not a climb
   const runs = !c.climbing && into < .7 && c.runT < T.wallRun && Math.abs(v.z * c.wall.x - v.x * c.wall.z) > T.wallRunMin;
   if (can && !runs && (c.climbT < strength() || edgeNear(p, c)) && (c.climbing || v.y < 9)) { climb(p, c, dt, x, z); return; }

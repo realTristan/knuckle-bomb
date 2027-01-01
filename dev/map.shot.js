@@ -3,7 +3,7 @@ const run = require('./run.js'), fs = require('fs'), [out, ...want] = process.ar
 // maps whose picture needs its own spot: [from, to, angle] for each of the three shots, and how much to brighten it
 const SPOTS = {
   // inside, from the upper floor over the atrium: a roof says nothing about a mall
-  mall: { views: [[[-23, 10.4, 15], [4, 3, -4], 76], [[23, 10.4, -15], [-4, 3, 4], 76], [[24, 3.6, 7], [-6, 4, -3], 76]] },
+  mall: { views: [[[-13, 10.6, 9], [3, 1, -4], 82], [[13, 2.4, 12], [-5, 5, -6], 80], [[0, 11, 13], [0, 0, -5], 84]] },
   // under the lid of the station, looking across the great hall
   subway: { light: 1.55, views: [[[-27, 10.4, 37], [3, 1.5, -8], 68], [[30, 10.4, 35], [-5, 2, -9], 68], [[-22, 4, 14], [4, 3, -12], 72]] },
   ship: { light: 1.6, views: [[[-14, 25, 40], [-3, 11, 0], 54], [[35, 22, 30], [-6, 12, -2], 52], [[27, 14, 7], [-12, 12, -2], 68]] },

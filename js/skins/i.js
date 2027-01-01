@@ -187,8 +187,12 @@ export default [
   },
   {
     name: 'Blueprint', need: 1580, rank: 52,
-    // drawing paper. Every reload wipes it, and the plan draws itself again line by line
-    help: L, idle: [1, 0, 0, 0], live(v, s, dt) { v.x = s.reload >= 0 ? s.reload : Math.min(1, v.x + dt * 1.4); },
+    // drawing paper. Every reload wipes it, and so do a few quiet seconds: the plan draws itself again line by line
+    help: L, idle: [1, 0, 0, 0], live(v, s, dt) {
+      v.y = v.x < 1 || s.reload >= 0 ? 0 : v.y + dt;
+      if (v.y > 3) v.x = v.y = 0;
+      v.x = s.reload >= 0 ? s.reload : Math.min(1, v.x + dt * .7);
+    },
     color: `vec3 o=mix(#1c52c8,#163f9e,ns(u*3.5)*.7);shine=.05;
       vec2 f=abs(fract(u*13.)-.5);o=mix(o,#5f8cea,cut((.5-max(f.x,f.y))/13.-.002)*.7);
       vec2 c=floor(u*4.2),m=(fract(u*4.2)-.5);float h=h1(c+3.),k=clamp(uL.x*2.2-h*1.2,0.,1.),a=fract(atan(m.y,m.x)/6.2832+h),r=length(m),d;
@@ -198,7 +202,7 @@ export default [
       else d=min(seg(m,vec2(-.36,-.3),vec2(.36,.3)),min(seg(m,vec2(-.36,-.3),vec2(.36,-.3)),seg(m,vec2(.36,-.3),vec2(.36,.3))));
       float drawn=step(a,k)*step(.001,k),line=cut((d-.024)/4.2)*drawn,pen=cut((abs(a-k)-.035)*.3)*step(k,.99)*step(.01,k)*cut((d-.06)/4.2);
       o=mix(o,#f4f8ff,line);o=mix(o,#ffe23a,pen);
-      float mid=step(fract(p.z*.9+.5),uL.x*1.01),l=min(abs(hi-.17),abs(hi-.86));float dash=step(.3,fract(p.z*14.));o=mix(o,#f4f8ff,cut((l-.012)*.3)*mid);
+      float mid=step(fract(p.z*.9+.5),uL.x*1.01),l=min(abs(hi-.17),abs(hi-.86));float dash=step(.3,fract(p.z*14.-t*.5));o=mix(o,#f4f8ff,cut((l-.012)*.3)*mid);
       float cl=(abs(hi-.52)-.006)*.3;o=mix(o,#a8c4ff,cut(cl)*dash*mid);
       float tick=step(abs(hi-.17),.05)*cut((abs(fract(p.z*6.)-.5)-.04)/6.)*mid;o=mix(o,#f4f8ff,tick);
       return vec4(o,.35+max(line,pen)*.4);`,
