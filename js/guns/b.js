@@ -80,7 +80,7 @@ export default {
         look: ['slingshot.sock', 'scoop', .95], cap: 16, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(45); s.x = .6; s.life = 2.6; s.r = .2; },
         step(s, dt) {
-          s.v.y -= 14 * dt;
+          s.v.y -= 14 * k.G.grav * dt;
           const h = k.sweep(s, dt);
           s.g.rotation.set(s.t * 13, s.seed % 6, s.t * 5);
           // what it smells like
@@ -142,7 +142,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(78); s.life = 1.6; s.r = .14; },
         step(s, dt) {
           if (s.state) return shiver(s);
-          s.v.y -= 9 * dt;
+          s.v.y -= 9 * k.G.grav * dt;
           const h = k.sweep(s, dt); k.face(s, s.v);
           if ((s.tick -= dt) < 0) { s.tick = .02; k.spark(s.g.position, { v: s.v.clone().multiplyScalar(-.06), s: .7, line: 1.4, c: '#e8f2ff', life: .14, g: 0 }); }
           if (h?.pl) {
@@ -207,7 +207,7 @@ export default {
         },
         start(s) { s.c = PAINT[s.f() * 5 | 0]; s.g.children[0].material = k.basic(s.c); s.v.copy(s.d).multiplyScalar(62); s.life = 1.3; s.r = .12; },
         step(s, dt) {
-          s.v.y -= 13 * dt;
+          s.v.y -= 13 * k.G.grav * dt;
           const h = k.sweep(s, dt); k.face(s, s.v); const w = .25 * sin(s.t * 40); s.g.scale.set(1 - w * .5, 1 - w * .5, 1.25 + w);
           if (!h && s.t < s.life) return;
           if (h?.pl || h?.veh) k.strike(s, h, 13, 2, 1.35);
@@ -254,7 +254,7 @@ export default {
         look: ['grenade.ball', 'ball8', .95], cap: 14, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(30); s.v.y += 4; s.life = 3; s.r = .24; s.fuse = 9; },
         step(s, dt) {
-          s.v.y -= 22 * dt; s.fuse -= dt;
+          s.v.y -= 22 * k.G.grav * dt; s.fuse -= dt;
           const h = k.sweep(s, dt), late = s.fuse < .45;
           s.g.rotation.set(s.t * 9, s.t * 4, 0); s.g.scale.setScalar(late ? 1 + .3 * abs(sin(s.fuse * 26)) : 1);
           if ((s.tick -= dt) < 0) { s.tick = .05; k.puff(s.g.position, { s: .09, c: SWEET[s.n++ % 6], c2: '#fff', life: .25 }); }
@@ -400,7 +400,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(25); s.v.y += 3.5; s.life = 7; s.r = .26; s.fuse = 2.5; s.on = s.car = null; s.ring = 0; },
         step(s, dt) {
           if (!s.state) {
-            s.v.y -= 20 * dt;
+            s.v.y -= 20 * k.G.grav * dt;
             const h = k.sweep(s, dt), a = s.v.clone().setY(0);
             k.face(s, a.lengthSq() > 1 ? a : s.d); s.g.rotateX(s.t * 11);
             if (h?.pl || h?.veh) {
@@ -476,7 +476,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(70); s.x = .6; s.life = 2.4; s.r = .13; },
         step(s, dt) {
           if (s.state) return shiver(s);
-          s.v.y -= 11 * dt;
+          s.v.y -= 11 * k.G.grav * dt;
           const h = k.sweep(s, dt); k.face(s, s.v); s.g.rotateZ(s.t * 12);
           if ((s.tick -= dt) < 0) { s.tick = .03; k.spark(s.g.position, { v: any(1, 1), s: .5 + s.x * .5, line: .5, c: s.n++ % 2 ? '#ff8fb4' : '#ffe27a', life: .3, g: 3 }); }
           if (h?.pl || h?.veh) {

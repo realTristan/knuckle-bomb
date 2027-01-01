@@ -157,7 +157,7 @@ export default {
         look: ['handcannon.ball', 'ball8', .8], cap: 14, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(74); s.life = 2.2; s.r = .2; },
         step(s, dt) {
-          s.v.y -= 13 * dt;
+          s.v.y -= 13 * k.G.grav * dt;
           const h = k.sweep(s, dt);
           k.face(s, s.v); if (s.n) s.g.rotateX(s.t * 14);
           if ((s.tick -= dt) < 0) { s.tick = .03; k.smoke(s.g.position, { s: .12, c: '#d9d2e6', c2: '#8f8296', op: .5, life: .3 }); }

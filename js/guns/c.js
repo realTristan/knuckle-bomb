@@ -206,7 +206,7 @@ export default {
         look: ['snowball.ball', 'scoop', 1], cap: 30, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(40); s.life = 2.6; s.x = .15; },
         step(s, dt) {
-          s.v.y -= 14 * dt;
+          s.v.y -= 14 * k.G.grav * dt;
           const h = k.sweep(s, dt); s.g.rotation.set(s.t * 9, s.t * 4, 0);
           if ((s.tick -= dt) < 0) { s.tick = .045; k.smoke(s.g.position, { s: .1 + .14 * s.x, c: '#ffffff', c2: '#bfe4fa', op: .5, life: .35 }); }
           if (h?.pl || h?.veh) k.strike(s, h, 18 + 30 * s.x, 3 + 19 * s.x);
@@ -258,7 +258,7 @@ export default {
         look: ['coconut.ball', 'ball8', 1.05], cap: 12, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(30); s.v.y += 2.5; s.life = 2.8; s.r = .36; s.turn = 0; },
         step(s, dt) {
-          s.v.y -= 20 * dt;
+          s.v.y -= 20 * k.G.grav * dt;
           const fall = -s.v.y, h = k.sweep(s, dt), sp = Math.hypot(s.v.x, s.v.z);
           s.turn += sp * dt / .38; s.g.rotation.set(0, Math.atan2(s.v.x, s.v.z), 0); s.g.rotateX(s.turn);
           if (h?.pl) {
@@ -283,7 +283,7 @@ export default {
         look: ['coconut.half', 'slice', .95], cap: 8, stays: 1,
         start(s) { s.v.set(s.d.x * (3 + 3 * s.f()), 5 + 3 * s.f(), (s.f() - .5) * 8); s.life = 1.3; s.r = .2; },
         step(s, dt) {
-          s.v.y -= 22 * dt; const h = k.sweep(s, dt, { noPl: true }); if (h?.wall) k.bounce(s, h.wall.n, .45, .8);
+          s.v.y -= 22 * k.G.grav * dt; const h = k.sweep(s, dt, { noPl: true }); if (h?.wall) k.bounce(s, h.wall.n, .45, .8);
           s.g.rotation.set(s.t * 7 * s.d.x, 0, s.t * 5); s.g.scale.setScalar(min(1, (s.life - s.t) * 4)); if (s.t > s.life - .02) k.drop(s);
         },
       },
@@ -328,7 +328,7 @@ export default {
         step(s, dt) {
           // sent back by somebody: now it may hit the one who shot it
           if (s.skip === null && s.hit[0] === s.by) s.hit.shift();
-          s.v.y -= 16 * dt;
+          s.v.y -= 16 * k.G.grav * dt;
           const h = k.sweep(s, dt); k.face(s, s.v); s.g.rotateZ(sin(s.t * 17) * .7); s.g.rotateX(sin(s.t * 23) * .25);
           const squash = bump(s.t - (s.boing ?? -9), 0, .22); s.g.scale.set(1 + .5 * squash, 1 + .5 * squash, 1 - .45 * squash);
           if ((s.tick -= dt) < 0) { s.tick = .09; if (Math.random() < .5) bits(s.g.position, 1, ['#ffffff', '#ffe98a'], .07, 1, 1); }
@@ -395,7 +395,7 @@ export default {
             if (s.t > s.life) { bits(s.p, 6, ['#ffcf3a', '#d4321f', '#d98a35'], .1, 3, 4); k.drop(s); }
             return;
           }
-          s.state = 0; s.v.y -= 5 * dt;
+          s.state = 0; s.v.y -= 5 * k.G.grav * dt;
           const h = k.sweep(s, dt); s.yaw = Math.atan2(s.v.x, s.v.z); k.face(s, s.v); s.g.rotateX(s.turn);
           if ((s.tick -= dt) < 0) { s.tick = .05; bits(s.g.position, 1, ['#ffcf3a', '#ffe98a'], .06, .6, .6); }
           if (h?.pl || h?.veh) {
