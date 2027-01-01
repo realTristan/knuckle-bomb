@@ -1,10 +1,21 @@
 # Knuckle Bomb
 
+**[Play it in your browser](https://realtristan.github.io/knuckle-bomb/)**
+
+![The home screen, with a monke in a space suit in front of the city](docs/home.jpg)
+
 A first person arena shooter for the browser. Cartoon monkes, a city that breaks, silly weapons. First to 100 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
+
+| | |
+|---|---|
+| ![A match on the beach](docs/match.jpg) | ![A 1v1 in the arena](docs/duel.jpg) |
+| Matches with up to 8 | 1v1, first to 5 rounds |
+
+![The locker, with outfits and animated gun skins to unlock](docs/locker.jpg)
 
 ## Controls
 
-WASD move, Space jump and hold for the jetpack, Shift slide or slam, mouse aim, left click fire, right click fling yourself off walls, E ride, Q power weapon, 1 2 3 or wheel to switch, Tab scores, Esc pause.
+WASD move, Space jump and hold for the jetpack, Shift slide or slam, mouse aim, left click fire, right click or V zoom, F or middle click fling yourself off walls, arrow keys look, E ride, Q power weapon, 1 2 3 or wheel to switch, Tab scores, Esc pause.
 
 ## Run it here
 
