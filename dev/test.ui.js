@@ -1,6 +1,6 @@
 // Screens, HUD, locker, save file and sounds, driven by real clicks and keys.
 // node dev/test.ui.js [part ...] [shots=folder]   
-// parts: menus even hud touch duel rounds block ride flow practice lost save secret road locker fire hero sound (all by default)
+// parts: menus even hud touch duel rounds block ride flow practice lost save secret road locker fire hero sound backdrop (all by default)
 const boot = require('./run.js');
 const args = process.argv.slice(2), shots = args.find(a => a.startsWith('shots='))?.slice(6);
 const parts = args.filter(a => !a.includes('=')), want = k => !parts.length || parts.includes(k);
@@ -149,7 +149,7 @@ async function menus() {
     await openScreen(p, 'duel'); await p.evaluate(() => document.querySelector('[data-act=duelquick]').click()); await look('1v1');
     // lobbies of every kind
     await p.evaluate(() => { Object.defineProperty(G.net, 'room', { configurable: true, get: () => window.fakeRoom || null }); Object.defineProperty(G.net, 'code', { configurable: true, get: () => window.fakeRoom ? 'WQMWK' : '' });
-      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
+      window.lobby = (n, o) => { const s = o.duel ? 'duel' : 'join'; window.fakeRoom = { random: false, duel: false, host: true, bots: true, level: 'medium', people: Array.from({ length: n }, (x, i) => ({ id: 'p' + i, me: !i, host: i == (o.host === false ? 1 : 0), name: 'Cosmic Dumpling 2', look: { char: i % 4, fit: i % 6 } })), ...o }; G.setScreen('home'); G.setScreen(s); }; });
     for (const [n, o] of [[1, {}], [8, {}], [4, { host: false }], [1, { duel: true }], [2, { duel: true }], [1, { random: true }], [1, { random: true, duel: true }]]) { await p.evaluate(([n, o]) => lobby(n, o), [n, o]); await look('lobby ' + n + ' ' + Object.keys(o)); }
     await p.evaluate(() => { lobby(8, {}); document.querySelector('.crew .ban').click(); }); await look('lobby asking'); await p.evaluate(() => { document.querySelector('#room .blk .white').click(); window.fakeRoom = null; });
     await openScreen(p, 'pad'); await look('mouse or trackpad');
@@ -862,12 +862,30 @@ async function crew() {
   });
 }
 
+// the map behind the menus: the one asked for, a random one after practice
+async function backdrop() {
+  await run({ w: 900, h: 560, url: '?bg=temple' }, async (p, er) => {
+    // the map that is built, and how much of it one picture draws
+    const picture = () => p.evaluate(() => { G.gl.render(G.scene, G.cam); return { screen: G.screen, map: G.world.map.id, tris: G.gl.info.render.triangles }; });
+    const first = await picture();
+    ok('?bg=temple shows that map behind the menu', first.screen == 'home' && first.map == 'temple' && await p.evaluate(() => G.maps.behind() == 'temple') && first.tris > 1000, first);
+    // as if I came out of practice again and again
+    const draws = await p.evaluate(async () => { await G.maps.all(); return Array.from({ length: 60 }, () => { G.was = 'practice'; const id = G.maps.behind(); return G.maps.known(id) ? id : 'unknown ' + id; }); });
+    ok('the random choice uses many maps and only known ones', new Set(draws).size > 3 && !draws.some(id => id.startsWith('unknown')), [...new Set(draws)]);
+    await p.evaluate(() => G.start('practice')); await tick(p, 4);
+    await p.evaluate(() => G.leave()); await tick(p, 4);
+    const after = await picture();
+    ok('after practice there is still a picture', after.screen == 'home' && after.map != 'yard' && after.tris > 1000, after);
+    ok('no errors behind the menu', !er.length, er);
+  });
+}
+
 (async () => {
   if (want('menus')) await menus();
   if (want('even')) await even();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ crew, duel, rounds, block, ride, flow, practice, lost, save, secret, road, locker, fire, hero, sound, backdrop })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

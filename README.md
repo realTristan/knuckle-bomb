@@ -4,12 +4,14 @@
 
 ![The home screen, with a monke in a space suit in front of the city](docs/home.jpg)
 
-A first person arena shooter for the browser. Cartoon monkes, six maps that break, over 50 silly weapons and 50 gun skins. First to 150 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
+A first person arena shooter for the browser. Cartoon monkes, seven maps that break, over 70 silly weapons from bee blasters to chainsaws, and 50 gun skins. First to 150 bananas wins. Play against bots, in the practice arena, or online with up to 8 people.
 
 | | |
 |---|---|
 | ![A match on the beach](docs/match.jpg) | ![A 1v1 in the arena](docs/duel.jpg) |
 | Matches with up to 8 | 1v1, first to 5 rounds |
+
+There is also Horror: one monster with a chainsaw, everybody else runs and hides in the dark. Drive, fly or take a speedboat, swim, and bounce on giant inflatables.
 
 ![The locker, with outfits and animated gun skins to unlock](docs/locker.jpg)
 
@@ -49,11 +51,11 @@ There is no chat and nothing can be typed. Names are two words from fixed lists.
 
 Nobody checks who plays, and no computer in the middle decides what is true. The game refuses messages that make no sense, limits how much harm a player can do to what their guns allow, throws out players who never fall, and walks out on a host whose scores do not fit. In a 1v1 duel each side also checks every round the other one claims to have won, and leaves when it did not happen. A cheater can still aim perfectly, see through walls, dodge, move faster than allowed for short moments, or dodge some of the damage, and a host can still favour somebody a little or throw people out. The relay only accepts pages from your address. That stops other websites, not somebody writing their own program, and such a person could also use up the free day for everybody.
 
-The game has explosions, flashes and shaking. Shaking can be turned off in Settings, and the setting for reduced motion on your device makes flashes weaker.
+The game has explosions, flashes and shaking. Blood is off unless you turn it on. Shaking can be turned off in Settings, and the setting for reduced motion on your device makes flashes weaker.
 
 ## Tests
 
-`node dev/net.test.js` plays a match between tabs (`duel` for the 1v1), `node dev/net.test.js real` does it with the full game. `node dev/relay.test.js <folder>` runs the relay itself on your machine without the internet, `node dev/line.test.js <folder>` breaks connections in a duel (`silent` for lines that die without closing), `node dev/bundle.js <folder>` makes a one script copy in `dist/`. Both need a folder outside the repository with `wrangler` (or `miniflare`) or `esbuild` installed. The tests also need Playwright.
+`node dev/net.test.js` plays a match between tabs (`duel` for the 1v1), `node dev/net.test.js real` does it with the full game. `node dev/relay.test.js <folder>` runs the relay itself on your machine without the internet, `node dev/line.test.js <folder>` breaks connections in a duel (`silent` for lines that die without closing), `node dev/bundle.js <folder>` makes a one script copy in `dist/`. Both need a folder outside the repository with `wrangler` (or `miniflare`) or `esbuild` installed. The `dev/test.*.js` files play the game in a hidden browser. The tests need Playwright.
 
 ## Credits
 

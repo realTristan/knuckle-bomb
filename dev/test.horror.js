@@ -1,4 +1,4 @@
-// Horror checks: node dev/test.horror.js [runner monster bots normal blood]. Steps the game by hand, so it is much faster than real time.
+// Horror checks: node dev/test.horror.js [runner monster guns bots normal blood]. Steps the game by hand, so it is much faster than real time.
 const run = require('./run.js'), setup = require('./horror.page.js');
 
 const runner = async () => {
@@ -71,16 +71,54 @@ const monster = async () => {
   ok('nobody left: the monster wins', D.phase == 'end' && D.win == 'monster');
 };
 
+// a gun turns up, is used up, and brings the monster down
+const guns = async () => {
+  const { ok, step, key, begin, be } = T, H = G.horror;
+  await begin('city');
+  const D = be('runner'), me = G.self(), m = G.players.get(D.monster), here = (x, z) => G.V(x, 0, 14 + z), B = G.world.bounds;
+  const apart = () => { D.safe.me = G.time + 9; for (const p of H.runners()) if (p != me) p.p.set(B.x - 4, 0, B.z - 4); };
+  const aim = () => { apart(); G.player.teleport(here(0, 0), 0); me.pitch = 0; m.p.copy(here(0, -3)); m.v.set(0, 0, 0); m.stun = 0; };
+  const shoot = sec => { key({ fire: true }); step(sec, aim); key(); step(.1, aim); };
+  const give = w => { delete D.gun.me; step(.02, aim); D.gun.me = { w, n: { shotgun: 4, sniper: 3 }[w], dmg: 0 }; step(.02, aim); };
+  const left = () => document.querySelector('.h-bag .gun b')?.textContent;
+  const q = D.items[12];
+  ok('it has health for seven runners', D.hp == 344 && D.hpMax == 344, D.hp);
+  ok('no gun at first', D.items.length == 15 && q.k == 'gun' && G.time < q.back);
+  step(8, apart);
+  ok('a gun appears', q.up && G.time >= q.back, q.w);
+  const w = q.w;
+  me.p.copy(q.p); step(.05, apart);
+  ok('and is picked up by touching it', D.gun.me?.w == w && me.w == w && q.back > G.time + 20, me.w);
+  ok('the HUD shows its shots', left() == String(me.ammo[w]), left());
+  give('shotgun');
+  const hp = D.hp;
+  shoot(.4);
+  ok('shooting the monster lowers its health', D.hp < hp, (hp - D.hp).toFixed(0));
+  ok('and the shots count down', me.ammo.shotgun < 4 && D.gun.me?.n == me.ammo.shotgun && left() == String(me.ammo.shotgun), left());
+  for (let i = 0; i < 4; i++) { D.hp = D.hpMax; shoot(.35); }
+  step(.5, aim);
+  ok('an empty gun goes away', !D.gun.me && !me.w);
+  D.bag.me.bat = 1; D.blind = -9; D.used = {}; shoot(.05);
+  ok('and the flash works again', D.bag.me.bat == 0);
+  const r = H.runners().find(p => p != me), had = D.hp, cuts = D.hits[r.id];
+  G.weapons.explode(r.p.clone(), 3.5, 90, me.id, 'rpg'); step(.1, aim);
+  ok('a rocket hurts no runner', r.alive && D.hits[r.id] == cuts && D.hp == had);
+  give('sniper'); D.hp = 20; shoot(.6);
+  ok('no health left: shot down', D.phase == 'end' && D.win == 'slain' && !m.alive, D.win);
+  step(1, apart);
+  ok('and it stays down', !m.alive);
+};
+
 // bots and somebody who does nothing, whole games on three maps
 const bots = async () => {
   const { ok, step, begin } = T, H = G.horror;
-  const seen = { who: [], hits: 0, ends: 0 };
-  G.on('hround', d => seen.who.push(d.m)); G.on('hhit', () => seen.hits++); G.on('hend', () => seen.ends++);
+  const seen = { who: [], hits: 0, ends: 0, slain: 0 };
+  G.on('hround', d => seen.who.push(d.m)); G.on('hhit', () => seen.hits++); G.on('hend', d => { seen.ends++; if (d.win == 'slain') seen.slain++; });
   T.DT = 1 / 30;
   for (const map of ['forest', 'temple', 'snow']) {
     await begin(map);
     const bad = new Set(), last = new Map(); let far = 0;
-    Object.assign(seen, { who: [], hits: 0, ends: 0 });
+    Object.assign(seen, { who: [], hits: 0, ends: 0, slain: 0 });
     step(430, () => {
       for (const p of G.players.values()) {
         if (!isFinite(p.p.x + p.p.y + p.p.z)) bad.add('NaN ' + p.name);
@@ -89,7 +127,7 @@ const bots = async () => {
         last.set(p.id, p.p.clone());
       }
     }, ['fx', 'audio', 'ui']);
-    ok(map + ': three rounds and results', seen.ends == 3 && G.phase == 'results' && G.rules.results?.ranks.length == 8, `${seen.ends} rounds, ${seen.hits} cuts`);
+    ok(map + ': three rounds and results', seen.ends == 3 && G.phase == 'results' && G.rules.results?.ranks.length == 8, `${seen.ends} rounds, ${seen.slain} slain, ${seen.hits} cuts`);
     ok(map + ': never the same monster twice in a row', seen.who.length == 3 && seen.who.every((id, i) => id != seen.who[i - 1]));
     ok(map + ': they hunt and run', seen.hits > 3 && far > 1500 && !bad.size, [...bad].join() || Math.round(far) + ' m');
   }
@@ -126,7 +164,7 @@ const blood = async () => {
 run({ url: '?mode=match', w: 480, h: 270 }, async page => {
   const want = process.argv.slice(2);
   await page.evaluate(setup);
-  for (const [name, f] of Object.entries({ runner, monster, bots, normal, blood })) {
+  for (const [name, f] of Object.entries({ runner, monster, guns, bots, normal, blood })) {
     if (want.length && !want.includes(name)) continue;
     const out = await page.evaluate(`(async () => { T.out = []; await (${f})(); T.ok('${name}: no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
     console.log(out.join('\n'));

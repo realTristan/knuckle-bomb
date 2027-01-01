@@ -6,7 +6,7 @@ const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat'];
 const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
 const SMALL=['assist','crate','power','smash'];
 // what Horror pays: the most at once, how often in a second, how many in a row
-const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],all:[10,.02,2],boo:[1,.12,2]};
+const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],all:[10,.02,2],boo:[1,.12,2],hit:[1,1.2,4],last:[6,.02,2]};
 
 export class Watch{
  constructor(){this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
@@ -71,6 +71,7 @@ export class Watch{
   if(t==='hround')return d.n>D.n&&(!D.n||D.phase==='end'||!m)&&d.at>G.time-3&&d.at<G.time+9;
   if(t==='hhit'){const p=G.players.get(d.id);return!!m&&D.phase==='hunt'&&m.p.distanceTo(p.p)<16}
   if(t!=='hend')return true;
+  if(d.win==='slain')return D.hp<=D.hpMax*.15;
   return d.win==='runners'?G.horror.left<4:d.win==='monster'?!G.horror.runners().length:!m||!G.horror.runners().length}
  // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
  check(rows,time){

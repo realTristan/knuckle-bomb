@@ -2,7 +2,7 @@
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=7;
+export const PROTOCOL=9;
 import{MAPS}from'../maps/list.js';
 import{WEAPONS,GUNS,CHARS,FITS}from'../core.js';
 import{KINDS}from'../powers.js';
@@ -72,9 +72,10 @@ export const EVENTS={
  hround:shape({n:int(1,12),of:int(1,12),seed,m:id,at:time,ids:list(id,8)}),
  hswing:shape({id,to:id}),
  hhit:shape({id,left:int(0,2),p:pos,d:dir}),
- hend:shape({n:int(1,12),win:one(['monster','runners','left'])}),
+ hend:shape({n:int(1,12),win:one(['monster','runners','left','slain'])}),
  hitem:shape({n:int(1,12),i:int(0,15),id}),
- hdo:shape({k:one(['blind','slip','boo','mark']),id,by:opt(id)}),
+ hdo:shape({k:one(['blind','slip','boo','mark','hurt']),id,by:opt(id),hp:opt(num(0,2000))}),
+ hshot:shape({id,dmg:num(0,400),p:pos}),
  huse:shape({id,k:one(['bat','peel','lunge','boo','smash']),p:pos,d:opt(dir),s:opt(seed)}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
@@ -82,20 +83,21 @@ export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','
 // what only exists in one kind of room
 export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings']),DUEL_ONLY=new Set(['duelround','duelend']);
 // Horror has its own, and a few that are good everywhere
-export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse']),HORROR_TOO=new Set(['shot','score','over','rebuild','emote','slap','slam','brk','rematch']);
+export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','slap','slam','brk','rematch']);
 // which field names the player that the sender must own
-export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id'};
+export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
 const row=tuple(id,bool,name,look,...score3);                        // id, bot, name, look, score, splats, deaths
 const json=(max)=>x=>plain(x,{n:max},0);
 const mapId=one(MAPS);
+export const LEVELS=['easy','medium','hard'];                       // how good the bots of a room are, only to show it
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
  look,
  sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,map:mapId,game:opt(one(['horror']))}),
- lobby:shape({bots:bool,map:one(['',...MAPS]),game:opt(one(['horror']))}),
+ lobby:shape({bots:bool,level:one(LEVELS),map:one(['',...MAPS]),game:opt(one(['horror']))}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point

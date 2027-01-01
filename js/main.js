@@ -142,6 +142,7 @@ function frame(t) {
   for (let i = 0; i < n; i++) step(all / n, t);
   if (G.locker?.active) { guard('locker', 'update', Math.min(all, .05)); return; }
   gl.render(scene, cam);
+  G.horror?.after(gl, all);
   if (set().quality != 'high' && !document.hidden && G.ready && pace.feed(ms, performance.now() - t0)) { resized = 1; remember(pace.tier); }
   if (pace.help && !helped) { helped = true; detail(); }
 }

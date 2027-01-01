@@ -64,6 +64,7 @@ function cleanSave() {
   set.autofire = old.autofire === true;
   set.blood = old.blood === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
+  set.bots = ['easy', 'hard'].includes(old.bots) ? old.bots : 'medium';
   const skin = part(d.skin, SKINS, 'skin');
   G.save.data = { v: d.v, name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, 'avatar'),
     skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, part(d.skins[k], SKINS, 'skin')])), load: load.slice(0, 3), bananas, own, splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
@@ -138,7 +139,8 @@ const SLIDES = [['vol', 'Volume', 0, 1, .05, v => Math.round(v * 100), .8], ['mu
 const keyRows = () => keyList().map(([n, k]) => `<div><dt>${n}</dt><dd>${k.map(cap).join('')}</dd></div>`).join('');
 // pick one of a few
 const PICKS = [['pad', 'Controls', [['mouse', 'Mouse'], ['trackpad', 'Trackpad']]], ['aim', 'Aim help', [['auto', 'Auto'], ['off', 'Off'], ['low', 'Low'], ['high', 'High']]],
-  ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]]];
+  ['quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']]],
+  ['bots', 'Bots', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]]];
 const picks = k => { const [, n, l] = PICKS.find(p => p[0] == k); return `<div class="seg" role="group" aria-label="${n}"><span>${n}</span><div>${l.map(([v, t]) => `<button data-pick="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`; };
 const PAD = {
   mouse: '<svg viewBox="0 0 200 170" aria-hidden="true"><path d="M100 30C100 8 128 22 128 2" fill="none" stroke="#1c1230" stroke-width="8" stroke-linecap="round"/><rect x="54" y="30" width="92" height="132" rx="46" fill="#fff" stroke="#1c1230" stroke-width="8"/><path d="M58 84V76a42 42 0 0 1 42-42v50z" fill="#ee2f78"/><path d="M54 88h92M100 32v56" stroke="#1c1230" stroke-width="8"/><rect x="90" y="50" width="20" height="34" rx="10" fill="#ffcb1f" stroke="#1c1230" stroke-width="7"/></svg>',
@@ -153,7 +155,7 @@ const HTML = `
     <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
       <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>
-  <footer><nav><div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
+  <footer><nav>${picks('bots')}<div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
     <button class="btn pink big" data-act="online" data-snd="open">Play online</button></div>
     <div class="row"><button class="btn cyan" data-act="duel" data-snd="open">1v1</button>
     <button class="btn cyan" data-act="horror" data-snd="open">Horror</button>
@@ -177,14 +179,14 @@ const HTML = `
   <div id="room" hidden>
     <div class="rcode"><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <ul class="crew"></ul><div class="blk" role="status" hidden></div>
-    <div class="rgo"><div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label></div>
+    <div class="rgo"><div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><label class="slide tog withbots"><span>Fill up with bots</span><input type="checkbox" role="switch" id="lbots"></label>${picks('bots')}</div>
     <p class="rsay" role="status"></p>
     <button class="btn yel big" data-act="enter" data-snd="start">Play</button></div></div>
 </section>
 <section class="screen join" data-s="duel" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>1v1</h2></header>
   <div class="trio">
-    <div class="tile yel"><h3>Bot</h3><p>First to 5 rounds</p><button class="btn ink" data-act="duelbot" data-snd="start">Fight a bot</button></div>
+    <div class="tile yel"><h3>Bot</h3><p>First to 5 rounds</p>${picks('bots')}<button class="btn ink" data-act="duelbot" data-snd="start">Fight a bot</button></div>
     <div class="tile cyan"><h3>Online</h3><p>Random player</p><button class="btn ink" data-act="duelquick" data-snd="start">Find a fight</button></div>
     <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
@@ -194,7 +196,7 @@ const HTML = `
 <section class="screen join" data-s="horror" hidden>
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Horror</h2></header>
   <div class="trio pair">
-    <div class="tile yel"><h3>Bots</h3><p>One is the monster, the others run</p><button class="btn ink" data-act="horrorbot" data-snd="start">Play</button></div>
+    <div class="tile yel"><h3>Bots</h3><p>One is the monster, the others run</p>${picks('bots')}<button class="btn ink" data-act="horrorbot" data-snd="start">Play</button></div>
     <form class="tile pink"><h3>Friends</h3><button class="btn ink" type="button" data-act="horrormake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
@@ -211,7 +213,7 @@ const HTML = `
   <header class="top"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Settings</h2></header>
   <div class="scroll"><div class="cols"><div class="sliders">${SLIDES.map(([k, n, a, b, s]) =>
     `<label class="slide"><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`).join('')}
-    ${picks('pad')}${picks('aim')}
+    ${picks('pad')}${picks('aim')}${picks('bots')}
     <label class="slide tog"><span>Auto fire</span><input type="checkbox" role="switch" data-set="autofire"></label>
     <label class="slide tog"><span>Invert up and down</span><input type="checkbox" role="switch" data-set="invert"></label>
     <label class="slide tog"><span>Blood</span><input type="checkbox" role="switch" data-set="blood"></label>${picks('quality')}</div>
@@ -296,7 +298,7 @@ function build() {
     });
     i.addEventListener('change', () => G.save.write());
   }
-  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); });
+  for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); if (b.dataset.pick == 'bots') G.net?.setLevel?.(); });
   $('.secret').addEventListener('submit', e => { e.preventDefault(); secret(e.target); });
   for (const f of menu.querySelectorAll('.join form')) f.addEventListener('submit', e => { e.preventDefault(); joinCode($('input', f)); });
   for (const i of menu.querySelectorAll('.join input')) i.addEventListener('input', e => {
@@ -381,13 +383,14 @@ function onScreen(s) {
   E.tab.hidden = true; E.tab._h = true;
   if (s != 'results') dropPodium();
   if (s == 'home') home();
+  showPicks();
   if (lobby()) {
     // both share the message and the room code
     $(`[data-s=${s}]`, menu).append($('.status'), $('#room'));
     H($('[data-act=refresh]'), true); joinNote(''); names(); hud.hidden = true;
   }
   for (const k of ['online', 'quick', 'make', 'duelquick', 'duelmake', 'horrormake']) C($(`[data-act=${k}]`, menu), 'shut', G.noNet);
-  if (s == 'settings') { menu.querySelectorAll('input[data-set]').forEach(showSet); showPicks(); }
+  if (s == 'settings') menu.querySelectorAll('input[data-set]').forEach(showSet);
   if (s == 'pause') pause();
   if (s == 'road') rewards.road();
   if (s == 'unlocked') rewards.show();
@@ -629,6 +632,14 @@ function party(r) {
   if (note && performance.now() > noteT) note = '';
   T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
   $('#lbots').checked = !!r?.bots;
+  // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
+  const lv = $('.lset .seg', box);
+  H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots));
+  if (r) for (const b of lv.querySelectorAll('button')) {
+    const on = String(b.dataset.v == r.level);
+    if (b.getAttribute('aria-pressed') != on) b.setAttribute('aria-pressed', on);
+    if (b.disabled == !!r.host) b.disabled = !r.host;
+  }
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
   if (r && !r.random) mapName(mine, r.map, r.host);

@@ -690,7 +690,7 @@ const dressed = (base, name, skin) => {
   if (!more || !WEAPONS[name] || WEAPONS[name].power) return base;
   return () => {
     try {
-      mul = q ? .22 : .45; base();
+      mul = q ? .32 : .53; base();
       const n = streak(2, cur.key + '$');
       mul = .4 * D.loud[q ? 1 : 0] / (LOUD[name] || 1);                 // as loud on every gun
       if (!q) mul *= Math.min(1, (2 * (SHOTS[name].cd || .5)) ** .5);   // and when the long ones overlap

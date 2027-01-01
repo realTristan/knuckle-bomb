@@ -2,7 +2,8 @@
 // Here are the rounds, the roles and the rules. What it looks like: horror/look.js, on the screen: horror/hud.js, computer players:
 // horror/bots.js, sounds: horror/sound.js.
 // Everybody keeps the whole state in D, so anybody can go on as the host. The host alone says what counts (hround, hhit, hend,
-// hitem, hdo). What a player does (hswing, huse) is said by its owner, and the host looks at it again before it counts.
+// hitem, hdo). What a player does (hswing, huse, hshot) is said by its owner, and the host looks at it again before it counts.
+// Guns turn up now and then. With one a runner can hurt the monster, and with enough of them bring it down.
 import { V, arr, clamp, rng } from './core.js';
 import * as look from './horror/look.js';
 import * as hud from './horror/hud.js';
@@ -13,9 +14,14 @@ const REVEAL = 5, HUNT = 120, END = 4.5, MOST = 8, LEAST = 3;
 const LIVES = 2, SAFE = 1.1;                 // cuts somebody can take, and how long nobody can cut them again
 const BLIND = 2, SLIP = 1.3, MARK = 4, BAG = 2, BACK = 25, NEAR = 1.7;
 const WAIT = { bat: 1, peel: .6, lunge: 5, boo: 10, smash: .3 };
-const PAYS = { alive: 2, win: 5, catch: 6, all: 10, boo: 1 }, PAYDAY = 10;
+const PAYS = { alive: 2, win: 5, catch: 6, all: 10, boo: 1, hit: 1, last: 6 }, PAYDAY = 10;
 const PACE = 1.22, DASH = [27, .6];           // the monster outruns everybody in the open: how much faster, and its lunge: speed, seconds
-const SAW = 'chainsaw', WINS = ['monster', 'runners', 'left'];
+const SAW = 'chainsaw', WINS = ['monster', 'runners', 'left', 'slain'];
+// the guns: shots, and the most one shot can do to the monster
+const GUNS = { shotgun: [4, 100], rpg: [2, 90], sniper: [3, 120], minigun: [45, 12], handcannon: [3, 77], crossbow: [3, 80], railgun: [1, 120] };
+const FIRST = [8, 22, 38], AGAIN = 28;        // seconds into the hunt the guns turn up, and how long after one is taken the next one does
+const TOSS = .25, HAD = 4;                    // an empty gun is thrown away, and what it fired still counts for a while
+const HP = [120, 32], SORE = .6, TELL = .1, FAR = 170;  // health of the monster: base and for each runner. Slowed after a hit. Seconds between reports, farthest shot
 
 let G, D = null;
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
@@ -36,7 +42,8 @@ function fresh() {
   };
 }
 // what starts again with every round. free: when somebody was caught, hid: who sits still in a hiding place
-const round = () => ({ hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99 });
+const round = () => ({ hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
+  ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0 });
 
 // monster, runner, or ghost: caught, or came in the middle of a round
 const role = id => (id === D.monster ? 'monster' : D.ids.includes(id) && !(id in D.free) ? 'runner' : 'ghost');
@@ -71,7 +78,26 @@ function things() {
     if (W.hazard?.(p.x, p.y, p.z) || p.y - (W.map?.deep || -9) < 0 || l.some(q => flat(q, p) < 5)) continue;
     l.push(p);
   }
-  D.items = shuffle(l, r).slice(0, 12).map((p, i) => ({ p, k: i % 2 ? 'peel' : 'bat', back: 0 }));
+  shuffle(l, r);
+  D.items = l.slice(0, 12).map((p, i) => ({ p, k: i % 2 ? 'peel' : 'bat', back: 0 }));
+  D.ground = l.length >= 18 ? l.slice(12) : l;
+  if (l.length) for (const s of FIRST) {
+    const q = { k: 'gun', t: 0, back: D.at + s, up: false };
+    place(q, D.items.length);
+    D.items.push(q);
+  }
+}
+// which gun it is and where it lies the t-th time it turns up: the same on every page, and never twice in a row in one place
+function place(q, i) {
+  const own = D.ground.filter((p, j) => j % 3 == i % 3), l = own.length ? own : D.ground, names = Object.keys(GUNS);
+  let at = 0;
+  for (let t = 0; t <= q.t; t++) {
+    const r = rng(D.seed + i + t * 977), skip = t ? 1 : 0;
+    q.w = names[r() * names.length | 0];
+    at = (at + skip + (r() * (l.length - skip) | 0)) % l.length;
+  }
+  q.p = l[at];
+  q.n = GUNS[q.w][0];
 }
 function settle(p) {
   const s = D?.spots[p.id];
@@ -107,6 +133,7 @@ function begin(d, late) {
   W.rebuild?.(D.n);
   if (gone) W.setState(gone);
   G.weapons?.clear?.();
+  D.hp = D.hpMax = HP[0] + HP[1] * (d.ids.length - 1);
   places();
   things();
   for (const p of people()) {
@@ -128,27 +155,89 @@ function onRound(d, from) {
 function onEnd(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n !== D.n || D.phase == 'end' || D.phase == 'wait') return;
   Object.assign(D, { phase: 'end', win: WINS.includes(d.win) ? d.win : 'left', endT: d.win == 'left' ? 2 : END });
+  const out = D.win == 'runners' || D.win == 'slain';
+  if (D.win == 'slain') fell();
   // the clock of the last round is the clock of the match
   if (D.n >= D.of) G.endsAt = Math.min(G.endsAt, G.time);
   G.slowmo(.4, 1);
   hud.ended();
   sound(D.win == 'monster' ? 'growl' : 'free', { own: true, vol: 1 });
-  if (D.win == 'runners') for (const p of runners()) G.fx?.confetti?.(p.p.clone().setY(p.p.y + 2), 24);
+  if (out) for (const p of runners()) G.fx?.confetti?.(p.p.clone().setY(p.p.y + 2), 24);
   if (!rules()) return;
-  if (D.win == 'runners') for (const p of runners()) pay(p.id, 'win');
+  if (out) for (const p of runners()) pay(p.id, 'win');
+  if (D.win == 'slain' && D.last) pay(D.last, 'last');
   if (D.win == 'monster') pay(D.monster, 'all');
 }
 const pay = (id, why) => G.rules.addScore(id, PAYS[why], why);
+// shot down: it falls like anybody else, and stays down until the next round
+function fell() {
+  const m = P(D.monster), k = P(D.last);
+  D.hp = 0;
+  if (!m?.alive) return;
+  m.harm = {};                                   // no pay for helping, the whole team gets the win
+  G.local('die', { id: m.id, by: k?.id ?? null, w: gunOf(D.last)?.w ?? null, head: false, p: arr(m.p), dir: k ? arr(V().subVectors(m.p, k.p).setY(0).normalize()) : null, f: 14 });
+}
+
+// ---------- guns ----------
+// the gun somebody has, or threw away a moment ago
+const gunOf = id => D.gun[id] || (D.had[id] && G.time - D.had[id].end < HAD ? D.had[id] : null);
+const armed = (id, w) => on() && (D.gun[id]?.w === w || D.had[id]?.w === w && G.time - D.had[id].end < HAD);
+function drop(id) {
+  const g = D.gun[id];
+  if (!g) return;
+  g.end = G.time;
+  D.had[id] = g;
+  delete D.gun[id];
+  if (P(id)) dress(P(id));
+}
+// every page counts the shots along, so all agree when it is empty. Fast guns tell several at once
+function onFired(d) {
+  const g = on() && D.gun[d.id];
+  if (g && d.w === g.w && typeof d.x != 'string') g.n = Math.max(0, g.n - (G.weapons?.defs[d.w].batch ? clamp(d.x | 0, 1, 4) : 1));
+}
+// harm done by my own players, said a few times a second at most
+function report() {
+  for (const id in D.pend) {
+    if (G.time < (D.sent[id] || 0)) continue;
+    const p = P(id), dmg = +D.pend[id].toFixed(1);
+    delete D.pend[id];
+    D.sent[id] = G.time + TELL;
+    if (p) G.send('hshot', { id, dmg, p: arr(p.p) });
+  }
+}
+function onShot(d, from) {
+  const p = P(d.id), m = P(D?.monster), g = p && D && gunOf(p.id);
+  if (!on() || !rules() || D.phase != 'hunt' || !g || !m?.alive || p === m || !fromOwner(p, from) || m.p.distanceTo(p.p) > FAR) return;
+  // one pickup never does more than all its shots could
+  const dmg = Math.min(d.dmg, GUNS[g.w][0] * GUNS[g.w][1] - g.dmg);
+  if (!(dmg > 0)) return;
+  const hp = Math.max(0, +(D.hp - dmg).toFixed(1));
+  G.send('hdo', { k: 'hurt', id: m.id, by: p.id, hp });
+  if (!hp) G.send('hend', { n: D.n, win: 'slain' });
+}
+function guns() {
+  if (D.phase == 'hunt') for (const q of D.items) if (q.k == 'gun' && !q.up && G.time >= q.back) { q.up = true; sound('gun', { p: q.p }); }
+  for (const id in D.gun) { const g = D.gun[id]; if (g.n <= 0 && G.time >= (g.toss ??= G.time + TOSS)) drop(id); }
+  report();
+}
 
 // ---------- the saw ----------
 const open = id => on() && D.phase == 'hunt' && role(id) == 'runner' && !!P(id)?.alive && !saved(id);
-// Every hit in the game comes through here instead (js/rules.js). Only the saw of the monster counts, nothing else hurts anybody
+// Every hit in the game comes through here instead (js/rules.js). Only the saw of the monster and the guns against it count,
+// nothing else hurts or pushes anybody
 function hit(t, dmg, o) {
   if (o.w == 'fall') { if (G.mine(t)) putBack(t); return; }
   const by = o.by?.id ?? o.by;
+  if (t.id === D.monster) return shotAt(by, dmg);
   if (o.w != SAW || by !== D.monster || !G.mine(P(by)) || !open(t.id) || D.blind > G.time || G.time < (D.used.swing || 0)) return;
   D.used.swing = G.time + .2;
   G.send('hswing', { id: by, to: t.id });
+}
+function shotAt(by, dmg) {
+  const p = P(by);
+  if (D.phase != 'hunt' || !(dmg > 0) || !p || !G.mine(p) || !gunOf(by)) return;
+  D.pend[by] = Math.min(400, (D.pend[by] || 0) + dmg);
+  report();
 }
 function onSwing(d, from) {
   const m = P(d.id), t = P(d.to);
@@ -169,6 +258,7 @@ function onHit(d, from) {
     return;
   }
   D.free[t.id] = G.time;
+  drop(t.id);
   G.local('die', { ...w, dir: d.d, f: 14 });
   if (t.id === G.me || m?.id === G.me) sound('fright', { own: true, vol: t.id === G.me ? 1 : .5 });
   if (t.id === G.me) hud.fright();
@@ -245,6 +335,7 @@ function onDo(d, from) {
   const m = P(d.id);
   if (!on() || !fromHost(from) || !m || d.id !== D.monster || D.phase != 'hunt') return;
   if (d.k == 'mark') { D.mark = G.time + MARK; return; }
+  if (d.k == 'hurt') return hurt(m, d);
   if (d.k == 'blind') {
     D.blind = G.time + BLIND;
     sound('dazed', near(m));
@@ -264,13 +355,37 @@ function onDo(d, from) {
     if (m.id === G.me) { G.fx?.shake?.(.5); G.player.view.recoil = .5; }
   }
 }
+// a shot that hit it. Its own bar, in hundredths, is what hurt() of everybody shows
+function hurt(m, d) {
+  const dmg = D.hp - d.hp, g = gunOf(d.by);
+  if (!(dmg > 0)) return;
+  D.hp = d.hp;
+  D.last = d.by;
+  D.sore = G.time + SORE;
+  if (g) g.dmg += dmg;
+  G.local('hurt', { id: m.id, by: d.by, dmg, head: false, hp: 100 * D.hp / D.hpMax, p: arr(m.p), w: g?.w ?? null, s: 0 });
+  if (G.time > D.growl) { D.growl = G.time + 1; sound('growl', near(m)); }
+  if (rules() && G.time > (D.paidHit[d.by] || 0)) { D.paidHit[d.by] = G.time + 1; pay(d.by, 'hit'); }
+}
 function onItem(d, from) {
   const q = D?.items[d.i], p = P(d.id);
   if (!on() || !fromHost(from) || d.n !== D.n || !q || !p) return;
+  const heard = p.id === G.me ? { own: true } : { p: q.p, vol: .5 };
+  if (q.k == 'gun') {
+    drop(p.id);
+    D.gun[p.id] = { w: q.w, n: q.n, dmg: 0 };
+    dress(p);
+    sound('pick', heard);
+    q.t++;
+    place(q, d.i);
+    q.back = G.time + AGAIN;
+    q.up = false;
+    return;
+  }
   q.back = G.time + BACK;
   const b = D.bag[p.id] ||= { bat: 0, peel: 0 };
   b[q.k] = Math.min(BAG, b[q.k] + 1);
-  sound('pick', p.id === G.me ? { own: true } : { p: q.p, vol: .5 });
+  sound('pick', heard);
 }
 
 // ---------- the host watches ----------
@@ -281,7 +396,8 @@ function judge() {
   if (!l.length) return G.send('hend', { n: D.n, win: Object.keys(D.free).length ? 'monster' : 'left' });
   if (t >= D.at + HUNT) return G.send('hend', { n: D.n, win: 'runners' });
   for (const p of l) D.items.forEach((q, i) => {
-    if (t > q.back && p.alive && (D.bag[p.id]?.[q.k] ?? BAG) < BAG && flat(q.p, p.p) < NEAR && Math.abs(q.p.y - p.p.y) < 2.2) G.send('hitem', { n: D.n, i, id: p.id });
+    const free = q.k == 'gun' ? !D.gun[p.id] : (D.bag[p.id]?.[q.k] ?? BAG) < BAG;
+    if (t > q.back && p.alive && free && flat(q.p, p.p) < NEAR && Math.abs(q.p.y - p.p.y) < 2.2) G.send('hitem', { n: D.n, i, id: p.id });
   });
   if (m.stun <= 0) for (const q of D.peels) if (t - q.t > .5 && flat(q.p, m.p) < 1.1 && Math.abs(q.p.y - m.p.y) < .9) return G.send('hdo', { k: 'slip', id: m.id });
 }
@@ -289,8 +405,10 @@ function judge() {
 // ---------- my own hands ----------
 const was = { alt: false, fire: false }, aimV = V(), walk = V();
 function dress(p) {
-  const w = D.phase != 'wait' && p.id === D.monster ? SAW : null;
-  if (p.w !== w) { p.w = w; p.load = w ? [w] : []; p.power = null; }
+  const g = D.gun[p.id], w = D.phase == 'wait' ? null : p.id === D.monster ? SAW : g?.w ?? null;
+  if (p.w === w) return;
+  p.w = w; p.load = w ? [w] : []; p.power = null;
+  if (g && w) p.ammo[w] = g.n;
 }
 const lookOf = p => { const k = Math.cos(p.pitch); return aimV.set(-Math.sin(p.yaw) * k, Math.sin(p.pitch), -Math.cos(p.yaw) * k); };
 // Called by js/player.js before it looks at the keys. True: a ghost flies, and the camera is done
@@ -308,9 +426,11 @@ function control(raw) {
       else if (I.fire) saw(p);
       if (I.fwd > 0 && play) bump(p, -Math.sin(p.yaw), -Math.cos(p.yaw));
     } else if (r) {
-      if (fire) use(p, 'bat', lookOf(p));
+      // with a gun the button is the trigger, as everywhere
+      const gun = !!D.gun[p.id];
+      if (fire && !gun) use(p, 'bat', lookOf(p));
       if (alt) use(p, 'peel', null, walk.set(p.p.x + Math.sin(p.yaw) * .9, p.p.y, p.p.z + Math.cos(p.yaw) * .9));
-      I.fire = false;
+      if (!gun || D.phase == 'reveal') I.fire = false;
     }
     return false;
   }
@@ -361,10 +481,11 @@ function roles(dt) {
     const r = D.phase == 'wait' ? 'runner' : role(p.id);
     dress(p);
     if (r == 'ghost') { p.alive = false; delete D.hid[p.id]; continue; }
+    if (r == 'monster' && D.win == 'slain') { p.alive = false; continue; }
     if (!p.alive && D.phase != 'wait') { if (G.mine(p)) settle(p); else p.alive = true; }
     const beast = r == 'monster' && D.phase != 'wait';
     p.loom = beast ? 1.32 : 1;                                   // how big it is drawn. The body stays the same, so it fits where others fit
-    p.pace = beast ? PACE : (D.burst[p.id] || 0) > t ? 1.38 : 1;
+    p.pace = beast ? (D.sore > t ? 1 : PACE) : (D.burst[p.id] || 0) > t ? 1.38 : 1;
     p.tank = beast ? 1 : .5;
     if (beast) {
       // whoever is in the way of a lunge gets the saw
@@ -391,6 +512,7 @@ export function update(g, dt) {
     } else if (D.phase == 'end') {
       if ((D.endT -= raw) <= 0) { if (D.n >= D.of) D.done = true; else if (rules()) next(); }
     } else if (rules()) judge();
+    guns();
     // everybody counts along, so that the next host does not pay twice
     const day = Math.floor((G.time - D.at) / PAYDAY);
     if (D.phase == 'hunt' && day > D.paid) { D.paid = day; if (rules()) for (const p of runners()) pay(p.id, 'alive'); }
@@ -405,7 +527,7 @@ export function update(g, dt) {
 function snapshot() {
   if (!on()) return null;
   const { n, of, phase, monster, seed, at, ids, win, endT, hits, free, bag, paid } = D;
-  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
+  return { n, of, phase, monster, seed, at, ids: [...ids], win, endT, hits: { ...hits }, free: { ...free }, bag: structuredClone(bag), paid, hp: D.hp, gun: structuredClone(D.gun), turns: D.items.map(q => q.t || 0), away: D.items.map(q => Math.max(0, +(q.back - G.time).toFixed(1))), peels: D.peels.map(q => arr(q.p)) };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !Number.isInteger(s.n) || s.n < 1 || s.n < D.n || !P(s.monster) || !Array.isArray(s.ids)) return;
@@ -419,7 +541,19 @@ function restore(s) {
     if (o('free') != null) D.free[p.id] = num(o('free'));
     D.bag[p.id] = { bat: clamp(num(b?.bat) | 0, 0, BAG), peel: clamp(num(b?.peel) | 0, 0, BAG) };
   }
-  D.items.forEach((q, i) => { q.back = G.time + clamp(num(s.away?.[i]), 0, BACK); });
+  D.items.forEach((q, i) => {
+    const gun = q.k == 'gun';
+    if (gun) { q.t = clamp(num(s.turns?.[i]) | 0, 0, 30); place(q, i); }
+    q.back = G.time + clamp(num(s.away?.[i]), 0, gun ? HUNT : BACK);
+    if (gun) q.up = G.time >= q.back;
+  });
+  D.gun = {};
+  for (const p of people()) {
+    const g = s.gun && Object.hasOwn(s.gun, p.id) ? s.gun[p.id] : null;
+    if (g && Object.hasOwn(GUNS, g.w)) D.gun[p.id] = { w: g.w, n: clamp(num(g.n) | 0, 0, GUNS[g.w][0]), dmg: clamp(num(g.dmg), 0, GUNS[g.w][0] * GUNS[g.w][1]) };
+  }
+  D.hp = clamp(num(s.hp, D.hpMax), 0, D.hpMax);
+  if (P(D.monster)) P(D.monster).hp = 100 * D.hp / D.hpMax;
   D.peels = (Array.isArray(s.peels) ? s.peels : []).slice(0, MOST).filter(q => Array.isArray(q) && q.length == 3 && q.every(x => isFinite(x))).map(q => ({ p: V(...q), t: G.time }));
   if (s.phase == 'end') Object.assign(D, { phase: 'end', win: WINS.includes(s.win) ? s.win : 'left', endT: END });
   else if (G.time >= D.at) D.phase = 'hunt';
@@ -432,26 +566,28 @@ export function init(g) {
   G.horror = {
     get on() { return on(); }, get s() { return D; }, get done() { return !!D?.done; },
     get left() { return D?.phase == 'wait' ? HUNT : D?.phase == 'end' ? 0 : clamp(D.at + HUNT - G.time, 0, HUNT); },
-    role, runners, hit, settle, control, use, able, drift, bump, saw, snapshot, restore, WAIT,
+    role, runners, hit, armed, settle, control, use, able, drift, bump, saw, snapshot, restore, WAIT,
     // nobody moves before the hunt begins, if it is the monster
     frozen: p => on() && D.phase == 'reveal' && p.id === D.monster,
     // how far away a name can be read: a hidden runner or the monster never gives itself away
     tag: p => (D.phase == 'wait' || D.hid[p.id] || p.id === D.monster ? 0 : role(G.me) == 'ghost' ? 30 : role(G.me) == 'monster' ? 9 : 14),
     think: bots.think, act: bots.act,
+    after: hud.after,
     // js/rules.js calls this before anybody is put anywhere
     clear() { D = G.mode == 'horror' ? fresh() : null; },
   };
-  for (const [t, f] of Object.entries({ hround: onRound, hend: onEnd, hswing: onSwing, hhit: onHit, huse: onUse, hdo: onDo, hitem: onItem })) G.on(t, f);
+  for (const [t, f] of Object.entries({ hround: onRound, hend: onEnd, hswing: onSwing, hhit: onHit, huse: onUse, hdo: onDo, hitem: onItem, hshot: onShot, shot: onFired })) G.on(t, f);
   G.on('renamed', ({ from, to }) => {
     if (!D) return;
     D.ids = D.ids.map(id => (id === from ? to : id));
     if (D.monster === from) D.monster = to;
-    for (const k of ['hits', 'safe', 'free', 'bag', 'burst', 'hid', 'still', 'spots']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
+    if (D.last === from) D.last = to;
+    for (const k of ['hits', 'safe', 'free', 'bag', 'burst', 'hid', 'still', 'spots', 'gun', 'had', 'pend', 'sent', 'paidHit']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
   });
 }
 export function reset(g, mode) {
   was.alt = was.fire = true;
-  if (mode == 'horror') G.assets?.want?.(SAW);
+  if (mode == 'horror') for (const w of [SAW, ...Object.keys(GUNS)]) G.assets?.want?.(w);
   look.reset(mode);
   hud.reset();
   bots.reset();

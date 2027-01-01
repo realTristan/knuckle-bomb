@@ -1,4 +1,4 @@
-// Combat checks: node dev/test.combat.js [rules triggers duels zooms guns gunbots botduel match]. After guns or gunbots, pack letters
+// Combat checks: node dev/test.combat.js [rules triggers duels zooms guns gunbots botduel levels match]. After guns or gunbots, pack letters
 // or weapon names check only those: node dev/test.combat.js guns gunbots b. Steps the game by hand, so it is much faster than real time.
 const run = require('./run.js');
 
@@ -414,6 +414,34 @@ const botDuel = () => {
   ok('no chaos, cars, crates or gold in it', !G.vehicles.list.length && !G.rules.crates.size && G.rules.golden.state == 'off' && !G.chaos.active);
 };
 
+// the same bot at each level, held in place, against somebody who stands still on the city
+const levels = () => {
+  const { ok, step, target } = T, V = G.V, set = G.save.data.set, was = set.bots, got = {}, without = ['chaos', 'vehicles', 'monkes', 'fx', 'audio', 'powerups'];
+  // hard first: the bots of a match slowly get better while it runs, which then counts against it
+  for (const lv of ['hard', 'medium', 'easy']) {
+    set.bots = lv; got[lv] = 0;
+    for (const far of [9, 12, 15]) {
+      T.key(); G.start('match', { map: 'city' }); G.freeze = 1e9; G.goal = 1e9; G.chaos.pause = true;
+      for (const id of [...G.players.keys()]) if (id != G.me) { G.local('gone', { id }); G.players.delete(id); }
+      const me = G.self(), [x, z] = T.lane(), here = V(x, 0, z), there = V(x, 0, z - far);
+      step(1.6, null, without); G.player.teleport(here, 0);
+      const q = target(x, 0, z - far);
+      Object.assign(q, { name: 'Big Banana', load: ['minigun'], w: 'minigun', yaw: Math.PI });
+      me.hp = me.maxHp = 1000;
+      step(8, () => {
+        got[lv] += Math.max(0, 1000 - me.hp); me.hp = 1000; me.safe = 0; me.p.copy(here); me.v.set(0, 0, 0);
+        q.p.copy(there); q.v.set(0, 0, 0);
+        const b = G.bots.brain(q.id); if (b) b.bias = 0;
+      }, without);
+      me.hp = me.maxHp = 100;
+    }
+  }
+  set.bots = was;
+  const info = ['easy', 'medium', 'hard'].map(k => k + ' ' + Math.round(got[k])).join(', ');
+  ok('a hard bot clearly beats an easy one', got.hard > got.easy * 2 && got.hard > 100, info);
+  ok('and medium is in between', got.medium > got.easy && got.medium < got.hard, info);
+};
+
 // a whole match of bots
 const match = () => {
   const { ok, step, fresh } = T, bad = new Set(), kinds = ['piano', 'moon', 'king', 'lava', 'nuke', 'meteor', 'disco', 'ice', 'tiny', 'banana', 'minigun'];
@@ -435,7 +463,7 @@ const match = () => {
 };
 
 run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { context, base }) => {
-  const args = process.argv.slice(2), ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'match'], want = args.filter(a => ALL.includes(a)), only = args.filter(a => !ALL.includes(a));
+  const args = process.argv.slice(2), ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'levels', 'match'], want = args.filter(a => ALL.includes(a)), only = args.filter(a => !ALL.includes(a));
   const part = async (p, name, f) => {
     if (want.length && !want.includes(name)) return;
     const out = await p.evaluate(`(async () => { T.out = []; const pickGuns = ${pickGuns}; await (${f})(${JSON.stringify(only)}); T.ok('no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`);
@@ -456,5 +484,6 @@ run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { 
   await p2.evaluate(helpers, []);
   await part(p2, 'gunbots', gunbots);
   await part(p2, 'botduel', botDuel);
+  await part(p2, 'levels', levels);
   await part(p2, 'match', match);
 });
