@@ -88,7 +88,7 @@ function make(type){
 }
 const pool={};
 const CAP={rpg:20,boomerang:12,jam:12,bees:40,toaster:36,freeze:36,bubble:16,plunger:10,glove:10,disco:10,
-  wave:18,puddle:14,piano:4,blackhole:3,nuke:4};
+  wave:18,puddle:14,piano:8,blackhole:8,nuke:8};
 
 // ---- life cycle
 export function add(type,by,mine,o,d,seed,extra){
@@ -223,7 +223,7 @@ export const TYPES={
       if((s.tick-=dt)<0){s.tick=.07;spark(s.p,{v:vv.set(rr(-7,7),rr(-2,7),rr(-7,7)),c:['#ee2f78','#4be1ff','#ffcb1f'][s.n++%3],life:.25})}
       if(h?.pl||h?.veh)s.fuse=0;
       if(h?.wall){bounce(s,h.wall.n,.45,.7);if(s.fuse>1){s.fuse=.7;sound('disco',s.p,{vol:.5})}}
-      if(s.fuse<=0||s.t>s.life)boom(s,6,34,{knock:.35});
+      if(s.fuse<=0||s.t>s.life)boom(s,6,42,{knock:.35});
     }},
   jam:{start(s){s.v.copy(s.d).multiplyScalar(17);s.v.y+=5;s.life=7;s.r=.45;s.yaw=Math.atan2(s.d.x,s.d.z);s.hop=0},
     step(s,dt){
@@ -362,9 +362,12 @@ export const TYPES={
         if(!q.alive||Math.hypot(q.p.x-s.p.x,q.p.z-s.p.z)>2.7||q.p.y>s.p.y+4||q.p.y<s.p.y-3)continue;
         hurt(q,q.id===s.by?100:130,s.by,'piano',d2.set(0,-1,0));
       }
+      if(s.mine)for(const v of G.vehicles?.list||[])if(!v.dead&&Math.hypot(v.p.x-s.p.x,v.p.z-s.p.z)<2.7+v.r&&Math.abs(v.p.y-s.p.y)<4)hurtVehicle(v,130,s.by,'piano');
       boom(s,3.4,55,{knock:1.1});
     },
-    draw(s){const k=Math.min(1,s.t/.85);s.g.position.y+=1.25+26*(1-k*k);s.g.rotation.set(0,s.yaw,(1-k)*.5)}},
+    draw(s){const k=Math.min(1,s.t/.85);const q=Math.min(1,s.t/.14);
+      // hangs in the air for a moment, then drops
+      s.g.position.y+=1.25+10*(1-k*k*k*k);s.g.rotation.set(0,s.yaw,Math.sin(s.t*22)*.12*(1-k));s.g.scale.setScalar(q*(1.7-.7*q))}},
   blackhole:{start(s){s.v.copy(s.d).multiplyScalar(22);s.v.y+=3;s.life=9;s.r=.5},
     step(s,dt){
       if(!s.state){
@@ -377,13 +380,13 @@ export const TYPES={
       s.g.scale.setScalar((.9+Math.min(1,k*6)*1.1+.08*Math.sin(s.t*19))*(k>.9?Math.max(.05,(1-k)*10):1));
       const R=13;
       for(const q of G.players.values()){
-        if(!q.alive||!G.mine(q))continue;
+        if(!q.alive||!G.mine(q)||G.vehicles?.of?.(q.id))continue;
         centre(q,d2);d3.copy(s.p).sub(d2);const l=d3.length();if(l>R)continue;
         const f=(q.id===s.by?24:46)*(1.15-l/R)*dt;d3.divideScalar(l||1);
         q.v.addScaledVector(d3,f);if(q.v.y<3&&s.p.y>q.p.y)q.v.y+=f*.5;
         if(l<2.4)q.v.multiplyScalar(Math.exp(-5*dt));q.ground=false;
       }
-      for(const v of G.vehicles?.list||[])if(v.p&&v.v&&(v.owner==null||v.owner===G.me)){
+      for(const v of G.vehicles?.list||[])if(!v.dead&&G.vehicles.simulates(v)){
         d3.copy(s.p).sub(v.p);const l=d3.length();if(l<R)v.v.addScaledVector(d3.normalize(),30*(1.15-l/R)*dt);
       }
       if((s.tick-=dt)<0){
@@ -395,7 +398,7 @@ export const TYPES={
       }
       if(s.mine&&(s.bite=(s.bite??.3)-dt)<0){s.bite=.55;explode(s.p,3.2+k*2,0,s.by,'suck')}
       G.fx?.shake?.(dt*clamp(1.6-G.cam.position.distanceTo(s.p)/14,0,1));
-      if(k>=1)boom(s,5.5,92,{knock:1.7});
+      if(k>=1)boom(s,5.5,130,{knock:1.7});
     }},
 };
 function openHole(s){

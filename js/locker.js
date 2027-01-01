@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { V, clamp, rr, pick, WEAPONS, SKINS, FITS, CHARS } from './core.js';
-import { HEAT, FX, toon } from './toon.js';
+import { HEAT, FX } from './toon.js';
 import { makeAnim } from './anim.js';
+import { starGeometry } from './fx.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const GUNS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power);
@@ -9,33 +10,22 @@ let G, A;
 
 // ---------- monke on show: used by the stage, the home screen and the podium ----------
 const REST = { play: 'rest' };
-// stand-ins for a build without the rigged bodies
-const FACE = { 0: ['L0'], 1: ['a0', 'h0', 'jet'], 2: ['a2', 'h2', 'jet'], 3: ['a1', 'h1', 'jet'] };
 export function showMonke(look) {
   const g = new THREE.Group(), o = { g, look: {} };
-  let parts = [], anim = null, mat = null;
+  let rig = null, anim = null;
   const drop = () => {
-    for (const p of parts) g.remove(p);
-    if (parts.rig) parts.rig.dispose?.();
-    mat?.dispose(); mat = null; parts = []; anim = null;
+    if (rig) { g.remove(rig); rig.dispose(); }
+    rig = anim = null;
   };
   o.set = l => {
     if (l.char === o.look.char && l.fit === o.look.fit) return;
     drop();
     o.look = { char: l.char, fit: l.fit };
-    const rig = A.has(`m${l.char}_${l.fit == 5 ? 0 : l.fit}`) && A.body(l.char, l.fit);
-    if (rig) {
-      parts = [rig]; parts.rig = rig; g.add(rig);
-      rig.traverse(m => { m.castShadow = false; });
-      anim = makeAnim(rig);
-      anim.update(.016, REST);
-    } else {
-      mat = toon({ skin: l.fit == 5 ? 3 : 0 });
-      const keys = l.fit ? ['L' + (l.fit == 5 ? 0 : l.fit)] : FACE[l.char] || FACE[0];
-      parts = keys.filter(k => A.has(k)).map(k => A.mesh(k, mat));
-      for (const p of parts) { p.castShadow = false; g.add(p); }
-    }
-    o.anim = anim;
+    rig = A.body(l.char, l.fit);
+    g.add(rig);
+    rig.traverse(m => { m.castShadow = false; });
+    o.anim = anim = makeAnim(rig);
+    anim.update(.016, REST);
   };
   // s is the state anim.js documents
   o.tick = (dt, s) => anim?.update(dt, s);
@@ -80,6 +70,8 @@ function request(key, first) {
   wait.set(key, []);
   first ? queue.unshift(key) : queue.push(key);
 }
+// true when the meshes for a picture are here. Otherwise it sends for them
+const here = key => !A.picture || A.picture(key);
 // points a canvas at a picture. keys: gun:rpg:3  fit:2:0 (outfit, monke)  char:1
 export function setPic(c, key, first) {
   if (c._key === key) return;
@@ -105,8 +97,11 @@ function lights(s) {
   s.add(l);
 }
 function snapOne() {
-  const key = queue.shift();
-  if (!key) return false;
+  if (G.gl.getContext().isContextLost()) return false;
+  // the first one whose meshes have arrived
+  const at = queue.findIndex(here);
+  if (at < 0) return false;
+  const key = queue.splice(at, 1)[0];
   const [kind, a, b] = key.split(':'), gl = G.gl, cv = gl.domElement;
   if (cv.width < TW || cv.height < TH) { queue.unshift(key); return false; }
   if (!studio) {
@@ -116,10 +111,11 @@ function snapOne() {
   }
   let it;
   if (kind == 'gun') {
-    it = showGun(a, +b, 4.6);
+    it = showGun(a, +b, 4.25);
     it.animate(1.1);
-    it.g.rotation.set(.3, .95, 0);
-    tcam.position.set(0, .05, 6.9); tcam.lookAt(0, .05, 0);
+    // the piano shows its keys, everything else its left side
+    it.g.rotation.set(.3, a == 'piano' ? .95 + Math.PI : .95, 0);
+    tcam.position.set(.2, .05, 6.9); tcam.lookAt(.2, .05, 0);
   } else {
     const fit = kind == 'fit' ? +a : 0;
     it = showMonke({ char: kind == 'char' ? +a : +b || 0, fit });
@@ -154,7 +150,7 @@ export function snapSome() {
   if (!queue.length) return;
   const now = performance.now();
   if (G.canPlay()) { if (now - snapT < 250) return; snapT = now; snapOne(); return; }
-  do snapOne(); while (queue.length && performance.now() - now < 5);
+  while (snapOne() && performance.now() - now < 5);
 }
 
 // ---------- unlocking ----------
@@ -174,7 +170,7 @@ const num = n => n.toLocaleString('en-US');
 const units = (n, u) => num(n) + ' ' + (n == 1 ? u.slice(0, -1) : u);
 
 // ---------- the 3D stage ----------
-let scene, cam, fx, puffs = [], built = false;
+let scene, cam, fx, star, puffs = [], built = false;
 const rect = { x: 0, y: 0, w: 1, h: 1 }, view = { hw: 4, top: 4, d: 10 };
 const UP = V(0, 1, 0), FW = V(0, 0, 1), q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = V();
@@ -188,7 +184,7 @@ function thing(o) {
   scene.add(s, g);
   return Object.assign({ g, turn, body, blob: s, mode: 'rest', p: V(), v: V(), yaw: 0, pitch: 0,
     yawV: 0, w: V(), ax: 0, axv: 0, ay: 0, ayv: 0, t: 0, still: 0, idle: 9, from: V(), act: '', actT: 0,
-    home: V(), bounces: 0, kick: 0 }, o);
+    home: V(), bounces: 0, kick: 0, back: 0 }, o);
 }
 let M, N; // monke, gun
 function build() {
@@ -212,7 +208,9 @@ function build() {
   M.home.set(-1.9, 1.5, 0); N.home.set(2.1, 1.95, 0);
   ped('#ffcb1f', M.home.x, 1.75); ped('#ee2f78', N.home.x, 1.35);
   M.p.copy(M.home); N.p.copy(N.home);
-  fx = FX(60); scene.add(fx.m);
+  fx = FX(110); scene.add(fx.m);
+  star = new THREE.Mesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+  star.visible = false; scene.add(star);
 }
 const look = { char: 0, fit: 0, skin: 0 }, stageGuns = new Map();
 let gunKey = 'minigun', shownGun = null;
@@ -225,6 +223,7 @@ function dress(pop) {
   const id = gunKey + look.skin;
   if (shownGun?.id !== id) {
     if (shownGun) N.body.remove(shownGun.g);
+    here(`gun:${gunKey}:${look.skin}`);
     if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin), { id }));
     shownGun = stageGuns.get(id);
     N.body.add(shownGun.g);
@@ -345,12 +344,97 @@ function poke(o) {
   if (o.big) { M.show.anim?.emote(pick(['laugh', 'wave', 'flex', 'flip', 'clap'])); M.actT = 0; }
   else o.yawV += rr(-5, 5);
 }
-function pop() {
-  if (N.mode != 'rest') return;
-  const a = V(0, 0, 1.6).applyQuaternion(N.turn.quaternion).add(N.p);
-  play(gunKey, { own: 1, vol: .7 });
-  N.kick = 1; N.ayv -= 2; N.idle = 0;
-  puff(a, 5, .42, 1.4);
+
+// ---------- the Fire button: hold it to keep going until the time in the button runs out ----------
+const HOLD = 4, REFILL = 1;
+const F = { on: false, k: 1, cool: 0, shots: 0, t: 0, shown: -1 };
+// what leaves the barrel. c and d = light and dark colour, v speed, n how many, s size, heat = fire, g falls, life
+const SHOT = {
+  minigun: { c: '#fff3a0', d: '#ff9a1f', v: 34, n: 1, s: .13, heat: 1.8, life: .2 },
+  flame: { c: '#8f8296', d: '#5a3344', v: 11, n: 2, s: .3, heat: 1.7, life: .55, wide: 1.3, star: 0 },
+  bubble: { c: '#eafaff', d: '#7fdcf7', v: 6, n: 1, s: .32, life: .8, wide: 1.6, star: 0, cd: .11 },
+  rpg: { c: '#ffffff', d: '#aaa2b6', v: 20, n: 5, s: .34, heat: 1.5, life: .5 },
+  shotgun: { c: '#fff3a0', d: '#ff9a1f', v: 26, n: 7, s: .16, heat: 1.7, life: .28, wide: 6 },
+  sniper: { c: '#ffffff', d: '#b9a5e8', v: 44, n: 3, s: .2, heat: 1.6, life: .25 },
+  glove: { c: '#ffb0d0', d: '#ee2f78', v: 12, n: 4, s: .26, life: .3, star: 0 },
+  boomerang: { c: '#fff3a0', d: '#f2a51a', v: 10, n: 3, s: .2, life: .35, star: 0 },
+  jam: { c: '#ff5f9a', d: '#a5164b', v: 13, n: 4, s: .26, g: 16, life: .7, wide: 2, star: 0 },
+  bees: { c: '#ffcb1f', d: '#4a3c00', v: 9, n: 4, s: .14, life: .8, wide: 4, star: 0 },
+  freeze: { c: '#f2fdff', d: '#8fdcf5', v: 17, n: 2, s: .25, life: .45, wide: 1.5, star: 0 },
+  toaster: { c: '#f0c987', d: '#b06a2a', v: 15, n: 3, s: .24, g: 12, life: .55 },
+  plunger: { c: '#ffffff', d: '#e0562f', v: 22, n: 3, s: .22, life: .35, star: 0 },
+  boombox: { c: '#4be1ff', d: '#7c3df0', v: 11, n: 7, s: .3, life: .35, wide: 5, star: 0 },
+  disco: { c: '#ff9ce0', d: '#4be1ff', v: 11, n: 6, s: .2, g: 10, life: .7, wide: 5, star: 0 },
+};
+function shoot() {
+  const q = SHOT[gunKey] || SHOT.minigun, D = G.weapons?.defs?.[gunKey], hard = D?.kick ?? 8;
+  const d = V(0, 0, 1).applyQuaternion(N.turn.quaternion), a = d.clone().multiplyScalar(1.7).add(N.p);
+  // the last second and a bit climbs in pitch, so you hear the end coming
+  const late = F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0;
+  F.shots++;
+  play(gunKey, { own: 1, vol: .65, pitch: 1 + late * .6 });
+  N.kick = Math.min(1.3, N.kick + .25 + hard * .05);
+  N.back = Math.min(.55, N.back + .03 + hard * .012);
+  N.ayv -= Math.min(3, .3 + hard * .13); N.idle = 0;
+  if (gunKey == 'boomerang') N.yawV = 17;
+  if (N.mode == 'fly') N.v.addScaledVector(d, -hard * .12);
+  for (let i = calm ? 1 : q.n; i-- && puffs.length < 110;) {
+    const w = q.wide || .7, s = q.s * rr(.75, 1.25), m = rr(.75, 1.1) * q.v;
+    puffs.push({ p: a.clone(), v: V(d.x * m + rr(-w, w), d.y * m + rr(-w, w), d.z * m + rr(-w, w) * .5), sz: s, s0: s * 1.6, rot: rr(0, 6.28),
+      seed: i % 4, age: 0, life: q.life * rr(.75, 1.1), heat: q.heat || 0, h0: q.heat || 0, cl: q.c, cd: q.d, op: .95, g: q.g || 0, free: 1 });
+  }
+  if (q.star !== 0 && !calm) {
+    star.visible = true; F.star = .05;
+    star.position.copy(a); star.quaternion.copy(N.turn.quaternion); star.rotateZ(rr(0, 6));
+    star.scale.setScalar(.45 + Math.min(.6, hard * .03));
+  }
+}
+function trigger() {
+  if (F.on) return;
+  // nothing left yet
+  if (F.k < .06) { play('empty', { own: 1 }); return; }
+  F.on = true; F.t = 0; F.cool = 0;
+  els.fire.classList.add('on');
+  fireStep(0);
+}
+function release() {
+  if (!F.on) return;
+  F.on = false;
+  els.fire.classList.remove('on');
+}
+function fireStep(dt) {
+  if (F.star > 0 && (F.star -= dt) <= 0) star.visible = false;
+  if (F.on) {
+    F.t += dt; F.cool -= dt; F.k = Math.max(0, F.k - dt / HOLD);
+    const cd = SHOT[gunKey]?.cd || G.weapons?.defs?.[gunKey]?.cd || .3;
+    for (let i = 0; F.cool <= 0 && i < 4; i++) { shoot(); F.cool += cd; }
+    if (F.k <= 0) {
+      release();
+      play('empty', { own: 1 });
+      puff(V(0, 0, 1.6).applyQuaternion(N.turn.quaternion).add(N.p), 3, .3);
+    }
+  } else if (F.k < 1) F.k = Math.min(1, F.k + dt / REFILL);
+  const k = Math.round(F.k * 250) / 250;
+  if (k !== F.shown) { F.shown = k; els.fire.style.setProperty('--k', k); }
+}
+function fireButton(b) {
+  let pressed = -9e9;
+  const go = () => { pressed = performance.now(); trigger(); };
+  b.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    // a finger is normally tied to what it touched first. Untied, sliding off counts as leaving
+    try { b.releasePointerCapture(e.pointerId); } catch { /* it was not tied */ }
+    go();
+  });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) b.addEventListener(t, release);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  const key = e => /^(Space|Enter|NumpadEnter)$/.test(e.code);
+  b.addEventListener('keydown', e => { if (key(e)) { e.preventDefault(); if (!e.repeat) go(); } });
+  b.addEventListener('keyup', e => { if (key(e)) { e.preventDefault(); release(); } });
+  // a screen reader only sends a click
+  b.addEventListener('click', () => { if (performance.now() - pressed > HOLD * 1000 + 800 && !F.on && !F.t) shoot(); F.t = 0; });
+  for (const t of ['pointerup', 'blur', 'pagehide']) addEventListener(t, release);
+  document.addEventListener('visibilitychange', release);
 }
 function bounce(o, n, s) {
   // n: 'x' or 'y', the wall that was hit
@@ -437,7 +521,9 @@ function step(o, dt) {
   o.g.position.copy(o.p);
   // squash against the pedestal, not around the middle
   if (o.big && o.mode == 'rest') o.g.position.y += (o.g.scale.y - 1) * o.half;
-  o.body.position.z = -o.kick * .45; o.body.rotation.x = -o.kick * .25;
+  // shots shove it back on its stand, and it creeps forward again
+  o.back *= Math.exp(-dt * (F.on ? 2 : 6));
+  o.body.position.z = -o.kick * .3 - o.back; o.body.rotation.x = -o.kick * .2;
   const near = Math.abs(o.p.x - M.home.x) < 1.75 || Math.abs(o.p.x - N.home.x) < 1.35;
   o.blob.position.set(o.p.x, near ? .012 : -.285, o.p.z);
   o.blob.scale.setScalar(Math.max(.2, o.r * (1.05 - (o.p.y - o.half) * .09)));
@@ -483,11 +569,11 @@ function dom() {
   root = document.querySelector('[data-s=locker]');
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
-    <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn pink" id="lkfire">Fire</button></div>
+    <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
     <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkslots" class="slots3"></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
   stageEl = root.querySelector('#lkstage');
   els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), cards: root.querySelector('#lkcards'),
-    name: root.querySelector('#lkname') };
+    name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire') };
   for (const [k, n] of TABS) {
     const b = el('button', 'tab', n);
     b.setAttribute('role', 'tab'); b.dataset.tab = k;
@@ -503,15 +589,15 @@ function dom() {
   for (let i = 0; i < 3; i++) {
     const b = el('button', 'slot');
     b.append(el('b', '', i + 1), pic('gun:' + G.save.data.load[i] + ':0', 116));
-    b.setAttribute('aria-label', 'Slot ' + (i + 1));
     b.onclick = () => { slot = i; gunKey = G.save.data.load[i]; dress('gun'); refresh(); };
     els.slots.append(b);
   }
-  root.querySelector('#lkfire').onclick = pop;
-  root.querySelector('#lkfire').dataset.snd = 'none';
+  fireButton(els.fire);
   stageEl.addEventListener('pointerdown', down);
   stageEl.addEventListener('pointermove', move);
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stageEl.addEventListener(t, up);
+  // alt tab in the middle of a drag: let go
+  addEventListener('blur', () => { if (grab) up({ type: 'blur', pointerId: grab.id, clientX: grab.x, clientY: grab.y }); });
 }
 function openTab(k) {
   tab = k;
@@ -530,6 +616,7 @@ function openTab(k) {
     const s = el('span', 'cstat');
     if (no) {
       b.classList.add('locked');
+      b.setAttribute('aria-label', `${name}, locked, ${units(need, unit)}`);
       s.innerHTML = LOCK;
       s.append(units(need, unit));
       const p = el('i', 'thin'), f = el('i');
@@ -565,11 +652,15 @@ function wear() {
   const d = G.save.data, me = G.self();
   if (!me) return;
   Object.assign(me.look, { char: d.char, fit: d.fit, skin: d.skin });
+  G.local('look', { id: me.id });
+  // practice may have handed you other weapons, and new clothes do not change those
+  if (tab != 'gun') return;
   const same = me.load.indexOf(me.w);
+  // a 1v1 gives both the same three
+  if (G.mode == 'duel') return;
   // keep the find from a crate in the fourth slot
   me.load = [...d.load, ...me.load.slice(3)];
   if (same >= 0 && me.w != me.load[same]) G.weapons?.select ? G.weapons.select(me.load[same]) : me.w = me.load[same];
-  G.local('look', { id: me.id });
 }
 function refresh() {
   const d = G.save.data;
@@ -577,6 +668,7 @@ function refresh() {
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
+    b.setAttribute('aria-label', `Slot ${i + 1}, ${WEAPONS[d.load[i]].n}`);
     setPic(b.lastChild, `gun:${d.load[i]}:0`, 1);
   });
   const on = tab == 'skin' ? look.skin : tab == 'fit' ? look.fit : tab == 'char' ? look.char : GUNS.indexOf(gunKey);
@@ -597,9 +689,11 @@ function refresh() {
 // ---------- module ----------
 export function init(g) {
   G = g; A = G.assets;
-  
   const L = G.locker = {
     active: false, pic, setPic, showMonke,
+    // where the two things are and what the Fire button does, for the tests
+    state: () => [M, N].map(o => ({ mode: o.mode, x: o.p.x, y: o.p.y, hw: view.hw, top: 1.8 + view.hh, back: o.back })),
+    get fire() { return { on: F.on, k: F.k, shots: F.shots }; },
     open() { G.setScreen('locker'); },
     close() { G.ui?.back ? G.ui.back() : G.setScreen('home'); },
   };
@@ -624,10 +718,12 @@ function start() {
 }
 function stop() {
   G.locker.active = false;
+  release();
+  F.k = 1; F.star = 0; star.visible = false;
   grab = null;
   stageEl.classList.remove('grab', 'over');
   for (const o of [M, N]) {
-    o.mode = 'rest'; o.p.copy(o.home); o.v.set(0, 0, 0); o.yawV = o.ax = o.axv = o.ay = o.ayv = o.kick = 0;
+    o.mode = 'rest'; o.p.copy(o.home); o.v.set(0, 0, 0); o.yawV = o.ax = o.axv = o.ay = o.ayv = o.kick = o.back = 0;
   }
   M.actT = 0; puffs.length = 0;
   for (const [k, v] of stageGuns) if (v != shownGun) stageGuns.delete(k);
@@ -637,14 +733,17 @@ function stop() {
 export function update(g, raw) {
   if (!G.locker.active) return;
   HEAT.value = .5 + .5 * Math.sin(performance.now() * .0015);
+  fireStep(raw);
   // short fixed steps keep the springs steady on slow machines
   const n = Math.max(1, Math.ceil(raw / .0125));
   for (let i = 0; i < n; i++) { step(M, raw / n); step(N, raw / n); bump(); }
   M.show.tick(raw, monkeState());
+  // its mesh was still on the way
+  if (!shownGun.m && A.has(gunKey)) { N.body.remove(shownGun.g); stageGuns.delete(shownGun.id); shownGun = null; dress(); }
   shownGun.animate(performance.now() / 1000);
-  if (shownGun.m?.spin) shownGun.m.spin.rotation.z += raw * (1 + N.kick * 30);
+  if (shownGun.m?.spin) shownGun.m.spin.rotation.z += raw * (F.on ? 34 : 1 + N.kick * 30);
   for (const p of puffs) {
-    p.life -= raw; p.age = Math.min(1, p.age + raw * 1.9); p.p.addScaledVector(p.v, raw); p.v.multiplyScalar(Math.exp(-raw * 4));
+    p.life -= raw; p.age = Math.min(1, p.age + raw * 1.9); p.p.addScaledVector(p.v, raw); p.v.multiplyScalar(Math.exp(-raw * (p.free ? 1.2 : 4))); if (p.g) p.v.y -= p.g * raw;
     p.sz += raw * p.s0 * .8; p.heat = p.h0 * (1 - p.age);
   }
   puffs = puffs.filter(p => p.life > 0);

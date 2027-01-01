@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, V, clamp, lerp, rr, rng } from './core.js';
 import { TIME } from './toon.js';
+import { duel } from './world/duel.js';
 
 // The city and the training yard. Every block is a 1 m voxel in a flat grid, so collision, rays and
 // destruction all read the same numbers and every client gets the same result from the same seed.
@@ -17,7 +18,7 @@ const col = new THREE.Color(), tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quat
 const tmpS = V(), tmpP = V(), tmpE = new THREE.Euler();
 
 let M = null;                      // the map in use
-const maps = {};                   // built on first use: city, yard
+const maps = {};                   // built on first use: city, yard, duel
 let env = null;                    // sky, sea, sun, overlays shared by both maps
 let now = 0, shadowDirty = true, shadowT = 0, checkT = 0, popSound = 0, menuA = .6;
 
@@ -363,7 +364,7 @@ function finish(map, plans) {
   let n = 0;
   for (const p of plans) n += p.cells.size;
   Object.assign(map, {
-    n, X: new Int8Array(n), Y: new Uint8Array(n), Z: new Int8Array(n), B: new Uint8Array(n), on: new Uint8Array(n).fill(1), hp: new Uint8Array(n),
+    n, X: new Int8Array(n), Y: new Uint8Array(n), Z: new Int8Array(n), B: new Uint8Array(n), on: new Uint8Array(n).fill(1), due: new Uint8Array(n), hp: new Uint8Array(n),
     A: new Float32Array(n).fill(1), SX: new Float32Array(n), SZ: new Float32Array(n), C: new Float32Array(n * 3), glass: new Uint8Array(n),
     sc: new Uint8Array(n), slope: new Uint8Array(n), doom: new Float32Array(n), seen: new Uint8Array(n), stack: new Int32Array(n), popT: new Float32Array(n), pops: [], flat: null
   });
@@ -392,7 +393,7 @@ function finish(map, plans) {
     for (const c of L) { box.expandByPoint(tmpP.set(c.x, c.y, c.z)); box.expandByPoint(tmpP.set(c.x + 1, c.y + 1, c.z + 1)); }
     mesh.boundingBox = box; mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     map.root.add(mesh);
-    const q = { name: p.name, i: b, s, e: id, mesh, aS, box, hard: !!p.o.hard, lost: 0, burnt: 0, hitAt: -99, wait: map.wait, grow: null, lo: 1e9, hi: -1, ulo: 1e9, uhi: -1 };
+    const q = { name: p.name, i: b, s, e: id, mesh, aS, box, hard: !!p.o.hard, lost: 0, due: 0, burnt: 0, hitAt: -99, wait: map.wait, grow: null, lo: 1e9, hi: -1, ulo: 1e9, uhi: -1 };
     mesh.onBeforeRender = () => { q.ulo = 1e9; q.uhi = -1; };
     map.builds.push(q);
   });
@@ -657,10 +658,13 @@ function dust(x, y, z, s) {
   BUDGET.smoke--;
   G.fx.smoke({ p: V(x, y, z), v: V(rr(-1.5, 1.5), rr(.5, 2.5), rr(-1.5, 1.5)), s, grow: .2, c: '#fff1dc', c2: '#c9b199', heat: 0, op: .8, life: rr(.7, 1.3), drag: 1.5 });
 }
+// A block that is due to grow back counts as being there. Clients grow at slightly different moments, so this
+// is what keeps them in agreement when a building is hit in the middle of it.
 function kill(m, id) {
-  if (!m.on[id]) return false;
+  if (!m.on[id] && !m.due[id]) return false;
   const q = m.builds[m.B[id]];
   if (q.hard) return false;
+  if (m.due[id]) { m.due[id] = 0; q.due--; return true; }
   m.on[id] = 0; m.doom[id] = 0; q.lost++;
   if (m.sc[id]) { m.sc[id] = 0; q.burnt--; }
   writeScale(m, id, 0); refreshAround(m, id);
@@ -671,18 +675,18 @@ function scorch(m, id) {
   if (!m.on[id] || m.sc[id] || q.hard) return;
   m.sc[id] = 1; q.burnt++; writeColor(m, id);
 }
-function wake(m, q, wait) { q.hitAt = now; q.wait = wait || m.wait; q.grow = null; }
+function wake(m, q, wait) { q.hitAt = now; q.wait = wait || m.wait; if (q.due) q.stop = true; }
 // everything that no longer reaches the ground falls
 function drop(m, q) {
   if (q.hard) return 0;
-  const { seen, stack, on, Y } = m;
+  const { seen, stack, on, due, Y } = m;
   let top = 0, n = 0;
-  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if (on[id] && Y[id] == 0) { seen[id] = 1; stack[top++] = id; } }
+  for (let id = q.s; id < q.e; id++) { seen[id] = 0; if ((on[id] || due[id]) && Y[id] == 0) { seen[id] = 1; stack[top++] = id; } }
   while (top) {
     const id = stack[--top];
-    for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= q.s && o < q.e && on[o] && !seen[o]) { seen[o] = 1; stack[top++] = o; } }
+    for (const d of NEAR) { const o = neighbour(m, id, d); if (o >= q.s && o < q.e && (on[o] || due[o]) && !seen[o]) { seen[o] = 1; stack[top++] = o; } }
   }
-  for (let id = q.s; id < q.e; id++) if (on[id] && !seen[id]) {
+  for (let id = q.s; id < q.e; id++) if ((on[id] || due[id]) && !seen[id]) {
     kill(m, id); n++;
     chunk(m, id, rr(-1.5, 1.5), rr(-2, 1), rr(-1.5, 1.5));
     if (n % 14 == 1) dust(m.X[id] + .5, m.Y[id] * .5, m.Z[id] + .5, rr(1, 2));
@@ -720,12 +724,12 @@ function chip(hit, n = 10, own = true) {
   if (Math.random() < .5) chunk(m, id, (hit.n?.x || 0) * 4 + rr(-2, 2), rr(2, 6), (hit.n?.z || 0) * 4 + rr(-2, 2));
   if (q.hard || !own) return false;
   if (m.hp[id] > n) { m.hp[id] -= n; q.hitAt = now; return false; }
-  G.send('brk', { i: [id] });
+  G.send('brk', { i: [id], e: epoch });
   return true;
 }
 function onBreak(d) {
   const m = M;
-  if (!m || !Array.isArray(d?.i)) return;
+  if (!m || !Array.isArray(d?.i) || d.e != null && d.e != epoch) return;
   BUDGET.cubes = 24; BUDGET.smoke = 4;
   let hit = 0;
   for (const id of d.i.slice(0, 64)) {
@@ -772,13 +776,36 @@ function occupied(m, id) {
   if (L) for (const v of L) if (inside(v.p, (v.r || 2) + .5, v.h || 2.6)) return true;
   return false;
 }
+// Somebody hit a building while it was growing. It waits for quiet again, and the host names the blocks that are
+// not back yet, so they are gone for everybody no matter how far the growing had come there.
+function pause(m, q) {
+  q.stop = false;
+  if (!G.isHost) return;
+  const L = [];
+  for (let id = q.s; id < q.e; id++) if (m.due[id]) L.push(id);
+  for (let i = 0; i < L.length; i += 399) G.send('rebuild', { b: [q.i, ...L.slice(i, i + 399)] });
+}
+function onPause(m, L) {
+  const q = m.builds[L[0]];
+  if (!q || q.hard) return;
+  q.hitAt = now;
+  for (let i = 1; i < L.length; i++) {
+    const id = L[i];
+    if (!(id >= q.s && id < q.e)) continue;
+    if (m.due[id]) { m.due[id] = 0; q.due--; } else if (m.on[id]) kill(m, id);
+  }
+  if (!q.due) q.grow = null;
+  drop(m, q);
+}
 function onRebuild(d) {
+  if (M && Array.isArray(d?.b)) return onPause(M, d.b);
   const m = M, q = Number.isInteger(d?.b) ? m?.builds[d.b] : null;
-  if (!q || q.hard || m.flat) return;
+  if (!q || q.hard || m.flat || q.wait == Infinity) return;
   const L = new Int32Array(q.lost + q.burnt);
   let n = 0;
   for (let id = q.s; id < q.e && n < L.length; id++) if (!m.on[id] || m.sc[id]) L[n++] = id;
   if (!n) return;
+  for (let i = 0; i < n; i++) if (!m.on[L[i]] && !m.due[L[i]]) { m.due[L[i]] = 1; q.due++; }
   q.grow = { L, n, i: 0, acc: 0, rate: n / REGROW, later: 0, hold: 0 };
 }
 function stepGrow(m, q, dt) {
@@ -789,15 +816,16 @@ function stepGrow(m, q, dt) {
     w.acc--;
     const id = w.L[w.i++];
     if (m.on[id]) { if (m.sc[id]) { m.sc[id] = 0; q.burnt--; writeColor(m, id); } continue; }
+    if (!m.due[id]) continue;                                 // broken again before it was back
     if (occupied(m, id)) { w.L[w.later++] = id; continue; }   // someone stands there, try again at the end
+    m.due[id] = 0; q.due--;
     m.on[id] = 2; m.popT[id] = 0; m.hp[id] = m.glass[id] ? HP_GLASS : HP; q.lost--; m.pops.push(id);
     writeBlock(m, id, .01); refreshAround(m, id);
     if (now - popSound > .11) { popSound = now; G.audio?.play?.('rebuild', { p: tmpP.set(m.X[id] + .5, m.Y[id] + .5, m.Z[id] + .5), vol: .35, pitch: .8 + w.i / w.n * .7 }); }
   }
   if (w.i >= w.n) {
     if (w.later) { w.n = w.later; w.later = 0; w.i = 0; w.hold = .4; }
-    else if (!q.lost) q.grow = null;
-    else { let n = 0; for (let id = q.s; id < q.e && n < w.L.length; id++) if (!m.on[id]) w.L[n++] = id; w.n = n; w.i = 0; w.hold = .4; if (!n) q.grow = null; }
+    else q.grow = null;
   }
 }
 function stepPops(m, dt) {
@@ -814,14 +842,37 @@ function stepPops(m, dt) {
   L.length = k;
 }
 function restore(m) {
-  for (const q of m.builds) { q.lost = q.burnt = 0; q.hitAt = -99; q.grow = null; q.wait = m.wait; }
+  for (const q of m.builds) { q.lost = q.burnt = q.due = 0; q.hitAt = -99; q.grow = null; q.stop = false; q.wait = m.wait; }
   for (let id = 0; id < m.n; id++) {
     const fresh = m.on[id] == 1 && !m.sc[id];
-    m.on[id] = 1; m.sc[id] = 0; m.doom[id] = 0; m.hp[id] = m.glass[id] ? HP_GLASS : HP; m.popT[id] = 0;
+    m.on[id] = 1; m.due[id] = 0; m.sc[id] = 0; m.doom[id] = 0; m.hp[id] = m.glass[id] ? HP_GLASS : HP; m.popT[id] = 0;
     if (!fresh) m.seen[id] = 2; else m.seen[id] = 0;
   }
   for (let id = 0; id < m.n; id++) if (m.seen[id] == 2) { writeBlock(m, id, 1); refreshAround(m, id); }
-  m.pops.length = 0; m.flat = null;
+  m.pops.length = 0; m.flat = null; if (m.rip) m.rip.length = 0;
+}
+// A new round: everything stands again at once, for walking and shooting, and only the look ripples outwards.
+// n is the round. A late message about a block broken in another round is ignored.
+let epoch = 0;
+function rebuild(n = 0) {
+  const m = M;
+  if (!m) return;
+  epoch = n & 1023; restore(m); m.rip = [];
+  for (let id = 0; id < m.n; id++) if (m.seen[id] == 2) { m.popT[id] = -Math.hypot(m.X[id] + .5, m.Y[id], m.Z[id] + .5) / 45; writeScale(m, id, .01); m.rip.push(id); }
+  if (m.rip.length) G.audio?.play?.('rebuild', { vol: .6, own: true });
+  shadowDirty = true;
+}
+function stepRipple(m, dt) {
+  const L = m.rip;
+  let k = 0;
+  for (let a = 0; a < L.length; a++) {
+    const id = L[a];
+    if (m.on[id] != 1) continue;
+    const t = (m.popT[id] += dt) / POP, u = t - 1;
+    writeScale(m, id, t >= 1 ? 1 : t <= 0 ? .01 : Math.max(.01, 1 + 2.7 * u * u * u + 1.7 * u * u));
+    if (t < 1) L[k++] = id;
+  }
+  L.length = k;
 }
 // late joiners: one bit per block, 1 = gone
 function state() {
@@ -829,7 +880,7 @@ function state() {
   if (!m) return '';
   let any = false, s = '';
   const u = new Uint8Array(Math.ceil(m.n / 8));
-  for (let id = 0; id < m.n; id++) if (!m.on[id] || m.doom[id]) { u[id >> 3] |= 1 << (id & 7); any = true; }
+  for (let id = 0; id < m.n; id++) if (!m.on[id] && !m.due[id] || m.doom[id]) { u[id >> 3] |= 1 << (id & 7); any = true; }
   if (!any) return m.kind;
   for (const c of u) s += String.fromCharCode(c);
   return m.kind + ':' + btoa(s);
@@ -881,10 +932,10 @@ function scan(x, y, z, r, h, step) {
     if (dx > R || dx < -R || dz > R || dz < -R || y >= p.h) continue;
     const q = Math.sqrt(dx * dx + dz * dz), d = Math.max(0, q - p.r);
     if (d >= r - SKIN * .5) continue;
-    touchCell(p.h, y, r, d, dx, dz, step, x, z, -1, 0, 0, q);
+    touchCell(p.h, y, r, d, dx, dz, step, x, z, -1, 0, 0, q, p.r);
   }
 }
-function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post) {
+function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post, wide) {
   if (top - y <= step) {
     const need = top - y - d / r * STEP;
     if (need > lift) { lift = need; liftD = d; lnx = d > 0 ? dx / d : 0; lnz = d > 0 ? dz / d : 0; }
@@ -892,7 +943,7 @@ function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post) {
   }
   let push = r - d + SKIN, nx = 0, nz = 0;
   const q = post ?? d;
-  if (q > 1e-5) { nx = dx / q; nz = dz / q; if (post != null && d == 0) push = r + M.posts[0].r - q + SKIN; }
+  if (q > 1e-5) { nx = dx / q; nz = dz / q; if (post != null && d == 0) push = r + wide - q + SKIN; }
   else if (i >= 0) {
     // the middle is inside the block: leave by the nearest open side
     const fx = x + HALF - i, fz = z + HALF - k;
@@ -941,7 +992,7 @@ function moveFlat(dx, dz, r, h) {
 }
 // push a body that is inside something to the nearest free place, upwards when it is equally far
 function unstick(r, h) {
-  B.y = clamp(B.y, 0, 90); keepIn(r);
+  B.y = clamp(B.y, 0, M.roof || 90); keepIn(r);
   if (fits(B.x, B.y, B.z, r, h)) return;
   const x = B.x, y = B.y, z = B.z, mx = M.bx - r, mz = M.bz - r;
   scan(x, y, z, r, h, STEP);
@@ -955,7 +1006,7 @@ function unstick(r, h) {
       for (const up of [0, .5, 1]) if (fits(nx, y + up, nz, r, h)) { B.x = nx; B.y = y + up; B.z = nz; return; }
     }
   }
-  B.y = TALL + .01;
+  B.y = M.roof || TALL + .01;
 }
 const memory = new WeakMap();
 // p has already been moved by the caller. Walks it there from where it last was, in small steps.
@@ -966,6 +1017,7 @@ function collide(p, r = .62, h = 2.9, v) {
   if (!isFinite(p.x + p.y + p.z)) { if (L.m == M) p.set(L.x, L.y, L.z); else p.copy(M.spawns[0]); v.set(0, 0, 0); }
   if (!isFinite(v.x + v.y + v.z)) v.set(0, 0, 0);
   const was = L.ground;
+  const lid = M.roof || 70;
   let ground = false, ceil = false;
   wx = wz = wn = 0; bound = false;
   let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z;
@@ -983,7 +1035,7 @@ function collide(p, r = .62, h = 2.9, v) {
         scan(B.x, y, B.z, r, h, STEP);
         if (deep > .0015 || lift > .004) { B.y = Math.max(B.y, top - h); if (!fits(B.x, B.y, B.z, r, h)) B.y = Math.min(y, top - h - SKIN); if (!fits(B.x, B.y, B.z, r, h)) B.y = y - dy; ceil = true; }
         else B.y = y;
-        if (B.y > 70) { B.y = 70; ceil = true; }
+        if (B.y > lid) { B.y = lid; ceil = true; }
       } else if (dy < 0) {
         const y = B.y;
         B.y = Math.max(0, y + dy);
@@ -1013,6 +1065,7 @@ function collide(p, r = .62, h = 2.9, v) {
   }
   if (bound) { if (Math.abs(B.x) >= M.bx - r - .002 && v.x * B.x > 0) v.x = 0; if (Math.abs(B.z) >= M.bz - r - .002 && v.z * B.z > 0) v.z = 0; }
   if (ceil && v.y > 0) v.y = 0;
+  if (M.roof && v.y > 0) v.y = Math.min(v.y, Math.max(0, lid - B.y) * 5);   // a soft lid instead of a bump
   if (ground && v.y < 0) v.y = 0;
   L.wallN = null;
   if (wall) L.wallN = L.n.set(wx, 0, wz);
@@ -1113,10 +1166,16 @@ function stepMood(raw) {
 // ------------------------------------------------------------------ module
 
 const world = {
-  collide, ray, solid, blast, chip, state, setState, flatten, setFloor,
+  collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild,
   ground: (x, z, y) => floorAt(x, z, y),
   ice(on) { icy = !!on; world.slippery = icy; },
   mood(k) { mood = MOODS[k] ? k : 'day'; },
+  // draw the city's shadows again, at another size when one is given
+  shadows(n) {
+    const s = env.sun.shadow;
+    if (n && n != s.mapSize.x) { s.mapSize.set(n, n); s.map?.dispose(); s.map = null; }
+    shadowDirty = true; shadowT = 9;
+  },
   // is there room for a body at this place
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
   slippery: false, floor: null, lavaY: -.3, bounds: { x: HALF, z: HALF },
@@ -1124,15 +1183,15 @@ const world = {
   get map() { return M; }
 };
 function use(kind) {
-  const next = maps[kind] || (maps[kind] = kind == 'yard' ? yard() : city());
+  const next = maps[kind] || (maps[kind] = kind == 'yard' ? yard() : kind == 'duel' ? duel({ Plan, Batch, newMap, finish, land, palm, spot, stripe, mats }) : city());
   if (M && M != next) env.root.remove(M.root);
   M = next; env.root.add(M.root); restore(M);
   for (const k of ['spawns', 'crates', 'spots', 'pads']) world[k] = M[k];
   world.bounds.x = M.bx; world.bounds.z = M.bz;
-  const e = kind == 'yard' ? [30, 40] : [41, 41];
+  const e = M.land || (kind == 'yard' ? [30, 40] : [41, 41]), high = M.roof ? M.roof + 3.4 : 40;
   U.land.value.set(e[0], e[1], 12, 0);
   env.lava.scale.set(e[0] * 2 - 1, e[1] * 2 - 1, 1);
-  env.fence.scale.set(M.bx * 2 + .3, 40, M.bz * 2 + .3); env.fence.position.y = 20;
+  env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
   flush(M); shadowDirty = true; shadowT = 9;
 }
@@ -1144,9 +1203,9 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
-  use(mode == 'practice' ? 'yard' : 'city');
+  use(mode == 'practice' ? 'yard' : mode == 'duel' ? 'duel' : 'city');
   floor = null; world.floor = null; icy = false; world.slippery = false; mood = 'day'; warn = 0; lavaY = -.3;
-  now = 0; popSound = 0; checkT = 0;
+  now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
   cam.fov = mode == 'menu' ? 46 : G.save.data.set.fov || 85; cam.updateProjectionMatrix();
 }
@@ -1168,15 +1227,16 @@ export function update(_, dt) {
   now += dt;
   if (dt > 0) {
     if (m.flat) stepFlatten(m, dt);
-    for (const q of m.builds) if (q.grow) stepGrow(m, q, dt);
+    for (const q of m.builds) { if (q.stop) pause(m, q); if (q.grow) stepGrow(m, q, dt); }
     if (m.pops.length) stepPops(m, dt);
     if ((checkT += dt) > .5) {
       checkT = 0;
-      if (G.isHost && !m.flat) for (const q of m.builds) if ((q.lost || q.burnt) && !q.grow && !q.hard && now - q.hitAt > q.wait) { q.hitAt = now; G.send('rebuild', { b: q.i, s: Math.random() * 1e9 | 0 }); }
+      if (G.isHost && !m.flat) for (const q of m.builds) if ((q.lost > q.due || q.burnt && !q.grow) && !q.hard && now - q.hitAt > q.wait) { q.hitAt = now; G.send('rebuild', { b: q.i, s: Math.random() * 1e9 | 0 }); }
     }
   }
+  if (m.rip?.length) stepRipple(m, raw);
   flush(m);
-  if (shadowDirty && (shadowT += raw) > .2) bake();
+  if (shadowDirty && (shadowT += raw) > (G.low ? .6 : .2)) bake();
   stepMood(raw);
   for (const s of m.signs) if (s.obj) {
     const a = s.obj.scale.x, b = lerp(a, s.want ? 1 : 0, 1 - Math.exp(-raw * 9));
@@ -1195,6 +1255,6 @@ export function update(_, dt) {
   }
   const c = cam.position;
   env.clouds.rotation.y = t * .004;
-  env.fence.visible = G.mode != 'menu' && (Math.abs(c.x) > m.bx - 5.5 || Math.abs(c.z) > m.bz - 5.5);
+  env.fence.visible = G.mode != 'menu' && (Math.abs(c.x) > m.bx - 5.5 || Math.abs(c.z) > m.bz - 5.5 || c.y > (m.roof || 99) - 3);
   env.fence.material.uniforms.eye.value.copy(c);
 }

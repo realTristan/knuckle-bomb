@@ -102,8 +102,8 @@ const NOGRIP={r:[0,-.35,-.3],l:[0,-.1,.7]};
 // ---- things the rest of the weapon code tells the view
 export const view={
   draw(){Object.assign(a,{draw:1,idle:0,inspect:0,act:9,throwT:9,boltT:9,rec:0,recV:0})},
-  kick(D){
-    const k=LOOKS[D.k];a.recV+=D.kick;a.idle=a.inspect=0;a.act=0;
+  kick(D,soft=1){
+    const k=LOOKS[D.k];a.recV+=D.kick*soft;a.idle=a.inspect=0;a.act=0;
     if(k.held)a.throwT=0;
     if(k.fl){flashT=.045;flash.rotation.z=Math.random()*6;flash.scale.setScalar(k.fl*(.8+Math.random()*.4));flash.position.set(0,k.m[0],k.m[1])}
     if(D.k=='sniper')a.boltT=0;
@@ -208,13 +208,15 @@ export function updateView(dt,s){
     if(!gone&&q>.05)size=ease(clamp(grow,.05,1));
     if(gone&&q>.28)o.y-=.12;
   }
-  const P=W.p;
-  hold.position.set(P[0]*thin*(1-a.zoom*.9)+o.x,P[1]+o.y-a.zoom*.25,P[2]+o.z);
+  const P=W.p,glass=me.w=='sniper',z=ease(clamp(a.zoom,0,1));
+  // zooming pulls the gun in to the middle, low enough to keep the target free. The scope takes its place
+  hold.position.set(P[0]*thin*(1-z*(glass?.9:.62))+o.x,P[1]+o.y-z*(glass?.25:.07),P[2]+o.z+(glass?0:z*.1));
   // nose at the crosshair, then the offsets on top
   const hx=-hold.position.x+o.x,hy=-hold.position.y+o.y;
   hold.rotation.set(-Math.atan2(hy,16)+o.rx-rec*.13,Math.atan2(hx,-16)+o.ry,o.rz);
   hold.scale.setScalar(W.s*size);
-  gun.visible=!gone&&a.zoom<.75;
+  const hide=glass&&a.zoom>=.75;
+  gun.visible=!gone&&!hide;
   if(gun.spin){a.spin+=s.spin*raw*34;gun.spin.rotation.z=a.spin}
   gun.animate(t);
   if(gun.skin==2||gun.skin==5)for(const g of gun.gear){g.position.z+=.75;g.position.x+=.3;g.scale.multiplyScalar(.6)}
@@ -268,7 +270,7 @@ export function updateView(dt,s){
     if(grabSide=='L'){lh.lerp(t1,rc);t2.set(lh.x-.3,lh.y-.6,lh.z+.2);le.lerp(t2,rc);gripL+=(grip-gripL)*rc;rollL*=1-rc}
     else{rh.lerp(t1,rc);t2.set(rh.x+.3,rh.y-.6,rh.z+.2);re.lerp(t2,rc);gripR+=(grip-gripR)*rc;rollR*=1-rc}
   }
-  L.visible=R.visible=a.zoom<.75;
+  L.visible=R.visible=!hide;
   putArm(L,lh,le,rollL,gripL);putArm(R,rh,re,rollR,gripR);
 
   rig.updateMatrixWorld(true);

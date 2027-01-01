@@ -2,6 +2,7 @@
 // For the monke animations it keeps on self: move, grab, grabHand, landT, landV, stride
 // (stride grows by PI per footstep, the foot lands at every multiple of PI).
 import { V, clamp, lerp, arr, rr } from './core.js';
+import { aim, firing, reset as resetAim } from './aim.js';
 
 const STEP = 1 / 120;
 export const T = {
@@ -31,13 +32,49 @@ const a = {}; // everything that is cleared on spawn
 function clean() {
   Object.assign(a, {
     acc: 0, jump: 0, slide: 0, coyote: 0, airT: 0, groundT: 0, jetHold: 0, jumped: false,
-    sliding: false, slideCd: 0, slam: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, wallT: 0, wallJumps: 0,
+    sliding: false, slideCd: 0, slam: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, turns: 0, wallT: 0, wallJumps: 0,
     charges: 2, flingCd: 0, grabT: 0, hand: 1, deny: 0, pops: 0, hop: 0, jetSnd: 0, impact: 0, padT: 0,
-    dip: 0, dipV: 0, step: 0, low: 0, roll: 0, fov: 0, dive: 0, bob: 0, hover: 0, pull: 0, zoom: 0, fx: 0, fxV: 0,
+    dip: 0, dipV: 0, step: 0, low: 0, roll: 0, fov: 0, dive: 0, bob: 0, hover: 0, pull: 0, zoom: 0, mag: 1.35, noZoom: 0, walk: 1, fx: 0, fxV: 0,
   });
 }
 const death = { on: false, t: 0, by: null, yaw: 0, pitch: -.3, p: V() };
 const has = k => P.st[k] > G.time;
+// Bodies push each other apart softly, and landing on a head or a parked car bounces. Everybody moves only the
+// players they own, so both sides give way. Call it before collide, which keeps the result out of walls.
+// Returns the player or vehicle that was bounced on.
+const ROOM = .5;
+export function apart(p, dt, diving) {
+  const v = p.v, s = p.scale || 1;
+  let on = null;
+  for (const q of G.players.values()) {
+    if (q === p || !q.alive || G.vehicles?.of?.(q.id)) continue;
+    const k = q.scale || 1;
+    if (shove(p, q.p.x, q.p.z, p.p.y - q.p.y, (p.r * s + q.r * k) + ROOM * Math.min(1, s), q.h * k, p.h * s, p.id < q.id ? 1 : -1, dt) && !diving) on = q;
+  }
+  for (const c of G.vehicles?.list || []) {
+    if (c.dead || c.v.lengthSq() > 6) continue; // a moving one runs you over instead
+    const K = c.K, x = -Math.sin(c.yaw) * K.len, z = -Math.cos(c.yaw) * K.len;
+    for (let e = -1; e < 2; e += 2)
+      if (shove(p, c.p.x + x * e, c.p.z + z * e, p.p.y - c.p.y, K.rad * .85 + p.r * s, K.h - .5, p.h * s, e, dt)) on = c;
+  }
+  if (on) v.y = clamp(-v.y * .6, 8, 14);
+  return on;
+}
+function shove(p, x, z, dy, R, h, tall, way, dt) {
+  const v = p.v, dx = p.p.x - x, dz = p.p.z - z, d = Math.hypot(dx, dz);
+  if (d >= R || dy >= h || -dy >= tall) return false;
+  if (v.y < -3 && dy > h * .6 && d < R * .8) return true;
+  const nx = d > .01 ? dx / d : way, nz = d > .01 ? dz / d : 0, gap = R - d, go = Math.min(10, 1.5 + gap * 14) * dt;
+  p.p.x += nx * Math.min(go, gap);
+  p.p.z += nz * Math.min(go, gap);
+  const into = v.x * nx + v.z * nz;
+  if (into < 0) {
+    const k = into * clamp(gap * 2.5, 0, 1) * (1 - Math.exp(-30 * dt));
+    v.x -= nx * k;
+    v.z -= nz * k;
+  }
+  return false;
+}
 const snd = (n, vol = 1, pitch = 1) => {
   const o = { vol, pitch, own: true };
   G.audio?.play?.(n, o);
@@ -88,6 +125,7 @@ function teleport(p, yaw) {
   P = G.self();
   if (!P) return;
   clean();
+  resetAim();
   P.p.copy(p);
   P.v.set(0, 0, 0);
   if (yaw != null) P.yaw = yaw;
@@ -131,17 +169,23 @@ export function update(G, dt) {
   death.on = false;
 
   // look, slower while zoomed in
-  const z = G.player.zoom || 0, slow = lerp(1, .22, z);
+  const z = a.zoom, held = frozen(), glass = zoomOf(P.w);
+  a.mag = ease(a.mag, glass.mag, 20, raw);
+  const slow = 1 / lerp(1, a.mag, z);
+  a.walk = lerp(1, glass.move, z);
+  const ride = !!G.vehicles?.of?.(G.me);
   if (I) {
-    P.yaw -= I.lookX * slow;
-    P.pitch = clamp(P.pitch + I.lookY * slow, -1.54, 1.54);
+    const h = ride ? null : aim(P, I, raw), k = slow * (h ? h.slow : 1);
+    P.yaw += (h ? h.yaw : 0) - I.lookX * k;
+    P.pitch = clamp(P.pitch + (h ? h.pitch : 0) + I.lookY * k, -1.54, 1.54);
+    if (h && firing()) I.fire = true;
   }
   if (has('dance')) P.yaw += .7 * dt;
   if (P.yaw > Math.PI) P.yaw -= 2 * Math.PI;
   else if (P.yaw < -Math.PI) P.yaw += 2 * Math.PI;
   if (!isFinite(P.yaw + P.pitch)) P.yaw = P.pitch = 0;
 
-  if (G.vehicles?.of?.(G.me)) {
+  if (ride) {
     P.move = 'ride';
     P.grab = null;
     P.jet = P.ground = false;
@@ -152,10 +196,18 @@ export function update(G, dt) {
     return; // the vehicle moves us and the camera
   }
 
+  if (held && I) {
+    I.fwd = I.strafe = 0;
+    I.fire = I.fireHit = I.jump = I.jumpHit = I.slide = I.slideHit = I.flingHit = I.jet = false;
+    P.v.x = P.v.z = 0;
+  }
   // remember presses, they also survive hit stop
   if (I?.jumpHit) a.jump = T.buffer;
   if (I?.slideHit) a.slide = .2;
-  if (I?.flingHit || I?.altHit && !altTaken()) fling();
+  if (I?.flingHit && fling()) a.noZoom = .35;
+  // sliding, flinging and slamming need both hands
+  a.noZoom -= dt;
+  if (I?.alt && (a.sliding || a.slam > 0 || a.noZoom > 0)) { I.alt = false; I.unzoom?.(); }
 
   a.acc = Math.min(a.acc + dt, .1);
   while (a.acc >= STEP) {
@@ -165,8 +217,18 @@ export function update(G, dt) {
   }
   camera(raw, dt);
 }
-// the sniper uses the right button to zoom, F still flings
-const altTaken = () => P.w == 'sniper' || !!G.weapons?.defs?.[P.w]?.alt;
+// before a duel round nobody moves, looking is fine
+export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready';
+// how long a full jetpack burns
+export const jetTime = () => T.jetTime * (G.mode == 'duel' ? .5 : 1);
+// zoom of a weapon: how much bigger things look and how fast you walk
+const ZOOM = { mag: 1.35, move: .8 };
+export function zoomOf(w) {
+  const q = G.weapons?.defs?.[w]?.zoom;
+  ZOOM.mag = q?.fov > 0 ? (q.fov < 1 ? 1 / q.fov : q.fov) : w == 'sniper' ? 4.5 : 1.35;
+  ZOOM.move = q?.move ?? .8;
+  return ZOOM;
+}
 
 const toward = (v, x, z, max) => {
   const dx = x - v.x, dz = z - v.z, l = Math.hypot(dx, dz), k = l > max ? max / l : 1;
@@ -210,6 +272,16 @@ function step(dt) {
   if (h > T.cap) setSpeed(T.cap + (h - T.cap) * Math.exp(-7 * dt));
   v.y = clamp(v.y, -46, 36);
 
+  const on = apart(P, dt, a.slam > 0);
+  if (on) {
+    leave();
+    a.jump = 0;
+    a.jetHold = -.15;
+    a.dipV += 2;
+    P.fuel = Math.min(1, P.fuel + .3);
+    snd('jump', .8, 1.3);
+    G.monkes?.get?.(on.id)?.anim.pop(-7);
+  }
   const was = P.ground, fall = v.y;
   P.p.addScaledVector(v, dt);
   const c = W.collide(P.p, P.r * s, P.h * s, v);
@@ -219,6 +291,7 @@ function step(dt) {
   }
   P.p.x = clamp(P.p.x, -40, 40);
   P.p.z = clamp(P.p.z, -40, 40);
+  if (c.ceil && a.climbing) a.climbT = T.climb;
   const under = P.p.y < 0; // the ground is at 0 everywhere, never below it
   if (under) { P.p.y = 0; v.y = Math.max(0, v.y); }
 
@@ -233,6 +306,12 @@ function step(dt) {
     v.y = Math.max(v.y, 7.5);
     v.x += -wall.x * 5;
     v.z += -wall.z * 5;
+  }
+  if (P.ground && was) {
+    // a ledge lifts the body at once, the view follows smoothly
+    const rise = P.p.y - prev.y, most = 1.1 * Math.hypot(P.p.x - prev.x, P.p.z - prev.z) + .004, jolt = rise - clamp(rise, -most, most);
+    prev.y += jolt;
+    a.step = clamp(a.step - jolt, -1.3, 1.3);
   }
   if (P.ground) {
     safe.copy(P.p);
@@ -260,7 +339,7 @@ function onGround(dt, push, ice, stunned) {
   const v = P.v;
   let h = Math.hypot(v.x, v.z);
   P.jet = a.climbing = false;
-  a.climbT = a.wallJumps = 0;
+  a.climbT = a.wallJumps = a.turns = 0;
   lastWall.set(0, 0, 0);
   v.y = -1;
 
@@ -295,7 +374,7 @@ function onGround(dt, push, ice, stunned) {
   // run: snappy up to run speed, extra speed fades slowly so a late hop still keeps it
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
-    const top = T.run * push * (ice ? 1.25 : 1), keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
+    const top = T.run * push * (ice ? 1.25 : 1) * a.walk, keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
     toward(v, wish.x * to, wish.z * to, (ice ? 13 : T.accel) * dt);
   } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
 }
@@ -359,7 +438,10 @@ function inAir(dt, push, jumpKey, grav, s) {
 
   // hand over hand up a wall
   const into = -(wish.x * wall.x + wish.z * wall.z);
-  if (touching && lastWall.dot(wall) < .5) { lastWall.copy(wall); a.climbT = Math.max(0, a.climbT - T.climb * .6); }
+  if (touching && lastWall.dot(wall) < .5) {
+    lastWall.copy(wall);
+    if (++a.turns < 4) a.climbT = Math.max(0, a.climbT - T.climb * .6); // a new wall gives new strength, a corner not forever
+  }
   const can = touching && into > .4 && G.input.fwd > .3 && a.airT > .08;
   if (can && a.climbT < T.climb && (a.climbing || v.y < 6.5)) {
     if (!a.climbing) { a.climbing = true; a.climbP = 0; pull(s); }
@@ -381,7 +463,7 @@ function inAir(dt, push, jumpKey, grav, s) {
   const near = v.y < 0 && a.jump > 0 && P.p.y - W.ground(P.p.x, P.p.z, P.p.y + .3) < -v.y * T.buffer;
   P.jet = jumpKey && a.jetHold > .1 && P.fuel > 0 && !near;
   if (P.jet) {
-    P.fuel = Math.max(0, P.fuel - dt / T.jetTime);
+    P.fuel = Math.max(0, P.fuel - dt / jetTime());
     if (v.y < T.jetUp) v.y = Math.min(T.jetUp, v.y + (v.y < 0 ? 85 : 44) * dt);
     else v.y -= grav * dt;
     if ((a.jetSnd -= dt) <= 0) { a.jetSnd = .13; snd('jet', .45, .9 + (1 - P.fuel) * .35); }
@@ -567,8 +649,6 @@ function stepUp(s) {
   P.p.y += up + .01;
   P.p.x -= wall.x * .06;
   P.p.z -= wall.z * .06;
-  prev.y += up;
-  a.step -= up;
 }
 
 function pads() {
@@ -648,7 +728,7 @@ function lens(add) {
   const cam = G.cam, set = clamp(G.save.data.set.fov || 85, 50, 120);
   let v = 2 * Math.atan(Math.tan(set * RAD / 2) * .75) / RAD;
   if (cam.aspect < 1) v = Math.min(92, v / Math.sqrt(cam.aspect));
-  v = lerp(Math.min(v + add, 110), 15, clamp(a.zoom, 0, 1));
+  v = 2 * Math.atan(Math.tan(Math.min(v + add * (1 - a.zoom), 110) * RAD / 2) / lerp(1, a.mag, clamp(a.zoom, 0, 1))) / RAD;
   if (Math.abs(v - cam.fov) < .01) return;
   cam.fov = v;
   cam.updateProjectionMatrix();

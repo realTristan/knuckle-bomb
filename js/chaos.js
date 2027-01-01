@@ -19,6 +19,8 @@ const edge = (k, gap = 0) => (G.world?.bounds?.[k] || 33) - gap;
 const topAt = (x, z) => (G.world?.ground ? G.world.ground(x, z, 200) : 0);
 const ui = (t, sub) => G.ui?.banner?.(t, sub);
 const sound = (n, p, pitch) => G.audio?.play?.(n, p ? { p, pitch } : { own: 1, pitch });
+// throw a monke up, off the ground at once or its own legs would cancel it
+const hop = (p, v) => { p.v.y = Math.max(p.v.y, v); p.ground = false; };
 const each = f => { for (const p of G.players.values()) if (G.mine(p) && p.alive && !p.dummy) f(p); };
 
 // ---------- shared pools, built once ----------
@@ -57,7 +59,8 @@ function buildMeshes() {
   rings = instanced(bands([[.55, .62, .02], [.93, 1, .02]]), flat({ opacity: .9, side: THREE.DoubleSide }), 24);
   rings.instanceMatrix = marks.instanceMatrix;
   for (let i = 0; i < 24; i++) marks.setColorAt(i, COL.set('#fff'));
-  if (G.assets?.has('piano')) for (let i = 0; i < 8; i++) pianos.push(hide(G.assets.mesh('piano')));
+  // the shapes may still be on their way here, they fill up in place
+  if (G.assets?.geo.piano) for (let i = 0; i < 8; i++) pianos.push(hide(G.assets.mesh('piano')));
   const ico = new THREE.IcosahedronGeometry(1.25, 1), a = ico.attributes.position, r = rng(9), seen = new Map();
   for (let i = 0; i < a.count; i++) {
     const k = [a.getX(i), a.getY(i), a.getZ(i)].map(x => x.toFixed(2)).join();
@@ -80,7 +83,7 @@ function buildMeshes() {
   cubes.castShadow = true;
   tiles = instanced(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), flat({ opacity: .6 }), 144);
   for (let i = 0; i < 144; i++) tiles.setColorAt(i, COL.set('#fff'));
-  if (G.assets?.has('banana')) {
+  if (G.assets?.geo.banana) {
     nanas = instanced(G.assets.geo.banana, toon(), 30);
     nanaInk = instanced(G.assets.ink.banana, inkMat(.03), 30);
   }
@@ -93,7 +96,7 @@ function buildMeshes() {
   const shell = paint(parts);
   bomb = new THREE.Mesh(shell.geo, toon());
   bomb.add(new THREE.Mesh(shell.ink, inkMat(.05)));
-  bomb.scale.setScalar(2.2);
+  bomb.scale.setScalar(3);
   G.scene.add(hide(bomb));
   ring = hide(new THREE.Mesh(new THREE.RingGeometry(.965, 1, 72).rotateX(-Math.PI / 2), flat({ color: PAL.pink, opacity: .85, side: THREE.DoubleSide })));
 }
@@ -137,7 +140,7 @@ function tickFall(a, pool, o) {
     p.scale.setScalar(o.size);
     p.position.set(it.x + it.dx * k, it.y + 1 + k * 46, it.z + it.dx * .6 * k);
     p.rotation.set(it.rx + a.t * 2.2, it.ry, a.t * 1.4);
-    o.trail?.(p.position);
+    o.trail?.(p.position, T.set(-it.dx, -46, -it.dx * .6).divideScalar(FALL));
   }
   for (let i = m; i < marks.count; i++) put(marks, i, 0, -99, 0, .001);
   for (; n < pool.length; n++) pool[n].visible = false;
@@ -148,6 +151,11 @@ function land(it, o) {
   const p = V(it.x, topAt(it.x, it.z) + .6, it.z);
   G.local('boom', { p: arr(p), r: o.blast, w: o.w, by: null, s: it.seed });
   hurtNear(p, o.r, o.dmg, o.w);
+  hurtCars(v => o.dmg * (1 - Math.max(0, v.p.distanceTo(p) - v.r) / o.r));
+}
+// the host knocks dents in vehicles
+function hurtCars(f) {
+  if (G.isHost) for (const v of [...G.vehicles?.list || []]) if (!v.dead) G.vehicles.hurt(v, f(v), {});
 }
 function hurtNear(p, r, dmg, w) {
   each(q => {
@@ -216,6 +224,7 @@ const EV = {
       const p = G.players.get(a.id);
       if (!p) return;
       p.king = true;
+      if (G.mine(p)) G.vehicles?.exit?.(p); // too big for a seat
       p.maxHp = KING_HP;
       if (p.alive && !a.late) p.hp = KING_HP;
       if (p.id == G.me) ui('You are King Knuckle', 'Smash them');
@@ -249,8 +258,9 @@ const EV = {
         if (G.time < p.safe) return;
         G.rules?.hit(p, 15, { w: 'lava' });
         if (!p.alive) return;
-        // ouch: hop, with some help towards where you were going
-        p.v.y = Math.max(p.v.y, 11);
+        // ouch: hop, with enough in the jetpack to get somewhere
+        hop(p, 12);
+        p.fuel = Math.max(p.fuel, .6);
         sound('toast', p.p);
         G.fx?.puff?.({ p: p.p.clone(), s: .8 });
       });
@@ -291,16 +301,19 @@ const EV = {
       bomb.visible = ring.visible = false;
       // joined late: the broken city comes with the world state
       if (left < -1) return;
-      const open = [];
+      const open = [], cars = new Set();
       each(p => { if (inOpen(p, a.p)) open.push(p); });
+      for (const v of G.vehicles?.list || []) if (inOpen({ p: v.p, h: 3, scale: 1 }, a.p)) cars.add(v);
       G.world?.flatten?.(a.s);
-      G.fx?.explode?.(a.p.clone(), 26, { nuke: 1 });
+      // from the street up, not from the roof of the tower, so everybody sees the cloud
+      G.fx?.explode?.(V(0, 1, 0), 26, { nuke: 1 });
       G.fx?.ring?.(V(0, .3, 0), NUKE_R, .8, PAL.cream, true);
       G.slowmo(.25, 1.2);
       for (const p of open) {
         const dir = V(p.p.x, 4, p.p.z).normalize();
         G.rules?.hit(p, 999, { w: 'nuke', dir, knock: 30 });
       }
+      hurtCars(v => (cars.has(v) ? 320 : 0));
     },
     end() { bomb.visible = ring.visible = false; G.world?.mood?.('day'); },
   },
@@ -339,10 +352,9 @@ const EV = {
   },
   meteor: {
     n: 'Meteor shower', sub: 'Keep moving', dur: 13,
-    go(a) { planFall(a, 18, MARK, 12, true); },
+    go(a) { planFall(a, 26, MARK, 12, true); },
     tick(a) {
-      a.puff = (a.puff || 0) + 1;
-      const trail = a.puff % 3 ? null : p => G.fx?.puff?.({ p: p.clone(), s: 1.5, heat: 1 });
+      const trail = (p, v) => G.fx?.trail?.('meteor', p, v);
       tickFall(a, rocks, { w: 'meteor', r: 5.5, blast: 4.5, dmg: 120, mark: PAL.pink, size: 1, trail });
     },
     end() { endFall(rocks); },
@@ -365,7 +377,7 @@ const EV = {
       const b = ++a.beat, r = rng(a.s + b);
       for (let i = 0; i < 144; i++) tiles.setColorAt(i, COL.set(COLS[r() * COLS.length | 0]));
       tiles.instanceColor.needsUpdate = true;
-      if (b % 2) each(p => { if (p.ground && !G.vehicles?.of?.(p.id)) p.v.y = Math.max(p.v.y, 5); });
+      if (b % 2) each(p => { if (p.ground && !G.vehicles?.of?.(p.id)) hop(p, 5); });
     },
     end() { tiles.visible = false; },
   },
@@ -428,7 +440,7 @@ function lastPlace() {
   const l = G.rules?.ranks() || [], up = l.filter(p => p.alive);
   return (up.length ? up : l).pop()?.id ?? null;
 }
-const playing = () => G.mode != 'menu' && G.phase == 'play';
+const playing = () => G.mode != 'menu' && G.mode != 'duel' && G.phase == 'play';
 
 function onWarn(d, from) {
   if (!fromHost(from) || !playing()) return;

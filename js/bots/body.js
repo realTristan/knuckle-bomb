@@ -1,5 +1,6 @@
 // The same body the player has (js/player.js), driven by a few wishes instead of keys.
 import { G, V, arr, clamp, rr } from '../core.js';
+import { apart, jetTime } from '../player.js';
 
 const T = {
   run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32, gravity: 25, jump: 11.6, coyote: .11,
@@ -14,7 +15,7 @@ const has = (p, k) => p.st[k] > G.time;
 // wishes: x z (a direction up to 1 long), jump (once), jet (hold), slide (hold), slam (once)
 export const makeBody = () => ({
   x: 0, z: 0, jump: false, jet: false, slide: false, slam: false,
-  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, wallT: 0, wallJumps: 0, wall: V(), last: V(),
+  sliding: false, slideCd: 0, slamY: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, turns: 0, wallT: 0, wallJumps: 0, wall: V(), last: V(),
   coyote: 0, airT: 0, groundT: 0, hop: 0, charges: 2, flingCd: 0, grabT: 0, grabV: V(), padT: 0, safe: V(), on: false,
 });
 export function clean(c) {
@@ -63,12 +64,19 @@ function step(p, c, dt) {
   const h = Math.hypot(v.x, v.z);
   if (h > T.cap) setSpeed(v, T.cap + (h - T.cap) * Math.exp(-7 * dt));
   v.y = clamp(v.y, -46, 36);
+  const on = apart(p, dt, c.slamY > 0);
+  if (on) {
+    leave(p, c);
+    snd('jump', p.p, .6, 1.3);
+    G.monkes?.get?.(on.id)?.anim.pop(-7);
+  }
   const was = p.ground, fall = v.y;
   p.p.addScaledVector(v, dt);
   const hit = W.collide(p.p, p.r * s, p.h * s, v);
   if (!isFinite(p.p.x + p.p.y + p.p.z + v.x + v.y + v.z)) { p.p.copy(c.safe); v.set(0, 0, 0); }
   if (p.p.y < -.5) { p.p.y = Math.max(0, W.ground(p.p.x, p.p.z, 1)); v.y = 0; }
 
+  if (hit.ceil && c.climbing) c.climbT = T.climb;
   p.ground = !!hit.ground && v.y <= .5;
   if (hit.wallN && Math.abs(hit.wallN.y) < .5) {
     c.wall.copy(hit.wallN);
@@ -114,7 +122,7 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   const v = p.v;
   let h = Math.hypot(v.x, v.z);
   p.jet = c.climbing = false;
-  c.climbT = c.wallJumps = 0;
+  c.climbT = c.wallJumps = c.turns = 0;
   c.last.set(0, 0, 0);
   v.y = -1;
   if (has(p, 'dance')) {
@@ -140,7 +148,7 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
   }
   if (stunned) { toward(v, 0, 0, 14 * dt); return; }
   if (push) {
-    const top = T.run * push * (ice ? 1.25 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
+    const top = T.run * push * (ice ? 1.25 : 1) * (p.zoom ? .8 : 1), to = Math.max(top, c.groundT < .1 ? h : h - 15 * dt) / push;
     toward(v, x * to, z * to, (ice ? 13 : T.accel) * dt);
   } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
 }
@@ -169,7 +177,7 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
     if (n > most) { v.x *= most / n; v.z *= most / n; }
   }
   const into = -(x * c.wall.x + z * c.wall.z);
-  if (touching && c.last.dot(c.wall) < .5) { c.last.copy(c.wall); c.climbT = Math.max(0, c.climbT - T.climb * .6); }
+  if (touching && c.last.dot(c.wall) < .5) { c.last.copy(c.wall); if (++c.turns < 4) c.climbT = Math.max(0, c.climbT - T.climb * .6); }
   const can = touching && into > .4 && c.airT > .08;
   if (can && c.climbT < T.climb && (c.climbing || v.y < 6.5)) {
     if (!c.climbing) { c.climbing = true; c.climbP = 0; }
@@ -177,15 +185,16 @@ function inAir(p, c, dt, x, z, push, grav, limp) {
     c.climbP += dt * Math.PI / .24;
     const k = Math.sin(c.climbP);
     v.y = 2.6 + 5.6 * k * k;
-    v.x = v.x * .9 - c.wall.x * .3;
-    v.z = v.z * .9 - c.wall.z * .3;
+    const keep = Math.pow(.9, dt * 120);
+    v.x = v.x * keep - c.wall.x * 3 * (1 - keep);
+    v.z = v.z * keep - c.wall.z * 3 * (1 - keep);
     p.jet = false;
     return;
   }
   c.climbing = false;
   p.jet = c.jet && !limp && p.fuel > 0 && c.airT > .1;
   if (p.jet) {
-    p.fuel = Math.max(0, p.fuel - dt / T.jetTime);
+    p.fuel = Math.max(0, p.fuel - dt / jetTime());
     if (v.y < T.jetUp) v.y = Math.min(T.jetUp, v.y + (v.y < 0 ? 85 : 44) * dt);
     else v.y -= grav * dt;
     return;

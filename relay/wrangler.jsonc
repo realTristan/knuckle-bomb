@@ -3,6 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
+  "preview_urls": false,
   "observability": { "enabled": false },
   // the only site whose pages may use this relay
   "vars": { "ALLOWED_ORIGIN": "https://realtristan.github.io" },

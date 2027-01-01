@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G, V, PAL, clamp, lerp, rr, pick } from './core.js';
-import { FX, HEAT } from './toon.js';
+import { FX, HEAT, toon } from './toon.js';
 
 // Every effect in the game lives in a handful of fixed size pools: soft cartoon puffs, cubes, sparks,
 // bananas, rings, splats and muzzle stars. Each pool is one draw call and is hidden when empty.
@@ -311,7 +311,7 @@ function splatTexture() {
   return new THREE.CanvasTexture(k);
 }
 // muzzle star: five cones around and one forward, merged
-function starGeometry() {
+export function starGeometry() {
   const pos = [], colr = [], a = new THREE.Color('#fff3a0'), b = new THREE.Color('#ff9a1f');
   const put = (c, m, k) => {
     const g = c.toNonIndexed().applyMatrix4(m), p = g.attributes.position.array;
@@ -333,7 +333,7 @@ function starGeometry() {
 // ---------- state
 let soft, cubes, sparks, bans, rings, splats, stars, light;
 let cv, c2, gradRed = null;
-let trauma = 0, punch = 0, warm = 4, stopAt = 0, shookAt = 0, late = false, now = 0;
+let trauma = 0, punch = 0, warm = 4, stopAt = 0, shookAt = 0, glowAt = -9, late = false, now = 0;
 let hm = 0, hmc = '#fff', hmK = 1, dirty = true, lastKey = '';
 let flashA = 0, flashC = '#fff', flashAt = -9, hurtA = 0, speedK = 0;
 let kills = 0, killT = -9, streak = null, golden = null;
@@ -352,7 +352,7 @@ const after = (t, f) => { if (later.length < 60) later.push({ t, f }); };
 
 // ---------- effects
 const fx = {
-  q: 1, lockQ: null, spread: 0, CAP,
+  q: 1, lockQ: null, spread: 0, CAP, scope,
 
   // ---- raw particles, same fields as the feel test: p v s life c c2 grow drag g heat op b fl line snd hold
   puff(o) { return soften(o, 1, .85); },
@@ -609,6 +609,9 @@ function kick(s, stop, p) {
   if (stop && now - stopAt > .35) { stopAt = now; G.hitstop?.(stop); }
 }
 function glow(p, power, reach) {
+  // at most two fresh lights a second and a half, or a row of blasts would strobe
+  if (now - glowAt < .38) power = Math.min(power, light.power0);
+  else glowAt = now;
   light.position.set(p.x, p.y + 1, p.z);
   light.power0 = power;
   light.distance = reach;
@@ -721,7 +724,7 @@ function shakeCamera(cam) {
   // nobody moved the camera since last frame: take the old shake off first
   if (cam.fov === keep.outFov) cam.fov = keep.fov;
   if (cam.position.equals(keep.outP)) cam.position.copy(keep.p);
-  if (cam.rotation.x === keep.ox) cam.rotation.set(keep.x, keep.y, keep.z, cam.rotation.order);
+  if (cam.rotation.x === keep.ox && cam.rotation.y === keep.oy && cam.rotation.z === keep.oz) cam.rotation.set(keep.x, keep.y, keep.z, cam.rotation.order);
   keep.fov = cam.fov; keep.p.copy(cam.position);
   keep.x = cam.rotation.x; keep.y = cam.rotation.y; keep.z = cam.rotation.z;
   const amt = calm.matches ? 0 : G.save.data.set.shake ?? 1, sh = trauma * trauma * amt, t = performance.now();
@@ -732,7 +735,7 @@ function shakeCamera(cam) {
   }
   if (amt && punch > .002) cam.fov += punch * 6 * Math.min(1, cam.fov / 85);
   if (Math.abs(cam.fov - keep.outFov) > .0005) cam.updateProjectionMatrix();
-  keep.outFov = cam.fov; keep.outP.copy(cam.position); keep.ox = cam.rotation.x;
+  keep.outFov = cam.fov; keep.outP.copy(cam.position); keep.ox = cam.rotation.x; keep.oy = cam.rotation.y; keep.oz = cam.rotation.z;
 }
 // last step of the frame, once the camera is final
 function finish(cam) {
@@ -771,8 +774,10 @@ function pointer(pos, y, kind) {
   const back = A.z > -.1, { W, H } = G;
   B.copy(A).applyMatrix4(G.cam.projectionMatrix);
   if (!back && Math.abs(B.x) < .94 && Math.abs(B.y) < .9) return false;
-  const a = Math.atan2(-A.y, A.x || .001);
-  badge(W / 2 + Math.cos(a) * (W / 2 - 62), H / 2 + Math.sin(a) * H * .29, a, kind);
+  const a = Math.atan2(-A.y, A.x || .001), x = W / 2 + Math.cos(a) * (W / 2 - 62);
+  // the corners belong to the scores and the chaos box
+  const side = Math.abs(x - W / 2) > W / 2 - 290, top = Math.min(side ? 222 : 150, H * .5);
+  badge(x, Math.max(top, H / 2 + Math.sin(a) * H * .29), a, kind);
   return true;
 }
 function text(txt, x, y, s, c, r, a) {
@@ -834,7 +839,10 @@ function draw(cam, raw) {
   }
   // a still crosshair needs no redraw at all
   const moving = show && (hm || flashA || hurtA || speedK || lowHp || pops.length || arcs.length || streak || gold || crown);
-  const key = playing ? 'x' + Math.round(spread * 2) : '';
+  // closes up with zoom, and the scope has its own
+  const zoom = clamp(G.player?.zoom || 0, 0, 1);
+  aim += (zoom - aim) * Math.min(1, raw * 16);
+  const key = playing ? 'x' + Math.round(spread * 2) + ' ' + Math.round(aim * 14) + (lens > .4) : '';
   if (!moving && !dirty && key == lastKey) return;
   lastKey = key;
   c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -867,7 +875,7 @@ function draw(cam, raw) {
     const k = streak.t / 1.5;
     text(streak.txt, W / 2, H * .3, Math.min(streak.s, W / (streak.txt.length * .78)) * springy(streak.t), YEL, streak.r, k > .75 ? (1 - k) * 4 : 1);
   }
-  if (playing) crosshair(W / 2, H / 2, spread);
+  if (playing) crosshair(W / 2, H / 2, spread * (1 - aim * .45));
 }
 function hurtArc(a, x, y, cam) {
   A.copy(a.p).sub(camP);
@@ -890,11 +898,40 @@ function rays(dirs, x, y, from, len) {
   });
   return seg;
 }
+// the sniper scope, 0 off to 1 on. Drawn as a picture in the page, so it is sharp at any size
+let lens = 0, glass = null, aim = 0;
+function scope(k) {
+  k = Math.round(clamp(k || 0, 0, 1) * 25) / 25;
+  if (k == lens) return;
+  lens = k;
+  if (!glass) {
+    glass = document.createElement('div');
+    glass.id = 'lens';
+    glass.setAttribute('aria-hidden', 'true');
+    // fine lines, thick ends and a few steps below the middle
+    const thin = 'M-31 0H-4M4 0H31M0 -31V-4M0 4V31M-2.600 9H2.600M-2 15H2M-1.500 21H1.500', thick = 'M-37 0H-25M25 0H37M0 -37V-25M0 25V37';
+    glass.innerHTML = '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="lensin"><stop offset=".8" stop-color="#1c1230" stop-opacity="0"/><stop offset="1" stop-color="#1c1230" stop-opacity=".6"/></radialGradient></defs>'
+      + '<circle r="38" fill="url(#lensin)"/><g fill="none" stroke-linecap="round">'
+      + `<path d="${thin}" stroke="#fff" stroke-opacity=".75" stroke-width="1.100"/><path d="${thin}" stroke="#1c1230" stroke-width=".5"/><path d="${thick}" stroke="#1c1230" stroke-width="1.800" stroke-linecap="butt"/>`
+      + '<path d="M-31 -12A33.200 33.200 0 0 1 -12 -31" stroke="#fff" stroke-opacity=".55" stroke-width="2.200"/>'
+      + '<circle r="41" stroke="#1c1230" stroke-width="7"/><circle r="41" stroke="#7c3df0" stroke-width="4.600"/><path d="M-36 -19.600A41 41 0 0 1 -19.600 -36" stroke="#b58cff" stroke-width="2"/></g>'
+      + '<circle r="1.300" fill="#ff3d6e" stroke="#1c1230" stroke-width=".4"/></svg>';
+    cv.before(glass);
+  }
+  glass.hidden = !k;
+  // the HUD makes room for the round window
+  document.getElementById('hud')?.classList.toggle('scoped', k > .2);
+  glass.style.opacity = Math.min(1, k * 1.6);
+  glass.firstChild.style.transform = calm.matches ? '' : `scale(${1.35 - .35 * k})`;
+  dirty = true;
+}
 function crosshair(x, y, spread) {
-  rays(plus, x, y, 13 + spread, 9);
-  strokes(seg, 7, INK); strokes(seg, 3.4, '#fff');
-  c2.fillStyle = YEL;
-  c2.beginPath(); c2.arc(x, y, 3, 0, 7); c2.fill();
+  if (lens <= .4) {
+    rays(plus, x, y, 13 - aim * 7 + spread, 9);
+    strokes(seg, 7, INK); strokes(seg, 3.4, '#fff');
+    c2.fillStyle = YEL;
+    c2.beginPath(); c2.arc(x, y, 3, 0, 7); c2.fill();
+  }
   if (hm) {
     rays(ex, x, y, 8 + hm * 9, 11);
     strokes(seg, 8, INK, Math.min(1, hm * 2)); strokes(seg, 4.5, hmc, Math.min(1, hm * 2));
@@ -923,7 +960,7 @@ export function init() {
   cubes = new Bits(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), CAP.cubes, true);
   sparks = new Bits(new THREE.BoxGeometry(.1, .1, 1), new THREE.MeshBasicMaterial(), CAP.sparks);
   const ban = G.assets?.geo?.banana;
-  bans = new Bits(ban || new THREE.BoxGeometry(.4, .4, 1.4), ban ? G.assets.BODY : new THREE.MeshLambertMaterial({ color: YEL }), CAP.bans, true);
+  bans = new Bits(ban || new THREE.BoxGeometry(.4, .4, 1.4), ban ? toon() : new THREE.MeshLambertMaterial({ color: YEL }), CAP.bans, true);
   stars = new Bits(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), CAP.stars);
   rings = new Flat(new THREE.RingGeometry(.86, 1, 48), CAP.rings, 4);
   splats = new Flat(new THREE.PlaneGeometry(1, 1), CAP.splats, 1, splatTexture());
@@ -984,8 +1021,9 @@ export function reset() {
   for (const b of [soft, cubes, sparks, bans, stars, rings, splats]) b.clear();
   pops.length = arcs.length = later.length = 0;
   trauma = punch = hm = flashA = hurtA = speedK = kills = fx.spread = light.power0 = light.intensity = 0;
-  stopAt = shookAt = 0; killT = -9; now = 0;
+  stopAt = shookAt = 0; glowAt = killT = -9; now = 0;
   streak = golden = null;
+  aim = 0; scope(0);
   warm = 4;
   dirty = true;
 }

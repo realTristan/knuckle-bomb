@@ -1,10 +1,51 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Knuckle Bomb</title>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eOa9gD1hqVcsf7rqro3lxVYrW9G88VJZH5C9O34wQQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Knuckle Bomb</title>
 <meta name="claude:search" content="Knuckle Bomb, a fast 3D cartoon arena shooter with monkes. Splat bots, grab bananas and be first to 100. Breakable city, jetpacks, silly weapons, animated 3D weapon skins, outfits, a practice arena. Bold ink outlines and bright colors.">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@600;800&display=swap">
+<link rel="preload" href="lib/fonts/bungee.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script src="js/check.js"></script>
+<link rel="modulepreload" href="lib/three.module.min.js">
+<link rel="modulepreload" href="js/core.js">
+<link rel="modulepreload" href="js/toon.js">
+<link rel="modulepreload" href="js/assets.js">
+<link rel="modulepreload" href="js/unpack.js">
+<link rel="modulepreload" href="js/pace.js">
+<link rel="modulepreload" href="js/assets.data.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/player.js">
+<link rel="modulepreload" href="js/vehicles.js">
+<link rel="modulepreload" href="js/weapons.js">
+<link rel="modulepreload" href="js/monkes.js">
+<link rel="modulepreload" href="js/bots.js">
+<link rel="modulepreload" href="js/rules.js">
+<link rel="modulepreload" href="js/chaos.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/locker.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/anim.js">
+<link rel="modulepreload" href="js/aim.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/net/guard.js">
+<link rel="modulepreload" href="js/net/schema.js">
+<link rel="modulepreload" href="js/net/transport.js">
+<link rel="modulepreload" href="js/weapons/util.js">
+<link rel="modulepreload" href="js/weapons/shots.js">
+<link rel="modulepreload" href="js/weapons/combat.js">
+<link rel="modulepreload" href="js/weapons/view.js">
+<link rel="modulepreload" href="js/bots/body.js">
+<link rel="modulepreload" href="js/bots/nav.js">
+<link rel="modulepreload" href="js/duel.js">
+<link rel="modulepreload" href="js/net/referee.js">
+<link rel="modulepreload" href="js/net/watch.js">
+<link rel="modulepreload" href="js/world/duel.js">
 </head><body>
 <canvas id="gl"></canvas><canvas id="fx"></canvas>
 <div id="hud" hidden></div><div id="menu"></div><div id="overlay" hidden></div>

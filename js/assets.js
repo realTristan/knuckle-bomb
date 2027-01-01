@@ -1,36 +1,224 @@
 import * as THREE from 'three';
-import{toon,inkMat,GEAR,gearAt}from'./toon.js';
-import{G}from'./core.js';
-const geo={},ink={};let A;
-const INK=inkMat(.024),BODY=toon(),guns=[...Array(8)].map(()=>null);
+import { toon, inkMat, GEAR, gearAt } from './toon.js';
+import { unpack } from './unpack.js';
+import { ASSETS as A } from './assets.data.js';
+import { G } from './core.js';
+
+// Meshes come in files under js/data. 'core' is needed for the menu, 'match' for playing. Outfits (m0_2) and
+// weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
+// Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
+const geo = {}, ink = {}, kits = {}, packs = {};
+const MATCH = ['match', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
+const NONE = { position: [4, Uint16Array], normal: [4, Int8Array], color: [4, Uint8Array], aM: [4, Uint8Array] };
+const empty = {};
+for (const k in NONE) empty[k] = new THREE.BufferAttribute(new NONE[k][1](0), NONE[k][0], k != 'position');
+
+for (const k in A.mesh) {
+  const [pack, at, n, t, ti, l, li, mx, x, y, z, r, rig] = A.mesh[k], ball = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
+  const make = () => {
+    const g = new THREE.BufferGeometry();
+    for (const q in empty) g.setAttribute(q, empty[q]);
+    g.boundingSphere = ball;
+    return g;
+  };
+  const kit = kits[k] = { k, pack, at, n, t, ti, l, li, mx, r, s: rig, has: false, g: [make(), make()] };
+  // g = [body, outline], far = the same with fewer triangles
+  kit.far = l ? [make(), make()] : kit.g;
+  geo[k] = kit.g[0]; ink[k] = kit.g[1];
+  (packs[pack] || (packs[pack] = { k: pack, file: A.packs[pack][0], size: A.packs[pack][1], got: 0, has: false, job: null, kits: [], then: [] })).kits.push(kit);
+}
+
+// ---------- fetching ----------
+// a pause that also works in a background tab, where timers are slowed down
+const pause = (() => { const c = new MessageChannel(), q = []; c.port1.onmessage = () => q.shift()?.(); return () => new Promise(r => { q.push(r); c.port2.postMessage(0); }); })();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function download(p) {
+  for (let i = 0; ; i++) try {
+    p.got = 0;
+    // a line that goes quiet for 15 seconds counts as broken
+    const stop = new AbortController();
+    let quiet = setTimeout(() => stop.abort(), 15000);
+    try {
+      const r = await fetch(new URL('js/data/' + p.file, document.baseURI), { signal: stop.signal });
+      if (!r.ok || !r.body) throw Error('http ' + r.status);
+      const read = r.body.getReader(), parts = [];
+      for (;;) {
+        const { done, value } = await read.read();
+        if (done) break;
+        clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 15000);
+        parts.push(value); p.got += value.length;
+      }
+      if (p.got != p.size) throw Error('got ' + p.got + ' of ' + p.size + ' bytes');
+      // unzipped by the browser, off the main thread
+      return new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    } finally { clearTimeout(quiet); }
+  } catch (e) {
+    if (i == 3) throw Error('could not load ' + p.file + ': ' + e.message);
+    await sleep(400 * 3 ** i);
+  }
+}
+const half = THREE.DataUtils.toHalfFloat;
+function fill(kit, b) {
+  const { n, mx } = kit, u = unpack(b, kit.at, kit), P = new Uint16Array(n * 4), at = (a, norm) => new THREE.BufferAttribute(a, 4, norm);
+  // half floats on the graphics card: 8 bytes for a place instead of 12
+  for (let i = 0; i < n * 4; i++) P[i] = i % 4 == 3 ? 15360 : half(u.p[i] / 32767 * mx);
+  const list = { position: new THREE.Float16BufferAttribute(P, 4), normal: at(u.N, true), color: at(u.c, true), aM: at(u.m, true) };
+  list.position.array = P;
+  if (u.si) { list.skinIndex = at(u.si); list.skinWeight = at(u.sw, true); }
+  const set = (pair, index, outlined) => pair.forEach((g, i) => {
+    for (const k in list) if (!i || k != 'color') g.setAttribute(k, list[k]); else g.deleteAttribute(k);
+    g.setIndex(index);
+    if (i) g.setDrawRange(0, outlined);
+    g.boundingBox = null;
+  });
+  set(kit.g, at16(u.i), kit.ti);
+  if (kit.l) set(kit.far, at16(u.far), kit.li);
+  kit.has = true;
+}
+const at16 = a => new THREE.BufferAttribute(a, 1);
+function load(name) {
+  const p = packs[name];
+  return p.job || (p.job = (async () => {
+    const b = await download(p);
+    let t = performance.now();
+    for (const kit of p.kits) {
+      if (!kit.has) fill(kit, b);
+      if (performance.now() - t > 6) { await pause(); t = performance.now(); }
+    }
+    p.has = true;
+    for (const f of p.then.splice(0)) f();
+  })().catch(e => { p.job = null; p.then.length = 0; throw e; }));
+}
+// runs f when mesh k has arrived, and sends for it
+function when(k, f) {
+  const p = packs[kits[k].pack];
+  if (f) p.then.push(f);
+  load(p.k).catch(e => console.warn(e.message));
+}
+
+// ---------- meshes ----------
+const INK = inkMat(.024), BODY = toon(), guns = [], inks = {}, twins = {};
 // one material pair per weapon skin, shared by everyone wearing it
-const gunMat=s=>guns[s]||(guns[s]={m:toon({skin:s}),i:inkMat(.02,s)});
-const LIMIT=new THREE.Sphere(new THREE.Vector3(0,1.6,0),3);
+const gunMat = s => guns[s] || (guns[s] = { m: toon({ skin: s }), i: inkMat(.02, s) });
+const LIMIT = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 3);
+
+// Small on screen means fewer triangles. Runs as each mesh is drawn and takes effect in the next frame.
+function detail(r, s, cam) {
+  const kit = this.kit, e = this.matrixWorld.elements, c = cam.matrixWorld.elements;
+  const d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]), size = kit.r * Math.hypot(e[4], e[5], e[6]);
+  const px = size / Math.max(.1, d - size) * cam.projectionMatrix.elements[5] * G.H * G.dpr * .5, lim = G.farSize || 34;
+  // the gap between the two limits keeps it from switching back and forth
+  const was = this.geometry === kit.far[this.line];
+  let g = px < (was ? lim * 1.15 : lim) ? kit.far[this.line] : kit.g[this.line];
+  if (this.line && px < G.noInk) g = NOTHING;
+  if (this.geometry !== g) this.geometry = g;
+}
+const NOTHING = new THREE.BufferGeometry();
+for (const q in empty) NOTHING.setAttribute(q, empty[q]);
+NOTHING.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+function dress(o, k, line) {
+  o.geometry = line ? ink[k] : geo[k];
+  o.line = line; o.kit = kits[k];
+  if (o.kit && (!o.onBeforeRender || o.onBeforeRender === THREE.Object3D.prototype.onBeforeRender)) o.onBeforeRender = detail;
+  return o;
+}
+
 // skinned cel mesh plus skinned outline on one skeleton
-function rigged(k,skin,limit){const g=new THREE.Group(),bones={},rest={},list=A._R[k].bones.map(b=>{const o=new THREE.Bone();o.name=b.n;o.position.fromArray(b.p);bones[b.n]=o;rest[b.n]=o.position.clone();if(b.parent){rest[b.n].add(rest[b.parent]);bones[b.parent].add(o)}else g.add(o);return o});
- g.updateMatrixWorld(true);const sk=new THREE.Skeleton(list),mat=toon({skin}),im=inks[skin]||(inks[skin]=inkMat(.024,skin));
- const add=(q,m)=>{const o=new THREE.SkinnedMesh(q,m);if(limit)o.boundingSphere=limit.clone();else o.frustumCulled=false;g.add(o);o.bind(sk,new THREE.Matrix4());return o};
- g.mesh=add(geo[k],mat);g.mesh.castShadow=g.mesh.receiveShadow=true;g.line=add(ink[k],im);
- return Object.assign(g,{bones,rest,mat,inkMat:im,skeleton:sk,dispose(){mat.dispose();sk.dispose()}})}
-const inks={};
-export const assets={geo,ink,BODY,INK,gunMat,
- has:k=>!!geo[k],grips:{},
- // cel shaded mesh with an ink outline child. Give it its own toon() material only if it must flash or tint.
- mesh(k,m=BODY,i=INK){const o=new THREE.Mesh(geo[k],m);o.castShadow=true;o.receiveShadow=true;o.add(new THREE.Mesh(ink[k],i));return o},
- swap(o,k){o.geometry=geo[k];o.children[0].geometry=ink[k]},
- // weapon with a skin, as a Group. Barrel points along +z. call g.animate(t) each frame for its moving pieces
- gun(k,s=0){const g=new THREE.Group(),M=gunMat(s),key=geo[k+(s||'')]?k+(s||''):k,m=assets.mesh(key,M.m,M.i);g.add(m);g.body=m;if(k=='minigun'&&geo.barrels){const b=new THREE.Group(),q=assets.mesh('barrels');b.position.y=.12;q.position.y=-.12;b.add(q);g.add(b);g.spin=b}
-  const box=A._A[k],L=box?(GEAR[s]||[]).filter(n=>geo[n]).map(n=>{const o=assets.mesh(n,M.m,M.i);o.castShadow=false;g.add(o);return o}):[];g.animate=t=>L.forEach((o,i)=>gearAt(s,i,o,t,box));g.animate(0);return g},
- // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
- // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
- body(char=0,fit=0){const lava=fit==5,f=lava?0:fit,g=rigged(`m${char}_${f}`,lava?3:0,LIMIT);
-  const on=(k,b)=>{if(!geo[k])return null;const o=assets.mesh(k,g.mat,g.inkMat),r=g.rest[b];o.position.set(-r.x,-r.y,-r.z);g.bones[b].add(o);return o};
-  g.hat=on(`t${char}_${f}`,'head');g.jet=on('jet','chest');return g},
- // First person forearm pointing along +z, palm down. L has its thumb on -x. Bones fore, hand, grip, tip, thumb. setGrip(0 open .. 1 fist)
- arm(side='R',char=0,fit=0){const s=fit==2||fit==3?'_'+fit:char||'',g=rigged(`arm${side}r${s}`,fit==5?3:0),q=side=='L'?-1:1,b=g.bones;
-  g.setGrip=k=>{b.grip.rotation.x=1.6*k;b.tip.rotation.x=1.75*k;b.thumb.rotation.set(.5*k,-.75*q*k,0);g.grip=k};g.setGrip(.25);return g},
- async load(progress){await import('./assets.data.js');A=window.ASSETS;assets.grips=A._G||{};const b=atob(window.BIN),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);window.BIN=null;const buf=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();const un=(s,X)=>new X(buf.slice(s[0],s[0]+s[1]));const ks=Object.keys(A).filter(k=>k[0]!='_');let n=0;
-  for(const k of ks){const a=A[k],g=new THREE.BufferGeometry(),p=un(a.p,Int16Array),P=new Float32Array(a.n*3),c=un(a.c,Uint8Array),C=new Float32Array(a.n*3);for(let i=0;i<a.n;i++)for(let j=0;j<3;j++){P[i*3+j]=p[i*4+j]/32767*a.mx;C[i*3+j]=(c[i*4+j]/255)**2}
-   g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(un(a.N,Int8Array),4,true));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('aM',new THREE.BufferAttribute(un(a.m,Uint8Array),4,true));g.setIndex(new THREE.BufferAttribute(un(a.i,a.w?Uint32Array:Uint16Array).subarray(0,a.t),1));g.computeBoundingSphere();if(a.si){g.setAttribute('skinIndex',new THREE.BufferAttribute(un(a.si,Uint8Array),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(un(a.sw,Uint8Array),4,true))}geo[k]=g;
-   const q=new THREE.BufferGeometry();q.setAttribute('position',g.attributes.position);q.setAttribute('normal',g.attributes.normal);q.setAttribute('aM',g.attributes.aM);if(a.si)for(const n of['skinIndex','skinWeight'])q.setAttribute(n,g.attributes[n]);q.setIndex(g.index);q.setDrawRange(0,a.k);q.boundingSphere=g.boundingSphere;ink[k]=q;if(++n%8==0){progress?.(n/ks.length);await new Promise(r=>setTimeout(r))}}progress?.(1)}};
-G.assets=assets;
+function rigged(k, skin, limit, plain) {
+  const g = new THREE.Group(), bones = {}, rest = {};
+  const list = A.rigs[kits[k].s - 1].map(b => {
+    const o = new THREE.Bone();
+    o.name = b.n; o.position.fromArray(b.p); bones[b.n] = o; rest[b.n] = o.position.clone();
+    if (b.parent) { rest[b.n].add(rest[b.parent]); bones[b.parent].add(o); } else g.add(o);
+    return o;
+  });
+  g.updateMatrixWorld(true);
+  const sk = new THREE.Skeleton(list), mat = toon({ skin }), im = inks[skin] || (inks[skin] = inkMat(.024, skin));
+  const now = kits[k].has || !plain ? k : plain;
+  const add = (m, line) => {
+    const o = dress(new THREE.SkinnedMesh(undefined, m), now, line);
+    if (limit) o.boundingSphere = limit.clone(); else o.frustumCulled = false;
+    g.add(o); o.bind(sk, new THREE.Matrix4());
+    return o;
+  };
+  g.mesh = add(mat, 0); g.line = add(im, 1);
+  g.mesh.castShadow = g.mesh.receiveShadow = true;
+  if (!kits[k].has) when(k, () => { dress(g.mesh, k, 0); dress(g.line, k, 1); });
+  return Object.assign(g, { bones, rest, mat, inkMat: im, skeleton: sk, dispose() { mat.dispose(); g.mat2?.dispose(); sk.dispose(); } });
+}
+
+export const assets = {
+  geo, ink, BODY, INK, gunMat, grips: A.grips,
+  // is this mesh here right now
+  has: k => k in kits ? kits[k].has : !!geo[k],
+  light: k => kits[k]?.far,
+  // is everything a pack name or list stands for here. ready('match') = all a match needs
+  ready: k => (k == 'match' ? MATCH : [k]).every(p => packs[p]?.has),
+  // cel shaded mesh with an ink outline child. Give it its own toon() material only if it must flash or tint.
+  mesh(k, m = BODY, i = INK) {
+    const o = dress(new THREE.Mesh(undefined, m), k, 0);
+    o.castShadow = o.receiveShadow = true;
+    o.add(dress(new THREE.Mesh(undefined, i), k, 1));
+    if (kits[k] && !kits[k].has) when(k);
+    return o;
+  },
+  swap(o, k) { dress(o, k, 0); dress(o.children[0], k, 1); },
+  // weapon with a skin, as a Group. Barrel points along +z. call g.animate(t) each frame for its moving pieces
+  gun(k, s = 0) {
+    const g = new THREE.Group(), M = gunMat(s), own = k + (s || ''), m = assets.mesh(kits[own]?.has ? own : k, M.m, M.i);
+    g.add(m); g.body = m;
+    if (kits[own] && !kits[own].has) when(own, () => assets.swap(m, own));
+    if (k == 'minigun') {
+      const b = new THREE.Group(), q = assets.mesh('barrels');
+      b.position.y = .12; q.position.y = -.12; b.add(q); g.add(b); g.spin = b;
+    }
+    const box = A.boxes[k], L = box ? (GEAR[s] || []).filter(n => kits[n]).map(n => { const o = assets.mesh(n, M.m, M.i); o.castShadow = false; g.add(o); return o; }) : [];
+    g.animate = t => L.forEach((o, i) => gearAt(s, i, o, t, box));
+    g.animate(0);
+    return g;
+  },
+  // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
+  // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
+  body(char = 0, fit = 0) {
+    const lava = fit == 5, f = lava ? 0 : fit, skin = lava ? 3 : 0, g = rigged(`m${char}_${f}`, skin, LIMIT, `m${char}_0`);
+    // hat and jet do not bend. With a material of their own three.js need not work out the shader again for each of them, every frame
+    const mat = g.mat, m2 = g.mat2 = toon({ skin }), i2 = twins[skin] || (twins[skin] = inkMat(.024, skin));
+    m2.userData.u = mat.userData.u;
+    m2.onBeforeCompile = s => mat.onBeforeCompile(s);
+    m2.customProgramCacheKey = () => mat.customProgramCacheKey();
+    const on = (k, b) => {
+      if (!kits[k]) return null;
+      const o = assets.mesh(k, m2, i2), r = g.rest[b];
+      o.position.set(-r.x, -r.y, -r.z); g.bones[b].add(o);
+      return o;
+    };
+    g.hat = on(`t${char}_${f}`, 'head'); g.jet = on('jet', 'chest');
+    return g;
+  },
+  // First person forearm pointing along +z, palm down. L has its thumb on -x. Bones fore, hand, grip, tip, thumb. setGrip(0 open .. 1 fist)
+  arm(side = 'R', char = 0, fit = 0) {
+    const s = fit == 2 || fit == 3 ? '_' + fit : char || '', g = rigged(`arm${side}r${s}`, fit == 5 ? 3 : 0), q = side == 'L' ? -1 : 1, b = g.bones;
+    g.setGrip = k => { b.grip.rotation.x = 1.6 * k; b.tip.rotation.x = 1.75 * k; b.thumb.rotation.set(.5 * k, -.75 * q * k, 0); g.grip = k; };
+    g.setGrip(.25);
+    return g;
+  },
+  // For pictures of things ('gun:rpg:3', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
+  picture(key) {
+    const [kind, a, b] = key.split(':'), c = kind == 'char' ? a : b || 0, f = kind == 'fit' && a != 5 ? a : 0;
+    const need = (kind == 'gun' ? [a, a + (+b || ''), a == 'minigun' ? 'barrels' : a] : [`m${c}_${f}`, 'jet']).filter(k => kits[k] && !kits[k].has);
+    for (const k of need) when(k);
+    return !need.length;
+  },
+  // the menu: core and what you wear. Then the match files. Both give a promise, progress gets 0..1
+  first(progress) {
+    const { char, fit } = G.save.data, own = `m${char}_${fit == 5 ? 0 : fit}`;
+    return group(['core', packs[own] ? own : 'm0_0'], progress);
+  },
+  rest: progress => group(MATCH, progress),
+};
+async function group(names, progress) {
+  const all = names.map(k => packs[k]), size = all.reduce((a, p) => a + p.size, 0);
+  const tell = () => progress?.(all.reduce((a, p) => a + (p.has ? p.size : p.got * .97), 0) / size), t = setInterval(tell, 80);
+  try { await Promise.all(names.map(load)); tell(); } finally { clearInterval(t); }
+}
+G.assets = assets;

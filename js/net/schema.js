@@ -27,7 +27,7 @@ const text=(re,max)=>x=>typeof x==='string'&&x.length<=max&&re.test(x)?x:undefin
 export const WKEYS=Object.keys(WEAPONS),MOVES=['ground','air','slide','climb','jet','slam','ride'],STATUS=['ice','bubble','dance','shrink','burn'];
 export const id=text(/^[A-Za-z0-9]{1,24}$/,24);
 const weapon=x=>typeof x==='string'&&own(WEAPONS,x)?x:undefined;
-const key=text(/^[a-z][a-z0-9_]{0,15}$|^$/i,16);                       // short made up names such as a chaos event or a cause of death
+const key=x=>typeof x==='string'&&/^([a-z][a-z0-9_]{0,15})?$/i.test(x)&&!(x in Object.prototype)?x:undefined;                       // short made up names such as a chaos event or a cause of death
 const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
 const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
 const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),skin:int(0,SKINS.length-1)});
@@ -52,14 +52,18 @@ export const EVENTS={
  slap:shape({p:pos}),
  slam:shape({p:pos,k:num(0,10)}),
  chaosend:shape({k:key}),
- brk:shape({i:list(int(0,65535),64)}),
+ brk:shape({i:list(int(0,65535),64),e:opt(int(0,1023))}),
  crate:shape({i:int(0,1e6),p:pos,k:weapon}),
  golden:shape({id:nul(id),p:opt(nul(pos))}),
  over:shape({ranks:list(shape({id,score:num(-1000,10000),splats:int(0,10000),deaths:int(0,10000),bot:opt(bool),look:opt(look)}),8)}),
  rematch:shape({s:opt(seed)}),
+ duelround:shape({n:int(1,40),seed,at:time}),
+ duelend:shape({n:int(1,40),win:nul(id),why:one(['splat','time','draw','coin','left'])}),
  veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
 };
-export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','rematch']);
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','rematch','duelround','duelend']);
+// what only exists in one kind of room
+export const MATCH_ONLY=new Set(['chaos','chaosgo','chaosend','nana','crate','golden','take','veh','spawn','over','rematch']),DUEL_ONLY=new Set(['duelround','duelend']);
 // which field names the player that the sender must own
 export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',boom:'by'};
 
@@ -69,6 +73,7 @@ const row=tuple(id,bool,name,look,...score3);                        // id, bot,
 const json=(max)=>x=>plain(x,{n:max},0);
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look}),
+ look,
  sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6)}),
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };

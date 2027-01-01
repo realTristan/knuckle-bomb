@@ -7,15 +7,22 @@ export class Bucket{
  take(k=1){const t=now();this.n=Math.min(this.max,this.n+(t-this.t)*this.rate);this.t=t;if(this.n<k)return false;this.n-=k;return true}}
 
 // events a second and burst, for each player the sender controls
-const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.6,2],spawn:[.6,3],boom:[14,30],status:[12,24],take:[3,6],emote:[1.5,4],veh:[45,60],
- score:[25,60],rebuild:[30,200],chaos:[1,4],chaosgo:[1,4],chaosend:[1,4],crate:[4,20],golden:[4,10],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],over:[.2,2],rematch:[.2,2]};
-const SHOTS={minigun:32,flame:32,bees:16,bubble:16,freeze:16,shotgun:8,boomerang:8,glove:8,toaster:10,sniper:4,rpg:6,jam:5,boombox:6,disco:4,plunger:6,piano:2,blackhole:2,nuke:2};
-const DMG={nuke:400,piano:400,blackhole:400,rpg:200,sniper:200};      // everything else: 150 a hit
+const RATE={shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],emote:[1.5,4],veh:[45,60],
+ score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],look:[.5,4],
+ place:[1,14],smash:[6,12],gun:[4,8]};
+// each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
+const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
+ boomerang:[3,200,400],jam:[1.8,150,450],bees:[3.1,90,450],freeze:[8.7,60,300],toaster:[2.7,90,360],bubble:[3.8,60,300],plunger:[2.2,90,270],
+ boombox:[3.6,90,180,25],disco:[1.9,100,300],piano:[.2,300,600],blackhole:[.2,250,500],nuke:[.2,400,800]};
+// harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
+const CAR={buggy:[130,240],tank:[130,300],chopper:[160,240]},BODY={slam:[45,80,14]};
+// explosions: how wide, how many a second and at once, and the gun they come from
+const BOOM={rpg:[3.6,1.8,5],jam:[3.3,1.8,6],disco:[6.1,1.9,5],piano:[3.5,.2,3],blackhole:[5.6,.2,3],suck:[5.3,2.2,7,'blackhole'],nuke:[9.6,.2,3],tank:[5.1,2,4],chopper:[4.3,2,4]};
 const SPEED=95,SLACK=9;                                              // metres a second, and metres, before a move looks like a teleport
 
 export class Guard{
- constructor(){this.heat=0;this.muted=0;this.seen=-1;this.over=false;this.strikes=0;this.b=new Map();this.fired=new Map();
-  this.frames=new Bucket(20,150);this.msgs=new Bucket(200,500);this.bytes=new Bucket(4e4,3e5);this.dmg=new Bucket(450,900)}
+ constructor(){this.heat=0;this.muted=0;this.seen=-1;this.over=false;this.strikes=0;this.b=new Map();this.fired=new Map();this.rode=new Map();this.fuel=new Map();this.used=new Map();this.cars=new Map();
+  this.frames=new Bucket(20,150);this.msgs=new Bucket(200,500);this.bytes=new Bucket(4e4,3e5)}
  // host runs up to seven bots, so it may say more
  wide(host){if(this.isHost===host)return;this.isHost=host;this.msgs.rate=host?900:200;this.msgs.max=host?1500:500;this.bytes.rate=host?12e4:4e4}
  // a flood only counts once for each second it lasts, so a page waking from sleep is forgiven
@@ -28,35 +35,65 @@ export class Guard{
  rate(type,who){
   const r=RATE[type];if(!r)return true;
   const k=type+who;let b=this.b.get(k);
-  if(!b){if(this.b.size>300)this.b.clear();this.b.set(k,b=new Bucket(...r))}
+  if(!b){if(this.b.size>2000)this.b.clear();this.b.set(k,b=new Bucket(...r))}
   return b.take()}
- // true: run it. false: quietly ignore. 'bad': ignore and count against the sender.
+ some(k,rate,burst,n=1){let b=this.b.get(k);if(!b)this.b.set(k,b=new Bucket(rate,burst));return b.take(n)}
+ // Every shot we see pays for the harm it can do. Nobody can hurt more than they fired.
+ pay(k,to,cost,cap,debt){
+  const t=this.fuel.get(k)||0,u=Math.max(this.used.get(k+'>'+to)||0,t-cap);
+  if(u+cost>t+debt)return false;
+  this.used.set(k+'>'+to,u+cost);return true}
+ drives(who,kind){const r=this.rode.get(who);return G.vehicles?.of?.(who)?.kind===kind||!!r&&r.kind===kind&&now()-r.t<8}
+ // true: run it. false: quietly ignore. 'bad': ignore and count against the sender. 'seen': a fair hit on somebody else
  event(t,d,from,isHost){
   if(HOST_ONLY.has(t)&&!isHost)return'bad';
   const who=ACTOR[t]&&d[ACTOR[t]],P=G.players,me=who==null?null:P.get(who);
   if(who!=null){if(!me)return false;if(me.owner!==from)return'bad'}
-  if(t==='boom'&&who==null&&!isHost)return false;
- // a big blast needs a big weapon that we saw them use
- if(t==='boom'&&d.r>14&&!isHost&&!(now()-(this.fired.get(who)?.[d.w]??-1e9)<30&&DMG[d.w]))return false;
-  if((t==='slap'||t==='slam')&&far(d.p,P.get(from).p,16))return false;
- if(t==='spawn'&&me.bot&&!isHost)return'bad';
+  if(t==='boom'){
+   if(who==null){if(!isHost||d.r>6||!this.some('boom',2,8))return false}
+   else{const B=Object.hasOwn(BOOM,d.w)&&BOOM[d.w];
+    if(!B||d.r>B[0]||!this.some('boom '+d.w+who,B[1],B[2]))return false;
+    if(!Object.hasOwn(CAR,d.w)&&!(now()-(this.fired.get((B[3]||d.w)+who)??-1e9)<15))return false}}
+  if((t==='slap'||t==='slam')&&far(d.p,P.get(from).p,16)&&!isHost)return false;
+  if(t==='spawn'){
+   if(me.bot&&!isHost)return'bad';
+   if(me.alive||now()-(me.diedAt||-99)<1.5)return false}            // no fresh health without falling first
   for(const k of['by','to'])if(d[k]!=null&&!P.has(d[k]))return false;
   if((t==='score'||t==='take'||t==='nana')&&!P.has(d.id)||t==='golden'&&d.id&&!P.has(d.id))return false;
-  if(!this.rate(t,who||''))return false;
+  if(t==='shot'&&typeof d.x==='string')return this.rate('pop',who);  // shoots something down, which is not a shot of that weapon
+  if(t!=='veh'&&!this.rate(t,who||''))return false;
+  if(t==='die'&&d.p&&far(d.p,me.p,45))d.p=[me.p.x,me.p.y,me.p.z];
   if(t==='shot'){
-   const k=d.w+who;let b=this.b.get(k);if(!b)this.b.set(k,b=new Bucket(SHOTS[d.w]||8,(SHOTS[d.w]||8)+4));
-   if(!b.take())return false;
-   if(far(d.o,me.p,14))return false;
-   this.fired.set(who,{...this.fired.get(who),[d.w]:now()})}
+   const g=GUN[d.w],k=d.w+who;
+   if(!g||!me.alive&&!me.fresh||!this.some('shot '+k,g[0],g[0]*1.5+1.6)||far(d.o,me.p,14))return false;
+   const n=d.w==='minigun'?Math.max(1,Math.min(4,d.x|0)):1;
+   if(n===1||this.some('bullets'+who,17,14,n))this.fuel.set(k,(this.fuel.get(k)||0)+g[1]*n);
+   this.fired.set(k,now())}
   if(t==='hit'){
-   const to=P.get(d.to);if(to.owner!==G.me)return false;
    if(d.by===d.to)return'bad';
-   const w=d.w&&Object.hasOwn(SHOTS,d.w);
-   if(d.dmg>(w?DMG[d.w]||150:400))return'bad';
-   if(w&&!(now()-(this.fired.get(who)?.[d.w]??-1e9)<30))return false;  // never saw them fire it
-   if(d.w==='glove'&&dist(me.p,to.p)>18||d.w==='flame'&&dist(me.p,to.p)>32)return false;
-   if(!this.dmg.take(d.dmg))return false}
-  if(t==='veh'&&d.id&&P.has(d.id)&&P.get(d.id).owner!==from&&!isHost)return'bad';
+   const to=P.get(d.to),w=d.w||'',g=Object.hasOwn(GUN,w)&&GUN[w],c=Object.hasOwn(CAR,w)&&CAR[w],b=Object.hasOwn(BODY,w)&&BODY[w];
+   // a push costs as much as harm, or people could be thrown about for free
+   const push=Array.isArray(d.k)?Math.hypot(...d.k):Math.abs(d.k||0),cost=Math.max(d.dmg,push);
+   if(!g&&!c&&!b||g&&cost>g[1])return'bad';
+   const reach=g?g[3]:b?b[2]:0;
+   if(reach&&dist(me.p,to.p)>reach)return false;
+   if(c&&!this.drives(who,w))return false;
+   // fast guns report their shots a moment after the hits
+   if(g?!this.pay(w+who,d.to,cost,g[2],w==='minigun'?72:w==='flame'?40:0):!this.some(w+who+'>'+d.to,(c||b)[0],(c||b)[1],cost))return false;
+   if(!this.some('harm'+d.to,450,900,d.dmg))return false;
+   return to.owner===G.me?true:'seen'}
+  if(t==='veh'){
+   const v=G.vehicles?.list?.find?.(q=>q.i===d.i);
+   if(d.id!=null&&P.has(d.id)&&P.get(d.id).owner!==from&&(!isHost||d.k==='exit'))return'bad';
+   if(d.k==='hurt'&&(d.by==null?!isHost:P.get(d.by).owner!==from))return'bad';
+   if(Object.hasOwn(CAR,d.k||''))return this.rate('place','');
+   if(d.k==='hurt'&&!this.some('wreck'+(d.by||''),450,d.by==null?1500:800,d.hp||0))return false;
+   if(d.k==='exit'&&d.p&&v&&far(d.p,v.p,14))return false;
+   if(!this.rate(d.k==='smash'||d.k==='gun'?d.k:t,d.id||''))return false;
+   if(v&&d.id!=null&&v.driver===d.id)this.rode.set(d.id,{kind:v.kind,t:now()});
+   if(d.k==='s'&&d.p){
+    let c=this.cars.get(d.i);if(!c)this.cars.set(d.i,c={ok:null,at:0});
+    return this.move(c,d.p,now())}}
   return true}
  // is this new position reachable since the last one we accepted?
  move(track,p,t){

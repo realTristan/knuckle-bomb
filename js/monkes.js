@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, PAL, clamp, rr } from './core.js';
 import { makeAnim, setGrips, EMOTES } from './anim.js';
+import { toon } from './toon.js';
 import { paint } from './rules.js';
 
 // Draws every player. You only see your own monke when it is popping, riding, or self.third is set.
@@ -14,6 +15,7 @@ import { paint } from './rules.js';
 //   emotes  -> list of emote names                          top(p) -> height of the head, for things that float above
 // A player may carry: move 'ground'|'air'|'slide'|'climb'|'jet'|'slam'|'ride', steer -1..1, third true.
 // p.grab (a place) makes the free arm reach for it. The emote key and reloads of players I own are handled here.
+const NEAR = 1.2, CLEAR = 1.65; // metres from the camera where a body is gone, and whole again
 const DELAY = .1, EXTRA = .15, KEEP = 24, MAX_TAG = 24;
 const COL = [PAL.blue, PAL.pink, PAL.purple, PAL.orange];
 const FITCOL = [null, '#ffc61a', PAL.green, '#f4f1ff', '#e3264a', '#ff5a1e'];
@@ -45,9 +47,29 @@ function build(m, p) {
     if (o.material.side === THREE.BackSide) m.inks.push(o);
   });
   m.u = body.mat.userData.u;
+  fadeable(body.mat, m.u);
   if (m.hat) m.hatHome = { up: m.hat.parent, p: m.hat.position.clone(), q: m.hat.quaternion.clone(), s: m.hat.scale.clone() };
   m.gunKey = '';
   m.lod = -1;
+}
+// Bodies thin out in a dot pattern when the camera gets into them. 0 is gone
+const DOTS = `float near_(vec2 p){vec2 q=mod(floor(p),4.),r=floor(q*.5);q=mod(q,2.);
+  return (4.*mod(q.x*2.+q.y*3.,4.)+mod(r.x*2.+r.y*3.,4.)+.5)/16.;}\n`;
+export function fadeable(mat, u) {
+  const old = mat.onBeforeCompile;
+  u.uA = { value: 1 };
+  mat.onBeforeCompile = s => {
+    old(s);
+    s.fragmentShader = 'uniform float uA;\n' + DOTS
+      + s.fragmentShader.replace('void main() {', 'void main() {\nif(uA<.99&&near_(gl_FragCoord.xy)>=uA)discard;');
+  };
+  mat.customProgramCacheKey = () => 'monke';
+}
+// how much of a body to draw, from the distance between the camera and its middle line
+function closeness(m, sc) {
+  const y = clamp(camP.y, m.vis.y + .5 * sc, m.vis.y + 2.5 * sc);
+  const d = Math.hypot(camP.x - m.vis.x, camP.y - y, camP.z - m.vis.z) - (sc - 1) * .9;
+  return clamp((d - NEAR) / (CLEAR - NEAR), 0, 1);
 }
 function strip(m) {
   if (!m.body) return;
@@ -77,7 +99,7 @@ function get(p) {
   if (!m) {
     m = {
       id: p.id, g: new THREE.Group(), body: null, slot: -1, name: null, buf: [], off: null, gunKey: '', gun: null, gunInk: [], gear: [],
-      fl: 0, dying: 0, popped: false, by: null, head: false, dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, seen: true, lag: 1,
+      fl: 0, dying: 0, popped: false, by: null, head: false, dir: V(), force: 1, at: V(), shot: 0, spin: 0, d: 0, see: 1, near: 1, step: 0, lastY: 0, seen: true, lag: 1,
       was: { ice: false, bubble: false }, lod: -1, hatG: new THREE.Group(), hatT: 9, hatV: V(), hatW: V(), hatS: 1, vis: V(), fresh: true,
     };
     G.scene.add(m.g);
@@ -222,7 +244,7 @@ function makeShared() {
     bits.push([new THREE.SphereGeometry(.09, 8, 6), PAL.pink, x, .8, z], [new THREE.SphereGeometry(.075, 8, 6), PAL.pink, x * 1.16, .15, z * 1.16]);
   }
   const cg = paint(bits);
-  crown = new THREE.Mesh(cg.geo, G.assets.BODY);
+  crown = new THREE.Mesh(cg.geo, toon());
   crown.add(new THREE.Mesh(cg.ink, G.assets.INK));
   crown.visible = false;
   G.scene.add(crown);
@@ -245,6 +267,7 @@ function onDie(d) {
   const m = get(p);
   if (m.dying) return;
   m.dying = .0001;
+  m.was.ice = m.was.bubble = false;
   m.popped = false;
   m.by = d.by; m.head = d.head;
   if (d.dir) m.dir.fromArray(d.dir).clampLength(0, 1); else m.dir.set(0, 0, 0);
@@ -374,10 +397,10 @@ function follow(m, p) {
 const topOf = p => (p.look.fit == 1 ? 4.1 : p.look.fit == 2 || p.look.fit == 4 ? 3.5 : p.look.fit == 3 ? 3.35 : [3.15, 3.2, 3.25, 3.75][p.look.char] ?? 3.2);
 // detail by distance. rank 0 is the closest monke
 function detail(m, rank) {
-  const l = m.d > 50 ? 3 : m.d > 30 ? 2 : m.d > 16 || rank > 3 ? 1 : 0, lod = l + (rank ? 10 : 0);
+  const l = m.d > 50 ? 3 : m.d > 30 ? 2 : m.d > 16 || rank > 3 ? 1 : 0, lod = l + (rank ? 10 : 0) + (m.near < .99 ? 20 : 0);
   if (lod == m.lod && m.lodGun == m.gun) return;
   m.lod = lod; m.lodGun = m.gun;
-  for (const o of m.inks) o.visible = l < 3;
+  for (const o of m.inks) o.visible = l < 3 && m.near > .99; // the outline cannot fade and would fill the view
   for (const o of m.gunInk) o.visible = l < 1;
   for (const o of m.gear) o.visible = !rank && l < 1;
 }
@@ -400,6 +423,8 @@ function pop(m, p, dt, sc) {
   m.at.y += dt * 3;
   m.at.addScaledVector(m.dir, dt * 9 * m.force);
   m.g.position.copy(m.at);
+  m.vis.copy(m.at);
+  m.near = m.u.uA.value = closeness(m, sc);
   m.g.scale.setScalar(sc);
   Object.assign(state, { v: p.v, move: 'air', gun: p.w, scale: sc, fx: null, play: null, fire: false });
   m.anim.update(dt, state);
@@ -413,6 +438,13 @@ function drawOne(m, p, dt, raw) {
   // glide over small corrections when something else moves p
   if (m.fresh || G.mine(p) || m.buf.length || m.vis.distanceToSquared(p.p) > 30) m.vis.copy(p.p);
   else m.vis.lerp(p.p, 1 - Math.exp(-raw * 22));
+  // a ledge lifts the body at once, the picture follows smoothly
+  const rise = p.p.y - m.lastY;
+  if (m.fresh || !p.ground || ride) m.step *= Math.exp(-raw * 30);
+  else if (Math.abs(rise) < 1.6) m.step -= rise - clamp(rise, -raw * 13, raw * 13);
+  m.lastY = p.p.y;
+  m.step = clamp(m.step * Math.exp(-raw * 14), -1.3, 1.3);
+  m.vis.y += m.step;
   m.fresh = false;
   m.g.visible = (!me || !!ride || !!p.third) && !ride?.hideRider;
   m.d = camP.distanceTo(m.vis);
@@ -423,6 +455,9 @@ function drawOne(m, p, dt, raw) {
   const yaw = Number.isFinite(ride?.seatYaw) ? ride.seatYaw : p.yaw;
   m.g.rotation.y = yaw + Math.PI;
   m.g.scale.setScalar(sc);
+  m.near = me && !ride ? 1 : closeness(m, sc);
+  m.u.uA.value = m.near;
+  if (m.near <= 0) m.g.visible = false;
   B.copy(m.vis).y += 1.5 * sc;
   const ahead = C.subVectors(B, camP).dot(camF);
   m.seen = m.d < 9 || ahead > m.d * .4;
@@ -440,7 +475,13 @@ function drawOne(m, p, dt, raw) {
     state.fire = !!p.firing || m.shot > 0; state.steer = ride ? ride.steer ?? p.steer ?? 0 : 0;
     state.fx = ice ? 'ice' : bub ? 'bubble' : on(p, 'dance') ? 'dance' : p.stun > .3 ? 'stun' : null;
     state.play = null; state.beat = G.audio?.beat;
-    m.anim.hold.visible = !ride;
+    if (G.phase == 'results') {
+      // three on the podium are happy, the rest are not
+      const at = G.rules?.results?.ranks?.findIndex(r => r.id == p.id) ?? -1;
+      state.fx = null;
+      if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
+    }
+    m.anim.hold.visible = !ride && m.near > .5;
     m.anim.update(dt, state);
     const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : -1;
     if (rel >= 0 && !m.rel) m.anim.reload((G.weapons.defs[p.w]?.rel || 1) * (1 - rel));
@@ -458,7 +499,7 @@ function drawOne(m, p, dt, raw) {
   else if (p.safe > G.time) tint(m, WHITE, .25 + .2 * Math.sin(G.time * 22));
   else tint(m, WHITE, 0);
 
-  if (move == 'jet' && m.seen) {
+  if (move == 'jet' && m.seen && m.near > .5) {
     const ch = m.body.bones.chest, r = m.body.rest.chest;
     ch.updateWorldMatrix(true, false);
     ch.getWorldQuaternion(Q);
@@ -469,7 +510,7 @@ function drawOne(m, p, dt, raw) {
     }
     G.fx?.trail?.('jet', A);
   }
-  if (ice) put(ices, X.compose(m.vis, Q.setFromEuler(E.set(0, p.yaw, 0)), C.setScalar(sc)));
+  if (ice && m.near > 0) put(ices, X.compose(m.vis, Q.setFromEuler(E.set(0, p.yaw, 0)), C.setScalar(sc)));
   if (bub) { const w = Math.sin(G.time * 6) * .04; put(bubbles, X.compose(B, Q.identity(), C.set(sc * (1 + w), sc * (1 - w), sc * (1 + w)))); }
   if (!dt) return;
   if (burn) { A.copy(m.vis).y += rr(.4, 2.4) * sc; G.fx?.trail?.('flame', A); }

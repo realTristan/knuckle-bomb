@@ -664,7 +664,14 @@ const audio = {
   },
   ui(name) {
     const recipe = UI[name];
-    if (!recipe || !ready()) return;
+    if (!recipe) return;
+    // the very first press is also what wakes the sound up
+    if (X && unlocked && X.ctx.state === 'suspended' && name != 'hover' && !document.hidden) {
+      const t = performance.now();
+      X.ctx.resume().then(() => { if (performance.now() - t < 400 && ready()) audio.ui(name); }, () => {});
+      return;
+    }
+    if (!ready()) return;
     perform(recipe, 'ui ' + name, 'ui', LOUD[name] || 1, 0, 20000, 1, X.ui);
   },
   unlock() {

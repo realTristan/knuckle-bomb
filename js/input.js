@@ -5,26 +5,32 @@ import { clamp } from './core.js';
 const BASE = .0022; // radians per pixel at sensitivity 1
 const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
 const KEYS = {
-  Space: 'jump', ShiftLeft: 'slide', ShiftRight: 'slide', KeyC: 'slide', KeyF: 'fling',
-  KeyE: 'use', KeyQ: 'power', KeyR: 'reload', KeyG: 'emote',
+  Space: 'jump', KeyV: 'zoom', ShiftLeft: 'slide', ShiftRight: 'slide', KeyC: 'slide', KeyF: 'fling',
+  KeyE: 'use', KeyQ: 'power', KeyR: 'reload', KeyG: 'emote', Enter: 'fire', NumpadEnter: 'fire', KeyJ: 'fire',
 };
+const CTRL_OK = /^(Key[ADSEQFGJV]|Enter|Space|Shift|Digit|Arrow|Tab)/;
 const down = {};                       // e.code -> held
+let zoomed = false;                    // V on a trackpad and the touch button switch it on and off
 const mouse = { fire: false, alt: false, fling: false };
 const tap = {};                        // pressed since the last frame
 const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [], on: false, i: -1 };
-const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false };
+const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, free: null };
 let mx = 0, my = 0;                    // mouse pixels since the last frame
 let edgeX = 0, edgeY = 0;              // steering by mouse position when the lock is refused
-let refused = false, everLocked = false, fails = 0, trying = false, retry = 0;
-let wheel = 0, wheelAt = 0, G, canvas;
+let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0;
+const LEVEL = { off: 0, low: .4, medium: .7, high: 1 };
+let device = 'mouse';                  // what turned the view last: mouse, keys, pad or touch
+let zoomW = '';
+let keyX = 0, keyY = 0;                // turning speed of the arrow keys, they speed up softly
+let wheel = 0, wheelAt = 0, wheelSeen = 0, wheelWas = 0, ctrlAt = -9e9, G, canvas;
 
 export function init(g) {
   G = g;
   canvas = document.getElementById('gl');
   const I = G.input = {
-    fwd: 0, strafe: 0, jet: false, lookX: 0, lookY: 0, locked: false, score: false, pad: false,
+    fwd: 0, strafe: 0, jet: false, lookX: 0, lookY: 0, locked: false, score: false, pad: false, assist: 0,
     touch: matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches,
-    lock, unlock, rumble, clear,
+    lock, unlock, rumble, clear, unzoom: () => { zoomed = false; },
   };
   for (const k of HITS) I[k] = I[k + 'Hit'] = tap[k] = false;
 
@@ -44,6 +50,8 @@ export function init(g) {
   addEventListener('contextmenu', e => { if (G.canPlay() || e.target == canvas) e.preventDefault(); });
   addEventListener('wheel', onWheel, { passive: false });
   addEventListener('blur', pause);
+  // Ctrl and W close the tab and no page can stop that, but it can ask first
+  addEventListener('beforeunload', e => { if (G.canPlay() && performance.now() - ctrlAt < 1500) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   document.addEventListener('pointerlockchange', lockChange);
   document.addEventListener('pointerlockerror', () => lockFailed());
@@ -61,6 +69,7 @@ export function init(g) {
     clear();
     if (d.s || G.mode == 'menu') unlock();
     else {
+      document.activeElement?.blur?.(); // or Space would press the button that started the game again
       if (everLocked) refused = false;
       if (navigator.userActivation?.isActive !== false) lock();
     }
@@ -79,9 +88,17 @@ export function update(G, dt) {
     for (const k of HITS) I[k] = I[k + 'Hit'] = false;
     return;
   }
+  if (touch.el) touchLook();
   const d = down, s = G.save.data.set, sens = s.sens || 1;
-  I.strafe = clamp((d.KeyD || d.ArrowRight ? 1 : 0) - (d.KeyA || d.ArrowLeft ? 1 : 0) + pad.x + touch.x, -1, 1);
-  I.fwd = clamp((d.KeyW || d.ArrowUp ? 1 : 0) - (d.KeyS || d.ArrowDown ? 1 : 0) + pad.y + touch.y, -1, 1);
+  const ax = (d.ArrowRight ? 1 : 0) - (d.ArrowLeft ? 1 : 0), ay = (d.ArrowUp ? 1 : 0) - (d.ArrowDown ? 1 : 0);
+  if (I.touch) device = 'touch';
+  else if (pad.x || pad.y || pad.lx || pad.ly) device = 'pad';
+  else if (ax || ay) device = 'keys';
+  else if (Math.abs(mx) + Math.abs(my) > 3) device = 'mouse';
+  const pointer = device == 'mouse' && s.pad != 'trackpad';
+  I.assist = s.aim == 'auto' || !(s.aim in LEVEL) ? (pointer ? 0 : device == 'touch' ? LEVEL.high : LEVEL.medium) : LEVEL[s.aim];
+  I.strafe = clamp((d.KeyD ? 1 : 0) - (d.KeyA ? 1 : 0) + pad.x + touch.x, -1, 1);
+  I.fwd = clamp((d.KeyW ? 1 : 0) - (d.KeyS ? 1 : 0) + pad.y + touch.y, -1, 1);
   for (const k of HITS) {
     // a press shorter than one frame still counts as held for that frame
     I[k] = I[k + 'Hit'] = tap[k];
@@ -89,8 +106,14 @@ export function update(G, dt) {
   }
   I.jump ||= !!d.Space || touch.jump || !!pad.was[0];
   I.slide ||= !!(d.ShiftLeft || d.ShiftRight || d.KeyC) || touch.slide || !!(pad.was[1] || pad.was[10]);
-  I.fire ||= mouse.fire || touch.fire || !!pad.was[7];
-  I.alt ||= mouse.alt || !!pad.was[6];
+  I.fire ||= mouse.fire || touch.fire || !!(d.Enter || d.NumpadEnter || d.KeyJ) || !!pad.was[7];
+  if (tap.zoom) {
+    if (s.pad == 'trackpad') zoomed = !zoomed;
+    tap.zoom = false;
+  }
+  const w = G.self()?.w;
+  if (w != zoomW) { zoomW = w; zoomed = false; }
+  I.alt ||= mouse.alt || touch.alt || zoomed || !!d.KeyV && s.pad != 'trackpad' || !!pad.was[6];
   I.fling ||= mouse.fling || !!d.KeyF || !!pad.was[4];
   I.use ||= !!d.KeyE || !!pad.was[2];
   I.power ||= !!d.KeyQ || !!pad.was[5];
@@ -99,7 +122,8 @@ export function update(G, dt) {
   I.jet = I.jump;
   I.score = !!d.Tab || !!pad.was[8];
 
-  let x = mx * BASE, y = -my * BASE;
+  const gain = BASE * (s.pad == 'trackpad' && !I.touch ? 1.6 : 1);
+  let x = mx * gain, y = -my * gain;
   mx = my = 0;
   if (refused && !I.locked) {
     x += edgeX * Math.abs(edgeX) * 3.2 * raw;
@@ -107,6 +131,12 @@ export function update(G, dt) {
   }
   x += pad.lx * Math.abs(pad.lx) * 3.6 * raw;
   y -= pad.ly * Math.abs(pad.ly) * 2.4 * raw;
+  // a tap moves a little, holding speeds up
+  const ease = (v, to) => to ? v + (to - v) * (1 - Math.exp(-raw / (v * to < 0 ? .04 : .2))) : Math.abs(v) < .02 ? 0 : v * Math.exp(-raw / .035);
+  keyX = ease(keyX, ax * 3);
+  keyY = ease(keyY, ay * 1.7);
+  x += keyX * raw;
+  y += keyY * raw;
   I.lookX = x * sens;
   I.lookY = y * sens * (s.invert ? -1 : 1);
 }
@@ -117,9 +147,9 @@ export function reset() { clear(); showTouch(); }
 function clear() {
   for (const k in down) down[k] = false;
   for (const k in tap) tap[k] = false;
-  mouse.fire = mouse.alt = mouse.fling = false;
-  touch.x = touch.y = mx = my = edgeX = edgeY = wheel = 0;
-  touch.jump = touch.slide = touch.fire = false;
+  mouse.fire = mouse.alt = mouse.fling = zoomed = false;
+  touch.x = touch.y = mx = my = edgeX = edgeY = wheel = keyX = keyY = 0;
+  touch.jump = touch.slide = touch.fire = touch.alt = false;
 }
 function pause() {
   clear();
@@ -138,7 +168,7 @@ function lock() {
 }
 function unlock() {
   clearTimeout(retry);
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (document.pointerLockElement) { leaving = true; document.exitPointerLock(); }
 }
 function lockFailed(e) {
   if (!trying) return; // the promise and the event both report the same failure
@@ -153,6 +183,8 @@ function lockFailed(e) {
 function lockChange() {
   trying = false;
   const on = document.pointerLockElement == canvas, was = G.input.locked;
+  const ours = leaving;
+  leaving = false;
   G.input.locked = on;
   if (on) {
     everLocked = true;
@@ -160,6 +192,8 @@ function lockChange() {
     fails = 0;
     canvas.style.cursor = '';
     if (!G.canPlay()) unlock();
+  } else if (was && ours) {
+    if (G.canPlay()) lock(); // back in the game before the browser had let go
   } else if (was) pause();
 }
 
@@ -177,9 +211,12 @@ function keydown(e) {
     pause();
     return;
   }
-  if (e.ctrlKey || e.metaKey) return; // browser shortcuts stay browser shortcuts
+  if (e.ctrlKey) ctrlAt = performance.now();
+  // browser shortcuts stay browser shortcuts, but a finger resting on Ctrl must not save the page or drop a key
+  if (e.metaKey || e.ctrlKey && !CTRL_OK.test(e.code)) return;
   if (/^F\d+$/.test(e.code)) return;
   e.preventDefault();
+  if (e.repeat && !down[e.code] && KEYS[e.code]) return; // still held from the menu
   const fresh = !e.repeat && !down[e.code];
   down[e.code] = true;
   if (!fresh) return;
@@ -203,6 +240,10 @@ function mousedown(e) {
     const first = fails == 0;
     lock();
     if (first) return; // the click that grabs the mouse does not shoot
+  } else if (refused && everLocked) {
+    refused = false; // it worked before, so it was only the pause after Esc
+    fails = 1;
+    lock();
   }
   button(e.button, true);
 }
@@ -211,6 +252,7 @@ function mousemove(e) {
   // a release outside the window never arrives
   if (!(e.buttons & 1)) mouse.fire = false;
   if (!(e.buttons & 2)) mouse.alt = false;
+  if (!(e.buttons & 28)) mouse.fling = false;
   const x = e.movementX || 0, y = e.movementY || 0;
   if (Math.abs(x) < 600 && Math.abs(y) < 600) { mx += x; my += y; } // some browsers report wild jumps
   if (!G.input.locked) {
@@ -223,10 +265,17 @@ const edge = k => k < .22 ? clamp((k - .22) / .2, -1, 0) : k > .78 ? clamp((k - 
 function onWheel(e) {
   if (!G.canPlay()) return;
   e.preventDefault();
-  const t = performance.now();
-  if (t - wheelAt > 250) wheel = 0;
-  wheel += e.deltaMode ? e.deltaY * 40 : e.deltaY;
-  if (Math.abs(wheel) < 40 || t - wheelAt < 110) return;
+  if (e.ctrlKey && !down.ControlLeft && !down.ControlRight || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // a pinch, or sideways
+  const t = performance.now(), y = e.deltaMode ? e.deltaY * 40 : e.deltaY, quiet = t - wheelSeen, pad = G.save.data.set.pad;
+  // a wheel sends the same big step again and again, two fingers send a long stream that fades out
+  const notch = pad == 'mouse' || pad != 'trackpad' && (e.deltaMode > 0 || Math.abs(y) >= 50 && (quiet > 90 || Math.abs(y) == Math.abs(wheelWas)));
+  wheelSeen = t;
+  wheelWas = y;
+  if (quiet > 250 || wheel * y < 0) wheel = 0;
+  // one swipe is one weapon, a long one goes on slowly
+  if (!notch && t - wheelAt < (quiet < 120 ? 650 : 250)) { wheel = 0; return; }
+  wheel += y;
+  if (Math.abs(wheel) < (notch ? 40 : 90) || t - wheelAt < 110) return;
   wheelAt = t;
   cycle(Math.sign(wheel));
   wheel = 0;
@@ -258,6 +307,7 @@ function pollPad(play) {
     const on = g.buttons[i].pressed || g.buttons[i].value > .4, hit = on && !pad.was[i];
     pad.was[i] = on;
     any ||= on;
+    if (hit && i == 9 && G.screen == 'pause') { G.setScreen(null); return; }
     if (!hit || !play) continue;
     if (PADTAP[i]) tap[PADTAP[i]] = true;
     if (i == 2) tap.reload = true;
@@ -279,12 +329,40 @@ const ICON = {
   jump: '<path d="M5 13l7-8 7 8M5 20l7-8 7 8"/>',
   fling: '<path d="M7 13V7a1.5 1.5 0 013 0v4V5a1.5 1.5 0 013 0v6V6a1.5 1.5 0 013 0v5V8a1.5 1.5 0 013 0v6c0 4-2 7-6 7-3.5 0-5-2-8-6.5 0-1.5 1.5-2 3-.5z"/>',
   slide: '<path d="M3 21h18M5 16l8-3 6 3M13 13l-2-5"/><circle cx="10" cy="5" r="1.6"/>',
+  power: '<path d="M13 2L5 13h6l-1 9 9-12h-6z"/>',
+  use: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11h7M14 11h7M12 14v7"/>',
+  alt: '<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7v6M7 10h6"/>',
   swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
 };
-const LABEL = { fire: 'Fire', jump: 'Jump', fling: 'Fling', slide: 'Slide', swap: 'Swap weapon', pause: 'Pause' };
+const LABEL = { fire: 'Fire', jump: 'Jump', fling: 'Fling', slide: 'Slide', power: 'Power weapon', use: 'Get in or out', alt: 'Zoom', swap: 'Swap weapon', pause: 'Pause' };
 function showTouch() {
-  if (touch.el) touch.el.hidden = !G.canPlay();
+  if (!touch.el) return;
+  touch.el.hidden = !G.canPlay();
+  if (touch.el.hidden) touch.free();
+}
+// these only show up when they would do something
+const some = {};
+let fill = '', lit = false;
+function touchLook() {
+  const p = G.self(), ride = !!G.vehicles?.of?.(G.me);
+  const near = ride || !!p?.alive && !!G.vehicles?.list?.some(v => !v.driver && !v.dead
+    && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 4.6 && Math.abs(v.p.y - p.p.y) < 4);
+  const D = G.weapons?.defs?.[p?.w], rel = p ? G.weapons?.reloading?.(p) ?? -1 : -1;
+  const left = ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? D.clip) / D.clip : 1;
+  const k = left.toFixed(2);
+  if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
+  show('use', near);
+  show('power', !ride && !!p?.alive && !!p.power);
+  show('alt', !ride || G.vehicles.of(G.me).kind == 'chopper');
+  const on = !ride && !!G.player?.zoom;
+  if (on != lit) { lit = on; touch.el.querySelector('[data-k=alt]').classList.toggle('on', on); }
+}
+function show(k, on) {
+  if (some[k] === on) return;
+  some[k] = on;
+  touch.el.querySelector(`[data-k=${k}]`).hidden = !on;
+  if (!on && k in touch) touch[k] = false;
 }
 function buildTouch() {
   const { ink, panel, pink, yel } = G.PAL;
@@ -299,6 +377,11 @@ stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #touch [data-k=jump]{right:112px;bottom:96px}
 #touch [data-k=slide]{right:112px;bottom:24px}
 #touch [data-k=fling]{right:30px;bottom:204px}
+#touch [data-k=power]{right:112px;bottom:168px;background:${yel};color:${ink}}
+#touch [data-k=use]{right:112px;bottom:240px}
+#touch [data-k=alt]{right:184px;bottom:96px}
+@media(orientation:portrait){#touch [data-k=use]{right:30px;bottom:276px}#touch [data-k=power]{right:30px;bottom:348px}}
+#touch [hidden]{display:none}
 #touch [data-k=swap]{right:30px;bottom:24px}
 #touch [data-k=pause]{right:16px;top:16px;width:48px;height:48px}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;box-sizing:border-box;border-radius:50%;
@@ -312,8 +395,16 @@ box-shadow:0 0 0 4px ${ink}}`;
   el.innerHTML = '<div id="stick" hidden><i></i></div>' + Object.keys(ICON).map(k =>
     `<button data-k="${k}" aria-label="${LABEL[k]}"><svg viewBox="0 0 24 24">${ICON[k]}</svg></button>`).join('');
   document.body.append(el);
+  touch.fireEl = el.querySelector('[data-k=fire]');
+  touch.fireEl.classList.add('holdfill');
   const stick = el.querySelector('#stick'), knob = stick.firstChild;
   let move = -1, look = -1, sx = 0, sy = 0, px = 0, py = 0;
+  // the buttons can vanish under a finger, then nobody says it went up
+  touch.free = () => {
+    move = look = -1;
+    stick.hidden = true;
+    for (const b of el.querySelectorAll('button.on')) b.classList.remove('on');
+  };
   el.addEventListener('pointerdown', e => {
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch {}
@@ -324,6 +415,12 @@ box-shadow:0 0 0 4px ${ink}}`;
       if (k == 'pause') pause();
       else if (k == 'swap') cycle(1);
       else {
+        // zoom: a tap switches it, a longer press holds it
+        if (k == 'alt' && !G.vehicles?.of?.(G.me)) {
+          b.at = zoomed ? -1 : performance.now();
+          zoomed = !zoomed;
+          return;
+        }
         tap[k] = true;
         if (k in touch) touch[k] = true;
       }
@@ -366,6 +463,7 @@ box-shadow:0 0 0 4px ${ink}}`;
     for (const b of el.querySelectorAll('button.on')) if (b.pid == e.pointerId) {
       b.classList.remove('on');
       if (b.dataset.k in touch) touch[b.dataset.k] = false;
+      if (b.dataset.k == 'alt') { lit = null; if (b.at > 0 && performance.now() - b.at > 320) zoomed = false; }
     }
   };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);

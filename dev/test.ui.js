@@ -1,0 +1,613 @@
+// Screens, HUD, locker, save file and sounds, driven by real clicks and keys.
+// node dev/test.ui.js [part ...] [shots=folder]   
+// parts: menus hud touch duel rounds block ride flow practice lost save locker fire sound (all by default)
+const boot = require('./run.js');
+const args = process.argv.slice(2), shots = args.find(a => a.startsWith('shots='))?.slice(6);
+const parts = args.filter(a => !a.includes('=')), want = k => !parts.length || parts.includes(k);
+let bad = 0;
+// a run that stops half way is a failure too
+const run = async (o, f) => { let done = false; await boot(o, async (...a) => { await f(...a); done = true; }); if (!done) { bad++; console.log('FAIL  the run stopped early'); } };
+const ok = (name, pass, note = '') => { if (!pass) bad++; console.log((pass ? 'pass  ' : 'FAIL  ') + name + (pass || note === '' ? '' : '  ' + JSON.stringify(note).slice(0, 700))); };
+
+// the last three are 1366, 1280 and 1024 wide windows at 150 percent zoom
+const ROUND = [[800, 450], [1000, 600], [1366, 768], [1024, 768], [683, 400], [390, 844], [1920, 1080]];
+const SIZES = [[1920, 1080], [1708, 960], [1366, 768], [1024, 600], [844, 390], [390, 844], [911, 512], [853, 480], [683, 400]];
+
+// things on screen that touch each other, leave the window or are cut off
+function check() {
+  const W = innerWidth, H = innerHeight, out = [];
+  const seen = e => e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true });
+  const roots = [...document.querySelectorAll('#menu>:not([hidden])'), ...document.querySelectorAll('#hud:not([hidden]),#overlay:not([hidden]),#touch:not([hidden])')];
+  const open = document.querySelectorAll('#menu>:not([hidden])').length;
+  if (open > 1) out.push('screens open ' + open);
+  const name = e => (e.id ? '#' + e.id : e.className?.baseVal ?? '.' + [...e.classList].join('.')) + ':' + (e.textContent || '').trim().slice(0, 18);
+  const items = [];
+  for (const r of roots) for (const e of r.querySelectorAll('button,input,kbd,.box,.pic,h1,h2,h3,p,b,small,label,li,.nm,.lab,.myname,.roomcode,.tag,#toast,#hint,#dead,#banner,.sl,.ico,.nc,.news')) {
+    if (!seen(e)) continue;
+    let b = e.getBoundingClientRect();
+    if (!b.width || !b.height) continue;
+    const scroll = e.closest('.scroll,.cards,.join');
+    const text = [...e.childNodes].some(n => n.nodeType == 3 && n.textContent.trim());
+    if (text && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).textOverflow != 'ellipsis') out.push('text cut ' + name(e));
+    if (text) { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); if (t.width > p.width + 2 && !e.classList.contains('nm')) out.push('text wider than its box ' + name(e)); }
+    if (b.left < -1 || b.right > W + 1) out.push('off the side ' + name(e));
+    if (!scroll && (b.top < -1 || b.bottom > H + 1)) out.push('off the top or bottom ' + name(e));
+    if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) out.push('scrolls sideways ' + name(scroll));
+    if (scroll) { const c = scroll.getBoundingClientRect(); b = { left: b.left, right: b.right, top: Math.max(b.top, c.top), bottom: Math.min(b.bottom, c.bottom) }; if (b.bottom - b.top < 2) continue; }
+    const shell = e.parentElement.closest('.box,.btn,.card,.tile,.next,.gun,.tag,#dead,#hint,#toast')?.getBoundingClientRect(), own = e.getBoundingClientRect();
+    if (shell && (own.right > shell.right + 1 || own.left < shell.left - 1 || own.bottom > shell.bottom + 1)) out.push('sticks out of its box ' + name(e));
+    if (e.matches('button') && r.id != 'touch' && e.getBoundingClientRect().height < 30) out.push('tiny button ' + name(e));
+    items.push([e, b]);
+  }
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const [a, p] = items[i], [b, q] = items[j];
+    if (a.contains(b) || b.contains(a)) continue;
+    // a number sits on its weapon picture on purpose
+    if (a.closest('.sl,.slot') && a.closest('.sl,.slot') == b.closest('.sl,.slot')) continue;
+    const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+    if (x > 1.5 && y > 1.5) out.push(`overlap ${name(a)} / ${name(b)} ${x | 0}x${y | 0}`);
+  }
+  // every field says what goes in it, readable, and has a name for screen readers
+  for (const e of document.querySelectorAll('input,textarea,select')) {
+    if (!seen(e) || !e.getBoundingClientRect().width) continue;
+    if (!e.getAttribute('aria-label') && ![...e.labels || []].some(l => l.textContent.trim())) out.push('no label ' + name(e));
+    if (/range|checkbox/.test(e.type)) continue;
+    const s = getComputedStyle(e, '::placeholder'), x = document.createElement('canvas').getContext('2d'), c = getComputedStyle(e);
+    if (!e.placeholder.trim()) { out.push('no placeholder ' + name(e)); continue; }
+    x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    if (x.measureText(e.placeholder).width > e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 1) out.push('placeholder cut ' + name(e));
+    const lum = t => { const [r, g, b] = t.match(/[\d.]+/g).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b + .05; };
+    const a = lum(s.color), b = lum(c.backgroundColor); if (Math.max(a, b) / Math.min(a, b) < 4.5) out.push('faint placeholder ' + name(e));
+  }
+  // nothing may touch the round window of the scope
+  const ring = document.querySelector('#lens:not([hidden]) g circle')?.getBoundingClientRect();
+  if (ring) for (const e of document.querySelectorAll('#hud .box,#hud .sl,#tips span,#ride span,#toast,#hint,#banner')) {
+    const b = e.getBoundingClientRect(), R = ring.width / 2, x = ring.left + R, y = ring.top + R;
+    if (b.width && seen(e) && Math.hypot(x - Math.min(Math.max(x, b.left), b.right), y - Math.min(Math.max(y, b.top), b.bottom)) < R * 1.08) out.push('touches the scope ' + name(e));
+  }
+  const m = document.querySelector('.home:not([hidden]),.results:not([hidden]),.pause:not([hidden]) .scroll,.settings:not([hidden]) .scroll');
+  if (m && m.scrollWidth > m.clientWidth + 1) out.push('wider than the window');
+  return [...new Set(out)];
+}
+const tick = (p, n = 3) => p.evaluate(n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f(); }), n);
+const screen = p => p.evaluate(() => G.screen);
+
+// what a busy match puts in the HUD all at once
+function busy(mode) {
+  const me = G.self(); me.meter = 60; me.score = 88; me.hp = 84; me.ammo[me.w] = 212;
+  let i = 0;
+  for (const q of G.players.values()) if (q != me) { q.score = 99 - i++ * 7; q.crown = i == 1; q.name = 'Cosmic Dumpling'; }
+  G.chaos.active = null; G.chaos.next = { k: 'nuke', n: 'Golden banana rain', at: G.time + 12 };
+  const ids = [...G.players.keys()].filter(k => k != G.me);
+  for (let k = 0; k < 4; k++) G.local('die', { id: ids[k % ids.length] ?? G.me, by: ids[(k + 1) % ids.length] ?? G.me, w: 'boomerang', head: true, p: [0, 1, 0], dir: [0, 1, 0], f: 0 });
+  for (const q of G.players.values()) q.alive = true;
+  // below the goal again, or the match would end
+  window.setScores = () => { let i = 0; for (const q of G.players.values()) q.score = q == G.self() ? 88 : 99 - i++ * 7; };
+  setScores();
+  G.ui.toast('Cosmic Dumpling has the Golden Banana', '#ffcb1f');
+  G.ui.banner(mode == 'dead' ? '' : 'You got the Golden Banana', '+1 a second');
+  G.ui.hint = mode == 'dead' ? null : 'Drive';
+}
+
+// stop drawing the city while boxes are measured: this machine has no graphics card
+const noDraw = async p => { await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' }); await p.evaluate(() => { const r = G.gl.render.bind(G.gl); window.draw = false; G.gl.render = (s, c) => { if (draw || s !== G.scene && !s.background) r(s, c); }; }); };
+const looker = (p, sizes, tag = '') => async name => {
+  const all = [];
+  for (const [w, h] of sizes) {
+    await p.setViewportSize({ width: w, height: h });
+    await tick(p, 3);
+    const r = await p.evaluate(check);
+    if (r.length) all.push([w + 'x' + h, ...r.slice(0, 5)]);
+    if (!shots) continue;
+    await p.evaluate(() => { draw = true; }); await tick(p, 2);
+    await p.screenshot({ path: `${shots}/${(tag + name).replace(/\W+/g, '_')}-${w}x${h}.png` });
+    await p.evaluate(() => { draw = false; });
+  }
+  ok(`nothing overlaps: ${tag}${name}`, !all.length, all);
+};
+const openScreen = (p, s) => p.evaluate(s => G.setScreen(s), s);
+
+async function menus() {
+  await run({ w: 1366, h: 768 }, async (p, er) => {
+    await noDraw(p);
+    const look = looker(p, SIZES);
+    await look('home');
+    await openScreen(p, 'join'); await look('online');
+    await p.evaluate(() => document.querySelector('.join form .btn').click()); await look('online note');
+    await openScreen(p, 'duel'); await p.evaluate(() => document.querySelector('[data-act=duelquick]').click()); await look('1v1');
+    await openScreen(p, 'pad'); await look('mouse or trackpad');
+    await openScreen(p, 'settings'); await look('settings');
+    await p.evaluate(() => { document.querySelector('[data-v=trackpad]').click(); }); await look('settings for a trackpad');
+    await openScreen(p, 'locker');
+    for (const k of ['skin', 'fit', 'gun', 'char']) { await p.evaluate(k => document.querySelector(`[data-tab=${k}]`).click(), k); await look('locker ' + k); }
+    await p.evaluate(() => { G.setScreen('home'); G.start('practice'); G.setScreen('pause'); }); await look('pause practice');
+    ok('no errors in the menus', !er.length, er);
+  });
+}
+// the same browser with a finger in place of a mouse
+async function phone(p, er, { context, base }) {
+  await p.close();
+  const c = await context.browser().newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), q = await c.newPage();
+  q.on('pageerror', e => er.push(e.message)); await q.goto(base); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 });
+  return q;
+}
+// the touch buttons for power and cars only show when they do something
+const buttons = p => p.evaluate(() => { const me = G.self(); me.power = 'nuke'; const v = G.vehicles?.list?.[0]; window.keepBtn = setInterval(() => { if (v) v.p.copy(me.p); }, 20); });
+async function hud(touch) {
+  await run({ w: 1366, h: 768 }, async (p, er, o) => {
+    if (touch) {
+      p = await phone(p, er, o);
+      ok('a phone is seen as one', await p.evaluate(() => G.input.touch && document.body.classList.contains('touch')));
+    }
+    await noDraw(p);
+    const look = looker(p, touch ? [[844, 390], [390, 844], [1024, 768]] : SIZES, touch ? 'touch ' : '');
+    await p.evaluate(() => { G.start('match'); G.hitstop = () => {}; G.freeze = 1e9; }); await tick(p, 12);
+    await look('first steps');
+    if (!touch) { await p.setViewportSize({ width: 844, height: 390 }); await tick(p, 2); await p.evaluate(() => { Object.assign(G.save.data.set, { pad: 'trackpad', autofire: true }); G.start('match'); G.freeze = 1e9; }); await tick(p, 8); await look('first steps on a trackpad'); }
+    await p.evaluate(busy);
+    await p.evaluate(() => { window.busyT = setInterval(() => {
+      setScores(); G.ui.toast('Cosmic Dumpling has the Golden Banana'); G.ui.banner('You got the Golden Banana', '+1 a second');
+    }, 300); });
+    if (touch) {
+      await buttons(p); await tick(p, 4);
+      ok('all touch buttons are out', await p.evaluate(() => [...document.querySelectorAll('#touch button')].every(b => b.offsetWidth)), await p.evaluate(() => [...document.querySelectorAll('#touch button')].filter(b => !b.offsetWidth).map(b => b.dataset.k)));
+      ok('no key hint on a phone', await p.evaluate(() => !document.querySelector('#hint').offsetWidth));
+    }
+    await look('match');
+    await p.evaluate(() => { const r = document.querySelector('#roomtag'); r.querySelector('b').textContent = 'WQMWK'; G.ui.hint = null; window.keepRoom = setInterval(() => { r.hidden = false; }, 20); });
+    await look('match with room code');
+    await p.evaluate(() => { window.realScope = G.fx.scope; G.fx.scope = () => realScope(1); G.fx.scope(); }); await looker(p, touch ? [[844, 390], [390, 844], [1024, 768]] : ROUND, touch ? 'touch ' : '')('match scope'); ok('the scope was really there', await p.evaluate(() => !document.querySelector('#lens').hidden)); await p.evaluate(() => { G.fx.scope = realScope; G.fx.scope(0); });
+    await p.evaluate(() => { const m = G.self(), by = [...G.players.values()].find(q => q != m); G.local('die', { id: m.id, by: by.id, w: 'boomerang', p: [0, 1, 0], dir: [0, 1, 0], f: 0 }); m.alive = false; m.respawnAt = G.time + 2; setScores(); });
+    await look('splatted');
+    await p.evaluate(() => { clearInterval(keepRoom); document.querySelector('#roomtag').hidden = true; G.self().alive = true; window.score = Object.getOwnPropertyDescriptor(G.input, 'score'); Object.defineProperty(G.input, 'score', { configurable: true, get: () => true, set() {} }); });
+    if (!touch) await look('scores');
+    await p.evaluate(() => { clearInterval(busyT); Object.defineProperty(G.input, 'score', score); G.input.score = false; G.setScreen('pause'); }); await look('pause match');
+    await p.evaluate(() => { G.freeze = 0; G.setScreen(null); G.send('over', { ranks: G.rules.ranks().map(q => ({ id: q.id, score: q.score, splats: q.splats, deaths: q.deaths })) });
+      G.rules.results.unlocks = [{ kind: 'skin', i: 1, n: 'Bubblegum drip' }, { kind: 'fit', i: 3, n: 'Space monke' }, { kind: 'fit', i: 1, n: 'Banana' }]; });
+    await p.waitForFunction(() => G.screen == 'results', null, { timeout: 30000 });
+    await look('results with unlocks');
+    ok(`no errors in the ${touch ? 'touch ' : ''}match`, !er.length, er);
+  });
+}
+
+// only real clicks and keys from here on
+const at = (p, sel) => p.evaluate(s => { const b = [...document.querySelectorAll(s)].find(e => e.offsetWidth).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, sel);
+const click = async (p, sel, o) => { const [x, y] = await at(p, sel); await p.mouse.click(x, y, o); await tick(p, 2); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const vis = p => p.evaluate(() => [...document.querySelectorAll('#menu>:not([hidden])')].map(e => e.dataset.s).join());
+const act = (s, a) => `[data-s=${s}] [data-act=${a}]`;
+const text = (p, s) => p.evaluate(s => document.querySelector(s).textContent, s);
+
+async function flow() {
+  await run({ w: 1280, h: 720 }, async (p, er) => {
+    await noDraw(p);
+    const is = async (name, s) => { const a = await screen(p), b = await vis(p); ok(name, a === s && b === (s || ''), [a, b]); };
+    await is('starts at home', 'home');
+    await p.keyboard.press('Escape'); await is('Esc at home stays', 'home');
+    for (const s of ['join', 'duel', 'locker', 'settings']) {
+      await click(p, act('home', s)); await is('home to ' + s, s);
+      await p.keyboard.press('Escape'); await tick(p, 2); await is(`Esc leaves ${s}`, 'home');
+      await wait(420); await click(p, act('home', s), { clickCount: 2 }); await is(`double click opens ${s} once`, s);
+      await wait(420); await click(p, act(s, 'back'), { clickCount: 2 }); await is(`double click on Back in ${s}`, 'home'); await wait(420);
+    }
+    const old = await text(p, '.home .myname');
+    await click(p, act('home', 'roll'));
+    ok('the dice gives a new name', await p.evaluate(o => { const n = document.querySelector('.home .myname').textContent; return n != o && JSON.parse(localStorage.knucklebomb).name == n; }, old));
+    await click(p, act('home', 'online')); await wait(100); await is('Play online opens its screen', 'join');
+    ok('it says online is not open', /not open yet/.test(await text(p, '#netmsg')));
+    await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
+    await click(p, act('home', 'join')); await click(p, '#code'); await p.keyboard.type('a b1-c/room');
+    ok('codes keep letters only', await p.evaluate(() => document.querySelector('#code').value) == 'ABCRO');
+    await p.keyboard.press('Enter'); await wait(150); ok('a code gives an answer', (await text(p, '#netmsg')).length > 5);
+    await p.keyboard.press('Escape'); await is('Esc first clears the code', 'join');
+    await p.keyboard.press('Escape'); await tick(p, 2); await is('then goes back', 'home');
+    await p.evaluate(() => { location.hash = '#room=QWBTY'; }); await wait(500); await is('a room link shows the join screen', 'join');
+    ok('and a reason', (await text(p, '#netmsg')).length > 5);
+    await p.keyboard.press('Escape'); await tick(p, 2); await wait(420);
+
+    // the first Play asks what you play with, once
+    await click(p, act('home', 'play')); await is('the first Play asks: mouse or trackpad', 'pad');
+    await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc goes home', 'home');
+    ok('and nothing was chosen', await p.evaluate(() => G.save.data.set.pad) === '');
+    await wait(420); await click(p, act('home', 'play')); await click(p, act('pad', 'trackpad')); await tick(p, 4); await is('Trackpad starts the match', null);
+    ok('with auto fire, saved', await p.evaluate(() => { const s = JSON.parse(localStorage.knucklebomb).set; return s.pad == 'trackpad' && s.autofire === true; }));
+    ok('hints fit a trackpad', await p.evaluate(() => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden));
+    await p.keyboard.press('KeyP'); await tick(p, 3); await click(p, act('pause', 'settings'));
+    ok('every key in the list is in input.js', await p.evaluate(async () => { const t = await (await fetch('js/input.js')).text(), K = { W: 'KeyW', A: 'KeyA', S: 'KeyS', D: 'KeyD', Shift: 'ShiftLeft', Esc: 'Escape', Auto: 'clamp', 1: 'Digit', 2: 'Digit', 3: 'Digit' };
+      return [...document.querySelectorAll('.keys kbd:not(.m):not(.a)')].map(k => k.textContent).filter(k => !t.includes(K[k] || (k.length == 1 ? 'Key' + k : k))).join(); }) === '');
+    ok('so do the keys', await p.evaluate(() => /Look/.test(document.querySelector('.keys').textContent) && document.querySelectorAll('.keys .a').length == 4));
+    const saved = f => p.evaluate(`(${f})(JSON.parse(localStorage.knucklebomb).set)`);
+    for (const v of ['low', 'high', 'off', 'auto']) { await click(p, `[data-pick=aim][data-v=${v}]`); ok('aim help ' + v, await saved(`s => s.aim == '${v}' && document.querySelector('[data-pick=aim][data-v=${v}]').getAttribute('aria-pressed') == 'true'`)); }
+    for (const v of ['low', 'high', 'auto']) { await p.evaluate(() => document.querySelector('[data-pick=quality]').scrollIntoView()); await click(p, `[data-pick=quality][data-v=${v}]`); ok('graphics ' + v, await p.evaluate(v => G.quality == v && JSON.parse(localStorage.knucklebomb).set.quality == v && document.querySelector(`[data-pick=quality][data-v=${v}]`).getAttribute('aria-pressed') == 'true', v)); }
+    await p.evaluate(() => document.querySelector('[data-pick=pad]').scrollIntoView());
+    await click(p, '[data-v=mouse]'); ok('a mouse turns auto fire off', await saved("s => s.pad == 'mouse' && !s.autofire && !document.querySelector('[data-set=autofire]').checked && document.querySelectorAll('.keys .m').length > 3"));
+    await click(p, '[data-set=autofire]'); ok('auto fire by hand', await saved("s => s.autofire && /Auto/.test(document.querySelector('.keys').textContent)")); await click(p, '[data-set=autofire]');
+    await p.keyboard.press('Escape'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); await wait(420);
+
+    // play, die, come back
+    await click(p, act('home', 'play'), { clickCount: 2 }); await tick(p, 4); await is('Play starts at once now', null);
+    ok('the goal is on screen', await p.evaluate(() => /First to 100 bananas/.test(document.querySelector('.goal').textContent) && /Splat monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
+    await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
+    await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
+    ok('splatted, and by whom', await p.evaluate(() => /Splatted by/.test(document.querySelector('#dead').textContent) && document.querySelector('#dead .dn').textContent.length > 2));
+    await p.waitForFunction(() => G.self().alive && document.querySelector('#dead').hidden, null, { timeout: 20000 }); ok('back in the game', true);
+    await p.keyboard.press('KeyP'); await tick(p, 3); await is('pause', 'pause');
+    const t0 = await p.evaluate(() => G.time); await wait(500); ok('pause stops the clock', await p.evaluate(() => G.time) - t0 < .05);
+    await click(p, act('pause', 'locker')); await is('locker in the middle of a match', 'locker');
+    await click(p, '[data-tab=char]'); await click(p, '.card:nth-child(3)');
+    ok('new look is worn at once', await p.evaluate(() => G.self().look.char == 2 && G.save.data.char == 2));
+    await click(p, act('locker', 'back')); await is('back to pause', 'pause');
+    ok('and the match is still there', await p.evaluate(() => G.mode == 'match' && G.players.size > 3));
+    await wait(420); await p.keyboard.press('Escape'); await tick(p, 2); await is('Esc resumes', null);
+
+    // the match ends while fire and jump are held down
+    await p.mouse.move(640, 500); await p.mouse.down(); await p.keyboard.down('Space');
+    const count = () => p.evaluate(() => [G.save.data.wins, G.save.data.matches]), before = await count();
+    await p.evaluate(() => { G.players.forEach(q => { q.score = 20; }); G.self().score = 101; });
+    await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000, polling: 16 });
+    await p.keyboard.down('Space'); await p.keyboard.up('Space'); await p.mouse.up();
+    await click(p, act('results', 'again')); await is('results wait for you to let go', 'results');
+    ok('you win', /You win/.test(await text(p, '.wintitle')));
+    const after = await count(); ok('one win and one match counted', after[0] == before[0] + 1 && after[1] == before[1] + 1, [before, after]);
+    await p.evaluate(() => { G.setScreen('results'); G.setScreen('results'); });
+    ok('showing results again counts nothing', String(await count()) == String(after));
+    await wait(900); await click(p, act('results', 'again')); await tick(p, 3); await is('Play again', null);
+    ok('a clean match', await p.evaluate(() => G.self().score == 0 && G.phase == 'play' && G.time < 5));
+    await p.keyboard.press('KeyP'); await tick(p, 3); await wait(420); await click(p, act('pause', 'leave')); await is('Leave goes home', 'home');
+    ok('the HUD is gone', await p.evaluate(() => document.querySelector('#hud').hidden && G.mode == 'menu'));
+    await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('ArrowDown');
+    ok('arrow keys move a visible focus', await p.evaluate(() => document.activeElement.matches('[data-act]:focus-visible') && getComputedStyle(document.activeElement).outlineWidth == '4px'));
+    ok('no errors while playing', !er.length, er);
+  });
+}
+
+// the 1v1 screens, with made up numbers so they work without the rules of it
+async function duel(touch) {
+  await run({ w: 1366, h: 768 }, async (p, er, o) => {
+    if (touch) p = await phone(p, er, o); await noDraw(p);
+    const look = looker(p, touch ? [[844, 390], [390, 844], [1024, 768]] : SIZES, touch ? 'touch ' : '');
+    await p.evaluate(() => { G.save.data.taught = true; G.start('match'); G.hitstop = () => {}; G.freeze = 1e9; }); await tick(p, 8);
+    const phase = o => p.evaluate(o => {
+      const me = G.self(), he = [...G.players.values()].find(q => q != me); G.mode = 'duel';
+      for (const q of [...G.players.values()]) if (q != me && q != he) G.players.delete(q.id);
+      he.name = 'Cosmic Dumpling'; he.look = { char: 2, fit: 0, skin: 0 }; me.hp = 64; he.hp = 22; me.alive = he.alive = true;
+      const D = { round: 4, best: 5, wins: { [me.id]: 2, [he.id]: 1 }, dmg: { [me.id]: 120, [he.id]: 80 }, load: me.load, seed: 1, ...o };
+      Object.defineProperty(G.rules, 'duel', { configurable: true, value: D });
+    }, o);
+    await phase({ phase: 'ready', t: 2.4 }); await look('1v1 round intro');
+    ok('the round counts down', await p.evaluate(() => document.querySelector('#count').innerText.replace(/\s+/g, ' ') == 'ROUND 4 3' || /Round 4/.test(document.querySelector('#count').textContent)));
+    await phase({ phase: 'ready', t: 2.4, len: 41.2 }); await tick(p, 2); ok('a resumed round shows the clock it kept', await p.evaluate(() => document.querySelector('.dclock').textContent) == '0:42');
+    await phase({ phase: 'fight', t: 61 }); await tick(p, 2); ok('then Go', await p.evaluate(() => document.querySelector('#count b').textContent == 'Go')); await wait(1200);
+    await p.evaluate(() => { const r = document.querySelector('#roomtag'); r.querySelector('b').textContent = 'WQMWK'; window.keepRoom = setInterval(() => { r.hidden = false; }, 20); });
+    await look('1v1 fight');
+    ok('both names, pips and health', await p.evaluate(() => { const f = [...document.querySelectorAll('.fighter')]; return f[1].querySelector('.nm').textContent == 'Cosmic Dumpling' && f.map(e => e.querySelectorAll('.pips .on').length).join() == '2,1' && document.querySelector('.dclock').textContent == '1:01'; }));
+    ok('no leaderboard, chaos, meter or goal', await p.evaluate(() => ['#lb', '#chaos', '.pow', '.goal', '#feed'].every(s => !document.querySelector(s).offsetWidth)));
+    await p.evaluate(() => { G.player.zoom = 1; window.realScope = G.fx.scope; G.fx.scope = () => realScope(1); G.fx.scope(); }); await looker(p, touch ? [[844, 390], [390, 844], [1024, 768]] : ROUND, touch ? 'touch ' : '')('1v1 scope'); ok('the scope was really there', await p.evaluate(() => !document.querySelector('#lens').hidden)); await p.evaluate(() => { G.fx.scope = realScope; G.fx.scope(0); });
+    await phase({ phase: 'fight', t: 61, away: 'x', waitT: 2.5, who: { x: { name: 'Cosmic Dumpling' } } }); await look('1v1 waiting');
+    ok('waiting for somebody by name', await p.evaluate(() => /Waiting for Cosmic Dumpling8/.test(document.querySelector('#count').textContent)));
+    await phase({ phase: 'end', t: 1 }); await p.evaluate(() => { const he = [...G.players.keys()].find(k => k != G.me); window.keepEnd = setInterval(() => G.local('duelend', { n: 4, win: he, why: 'time' }), 300); }); await wait(400); await look('1v1 round over');
+    ok('who won the round', await p.evaluate(() => /Cosmic Dumpling wins the round.*120 to 80/.test(document.querySelector('#banner').textContent)));
+    await p.evaluate(() => { clearInterval(keepEnd); clearInterval(keepRoom); document.querySelector('#roomtag').hidden = true; const me = G.self(), he = [...G.players.values()].find(q => q != me); G.phase = 'results';
+      G.rules.results = { winner: me.id, next: 9, unlocks: [{ kind: 'fit', i: 1, n: 'Banana' }], ranks: [me, he].map((q, i) => ({ id: q.id, name: q.name, look: q.look, splats: 5 - i, deaths: 3, score: 0, rounds: 5 - i * 2, dmg: 640 - i * 100 })) }; G.setScreen('results'); });
+    await look('1v1 results');
+    ok('rounds and damage at the end', await p.evaluate(() => /You win/.test(document.querySelector('.wintitle').textContent) && /You5640/.test(document.querySelector('.ranks').textContent)));
+    ok('no errors in 1v1', !er.length, er);
+  });
+}
+
+// a real one against a bot
+async function rounds() {
+  await run({ w: 1100, h: 640 }, async (p, er) => {
+    await noDraw(p); await p.evaluate(() => { G.save.data.set.pad = 'mouse'; });
+    await click(p, act('home', 'duel')); await click(p, act('duel', 'duelbot')); await tick(p, 4);
+    ok('1v1 with a bot starts', await p.evaluate(() => G.mode == 'duel' && G.screen === null));
+    await p.waitForFunction(() => !document.querySelector('#count').hidden && /Round 1/.test(document.querySelector('#count').textContent), null, { timeout: 15000 }); ok('the intro counts', true);
+    ok('two players, three weapons', await p.evaluate(() => [...G.players.values()].filter(q => !q.dummy).length == 2 && document.querySelectorAll('.h-bm .sl:not([hidden]):not(.pow)').length == 3));
+    const fight = () => p.waitForFunction(() => G.rules.duel.phase == 'fight', null, { timeout: 20000 });
+    const splat = won => p.evaluate(won => { const me = G.self(), he = [...G.players.values()].find(q => q != me); G.rules.hit(won ? he : me, 999, { by: won ? me : he, w: 'rpg' }); }, won);
+    await fight(); await splat(true); await p.waitForFunction(() => /You win the round/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden, null, { timeout: 8000 }); await tick(p, 3);
+    ok('a pip for the round', await p.evaluate(() => document.querySelector('.fighter').querySelectorAll('.on').length) == 1);
+    await p.waitForFunction(() => /Round 2/.test(document.querySelector('#count').textContent) && !document.querySelector('#count').hidden, null, { timeout: 15000 }); ok('the message is gone for round 2', await p.evaluate(() => document.querySelector('#banner').hidden));
+    const load = await p.evaluate(() => G.self().load.join()); await p.keyboard.press('KeyP'); await tick(p, 2); await click(p, act('pause', 'locker')); await click(p, '[data-tab=gun]'); await click(p, '.card:nth-child(5)');
+    ok('the locker cannot swap weapons in a 1v1', await p.evaluate(() => G.self().load.join()) == load); await p.keyboard.press('Escape'); await tick(p, 2); await wait(420); await p.keyboard.press('Escape');
+    await fight(); await p.evaluate(() => { G.rules.duel.wins[G.me] = 4; }); const wins = await p.evaluate(() => G.save.data.wins); await splat(true);
+    await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
+    ok('five rounds win it', await p.evaluate(() => /You win/.test(document.querySelector('.wintitle').textContent) && document.querySelector('.ranks .sc').textContent == '5'));
+    ok('and count as one win', await p.evaluate(() => G.save.data.wins) == wins + 1);
+    await wait(900); await click(p, act('results', 'again')); await tick(p, 4); ok('Play again is a new 1v1', await p.evaluate(() => G.mode == 'duel' && G.screen === null && !G.rules.duel.wins[G.me]));
+    await p.keyboard.press('KeyP'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); ok('and home again', await screen(p) == 'home');
+    ok('no errors in the real 1v1', !er.length, er);
+  });
+}
+
+// blocking somebody: how it looks with a full room, then for real between two tabs
+const question = s => `[data-s=${s}] .blk`;
+async function block() {
+  await run({ w: 1366, h: 768 }, async (p, er) => {
+    await noDraw(p); const look = looker(p, [[800, 450], ...SIZES]);
+    const fake = () => p.evaluate(() => {
+      G.online = true; G.isHost = true; G.freeze = 1e9; G.start = () => {}; let n = 0;
+      for (const q of G.players.values()) if (q.id != G.me && n++ < 6) { q.bot = false; q.name = 'Cosmic Dumpling'; }
+      Object.defineProperty(G.net, 'peers', { configurable: true, get: () => [...G.players.values()].filter(q => !q.bot && q.id != G.me).map(q => ({ id: q.id })) });
+      Object.defineProperty(G.net, 'code', { configurable: true, get: () => 'WQMWK' }); G.net.block = id => (window.was = id, G.players.delete(id));
+    });
+    const ask = s => p.evaluate(s => document.querySelector(`[data-s=${s}] .ban`).click(), s), sure = (s, c) => p.evaluate(([q, c]) => document.querySelector(`${q} .btn.${c}`).click(), [question(s), c]);
+    await p.evaluate(() => { G.start('match'); G.hitstop = () => {}; }); await tick(p, 6); await fake(); await openScreen(p, 'pause'); await look('pause with players');
+    const btn = await p.evaluate(() => [...document.querySelectorAll('[data-s=pause] .ban')].map(b => [b.offsetWidth, b.offsetHeight, b.getAttribute('aria-label'), !!b.querySelector('svg'), b.textContent]));
+    ok('a button for each real player, never bots or you', btn.length == 6 && await p.evaluate(() => G.players.size > 7 && ![...document.querySelectorAll('.ban')].some(b => b.dataset.id == G.me || G.players.get(b.dataset.id).bot)), btn.length);
+    ok('big, drawn and named', btn.every(b => b[0] >= 40 && b[1] >= 40 && b[2] == 'Block Cosmic Dumpling' && b[3] && !b[4]), btn[0]);
+    await p.evaluate(s => { document.querySelector('[data-s=pause] .ban').click(); document.querySelector(s + ' .btn.pink').click(); }, question('pause')); ok('a double click does not answer', await p.evaluate(s => !window.was && !!document.querySelector(s + ' .btn.pink'), question('pause'))); await look('pause asking');
+    // the clock stands still, or the answer would be gone before all sizes are checked
+    await sure('pause', 'pink'); await p.evaluate(() => { const t = performance.now(); performance.now = () => t; }); await look('pause blocked');
+    ok('it says that it worked', await p.evaluate(q => !!window.was && document.querySelector(q).textContent == 'Blocked Cosmic Dumpling', question('pause'))); await p.evaluate(() => { delete performance.now; }); await tick(p, 3);
+    const over = duel => p.evaluate(duel => { G.mode = duel ? 'duel' : 'match'; G.phase = 'results'; const l = [...G.players.values()].filter(q => !q.dummy).sort((a, b) => (b.id == G.me) - (a.id == G.me)).slice(0, duel ? 2 : 8);
+      G.rules.results = { winner: G.me, next: 9, unlocks: [], ranks: l.map((q, i) => ({ id: q.id, name: q.name, look: q.look, splats: 9, deaths: 3, score: 100 - i, ...duel && { rounds: 5 - i, dmg: 1640 } })) }; G.setScreen('home'); G.setScreen('results'); }, duel);
+    for (const d of [0, 1]) { const n = d ? '1v1 results' : 'results'; await p.waitForFunction(() => document.querySelector('.blk').hidden, null, { timeout: 8000 }); await p.evaluate(() => { window.was = 0; }); await over(d); await look(n + ' with players'); ok('block buttons on the ' + n, await p.evaluate(() => document.querySelectorAll('.ranks .ban').length) == (d ? 1 : 5)); await ask('results'); await look(n + ' asking'); await wait(400); await sure('results', 'pink'); ok('and they work', await p.evaluate(q => !!window.was && /^Blocked/.test(document.querySelector(q).textContent), question('results'))); }
+    ok('no errors around blocking', !er.length, er);
+  });
+  await run({ w: 800, h: 450, url: '?net=local' }, async (p, er, { context, base }) => {
+    const q = await context.newPage(); q.on('pageerror', e => er.push(e.message)); await q.goto(base + '?net=local'); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 });
+    await noDraw(p); await noDraw(q);
+    const meet = async kind => { await p.evaluate(k => G.net.host(false, k), kind); const code = await p.evaluate(() => G.net.code); await q.evaluate(c => G.net.join(c), code); for (const x of [p, q]) await x.waitForFunction(() => G.net.peers.length == 1, null, { timeout: 15000 }); return q.evaluate(() => G.net.peers[0].id); };
+    await meet('match'); await p.evaluate(() => { G.setScreen(null); G.setScreen('pause'); }); await p.waitForFunction(() => document.querySelector('[data-s=pause] .ban')); await wait(450);
+    const name = await q.evaluate(() => G.self().name);
+    ok('the real player is listed', await p.evaluate(() => [...document.querySelectorAll('.plist .nm')].map(e => e.textContent).join()) == await p.evaluate(() => G.players.get(G.net.peers[0].id).name), name);
+    await p.evaluate(() => { window.said = []; const u = G.audio.ui; G.audio.ui = n => { said.push(n); u(n); }; });
+    await click(p, '[data-s=pause] .ban'); ok('it asks first, with sounds', await p.evaluate(s => /^Block .+\?/.test(document.querySelector(s).textContent) && said.join() == 'hover,press' && !G.net.blocked.size, question('pause')), await p.evaluate(() => said));
+    await p.keyboard.press('Escape'); await tick(p, 2); ok('Esc only takes the question away', await screen(p) == 'pause' && await p.evaluate(() => document.activeElement.matches('.ban') && !G.net.blocked.size));
+    await p.keyboard.press('Enter'); await tick(p, 2); ok('the keyboard starts on Cancel', await p.evaluate(() => document.activeElement.textContent) == 'Cancel'); await wait(450);
+    await click(p, question('pause') + ' .pink'); ok('blocked for real', await p.evaluate(s => G.net.blocked.size == 1 && !G.net.peers.length && /^Blocked/.test(document.querySelector(s).textContent), question('pause')));
+    await p.waitForFunction(() => document.querySelector('.people').hidden, null, { timeout: 8000 }); ok('then the list is gone', true);
+    await q.waitForFunction(() => !G.online, null, { timeout: 15000 }); ok('the other one is out', true);
+    // now the guest blocks the one who made the room, in a 1v1
+    await p.evaluate(() => G.net.leave()); await q.evaluate(() => { G.net.leave(); if (G.mode != 'menu') G.leave(); });
+    await meet('duel'); await q.evaluate(() => { G.setScreen('pause'); }); await q.waitForFunction(() => document.querySelector('[data-s=pause] .ban')); await q.bringToFront(); await wait(450);
+    await click(q, '[data-s=pause] .ban'); await wait(450); await click(q, question('pause') + ' .pink'); await wait(200);
+    ok('blocking the owner leads to the menu and says so', await q.evaluate(() => G.mode == 'menu' && G.screen == 'duel' && /^Blocked /.test(document.querySelector('#netmsg').textContent)), await q.evaluate(() => [G.mode, G.screen, document.querySelector('#netmsg').textContent]));
+    if (shots) await q.screenshot({ path: shots + '/blocked-owner.png' });
+    ok('no errors between two tabs', !er.length, er);
+  });
+}
+
+// the hints fit the thing you sit in
+async function ride() {
+  await run({ w: 800, h: 450 }, async (p, er) => {
+    await noDraw(p); const look = looker(p, [[800, 450], ...SIZES]);
+    await p.evaluate(() => { G.start('match'); }); await tick(p, 6);
+    const seen = () => p.evaluate(() => [...document.querySelectorAll('#ride span,#tips span,#hint')].filter(e => e.offsetWidth).map(e => e.querySelector('b').textContent).join());
+    ok('on foot: the normal hints', /Hold to fly/.test(await seen()), await seen());
+    const want = { buggy: 'Drive,Boost,Drift,Fire,Get out', tank: 'Drive,Fire,Get out', chopper: 'Fly,Up,Down,Fire,Bomb,Get out' };
+    for (const k in want) {
+      // in and out with the real E key
+      const at = () => p.evaluate(k => { const v = G.vehicles.list.find(v => v.kind == k && !v.dead), me = G.self(); if (v && !G.vehicles.of(me.id)) { if (v.driver) return; me.alive = true; me.hp = 100; me.p.copy(v.p); me.p.x += 3; G.player.teleport?.(me.p.clone(), me.yaw); } return !!v; }, k);
+      for (let i = 0; i < 12 && !await p.evaluate(() => !!G.vehicles.of(G.me)); i++) { await at(); await p.keyboard.press('KeyE'); await tick(p, 4); }
+      ok('in the ' + k, await p.evaluate(() => G.vehicles.of(G.me)?.kind) == k); ok(k + ' hints', await seen() == want[k], await seen());
+      await p.evaluate(() => { G.freeze = 1e9; window.pn = performance.now.bind(performance); const t = pn(); performance.now = () => t; }); await look('hints in the ' + k); await p.evaluate(() => { delete performance.now; G.freeze = 0; });
+      await p.waitForFunction(() => document.querySelector('#ride').hidden, null, { timeout: 12000 }); ok('they go away', await seen() === '', await seen());
+      for (let i = 0; i < 8 && await p.evaluate(() => !!G.vehicles.of(G.me)); i++) { await p.keyboard.press('KeyE'); await tick(p, 4); }
+      ok('out again, no ride hints', await p.evaluate(() => !G.vehicles.of(G.me) && document.querySelector('#ride').hidden));
+    }
+    ok('no errors in the rides', !er.length, er);
+  });
+}
+
+async function practice() {
+  await run({ w: 1100, h: 640 }, async (p, er) => {
+    await noDraw(p);
+    await click(p, act('home', 'practice')); await click(p, act('pad', 'mouse')); await tick(p, 4); ok('practice starts', await screen(p) === null);
+    await p.keyboard.press('KeyP'); await tick(p, 3);
+    await click(p, '.gun[data-k=sniper]'); ok('pick a weapon', await p.evaluate(() => G.self().load.includes('sniper') && document.querySelector('[data-k=sniper]').getAttribute('aria-pressed') == 'true'));
+    const fighters = () => p.evaluate(() => [...G.players.values()].filter(q => q.bot && !q.dummy).length), show = s => p.evaluate(s => document.querySelector(s).scrollIntoView(), s);
+    await show('#bots'); await click(p, '#bots'); ok('sparring bots come', await fighters() > 0);
+    await click(p, '#bots'); ok('and go', await fighters() == 0);
+    await show('[data-s=pause] [data-act=locker]'); await click(p, act('pause', 'locker')); await click(p, '[data-tab=char]'); await click(p, '.card:nth-child(2)');
+    ok('new clothes keep the practice weapon', await p.evaluate(() => G.self().load.includes('sniper')));
+    await p.keyboard.press('Escape'); await tick(p, 2);
+    await show('.chips .btn'); await wait(420); await click(p, '.chips .btn'); await tick(p, 3);
+    ok('chaos on demand', await screen(p) === null && await p.evaluate(() => !!(G.chaos.active || G.chaos.warn)));
+    await p.keyboard.press('KeyP'); await tick(p, 3); await show('[data-act=resetarena]'); await wait(420); await click(p, '[data-act=resetarena]'); await tick(p, 3);
+    ok('reset arena', await screen(p) === null && await p.evaluate(() => G.mode == 'practice'));
+    await p.keyboard.press('KeyP'); await tick(p, 3); await show('[data-s=pause] [data-act=leave]'); await wait(420); await click(p, act('pause', 'leave')); ok('back to the menu', await screen(p) == 'home');
+    // writes to the page while nothing much happens
+    await p.evaluate(() => { G.start('match'); }); await tick(p, 20); await wait(3000);
+    const w = await p.evaluate(() => new Promise(r => {
+      let n = 0, f = 0; const o = new MutationObserver(l => { n += l.length; });
+      o.observe(document.querySelector('#hud'), { subtree: true, childList: true, attributes: true, characterData: true });
+      const t = () => { if (++f < 60) requestAnimationFrame(t); else { o.disconnect(); r(n / 60); } }; t();
+    }));
+    ok('few page writes a frame', w < 3, w); ok('no errors in practice', !er.length, er);
+  });
+}
+// the graphics card drops the picture
+async function lost() {
+  await run({ w: 900, h: 560 }, async (p, er) => {
+    await p.evaluate(() => G.start('match')); await tick(p, 4);
+    await p.evaluate(() => { window.lose = G.gl.getContext().getExtension('WEBGL_lose_context'); lose.loseContext(); }); await wait(300);
+    ok('a lost picture pauses and offers Reload', await p.evaluate(() => !document.querySelector('#overlay').hidden && document.activeElement.textContent == 'Reload' && G.screen == 'pause'));
+    await p.keyboard.press('Escape'); ok('Esc does not play on blind', await screen(p) == 'pause');
+    if (shots) await p.screenshot({ path: shots + '/lost.png' });
+    await p.evaluate(() => lose.restoreContext()); await wait(800);
+    ok('the picture comes back', await p.evaluate(() => document.querySelector('#overlay').hidden && !document.querySelector('#menu').inert));
+    await p.evaluate(() => G.setScreen(null)); await tick(p, 4);
+    const lit = await p.evaluate(() => {
+      const c = document.createElement('canvas'), x = c.getContext('2d'), s = new Set(); c.width = 60; c.height = 40;
+      G.gl.render(G.scene, G.cam); x.drawImage(G.gl.domElement, 0, 0, 60, 40);
+      const d = x.getImageData(0, 0, 60, 40).data; for (let i = 0; i < d.length; i += 4) s.add([d[i] >> 4, d[i + 1] >> 4, d[i + 2] >> 4].join()); return s.size;
+    });
+    ok('and it is drawn again', lit > 15, lit); if (shots) await p.screenshot({ path: shots + '/restored.png' });
+    await p.evaluate(() => lose.loseContext()); await wait(300);
+    await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.keyboard.press('Enter')]); await p.waitForFunction(() => window.G && G.ready, null, { timeout: 30000 }); ok('Reload works from the keyboard', await screen(p) == 'home');
+    const real = er.filter(e => !/context|WebGL|shader|program/i.test(e)); ok('no other errors', !real.length, real); er.length = 0;
+  });
+}
+
+// old, broken and hostile save files
+async function save() {
+  const bad = ['null', '5', '"x"', '[]', '{', '{"set":null,"load":null}', '{"load":5,"char":"abc","fit":99,"skin":-3,"splats":"many","wins":null,"set":{"pad":"foot","aim":7,"autofire":"yes","quality":{}}}',
+    '{"splats":1e999,"wins":-5,"load":["nuke","toString","rpg","rpg",{}],"set":{"vol":"loud","fov":1e9,"sens":null,"music":-4,"shake":[],"freeze":{}}}',
+    '{"fit":5,"skin":7,"wins":2,"splats":50,"nameIx":[1e9,"a"],"name":"<img src=x onerror=alert(1)>"}', '{"splats":1e300,"wins":1e300,"nameIx":[3,3],"skin":7,"fit":5,"char":1.5,"load":["sniper"]}'];
+  await run({ w: 900, h: 560 }, async (p, er, { context, base }) => {
+    await p.close();
+    const open = async (url, f, v) => { const c = await context.browser().newContext({ viewport: { width: 900, height: 560 } }), q = await c.newPage(); q.on('pageerror', e => er.push(e.message)); await q.addInitScript(f, v); await q.goto(base + url); await q.waitForFunction(() => window.G && G.ready, null, { timeout: 50000 }); return q; };
+    const q = await open('', v => { if (!sessionStorage.in) { sessionStorage.in = 1; localStorage.setItem('knucklebomb', v); } }, bad[7]);
+    ok('starts with a broken save', await screen(q) == 'home'); await noDraw(q);
+    for (const b of bad) {
+      // the cleaning code runs again for each
+      const r = await q.evaluate(async b => {
+        localStorage.setItem('knucklebomb', b); G.save.load(); G.ui.cleanSave();
+        const d = G.save.data, s = d.set, wrong = [], int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
+        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 7)) wrong.push('look');
+        if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
+        if (d.load.length != 3 || new Set(d.load).size != 3 || d.load.some(k => ['nuke', 'piano', 'blackhole'].includes(k))) wrong.push('load ' + d.load);
+        for (const k of ['vol', 'music', 'sens', 'fov', 'shake', 'freeze']) if (!Number.isFinite(s[k])) wrong.push(k);
+        if (s.fov > 110 || s.vol > 1 || s.music < 0) wrong.push('range');
+        if (s.pad !== '' || s.aim != 'auto' || s.autofire !== false || s.quality != 'auto') wrong.push('controls');
+        const n = [0, 10, 30, 100, 300, 1000, 3000, 10000], f = [0, 1, 3, 10, 30, 100];
+        if (d.splats < n[d.skin] || d.wins < f[d.fit]) wrong.push('wears something locked');
+        for (const x of ['home', 'settings', 'locker', 'home']) G.setScreen(x);
+        G.start('match'); await new Promise(r => setTimeout(r, 60)); G.leave();
+        if (document.querySelector('.myname').textContent.includes('<')) wrong.push('name');
+        return wrong;
+      }, b);
+      ok('save file ' + b.slice(0, 46), !r.length, r);
+    }
+    ok('good settings are kept', await q.evaluate(() => { localStorage.setItem('knucklebomb', '{"set":{"pad":"trackpad","aim":"high","autofire":true,"quality":"low","sens":2}}'); G.save.load(); G.ui.cleanSave(); const s = G.save.data.set; return s.pad == 'trackpad' && s.aim == 'high' && s.autofire && s.quality == 'low' && s.sens == 2; }));
+    const u = await q.evaluate(() => {
+      const out = [], d = G.save.data, card = (t, i) => { G.setScreen('locker'); document.querySelector(`[data-tab=${t}]`).click(); return document.querySelectorAll('.card')[i]; };
+      const text = () => { G.setScreen('home'); const b = document.querySelector('.next'); return b.hidden ? 'none' : b.innerText.replace(/\s+/g, ' '); };
+      Object.assign(d, { splats: 9, wins: 0, skin: 0, fit: 0 }); card('skin', 1).click(); if (d.skin != 0) out.push('wore a locked skin');
+      document.querySelector('[data-tab=char]').click(); document.querySelectorAll('.card')[0].click(); if (d.skin || d.fit || JSON.parse(localStorage.knucklebomb).skin) out.push('locked thing worn on the way');
+      if (!/9 \/ 10 splats/.test(text())) out.push('bar at 9: ' + text());
+      d.splats = 10; card('skin', 1).click(); if (d.skin != 1) out.push('10 splats did not unlock');
+      card('fit', 1).click(); if (d.fit) out.push('wore a locked outfit'); d.wins = 1; card('fit', 1).click(); if (d.fit != 1) out.push('1 win did not unlock');
+      Object.assign(d, { splats: 1e4, wins: 100 }); if (text() != 'none') out.push('something left: ' + text());
+      card('skin', 7).click(); card('fit', 5).click(); if (d.skin != 7 || d.fit != 5) out.push('last ones'); G.setScreen('home');
+      dispatchEvent(new StorageEvent('storage', { key: 'knucklebomb', newValue: '{"splats":20000,"wins":"x"}' })); if (d.splats != 20000 || d.wins != 100) out.push('two tabs');
+      return out;
+    });
+    ok('unlocking at the right numbers', !u.length, u);
+    await q.close();
+    const z = await open('#room=qwbty', () => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } }); });
+    await wait(500); ok('works without storage', await z.evaluate(() => { G.start('match'); G.leave(); return G.screen == 'home'; }));
+    ok('the link fills in the code', await z.evaluate(() => document.querySelector('#code').value) == 'QWBTY');
+    ok('no errors from save files', !er.length, er);
+  });
+}
+
+// throw everything about
+async function locker() {
+  await run({ w: 1100, h: 640 }, async (p, er) => {
+    await noDraw(p);
+    await click(p, act('home', 'locker')); await tick(p, 10);
+    const box = await p.evaluate(() => { const b = document.querySelector('#lkstage').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+    const state = () => p.evaluate(() => G.locker.state()), rest = async () => { for (let i = 0; i < 60 && (await state()).some(o => o.mode != 'rest'); i++) await tick(p, 10); return (await state()).every(o => o.mode == 'rest'); };
+    const inside = s => s.every(o => isFinite(o.x + o.y) && Math.abs(o.x) <= o.hw + 1 && o.y > -1.5 && o.y < o.top + 2.5);
+    const mx = box[0] + box[2] * .28, gx = box[0] + box[2] * .72, my = box[1] + box[3] * .55;
+    let fine = true, flew = false;
+    for (const [x, tx, ty] of [[mx, 900, -300], [gx, -200, 200], [mx, 300, 900], [gx, 2000, -500]]) {
+      await rest(); await p.mouse.move(x, my); await p.mouse.down();
+      for (let i = 1; i < 7; i++) { await p.mouse.move(x + (tx - x) * i / 6, my + (ty - my) * i / 6); fine &&= inside(await state()); }
+      await p.mouse.up(); await tick(p, 2);
+      for (let i = 0; i < 6; i++) { const s = await state(); fine &&= inside(s); flew ||= s.some(o => o.mode == 'fly'); await tick(p, 4); }
+    }
+    ok('things fly', flew); ok('and never leave the stage', fine, await state()); ok('everything lands back on its stand', await rest(), await state());
+    await p.mouse.move(mx, my); await p.mouse.down(); await p.mouse.move(mx + 30, my - 250, { steps: 4 }); await tick(p, 2);
+    await p.evaluate(() => dispatchEvent(new Event('blur'))); await tick(p, 2); ok('losing the window lets go', (await state()).every(o => o.mode != 'held'), await state()); await p.mouse.up();
+    await rest(); await p.mouse.move(gx, my); await p.mouse.down(); await p.mouse.move(gx + 30, my - 250, { steps: 4 }); await p.keyboard.press('Escape'); await tick(p, 2); await p.mouse.up();
+    ok('Esc while holding one', await screen(p) == 'home'); await wait(420);
+    await click(p, act('home', 'locker')); ok('and it is back on its stand', (await state()).every(o => o.mode == 'rest'));
+    await p.setViewportSize({ width: 500, height: 800 }); await tick(p, 5); await p.setViewportSize({ width: 1100, height: 640 }); await tick(p, 5);
+    for (let i = 0; i < 20; i++) await p.evaluate(i => { document.querySelectorAll('.tab')[i % 4].click(); document.querySelectorAll('.card')[i % 4].click(); }, i);
+    await p.waitForFunction(() => [...document.querySelectorAll('.card .pic')].every(c => c.dataset.ready), null, { timeout: 20000 });
+    ok('every card has a picture', await p.evaluate(() => [...document.querySelectorAll('.card .pic')].every(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 == 3 && v > 200))));
+    await p.keyboard.press('Tab'); ok('keys reach the locker', await p.evaluate(() => !!document.activeElement.closest('[data-s=locker]')));
+    ok('no errors in the locker', !er.length, er);
+  });
+}
+// the Fire button: hold, tap, and every way to let go
+async function fire() {
+  await run({ w: 1100, h: 640 }, async (p, er) => {
+    await noDraw(p); await click(p, act('home', 'locker')); await tick(p, 4);
+    await p.evaluate(() => { window.heard = []; const f = G.audio.play; G.audio.play = (n, o) => { heard.push([n, o?.pitch || 1]); f(n, o); }; });
+    const F = () => p.evaluate(() => { const k = getComputedStyle(document.querySelector('#lkfire')).getPropertyValue('--k'); return { ...G.locker.fire, css: +k, back: G.locker.state()[1].back }; });
+    const snap = async n => { if (!shots) return; await p.evaluate(() => { draw = true; }); await tick(p, 2); await p.screenshot({ path: `${shots}/${n}.png` }); await p.evaluate(() => { draw = false; }); };
+    const full = () => p.waitForFunction(() => !G.locker.fire.on && G.locker.fire.k == 1, null, { timeout: 6000 }), [x, y] = await at(p, '#lkfire');
+    await p.mouse.click(x, y); await tick(p, 2); let f = await F(); ok('a tap is a short pop', !f.on && f.shots > 0 && f.shots < 12, f);
+    await full(); await p.mouse.move(x, y); await p.mouse.down(); await wait(1500); f = await F();
+    ok('holding keeps firing', f.on && f.shots > 15 && f.k < .8 && f.k > .4, f); ok('the fill follows', Math.abs(f.css - f.k) < .03, f); ok('the gun is pushed back', f.back > .1, f);
+    await snap('fire');
+    await p.waitForFunction(() => !G.locker.fire.on, null, { timeout: 8000 }); f = await F(); ok('it runs out by itself', f.k < .3, f);
+    const pitch = await p.evaluate(() => heard.filter(h => h[0] == 'minigun').map(h => h[1])); ok('and the pitch climbs near the end', pitch[0] == 1 && Math.max(...pitch) > 1.4, Math.max(...pitch));
+    const s0 = (await F()).shots; await wait(300); ok('still holding does not start again', (await F()).shots == s0); await p.mouse.up();
+    const stops = async (name, go) => { await full(); await p.mouse.move(x, y); await p.mouse.down(); await wait(150); const was = (await F()).on; await go(); await tick(p, 1); f = await F(); ok(name + ' stops it', was && !f.on, [was, f]); await p.mouse.up(); };
+    await stops('letting go', () => p.mouse.up()); await stops('sliding off', () => p.mouse.move(x, y - 200)); await stops('another window', () => p.evaluate(() => dispatchEvent(new Event('blur'))));
+    await p.evaluate(() => document.querySelector('#lkfire').focus());
+    for (const k of ['Space', 'Enter']) { await full(); await p.keyboard.down(k); await wait(400); await p.keyboard.down(k); f = await F(); await p.keyboard.up(k); ok('hold ' + k, f.on && !(await F()).on, f); }
+    await stops('closing the locker', () => p.keyboard.press('Escape')); ok('and the locker closed', await screen(p) == 'home'); await wait(420);
+    // every gun at its own speed
+    await click(p, act('home', 'locker')); await click(p, '[data-tab=gun]'); const n = await p.evaluate(() => document.querySelectorAll('.card').length), slow = [];
+    for (let i = 0; i < n; i++) {
+      await p.evaluate(i => { document.querySelectorAll('.card')[i].click(); }, i); await full(); const a = (await F()).shots;
+      await p.evaluate(() => { heard.length = 0; }); await p.mouse.move(x, y); await p.mouse.down(); await wait(350); await snap('fire-' + i); await p.mouse.up();
+      const k = (await F()).shots - a, [id, snd] = await p.evaluate(() => [G.save.data.load[0], heard.map(h => h[0])]); if (k < 1 || !snd.includes(id)) slow.push([id, k]);
+    }
+    ok('all ' + n + ' guns fire with their own sound', !slow.length, slow); ok('no errors while firing', !er.length, er);
+  });
+}
+
+async function sound() {
+  await run({ w: 900, h: 560 }, async (p, er) => {
+    await noDraw(p);
+    // nothing may clip, and everything must end
+    const r = await p.evaluate(async () => {
+      const T = G.audio.test, out = {}, loud = b => { let m = 0; for (let c = 0; c < 2; c++) for (const v of b.getChannelData(c)) m = Math.max(m, Math.abs(v)); return m; };
+      const all = [...new Set([...T.names(), ...T.ui()])], a = await T.render(all.length * .12 + 5, all.map((n, i) => [i * .12, () => T.sound(n, 1.5)])); out.peak = loud(a.out); out.n = all.length;
+      const d = a.out.getChannelData(0); out.tail = 0; for (let i = d.length - 20000; i < d.length; i++) out.tail = Math.max(out.tail, Math.abs(d[i]));
+      const q = []; for (let i = 0; i < 60; i++) q.push([i * .03, () => { for (const n of ['boom', 'bigboom', 'minigun', 'siren', 'yell']) T.sound(n, 1.5); }]);
+      out.pile = loud((await T.render(4, q)).out); return out;
+    });
+    ok(`${r.n} sounds stay under the ceiling`, r.peak > .1 && r.peak < .9 && r.pile < .9, r); ok('and all stop', r.tail < .01, r);
+    await p.evaluate(() => { window.said = []; const u = G.audio.ui; G.audio.ui = n => { said.push(n); u(n); }; });
+    const quiet = [], press = [];
+    for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'locker']) {
+      await p.evaluate(s => G.setScreen(s), s); await tick(p, 2);
+      for (const [i, b] of (await p.$$(`[data-s=${s}] button, [data-s=${s}] input`)).entries()) {
+        const q = await b.boundingBox(); if (!q || !await b.evaluate((e, [x, y]) => { const t = document.elementFromPoint(x, y); return t && (e.contains(t) || t.closest('.slide')?.contains(e)); }, [q.x + q.width / 2, q.y + q.height / 2])) continue;
+        await p.mouse.move(2, 300); await p.evaluate(() => { said.length = 0; }); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2);
+        const n = await p.evaluate(() => said.filter(x => x == 'hover').length); if (n != 1) quiet.push([s, i, n]);
+      }
+    }
+    ok('every control has one hover sound', !quiet.length, quiet);
+    for (const [s, sel] of [['home', '[data-act=roll]'], ['locker', '.card'], ['locker', '[data-tab=gun]'], ['locker', '.slot'], ['settings', '[data-v=high]'], ['settings', '[data-set=autofire]'], ['settings', '.tog span'], ['home', '[data-act=settings]']]) {
+      await p.evaluate(s => G.setScreen(s), s); if (sel == '.slot') await click(p, '[data-tab=gun]'); await p.evaluate(() => { said.length = 0; }); await click(p, `[data-s=${s}] ${sel}`);
+      const n = await p.evaluate(() => said.filter(x => x != 'hover')); if (n.length != 1) press.push([s, sel, n]);
+    }
+    ok('and one press sound', !press.length, press);
+    const st = () => p.evaluate(() => G.audio.stats().state);
+    ok('sound is awake after the first click', await st() == 'running');
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(300);
+    ok('quiet in a hidden tab', await st() == 'suspended');
+    await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await wait(400);
+    ok('music returns with the tab', await st() == 'running');
+    // three seconds of blasts in a row
+    await p.evaluate(() => { G.start('match'); G.setScreen('settings'); });
+    const f = await p.evaluate(async () => {
+      const fx = await import('./js/fx.js'), L = G.scene.children.find(o => o.isPointLight && 'power0' in o); let was = 0, n = 0;
+      for (let i = 0; i < 90; i++) { if (i % 4 == 0) G.fx.explode(G.cam.position.clone().addScalar(6), 4, { quiet: 1 }); const a = L.power0; if (a > was * 1.5 + 30) n++; G.raw = 1 / 30; fx.update(G, 1 / 30); was = L.power0; }
+      return n / 3;
+    });
+    ok('at most three flashes a second', f > 0 && f <= 3, f);
+    ok('no errors with sound', !er.length, er);
+  });
+}
+
+module.exports = { run, ok, tick, screen, check };
+(async () => {
+  if (want('menus')) await menus();
+  if (want('hud')) await hud();
+  if (want('touch')) await hud(true);
+  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, locker, fire, sound })) if (want(k)) await f();
+  if (want('duel')) await duel(true);
+  console.log(bad ? bad + ' FAILED' : 'ALL PASS');
+  process.exitCode = bad ? 1 : 0;
+})();

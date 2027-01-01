@@ -8,11 +8,11 @@ import { EMOTES } from './anim.js';
 
 // Names come from the same two word lists the net module uses, so they read the same on every screen.
 // brave: fights on when hurt. zip: hops, slides and flings. greed: bananas and crates. drives: loves a car. taunt: shows off.
-const CAST = [
-  ['Big Banana', .9, .3, .5, .5, .6], ['Tiny Kong', .8, .9, .4, .2, .5], ['Mad Mango', 1, .6, .2, .6, .4], ['Lazy Peel', .4, .2, .7, .9, .8],
-  ['Loud Gorilla', .8, .4, .4, .5, 1], ['Sir Coconut', .6, .5, .9, .3, .7], ['Turbo Chimp', .6, 1, .5, .9, .4], ['Sneaky Bongo', .3, .8, .8, .2, .3],
+export const CAST = [
+  ['Big Banana', .9, .3, .5, .5, .6], ['Tiny Chimp', .8, .9, .4, .2, .5], ['Mad Mango', 1, .6, .2, .6, .4], ['Lazy Peel', .4, .2, .7, .9, .8],
+  ['Loud Monke', .8, .4, .4, .5, 1], ['Sir Coconut', .6, .5, .9, .3, .7], ['Turbo Chimp', .6, 1, .5, .9, .4], ['Sneaky Bongo', .3, .8, .8, .2, .3],
   ['Funky Monke', .6, .7, .5, .3, 1], ['Grumpy Knuckles', 1, .4, .3, .4, .2], ['Sir Bongo', .5, .6, .6, .6, .8], ['Turbo Peel', .5, 1, .7, .4, .5],
-  ['Mad Coconut', 1, .8, .2, .7, .5], ['Sneaky Mango', .3, .9, 1, .1, .4], ['Loud Kong', .9, .5, .3, .5, 1], ['Grumpy Chimp', .9, .3, .5, .3, .2],
+  ['Mad Coconut', 1, .8, .2, .7, .5], ['Sneaky Mango', .3, .9, 1, .1, .4], ['Loud Bongo', .9, .5, .3, .5, 1], ['Grumpy Chimp', .9, .3, .5, .3, .2],
 ];
 // gravity and upward kick of things that fly in an arc, so bots can aim over the distance
 const ARC = { toaster: [17, 2.2], freeze: [10, 1.4], disco: [20, 4], jam: [22, 5], nuke: [9, 3.5], blackhole: [13, 3] };
@@ -56,7 +56,7 @@ function fill(n) {
   if (!G.isHost || G.mode == 'menu') return;
   const bots = [], all = [...G.players.values()].filter(p => !p.dummy);
   for (const p of all) if (p.bot) bots.push(p);
-  n = clamp(n | 0, 0, SEATS - (all.length - bots.length));
+  n = clamp(n | 0, 0, (dueling() ? 2 : SEATS) - (all.length - bots.length));
   // the ones with the fewest bananas leave first
   bots.sort((a, b) => a.score - b.score);
   for (let i = bots.length; i > n; i--) remove(bots.shift().id);
@@ -102,7 +102,7 @@ function fresh(b) {
     think: (order++ % 7) * THINK / 7, target: null, goal: '', goalT: 0, want: false, at: -1, last: -1, react: 0, track: 0, lostT: 0,
     ex: 0, ey: 0, tx: 0, ty: 0, errT: 0, burst: 0, rest: 0, side: Math.random() < .5 ? 1 : -1, sideT: 0, hopT: G.time + rr(.5, 2), slideT: 0,
     anchorT: G.time, tries: 0, freeT: 0, fx: 0, fz: 0, swapT: 0, goldOff: 0, hurtBy: null, hurtT: -9, taunt: 0, powerT: 0, scan: 0, rideT: 0, rideOff: 0, backT: 0, jets: false,
-    lowWall: false, duel: false, cheer: 0,
+    lowWall: false, duel: false, cheer: 0, hid: 0, hidAt: 0, open: 0, nerve: rr(1.5, 3.5), coverOff: 0, unseen: 9, from: G.time, zoomT: 0,
   });
 }
 function chaosKind() { return G.chaos?.active?.k || G.chaos?.warn?.k || ''; }
@@ -130,6 +130,8 @@ function look(p, b) {
     if (sees(p, q)) b.seen.set(q.id, G.time);
   }
 }
+// a duel: one careful opponent, as good as the person in front of it
+const dueling = () => G.mode == 'duel';
 const visible = (b, id, ago = .3) => G.time - (b.seen.get(id) ?? -99) < ago;
 
 function choose(p, b) {
@@ -160,14 +162,15 @@ function choose(p, b) {
   b.burst = 0;
   return best;
 }
-const smart = b => clamp(skill + b.bias, .02, .95);
+const smart = b => dueling() ? clamp(G.save.data.duelSkill ?? .35, .05, .95) : clamp(skill + b.bias, .02, .95);
 function weaponFor(p, b, d) {
   if (WEAPONS[p.w]?.power || chaosKind() == 'minigun' || G.time < b.swapT) return;
   let best = p.w, top = -9;
   for (const k of p.load) {
     const D = G.weapons.defs?.[k];
     if (!D || D.power) continue;
-    let s = (d < D.range * .85 ? 2 : 0) - Math.abs(D.range * .4 - d) / 22 + (b.fav[k] || 0) + (k == p.w ? .4 : 0);
+    const far = Math.min(D.range, 80);
+    let s = (d < far * .85 ? 2 : 0) - Math.abs(far * .4 - d) / 22 + (b.fav[k] || 0) + (k == p.w ? .4 : 0);
     if (D.clip && p.ammo[k] === 0) s -= 1.5;
     if (s > top) { top = s; best = k; }
   }
@@ -232,6 +235,58 @@ function decide(p, b, foe) {
   if (foe) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
   if (over || !b.goal) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3 + n.y * .5, 7);
 }
+// duel: fight in the open for a while, go behind something to reload or when it hurts, then peek out again
+function blocked(n, foe) {
+  A.copy(foe.p).y += foe.eye * foe.scale;
+  B.set(n.x, n.y + 1.5, n.z).sub(A);
+  const d = B.length();
+  ray++;
+  return d > 1 && !!W.ray(A, B.multiplyScalar(1 / d), d - .5);
+}
+function place(p, b, foe, hide) {
+  const want = clamp((G.weapons.defs?.[p.w]?.range || 20) * .42, 5, 15);
+  let best = null, top = -1e9;
+  for (let i = 0, n = 0; i < 40 && n < 10; i++) {
+    const q = pick(nav.nodes), l = Math.hypot(q.x - p.p.x, q.z - p.p.z);
+    if (l > 13 || l < 1.5 || Math.abs(q.y - p.p.y) > 4) continue;
+    n++;
+    const d = Math.hypot(q.x - foe.p.x, q.z - foe.p.z), s = -l - Math.abs(d - want) * (hide ? .25 : .7) - (d < 4 ? 8 : 0);
+    if (s > top && blocked(q, foe) == hide) { top = s; best = q; }
+  }
+  if (!best) return false;
+  aimFor(p, b, hide ? 'cover' : 'peek', best.x, best.y, best.z, hide ? 3 : 2.5);
+  b.hid = 0;
+  return true;
+}
+function tactics(p, b, foe) {
+  if (!foe) { b.hid = 0; if (G.time > b.goalT || !b.goal) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3, 4); return; }
+  const see = visible(b, foe.id, .25), D = G.weapons.defs?.[p.w], empty = (G.weapons.reloading?.(p) ?? -1) >= 0 || !!D?.clip && p.ammo[p.w] === 0;
+  b.open = see ? b.open + THINK : Math.max(0, b.open - THINK * .5);
+  if (see) b.unseen = 0;
+  else if ((b.unseen += THINK) > .7) b.lost = true;
+  // everybody needs a moment when somebody comes around a corner
+  if (see && b.lost) { b.lost = false; b.react = G.time + rr(.24, .42) + (1 - smart(b)) * .2; b.track *= .3; b.burst = 0; }
+  const late = G.time - b.from > 50; // time runs out, so go and get it
+  if (b.goal == 'cover') {
+    if (!b.hid && G.time < b.goalT) return;
+    // found behind it: stay no longer
+    const found = see && G.time - b.hidAt > .55;
+    if (b.hid && !found && !late && (empty || G.time < b.hid)) return;
+    b.hid = b.open = 0;
+    b.coverOff = G.time + rr(2.5, 5);
+    b.nerve = rr(1.8, 4);
+    b.goal = '';
+  } else if (see && !late && G.time > b.coverOff && (empty || b.open > b.nerve || G.time - b.hurtT < .4 && p.hp < foe.hp - 20)) {
+    if (place(p, b, foe, true)) return;
+    b.coverOff = G.time + 1.5;
+  }
+  if (see) { if (b.goal != 'hunt' || G.time > b.goalT) aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, 1); return; }
+  if (b.goal && G.time < b.goalT) return;
+  if (b.unseen < 4 && Math.random() < .6 && place(p, b, foe, false)) return;
+  // no peeking through walls: only a rough idea where the other one is
+  const e = Math.min(6, 1 + b.unseen);
+  aimFor(p, b, 'hunt', foe.p.x + rr(-e, e), foe.p.y, foe.p.z + rr(-e, e), rr(1.2, 2));
+}
 function findPath(p, b) {
   if (paths > 0) return;
   paths++;
@@ -257,9 +312,9 @@ function think(p, b) {
   if (p.power && !WEAPONS[p.w]?.power && foe && visible(b, foe.id) && d > 9 && d < 34) {
     if ((b.powerT += THINK) > lerp(11, 1, skill)) { b.powerT = 0; G.weapons.power?.(p); b.react = Math.max(b.react, G.time + .35); }
   }
-  decide(p, b, foe);
+  if (dueling()) tactics(p, b, foe); else decide(p, b, foe);
   // stuck?
-  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt) {
+  if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || b.hid) {
     b.anchor.copy(p.p);
     b.anchorT = G.time;
     b.tries = 0;
@@ -293,7 +348,7 @@ function follow(p, b, c) {
   const dy = n.y - p.p.y, gone = dy > .8 && W.ground(n.x, n.z, n.y + .6) < n.y - 1.6;
   if (l < (p.ground ? 1.25 : 1.7) + Math.hypot(p.v.x, p.v.z) * .05 && (Math.abs(dy) < 1.5 || gone || kind == DROP && dy < 0 && p.ground)) {
     b.last = n.i;
-    if (++b.at >= b.path.length) { b.at = -1; b.goalT = Math.min(b.goalT, G.time + .1); return false; }
+    if (++b.at >= b.path.length) { b.at = -1; if (b.goal != 'cover') b.goalT = Math.min(b.goalT, G.time + .1); return false; }
     n = nav.nodes[b.path[b.at] >> 2]; kind = b.path[b.at] & 3;
     dx = n.x - p.p.x; dz = n.z - p.p.z; l = Math.hypot(dx, dz);
   }
@@ -329,7 +384,7 @@ function dance(p, b, c, q, d, dt) {
   if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5); if (Math.random() < .6) b.side = -b.side; }
   const s = b.side * (1 - Math.abs(k) * .55);
   c.x = dx * k - dz * s; c.z = dz * k + dx * s;
-  if (p.ground && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5); b.jets = Math.random() < .35; }
+  if (p.ground && G.time > b.hopT) { c.jump = true; b.hopT = G.time + lerp(3, 1, b.zip) * rr(.6, 1.5) * (dueling() && d > 9 ? 2.5 : 1); b.jets = Math.random() < .35; }
   if (!p.ground && b.jets && p.fuel > .25) c.jet = true;
   // drop on them from above
   if (!p.ground && p.p.y - q.p.y > 3.5 && d < 7 && flat(p.p, q.p) < 3 && Math.random() < dt * 5) c.slam = true;
@@ -361,10 +416,16 @@ function steer(p, b, dt, foe) {
   if (b.want) findPath(p, b);
   if (G.time < b.taunt) return;
   const d = foe ? Math.max(.5, flat(p.p, foe.p)) : 99, fight = foe && visible(b, foe.id, .5) && Math.abs(foe.p.y - p.p.y) < 9;
-  const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car'].includes(b.goal);
+  const range = G.weapons.defs?.[p.w]?.range || 20, busy = ['up', 'hide', 'run', 'flee', 'gold', 'crate', 'car', 'cover'].includes(b.goal);
   b.duel = false;
+  const cx = b.goalP.x - p.p.x, cz = b.goalP.z - p.p.z, cl = Math.hypot(cx, cz);
+  if (b.goal == 'cover' && p.ground && cl < 2.3) {
+    if (!b.hid) { b.hidAt = G.time; b.hid = G.time + rr(.9, 1.8); }
+    if (cl > .4) { c.x = cx / cl * .6; c.z = cz / cl * .6; }
+    return;
+  }
   if (G.time < b.freeT) { c.x = b.fx; c.z = b.fz; c.jet = b.jets; }
-  else if (fight && !busy && d < Math.max(7, Math.min(range * .8, 24))) { b.duel = true; dance(p, b, c, foe, d, dt); }
+  else if (fight && !busy && d < Math.max(7, Math.min(range * .8, dueling() ? 30 : 24))) { b.duel = true; dance(p, b, c, foe, d, dt); }
   else if (!follow(p, b, c)) {
     const x = b.goalP.x - p.p.x, z = b.goalP.z - p.p.z, l = Math.hypot(x, z);
     if (b.goal && b.goal != 'up' && l > .5) { c.x = x / l; c.z = z / l; if (b.goalP.y - p.p.y > 1.5 && l < 6) { c.jump ||= p.ground; c.jet = true; } }
@@ -383,6 +444,10 @@ function shoot(p, b, dt, foe) {
   const D = G.weapons.defs?.[p.w], s = smart(b);
   let yaw = p.yaw, pitch = 0, ready = false, d = 99;
   p.firing = false;
+  // far away and standing on something: aim down the gun, which is slower to walk with
+  const far = !!foe && !!D && visible(b, foe.id, .45) && p.ground && !b.body.sliding && p.p.distanceTo(foe.p) > (p.w == 'sniper' ? 6 : 9);
+  b.zoomT = far ? b.zoomT + dt : 0;
+  p.zoom = b.zoomT > .15 && s > .15 ? 1 : 0;
   if (foe && D && visible(b, foe.id, .45)) {
     b.lostT = 0;
     if (G.time > b.react) b.track += dt;
@@ -397,7 +462,7 @@ function shoot(p, b, dt, foe) {
     // human hands: a wandering error that settles down the longer they track somebody
     if ((b.errT -= dt) < 0) {
       b.errT = rr(.3, .65);
-      const run = Math.hypot(foe.v.x, foe.v.z), e = lerp(.3, .02, Math.sqrt(s)) * (1 + 1.9 * Math.exp(-b.track * 1.1)) * (1 + Math.min(run, 22) * .035);
+      const run = Math.hypot(foe.v.x, foe.v.z), e = lerp(.3, .02, Math.sqrt(s)) * (1 + 1.9 * Math.exp(-b.track * 1.1)) * (1 + Math.min(run, 22) * .035) * (p.zoom ? .75 : 1);
       b.tx = gauss() * e * 1.3; b.ty = gauss() * e * .8;
     }
     yaw = Math.atan2(-aim.x, -aim.z) + b.ex;
@@ -406,7 +471,8 @@ function shoot(p, b, dt, foe) {
   } else {
     b.track = Math.max(0, b.track - dt);
     const c = b.body, v = Math.hypot(c.x, c.z);
-    if (v > .3) yaw = Math.atan2(-c.x, -c.z);
+    if (b.hid && foe) yaw = Math.atan2(p.p.x - foe.p.x, p.p.z - foe.p.z);
+    else if (v > .3) yaw = Math.atan2(-c.x, -c.z);
   }
   const ease = 1 - Math.exp(-dt * 6);
   b.ex += (b.tx - b.ex) * ease; b.ey += (b.ty - b.ey) * ease;
@@ -503,7 +569,14 @@ export function init(g) {
   G.on('spawn', d => {
     const p = G.players.get(d.id), b = brains.get(d.id);
     if (b) fresh(b);
-    if (p && isBot(p) && G.mine(p) && p.load.length) p.w = pick(p.load);
+    if (p && isBot(p) && G.mine(p) && p.load.length) p.w = dueling() ? p.load[0] : pick(p.load);
+  });
+  // the next round is a little harder or easier
+  G.on('duelend', d => {
+    const win = G.players.get(d.win), data = G.save.data;
+    if (!win || ![...G.players.values()].some(isBot)) return;
+    data.duelSkill = clamp((data.duelSkill ?? .35) + (win.bot ? -.07 : .06), .05, .95);
+    G.save.write();
   });
   G.on('hurt', d => {
     const b = brains.get(d.id);
@@ -522,7 +595,7 @@ export function init(g) {
     }
     const b = brains.get(k.id);
     if (!b || !isBot(k) || !G.mine(k) || G.vehicles?.of?.(k.id)) return;
-    b.cheer = G.time + .35;
+    b.cheer = G.time + (dueling() ? .1 : .35);
   });
 }
 export function reset(g, mode) {
@@ -532,7 +605,7 @@ export function reset(g, mode) {
   tuneT = 0;
   if (mode == 'menu' || !G.isHost || !W?.collide) return;
   if (mode == 'practice') return addDummies();
-  fill(SEATS);
+  if (mode != 'duel') fill(SEATS); // js/duel.js asks for its one bot
   ready();
 }
 function ready() {
@@ -559,8 +632,30 @@ function cheer(p, b) {
   b.taunt = G.time + 1.3;
   G.send('emote', { id: p.id, k: pick(EMOTES) });
 }
+// the match is over: put the controls down, land and stand there
+function rest(dt) {
+  for (const p of G.players.values()) {
+    if (!p.bot || !p.alive || !G.mine(p)) continue;
+    p.firing = p.jet = false;
+    if (G.vehicles?.of?.(p.id)) {
+      Object.assign(wheel, { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false });
+      G.vehicles.drive(p, wheel);
+      continue;
+    }
+    // the clock stands still now, so nothing would wear off
+    if (G.phase != 'play') for (const k in p.st) p.st[k] = 0;
+    const b = brain(p), c = b.body;
+    b.from = G.time;
+    if (b.cheer && G.time > b.cheer) { b.cheer = 0; G.send('emote', { id: p.id, k: pick(EMOTES) }); }
+    c.x = c.z = 0;
+    c.jump = c.jet = c.slide = c.slam = false;
+    move(p, c, dt);
+  }
+}
 export function update(g, dt) {
-  if (G.mode == 'menu' || G.phase != 'play' || !dt || !W?.collide) return;
+  if (G.mode == 'menu' || !dt || !W?.collide) return;
+  const round = dueling() ? G.rules?.duel?.phase : '';
+  if (G.phase != 'play' || round == 'ready' || round == 'end') return rest(dt);
   paths = 0;
   if (G.mode == 'match' && G.isHost && (tuneT += dt) > 5) { tuneT = 0; tune(); }
   for (const p of G.players.values()) {

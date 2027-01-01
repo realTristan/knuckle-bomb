@@ -6,14 +6,14 @@ import * as THREE from 'three';
 import { V, arr, clamp, lerp, rr, rng } from './core.js';
 import { toon } from './toon.js';
 
-const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, REACH = 4.6, RATE = 1 / 12;
-// size: mesh scale. len, rad: two upright cylinders at +-len. seat: where the rider's feet go, in metres
+const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, AWAY = 30, REACH = 4.6, RATE = 1 / 12;
+// armor: how much of each hit still reaches the rider. size: mesh scale. len, rad: two upright cylinders at +-len. seat: where the rider's feet go, in metres
 export const KINDS = {
-  buggy: { hp: 260, size: 1.25, r: 2.2, h: 3.5, len: 1.3, rad: 1.5, seat: [0, .6, -.55], cam: [9.5, 5], armor: .6,
+  buggy: { hp: 260, size: 1.25, r: 2.2, h: 3.5, len: 1.3, rad: 1.5, seat: [0, .6, -.55], cam: [9.5, 5], armor: .45,
     top: 23, boost: 36, back: 10, acc: 24, turn: 2.5, grip: 7, drift: 1.5 },
-  tank: { hp: 650, size: 1.1, r: 2.5, h: 3.2, len: .9, rad: 2, seat: [0, 1.5, -.8], cam: [11, 5.6], armor: .15,
+  tank: { hp: 650, size: 1.1, r: 2.5, h: 3.2, len: .9, rad: 2, seat: [0, 1.5, -.8], cam: [11, 5.6], armor: .08,
     top: 10, boost: 10, back: 7, acc: 16, turn: 1.7, grip: 12, drift: 12 },
-  chopper: { hp: 300, size: 1.2, r: 2.3, h: 3.6, len: 0, rad: 1.9, seat: [0, .5, .3], cam: [13, 5], armor: .3, hide: true,
+  chopper: { hp: 300, size: 1.2, r: 2.3, h: 3.6, len: 0, rad: 1.9, seat: [0, .5, .3], cam: [13, 5], armor: .15, hide: true,
     top: 21, rise: 11, acc: 2.6, ceil: 46 },
 };
 // used when the map names no spots
@@ -41,7 +41,7 @@ const say = (k, v, d = {}) => G.send('veh', { i: v.i, k, ...d });
 export function init(g) {
   G = g;
   G.vehicles = {
-    list, KINDS, of, hurt, drive, snapshot, restore,
+    list, KINDS, of, hurt, drive, simulates, snapshot, restore,
     enter: p => ask(p), exit: p => leave(p),
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
     // host: put a new one somewhere. Gives back its index
@@ -114,7 +114,8 @@ function fresh(v) {
     steer: 0, pitch: 0, roll: 0, ground: true, climb: 0, fuel: 1, boosting: false, aimYaw: v.homeYaw, aimPitch: 0,
     seatYaw: v.kind == 'buggy' ? v.homeYaw : undefined, hideRider: !!v.K.hide,
     bounce: 0, bounceV: 0, lean: 0, leanV: 0, tilt: 0, kick: 0, spin: 0, roll0: 0, flash: 0, gunT: 0, bombT: 0, sndT: 0, smokeT: 0,
-    smashT: 0, sendT: 0, restT: 0, hpT: 0, stuckT: 0, stuck: 0, stuckP: v.p.clone(), padT: 0, netT: -9, emptyT: now, age: 0, through: 0,
+    smashT: 0, sendT: 0, restT: 0, hpT: 0, stuckT: 0, stuck: 0, stuckP: v.p.clone(), padT: 0, netT: -9, netAt: -9, emptyT: now, yawV: 0, toYawV: 0,
+    touchF: 0, touchB: 0, nf: V(), nb: V(), dry: false, bumpT: 0, edgeSide: 0, wallTurn: 0, brakeT: 0, brake: 0, free: 0, freeTurn: 0, freeDir: 1, tries: 0,
     to: v.p.clone(), toV: V(), toYaw: v.homeYaw, lastYaw: v.homeYaw, turnV: 0, vx: 0, vz: 0,
   });
   v.m.g.visible = true;
@@ -133,7 +134,7 @@ export function reset(g, md) {
   orders.clear();
   cam.on = false;
   W = G.world?.ground ? G.world : FLAT;
-  if (mode == 'menu') return;
+  if (mode == 'menu' || mode == 'duel') return;
   // the map marks them as buggy, buggy2, tank, chopper...
   let named = Object.entries(G.world?.spots || {}).filter(([n, p]) => p?.isVector3 && KINDS[n.replace(/\d+$/, '')]);
   if (!named.length) named = Object.entries(SPOTS);
@@ -147,7 +148,7 @@ export function reset(g, md) {
 // ---------- getting in and out ----------
 const near = (p, v, d) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < d && Math.abs(p.p.y - v.p.y) < 4;
 function ask(p) {
-  if (!p?.alive || of(p.id)) return false;
+  if (!p?.alive || p.king || of(p.id) || ['ice', 'bubble', 'dance'].some(k => p.st[k] > G.time)) return false;
   let best = null, d = REACH;
   for (const v of list) {
     const q = near(p, v, d) && !v.driver && !v.dead ? Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) : 99;
@@ -209,7 +210,9 @@ function unseat(id) {
 function hurt(v, dmg, o = {}) {
   if (typeof v == 'number') v = list.find(q => q.i == v);
   if (!v || v.dead || !(dmg > 0) || G.phase != 'play') return;
-  const by = typeof o.by == 'object' ? o.by?.id : o.by;
+  const by = typeof o.by == 'object' ? o.by?.id : o.by, rider = v.driver && v.driver !== by && P(v.driver);
+  // rules lets a part through. Without a by every client does this for its own players
+  if (rider && by) G.rules?.hit?.(rider, dmg, { by, w: o.w || v.kind });
   say('hurt', v, { hp: Math.round(Math.min(dmg, 400)), by: by ?? null });
 }
 function wreck(v, d) {
@@ -254,7 +257,7 @@ function popOut(p, at, v, yaw) {
 // ---------- messages ----------
 const host = from => from === G.me || from != null && from === G.net?.hostId;
 function onVeh(d, from) {
-  if (mode == 'menu' || !d) return;
+  if (mode == 'menu' || mode == 'duel' || !d) return;
   if (KINDS[d.k]) {
     if (!host(from) || !Array.isArray(d.p)) return;
     if (!list.some(v => v.i == d.i) && list.length > 11) return;
@@ -284,10 +287,16 @@ function onVeh(d, from) {
       if (from === G.me || !sim || v.dead || !d.p || !d.v) break;
       v.to.set(...d.p);
       v.toV.set(...d.v);
-      v.toYaw = d.yaw || 0;
-      if (now - v.netT > 1.5 || v.to.distanceToSquared(v.p) > 200) { v.p.copy(v.to); v.yaw = v.toYaw; }
-      v.netT = now;
-      v.age = 0;
+      {
+        // reports leave twelve times a second but arrive unevenly: keep a steady clock for them
+        const steps = Math.max(1, Math.round((now - v.netAt) / RATE)), due = v.netAt + steps * RATE, off = now - due, yaw = d.yaw || 0;
+        const turned = turnTo(v.toYaw, yaw) / (steps * RATE);
+        v.toYawV = steps < 5 ? clamp(turned, -4, 4) : 0;
+        v.toYaw = yaw;
+        if (now - v.netT > 1.5 || v.to.distanceToSquared(v.p) > 200) { v.p.copy(v.to); v.v.copy(v.toV); v.yaw = yaw; v.yawV = 0; }
+        v.netAt = steps < 5 && off > -.2 ? due + off * .15 : now;
+        v.netT = now;
+      }
       v.boosting = d.pitch > 0;
       break;
     case 'hurt': {
@@ -297,7 +306,10 @@ function onVeh(d, from) {
       v.flash = 1;
       if (by) { v.lastBy = by.id; v.lastByT = now; }
       play('hit', v.p, .7, .7);
-      if (by?.id == G.me) G.fx?.hitmark?.(false);
+      if (by?.id == G.me) {
+        G.fx?.hitmark?.(false);
+        if (d.hp >= 12 && !v.driver) G.fx?.pop?.('' + d.hp, V(v.p.x, v.p.y + v.K.h, v.p.z), 22, '#ffd9a8');
+      }
       if (G.isHost && v.hp <= 0) say('die', v, { by: P(v.lastBy) ? v.lastBy : null, p: arr(v.p) });
       break;
     }
@@ -330,7 +342,7 @@ function snapshot() {
 }
 const nums = a => Array.isArray(a) && a.length == 3 && a.every(x => Number.isFinite(x) && Math.abs(x) < 200);
 function restore(s) {
-  if (!Array.isArray(s?.v) || s.v.length > 12 || mode == 'menu') return;
+  if (!Array.isArray(s?.v) || s.v.length > 12 || mode == 'menu' || mode == 'duel') return;
   const seen = new Set();
   const good = s.v.filter(o => o && Object.hasOwn(KINDS, o.k) && Number.isInteger(o.i) && o.i >= 0 && o.i < 64 && nums(o.p) && nums(o.h));
   if (!good.length) return;
@@ -399,6 +411,11 @@ function step(v, dt) {
     if (G.isHost && now > v.backAt) say(v.kind, v, { p: arr(v.home), yaw: v.homeYaw });
     return;
   }
+  // left behind somewhere: back to its own spot, once nobody is near
+  if (G.isHost && !v.driver && now - v.emptyT > AWAY && (v.hp < v.maxHp || v.p.distanceToSquared(v.home) > 36)) {
+    v.emptyT = now - AWAY + 3;
+    if (![...G.players.values()].some(q => q.alive && !q.dummy && Math.min(q.p.distanceTo(v.p), q.p.distanceTo(v.home)) < 12)) return say(v.kind, v, { p: arr(v.home), yaw: v.homeYaw });
+  }
   const p = v.driver ? P(v.driver) : null;
   if (v.driver && !p?.alive) { unseat(v.driver); return; }
   const o = control(p), local = simulates(v);
@@ -406,8 +423,12 @@ function step(v, dt) {
   v.aimPitch = ease(v.aimPitch, p ? p.pitch : 0, 14, dt);
   if (local) {
     v.vx = v.v.x; v.vz = v.v.z;
-    if (v.kind == 'chopper') fly(v, p, o, dt); else roll(v, p, o, dt);
-    guard(v, dt);
+    // one frame is cut into small equal steps, so a slow computer drives the same road
+    const n = Math.max(1, Math.ceil(dt * 60 - .01)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      if (v.kind == 'chopper') fly(v, p, o, h); else roll(v, p, o, h);
+      guard(v, h);
+    }
     if (p) { squash(v, p); trigger(v, p, o, dt); }
     report(v, dt);
   } else follow(v, dt);
@@ -417,15 +438,22 @@ function step(v, dt) {
   if (G.isHost && v.hp < v.maxHp && (v.hpT -= dt) < 0) { v.hpT = 1.5; if (G.online) say('hp', v, { hp: Math.ceil(v.hp) }); }
   noise(v, p, dt);
 }
-// other clients: glide towards the last report
+// other clients: a soft spring pulls it to where the last report says it is by now
 function follow(v, dt) {
-  if (now - v.netT > 3) { v.v.multiplyScalar(Math.exp(-4 * dt)); return; }
-  v.age = Math.min(v.age + dt, .25);
-  a1.copy(v.to).addScaledVector(v.toV, v.age);
-  v.p.addScaledVector(v.toV, dt).lerp(a1, 1 - Math.exp(-12 * dt));
   v.vx = v.v.x; v.vz = v.v.z;
-  v.v.lerp(v.toV, 1 - Math.exp(-14 * dt));
-  v.yaw += turnTo(v.yaw, v.toYaw) * (1 - Math.exp(-12 * dt));
+  if (now - v.netT > 3) { v.v.multiplyScalar(Math.exp(-4 * dt)); v.yawV = 0; return; }
+  const age = clamp(now - v.netAt, 0, .25), bend = v.toYawV * age / 2, c = Math.cos(bend), s = Math.sin(bend), K = 11;
+  // it keeps turning the way it did, so follow the bend and not a straight line
+  a1.set(v.toV.x * c + v.toV.z * s, v.toV.y, v.toV.z * c - v.toV.x * s);
+  a2.copy(v.to).addScaledVector(a1, age);
+  a1.set(a1.x * c + a1.z * s, a1.y, a1.z * c - a1.x * s);
+  for (let n = Math.ceil(dt * 120), h = dt / n; n > 0; n--) {
+    a3.copy(a2).addScaledVector(a1, -(n - 1) * h).sub(v.p);
+    v.v.addScaledVector(a3, K * K * h).addScaledVector(a4.copy(a1).sub(v.v), 1 - Math.exp(-2 * K * h));
+    v.p.addScaledVector(v.v, h);
+    v.yawV += turnTo(v.yaw, v.toYaw + v.toYawV * (age - (n - 1) * h)) * 64 * h + (v.toYawV - v.yawV) * (1 - Math.exp(-16 * h));
+    v.yaw += v.yawV * h;
+  }
   if (v.kind != 'chopper') {
     const y = floorUnder(v);
     v.ground = v.p.y < y + .3;
@@ -437,7 +465,7 @@ function report(v, dt) {
   const still = !v.driver && v.v.lengthSq() < .05;
   v.restT = still ? v.restT + dt : 0;
   if ((v.sendT -= dt) > 0) return;
-  v.sendT = v.restT > .5 ? 2 : RATE;
+  v.sendT = v.restT > .5 ? 2 : Math.max(0, v.sendT + RATE);
   say('s', v, { id: v.driver, p: arr(v.p), v: arr(v.v), yaw: +v.yaw.toFixed(3), pitch: v.boosting ? 1 : 0 });
 }
 
@@ -460,13 +488,41 @@ function slope(v, ground, dt) {
   const L = v.len * 2, want = ground ? Math.atan2(clamp(v.gf - v.gb, -2, 2), L) : clamp(v.v.y * .022, -.45, .35);
   v.pitch = ease(v.pitch, want, ground ? 14 : 3, dt);
 }
+// the edge of the map for the whole body, not for each wheel: it takes away only the speed towards the outside,
+// softly and early, and gives back how hard the vehicle leans on it (0..1)
+const press = { x: 0, z: 0, k: 0 };
+function edge(v, dt) {
+  const K = v.K, fx = K.len * Math.abs(fwd.x) + K.rad + .1, fz = K.len * Math.abs(fwd.z) + K.rad + .1;
+  press.x = soft(v, 'x', (W.map?.bx ?? 36) - fx, dt);
+  press.z = soft(v, 'z', (W.map?.bz ?? 36) - fz, dt);
+  press.k = Math.max(Math.abs(press.x), Math.abs(press.z));
+}
+function soft(v, a, limit, dt) {
+  const s = Math.sign(v.p[a]) || 1, room = limit - Math.abs(v.p[a]), out = v.v[a] * s;
+  const cap = room > 0 ? Math.min(Math.sqrt(180 * room), room * 9) : 0;
+  if (out > cap) v.v[a] = cap * s;
+  if (room < 0) v.p[a] += s * room * (1 - Math.exp(-9 * dt));
+  return -s * clamp(1 - room / 2.5, 0, 1);
+}
+// whoever drives on against the edge is turned along it and a little back inside
+function turnIn(v, dir, steer, dt) {
+  const k = press.k, hx = fwd.x * dir, hz = fwd.z * dir, l = Math.hypot(press.x, press.z) || 1, inward = (hx * press.x + hz * press.z) / l;
+  if (!k || !dir || inward > .25) { if (!k) v.edgeSide = 0; return 0; }
+  if (Math.abs(steer) > .3) v.edgeSide = -Math.sign(steer) * (dir < 0 ? -1 : 1);
+  // the shorter way round, towards the middle when it stands straight
+  if (!v.edgeSide) {
+    const side = hz * press.x - hx * press.z;
+    v.edgeSide = Math.abs(side) > .08 * l ? Math.sign(side) : Math.sign(hz * -v.p.x - hx * -v.p.z) || 1;
+  }
+  return v.edgeSide * k * k * clamp((.3 - inward) * 3, 0, 1) * (v.kind == 'tank' ? 1.7 : 3) * dt;
+}
 function roll(v, p, o, dt) {
   const K = v.K, tank = v.kind == 'tank', floor = floorUnder(v), grav = 27 * (G.grav ?? 1);
   let run = v.v.x * fwd.x + v.v.z * fwd.z, slip = v.v.x * side.x + v.v.z * side.z;
 
   // up and down
   if (v.ground && floor > v.p.y - .4 && v.v.y <= .5) {
-    const y = v.p.y + clamp(floor - v.p.y, -12 * dt, (5 + Math.abs(run) * .55) * dt);
+    const y = v.p.y + clamp(floor - v.p.y, -12 * dt, (8 + Math.abs(run) * .6) * dt);
     v.climb = ease(v.climb, (y - v.p.y) / dt, 9, dt);
     v.p.y = y;
     v.v.y = 0;
@@ -486,11 +542,15 @@ function roll(v, p, o, dt) {
   }
 
   // engine and steering
-  const boost = !tank && o.boost && v.fuel > 0 && (o.fwd > 0 || run > 6);
+  // backing out of a dead end, see guard()
+  const out = v.free > 0 && o.fwd, want = out ? -v.freeDir : o.fwd;
+  v.free = Math.max(0, v.free - dt);
+  const boost = !out && !tank && o.boost && !v.dry && (o.fwd > 0 || run > 6);
   v.boosting = !!boost;
   v.fuel = clamp(v.fuel + (boost ? -dt / 1.9 : dt / 3.5), 0, 1);
-  if (!o.boost && v.fuel < .05) v.fuel = .05;
-  const gas = boost ? 1 : o.fwd, grip = v.ground ? 1 : .12, icy = W.icy || W.slippery ? .35 : 1;
+  // empty: it comes back when the key is let go or after a moment, instead of stuttering
+  if (!v.fuel) v.dry = true; else if (!o.boost || v.fuel > .3) v.dry = false;
+  const gas = boost ? 1 : want, grip = v.ground ? 1 : .12, icy = W.icy || W.slippery ? .35 : 1;
   if (gas > 0) { const top = boost ? K.boost : K.top * gas; if (run < top) run = Math.min(top, run + K.acc * (boost ? 1.9 : run < 0 ? 2.2 : 1) * grip * dt); else run = ease(run, top, 1.4, dt); }
   else if (gas < 0) run = Math.max(-K.back, run + gas * K.acc * (run > 0 ? 1.9 : .8) * grip * dt);
   else run = ease(run, 0, v.ground ? (p ? .9 : 2.5) : .05, dt);
@@ -499,13 +559,16 @@ function roll(v, p, o, dt) {
   const drifting = !tank && o.drift && Math.abs(run) > 6, pace = clamp(Math.abs(run) / 9, 0, 1);
   const bite = tank ? 1 : pace * lerp(1, .68, clamp((Math.abs(run) - 12) / 22, 0, 1));
   const turn = v.steer * K.turn * bite * (drifting ? 1.5 : 1) * (run < -.5 && !tank ? -1 : 1) * (v.ground ? 1 : .45);
-  v.yaw -= turn * dt;
   if (v.ground) slip *= Math.exp(-(drifting ? K.drift : K.grip) * icy * dt);
   // the slide feeds the speed again, so long drifts are worth it
   if (drifting && v.ground) run += Math.sign(run) * Math.min(Math.abs(slip) * .35, 6) * dt;
   v.drift = drifting && v.ground && Math.abs(slip) > 3;
   v.v.x = fwd.x * run + side.x * slip;
   v.v.z = fwd.z * run + side.z * slip;
+  if (v.brakeT > 0) { const k = Math.exp(-v.brake * dt); v.brakeT -= dt; v.v.x *= k; v.v.z *= k; }
+  edge(v, dt);
+  const by = out ? v.freeTurn * dt : turnIn(v, Math.sign(gas), o.strafe, dt) - turn * dt;
+  v.yaw += clamp(by, -4 * dt, 4 * dt);
 
   v.p.x += v.v.x * dt;
   v.p.z += v.v.z * dt;
@@ -523,49 +586,101 @@ function roll(v, p, o, dt) {
     G.fx?.puff?.({ p: a1.clone(), v: V(v.v.x * .5 + rr(-1, 1), rr(0, 1), v.v.z * .5 + rr(-1, 1)), s: rr(.25, .45), heat: 1.5, life: .22, drag: 3, c: '#ffb01f', c2: '#ff5a1f' });
   }
 }
-// front and back cylinder against the blocks. What does not fit turns the car or gets knocked down
+// moves a cylinder through the blocks. The body follows what stopped it smoothly and never in one big step.
+// Returns how fast it ran into something, with the direction back out in n
+function shove(v, disc, x, y, z, h, n, dt) {
+  const bx = (W.map?.bx ?? 36) - v.K.rad - .02, bz = (W.map?.bz ?? 36) - v.K.rad - .02;
+  x = clamp(x, -bx, bx); z = clamp(z, -bz, bz); // the edge is not a wall here, edge() does that
+  // on a kerb the world lets a body that stands or sinks slip back a little, as if it hung there by its toes.
+  // So the disc stays as high as it was while it is just above the wheels
+  const air = disc.y >= y && disc.y < y + .36 && v.kind != 'chopper';
+  disc.set(x, air ? disc.y : y, z);
+  n.set(0, 0, 0);
+  a3.copy(v.v);
+  if (air) a3.y = .02;
+  const c = W.collide(disc, v.K.rad, h, a3), dx = disc.x - x, dz = disc.z - z, l = Math.hypot(dx, dz);
+  if (l < .002) return 0;
+  const w = c?.wallN, wall = w && (w.x * dx + w.z * dz) / l > .2;
+  if (!wall && l < .055 && c?.ground && disc.y > .05 && W.ground(disc.x, disc.z, disc.y + .05) < disc.y - .06) return 0;
+  const sp = Math.hypot(v.v.x, v.v.z), k = Math.min(sp < 3 ? .35 : 1, (sp + 7) * dt / l); // gently when slow, or it trembles in tight places
+  v.p.x += dx * k;
+  v.p.z += dz * k;
+  if (wall) n.set(w.x, 0, w.z).normalize(); else n.set(dx / l, 0, dz / l);
+  return Math.max(0, -(v.v.x * n.x + v.v.z * n.z));
+}
+function stop(v, n, bounce) {
+  const into = -(v.v.x * n.x + v.v.z * n.z);
+  if (into <= 0) return;
+  v.v.x += n.x * into * bounce;
+  v.v.z += n.z * into * bounce;
+}
+function corner(v, n, m) {
+  stop(v, m, 1);
+  stop(v, n, 1);
+  if (v.v.x * m.x + v.v.z * m.z < -.01) v.v.x = v.v.z = 0;
+}
+const held = V(), held2 = V();
+// front and back against the blocks. What does not fit turns the car or gets knocked down
 function walls(v, run, gas, dt) {
   const K = v.K, tank = v.kind == 'tank', speed = Math.hypot(v.v.x, v.v.z);
   ahead(v.yaw, fwd);
   side.set(-fwd.z, 0, fwd.x);
-  let twist = 0, n = null, end = 1;
-  for (let s = 1; s > -2; s -= 2) {
-    at(v, s * K.len, 0, a2);
-    a2.y += .15; // the world itself lets things step up one block
-    const disc = v.discs[s > 0 ? 0 : 1].copy(a2);
-    a3.set(v.v.x, 0, v.v.z);
-    const c = W.collide(disc, K.rad, K.h - .3, a3);
-    const dx = clamp(disc.x - a2.x, -1, 1), dz = clamp(disc.z - a2.z, -1, 1);
-    if (!dx && !dz) continue;
-    v.p.x += dx;
-    v.p.z += dz;
-    twist += s * (dx * side.x + dz * side.z);
-    const l = Math.hypot(dx, dz);
-    if (l > .002) { n = a4.set(dx / l, 0, dz / l); end = s; if (c?.wallN) n.set(c.wallN.x, 0, c.wallN.z).normalize(); }
+  // the world itself lets things step up one block
+  const { nf, nb } = v, oldF = held.copy(nf), oldB = held2.copy(nb);
+  const y = v.p.y + .15, x0 = v.p.x, z0 = v.p.z;
+  const f = shove(v, v.discs[0], x0 + fwd.x * K.len, y, z0 + fwd.z * K.len, K.h - .3, nf, dt);
+  const b = shove(v, v.discs[1], v.p.x - fwd.x * K.len, y, v.p.z - fwd.z * K.len, K.h - .3, nb, dt);
+  const into = Math.max(f, b), twist = (nf.dot(side) - nb.dot(side)) * (tank ? .6 : 1) * clamp(speed / 5, .25, 1);
+  // standing against something and still on the gas: it noses its way round
+  const nose = gas > 0 ? nf : nb, hold = gas && nose.lengthSq() && speed < 4 ? Math.sign(Math.abs(v.steer) > .2 ? v.steer * gas : nose.dot(side) * gas) || 1 : 0;
+  v.wallTurn = ease(v.wallTurn, -twist * 2.2 - hold * 2.2, 10, dt);
+  if (!v.free) v.yaw += v.wallTurn * (1 - press.k * .8) * dt;
+  // a touch counts a moment longer, or sliding along a wall would tremble
+  v.touchF = nf.lengthSq() ? .07 : v.touchF - dt;
+  v.touchB = nb.lengthSq() ? .07 : v.touchB - dt;
+  if (!nf.lengthSq() && v.touchF > 0) stop(v, nf.copy(oldF), 1);
+  if (!nb.lengthSq() && v.touchB > 0) stop(v, nb.copy(oldB), 1);
+  // in a corner the blocks take turns to push back. What pushed a moment ago still counts
+  if (v.touchF > 0 && oldF.dot(nf) < .97 && into < 4) corner(v, nf, oldF);
+  if (v.touchB > 0 && oldB.dot(nb) < .97 && into < 4) corner(v, nb, oldB);
+  if (nf.lengthSq() && nb.lengthSq() && into < 4) corner(v, nf, nb);
+  // between the edge and a post or a house
+  if (!v.free && press.k > .7 && nf.x * press.x + nf.z * press.z + nb.x * press.x + nb.z * press.z < -.2) {
+    const l = Math.hypot(press.x, press.z);
+    a2.set(press.x / l, 0, press.z / l);
+    if (nf.lengthSq()) corner(v, nf, a2);
+    if (nb.lengthSq()) corner(v, nb, a2);
+    v.wallTurn *= Math.exp(-20 * dt);
   }
-  if (!n) return;
-  const into = -(v.v.x * n.x + v.v.z * n.z);
-  if (!tank) v.yaw -= clamp(twist * .5, -2.5 * dt, 2.5 * dt);
-  if (into <= 0) return;
-  const strong = tank ? Math.abs(gas) > .2 || speed > 2 : into > 12;
+  // squeezed from both ends, as when a wall grows back around it
+  const jam = nf.dot(nb) < -.3;
+  if (jam) { const k = Math.exp(-12 * dt); v.v.x *= k; v.v.z *= k; }
+  if (into <= 0 && !jam) return;
+  const strong = jam && gas || (tank ? Math.abs(gas) > .2 || speed > 2 : into > 12);
+  if (strong && v.brakeT > 0 && v.smashT >= now) { // in the middle of breaking through
+    const k = 1 - Math.exp(-9 * dt);
+    stop(v, nf, k); stop(v, nb, k);
+    return;
+  }
   if (strong && v.smashT < now) {
-    v.smashT = now + (tank ? .14 : .3);
-    at(v, end * (K.len + K.rad + .5), 0, a1);
-    a1.y += tank ? 1.5 : 1.3;
-    say('smash', v, { p: arr(a1), yaw: tank ? 2.8 : 1.9, hp: Math.random() * 4999 | 0 });
+    v.smashT = now + (tank ? .1 : .04);
+    at(v, (b > f ? -1 : 1) * (K.len + K.rad + .5), 0, a1);
+    a1.y += 1.7; // the hole has to fit the whole body
+    say('smash', v, { p: arr(a1), yaw: tank ? 3 : 2.6, hp: Math.random() * 4999 | 0 });
     if (broke) {
-      const keep = tank ? .8 : .66;
-      v.v.x *= keep;
-      v.v.z *= keep;
-      v.through = now + .2;
+      // through the new hole in the same step
+      v.p.x = x0; v.p.z = z0;
+      shove(v, v.discs[0], x0 + fwd.x * K.len, y, z0 + fwd.z * K.len, K.h - .3, nf, dt);
+      shove(v, v.discs[1], v.p.x - fwd.x * K.len, y, v.p.z - fwd.z * K.len, K.h - .3, nb, dt);
+      v.touchF = v.touchB = 0; v.brakeT = .18; v.brake = tank ? 1.1 : 2;
       return;
     }
     v.smashT = now + .8; // solid, no use ramming it again at once
   }
-  if (v.through > now) return; // still falling apart, keep pushing
-  const back = tank ? 1 : into > 5 ? 1.3 : 1;
-  v.v.x += n.x * into * back;
-  v.v.z += n.z * into * back;
+  const bounce = !tank && into > 9 ? 1.12 : 1;
+  stop(v, nf, bounce);
+  stop(v, nb, bounce);
+  if (v.v.x * nf.x + v.v.z * nf.z < -.01) v.v.x = v.v.z = 0; // caught in a corner
   if (into > 7) {
     play('hit', v.p, clamp(into / 20, .3, 1), .5);
     v.leanV += rr(-2, 2);
@@ -582,7 +697,7 @@ function fly(v, p, o, dt) {
     const floor = W.ground(v.p.x, v.p.z, v.p.y + 1);
     v.v.x *= Math.exp(-1.2 * dt);
     v.v.z *= Math.exp(-1.2 * dt);
-    if (v.p.y > floor + .05) { v.v.y = ease(v.v.y, -7, 1.5, dt); v.yaw += 1.6 * dt; v.ground = false; } else settle(v, floor);
+    if (v.p.y > floor + .05) { v.v.y = ease(v.v.y, -7, 1.5, dt); v.yaw += 1.6 * dt; v.ground = false; } else settle(v, floor, dt);
   } else {
     ahead(p.yaw, fwd);
     side.set(-fwd.z, 0, fwd.x);
@@ -591,38 +706,32 @@ function fly(v, p, o, dt) {
     v.v.z = ease(v.v.z, fwd.z * f + side.z * s, K.acc, dt);
     let up = o.up * K.rise;
     if (v.ground && !o.up) up = o.fwd || o.strafe ? 4 : 0;
-    if (v.p.y > K.ceil) up = Math.min(up, (K.ceil - v.p.y) * 2);
+    up = Math.min(up, (K.ceil - v.p.y) * 1.2); // a soft lid
     v.v.y = ease(v.v.y, up, 3.6, dt);
     v.yaw += turnTo(v.yaw, p.yaw) * (1 - Math.exp(-4.5 * dt));
   }
+  edge(v, dt);
   v.p.addScaledVector(v.v, dt);
   const floor = W.ground(v.p.x, v.p.z, v.p.y + .9);
-  if (v.p.y <= floor && v.v.y <= .5) settle(v, floor); else if (v.p.y > floor + .1) v.ground = false;
-  a2.copy(v.p).y += .5;
-  const disc = v.discs[0].copy(a2);
-  a3.copy(v.v);
-  W.collide(disc, K.rad, K.h - .6, a3);
-  const dx = clamp(disc.x - a2.x, -1, 1), dz = clamp(disc.z - a2.z, -1, 1), dy = clamp(disc.y - a2.y, -1, 1), d = Math.hypot(dx, dz);
-  v.p.x += dx;
-  v.p.z += dz;
-  if (dy < 0) { v.p.y += dy; v.v.y = Math.min(0, v.v.y); }
-  if (d > .002) {
-    const into = -(v.v.x * dx + v.v.z * dz) / d;
-    if (into > 0) { v.v.x += dx / d * into * 1.6; v.v.z += dz / d * into * 1.6; }
-    if (into > 9) {
-      play('hit', v.p, .9, .6);
-      v.leanV += rr(-4, 4);
-      if (p) hurt(v, into * 1.5, { by: p.id });
-      if (p?.id == G.me) G.fx?.shake?.(.3);
-    }
+  if (v.p.y <= floor && v.v.y <= .5) settle(v, floor, dt); else if (v.p.y > floor + .1) v.ground = false;
+  const into = shove(v, v.discs[0], v.p.x, v.p.y + .5, v.p.z, K.h - .6, v.nf, dt), dy = v.discs[0].y - v.p.y - .5;
+  if (dy < 0) { v.p.y = Math.max(v.p.y + Math.max(dy, -14 * dt), Math.min(floor, v.p.y)); v.v.y = Math.min(0, v.v.y); }
+  if (into <= 0) return;
+  stop(v, v.nf, into > 9 ? 1.25 : 1);
+  if (into > 9) {
+    play('hit', v.p, .9, .6);
+    v.leanV += rr(-4, 4);
+    if (p) hurt(v, into * 1.5, { by: p.id });
+    if (p?.id == G.me) G.fx?.shake?.(.3);
   }
 }
-function settle(v, floor) {
+function settle(v, floor, dt) {
   if (!v.ground && v.v.y < -5) { v.bounceV -= 3; play('land', v.p, .8, .7); dust(v, 8); }
-  v.p.y = Math.max(v.p.y, floor);
+  if (v.p.y < floor) v.p.y = Math.min(floor, v.p.y + (8 + Math.hypot(v.v.x, v.v.z) * .6) * dt);
   v.v.y = Math.max(0, v.v.y);
-  v.v.x *= .9;
-  v.v.z *= .9;
+  const k = Math.exp(-6 * dt);
+  v.v.x *= k;
+  v.v.z *= k;
   v.ground = true;
 }
 
@@ -633,7 +742,11 @@ function guard(v, dt) {
   v.p.z = clamp(v.p.z, -edgeZ(), edgeZ());
   if (v.p.y < -1) { v.p.y = Math.max(0, W.ground(v.p.x, v.p.z, 2)); v.v.y = 0; }
   // covered by a wall that grew back or by rubble: move up until it fits
-  if (v.kind != 'tank' && W.solid(v.p.x, v.p.y + 1.6, v.p.z)) { v.p.y += 9 * dt; v.v.y = Math.max(v.v.y, 0); }
+  if (v.kind != 'tank' && W.solid(v.p.x, v.p.y + 1.2, v.p.z)) {
+    broke = 0;
+    if (v.driver && v.smashT < now) { v.smashT = now + .3; say('smash', v, { p: arr(a1.copy(v.p).setY(v.p.y + 1.7)), yaw: 2.6, hp: Math.random() * 4999 | 0 }); }
+    if (!broke) { v.p.y += 9 * dt; v.v.y = Math.max(v.v.y, 0); }
+  }
   for (const q of W.pads || []) {
     if (v.padT > now || v.kind == 'chopper') break;
     if (Math.hypot(v.p.x - q.p.x, v.p.z - q.p.z) > q.r + .8 || Math.abs(v.p.y - q.p.y) > 1.3) continue;
@@ -645,23 +758,23 @@ function guard(v, dt) {
     play('jump', v.p, 1, .6);
   }
   const o = v.driver ? control(P(v.driver)) : IDLE;
-  if (v.stuckP.distanceToSquared(v.p) > .8 || !o.fwd || v.kind == 'chopper') { v.stuckP.copy(v.p); v.stuck = 0; return; }
+  if (v.stuckP.distanceToSquared(v.p) > 1.2 || !o.fwd || v.kind == 'chopper') { if (!v.free) v.tries = 0; v.stuckP.copy(v.p); v.stuck = 0; return; }
   v.stuck += dt;
-  if (v.stuck < 1.3) return;
-  v.stuck = .5;
-  // turn towards the most open side, then hop
+  if (v.stuck < 1.3 || v.free) return;
+  v.stuck = .3;
+  // back out while turning towards the most open side. When even that fails: hop
   let best = 0, far = -1;
+  v.freeDir = Math.sign(o.fwd);
   a1.copy(v.p).setY(v.p.y + 1.5);
   for (const a of [.8, -.8, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6]) {
     const w = W.ray(a1, ahead(v.yaw + a + (o.fwd < 0 ? PI : 0), a2), 14), t = (w ? w.t : 14) - Math.abs(a);
     if (t > far) { far = t; best = a; }
   }
-  v.yaw += clamp(best, -1.3, 1.3);
+  v.free = .7;
+  v.freeTurn = clamp(best, -1.3, 1.3) / .7;
   ahead(v.yaw, fwd);
-  v.p.y += .2;
-  v.v.set(-fwd.x * Math.sign(o.fwd) * 5, 9, -fwd.z * Math.sign(o.fwd) * 5);
-  v.ground = false;
-  say('smash', v, { p: arr(a1.copy(v.p).addScaledVector(fwd, Math.sign(o.fwd) * 2.4).setY(v.p.y + 1.6)), yaw: 2.2, hp: Math.random() * 4999 | 0 });
+  say('smash', v, { p: arr(a1.copy(v.p).addScaledVector(fwd, v.freeDir * 2.4).setY(v.p.y + 1.6)), yaw: 2.2, hp: Math.random() * 4999 | 0 });
+  if (++v.tries > 1) { v.v.y = 9; v.ground = false; v.p.y += .05; }
 }
 // vehicles push each other, parked ones push the people I move
 function bump(dt) {
@@ -672,9 +785,11 @@ function bump(dt) {
       const dx = v.p.x - u.p.x, dz = v.p.z - u.p.z, l = Math.hypot(dx, dz) || .01, gap = v.r + u.r - l;
       if (gap <= 0) continue;
       const k = v.kind == 'tank' ? .25 : u.kind == 'tank' ? 1 : .55, into = -((v.v.x - u.v.x) * dx + (v.v.z - u.v.z) * dz) / l;
-      v.p.x += dx / l * gap * k;
-      v.p.z += dz / l * gap * k;
-      if (into > 0) { v.v.x += dx / l * into * k * 1.3; v.v.z += dz / l * into * k * 1.3; if (into > 6) { play('hit', v.p, .9, .5); v.leanV += 2; } }
+      const move = Math.min(gap * (1 - Math.exp(-9 * dt)), 9 * dt) * k;
+      v.p.x += dx / l * move;
+      v.p.z += dz / l * move;
+      // it gives way the more they overlap, which feels like rubber
+      if (into > 0) { const q = into * k * Math.min(1, (gap * 22 + 3) * dt); v.v.x += dx / l * q; v.v.z += dz / l * q; if (into > 6 && v.bumpT < now) { v.bumpT = now + .3; play('hit', v.p, .9, .5); v.leanV += 2; } }
     }
     for (const t of G.players.values()) {
       if (!t.alive || !G.mine(t) || of(t.id)) continue;
@@ -804,7 +919,7 @@ function bullet(v, p, dmg, real = true) {
   G.fx?.muzzle?.(muzzle.clone(), a2.clone(), 1);
   play('minigun', v.p, .8, .9);
   if (h?.pl) { if (real) G.rules?.hit?.(h.pl, dmg * (h.head ? 1.5 : 1), { by: p.id, w: v.kind, head: h.head, dir: a2.clone(), knock: 1 }); }
-  else if (h?.veh) { if (real) hurt(h.veh, dmg * 1.3, { by: p.id }); }
+  else if (h?.veh) { if (real) hurt(h.veh, dmg * 1.3, { by: p.id, w: v.kind }); }
   else if (w) W.chip?.(w, dmg * 1.5, real);
 }
 const SHELL_G = 14, zero = V();
@@ -851,13 +966,13 @@ function flyShells(dt) {
   }
 }
 function boom(s, h) {
-  const r = s.tank ? 5 : 4.2, dmg = s.tank ? 100 : 80, w = s.tank ? 'tank' : 'chopper';
+  const r = s.tank ? 5 : 4.2, dmg = s.tank ? 90 : 80, w = s.tank ? 'tank' : 'chopper';
   if (G.weapons?.explode) { G.weapons.explode(s.p, r, dmg, s.by, w, { direct: h?.pl?.id }); return; }
   for (const t of G.players.values()) {
     const d = a2.copy(t.p).setY(t.p.y + 1.4).sub(s.p).length();
     if (t.alive && d < r) G.rules?.hit?.(t, dmg * (1 - d / r * .6), { by: s.by, w, dir: a2.setY(a2.y + 1).normalize().clone(), knock: 13 });
   }
-  for (const v of list) if (!v.dead && v.p.distanceTo(s.p) < r + v.r) hurt(v, dmg, { by: s.by });
+  for (const v of list) if (!v.dead && v.p.distanceTo(s.p) < r + v.r) hurt(v, dmg, { by: s.by, w });
   G.send('boom', { p: arr(s.p), r, w, by: s.by, s: Math.random() * 1e9 | 0 });
 }
 
@@ -978,11 +1093,13 @@ function remoteFire(v, p, dt) {
 }
 
 // ---------- chase camera ----------
-const cam = { on: false, d: 8, far: 9, y: 0, quiet: 0, fov: 0, p: V() };
+const cam = { on: false, d: 8, far: 9, h: 5, lift: 0, hold: 0, quiet: 0, fov: 0, p: V() };
 const RAD = PI / 180;
+// in a block. The world calls everything outside the map solid too, but the camera may go there
+const buried = q => Math.abs(q.x) < (W.map?.bx ?? 36) && Math.abs(q.z) < (W.map?.bz ?? 36) && W.solid(q.x, q.y, q.z);
 function chase(v, p, raw) {
   const C = G.cam, I = G.input, K = v.K, M = calm.matches ? 0 : 1, sp = Math.hypot(v.v.x, v.v.z);
-  if (!cam.on) { cam.on = true; cam.d = 3; cam.p.copy(v.p); cam.quiet = 0; cam.fov = 0; }
+  if (!cam.on) { cam.on = true; cam.d = 3; cam.h = K.cam[1]; cam.lift = cam.hold = cam.inT = 0; cam.p.copy(v.p); cam.quiet = 0; cam.fov = 0; }
   // the view swings back behind the buggy when the mouse rests
   const moved = Math.abs(I?.lookX || 0) + Math.abs(I?.lookY || 0) > .0005;
   cam.quiet = moved || I?.fire ? 0 : cam.quiet + raw;
@@ -1000,14 +1117,23 @@ function chase(v, p, raw) {
   cam.p.y = Math.abs(cam.p.y - v.p.y) > 5 ? v.p.y : ease(cam.p.y, v.p.y, 10, raw);
   const c = Math.cos(p.pitch);
   aim.set(-Math.sin(p.yaw) * c, Math.sin(p.pitch), -Math.cos(p.yaw) * c);
-  camAt.copy(cam.p).setY(cam.p.y + K.cam[1]);
+  // everything that shortens the view does it quickly but never in one frame, and it comes back slowly
   const want = K.cam[0] + sp * .05, top = W.ray(a1.copy(v.p).setY(v.p.y + 1.8), a2.set(0, 1, 0), K.cam[1]);
-  if (top) camAt.y = Math.min(camAt.y, v.p.y + 1.8 + Math.max(0, top.t - .4));
+  const high = top && top.kind != 'bound' ? Math.min(K.cam[1], 1.8 + Math.max(0, top.t - .4)) : K.cam[1];
+  cam.h = ease(cam.h, high, high < cam.h ? 14 : 4, raw);
+  camAt.copy(cam.p).setY(cam.p.y + cam.h);
   const hit = W.ray(camAt, a2.copy(aim).negate(), want + .5), far = hit && hit.kind != 'bound' ? Math.max(1.2, hit.t - .5) : want; // the map edge does not stop the camera
-  cam.d = far < cam.d ? far : ease(cam.d, far, 5, raw);
+  cam.hold = far < want ? .25 : Math.max(0, cam.hold - raw);
+  if (far < cam.d) cam.d = Math.max(ease(cam.d, far, 20, raw), cam.d - 65 * raw); else if (!cam.hold || far < want) cam.d = ease(cam.d, far, 3.5, raw);
   cam.far = cam.d + .5; // my aim starts in front of the vehicle, not behind it
   C.position.copy(camAt).addScaledVector(aim, -cam.d);
-  C.position.y = Math.max(C.position.y, W.ground(C.position.x, C.position.z, C.position.y + .5) + .35);
+  // the eased view may cut through a block for a moment (its faces do not show from inside), but it never stays there
+  cam.inT = buried(C.position) ? cam.inT + raw : 0;
+  for (let n = 110 * raw; n > 0 && cam.inT > .04 && cam.d > .5 && buried(C.position); n -= .25) { const d = Math.min(n, .25); cam.d -= d; C.position.addScaledVector(aim, d); }
+  // over the ground, and over the beach and the sea outside the edge
+  const lx = C.position.x, lz = C.position.z, ly = C.position.y + .5, low = Math.max(W.ground(lx, lz, ly), W.ground(lx + v.v.x * .12, lz + v.v.z * .12, ly)) + .35, lift = Math.max(0, low - C.position.y);
+  cam.lift = lift > cam.lift ? Math.max(ease(cam.lift, lift, 20, raw), lift - .24) : ease(cam.lift, lift, 6, raw);
+  C.position.y += cam.lift;
   C.rotation.set(p.pitch, p.yaw, v.kind == 'chopper' ? -v.roll * .25 * M : 0, 'YXZ');
   cam.fov = ease(cam.fov, (clamp((sp - 12) / 24, 0, 1) * 12 + (v.boosting ? 6 : 0)) * M, 5, raw);
   const set = clamp(G.save.data.set.fov || 85, 50, 120);
