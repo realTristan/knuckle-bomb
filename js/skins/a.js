@@ -390,8 +390,8 @@ export default [
     // dark branches over a pink evening sky. Petals drift past
     color: `vec3 o=mix(#ffc7a8,#ff6fb4,clamp(hi*1.1+.2*sin(p.z*2.+t*.3),0.,1.));shine=.3;
       for(int i=0;i<2;i++){float a=float(i),y=(a<1.?.1:-.1)+.1*sin(u.x*3.3+a*2.)+.03*sin(u.x*12.+a),d=abs(u.y-y)-.017-.008*sin(u.x*9.);o=mix(o,#5b2a33,cut(d));o=inked(o,d,.007);relief=max(relief,.02*(1.-smoothstep(-.02,0.,d)));}
-      for(int i=0;i<2;i++){float k=3.4+1.5*float(i);vec2 g=u*k+float(i)*3.7,c=floor(g),f=fract(g)-.5-.24*(h2(c)-.5);if(h1(c+2.)<.42)continue;
-        float a=atan(f.y,f.x)+h1(c)*6.+.25*sin(t*1.2+h1(c)*9.),r=length(f),s=.22+.09*abs(cos(a*2.5))-.03*smoothstep(.93,1.,abs(cos(a*2.5))),d=(r-s*(.85+.15*ms(t*1.4+h1(c)*20.)))/k;
+      for(int i=0;i<2;i++){float k=3.4+1.5*float(i);vec2 g=u*k+float(i)*3.7,c=floor(g),f=fract(g)-.5-.24*(h2(c)-.5);
+        float a=atan(f.y,f.x)+h1(c)*6.+.25*sin(t*1.2+h1(c)*9.),r=length(f)+step(h1(c+2.),.42),s=.22+.09*abs(cos(a*2.5))-.03*smoothstep(.93,1.,abs(cos(a*2.5))),d=(r-s*(.85+.15*ms(t*1.4+h1(c)*20.)))/k;
         o=mix(o,mix(#ff6fae,#fff2f8,smoothstep(.04,.24,r)),cut(d));o=inked(o,d,.008);o=mix(o,#ffd23a,cut((r-.06)/k));if(d<0.)relief=.03*(1.-smoothstep(-.03,0.,d))-.01*(1.-smoothstep(0.,.1,r));}
       vec2 g=vec2(u.x*5.+.4*sin(t*1.3+u.y*6.),u.y*5.+t*.9),c=floor(g),f=(fract(g)-.5)*rot(t*2.+h1(c)*6.);if(h1(c+5.)>.8)o=mix(o,#ff5f9c,cut((length(f*vec2(1.,1.7))-.14)/5.));
       return vec4(o,.18);`,
