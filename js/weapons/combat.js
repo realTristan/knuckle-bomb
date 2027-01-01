@@ -1,0 +1,121 @@
+// damage, explosions and status effects
+import{G,V,arr,rr,clamp}from'../core.js';
+import{on,riding,gap,centre,newSeed,puff,smoke,cube,spark,burst,sound}from'./util.js';
+
+const d1=V(),d2=V(),d3=V();
+
+// push a player I simulate
+export function shove(p,v){
+  if(!G.mine(p)||!p.alive)return;
+  if(p.id===G.me&&G.player?.knock)G.player.knock(v);else p.v.add(v);
+}
+
+// The one place weapon damage goes through. Only called by the client that owns the shooter.
+export function hurt(pl,dmg,by,w,dir,o={}){
+  if(!pl.alive||dmg<=0||riding(pl))return;
+  const self=pl.id===by;
+  if(self)dmg*=.4;
+  else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
+  else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'?12:35;
+  G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:o.knock||0});
+}
+export const hurtVehicle=(v,dmg,by,w)=>G.vehicles?.hurt?.(v,dmg,{by,w});
+
+// The one true explosion. Call it only on the client that owns the cause. by = player id or null, direct = id of who it hit head on
+export function explode(p,r=3.5,dmg=90,by=null,w='rpg',o={}){
+  if(by&&by.id)by=by.id;
+  const c=p.clone();
+  if(dmg>0)for(const pl of G.players.values()){
+    if(!pl.alive)continue;
+    const g=pl.id===o.direct?0:gap(c,pl);if(g>r)continue;
+    const k=1-g/r*.65;
+    centre(pl,d1).sub(c);
+    if(pl.id===by){d1.y+=.5;d1.normalize()}else{d1.normalize();d1.y=Math.max(d1.y,0)+.45;d1.normalize()}
+    hurt(pl,dmg*k,by,w,d1,{knock:(pl.id===by?21:13)*(o.knock??1)*(.45+.55*k)});
+  }
+  if(dmg>0)for(const v of G.vehicles?.list||[]){
+    if(!v.p||v.hp<=0)continue;
+    const g=Math.max(0,d2.copy(v.p).sub(c).length()-(v.r||1.4));
+    if(g<r)hurtVehicle(v,dmg*(1-g/r*.65),by,w);
+  }
+  G.send('boom',{p:arr(c),r:+r.toFixed(2),w,by,s:newSeed()});
+}
+
+// ---- what an explosion looks like, per weapon
+const finale={
+  piano:pianoCrash,disco:discoPop,suck(){},
+  nuke(p,d){G.fx?.explode?.(p,Math.max(10,d.r),{nuke:1})},
+  blackhole(p,d){G.fx?.explode?.(p,d.r,{c:'#a35cff',c2:'#2a1250'});G.fx?.ring?.(p,d.r*2,.4,'#4be1ff',0)},
+  jam(p,d){
+    G.fx?.explode?.(p,d.r,{c:'#ff6a9c',c2:'#8b1239'});G.fx?.splat?.(p,'#d3134f',d.r*1.5);
+    burst(cube,p,14,8,11,i=>({c:i%3?'#d3134f':'#ff6a9c',s:rr(.1,.28),life:rr(.7,1.4)}));
+  },
+};
+export function onBoom(p,d){
+  const near=1-clamp(G.cam.position.distanceTo(p)/(18+d.r*5),0,1),f=finale[d.w];
+  if(f)f(p,d,near);else G.fx?.explode?.(p,d.r);
+  G.world?.blast?.(p,d.r*.82,d.s);
+}
+function pianoCrash(p,d,near){
+  sound('piano',p);sound('boom',p,{vol:.7});G.fx?.shake?.(.9*near);G.fx?.punch?.(near);
+  if(near>.3)G.hitstop(.09);
+  d1.copy(p).y+=.15;G.fx?.ring?.(d1,6,.45,'#fff',1);
+  burst(smoke,d1,20,8,3,()=>({drag:4,s:rr(.3,.7),c:'#fff6e8',c2:'#c9b199',op:.75,life:rr(.5,.9)}));
+  burst(cube,d1,34,8,12,i=>({s:i%2?rr(.12,.24):rr(.2,.5),c:i%2?'#fff9ee':'#33244e',life:rr(.9,1.7),b:.45}));
+}
+const PARTY=['#ee2f78','#ffcb1f','#4be1ff','#35c46a','#7c3df0'];
+function discoPop(p,d,near){
+  sound('disco',p);sound('pop',p);G.fx?.shake?.(.35*near);
+  for(let i=0;i<3;i++){d1.copy(p).y+=.1;G.fx?.ring?.(d1,d.r*(.5+i*.25),.3+i*.12,PARTY[i],i!=1)}
+  for(let i=0;i<16;i++){
+    d1.set(rr(-1,1),rr(-.2,1),rr(-1,1)).normalize();
+    puff(p,{v:d2.copy(d1).multiplyScalar(rr(5,13)),drag:5,s:rr(.35,.8),c:PARTY[i%5],c2:'#3a2778',life:rr(.4,.8)});
+    spark(p,{v:d2.copy(d1).multiplyScalar(rr(12,26)),line:1.2,c:PARTY[(i+2)%5],life:rr(.2,.45)});
+  }
+  burst(cube,p,26,8,12,i=>({c:PARTY[i%5],s:rr(.08,.18),life:rr(1,2),g:12}));
+}
+
+// ---- extra effects of a hit. The target's owner works them out from the weapon, rules keeps the timers
+const LAST=new Map();                                   // player id -> notes about that player
+const info=p=>{
+  let i=LAST.get(p.id);
+  if(!i)LAST.set(p.id,i={chill:0,chillT:-9,iceDmg:0,bubT:-9});
+  return i;
+};
+export const forget=id=>LAST.delete(id);
+export const forgetAll=()=>LAST.clear();
+const give=(p,k,t,by)=>G.rules?.status?.(p,k,t,by);
+const end=(p,k)=>{if(on(p,k))G.send('status',{id:p.id,k,t:0})};
+export function onHit(d,from){
+  const p=G.players.get(d.to);if(!p||!G.mine(p)||!p.alive||!(d.dmg>0))return;
+  const by=G.players.get(d.by);if(from!==G.me&&by?.owner!==from)return;
+  const i=info(p),self=d.by===d.to,w=d.w;
+  if(on(p,'bubble')&&!self&&w!='flame'&&G.time-i.bubT>.2)end(p,'bubble');
+  else if(w=='bubble'&&!self)give(p,'bubble',2.4,by);
+  if(on(p,'ice')){if(w!='freeze'&&w!='flame'&&(i.iceDmg+=d.dmg)>=40)end(p,'ice')}
+  else if(w=='freeze'&&!self){
+    i.chill=G.time-i.chillT<2.2?i.chill+1:1;i.chillT=G.time;
+    if(i.chill>=3){i.chill=0;give(p,'ice',1.8,by)}
+  }
+  if(w=='flame'&&by&&d.dmg!=4)give(p,'burn',2.1,by);     // 4 is the burn tick itself
+  if(w=='toaster')give(p,'burn',1.1,by);
+  if(w=='disco')give(p,'dance',2.5,by);
+}
+// popping and shattering looks. Runs before rules clears the timer
+export function onStatus(d){
+  const p=G.players.get(d.id);if(!p)return;
+  const i=info(p);centre(p,d1);
+  if(d.t>0){
+    if(d.k=='ice'){i.iceDmg=0;sound('ice',d1)}
+    if(d.k=='bubble'){i.bubT=G.time;sound('bubble',d1)}
+  }else if(d.k=='ice'){sound('ice',d1,{pitch:1.4});G.fx?.ice?.(d1,1.4);G.fx?.pop?.('Shatter',d1,32,'#8feaff',true)}
+  else if(d.k=='bubble'){sound('pop',d1);G.fx?.bubblepop?.(d1,1.8);G.fx?.pop?.('Pop',d1,34,'#ff9cf0',true)}
+}
+// brain freeze makes legs heavy for a moment
+export function stepChill(dt){
+  if(!dt||!LAST.size)return;
+  for(const p of G.players.values()){
+    const i=LAST.get(p.id);if(!i||!p.alive||!G.mine(p)||G.time-i.chillT>1.3)continue;
+    const k=Math.exp(-3*dt);p.v.x*=k;p.v.z*=k;
+  }
+}

@@ -1,0 +1,683 @@
+// Local first person body: movement and camera. Fixed 120 Hz steps, drawn in between.
+// For the monke animations it keeps on self: move, grab, grabHand, landT, landV, stride
+// (stride grows by PI per footstep, the foot lands at every multiple of PI).
+import { V, clamp, lerp, arr, rr } from './core.js';
+
+const STEP = 1 / 120;
+export const T = {
+  run: 11, accel: 95, stop: 62, airAccel: 32, hopMax: 20, cap: 32,
+  gravity: 25, jump: 11.6, coyote: .11, buffer: .15,
+  slideBoost: 4.5, slideMin: 15, slideMax: 24, slideDrag: 3.5, slideEvery: .8, slideJump: 2.5,
+  slam: 42, slamR: 5, slamJump: 16.5,
+  jetTime: 1.4, jetUp: 9.5, jetRefill: 2.5,
+  climb: 1.2, flingReach: 6, flingMin: 19, flingMax: 30, flingAdd: 9, flingEvery: .26,
+};
+// stand in until the world module is there
+const FLAT = {
+  pads: [], ground: () => 0, solid: (x, y) => y < 0,
+  collide(p, r, h, v) {
+    const hit = p.y <= 0;
+    if (hit) { p.y = 0; if (v.y < 0) v.y = 0; }
+    return { ground: hit, wallN: null, ceil: false };
+  },
+  ray: (o, d, max) => d.y < 0 && -o.y / d.y <= max
+    ? { t: -o.y / d.y, p: o.clone().addScaledVector(d, -o.y / d.y), n: V(0, 1, 0), kind: 'floor' } : null,
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+let G, W = FLAT, P;
+const prev = V(), safe = V(), wish = V(), wall = V(), lastWall = V(), grabV = V(), tmp = V(), dir = V();
+const a = {}; // everything that is cleared on spawn
+function clean() {
+  Object.assign(a, {
+    acc: 0, jump: 0, slide: 0, coyote: 0, airT: 0, groundT: 0, jetHold: 0, jumped: false,
+    sliding: false, slideCd: 0, slam: 0, slamT: 9, climbT: 0, climbP: 0, climbing: false, wallT: 0, wallJumps: 0,
+    charges: 2, flingCd: 0, grabT: 0, hand: 1, deny: 0, pops: 0, hop: 0, jetSnd: 0, impact: 0, padT: 0,
+    dip: 0, dipV: 0, step: 0, low: 0, roll: 0, fov: 0, dive: 0, bob: 0, hover: 0, pull: 0, zoom: 0, fx: 0, fxV: 0,
+  });
+}
+const death = { on: false, t: 0, by: null, yaw: 0, pitch: -.3, p: V() };
+const has = k => P.st[k] > G.time;
+const snd = (n, vol = 1, pitch = 1) => {
+  const o = { vol, pitch, own: true };
+  G.audio?.play?.(n, o);
+};
+
+export function init(g) {
+  G = g;
+  clean();
+  G.player = {
+    fling, knock, teleport, zoom: 0, charges: 2, T,
+    view: { recoil: 0, punch: 0 },
+  };
+  G.on('spawn', d => {
+    if (d.id != G.me || !G.self()) return;
+    death.on = false;
+    teleport(V(d.p[0], d.p[1], d.p[2]), d.yaw || 0);
+  });
+  G.on('die', d => {
+    if (d.id != G.me || !G.self()) return;
+    P = G.self();
+    death.on = true;
+    death.t = 0;
+    death.by = d.by;
+    death.p.copy(P.p);
+    death.yaw = P.yaw;
+    death.pitch = -.28;
+    G.player.zoom = 0;
+  });
+  // effects others should see too
+  G.on('slam', d => slamLook(V(...d.p), d.k));
+  G.on('slap', d => slapLook(V(...d.p)));
+}
+
+export function reset(G, mode) {
+  clean();
+  death.on = false;
+  G.player.zoom = G.player.view.recoil = G.player.view.punch = 0;
+  if (mode == 'menu' || !G.self()) return;
+  P = G.self();
+  const s = G.world?.spawns;
+  if (s?.length) {
+    const q = s[Math.random() * s.length | 0];
+    teleport(q, Math.atan2(q.x, q.z));
+  } else teleport(V(0, 0, 8), 0);
+}
+
+function teleport(p, yaw) {
+  P = G.self();
+  if (!P) return;
+  clean();
+  P.p.copy(p);
+  P.v.set(0, 0, 0);
+  if (yaw != null) P.yaw = yaw;
+  P.pitch = 0;
+  P.fuel = 1;
+  P.grab = null;
+  P.grabHand = 'R';
+  P.landT = -9;
+  P.landV = P.stride = 0;
+  P.move = 'air';
+  P.ground = P.jet = false;
+  prev.copy(p);
+  safe.copy(p);
+}
+
+// push from hits and blasts
+function knock(v) {
+  P = G.self();
+  if (!P?.alive || !isFinite(v.x + v.y + v.z)) return;
+  if (v.lengthSq() < 30) { P.v.add(v); return; } // small hits only nudge
+  P.v.x += v.x;
+  P.v.y = Math.max(P.v.y, 0) * .5 + v.y;
+  P.v.z += v.z;
+  if (v.y > 2) leave();
+  a.sliding = false;
+  a.slam = 0;
+}
+function leave() {
+  P.ground = false;
+  a.coyote = 0;
+  a.airT = 0;
+  a.sliding = false;
+}
+
+export function update(G, dt) {
+  P = G.self();
+  if (G.mode == 'menu' || !P) return;
+  W = G.world?.collide ? G.world : FLAT;
+  const I = G.input, raw = G.raw || dt;
+  if (!P.alive) { deadCam(raw); return; }
+  death.on = false;
+
+  // look, slower while zoomed in
+  const z = G.player.zoom || 0, slow = lerp(1, .22, z);
+  if (I) {
+    P.yaw -= I.lookX * slow;
+    P.pitch = clamp(P.pitch + I.lookY * slow, -1.54, 1.54);
+  }
+  if (has('dance')) P.yaw += .7 * dt;
+  if (P.yaw > Math.PI) P.yaw -= 2 * Math.PI;
+  else if (P.yaw < -Math.PI) P.yaw += 2 * Math.PI;
+  if (!isFinite(P.yaw + P.pitch)) P.yaw = P.pitch = 0;
+
+  if (G.vehicles?.of?.(G.me)) {
+    P.move = 'ride';
+    P.grab = null;
+    P.jet = P.ground = false;
+    prev.copy(P.p);
+    safe.copy(P.p);
+    a.acc = a.slam = a.climbT = 0;
+    a.sliding = false;
+    return; // the vehicle moves us and the camera
+  }
+
+  // remember presses, they also survive hit stop
+  if (I?.jumpHit) a.jump = T.buffer;
+  if (I?.slideHit) a.slide = .2;
+  if (I?.flingHit || I?.altHit && !altTaken()) fling();
+
+  a.acc = Math.min(a.acc + dt, .1);
+  while (a.acc >= STEP) {
+    a.acc -= STEP;
+    prev.copy(P.p);
+    step(STEP);
+  }
+  camera(raw, dt);
+}
+// the sniper uses the right button to zoom, F still flings
+const altTaken = () => P.w == 'sniper' || !!G.weapons?.defs?.[P.w]?.alt;
+
+const toward = (v, x, z, max) => {
+  const dx = x - v.x, dz = z - v.z, l = Math.hypot(dx, dz), k = l > max ? max / l : 1;
+  v.x += dx * k;
+  v.z += dz * k;
+};
+function setSpeed(s) {
+  const v = P.v, h = Math.hypot(v.x, v.z);
+  if (h > .01) { v.x *= s / h; v.z *= s / h; }
+}
+
+function step(dt) {
+  const I = G.input, v = P.v, s = P.scale || 1, grav = T.gravity * (G.grav ?? 1);
+  const stunned = P.stun > 0, bubble = has('bubble'), dance = has('dance'), ice = has('ice') || !!G.world?.slippery;
+  const ctl = stunned || bubble ? 0 : dance ? .35 : 1;
+  if (stunned) P.stun -= dt;
+  a.jump -= dt;
+  a.slide -= dt;
+  a.slideCd -= dt;
+  a.flingCd -= dt;
+  a.slamT += dt;
+  a.wallT -= dt;
+  a.padT -= dt;
+  if ((a.grabT -= dt) <= 0 && !a.climbing) P.grab = null;
+
+  // where the keys point
+  const sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
+  let f = (I?.fwd || 0) * ctl, r = (I?.strafe || 0) * ctl;
+  const il = Math.hypot(f, r);
+  if (il > 1) { f /= il; r /= il; }
+  wish.set(-sin * f + cos * r, 0, -cos * f - sin * r);
+  const push = Math.min(1, il * ctl);
+  const jumpKey = !!I?.jump && ctl > 0;
+
+  if (bubble) inBubble(dt);
+  else if (P.ground) onGround(dt, push, ice, stunned);
+  else inAir(dt, push, jumpKey, grav, s);
+
+  // limits
+  const h = Math.hypot(v.x, v.z);
+  if (h > T.cap) setSpeed(T.cap + (h - T.cap) * Math.exp(-7 * dt));
+  v.y = clamp(v.y, -46, 36);
+
+  const was = P.ground, fall = v.y;
+  P.p.addScaledVector(v, dt);
+  const c = W.collide(P.p, P.r * s, P.h * s, v);
+  if (!isFinite(P.p.x + P.p.y + P.p.z + v.x + v.y + v.z)) {
+    P.p.copy(safe);
+    v.set(0, 0, 0);
+  }
+  P.p.x = clamp(P.p.x, -40, 40);
+  P.p.z = clamp(P.p.z, -40, 40);
+  const under = P.p.y < 0; // the ground is at 0 everywhere, never below it
+  if (under) { P.p.y = 0; v.y = Math.max(0, v.y); }
+
+  P.ground = (c.ground || under) && v.y <= .5;
+  if (c.wallN && Math.abs(c.wallN.y) < .5) {
+    wall.copy(c.wallN);
+    a.wallT = .14;
+    if (P.ground) stepUp(s);
+  } else if (a.climbing && !P.ground && a.wallT < .1) {
+    // reached the top: pop over the edge
+    a.climbing = false;
+    v.y = Math.max(v.y, 7.5);
+    v.x += -wall.x * 5;
+    v.z += -wall.z * 5;
+  }
+  if (P.ground) {
+    safe.copy(P.p);
+    if (!was) land(-fall, s);
+    a.groundT += dt;
+    a.airT = 0;
+    a.coyote = T.coyote;
+    if (a.groundT > .05) {
+      P.fuel = Math.min(1, P.fuel + T.jetRefill * dt);
+      if (a.flingCd <= 0) a.charges = 2;
+    }
+  } else {
+    a.groundT = 0;
+    a.airT += dt;
+    a.coyote -= dt;
+    if (!jumpKey) a.jetHold = 0;
+  }
+  pads();
+  footsteps(dt);
+  P.move = a.slam ? 'slam' : a.climbing ? 'climb' : P.jet ? 'jet' : a.sliding ? 'slide' : P.ground ? 'ground' : 'air';
+  G.player.charges = a.charges;
+}
+
+function onGround(dt, push, ice, stunned) {
+  const v = P.v;
+  let h = Math.hypot(v.x, v.z);
+  P.jet = a.climbing = false;
+  a.climbT = a.wallJumps = 0;
+  lastWall.set(0, 0, 0);
+  v.y = -1;
+
+  if (has('dance')) {
+    if (a.groundT > .22) { v.y = 7.5; leave(); snd('jump', .4, rr(1.1, 1.4)); return; }
+  }
+  if (a.jump > 0 && !stunned) { jump(h, push); return; }
+
+  // slide: a fresh press, or still holding it when landing fast
+  const hold = !!G.input?.slide && !stunned;
+  if (!a.sliding && hold && (a.slide > 0 || a.groundT < .03 && h > 8) && (push > .2 || h > 3)) {
+    a.sliding = true;
+    a.slide = 0;
+    if (a.slideCd <= 0 && h < T.slideMax) {
+      a.slideCd = T.slideEvery;
+      const to = Math.min(T.slideMax, Math.max(T.slideMin, h + T.slideBoost));
+      if (push > .2 && h < T.run + 1) { v.x = wish.x / push * to; v.z = wish.z / push * to; }
+      else setSpeed(to);
+      snd('slide', .8, rr(.95, 1.05));
+      dust(P.p, 3, 2);
+      h = Math.hypot(v.x, v.z);
+    }
+  }
+  if (a.sliding && (!hold || h < 5)) a.sliding = false;
+  if (a.sliding) {
+    if ((a.jetSnd -= dt) <= 0) { a.jetSnd = .15; snd('slide', clamp(h * .025, .15, .6), .7 + h * .02); }
+    if (push) { toward(v, wish.x / push * h, wish.z / push * h, h * 1.7 * dt); setSpeed(h); }
+    setSpeed(Math.max(0, h - (ice ? 1 : T.slideDrag) * dt));
+    return;
+  }
+
+  // run: snappy up to run speed, extra speed fades slowly so a late hop still keeps it
+  if (stunned) { toward(v, 0, 0, 14 * dt); return; }
+  if (push) {
+    const top = T.run * push * (ice ? 1.25 : 1), keep = a.groundT < .1 ? h : h - 15 * dt, to = Math.max(top, keep) / push;
+    toward(v, wish.x * to, wish.z * to, (ice ? 13 : T.accel) * dt);
+  } else toward(v, 0, 0, (ice ? 2 : h > T.run + 2 ? 34 : T.stop) * dt);
+}
+
+function jump(h, push) {
+  const v = P.v;
+  const big = a.slamT < .3;
+  v.y = big ? T.slamJump : T.jump;
+  if (a.sliding) {
+    if (h < 26) setSpeed(h + T.slideJump);
+    v.y += .8;
+  } else if (push > .5 && h > T.run * .85 && a.groundT < .1 && a.hop > 0 && h < T.hopMax) {
+    setSpeed(Math.min(T.hopMax, h * 1.05 + .3)); // well timed hops add speed
+  }
+  a.hop = 1;
+  a.jump = 0;
+  a.jetHold = -.13;
+  leave();
+  a.slamT = 9;
+  a.dipV += 1.1;
+  snd('jump', big ? 1 : .6, big ? .8 : rr(.95, 1.1));
+  if (big) { dust(P.p, 6, 4); G.fx?.shake?.(.12); }
+}
+
+function inAir(dt, push, jumpKey, grav, s) {
+  const v = P.v, h = Math.hypot(v.x, v.z);
+  a.sliding = false;
+  const touching = a.wallT > 0;
+
+  if (a.jump > 0 && P.stun <= 0 && !a.slam) {
+    if (a.coyote > 0) { jump(h, push); return; }
+    if (touching) { wallJump(s); return; }
+  }
+  if (a.slam) {
+    v.y = -T.slam;
+    toward(v, 0, 0, 20 * dt);
+    return;
+  }
+  if (a.slide > 0 && P.stun <= 0) {
+    const gap = P.p.y - W.ground(P.p.x, P.p.z, P.p.y + .3);
+    if (gap > 1.7) {
+      a.slide = 0;
+      a.slam = P.p.y;
+      a.climbing = P.jet = false;
+      v.y = -T.slam;
+      v.x *= .4;
+      v.z *= .4;
+      snd('fling', .5, .6);
+      return;
+    }
+  }
+
+  // steer: turning never adds speed beyond what we have
+  if (push) {
+    const most = Math.max(h, T.run * push), acc = (P.jet ? 40 : T.airAccel) * dt;
+    v.x += wish.x * acc;
+    v.z += wish.z * acc;
+    const n = Math.hypot(v.x, v.z);
+    if (n > most) { v.x *= most / n; v.z *= most / n; }
+  }
+
+  // hand over hand up a wall
+  const into = -(wish.x * wall.x + wish.z * wall.z);
+  if (touching && lastWall.dot(wall) < .5) { lastWall.copy(wall); a.climbT = Math.max(0, a.climbT - T.climb * .6); }
+  const can = touching && into > .4 && G.input.fwd > .3 && a.airT > .08;
+  if (can && a.climbT < T.climb && (a.climbing || v.y < 6.5)) {
+    if (!a.climbing) { a.climbing = true; a.climbP = 0; pull(s); }
+    a.climbT += dt;
+    const was = Math.floor(a.climbP / Math.PI);
+    a.climbP += dt * Math.PI / .24;
+    if (Math.floor(a.climbP / Math.PI) != was) pull(s);
+    const k = Math.sin(a.climbP);
+    v.y = 2.6 + 5.6 * k * k;
+    v.x = v.x * .9 - wall.x * .3;
+    v.z = v.z * .9 - wall.z * .3;
+    P.jet = false;
+    return;
+  }
+  a.climbing = false;
+
+  // jetpack: hold, a quick tap stays a buffered jump
+  a.jetHold = jumpKey ? a.jetHold + dt : 0;
+  const near = v.y < 0 && a.jump > 0 && P.p.y - W.ground(P.p.x, P.p.z, P.p.y + .3) < -v.y * T.buffer;
+  P.jet = jumpKey && a.jetHold > .1 && P.fuel > 0 && !near;
+  if (P.jet) {
+    P.fuel = Math.max(0, P.fuel - dt / T.jetTime);
+    if (v.y < T.jetUp) v.y = Math.min(T.jetUp, v.y + (v.y < 0 ? 85 : 44) * dt);
+    else v.y -= grav * dt;
+    if ((a.jetSnd -= dt) <= 0) { a.jetSnd = .13; snd('jet', .45, .9 + (1 - P.fuel) * .35); }
+    return;
+  }
+  // a little hang at the top, a bit heavier on the way down
+  const hang = Math.abs(v.y) < 2.5 && jumpKey ? .6 : v.y < 0 ? 1.12 : 1;
+  v.y -= grav * hang * dt;
+  if (can && v.y < -5) v.y = -5; // tired arms still slow the fall
+}
+
+function wallJump(s) {
+  const v = P.v, k = Math.max(.45, 1 - a.wallJumps * .14), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  // looking into the wall kicks straight off it
+  const into = Math.min(0, fx * wall.x + fz * wall.z), dx = fx - wall.x * into * 1.6, dz = fz - wall.z * into * 1.6;
+  const along = Math.max(0, v.x * dx + v.z * dz);
+  const go = clamp(along * .6 + 6, 8, 20);
+  v.x = wall.x * 7 + dx * go;
+  v.z = wall.z * 7 + dz * go;
+  v.y = (12 + Math.max(0, P.pitch) * 3) * k;
+  a.wallJumps++;
+  a.jump = a.wallT = 0;
+  a.climbing = false;
+  a.jetHold = -.2;
+  a.climbT = Math.max(0, a.climbT - .5);
+  a.dipV += 1.2;
+  a.roll += (wall.x * Math.cos(P.yaw) - wall.z * Math.sin(P.yaw)) * .05;
+  a.hand = -a.hand;
+  handAt(tmp.copy(P.p).addScaledVector(wall, -P.r * s).setY(P.p.y + 1.6 * s), .2);
+  snd('tap', .9, .8);
+  snd('jump', .6, 1.15);
+  G.fx?.shake?.(.06);
+  slapLook(tmp);
+}
+
+function inBubble(dt) {
+  const v = P.v;
+  a.climbing = P.jet = a.sliding = false;
+  a.slam = 0;
+  if (P.ground) leave();
+  v.y += (2.4 + Math.sin(G.time * 2.4) * .6 - v.y) * 3 * dt;
+  toward(v, 0, 0, 4 * dt);
+  if (P.p.y > 24) v.y = Math.min(v.y, 0);
+  if (a.jump <= 0) return;
+  a.jump = 0;
+  a.dipV += 1.4;
+  snd('bubble', .5, 1 + a.pops * .12);
+  if (++a.pops < 6) return;
+  a.pops = 0;
+  (P.stEnd ||= {}).bubble = G.time; // rules give a short break before the next one
+  G.send('status', { id: P.id, k: 'bubble', t: 0 });
+  snd('pop');
+}
+
+// right mouse: grab something close and throw yourself where you look
+const REACH = [[1, 0, 0], [1, 0, -1], [0, 0, -1], [1, 1, 0], [1, -1, 0], [0, 1, 0], [0, -1, 0], [1, 0, 1]];
+function fling() {
+  P = G.self();
+  if (!P?.alive || !G.canPlay() || P.stun > 0 || has('bubble') || a.flingCd > 0) return false;
+  const s = P.scale || 1, cp = Math.cos(P.pitch), look = V(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
+  const eye = tmp.copy(P.p).setY(P.p.y + P.eye * s).clone(), cos = Math.cos(P.yaw), sin = Math.sin(P.yaw);
+  let hit = null;
+  if (a.charges > 0) for (const [f, r, u] of REACH) {
+    dir.set(look.x * f + cos * r, look.y * f + u, look.z * f - sin * r).normalize();
+    hit = W.ray(eye, dir, T.flingReach);
+    if (hit && !(hit.kind == 'bound' && hit.n.y < 0)) break;
+    hit = null;
+  }
+  if (!hit) {
+    if (G.time > a.deny) { a.deny = G.time + .2; snd('tap', .25, 1.7); }
+    return false;
+  }
+  const n = hit.n, v = P.v, vn = look.dot(n);
+  dir.copy(look);
+  if (vn < 0) {
+    if (n.y > .5) dir.y -= 2 * vn;                    // slap the floor: bounce off it
+    else {
+      dir.addScaledVector(n, -vn);                    // wall or ceiling: along the surface
+      if (n.y > -.5) dir.y += -vn * .9;               // and over the top of a wall
+    }
+  }
+  if (P.p.y - W.ground(P.p.x, P.p.z, P.p.y + .3) < 1) dir.y = Math.max(dir.y, .45);
+  dir.normalize();
+  const speed = clamp(Math.max(0, v.dot(dir)) + T.flingAdd, T.flingMin, T.flingMax);
+  v.copy(dir).multiplyScalar(speed);
+  if (n.y < .5) v.addScaledVector(n, 1.5);
+  const side = (hit.p.x - P.p.x) * cos - (hit.p.z - P.p.z) * sin;
+  a.hand = Math.abs(side) > .3 ? Math.sign(side) : -a.hand;
+  handAt(hit.p, .24);
+  a.charges--;
+  a.flingCd = T.flingEvery;
+  a.slam = a.climbT = 0;
+  a.climbing = false;
+  a.jetHold = -.15;
+  a.dipV += 2;
+  a.roll += a.hand * .035;
+  a.fxV += 30;
+  leave();
+  snd('fling', .9, rr(.95, 1.08));
+  G.fx?.shake?.(.12);
+  G.input?.rumble?.(.5, 90);
+  G.send('slap', { p: arr(hit.p) });
+  return true;
+}
+
+function handAt(p, t) {
+  P.grab = grabV.copy(p);
+  P.grabHand = a.hand > 0 ? 'R' : 'L';
+  a.grabT = t;
+}
+function pull(s) {
+  a.hand = -a.hand;
+  const side = a.hand * .38 * s;
+  tmp.set(P.p.x - wall.x * P.r * s + wall.z * side, P.p.y + 2.9 * s, P.p.z - wall.z * P.r * s - wall.x * side);
+  // keep the hand on the player's own right or left
+  if ((tmp.x - P.p.x) * Math.cos(P.yaw) - (tmp.z - P.p.z) * Math.sin(P.yaw) > 0 != a.hand > 0) {
+    tmp.x -= wall.z * side * 2;
+    tmp.z += wall.x * side * 2;
+  }
+  handAt(tmp, .3);
+  snd('tap', .5, rr(.85, 1.1));
+}
+
+function land(v, s) {
+  P.landT = G.time;
+  P.landV = Math.max(0, v);
+  a.groundT = 0;
+  a.pops = 0;
+  P.fuel = Math.min(1, P.fuel + .15);
+  P.stride = Math.round((P.stride || 0) / Math.PI) * Math.PI; // the next step starts from a planted foot
+  if (a.slam) { slam(a.slam - P.p.y, s); return; }
+  a.dipV -= clamp(v * .22, 0, 6);
+  if (v > 5) snd('land', clamp(v / 24, .2, 1), rr(.9, 1.1));
+  if (v > 13) { dust(P.p, 5, 3); G.fx?.shake?.(clamp((v - 13) * .012, 0, .2)); }
+}
+
+function slam(drop, s) {
+  a.slam = 0;
+  a.slamT = 0;
+  a.dipV -= 8;
+  const k = clamp(drop / 14, .25, 1), R = T.slamR * (.8 + k * .5) * s;
+  snd('land', 1, .6);
+  G.fx?.shake?.(.25 + k * .3);
+  G.input?.rumble?.(.9, 180);
+  G.send('slam', { p: arr(P.p), k: +k.toFixed(2) });
+  for (const t of G.players.values()) {
+    if (t == P || !t.alive) continue;
+    const dx = t.p.x - P.p.x, dz = t.p.z - P.p.z, d = Math.hypot(dx, dz);
+    if (d > R || Math.abs(t.p.y - P.p.y) > 2.6) continue;
+    const near = 1 - d / R * .6, l = d || 1;
+    G.rules?.hit?.(t, Math.round((12 + 20 * k) * near), {
+      by: P.id, w: 'slam', head: false, dir: [dx / l, .6, dz / l], knock: (8 + 8 * k) * near,
+    });
+  }
+}
+function slamLook(p, k) {
+  p.y += .12;
+  G.fx?.ring?.(p, 4 + 3 * k, .4, '#fff6e6', true);
+  dust(p, 10, 6 + 4 * k);
+}
+function slapLook(p) { dust(p, 5, 3); }
+function dust(p, n, speed) {
+  if (!G.fx?.puff) return;
+  for (let i = 0; i < n; i++) {
+    const q = i / n * 6.28 + rr(-.3, .3);
+    G.fx.puff({
+      p: V(p.x + Math.cos(q) * .4, p.y + .15, p.z + Math.sin(q) * .4),
+      v: V(Math.cos(q) * speed, rr(.5, 1.8), Math.sin(q) * speed),
+      drag: 4, s: rr(.18, .36), grow: .06, c: '#fff6e8', c2: '#c9b199', op: .75, life: .4,
+    });
+  }
+}
+
+// small rubble is walked over, not bumped into
+function stepUp(s) {
+  const into = P.v.x * wall.x + P.v.z * wall.z, going = wish.x * wall.x + wish.z * wall.z;
+  if (into > .2 || going > -.2) return;
+  const d = P.r * s + .2, x = P.p.x - wall.x * d, z = P.p.z - wall.z * d, y = P.p.y;
+  const up = W.ground(x, z, y + 1.15) - y;
+  if (up < .03 || up > 1.12) return;
+  for (let q = .15; q < P.h * s; q += .5)
+    if (W.solid(x, y + up + q, z) || W.solid(P.p.x, y + up + q, P.p.z)) return;
+  P.p.y += up + .01;
+  P.p.x -= wall.x * .06;
+  P.p.z -= wall.z * .06;
+  prev.y += up;
+  a.step -= up;
+}
+
+function pads() {
+  const list = G.world?.pads;
+  if (!list || a.padT > 0) return;
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i], dx = P.p.x - q.p.x, dz = P.p.z - q.p.z, y = P.p.y - q.p.y;
+    if (dx * dx + dz * dz > q.r * q.r || y < -.6 || y > .8) continue;
+    a.padT = .3;
+    a.slam = a.climbT = 0;
+    P.v.y = q.up || 20;
+    P.fuel = 1;
+    a.charges = 2;
+    a.jump = 0;
+    a.jetHold = -.3;
+    a.dipV += 3;
+    leave();
+    P.p.y += .02;
+    snd('jump', 1, .7);
+    G.fx?.ring?.(P.p.clone(), 2.4, .3, G.PAL.yel, true);
+    return;
+  }
+}
+
+function footsteps(dt) {
+  if (!P.ground || a.sliding) return;
+  const h = Math.hypot(P.v.x, P.v.z);
+  if (h < .6) return;
+  const was = Math.floor(P.stride / Math.PI);
+  P.stride += h * dt * Math.PI / (1.05 + h * .125);
+  if (Math.floor(P.stride / Math.PI) != was) snd('step', clamp(h * .05, .1, .6), rr(.9, 1.1));
+}
+
+// camera motion is gentle, follows the animation state, and is off with shake at 0 or reduced motion
+const ease = (x, to, k, dt) => x + (to - x) * (1 - Math.exp(-k * dt));
+function camera(raw, dt) {
+  const cam = G.cam, set = G.save.data.set, s = P.scale || 1, M = calm.matches ? 0 : clamp(set.shake ?? 1, 0, 1.5);
+  const h = Math.hypot(P.v.x, P.v.z), m = P.move, strafe = G.input?.strafe || 0;
+  for (let left = Math.min(raw, .05); left > 0; left -= STEP) {
+    const t = Math.min(left, STEP);
+    a.dipV += (-170 * a.dip - 19 * a.dipV) * t;
+    a.dip += a.dipV * t;
+    a.fxV += (-120 * a.fx - 20 * a.fxV) * t;
+    a.fx += a.fxV * t;
+  }
+  a.step = ease(a.step, 0, 16, raw);
+  a.low = ease(a.low, m == 'slide' ? 1 : 0, 14, raw);
+  a.dive = ease(a.dive, m == 'slam' ? 1 : 0, 16, raw);
+  a.bob = ease(a.bob, m == 'ground' && h > .6 ? .35 + .65 * clamp(h / T.run, 0, 1) : 0, 10, raw);
+  a.hover = ease(a.hover, m == 'jet' ? 1 : 0, 9, raw);
+  a.pull = ease(a.pull, m == 'climb' ? 1 : 0, 14, raw);
+  a.roll = ease(a.roll, -strafe * (m == 'ground' ? .012 : .02), 9, raw);
+  a.fov = ease(a.fov, clamp((h - 11.5) / 20, 0, 1) * 11 + (m == 'slam' ? 5 : 0), 6, raw);
+  a.zoom = ease(a.zoom, G.player.zoom || 0, 20, raw);
+
+  const foot = P.stride || 0, t = G.time, steady = 1 - a.zoom * .85, K = M * steady;
+  const climb = a.pull * a.hand;
+  const side = (Math.sin(foot) * .035 * a.bob + Math.sin(t * 2.1) * .05 * a.hover + climb * .05) * K;
+  const lift = ((Math.abs(Math.sin(foot)) - .5) * .09 * a.bob + Math.sin(t * 3.3) * .05 * a.hover
+    + Math.sin(a.climbP) ** 2 * .08 * a.pull + clamp(a.dip, -.55, .3)) * K;
+  const k = clamp(a.acc / STEP, 0, 1), cos = Math.cos(P.yaw), sin = Math.sin(P.yaw);
+  cam.position.lerpVectors(prev, P.p, k);
+  cam.position.x += cos * side;
+  cam.position.z -= sin * side;
+  cam.position.y += P.eye * s - a.low * 1.05 * s + a.step + lift * s;
+  cam.rotation.set(
+    clamp(P.pitch + G.player.view.recoil + (a.dip * .05 - a.dive * .07 - Math.sin(a.climbP * 2) * .012 * a.pull) * K, -1.56, 1.56),
+    P.yaw,
+    (a.roll + a.low * .05 + Math.sin(foot) * .0035 * a.bob + Math.sin(t * 1.7) * .012 * a.hover - climb * .022) * K,
+    'YXZ');
+  lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
+  G.fx?.camera?.(cam);
+}
+// the setting is the sideways view on a 4:3 screen, as in most shooters
+const RAD = Math.PI / 180;
+function lens(add) {
+  const cam = G.cam, set = clamp(G.save.data.set.fov || 85, 50, 120);
+  let v = 2 * Math.atan(Math.tan(set * RAD / 2) * .75) / RAD;
+  if (cam.aspect < 1) v = Math.min(92, v / Math.sqrt(cam.aspect));
+  v = lerp(Math.min(v + add, 110), 15, clamp(a.zoom, 0, 1));
+  if (Math.abs(v - cam.fov) < .01) return;
+  cam.fov = v;
+  cam.updateProjectionMatrix();
+}
+
+// dead: circle the spot and look at who did it
+function deadCam(raw) {
+  const cam = G.cam, I = G.input, who = death.by && death.by != G.me ? G.players.get(death.by) : null;
+  if (!death.on) { death.on = true; death.t = 0; death.by = null; death.p.copy(P.p); death.yaw = P.yaw; death.pitch = -.28; }
+  P.jet = false;
+  P.grab = null;
+  P.move = 'air';
+  death.t += raw;
+  if (I) death.pitch = clamp(death.pitch + I.lookY, -1.2, .4);
+  if (who && !I?.lookX) {
+    const to = Math.atan2(death.p.x - who.p.x, death.p.z - who.p.z);
+    const d = Math.atan2(Math.sin(to - death.yaw), Math.cos(to - death.yaw));
+    death.yaw += d * (1 - Math.exp(-3.5 * raw));
+  } else death.yaw += (calm.matches ? 0 : .35) * raw - (I?.lookX || 0);
+  const cp = Math.cos(death.pitch), eye = tmp.copy(death.p);
+  eye.y += 2;
+  dir.set(Math.sin(death.yaw) * cp, -Math.sin(death.pitch), Math.cos(death.yaw) * cp);
+  let far = lerp(2.5, 7, clamp(death.t * 2.5, 0, 1));
+  const hit = W.ray(eye, dir, far + .4);
+  if (hit) far = Math.max(.6, hit.t - .4);
+  cam.position.copy(eye).addScaledVector(dir, far);
+  cam.position.y = Math.max(.4, cam.position.y);
+  cam.rotation.set(death.pitch, death.yaw, 0, 'YXZ');
+  a.zoom = 0;
+  lens(0);
+  G.fx?.camera?.(cam);
+}

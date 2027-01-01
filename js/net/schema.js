@@ -1,0 +1,96 @@
+// Every message from another player is hostile until it has been through here.
+// A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
+import{WEAPONS,CHARS,FITS,SKINS}from'../core.js';
+const own=Object.hasOwn;
+const num=(a,b)=>x=>typeof x==='number'&&x>=a&&x<=b?x:undefined;   // NaN and infinities fail both tests
+const int=(a,b)=>x=>Number.isInteger(x)&&x>=a&&x<=b?x:undefined;
+const bool=x=>x===true||x===1?true:x===false||x===0?false:undefined;
+const one=list=>x=>typeof x==='string'&&list.includes(x)?x:undefined;
+const nul=f=>x=>x===null?null:f(x);
+const or=(...fs)=>x=>{for(const f of fs){const v=f(x);if(v!==undefined)return v}};
+const opt=f=>Object.assign(x=>f(x),{opt:true});
+const list=(f,max)=>x=>{
+ if(!Array.isArray(x)||x.length>max)return;
+ const out=[];for(const y of x){const v=f(y);if(v===undefined)return;out.push(v)}return out};
+const tuple=(...fs)=>x=>{
+ if(!Array.isArray(x)||x.length!==fs.length)return;
+ const out=[];for(let i=0;i<fs.length;i++){const v=fs[i](x[i]);if(v===undefined)return;out.push(v)}return out};
+const shape=s=>{const keys=Object.entries(s);return x=>{
+ if(!x||typeof x!=='object'||Array.isArray(x))return;
+ const out={};
+ for(const[k,f]of keys){
+  if(!own(x,k)||x[k]===undefined){if(f.opt)continue;return}
+  const v=f(x[k]);if(v===undefined)return;out[k]=v}
+ return out}};
+const text=(re,max)=>x=>typeof x==='string'&&x.length<=max&&re.test(x)?x:undefined;
+
+export const WKEYS=Object.keys(WEAPONS),MOVES=['ground','air','slide','climb','jet','slam','ride'],STATUS=['ice','bubble','dance','shrink','burn'];
+export const id=text(/^[A-Za-z0-9]{1,24}$/,24);
+const weapon=x=>typeof x==='string'&&own(WEAPONS,x)?x:undefined;
+const key=text(/^[a-z][a-z0-9_]{0,15}$|^$/i,16);                       // short made up names such as a chaos event or a cause of death
+const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
+const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
+const look=shape({char:int(0,CHARS.length-1),fit:int(0,FITS.length-1),skin:int(0,SKINS.length-1)});
+const name=tuple(int(0,255),int(0,255));
+
+// events. by, id and who may send them are checked in guard.js
+export const EVENTS={
+ shot:shape({id,w:weapon,o:pos,d:dir,s:opt(seed),x:opt(or(num(-1000,1000),bool,id))}),
+ hit:shape({to:id,by:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),dir:opt(nul(dir)),k:opt(nul(or(num(-90,90),push))),st:opt(one(STATUS)),stT:opt(num(0,20))}),
+ hurt:shape({id,by:opt(nul(id)),dmg:num(0,1000),head:opt(bool),hp:num(-1000,1000),p:opt(nul(pos)),w:opt(nul(key))}),
+ die:shape({id,by:opt(nul(id)),w:opt(nul(key)),head:opt(bool),p:opt(nul(pos)),dir:opt(nul(push)),f:opt(nul(or(num(-200,200),push,bool)))}),
+ spawn:shape({id,p:pos,yaw:opt(num(-1000,1000))}),
+ boom:shape({p:pos,r:num(0,30),w:opt(nul(key)),by:opt(nul(id)),s:opt(seed)}),
+ status:shape({id,k:one(STATUS),t:num(0,20),by:opt(nul(id))}),
+ take:shape({i:int(0,1e6),id}),
+ emote:shape({id,k:or(int(0,15),key)}),
+ score:shape({id,n:num(-20,50),why:opt(nul(why)),p:opt(nul(pos)),total:opt(num(-1000,10000))}),
+ rebuild:shape({b:or(int(0,65535),list(int(0,65535),400)),s:opt(seed)}),
+ chaos:shape({k:key,at:opt(time),s:opt(seed),m:opt(seed)}),
+ chaosgo:shape({k:key,s:opt(or(seed,nul(id))),id:opt(nul(id))}),
+ nana:shape({i:int(0,255),id}),
+ slap:shape({p:pos}),
+ slam:shape({p:pos,k:num(0,10)}),
+ chaosend:shape({k:key}),
+ brk:shape({i:list(int(0,65535),64)}),
+ crate:shape({i:int(0,1e6),p:pos,k:weapon}),
+ golden:shape({id:nul(id),p:opt(nul(pos))}),
+ over:shape({ranks:list(shape({id,score:num(-1000,10000),splats:int(0,10000),deaths:int(0,10000),bot:opt(bool),look:opt(look)}),8)}),
+ rematch:shape({s:opt(seed)}),
+ veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
+};
+export const HOST_ONLY=new Set(['score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','rematch']);
+// which field names the player that the sender must own
+export const ACTOR={shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',boom:'by'};
+
+// control messages of the net module itself
+const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
+const row=tuple(id,bool,name,look,...score3);                        // id, bot, name, look, score, splats, deaths
+const json=(max)=>x=>plain(x,{n:max},0);
+export const CONTROL={
+ hi:shape({v:int(0,999),n:name,look}),
+ sync:shape({t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6)}),
+ init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
+};
+// one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point
+const ST=[or(id,int(0,0)),num(-90,90),num(-30,160),num(-90,90),num(-90,90),num(-90,90),num(-90,90),num(-10,10),num(-2,2),num(-1000,1000),
+ int(0,WKEYS.length-1),int(0,MOVES.length-1),int(0,4095),num(-90,90),num(-30,160),num(-90,90)];
+export const STATE=list(x=>{
+ if(!Array.isArray(x)||x.length!==13&&x.length!==16)return;
+ for(let i=0;i<x.length;i++)if(ST[i](x[i])===undefined)return;
+ return[x[0],[x[1],x[2],x[3]],[x[4],x[5],x[6]],x[7],x[8],x[9],x[10],x[11],x[12],x.length===16?[x[13],x[14],x[15]]:null]},8);
+
+// small, shallow, plain data for other modules: no odd keys, no long strings, a limited number of values
+function plain(x,left,deep){
+ if(--left.n<0||deep>5)return;
+ if(x===null||typeof x==='boolean')return x;
+ if(typeof x==='number')return Number.isFinite(x)&&Math.abs(x)<1e10?x:undefined;
+ if(typeof x==='string')return/^[A-Za-z0-9_]{0,24}$/.test(x)?x:undefined;
+ if(typeof x!=='object')return;
+ if(Array.isArray(x)){const out=[];for(const y of x){const v=plain(y,left,deep+1);if(v===undefined)return;out.push(v)}return out}
+ const out={};
+ for(const k of Object.keys(x)){
+  if(k==='name')continue;                                           // names are looked up here, never taken from others
+  if(!/^[A-Za-z0-9]{1,24}$/.test(k)||k in Object.prototype)return;
+  const v=plain(x[k],left,deep+1);if(v===undefined)return;out[k]=v}
+ return out}

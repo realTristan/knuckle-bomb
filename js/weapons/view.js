@@ -1,0 +1,278 @@
+// first person view model: gun, two arms and everything they do
+import * as THREE from 'three';
+import{G,V,clamp}from'../core.js';
+import{on}from'./util.js';
+import{tip}from'./shots.js';
+
+const{sin,cos,PI,abs,min,max,exp,tan}=Math;
+// s size, p place on screen, m muzzle height and length in gun space, fl muzzle flash size,
+// turn = face shown to you, held = a thing in the hand instead of a gun, load = reload move, l r = hand spots when the baked grips do not fit
+export const LOOKS={
+  minigun:{s:.34,p:[.5,-.46,-.72],m:[.12,2.6],fl:1,l:[-.3,.0,1],load:'spin'},
+  rpg:{s:.34,p:[.5,-.4,-.8],m:[.25,2.4],fl:2,load:'feed'},
+  shotgun:{s:.38,p:[.44,-.42,-.8],m:[.16,1.9],fl:2.2,load:'flip'},
+  sniper:{s:.32,p:[.4,-.42,-.78],m:[.17,3.2],fl:2,load:'bolt'},
+  glove:{s:.36,p:[.46,-.4,-.85],m:[0,1.5],fl:0,load:'dip'},
+  boomerang:{s:.34,p:[.42,-.5,-.95],m:[.4,.6],held:1},
+  jam:{s:.36,p:[.42,-.34,-1],turn:2.5,m:[0,.6],held:1},
+  bees:{s:.34,p:[.48,-.42,-.8],m:[0,1.5],fl:0,load:'shake'},
+  flame:{s:.38,p:[.48,-.42,-.75],m:[0,1.8],fl:0,load:'shake'},
+  freeze:{s:.38,p:[.46,-.42,-.75],m:[.1,1.95],fl:0,load:'pump'},
+  toaster:{s:.38,p:[.46,-.46,-.85],m:[.2,1.45],fl:1.2,l:[-.5,.05,.35],rl:1.5,load:'slap'},
+  bubble:{s:.38,p:[.46,-.42,-.8],m:[.1,1.6],fl:0,load:'dunk'},
+  plunger:{s:.36,p:[.46,-.42,-.8],m:[0,2],fl:0,load:'dip'},
+  boombox:{s:.36,p:[.5,-.53,-.98],m:[.1,.6],fl:0,load:'slap'},
+  disco:{s:.36,p:[.42,-.4,-1],m:[0,.6],held:1},
+  piano:{s:.26,p:[.44,-.4,-1.15],m:[0,1],held:1},
+  blackhole:{s:.3,p:[.42,-.38,-1.05],m:[0,.6],held:1},
+  nuke:{s:.34,p:[.46,-.36,-1.1],turn:1.1,m:[.1,1.5],held:1},
+};
+export const ARM=.42;                                     // arm size in the view
+let rig,hold,gun=null,gunKey='',flash,flashT=0,L=null,R=null,worn='';
+const o={x:0,y:0,z:0,rx:0,ry:0,rz:0};                     // animation offsets for the gun this frame
+const lh=V(),rh=V(),le=V(),re=V(),t1=V(),t2=V(),t3=V(),m4=new THREE.Matrix4(),UPV=V(0,1,0);
+const blend={run:0,slide:0,climb:0,jet:0,slam:0,air:0,reach:0,emote:0,tuck:0};
+const zero={rec:0,recV:0,draw:1,idle:0,inspect:0,swayX:0,swayY:0,yaw:0,pitch:0,land:0,landV:0,landAt:-9,throwT:9,
+  fling:9,emoteT:9,emoteN:0,act:9,spin:0,boltT:9,zoom:0,gl:1,gr:1};
+const a={...zero};
+const grabAt=V();let grabSide='L';
+
+export function initView(){
+  rig=new THREE.Group();rig.name='viewmodel';G.cam.add(rig);
+  hold=new THREE.Group();hold.rotation.order='YXZ';rig.add(hold);
+  flash=new THREE.Group();
+  const c1=new THREE.MeshBasicMaterial({color:'#fff3a0'}),c2=new THREE.MeshBasicMaterial({color:'#ff9a1f'});
+  const ray=new THREE.ConeGeometry(.13,1,6);
+  for(let i=0;i<5;i++){
+    const c=new THREE.Mesh(ray,i%2?c2:c1),q=i/5*PI*2;
+    c.position.set(cos(q)*.3,sin(q)*.3,.15);c.rotation.z=q-PI/2;flash.add(c);
+  }
+  const c=new THREE.Mesh(new THREE.ConeGeometry(.2,1.3,7),c1);c.rotation.x=PI/2;c.position.z=.6;flash.add(c);
+  flash.visible=false;front(flash);rig.visible=false;
+}
+// Drawn in the first tenth of the depth range, so the gun never pokes into walls. Keeps its own depth order.
+const near=r=>r.getContext().depthRange(0,.1),far=r=>r.getContext().depthRange(0,1);
+function front(g){
+  g.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=false;m.frustumCulled=false;m.onBeforeRender=near;m.onAfterRender=far}});
+  return g;
+}
+
+// ---- arms. Forearm and hand along +z, palm down
+function dress(look){
+  const key=(look.char|0)+'.'+(look.fit|0);if(worn===key)return;worn=key;
+  for(const q of[L,R])if(q){rig.remove(q);q.dispose?.()}
+  L=front(G.assets.arm('L',look.char|0,look.fit|0));R=front(G.assets.arm('R',look.char|0,look.fit|0));rig.add(L,R);
+}
+// hand = where the palm goes, elbow = where the arm comes from, roll turns the palm
+function putArm(q,hand,elbow,roll,grip){
+  t1.copy(hand).sub(elbow).normalize();
+  t2.copy(UPV);if(abs(t1.y)>.95)t2.set(0,0,1);
+  t3.crossVectors(t2,t1).normalize();t2.crossVectors(t1,t3);
+  q.quaternion.setFromRotationMatrix(m4.makeBasis(t3,t2,t1));if(roll)q.rotateZ(roll);
+  q.scale.setScalar(ARM);q.position.copy(hand).addScaledVector(t1,-.2*ARM);q.setGrip(grip);
+}
+
+// ---- the gun in the hands
+function setGun(w,skin){
+  const key=w+skin;if(gunKey===key&&gun)return;
+  if(gun)hold.remove(gun);
+  gunKey=key;const A=G.assets;
+  gun=A.gun(A.has(w)?w:'rpg',skin);gun.skin=skin;
+  gun.gear=gun.children.filter(c=>c!==gun.body&&c!==gun.spin);
+  const turn=LOOKS[w].turn||0;
+  if(turn){gun.rotation.y=turn;gun.position.set(-sin(turn)*.5,0,.5-cos(turn)*.5)}       // spun around its middle
+  front(gun);hold.add(gun);hold.add(flash);
+}
+// the glove gun without its fist, for while the fist is away
+const stubs={};
+function stub(g){
+  if(stubs[g.uuid])return stubs[g.uuid];
+  const q=g.clone(),p=g.attributes.position,I=g.index.array,out=[],n=g.drawRange.count<1e9?g.drawRange.count:I.length;
+  for(let i=0;i<n;i+=3)if(max(p.getZ(I[i]),p.getZ(I[i+1]),p.getZ(I[i+2]))<.22)out.push(I[i],I[i+1],I[i+2]);
+  q.setIndex(out);q.setDrawRange(0,1e9);return stubs[g.uuid]=q;
+}
+function fistAway(out){
+  const b=gun.body;if(!!b.whole===out)return;
+  const m=[b,b.children[0]];
+  if(out){b.whole=m.map(x=>x.geometry);for(const x of m)x.geometry=stub(x.geometry)}
+  else{m.forEach((x,i)=>x.geometry=b.whole[i]);b.whole=null}
+}
+const NOGRIP={r:[0,-.35,-.3],l:[0,-.1,.7]};
+
+// ---- things the rest of the weapon code tells the view
+export const view={
+  draw(){Object.assign(a,{draw:1,idle:0,inspect:0,act:9,throwT:9,boltT:9,rec:0,recV:0})},
+  kick(D){
+    const k=LOOKS[D.k];a.recV+=D.kick;a.idle=a.inspect=0;a.act=0;
+    if(k.held)a.throwT=0;
+    if(k.fl){flashT=.045;flash.rotation.z=Math.random()*6;flash.scale.setScalar(k.fl*(.8+Math.random()*.4));flash.position.set(0,k.m[0],k.m[1])}
+    if(D.k=='sniper')a.boltT=0;
+  },
+  emote(k){a.emoteT=0;a.emoteN=typeof k=='number'?k:(''+k).length},
+  reset(){Object.assign(a,zero);for(const k in blend)blend[k]=0;if(flash)flash.visible=false},
+  state:a,blend,
+};
+
+const toward=(k,to,rate,dt)=>{blend[k]+=(to-blend[k])*(1-exp(-rate*dt))};
+const bump=(k,from=0,to=1)=>k<=from||k>=to?0:sin((k-from)/(to-from)*PI);
+const ease=k=>k*k*(3-2*k);
+
+// reload moves. k runs 0 to 1
+const LOAD={
+  dip(k){o.y-=.34*bump(k);o.rx+=.7*bump(k)},
+  flip(k){o.y-=.12*bump(k);o.rx-=ease(clamp((k-.15)/.6,0,1))*PI*2;lh.y-=.5*bump(k,.05,.85)},
+  spin(k){const b=bump(k);o.rx-=.5*b;o.rz+=.25*b;o.y-=.06*b;a.spin+=.5*b;lh.y-=.55*bump(k,.1,.6);lh.y+=.1*bump(k,.6,.9)},
+  feed(k){const b=bump(k);o.rz-=.55*b;o.rx-=.28*b;o.y-=.05*b;lh.y-=.7*bump(k,.05,.55);lh.z-=.5*bump(k,.5,.9)},
+  bolt(k){o.rz+=.4*bump(k);o.y-=.16*bump(k);lh.y-=.5*bump(k,.1,.65)},
+  shake(k){const b=bump(k);o.y+=.05*b+sin(k*PI*10)*.085*b;o.rz+=.5*b;o.rx-=.35*b},
+  pump(k){const b=bump(k),q=abs(sin(k*PI*4))*b;o.rx-=.25*b;lh.z+=.2*q;o.y+=.03*q},
+  slap(k){const b=bump(k);o.rz+=.35*b;o.y-=.05*b;lh.x-=.25*abs(sin(k*PI*3))*b;lh.y+=.3*b;o.x+=.02*sin(k*PI*6)*b},
+  dunk(k){o.rx+=.95*bump(k,0,.7);o.y-=.3*bump(k,0,.7);o.rx-=.5*bump(k,.6,1);o.y+=sin(k*50)*.02*bump(k,.6,1)},
+};
+
+// s: {reload 0..1 or -1, spin, firing, out (thrown thing not back yet), zoom}
+export function updateView(dt,s){
+  const me=G.self(),raw=min(G.raw||dt||0,.05),W=LOOKS[me?.w];
+  rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson);
+  tip.on=rig.visible;
+  if(!rig.visible){flash.visible=false;return}
+  dress(me.look);setGun(me.w,me.look.skin|0);
+
+  // the rig looks the same at every field of view: undo the camera's own stretch
+  const cam=G.cam,f=tan(cam.fov*PI/360)/tan(31*PI/180),thin=cam.aspect<1?.5:1;
+  rig.scale.set(f,f,1);
+
+  // ---- what the body is doing
+  const mv=me.move||(me.ground?'ground':'air'),sp=Math.hypot(me.v.x,me.v.z),t=G.time,dance=on(me,'dance');
+  toward('run',mv=='ground'?clamp(sp/10,0,1.25):0,10,raw);
+  toward('slide',mv=='slide'?1:0,13,raw);toward('climb',mv=='climb'?1:0,16,raw);
+  toward('jet',mv=='jet'?1:0,8,raw);toward('slam',mv=='slam'?1:0,20,raw);
+  toward('air',mv=='air'?clamp(me.v.y/12,-1,1):0,9,raw);
+  a.emoteT+=raw;a.act+=raw;a.throwT+=raw;a.boltT+=raw;
+  toward('emote',a.emoteT<1.7||dance?1:0,11,raw);
+  // a hand reaches for whatever the body grabbed, then pulls it down
+  if(me.grab){grabAt.copy(me.grab);grabSide=mv=='climb'&&me.grabHand=='R'?'R':'L'}   // on a fling the right hand keeps the gun
+  toward('reach',me.grab?1:0,me.grab?34:12,raw);
+  toward('tuck',max(blend.climb,blend.slam,blend.emote*.9),14,raw);
+  if(me.landT!=null&&me.landT!==a.landAt){a.landAt=me.landT;if(t-me.landT<.3)a.landV-=clamp((me.landV||0)*.11,0,2.6)}
+
+  // ---- springs: recoil, landing, look sway, draw
+  for(let left=raw;left>0;left-=.008){
+    const h=min(.008,left);
+    a.recV+=(-a.rec*260-a.recV*22)*h;a.rec+=a.recV*h;
+    a.landV+=(-a.land*190-a.landV*17)*h;a.land+=a.landV*h;
+  }
+  a.rec=clamp(a.rec,-1.4,2.2);
+  let dy=me.yaw-a.yaw;dy=Math.atan2(sin(dy),cos(dy));const dp=me.pitch-a.pitch;a.yaw=me.yaw;a.pitch=me.pitch;
+  const kS=1-exp(-9*raw),per=.016/max(raw,.004);
+  a.swayX+=(clamp(dy*per,-.1,.1)-a.swayX)*kS;a.swayY+=(clamp(dp*per,-.08,.08)-a.swayY)*kS;
+  a.draw=max(0,a.draw-raw*4.2);a.zoom=s.zoom;
+  const busy=s.firing||s.reload>=0||sp>1||mv!='ground'||dance||a.emoteT<2||a.act<2||abs(dy)>.002||abs(dp)>.002;
+  a.idle=busy?0:a.idle+raw;
+  if(a.idle>7&&!a.inspect)a.inspect=.001;
+  if(a.inspect){a.inspect+=raw/2.6;if(a.inspect>=1||busy)a.inspect=a.idle=0}
+  if(G.player?.view)G.player.view.recoil=max(0,a.rec)*.008;
+
+  // ---- gun offsets
+  o.x=o.y=o.z=o.rx=o.ry=o.rz=0;lh.set(0,0,0);rh.set(0,0,0);
+  const st=me.stride||0,steady=1-a.zoom*.85,rec=max(0,a.rec);
+  const run=blend.run*steady,j=blend.jet,sl=blend.slide,tk=blend.tuck;
+  o.y+=sin(t*2)*.008*steady+sin(t*1.3)*.004;o.x+=sin(t*.9)*.005;o.rz+=sin(t*1.1)*.012;       // breathing
+  o.x+=sin(st)*.034*run;o.y-=(abs(cos(st))*.034-.016)*run;o.z+=sin(st*2)*.02*run;             // gallop
+  o.rz+=sin(st)*.055*run;o.ry+=sin(st)*.05*run;o.rx+=cos(st*2)*.025*run;
+  o.x-=a.swayX*.5;o.y-=a.swayY*.45;o.ry+=a.swayX*.9;o.rx+=a.swayY*.8;o.rz+=a.swayX*.8;       // drags behind the look
+  o.y-=blend.air*.055;o.rx-=blend.air*.1;o.rz-=abs(blend.air)*.03;                           // sinks going up, floats coming down
+  o.y+=clamp(a.land,-.3,.12)*.55;o.rx-=clamp(a.land,-.3,.1)*.7;
+  o.rz+=sl*.55;o.x-=sl*.08;o.y+=sl*(.06+sin(t*31)*.004);                                     // on its side
+  o.y+=j*(.05+sin(t*3.4)*.022);o.x+=j*(sin(t*2.3)*.018+sin(t*67)*.0022);o.rz+=j*sin(t*2)*.05;o.rx-=j*.07;
+  o.x+=tk*.13;o.y-=tk*.3;o.rx+=tk*.75;o.rz-=tk*.35;o.z+=tk*.08;
+  const d=ease(a.draw);o.y-=d*.55;o.rx+=d*1.1;o.rz-=d*.3;
+  if(a.inspect){
+    const q=a.inspect,e=ease(clamp(min(q*6,(1-q)*6),0,1));
+    o.x-=.2*e;o.y+=.12*e;o.z-=.1*e;o.ry+=(.95+sin(q*9)*.22)*e;o.rz+=sin(q*12)*.14*e;o.rx-=.1*e;lh.y-=.55*e;
+  }
+  o.z+=rec*.16;o.y+=min(0,a.rec)*.35;
+  let size=1;
+  if(s.reload>=0&&!W.held)LOAD[W.load||'dip'](s.reload);
+  if(me.w=='sniper'&&a.boltT<.7){const b=bump(a.boltT,.22,.66);o.rz+=.3*b;o.y-=.04*b;rh.set(.1*b,.1*b,.16*b)}
+  if(me.w=='toaster'&&a.act<.3)o.rx-=.2*bump(a.act/.3);
+  if(me.w=='boombox')size=1+.05*(1-(G.audio?.beat??0))**4+(a.act<.2?.1*(1-a.act/.2):0);
+  if(me.w=='glove'&&a.act<.3)o.z+=.1*bump(a.act/.3);
+  // throws: whip forward, empty hand, then a new one pops in
+  let gone=false,whip=0;
+  if(W.held){
+    const q=a.throwT;
+    if(q<.28){whip=sin(q/.28*PI);o.z-=.45*whip;o.y+=.2*whip;o.rx+=.8*whip}
+    gone=q>.05&&q<.3||s.out||s.reload>=0&&s.reload<.72;
+    const grow=s.reload>=0?(s.reload-.72)/.28:(q-.3)/.14;
+    if(!gone&&q>.05)size=ease(clamp(grow,.05,1));
+    if(gone&&q>.28)o.y-=.12;
+  }
+  const P=W.p;
+  hold.position.set(P[0]*thin*(1-a.zoom*.9)+o.x,P[1]+o.y-a.zoom*.25,P[2]+o.z);
+  // nose at the crosshair, then the offsets on top
+  const hx=-hold.position.x+o.x,hy=-hold.position.y+o.y;
+  hold.rotation.set(-Math.atan2(hy,16)+o.rx-rec*.13,Math.atan2(hx,-16)+o.ry,o.rz);
+  hold.scale.setScalar(W.s*size);
+  gun.visible=!gone&&a.zoom<.75;
+  if(gun.spin){a.spin+=s.spin*raw*34;gun.spin.rotation.z=a.spin}
+  gun.animate(t);
+  if(gun.skin==2||gun.skin==5)for(const g of gun.gear){g.position.z+=.75;g.position.x+=.3;g.scale.multiplyScalar(.6)}
+  if(gun.skin==7)for(const g of gun.gear)g.scale.multiplyScalar(.7);
+  const away=me.w=='glove'&&s.fist;if(me.w=='glove')fistAway(!!away);
+  flashT-=raw;flash.visible=flashT>0;
+  hold.updateMatrix();
+
+  // ---- hands
+  const g=G.assets.grips?.[me.w]||NOGRIP,gl=W.l||g.l,gr=W.r||g.r;
+  t1.set(gl[0],gl[1],gl[2]).applyMatrix4(hold.matrix);lh.add(t1);
+  t1.set(gr[0],gr[1],gr[2]).applyMatrix4(hold.matrix);rh.add(t1);
+  le.set(lh.x-.48*thin,lh.y-.42,lh.z+.5);re.set(rh.x+.2,rh.y-.5,rh.z+.42);
+  let rollL=W.rl??2.4,rollR=W.rr??(W.held?2.9:-1.3),gripL=.75,gripR=W.held?(gone?.1:.45):1;
+  // one handed things leave the left arm free: it swings with the run and balances in the air
+  if(W.held){
+    lh.set(-.5*thin+sin(st+PI)*.05*run,-.56-abs(cos(st))*.05*run+j*.1+abs(blend.air)*.16+.2*whip,-.78-sin(st)*.12*run+.15*whip);
+    le.set(lh.x-.18,lh.y-.5,lh.z+.5);rollL=.2;gripL=.3+.5*blend.run;
+  }
+  // free hands: climbing, slamming, emotes
+  if(tk>.02){
+    const c=blend.climb,z=blend.slam,e=blend.emote;
+    // the hand that is not reaching is down low, finishing its pull
+    t1.set(-.34*thin,-.4,-.68);t2.set(.34*thin,-.4,-.68);lh.lerp(t1,c);rh.lerp(t2,c);
+    rollL*=1-c;rollR*=1-c;
+    if(z>.02){                                              // both fists, straight down
+      const q=sin(t*40)*.006;
+      t1.set(-.24*thin,-.3-q,-.78);t2.set(.24*thin,-.3+q,-.78);lh.lerp(t1,z);rh.lerp(t2,z);
+      t1.set(-.34,.35,-.45);t2.set(.34,.35,-.45);le.lerp(t1,z);re.lerp(t2,z);
+      rollL*=1-z;rollR*=1-z;gripL+=(1-gripL)*z;gripR+=(1-gripR)*z;
+    }
+    if(e>.02){
+      const q=dance?t*8:a.emoteT*11,n=dance?0:a.emoteN%3;
+      if(n==1){t1.set(-.13+.09*sin(q),-.16,-.72);t2.set(.13-.09*sin(q),-.16,-.72)}            // clap
+      else if(n==2){t1.set(-.34*thin,-.1+.05*sin(q),-.75);t2.set(.34*thin,-.1+.05*sin(q),-.75)} // flex
+      else{t1.set(-.4*thin,-.3-.12*sin(q),-.75);t2.set((.34+.1*sin(q))*thin,-.06+.08*max(0,sin(q*.5)),-.75)}
+      lh.lerp(t1,e);rh.lerp(t2,e);const open=n==2?1:0;
+      gripL+=(open-gripL)*e;gripR+=(open-gripR)*e;
+      rollL+=((n==1?-1.5:0)-rollL)*e;rollR+=((n==1?1.5:.3*sin(q))-rollR)*e;
+      t1.set(lh.x-.1,lh.y-.55,lh.z+.35);t2.set(rh.x+.1,rh.y-.55,rh.z+.35);le.lerp(t1,e);re.lerp(t2,e);
+    }
+  }
+  // reach out to the grabbed spot
+  const rc=blend.reach;
+  if(rc>.02){
+    rig.updateMatrixWorld(true);t1.copy(grabAt);rig.worldToLocal(t1);
+    if(t1.z>-.35)t1.z=-.35;
+    const l=t1.length();t1.multiplyScalar(min(l,1.1)/l);
+    t1.x=grabSide=='L'?clamp(t1.x,-.62*thin,.08):clamp(t1.x,-.08,.62*thin);t1.y=clamp(t1.y,-.42,.3);t1.z=min(t1.z,-.92);
+    const grip=me.grab?.15:.9;
+    if(grabSide=='L'){lh.lerp(t1,rc);t2.set(lh.x-.3,lh.y-.6,lh.z+.2);le.lerp(t2,rc);gripL+=(grip-gripL)*rc;rollL*=1-rc}
+    else{rh.lerp(t1,rc);t2.set(rh.x+.3,rh.y-.6,rh.z+.2);re.lerp(t2,rc);gripR+=(grip-gripR)*rc;rollR*=1-rc}
+  }
+  L.visible=R.visible=a.zoom<.75;
+  putArm(L,lh,le,rollL,gripL);putArm(R,rh,re,rollR,gripR);
+
+  rig.updateMatrixWorld(true);
+  tip.p.set(0,W.m[0],away?.15:W.m[1]).applyMatrix4(hold.matrixWorld);
+}
+// shell cases leave the gun here
+export const ejectAt=out=>out.set(.3,.2,.3).applyMatrix4(hold.matrixWorld);

@@ -1,0 +1,558 @@
+import * as THREE from 'three';
+import { V, arr, clamp, rng, PAL, WEAPONS } from './core.js';
+import { toon, inkMat } from './toon.js';
+import { paint, KING_HP } from './rules.js';
+
+// Something silly every 45 seconds. The host picks the order from a seed and sends three events:
+// chaos (warning), chaosgo (start), chaosend. Everything inside an event comes from its seed,
+// so every client shows the same pianos. Each client hurts only the players it owns.
+
+let G, C;
+const WARN = 5, SLOTS = [45, 90, 135, 180, 225], NUKE_AT = 255;
+const MAIN = ['minigun', 'piano', 'moon', 'king', 'lava'], EXTRA = ['banana', 'meteor', 'disco', 'ice', 'tiny'];
+const COLS = [PAL.pink, PAL.yel, PAL.cyan, PAL.purple, PAL.green, PAL.orange];
+const NUKE_R = 24;
+
+const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
+const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
+const edge = (k, gap = 0) => (G.world?.bounds?.[k] || 33) - gap;
+const topAt = (x, z) => (G.world?.ground ? G.world.ground(x, z, 200) : 0);
+const ui = (t, sub) => G.ui?.banner?.(t, sub);
+const sound = (n, p, pitch) => G.audio?.play?.(n, p ? { p, pitch } : { own: 1, pitch });
+const each = f => { for (const p of G.players.values()) if (G.mine(p) && p.alive && !p.dummy) f(p); };
+
+// ---------- shared pools, built once ----------
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V(), T = V(), COL = new THREE.Color();
+let marks, rings, pianos = [], rocks = [], cubes, tiles, nanas, nanaInk, bomb, ring;
+
+function put(mesh, i, x, y, z, s, rx = 0, ry = 0, rz = 0) {
+  mesh.setMatrixAt(i, M4.compose(T.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), typeof s == 'number' ? S.setScalar(s) : s));
+}
+function instanced(geo, mat, n) {
+  const m = new THREE.InstancedMesh(geo, mat, n);
+  m.frustumCulled = false;
+  m.visible = false;
+  m.count = n;
+  G.scene.add(m);
+  return m;
+}
+const flat = (o = {}) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, ...o });
+
+// landing marker: a filled disc, and two white rings
+function bands(list) {
+  const pos = [];
+  for (const [a, b, y] of list) {
+    for (let i = 0; i < 40; i++) {
+      const p = i / 40 * Math.PI * 2, q = (i + 1) / 40 * Math.PI * 2;
+      const at = (r, t) => pos.push(Math.cos(t) * r, y, Math.sin(t) * r);
+      at(a, p); at(b, q); at(b, p); at(a, p); at(a, q); at(b, q);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+function buildMeshes() {
+  marks = instanced(bands([[0, .95, 0]]), flat({ opacity: .55, side: THREE.DoubleSide }), 24);
+  rings = instanced(bands([[.55, .62, .02], [.93, 1, .02]]), flat({ opacity: .9, side: THREE.DoubleSide }), 24);
+  rings.instanceMatrix = marks.instanceMatrix;
+  for (let i = 0; i < 24; i++) marks.setColorAt(i, COL.set('#fff'));
+  if (G.assets?.has('piano')) for (let i = 0; i < 8; i++) pianos.push(hide(G.assets.mesh('piano')));
+  const ico = new THREE.IcosahedronGeometry(1.25, 1), a = ico.attributes.position, r = rng(9), seen = new Map();
+  for (let i = 0; i < a.count; i++) {
+    const k = [a.getX(i), a.getY(i), a.getZ(i)].map(x => x.toFixed(2)).join();
+    if (!seen.has(k)) seen.set(k, .82 + r() * .34);
+    const s = seen.get(k);
+    a.setXYZ(i, a.getX(i) * s, a.getY(i) * s, a.getZ(i) * s);
+  }
+  ico.computeVertexNormals();
+  const rock = paint([[ico, '#6b4a5e']]), rockMat = toon(), rockInk = inkMat(.08);
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(rock.geo, rockMat);
+    m.castShadow = true;
+    m.add(new THREE.Mesh(rock.ink, rockInk));
+    rocks.push(hide(m));
+  }
+  const cube = paint([[new THREE.BoxGeometry(1, 1, 1), '#ffffff']]).geo;
+  cubes = instanced(cube, toon(), 90);
+  const rc = rng(4), pal = [PAL.pink, PAL.orange, PAL.purple, PAL.cream, PAL.yel];
+  for (let i = 0; i < 90; i++) cubes.setColorAt(i, COL.set(pal[rc() * pal.length | 0]));
+  cubes.castShadow = true;
+  tiles = instanced(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), flat({ opacity: .6 }), 144);
+  for (let i = 0; i < 144; i++) tiles.setColorAt(i, COL.set('#fff'));
+  if (G.assets?.has('banana')) {
+    nanas = instanced(G.assets.geo.banana, toon(), 30);
+    nanaInk = instanced(G.assets.ink.banana, inkMat(.03), 30);
+  }
+  // the banana bomb, nose down
+  const fat = new THREE.SphereGeometry(1, 20, 14).scale(1, 1.45, 1), parts = [[fat, PAL.yel]];
+  parts.push([new THREE.CylinderGeometry(1, 1, .34, 20), PAL.ink, 0, .12, 0]);
+  parts.push([new THREE.CylinderGeometry(.62, .5, .8, 14), PAL.pink, 0, 1.6, 0]);
+  parts.push([new THREE.ConeGeometry(.3, .4, 10).rotateX(Math.PI), PAL.ink, 0, -1.5, 0]);
+  for (let i = 0; i < 4; i++) parts.push([new THREE.BoxGeometry(.9, 1, .16).translate(.75, 0, 0).rotateY(i * Math.PI / 2), PAL.pink, 0, 1.9, 0]);
+  const shell = paint(parts);
+  bomb = new THREE.Mesh(shell.geo, toon());
+  bomb.add(new THREE.Mesh(shell.ink, inkMat(.05)));
+  bomb.scale.setScalar(2.2);
+  G.scene.add(hide(bomb));
+  ring = hide(new THREE.Mesh(new THREE.RingGeometry(.965, 1, 72).rotateX(-Math.PI / 2), flat({ color: PAL.pink, opacity: .85, side: THREE.DoubleSide })));
+}
+function hide(m) {
+  m.visible = false;
+  G.scene.add(m);
+  return m;
+}
+
+// ---------- things that fall from the sky ----------
+// Each item: t when it lands, x z where. A marker grows on the ground first, so you can step away.
+const FALL = 1.5, MARK = 2.1;
+function planFall(a, n, from, to, far) {
+  const r = rng(a.s), hx = edge('x', 3), hz = edge('z', 3);
+  a.items = [];
+  for (let i = 0; i < n; i++) {
+    a.items.push({ t: from + (to - from) * i / (n - 1), x: (r() * 2 - 1) * hx, z: (r() * 2 - 1) * hz, rx: r() * 6, ry: r() * 6, dx: far ? (r() - .5) * 30 : 0, seed: r() * 1e9 | 0 });
+  }
+}
+function tickFall(a, pool, o) {
+  let m = 0, n = 0;
+  for (const it of a.items) {
+    const left = it.t - a.t;
+    if (it.done || left > MARK) continue;
+    if (left <= 0) {
+      it.done = true;
+      // joined late: this one landed before we came
+      if (left < -.6) continue;
+      land(it, o);
+      continue;
+    }
+    it.y = topAt(it.x, it.z);
+    if (m < marks.count) {
+      const k = clamp(1 - (left - .4) / (MARK - .4), .15, 1);
+      put(marks, m, it.x, it.y + .08, it.z, o.r * k);
+      marks.setColorAt(m++, COL.set(o.mark));
+    }
+    if (left > FALL || !pool[n]) continue;
+    const p = pool[n++], k = left / FALL;
+    p.visible = true;
+    p.scale.setScalar(o.size);
+    p.position.set(it.x + it.dx * k, it.y + 1 + k * 46, it.z + it.dx * .6 * k);
+    p.rotation.set(it.rx + a.t * 2.2, it.ry, a.t * 1.4);
+    o.trail?.(p.position);
+  }
+  for (let i = m; i < marks.count; i++) put(marks, i, 0, -99, 0, .001);
+  for (; n < pool.length; n++) pool[n].visible = false;
+  marks.visible = rings.visible = m > 0;
+  marks.instanceMatrix.needsUpdate = marks.instanceColor.needsUpdate = true;
+}
+function land(it, o) {
+  const p = V(it.x, topAt(it.x, it.z) + .6, it.z);
+  G.local('boom', { p: arr(p), r: o.blast, w: o.w, by: null, s: it.seed });
+  hurtNear(p, o.r, o.dmg, o.w);
+}
+function hurtNear(p, r, dmg, w) {
+  each(q => {
+    const c = V(q.p.x, q.p.y + q.h * q.scale * .5, q.p.z), l = Math.max(0, c.distanceTo(p) - q.r * q.scale);
+    if (l > r) return;
+    const dir = c.sub(p);
+    dir.y = Math.max(dir.y, .8);
+    G.rules?.hit(q, dmg * (1 - .6 * l / r), { w, dir: dir.normalize(), knock: 14 });
+  });
+}
+function endFall(pool) {
+  marks.visible = rings.visible = false;
+  for (const p of pool) p.visible = false;
+}
+
+// ---------- the events ----------
+// go: start, tick: every frame, end: put everything back. end must be safe to call at any time.
+const EV = {
+  minigun: {
+    n: 'Minigun minute', sub: 'Endless ammo', dur: 15,
+    tick() {
+      for (const p of G.players.values()) {
+        if (!G.mine(p) || p.dummy) continue;
+        if (!p.keepW) p.keepW = { w: p.w, ammo: p.ammo?.minigun };
+        if (p.w != 'minigun') setWeapon(p, 'minigun');
+      }
+    },
+    end() {
+      for (const p of G.players.values()) {
+        if (!p.keepW) continue;
+        const k = p.keepW;
+        p.keepW = null;
+        if (k.ammo === undefined) delete p.ammo.minigun;
+        else p.ammo.minigun = k.ammo;
+        setWeapon(p, WEAPONS[k.w]?.power && p.power != k.w ? p.load[0] : k.w);
+      }
+    },
+  },
+  piano: {
+    n: 'Piano rain', sub: 'Watch the shadows', dur: 13,
+    go(a) { planFall(a, 34, MARK, 12); },
+    tick(a) { tickFall(a, pianos, { w: 'piano', r: 4.2, blast: 3, dmg: 110, mark: '#3a2a55', size: 1.7 }); },
+    end() { endFall(pianos); },
+  },
+  moon: {
+    n: 'Moon gravity', sub: 'Jump', dur: 15,
+    go(a) {
+      const r = rng(a.s), hx = edge('x'), hz = edge('z');
+      a.cubes = Array.from({ length: cubes.count }, () => ({
+        x: (r() * 2 - 1) * hx, z: (r() * 2 - 1) * hz, y: r() * 9, v: .5 + r() * 1.3, s: .35 + r() * .75, q: r() * 6, w: (r() - .5) * 2,
+      }));
+      cubes.visible = true;
+      G.world?.mood?.('moon');
+    },
+    tick(a) {
+      G.grav = .3;
+      const k = clamp(Math.min(a.t / 1.2, (this.dur - a.t) / 1.2), .001, 1);
+      a.cubes.forEach((c, i) => put(cubes, i, c.x, c.y + c.v * a.t + .5, c.z, c.s * k, c.q + c.w * a.t, c.q, c.w * a.t));
+      cubes.instanceMatrix.needsUpdate = true;
+    },
+    end() { G.grav = 1; cubes.visible = false; G.world?.mood?.('day'); },
+  },
+  king: {
+    n: 'King Knuckle', sub: 'Last place gets big', dur: 20,
+    go(a) {
+      const p = G.players.get(a.id);
+      if (!p) return;
+      p.king = true;
+      p.maxHp = KING_HP;
+      if (p.alive && !a.late) p.hp = KING_HP;
+      if (p.id == G.me) ui('You are King Knuckle', 'Smash them');
+      else ui(p.name + ' is King Knuckle', 'Take them down');
+      sound('crown');
+    },
+    tick(a) {
+      const p = G.players.get(a.id);
+      // a splatted or missing king ends the event
+      if (G.isHost && !a.over && a.t > .2 && (!p || (!p.alive && a.was))) { a.over = true; return true; }
+      if (p?.alive) a.was = true;
+    },
+    end() {
+      for (const p of G.players.values()) {
+        if (!p.king) continue;
+        p.king = false;
+        p.maxHp = 100;
+        p.hp = Math.min(p.hp, 100);
+      }
+    },
+  },
+  lava: {
+    n: 'Floor is lava', sub: 'Get off the street', dur: 20,
+    // the world glows by itself when it hears the warning
+    go() { G.world?.setFloor?.('lava'); },
+    tick(a, dt) {
+      each(p => {
+        if (p.p.y > .5 || G.vehicles?.of?.(p.id)) { p.burnWait = Math.max(0, (p.burnWait || 0) - dt); return; }
+        if ((p.burnWait = (p.burnWait || 0) - dt) > 0) return;
+        p.burnWait = .55;
+        if (G.time < p.safe) return;
+        G.rules?.hit(p, 15, { w: 'lava' });
+        if (!p.alive) return;
+        // ouch: hop, with some help towards where you were going
+        p.v.y = Math.max(p.v.y, 11);
+        sound('toast', p.p);
+        G.fx?.puff?.({ p: p.p.clone(), s: .8 });
+      });
+    },
+    end() {
+      G.world?.setFloor?.(null);
+      for (const p of G.players.values()) p.burnWait = 0;
+    },
+  },
+  nuke: {
+    n: 'The nuke', sub: 'Get behind something', dur: 7,
+    warn(a) { a.beep = 99; G.world?.mood?.('nuke'); },
+    warnTick(a, left) {
+      showRing(NUKE_R, a.t);
+      const n = Math.ceil(left);
+      if (n >= a.beep || n < 1) return;
+      a.beep = n;
+      ui('Nuke in ' + n, 'Get behind something');
+      sound('countdown');
+    },
+    go(a) {
+      const top = topAt(0, 0);
+      a.p = V(0, Math.max(9, top + 3), 0);
+      G.world?.mood?.('nuke');
+      if (a.t < 1) { sound('whistle'); ui('Take cover'); }
+    },
+    tick(a, dt) {
+      if (a.done) return;
+      const left = 2.6 - a.t;
+      if (left > 0) {
+        showRing(NUKE_R, a.t);
+        bomb.visible = true;
+        bomb.position.set(0, a.p.y + left * 30, 0);
+        bomb.rotation.y = a.t * 3;
+        return;
+      }
+      a.done = true;
+      bomb.visible = ring.visible = false;
+      // joined late: the broken city comes with the world state
+      if (left < -1) return;
+      const open = [];
+      each(p => { if (inOpen(p, a.p)) open.push(p); });
+      G.world?.flatten?.(a.s);
+      G.fx?.explode?.(a.p.clone(), 26, { nuke: 1 });
+      G.fx?.ring?.(V(0, .3, 0), NUKE_R, .8, PAL.cream, true);
+      G.slowmo(.25, 1.2);
+      for (const p of open) {
+        const dir = V(p.p.x, 4, p.p.z).normalize();
+        G.rules?.hit(p, 999, { w: 'nuke', dir, knock: 30 });
+      }
+    },
+    end() { bomb.visible = ring.visible = false; G.world?.mood?.('day'); },
+  },
+  banana: {
+    n: 'Banana rain', sub: 'Grab them', dur: 20,
+    go(a) {
+      const r = rng(a.s), hx = edge('x', 3), hz = edge('z', 3);
+      a.items = Array.from({ length: 30 }, (_, i) => ({ t: 1 + i * .36, x: (r() * 2 - 1) * hx, z: (r() * 2 - 1) * hz, q: r() * 6 }));
+      a.taken ||= [];
+      if (nanas) nanas.visible = nanaInk.visible = true;
+    },
+    tick(a) {
+      const taken = a.taken;
+      for (let i = 0; i < a.items.length; i++) {
+        const b = a.items[i], age = a.t - b.t;
+        if (age < 0 || taken[i]) { if (nanas) { put(nanas, i, 0, -99, 0, .001); put(nanaInk, i, 0, -99, 0, .001); } continue; }
+        const y = topAt(b.x, b.z) + 1 + Math.max(0, 1.6 - age) * 24;
+        const k = Math.min(1, (this.dur - a.t) / .6);
+        if (nanas) {
+          put(nanas, i, b.x, y, b.z, .85 * Math.max(.001, k), 0, b.q + a.t * 2.5, 0);
+          nanaInk.setMatrixAt(i, M4);
+        }
+        if (!G.isHost) continue;
+        for (const p of G.players.values()) {
+          if (!p.alive || p.dummy || Math.hypot(p.p.x - b.x, p.p.z - b.z) > 1 + p.r * p.scale) continue;
+          if (y < p.p.y - 1 || y > p.p.y + p.h * p.scale + .8) continue;
+          taken[i] = true;
+          if (G.mode == 'match') G.rules?.addScore(p.id, 1, 'banana', V(b.x, y, b.z));
+          else { G.fx?.banana?.(V(b.x, y, b.z), 1, p.id); sound('coin'); }
+          break;
+        }
+      }
+      if (nanas) nanas.instanceMatrix.needsUpdate = nanaInk.instanceMatrix.needsUpdate = true;
+    },
+    end() { if (nanas) nanas.visible = nanaInk.visible = false; },
+  },
+  meteor: {
+    n: 'Meteor shower', sub: 'Keep moving', dur: 13,
+    go(a) { planFall(a, 18, MARK, 12, true); },
+    tick(a) {
+      a.puff = (a.puff || 0) + 1;
+      const trail = a.puff % 3 ? null : p => G.fx?.puff?.({ p: p.clone(), s: 1.5, heat: 1 });
+      tickFall(a, rocks, { w: 'meteor', r: 5.5, blast: 4.5, dmg: 120, mark: PAL.pink, size: 1, trail });
+    },
+    end() { endFall(rocks); },
+  },
+  disco: {
+    n: 'Disco fever', sub: 'Hop to the beat', dur: 15,
+    go(a) {
+      a.beat = 0;
+      a.last = 2;
+      for (let i = 0; i < 144; i++) put(tiles, i, (i % 12 - 5.5) * 6, .07, ((i / 12 | 0) - 5.5) * 6, 1);
+      tiles.instanceMatrix.needsUpdate = true;
+      tiles.visible = true;
+      sound('disco');
+    },
+    tick(a) {
+      // a new beat starts when the music wraps around
+      const now = G.audio?.beat ?? a.t / .5 % 1, fresh = now < a.last;
+      a.last = now;
+      if (!fresh) return;
+      const b = ++a.beat, r = rng(a.s + b);
+      for (let i = 0; i < 144; i++) tiles.setColorAt(i, COL.set(COLS[r() * COLS.length | 0]));
+      tiles.instanceColor.needsUpdate = true;
+      if (b % 2) each(p => { if (p.ground && !G.vehicles?.of?.(p.id)) p.v.y = Math.max(p.v.y, 5); });
+    },
+    end() { tiles.visible = false; },
+  },
+  ice: {
+    n: 'Ice rink', sub: 'No brakes', dur: 18,
+    go() { G.world?.ice?.(true); sound('ice'); },
+    end() { G.world?.ice?.(false); },
+  },
+  // the size itself is set in rules, from G.chaos.active
+  tiny: { n: 'Tiny monkes', sub: 'Small but angry', dur: 15 },
+};
+function setWeapon(p, k) {
+  if (p.id == G.me && G.weapons?.select) G.weapons.select(k);
+  p.w = k;
+}
+function showRing(r, t) {
+  ring.visible = true;
+  ring.position.set(0, .12, 0);
+  ring.scale.setScalar(r * (1 - .03 * Math.abs(Math.sin(t * 5))));
+}
+// inside the ring with no building between you and the blast. The tower in the middle is no cover, it goes first
+function inOpen(p, at) {
+  if (Math.hypot(p.p.x, p.p.z) > NUKE_R) return false;
+  const o = V(p.p.x, p.p.y + p.h * p.scale * .7, p.p.z), d = at.clone().sub(o), l = d.length();
+  const h = G.world?.ray?.(o, d.normalize(), l);
+  return !h || h.kind != 'block' || Math.hypot(o.x + d.x * h.t, o.z + d.z * h.t) < 8;
+}
+
+// ---------- order and timing ----------
+function shuffle(a, r) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = r() * (i + 1) | 0;
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function plan(seed) {
+  C.seed = seed;
+  const r = rng(seed);
+  const order = shuffle([...shuffle([...MAIN], r).slice(0, 3), ...shuffle([...EXTRA], r).slice(0, 2)], r);
+  C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] }));
+  C.order.push({ k: 'nuke', n: EV.nuke.n, at: NUKE_AT });
+  C.slot = 0;
+  C.told = false;
+  C.next = C.order[0];
+}
+function stop() {
+  const a = C.active, w = C.warn;
+  C.active = C.warn = null;
+  for (const e of [a, w]) {
+    if (!e) continue;
+    try { EV[e.k].end?.(e); } catch (err) { console.error('chaos end ' + e.k, err); }
+  }
+}
+function advance(at) {
+  while (C.slot < C.order.length && C.order[C.slot].at <= at + .01) C.slot++;
+  C.next = C.order[C.slot] || null;
+}
+function lastPlace() {
+  const l = G.rules?.ranks() || [], up = l.filter(p => p.alive);
+  return (up.length ? up : l).pop()?.id ?? null;
+}
+const playing = () => G.mode != 'menu' && G.phase == 'play';
+
+function onWarn(d, from) {
+  if (!fromHost(from) || !playing()) return;
+  // "plan" only brings the seed, so every HUD knows what is next
+  if (d.k != 'plan' && !Object.hasOwn(EV, d.k)) return;
+  if (G.mode == 'match' && num(d.s) != C.seed) { plan(num(d.s)); advance(G.time - 1); }
+  if (d.k == 'plan') return;
+  stop();
+  const e = EV[d.k];
+  C.warn = { k: d.k, n: e.n, at: num(d.at, G.time + WARN), s: num(d.s), t: 0 };
+  e.warn?.(C.warn);
+  sound('siren');
+  if (d.k != 'nuke') ui(e.n, e.sub);
+}
+function onGo(d, from) {
+  if (!Object.hasOwn(EV, d.k) || !fromHost(from) || !playing()) return;
+  const keep = C.warn?.k == d.k;
+  if (!keep || C.active) stop();
+  C.warn = null;
+  begin({ k: d.k, s: num(d.s), id: d.id ?? null, t: 0 });
+  if (G.mode == 'match') advance(G.time + .5);
+  sound('chaos');
+}
+function begin(a) {
+  const e = EV[a.k];
+  C.active = Object.assign(a, { n: e.n, end: G.time + e.dur - a.t });
+  e.go?.(a);
+}
+function onEnd(d, from) {
+  if (fromHost(from) && C.active?.k == d.k) stop();
+}
+// practice: try any event now, with a short warning
+function start(k) {
+  if (!G.isHost || !playing() || !Object.hasOwn(EV, k)) return;
+  G.send('chaos', { k, at: G.time + 3, s: G.mode == 'match' ? C.seed : Math.random() * 1e9 | 0 });
+}
+function snapshot() {
+  const a = C.active, w = C.warn;
+  return {
+    seed: C.seed, slot: C.slot,
+    warn: w && { k: w.k, s: w.s, left: w.at - G.time },
+    active: a && { k: a.k, s: a.s, t: a.t, id: a.id, taken: a.taken?.map(x => !!x) },
+  };
+}
+function restore(s) {
+  if (!s || typeof s != 'object' || G.isHost) return;
+  stop();
+  if (G.mode == 'match') {
+    plan(num(s.seed));
+    C.slot = clamp(num(s.slot) | 0, 0, C.order.length);
+    C.next = C.order[C.slot] || null;
+  }
+  if (!playing()) return;
+  if (s.warn && Object.hasOwn(EV, s.warn.k)) {
+    C.warn = { k: s.warn.k, n: EV[s.warn.k].n, s: num(s.warn.s), at: G.time + clamp(num(s.warn.left), 0, WARN), t: 0 };
+    EV[s.warn.k].warn?.(C.warn);
+  }
+  const a = s.active;
+  if (a && Object.hasOwn(EV, a.k)) {
+    const taken = Array.isArray(a.taken) ? a.taken.slice(0, 30) : undefined;
+    begin({ k: a.k, s: num(a.s), id: a.id ?? null, t: Math.max(0, num(a.t)), taken, late: true });
+  }
+}
+
+// ---------- module ----------
+export function init(g) {
+  G = g;
+  G.grav = 1;
+  C = G.chaos = {
+    next: null, active: null, warn: null, pause: false, order: [], slot: 0, seed: 0,
+    list: Object.keys(EV).map(k => ({ k, n: EV[k].n })), start, stop, snapshot, restore,
+  };
+  buildMeshes();
+  G.on('chaos', onWarn);
+  G.on('chaosgo', onGo);
+  G.on('chaosend', onEnd);
+  // the host gives a point for a banana, and its place tells everyone which one is gone
+  G.on('score', d => {
+    const a = C.active;
+    if (a?.k != 'banana' || d.why != 'banana' || !Array.isArray(d.p)) return;
+    const i = a.items.findIndex(b => Math.abs(b.x - d.p[0]) < .02 && Math.abs(b.z - d.p[2]) < .02);
+    if (i >= 0) a.taken[i] = true;
+    const at = V(d.p[0], d.p[1], d.p[2]);
+    G.fx?.banana?.(at, 1, d.id);
+    sound('coin', d.id == G.me ? null : at);
+  });
+  G.on('over', () => { if (G.mode == 'match') stop(); });
+}
+export function reset(g, mode) {
+  stop();
+  G.grav = 1;
+  C.pause = false;
+  C.next = null;
+  C.order = [];
+  if (mode == 'match') plan(G.isHost ? Math.random() * 1e9 | 0 : 0);
+}
+export function update(g, dt) {
+  if (!playing()) { if (C.active || C.warn) stop(); return; }
+  const w = C.warn, a = C.active;
+  if (w) {
+    w.t += dt;
+    EV[w.k].warnTick?.(w, w.at - G.time);
+    if (G.isHost && G.time >= w.at) G.send('chaosgo', { k: w.k, s: w.s + Math.floor(w.at), id: w.k == 'king' ? lastPlace() : null });
+    // the host vanished and nobody took over in time
+    else if (G.time > w.at + 4) stop();
+    return;
+  }
+  if (a) {
+    a.t += dt;
+    const dur = EV[a.k].dur, done = EV[a.k].tick?.(a, dt);
+    if (C.active !== a) return;
+    if (G.isHost ? done || a.t >= dur : a.t > dur + 3) {
+      if (G.isHost) G.send('chaosend', { k: a.k });
+      else stop();
+    }
+    return;
+  }
+  if (!G.isHost || G.mode != 'match' || C.pause || !C.next) return;
+  const wait = C.next.at - G.time;
+  // tell the others early, their HUD shows what is next
+  if (G.online && !C.told && G.time > 2 && wait > WARN + 3) {
+    C.told = true;
+    G.send('chaos', { k: 'plan', at: C.next.at, s: C.seed });
+  }
+  if (wait > WARN) return;
+  G.send('chaos', { k: C.next.k, at: Math.max(C.next.at, G.time + 3), s: C.seed });
+}

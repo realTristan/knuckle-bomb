@@ -1,0 +1,331 @@
+// The 18 weapons: numbers, triggers, clips and hitscan. Flying things live in weapons/shots.js, hands in weapons/view.js.
+import{G,V,WEAPONS,arr,vec,rng,rr,clamp}from'./core.js';
+import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
+import{explode,hurt,hurtVehicle,shove,onBoom,onHit,onStatus,stepChill,forget,forgetAll}from'./weapons/combat.js';
+import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
+import{LOOKS,initView,updateView,view,ejectAt}from'./weapons/view.js';
+
+// cd seconds between shots, clip shots before the quick reload rel, kick view recoil, shake and punch camera,
+// range and speed help bots aim. No clip means it only has a cooldown.
+export const DEFS={
+  minigun:{cd:.062,clip:90,rel:1.1,kick:3.2,shake:.06,punch:.06,range:45},
+  rpg:{cd:.72,clip:4,rel:1.3,kick:16,shake:.25,punch:.4,range:45,speed:46},
+  shotgun:{cd:.3,clip:2,rel:.85,kick:20,shake:.38,punch:.7,range:13},
+  sniper:{cd:1.05,clip:5,rel:1.3,kick:19,shake:.34,punch:.9,range:80,alt:true},
+  glove:{cd:.62,kick:21,shake:.3,punch:.6,range:12},
+  boomerang:{cd:.3,kick:5,shake:.05,punch:.1,range:20,speed:34},
+  jam:{cd:.75,clip:3,rel:1.5,kick:6,shake:.06,punch:.1,range:30,speed:17},
+  bees:{cd:.42,clip:6,rel:1.2,kick:7,shake:.07,punch:.1,range:30},
+  flame:{cd:.07,clip:60,rel:1.1,kick:1.1,shake:.025,punch:0,range:8.5},
+  freeze:{cd:.15,clip:14,rel:1,kick:5,shake:.05,punch:.05,range:28,speed:44},
+  toaster:{cd:.48,clip:6,rel:1,kick:9,shake:.1,punch:.15,range:24,speed:33},
+  bubble:{cd:.34,clip:6,rel:.9,kick:5,shake:.03,punch:.05,range:20,speed:24},
+  plunger:{cd:.6,kick:12,shake:.14,punch:.3,range:42,speed:68},
+  boombox:{cd:.36,kick:12,shake:.2,punch:.35,range:9},
+  disco:{cd:.7,clip:2,rel:1.7,kick:6,shake:.05,punch:.1,range:20,speed:23},
+  piano:{cd:.9,kick:8,shake:.1,punch:.2,range:60,power:true},
+  blackhole:{cd:.9,kick:10,shake:.15,punch:.3,range:28,speed:22,power:true},
+  nuke:{cd:.9,kick:24,shake:.5,punch:1,range:50,speed:21,power:true},
+};
+for(const k in DEFS)Object.assign(DEFS[k],{k,n:WEAPONS[k].n});
+
+const e1=V(),e2=V(),e3=V(),m1=V(),dir=V(),off=V(),aim=V();
+const later=[];                                            // the second toast slice
+const dir3=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
+
+// firing state per player I simulate
+function state(p){
+  let k=owners.get(p.id);
+  if(!k)owners.set(p.id,k={cool:0,rel:{},spin:0,want:-9,out:null,batch:0,mark:0,sent:-9,pud:-9,fired:-9,back:0,prev:null,last:p.w});
+  return k;
+}
+const endless=()=>G.chaos?.active?.k=='minigun';
+const stuck=p=>on(p,'ice')||on(p,'bubble')||on(p,'dance')||p.stun>.35;
+
+// ---------- hitscan
+function hitLook(at,big,head){
+  burst(spark,at,big?6:3,6,6,i=>({s:rr(.5,1),line:.6,c:i%2?'#ffcb1f':'#fff',life:rr(.12,.24),g:14}));
+  puff(at,{s:head?.45:.28,heat:1.5,life:.14});
+}
+function wallLook(w,dmg,mine){
+  e2.copy(w.p);
+  spark(e2,{v:off.copy(w.n).multiplyScalar(rr(3,8)).addScaledVector(UP,rr(0,3)),s:rr(.5,1),line:.6,life:.18});
+  if(Math.random()<.5)smoke(e2,{v:off.copy(w.n),s:.24,c:'#fff6e8',c2:'#c9b199',op:.75,life:.35});
+  if(w.kind=='block'&&w.raw)G.world?.chip?.(w.raw,dmg,mine);
+}
+// one bullet. Damage goes into bag (id -> {pl,dmg,head}) so pellets arrive as one hit
+const bag=new Map();
+function bullet(p,o,d,{dmg,head,pierce,mine,c,w:width=.7,max=90}){
+  const w=rayWorld(o,d,max),reach=w.t,seen=pierce?[]:null;let end=reach;
+  for(let n=0;n<7;n++){
+    const h=rayPlayers(o,d,reach,p.id,0,seen);if(!h)break;
+    const pl=h.pl,hd=h.head,hurts=dmg*(hd?head:1);e1.copy(o).addScaledVector(d,h.t);
+    if(dmg>20||Math.random()<.5)hitLook(e1,dmg>20,hd);
+    if(mine){const b=bag.get(pl.id);if(b){b.dmg+=hurts;b.head||=hd}else bag.set(pl.id,{pl,dmg:hurts,head:hd})}
+    if(!pierce){end=h.t;break}
+    seen.push(pl.id);
+  }
+  const c_=hitCar(o,d,end,p.id);
+  if(c_){if(!pierce)end=c_.t;if(mine)hurtVehicle(c_.v,dmg,p.id,p.w)}
+  if(mine){const s=rayShots(o,d,end,p.id);if(s){if(!pierce)end=s.t;shootDown(s.s,p.id)}}
+  if(end>=reach&&w.kind!='none')wallLook(w,dmg,mine);
+  e1.copy(o).addScaledVector(d,end);G.fx?.tracer?.(muzzle(p,m1),e1,c,width);
+}
+function spill(p,w,d,knock){
+  for(const b of bag.values())hurt(b.pl,b.dmg,p.id,w,d,{head:b.head,knock:knock*Math.min(1,b.dmg/60)});
+  bag.clear();
+}
+const scatter=(d,s,f,out)=>out.set(d.x+(f()*2-1)*s,d.y+(f()*2-1)*s,d.z+(f()*2-1)*s).normalize();
+// start a thing at the eye, drawn as if it left the gun
+function toss(type,p,o,d,seed,mine){
+  const s=add(type,p.id,mine,o,d,seed);s.off.copy(muzzle(p,m1)).sub(o);return s;
+}
+const kickBack=(p,d,n)=>shove(p,e2.copy(d).multiplyScalar(-n));
+// one piece of toast from the left (side -1) or right slot
+function slice(p,d,seed,mine,side){
+  off.crossVectors(d,UP).normalize().multiplyScalar(.16*side);toss('toaster',p,eyeOf(p,e1).add(off),d,seed,mine);
+}
+
+// ---------- what each trigger pull does. Same code for me, bots and remote copies
+const plain=type=>(p,o,d,s,m)=>{toss(type,p,o,d,s,m)};
+const GO={
+  rpg:plain('rpg'),jam:plain('jam'),disco:plain('disco'),blackhole:plain('blackhole'),plunger:plain('plunger'),
+  minigun(p,o,d,seed,mine,x){
+    const f=rng(seed),n=mine?1:clamp(x|0,1,4),s=mine?.011+.012*state(p).spin:.02;
+    for(let i=0;i<n;i++){scatter(d,s,f,dir);bullet(p,o,dir,{dmg:8,head:1.5,mine,c:'#fff3a0'})}
+    if(mine)spill(p,'minigun',d,3);
+  },
+  shotgun(p,o,d,seed,mine){
+    const f=rng(seed);
+    for(let i=0;i<10;i++){scatter(d,.062,f,dir);bullet(p,o,dir,{dmg:8.5,head:1.15,mine,c:'#ffdf9e',max:32})}
+    if(mine){spill(p,'shotgun',e3.copy(d).setY(Math.max(d.y,0)+.25).normalize(),16);kickBack(p,d,p.ground?10:13)}
+  },
+  sniper(p,o,d,seed,mine){
+    scatter(d,mine&&p.id===G.me&&!(G.player?.zoom>0)?.03:.001,rng(seed),dir);
+    bullet(p,o,dir,{dmg:60,head:2,pierce:true,mine,c:'#c9a6ff',w:1.1,max:140});if(mine)spill(p,'sniper',d,9);
+  },
+  nuke(p,o,d,s,m){toss('nuke',p,o,d,s,m);if(m)kickBack(p,d,9)},
+  glove(p,o,d,s,m){const q=add('glove',p.id,m,o,d,s);if(m)state(p).fist=q;if(m)kickBack(p,d,8.5)},
+  boomerang(p,o,d,s,m){const q=toss('boomerang',p,o,d,s,m);if(m)state(p).out=q},
+  freeze(p,o,d,s,m){scatter(d,.012,rng(s),dir);toss('freeze',p,o,dir,s,m)},
+  bees(p,o,d,s,m){const f=rng(s);for(let i=0;i<4;i++){scatter(d,.22,f,dir);toss('bees',p,o,dir,s+i,m)}},
+  bubble(p,o,d,s,m){toss('bubble',p,o,d,s,m);burst(spark,muzzle(p,m1),3,3,3,()=>({c:'#ffb3f2',life:.15}))},
+  toaster(p,o,d,s,m){                                     // tick, tock
+    slice(p,d,s,m,-1);if(later.length<24)later.push({t:.11,id:p.id,d:d.clone(),s:s+1,m});
+  },
+  flame(p,o,d,seed,mine,x){
+    muzzle(p,m1);for(let i=mine?1:2;i--;)G.fx?.flame?.(m1,d);
+    const w=rayWorld(o,d,9.5),reach=w.t,k=mine&&state(p);
+    if(mine?w.kind!='none'&&w.n.y>.6&&G.time-k.pud>.3:x===1&&w.kind!='none'){
+      if(k){k.pud=G.time;k.mark=1}
+      e1.copy(w.p).y+=.04;add('puddle',p.id,mine,e1,d,seed);
+    }
+    if(!mine)return;
+    for(const q of G.players.values()){
+      if(!q.alive||q.id===p.id)continue;
+      centre(q,e1).sub(o);const l=e1.length(),t=e1.dot(d);if(l>10.5||t<0)continue;
+      if(Math.sqrt(Math.max(0,l*l-t*t))>.9+l*.14+.5*q.scale)continue;
+      e1.divideScalar(l||1);if(rayWorld(o,e1,l).t<l-1)continue;
+      hurt(q,6.2,p.id,'flame',e1,{knock:1.2});
+    }
+    const c=hitCar(o,d,reach,p.id);if(c)hurtVehicle(c.v,6,p.id,'flame');
+    const s=rayShots(o,d,reach,p.id);if(s)shootDown(s.s,p.id);
+  },
+  boombox(p,o,d,seed,mine){
+    muzzle(p,m1);G.fx?.beat?.(m1,4);
+    for(let i=0;i<3;i++)add('wave',p.id,false,m1,d,seed+i,{delay:i*.05});
+    pushShots(o,d,13,.55,p.id);
+    if(!mine)return;
+    kickBack(p,d,p.ground?2:5);
+    for(const q of G.players.values()){
+      if(!q.alive||q.id===p.id)continue;
+      centre(q,e1).sub(o);const l=e1.length();if(l>12||e1.dot(d)<l*(l<3?.2:.62))continue;
+      e1.divideScalar(l||1);if(rayWorld(o,e1,l).t<l-1.5)continue;
+      e1.y=Math.max(e1.y,0)+.4;e1.normalize();
+      hurt(q,37*(1-l/12*.35),p.id,'boombox',e1,{knock:24*(1-l/12*.5)});
+    }
+    for(const v of G.vehicles?.list||[]){
+      if(!v.p)continue;e1.copy(v.p).sub(o);const l=e1.length();
+      if(l<12&&e1.dot(d)>l*.6)hurtVehicle(v,18,p.id,'boombox');
+    }
+  },
+  piano(p,o,d,s,m){
+    const w=rayWorld(o,d,75),h=rayPlayers(o,d,w.t,p.id,.5);
+    e1.copy(o).addScaledVector(d,h?h.t:w.t);
+    if(!h&&w.kind=='block'&&Math.abs(w.n.y)<.5)e1.addScaledVector(w.n,1.2);
+    e1.x=clamp(e1.x,-35,35);e1.z=clamp(e1.z,-35,35);
+    e1.y=G.world?.ground?.(e1.x,e1.z,e1.y+.4)??0;
+    add('piano',p.id,m,e1,UP,s);
+  },
+};
+
+// ---------- the trigger
+function fire(p,d){
+  const w=p?.w,D=DEFS[w];
+  if(!D||!d||!p.alive||!G.mine(p)||G.phase!='play'||G.mode=='menu'||stuck(p)||riding(p))return false;
+  const k=state(p);
+  if(k.last!==w){k.last=w;k.cool=Math.max(k.cool,.2)}
+  k.want=G.time+.09;
+  if(w=='minigun'&&k.spin<.5||k.cool>0||k.rel[w]>0||w=='boomerang'&&k.out||D.power&&p.power!==w)return false;
+  if(w=='boombox'&&G.audio?.beat>.3&&G.time-k.fired<.8)return false;     // wait for the drum
+  if(D.clip&&!endless()){
+    const n=p.ammo[w]??D.clip;if(n<=0){reload(p);return false}
+    p.ammo[w]=n-1;
+  }
+  k.cool=Math.max(k.cool,-.03)+D.cd;k.fired=G.time;
+  const self=p.id===G.me,seed=newSeed(),o=eyeOf(p,V());d=d.clone().normalize();
+  if(self){
+    view.kick(D);G.fx?.shake?.(D.shake);G.fx?.punch?.(D.punch);
+    if(G.fx)G.fx.spread=Math.min(40,(G.fx.spread||0)+D.kick*.6);
+    if(D.kick>10)G.input?.rumble?.(Math.min(1,D.kick/22),90);
+    if(w=='minigun'||w=='shotgun')for(let i=w=='shotgun'?2:1;i--;){
+      const q=rr(1.5,3);
+      cube(ejectAt(e1),{v:e2.set(Math.cos(p.yaw)*q+p.v.x,rr(2,3.5)+p.v.y,-Math.sin(p.yaw)*q+p.v.z),s:.055,c:w=='shotgun'?'#ee2f78':'#e0ac3c',life:.9,g:14});
+    }
+  }else if(LOOKS[w].fl)G.fx?.muzzle?.(muzzle(p,m1),d,LOOKS[w].fl);
+  sound(w,p.p,{own:self});
+  GO[w](p,o,d,seed,true);
+  // others see the same thing. Fast guns are bundled to stay under ten messages a second
+  if(w=='minigun'||w=='flame'){
+    k.batch++;
+    if(G.time-k.sent>=.11){
+      G.send('shot',{id:p.id,w,o:arr(o),d:dir3(d),s:seed,x:w=='flame'?k.mark:k.batch});k.batch=k.mark=0;k.sent=G.time;
+    }
+  }else G.send('shot',{id:p.id,w,o:arr(o),d:dir3(d),s:seed});
+  if(D.power){p.power=null;k.back=.55}
+  else if(D.clip&&p.ammo[w]<=0&&!endless())k.rel[w]=D.rel+D.cd*.6;
+  return true;
+}
+function reload(p){
+  const D=DEFS[p?.w];if(!D?.clip)return;
+  const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??D.clip)>=D.clip)return;
+  k.rel[p.w]=D.rel;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.7});
+}
+function remoteShot(d,from){
+  const p=G.players.get(d.id);if(!p||G.mine(p)||p.owner!==from&&from!==G.me)return;
+  if(!Object.hasOwn(DEFS,d.w)||!Array.isArray(d.o)||!Array.isArray(d.d))return;
+  if(typeof d.x=='string')return popShot(d.w,d.x,d.s);
+  const o=vec(d.o),q=vec(d.d);
+  if(!p.alive||!isFinite(o.x+o.y+o.z+q.x+q.y+q.z)||q.lengthSq()<.01)return;
+  q.normalize();
+  if(LOOKS[d.w].fl)G.fx?.muzzle?.(muzzle(p,m1),q,LOOKS[d.w].fl);
+  sound(d.w,p.p);GO[d.w](p,o,q,d.s|0,false,d.x);
+}
+
+// ---------- choosing
+function setW(p,w){
+  if(!DEFS[w]||p.w===w)return;
+  const k=state(p);if(!DEFS[p.w]?.power)k.prev=p.w;
+  p.w=k.last=w;k.cool=Math.max(k.cool,.16);k.back=0;
+  if(p.id===G.me){view.draw();sound('swap',p.p,{own:true})}
+}
+const weapons={
+  defs:DEFS,list:live,fire,explode,reload,view,
+  // my own weapon, by key
+  select(w){const p=G.self();if(p&&DEFS[w]&&!(DEFS[w].power&&p.power!==w))setW(p,w)},
+  // crate finds become the fourth weapon, power weapons wait on Q
+  give(p,w){
+    if(typeof p=='string')p=G.players.get(p);
+    const D=DEFS[w];if(!p||!D)return;
+    if(D.power){const holding=DEFS[p.w]?.power;p.power=w;if(holding)setW(p,w);return}
+    if(!p.load.includes(w))p.load=[...p.load.slice(0,3),w];
+    if(D.clip)p.ammo[w]=D.clip;
+    state(p).rel[w]=0;setW(p,w);
+  },
+  // Q: bring out the power weapon, or put it away again. Bots can use this, then fire
+  power(p=G.self()){
+    if(!p?.power||!p.alive)return false;
+    setW(p,p.w===p.power?state(p).prev||p.load[0]:p.power);return true;
+  },
+  // seconds until this player may fire again, and how far a reload is (-1 when none)
+  ready(p){const k=state(p);return Math.max(0,k.cool,k.rel[p.w]||0)},
+  reloading(p){const r=owners.get(p.id)?.rel[p.w]||0,D=DEFS[p.w];return r>0&&D?.clip?clamp(1-r/D.rel,0,1):-1},
+};
+
+// ---------- scope
+let scope=null,zoom=0,shown=0;
+function buildScope(){
+  scope=document.createElement('div');scope.id='scope';scope.setAttribute('aria-hidden','true');
+  scope.style.cssText='position:fixed;inset:0;pointer-events:none;visibility:hidden;'+
+    'background:radial-gradient(circle at 50% 50%,transparent 0 36vmin,#4be1ff55 36.2vmin 36.8vmin,#7c3df0 37vmin 39.5vmin,#1c1230 40vmin)';
+  scope.innerHTML='<svg viewBox="-50 -50 100 100" style="position:absolute;left:50%;top:50%;width:74vmin;height:74vmin;transform:translate(-50%,-50%)">'+
+    '<path d="M-48 0H-12M12 0H48M0 12V48M-7 20H7M-5 28H5M-3 36H3" stroke="#1c1230" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  const c=document.getElementById('fx');c?c.before(scope):document.body.append(scope);
+}
+function setScope(k){if(k===shown)return;shown=k;scope.style.opacity=k;scope.style.visibility=k?'visible':'hidden'}
+
+// numbers, tick and bonk when I hurt somebody. Small quick hits add up into one number
+let sum=0,sumT=-9,sumId=null;
+function feedback(d){
+  if(d.by!==G.me||d.id===G.me||!(d.dmg>0))return;
+  const p=G.players.get(d.id);if(!p)return;
+  centre(p,e1);e1.y+=d.head?1.5:.7;
+  G.fx?.hitmark?.(!!d.head);
+  sound('hit',e1,{own:true});if(d.head)sound('head',e1,{own:true});
+  const same=sumId===d.id&&G.time-sumT<.13&&G.time>=sumT;
+  if(d.dmg>=12||d.head||!same){
+    const n=Math.round(d.dmg+(sumId===d.id?sum:0));sum=0;sumId=d.id;sumT=G.time;
+    if(n>0)G.fx?.pop?.(''+n,e1,d.head?34:n>45?30:22,d.head?'#ffcb1f':'#fff');
+  }else sum+=d.dmg;
+  if(G.time-stopT>.1||G.time<stopT){stopT=G.time;G.hitstop(d.dmg>40?.05:.012)}
+}
+let stopT=-9;
+export function init(){
+  G.weapons=weapons;initView();buildScope();
+  G.on('shot',remoteShot);
+  G.on('boom',d=>{
+    if(!Array.isArray(d.p)||!(d.r>=0)||!isFinite(d.p[0]+d.p[1]+d.p[2]))return;
+    const p=vec(d.p);onBlast(p,d);onBoom(p,{...d,r:Math.min(d.r,34)});
+  });
+  G.on('hurt',feedback);G.on('hit',onHit);G.on('status',onStatus);
+  G.on('gone',d=>{
+    dropOwner(d.id);owners.delete(d.id);forget(d.id);
+    for(let i=later.length;i--;)if(later[i].id===d.id)later.splice(i,1);
+  });
+  G.on('spawn',d=>{
+    const p=G.players.get(d.id);if(!p||!G.mine(p))return;
+    p.ammo={};forget(p.id);const out=owners.get(p.id)?.out;owners.delete(p.id);if(out)drop(out);
+    if(DEFS[p.w]?.power&&p.power!==p.w)p.w=p.load[0];
+    if(p.id===G.me)view.draw();
+  });
+  G.on('emote',d=>{if(d.id===G.me)view.emote(d.k)});
+}
+export function reset(){
+  clearShots();owners.clear();forgetAll();later.length=0;bag.clear();zoom=0;setScope(0);
+  if(G.player)G.player.zoom=0;
+  view.reset();updateView(0,{reload:-1,spin:0,firing:false,out:false,zoom:0});
+}
+export function update(_,dt){
+  const me=G.self(),I=G.input,ride=!!me&&riding(me),play=G.canPlay()&&!!me?.alive&&!ride,raw=G.raw||dt;
+  for(const p of G.players.values()){
+    const k=owners.get(p.id);if(!k||!G.mine(p))continue;
+    const on_=k.want>G.time;k.cool-=dt;k.spin+=((on_?1:0)-k.spin)*Math.min(1,dt*(on_?9:2.5));
+    for(const w in k.rel)if(k.rel[w]>0&&(k.rel[w]-=dt)<=0){
+      p.ammo[w]=DEFS[w].clip;if(p.id===G.me&&w===p.w)sound('reload',p.p,{own:true,vol:.5,pitch:1.2});
+    }
+    if(k.back>0&&(k.back-=dt)<=0&&DEFS[p.w]?.power&&!p.power)setW(p,p.load.includes(k.prev)?k.prev:p.load[0]);
+  }
+  for(let i=later.length;i--;)if((later[i].t-=dt)<=0){
+    const q=later.splice(i,1)[0],p=G.players.get(q.id);if(!p?.alive)continue;
+    slice(p,q.d,q.s,q.m,1);sound('toaster',p.p,{own:p.id===G.me,pitch:1.25});
+    if(p.id===G.me&&p.w=='toaster')view.kick(DEFS.toaster);
+  }
+  if(me&&DEFS[me.w]?.clip)me.ammo[me.w]??=DEFS[me.w].clip;       // the HUD reads this
+  let firing=false;
+  if(play&&I){
+    if(I.powerHit)weapons.power(me);
+    if(I.reloadHit)reload(me);
+    firing=!!I.fire;
+    if(firing&&dt>0){const c=Math.cos(me.pitch);fire(me,aim.set(-Math.sin(me.yaw)*c,Math.sin(me.pitch),-Math.cos(me.yaw)*c))}
+  }
+  if(me&&!ride)me.firing=firing;
+  const k=me&&owners.get(me.id),rel=me?weapons.reloading(me):-1;
+  const want=play&&me.w=='sniper'&&I?.alt&&rel<0?1:0;
+  zoom+=(want-zoom)*(1-Math.exp(-18*raw));if(zoom<.01)zoom=0;
+  if(G.player)G.player.zoom=want;
+  setScope(Math.round(clamp((zoom-.55)/.35,0,1)*20)/20);
+  if(G.fx&&me?.w=='minigun'&&k)G.fx.spread=Math.max(G.fx.spread||0,k.spin*5);
+  stepChill(dt);
+  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
+  stepShots(dt);
+}

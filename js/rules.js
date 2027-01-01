@@ -1,0 +1,766 @@
+import * as THREE from 'three';
+import { V, arr, clamp, pick, SKINS, FITS, WEAPONS, PAL } from './core.js';
+import { toon, inkMat } from './toon.js';
+
+// The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
+// The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
+// Every client keeps the whole state, so any of them can become host at any moment.
+
+let G, R;
+const RESPAWN = 2.5, SAFE = 1.5, CREDIT = 5, REGEN_WAIT = 5, REGEN = 20, RESULTS = 12;
+const GOLD_AT = 20, GOLD_HOME = 15, CRATE_EVERY = 20, MAX_CRATES = 4;
+const BOUND = 34.5;
+export const KING_HP = 500;
+
+// most damage one hit may do, whatever a client claims
+const MAX_DMG = {
+  minigun: 60, rpg: 150, shotgun: 200, sniper: 250, glove: 150, boomerang: 120, jam: 150, bees: 50, flame: 50,
+  freeze: 90, toaster: 120, bubble: 90, plunger: 100, boombox: 120, disco: 120, piano: 500, blackhole: 250, nuke: 999,
+  fall: 999, lava: 60, meteor: 200, fling: 120, slam: 120,
+};
+const DMG_DEFAULT = 200;
+// longest time each status may last
+const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6 };
+const STUNS = { ice: 1, bubble: 1, dance: 1 };
+const POWERS = Object.keys(WEAPONS).filter(k => WEAPONS[k].power);
+const FUN = Object.keys(WEAPONS).filter(k => !WEAPONS[k].power && !['minigun', 'rpg', 'shotgun', 'sniper'].includes(k));
+
+const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
+const isPos = a => Array.isArray(a) && a.length == 3 && a.every(x => typeof x == 'number' && isFinite(x));
+const P = id => G.players.get(id);
+const inMatch = () => G.mode == 'match';
+const playing = () => G.mode != 'menu' && G.phase == 'play';
+// did this message come from someone allowed to say it
+const fromOwner = (p, from) => from === G.me || p.owner === from;
+const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
+
+// ---------- small painted meshes ----------
+// parts: [geometry, colour, x, y, z]. Gives one cel shaded geometry and a smooth one for the ink outline.
+export function paint(parts) {
+  const pos = [], nor = [], col = [], c = new THREE.Color();
+  for (const [g0, colour, x = 0, y = 0, z = 0] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    c.set(colour);
+    const a = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < a.count; i++) {
+      pos.push(a.getX(i) + x, a.getY(i) + y, a.getZ(i) + z);
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(c.r, c.g, c.b);
+    }
+    if (g !== g0) g.dispose();
+    g0.dispose();
+  }
+  const make = normals => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('aM', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4), 4));
+    return g;
+  };
+  // corners share one averaged normal, so the outline has no gaps
+  const sum = new Map(), smooth = [], key = i => [0, 1, 2].map(k => Math.round(pos[i + k] * 200)).join();
+  for (let i = 0; i < pos.length; i += 3) {
+    const s = sum.get(key(i)) || [0, 0, 0];
+    for (let k = 0; k < 3; k++) s[k] += nor[i + k];
+    sum.set(key(i), s);
+  }
+  for (let i = 0; i < pos.length; i += 3) {
+    const s = sum.get(key(i)), l = Math.hypot(...s) || 1;
+    smooth.push(s[0] / l, s[1] / l, s[2] / l);
+  }
+  return { geo: make(nor), ink: make(smooth) };
+}
+
+let crateMeshes = [], gold = null;
+function buildMeshes() {
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const wood = paint([
+    [box(1.5, 1.3, 1.5), PAL.orange, 0, .7, 0],
+    [box(1.62, .22, 1.62), PAL.purple, 0, .16, 0],
+    [box(1.62, .22, 1.62), PAL.purple, 0, 1.24, 0],
+    [box(.34, 1.2, 1.6), PAL.yel, 0, .7, 0],
+    [box(1.6, 1.2, .34), PAL.yel, 0, .7, 0],
+  ]);
+  const dome = [];
+  for (let i = 0; i < 8; i++) {
+    const g = new THREE.SphereGeometry(1.9, 3, 5, i * Math.PI / 4, Math.PI / 4, 0, Math.PI / 2.2);
+    dome.push([g, i % 2 ? PAL.cream : PAL.pink, 0, 2.3, 0]);
+  }
+  for (const [x, z] of [[.6, .6], [-.6, .6], [.6, -.6], [-.6, -.6]]) {
+    dome.push([new THREE.BoxGeometry(.05, 1.5, .05), PAL.ink, x * 1.5, 2, z * 1.5]);
+  }
+  const chute = paint(dome);
+  const body = toon(), cloth = toon(), ink = inkMat(.045);
+  cloth.side = THREE.DoubleSide;
+  const beamGeo = new THREE.CylinderGeometry(.5, .5, 40, 12, 1, true).translate(0, 20, 0);
+  const beam = (colour, op) => new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+    color: colour, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  const mesh = (g, m) => {
+    const o = new THREE.Mesh(g.geo, m);
+    o.castShadow = true;
+    o.add(new THREE.Mesh(g.ink, ink));
+    return o;
+  };
+  for (let i = 0; i < MAX_CRATES + 1; i++) {
+    const o = new THREE.Group();
+    o.add(G.assets?.has('crate') ? G.assets.mesh('crate') : mesh(wood, body), o.chute = mesh(chute, cloth), o.beam = beam(PAL.cyan, .22));
+    o.visible = false;
+    G.scene.add(o);
+    crateMeshes.push(o);
+  }
+  gold = new THREE.Group();
+  if (G.assets?.has('goldban')) gold.add(gold.body = G.assets.mesh('goldban'));
+  else if (G.assets?.has('banana')) gold.add(gold.body = G.assets.mesh('banana'));
+  gold.add(gold.beam = beam(PAL.yel, .3));
+  gold.visible = false;
+  G.scene.add(gold);
+}
+
+// ---------- state ----------
+const freshGold = () => ({ state: 'off', id: null, p: V(), t: 0, acc: 0, y: 0 });
+function freshMatch() {
+  R.golden = freshGold();
+  R.crates.clear();
+  R.nextCrate = CRATE_EVERY;
+  R.feed.length = 0;
+  R.results = null;
+  R.resT = 0;
+  R.shown = false;
+  for (const m of crateMeshes) { m.visible = false; m.userData.id = null; }
+  if (gold) gold.visible = false;
+}
+function freshPlayer(p) {
+  Object.assign(p, {
+    score: 0, splats: 0, deaths: 0, streak: 0, multi: 0, multiT: -99, meter: 0, crown: false, golden: false,
+    nemesis: null, lastHit: null, lastHitT: -99, hurtT: -99, power: null, king: false, st: {}, stEnd: {},
+    hp: 100, maxHp: 100, scale: 1, safe: 0, respawnAt: 0, stun: 0,
+  });
+}
+
+// ---------- damage ----------
+// The one true damage call. o: {by, w, head, dir, knock}. by is a player or an id.
+const dirV = V();
+function hit(target, dmg, o = {}) {
+  const t = typeof target == 'string' ? P(target) : target;
+  if (!t || !t.alive || !playing()) return;
+  const by = o.by && typeof o.by == 'object' ? o.by.id : o.by ?? null;
+  const k = o.knock ?? 0;
+  let dir = null;
+  if (o.dir?.isVector3) dirV.copy(o.dir); else if (isPos(o.dir)) dirV.fromArray(o.dir); else dirV.set(0, 0, 0);
+  if (dirV.lengthSq() > 1e-6 && isFinite(dirV.lengthSq())) dir = arr(dirV.normalize());
+  const d = {
+    to: t.id, by, dmg: +num(dmg).toFixed(1), w: o.w || null, head: !!o.head, dir,
+    k: k.isVector3 ? arr(k) : isPos(k) ? k : num(k),
+  };
+  G.local('hit', d);
+  if (!G.online || G.mine(t) || !by || by == t.id) return;
+  d.dmg = Math.min(d.dmg, 400);
+  G.net?.to?.(t.owner, 'hit', d);
+}
+const knockV = V();
+function applyKnock(t, d) {
+  if (isPos(d.k)) knockV.fromArray(d.k);
+  else if (isPos(d.dir) && num(d.k)) knockV.fromArray(d.dir).setLength(d.k);
+  else return 0;
+  knockV.clampLength(0, 45);
+  if (t.king) knockV.multiplyScalar(.25);
+  if (t.id == G.me && G.player?.knock) G.player.knock(knockV.clone());
+  else t.v.add(knockV);
+  return knockV.length();
+}
+function onHit(d, from) {
+  const t = P(d.to);
+  if (!t || !G.mine(t) || !t.alive || !playing()) return;
+  const by = d.by != null ? P(d.by) : null;
+  // other clients may only speak for players they own
+  if (from !== G.me && (!by || by.owner !== from)) return;
+  if (G.time < t.safe && by !== t) return;
+  const raw = Number(d.dmg);
+  if (!isFinite(raw) || raw < 0) return;
+  const dmg = Math.min(raw, Object.hasOwn(MAX_DMG, d.w) ? MAX_DMG[d.w] : DMG_DEFAULT);
+  const other = by && by !== t;
+  if (other) { t.lastHit = by.id; t.lastHitT = G.time; }
+  const force = applyKnock(t, d);
+  if (!dmg) return;
+  const hp = Math.max(0, t.hp - dmg);
+  G.send('hurt', { id: t.id, by: by?.id ?? null, dmg: +dmg.toFixed(1), head: !!d.head, hp: +hp.toFixed(1), p: arr(t.p), w: d.w });
+  if (hp > 0 || !t.alive) return;
+  let credit = other ? by.id : null;
+  if (!credit && t.lastHit && G.time - t.lastHitT <= CREDIT && P(t.lastHit)) credit = t.lastHit;
+  G.send('die', {
+    id: t.id, by: credit, w: d.w, head: !!d.head && other, p: arr(t.p), dir: isPos(d.dir) ? d.dir : null, f: +force.toFixed(1),
+  });
+}
+function onHurt(d, from) {
+  const p = P(d.id);
+  if (!p || !p.alive || !fromOwner(p, from)) return;
+  p.hp = clamp(num(d.hp, p.hp), 0, p.maxHp);
+  p.hurtT = G.time;
+  const by = d.by !== d.id && P(d.by);
+  if (by) addMeter(by, clamp(num(d.dmg), 0, 100) * .25);
+}
+
+// ---------- statuses ----------
+function setStatus(t, k, time, by) {
+  if (!Object.hasOwn(STATUS, k) || !t.alive) return;
+  // no endless freezing: a short break after every stun
+  if (STUNS[k] && (t.st[k] > G.time || G.time - (t.stEnd?.[k] ?? -99) < 1.5)) return;
+  G.send('status', { id: t.id, k, t: clamp(num(time, 2), 0, STATUS[k]), by: by?.id ?? null });
+}
+// k = ice | bubble | dance | shrink | burn, time in seconds. Called by the owner of the target
+function status(target, k, time, by) {
+  const t = typeof target == 'string' ? P(target) : target;
+  if (!t || !t.alive || !G.mine(t) || !playing()) return;
+  const src = by && typeof by == 'object' ? by : P(by);
+  if (G.time < t.safe && src !== t) return;
+  if (src && src !== t) { t.lastHit = src.id; t.lastHitT = G.time; }
+  setStatus(t, k, time, src);
+}
+function onStatus(d, from) {
+  const p = P(d.id);
+  if (!p || !p.alive || !fromOwner(p, from) || !Object.hasOwn(STATUS, d.k)) return;
+  const t = clamp(num(d.t), 0, STATUS[d.k]);
+  if (!t) { delete p.st[d.k]; (p.stEnd ||= {})[d.k] = G.time; return; }
+  p.st[d.k] = G.time + t;
+  if (d.k == 'burn') { p.burnBy = d.by; p.burnT = .5; }
+}
+function tickStatus(p, dt) {
+  for (const k in p.st) {
+    if (G.time < p.st[k]) continue;
+    delete p.st[k];
+    (p.stEnd ||= {})[k] = G.time;
+  }
+  if (p.st.burn && p.alive && G.mine(p) && (p.burnT -= dt) <= 0) {
+    p.burnT = .5;
+    hit(p, 4, { by: P(p.burnBy), w: 'flame' });
+  }
+}
+// giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
+function tickScale(p, dt) {
+  const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
+  const want = p.king ? 2.2 : small ? .5 : 1;
+  if (p.scale == want) return;
+  p.scale += (want - p.scale) * Math.min(1, dt * 7);
+  if (Math.abs(p.scale - want) < .01) p.scale = want;
+}
+
+// ---------- splats and score ----------
+function say(txt, p, size, colour, big) { G.fx?.pop?.(txt, p, size, colour, big); }
+const over = (p, y) => V(p[0], p[1] + y, p[2]);
+
+function onDie(d, from) {
+  const p = P(d.id);
+  if (!p || !p.alive || !isPos(d.p) || !fromOwner(p, from) || !playing()) return;
+  const k = d.by != null && d.by !== d.id ? P(d.by) : null;
+  const crowned = p.crown;
+  p.alive = false;
+  p.hp = 0;
+  p.deaths++;
+  p.streak = p.multi = 0;
+  p.respawnAt = G.time + RESPAWN;
+  p.st = {};
+  p.firing = false;
+  p.lastHit = null;
+  if (p.golden) dropGold(d.p);
+  R.feed.unshift({ by: k?.id ?? null, id: p.id, w: d.w, head: !!d.head, t: G.time });
+  if (R.feed.length > 6) R.feed.length = 6;
+  if (!k) return;
+  const revenge = k.nemesis == p.id;
+  if (revenge) k.nemesis = null;
+  p.nemesis = k.id;
+  k.streak++;
+  k.multi = G.time - k.multiT < 4 ? k.multi + 1 : 1;
+  k.multiT = G.time;
+  if (!p.dummy) k.splats++;
+  if (inMatch() && !p.dummy && k.id == G.me) R.mySplats++;
+  addMeter(k, 20);
+  const bounty = crowned && inMatch();
+  if (k.id == G.me) cheer(p, k, d, revenge, bounty);
+  if (G.isHost && inMatch()) addScore(k.id, 5 + (d.head ? 2 : 0) + (bounty ? 10 : 0), 'splat', d.p);
+}
+function cheer(p, k, d, revenge, bounty) {
+  const plus = n => (inMatch() ? ' +' + n : '');
+  let y = 3.4;
+  const line = (txt, size, colour, big) => { say(txt, over(d.p, y), size, colour, big); y -= .75; };
+  // fx writes the streak names, this is the moment that goes with them
+  if (k.multi > 2) G.slowmo(.25, .32);
+  line('Splat!' + plus(5), 38, PAL.yel, 1);
+  if (d.head) line('Bonk' + plus(2), 26, PAL.cream);
+  if (bounty) line('Crown' + plus(10), 30, PAL.orange, 1);
+  if (revenge) line('Revenge', 28, PAL.pink, 1);
+}
+
+// host only. Sends the new total too, so nobody can drift
+function addScore(id, n, why = '', p = null) {
+  const q = P(id);
+  if (!G.isHost || !inMatch() || G.phase != 'play' || !q || q.dummy || !num(n)) return;
+  const at = p?.isVector3 ? arr(p) : isPos(p) ? p : arr(q.p);
+  G.send('score', { id: q.id, n, why, p: at, total: q.score + n });
+}
+function onScore(d, from) {
+  const p = P(d.id);
+  if (!p || !fromHost(from) || !inMatch()) return;
+  p.score = Math.max(0, num(d.total, p.score + num(d.n)));
+  crownCheck();
+}
+const byRank = (a, b) => b.score - a.score || b.splats - a.splats || a.deaths - b.deaths || (a.id < b.id ? -1 : 1);
+function ranks() {
+  const l = [];
+  for (const p of G.players.values()) if (!p.dummy) l.push(p);
+  return l.sort(byRank);
+}
+function leader() {
+  const l = ranks();
+  return l.find(p => p.crown) || l[0] || null;
+}
+function crownCheck() {
+  let top = 0, now = null;
+  for (const p of G.players.values()) {
+    if (p.score > top) top = p.score;
+    if (p.crown) now = p;
+  }
+  // a tie never moves the crown
+  const next = !top || !inMatch() ? null : now && now.score == top ? now : ranks()[0];
+  if (next === now) return;
+  for (const p of G.players.values()) p.crown = p === next;
+  if (next && next.id == G.me) {
+    G.ui?.toast?.('You have the crown', PAL.yel);
+    G.audio?.play?.('crown', { own: 1 });
+  }
+}
+// the one in last place gets a little help
+function needsHelp(p) {
+  if (!inMatch() || G.players.size < 3) return false;
+  let top = 0;
+  for (const q of G.players.values()) {
+    if (q !== p && q.score < p.score) return false;
+    top = Math.max(top, q.score);
+  }
+  return top - p.score >= 12;
+}
+// only the owner of a player runs its meter
+function addMeter(p, n) {
+  if (!G.mine(p) || p.dummy) return;
+  p.meter = Math.min(100, p.meter + n * (needsHelp(p) ? 1.7 : 1));
+  if (p.meter < 100 || p.power || !p.alive) return;
+  const k = pick(POWERS);
+  p.meter = 0;
+  give(p, k);
+  if (p.id == G.me) G.audio?.play?.('levelup', { own: 1 });
+}
+function give(p, k) {
+  if (G.weapons?.give) G.weapons.give(p, k);
+  else if (WEAPONS[k].power) p.power = k;
+  else p.w = k;
+  if (p.id == G.me) G.ui?.toast?.(WEAPONS[k].n, WEAPONS[k].power ? PAL.yel : PAL.cyan);
+}
+
+// ---------- respawn ----------
+function spawnPoint(p) {
+  const W = G.world, lava = G.chaos?.active?.k == 'lava' || G.chaos?.warn?.k == 'lava';
+  const free = (x, y, z) => !W?.solid || !(W.solid(x, y + .4, z) || W.solid(x, y + 1.5, z) || W.solid(x, y + 2.7, z));
+  let best = null, top = -1e9;
+  const test = (x, y, z, cost) => {
+    if (!isFinite(y) || !free(x, y, z)) return;
+    if (lava && y < 1.5) cost += 1000;
+    let near = 60;
+    for (const q of G.players.values()) {
+      if (q === p || !q.alive || q.dummy) continue;
+      near = Math.min(near, Math.hypot(q.p.x - x, q.p.y - y, q.p.z - z));
+    }
+    const s = near - cost + Math.random() * 3;
+    if (s > top) { top = s; best = V(x, y, z); }
+  };
+  for (const s of W?.spawns || []) {
+    test(s.x, W.ground ? W.ground(s.x, s.z, s.y + 1) : s.y, s.z, 0);
+  }
+  // every spawn buried, or under lava: stand on top of something
+  if (top < -500 || !best) {
+    const B = W?.bounds || { x: 30, z: 30 };
+    for (let i = 0; i < 40; i++) {
+      const x = (Math.random() * 2 - 1) * (B.x - 2), z = (Math.random() * 2 - 1) * (B.z - 2);
+      test(x, W?.ground ? W.ground(x, z, 200) : 0, z, 10);
+    }
+  }
+  return best || V(0, W?.ground ? W.ground(0, 0, 200) : 0, 0);
+}
+function respawn(p) {
+  if (!p || !G.mine(p) || G.mode == 'menu') return;
+  const s = p.dummy && p.home ? p.home : spawnPoint(p);
+  G.send('spawn', { id: p.id, p: arr(s), yaw: +Math.atan2(s.x, s.z).toFixed(3) });
+}
+function onSpawn(d, from) {
+  const p = P(d.id);
+  if (!p || !isPos(d.p) || !fromOwner(p, from)) return;
+  p.p.fromArray(d.p);
+  p.v.set(0, 0, 0);
+  p.yaw = num(d.yaw);
+  p.maxHp = p.king ? KING_HP : 100;
+  Object.assign(p, { hp: p.maxHp, alive: true, st: {}, stEnd: {}, fuel: 1, stun: 0, pitch: 0, lastHit: null, hurtT: -99, safe: G.time + SAFE });
+}
+
+// ---------- golden banana ----------
+function goldCentre() {
+  const s = G.world?.spots, c = s?.gold || s?.banana || s?.centre || V();
+  return V(c.x, G.world?.ground ? G.world.ground(c.x, c.z, (c.y || 0) + .1) : 0, c.z);
+}
+const lavaOn = () => G.chaos?.active?.k == 'lava';
+function dropGold(at) {
+  const g = R.golden;
+  if (g.state != 'held') return;
+  const h = P(g.id);
+  if (h) h.golden = false;
+  g.last = g.id;
+  g.id = null;
+  g.state = 'ground';
+  g.t = 0;
+  const bx = (G.world?.bounds?.x || BOUND) - 1, bz = (G.world?.bounds?.z || BOUND) - 1;
+  g.p.set(clamp(num(at[0]), -bx, bx), clamp(num(at[1]), 0, 60), clamp(num(at[2]), -bz, bz));
+  g.y = g.p.y;
+}
+function onGolden(d, from) {
+  if (!fromHost(from)) return;
+  const g = R.golden, h = d.id != null ? P(d.id) : null;
+  for (const p of G.players.values()) p.golden = false;
+  if (isPos(d.p)) { g.p.fromArray(d.p); g.y = g.p.y; }
+  g.t = 0;
+  if (!h) {
+    const first = g.state == 'off';
+    g.state = 'ground';
+    g.id = null;
+    if (first) G.ui?.banner?.('Golden Banana', 'Hold it for +1 a second');
+    return;
+  }
+  Object.assign(g, { state: 'held', id: h.id, acc: 0 });
+  h.golden = true;
+  if (h.id == G.me) G.ui?.banner?.('You got the Golden Banana', '+1 a second');
+  else G.ui?.toast?.(h.name + ' has the Golden Banana', PAL.yel);
+  G.audio?.play?.('crown', h.id == G.me ? { own: 1 } : { p: h.p });
+}
+const touches = (q, p, r) => q.alive && Math.hypot(q.p.x - p.x, q.p.z - p.z) < r + q.r * q.scale
+  && p.y > q.p.y - 1.6 && p.y < q.p.y + q.h * q.scale + .6;
+function tickGold(dt) {
+  const g = R.golden;
+  if (g.state == 'off') {
+    if (G.isHost && G.time >= GOLD_AT) G.send('golden', { id: null, p: arr(goldCentre()) });
+    return;
+  }
+  if (g.state == 'held') {
+    const h = P(g.id);
+    if (!h || !h.alive) return dropGold(arr(g.p));
+    g.p.copy(h.p);
+    g.acc += dt;
+    while (g.acc >= 1) {
+      g.acc -= 1;
+      if (G.isHost) addScore(h.id, 1, 'golden');
+    }
+    return;
+  }
+  g.t += dt;
+  // rest on whatever is below, or on top if a building grew back around it
+  const W = G.world;
+  if (W?.ground) {
+    let y = W.ground(g.p.x, g.p.z, g.p.y + .6);
+    if (W.solid?.(g.p.x, y + .5, g.p.z)) y = W.ground(g.p.x, g.p.z, 200);
+    g.p.y = y > g.p.y ? y : Math.max(y, g.p.y - 14 * dt);
+  }
+  if (!G.isHost) return;
+  const c = goldCentre(), home = Math.hypot(g.p.x - c.x, g.p.z - c.z) < 1;
+  if (!home && (g.t > GOLD_HOME || lavaOn() && g.p.y < 1.2)) return G.send('golden', { id: null, p: arr(c) });
+  let best = null, near = 1e9;
+  for (const q of G.players.values()) {
+    if (q.dummy || !touches(q, g.p, 1.3)) continue;
+    const l = q.p.distanceToSquared(g.p);
+    if (l < near) { near = l; best = q; }
+  }
+  if (best) G.send('golden', { id: best.id, p: arr(g.p) });
+}
+
+// ---------- weapon crates ----------
+// A crate is known by its spot, so there is never more than one in a place.
+function callCrate() {
+  const spots = G.world?.crates || [], open = [];
+  spots.forEach((s, i) => { if (i < 64 && !R.crates.has(i)) open.push(i); });
+  if (!open.length) return;
+  const low = ranks().pop();
+  let i = pick(open);
+  if (low && needsHelp(low)) i = open.reduce((a, b) => (spots[a].distanceToSquared(low.p) < spots[b].distanceToSquared(low.p) ? a : b));
+  const k = Math.random() < .4 ? pick(POWERS) : pick(FUN);
+  G.send('crate', { i, p: arr(spots[i]), k });
+}
+function onCrate(d, from) {
+  if (!fromHost(from) || !isPos(d.p) || !Object.hasOwn(WEAPONS, d.k) || !playing()) return;
+  R.nextCrate = G.time + CRATE_EVERY;
+  if (R.crates.size > MAX_CRATES) R.crates.delete(R.crates.keys().next().value);
+  R.crates.set(d.i, { i: d.i, x: d.p[0], z: d.p[2], k: d.k, t: 0, y: d.p[1] + 32, down: false });
+  G.audio?.play?.('crate', { p: V(d.p[0], d.p[1] + 6, d.p[2]) });
+}
+// the host says who got it
+function onTake(d, from) {
+  const c = R.crates.get(d.i), p = P(d.id);
+  if (!c || !p || !fromHost(from)) return;
+  R.crates.delete(d.i);
+  const at = V(c.x, c.y + 1, c.z);
+  G.fx?.confetti?.(at, 24);
+  G.audio?.play?.('crate', { p: at });
+  if (G.mine(p)) give(p, c.k);
+}
+const crateP = V();
+function tickCrates(dt) {
+  if (G.isHost && G.time >= R.nextCrate) {
+    R.nextCrate = G.time + CRATE_EVERY;
+    if (R.crates.size < MAX_CRATES) callCrate();
+  }
+  for (const c of R.crates.values()) {
+    c.t += dt;
+    const y = G.world?.ground ? G.world.ground(c.x, c.z, 200) : 0;
+    c.y = Math.max(y, c.y - (c.down ? 16 : 8) * dt);
+    if (c.y <= y && !c.down) {
+      c.down = true;
+      G.fx?.puff?.({ p: V(c.x, y + .2, c.z), s: 1.1, grow: .1, c: '#fff6e8', c2: '#c9b199' });
+      G.audio?.play?.('land', { p: V(c.x, y, c.z) });
+    }
+    if (!G.isHost) continue;
+    crateP.set(c.x, c.y + .7, c.z);
+    for (const q of G.players.values()) {
+      if (q.dummy || !touches(q, crateP, 1.4)) continue;
+      G.send('take', { i: c.i, id: q.id });
+      break;
+    }
+  }
+}
+function draw(t) {
+  let n = 0;
+  for (const c of R.crates.values()) {
+    const m = crateMeshes[n++];
+    if (!m) break;
+    m.visible = true;
+    m.chute.visible = !c.down;
+    m.beam.visible = c.down;
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.set(c.down ? 0 : Math.sin(t * 1.7 + c.i) * .12, c.i, c.down ? 0 : Math.cos(t * 1.4 + c.i) * .12);
+  }
+  for (; n < crateMeshes.length; n++) crateMeshes[n].visible = false;
+  const g = R.golden;
+  gold.visible = g.state != 'off';
+  if (!gold.visible) return;
+  const h = g.state == 'held' && P(g.id);
+  gold.beam.visible = !h;
+  if (gold.body) {
+    gold.body.rotation.y = t * 2;
+    gold.body.position.y = h ? 0 : 1.1 + Math.sin(t * 2.6) * .2;
+    gold.body.scale.setScalar(h ? .9 : 1.3);
+  }
+  if (h) gold.position.set(h.p.x, h.p.y + h.h * h.scale + .75, h.p.z);
+  else gold.position.copy(g.p);
+}
+
+// ---------- end, results, rematch ----------
+function checkEnd() {
+  if (!G.isHost || !inMatch() || G.phase != 'play') return;
+  let top = 0;
+  for (const p of G.players.values()) top = Math.max(top, p.score);
+  if (top < G.goal && G.time < G.endsAt) return;
+  G.send('over', {
+    ranks: ranks().slice(0, 8).map(p => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })),
+  });
+}
+const unlocked = (list, n) => list.map((s, i) => (s[1] <= n ? i : -1)).filter(i => i >= 0);
+function onOver(d, from) {
+  if (!inMatch() || G.phase != 'play' || !fromHost(from) || !Array.isArray(d.ranks)) return;
+  G.phase = 'results';
+  R.resT = RESULTS;
+  R.shown = false;
+  // names and looks come from our own list
+  const list = [];
+  for (const r of d.ranks.slice(0, 8)) {
+    const p = P(r?.id);
+    if (p) list.push({ id: p.id, name: p.name, bot: p.bot, look: { ...p.look }, score: num(r.score), splats: num(r.splats), deaths: num(r.deaths) });
+  }
+  const place = list.findIndex(r => r.id == G.me) + 1, mine = list[place - 1];
+  const s = G.save.data, before = { splats: s.splats, wins: s.wins };
+  const won = place == 1 && list.length > 1;
+  if (mine) {
+    s.splats += R.mySplats;
+    s.matches++;
+    if (won) s.wins++;
+    s.best = Math.max(s.best, num(mine.score));
+    G.save.write();
+  }
+  const fresh = (items, a, b) => unlocked(items, b).filter(i => !unlocked(items, a).includes(i));
+  R.results = {
+    ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, before, after: { splats: s.splats, wins: s.wins },
+    unlocks: [
+      ...fresh(SKINS, before.splats, s.splats).map(i => ({ kind: 'skin', i, n: SKINS[i][0] })),
+      ...fresh(FITS, before.wins, s.wins).map(i => ({ kind: 'fit', i, n: FITS[i][0] })),
+    ],
+    next: RESULTS,
+  };
+  R.mySplats = 0;
+  G.slowmo(.2, 1.1);
+  G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
+}
+function tickResults() {
+  R.resT -= G.raw || G.dt || 0;
+  if (R.results) R.results.next = Math.max(0, Math.ceil(R.resT));
+  // let the winning splat play out first
+  if (!R.shown && R.resT < RESULTS - 1.4) {
+    R.shown = true;
+    if (G.screen != 'results') G.setScreen('results');
+  }
+  if (R.resT <= 0 && G.isHost) rematch();
+}
+// G.start makes a clean match, online the net module passes it on. Only the host may skip the wait
+function rematch() {
+  if (!inMatch() || G.phase != 'results') return;
+  if (G.isHost) G.start('match');
+  else G.ui?.toast?.('Waiting for the host', PAL.cyan);
+}
+function spawnMine() {
+  for (const p of G.players.values()) if (G.mine(p)) { p.alive = false; }
+  for (const p of G.players.values()) if (G.mine(p)) respawn(p);
+}
+
+// ---------- late joiners ----------
+const KEEP = ['score', 'splats', 'deaths', 'streak', 'hp', 'maxHp', 'alive', 'king'];
+function snapshot() {
+  const g = R.golden, players = {};
+  for (const p of G.players.values()) {
+    const o = players[p.id] = { crown: p.crown, p: arr(p.p), dead: Math.max(0, p.respawnAt - G.time), st: {} };
+    for (const k of KEEP) o[k] = p[k];
+    for (const k in p.st) o.st[k] = p.st[k] - G.time;
+  }
+  return {
+    time: G.time, endsAt: G.endsAt,
+    golden: { state: g.state, id: g.id, p: arr(g.p), t: g.t }, nextCrate: R.nextCrate,
+    crates: [...R.crates.values()].map(c => ({ ...c })), players,
+  };
+}
+function restore(s) {
+  if (!s || typeof s != 'object' || G.mode != 'match') return;
+  // a new host already knows everything and must not go back to an older copy
+  if (G.isHost) return;
+  G.time = Math.max(0, num(s.time));
+  G.endsAt = num(s.endsAt, 300);
+  for (const id in s.players || {}) {
+    const p = P(id), o = s.players[id];
+    if (!p || !o || typeof o != 'object') continue;
+    const own = G.mine(p);
+    if (p.safe === undefined) freshPlayer(p);
+    for (const k of KEEP) if (typeof o[k] == typeof p[k] && !(own && ['hp', 'maxHp', 'alive', 'king'].includes(k))) p[k] = o[k];
+    p.crown = !!o.crown;
+    if (own) continue;
+    if (isPos(o.p)) p.p.fromArray(o.p);
+    p.respawnAt = G.time + num(o.dead);
+    p.st = {};
+    for (const k in o.st || {}) if (Object.hasOwn(STATUS, k)) p.st[k] = G.time + clamp(num(o.st[k]), 0, STATUS[k]);
+  }
+  const g = s.golden || {};
+  R.golden = freshGold();
+  if (['ground', 'held'].includes(g.state) && isPos(g.p)) {
+    Object.assign(R.golden, { state: g.state, id: g.id ?? null, t: num(g.t) });
+    R.golden.p.fromArray(g.p);
+    for (const p of G.players.values()) p.golden = g.state == 'held' && p.id === g.id;
+  }
+  R.nextCrate = num(s.nextCrate, G.time + CRATE_EVERY);
+  R.crates.clear();
+  for (const c of (s.crates || []).slice(0, MAX_CRATES + 1)) {
+    if (!Object.hasOwn(WEAPONS, c?.k)) continue;
+    R.crates.set(c.i, { i: c.i, x: num(c.x), z: num(c.z), y: num(c.y), t: num(c.t), k: c.k, down: !!c.down });
+  }
+  crownCheck();
+}
+
+// ---------- module ----------
+export function init(g) {
+  G = g;
+  R = G.rules = {
+    hit, status, addScore, leader, ranks, respawn, give, rematch, snapshot, restore,
+    feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
+    resT: 0, shown: false, mySplats: 0,
+  };
+  buildMeshes();
+  G.on('hit', onHit);
+  G.on('hurt', onHurt);
+  // the sound of taking a hit, and a heartbeat when nearly out
+  G.on('hurt', d => {
+    if (d.id !== G.me) return;
+    G.audio?.play?.('hurt', { own: true });
+    if (d.hp > 0 && d.hp < 30) G.audio?.play?.('low', { own: true });
+  });
+  G.on('die', onDie);
+  G.on('status', onStatus);
+  G.on('spawn', onSpawn);
+  G.on('score', onScore);
+  G.on('golden', onGolden);
+  G.on('crate', onCrate);
+  G.on('take', onTake);
+  G.on('over', onOver);
+  // shooting ends your own spawn protection
+  G.on('shot', d => { const p = P(d.id); if (p) p.safe = 0; });
+  // someone joined a running match
+  G.on('join', d => {
+    const p = P(d.id);
+    if (!p) return;
+    if (p.safe === undefined) freshPlayer(p);
+    if (G.mine(p) && R.live && playing()) respawn(p);
+  });
+  G.on('gone', d => {
+    const p = P(d.id);
+    if (R.golden.state == 'held' && R.golden.id === d.id) dropGold(arr(p ? p.p : R.golden.p));
+    if (p) { p.score = 0; p.crown = false; }
+    crownCheck();
+  });
+}
+
+export function reset(g, mode) {
+  R.live = false;
+  // left in the middle of a match: keep the splats that were earned
+  if (R.mySplats) {
+    G.save.data.splats += R.mySplats;
+    R.mySplats = 0;
+    G.save.write();
+  }
+  freshMatch();
+  if (mode == 'menu') return;
+  for (const p of G.players.values()) {
+    if (p.dummy) p.home ||= p.p.clone();
+    freshPlayer(p);
+  }
+  R.live = true;
+  spawnMine();
+}
+
+export function update(g, dt) {
+  if (G.mode == 'menu') return;
+  if (G.phase == 'results') {
+    draw(performance.now() / 1000);
+    return tickResults();
+  }
+  for (const p of G.players.values()) {
+    if (p.safe === undefined) freshPlayer(p);
+    tickStatus(p, dt);
+    tickScale(p, dt);
+    if (!p.alive) {
+      if (G.mine(p) && G.time >= p.respawnAt) respawn(p);
+      continue;
+    }
+    if (p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
+    if (!G.mine(p)) continue;
+    if (!isFinite(p.p.x + p.p.y + p.p.z)) { respawn(p); continue; }
+    if (p.p.y < -12) {
+      p.safe = 0;
+      hit(p, 999, { w: 'fall' });
+    }
+  }
+  if (inMatch()) {
+    crownCheck();
+    tickGold(dt);
+    tickCrates(dt);
+    checkEnd();
+  }
+  while (R.feed.length && G.time - R.feed[R.feed.length - 1].t > 6) R.feed.pop();
+  draw(G.time);
+}

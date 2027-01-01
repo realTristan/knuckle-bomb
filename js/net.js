@@ -1,0 +1,306 @@
+// Online play. Every player simulates only itself. One of them, the host, also runs the clock, the scores,
+// the bots and the chaos. Messages go through the relay in relay/, which only passes them on.
+import{G,V,clamp,makePlayer}from'./core.js';
+import{EVENTS,CONTROL,STATE,WKEYS,MOVES,STATUS}from'./net/schema.js';
+import{Guard}from'./net/guard.js';
+import{open,isLocal,canPlay,VERSION,CODE,MAX}from'./net/transport.js';
+const FAST=.1,SLOW=.5,LATE=.15;                // seconds between frames, when busy and when still. Others are drawn LATE behind
+const OWN=Object.hasOwn,now=()=>performance.now()/1000;
+let cast=[],names=[['Big','Tiny','Mad','Lazy','Loud'],['Banana','Chimp','Bongo','Mango','Monke']],S=null;
+const blocked=new Set();
+
+// names and looks travel as numbers, so nobody can write anything
+const nameOf=n=>n[0]===255?cast[n[1]]||'Bot':n.map((k,i)=>names[i][k%names[i].length]).join(' ');
+function nameIds(s){
+ if(cast.includes(s))return[255,cast.indexOf(s)];
+ const w=String(s||Math.random()).split(' '),a=names[0].indexOf(w[0]),b=names[1].indexOf(w.slice(1).join(' '));
+ if(a>=0&&b>=0)return[a,b];
+ let h=7;for(const c of w.join(' '))h=h*31+c.charCodeAt(0)>>>0;
+ return[h%names[0].length,(h>>>8)%names[1].length]}
+function myName(){const d=G.save.data,x=d.nameIx;return Array.isArray(x)&&x.length===2&&x.every((k,i)=>Number.isInteger(k)&&k>=0&&k<names[i].length)?[...x]:nameIds(d.name)}
+const look=l=>({char:clamp(l.char|0,0,3),fit:clamp(l.fit|0,0,5),skin:clamp(l.skin|0,0,7)});
+
+function status(s,why=''){if(net.status===s&&net.why===why)return;net.status=s;net.why=net.error=why;G.local('net',{status:s,why})}
+const queue=(t,d)=>{if(S.tr.ids.size&&S.out.length<400)S.out.push([t,d])};
+const hi=()=>queue('hi',{v:VERSION,n:S.name,look:look(G.save.data)});
+const humans=()=>[...G.players.values()].filter(p=>!p.bot);
+const live=()=>!!S&&S.on;
+
+// joining
+
+async function enter(kind,o={},tries=0){
+ end();
+ const s=S={kind,tries,tr:null,on:false,round:0,peers:new Map(),guards:new Map(),out:[],name:myName(),sentAt:0,last:''};
+ const is=f=>(...a)=>{if(S===s&&s.tr)f(...a)};
+ status('finding');
+ try{
+  const tr=await open(kind,o,{join:is(id=>{if(peer(id))hi()}),leave:is(gone),host:is(newHost),data:is(receive),lost:is(solo)});
+  if(S!==s){tr.close();return}
+  s.tr=tr;s.t0=now();
+  for(const id of tr.ids)peer(id);
+  if(document.hidden)tr.tell('away');
+  if(tr.host===tr.id)lead();else{status('joining');hi();pump(true)}
+  return true}
+ catch(e){if(S!==s)return;S=null;status('failed',/^[a-z ]{1,20}$/.test(e.message)?e.message:'offline');return false}}
+// this room does not work out, try another one
+function another(){const{kind,tries,tr}=S,c=tr.code;if(kind==='join'||tries>2){end();status('failed','offline')}else enter('quick',{not:c},tries+1)}
+
+function guardOf(id){                            // kept when a player drops off, so coming back does not wipe the slate
+ let g=S.guards.get(id);
+ if(!g){if(S.guards.size>=64)S.guards.delete(S.guards.keys().next().value);S.guards.set(id,g=new Guard)}
+ return g}
+function peer(id){
+ if(blocked.has(id))return null;
+ let p=S.peers.get(id);
+ if(!p)S.peers.set(id,p={id,hi:null,last:now(),off:null,guard:guardOf(id),initAt:-99});
+ return p}
+
+function lead(){begin(true);S.round=1;for(const p of S.peers.values())admit(p);hi();sync()}
+function begin(host){
+ const first=!S.on,keep=first&&host&&S.kind==='public'&&G.mode==='match';
+ S.on=true;G.online=true;G.isHost=host;
+ if(keep)rename(S.tr.id);
+ else{S.starting=true;G.me=S.tr.id;G.start('match');S.starting=false}
+ status('on');
+ if(first&&S.kind==='private')G.setScreen('join')}   // show the code before play
+// the same match goes on, but I have another id
+function rename(id){
+ const old=G.me,me=G.self();G.me=id;
+ if(me){G.players.delete(old);me.id=id;G.players.set(id,me)}
+ for(const p of G.players.values())for(const k of['owner','lastHit','nemesis','burnBy'])if(p[k]===old)p[k]=id;
+ if(G.rules?.golden?.id===old)G.rules.golden.id=id;
+ G.local('renamed',{from:old,to:id})}
+function bots(owner){for(const p of G.players.values())if(p.bot){p.owner=owner;p.net=null}}
+function newHost(id){
+ S.moved=now();S.syncAt=now();
+ if(!S.on)return id===S.tr.id?lead():hi();
+ G.isHost=id===G.me;bots(id);G.local('host',{id});
+ if(G.isHost){for(const p of S.peers.values())admit(p);fill();sync();busy()}}
+// the relay is gone: everybody else leaves and the match goes on with bots
+function solo(why){
+ if(!S.on){end();return status('failed',why)}
+ for(const id of[...S.peers.keys()])drop(id);
+ S=null;G.online=false;G.isHost=true;bots(G.me);rename('me');G.local('host',{id:'me'});fill();
+ status('failed',why);G.ui?.toast?.(why==='removed'?'You were removed':'Connection lost')}
+const fill=()=>{if(G.isHost&&G.mode==='match')G.bots?.fill?.(Math.max(0,MAX-humans().length))};
+const busy=()=>{if(G.isHost)S.tr.tell(G.phase==='results'?'busy':'free')};
+
+// host: let somebody in
+function admit(p){
+ if(!p.hi||blocked.has(p.id))return;
+ if(!G.players.has(p.id)){if(humans().length>=MAX)return;add(p)}
+ if(now()-p.initAt<4)return;
+ p.initAt=now();fill();sync();pump(true);
+ S.tr.send(frame(null,[['init',{world:G.world?.state?.()??null,mods:collect()}]]),p.id)}
+function add(p){
+ const o=makePlayer({id:p.id,name:nameOf(p.hi.n),owner:p.id,look:{...p.hi.look},alive:false});
+ o.p.set(0,-20,0);o.fresh=true;
+ if(G.isHost&&G.players.size>=MAX){                  // a bot gives up its seat
+  const b=[...G.players.values()].filter(x=>x.bot).sort((a,b)=>a.score-b.score)[0];
+  if(b){G.bots?.remove?.(b.id);drop(b.id)}}
+ G.players.set(p.id,o);G.local('join',{id:p.id})}
+function drop(id){if(G.players.has(id)&&id!==G.me){G.local('gone',{id});G.players.delete(id)}}
+function gone(id){if(!S.peers.delete(id))return;drop(id);if(live()&&G.isHost){fill();sync()}}
+
+// what other modules want a late joiner to know. rules and chaos first, they set the clock
+const SNAP=['rules','chaos','vehicles','weapons'];
+function collect(){const o={};for(const k of SNAP)try{const v=G[k]?.snapshot?.();if(v!=null)o[k]=v}catch(e){console.error('snapshot '+k,e)}return o}
+function restore(o){for(const k of SNAP)if(o&&OWN(o,k))try{G[k]?.restore?.(o[k])}catch(e){console.error('restore '+k,e)}}
+
+function sync(){
+ if(!live()||!G.isHost)return;
+ const rows=[...G.players.values()].slice(0,MAX).map(p=>[p.id,!!p.bot,p.id===G.me?S.name:S.peers.get(p.id)?.hi?.n||nameIds(p.name),
+  look(p.look),clamp(p.score,-1000,10000),p.splats|0,p.deaths|0]);
+ const gold=[...G.players.values()].find(p=>p.golden);S.syncAt=now();S.dirty=false;
+ queue('sync',{t:+clamp(G.time,0,1e5).toFixed(3),end:clamp(G.endsAt,0,1e5),phase:G.phase==='results'?'results':'play',rows,golden:gold?gold.id:null,round:S.round})}
+
+function applySync(d){
+ if(d.round!==S.round||!S.on){S.round=d.round;begin(false)}
+ S.syncAt=now();
+ const want=clamp(d.t+Math.min(S.tr.rtt,1000)/1000+.06,0,1e5),off=want-G.time;
+ G.time=Math.abs(off)>.4?want:Math.max(0,G.time+off*.15);G.endsAt=d.end;
+ const keep=new Set([G.me]);
+ for(const[id,bot,n,lk,score,splats,deaths]of d.rows){
+  let p=G.players.get(id);
+  if(bot){
+   if(id===G.me||S.tr.ids.has(id)||p&&!p.bot)continue;
+   if(!p){p=makePlayer({id,name:nameOf(n),bot:true,owner:S.tr.host,look:lk,alive:false});p.p.set(0,-20,0);p.fresh=true;G.players.set(id,p);G.local('join',{id})}
+   p.owner=S.tr.host}
+  else if(id!==G.me){const q=S.peers.get(id);if(!q?.hi)continue;if(!p){add(q);p=G.players.get(id)}}
+  if(!p)continue;
+  keep.add(id);p.score=score;p.splats=splats;p.deaths=deaths;p.golden=d.golden===id}
+ for(const id of[...G.players.keys()])if(!keep.has(id))drop(id)}
+
+// our own words on a list of ranks that came from somebody else
+const named=l=>{if(Array.isArray(l))for(const r of l)if(r&&typeof r==='object')r.name=G.players.get(r.id)?.name||'Monke'};
+
+// reading. A frame is [sender clock in ms, states or null, [[type,data],...]]
+
+const HOST_CONTROL=new Set(['init','sync']);
+function receive(id,text){
+ const p=peer(id);if(!p)return;
+ const isHost=id===S.tr.host,g=p.guard;g.wide(isHost);p.last=now();
+ if(!g.pass(text.length))return judge(p);
+ if(text.length>(isHost?65536:12000))return bad(p,8);
+ let m;try{m=JSON.parse(text)}catch{return bad(p,4)}
+ if(!Array.isArray(m)||m.length!==3||!Number.isInteger(m[0])||m[0]<0||m[0]>1e11||!Array.isArray(m[2])||m[2].length>(isHost?400:80))return bad(p,4);
+ // their clock against mine, by the quickest message so far. Lets go slowly, in case it drifts
+ const gap=now()-m[0]/1000;p.off=p.off===null||Math.abs(gap-p.off)>2||gap<p.off?gap:p.off+Math.min(.002,gap-p.off);
+ for(const e of m[2]){
+  if(!S||!S.tr||blocked.has(id))return;
+  if(!Array.isArray(e)||e.length!==2||typeof e[0]!=='string'){bad(p,4);return}
+  if(!g.item())return judge(p);
+  item(p,e[0],e[1],id===S.tr.host)}
+ if(m[1]!==null&&live()&&!blocked.has(id))states(p,m[1],m[0]/1000+p.off,id===S.tr.host)}
+function item(p,t,raw,isHost){
+ if(OWN(CONTROL,t)){
+  const d=CONTROL[t](raw);if(d===undefined)return bad(p,2);
+  if(HOST_CONTROL.has(t)&&!isHost)return soft(p);
+  if(t==='hi'){if(d.v===VERSION){p.hi||(p.hi=d);if(live()&&G.isHost)admit(p)}}
+  else if(t==='sync')applySync(d);
+  else if(live()&&!(now()-p.gotInit<3)){p.gotInit=now();if(d.world!==null)G.world?.setState?.(d.world);named(d.mods?.rules?.results?.ranks);restore(d.mods)}
+  return}
+ if(!OWN(EVENTS,t))return bad(p,2);
+ const d=EVENTS[t](raw);if(d===undefined)return bad(p,2);
+ if(!S.on||!G.players.has(p.id))return;
+ const ok=p.guard.event(t,d,p.id,isHost);
+ if(ok==='bad')return soft(p);
+ if(!ok||document.hidden&&(t==='shot'||t==='emote'))return;
+ if(t==='die'){const v=G.players.get(d.id);if(!v.alive)return;v.diedAt=now()}
+ if(t==='over')named(d.ranks);
+ G.local(t,d,p.id)}
+function bad(p,k){p.guard.bad(k);judge(p)}
+// an honest player can say these too, for a moment while the host changes
+function soft(p){if(now()-(S.moved||-99)>4)bad(p,1)}
+function judge(p){if(p.guard.out)block(p.id)}
+
+// movement
+
+const FLAG={alive:1,ground:2,jet:4,firing:8,left:16};
+const r2=x=>Math.round(x*100)/100,c2=(x,m)=>clamp(r2(x)||0,-m,m),p3=p=>[c2(p.x,90),clamp(r2(p.y)||0,-30,160),c2(p.z,90)];
+function pack(p){
+ let f=(p.alive?1:0)|(p.ground?2:0)|(p.jet?4:0)|(p.firing?8:0)|(p.grabHand==='L'||p.grabHand===-1||p.grabHand==='left'||p.grabHand===0?16:0);
+ STATUS.forEach((k,i)=>{if(p.st[k]>G.time)f|=32<<i});
+ const a=[p.id===G.me?0:p.id,...p3(p.p),c2(p.v.x,90),c2(p.v.y,90),c2(p.v.z,90),r2(p.yaw%(Math.PI*2))||0,c2(p.pitch,2),
+  clamp(Math.round(p.hp)||0,-1000,1000),Math.max(0,WKEYS.indexOf(p.w)),Math.max(0,MOVES.indexOf(p.move)),f];
+ if(p.grab&&Number.isFinite(p.grab.x+p.grab.y+p.grab.z))a.push(...p3(p.grab));
+ return a}
+const frame=(st,ev)=>JSON.stringify([Math.round(performance.now()),st,ev]);
+// One frame holds everything: my players and all that happened since the last one. Messages to the relay are what costs,
+// so none go out when nobody else is there, and few when I stand still or wait to respawn.
+function pump(force){
+ if(!S?.tr)return;
+ const t=now();
+ if(!S.tr.ids.size){S.out.length=0;return}
+ if(!force&&t-S.sentAt<FAST)return;
+ const mine=[];if(S.on)for(const p of G.players.values())if(p.owner===G.me&&!p.dummy)mine.push(pack(p));
+ const s=JSON.stringify(mine),still=s===S.last||mine.length===1&&!G.self()?.alive;
+ if(!force&&still&&!S.out.length&&t-S.sentAt<SLOW)return;
+ // keep a steady beat instead of sliding by a frame each time
+ S.sentAt=force||t-S.sentAt>FAST*2?t:S.sentAt+FAST;S.last=s;
+ const ev=S.out.splice(0,G.isHost?400:80);
+ S.tr.send(frame(mine.length?mine:null,ev))}
+
+function states(from,raw,at,isHost){
+ const L=STATE(raw);if(!L||L.length>1&&!isHost&&now()-(S.moved||-99)>4)return bad(from,2);
+ const t=now();at=clamp(at,t-.6,t);
+ for(const[i,p,v,yaw,pitch,hp,w,move,f,grab]of L){
+  const o=G.players.get(i===0?from.id:i);
+  if(!o)continue;
+  if(o.owner!==from.id){soft(from);continue}
+  const n=o.net||(o.net={track:{ok:null,at:0},buf:[],deadAt:0}),b=n.buf;
+  if(!from.guard.move(n.track,p,t))continue;
+  if(b.length&&at<=b[b.length-1].t)at=b[b.length-1].t+.001;
+  b.push({t:at,p,v,yaw,pitch});if(b.length>12)b.shift();
+  const alive=!!(f&FLAG.alive);
+  if(alive&&!o.alive&&(o.fresh||t-(o.diedAt||0)>1.5)){o.fresh=false;o.alive=true;b.splice(0,b.length-1);o.p.set(...p)}
+  if(!alive&&o.alive){if(!n.deadAt)n.deadAt=t;else if(t-n.deadAt>1)o.alive=false}else n.deadAt=0;
+  if(o.alive)o.hp=clamp(hp,-1000,500);
+  o.w=WKEYS[w];o.move=MOVES[move];o.ground=!!(f&FLAG.ground);o.jet=!!(f&FLAG.jet);o.firing=!!(f&FLAG.firing)&&o.alive;
+  o.grabHand=f&FLAG.left?'L':'R';
+  if(grab&&Math.hypot(grab[0]-p[0],grab[1]-p[1],grab[2]-p[2])<8){o.grab||(o.grab=V());o.grab.set(...grab)}else o.grab=null;
+  STATUS.forEach((k,j)=>{if(f&32<<j)o.st[k]=Math.max(o.st[k]||0,G.time+.8);else if(o.st[k]>G.time+.2)o.st[k]=G.time+.2})}}
+
+// draw others slightly in the past, between two known positions
+function smooth(){
+ const t=now()-LATE;
+ for(const o of G.players.values()){
+  const b=o.net?.buf;if(!b?.length||o.owner===G.me)continue;
+  let k=b.length-1;while(k>0&&b[k].t>t)k--;
+  const a=b[k],c=b[k+1];
+  if(c){
+   const far=Math.hypot(c.p[0]-a.p[0],c.p[1]-a.p[1],c.p[2]-a.p[2])>14,x=far?1:clamp((t-a.t)/(c.t-a.t||1),0,1);
+   o.p.set(a.p[0]+(c.p[0]-a.p[0])*x,a.p[1]+(c.p[1]-a.p[1])*x,a.p[2]+(c.p[2]-a.p[2])*x);
+   o.yaw=a.yaw+Math.atan2(Math.sin(c.yaw-a.yaw),Math.cos(c.yaw-a.yaw))*x;o.pitch=a.pitch+(c.pitch-a.pitch)*x;o.v.set(...c.v)}
+  else{                                          // nothing newer yet: carry on a little
+   const x=clamp(t-a.t,0,.25);
+   o.p.set(a.p[0]+a.v[0]*x,Math.max(a.p[1]+a.v[1]*x,Math.min(a.p[1],0)),a.p[2]+a.v[2]*x);o.yaw=a.yaw;o.pitch=a.pitch;o.v.set(...a.v)}}}
+
+// twice a second, on a timer because frames stop in a hidden tab
+function tick(){
+ if(!S?.tr)return;
+ const t=now();
+ if(!S.on){if(t-S.t0>6)another();else if(t-S.t0>2&&!S.again){S.again=true;hi();pump(true)}return}
+ if(document.hidden){S.hid||(S.hid=t);if(t-S.hid>180)return net.leave();pump()}else S.hid=0;
+ if(G.isHost){if(S.dirty||t-S.syncAt>1.5)sync()}
+ // a host that says nothing is no use. The relay drops the silent ones, this is for the stubborn
+ else if(t-S.syncAt>12){if(S.tr.pub)another();else{net.leave();status('failed','offline')}}}
+
+function end(){
+ const s=S;if(!s)return;
+ S=null;s.tr?.close();G.online=false;G.isHost=true;
+ if(G.me!=='me'){if(G.mode!=='menu')G.leave();G.me='me'}}
+
+function block(id){
+ if(!S?.tr||id===G.me||!S.peers.has(id))return false;
+ const host=id===S.tr.host,pub=S.tr.pub,code=S.tr.code;
+ blocked.add(id);S.peers.delete(id);drop(id);
+ if(host){if(pub)enter('quick',{not:code});else net.leave();G.ui?.toast?.('You left that room')}
+ else if(live()&&G.isHost){S.tr.tell('kick '+id);fill();sync()}
+ return true}
+
+// quick, host and join give a promise: true once the room answers, false when it did not work (see net.why)
+const net=G.net={status:'off',why:'',error:'',MAX,blocked,
+ quick:()=>enter('quick'),
+ host:pub=>enter(pub?'public':'private'),
+ async join(code){
+  const c=String(code||'').toUpperCase();
+  if(c.length!==5||[...c].some(x=>!CODE.includes(x))){net.status='';status('failed','not found');return false}
+  return enter('join',{code:c})},
+ leave(){end();status('off')},
+ broadcast(t,d){
+  if(!live()||!OWN(EVENTS,t)||t==='hit'&&d.by==null)return;   // each client works out harm from the world for itself
+  if(isLocal&&EVENTS[t](JSON.parse(JSON.stringify(d)))===undefined)console.warn('event does not fit its schema: '+t,JSON.stringify(d));
+  queue(t,d)},
+ // all frames go to everybody, so this only says whom it is for
+ to(id,t,d){net.broadcast(t,d)},
+ block,
+ get code(){return live()?S.tr.code:''},
+ get link(){return live()?location.origin+location.pathname+'#room='+S.tr.code:''},
+ get hostId(){return live()?S.tr.host:null},
+ get ping(){return live()?Math.round(S.tr.rtt):0},
+ get peers(){return live()?[...S.peers.keys()].filter(id=>G.players.has(id)).map(id=>({id,host:id===S.tr.host})):[]}};
+G.noNet=!canPlay;
+
+export async function init(){
+ try{
+  const n=(await import('./ui.js')).NAMES;
+  if(Array.isArray(n)&&n.length===2&&n.every(l=>Array.isArray(l)&&l.length&&l.length<=256&&l.every(x=>typeof x==='string')))names=n}catch{}
+ // bots have names of their own
+ try{const c=(await import('./bots.js')).CAST;if(Array.isArray(c))cast=c.slice(0,255).map(x=>String(Array.isArray(x)?x[0]:x))}catch{}
+ setInterval(tick,500);
+ const dirty=()=>{if(S)S.dirty=true};G.on('join',dirty);G.on('gone',dirty);
+ G.on('over',()=>{if(live())busy()});
+ G.on('left',()=>{if(S&&!S.starting)net.leave()});
+ G.on('started',({mode})=>{
+  if(!live()||S.starting)return;
+  if(mode!=='match')return net.leave();
+  // a rematch: the host began again and everybody follows at the next sync
+  if(!G.isHost){S.round=-1;return}
+  S.round++;for(const p of S.peers.values())if(p.hi)add(p);
+  fill();sync();busy()});
+ document.addEventListener('visibilitychange',()=>{if(S?.tr)S.tr.tell(document.hidden?'away':'back')});
+ const invited=()=>{const m=/^#room=([A-Za-z]{5})$/.exec(location.hash);if(!m)return;history.replaceState(null,'',location.pathname+location.search);G.net.join(m[1])};
+ G.on('ready',invited);addEventListener('hashchange',invited)}
+
+export function update(){if(!live())return;smooth();pump()}
