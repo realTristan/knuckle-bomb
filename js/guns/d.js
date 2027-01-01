@@ -47,6 +47,8 @@ function strip(g, c, w) {
   mesh(r, box, k.EDGE).scale.set(w + .05, w * .6 + .05, 1); mesh(r, box, k.basic(c)).scale.set(w, w * .6, 1);
   g.rope = g.extra = r;
 }
+// other players' guns have no inspect
+const show = m => m.inspect || 0;
 const spinUp = (b, m, to, rate = 7) => { b.v = (b.v || 0) + (to - (b.v || 0)) * min(1, m.dt * rate); return b.q = (b.q || 0) + b.v * m.dt; };
 
 export default {
@@ -105,15 +107,15 @@ export default {
     move(b, m) {
       const out = m.act < .14 || m.fire && m.act < 2.8;
       const back = out ? 0 : ramp(m.act, .14, .34) * (1 + .25 * bump(m.act, .3, .5));
-      grow(b.head, out ? .001 : back, 0, -.1, .56); b.head.position.z += .28 * bump(m.inspect, .3, .62);
+      grow(b.head, out ? .001 : back, 0, -.1, .56); b.head.position.z += .28 * bump(show(m), .3, .62);
       b.head.rotation.z = sin(m.t * 3) * .12; b.head.rotation.y = sin(m.t * 1.7) * .1;
-      hinge(b.crank, 'x', spinUp(b, m, out ? 34 : m.act < .5 ? -50 : m.inspect ? 9 : 0), 0, .18, -.08);
+      hinge(b.crank, 'x', spinUp(b, m, out ? 34 : m.act < .5 ? -50 : show(m) ? 9 : 0), 0, .18, -.08);
     },
     sound({ tone, noise, rr }) {
       const f = rr(.95, 1.06);
-      noise('highpass', 3200, 1500, .03, .6); tone('sine', 150, 46, .16, 1);
-      for (let i = 0; i < 9; i++) noise('bandpass', (1300 + i * 330) * f, 1100 + i * 300, .02, .5 - i * .035, { q: 5, dl: i * .02 });
-      tone('sawtooth', 130 * f, 720 * f, .2, .22, { lp: 2400 }); tone('triangle', 900 * f, 2300 * f, .12, .16, { dl: .06, vib: [46, 180], rv: .4 });
+      noise('highpass', 3200, 1500, .03, .6); tone('sine', 150, 46, .16, .85);
+      for (let i = 0; i < 9; i++) noise('bandpass', (1300 + i * 330) * f, 1100 + i * 300, .024, 1.3 - i * .09, { q: 4, dl: i * .02 });
+      tone('sawtooth', 130 * f, 720 * f, .2, .34, { lp: 2600 }); tone('triangle', 900 * f, 2300 * f, .14, .32, { dl: .06, vib: [46, 180], rv: .4 });
     },
     sounds: {
       bite({ tone, noise, rr }) { const f = rr(.9, 1.1); noise('bandpass', 2600, 900, .04, .8, { q: 2 }); tone('square', 620 * f, 150, .06, .25, { lp: 2400 }); tone('sine', 170, 52, .14, .9); noise('bandpass', 1700, 700, .03, .5, { q: 4, dl: .07 }); },
@@ -157,9 +159,9 @@ export default {
     move(b, m) { hinge(b.drum, 'z', spinUp(b, m, m.k > .3 ? 40 : m.act < .4 ? 16 : 2.4, 4), 0, .1); },
     sound({ tone, noise, rr }) {
       const f = rr(.92, 1.1);
-      noise('bandpass', 900, 2600, .025, .6); tone('sine', 120, 44, .2, 1.1);
-      noise('lowpass', 480 * f, 1300 * f, .17, .9, { q: 9 }); tone('sine', 420 * f, 1450 * f, .09, .34, { dl: .03 });
-      noise('highpass', 5200, 7800, .32, .2, { a: .05, rv: .5 }); noise('bandpass', 260, 620, .1, .6, { q: 5, dl: .09 });
+      noise('bandpass', 900, 2600, .025, .6); tone('sine', 120, 44, .2, .8);
+      noise('lowpass', 480 * f, 1300 * f, .17, 1.1, { q: 9 }); tone('sine', 420 * f, 1450 * f, .1, .6, { dl: .03 });
+      noise('highpass', 5200, 7800, .32, .5, { a: .05, rv: .5 }); noise('bandpass', 260, 620, .1, .6, { q: 5, dl: .09 });
     },
     sounds: { pop({ tone, noise, rr }) { const f = rr(.9, 1.15); tone('sine', 700 * f, 260, .07, .4); noise('bandpass', 1700, 3600, .16, .4, { q: 1.5 }); for (let i = 0; i < 3; i++) tone('sine', rr(900, 1500), rr(1700, 2300), .03, .16, { dl: .03 + i * .035 }); } },
     limits: { extra: 1 },
@@ -231,20 +233,20 @@ export default {
     },
     hold: { p: [-.36, .98, .32], s: .68, k: 1.7 },
     move(b, m) {
-      const open = m.k >= 0 ? bump(m.k, .7, 1) : max(1 - ramp(m.act, .3, .6), bump(m.inspect, .3, .8)) * ramp(m.act, -.05, .04);
+      const open = m.k >= 0 ? bump(m.k, .7, 1) : max(1 - ramp(m.act, .3, .6), bump(show(m), .3, .8)) * ramp(m.act, -.05, .04);
       b.a.position.x = -.16 * open; b.b.position.x = .16 * open;
       hinge(b.arrow, 'z', m.k >= 0 ? 1.3 - 2.6 * ease(m.k) : m.act < .8 ? -1.3 + .6 * sin(m.act * 20) * exp(-m.act * 5) : -1.3 + .05 * sin(m.t * 3), 0, .67);
-      hinge(b.wheel, 'x', spinUp(b, m, m.k >= 0 ? 13 : m.act < .5 ? -22 : m.inspect ? 6 : 0), 0, .98, .36);
+      hinge(b.wheel, 'x', spinUp(b, m, m.k >= 0 ? 13 : m.act < .5 ? -22 : show(m) ? 6 : 0), 0, .98, .36);
     },
     sound({ tone, noise, dip }) {
-      noise('bandpass', 2300, 700, .05, .8, { q: 1.5 }); tone('sine', 105, 38, .3, 1.2); tone('square', 160, 62, .1, .3, { lp: 800 });
-      for (const [f, v] of [[1319, .34], [2637, .17], [3560, .09]]) tone('sine', f, f, .7, v, { rv: .8, dl: .015 });
+      noise('bandpass', 2300, 700, .05, .8, { q: 1.5 }); tone('sine', 105, 38, .26, .85); tone('square', 160, 62, .1, .3, { lp: 800 });
+      for (const [f, v] of [[1319, .6], [2637, .34], [3560, .2]]) tone('sine', f, f, .7, v, { rv: .8, dl: .015 });
       noise('bandpass', 900, 500, .07, .5, { q: 3, dl: .11 }); dip(.6, .25);
     },
     sounds: {
       // the music, as much of it as anybody gets to hear
-      ding({ tone, notes }) { tone('sine', 1047, 1047, .45, .3, { rv: .6 }); notes('triangle', 262, [0, 4, 7, 11, 14, 11, 7], .115, .16, .24, { dl: .06, rv: .3, lp: 2600 }); tone('sine', 87, 131, .8, .5, { a: .05 }); tone('sine', 110, 55, .12, .7); },
-      drop({ tone, noise, dip }) { tone('sawtooth', 900, 60, .17, .4, { lp: 2200 }); noise('lowpass', 1900, 90, .5, 1.1, { dl: .05, rv: .6 }); tone('sine', 130, 29, .5, 1.3, { dl: .05 }); noise('bandpass', 2400, 900, .05, .6, { dl: .05 }); dip(.4, .4); },
+      ding({ tone, notes }) { tone('sine', 1047, 1047, .45, .3, { rv: .6 }); notes('triangle', 262, [0, 4, 7, 11, 14, 11, 7], .115, .16, .45, { dl: .06, rv: .3, lp: 2600 }); tone('sine', 87, 131, .8, .25, { a: .05 }); tone('sine', 110, 55, .12, .7); },
+      drop({ tone, noise, dip }) { tone('sawtooth', 900, 60, .17, .75, { lp: 2200 }); noise('lowpass', 1900, 90, .5, 1.1, { dl: .05, rv: .6 }); tone('sine', 130, 29, .5, 1.3, { dl: .05 }); noise('bandpass', 2400, 900, .05, .6, { dl: .05 }); dip(.4, .4); },
     },
     limits: { reach: 17, extra: 1.4, prio: 1.3 },
     bot: { arc: [13, 1.5], feet: 1 }, puff: { c: '#fff3a0', d: '#f0b429', v: 15, n: 4, s: .24, g: 6, life: .5 },
@@ -289,16 +291,16 @@ export default {
     },
     hold: { p: [-.34, .96, .3], s: .7, k: .3 },
     move(b, m) {
-      const talk = m.k >= 0 ? .28 * abs(sin(m.k * 34)) * bump(m.k) : max(0, sin(m.inspect * 50)) * .25;
+      const talk = m.k >= 0 ? .28 * abs(sin(m.k * 34)) * bump(m.k) : max(0, sin(show(m) * 50)) * .25;
       b.v = (b.v || 0) + ((m.fire && m.k < 0 ? -.22 + .05 * sin(m.t * 50) : 0) - (b.v || 0)) * min(1, m.dt * 12);
       hinge(b.jaw, 'x', b.v + talk + .02 * sin(m.t * 2), 0, .2, -.2);
     },
     sound({ tone, noise, rr }) {
       const f = rr(.97, 1.04);
-      tone('sawtooth', 58 * f, 62 * f, .13, .5, { lp: 520, a: .012, vib: [31, 9] }); tone('square', 233 * f, 240 * f, .11, .1, { lp: 1200, a: .012, vib: [31, 26] });
-      tone('sine', 96, 74, .1, .45, { a: .008 }); noise('bandpass', rr(3600, 5200), 3000, .02, .45, { q: 9, dl: rr(0, .05) }); noise('bandpass', rr(2400, 3300), 2100, .018, .35, { q: 9, dl: rr(.05, .1) });
+      tone('sawtooth', 58 * f, 62 * f, .13, .42, { lp: 1500, a: .012, vib: [31, 9] }); tone('square', 233 * f, 240 * f, .11, .26, { lp: 2200, a: .012, vib: [31, 26] });
+      tone('sine', 96, 74, .1, .45, { a: .008 }); noise('bandpass', rr(3600, 5200), 3000, .025, 1.3, { q: 7, dl: rr(0, .05) }); noise('bandpass', rr(2400, 3300), 2100, .022, 1.1, { q: 7, dl: rr(.05, .1) });
     },
-    sounds: { clang({ tone, noise, dip }) { noise('highpass', 3000, 1200, .03, .8); tone('sine', 150, 42, .25, 1.2); for (const [f, v, d] of [[523, .3, .5], [831, .22, .4], [1397, .16, .5], [2210, .1, .3]]) tone('triangle', f, f * .985, d, v, { rv: .6 }); noise('bandpass', 2900, 2200, .05, .4, { q: 6, dl: .09 }); dip(.6, .2); } },
+    sounds: { clang({ tone, noise, dip }) { noise('highpass', 3000, 1200, .03, .8); tone('sine', 150, 42, .25, .9); for (const [f, v, d] of [[523, .42, .5], [831, .36, .4], [1397, .3, .5], [2210, .22, .3]]) tone('triangle', f, f * .985, d, v, { rv: .6 }); noise('bandpass', 2900, 2200, .05, .4, { q: 6, dl: .09 }); dip(.6, .2); } },
     limits: { lim: [.07, 4], extra: 1.6 },
     duel: 2, puff: { c: '#ff6a5c', d: '#4be1ff', v: 16, n: 1, s: .15, life: .35, wide: 2.5, star: 0 },
   },
@@ -360,7 +362,7 @@ export default {
     hold: { p: [-.34, .95, .3], s: .7, k: 1.4 },
     move(b, m) {
       // the lid flaps like a mouth and lies back otherwise
-      const shut = m.k >= 0 ? bump(m.k, .1, .95) : max(0, sin(m.inspect * 40)) * .7;
+      const shut = m.k >= 0 ? bump(m.k, .1, .95) : max(0, sin(show(m) * 40)) * .7;
       hinge(b.lid, 'x', -1.25 + .5 * sin(m.act * 26) * exp(-m.act * 6) * (m.act < 1) + shut * 1.25 * .5, 0, .62, 1.02);
       hinge(b.water, 'z', spinUp(b, m, m.act < .5 ? -24 : m.k >= 0 ? -14 : -3, 5), 0, .16);
       hinge(b.chain, 'x', .5 * sin(m.act * 11) * exp(-m.act * 3) * (m.act < 2) + .06 * sin(m.t * 2), -.48, .62, -.44); b.chain.position.y -= .12 * bump(m.k, .2, .4);
@@ -368,13 +370,13 @@ export default {
     },
     sound({ tone, noise, rr, dip }) {
       const f = rr(.95, 1.06);
-      noise('bandpass', 1900, 700, .04, .9, { q: 1 }); tone('sine', 135, 40, .22, 1.1); tone('triangle', 310 * f, 290 * f, .12, .3, { rv: .4 });
-      noise('bandpass', 420 * f, 1500 * f, .3, .9, { q: 2.5 }); noise('lowpass', 2600, 300, .5, .5, { dl: .08, rv: .5 });
-      for (let i = 0; i < 4; i++) tone('sine', (340 - i * 45) * f, (190 - i * 25) * f, .06, .35, { dl: .16 + i * .075 }); dip(.6, .3);
+      noise('bandpass', 1900, 700, .04, .9, { q: 1 }); tone('sine', 135, 40, .2, .8); tone('triangle', 310 * f, 290 * f, .12, .3, { rv: .4 });
+      noise('bandpass', 420 * f, 1700 * f, .3, 1.7, { q: 2.5 }); noise('lowpass', 2600, 300, .5, .5, { dl: .08, rv: .5 });
+      for (let i = 0; i < 4; i++) tone('sine', (340 - i * 45) * f, (190 - i * 25) * f, .07, .6, { dl: .16 + i * .075 }); dip(.6, .3);
     },
     sounds: {
       open({ tone, notes, noise }) { noise('bandpass', 300, 1100, .5, .6, { q: 3, a: .1 }); notes('sine', 392, [0, 7, 12], .07, .2, .25, { rv: .4 }); tone('sine', 110, 70, .2, .6); },
-      travel({ tone, noise, dip }) { noise('bandpass', 260, 3200, .2, 1, { q: 2.5 }); tone('sine', 160, 900, .17, .5, { vib: [28, 60] }); noise('lowpass', 3000, 250, .4, .8, { dl: .18, rv: .5 }); tone('sine', 150, 45, .25, 1, { dl: .18 }); dip(.6, .3); },
+      travel({ tone, noise, dip }) { noise('bandpass', 260, 3200, .2, 1.8, { q: 2.5 }); tone('sine', 160, 900, .17, .7, { vib: [28, 60] }); noise('lowpass', 3000, 250, .4, .8, { dl: .18, rv: .5 }); tone('sine', 150, 45, .25, 1, { dl: .18 }); dip(.6, .3); },
       clog({ tone, noise }) { for (let i = 0; i < 3; i++) tone('sine', 210 - i * 30, 95, .08, .6, { dl: i * .1 }); noise('lowpass', 600, 250, .25, .5, { q: 6 }); },
     },
     limits: { extra: 1.3 },
@@ -387,7 +389,7 @@ export default {
     fire(p, o, d, s, mine) { k.toss('bed', p, o, d, s, mine); dust(k.muzzle(p, t2), 5, '#ffffff', '#dfe8ff'); if (mine) k.kickBack(p, d, p.ground ? 3 : 7); },
     shots: {
       bed: {
-        make(g) { g.m = part(g, 'bed.mat', 1.3); }, cap: 18, stays: 1, size: 1, push: 1,
+        make(g) { g.m = part(g, 'bed.mat', 1.3); }, cap: 18, stays: 1, size: 1, up: .4, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(31); s.v.y += 3; s.life = 5; s.r = .45; s.yaw = atan2(s.d.x, s.d.z); s.next = new Map(); s.sq = -9; },
         step(s, dt) {
           if (!s.state) {
@@ -431,12 +433,12 @@ export default {
       const gone = m.k >= 0 ? ramp(m.k, .45, .7) : m.act < .09 ? 1 : ramp(m.act, .3, .55);
       grow(b.mat, m.act < .09 && m.k < 0 ? 1 : gone, 0, .2, .2); b.mat.position.z += m.act < .09 && m.k < 0 ? m.act * 12 : 0; b.mat.position.y += .15 * bump(gone, .5, 1);
       const out = m.act < .6 ? 1 + 1.9 * exp(-m.act * 9) * abs(cos(m.act * 24)) : 1; b.coil.scale.z = out; b.coil.position.z = .66 * (out - 1);
-      const ring = (m.act < .5 ? 1 - m.act * 2 : 0) + (m.inspect ? .6 : 0); hinge(b.clock, 'z', sin(m.t * 90) * .13 * ring, -.53, .13); b.clock.position.y += .025 * abs(sin(m.t * 70)) * ring;
+      const ring = (m.act < .5 ? 1 - m.act * 2 : 0) + (show(m) ? .6 : 0); hinge(b.clock, 'z', sin(m.t * 90) * .13 * ring, -.53, .13); b.clock.position.y += .025 * abs(sin(m.t * 70)) * ring;
     },
     sound({ tone, noise, rr, dip }) {
-      noise('highpass', 2200, 900, .03, .7); noise('lowpass', 900, 130, .28, 1.1, { rv: .3 }); tone('sine', 125, 34, .34, 1.25);
-      tone('triangle', 95, 330, .32, .5, { vib: [19, 70], dl: .02 });
-      for (let i = 0; i < 7; i++) tone('square', i % 2 ? 2350 : 1870, i % 2 ? 2350 : 1870, .03, .12, { dl: .03 + i * .036, lp: 5200, rv: .3 }); dip(.5, .3);
+      noise('highpass', 2200, 900, .03, .7); noise('lowpass', 900, 130, .28, 1.1, { rv: .3 }); tone('sine', 125, 34, .3, .9);
+      tone('triangle', 110, 420, .34, .75, { vib: [19, 80], dl: .02 });
+      for (let i = 0; i < 7; i++) tone('square', i % 2 ? 2350 : 1870, i % 2 ? 2350 : 1870, .03, .34, { dl: .03 + i * .036, lp: 6000, rv: .3 }); dip(.5, .3);
     },
     sounds: { boing({ tone, noise, rr }) { const f = rr(.9, 1.1); tone('triangle', 120 * f, 430 * f, .34, .6, { vib: [15, 90] }); tone('sine', 88, 170, .2, .8); noise('lowpass', 800, 300, .09, .7); } },
     limits: { extra: 1.3, reach: 16 },
@@ -491,15 +493,15 @@ export default {
     },
     hold: { p: [-.34, .97, .26], s: .7, k: .9 },
     move(b, m) {
-      const q = spinUp(b, m, m.act < .35 ? 24 : m.k >= 0 ? -10 : m.inspect ? 12 : 0, 5);
+      const q = spinUp(b, m, m.act < .35 ? 24 : m.k >= 0 ? -10 : show(m) ? 12 : 0, 5);
       hinge(b.a, 'x', q, 0, -.2, -.34); hinge(b.b, 'x', q, 0, -.2, .14); hinge(b.c, 'x', q, 0, -.2, .6);
       b.rod.position.set(0, .1 * cos(q) - .1, .1 * sin(q));
     },
     sound({ tone, noise, rr }) {
       const f = rr(.94, 1.07);
-      noise('bandpass', 1700 * f, 800, .035, .8, { q: .9 }); noise('lowpass', 1500 * f, 350, .12, .8); tone('sine', 98, 48, .13, 1);
-      noise('bandpass', 1300 * f, 600, .08, .5, { dl: .09, q: .8 }); tone('sine', 250 * f, 110, .07, .5, { dl: .012 }); noise('lowpass', 700, 1600, .05, .5, { q: 8, dl: .04 });
-      if (Math.random() < .22) for (const s of [740, 932, 1109]) tone('triangle', s, s * 1.02, .22, .09, { a: .03, rv: .6, dl: .05 });
+      noise('bandpass', 1700 * f, 800, .045, 1.3, { q: .9 }); noise('lowpass', 1500 * f, 350, .12, .8); tone('sine', 98, 48, .13, .8);
+      noise('bandpass', 1300 * f, 600, .09, 1.1, { dl: .09, q: .8 }); tone('sine', 250 * f, 110, .07, .5, { dl: .012 }); noise('lowpass', 700, 1600, .05, .5, { q: 8, dl: .04 });
+      if (Math.random() < .22) for (const s of [740, 932, 1109]) tone('triangle', s, s * 1.02, .22, .2, { a: .03, rv: .6, dl: .05 });
     },
     sounds: { splat({ tone, noise, rr }) { const f = rr(.85, 1.15); noise('lowpass', 1300 * f, 320, .1, .7, { q: 5 }); tone('sine', 330 * f, 90, .09, .5); tone('sine', 180 * f, 420 * f, .05, .25, { dl: .07 }); } },
     limits: { extra: 1 },
@@ -508,7 +510,7 @@ export default {
 
   // ---- lets a small storm out of the box
   dryer: {
-    cd: .75, clip: 3, rel: 1.8, kick: 12, shake: .16, punch: .3, range: 20, speed: 11, hit: 13, total: 70, push: 24, stand: 'flame',
+    cd: .75, clip: 3, rel: 1.8, kick: 12, shake: .16, punch: .3, range: 20, speed: 11, hit: 13, total: 78, push: 24, stand: 'flame',
     fire(p, o, d, s, mine) {
       const at = k.muzzle(p, k.V()); k.add('dryer', p.id, mine, k.V(p.p.x, p.p.y + .2, p.p.z), d, s).off.copy(at).sub(p.p).setY(0);
       for (let i = 0; i < 6; i++) k.smoke(at, { v: t1.copy(d).multiplyScalar(k.rr(5, 13)).add(t2.set(k.rr(-2, 2), k.rr(-1, 2), k.rr(-2, 2))), s: k.rr(.14, .28), c: '#e8f7fb', c2: '#9fc8d6', op: .5, life: .4, drag: 3 });
@@ -571,16 +573,16 @@ export default {
     },
     hold: { p: [-.34, .97, .32], s: .7, k: 1.5 },
     move(b, m) {
-      hinge(b.fan, 'z', spinUp(b, m, m.act < .7 ? 60 : m.k >= 0 ? 30 * bump(m.k) : m.inspect ? 20 : 3, 5), 0, .22, -.47);
+      hinge(b.fan, 'z', spinUp(b, m, m.act < .7 ? 60 : m.k >= 0 ? 30 * bump(m.k) : show(m) ? 20 : 3, 5), 0, .22, -.47);
       const w = exp(-m.act * 3) * (m.act < 2); hinge(b.hair, 'x', .12 * sin(m.t * 2.3) + w * (.35 + .2 * sin(m.t * 38)) + .3 * (b.v > 15), 0, .38, .5); b.hair.scale.y = 1 + .3 * w;
     },
     sound({ tone, noise, rr, dip }) {
       const f = rr(.96, 1.05);
-      noise('highpass', 2600, 1400, .03, .7); tone('sine', 88, 36, .4, 1.1);
-      noise('bandpass', 260 * f, 2100 * f, .55, 1, { q: 1.6, rv: .7 }); tone('sawtooth', 105 * f, 330 * f, .4, .28, { lp: 1300, vib: [44, 14] });
-      tone('sine', 620 * f, 1240 * f, .45, .14, { a: .08, vib: [9, 60], rv: .6 }); noise('lowpass', 700, 200, .45, .6, { a: .04 }); dip(.5, .5);
+      noise('highpass', 2600, 1400, .03, .7); tone('sine', 88, 36, .34, .8);
+      noise('bandpass', 260 * f, 2400 * f, .55, 1.9, { q: 1.6, rv: .7 }); tone('sawtooth', 105 * f, 330 * f, .45, .42, { lp: 2400, vib: [44, 14] });
+      tone('sine', 620 * f, 1240 * f, .45, .34, { a: .08, vib: [9, 60], rv: .6 }); noise('lowpass', 700, 200, .45, .6, { a: .04 }); dip(.5, .5);
     },
-    sounds: { howl({ tone, noise, rr }) { const f = rr(.9, 1.1); noise('bandpass', 500 * f, 900 * f, .42, .6, { q: 4, a: .15 }); tone('sine', 310 * f, 420 * f, .4, .12, { a: .15, vib: [7, 30] }); tone('sine', 70, 62, .35, .35, { a: .1 }); } },
+    sounds: { howl({ tone, noise, rr }) { const f = rr(.9, 1.1); noise('bandpass', 500 * f, 900 * f, .42, 1.1, { q: 4, a: .15 }); tone('sine', 310 * f, 420 * f, .4, .12, { a: .15, vib: [7, 30] }); tone('sine', 70, 62, .35, .2, { a: .1 }); } },
     limits: { extra: 1.3, reach: 16 },
     bot: { feet: 1 }, puff: { c: '#e8f7fb', d: '#9fc8d6', v: 24, n: 5, s: .28, life: .6, wide: 4, star: 0 },
   },
@@ -632,17 +634,17 @@ export default {
     },
     hold: { p: [-.34, .96, .3], s: .74, k: .8 },
     move(b, m) {
-      const back = m.k >= 0 ? ramp(m.k, .7, .95) : m.act < .04 ? 1 : ramp(m.act, .42, .62), y = .12 * max(0, m.inspect ? sin(m.inspect * 20) : 0) + .4 * (1 - back);
+      const back = m.k >= 0 ? ramp(m.k, .7, .95) : m.act < .04 ? 1 : ramp(m.act, .42, .62), y = .12 * max(0, show(m) ? sin(show(m) * 20) : 0) + .4 * (1 - back);
       grow(b.heli, back, 0, .25, .72); grow(b.rotor, back, 0, .25, .72); b.heli.position.y += y;
-      const q = spinUp(b, m, m.act < .7 || m.k > .6 ? 40 : m.inspect ? 30 : 4); b.rotor.rotation.y = q;
+      const q = spinUp(b, m, m.act < .7 || m.k > .6 ? 40 : show(m) ? 30 : 4); b.rotor.rotation.y = q;
       const x = 0, z = .72 - .04 * .86; b.rotor.position.set(x - sin(q) * z * b.rotor.scale.z, b.rotor.position.y + y, z * back + .72 * (1 - back) - cos(q) * z * b.rotor.scale.z);
       hinge(b.stick, 'x', .28 * sin(m.t * 9) * (m.act < 1 || m.k >= 0 ? 1 : .15), 0, .22, -.34);
     },
     sound({ tone, noise, throat, rr }) {
       const f = rr(.95, 1.06);
-      noise('highpass', 2800, 1500, .025, .6); tone('sine', 140, 48, .18, 1);
+      noise('highpass', 2800, 1500, .025, .6); tone('sine', 140, 48, .18, .8);
       for (let i = 0; i < 7; i++) { noise('lowpass', 900 + i * 90, 260, .035, .7 - i * .06, { dl: i * .046 }); tone('sine', 78 + i * 5, 50, .035, .5 - i * .04, { dl: i * .046 }); }
-      throat(480 * f, 1.25, .8, .2, .55); tone('square', 1480, 1480, .04, .1, { lp: 3600, dl: .02 }); tone('square', 1976, 1976, .05, .1, { lp: 3600, dl: .07 });
+      throat(480 * f, 1.25, .8, .2, 1); tone('square', 1480, 1480, .05, .28, { lp: 3600, dl: .02 }); tone('square', 1976, 1976, .06, .28, { lp: 3600, dl: .07 });
     },
     sounds: { nag({ tone, noise, throat, rr }) { throat(rr(520, 680), rr(.8, 1.5), rr(.8, 1.2), .11, .75); noise('bandpass', 2600, 1300, .025, .5, { q: 2 }); tone('sine', 210, 90, .06, .4); } },
     limits: { extra: 1 },
@@ -678,7 +680,7 @@ export default {
           // a runner is hard to hit for a bird
           const miss = s.f() < .45 && hypot(q.v.x, q.v.z) > 9; if (miss) t2.addScaledVector(q.v, -.12);
           k.sound('cuckoo_call', s.p); G.fx?.tracer?.(t1, t2, '#ffcb1f', 1); k.burst(k.spark, t1, 3, 3, 3, () => ({ c: '#ffcb1f', life: .14 })); if (!miss) k.puff(t2, { s: .28, heat: 1.2, life: .14 });
-          if (s.mine && !miss && seen(eye, q)) k.hurt(q, 10, s.by, 'cuckoo', t2.sub(t1).normalize(), { knock: 3 });
+          if (s.mine && !miss && seen(eye, q)) k.hurt(q, 10, s.by, 'cuckoo', t2, { knock: 3 });
         },
         draw(s) {
           const a = G.time - s.bob, g = s.g; g.bird.position.z = -.5 + .3 * bump(a, -.03, .3); g.tick.rotation.z = .35 * sin(s.t * 7); g.tick.position.set(-sin(g.tick.rotation.z) * .1, .56 + .1 * (1 - cos(g.tick.rotation.z)) - .0, -.5);
@@ -694,12 +696,12 @@ export default {
     },
     hold: { p: [-.36, 1, .3], s: .72, k: .8, toss: 1 },
     move(b, m) {
-      const out = max(bump(m.inspect, .3, .45), bump(m.inspect, .5, .65)); b.bird.position.z = .3 * out;
+      const out = max(bump(show(m), .3, .45), bump(show(m), .5, .65)); b.bird.position.z = .3 * out;
       hinge(b.tick, 'z', .35 * sin(m.t * 6), 0, -.1);
     },
     sound({ tone, noise, rr }) {
-      noise('bandpass', 1500, 600, .03, .9, { q: 2 }); tone('sine', 165, 52, .16, 1); tone('triangle', 430, 210, .06, .5);
-      noise('bandpass', 450, 1500, .22, .5, { q: 1.5, a: .04 }); for (let i = 0; i < 5; i++) noise('bandpass', 3100, 2500, .012, .4, { q: 7, dl: .05 + i * .04 }); tone('triangle', 1175, 1175, .3, .16, { dl: .06, rv: .7 });
+      noise('bandpass', 1500, 600, .03, .9, { q: 2 }); tone('sine', 165, 52, .16, .85); tone('triangle', 430, 210, .06, .5);
+      noise('bandpass', 450, 1500, .22, .5, { q: 1.5, a: .04 }); for (let i = 0; i < 5; i++) noise('bandpass', 3100, 2500, .016, 1.3, { q: 6, dl: .05 + i * .04 }); tone('triangle', 1175, 1175, .3, .32, { dl: .06, rv: .7 });
     },
     sounds: {
       call({ tone, noise, rr }) { const f = rr(.98, 1.03); tone('triangle', 800 * f, 784 * f, .1, .6, { a: .008, rv: .5 }); tone('triangle', 635 * f, 622 * f, .15, .6, { a: .008, dl: .13, rv: .5 }); noise('bandpass', 1500, 1200, .05, .35, { q: 3 }); noise('highpass', 2600, 1300, .025, .5); tone('sine', 190, 70, .08, .7); },
@@ -730,7 +732,9 @@ export default {
           if (s.t < .3) return;
           for (const v of G.vehicles?.list || []) if (!v.dead && v.driver !== s.by && v.v.lengthSq() > 16 && hypot(v.p.x - s.p.x, v.p.z - s.p.z) < (v.r || 1.4) + .3 && abs(v.p.y - s.p.y) < 1) { if (s.mine) k.hurtVehicle(v, 45, s.by, 'peel'); return slip(s); }
           for (const q of G.players.values()) {
-            if (!fair(q) || q.id === s.by || flat(q, s) > .55 + q.r * q.scale || abs(q.p.y - s.p.y) > .6) continue;
+            const was = slipped.get(q.id) - G.time;
+            if (!fair(q) || q.id === s.by || was > 0 && was < 1.1 || flat(q, s) > .55 + q.r * q.scale || abs(q.p.y - s.p.y) > .6) continue;
+            slipped.set(q.id, G.time + 1);
             if (s.mine) { t1.copy(q.v).setY(0); if (t1.lengthSq() < 4) t1.set(sin(s.yaw), 0, cos(s.yaw)); t1.normalize().y = .75; k.hurt(q, 36, s.by, 'peel', t1.normalize(), { knock: 19 }); }
             return slip(s);
           }
@@ -772,6 +776,8 @@ function pop(s) {
   k.sound('hotwash_pop', s.p); G.fx?.bubblepop?.(s.p, .6);
   k.burst(k.smoke, s.p, 5, 3, 3, () => ({ s: k.rr(.16, .3), c: '#f4feff', c2: '#a9dff2', life: .5 })); k.drop(s);
 }
+// one peel at a time, however many lie in a heap
+const slipped = new Map();
 function slip(s) { k.sound('peel_slip', s.p); dust(s.p, 4); k.burst(k.spark, s.p, 6, 6, 6, () => ({ c: '#ffcf1f' })); vanish(s, 'peel'); }
 function gone(s, shot) { k.sound('parents_nag', s.p, { pitch: .5, vol: .7 }); k.puff(s.p, { s: .45, c: '#ffffff', c2: '#cfe3ef', life: .25 }); shot ? vanish(s, 'parents') : k.drop(s); }
 const feathers = (p, n = 7) => k.burst(k.cube, p, n, 4, 6, () => ({ c: '#ffffff', s: k.rr(.08, .16), life: k.rr(.8, 1.5), g: 5, drag: 2.5 }));
@@ -822,4 +828,6 @@ function travel(q, s, to) {
   const sp = k.clamp(q.v.length(), 9, 20), n = to.d, turn = n.y > .5 ? q.yaw : atan2(-n.x, -n.z), fuel = q.fuel;
   if (q.id === G.me && G.player?.teleport) { G.player.teleport(out, turn); q.fuel = fuel; } else { q.p.copy(out); q.yaw = turn; }
   q.ground = false; q.v.copy(n).multiplyScalar(n.y > .5 ? max(13, sp * .9) : sp); if (n.y < .5) q.v.y = 4;
+  // a little to the side, or somebody who does nothing would drop right back in
+  else { q.v.x = -sin(turn) * 6; q.v.z = -cos(turn) * 6; }
 }
