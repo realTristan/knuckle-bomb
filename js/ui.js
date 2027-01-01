@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
-import { pic, setPic, showMonke, snapSome, nextUnlock } from './locker.js';
+import { pic, setPic, lazy, showMonke, snapSome, nextUnlock } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -178,7 +178,7 @@ const HTML = `
   <div class="trio">
     <div class="tile yel"><h3>Bot</h3><p>First to 5 rounds</p><button class="btn ink" data-act="duelbot" data-snd="start">Fight a bot</button></div>
     <div class="tile cyan"><h3>Online</h3><p>Random player</p><button class="btn ink" data-act="duelquick" data-snd="start">Find a fight</button></div>
-    <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Make a room</button>
+    <form class="tile pink"><h3>Friend</h3><button class="btn ink" type="button" data-act="duelmake">Host a lobby</button>
       <div class="codes"><input aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn ink" type="submit" data-snd="start">Join</button></div></form>
   </div>
 </section>
@@ -585,10 +585,11 @@ function pause() {
   $('.toys').hidden = !prac;
   if (!prac) return;
   const grid = $('.gungrid'), chips = $('.chips');
-  if (!grid.children.length) for (const k in WEAPONS) {
+  const shots = !grid.children.length && lazy($('.pause .scroll'));
+  if (shots) for (const k in WEAPONS) {
     const b = el('button', 'gun');
     b.dataset.snd = 'equip'; b.dataset.k = k;
-    b.append(pic(`gun:${k}:0`, 116), el('span', '', WEAPONS[k].n));
+    b.append(shots.pic(`gun:${k}:0`, 116), el('span', '', WEAPONS[k].n));
     b.onclick = () => { arm(k); marks(); };
     grid.append(b);
   }
