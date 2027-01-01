@@ -320,3 +320,16 @@ export function foam(m, y, wide = .4, c = '#ffffff') {
   o.position.y = y; (m.own ||= []).push(o.material); m.root.add(o);
   return o;
 }
+// takes away the blocks of a wild shape that hang on nothing
+export function tidy(s) {
+  const see = new Set(), L = [];
+  for (const [k, q] of s.cells) if (!q.y) { see.add(k); L.push(q); }
+  while (L.length) {
+    const q = L.pop();
+    for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const k = (q.x + a) + ',' + (q.y + b) + ',' + (q.z + c), n = s.cells.get(k);
+      if (n && !see.has(k)) { see.add(k); L.push(n); }
+    }
+  }
+  for (const k of [...s.cells.keys()]) if (!see.has(k)) s.cells.delete(k);
+}

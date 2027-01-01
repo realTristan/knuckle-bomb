@@ -31,6 +31,10 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  // the same holes on two pages, and everything back
  const whole=W.state(),hits=()=>{for(let i=0;i<14;i++)W.blast(V(Math.sin(i*2.4)*m.bx*.8,1+i%5*3,Math.cos(i*1.7)*m.bz*.8),4,i)};
  hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&one!=whole);W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
+ // what hangs in the air would fall at the first hit
+ {const id=(x,y,z)=>x<-46||z<-46||y<0||x>45||z>45||y>43?-1:m.grid[x+46+92*(z+46+92*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
+ while(L.length){const i=L.pop();for(const[a,b,c]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=id(m.X[i]+a,m.Y[i]+b,m.Z[i]+c);if(n>=0&&n<m.n&&!see[n]&&m.B[n]==m.B[i]){see[n]=1;L.push(n)}}}
+ const air={};for(let i=0;i<m.n;i++)if(!see[i]&&!m.builds[m.B[i]].hard){const k=m.builds[m.B[i]].name;(air[k]||=[]).push([m.X[i],m.Y[i],m.Z[i]].join())}for(const k in air)ok('nothing hangs in the air',air[k].length<1,k+' '+air[k].length+': '+air[k].slice(0,6).join(' '))}
  // nobody gets stuck: drop a body everywhere and see that it ends up somewhere free
  let stuck=0;for(let x=-m.bx+1;x<m.bx;x+=1.5)for(let z=-m.bz+1;z<m.bz;z+=1.5)for(const y of[0,4,9,16]){const p=V(x,y,z);for(let i=0;i<8;i++)W.collide(p,.62,2.9,V(0,-1,0));if(!isFinite(p.x+p.y+p.z)||p.y<-.01||Math.abs(p.x)>m.bx||Math.abs(p.z)>m.bz||!W.free(p))stuck++}ok('nobody gets stuck',stuck<4,stuck);
  if(process.env.HIGH)for(let z=-m.bz;z<m.bz;z++){let s='';for(let x=-m.bx;x<m.bx;x++){const y=W.ground(x+.5,z+.5,+process.env.HIGH);s+=W.hazard(x+.5,y,z+.5)?'~':y?y>35?'#':Math.ceil(y-.01).toString(36):'.'}console.log(s)}
