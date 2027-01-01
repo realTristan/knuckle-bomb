@@ -270,7 +270,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 /* short windows */
 @media(max-height:820px){.slide,.seg{min-height:50px}}
 @media(max-height:800px){.keys{gap:2px}.keys div{min-height:41px}.keys kbd:not(.m){min-width:32px;height:32px;font-size:14px}.toys h3{margin:22px 0 12px}}
-@media(max-height:680px){.slide,.seg{min-height:41px}.keys{gap:1px}.keys div{min-height:33px;font-size:16px}.keys kbd:not(.m){min-width:28px;height:28px;font-size:13px}.pmain{gap:15px}.pmain h2{font-size:32px;margin-bottom:2px}.pmain .big{min-height:64px}
+@media(max-height:680px){.slide{min-height:41px}.seg{min-height:48px}.keys{gap:1px}.keys div{min-height:33px;font-size:16px}.keys kbd:not(.m){min-width:28px;height:28px;font-size:13px}.pmain{gap:15px}.pmain h2{font-size:32px;margin-bottom:2px}.pmain .big{min-height:64px}
 .rcols{padding-top:16px;padding-bottom:18px}.ranks li{min-height:29px;font-size:16px}.earn{gap:10px}.trio{min-height:250px}.tile{padding:22px}}
 @media(max-width:1180px){#feed .nm{max-width:84px}.home footer .row:not(.two) .btn{padding:0 18px;font-size:15px}.home footer{gap:20px}.row{gap:14px}.wd{display:none}}
 /* small and wide */
