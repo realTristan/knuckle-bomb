@@ -27,7 +27,7 @@ function vanish(s, w) {
 // falls when the floor under it goes away
 function rest(s, dt) {
   const y = floor(s.p);
-  if (s.p.y > y + .02) { s.v.y -= 25 * dt; s.p.y = max(y, s.p.y + s.v.y * dt); } else { s.p.y = y; s.v.y = 0; }
+  if (s.p.y > y + .02) { s.v.y -= 25 * k.G.grav * dt; s.p.y = max(y, s.p.y + s.v.y * dt); } else { s.p.y = y; s.v.y = 0; }
 }
 const fling = (q, x, y, z) => { q.v.y = max(q.v.y, 0); q.ground = false; k.shove(q, t3.set(x, y, z)); };
 const dust = (p, n = 6, c = '#fff6e8', c2 = '#c9b199') => k.burst(k.smoke, p, n, 3, 2, () => ({ s: k.rr(.16, .3), c, c2, life: k.rr(.25, .45) }));
@@ -177,7 +177,7 @@ export default {
         look: ['lift.bell', 'scoop', .95], cap: 12, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(36); s.v.y += 1.5; s.life = 2; s.r = .24; },
         step(s, dt) {
-          s.v.y -= 13 * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 8, s.t * 5, 0);
+          s.v.y -= 13 * k.G.grav * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 8, s.t * 5, 0);
           if (!h && s.t < s.life) return;
           if (h?.pl) s.p.copy(h.pl.p).y += .5; else if (h?.wall) s.p.addScaledVector(h.wall.n, .5);
           s.p.y = floor(s.p); k.add('lift_shaft', s.by, s.mine, s.p, UP, s.seed); k.drop(s);
@@ -393,7 +393,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(31); s.v.y += 3; s.life = 5; s.r = .45; s.yaw = atan2(s.d.x, s.d.z); s.next = new Map(); s.sq = -9; },
         step(s, dt) {
           if (!s.state) {
-            s.v.y -= 17 * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 7, s.yaw, 0, 'YXZ');
+            s.v.y -= 17 * k.G.grav * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 7, s.yaw, 0, 'YXZ');
             if (h?.pl || h?.veh) {
               t1.copy(s.v).normalize().y += .35; k.sound('bed_boing', s.p, { pitch: 1.2 });
               if (s.mine) h.pl ? k.hurt(h.pl, 40, s.by, 'bed', t1.normalize(), { knock: 27 }) : k.hurtVehicle(h.veh, 40, s.by, 'bed');
@@ -457,7 +457,7 @@ export default {
         look: ['gum.glob', 'scoop', .9], cap: 30, push: 1,
         start(s) { s.v.copy(s.d).multiplyScalar(37); s.v.y += 1.6; s.life = 2; s.r = .24; },
         step(s, dt) {
-          s.v.y -= 15 * dt; const h = k.sweep(s, dt); k.face(s, s.v); s.g.scale.set(1 + .12 * sin(s.t * 38), 1 - .12 * sin(s.t * 38), 1.15);
+          s.v.y -= 15 * k.G.grav * dt; const h = k.sweep(s, dt); k.face(s, s.v); s.g.scale.set(1 + .12 * sin(s.t * 38), 1 - .12 * sin(s.t * 38), 1.15);
           if (h?.pl || h?.veh) k.strike(s, h, 21, 3);
           if (!h && s.t < s.life) return;
           k.sound('gum_splat', s.p); bits(s.p, 5, ['#ff6fb5', '#ffc2e2'], .13, 4);
@@ -662,7 +662,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(19); s.v.y += 4; s.life = 5; s.r = .4; s.yaw = atan2(s.d.x, s.d.z); s.n = 0; s.bob = -9; s.aim = null; },
         step(s, dt) {
           if (!s.state) {
-            s.v.y -= 19 * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 8, s.yaw, 0, 'YXZ');
+            s.v.y -= 19 * k.G.grav * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 8, s.yaw, 0, 'YXZ');
             if (h?.pl || h?.veh) { k.strike(s, h, 18, 8); k.sound('cuckoo_land', s.p); s.hit.push(h.veh || h.pl.id); s.v.set(-s.v.x * .1, 3, -s.v.z * .1); }
             else if (h?.wall) {
               if (h.wall.n.y > .5) { s.state = 1; s.t = 0; s.life = 11; s.next = .6; s.v.set(0, 0, 0); s.p.y = floor(s.p); only(s, 2); k.sound('cuckoo_land', s.p); dust(s.p, 5); } else k.bounce(s, h.wall.n, .3, .6);
@@ -721,7 +721,7 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(25); s.v.y += 3.6; s.life = 4; s.r = .28; s.yaw = atan2(s.d.x, s.d.z); },
         step(s, dt) {
           if (!s.state) {
-            s.v.y -= 18 * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 5, s.yaw + s.t * 13, 0, 'YXZ');
+            s.v.y -= 18 * k.G.grav * dt; const h = k.sweep(s, dt); s.g.rotation.set(s.t * 5, s.yaw + s.t * 13, 0, 'YXZ');
             if (h?.pl || h?.veh) { k.strike(s, h, 34, 9); return slip(s); }
             if (h?.wall) { if (h.wall.n.y > .5) { s.state = 1; s.t = 0; s.life = 13; s.v.set(0, 0, 0); s.p.y = floor(s.p); only(s, 4); k.sound('peel_land', s.p); } else k.bounce(s, h.wall.n, .2, .5); }
             else if (s.t > s.life) fizz(s);
