@@ -424,7 +424,7 @@ function shoot() {
 function trigger() {
   if (F.on) return;
   // nothing left yet
-  if (F.k < .06) { play('empty', { own: 1 }); return; }
+  if (F.k < .06) { play('empty', { own: 1, w: gunKey }); return; }
   F.on = true; F.t = 0; F.cool = 0;
   els.fire.classList.add('on');
   fireStep(0);
@@ -442,7 +442,7 @@ function fireStep(dt) {
     for (let i = 0; F.cool <= 0 && i < 4; i++) { shoot(); F.cool += cd; }
     if (F.k <= 0) {
       release();
-      play('empty', { own: 1 });
+      play('empty', { own: 1, w: gunKey });
       puff(V(0, 0, 1.6).applyQuaternion(N.turn.quaternion).add(N.p), 3, .3);
     }
   } else if (F.k < 1) F.k = Math.min(1, F.k + dt / REFILL);

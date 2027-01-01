@@ -82,7 +82,23 @@ export default {
 
 **move(parts,m)** moves the meshes called `key_part` in both views. m has act, k, charge, fire, inspect, t, dt. Keep notes on `parts` itself. `hinge(part,axis,angle,x,y,z)`, `grow(part,size,x,y,z)`.
 
-**sound(tools)** the shot, **sounds:{name(tools){}}** others, played with `k.sound('lemon_name',place)`. `lemon_charge` plays when a charge starts. tools: tone, noise, notes, dip, throat, semi, rr, pick, see `js/audio.js`. `limits:{lim,prio,loud,reach,extra}` as the tables there; extra = how much of a skin's sound, more for loud guns.
+**sound(tools)** the shot, **sounds:{name(tools){}}** others, played with `k.sound('lemon_name',place)`. `lemon_charge` plays when a charge starts. The tools are below. `limits:{lim,prio,loud,reach,extra}` as the tables there; extra = how much of a skin's sound, 1 to 3, up to 13 for a quick one with a low `loud`.
+
+## A shot you know with closed eyes
+
+One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/old.js` and `a.js` first. Four layers, 4 to 8 sources in all, 3 or 4 for a quick gun:
+
+- `crack(v, f)` the first 5 ms, hard and bright. f 1300 dull, 5600 a whip.
+- `thump(f, v, d)` the punch: falls onto f, 40 a cannon to 130 a light one.
+- the character, the part people remember: `tone(wave, from, to, seconds, v)`, `noise(filter, from, to, seconds, v)`, `bell(f, [1, 1.5, 2.7], seconds, v)` wood, metal or glass by its partials, `ticks(n, gap, f, v, {up})` clicks in a row, `throat(from, to, end, seconds, v)` a voice, `notes(wave, base, [semitones], gap, seconds, v)`.
+- `tail(v)` the echo between the houses, for big guns only, and `rv` in the options for a room.
+
+Options of each: `dl` starts later, `a` attack, `stay` share of its time it holds before it fades (without it a tone is a pluck), `q`, `lp`, `vib:[times a second, Hz]`, `hard:1` bent, `pan`, `own:1` only when I fire it myself: that makes mine the fattest and a crowd cheap.
+`whirr({f, v, parts:[[wave or 'noise', times f, loudness, q]], lp, hold, down, up})` is for automatic guns: one motor that runs while shots keep coming and winds down after. `hold` a bit more than two times `cd`. `streak(gap)` counts shots in a row from 0, for left and right or a climbing note. `dip(to, seconds)` pushes the music down.
+
+These names in `sounds` play by themselves: `reload` when a reload starts, `hit` on top of the tick when I hurt somebody (one short layer), `boom` on top of every explosion of this weapon, `empty` on top of the click. `loaded` is the click at the end of every reload, a `loaded` of its own goes on top.
+
+Loud comes from contrast, not from big numbers: set `loud` so that the table of `node dev/test.ui.js sound` shows it within 3 dB of the middle, and `extra` so that the skins are heard. The same table lists the closest pairs.
 
 **Others.** `duel` 0 far, 1 middle, 2 close: may come up in a 1v1. `crate:false` never in crates. `bot:{arc:[gravity,upward kick],long,homing,min,feet,no}`. `melee:1` only leans in when aiming. `stand`: the old weapon shown until the file is here. `shells:[n,colour]`. `puff`: the locker's Fire button. `quick`: small bubble bonus (by itself above 6 shots a second). `onHit(p,d,by)` runs where the one who was hit lives: `k.status(p,'ice|bubble|dance|shrink|burn',seconds,by)`, `k.slow(p,seconds)`. `bang(pos,d,near)`: its own explosion look. For the tests: `fast` may splat sooner, `gentle` is no killer.
 

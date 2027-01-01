@@ -675,6 +675,29 @@ async function sound() {
       return bad;
     });
     ok('skin sounds are loud enough and not too loud', !sk.length, sk);
+    // weapons: as loud as each other, no two alike, each skin heard, and a fight of 8 stays clean
+    const s = await p.evaluate(async () => {
+      const E = await import('./dev/ear.js'), T = G.audio.test, defs = G.weapons.defs, { WEAPONS, SKINS } = await import('./js/core.js'), all = await E.survey(T, defs), skins = {};
+      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await E.shots(T, g, defs); skins[g] = []; for (let s = 1; s < SKINS.length; s++) { const a = await E.shots(T, g, defs, { skin: s }); skins[g].push([E.apart(a, plain).all, a.loud - plain.loud]); } }
+      const fights = [['minigun', 'smg', 'smgs', 'rifle', 'flame', 'duals', 'freeze', 'burst'], ['minigun', 'minigun', 'smg', 'smg', 'smgs', 'smgs', 'flame', 'flame'], ['rifle', 'rpg', 'shotgun', 'sniper', 'handcannon', 'boombox', 'bees', 'pistol']], crowd = [];
+      for (const f of fights) crowd.push({ all: await E.crowd(T, defs, f), others: await E.crowd(T, defs, [null, ...f.slice(1)]), busy: await E.crowd(T, defs, f, ['boom', 'hurt', 'head']) });
+      const far = {}; for (const g of ['shotgun', 'minigun', 'pistol']) { far[g] = []; for (const d of [0, 5, 20, 45]) { const a = await E.shots(T, g, defs, { far: d }); far[g].push([a.loud, a.pitch]); } }
+      const top = {}; for (const n of ['hit', 'head', 'hurt', 'pop', 'boom', 'reload', 'loaded', 'empty']) top[n] = E.listen((await T.render(2, [[.02, () => T.sound(n)]])).out).loud;
+      return { ...all, pairs: all.pairs.slice(0, 12), median: all.pairs[all.pairs.length >> 1].all, skins, crowd, far, top };
+    });
+    const n1 = (v, d = 1) => v.toFixed(d).padStart(d + 5);
+    console.log(`weapon        dB     low    peak seconds    Hz  sources   (dB from the middle one, ${s.mid.toFixed(1)})`);
+    for (const g of s.guns) console.log(g.n.padEnd(11) + n1(g.loud) + '  ' + n1(g.low) + ' ' + n1(g.peak, 2) + ' ' + n1(g.long, 2) + n1(g.pitch, 0).padStart(7) + n1(g.cost, 0));
+    console.log('closest pairs (pitch, shape, all), median ' + s.median.toFixed(2)); for (const q of s.pairs) console.log(`  ${q.a} ${q.b}`.padEnd(26) + n1(q.pitch, 3) + n1(q.shape, 3) + n1(q.all, 3));
+    console.log('skins: how different / dB louder'); for (const g in s.skins) console.log('  ' + g.padEnd(11) + s.skins[g].map(([a, l]) => a.toFixed(2) + '/' + l.toFixed(1)).join('  '));
+    for (const c of s.crowd) for (const k in c) console.log(('  fight, ' + k).padEnd(16) + Object.entries(c[k]).map(([a, v]) => a + ' ' + (+v.toFixed(3))).join('  '));
+    console.log('at 0, 5, 20, 45 m, dB/Hz ', JSON.stringify(s.far, (_, v) => typeof v == 'number' ? Math.round(v) : v)); console.log('alone, dB ', JSON.stringify(s.top, (_, v) => typeof v == 'number' ? +v.toFixed(1) : v));
+    const odd = s.guns.filter(g => Math.abs(g.loud) > 6 || g.peak > .9 || g.cost > 14); ok('weapons are about as loud as each other', !odd.length, odd);
+    const twins = s.pairs.filter(q => q.all < .1); ok('no two weapons sound alike', !twins.length, twins);
+    const mute = Object.entries(s.skins).flatMap(([g, l]) => l.map(([a, d], i) => [g, i + 1, a, d])).filter(q => q[2] < .03 || Math.abs(q[3]) > 6.5); ok('every skin is heard on every weapon', !mute.length, mute);
+    ok('8 firing at once do not clip and all stop', s.crowd.every(c => [c.all, c.others, c.busy].every(v => v.peak < .9 && v.hot < .15 && v.sources < 170 && v.voices < 31) && c.all.tail < .01), s.crowd);
+    ok('mine is louder than everybody else', s.crowd.every(c => c.all.loud > c.others.loud), s.crowd.map(c => [c.all.loud, c.others.loud]));
+    ok('far shots are quieter', Object.values(s.far).every(l => l[1][0] > l[3][0] && l[0][0] > l[1][0]), s.far);
     await p.evaluate(() => { window.said = []; const u = G.audio.ui; G.audio.ui = n => { said.push(n); u(n); }; });
     const quiet = [], press = [];
     for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'locker']) {

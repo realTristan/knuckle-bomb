@@ -1,9 +1,10 @@
 import { G, WEAPONS, clamp, rr, pick } from './core.js';
 import { MORE } from './guns/index.js';
+import OLD from './guns/old.js';
 
-// Every sound is made on the fly: a click, a body and a tail, mixed per voice, placed in the world,
+// Every sound is made on the fly: a crack, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
-const MAX_VOICES = 28, MAX_SOURCES = 130, CEILING = .82;
+const MAX_VOICES = 28, MAX_SOURCES = 130, CEILING = .82, GUNS = .55, SIDE = .5;
 const PEN = [0, 2, 4, 7, 9];
 const semi = n => 2 ** (n / 12);
 
@@ -13,7 +14,7 @@ let unlocked = false, now = 0;
 
 // ---------- engine
 function build(ctx) {
-  const e = { ctx, voices: [], sources: 0 };
+  const e = { ctx, voices: [], sources: 0, motors: new Map() };
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   // soft ceiling: straight up to .5, then bends and never passes CEILING
   const clip = ctx.createWaveShaper(), curve = new Float32Array(2049);
@@ -30,13 +31,28 @@ function build(ctx) {
   tame.connect(e.master);
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 10; comp.knee.value = 10;
-  comp.attack.value = .002; comp.release.value = .16;
+  comp.attack.value = .006; comp.release.value = .12;   // slow enough for the first crack of a shot
   comp.connect(tame);
   const dc = ctx.createBiquadFilter();
   dc.type = 'highpass'; dc.frequency.value = 24;
   dc.connect(comp);
   e.sfx = gain(.8, dc);
   e.ui = gain(.6, dc);
+  // guns: mine straight on, everybody else's squeezed into one layer behind it. hush turns both down when something matters more
+  e.hush = gain(GUNS, dc);
+  e.own = gain(1, e.hush);
+  e.side = gain(SIDE, e.hush);
+  const crowd = ctx.createDynamicsCompressor();
+  crowd.threshold.value = -30; crowd.ratio.value = 9; crowd.knee.value = 8; crowd.attack.value = .005; crowd.release.value = .2;
+  crowd.connect(e.side);
+  e.rest = gain(.6, crowd);                         // the squeezer makes up for it by itself
+  // far away the houses swallow the highs and the boom stays
+  const swell = ctx.createBiquadFilter();
+  swell.type = 'lowshelf'; swell.frequency.value = 150; swell.gain.value = 6;
+  swell.connect(e.rest); e.far = swell;
+  const soft = new Float32Array(257);
+  for (let i = 0; i < 257; i++) soft[i] = Math.tanh((i / 128 - 1) * 2.6) / Math.tanh(2.6);
+  e.soft = soft;
   e.duck = gain(1, dc);
   e.music = gain(0, e.duck);
 
@@ -54,6 +70,16 @@ function build(ctx) {
   room.buffer = ir;
   room.connect(e.sfx);
   e.rev = gain(.45, room);
+  // the slap of a shot between houses: left, right, left again
+  const late = (t, pan) => {
+    const d = ctx.createDelay(.5), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter();
+    d.delayTime.value = t; p.pan.value = pan; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = .1;
+    d.connect(f); f.connect(p); p.connect(e.hush);
+    return { d, f };
+  };
+  const l = late(.088, -.6), q = late(.131, .6);
+  l.f.connect(gain(.6, q.d)); q.f.connect(gain(.45, l.d));
+  e.slap = gain(.5, l.d);
   return e;
 }
 
@@ -96,6 +122,7 @@ function voice(name, vol, pan, cutoff, pitch, bus, dur) {
   v.send = c.createGain();
   v.send.gain.value = vol;
   v.send.connect(X.rev); v.nodes.push(v.send);
+  v.bus = bus;
   return v;
 }
 // make room: quietest and oldest voices go first
@@ -115,10 +142,12 @@ function makeRoom(prio) {
 
 // ---------- building blocks
 let mul = 1; // a skin turns the gun down a little and its own extra up
-function env(g, t, v, a, d) {
+// stay: share of its time it holds before it fades
+function env(g, t, v, a, d, stay) {
   v *= mul;
   g.gain.setValueAtTime(.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(v, .0002), t + a);
+  if (stay) g.gain.setValueAtTime(Math.max(v, .0002), t + a + d * stay);
   g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
 }
 function finish(src, g, t, d, o) {
@@ -133,14 +162,17 @@ function finish(src, g, t, d, o) {
   }
   src.stop(t + d + .1);
 }
+// own: 1 is only there when I fire, so a crowd stays cheap and mine is the fattest
 function tone(type, f0, f1, d, v, o = {}) {
+  if (o.own && !cur.own) return;
   const c = X.ctx, k = o.to ? 1 : cur.pitch, t = (o.at || c.currentTime) + (o.dl || 0);
   const s = c.createOscillator(), g = c.createGain();
   s.type = type;
   s.frequency.setValueAtTime(f0 * k, t);
   if (f1 != f0) s.frequency.exponentialRampToValueAtTime(Math.max(f1 * k, 8), t + (o.sw || d));
-  env(g, t, v, o.a || .003, d);
+  env(g, t, v, o.a || .003, d, o.stay);
   let n = s;
+  if (o.hard) { const h = c.createWaveShaper(); h.curve = X.soft; n.connect(h); n = h; }
   if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; n.connect(f); n = f; }
   if (o.vib) {
     const l = c.createOscillator(), a = c.createGain();
@@ -152,13 +184,14 @@ function tone(type, f0, f1, d, v, o = {}) {
   finish(s, g, t, d + (o.a || .003), o);
 }
 function noise(type, f0, f1, d, v, o = {}) {
+  if (o.own && !cur.own) return;
   const c = X.ctx, t = (o.at || c.currentTime) + (o.dl || 0), k = o.to ? 1 : cur.pitch;
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = X.noise; s.loop = true;
   f.type = type; f.Q.value = o.q || .8;
   f.frequency.setValueAtTime(Math.min(f0 * k, 16000), t);
   f.frequency.exponentialRampToValueAtTime(clamp(f1 * k, 20, 16000), t + d);
-  env(g, t, v, o.a || .002, d);
+  env(g, t, v, o.a || .002, d, o.stay);
   s.connect(f); f.connect(g);
   s.start(t, Math.random());
   finish(s, g, t, d + (o.a || .002), o);
@@ -171,6 +204,13 @@ function dip(a, d) {
   g.cancelScheduledValues(t);
   g.setTargetAtTime(to, t, .008);
   g.setTargetAtTime(1, t + .06, d * .45);
+}
+// my guns step back for a moment, for what I must not miss
+function hush(a, d) {
+  const t = X.ctx.currentTime, g = X.hush.gain;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(GUNS * a, t, .006);
+  g.setTargetAtTime(GUNS, t + d * .4, d * .4);
 }
 const notes = (type, base, list, gap, d, v, o = {}) =>
   list.forEach((s, i) => tone(type, base * semi(s), base * semi(s), d, v, { ...o, dl: (o.dl || 0) + i * gap }));
@@ -185,135 +225,68 @@ function throat(from, to, end, d, v) {
     w.type = 'bandpass'; w.frequency.value = f; w.Q.value = q; a.gain.value = k;
     s.connect(w); w.connect(a); a.connect(g);
   }
-  env(g, t, v, .015, d);
+  env(g, t, v, .015, d, .3);
   s.start(t);
   finish(s, g, t, d + .015, { rv: .5 });
+}
+
+// ---------- what shots are made of
+// the first 5 ms, hard and bright
+const crack = (v, f = 3000, o) => noise('highpass', f, f * .5, .016, v, { a: .0005, ...o });
+// the punch in the chest: drops onto f (40 to 130) at once and stays there. Bent a little, so small speakers have it too
+const thump = (f, v, d = .12, o) => tone('sine', f * 3.4, f, d, v, { a: .001, sw: .035, hard: 1, ...o });
+// metal, wood or glass: partials of f as ratios, the higher the shorter
+const bell = (f, list, d, v, o) => list.forEach((k, i) => tone(i ? 'sine' : 'triangle', f * k, f * k * .99, d / (1 + i * .6), v / (1 + i * .5), { a: .001, ...o }));
+// small clicks in a row, up: each that much higher
+const ticks = (n, gap, f, v, o = {}) => { for (let i = 0; i < n; i++) noise('bandpass', f * (o.up || 1) ** i * rr(.94, 1.06), f * .7, .022, v, { q: 3, ...o, dl: (o.dl || 0) + i * gap }); };
+// how many times in a row this weapon was heard, no longer than gap apart, from 0
+const rows = new Map();
+function streak(gap = .5) {
+  const t = X.ctx.currentTime, r = rows.get(cur.key), n = r && t >= r.t && t - r.t < gap ? r.n + 1 : 0;
+  rows.set(cur.key, { n, t });
+  return n;
+}
+// the shot comes back from the houses, louder from far away
+function tail(v) {
+  const g = X.ctx.createGain();
+  g.gain.value = v * mul * (cur.own ? 1 : 1.5);
+  cur.out.connect(g); g.connect(X.slap); cur.nodes.push(g);
+}
+// a motor that runs as long as shots keep coming and winds down after the last. One for all shots, so it costs next to nothing.
+// f pitch, v, parts: [wave or 'noise', times f, loudness, q], lp, hold seconds until it lets go, down and up seconds. Others get one buzz a shot
+function whirr(o) {
+  const c = X.ctx, t = c.currentTime, [w, k0, , q] = o.parts[0], f = o.f * cur.pitch;
+  if (!cur.own) return w == 'noise' ? noise('bandpass', o.f * k0, o.f * k0 * .8, o.hold * .7, o.v, { q, a: .02 }) : tone(w, o.f * k0, o.f * k0 * .96, o.hold * .7, o.v, { lp: o.lp, a: .008 });
+  const key = cur.key + '~', off = t + (o.hold || .15), down = o.down || .5, up = o.up || .08;
+  let m = X.motors.get(key);
+  if (!m || !X.voices.includes(m.voice)) {
+    const shot = cur, v = voice(key, shot.near, 0, 20000, 1, shot.bus), g = c.createGain(), l = c.createBiquadFilter();
+    l.type = 'lowpass'; l.frequency.value = o.lp || 2000;
+    g.gain.setValueAtTime(0, t); l.connect(g); g.connect(v.out); v.nodes.push(g, l);
+    m = { voice: v, g: g.gain, f: [] };
+    for (const [w, k, loud, q = 1] of o.parts) {
+      const a = c.createGain(), s = w == 'noise' ? c.createBufferSource() : c.createOscillator();
+      let p = s.frequency;
+      a.gain.value = loud; v.nodes.push(a); a.connect(l);
+      if (w == 'noise') {
+        const b = c.createBiquadFilter();
+        s.buffer = X.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; s.connect(b); b.connect(a); v.nodes.push(b); p = b.frequency;
+      } else { s.type = w; s.connect(a); }
+      p.setValueAtTime(f * k * .5, t);
+      s.start(t); v.src.push(s); v.cost++; X.sources++; m.f.push([p, k]);
+    }
+    v.key = key; v.prio = shot.prio * 1.5; X.voices.push(v); X.motors.set(key, m);
+  }
+  const go = (p, a, b, s, e) => { p.cancelScheduledValues(t); p.setTargetAtTime(a, t, s); p.setTargetAtTime(b, off, e); };
+  go(m.g, o.v * mul, 0, up, down / 3.5);
+  for (const [p, k] of m.f) go(p, f * k, f * k * .4, up * 1.4, down / 2);
+  for (const s of m.voice.src) s.stop(off + down * 1.5);
+  m.voice.end = off + down * 1.5 + .05;
 }
 
 // ---------- recipes
 let hitN = 0, hitT = -9, popN = 0, popT = -9, pickN = 0, pickT = -9;
 const S = {
-  // weapons
-  minigun() {
-    const k = rr(.93, 1.07);
-    noise('highpass', 2600, 1500, .05, .28);
-    noise('bandpass', 900 * k, 300, .08, .5, { q: .7 });
-    tone('square', 210 * k, 55, .07, .2, { lp: 900 });
-    tone('sine', 150 * k, 48, .09, .5);
-    if (Math.random() < .3) tone('triangle', rr(2600, 3400), rr(2200, 2600), .06, .04, { dl: rr(.15, .3), pan: .5 });
-  },
-  shotgun() {
-    noise('highpass', 3200, 900, .06, .5);
-    noise('lowpass', 3800, 160, .38, 1, { rv: .5 });
-    tone('sine', 170, 34, .4, 1);
-    tone('sawtooth', 130, 40, .14, .4, { lp: 700 });
-    dip(.35, .35);
-    [.34, .47].forEach((t, i) => {
-      noise('bandpass', i ? 2600 : 1700, i ? 1500 : 900, .05, .45, { dl: t, q: 2 });
-      tone('square', i ? 420 : 260, 120, .04, .1, { dl: t, lp: 2000 });
-    });
-  },
-  sniper() {
-    noise('highpass', 4600, 1200, .045, .7);
-    tone('sawtooth', 1500, 60, .12, .4, { lp: 3600 });
-    noise('bandpass', 1400, 180, .7, .7, { rv: 1.3, q: .5 });
-    tone('sine', 210, 30, .45, 1, { rv: .3 });
-    dip(.2, .6);
-    [.42, .6].forEach((t, i) => noise('bandpass', i ? 3000 : 2300, 1600, .045, .32, { dl: t, q: 3 }));
-  },
-  rpg() {
-    noise('bandpass', 500, 2600, .16, .8, { q: 1.1 });
-    noise('lowpass', 1400, 260, .6, .5, { rv: .2 });
-    tone('sine', 240, 60, .22, .8);
-    dip(.5, .3);
-  },
-  glove() {
-    tone('sine', 140, 520, .22, .5, { vib: [34, 60] });
-    tone('triangle', 260, 760, .2, .25, { vib: [34, 110], lp: 2400 });
-    noise('bandpass', 600, 1800, .12, .35, { q: 1 });
-    tone('sine', 190, 50, .14, .7);
-  },
-  boomerang() {
-    for (let i = 0; i < 4; i++) noise('bandpass', 700 + i * 90, 1300, .07, .4 - i * .06, { dl: i * .085, a: .025, q: 2.4 });
-    tone('triangle', 420, 700, .16, .22);
-    tone('sine', 170, 70, .1, .45);
-  },
-  jam() {
-    noise('lowpass', 900, 260, .18, .8, { q: 3 });
-    tone('sine', 260, 90, .16, .6, { vib: [18, 40] });
-    tone('sine', 120, 210, .1, .4, { dl: .09 });
-    noise('bandpass', 500, 1100, .06, .35, { dl: .12, q: 4 });
-  },
-  bees() {
-    const b = rr(185, 225);
-    tone('sawtooth', b, b * 1.25, .22, .22, { lp: 1500, a: .03, vib: [27, 22] });
-    tone('sawtooth', b * 1.51, b * 1.3, .2, .14, { lp: 1900, a: .03, vib: [31, 30] });
-    noise('bandpass', 1500, 900, .05, .25, { q: 1.5 });
-    tone('sine', 190, 80, .08, .35);
-  },
-  flame() {
-    noise('lowpass', 900, 480, .17, .55, { a: .03 });
-    noise('bandpass', 1900, 1200, .14, .2, { a: .03, q: .6 });
-    tone('sine', 86, 62, .15, .3, { a: .02 });
-  },
-  freeze() {
-    noise('highpass', 3800, 2400, .2, .16, { a: .02 });
-    tone('sine', 1250, 760, .2, .2, { rv: .5 });
-    tone('triangle', 1870, 1400, .12, .1, { dl: .03, rv: .5 });
-    tone('sine', 200, 95, .09, .4);
-  },
-  toaster() {
-    noise('bandpass', 2400, 1100, .04, .5, { q: 2 });
-    tone('sine', 230, 620, .1, .55);
-    tone('triangle', 1320, 1320, .28, .18, { dl: .02, rv: .4 });
-    tone('triangle', 150, 90, .08, .5);
-  },
-  bubble() {
-    tone('sine', 320, 980, .09, .5);
-    tone('sine', 520, 1400, .07, .25, { dl: .05 });
-    noise('bandpass', 800, 1600, .05, .16, { q: 3 });
-  },
-  plunger() {
-    noise('lowpass', 700, 300, .09, .8, { q: 2 });
-    tone('sine', 110, 380, .12, .7);
-    tone('sine', 420, 180, .08, .35, { dl: .1 });
-    noise('bandpass', 900, 2200, .2, .2, { dl: .03, q: 2 });
-  },
-  boombox() {
-    tone('sine', 130, 42, .32, 1.1);
-    tone('square', 98, 49, .2, .25, { lp: 500 });
-    noise('bandpass', 1800, 900, .08, .35);
-    [0, 7, 12].forEach(n => tone('sawtooth', 196 * semi(n), 196 * semi(n), .12, .11, { lp: 1700, dl: .02 }));
-    dip(.5, .25);
-  },
-  disco() {
-    notes('triangle', 523, [0, 4, 7, 12, 16], .045, .16, .2, { rv: .4 });
-    tone('sine', 140, 45, .22, .8);
-    noise('highpass', 5200, 4200, .08, .12, { dl: .1 });
-  },
-  piano() {
-    [65, 98, 139, 185, 262, 370, 494, 740].forEach(f => {
-      const k = f * rr(.985, 1.015);
-      tone('triangle', k, k, rr(1.1, 2), .22, { rv: .7 });
-    });
-    for (let i = 0; i < 6; i++) { const f = rr(300, 1600); tone('triangle', f, f, .35, .12, { dl: rr(.1, .9), rv: .5 }); }
-    noise('bandpass', 800, 200, .35, .9, { q: .6 });
-    tone('sine', 110, 30, .5, 1);
-    dip(.3, .7);
-  },
-  blackhole() {
-    tone('sine', 300, 34, 1.1, .9, { vib: [7, 14] });
-    tone('sawtooth', 90, 30, 1, .25, { lp: 420, a: .2 });
-    noise('bandpass', 200, 1500, .9, .45, { a: .6, q: 2, rv: .5 });
-    tone('sine', 700, 90, .6, .18, { rv: .6 });
-    dip(.35, 1);
-  },
-  nuke() {
-    tone('sine', 1500, 260, 1, .3, { a: .05, rv: .3 });
-    notes('square', 440, [0, 0, 0], .2, .1, .12, { lp: 1400 });
-    noise('lowpass', 900, 200, .5, .5);
-    tone('sine', 180, 50, .3, .8);
-  },
   // explosions
   boom() {
     noise('highpass', 2400, 500, .07, .6);
@@ -349,11 +322,12 @@ const S = {
     hitN = now - hitT < .5 ? hitN + 1 : 0;
     hitT = now;
     const f = 1050 * semi(Math.min(hitN, 12));
-    noise('bandpass', 1900, 500, .06, .5, { q: 1 });
+    noise('bandpass', 1900, 500, .06, .6, { q: 1, a: .0008 });
     tone('triangle', 340, 120, .07, .45);
     tone('square', f, f, .03, .08, { lp: 3200 });
   },
   head() {
+    hush(.6, .16);
     [1760, 2349, 3520].forEach((f, i) => tone('sine', f, f, .5 - .1 * i, .18 / (i + 1), { rv: .4 }));
     noise('highpass', 4200, 2600, .03, .3);
     tone('sine', 300, 110, .08, .4);
@@ -375,11 +349,13 @@ const S = {
   },
   yell() { throat(rr(330, 520), rr(1.7, 2.3), .7, .3, .7); },
   hurt() {
+    hush(.45, .3);
     tone('sine', 210, 70, .16, .8);
     noise('lowpass', 1100, 300, .1, .6);
     throat(rr(260, 330), 1.3, .6, .16, .3);
   },
   low() {
+    hush(.6, .4);
     tone('sine', 64, 46, .13, .9);
     tone('sine', 58, 42, .15, .7, { dl: .17 });
   },
@@ -497,6 +473,12 @@ const S = {
     noise('bandpass', 2500, 1500, .05, .45, { q: 2, dl: .16 });
     tone('triangle', 260, 130, .05, .25, { dl: .16 });
   },
+  // the new clip is in
+  loaded() {
+    noise('bandpass', 1900, 1200, .03, .5, { q: 2.5 });
+    noise('bandpass', 2700, 1900, .035, .6, { q: 2.5, dl: .075 });
+    thump(120, .5, .06, { dl: .075 });
+  },
   empty() { noise('bandpass', 2100, 1700, .025, .35, { q: 4 }); tone('triangle', 420, 300, .03, .2); },
   swap() { tone('square', 420, 640, .05, .08, { lp: 2200 }); noise('bandpass', 2000, 1400, .04, .28, { q: 3 }); },
 };
@@ -542,20 +524,20 @@ const UI = {
 
 // shortest gap between two of the same sound, most at once. Player's own sounds are counted apart from everyone else's
 const LIM = {
-  minigun: [.045, 5], flame: [.1, 3], jet: [.11, 3], engine: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
-  boom: [.07, 5], bigboom: [.5, 1], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], piano: [.25, 2], siren: [.9, 1],
-  win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], bees: [.07, 4], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
+  jet: [.11, 3], engine: [.11, 3], slide: [.12, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
+  boom: [.07, 5], bigboom: [.5, 1], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], siren: [.9, 1],
+  win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], honk: [.3, 2],
 };
 const PRIO = {
-  bigboom: 5, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hurt: 2, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
+  bigboom: 5, win: 5, lose: 5, chaos: 4, boom: 2.2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
   tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6, engine: .7,
 };
 const LOUD = {
-  boom: 1.25, bigboom: 1.5, minigun: .85, flame: .8, jet: .7, step: .6, rebuild: .8, engine: .9, tap: 1.2, coin: 1.5, hit: 1.3,
-  swap: 2, select: 2, empty: 1.5, low: .5, whistle: .6, hurt: 1.2, yell: 1.4, error: .6, hover: 1.6,
+  boom: 1.25, bigboom: 1.5, jet: .7, step: .6, rebuild: .8, engine: .9, tap: 1.2, coin: 1.5, hit: 1.9,
+  swap: 2, select: 2, empty: 1.5, low: .7, whistle: .6, hurt: 1.8, yell: 1.4, error: .6, hover: 1.6,
 };
 // distance where it is half as loud
-const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, cannon: 26, sniper: 22, shotgun: 18, piano: 26, honk: 20, step: 7, tap: 8, jet: 9 };
+const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, cannon: 26, honk: 20, step: 7, tap: 8, jet: 9 };
 // ---------- what a weapon skin adds on top of the gun's own sound. q: a quick gun, so keep it short and light
 let skinN = 0;
 const pick5 = [0, 4, 7, 11, 14];
@@ -610,18 +592,27 @@ const SKIN = [null,
 // quick guns get the extra on every second shot, or it would only be a buzz
 const QUICK = { minigun: 2, flame: 2 };
 // loud guns need more of it to be heard, quiet ones less. Then how much each skin needs
-const EXTRA = { minigun: 3, flame: 3, shotgun: 2.6, sniper: 2.3, rpg: 1.1, glove: .8, jam: 1.1, plunger: 1.3, boombox: 1.8, disco: 1.5 }, EVEN = [0, .7, 1.8, 1.4, .7, 1, 1.5, 1.3];
-// The packs: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
+const EXTRA = {}, EVEN = [0, 1, 2.4, 1.7, .8, .75, 1.6, .9];
+// All weapons: sound is the shot, sounds are others, played as pistol_name. They get the building blocks.
 // limits: lim, prio, loud, reach, extra, each as in the tables above
-const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick };
-for (const k in MORE) {
-  const D = MORE[k], L = D.limits || {};
+const TOOLS = { tone, noise, notes, dip, throat, semi, rr, pick, crack, thump, bell, ticks, tail, whirr, streak };
+const ARMS = { ...OLD, ...MORE };
+for (const k in ARMS) {
+  const D = ARMS[k], L = D.limits || {};
   S[k] = () => D.sound(TOOLS);
   for (const n in D.sounds) S[k + '_' + n] = () => D.sounds[n](TOOLS);
-  LIM[k] = L.lim || [Math.min(.05, D.cd * .7), 4];
+  REACH[k + '_boom'] = 26;
+  LIM[k] = L.lim || [D.cd ? Math.min(.05, D.cd * .7) : .05, 4];
   for (const [n, t] of [['prio', PRIO], ['loud', LOUD], ['reach', REACH], ['extra', EXTRA]]) if (L[n]) t[k] = L[n];
+  REACH[k] ||= 16;
+  PRIO[k] ||= 1 / (LOUD[k] || 1);                     // a quiet recipe is not a less important gun
   if (D.cd < .1) QUICK[k] = 2;
 }
+// reloading, hitting and blowing up in this weapon's own way, where it has one
+const ofGun = (name, w) => {
+  const more = S[w + '_' + name];
+  return !more ? S[name] : name == 'reload' ? more : () => { S[name](); more(); };
+};
 const dressed = (base, name, skin) => {
   const more = SKIN[skin], q = QUICK[name];
   if (!more || !WEAPONS[name] || WEAPONS[name].power) return base;
@@ -648,12 +639,13 @@ function allowed(key, name, count) {
   lastAt.set(key, t);
   return true;
 }
-function perform(recipe, key, name, vol, pan, cutoff, pitch, bus) {
+function perform(recipe, key, name, vol, pan, cutoff, pitch, bus, own = true) {
   sweep();
   if (!allowed(key, name, true) || !makeRoom(vol * (PRIO[name] || 1))) return;
   cur = voice(name, vol, pan, cutoff, pitch, bus);
   cur.key = key;
   cur.near = vol;
+  cur.own = own;
   X.voices.push(cur);
   try { recipe(); } finally {
     if (!cur.src.length) release(cur);
@@ -734,22 +726,27 @@ function place(p, name) {
   return {
     gain: 1 / (1 + (d / half) ** 2),
     pan: clamp(side * .75 * Math.min(1, d / 4), -.75, .75),
-    cutoff: Math.max(500, 17000 * Math.exp(-d / (half * 2.2)) * behind),
+    cutoff: Math.max(400, 17000 * Math.exp(-d / (half * (ARMS[name] ? 1.5 : 2.2))) * behind),
   };
 }
 const audio = {
   intensity: .15, beat: 0,
-  // o: {p: where, vol, pitch, skin: of the gun that fired, own: it came from me so no distance}
+  // o: {p: where, vol, pitch, skin: of the gun that fired, w: gun behind a hit or a reload, own: it came from me so no distance}
   play(name, o = {}) {
     if (!S[name] || !ready()) return;
-    const recipe = dressed(S[name], name, o.skin);
+    const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, o.skin), gun = !!ARMS[name];
     let vol = clamp(o.vol ?? 1, 0, 1.5) * (LOUD[name] || 1), pan = clamp(o.pan || 0, -.8, .8), cutoff = 20000;
     if (o.p && !o.own) {
       const w = place(o.p, name);
       vol *= w.gain * .85; pan = w.pan; cutoff = w.cutoff;
     }
     if (!(vol > .025)) return;
-    perform(recipe, o.own ? name + '*' : name, name, vol, pan, cutoff, clamp(o.pitch || 1, .25, 4), X.sfx);
+    const t = X.ctx.currentTime, turn = gun ? rr(.975, 1.025) : 1;     // no two shots alike
+    if (gun && o.own) {
+      const g = X.side.gain;                          // the others step back while I fire
+      g.cancelScheduledValues(t); g.setTargetAtTime(SIDE * .6, t, .01); g.setTargetAtTime(SIDE, t + .12, .15);
+    }
+    perform(recipe, o.own ? name + '*' : name, name, vol, pan, cutoff, clamp(o.pitch || 1, .25, 4) * turn, !gun ? X.sfx : o.own ? X.own : cutoff < 9000 ? X.far : X.rest, !!o.own || !gun);
   },
   ui(name) {
     const recipe = UI[name];
@@ -800,7 +797,13 @@ audio.test = {
     lastAt.clear();
     return { out, left: e.voices.length };
   },
-  sound: (name, vol = 1, skin = 0) => perform(S[name] ? dressed(S[name], name, skin) : UI[name], name, name, vol * (LOUD[name] || 1), 0, 20000, 1, S[name] ? X.sfx : X.ui),
+  arms: () => Object.keys(ARMS),
+  // far: 0 is my own gun, above that one of somebody else with that many metres in between
+  sound(name, vol = 1, skin = 0, far = 0) {
+    const gun = ARMS[name], half = REACH[name] || 13, v = vol * (LOUD[name] || 1) * (far ? .85 / (1 + (far / half) ** 2) : 1), cut = far ? Math.max(400, 17000 * Math.exp(-far / (half * 1.5))) : 20000;
+    perform(S[name] ? dressed(S[name], name, skin) : UI[name], name + (far ? '' : '*'), name, v, 0, cut, 1, !S[name] ? X.ui : !gun ? X.sfx : !far ? X.own : cut < 9000 ? X.far : X.rest, !far);
+  },
+  cost: () => [X.sources, X.voices.length],
   bars(n, h, t0 = .01) { const old = heat; heat = h; for (let i = 0; i < n * 16; i++) bar(i, t0 + i * 60 / 138 / 4); heat = old; },
 };
 
