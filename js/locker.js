@@ -709,7 +709,7 @@ function gunPicker() {
 }
 function choose(c) {
   const d = G.save.data, no = c._no, i = c._i;
-  if (tab == 'skin') { look.skin = i; if (!no) { d.skin = i; d.skins[gunKey] = i; } }
+  if (tab == 'skin') { look.skin = i; if (!no) d.skins[gunKey] = i; }
   if (tab == 'fit') { look.fit = i; if (!no) d.fit = i; }
   // a costume hides who you are, so picking a monke goes back to street clothes
   if (tab == 'char') { look.char = d.char = i; look.fit = d.fit = 0; }
