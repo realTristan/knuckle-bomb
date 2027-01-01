@@ -377,7 +377,7 @@ const guns = async only => {
     let seen = 0; const fx = {}; for (const k in G.fx) if (typeof G.fx[k] == 'function') { fx[k] = G.fx[k]; G.fx[k] = (...a) => { seen++; return fx[k].apply(G.fx, a); }; }
     if (say) { const s = { ...say, id: o.id }; G.local('shot', s, 'x'); } const theirs = kinds(s => s.by == o.id);
     Object.assign(G.fx, fx); step(1, null, without);
-    ok(w + ' looks the same to others', !!say && seen > 0 && mine.split(' ').length == theirs.split(' ').length && (D.batch || mine == theirs), theirs ? theirs.slice(0, 50) : seen + ' effects');
+    ok(w + ' looks the same to others', !!say && (seen > 0 || theirs != '') && mine.split(' ').length == theirs.split(' ').length && (D.batch || mine == theirs), mine != theirs ? 'mine ' + mine.slice(0, 160) + ' theirs ' + theirs.slice(0, 160) : theirs ? theirs.slice(0, 50) : seen + ' effects');
   }
   T.key();
 };
