@@ -584,6 +584,14 @@ async function sound() {
       out.pile = loud((await T.render(4, q)).out); return out;
     });
     ok(`${r.n} sounds stay under the ceiling`, r.peak > .1 && r.peak < .9 && r.pile < .9, r); ok('and all stop', r.tail < .01, r);
+    // every gun with every skin: heard, never too loud, and not the plain sound
+    const sk = await p.evaluate(async () => {
+      const T = G.audio.test, bad = [], { WEAPONS, SKINS } = await import('./js/core.js');
+      const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0; for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); e += v * v; } return [m, Math.sqrt(e)]; };
+      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (let s = 1; s < SKINS.length; s++) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
+      return bad;
+    });
+    ok('skin sounds are loud enough and not too loud', !sk.length, sk);
     await p.evaluate(() => { window.said = []; const u = G.audio.ui; G.audio.ui = n => { said.push(n); u(n); }; });
     const quiet = [], press = [];
     for (const s of ['home', 'join', 'duel', 'pad', 'settings', 'locker']) {

@@ -373,7 +373,7 @@ function shoot() {
   // the last second and a bit climbs in pitch, so you hear the end coming
   const late = F.on ? clamp((.34 - F.k) / .34, 0, 1) : 0;
   F.shots++;
-  play(gunKey, { own: 1, vol: .65, pitch: 1 + late * .6 });
+  play(gunKey, { own: 1, skin: look.skin, vol: .65, pitch: 1 + late * .6 });
   N.kick = Math.min(1.3, N.kick + .25 + hard * .05);
   N.back = Math.min(.55, N.back + .03 + hard * .012);
   N.ayv -= Math.min(3, .3 + hard * .13); N.idle = 0;

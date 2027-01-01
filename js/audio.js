@@ -1,4 +1,4 @@
-import { G, clamp, rr, pick } from './core.js';
+import { G, WEAPONS, clamp, rr, pick } from './core.js';
 
 // Every sound is made on the fly: a click, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
@@ -113,7 +113,9 @@ function makeRoom(prio) {
 }
 
 // ---------- building blocks
+let mul = 1; // a skin turns the gun down a little and its own extra up
 function env(g, t, v, a, d) {
+  v *= mul;
   g.gain.setValueAtTime(.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(v, .0002), t + a);
   g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
@@ -553,6 +555,73 @@ const LOUD = {
 };
 // distance where it is half as loud
 const REACH = { boom: 26, bigboom: 160, chaos: 60, siren: 60, cannon: 26, sniper: 22, shotgun: 18, piano: 26, honk: 20, step: 7, tap: 8, jet: 9 };
+// ---------- what a weapon skin adds on top of the gun's own sound. q: a quick gun, so keep it short and light
+let skinN = 0;
+const pick5 = [0, 4, 7, 11, 14];
+const SKIN = [null,
+  // Bubblegum drip: a wet, stretchy pop
+  q => {
+    tone('sine', rr(300, 380), rr(900, 1150), q ? .05 : .09, q ? .3 : .5);
+    noise('lowpass', 1100, 300, q ? .05 : .13, q ? .3 : .55, { q: 7, dl: .02 });
+    if (!q) { tone('sine', 700, 190, .16, .35, { dl: .1, vib: [22, 60] }); noise('bandpass', 1500, 700, .05, .3, { q: 5, dl: .22 }); }
+  },
+  // Disco: a funky synth stab that climbs with every shot
+  q => {
+    const f = 330 * semi([0, 3, 5, 7, 10, 12, 10, 7][skinN % 8]);
+    tone('sawtooth', f, f, q ? .06 : .16, q ? .13 : .24, { lp: q ? 2200 : 3000 });
+    tone('square', f * 2, f * 2, q ? .04 : .1, q ? .05 : .1, { lp: 3600 });
+    if (!q) { tone('sawtooth', f * 1.5, f * 1.5, .16, .16, { lp: 2600 }); noise('highpass', 7000, 6000, .05, .2, { dl: .11 }); noise('highpass', 7000, 6000, .05, .16, { dl: .22 }); }
+  },
+  // Lava: a deep burn with crackling stones
+  q => {
+    tone('sawtooth', 92, 40, q ? .07 : .3, q ? .3 : .5, { lp: 420 });
+    noise('lowpass', 700, 180, q ? .07 : .4, q ? .3 : .6, { q: 2 });
+    for (let i = q ? 1 : 6; i--;) noise('bandpass', rr(1400, 3200), rr(700, 1200), .018, .35, { q: 4, dl: rr(.02, q ? .05 : .36) });
+  },
+  // Aquarium: bubbles on their way up
+  q => {
+    for (let i = 0; i < (q ? 1 : 5); i++) { const f = rr(420, 760) * (1 + i * .16); tone('sine', f, f * 2.1, .055, q ? .32 : .36, { dl: i * .055 }); }
+    if (!q) noise('bandpass', 620, 1500, .26, .5, { q: 2.2, a: .04 });
+  },
+  // Galaxy: a shimmering laser
+  q => {
+    tone('sine', 2100, 380, q ? .06 : .24, q ? .2 : .36, { rv: q ? 0 : .8, vib: [38, 130] });
+    if (q) return;
+    tone('triangle', 1050, 190, .3, .24, { rv: .6 });
+    notes('sine', 1319, [0, 7, 12, 19], .06, .22, .09, { dl: .1, rv: 1.2 });
+  },
+  // Thunder: a sharp electric crack, then a roll
+  q => {
+    noise('highpass', 5200, 2600, q ? .025 : .05, q ? .3 : .6);
+    tone('square', rr(1500, 2300), 110, q ? .045 : .1, q ? .12 : .22, { vib: [95, 600] });
+    if (q) return;
+    for (let i = 0; i < 4; i++) noise('bandpass', rr(3000, 5200), 2000, .02, .34, { q: 3, dl: .05 + i * rr(.03, .05) });
+    noise('lowpass', 240, 70, .75, .8, { dl: .1, a: .05, rv: .7 });
+  },
+  // Liquid gold: a ringing coin
+  q => {
+    const f = 1568 * semi(pick5[skinN % 5]) / (q ? 1 : 2);
+    tone('sine', f, f, q ? .09 : .42, q ? .14 : .26, { rv: q ? 0 : .7 });
+    tone('sine', f * 2.76, f * 2.76, q ? .05 : .2, q ? .07 : .12);
+    if (!q) notes('triangle', f, [0, 7, 12], .055, .16, .12, { dl: .06, rv: .5 });
+  },
+];
+// quick guns get the extra on every second shot, or it would only be a buzz
+const QUICK = { minigun: 2, flame: 2 };
+// loud guns need more of it to be heard, quiet ones less. Then how much each skin needs
+const EXTRA = { minigun: 3, flame: 3, shotgun: 2.6, sniper: 2.3, rpg: 1.1, glove: .8, jam: 1.1, plunger: 1.3, boombox: 1.8, disco: 1.5 }, EVEN = [0, .7, 1.8, 1.4, .7, 1, 1.5, 1.3];
+const dressed = (base, name, skin) => {
+  const more = SKIN[skin], q = QUICK[name];
+  if (!more || !WEAPONS[name] || WEAPONS[name].power) return base;
+  return () => {
+    try {
+      mul = q ? .5 : .7; base();
+      mul = (EXTRA[name] || .5) * EVEN[skin]; skinN++;
+      if (!q || skinN % q == 0) more(!!q);
+    } finally { mul = 1; }
+  };
+};
+
 const lastAt = new Map();
 
 function allowed(key, name, count) {
@@ -650,10 +719,10 @@ function place(p, name) {
 }
 const audio = {
   intensity: .15, beat: 0,
-  // o: {p: where, vol, pitch, own: it came from me so no distance}
+  // o: {p: where, vol, pitch, skin: of the gun that fired, own: it came from me so no distance}
   play(name, o = {}) {
-    const recipe = S[name];
-    if (!recipe || !ready()) return;
+    if (!S[name] || !ready()) return;
+    const recipe = dressed(S[name], name, o.skin);
     let vol = clamp(o.vol ?? 1, 0, 1.5) * (LOUD[name] || 1), pan = clamp(o.pan || 0, -.8, .8), cutoff = 20000;
     if (o.p && !o.own) {
       const w = place(o.p, name);
@@ -711,7 +780,7 @@ audio.test = {
     lastAt.clear();
     return { out, left: e.voices.length };
   },
-  sound: (name, vol = 1) => perform(S[name] || UI[name], name, name, vol * (LOUD[name] || 1), 0, 20000, 1, S[name] ? X.sfx : X.ui),
+  sound: (name, vol = 1, skin = 0) => perform(S[name] ? dressed(S[name], name, skin) : UI[name], name, name, vol * (LOUD[name] || 1), 0, 20000, 1, S[name] ? X.sfx : X.ui),
   bars(n, h, t0 = .01) { const old = heat; heat = h; for (let i = 0; i < n * 16; i++) bar(i, t0 + i * 60 / 138 / 4); heat = old; },
 };
 

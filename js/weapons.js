@@ -188,7 +188,7 @@ function fire(p,d){
       cube(ejectAt(e1),{v:e2.set(Math.cos(p.yaw)*q+p.v.x,rr(2,3.5)+p.v.y,-Math.sin(p.yaw)*q+p.v.z),s:.055,c:w=='shotgun'?'#ee2f78':'#e0ac3c',life:.9,g:14});
     }
   }else if(LOOKS[w].fl)G.fx?.muzzle?.(muzzle(p,m1),d,LOOKS[w].fl);
-  sound(w,p.p,{own:self});
+  sound(w,p.p,{own:self,skin:p.look?.skin});
   GO[w](p,o,d,seed,true);
   // others see the same thing. Fast guns are bundled to stay under ten messages a second
   if(w=='minigun'||w=='flame'){
@@ -214,7 +214,7 @@ function remoteShot(d,from){
   if(!p.alive||!isFinite(o.x+o.y+o.z+q.x+q.y+q.z)||q.lengthSq()<.01)return;
   q.normalize();
   if(LOOKS[d.w].fl)G.fx?.muzzle?.(muzzle(p,m1),q,LOOKS[d.w].fl);
-  sound(d.w,p.p);GO[d.w](p,o,q,d.s|0,false,d.x);
+  sound(d.w,p.p,{skin:p.look?.skin});GO[d.w](p,o,q,d.s|0,false,d.x);
 }
 
 // ---------- choosing
