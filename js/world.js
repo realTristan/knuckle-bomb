@@ -99,7 +99,10 @@ function fence() {
     fragmentShader: `uniform float uT,all;uniform vec3 eye;varying vec3 vW;void main(){float d=distance(vW,eye);float s=fract((vW.x+vW.z+vW.y)*.55-uT*.5);
       float a=smoothstep(5.5,.8,d)*(.1+.5*step(s,.4));a=max(a,all*smoothstep(24.,2.,vW.y)*(.1+.16*step(s,.4)));if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.3,.88,1.),vec3(1.),step(s,.08)),a);}`
   });
-  const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m);
+  // no floor: the stripes would lie on the ground. Group 3 is the underside
+  const g = new THREE.BoxGeometry(1, 1, 1), ix = [...g.index.array];
+  ix.splice(g.groups[3].start, g.groups[3].count); g.setIndex(ix); g.clearGroups();
+  const o = new THREE.Mesh(g, m);
   o.visible = false; o.renderOrder = 4;
   return o;
 }
