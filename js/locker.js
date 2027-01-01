@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as CORE from './core.js';
 import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim } from './anim.js';
@@ -76,18 +77,33 @@ export function setPic(c, key, first) {
   if (c._key === key) return;
   c._key = key;
   const src = cache.get(key);
-  if (src) return paint(c, src);
+  if (src) { cache.delete(key); cache.set(key, src); return paint(c, src); }
   c.getContext('2d').clearRect(0, 0, c.width, c.height);
   delete c.dataset.ready;
   request(key, first);
   wait.get(key).push(c);
 }
-export function pic(key, w = TW, first) {
+function blank(w = TW) {
   const c = document.createElement('canvas');
   c.width = w; c.height = Math.round(w * TH / TW);
   c.className = 'pic'; c.setAttribute('aria-hidden', 'true');
+  return c;
+}
+export function pic(key, w, first) {
+  const c = blank(w);
   setPic(c, key, first);
   return c;
+}
+// for long lists: a picture is only asked for when it is about to scroll into view
+export function lazy(root) {
+  const eye = new IntersectionObserver(l => {
+    for (const { target: c, isIntersecting: on } of l.reverse()) { c._near = on; if (on) setPic(c, c._want, 1); }
+  }, { root, rootMargin: '140px 0px' });
+  return {
+    pic(key, w) { const c = blank(w); c._want = key; eye.observe(c); return c; },
+    set(c, key) { c._want = key; if (c._near) setPic(c, key, 1); },
+    clear() { eye.disconnect(); },
+  };
 }
 function lights(s) {
   s.add(new THREE.HemisphereLight('#e8ecff', '#7a5ad0', 1.5));
@@ -97,6 +113,11 @@ function lights(s) {
 }
 function snapOne() {
   if (G.gl.getContext().isContextLost()) return false;
+  // nobody waits for these any more: another gun was picked in the meantime
+  for (let i = queue.length; i--;) {
+    const l = wait.get(queue[i]);
+    if (l?.length && l.every(c => c._key !== queue[i])) wait.delete(queue.splice(i, 1)[0]);
+  }
   // the first one whose meshes have arrived
   const at = queue.findIndex(here);
   if (at < 0) return false;
@@ -139,6 +160,8 @@ function snapOne() {
   tkey.clear();
   it.drop?.();
   cache.set(key, c);
+  // enough for every screen, without keeping each skin on each gun
+  if (cache.size > 260) cache.delete(cache.keys().next().value);
   for (const t of wait.get(key) || []) if (t._key === key) paint(t, c);
   wait.delete(key);
   return true;
@@ -558,7 +581,13 @@ function monkeState() {
 const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/></svg>';
 const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TABS = [['skin', 'Skins'], ['fit', 'Outfits'], ['gun', 'Guns'], ['char', 'Monkes']];
-let root, tab = 'skin', slot = 0, els = {}, cards = [];
+// headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
+const KINDS = ['Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'Sprayers', 'Throw and punch', 'Gadgets', 'More'], LONG = 16;
+const KIND = { minigun: 1, rpg: 4, shotgun: 2, sniper: 3, glove: 6, boomerang: 6, jam: 7, bees: 5, flame: 5, freeze: 5, toaster: 4, bubble: 5, plunger: 7, boombox: 7, disco: 6 };
+const kindOf = k => KINDS[KIND[k]] || (KINDS.includes(WEAPONS[k].g) ? WEAPONS[k].g : 'More');
+// skins by price. Their place in SKINS is the number that is saved
+const shelf = () => CORE.SHELF || SKINS.map((_, i) => i).sort((a, b) => SKINS[a][1] - SKINS[b][1]);
+let root, tab = 'skin', slot = 0, els = {}, cards = [], shots;
 const el = (t, c, txt) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -592,6 +621,7 @@ function dom() {
     b.onclick = () => { slot = i; hold(G.save.data.load[i]); dress('gun'); refresh(); };
     els.slots.append(b);
   }
+  shots = lazy(els.cards);
   fireButton(els.fire);
   stageEl.addEventListener('pointerdown', down);
   stageEl.addEventListener('pointermove', move);
@@ -605,14 +635,20 @@ function openTab(k) {
   // leaving a tab drops any preview of something you do not own
   Object.assign(look, { char: d.char, fit: d.fit });
   hold(d.load[slot]);
-  const list = k == 'skin' ? SKINS.map((s, i) => [s[0], `gun:${gunKey}:${i}`, s[1], 'splats', d.splats])
-    : k == 'fit' ? FITS.map((s, i) => [s[0], `fit:${i}:${d.char}`, s[1], 'wins', d.wins])
-    : k == 'char' ? CHARS.map((s, i) => [s[0], 'char:' + i, 0])
-    : GUNS.map(g => [WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 0]);
-  cards = list.map(([name, key, need, unit, have], i) => {
+  // number, name, picture, price, unit, what you have, heading
+  let list = k == 'skin' ? shelf().map(i => [i, SKINS[i][0], `gun:${gunKey}:${i}`, SKINS[i][1], 'splats', d.splats, d.all || SKINS[i][1] <= d.splats ? 'Yours' : 'Locked'])
+    : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, s[1], 'wins', d.wins])
+    : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i, 0])
+    : GUNS.map((g, i) => [i, WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 0, '', 0, kindOf(g)]);
+  const long = list.length > LONG, all = [];
+  if (long && k == 'gun') list.sort((a, b) => KINDS.indexOf(a[6]) - KINDS.indexOf(b[6]));
+  let under;
+  shots.clear();
+  cards = list.map(([i, name, key, need, unit, have, head]) => {
+    if (long && head != under) all.push(el('h3', 'sect', under = head));
     const b = el('button', 'card'), no = !d.all && need > 0 && have < need;
     b.dataset.snd = no ? 'press' : 'equip';
-    b.append(pic(key), el('span', 'cname', name));
+    b.append(shots.pic(key), el('span', 'cname', name));
     const s = el('span', 'cstat');
     if (no) {
       b.classList.add('locked');
@@ -623,41 +659,47 @@ function openTab(k) {
       f.style.transform = `translateX(${(have / need - 1) * 100}%)`;
       p.append(f); b.append(s, p);
     } else b.append(s);
-    b._stat = s; b._no = no;
-    b.onclick = () => choose(i);
+    b._stat = s; b._no = no; b._i = i;
+    b.onclick = () => choose(b);
+    all.push(b);
     return b;
   });
   picks = [];
-  els.cards.replaceChildren(...k == 'skin' ? [gunPicker(), ...cards, every] : cards);
-  els.cards.scrollTop = 0;
+  if (k == 'skin') { all.unshift(gunPicker()); all.splice(long ? 1 : all.length, 0, every); }
+  els.cards.replaceChildren(...all);
   dress();
   refresh();
+  // what you wear is in view
+  const c = cards.find(b => b.getAttribute('aria-pressed') == 'true'), h = els.cards.clientHeight;
+  els.cards.scrollTop = long && c.offsetTop + c.offsetHeight > h ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2) : 0;
 }
 const hold = k => { gunKey = k; look.skin = skinOf(G.save.data, k); };
 // on top of the skins: which gun to dress, the three you carry first
 let picks = [], every = null;
 function gunPicker() {
-  const d = G.save.data, box = el('div', 'picks');
+  const d = G.save.data, box = el('div', GUNS.length > LONG ? 'picks long' : 'picks');
   picks = [...d.load, ...GUNS.filter(k => !d.load.includes(k))].map(k => {
     const b = el('button', 'slot');
     b._k = k;
     b.setAttribute('aria-label', WEAPONS[k].n);
-    b.append(pic(`gun:${k}:${skinOf(d, k)}`, 116));
+    b.append(shots.pic(`gun:${k}:${skinOf(d, k)}`, 116));
     b.onclick = () => {
       hold(k); dress('gun');
-      cards.forEach((c, i) => setPic(c.firstChild, `gun:${k}:${i}`, 1));
+      for (const c of cards) shots.set(c.firstChild, `gun:${k}:${c._i}`);
       refresh();
     };
     return b;
   });
   box.append(...picks);
-  every = el('button', 'btn white every', 'Use on all guns');
-  every.dataset.snd = 'equip';
-  every.onclick = () => { d.skin = look.skin; d.skins.fill(look.skin); G.save.write(); wear(); refresh(); };
+  every = el('div', 'every');
+  const b = el('button', 'btn white', 'Use on all guns');
+  b.dataset.snd = 'equip';
+  b.onclick = () => { d.skin = look.skin; d.skins.fill(look.skin); G.save.write(); wear(); refresh(); };
+  every.append(b);
   return box;
 }
-function choose(i) {
-  const d = G.save.data, no = cards[i]._no;
+function choose(c) {
+  const d = G.save.data, no = c._no, i = c._i;
   if (tab == 'skin') { look.skin = i; if (!no) { d.skin = i; d.skins[GUNS.indexOf(gunKey)] = i; } }
   if (tab == 'fit') { look.fit = i; if (!no) d.fit = i; }
   // a costume hides who you are, so picking a monke goes back to street clothes
@@ -696,19 +738,21 @@ function refresh() {
     setPic(b.lastChild, `gun:${d.load[i]}:${skinOf(d, d.load[i])}`, 1);
   });
   const on = tab == 'skin' ? look.skin : tab == 'fit' ? look.fit : tab == 'char' ? look.char : GUNS.indexOf(gunKey);
-  cards.forEach((b, i) => {
+  let c;
+  for (const b of cards) {
+    const i = b._i;
     b.setAttribute('aria-pressed', i == on);
-    if (b._no) return;
+    if (i == on) c = b;
+    if (b._no) continue;
     const worn = tab == 'gun' ? d.load.includes(GUNS[i]) : i == (tab == 'skin' ? skinOf(d, gunKey) : d[tab]);
     const at = tab == 'gun' ? 'Slot ' + (d.load.indexOf(GUNS[i]) + 1) : 'On';
     b._stat.innerHTML = worn ? TICK : '';
     if (worn) b._stat.append(at);
-  });
-  const c = cards[on];
+  }
   els.name.classList.toggle('no', !!c?._no);
   els.name.innerHTML = c?._no ? LOCK : '';
-  for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); setPic(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`, 1); }
-  if (every) every.disabled = !!c?._no || GUNS.every(k => skinOf(d, k) == look.skin);
+  for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
+  if (every) every.firstChild.disabled = !!c?._no || GUNS.every(k => skinOf(d, k) == look.skin);
   els.name.append(c ? c.querySelector('.cname').textContent : '');
 }
 
@@ -725,7 +769,7 @@ export function init(g) {
   };
   // warm up the pictures the menus and the HUD need first
   const d = G.save.data;
-  for (const k of [...d.load, ...GUNS]) request(`gun:${k}:0`);
+  for (const k of [...d.load, ...GUNS.slice(0, LONG)]) request(`gun:${k}:0`);
   G.on('screen', ({ s }) => {
     if (s == 'locker') start(); else if (L.active) stop();
   });
