@@ -17,6 +17,8 @@ module.exports=(port=0,root=R)=>{
   if(!f.startsWith(root))return a.writeHead(403).end();
   fs.readFile(f,(e,d)=>{
    if(e)return a.writeHead(404).end();
+   // the real relay only takes pages from the real site, so here online play is off. Use ?net=local or ?relay=ws://127.0.0.1:...
+   if(root==R&&f==p.join(R,'js/config.js'))d=Buffer.from("export const RELAY_URL='';");
    const h={'content-type':T[p.extname(f)]||'application/octet-stream','cache-control':'no-store'};
    if(/\.(js|css|html)$/.test(f)&&/gzip/.test(q.headers['accept-encoding'])){d=zlib.gzipSync(d,{level:5});h['content-encoding']='gzip'}
    h['content-length']=d.length;a.writeHead(200,h).end(d)})});

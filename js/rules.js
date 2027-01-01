@@ -610,7 +610,7 @@ function finish(list, won, mine) {
     if (inMatch()) s.best = Math.max(s.best, num(list[place - 1].score));
     G.save.write();
   }
-  const fresh = (items, a, b) => unlocked(items, b).filter(i => !unlocked(items, a).includes(i));
+  const fresh = (items, a, b) => s.all ? [] : unlocked(items, b).filter(i => !unlocked(items, a).includes(i));
   R.results = {
     ranks: list, winner: list[0]?.id ?? null, place, won, splats: R.mySplats, before, after: { splats: s.splats, wins: s.wins },
     unlocks: [

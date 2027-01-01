@@ -22,13 +22,34 @@ function roll() {
   G.save.write();
 }
 
+// ---------- the secret code opens everything. Only its fingerprint is written here ----------
+const print = t => {
+  let x = 0x811c9dc5, y = 0x1000193;
+  for (const c of new TextEncoder().encode(t)) { x = Math.imul(x ^ c, 0x01000193) >>> 0; y = Math.imul(y + c, 0x9e3779b1) >>> 0; y = (y ^ y >>> 15) >>> 0; }
+  return x.toString(16) + '-' + y.toString(16);
+};
+let secretT = 0;
+function secret(f) {
+  const i = $('input', f), t = i.value.trim().toLowerCase(), yes = print(t) == '8dd5fbf2-1a1d8fc8';
+  if (!t) return i.focus();
+  i.value = '';
+  clearTimeout(secretT);
+  if (yes) { G.save.data.all = true; G.save.write(); home(); }
+  i.placeholder = yes ? 'All unlocked' : 'Wrong code';
+  f.hidden = false;
+  C(f, 'yes', yes); C(f, 'no', !yes);
+  i.disabled = yes;
+  G.audio?.ui?.(yes ? 'equip' : 'error');
+  secretT = setTimeout(() => { C(f, 'no', false); i.placeholder = 'Secret code'; f.hidden = !!G.save.data.all; }, yes ? 2600 : 1400);
+}
+
 // ---------- the save file can hold anything: keep only what makes sense ----------
 const LOAD = ['minigun', 'rpg', 'shotgun'];
 function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
   const part = (v, list, have) => Number.isInteger(v) && list[v] && (!have || list[v][1] <= have()) ? v : 0;
-  const splats = count(d.splats), wins = count(d.wins);
+  const all = d.all === true, splats = count(d.splats), wins = count(d.wins);
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power);
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);
   for (const [k, , lo, hi, , , def] of SLIDES) set[k] = typeof old[k] == 'number' && isFinite(old[k]) ? clamp(old[k], lo, hi) : def;
@@ -37,8 +58,8 @@ function cleanSave() {
   set.aim = ['off', 'low', 'high'].includes(old.aim) ? old.aim : 'auto';
   set.autofire = old.autofire === true;
   set.quality = ['low', 'high'].includes(old.quality) ? old.quality : 'auto';
-  G.save.data = { name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, () => wins),
-    skin: part(d.skin, SKINS, () => splats), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best),
+  G.save.data = { name: '', nameIx: okName(d.nameIx) ? [...d.nameIx] : null, char: part(d.char, CHARS), fit: part(d.fit, FITS, () => all ? 1e9 : wins),
+    skin: part(d.skin, SKINS, () => all ? 1e9 : splats), load: load.slice(0, 3), splats, wins, matches: count(d.matches), best: count(d.best), all,
     taught: d.taught === true, set };
 }
 // the game open in two tabs: progress only ever goes up
@@ -46,6 +67,7 @@ function otherTab(e) {
   if (e.key != 'knucklebomb' || !e.newValue) return;
   try {
     const d = JSON.parse(e.newValue), me = G.save.data;
+    if (d.all === true) me.all = true;
     for (const k of ['splats', 'wins', 'matches', 'best']) if (Number.isFinite(d[k])) me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
   } catch {}
 }
@@ -120,7 +142,8 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 const HTML = `
 <section class="screen home" data-s="home" hidden>
   <header><h1 class="logo">Knuckle<br>Bomb</h1>
-    <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button></div></header>
+    <div class="who"><span class="myname"></span><button class="btn yel sq" data-act="roll" aria-label="Roll a new name">${ico('dice')}</button>
+      <form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form></div></header>
   <div class="gap"></div>
   <footer><nav><div class="row two"><button class="btn yel big" data-act="play" data-snd="start">Play</button>
     <button class="btn pink big" data-act="online" data-snd="start">Play online</button></div>
@@ -249,6 +272,7 @@ function build() {
     i.addEventListener('change', () => G.save.write());
   }
   for (const b of menu.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { choose(b.dataset.pick, b.dataset.v); showPicks(); });
+  $('.secret').addEventListener('submit', e => { e.preventDefault(); secret(e.target); });
   for (const f of menu.querySelectorAll('.join form')) f.addEventListener('submit', e => { e.preventDefault(); joinCode($('input', f)); });
   for (const i of menu.querySelectorAll('.join input')) i.addEventListener('input', e => {
     // a pasted link works too
@@ -343,6 +367,7 @@ function onScreen(s) {
 const names = () => menu.querySelectorAll('.myname').forEach(e => { e.textContent = G.save.data.name; });
 function home() {
   names();
+  if (G.save.data.all && !$('.secret.yes')) $('.secret').hidden = true;
   const n = nextUnlock(), b = $('.next');
   b.hidden = !n;
   if (!n) return;
@@ -768,7 +793,9 @@ let hero = null, orbit = 0, menuCam = false;
 function menuFrame(raw) {
   const c = G.cam, s = G.screen;
   orbit += raw * (calm ? 0 : .05);
-  c.position.set(Math.sin(orbit) * 38, 15, Math.cos(orbit) * 38);
+  // around the edge of the map, a plain circle would cut through the houses on the corners
+  const ox = Math.sin(orbit), oz = Math.cos(orbit), far = 40 / Math.max(Math.abs(ox), Math.abs(oz));
+  c.position.set(ox * far, 15, oz * far);
   c.lookAt(0, 7, 0);
   const fov = G.W < G.H ? 62 : 48;
   if (c.fov != fov || !menuCam) { c.fov = fov; c.aspect = G.W / G.H; c.updateProjectionMatrix(); menuCam = true; }
@@ -786,11 +813,13 @@ function menuFrame(raw) {
     const top = who.bottom + 12, low = (card ? card.top : tall ? $('.home nav').getBoundingClientRect().top : G.H - 30) - 12;
     const x = tall ? G.W / 2 : card ? (card.left + card.right) / 2 : G.W * .78;
     const px = Math.max(90, low - top);
-    hero.z = Math.max(6.5, 4 * G.H / px / (2 * k));
-    hero.y = (1 - 2 * low / G.H) * k * hero.z + .06;
+    const z = Math.max(6.5, 4 * G.H / px / (2 * k));
+    // close to the camera and small, so no wall can stand in between. It looks the same
+    hero.z = 1.6; hero.g.scale.setScalar(hero.z / z); hero.k = hero.z / z;
+    hero.y = (1 - 2 * low / G.H) * k * hero.z + .06 * hero.k;
     hero.x = (2 * x / G.W - 1) * k * c.aspect * hero.z;
   }
-  hero.g.position.set(hero.x, hero.y + bob, -hero.z);
+  hero.g.position.set(hero.x, hero.y + bob * hero.k, -hero.z);
   hero.g.rotation.set(0, (tall ? 0 : -.45) + (calm ? 0 : Math.sin(hero.t * .7) * .15), calm ? 0 : Math.sin(hero.t * 1.1) * .03);
   hero.tick(raw, IDLE);
 }

@@ -1,6 +1,6 @@
 // Screens, HUD, locker, save file and sounds, driven by real clicks and keys.
 // node dev/test.ui.js [part ...] [shots=folder]   
-// parts: menus hud touch duel rounds block ride flow practice lost save locker fire sound (all by default)
+// parts: menus hud touch duel rounds block ride flow practice lost save secret locker fire sound (all by default)
 const boot = require('./run.js');
 const args = process.argv.slice(2), shots = args.find(a => a.startsWith('shots='))?.slice(6);
 const parts = args.filter(a => !a.includes('=')), want = k => !parts.length || parts.includes(k);
@@ -391,6 +391,23 @@ async function ride() {
   });
 }
 
+// the secret code on the home page
+async function secret() {
+  await run({ w: 800, h: 450 }, async (p, er) => {
+    await noDraw(p); const look = looker(p, [[800, 450], ...SIZES]), has = () => p.evaluate(() => G.save.data.all), box = '.secret input';
+    await look('home with the code box');
+    const type = async t => { await p.fill(box, t); await p.press(box, 'Enter'); };
+    await type('banana'); ok('a wrong code opens nothing', !await has() && await p.getAttribute(box, 'placeholder') == 'Wrong code'); await look('wrong code');
+    await p.waitForFunction(() => document.querySelector('.secret input').placeholder == 'Secret code');
+    await p.click(box); await p.keyboard.type('mwasdjp '); ok('typing does not play the game', await screen(p) == 'home'); await p.fill(box, '');
+    await p.evaluate(() => { G.save.data.all = true; G.save.write(); }); await p.reload(); await p.waitForFunction(() => window.G && G.ready, null, { timeout: 60000 });
+    ok('kept in the save, and the box is gone', await has() && await p.evaluate(() => document.querySelector('.secret').hidden));
+    await p.evaluate(() => G.setScreen('locker')); await wait(450);
+    for (const t of ['skin', 'fit']) { await click(p, `[data-tab=${t}]`); ok('nothing locked: ' + t, await p.evaluate(() => !document.querySelector('.card.locked') && document.querySelectorAll('.card').length > 5)); }
+    ok('no errors with the code', !er.length, er);
+  });
+}
+
 async function practice() {
   await run({ w: 1100, h: 640 }, async (p, er) => {
     await noDraw(p);
@@ -606,7 +623,7 @@ module.exports = { run, ok, tick, screen, check };
   if (want('menus')) await menus();
   if (want('hud')) await hud();
   if (want('touch')) await hud(true);
-  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, locker, fire, sound })) if (want(k)) await f();
+  for (const [k, f] of Object.entries({ duel, rounds, block, ride, flow, practice, lost, save, secret, locker, fire, sound })) if (want(k)) await f();
   if (want('duel')) await duel(true);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

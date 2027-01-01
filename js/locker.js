@@ -154,11 +154,12 @@ export function snapSome() {
 }
 
 // ---------- unlocking ----------
-export const unlocked = (kind, i) => kind == 'skin' ? G.save.data.splats >= SKINS[i][1]
+export const unlocked = (kind, i) => G.save.data.all ? true : kind == 'skin' ? G.save.data.splats >= SKINS[i][1]
   : kind == 'fit' ? G.save.data.wins >= FITS[i][1] : true;
 // the closest thing still locked: { kind, i, have, need, unit, name, key }
 export function nextUnlock() {
   const d = G.save.data, all = [];
+  if (d.all) return null;
   const s = SKINS.findIndex(x => d.splats < x[1]), f = FITS.findIndex(x => d.wins < x[1]);
   if (s > 0) all.push({ kind: 'skin', i: s, have: d.splats, need: SKINS[s][1], unit: 'splats',
     name: SKINS[s][0], key: `gun:${d.load[0]}:${s}` });
@@ -610,7 +611,7 @@ function openTab(k) {
     : k == 'char' ? CHARS.map((s, i) => [s[0], 'char:' + i, 0])
     : GUNS.map(g => [WEAPONS[g].n, `gun:${g}:0`, 0]);
   cards = list.map(([name, key, need, unit, have], i) => {
-    const b = el('button', 'card'), no = need > 0 && have < need;
+    const b = el('button', 'card'), no = !d.all && need > 0 && have < need;
     b.dataset.snd = no ? 'press' : 'equip';
     b.append(pic(key), el('span', 'cname', name));
     const s = el('span', 'cstat');
