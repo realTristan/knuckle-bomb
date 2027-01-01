@@ -86,12 +86,12 @@ export default [
     name: 'Pixel', need: 590, rank: 36,
     // slow colour waves in chunky dots, with shooting stars crossing them
     color: `vec2 g=vec2(u.x*14.,hi*10.),c=floor(g);float s=floor(t*6.);
-      float q=ns(c*.16+vec2(s*.05,-s*.03))*3.4+ns(c*.3-vec2(s*.06,0.))*1.5;
-      q=floor(q+mod(c.x+c.y,2.)*.5);
-      vec3 o=#25104f;if(q>.5)o=#4b1fa8;if(q>1.5)o=#a32bd6;if(q>2.5)o=#ff4fa3;if(q>3.5)o=#ffb13d;
+      float wv=ns(c*.16+vec2(s*.05,-s*.03))*3.4+ns(c*.3-vec2(s*.06,0.))*1.5;
+      wv=floor(wv+mod(c.x+c.y,2.)*.5);
+      vec3 o=#25104f;if(wv>.5)o=#4b1fa8;if(wv>1.5)o=#a32bd6;if(wv>2.5)o=#ff4fa3;if(wv>3.5)o=#ffb13d;
       if(h1(c+floor(s*.2))>.965)o=#ffffff;
-      float lane=mod(c.y,4.),x=mod(c.x+s*(1.+h1(vec2(floor(c.y/4.),3.)))+c.y*7.,23.);
-      if(lane<1.&&x<5.){o=#1fa8c9;if(x>1.)o=#5ff5e6;if(x>3.)o=#ffffff;}
+      float ln=mod(c.y,4.),xx=mod(c.x+s*(1.+h1(vec2(floor(c.y/4.),3.)))+c.y*7.,23.);
+      if(ln<1.&&xx<5.){o=#1fa8c9;if(xx>1.)o=#5ff5e6;if(xx>3.)o=#ffffff;}
       vec2 f=abs(fract(g)-.5);float e=max(f.x,f.y);relief=-.02*smoothstep(.34,.5,e);shine=.1;
       return vec4(mix(o,o*.62,cut(.455-e)),.5);`,
     move: `vec3 k=floor(p/.05+.5)*.05;p=mix(p,k,w*.5);`,
