@@ -1,7 +1,7 @@
 // Computer monkes and practice dummies. The host runs them, with the player's body (bots/body.js),
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
-import { V, WEAPONS, makePlayer, clamp, lerp, rr, pick } from './core.js';
+import { V, WEAPONS, SHELF, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
 import { EMOTES } from './anim.js';
@@ -30,7 +30,7 @@ for (const k in MORE) {
 const SEATS = 8, THINK = .1, PI = Math.PI;
 
 let G, W, nav = null, navMap = null, count = 0, skill = .28, tuneT = 0, order = 0, paths = 0, ray = 0;
-const brains = new Map(), dummies = [];
+const brains = new Map(), dummies = [], closet = [];
 const A = V(), B = V(), C = V(), aim = V();
 const has = (p, k) => p.st[k] > G.time;
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -45,9 +45,11 @@ function addBot() {
   const open = CAST.filter(c => !used.has(c[0])), who = pick(open.length ? open : CAST);
   const more = specials().filter(k => !MORE[k].bot.no), all = [...MAIN, ...more, ...more], load = [pick([...LONG, ...more.filter(k => MORE[k].bot.long)])];
   while (load.length < 3) { const k = pick(all); if (!load.includes(k) && (!HOMING.includes(k) || Math.random() < .35)) load.push(k); }
+  // every other skin is one more program for the graphics card, so a match has only a few
+  while (closet.length < 3) { const s = pick(SHELF); if (s && !closet.includes(s)) closet.push(s); }
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
-    look: { char: Math.random() * 4 | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * 5 | 0), skin: Math.random() * 8 | 0 },
+    look: { char: Math.random() * 4 | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * 5 | 0), skin: Math.random() < .2 ? 0 : pick(closet) },
     load, w: load[0], alive: false,
   });
   p.p.set(0, -5, 0);
@@ -630,7 +632,7 @@ export function init(g) {
 export function reset(g, mode) {
   newSpecials();
   brains.clear();
-  dummies.length = 0;
+  dummies.length = closet.length = 0;
   W = G.world;
   tuneT = 0;
   if (mode == 'menu') nav = navMap = null;

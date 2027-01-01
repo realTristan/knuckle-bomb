@@ -1,6 +1,7 @@
 // first person view model: gun, two arms and everything they do
 import * as THREE from 'three';
 import{G,V,clamp,skinOf}from'../core.js';
+import{ALL}from'../skins/index.js';
 import{on}from'./util.js';
 import{tip}from'./shots.js';
 import{MORE}from'../guns/index.js';
@@ -243,8 +244,8 @@ export function updateView(dt,s){
   const move=!gun.toy&&MORE[me.w]?.move;
   if(move){move(gun.parts,hv);if(gun.second){hv.act=a.act2;move(gun.second.parts,hv)}}
   gun.animate(t);
-  if(gun.skin==2||gun.skin==5)for(const g of gun.gear){g.position.z+=.75;g.position.x+=.3;g.scale.multiplyScalar(.6)}
-  if(gun.skin==7)for(const g of gun.gear)g.scale.multiplyScalar(.7);
+  const fp=ALL[gun.skin].view;                                                               // keeps the view free
+  if(fp)for(const g of gun.gear){g.position.z+=fp[0];g.position.x+=fp[1];g.scale.multiplyScalar(fp[2])}
   const away=me.w=='glove'&&s.fist;if(me.w=='glove')fistAway(!!away);
   flashT-=raw;flash.visible=flashT>0;
   hold.updateMatrix();

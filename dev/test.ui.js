@@ -485,7 +485,7 @@ async function secret() {
     await p.evaluate(() => G.setScreen('locker')); await wait(450);
     // each gun its own skin
     await click(p, '[data-tab=skin]');
-    const press = s => p.evaluate(s => document.querySelector(s).click(), s), dress = async (g, s) => { await press(`.picks .slot:nth-child(${g})`); await press(`.card:nth-of-type(${s + 1})`); };
+    const press = s => p.evaluate(s => document.querySelector(s).click(), s), dress = async (g, s) => { await press(`.picks .slot:nth-child(${g})`); await press(`.card[data-id="${s}"]`); };
     await dress(1, 3); await dress(2, 1); await dress(4, 5);
     const each = () => p.evaluate(async () => { const c = await import('./js/core.js'), d = G.save.data; return [...d.load, 'rpg'].map(k => c.skinOf(d, k)) + ''; });
     ok('each gun keeps its own skin', await each() == '3,1,0,5', await each());
@@ -560,9 +560,10 @@ async function save() {
     for (const b of bad) {
       // the cleaning code runs again for each
       const r = await q.evaluate(async b => {
+        const { SKINS, SHELF } = await import('./js/core.js');
         localStorage.setItem('knucklebomb', b); G.save.load(); G.ui.cleanSave();
         const d = G.save.data, s = d.set, wrong = [], int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
-        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 7) || Object.values(d.skins).some(x => !int(x, 7))) wrong.push('look');
+        if (!int(d.char, 3) || !int(d.fit, 5) || !int(d.skin, 49) || Object.values(d.skins).some(x => !int(x, 49))) wrong.push('look');
         if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
         if (d.load.length != 3 || new Set(d.load).size != 3 || d.load.some(k => ['nuke', 'piano', 'blackhole'].includes(k))) wrong.push('load ' + d.load);
         for (const k of ['vol', 'music', 'sens', 'fov', 'shake', 'freeze']) if (!Number.isFinite(s[k])) wrong.push(k);
@@ -732,11 +733,11 @@ async function sound() {
       out.pile = loud((await T.render(4, q)).out); return out;
     });
     ok(`${r.n} sounds stay under the ceiling`, r.peak > .1 && r.peak < .9 && r.pile < .9, r); ok('and all stop', r.tail < .01, r);
-    // every gun with every skin: heard, never too loud, and not the plain sound
+    // every gun with a few skins: heard, never too loud. dev/test.skins.js tries every skin
     const sk = await p.evaluate(async () => {
-      const T = G.audio.test, bad = [], { WEAPONS, SKINS } = await import('./js/core.js');
+      const T = G.audio.test, bad = [], { WEAPONS } = await import('./js/core.js');
       const body = async (g, s) => { const { out } = await T.render(1, [0, .05, .1, .15].map(t => [t, () => T.sound(g, 1.3, s)])); let m = 0, e = 0; for (const v of out.getChannelData(0)) { m = Math.max(m, Math.abs(v)); e += v * v; } return [m, Math.sqrt(e)]; };
-      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (let s = 1; s < SKINS.length; s++) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
+      for (const g in WEAPONS) if (!WEAPONS[g].power) { const plain = await body(g, 0); for (const s of [1, 3, 6, 7]) { const [m, e] = await body(g, s); if (m > .9 || m < .1 || e > plain[1] * 3 || e < plain[1] * .4) bad.push([g, s, m, e / plain[1]]); } }
       return bad;
     });
     ok('skin sounds are loud enough and not too loud', !sk.length, sk);

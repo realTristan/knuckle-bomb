@@ -77,6 +77,12 @@ run({url:'?net=local'+SKIP,w:220,h:130},async(A,er,{context,base})=>{
 
  await B.evaluate(()=>{Object.assign(G.self().look,{char:2,fit:3,skin:4,skins:{minigun:2,pistol:5}});G.local('look',{id:G.me})});
  await until('new clothes',()=>A.evaluate(id=>{const l=G.players.get(id).look;return l.char===2&&l.fit===3&&l.skin===4&&JSON.stringify(l.skins)==='{"minigun":2,"pistol":5}'},b.me));ok('new clothes reach the others');
+ // skins this page does not know are plain, and broken lists are thrown out
+ const ages=await A.evaluate(async()=>{const{CONTROL}=await import('./js/net/schema.js'),{skinOf}=await import('./js/core.js'),l=x=>CONTROL.look({char:0,fit:0,...x}),bad=[];
+  const few=l({skin:7,skins:{minigun:3,rpg:3,shotgun:4000}}),next=l({skin:4000,skins:{rpg:15,sniper:99}});
+  if(skinOf(few,'rpg')!==3||skinOf(few,'shotgun')!==0||skinOf(few,'jam')!==7)bad.push('few');if(skinOf(next,'rpg')!==15||skinOf(next,'sniper')!==0)bad.push('next');
+  for(const x of[{skin:-1},{skin:1.5},{skin:0,skins:{rpg:'a'}},{skin:0,skins:5},{skin:1e9}])if(l(x)!==undefined)bad.push(x);return bad});
+ assert(!ages.length,JSON.stringify(ages));ok('unknown skins are plain');
 
  // hit, die, score
  const hitHim=p=>p.evaluate(to=>{const me=G.self();G.players.get(to).safe=0;G.send('shot',{id:me.id,w:'sniper',o:[me.p.x,2,me.p.z],d:[0,0,1],s:1});G.rules.hit(to,70,{by:me,w:'sniper',head:false})},b.me);

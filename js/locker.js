@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import * as CORE from './core.js';
-import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, FITS, CHARS } from './core.js';
+import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from './core.js';
 import { HEAT, FX } from './toon.js';
 import { makeAnim, DANCES } from './anim.js';
 import { starGeometry } from './fx.js';
@@ -39,11 +38,11 @@ export function showMonke(look) {
 
 // ---------- weapon centred on its own box and scaled to one length ----------
 const box = new THREE.Box3(), tmp = V(), fitCache = {};
-function buildGun(k, s) {
-  return A.has(k) ? A.gun(k, s) : G.weapons?.model?.(k, s) || null;
+function buildGun(k, s, where) {
+  return A.has(k) ? A.gun(k, s, where) : G.weapons?.model?.(k, s) || null;
 }
-function showGun(k, s, len = 3.5) {
-  const m = buildGun(k, s), g = new THREE.Group();
+function showGun(k, s, where, len = 3.5) {
+  const m = buildGun(k, s, where), g = new THREE.Group();
   if (!m) return { g, k, s, animate() {} };
   const f = fitCache[k] || (fitCache[k] = (() => {
     const b = buildGun(k, 0);
@@ -73,8 +72,18 @@ function request(key, first) {
   wait.set(key, []);
   first ? queue.unshift(key) : queue.push(key);
 }
-// true when the meshes for a picture are here. Otherwise it sends for them
-const here = key => !A.picture || A.picture(key.replace('big:', ''));
+function room() {
+  studio = new THREE.Scene(); lights(studio);
+  tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
+  tkey = new THREE.Group(); studio.add(tkey);
+}
+// true when the meshes and the skin for a picture are here. Otherwise it sends for them
+function here(key) {
+  if (!studio) room();
+  key = key.replace('big:', '');
+  const [kind, , s] = key.split(':'), meshes = !A.picture || A.picture(key);
+  return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && meshes;
+}
 // points a canvas at a picture. keys: gun:rpg:3  pow:speed  fit:2:0 (outfit, monke)  char:1. With big: in front it is as sharp as the window allows
 export function setPic(c, key, first) {
   if (c._key === key) return;
@@ -136,14 +145,9 @@ function snapOne() {
   const big = key.startsWith('big:'), [kind, a, b] = key.replace('big:', '').split(':'), gl = G.gl, cv = gl.domElement;
   if (cv.width < TW || cv.height < TH) { queue.unshift(key); return false; }
   const up = big ? Math.min(3, cv.width / TW, cv.height / TH) : 1, w = Math.floor(TW * up), h = Math.floor(TH * up);
-  if (!studio) {
-    studio = new THREE.Scene(); lights(studio);
-    tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
-    tkey = new THREE.Group(); studio.add(tkey);
-  }
   let it;
   if (kind == 'gun') {
-    it = showGun(a, +b, 4.25);
+    it = showGun(a, +b, studio, 4.25);
     it.animate(1.1);
     // the piano shows its keys, everything else its left side
     it.g.rotation.set(.3, a == 'piano' ? .95 + Math.PI : .95, 0);
@@ -248,7 +252,7 @@ function dress(pop) {
   if (shownGun?.id !== id) {
     if (shownGun) N.body.remove(shownGun.g);
     here(`gun:${gunKey}:${look.skin}`);
-    if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin), { id }));
+    if (!stageGuns.has(id)) stageGuns.set(id, Object.assign(showGun(gunKey, look.skin, scene), { id }));
     shownGun = stageGuns.get(id);
     N.body.add(shownGun.g);
   }
@@ -588,7 +592,7 @@ const KINDS = ['Pistols', 'Automatic', 'Shotguns', 'Long range', 'Launchers', 'S
 const KIND = { minigun: 1, rpg: 4, shotgun: 2, sniper: 3, glove: 6, boomerang: 6, jam: 7, bees: 5, flame: 5, freeze: 5, toaster: 4, bubble: 5, plunger: 7, boombox: 7, disco: 6 };
 const kindOf = k => KINDS[KIND[k]] || (KINDS.includes(WEAPONS[k].g) ? WEAPONS[k].g : 'More');
 // skins by price. Their place in SKINS is the number that is saved
-const shelf = () => CORE.SHELF || SKINS.map((_, i) => i).sort((a, b) => SKINS[a][1] - SKINS[b][1]);
+const shelf = () => SHELF;
 let root, tab = 'skin', slot = 0, els = {}, cards = [], shots;
 const el = (t, c, txt) => {
   const e = document.createElement(t);
