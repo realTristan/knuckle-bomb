@@ -20,7 +20,7 @@ export function showMonke(look) {
     if (l.char === o.look.char && l.fit === o.look.fit) return;
     drop();
     o.look = { char: l.char, fit: l.fit };
-    rig = A.body(l.char, l.fit);
+    o.rig = rig = A.body(l.char, l.fit);
     g.add(rig);
     rig.traverse(m => { m.castShadow = false; });
     o.anim = anim = makeAnim(rig);
