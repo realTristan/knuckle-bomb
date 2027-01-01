@@ -198,7 +198,7 @@ export const assets = {
       const o = g.second = new THREE.Group();
       o.parts = {}; o.add(assets.mesh(kits[k + '_left'] ? k + '_left' : k, M.m, M.i));
       for (const q of g.moving) o.add(o.parts[q.name] = assets.mesh(k + '_' + q.name, M.m, M.i));
-      o.position.set(.55, -.35, -.25); o.rotation.y = -.5; g.add(o);
+      o.position.set(.4, .5, -.2); o.rotation.set(-.3, -.45, 0); g.add(o);
     }
     const box = A.boxes[k], L = box ? (GEAR[s] || []).filter(n => kits[n]).map(n => { const o = assets.mesh(n, M.m, M.i); o.castShadow = false; g.add(o); return o; }) : [];
     g.animate = t => L.forEach((o, i) => gearAt(s, i, o, t, box));

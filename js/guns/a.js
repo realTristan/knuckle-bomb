@@ -24,7 +24,7 @@ export default {
     look: {
       s: .35, p: [.48, -.44, -.78], m: [.12, 1.55], fl: 1,
       // shake the bucket until it is full again
-      load(t, v) { const b = bump(t); v.o.rz -= .5 * b; v.o.rx -= .22 * b; v.o.x -= .08 * b; v.o.y += abs(sin(t * PI * 9)) * .06 * bump(t, .25, .85); v.lh.y += .5 * bump(t, .1, .95); v.lh.z += .25 * bump(t, .1, .95); },
+      load(t, v) { const b = bump(t); v.o.rz -= .5 * b; v.o.rx -= .22 * b; v.o.x -= .08 * b; v.o.y += abs(sin(t * PI * 9)) * .06 * bump(t, .25, .85); const g = bump(t, .1, .95); v.lh.x -= .1 * g; v.lh.y += .32 * g; v.lh.z += .06 * g; },
       inspect(v, q, e) { v.o.x -= .2 * e; v.o.y += .1 * e; v.o.ry += 1.1 * e; v.o.rx -= .2 * e; v.o.y += .05 * abs(sin(q * 22)) * e; v.lh.y -= .5 * e; },
     },
     hold: { p: [-.34, .95, .26], s: .74, k: .6 },

@@ -22,6 +22,8 @@ Do not touch the shared files. If something is missing there, say so instead.
 4. Add the numbers to `js/guns/b.js`.
 5. `node dev/test.combat.js guns gunbots b` and `node dev/test.ui.js sound` must pass.
 
+Steps 3 and 5 open a browser, baking does not.
+
 ## One whole weapon
 
 ```js

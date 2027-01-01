@@ -95,7 +95,7 @@ function gun(m, p) {
     else m.gear.push(c);
   }
   m.anim.hold.add(o);
-  if (o.second) m.anim.hold2.add(o.second);
+  if (o.second) { m.anim.hold2.add(o.second); o.second.position.set(0, 0, 0); o.second.rotation.set(0, 0, 0); }
   m.anim.pop(3);
 }
 function get(p) {
