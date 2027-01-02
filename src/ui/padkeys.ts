@@ -11,7 +11,7 @@ let box: HTMLElement | null = null,
 function put(value: string) {
   field.value = value.slice(0, field.maxLength > 0 ? field.maxLength : 5);
   field.dispatchEvent(new Event('input', { bubbles: true }));
-  box.querySelector('output').textContent = field.value || ' ';
+  box.querySelector('output').textContent = field.value || '. . . . .';
 }
 /** Put the letters away. False if they were not up. */
 export function closeLetters() {

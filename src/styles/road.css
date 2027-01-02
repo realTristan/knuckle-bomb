@@ -98,4 +98,4 @@
 .info .where{font-size:16px;color:#e6def8}
 .ranks .nr{display:flex;align-items:center;gap:8px;min-width:0}.ranks .nr .bdg{width:24px;height:24px;flex:none}.ranks .nr .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* a number of bananas always has the banana beside it */
-.cost,.far b{grid-auto-flow:column;gap:3px}.cost svg{width:16px;height:16px}.far b svg{width:1.1em;height:1.1em;vertical-align:-.2em;margin-right:4px}
+.cost,.far b{grid-auto-flow:column;gap:3px}.cost svg{width:16px;height:16px}.far b{display:flex;align-items:center}.far b svg{width:1.1em;height:1.1em;vertical-align:-.2em;margin-right:4px}
