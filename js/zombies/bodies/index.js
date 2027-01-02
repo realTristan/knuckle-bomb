@@ -7,6 +7,11 @@ import b from './b.js';
 import c from './c.js';
 import areas from './areas.js';
 import others from './others.js';
+import doctor from './doctor.js';
+import miner from './miner.js';
+import nurse from './nurse.js';
+import patient from './patient.js';
+import surgeon from './surgeon.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas];
+export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon];
