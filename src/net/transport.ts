@@ -118,7 +118,7 @@ function openRelay(kind, { code = '', not = '', game = 'match', key = '' }, on) 
           heard: performance.now(),
           asked: 0,
           // a line can go dead without closing. Ask when it gets quiet, and give up on it when not even the relay answers
-          check() {
+          check(patience = 2800) {
             const t = performance.now(),
               stalled = t - looked > 1500;
             looked = t;
@@ -131,7 +131,7 @@ function openRelay(kind, { code = '', not = '', game = 'match', key = '' }, on) 
             }
             if (!me.asked) {
               me.asked = t;
-            } else if (t - me.asked > 2800) {
+            } else if (t - me.asked > patience) {
               ws.close();
               return over({ code: 0 });
             }

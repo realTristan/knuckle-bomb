@@ -2,7 +2,7 @@
 // answer, drops a page that stayed hidden too long, and on the host sends the sync.
 
 import { G } from '../core.ts';
-import { S, now, end, hi } from './session.ts';
+import { S, now, end, hi, duel } from './session.ts';
 import { pump } from './move.ts';
 import { net, status } from './api.ts';
 import { another } from './join.ts';
@@ -31,7 +31,8 @@ export function tick() {
   }
   // a line can die without closing (dead wifi). In every kind of room, not only a 1v1
   if (!document.hidden) {
-    S.tr.check?.();
+    // a duel has only ten seconds to get its seat back. Elsewhere a slow machine gets longer before the line is cut
+    S.tr.check?.(duel() ? 2800 : 7000);
     if (!S?.tr || S.trying) {
       return;
     }
