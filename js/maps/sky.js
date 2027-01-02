@@ -3,14 +3,16 @@
 import * as THREE from 'three';
 import { G, V } from '../core.js';
 import { TIME } from '../toon.js';
-import { Plan, Batch, pad, newMap, fix, spot, hash, mats, blockAt, cellAt, HALF, STATIC, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, pad, newMap, fix, spot, hash, thing, mats, blockAt, cellAt, HALF, STATIC, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
+
+export const SCULPTS = ['wild', 'extra'];
 
 const SKY = ['#1f86e0', '#cdeeff', '#fff2d2', 3.1], HEMI = ['#eefaff', '#8fa6d8', 1.45];
 const GRASS = ['#6fc95a', '#7fd668', '#62b94f'], DIRT = ['#b0744a', '#9d6440', '#bb8054'], ROPE = '#d9a866', WOOD = ['#a8623a', '#c98a52'];
 const HIGH = 7, OUT = 22;            // the height of the bridges, and how far from the middle their hinges are
 
-// a floating rock: two layers of blocks on a heart that never breaks, and stone hanging below it
+// a floating rock: two layers of blocks on a heart that never breaks, and a root of stone hanging below it
 function island(s, m, b, cx, cz, R, h) {
   const core = Math.max(1.6, R - 3.5), n = Math.ceil(R);
   for (let i = -n; i < n; i++) for (let k = -n; k < n; k++) {
@@ -19,19 +21,16 @@ function island(s, m, b, cx, cz, R, h) {
     if (d <= R - 1) s.set(x, h - 2, z, DIRT[q]);
     if (d <= core) fix(m, x, h - 3, z, 1, 1, 1);
   }
-  b.cyl('#8f7fb0', core + .5, core + .2, 1, cx, h - 2.52, cz, .07, 11);
-  let r = core + .2, y = h - 3;
-  for (let i = 0; i < 4; i++) {
-    const next = r * (.74 - hash(i, cx * 31 + cz + 99) * .1), tall = .7 + R * .16;
-    b.cyl(i % 2 ? '#7a6a9e' : '#8f7fb0', r, next, tall, cx, y - tall / 2, cz, .08, 9);
-    r = next; y -= tall;
-  }
-  b.cyl('#6a5a8c', r, .05, R * .3 + .5, cx, y - R * .15 - .25, cz, .07, 7);
-  // tufts and roots over the edge
-  for (let i = 0; i < R * 1.5; i++) {
-    const a = i * 2.4 + cx, e = core + .6;
-    b.beam('#5a9a4a', .09, [cx + Math.cos(a) * e, h - 2.1, cz + Math.sin(a) * e], [cx + Math.cos(a) * (e + .3), h - 3.4 - hash(i, 7) * 1.8, cz + Math.sin(a) * (e + .3)], .02, 5);
-  }
+  // the smaller the island, the longer it hangs for its width. Under the middle one somebody sits
+  const q = core + .5, y = h - 2.02;
+  b.thing(R > 9 ? 'wild_rock1' : R > 7 ? 'wild_rock2' : 'wild_rock3', cx, y, cz, R > 9 ? 0 : hash(2, cx * 31 + cz + 999) * 6.28, q);
+  if (R > 9) sitter(b, cx, y - .74 * q, cz + 1.02 * q, 2.6);
+}
+// the parts of a skeleton, legs over the edge
+function sitter(b, x, y, z, s) {
+  b.thing('extra_skel_ribs', x, y, z, [-.15, 0, 0], s);
+  b.thing('extra_skel_skull', x, y + .58 * s, z - .05 * s, [0, .35, .18], s);
+  for (const e of [-1, 1]) { b.thing('extra_skel_arm', x + e * .24 * s, y + .48 * s, z, [-.25, 0, e * .35], s); b.thing('extra_skel_leg', x + e * .13 * s, y + .04 * s, z + .1 * s, [-.35, 0, e * .08], s); }
 }
 function tree(s, x, y, z, c) {
   s.fill(x, y, z, 1, 3, 1, '#8d5a3a');
@@ -62,11 +61,13 @@ function bridge(m, P, b, n, ax, az) {
   lay(0);
 
   // the knot that holds it, on two posts by the free end
-  const knot = new Plan('knot' + n), ids = [];
+  const knot = new Plan('knot' + n), ids = [], marks = [];
   for (const q of [-3, 2]) {
     const [x, z] = at(9, q);
     fix(m, x, HIGH, z, 1, 1, 1);
-    b.cyl('#8d5a3a', .42, .52, 1, x + .5, HIGH + .5, z + .5, .06, 9); b.cyl(YEL, .55, .55, .14, x + .5, HIGH + .94, z + .5, .04, 12);
+    // the winch, its crank away from the bridge, and the marks on the block that holds
+    b.thing('wild_winch', x + .5, HIGH, z + .5, ax ? (q < 0 ? Math.PI / 2 : -Math.PI / 2) : (q < 0 ? Math.PI : 0));
+    const mark = thing('wild_bull'); mark.position.set(x + .5, HIGH + 1, z + .5); m.root.add(mark); marks.push(mark);
     knot.set(x, HIGH + 1, z, '#ff5a3c');
     ids.push([x + .5, HIGH + 1.5, z + .5]);
     (m.knots ||= []).push(V(x + .5, HIGH + 1.5, z + .5));
@@ -103,6 +104,7 @@ function bridge(m, P, b, n, ax, az) {
     after() { held = ids.map(p => blockAt(m, ...p)).filter(i => i >= 0); },
     tick(dt) {
       const ok = held.every(i => m.on[i]);
+      marks.forEach((o, e) => { o.visible = !!m.on[held[e]]; });
       // a new match starts with everything as it was
       if (G.time < was - 1) k = ok ? 0 : 1;
       was = G.time;
@@ -134,14 +136,7 @@ function mill(P, m) {
   }
   for (let j = 0; j < 3; j++) s.fill(X + j, HIGH + 7 + j, Z + j, 5 - j * 2, 1, 5 - j * 2, (i, q, k) => (i + k + j) % 2 ? '#e8433f' : '#c4432f');
   P.push(s);
-  const b = new Batch();
-  b.cyl(INK, .45, .45, .9, 0, 0, 0, .05, 12, [Math.PI / 2, 0, 0]); b.ball(YEL, .42, 0, 0, .5, .05, 1, 10);
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2, c = Math.cos(a), q = Math.sin(a), at = (u, v, z = .25) => [c * u - q * v, q * u + c * v, z];
-    b.beam('#8d5a3a', .14, [0, 0, .25], at(5.4, 0), .04);
-    for (let u = 1.4; u < 5.4; u += .8) b.box(Math.round(u / .8) % 2 ? CREAM : '#ff8a5c', .74, 1.2, .08, ...at(u + .2, .66, .25), .04, [0, 0, a]);
-  }
-  const sails = b.mesh(mats.decor), hub = new THREE.Group();
+  const sails = thing('wild_sails'), hub = new THREE.Group();
   hub.position.set(X + 2.5, HIGH + 5.5, Z + 5.5); hub.add(sails); m.root.add(hub);
   return { sails, hub };
 }
@@ -222,8 +217,7 @@ export function match() {
 
   // birds that go round
   const birds = [0, 1, 2, 3, 4, 5].map(i => {
-    const q = new Batch(); q.ball(CREAM, .3, 0, 0, 0, .05, .8, 8); q.box(YEL, .14, .1, .3, 0, 0, .36, .02); for (const e of [-1, 1]) q.box(CREAM, .8, .07, .34, e * .6, .14, 0, .03, [0, 0, e * .3]);
-    const o = q.mesh(mats.decor); m.root.add(o); return { o, i };
+    const o = thing('wild_puffin', '', false), wings = thing('wild_puffin_wing', '', false); o.add(wings); m.root.add(o); return { o, wings, i };
   });
 
   m.near = p => (m.knots.some(q => q.distanceTo(p.p) < 6) ? { text: 'Rope knot: shoot, bridge drops', key: '' } : null);
@@ -235,7 +229,7 @@ export function match() {
     const dt = G.dt || 0;
     for (const q of bridges) q.tick(dt);
     wind.sails.rotation.z = -t * .7;
-    for (const { o, i } of birds) { const a = t * (.09 + i % 3 * .02) + i * 1.7, r = 24 + i * 5; o.position.set(Math.cos(a) * r, 24 + i % 3 * 3 + Math.sin(t + i) * .6, Math.sin(a) * r); o.rotation.y = -a; o.scale.y = 1 + Math.sin(t * 9 + i) * .5; }
+    for (const { o, wings, i } of birds) { const a = t * (.09 + i % 3 * .02) + i * 1.7, r = 24 + i * 5; o.position.set(Math.cos(a) * r, 24 + i % 3 * 3 + Math.sin(t + i) * .6, Math.sin(a) * r); o.rotation.y = -a; wings.scale.y = 1 + Math.sin(t * 9 + i) * 2.4; }
   };
 
   m.labels.push({ t: 'UP HIGH', c: CYAN, x: 4.5, y: HIGH + 3.5, z: -2.96, w: 3.8 });
@@ -258,13 +252,14 @@ export const duel = () => arena({
   mid: [PINK, '#e8c55c', '#d9ad45'], tiles: ['#7fd668', '#6fc95a', '#62b94f', INK, '#d9a866'],
   ground(m, g) {
     // one long rock with its point in the clouds
-    for (let i = 0; i < 4; i++) g.box(i % 2 ? '#7a6a9e' : i ? '#8f7fb0' : '#b0744a', 36 - i * 8, 2, 46 - i * 10, 0, -1.03 - i * 2, 0, .09);
+    g.box('#b0744a', 36, 2, 46, 0, -1.03, 0, .09);
     clouds(m);
   },
   out(m, b, twice) {
+    for (const s of [-1, 1]) b.thing('wild_rock2', 0, -2, s * 11, s * 1.3, 16);
     twice(s => {
       for (const [x, z, h, r] of [[-26, 10, 5, 4], [24, 20, 9, 3]]) {
-        b.cyl('#6fc95a', r, r, 1, s * x, h, s * z, .08, 11); b.cyl('#8f7fb0', r - .2, .1, r * 1.6, s * x, h - .5 - r * .8, s * z, .08, 9);
+        b.cyl('#6fc95a', r, r, 1, s * x, h, s * z, .08, 11); b.thing('wild_rock2', s * x, h - .45, s * z, x, r * .9);
         b.cyl('#8d5a3a', .25, .35, 2.4, s * x, h + 1.7, s * z, .05, 8); b.ball('#35c46a', 1.6, s * x, h + 3.6, s * z, .07, .9, 12);
       }
     });

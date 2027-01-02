@@ -5,6 +5,8 @@ import { Plan, Batch, building, crateStack, rise, pad, land, tidy, newMap, fix, 
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['wild', 'extra'];
+
 const SKY = ['#1b8a86', '#ffe9b0', '#fff0c0', 3.1], HEMI = ['#efffdc', '#5f7d4a', 1.45], LAND = ['#5f9e4c', '#7fb35a', '#8d7a4e', '#5b6f4a'];
 const OLD = ['#b9a983', '#c6b78f', '#ab9c78'], MOSS = ['#6f9a52', '#7daa5b'], JADE = '#2fb58f', GOLD = ['#ffcb1f', '#ffb81a'], RED = '#c8452f', LEAF = ['#2f8f4a', '#3ba556', '#237a40'];
 const stone = (x, y, z) => { const h = hash(6, x * 73 + y * 31 + z * 997 + 90000); return h < .14 ? MOSS[h < .07 ? 0 : 1] : OLD[(x * 5 + y * 3 + z * 7 + 900) % 3]; };
@@ -180,15 +182,30 @@ export function match() {
   for (let z = FROM; z < TO; z += 2) { g.box('#7d6a48', 4.6, .02, 2.02, LANE, .065, z + 1, 0); for (const q of [-1, 1]) g.box('#6a5a3c', .5, .02, 1.5, LANE + q * 1.3, .08, z + 1, 0); }
   for (let z = -47; z < 47; z++) { const x = river(z + .5); g.box('#7a6a45', WIDE * 2 + 1.6, .02, 1.02, x, .07, z + .5, 0); g.box('#2f8f86', WIDE * 2, .02, 1.02, x, .085, z + .5, 0); if (z % 3 == 0) g.box('#5fc0ac', .9 + r() * 2, .02, .16, x + (r() - .5) * 4, .1, z + .5, 0); }
   g.cyl(INK, 3.1, 3.1, .03, LANE, .09, TO, 0, 24); g.cyl('#8a7c5e', 3.6, 3.6, .03, LANE, .075, TO, 0, 24);
-  for (const q of SPIKES) { g.box('#5a4c38', q[2], .05, q[3], q[0] + q[2] / 2, .06, q[1] + q[3] / 2, 0); for (let i = 0; i < q[2] * 2; i++) for (let k = 0; k < q[3] * 2; k++) g.box(INK, .22, .02, .22, q[0] + .25 + i / 2, .09, q[1] + .25 + k / 2, 0); }
-  for (const [x, z] of [[-4.5, 23.5], [5.5, 23.5], [-4.5, -23.5], [5.5, -23.5], [-16.5, -6], [-16.5, 7]]) { b.cyl('#8a7c5e', .7, .45, 1.5, x, .75, z, .06, 8); b.ball('#ff8a1e', .5, x, 1.8, z, .05, 1.3, 8); b.ball('#ffe27a', .27, x, 2.1, z, 0, 1.5, 8); m.posts.push({ x, z, r: .6, h: 1.6 }); }
+  // a floor of holes for each field of spikes, in a jaw of stone
+  for (const [x, z, w, d] of SPIKES) {
+    g.box('#5a4c38', w, .05, d, x + w / 2, .06, z + d / 2, 0);
+    for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) b.thing('wild_plate', x + i + .5, 0, z + k + .5);
+    for (let i = 0; i < w; i++) { b.thing('wild_jaw', x + i + .5, 0, z - .1); b.thing('wild_jaw', x + i + .5, 0, z + d + .1, Math.PI); }
+    for (let k = 0; k < d; k++) { b.thing('wild_jaw', x - .1, 0, z + k + .5, Math.PI / 2); b.thing('wild_jaw', x + w + .1, 0, z + k + .5, -Math.PI / 2); }
+    for (const u of [x - .1, x + w + .1]) for (const v of [z - .1, z + d + .1]) b.thing('wild_knuckle', u, 0, v);
+  }
+  const flames = [[-4.5, 23.5, 0], [5.5, 23.5, 0], [-4.5, -23.5, Math.PI], [5.5, -23.5, Math.PI], [-16.5, -6, -Math.PI / 2], [-16.5, 7, -Math.PI / 2]].map(([x, z, yaw]) => {
+    b.thing('wild_firemonke', x, 0, z, yaw); m.posts.push({ x, z, r: .6, h: 1.6 });
+    const o = thing('extra_flame', '', false); o.position.set(x, 1.52, z); m.root.add(o); return o;
+  });
   for (const [x, y, z, up] of [[15, 0, -19, 28], [-15, 0, -22, 27], [-37, 0, 26, 27], [21, 0, 26, 27], [38, 0, -20, 27], [.5, 9.02, -7, 24]]) pad(b, m, x, y, z, up);
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
 
   // ---------- what moves: spikes, the boulder, crocodile eyes, fireflies. All by the clock of the match, so every page sees the same
-  const teeth = SPIKES.map(q => { const c = new Batch(); for (let i = 0; i < q[2] * 2; i++) for (let k = 0; k < q[3] * 2; k++) c.cyl((i + k) % 2 ? '#dfe3ee' : '#c3c9d8', .01, .15, 1.15, q[0] + .25 + i / 2, -.58, q[1] + .25 + k / 2, .025, 5); const o = c.mesh(mats.decor); m.root.add(o); return o; });
-  const c = new Batch(); c.ball('#9a8c6c', BIG, 0, 0, 0, .1, 1, 11); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - (i + .5) / 4.5, q = Math.sqrt(1 - y * y); c.ball(i % 3 ? '#7d7054' : '#6f9a52', .62, Math.cos(a) * q * 1.72, y * 1.72, Math.sin(a) * q * 1.72, 0, 1, 7); }
-  const ball = c.mesh(mats.decor, true); m.root.add(ball);
+  // the fangs of one field are one mesh. On one of them somebody's skull
+  const teeth = SPIKES.map(([x, z, w, d], n) => {
+    const c = new Batch(), si = n % w, sk = (n * 2 + 1) % d;
+    for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) c.thing('wild_fangs', x + i + .5, -1.15, z + k + .5, i == si && k == sk ? 0 : Math.floor(hash(12, i * 7 + k * 31 + n) * 4) * Math.PI / 2);
+    c.thing('extra_skel_skull', x + si + .43, -.39, z + sk + .33, n * 2.2, 1.45);
+    const o = c.mesh(mats.decor); m.root.add(o); return o;
+  });
+  const ball = thing('wild_boulder'); m.root.add(ball);
   const crocs = []; for (let i = 0; i < 5; i++) { const o = thing('match_croc', '', false), jaw = thing('match_croc_jaw', '', false); jaw.position.set(0, .02, .5); o.add(jaw); o.scale.setScalar(.37); m.root.add(o); crocs.push(o); }
   const p = []; for (let i = 0; i < 130; i++) p.push(r() * 84 - 42, .8 + r() * 9, r() * 84 - 42);
   const fg = new BufferGeometry(), dots = new PointsMaterial({ color: '#fff7a0', size: .2, transparent: true, opacity: .9, depthWrite: false }); fg.setAttribute('position', new Float32BufferAttribute(p, 3)); const fly = new Points(fg, dots); m.root.add(fly); m.own = [dots];
@@ -225,6 +242,7 @@ export function match() {
     if (ball.visible) { const s = T % EVERY, drop = Math.max(0, s - ROLL + .25) * 14; ball.position.set(LANE, BIG - drop, z); ball.rotation.x = z / BIG; }
     if (G.mode != 'menu') heard(T, z);
     crocs.forEach((o, i) => { const k = (t * .03 * (1 + i % 2 * .4) + i * .2) % 1, z = k * 84 - 42; o.position.set(river(z) + Math.sin(t * .5 + i * 2) * 1.6, .06 + Math.sin(t * 1.3 + i) * .06, z); o.rotation.y = Math.atan(Math.cos(z * .11) * .33); });
+    flames.forEach((o, i) => { const s = .78 + Math.sin(t * 11 + i * 2) * .04; o.scale.set(s, s * (1 + Math.sin(t * 7.3 + i) * .14), s); o.rotation.y = Math.sin(t * 2 + i) * .5; });
     fly.position.set(Math.sin(t * .3) * 1.5, Math.sin(t * .7) * .6, Math.cos(t * .25) * 1.5); dots.opacity = .6 + Math.sin(t * 2.2) * .35;
   };
   m.labels.push({ t: 'NO BANANAS', c: YEL, x: .5, y: 6, z: 16, w: 6 }, { t: 'KEEP LEFT', c: '#ff8a5a', x: -28.9, y: 6.4, z: 12, w: 5, ry: Math.PI / 2 });
