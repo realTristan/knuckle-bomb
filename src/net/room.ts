@@ -51,12 +51,14 @@ export function toLobby() {
   s.on = s.go = false;
   s.round = 0;
   s.ref.clear();
+  s.past.clear(); // the scores of the last game are nobody's in the next
   s.watch = new Watch();
   s.out.length = 0;
   s.ready = false;
   for (const p of s.peers.values()) {
     p.initAt = -99;
-    p.gotInit = 0;
+    // not 0: control.ts compares with S.moved, which is 0 too, and then nobody gets an init in the next game
+    delete p.gotInit;
     p.ready = false;
   }
   G.online = false;
@@ -99,6 +101,7 @@ export function regroup() {
   s.on = s.go = false;
   s.round = 0;
   s.ref.clear();
+  s.past.clear(); // the scores of the last game are nobody's in the next
   s.watch = new Watch();
   s.nobots = false;
   G.online = false;

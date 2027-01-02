@@ -52,12 +52,14 @@ export function make() {
 }
 // Puts them on the holder each frame
 export function place(dt) {
-  const K = kit,
-    p = S.holder && P(S.holder),
-    show = !!p && live() && p.alive;
+  // in the play of the match it ticks over whoever had it then
+  const replay = G.replay?.on,
+    K = kit,
+    p = replay ? G.replay.cast().find((s) => s.p.bomb && s.m.g.visible)?.p : S.holder && P(S.holder),
+    show = !!p && p.alive && (replay || live());
   const own = show && p.id == G.me && !p.third;
   K.bomb.visible = show && !own;
-  K.mark.visible = show && p.id != G.me;
+  K.mark.visible = show && !replay && p.id != G.me;
   if (!show) {
     return sign?.off();
   }
@@ -78,7 +80,7 @@ export function place(dt) {
   K.mark.position.set(p.p.x, y + 1.9 + Math.sin(G.time * 7) * 0.18, p.p.z);
   K.mark.rotation.y = Math.atan2(G.cam.position.x - p.p.x, G.cam.position.z - p.p.z);
   // when it is mine, the way to the nearest one to give it to
-  const to = p.id == G.me && victim(p);
+  const to = !replay && p.id == G.me && victim(p);
   if (to) {
     sign?.at(to.p, 4.5);
   } else {

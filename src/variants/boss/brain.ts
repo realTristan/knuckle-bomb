@@ -49,9 +49,9 @@ function attack() {
   if (!up.length) {
     return;
   }
-  const near = up.filter((p) => Math.hypot(p.p.x - S.x, p.p.z - S.z) < 9 && p.p.y < 7),
+  const near = up.filter((p) => Math.hypot(p.p.x - S.x, p.p.z - S.z) < 9 && p.p.y < S.floor + 7),
     l = [];
-  if (up.some((p) => Math.hypot(p.p.x - S.x, p.p.z - S.z) < 20 && p.p.y < 2)) {
+  if (up.some((p) => Math.hypot(p.p.x - S.x, p.p.z - S.z) < 20 && p.p.y < S.floor + 2)) {
     l.push('stomp', 'stomp');
   }
   if (ph == 3 || S.f[2] > 0 || S.f[3] > 0) {
@@ -72,7 +72,7 @@ function attack() {
   }
   if (k == 'stomp') {
     S.busy = G.time + 2;
-    X.send('batk', { k, p: [r1(S.x), 0, r1(S.z)] });
+    X.send('batk', { k, p: [r1(S.x), S.floor, r1(S.z)] });
   } else if (k == 'rain') {
     const v = [],
       n = Math.min(12, 6 + ph + ((up.length / 2) | 0));
@@ -91,8 +91,8 @@ function attack() {
     S.busy = G.time + 3.4;
     X.send('batk', {
       k,
-      p: [inX(S.x + Math.sin(a - s) * d), 0, inZ(S.z + Math.cos(a - s) * d)],
-      q: [inX(S.x + Math.sin(a + s) * d), 0, inZ(S.z + Math.cos(a + s) * d)],
+      p: [inX(S.x + Math.sin(a - s) * d), S.floor, inZ(S.z + Math.cos(a - s) * d)],
+      q: [inX(S.x + Math.sin(a + s) * d), S.floor, inZ(S.z + Math.cos(a + s) * d)],
     });
   } else if (k == 'grab') {
     S.busy = G.time + 2.6;
@@ -107,7 +107,7 @@ function attack() {
         n--;
       }
     }
-    play('power', A.set(S.x, 5, S.z));
+    play('power', A.set(S.x, S.floor + 5, S.z));
   }
 }
 // The host's frame: choose, walk, attack, send
@@ -156,9 +156,9 @@ export function lead(dt) {
     const s = ++S.step % 2 ? 1.5 : -1.5,
       fx = -Math.sin(S.yaw),
       fz = -Math.cos(S.yaw);
-    G.weapons?.explode?.(A.set(S.x + fx * 2.2 + fz * s, 1.4, S.z + fz * 2.2 - fx * s), 2.8, 0, null, 'zsmash');
+    G.weapons?.explode?.(A.set(S.x + fx * 2.2 + fz * s, S.floor + 1.4, S.z + fz * 2.2 - fx * s), 2.8, 0, null, 'zsmash');
     if (S.step % 2) {
-      G.weapons?.explode?.(A.set(S.x + fx * 2.4, 5.5, S.z + fz * 2.4), 3.2, 0, null, 'zsmash');
+      G.weapons?.explode?.(A.set(S.x + fx * 2.4, S.floor + 5.5, S.z + fz * 2.4), 3.2, 0, null, 'zsmash');
     }
   }
   const age = t - S.began,
@@ -172,7 +172,7 @@ export function lead(dt) {
   }
   if ((S.shotCd -= dt) <= 0) {
     // whoever hovers out of reach of all the rest gets shot at more often
-    const high = [...G.players.values()].filter((p) => standing(p) && p.p.y > 7),
+    const high = [...G.players.values()].filter((p) => standing(p) && p.p.y > S.floor + 7),
       flier = high.length ? pick(high) : null;
     S.shotCd = flier ? 1.3 : SHOT_WAIT[ph - 1];
     const guns = [0, 1].filter((i) => S.f[i] > 0),
@@ -183,7 +183,7 @@ export function lead(dt) {
       X.send('batk', {
         k: 'shot',
         p: [r1(A.x), r1(A.y), r1(A.z)],
-        q: [r1(q.p.x + q.v.x * far), r1(Math.max(0, q.p.y)), r1(q.p.z + q.v.z * far)],
+        q: [r1(q.p.x + q.v.x * far), r1(Math.max(S.floor, q.p.y)), r1(q.p.z + q.v.z * far)],
       });
     }
   }
@@ -233,7 +233,7 @@ export function lead(dt) {
   if (G.online && (S.sendT -= dt) <= 0) {
     S.sendT = SEND;
     X.send('bs', {
-      p: [r1(S.x), 0, r1(S.z)],
+      p: [r1(S.x), S.floor, r1(S.z)],
       v: [+S.yaw.toFixed(2), ...S.f.map((f) => +f.toFixed(3)), S.max, S.moving, S.stag > t ? r1(S.stag - t) : 0],
       n: S.lives,
     });

@@ -31,8 +31,7 @@ export function pause() {
   H($('.goeson'), !G.online);
   // the locker stops the game loop, which the others in an online match would notice
   const lk = $('.pmain [data-act=locker]');
-  lk.disabled = G.online;
-  T(lk, G.online ? 'Locker: solo only' : 'Locker');
+  H(lk, G.online);
   $('.toys').hidden = !prac;
   $('.pmain [data-act=restart]').hidden = G.variants?.id != 'adventure';
   if (!prac) {

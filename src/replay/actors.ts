@@ -36,6 +36,7 @@ function rig(actor) {
       scale: 1,
       alive: true,
       move: 'ground',
+      up: {},
       eye: 2.3,
       r: 0.62,
       h: 2.9,

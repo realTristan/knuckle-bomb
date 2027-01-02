@@ -39,7 +39,8 @@ function swapLoad(me, d) {
   if (G.mode == 'duel' || G.mode == 'horror' || G.zombies?.hardcore) {
     return later();
   }
-  // a mode or a mission that hands out the weapon keeps it in your hands
+  // a mode or a mission that hands out the weapon right now keeps it in your hands. Careful: one that only can
+  // (weapon() gives nothing) once refused the pick too
   if (G.variant?.weapon?.(me) != null) {
     return later();
   }

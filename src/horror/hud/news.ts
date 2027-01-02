@@ -1,16 +1,20 @@
 // Horror HUD: the news of a round. Called by rounds.ts, finale.ts and events.ts through hud.ts.
-// HOW is the one line that tells a monster its buttons: change it together with controls.ts.
-import { HUD, set, hide, ICON } from './shared.ts';
+// HOW is the one line about each monster. Its buttons are shown as keys with pictures (showKeys): change them together
+// with controls.ts.
+import { HUD, set, hide, ICON, JOBI } from './shared.ts';
 import { build } from '../hud.ts';
 import * as face from '../fright.ts';
 import { KINDS, MONSTERS } from '../monsters.ts';
+import { keyed } from './cue.ts';
+import { toolsOf } from './tiles.ts';
 
 // A new round: names, who I am, the choice of monster.
 export function round() {
   if (!HUD.E && !build()) {
     return;
   }
-  HUD.sig = HUD.bagSig = HUD.jobSig = HUD.useSig = HUD.pickSig = '';
+  HUD.sig = HUD.bagSig = HUD.jobSig = HUD.useSig = HUD.pickSig = HUD.cueSig = HUD.keySig = '';
+  HUD.got = null;
   HUD.told = HUD.hunted = 0;
   face.show(false);
 }
@@ -39,6 +43,7 @@ export function announce(D, r) {
   set(HUD.E.say, r == 'ghost' ? 'You watch this round' : task);
   hide(HUD.E.pick, !mine);
   HUD.E.cover.classList.toggle('h2-picking', mine);
+  showKeys(D, r, mine);
   const pad = !!HUD.G.input?.pad;
   if (!mine || HUD.pickSig == D.kind + pad) {
     return;
@@ -49,6 +54,25 @@ export function announce(D, r) {
     (k, i) =>
       `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${keyCap(i, pad, touch)}</button>`,
   ).join('');
+}
+// the buttons of the hunt, as keys with pictures: what I will hold in my hands
+function showKeys(D, r, mine) {
+  hide(HUD.E.keys, r == 'ghost');
+  const I = HUD.G.input,
+    sig = [D.kind, mine, r, I?.pad, I?.touch].join();
+  if (r == 'ghost' || HUD.keySig == sig) {
+    return;
+  }
+  HUD.keySig = sig;
+  const l = mine
+    ? [...toolsOf(D).map(([k, n, a]) => [a, ICON[n == 'Bite' ? 'bite' : k]]), ['use', ICON.open]]
+    : [
+        ['fire', ICON.bat],
+        ['zoom', ICON.peel],
+        ['use', JOBI.gen],
+        ...(I?.touch ? [] : [['slide', ICON.step]]),
+      ];
+  HUD.E.keys.innerHTML = l.map(([a, icon]) => keyed(a, icon)).join('');
 }
 // how to be this one, said on the card
 const HOW = {

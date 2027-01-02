@@ -1,10 +1,12 @@
 // What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
-import { G, V } from '../core.ts';
+import { G, V, clamp } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
 import type { Cell, MapData, Spot } from '../types/world.ts';
 import { shape, geo, hull as rind, painted, need, groupOf, arrived } from '../things.ts';
+import { UNIT } from './bend.ts';
+import { level } from './shapes.ts';
 
 // cells across and half of that, for the map in use: see newMap
 export let N = 92,
@@ -572,6 +574,81 @@ export function decor() {
   };
   return m;
 }
+// where a corner of the block goes: the slope of the top (aS), and for bent blocks the offsets of bend.ts
+const SLOPED = 'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;';
+const BENT = `attribute vec4 aK0,aK1;
+vec3 kAt(vec3 s){int i=int(s.x>0.)+2*int(s.y>0.)+4*int(s.z>0.);float v=i<4?aK0[i]:aK1[i-4];
+if(s.y>0.)s.y=aS.x-.5+aS.y*s.x+aS.z*s.z;
+return s+(vec3(mod(v,256.),mod(floor(v/256.),256.),floor(v/65536.))-128.)/${UNIT}.;}
+`;
+// no ink on an edge where the face goes on almost straight into the next one, as round a rim
+const SOFT = `vec3 kNormal(vec3 a){vec3 u=abs(a.yzx)*.5,v=abs(a.zxy)*.5,p=a*.5;
+vec3 n=cross(kAt(p+u+v)-kAt(p-u-v),kAt(p-u+v)-kAt(p+u-v));float l=length(n);return l<.02?vec3(0.):n*(dot(n,a)<0.?-1.:1.)/l;}
+float kSoft(vec3 n,vec3 a){return abs(dot(a,normal))>.5?0.:step(.82,dot(n,kNormal(a)));}
+`;
+// aS = height in the middle, slope x, slope z, and a bit for every side that is open to the air
+function blockMat(bent) {
+  const m = new THREE.MeshLambertMaterial({ flatShading: bent });
+  m.onBeforeCompile = (s) => {
+    torchlit(s);
+    // some windows are lit at night (js/weather.js)
+    s.uniforms.uLit = U.lit;
+    const soft = bent ? 'varying vec3 vUp,vDown;\n' : '',
+      move = bent
+        ? `vec3 transformed=kAt(position);{vec3 n=kNormal(normal);
+vUp=vec3(kSoft(n,vec3(1,0,0)),kSoft(n,vec3(0,1,0)),kSoft(n,vec3(0,0,1)));
+vDown=vec3(kSoft(n,vec3(-1,0,0)),kSoft(n,vec3(0,-1,0)),kSoft(n,vec3(0,0,-1)));}`
+        : SLOPED;
+    s.vertexShader =
+      'attribute vec4 aS;varying vec3 vL,vF;varying float vK,vH;\n' +
+      soft +
+      (bent ? BENT + SOFT : '') +
+      s.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          move +
+            'vL=position;vF=normal;vK=aS.w+.5;vH=fract(sin(dot(floor(instanceMatrix[3].xyz*.5),vec3(12.99,78.23,37.72)))*43758.5453);',
+        );
+    const smooth = (a) => (bent ? `*(1.-(vL.${a}>0.?vUp.${a}:vDown.${a}))` : '');
+    s.fragmentShader =
+      soft +
+      `uniform float uLit;varying vec3 vL,vF;varying float vK,vH;
+      float open_(float s,float a,float b){return s>0.?mod(floor(vK/a),2.):mod(floor(vK/b),2.);}
+      float edge_(float q,float w){float f=fwidth(q)*.75+.002;return smoothstep(.5-w-f,.5-w+f,abs(q))*min(1.,w*2.2/f);}\n` +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+      vec3 fn=abs(vF);float ink=0.,seam=0.;
+      if(fn.x<.5){float e=edge_(vL.x,.055);ink=max(ink,e*open_(vL.x,1.,2.)${smooth('x')});seam=max(seam,edge_(vL.x,.012));}
+      if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.)${smooth('y')});seam=max(seam,edge_(vL.y,.012));}
+      if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.)${smooth('z')});seam=max(seam,edge_(vL.z,.012));}
+      if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
+      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          'if(uLit>0.&&vK>63.5&&vH<.55&&abs(vF.y)<.5)outgoingLight=mix(outgoingLight,vec3(1.,.62,.16),uLit*.85*(1.-ink));\n#include <opaque_fragment>',
+        );
+  };
+  m.customProgramCacheKey = () => (bent ? 'bent' : 'block');
+  return m;
+}
+function depthMat(bent) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'attribute vec4 aS;\n' +
+      (bent ? BENT : '') +
+      s.vertexShader.replace('#include <begin_vertex>', bent ? 'vec3 transformed=kAt(position);' : SLOPED);
+  };
+  m.customProgramCacheKey = () => (bent ? 'bentDepth' : 'blockDepth');
+  return m;
+}
 /** Made once, before any map. */
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
@@ -593,53 +670,11 @@ export function makeMaterials() {
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.25+vec3(.3,.6,.85),vec3(.95,1.,1.),min(1.,k)),uIce);}`,
       );
   };
-  // aS = height in the middle, slope x, slope z, and a bit for every side that is open to the air
-  mats.block = new THREE.MeshLambertMaterial();
-  mats.block.onBeforeCompile = (s) => {
-    torchlit(s);
-    // some windows are lit at night (js/weather.js)
-    s.uniforms.uLit = U.lit;
-    s.vertexShader =
-      'attribute vec4 aS;varying vec3 vL,vF;varying float vK,vH;\n' +
-      s.vertexShader
-        .replace(
-          '#include <beginnormal_vertex>',
-          'vec3 objectNormal=normal;if(normal.y>.5)objectNormal=normalize(vec3(-aS.y,1.,-aS.z));',
-        )
-        .replace(
-          '#include <begin_vertex>',
-          'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;vL=position;vF=normal;vK=aS.w+.5;vH=fract(sin(dot(floor(instanceMatrix[3].xyz*.5),vec3(12.99,78.23,37.72)))*43758.5453);',
-        );
-    s.fragmentShader =
-      `uniform float uLit;varying vec3 vL,vF;varying float vK,vH;
-      float open_(float s,float a,float b){return s>0.?mod(floor(vK/a),2.):mod(floor(vK/b),2.);}
-      float edge_(float q,float w){float f=fwidth(q)*.75+.002;return smoothstep(.5-w-f,.5-w+f,abs(q))*min(1.,w*2.2/f);}\n` +
-      s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-      vec3 fn=abs(vF);float ink=0.,seam=0.;
-      if(fn.x<.5){float e=edge_(vL.x,.055);ink=max(ink,e*open_(vL.x,1.,2.));seam=max(seam,edge_(vL.x,.012));}
-      if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.));seam=max(seam,edge_(vL.y,.012));}
-      if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.));seam=max(seam,edge_(vL.z,.012));}
-      if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
-      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          'if(uLit>0.&&vK>63.5&&vH<.55&&abs(vF.y)<.5)outgoingLight=mix(outgoingLight,vec3(1.,.62,.16),uLit*.85*(1.-ink));\n#include <opaque_fragment>',
-        );
-  };
-  // shadows need the sloped tops too
-  mats.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mats.depth.onBeforeCompile = (s) => {
-    s.vertexShader =
-      'attribute vec4 aS;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        'vec3 transformed=position;if(position.y>0.)transformed.y=aS.x-.5+aS.y*position.x+aS.z*position.z;',
-      );
-  };
+  mats.block = blockMat(false);
+  mats.bent = blockMat(true);
+  // shadows need the sloped tops and bent corners too
+  mats.depth = depthMat(false);
+  mats.bentDepth = depthMat(true);
   mats.sign = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4 });
 }
 
@@ -757,6 +792,12 @@ export function hull(s, o) {
   const L = o.len >> 1,
     W = o.wide >> 1,
     half = (u) => Math.round(W * o.shape(u / L));
+  // the sides are a curve, not the whole blocks nearest to it
+  s.o.shape = level((x, _, z) => {
+    const along = o.along == 'x' ? x - o.x : z - o.z,
+      across = o.along == 'x' ? z - o.z : x - o.x;
+    return Math.abs(across - 0.5) - W * o.shape(clamp((along - 0.5) / L, -1, 1)) - 0.5;
+  });
   const put = (u, y, v, c, q?) =>
     o.along == 'x' ? s.set(o.x + u, y, o.z + v, c, q) : s.set(o.x + v, y, o.z + u, c, q);
   const del = (u, y, v) => (o.along == 'x' ? s.del(o.x + u, y, o.z + v) : s.del(o.x + v, y, o.z + u));

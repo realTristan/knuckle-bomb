@@ -136,10 +136,10 @@ function onInit(p, d) {
   named(d.mods?.rules?.results?.ranks);
   restore(d.mods);
   // the guards must know these were fired, or their harm is turned away
-  for (const w of Array.isArray(d.mods?.weapons) ? d.mods.weapons.slice(0, 24) : []) {
-    const o = G.players.get(w?.[1]);
+  for (const [w, by] of G.weapons?.out?.() || []) {
+    const o = G.players.get(by);
     if (o) {
-      S.peers.get(o.owner)?.guard.credit(w[0], o.id);
+      S.peers.get(o.owner)?.guard.credit(w, o.id);
     }
   }
   // last, a duel that moved on a round puts up new walls first

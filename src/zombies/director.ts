@@ -49,7 +49,9 @@ export function choose(g) {
       out[z.k] = (out[z.k] || 0) + 1;
     }
   }
-  const room = (k) => (out[k] || 0) < (KINDS[k].most ?? (k == 'brute' ? 3 : 99));
+  // a wave of dogs is dogs, however many are out
+  const room = (k) =>
+    (k == 'dog' && !!waves.theme(D.wave)) || (out[k] || 0) < (KINDS[k].most ?? (k == 'brute' ? 3 : 99));
   let k = areas.kind(g, D.wave);
   if (!k || !room(k)) {
     const open = waves.mix(D.wave).filter(room);
@@ -189,8 +191,14 @@ export function lead(raw) {
     if (n < MOST && t >= D.spawnT) {
       D.spawnT = t + Math.max(0.25, 0.95 - D.wave * 0.06);
       const g = gate();
-      make(st.next, choose(g), spot(g), g.yaw);
+      const z = make(st.next, choose(g), spot(g), g.yaw);
       D.todo--;
+      // dogs never come alone
+      const [lo, hi] = KINDS[z.k].pack || [1, 1];
+      for (let i = Math.round(lo + Math.random() * (hi - lo)); i > 1 && D.todo > 0 && alive() < MOST; i--) {
+        make(st.next, z.k, spot(g), g.yaw);
+        D.todo--;
+      }
       refresh();
     }
   } else if (!n) {

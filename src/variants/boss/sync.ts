@@ -84,7 +84,7 @@ export function huge() {
     p = pick(up);
   if (k == 'leap') {
     S.busy = G.time + 3.2;
-    X.send('batk', { k, p: [r1(S.x), 0, r1(S.z)], q: [inX(p.p.x, 5), 0, inZ(p.p.z, 5)] });
+    X.send('batk', { k, p: [r1(S.x), S.floor, r1(S.z)], q: [inX(p.p.x, 5), S.floor, inZ(p.p.z, 5)] });
   } else if (k == 'carpet') {
     // a line of rockets that sweeps right through somebody
     const a = rr(0, PI),
@@ -118,7 +118,7 @@ export function rearrange(ph) {
         .map((p) => p.clone().setY(p.y + 0.5)),
     );
   } else {
-    S.wreck.push(...ringOf(S.x, S.z, 1.5, 12, 10));
+    S.wreck.push(...ringOf(S.x, S.z, S.floor + 1.5, 12, 10));
     const v = [];
     for (let i = 0; i < FIRES; i++) {
       const a = (i / FIRES) * PI * 2 + Math.random(),

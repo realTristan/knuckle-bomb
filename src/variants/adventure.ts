@@ -10,6 +10,7 @@ import { GOALS } from '../adventure/goals.ts';
 import { makeHud } from '../adventure/hud.ts';
 import {
   places,
+  facing,
   S,
   setSState,
   finish,
@@ -93,9 +94,21 @@ export default {
     }
     G.extra.length = 0;
     GOALS[m.goal.type].setup(S);
+    // face what I came for, with nothing right in front of my eyes
+    const first = S.target || S.bosses?.[0]?.p || S.list[0]?.p;
+    S.yaw = facing(S.start, first).yaw;
     if (m.goal.drive) {
-      const q = S.list[0]?.p;
-      S.yaw = q ? Math.atan2(S.start.x - q.x, S.start.z - q.z) : 0;
+      // the camera of a car hangs behind it: a start with room both ways, or it begins inside a tree or a wall
+      let best = { p: S.start, ...facing(S.start, first, 9) };
+      for (let i = 0; i < 24 && best.score < 1; i++) {
+        const p = P.ground[Math.floor(rnd() * P.ground.length)],
+          at = p && facing(p, first, 9);
+        if (at && at.score > best.score) {
+          best = { p: p.clone(), ...at };
+        }
+      }
+      S.start = best.p;
+      S.yaw = best.yaw;
       S.car = G.vehicles?.spawn?.('buggy', S.start, S.yaw);
     }
   },
@@ -200,11 +213,7 @@ export default {
         return at ? { p: at, yaw: p.yaw } : undefined;
       }
       // a race starts facing the first hoop, otherwise I look at what I came for
-      let yaw = S.yaw;
-      if (!S.m.goal.drive) {
-        yaw = t ? Math.atan2(S.start.x - t.x, S.start.z - t.z) : Math.atan2(S.start.x, S.start.z);
-      }
-      return { p: S.start, yaw };
+      return { p: S.start, yaw: S.m.goal.drive || !t ? S.yaw : facing(S.start, t).yaw };
     }
     if (S.end || G.time < 3) {
       return false;

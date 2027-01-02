@@ -23,6 +23,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { level } from '../world/shapes.ts';
 import { dress } from './dress.ts';
 import { ground, seabed } from '../world/water.ts';
 import { inflate } from '../world/soft.ts';
@@ -160,15 +161,21 @@ function sand(x, z) {
 const RING = { x: 0, z: -1 };
 function island(P, m, b) {
   P.push(ground(m, sand, 21));
-  const s = new Plan('hill'),
-    { x: X, z: Z } = RING,
-    r0 = (y) => 6.7 - (y - 6) * 0.5;
+  const { x: X, z: Z } = RING,
+    r0 = (y) => 6.7 - (y - 6) * 0.5,
+    ragged = (a, y) => r0(y) + Math.sin(a * 4 + y * 0.5) * 0.5 + Math.sin(a * 9) * 0.3;
+  // a round rock, ledge by ledge
+  const crag = (x, y, z) => {
+    const a = Math.atan2(z - Z - 0.5, x - X - 0.5);
+    return Math.hypot(x - X - 0.5, z - Z - 0.5) - ragged(a, Math.floor(y)) - 0.3;
+  };
+  const s = new Plan('hill', { shape: level(crag) });
   for (let y = 6; y < 13; y++) {
     for (let x = -9; x <= 9; x++) {
       for (let z = -8; z <= 8; z++) {
         const a = Math.atan2(z, x),
           d = Math.hypot(x, z),
-          out = r0(y) + Math.sin(a * 4 + y * 0.5) * 0.5 + Math.sin(a * 9) * 0.3;
+          out = ragged(a, y);
         if (d > out) {
           continue;
         }
@@ -637,11 +644,17 @@ function yacht(P, m, b) {
 
 // half of an old steamer, its bow in the air and its stern in the sand
 function wreck(P, m, b) {
-  const s = new Plan('wreck'),
-    c = Math.cos(0.5),
+  const c = Math.cos(0.5),
     d = Math.sin(0.5),
     X = -14,
     Z = 35;
+  // its bow is a curve. The slant itself stays in steps, they are the way up
+  const sides = (px, py, pz) => {
+    const t = ((px - X - 0.5) * c + (py + 1.7) * d) / 24,
+      wide = t > 0.55 ? 4 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.5) ** 2)) : 4;
+    return Math.abs(pz - Z - 0.5) - wide - 0.5;
+  };
+  const s = new Plan('wreck', { shape: level(sides) });
   const RUST = ['#a8482f', '#bd5a37', '#93402c', '#c96f3f'];
   for (let u = 0; u < 25; u += 0.45) {
     for (let w = 0; w < 7; w += 0.45) {
@@ -961,7 +974,7 @@ export function match() {
       [-1.6, 18, -2.3],
       [28, 13, -8],
       [-30, 9, -13],
-      [4, 16, 33.4],
+      [4, 16, 33],
       [-4, 5, -31],
       [-34, 5, -32],
       [33, 4, -24],

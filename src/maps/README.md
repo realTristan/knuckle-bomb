@@ -16,6 +16,23 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 5. Places, see below.
 6. Name it in `list.js`, then `node dev/check.maps.js <id>`: it builds the map without a browser and says which places are bad.
 
+## Round and slanted things
+
+Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `oval`, `rrect`, `ball` (dome), `cone`, `tube` (lying), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
+
+```js
+const deck = disc(4.5, 20.5, 5.6);
+const ufo = new Plan('saucer', { shape: deck });
+carve(ufo, deck, [-2, 5, 14], [11, 6, 27], '#ffcb1f'); // one layer, 5 to 6
+b.cyl('#9fa9c8', 5.55, 2.6, 1.2, 4.5, 4.4, 20.5, 0.09, 40); // the dish under it: same middle, same radius
+```
+
+- Fill the cells whose middle is inside (`carve` does). Corners within .75 m of the surface move onto it.
+- Give the sculpted thing the same middle and radius. A cylinder needs 24 sides or more to sit flush.
+- Only the shaped plan bends. A ramp or wall that joins it belongs in a plan of its own, and stays square.
+- A hollow thing whose inside should be round too needs `shell(shape, thickness)`.
+- Bodies stand on the bent outline. Bullets still stop at the square boxes.
+
 ## What a map has
 
 | | |

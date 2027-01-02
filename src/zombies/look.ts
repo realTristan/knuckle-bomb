@@ -496,6 +496,14 @@ function draw(z, dt) {
       }
     };
 
+  // four legs: a rig of their own (bodies/hound.ts)
+  if (d.quad) {
+    d.quad(z, ctx(v, dead), dying);
+    if (!dead && z.k == 'wolf' && z.hp < z.maxHp) {
+      bar(z, size * k.tall, 1.6);
+    }
+    return;
+  }
   joint(ROOT, M.identity(), z.p.x, z.p.y + P.y * size, z.p.z, 0, z.yaw + PI, 0, size);
   const swell = 1 + fuse * 0.3 + more.swell(z, t) + (z.k == 'popper' ? Math.sin(t * 5 + seed) * 0.025 : 0);
   joint(TORSO, ROOT, 0, k.hip, 0, P.lean, P.twist, P.roll);
@@ -821,6 +829,9 @@ function moan(raw) {
     return;
   }
   moans[i] = t + rr(1.4, 2.4);
+  if (KINDS[z.k].hound) {
+    return play('zombie_growl', { p: z.p, pitch: z.k == 'wolf' ? 0.75 : rr(1.1, 1.35), vol: rr(0.6, 0.9) });
+  }
   play('zombie_moan', {
     p: z.p,
     vol: rr(0.7, 1),
@@ -845,7 +856,11 @@ function events() {
     if (v) {
       v.flinch = G.time;
     }
-    play('zombie_hurt', { p: z.p });
+    if (KINDS[z.k].hound) {
+      play('zombie_whimper', { p: z.p, pitch: z.k == 'wolf' ? 0.65 : 1.15 });
+    } else {
+      play('zombie_hurt', { p: z.p });
+    }
     for (let i = d.head ? 5 : 2; i--;) {
       bit(
         'cube',
@@ -879,7 +894,11 @@ function events() {
       return;
     }
     splash(p, 1.3 * size, (10 * size) | 0, size);
-    play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });
+    if (KINDS[d.k].hound) {
+      play('zombie_yelp', { p, pitch: d.k == 'wolf' ? 0.6 : 1.1 });
+    } else {
+      play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });
+    }
     // the skin of the gun that did it sends them off its own way
     const by = G.players.get(d.by),
       skin = by?.look && Object.hasOwn(WEAPONS, d.w) ? skinOf(by.look, d.w) : 0;

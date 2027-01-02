@@ -22,11 +22,13 @@ import {
   pending,
   setHud,
   P,
+  floorOf,
+  A,
 } from './state.ts';
 import { build } from './model.ts';
 import { thing, struck, mine, clink } from './targets.ts';
 import { pose } from './show.ts';
-import { HEART } from './hud.ts';
+import { HEART, MECH } from './hud.ts';
 
 // ---------- one fight ----------
 export function start(x) {
@@ -67,6 +69,7 @@ export function start(x) {
     leg: 0,
     gun: 0,
     y: 0,
+    floor: floorOf(G.world.spawns),
     crouch: 0,
     sized: false,
     big: BIG_EVERY,
@@ -168,6 +171,18 @@ export function stop() {
   setHud(null);
   sign?.remove();
   sign = null;
+  where?.remove();
+  where = null;
+}
+// where the mech is, while it is not on my screen or far off (buildings stand in between)
+let where = null;
+export function mechSign() {
+  where ||= makeMark(MECH, '#ff3048');
+  if (S.deadAt) {
+    where.off();
+    return;
+  }
+  where.at(A.set(S.x, S.floor + 10, S.z), 0, true);
 }
 
 // the way to the nearest friend who is down and needs somebody

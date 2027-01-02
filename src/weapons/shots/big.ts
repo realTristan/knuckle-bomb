@@ -1,5 +1,4 @@
 // The boom box rings, the flame puddle, the falling piano and the black hole. See blasts.ts for what a behaviour is.
-// Careful: piano and black hole last seconds, so they are in LONG (weapons/arsenal) for late joiners.
 import { face, boom, sweep } from './hit.ts';
 import { drop } from './flight.ts';
 import { rr, G, clamp, big } from '../../core.ts';

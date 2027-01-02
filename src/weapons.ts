@@ -8,6 +8,7 @@
 // main.ts calls init once, reset for every new match, update every frame.
 // Careful: anything a weapon keeps per player or per match has to be dropped in reset() here, in the 'gone' and 'spawn'
 // handlers below and in G.weapons.clear (arsenal.ts). A change of my id ('renamed') has to move it over.
+import { downed } from './status/traits.ts';
 import { kit } from './guns/kit.ts';
 import { bullet, spill, scatter, hitLook, wallLook, bag } from './weapons/hitscan.ts';
 import { toss, kickBack, aimOf, after, rounds, swing, plain } from './weapons/aiming.ts';
@@ -18,7 +19,8 @@ import { weapons, setW } from './weapons/arsenal.ts';
 import { initView, view, updateView } from './weapons/view.ts';
 import { remoteShot, tell, shoot, loose, reload, fire } from './weapons/trigger.ts';
 import { onBlast, dropOwner, owners, drop, live, clearShots, stepShots } from './weapons/shots.ts';
-import { onBoom, onHit, onStatus, forget, forgetAll, goBombs, stepChill } from './weapons/combat.ts';
+import { onBoom, onHit, onStatus, forget, forgetAll, goBombs, stepChill, renamed } from './weapons/combat.ts';
+import { reown } from './weapons/late.ts';
 import { feedback } from './weapons/feedback.ts';
 import { DEFS } from './weapons/defs.ts';
 import { MORE } from './guns/index.ts';
@@ -118,8 +120,21 @@ export function init() {
       if (s.target === d.from) {
         s.target = d.to;
       }
+      for (let i = s.hit?.length; i--;) {
+        if (s.hit[i] === d.from) {
+          s.hit[i] = d.to;
+        }
+      }
     }
+    // and what still has to happen, or a second slice or a late swing is lost
+    for (const q of later) {
+      if (q.id === d.from) {
+        q.id = d.to;
+      }
+    }
+    renamed(d.from, d.to);
   });
+  G.on('host', reown);
   G.on('emote', (d) => {
     if (d.id === G.me) {
       view.emote(d.k);
@@ -157,7 +172,7 @@ export function update(_, dt) {
   const me = G.self(),
     I = G.input,
     ride = !!me && riding(me),
-    play = G.canPlay() && !!me?.alive && !ride,
+    play = G.canPlay() && !!me?.alive && !ride && !downed(me),
     raw = G.raw || dt;
   for (const p of G.players.values()) {
     const k = owners.get(p.id);
@@ -214,7 +229,7 @@ export function update(_, dt) {
   } // the HUD reads this
   let firing = false;
   // Q never stays silent
-  if (I?.powerHit && me?.alive && G.canPlay() && !G.horror?.on && G.mode != 'duel' && (ride || !me.power)) {
+  if (I?.powerHit && me?.alive && !downed(me) && G.canPlay() && !G.horror?.on && G.mode != 'duel' && (ride || !me.power)) {
     G.ui?.noPower?.(ride && me.power ? 'Get out to use it' : '');
   }
   if (play && I) {

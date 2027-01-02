@@ -3528,7 +3528,7 @@ export const ENDS = {
     sound: one('dragged', 1.75, (p) => {
       p.noise('lowpass', 300, 90, 0.9, 1, { a: 0.1, grain: 800 });
       p.tone('sine', 55, 40, 0.9, 0.8, { a: 0.2, stay: 0.7 });
-      p.say('ha', [260, 520], 0.16, 0.8, { dl: 0.34, breath: 0.8 });
+      p.say('a', [260, 520], 0.16, 0.8, { dl: 0.34, breath: 0.8 });
       p.struck('flesh', 90, 1.1, { dl: 0.42, d: 0.3 });
       p.say('aaaa', [600, 780, 180], 0.5, 0.9, { dl: 0.6, size: 1.15, vib: [11, 9] });
       p.drop(44, 1.4, 0.3, { dl: 1.08 });

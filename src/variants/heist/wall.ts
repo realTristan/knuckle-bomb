@@ -2,20 +2,25 @@
 import { V } from '../../core.ts';
 import { G, base, wall, COLS, N, made, COL, X, M4, T, Q, S, HP } from './state.ts';
 
+// whether a column of blocks can stand over this spot. before: what breaks is cleared away later and does not count
+export function standsAt(x, y, z, before = false) {
+  const W = G.world,
+    wx = Math.floor(x) + 0.5,
+    wz = Math.floor(z) + 0.5,
+    at = W.ground(wx, wz, y + 1.2),
+    taken = (h) => W.solid(wx, h, wz) && (!before || !!W.hard?.(wx, h, wz));
+  // not where the map has no floor, or something already stands
+  return Math.abs(at - y) < 1.3 && !taken(at + 0.5) && !taken(at + 1.5) ? { x: wx, y: at, z: wz } : null;
+}
 // Where the blocks of a wall stand
 export function cells(t) {
-  const W = G.world,
-    at = base[t],
+  const at = base[t],
     C = wall[t].cells;
   C.length = 0;
   for (const [x, z] of COLS) {
-    const wx = Math.floor(at.x + x) + 0.5,
-      wz = Math.floor(at.z + z) + 0.5,
-      y = W.ground(wx, wz, at.y + 1.2);
-    // not where the map has no floor, or something already stands
-    const ok = Math.abs(y - at.y) < 1.3 && !W.solid(wx, y + 0.5, wz) && !W.solid(wx, y + 1.5, wz);
+    const q = standsAt(at.x + x, at.y, at.z + z);
     for (let h = 0; h < 2; h++) {
-      C.push(ok ? V(wx, y + h + 0.5, wz) : null);
+      C.push(q ? V(q.x, q.y + h + 0.5, q.z) : null);
     }
   }
   for (let i = 0; i < N; i++) {

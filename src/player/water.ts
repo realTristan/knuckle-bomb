@@ -15,11 +15,15 @@ import { boost } from './update.ts';
 export function inWater(dt, f, r, dry, jumpKey, s) {
   const v = S.P.v,
     I = G.input,
-    limp = S.P.stun > 0,
+    iced = S.P.st.ice > G.time, // an ice block floats, and that is all
+    limp = S.P.stun > 0 || iced,
     over = surface() - FLOAT * s - S.P.p.y,
     top = over < 0.5,
     sin = Math.sin(S.P.yaw),
     cos = Math.cos(S.P.yaw);
+  if (iced) {
+    f = r = 0;
+  }
   a.sliding = S.P.jet = false;
   a.chute = 0;
   if (dry) {

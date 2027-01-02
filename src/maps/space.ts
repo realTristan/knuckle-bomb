@@ -19,6 +19,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { both, disc, shell, slant, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['cold'];
@@ -96,13 +97,21 @@ function sky(m) {
 }
 
 function rocks(P, m, list) {
-  const s = new Plan('rocks');
+  // boulders: flat on top, round below
+  const boulder =
+    ([x, z, r, y = 2]) =>
+    (px, py, pz) => {
+      const j = py - y - 0.5,
+        w = j < 0 ? r * (1 - Math.min(1, j / r) ** 2) + 0.7 : r + 0.5;
+      return Math.max(Math.hypot(px - x - 0.5, pz - z - 0.5) - w, j - 2.6);
+    };
+  const s = new Plan('rocks', { shape: union(...list.map(boulder)) });
   for (const [x, z, r, y = 2] of list) {
     fix(m, x, y, z, 1, r > 3 ? 2 : 1, 1);
     for (let i = -r - 1; i <= r + 1; i++) {
       for (let k = -r - 1; k <= r + 1; k++) {
         for (let j = -r; j <= 2; j++) {
-          const d = Math.hypot(i, k) + hash(x, i * 31 + k) * 0.9,
+          const d = Math.hypot(i, k) + hash(x, i * 31 + k) * 0.35,
             w = j < 0 ? r * (1 - (j / r) ** 2) + 0.4 : r + 0.2;
           if (d < w && !(i == 0 && k == 0 && (j == 0 || (r > 3 && j == 1)))) {
             s.set(
@@ -165,7 +174,7 @@ export function match() {
   m.hazard = (x, y, _z) => (y < 0.5 ? 'void' : '');
 
   // ---------- the hub: three floors round a shaft with the reactor in it
-  const hub = new Plan('hub'),
+  const hub = new Plan('hub', { shape: disc(0.5, 0.5, 9.6) }),
     R = 9;
   fix(m, -1, 1, -1, 3, 19, 3);
   const out = (x, z) => Math.hypot(x, z);
@@ -253,7 +262,7 @@ export function match() {
   m.root.add(d2);
 
   // ---------- the ring and four spokes. Their keel never breaks, so there is always a way
-  const ring = new Plan('ring'),
+  const ring = new Plan('ring', { shape: shell(disc(0.5, 0.5, 28.1), 7.3) }),
     IN = 21,
     OUT = 28;
   // no wall where a module, a mast or a pad stands next to it
@@ -417,7 +426,9 @@ export function match() {
   can(bay, -10, Y + 1, 30, '#35c46a', '#52d883');
   P.push(bay);
   // east: the greenhouse, glass over a small jungle
-  const green = new Plan('green');
+  // the green house is round: straight up to y 5 above the deck, then a dome
+  const glass = (x, y, z) => Math.hypot(x - 35.5, z - 0.5, 1.7 * Math.max(0, y - Y - 5.5)) - 8.7;
+  const green = new Plan('green', { shape: both(glass, slant(44, 0, 0, 1, 0, 0)) });
   keel(28, -1, 7, 3);
   keel(34, -5, 2, 11);
   for (let x = -8; x <= 8; x++) {
@@ -467,7 +478,15 @@ export function match() {
   tidyAir(green, m);
   P.push(green);
   // west: the reactor, a big humming ball in a cage you can stand on
-  const react = new Plan('reactor');
+  // round deck and round catwalk above it, the step to the pad stays square
+  const deck = disc(-35.5, 0.5, 8.7),
+    walk = shell(disc(-35.5, 0.5, 7.9), 4.5);
+  const react = new Plan('reactor', {
+    shape: where(
+      (x, y, z) => x > -43 && !(z > 6.5 && x > -38 && x < -33) && (y < Y + 2 || y > Y + 6),
+      (x, y, z) => (y < Y + 2 ? deck(x, y, z) : walk(x, y, z)),
+    ),
+  });
   keel(-35, -1, 7, 3);
   keel(-37, -5, 2, 11);
   fix(m, -37, Y + 1, -1, 3, 13, 3);
@@ -562,7 +581,11 @@ export function match() {
   P.push(home);
 
   // ---------- solar wings: wide flat roofs to run on, on masts that stay
-  const wing = new Plan('wings');
+  // the wings lie at a slant, their long edges are straight lines
+  const strip = (x, z) => (px, _, pz) => (Math.abs(px - x + pz - z - 1) - 3.5) / Math.SQRT2;
+  const left = strip(19, -19),
+    right = strip(-20, 19);
+  const wing = new Plan('wings', { shape: (x, y, z) => (z < 0 ? left(x, y, z) : right(x, y, z)) });
   for (const [x, z, s] of [
     [19, -19, 1],
     [-20, 19, -1],

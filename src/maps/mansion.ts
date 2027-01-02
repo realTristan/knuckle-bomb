@@ -12,9 +12,8 @@ import {
   MeshBasicMaterial,
   Points,
   PointsMaterial,
-  SphereGeometry,
   BoxGeometry,
-  CylinderGeometry,
+  SphereGeometry,
 } from 'three';
 import { G, V, rng } from '../core.ts';
 import {
@@ -39,7 +38,7 @@ import {
 import { bats } from './bats.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra', 'mansionhouse', 'night'];
+export const SCULPTS = ['extra', 'mansionhouse', 'night', 'mapsa'];
 
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5],
   HEMI = ['#c3c8ff', '#6a5072', 1.9];
@@ -337,40 +336,22 @@ function garden() {
 }
 
 // ---------- small made things
-// draws in the frame of one thing: x to its right, z out of its front
+// puts things in the frame of another: x to its right, z out of its front
 function frame(b, x, y, z, ry = 0) {
-  const M = new Matrix4().makeRotationY(ry).setPosition(x, y, z),
-    at = (px, py, pz, rx = 0, qy = 0, rz = 0) => M.clone().multiply(b.at(px, py, pz, rx, qy, rz));
-  return {
-    box: (c, w, h, d, px, py, pz, ink = 0.045, rz = 0) =>
-      b.add(new BoxGeometry(w, h, d), c, at(px, py, pz, 0, 0, rz), ink),
-    cyl: (c, top, bot, h, px, py, pz, ink = 0.045, seg = 10, rx = 0, rz = 0) =>
-      b.add(new CylinderGeometry(top, bot, h, seg), c, at(px, py, pz, rx, 0, rz), ink),
-    ball: (c, r, px, py, pz, ink = 0.04, sy = 1, seg = 10) =>
-      b.add(new SphereGeometry(r, seg, Math.ceil(seg * 0.6)).scale(1, sy, 1), c, at(px, py, pz), ink),
-  };
+  const c = Math.cos(ry),
+    s = Math.sin(ry);
+  return (name, px, py, pz, turn = 0, size = 1) =>
+    b.thing(name, x + px * c + pz * s, y + py, z - px * s + pz * c, ry + turn, size);
 }
-// books on shelves, on the face at z. The boards they stand on are part of the sculpted cases
-function shelves(f, w, h, z, seed, x0 = 0) {
-  const r = rng(seed);
+// rows of books on shelves, on the face at z. The boards they stand on are part of the sculpted cases
+function shelves(f, w, h, z, seed) {
+  const r = rng(seed),
+    n = Math.max(1, Math.round((w - 0.24) / 0.96)),
+    wide = (w - 0.24) / n;
   for (let y = 0.12; y < h - 0.5; y += 0.82) {
-    for (let x = -w / 2 + 0.14; x < w / 2 - 0.25;) {
-      const a = 0.12 + r() * 0.14,
-        t = 0.42 + r() * 0.24;
-      if (r() < 0.9) {
-        f.box(
-          BOOKS[(r() * BOOKS.length) | 0],
-          a,
-          t,
-          0.12,
-          x0 + x + a / 2,
-          y + 0.05 + t / 2,
-          z,
-          0.02,
-          r() < 0.07 ? 0.22 : 0,
-        );
-      }
-      x += a + 0.02;
+    for (let i = 0; i < n; i++) {
+      const name = r() < 0.5 ? 'mapsa_books' : 'mapsa_books2';
+      f(name, -w / 2 + 0.12 + wide * (i + 0.5), y + 0.05, z, z < 0 ? Math.PI : 0, wide / 0.97);
     }
   }
 }
@@ -478,23 +459,7 @@ function secrets(m) {
         shelves(f, 3, 3.9, e * 0.34, wall * 7 + y + e + 100);
       }
     } else {
-      f.box(WOOD, 3, 4, 0.6, 0, 2, 0, 0.06);
-      for (const s of [-1, 1]) {
-        for (let i = 0; i < 12; i++) {
-          f.cyl(
-            i % 5 ? '#3f8a5c' : '#c0504a',
-            0.2,
-            0.2,
-            0.16,
-            -1 + (i % 4) * 0.66,
-            0.6 + ((i / 4) | 0) * 1.1,
-            s * 0.32,
-            0.03,
-            9,
-            Math.PI / 2,
-          );
-        }
-      }
+      b.thing('mapsa_winerack', 1.5, 0, 0);
     }
     const o = b.mesh(mats.decor, true);
     o.geometry.computeBoundingSphere();
@@ -638,8 +603,7 @@ function lamps(m, b) {
   m.own.push(mat);
   return LAMPS.map(([x, y, z, c, k], i) => {
     if (i == 12) {
-      b.cyl(IRON, 0.1, 0.16, 4, x, 2, z, 0.04, 8);
-      b.cyl(IRON, 0.4, 0.2, 0.15, x, 4.1, z);
+      b.thing('mapsa_torch', x, 0, z);
       b.thing('extra_flame', x, 4.16, z, 0, 0.8);
       m.posts.push({ x, z, r: 0.22, h: 4 });
     } else if (!k) {
@@ -656,8 +620,8 @@ function lamps(m, b) {
       }
 
       if (i != 3) {
-        b.beam(IRON, 0.03, [x, top, z], [x, y + 0.3, z], 0, 4);
-        b.cyl(IRON, 0.12, 0.45, 0.3, x, y + 0.24, z, 0.035, 10);
+        b.beam(IRON, 0.03, [x, top, z], [x, y + 0.5, z], 0, 4);
+        b.thing('mapsa_shade', x, y, z);
       }
     }
     const bulb = i == 3 || k ? null : loose(m, (q) => q.ball(c, 0.18, 0, 0, 0, 0, 1.2, 8), x, y, z, mat);
@@ -775,18 +739,7 @@ function life(m) {
   const chand = loose(
     m,
     (b) => {
-      b.beam(IRON, 0.06, [0, 0, 0], [0, -1.5, 0], 0.03, 5);
-      b.ball(GOLD, 0.35, 0, -1.7, 0, 0.05, 1.3);
-      for (let i = 0; i < 8; i++) {
-        const a = i * 0.785,
-          x = Math.cos(a) * 1.5,
-          z = Math.sin(a) * 1.5;
-        b.rope(GOLD, 0.07, [0, -1.6, 0], [x, -1.9, z], 0.35, 4);
-        b.cyl(GOLD, 0.18, 0.08, 0.14, x, -1.88, z, 0.03, 8);
-        b.cyl(SHEET, 0.06, 0.06, 0.35, x, -1.65, z, 0.02, 6);
-        b.ball('#ffe27a', 0.09, x, -1.38, z, 0, 1.6, 6);
-        b.ball('#bfe8ff', 0.08, x * 0.7, -2.35, z * 0.7, 0.02, 1.8, 5);
-      }
+      b.thing('mapsa_chandelier', 0, 0, 0);
     },
     10,
     14,
@@ -823,7 +776,7 @@ function life(m) {
   const chairs = [chair(-9, 10, -11, 0.6), chair(3, 15, -3, -2)];
   // books that jump out of the shelf, pans over the range, a shape under a sheet, eyes in the cellar, bats by the graves
   const books = Array.from({ length: 6 }, (_, i) => {
-    const o = loose(m, (b) => b.box(BOOKS[i], 0.5, 0.12, 0.36, 0, 0, 0, 0.03), -11.5, 7, -3.5);
+    const o = loose(m, (b) => b.thing('mapsa_book', 0, 0, 0, 0, 1, BOOKS[i]), -11.5, 7, -3.5);
     o.visible = false;
     return o;
   });
@@ -1121,18 +1074,7 @@ export function match() {
   b.thing('mansionhouse_range', -5.5, fl, -10.5, -H);
   // ---------- ballroom: the piano, columns under the gallery, a dance floor
   fix(m, 6, fl, -5, 2, 1, 2);
-  const pi = frame(b, 7, fl, -4, H);
-  pi.box('#241a38', 2, 0.5, 2, 0, 1.05, 0, 0.06);
-  pi.box(SHEET, 1.7, 0.1, 0.35, 0, 1.12, 1.08, 0.02);
-  for (let i = 0; i < 7; i++) {
-    pi.box(INK, 0.09, 0.05, 0.2, -0.65 + i * 0.22, 1.19, 1.02, 0);
-  }
-  for (const u of [-0.8, 0.8]) {
-    for (const v of [-0.8, 0.8]) {
-      pi.cyl('#241a38', 0.09, 0.13, 0.8, u, 0.4, v);
-    }
-  }
-  pi.box('#241a38', 1.9, 0.1, 1.5, -0.1, 1.8, -0.25, 0.04, 0.3);
+  b.thing('mapsa_piano', 7, fl, -4, H);
   g.cyl('#c9a36a', 4.6, 4.6, 0.02, 10.5, fl + 0.01, -7, 0, 24);
   g.cyl('#a85a68', 3.4, 3.4, 0.02, 10.5, fl + 0.025, -7, 0, 24);
   // rails round the gallery
@@ -1141,7 +1083,7 @@ export function match() {
     for (let i = 0; i <= n; i++) {
       const x = x0 + ((x1 - x0) * i) / n,
         z = z0 + ((z1 - z0) * i) / n;
-      b.cyl(TRIM, 0.05, 0.08, 0.9, x, y + 0.45, z, 0.02, 6);
+      b.thing('mapsa_baluster', x, y, z);
     }
     b.beam(WOOD, 0.09, [x0, y + 0.95, z0], [x1, y + 0.95, z1], 0.03, 6);
   };
@@ -1181,12 +1123,7 @@ export function match() {
     [13, -2, 1.7],
     [5, -17, -0.4],
   ]) {
-    const f = frame(b, x, 15, z, a);
-    f.box('#8f4a5a', 1.6, 0.8, 0.9, 0, 0.4, 0);
-    f.cyl('#a85a68', 0.45, 0.45, 1.6, 0, 0.8, 0, 0.045, 10, 0, H);
-    for (const u of [-0.5, 0.5]) {
-      f.box(GOLD, 0.1, 1.3, 0.96, u, 0.62, 0, 0.02);
-    }
+    b.thing('mapsa_trunk', x, 15, z, a);
     m.posts.push({ x, z, r: 0.7, h: 16.1, y: 15 });
   }
   // ---------- cellar
@@ -1211,9 +1148,7 @@ export function match() {
     [10, -17],
   ]) {
     fix(m, x, 0, z, 1, 4, 1);
-    b.box(STONE[1], 1, 4, 1, x + 0.5, 2, z + 0.5, 0.05);
-    b.box(STONE[2], 1.3, 0.3, 1.3, x + 0.5, 3.85, z + 0.5);
-    b.box(STONE[2], 1.3, 0.3, 1.3, x + 0.5, 0.15, z + 0.5);
+    b.thing('mapsa_pillar', x + 0.5, 0, z + 0.5, Math.atan2(-x, -z));
   }
   for (let i = 0; i < 7; i++) {
     b.thing(

@@ -105,7 +105,7 @@ export function putBack(p) {
 /** Host: health gone means down, not dead. */
 export function onHurt(d) {
   const p = on() && d.hp <= 0 && P(d.id);
-  if (p && rules() && standing(p)) {
+  if (p && !p.dummy && rules() && standing(p)) {
     G.send('zdown', { id: p.id });
   }
 }

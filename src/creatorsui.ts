@@ -223,15 +223,20 @@ function applying(link: string) {
   read();
   const seen = has && (copied || c.at > 0);
   const handle = c?.handle.startsWith('UC') ? 'your channel' : '@' + c?.handle;
+  const one = step(
+    1,
+    has ? 'Your channel: ' + handle : 'Paste your YouTube link or @handle',
+    has,
+    !has,
+    add(el('div', 'cr-row'), input, next),
+    found,
+  );
+  // next to the channel it would change
+  if (has) {
+    one.append(over());
+  }
   return [
-    step(
-      1,
-      has ? 'Your channel: ' + handle : 'Paste your YouTube link or @handle',
-      has,
-      !has,
-      add(el('div', 'cr-row'), input, next),
-      found,
-    ),
+    one,
     step(
       2,
       'Put this link in your channel description',
@@ -245,7 +250,6 @@ function applying(link: string) {
       ),
     ),
     step(3, 'Check my channel', false, has, has && checkButton('Check my channel'), has && status()),
-    has && over(),
   ];
 }
 

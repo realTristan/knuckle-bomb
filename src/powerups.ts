@@ -9,6 +9,7 @@
 // Careful: reset() must forget everything per match. Only a match and Zombies share them over the network (shared()).
 import { G } from './core.ts';
 import { has, RAGE_TOP, RAGE, on, items, hidden, haze, P, play } from './powerups/state.ts';
+import { downed } from './status/traits.ts';
 import { POWERS, KINDS } from './powers.ts';
 import { drop, give, forgetPlaces, clearPlates, stand, host } from './powerups/places.ts';
 import { snapshot, restore, onPow, onHurt, clear } from './powerups/grant.ts';
@@ -116,6 +117,10 @@ export function reset(_, mode) {
 
 export function update(_, dt) {
   for (const p of G.players.values()) {
+    // going down takes everything off: a lying friend has to be seen, and named
+    if (downed(p)) {
+      clear(p);
+    }
     for (const k in p.up) {
       if (G.time < p.up[k]) {
         if (k == 'fuel') {
