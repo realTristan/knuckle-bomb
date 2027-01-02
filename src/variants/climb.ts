@@ -1,294 +1,42 @@
 // Gun climb: sixteen weapons, the same order for everybody. A splat hands you the next one, the last is the golden
 // plunger: one hook splats. A swing in the back or a fall off the map costs one. The host keeps the steps, every page has them.
-import * as THREE from 'three';
-import { V, WEAPONS, PAL } from '../core.ts';
-import { MORE } from '../guns/index.ts';
+// The parts are in climb/. Only the host moves steps; on.cstep below is every page.
+import { PAL, WEAPONS } from '../core.ts';
 import { pic, setPic } from '../locker.ts';
-import { crownMesh } from './tower.ts';
-import { icon } from '../icons.ts';
-
-// one list for each feel, and the order the feels come in, so the next one is always something else
-const FEEL = {
-  a: ['minigun', 'rifle', 'smg', 'smgs', 'duals', 'pistol', 'burst'],
-  b: ['rpg', 'grenade', 'coconut', 'fireworks', 'chicken', 'pizza', 'disco', 'toaster', 'buzzsaw'],
-  c: ['sniper', 'bow', 'crossbow', 'railgun', 'handcannon', 'laser'],
-  d: ['shotgun', 'confetti', 'flame', 'boombox', 'slingshot', 'glove'],
-  e: [
-    'boomerang',
-    'jam',
-    'bees',
-    'snowball',
-    'yoyo',
-    'lightning',
-    'paintball',
-    'sticky',
-    'flush',
-    'magnet',
-    'bed',
-    'tape',
-    'hotwash',
-    'tongue',
-  ],
-  f: [
-    'claws',
-    'pan',
-    'bat',
-    'fish',
-    'hammer',
-    'katana',
-    'cleaver',
-    'scythe',
-    'stopsign',
-    'guitar',
-    'sledge',
-    'glowstick',
-    'knives',
-    'chainsaw',
-  ],
-};
-const PATTERN = 'abedfcbefadecfb',
-  LAST = 'plunger',
-  TOP = PATTERN.length + 1,
-  HOOK = TOP - 1;
-const AGAIN = 2.5,
-  FAR = 5,
-  DRY = 3,
-  LEADS = 3,
-  LATE = 20;
-const CROWN = icon('crown', '');
-const OOPS = {
-  fall: ['Gravity took your gun', 'Butterfingers', 'The floor wins'],
-  back: ['Bonked. Gun gone', 'Yoinked', 'Right in the behind'],
-};
-
-let X,
+import {
   G,
-  order = [],
-  el = null,
-  shown = '',
-  watching = false,
-  king = '',
-  kit = null;
-const step = new Map(),
-  sore = new Map(),
-  dry = new Map(),
-  here = new Set(),
-  A = V();
-
-const stepOf = (id) => step.get(id) || 0;
-const gunAt = (n) => order[Math.min(n, order.length - 1)];
-const gunName = (n) => WEAPONS[gunAt(n)]?.n || '';
-const melee = (w) => w == 'glove' || !!MORE[w]?.melee;
-const count = (n) => (Number.isInteger(n) ? Math.max(0, Math.min(TOP, n)) : 0);
-const oneOf = (l) => l[(Math.random() * l.length) | 0];
-const bestStep = (not?) => {
-  let top = 0;
-  for (const p of X.people()) {
-    if (p.id != not) {
-      top = Math.max(top, stepOf(p.id));
-    }
-  }
-  return top;
-};
-
-function draft(seed) {
-  const r = X.rng(seed),
-    left: Record<string, string[]> = {};
-  for (const k in FEEL) {
-    left[k] = FEEL[k].filter((w) => G.weapons.defs?.[w]);
-  }
-  const out = [];
-  for (const f of PATTERN) {
-    const l = left[f].length ? left[f] : Object.values(left).find((q) => q.length);
-    if (l) {
-      out.push(l.splice((r() * l.length) | 0, 1)[0]);
-    }
-  }
-  out.push(LAST);
-  return out;
-}
-function leader() {
-  let best = null,
-    top = -1;
-  for (const p of X.people()) {
-    const n = stepOf(p.id);
-    if (n > top || (n == top && p.id == G.me)) {
-      top = n;
-      best = p;
-    }
-  }
-  return best;
-}
-
-// ---------- host ----------
-function move(a, n, k, b?) {
-  n = count(n);
-  if (n != stepOf(a)) {
-    X.send('cstep', { a, n, k, b });
-  }
-}
-// a splat climbs. Far behind, or taking down the one in front, climbs two
-function gain(id, victim, w) {
-  const at = stepOf(id),
-    v = stepOf(victim);
-  dry.delete(id);
-  // only the hook itself wins, not a rocket that was still flying
-  if (at >= HOOK) {
-    if (w == LAST || w == 'fall') {
-      move(id, TOP, 'win');
-    }
-    return;
-  }
-  const down = v >= LEADS && v > bestStep(victim),
-    far = bestStep(id) - at >= FAR;
-  let why = far ? 'double' : 'splat';
-  if (down) {
-    why = 'leader';
-  }
-  move(id, Math.min(HOOK, at + (down || far ? 2 : 1)), why);
-}
-// splatted over and over and far behind: have one for free
-function pity(id) {
-  const n = (dry.get(id) || 0) + 1;
-  dry.set(id, n);
-  if (n < DRY || bestStep(id) - stepOf(id) < 3) {
-    return;
-  }
-  dry.delete(id);
-  move(id, stepOf(id) + 1, 'pity');
-}
-// who joins late starts just behind the middle of the field, not at the bottom
-function catchUp(p) {
-  if (here.has(p.id)) {
-    return;
-  }
-  here.add(p.id);
-  if (!X.host || G.time < LATE || stepOf(p.id)) {
-    return;
-  }
-  const others = X.people()
-    .filter((q) => q !== p)
-    .map((q) => stepOf(q.id))
-    .sort((a, b) => a - b);
-  if (others.length) {
-    move(p.id, others[others.length >> 1] - 1, 'late');
-  }
-}
-
-// ---------- every page ----------
-function bump(c) {
-  if (!el) {
-    return;
-  }
-  el.box.classList.remove('up', 'down');
-  void el.box.offsetWidth;
-  el.box.classList.add(c);
-}
-// the line under the new gun's name, by how the step up was earned
-const WHY_UP: Record<string, string> = {
-  leader: 'Leader down, two up',
-  double: 'Catching up, two up',
-  pity: 'A free one',
-};
-// how the leader is called on my screen
-function nameOf(p) {
-  if (!p) {
-    return '';
-  }
-  return p.id == G.me ? 'You' : p.name;
-}
-function mineUp(p, n, k) {
-  bump('up');
-  X.sound('levelup');
-  if (n < HOOK) {
-    X.say(
-      gunName(n),
-      WHY_UP[k] || '',
-    );
-  }
-  A.copy(p.p).y += 0.3;
-  G.fx?.ring?.(A, 3, 0.35, PAL.yel, 1);
-  A.y += 2.5;
-  G.fx?.confetti?.(A, 14);
-  G.fx?.punch?.(0.25);
-}
-function mineDown(k) {
-  bump('down');
-  G.ui?.toast?.(oneOf(OOPS[k] || OOPS.fall), PAL.pink);
-  X.sound('boing');
-  X.sound('lose');
-  G.fx?.shake?.(0.35);
-}
-// the last gun is everybody's business
-function hooked(p) {
-  X.say('Golden plunger', p.id == G.me ? 'One hook wins' : 'Stop ' + p.name);
-  G.audio?.play?.('siren', { own: 1 });
-  A.copy(p.p).y += 1;
-  G.fx?.ring?.(A, 9, 0.6, PAL.yel, 1);
-}
-function won(p) {
-  X.say(p.id == G.me ? 'You win' : p.name + ' wins', 'Plunged');
-  for (let i = 0; i < 5; i++) {
-    A.set(p.p.x + Math.cos(i * 1.26) * 5, p.p.y + 2 + (i % 3) * 2, p.p.z + Math.sin(i * 1.26) * 5);
-    G.fx?.explode?.(A, 3.5);
-    G.fx?.confetti?.(A, 40);
-  }
-  G.fx?.shake?.(0.6);
-  X.sound('crown');
-}
-function newLeader() {
-  const p = leader();
-  if (!p || stepOf(p.id) < LEADS || p.id == king || stepOf(p.id) <= bestStep(p.id)) {
-    return;
-  }
-  king = p.id;
-  // the crown and the row under the guns say who
-  X.sound('crown');
-}
-
-// a crown over the one in front, a beam on whoever holds the plunger
-function make() {
-  if (kit) {
-    return kit;
-  }
-  const geo = new THREE.CylinderGeometry(0.6, 0.6, 40, 12, 1, true).translate(0, 25, 0);
-  const mat = new THREE.MeshBasicMaterial({
-    color: PAL.yel,
-    transparent: true,
-    opacity: 0.25,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const beams = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(geo, mat);
-    m.userData.shared = true;
-    return m;
-  });
-  const crown = crownMesh();
-  crown.scale.setScalar(0.55);
-  return (kit = { beams, crown });
-}
-function marks() {
-  let n = 0;
-  for (const p of G.players.values()) {
-    if (p.id == G.me || !p.alive || p.dummy || stepOf(p.id) != HOOK || n >= kit.beams.length) {
-      continue;
-    }
-    const m = kit.beams[n++];
-    m.visible = true;
-    m.position.copy(p.p);
-  }
-  for (; n < kit.beams.length; n++) {
-    kit.beams[n].visible = false;
-  }
-  const p = king && king != G.me && G.players.get(king);
-  kit.crown.visible = !!p && p.alive;
-  if (!kit.crown.visible) {
-    return;
-  }
-  kit.crown.position.set(p.p.x, p.p.y + 4.3 * p.scale, p.p.z);
-  kit.crown.rotation.y = G.time * 2;
-}
+  stepOf,
+  count,
+  step,
+  A,
+  gunAt,
+  X,
+  HOOK,
+  TOP,
+  setXState,
+  setGState,
+  sore,
+  dry,
+  here,
+  shown,
+  setShown,
+  king,
+  setKing,
+  order,
+  setOrder,
+  watching,
+  setWatching,
+  el,
+  setEl,
+  LAST,
+  melee,
+  AGAIN,
+  bestStep,
+  CROWN,
+  LEADS,
+} from './climb/state.ts';
+import { mineUp, mineDown, hooked, won, newLeader, make, marks, nameOf } from './climb/show.ts';
+import { draft, catchUp, gain, move, pity, leader } from './climb/steps.ts';
 
 export default {
   delay: 2,
@@ -316,13 +64,13 @@ export default {
       }
       if (mine) {
         if (up) {
-      mineUp(p, n, d.k);
-    } else {
-      mineDown(d.k);
-    }
+          mineUp(p, n, d.k);
+        } else {
+          mineDown(d.k);
+        }
       } else {
         const oops = d.k == 'back' ? 'Bonk' : 'Oops';
-    G.fx?.pop?.(up ? 'Up' : oops, A, up ? 24 : 32, up ? PAL.cyan : PAL.pink, !up);
+        G.fx?.pop?.(up ? 'Up' : oops, A, up ? 24 : 32, up ? PAL.cyan : PAL.pink, !up);
         if (up) {
           G.fx?.ring?.(A, 1.4, 0.35, PAL.cyan, 1);
         } else {
@@ -343,15 +91,15 @@ export default {
   },
 
   start(x) {
-    X = x;
-    G = x.G;
+    setXState(x);
+    setGState(x.G);
     step.clear();
     sore.clear();
     dry.clear();
     here.clear();
-    shown = '';
-    king = '';
-    order = draft(X.seed);
+    setShown('');
+    setKing('');
+    setOrder(draft(X.seed));
     for (const w of order) {
       G.assets?.want?.(w);
     }
@@ -366,11 +114,11 @@ export default {
     if (watching) {
       return;
     }
-    watching = true;
+    setWatching(true);
     // a match that turns into a room gives me another id
     G.on('renamed', (d) => {
       if (king == d.from) {
-        king = d.to;
+        setKing(d.to);
       }
       if (here.delete(d.from)) {
         here.add(d.to);
@@ -386,9 +134,9 @@ export default {
     sore.clear();
     dry.clear();
     here.clear();
-    el = null;
-    shown = '';
-    king = '';
+    setEl(null);
+    setShown('');
+    setKing('');
   },
 
   update() {
@@ -500,7 +248,7 @@ export default {
 <div class="mo-cl-track" style="--bit:${100 / TOP}%"><i></i><b>${CROWN}</b></div>
 <div class="mo-cl-row"><b class="mo-cl-me"></b><span class="mo-cl-lead">${CROWN}<span></span><b></b></span></div></div>`;
     const q = (s) => root.querySelector(s);
-    el = {
+    setEl({
       box: q('.mo-cl'),
       slots: [...q('.mo-cl-guns').children],
       next: q('.mo-cl-next'),
@@ -509,8 +257,8 @@ export default {
       me: q('.mo-cl-me'),
       name: q('.mo-cl-lead span'),
       lead: q('.mo-cl-lead b'),
-    };
-    shown = '';
+    });
+    setShown('');
   },
   draw() {
     if (!order.length) {
@@ -528,7 +276,7 @@ export default {
     if (sig == shown) {
       return;
     }
-    shown = sig;
+    setShown(sig);
     const now = Math.min(mine, HOOK);
     // the one before, mine, two to come, and the hook at the end
     [now - 1, now, now + 1, now + 2, HOOK].forEach((n, i) => {
@@ -566,6 +314,6 @@ export default {
       step.set(id, count(n));
     }
     const p = leader();
-    king = p && stepOf(p.id) >= LEADS ? p.id : '';
+    setKing(p && stepOf(p.id) >= LEADS ? p.id : '');
   },
 };

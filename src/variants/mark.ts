@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G } from '../core.ts';
 
 const T = new THREE.Vector3();
+// A sign that points at a place, used by several kinds and js/rules
 export function makeMark(pic, colour) {
   const box = document.createElement('div');
   box.className = 'hv-marks';

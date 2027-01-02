@@ -1,187 +1,33 @@
 // Adventure: fifteen short missions, one player, offline. Started by js/adventure/view.js with {mission}.
 // The list of them is js/adventure/missions.js, the things to do js/adventure/goals.js
-import { G, V, arr } from '../core.ts';
-import { MISSIONS } from '../adventure/missions.ts';
-import { GOALS, TWISTS, heat, late } from '../adventure/goals.ts';
-import { pool, stepPool, bombs } from '../adventure/boss.ts';
-import { makeHud } from '../adventure/hud.ts';
-import { facts, state } from '../adventure/state.ts';
-import * as story from '../adventure/progress.ts';
-import { earn } from '../road.ts';
+// The moving parts are in adventure/play.ts. This file is what the kit calls.
+import { facts } from '../adventure/state.ts';
 import type { Mission } from '../types/modes.ts';
-
-const LIVES = 5,
-  HEAVY_HP = 260,
-  BOMB_EVERY = 2.8;
-const ONLY = { bat: 'Bats only', sniper: 'Snipers only', rpg: 'Rockets only' };
-let S = null,
-  hud = null,
-  heard = false;
-const botGo = V();
-
-// places to stand, from the map the bots walk on
-function places(X) {
-  const open = G.bots.map?.()?.open || [],
-    dry = [],
-    wet = [];
-  for (const n of open) {
-    if (n.to.length > 1) {
-      (n.wet ? wet : dry).push(V(n.x, n.y, n.z));
-    }
-  }
-  if (dry.length < 20) {
-    dry.push(...X.spot('open'));
-  }
-  const ground = dry.filter((p) => p.y < 7),
-    high = dry.filter((p) => p.y >= 7);
-  return { ground: ground.length >= 20 ? ground : dry, high, wet };
-}
-function finish(won, why?) {
-  if (S.end) {
-    return;
-  }
-  // a boss takes a moment longer to blow up
-  const winWait = S.bosses ? 3.6 : 2.2;
-  S.end = { won, why, at: G.time + (won ? winWait : 1.6) };
-  S.time = G.time;
-  G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed');
-  G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
-  if (won) {
-    const me = G.self();
-    if (me) {
-      G.fx?.confetti?.(V(me.p.x, me.p.y + 3, me.p.z), 80);
-    }
-  }
-}
-// how many monkes are out: one fewer at the start, one more near the end
-function crowd() {
-  // in a boss fight the helpers only come when he is hurt
-  if (S.bosses) {
-    return S.bosses[0].hp < S.bosses[0].maxHp * 0.66 ? 2 : 0;
-  }
-  if (!S.m.on) {
-    return S.more;
-  }
-  const k = heat(S);
-  return Math.max(1, S.m.on - (k < 0.3 ? 1 : 0) + (k > 0.6 ? 1 : 0)) + S.more;
-}
-// a monke that just came in may be one of the big ones
-function dress(p) {
-  if (p.advAt === p.safe) {
-    return;
-  }
-  p.advAt = p.safe;
-  let big = 0;
-  for (const q of G.players.values()) {
-    if (q !== p && q.bot && q.alive && q.advBig) {
-      big++;
-    }
-  }
-  plain(p);
-  p.advBig = big < S.heavies;
-  if (!p.advBig) {
-    return;
-  }
-  // a big one is told apart by size and a hot name, and lands with a thud. js/rules.js keeps the size
-  p.scale = 1.35;
-  p.hp = p.maxHp = HEAVY_HP;
-  p.advWas = [p.name, p.look];
-  p.name = 'Heavy';
-  p.look = { ...p.look, tag: 7 };
-  G.audio?.play?.('boom', { p: p.p, vol: 0.7, pitch: 0.6 });
-  G.fx?.ring?.(V(p.p.x, p.p.y + 0.15, p.p.z), 3, 0.5, '#ff4b5f', true);
-}
-function plain(p) {
-  if (p.advWas) {
-    [p.name, p.look] = p.advWas;
-  }
-  p.advWas = null;
-}
-function twist() {
-  const t = S.m.twist;
-  if (!t || S.twisted || S.end || !late(S)) {
-    return;
-  }
-  S.twisted = true;
-  TWISTS[t[0]](S);
-  G.ui?.banner?.(t[1], t[2]);
-  G.audio?.play?.('siren', { own: 1, vol: 0.5 });
-  G.fx?.shake?.(0.4);
-}
-// a race needs wheels, also after a crash or a splat
-function wheels(me, dt) {
-  if (G.vehicles?.of?.(me.id)) {
-    S.onFoot = 0;
-    return;
-  }
-  // got out next to it on purpose: a while longer
-  const car = G.vehicles?.list?.find((v) => v.i === S.car);
-  if ((S.onFoot += dt) < (car && !car.dead && car.p.distanceTo(me.p) < 8 ? 6 : 2)) {
-    return;
-  }
-  S.onFoot = 0;
-  const q = S.list[S.n]?.p,
-    yaw = q ? Math.atan2(me.p.x - q.x, me.p.z - q.z) : me.yaw;
-  // always the same buggy, brought to me
-  if (car) {
-    G.send('veh', { i: car.i, k: 'buggy', p: arr(me.p), yaw });
-  } else {
-    S.car = G.vehicles?.spawn?.('buggy', me.p, yaw);
-  }
-  G.vehicles?.enter?.(me);
-}
-// not all of them do the same: one rushes, one keeps away and shoots, one comes round the side
-function hunt(p, me) {
-  // with a bat there is nothing to keep away for
-  if (S.m.foe == 'bat') {
-    return me.p;
-  }
-  const role = p.advBig ? 0 : p.id.charCodeAt(p.id.length - 1) % 3;
-  if (!role) {
-    return me.p;
-  }
-  const a = Math.atan2(p.p.x - me.p.x, p.p.z - me.p.z) + (role == 2 ? 1.2 : 0),
-    r = role == 2 ? 7 : 15,
-    B = G.world.bounds;
-  botGo.set(
-    Math.max(2 - B.x, Math.min(B.x - 2, me.p.x + Math.sin(a) * r)),
-    0,
-    Math.max(2 - B.z, Math.min(B.z - 2, me.p.z + Math.cos(a) * r)),
-  );
-  const y = G.world.ground(botGo.x, botGo.z, Math.max(p.p.y, me.p.y) + 2);
-  if (!isFinite(y)) {
-    return me.p;
-  }
-  botGo.y = y;
-  return botGo;
-}
-// stars: done, quick (or the banana, or few splats), never splatted
-function record() {
-  const d = G.save.data,
-    n = S.n0,
-    won = S.end.won,
-    type = S.m.goal.type;
-  if (!won) {
-    state.result = { n, won, why: S.end.why };
-    return;
-  }
-  let second = S.time <= S.m.par;
-  if (type == 'protect') {
-    second = S.gold.hp >= 0.5;
-  } else if (type == 'survive') {
-    second = S.splats <= 1;
-  }
-  const got = [true, second, !S.splats],
-    stars = got.filter(Boolean).length,
-    gain = story.gain(d, n, stars, S.m.boss);
-  d.story = story.clean(d.story);
-  d.story[n] = Math.max(d.story[n] || 0, stars);
-  if (gain) {
-    earn(gain);
-  }
-  G.save.write();
-  state.result = { n, won, stars, got, gain };
-}
+import { MISSIONS } from '../adventure/missions.ts';
+import { pool, stepPool, bombs } from '../adventure/boss.ts';
+import { G } from '../core.ts';
+import { GOALS } from '../adventure/goals.ts';
+import { makeHud } from '../adventure/hud.ts';
+import {
+  places,
+  S,
+  setSState,
+  finish,
+  heard,
+  setHeard,
+  ONLY,
+  hud,
+  setHud,
+  LIVES,
+  plain,
+  dress,
+  twist,
+  BOMB_EVERY,
+  wheels,
+  crowd,
+  hunt,
+  record,
+} from './adventure/play.ts';
 
 export default {
   facts,
@@ -192,7 +38,7 @@ export default {
       m: Mission = MISSIONS[n0 - 1] || MISSIONS[0];
     const P = places(X),
       rnd = X.rng(1000 + n0);
-    S = {
+    setSState({
       X,
       m,
       n0,
@@ -219,7 +65,7 @@ export default {
       low: 0,
       onFoot: 0,
       pool: pool(X.layer),
-    };
+    });
     S.win = () => finish(true);
     S.lose = (why) => finish(false, why);
     // where I begin: a calm place, some way from the middle
@@ -238,7 +84,7 @@ export default {
       G.vehicles?.clear?.(1e9);
     }
     if (!heard) {
-      heard = true;
+      setHeard(true);
       G.on('noswap', () => {
         if (S?.m.my && !S.end) {
           G.ui?.toast?.(ONLY[S.m.my]);
@@ -255,12 +101,12 @@ export default {
   },
   hud(root) {
     if (S) {
-      hud = makeHud(root, S, LIVES);
+      setHud(makeHud(root, S, LIVES));
     }
   },
   stop() {
     hud?.remove();
-    hud = null;
+    setHud(null);
     if (S?.m.low || S?.low) {
       G.grav = G.air;
     }
@@ -271,7 +117,7 @@ export default {
         plain(p);
       }
     }
-    S = null;
+    setSState(null);
   },
 
   // mine with my own things, unless the mission hands out something
