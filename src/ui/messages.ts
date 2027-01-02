@@ -174,6 +174,7 @@ export function placeToast() {
     away = hud.hidden || (!box && UI.$low.hidden),
     to = toastPlace(away, box);
   C(E.toast, 'loose', away);
+  C(E.toast, 'low', away && G.screen == 'home');
   if (E.toast.parentElement != to) {
     if (to == UI.$low) {
       to.insertBefore(E.toast, E.ride);

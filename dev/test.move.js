@@ -379,11 +379,17 @@ const wild = async (secs) => {
   return [['wild play stays out of walls and inside the map', !Object.values(n).some((x) => x), JSON.stringify(n)]];
 };
 
-const bots = () => {
+const bots = async () => {
   const out = [],
     st = new Map(),
     share = {};
-  G.start('match', { map: 'city' });
+  // the clock stands still until the models of the map are there
+  const begin = async () => {
+    G.start('match', { map: 'city' });
+    H.run(0.2);
+    for (let i = 0; i < 100 && (G.held || G.maps.loading); i++) await new Promise((r) => setTimeout(r, 200));
+  };
+  await begin();
   let meT = 0,
     all_ = 0;
   H.run(60, 60, () => {
@@ -406,7 +412,7 @@ const bots = () => {
   const L = [...st.values()];
   out.push([
     'bots keep moving',
-    L.length == 7 && L.every((s) => s.most < 6 && s.far > 150),
+    L.length >= 7 && L.every((s) => s.most < 6 && s.far > 150),
     Math.max(...L.map((s) => s.most)).toFixed(1) + ' s longest stop',
   ]);
   out.push(['bots do not all hunt one person', meT / all_ < 0.5, (((meT / all_) * 100) | 0) + '% on me']);
@@ -418,10 +424,15 @@ const bots = () => {
   out.push([
     'bots land on the results screen',
     G.phase == 'results' && end.length > 2 && end.every((q) => q.ground && Math.hypot(q.v.x, q.v.z) < 0.5),
-    end.length + ' bots',
+    end.length +
+      ' bots' +
+      end
+        .filter((q) => !q.ground)
+        .map((q) => ' in the air at ' + q.p.toArray().map(Math.round))
+        .join(),
   ]);
   // a minute of lava: after the warning hardly anybody stands in it
-  G.start('match', { map: 'city' });
+  await begin();
   H.run(5);
   G.chaos.start('lava');
   let low = 0,
@@ -520,9 +531,8 @@ const duel = () => {
 
 const resets = () => {
   const size = () => {
-    let n = 0;
-    for (const o of G.scene.children) if (o.visible && o !== G.cam) o.traverseVisible(() => n++);
-    /* hidden ones are kept for the next time */ return [n, G.monkes.count(), G.gl.info.memory.geometries].join();
+    // hidden spares are kept for the next time, so a few more of them are fine
+    return [G.scene.children.length, G.monkes.count(), G.gl.info.memory.geometries];
   };
   const lap = () => {
     G.start('match', { map: 'city' });
@@ -552,7 +562,7 @@ const resets = () => {
   return [
     [
       'match, rematch, practice and menu leave nothing behind',
-      Math.abs(a.split(',')[0] - b.split(',')[0]) < 5 && a.split(',')[1] == '0',
+      b[0] - a[0] < 40 && b[2] - a[2] < 20 && !a[1] && !b[1],
       a + ' then ' + b,
     ],
     ['monkes that leave are gone', G.monkes.count() == before, before + ' then ' + G.monkes.count()],

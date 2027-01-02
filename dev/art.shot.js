@@ -612,8 +612,10 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
                 }
                 if (S.near || S.layer) turn = Math.atan2(-at.x, -at.z);
                 // the discs of the lava tower are the round posts that float
-                let discs = [];
+                let discs = [],
+                  lava = null;
                 if (S.lava) {
+                  lava = (await import(new URL('js/variants/lava/state.js', document.baseURI).href)).S;
                   discs = W.map.posts
                     .filter((q) => Math.abs(q.h - q.y - 0.55) < 0.01 && q.r < 3 && q.h > 11.5)
                     .sort((a, b) => a.h - b.h);
@@ -748,7 +750,10 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
                   }
                   if (!S.crew) return;
                   if (S.lava) {
-                    me.p.copy(put(0, 25, 30));
+                    lava.t0 = G.time - 23; // it waits for the picture
+                    me.p.copy(put(0, 8, 18));
+                    me.yaw = turn;
+                    me.pitch = -0.4;
                     me.v.set(0, 0, 0);
                     me.hp = 100;
                     return ride();

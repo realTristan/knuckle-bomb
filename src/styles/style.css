@@ -477,6 +477,7 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 /* a toast over a menu, where the HUD is away */
 #toast.loose{position:fixed;left:12px;right:12px;top:max(8px,9vh);margin:0 auto;width:max-content;max-width:calc(100vw - 24px);z-index:9;pointer-events:none}
 #toast.loose.go{top:max(92px,17vh);pointer-events:auto;cursor:var(--point)}
+@media(orientation:landscape){#toast.loose.loose.low{font-size:clamp(13px,1.35vw,17px);--e:clamp(14px,2.5vw,36px);left:calc(var(--e)*2 + clamp(210px,23vw,320px));right:calc(var(--e)*2 + clamp(288px,29.7vw,430px));top:auto;bottom:calc(var(--e) + 8px);max-width:none}}
 .pause .goeson{margin:-14px 0 2px;text-align:center;font-size:16px;line-height:1.2;color:var(--dim)}.pause .goeson.hurt{color:var(--yel)}
 .sl b:empty{display:none}
 /* the names of the ten prestiges */
