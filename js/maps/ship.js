@@ -100,7 +100,7 @@ function boxes(P, m) {
   const sunk = new Plan('sunk'), b = new Batch();
   for (const [x, z, c] of [[15, 28, 0], [-21, -31, 1], [-26, 26, 2], [10, -31, 3]]) {
     fix(m, x, 0, z, 6, 3, 3);
-    b.box(BOXES[c][0], 6, 3, 3, x + 3, 1.5, z + 1.5, .08);
+    b.thing('train_box6', x + 3, .95, z + 1.5, Math.PI / 2, 1, BOXES[c][0]);
     can(sunk, x, 3, z, ...BOXES[c], true);
   }
   m.root.add(b.mesh(mats.decor));
@@ -289,6 +289,7 @@ function shove(roll, w, dt) {
   }
 }
 
+export const SCULPTS = ['sea', 'train'];
 export function match() {
   const m = newMap('ship', 44, 44, WAIT), P = [], b = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, deep: DEEP, sea: DEEP, land: [.1, .1], night: NIGHT, without: ['lava'] });
@@ -308,7 +309,7 @@ export function match() {
   b.beam('#6b7399', .06, [31.5, DECK + 9.8, -1.5], [-26, DECK + 16, 0], 0, 4);
   for (const z of [-5.5, 4.5]) { b.thing('common_bulkhead', -24.82, DECK + 4.3, z, Math.PI / 2, 1.05, '#ff8a5c'); b.thing('common_bulkhead', -24.82, DECK + 9.3, z, Math.PI / 2, 1.05, '#ffe27a'); }
   for (const s of [-1, 1]) {
-    b.beam(INK, .28, [27.5, 1.6, s * 9.4], [27.5, 3.9, s * 9.4], .05); b.box(INK, 2.2, .4, .4, 27.5, 1.8, s * 9.4, .05);
+    b.thing('sea_anchor_bare', 27.5, 4.1, s * 10.3, s > 0 ? 0 : Math.PI, 1.5);
     // life rings on the tower
     b.add(new THREE.TorusGeometry(.65, .2, 7, 16), '#ff6a3c', b.at(-29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2), .05);
   }

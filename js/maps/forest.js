@@ -244,14 +244,13 @@ function rest(P) {
 }
 
 // ---------- small made things, without blocks
-// a lantern on a crooked post. back: the way its arm points
+// a lantern on a crooked post. a: the way its arm points. Its light is .6 under the top
 function lantern(b, m, x, z, a = 0, h = 3.6, y = 0) {
-  const ax = Math.cos(a), az = Math.sin(a);
-  limb(b, '#7a4c3a', [[x, y - .1, z], [x + ax * .08, y + h * .5, z + az * .08], [x - ax * .04, y + h, z - az * .04]], .17, .12, 6, .05); limb(b, '#7a4c3a', [[x, y + h - .3, z], [x + ax * .5, y + h + .05, z + az * .5], [x + ax * 1, y + h - .05, z + az]], .1, .07, 5, .04);
-  hang(b, x + ax * .95, y + h - .15, z + az * .95); m.posts.push({ x, z, r: .18, h: y + h, y });
-  return V(x + ax * .95, y + h - .62, z + az * .95);
+  const ax = Math.cos(a), az = Math.sin(a), k = (h - .6) / 3.33;
+  b.thing('horror_lantern', x + ax * .32 * k, y, z + az * .32 * k, -a, k); m.posts.push({ x, z, r: .18, h: y + h, y });
+  return V(x + ax * .32 * k, y + h - .6, z + az * .32 * k);
 }
-function hang(b, x, y, z) { b.beam('#3b3050', .03, [x, y, z], [x, y - .2, z], 0, 4); b.cyl('#3b3050', .06, .3, .2, x, y - .26, z, .03, 6); b.cyl('#3b3050', .26, .26, .08, x, y - .84, z, .03, 6); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; b.beam('#3b3050', .025, [x + Math.cos(a) * .21, y - .34, z + Math.sin(a) * .21], [x + Math.cos(a) * .21, y - .82, z + Math.sin(a) * .21], 0, 4); } }
+function hang(b, x, y, z) { b.thing('horror_lantern_hung', x, y, z); }
 function grave(b, m, x, z, a, lean, kind) {
   const c = STONE[kind % 3], M = (px, py, pz, rx = 0) => b.at(0, 0, 0, lean, a, lean * .6).multiply(b.at(px, py, pz, rx)).premultiply(new Matrix4().makeTranslation(x, 0, z)), put = (w, h, d, py, k = c) => { const q = new Batch(); q.box(k, w, h, d, 0, 0, 0, 0); addTo(b, q, M(0, py, 0)); };
   put(1.5, .3, .8, .1); put(1.1, 1.2, .34, .85);
@@ -298,8 +297,8 @@ export function match() {
   for (const [x, z, n, a] of [[24, -9, 5, 0], [32, 9.2, 6, 0], [24, -7, 4, Math.PI / 2], [41, -6, 7, Math.PI / 2], [24, 4, 4, Math.PI / 2]]) for (let i = 0; i < n * 2; i++) { const u = i * .55, px = x + Math.cos(a) * u, pz = z + Math.sin(a) * u, l = (hash(i, x + z * 50 + 999) - .5) * .25; gr.beam('#4a4264', .05, [px, 0, pz], [px + l, 1.25, pz + l * .6], .025, 4); gr.cyl('#4a4264', .01, .1, .22, px + l, 1.36, pz + l * .6, .02, 4); if (i) gr.beam('#4a4264', .035, [px - Math.cos(a) * .55, .85, pz - Math.sin(a) * .55], [px, .85, pz], .02, 4); }
   lamp(lantern(gr, m, 30.8, 1.6, 2.6), '#9dffcf'); lamp(lantern(cb, m, 31.5, -28, 2.2));
   // upstairs under the porch roof, and one in the cellar
-  for (const [x, y, z] of [[23, 10, -23.6], [22.5, 9, -31]]) { hang(cb, x, y, z); lamp(V(x, y - .6, z)); }
-  hang(we, 3.5, 5, -36.2); lamp(V(3.5, 4.4, -36.2), GLOW); lamp(lantern(air, m, -7, 16.6, -2.2, 3.2, 6)); lamp(lantern(air, m, -18.7, 23.4, 1, 3.2, 6)); lamp(lantern(tw, m, -29.2, 32, 3.6)); lamp(lantern(pl, m, 30, 28.6, .8, 4.6), '#ffe08a');
+  for (const [x, y, z] of [[23, 10, -23.6], [22.5, 9, -31]]) { hang(cb, x, y, z); lamp(V(x, y - .53, z)); }
+  hang(we, 3.5, 5, -36.2); lamp(V(3.5, 4.47, -36.2), GLOW); lamp(lantern(air, m, -7, 16.6, -2.2, 3.2, 6)); lamp(lantern(air, m, -18.7, 23.4, 1, 3.2, 6)); lamp(lantern(tw, m, -29.2, 32, 3.6)); lamp(lantern(pl, m, 30, 28.6, .8, 4.6), '#ffe08a');
   // the well: two posts, a roof, a bucket
   for (const x of [1.5, 6.5]) we.box('#7a4c3a', .3, 3.4, .3, x, 8.2, -37.5, .05); for (const s of [-1, 1]) we.box('#6b5a94', 6.6, .2, 2.4, 4, 10.1, -37.5 + s * .95, .06, [s * .6, 0, 0]); we.beam('#96603f', .17, [1.5, 8.7, -37.5], [6.5, 8.7, -37.5], .04, 7); we.beam('#cdb48a', .04, [4, 8.6, -37.5], [4, 7.4, -37.5], 0, 4); we.cyl('#96603f', .36, .28, .6, 4, 7.1, -37.5, .05, 9); we.cyl('#4a4264', .375, .36, .09, 4, 7.28, -37.5, 0, 9);
   // the camper: wheels, bumper, lamps, an awning that has seen better days

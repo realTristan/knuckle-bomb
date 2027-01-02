@@ -201,31 +201,12 @@ const MAKE = {
   },
   palm(b, g) {
     pot(b, ORANGE, .42, .6); b.cyl(DARK, .38, .38, .06, 0, .54, 0, 0, 12);
-    for (let i = 0; i < 4; i++) turned(b, i % 2 ? '#a8663c' : '#8f5230', [[.12 - i * .008, 0], [.16 - i * .012, .1], [.19 - i * .015, .38], [.17 - i * .015, .45], [0, .45]], i * i * .012, .53 + i * .41, 0, .035, 10);
-    const crown = part(g, 'sway', .15, 2.17, 0, p => {
-      // long arched leaves with ragged edges and a pale rib
-      const leaf = (a, len, rise, drop, wide, c) => {
-        const x = Math.cos(a), z = Math.sin(a), pts = steps(12, t => [x * t * len, Math.sin(t * 2.3) * rise - t * t * drop, z * t * len]);
-        const w = steps(12, (t, i) => i == 12 ? 0 : wide * Math.sin(PI * (t * .82 + .09)) * (i % 2 ? 1 : .68));
-        p.add(swept(pts, w, w.map(v => v * .14 + (v && .012)), { fold: .42 }), c, p.at(0, .04, 0), .035);
-        p.add(swept(pts.slice(0, 11), steps(10, t => .03 * (1 - t) + .008), undefined, { n: 5 }), '#a6e563', p.at(0, .075, 0), 0);
-      };
-      for (let i = 0; i < 7; i++) leaf(i * TAU / 7, i % 2 ? 1.12 : 1.34, i % 2 ? .55 : .38, i % 2 ? .5 : .68, .27, i % 2 ? '#3fcf72' : '#22a862');
-      for (let i = 0; i < 3; i++) leaf(i * TAU / 3 + .45, .5, .68, .05, .15, '#5fdc7c');
-      p.ball('#8f5230', .17, 0, 0, 0, .035, .8);
-    });
-    for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 1.1; nana(crown, .3, Math.cos(a) * .24, -.2, Math.sin(a) * .24, 0, -a, -1.25); }
+    b.thing('common_palm_trunk', 0, .5, 0, 0, .26);
+    part(g, 'sway', 0, 2.3, .13, p => p.thing('common_palm_crown', 0, 0, 0, 0, .5));
   },
   cactus(b) {
     pot(b, BLUE, .4, .55); ring(b, CYAN, .43, .025, 0, .42, 0, PI / 2, 0);
-    const limb = (pts, w) => b.add(swept(pts, w, w, { up: [0, 0, 1], rib: .13, n: 16 }), GREEN, b.at(0, 0, 0), .045);
-    limb([[0, .45, 0], [0, .65, 0], [0, 1, 0], [0, 1.4, 0], [0, 1.66, 0], [0, 1.83, 0], [0, 1.92, 0], [0, 1.95, 0]], [.22, .25, .27, .27, .25, .18, .09, 0]);
-    for (const [s, y] of [[-1, .95], [1, 1.2]]) limb([[s * .1, y, 0], [s * .29, y - .01, 0], [s * .41, y + .07, 0], [s * .46, y + .22, 0], [s * .46, y + .42, 0], [s * .46, y + .52, 0], [s * .46, y + .57, 0]], [.13, .125, .14, .145, .13, .08, 0]);
-    for (let i = 0; i < 14; i++) { const a = i * 2.4, y = .72 + i * .075; b.beam(CREAM, .011, [Math.sin(a) * .23, y, Math.cos(a) * .23], [Math.sin(a) * .34, y + .04, Math.cos(a) * .34], 0, 4); }
-    for (const [x, y, r] of [[0, 1.94, 1], [.46, 1.79, .7]]) {
-      for (let i = 0; i < 5; i++) b.ball(PINK, .085 * r, x + Math.cos(i * TAU / 5) * .09 * r, y, Math.sin(i * TAU / 5) * .09 * r, .022, .55, 8);
-      b.ball(YEL, .065 * r, x, y + .035, 0, .018, .9, 8);
-    }
+    b.thing('train_cactus', 0, .6, 0, 0, .3);
   },
   flowers(b, g) {
     turned(b, CYAN, [[0, 0], [.22, 0], [.4, .3], [.2, .62], [.24, .75], [0, .7]]);
@@ -452,13 +433,7 @@ const MAKE = {
   },
   lantern(b, g) {
     b.beam(INK, .025, [0, 0, 0], [0, -.8, 0], 0, 5);
-    part(g, 'sway', 0, -.75, 0, p => {
-      turned(p, NAVY, [[0, 0], [.2, -.02], [.42, -.16], [0, -.18]]);
-      turned(p, NAVY, [[0, -.95], [.3, -.92], [.2, -1.05], [0, -1.08]]);
-      turned(p, CREAM, [[0, -.95], [.11, -.93], [.11, -.74], [0, -.72]], 0, 0, 0, .02, 10);
-      for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; p.beam(NAVY, .03, [Math.cos(a) * .34, -.15, Math.sin(a) * .34], [Math.cos(a) * .27, -.93, Math.sin(a) * .27], .02, 5); }
-    });
-    glow(g.getObjectByName('sway'), 'glow', ball(.25), '#ffd968', 0, -.55, 0);
+    part(g, 'sway', 0, -.75, 0, p => p.thing('horror_lantern_hung', 0, 0, 0, 0, 1.25));
   },
   neon(b, g) {
     soft(b, NAVY, 2.6, 1.4, .14, 0, 0, .07, .06);
@@ -478,7 +453,7 @@ const MAKE = {
   },
   flags(b) {
     b.rope(INK, .03, [-1.5, .4, .1], [1.5, .4, .1], .35, 10);
-    for (let i = 0; i < 7; i++) { const t = (i + .5) / 7; b.cyl([PINK, YEL, CYAN, GREEN, PURPLE, ORANGE, RED][i], .01, .2, .5, -1.5 + 3 * t, .14 - Math.sin(t * PI) * .35, .12, .025, 3, [PI, 0, 0]); }
+    for (let i = 0; i < 7; i++) { const t = (i + .5) / 7; b.thing('common_pennant', -1.5 + 3 * t, .4 - Math.sin(t * PI) * .35, .1, 0, .55, [PINK, YEL, CYAN, GREEN, PURPLE, ORANGE, RED][i]); }
     for (const s of [-1, 1]) b.ball(GOLD, .09, s * 1.5, .4, .1, .03);
   },
   mirror(b, g) {

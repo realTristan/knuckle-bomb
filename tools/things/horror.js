@@ -11,6 +11,18 @@ const peepers=(x,y,z,r,lid,skin)=>[P(U(0,two(s=>El([s*x,y,z],[r,r,r*.65]))),WHIT
   P(U(0,two(s=>El([s*x*.93,y-r*.18,z+r*.6],[r*.4,r*.45,r*.2]))),INK,{cs:.5,nl:1}),
   P(U(0,two(s=>In(.01,El([s*x,y,z],[r*1.16,r*1.16,r*.86]),Pl([s*lid[1],-1,0],s*x*s*lid[1]-y-r*lid[0])))),skin,{cs:.7})];
 
+// what hangs at the top of it: cage, glass and a moth
+const lamphead=()=>{
+  const cage=[0,1,2,3].map(i=>{const a=i*PI/2+PI/4,c=cos(a),s=sin(a);return Tu(.02,[[c*.14,3.08,s*.14],[c*.27,3.34,s*.27],[c*.15,3.6,s*.15]],.035)});
+  return[
+   P(U(.02,cage,Cy([0,3.02,0],[0,3.12,0],.1,.025,.19),Sp([0,2.98,0],.06),Cy([0,3.57,0],[0,3.72,0],.29,.03,.07),Cp([0,3.7,0],[0,3.86,0],.035)),'#4b3d73',{cl:.5,cs:.8}),
+   P(El([0,3.33,0],[.155,.2,.155]),'#ffd98a',{e:1}),
+   // the moth
+   P(U(.02,Cp([.25,3.4,.18],[.28,3.5,.2],.038,.028)),'#6a4a3a',{cs:.6}),
+   P(U(0,two(s=>Xf(El([0,0,0],[.11,.065,.018]),[.265+s*.09,3.48,.19-s*.05],[0,s*.5,s*.5]))),'#e8d9b8',{cs:.6}),
+  ];
+};
+
 const THINGS={
  // ---------- a wheezing engine on skids: gauge eyes, a grille for teeth, a patched tank, a bent pipe. Its wheel turns
  gen:[()=>{
@@ -316,16 +328,11 @@ const THINGS={
   ]},1500,{cell:.024,ink:.03}],
 
  // ---------- a lantern post that has leant on too many drunks. The light is at 3.34
- lantern:[()=>{
-  const cage=[0,1,2,3].map(i=>{const a=i*PI/2+PI/4,c=cos(a),s=sin(a);return Tu(.02,[[c*.14,3.08,s*.14],[c*.27,3.34,s*.27],[c*.15,3.6,s*.15]],.035)});
-  return[
+ lantern:[()=>[
    P(U(.07,Cy([-.32,0,0],[-.32,.16,0],.3,.05,.2),Cy([-.32,.14,0],[-.32,.4,0],.17,.05,.09),Tu(.05,[[-.32,.3,0],[-.38,1.5,0],[-.27,2.6,0],[-.38,3.35,0],[-.36,3.8,0],[-.18,3.98,0],[0,3.86,0]],[.1,.08,.07,.065,.06,.05,.045]),Tu(.03,[[-.33,3.4,0],[-.14,3.62,0],[-.2,3.8,0],[-.3,3.72,0]],.035),To([-.35,2.5,0],[0,1,0],.07,.04)),IROND,{m:1,cl:.5}),
-   P(U(.02,cage,Cy([0,3.02,0],[0,3.12,0],.1,.025,.19),Sp([0,2.98,0],.06),Cy([0,3.57,0],[0,3.72,0],.29,.03,.07),Cp([0,3.7,0],[0,3.86,0],.035)),'#4b3d73',{cl:.5,cs:.8}),
-   P(El([0,3.33,0],[.155,.2,.155]),'#ffd98a',{e:1}),
-   // the moth
-   P(U(.02,Cp([.25,3.4,.18],[.28,3.5,.2],.038,.028)),'#6a4a3a',{cs:.6}),
-   P(U(0,two(s=>Xf(El([0,0,0],[.11,.065,.018]),[.265+s*.09,3.48,.19-s*.05],[0,s*.5,s*.5]))),'#e8d9b8',{cs:.6}),
-  ]},800,{cell:.024}],
+  ...lamphead()],800,{cell:.024}],
+ // the same from a hook, hung from [0,0,0]: its light is at -.53
+ lantern_hung:[()=>lamphead().map(p=>({...p,f:Xf(p.f,[0,-3.86,0])})),500,{cell:.018}],
 
  // ---------- the trap: a crooked stake at each end, and what jingles between them. The wire is at 0.36
  trap_stake:[()=>[

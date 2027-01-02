@@ -5,6 +5,7 @@ import { Plan, Batch, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN } fro
 import { G } from '../core.js';
 
 // a box with round edges and smooth shading, for the room and the pieces in it
+export const SCULPTS = ['sea', 'train'];
 export function rounded(w, h, d, r = .08) {
   r = Math.min(r, w / 2.2, h / 2.2, d / 2.2);
   const n = r < .08 ? 3 : 5, g = new THREE.BoxGeometry(w, h, d, n, n, n), P = g.attributes.position, N = g.attributes.normal, half = [w / 2, h / 2, d / 2];
@@ -198,7 +199,7 @@ export function match() {
     return { o, x, y: o.position.y + 1.5, z: 13.2, r: .85, down: 0 };
   });
   // in the cave: crystals and toadstools in the corners
-  for (const [x, z, h, c] of [[13.4, -9.4, 1.6, CYAN], [12.7, -9.6, 1, '#b98cff'], [13.6, -8.6, .8, PINK], [5.5, 1.5, 1.1, '#b98cff']]) b.cyl(c, .02, .34, h, x, h / 2, z, .05, 5, [0, 0, (x % 1 - .5) * .5]);
+  for (const [x, z, k, c] of [[13.3, -9.2, 1.15, CYAN], [12.35, -9.5, .6, '#b98cff'], [13.45, -8.15, .55, PINK], [5.6, 1.4, .8, '#b98cff']]) b.thing('sea_gems', x, 0, z, x * 5, k, c);
   for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) { b.cyl(CREAM, r * .35, r * .45, r * 1.6, x, r * .8, z, .04, 8); b.ball(PINK, r, x, r * 1.6, z, .05, .6); b.ball(CREAM, r * .2, x + r * .35, r * 2.05, z, 0); }
   for (let i = 0; i < 9; i++) top.cyl('#5f5478', .45 - i % 3 * .1, .02, 1 + i % 3 * .5, 5.8 + i, 5.8 - i % 3 * .25, -9.6, .05, 6);
   // the tree: big trunks outside, beams over the room and leaves up high

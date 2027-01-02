@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { V } from '../core.js';
 import { toon } from '../toon.js';
 import { Vinyl } from './soft.js';
-import { mats, INK, YEL, CREAM, PINK, CYAN } from './build.js';
+import { Batch, mats, INK, YEL, CREAM, PINK, CYAN } from './build.js';
 
 const RED = '#e8333f', DARK = '#3b2b66', STEEL = '#c3cbe0', SOOT = '#2a2233', BRASS = '#ffb52e';
 
@@ -14,19 +14,6 @@ function lathe(b, c, side, x = 0, y = 0, z = 0, ink = .045, seg = 18) {
 }
 
 const SHAPES = {
-  pump(b, c = RED) {
-    b.cushion(STEEL, 1.2, .2, .8, 0, .1, 0, { r: .08, puff: .02 });
-    b.cushion(c, 1, 1.6, .6, 0, .98, 0, { r: .2, puff: .06 });
-    b.cushion(CREAM, 1.14, .38, .72, 0, 1.92, 0, { r: .16, puff: .07 });
-    lathe(b, YEL, [[0, 0], [.14, 0], [.12, .06], [.26, .14], [.26, .24], [.16, .3], [0, .31]], 0, 2.09);
-    b.cushion(DARK, .68, .46, .1, 0, 1.4, .3, { r: .05, puff: .01, seg: 4 });
-    b.cushion(CYAN, .54, .16, .06, 0, 1.48, .35, { r: .03, puff: 0, ink: .02, seg: 3 });
-    for (const x of [-.18, 0, .18]) b.egg(CREAM, x, 1.28, .35, .06, .06, .04, .02, 0, 8);
-    b.egg(YEL, 0, .7, .32, .22, .22, .05, .025);
-    b.egg(c, 0, .68, .36, .09, .12, .04, .015, 0, 8);
-    b.bend(INK, [[.46, 1.6, .1, .055], [.74, 1.3, .15, .055], [.72, .55, .2, .055], [.56, .45, .24, .055], [.52, 1, .28, .055]], 7, .02);
-    b.tube(STEEL, .08, [.52, 1.02, .28], [.5, 1.24, .38], .03, 8);
-  },
   pumpStump(b) {
     b.cushion(SOOT, 1.2, .2, .8, 0, .1, 0, { r: .08, puff: .02 });
     lathe(b, SOOT, [[.44, 0], [.38, .28], [.42, .52], [.28, .42], [.24, .66], [.12, .4], [0, .45]], 0, .16, 0, .04, 9);
@@ -89,12 +76,6 @@ const SHAPES = {
     b.cushion(INK, .84, .28, .08, -.14, .42, .41, { r: .03, puff: 0, ink: .02, seg: 3 });
     for (const x of [-.5, .5]) b.egg(DARK, x, .05, .2, .14, .08, .14, .025, 0, 8);
   },
-  trash(b, c = '#35b48a') {
-    lathe(b, c, [[0, 0], [.36, 0], [.39, .05], [.44, .5], [.47, .55], [.45, .6], [.47, 1], [.46, 1.05], [0, 1.05]]);
-    lathe(b, STEEL, [[.46, 1.01], [.52, 1.05], [.5, 1.11], [.3, 1.2], [0, 1.23]]);
-    b.ring(DARK, .11, .035, 0, 1.24, 0, 1, 0, 6.2832, .025, 14);
-    b.egg(CREAM, 0, .78, .45, .13, .13, .03, .02);
-  },
   cone(b, c = '#ff7a1f') {
     b.cushion(c, .7, .12, .7, 0, .06, 0, { r: .05, puff: .02, seg: 4 });
     lathe(b, c, [[.27, .1], [.2, .34]], 0, 0, 0, .035, 14);
@@ -113,24 +94,34 @@ const SHAPES = {
     lathe(b, RED, [[.06, .445], [.085, .455], [.07, .5], [0, .51]], 0, 0, 0, .018, 10);
     b.egg('#d6fff0', -.07, .335, .095, .018, .045, .012, 0, 0, 6);
   },
-  bell(b, c = BRASS) {
-    for (const s of [1, -1]) { b.bend(DARK, [[.44 * s, 0, 0, .075], [.47 * s, .5, 0, .06], [.4 * s, .9, 0, .055]], 7, .03); }
-    b.tube(DARK, .06, [-.42, .93, 0], [.42, .93, 0], .03, 8);
-    lathe(b, c, [[0, .36], [.34, .24], [.41, .2], [.38, .28], [.28, .38], [.24, .62], [.18, .76], [.07, .82], [0, .83]]);
-    b.tube(c, .05, [0, .8, 0], [0, .92, 0], .025, 8);
-    b.egg(DARK, 0, .22, 0, .09, .09, .09, .025, 0, 10);
-    b.ring(CREAM, .285, .022, 0, .4, 0, 1, 0, 6.2832, .012, 20);
-  },
   can(b) { lathe(b, '#ffffff', [[0, -.16], [.1, -.15], [.11, -.1], [.11, .1], [.1, .15], [0, .16]], 0, 0, 0, .025, 10); lathe(b, STEEL, [[.085, .15], [.085, .18], [0, .18]], 0, 0, 0, .012, 10); },
 };
+
+// the sculpted ones (js/things.js): their size, then each piece and where it sits on the floor piece
+const SCULPTED = {
+  pump: [.84, ['zombieride_pump']],
+  trash: [.62, ['horror_bin'], ['horror_bin_lid', 0, 1.84, -.8]],
+  bell: [.4, ['horror_bell'], ['horror_bell_bell', 0, 2.44, 0]],
+};
+function sculpted(kind, colour) {
+  const [k, ...parts] = SCULPTED[kind], b = new Batch();
+  for (const [name, x = 0, y = 0, z = 0] of parts) b.thing(name, x * k, y * k, z * k, 0, k, colour);
+  return b.mesh(mats.decor);
+}
 
 // an instanced shape and its outline, `n` places. Geometry is made once per map and dropped with it
 export class Many {
   constructor(root, kind, colour, n, mat) {
-    const b = new Vinyl(); SHAPES[kind](b, colour || undefined);
-    const o = b.mesh(mat), g = o.geometry, count = g.attributes.position.count, aM = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) aM[i * 4] = .5;
-    g.setAttribute('aM', new THREE.BufferAttribute(aM, 4));
+    let o;
+    if (SCULPTED[kind]) { o = sculpted(kind, colour); mat = mats.decor; }
+    else {
+      const b = new Vinyl(); SHAPES[kind](b, colour || undefined);
+      o = b.mesh(mat);
+      const count = o.geometry.attributes.position.count, aM = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) aM[i * 4] = .5;
+      o.geometry.setAttribute('aM', new THREE.BufferAttribute(aM, 4));
+    }
+    const g = o.geometry;
     this.body = new THREE.InstancedMesh(g, mat, n);
     this.ink = o.children[0] ? new THREE.InstancedMesh(o.children[0].geometry, mats.ink, n) : null;
     const white = new THREE.Color('#ffffff');

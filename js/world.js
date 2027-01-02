@@ -273,7 +273,7 @@ function addSigns(map) {
   L.forEach((s, i) => {
     const k = map.words.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 8, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
     // the words stand just in front of their board
-    const off = s.w / 8 * .09, X = s.x + q * off, Z = s.z + c * off, board = s.flat ? -1 : boards.push([s.x, s.y, s.z, s.ry || 0, s.w / 8]) - 1;
+    const off = s.w / 8 * .09, X = s.x + q * off, Z = s.z + c * off, board = s.flat || s.bare ? -1 : boards.push([s.x, s.y, s.z, s.ry || 0, s.w / 8]) - 1;
     [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([a, b], j) => p.set(s.flat ? [s.x + a, s.y, s.z - b] : [X + c * a, s.y + b, Z - q * a], i * 12 + j * 3));
     uv.push(u, v - .125, u + .5, v - .125, u + .5, v, u, v); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
     const hold = [];

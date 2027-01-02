@@ -198,7 +198,7 @@ export function match() {
       if (level > .35 && p.p.y < 1.6 && x > SINK.x0 && x < SINK.x1 + 6 && z > SINK.z0 && z < SINK.z1) { p.p.x += 7.5 * level * dt; p.p.z += (-26.5 - z) * .25 * level * dt; }
     }
   };
-  m.labels.push({ t: 'HOT', c: '#ff8a5a', x: 26, y: 3, z: 40, w: 5, ry: Math.PI }, { t: 'SNACKS', c: YEL, x: -22, y: 11, z: -54.5, w: 14 }, { t: 'NO MICE', c: CYAN, x: -30, y: 22, z: -54.5, w: 16 });
+  m.labels.push({ t: 'HOT', c: '#ff8a5a', x: 26, y: 3, z: 40, w: 5, ry: Math.PI, bare: true }, { t: 'SNACKS', c: YEL, x: -22, y: 11, z: -54.5, w: 14 }, { t: 'NO MICE', c: CYAN, x: -30, y: 22, z: -54.5, w: 16 });
   m.spawns = [[-40, 0, 40], [-18, 0, 42], [2, 0, 42], [41, 0, 42], [42, 0, 24], [42, 0, -18], [42, 0, -43], [14, 0, -40], [-6, 0, -34], [-42, 0, -15], [-42, 0, 30], [-14, 0, 12], [12, 0, -12], [-28, 0, 8]].map(p => spot(...p));
   m.crates = [[.5, 5, .5], [15, 5, -23], [4.5, 9, -41.3], [-41.5, 7, -6], [-26, 0, 8], [12, 0, 25], [28, 0, 8], [-6, 0, -38], [0, 0, 40], [-36, 0, 14], [34, 0, -24]].map(p => V(...p));
   m.spots = { buggy: spot(-14, 0, 31, 0), buggy2: spot(14, 0, 7, 2), tank: spot(-17, 0, 8, 1), chopper: spot(7, 0, -34, 2), banana: V(.5, 5.5, 2),

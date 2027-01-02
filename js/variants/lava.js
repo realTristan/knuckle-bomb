@@ -44,7 +44,7 @@ function discMesh(r, c, spring) {
   b.cyl('#fff6e6', r * .82, r * .82, .06, 0, .01, 0, 0, 18);
   b.cyl('#3b2b66', r * .6, r * .3, .34, 0, -.5, 0, .05, 12);
   for (let i = 0; i < 6; i++) b.box('#ffcb1f', .22, .16, .22, Math.cos(i * 1.047) * r * .93, -.18, Math.sin(i * 1.047) * r * .93, .03, -i * 1.047);
-  if (spring) { b.cyl('#2a2233', .85, .92, .16, 0, .1, 0, .04, 16); b.cyl('#4be1ff', .7, .7, .12, 0, .2, 0, .03, 16); }
+  if (spring) b.thing('common_pad', 0, .03, 0, 0, .5);
   return b.mesh(mats.decor, true);
 }
 // where a disc is at this moment. Sideways, in and out, or up and down: never far enough to get out of reach
@@ -101,8 +101,7 @@ function build(seed, at) {
   // the flag on top, what everybody is after
   const g = new Batch();
   g.cyl('#fff6e6', .12, .16, 5, cx, tower.top + 2.5, cz, .05, 8);
-  g.box('#ee2f78', 2.2, 1.3, .12, cx + 1.15, tower.top + 4.2, cz, .06);
-  g.ball('#ffcb1f', .4, cx, tower.top + 5.3, cz, .05);
+  g.thing('common_flag', cx, tower.top + 4.2, cz, 0, 1, '#ee2f78').thing('common_flagtop', cx, tower.top + 5, cz);
   g.cyl('#ffcb1f', 2, 2.2, .1, cx, tower.top + .04, cz, .03, 20);
   tower.flag = g.mesh(mats.decor, true);
   tower.lava = lavaMesh();

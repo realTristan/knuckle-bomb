@@ -214,19 +214,6 @@ const THINGS={
   P(U(0,To([0,.3,0],[0,1,0],.68,.09),To([0,-.3,0],[0,1,0],.68,.09)),ORANGE_,{cl:.5}),
  ],260,{cell:.05,ink:.05}],
 
- // ---------- the light on a corner of an arena, from the top of the wall. It looks to +z
- flood:[()=>{
-  const pole=[[0,0,0],[0,1,-.05],[0,2.1,-.12],[0,3,.05],[0,3.35,.35]];
-  const heads=[[-.55,3.35,.45,-.35],[.55,3.38,.45,.35],[0,3.95,.4,0]],head=([x,y,z,a],f)=>Xf(f,[x,y,z],[.55,a,0]);
-  return[
-   P(U(.04,Tu(.04,pole,.2)),GOLD,{cl:.4,cf:(x,y,z)=>fract((y+z*.4)/.9)<.5?NIGHT:GOLD}),
-   P(U(.05,Cy([0,0,0],[0,.22,0],.45,.06,.36),Cp([-.5,3.32,.3],[.5,3.34,.3],.12),Cp([0,3.3,.3],[0,3.85,.3],.12)),IRON,{m:1,cl:.4}),
-   P(U(0,heads.map(h=>head(h,Su(.03,U(.12,Cy([0,0,-.3],[0,0,.2],.3,.1,.42),Sp([0,0,-.28],.25)),Cy([0,0,.16],[0,0,.6],.33,.02))))),'#5a4a86',{m:1,cl:.5}),
-   P(U(0,heads.map(h=>head(h,El([0,0,.17],[.34,.34,.12])))),'#fff3b0',{e:1}),
-   // heavy lids: it has been a long shift
-   P(U(0,heads.map(h=>head(h,In(.02,Su(.02,Sp([0,0,.14],.44),Sp([0,0,.14],.35)),Pl([0,-1,-.25],-.17),Pl([0,0,-1],-.14))))),ORANGE_,{cl:.4,cs:.7}),
-  ]},900,{cell:.032}],
-
  // ---------- a torn flag, 2.4 long from its pole at x 0, and the head carved on top of the mast
  flag:[()=>{
   const wave=x=>.2*sin(x*2.7)*min(1,x*1.4),sheet=(t,f)=>mk((x,y,z)=>max((abs(z-wave(x))-t)*.7,f(x,y+.07*x*sin(x*1.9))),[-.1,-.9,-.45,2.5,.9,.45]);

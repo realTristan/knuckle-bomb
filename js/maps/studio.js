@@ -81,7 +81,7 @@ function western(P, m, b) {
   // the water tower
   for (const [x, z] of [[-42, 36], [-37, 36], [-42, 41], [-37, 41]]) { b.cyl('#8d5a3a', .25, .3, 8, x, 4, z, .05, 7); m.posts.push({ x, z, r: .35, h: 8 }); }
   b.cyl('#b9713f', 3.6, 3.6, 4, -39.5, 10, 38.5, .1, 14); b.cyl('#c8452f', .2, 4.2, 2.2, -39.5, 13.1, 38.5, .09, 14); for (const y of [9, 11]) b.cyl(INK, 3.66, 3.66, .25, -39.5, y, 38.5, 0, 14);
-  for (const [x, z] of [[-42, 2], [-19, -20], [-19, 40]]) { b.cyl('#2f8f4a', .5, .6, 4, x, 2, z, .08, 8); b.ball('#2f8f4a', .5, x, 4, z, .07); for (const q of [-1, 1]) { b.cyl('#3ba556', .3, .3, 1.2, x + q * .9, 2.2 + q * .3, z, .06, 7, [0, 0, Math.PI / 2]); b.cyl('#3ba556', .3, .3, 1.4, x + q * 1.4, 2.9 + q * .3, z, .06, 7); } m.posts.push({ x, z, r: .6, h: 4.3 }); }
+  for (const [x, z] of [[-42, 2], [-19, -20], [-19, 40]]) { b.thing('train_cactus', x, 0, z, Math.atan2(-x, -z), .92); m.posts.push({ x, z, r: .6, h: 4.3 }); }
 }
 
 function space(P, m, b) {
@@ -126,7 +126,7 @@ function castle(P, m, b) {
   for (const [x, z] of [[18, -28], [28, 30], [40, 8], [18, 28]]) crateStack(court, x, z);
   court.fill(24, 0, -32, 2, 3, 5, plank); court.fill(22, 0, 34, 6, 3, 1, (i, j) => j == 2 && i % 2 ? null : stone(i, j, 0));
   P.push(court);
-  for (const [x, z, c] of [[19, -16.5, PINK], [19, 6, CYAN], [40, -6, YEL], [30, 16, PINK]]) { b.cyl(INK, .12, .16, 7, x, 3.5, z, .04, 7); b.box(c, .14, 2.6, 2, x, 5.4, z + 1.1, .05); b.ball(YEL, .3, x, 7.2, z, .04); m.posts.push({ x, z, r: .2, h: 7 }); }
+  for (const [x, z, c] of [[19, -16.5, PINK], [19, 6, CYAN], [40, -6, YEL], [30, 16, PINK]]) { b.cyl(INK, .12, .16, 7, x, 3.5, z, .04, 7); b.thing('common_flag', x, 5.9, z, -Math.PI / 2, 1.3, c).thing('common_flagtop', x, 7, z); m.posts.push({ x, z, r: .2, h: 7 }); }
 }
 
 // ---------- the hall: painted backdrops, lamps on girders, cameras
@@ -208,6 +208,7 @@ function board(n) {
   clap.querySelector('.studio-arm').animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(-30deg)', offset: .35 }, { transform: 'rotate(-30deg)', offset: .48 }, { transform: 'rotate(0deg)', offset: .55 }, { transform: 'rotate(0deg)' }], { duration: 2000 });
 }
 
+export const SCULPTS = ['train'];
 export function match() {
   const m = newMap('studio', 44, 44, WAIT), P = [], b = new Batch(), g = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, land: [47, 47], without: ['ice'], rev: 0 });

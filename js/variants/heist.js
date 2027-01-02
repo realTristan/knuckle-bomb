@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, arr, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { thing } from '../world/build.js';
 import { teamBanana } from '../icons.js';
 
 const WIN = 3, BASE = 4.6, TAKE = 1.9, HOME = 0, HELD = 1, DOWN = 2, BACK = 15, WALLS = 45, SLOW = 7.5;
@@ -112,16 +113,12 @@ function build() {
     g.add(pole);
     part(paint([
       [new THREE.CylinderGeometry(.11, .15, 6, 10), '#fff6e6', 0, 3, 0],
-      [new THREE.SphereGeometry(.26, 12, 9), '#ffcb1f', 0, 6.15, 0],
       [new THREE.CylinderGeometry(.34, .45, .35, 12), INK, 0, .2, 0],
     ]), body, ink, pole).castShadow = true;
-    const f = new THREE.Shape();
-    f.moveTo(0, .65); f.quadraticCurveTo(1.2, .95, 2.4, .6); f.lineTo(1.75, 0); f.lineTo(2.4, -.6); f.quadraticCurveTo(1.2, -.35, 0, -.65);
-    const cloth = part(paint([
-      [new THREE.ExtrudeGeometry(f, { depth: .06, bevelThickness: .04, bevelSize: .04, bevelSegments: 1 }), col, .1, 0, 0],
-      [new THREE.CylinderGeometry(.3, .3, .2, 16).rotateX(Math.PI / 2), '#ffcb1f', .85, 0, .03],
-    ]), body, ink, pole);
-    cloth.position.y = 5.2;
+    const cloth = thing('common_flag', col), top = thing('common_flagtop');
+    cloth.position.y = 5.2; top.position.y = 6;
+    for (const o of [cloth, top]) o.traverse(q => { q.userData.shared = true; });
+    pole.add(cloth, top);
     // their banana: gold, with a ring in the team colour
     const nana = new THREE.Group(), name = G.assets?.geo.goldban ? 'goldban' : 'banana';
     const gold = G.assets?.geo[name] ? G.assets.mesh(name) : null;

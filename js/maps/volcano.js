@@ -161,12 +161,13 @@ export function match() {
   pool(m, 0, 0, 10, 10, .08);
   const sea = pool(m, 0, 0, 80, 80, DRY);
   sea.visible = false;
-  const glow = new THREE.MeshBasicMaterial({ color: '#4a2438' }), lamps = new Batch();
-  for (const s of [1, -1]) {
-    for (const [x, z] of [[-27.5, -27.5], [-27.5, 27.5]]) lamps.ball('#ffffff', .55, s * x, 11.4, s * z, 0);
-    lamps.ball('#ffffff', .5, s * -18.4, 11.4, s * -6.6, 0); lamps.ball('#ffffff', .6, s * 4.4, 11.4, s * -19, 0);
+  const glow = new THREE.MeshBasicMaterial({ color: '#4a2438' }), lamps = new Batch(), cages = new Batch();
+  const LAMPS = [[-18.4, 11.4, -6.6, .5], [4.4, 11.4, -19, .6], [-27.5, 11.4, -27.5, .55], [-27.5, 11.4, 27.5, .55]];
+  for (const [x, y, z, r] of [...[1, -1].flatMap(s => LAMPS.map(([x, y, z, r]) => [s * x, y, s * z, r])), [0, 17.4, 0, .45]]) {
+    lamps.ball('#ffffff', r, x, y, z, 0);
+    cages.thing('common_bulbcage', x, y, z, [-Math.PI / 2, 0, 0], r / .29);
   }
-  lamps.ball('#ffffff', .45, 0, 17.4, 0, 0);
+  m.root.add(cages.mesh(mats.decor, true));
   m.root.add(lamps.mesh(glow));
   (m.own ||= []).push(glow);
 
