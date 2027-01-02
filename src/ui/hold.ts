@@ -9,8 +9,8 @@ import { G, clamp } from '../core.ts';
 import { touchIcon } from '../input.ts';
 import { cap } from './dom.ts';
 
-/** ms: a press let go sooner than this was a tap */
-const TAP = 350,
+/** ms: a press let go sooner than this was a tap. Wide, because a slow phone sees only a frame every so often */
+const TAP = 600,
   TOLD = 1500;
 let box: HTMLElement | null = null,
   ringEl: HTMLElement,
@@ -20,6 +20,7 @@ let box: HTMLElement | null = null,
   owner = '',
   was = false,
   downAt = 0,
+  peak = 0,
   tapped = -1e9;
 
 function build() {
@@ -51,8 +52,12 @@ function taps(holding: boolean, share: number) {
     now = performance.now();
   if (down && !was) {
     downAt = now;
-  } else if (!down && was && holding && now - downAt < TAP && share < 0.9) {
+    peak = 0;
+  } else if (!down && was && holding && now - downAt < TAP && peak < 0.9) {
     tapped = now;
+  }
+  if (down) {
+    peak = Math.max(peak, share);
   }
   was = down;
   return holding && !down && now - tapped < TOLD;
