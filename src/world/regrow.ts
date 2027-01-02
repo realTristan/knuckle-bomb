@@ -18,8 +18,16 @@ function occupied(m, id) {
   const x = m.X[id],
     y = m.Y[id],
     z = m.Z[id];
+  // a bent block (bend.ts) reaches beyond its cell
+  const out = m.bent?.[id] ? 0.7 : 0;
   const inside = (p, r, h) =>
-    p && p.x + r > x && p.x - r < x + 1 && p.z + r > z && p.z - r < z + 1 && p.y < y + 1.05 && p.y + h > y - 0.05;
+    p &&
+    p.x + r > x - out &&
+    p.x - r < x + 1 + out &&
+    p.z + r > z - out &&
+    p.z - r < z + 1 + out &&
+    p.y < y + 1.05 + out &&
+    p.y + h > y - 0.05;
   for (const p of G.players.values()) {
     if (p.alive && inside(p.p, p.r * p.scale + 0.2, p.h * p.scale + 0.1)) {
       return true;

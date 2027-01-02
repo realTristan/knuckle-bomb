@@ -24,6 +24,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['wild', 'extra'];
@@ -382,7 +383,16 @@ export function match() {
   Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, stars: 1, without: ['lava', 'ice'] });
   m.hazard = (x, y) => (y < 0.5 ? 'void' : '');
   const isle = (name, list) => {
-    const s = new Plan(name);
+    // grass with a round rim, the earth under it bevelled in to the rock
+    const rims = list.map(([cx, cz, R, h]) => {
+      const top = disc(cx, cz, R + 0.15),
+        under = disc(cx, cz, R - 0.7);
+      return where(
+        (_, y) => y > h - 2.5 && y < h + 0.5,
+        (x, y, z) => (y < h - 1.5 ? under(x, y, z) : top(x, y, z)),
+      );
+    });
+    const s = new Plan(name, { shape: union(...rims) });
     for (const l of list) {
       island(s, m, b, ...(l as [number, number, number, number]));
     }

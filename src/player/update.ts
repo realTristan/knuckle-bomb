@@ -144,7 +144,7 @@ export const frozen = () =>
 /** Seconds of jetpack for this player: upgrades and mode shorten or lengthen it. Also used by HUD and bots. */
 export function jetTime(p) {
   const horror = G.mode == 'horror' ? p.tank || 1 : 1;
-  return T.jetTime * fuelOf(p) * (G.mode == 'duel' ? 0.5 : horror);
+  return T.jetTime * fuelOf(p) * (G.mode == 'duel' || G.variant?.rounds ? 0.5 : horror);
 }
 
 // zoom of a weapon: how much bigger things look and how fast you walk

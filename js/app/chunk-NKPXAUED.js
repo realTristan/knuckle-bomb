@@ -1,0 +1,1 @@
+import{b as d}from"./chunk-A4RL62LA.js";function u(r,t){let s=new Map,n=[0,0],e=(i,o)=>{s.set(i.id,o),n[o]++};for(let i of r)i.side>=0&&n[i.side]<t&&e(i,i.side);for(let i of r)s.has(i.id)||e(i,+(n[0]>n[1]));return s}var f=d(()=>{});export{u as a,f as b};

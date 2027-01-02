@@ -27,6 +27,7 @@ import { danceKey } from './extras/list.ts';
 import { G, useGame, M, colourOf, topOf, camP, camF, near, B, C, X } from './monkes/common.ts';
 import { fadeable, drop, get } from './monkes/body.ts';
 import { startTags, tags } from './monkes/tags.ts';
+import { TEAM } from './monkes/common.ts';
 import { makeShared, ices, bubbles, crown, rings, flames, put, flameGeometry } from './monkes/shared.ts';
 import { endShow, flash, onHurt, onDie, onSpawn, onAct, tickHat } from './monkes/events.ts';
 import { snap, follow } from './monkes/remote.ts';
@@ -72,6 +73,8 @@ export function init(g) {
     count: () => M.size,
   };
   G.on('hurt', onHurt);
+  // bodies and rings take the team colours of the settings, like the names, walls and HUD
+  G.on('colours', () => G.PAL.team?.forEach((c, t) => TEAM[t].set(c)));
   G.on('die', onDie);
   G.on('spawn', onSpawn);
   G.on('gone', (d) => drop(d.id));

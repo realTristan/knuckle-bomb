@@ -106,7 +106,9 @@ export function drawOpts() {
     at = host.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.o : '',
     top = el('header'),
     done = el('button', 'btn yel big', 'Done'),
-    rows = el('div', 'rows');
+    rows = el('div', 'rows'),
+    // a switch pressed down the list must not send you back to its top
+    scrolled = $('.rows', host)?.scrollTop || 0;
   done.type = 'button';
   done.dataset.act = 'noopts';
   done.dataset.snd = 'back';
@@ -167,7 +169,7 @@ export function drawOpts() {
     w.append(el('span', '', 'Weather'), b);
     rows.append(w);
   }
-  if (mode == 'duel' && !pub) {
+  if ((mode == 'duel' && !pub) || options.KINDS[o.kind]?.rounds) {
     rows.prepend(fights.ruleRow(o.rule, fixed, (v) => setOpt('rule', v)));
   }
   rows.append(matchcode.field(mode, o, fixed, useCode));
@@ -175,6 +177,7 @@ export function drawOpts() {
     rows.append(el('p', '', pub ? 'Same for everyone online' : 'The host picks these'));
   }
   host.replaceChildren(top, rows, done);
+  rows.scrollTop = scrolled;
   if (at) {
     $(`[data-o=${at}]`, host)?.focus({ preventScroll: true });
   }

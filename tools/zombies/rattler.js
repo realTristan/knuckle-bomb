@@ -102,6 +102,6 @@ function cracked(){
  const strip=a=>In(.008,Of(sk,.04),Xf(Bx([0,0,0],[.2,.062,.4],.03),[.36,1.14,.34],[0,0,a]),F((x,y,z)=>.1-z));
  return[P(U(.012,a,b),VOID,{r:.9,nl:1,cs:.45}),P(U(.01,strip(.65),strip(-.65)),'#e8a06a',{r:.8,cs:.6})];
 }
-ZADD('rattler',{head:[skull,.022,1050],jaw:[jaw,.018,220,.022],body:[body,.019,1300,.022],arm:[arm,.021,390,.022],leg:[leg,.022,240,.022],leg2:[leg2,.02,260,.022],
- pile:[pile,.023,1500,.024],crack:[cracked,.017,120,.018]});
+ZADD('rattler',{head:[skull,.022,600],jaw:[jaw,.018,190,.022],body:[body,.019,700,.022],arm:[arm,.021,260,.022],leg:[leg,.022,170,.022],leg2:[leg2,.02,190,.022],
+ pile:[pile,.023,700,.024],crack:[cracked,.017,120,.018]});
 })();

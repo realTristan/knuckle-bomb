@@ -13,6 +13,7 @@ import { GOLD, goldOf } from './skins/i.gold.ts';
 import { STYLES, TITLES } from './names.ts';
 import * as season from './season.ts';
 import { FAN, live } from './creators.ts';
+import * as beta from './beta.ts';
 // furniture is bought in the hideout, not on the road
 import { spent as furnished } from './hideout/items.ts';
 import { LISTS, EXTRA } from './extras/list.ts';
@@ -102,15 +103,33 @@ export const creOf = (kind, key) => {
   }
   return Number(LISTS[kind]?.[key]?.[4]) | 0;
 };
+// 1 for the beta tester rewards (beta.ts): everybody with the mark in the save has them, nobody else ever will
+export const betaOf = (kind, key) => {
+  if (kind == 'skin') {
+    return SKIN_LIST[key]?.beta ? 1 : 0;
+  }
+  if (kind == 'avatar') {
+    return FITS[key]?.[2].beta | 0;
+  }
+  if (kind == 'title') {
+    return TITLES[key]?.[1] == 'beta' ? 1 : 0;
+  }
+  return Number(LISTS[kind]?.[key]?.[5]) | 0;
+};
 // without a YouTube key there is no creator program, so its locked cards are not shown
 export const listed = (kind, key) =>
   (!creOf(kind, key) && wonOf(kind, key) != trophies.SNAP) || live() || owns(kind, key);
-export const onlyEarned = (kind, key) => !!(presOf(kind, key) || wonOf(kind, key) || creOf(kind, key));
-// those three kinds are yours by what the save d says and by nothing else: true or false, null for everything else
+export const onlyEarned = (kind, key) =>
+  !!(presOf(kind, key) || wonOf(kind, key) || creOf(kind, key) || betaOf(kind, key));
+// those four kinds are yours by what the save d says and by nothing else: true or false, null for everything else
 export function earned(d, kind, key) {
   const pr = presOf(kind, key),
     w = wonOf(kind, key),
     c = creOf(kind, key);
+  // the secret code has nothing to do with these
+  if (betaOf(kind, key)) {
+    return beta.has(d);
+  }
   if (c) {
     return c == FAN ? d.fan === true : (d.creator?.level | 0) >= c;
   }

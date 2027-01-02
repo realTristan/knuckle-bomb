@@ -3,6 +3,7 @@
 import { G, clamp } from '../core.ts';
 import { pad, S, tap } from './state.ts';
 import { cycle } from './weapons.ts';
+import { letters } from '../ui/padkeys.ts';
 import { pause } from './pointerlock.ts';
 
 // gamepad, standard layout
@@ -36,6 +37,13 @@ function stickButton() {
 export function pollPad(play) {
   if (pad.i < 0) {
     return;
+  }
+  // until the first pad has done something, the one that is pressed is the one in the hand (a phantom, a spare)
+  if (!pad.on) {
+    const other = [...(navigator.getGamepads?.() || [])].find((q) => q?.buttons.some((b) => b.pressed));
+    if (other) {
+      pad.i = other.index;
+    }
   }
   const g = navigator.getGamepads?.()[pad.i];
   if (!g) {
@@ -119,6 +127,10 @@ function padMenu(i) {
     S.held0 = e;
     key(e, 'keydown', 'Enter');
     return;
+  }
+  // a pad cannot type: A on a room code or the name brings up letters
+  if (i == 0 && !none && e.matches('input[type=text],input:not([type])')) {
+    return letters(e);
   }
   if (i == 0 && !none) {
     return e.click();

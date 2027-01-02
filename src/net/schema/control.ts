@@ -45,7 +45,15 @@ const opts = shape({
   hardcore: opt(bool),
 }); // see js/options.js
 export const CONTROL = {
-  hi: shape({ v: int(0, 999), n: name, look, rank: opt(int(0, 7)), pr: opt(int(0, 10)), view: opt(bool) }), // view: only watching, see net.js
+  hi: shape({
+    v: int(0, 999),
+    n: name,
+    look,
+    rank: opt(int(0, 7)),
+    pr: opt(int(0, 10)),
+    view: opt(bool),
+    side: opt(int(0, 1)),
+  }), // view: only watching, see net.js. side: picked in a 2v2 lobby
   look,
   // my rank changed while in the room: a prestige
   rank: shape({ rank: int(0, 7), pr: int(0, 10) }),

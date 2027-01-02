@@ -43,14 +43,17 @@ const clownnose=()=>[
 ];
 // the grin round the way in. Origin: on the wall, on the floor, middle of the door
 const grin=()=>{
- const lips=U(.2,Tu(.12,[[4.6,7.1,.12],[4.1,6.15,.22],[3.2,5.5,.25],[1.8,5.2,.25],[0,5.4,.28],[-1.8,5.2,.25],[-3.2,5.5,.25],[-4.1,6.15,.22],[-4.6,7.1,.12]],[.22,.4,.5,.52,.42,.52,.5,.4,.22]),
-  two(s=>Tu(.1,[[s*3.2,5.45,.2],[s*3.28,3.2,.14],[s*3.12,.35,.14]],[.4,.3,.34])));
- const tooth=(x,h,w=.34)=>Bx([x,5-h/2,.02],[w,h/2,.17],.16);
+ const lips=U(.2,Tu(.12,[[4.6,7.3,.12],[4.1,6.25,.22],[3.1,5.55,.25],[1.6,5.2,.25],[0,5.45,.28],[-1.6,5.2,.25],[-3.1,5.55,.25],[-4.1,6.25,.22],[-4.6,7.3,.12]],[.2,.4,.52,.58,.45,.58,.52,.4,.2]),
+  two(s=>Tu(.15,[[s*3.3,5.5,.2],[s*3.62,3.9,.16],[s*3.36,2.2,.14],[s*3.55,.9,.14],[s*3.25,.3,.16]],[.46,.34,.27,.34,.42])),
+  two(s=>Sp([s*4.62,7.32,.14],.3)));
+ const tooth=(x,h,w=.4,tip=0)=>Xf(Bx([0,-h/2,0],[w,h/2,.18],.22),[x,5.05,.02],[0,0,tip]);
  return[P(lips,RED,{cl:.8}),
-  P(Tu(.05,[[3.9,6.55,.6],[2.6,5.75,.72],[.9,5.75,.6]],[.04,.1,.04]),'#ff8f9c',{cl:1,nl:1,cs:.6}),
-  P(U(0,tooth(1.6,1.6),tooth(0,1.25),tooth(-1.6,1.55,.36)),'#fffdf4',{cl:.7,cs:.6}),
-  P(tooth(-.8,1.15),GOLD,{m:1,cs:.6}),
-  P(Sp([-.62,4.35,.2],.11),WHITE,{e:1,cs:.4,nl:1}),
+  P(Tu(.05,[[3.8,6.65,.6],[2.6,5.8,.74],[1,5.65,.72]],[.04,.11,.04]),'#ff8f9c',{cl:1,nl:1,cs:.6}),
+  P(U(0,tooth(2.4,1.25,.38,.12),tooth(1.55,1.75),tooth(.68,1.4),tooth(-1.66,1.65,.42,-.06),tooth(-2.5,1.1,.36,-.14)),'#fffdf4',{cl:.7,cs:.6}),
+  P(tooth(-.76,1.3),GOLD,{m:1,cs:.6}),
+  P(Sp([-.6,4.3,.22],.12),WHITE,{e:1,cs:.4,nl:1}),
+  // the tongue runs out to meet whoever comes in
+  P(Su(.04,U(.2,Bx([0,.03,1],[1.6,.06,.9],.05),El([0,.03,2.2],[1.5,.1,.9])),Cp([0,.16,.6],[0,.16,2.7],.08)),'#e85a73',{cl:.6,cs:.7}),
  ];
 };
 // the rim of the skull over the blocks. Origin at the middle of the face circle
@@ -310,16 +313,18 @@ const barbell=()=>{
   P(U(0,two(s=>U(.01,[-.15,.02,.17].map(d=>To([s*1.3+d,.74,.76],[0,0,1],.055,.022))))),NIGHT,{cs:.3,nl:1}),
  ];
 };
-// two stilts left leaning to -x. Origin at their feet
+// two stilts stood against each other, so that nobody has to hold them. Origin between the front feet
 const stilts=()=>{
- const S=z=>Cp([0,.12,z],[-2,5.4,z+.3],.1,.1),at=(y,z)=>[-2*(y-.12)/5.28,y,z+.3*(y-.12)/5.28];
+ const A=[[0,.12,-.5],[-1.05,5.4,.08]],B=[[-1.9,.12,.5],[-.85,5.4,-.08]],at=([a,b],y)=>{const t=(y-a[1])/(b[1]-a[1]);return a.map((v,i)=>v+(b[i]-v)*t)};
+ const rest=(S,d)=>{const[x,y,z]=at(S,2);return Bx([x+d*.28,y,z],[.3,.09,.17],.05)};
+ const shoeAt=at(A,2.22);
  return[
-  P(U(.03,two(s=>S(s*.5))),WOOD_,{cl:.2,cs:.8}),
-  P(U(.04,two(s=>Bx(at(2,s*.5+.06).map((v,i)=>i?v:v+.2),[.3,.09,.17],.05))),RED,{cl:.5,cs:.7}),
-  P(U(0,two(s=>U(0,[2.15,3.25].map(y=>To(at(y,s*.5),[-2,5.28,.3],.14,.06))))),'#5a3a6a',{cs:.5}),
+  P(U(.03,Cp(...A,.1,.1),Cp(...B,.1,.1)),WOOD_,{cl:.2,cs:.8}),
+  P(U(.04,rest(A,1),rest(B,-1)),RED,{cl:.5,cs:.7}),
+  P(U(0,[A,B].map(S=>U(0,[3.25,4.6].map(y=>To(at(S,y),S[1].map((v,i)=>v-S[0][i]),.14,.06))))),'#5a3a6a',{cs:.5}),
   // one shoe stayed on
-  P(U(.09,El(at(2.22,.55).map((v,i)=>i?v:v+.28),[.33,.16,.2]),Sp([-.28,2.3,.65],.17),Sp([-.78,2.33,.64],.15)),BLUE_,{cl:.6,cs:.7}),
-  P(Sp([-.24,2.46,.66],.08),GOLD,{cs:.5}),
+  P(U(.09,El([shoeAt[0]+.36,shoeAt[1],shoeAt[2]],[.33,.16,.2]),Sp([shoeAt[0]+.28,shoeAt[1]+.1,shoeAt[2]],.17),Sp([shoeAt[0]+.78,shoeAt[1]+.11,shoeAt[2]],.15)),BLUE_,{cl:.6,cs:.7}),
+  P(Sp([shoeAt[0]+.36,shoeAt[1]+.27,shoeAt[2]],.08),GOLD,{cs:.5}),
  ];
 };
 // one enormous shoe, heel at -x, toe to +x
@@ -578,7 +583,7 @@ const THINGS={
  hands:[hands,200,{cell:.016,ink:.016}],
  oakbeam:[oakbeam,200,{cell:.05,ink:.03}],
  cross:[cross,600,{cell:.035,ink:.04}],
- ivy:[ivy,700,{cell:.032,ink:.022}],
+ ivy:[ivy,1100,{cell:.032,ink:.022}],
  column:[column,700,{cell:.028,ink:.028}],
  tablet:[tablet,300,{cell:.025,ink:.022}],
  urn:[urn,450,{cell:.022,ink:.022}],

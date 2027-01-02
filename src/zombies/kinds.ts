@@ -63,6 +63,7 @@ export const KINDS = {
     push: 0.55,
     from: 3,
     weight: 1.5,
+    hint: 'Dodge the spit',
   },
   popper: {
     n: 'Popper',
@@ -77,6 +78,7 @@ export const KINDS = {
     push: 0.6,
     from: 2,
     weight: 1.3,
+    hint: 'Pop it from afar',
   },
   chief: {
     n: 'Chief',
@@ -109,6 +111,7 @@ export const KINDS = {
     from: 3,
     weight: 2,
     home: ['motel', 'ticket hall'],
+    hint: 'Dodge the suitcase',
   },
   sleeper: {
     n: 'Sleeper',
@@ -124,6 +127,7 @@ export const KINDS = {
     from: 3,
     weight: 1.5,
     home: ['motel', 'ticket hall'],
+    hint: 'Shoot him while asleep',
   },
   tin: {
     n: 'Ironhead',
@@ -139,6 +143,7 @@ export const KINDS = {
     from: 6,
     weight: 1.2,
     home: ['junkyard', 'platforms', 'bunker'],
+    hint: 'Hit the back',
   },
   magnet: {
     n: 'Magnet',
@@ -154,6 +159,7 @@ export const KINDS = {
     from: 6,
     weight: 1,
     home: ['junkyard', 'platforms'],
+    hint: 'It pulls you in',
   },
   digger: {
     n: 'Digger',
@@ -169,6 +175,7 @@ export const KINDS = {
     from: 9,
     weight: 1.5,
     home: ['graveyard', 'tunnels'],
+    hint: 'Watch the ground',
   },
   ghost: {
     n: 'Ghost',
@@ -184,6 +191,7 @@ export const KINDS = {
     from: 9,
     weight: 1.3,
     home: ['graveyard', 'tunnels'],
+    hint: 'Faded means wait',
   },
   sparky: {
     n: 'Sparky',
@@ -199,6 +207,7 @@ export const KINDS = {
     from: 12,
     weight: 1.4,
     home: ['power plant', 'depot'],
+    hint: 'Keep your distance',
   },
   glow: {
     n: 'Glow',
@@ -214,6 +223,7 @@ export const KINDS = {
     from: 12,
     weight: 1.2,
     home: ['power plant', 'depot'],
+    hint: 'Mind the puddle',
   },
   // the later bosses. Never picked by chance (js/zombies/bosses.js)
   mole: {

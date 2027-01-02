@@ -38,7 +38,7 @@ const CODE = (id) =>
 const art = (k) => `<img src="art/${k}.webp" alt="" draggable="false">`;
 export const HTML = `
 <section class="screen home" data-s="home" hidden>
-  <div id="bar"><h1 class="logo">Knuckle <br>Bomb</h1>
+  <div id="bar"><h1 class="logo">Monke <br>Madness</h1>
     <nav class="nav">${[
       ['home', 'Play'],
       ['locker', 'Locker'],
@@ -47,7 +47,7 @@ export const HTML = `
     ]
       .map(([k, n]) => `<button data-act="${k}" data-to="${k}" data-snd="open">${n}</button>`)
       .join('')}</nav>
-    <button class="bunch" data-act="road" data-snd="open" data-tip="Your bananas">${ico('banana')}<b></b></button>
+    <button class="bunch" data-act="road" data-snd="open" data-tip="Bananas you won. Spend them here">${ico('banana')}<b></b></button>
     <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name" data-tip="Random name">${ico('dice')}</button></div>
       <button class="btn ink sq dn-homebtn" data-act="den" data-snd="open" aria-label="Hideout" data-tip="Your hideout"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1c1230" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 13h3l1 10h-5z" fill="#e0a463"/><path d="M5 9h14v7H5z" fill="#ffcb1f"/><path d="M3 10l9-8 9 8z" fill="#ee2f78"/><path d="M10 16v-3a2 2 0 0 1 4 0v3z" fill="#1c1230"/></svg></button>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
@@ -85,7 +85,7 @@ ${Object.entries(HALL)
     <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><div class="withbots"><span>Bots</span><div class="seg" role="group" aria-label="Bots">${[['', 'Off'], ...PICKS.find((p) => p[0] == 'bots')[2]].map(([v, n]) => `<button type="button" data-lbots="${v}" data-snd="press">${n}</button>`).join('')}</div></div></div>
     <p class="hcmark" hidden>${HARD}</p><p class="rsay" role="status"></p>
     <div class="gorow"><button class="btn yel big" data-act="enter" data-snd="start">Start</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside></div>
-<div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
+<div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><h2>Map</h2><button class="btn sq gl-x" type="button" data-act="nomap" data-snd="back" aria-label="Close">${icon('cross')}</button></header>
   ${picks('size')}
   <div class="scroll"><div class="maps"></div></div></div></div>
 <section class="screen pad" data-s="pad" hidden>
@@ -114,7 +114,7 @@ ${Object.entries(HALL)
       tog('blood', 'Blood', 'Red drops, only on your screen'),
     ),
     group('Sound', slide('vol'), slide('music')),
-    group('Game', picks('bots'), tog('chat', 'Quick chat', 'T, or d-pad down')),
+    group('Game', picks('bots'), tog('chat', 'Quick chat', 'Short lines and stickers')),
     group('Accessibility', picks('blind'), picks('big'), tog('calm', 'Less motion', 'Calmer screens and effects')),
   ].join('')}</div>
     <div class="cfk" hidden><div class="cfk-top"><h3>Keys</h3><button class="btn ink cfk-reset" type="button">Reset</button><button class="btn yel" data-act="keysdone" data-snd="back">Done</button></div><dl class="keys"></dl></div></div>
@@ -146,7 +146,7 @@ export const HUD = `
 <div id="count" hidden><span></span><b></b></div>
 <div id="dead" hidden><b class="dt"></b><div class="dk"><span class="dn"></span></div><b class="ds"></b></div>
 <div class="h-low"><div id="hint" hidden><kbd></kbd><b></b></div><div id="toast" hidden></div><div id="ride" hidden></div><div id="tips" hidden><span data-tip="move">${['W', 'A', 'S', 'D'].map(cap).join('')}<b>Move</b></span>
-  <span data-tip="look">${ARROWS.map(cap).join('')}<b>Look</b></span><span data-tip="fly">${cap('Space')}<b>Hold to fly</b></span><span data-tip="zoom"><b></b></span><span data-tip="fling">${cap('F')}<b>Fling</b></span><span data-tip="fire">${cap('lmb')}<b>Fire</b></span></div></div>
+  <span data-tip="look">${ARROWS.map(cap).join('')}<b>Look</b></span><span data-tip="fly">${cap('Space')}<b>Hold to fly</b></span><span data-tip="zoom"><b></b></span><span data-tip="fling">${cap('F')}<b>Fling</b></span><span data-tip="fire">${cap('lmb')}<b>Fire</b></span>${['reload', 'swap', 'score', 'chat', 'emote'].map((k) => `<span data-tip="${k}"></span>`).join('')}</div></div>
 <div class="h-bl box"><div>${ico('heart', 'hp')}${bar('hpb', 'white')}<b id="hpn"></b></div><div>${ico('flame', 'fuel')}${ico('bolt', 'boost')}${bar('fub', 'cyan')}<b></b></div></div>
 <div class="h-bm"></div>
 <div class="h-ab" hidden>${[

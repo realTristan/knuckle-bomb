@@ -52,12 +52,16 @@ export function onNet({ status, why }) {
   // the match goes on with bots when the connection drops
   if (['match', 'duel', 'horror', 'zombie', 'den'].includes(G.mode) && !lobby()) {
     if (bad) {
-      toast(why == 'lost' ? 'Connection lost. Bots took over' : bad);
+      toast(why == 'lost' ? 'Connection lost. Bots took over' : bad, undefined, true);
     } else if (status == 'again') {
-      toast(SAY.again);
+      toast(SAY.again, undefined, true);
     }
   } else if ((UI.asking || status == 'lobby') && G.screen != 'locker' && UI.cur != at) {
     G.setScreen(at);
+  }
+  // in the menu locker the screen stays, so say it
+  else if (bad && G.screen == 'locker') {
+    toast(bad);
   }
   // no room: back to where you can try again
   else if (bad && lobby() && !G.net?.room) {

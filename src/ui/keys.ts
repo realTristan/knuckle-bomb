@@ -9,6 +9,7 @@ import { UI } from './state.ts';
 import { ACT } from './actions.ts';
 import { $ } from './dom.ts';
 import { mapSheet } from './mapsheet.ts';
+import { closeLetters } from './padkeys.ts';
 import { optOpen, optSheet } from './options.ts';
 import { blk, setBlk } from './block.ts';
 import { back, pickMode } from './screens.ts';
@@ -24,6 +25,11 @@ export function guard(e) {
   }
 }
 export function onClick(e) {
+  // a click beside the map sheet closes it, as beside every other sheet
+  if (e.target.id == 'maps') {
+    G.audio?.ui?.('back');
+    return mapSheet(false);
+  }
   const b = e.target.closest('[data-act]');
   if (b && !b.disabled) {
     ACT[b.dataset.act]?.(b);
@@ -83,6 +89,12 @@ export function onKey(e) {
     G.audio?.ui?.('back');
     return setBlk(null, blk.id);
   }
+  if (e.code == 'Escape' && closeLetters()) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    G.audio?.ui?.('back');
+    return;
+  }
   if (!G.screen || e.ctrlKey || e.metaKey || e.altKey) {
     return;
   }
@@ -100,7 +112,13 @@ export function onKey(e) {
       e.preventDefault();
       return;
     }
-    if (e.repeat || (G.screen == 'home' && !pickMode) || G.screen == 'results') {
+    // no way back from the results by itself: Esc only walks to Menu
+    if (G.screen == 'results') {
+      e.preventDefault();
+      $('.rfoot [data-act=leave]', menu)?.focus();
+      return;
+    }
+    if (e.repeat || (G.screen == 'home' && !pickMode)) {
       return;
     }
     e.preventDefault();
@@ -121,7 +139,7 @@ export function onKey(e) {
     return;
   }
   // whatever lies on top has the arrows to itself
-  const top = [$('#pt-sheet'), $('#maps'), $('#wa-ask')].find((s) => s && !s.hidden);
+  const top = [$('#padkeys'), $('#pt-sheet'), $('#maps'), $('#wa-ask')].find((s) => s && !s.hidden);
   const sec = top || (G.screen == 'photo' ? $('#ph-box') : $(`[data-s=${G.screen}]`, menu)),
     at = document.activeElement?.getBoundingClientRect();
   if (!sec || !at) {

@@ -1,6 +1,7 @@
 // The map picker over the home page or a lobby. Which maps a mode offers is in offered().
 
 import { ZOMBIES, HORRORS, MAPS } from '../maps/list.ts';
+import * as options from '../options.ts';
 import { fits } from '../variants/list.ts';
 import { $, H, el } from './dom.ts';
 import { G, menu } from './ctx.ts';
@@ -20,7 +21,12 @@ export function mapSheet(open) {
   }
   // Zombies only come out on their own maps, all of them large
   const hunt = r ? r.zombie : now() == 'zombie';
-  H($('[data-pick=size]', box).closest('.seg'), r ? r.duel || hunt : now() == 'duel' || hunt);
+  H(
+    $('[data-pick=size]', box).closest('.seg'),
+    r
+      ? r.duel || hunt || options.KINDS[r.opts?.kind]?.rounds
+      : now() == 'duel' || hunt || options.KINDS[kind()]?.rounds,
+  );
   UI.openedAt = performance.now();
   if (open) {
     $('.maps', box).replaceChildren(

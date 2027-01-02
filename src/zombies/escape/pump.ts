@@ -3,11 +3,10 @@
 // that the beat keys do not jump or shoot there.
 import { rr, clamp } from '../../core.ts';
 import { cap } from '../../ui.ts';
-import { ring } from '../../ui/hold.ts';
 import { BEAT, G, PULSE, ZONE, api, gone, job, sound, st } from './state.ts';
 import { tellHost } from './host.ts';
 import { atPump } from './use.ts';
-import { html, put, show } from './row.ts';
+import { html, show } from './row.ts';
 
 export let box = null;
 // ---------- the pump: held down, and now and then a beat to hit, as the jobs in Horror are ----------
@@ -74,22 +73,13 @@ export function work(me, I, here) {
   }
   drawJob(I, here, on);
 }
-// how the last beat went, for the colour of the ring
-const how = (t) => {
+/** What the prompt under the crosshair says at the pump: how the last beat went, and its colour. */
+export function beatSaid() {
+  const t = G.time;
   if (t - job.ok < 0.6) {
-    return 'good';
+    return { word: 'Nice', state: 'good' };
   }
-  return t - job.bad < 0.9 ? 'bad' : '';
-};
-// the word over the beat
-function pumpWord(t, on) {
-  if (t - job.ok < 0.6) {
-    return 'Nice';
-  }
-  if (t - job.bad < 0.9) {
-    return 'Spilt';
-  }
-  return on ? 'Pumping fuel' : 'Pump: hold to fill the fuel';
+  return t - job.bad < 0.9 ? { word: 'Spilt', state: 'bad' } : { word: 'Fill', state: '' };
 }
 function drawJob(I, here, on) {
   if (!box) {
@@ -99,22 +89,16 @@ function drawJob(I, here, on) {
     }
     box = document.createElement('div');
     box.className = 'h2-use ze-job';
-    box.innerHTML =
-      '<div class="h2-ask"><span></span><b></b></div><div class="h2-beat"><i></i><b></b><span></span></div>';
+    box.innerHTML = '<div class="h2-beat"><i></i><b></b><span></span></div>';
     hud.append(box);
   }
   show(box, here);
-  ring('pump', here ? { f: st.S.q[1].w, state: how(G.time) } : null);
   if (!here) {
     return;
   }
   const touch = !!I?.touch,
-    [ask, beat] = box.children,
-    [key, word] = ask.children,
+    beat = box.firstChild,
     t = G.time;
-  put(word, pumpWord(t, on));
-  show(key, !touch && !on);
-  html(key, cap(I?.keyOf?.('use') || 'E'));
   html(beat.children[2], touch ? 'Tap here' : cap(I?.pad ? 'RT' : I?.keyOf?.('jump') || 'Space'));
   box.classList.toggle('h2-good', t - job.ok < 0.6);
   box.classList.toggle('h2-bad', t - job.bad < 0.9);
@@ -131,7 +115,7 @@ function drawJob(I, here, on) {
 }
 // a finger on the beat, while another one holds use
 export function onTap(e) {
-  const b = box && !box.hidden && box.children[2];
+  const b = box && !box.hidden && (box.firstChild as HTMLElement);
   if (!b || b.hidden || !G.input?.touch) {
     return;
   }

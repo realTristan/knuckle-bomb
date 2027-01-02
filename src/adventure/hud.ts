@@ -5,6 +5,7 @@
 import { G, V } from '../core.ts';
 import { WHAT } from './missions.ts';
 import { icon } from '../icons.ts';
+import { lowTop } from '../ui/dom.ts';
 
 const HEART = icon('heart', '');
 const ARROW = icon('right', '', '#ffcb1f');
@@ -153,7 +154,9 @@ export function makeHud(root, S, lives) {
         if (behind && Math.abs(x) < 0.05 && Math.abs(y) < 0.05) {
           y = -1;
         }
-        const k = 1 / Math.max(Math.abs(x) / 0.82, Math.abs(y) / 0.62, 0.001);
+        // downwards it stops above the lines over the weapons (H is the window's height)
+        const floor = y < 0 ? Math.max(0.2, Math.min(0.62, 1 - (2 * (lowTop() + 44)) / H)) : 0.62;
+        const k = 1 / Math.max(Math.abs(x) / 0.82, Math.abs(y) / floor, 0.001);
         x *= k;
         y *= k;
         angle = Math.atan2(-y * H, x * W);

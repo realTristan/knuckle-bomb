@@ -64,7 +64,10 @@ export function cleanSave() {
     owes = ranks.cleanOwes(d.owes);
   const creator = creators.clean(d.creator),
     fan = d.fan === true;
-  const has = (kind, v) => road.ownsIn({ rank, won, all, own, creator, fan }, kind, v);
+  // kept when everything else is reset at the full release, see beta.ts
+  const mark = beta.clean(d.beta),
+    seen = d.betaSeen === true;
+  const has = (kind, v) => road.ownsIn({ rank, won, all, own, creator, fan, beta: mark }, kind, v);
   const part = (v, list, kind?) =>
     Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || has(kind, v)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(
@@ -100,13 +103,14 @@ export function cleanSave() {
   // splats from before Blue Monk was there count too
   won.kos = Math.max(won.kos, Math.min(1e4, counted.kills + counted.zkills));
   G.save.data = {
-    v: d.v,
     name: cleanName(d.name),
     char: part(d.char, CHARS),
     fit: part(d.fit, FITS, 'avatar'),
     tag: part(d.tag, STYLES, 'tag'),
     title:
-      Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, creator, stats: counted }, d.title) ? d.title : 0,
+      Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, creator, stats: counted, beta: mark }, d.title)
+        ? d.title
+        : 0,
     ...Object.fromEntries(EXTRA.map((k) => [k, part(d[k], LISTS[k], k)])),
     skin,
     skins: Object.fromEntries(
@@ -140,8 +144,9 @@ export function cleanSave() {
     ...(owes && { owes }),
     ...(creator && { creator }),
     ...(fan && { fan }),
-    // kept when everything else is reset at the full release, see beta.ts
-    beta: beta.clean(d.beta),
+    beta: mark,
+    // the word about the beta tester rewards was said
+    ...(seen && { betaSeen: seen }),
     ...(Number.isFinite(d.duelSkill) && { duelSkill: clamp(d.duelSkill, 0.05, 0.95) }),
     ...(Number.isFinite(d.era) && { era: d.era }),
     // weapons whose hint was shown
@@ -201,6 +206,9 @@ export function otherTab(e) {
       me.fan = true;
     }
     beta.merge(me, d);
+    if (d.betaSeen === true) {
+      me.betaSeen = true;
+    }
     ranks.merge(me, d);
     trophies.merge(me, d);
     stats.merge(me, d.stats);

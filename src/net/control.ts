@@ -26,6 +26,7 @@ function onHi(p, d) {
   p.hi ||= d;
   p.hi.rank = d.rank;
   p.hi.pr = d.pr;
+  p.hi.side = d.side;
   if (fresh && S.lobbied && !S.on) {
     who(p, 'joined');
   }

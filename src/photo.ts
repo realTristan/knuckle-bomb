@@ -30,6 +30,7 @@ export function init(g) {
       if (e.code == 'Escape' || e.code == 'KeyP') {
         e.preventDefault();
         if (!e.repeat) {
+          G.audio?.ui?.('back');
           back();
         }
         return;

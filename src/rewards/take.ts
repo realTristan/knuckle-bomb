@@ -59,7 +59,7 @@ export function takeHome(mine, news) {
     x: R.next(),
     spent: G.save.data.bananas - R.wallet(),
   };
-  news.replaceChildren(...(nextUp('', tally.x, t.from - tally.spent) || []));
+  news.replaceChildren(...(nextUp('Next', tally.x, t.from - tally.spent) || []));
   t.told = true;
   count(0);
 }

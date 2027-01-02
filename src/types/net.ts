@@ -17,6 +17,7 @@ export interface RoomPerson {
   host: boolean;
   name: string;
   look: Dict;
+  side?: number;
   rank: number;
   pr: number;
 }
@@ -62,6 +63,8 @@ export interface Net {
   readonly fillsBots: boolean;
   ready(id: string): boolean;
   setReady(ready: boolean): void;
+  sideOf(id: string): number;
+  setSide(side: number): void;
   setSize(): void;
   readonly size: string;
   setMap(id: string): void;

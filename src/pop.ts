@@ -2,6 +2,8 @@
 // aria-label), and sure(), the question before something that cannot be taken back. One of each for the whole game.
 // A new screen closes both. Use sure() instead of window.confirm.
 
+import { boundTo, nameOf } from './keys.ts';
+
 const GAP = 10,
   WAIT = 350,
   EDGE = 8;
@@ -37,6 +39,14 @@ function place(e, at) {
 
 // ---------- tooltips ----------
 const hasWords = (e) => !!e.innerText?.trim();
+// a key at the end of a name, "(Del)" or "({left})" for the key of an action: as the player set it, and not at all for
+// a finger or a gamepad, which have no such key
+function keyed(text: string) {
+  if (G?.input?.touch || G?.input?.pad) {
+    return text.replace(/ \(([A-Za-z]{1,6}|\{\w+\})\)$/, '');
+  }
+  return text.replace(/\{(\w+)\}/g, (_, a) => nameOf(boundTo(a)));
+}
 // what to say: the text given on purpose, or the name of a button that shows none
 function wordsOf(e) {
   if (e.title) {
@@ -44,7 +54,7 @@ function wordsOf(e) {
     e.removeAttribute('title');
   }
   if (e.dataset.tip) {
-    return e.dataset.tip;
+    return keyed(e.dataset.tip);
   }
   return hasWords(e) ? '' : e.getAttribute('aria-label') || '';
 }

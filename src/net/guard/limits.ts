@@ -8,7 +8,7 @@ import { MORE } from '../../guns/index.ts';
 
 // events a second and burst, for each player the sender controls
 export const RATE: Record<string, [number, number]> = {
-  hi: [1, 6],
+  hi: [3, 12],
   huse: [20, 30],
   den: [3, 8],
   denuse: [5, 10],

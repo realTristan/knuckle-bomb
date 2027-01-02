@@ -23,6 +23,8 @@ export interface SkinEntry {
   rank?: number;
   /** only that creator level (or a fan link, 9) opens it, see creators.ts */
   cre?: number;
+  /** a beta tester reward, see beta.ts */
+  beta?: boolean;
   /** only that ranked rank opens it, 1..7 */
   tier?: number;
   /** only that prestige opens it, 1..10 */
@@ -80,6 +82,8 @@ export interface LockerApi {
   open(): void;
   /** opens the locker trying on skin i, whether it is yours or not */
   preview(i: number): void;
+  /** opens the outfits at the beta tester rewards */
+  beta(): void;
   close(): void;
 }
 

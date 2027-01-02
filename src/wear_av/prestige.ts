@@ -304,4 +304,15 @@ export const PRESTIGE = {
     }
     wink(B, t);
   },
+  // Crash test: the tag and the strap swing, the tuft bobs and smoulders, the lamp of the flight recorder blinks
+  73: (B, _R, t, m) => {
+    wink(B, t);
+    swing(B.tag, m, 0.7);
+    B.tag.rotation.z += 0.12 * sin(t * 2.4);
+    swing(B.strap, m, 0.6);
+    B.strap.rotation.z += 0.09 * sin(t * 2.9 + 1);
+    B.tuft.rotation.set(0.07 * sin(t * 2.1) - 0.1 * m.w, 0, 0.09 * sin(t * 3.3));
+    B.ember.scale.setScalar(1 + 0.22 * sin(t * 11) * sin(t * 4.7));
+    B.blink.scale.setScalar(t % 1.4 < 0.18 ? 1.25 : 0.8);
+  },
 };

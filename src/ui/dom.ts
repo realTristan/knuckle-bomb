@@ -70,3 +70,19 @@ function capClass(k) {
   }
   return hasIcon(k) ? ' class="m"' : '';
 }
+
+let low: Element | null = null,
+  lowAt = 0,
+  lowNow = 0;
+/** Pixels from the bottom of the screen that the column of lines over the weapons takes (tips, toast, ride keys). Arrows
+ * at the edge keep above it: one lay on "E Get out". Measured now and then, not every frame. */
+export function lowTop() {
+  const now = performance.now();
+  if (now - lowAt > 200) {
+    lowAt = now;
+    low ||= document.querySelector('#hud .h-low');
+    const r = low?.getBoundingClientRect();
+    lowNow = r && r.height > 1 ? innerHeight - r.top : 0;
+  }
+  return lowNow;
+}

@@ -97,29 +97,15 @@ function cards(on: number) {
   }
   return c;
 }
-// the row of guns over the skins, and "Use on all guns"
+// the row of guns over the skins, and "Use on all guns" beside Fire
 function picks() {
   const d = G.save.data;
   for (const b of S.picks) {
     b.setAttribute('aria-pressed', String(b._k == S.gunKey));
-    S.shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`);
+    setPic(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`);
   }
-  if (!S.every) {
-    return;
-  }
-  const b = S.every.firstChild as HTMLButtonElement;
-  let why = '';
-  if (!owns('skin', S.look.skin)) {
-    why = 'Unlock this skin first';
-  } else if (GUNS.every((k) => skinOf(d, k) == S.look.skin)) {
-    why = 'Already on all guns';
-  }
-  b.disabled = !!why;
-  if (why) {
-    b.dataset.tip = why;
-  } else {
-    delete b.dataset.tip;
-  }
+  // only where it would do something
+  S.els.all.hidden = S.tab != 'skin' || !owns('skin', S.look.skin) || GUNS.every((k) => skinOf(d, k) == S.look.skin);
 }
 const cardName = (c?: Card) => c?.querySelector('.cname').textContent;
 // the name under the stage, with what belongs to it

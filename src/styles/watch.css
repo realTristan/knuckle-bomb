@@ -19,7 +19,7 @@ body.rp-on #hud,body.rp-on #touch,body.rp-on #wa-box{display:none!important}
 body.ph-on #fx{visibility:hidden}
 .ph-panel{position:absolute;left:50%;bottom:12px;translate:-50% 0;width:min(620px,calc(100% - 20px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:12px;border-radius:20px;background:var(--panel);box-shadow:0 0 0 4px var(--ink);animation:ph-up .3s cubic-bezier(.2,1.4,.4,1);touch-action:auto}
 .ph-hint{grid-column:1/-1;margin:0;font-size:13px;text-align:center}
-.ph-row{grid-column:1/-1;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 7px;min-width:0}
+.ph-row{scrollbar-width:none;grid-column:1/-1;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 7px;min-width:0}
 .ph-chip{flex:none;min-height:40px;padding:0 12px;font-size:13px;background:var(--soft);color:#fff}
 .ph-chip[aria-pressed=true],.ph-fr[aria-pressed=true]{background:var(--cyan);color:var(--ink)}
 .ph-slide{display:flex;align-items:center;gap:10px;min-width:0;font:400 13px/1 var(--big)}

@@ -30,7 +30,9 @@ export const GEARS = [gearA, gearB, gearC, gearH, gearI, gearP, gearQ, gearR, ge
 export const drawn = (i) => i === 0 || !!ALL[i]?.color;
 // what can be worn, cheapest first, then the rank skins (tier 1 to 7) and those of a prestige (pres 1 to 10) and the ones to win (won, js/trophies.js), which have no rank or price
 const place = (i) => {
-  if (ALL[i].cre) {
+  if (ALL[i].beta) {
+    return 5000;
+  } else if (ALL[i].cre) {
     return 4000 + ALL[i].cre;
   } else if (ALL[i].won) {
     return 3000 + ALL[i].won;

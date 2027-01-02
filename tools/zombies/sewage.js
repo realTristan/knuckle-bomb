@@ -88,5 +88,5 @@ function hump(){
   slime(U(0,[[-.55,.18,.42,.1],[.52,.16,.5,.075],[.02,.3,-.5,.09]].map(([x,y,z,r])=>ball([x,y,z],r))))];
 }
 const bubble=()=>[P(ball([0,0,0],.13),SLIME,{r:.1,cl:1}),P(ball([-.04,.06,.1],.035),'#f4ffd0',{e:1,nl:1,cs:.5})];
-ZADD('sewage',{head:[head,.022,1500],jaw:[jaw,.022,240,.024],body:[body,.027,1150],arm:[arm,.026,300],leg:[leg,.026,190],leg2:[leg2,.024,200],hump:[hump,.022,1000,.024],bubble:[bubble,.018,60,.018]});
+ZADD('sewage',{head:[head,.022,700],jaw:[jaw,.022,190,.024],body:[body,.027,700],arm:[arm,.026,220],leg:[leg,.026,150],leg2:[leg2,.024,160],hump:[hump,.022,520,.024],bubble:[bubble,.018,60,.018]});
 })();

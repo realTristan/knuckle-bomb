@@ -3,6 +3,7 @@
 import { SEASON_STYLES, SEASON_TITLES } from './season.ts';
 import { PRESTIGE } from './prestige.ts';
 import { LEVELS } from './creators.ts';
+import * as beta from './beta.ts';
 // Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
 // A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
 // sent: add at the end, never move or remove one.
@@ -196,6 +197,8 @@ export const TITLES = [
   ...PRESTIGE.slice(1).map((p, i) => [p.title, 'pr', i + 1, 'Prestige']),
   // one for each creator level
   ...LEVELS.map((l) => [l.name, 'cre', l.n, 'Creators']),
+  // for whoever played the prototype, see beta.ts
+  ['Beta tester', 'beta', 1, 'Beta tester'],
 ];
 // how far the save d is on the way to a title with a number. Kills are the ones Stats shows
 const have = (d, k) =>
@@ -220,6 +223,9 @@ export function ownsTitle(d, i) {
   }
   if (k == 'cre') {
     return (d.creator?.level | 0) >= n;
+  }
+  if (k == 'beta') {
+    return beta.has(d);
   }
   if (k == 'season') {
     return !!d.own?.includes('title:' + i);

@@ -41,6 +41,7 @@ import { finish, flush } from './world/grid.ts';
 import { addSigns, drawSigns, signTexture } from './world/signs.ts';
 import { KEPT, SIZES, shrink } from './world/size.ts';
 import { bake, makeEnv } from './world/env.ts';
+import { weld, shown } from './world/still.ts';
 import { st } from './world/state.ts';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
@@ -159,6 +160,21 @@ function free(m) {
     }
   });
 }
+// just before the scene is drawn: leave out what this camera cannot see or the fog hides
+const VIEW = new THREE.Frustum(),
+  PV = new THREE.Matrix4(),
+  EYE = new THREE.Vector3();
+function cull(cam) {
+  const fog = G.scene.fog as THREE.Fog,
+    far = fog ? fog.far + 2 : cam.far;
+  VIEW.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  EYE.setFromMatrixPosition(cam.matrixWorld);
+  shown(M, EYE, far);
+  for (const s of M?.many || []) {
+    s.cull(VIEW, EYE, far);
+  }
+  props.cull(VIEW, EYE, far);
+}
 function make(id, part) {
   const def = G.maps.get(id) || G.maps.get('city'),
     m = (def[part] || def.match)();
@@ -167,6 +183,7 @@ function make(id, part) {
   m.part = part;
   finish(m, m.plans);
   m.after?.(m);
+  weld(m, mats.ink);
   addSigns(m);
   m.plans = null;
   m.day = tint(m.sky || DAY);
@@ -228,6 +245,11 @@ export function init() {
   makeMaterials();
   mats.sign.map = signTexture();
   makeEnv();
+  const before = G.scene.onBeforeRender;
+  G.scene.onBeforeRender = (r, s, cam) => {
+    before.call(s, r, s, cam);
+    cull(cam);
+  };
   G.world = world;
   props.init();
   G.on('rebuild', onRebuild);

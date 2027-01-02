@@ -6,6 +6,7 @@ import { G } from '../core.ts';
 import { NAMEBOX } from '../names.ts';
 import { makeExtras } from '../extras/locker.ts';
 import { pic, lazy } from './pictures.ts';
+import { gunPicker, useOnAll } from './weapons.ts';
 import { ST } from './things.ts';
 import { dress } from './stage.ts';
 import { down, move, up, drop } from './hands.ts';
@@ -39,6 +40,8 @@ function lookUp(root: HTMLElement) {
     fire: q('#lkfire'),
     ups: q('#lkups'),
     up: q('#lkup'),
+    all: q('#lkall'),
+    guns: q('#lkguns'),
   };
 }
 // arrows move along the tabs, only along the row or the column they stand in, the other way leaves them (js/ui.js)
@@ -134,14 +137,15 @@ export function dom() {
   const bar = root.querySelector('#bar');
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
-    <div class="lkfoot"><p id="lkname" class="tag"></p><div id="lkgoal" hidden></div><button class="btn white" id="lkup" data-snd="open">Upgrade</button><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
-    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkups" hidden></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
+    <div class="lkfoot"><p id="lkname" class="tag"></p><div id="lkgoal" hidden></div><button class="btn white" id="lkup" data-snd="open">Upgrade</button><button class="btn white" id="lkall" data-snd="equip" hidden>Use on all guns</button><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
+    <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkups" hidden></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkguns" hidden></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
   if (bar) {
     root.prepend(bar);
   }
   ST.el = root.querySelector('#lkstage');
   lookUp(root);
   S.els.up.onclick = () => showUps(true);
+  useOnAll(S.els.all);
   buildTabs();
   buildSlots();
   buildExtras();
@@ -156,6 +160,12 @@ function reveal(long: boolean) {
   const list = S.els.cards,
     c = S.cards.find((b) => b.getAttribute('aria-pressed') == 'true'),
     h = list.clientHeight;
+  // the gun being dressed, in the row of guns over the skins
+  const row = S.els.guns.querySelector<HTMLElement>('.picks'),
+    gun = row?.querySelector<HTMLElement>('[aria-pressed=true]');
+  if (gun) {
+    row.scrollLeft = gun.offsetLeft - (row.clientWidth - gun.offsetWidth) / 2;
+  }
   list.scrollTop =
     long && c != S.cards[0] && c.offsetTop + c.offsetHeight > h
       ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2)
@@ -168,13 +178,17 @@ export function openTab(k: string) {
   }
   S.tab = k;
   S.upping = false;
+  S.els.guns.hidden = k != 'skin';
+  S.els.guns.replaceChildren();
+  S.picks = [];
+  if (k == 'skin') {
+    S.els.guns.append(gunPicker());
+  }
   const d = G.save.data;
   Object.assign(S.look, { char: d.char, fit: d.fit });
   hold(d.load[S.slot]);
   if (k == 'extra') {
     S.cards = [];
-    S.picks = [];
-    S.every = null;
     S.extras.open();
     dress();
     return refresh();
@@ -188,4 +202,9 @@ export function openTab(k: string) {
   dress();
   refresh();
   reveal(long);
+  const note = S.toBeta && k == 'fit' && S.els.cards.querySelector<HTMLElement>('.sectnote');
+  if (note) {
+    S.els.cards.scrollTop = note.offsetTop - 60;
+  }
+  S.toBeta = false;
 }

@@ -1,4 +1,4 @@
-# Knuckle Bomb: shared contract
+# Monke Madness: shared contract
 First person browser arena shooter. Cartoon monkes, breakable voxel city, silly weapons, something always happening. Plain ES modules, three.js 0.160, no build step, no server, no database. Must run at 60 fps on a weak laptop with integrated graphics.
 
 Read `js/core.js` (G, makePlayer, WEAPONS, SKINS, FITS, save), `js/main.js` (boot, loop, G.start, G.leave, G.setScreen), `js/assets.js`, `js/toon.js` (cel material, FX puffs). `ref/` holds the approved look: LOOK at the pngs/jpgs for your area. `ref/feel.js` is the approved feel test (hit stop, shake, pops, sounds, recoil, explosions): the user loves it, so port its code and numbers rather than inventing new ones.
@@ -110,6 +110,9 @@ js/trophies.js lists twelve things, each for one goal, counted in `save.won` by 
 ## Creators (src/creators.ts, src/creatorsui.ts)
 YouTube only, no server. A creator puts their fan link `?c=<handle>-<code>` into the channel description; the code is the first 8 hex digits of SHA-256 of a random secret in their save, so only they can claim it. "Check my channel" asks the YouTube Data API for description and subscriber count (1 unit of 10,000 a day) and opens the level: numbers and names in LEVELS. Asked again at most once a week; network, quota and hidden counts never take anything away; a missing link or a lower count closes rewards after two weeks. The fan link gives the Fan club skin once, with no lookup. Rewards are marked `cre` (1 to 4, 9 = fan) in the skin, outfit, trail, name and title lists and open only through road.earned. The key in KEY is public on purpose (locked to the game's address and to that one API); '' hides the program. Tests: on localhost only, localStorage `kb-yt-key` replaces it, and they answer googleapis themselves. Client side: a changed save can give itself anything, as with every reward.
 Others see a creator by `look.cre` (0 to 4): a play button behind the name (`.cre`, and on the name tag). Splatting a real one online gives the pet Paparazzi (trophies.SNAP, won.snap), counted by each player for themselves.
+
+## Beta tester rewards (src/beta.ts)
+Skin Prototype, outfit Crash test, pet Bug and title Beta tester, each marked `beta` at the end of its list (road.betaOf). Whoever has `save.beta` owns them (`beta.has`, asked by road.earned and names.ownsTitle), which is everybody while the game is a prototype; the secret code has no part in it, bots never wear them and they are not on the reward road. The locker lists them under "Beta tester" with one line, and a toast on the home page says it once (`save.betaSeen`). What happens at the release: docs/RELEASE.md.
 
 ## Names
 `js/names.js`: names are typed (cleanName, 16 letters), styles (`look.tag`) and titles (`look.title`) are places in two lists. Styles are on the reward road (kind `tag`), titles follow from numbers in the save. `paint(e, look, plain)` colours a name on a page, js/monkes.js does the same over heads. A name comes from other people: only ever `textContent`.
