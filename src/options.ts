@@ -12,7 +12,7 @@ export const SWITCHES = {
   strk: ['Streak items', ['match', 'zombie'], 'Fill your meter, get one'],
   wild: ['Surprise events', ['match'], 'Chaos strikes mid match'],
   // off until picked, all the others start on. The third of each is the line under the name
-  hardcore: ['Hardcore', ['zombie'], 'Limited ammo, no healing, 2x bananas'],
+  hardcore: ['Hardcore', ['zombie'], 'Limited ammo, no self-healing, 2x bananas'],
 };
 const OFF = ['hardcore'];
 export const GOALS = [75, 150, 300],

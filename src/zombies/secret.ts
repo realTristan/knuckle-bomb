@@ -36,6 +36,7 @@ let S = null,
   playT = -99,
   saidT = -99,
   callT = 0,
+  calledN = 0,
   flash = -1,
   flashT = -99;
 let pulseT = -99,
@@ -285,13 +286,19 @@ function note(k) {
 function arm(p) {
   const w = prize();
   if (G.mine(p) && !p.load.includes(w)) {
+    const had = [...p.load];
     G.weapons?.give?.(p, w);
+    // a full load gives one up for it: which one is said
+    const lost = p.id === G.me && had.find((k) => !p.load.includes(k));
+    if (lost) {
+      G.ui?.toast?.(`${WEAPONS[w].n} for your ${WEAPONS[lost].n}`, '#ffcb1f');
+    }
   }
 }
 function win() {
   G.assets?.want?.(prize());
   G.audio?.play?.('zombie_secret', { own: true });
-  G.ui?.banner?.(WEAPONS[prize()].n, 'Secret found');
+  G.zombies.say(WEAPONS[prize()].n, 'Secret found');
   G.fx?.confetti?.(V(at.radio.x, at.radio.y + 2, at.radio.z), 80);
   G.fx?.shake?.(0.5);
   for (const p of api.people()) {
@@ -309,7 +316,7 @@ export function onBreak() {
 const near = (me) =>
   !!S && !!at && Math.hypot(me.p.x - at.radio.x, me.p.z - at.radio.z) < REACH && Math.abs(me.p.y - at.radio.y) < 2.5;
 // what use would do here, for the hint and the touch button
-const PROMPTS = ['Radio', 'Show me', 'Show me', 'Play again', 'Play', 'Take it'].map((text) => ({ key: 'E', text }));
+const PROMPTS = ['Radio', 'Show me', 'Show me', 'Play again', 'Play', 'Take it'].map((text) => ({ key: 'E', text, mid: true }));
 /** The key hint at the radio, or null. */
 export const prompt = (me) => (near(me) ? PROMPTS[S.n == 4 && !me.load.includes(prize()) ? 5 : S.n] : null);
 /** The own player uses the radio. */
@@ -532,8 +539,9 @@ function animate() {
     blink = flash;
   }
   // an odd radio calls now and then, until somebody looks into it
-  else if (S.n == 0 && G.time > callT) {
+  else if (S.n == 0 && G.time > callT && calledN < 2) {
     callT = G.time + 9;
+    calledN++;
     G.audio?.play?.('zombie_radio', { p: at.radio, vol: 0.45 });
   }
   view.lamps.forEach(({ g, bulb, halo }, k) => {
@@ -653,16 +661,12 @@ function buildRow() {
   if (!info) {
     return false;
   }
-  // one line with what opens next, under the wave
+  // the line of the secret, under the wave
   let box = document.querySelector('#hud .z-tasks');
   if (!box) {
     box = document.createElement('div');
     box.className = 'z-tasks';
-    const area = document.querySelector('#hud .z-area');
     info.after(box);
-    if (area) {
-      box.append(area);
-    }
   }
   row = document.createElement('div');
   row.className = 'z-secret box';
@@ -772,6 +776,7 @@ export function clear() {
   lastHit = [-9, -9, -9];
   playT = saidT = flashT = pulseT = hopT = badT = -99;
   callT = 0;
+  calledN = 0;
   wobble = [-9, -9, -9];
   calls = [0, 0, 0];
   reset();

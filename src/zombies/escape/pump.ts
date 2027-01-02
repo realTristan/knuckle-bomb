@@ -3,6 +3,7 @@
 // that the beat keys do not jump or shoot there.
 import { rr, clamp } from '../../core.ts';
 import { cap } from '../../ui.ts';
+import { ring } from '../../ring.ts';
 import { BEAT, G, PULSE, ZONE, api, gone, job, sound, st } from './state.ts';
 import { tellHost } from './host.ts';
 import { atPump } from './use.ts';
@@ -73,7 +74,14 @@ export function work(me, I, here) {
   }
   drawJob(I, here, on);
 }
-// the word over the pump bar
+// how the last beat went, for the colour of the ring
+const how = (t) => {
+  if (t - job.ok < 0.6) {
+    return 'good';
+  }
+  return t - job.bad < 0.9 ? 'bad' : '';
+};
+// the word over the beat
 function pumpWord(t, on) {
   if (t - job.ok < 0.6) {
     return 'Nice';
@@ -92,15 +100,16 @@ function drawJob(I, here, on) {
     box = document.createElement('div');
     box.className = 'h2-use ze-job';
     box.innerHTML =
-      '<div class="h2-ask"><span></span><b></b></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>';
+      '<div class="h2-ask"><span></span><b></b></div><div class="h2-beat"><i></i><b></b><span></span></div>';
     hud.append(box);
   }
   show(box, here);
+  ring('pump', here ? { f: st.S.q[1].w, state: how(G.time) } : null);
   if (!here) {
     return;
   }
   const touch = !!I?.touch,
-    [ask, bar, beat] = box.children,
+    [ask, beat] = box.children,
     [key, word] = ask.children,
     t = G.time;
   put(word, pumpWord(t, on));
@@ -109,7 +118,6 @@ function drawJob(I, here, on) {
   html(beat.children[2], touch ? 'Tap here' : cap(I?.pad ? 'RT' : I?.keyOf?.('jump') || 'Space'));
   box.classList.toggle('h2-good', t - job.ok < 0.6);
   box.classList.toggle('h2-bad', t - job.bad < 0.9);
-  bar.firstChild.style.transform = `scaleX(${st.S.q[1].w.toFixed(3)})`;
   const beating = on && job.at >= 0;
   show(beat, beating);
   if (!beating) {

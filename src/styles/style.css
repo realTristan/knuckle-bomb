@@ -426,14 +426,14 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @media(max-width:820px) and (orientation:portrait){#lkname{font-size:16px;padding:8px 14px}}
 /* Zombies areas: what js/zombies/areas.js draws. Which part opens next, the name of the one you walk into, and the
    arrow to a gate that just went */
-.z-area{display:flex;align-items:center;gap:7px;padding:5px 12px;font-size:14px;white-space:nowrap}.z-area svg{width:15px;height:15px;color:var(--yel)}
+
 .z-place{font:400 26px/1.1 var(--big);color:var(--yel);-webkit-text-stroke:.17em var(--ink);paint-order:stroke fill;animation:z-place 2.6s ease both}
-.z-area[hidden],.z-place[hidden]{display:none}
+.z-place[hidden]{display:none}
 .z-mark .z-door,.z-mark .z-ammo,.z-mark .z-crate{display:none}.z-mark.ammo :is(i,.z-point),.z-mark.crate :is(i,.z-point){color:var(--yel)}.z-mark.ammo .z-ammo,.z-mark.crate .z-crate{display:block}.z-mark:is(.ammo,.crate) :is(.z-head,.z-lift){display:none}
 .z-mark b{position:absolute;top:19px;left:0;transform:translateX(-50%);white-space:nowrap;font:400 13px/1 var(--big);color:#fff;-webkit-text-stroke:.22em var(--ink);paint-order:stroke fill}
 .z-mark .z-door{display:none}.z-mark.door :is(i,.z-point){color:var(--cyan)}.z-mark.door .z-door{display:block}.z-mark.door :is(.z-head,.z-lift){display:none}
 @keyframes z-place{0%{opacity:0;transform:translateY(6px)}12%,70%{opacity:1;transform:none}100%{opacity:0}}
-@media(max-height:520px){.z-area{padding:3px 9px;font-size:14px}.z-place{font-size:19px}}
+@media(max-height:520px){.z-place{font-size:19px}}
 .lkpanel .cards:has(.word){grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.lkpanel .card.word{min-height:92px;align-content:center}
 
 /* the pause buttons in two columns where there is no height for one */
@@ -468,3 +468,12 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @keyframes nick9{to{background-position:31px -30px,-46px 22px,220px 0}}@keyframes nick10{to{background-position:54px -26px,220px 0,110px 0}}
 #hud .nick:is(.n7,.n8,.n9,.n10),html.calm .nick:is(.n7,.n8,.n9,.n10){animation:none}
 @media(prefers-reduced-motion:reduce){.nick:is(.n7,.n8,.n9,.n10){animation:none}}
+/* the mark for holding Use, at the crosshair (ring.ts) */
+#aim{position:absolute;left:50%;top:50%;width:0;height:0}#aim[hidden]{display:none}
+#aim svg{position:absolute;left:-32px;top:-32px;width:64px;height:64px;rotate:-90deg;fill:none;display:none}#aim.on svg{display:block}
+#aim .rim{stroke:var(--ink);stroke-width:12}#aim .way{stroke:var(--panel);stroke-width:7}#aim .fill{stroke:var(--yel);stroke-width:7;stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset .12s linear}
+#aim[data-state=good] .fill{stroke:#6dff8a}#aim[data-state=bad] .fill{stroke:#ff3d6a}
+#aim div{position:absolute;top:44px;left:0;translate:-50% 0;display:flex;align-items:center;gap:8px;white-space:nowrap;padding:5px 12px;border:3px solid var(--ink);border-radius:14px;background:var(--panel);color:#fff;font:400 17px/1 var(--big)}#aim div[hidden]{display:none}
+#aim kbd{min-width:28px;height:28px;font-size:14px;padding:0 6px}#aim kbd.m{min-width:0;padding:0}#aim kbd .ico{width:18px;height:18px}
+.scoped #aim{display:none}
+@media(max-height:520px){#aim div{top:38px;font-size:14px;padding:3px 9px}#aim kbd{min-width:22px;height:22px;font-size:12px}}
