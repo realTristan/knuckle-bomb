@@ -70,13 +70,44 @@ function beamAt(s, u, out) { return out.copy(s.p).lerp(s.b, k.clamp(u, 0, 1)); }
 
 // the fist: me when I fire, a bot when somebody is near enough
 function wantsSlam(q) {
-  if (q.id === k.G.me) return !!k.G.input?.fire && k.G.canPlay();
+  // with something to swing the fire button slams too
+  const I = k.G.input, swings = k.G.weapons.defs[q.w]?.melee;
+  if (q.id === k.G.me) return !!(I?.alt || swings && I?.fire) && k.G.canPlay();
   return !!q.bot && !!k.prey(q.p, q.id, 14);
 }
+// up with both fists, and down with everything
 function slam(s, q) {
-  const x = inside(q.p.x - sin(q.yaw) * 7, 'x'), z = inside(q.p.z - cos(q.yaw) * 7, 'z'), at = k.V(x, ground(x, z, q.p.y + 6) + 1, z);
-  k.explode(at, 5.5, 75, s.by, 'giant', { knock: 1.8, safe: true });
-  k.sound('giant_step', at);
+  s.wind = .42; s.drop = false;
+  q.ground = false; q.v.y = 17;
+  k.sound('giant_heave', q.p);
+}
+function slamming(s, q, dt) {
+  s.wind -= dt;
+  if (!s.drop) { if (s.wind < 0) { s.drop = true; s.wind = .7; q.v.y = -42; } return; }
+  if (!q.ground && s.wind > 0) { q.v.y = Math.min(q.v.y, -42); return; }
+  s.wind = 0;
+  const x = inside(q.p.x - sin(q.yaw) * 4, 'x'), z = inside(q.p.z - cos(q.yaw) * 4, 'z');
+  k.explode(k.V(x, ground(x, z, q.p.y + 6) + 1, z), SLAM, 90, s.by, 'giant', { knock: 2.4, safe: true });
+}
+// what it does to the street: a flash, three waves of slabs running outwards, and dust
+const SLAM = 8.5, STONE = ['#8d8799', '#6f6880', '#b3a9b8', '#54506a'];
+function quake(p, d, n) {
+  const fx = k.G.fx, y = ground(p.x, p.z, p.y + 2) + .1, me = k.G.self();
+  k.sound('giant_slam', p);
+  fx?.shake?.(1.1 * n); fx?.punch?.(.9 * n);
+  if (n > .6) { fx?.flash?.('#fff6e6', .18); k.G.hitstop?.(.07); k.G.input?.rumble?.(1, 320); }
+  fx?.ring?.(k.V(p.x, y, p.z), 24, .75, '#fff3c0', true);
+  for (let w = 0; w < 3; w++) {
+    k.after(me || { id: k.G.me }, w * .11, () => {
+      const R = 3 + w * 4.2, many = 11 + w * 5;
+      fx?.ring?.(k.V(p.x, y + .05, p.z), R * 2.1, .4, w ? '#ffcb1f' : '#ffffff', true);
+      for (let i = 0; i < many; i++) {
+        const q = (i + k.rr(-.3, .3)) / many * 2 * PI, c = cos(q), t = sin(q), x = p.x + c * R, z = p.z + t * R, at = k.V(x, ground(x, z, p.y + 3) + .2, z);
+        fx?.cube?.({ p: at, v: k.V(c * k.rr(2, 6), k.rr(11, 17) - w * 2.5, t * k.rr(2, 6)), s: k.rr(.45, 1.05) - w * .12, c: STONE[i % 4], life: k.rr(1.1, 1.7), g: 30 });
+        if (i % 2) fx?.smoke?.({ p: at.clone(), v: k.V(c * 9, k.rr(1, 4), t * 9), s: k.rr(.9, 1.6), grow: .5, c: '#fff6e8', c2: '#b9a3ae', op: .7, life: k.rr(.6, 1), drag: 3 });
+      }
+    });
+  }
 }
 
 // the way a tornado goes: after whoever is nearest at each turn, and over solid ground
@@ -338,12 +369,12 @@ export default {
         make() {},
         start(s) {
           const q = k.G.players.get(s.by);
-          k.sound('giant_grow', s.p); s.life = 14.5; s.walk = 0; s.last = s.p.clone(); s.boomT = .35;
+          k.sound('giant_grow', s.p); s.life = 14.5; s.walk = s.wind = 0; s.last = s.p.clone(); s.boomT = .35;
           k.G.fx?.ring?.(k.V(s.p.x, s.p.y + .2, s.p.z), 10, .6, '#ffd21f');
           if (!q || small()) { s.life = .7; return; }
           q.giantT = k.G.time + s.life + .3; q.giantS = s; q.maxHp = 500; q.hp = 500; s.slam = .6;
           shout('Giant', s.p);
-          if (q.id === k.G.me) k.G.ui?.toast?.('Fire to slam', '#ffcb1f');
+          if (q.id === k.G.me) k.G.ui?.toast?.(k.G.weapons.defs[q.load[0]]?.melee ? 'Fire to slam' : 'Shoot, or aim to slam', '#ffcb1f');
         },
         step(s, dt) {
           const q = k.G.players.get(s.by);
@@ -369,7 +400,8 @@ export default {
               }
               for (const v of cars()) if (!v.dead && hypot(v.p.x - s.p.x, v.p.z - s.p.z) < 4 + v.r && Math.abs(v.p.y - s.p.y) < 6) k.hurtVehicle(v, 90, s.by, 'giant');
             }
-            if (grown && (s.slam -= dt) < 0 && wantsSlam(q)) { s.slam = 1.1; slam(s, q); }
+            if (s.wind > 0) slamming(s, q, dt);
+            else if (grown && (s.slam -= dt) < 0 && wantsSlam(q)) { s.slam = .8; slam(s, q); }
             // whatever is in the way of that body comes down
             if (grown && (s.boomT -= dt) < 0) {
               s.boomT = .12;
@@ -399,7 +431,7 @@ export default {
         },
       },
     },
-    bang: bangOf(7, dustBang),
+    bang: (p, d, n) => (d.r == SLAM ? quake : bangOf(7, dustBang))(p, d, n),
     look: { s: .32, p: [.45, -.42, -1.05], m: [0, .9], fl: 0, held: 1 }, hold: { toss: 1 },
     // a gulp
     sound({ take }) { take('giant', .7, p => { p.say('ou', [420, 190], .3, .9, { size: 1.1 }); p.tone('sine', 520, 140, .18, .7, { dl: .24 }); p.struck('glass', 520, .5); }, .5); },
@@ -407,6 +439,14 @@ export default {
       grow({ take, dip }) {
         take('giant_grow', 2.2, p => { p.say('uoa', [90, 200, 70], 1.6, 1, { size: 1.9, rough: .6, dl: .35 }); p.tone('sawtooth', 50, 420, 1, .4, { a: .8, lp: 900, vib: [11, 20] }); p.drop(38, 1, .8, { dl: .35, dirt: 5 }); p.room('hall', .3); }, .9, { takes: 1 });
         dip(.35, 1.8);
+      },
+      heave({ take }) { take('giant_heave', .6, p => { p.say('ao', [110, 260], .45, 1, { size: 1.8, rough: .7 }); p.noise('bandpass', 300, 1100, .4, .5, { a: .2 }); }, .6); },
+      slam({ take, dip }) {
+        take('giant_slam', 1.9, p => {
+          p.drop(30, 1.4, .9, { dirt: 6 }); p.struck('stone', 52, 1.5, { d: 2 }); p.crack(1.4, 2600); p.noise('lowpass', 1500, 70, 1.4, 1, { grain: 700 });
+          p.drops('stone', 340, 16, .8, { dl: .12, gap: .07 }); p.room('hall', .25);
+        }, 1);
+        dip(.35, .9);
       },
       step({ take }) { take('giant_step', .8, p => { p.drop(34, 1, .35, { dirt: 4 }); p.struck('skin', 48, 1.2, { d: 1.6 }); p.drops('stone', 500, 4, .3, { dl: .08, gap: .07 }); }, .7); },
       shrink({ take }) { take('giant_shrink', 1, p => { p.say('ia', [200, 760], .6, .9, { size: .9 }); p.spring(260, .6, .6, { gap: .04 }); }, .5, { takes: 1 }); },

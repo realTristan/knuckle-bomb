@@ -96,7 +96,19 @@ function toss(type,p,o,d,seed,mine){
   const s=add(type,p.id,mine,o,d,seed);s.off.copy(muzzle(p,m1)).sub(o);return s;
 }
 const kickBack=(p,d,n)=>shove(p,e2.copy(d).multiplyScalar(-n));
-const aimOf=(p,out)=>{const c=Math.cos(p.pitch);return out.set(-Math.sin(p.yaw)*c,Math.sin(p.pitch),-Math.cos(p.yaw)*c)};
+const aimOf=(p,out)=>{
+  const c=Math.cos(p.pitch);out.set(-Math.sin(p.yaw)*c,Math.sin(p.pitch),-Math.cos(p.yaw)*c);
+  return p.id===G.me&&p.giantT>G.time&&!MELEE(p.w)?crosshair(p,out):out;
+};
+// a giant is watched from behind: its shots go to what the crosshair is on
+const g1=V(),g2=V();
+function crosshair(p,out){
+  eyeOf(p,g1);g2.copy(G.cam.position);
+  const near=Math.max(0,g1.sub(g2).dot(out))+3;g2.addScaledVector(out,near);
+  let t=Math.min(rayWorld(g2,out,80).t,80);
+  const h=rayPlayers(g2,out,t,p.id,0,null);if(h)t=h.t;
+  g2.addScaledVector(out,t);return out.copy(g2).sub(eyeOf(p,g1)).normalize();
+}
 // run f(p) in t seconds, unless p is gone by then
 const after=(p,t,f)=>{if(later.length<60)later.push({t,id:p.id,f,dye:dyeing()})};
 // one call for each bullet of a bundle. A pair of guns takes turns
@@ -209,7 +221,9 @@ Object.assign(kit,{bullet,spill,scatter,toss,kickBack,aimOf,after,rounds,swing,s
 // a reload or a draw, told to everybody, or only the one holding it would know
 const tellAct=(p,w,k,t)=>G.send('act',{id:p.id,w,k,t:+clamp(t,0,10).toFixed(2)});
 // ---------- the trigger. Call it every frame while it is held
-const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time);
+const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time&&MELEE(p.w));
+// a giant shoots what it holds, and slams instead of swinging (guns/j.js)
+const MELEE=w=>!!DEFS[w]?.melee;
 function fire(p,d){
   const w=p?.w,D=DEFS[w];
   if(!D||!d||!may(p))return false;
@@ -424,7 +438,7 @@ export function update(_,dt){
   }
   if(me&&!ride)me.firing=firing;
   const k=me&&owners.get(me.id),rel=me?weapons.reloading(me):-1;
-  const want=play&&I?.alt&&rel<0&&!busyHands(me)&&DEFS[me.w]?1:0;
+  const want=play&&I?.alt&&!(me.giantT>G.time)&&rel<0&&!busyHands(me)&&DEFS[me.w]?1:0;
   zoom+=(want-zoom)*(1-Math.exp(-18*raw));if(zoom<.01)zoom=0;
   if(G.player)G.player.zoom=want;
   G.fx?.scope?.(me?.w=='sniper'?clamp((zoom-.55)/.35,0,1):0);

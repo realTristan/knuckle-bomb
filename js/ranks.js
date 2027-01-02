@@ -9,22 +9,29 @@ import { seasonIx } from './season.js';
 // c: the bright colour of the badge, dark: what is behind it
 export const RANKS = [['Wood', '#d9a066', '#7a4f26'], ['Bronze', '#f29a55', '#8a4320'], ['Silver', '#e4ebfa', '#6f7ca8'], ['Gold', '#ffcb1f', '#a86c00'],
   ['Platinum', '#8ff5e2', '#1e8f86'], ['Diamond', '#8fd4ff', '#2459e0'], ['Master', '#cf9bff', '#5a24b8'], ['Kong', '#ff6aa5', '#9c0f4c']].map(([name, c, dark]) => ({ name, c, dark }));
-const KONG = RANKS.length - 1, STEP = 100, RANK = 3 * STEP;
+const KONG = RANKS.length - 1;
+// points for one of the three steps of each rank: quick at the bottom, a grind at the top
+const STEP = [60, 90, 130, 180, 240, 320, 420], START = STEP.reduce((l, n) => [...l, l.at(-1) + 3 * n], [0]);
+const tier = pts => { let i = KONG; while (pts < START[i]) i--; return i; };
 // rank index -> the skin only that rank gives. A skin says so with tier
 export const SKINS = {};
 ALL.forEach((s, i) => { if (s.tier) SKINS[s.tier] = i; });
 export const skinName = i => ALL[i].name;
 export const tierOf = i => ALL[i]?.tier | 0;
 
-const labelOf = pts => {
-  const i = Math.min(KONG, pts / RANK | 0);
-  return i == KONG ? RANKS[i].name : RANKS[i].name + ' ' + ['III', 'II', 'I'][pts % RANK / STEP | 0];
-};
+const STEPS = ['III', 'II', 'I'];
 // step: 3, 2, 1 as on the badge, 0 for Kong
 export function rankOf(pts) {
-  const p = Math.max(0, pts | 0), i = Math.min(KONG, p / RANK | 0), top = i == KONG, at = p - p % STEP + STEP;
-  return { i, pts: p, step: top ? 0 : 3 - (p % RANK / STEP | 0), name: RANKS[i].name, label: labelOf(p), into: top ? 1 : p % STEP / STEP,
-    next: top ? null : { label: labelOf(at), need: at - p } };
+  const p = Math.max(0, pts | 0), i = tier(p), { name } = RANKS[i];
+  if (i == KONG) return { i, pts: p, step: 0, name, label: name, into: 1, next: null };
+  const size = STEP[i], up = p - START[i], k = up / size | 0;
+  return { i, pts: p, step: 3 - k, name, label: `${name} ${STEPS[k]}`, into: up % size / size,
+    next: { label: k < 2 ? `${name} ${STEPS[k + 1]}` : i + 1 == KONG ? RANKS[KONG].name : RANKS[i + 1].name + ' III', need: size - up % size } };
+}
+// one rank down, as far into it as before
+function lower(pts) {
+  const i = tier(pts);
+  return i ? Math.round(START[i - 1] + (i == KONG ? 0 : (pts - START[i]) / STEP[i] * STEP[i - 1])) : 0;
 }
 
 // ---------- the save ----------
@@ -36,12 +43,12 @@ export function clean(d, now = seasonIx()) {
   const games = int(a.games), had = Math.max(int(a.best, KONG), rankOf(pts).i);
   // a save from before the seasons: all it reached counts for this one
   let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : had;
-  pts = Math.max(pts, top * RANK);
+  pts = Math.max(pts, START[top]);
   const best = Math.max(had, top), past = (Array.isArray(a.past) ? a.past : []).filter(q => Array.isArray(q) && int(q[0]) && Number.isInteger(q[1]) && q[1] >= 0 && q[1] <= KONG).map(q => [q[0], q[1]]).slice(-24);
   if (s < now) {
     // only a season that was played is kept
     if (games > at) past.push([s, top]);
-    pts = Math.max(0, pts - RANK);
+    pts = lower(pts);
     top = rankOf(pts).i;
     s = now; at = games;
   }
@@ -96,10 +103,11 @@ function placed(place, of) {
   const x = (Math.min(place, of) - 1) / (of - 1) * (PLACE.length - 1), i = Math.min(PLACE.length - 2, x | 0);
   return PLACE[i] + (PLACE[i + 1] - PLACE[i]) * (x - i);
 }
-// i: my rank. Losing costs less at the start
+// i: my rank. The higher it is, the less weak bots are worth and the more a loss costs
+const WEAK = { easy: [1, 1, .7, .45, .3, .2, .15, .1], medium: [1, 1, 1, .9, .75, .6, .45, .35] }, LOSS = [0, .5, 1, 1, 1.15, 1.3, 1.5, 1.7];
 function points(base, i, level, people) {
   const n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
-  return n >= 0 ? n : i == 0 ? 0 : i == 1 ? Math.round(n / 2) : n;
+  return Math.round(n * (n < 0 ? LOSS[i] : people ? 1 : WEAK[level]?.[i] ?? 1)) || 0;
 }
 // what a finish is worth against these bots, before any extras. For the Rank page
 export const worth = (i, level, people) => {
@@ -128,7 +136,7 @@ export function after(d, result) {
     if (runs.win > runs.winBest) { runs.winBest = runs.win; if (runs.win > 1) streaks.push({ k: 'win', n: runs.win }); }
   } else if (!draw || left) runs.win = 0;
   const raw = from + lines.reduce((a, l) => a + l[1], 0);
-  rank.pts = Math.max(was * RANK, raw);
+  rank.pts = Math.max(START[was], raw);
   if (rank.pts > raw) lines.push([`Safe in ${RANKS[was].name}`, rank.pts - raw]);
   const i = rankOf(rank.pts).i, up = i > was ? i : null;
   rank.top = Math.max(was, i);

@@ -58,13 +58,14 @@ function place() {
   for (const axis of [0, 1]) {
     const half = axis ? b.x : b.z, wide = axis ? b.z : b.x;
     for (const u of [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25]) {
-      for (const d of [3.6, 5, 7, 10, 13]) {
+      // the train has its floor high up
+      for (const d of [3.6, 5, 7, 10, 13]) for (const up of [1.2, 4.5]) {
         if (Math.abs(u) + WIDE / 2 + 1 > wide) continue;
         const pair = [-1, 1].map(s => {
           const x = axis ? s * (half - d) : s * u, z = axis ? s * u : s * (half - d);
-          return { x, y: floor(x, z), z, nx: axis ? -s : 0, nz: axis ? 0 : -s };
+          return { x, y: floor(x, z, up), z, nx: axis ? -s : 0, nz: axis ? 0 : -s };
         });
-        const cost = cluttered(pair[0]) + cluttered(pair[1]) + Math.abs(u) * .2 + (d - 3.6) * .4 + (axis != along ? 6 : 0);
+        const cost = cluttered(pair[0]) + cluttered(pair[1]) + Math.abs(u) * .2 + (d - 3.6) * .4 + (axis != along ? 6 : 0) + (up > 2 ? 3 : 0);
         if (cost < top) { top = cost; best = pair; }
       }
     }

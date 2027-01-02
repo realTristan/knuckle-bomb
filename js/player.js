@@ -783,6 +783,11 @@ function slamLook(p, k) {
   p.y += .12;
   G.fx?.ring?.(p, 4 + 3 * k, .4, '#fff6e6', true);
   dust(p, 10, 6 + 4 * k);
+  // bits of the floor fly up in a circle
+  for (let i = 0, n = Math.round(8 + 12 * k); i < n; i++) {
+    const q = i / n * 6.28, c = Math.cos(q), t = Math.sin(q), R = 1 + k;
+    G.fx?.cube?.({ p: V(p.x + c * R, p.y + .1, p.z + t * R), v: V(c * rr(3, 7), rr(5, 7 + 5 * k), t * rr(3, 7)), s: rr(.14, .2 + .22 * k), c: ['#8d8799', '#b3a9b8', '#54506a'][i % 3], life: rr(.6, 1), g: 26 });
+  }
 }
 function slapLook(p) { dust(p, 5, 3); }
 function dust(p, n, speed) {
@@ -887,9 +892,14 @@ function camera(raw, dt) {
   if (P.giantT > t) {
     const cp = Math.cos(cam.rotation.x);
     dir.set(sin * cp, -Math.sin(cam.rotation.x), cos * cp);
-    const hit = W.ray?.(cam.position, dir, 15);
-    cam.position.addScaledVector(dir, hit ? Math.max(5, hit.t - .5) : 14);
-    cam.position.y += 2.5;
+    const hit = W.ray?.(cam.position, dir, 20);
+    const back = hit ? Math.max(5, hit.t - .5) : 19, close = 1 - back / 19;
+    cam.position.addScaledVector(dir, back);
+    // over the right shoulder, and over the head where a wall is in the way, so the crosshair is not on its own back
+    const aside = 6.5 - 5 * close;
+    cam.position.x += cos * aside;
+    cam.position.z -= sin * aside;
+    cam.position.y += 10 * close - 3;
     P.third = P.giantSee = true;
   } else if (P.giantSee) P.third = P.giantSee = false;
   lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
