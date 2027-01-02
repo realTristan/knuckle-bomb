@@ -26,7 +26,7 @@ import {
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['landmarks', 'extra'];
+export const SCULPTS = ['landmarks', 'extra', 'mapsa'];
 const SKY = ['#3b2f8f', '#ff9d6e', '#ffd9a0', 2.9],
   HEMI = ['#ffe0d0', '#8a5a7a', 1.35];
 const ROCK = ['#5b4a7a', '#67558a', '#524270'],
@@ -209,7 +209,7 @@ function silo(P, m, b) {
   P.push(s);
   fix(m, X - 2, 0, Z - 2, 5, 1, 5);
   fix(m, X - 1, 1, Z - 1, 3, 20, 3);
-  b.cyl('#3a2a55', 3.4, 3.7, 1, X + 0.5, 0.5, Z + 0.5, 0.06, 20);
+  b.thing('mapsa_launchpad', X + 0.5, 0, Z + 0.5);
   b.thing('landmarks_rocket', X + 0.5, 0, Z + 0.5);
   // a window with a worried banana behind it
   b.thing('landmarks_porthole', X + 0.5, 15, Z + 2.33);

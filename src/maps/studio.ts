@@ -25,7 +25,7 @@ import {
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['studiolab', 'extra', 'train'];
+export const SCULPTS = ['studiolab', 'extra', 'train', 'mapsa'];
 
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7],
   HEMI = ['#f4eeff', '#8a7490', 1.55];
@@ -459,31 +459,30 @@ function hall(m, b, g) {
   // the three painted cloths, behind both ends
   for (const s of [-1, 1]) {
     const z = s * 47.5,
-      f = z - s * 0.8;
+      f = z - s * 0.8,
+      face = s > 0 ? Math.PI : 0;
     b.box('#ffb070', 30, 22, 1, -31, 11, z, 0.12);
-    b.cyl('#ffe27a', 3.6, 3.6, 0.2, -36, 13, f, 0, 20, [Math.PI / 2, 0, 0]);
+    b.thing('mapsa_flat_sun', -36, 13, f, face);
     for (const [x, w, h] of [
       [-42, 7, 7],
       [-28, 10, 10],
       [-20, 6, 5],
     ]) {
-      b.box('#c8603f', w, h, 0.3, x, h / 2, f, 0);
-      b.box('#e07a4a', w * 0.7, 1.4, 0.34, x, h + 0.7, f, 0);
+      // as high as it was painted, or a little lower
+      b.thing('mapsa_flat_mesa', x, 0, f - s * 0.1, face, Math.min(w, h * 1.15));
     }
     b.box('#241a5c', 30, 22, 1, 0, 11, z, 0.12);
     for (let i = 0; i < 40; i++) {
       b.box('#ffffff', 0.3, 0.3, 0.1, hash(11, i) * 27 - 13.5, 2 + hash(12, i) * 19, f + s * 0.2, 0);
     }
-    b.ball('#ff8a5a', 3.4, 6, 14, z - s * 0.4, 0);
-    b.cyl(CYAN, 5.6, 5.6, 0.18, 6, 14, f, 0, 24, [Math.PI / 2 - 0.3, 0, 0.3]);
+    b.thing('mapsa_flat_planet', 6, 14, f, face);
     b.box('#8fd0f0', 30, 22, 1, 31, 11, z, 0.12);
     for (const [x, h] of [
       [22, 11],
       [31, 15],
       [40, 10],
     ]) {
-      b.box('#aaa7bd', 5, h, 0.3, x, h / 2, f, 0);
-      b.cyl(PINK, 0.05, 3.6, 4, x, h + 2, f, 0, 4);
+      b.thing('mapsa_flat_tower', x, 0, f - s * 0.1, face, h / 11);
     }
     b.box('#6fae5a', 30, 3, 0.4, 31, 1.5, f - s * 0.2, 0);
     for (const x of [-46, -15.5, 15.5, 46]) {
@@ -498,7 +497,7 @@ function hall(m, b, g) {
       if (z < 40) {
         b.box('#3f3566', 0.4, 12, 10, s * 50.8, 6, z + 10, 0.1);
         b.box(YEL, 0.5, 1, 10, s * 50.7, 12.4, z + 10, 0.04);
-        b.ball('#fff3b0', 1.1, s * 50.6, 19, z + 10, 0.06);
+        b.thing('mapsa_flood', s * 50.6, 19, z + 10, (-s * Math.PI) / 2, 0.9);
       }
     }
   }

@@ -42,7 +42,7 @@ import {
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra', 'night'];
+export const SCULPTS = ['extra', 'night', 'mapsa', 'zgrave'];
 
 const SKY = ['#101a45', '#3b527f', '#c3d2ff', 1.5],
   HEMI = ['#9db4ff', '#4a3f6b', 1.35],
@@ -368,7 +368,7 @@ const KINDS = [
         bough(b, '#725a7e', x * 1.1, 7.6, z * 1.1, a + 0.9, 2.9, 0.2);
         bough(b, '#725a7e', x * 1.3, 9.6, z, a - 1, 2.5, 0.15);
       }
-      b.ball('#241a38', 0.34, 0, 3.6, 0.66, 0.05, 1.35, 9);
+      b.thing('mapsa_hollow', 0, 3.6, 0.72);
     },
   },
   {
@@ -945,7 +945,7 @@ function bridges(P, b) {
       b.beam('#cdb48a', 0.04, [x, 7.4 - Math.sin(t * Math.PI) * 0.5, z], [x, 6, z], 0, 4);
     }
     for (const x of [-16, -9]) {
-      b.cyl('#7a4c3a', 0.16, 0.2, 2, x, 7, z, 0.05, 7);
+      b.thing('mapsa_pole', x, 6, z, x * z);
     }
   }
   deck(-21, -6, -39, 5, 4, 0, (x, y, z) => (hash(2, x * 3 + z) < 0.25 ? MOSS[z & 1] : bark(x, 8, z))); // a trunk from the tree by the camper to the hill
@@ -1220,8 +1220,7 @@ export function match() {
         px = x + Math.cos(a) * u,
         pz = z + Math.sin(a) * u,
         l = (hash(i, x + z * 50 + 999) - 0.5) * 0.25;
-      gr.beam('#4a4264', 0.05, [px, 0, pz], [px + l, 1.25, pz + l * 0.6], 0.025, 4);
-      gr.cyl('#4a4264', 0.01, 0.1, 0.22, px + l, 1.36, pz + l * 0.6, 0.02, 4);
+      gr.thing('zgrave_picket', px, 0, pz, [l * 0.5, -a, 0], 0.76);
       if (i) {
         gr.beam('#4a4264', 0.035, [px - Math.cos(a) * 0.55, 0.85, pz - Math.sin(a) * 0.55], [px, 0.85, pz], 0.02, 4);
       }
@@ -1444,7 +1443,7 @@ export function match() {
     [12, 0],
   ]) {
     for (let i = -2; i < 3; i++) {
-      fi.cyl(STONE[(i + 3) % 3], 0.5, 0.6, 0.3, creek(z) + i * 1.25, 0.12, z + Math.sin(i * 2 + d) * 0.5, 0.05, 7);
+      fi.thing('shared_rock1', creek(z) + i * 1.25, -0.39, z + Math.sin(i * 2 + d) * 0.5, i * 2 + d, 0.55, STONE[(i + 3) % 3]);
     }
   }
   m.root.add(g.mesh(mats.ground));
@@ -1540,41 +1539,7 @@ export function match() {
     { cast: 1 },
   );
   herd(
-    (b) => {
-      limb(
-        b,
-        '#b7a25e',
-        [
-          [0, 0, 0],
-          [0.04, 1.5, 0],
-          [0, 3.1, 0.05],
-        ],
-        0.08,
-        0.04,
-        5,
-        0.03,
-      );
-      for (let i = 0; i < 7; i++) {
-        const a = i * 2.4,
-          y = 0.5 + i * 0.36,
-          x = Math.cos(a),
-          z = Math.sin(a);
-        limb(
-          b,
-          i % 2 ? '#a3a055' : '#8b9450',
-          [
-            [0, y, 0],
-            [x * 0.4, y + 0.4, z * 0.4],
-            [x * 0.85, y + 0.12, z * 0.85],
-          ],
-          0.11,
-          0.02,
-          3,
-          0.025,
-        );
-      }
-      b.ball('#e8b64a', 0.15, 0.12, 1.75, 0, 0.03, 1.8, 7);
-    },
+    (b) => b.thing('mapsa_corn', 0, 0, 0),
     corn,
     { cast: 1 },
   );
@@ -1936,12 +1901,7 @@ function scares(m, trees, lamps, _hide) {
   m.root.add(round);
   // the front door of the cabin
   const db = new Batch();
-  db.box('#a04f45', 1.9, 3.7, 0.16, 0.95, 1.85, 0, 0.05);
-  for (const y of [0.8, 2.9]) {
-    db.box('#7a3a38', 1.7, 0.22, 0.06, 0.95, y, 0.1, 0);
-  }
-  db.box('#7a3a38', 0.22, 2.6, 0.06, 0.95, 1.85, 0.1, 0, [0, 0, 0.62]);
-  db.ball('#e8b64a', 0.11, 1.66, 1.8, 0.16, 0.03);
+  db.thing('mapsa_door', 0, 0, 0);
   const door = db.mesh(mats.decor, true);
   door.position.set(21.02, 5, -25.9);
   m.root.add(door);
