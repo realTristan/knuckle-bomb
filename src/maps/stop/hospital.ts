@@ -459,7 +459,7 @@ export default {
     // one main blade came down in the yard and stuck there
     const stuck = new Quaternion()
       .setFromUnitVectors(new Vector3(1, 0, 0), new Vector3(-1.8, 6.6, -1.6).normalize())
-      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.9));
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.2));
     b.thing('zpower_blade', 83.5, 3.1, 57.2, new Euler().setFromQuaternion(stuck).toArray().slice(0, 3), 2.1);
     post(84.2, 57.8, 0.45, 2.5);
     // and what it knocked out of the wall

@@ -255,11 +255,11 @@ function tank(m, root, glow, b, lights, post) {
   jaw.position.set(0, 0.02, 0.5);
   beast.add(jaw);
   beast.scale.setScalar(0.5);
-  beast.position.set(-81.5, 0.45, 68);
+  beast.position.set(-81.5, 0.2, 68);
   beast.rotation.y = -2.3 + Math.PI;
   root.add(beast);
   // a raft of three doors, with a sock for a flag and the only toilet for miles
-  const raft = new Batch().thing('zsewer_raft', 0, 0, 0).thing('cold_toilet', 1.2, 0.11, 0.45, Math.PI, 0.6);
+  const raft = new Batch().thing('zsewer_raft', 0, 0, 0).thing('cold_toilet', 1.2, 0.11, 0.45, Math.PI, 0.74);
   const float = raft.mesh(mats.decor, true);
   float.position.set(-71.8, 0.55, 67.8);
   float.rotation.y = 0.7;
@@ -271,7 +271,7 @@ function tank(m, root, glow, b, lights, post) {
     duck.rotation.z = Math.sin(t * 0.8) * 0.025;
     float.position.y = 0.55 + Math.sin(t * 1.4 + 2) * 0.05;
     float.rotation.z = Math.sin(t * 0.9) * 0.03;
-    beast.position.y = 0.45 + Math.max(-0.6, Math.sin(t * 0.37) * 0.5);
+    beast.position.y = 0.2 + Math.max(-0.6, Math.sin(t * 0.37) * 0.5);
     rings.forEach((o, i) => {
       const u = (t * 0.35 + i * 0.21) % 1;
       o.scale.setScalar(0.2 + u * 1.1);
@@ -427,7 +427,7 @@ function overhead(b, post) {
   ] as [number, string, number, number][]) {
     b.beam(c, r, [-92, y, z], [-66.4, y, z], 0.06, 10);
     for (let x = -89; x < -67; x += 5.5) {
-      collar(x, y, z, r + 0.17, [0, 0, Math.PI / 2]);
+      b.thing('zsewer_band', x, y, z, [0, 0, Math.PI / 2], (r + 0.17) / 0.6, DARK);
     }
   }
   wheel(-78, 8, 89.9, 0);
@@ -531,7 +531,7 @@ export default {
   top(b, x, l, n) {
     b.box(STONE, l, 0.2, 0.96, x, 3.4, 0, 0.03);
     b.beam(n % 3 ? RUST : '#5d8a4a', 0.3, [x - l / 2, 3.8, 0], [x + l / 2, 3.8, 0], 0.04, 9);
-    b.thing('zsewer_collar', x - l / 2 + 0.14, 3.8, 0, [0, 0, Math.PI / 2], 0.67, DARK);
+    b.thing('zsewer_band', x - l / 2 + 0.14, 3.8, 0, [0, 0, Math.PI / 2], 0.67, DARK);
     for (const s of [-1, 1]) {
       b.box(
         SLIME2,
