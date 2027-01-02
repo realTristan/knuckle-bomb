@@ -103,7 +103,7 @@ export default {
         z = 46 + r() * 44,
         w = r(),
         h = r(),
-        d = r(),
+        _d = r(),
         turn = r() * 3;
       if (i % 7 != 3) {
         b.thing(

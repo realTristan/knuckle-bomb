@@ -371,7 +371,7 @@ export default {
     bits = [];
     return [scrap(), works()];
   },
-  dress({ b, g, lights, glow, root, r, m, post, hang, group, neon, odd, lamp }) {
+  dress({ b, g, glow, root, r, m, post, hang, group, neon, odd, lamp }) {
     herd(m, bits);
     // ---------- the ground: packed earth, ruts of the loader, oil
     for (const [x, z, w, d, i] of [

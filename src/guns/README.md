@@ -1,6 +1,6 @@
 # Weapon packs
 
-Each pack (a to g) lives in its own files. Packs e and f are mostly melee weapons (`melee:1`, they get a group of their own in the locker), g has the newest streak items (`power: 1`) and the nuke launcher. Adding a weapon to pack b touches only these:
+Each pack (one letter) lives in its own files. Packs e and f are mostly melee weapons (`melee:1`, they get a group of their own in the locker), g has the newest streak items (`power: 1`) and the nuke launcher. Adding a weapon to pack b touches only these:
 
 | file | what |
 | --- | --- |
@@ -9,7 +9,6 @@ Each pack (a to g) lives in its own files. Packs e and f are mostly melee weapon
 | `tools/guns_b.js` | the models |
 | `src/guns/b.data.js`, `js/data/guns/*.bin` | written by the exporter, never by hand |
 
-Do not touch the shared files. If something is missing there, say so instead.
 
 ## Steps
 
@@ -42,8 +41,8 @@ const PACK = (() => {
 ```
 ```js
 // src/guns/b.ts
-import { kit as k } from './kit.js';
-import { bump, hinge } from './kit.js';
+import { kit as k } from './kit.ts';
+import { bump, hinge } from './kit.ts';
 export default {
   lemon: {
     cd: .4, clip: 8, rel: 1.2, kick: 9, shake: .1, punch: .15, range: 30, speed: 45, hit: 42,
@@ -86,7 +85,7 @@ export default {
 
 ## A shot you know with closed eyes
 
-One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `src/guns/core.ts` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
+One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `src/guns/core.ts` and `a.ts` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
 
 - `crack(v, f)` the first 5 ms, hard and bright. f 1300 dull, 5600 a whip.
 - `thump(f, v, d)` the punch: falls onto f, 40 a cannon to 130 a light one.

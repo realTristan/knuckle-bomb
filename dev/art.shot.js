@@ -16,7 +16,6 @@ const SET = {
   match: {
     map: 'city',
     open: 1,
-    still: 1,
     cam: [0, 2.2, 7.6],
     look: 1.8,
     crew: [
@@ -34,7 +33,6 @@ const SET = {
   duel: {
     map: 'temple',
     open: 1,
-    still: 1,
     cam: [0, 2.3, 7.8],
     look: 1.8,
     crew: [
@@ -47,7 +45,6 @@ const SET = {
   practice: {
     map: 'park',
     open: 1,
-    still: 1,
     cam: [0, 2.3, 7.8],
     look: 1.65,
     crew: [[1.2, 1.9, -0.3, 'rpg', 2]],
@@ -67,7 +64,6 @@ const SET = {
   adventure: {
     map: 'temple',
     open: 1,
-    still: 1,
     size: [960, 720],
     cam: [0, 1.7, 8.4],
     look: 2.7,
@@ -85,7 +81,6 @@ const SET = {
   'docs/match': {
     map: 'city',
     open: 1,
-    still: 1,
     size: [1600, 900],
     cam: [0, 2.4, 8.6],
     look: 1.9,
@@ -104,7 +99,6 @@ const SET = {
   'docs/duel': {
     map: 'studio',
     open: 1,
-    still: 1,
     size: [1600, 900],
     cam: [0, 2.2, 7.8],
     look: 1.9,
@@ -133,7 +127,6 @@ const SET = {
   team: {
     map: 'city',
     open: 1,
-    still: 1,
     cam: [0, 2.3, 9],
     look: 1.9,
     crew: [
@@ -154,7 +147,6 @@ const SET = {
     kind: 'trio', // five bots, so that four can stand in it
     map: 'city',
     open: 1,
-    still: 1,
     cam: [0, 2.2, 7.8],
     look: 1.9,
     crew: [
@@ -168,7 +160,6 @@ const SET = {
   trio: {
     map: 'city',
     open: 1,
-    still: 1,
     cam: [0, 2.4, 9.4],
     look: 1.9,
     crew: [
@@ -218,7 +209,6 @@ const SET = {
   props: {
     map: 'kitchen',
     open: 1,
-    still: 1,
     wait: 9000,
     cam: [0, 2.6, 8.4],
     look: 1.3,
@@ -237,7 +227,6 @@ const SET = {
   tower: {
     map: 'temple',
     top: 1,
-    still: 1,
     cam: [2.4, 3.2, 8.6],
     look: 1.8,
     crew: [
@@ -280,7 +269,6 @@ const SET = {
   lava: {
     map: 'city',
     lava: 1,
-    still: 1,
     wait: 5000,
     cam: [2.2, 3.2, 10.4],
     look: 1.3,
@@ -765,7 +753,10 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
                     me.hp = 100;
                     return ride();
                   }
-                  me.p.copy(put(0, 1, 30));
+                  // near and facing them: monkes the player does not see are not animated, and drop their guns
+                  me.p.copy(put(0, 1, 16));
+                  me.yaw = turn;
+                  me.pitch = 0;
                   me.v.set(0, 0, 0);
                   me.hp = 100;
                   if (window.ball && S.goal) {

@@ -1,11 +1,11 @@
 # A map
 
-One file, `src/maps/<id>.js`, and its name and picture in `list.js`. It is fetched when it is needed. Two functions, both give a map back:
+One file, `src/maps/<id>.ts` (large ones with a folder beside it), and its name in `list.ts`. Its picture comes from `node dev/pictures.js <id>`. It is fetched when it is needed. Two functions, both give a map back:
 
-- `match()` for up to 8 players
+- `match()` for up to 12 players on the large size, 8 on the small one
 - `duel()` for a 1v1, 32 by 42 m, both ends exact half turns of each other. `arena()` in `src/world/duel.ts` does most of it
 
-`practice()` in `yard.js` is the training yard.
+`practice()` in `yard.ts` is the training yard.
 
 ## Recipe
 
@@ -14,7 +14,7 @@ One file, `src/maps/<id>.js`, and its name and picture in `list.js`. It is fetch
 3. Solid things that never break: draw them with a `Batch` and mark their cells with `fix()`. Round ones go in `m.posts`.
 4. Looks: one Batch for the ground (`mats.ground`), one for the rest (`mats.decor`), both added to `m.root`.
 5. Places, see below.
-6. Name it in `list.js`, then `node dev/check.maps.js <id>`: it builds the map without a browser and says which places are bad.
+6. Name it in `list.ts`, then `node dev/check.maps.js <id>`: it builds the map without a browser and says which places are bad.
 
 ## Round and slanted things
 
@@ -70,7 +70,7 @@ The floor is at y 0 everywhere. Without `deep` that is also true under water: wh
 - `W.ground` is the sand, `W.float(x, z, y)` is where a thing lies: on a floor or on the water. Crates, power ups and the banana use it, so places on open water are fine at y 4.
 - Decks and docks at 5 can be reached with one stroke and a pull. Higher ones need the jetpack or a jump from something.
 - `seabed(m, { h, size, paint })` draws the sand, `ground(m, h, size)` makes the same land solid. Hide the blocks of that Plan in `after`.
-- A ship: `hull()`, moved up 4, over solid cells that reach under water (`keel()` in sea.js), so it does not fall.
+- A ship: `hull()`, moved up 4, over solid cells that reach under water (`keel()` in sea.ts), so it does not fall.
 - `boat`, `boat2`, `boat3`, `boat4` float at the surface. Keep 1.3 m free on both sides of a lane.
 - A tank and a buggy have nothing to do there.
 
@@ -82,20 +82,20 @@ A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} 
 
 ## A map for Zombies
 
-`ZOMBIE` in `list.js` names the one made for it, and like `HORROR` it is not in `DRAW`.
+`ZOMBIES` in `list.ts` names the ones made for it, and like `HORRORS` they are not in `DRAW`.
 
 | | |
 |-|-|
 | `gates` | 8 or more `{ p, yaw, k }` all round the edge where zombies come out, `yaw` looking at the middle. `k`: grave, hole, gap, bus. Each needs a way on the ground to the middle. The map draws the place |
 | `hold` | `spot()` where the players start together |
 
-`stop` has areas that open later, see `areas.js`: `AREAS` says what they are, `openArea(i)` opens one, `closeAll()` starts over. The map then has `shut(x, z)`, `whole(f)` and `rev` for bots/nav.js.
+`stop` and `subway` have areas that open later, see `areas.ts`: `AREAS` says what they are, `openArea(i)` opens one, `closeAll()` starts over. The map then has `shut(x, z)`, `whole(f)` and `rev` for src/bots/nav.ts.
 
 Zombies must get everywhere players do, on foot, by stairs and ramps or up a wall of at most 9 m.
 
 ## A map for Horror
 
-`HORRORS` in `list.js` names the ones made for it, the mode draws between them. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.
+`HORRORS` in `list.ts` names the ones made for it, the mode draws between them. `MAPS` has all maps a host can pick, `DRAW` those the random draw uses. Every field is optional, the mode works on any map. A list of places counts only where everybody can get to and away from: the checker says so.
 
 | | |
 |-|-|
@@ -108,6 +108,6 @@ Zombies must get everywhere players do, on foot, by stairs and ramps or up a wal
 | `frights` | `{ p, r, k, go() }`: a runner comes near, and on that screen only `go()` moves something. `k` is the sound |
 | `lairs` | 2 to 4 places where the monster starts, at least 14 m from every spawn |
 
-A forest is drawn in crowds: `crowd()` in `forest.js` puts one shape in many places, `veil()` leaves out what is behind the fog, for every camera. Trees that do not break are `posts`. A post with `y` hangs in the air: a shelf to climb on.
+A forest is drawn in crowds: `crowd()` in `forest.ts` puts one shape in many places, `veil()` leaves out what is behind the fog, for every camera. Trees that do not break are `posts`. A post with `y` hangs in the air: a shelf to climb on.
 
-Size: one monster at 11 m/s and up to 7 runners. At 88 by 88 m it needs 8 to 10 s straight across, about 13 from corner to corner, and meets somebody every 9 s with 7 alive, 14 with 5, 23 with 3.
+Size: one monster at 11 m/s and 7 runners. At 88 by 88 m it needs 8 to 10 s straight across, about 13 from corner to corner, and meets somebody every 9 s with 7 alive, 14 with 5, 23 with 3.

@@ -1,6 +1,6 @@
 # Weapon skins
 
-A set is two files you write, `src/skins/a.ts` (the skins) and `tools/gear_a.js` (small meshes that move around the gun), and two that are made for you, `src/skins/a.gear.js` and `js/data/gear_a.*.bin`. Nothing else has to change, so several people can each make a set at the same time.
+A set is two files you write, `src/skins/a.ts` (the skins) and `tools/gear_a.js` (small meshes that move around the gun), and two that are made for you, `src/skins/a.gear.js` and `js/data/gear_a.*.bin`. Nothing else has to change.
 
 The place of a skin in the list is its number. It is saved and sent over the network: never move, insert or remove one. Names, `need` (price) and `rank` (1 early to 100 the proudest goal) are already in the list. The seven of set H have `tier` (1 Bronze to 7 Kong) instead: only that rank unlocks them. A skin without a `color` is not shown anywhere.
 
@@ -50,7 +50,7 @@ Tools: `take` and all the others of the chapter Building blocks in `src/guns/REA
 
 ## How it sends somebody off
 
-`ends.js`: the skin on the weapon that did it picks the show in which the other monke goes. `WHO` has a line for each skin, by its number: which show, its colours, and what else that show takes (`bits` are gear pieces that fly out). A new skin gets a line there, at best with a show that exists; without one it is the plain pop. Nothing is sent over the network: everybody looks at the weapon of the knockout and at the killer's look.
+`ends.ts`: the skin on the weapon that did it picks the show in which the other monke goes. `WHO` has a line for each skin, by its number: which show, its colours, and what else that show takes (`bits` are gear pieces that fly out). A new skin gets a line there, at best with a show that exists; without one it is the plain pop. Nothing is sent over the network: everybody looks at the weapon of the knockout and at the killer's look.
 
 A show in `ENDS` has `T` seconds (1.1 to 1.75, never more than 1.8: the monke is back after 2.5), `air` if it does not fall to the floor first, `props` to send for, `loud`, `sound` (one take in step with the picture) and `go(t, dt)`, every frame before the monke is posed. `late(t, dt)` comes after that, when the bones are in place. In both, `this` is the show:
 
@@ -72,7 +72,7 @@ For a preview: give the material of the body to `fadeable` of `src/monkes.ts` on
 
 ## Worked example
 
-`Donut` in `a.js`: `e` is the edge of the icing. `hi` puts it on top on every gun, two sines make the drips and `ms(t...)` lets them run. `relief` rises at that edge, so the icing has a thick rounded rim. `cut` paints it, `inked` draws the line. Then a grid of cells over `u`, each with a little turned `box` as a sprinkle.
+`Donut` in `a.ts`: `e` is the edge of the icing. `hi` puts it on top on every gun, two sines make the drips and `ms(t...)` lets them run. `relief` rises at that edge, so the icing has a thick rounded rim. `cut` paints it, `inked` draws the line. Then a grid of cells over `u`, each with a little turned `box` as a sprinkle.
 
 ```js
 {

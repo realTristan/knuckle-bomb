@@ -263,7 +263,7 @@ export default {
   plans() {
     return [house(), cars()];
   },
-  dress({ b, g, lights, glow, root, r, post, hang, group, neon, odd, lamp }) {
+  dress({ b, g, glow, root, r, post, hang, group, neon, odd, lamp }) {
     const made = (draw, mat = mats.decor) => {
       const k = new Batch();
       draw(k);

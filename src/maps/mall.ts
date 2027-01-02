@@ -311,7 +311,9 @@ function shop(P, m, b, s, i, wares: covers.Ware[]) {
       }
     }
     // what stands on the counter looks into the shop, the rest to its front
-    const yaw = stands ? (s.sx < 0 ? Math.PI / 2 : -Math.PI / 2) : s.sz < 0 ? 0 : Math.PI;
+    const side = s.sx < 0 ? Math.PI / 2 : -Math.PI / 2,
+      front = s.sz < 0 ? 0 : Math.PI,
+      yaw = stands ? side : front;
     wares.push({ name, x: x0 + w / 2, y: stands, z: z0 + d / 2, yaw, tint, hold });
   };
   if (i == 2) {

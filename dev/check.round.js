@@ -22,9 +22,14 @@
   const where = () => (new Error().stack.match(/src\/maps\/(\w+\.ts):(\d+)/) || []).slice(1).join(':');
   wrap('cyl', (c, top, bot, h, x, y, z, ink, seg, r) => {
     const rad = Math.max(top, bot);
-    return rad >= 1 && !(r && (r[0] || r[2])) && { what: 'cyl', at: where(), x, z, r: rad, lo: y - h / 2, hi: y + h / 2 };
+    return (
+      rad >= 1 && !(r && (r[0] || r[2])) && { what: 'cyl', at: where(), x, z, r: rad, lo: y - h / 2, hi: y + h / 2 }
+    );
   });
-  wrap('ball', (c, r, x, y, z, ink, sy = 1) => r >= 1 && { what: 'ball', at: where(), x, z, r, lo: y - r * sy, hi: y + r * sy });
+  wrap(
+    'ball',
+    (c, r, x, y, z, ink, sy = 1) => r >= 1 && { what: 'ball', at: where(), x, z, r, lo: y - r * sy, hi: y + r * sy },
+  );
   wrap('thing', (name, x, y, z, yaw, size = 1) => {
     const s = things.shape(name);
     if (!s.n) return null;
@@ -114,7 +119,8 @@
         const sum = (a) => [...layers[a].values()].reduce((s, l) => s + steps(l), 0);
         const out = sum(1),
           side = sum(0) + sum(2);
-        if (out >= 6 || side >= 10) rows.push(`steps   ${q.name}: outline ${out}, profile ${side}, ${q.e - q.s} blocks`);
+        if (out >= 6 || side >= 10)
+          rows.push(`steps   ${q.name}: outline ${out}, profile ${side}, ${q.e - q.s} blocks`);
       }
       const cell = (x, y, z) => {
         const H = Math.max(m.bx, m.bz) < 46 ? 46 : Math.max(m.bx, m.bz) < 64 ? 64 : 96;

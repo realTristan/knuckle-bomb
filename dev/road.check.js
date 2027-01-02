@@ -33,7 +33,7 @@ const doubles = (l) => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
     'everything once, and nothing you start with',
     new Set(l.map((x) => x.id)).size == n && !l.some((x) => R.START.includes(x.id)),
   );
-  const most = Math.max(...R.KINDS.map((k) => l.filter((x) => x.kind == k).length));
+  const most = Math.max(...[...new Set(l.map((x) => x.kind))].map((k) => l.filter((x) => x.kind == k).length));
   ok('never two of a kind in a row', doubles(l) <= Math.max(0, most * 2 - 1 - n), l.map((x) => x.kind).join(' '));
   ok(
     'all kinds early on',
@@ -88,7 +88,7 @@ const doubles = (l) => l.filter((x, i) => i && x.kind == l[i - 1].kind).length;
     'then you can open it, once',
     R.unlock() == l[0] && R.owns(l[0].kind, l[0].key) && !R.unlock() && R.fresh.length == 1 && R.wallet() == 0,
   );
-  for (const k of R.KINDS) {
+  for (const k of new Set(l.map((x) => x.kind))) {
     const x = l.find((x) => x.kind == k);
     if (!x) continue;
     d = fresh({ bananas: x.price });

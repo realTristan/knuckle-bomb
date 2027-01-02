@@ -398,7 +398,7 @@ export default {
     return [haunted(), rides()];
   },
 
-  dress({ b, g, lights, glow, root, post, hang, group, neon, odd, lamp }) {
+  dress({ b, g, glow, root, post, hang, group, neon, odd, lamp }) {
     const bulb = new OctahedronGeometry(0.16),
       chase = [new Batch(), new Batch()];
     let lit = 0;

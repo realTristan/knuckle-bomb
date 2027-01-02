@@ -268,7 +268,7 @@ export function init(g) {
     // false in a kind without streak items
     streaks: () => !X || id == 'adventure' || !!X.facts.has?.includes('strk'),
     seats() {
-      const all = G.mode == 'zombie' ? 8 : G.cup?.on ? 8 : CROWD[G.mapSize] || MOST;
+      const all = G.mode == 'zombie' || G.cup?.on ? 8 : CROWD[G.mapSize] || MOST;
       return G.mode == 'match' ? Math.min(all, facts(kindNow()).bots ?? 99) : all;
     },
     forget() {
