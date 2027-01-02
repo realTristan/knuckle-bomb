@@ -24,7 +24,7 @@ let G, api, group = null, map = null, view = null;
 let S = null, seen = null, ride = null;
 let row = null, ui = null, box = null, hinted = null;
 let held = 0, sendT = 0, sirenT = 0, boomT = 0, hordeT = 0, workedT = -9, gateN = 0, shot = 0;
-let botT = 0, last = [null, null, null], posts = [];
+let last = [null, null, null], posts = [];
 const paid = new Map();
 const job = { t: -9, at: -1, next: 0, pulse: 0, zone: .6, ok: -9, bad: -9, tap: false };
 const A = V(), B = V(), C = V();
@@ -63,14 +63,13 @@ export function bite(dmg) {
 }
 // one way in after the other, so that they come from all sides
 export const gate = gates => gates[gateN++ % gates.length];
-// where a computer friend would go: to the ride with its part, to whoever carries one, to the ride while it is held
+// where a computer friend would go: to whoever carries a part, to the ride while it is held
 export function wants(p) {
   if (!S?.r || !p.bot || !api.standing(p) || S.n >= OFF) return null;
   const front = () => V(S.r[0] + Math.sin(S.r[3]) * 3, S.r[1], S.r[2] + Math.cos(S.r[3]) * 3);
-  if (carries(p.id) >= 0) return front();
   for (const q of S.q) {
     const o = q.s == 2 && G.players.get(q.by);
-    if (o && !o.bot) return o.p.distanceTo(p.p) > 5 ? o.p : null;
+    if (o) return o.p.distanceTo(p.p) > 5 ? o.p : null;
   }
   return S.n == RUN && dist(p, S.r[0], S.r[2]) > 8 ? front() : null;
 }
@@ -133,7 +132,8 @@ function drop(k, p) {
   let v = null;
   if (at && isFinite(at.x + at.y + at.z)) {
     const y = G.world.ground(at.x, at.z, at.y + 1);
-    if (y > -5) v = arr(V(at.x, y, at.z));
+    // never where nobody gets to: in a hole, in a wall or in an area that is still shut
+    if (y > -3 && !G.world.map.shut?.(at.x, at.z) && G.world.free?.(B.set(at.x, y + .05, at.z)) !== false) v = arr(V(at.x, y, at.z));
   }
   q.s = 1; q.by = null; q.z = 0; q.p = v || partSpot(q.a);
 }
@@ -165,15 +165,15 @@ function lead(dt, raw) {
       q.z = big.n; news = true;
     } else if (q.s == 1) {
       for (const p of G.players.values()) {
-        if (p.dummy || !api.standing(p) || carries(p.id) >= 0 || dist(p, q.p[0], q.p[2]) > TAKE || Math.abs(p.p.y - q.p[1]) > 2.5) continue;
-        q.s = 2; q.by = p.id; news = true; botT = 0;
+        // computer friends leave the parts to people: they guard whoever carries one
+        if (p.dummy || p.bot || !api.standing(p) || carries(p.id) >= 0 || dist(p, q.p[0], q.p[2]) > TAKE || Math.abs(p.p.y - q.p[1]) > 2.5) continue;
+        q.s = 2; q.by = p.id; news = true;
         break;
       }
     } else if (q.s == 2) {
       const p = G.players.get(q.by);
-      if (!p || !api.standing(p)) { drop(k, p?.p); news = true; return; }
-      // a computer friend has no button to hold
-      if (p.bot && dist(p, S.r[0], S.r[2]) < REACH) { if ((botT += dt) > HOLD[0]) { S.q[k] = part(q.a, 3); news = true; } }
+      // somebody who has left is played on by the computer, so that counts as letting go too
+      if (!p || p.bot || !api.standing(p)) { drop(k, p?.p); news = true; }
     }
   });
   // the pump is loud: they come for whoever works it
@@ -812,7 +812,7 @@ export function rename(from, to) {
 export function clear() {
   unbuild();
   S = seen = null;
-  held = sirenT = boomT = sendT = hordeT = botT = 0;
+  held = sirenT = boomT = sendT = hordeT = 0;
   gateN = shot = 0;
   workedT = -9;
   Object.assign(job, { t: -9, at: -1, ok: -9, bad: -9, tap: false });
