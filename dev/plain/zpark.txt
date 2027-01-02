@@ -39,7 +39,7 @@ js/maps/stop/park.js | b.beam(CREAM, .012, [x, y, z] | spider web
 js/maps/stop/park.js | b.beam(CREAM, .012, [x + sx * .25 | spider web
 js/maps/stop/playground.js | ropes.rope('#d9b27a' | rope of the bridge
 js/maps/stop/playground.js | ropes.beam('#d9b27a' | ropes of the bridge
-js/maps/stop/playground.js | eyes.ball(LEMON, .1 | the clowns eyes light up, points of light
+js/maps/stop/playground.js | eyes.ball(LEMON, .09 | the clowns eyes light up, points of light
 js/maps/stop/playground.js | marks.beam(ink, edge | letters painted on the toy cubes
 js/maps/stop/playground.js | b.rope(INK, .03, a, c | wire
 js/maps/stop/playground.js | lights.ball(bulbs[i % 3] | bulbs on strings, points of light
