@@ -17,8 +17,7 @@ import { ITEMS } from './items.ts';
 import { need } from '../things.ts';
 import { rounded } from '../maps/den.ts';
 
-const WOOD = '#b0703c',
-  DARK = '#6b3f24',
+const DARK = '#6b3f24',
   LIGHT = '#e0a463',
   PURPLE = '#7c3df0',
   BLUE = '#2f6df6',
@@ -26,8 +25,7 @@ const WOOD = '#b0703c',
   ORANGE = '#ff8a1e',
   GREY = '#aab4cc',
   NAVY = '#3a2a66',
-  RED = '#e3264a',
-  GOLD = '#ffc01f';
+  RED = '#e3264a';
 const PI = Math.PI,
   TAU = PI * 2;
 // the tray draws its pictures when these are here
@@ -47,7 +45,7 @@ function part(g, name, x, y, z, make) {
   return o;
 }
 // a sculpted part of its own, for what moves or comes and goes
-function loose(g, name, what, x = 0, y = 0, z = 0, tint, size = 1) {
+function loose(g, name, what, x = 0, y = 0, z = 0, tint?: string, size = 1): any {
   const o = thing(what, tint, false);
   o.name = name;
   o.position.set(x, y, z);
@@ -105,60 +103,6 @@ function swept(pts, w, t = w, { up = [0, 1, 0], fold = 0, rib = 0, n = 8 } = {})
   return g;
 }
 const steps = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
-<<<<<<< HEAD
-// shading without a crease where the skin of a ball meets itself
-function smooth(g) {
-  g.computeVertexNormals();
-  const P = g.attributes.position,
-    N = g.attributes.normal,
-    sum = new Map(),
-    at = (i) => [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(3)).join();
-  for (let i = 0; i < P.count; i++) {
-    const k = at(i),
-      v = sum.get(k) || sum.set(k, new THREE.Vector3()).get(k);
-    v.x += N.getX(i);
-    v.y += N.getY(i);
-    v.z += N.getZ(i);
-  }
-  for (let i = 0; i < P.count; i++) {
-    const v = sum.get(at(i));
-    const l = v.length() || 1;
-    N.setXYZ(i, v.x / l, v.y / l, v.z / l);
-  }
-  return g;
-}
-// a ball pushed about: f moves each point of a ball of one metre
-function lump(f: (x: number, y: number, z: number) => [number, number, number], n = 14) {
-  const g = new THREE.SphereGeometry(1, n, Math.ceil(n * 0.65)),
-    P = g.attributes.position;
-  for (let i = 0; i < P.count; i++) {
-    P.setXYZ(i, ...f(P.getX(i), P.getY(i), P.getZ(i)));
-  }
-  return smooth(g);
-}
-const cloud = (rx, ry, rz, bumps = 0.09) =>
-  lump((x, y, z) => {
-    const k = 1 + bumps * Math.sin(x * 3.4 + 1) * Math.sin(y * 3.4 + 2) * Math.sin(z * 3.4 + 3) * 2;
-    return [x * rx * k, (y < 0 ? y * 0.6 : y) * ry * k, z * rz * k];
-  }, 24);
-// a flat outline with bevelled edges, its back at z
-function slab(b, c, shape, z, depth, bevel, ink = 0.04, y = 0) {
-  b.add(
-    new THREE.ExtrudeGeometry(shape, {
-      depth,
-      bevelThickness: bevel,
-      bevelSize: bevel,
-      bevelOffset: -bevel,
-      bevelSegments: 2,
-      curveSegments: 7,
-    }),
-    c,
-    b.at(0, y, z + bevel),
-    ink,
-  );
-}
-=======
->>>>>>> cvlast
 // the sculpted banana (or the golden one), shared by everybody
 function nana(g, s, x, y, z, rx = 0, ry = 0, rz = 0, k = 'banana') {
   const o = G.assets.mesh(k);
@@ -260,50 +204,7 @@ const MAKE = {
     soft(b, '#52d8b4', 1.06, 0.28, 1, 0, 0.82, 0.12, 0.12);
   },
   beanbag(b) {
-<<<<<<< HEAD
-    // one sack: flat underneath, sat into at the front, slumped up at the back
-    const sack = (x, y, z): [number, number, number] => {
-      const up = Math.max(0, y),
-        back = clamp((0.25 - z) / 1.1, 0, 1) ** 1.4,
-        seat = Math.exp(-(x * x + (z - 0.35) ** 2) / 0.22),
-        k = 0.82 * (1 - 0.12 * up);
-      return [
-        x * k,
-        0.34 +
-          y * (y < 0 ? 0.3 : 0.34) +
-          up ** 0.6 * back * 0.52 -
-          up * seat * 0.2 +
-          up * Math.sin(x * 9 + z * 5) * 0.012,
-        z * k,
-      ];
-    };
-    b.add(lump(sack, 24), ORANGE, b.at(0, 0, 0), 0.045);
-    // the seams it was sewn with
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5 + 0.3,
-        from = new THREE.Vector3(Math.cos(-0.7) * Math.sin(a), Math.sin(-0.7), Math.cos(-0.7) * Math.cos(a)),
-        to = new THREE.Vector3(0, 0.86, -0.51).normalize();
-      const pts = steps(18, (t) => {
-        const d = from.clone().lerp(to, t).normalize().multiplyScalar(1.015);
-        return sack(d.x, d.y, d.z);
-      });
-      b.add(
-        swept(
-          pts,
-          pts.map(() => 0.022),
-          undefined,
-          { up: [Math.cos(a), 0, -Math.sin(a)], n: 5 },
-        ),
-        '#d96400',
-        b.at(0, 0, 0),
-        0,
-      );
-    }
-    const [x, y, z] = sack(0, 0.86, -0.51);
-    b.ball(YEL, 0.11, x, y + 0.02, z, 0.03, 0.6);
-=======
     b.thing('home_beanbag', 0, 0, 0, 0, 0.9);
->>>>>>> cvlast
   },
   table(b, g) {
     b.thing('shared_table', 0, 0, 0);
@@ -472,16 +373,10 @@ const MAKE = {
       ['tomL', -0.34, 1.52, 0.16, 0.3, 0.34],
       ['tomR', 0.34, 1.52, 0.16, 0.3, 0.34],
       ['floor', 0.88, 0.85, -0.1, 0.42, 0.6],
-<<<<<<< HEAD
     ] as [string, number, number, number, number, number][]) {
-      part(g, n, x, y, z, (p) => drum(p, RED, r, h, [0.2, 0, 0]));
-      b.beam(GREY, 0.035, [x, 0, z], [x, y - h / 2, z]);
-=======
-    ]) {
       const q = loose(own(n, x, y, z), 'shell', 'home_drum');
       q.scale.set(r / 0.4, h / 0.42, r / 0.4);
       q.rotation.x = 0.2;
->>>>>>> cvlast
     }
     for (const [n, x, y] of [
       ['crashL', -1.08, 1.85],
@@ -491,52 +386,7 @@ const MAKE = {
     }
   },
   guitar(b) {
-<<<<<<< HEAD
-    b.beam(NAVY, 0.05, [-0.38, 0, 0.2], [0, 0.7, -0.18]);
-    b.beam(NAVY, 0.05, [0.38, 0, 0.2], [0, 0.7, -0.18]);
-    // one body with a waist, a pale top on it
-    const body = (k) => {
-      const s = new THREE.Shape(),
-        P = (x, y): [number, number] => [x * k, 0.8 + (y - 0.8) * k];
-      s.moveTo(...P(0, 0.16));
-      for (const m of [1, -1]) {
-        const c =
-          m > 0
-            ? [
-                [0.3, 0.16, 0.47, 0.34, 0.47, 0.6],
-                [0.47, 0.82, 0.28, 0.84, 0.27, 0.98],
-                [0.27, 1.08, 0.35, 1.1, 0.35, 1.24],
-                [0.35, 1.4, 0.18, 1.45, 0, 1.45],
-              ]
-            : [
-                [-0.18, 1.45, -0.35, 1.4, -0.35, 1.24],
-                [-0.35, 1.1, -0.27, 1.08, -0.27, 0.98],
-                [-0.28, 0.84, -0.47, 0.82, -0.47, 0.6],
-                [-0.47, 0.34, -0.3, 0.16, 0, 0.16],
-              ];
-        for (const [a, e, f, h, i, j] of c) {
-          s.bezierCurveTo(...P(a, e), ...P(f, h), ...P(i, j));
-        }
-      }
-      return s;
-    };
-    slab(b, ORANGE, body(1), -0.12, 0.14, 0.05);
-    slab(b, '#ffb547', body(0.83), 0.11, 0.004, 0.008, 0);
-    b.cyl(INK, 0.13, 0.13, 0.02, 0, 0.85, 0.13, 0, 16, [PI / 2, 0, 0]);
-    soft(b, DARK, 0.17, 1, 0.12, 0, 1.65, 0, 0.04);
-    soft(b, LIGHT, 0.3, 0.36, 0.11, 0, 2.18, 0, 0.06);
-    for (const s of [-1, 1]) {
-      for (const y of [2.1, 2.25]) {
-        b.ball(GREY, 0.045, s * 0.19, y, 0, 0.02);
-      }
-    }
-    for (const x of [-0.045, 0, 0.045]) {
-      b.beam(CREAM, 0.007, [x, 0.5, 0.17], [x, 2.1, 0.09], 0, 4);
-    }
-    soft(b, DARK, 0.34, 0.07, 0.05, 0, 0.5, 0.13, 0.02);
-=======
     b.thing('home_guitar', 0, 0, 0);
->>>>>>> cvlast
   },
   globe(b, g) {
     b.thing('home_globestand', 0, 0, 0);
@@ -714,39 +564,8 @@ const MAKE = {
       b.thing('home_pin', s * 1.5, 0.4, 0.1, 0, 1.3);
     }
   },
-<<<<<<< HEAD
-  mirror(b, _g) {
-    // round the two half circles and down the sides without a joint
-    const path = (r, h, n = 16) => [
-      ...steps(n, (t) => [Math.cos(t * PI) * r, h + Math.sin(t * PI) * r]),
-      ...steps(n, (t) => [-Math.cos(t * PI) * r, -h - Math.sin(t * PI) * r]),
-    ];
-    const frame = new THREE.CatmullRomCurve3(
-      path(0.62, 0.38, 12).map(([x, y]) => new THREE.Vector3(x, y, 0.1)),
-      true,
-      'centripetal',
-    );
-    b.add(new THREE.TubeGeometry(frame, 72, 0.09, 8, true), GOLD, b.at(0, 0, 0), 0.03);
-    b.add(
-      new THREE.ExtrudeGeometry(new THREE.Shape(path(0.6, 0.38).map(([x, y]) => new THREE.Vector2(x, y))), {
-        depth: 0.06,
-        bevelEnabled: false,
-      }),
-      '#9fdcf5',
-      b.at(0, 0, 0.02),
-      0,
-    );
-    for (const [x, y, w] of [
-      [-0.22, 0.34, 0.5],
-      [0, 0.12, 0.28],
-    ]) {
-      soft(b, '#eafaff', 0.09, w, 0.03, x, y, 0.09, 0.012, [0, 0, -0.7], 0);
-    }
-    b.ball(PINK, 0.13, 0, 1.04, 0.14, 0.03);
-=======
   mirror(b) {
     b.thing('home_mirror', 0, 0, 0, 0, 0.9);
->>>>>>> cvlast
   },
   cup(b) {
     b.thing('home_cup', 0, 0, 0);
@@ -911,117 +730,24 @@ const SHOW = {
   },
   mount(b, g, a, s) {
     // a trophy board with rounded ends, brass screws, two hooks and the name of what hangs there
-<<<<<<< HEAD
-    const board = (kx, ky) => {
-      const q = new THREE.Shape(),
-        P = (x, y): [number, number] => [x * kx, y * ky];
-      q.moveTo(...P(-1, 0.54));
-      q.quadraticCurveTo(...P(0, 0.6), ...P(1, 0.54));
-      q.quadraticCurveTo(...P(1.04, 0.34), ...P(1.21, 0.3));
-      q.quadraticCurveTo(...P(1.3, 0), ...P(1.21, -0.3));
-      q.quadraticCurveTo(...P(1.04, -0.34), ...P(1, -0.54));
-      q.quadraticCurveTo(...P(0, -0.6), ...P(-1, -0.54));
-      q.quadraticCurveTo(...P(-1.04, -0.34), ...P(-1.21, -0.3));
-      q.quadraticCurveTo(...P(-1.3, 0), ...P(-1.21, 0.3));
-      q.quadraticCurveTo(...P(-1.04, 0.34), ...P(-1, 0.54));
-      return q;
-    };
-    slab(b, WOOD, board(1, 1), 0, 0.08, 0.045);
-    slab(b, LIGHT, board(0.88, 0.82), 0.125, 0.03, 0.015, 0);
-    slab(b, DARK, board(0.84, 0.74), 0.14, 0.03, 0.012, 0);
-    for (const x of [-1.12, 1.12]) {
-      b.cyl(GOLD, 0.075, 0.075, 0.06, x, 0, 0.18, 0.022, 12, [PI / 2, 0, 0]);
-      soft(b, '#a86c00', 0.1, 0.022, 0.02, x, 0, 0.215, 0.005, [0, 0, x]);
-    }
-    for (const x of [-0.5, 0.5]) {
-      b.beam(GOLD, 0.035, [x, -0.22, 0.16], [x, -0.22, 0.4], 0.02);
-      b.ball(GOLD, 0.055, x, -0.2, 0.41, 0.02, 1, 8);
-    }
-=======
     b.thing('home_mountboard', 0, 0, 0);
->>>>>>> cvlast
     const k = gunOf(a);
     shared(g, 'art', plane(0.84, 0.16), plate(WEAPONS[k]?.n || k), 0, -0.43, 0.215);
     gunOn(g, k, s, 1.9, 0.42);
   },
   medal(b, g, a, n) {
     const l = clamp(n, 1, 5);
-<<<<<<< HEAD
-    // arched at the top
-    const board = (k) => {
-      const q = new THREE.Shape(),
-        P = (x, y): [number, number] => [x * k, y * k];
-      q.moveTo(...P(-0.48, -0.8));
-      q.lineTo(...P(0.48, -0.8));
-      q.quadraticCurveTo(...P(0.6, -0.8), ...P(0.6, -0.68));
-      q.lineTo(...P(0.6, 0.42));
-      q.bezierCurveTo(...P(0.6, 0.66), ...P(0.34, 0.84), ...P(0, 0.84));
-      q.bezierCurveTo(...P(-0.34, 0.84), ...P(-0.6, 0.66), ...P(-0.6, 0.42));
-      q.lineTo(...P(-0.6, -0.68));
-      q.quadraticCurveTo(...P(-0.6, -0.8), ...P(-0.48, -0.8));
-      return q;
-    };
-    slab(b, WOOD, board(1), 0, 0.08, 0.045);
-    slab(b, GOLD, board(0.87), 0.125, 0.03, 0.015, 0);
-    slab(b, NAVY, board(0.82), 0.128, 0.045, 0.012, 0);
-    b.ball(GOLD, 0.09, 0, 0.86, 0.1, 0.03);
-    for (const x of [-0.46, 0.46]) {
-      b.ball(GOLD, 0.045, x, -0.66, 0.18, 0.018, 1, 8);
-    }
-    for (const x of [-0.26, 0.26]) {
-      b.beam(GOLD, 0.028, [x, -0.66, 0.16], [x, -0.66, 0.31], 0.018);
-      b.ball(GOLD, 0.042, x, -0.645, 0.31, 0.016, 1, 8);
-    }
-    shared(g, 'art', plane(0.94, 0.96), drawn('medal' + l, medal(l)), 0, 0.2, 0.206);
-=======
     b.thing('home_medalboard', 0, 0, 0);
     shared(g, 'art', plane(0.94, 0.96), drawn('medal' + l, medal(l)), 0, 0.2, 0.185);
->>>>>>> cvlast
     gunOn(g, gunOf(a), G.save.data.skin, 0.84, 0.3).position.y = -0.5;
   },
   badge(b, g, a, c) {
     const i = clamp(a, 0, RANKS.length - 1);
     // a shield on a cord, two ribbon tails in the colour of the rank under it
-<<<<<<< HEAD
-    const shield = (k) => {
-      const q = new THREE.Shape(),
-        P = (x, y): [number, number] => [x * k, y * k - 0.02 * (1 - k)];
-      q.moveTo(...P(-0.74, 0.68));
-      q.quadraticCurveTo(...P(0, 0.9), ...P(0.74, 0.68));
-      q.lineTo(...P(0.74, -0.1));
-      q.bezierCurveTo(...P(0.72, -0.5), ...P(0.38, -0.72), ...P(0, -0.86));
-      q.bezierCurveTo(...P(-0.38, -0.72), ...P(-0.72, -0.5), ...P(-0.74, -0.1));
-      q.lineTo(...P(-0.74, 0.68));
-      return q;
-    };
-    const tail = (s) => {
-      const q = new THREE.Shape();
-      q.moveTo(s * 0.04, -0.62);
-      q.lineTo(s * 0.3, -0.62);
-      q.lineTo(s * 0.52, -1.04);
-      q.lineTo(s * 0.36, -0.98);
-      q.lineTo(s * 0.27, -1.1);
-      return q;
-    };
-    for (const s of [-1, 1]) {
-      slab(b, RANKS[i].c, tail(s), 0.045, 0.03, 0.012, 0.03);
-    }
-    slab(b, WOOD, shield(1), 0.02, 0.08, 0.045);
-    slab(b, LIGHT, shield(0.88), 0.14, 0.03, 0.015, 0);
-    slab(b, RANKS[i].dark, shield(0.83), 0.15, 0.038, 0.012, 0);
-    for (const s of [-1, 1]) {
-      b.beam(INK, 0.016, [s * 0.42, 0.74, 0.08], [0, 0.93, 0.08], 0, 5);
-      b.ball(GOLD, 0.055, s * 0.62, 0.61, 0.19, 0.02, 1, 8);
-    }
-    b.ball(GOLD, 0.06, 0, 0.93, 0.09, 0.022, 1, 8);
-    b.ball(GOLD, 0.065, 0, -0.75, 0.18, 0.022, 1, 8);
-    shared(g, 'art', plane(1.14, 1.14), drawn(`rank${i}.${c | 0}`, badge(i, 0, clamp(c | 0, 0, 10))), 0, 0.02, 0.22);
-=======
     b.thing('home_ribbons', 0, 0, 0, 0, 1, RANKS[i].c);
     b.thing('home_shield', 0, 0, 0);
     b.thing('home_shieldfield', 0, 0, 0, 0, 1, RANKS[i].dark);
     shared(g, 'art', plane(1.14, 1.14), drawn(`rank${i}.${c | 0}`, badge(i, 0, clamp(c | 0, 0, 10))), 0, 0.02, 0.2);
->>>>>>> cvlast
   },
   stand(b, g, a, c) {
     b.thing('home_stand', 0, 0, 0);
@@ -1048,14 +774,8 @@ export function make(t, a = 0, c = 0) {
   } else {
     MAKE[k](b, g);
   }
-<<<<<<< HEAD
-  if ((b as Batch & { p: number[] }).p.length) {
-    const o = b.mesh(mats.decor);
-    g.add(o);
-=======
   if (b.p.length || b.late) {
     g.add(b.mesh(mats.decor));
->>>>>>> cvlast
   }
   g.userData.own = !!own;
   if (own) {
