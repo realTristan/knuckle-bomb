@@ -75,6 +75,17 @@ export function dancePoses({ P, HP, HR, CR, HD, UP, hand, foot, set3 }) {
       hand(1, .3, .06 + g * .05, .82);
       both(i => foot(i, .2, 0, i ? .1 : -.1));
     },
+    // not a dance: how the Blackout and Wrath of the gods entrances land
+    kneel() {
+      set3(HP, 0, -.6, 0);
+      set3(HR, .18, 0, 0);
+      set3(CR, .42, -.12, 0);
+      set3(HD, .3, .1, 0);
+      hand(0, .1, -.78, .42);
+      hand(1, .22, -.42, .36);
+      foot(0, .14, .1, -.58, 1.2);
+      foot(1, .2, 0, .44, 0);
+    },
     dab(a, b) {
       const side = floor(b / 2) & 1, d = side ? 1 : -1, hit = b % 2 < .35 ? b % 2 / .35 : 1, g = abs(sin(b * PI));
       set3(HP, d * .12 * hit, -.16 + g * .05, 0);
