@@ -771,7 +771,7 @@ export default {
       [66.6, 4.5, -36, CANDY],
       [67.5, 4.55, -35.4, GOLD],
       [74, 4.5, -25.5, SEA],
-    ]) {
+    ] as [number, number, number, string][]) {
       b.thing('extra_balloon', x, y - 0.5, z, x * 2, 0.5, c);
       b.beam(CREAM, 0.015, [x, y - 0.4, z], [x + 0.2, y - 1.7, z], 0, 3);
     }
@@ -829,7 +829,7 @@ export default {
     }
 
     // ---------- the shooting gallery: tin skulls on a rail, and prizes nobody won
-    const rows = [new Batch(), new Batch()];
+    const rows: any[] = [new Batch(), new Batch()];
     rows.forEach((row, n) => {
       for (let i = 0; i < 5; i++) {
         const z = i * 1.8 - 3.6,
@@ -843,14 +843,14 @@ export default {
       rows[n] = o;
     });
     for (const y of [0.9, 2.2]) {
-      b.box(IRON, 0.16, 0.14, 11, 89.6 - (y > 1) * 0.5, y, 29.5, 0.03);
+      b.box(IRON, 0.16, 0.14, 11, 89.6 - Number(y > 1) * 0.5, y, 29.5, 0.03);
     }
     const prize = new Batch();
     for (const [z, c] of [
       [25.6, '#b07040'],
       [29.5, CANDY],
       [33.4, SEA],
-    ]) {
+    ] as [number, string][]) {
       prize.ball(c, 0.5, 85.5, 3.7, z, 0.05, 1, 9);
       prize.ball(c, 0.36, 85.5, 4.3, z, 0.04, 1, 8);
       prize.ball(CREAM, 0.2, 85.2, 4.2, z, 0.02, 0.8, 7);

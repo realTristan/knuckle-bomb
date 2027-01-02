@@ -31,7 +31,7 @@ const WALLS = [
   ['s', 'sw', 'z', -45, 44, 92],
   ['s', 'se', 'z', 44, 44, 92],
   ['e', 'se', 'x', 44, 44, 92],
-];
+] as [number | string, string, string, number, number, number][];
 // middle: area 0 with its doors { w, n, s, e }, far: the doors towards the corners as [low side, high side].
 // list: the files of the others, each with its plot `at`. The place in the list is the number of the area
 export function plot(
@@ -250,12 +250,12 @@ export function furnish(m, AREAS, { far, glow, tools }) {
       all = new Box3();
     root.updateMatrixWorld(true);
     for (const o of root.children) {
-      if (o.visible && !o.isLight) {
+      if (o.visible && !(o as THREE.Light).isLight) {
         if (all.setFromObject(o).getBoundingSphere(size).radius < 3) {
           thin.push(o);
         } else {
           o.traverse((q) => {
-            if (q.isMesh && q.material == mats.ink) {
+            if ((q as THREE.Mesh).isMesh && (q as THREE.Mesh).material == mats.ink) {
               thin.push(q);
             }
           });

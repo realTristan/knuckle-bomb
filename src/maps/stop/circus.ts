@@ -611,7 +611,7 @@ export default {
     for (const [x, z, h, c] of [
       [-74.5, 69.5, 1, BLUE],
       [-68.5, 68.8, 0.7, RED],
-    ]) {
+    ] as [number, number, number, string][]) {
       b.cyl(c, 0.75, 1, h, x, h / 2, z, 0.06, 12);
       b.cyl(GOLD, 0.82, 0.82, 0.12, x, h + 0.04, z, 0.03, 12);
       post(x, z, 0.9, h);
@@ -930,7 +930,7 @@ export default {
         [0, 2.6, 0, RED],
         [0.55, 2.1, 0.2, GOLD],
         [-0.4, 2, -0.25, BLUE],
-      ]) {
+      ] as [number, number, number, string][]) {
         q.beam(CREAM, 0.012, [0, 0, 0], [u, v - 0.5, w], 0, 3);
         q.thing('extra_balloon', u, v - 0.54, w, u, 0.53, c);
       }

@@ -26,8 +26,8 @@ const TURRETS = [
 
 // ---------- blocks
 // big calm fields: blue walls with one yellow band, plain decks
-const panel = (x, y) => (y == 3 ? LEMON : BLUE);
-const boards = () => PLUM;
+const panel = (_x, y, _z?) => (y == 3 ? LEMON : BLUE);
+const boards = (_x?, _y?, _z?) => PLUM;
 const slope = () => LEMON;
 
 // one floor of a square tower: a deck at y, a rail on it, gaps where one walks on
@@ -93,7 +93,7 @@ function castle() {
     [0, -86, -89, 5, 2, 'w'],
     [5, -89, -87, 2, 5, 's'],
     [10, -79, -87, 2, 5, 'n'],
-  ]) {
+  ] as [number, number, number, number, number, string][]) {
     hole(s, x, y + 4, z, w, d);
     rise(s, x, y, z, 5, 2, dir, 1, slope);
   }
@@ -129,7 +129,7 @@ const CUBES = [
   [-66, -76, 0, GRAPE, 'O'],
   [-52, -82, 0, BLUE, 'G'],
   [-55, -55, 0, LEMON, 'D'],
-];
+] as [number, number, number, string, string][];
 function yard() {
   const s = new Plan('yard');
   for (const [x, z, y, c] of CUBES) {
@@ -534,8 +534,8 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   post(-75.4, -46.6, 0.8, 1.9);
 
   // ---------- the clown that eats the rubbish
-  clown(b, lights, odd, glow, root, ...BIN);
-  post(...BIN, 1.7, 5);
+  clown(b, lights, odd, glow, root, ...(BIN as [number, number]));
+  post(...(BIN as [number, number]), 1.7, 5);
 
   // ---------- strings of bulbs over the lanes, and lamps
   const bulbs = [LEMON, '#ff7a9c', '#8fe8ff'];
@@ -602,7 +602,7 @@ function clown(b, lights, odd, glow, root, x, z) {
   const eyes = new Batch();
   for (const s of [-1, 1]) {
     b.add(new SphereGeometry(0.42, 12, 8).scale(1, 1.25, 0.4), INK, b.at(...at(s * 0.66, 3.65, 1.47), 0, ry), 0);
-    eyes.ball(LEMON, 0.13, ...at(s * 0.62, 3.65, 1.68), 0, 1, 8);
+    eyes.ball(LEMON, 0.13, ...(at(s * 0.62, 3.65, 1.68) as [number, number, number]), 0, 1, 8);
     b.beam(BLUE, 0.11, at(s * 0.25, 4.35, 1.4), at(s * 1.1, 4.55, 1.05), 0.02, 6);
     for (const [u, y, r] of [
       [1.75, 3.5, 0.7],

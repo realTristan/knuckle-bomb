@@ -241,7 +241,7 @@ function head(P) {
     X = LANE,
     Z = -44;
   s.fill(X - 7, 0, Z, 14, 15, 8, (i, j, k) => {
-    const e = (i == 0 || i == 13) + (j == 14) + (k == 0 || k == 7);
+    const e = Number(i == 0 || i == 13) + Number(j == 14) + Number(k == 0 || k == 7);
     if ((i > 3 && i < 10 && j < 6 && k > 2) || (e > 1 && hash(1, i * 7 + j * 31 + k) < 0.5)) {
       return null;
     }
@@ -839,7 +839,7 @@ export function match() {
     [-25.5, 0, 24],
     [8, 0, 20],
     [-26, 0, -12],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0.5, 18, 3.5],
     [-36.5, 10, -19],

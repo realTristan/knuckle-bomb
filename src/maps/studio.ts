@@ -308,7 +308,7 @@ function castle(P, m, b) {
   for (const [t, x, z, w, d, y] of [
     [keep, 33, -34, 11, 12, 16],
     [tower, 33, 20, 11, 11, 11],
-  ]) {
+  ] as [any, number, number, number, number, number][]) {
     t.fill(x, y, z, w, 1, d, (i, j, k) =>
       (i == 0 || i == w - 1 || k == 0 || k == d - 1) && (i + k) % 3 != 1 ? stone(i, y, k) : null,
     );
@@ -343,7 +343,7 @@ function castle(P, m, b) {
     [19, 6, CYAN],
     [40, -6, YEL],
     [30, 16, PINK],
-  ]) {
+  ] as [number, number, string][]) {
     b.cyl(INK, 0.12, 0.16, 7, x, 3.5, z, 0.04, 7);
     b.thing('common_flag', x, 5.9, z, -Math.PI / 2, 1.3, c).thing('common_flagtop', x, 7, z);
     m.posts.push({ x, z, r: 0.2, h: 7 });
@@ -356,7 +356,7 @@ function hall(m, b, g) {
     [-46, -15, '#d9a865'],
     [-15, 15, '#4a4470'],
     [15, 46, '#6d8a5a'],
-  ];
+  ] as [number, number, string][];
   g.box('#6a6078', 150, 0.4, 150, 0, -0.22, 0, 0);
   for (const [a, e, c] of rx) {
     g.box(c, e - a - (a == -15 ? 2 : 1), 0.02, 90, (a + e) / 2, -0.005, 0, 0);
@@ -704,7 +704,7 @@ export function match() {
     [20, 0, 40],
     [40, 0, 3],
     [20, 0, -6],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-30, 0, 5],
     [-30, 0, -10],

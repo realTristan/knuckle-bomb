@@ -286,7 +286,7 @@ export function match() {
       t = 0.45,
       back = s.at - s.n * (t / 2 + 0.02),
       h = s.y1 - s.y0;
-    const at = (u, y, v) => (along ? [u, y, v] : [v, y, u]);
+    const at = (u, y, v) => (along ? [u, y, v] : [v, y, u]) as [number, number, number];
     const box = (c, u, y, v, w, hh, d, ink) => {
       const p = at(u, y, v);
       bev(b, c, along ? w : d, hh, along ? d : w, p[0], p[1], p[2], ink, 0.07);
@@ -320,7 +320,7 @@ export function match() {
       for (const [u, k] of [
         [s.a + 0.1, 1],
         [s.b - 0.1, -1],
-      ]) {
+      ] as [any, number][]) {
         post(u, v, s.y0 - 0.04, 0.34);
         const p = at(u, s.y0 - 0.45, v),
           q = at(u + k * 0.65, s.y0 - 0.02, v);
@@ -339,7 +339,7 @@ export function match() {
       }
       for (let i = 0; i < 8; i++) {
         b.beam('#a96f40', 0.17, arch(i), arch(i + 1), 0.045, 10);
-        b.ball('#a96f40', 0.17, ...arch(i + 1), 0, 1, 8);
+        b.ball('#a96f40', 0.17, ...(arch(i + 1) as [number, number, number]), 0, 1, 8);
       }
       over((l + r) / 2, s.y1 + 1.45, v);
     }
@@ -375,7 +375,7 @@ export function match() {
     [-2.4, 15.5, 13, '#8a6f8f'],
     [-6.4, 13, 12, '#765c80'],
     [-11.5, 12, 15, '#654d70'],
-  ]) {
+  ] as [number, number, number, string][]) {
     ground.cyl(c, r0, r1, y == -11.5 ? 6 : 4.2, 1, y, 2, 0.14, 11);
   }
   // the loft
@@ -458,7 +458,7 @@ export function match() {
     [12.35, -9.5, 0.6, '#b98cff'],
     [13.45, -8.15, 0.55, PINK],
     [5.6, 1.4, 0.8, '#b98cff'],
-  ]) {
+  ] as [number, number, number, string][]) {
     b.thing('sea_gems', x, 0, z, x * 5, k, c);
   }
   for (const [x, z, r] of [

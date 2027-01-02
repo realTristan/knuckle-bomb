@@ -272,7 +272,7 @@ export function match() {
       [-37, 10, -38, -1, 's'],
       [-22, 24, -23, 30, 'n'],
       [-37, 36, -48, 35, 'e'],
-    ];
+    ] as [number, number, number, number, string][];
   TR.forEach(([x, z, rx, rz, dir], n) => {
     fix(m, x, 0, z, 2, H + 11, 2);
     b.thing('shared_trunk_tall', x + 1, 0, z + 1, Math.atan2(-x, -z), (H + 11) / 15.8, '#7a4a30');
@@ -590,7 +590,7 @@ export function match() {
     [-46, 0, -20],
     [32, 0, 12],
     [-14, 0, 22],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-28, 0, -17],
     [-36, 6, -36],

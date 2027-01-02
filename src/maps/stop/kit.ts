@@ -26,7 +26,7 @@ export const PINK = '#ff4f9a',
 export const plank = (x, y, z) => PLANK[(x + y * 2 + z + 300) % 3];
 
 // ---------- neon letters, strokes on a grid 2 wide and 4 high
-export const FONT = {
+export const FONT: Record<string, string[]> = {
   C: ['23 14 03 01 10 21'],
   V: ['04 10 24'],
   W: ['04 00 12 20 24'],
@@ -116,7 +116,8 @@ export function shroom(b, x, z, s, c) {
   b.thing('extra_toadstool', x, 0, z, x * 7, s * 0.75, c);
 }
 // a tree that has given up
-export function snag(b, x, z, h, r) {
+// _ink: two callers hand over a width for the outline, it has no effect
+export function snag(b, x, z, h, r, _ink?) {
   const v = [r(), r(), r(), r(), r(), r()];
   b.thing('shared_snag' + (v[0] < 0.5 ? 1 : 2), x, -0.2, z, Math.atan2(-x, -z) + v[1] - 0.5, h / 7.4);
 }

@@ -131,7 +131,7 @@ function shell(b, cx, cz, a0, a1, h, n, { out = CONC, inn = SLATE2, ink = 0.12, 
     for (const [a, flip] of [
       [a0, 1],
       [a1, 0],
-    ]) {
+    ] as [any, number][]) {
       b.add(
         sheet((u, v) => at(a, h(a) * v, 0.6 * (flip ? 1 - u : u)), 1, 10),
         SLATE,
@@ -195,7 +195,7 @@ function towers(b, lights, g, post) {
   const arcs = [
     [165, 375, jag(4.5, 15.5, 165 * RAD, 375 * RAD), 42],
     [58, 95, jag(2.6, 5, 58 * RAD, 95 * RAD), 9],
-  ];
+  ] as [number, number, any, number][];
   for (const [d0, d1, h, n] of arcs) {
     const a0 = d0 * RAD,
       a1 = d1 * RAD;
@@ -363,7 +363,7 @@ function turbine(b, lights, post) {
     [72.6, 1.15, 2.6, CONC],
     [75, 1.55, 2.2, CONC2],
     [77.4, 1.2, 2.2, CONC],
-  ]) {
+  ] as [number, number, number, string][]) {
     b.cyl(c, r, r, w, x, y, z, 0.08, 18, lie);
   }
   for (const x of [71.2, 73.9, 76.1, 78.5]) {
@@ -618,7 +618,7 @@ function pipes(b, hang, post) {
     [68.5, -75.7, YELLOW],
     [71, -76.6, SLIME],
     [80.6, -76, CONC],
-  ]) {
+  ] as [number, number, string][]) {
     const p = new Batch();
     p.beam(c, 0.42, [x, 6.5, z0], [x, 6.5, HZ], 0.06, 10);
     for (const z of [z0 + 0.5, -72.5, HZ - 0.18]) {
@@ -631,7 +631,7 @@ function pipes(b, hang, post) {
   for (const [z, c] of [
     [-68.35, YELLOW],
     [-64.65, SLIME],
-  ]) {
+  ] as [number, string][]) {
     run.beam(c, 0.34, [54, 4.45, z], [66, 4.45, z], 0.05, 10);
     for (const x of [55.5, 59.5, 63.5]) {
       run.cyl(SLATE, 0.45, 0.45, 0.3, x, 4.45, z, 0.03, 10, [0, 0, Math.PI / 2]);
@@ -661,13 +661,15 @@ function beacons(m, root, glow, hang, b, post) {
     .ball('#ff9a1f', 0.36, 0, 0, 0, 0, 1.1, 10)
     .box(CREAM, 0.3, 0.24, 0.08, 0.26, 0, 0, 0)
     .mesh(glow).geometry;
-  const list = [
-    [66.5, 9.75, -68.5, [66, 8, -69]],
-    [85.5, 9.75, -53.5, [85, 8, -54]],
-    [45.5, 6.4, -73.5, [45, 4, -74]],
-    [57.4, 4.2, -76.4],
-    [FULL[0], TALL_T + 0.9, FULL[1] + waist(TALL_T) - 0.25],
-  ].map(([x, y, z, on]) => {
+  const list = (
+    [
+      [66.5, 9.75, -68.5, [66, 8, -69]],
+      [85.5, 9.75, -53.5, [85, 8, -54]],
+      [45.5, 6.4, -73.5, [45, 4, -74]],
+      [57.4, 4.2, -76.4],
+      [FULL[0], TALL_T + 0.9, FULL[1] + waist(TALL_T) - 0.25],
+    ] as [number, number, number, number[]?][]
+  ).map(([x, y, z, on]) => {
     const o = new Group(),
       foot = new Batch().cyl(SLATE, 0.42, 0.48, 0.4, x, y - 0.42, z, 0.04, 10);
     if (y < 7) {
@@ -958,7 +960,7 @@ export default {
       [65.9, 4.35, -59, [66, 4, -59]],
       [86.1, 4.35, -57, [85, 4, -57]],
       [54.15, 4.4, -70, [53, 4, -70]],
-    ]) {
+    ] as [number, number, number, number[]][]) {
       hang(new Batch().ball(BANANA, 0.2, x, y, z, 0, 1, 8).mesh(glow), [on]);
     }
     // a string of them from the hall to the pylon

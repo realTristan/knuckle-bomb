@@ -99,7 +99,7 @@ function bridge(m, P, b, n, ax, az) {
     const k = x + ',' + y + ',' + z;
     return P.some((s) => s.cells.has(k));
   };
-  const free = new Set();
+  const free = new Set<number>();
   const key = (r, q, y) => {
     const [x, z] = at(r, q);
     return taken(x, y, z) ? -1 : cellAt(x + HALF, y, z + HALF);
@@ -199,7 +199,7 @@ function bridge(m, P, b, n, ax, az) {
   return {
     knot,
     after() {
-      held = ids.map((p) => blockAt(m, ...p)).filter((i) => i >= 0);
+      held = ids.map((p) => blockAt(m, ...(p as [number, number, number]))).filter((i) => i >= 0);
     },
     tick(dt) {
       const ok = held.every((i) => m.on[i]);
@@ -345,7 +345,7 @@ export function match() {
   const isle = (name, list) => {
     const s = new Plan(name);
     for (const l of list) {
-      island(s, m, b, ...l);
+      island(s, m, b, ...(l as [number, number, number, number]));
     }
     P.push(s);
     return s;
@@ -357,7 +357,7 @@ export function match() {
     ['south', 0, 30],
     ['east', 30, 0],
     ['west', -30, 0],
-  ]) {
+  ] as [string, number, number][]) {
     isle(n, [[x, z, 8, HIGH]]);
   }
   isle('ne', [[28, -28, 6, 6]]);
@@ -531,7 +531,7 @@ export function match() {
     [-30, 6, 27],
     [-26, 9, -30],
     [26, 9, 30],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0, 7, 5],
     [-7, 7, 2],

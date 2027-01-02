@@ -493,8 +493,10 @@ function lone(steps, f, seconds, key, v, o, draw) {
   }
   take(key + two(ref) + JSON.stringify(how), (seconds * f) / ref, (p) => draw(p, ref, how), v, live);
 }
-const struck = (what, f, v, o: SoundOpts = {}) => lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
-const pluck = (f, d, v, o: SoundOpts = {}) => lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
+const struck = (what, f, v, o: SoundOpts = {}) =>
+  lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
+const pluck = (f, d, v, o: SoundOpts = {}) =>
+  lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
 const say = (vowels, pitch, d, v, o: SoundOpts = {}) =>
   lone(4, pitch[0], d, vowels + two(d) + pitch.map((x) => two(x / pitch[0])), v, o, (p, f, o) =>
     p.say(
@@ -506,9 +508,11 @@ const say = (vowels, pitch, d, v, o: SoundOpts = {}) =>
     ),
   );
 const air = (f, d, v, o: SoundOpts = {}) => lone(1, f, d, 'air' + two(d), v, o, (p, f, o) => p.air(f, d, 1, o));
-const drop = (f, v, d = 0.3, o: SoundOpts = {}) => lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
+const drop = (f, v, d = 0.3, o: SoundOpts = {}) =>
+  lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
 const blast = (f, d, v, o: SoundOpts = {}) => lone(1, f, d, 'blast' + two(d), v, o, (p, f, o) => p.blast(f, d, 1, o));
-const spring = (f, d, v, o: SoundOpts = {}) => lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
+const spring = (f, d, v, o: SoundOpts = {}) =>
+  lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
 const drops = (what, f, n, v, o: SoundOpts = {}) =>
   lone(1, f, n * 0.12 + lasts(what, f, o), 'drops' + what + n, v, o, (p, f, o) => p.drops(what, f, n, 1, o));
 const part = (name, v, o: SoundOpts = {}) =>
@@ -2292,7 +2296,8 @@ const audio: Record<string, any> = {
   unlock() {
     unlocked = true;
     if (!X) {
-      const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) {
         return;
       }

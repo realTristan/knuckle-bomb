@@ -237,7 +237,12 @@ export class Batch {
     return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, ...angles(r)), ink);
   }
   cyl(c, top, bot, h, x, y, z, ink = 0.05, seg = 20, r: number[] = [0, 0, 0]) {
-    return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z, ...(r as [number, number, number])), ink);
+    return this.add(
+      new THREE.CylinderGeometry(top, bot, h, seg),
+      c,
+      this.at(x, y, z, ...(r as [number, number, number])),
+      ink,
+    );
   }
   ball(c, r, x, y, z, ink = 0.05, sy = 1, seg = 14) {
     return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.6)).scale(1, sy, 1), c, this.at(x, y, z), ink);

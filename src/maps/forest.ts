@@ -417,7 +417,7 @@ const mat = new Matrix4(),
   eye = V(),
   dir = V(),
   size = V();
-function crowd(m, b, list, o = {}) {
+function crowd(m, b, list, o: { cast?: boolean; reach?: number } = {}) {
   const n = list.length,
     one = b.mesh(mats.decor),
     all = new Float32Array(n * 16),
@@ -445,7 +445,7 @@ function crowd(m, b, list, o = {}) {
 }
 // The renderer asks a LOD before it draws what is in it, for every camera: a cheap place to leave out what the fog hides
 function veil(m) {
-  const o = new LOD(),
+  const o = new LOD() as LOD & { add2: (q: any) => void },
     still = [],
     crowds = [];
   let was = '';
@@ -467,7 +467,7 @@ function veil(m) {
   o.update = (cam) => {
     cam.getWorldPosition(eye);
     const bake = eye.y < -400; // the shadow of the moon is drawn once for the whole forest
-    const far = bake ? 1e9 : G.scene.fog?.far || 300;
+    const far = bake ? 1e9 : (G.scene.fog as THREE.Fog)?.far || 300;
     cam.getWorldDirection(dir);
     for (const { q, s } of still) {
       q.visible = q.scale.x > 0.02 && (bake || at.copy(s.center).sub(eye).dot(dir) < far + s.radius);
@@ -638,7 +638,7 @@ function camper(P) {
   box(s, X, 0, Z, 12, 6, 5, (x, y, z) => {
     const i = x - X,
       k = z - Z,
-      e = (i == 0 || i == 11) + (y == 0 || y == 5) + (k == 0 || k == 4);
+      e = Number(i == 0 || i == 11) + Number(y == 0 || y == 5) + Number(k == 0 || k == 4);
     if (!e || (e > 1 && y == 5 && (i == 0 || i == 11))) {
       return null;
     }
@@ -1613,7 +1613,7 @@ export function match() {
         [6, 6, -38],
       ],
     ],
-  ]) {
+  ] as [any, number[][]][]) {
     sets.splice(sets.indexOf(b), 1);
     signs.push(loose(b, hold));
   }
@@ -1622,7 +1622,7 @@ export function match() {
   }
   m.after = () => {
     for (const s of signs) {
-      s.hold = s.hold.map((h) => blockAt(m, ...h)).filter((i) => i >= 0);
+      s.hold = s.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((i) => i >= 0);
       m.signs.push(s);
     }
     for (const q of m.builds) {
@@ -1635,7 +1635,7 @@ export function match() {
   moon(m, r);
   Object.assign(m, { lamps });
   scares(m, all, lamps, hide);
-  m.spawns = SPAWNS.map((p) => spot(...p));
+  m.spawns = SPAWNS.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = CRATES.map((p) => V(...p));
   m.things = THINGS.map((p) => V(...p));
   m.spots = { banana: V(0, 0, -3.5), power: POWER.map((p) => V(...p)) };
@@ -2007,7 +2007,7 @@ function scares(m, trees, lamps, hide) {
       const o = i ? new Mesh(first.geometry, first.material) : first;
       o.visible = false;
       m.root.add(o);
-      return { o, t: -2 - i * 4, d: 0, blink: 0 };
+      return { o, t: -2 - i * 4, d: 0, blink: 0 } as { o: any; t: number; d: number; blink: number; s?: number };
     });
   const look = (e, near = 9, far = 22) => {
     // beside a trunk in front of the camera
@@ -2132,13 +2132,15 @@ function scares(m, trees, lamps, hide) {
     e.s = 1.8;
   };
   m.frights = [
-    ...[
-      [-14, 2.4, -24, 'owl'],
-      [13, 2.6, 24, 'owl'],
-      [-25, 2.2, 28, 'whisper'],
-      [35, 2.2, -14, 'whisper'],
-      [3.5, 2.2, -33, 'whisper'],
-    ].map(([x, y, z, k]) => {
+    ...(
+      [
+        [-14, 2.4, -24, 'owl'],
+        [13, 2.6, 24, 'owl'],
+        [-25, 2.2, 28, 'whisper'],
+        [35, 2.2, -14, 'whisper'],
+        [3.5, 2.2, -33, 'whisper'],
+      ] as [number, number, number, string][]
+    ).map(([x, y, z, k]) => {
       const p = V(x, y, z);
       return { p, r: 7, k, go: () => near(p) };
     }),
@@ -2164,10 +2166,10 @@ function scares(m, trees, lamps, hide) {
     const T = G.mode == 'menu' ? t : G.time,
       c = G.cam.position,
       mode = G.mode == 'horror',
-      f = G.scene.fog;
+      f = G.scene.fog as THREE.Fog;
     // js/world/water.js puts the fog of a clear day back on every frame
     if (!mode && f) {
-      f.near = FOG[0];
+      (f as THREE.Fog).near = FOG[0];
       f.far = FOG[1];
     }
     own.visible = !mode;
@@ -2315,7 +2317,7 @@ export const duel = () => {
   m.night = {};
   m.tick = (t) => {
     m.wisps.position.x = Math.sin(t * 0.03) * 16;
-    const f = G.scene.fog;
+    const f = G.scene.fog as THREE.Fog;
     if (f) {
       f.near = 20;
       f.far = 90;

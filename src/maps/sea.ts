@@ -221,7 +221,7 @@ function island(P, m, b) {
     [-1.9, -1.75, CYAN],
     [2.1, -2.1, PINK],
     [-3.2, 0.9, YEL],
-  ]) {
+  ] as [number, number, string][]) {
     b.thing('sea_gems', X + x + 0.3, 6, Z + z + 0.15, x, 1, c);
   }
 
@@ -302,7 +302,7 @@ function island(P, m, b) {
     [5.5, -10, PINK, 0.3, 'board'],
     [-11.3, -3.2, CYAN, 1.9, 'bitten'],
     [3.6, 11.3, YEL, 2.8, 'board'],
-  ]) {
+  ] as [number, number, string, number, string][]) {
     const y = sand(x, z);
     b.thing('sea_' + name, x, y, z, [0, a + Math.PI, 0.1], 1, c1);
     m.posts.push({ x, z, r: 0.4, y, h: y + 2.8 });
@@ -315,7 +315,7 @@ function island(P, m, b) {
     [10.3, 3.8, '#ff6f61', 0.4],
     [-9.8, 6, '#4fa3e0', 1.2],
     [-3, 12, '#35c46a', 2],
-  ]) {
+  ] as [number, number, string, number][]) {
     tilt.setFromUnitVectors(
       V(0, 1, 0),
       V(sand(x - 0.7, z) - sand(x + 0.7, z), 1.4, sand(x, z - 0.7) - sand(x, z + 0.7)).normalize(),
@@ -702,7 +702,7 @@ function afar(m) {
     ['sail', 34, 74, CYAN],
     ['fin', -58, -58, 0],
     ['fin', 62, 60, 0],
-  ]) {
+  ] as [string, number, number, string | number][]) {
     const o = thing('sea_' + kind, c, false);
     m.root.add(o);
     far.push({ o, kind, x, z, i: far.length });
@@ -807,13 +807,13 @@ export function match() {
   m.plans = P;
 
   // flags from mast to mast
-  const bunting = [PINK, YEL, CYAN, '#35c46a'].map((c) => [c, []]);
+  const bunting = [PINK, YEL, CYAN, '#35c46a'].map((c) => [c, []] as [string, number[][]]);
   for (const [a, e, q] of [
     [[-12.5, 23, -30.5], [0, 28, -1], 4],
     [[1.5, 25, -30.5], [33, 17.3, -36.5], 4],
     [[0, 28, -1], [32.5, 11, 21.5], 3],
     [[0, 28, -1], [-32.5, 18.8, 13.5], 3],
-  ]) {
+  ] as [number[], number[], number][]) {
     b.rope('#fff6e6', 0.06, a, e, q, 8);
     for (let i = 1; i < 15; i++) {
       const t = i / 15;
@@ -866,7 +866,7 @@ export function match() {
     [-32.5, 5, 36],
     [-34.2, 5, -1],
     [30, 5, -8],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [4.5, 9, -28.3],
     [-18, 13, -30.5],
@@ -906,7 +906,10 @@ export function match() {
   };
   // rounds on the water, for the bots: one round the island, one along the edge, one through the gaps in the west
   const round = (r, n) =>
-    Array.from({ length: n }, (_, i) => [Math.cos((i / n) * 6.283) * r, Math.sin((i / n) * 6.283) * r]);
+    Array.from(
+      { length: n },
+      (_, i) => [Math.cos((i / n) * 6.283) * r, Math.sin((i / n) * 6.283) * r] as [number, number],
+    );
   m.lanes = [
     round(21.6, 16),
     [
@@ -989,7 +992,7 @@ export function duel() {
       }
     }
   }
-  const both = (x, y, z, w, h, d, c, o = {}) => {
+  const both = (x, y, z, w, h, d, c, o: { bx?: number; bz?: number; [more: string]: any } = {}) => {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < d; k++) {
         for (let i = 0; i < w; i++) {

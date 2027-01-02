@@ -636,12 +636,14 @@ function blocks(P, m) {
   P.push(station);
   m.labels.push({ t: 'COASTER', c: YEL, x: 2.5, y: 7.5, z: 26.94, w: 9, ry: Math.PI });
   // stalls with striped roofs and something on the counter
-  [
-    [9, 9, RED, 'CANDY'],
-    [19, 9, BLUE, 'PRIZES'],
-    [9, 19, GREEN, 'LEMONS'],
-    [20, 18, PINK, 'HOT DOGS'],
-  ].forEach(([x, z, c, name], n) => {
+  (
+    [
+      [9, 9, RED, 'CANDY'],
+      [19, 9, BLUE, 'PRIZES'],
+      [9, 19, GREEN, 'LEMONS'],
+      [20, 18, PINK, 'HOT DOGS'],
+    ] as [number, number, string, string][]
+  ).forEach(([x, z, c, name], n) => {
     const s = new Plan('stall' + n);
     for (const i of [0, 4]) {
       for (const k of [0, 3]) {
@@ -771,7 +773,7 @@ export function match() {
   ]) {
     pad(b, m, x, 0, z, up);
   }
-  const bunting = [PINK, YEL, CYAN].map((c) => [c, []]);
+  const bunting = [PINK, YEL, CYAN].map((c) => [c, []] as [string, number[][]]);
   for (const z of [-17, 17]) {
     for (const x of [-5.5, 5.5]) {
       for (let i = 1; i < 14; i++) {
@@ -857,7 +859,7 @@ export function match() {
     [9, 0, -3],
     [-8, 0, 7],
     [6, 0, 14],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-38, 0, -30],
     [38, 0, 30],

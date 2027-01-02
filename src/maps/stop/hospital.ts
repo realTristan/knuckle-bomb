@@ -83,7 +83,7 @@ function house() {
     [69, 0, 'e'],
     [78, 5, 'w'],
     [69, 10, 'e'],
-  ]) {
+  ] as [number, number, string][]) {
     cut(s, x, y + 4, 78, 5, 1, 3);
     rise(s, x, y, 78, 5, 3, dir, 1, (i) => (i % 2 ? '#7e8aa6' : '#95a1bb'));
   }
@@ -663,7 +663,7 @@ export default {
       [5, 83.6, -1, [69, 72.5, 76]],
       [10, 83.6, -1, [69, 72.5, 76]],
       [10, 68.4, 1, [76]],
-    ]) {
+    ] as [number, number, number, number[]][]) {
       const hold = zs.flatMap((z) => [
         [Math.floor(x), y - 1, Math.floor(z)],
         [Math.floor(x + d), y - 1, Math.floor(z)],

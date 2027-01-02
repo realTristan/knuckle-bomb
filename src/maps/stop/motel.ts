@@ -242,7 +242,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-24.5, 11, '#5f7f8a'],
     [-14, 10, '#8d5a78'],
     [-2, 14, '#5f7f8a'],
-  ]) {
+  ] as [number, number, string][]) {
     flat(g, c, 4, d - 1.4, -89, z, 0.032);
   }
   flat(g, '#c9a4a0', 7, 14, -50.5, -7, 0.034);
@@ -308,7 +308,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-21.5, TEAL],
     [-12, PLUM],
     [2.6, RED],
-  ]) {
+  ] as [number, string][]) {
     bed(b, -89.6, z, c);
   }
   bed(b, -71, -33.9, TEAL, Math.PI / 2);
@@ -316,7 +316,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-23, PLUM, 5],
     [-13, TEAL, 5],
     [1, PLUM, 5],
-  ]) {
+  ] as [number, string, number][]) {
     const q = new Batch();
     bed(q, -89.6, z, c, 0, y);
     hang(q.mesh(mats.decor, true), [
@@ -447,7 +447,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-56.6, -5, RED],
     [-59, -0.4, TEAL],
     [-60.5, 2.4, BANANA],
-  ]) {
+  ] as [number, number, string][]) {
     b.box(c, 0.8, 0.05, 0.5, x, 0.07, z, 0.02, x);
   }
   const open = new Batch();

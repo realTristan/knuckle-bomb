@@ -296,7 +296,7 @@ function court(P) {
     [20, -20, '#3fd06a'],
     [-26, 18, '#3aa0ff'],
     [20, 18, '#d9304f'],
-  ]) {
+  ] as [number, number, string][]) {
     s.fill(x, 6, z, 6, 2, 2, (i, j) => (j ? CREAM : c));
     s.fill(x, 8, z, 1, 2, 1, STEEL);
     s.fill(x + 5, 8, z, 1, 2, 1, STEEL);
@@ -310,7 +310,7 @@ function outside(P, m, b, g) {
   for (const [bx, rx, rz, dir] of [
     [-33, -33, 5, 'n'],
     [28, 29, -17, 's'],
-  ]) {
+  ] as [number, number, number, string][]) {
     s.fill(bx, 5, -5, 5, 1, 10, checker(CREAM, '#c9bfe0'));
     for (const z of [-5, 4]) {
       s.fill(bx < 0 ? -33 : 32, 0, z, 1, 5, 1, PINK);
@@ -326,7 +326,7 @@ function outside(P, m, b, g) {
     [37, 10, '#ffcb1f'],
     [-17, -33, '#7c3df0'],
     [13, 30, '#ff8a1e'],
-  ]) {
+  ] as [number, number, string][]) {
     cars.fill(x, 0, z, 3, 1, 5, (i, j, k) => (i != 1 && (k == 0 || k == 4) ? INK : c));
     cars.fill(x, 1, z + 1, 3, 1, 3, (i, j, k) => (k == 1 ? '#8fe3ff' : c));
     for (let i = -1; i < 4; i += 2) {
@@ -542,7 +542,7 @@ export function match() {
     [16, 0, -28],
     [-9, 0, -15],
     [9, 0, 15],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-20, 13, -15],
     [20, 13, 15],

@@ -344,7 +344,7 @@ export function match() {
     [49, 30, 'sweets', '#ff4fa0', 1.18],
     [-20, 50, 'pickles', '#c9c23a', 1.02],
     [30, 50, 'sweets', '#7c3df0', 0.86],
-  ]) {
+  ] as [number, number, string, string, number][]) {
     b.thing('kitchen_' + n, x, 0, z, Math.atan2(-x, -z), k, c);
   }
   for (const [x, y, z, up] of [
@@ -515,7 +515,7 @@ export function match() {
     [-14, 0, 12],
     [12, 0, -12],
     [-28, 0, 8],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0.5, 5, 0.5],
     [15, 5, -23],
@@ -597,7 +597,7 @@ export const duel = () =>
           [20, 8, 'pickles', '#8fc93a', 1.55],
           [-21, 16, 'beans', '#d2502e', 1.6],
           [11, 26, 'sweets', '#ff4fa0', 1.4],
-        ]) {
+        ] as [number, number, string, string, number][]) {
           const o = thing('kitchen_' + n, c);
           o.position.set(x * s, 0, z * s);
           o.rotation.y = Math.atan2(-x * s, -z * s);

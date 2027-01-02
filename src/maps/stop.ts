@@ -554,7 +554,7 @@ function wash() {
   for (const [z, gaps] of [
     [28, [2, 3, 5, 6]],
     [34, [8, 9]],
-  ]) {
+  ] as [number, number[]][]) {
     for (let i = 0; i < 12; i++) {
       if (!gaps.includes(i)) {
         s.fill(i, 0, z, 1, 4, 1, (a, j) => (j == 1 ? CREAM : c));
@@ -572,7 +572,7 @@ function market() {
     [-37, 23, RED],
     [-29, 23, MUSTARD],
     [-34, 31, MINT],
-  ]) {
+  ] as [number, number, string][]) {
     for (const u of [0, 4]) {
       for (const v of [0, 3]) {
         s.fill(x + u, 0, z + v, 1, 4, 1, WOOD);
@@ -607,7 +607,7 @@ function outskirts() {
     [-24, -29, 4, 1],
     [-33, 1, 4, 1],
   ]) {
-    row(...q, stone);
+    row(...(q as [number, number, number, number]), stone);
   }
   for (const q of [
     [25, -13, 1, 5],
@@ -615,7 +615,7 @@ function outskirts() {
     [28, 5, 5, 1],
     [35, -10, 1, 4],
   ]) {
-    row(...q, leaf, 1);
+    row(...(q as [number, number, number, number]), leaf, 1);
   }
   // the camp: a container and what was in it
   can(s, -33, 0, -35, '#4f8a64', '#3f6f55', true);
@@ -711,7 +711,7 @@ function dusk() {
   const f = G.scene.fog,
     e = G.world?.env;
   if (f && G.mode != 'horror') {
-    [f.near, f.far] = G.world?.map?.haze || FOG;
+    [(f as THREE.Fog).near, (f as THREE.Fog).far] = G.world?.map?.haze || FOG;
   }
   if (e) {
     e.clouds.visible = false;
@@ -777,7 +777,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
     [-36.4, 36.4, 1.6, RED],
     [36.4, 36.4, 1.3, LIME],
     [-3, 37, 1.2, '#c86ad0'],
-  ]) {
+  ] as [number, number, number, string][]) {
     shroom(side(x, z), x, z, s, c);
   }
   for (const [x, z, h] of [
@@ -800,7 +800,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
       [u, edge + 0.6, 0],
       [-edge - 0.6, u, 1],
       [edge + 0.6, u, 1],
-    ]) {
+    ] as [any, any, number][]) {
       if (Math.abs(turn ? z - 15.5 : x + 15) < 5) {
         continue;
       }
@@ -1064,7 +1064,7 @@ function build(edge, list) {
     [-11, -22, 1.4, LIME],
     [22.3, 22, 1.3, RED],
     [9.6, -12.4, 0.9, LIME],
-  ]) {
+  ] as [number, number, number, string][]) {
     shroom(b, x, z, s, c);
   }
 
@@ -1389,7 +1389,7 @@ function build(edge, list) {
     [40.6, 33, 3.6, 1],
     [-22, 40, 1, 0],
   ]) {
-    lamp(...l);
+    lamp(...(l as [number, number, number, number]));
   }
 
   // ---------- telegraph poles with wires, off into the distance
@@ -1452,7 +1452,7 @@ function build(edge, list) {
         [-1.7, 0.8, 1.5, 0.16],
         [1.6, 1, 1.1, -0.24],
       ]) {
-        stone(b, ...at(u, v), yaw, tall, tip);
+        stone(b, ...(at(u, v) as [number, number]), yaw, tall, tip);
       }
     } else if (k == 'hole') {
       disc(g, '#5a4450', 2, p.x, p.z, 0.058, 10);
@@ -1495,7 +1495,7 @@ function build(edge, list) {
   const move = air(m, r);
   m.after = () => {
     for (const s of loose) {
-      s.hold = s.hold.map((h) => blockAt(m, ...h)).filter((i) => i >= 0);
+      s.hold = s.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((i) => i >= 0);
       m.signs.push(s);
     }
   };

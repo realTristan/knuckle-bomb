@@ -314,7 +314,7 @@ export function match() {
   for (const [p, y, k, yaw] of [
     [A, 20, 'cold_pylon', 0.6],
     [B, 11, 'cold_pylon_tall', -2.35],
-  ]) {
+  ] as [number[], number, string, number][]) {
     fix(m, Math.floor(p[0]), y, Math.floor(p[2]), 1, p[1] - y + 1, 1);
     b.thing(k, p[0], y, p[2], yaw);
     m.posts.push({ x: p[0], z: p[2], r: 0.4, h: 0 });
@@ -349,7 +349,7 @@ export function match() {
     cab.fill(x, y - 2, z, 1, 2, 1, INK);
     cab.fill(x - 2, y - 3, z - 2, 5, 1, 5, c);
     cab.fill(x - 2, y - 8, z - 2, 5, 5, 5, (i, j, k) => {
-      const e = (i == 0 || i == 4) + (k == 0 || k == 4);
+      const e = Number(i == 0 || i == 4) + Number(k == 0 || k == 4);
       return j == 0 ? steel(i, j, k) : e > 1 ? c : e && j == 1 && i != 2 && k != 2 ? '#ffffff' : null;
     });
     for (const [u, v] of [
@@ -658,7 +658,7 @@ export function match() {
     { t: 'HOT COCOA', c: YEL, x: 31, y: 4.6, z: 21.94, w: 6, ry: Math.PI },
     { t: 'DO NOT THAW', c: '#ff7a3d', x: 33.5, y: 2, z: -1.9, w: 7 },
   );
-  m.spawns = starts.map((p) => spot(...p));
+  m.spawns = starts.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-3.5, 20, -33],
     [-37.5, 10, 0],
@@ -782,7 +782,7 @@ function icicles(m) {
       loose.push({ x: x + 0.5, y: y - 0.2, z: z + 0.5, t: G.time });
     }
   };
-  let was = new Set();
+  let was = new Set<string>();
   return {
     add(x, y, z, n) {
       cells.set(x + ',' + z, (v) => v <= y && v > y - n);
@@ -792,7 +792,7 @@ function icicles(m) {
       list(t).some((q) => q[3] > 0 && q[1] < y + 3 && q[1] > y - 0.6 && Math.hypot(q[0] - x, q[2] - z) < 0.95),
     tick() {
       const all = list(G.time),
-        on = new Set();
+        on = new Set<string>();
       spikes.forEach((o, i) => {
         const q = all[i];
         o.visible = !!q;

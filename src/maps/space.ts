@@ -58,7 +58,7 @@ function sky(m) {
     [12, '#ffd09a', 9],
     [-8, '#ff7a55', 8],
     [-26, '#e0604f', 10],
-  ]) {
+  ] as [number, string, number][]) {
     b.cyl(
       c,
       Math.sqrt(62.6 ** 2 - (h + w / 2) ** 2),
@@ -75,7 +75,7 @@ function sky(m) {
     [104, 96, '#ffe2b0'],
     [94, 84, '#c99ae8'],
     [82, 76, '#8fd6ff'],
-  ]) {
+  ] as [number, number, string][]) {
     for (let k = 0; k < 56; k++) {
       const a = (k / 56) * 6.283,
         d = (o + i) / 2;
@@ -562,7 +562,7 @@ export function match() {
         ['bubble', 0.8],
         ['satellite', 0.6],
         ['toilet', 1],
-      ][i % 4],
+      ][i % 4] as [string, number],
       o = thing('cold_' + k);
     o.scale.setScalar(size);
     m.root.add(o);
@@ -602,7 +602,7 @@ export function match() {
     [-9, 5, 24],
     [13, 5, -21.8],
     [-37.4, 6, -18.2],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0, 17, 6],
     [-6.5, 17, -1],

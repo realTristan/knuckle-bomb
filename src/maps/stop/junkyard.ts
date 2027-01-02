@@ -701,7 +701,7 @@ export default {
       [[CX + 1, 9, CZ - 0.8], [29.5, 10.9, -76], 12],
       [[CX, 9, CZ + 1], [PX + 4.2, 9.2, PZ], 12],
       [[-20, 6.6, -73], [-10.6, 5.2, -79], 7],
-    ]) {
+    ] as [number[], number[], number][]) {
       wire.rope(RUBBER, 0.03, a, c, 1.2, 8);
       for (let i = 1; i < n; i++) {
         const t = i / n;
@@ -764,7 +764,7 @@ export default {
       next = t + 0.4;
       list.forEach((w, i) => {
         if (!(w.id >= 0)) {
-          w.id = blockAt(m, ...w.hold);
+          w.id = blockAt(m, ...(w.hold as [number, number, number]));
         }
         const on = w.id >= 0 && !!(m.on ? m.on[w.id] : true);
         if (on != w.on) {

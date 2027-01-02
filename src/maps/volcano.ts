@@ -409,7 +409,7 @@ export function match() {
     [-23, 5, 2],
     [-23, 10, 0],
     [-24, 10, -24],
-  ]).map((p) => spot(...p));
+  ]).map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = both([
     [-11, 0, -26],
     [-23, 10, -3],

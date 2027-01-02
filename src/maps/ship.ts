@@ -200,7 +200,7 @@ function boxes(P, m) {
   for (const [x, z, h, c, open] of list) {
     const s = plans[x < -8 ? 0 : x < 7 ? 1 : 2];
     for (let j = 0; j < h; j++) {
-      can(s, x, DECK + j * 3, z, ...BOXES[(c + j) % BOXES.length], true);
+      can(s, x, DECK + j * 3, z, ...(BOXES[(c + j) % BOXES.length] as [string, string]), true);
     }
     if (open) {
       for (let i = 0; i < 6; i++) {
@@ -221,7 +221,7 @@ function boxes(P, m) {
   ]) {
     fix(m, x, 0, z, 6, 3, 3);
     b.thing('train_box6', x + 3, 0.95, z + 1.5, Math.PI / 2, 1, BOXES[c][0]);
-    can(sunk, x, 3, z, ...BOXES[c], true);
+    can(sunk, x, 3, z, ...(BOXES[c] as [string, string]), true);
   }
   m.root.add(b.mesh(mats.decor));
   P.push(...plans, sunk);
@@ -266,7 +266,7 @@ function crane(P, m, b, n, x, z0, z1) {
   }
   fix(m, x, DECK + 10, z1, 1, 4, 1);
   b.thing('ship_crane_hook', x + 0.5, DECK + 10, z1 + 0.5, yaw);
-  can(s, x - 3, DECK + 7, z1 - 1, ...BOXES[n * 2], true);
+  can(s, x - 3, DECK + 7, z1 - 1, ...(BOXES[n * 2] as [string, string]), true);
   P.push(s);
 }
 
@@ -622,7 +622,7 @@ export function match() {
     [-9, HOLD, 5],
     [9, HOLD, -6],
     [-29, HOLD, 4],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-11, DECK, 3],
     [1, DECK, -9],

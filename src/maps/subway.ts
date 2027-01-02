@@ -280,7 +280,7 @@ function chunks(m, edge) {
     },
     cull() {
       const c = G.cam.position,
-        far = (G.scene.fog?.far || FOG[1]) + 6;
+        far = ((G.scene.fog as THREE.Fog)?.far || FOG[1]) + 6;
       for (const p of Object.values(parts)) {
         p.root.visible =
           Math.hypot(Math.max(p.x[0] - c.x, 0, c.x - p.x[1]), Math.max(p.z[0] - c.z, 0, c.z - p.z[1])) < far;
@@ -518,7 +518,7 @@ function toolbox(m, glow, shine) {
       }
       m.after = () => {
         for (const s of loose) {
-          s.hold = s.hold.map((h) => blockAt(m, ...h)).filter((i) => i >= 0);
+          s.hold = s.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((i) => i >= 0);
           m.signs.push(s);
         }
       };
@@ -538,7 +538,7 @@ function gloom() {
   const f = G.scene.fog,
     e = G.world?.env;
   if (f && G.mode != 'horror') {
-    [f.near, f.far] = G.world?.map?.haze || FOG;
+    [(f as THREE.Fog).near, (f as THREE.Fog).far] = G.world?.map?.haze || FOG;
   }
   if (e) {
     e.clouds.visible = false;
@@ -572,8 +572,10 @@ function build(edge, list) {
   const through = [];
   for (const w of BARS) {
     if (w.axis == 'z') {
-      w.cuts = lines.filter((L) => L.z > w.from && L.z < w.to).map((L) => [L.z - 3, L.z + 3]);
-      for (const [a] of w.cuts) {
+      (w as typeof w & { cuts?: number[][] }).cuts = lines
+        .filter((L) => L.z > w.from && L.z < w.to)
+        .map((L) => [L.z - 3, L.z + 3]);
+      for (const [a] of (w as typeof w & { cuts?: number[][] }).cuts) {
         through.push([w.at + 0.5, a + 3]);
       }
     }
@@ -647,32 +649,34 @@ function build(edge, list) {
     }
   };
   m.props = [
-    ...[
-      ['gas', -15, -19],
-      ['gas', 15, -19],
-      ['gas', -27, 16],
-      ['gas', 26, -2],
-      ['barrel', -12, 14],
-      ['barrel', 12, 14],
-      ['barrel', -30, -34],
-      ['barrel', 31, -34],
-      ['barrel', -40, 15],
-      ['barrel', 40, 15],
-      ['trash', -6, -6],
-      ['trash', 8, -7],
-      ['trash', -34, 34],
-      ['cone', 2, 18],
-      ['cone', -6, 34],
-      ['tire', -24, 39],
-      ['tire', -21.5, 39],
-      ['tire', 24, 39],
-      ['tire', 7, -31],
-      ['tire', -8, -31],
-      ['ball', 4, 38],
-      ['ball', 20, 12],
-      ['hydrant', -34, -18],
-      ['hydrant', 34, 10],
-    ].map(([k, x, z]) => ({ k, x, y: 0, z })),
+    ...(
+      [
+        ['gas', -15, -19],
+        ['gas', 15, -19],
+        ['gas', -27, 16],
+        ['gas', 26, -2],
+        ['barrel', -12, 14],
+        ['barrel', 12, 14],
+        ['barrel', -30, -34],
+        ['barrel', 31, -34],
+        ['barrel', -40, 15],
+        ['barrel', 40, 15],
+        ['trash', -6, -6],
+        ['trash', 8, -7],
+        ['trash', -34, 34],
+        ['cone', 2, 18],
+        ['cone', -6, 34],
+        ['tire', -24, 39],
+        ['tire', -21.5, 39],
+        ['tire', 24, 39],
+        ['tire', 7, -31],
+        ['tire', -8, -31],
+        ['ball', 4, 38],
+        ['ball', 20, 12],
+        ['hydrant', -34, -18],
+        ['hydrant', 34, 10],
+      ] as [string, number, number][]
+    ).map(([k, x, z]) => ({ k, x, y: 0, z })),
     { k: 'vend', x: -43, y: 0, z: -33, yaw: Math.PI / 2 },
     { k: 'vend', x: 43, y: 0, z: -33, yaw: -Math.PI / 2 },
     { k: 'bell', x: 0, y: 5, z: -14 },

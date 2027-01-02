@@ -155,7 +155,7 @@ function ground(g, b, lights, r) {
     }
   };
   for (const q of runs) {
-    gutter(...q);
+    gutter(...(q as [number, number, number, number, number]));
   }
   disc(g, DARK, 5, -61, 89, 0.05, 18);
   disc(lights, SLIME, 4.5, -61, 89, 0.06, 18);
@@ -473,7 +473,7 @@ function overhead(b, post) {
     [-90.6, 78, 6, RUST],
     [-47, 70.5, 5, '#5d8a4a'],
     [-90.6, 62, 5, '#5d8a4a'],
-  ]) {
+  ] as [number, number, number, string][]) {
     const s = x < -60 ? 1 : -1;
     b.beam(c, 0.45, [x, 0, z], [x, h, z], 0.06, 10);
     b.beam(c, 0.45, [x, h, z], [x - s * 1.6, h, z], 0.06, 10);
@@ -488,7 +488,7 @@ function overhead(b, post) {
   for (const [y, c, z, r] of [
     [8, RUST, 90.6, 0.55],
     [9.4, '#5d8a4a', 90.9, 0.4],
-  ]) {
+  ] as [number, string, number, number][]) {
     b.beam(c, r, [-92, y, z], [-66.4, y, z], 0.06, 10);
     for (let x = -89; x < -67; x += 5.5) {
       b.cyl(DARK, r + 0.15, r + 0.15, 0.35, x, y, z, 0.03, 10, [0, 0, Math.PI / 2]);
@@ -576,7 +576,7 @@ function story(b, root, glow, odd, post) {
   for (const [txt, y, c, dud] of [
     ['NO', 3.55, FOAM, -1],
     ['SWIMMING', 2.65, DUCK, 4],
-  ]) {
+  ] as [string, number, string, number][]) {
     const [a, d] = face(txt, c, dud);
     for (const [from, to] of [
       [a, on],
@@ -598,7 +598,7 @@ function hutThings(glow, hang) {
   for (const [x, y, z, on] of [
     [-62.25, 3.7, 70.5, [-62, 3, 72]],
     [-53.75, 3.7, 70.5, [-55, 3, 72]],
-  ]) {
+  ] as [number, number, number, number[]][]) {
     put(new Batch().ball(LAMP, 0.24, x, y, z, 0, 1, 8), [on], glow);
   }
   const p = new Batch();

@@ -111,7 +111,7 @@ export function trains(m, glow, LINES, through = []) {
       for (const [x, q] of [
         [L.x0, 1],
         [L.x1, -1],
-      ]) {
+      ] as [any, number][]) {
         for (const v of [-2.5, 2.5]) {
           arch.box(IRON, 2, 4.4, 1, x, 2.2, L.z + v, 0.08);
           for (let y = 0; y < 4; y++) {
@@ -127,7 +127,7 @@ export function trains(m, glow, LINES, through = []) {
       for (const [x, q] of [
         [L.x0, 1],
         [L.x1, -1],
-      ]) {
+      ] as [any, number][]) {
         for (const v of [-1.6, 1.6]) {
           lamps.ball('#ff3b4e', 0.34, x + q * 1.2, 5, L.z + v, 0, 1, 9);
         }
@@ -158,7 +158,7 @@ export function trains(m, glow, LINES, through = []) {
   const tick = () => {
     // what the fog hides is not drawn
     const c0 = G.cam.position,
-      far = (G.scene.fog?.far || 72) + CAR / 2;
+      far = ((G.scene.fog as THREE.Fog)?.far || 72) + CAR / 2;
     const t = G.time,
       heard = G.mode != 'menu' && G.phase == 'play';
     for (const q of lines) {

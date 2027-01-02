@@ -208,7 +208,7 @@ function inner() {
     for (const [s, x] of [
       [a, -5],
       [b, 4],
-    ]) {
+    ] as [any, number][]) {
       box(s, x, y, -19, 1, 4, 23, paper);
       cut(s, x, y, -2, 1, 4, 4);
       cut(s, x, y, -17, 1, 4, 4);
@@ -436,7 +436,7 @@ const SECRETS = [
   ['z', -10, 4, 5, 'fire'],
   ['x', -10, -8, 10, 'books'],
   ['z', -10, 4, 0, 'wine'],
-];
+] as [string, number, number, number, string][];
 function secrets(m) {
   return SECRETS.map(([along, at, wall, y, kind]) => {
     const ax = along == 'x',
@@ -613,7 +613,7 @@ const LAMPS = [
   [0, 8.2, 6.5, '#ffc45c'],
   [22, 3.6, -15, '#9dffcf'],
   [-14.6, 6, -2.5, '#ff9a3c', 'fire'],
-];
+] as [number, number, number, string, string?][];
 function lamps(m, b) {
   const mat = new MeshBasicMaterial({ vertexColors: true });
   m.own.push(mat);
@@ -632,7 +632,7 @@ function lamps(m, b) {
       }
     }
     const bulb = i == 3 || k ? null : loose(m, (q) => q.ball(c, 0.18, 0, 0, 0, 0, 1.2, 8), x, y, z, mat);
-    const p = V(x, y, z);
+    const p: THREE.Vector3 & { c?: any; k?: any } = V(x, y, z);
     p.c = c;
     if (k) {
       p.k = k;
@@ -1449,19 +1449,21 @@ export function match() {
     move(t, dt);
     dark(t);
   };
-  m.spawns = SPAWNS.map((p) => spot(...p));
+  m.spawns = SPAWNS.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = CRATES.map((p) => V(...p));
   m.things = THINGS.map((p) => V(...p));
   m.spots = { banana: V(0, 0, 13), power: POWER.map((p) => V(...p)) };
   // what the runners can work on
-  m.jobs = [
-    ['gen', -15, 0, -7, H],
-    ['valve', -15.2, 5, -18, H],
-    ['fuse', 15.2, 5, -15.5, -H],
-    ['bell', 0, 10, -18.3, 0],
-    ['wires', -15.2, 15, -9, H],
-    ['valve', 15, 0, -8, -H],
-  ].map(([k, x, y, z, yaw]) => ({ p: V(x, y, z), k, yaw }));
+  m.jobs = (
+    [
+      ['gen', -15, 0, -7, H],
+      ['valve', -15.2, 5, -18, H],
+      ['fuse', 15.2, 5, -15.5, -H],
+      ['bell', 0, 10, -18.3, 0],
+      ['wires', -15.2, 15, -9, H],
+      ['valve', 15, 0, -8, -H],
+    ] as [string, number, number, number, number][]
+  ).map(([k, x, y, z, yaw]) => ({ p: V(x, y, z), k, yaw }));
   m.lairs = [V(0, 5, -11), V(9, 5, -8), V(-9, 0, -7), V(-8, 15, -9)];
   return m;
 }

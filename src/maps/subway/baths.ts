@@ -150,7 +150,7 @@ function statue(b, x, z, ry, pose) {
   const arm = (a, e, h) => {
     k.beam(STONE, 0.13, a, e, 0.035, 6);
     k.beam(STONE, 0.11, e, h, 0.035, 6);
-    seg8(k, STONE, 0.14, ...h);
+    seg8(k, STONE, 0.14, ...(h as [number, number, number]));
   };
   if (pose == 0) {
     // ready to dive
@@ -379,7 +379,7 @@ export default {
       [4.4, MARBLE, 0.049],
       [2.2, CORAL, 0.064],
       [1.4, GOLD, 0.069],
-    ]) {
+    ] as [number, string, number][]) {
       disc(g, c, R, 54, 54.5, y, 24);
     }
     for (let i = 0; i < 8; i++) {
@@ -447,7 +447,7 @@ export default {
     for (const [x, z, c] of [
       [77, 75.8, CORAL],
       [66.8, 75.8, GOLD],
-    ]) {
+    ] as [number, number, string][]) {
       b.thing('extra_lifering', x, 0.28, z, [Math.PI / 2, 0, 0], 1.2, c);
     }
 
@@ -525,7 +525,7 @@ export default {
         NEON,
       ],
       [8.5, 72, top, '#ff5a8a'],
-    ]) {
+    ] as [number, number, number[][], string][]) {
       on(
         hold,
         (k) => {
@@ -624,7 +624,7 @@ export default {
     for (let i = 0; i < 4; i++) {
       b.beam(GOLD, thick[i], peel[i], peel[i + 1], 0.05, 7);
       if (i) {
-        seg8(b, GOLD, Math.min(thick[i], thick[i - 1]) + 0.04, ...peel[i], 0);
+        seg8(b, GOLD, Math.min(thick[i], thick[i - 1]) + 0.04, ...(peel[i] as [number, number, number]), 0);
       }
     }
     b.beam('#6b4a2a', 0.14, peel[4], [peel[4][0] - 0.25, 4.25, peel[4][2] - 0.3], 0.03, 6);
@@ -703,7 +703,7 @@ export default {
     for (const [across, from] of [
       [true, 47],
       [false, 47],
-    ]) {
+    ] as [boolean, number][]) {
       for (let i = 0; i <= 7; i++) {
         const u = from + i * 6.2,
           w = 92.05,
@@ -851,7 +851,7 @@ export default {
           [51.5, 69.1, CORAL],
           [51.35, 69.7, GOLD],
           [54.4, 67.4, AQUA],
-        ]) {
+        ] as [number, number, string][]) {
           k.cyl(c, 0.13, 0.15, 0.5, x, 1.26, z, 0.02, 7);
           k.cyl(c, 0.05, 0.05, 0.2, x, 1.6, z, 0.015, 5);
         }
@@ -887,7 +887,7 @@ export default {
       [86.6, 68.5, CORAL],
       [86.6, 76, AQUA],
       [66, 55, GOLD],
-    ]) {
+    ] as [number, number, string][]) {
       umbrella(b, m, x, z, c);
       post(x + 1.7, z - 0.6, 0.55, 0.6);
       post(x + 1.7, z + 0.6, 0.55, 0.6);
