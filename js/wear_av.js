@@ -99,9 +99,21 @@ const globe = () => glass || (glass = new THREE.Mesh(new THREE.SphereGeometry(1.
     gl_FragColor = vec4(mix(vec3(.72, .9, 1.), vec3(1.), s), .05 + .6 * e * e * e + .6 * s); }`,
 })));
 
+// the beekeeper's net: a fine square mesh, thin enough to see who is in it
+let net;
+const veil = () => net || (net = new THREE.Mesh(new THREE.CylinderGeometry(1.02, .8, 1.2, 40, 1, true).scale(1, 1, .96), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true },
+  vertexShader: `varying vec2 U; void main() { U = uv * vec2(34., 8.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying vec2 U; void main() {
+    vec2 w = fwidth(U), d = abs(fract(U) - .5); vec2 l = smoothstep(.5 - .09 - w, .5 - .09 + w, d);
+    float k = max(l.x, l.y);
+    gl_FragColor = vec4(mix(vec3(.94, .96, 1.), vec3(.36, .33, .48), k), .07 + .34 * k); }`,
+})));
+
 // runs when a body is built, before anything moves: pictures show it like this
 export function dressAv(rig, fit) {
   rig.bones.lid?.scale.setScalar(SHUT);
+  if (fit == 40) { const o = veil().clone(); o.position.set(0, .56, .08); o.renderOrder = 4; rig.bones.head.add(o); }
   if (fit != 44) return;
   const o = globe().clone();
   o.position.set(0, .7, .1); o.renderOrder = 4;
