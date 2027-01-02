@@ -182,10 +182,10 @@ const ok = (n) => console.log('ok  ' + n);
   c.s.close();
   await wait(200);
   const q = [];
-  for (let i = 0; i < 9; i++) q.push(await join('quick'));
+  for (let i = 0; i < 13; i++) q.push(await as('198.51.100.' + (i + 1), 'quick'));
   for (const x of q) x.send('*hi');
-  assert.equal(new Set(q.slice(0, 8).map((x) => x.w.code)).size, 1);
-  assert.notEqual(q[8].w.code, q[0].w.code);
+  assert.equal(new Set(q.slice(0, 12).map((x) => x.w.code)).size, 1);
+  assert.notEqual(q[12].w.code, q[0].w.code);
   assert.equal((await join('join?code=' + q[0].w.code)).gone, 4003);
   const ten = [];
   for (let i = 0; i < 11; i++) ten.push(await as('192.0.2.250', 'private'));
@@ -197,7 +197,7 @@ const ok = (n) => console.log('ok  ' + n);
   assert.equal(six[10].gone, 4004);
   assert((await as('2001:db8:1:3::7', 'private')).w);
   for (const x of six) x.s.close();
-  ok('eight a room, ten an address');
+  ok('twelve a room, ten an address');
   // one home gets two seats in a room, and a place again once one of them has gone quiet
   const own = await as('203.0.113.50', 'private'),
     flat = 'join?code=' + own.w.code,

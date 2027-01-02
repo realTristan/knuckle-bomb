@@ -527,3 +527,5 @@ body.touch #hud .h-cover .h2-pick{gap:5px}body.touch #hud .h-cover .h2-pick .h2-
 /* the beat of a job stands under that prompt (Horror, the fuel pump) */
 .h2-use{top:calc(50% + 140px)}@media(max-height:520px){.h2-use{top:calc(50% - 76px)}}@media(max-width:820px) and (orientation:portrait){.h2-use{top:calc(50% + 140px)}}
 #net-weak{position:fixed;top:max(76px,18vh);left:50%;transform:translateX(-50%);white-space:nowrap;z-index:30;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:var(--panel);border:3px solid var(--ink);color:#fff;font:400 14px/1 var(--big);pointer-events:none}#net-weak[hidden]{display:none}#net-weak svg{width:20px;height:17px;fill:var(--yel)}#net-weak svg .off{fill:var(--line)}
+/* up to twelve in the table, on a phone lying down too */
+@media(max-height:430px){#tab{padding:10px 14px 12px}#tab h2{font-size:18px;margin-bottom:4px}#tab li{min-height:0;height:min(29px,calc((100vh - 96px)/12));font-size:14px}#tab li .nm .bdg{width:18px;height:18px}}
