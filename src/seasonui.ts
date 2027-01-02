@@ -1,4 +1,6 @@
 // The season on screen: the row of its rewards over the reward road, and its flag and falling things on the home page.
+//
+// Called by: ui.ts (home) and rewards/page.ts (row). Own screen only, writes only the chosen tag, title or outfit.
 import { pic, BANANA, TICK, LOCK } from './locker.ts';
 import { paint } from './names.ts';
 import * as road from './road.ts';
@@ -38,8 +40,9 @@ const num = (n) => n.toLocaleString('en-US');
 // ---------- the home page ----------
 let flag = null,
   flagIx = -1;
+/** The flag and falling things on the home page. */
 export function home(G) {
-  const page = document.querySelector('#menu .home'),
+  const page = document.querySelector<HTMLElement>('#menu .home'),
     ix = season.seasonIx(),
     t = season.themeOf(ix),
     i = ix % season.THEMES.length;
@@ -90,6 +93,7 @@ function art(r, G) {
 }
 const SLOT = { avatar: 'fit', tag: 'tag', title: 'title' },
   KIND = { avatar: 'Fur', tag: 'Name style', title: 'Title' };
+/** The season rewards over the reward road, drawn again each time. */
 export function row(box, G) {
   const ix = season.seasonIx(),
     t = season.themeOf(ix),
@@ -116,15 +120,16 @@ export function row(box, G) {
         on = yours && d[slot] == r.key;
       li.style.setProperty('--gl-i', i);
       b.type = 'button';
-      b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : '');
+      const ahead = r == next ? 'soon' : 'shut';
+      b.className = (yours ? 'yours' : ahead) + (on ? ' on' : '');
       b.dataset.snd = yours ? 'equip' : 'error';
       b.title = `${KIND[r.kind]}: ${r.name}` + (yours ? '' : `, ${num(Math.max(0, r.at - got))} more season bananas`);
-      b.setAttribute(
-        'aria-label',
-        `${KIND[r.kind]} ${r.name}, ${yours ? (on ? 'in use' : 'yours') : num(r.at) + ' season bananas'}`,
-      );
-      const foot = svg('span', yours ? (on ? TICK : '') : LOCK, 'gl-at');
-      foot.append(yours ? (on ? 'Wearing' : 'Wear') : num(r.at));
+      const have = on ? 'in use' : 'yours';
+      b.setAttribute('aria-label', `${KIND[r.kind]} ${r.name}, ${yours ? have : num(r.at) + ' season bananas'}`);
+      const tick = on ? TICK : '',
+        wear = on ? 'Wearing' : 'Wear';
+      const foot = svg('span', yours ? tick : LOCK, 'gl-at');
+      foot.append(yours ? wear : num(r.at));
       b.append(art(r, G), ...(r.kind == 'title' ? [] : [el('em', '', r.name)]), foot);
       if (r == next) {
         const f = el('i', 'gl-prog');

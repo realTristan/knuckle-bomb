@@ -51,19 +51,23 @@ export function list(w) {
     over: ['Boom shot', blasts(w) ? 'Every 10th blast bigger' : `Every 10th ${melee ? 'hit' : 'shot'} explodes`],
     rush: ['Rush', 'Kills speed you up'],
   };
-  const steps = !(clip > 1)
-    ? [
-        clip ? 'hands feet' : 'quick feet',
-        boom ? 'knock splash' : 'knock fuel',
-        clip ? 'quick fuel' : 'hit tough',
-        clip ? 'hit tough' : 'mend draw',
-        'over rush',
-      ]
-    : boom
-      ? ['clip hands', 'knock splash', 'quick feet', 'hit tough', 'over rush']
-      : WIDE.has(w)
-        ? ['clip hands', 'aim quick', 'knock feet', 'hit tough', 'over rush']
-        : ['clip hands', 'knock quick', 'feet fuel', 'hit tough', 'over rush'];
+  // which two a step offers depends on what the weapon can use
+  const single = () => [
+    clip ? 'hands feet' : 'quick feet',
+    boom ? 'knock splash' : 'knock fuel',
+    clip ? 'quick fuel' : 'hit tough',
+    clip ? 'hit tough' : 'mend draw',
+    'over rush',
+  ];
+  const usual = () => {
+    if (boom) {
+      return ['clip hands', 'knock splash', 'quick feet', 'hit tough', 'over rush'];
+    }
+    return WIDE.has(w)
+      ? ['clip hands', 'aim quick', 'knock feet', 'hit tough', 'over rush']
+      : ['clip hands', 'knock quick', 'feet fuel', 'hit tough', 'over rush'];
+  };
+  const steps = clip > 1 ? usual() : single();
   return (MORE[w]?.ups || OWN[w] || steps).map((s) => s.split(' ').map((k) => [k, ...O[k]]));
 }
 export const level = (w) => G.save.data.ups[w]?.length | 0;
@@ -74,7 +78,13 @@ export const swapCost = (i) => COST[i] / 2;
 // why the next one can not be bought: 'done', 'rank', 'poor', or nothing
 export function stop(w) {
   const i = level(w);
-  return i >= STEPS ? 'done' : !RANKED(i) ? 'rank' : wallet() < COST[i] ? 'poor' : '';
+  if (i >= STEPS) {
+    return 'done';
+  }
+  if (!RANKED(i)) {
+    return 'rank';
+  }
+  return wallet() < COST[i] ? 'poor' : '';
 }
 export function buy(w, pick = 0) {
   if (!GUNS.includes(w) || stop(w)) {

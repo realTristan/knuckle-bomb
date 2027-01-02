@@ -1,6 +1,12 @@
 // A tournament in a private room: 3 to 8, a bracket of 1v1s fought by the rules of js/duel.js while the others watch.
 // The whole state is tiny: who was drawn where and who won so far. Every page works out the bracket from that,
 // so late joiners need only the latest word and anybody can go on as the host.
+//
+// Called by: main.ts (init, update, reset); duel.ts asks G.cup (on, pair, two, won). Host only: draw, lead, won, publish.
+// Every page: apply (from the 'cup' event), the board and following a fighter.
+// State C (what is sent) and T (the bracket worked out from it). reset() must clear both for the next match.
+// Careful: a message with an older n is ignored. A player who leaves is put through by lead(), bots too when two meet.
+// New state must go into snapshot/restore, or late joiners and a new host lack it.
 import * as duel from './duel.ts';
 import { paint } from './names.ts';
 
@@ -84,7 +90,9 @@ function won(win) {
     return;
   }
   const m = T.next,
-    w = [...C.w, win === m.a || win === m.b ? win : P(m.a) ? m.a : m.b];
+    // a winner who is not in this fight: whoever of the two is still there
+    stays = P(m.a) ? m.a : m.b,
+    w = [...C.w, win === m.a || win === m.b ? win : stays];
   const over = !tree(C.l, w).next;
   publish({ l: C.l, w, k: over ? 'done' : 'draw', at: +(G.time + AFTER).toFixed(2) });
 }
@@ -137,9 +145,13 @@ function lead(raw) {
     // and two bots are not watched, one of them just goes through
     const bots = P(m.a)?.bot && P(m.b)?.bot;
     if (!here(m.a) || !here(m.b) || bots) {
+      let through = here(m.a) ? m.a : m.b;
+      if (bots) {
+        through = Math.random() < 0.5 ? m.a : m.b;
+      }
       return publish({
         l: C.l,
-        w: [...C.w, bots ? (Math.random() < 0.5 ? m.a : m.b) : here(m.a) ? m.a : m.b],
+        w: [...C.w, through],
         k: tree(C.l, [...C.w, m.a]).next ? 'draw' : 'done',
         at: +(G.time + 4).toFixed(2),
       });
@@ -187,7 +199,12 @@ function finish() {
   const wins = (id) => C.w.filter((w) => w === id).length,
     champ = T.champ,
     last = T.rounds.at(-1)[0];
-  const place = (id) => (id === champ ? 100 : id === last.a || id === last.b ? 50 : wins(id));
+  const place = (id) => {
+    if (id === champ) {
+      return 100;
+    }
+    return id === last.a || id === last.b ? 50 : wins(id);
+  };
   const list = C.l
     .map(P)
     .filter(Boolean)
@@ -209,7 +226,12 @@ function finish() {
 }
 
 // ---------- the board between fights ----------
-const name = (id) => (id == null ? '' : id === G.me ? 'You' : P(id)?.name || 'Gone');
+const name = (id) => {
+  if (id == null) {
+    return '';
+  }
+  return id === G.me ? 'You' : P(id)?.name || 'Gone';
+};
 function show() {
   const on = G.cup.on && G.phase == 'play' && !G.screen && C?.k != 'fight';
   if (on != shown) {
@@ -244,7 +266,8 @@ function show() {
       for (const m of round) {
         const box = el('div', 'cup-match' + (m === T.next ? ' cup-next' : ''));
         for (const id of [m.a, m.b]) {
-          const row = el('span', m.win != null && m.win === id ? 'cup-win' : m.win != null ? 'cup-out' : ''),
+          const result = m.win === id ? 'cup-win' : 'cup-out',
+            row = el('span', m.win != null ? result : ''),
             who = el('em', '', m.bye && id == null ? 'Free' : name(id));
           if (id !== G.me) {
             paint(who, P(id)?.look, '');
@@ -286,6 +309,7 @@ function look() {
   }
 }
 
+/** Makes the board and G.cup. */
 export function init(g) {
   G = g;
   board = el('div');
@@ -334,6 +358,7 @@ export function init(g) {
   });
 }
 
+/** Every frame. */
 export function update(g, dt) {
   if (!G.cup.on) {
     if (shown) {
@@ -360,6 +385,7 @@ export function update(g, dt) {
   show();
 }
 
+/** New match or menu. */
 export function reset() {
   if (followed != null) {
     G.watch?.stop?.();

@@ -1,5 +1,7 @@
 // The Extras tab of the locker: dances, trails, entrances, pets and kits, each shown on the monke on the stage.
-import * as THREE from 'three';
+//
+// Used by src/locker/panel.ts (makeExtras once). It writes save.dance, trail, entry, pet, and for a kit fit and skin.
+// Careful: leave() must run when the tab or the locker closes, or pet and trails stay on the stage.
 import { FITS, SKINS, skinOf } from '../core.ts';
 import { owns, priceOf, presOf, wonOf } from '../road.ts';
 import { HEAD as WON } from '../trophies.ts';
@@ -40,7 +42,6 @@ export function makeExtras(api) {
     scene = null,
     trails = null,
     entries = null,
-    pets = [],
     pet = null,
     tried = 0,
     t = 0,
@@ -62,6 +63,7 @@ export function makeExtras(api) {
     look: 0,
     crawl: false,
   };
+  const pets = [];
   row.hidden = true;
   for (const [k, n] of PARTS) {
     const b = el('button', 'slot ex-part', n);
@@ -79,20 +81,18 @@ export function makeExtras(api) {
   const has = (k, i) => !i || owns(k, String(i));
   const price = (k, i) => priceOf(k + ':' + i).toLocaleString('en-US');
   // what the stage shows: the one worn, one that is still to be won, or the kit being looked at
-  const shown = (k) =>
-    tried && part == k
-      ? tried
-      : part == 'kit'
-        ? kit && (k == 'trail' || k == 'dance')
-          ? KITS[kit - 1][k]
-          : k == 'pet'
-            ? worn(k)
-            : 0
-        : part == k
-          ? worn(k)
-          : k == 'pet'
-            ? worn(k)
-            : 0;
+  const shown = (k) => {
+    if (tried && part == k) {
+      return tried;
+    }
+    if (part == 'kit') {
+      if (kit && (k == 'trail' || k == 'dance')) {
+        return KITS[kit - 1][k];
+      }
+      return k == 'pet' ? worn(k) : 0;
+    }
+    return part == k || k == 'pet' ? worn(k) : 0;
+  };
   const pieces = (q) => [
     ['avatar', q.avatar],
     ['skin', q.skin],
@@ -101,9 +101,12 @@ export function makeExtras(api) {
   ];
   const isOn = (q) => {
     const d = G.save.data;
-    return pieces(q).every(([k, i]) =>
-      k == 'avatar' ? d.fit == i : k == 'skin' ? d.load.every((g) => skinOf(d, g) == i) : d[k] == i,
-    );
+    return pieces(q).every(([k, i]) => {
+      if (k == 'avatar') {
+        return d.fit == i;
+      }
+      return k == 'skin' ? d.load.every((g) => skinOf(d, g) == i) : d[k] == i;
+    });
   };
   function wearKit(n) {
     const d = G.save.data,
@@ -165,7 +168,15 @@ export function makeExtras(api) {
       s.innerHTML = api.LOCK + (pr ? '' : api.BANANA);
       s.append(pr ? 'Prestige ' + ROMAN[pr] : price(part, i));
     }
-    b.onclick = () => (!no ? wear(i) : zh ? tryOn(i) : pr ? openPrestige() : G.rewards.open(part + ':' + i));
+    b.onclick = () => {
+      if (!no) {
+        return wear(i);
+      }
+      if (zh) {
+        return tryOn(i);
+      }
+      return pr ? openPrestige() : G.rewards.open(part + ':' + i);
+    };
     b._i = i;
     b._no = no;
     b._stat = s;
@@ -216,10 +227,12 @@ export function makeExtras(api) {
     const heads =
       part == 'kit'
         ? []
-        : [
-            [presOf, 'Prestige'],
-            [wonOf, WON],
-          ].map(([of, name]) => [cards.find((b) => of(part, b._i)), name]);
+        : (
+            [
+              [presOf, 'Prestige'],
+              [wonOf, WON],
+            ] as [typeof presOf, string][]
+          ).map(([of, name]) => [cards.find((b) => of(part, b._i)), name]);
     api.cards.replaceChildren(
       ...cards.flatMap((b) => {
         const h = heads.find((q) => q[0] == b);
@@ -242,7 +255,8 @@ export function makeExtras(api) {
           wearing = isOn(q);
         b.setAttribute('aria-pressed', kit ? kit == b._i + 1 : wearing);
         b._stat.innerHTML = wearing ? api.TICK : '';
-        b._stat.append(wearing ? 'On' : mine == 4 ? 'Wear' : `${mine} of 4`);
+        const have = mine == 4 ? 'Wear' : `${mine} of 4`;
+        b._stat.append(wearing ? 'On' : have);
         continue;
       }
       const is = b._i == (tried || worn(part));
@@ -254,10 +268,13 @@ export function makeExtras(api) {
     api.done(label(), tried ? wonOf(part, tried) : 0);
   }
   // how to show off a dance, which is not seen by itself
-  const how = () =>
-    part == 'dance'
-      ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote'))
-      : '';
+  const how = () => {
+    if (part != 'dance') {
+      return '';
+    }
+    const press = G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote');
+    return ', ' + (G.input?.touch ? 'in quick chat' : press);
+  };
   // a kit with locked pieces says which the match will not have
   const kitName = (q) => {
     const tried = pieces(q)
@@ -265,14 +282,15 @@ export function makeExtras(api) {
       .map(([k]) => ({ avatar: 'outfit', skin: 'skin', trail: 'trail', dance: 'dance' })[k]);
     return q.n + (tried.length ? `, only tried on: ${tried.join(', ')}` : '');
   };
-  const label = () =>
-    part == 'kit'
-      ? KITS[kit - 1]
-        ? kitName(KITS[kit - 1])
-        : 'Kits'
-      : tried
-        ? LISTS[part][tried][0]
-        : (LISTS[part][worn(part)]?.[0] || '') + (worn(part) ? how() : '');
+  const label = () => {
+    if (part == 'kit') {
+      return KITS[kit - 1] ? kitName(KITS[kit - 1]) : 'Kits';
+    }
+    if (tried) {
+      return LISTS[part][tried][0];
+    }
+    return (LISTS[part][worn(part)]?.[0] || '') + (worn(part) ? how() : '');
+  };
 
   // ---------- on the stage ----------
   // stage: the scene, at: where the monke stands (feet). Returns how to draw him
@@ -312,7 +330,7 @@ export function makeExtras(api) {
     trails.update(dt);
     if (ent && (again -= dt) <= 0) {
       again = 2.8;
-      entries.play(ent, 'me', at.x, 0, at.z, 0.3, (n, p) => G.audio?.play?.(n, { own: 1, vol: 0.5 }));
+      entries.play(ent, 'me', at.x, 0, at.z, 0.3, (n) => G.audio?.play?.(n, { own: 1, vol: 0.5 }));
     }
     entries.update(dt);
     const o = entries.off('me');

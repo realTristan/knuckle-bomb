@@ -1,5 +1,9 @@
 // Move to another computer: the whole save as one code (or a file), and back. Nothing is sent anywhere.
 // KB1.<the save, deflated, base64url>.<checksum>
+//
+// Called by: main.ts (init adds the button to Settings). Own page only. "Replace" writes the other save and reloads.
+// Careful: what is read is untrusted, it must go through the same cleaning as the stored save (checked) and the size
+// limits above stay.
 import { copyText } from './matchcode.ts';
 import { icon } from './icons.ts';
 
@@ -30,6 +34,7 @@ async function read(stream, most) {
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
+/** Save to code. */
 export async function pack(data) {
   const z = await read(
     new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('deflate-raw')),
@@ -41,6 +46,7 @@ export async function pack(data) {
   }
   return `${HEAD}.${btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.${sum(z)}`;
 }
+/** Code to save. Throws on anything damaged or too big. */
 export async function unpack(code) {
   const t = String(code).replace(/\s+/g, '');
   const m = t.length <= LONGEST && /^KB1\.([\w-]+)\.([0-9a-z]{1,7})$/.exec(t);
@@ -202,6 +208,7 @@ function ask(d) {
   no.focus({ preventScroll: true });
 }
 
+/** The Move button and its panel. */
 export function init(g, menu) {
   G = g;
   panel = el('div', 'gl-panel gl-move');

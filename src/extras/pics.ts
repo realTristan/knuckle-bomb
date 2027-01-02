@@ -1,4 +1,5 @@
 // Pictures of the dances and trails, for cards. Pets and entrances are taken from their meshes, see locker.js
+// Used by the locker cards and the reward road. Careful: the strips are files art/ex/<kind><i>.webp.
 import { DRAWN, picKey } from './list.ts';
 
 const INK = '#1c1230';
@@ -12,8 +13,16 @@ const NONE = svg(
 const DROP = svg(
   `<ellipse cx="50" cy="88" rx="30" ry="7" fill="${INK}" opacity=".4"/><path d="M39 10v44H24l26 30 26-30H61V10z" fill="#4be1ff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`,
 );
-export const drawnHtml = (kind, i) =>
-  kind == 'dance' || kind == 'trail' ? strip(kind, i) : i ? '' : kind == 'entry' ? DROP : NONE;
+/** HTML of a drawn picture. */
+export const drawnHtml = (kind, i) => {
+  if (kind == 'dance' || kind == 'trail') {
+    return strip(kind, i);
+  }
+  if (i) {
+    return '';
+  }
+  return kind == 'entry' ? DROP : NONE;
+};
 // a picture for a card. pic(key) makes the ones taken from meshes
 export function art(kind, i, pic?, w?) {
   if (!DRAWN.includes(kind) && i) {

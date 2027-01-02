@@ -1,4 +1,9 @@
 // Prestige on screen: its part of the Rank page, and the show when you do it. js/ranks.js has the rules
+//
+// Called by: career/page.ts (page), career.ts (init, update). Owns the `prestige` screen and its show.
+// Own screen only, except G.net.ranked() which tells the others my new prestige.
+// Careful: a prestige is saved before the show starts, leaving the show loses nothing. gives() finds the pieces by name
+// and number in the lists, a piece that is missing shows as empty.
 import { FITS } from './core.ts';
 import { ALL } from './skins/index.ts';
 import { PRESTIGE, MOST, ROMAN } from './prestige.ts';
@@ -13,6 +18,7 @@ import { numeral } from './numeral.ts';
 import { sure } from './pop.ts';
 import { use } from './rewards.ts';
 import { calm } from './comfort.ts';
+import type { SkinEntry } from './types/shop.ts';
 
 const PAY = 2000,
   KINDS = { trail: 'Trail', pet: 'Pet', entry: 'Entrance' };
@@ -51,7 +57,7 @@ function gives(n) {
     p,
     kind,
     exName,
-    skin: ALL.findIndex((s) => s.pres == n),
+    skin: (ALL as SkinEntry[]).findIndex((s) => s.pres == n),
     fit: FITS.findIndex((f) => f[2].pres == n),
     ex: LISTS[kind].findIndex((e) => e[2] == n),
     title: TITLES.findIndex((t) => t[1] == 'pr' && t[2] == n),
@@ -140,7 +146,8 @@ function hero(n) {
 function card(n) {
   const pr = data().rank.pr,
     g = gives(n),
-    state = n <= pr ? 'owned' : n == pr + 1 ? 'next' : 'locked';
+    ahead = n == pr + 1 ? 'next' : 'locked',
+    state = n <= pr ? 'owned' : ahead;
   const li = theme(el('li', 'pr-card ' + state), n),
     head = el('div', 'pr-top'),
     pair = el('div', 'pr-pair');
@@ -157,7 +164,8 @@ function card(n) {
   const skin = el('span', 'pr-box pr-gun');
   skin.append(gun(g, n));
   skin.dataset.tip = g.p.skin;
-  const tag = svg(state == 'owned' ? TICK + 'Yours' : state == 'next' ? 'Next' : LOCK + 'Locked', 'pr-state');
+  const words = { owned: TICK + 'Yours', next: 'Next', locked: LOCK + 'Locked' };
+  const tag = svg(words[state], 'pr-state');
   li.append(head, skin, pair, titled(g), tag);
   li.setAttribute(
     'aria-label',
@@ -165,6 +173,7 @@ function card(n) {
   );
   return li;
 }
+/** The Prestige part of the Rank screen. */
 export function page() {
   const pr = data().rank.pr,
     all = el('ol', 'pr-grid');
@@ -397,6 +406,7 @@ function finish() {
   q.skip.hidden = true;
   q.on.focus({ preventScroll: true });
 }
+/** Every frame, moves the show on. */
 export function update(raw) {
   const q = show;
   if (!q || q.done || G.screen != 'prestige') {
@@ -408,6 +418,7 @@ export function update(raw) {
     q.steps[q.k++][1]();
   }
 }
+/** api: badge, open and redraw of career.ts. */
 export function init(g, menu, api) {
   G = g;
   own = api;

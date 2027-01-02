@@ -1,4 +1,5 @@
 // Everything here that is made of meshes: pets, what you arrive in, what a jetpack leaves behind.
+// Used by pets.ts, entries.ts, trails.ts and the card pictures. Parts are cached and shared: never dispose them.
 import * as THREE from 'three';
 import { toon } from '../toon.ts';
 import { paint } from '../rules.ts';
@@ -9,6 +10,7 @@ import { wonStill } from './won.ts';
 
 const INK = '#1c1230',
   WHITE = '#fff6e6';
+/** A squashed ball. */
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) =>
   new THREE.SphereGeometry(r, d, Math.round(d * 0.7)).scale(x, y, z);
 const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
@@ -36,6 +38,7 @@ export function slab(w, h, d, r = 0.08) {
     bevelSegments: 1,
   }).translate(0, 0, -(d - r) / 2);
 }
+/** A flat star. */
 export function star(R, r, d, n = 5) {
   const s = new THREE.Shape();
   for (let i = 0; i <= n * 2; i++) {
@@ -52,9 +55,11 @@ export function star(R, r, d, n = 5) {
   }).translate(0, 0, -d / 2);
 }
 let mat;
+/** The shared toon material. */
 export const skin = () => (mat ||= toon());
 // one mesh with its outline from [geometry, colour, x, y, z] parts. gloss makes it shine
 const made = new Map();
+/** A mesh of pieces, built once. */
 export function part(id, parts, gloss?) {
   let g = made.get(id);
   if (!g) {
@@ -244,7 +249,7 @@ const PETS = [
             [0.13, 0.02, 0.79, -0.4],
           ];
         return [
-          ...whorl.flatMap(([r, x, y, z], n) => [
+          ...whorl.flatMap(([r, x, y, z]) => [
             [ball(r, 1, 0.86, 1, 22).rotateX(lean), '#c9a06a', x, y, z],
             [torus(r * 0.93, r * 0.16, 26).rotateX(Math.PI / 2 + lean), '#f0d49c', x, y + r * 0.22, z - r * 0.16, 1],
           ]),
@@ -324,6 +329,7 @@ const PETS = [
       ),
     ),
 ];
+/** Pet i. */
 export const pet = (i) => (GRAND_PETS[i] || PETS[i])();
 
 // ---------- what you arrive in. Each returns a group with the parts that move by name ----------
@@ -333,11 +339,13 @@ const named = (o, name, x = 0, y = 0, z = 0) => {
   return o;
 };
 // how big the weapon's piano is made to fill 2.6 x 2.2 x 1.6, where it stands, and where its plate goes
-const PIANO = [1.15, [0.575, 0.9, -0.25], [0, 1.62, 0.19]];
+type Spot = [number, number, number];
+// the piano of the entrance: its scale, where it stands and where the plate is
+const PIANO: [number, Spot, Spot] = [1.15, [0.575, 0.9, -0.25], [0, 1.62, 0.19]];
 // the big banana: how far its middle leans to the side at height y, how fat it is there, where a strip hinges
 const bend = (y) => 0.17 * (y - 1.9) ** 2 - 0.25,
   FOOT = 0.42;
-const FAT = [
+const FAT: [number, number][] = [
   [0, 0.17],
   [0.22, 0.36],
   [0.7, 0.74],
@@ -369,7 +377,11 @@ function peel(i) {
       }
     }
     for (let k = 0; k < n - 1; k++) {
-      less ? ix.push(k, k + 1, k + n, k + 1, k + n + 1, k + n) : ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+      if (less) {
+        ix.push(k, k + 1, k + n, k + 1, k + n + 1, k + n);
+      } else {
+        ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -514,6 +526,7 @@ const ENTRIES = [
       ),
     ),
 ];
+/** Entrance i. */
 export const entry = (i) => (GRAND_ENTRIES[i] || ENTRIES[i])();
 // what a picture of one is taken of
 export function exModel(kind, i) {
