@@ -1,5 +1,5 @@
 // One box: the goal, its counter and the hearts. Boss health under it, an arrow to what comes next. The words of the goal
-// and the time for the star show for a moment and step back
+// and the time for the star show for a moment and step back, except where there is no counter (boss, survive)
 //
 // Made by variants/adventure.ts for each mission. Only reads S.
 import { G, V } from '../core.ts';
@@ -75,8 +75,8 @@ export function makeHud(root, S, lives) {
         born = G.time;
       }
       const fresh = born == null || G.time - born < SHOWN;
-      // a boss has its bars and the arrow to say it, the rest their counter
-      const words = fresh;
+      // a boss fight and a wait for the clock have no counter that says what to do: their few words stay
+      const words = fresh || g == 'boss' || g == 'survive';
       if (text.hidden == words) {
         text.hidden = !words;
       }
