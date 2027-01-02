@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { V, arr, PAL, tallOf, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { makeMark } from './mark.js';
 
 const FIRST = 4, GAP = 1.5, BREAK = 4, NOBACK = 1.6, TOUCH = 2.1, SLAP = 3.4, FAST = 1.22, SURVIVE = 2, WIN = 10;
 // a pass in the last moment still leaves this long to get rid of it, once for each bomb
 const GRACE = 1.5, BLAST = 8, SHOVED = 11;
 const BOMB = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 14c1-7 7-9 11-5" fill="none" stroke="#1c1230" stroke-width="4" stroke-linecap="round"/><path d="M22 14l3-5 9 5-3 5" fill="#8d7f99" stroke="#1c1230" stroke-width="3" stroke-linejoin="round"/><circle cx="21" cy="29" r="15" fill="#3a2b59" stroke="#1c1230" stroke-width="4"/><path d="M12 27c1-5 4-8 9-9" fill="none" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path class="mo-po-spark" d="M41 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 
-let X, G, S = null, el = null, panic = null, shown = '', tick = 0, pulse = 0, kit = null;
+let X, G, S = null, el = null, panic = null, shown = '', tick = 0, pulse = 0, kit = null, sign = null;
 const out = new Set(), wins = new Map(), flee = new Map(), A = V(), B = V();
 
 const P = id => G.players.get(id);
@@ -55,7 +56,7 @@ function place(dt) {
   const own = show && p.id == G.me && !p.third;
   K.bomb.visible = show && !own;
   K.mark.visible = show && p.id != G.me;
-  if (!show) return;
+  if (!show) return sign?.off();
   pulse = Math.max(0, pulse - dt * 6);
   const y = p.p.y + tallOf(p.look) * p.scale, k = clamp(1 - (S.at - G.time) / S.len, 0, 1), jitter = hot() ? .12 : 0;
   // it swells as it goes, and at the end it will not hold still
@@ -66,6 +67,19 @@ function place(dt) {
   K.spark.scale.setScalar(1 + pulse);
   K.mark.position.set(p.p.x, y + 1.9 + Math.sin(G.time * 7) * .18, p.p.z);
   K.mark.rotation.y = Math.atan2(G.cam.position.x - p.p.x, G.cam.position.z - p.p.z);
+  // when it is mine, the way to the nearest one to give it to
+  const to = p.id == G.me && victim(p);
+  if (to) sign?.at(to.p, 4.5); else sign?.off();
+}
+
+function victim(h) {
+  let best = null, near = 1e9;
+  for (const q of G.players.values()) {
+    if (q === h || !q.alive || q.dummy || out.has(q.id) || q.id == S.back && G.time < S.backT) continue;
+    const d = h.p.distanceTo(q.p);
+    if (d < near) { near = d; best = q; }
+  }
+  return best;
 }
 
 // ---------- host ----------
@@ -236,13 +250,14 @@ export default {
     X.layer.add(K.bomb, K.mark);
     // no rides here: whoever sat in one could not be tagged
     G.vehicles?.clear?.(1e9);
-    X.say('Hot potato', 'Bomb in ' + FIRST);
+    X.say('Hot potato', 'Do not hold it when it blows');
   },
   stop() {
     grow();
     wins.clear(); flee.clear();
     panic?.remove();
-    S = el = panic = null;
+    sign?.remove();
+    S = el = panic = sign = null;
   },
 
   update(dt) {
@@ -330,6 +345,7 @@ export default {
     root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b><small class="mo-po-wins" hidden></small></div>`;
     el = { box: root.firstChild, time: root.querySelector('.mo-po-clock b'), who: root.querySelector('.mo-po-who'), wins: root.querySelector('.mo-po-wins') };
     shown = '';
+    sign ||= makeMark(BOMB, '#ee2f78');
   },
   draw(dt = 0) {
     if (!S) return;

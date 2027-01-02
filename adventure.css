@@ -85,6 +85,7 @@
 .adv-bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--pink);transition:width .2s}
 .adv-bar span{position:relative;display:block;font:400 14px/18px var(--big);color:#fff;text-align:center;text-shadow:0 1px 2px var(--ink)}
 .adv-arrow{position:fixed;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px}.adv-arrow[hidden]{display:none}.adv-arrow svg{width:100%;height:100%}
+.adv-far{position:fixed;left:0;top:0;font:400 14px/1 var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;white-space:nowrap;pointer-events:none}.adv-far[hidden]{display:none}
 
 @keyframes adv-walk{to{stroke-dashoffset:-18}}
 @keyframes adv-drop{from{opacity:0;translate:0 -12px}}

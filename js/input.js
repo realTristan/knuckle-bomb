@@ -423,10 +423,10 @@ function touchLook() {
   const k = left.toFixed(2);
   if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
   // a hint about another button is not for this one, and a kart holds on to its driver
-  const h = G.ui?.now, use = !!h && !h.act && !G.vehicles?.of?.(G.me);
+  const h = G.ui?.now, use = !!h && !h.act && h.key !== '' && !G.vehicles?.of?.(G.me);
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
   // no keys to read here, so the button says its word
-  word('use', use ? h.text || h : ride && !G.variant?.locked ? 'Get out' : near ? 'Drive' : '');
+  word('use', use ? h.short || h.text || h : ride && !G.variant?.locked ? 'Get out' : near ? G.vehicles?.reach?.(p)?.kind == 'chopper' ? 'Fly' : 'Drive' : '');
   word('slide', G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
   const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
   show('power', !ride && !!p?.alive && (lamp || !!p.power || !!G.horror?.puppeteer?.()));

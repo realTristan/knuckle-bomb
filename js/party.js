@@ -53,6 +53,8 @@ function open() {
   top.append(el('h2', '', 'Mode'), x);
   for (const [k, name] of Object.entries(OWN)) {
     const b = button('btn pt-mode', name, 'equip');
+    // what it is, and whether it counts for your rank
+    b.append(el('small', '', KINDS[k]?.text || { match: 'Ranked', horror: 'Ranked', zombie: 'Hold out together', cup: '1v1s, 3 or more' }[k]));
     b.setAttribute('aria-pressed', k == now);
     b.onclick = () => choose(k);
     grid.append(b);

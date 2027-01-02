@@ -138,7 +138,7 @@ function nextMonster(rounds) {
 function next() {
   const of = D.n ? D.of : clamp(people().filter(p => !p.bot).length, LEAST, MOST), m = nextMonster(Math.max(1, of - D.n));
   if (!m) return;
-  G.send('hround', { n: D.n + 1, of: Math.min(of, 12), seed: Math.random() * 2e9 | 0, m: m.id, at: +(G.time + REVEAL).toFixed(3), ids: people().map(p => p.id).slice(0, 8) });
+  G.send('hround', { wx: G.weather.next(), n: D.n + 1, of: Math.min(of, 12), seed: Math.random() * 2e9 | 0, m: m.id, at: +(G.time + REVEAL).toFixed(3), ids: people().map(p => p.id).slice(0, 8) });
 }
 function begin(d, late) {
   Object.assign(D, { n: d.n, of: d.of, phase: 'reveal', monster: d.m, seed: d.seed | 0, at: clamp(num(d.at), G.time - HUNT, G.time + REVEAL + 1), ids: [...d.ids], win: null, endT: 0, ...round() });
@@ -171,6 +171,7 @@ function begin(d, late) {
 }
 function onRound(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n <= D.n || !P(d.m)) return;
+  if (d.wx) G.weather.set(d.wx);
   begin(d);
 }
 function onEnd(d, from) {
@@ -362,12 +363,14 @@ function use(p, k, d, at = p.p, more) {
   if (k == 'claw') claw(p);
   return true;
 }
+const WORDS = { hide: 'Hide', boo: 'Boo', lunge: 'Lunge', step: 'Step', scream: 'Scream', string: 'String', puppet: 'Puppet', open: 'Search' };
 // my own button, and it did nothing: say so
 function press(p, k, d, at, more) {
   if (use(p, k, d, at, more) || D.phase != 'hunt') return;
   G.audio?.ui?.('error');
-  const b = D.bag[p.id], why = (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time ? 'Hands shaking'
-    : k == 'bat' && !b?.bat ? 'No flash left' : k == 'peel' && !b?.peel ? 'No peels left' : k == 'step' && able(p.id, k) ? 'Nowhere to step' : '';
+  const b = D.bag[p.id], wait = Math.ceil((D.used[p.id + k] || 0) - G.time - .05), why = (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time ? 'Hands shaking'
+    : k == 'bat' && !b?.bat ? 'No flash left' : k == 'peel' && !b?.peel ? 'No peels left' : k == 'step' && able(p.id, k) ? 'Nowhere to step'
+    : p.id === D.monster && D.blind > G.time ? 'Blinded' : wait > 1 && WORDS[k] ? `${WORDS[k]} in ${wait}` : '';
   if (why) G.ui?.toast?.(why);
 }
 // hands reach whoever is right in front
@@ -537,6 +540,13 @@ function hurt(m, d) {
   if (G.time > D.growl) { D.growl = G.time + 1; sound('growl', near(m)); }
   if (rules() && G.time > (D.paidHit[d.by] || 0)) { D.paidHit[d.by] = G.time + 1; pay(d.by, 'hit'); }
 }
+// what a thing does, the first time I pick one up
+const LEARN = { bat: 'Flash: blinds it up close', peel: 'Peel: drop it, it slips', gun: 'Gun: shoot the monster down' }, learnt = new Set();
+function learn(p, k) {
+  if (p.id !== G.me || learnt.has(k)) return;
+  learnt.add(k);
+  G.ui?.toast?.(LEARN[k]);
+}
 function onItem(d, from) {
   const q = D?.items[d.i], p = P(d.id);
   if (!on() || !fromHost(from) || d.n !== D.n || !q || !p) return;
@@ -544,6 +554,7 @@ function onItem(d, from) {
   if (q.k == 'gun') {
     drop(p.id);
     D.gun[p.id] = { w: q.w, n: q.n, dmg: 0 };
+    learn(p, 'gun');
     dress(p);
     sound('pick', heard);
     q.t++;
@@ -555,6 +566,7 @@ function onItem(d, from) {
   q.back = G.time + BACK;
   const b = D.bag[p.id] ||= { bat: 0, peel: 0 };
   b[q.k] = Math.min(BAG, b[q.k] + 1);
+  learn(p, q.k);
   sound('pick', heard);
 }
 
@@ -652,7 +664,7 @@ function control(raw) {
       const key = beast().tools[1][0];
       if (D.kind == 'puppet') { if (alt) press(p, 'string', lookOf(p)); if (I.powerHit) press(p, 'puppet', lookOf(p)); }
       else if (alt) press(p, key, lookOf(p));
-      if (q && I.useHit) use(p, 'open', null, p.p, { i: q.i });
+      if (q && I.useHit) press(p, 'open', null, p.p, { i: q.i });
       if (D.blind > G.time || D.phase != 'hunt') I.fire = false;
       else if (I.fire) {
         saw(p);
@@ -664,7 +676,8 @@ function control(raw) {
       if (I.slide) { p.sneak = true; I.slide = I.slideHit = false; }
       const busy = q?.k == 'work' && I.use;
       if (q?.k == 'work') { if (I.use) work(p, I, q.i, fire); }
-      else if (q && I.useHit) use(p, 'hide', null, p.p, q.k == 'hide' ? { i: q.i } : undefined);
+      else if (q?.k == 'hide' && I.useHit) press(p, 'hide', null, p.p, { i: q.i });
+      else if (q && I.useHit) use(p, 'hide');
       // with a gun the button is the trigger, as everywhere
       const gun = !!D.gun[p.id];
       // a torch that is away comes out first

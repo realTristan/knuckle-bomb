@@ -35,6 +35,16 @@ function defend(t, by, dmg) {
   return [dmg - took, +(t.soak - took).toFixed(1)];
 }
 
+// the one close by, for the line on the HUD
+function near(p) {
+  let best = null, d = 8;
+  if (on()) for (const o of items.values()) {
+    const l = Math.hypot(p.p.x - o.p.x, p.p.z - o.p.z);
+    if (l < d && G.time >= o.at && Math.abs(p.p.y - o.p.y) < 6) { d = l; best = o; }
+  }
+  return best && { text: POWERS[best.k].n + ': ' + (best.k == 'heal' && p.hp >= p.maxHp ? 'you are full' : POWERS[best.k].d.toLowerCase()), key: '' };
+}
+
 // ---------- places ----------
 // the map's own, or good standing places far from each other, every third one up in the air
 function places() {
@@ -386,7 +396,7 @@ function drawHud() {
 
 // ---------- module ----------
 export function init() {
-  G.powers = { items, drop, give, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
+  G.powers = { items, near, drop, give, has, hidden, haze, defend, snapshot, restore, allowed: () => G.rules?.powers?.() ?? KINDS };
   buildLooks(); buildHud();
   G.on('pow', onPow);
   G.on('hurt', onHurt);

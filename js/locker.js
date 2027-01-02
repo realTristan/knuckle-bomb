@@ -23,6 +23,7 @@ import { sure } from './pop.js';
 import { calm } from './comfort.js';
 import { makeExtras } from './extras/locker.js';
 import { icon, SHAPE } from './icons.js';
+import { HINTS } from './hints.js';
 
 let G, A;
 
@@ -99,12 +100,14 @@ function room() {
   tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
   tkey = new THREE.Group(); studio.add(tkey);
 }
+// pictures that other files build: 'made:name', name → a model to frame
+export const made = {};
 // true when the meshes and the skin for a picture are here. Otherwise it sends for them
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
   // pets and entrances are built here, nothing to wait for
-  if (key.startsWith('ex:')) return true;
+  if (key.startsWith('ex:') || key.startsWith('made:')) return true;
   const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
   return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && (kind != 'fit' || A.furred(+a, studio)) && meshes;
 }
@@ -180,9 +183,10 @@ function snapOne() {
     it = { g: A.mesh(POWERS[a].mesh) };
     it.g.rotation.set(.15, -.45, 0);
     tcam.position.set(0, 0, 2.6); tcam.lookAt(0, 0, 0);
-  } else if (kind == 'ex') {
-    it = { g: exModel(a, +b) };
-    it.g.rotation.y = .45;
+  } else if (kind == 'ex' || kind == 'made') {
+    it = { g: kind == 'ex' ? exModel(a, +b) : made[a]() };
+    if (kind == 'ex') it.g.rotation.y = .45;
+    else it.drop = () => it.g.traverse(c => c.geometry?.dispose());
     box.setFromObject(it.g);
     const c = box.getCenter(V()), s = box.getSize(tmp), d = Math.max(s.y * 1.15, s.x, s.z) * 2.1;
     tcam.position.set(c.x, c.y + d * .14, c.z + d); tcam.lookAt(c);
@@ -848,7 +852,12 @@ function openName() {
       s.append(need);
     }
     b.append(s);
-    b.onclick = () => yours ? rename(i) : part == 'tag' && G.rewards.open('tag:' + i);
+    b.onclick = () => {
+      if (yours) return rename(i);
+      if (part == 'tag') return G.rewards.open('tag:' + i);
+      // a title is earned, its card says how: a shake of the head
+      if (!calm) b.animate([{ translate: '-6px 0' }, { translate: '5px 0' }, { translate: '0 0' }], 220);
+    };
     all.push(b);
     return b;
   });
@@ -1042,7 +1051,7 @@ function drawUps() {
   b.disabled = !!why;
   b.dataset.snd = 'none';
   if (why == 'mine') { b.innerHTML = TICK; b.append(at >= ups.STEPS ? 'Fully upgraded' : 'Yours'); }
-  else if (why == 'early') b.append(ups.RANKED(i) ? 'One at a time' : 'Reach ' + ups.rankName(i));
+  else if (why == 'early') b.append(ups.RANKED(i) ? 'Buy the one before' : 'Reach ' + ups.rankName(i));
   else if (why == 'rank') b.append('Reach ' + ups.rankName(i));
   else {
     b.append(i < at ? 'Switch' : 'Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(cost));
@@ -1079,6 +1088,7 @@ function choose(c) {
   dress(tab == 'skin' || tab == 'gun' ? 'gun' : 'monke');
   refresh();
 }
+const later = () => G.ui?.toast?.('New weapons next game', '#ffcb1f');
 // wear it right away when the locker was opened in the middle of a game
 function wear(guns) {
   const d = G.save.data, me = G.self();
@@ -1088,12 +1098,10 @@ function wear(guns) {
   // practice may have handed you other weapons, and new clothes do not change those
   if (!guns) return;
   const same = me.load.indexOf(me.w);
-  // a 1v1 gives both the same three
-  if (G.mode == 'duel') return;
-  // in Horror and where the mode hands out the weapon there are no three to carry
-  if (G.mode == 'horror' || G.variant?.weapon) return;
-  // Hardcore: a gun swapped in would come full, so the new ones wait for the next run
-  if (G.zombies?.hardcore) return;
+  // a 1v1 gives both the same three, and Horror has none to carry. Hardcore: a gun swapped in would come full
+  if (G.mode == 'duel' || G.mode == 'horror' || G.zombies?.hardcore) return later();
+  // where the mode hands out the weapon there are no three to carry
+  if (G.variant?.weapon) return later();
   // a mode or a mission that hands out the weapon keeps it in your hands
   if (G.variant?.weapon?.(me) != null) return;
   // keep the find from a crate in the fourth slot
@@ -1129,6 +1137,7 @@ function refresh() {
     if (worn) b._stat.append(at);
   }
   els.name.textContent = '';
+  const does = tab == 'gun' && HINTS[gunKey]?.[1];
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
   if (every) {
     const b = every.firstChild, why = !owns('skin', look.skin) ? 'Unlock this skin first' : GUNS.every(k => skinOf(d, k) == look.skin) ? 'Already on all guns' : '';
@@ -1140,6 +1149,7 @@ function refresh() {
   if (tab == 'gun' && GUNS.includes(gunKey)) { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }
   // a streak item has no card in the list to take the name from
   else if (tab == 'gun') els.name.textContent = WEAPONS[gunKey].n;
+  if (does && !upping) els.name.append(el('small', 'ttl does', does));
   if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
   else if (tab == 'skin' && Ends.endOf(on)) els.name.append(el('small', 'ttl', 'Own knockout, try Fire'));
 }

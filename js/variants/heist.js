@@ -720,7 +720,7 @@ const mode = {
     reset();
     build();
     buildMarks();
-    X.say('Banana heist', 'First to ' + WIN);
+    X.say('Banana heist', 'Steal theirs, first to ' + WIN);
   },
   stop() {
     for (const b of ban) b.s = HOME;

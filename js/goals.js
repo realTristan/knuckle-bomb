@@ -41,6 +41,7 @@ export const POOL = [
   g('zsplat', 'zombie', s('Kill a zombie', 'Kill # zombies'), 40, 300),
   g('wave', 'zombie', s('Reach wave 1', 'Reach wave #'), 6, 10, '', true),
   g('chief', 'zombie', s('Kill a zombie chief', 'Kill # zombie chiefs'), 1, 5),
+  g('escape', 'zombie', s('Escape the zombies', 'Escape the zombies # times'), 1, 3),
   g('revive', 'zombie', s('Get a friend back up', 'Get friends back up # times'), 2, 10),
   g('ride', 'move', s('Ride 1 second', 'Ride for # seconds'), 45, 300),
   g('ridesplat', 'move', s('Kill from a ride', '# kills from a ride'), 3, 15),

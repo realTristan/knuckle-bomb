@@ -16,15 +16,33 @@ export const HINTS = {
   climb: ['jump', 'Leap up the wall'], wallrun: ['jump', 'Kick off the wall'],
   // and the moves nobody finds alone: high up, running, at a wall, in water. The last two are for who got no tips
   slam: ['slide', 'Slam down'], slide: ['slide', 'Slide'], wall: ['fwd', 'Climb any wall'], dive: ['slide', 'Dive'], fly: ['jump', 'Hold to fly'], flingoff: ['fling', 'Fling off walls'],
+  // streak items, and what stands about a map
+  piano: ['fire', 'Drops a piano there'], blackhole: ['fire', 'Throw it, sucks everyone in'], nuke: ['fire', 'Flattens the whole map'],
+  bigboy: ['fire', 'Bombs that drop bombs'], airstrike: ['fire', 'Planes bomb that spot'], meteor: ['fire', 'Rocks rain down there'],
+  tornado: ['fire', 'Send a twister out'], ghosttrain: ['fire', 'A train runs through'], giant: ['fire', 'Grow huge and smash'], mechdrop: ['fire', 'Drops a mech to ride'],
+  pbarrel: ['fire', 'Barrel: shoot it, boom'], pgas: ['fire', 'Gas can: shoot, it flies'], ppump: ['fire', 'Pump: shoot till it blows'],
+  pvend: ['fire', 'Vending: shoot 3 times'], ptire: ['', 'Tires: blast them loose'],
   orbital: ['fire', 'Hold, sweep, let go'], stopsign: ['', 'Hold it up, blocks rockets'], bed: ['fire', 'Misses make trampolines'], peel: ['fire', 'Leave it underfoot'], lift: ['fire', 'Sends them up'],
 };
+// lines a mode says one time only, at the moment they matter
+HINTS.zgoal = HINTS.zammo = ['', ''];
+export function once(k) {
+  const seen = G.save.data.hints ||= [];
+  if (seen.includes(k)) return false;
+  seen.push(k);
+  G.save.write();
+  return true;
+}
 const TIME = 4200;
 let box = null, until = 0, shown = '';
 export function reset() { until = 0; shown = ''; if (box) box.hidden = true; }
 // moves teach themselves, once each. Everything else is about the weapon held
-const LESSONS = ['climb', 'wallrun', 'slam', 'slide', 'wall', 'dive', 'fly', 'flingoff'];
+const LESSONS = ['climb', 'wallrun', 'slam', 'slide', 'wall', 'dive', 'fly', 'flingoff', 'pbarrel', 'pgas', 'ppump', 'pvend', 'ptire'];
 const high = me => me.p.y - (G.world?.ground?.(me.p.x, me.p.z, me.p.y + .3) ?? 0) > 3.5;
+// one of them still whole, a few steps away
+const prop = (me, k) => G.variants?.id != 'props' && (G.props?.list || []).some(q => q.k == k && !q.s && Math.hypot(q.x - me.p.x, q.z - me.p.z) < 8 && Math.abs(q.y - me.p.y) < 4);
 const FITS = {
+  ...Object.fromEntries(['barrel', 'gas', 'pump', 'vend', 'tire'].map(k => ['p' + k, me => prop(me, k)])),
   climb: me => me.move == 'climb' && !G.player.onRun, wallrun: me => me.move == 'climb' && G.player.onRun,
   slam: me => (me.move == 'air' || me.move == 'jet') && high(me),
   slide: me => me.move == 'ground' && Math.hypot(me.v.x, me.v.z) > 9,

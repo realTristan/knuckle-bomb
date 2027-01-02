@@ -7,7 +7,7 @@ const SLACK=12,SPLAT=22;                        // points that may be off, and t
 const SMALL=['assist','crate','power','smash'];
 // what Horror pays: the most at once, how often in a second, how many in a row
 const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],out:[20,.02,2],all:[10,.02,2],boo:[1,.12,2],hit:[1,1.2,4],last:[6,.02,2]};
-const ZOMB={zsplat:[1,4,12],zwave:[3,.1,2],zchief:[8,.05,2]};
+const ZOMB={zsplat:[1,4,12],zwave:[3,.1,2],zchief:[8,.05,2],zescape:[300,.02,2]};
 
 export class Watch{
  constructor(){this.was=[];this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}

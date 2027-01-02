@@ -197,7 +197,8 @@ export function init(g, menu) {
   G.on('spawn', ({ id }) => { if (id == G.me) life = 0; });
   G.on('die', die);
   G.on('zdie', zdie);
-  G.on('zwave', ({ n }) => { if (G.mode == 'zombie' && G.self()) count('wave', n); });
+  G.on('zwave', ({ n }) => { if (G.mode == 'zombie' && G.self() && !G.zombies?.escaped?.(G.self())) count('wave', n); });
+  G.on('zescaped', ({ ids }) => { if (G.mode == 'zombie' && ids.includes(G.me)) count('escape'); });
   G.on('zup', ({ id, by }) => { if (G.mode == 'zombie' && by == G.me && id != G.me) count('revive'); });
   G.on('over', over);
   G.on('duelend', ({ win }) => { if (G.mode == 'duel' && win == G.me) count('round'); });

@@ -54,6 +54,12 @@ const BODY = {
   clock: out('<circle cx="12" cy="13" r="9.5"/><path d="M10 1.800h4v2h-4z"/><circle cx="12" cy="13" r="6.5" fill="#fff6e6"/><path d="M12 9v4.5l3 1.8" fill="none" stroke-width="2"/>'),
   car: out('<path d="M2 17.500v-5l3-1.200L8 5.800h8l3.500 5.500 2.500 1.200v5z"/><path d="M9 7.5h6l2.300 4H6.8z" fill="#bfe9ff" stroke-width="1.300"/>' + shade('M2.800 15h18.4v2H2.800z')
     + '<circle cx="7" cy="18" r="3" fill="#3a2a66"/><circle cx="17" cy="18" r="3" fill="#3a2a66"/><circle cx="7" cy="18" r="1" fill="#fff" stroke="none"/><circle cx="17" cy="18" r="1" fill="#fff" stroke="none"/>'),
+  // ---------- the way out of Zombies ----------
+  rotor: out('<path d="M2 5.500h9v3H2zM13 5.500h9v3h-9z" fill="#b9bfd4"/><path d="M10.500 8h3v5h-3z" fill="#8d93a8"/><path d="M5 20c0-5 3-7.500 7-7.500s7 2.500 7 7.500z" fill="#e0525f"/><circle cx="12" cy="7" r="2.600" fill="#ffcb1f"/>' + light('M8 17.500c.5-1.500 1.500-2.500 2.800-2.800')),
+  cartwheel: out('<circle cx="12" cy="12" r="10" fill="#6a4fae"/><circle cx="12" cy="12" r="6.500" fill="#b9bfd4"/><circle cx="12" cy="12" r="2.500" fill="#ffcb1f"/>' + light('M6 9.500C7 7.500 8.500 6.500 10.500 6')),
+  fuel: out('<path d="M4 8 8 4h9l3 3v14.500H4z" fill="#e0525f"/><path d="M13 1.500h5V4h-5z" fill="#ffcb1f"/><path d="M8 11l8 7.500M16 11l-8 7.500" fill="none" stroke="#fff" stroke-width="2"/>' + light('M6 9.500 8.500 7')),
+  battery: out('<path d="M5 3.500h4V7H5zM15 3.500h4V7h-4z" fill="#b9bfd4"/><path d="M2 7h20v14H2z" fill="#2fa08f"/><path d="M5 14h5M7.500 11.500v5M14 14h5" fill="none" stroke="#fff" stroke-width="2.200"/>'),
+  exit: out('<path d="M3 3h11v18H3z" fill="#6a4fae"/><path d="M10 9.500h6V5.500L23 12l-7 6.500v-4h-6z" fill="#8dff3c"/>'),
   // ---------- power ups ----------
   jump: out('<path d="M12 1.500 21 10.500l-3.200 3.200L12 8l-5.800 5.700L3 10.500z"/><path d="M12 10.500 21 19.500l-3.200 3.200L12 17l-5.800 5.700L3 19.500z"/>' + light('M6 10.500 11.5 5M6 19.500 11.5 14', 1.3)),
   rage: out('<path d="M4 9 5.500 2 8 8zM9.500 7.5 12 1l2.500 6.500zM16 8l2.500-6L20 9z" fill="#ffcb1f"/>'

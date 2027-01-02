@@ -7,12 +7,14 @@ import { G, V, arr, rng, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
 import { levelNow } from '../rules.js';
 import { icon } from '../icons.js';
+import { makeMark } from './mark.js';
 
 const ROUNDS = 3, CALM = 4, LONG = 110, PAUSE = 4.5, STEP = 2.2, RING = 6.6, DISC = 1.85, BACK = 9, FUSE = .8, LATE = 6, FAR = 11;
 const num = x => typeof x == 'number' && isFinite(x);
 const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
-let X = null, S = null, tower = null, hooked = false, E = null;
+let X = null, S = null, tower = null, hooked = false, E = null, sign = null;
+const FLAG_AT = new THREE.Vector3();
 const A = V(), B = V();
 const fresh = () => ({ round: 0, phase: 'wait', t0: 0, end: 0, extra: 0, sendT: 0, final: false, near: false, fxT: 0, beepT: 0, out: new Set(), used: new Set(), back: new Map(), wins: new Map(), best: new Map() });
 
@@ -461,6 +463,10 @@ const put = (e, prop, y) => {
 };
 function draw() {
   if (!E || !S || !tower) return;
+  // the flag, also when it is behind or overhead
+  sign ||= makeMark(FLAG, '#ffcb1f');
+  const own = G.self();
+  if (S.phase == 'climb' && own?.alive && !atFlag(own)) sign.at(FLAG_AT.set(tower.cx, tower.top, tower.cz), 5); else sign.off();
   const me = G.self(), h = level(), wait = Math.ceil(S.t0 + CALM - G.time);
   set(E.round, `${Math.max(1, S.round)}/${ROUNDS}`);
   const tally = tallyText();
@@ -493,6 +499,7 @@ export default {
     drop();
     E?.box.remove();
     E = X = S = null;
+    sign?.remove(); sign = null;
     plans.clear();
     for (const p of G.players.values()) delete p.lavaSafe;
   },

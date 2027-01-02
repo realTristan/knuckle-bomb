@@ -155,7 +155,8 @@ function buttons() {
     b.type = 'button'; b.className = 'btn white wa-watch'; b.dataset.snd = 'start'; b.textContent = 'Watch';
     b.dataset.tip = 'Watch this room without playing';
     b.onclick = () => {
-      if (i.value.length < 5) { G.audio?.ui?.('error'); i.focus(); return; }
+      // too short: the form says so, as Join does
+      if (i.value.length < 5) return form.requestSubmit();
       watchRoom(i.value);
     };
     form.append(b);

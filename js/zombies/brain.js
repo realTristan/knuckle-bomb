@@ -77,6 +77,11 @@ function choose(z, b) {
     const s = q.decoy && q.alive ? flat(z.p, q.p) + Math.abs(z.p.y - q.p.y) * 2 - 10 : 1e9;
     if (s < top) { top = s; best = q; }
   }
+  // and so does the dancing banana of the shop (shop.js)
+  best = Z.lure?.(z) || best;
+  // some of them go for the ride of the way out, unless somebody is right there
+  const ride = !KINDS[z.k].boss && z.n % 5 < 2 && Z.ride?.();
+  if (ride && !(best && flat(z.p, best.p) < 4)) best = ride;
   if (best !== b.goal) { b.goal = best; b.best = 1e9; b.bestT = G.time; b.pathT = Math.min(b.pathT, G.time); }
 }
 function findPath(z, b, to) {
@@ -121,6 +126,7 @@ function lob(z, p, rock) {
 }
 function strike(z, b, p) {
   const K = KINDS[z.k];
+  if (p?.ride && flat(z.p, p.p) - p.r < K.reach + z.r * z.scale + .8) Z.bump(K.dmg);
   if (z.k == 'popper') return Z.pop(z, true);
   if (b.kind == 'stomp') {
     G.send('zstomp', { p: arr(z.p) });
@@ -144,13 +150,15 @@ function strike(z, b, p) {
 // start something if there is somebody for it. b.kind: what the swing does
 function attack(z, b, p, d) {
   if (G.time < b.cool) return;
+  // the ride is big, and nothing is thrown at it
+  if (p.ride) d -= p.r;
   const K = KINDS[z.k], dy = Math.abs(p.p.y - z.p.y), near = d < K.reach + z.r * z.scale + .3 && dy < 2.2 * z.scale;
   let kind = near ? '' : null;
   if (z.k == 'chief') {
     if (d < 5.5 && dy < 3 && Math.random() < .35) kind = 'stomp';
     else if (d > 8 && d < 26 && b.sight) kind = 'rock';
   } else if (z.k == 'spitter' && !near && d < 16 && d > 4 && b.sight) kind = 'goo';
-  if (kind === null) return;
+  if (kind === null || p.ride && kind) return;
   b.kind = kind;
   b.cool = G.time + K.swing + (kind == 'rock' ? 3.5 : kind == 'goo' ? rr(2, 3.5) : kind == 'stomp' ? 2 : .25);
   swing(z, b);
@@ -188,7 +196,7 @@ function think(z, dt) {
     b.bestT = t;
   }
   if (t >= b.thinkT) { b.thinkT = t + .4; choose(z, b); }
-  const p = b.goal && Z.standing(b.goal) ? b.goal : null, to = p ? p.p : Z.hold();
+  const p = b.goal && (b.goal.ride ? Z.ride() : Z.standing(b.goal)) ? b.goal : null, to = p ? p.p : Z.hold();
   const d = flat(z.p, to), ice = st.ice > t, bubble = st.bubble > t, dance = st.dance > t;
   if (t >= b.pathT && paths > 0) {
     paths--;
@@ -200,7 +208,7 @@ function think(z, dt) {
   let wx = 0, wz = 0, kind = 0;
   const busy = ice || bubble || dance || z.stun > 0 || st.lift > t;
   // a special move, see moves.js
-  const held = moves.run(z, b, p, d, busy, dt);
+  const held = moves.run(z, b, p?.ride ? null : p, d, busy, dt);
   if (held == 'own') { b.bestT = t; return; }
   if (z.act == 'hurt' && t - z.actT > .3) z.act = 'walk';
   if (busy) {

@@ -67,10 +67,11 @@ function counts() {
       ['Normal match', ...['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((n, i) => [n, w.places[i]])],
       ['1v1', ['Win', w.win], ['Lose', w.loss]],
       ['Horror', ['Win half your rounds', w.horror], ['Lose', 0]],
-      ['Extras', ['Each win in a row', 'up to +' + w.row], ['Special matches', 'No points'], ['Tournaments', 'No points'], ['Zombies', 'No points'], ['Practice', 'No points']],
+      ['Wins in a row', ['Each one', 'up to +' + w.row]],
+      ['No points', ['Zombies', 0], ['Special matches', 0], ['Tournaments', 0], ['Practice', 0]],
     ].map(([name, ...rows]) => {
       const c = el('div', 'ccard'), l = el('ul');
-      l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 || n == 'No points' ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
+      l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
       c.append(el('h4', '', name), l);
       return c;
     }));
@@ -78,7 +79,7 @@ function counts() {
   versus ??= data().set.bots;
   pick.append(...LEVELS.map(([v, name]) => { const b = el('button', '', name); b.type = 'button'; b.dataset.v = v; b.dataset.snd = 'press'; b.onclick = () => { versus = v; draw(); }; return b; }));
   head.append(el('h3', '', 'What counts'), pick);
-  box.append(head, el('p', '', 'Your place at the end counts. Leaving after the first minute counts as last. A new season takes you one rank down.'), cards);
+  box.append(head, el('p', 'cyes', 'Ranked: Normal match, 1v1, Horror'), el('p', '', 'Leaving after the first minute counts as last. A new season takes you one rank down.'), cards);
   draw();
   return box;
 }
@@ -205,8 +206,8 @@ function over() {
   const mode = G.mode, D = G.rules.duel;
   const t = G.rules.take.t, off = why => { m.done = true; none = why; };
   if (G.cup?.on) { ranks.today(data()); G.save.write(); return off('Tournaments are not ranked'); }
-  // a mode without rank points says nothing about them
-  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(G.variant && G.variants.id != 'adventure' ? 'Special matches are not ranked' : ''); }
+  // a mode without rank points says so
+  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(mode == 'zombie' ? 'Zombies are not ranked' : G.variants.id == 'adventure' ? 'Missions are not ranked' : 'Special matches are not ranked'); }
   // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
   if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
   if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off('They left too early to count');

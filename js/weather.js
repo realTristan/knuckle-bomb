@@ -17,6 +17,9 @@ const LOOK = {
   fog: { top: '#9db0c4', low: '#d5dde6', sun: ['#eef2ff', 1.3], hemi: ['#f0f5ff', '#948aa4', 1.4], fog: [9, 72], lit: .5, glow: .6 },
 };
 const tint = k => { const c = s => new THREE.Color(s), L = LOOK[k]; return [c(L.top), c(L.low), c(L.sun[0]), L.sun[1]]; };
+// Zombies and Horror have a light and a fog of their own, the weather only leans on them
+const HAZE = { day: [5, 54], night: [5, 44], rain: [5, 46], sand: [3, 42], fog: [2, 32] };
+const moody = () => G.mode == 'zombie' || G.mode == 'horror';
 const SIGHT = { night: 45, rain: 70, sand: 55, fog: 36 };
 const BED = { night: 'night', rain: 'rain', sand: 'sand', fog: 'wind' };
 const N = 128, HALF = N / 2, MOST = 24, STRIKE = 17;   // one lightning every STRIKE seconds of rain
@@ -154,7 +157,10 @@ function apply() {
   const W = G.world, m = W?.map, L = LOOK[now];
   if (!m) return;
   clear();
+  m.haze = G.mode == 'zombie' ? HAZE[now] : null;
+  if (G.mode == 'horror') return scary();
   if (!L && !dirty || !G.scene.fog) return;
+  strength(1);
   const env = W.env, f = G.scene.fog;
   W.day();
   env.clouds.visible = !m.stars && !m.night;
@@ -163,12 +169,14 @@ function apply() {
   dirty = !!L;
   if (!L) return;
   // a map that is a night of its own only gets darker weather
-  const dim = m.night ? .45 : 1, T = tint(now);
+  const dim = m.night ? .45 : 1, T = tint(now), dead = G.mode == 'zombie';
+  if (dead) { const k = now == 'night' ? .75 : .5; T.forEach((c, i) => { if (i < 3) c.lerp(m.day[i], 1 - k); else T[i] = c + (m.day[i] - c) * (1 - k); }); }
   T[0].multiplyScalar(dim); T[1].multiplyScalar(dim); T[3] *= dim;
   W.wx = T;
   U.top.value.copy(T[0]); U.low.value.copy(T[1]); env.sun.color.copy(T[2]); env.sun.intensity = T[3];
   env.hemi.color.set(L.hemi[0]); env.hemi.groundColor.set(L.hemi[1]); env.hemi.intensity = L.hemi[2] * (m.night ? .75 : now == 'night' && m.dusk || 1);
-  f.color.copy(T[1]); f.near = L.fog[0]; f.far = L.fog[1];
+  if (dead && m.hemi) { env.hemi.color.lerp(C.set(m.hemi[0]), .5); env.hemi.groundColor.lerp(C.set(m.hemi[1]), .5); env.hemi.intensity = (L.hemi[2] + m.hemi[2]) / 2; }
+  f.color.copy(T[1]); [f.near, f.far] = m.haze || L.fog;
   env.clouds.visible = !!L.cloud && !m.stars && !m.night;
   if (L.cloud) env.clouds.material.color.set(L.cloud);
   U.lit.value = L.lit;
@@ -178,8 +186,8 @@ function apply() {
   cards.material.uniforms.uC.value.copy(T[1]);
   cards.material.uniforms.uOp.value = now == 'fog' ? .24 : .17;
   if (now == 'rain' || now == 'sand') { for (let k = 0; k < N; k++) measure(k); heights.needsUpdate = true; row = 0; }
-  stars.visible = now == 'night';
-  moon.visible = now == 'night' && !m.night;
+  stars.visible = now == 'night' && !m.stars;
+  moon.visible = now == 'night' && !m.night && !m.stars;
   if (L.glow) {
     lamps();
     glows.material.uniforms.uK.value = L.glow;
@@ -187,10 +195,22 @@ function apply() {
     pools.material.opacity = L.glow * .4;
   }
 }
-const playing = () => G.mode == 'match';
+// Horror keeps its own night (js/horror/look.js): here only what falls and drifts, and faint, so that it stays dark
+function scary() {
+  rain.visible = splashes.visible = now == 'rain';
+  sand.visible = now == 'sand';
+  cards.visible = now == 'fog' || now == 'sand';
+  cards.material.uniforms.uC.value.set(now == 'sand' ? '#4a3420' : '#3a4560');
+  cards.material.uniforms.uOp.value = .2;
+  strength(.3);
+  if (now == 'rain' || now == 'sand') { for (let k = 0; k < N; k++) measure(k); heights.needsUpdate = true; row = 0; }
+}
+// how bright the streaks are
+function strength(k) { for (const o of [rain, sand, splashes]) { const u = o.material.uniforms.uOp; u.full ??= u.value; u.value = u.full * k; } }
+const playing = () => G.mode != 'menu' && G.mode != 'den';
 function set(k) {
   const m = G.world?.map;
-  k = playing() && DRAWN.includes(k) && allowed(G.mapId, m).includes(k) ? k : 'day';
+  k = playing() && DRAWN.includes(k) && allowed(G.mapId, m, G.mode).includes(k) ? k : 'day';
   if (k == now && mapRef === m) return;
   now = k; mapRef = m;
   apply();
@@ -257,6 +277,8 @@ export function init() {
   G.weather = {
     get now() { return now; },
     set,
+    // another one for the next wave or round, only when it is left to chance
+    next: () => roll(now),
     // how far a bot sees
     get sight() { return SIGHT[now] || 1e9; },
     // how well feet hold: wet ground under the open sky is a little slippery
@@ -264,13 +286,17 @@ export function init() {
     open,
   };
 }
+// what the host's setting brings. A mission looks the same on every try
+function roll(not) {
+  const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
+  return want == 'mix' ? draw(G.mapId, G.world?.map, G.mode, not) : want;
+}
 export function reset() {
   now = 'day'; mapRef = null; gustK = 0; flashed = rolled = -1;
   apply();
   if (!playing() || !G.isHost) return;
   // a mission looks the same on every try
-  const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
-  set(want == 'mix' ? draw(G.mapId, G.world?.map) : want);
+  set(roll());
 }
 export function update() {
   const raw = G.raw || 0, t = TIME.value, cam = G.cam;
@@ -279,13 +305,13 @@ export function update() {
   const f = G.scene.fog, L = LOOK[now];
   if (!f) return;
   // with the eyes under water the water says how far you see
-  if (!below()) { f.near = L.fog[0]; f.far = L.fog[1]; }
+  if (G.mode != 'horror' && !below()) [f.near, f.far] = G.world.map.haze || L.fog;
   if (now == 'rain' || now == 'sand') {
     // what breaks and grows back changes where it can fall: a few rows each frame
     for (let i = 0; i < 4; i++) { if (measure(row)) heights.needsUpdate = true; row = (row + 1) % N; }
   }
   if (now == 'rain') {
-    storm();
+    if (G.mode != 'horror') storm();
     const u = rain.material.uniforms, o = u.uOff.value, v = u.uVel.value, b = u.uBox.value;
     o.set((o.x + v.x * raw) % b.x, (o.y + v.y * raw) % b.y, (o.z + v.z * raw) % b.z);
     rain.geometry.instanceCount = G.low ? 400 : rain.most;

@@ -7,6 +7,7 @@ import { V, clamp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
 import { icon } from '../icons.js';
+import { makeMark } from './mark.js';
 
 const PI = Math.PI, SEND = .2, MINIS = 6, LIFT = 2.5, DOWN = 8, PAY_PART = 10, PAY_WIN = 60;
 const BIG_EVERY = 10, STRIKE_EVERY = 2.5, FINALE = 3, FIRES = 6;
@@ -273,6 +274,20 @@ function stop() {
   M?.fx.removeFromParent();
   for (const q of parts) q.o.removeFromParent();
   S = null; hud = null;
+  sign?.remove(); sign = null;
+}
+
+// the way to the nearest friend who is down and needs somebody
+let sign = null;
+function friendSign() {
+  const me = G.self();
+  let at = null, near = 1e9;
+  if (me?.alive && !S.deadAt) for (const [id, d] of down) {
+    const p = P(id), l = Math.hypot(d.x - me.p.x, d.z - me.p.z);
+    if (!d.up && id !== me.id && p && !p.alive && !p.bot && l < near) { near = l; at = d; }
+  }
+  sign ||= makeMark(HEART, '#ff4d7e');
+  if (at && near > 2) sign.at(at, 2); else sign.off();
 }
 
 // ---------- the host: walking and choosing ----------
@@ -997,6 +1012,7 @@ const put = (e, k) => { k = Math.round(clamp(k, 0, 1) * 200) / 200; if (e._k !==
 const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 function draw() {
   if (!hud || !S) return;
+  friendSign();
   put(hud.bar, health());
   write(hud.lives, '' + S.lives);
   const open = broken() >= CORE;

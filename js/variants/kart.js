@@ -15,6 +15,7 @@ const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 12, PARTY = 
 const TOP = 27, BOOST = 41, GRAV = 27, RAIL = WIDE - .9, WARN = 3.5;
 const ITEMS = ['boost', 'rocket', 'peel', 'blast'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const NAMES = { boost: 'Turbo', rocket: 'Rocket', peel: 'Banana peel', blast: 'Shockwave' };
+const DOES = { boost: 'turbo boost', rocket: 'rocket the one ahead', peel: 'drop a peel behind', blast: 'blast karts near you' };
 const HANDS = { easy: .9, medium: .96, hard: 1 };
 
 let X = null, G = null, S = null, hud = null;
@@ -724,7 +725,9 @@ function drivers(dt) {
     // any of the buttons that fire or use does the item
     else if (id === G.me && G.canPlay() && (G.input?.fireHit || G.input?.altHit || G.input?.useHit)) {
       G.input.altHit = G.input.useHit = false;
+      // and with nothing it says where to get one
       if (S.hold.has(id)) X.ask('kuse', { a: id });
+      else if (G.time >= GO && G.time > (S.empty || 0)) { S.empty = G.time + 2; G.audio?.ui?.('error'); G.ui?.toast?.('Drive through a box first'); }
     }
   }
 }
@@ -846,7 +849,7 @@ const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 function hint() {
   let text = '';
   if (S.fin.length && !S.fin.includes(G.me)) text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
-  else if (S.hold.has(G.me) && G.time < S.tell) text = NAMES[S.hold.get(G.me)] + ': ' + (G.input?.keyOf?.('fire') || 'Fire') + ' to use';
+  else if (S.hold.has(G.me) && G.time < S.tell) text = (G.input?.keyOf?.('fire') || 'Fire') + ': ' + DOES[S.hold.get(G.me)];
   else if (G.time < GO) text = 'Gas on 1 for a boost';
   else if (G.time < GO + 6) text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
   if (hud.hint.hidden == !!text) hud.hint.hidden = !text;

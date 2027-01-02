@@ -13,12 +13,13 @@ import * as bosses from './zombies/bosses.js';
 import * as shop from './zombies/shop.js';
 import * as hard from './zombies/hardcore.js';
 import * as secret from './zombies/secret.js';
+import * as escape from './zombies/escape.js';
 import * as moves from './zombies/moves.js';
 import { levelNow } from './rules.js';
 import * as areas from './zombies/areas.js';
 import { effects } from './weapons/combat.js';
 
-const FIRST = 6, BREAK = 12, BACK = 18, MOST = 26, FALLEN = 1.6, SEND = .125;
+const HORDE = 28, FIRST = 6, BREAK = 12, BACK = 18, MOST = 26, FALLEN = 1.6, SEND = .125;
 const NEAR = 22, FAR = 40;              // how far from people zombies like to come out
 const BLEED = 25, LIFT = 3, REACH = 2.2, UP_HP = 40, EYE = 2.3, LOW = .9;
 const PAYS = { zsplat: 1, zwave: 3, zchief: 8 }, PER = 2;        // splats for one banana
@@ -91,6 +92,8 @@ function spot(g) {
 }
 // everybody starts in a ring round the middle, looking out
 function settle(p) {
+  // got away: out of the run
+  if (escape.gone(p.id)) return;
   // back in the middle of a wave: next to somebody who still stands, wherever the fight is
   const friend = D?.phase == 'wave' && people().find(q => q !== p && standing(q));
   const h = friend ? friend.p : hold(), i = Math.max(0, [...G.players.keys()].sort().indexOf(p.id)), a = i * Math.PI / 4 + (i > 7 ? .4 : 0);
@@ -131,9 +134,17 @@ let sparked = 0;
 // the big ones hit twice as hard on all but bosses, so nothing small walks away from a nuke
 const might = (z, w) => secret.boost(w) * (WEAPONS[w]?.power && !KINDS[z.k].boss ? 2 : 1);
 const spent = p => hard.on() && !!D?.used[p.id];   // Hardcore: one lift a wave
+let toldT = -9;
+function no(z, by, text) {
+  if ((by?.id ?? by) !== G.me || performance.now() < toldT) return;
+  toldT = performance.now() + 2500;
+  G.fx?.pop?.(text, V(z.p.x, z.p.y + 3 * z.scale, z.p.z), 24, '#dff6ff', true);
+}
 // Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
 function hit(z, dmg, o = {}) {
-  if (!on() || !z.alive || moves.gone(z) || !(dmg > 0) || G.phase != 'play') return;
+  if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') return;
+  // a ghost faded out or a digger underground: say why nothing happens
+  if (moves.gone(z)) return z.sk == 'ooze' ? undefined : no(z, o.by, 'Wait till it shows');
   const by = o.by?.id ?? o.by ?? null;
   const d = o.dir?.isVector3 ? o.dir : Array.isArray(o.dir) ? A.fromArray(o.dir) : null;
   const m = {
@@ -144,11 +155,12 @@ function hit(z, dmg, o = {}) {
     sparked = G.time;
     G.fx?.confetti?.(V(z.p.x, z.p.y + 2.4 * z.scale, z.p.z), 5);
   }
+  if (z.k == 'tin' && by === G.me && moves.harm(z, m) < m.dmg) no(z, by, 'Armour! Hit the back');
   if (G.isHost) return apply(z, m);
   const p = P(by);
   if (!p || !G.mine(p)) return;
   z.hitT = G.time;
-  G.local('zhurt', { id: z.id, dmg: moves.harm(z, m) * might(z, m.w), by, w: m.w, head: m.head });
+  G.local('zhurt', { id: z.id, dmg: moves.harm(z, m) * might(z, m.w) * shop.sauce(by), by, w: m.w, head: m.head });
   G.net?.broadcast('zhit', m);
 }
 function apply(z, m) {
@@ -156,7 +168,7 @@ function apply(z, m) {
   if (moves.gone(z)) return;
   const by = m.id != null && P(m.id);
   if (by) m.dmg = G.powers.defend(z, by, m.dmg)[0];
-  m.dmg = moves.harm(z, m) * might(z, m.w);
+  m.dmg = moves.harm(z, m) * might(z, m.w) * shop.sauce(m.id);
   z.hp -= m.dmg;
   z.hitT = G.time;
   z.by = m.id;
@@ -213,7 +225,7 @@ function onDie(d, from) {
   hard.died(d, KINDS[d.k]);
   if (rules()) bosses.died(d);
   bosses.beaten(d, D.wave);
-  if (rules() && KINDS[d.k].boss) for (const q of people()) pay(q.id, 'zchief');
+  if (rules() && KINDS[d.k].boss) for (const q of people()) if (!escape.gone(q.id)) pay(q.id, 'zchief');
   if (D.phase == 'wave' && !D.todo && !alive() && Array.isArray(d.p)) finale(d.p);
   const p = d.by != null && P(d.by);
   if (!p) return;
@@ -360,8 +372,10 @@ function choose(g) {
 function onBreak(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n <= D.wave && D.phase != 'wait') return;
   Object.assign(D, { phase: 'break', wave: d.n, at: G.time, until: d.until, todo: 0 });
+  if (d.wx) G.weather.set(d.wx);
   D.used = {};
   for (const p of people()) {
+    if (escape.gone(p.id)) continue;
     if (isDown(p)) rise(p, hard.on() ? p.maxHp / 2 : p.maxHp);
     p.backAt = 0;
     // Hardcore: whoever bled out comes back hurt, or that would beat being lifted
@@ -373,7 +387,7 @@ function onBreak(d, from) {
   shop.onBreak(d.n);
   hard.onBreak(d.n);
   secret.onBreak();
-  if (d.n == 1 && rules()) secret.start();
+  if (d.n == 1 && rules()) { secret.start(); escape.start(); }
 }
 // something to run for while nothing bites
 function supply(wave) {
@@ -400,7 +414,21 @@ function lead(raw) {
   }
   if (D.phase == 'over') return;
   const all = people();
-  if (all.length && t - D.at > .5 && !all.some(standing)) return G.send('zover', { n: Math.max(0, D.wave - 1) });
+  const dead = !all.some(p => standing(p) || shop.saved(p.id)) || escape.allGone(all);
+  if (all.length && t - D.at > .5 && !escape.holds() && dead) return G.send('zover', { n: Math.max(0, D.wave - 1) });
+  if (escape.away()) return;
+  // the ride is being held: they never stop coming, from every side, and there is no break
+  if (escape.horde()) {
+    if (D.phase == 'break') G.send('zwave', { n: D.wave });
+    else if (alive() < HORDE && t >= D.spawnT) {
+      D.spawnT = t + .3;
+      const g = escape.gate(gates());
+      make(next, choose(g), spot(g), g.yaw);
+      if (D.todo > 0) D.todo--;
+      refresh();
+    }
+    return;
+  }
   if (D.phase == 'break') { if (t >= D.until) G.send('zwave', { n: D.wave }); return; }
   const n = alive();
   if (D.todo > 0) {
@@ -411,7 +439,7 @@ function lead(raw) {
       D.todo--;
       refresh();
     }
-  } else if (!n) G.send('zbreak', { n: D.wave + 1, until: +(t + BREAK).toFixed(3) });
+  } else if (!n) G.send('zbreak', { n: D.wave + 1, until: +(t + BREAK).toFixed(3), ...Math.random() < .5 && { wx: G.weather.next() } });
 }
 
 // ---------- over the network ----------
@@ -464,7 +492,7 @@ function glide(z, dt) {
 function snapshot() {
   if (!on()) return null;
   const { wave, phase, at, until, todo, survived = 0, boss = false } = D;
-  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, goo: moves.puddles(), used: { ...D.used }, hard: hard.snapshot(), shop: shop.snapshot(), secret: secret.snapshot(), l: packed() };
+  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, goo: moves.puddles(), used: { ...D.used }, hard: hard.snapshot(), shop: shop.snapshot(), secret: secret.snapshot(), escape: escape.snapshot(), l: packed() };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !PHASES.includes(s.phase) || !Number.isInteger(s.wave) || s.wave < 0 || s.wave > 999) return;
@@ -484,6 +512,7 @@ function restore(s) {
   shop.restore(s.shop);
   hard.restore(s.hard);
   secret.restore(s.secret);
+  escape.restore(s.escape);
   areas.sync(D);
 }
 
@@ -498,6 +527,7 @@ function clear() {
   shop.clear();
   hard.clear();
   secret.clear();
+  escape.clear();
   bosses.clear();
   next = 1;
   sendT = 0;
@@ -510,11 +540,11 @@ export function init(g) {
   G = g;
   G.zombies = {
     get on() { return on(); }, get s() { return D; }, list, targets, get: id => byId.get(id), make: (kind, at) => make(next, kind, at), hit, status, snapshot, restore, clear,
-    isDown, spent, say: hud.say, settle, putBack, shopPad: i => shop.pad(i), keeps: (load, w) => keeps(load, w), wants: p => hard.wants(p) || shop.wants(p),
+    isDown, spent, say: hud.say, settle, putBack, shopPad: i => shop.pad(i), keeps: (load, w) => keeps(load, w), wants: p => escape.wants(p) || hard.wants(p) || shop.wants(p), escaped: p => !!p && escape.gone(p.id),
     get hardcore() { return hard.on(); }, dry: p => hard.dry(p), reserve: p => hard.reserve(p),
     get left() { return D ? D.todo + alive() : 0; },
   };
-  brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut,
+  brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut, lure: shop.lure, ride: escape.target, bump: escape.bite,
     // nothing more is coming and only a few are left: they stop dawdling
     rush: () => D.phase == 'wave' && !D.todo && alive() <= 3,
   });
@@ -526,6 +556,24 @@ export function init(g) {
   shop.init(G, api);
   hard.init(G, api);
   secret.init(G, api);
+  escape.init(G, { ...api,
+    // the engine starts: a break is over at once
+    rush: () => { if (D.phase == 'break') G.send('zwave', { n: D.wave }); },
+    boss: () => { const g = gate(); make(next, bosses.pickFor(Math.max(5, D.wave)), spot(g), g.yaw); refresh(); },
+    // one more for the jobs of the way out: on the spot, or out of the way in nearest to it
+    summon: (kind, at) => {
+      if (!kind && alive() >= MOST + 6) return null;
+      const g = kind ? null : areas.from(gates()).reduce((a, b) => (b.p.distanceTo(at) < a.p.distanceTo(at) ? b : a));
+      const z = make(next, kind || choose(g), g ? spot(g) : at, g?.yaw || 0);
+      refresh();
+      return z;
+    },
+    // the blast behind the ride takes everything but the bosses with it
+    blast: () => {
+      for (const z of list) if (z.alive && !KINDS[z.k].boss) { z.burst = true; z.by = z.w = null; kill(z); }
+      D.todo = 0;
+    },
+  });
   bosses.init(G, api);
   for (const [t, f] of Object.entries({ zbreak: onBreak, zwave: onWave, zover: onOver, zdown: onDown, zup: onUp, zdie: onDie, zhit: onHit, zs: onState, zspit: onSpit, hurt: onHurt, zbite: brain.onBite })) G.on(t, f);
   // damage fills the banana meter too, or a boss gives nothing
@@ -540,6 +588,7 @@ export function init(g) {
     for (const k of ['down', 'lift', 'splats']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
     shop.rename(from, to);
     hard.rename(from, to);
+    escape.rename(from, to);
     if (D.used && from in D.used) { D.used[to] = D.used[from]; delete D.used[from]; }
     for (const z of list) { if (z.by === from) z.by = to; if (z.burnBy === from) z.burnBy = to; }
   });
@@ -551,6 +600,7 @@ export function reset() {
   shop.reset();
   hard.reset();
   secret.reset();
+  escape.reset();
   bosses.reset();
 }
 export function update(g, dt) {
@@ -578,5 +628,6 @@ export function update(g, dt) {
   shop.update(G.phase == 'play' ? dt : 0);
   hard.update(G.phase == 'play' ? dt : 0);
   secret.update();
+  escape.update(G.phase == 'play' ? dt : 0);
   bosses.update();
 }

@@ -1,6 +1,7 @@
 // The reward road on screen: the Rewards page, the picture when something opened, and the bananas you take home.
 import { skinOf } from './core.js';
 import { POWERS } from './powers.js';
+import { HINTS } from './hints.js';
 import { pic, setPic, BANANA, LOCK, TICK } from './locker.js';
 import * as R from './road.js';
 import { busy } from './career.js';
@@ -180,7 +181,7 @@ function select(x) {
   for (const c of cards) c.b.setAttribute('aria-current', c.x == x);
   const yours = R.owns(x.kind, x.key), info = el('div', 'info'), p = art(x, 696, 1);
   info.append(tagOf(x), el('h3', '', x.name));
-  const where = { power: 'Pick it up in a normal match or Zombies', streak: 'Fill your meter to get one, in a normal match or Zombies' }[x.kind];
+  const where = { gun: HINTS[x.key]?.[1], power: `${POWERS[x.key]?.d}. Lies around in matches`, streak: 'Fill your meter, get one' }[x.kind];
   if (where) info.append(el('p', 'where', where));
   if (yours) {
     const row = el('div', 'row');

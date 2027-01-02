@@ -27,9 +27,11 @@ export function makeHud(root, S, lives) {
   root.append(line, hearts, bars);
   const arrow = el('div', 'adv-arrow');
   arrow.innerHTML = ARROW;
+  const dist = el('b', 'adv-far');
+  dist.hidden = true;
   arrow.hidden = true;
   const page = document.getElementById('hud');
-  page?.append(arrow);
+  page?.append(arrow, dist);
   page?.classList.add('adv-on');
   let was = '', boss = [];
   return {
@@ -68,7 +70,7 @@ export function makeHud(root, S, lives) {
     // on the thing when it is in view, at the edge of the screen when not
     arrow() {
       const t = S.target, cam = G.cam, me = G.self();
-      if (!t || !me?.alive || S.end) { arrow.hidden = true; return; }
+      if (!t || !me?.alive || S.end) { arrow.hidden = dist.hidden = true; return; }
       v.copy(t).applyMatrix4(cam.matrixWorldInverse);
       const behind = v.z > 0;
       v.applyMatrix4(cam.projectionMatrix);
@@ -84,7 +86,14 @@ export function makeHud(root, S, lives) {
       const px = (x + 1) / 2 * W, py = (1 - y) / 2 * H - (on ? 44 + Math.abs(Math.sin(G.time * 5)) * 10 : 0);
       arrow.hidden = false;
       arrow.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px) rotate(${angle.toFixed(2)}rad)`;
+      // how far, under the arrow
+      const m = Math.round(me.p.distanceTo(t));
+      dist.hidden = m < 12;
+      if (!dist.hidden) {
+        if (dist._m != m) { dist._m = m; dist.textContent = `${m} m`; }
+        dist.style.transform = `translate(${px.toFixed(0)}px,${(py + 24).toFixed(0)}px) translateX(-50%)`;
+      }
     },
-    remove() { arrow.remove(); page?.classList.remove('adv-on'); },
+    remove() { arrow.remove(); dist.remove(); page?.classList.remove('adv-on'); },
   };
 }

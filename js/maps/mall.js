@@ -1,7 +1,7 @@
 // Mega mall: two floors round an atrium with a fountain, escalators that carry, a glass roof,
 // and four shops whose shutters go up and down by the clock of the match, each with its own gun lying in it.
 import { Group, InstancedMesh, BoxGeometry, MeshBasicMaterial, MeshLambertMaterial, Matrix4, Quaternion, Vector3, Euler } from 'three';
-import { G, V } from '../core.js';
+import { G, V, WEAPONS } from '../core.js';
 import { Plan, Batch, rise, palm, pad, land, newMap, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
@@ -198,6 +198,13 @@ export function match() {
 
   const mat = new Matrix4(), turn = new Quaternion(), tilt = [new Quaternion().setFromEuler(new Euler(.4636, 0, 0)), new Quaternion().setFromEuler(new Euler(-.4636, 0, 0))], at = new Vector3(), one = new Vector3(1, 1, 1);
   let last = 0, sent = 0;
+  // what a stall is for, and when it has a gun again
+  m.near = p => {
+    const i = G.variant?.weapon || p.p.y > 4 ? -1 : SHOPS.findIndex(s => Math.hypot(p.p.x - s.sx * 21, p.p.z - s.sz * 16) < 7);
+    if (i < 0) return null;
+    const s = SHOPS[i], name = s.n[0] + s.n.slice(1).toLowerCase() + ' stall: ';
+    return { text: name + (stocked(i) ? 'free ' + (WEAPONS[s.w]?.n || 'gun').toLowerCase() : 'restocks in ' + Math.max(1, Math.ceil((round(i, taken[i]) + 1) * EVERY - late(i) - G.time))), key: '' };
+  };
   m.tick = t => {
     const play = G.mode != 'menu', now = play ? G.time : t;
     if (play && now < last - 5) forget();

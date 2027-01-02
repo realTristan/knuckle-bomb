@@ -282,7 +282,7 @@ function things(m, b, lights, r) {
 // the fog of this map, and no white clouds under the ground
 function gloom() {
   const f = G.scene.fog, e = G.world?.env;
-  if (f && G.mode != 'horror') { f.near = FOG[0]; f.far = FOG[1]; }
+  if (f && G.mode != 'horror') [f.near, f.far] = G.world?.map?.haze || FOG;
   if (e) e.clouds.visible = false;
 }
 

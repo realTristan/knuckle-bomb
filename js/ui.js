@@ -845,11 +845,13 @@ function drawOpts() {
     for (const n of options.GOALS) { const b = el('button', '', n); b.type = 'button'; b.dataset.act = 'goal'; b.dataset.v = n; b.dataset.o = 'g' + n; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-pressed', n == o.goal); d.append(b); }
     d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Bananas to win');
     s.append(el('span', '', 'First to'), d); rows.append(s);
-    // the weather: one button that steps to the next
+  }
+  // the weather: one button that steps to the next. Every mode has it
+  {
     const w = el('div', 'wx-row'), b = el('button', 'btn wx-btn'), k = o.sky || 'mix';
     b.type = 'button'; b.dataset.o = 'sky'; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-label', 'Weather: ' + SKY_NAMES[k]);
     if (!fixed) b.dataset.tip = 'Press for the next one';
-    b.innerHTML = SKY_ICONS[k]; b.append(el('span', '', SKY_NAMES[k])); b.onclick = () => setOpt('sky', nextSky(k));
+    b.innerHTML = SKY_ICONS[k]; b.append(el('span', '', SKY_NAMES[k])); b.onclick = () => setOpt('sky', nextSky(k, lobby() && G.net?.room ? G.net.room.map : G.maps[mode], mode));
     w.append(el('span', '', 'Weather'), b); rows.append(w);
   }
   if (mode == 'duel' && !pub) rows.prepend(fights.ruleRow(o.rule, fixed, v => setOpt('rule', v)));
@@ -1134,15 +1136,17 @@ function results() {
   H($('.newrec'), !(zombie && stats.isRecord()));
   // the two best waves, side by side
   const [best, hard] = stats.bests();
-  H($('.hcbest'), !zombie || !best && !hard);
-  T($('.hcbest'), hard ? `Best wave ${best}, Hardcore ${hard}` : `Best wave ${best}`);
+  // somebody got out: the line says who, and who was left
+  const esc = zombie ? G.escape?.result() : null, some = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  H($('.hcbest'), !zombie || !best && !hard && !esc);
+  T($('.hcbest'), esc ? `Out: ${some(esc.out)}${esc.left.length ? `. Left: ${some(esc.left)}` : ''}` : hard ? `Best wave ${best}, Hardcore ${hard}` : `Best wave ${best}`);
   // a kind decided by rounds shows them, beside the bananas
   const rounds = G.rules.results?.kind && G.variant?.tally;
   if (rounds) {
     const won = p => +G.rules.results.kind.win.includes(p.id);
     rows = rows.map(p => ({ ...p, score: rounds(p.id), dmg: p.score })).sort((a, b) => won(b) - won(a) || b.score - a.score || b.dmg - a.dmg);
   }
-  $('.wintitle').textContent = wonBy() || (zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You win!' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!');
+  $('.wintitle').textContent = wonBy() || (esc?.me ? `You escaped at wave ${esc.wave}` : zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You win!' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!');
   const at = rows.findIndex(p => p.id == G.me);
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
@@ -1433,7 +1437,7 @@ function hudFrame(raw) {
   H(E.hint, !h);
   G.ui.now = h;
   // a hint may name another action than Use
-  if (h) { T(E.hintK, h.act ? short(KEY(h.act)) : h.key && h.key != 'E' ? h.key : short(KEY('use'))); T(E.hintT, h.text || h); }
+  if (h) { T(E.hintK, h.act ? short(KEY(h.act)) : h.key && h.key != 'E' ? h.key : short(KEY('use'))); T(E.hintT, h.text || h); H(E.hintK, h.key === ''); C(E.hint, 'nokey', h.key === ''); }
   // waiting to come back
   const own = horror || zombie;   // they say themselves what it means to be out
   H(E.dead, me.alive || duel || own); H($low, !me.alive && !own); H(E.banner, !me.alive && !duel && !own && !G.variant || !bannerT);
@@ -1479,11 +1483,10 @@ function rideFrame(car) {
   if (car) startP.copy(me.p);
   H(E.ride, !car || now > rideT);
 }
+// what stands close by: its name and what it does. Only a vehicle has a key, the rest (key '') is walked into
 function nearby() {
   if (G.vehicles?.of?.(me.id)) return null;
-  // only when E would do it
-  const v = !(me.stun > 0) && !G.vehicles?.why?.(me) && G.vehicles?.reach?.(me);
-  return v ? v.kind == 'chopper' ? 'Fly' : 'Drive' : null;
+  return G.vehicles?.label?.(me) || G.powers?.near?.(me) || G.rules?.near?.(me) || G.world?.map?.near?.(me) || null;
 }
 function drawTips() {
   const tip = (k, keys, word) => { E.tipEl[k].innerHTML = keys.map(cap).join('') + `<b>${word}</b>`; };
@@ -1619,7 +1622,7 @@ function duelFrame(raw) {
   if (held) {
     T(E.countS, 'Waiting for ' + (D.away == G.me ? 'you' : D.who?.[D.away]?.name || G.players.get(D.away)?.name || 'them'));
     T(E.countN, String(Math.ceil(clamp(10 - (D.waitT || 0), 0, 10))));
-  } else if (n) { T(E.countS, 'Round ' + (D.round || 1)); T(E.countN, String(n)); } else if (goT) { T(E.countS, ''); T(E.countN, 'Go'); }
+  } else if (n) { T(E.countS, D.round > 1 ? 'Round ' + D.round : 'First to 5 rounds'); T(E.countN, String(n)); } else if (goT) { T(E.countS, ''); T(E.countN, 'Go'); }
   else if (late) { T(E.countS, `Most damage wins: ${Math.round(D.dmg?.[left?.id] || 0)} to ${Math.round(D.dmg?.[he?.id] || 0)}`); T(E.countN, ''); }
 }
 function roundOver({ win, why }) {

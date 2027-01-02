@@ -93,3 +93,5 @@ html.calm .gl-fall{display:none}html.calm .nick{animation:none!important}
 @keyframes stno{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 html.calm #stedge,html.calm #stedge::after,html.calm #stw.no,html.calm #stf.no{animation:none!important}
 .scoped #stf{display:none}
+/* on a small phone the column is narrow: a line without a key (style.css) may break */
+.touch #hint.nokey{white-space:normal;text-align:center}.touch #hint.nokey b{font-size:12px}

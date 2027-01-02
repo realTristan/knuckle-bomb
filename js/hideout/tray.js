@@ -152,7 +152,7 @@ function thumb(i) {
 // buying asks first
 async function pay(i, b, name) {
   if (G.den.has(i)) return true;
-  if (wallet() < priceOf(i)) { sound('error'); G.ui?.toast?.('Not enough bananas', '#ff8fb8'); return false; }
+  if (wallet() < priceOf(i)) { sound('error'); G.ui?.toast?.(`Need ${priceOf(i) - wallet()} more bananas`, '#ff8fb8'); return false; }
   if (!await sure(b, { title: `Buy ${name}?`, text: `${priceOf(i)} bananas`, yes: 'Buy' })) return false;
   if (G.screen != 'den' || !G.den.buy(i)) return false;
   b.focus({ preventScroll: true });
@@ -242,7 +242,7 @@ function take(i, a, b) {
 }
 function put() {
   if (!hand) return;
-  if (!fits(hand, -1)) { sound('error'); return; }
+  if (!fits(hand, -1)) { sound('error'); G.ui?.toast?.('Does not fit there', '#ff8fb8'); return; }
   const p = [...hand];
   letGo();
   sel = G.den.lay.p.length;
@@ -253,7 +253,8 @@ function put() {
 function change(i, p) { const l = G.den.lay.p.slice(); l[i] = p; G.den.change({ ...G.den.lay, p: l }); }
 function turn() {
   const p = pieceNow();
-  if (!p || ITEMS[p[0]].at == 'wall') return;
+  if (!p) return;
+  if (ITEMS[p[0]].at == 'wall') { sound('error'); G.ui?.toast?.('Wall things do not turn'); return; }
   const q = [...p];
   q[4] = (p[4] + 1) % 8;
   if (hand) hand = q;

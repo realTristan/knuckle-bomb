@@ -209,7 +209,7 @@ const mode = {
     X = x; G = x.G;
     hook();
     clear();
-    X.say('Team match', 'Fill the team meter');
+    X.say('Team match', 'First team to ' + GOAL + ' wins');
   },
   stop() {
     hud?.root.replaceChildren();

@@ -10,13 +10,22 @@ const ALLOWED = {
   volcano: ['day', 'night'], sky: ['day', 'night', 'rain', 'fog'], mall: ['day', 'night'], kitchen: ['day', 'night'], studio: ['day', 'night'],
   ship: ['day', 'night', 'rain', 'fog'], mansion: ['day', 'night', 'rain', 'fog'], subway: ['day'],
 };
-export const allowed = (id, m) => m?.stars ? ['day'] : m?.weather || ALLOWED[id] || DRAWN;
-export function draw(id, m) {
-  const l = allowed(id, m);
+// Zombies and Horror take everything that the place can have: no rain under a roof
+const INSIDE = ['mall', 'kitchen', 'studio', 'subway'];
+export const allowed = (id, m, mode) => mode == 'zombie' || mode == 'horror'
+  ? id == 'space' ? ['day', 'night'] : m?.roof || INSIDE.includes(id) ? DRAWN.filter(k => k != 'rain') : DRAWN
+  : m?.stars ? ['day'] : m?.weather || ALLOWED[id] || DRAWN;
+// not: what it must not be again
+export function draw(id, m, mode, not) {
+  const all = allowed(id, m, mode), l = all.length > 1 ? all.filter(k => k != not) : all;
   let r = Math.random() * l.reduce((n, k) => n + ODDS[k], 0);
   return l.find(k => (r -= ODDS[k]) < 0) || 'day';
 }
-export const nextSky = k => SKIES[(SKIES.indexOf(k) + 1) % SKIES.length];
+// the next one that the picked map can have
+export function nextSky(k, map, mode) {
+  const l = map ? ['mix', ...allowed(map, null, mode)] : SKIES;
+  return l[(l.indexOf(k) + 1) % l.length];
+}
 
 const line = 'stroke="#1c1230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
 const svg = s => `<svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>`;

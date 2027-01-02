@@ -323,7 +323,7 @@ function air(m, r) {
 // the fog of this map, and no white clouds in a dusk sky
 function dusk() {
   const f = G.scene.fog, e = G.world?.env;
-  if (f && G.mode != 'horror') { f.near = FOG[0]; f.far = FOG[1]; }
+  if (f && G.mode != 'horror') [f.near, f.far] = G.world?.map?.haze || FOG;
   if (e) e.clouds.visible = false;
 }
 // ---------- what stands around the blocks further out. One batch for each side, so that what is behind you is not drawn

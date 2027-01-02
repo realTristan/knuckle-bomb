@@ -446,7 +446,16 @@ function point(me, dt) {
 function act(me, k) {
   if (!me?.alive || !S || !world || !G.canPlay()) return;
   const mine = hider(me);
+  // a press that can not do it says why
+  const no = why => { G.audio?.ui?.('error'); G.ui?.toast?.(why); };
+  const cooling = (mine ? k == 'taunt' : k == 'boo') && !ready(me.id);
+  if (cooling && hunting()) no('Ready in ' + wait(me.id));
   if (mine && (S.phase == 'hide' || S.phase == 'hunt')) {
+    if (k == 'copy') {
+      const form = S.forms.get(me.id);
+      if (!form?.left) no('No changes left'); else if (!wanted(me)) no('Aim at a thing nearby');
+    }
+    if (k == 'taunt' && !hunting()) no('Taunt once they hunt');
     if (k == 'lock') lockNow(me);
     if (k == 'copy') become(me);
     if (k == 'taunt' && hunting() && ready(me.id)) X.ask('ptaunt', { a: me.id });
@@ -536,14 +545,14 @@ function draw() {
   set(E.wins, tally);
   show(E.wins, !!tally);
   const last = thing && S.last === me.id, cd = me ? wait(me.id) : 0, what = thing && form.left > 0 ? aimed : null;
-  button('lock', thing, form?.lock == null ? 'Lock' : 'Unlock', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Unlock);
-  button('copy', thing, (what ? NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
+  button('lock', thing, form?.lock == null ? 'Hold still' : 'Move', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Unlock);
+  button('copy', thing, (what ? 'Be ' + NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
   button('taunt', thing && hunting(), (last ? 'Blast' : 'Taunt') + (cd ? ' ' + cd + 's' : ''), 'emote', !cd, last ? TIPS.Blast : TIPS.taunt);
   button('boo', hunter, 'Boo' + (cd ? ' ' + cd + 's' : ''), 'use', !cd);
   let note = '';
-  if (thing && hunting()) note = last ? 'You are the last one' : 'Taunt for bananas';
-  else if (thing) note = form.lock == null ? 'Copy a thing, then lock' : 'Locked in place';
-  else if (hunter) note = 'Wrong guesses blow up';
+  if (thing && hunting()) note = last ? 'You are the last one' : form.lock == null ? 'Taunt for bananas' : 'Frozen: look around freely';
+  else if (thing) note = form.lock == null ? 'Copy a thing, hold still' : 'Frozen: look around freely';
+  else if (hunter) note = 'Shoot fakes. Wrong ones explode';
   set(E.soon, note);
 }
 

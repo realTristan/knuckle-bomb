@@ -52,7 +52,7 @@ export function init(g) {
   G.vehicles = {
     // ghost: a machine of that kind to look at, no more, for the play of the match
     ghost: kind => build(kind),
-    list, KINDS, of, clear, hurt, drive, simulates, snapshot, restore, why, reach: p => freeNear(p),
+    list, KINDS, of, clear, hurt, drive, simulates, snapshot, restore, why, label, reach: p => freeNear(p),
     enter: (p, call) => ask(p, call), exit: p => leave(p), shore: v => !!W.map?.deep || !!shore(v), // from a boat on deep water one simply jumps in
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
     // take the parked ones of the map away, on this page: all below a number, or where at(p) says so
@@ -198,6 +198,15 @@ function freeNear(p) {
     if (q < d) { d = q; best = v; }
   }
   return best;
+}
+// for the line near it: what it is and does, why not, or when it is back. key '': fingers see it too, and no key is shown
+const WHAT = { buggy: 'Buggy: drive and shoot', tank: 'Tank: fire big shells', chopper: 'Chopper: fly and bomb', boat: 'Boat: drive and shoot', mech: 'Mech: smash and missiles' };
+const title = k => k[0].toUpperCase() + k.slice(1);
+function label(p) {
+  const v = freeNear(p), no = why(p) || (p.stun > 0 ? 'stunned' : '');
+  if (v) return no ? { text: title(v.kind) + ': ' + no.toLowerCase(), key: '' } : { text: WHAT[v.kind], ...G.input?.touch && { key: '' } };
+  const d = list.find(v => v.dead && !v.K.once && Math.hypot(p.p.x - v.home.x, p.p.z - v.home.z) < 7 && Math.abs(p.p.y - v.home.y) < 5);
+  return d ? { text: title(d.kind) + ' back in ' + Math.max(1, Math.ceil(d.backAt - now)), key: '' } : null;
 }
 function ask(p, call) {
   if (!p?.alive || of(p.id) || why(p)) return false;

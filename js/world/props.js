@@ -179,7 +179,11 @@ function onProp(d, from) {
   }
   if (d.e == SHAKE) {
     q.shake = 1; q.last = G.time;
-    if (q.k == 'vend') { q.n = d.s | 0; play('prop_rattle', at); for (let i = 3; i--;) can(q); }
+    if (q.k == 'vend') {
+      q.n = d.s | 0; play('prop_rattle', at); for (let i = 3; i--;) can(q);
+      // how far along, for whoever is shooting it
+      if (q.by === G.me) G.fx?.pop?.(q.n + ' of 3', V(q.x, q.y + q.K.h + .4, q.z), 28, '#ffcb1f', true);
+    }
     else if (q.k == 'bell') { play('prop_bell', at); G.fx?.ring?.(at, 2.4, .35, '#ffe27a', 0); }
     return;
   }

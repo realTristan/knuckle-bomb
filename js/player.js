@@ -188,7 +188,7 @@ export function update(G, dt) {
   W = G.world?.collide ? G.world : FLAT;
   const I = G.input, raw = G.raw || dt;
   // the play of the match, a photo, or watching somebody: their own camera
-  if (G.replay?.camera(raw) || G.photo?.camera(raw) || G.watch?.camera(raw)) return;
+  if (G.replay?.camera(raw) || G.photo?.camera(raw) || G.watch?.camera(raw) || G.escape?.camera(raw)) return;
   if (G.horror?.control(raw)) { lens(0); return; } // a ghost flies by itself
   if (!P.alive) { deadCam(raw); return; }
   death.on = false;
@@ -224,6 +224,7 @@ export function update(G, dt) {
 
   // down: crawl, and nothing else
   if (G.zombies?.isDown(P) && I) I.fire = I.fireHit = I.jump = I.jumpHit = I.slide = I.slideHit = I.flingHit = I.jet = false;
+  if (I) G.escape?.control(P, I);
 
   if (held && I) {
     I.fwd = I.strafe = 0;

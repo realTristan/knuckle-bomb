@@ -10,27 +10,38 @@ import { gone } from './moves.js';
 import * as secret from './secret.js';
 import * as hard from './hardcore.js';
 import { icon } from '../icons.js';
+import { made, pic } from '../locker.js';
 
 const REACH = 3.4, SHIELD = 80, SHIELD_FOR = 90, UP = V(0, 1, 0);
 const svg = s => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${s}</svg>`;
 const BANANA = icon('banana', '');
-// base price, and how many waves a trap lasts
+// c: base price, g: shelf, life: how many waves a trap lasts, team: one count for all, max: how often at most
+// The places in this list go into the messages, so new goods go at the end
 const ITEMS = [
-  { n: 'Ammo', t: 'No reload, 1 wave', d: 'No reloading for one wave', c: 2, i: svg('<path d="M5 9l2.500-6L10 9v12H5zM14 9l2.500-6L19 9v12h-5z"/>') },
-  { n: 'Weapon', t: 'Special weapon', d: 'A random special weapon', c: 6, i: svg('<path d="M2 7h18v5h-7l-1 3H9l-2 6H3l2-8-3-1z"/><path d="M19 15v3h3v2h-3v3h-2v-3h-3v-2h3v-3z"/>') },
-  { n: 'Armour', t: 'Soaks up hits', d: 'A shield that soaks up hits', c: 4, i: icon('shield', '') },
-  { n: 'Repair', t: 'Fixes walls', d: 'Rebuilds broken walls', c: 2, i: svg('<path d="M3 4h8v5H3zM13 4h8v5h-8zM3 11h4v5H3zM9 11h8v5H9zM19 11h2v5h-2zM3 18h8v4H3zM13 18h8v4h-8z"/>') },
-  { n: 'Spikes', t: 'Trap, 3 waves', d: 'Spike trap, lasts 3 waves', c: 6, life: 3, i: svg('<path d="M2 20L5 6l3 14L12 3l4 17 3-14 3 14z"/><path d="M1 20h22v3H1z"/>') },
-  { n: 'Saws', t: 'Blades, 3 waves', d: 'Spinning blades, last 3 waves', c: 8, life: 3, i: svg('<path d="M12 1l2.500 4 4.500-1v5l4 2.500-4 2.500v5l-4.500-1L12 22l-2.500-4L5 19v-5l-4-2.500L5 9V4l4.500 1zm0 7a4 4 0 1 0 .1 0z"/>') },
-  { n: 'Flames', t: 'Fire, 3 waves', d: 'Sets them on fire, lasts 3 waves', c: 10, life: 3, i: icon('flame', '') },
-  { n: 'Turret', t: 'Shoots, 2 waves', d: 'Shoots by itself, lasts 2 waves', c: 14, life: 2, i: svg('<path d="M6 6h9v3h8v3h-8v3H6zM10 15h2l4 8h-3l-2-4-2 4H6z"/>') },
+  { n: 'Ammo', t: 'No reload', d: 'No reloading for one wave', c: 2, g: 'me' },
+  { n: 'Weapon', t: 'Random gun', d: 'A random special weapon', c: 6, g: 'up' },
+  { n: 'Armour', t: 'Soaks hits', d: 'A shield that soaks up hits', c: 4, g: 'me' },
+  { n: 'Repair', t: 'Fixes walls', d: 'Rebuilds broken walls', c: 2, g: 'trap', team: 1 },
+  { n: 'Spikes', t: 'Poke them', d: 'Spike trap', c: 6, g: 'trap', team: 1, life: 3 },
+  { n: 'Saws', t: 'Slice them', d: 'Spinning blades', c: 8, g: 'trap', team: 1, life: 3 },
+  { n: 'Flames', t: 'Cook them', d: 'Sets them on fire', c: 10, g: 'trap', team: 1, life: 3 },
+  { n: 'Turret', t: 'Auto gun', d: 'Shoots by itself', c: 14, g: 'trap', team: 1, life: 2 },
+  { n: 'Medkit', t: 'Full health', d: 'Full health right now', c: 3, g: 'me' },
+  { n: 'Revive', t: 'Get back up', d: 'Go down, stand up on your own', c: 6, g: 'me' },
+  { n: 'Decoy', t: 'Dance, boom', d: 'Lures them in, then blows up', c: 6, g: 'trap', team: 1 },
+  { n: 'Turbo', t: 'Mad turrets', d: 'Turrets shoot faster and farther', c: 10, g: 'up', team: 1, max: 2 },
+  { n: 'Hot sauce', t: 'Hit harder', d: 'You do a fifth more damage', c: 8, g: 'up', max: 5 },
 ];
+const MEDKIT = 8, KIT = 9, DECOY = 10, TURBO = 11, SAUCE = 12;
+const TRAPS = [4, 5, 6, 7, DECOY];   // which good each kind of trap is
+const SHELVES = [['me', 'Me'], ['up', 'Upgrades'], ['trap', 'Traps']];
+const FUSE = 12, LURE = 20;
 let G, api, group = null, map = null, glow = null;
-let given = null, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
+let given = null, wheelT = 0, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
 let S = fresh(), ui = null, open = false, sel = 0, hinted = null, botT = 0;
 const built = new Map();
 
-function fresh() { return { spent: {}, own: {}, team: [0, 0, 0, 0, 0], traps: [], big: {}, done: {} }; }
+function fresh() { return { spent: {}, own: {}, team: ITEMS.map(() => 0), traps: [], big: {}, kit: {}, done: {} }; }
 const W = () => G.world;
 
 // ---------- places ----------
@@ -83,7 +94,7 @@ export const taken = () => [api.hold(), at, ...slots].filter(Boolean);
 
 // ---------- books ----------
 export const purse = id => Math.max(0, Math.floor(G.players.get(id)?.score || 0) - (S.spent[id] || 0));
-const count = (id, i) => (i < 3 ? S.own[id]?.[i] || 0 : S.team[i - 3]);
+const count = (id, i) => (ITEMS[i].team ? S.team[i] : S.own[id]?.[i] || 0);
 const price = (id, i) => Math.round(ITEMS[i].c * (1 + .5 * count(id, i)));
 const broken = () => (W().map?.builds || []).reduce((s, q) => s + (q.hard || q.wait == Infinity ? 0 : q.lost + q.burnt), 0);
 const freeSlot = () => slots.findIndex((_, i) => !S.traps.some(t => t.s == i));
@@ -93,17 +104,26 @@ const lull = () => api.D().phase == 'break' && G.phase == 'play';
 // can this be bought at all just now
 function useful(p, i) {
   if (i == 0) return hard.on() ? p.bot || !G.mine(p) || hard.room(p) : S.big[p.id] !== api.D().wave;
-  if (i == 2) return hard.on() && p.hp < p.maxHp - 5 || !(p.up?.shield > G.time && p.soak > SHIELD * .7);
+  if (i == 2) return !(p.up?.shield > G.time && p.soak > SHIELD * .7);
   if (i == 3) return broken() > 0;
-  return i < 4 || freeSlot() >= 0;
+  if (i == MEDKIT) return p.hp < p.maxHp - 5;
+  if (i == KIT) return !S.kit[p.id];
+  if (ITEMS[i].max) return count(p.id, i) < ITEMS[i].max;
+  return !TRAPS.includes(i) || freeSlot() >= 0;
 }
+// how much harder this one hits, and whether a spare life is about to stand them up
+export const sauce = id => 1 + .2 * (S.own[id]?.[SAUCE] || 0);
+export const saved = id => !!S.kit[id] && id in (api.D()?.down || {});
 const near = p => at && Math.hypot(p.p.x - at.x, p.p.z - at.z) < REACH && Math.abs(p.p.y - at.y) < 2.5;
 
 // ---------- buying ----------
 // why it cannot be had, in a few words
 function refusal(p, i) {
-  if (!useful(p, i)) return [hard.on() ? 'Reserve is full' : 'Bought this wave', '', 'Armour is full', 'Nothing is broken'][i] || 'No room for more';
-  return purse(p.id) < price(p.id, i) ? 'Not enough bananas' : null;
+  if (!useful(p, i)) {
+    if (i == 0) return hard.on() ? 'Full' : 'Got it';
+    return { 2: 'Full', 3: 'All good', [MEDKIT]: 'Full', [KIT]: 'Got one' }[i] || (ITEMS[i].max ? 'Maxed' : 'No room');
+  }
+  return purse(p.id) < price(p.id, i) ? 'Too poor' : null;
 }
 export function buy(p, i) {
   if (!p || !ITEMS[i]) return;
@@ -114,12 +134,16 @@ export function buy(p, i) {
 }
 function deny(i, why) {
   G.audio?.ui?.('error');
-  G.ui?.toast?.(why, '#ff8fb8');
-  const b = ui?.tiles[i];
-  if (!b) return;
-  b.classList.remove('zs-nope');
-  void b.offsetWidth;   // starts the shake again
-  b.classList.add('zs-nope');
+  if (!open || !ui) return G.ui?.toast?.(why, '#ff8fb8');
+  say(why == 'Too poor' ? 'Broke!' : why);
+  jolt(ui.tiles[i], 'zs-nope');
+}
+// starts a CSS animation again
+function jolt(e, c) {
+  if (!e) return;
+  e.classList.remove(c);
+  void e.offsetWidth;
+  e.classList.add(c);
 }
 function serve(p, i) {
   if (!api.rules() || !trading() || !at || !api.standing(p) || !p.bot && Math.hypot(p.p.x - at.x, p.p.z - at.z) > REACH + 2 || !useful(p, i)) return;
@@ -132,7 +156,7 @@ function serve(p, i) {
     if (!m.k) return;
   }
   if (i == 3) for (const q of W().map.builds) if (!q.hard && q.wait != Infinity && q.lost + q.burnt > 0) G.send('rebuild', { b: q.i });
-  if (i >= 4) m.s = freeSlot();
+  if (TRAPS.includes(i)) m.s = freeSlot();
   G.send('zbought', m);
 }
 function onBuy(d, from) {
@@ -143,22 +167,28 @@ function onBought(d, from) {
   const p = G.players.get(d.id);
   if (!api.on() || !api.fromHost(from) || !p || !ITEMS[d.i]) return;
   S.spent[p.id] = d.t;
-  if (d.i < 3) (S.own[p.id] ||= [0, 0, 0])[d.i] = d.c; else S.team[d.i - 3] = d.c;
+  if (ITEMS[d.i].team) S.team[d.i] = d.c; else (S.own[p.id] ||= ITEMS.map(() => 0))[d.i] = d.c;
   S.done[p.id] = api.D().wave;
   if (d.i == 0 && hard.on()) { if (G.mine(p)) hard.fill(p, 1); }
   else if (d.i == 0) S.big[p.id] = api.D().wave;
   else if (d.i == 1 && Object.hasOwn(WEAPONS, d.k)) { G.assets?.want?.(d.k); if (G.mine(p)) G.weapons?.give?.(p, d.k); }
-  else if (d.i == 2) { (p.up ||= {}).shield = G.time + SHIELD_FOR; p.soak = SHIELD; if (hard.on() && G.mine(p)) p.hp = p.maxHp; }
-  else if (d.i >= 4 && Number.isInteger(d.s)) {
+  else if (d.i == 2) { (p.up ||= {}).shield = G.time + SHIELD_FOR; p.soak = SHIELD; }
+  else if (d.i == MEDKIT) { if (G.mine(p)) p.hp = p.maxHp; G.fx?.confetti?.(V(p.p.x, p.p.y + 2, p.p.z), 20); }
+  else if (d.i == KIT) S.kit[p.id] = true;
+  else if (TRAPS.includes(d.i) && Number.isInteger(d.s)) {
     S.traps = S.traps.filter(t => t.s != d.s);
-    S.traps.push({ k: d.i - 4, s: d.s, until: api.D().wave + ITEMS[d.i].life - 1, by: p.id });
+    // bought while a wave runs: the rest of that one comes on top. A decoy waits until it has had its dance
+    S.traps.push({ k: TRAPS.indexOf(d.i), s: d.s, until: api.D().wave + (ITEMS[d.i].life || 99) - (api.D().phase == 'wave' ? 0 : 1), by: p.id, at: G.time });
     const q = slots[d.s];
     if (q) { G.fx?.ring?.(V(q.x, q.y + .2, q.z), 4, .4, '#ffcb1f', 1); G.fx?.confetti?.(V(q.x, q.y + 1, q.z), 20); }
   }
   boughtT = G.time;
   const mine = d.id === G.me;
   if (at) G.audio?.play?.('zombie_buy', mine ? { own: true } : { p: at });
-  if (mine) G.ui?.toast?.(d.i == 1 ? WEAPONS[d.k]?.n || 'Weapon' : ITEMS[d.i].n, '#ffcb1f');
+  if (!mine) return;
+  G.audio?.play?.('coin', { own: true });
+  const name = d.i == 1 ? WEAPONS[d.k]?.n || 'Weapon' : ITEMS[d.i].n;
+  if (open && ui) spit(d.i, name, d.k); else G.ui?.toast?.(name, '#ffcb1f');
 }
 export function onBreak(wave) {
   S.traps = S.traps.filter(t => t.until >= wave);
@@ -172,8 +202,11 @@ function wish(p) {
   // trap prices are the whole team's: a bot only buys one when no person can
   if (S.traps.length < 3 && ![...G.players.values()].some(q => !q.bot && [4, 5, 6, 7].some(i => purse(q.id) >= price(q.id, i)))) for (const i of [7, 6, 5, 4]) if (can(i)) return i;
   if (can(2)) return 2;
+  if (api.D().wave > 2 && can(KIT)) return KIT;
+  if (hard.on() && p.hp < p.maxHp / 2 && can(MEDKIT)) return MEDKIT;
   if (broken() > 60 && can(3)) return 3;
   if (api.D().wave % 3 == 0 && can(1)) return 1;
+  if (api.D().wave % 2 == 0 && can(SAUCE)) return SAUCE;
   return -1;
 }
 // where a bot should walk for it
@@ -190,7 +223,7 @@ function bots() {
 
 // ---------- traps ----------
 const mesh = (b, cast = true) => b.mesh(mats.decor, cast);
-function makeTrap(k) {
+function makeTrap(k, level = 0) {
   const o = new THREE.Group(), b = new Batch(), parts = [];
   const add = (batch, x = 0, y = 0, z = 0) => { const m = mesh(batch); m.position.set(x, y, z); o.add(m); parts.push(m); return m; };
   if (k == 0) {
@@ -214,6 +247,14 @@ function makeTrap(k) {
       for (const y of [.8, 1.5, 2.2]) b.cyl('#ffcb1f', .12, .16, .26, x - Math.sign(x) * .24, y, 0, .025, 8, [0, 0, Math.sign(x) * Math.PI / 2]);
     }
     b.beam('#8d93a8', .12, [-2.7, 2.9, 0], [2.7, 2.9, 0], .04, 8); b.box('#241a38', 5.4, .06, .6, 0, .03, 0, 0);
+  } else if (k == 4) {
+    // an inflatable banana with shades, on a little stage
+    b.cyl('#ee2f78', 1, 1.15, .22, 0, .11, 0, .05, 14); b.cyl('#4be1ff', .72, .72, .06, 0, .25, 0, .03, 14);
+    const m = new Batch();
+    m.cyl('#ffdf1f', .42, .52, 1.5, 0, .75, 0, .06, 12); m.ball('#ffdf1f', .42, 0, 1.5, 0, .06); m.cyl('#a8741f', .09, .14, .3, 0, 1.98, 0, .04, 8);
+    m.box('#241a38', .68, .18, .12, 0, 1.46, .4, .025); m.box('#ee2f78', .34, .12, .08, 0, 1.08, .47, .025);
+    for (const x of [-1, 1]) { m.beam('#ffdf1f', .13, [x * .4, .95, 0], [x * .95, 1.65, 0], .05, 8); m.ball('#fff6e6', .18, x * .98, 1.7, 0, .04); }
+    add(m, 0, .28, 0);
   } else {
     for (let i = 0; i < 3; i++) { const a = i * 2.094; b.beam('#b57d52', .09, [Math.cos(a) * .8, 0, Math.sin(a) * .8], [0, 1.1, 0], .04, 6); }
     b.cyl('#8d93a8', .2, .26, .2, 0, 1.15, 0, .04, 10);
@@ -222,10 +263,12 @@ function makeTrap(k) {
     h.beam('#6d6a80', .13, [0, .3, .2], [0, .3, 1.25], .04, 9); h.cyl('#ee2f78', .17, .17, .16, 0, .3, 1.25, .03, 9, [Math.PI / 2, 0, 0]);
     h.ball('#fff6e6', .13, -.18, .42, .36, .025); h.ball('#241a38', .055, -.18, .42, .48, 0); h.ball('#ffcb1f', .16, 0, .74, 0, .03, .7);
     h.box('#a8582a', .3, .36, .24, .44, .24, -.05, .035, [0, 0, -.25]);
+    // turbo: a golden crest and more pipes
+    for (let i = 0; i < level; i++) { const x = i ? -.26 : .26; h.cyl('#ffcb1f', 0, .14, .42, 0, .92 + i * .04, -.2 - i * .24, .03, 6); h.beam('#ffcb1f', .08, [x, .16, .2], [x, .16, 1.1], .03, 7); }
     add(h, 0, 1.22, 0);
   }
   o.add(mesh(b));
-  o.userData = { parts, t: 0, shot: 0, hit: 0, snd: 0 };
+  o.userData = { parts, level, t: 0, shot: 0, hit: 0, snd: 0, lure: null };
   return o;
 }
 function drop(o) {
@@ -237,9 +280,10 @@ const A = V(), B = V();
 function syncTraps() {
   for (const [t, o] of built) if (!S.traps.includes(t)) { drop(o); built.delete(t); }
   for (const t of S.traps) {
-    const q = slots[t.s];
+    const q = slots[t.s], level = t.k == 3 ? S.team[TURBO] : 0, old = built.get(t);
+    if (old && old.userData.level != level) { drop(old); built.delete(t); }
     if (built.has(t) || !q) continue;
-    const o = makeTrap(t.k);
+    const o = makeTrap(t.k, level);
     o.position.copy(q);
     o.rotation.y = q.yaw + Math.PI;
     group.add(o);
@@ -256,6 +300,7 @@ function runTraps(dt, raw) {
     u.t += on ? dt : 0;
     u.hit -= on ? dt : 0;
     if (t.k == 3) { turret(t, o, dt); continue; }
+    if (t.k == 4) { decoy(t, o, dt); continue; }
     const c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), zap = on && api.rules() && u.hit <= 0;
     let any = false;
     if (on) for (const z of api.list) {
@@ -284,7 +329,7 @@ function runTraps(dt, raw) {
 }
 function turret(t, o, dt) {
   const u = o.userData, head = u.parts[0], q = o.position;
-  let best = null, top = 15;
+  let best = null, top = 15 + u.level * 4;
   for (const z of api.list) {
     if (!z.alive || gone(z) || z.act == 'rise') continue;
     const d = Math.hypot(z.p.x - q.x, z.p.z - q.z);
@@ -297,13 +342,44 @@ function turret(t, o, dt) {
   B.divideScalar(l || 1);
   head.rotation.y = Math.atan2(B.x, B.z) - o.rotation.y;
   if (dt <= 0 || (u.shot -= dt) > 0) return;
-  u.shot = .35;
+  u.shot = .35 / (1 + u.level * .45);
   if (W().ray(A, B, l - .8)) return;
   const from = V().copy(A).addScaledVector(B, 1.3);
   G.fx?.tracer?.(from, V().copy(A).addScaledVector(B, l), '#fff3a0', .8);
   G.fx?.puff?.({ p: from, s: .25, life: .12, heat: 1.5 });
   G.audio?.play?.('minigun', { p: q, vol: .4 });
   if (api.rules()) harm(best, 18, t);
+}
+
+// it dances while a wave runs, draws them in, and goes off by the clock of the wave, the same on every page
+function decoy(t, o, dt) {
+  const u = o.userData, D = api.D(), q = o.position, m = u.parts[0], live = D.phase == 'wave';
+  u.lure ||= { id: 'lure', p: q, v: V(), alive: false };
+  u.lure.alive = live;
+  const left = live ? Math.max(D.at, t.at) + FUSE - G.time : FUSE, s = performance.now() / 1000 * (left < 3 ? 16 : 7);
+  m.rotation.set(0, Math.sin(s * .5) * 1.2, live ? Math.sin(s) * .35 : 0);
+  m.position.y = .28 + (live ? Math.abs(Math.sin(s)) * .35 : 0);
+  m.scale.setScalar(left < 3 ? 1 + (3 - left) * .14 + Math.sin(s * 2) * .05 : 1);
+  if (!live || dt <= 0) return;
+  if ((u.snd -= dt) <= 0) { u.snd = 1.6; G.audio?.play?.('disco', { p: q, vol: .6 }); G.fx?.confetti?.(V(q.x, q.y + 2.4, q.z), 8); }
+  if (left > 0) return;
+  u.lure.alive = false;
+  const p = V(q.x, q.y + 1.2, q.z);
+  G.fx?.explode?.(p, 6);
+  G.fx?.confetti?.(p, 80);
+  G.fx?.ring?.(p, 9, .5, '#ffcb1f', 0);
+  G.fx?.shake?.(.5);
+  G.audio?.play?.('boom', { p: q });
+  if (api.rules()) for (const z of api.list) if (z.alive && !gone(z) && z.p.distanceTo(q) < 7) harm(z, 260, t);
+  S.traps = S.traps.filter(x => x !== t);
+}
+// what a zombie goes for instead of people
+export function lure(z) {
+  for (const o of built.values()) {
+    const l = o.userData.lure;
+    if (l?.alive && Math.hypot(z.p.x - l.p.x, z.p.z - l.p.z) < LURE) return l;
+  }
+  return null;
 }
 
 // ---------- the machine ----------
@@ -360,16 +436,83 @@ function animate(me, raw) {
   for (const [i, e] of eyes.entries()) { e.position.x = clamp(Math.sin(yaw), -1, 1) * .13 + (bounce ? Math.sin(t * 40 + i * 3) * .1 : 0); e.position.y = Math.sin(t * 1.3 + i) * .04; }
 }
 
+// ---------- pictures of the goods, from real models ----------
+let shot = null;
+function good(i) {
+  const o = new THREE.Group(), b = new Batch();
+  const trap = TRAPS.indexOf(i);
+  if (trap >= 0) {
+    o.add(makeTrap(trap));
+    // the flames, which the real one only has while it burns
+    if (trap == 2) for (let x = -2; x <= 2; x++) { b.cyl('#ff8a1e', 0, .36, 1.1 + (x & 1) * .5, x * .9, .9 + (x & 1) * .25, 0, .05, 8); b.cyl('#ffe23d', 0, .2, .7, x * .9, .65, .22, 0, 8); }
+  } else if (i == 0) {
+    b.box('#5d7a3a', 1.5, .8, .9, 0, .4, 0, .06); b.box('#ffcb1f', 1.54, .2, .94, 0, .42, 0, .03); b.box('#3d5226', 1.58, .12, .98, 0, .84, 0, .04);
+    for (let k = -2; k <= 2; k++) { const y = 1.25 - Math.abs(k) * .06; b.cyl('#e0ac3c', .12, .12, .7, k * .29, y, 0, .04, 10); b.cyl('#c9543d', 0, .12, .3, k * .29, y + .5, 0, .04, 10); }
+  } else if (i == 1) {
+    b.box('#8a4fd0', 1.3, 1, 1.1, 0, .5, 0, .06); b.box('#a86cf0', 1.44, .28, 1.24, 0, 1.12, 0, .05);
+    b.box('#ffcb1f', .26, 1.04, 1.16, 0, .52, 0, .03); b.box('#ffcb1f', .28, .3, 1.28, 0, 1.13, 0, .03);
+    for (const x of [-.25, .25]) b.ball('#ffcb1f', .24, x, 1.45, 0, .05, .7);
+  } else if (i == 2) {
+    b.box('#5f86d8', 1.2, 1.05, .42, 0, 1.05, 0, .07); b.cyl('#5f86d8', .6, .02, .65, 0, .24, 0, .07, 4);
+    for (const x of [-.72, .72]) b.ball('#8d93a8', .34, x, 1.55, 0, .06, .8);
+    b.box('#fff6e6', .18, .75, .08, 0, 1.02, .24, .02); b.box('#fff6e6', .7, .18, .08, 0, 1.14, .25, .02);
+  } else if (i == 3) {
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 3 - (y == 3); x++) b.box((x + y) & 1 ? '#c9543d' : '#e06a48', .58, .3, .4, -.62 + x * .62 + (y & 1) * .18, .16 + y * .32, 0, .045);
+    b.beam('#b57d52', .09, [.35, .35, .45], [1.05, 1.5, .45], .04, 8); b.box('#8d93a8', .62, .3, .32, 1.08, 1.55, .45, .05, [0, 0, -.6]);
+  } else if (i == MEDKIT) {
+    b.box('#fff6e6', 1.5, 1.1, .7, 0, .6, 0, .07); b.box('#ee2f78', .8, .26, .1, 0, .6, .38, .025); b.box('#ee2f78', .26, .8, .1, 0, .6, .39, .025);
+    b.box('#8d93a8', .6, .12, .16, 0, 1.38, 0, .04); for (const x of [-.26, .26]) b.box('#8d93a8', .1, .2, .14, x, 1.24, 0, .03);
+  } else if (i == KIT) {
+    for (const x of [-.36, .36]) b.ball('#ee2f78', .52, x, 1.1, 0, .07);
+    b.cyl('#ee2f78', .78, .02, .95, 0, .52, 0, .07, 16); b.ball('#ff9ac0', .15, -.5, 1.3, .38, 0);
+    b.cyl('#ffcb1f', .6, .6, .1, 0, 1.92, 0, .04, 18); b.cyl('#241a38', .38, .38, .12, 0, 1.92, 0, 0, 18);
+  } else if (i == TURBO) {
+    o.add(makeTrap(3, 2));
+  } else if (i == SAUCE) {
+    b.cyl('#e8342c', .46, .52, 1.25, 0, .64, 0, .06, 14); b.cyl('#e8342c', .17, .46, .34, 0, 1.43, 0, .05, 14); b.cyl('#fff6e6', .16, .16, .24, 0, 1.7, 0, .04, 10); b.cyl('#5d7a3a', .2, .2, .18, 0, 1.9, 0, .04, 10);
+    b.cyl('#ffcb1f', .53, .54, .6, 0, .6, 0, .02, 14); b.cyl('#ff8a1e', 0, .18, .45, 0, .68, .52, .03, 7); b.ball('#ff8a1e', .18, 0, .48, .5, .03);
+  }
+  if (b.p.length) o.add(mesh(b));
+  // our own paint, or a dark map would darken the pictures
+  shot ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  o.traverse(c => { if (c.material === mats.decor) c.material = shot; });
+  const turn = new THREE.Group(), tilt = new THREE.Group();
+  o.rotation.y = i == DECOY ? .3 : .6;
+  tilt.rotation.x = trap >= 0 && i != DECOY ? .42 : .1;
+  turn.add(tilt); tilt.add(o);
+  return turn;
+}
+
 // ---------- on screen ----------
+const reel = [];
+let reelAt = 0, reelT = 0, saidT = 0, line = '';
+// the face of the machine: two eyes and a mouth full of teeth
+const FACE = '<svg class="zs-face" viewBox="0 0 96 64" aria-hidden="true"><g stroke="#1c1230" stroke-width="3" stroke-linejoin="round">'
+  + '<circle cx="30" cy="16" r="13" fill="#fff6e6"/><circle cx="66" cy="16" r="13" fill="#fff6e6"/>'
+  + '<g class="zs-jaw"><path d="M12 33h72c0 14-14 24-36 24S12 47 12 33z" fill="#1c1230"/><path d="M34 54c3-9 25-9 28 0-8 3-20 3-28 0z" fill="#ff7aa8" stroke="none"/>'
+  + '<path d="M17 34l5 8 6-8 6 8 7-8 7 8 7-8 7 8 6-8 6 8 5-8z" fill="#fff6e6" stroke-width="1.5"/></g></g>'
+  + '<g class="zs-eyes" fill="#1c1230"><circle cx="30" cy="17" r="6"/><circle cx="66" cy="17" r="6"/></g></svg>';
+const key = k => `<kbd>${k}</kbd>`;
+const HOW = {
+  keys: `<span>${icon('wheel', '')}Pick</span><span>${icon('lmb', '')}Buy</span><span>${key('E')}Close</span>`,
+  fight: `<span>${key('1')}${key('0')}Buy</span><span>${key('E')}Close</span>`,
+  pad: `<span>${key(svg('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>'))}Pick</span><span>${key('X')}Buy</span><span>${key('B')}Close</span>`,
+  touch: '<span>Tap to buy</span>',
+};
 function buildUi() {
   const hud = document.querySelector('#hud'), info = hud?.querySelector('.z-info');
   if (!info) return false;
+  ITEMS.forEach((_, i) => { made['zs' + i] = () => good(i); });
   const el = document.createElement('div');
-  el.className = 'zs-panel box';
-  el.innerHTML = `<div class="zs-top"><b>Shop</b><span class="zs-purse">${BANANA}<b></b></span><button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (E)">${svg('<path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="zs-grid">`
-    + ITEMS.map((q, i) => `<button type="button" class="btn ink zs-item" data-i="${i}" data-snd="press" data-tip="${q.d}"><kbd>${i + 1}</kbd>${q.i}<span>${q.n}</span><small></small><b>${BANANA}<i></i></b></button>`).join('') + '</div>'
-    // what the buttons of a gamepad do, shown while one is in use
-    + `<div class="zs-pad" hidden><span><kbd>${svg('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>')}</kbd>Pick</span><span><kbd>X</kbd>Buy</span><span><kbd>B</kbd>Close</span></div>`;
+  el.className = 'zs-panel';
+  el.innerHTML = `<div class="zs-top">${FACE}<span class="zs-say"></span>`
+    + `<span class="zs-purse">${BANANA}<b></b></span><span class="zs-clock">${icon('clock', '')}<b></b><i></i></span>`
+    + `<button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (Esc)">${icon('cross', '')}</button></div>`
+    + '<div class="zs-shelves">' + SHELVES.map(([g, name]) => `<div class="zs-shelf ${g}"><h4>${name}</h4><div>`
+      + ITEMS.map((q, i) => (q.g != g ? '' : `<button type="button" class="zs-item" data-i="${i}" data-snd="press"><kbd></kbd><em>${q.life ? icon('clock', '') + q.life : ''}</em><span class="zs-art"></span><b>${q.n}</b><small>${q.t}</small><strong></strong><u></u></button>`)).join('')
+      + '</div></div>').join('') + '</div>'
+    // the slot at the bottom: what the pick does, what stands out there, and how to choose
+    + '<div class="zs-tray"><p class="zs-what"><b></b><span></span></p><div class="zs-out"></div><div class="zs-how"></div></div>';
   el.hidden = true;
   hud.append(el);
   const chip = document.createElement('span');
@@ -377,46 +520,193 @@ function buildUi() {
   chip.innerHTML = BANANA + '<b></b>';
   info.append(chip);
   el.querySelector('.zs-x').onclick = () => show(false);
-  const tiles = [...el.querySelectorAll('.zs-item')];
-  for (const b of tiles) b.onclick = () => { b.blur(); buy(G.self(), +b.dataset.i); };
-  ui = { el, chip, money: el.querySelector('.zs-top .zs-purse b'), pad: el.querySelector('.zs-pad'), notes: tiles.map(b => b.querySelector('small')), chipT: chip.lastChild, tiles, prices: tiles.map(b => b.querySelector('i')) };
+  const tiles = [], art = [];
+  for (const b of el.querySelectorAll('.zs-item')) {
+    const i = +b.dataset.i;
+    tiles[i] = b;
+    b.querySelector('.zs-art').append(art[i] = pic('made:zs' + i, 232));
+    b.onclick = () => { b.blur(); choose(i); buy(G.self(), i); };
+    b.onpointerenter = e => { if (e.pointerType == 'mouse') choose(i); };
+  }
+  const q = s => el.querySelector(s);
+  ui = {
+    el, chip, chipT: chip.lastChild, tiles, art, order: [...el.querySelectorAll('.zs-item')].map(b => +b.dataset.i),
+    say: q('.zs-say'), money: q('.zs-top .zs-purse b'), clock: q('.zs-clock'), secs: q('.zs-clock b'), left: q('.zs-clock i'),
+    eyes: q('.zs-eyes'), face: q('.zs-face'), what: q('.zs-what b'), does: q('.zs-what span'), out: q('.zs-out'), how: q('.zs-how'),
+  };
   return true;
+}
+function say(t, secs = 1.4) { line = t; saidT = performance.now() + secs * 1000; }
+const shown = () => ui.order.filter(i => !ui.tiles[i].hidden);
+function choose(i) { if (ITEMS[i]) sel = i; }
+// one step along the shelves: to the side, or to the shelf above or below
+function move(dx, dy) {
+  if (!ui) return;
+  const l = shown();
+  if (dx) sel = l[(Math.max(0, l.indexOf(sel)) + dx + l.length) % l.length];
+  else {
+    const a = ui.tiles[sel].getBoundingClientRect();
+    let best = null, top = 1e9;
+    for (const i of l) {
+      const b = ui.tiles[i].getBoundingClientRect(), d = (b.top - a.top) * dy, s = d + Math.abs(b.left - a.left) * .6;
+      if (d > 20 && s < top) { top = s; best = i; }
+    }
+    if (best != null) sel = best;
+  }
+  G.audio?.ui?.('hover');
+}
+// the thing drops out of the slot, the machine chews and shakes
+function spit(i, name, gun) {
+  const from = ui.tiles[i].getBoundingClientRect(), box = ui.el.getBoundingClientRect(), c = document.createElement('canvas');
+  const src = i == 1 && reel.find(r => r.k == gun)?.c || ui.art[i];
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  c.className = 'zs-drop';
+  c.style.left = from.left - box.left + 'px';
+  c.style.top = from.top - box.top + 'px';
+  c.style.width = from.width + 'px';
+  ui.el.append(c);
+  const down = Math.max(0, box.bottom - from.top - from.height * .8);
+  c.animate([
+    { transform: 'none' },
+    { transform: 'translateY(-18px) rotate(-12deg) scale(1.25)', offset: .18 },
+    { transform: `translateY(${down}px) rotate(14deg) scale(1.15)`, offset: .62 },
+    { transform: `translateY(${down - 30}px) rotate(-6deg) scale(1.15)`, offset: .78 },
+    { transform: `translateY(${down}px) scale(1.1)`, opacity: 0 },
+  ], { duration: 750, easing: 'ease-in' }).onfinish = () => c.remove();
+  jolt(ui.el, 'zs-shake');
+  jolt(ui.face, 'zs-chew');
+  jolt(ui.tiles[i], 'zs-sold');
+  say(i == 1 ? name + '!' : pick(['Yum!', 'Tasty!', 'Burp!', 'Nom nom', 'More!']));
+}
+// the weapon is a surprise, so the ones it could be spin past like a fruit machine
+function spin() {
+  const now = performance.now();
+  if (now < reelT) return;
+  reelT = now + 650;
+  for (const k of specials()) {
+    if (reel.some(r => r.k == k)) continue;
+    G.assets?.want?.(k);
+    if (G.assets?.has?.(k)) reel.push({ k, c: pic(`gun:${k}:0`, 232) });
+  }
+  const ready = reel.filter(r => r.c.dataset.ready && specials().includes(r.k));
+  if (!ready.length) return;
+  const c = ui.art[1], x = c.getContext('2d');
+  // so the gift box does not paint over it when its turn in the queue comes
+  c._key = 'reel';
+  x.clearRect(0, 0, c.width, c.height);
+  x.drawImage(ready[reelAt++ % ready.length].c, 0, 0, c.width, c.height);
 }
 function show(v) {
   if (open == v) return;
   open = v;
-  if (ui) ui.el.hidden = !v;
+  if (!ui) return;
+  ui.el.hidden = !v;
+  ui.el.parentNode.classList.toggle('zs-open', v);
+  if (!v) { for (const c of ui.el.querySelectorAll('.zs-drop')) c.remove(); return; }
+  const me = G.self();
+  sel = (me && ui.order.find(i => !refusal(me, i))) ?? ui.order[0];
+  say('Feed me!');
 }
-// number keys buy while it is open, and do not also swap the weapon
+// number keys buy while it is open, and do not also swap the weapon. Arrows pick, Enter buys
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 function onKey(e) {
-  if (!open || G.screen) return;
-  if (e.code == 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return show(false); }
-  const n = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
-  if (!n) return;
+  if (!open || G.screen || !ui) return;
+  const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code), a = ARROWS[e.code], enter = e.code == 'Enter' || e.code == 'NumpadEnter';
+  // the arrows may be for walking, which matters more while a wave runs
+  if (e.code != 'Escape' && !n && !(a && lull()) && !enter) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (!e.repeat) buy(G.self(), n[1] - 1);
+  if (e.code == 'Escape') return show(false);
+  if (a) return move(...a);
+  if (e.repeat) return;
+  const i = n ? shown()[(+n[1] + 9) % 10] : sel;
+  if (i == null) return;
+  choose(i);
+  buy(G.self(), i);
+}
+// with the mouse held by the game there is no cursor: the wheel picks and a click buys
+function onClick(e) {
+  if (!open || G.screen || !G.input?.locked || e.button != 0) return;
+  // in a wave a click is a shot: the shop gets out of the way
+  if (!lull()) return show(false);
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  buy(G.self(), sel);
+}
+function onWheel(e) {
+  if (!open || G.screen || !lull()) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const now = performance.now();
+  if (now < wheelT || Math.abs(e.deltaY) < 4) return;
+  wheelT = now + 110;
+  move(Math.sign(e.deltaY), 0);
 }
 const text = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
+const html = (e, v) => { if (e._h !== v) { e._h = v; e.innerHTML = v; } };
+const flag = (e, c, v) => { if (e.classList.contains(c) != v) e.classList.toggle(c, v); };
 function draw(me) {
   if (!ui && !buildUi()) return;
-  const money = me ? String(purse(me.id)) : '0';
+  const money = me ? String(purse(me.id)) : '0', D = api.D();
   text(ui.chipT, money);
-  ui.chip.hidden = api.D().phase == 'wait';
+  ui.chip.hidden = D.phase == 'wait';
   if (!open || !me) return;
   text(ui.money, money);
-  const pad = !!G.input?.pad;
-  if (ui.pad.hidden == pad) { ui.pad.hidden = !pad; ui.el.classList.toggle('pad', pad); }
-  ITEMS.forEach((_, i) => {
-    const b = ui.tiles[i], cost = price(me.id, i), why = refusal(me, i), no = !!why;
-    text(ui.prices[i], String(cost));
-    // what it does, or why it cannot be had. Too dear is told by the red price
-    text(ui.notes[i], why && why != 'Not enough bananas' ? why : hard.on() && (i == 0 ? 'Fills reserve' : i == 2 ? 'Heals and shields' : '') || ITEMS[i].t);
-    // the tooltip says what it does, or why it cannot be had
-    if (b._why !== why) { b._why = why; b.classList.toggle('no', no); b.setAttribute('aria-disabled', no); b.dataset.tip = why || hard.on() && (i == 0 ? 'Fills your reserve' : i == 2 ? 'Heals you and shields you' : '') || ITEMS[i].d; }
-    const on = !!G.input?.pad && i == sel;
-    if (b._sel !== on) { b._sel = on; b.classList.toggle('sel', on); }
-  });
+  // while a wave runs it hangs small at the top, out of the way, and there is no clock
+  const rest = D.phase == 'break', fight = !rest;
+  flag(ui.el, 'fight', fight);
+  ui.clock.hidden = !rest;
+  const secs = rest ? Math.max(0, Math.ceil(D.until - G.time)) : 99;
+  if (rest) {
+    text(ui.secs, String(secs));
+    ui.left.style.transform = `scaleX(${clamp((D.until - G.time) / Math.max(1, D.until - D.at), 0, 1).toFixed(3)})`;
+    flag(ui.clock, 'late', secs <= 3);
+  }
+  html(ui.how, HOW[G.input?.pad ? 'pad' : G.input?.touch ? 'touch' : fight ? 'fight' : 'keys']);
+  let n = 0;
+  for (const i of ui.order) {
+    const b = ui.tiles[i], q = ITEMS[i];
+    const cost = price(me.id, i), why = refusal(me, i), dear = why == 'Too poor';
+    text(b.firstChild, ++n <= 10 && !G.input?.pad && !G.input?.touch ? String(n % 10) : '');
+    // dear: what is missing. Not to be had: why, stamped over it
+    html(b.querySelector('strong'), why && !dear ? '' : `${BANANA}<i>${cost}</i>` + (dear ? `<span>${cost - +money} more</span>` : ''));
+    text(b.querySelector('u'), why && !dear ? why : '');
+    if (q.max) { const lv = count(me.id, i); text(b.querySelector('em'), lv ? 'Lv ' + lv : ''); }
+    if (i == 0) text(b.querySelector('small'), hard.on() ? 'Fill reserve' : q.t);
+    flag(b, 'dear', dear);
+    flag(b, 'no', !!why && !dear);
+    flag(b, 'sel', i == sel);
+    if (b._off !== !!why) b.setAttribute('aria-disabled', b._off = !!why);
+  }
+  // what the pick does
+  const q = ITEMS[sel];
+  text(ui.what, q.n);
+  text(ui.does, (sel == 0 && hard.on() ? 'Fills your reserve' : q.d) + (q.life ? `, ${q.life} waves` : ''));
+  traps(D);
+  spin();
+  // it talks, and looks at what you look at
+  text(ui.say, performance.now() < saidT ? line : secs <= 5 ? 'Hurry up!' : refusal(me, sel) == 'Too poor' ? 'Go earn it' : 'Hungry...');
+  const a = ui.tiles[sel].getBoundingClientRect(), f = ui.face.getBoundingClientRect();
+  const dx = a.left + a.width / 2 - f.left - f.width / 2, dy = a.top - f.top, l = Math.hypot(dx, dy) || 1;
+  ui.eyes.style.transform = `translate(${(dx / l * 5).toFixed(1)}px,${(dy / l * 4).toFixed(1)}px)`;
+}
+// the traps out there, and what runs out when
+function traps(D) {
+  const l = S.traps.map(t => [TRAPS[t.k], t.k == 4 ? 0 : Math.max(1, t.until - D.wave + 1), !!ui.art[TRAPS[t.k]].dataset.ready]);
+  const sig = l.join();
+  if (ui.out._s === sig) return;
+  ui.out._s = sig;
+  ui.out.replaceChildren(...l.map(([i, waves]) => {
+    const e = document.createElement('span'), c = document.createElement('canvas');
+    c.width = 58; c.height = 48;
+    c.getContext('2d').drawImage(ui.art[i], 0, 0, 58, 48);
+    e.title = waves ? `${ITEMS[i].n}: ${waves} ${waves > 1 ? 'waves' : 'wave'} left` : `${ITEMS[i].n}: one dance left`;
+    e.append(c);
+    if (waves) { const n = document.createElement('b'); n.textContent = waves; e.append(n); }
+    if (waves == 1) e.className = 'last';
+    return e;
+  }));
 }
 function hint(v) {
   if (!G.ui) return;
@@ -424,27 +714,32 @@ function hint(v) {
   if (hinted && G.ui.hint === hinted) G.ui.hint = null;
   hinted = null;
 }
-const HINT = { key: 'E', text: 'Shop' }, RADIO = { key: 'E', text: 'Radio' };
+const HINT = { key: 'E', text: 'Shop' }, CLOSED = { key: 'E', text: 'Closed' };
 // a gamepad while it is open: the d-pad picks, use buys, B closes. True if the press was for the shop
 export function pad(i) {
   if (!open || G.screen) return false;
-  const step = { 14: -1, 15: 1, 12: -4, 13: 4 }[i];
-  if (step) sel = (sel + step + ITEMS.length) % ITEMS.length;
-  else if (i == 1) show(false);
+  const step = { 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] }[i];
+  if (step) move(...step);
+  else if (i == 1) { show(false); G.audio?.ui?.('back'); }
   else return i == 11;   // no dancing at the counter
-  G.audio?.ui?.(i == 1 ? 'back' : 'hover');
   return true;
 }
 function hands(me) {
   const I = G.input, may = !!me && api.standing(me) && !G.screen && G.phase == 'play';
-  const here = may && trading() && near(me), radio = may && !here && secret.near(me);
+  const by = may && near(me), here = by && trading(), closed = by && !here;
+  const radio = may && !by ? secret.prompt(me) : null, crate = may && !by && !radio ? hard.crate(me) : null;
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
-  hint(here && !open ? HINT : radio ? RADIO : null);
-  if (!may || !I) return;
-  if (!I.useHit) return;
-  if (open) { if (I.pad) buy(me, sel); else show(false); I.useHit = false; }
-  else if (here) { show(true); G.audio?.ui?.('press'); I.useHit = false; }
-  else if (radio) { secret.use(me); I.useHit = false; }
+  // shooting closes it, whatever one shoots with
+  if (open && I?.fireHit && !lull()) show(false);
+  hint(here && !open ? HINT : closed ? CLOSED : radio || crate);
+  if (!may || !I || !I.useHit) return;
+  if (open) { if (I.pad) buy(me, sel); else show(false); }
+  else if (here) { show(true); G.audio?.ui?.('press'); }
+  else if (closed) { G.ui?.toast?.('Not yet', '#ff8fb8'); G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
+  else if (radio) secret.use(me);
+  else if (crate) { G.ui?.toast?.(crate.say, '#ffcb1f'); G.audio?.ui?.('press'); }
+  else return;
+  I.useHit = false;
 }
 
 // ---------- every frame ----------
@@ -465,6 +760,11 @@ export function update(dt) {
   for (const p of G.players.values()) if (S.big[p.id] === api.D().wave && api.D().phase == 'wave' && G.mine(p)) p.ammo = {};
   syncTraps();
   runTraps(dt, raw);
+  // a spare life stands them up by itself
+  if (api.rules()) for (const id in S.kit) {
+    const down = api.D().down[id];
+    if (down != null && G.time - down > 2) G.send('zup', { id, by: id });
+  }
   if (dt > 0 && (botT -= dt) <= 0) { botT = .7; bots(); }
   animate(me, raw);
   hands(me);
@@ -480,7 +780,7 @@ export function snapshot() {
   const own = {}, big = {};
   for (const id in S.own) own[id] = S.own[id].slice();
   for (const id in S.big) big[id] = S.big[id];
-  return { at: at ? pack(at) : null, slots: slots.map(pack), spent: { ...S.spent }, own, team: S.team.slice(), big, traps: S.traps.map(t => [t.k, t.s, t.until, t.by]) };
+  return { at: at ? pack(at) : null, slots: slots.map(pack), spent: { ...S.spent }, own, team: S.team.slice(), big, kit: Object.keys(S.kit), traps: S.traps.map(t => [t.k, t.s, t.until, t.by, +(t.at || 0).toFixed(2)]) };
 }
 export function restore(s) {
   if (!s || typeof s != 'object') return;
@@ -489,11 +789,12 @@ export function restore(s) {
   for (const p of G.players.values()) {
     const get = o => (o && Object.hasOwn(o, p.id) ? o[p.id] : null);
     if (get(s.spent) != null) S.spent[p.id] = int(get(s.spent));
-    if (Array.isArray(get(s.own))) S.own[p.id] = [0, 1, 2].map(i => int(get(s.own)[i], 999));
+    if (Array.isArray(get(s.own))) S.own[p.id] = ITEMS.map((_, i) => int(get(s.own)[i], 999));
+    if (Array.isArray(s.kit) && s.kit.includes(p.id)) S.kit[p.id] = true;
     if (get(s.big) != null) S.big[p.id] = int(get(s.big), 999);
   }
   if (Array.isArray(s.team)) S.team = S.team.map((_, i) => int(s.team[i], 999));
-  for (const t of Array.isArray(s.traps) ? s.traps.slice(0, 12) : []) if (Array.isArray(t)) S.traps.push({ k: int(t[0], 3), s: int(t[1], 11), until: int(t[2], 2000), by: typeof t[3] == 'string' ? t[3] : null });
+  for (const t of Array.isArray(s.traps) ? s.traps.slice(0, 12) : []) if (Array.isArray(t)) S.traps.push({ at: clamp(+t[4] || 0, 0, G.time + 60), k: int(t[0], 4), s: int(t[1], 11), until: int(t[2], 2000), by: typeof t[3] == 'string' ? t[3] : null });
   // the places as the host has them, so a trap is drawn where it bites
   const where = unpack(s.at), l = (Array.isArray(s.slots) ? s.slots.slice(0, 12) : []).map(unpack).filter(Boolean);
   if (!where) return;
@@ -502,7 +803,7 @@ export function restore(s) {
   given = l.length ? l : null;
 }
 export function rename(from, to) {
-  for (const k of ['spent', 'own', 'big', 'done']) if (Object.hasOwn(S[k], from)) { S[k][to] = S[k][from]; delete S[k][from]; }
+  for (const k of ['spent', 'own', 'big', 'kit', 'done']) if (Object.hasOwn(S[k], from)) { S[k][to] = S[k][from]; delete S[k][from]; }
   for (const t of S.traps) if (t.by === from) t.by = to;
 }
 
@@ -534,5 +835,9 @@ export function init(g, a) {
   glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   G.on('zbuy', onBuy);
   G.on('zbought', onBought);
+  // a lift by oneself is the spare life, used up
+  G.on('zup', d => { if (d.by === d.id) delete S.kit[d.id]; });
   addEventListener('keydown', onKey, true);
+  addEventListener('mousedown', onClick, true);
+  addEventListener('wheel', onWheel, { capture: true, passive: false });
 }

@@ -6,6 +6,8 @@ import * as duel from './duel.js';
 import * as fights from './fights.js';
 import { MORE, specials } from './guns/index.js';
 import * as road from './road.js';
+import { makeMark } from './variants/mark.js';
+import { icon } from './icons.js';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -13,6 +15,7 @@ import * as road from './road.js';
 // Every client keeps the whole state, so any of them can become host at any moment.
 
 let G, R;
+const NANA = icon('banana', '', '#ffcb1f');
 const RESPAWN = 2.5, SAFE = 1.5, CREDIT = 5, REGEN_WAIT = 5, REGEN = 20, RESULTS = 12;
 const GOLD_AT = 20, GOLD_HOME = 15, CRATE_EVERY = 20, MAX_CRATES = 4, CRATE_STAYS = 50;
 const BOUND = 34.5;
@@ -93,7 +96,7 @@ export function paint(parts) {
   return { geo: make(nor), ink: make(smooth) };
 }
 
-let crateMeshes = [], gold = null;
+let crateMeshes = [], gold = null, sign = null;
 function buildMeshes() {
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const wood = paint([
@@ -152,6 +155,7 @@ function freshMatch() {
   R.take = { got: 0, t: 0 };
   for (const m of crateMeshes) { m.visible = false; m.userData.id = null; }
   if (gold) gold.visible = false;
+  sign?.off();
 }
 function freshPlayer(p) {
   Object.assign(p, {
@@ -427,12 +431,14 @@ function onScore(d, from) {
   crownCheck();
 }
 let purse = 90, purseT = 0;
+let escT = -1e9;
 // straight into the save, so leaving early keeps them too
 function pay(n, why) {
   // waves have no end, so neither does what they pay
   n = clamp(Math.floor(n), 0, inZombie() ? 1e6 : MOST * Math.max(1, G.goal / 150) - R.take.got);
-  // somebody else's game pays no faster than anybody could earn it
-  if (!G.isHost) {
+  // an escape pays all at once, but not over and over. The rest of somebody else's game pays no faster than anybody could earn it
+  if (why == 'zescape' && inZombie() && performance.now() - escT > 60000) { n = Math.min(n, 300); escT = performance.now(); }
+  else if (!G.isHost) {
     const t = performance.now() / 1000;
     purse = Math.min(90, purse + (t - purseT) * 3); purseT = t;
     n = Math.min(n, Math.floor(purse)); purse -= n;
@@ -749,6 +755,15 @@ function tickCrates(dt) {
     }
   }
 }
+// the crate or the Golden Banana close by, for the line on the HUD
+function near(p) {
+  const close = (x, y, z, d) => Math.hypot(p.p.x - x, p.p.z - z) < d && Math.abs(p.p.y - y) < 7;
+  const g = R.golden;
+  if (g.state == 'ground' && close(g.p.x, g.p.y, g.p.z, 10)) return { text: flies(p) ? 'Golden Banana: not from a chopper' : 'Golden Banana: +1 a second', key: '' };
+  for (const c of R.crates.values()) if (close(c.x, c.down ? c.y : p.p.y, c.z, 8))
+    return { text: !c.down ? 'Crate dropping' : WEAPONS[c.k].power ? 'Crate: streak item inside' : 'Crate: new gun inside', key: '' };
+  return null;
+}
 function draw(t) {
   let n = 0;
   for (const c of R.crates.values()) {
@@ -773,6 +788,9 @@ function draw(t) {
   }
   if (h) gold.position.set(h.p.x, h.p.y + h.h * h.scale + .75, h.p.z);
   else gold.position.copy(g.p);
+  // where it lies or who runs off with it, also behind me
+  sign ||= makeMark(NANA, PAL.yel);
+  if (normal() && g.id !== G.me) sign.at(h ? h.p : g.p, h ? 4 : 2.6); else sign.off();
 }
 
 // ---------- end, results, rematch ----------
@@ -802,7 +820,7 @@ function onOver(d, from) {
   const v = G.variant ? { win: Array.isArray(d.win) ? d.win : [], team: num(d.team, -1), score: [...G.variants.score], name: G.variants.name } : null;
   // whoever won stands on top
   if (v) list.sort((a, b) => v.win.includes(b.id) - v.win.includes(a.id) || b.score - a.score);
-  finish(list, v ? v.win.includes(G.me) : inHorror() ? !!G.horrorWon?.() : place == 1 && list.length > 1 && !inZombie(), place > 0, v);
+  finish(list, v ? v.win.includes(G.me) : inHorror() ? !!G.horrorWon?.() : inZombie() ? !!G.escape?.result()?.me : place == 1 && list.length > 1, place > 0, v);
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
 function finish(list, won, mine, v = null) {
@@ -942,7 +960,7 @@ function restore(s) {
 export function init(g) {
   G = g;
   R = G.rules = {
-    hit, status, addScore, smashed, splat, meter: addMeter, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
+    hit, status, addScore, near, smashed, splat, meter: addMeter, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
     marked: id => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED, duelAgain: duel.press,
     feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
     resT: 0, shown: false, mySplats: 0, banked: 0, take: { got: 0, t: 0 },
