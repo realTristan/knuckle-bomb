@@ -6,7 +6,7 @@
 // Careful: a new boss needs KINDS (boss, weak), ORDER (its place matters for pickFor), a body in bodies/ and a move.
 import * as THREE from 'three';
 import { V, arr, rr, pick, WEAPONS } from '../core.ts';
-import { Batch, mats } from '../world/build.ts';
+import { mats, thing } from '../world/build.ts';
 import { KINDS } from './kinds.ts';
 import * as moves from './moves.ts';
 import * as more from './moves2.ts';
@@ -484,22 +484,7 @@ export function beaten(d, wave) {
 
 // the baby's toys: a little car
 function makeCar() {
-  const b = new Batch();
-  b.box('#ee2f78', 2.6, 0.7, 1.4, 0, 0, 0, 0.08);
-  b.box('#ee2f78', 1.4, 0.6, 1.25, -0.2, 0.6, 0, 0.07);
-  b.box('#bfefff', 0.6, 0.36, 1.3, -0.5, 0.65, 0, 0.025);
-  b.box('#bfefff', 0.5, 0.36, 1.3, 0.18, 0.65, 0, 0.025);
-  for (const x of [-0.85, 0.85]) {
-    for (const z of [-0.72, 0.72]) {
-      b.cyl('#241a38', 0.38, 0.38, 0.26, x, -0.34, z, 0.05, 12, [Math.PI / 2, 0, 0]);
-      b.cyl('#cfd8ea', 0.16, 0.16, 0.3, x, -0.34, z, 0, 8, [Math.PI / 2, 0, 0]);
-    }
-  }
-  for (const z of [-0.45, 0.45]) {
-    b.ball('#fff6b0', 0.15, 1.32, 0.08, z, 0.03);
-  }
-  b.box('#8d93a8', 0.18, 0.2, 1.5, 1.34, -0.25, 0, 0.03);
-  const o = b.mesh(mats.decor);
+  const o = thing('bits_toycar');
   group.add(o);
   return o;
 }

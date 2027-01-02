@@ -3,10 +3,10 @@
 // the others. Everything that counts for play comes from G.time, which all pages share.
 import * as THREE from 'three';
 import { G, V, rng } from './core.ts';
-import { TIME, toon, inkMat } from './toon.ts';
-import { U } from './world/build.ts';
+import { TIME } from './toon.ts';
+import { U, mats } from './world/build.ts';
+import { geo } from './things.ts';
 import { below } from './world/water.ts';
-import { paint } from './rules.ts';
 import { DRAWN, allowed, draw } from './weather.list.ts';
 
 // top, horizon, sun colour and strength, light from above, from below and strength, fog, clouds
@@ -259,25 +259,6 @@ function makeGlows() {
   o.renderOrder = 5;
   return o;
 }
-// a paper lantern that floats, for maps without lamps of their own
-function lanternShape() {
-  const list = [
-    [new THREE.SphereGeometry(0.34, 14, 10).scale(1, 1.15, 1), '#ffd36b'],
-    [new THREE.CylinderGeometry(0.17, 0.22, 0.12, 12), '#ee2f78', 0, 0.4, 0],
-    [new THREE.CylinderGeometry(0.22, 0.17, 0.12, 12), '#ee2f78', 0, -0.4, 0],
-    [new THREE.TorusGeometry(0.345, 0.022, 5, 20).rotateX(Math.PI / 2), '#ff9a3c'],
-    [new THREE.TorusGeometry(0.09, 0.025, 5, 12), '#3a2a66', 0, 0.54, 0],
-    [new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5), '#3a2a66', 0, -0.55, 0],
-    [new THREE.SphereGeometry(0.07, 8, 6), '#ffcb1f', 0, -0.68, 0],
-  ];
-  const o = paint(list),
-    a = o.geo.attributes.aM;
-  // unlit: the lantern is its own light
-  for (let i = 0; i < a.count; i++) {
-    a.setZ(i, 1);
-  }
-  return o;
-}
 function findSpots(m) {
   const W = G.world,
     own = m.glow || m.lamps;
@@ -526,9 +507,10 @@ export function init() {
   moon.frustumCulled = false;
   moon.visible = false;
   glows = makeGlows();
-  const shape = lanternShape();
-  lanterns = new THREE.InstancedMesh(shape.geo, toon(), MOST);
-  ink = new THREE.InstancedMesh(shape.ink, inkMat(0.03), MOST);
+  // a paper lantern that floats, for maps without lamps of their own
+  const [body, line] = geo('bits_paperlantern');
+  lanterns = new THREE.InstancedMesh(body, mats.decor, MOST);
+  ink = new THREE.InstancedMesh(line, mats.ink, MOST);
   ink.instanceMatrix = lanterns.instanceMatrix;
   const disc = new THREE.RingGeometry(0, 1, 24, 4).rotateX(-Math.PI / 2),
     p = disc.attributes.position,
