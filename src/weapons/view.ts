@@ -219,6 +219,7 @@ function fistAway(out) {
   }
 }
 
+const REACH = { y: -0.3, z: -1.05 }; // the left hand in a reload, see updateView
 const NOGRIP = { r: [0, -0.35, -0.3], l: [0, -0.1, 0.7] };
 
 // ---- things the rest of the weapon code tells the view
@@ -601,6 +602,16 @@ export function updateView(dt, s) {
   lh.add(t1);
   t1.set(gr[0], gr[1], gr[2]).applyMatrix4(hold.matrix);
   rh.add(t1);
+  // Careful: a reload once threw the left arm up across the view to the crosshair (hand cannon, a third of the screen).
+  // However high or far forward a reload move takes the hand, it stays low and near
+  if (s.reload >= 0) {
+    if (lh.y > REACH.y) {
+      lh.y = REACH.y + (lh.y - REACH.y) * 0.15;
+    }
+    if (lh.z < REACH.z) {
+      lh.z = REACH.z + (lh.z - REACH.z) * 0.15;
+    }
+  }
   le.set(lh.x - 0.48 * thin, lh.y - 0.42, lh.z + 0.5);
   re.set(rh.x + 0.2, rh.y - 0.5, rh.z + 0.42);
   let rollL = W.rl ?? 2.4,

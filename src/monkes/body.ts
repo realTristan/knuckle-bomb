@@ -8,10 +8,13 @@ import { makeAnim } from '../anim.ts';
 import * as Ends from '../skins/ends.ts';
 import { G, camP, NEAR, CLEAR, M } from './common.ts';
 import { tags } from './tags.ts';
+import { holdOf } from '../anim/holds.ts';
 import { endShow, hatBack } from './events.ts';
 
 // a fur takes a moment to build for the graphics card. Until then it is street clothes
 const furry = (b) => fadeable(b.mat, b.mat.userData.u);
+const box = new THREE.Box3(),
+  dim = new THREE.Vector3();
 const charOf = (p) => clamp(p.look.char | 0, 0, CHARS.length - 1),
   fitOf = (p) => {
     const f = clamp(p.look.fit | 0, 0, FITS.length - 1);
@@ -114,6 +117,14 @@ function gun(m, p) {
     }
   }
   m.anim.hold.add(o);
+  // a small thing to throw vanished inside the fist: nobody could tell that a meteor was coming. Bigger, and on top
+  const H = holdOf(p.w);
+  if (H.toss) {
+    const size = box.setFromObject(o).getSize(dim),
+      grow = clamp(0.65 / (Math.max(size.x, size.y, size.z) * H.s || 1), 1, 2.2);
+    o.scale.multiplyScalar(grow);
+    o.position.y += 0.16;
+  }
   if (o.second) {
     m.anim.hold2.add(o.second);
     o.second.position.set(0, 0, 0);
