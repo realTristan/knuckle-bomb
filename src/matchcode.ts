@@ -1,4 +1,8 @@
-// A match in a few letters: the mode and every rule of js/options.js. No DOM at import, so anything may use it.
+// The rules code: a match (mode and every rule of src/options.ts) in a few letters, and the two lines for it in the
+// match settings. Used by src/ui.ts and src/transfer.ts (copyText). No DOM at import.
+// Careful: codes are shared by players. The order of options.FULL, of the lists and of MODES is part of the format:
+// only add at the end, never reorder. A list may grow up to 32 entries.
+
 import * as options from './options.ts';
 import { SKIES } from './weather.list.ts';
 import { KEYS } from './variants/list.ts';
@@ -7,7 +11,7 @@ const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ',
   MODES = ['match', 'duel', 'horror', 'zombie', ...KEYS];
 // what a rule that is not on or off can be. A new one of those goes in here
 const LISTS = { goal: options.GOALS, sky: SKIES, rule: options.RULE_IDS, kind: ['', ...KEYS] };
-const rules = () =>
+const rules = (): { k: string; list: any[]; size: bigint }[] =>
   Object.keys(options.FULL).flatMap((k) => {
     const list = typeof options.FULL[k] === 'boolean' ? [false, true] : LISTS[k];
     // room to grow, so that a longer list does not change what the codes so far mean
@@ -16,7 +20,7 @@ const rules = () =>
 // mixed up, so that two nearly alike do not look alike
 const MUL = 5318009n,
   ADD = 90017n;
-const inverse = (a, m) => {
+const inverse = (a: bigint, m: bigint): bigint => {
   let [x, y, u, v] = [a % m, m, 1n, 0n];
   while (y) {
     const q = x / y;
@@ -37,6 +41,7 @@ const room = () => {
 };
 const check = (s) => ABC[[...s].reduce((a, c, i) => (a + (i + 1) * ABC.indexOf(c)) % ABC.length, s.length)];
 
+// The code of a mode and its rules.
 export function encode(mode, o) {
   const { len, n } = room();
   let v = 0n;
@@ -78,6 +83,7 @@ export function decode(code) {
   return mode && !v ? { mode, o } : null;
 }
 
+// Copy to the clipboard, also where the modern API is refused. Gives false when it did not work.
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -154,8 +160,12 @@ export function field(mode, o, fixed, use) {
     // say which it was: a room code, a code for another mode that this room cannot take, or nonsense
     const room = input.value.length == 5;
     input.value = '';
-    input.placeholder = room ? 'That is a room code' : c ? 'For another mode' : 'Wrong code';
-    window.G?.audio?.ui?.('error');
+    let hint = c ? 'For another mode' : 'Wrong code';
+    if (room) {
+      hint = 'That is a room code';
+    }
+    input.placeholder = hint;
+    (window as Window & { G?: { audio?: { ui?(name: string): void } } }).G?.audio?.ui?.('error');
   };
   form.append(input, go);
   box.append(form);

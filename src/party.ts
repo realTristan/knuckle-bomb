@@ -1,5 +1,11 @@
-// A private room stays together: the host picks another mode in the lobby, everybody says when they are ready,
-// after a game it is Again or back to the lobby, and the next map of a match is voted for.
+// A private room that stays together: the host picks the mode in the lobby, guests say Ready, after a match it is
+// Again or back to the Lobby, and the next map is voted for. G.party is used by src/ui.ts (lobby, again, esc) and by
+// rules (nextMap). DOM: a Mode sheet, a Ready button, and vote cards under the results.
+// State: ballot (the three maps and votes) lives for one results screen; reset() clears it.
+// Careful: a new mode goes into OWN here (name and tip) and into setGame() (net/api.ts).
+
+import type { Game } from './types/game.ts';
+import type { Room } from './types/net.ts';
 import { MAPS, DRAW, NAMES, picOf } from './maps/list.ts';
 import { KINDS, fits } from './variants/list.ts';
 import { icon } from './icons.ts';
@@ -16,7 +22,7 @@ const TICK = icon('tick', '');
 const CROSS = icon('cross', '');
 const VOTE = 13.4; // the results open 1.4 s in, so 12 s to vote
 
-let G,
+let G: Game,
   sheet,
   modeBtn,
   readyBtn,
@@ -53,18 +59,15 @@ const set = (e, k, v) => {
 const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
 // ---------- the lobby ----------
-const modeOf = (r) =>
-  r.cup
-    ? 'cup'
-    : r.horror
-      ? 'horror'
-      : r.zombie
-        ? 'zombie'
-        : Object.hasOwn(KINDS, r.opts?.kind)
-          ? r.opts.kind
-          : 'match';
+const modeOf = (r: Room) => {
+  const own = ['cup', 'horror', 'zombie'].find((k) => r[k]);
+  if (own) {
+    return own;
+  }
+  return Object.hasOwn(KINDS, r.opts?.kind) ? r.opts.kind : 'match';
+};
 // called by js/ui.js whenever it draws the lobby
-function lobby(r) {
+function lobby(r: Room | null) {
   const box = document.getElementById('room'),
     on = !!r && !r.random && !r.duel;
   if (!box) {
@@ -110,7 +113,7 @@ function lobby(r) {
     li.classList.toggle('pt-ok', !!p && !p.host && G.net.ready(p.id));
   });
   if (!need.hidden) {
-    const go = box.querySelector('[data-act=enter]');
+    const go = box.querySelector<HTMLButtonElement>('[data-act=enter]');
     go.disabled = true;
   }
   // guests fetch the rules of the kind before the match starts
@@ -233,7 +236,7 @@ function results() {
     set(more, 'textContent', 'Again');
     const on = !host && !!G.net.ready(G.me);
     more.classList.toggle('pt-on', on);
-    more.setAttribute('aria-pressed', on);
+    more.setAttribute('aria-pressed', String(on));
   } else {
     more?.classList.remove('pt-on');
   }
@@ -273,7 +276,8 @@ function results() {
   who.hidden = people.length < 2;
   who.replaceChildren(
     ...people.map((p, i) => {
-      const li = el('li', ready[i] ? 'pt-ok' : p.id === chief ? 'pt-host' : ''),
+      const hostMark = p.id === chief ? 'pt-host' : '';
+      const li = el('li', ready[i] ? 'pt-ok' : hostMark),
         tickmark = el('i');
       tickmark.innerHTML = TICK;
       const name = el('span', '', p.id === G.me ? 'You' : p.name);
@@ -286,6 +290,7 @@ function results() {
   );
 }
 
+// Builds the buttons and listens for ballot and vote.
 export function init(g) {
   G = g;
   const menu = document.getElementById('menu'),
@@ -375,6 +380,7 @@ export function init(g) {
   });
 }
 
+// A new match: the vote is gone.
 export function reset() {
   ballot = null;
   sig = '';
@@ -383,6 +389,7 @@ export function reset() {
   cards.hidden = who.hidden = true;
 }
 
+// On the results screen, five times a second.
 export function update() {
   if (G.screen != 'results' || (tick -= G.raw || 0) > 0) {
     return;

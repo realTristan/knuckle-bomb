@@ -1,5 +1,8 @@
-// Nobody is in charge here, so the players check each other: the host looks for somebody who never falls,
-// and everybody looks for a host whose scores or clock do not fit what they saw happen.
+// Nobody is in charge, so pages check each other. The host looks for a player who is hit and never falls; everybody
+// looks for a host whose scores or clock do not fit what they saw. Only counts: block() and doubt() (receive.ts) act.
+// Careful: a new way of paying score (rules.ts addScore) needs its reason here (point, SMALL, ZOMB, SPOOK), or an
+// honest host is taken for a cheat and its guests leave.
+
 import { G } from '../core.ts';
 import { Bucket } from './guard.ts';
 const now = () => performance.now() / 1000,
@@ -20,7 +23,24 @@ const SPOOK = {
 };
 const ZOMB = { zsplat: [1, 4, 12], zwave: [3, 0.1, 2], zchief: [8, 0.05, 2], zescape: [300, 0.02, 2] };
 
+// One per room, round() clears it for the next match.
 export class Watch {
+  declare was: { s: number; t: number }[];
+  declare hurts: Map<string, { to: string; owner: string; hp: number; t: number; missed: number; king: boolean }>;
+  declare gifts: Map<string, number>;
+  declare saw: Map<string, number>;
+  declare cars: Map<string, number>;
+  declare base: Map<string, number>;
+  declare earned: Map<string, number>;
+  declare last: Map<string, number>;
+  declare first: boolean;
+  declare clock: [number, number] | null;
+  declare nanas: number;
+  declare paid: Map<string, Bucket>;
+  declare crown: number;
+  declare gold: Bucket;
+  declare small: Bucket;
+
   constructor() {
     this.was = [];
     this.hurts = new Map();
@@ -29,7 +49,7 @@ export class Watch {
     this.cars = new Map();
     this.round(true);
   }
-  round(first) {
+  round(first?: boolean) {
     this.base = new Map();
     this.earned = new Map();
     this.last = new Map();
@@ -273,11 +293,14 @@ export class Watch {
     if (d.win === 'slain') {
       return D.hp <= D.hpMax * 0.15;
     }
-    return d.win === 'runners'
-      ? G.horror.left < 4 || (Object.keys(D.out).length > 0 && !G.horror.runners().length)
-      : d.win === 'monster'
-        ? !G.horror.runners().length
-        : !m || !G.horror.runners().length;
+    const none = () => !G.horror.runners().length;
+    if (d.win === 'runners') {
+      return G.horror.left < 4 || (Object.keys(D.out).length > 0 && none());
+    }
+    if (d.win === 'monster') {
+      return none();
+    }
+    return !m || none();
   }
   // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
   check(rows, time) {

@@ -1,12 +1,31 @@
-// Two people, and one of them runs the duel. So the other keeps a book of its own: who fell, who did how much harm,
-// how long the round took. A round win that does not fit the book is a lie.
+// The 1v1 book. The other side runs the duel (src/duel.ts), so this page keeps its own record of who fell, the harm and
+// the time, and refuses a round result that does not fit. Not used in a tournament.
+// Careful: note() and load() must hold everything a reloaded page needs (reconnect.ts keepSeat).
+
 import { G } from '../core.ts';
 const now = () => performance.now() / 1000,
   NEAR = 25,
   LONG = 60; // harm that may have got lost on the way, and seconds before time can be up
+// Rounds that win a 1v1, as BEST in src/duel.
 export const WIN = 5;
 
 export class Referee {
+  /** the round the book is at, round wins by player, whether a round runs, draws in a row, whether it is played again */
+  declare n: number;
+  declare wins: Map<string, number>;
+  declare open: boolean;
+  declare draws: number;
+  declare again: boolean;
+  /** this round: who fell, harm done by player, when it began */
+  declare fell: Set<string>;
+  declare harm: Map<string, number>;
+  declare at: number;
+  /** harm may be missing here, I started the round myself, seconds already played, when a round last ended */
+  declare loose: boolean;
+  declare own: boolean;
+  declare spent: number | null;
+  declare ended: number;
+
   constructor() {
     this.clear();
   }
@@ -45,7 +64,7 @@ export class Referee {
   }
   // a round begins: the next one, or the same number once more after a draw
   // mine: I run this duel myself
-  start(d, mine) {
+  start(d, mine?: boolean) {
     // both of us may have begun this round, while the job of host changed hands. Then theirs counts
     const ok =
       mine || this.twice(d) || (!this.open && this.top < WIN && (d.n === this.n + 1 || (this.again && d.n === this.n)));
@@ -53,7 +72,11 @@ export class Referee {
       // the same round goes on after a broken line, with the time and the harm in this book
       const on = d.n === this.n,
         { harm, open } = this;
-      const spent = !on ? null : mine ? (open ? 75 - (G.rules?.duel?.len ?? 75) : null) : this.spent;
+      let spent: number | null = null;
+      if (on) {
+        const played = open ? 75 - (G.rules?.duel?.len ?? 75) : null;
+        spent = mine ? played : this.spent;
+      }
       this.n = d.n;
       this.open = true;
       this.again = false;
@@ -86,7 +109,7 @@ export class Referee {
       this.harm.set(d.by, (this.harm.get(d.by) || 0) + Math.min(100, d.dmg));
     }
   }
-  end(d, mine) {
+  end(d, mine?: boolean) {
     if (mine) {
       this.open = true;
       this.n = d.n;
