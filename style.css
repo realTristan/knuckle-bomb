@@ -437,7 +437,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .lkpanel .cards:has(.word){grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.lkpanel .card.word{min-height:92px;align-content:center}
 
 /* the pause buttons in two columns where there is no height for one */
-@media(max-height:520px) and (orientation:landscape){.pause:not(.prac) .pmain{display:grid;grid-template-columns:1fr 1fr;flex:0 1 560px;min-width:0;gap:10px;padding:16px}.pmain>h2,.pmain>.yel,.pmain>#pcode{grid-column:1/-1}.pmain h2{font-size:24px;margin:0}.pmain>.leaving{grid-column:1/-1}}
+@media(max-height:520px) and (orientation:landscape){.pause:not(.prac) .pmain{display:grid;grid-template-columns:1fr 1fr;flex:0 1 560px;min-width:0;gap:10px;padding:16px}.pmain>h2,.pmain>.yel,.pmain>#pcode{grid-column:1/-1}.pmain h2{font-size:24px;margin:0}.pmain>:is(.leaving,[data-act=leave]){grid-column:1/-1}.pmain:has([data-act=photo]:not([hidden],[style*=none])):not(:has([data-act=restart]:not([hidden])))>[data-act=leave]{grid-column:auto}}
 
 /* no gun in the hand at the wheel. The mech shows what it has ready */
 .driving .h-bm{display:none}.nofuel .h-bl>div+div{display:none}

@@ -225,7 +225,9 @@ function build(esc) {
   // somebody got away: the ride hangs behind them
   const car = esc ? G.escape.model?.() : null;
   if (car) {
-    car.g.position.set(3.8, car.spin ? 6.3 : .2, -14); car.g.rotation.y = 1.25; car.g.scale.setScalar(.85);
+    car.g.rotation.y = 1.25;
+    car.box = new THREE.Box3().setFromObject(car.g);
+    car.g.position.set(3.8, .2, -14); car.g.scale.setScalar(.85);
     g.add(car.g);
   }
   const at = spot();
@@ -301,10 +303,10 @@ function space() {
   const W = G.W, H = G.H, box = s => $(s, root).getBoundingClientRect();
   const head = box('.rs-head'), foot = box('.rfoot'), l = box('.rs-l'), r = box('.rs-r');
   if (W < H) return { x0: 0, x1: W, y0: head.bottom, y1: (l.height ? l.top : r.height ? r.top : foot.top) - 10 };
-  const h1 = $('.wintitle', root), card = $('.rlist', root).offsetWidth, x0 = l.left + card + 8;
-  // the vote sits under the ranking, left of all this
-  // on a short screen the buttons reach under the stage, so it stands above them
-  return { x0, x1: W - x0, y0: head.top + parseFloat(getComputedStyle(h1).fontSize) * 1.7, y1: H < 660 ? $('.rfoot .row', root).getBoundingClientRect().top - 4 : H - 14 };
+  const h1 = $('.wintitle', root), card = Math.max($('.rlist', root).offsetWidth, $('.pt-res', root)?.offsetWidth || 0), x0 = l.left + card + 8;
+  // the vote sits under the ranking, left of all this. A name plate is two lines at most
+  const tag = $('.rs-tags b', root), th = tag ? parseFloat(getComputedStyle(tag).fontSize) * 2.3 + 10 : 0;
+  return { x0, x1: W - x0, y0: head.top + parseFloat(getComputedStyle(h1).fontSize) * 1.7, y1: H - 14, head: head.bottom, row: box('.rfoot .row'), th };
 }
 const P = V();
 export function frame(raw) {
@@ -330,25 +332,42 @@ export function frame(raw) {
     m.g.scale.set(1 + sq * .18, 1 - sq * .2, 1 + sq * .18);
     m.tick(raw, fall ? SAD : m.s);
   }
-  if (q.car?.spin && !calm) { q.car.spin.rotation.y += 14 * raw; q.car.tail.rotation.x += 22 * raw; q.car.g.position.y = 6.3 + Math.sin(q.t * 1.7) * .25; }
+  if (q.car?.spin && !calm) { q.car.spin.rotation.y += 14 * raw; q.car.tail.rotation.x += 22 * raw; }
   if ((q.next -= raw) < 0 && q.cheer && !calm && q.t < 9) {
     q.next = .5;
     G.fx?.confetti?.(q.g.localToWorld(V((Math.random() - .5) * 8, 6, -1)));
   }
   if ((q.look -= raw) < 0 || q.w != G.W || q.h != G.H) { q.look = .25; q.w = G.W; q.h = G.H; q.box = space(); }
   const b = q.box, c = G.cam, S = q.at;
-  // pixels for one metre: as big as the space allows
-  const px = Math.max(12, Math.min((b.x1 - b.x0) / ACROSS, (b.y1 - b.y0) / HIGH));
-  const dist = G.H / (2 * px * TAN), sway = calm ? 0 : Math.sin(q.t * .25) * .5;
+  const cx = (b.x0 + b.x1) / 2;
+  let y1 = b.y1, px, dist, cy;
+  for (let i = 0; i < 8; i++) {
+    // pixels for one metre: as big as the space allows. The floor of the stage stands on the bottom of it
+    px = Math.max(12, Math.min((b.x1 - b.x0) / ACROSS, (y1 - b.y0) / HIGH));
+    dist = G.H / (2 * px * TAN);
+    cy = y1 - Math.max(0, y1 - b.y0 - HIGH * px) * .4 - (MID + .4) * px;
+    if (!b.row || cx + 3.5 * px < b.row.left) break;
+    // the name on the lowest block, which has to end over the buttons
+    const over = cy + ((MID + .5 - .55) / (dist - .95) - .5 / dist) * px * dist + 5 + b.th - (b.row.top - 6);
+    if (over < 1) break;
+    y1 -= over;
+  }
+  const sway = calm ? 0 : Math.sin(q.t * .25) * .5;
   // whatever stands between the camera and the stage is simply not drawn
   c.fov = 34; c.aspect = G.W / G.H; c.near = Math.max(1, dist - 3.4);
   // a touch from above, so the horizon runs behind their chests
   P.set(sway, MID + .5, dist); q.g.localToWorld(P); c.position.copy(P);
   P.set(0, MID, 0); q.g.localToWorld(P); c.lookAt(P);
-  // the floor of the stage stands on the bottom of the space
-  const cx = (b.x0 + b.x1) / 2, cy = b.y1 - Math.max(0, b.y1 - b.y0 - HIGH * px) * .4 - (MID + .4) * px;
   c.setViewOffset(G.W, G.H, G.W / 2 - cx, G.H / 2 - cy, G.W, G.H);
   c.updateMatrixWorld();
+  // the chopper hangs between the headline and the heads, as big as fits there
+  if (q.car?.spin && b.head) {
+    const { min, max } = q.car.box, top = b.head + 12, room = cy - (4.2 - MID) * px - top;
+    const size = clamp(room / ((max.y - min.y) * px * dist / (dist + 14)), .4, .85);
+    const high = MID + .5 - ((top - cy) / (px * dist) + .5 / dist) * (dist + 14 - max.z * size);
+    q.car.g.scale.setScalar(size);
+    q.car.g.position.y = high - max.y * size - .25 + (calm ? 0 : Math.sin(q.t * 1.7) * .25);
+  }
   // the dome of the sky is small and sits round the camera: it has to stay past the near edge
   G.world.env?.sky.scale.setScalar(20);
   // the haze of the map stays far off, whatever it is during the game

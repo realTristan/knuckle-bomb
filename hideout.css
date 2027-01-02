@@ -3,7 +3,7 @@
 .dn-homebtn svg{width:58%;height:58%}
 @media(max-width:820px) and (orientation:portrait){#bar .myid{grid-area:3/1/4/3}#bar .dn-homebtn{grid-area:3/3;width:52px!important;height:48px}}
 @media(max-width:900px) and (orientation:landscape){.home .who{gap:8px}}
-@media(max-width:760px) and (orientation:landscape){#bar .myrank{display:none}}
+@media(max-width:760px) and (orientation:landscape){#bar .myrank{display:none}#bar .myid .myname{padding-left:12px}}
 #hud.dn .h-top .goal,#hud.dn .h-tl,#hud.dn #clock,#hud.dn .h-bl,#hud.dn #chaos,#hud.dn #feed{display:none}
 #hud.dn:not(.dn-armed) .h-br,#hud.dn:not(.dn-armed) .h-bm{display:none}
 #dn-hud{position:fixed;left:max(14px,env(safe-area-inset-left));top:14px;z-index:5;display:flex;align-items:center;gap:10px}

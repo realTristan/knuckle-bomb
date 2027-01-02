@@ -95,3 +95,5 @@ html.calm #stedge,html.calm #stedge::after,html.calm #stw.no,html.calm #stf.no{a
 .scoped #stf{display:none}
 /* on a small phone the column is narrow: a line without a key (style.css) may break */
 .touch #hint.nokey{white-space:normal;text-align:center}.touch #hint.nokey b{font-size:12px}
+
+@media(max-width:760px) and (orientation:landscape){.cfg .seg button{padding:0 5px;font-size:12px}.cfg .seg:has(button:nth-child(4)) button{padding:0 4px}.cfg .seg{flex-wrap:nowrap;gap:8px}}

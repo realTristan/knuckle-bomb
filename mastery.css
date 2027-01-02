@@ -14,3 +14,4 @@
 @keyframes ms-pop{from{transform:scale(.4) rotate(-14deg);opacity:0}}
 @media(max-height:520px){.ms-strip{padding:5px 10px}.ms-row{min-height:46px;gap:9px}.ms-row>:first-child{width:36px!important;height:36px}.ms-news{gap:4px}.ms-news li{padding:2px 8px;font-size:13px}.ms-news .ms-bdg{width:24px}}
 @media(prefers-reduced-motion:reduce){.card>.ms-mark,.ms-face,.ms-news li{animation:none}}
+@media(max-width:760px) and (orientation:landscape){.ms-row{gap:7px}.ms-row>:first-child{width:30px!important;height:30px}.ms-top :is(b,span){font-size:13px}.btn.ms-use{padding:0 9px;font-size:12px}}

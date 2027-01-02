@@ -77,6 +77,6 @@
 .gl-match .btn{flex:none;min-height:40px;padding:0 12px;font-size:13px;box-shadow:0 4px 0 var(--ink)}
 
 @media(max-width:900px) and (orientation:landscape){.home .corner{width:min(238px,100vw - var(--side) - 2*var(--e) - 12px);gap:7px}.corner>.next .pic{display:none}.gl-btn,.gl-flag{min-height:42px;padding:4px 8px;gap:6px;font-size:12px}.gl-btn svg{width:22px;height:22px}.gl-btn b{font-size:12px}.gl-flag{gap:0 6px}.gl-flag b{font-size:12px}.gl-flag small{font-size:12px}}
-@media(max-width:760px) and (orientation:landscape){.home .corner{width:196px}}
+@media(max-width:760px) and (orientation:landscape){.home .corner{width:196px}.gl-btn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 6px}.gl-btn svg{grid-row:span 2}.gl-btn b{margin:0}}
 @media(max-width:820px) and (orientation:portrait){.home .corner{width:auto}.gl-btn,.gl-flag{min-height:44px;padding-block:4px}}
 @media(prefers-reduced-motion:reduce){.gl-fall{display:none}.gl-mark svg,.gl-btn svg,.gl-sheet,.gl-body li,.gl-season li,.gl-past>div,.gl-match .no input{animation:none!important}}
