@@ -422,7 +422,7 @@ function controls(b, glow, hang, post) {
         -72 + i * 2.1,
         Math.PI / 2,
         1,
-        bad ? '' : (i + j) % 2 ? '#1f6f4a' : '#215b80',
+        bad ? '' : ['#215b80', '#1f6f4a'][(i + j) % 2],
       );
     }
   }
