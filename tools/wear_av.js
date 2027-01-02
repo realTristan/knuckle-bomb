@@ -813,8 +813,11 @@ NEW.apegod={suit:1,glove:'#ffc83d',shoe:'#ffc83d',sole:'#fffaf0',cuff:'#fffaf0',
   p_(tailOf(.12),PEARL,{sk:1,cl:1,tag:'fur'});p_(U(0,[1,2,3,4].map(i=>To(TL[i],dir(TL[i-1],TL[i+1]),.128,.038))),AU,{...AU_,tag:'fur',cs:.6});p_(flame(TL[5],near(TL[5],[.86,1.9,-1.14],.8),[.64,2.16,-1.16],.17),'#ff4fb8',{e:1,tag:'fur',cs:.6,cf:PINKF(TL[5][1],.7)});
   lids(X)}};
 
-// places in FITS: twelve from 35 on, the prestige ones from 59 on
-const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod'],PLACE=i=>i<12?35+i:47+i;
+// ========== Zombies and Horror, 69 and 70 ==========
+// (patient0 and slasher go here)
+
+// places in FITS: twelve from 35 on, the prestige ones from 59 on, those of Zombies and Horror from 69 on
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher'],PLACE=i=>i<12?35+i:47+i;
 ORDER_.forEach((n,i)=>{if(!NEW[n])return;CLOTHES['av_'+n]=NEW[n];WEAR[PLACE(i)]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
 const stone=p=>{if(p.o.keep)return p;
