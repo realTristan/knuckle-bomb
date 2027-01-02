@@ -134,8 +134,10 @@ async function write({meta,data,list:was},done){
  const{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await E.ready;await S.ready;
  const fresh=done&&!LETTER&&new Set(done.map(packOf)),packs={},size={},mesh={},rigs=[],DATA=LETTER?DIR+'/guns':DIR,old=fs.existsSync(DATA)?fs.readdirSync(DATA):[],had=LETTER&&fs.existsSync(FILE)?Object.keys(JSON.parse(fs.readFileSync(FILE,'utf8').replace(/^[^{]*|;\s*$/g,'')).packs):[];let tris=0;
  const names={},keep=k=>fresh&&was?.packs[packOf(k)]&&!fresh.has(packOf(k));
+ // the rigs of what is kept stay where they are: put them all down first, or a new rig takes a number that is spoken for
+ for(const k in data)if(keep(k)&&was.mesh[k][12])rigs[was.mesh[k][12]-1]=was.rigs[was.mesh[k][12]-1];
  for(const k in data){
-  if(keep(k)){const q=was.mesh[k],pack=packOf(k);if(q[12])rigs[q[12]-1]=was.rigs[q[12]-1];mesh[k]=q;names[pack]=was.packs[pack];tris+=q[3]/3;continue}
+  if(keep(k)){const q=was.mesh[k],pack=packOf(k);mesh[k]=q;names[pack]=was.packs[pack];tris+=q[3]/3;continue}
   const m=meta[k],d=data[k],pack=packOf(k),list=packs[pack]||(packs[pack]=[]);tris+=m.t/3;m.key=k;
   if(m.n>65535)throw Error(k+' has too many vertices');
   const f=far(S,m,d),o=order(E,m,d,f),b=squeeze(m,o);
