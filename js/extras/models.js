@@ -4,6 +4,7 @@ import { toon } from '../toon.js';
 import { paint } from '../rules.js';
 import { G } from '../core.js';
 import { thing } from '../world/build.js';
+import { GRAND_PETS, GRAND_ENTRIES, grandStill } from './grand.js';
 
 const INK = '#1c1230', WHITE = '#fff6e6';
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) => new THREE.SphereGeometry(r, d, Math.round(d * .7)).scale(x, y, z);
@@ -97,7 +98,7 @@ const PETS = [null,
       seg(.06, .2, 0, .55, -.38, -.5), [ball(.08), c, 0, .7, -.47], [ball(.05), c, 0, .38, -.34]];
   }, 1)),
 ];
-export const pet = i => PETS[i]();
+export const pet = i => (GRAND_PETS[i] || PETS[i])();
 
 // ---------- what you arrive in. Each returns a group with the parts that move by name ----------
 const named = (o, name, x = 0, y = 0, z = 0) => { o.name = name; o.position.set(x, y, z); return o; };
@@ -177,11 +178,12 @@ const ENTRIES = [null,
     return named(hinge, 'w' + i);
   }), named(part('stalk', () => [[cyl(.11, .17, .34, 8), '#8f9a2a', 0, .1, 0], [cyl(.13, .11, .22, 8).rotateZ(-.25), '#6b4320', .03, .36, 0]]), 'lid', bend(4), 4)),
 ];
-export const entry = i => ENTRIES[i]();
+export const entry = i => (GRAND_ENTRIES[i] || ENTRIES[i])();
 // what a picture of one is taken of
 export function exModel(kind, i) {
-  if (kind == 'pet') return pet(i);
+  if (kind == 'pet') { const o = pet(i); o.userData.fx?.removeFromParent(); return o; }
   const o = entry(i);
+  if (GRAND_ENTRIES[i]) return grandStill(i, o);
   if (i == 3) o.getObjectByName('chute').position.y = 0;
   if (i == 4) o.getObjectByName('leaf').rotation.y = -.9;
   if (i == 6) for (let n = 0; n < 2; n++) o.getObjectByName('w' + n).getObjectByName('flap').rotation.x = .6;

@@ -570,6 +570,7 @@ function drawOne(m, p, dt, raw) {
   if (come) {
     const s = Math.sin(m.g.rotation.y), c = Math.cos(m.g.rotation.y);
     m.g.position.x += (come.x * c + come.z * s) * sc; m.g.position.y += come.y * sc; m.g.position.z += (come.z * c - come.x * s) * sc;
+    m.g.rotation.y += come.turn;
     if (come.hide) m.g.visible = false;
   }
   B.copy(m.vis).y += 1.5 * sc;
@@ -607,6 +608,8 @@ function drawOne(m, p, dt, raw) {
       // the winner does the dance they brought
       if (at == 0 && state.play == 'victory' && (state.dance = danceKey(p.look.dance))) state.play = 'dance';
     }
+    // some arrive down on one knee
+    if (come?.kneel) { state.play = 'dance'; state.dance = 'kneel'; state.fx = null; state.gun = null; }
     m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > .5;
     m.body.still = m.d > (G.low ? 14 : 45);
     m.anim.update(dt, state);

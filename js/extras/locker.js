@@ -20,7 +20,7 @@ const el = (t, c, txt) => {
 export function makeExtras(api) {
   const { G } = api, row = el('div', 'ex-parts');
   let part = 'dance', cards = [], kit = 0, scene = null, trails = null, entries = null, pets = [], pet = null, t = 0, due = 0, again = 0, on = false;
-  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false };
+  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false, turn: 0, kneel: false };
   row.hidden = true;
   for (const [k, n] of PARTS) {
     const b = el('button', 'slot ex-part', n);
@@ -130,7 +130,7 @@ export function makeExtras(api) {
   // ---------- on the stage ----------
   // stage: the scene, at: where the monke stands (feet). Returns how to draw him
   function tick(dt, stage, at) {
-    out.x = out.y = out.z = 0; out.hide = false; out.dance = null; out.fly = false;
+    out.x = out.y = out.z = out.turn = 0; out.kneel = false; out.hide = false; out.dance = null; out.fly = false;
     if (!on) return out;
     if (!scene) { scene = stage; trails = makeTrails(scene); entries = makeEntries(scene); }
     t += dt;
@@ -141,10 +141,10 @@ export function makeExtras(api) {
       if ((due -= dt) <= 0) { due = everyOf(trail); trails.emit(trail, at.x + .45, at.y + out.y + 1.2, at.z - .3, 4.5, 0, 1.2, 1.2); }
     }
     trails.update(dt);
-    if (ent && (again -= dt) <= 0) { again = 2.4; entries.play(ent, 'me', at.x, 0, at.z, .3, (n, p) => G.audio?.play?.(n, { own: 1, vol: .5 })); }
+    if (ent && (again -= dt) <= 0) { again = 2.8; entries.play(ent, 'me', at.x, 0, at.z, .3, (n, p) => G.audio?.play?.(n, { own: 1, vol: .5 })); }
     entries.update(dt);
     const o = entries.off('me');
-    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; }
+    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; out.turn = o.turn; out.kneel = o.kneel; }
     if (pet?.kind != kind) {
       if (pet) scene.remove(pet.g);
       pet = kind ? pets[kind] ||= makePet(kind) : null;

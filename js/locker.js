@@ -107,7 +107,10 @@ export const made = {};
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
-  // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own
+  // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own.
+  // The prestige ones of both are in a pack of their own
+  const grand = /^ex:(pet|entry):[789]$/.test(key);
+  if (grand) { if (packed('pres')) return true; need('pres'); return false; }
   if (key.startsWith('ex:entry')) {
     if (!packed('match')) { need('match'); return false; }
     if (key != 'ex:entry:1' || A.has('piano')) return true;
@@ -1237,13 +1240,14 @@ export function update(g, raw) {
   st.dance = null;
   if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
   if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
+  if (ex.kneel) { st.play = 'dance'; st.dance = 'kneel'; }
   if (due) {
     if (M.mode == 'rest' && !startEnd(due)) fling(M, V(due.x * 10, 10, 2));
     due = null;
   }
   if (ending) endStep(raw);
   else {
-    M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide;
+    M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide; M.show.g.rotation.y = ex.turn;
     M.show.tick(raw, st);
   }
   // its mesh was still on the way

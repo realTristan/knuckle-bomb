@@ -4,6 +4,9 @@ const run = require('./run.js'), fs = require('fs'), [out] = process.argv.slice(
 run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
   const l = await p.evaluate(async () => {
     const T = await import('three'), { makeAnim } = await import('/js/anim.js'), { makeTrails, everyOf } = await import('/js/extras/trails.js'), { LISTS, danceKey } = await import('/js/extras/list.js');
+    const things = await import('/js/things.js'), build = await import('/js/world/build.js');
+    await things.need('pres');
+    if (!build.mats.decor) build.makeMaterials();
     const N = 24, S = 128, gl = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), got = {}, random = Math.random;
     gl.setSize(S * 2, S * 2, false); gl.outputColorSpace = G.gl.outputColorSpace; gl.toneMapping = G.gl.toneMapping; gl.toneMappingExposure = G.gl.toneMappingExposure;
     const seed = n => { let s = n; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; };
@@ -33,7 +36,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
         hold.position.set(1.15, y, 0); hold.rotation.set(0, .55, -.2);
         if ((due -= dt) <= 1e-6) {
           due += every;
-          if (i) trails.emit(i, .2, y + 1, .5, i == 2 || i == 4 || i == 3 || i == 5 ? -9 : -8, 0, 1.2, 1.8);
+          if (i) trails.emit(i, .2, y + 1, .5, i > 6 ? -6 : i == 2 || i == 4 || i == 3 || i == 5 ? -9 : -8, 0, i == 10 ? -2.1 : i > 6 ? .35 : 1.2, i > 6 ? 1.4 : 1.8);
           else { const m = new T.Mesh(ball, hot); m.position.set(.3 + Math.random() * .2, y + .9, .2); m.userData.v = new T.Vector3(-4 - Math.random(), -2.6 + Math.random(), 0); scene.add(m); puffs.push({ m, t: 0 }); }
         }
         for (const q of puffs) { q.t += dt; q.m.position.addScaledVector(q.m.userData.v, dt); q.m.scale.setScalar(Math.max(.001, 1 - q.t / .6)); }
