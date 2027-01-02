@@ -131,6 +131,14 @@ export const S: Record<string, any> = {
     hush(0.6, 0.4);
     tone('sine', 64, 46, 0.13, 0.9);
     tone('sine', 58, 42, 0.15, 0.7, { dl: 0.17 });
+    // Careful: a laptop plays nothing of the two above, these are what is heard there
+    tone('triangle', 232, 168, 0.13, 0.85);
+    tone('triangle', 210, 152, 0.15, 0.7, { dl: 0.17 });
+  },
+  // back again after a death: up you go
+  respawn() {
+    tone('sine', 220, 660, 0.18, 0.5);
+    notes('triangle', 523, [0, 7, 12], 0.06, 0.16, 0.28, { dl: 0.06, rv: 0.3 });
   },
   // bananas and progress
   coin() {
@@ -635,7 +643,8 @@ Object.assign(S, {
   },
   ex_tut() {
     for (let i = 0; i < 3; i++) {
-      noise('bandpass', 3400, 2200, 0.025, 0.6, { dl: i * 0.2, q: 7 });
+      noise('bandpass', 3400, 2200, 0.03, 1.4, { dl: i * 0.2, q: 5 });
+      tone('triangle', 520, 300, 0.05, 0.4, { dl: i * 0.2 });
     }
   },
   ex_thumb() {
@@ -688,7 +697,7 @@ Object.assign(S, {
   },
   // dead channel
   ex_static() {
-    noise('highpass', 1800, 2600, 1.5, 0.22, { dl: 0.4, a: 0.06 });
+    noise('bandpass', 2000, 2600, 1.3, 0.16, { dl: 0.4, a: 0.06, q: 0.8 });
     tone('sine', 7600, 7600, 1.4, 0.025, { dl: 0.4 });
     tone('square', 60, 58, 1.4, 0.07, { dl: 0.42, lp: 500 });
     tone('sine', 110, 40, 0.25, 0.8, { dl: 0.29 });

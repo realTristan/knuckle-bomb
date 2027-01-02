@@ -36,9 +36,9 @@ export const UI = {
     notes('sine', 1568, [0, 7, 12], 0.07, 0.2, 0.07, { dl: 0.08, rv: 0.5 });
   },
   error() {
-    tone('square', 196, 185, 0.1, 0.2, { lp: 800 });
-    tone('square', 147, 139, 0.17, 0.22, { lp: 800, dl: 0.12 });
-    tone('sine', 110, 80, 0.2, 0.4, { dl: 0.12 });
+    tone('square', 392, 370, 0.1, 0.2, { lp: 1600 });
+    tone('square', 294, 278, 0.17, 0.22, { lp: 1600, dl: 0.12 });
+    tone('sine', 220, 160, 0.2, 0.4, { dl: 0.12 });
   },
   start() {
     notes('triangle', 392, [0, 4, 7, 12, 16, 19], 0.065, 0.2, 0.24, { rv: 0.4 });
@@ -120,11 +120,11 @@ export const LOUD = {
   hit: 1.9,
   swap: 2,
   empty: 1.5,
-  low: 0.7,
+  low: 1.1,
   whistle: 0.6,
   hurt: 1.8,
   yell: 1.4,
-  error: 0.6,
+  error: 1,
   hover: 1.6,
 };
 // distance where it is half as loud

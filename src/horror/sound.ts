@@ -44,6 +44,9 @@ export default {
           p.drop(46, 1, 0.13, { dirt: 2, from: 1.2 });
           p.struck('skin', 62, 0.5, { d: 0.3 });
           p.drop(39, 0.8, 0.16, { dirt: 2, from: 1, dl: 0.17 });
+          // an octave or two up, for small speakers
+          p.struck('skin', 190, 0.55, { d: 0.3 });
+          p.struck('skin', 165, 0.45, { d: 0.3, dl: 0.17 });
         },
         1.1,
         { takes: 2, wild: 0.01 },
@@ -149,6 +152,7 @@ export default {
         0.8,
         (p) => {
           p.noise('lowpass', 120, 60, 0.7, 0.3, { a: 0.3 });
+          p.say('m', [190, 150], 0.7, 0.16, { breath: 0.2 });
         },
         0.2,
       );
@@ -864,6 +868,9 @@ export function bar(s, o, tone, noise, fear) {
   if (b == 0) {
     tone('sawtooth', root * 2, root * 2, 3.4, 0.2, { ...o, a: 0.7, stay: 0.4, lp: 210 });
     tone('sine', root, root, 3.4, 0.5, { ...o, a: 0.5, stay: 0.5 });
+    // the same note two and three octaves up: all that a small speaker has of it
+    tone('triangle', root * 4, root * 4, 3.4, 0.11, { ...o, a: 0.9, stay: 0.4 });
+    tone('triangle', root * 8, root * 7.96, 3.4, 0.035, { ...o, a: 1.2, stay: 0.3 });
   }
   if (b == 8 && m % 2) {
     tone('triangle', root * 8 * semi(1), root * 8 * semi(1.3), 1.8, 0.06, { ...o, a: 0.6, stay: 0.3 });
@@ -879,6 +886,7 @@ export function bar(s, o, tone, noise, fear) {
   }
   if (fear > 0.4 && b % 4 == 0) {
     tone('sine', 92, 40, 0.22, 0.4 + fear * 0.4, o);
+    tone('triangle', 220, 120, 0.18, 0.18 + fear * 0.2, o);
   }
   if (fear > 0.7 && b % 2) {
     noise('highpass', 6200, 5200, 0.03, 0.1, o);
