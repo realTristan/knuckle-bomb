@@ -121,7 +121,7 @@ ${Object.entries(HALL)
 </section>
 <section class="screen panel pause" data-s="pause" hidden>
   <div class="scroll"><div class="pcols"><div class="pmain"><h2>Paused</h2><p class="goeson" hidden>The game goes on</p>
-    <div id="pcode" hidden><span class="lab">Room code</span><b class="roomcode"></b><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
+    <div id="pcode" hidden><div><span class="lab">Room code</span><b class="roomcode"></b></div><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <button class="btn yel big" data-act="resume" data-snd="start">Resume</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button>
