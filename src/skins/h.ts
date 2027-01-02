@@ -27,7 +27,7 @@ export default [
       // a loose plate rattles, a little cog turns
       if (!i) {
         b.sit(o, 0.2, 0.55, 0.005);
-        o.rotateZ(0.07 * Math.sin(t * 23) * ((t * 0.6) % 1 < 0.25));
+        o.rotateZ(0.07 * Math.sin(t * 23) * +((t * 0.6) % 1 < 0.25));
         return;
       }
       if (i == 1) {
@@ -574,14 +574,16 @@ export default [
         p.drop(f * 0.6, v * 0.6, 0.09, { dl: t });
       };
       if (q) {
-        return n % 16 == 15
-          ? take('*kong hoo', 0.24, (p) => p.say('ou', [180, 300, 240], 0.2, 1, { size: 0.65, rough: 0.6 }), 1)
-          : n % 4 == 3
-            ? 0
-            : take('*kong q', 0.13, (p) => chest(p, 0, 1, 92), n % 4 ? 0.75 : 1, {
-                rate: semi([0, 5, 3][n % 4]),
-                wild: 0.04,
-              });
+        if (n % 16 == 15) {
+          return take('*kong hoo', 0.24, (p) => p.say('ou', [180, 300, 240], 0.2, 1, { size: 0.65, rough: 0.6 }), 1);
+        } else if (n % 4 == 3) {
+          return 0;
+        } else {
+          return take('*kong q', 0.13, (p) => chest(p, 0, 1, 92), n % 4 ? 0.75 : 1, {
+            rate: semi([0, 5, 3][n % 4]),
+            wild: 0.04,
+          });
+        }
       }
       take('*kong', 1, (p) => {
         chest(p, 0, 1, 88);

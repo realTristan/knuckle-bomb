@@ -1,4 +1,9 @@
 // Pack f: hammers, sticks and things that were not meant for this. What every field means is in README.md
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { bump, ease, ramp, hinge, grow } from './kit.ts';
 import {
@@ -715,8 +720,16 @@ function shape(s) {
   TU.crossVectors(TS, TT);
   const back = s.state === 3 ? min(1, (s.t - s.at) / BACK) : 0,
     held = s.state === 1 || s.state === 2;
-  const wave = (held ? 0.34 * exp(-s.stuck * 9) : s.state ? 0 : 0.2) * min(1, len / 5),
-    sag = held ? -0.25 * min(1, s.stuck * 6) : 0.22 * (s.state ? 0 : 1);
+  let waveBy;
+  if (held) {
+    waveBy = 0.34 * exp(-s.stuck * 9);
+  } else if (s.state) {
+    waveBy = 0;
+  } else {
+    waveBy = 0.2;
+  }
+  const wave = waveBy * min(1, len / 5);
+  const sag = held ? -0.25 * min(1, s.stuck * 6) : 0.22 * (s.state ? 0 : 1);
   const curl = back ? sin(min(1, back * 1.2) * PI) * min(1, len * 0.2) : 0;
   for (let i = 0; i <= SEG; i++) {
     const u = i / SEG,
@@ -895,7 +908,15 @@ export default {
     fire(p, o, d, s, mine) {
       const m = TAPS.step(p);
       blow(p, o, d, s, mine, m, 3.4, 0.5, (at, who) => {
-        say(p, m.big && who ? 'clawhammer_bonk' : 'clawhammer_tink', at, { pitch: m.big ? 0.8 : m.dir > 0 ? 1.19 : 1 });
+        let pitch;
+        if (m.big) {
+          pitch = 0.8;
+        } else if (m.dir > 0) {
+          pitch = 1.19;
+        } else {
+          pitch = 1;
+        }
+        say(p, m.big && who ? 'clawhammer_bonk' : 'clawhammer_tink', at, { pitch });
         stars(at, m.big ? 10 : 4, ['#ffffff', '#ffcb1f', '#ff8a1e'], m.big ? 12 : 8);
         flash(at, m.big ? 0.55 : 0.22);
         if (who && m.big) {
@@ -1291,7 +1312,15 @@ export default {
         k.after(p, 0.1, (p) => say(p, 'crowbar_hook', p.p));
       }
       blow(p, o, d, s, mine, m, 3.6, 0.5, (at, who) => {
-        say(p, 'crowbar_clank', at, { pitch: (who ? 0.84 : 1.1) * (m.hook ? 0.8 : m.dir > 0 ? 1 : 1.12) });
+        let pitch2;
+        if (m.hook) {
+          pitch2 = 0.8;
+        } else if (m.dir > 0) {
+          pitch2 = 1;
+        } else {
+          pitch2 = 1.12;
+        }
+        say(p, 'crowbar_clank', at, { pitch: (who ? 0.84 : 1.1) * pitch2 });
         stars(at, m.hook ? 9 : 6, ['#ff7a10', '#ffcb1f', '#ffffff'], 10);
         flash(at, m.hook ? 0.5 : 0.32);
         if (!who) {
@@ -1906,7 +1935,7 @@ export default {
     },
     hold: { p: [-0.3, 0.98, 0.34], s: 0.86, k: 0.1, act: GIG.act },
     move(b, m) {
-      const w = exp(-m.act * 3) * (m.act < 2.5) + bump(m.inspect || 0, 0.25, 0.8);
+      const w = exp(-m.act * 3) * +(m.act < 2.5) + bump(m.inspect || 0, 0.25, 0.8);
       b.strings.position.x = 0.012 * sin(m.t * 190) * w;
       b.strings.position.y = 0.009 * cos(m.t * 173) * w;
       hinge(b.whammy, 'x', 0.09 * sin(m.t * 27) * w, 0, 0.15, 1.76);
@@ -2063,7 +2092,7 @@ export default {
     },
     hold: { p: [-0.22, 0.96, 0.44], s: 0.84, k: 0.1, act: TRAFFIC.act },
     move(b, m) {
-      const w = exp(-m.act * 3.2) * (m.act < 2);
+      const w = exp(-m.act * 3.2) * +(m.act < 2);
       hinge(b.plate, 'z', 0.03 * sin(m.t * 2.1) + 0.32 * sin(m.act * 47) * w, 0, -0.07, 1.78);
     },
     // a big sheet of tin in the wind
@@ -2146,7 +2175,15 @@ export default {
       blow(p, o, d, s, mine, m, 3.7, 0.48, (at) => {
         const c = hueOf(0),
           c2 = hueOf(0.33);
-        say(p, 'glowstick_zap', at, { pitch: m.last ? 0.75 : m.dir > 0 ? 1 : 1.19 });
+        let pitch3;
+        if (m.last) {
+          pitch3 = 0.75;
+        } else if (m.dir > 0) {
+          pitch3 = 1;
+        } else {
+          pitch3 = 1.19;
+        }
+        say(p, 'glowstick_zap', at, { pitch: pitch3 });
         stars(at, m.last ? 14 : 8, ['#ffffff', c, c2], m.last ? 15 : 11);
         flash(at, m.last ? 0.7 : 0.4, c);
         ring(at, m.last ? 3.2 : 1.9, 0.26, c);

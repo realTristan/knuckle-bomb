@@ -487,11 +487,13 @@ export default [
       };
       const sigh = (p, t, d, v) => p.say('aaou', [260, 210, 130], d, v, { dl: t, breath: 1, size: 1.25 });
       if (q) {
-        return n % 8 == 4
-          ? take('*reap toll', 0.4, (p) => toll(p, 0, 196, 1, 0.35), 0.9)
-          : n % 8 == 6
-            ? take('*reap sigh', 0.2, (p) => sigh(p, 0, 0.18, 1), 0.7)
-            : take('*reap q' + (n % 2), 0.1, (p) => swish(p, 0, n % 2 ? 0.06 : 0.085, 1), 0.65, { wild: 0.08 });
+        if (n % 8 == 4) {
+          return take('*reap toll', 0.4, (p) => toll(p, 0, 196, 1, 0.35), 0.9);
+        } else if (n % 8 == 6) {
+          return take('*reap sigh', 0.2, (p) => sigh(p, 0, 0.18, 1), 0.7);
+        } else {
+          return take('*reap q' + (n % 2), 0.1, (p) => swish(p, 0, n % 2 ? 0.06 : 0.085, 1), 0.65, { wild: 0.08 });
+        }
       }
       take(
         '*reap',

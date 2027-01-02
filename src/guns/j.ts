@@ -1,9 +1,14 @@
 // Pack j: the back scratcher, and five streak items with a big finish. What every field means is in README.md
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { big } from '../core.ts';
 import { land, sky, shout } from './g.ts';
 import { pose, inHand, others, land as strikes, feel, say, stars, streak, sweep, bits } from './melee.ts';
-import { bump, hinge } from './kit.ts';
+import { hinge } from './kit.ts';
 const { sin, cos, hypot, min, max, floor: whole, atan2, PI } = Math;
 
 // no bounds: the little stage of the locker, where everything is small
@@ -381,7 +386,15 @@ export default {
       }
       k.swing(p, mine, { dmg: leap ? 28 : 15, knock: leap ? 14 : 2, up: leap ? 0.4 : 0.05, reach, wide, lag });
       strikes(p, lag, reach, wide, (at, who) => {
-        say(p, who ? 'claws_flesh' : 'claws_wall', at, { pitch: leap ? 0.82 : left ? 0.92 : 1.08 });
+        let pitch;
+        if (leap) {
+          pitch = 0.82;
+        } else if (left) {
+          pitch = 0.92;
+        } else {
+          pitch = 1.08;
+        }
+        say(p, who ? 'claws_flesh' : 'claws_wall', at, { pitch });
         feel(p, who, leap ? 0.4 : 0.1);
         for (const way of leap ? [1, -1] : [1]) {
           k.add('claws_cut', p.id, mine, at, d, s, { tilt: leap ? way * 0.75 : tilt, size: leap ? 1.5 : 0.9 });
@@ -638,8 +651,15 @@ export default {
       const b = spot(p, o, d, 90),
         tap = !(x >= 0),
         a = k.V();
-      const deg = ((tap ? -(x || -1) - 1 : whole(x)) * PI) / 180,
-        len = small() ? 5 : tap ? 24 : k.clamp(Math.round((x % 1) * 100), 5, 60);
+      const deg = ((tap ? -(x || -1) - 1 : whole(x)) * PI) / 180;
+      let len;
+      if (small()) {
+        len = 5;
+      } else if (tap) {
+        len = 24;
+      } else {
+        len = k.clamp(Math.round((x % 1) * 100), 5, 60);
+      }
       const dx = cos(deg),
         dz = sin(deg),
         back = tap || small() ? len / 2 : len;
@@ -919,14 +939,15 @@ export default {
           s.slam = 0.6;
           shout('Giant', s.p);
           if (q.id === k.G.me) {
-            k.G.ui?.toast?.(
-              k.G.weapons.defs[held]?.melee
-                ? 'Fire to slam'
-                : k.G.input?.touch
-                  ? 'Shoot, or tap Slam'
-                  : 'Shoot. Zoom to slam',
-              '#ffcb1f',
-            );
+            let picked;
+            if (k.G.weapons.defs[held]?.melee) {
+              picked = 'Fire to slam';
+            } else if (k.G.input?.touch) {
+              picked = 'Shoot, or tap Slam';
+            } else {
+              picked = 'Shoot. Zoom to slam';
+            }
+            k.G.ui?.toast?.(picked, '#ffcb1f');
           }
         },
         step(s, dt) {

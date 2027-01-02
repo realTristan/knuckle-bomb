@@ -1,4 +1,9 @@
 // Pack a: kitchen and school things that shoot. What every field means is in README.md
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { bump, ease, ramp, hinge, grow } from './kit.ts';
 const { sin, cos, abs, PI, max } = Math;
@@ -543,7 +548,7 @@ export default {
     },
     hold: { p: [-0.34, 0.96, 0.34], s: 0.78, k: 2.4 },
     move(b, m) {
-      b.roll = (b.roll || 0) + m.dt * (22 * Math.exp(-m.act * 3) * (m.act < 2) + 3 * (m.inspect > 0));
+      b.roll = (b.roll || 0) + m.dt * (22 * Math.exp(-m.act * 3) * +(m.act < 2) + 3 * +(m.inspect > 0));
       hinge(b.wheels, 'x', -b.roll, 0, -0.08, 0.1);
       grow(b.fuse, m.k >= 0 ? ramp(m.k, 0.85, 1) : ramp(m.act, 0.15, 0.4) * (1 + 0.12 * sin(m.t * 31)), 0, 0.5, -0.3);
     },
@@ -648,13 +653,21 @@ export default {
     },
     hold: { p: [-0.34, 0.9, 0.28], s: 0.7, k: 0.35 },
     move(b, m) {
-      b.v =
-        (b.v || 0) +
-        ((m.fire ? 30 : m.k >= 0 ? 22 * bump(m.k) : m.inspect ? 7 : 0) - (b.v || 0)) * Math.min(1, m.dt * 9);
+      let picked;
+      if (m.fire) {
+        picked = 30;
+      } else if (m.k >= 0) {
+        picked = 22 * bump(m.k);
+      } else if (m.inspect) {
+        picked = 7;
+      } else {
+        picked = 0;
+      }
+      b.v = (b.v || 0) + (picked - (b.v || 0)) * Math.min(1, m.dt * 9);
       b.q = (b.q || 0) + b.v * m.dt;
       hinge(b.wheel, 'x', b.q, 0, 0.56, -0.42);
       hinge(b.spool, 'y', b.q * 0.6, 0, 0, -0.02);
-      b.needle.position.z = m.fire ? -0.2 * bump(m.act, -0.02, 0.07) : -0.09 * (1 - cos(b.q)) * (b.v > 1);
+      b.needle.position.z = m.fire ? -0.2 * bump(m.act, -0.02, 0.07) : -0.09 * (1 - cos(b.q)) * +(b.v > 1);
     },
     // needle down, needle up, and a treadle that never rests
     sound({ take }) {
@@ -769,9 +782,17 @@ export default {
     },
     hold: { p: [-0.38, 0.94, 0.46], s: 0.64, k: 0.25 },
     move(b, m) {
-      b.v =
-        (b.v || 0) +
-        ((m.fire ? 36 : m.k >= 0 ? 26 * bump(m.k, 0, 0.8) : m.inspect ? 12 : 0) - (b.v || 0)) * Math.min(1, m.dt * 7);
+      let picked2;
+      if (m.fire) {
+        picked2 = 36;
+      } else if (m.k >= 0) {
+        picked2 = 26 * bump(m.k, 0, 0.8);
+      } else if (m.inspect) {
+        picked2 = 12;
+      } else {
+        picked2 = 0;
+      }
+      b.v = (b.v || 0) + (picked2 - (b.v || 0)) * Math.min(1, m.dt * 7);
       b.q = (b.q || 0) + b.v * m.dt;
       hinge(b.a, 'z', b.q, 0.12, 0.06);
       hinge(b.b, 'z', -b.q, -0.12, 0.06);

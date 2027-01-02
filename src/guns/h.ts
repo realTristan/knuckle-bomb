@@ -1,10 +1,15 @@
 // Pack h: tricks that change the ground under a fight. Blocks, pipes, a pocket you, falling up. Fields are in README.md
 // What stands in the world stands on every screen. Whoever is hit is moved by the page that simulates them.
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
-import { bump, ease, ramp, hinge, grow } from './kit.ts';
+import { bump, ramp, hinge, grow } from './kit.ts';
 import { makePlayer, skinOf, big } from '../core.ts';
-import { AMMO, ammoOf } from '../skins/ammo.ts';
-const { sin, cos, abs, PI, max, min, hypot, atan2 } = Math;
+import { AMMO } from '../skins/ammo.ts';
+const { sin, abs, PI, max, min, hypot, atan2 } = Math;
 const G = k.G,
   t1 = k.V(),
   t2 = k.V(),
@@ -150,7 +155,7 @@ function onBroke(d) {
 function wallMeshes() {
   const T = k.THREE,
     box = new T.BoxGeometry(0.97, 0.97, 0.97),
-    parts = [[box, '#ffffff']];
+    parts: any[][] = [[box, '#ffffff']];
   for (const x of [-0.24, 0.24]) {
     for (const z of [-0.24, 0.24]) {
       parts.push([new T.CylinderGeometry(0.14, 0.14, 0.14, 10).translate(x, 0.52, z), '#ffffff']);
@@ -584,14 +589,19 @@ export default {
     move(b, m) {
       b.piston.position.z = 0.16 * bump(m.act, 0, 0.13);
       const r = m.k;
-      b.hopper.position.y =
-        r >= 0
-          ? r < 0.2
-            ? -0.22 * ramp(r, 0, 0.2)
-            : r < 0.35
-              ? -0.22
-              : 0.8 * (1 - ramp(r, 0.35, 0.62))
-          : 0.03 * bump(m.act, 0.02, 0.16);
+      let picked;
+      if (r >= 0) {
+        if (r < 0.2) {
+          picked = -0.22 * ramp(r, 0, 0.2);
+        } else if (r < 0.35) {
+          picked = -0.22;
+        } else {
+          picked = 0.8 * (1 - ramp(r, 0.35, 0.62));
+        }
+      } else {
+        picked = 0.03 * bump(m.act, 0.02, 0.16);
+      }
+      b.hopper.position.y = picked;
       b.hopper.visible = !(r >= 0.2 && r < 0.35);
       b.hopper.rotation.z = r >= 0 ? 0 : 0.04 * sin(m.t * 3);
     },
@@ -700,7 +710,17 @@ export default {
         }
       }
       if (mineNow.length) {
-        side = mineNow.some((q) => q.side == 0) ? (mineNow.some((q) => q.side == 1) ? first.side : 1) : 0;
+        let picked2;
+        if (mineNow.some((q) => q.side == 0)) {
+          if (mineNow.some((q) => q.side == 1)) {
+            picked2 = first.side;
+          } else {
+            picked2 = 1;
+          }
+        } else {
+          picked2 = 0;
+        }
+        side = picked2;
       }
       same = mineNow.find((q) => q.side == side);
       streak(from, at, side ? '#ff9a2f' : '#39d5ff');
@@ -789,7 +809,15 @@ export default {
       },
     },
     move(b, m) {
-      b.spin = (b.spin || 0) + m.dt * (m.k >= 0 ? 16 : m.act < 0.4 ? 11 : 0.7);
+      let picked3;
+      if (m.k >= 0) {
+        picked3 = 16;
+      } else if (m.act < 0.4) {
+        picked3 = 11;
+      } else {
+        picked3 = 0.7;
+      }
+      b.spin = (b.spin || 0) + m.dt * picked3;
       hinge(b.valve, 'y', b.spin, 0, 0.4, -0.3);
     },
     sound({ take }) {
@@ -982,7 +1010,15 @@ export default {
       },
     },
     move(b, m) {
-      b.spin = (b.spin || 0) + m.dt * (m.k >= 0 ? 24 : m.act < 0.35 ? 30 : 2);
+      let picked4;
+      if (m.k >= 0) {
+        picked4 = 24;
+      } else if (m.act < 0.35) {
+        picked4 = 30;
+      } else {
+        picked4 = 2;
+      }
+      b.spin = (b.spin || 0) + m.dt * picked4;
       hinge(b.rings, 'z', b.spin, 0, 0.06, 0);
       b.rings.position.z = -0.12 * bump(m.act, 0, 0.25);
     },
@@ -1233,12 +1269,14 @@ export default {
       const r = m.k;
       b.pump.position.z =
         r > 0.15 && r < 0.8 ? 0.42 * abs(sin(((r - 0.15) / 0.65) * PI * 3)) : 0.3 * bump(m.act, 0, 0.3);
-      const size =
-        r >= 0
-          ? 0.35 + 0.65 * ramp(r, 0.15, 0.85) + 0.25 * bump(r, 0.85, 1)
-          : m.act < 0.45
-            ? 0.001
-            : ramp(m.act, 0.45, 0.8) + 0.02 * sin(m.t * 4);
+      let size;
+      if (r >= 0) {
+        size = 0.35 + 0.65 * ramp(r, 0.15, 0.85) + 0.25 * bump(r, 0.85, 1);
+      } else if (m.act < 0.45) {
+        size = 0.001;
+      } else {
+        size = ramp(m.act, 0.45, 0.8) + 0.02 * sin(m.t * 4);
+      }
       grow(b.balloon, size, 0, 0, 0.74);
       b.balloon.rotation.z = sin(m.t * 2.3) * 0.08;
     },
@@ -1449,11 +1487,26 @@ export default {
       },
     },
     move(b, m) {
-      b.spin = (b.spin || 0) + m.dt * (m.k >= 0 ? 4 + 20 * m.k : m.act < 0.45 ? 28 : 3);
+      let picked5;
+      if (m.k >= 0) {
+        picked5 = 4 + 20 * m.k;
+      } else if (m.act < 0.45) {
+        picked5 = 28;
+      } else {
+        picked5 = 3;
+      }
+      b.spin = (b.spin || 0) + m.dt * picked5;
       b.coil.position.set(0, 0, 0.02);
       b.coil.rotation.z = b.spin;
-      const r = m.k,
-        here = r >= 0 ? ramp(r, 0.3, 0.68) : m.act < 0.5 ? 0 : ramp(m.act, 0.5, 0.68);
+      const r = m.k;
+      let here;
+      if (r >= 0) {
+        here = ramp(r, 0.3, 0.68);
+      } else if (m.act < 0.5) {
+        here = 0;
+      } else {
+        here = ramp(m.act, 0.5, 0.68);
+      }
       grow(b.boot, here < 0.02 ? 0.001 : 0.4 + 0.6 * here, 0, 0, 0.95);
       b.boot.position.z += r >= 0 ? 0.7 * (1 - here) : 0;
       b.boot.position.y += 0.04 * sin(m.t * 5) * here;

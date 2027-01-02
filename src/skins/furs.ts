@@ -170,6 +170,6 @@ const OWN = {
 };
 for (const [name, base, to] of SEASON_FURS) {
   const s = FURS.find((x) => x.name == base),
-    swap = (h) => to[OWN[base].indexOf(h)] || h;
+    swap = (h) => to[OWN[base as string].indexOf(h)] || h;
   FURS.push({ ...s, name, wear: s.wear.map(swap), color: s.color.replace(/#[0-9a-f]{6}/g, swap) });
 }

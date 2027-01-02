@@ -1,10 +1,14 @@
-// damage, explosions and status effects
+// Damage, explosions and status effects: the one place weapon harm goes through (hurt, then G.rules.hit), so boosts and
+// status bonuses are the same for every weapon. Called by the triggers, the flying things, chaos and the packs (kit).
+// Runs where the shooter is simulated: call hurt and explode only for mine. onHit, onStatus and the looks of 'boom' run
+// on every screen. Owns LAST (per player: when hit, chill and freeze counters) and the queued overdrive bombs.
+// Careful: LAST is emptied between matches (forgetAll) and for who leaves or respawns (forget).
 import { G, V, arr, rr, clamp, skinOf, big } from '../core.ts';
 import { MORE } from '../guns/index.ts';
 import { hitOf, knockOf, splashOf, spark as sparkUp, HURT } from '../upgrades.ts';
 import { kit } from '../guns/kit.ts';
 import { dye, ammoOf } from '../skins/ammo.ts';
-import { on, friend, riding, gap, centre, newSeed, puff, smoke, cube, spark, burst, sound } from './util.ts';
+import { on, friend, riding, gap, centre, newSeed, puff, cube, spark, burst, sound } from './util.ts';
 
 const d1 = V(),
   d2 = V(),
@@ -26,7 +30,7 @@ export function shove(p, v) {
 }
 
 // The one place weapon damage goes through. Only called by the client that owns the shooter.
-export function hurt(pl, dmg, by, w, dir, o = {}) {
+export function hurt(pl, dmg, by, w, dir, o: { head?: boolean; knock?: number } = {}) {
   if (!pl.alive || dmg <= 0 || riding(pl)) {
     return;
   }
@@ -77,7 +81,14 @@ export function plainly(f) {
 }
 
 // The one true explosion. Call it only on the client that owns the cause. by = player id or null, direct = id of who it hit head on
-export function explode(p, r = 3.5, dmg = 90, by = null, w = 'rpg', o = {}) {
+export function explode(
+  p,
+  r = 3.5,
+  dmg = 90,
+  by = null,
+  w = 'rpg',
+  o: { safe?: boolean; direct?: string; knock?: number; spare?: any } = {},
+) {
   if (by && by.id) {
     by = by.id;
   }
@@ -229,7 +240,7 @@ const info = (p) => {
 };
 export const forget = (id) => LAST.delete(id);
 export const forgetAll = () => LAST.clear();
-const give = (p, k, t, by) => G.rules?.status?.(p, k, t, by);
+export const give = (p, k, t, by) => G.rules?.status?.(p, k, t, by);
 const end = (p, k) => {
   if (!on(p, k)) {
     return;
@@ -336,7 +347,7 @@ export function stepChill(dt) {
   }
 }
 // heavy legs for s seconds, for a player I simulate
-const slow = (p, s = 1.3) => {
+export const slow = (p, s = 1.3) => {
   info(p).chillT = G.time - 1.3 + s;
 };
 Object.assign(kit, { hurt, hurtVehicle, explode, shove, slow, status: give });

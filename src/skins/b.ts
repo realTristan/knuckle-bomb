@@ -43,9 +43,16 @@ export default [
         return;
       }
       // out of its cell, a round through the air, back in again
-      const k = turn(t, 0.16, i, 3),
-        out = k < 0.12 ? k / 0.12 : k > 0.88 ? (1 - k) / 0.12 : 1,
-        a = ((k - 0.12) / 0.76) * TAU * (i % 2 ? 1 : -1),
+      const k = turn(t, 0.16, i, 3);
+      let out;
+      if (k < 0.12) {
+        out = k / 0.12;
+      } else if (k > 0.88) {
+        out = (1 - k) / 0.12;
+      } else {
+        out = 1;
+      }
+      const a = ((k - 0.12) / 0.76) * TAU * (i % 2 ? 1 : -1),
         fly = k > 0.2 && k < 0.8 ? 1 : 0;
       b.sit(o, [0.42, 0.72, 0.12][i], [0.5, -0.5, -0.35][i], -0.12 + 0.12 * out);
       const u = Math.sin(Math.min(1, Math.max(0, (k - 0.12) / 0.76)) * Math.PI);
@@ -297,17 +304,19 @@ export default [
     gear: ['b_bka', 'b_bkb', 'b_bkc', 'b_bka', 'b_bkb'],
     at(o, i, t, b) {
       // flies off with a spin, hangs in the air and snaps back on
-      const k = turn(t, 0.3, i * 3, 5),
-        f =
-          k < 0.15
-            ? 0
-            : k < 0.4
-              ? 1 - (1 - (k - 0.15) * 4) ** 3
-              : k < 0.78
-                ? 1
-                : k < 0.86
-                  ? 1 - ((k - 0.78) / 0.08) ** 2
-                  : 0;
+      const k = turn(t, 0.3, i * 3, 5);
+      let f;
+      if (k < 0.15) {
+        f = 0;
+      } else if (k < 0.4) {
+        f = 1 - (1 - (k - 0.15) * 4) ** 3;
+      } else if (k < 0.78) {
+        f = 1;
+      } else if (k < 0.86) {
+        f = 1 - ((k - 0.78) / 0.08) ** 2;
+      } else {
+        f = 0;
+      }
       b.sit(o, [0.14, 0.36, 0.6, 0.84, 0.1][i], [0.45, -0.5, 0.3, -0.2, -1.1][i], 0.04 + 0.42 * f);
       o.rotateY(f * 5 + i);
       o.rotateX(f * TAU * (i % 2 ? 1 : -1));
@@ -619,13 +628,15 @@ export default [
         n = Math.floor(t * 0.62 + i * 0.37),
         s = i % 2 ? -1 : 1,
         a = s * (0.5 + 0.9 * Math.abs(Math.sin(n * 2.3 + i)));
-      const z = b.z0 + b.L * (0.12 + 0.76 * Math.abs(Math.sin(n * 7.1 + i * 2.7))),
-        g =
-          k < 0.1
-            ? 0.01 + Math.sin(k * 10 * 2.2) * 1.3
-            : k < 0.5
-              ? 1.05 + 0.04 * Math.sin(t * 40)
-              : Math.max(0.001, 1 - (k - 0.5) * 9);
+      const z = b.z0 + b.L * (0.12 + 0.76 * Math.abs(Math.sin(n * 7.1 + i * 2.7)));
+      let g;
+      if (k < 0.1) {
+        g = 0.01 + Math.sin(k * 10 * 2.2) * 1.3;
+      } else if (k < 0.5) {
+        g = 1.05 + 0.04 * Math.sin(t * 40);
+      } else {
+        g = Math.max(0.001, 1 - (k - 0.5) * 9);
+      }
       o.position.set(Math.sin(a) * (b.r + 0.12), b.c + Math.cos(a) * (b.r + 0.12) + (i == 2 || i == 3 ? 0.12 : 0), z);
       o.rotation.set(0, s * 0.75, 0.25 * Math.sin(n * 5 + i));
       o.scale.setScalar(g);
@@ -713,7 +724,15 @@ export default [
       );
       o.rotation.order = 'YXZ';
       o.rotation.y = Math.atan2(-Math.sin(a) * R * 0.8, -Math.cos(a) * b.L * 0.32);
-      o.rotation.z = w == 1 ? f : w == 2 ? Math.PI - f : 0;
+      let picked;
+      if (w == 1) {
+        picked = f;
+      } else if (w == 2) {
+        picked = Math.PI - f;
+      } else {
+        picked = 0;
+      }
+      o.rotation.z = picked;
       o.scale.setScalar(1.55);
     },
     view: [0, 0, 0.5],
@@ -801,7 +820,15 @@ export default [
       o.rotation.order = 'YXZ';
       o.rotation.y = 0.7 * Math.sin(t * 1.1 + n * 3) + n * 2;
       o.rotation.x = -0.35;
-      o.rotation.z = w == 1 ? f : w == 2 ? Math.PI - f : 0;
+      let picked2;
+      if (w == 1) {
+        picked2 = f;
+      } else if (w == 2) {
+        picked2 = Math.PI - f;
+      } else {
+        picked2 = 0;
+      }
+      o.rotation.z = picked2;
       o.scale.setScalar(1.5);
     },
     view: [0, 0, 0.5],
@@ -897,8 +924,17 @@ export default [
         return;
       }
       // a paw strikes out of the fur
-      const k = turn(t, 0.4, i, 2),
-        q = k < 0.2 ? k / 0.2 : k < 0.32 ? 1 : k < 0.5 ? 1 - (k - 0.32) / 0.18 : 0;
+      const k = turn(t, 0.4, i, 2);
+      let q;
+      if (k < 0.2) {
+        q = k / 0.2;
+      } else if (k < 0.32) {
+        q = 1;
+      } else if (k < 0.5) {
+        q = 1 - (k - 0.32) / 0.18;
+      } else {
+        q = 0;
+      }
       b.sit(o, 0.46 - 0.16 * (k > 0.2 ? Math.min(1, (k - 0.2) * 8) : 0), 1.25 * s, -0.16 + 0.17 * q);
       o.rotateX(k < 0.2 ? 0.8 * q : 0.8 - 1.5 * Math.min(1, (k - 0.2) * 8));
       o.scale.setScalar(q > 0 ? 1.1 : 0.001);
@@ -909,20 +945,24 @@ export default [
     sound({ take }, q, n) {
       const claw = (p, t) => [0, 0.03, 0.06].forEach((s) => p.air(3400, 0.09, 0.5, { dl: t + s, at: 0.4, edge: 0.5 }));
       if (q) {
-        return n % 4
-          ? n % 2
-            ? 0
-            : take('*tiger claw', 0.1, (p) => p.air(3600, 0.09, 1, { at: 0.4, edge: 0.6 }), 0.7)
-          : take(
-              '*tiger q',
-              0.3,
-              (p) => {
-                p.say('oao', [115, 190, 95], 0.28, 1, { rough: 0.9, breath: 0.6, size: 0.8 });
-                p.drive(2);
-              },
-              1,
-              { wild: 0.1 },
-            );
+        if (n % 4) {
+          if (n % 2) {
+            return 0;
+          } else {
+            return take('*tiger claw', 0.1, (p) => p.air(3600, 0.09, 1, { at: 0.4, edge: 0.6 }), 0.7);
+          }
+        } else {
+          return take(
+            '*tiger q',
+            0.3,
+            (p) => {
+              p.say('oao', [115, 190, 95], 0.28, 1, { rough: 0.9, breath: 0.6, size: 0.8 });
+              p.drive(2);
+            },
+            1,
+            { wild: 0.1 },
+          );
+        }
       }
       take('*tiger', 0.62, (p) => {
         p.say('uoaao', [105, 150, 215, 180, 80], 0.46, 1, { rough: 0.9, breath: 0.7, size: 0.78 });
@@ -962,21 +1002,22 @@ export default [
     metal: `mix(base,#9fc4de,.35)`,
     gear: ['b_jawup', 'b_jawlo', 'b_dorsal', 'b_sfin', 'b_sfin', 'b_stail', 'b_seye', 'b_seye'],
     at(o, i, t, b) {
-      const s = i % 2 ? -1 : 1,
-        sway = Math.sin(t * 3.2);
+      const sway = Math.sin(t * 3.2);
       if (i < 2) {
         // opens slowly and snaps shut twice
-        const k = (t * 0.55) % 1,
-          a =
-            k < 0.45
-              ? k / 0.45
-              : k < 0.5
-                ? 1 - (k - 0.45) * 20
-                : k < 0.62
-                  ? (k - 0.5) * 6
-                  : k < 0.66
-                    ? 0.72 - (k - 0.62) * 18
-                    : 0;
+        const k = (t * 0.55) % 1;
+        let a;
+        if (k < 0.45) {
+          a = k / 0.45;
+        } else if (k < 0.5) {
+          a = 1 - (k - 0.45) * 20;
+        } else if (k < 0.62) {
+          a = (k - 0.5) * 6;
+        } else if (k < 0.66) {
+          a = 0.72 - (k - 0.62) * 18;
+        } else {
+          a = 0;
+        }
         o.position.set(0, b.c + 0.08, b.z1 - 0.2);
         o.rotation.x = i ? 0.12 + 0.62 * Math.max(0, a) : -0.04 - 0.42 * Math.max(0, a);
         o.scale.setScalar(Math.min(2.5, (b.r + 0.04) * 5));

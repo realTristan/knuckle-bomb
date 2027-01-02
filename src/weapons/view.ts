@@ -1,93 +1,64 @@
-// first person view model: gun, two arms and everything they do
+// The first person view: the gun in my hands, two arms and everything they do (sway, recoil, reload, inspect, emotes).
+// Only my own screen, nothing here changes the game except tip (where my shots leave the gun, used by muzzle()).
+// updateView() is called every frame by weapons.ts, view.kick/draw/emote by the trigger code; the locker makes a second
+// copy with spareView(). The tables are in view/.
+// Careful: its state is module wide; a new piece of state must be added to pack() and unpack() or the locker's spare view
+// and the game's get mixed up. Sizes of giants and shrunk players are handled elsewhere, the view always looks the same.
+import { o, PI, cos, sin, abs, max, a, zero, blend, min, tan, toward, exp, lh, ease, bump } from './view/offsets.ts';
+import { V, G, skinOf, clamp, WEAPONS } from '../core.ts';
 import * as THREE from 'three';
-import { G, V, WEAPONS, clamp, skinOf } from '../core.ts';
+import { ARM, LOOKS } from './view/looks.ts';
+import { tip } from './shots.ts';
+import { on } from './util.ts';
+import { LOAD } from './view/reloads.ts';
+import { MORE } from '../guns/index.ts';
 import { feed } from '../skins/i.live.ts';
 import { ALL } from '../skins/index.ts';
-import { on } from './util.ts';
-import { tip } from './shots.ts';
-import { MORE } from '../guns/index.ts';
 import { kit } from '../guns/kit.ts';
+export { LOOKS, ARM } from './view/looks.ts';
 
-const { sin, cos, PI, abs, min, max, exp, tan } = Math;
-// s size, p place on screen, m muzzle height and length in gun space, fl muzzle flash size,
-// The packs add: load as a function (k,v), pose(v) every frame, draw(v,d) and inspect(v,q,e) in place of the usual ones, see guns/README.md.
-// turn = face shown to you, held = a thing in the hand instead of a gun, one = held like a gun with one hand, load = reload move, l r = hand spots when the baked grips do not fit
-export const LOOKS = {
-  minigun: { s: 0.34, p: [0.5, -0.46, -0.72], m: [0.12, 2.6], fl: 1, l: [-0.3, 0.0, 1], load: 'spin' },
-  rpg: { s: 0.34, p: [0.5, -0.4, -0.8], m: [0.25, 2.4], fl: 2, load: 'feed' },
-  shotgun: { s: 0.38, p: [0.44, -0.42, -0.8], m: [0.16, 1.9], fl: 2.2, load: 'flip' },
-  sniper: { s: 0.32, p: [0.4, -0.42, -0.78], m: [0.17, 3.2], fl: 2, load: 'bolt' },
-  glove: { s: 0.36, p: [0.46, -0.4, -0.85], m: [0, 1.5], fl: 0, load: 'dip' },
-  boomerang: { s: 0.34, p: [0.42, -0.5, -0.95], m: [0.4, 0.6], held: 1 },
-  jam: { s: 0.36, p: [0.42, -0.34, -1], turn: 2.5, m: [0, 0.6], held: 1 },
-  bees: { s: 0.34, p: [0.48, -0.42, -0.8], m: [0, 1.5], fl: 0, load: 'shake' },
-  flame: { s: 0.38, p: [0.48, -0.42, -0.75], m: [0, 1.8], fl: 0, load: 'shake' },
-  freeze: { s: 0.38, p: [0.46, -0.42, -0.75], m: [0.1, 1.95], fl: 0, load: 'pump' },
-  toaster: { s: 0.38, p: [0.46, -0.46, -0.85], m: [0.2, 1.45], fl: 1.2, l: [-0.5, 0.05, 0.35], rl: 1.5, load: 'slap' },
-  bubble: { s: 0.38, p: [0.46, -0.42, -0.8], m: [0.1, 1.6], fl: 0, load: 'dunk' },
-  plunger: { s: 0.36, p: [0.46, -0.42, -0.8], m: [0, 2], fl: 0, load: 'dip' },
-  boombox: { s: 0.36, p: [0.5, -0.53, -0.98], m: [0.1, 0.6], fl: 0, load: 'slap' },
-  disco: { s: 0.36, p: [0.42, -0.4, -1], m: [0, 0.6], held: 1 },
-  piano: { s: 0.26, p: [0.44, -0.4, -1.15], m: [0, 1], held: 1 },
-  blackhole: { s: 0.3, p: [0.42, -0.38, -1.05], m: [0, 0.6], held: 1 },
-  nuke: { s: 0.34, p: [0.46, -0.36, -1.1], turn: 1.1, m: [0.1, 1.5], held: 1 },
-};
-for (const k in MORE) {
-  LOOKS[k] = { s: 0.36, p: [0.46, -0.42, -0.8], m: [0.1, 1.6], fl: 1, ...MORE[k].look };
-}
-export const ARM = 0.42; // arm size in the view
-let rig,
-  hold,
-  hold2,
-  gun = null,
-  gunKey = '',
-  flash,
-  flashT = 0,
-  L = null,
-  R = null,
-  worn = '';
-const o = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
-  o2 = { ...o },
-  was = { ...o }; // animation offsets for the gun this frame, and for the left one of a pair
-const lh = V(),
-  rh = V(),
-  le = V(),
-  re = V(),
-  t1 = V(),
-  t2 = V(),
-  t3 = V(),
-  m4 = new THREE.Matrix4(),
-  UPV = V(0, 1, 0);
-const blend = { run: 0, slide: 0, climb: 0, jet: 0, slam: 0, air: 0, reach: 0, emote: 0, tuck: 0 };
-const zero = {
-  rec: 0,
-  recV: 0,
-  draw: 1,
-  idle: 0,
-  inspect: 0,
-  swayX: 0,
-  swayY: 0,
-  yaw: 0,
-  pitch: 0,
-  land: 0,
-  landV: 0,
-  landAt: -9,
-  throwT: 9,
-  act2: 9,
-  rec2: 0,
-  recV2: 0,
-  fling: 9,
-  emoteT: 9,
-  emoteN: 0,
-  act: 9,
-  spin: 0,
-  boltT: 9,
-  zoom: 0,
-  gl: 1,
-  gr: 1,
-};
-const a = { ...zero };
+let rig;
+
+let hold;
+
+let hold2;
+
+let gun = null;
+
+let gunKey = '';
+
+let flash;
+
+let flashT = 0;
+
+let L = null;
+
+let R = null;
+
+let worn = '';
+
+const o2 = { ...o };
+
+const was = { ...o }; // animation offsets for the gun this frame, and for the left one of a pair
+
+const rh = V();
+
+const le = V();
+
+const re = V();
+
+const t1 = V();
+
+const t2 = V();
+
+const t3 = V();
+
+const m4 = new THREE.Matrix4();
+
+const UPV = V(0, 1, 0);
+
 const grabAt = V();
+
 let grabSide = 'L';
 
 export function initView(at = G.cam) {
@@ -118,9 +89,12 @@ export function initView(at = G.cam) {
   front(flash);
   rig.visible = false;
 }
+
 // Drawn in the first tenth of the depth range, so the gun never pokes into walls. Keeps its own depth order.
-const near = (r) => r.getContext().depthRange(0, 0.1),
-  far = (r) => r.getContext().depthRange(0, 1);
+const near = (r) => r.getContext().depthRange(0, 0.1);
+
+const far = (r) => r.getContext().depthRange(0, 1);
+
 function front(g) {
   g.traverse((m) => {
     if (m.isMesh) {
@@ -155,6 +129,7 @@ function dress(look) {
   R = front(G.assets.arm('R', look.char | 0, look.fit | 0, own));
   rig.add(L, R);
 }
+
 // hand = where the palm goes, elbow = where the arm comes from, roll turns the palm
 function putArm(q, hand, elbow, roll, grip) {
   t1.copy(hand).sub(elbow).normalize();
@@ -204,8 +179,10 @@ function setGun(w, skin) {
   hold.add(gun);
   hold.add(flash);
 }
+
 // the glove gun without its fist, for while the fist is away
 const stubs: Record<string, any> = {};
+
 function stub(g) {
   if (stubs[g.uuid]) {
     return stubs[g.uuid];
@@ -224,6 +201,7 @@ function stub(g) {
   q.setDrawRange(0, 1e9);
   return (stubs[g.uuid] = q);
 }
+
 function fistAway(out) {
   const b = gun.body;
   if (!!b.whole === out || !b.geometry.index) {
@@ -240,6 +218,7 @@ function fistAway(out) {
     b.whole = null;
   }
 }
+
 const NOGRIP = { r: [0, -0.35, -0.3], l: [0, -0.1, 0.7] };
 
 // ---- things the rest of the weapon code tells the view
@@ -298,82 +277,6 @@ export const view = {
   },
   state: a,
   blend,
-};
-
-const toward = (k, to, rate, dt) => {
-  blend[k] += (to - blend[k]) * (1 - exp(-rate * dt));
-};
-const bump = (k, from = 0, to = 1) => (k <= from || k >= to ? 0 : sin(((k - from) / (to - from)) * PI));
-const ease = (k) => k * k * (3 - 2 * k);
-
-// reload moves. k runs 0 to 1
-const LOAD = {
-  dip(k) {
-    o.y -= 0.34 * bump(k);
-    o.rx += 0.7 * bump(k);
-  },
-  flip(k) {
-    o.y -= 0.12 * bump(k);
-    o.rx -= ease(clamp((k - 0.15) / 0.6, 0, 1)) * PI * 2;
-    lh.y -= 0.5 * bump(k, 0.05, 0.85);
-  },
-  spin(k) {
-    const b = bump(k);
-    o.rx -= 0.5 * b;
-    o.rz += 0.25 * b;
-    o.y -= 0.06 * b;
-    a.spin += 0.5 * b;
-    lh.y -= 0.55 * bump(k, 0.1, 0.6);
-    lh.y += 0.1 * bump(k, 0.6, 0.9);
-  },
-  feed(k) {
-    const b = bump(k);
-    o.rz -= 0.55 * b;
-    o.rx -= 0.28 * b;
-    o.y -= 0.05 * b;
-    lh.y -= 0.7 * bump(k, 0.05, 0.55);
-    lh.z -= 0.5 * bump(k, 0.5, 0.9);
-  },
-  bolt(k) {
-    o.rz += 0.4 * bump(k);
-    o.y -= 0.16 * bump(k);
-    lh.y -= 0.5 * bump(k, 0.1, 0.65);
-  },
-  shake(k) {
-    const b = bump(k);
-    o.y += 0.05 * b + sin(k * PI * 10) * 0.085 * b;
-    o.rz += 0.5 * b;
-    o.rx -= 0.35 * b;
-  },
-  pump(k) {
-    const b = bump(k),
-      q = abs(sin(k * PI * 4)) * b;
-    o.rx -= 0.25 * b;
-    lh.z += 0.2 * q;
-    o.y += 0.03 * q;
-  },
-  // a pair: up, once around the finger, and back
-  twirl(k) {
-    const q = ease(clamp((k - 0.15) / 0.6, 0, 1));
-    o.y -= 0.1 * bump(k);
-    o.z += 0.06 * bump(k);
-    o.rx -= q * PI * 4;
-    o.rz += 0.2 * bump(k);
-  },
-  slap(k) {
-    const b = bump(k);
-    o.rz += 0.35 * b;
-    o.y -= 0.05 * b;
-    lh.x -= 0.25 * abs(sin(k * PI * 3)) * b;
-    lh.y += 0.3 * b;
-    o.x += 0.02 * sin(k * PI * 6) * b;
-  },
-  dunk(k) {
-    o.rx += 0.95 * bump(k, 0, 0.7);
-    o.y -= 0.3 * bump(k, 0, 0.7);
-    o.rx -= 0.5 * bump(k, 0.6, 1);
-    o.y += sin(k * 50) * 0.02 * bump(k, 0.6, 1);
-  },
 };
 
 // s: {reload 0..1 or -1, spin, firing, out (thrown thing not back yet), zoom}
@@ -562,7 +465,11 @@ export function updateView(dt, s) {
   }
   let size = 1;
   if (s.reload >= 0 && !W.held) {
-    typeof W.load === 'function' ? W.load(s.reload, hv) : LOAD[W.load || (gun.second ? 'twirl' : 'dip')](s.reload);
+    if (typeof W.load === 'function') {
+      W.load(s.reload, hv);
+    } else {
+      LOAD[W.load || (gun.second ? 'twirl' : 'dip')](s.reload);
+    }
   }
   hv.size = 1;
   W.pose?.(hv);
@@ -698,8 +605,17 @@ export function updateView(dt, s) {
   re.set(rh.x + 0.2, rh.y - 0.5, rh.z + 0.42);
   let rollL = W.rl ?? 2.4,
     rollR = W.rr ?? (W.held ? 2.9 : -1.3),
-    gripL = 0.75,
-    gripR = W.held ? (gone ? 0.1 : 0.45) : 1;
+    gripL = 0.75;
+  let gripR;
+  if (W.held) {
+    if (gone) {
+      gripR = 0.1;
+    } else {
+      gripR = 0.45;
+    }
+  } else {
+    gripR = 1;
+  }
   if (gun.second) {
     lh.set(gr[0], gr[1], gr[2]).applyMatrix4(hold2.matrix);
     le.set(lh.x - 0.2 * thin, lh.y - 0.5, lh.z + 0.42);
@@ -812,6 +728,7 @@ export function updateView(dt, s) {
     tip.q.set(W.m[2] || 0, W.m[0], W.m[1]).applyMatrix4(hold2.matrixWorld);
   }
 }
+
 // what the packs get: o = gun offsets, lh rh = hand offsets, act = seconds since this gun fired, k = reload 0..1 or -1, size = scale of the gun.
 // One object for every frame
 const hv = {
@@ -834,14 +751,18 @@ const hv = {
   ease,
   clamp,
 };
+
 kit.LOAD = LOAD;
+
 // ---- a second view model for the locker: the same code with its own meshes, hung from parent
 const pack = () => ({ rig, hold, hold2, gun, gunKey, flash, flashT, L, R, worn, a: { ...a }, blend: { ...blend } });
+
 function unpack(s) {
   ({ rig, hold, hold2, gun, gunKey, flash, flashT, L, R, worn } = s);
   Object.assign(a, s.a);
   Object.assign(blend, s.blend);
 }
+
 export function spareView(parent) {
   let mine = null,
     seen = null;
@@ -872,9 +793,17 @@ export function spareView(parent) {
       try {
         return f();
       } finally {
-        flash.children.forEach((c, i) =>
-          c.material.color.set(pal ? pal[i < 5 && i % 2 ? 1 : 0] : i < 5 && i % 2 ? '#ff9a1f' : '#fff3a0'),
-        );
+        flash.children.forEach((c, i) => {
+          let picked;
+          if (pal) {
+            picked = pal[i < 5 && i % 2 ? 1 : 0];
+          } else if (i < 5 && i % 2) {
+            picked = '#ff9a1f';
+          } else {
+            picked = '#fff3a0';
+          }
+          return c.material.color.set(picked);
+        });
         mine = pack();
         unpack(was);
       }
@@ -891,5 +820,6 @@ export function spareView(parent) {
     },
   };
 }
+
 // shell cases leave the gun here
 export const ejectAt = (out) => out.set(0.3, 0.2, 0.3).applyMatrix4(hold.matrixWorld);

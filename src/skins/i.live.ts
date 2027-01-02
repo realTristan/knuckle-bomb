@@ -60,7 +60,15 @@ export function demo(gun, w, reload = -1, fire = false) {
   S.life = Math.floor(k / 1.2);
   S.hp = 0.5 + 0.5 * Math.cos(t * 0.75);
   S.fire = fire || t % 5 > 3.6;
-  S.reload = reload >= 0 ? reload : t % 6 < 2.2 ? (t % 6) / 2.2 : -1;
+  let picked;
+  if (reload >= 0) {
+    picked = reload;
+  } else if (t % 6 < 2.2) {
+    picked = (t % 6) / 2.2;
+  } else {
+    picked = -1;
+  }
+  S.reload = picked;
   S.cheer = t % 5;
   S.count = splatsOf(G.save.data, w) + Math.floor((t % 25) / 5);
   S.won = false;

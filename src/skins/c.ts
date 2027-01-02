@@ -3,7 +3,17 @@ const TAU = Math.PI * 2;
 // 0 to 1 and round again, each piece at its own time
 const turn = (t, speed, i, n) => (t * speed + i / n) % 1;
 // pops out with a bounce, stays, shrinks away
-const grow = (k) => Math.max(0.001, k < 0.18 ? Math.sin((k / 0.18) * 2.1) * 1.16 : k > 0.9 ? (1 - k) * 10 : 1);
+const grow = (k) => {
+  let picked;
+  if (k < 0.18) {
+    picked = Math.sin((k / 0.18) * 2.1) * 1.16;
+  } else if (k > 0.9) {
+    picked = (1 - k) * 10;
+  } else {
+    picked = 1;
+  }
+  return Math.max(0.001, picked);
+};
 const orbit = (o, a, r, b, z) => o.position.set(Math.cos(a) * r, b.c + Math.sin(a) * r, z);
 // there for the middle of its time, gone at both ends
 const fade = (k, s = 7) => Math.max(0.001, Math.min(1, k * s, (1 - k) * s));
@@ -32,17 +42,19 @@ export default [
       }
       if (!i) {
         // one lives in the gun: looks out, turns its head, jumps up, gone
-        const k = (t * 0.24 + 0.2) % 1,
-          up =
-            k < 0.1
-              ? k * 5
-              : k < 0.5
-                ? 0.5
-                : k < 0.56
-                  ? 0.5 + (k - 0.5) * 10
-                  : k < 0.85
-                    ? 1.1 - (k - 0.56) * 0.3
-                    : Math.max(0, 1 - (k - 0.85) * 9);
+        const k = (t * 0.24 + 0.2) % 1;
+        let up;
+        if (k < 0.1) {
+          up = k * 5;
+        } else if (k < 0.5) {
+          up = 0.5;
+        } else if (k < 0.56) {
+          up = 0.5 + (k - 0.5) * 10;
+        } else if (k < 0.85) {
+          up = 1.1 - (k - 0.56) * 0.3;
+        } else {
+          up = Math.max(0, 1 - (k - 0.85) * 9);
+        }
         b.sit(o, 0.3, 0.2, -0.3 + 0.5 * up);
         o.rotateY(1.2 + Math.sin(t * 2) * 0.9);
         o.rotateZ(0.12 * Math.sin(t * 4));
@@ -212,8 +224,15 @@ export default [
       }
       if (i == 1) {
         // the sword circles, then cuts once all the way round
-        const k = (t * 0.3) % 1,
-          a = k < 0.7 ? k * 2.2 : k < 0.82 ? 1.54 + ((k - 0.7) / 0.12) * 9.5 : 11.04 + (k - 0.82) * 8.5;
+        const k = (t * 0.3) % 1;
+        let a;
+        if (k < 0.7) {
+          a = k * 2.2;
+        } else if (k < 0.82) {
+          a = 1.54 + ((k - 0.7) / 0.12) * 9.5;
+        } else {
+          a = 11.04 + (k - 0.82) * 8.5;
+        }
         orbit(o, a, b.r + 0.3, b, b.m + 0.1 * Math.sin(t));
         o.rotation.set(0, -1.57, 0);
         o.rotateX(-a);
@@ -297,14 +316,21 @@ export default [
     at(o, i, t, b) {
       if (!i) {
         // the head comes up, looks left, right, left, and nods
-        const k = (t * 0.2 + 0.3) % 1,
-          up = k < 0.06 ? k / 0.06 : k > 0.9 ? Math.max(0, 1 - (k - 0.9) / 0.05) : 1,
-          st = Math.floor(t * 1.5);
+        const k = (t * 0.2 + 0.3) % 1;
+        let up;
+        if (k < 0.06) {
+          up = k / 0.06;
+        } else if (k > 0.9) {
+          up = Math.max(0, 1 - (k - 0.9) / 0.05);
+        } else {
+          up = 1;
+        }
+        const st = Math.floor(t * 1.5);
         b.sit(o, 0.27, 0, -0.27 + 0.27 * up);
         o.rotation.set(
           0,
-          1.1 * Math.sin(st * 2.4) + 0.05 * Math.sin(t * 40) * ((t * 1.5) % 1 < 0.2),
-          0.08 * Math.sin(t * 9) * (st % 3 == 0),
+          1.1 * Math.sin(st * 2.4) + 0.05 * Math.sin(t * 40) * +((t * 1.5) % 1 < 0.2),
+          0.08 * Math.sin(t * 9) * +(st % 3 == 0),
         );
         o.scale.setScalar(1.05);
         return;
@@ -407,7 +433,7 @@ export default [
       }
       if (i == 3) {
         b.sit(o, 0.1, 0.25, 0);
-        o.scale.y = 1 + 0.07 * Math.sin(t * 8) * ((t * 0.8) % 1 < 0.5);
+        o.scale.y = 1 + 0.07 * Math.sin(t * 8) * +((t * 0.8) % 1 < 0.5);
         return;
       }
       if (i == 4) {
@@ -1053,11 +1079,13 @@ export default [
         p.tone('triangle', 300, 41, d * 0.8, 0.4, { dl: t, sw: d * 0.5 });
       };
       if (q) {
-        return n % 4 == 1
-          ? take('*void in', 0.28, (p) => suck(p, 0.26, 1), 0.8)
-          : n % 4
-            ? 0
-            : take('*void out', 0.24, (p) => gone(p, 0, 0.22), 1);
+        if (n % 4 == 1) {
+          return take('*void in', 0.28, (p) => suck(p, 0.26, 1), 0.8);
+        } else if (n % 4) {
+          return 0;
+        } else {
+          return take('*void out', 0.24, (p) => gone(p, 0, 0.22), 1);
+        }
       }
       take(
         '*void',

@@ -1,7 +1,7 @@
 // What everything that is swung shares, for packs c, e and f. Use it inside functions only, like the kit.
 import { kit as k } from './kit.ts';
 import { ease, ramp } from './kit.ts';
-const { sin, cos, PI, min, max } = Math;
+const { sin, cos, min, max } = Math;
 
 export const bits = (at, n, cols, s = 0.1, sp = 4, up = 6) =>
   k.burst(k.cube, at, n, sp, up, (i) => ({

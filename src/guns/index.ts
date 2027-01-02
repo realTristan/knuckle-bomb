@@ -1,4 +1,6 @@
 // All weapon packs in one list, with the numbers that follow from others worked out once.
+// Imported by weapons/defs (numbers), pulls (fire), the view, the shots and the bots. AIM and LEAN are the two usual zooms.
+// Careful: a pack must be added to MORE here, and packs merged after j and i override same keys.
 import { WEAPONS, pick } from '../core.ts';
 import a from './a.ts';
 import b from './b.ts';

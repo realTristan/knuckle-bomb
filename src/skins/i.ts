@@ -144,9 +144,16 @@ export default [
     metal: `mix(base*1.15,#dfe6f5,.4)`,
     gear: ['i_joy', 'i_meh', 'i_fear', 'i_joy'],
     at(o, i, t, b) {
-      const hp = b.v?.x ?? 0.85,
-        mood = hp > 0.6 ? 0 : hp > 0.3 ? 1 : 2,
-        k = Math.sin(b.v?.y ?? t);
+      const hp = b.v?.x ?? 0.85;
+      let mood;
+      if (hp > 0.6) {
+        mood = 0;
+      } else if (hp > 0.3) {
+        mood = 1;
+      } else {
+        mood = 2;
+      }
+      const k = Math.sin(b.v?.y ?? t);
       // one face on top that fits, and a small friend of it that only comes out when all is well
       if (i == 3) {
         if (hp < 0.9) {
