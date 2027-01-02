@@ -89,6 +89,8 @@ const collar=()=>[
  P(Su(.05,U(.03,Cy([0,-.14,0],[0,.14,0],.6,.08)),Cy([0,-1,0],[0,1,0],.25,.02)),DARK,{sk:1,m:1,cl:.4}),
  P(U(0,ring(6,a=>two(s=>Sp([cos(a+.3)*.43,s*.13,sin(a+.3)*.43],.105)))),METAL,{m:1,cs:.8}),
 ];
+// the cheap one, for the many joints along the walls
+const band=()=>[P(Su(.04,Cy([0,-.16,0],[0,.16,0],.6,.1),Cy([0,-1,0],[0,1,0],.25,.02)),DARK,{sk:1,m:1,cl:.4})];
 // a shopping cart, bent: basket .55 to 1.35, the handle at +z
 const cart=()=>{
  const lo=[[-.5,.56,-.7],[.5,.56,-.7],[.5,.56,.7],[-.5,.56,.7]],hi=lo.map(([x,,z],i)=>[x*1.26,1.34-(i==1?.14:0),z*1.25]),mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k),bars=[];
@@ -303,11 +305,10 @@ const shelf=w=>()=>[
  P(U(0,[.5,1.5,2.5].map(y=>Bx([0,y,0],[w/2,.06,.32],.04))),METAL,{m:1,cl:.4}),
  P(U(.04,two(s=>[two(t=>Cp([s*w/2,.05,t*.26],[s*w/2,3.05,t*.26],.065)),Cp([s*w/2,3.05,-.26],[s*w/2,3.05,.26],.05),two(t=>Sp([s*w/2,.07,t*.26],.1))])),DARK,{m:1,cl:.5}),
 ];
-// one tin of bananas, .52 high: metal, a label in a fat band, a banana on it
+// one tin of bananas, .52 high: metal, a fat yellow label. Nearly a hundred of them stand about, so no more than that
 const tin=()=>[
- P(Cy([0,-.26,0],[0,.26,0],.17,.035),METAL,{m:1,cl:.5}),
- P(Cy([0,-.15,0],[0,.13,0],.188,.02),BANANA,{cl:.3}),
- P(Tu(.02,[[-.08,.04,.19],[0,-.06,.2],[.08,.04,.19]],[.024,.042,.024]),'#7a4a34',{nl:1}),
+ P(Cy([0,-.26,0],[0,.26,0],.168,.03),METAL,{m:1,cl:.5,nl:1}),
+ P(Cy([0,-.15,0],[0,.13,0],.188,.02),BANANA,{cl:.3,nl:1}),
 ];
 // a tank of the lab: plinth, cap, four ribs in front and a green light behind. Open to -x
 const vatbase=()=>[
@@ -399,7 +400,7 @@ const crate=()=>{
 
 const THINGS={
  drive:[drive,1000,{cell:.05}],arm:[arm,2500,{cell:.05,ink:.04}],hardhat:[hardhat,900,{cell:.028,ink:.035}],raft:[raft,1100,{cell:.03,ink:.025}],
- grate:[grate,600,{cell:.045,ink:.03}],lurker:[lurker,200,{cell:.016}],flange:[flange,500,{cell:.05,ink:.035}],collar:[collar,200,{cell:.03,ink:.025}],
+ grate:[grate,600,{cell:.045,ink:.03}],lurker:[lurker,200,{cell:.016}],flange:[flange,500,{cell:.05,ink:.035}],band:[band,90,{cell:.05,ink:.025}],collar:[collar,200,{cell:.03,ink:.025}],
  cart:[cart,900,{cell:.024,ink:.018}],rat:[rat,450,{cell:.014,ink:.013}],pick:[pick,300,{cell:.028,ink:.02}],lunch:[lunch,350,{cell:.018,ink:.015}],
  mug:[mug,240,{cell:.01,ink:.01}],rod:[rod,220,{cell:.022,ink:.014}],boot:[boot,500,{cell:.016,ink:.015}],plunger:[plunger,380,{cell:.022,ink:.018}],
  sign:[sign,1100,{cell:.04,ink:.03}],hands:[hands,80,{cell:.014,ink:.012}],
@@ -407,7 +408,7 @@ const THINGS={
  doorring:[doorring,800,{cell:.06,ink:.035}],door:[door,2200,{cell:.04,ink:.03}],countdown:[countdown,600,{cell:.022,ink:.022}],
  stovepipe:[stovepipe,320,{cell:.03,ink:.022}],dishfoot:[dishfoot,240,{cell:.03,ink:.022}],mapboard:[mapboard,1500,{cell:.024,ink:.016}],
  screens:[screens,1300,{cell:.04,ink:.022}],bunkframe:[bunkframe,600,{cell:.03,ink:.02}],shelf:[shelf(3),300,{cell:.036,ink:.022}],shelf2:[shelf(2.6),300,{cell:.036,ink:.022}],
- tin:[tin,130,{cell:.026,ink:.012}],vat:[vat,1000,{cell:.055,ink:.035}],vatbroken:[vatbroken,900,{cell:.035,ink:.028}],
+ tin:[tin,80,{cell:.03,ink:.012}],vat:[vat,1000,{cell:.055,ink:.035}],vatbroken:[vatbroken,900,{cell:.035,ink:.028}],
  bananaman:[bananaman,1200,{cell:.02,ink:.022}],apeblob:[apeblob,1300,{cell:.022,ink:.022}],flasks:[flasks,600,{cell:.014,ink:.012}],
  locker:[locker,1100,{cell:.028,ink:.026}],canopy:[canopy,800,{cell:.045,ink:.03}],crate:[crate,300,{cell:.016,ink:.015}],
 };
