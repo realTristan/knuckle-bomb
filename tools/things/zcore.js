@@ -16,7 +16,7 @@ const THINGS={
   P(U(.04,Tu(.03,[[-.95,.08,-.35],[-.4,.16,-.4],[-.05,.52,-.2],[.08,.6,.08]],[.08,.075,.07,.045]),Tu(.03,[[.95,.08,-.3],[.6,.2,-.34],[.46,.62,-.5],[.22,.7,-.62]],[.08,.075,.07,.045]),Tu(.03,[[-.85,.08,.45],[-.3,.1,.5],[.35,.1,.52],[.9,.1,.42]],.07)),STEEL_,{m:1,cl:.4}),
   ...two(s=>P(El([s*.17+.05,.08,.02],[.11,.07,.08]),'#ffe23d',{e:1,cs:.6})),
   P(U(.08,El([-.72,.15,.78],[.24,.08,.18]),Cp([-.62,.14,.66],[-.38,.09,.4],.07,.04)),SLIME,{cl:1,cs:.8}),
- ],280,{cell:.032}],
+ ],220,{cell:.045}],
 
  // ---------- the lamp that hangs in the station, its top at [0,0,0]: a chipped enamel shade and one fat bulb
  hanglamp:[()=>{
@@ -25,7 +25,7 @@ const THINGS={
    P(Cy([0,-.56,0],[0,-.47,0],.9,.035),CREAM_,{cl:.4}),
    P(Cy([0,0,0],[0,.14,0],.13,.04),DARK),
    P(El([0,-.6,0],[.38,.22,.38]),LAMP_,{e:1}),
-  ]},180,{cell:.03}],
+  ]},140,{cell:.045}],
 
  // ---------- the platform lamp: a fluted iron post with two swan necks. The globes are zcore_lampglobes, so that one can flicker
  lamppost:[()=>[
@@ -35,7 +35,7 @@ const THINGS={
   P(El([.06,.55,.24],[.13,.1,.08]),'#ff7aa8',{cl:.9,cs:.7}),
   ...two(s=>P(Sp([s*.085,2.3,.13],.06),WHITE,{cs:.5})),
   P(U(0,two(s=>Sp([s*.085,2.29,.185],.03))),NIGHT,{nl:1,cs:.35}),
- ],380,{cell:.03,ink:.03}],
+ ],260,{cell:.042,ink:.035}],
  lampglobes:[()=>[P(U(0,two(s=>El([s*.7,4.2,0],[.24,.27,.24]))),LAMP_,{e:1})],90,{cell:.03,ink:.03}],
 
  // ---------- the head of a pillar of the great hall, [0,0,0] on top of the blocks: an iron slab and four monkeys holding the roof
@@ -172,9 +172,9 @@ const THINGS={
  boothsign:[()=>[
   P(board(1.26,.31,.085,.07),'#2a2040',{cl:.3}),
   P(Su(.02,board(1.32,.37,.11,.1),board(1.16,.22,.5,.05)),TEAL_,{cl:.5}),
-  P(U(0,two(s=>Cp([s*.9,.34,0],[s*.9,.55,0],.07,.07))),IRON,{m:1}),
+  P(U(0,two(s=>Cp([s*.9,-.34,0],[s*.9,-.55,0],.07,.07))),IRON,{m:1}),
   P(U(0,two(s=>two(t=>Sp([s*1.23,t*.29,.11],.05))).flat()),GOLD,{m:1,cs:.6}),
-  P(Xf(Su(.01,Bx([0,0,0],[.22,.14,.035],.02),two(s=>Sp([s*.23,0,0],.07))),[.75,-.44,0],[0,0,-.2]),'#ff9ac0',{cs:.6}),
+  P(Xf(Su(.01,Bx([0,0,0],[.22,.14,.035],.02),two(s=>Sp([s*.23,0,0],.07))),[.45,-.44,0],[0,0,-.2]),'#ff9ac0',{cs:.6}),
  ],300,{cell:.022,ink:.028}],
 
  // ---------- the hands of the station clock: a fat arrow and a banana that tells minutes. Pivot at [0,0,0], face +z
@@ -193,7 +193,7 @@ const THINGS={
  fence:[()=>[
   P(U(.03,Cp([0,0,0],[0,1.44,0],.13,.09),Sp([.02,1.47,0],.085)),'#7a5645',{cl:.1}),
   P(Tu(.04,[[0,.97,.07],[1.35,.9,.09],[2.7,.99,.08],[3.9,.93,.06]],[.085,.1,.08,.085]),'#b57d52',{cl:.15}),
- ],130,{cell:.04,ink:.035}],
+ ],90,{cell:.05,ink:.035}],
 
  // ---------- the mast that carries the ARCADE sign, with a banana on top that fell for it
  mast:[()=>[
@@ -228,7 +228,7 @@ const THINGS={
  nailplank:[()=>[
   P(Su(.02,Bx([0,0,0],[.57,.105,.042],.03),Sp([.58,.08,0],.08),Sp([-.59,-.06,0],.07)),'#ffffff',{sk:1,cl:.1}),
   ...two(s=>P(El([s*.4,.005*s,.044],[.05,.05,.028]),IRON,{nl:1,cs:.5})),
- ],76,{cell:.018,ink:.018}],
+ ],56,{cell:.024,ink:.018}],
 
  // ---------- on the diner roof: an extractor with a bent fan, and a vent in a tin hat
  rooffan:[()=>[
@@ -319,20 +319,20 @@ const THINGS={
   // somebody's bone, and a very early worm
   P(U(.04,Cp([.9,.16,.75],[1.25,.42,1.0],.065,.065),Sp([1.22,.47,1.04],.09),Sp([1.31,.42,.98],.09)),CREAM_,{cs:.7}),
   P(Tu(.02,[[-1.2,.1,.6],[-1.1,.36,.66],[-.94,.4,.72],[-.86,.3,.76]],[.07,.065,.065,.08]),'#ff8ab0',{cl:.7,cs:.6}),
- ],260,{cell:.036,ink:.03}],
+ ],180,{cell:.055,ink:.03}],
 
  // ---------- the lip of a hole in the road: tar curled up like a torn tin, and bent steel in it
  holelip:[()=>[
   P(U(0,ring(9,(a,i)=>{const x=cos(a),z=sin(a),h=.22+i%3*.09;return U(.06,Xf(Bx([0,0,0],[.5,.08,.22],.07),[x*1.82,.08,z*1.82],[0,-a+PI/2,0]),Cp([x*1.75,.08,z*1.75],[x*1.55,h,z*1.55],.2,.035))})),ROAD_,{cl:.4}),
   P(U(0,[.4,2.6,4.5].map(a=>Tu(.03,[[cos(a)*1.72,.1,sin(a)*1.72],[cos(a)*1.4,.44,sin(a)*1.4],[cos(a+.12)*1.14,.38,sin(a+.12)*1.14]],.05))),RUSTY,{m:1,cs:.7}),
- ],300,{cell:.04,ink:.03}],
+ ],200,{cell:.06,ink:.03}],
 
  // ---------- a gap in the fence: two broken posts and what fell between them. The way through runs along z
  gapwreck:[()=>{
   const post=s=>U(.03,Cp([s*2.2,0,.8],[s*2.38,1.42,.8],.16,.12),Cp([s*2.38,1.42,.8],[s*2.34,1.8,.8],.07,.015),Cp([s*2.4,1.38,.76],[s*2.52,1.64,.74],.055,.012));
   const plank=s=>Xf(Su(.02,Bx([0,0,0],[.9,.055,.13],.035),Sp([s*.93,0,.1],.13)),[s*.99,.08,.4],[0,s*2.2,0]);
   return[P(U(0,two(post)),'#7a5645',{cl:.1}),P(U(0,two(plank)),'#b57d52',{cl:.1}),P(U(0,two(s=>[-.55,.55].map(x=>Sp([s*.99+x*cos(s*2.2),.13,.4-x*sin(s*2.2)],.05))).flat()),IRON,{nl:1,cs:.7})];
- },220,{cell:.035,ink:.03}],
+ },150,{cell:.045,ink:.03}],
 
  // ---------- what came off the bus: a hubcap, a bit of a door, a mirror and a lost shoe
  busjunk:[()=>[
