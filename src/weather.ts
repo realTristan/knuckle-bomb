@@ -140,7 +140,7 @@ function cloudOf(n, mat, order = 3) {
   o.frustumCulled = false;
   o.renderOrder = order;
   o.visible = false;
-  o.most = n;
+  (o as typeof o & { most?: number }).most = n;
   return o;
 }
 const air = (uniforms, vertex, fragment) =>
@@ -343,7 +343,7 @@ function apply() {
   }
   strength(1);
   const env = W.env,
-    f = G.scene.fog;
+    f = G.scene.fog as THREE.Fog;
   W.day();
   env.clouds.visible = !m.stars && !m.night;
   env.clouds.material.color.set('#fff');
@@ -594,7 +594,7 @@ export function update() {
   if (now == 'day' || !playing()) {
     return;
   }
-  const f = G.scene.fog,
+  const f = G.scene.fog as THREE.Fog,
     L = LOOK[now];
   if (!f) {
     return;

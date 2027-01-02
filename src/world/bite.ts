@@ -15,7 +15,7 @@ const JAW = {
 function beast(w) {
   const g = new THREE.Group(),
     jaw = thing(`match_${w}_jaw`, '', false);
-  jaw.position.set(...JAW[w].at);
+  jaw.position.set(...(JAW[w].at as [number, number, number]));
   g.add(thing('match_' + w, '', false), jaw);
   g.visible = false;
   G.scene.add(g);

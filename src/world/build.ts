@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, V, rng } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
+import type { Cell, MapData, Spot } from '../types/world.ts';
 import { shape, geo, hull as rind, painted, need, groupOf } from '../things.ts';
 
 // cells across and half of that, for the map in use: see newMap
@@ -31,8 +32,15 @@ export function hash(seed, id) {
 // ------------------------------------------------------------------ planning blocks
 
 // A Plan collects the blocks of one building before they become typed arrays and one InstancedMesh.
+/** A turn: around y alone, or all three angles. */
+export type Turn = number | number[];
+const angles = (r: Turn) => (Array.isArray(r) && r.length ? r : [0, r, 0]) as [number, number, number];
+
 export class Plan {
-  constructor(name, o = {}) {
+  name: string;
+  o: any;
+  cells: Map<string, Cell>;
+  constructor(name, o: any = {}) {
     this.name = name;
     this.o = o;
     this.cells = new Map();
@@ -81,7 +89,7 @@ export class Plan {
 
 // A building with walls, windows, a floor every 5 blocks, stairs to every floor and a parapet on the roof.
 // Openings: [side, offset, width, floor]. flip puts the first stairs at the south wall.
-export function building(name, x0, z0, w, d, h, paint, glass, o = {}) {
+export function building(name, x0, z0, w, d, h, paint, glass, o: any = {}) {
   const p = new Plan(name, { x0, z0, w, d, h });
   const open = new Set();
   for (const [side, off, wide, fl = 0] of o.open || []) {
@@ -145,6 +153,19 @@ export function building(name, x0, z0, w, d, h, paint, glass, o = {}) {
 
 // merges simple shapes into one vertex coloured mesh, plus one inverted hull for the ink outline
 export class Batch {
+  /** positions, normals, colours and indices of the merged mesh */
+  p: number[];
+  n: number[];
+  c: number[];
+  i: number[];
+  /** positions and indices of the ink hull */
+  q: number[];
+  k: number[];
+  /** gloss marks of sculpted things, by first vertex */
+  g?: [number, Uint8Array | number[]][];
+  /** things whose file was not there yet */
+  late?: any[] | null;
+  asked?: boolean;
   constructor() {
     this.p = [];
     this.n = [];
@@ -212,11 +233,11 @@ export class Batch {
     );
   }
   // r: a turn around y, or all three
-  box(c, w, h, d, x, y, z, ink = 0.05, r = 0) {
-    return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, ...(r.length ? r : [0, r])), ink);
+  box(c, w, h, d, x, y, z, ink = 0.05, r: Turn = 0) {
+    return this.add(new THREE.BoxGeometry(w, h, d), c, this.at(x, y, z, ...angles(r)), ink);
   }
-  cyl(c, top, bot, h, x, y, z, ink = 0.05, seg = 20, r = [0, 0, 0]) {
-    return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z, ...r), ink);
+  cyl(c, top, bot, h, x, y, z, ink = 0.05, seg = 20, r: number[] = [0, 0, 0]) {
+    return this.add(new THREE.CylinderGeometry(top, bot, h, seg), c, this.at(x, y, z, ...(r as [number, number, number])), ink);
   }
   ball(c, r, x, y, z, ink = 0.05, sy = 1, seg = 14) {
     return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.6)).scale(1, sy, 1), c, this.at(x, y, z), ink);
@@ -246,7 +267,7 @@ export class Batch {
     return this;
   }
   // a sculpted thing, see js/things.js. yaw: a turn around y, or all three. tint: the colour of its paint
-  thing(name, x, y, z, yaw = 0, size = 1, tint = '') {
+  thing(name, x, y, z, yaw: Turn = 0, size = 1, tint = '') {
     const s = shape(name);
     // not here yet, or only a box because the line was down: ask once more
     if (!s.n || (s.box && !this.asked)) {
@@ -254,7 +275,7 @@ export class Batch {
       need(groupOf(name));
       return this;
     }
-    const e = this.at(x, y, z, ...(yaw.length ? yaw : [0, yaw])).elements,
+    const e = this.at(x, y, z, ...angles(yaw)).elements,
       C = painted(s, tint),
       base = this.p.length / 3,
       kb = this.q.length / 3;
@@ -297,7 +318,7 @@ export class Batch {
       g.setAttribute('aG', new THREE.BufferAttribute(a, 4, true));
     }
     if (this.late) {
-      return this.wait(mat, cast, g);
+      return this.wait(mat, cast);
     }
     const o = new THREE.Mesh(g, mat);
     o.castShadow = !!cast;
@@ -321,7 +342,7 @@ export class Batch {
     need(l.map((q) => groupOf(q[0]))).then(() => {
       this.asked = true;
       for (const q of l) {
-        this.thing(...q);
+        this.thing(...(q as [string, number, number, number]));
       }
       const f = this.mesh(mat, cast);
       for (const [a, b] of [
@@ -433,7 +454,7 @@ export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82'
       [3, -0.55],
       [4.6, -1],
       [9, -2.4],
-    ].map((r, i) => [...r, c4[i]]);
+    ].map((r, i) => [...r, c4[i]] as [number, number, string]);
   const pts = rings.map((r) => rim(hx + r[0], hz + r[0], R + r[0])),
     n = pts[0].length,
     c = new THREE.Color();
@@ -478,7 +499,7 @@ export const cube = new THREE.BoxGeometry(1, 1, 1);
 // monkes and the weapons, in flat steps with a hard highlight. Everything else stays as it was
 export function decor() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.defaultAttributeValues = { aG: [0, 0, 0, 0] };
+  (m as THREE.MeshLambertMaterial & { defaultAttributeValues: object }).defaultAttributeValues = { aG: [0, 0, 0, 0] };
   m.onBeforeCompile = (s) => {
     torchlit(s);
     s.vertexShader =
@@ -579,7 +600,7 @@ export function makeMaterials() {
 
 // What every map starts as. bx, bz: half its size, above 45 the grid gets wider, and again above 63, 95 at most. wait: seconds of quiet before broken blocks grow back.
 // The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
-export function newMap(kind, bx, bz, wait) {
+export function newMap(kind, bx, bz, wait): MapData {
   HALF = Math.max(bx, bz) < 46 ? 46 : Math.max(bx, bz) < 64 ? 64 : 96;
   N = HALF * 2;
   return {
@@ -620,7 +641,7 @@ export const fix = (m, x, y, z, w, h, d) => {
   }
 };
 export const spot = (x, y, z, yaw?) => {
-  const v = V(x, y, z);
+  const v: Spot = V(x, y, z);
   v.yaw = yaw ?? Math.atan2(x, z);
   return v;
 };
@@ -710,7 +731,7 @@ export function hull(s, o) {
 }
 // a white line where the lowest blocks of m.plans meet the water
 export function foam(m, y, wide = 0.4, c = '#ffffff') {
-  const wet = new Set(),
+  const wet = new Set<string>(),
     p = [],
     ix = [];
   for (const s of m.plans) {
@@ -721,7 +742,7 @@ export function foam(m, y, wide = 0.4, c = '#ffffff') {
     }
   }
   for (const k of wet) {
-    const [x, z] = k.split(',').map(Number);
+    const [x, z] = (k as string).split(',').map(Number);
     for (const [a, b] of [
       [1, 0],
       [-1, 0],
@@ -774,8 +795,8 @@ export function foam(m, y, wide = 0.4, c = '#ffffff') {
 }
 // takes away the blocks of a wild shape that hang on nothing
 export function tidy(s) {
-  const see = new Set(),
-    L = [];
+  const see = new Set<string>(),
+    L: Cell[] = [];
   for (const [k, q] of s.cells) {
     if (!q.y) {
       see.add(k);

@@ -51,7 +51,7 @@ export function arena(o) {
   }
 
   const cover = new Plan('cover');
-  const both = (x, y, z, w, h, d, c, o = {}) => {
+  const both = (x, y, z, w, h, d, c, o: { bx?: number; bz?: number; [more: string]: any } = {}) => {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < d; k++) {
         for (let i = 0; i < w; i++) {

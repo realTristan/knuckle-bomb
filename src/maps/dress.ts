@@ -425,7 +425,7 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
           }
         };
         show(1);
-        const hold = p.hold.map((h) => blockAt(m, ...h)).filter((id) => id >= 0);
+        const hold = p.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((id) => id >= 0);
         // the world shrinks and grows `obj` when the blocks in `hold` go and come back
         const scale = {
           x: 1,

@@ -1,6 +1,8 @@
 // Sounds of things, worked out sample by sample into one buffer: struck wood and steel, strings, voices, air, parts of guns.
 // That is too much work to do live, so audio.js has each sound painted a few times over and plays those.
 // Same words as the live tools, same options (dl, a, stay, q, sw, vib, hard, lp), and more on top. The list is in js/guns/README.md.
+import type { SoundOpts } from '../types/world.ts';
+
 export const RATE = 44100;
 const TAU = Math.PI * 2,
   { sin, cos, exp, tanh, min, max, abs, round, random } = Math;
@@ -208,7 +210,7 @@ export const shared = (tone, noise, rr) => ({
       tone(i ? 'sine' : 'triangle', f * k, f * k * 0.99, d / (1 + i * 0.6), v / (1 + i * 0.5), { a: 0.001, ...o }),
     ),
   // small clicks in a row, up: each that much higher
-  ticks: (n, gap, f, v, o = {}) => {
+  ticks: (n, gap, f, v, o: SoundOpts = {}) => {
     for (let i = 0; i < n; i++) {
       noise('bandpass', f * (o.up || 1) ** i * rr(0.94, 1.06), f * 0.7, 0.022, v, {
         q: 3,
@@ -217,7 +219,7 @@ export const shared = (tone, noise, rr) => ({
       });
     }
   },
-  notes: (type, base, list, gap, d, v, o = {}) =>
+  notes: (type, base, list, gap, d, v, o: SoundOpts = {}) =>
     list.forEach((s, i) => tone(type, base * semi(s), base * semi(s), d, v, { ...o, dl: (o.dl || 0) + i * gap })),
 });
 
@@ -226,7 +228,7 @@ export function paint(seconds, recipe) {
     L = out.length;
   const at = (o) => max(0, ((o?.dl || 0) * RATE) | 0);
   // loudness over time: up in a, hold for stay of d, then away
-  const env = (v, a, d, stay = 0) => {
+  const env = (v, a, d, stay = 0): [number, () => number] => {
     const up = max(1, a * RATE),
       hold = up + d * stay * RATE,
       end = up + d * RATE,
@@ -273,7 +275,7 @@ export function paint(seconds, recipe) {
   };
 
   // fm: [times f, how much, how much at the end] bends it with a second tone: growls and clanging metal. flut: [times a second, 0..1] trembles
-  function tone(type, f0, f1, d, v, o = {}) {
+  function tone(type, f0, f1, d, v, o: SoundOpts = {}) {
     const s = at(o),
       [n, amp] = env(v, o.a || 0.003, d, o.stay),
       w = wave[type],
@@ -309,7 +311,7 @@ export function paint(seconds, recipe) {
     }
   }
   // grain: that many crumbs a second in place of a smooth hiss: fire, gravel, paper, salt
-  function noise(type, f0, f1, d, v, o = {}) {
+  function noise(type, f0, f1, d, v, o: SoundOpts = {}) {
     const s = at(o),
       [n, amp] = env(v, o.a || 0.002, d, o.stay),
       F = filter(type, o.q || 0.8),
@@ -334,7 +336,7 @@ export function paint(seconds, recipe) {
     noise,
     ...made,
     // knock on a thing. what: see MATTER. d times its ring, hard 2 a pick and .5 a fist, sag bends the pitch, rub: seconds of scraping or rolling in place of a knock
-    struck(what, f, v, o = {}) {
+    struck(what, f, v, o: SoundOpts = {}) {
       const M = MATTER[what],
         s = at(o),
         touch = o.rub ? o.rub * RATE : (M.touch / (o.hard || 1) / 1000) * RATE * 1.4,
@@ -395,7 +397,7 @@ export function paint(seconds, recipe) {
       }
     },
     // a string. soft 0 wire to .9 gut, d seconds it rings, bend how far it starts too high (a slack rubber band .2)
-    pluck(f, d, v, o = {}) {
+    pluck(f, d, v, o: SoundOpts = {}) {
       const s = at(o),
         S = RATE / f,
         buf = new Float32Array(((S * 1.1) | 0) + 4),
@@ -444,7 +446,7 @@ export function paint(seconds, recipe) {
       }
     },
     // a mouth. vowels: a path through a e i o u y, n a duck's nose, m shut. pitch: a list it slides along. rough 0..1, breath 0..1
-    say(vowels, pitch, d, v, o = {}) {
+    say(vowels, pitch, d, v, o: SoundOpts = {}) {
       const s = at(o),
         n = d * RATE,
         V = [...vowels].map((x) => VOWEL[x]),
@@ -477,7 +479,7 @@ export function paint(seconds, recipe) {
       }
     },
     // something cuts through the air: up to f and away again, loudest at `at` of the way. edge: how much it sings, turns: whup whup whup
-    air(f, d, v, o = {}) {
+    air(f, d, v, o: SoundOpts = {}) {
       const s = at(o),
         n = d * RATE,
         top = o.at ?? 0.5,
@@ -501,7 +503,7 @@ export function paint(seconds, recipe) {
       }
     },
     // the bass of a big shot: falls from way up onto f and is driven into the wall, dirty first and round later. dirt 1 to 8
-    drop(f, v, d = 0.3, o = {}) {
+    drop(f, v, d = 0.3, o: SoundOpts = {}) {
       const s = at(o),
         dirt = o.dirt ?? 3,
         n = d * RATE;
@@ -514,7 +516,7 @@ export function paint(seconds, recipe) {
       }
     },
     // air pushed out of a barrel: a fat burst that turns dull as it leaves. f how bright it starts, d how long it hangs
-    blast(f, d, v, o = {}) {
+    blast(f, d, v, o: SoundOpts = {}) {
       const s = at(o),
         n = d * RATE,
         A = filter('lowpass', 0.6);
@@ -533,7 +535,7 @@ export function paint(seconds, recipe) {
       }
     },
     // a steel spring let go: the same twang runs up and down it, high notes first
-    spring(f, d, v, o = {}) {
+    spring(f, d, v, o: SoundOpts = {}) {
       const s = at(o),
         gap = ((o.gap || 0.05) * RATE) | 0;
       for (let j = 0; j * gap < d * RATE; j++) {
@@ -545,7 +547,7 @@ export function paint(seconds, recipe) {
       }
     },
     // n small things of that stuff fall and hop: shells, coins, crumbs. gap between the first two, each hop is shorter
-    drops(what, f, n, v, o = {}) {
+    drops(what, f, n, v, o: SoundOpts = {}) {
       let t = o.dl || 0,
         g = o.gap || 0.09;
       for (let i = 0; i < n; i++) {
@@ -555,7 +557,7 @@ export function paint(seconds, recipe) {
       }
     },
     // parts of a gun. size 1 a pistol, 2 something heavy, .6 a toy
-    part(name, v, o = {}) {
+    part(name, v, o: SoundOpts = {}) {
       const z = o.size || 1,
         t = o.dl || 0;
       PARTS[name](P, v, z, t);

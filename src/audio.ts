@@ -1,4 +1,5 @@
 import { G, WEAPONS, skinOf, clamp, rr, pick } from './core.ts';
+import type { Engine, SoundOpts, Voice } from './types/world.ts';
 import { MORE } from './guns/index.ts';
 import { ALL } from './skins/index.ts';
 import OLD from './guns/old.ts';
@@ -36,14 +37,14 @@ const MAX_VOICES = 28,
 const PEN = [0, 2, 4, 7, 9];
 const semi = (n) => 2 ** (n / 12);
 
-let X = null; // the live engine: context, buses, buffers
+let X: Engine = null; // the live engine: context, buses, buffers
 let cur = null; // voice being built right now
 let unlocked = false,
   now = 0;
 
 // ---------- engine
 function build(ctx) {
-  const e = { ctx, voices: [], sources: 0, motors: new Map(), beds: new Map() };
+  const e: Engine = { ctx, voices: [], sources: 0, motors: new Map(), beds: new Map() };
   const gain = (v, to) => {
     const g = ctx.createGain();
     g.gain.value = v;
@@ -194,7 +195,7 @@ function sweep() {
 }
 function voice(name, vol, pan, cutoff, pitch, bus, dur?) {
   const c = X.ctx,
-    v = {
+    v: Voice = {
       name,
       prio: vol * (PRIO[name] || 1),
       at: c.currentTime,
@@ -206,7 +207,7 @@ function voice(name, vol, pan, cutoff, pitch, bus, dur?) {
     };
   v.out = c.createGain();
   v.out.gain.value = vol;
-  let n = v.out;
+  let n: AudioNode = v.out;
   v.nodes.push(n);
   if (cutoff < 15000) {
     const f = c.createBiquadFilter();
@@ -291,7 +292,7 @@ function finish(src, g, t, d, o) {
   src.stop(t + d + 0.1);
 }
 // own: 1 is only there when I fire, so a crowd stays cheap and mine is the fattest
-function tone(type, f0, f1, d, v, o = {}) {
+function tone(type, f0, f1, d, v, o: SoundOpts = {}) {
   if (dry || (o.own && !cur.own)) {
     return;
   }
@@ -306,7 +307,7 @@ function tone(type, f0, f1, d, v, o = {}) {
     s.frequency.exponentialRampToValueAtTime(Math.max(f1 * k, 8), t + (o.sw || d));
   }
   env(g, t, v, o.a || 0.003, d, o.stay);
-  let n = s;
+  let n: AudioNode = s;
   if (o.hard) {
     const h = c.createWaveShaper();
     h.curve = X.soft;
@@ -334,7 +335,7 @@ function tone(type, f0, f1, d, v, o = {}) {
   s.start(t);
   finish(s, g, t, d + (o.a || 0.003), o);
 }
-function noise(type, f0, f1, d, v, o = {}) {
+function noise(type, f0, f1, d, v, o: SoundOpts = {}) {
   if (dry || (o.own && !cur.own)) {
     return;
   }
@@ -427,7 +428,7 @@ let held = 0,
   fresh = 0; // dry: run a recipe only to see which takes it needs
 // name: the same name is always the same sound. recipe(p) paints it, v is its loudest point.
 // o: rate pitch and speed, takes how many, wild how far off a take may be played, and dl pan rv lp own as everywhere
-function take(name, seconds, recipe, v = 1, o = {}) {
+function take(name, seconds, recipe, v = 1, o: SoundOpts = {}) {
   if (o.own && !cur.own) {
     return;
   }
@@ -464,7 +465,7 @@ function take(name, seconds, recipe, v = 1, o = {}) {
   s.buffer = T.l[T.n++ % T.l.length];
   s.playbackRate.value = k;
   g.gain.value = v * mul;
-  let n = s;
+  let n: AudioNode = s;
   if (o.lp) {
     const f = c.createBiquadFilter();
     f.type = 'lowpass';
@@ -492,9 +493,9 @@ function lone(steps, f, seconds, key, v, o, draw) {
   }
   take(key + two(ref) + JSON.stringify(how), (seconds * f) / ref, (p) => draw(p, ref, how), v, live);
 }
-const struck = (what, f, v, o = {}) => lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
-const pluck = (f, d, v, o = {}) => lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
-const say = (vowels, pitch, d, v, o = {}) =>
+const struck = (what, f, v, o: SoundOpts = {}) => lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
+const pluck = (f, d, v, o: SoundOpts = {}) => lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
+const say = (vowels, pitch, d, v, o: SoundOpts = {}) =>
   lone(4, pitch[0], d, vowels + two(d) + pitch.map((x) => two(x / pitch[0])), v, o, (p, f, o) =>
     p.say(
       vowels,
@@ -504,13 +505,13 @@ const say = (vowels, pitch, d, v, o = {}) =>
       o,
     ),
   );
-const air = (f, d, v, o = {}) => lone(1, f, d, 'air' + two(d), v, o, (p, f, o) => p.air(f, d, 1, o));
-const drop = (f, v, d = 0.3, o = {}) => lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
-const blast = (f, d, v, o = {}) => lone(1, f, d, 'blast' + two(d), v, o, (p, f, o) => p.blast(f, d, 1, o));
-const spring = (f, d, v, o = {}) => lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
-const drops = (what, f, n, v, o = {}) =>
+const air = (f, d, v, o: SoundOpts = {}) => lone(1, f, d, 'air' + two(d), v, o, (p, f, o) => p.air(f, d, 1, o));
+const drop = (f, v, d = 0.3, o: SoundOpts = {}) => lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
+const blast = (f, d, v, o: SoundOpts = {}) => lone(1, f, d, 'blast' + two(d), v, o, (p, f, o) => p.blast(f, d, 1, o));
+const spring = (f, d, v, o: SoundOpts = {}) => lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
+const drops = (what, f, n, v, o: SoundOpts = {}) =>
   lone(1, f, n * 0.12 + lasts(what, f, o), 'drops' + what + n, v, o, (p, f, o) => p.drops(what, f, n, 1, o));
-const part = (name, v, o = {}) =>
+const part = (name, v, o: SoundOpts = {}) =>
   lone(1, 1 / (o.size || 1), 1, 'part' + name, v, { ...o, size: undefined }, (p, f) =>
     p.part(name, 1, { size: 1 / f }),
   );
@@ -531,7 +532,7 @@ const COMMON = [
     'empty',
     'bigboom',
   ],
-  todo = COMMON.map((n) => [() => S[n](), 20]),
+  todo = COMMON.map((n) => [() => S[n](), 20] as [() => void, number]),
   seen = new Set();
 let pulse = 0,
   rest = 0; // a slow computer rests longer in between
@@ -673,7 +674,7 @@ function whirr(o) {
     };
     for (const [w, k, loud, q = 1] of o.parts) {
       const a = c.createGain(),
-        s = w == 'noise' ? c.createBufferSource() : c.createOscillator();
+        s: any = w == 'noise' ? c.createBufferSource() : c.createOscillator();
       let p = s.frequency;
       a.gain.value = loud;
       v.nodes.push(a);
@@ -849,7 +850,7 @@ let ticked = 0,
   popT = -9,
   pickN = 0,
   pickT = -9;
-const S = {
+const S: Record<string, any> = {
   // explosions
   boom() {
     take(
@@ -1564,7 +1565,8 @@ Object.assign(S, {
 });
 
 // a little tune for each emote and dance: [wave, base note, steps, seconds apart]
-const JINGLES = {
+/** dance id: wave, base note, semitone steps, seconds between two */
+const JINGLES: Record<string, [OscillatorType, number, number[], number]> = {
   wave: ['triangle', 523, [0, 4, 7], 0.11],
   flex: ['sawtooth', 196, [0, 0, 7, 12], 0.13],
   laugh: ['square', 523, [7, 4, 7, 4, 0], 0.09],
@@ -2156,12 +2158,12 @@ function place(p, name) {
     cutoff: Math.max(400, 17000 * Math.exp(-d / (half * (SHOTS[name] ? 1.5 : 2.2))) * behind),
   };
 }
-const audio = {
+const audio: Record<string, any> = {
   intensity: 0.15,
   beat: 0,
   disco: 0,
   // o: {p: where, vol, pitch, skin: of the gun that fired, w: gun behind a hit or a reload, own: it came from me so no distance}
-  play(name, o = {}) {
+  play(name, o: SoundOpts = {}) {
     // the locker is there to be listened to, even over a game
     const shown = G.screen == 'locker' && !o.p;
     if (!S[name] || !ready() || (X.level == 0 && !shown)) {
@@ -2290,7 +2292,7 @@ const audio = {
   unlock() {
     unlocked = true;
     if (!X) {
-      const AC = window.AudioContext || window.webkitAudioContext;
+      const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) {
         return;
       }

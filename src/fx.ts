@@ -69,6 +69,11 @@ function upload(a, n) {
 
 // ---------- pools
 class Slots {
+  /** size of the pool, the next slot to try, how many are alive, the slots */
+  n: number;
+  at: number;
+  live: number;
+  a: any[];
   constructor(n, make) {
     this.n = n;
     this.at = 0;
@@ -110,6 +115,7 @@ class Slots {
 
 // solid bits: cubes, sparks, bananas, muzzle stars
 class Bits extends Slots {
+  m: THREE.InstancedMesh;
   constructor(geo, mat, n, shadow?) {
     super(n, () => ({ p: V(), v: V(), r: V(), w: V(), from: V(), c: null, c2: null }));
     const m = (this.m = new THREE.InstancedMesh(geo, mat, n));
@@ -252,12 +258,17 @@ function flyHome(o, dt) {
 
 // see-through cartoon puffs, drawn by the shared FX shader
 class Soft extends Slots {
+  group: THREE.Object3D;
+  geo: THREE.InstancedBufferGeometry;
+  /** the four instance attributes of the soft sprites */
+  at4: THREE.InstancedBufferAttribute[];
+  list: any[];
   constructor(n) {
     super(n, () => ({ p: V(), v: V(), c: null, c2: null, d: 0 }));
     const f = FX(n);
     this.group = f.m;
-    this.geo = f.m.children[0].geometry;
-    this.at4 = ['iA', 'iB', 'iC', 'iD'].map((k) => this.geo.attributes[k]);
+    this.geo = (f.m.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+    this.at4 = ['iA', 'iB', 'iC', 'iD'].map((k) => this.geo.attributes[k] as THREE.InstancedBufferAttribute);
     this.list = [];
     f.m.visible = false;
     G.scene.add(f.m);
@@ -393,6 +404,8 @@ class Soft extends Slots {
 
 // flat shapes with their own opacity: shock rings and floor splats
 class Flat extends Slots {
+  m: THREE.InstancedMesh;
+  tint: THREE.InstancedBufferAttribute;
   constructor(geo, n, order, map?) {
     super(n, () => ({ p: V(), q: new THREE.Quaternion(), c: null, a: 0, s: 1 }));
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -623,6 +636,13 @@ let pieceMat, pieceInk;
 // Small meshes of any kind in a fixed number of draw calls: each of the sets shows one mesh at a time, whichever is needed.
 // When all are busy with other meshes, or the mesh is still on its way, add gives null
 export class Pieces extends Slots {
+  cam: () => THREE.Camera;
+  /** pieces that arrived this frame */
+  done: any[];
+  sets: any[];
+  stamp: number;
+  was: number;
+  arrive?: (o: any, k: number) => void;
   constructor(scene, n, sets, cam) {
     super(n, () => ({ p: V(), v: V(), r: V(), w: V(), from: V(), to: V(), set: null, c: null }));
     this.cam = cam;
@@ -997,6 +1017,8 @@ const OUT = {
     return this.y + r * 0.7;
   },
 };
+/** nuke: the big one. quiet: no sound. c, c2: colours of what flies. */
+type Blast = { nuke?: boolean; quiet?: boolean; c?: string; c2?: string; [more: string]: any };
 const NOSKIN = { pal: ['#fff', '#fff', '#fff'] };
 // the streak of a bullet: one moving dash, or a few strands that stay for a blink
 function streaks(e, a, b, w, f) {
@@ -1164,7 +1186,7 @@ function showBlood(cam) {
     }
   }
   l.sort((a, b) => b[0][2] - a[0][2]);
-  l.slice(0, 6).forEach(([v, n], i) => GORE.at.value[i].set(...v, n));
+  l.slice(0, 6).forEach(([v, n], i) => GORE.at.value[i].set(...(v as [number, number, number]), n));
   GORE.mine.value = stained.get(G.me) || 0;
   GORE.n.value = Math.min(6, Math.max(l.length, GORE.mine.value ? 1 : 0));
   if (!l.length) {
@@ -1247,7 +1269,7 @@ function gore(d, k) {
 }
 
 // ---------- effects
-const fx = {
+const fx: Record<string, any> = {
   q: 1,
   lockQ: null,
   spread: 0,
@@ -1487,7 +1509,7 @@ const fx = {
   },
 
   // ---- explosions. o: {quiet, nuke, c: puff tint}
-  explode(p, r = 3.5, o = {}) {
+  explode(p, r = 3.5, o: Blast = {}) {
     if (o.nuke || r >= 12) {
       return nuke(p, r, o);
     }
@@ -2043,7 +2065,7 @@ const glint = (cs, s, g) => (x, y, z) => {
 const rocket = wisp('#ffffff', '#aaa2b6', 0.17, 0.7, 0.55, 0.6),
   dust = wisp('#fff6e8', '#c9b199', 0.3, 0.4, 0.6, 0.5);
 const meteor = wisp('#8f8296', '#3a2d44', 0.9, 1.2, 0.55, 0.6);
-const TRAIL = {
+const TRAIL: Record<string, any> = {
   smoke: { rate: 50, make: wisp('#ffffff', '#aaa2b6', 0.2, 0.7, 0.5, 0.5) },
   rocket: {
     rate: 110,
@@ -2250,7 +2272,7 @@ function nuke(p, r, o) {
 }
 
 // ---------- camera: shake and punch on top of wherever the player put it
-const keep = { fov: 0, outFov: -1, p: V(), outP: V(1e9), x: 0, y: 0, z: 0, ox: 1e9 };
+const keep = { fov: 0, outFov: -1, p: V(), outP: V(1e9), x: 0, y: 0, z: 0, ox: 1e9, oy: 0, oz: 0 };
 function shakeCamera(cam) {
   // nobody moved the camera since last frame: take the old shake off first
   if (cam.fov === keep.outFov) {

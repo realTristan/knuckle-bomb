@@ -356,6 +356,12 @@ function sculpted(kind, colour) {
 
 // an instanced shape and its outline, `n` places. Geometry is made once per map and dropped with it
 export class Many {
+  /** a sculpted shape that others use too: never dispose it */
+  shared: boolean;
+  body: THREE.InstancedMesh;
+  ink: THREE.InstancedMesh | null;
+  /** the places that are in use */
+  on: Set<number>;
   constructor(root, kind, colour, n, mat) {
     const name = SCULPT[kind];
     this.shared = !!name;

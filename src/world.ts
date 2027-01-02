@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Building, MapData, Spot } from './types/world.ts';
 import { G, V, clamp, lerp, rr, rng } from './core.ts';
 import { TIME } from './toon.ts';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.ts';
@@ -41,7 +42,7 @@ const tmpS = V(),
   tmpP = V(),
   tmpE = new THREE.Euler();
 
-let M = null; // the map in use
+let M: MapData = null; // the map in use
 let env = null; // sky, sea, sun, overlays shared by all maps
 let now = 0,
   shadowDirty = true,
@@ -106,7 +107,7 @@ function clouds() {
     for (const [dy, k, fill] of [
       [0, 1, '#d3e0f5'],
       [-9, 0.93, '#ffffff'],
-    ]) {
+    ] as [number, number, string][]) {
       x.fillStyle = fill;
       for (const [a, b, s] of L) {
         x.beginPath();
@@ -266,7 +267,7 @@ function bake() {
 function finish(map, plans) {
   let n = 0;
   // two plans in one place: the later one wins, or the faces would flicker
-  const taken = new Set();
+  const taken = new Set<string>();
   for (const p of [...plans].reverse()) {
     for (const k of [...p.cells.keys()]) {
       taken.has(k) ? p.cells.delete(k) : taken.add(k);
@@ -1290,7 +1291,7 @@ function keepFree(inside) {
     return;
   }
   m.open ||= new Uint8Array(m.n);
-  const hit = new Set(),
+  const hit = new Set<Building>(),
     cubes = BUDGET.cubes,
     smoke = BUDGET.smoke;
   BUDGET.cubes = BUDGET.smoke = 0;
@@ -2232,7 +2233,7 @@ function moveIn(m, list, inside) {
   const out: Record<string, any> = {},
     taken = Object.entries(m.spots)
       .filter(([n, q]) => /^(buggy|tank|chopper)\d*$/.test(n) && inside(q))
-      .map((e) => e[1]);
+      .map((e) => e[1] as Spot);
   for (const [n, q] of list) {
     let best = null,
       near = Infinity;

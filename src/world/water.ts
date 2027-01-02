@@ -299,7 +299,7 @@ export function tick(sky, home, dt) {
   sky.a = under ? BLUE.top : home.top;
   sky.b = under ? BLUE.low : home.low;
   if (fog) {
-    [fog.near, fog.far] = under ? BLUE.water : BLUE.air;
+    [(fog as THREE.Fog).near, (fog as THREE.Fog).far] = under ? BLUE.water : BLUE.air;
     if (under) {
       fog.color.copy(BLUE.low.value);
     }
@@ -335,7 +335,14 @@ export function tick(sky, home, dt) {
 
 // The sand under it, with the net of sunlight that runs over it. o.h(x, z): how high the land lies inside o.size (half a side), finely
 // drawn, and o.paint(x, z, h) its colour there or nothing for sand. Hollow under everything, so it can be as wide as the eye goes
-export function seabed(m, { h, size = 0, paint, half = 62, colours = ['#f8e6b8', '#e6cb95', '#4fa9b5'] } = {}) {
+type Seabed = {
+  h?: (x: number, z: number) => number;
+  size?: number;
+  paint?: (x: number, z: number, h: number) => any;
+  half?: number;
+  colours?: string[];
+};
+export function seabed(m, { h, size = 0, paint, half = 62, colours = ['#f8e6b8', '#e6cb95', '#4fa9b5'] }: Seabed = {}) {
   const [c0, c1, c2] = colours.map((c) => new THREE.Color(c)),
     t = new THREE.Color(),
     deep = m.deep;
