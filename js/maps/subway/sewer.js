@@ -106,16 +106,16 @@ function tank(m, root, glow, b, lights, post) {
   for (const [x, z] of [[-76.9, 78], [-74.9, 78]]) post(x, z, 1.5, 3.2);
   // eyes that are not a duck
   const beast = thing('match_croc', '', false), jaw = thing('match_croc_jaw', '', false);
-  jaw.position.set(0, .02, .5); beast.add(jaw); beast.scale.setScalar(.5); beast.position.set(-81.5, .45, 68); beast.rotation.y = -2.3 + Math.PI; root.add(beast);
+  jaw.position.set(0, .02, .5); beast.add(jaw); beast.scale.setScalar(.5); beast.position.set(-81.5, .2, 68); beast.rotation.y = -2.3 + Math.PI; root.add(beast);
   // a raft of three doors, with a sock for a flag and the only toilet for miles
-  const raft = new Batch().thing('zsewer_raft', 0, 0, 0).thing('cold_toilet', 1.2, .11, .45, Math.PI, .6);
+  const raft = new Batch().thing('zsewer_raft', 0, 0, 0).thing('cold_toilet', 1.2, .11, .45, Math.PI, .74);
   const float = raft.mesh(mats.decor, true); float.position.set(-71.8, .55, 67.8); float.rotation.y = .7; root.add(float);
   post(-71.8, 67.8, 1.2, .7);
   return t => {
     turn.rotation.y = -t * .22;
     duck.position.y = .25 + Math.sin(t * 1.1) * .09; duck.rotation.z = Math.sin(t * .8) * .025;
     float.position.y = .55 + Math.sin(t * 1.4 + 2) * .05; float.rotation.z = Math.sin(t * .9) * .03;
-    beast.position.y = .45 + Math.max(-.6, Math.sin(t * .37) * .5);
+    beast.position.y = .2 + Math.max(-.6, Math.sin(t * .37) * .5);
     rings.forEach((o, i) => { const u = (t * .35 + i * .21) % 1; o.scale.setScalar(.2 + u * 1.1); o.visible = u < .85; });
   };
 }
