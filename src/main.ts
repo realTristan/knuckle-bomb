@@ -1,3 +1,17 @@
+// The start of the game and its clock. index.html loads this first; dev/build.js reads the LOAD list below.
+//
+// What it does, in order: loads the save, makes the renderer, loads the menu meshes, imports every part and calls its
+// init(G), shows the home screen, then loads the match files in the background (G.ready).
+// Every frame: step() calls every part's update(G, dt) in the order of LOAD, then the picture is drawn.
+// G.start(mode, o), G.leave() and G.setScreen(s) are defined here and call every part's reset(G, mode).
+//
+// State it owns: the loaded parts, the screen flow, the clock (G.time, G.dt, G.slow, G.freeze). Everything here runs on
+// every screen. The host and the guests each run their own clock; net.ts keeps them together.
+// Careful:
+// - The order of LOAD is the order of update and reset. A new part goes where what it reads is already up to date.
+// - A part that keeps anything across a match must export reset and clear it there.
+// - A part that throws is logged three times and then stays quiet: look at the first lines of the console.
+// - A hidden tab of an online player gets no frames, beat.ts drives step() instead (unseen).
 import { LONG } from './options.ts';
 import * as THREE from 'three';
 import { G, makePlayer, skinOf } from './core.ts';
@@ -6,7 +20,7 @@ import './types/core.ts';
 import { TIME } from './toon.ts';
 import './assets.ts';
 import { ready as scenery } from './maps.ts';
-import { makePace, LEVELS } from './pace.ts';
+import { set, sharp, detail, size, settle, resizeIfAsked, followPace, watchWindow } from './main/picture.ts';
 import { wornBy } from './extras/list.ts';
 
 declare global {
@@ -58,102 +72,10 @@ const boot = document.getElementById('boot'),
   bar = document.querySelector<HTMLElement>('#bootbar i');
 
 G.save.load();
-const set = () => G.save.data.set;
 if (!['auto', 'low', 'high'].includes(set().quality)) {
   set().quality = 'auto';
 }
 let gl, scene, cam;
-
-// ---------- picture quality ----------
-// G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and
-// steps down a ladder of detail (js/pace.js) when that does not help. G.low says whether low detail is on.
-// This computer remembers where it got to.
-const remember = (key: string, v?: number): number | void => {
-  try {
-    return v === undefined ? +localStorage.getItem(key) || 0 : localStorage.setItem(key, String(v));
-  } catch {
-    return 0;
-  }
-};
-const kept = (key: string, most: number) => Math.min(most, Math.max(0, +remember(key) | 0));
-const pace = makePace(kept('kb.pace', 3), kept('kb.detail', LEVELS.length - 1));
-const FIXED = {
-  low: { q: 0.3, lim: 90, ink: 16, low: true, far: 420, shadow: 1024 },
-  high: { q: 1, lim: 34, ink: 0, low: false, far: 420, shadow: 2048 },
-};
-let level = -1,
-  shadowSize = 0;
-const sharp = () => {
-  const full = Math.min(devicePixelRatio || 1, 1.5);
-  let want = full * pace.scale;
-  if (set().quality == 'high') {
-    want = full;
-  } else if (set().quality == 'low') {
-    want = Math.min(full, 1) * Math.min(0.85, pace.scale);
-  }
-  return Math.max(0.5, want);
-};
-function detail() {
-  const L = FIXED[set().quality] || LEVELS[pace.level];
-  level = pace.level;
-  // pixels: below this size on screen a mesh uses its light version, and below noInk it loses its outline
-  G.farSize = L.lim;
-  G.noInk = L.ink;
-  G.far = L.far;
-  if (G.fx) {
-    G.fx.lockQ = L.q;
-  }
-  // changing the kind of shadow builds every shader again, so only when somebody asks for it
-  const type = set().quality == 'low' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-  if (gl.shadowMap.type != type) {
-    gl.shadowMap.type = type;
-    scene.traverse((o) => {
-      if (o.receiveShadow && o.material) {
-        o.material.needsUpdate = true;
-      }
-    });
-  }
-  G.low = L.low;
-  if (G.world?.shadows && shadowSize != L.shadow) {
-    shadowSize = L.shadow;
-    G.world.shadows(L.shadow);
-  }
-}
-Object.defineProperty(G, 'quality', {
-  get: () => set().quality,
-  set(v) {
-    if (!['auto', 'low', 'high'].includes(v)) {
-      return;
-    }
-    set().quality = v;
-    pace.clear();
-    G.save.write();
-    pace.rest();
-    detail();
-    resized = 1;
-  },
-});
-let resized = 1,
-  sizeT = 0;
-// forget the last frames. A trial that was running is undone, so the picture may need its old size back
-function settle(k?) {
-  pace.rest(k);
-  if (gl && G.dpr != sharp()) {
-    resized = 1;
-  }
-}
-function size() {
-  resized = 0;
-  sizeT = performance.now();
-  G.W = Math.max(1, innerWidth);
-  G.H = Math.max(1, innerHeight);
-  G.dpr = sharp();
-  gl.setPixelRatio(G.dpr);
-  gl.setSize(G.W, G.H, false);
-  cam.aspect = G.W / G.H;
-  cam.updateProjectionMatrix();
-  G.local('resize');
-}
 
 // ---------- game flow ----------
 const errs: Record<string, any> = {};
@@ -323,10 +245,7 @@ function frame(t) {
   if (gl.getContext().isContextLost()) {
     return;
   }
-  // dragging a window edge asks for a new size every frame, and each one costs new buffers
-  if (resized && (resized == 1 || t0 - sizeT > 120)) {
-    size();
-  }
+  resizeIfAsked(t0);
   if (ms < 250) {
     ema += (ms - ema) * 0.05;
   }
@@ -342,21 +261,7 @@ function frame(t) {
   }
   gl.render(scene, cam);
   G.horror?.after(gl, all);
-  if (set().quality != 'high' && !document.hidden && G.ready && pace.feed(ms, performance.now() - t0)) {
-    resized = 1;
-    remember('kb.pace', pace.tier);
-  }
-  if (pace.level != level && set().quality == 'auto') {
-    remember('kb.detail', pace.extra);
-    detail();
-  } else if (!shadowSize && G.world?.shadows) {
-    detail();
-  }
-  // Horror sees only as far as its lamp, and says so itself
-  if (G.mode != 'horror' && G.far && cam.far != G.far) {
-    cam.far = G.far;
-    cam.updateProjectionMatrix();
-  }
+  followPace(ms, t0);
 }
 
 // ---------- loading ----------
@@ -553,15 +458,7 @@ if (!window.KB_NO) {
   scene.add(cam);
   G.low = false;
   G.dpr = sharp();
-  addEventListener('resize', () => {
-    resized ||= 2;
-  });
-  document.getElementById('gl').addEventListener('webglcontextrestored', () => {
-    G.world?.shadows?.();
-    resized = 1;
-    pace.rest();
-  });
-  document.addEventListener('visibilitychange', () => settle());
+  watchWindow();
   show(0.05);
   // scripts and meshes travel at the same time
   mods = {};
