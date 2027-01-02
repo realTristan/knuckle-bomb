@@ -153,12 +153,8 @@ function poster(b, x, z, yaw, text, c, y = 2.4) {
   b.push(m);
 }
 
-function wheel(b, x, y, z, r, axisX) {
-  const rot = axisX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0], s = axisX ? [1, 0] : [0, 1];
-  b.cyl(INK, r, r, .22, x, y, z, 0, 18, rot); b.cyl(GOLD, r * .8, r * .8, .28, x, y, z, .03, 18, rot);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4, u = Math.cos(a) * r * .78, v = Math.sin(a) * r * .78, o = .16; for (const side of [-o, o]) b.beam(RED, .07, axisX ? [x + side, y - v, z - u] : [x - u, y - v, z + side], axisX ? [x + side, y + v, z + u] : [x + u, y + v, z + side], 0, 5); }
-  b.cyl(RED, r * .2, r * .2, .44, x, y, z, .02, 10, rot);
-}
+// a wagon wheel on an axle along z
+const wheel = (b, x, y, z, r) => b.thing('shared_wheel', x, y, z, Math.PI / 2, r / .8, GOLD);
 
 export default {
   at: 'sw', name: 'Circus', wave: 10, sign: '#ff4d5e', skin: [RED, CREAM], kinds: ['clown', 'strongman', 'stilts'],
@@ -336,7 +332,7 @@ export default {
     // ---------- balloons that got tied to things
     const balloons = [[-56, 1.2, 66.4], [-87, 5, 56], [-61.5, 6, 57], [-79, 5, 86]].map(([x, y, z], i) => {
       const q = new Batch();
-      for (const [u, v, w, c] of [[0, 2.6, 0, RED], [.55, 2.1, .2, GOLD], [-.4, 2, -.25, BLUE]]) { q.beam(CREAM, .012, [0, 0, 0], [u, v - .4, w], 0, 3); q.ball(c, .42, u, v, w, .05, 1.2, 10); }
+      for (const [u, v, w, c] of [[0, 2.6, 0, RED], [.55, 2.1, .2, GOLD], [-.4, 2, -.25, BLUE]]) { q.beam(CREAM, .012, [0, 0, 0], [u, v - .5, w], 0, 3); q.thing('extra_balloon', u, v - .54, w, u, .53, c); }
       const o = q.mesh(mats.decor);
       o.position.set(x, y, z); o.rotation.y = i * 2; root.add(o);
       return o;

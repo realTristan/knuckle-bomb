@@ -171,15 +171,9 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
 
   // ---------- the merry-go-round turns, slowly, with nobody on it
   const mg = new Batch();
-  mg.cyl(DARK, 5.2, 5.4, .16, 0, .14, 0, .05, 28);
-  for (let i = 0; i < 8; i++) mg.add(new CylinderGeometry(5, 5, .1, 6, 1, false, i * Math.PI / 4, Math.PI / 4), [LEMON, BLUE, CREAM, GRAPE][i % 4], mg.at(0, .27, 0), 0);
-  for (let i = 0; i < 6; i++) {
-    const a = i * Math.PI / 3, x = Math.cos(a) * 4, z = Math.sin(a) * 4;
-    mg.beam(CREAM, .09, [x, .3, z], [x, 1.9, z], .03, 6); mg.beam(NOSE, .1, [x, 1.9, z], [0, 2.7, 0], .03, 6);
-  }
-  mg.cyl(GRAPE, .45, .6, 3.4, 0, 1.9, 0, .05, 12); cone(mg, LEMON, 1.5, 1.3, 0, 4.1, 0, .06, 10); mg.ball(NOSE, .36, 0, 4.9, 0, .04, 1, 10);
+  mg.thing('extra_roundabout', 0, -1.1, 0, 0, 2.95);
   // one lost balloon still tied to a handle
-  mg.beam(CREAM, .02, [4, 1.9, 0], [4.5, 4, .4], 0, 3); mg.ball(NOSE, .5, 4.5, 4.5, .4, .04, 1.2, 10);
+  mg.beam(CREAM, .02, [4.4, 2.95, 0], [4.6, 3.75, .35], 0, 3); mg.thing('extra_balloon', 4.6, 3.75, .35, 0, .65, NOSE);
   const merry = solid(mg);
   merry.position.set(ROUND[0], 0, ROUND[1]);
   root.add(merry);
@@ -187,13 +181,12 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   post(ROUND[0], ROUND[1], .6, 3.6);
 
   // ---------- swings that creak on their own
-  for (const z of [-75.2, -63.8]) for (const s of [-2.6, 2.6]) { b.beam(LEMON, .24, [SX + s, 0, z], [SX, SY + .3, z], .06, 8); post(SX + s * .88, z, .35, 2.4); }
-  b.beam(GRAPE, .26, [SX, SY + .2, -75.6], [SX, SY + .2, -63.4], .06, 10);
+  b.thing('extra_swing_frame', SX, 0, -69.5, 0, 2.47);
+  for (const z of [-75.2, -63.8]) for (const s of [-2.6, 2.6]) post(SX + s * .88, z, .35, 2.4);
   SWINGS.forEach((z, i) => {
     const s = new Batch(), broke = i == 2;
-    for (const u of [-.8, .8]) { if (broke && u > 0) { s.beam('#cfd3e6', .05, [0, 0, u], [.3, -2.6, u], .02, 5); continue; } s.beam('#cfd3e6', .05, [0, 0, u], [0, -6.3, u], .02, 5); }
-    if (broke) s.box(NOSE, .8, .18, 1.9, 0, -6.1, -.1, .04, [.75, 0, 0]);
-    else s.box(i ? BLUE : NOSE, .9, .18, 1.9, 0, -6.35, 0, .04);
+    // one rope of the last has come off the bar
+    s.thing('extra_swing_seat', 0, broke ? -.24 : 0, 0, broke ? [.3, Math.PI / 2, 0] : Math.PI / 2, 1.75);
     // somebody left a bear
     if (!i) { s.ball('#a8704a', .42, 0, -5.85, 0, .04, 1.1, 10); s.ball('#a8704a', .3, 0, -5.25, 0, .04, 1, 10); for (const u of [-.22, .22]) { s.ball('#a8704a', .12, 0, -5, u, .02, 1, 7); s.ball(INK, .05, -.27, -5.2, u * .55, 0, 1, 5); } }
     const o = solid(s);
@@ -213,18 +206,13 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   b.cyl(DEEP, .35, 1.1, 1.25, -71, .62, -52.5, .06, 4);
   post(-71, -52.5, .75, 1.3);
 
-  // ---------- the spring horse, nodding
-  const horse = new Batch();
-  horse.box(GRAPE, 2, .9, .7, 0, 1.75, 0, .06); horse.box(GRAPE, .6, 1.1, .55, .9, 2.5, 0, .05, [0, 0, -.35]); horse.box(GRAPE, .95, .55, .6, 1.4, 3.05, 0, .05, [0, 0, -.25]);
-  for (const s of [-.18, .18]) { cone(horse, PLUM, .16, .45, 1.05, 3.5, s, .02, 5); horse.ball(CREAM, .13, 1.45, 3.22, s * 1.8, .02, 1, 7); horse.ball(INK, .06, 1.52, 3.22, s * 2.35, 0, 1, 5); }
-  for (let i = 0; i < 4; i++) horse.box(LEMON, .3, .45, .2, .95 - i * .24, 3.15 - i * .36, 0, .03, [0, 0, .5]);
-  horse.beam(LEMON, .16, [-1, 1.9, 0], [-1.7, 1.3, 0], .03, 6); horse.beam(CREAM, .08, [.55, 2.4, -.6], [.55, 2.4, .6], .02, 6);
-  const h = solid(horse), spring = [-64.6, -52.5];
-  h.position.set(spring[0], 0, spring[1]);
+  // ---------- the rocking horse, on its own
+  const horse = new Batch().thing('extra_rocking_horse', 0, 0, 0, Math.PI / 2, 1.65);
+  const h = solid(horse), HORSE = [-64.6, -52.5];
+  h.position.set(HORSE[0], 0, HORSE[1]);
   root.add(h);
   movers.push(t => h.rotation.z = Math.sin(t * 2.6) * .07 * (1 + Math.sin(t * .4)));
-  for (let i = 0; i < 5; i++) ring(b, '#cfd3e6', .42, .09, spring[0], .18 + i * .24, spring[1], Math.PI / 2 + (i & 1 ? .14 : -.14));
-  post(...spring, .6, 2.2);
+  post(...HORSE, .6, 2.2);
 
   // ---------- the digger: tracks, the other arm with its bucket in the sand, a lamp that still turns
   for (const z of [-90, -86]) for (let i = 0; i < 4; i++) b.cyl(INK, .6, .6, .3, -58.2 + i * 1.5, .35, z + (z < -88 ? -.16 : .16), .03, 10, [Math.PI / 2, 0, 0]);

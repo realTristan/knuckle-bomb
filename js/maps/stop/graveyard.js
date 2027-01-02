@@ -1,8 +1,8 @@
 // Graveyard: the ruined chapel with its bell tower, the mausoleum with a bridge from its roof to the tower,
 // a headless angel, crooked stones, open graves and far too many candles
 import { AdditiveBlending, CircleGeometry, ConeGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
-import { Plan, Batch, building, rise, mats, hash, YEL, INK } from '../../world/build.js';
-import { IRON, WOOD, word, flat, disc, snag, weed } from './kit.js';
+import { Plan, Batch, building, rise, mats, hash, thing, crowd, YEL, INK } from '../../world/build.js';
+import { IRON, WOOD, word, flat, disc, snag, weed, skeleton } from './kit.js';
 
 // moonstone, moss, violet slate and candle light
 const STONE = ['#a2a6c4', '#8a8eb0', '#b6b9d2'], TRIM = '#d9d4e4', SLATE = '#54467e', MOSS = '#5f8a6c', FLAG = '#6e6a8c';
@@ -99,7 +99,7 @@ export default {
   top(b, x, l, n) {
     b.box(TRIM, l, .18, 1, x, 3.06, 0, .03); b.box(IRON, l, .08, .08, x, 3.5, 0, 0);
     for (let i = 0; i < l * 2; i++) { const u = x - l / 2 + .25 + i * .5; b.box(IRON, .07, .6, .07, u, 3.43, 0, 0); b.add(new ConeGeometry(.1, .26, 4), IRON, b.at(u, 3.86, 0)); }
-    if (n % 3 == 1) { b.cyl(WAX, .11, .14, .5, x, 3.4, .36, .02, 6); b.ball(AMBER, .09, x, 3.75, .36, 0, 1.7, 5); }
+    if (n % 3 == 1) b.thing('extra_candle', x, 3.15, .36, 0, 1.3);
   },
   spawns: [[-39, 50, 'grave'], [-5, 49, 'hole'], [36, 50, 'grave'], [31, 70, 'grave'], [-29, 87, 'hole'], [5, 87, 'grave'], [33, 88, 'gap']],
   crates: [[-33, 66, 5], [-4.5, 69.5, 10], [-27.5, 72, 0], [10, 69.5, 0], [41, 70, 0], [-24, 87, 0]],
@@ -115,8 +115,8 @@ export default {
 
   dress({ b, g, lights, glow, root, r, m, post, hang, odd, lamp }) {
     const soft = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
-    const wisp = new MeshBasicMaterial({ color: '#9fffd8', transparent: true, opacity: .55, depthWrite: false }), black = new MeshBasicMaterial({ color: INK });
-    m.own.push(soft, wisp, black);
+    const wisp = new MeshBasicMaterial({ color: '#9fffd8', transparent: true, opacity: .55, depthWrite: false });
+    m.own.push(soft, wisp);
     const halos = new Batch();
     let halo = 0;
     // the warm patch a bunch of candles throws on the floor
@@ -129,14 +129,16 @@ export default {
       for (const v of c.index.array) halos.i.push(s + v);
       halo++;
     };
-    const candle = (x, z, y = 0, wax = b, fire = lights) => {
-      const h = .16 + r() * .42;
-      wax.cyl(WAX, .06, .075, h, x, y + h / 2, z, 0, 5);
-      fire.ball(r() < .3 ? '#ffe08a' : AMBER, .065, x, y + h + .09, z, 0, 1.7, 5);
+    // the many on the ground are drawn at once, the others go into the batch of what they stand on
+    const stubs = [];
+    const candle = (x, z, y = 0, wax) => {
+      const q = [x, y, z], size = .7 + r() * .67, turn = r() * 6.3;
+      if (wax) wax.thing('extra_candle', ...q, turn, size);
+      else stubs.push([...q, turn, size]);
     };
     // n of them between two circles
-    const ring = (x, z, n, inner, outer, y = 0, wax = b, fire = lights) => {
-      for (let i = 0; i < n; i++) { const a = i * 2.39996 + r(), d = inner + (outer - inner) * Math.sqrt(r()); candle(x + Math.cos(a) * d, z + Math.sin(a) * d, y, wax, fire); }
+    const ring = (x, z, n, inner, outer, y = 0, wax) => {
+      for (let i = 0; i < n; i++) { const a = i * 2.39996 + r(), d = inner + (outer - inner) * Math.sqrt(r()); candle(x + Math.cos(a) * d, z + Math.sin(a) * d, y, wax); }
     };
 
     // ---------- ground: sour grass, flag paths from the gates, the floors
@@ -155,16 +157,9 @@ export default {
     for (let i = 0; i < 70; i++) { const x = r() * 84 - 42, z = r() < .5 ? 46 + r() * 8 : 84 + r() * 7; if (Math.abs(x + 15) > 4) weed(b, x, z, r, .7 + r() * .6); }
 
     // ---------- stones: four shapes, none of them straight
-    const grave = (x, z, kind, yaw = 0, k = 1) => {
-      const tip = (r() - .5) * .3, c = r() < .2 ? '#7f9a86' : STONE[Math.floor(r() * 3)], tall = (.9 + r() * .7) * k, sin = Math.sin(tip), cy = Math.cos(yaw), sy = Math.sin(yaw);
-      // a point up the leaning stone
-      const at = h => [x - cy * sin * h, Math.cos(tip) * h, z + sy * sin * h];
-      const part = (w, h, d, u) => { const [px, py, pz] = at(u); b.box(c, w, h, d, px, py, pz, .045, [0, yaw, tip]); };
-      if (kind == 0) { part(.85, tall, .26, tall / 2); b.cyl(c, .425, .425, .26, ...at(tall), .045, 10, [Math.PI / 2, 0, -yaw]); }
-      else if (kind == 1) { part(.28, tall * 1.25, .24, tall * .62); part(.95, .28, .22, tall * .88); }
-      else if (kind == 2) { part(.62, tall * 1.2, .42, tall * .6); const [px, py, pz] = at(tall * 1.2 + .2); b.add(new ConeGeometry(.46, .42, 4).rotateY(Math.PI / 4), TRIM, b.at(px, py, pz, 0, yaw, tip)); }
-      else { part(1, tall * .55, .28, tall * .27); b.box(c, .8, .2, .55, x + cy * .3 + sy * .7, .1, z - sy * .3 + cy * .7, .035, [0, yaw + .7, 0]); }
-      part(1.05, .2, .46, .06);
+    const grave = (x, z, kind, yaw) => {
+      const tip = (r() - .5) * .3, c = r() < .2 ? '#7f9a86' : STONE[Math.floor(r() * 3)], tall = .9 + r() * .7;
+      b.thing('shared_grave' + [1, 2, 1, 3][kind], x, 0, z, [0, yaw, tip * .5], Math.min(1.15, .55 + tall * .36), c);
       post(x, z, .42, tall);
     };
     // a plot of them: the mound before each, and now and then a candle or three
@@ -172,7 +167,7 @@ export default {
       for (let x = x0; x <= x1; x += dx) {
         if (r() < .12) continue;
         const px = x + (r() - .5) * .9, pz = z + (r() - .5) * .8;
-        grave(px, pz, Math.floor(r() * 4), (r() - .5) * .45);
+        grave(px, pz, Math.floor(r() * 4), (r() - .5) * .45 + (face < 0 ? Math.PI : 0));
         flat(g, r() < .5 ? '#5c4a56' : '#4f5a48', 1.1, 1.9, px, pz + face * 1.25, .044 + r() * .008, (r() - .5) * .2);
         if (r() < .5) ring(px, pz + face * .55, 1 + Math.floor(r() * 4), 0, .45);
       }
@@ -194,21 +189,13 @@ export default {
     pit(27.5, 69.5, .12); pit(36, 72, -.3); pit(-38, 89, 1.5); pit(20, 89.5, 1.65);
     // an open coffin leaning on its heap, its tenant sitting beside it with a mug
     b.box(WOOD, 1, .3, 2.3, 33.6, .5, 74.3, .05, [0, .5, .5]); b.box('#8c3354', .7, .06, 1.9, 33.5, .68, 74.3, 0, [0, .5, .5]);
-    const skeleton = (x, z, yaw) => {
-      const c = Math.cos(yaw), s = Math.sin(yaw), at = (u, y, v) => [x + c * u + s * v, y, z - s * u + c * v];
-      for (const u of [-.22, .22]) { b.beam(BONE, .08, at(u, .5, 0), at(u, .55, .75), .03, 5); b.beam(BONE, .07, at(u, .55, .75), at(u * 1.3, .08, 1.05), .03, 5); b.box(BONE, .18, .12, .32, ...at(u * 1.3, .07, 1.17), .025, yaw); }
-      b.beam(BONE, .09, at(0, .5, 0), at(0, 1.3, -.08), .03, 5);
-      for (let i = 0; i < 3; i++) b.box(BONE, .6 - i * .06, .08, .34, ...at(0, 1.18 - i * .19, -.04), .03, yaw);
-      b.ball(BONE, .3, ...at(0, 1.68, -.05), .04, 1, 9);
-      for (const u of [-.11, .11]) b.ball(INK, .07, ...at(u, 1.72, .22), 0, 1.2, 6);
-      b.beam(BONE, .06, at(-.32, 1.2, 0), at(-.5, .35, .15), .025, 5); b.beam(BONE, .06, at(.32, 1.2, 0), at(.55, .9, .45), .025, 5); b.beam(BONE, .06, at(.55, .9, .45), at(.25, 1.2, .6), .025, 5);
-      b.cyl('#ee2f78', .16, .14, .3, ...at(.22, 1.3, .65), .03, 8);
-    };
-    b.box(STONE[1], 1.1, .5, .8, 34.9, .25, 75.9, .05); skeleton(34.9, 75.7, Math.PI - .4); post(34.9, 75.6, .7, 1.4);
+    b.box(STONE[1], 1.1, .5, .8, 34.9, .25, 75.9, .05);
+    const [u, v, w] = skeleton(b, 34.9, .57, 75.55, Math.PI - .4, { lean: -.06, legs: [[.86, .08], [.86, .08]], arms: [[.15, .25], [1.5, -.1]] }).hands[0];
+    b.cyl('#ee2f78', .14, .12, .26, u, v + .08, w, .025, 8); post(34.9, 75.6, .7, 1.4);
     // shovel stuck in a heap, a barrow, a lantern
     const shovel = (x, z, lean) => { b.beam(WOOD, .06, [x, .3, z], [x + lean, 1.9, z], .03, 5); b.box(WOOD, .34, .09, .09, x + lean, 1.92, z, .02); b.box(IRON, .4, .55, .07, x - lean * .1, .4, z, .03, [0, 0, -lean * .6]); };
     shovel(29.7, 69.2, .45); shovel(-38.6, 87.4, -.3);
-    b.box('#5f8a6c', 1.4, .55, .9, 23.5, .75, 73.6, .05, [0, .3, .1]); b.ball(DIRT, .5, 23.5, 1, 73.6, .03, .6, 7); b.cyl(INK, .36, .36, .18, 24.4, .36, 73.9, .03, 10, [Math.PI / 2, -.3, 0]);
+    b.box('#5f8a6c', 1.4, .55, .9, 23.5, .75, 73.6, .05, [0, .3, .1]); b.ball(DIRT, .5, 23.5, 1, 73.6, .03, .6, 7); b.thing('shared_wheel', 24.4, .36, 73.9, Math.PI / 2, .45);
     for (const v of [-.35, .35]) b.beam(WOOD, .06, [24.1, .6, 73.8 + v], [22.2, .75, 73.2 + v], .02, 5);
     post(23.4, 73.6, .7, 1.1);
     const lantern = (x, y, z) => { b.box(IRON, .34, .08, .34, x, y + .04, z, .02); b.cyl(IRON, .02, .26, .2, x, y + .55, z, .02, 4); lights.box(AMBER, .22, .34, .22, x, y + .26, z, 0); warm(x, z, 1.8, y); };
@@ -264,9 +251,9 @@ export default {
     for (const s of [-.35, .35]) { b.beam('#4f6a8a', .2, [bx - 1.2, .55, bz + s], [bx - 2.5, .2, bz + s * 1.6], .04, 7); b.box('#7a4a36', .3, .6, .36, bx - 2.72, .3, bz + s * 1.75, .045, [0, 0, .2]); }
     for (const s of [-1, 1]) post(bx + s * .7, bz, 1.3, 2.8);
     ring(10.5, 66.6, 22, .1, 1.4); warm(10.5, 66.5, 3);
-    const altar = new Batch(), flames = new Batch();
-    for (let i = 0; i < 12; i++) candle(9.15 + i * .24, 65.35 + (i % 3) * .22, 1, altar, flames);
-    hang(altar.mesh(mats.decor), [[9, 0, 65], [11, 0, 65]]); hang(flames.mesh(glow), [[9, 0, 65], [11, 0, 65]]);
+    const altar = new Batch();
+    for (let i = 0; i < 12; i++) candle(9.15 + i * .24, 65.35 + (i % 3) * .22, 1, altar);
+    hang(altar.mesh(mats.decor), [[9, 0, 65], [11, 0, 65]]);
     ring(1.3, 69, 9, .1, .5); ring(-7, 72, 11, .1, .7); warm(-7, 72, 1.8);
     // the iron on the great door, and what people leave in front of it
     const iron = new Batch();
@@ -275,9 +262,9 @@ export default {
     hang(iron.mesh(mats.decor), [[-6, 1, 65], [-4, 1, 65]]);
     for (const x of [-6.6, -2.4]) { ring(x, 64.4, 8, 0, .4); warm(x, 64.3, 1.8); }
     // candles up in the tower, for whoever rings
-    const up = new Batch(), upf = new Batch();
-    for (const [x, z] of [[-7.4, 72.4], [-1.9, 72.4], [-7.4, 66.6]]) ring(x, z, 6, 0, .4, 15, up, upf);
-    hang(up.mesh(mats.decor), [[-7, 14, 72], [-2, 14, 72]]); hang(upf.mesh(glow), [[-7, 14, 72], [-2, 14, 72]]);
+    const up = new Batch();
+    for (const [x, z] of [[-7.4, 72.4], [-1.9, 72.4], [-7.4, 66.6]]) ring(x, z, 6, 0, .4, 15, up);
+    hang(up.mesh(mats.decor), [[-7, 14, 72], [-2, 14, 72]]);
     // two coils of rope down from the bell beam
     const rig = new Batch();
     rig.beam(WOOD, .16, [-8, 18.5, 69.5], [-1, 18.5, 69.5], .05, 6); rig.rope(WAX, .04, [-4.5, 18.4, 69.5], [-4.5, 16, 69.5], 0, 3); rig.rope(WAX, .035, [-2.5, 18.4, 69.5], [-.5, 13, 72], 1.4, 8);
@@ -285,17 +272,14 @@ export default {
 
     // ---------- the clock, stopped at twelve, and the cross on the roof
     const clock = (x, y, z, yaw, hold) => {
-      const c = new Batch(), face = new Batch();
-      c.cyl(SLATE, 1.75, 1.75, .18, 0, 0, 0, .07, 20, [Math.PI / 2, 0, 0]);
-      face.cyl('#ffe9b0', 1.45, 1.45, .08, 0, 0, .1, 0, 20, [Math.PI / 2, 0, 0]);
-      for (let i = 0; i < 12; i++) c.box(INK, .1, .26, .06, Math.sin(i * .5236) * 1.18, Math.cos(i * .5236) * 1.18, .17, 0, [0, 0, -i * .5236]);
-      c.box(INK, .15, .95, .06, 0, .4, .2, 0); c.box(INK, .13, .7, .06, .08, .28, .24, 0, [0, 0, -.25]); c.cyl(INK, .14, .14, .12, 0, 0, .24, 0, 8, [Math.PI / 2, 0, 0]);
+      const c = new Batch().thing('extra_clock', 0, 0, 0, 0, 2.7);
+      c.box(INK, .15, .95, .06, 0, .4, .5, 0); c.box(INK, .13, .7, .06, .08, .28, .54, 0, [0, 0, -.25]); c.cyl(INK, .14, .14, .12, 0, 0, .54, 0, 8, [Math.PI / 2, 0, 0]);
       const o = new Group();
-      o.position.set(x, y, z); o.rotation.y = yaw; o.add(c.mesh(mats.decor, true), face.mesh(glow));
+      o.position.set(x, y, z); o.rotation.y = yaw; o.add(c.mesh(mats.decor, true));
       hang(o, hold);
     };
-    clock(-4.5, 12.4, 64.9, Math.PI, [[-7, 12, 65], [-5, 14, 65], [-2, 12, 65]]);
-    clock(-9.1, 12.4, 69.5, -Math.PI / 2, [[-9, 12, 66], [-9, 14, 70], [-9, 12, 72]]);
+    clock(-4.5, 12.4, 65, Math.PI, [[-7, 12, 65], [-5, 14, 65], [-2, 12, 65]]);
+    clock(-9, 12.4, 69.5, -Math.PI / 2, [[-9, 12, 66], [-9, 14, 70], [-9, 12, 72]]);
     const cross = new Batch();
     cross.box(BRONZE, .26, 2.8, .26, -4.5, 29.3, 69.5, .06); cross.box(BRONZE, 1.6, .26, .26, -4.5, 29.9, 69.5, .06, [0, 0, .22]); cross.ball(BRONZE, .3, -4.5, 28.1, 69.5, .05, 1, 8);
     hang(cross.mesh(mats.decor, true), [[-5, 27, 69]]);
@@ -323,18 +307,14 @@ export default {
     hang(sign, [[-31, 3, 64], [-29, 3, 64], [-30, 4, 64]]);
     const urns = new Batch(), urnf = new Batch();
     for (const x of [-34.5, -24.5]) for (const z of [64.5, 74.5]) { urns.cyl(SLATE, .4, .2, .7, x, 5.35, z, .05, 8); urnf.add(new ConeGeometry(.26, .7, 6), '#8dffc8', urnf.at(x, 6.05, z)); urnf.add(new ConeGeometry(.15, .45, 6), '#e4fff0', urnf.at(x + .08, 5.95, z - .12)); }
-    for (let i = 0; i < 11; i++) { candle(-33.6 + i * .25, 73.1 - r() * .3, 5, urns, urnf); candle(-33.9 + r() * .4, 66.5 + i * .33, 5, urns, urnf); }
+    for (let i = 0; i < 11; i++) { candle(-33.6 + i * .25, 73.1 - r() * .3, 5, urns); candle(-33.9 + r() * .4, 66.5 + i * .33, 5, urns); }
     hang(urns.mesh(mats.decor, true), [[-35, 4, 64], [-25, 4, 74]]); hang(urnf.mesh(glow), [[-35, 4, 64], [-25, 4, 74]]);
     for (const [x, z] of [[-33.4, 65.6], [-26.6, 65.6], [-33.4, 72.4], [-26.6, 72.4]]) { ring(x, z, 10, 0, .6); warm(x, z, 2); }
     // skulls in the corner, as they are in a crypt
-    for (const [x, y, z] of [[-33.4, .2, 66.8], [-33.5, .2, 67.4], [-33.3, .2, 68], [-33.45, .55, 67.1], [-33.4, .55, 67.7], [-33.5, .9, 67.4]]) { b.ball(BONE, .24, x, y, z, .035, 1, 8); b.box(BONE, .2, .14, .24, x + .1, y - .18, z, .025); for (const v of [-.08, .08]) b.ball(INK, .055, x + .2, y + .03, z + v, 0, 1.2, 5); }
+    for (const [x, y, z] of [[-33.4, .2, 66.8], [-33.5, .2, 67.4], [-33.3, .2, 68], [-33.45, .55, 67.1], [-33.4, .55, 67.7], [-33.5, .9, 67.4]]) b.thing('extra_skel_skull', x, y - .2, z, Math.PI / 2, 1.1);
 
     // ---------- dead trees and their crows
-    const crow = (x, y, z, yaw = r() * 6.3) => {
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      b.ball(INK, .24, x, y + .22, z, 0, .85, 7); b.ball(INK, .15, x + s * .2, y + .46, z + c * .2, 0, 1, 6);
-      b.beam('#ffcb1f', .04, [x + s * .3, y + .46, z + c * .3], [x + s * .5, y + .42, z + c * .5], 0, 4); b.beam(INK, .07, [x - s * .15, y + .22, z - c * .15], [x - s * .55, y + .3, z - c * .55], 0, 4);
-    };
+    const crow = (x, y, z, yaw = r() * 6.3) => b.thing('extra_crow_body', x, y, z, yaw, .85);
     for (const [x, z, h] of [[-41.5, 54, 9], [-20.6, 49, 7], [-9, 53, 8.5], [41.5, 53.5, 9], [22.8, 49.5, 7], [-20.8, 86, 8], [-42, 90, 7], [18, 86, 9.5], [41.5, 90, 8], [40.5, 74, 7.5]]) { snag(b, x, z, h, r, .07); post(x, z, h * .06, h * .6); }
     // a sawn branch for them to sit on
     for (const [x, z, y] of [[-9, 53, 5], [18, 86, 5.6], [-41.5, 54, 5.2]]) { b.beam('#5c4660', .14, [x, y - .8, z], [x + 2, y, z], .04, 6); crow(x + 1.9, y, z, 1.4); crow(x + 1.2, y - .36, z, -1.2); }
@@ -344,18 +324,19 @@ export default {
     for (const l of [[-19.8, 54, 0, 0], [-10.4, 60, Math.PI, 1], [-19.8, 81, 0, 0], [-10.4, 87, Math.PI, 0], [23.4, 63.6, -1.57, 0]]) lamp(...l, b);
 
     // ---------- what moves: crows round the spire, and lights that should not be there
-    const body = new Batch().ball('#fff', .3, 0, 0, 0, 0, .7, 7).ball('#fff', .18, 0, .08, .32, 0, 1, 6).mesh(black).geometry;
-    const wing = new Batch().box('#fff', 1, .05, .36, .55, 0, 0, 0).mesh(black).geometry;
     const birds = Array.from({ length: 6 }, (_, i) => {
-      const o = new Group(), l = new Mesh(wing, black), q = new Mesh(wing, black);
-      q.scale.x = -1;
-      o.add(new Mesh(body, black), l, q);
+      const o = new Group(), [l, q] = [1, -1].map(s => { const w = thing('extra_crow_wing', '', false); w.position.set(s * .15, .33, 0); return w; });
+      q.rotation.y = Math.PI;
+      o.add(thing('extra_crow_body', '', false), l, q);
+      o.scale.setScalar(1.8);
       root.add(o);
-      return { o, l, q, a: i * 1.9, r: 6.5 + i % 3 * 2.2, y: 22 + i * 1.3, v: .32 + i % 2 * .12 };
+      return { o, l, q, a: i * 1.9, r: 6.5 + i % 3 * 2.2, y: 21.4 + i * 1.3, v: .32 + i % 2 * .12 };
     });
     const puff = new Batch().ball('#fff', .2, 0, 0, 0, 0, 1, 8).ball('#fff', .12, .08, -.27, 0, 0, 1, 7).ball('#fff', .07, -.02, -.46, 0, 0, 1, 6).ball('#fff', .04, -.1, -.6, 0, 0, 1, 5).mesh(wisp).geometry;
     const souls = [[29, 70], [36, 72], [-29, 49], [6, 88], [-38, 86], [9, 68]].map(([x, z], i) => { const o = new Mesh(puff, wisp); root.add(o); return { o, x, z, a: i * 2.1 }; });
 
+    const wax = crowd('extra_candle', stubs);
+    wax.castShadow = false; root.add(wax);
     const flicker = halos.mesh(soft);
     flicker.geometry.setAttribute('color', new Float32BufferAttribute(halos.c, 3));
     root.add(flicker);
@@ -366,7 +347,7 @@ export default {
         const a = q.a + t * q.v, flap = Math.sin(t * 8 + q.a) * .7;
         q.o.position.set(-4.5 + Math.cos(a) * q.r, q.y + Math.sin(t * .8 + q.a), 69.5 + Math.sin(a) * q.r);
         q.o.rotation.y = -a;
-        q.l.rotation.z = flap; q.q.rotation.z = -flap;
+        q.l.rotation.z = q.q.rotation.z = flap;
       }
       for (const q of souls) q.o.position.set(q.x + Math.sin(t * .4 + q.a) * 1.6, 1.7 + Math.sin(t * 1.3 + q.a) * .35, q.z + Math.cos(t * .31 + q.a) * 1.4);
     };
