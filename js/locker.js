@@ -107,7 +107,12 @@ export const made = {};
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
-  // pets and entrances are built here, nothing to wait for
+  // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own
+  if (key.startsWith('ex:entry')) {
+    if (!packed('match')) { need('match'); return false; }
+    if (key != 'ex:entry:1' || A.has('piano')) return true;
+    A.want('piano'); return false;
+  }
   if (key.startsWith('ex:')) return true;
   // what is sculpted (js/things.js) says so: made.name.things = 'shop'
   if (key.startsWith('made:')) { const g = made[key.slice(5)]?.things; if (!g || packed(g)) return true; need(g); return false; }

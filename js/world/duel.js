@@ -2,7 +2,7 @@
 // Only the south half is written down, `both` puts every block on the other side too.
 import { Group } from 'three';
 import { G, V } from '../core.js';
-import { Plan, Batch, newMap, land, palm, spot, stripe, mats } from './build.js';
+import { Plan, Batch, newMap, land, palm, spot, mats } from './build.js';
 
 const W = 16, L = 21, WALL = 10;
 const INK = '#1c1230', YEL = '#ffcb1f', CREAM = '#fff6e6';
@@ -79,8 +79,9 @@ export function arena(o) {
   const twice = f => { f(1, 0); f(-1, Math.PI); };
   (o.out || palms)(m, b, twice);
   if (o.lamps !== 0) for (const x of [-W - .5, W + .5]) for (const z of [-L - .5, L + .5]) {
-    for (let i = 0; i < 3; i++) b.cyl(stripe(i), .22, .22, 1, x, WALL + .5 + i, z, .04, 8);
-    b.cyl('#fff3b0', .55, .55, .9, x, WALL + 3.4, z, .06, 10);
+    // the post leans back from its own foot, the lamp hangs towards the arena
+    const a = Math.atan2(-x, -z);
+    b.thing('match_lamp', x + Math.sin(a) * .25, WALL, z + Math.cos(a) * .25, a);
   }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   const geo = !o.out && G.assets?.geo?.banana;

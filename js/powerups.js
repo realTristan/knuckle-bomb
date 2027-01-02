@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G, V, clamp, rr } from './core.js';
 import { POWERS, KINDS } from './powers.js';
 import { icon } from './icons.js';
+import { Batch, mats } from './world/build.js';
 
 // Power ups float about the map and work for a few seconds. The host says where they are and who got one ('pow').
 // Everybody then runs the same clock: p.up = { kind: end time }, p.soak = what the shield still takes.
@@ -13,7 +14,7 @@ import { icon } from './icons.js';
 const SOAK = 80, HEAL = 100, RAGE = 1.4, RAGE_TOP = 90; // rage alone never takes a full health player in one hit
 const MOST = 5, BACK = [15, 25], STAYS = 45, REACH = 1.55, LOUD = .8;
 let glow, shells, plates, spots = null, spotsOf = null, bag = [], hud = null, edge = null, label = 0;
-const items = new Map(), meshes = [], A = V(), B = V(), X = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), C = new THREE.Color();
+const items = new Map(), meshes = [], A = V(), B = V(), X = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V();
 const P = id => G.players.get(id), arr = p => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
 // a match and Zombies hand them out the same way
 const shared = () => G.mode == 'match' || G.mode == 'zombie';
@@ -142,13 +143,20 @@ function stand() {
     const l = Math.hypot(x + dx * GAP * n / 2 - from.x, z + dz * GAP * n / 2 - from.z);
     if (l < near) { const r = row(x, z, dx, dz); if (r.every(open)) { near = l; best = r; } }
   }
+  // each on a little pedestal in its colour, all of them one mesh
+  const b = new Batch();
+  clearPlates();
   (best || (W.spots.power || W.crates).slice(0, n)).forEach((p, i) => {
     items.set(i, { i, k: KINDS[i], p: p.clone(), at: 0, t: 0 });
-    plates.setMatrixAt(i, X.makeTranslation(p.x, p.y + .09, p.z));
-    plates.setColorAt(i, C.set(POWERS[KINDS[i]].c));
+    b.thing('match_plate', p.x, p.y, p.z, 0, 1, POWERS[KINDS[i]].c);
   });
-  plates.count = items.size;
-  plates.instanceMatrix.needsUpdate = plates.instanceColor.needsUpdate = true;
+  G.scene.add(plates = b.mesh(mats.decor));
+}
+function clearPlates() {
+  if (!plates) return;
+  plates.removeFromParent();
+  plates.geometry.dispose(); plates.children[0]?.geometry.dispose();
+  plates = null;
 }
 
 // ---------- getting and losing ----------
@@ -272,9 +280,6 @@ function buildLooks() {
         gl_FragColor = vec4(mix(vec3(.22, .55, 1.), vec3(.86, .95, 1.), clamp(line * .5 + rim * .3 + shock + wave * .3, 0., 1.)), min(.92, o));
       }`,
   }), 16, 6);
-  plates = new THREE.InstancedMesh(new THREE.CylinderGeometry(.72, .82, .18, 20), new THREE.MeshLambertMaterial(), KINDS.length);
-  plates.frustumCulled = false; plates.count = 0; plates.receiveShadow = true;
-  G.scene.add(plates);
 }
 function put(o, x, y, z, s, c, k) {
   if (o.count >= o.instanceMatrix.count) return;
@@ -407,7 +412,7 @@ export function init() {
 function over() { items.clear(); for (const p of G.players.values()) clear(p); label = 0; }
 export function reset(_, mode) {
   over();
-  bag = []; spots = spotsOf = null; plates.count = 0;
+  bag = []; spots = spotsOf = null; clearPlates();
   if (mode == 'practice') stand();
 }
 export function update(_, dt) {
