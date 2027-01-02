@@ -37,6 +37,7 @@ export function walls(m, glow, AREAS, BARS) {
     air.setAttribute('position', new Float32BufferAttribute([-q, 3, 0, q, 3, 0, q, 11, 0, -q, 11, 0], 3)); air.setAttribute('color', new Float32BufferAttribute([...low, ...low, ...none, ...none], 3)); air.setIndex([0, 1, 2, 0, 2, 3]);
     w.shut = set(new Group()); w.shut.visible = false;
     for (const o of [shut.mesh(mats.decor), on.mesh(glow), new Mesh(air, veil)]) w.shut.add(o);
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
+    m.root.add(w.shut);
+    m.still.push(set(wall.mesh(mats.decor, true)));
   }
 }

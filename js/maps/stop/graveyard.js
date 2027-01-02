@@ -321,7 +321,7 @@ export default {
     const souls = [[29, 70], [36, 72], [-29, 49], [6, 88], [-38, 86], [9, 68]].map(([x, z], i) => { const o = new Mesh(puff, wisp); root.add(o); return { o, x, z, a: i * 2.1 }; });
 
     const wax = crowd('extra_candle', stubs);
-    wax.castShadow = false; root.add(wax);
+    wax.castShadow = false; m.still.push(wax);
     const flicker = halos.mesh(soft);
     flicker.geometry.setAttribute('color', new Float32BufferAttribute(halos.c, 3));
     root.add(flicker);

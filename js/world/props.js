@@ -530,6 +530,8 @@ function spout(q, dt) {
   wet.set(q.spout, X);
   if (dt > 0 && Math.random() < dt * 22) G.fx?.cube?.({ p: V(q.x, q.y + .2 + k * 5.4, q.z), v: V(rr(-4, 4), rr(0, 4), rr(-4, 4)), s: rr(.08, .16), c: '#bff1ff', life: rr(.5, .9), g: 18, fl: q.y });
 }
+// only what the camera can see is drawn
+export function cull(view, eye, far) { for (const s of shapes) s.cull(view, eye, far); }
 export function tick(dt) {
   if (!list.length) return;
   if (dt > 0) {

@@ -175,7 +175,7 @@ export class Batch {
     this.late = null;
     const o = this.mesh(mat, cast);
     if (!o.children.length) o.add(new THREE.Mesh(new THREE.BufferGeometry(), mats.ink));
-    need(l.map(q => groupOf(q[0]))).then(() => {
+    o.ready = need(l.map(q => groupOf(q[0]))).then(() => {
       this.asked = true;
       for (const q of l) this.thing(...q);
       const f = this.mesh(mat, cast);
@@ -332,7 +332,7 @@ export function makeMaterials() {
 export function newMap(kind, bx, bz, wait) {
   HALF = Math.max(bx, bz) < 46 ? 46 : Math.max(bx, bz) < 64 ? 64 : 96;
   N = HALF * 2;
-  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(N * N * TALL), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
+  return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(N * N * TALL), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [], still: [], many: [] };
 }
 export const blockAt = (m, x, y, z) => { const i = Math.floor(x) + HALF, j = Math.floor(y), k = Math.floor(z) + HALF; if (i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= TALL) return -1; const v = m.grid[cellAt(i, j, k)]; return v && v < 64000 ? v - 1 : -1; };
 export const fix = (m, x, y, z, w, h, d) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) m.grid[cellAt(x + i + HALF, y + j, z + k + HALF)] = STATIC; };

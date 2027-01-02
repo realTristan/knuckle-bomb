@@ -67,7 +67,8 @@ function beyond(m, r, edge) {
   for (const [x, y, z, w] of [[-60, 46, -190, 26], [40, 60, -180, 18], [170, 38, 40, 22], [-180, 52, 60, 24]]) for (const [u, v, q] of [[0, 0, 1], [.8, -.1, .7], [-.9, -.16, .6]]) glow.ball('#7d8a58', w * q, x + u * w, y + v * w, z, 0, .14, 10);
   const sky = new MeshBasicMaterial({ vertexColors: true, fog: false });
   (m.own ||= []).push(sky);
-  m.root.add(h.mesh(mats.ground), b.mesh(mats.decor), glow.mesh(sky));
+  m.still.push(h.mesh(mats.ground), b.mesh(mats.decor));
+  m.root.add(glow.mesh(sky));
 }
 
 // ---------- the blocks
@@ -305,7 +306,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   bw.thing('extra_fire_logs', -22, 0, -33.6, 0, 1.05);
   fire.thing('extra_flame', -22, .15, -33.6, 0, 1.15);
   m.root.add(odd(fire.mesh(glow), 21)); post(-22, -33.6, .7, .5);
-  for (const b of [bn, be, bs, bw]) m.root.add(b.mesh(mats.decor, true));
+  for (const b of [bn, be, bs, bw]) m.still.push(b.mesh(mats.decor, true));
 }
 // mostly on, now and then it stutters
 const lit = (t, seed) => Math.sin(t * 1.3 + seed) + Math.sin(t * .47 + seed * 3) < 1.15 || Math.sin(t * 37 + seed) * Math.sin(t * 23) > .1;
@@ -458,7 +459,7 @@ function build(edge, list) {
     if (Math.abs(z) < 24) crow(top[0] + .35, 7.68, z);
     was = top;
   }
-  m.root.add(wires.mesh(mats.decor));
+  m.still.push(wires.mesh(mats.decor));
   crow(-3, 11, -4); crow(16.5, 6, -6);
 
   const stone = (b, x, z, yaw, tall, tip) => {
@@ -468,7 +469,7 @@ function build(edge, list) {
   ring(m, { g, post, hang, group, neon, odd, glow, edge });
   walls(m, glow, AREAS, BARS);
   const area = furnish(m, AREAS, { far: 66, glow, tools: { post, hang, group, neon, odd, lamp, stone } });
-  m.root.add(pools.mesh(shine));
+  m.still.push(pools.mesh(shine));
 
   // ---------- the gates: graves, holes, gaps in the wall and the bus
   for (const { p, yaw, k } of m.gates) {
@@ -489,7 +490,7 @@ function build(edge, list) {
   }
   for (const [x, z, h] of [[-22, -20, 8], [-22, 2, 6.5], [22.4, 7.6, 7], [22, -9, 5.5], [17, 22, 6]]) { snag(b, x, z, h, r); post(x, z, h * .06, h * .6); }
 
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+  m.still.push(g.mesh(mats.ground), b.mesh(mats.decor, true));
   beyond(m, r, edge);
   const move = air(m, r);
   m.after = () => { for (const s of loose) { s.hold = s.hold.map(h => blockAt(m, ...h)).filter(i => i >= 0); m.signs.push(s); } };

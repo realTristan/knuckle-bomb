@@ -57,7 +57,8 @@ export function walls(m, glow, AREAS, BARS) {
     haze.position.y = 7.2;
     w.shut = set(new Group()); w.shut.visible = false;
     for (const o of [shut.mesh(mats.decor), on.mesh(glow), haze, ...arches]) w.shut.add(o);
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
+    m.root.add(w.shut);
+    m.still.push(set(wall.mesh(mats.decor, true)));
   }
   return grilles;
 }

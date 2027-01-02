@@ -110,11 +110,11 @@ export function furnish(m, AREAS, { far, glow, tools }) {
   const parts = AREAS.slice(1).map(a => {
     const root = new Group(), b = new Batch(), lights = new Batch(), g = new Batch();
     const tick = a.dress?.({ ...tools, m, a, root, b, lights, g, glow, r: rng(101 + a.id * 17) });
-    if (g.p.length) root.add(g.mesh(mats.ground));
-    if (b.p.length) root.add(b.mesh(mats.decor, true));
-    if (lights.p.length) root.add(lights.mesh(glow));
+    if (g.p.length) m.still.push(g.mesh(mats.ground));
+    if (b.p.length) m.still.push(b.mesh(mats.decor, true));
+    if (lights.p.length) m.still.push(lights.mesh(glow));
     m.root.add(root);
-    // from far off: no outlines, and none of the small things that move on their own
+    // from far off: no outlines, and none of the small things that move on their own. g, b and lights: see world/still.js
     const thin = [], size = new Sphere(), all = new Box3();
     root.updateMatrixWorld(true);
     for (const o of root.children) if (o.visible && !o.isLight) {
@@ -127,7 +127,7 @@ export function furnish(m, AREAS, { far, glow, tools }) {
     const c = G.cam.position;
     for (const p of parts) {
       const { root, tick, box } = p, d = Math.hypot(Math.max(box[0] - c.x, 0, c.x - box[2]), Math.max(box[1] - c.z, 0, c.z - box[3]));
-      root.visible = d < far + 4;
+      root.visible = d < Math.min(far, G.scene.fog?.far ?? far) + 4;
       if (root.visible) tick?.(t);
       // after the tick, which may show and hide things of its own
       const near = d < (p.near ? 30 : 26);
