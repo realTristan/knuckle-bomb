@@ -126,7 +126,10 @@ function near(m, p): Placed[] {
     for (let x = Math.floor((e[12] - r) / CELL); x <= (e[12] + r) / CELL; x++) {
       for (let z = Math.floor((e[14] - r) / CELL); z <= (e[14] + r) / CELL; z++) {
         const k = x + ',' + z;
-        at.has(k) ? at.get(k).push(q) : at.set(k, [q]);
+        if (!at.has(k)) {
+          at.set(k, []);
+        }
+        at.get(k).push(q);
       }
     }
     wait.splice(i, 1);
@@ -197,7 +200,11 @@ let left = 14; // pieces this moment may still throw
 const c = new THREE.Color();
 function bits(p, n, many: number, hue: () => string, s: number) {
   const far = G.cam ? G.cam.position.distanceToSquared(p) : 0;
-  many = Math.min(left, far > 1600 ? 0 : far > 400 ? Math.ceil(many / 2) : many);
+  // fewer from afar, none from very far
+  if (far > 1600) {
+    return;
+  }
+  many = Math.min(left, far > 400 ? Math.ceil(many / 2) : many);
   left -= many;
   for (let i = 0; i < many; i++) {
     G.fx?.cube?.({
@@ -238,7 +245,8 @@ export const ground = (p, dmg: number) => say('ground', p, loud(dmg));
 /** Something that does not break was hit. */
 export function solid(m, hit: RayHit, dmg: number, kind = '') {
   const q = found(m, hit.p),
-    what: Stuff = kind ? stuffOf(kind) : q ? stuffOf(q.name) : 'stone';
+    name = kind || q?.name,
+    what: Stuff = name ? stuffOf(name) : 'stone';
   let hue = () => '#b9b0c8';
   if (q) {
     const s = shape(q.name);
