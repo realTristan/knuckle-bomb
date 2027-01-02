@@ -171,10 +171,16 @@ function wallMeshes() {
   tint = new T.Color();
   G.scene.add(wall, edge);
 }
+let due = []; // bricks a late joiner was told about
 function stepBlocks(dt) {
   if (!G.world?.isPut) {
     return;
   } // not the real world: the locker
+  for (const [c, by, t] of due.splice(0)) {
+    if (typeof by === 'string' && t >= 0 && G.world.put(c)) {
+      blocks.push({ c, by, t, col: tintOf(by) });
+    }
+  }
   for (let i = blocks.length - 1; i >= 0; i--) {
     const b = blocks[i];
     b.t += dt;
@@ -516,6 +522,12 @@ export default {
     range: 7,
     speed: 38,
     hit: 12,
+    // for who joins late (weapons/late.ts): the bricks, with their age
+    save: () => blocks.map((b) => [b.c, b.by, +b.t.toFixed(1)]),
+    // set down in the next step: the newcomer's walls are broken (world.setState) only after this
+    load(list) {
+      due = Array.isArray(list) ? list.slice(0, MOST) : [];
+    },
     init() {
       G.on('hput', onPut);
       G.on('hbrk', onBroke);
@@ -524,6 +536,7 @@ export default {
       stepBlocks(dt);
     },
     clear() {
+      due.length = 0;
       for (let i = blocks.length - 1; i >= 0; i--) {
         G.world?.unput?.(blocks[i].c);
         blocks.splice(i, 1);

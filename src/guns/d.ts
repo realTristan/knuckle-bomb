@@ -609,6 +609,7 @@ export default {
         stays: 1,
         start(s) {
           s.life = 1.4;
+          s.g.scale.setScalar(G.world?.put ? 1 : 0.3); // small on the locker's stage, or it covers the menu
           s.top = 7.5;
           s.drop = 1;
           only(s, 3);

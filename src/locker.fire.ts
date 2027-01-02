@@ -162,9 +162,10 @@ export function makeStage(o) {
       scope: none,
       banana: none,
       camera: none,
-      explode: (p, r = 3.5, q = {}) => f.explode(p, Math.min(r, 2.4), q),
-      blast: (p, r) => f.blast(p, Math.min(r, 2.4)),
-      ring: (p, R, d, c, flat) => f.ring(p, Math.min(R, 4), d, c, flat),
+      // Careful: a nuke's mushroom is drawn at its own size whatever r says, and once covered the title and the tabs
+      explode: (p, r = 3.5, q = {}) => f.explode(p, Math.min(r, 1.7), { ...q, nuke: 0 }),
+      blast: (p, r) => f.blast(p, Math.min(r, 1.7)),
+      ring: (p, R, d, c, flat) => f.ring(p, Math.min(R, 3), d, c, flat),
       splat: (p, c, s = 3) => f.splat(p, c, Math.min(s, 2)),
     });
   }

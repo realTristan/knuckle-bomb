@@ -110,6 +110,9 @@ export const RULE_EVENTS: Record<string, any> = {
       if (!p) {
         return;
       }
+      if (!p.king) {
+        p.wasHp = p.maxHp; // full health is not 100 everywhere
+      }
       p.king = true;
       if (G.mine(p)) {
         G.vehicles?.exit?.(p);

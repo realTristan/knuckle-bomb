@@ -194,9 +194,14 @@ let cones = null;
 let tinted = null;
 
 function tint() {
-  if (!cones?.length) {
+  // looked for once: a view model without cones was once walked through at every shot
+  if (!cones) {
+    const model = G.cam.getObjectByName('viewmodel');
+    if (!model) {
+      return;
+    }
     cones = ((l) => {
-      G.cam.getObjectByName('viewmodel')?.traverse((o: any) => {
+      model.traverse((o: any) => {
         if (o.geometry?.type == 'ConeGeometry' && o.material.isMeshBasicMaterial && !l.includes(o.material)) {
           l.push(o.material);
         }

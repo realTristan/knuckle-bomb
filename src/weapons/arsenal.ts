@@ -1,13 +1,14 @@
 // G.weapons: what the rest of the game may ask for. Choosing, giving and putting away weapons, how far a reload is,
-// clearing between duel rounds, and handing a late joiner the shots that are still under way.
-// Careful: a new shot type that lives for seconds has to be named in LONG or a late joiner never sees it.
+// clearing between duel rounds, and handing a late joiner what stays (late.ts).
 import { DEFS } from './defs.ts';
 import { state, later } from './state.ts';
+import { snapshot, restore } from './late.ts';
+import { gunOf } from './shots/hit.ts';
 import { drawn as quickDraw, clipOf, relOf } from '../upgrades.ts';
-import { G, skinOf, vec, arr, clamp } from '../core.ts';
+import { G, skinOf, vec, clamp } from '../core.ts';
 import { view } from './view.ts';
 import { sound } from './util.ts';
-import { live, owners, clearShots, add, stepShots } from './shots.ts';
+import { live, owners, clearShots } from './shots.ts';
 import { fire, reload, loose, bang } from './trigger.ts';
 import { explode, forgetAll } from './combat.ts';
 import { GO } from './pulls.ts';
@@ -30,20 +31,6 @@ export function setW(p, w) {
     sound('swap', p.p, { own: true });
   }
 }
-
-// the shots that last long enough for a late joiner to meet them
-const LONG = new Set([
-  'piano',
-  'blackhole',
-  'nuke',
-  'bigboy',
-  'airstrike',
-  'meteor',
-  'orbital',
-  'giant',
-  'ghosttrain',
-  'tornado',
-]);
 
 export const weapons = {
   defs: DEFS,
@@ -93,67 +80,11 @@ export const weapons = {
       }
     }
   },
-  // somebody who joins late gets the big ones that are already under way
-  snapshot() {
-    return live
-      .filter((s) => LONG.has(s.type))
-      .map((s) => [
-        s.type,
-        s.by,
-        arr(s.o0),
-        arr(s.d0),
-        s.seed,
-        s.x0?.b ? { b: arr(s.x0.b) } : s.x0 || null,
-        +(G.time - s.born).toFixed(2),
-        s.way?.map(arr) || null,
-      ]);
-  },
-  restore(l) {
-    if (G.isHost || !Array.isArray(l)) {
-      return;
-    }
-    const ok = (a) => Array.isArray(a) && a.length == 3 && a.every(Number.isFinite),
-      vecs = (x) => (x?.b ? { ...x, b: vec(x.b) } : { ...x });
-    const todo = l
-      .slice(0, 24)
-      .filter((e) => Array.isArray(e) && LONG.has(e[0]) && ok(e[2]) && ok(e[3]) && e[6] > 0 && e[6] < 20)
-      .sort((a, b) => b[6] - a[6]);
-    if (!todo.length) {
-      return;
-    }
-    // played forward to now, without the noise of everything it did on the way
-    const play = G.audio?.play;
-    if (play) {
-      G.audio.play = () => {};
-    }
-    const old = [];
-    try {
-      for (let t = todo[0][6], i = 0; t > 0; t -= 0.05) {
-        for (; i < todo.length && todo[i][6] >= t; i++) {
-          const [type, by, o, d, seed, x, age, way] = todo[i],
-            q = G.players.get(by),
-            hp = q?.hp;
-          const s = add(type, by, false, vec(o), vec(d), seed | 0, x ? vecs(x) : undefined);
-          s.born = G.time - age;
-          if (Array.isArray(way) && way.length == 9 && way.every(ok)) {
-            s.way = way.map(vec);
-          }
-          if (q && q.giantS === s) {
-            q.hp = hp;
-            old.push([q, age]);
-          }
-        }
-        stepShots(0.05);
-      }
-    } finally {
-      if (play) {
-        G.audio.play = play;
-      }
-    }
-    for (const [q, age] of old) {
-      q.giantT -= age;
-    }
-  },
+  // somebody who joins late gets everything that stays (late.ts)
+  snapshot,
+  restore,
+  // [weapon, shooter] of all that is out there, for the guards of a late joiner or after a change of host (net)
+  out: () => live.map((s) => [gunOf(s), s.by]),
   // my own weapon, by key
   select(w) {
     const p = G.self();

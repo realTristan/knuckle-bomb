@@ -515,6 +515,7 @@ const SIGN = [-0.02, -0.1, -0.02, -1.36, 0.06, 0.04],
 const shield = {
   cap: 10,
   stays: 1,
+  local: true, // every page makes its own (below), not for late joiners
   make() {},
   start(s) {
     s.life = 1e9;

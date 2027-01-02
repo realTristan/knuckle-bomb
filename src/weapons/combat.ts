@@ -239,7 +239,19 @@ const info = (p) => {
   return i;
 };
 export const forget = (id) => LAST.delete(id);
-export const forgetAll = () => LAST.clear();
+// between matches. Careful: a queued overdrive blast once went off after a quick restart
+export const forgetAll = () => {
+  LAST.clear();
+  bombs.length = 0;
+};
+// a match turns into a room: what I know about a player moves to his new id
+export const renamed = (from, to) => {
+  const i = LAST.get(from);
+  if (i) {
+    LAST.delete(from);
+    LAST.set(to, i);
+  }
+};
 export const give = (p, k, t, by) => G.rules?.status?.(p, k, t, by);
 const end = (p, k) => {
   if (!on(p, k)) {
