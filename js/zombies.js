@@ -540,7 +540,7 @@ export function init(g) {
   G = g;
   G.zombies = {
     get on() { return on(); }, get s() { return D; }, list, targets, get: id => byId.get(id), make: (kind, at) => make(next, kind, at), hit, status, snapshot, restore, clear,
-    isDown, spent, say: hud.say, settle, putBack, shopPad: i => shop.pad(i), shopLeave: () => shop.leave(), keeps: (load, w) => keeps(load, w), wants: p => escape.wants(p) || hard.wants(p) || shop.wants(p), escaped: p => !!p && escape.gone(p.id),
+    isDown, spent, say: hud.say, settle, putBack, shopPad: i => shop.pad(i), keeps: (load, w) => keeps(load, w), wants: p => escape.wants(p) || hard.wants(p) || shop.wants(p), escaped: p => !!p && escape.gone(p.id),
     get hardcore() { return hard.on(); }, dry: p => hard.dry(p), reserve: p => hard.reserve(p),
     get left() { return D ? D.todo + alive() : 0; },
   };
