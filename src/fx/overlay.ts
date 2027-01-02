@@ -1,6 +1,7 @@
 // Everything drawn flat on the fx canvas: hit mark, damage numbers, arcs to who hurt me, red edge, speed lines, scope and
 // crosshair, streak words. Redrawn only when something changed (see the key built in draw).
 
+import { downed, unseen } from '../status/traits.ts';
 import { G, clamp } from '../core.ts';
 import { less as calm } from '../comfort.ts';
 import { arcs, c2, cv, golden, pops, still } from '../fx.ts';
@@ -173,7 +174,7 @@ export function draw(cam, raw) {
         if (p.golden) {
           gold = p;
         }
-        if (p.crown) {
+        if (p.crown && !unseen(p)) {
           crown = p;
         }
       }
@@ -277,7 +278,7 @@ export function draw(cam, raw) {
       k > 0.75 ? (1 - k) * 4 : 1,
     );
   }
-  if (playing && !G.variant?.locked) {
+  if (playing && !G.variant?.locked && !downed(me)) {
     crosshair(W / 2, H / 2, spread * (1 - st.aim * 0.45));
   }
 }

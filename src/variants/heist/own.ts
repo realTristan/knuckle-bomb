@@ -1,6 +1,7 @@
 // The players this page owns: the banana empties the hands, no vehicles, slapping, rebuilding the wall with Use.
 // Careful: "hold Use" and its hint (G.ui.hint) must work on keys, pad and phone.
 import { arr } from '../../core.ts';
+import { stuck } from '../../status/traits.ts';
 import {
   G,
   carried,
@@ -36,7 +37,7 @@ export function hands() {
   }
 }
 function slap(p) {
-  if (G.time < (slapT.get(p.id) || 0) || p.stun > 0 || p.st.ice > G.time || p.st.bubble > G.time) {
+  if (G.time < (slapT.get(p.id) || 0) || stuck(p)) {
     return;
   }
   const fx = -Math.sin(p.yaw),

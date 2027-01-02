@@ -47,6 +47,8 @@ export interface ReplayApi {
   stop(): void;
   skip(): void;
   owner(id: unknown): any;
+  /** the stand-ins on the stage: { id, p (shaped like a player, see traits.wear), m (the body) } */
+  cast(): { id: string; p: any; m: any }[];
 }
 
 export interface WatchApi {

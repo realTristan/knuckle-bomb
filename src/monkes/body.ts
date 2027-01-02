@@ -7,6 +7,7 @@ import { V, FITS, CHARS, clamp, skinOf } from '../core.ts';
 import { makeAnim } from '../anim.ts';
 import * as Ends from '../skins/ends.ts';
 import { G, camP, NEAR, CLEAR, M } from './common.ts';
+import { downed } from '../status/traits.ts';
 import { tags } from './tags.ts';
 import { endShow, hatBack } from './events.ts';
 
@@ -67,7 +68,10 @@ export function fadeable(mat, u, key = 'monke') {
 // how much of a body to draw, from the distance between the camera and its middle line
 export function closeness(m, sc) {
   const y = clamp(camP.y, m.vis.y + 0.5 * sc, m.vis.y + 2.5 * sc);
-  const d = Math.hypot(camP.x - m.vis.x, camP.y - y, camP.z - m.vis.z) - (sc - 1) * 0.9;
+  const me = G.self(),
+    // lying on the ground, whoever lifts me would fill the whole screen
+    more = me && me.id !== m.id && downed(me) ? 1.6 : 0;
+  const d = Math.hypot(camP.x - m.vis.x, camP.y - y, camP.z - m.vis.z) - (sc - 1) * 0.9 - more;
   return clamp((d - NEAR) / (CLEAR - NEAR), 0, 1);
 }
 function strip(m) {

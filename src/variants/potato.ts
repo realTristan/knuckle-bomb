@@ -216,6 +216,8 @@ export default {
   },
   // the one with the bomb is a bit quicker, see run() in js/powerups.js
   pace: (p) => (S && live() && S.holder == p.id ? FAST : 1),
+  // recorded for the play of the match
+  holds: (p) => !!S && live() && S.holder == p.id,
 
   over(late) {
     if (!late) {

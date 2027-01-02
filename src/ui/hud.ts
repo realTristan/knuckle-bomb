@@ -3,6 +3,7 @@
 // Careful: duel, horror and zombie hide parts of this (see the classes on #hud); horror and zombie add their own HUD.
 // Write elements only through T/H/C/B (ui/dom.ts).
 
+import { downed } from '../status/traits.ts';
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
@@ -205,7 +206,10 @@ export function hudFrame(raw) {
     tipFrame(I, !!h || !E.toast.hidden);
   }
   // what the weapon in hand does, the first time. Only one line at a time over the weapons
-  hints.frame(UI.$low, me, !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
+  const down = downed(me); // nothing in the hands: no bar, no ammo, no lesson
+  H(E.bm, down);
+  H(E.br, down);
+  hints.frame(UI.$low, me, down || !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
 }
 

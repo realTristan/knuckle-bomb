@@ -27,6 +27,7 @@ export function why(p) {
     ['ice', 'Frozen'],
     ['bubble', 'Bubbled'],
     ['dance', 'Dancing'],
+    ['lift', 'Floating'],
   ]) {
     if (p.st[k] > G.time) {
       return n;

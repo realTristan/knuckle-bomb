@@ -154,7 +154,7 @@ export function drawPlayers(raw) {
         continue;
       }
       // in front of my own eyes there is nothing
-      o.visible = p !== me;
+      o.visible = p !== me || !!p.third; // photo mode looks back at me
       o.boo = Math.max(0, (o.who == p.id ? o.boo : 0) - raw);
       o.who = p.id;
       o.position.set(p.p.x, p.p.y + 0.5 + Math.sin(L.t * 2.4 + g) * 0.14, p.p.z);

@@ -7,6 +7,7 @@ import { owners } from './shots.ts';
 import { on, riding } from './util.ts';
 import { DEFS } from './defs.ts';
 import { aimOf as steady } from '../upgrades.ts';
+import { stuck } from '../status/traits.ts';
 
 export const e1 = V();
 
@@ -58,7 +59,7 @@ export function state(p) {
 
 export const endless = () => G.chaos?.active?.k == 'minigun';
 
-export const stuck = (p) => on(p, 'ice') || on(p, 'bubble') || on(p, 'dance') || p.stun > 0.35;
+export { stuck };
 
 // a reload or a draw, told to everybody, or only the one holding it would know
 export const tellAct = (p, w, k, t) => G.send('act', { id: p.id, w, k, t: +clamp(t, 0, 10).toFixed(2) });

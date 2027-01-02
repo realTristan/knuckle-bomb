@@ -2,6 +2,7 @@
 
 import type { Show } from '../types/ui.ts';
 import { V, skinOf } from '../core.ts';
+import { record, downed } from '../status/traits.ts';
 import { showMonke } from '../locker.ts';
 import { G } from './ctx.ts';
 import { PH } from './state.ts';
@@ -13,7 +14,7 @@ export let bare = false;
 export let framed = false;
 let rig = null;
 export let filter = 0;
-let third = false;
+let third: boolean | null = null; // what me.third was, null when it was not touched
 export const S = { p: V(), yaw: 0, pitch: 0, roll: 0, fov: 60 };
 
 export const may = () => !G.online && G.mode != 'menu' && G.phase == 'play';
@@ -92,17 +93,21 @@ export function enter() {
   S.roll = 0;
   S.fov = 55;
   if (me?.alive && !G.vehicles?.of?.(me.id)) {
-    rig = makeRig(me);
     third = !!me.third;
-    me.third = false;
+    // a plain monke gets a stand-in to pose. Anything else is the real thing or the picture lies: down, frozen,
+    // burning, crowned, a prop, a Horror role
+    const plain = !record(me) && !me.disguised && !G.horror?.on;
+    rig = plain ? makeRig(me) : null;
+    me.third = !plain;
     // step out in front of my monke and look back at him
-    at.copy(me.p).y += 2.2;
+    at.copy(me.p).y += (downed(me) ? 1 : 2.2) * (me.scale || 1);
     fwd.set(-Math.sin(me.yaw), 0.12, -Math.cos(me.yaw)).normalize();
     const hit = G.world.ray?.(at, fwd, 8),
-      d = hit ? Math.max(1.5, hit.t - 0.5) : 7.5;
+      d = hit ? Math.max(1.5, hit.t - 0.5) : 7.5 * Math.max(1, me.scale || 1);
     S.p.copy(at).addScaledVector(fwd, d);
     S.yaw = me.yaw + Math.PI;
-    S.pitch = -0.12;
+    // looking down a little puts him above the buttons (on a low wide screen they stand at the side)
+    S.pitch = matchMedia('(orientation:landscape) and (max-height:520px)').matches ? -0.18 : -0.34;
   }
   PH.box.hidden = false;
   PH.box.classList.remove('ph-bare');
@@ -120,14 +125,13 @@ export function leave() {
     return;
   }
   on = false;
-  if (rig) {
-    rig.m.drop();
-    rig = null;
-    const me = G.self();
-    if (me) {
-      me.third = third;
-    }
+  rig?.m.drop();
+  rig = null;
+  const me = G.self();
+  if (me && third !== null) {
+    me.third = third;
   }
+  third = null;
   G.gl.domElement.style.filter = '';
   PH.box.hidden = true;
   document.body.classList.remove('ph-on');

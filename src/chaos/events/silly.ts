@@ -139,7 +139,8 @@ export const SILLY_EVENTS: Record<string, any> = {
     sub: 'Not yours',
     dur: 18,
     go(a) {
-      const l = [...G.players.values()].filter((p) => p.alive && !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
+      // everybody, dead or not: pages that differ about a death in flight would shift everyone's place
+      const l = [...G.players.values()].filter((p) => !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
       if (l.length < 2) {
         return;
       }
@@ -151,7 +152,7 @@ export const SILLY_EVENTS: Record<string, any> = {
         if (!G.mine(p) || !k || !p.load.length) {
           return;
         }
-        p.swapW = { w: p.w, load: p.load };
+        p.swapW = { w: p.w, load: p.load, lent: k };
         G.assets?.want?.(k);
         p.load = [k];
         setWeapon(p, k);
@@ -167,7 +168,10 @@ export const SILLY_EVENTS: Record<string, any> = {
           continue;
         }
         p.swapW = null;
-        p.load = k.load;
+        // what a crate gave meanwhile stays, as it would have without the swap
+        p.load = p.load
+          .filter((w) => w != k.lent && !k.load.includes(w))
+          .reduce((l, w) => [...l.slice(0, 3), w], k.load);
         setWeapon(p, k.load.includes(k.w) || p.power == k.w ? k.w : k.load[0]);
       }
     },

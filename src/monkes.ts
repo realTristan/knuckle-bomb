@@ -30,7 +30,8 @@ import { startTags, tags } from './monkes/tags.ts';
 import { makeShared, ices, bubbles, crown, rings, flames, put, flameGeometry } from './monkes/shared.ts';
 import { endShow, flash, onHurt, onDie, onSpawn, onAct, tickHat } from './monkes/events.ts';
 import { snap, follow } from './monkes/remote.ts';
-import { drawOne, drawTag, detail } from './monkes/draw.ts';
+import { drawOne, drawTag, detail, effects, fxOf, sideOf, layDown, turnOver } from './monkes/draw.ts';
+import { downed, unseen } from './status/traits.ts';
 
 let losI = 0,
   warm = 4,
@@ -121,23 +122,87 @@ function hideAll() {
     }
   }
   crown.visible = false;
-  for (const o of [flames, ices, bubbles]) {
+  for (const o of [rings, flames, ices, bubbles]) {
     o.count = 0;
     o.visible = false;
   }
   tags.begin();
   tags.end();
 }
+// the crown floats over the leader. Not over one who is invisible
+function wearCrown(at, p, s) {
+  crown.position.copy(at).y += topOf(p) * s + 0.12 + Math.sin(G.time * 3) * 0.06 + (p.golden ? 1.1 : 0);
+  crown.rotation.y = G.time * 1.6;
+  crown.scale.setScalar(Math.min(1.6, s));
+  crown.visible = true;
+}
+// the shared shells and rings, once they are filled
+function show() {
+  for (const o of [rings, flames, ices, bubbles]) {
+    o.visible = o.count > 0;
+    if (o.count) {
+      o.instanceMatrix.needsUpdate = true;
+    }
+  }
+}
+// Play of the match: its stand-ins get the same effects as the live ones, from what the tape recorded (traits.wear)
+function standIns(dt) {
+  for (const { id, p, m } of G.replay.cast()) {
+    const rig = m.rig,
+      u = rig?.mat.userData.u;
+    if (!m.g.visible || !u) {
+      continue;
+    }
+    const sc = p.scale,
+      ice = p.st.ice > 0,
+      bub = p.st.bubble > 0,
+      who = G.players.get(id);
+    const fake = { vis: B.copy(m.g.position).clone(), seen: true, near: 1, fl: 0, u, body: rig };
+    effects(fake, p, {
+      move: p.move,
+      sc,
+      ice,
+      bub,
+      burn: p.st.burn > 0,
+      dt,
+      side: who ? sideOf(who) : -1,
+    });
+    if (p.crown && !p.faint) {
+      wearCrown(fake.vis, { look: p.look, golden: p.golden }, sc);
+    }
+    if (p.faint) {
+      // see-through as it was on every other screen
+      if (!u.uA) {
+        fadeable(rig.mat, u);
+        rig.mat.needsUpdate = true;
+      }
+      u.uA.value = 0.13;
+    } else if (u.uA) {
+      u.uA.value = 1;
+    }
+    m.anim.hold.visible = m.anim.hold2.visible = !p.down && !p.faint;
+    if (p.down) {
+      layDown(m.g, sc);
+    }
+    if (p.st.lift > 0) {
+      turnOver(m.g, sc, 1);
+    }
+  }
+}
+export { fxOf };
 export function update(g, dt) {
   if (G.mode == 'menu') {
     return;
   }
   if (G.replay?.on) {
-    return hideAll();
-  } // the play of the match draws its own
+    // the play of the match draws its own bodies
+    hideAll();
+    standIns(dt);
+    return show();
+  }
   const raw = G.raw || 0,
     self = G.self();
-  if (G.input?.emoteHit && self?.alive && G.canPlay() && G.time > emoteT && !G.vehicles?.of?.(G.me)) {
+  if (G.input?.emoteHit && self?.alive && !downed(self) && G.canPlay() && G.time > emoteT && !G.vehicles?.of?.(G.me)) {
     emoteT = G.time + 1.2;
     // with a dance of your own, every other press is that one
     const dance = danceKey(self.look.dance),
@@ -167,7 +232,7 @@ export function update(g, dt) {
       continue;
     }
     near.push(m);
-    if (p.crown && !m.dying) {
+    if (p.crown && !m.dying && !unseen(p)) {
       king = m;
       kp = p;
     }
@@ -183,12 +248,9 @@ export function update(g, dt) {
     const d = C.subVectors(B, camP).length();
     m.clear = d < 42 && !(G.world?.ray && d > 0.8 && G.world.ray(camP, C.multiplyScalar(1 / d), d - 0.6));
   }
-  crown.visible = !!king;
+  crown.visible = false;
   if (king) {
-    const s = king.g.scale.x;
-    crown.position.copy(king.vis).y += topOf(kp) * s + 0.12 + Math.sin(G.time * 3) * 0.06 + (kp.golden ? 1.1 : 0);
-    crown.rotation.y = G.time * 1.6;
-    crown.scale.setScalar(Math.min(1.6, s));
+    wearCrown(king.vis, kp, king.g.scale.x);
   }
   // right after a reset draw one invisible speck of each, so nothing has to compile in the middle of a fight
   if (warm > 0) {
@@ -198,12 +260,7 @@ export function update(g, dt) {
       put(o, X);
     }
   }
-  for (const o of [rings, flames, ices, bubbles]) {
-    o.visible = o.count > 0;
-    if (o.count) {
-      o.instanceMatrix.needsUpdate = true;
-    }
-  }
+  show();
   tags.end();
   Ends.end();
 }

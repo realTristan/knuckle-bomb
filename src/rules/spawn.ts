@@ -3,7 +3,8 @@
 
 import * as duel from '../duel.ts';
 import { V, arr } from '../core.ts';
-import { G, inDuel, inHorror, inZombie, P, isPos, fromOwner, num, KING_HP, SAFE } from './common.ts';
+import { fullHp } from '../status/traits.ts';
+import { G, inDuel, inHorror, inZombie, P, isPos, fromOwner, num, SAFE } from './common.ts';
 
 // ---------- respawn ----------
 function spawnPoint(p) {
@@ -103,7 +104,8 @@ export function onSpawn(d, from) {
   p.p.fromArray(d.p);
   p.v.set(0, 0, 0);
   p.yaw = num(d.yaw);
-  p.maxHp = p.king ? KING_HP : 100;
+  p.advBig = false; // Adventure picks again after this
+  p.maxHp = fullHp(p);
   Object.assign(p, {
     hp: p.maxHp,
     alive: true,

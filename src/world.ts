@@ -8,6 +8,7 @@
 // Careful: a map is kept and rewound (restore) while id and part stay the same, so anything a map or a mode changes on M
 // must be undone there or in reset. Shapes that came from asset files are shared: free() must not dispose them.
 
+import { unseen } from './status/traits.ts';
 import * as THREE from 'three';
 import type { MapData } from './types/world.ts';
 import { G, V, clamp, lerp } from './core.ts';
@@ -282,7 +283,7 @@ function shadowsUnder() {
     st.env.blobs.setMatrixAt(n++, tmpM);
   };
   for (const p of G.players.values()) {
-    if (p.alive) {
+    if (p.alive && !unseen(p)) {
       put(p.p, 0.95 * p.scale);
     }
   }

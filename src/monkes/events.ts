@@ -216,6 +216,10 @@ export function onSpawn(d) {
   } else if (m.dying && !m.popped) {
     burst(m, p);
   }
+  revive(m);
+}
+// everything a death changed, put back
+export function revive(m) {
   hatBack(m);
   m.dying = 0;
   m.popped = false;
