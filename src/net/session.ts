@@ -69,7 +69,8 @@ export interface Session {
   roundAt?: number;
   had?: number;
   shut?: number;
-  again?: boolean;
+  hiAt?: number;
+  tell?: boolean;
   hid?: number;
   dirty?: boolean;
 }
@@ -137,7 +138,7 @@ export const myRank = () => rankOf(G.save.data.rank?.pts).i,
   myPr = () => clamp(G.save.data.rank?.pr | 0, 0, 10);
 
 // Say hello (again): name, look, rank, version.
-export const hi = () =>
+export const hi = () => {
   queue('hi', {
     v: PROTOCOL,
     n: S.name,
@@ -146,6 +147,11 @@ export const hi = () =>
     pr: myPr(),
     ...(S.view && { view: true }),
   });
+  // Careful: 'ready' was said only when it changed, so whoever came later did not see who is
+  if (S.ready) {
+    queue('ready', { r: true });
+  }
+};
 
 // somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
 export const playersLeft = () => [...S.peers.values()].some((p) => !p.hi?.view);

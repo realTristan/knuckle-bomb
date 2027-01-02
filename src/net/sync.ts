@@ -12,7 +12,7 @@ import { doubt } from './receive.ts';
 import { add, drop } from './peers.ts';
 
 // what other modules want a late joiner to know. rules and chaos first, they set the clock
-const SNAP = ['cup', 'rules', 'chaos', 'vehicles', 'weapons', 'powers', 'props', 'den'];
+const SNAP = ['cup', 'rules', 'chaos', 'vehicles', 'weapons', 'powers', 'props', 'den', 'party'];
 
 // The host's side of 'init'.
 export function collect() {

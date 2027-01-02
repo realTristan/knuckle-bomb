@@ -207,6 +207,8 @@ export interface Party {
   again(): boolean;
   nextMap(): string | undefined;
   esc(): boolean;
+  snapshot(): any;
+  restore(s: any): void;
 }
 
 declare module './game.ts' {

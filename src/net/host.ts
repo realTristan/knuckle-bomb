@@ -122,6 +122,11 @@ export function solo(why) {
     const lost = broke ? 'lost' : why;
     return status('failed', why === 'idle' ? 'nobody' : lost);
   }
+  // Careful: a tournament played on offline was left by duel.ts the next frame, which also called off the way back
+  if (S.game === 'cup') {
+    end();
+    return broke && others ? void backIn(code) : status('failed', broke ? 'lost' : why);
+  }
   if (duel()) {
     if (broke && S.tr.key && others) {
       return void comeBack();
