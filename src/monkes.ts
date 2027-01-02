@@ -121,7 +121,7 @@ function hideAll() {
     }
   }
   crown.visible = false;
-  for (const o of [flames, ices, bubbles]) {
+  for (const o of [rings, flames, ices, bubbles]) {
     o.count = 0;
     o.visible = false;
   }

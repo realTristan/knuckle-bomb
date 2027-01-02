@@ -1,5 +1,5 @@
 // The frame loop: my controls, flames and twirls, fireworks, boxes and projectiles moving.
-import { rr, clamp, V } from '../../core.ts';
+import { rr, clamp } from '../../core.ts';
 import { S, WIDE, B, wrap, X, G, P, car, GO, TAU, NONE, ONE, A, CP, COL, CAR } from './state.ts';
 import { kartOf } from './drive.ts';
 import { mod } from './track.ts';
@@ -105,7 +105,7 @@ function karts(dt) {
       fz = -Math.cos(v.yaw);
     for (const way of [-1, 1]) {
       G.fx?.puff?.({
-        p: V(v.p.x - fx * 2.5 - fz * way * 0.7, v.p.y + 1.4, v.p.z - fz * 2.5 + fx * way * 0.7),
+        p: A.set(v.p.x - fx * 2.5 - fz * way * 0.7, v.p.y + 1.4, v.p.z - fz * 2.5 + fx * way * 0.7),
         s: rr(0.35, 0.65),
         heat: 1.6,
         life: 0.2,

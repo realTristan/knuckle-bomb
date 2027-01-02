@@ -4,7 +4,8 @@ import { G, X, T, flatTo } from './state.ts';
 import { padsFor } from './pads.ts';
 
 // ---------- where the next one goes ----------
-function sites() {
+// Careful: measuring roofs is slow. It is done once a match, one roof a frame before the first mark, or screens stall.
+function* scan() {
   const W = G.world,
     B = W.bounds,
     all = [];
@@ -36,8 +37,35 @@ function sites() {
     if (out.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > 10)) {
       (q.room == 1 || q.room == 2 ? small : out).push(q);
     }
+    yield;
   }
-  return [...out, ...small];
+  T.sites = [...out, ...small];
+}
+// Host: one step of the measuring
+export function prepare() {
+  if (T.sites) {
+    return;
+  }
+  T.scan ||= scan();
+  if (T.scan.next().done) {
+    T.scan = null;
+  }
+}
+// the measured roofs that still stand
+function sites() {
+  const standing = () => {
+    while (!T.sites) {
+      prepare();
+    }
+    return T.sites.filter((q) => G.world.ground(q.x, q.z, q.y + 1) > q.y - 2);
+  };
+  let l = standing();
+  // all of them are down: measure the ruins
+  if (!l.length) {
+    T.sites = null;
+    l = standing();
+  }
+  return l;
 }
 // Host: picks the next place and says it (`tmark`)
 export function next() {

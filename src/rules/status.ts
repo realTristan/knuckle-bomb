@@ -100,6 +100,10 @@ export function tickStatus(p, dt) {
 
 // giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
 export function tickScale(p, dt) {
+  // a hider is the size of its thing (variants/props/things.ts)
+  if (p.disguised) {
+    return;
+  }
   const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
   // giant power up, boss king, shrunk, big in Adventure: the first that holds wins
   const sizes: [boolean, number][] = [

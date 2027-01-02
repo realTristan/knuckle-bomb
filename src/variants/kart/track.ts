@@ -44,6 +44,40 @@ export function shape() {
       k = (at - p.at) / (q.at - p.at || 1);
     pts.push(V(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, p.z + (q.z - p.z) * k));
   }
+  // what never breaks (a crane, a mast) can not be cleared off the road, so the whole track goes over it.
+  // Only hard blocks count, so every page and every late joiner gets the same answer
+  const blocked = (up) =>
+    pts.some((p, i) => {
+      const q = pts[(i + 1) % N],
+        l = Math.hypot(q.x - p.x, q.z - p.z) || 1,
+        sx = -(q.z - p.z) / l,
+        sz = (q.x - p.x) / l;
+      for (let s = -WIDE; s <= WIDE; s += WIDE / 2) {
+        const x = p.x + sx * s,
+          z = p.z + sz * s;
+        if (Math.abs(x) >= b.x || Math.abs(z) >= b.z) {
+          continue;
+        }
+        for (const dy of [0.5, 2, 3.5, 5]) {
+          if (G.world.solid(x, p.y + up + dy, z) && G.world.hard?.(x, p.y + up + dy, z)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    });
+  let up = 0;
+  while (up < 24 && blocked(up)) {
+    up += 3;
+  }
+  // nowhere free at all (a roofed map): better where it was than far up
+  if (up && up < 24) {
+    for (const p of pts) {
+      p.y += up;
+    }
+  } else {
+    up = 0;
+  }
   const seg = pts.map((p, i) => {
     const q = pts[(i + 1) % N],
       dx = q.x - p.x,
@@ -83,7 +117,7 @@ export function shape() {
   });
   const pads = [0.12, 0.37, 0.62, 0.87].map((k) => Math.round(N * k)),
     rows = [0.25, 0.5, 0.75].map((k) => Math.round(N * k));
-  return { N, seg, grid, pads, rows, holes: breaks(r, N, pads, rows), high };
+  return { N, seg, grid, pads, rows, holes: breaks(r, N, pads, rows), high: high + up };
 }
 // what goes at the second and at the last lap. keep 0: the whole width for two pieces, with a ramp before it.
 // keep 1 or 2: one half for three pieces, the other stays. Never near the start, a pad, a box or another hole

@@ -39,13 +39,11 @@ export function lead(dt) {
         continue;
       }
       S.car.set(p.id, k);
-      // somebody late starts where the last one is
-      S.prog.set(
-        p.id,
-        G.time < GO
-          ? gridSlot(k).i - S.N
-          : Math.max(0, Math.min(...[...S.prog.values()].filter((n) => n >= 0), LAPS * S.N - 1)),
-      );
+      // somebody late starts where the last one is, and is not paid for the laps they did not drive
+      const ahead = [...S.prog.values()].filter((n) => n >= 0),
+        at = G.time < GO ? gridSlot(k).i - S.N : Math.min(...ahead, ahead.length ? LAPS * S.N - 1 : 0);
+      S.prog.set(p.id, at);
+      S.done.set(p.id, Math.max(0, Math.floor(at / S.N)));
       S.lost.set(p.id, 9);
     }
     const v = car(p.id),

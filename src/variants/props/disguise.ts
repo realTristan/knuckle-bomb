@@ -16,8 +16,20 @@ function pull(cam) {
     return hit ? Math.max(0.4, hit.t - 0.4) : 6;
   };
   let far = room();
-  // the back against a wall: look down from above instead of from inside the thing
+  // the back against a wall: first swing round to a side, so the picture is not all wall
   if (far < 2.5) {
+    const at = B.clone();
+    for (const a of [0.7, -0.7, 1.4, -1.4]) {
+      B.set(at.x * Math.cos(a) + at.z * Math.sin(a), at.y, at.z * Math.cos(a) - at.x * Math.sin(a));
+      if (room() >= 3.5) {
+        cam.position.copy(C).addScaledVector(B, room());
+        cam.position.y = Math.max(0.5, cam.position.y);
+        cam.lookAt(C);
+        return;
+      }
+    }
+    B.copy(at);
+    // boxed in: look down from above instead of from inside the thing
     const flat = Math.hypot(B.x, B.z) || 1,
       near = far,
       x = B.x / flat,

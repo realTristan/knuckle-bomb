@@ -5,6 +5,8 @@
 import { V, clamp } from '../core.ts';
 import {
   low,
+  rush,
+  lead,
   setLow,
   setLead,
   setRush,
@@ -103,7 +105,11 @@ export const mode = {
   },
   hud: build,
   draw,
-  snapshot: () => ({ v: [...meter.map(Math.round), ...until.map((t) => Math.max(0, Math.ceil(t - G.time)))] }),
+  // said: the news a late joiner has missed and must not hear as new
+  snapshot: () => ({
+    v: [...meter.map(Math.round), ...until.map((t) => Math.max(0, Math.ceil(t - G.time)))],
+    said: [low, rush, lead],
+  }),
   restore(s) {
     const v = s?.v;
     if (!Array.isArray(v) || v.length != 4 || !v.every(Number.isFinite)) {
@@ -112,6 +118,11 @@ export const mode = {
     for (let t = 0; t < 2; t++) {
       meter[t] = clamp(v[t], 0, 100);
       until[t] = G.time + clamp(v[t + 2], 0, FRENZY);
+    }
+    if (Array.isArray(s.said)) {
+      setLow([0, 1].includes(s.said[0]) ? s.said[0] : -1);
+      setRush(!!s.said[1]);
+      setLead([0, 1].includes(s.said[2]) ? s.said[2] : -1);
     }
   },
   on: {

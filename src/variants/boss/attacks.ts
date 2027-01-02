@@ -22,6 +22,8 @@ import {
   B,
   T,
   T2,
+  AT,
+  FLY,
 } from './state.ts';
 import { mid, harm } from './targets.ts';
 import { ringOf } from './sync.ts';
@@ -50,7 +52,7 @@ export function setFires(v) {
   for (let i = 0; i + 1 < Math.min(v.length, FIRES * 2); i += 2) {
     const x = num(v[i]),
       z = num(v[i + 1]),
-      y = G.world.ground(x, z, 3);
+      y = G.world.ground(x, z, S.floor + 3);
     if (isFinite(y)) {
       S.fires.push({ x, z, y });
     }
@@ -201,13 +203,13 @@ export function acts(dt) {
           a.bang = true;
           play('stone', a.p);
           G.fx?.shake?.(clamp(0.6 - G.cam.position.distanceTo(a.p) * 0.01, 0, 0.6));
-          G.fx?.ring?.(A.copy(a.p).setY(0.3), 12, 0.5, C.white, true);
+          G.fx?.ring?.(A.copy(a.p).setY(S.floor + 0.3), 12, 0.5, C.white, true);
         }
         const r = (t - 0.9) * 14,
           o = M.rings[ring++];
         if (o) {
           o.visible = true;
-          o.position.set(a.p.x, 0.6, a.p.z);
+          o.position.set(a.p.x, S.floor + 0.6, a.p.z);
           o.scale.setScalar(Math.max(0.1, r));
           o.material.opacity = clamp(1.4 - r / 18, 0, 0.9);
         }
@@ -219,8 +221,8 @@ export function acts(dt) {
               z = a.p.z + Math.sin(q) * r;
             if (k % 2) {
               G.fx?.puff?.({
-                p: V(x, 0.3, z),
-                v: V(Math.cos(q) * 3, rr(1, 3), Math.sin(q) * 3),
+                p: AT.set(x, S.floor + 0.3, z),
+                v: FLY.set(Math.cos(q) * 3, rr(1, 3), Math.sin(q) * 3),
                 s: rr(0.4, 0.8),
                 c: C.white,
                 c2: '#c9b199',
@@ -228,19 +230,19 @@ export function acts(dt) {
               });
             } else {
               G.fx?.cube?.({
-                p: V(x, 0.3, z),
-                v: V(Math.cos(q) * 4, rr(5, 10), Math.sin(q) * 4),
+                p: AT.set(x, S.floor + 0.3, z),
+                v: FLY.set(Math.cos(q) * 4, rr(5, 10), Math.sin(q) * 4),
                 s: rr(0.2, 0.45),
                 c: k % 4 ? '#8a6a44' : C.light,
                 life: rr(0.5, 0.9),
                 g: 24,
-                fl: 0.1,
+                fl: S.floor + 0.1,
               });
             }
           }
         }
         for (const p of G.players.values()) {
-          if (a.done[p.id] || !standing(p) || !G.mine(p) || p.p.y > 1.8) {
+          if (a.done[p.id] || !standing(p) || !G.mine(p) || p.p.y > S.floor + 1.8) {
             continue;
           }
           const dx = p.p.x - a.p.x,
@@ -288,8 +290,8 @@ export function acts(dt) {
       S.look = B.copy(A);
       if (t < 0.9) {
         M.line.visible = true;
-        M.line.position.copy(a.p).y = 0.2;
-        M.line.lookAt(a.q.x, 0.2, a.q.z);
+        M.line.position.copy(a.p).y = S.floor + 0.2;
+        M.line.lookAt(a.q.x, S.floor + 0.2, a.q.z);
         M.line.scale.set(1 + 0.6 * Math.sin(t * 20), 1, a.p.distanceTo(a.q));
       } else if (t < 3.1) {
         T.set(0, 1.35, 1.5).applyMatrix4(M.head.matrixWorld);
@@ -306,20 +308,20 @@ export function acts(dt) {
         }
         if ((a.tick -= dt) <= 0) {
           a.tick = 0.2;
-          G.fx?.smoke?.({ p: A.clone().setY(0.3), v: V(0, 3, 0), s: 0.6, c: '#fff6e8', c2: '#8f8296', life: 0.6 });
-          blow(A.x, A.z, 1, 2.1, 9, 'flame', 3);
+          G.fx?.smoke?.({ p: AT.copy(A).setY(S.floor + 0.3), v: FLY.set(0, 3, 0), s: 0.6, c: '#fff6e8', c2: '#8f8296', life: 0.6 });
+          blow(A.x, A.z, S.floor + 1, 2.1, 9, 'flame', 3);
           if (X.host) {
-            G.weapons?.explode?.(T2.copy(A).setY(Math.max(0.5, A.y)), 1.5, 0, null, 'zsmash');
+            G.weapons?.explode?.(T2.copy(A).setY(Math.max(S.floor + 0.5, A.y)), 1.5, 0, null, 'zsmash');
           }
           for (let k = 0; k < 3; k++) {
             G.fx?.cube?.({
-              p: A.clone(),
-              v: V(rr(-6, 6), rr(5, 11), rr(-6, 6)),
+              p: A,
+              v: FLY.set(rr(-6, 6), rr(5, 11), rr(-6, 6)),
               s: rr(0.12, 0.3),
               c: k ? C.dark : C.orange,
               life: rr(0.5, 1),
               g: 22,
-              fl: 0.1,
+              fl: S.floor + 0.1,
             });
           }
         }
@@ -333,14 +335,14 @@ export function acts(dt) {
       if (p && G.mine(p) && t > 0.9 && p.alive) {
         // it only gets who is still close: run
         if (a.got === undefined) {
-          a.got = Math.hypot(p.p.x - S.x, p.p.z - S.z) < 10 && p.p.y < 9 && !G.vehicles?.of?.(p.id);
+          a.got = Math.hypot(p.p.x - S.x, p.p.z - S.z) < 10 && p.p.y < S.floor + 9 && !G.vehicles?.of?.(p.id);
           if (a.got) {
             play('clank', p.p);
           }
         }
         if (a.got && t < 2) {
           T.set(-0.25, -5.2, 0.3).applyMatrix4(M.armR.matrixWorld);
-          p.p.set(T.x, Math.max(0, T.y - 1.4), T.z);
+          p.p.set(T.x, Math.max(S.floor, T.y - 1.4), T.z);
           p.v.set(0, 0, 0);
         } else if (a.got && !a.thrown) {
           a.thrown = true;
@@ -368,7 +370,7 @@ export function acts(dt) {
           o.rotation.set(t * 9, t * 7, 0);
           if ((a.tick -= dt) <= 0) {
             a.tick = 0.05;
-            G.fx?.puff?.({ p: o.position.clone(), s: rr(0.4, 0.7), heat: 1.7, c: C.yel, c2: C.orange, life: 0.25 });
+            G.fx?.puff?.({ p: o.position, s: rr(0.4, 0.7), heat: 1.7, c: C.yel, c2: C.orange, life: 0.25 });
           }
         }
         if (m) {
@@ -403,14 +405,14 @@ function leaping(a, t, mark, dt) {
   S.y = Math.sin(k * PI) * 18;
   if (mark && k < 1) {
     mark.visible = true;
-    mark.position.set(a.q.x, 0.2, a.q.z);
+    mark.position.set(a.q.x, S.floor + 0.2, a.q.z);
     mark.scale.setScalar(8 * (1 + 0.06 * Math.sin(t * 18)));
   }
   if (k > 0 && k < 1) {
     if ((a.tick -= dt) <= 0) {
       a.tick = 0.06;
       for (const s of [-1.5, 1.5]) {
-        G.fx?.smoke?.({ p: V(S.x + s, S.y + 1, S.z), v: V(0, -9, 0), s: 1, c: '#ff9a1f', c2: '#8f8296', life: 0.5 });
+        G.fx?.smoke?.({ p: AT.set(S.x + s, S.floor + S.y + 1, S.z), v: FLY.set(0, -9, 0), s: 1, c: '#ff9a1f', c2: '#8f8296', life: 0.5 });
       }
     }
     return;
@@ -419,12 +421,12 @@ function leaping(a, t, mark, dt) {
     return;
   }
   G.fx?.shake?.(0.7);
-  for (const q of ringOf(a.q.x, a.q.z, 1, 5, 7)) {
+  for (const q of ringOf(a.q.x, a.q.z, S.floor + 1, 5, 7)) {
     G.fx?.explode?.(q, 3);
   }
-  blow(a.q.x, a.q.z, 0, 8, 34, 'slam', 18);
+  blow(a.q.x, a.q.z, S.floor, 8, 34, 'slam', 18);
   if (X.host) {
-    S.wreck.push(...ringOf(a.q.x, a.q.z, 2, 6, 6));
+    S.wreck.push(...ringOf(a.q.x, a.q.z, S.floor + 2, 6, 6));
   }
   // from here on it is a stomp that has just landed
   a.k = 'stomp';
@@ -450,8 +452,8 @@ export function burn(dt) {
     }
     for (let k = 0; k < 4; k++) {
       G.fx?.puff?.({
-        p: V(f.x + rr(-2, 2), f.y + 0.3, f.z + rr(-2, 2)),
-        v: V(0, rr(3, 6), 0),
+        p: AT.set(f.x + rr(-2, 2), f.y + 0.3, f.z + rr(-2, 2)),
+        v: FLY.set(0, rr(3, 6), 0),
         s: rr(0.4, 0.9),
         heat: 1.6,
         c: '#ffcb1f',

@@ -4,9 +4,9 @@ import { V } from '../../core.ts';
 import { paint } from '../../rules.ts';
 import { toon, inkMat } from '../../toon.ts';
 import { thing } from '../../world/build.ts';
-import { G, X, T, base, made, BASE, setMade, N, wall } from './state.ts';
+import { G, X, T, base, made, BASE, setMade, N, INK, wall, COLS } from './state.ts';
 import { drop } from './banana.ts';
-import { cells, setMask } from './wall.ts';
+import { cells, setMask, standsAt } from './wall.ts';
 
 // My team, 0 while I have none
 export const mineTeam = () => {
@@ -33,6 +33,8 @@ function rough(x, y, z) {
   }
   return bad;
 }
+// how bad a spot is: rough ground, and above all wall columns that would have nowhere to stand. Both teams need a wall
+const cost = (x, y, z) => rough(x, y, z) * 5 + COLS.filter(([a, c]) => !standsAt(x + a, y, z + c, true)).length * 4;
 // Finds the two base spots for this map
 export function place() {
   const W = G.world,
@@ -40,10 +42,10 @@ export function place() {
   for (let t = 0; t < 2; t++) {
     const end = X.place(X.side(t));
     let best = end,
-      top = rough(end.x, end.y, end.z) * 5;
-    for (let r = 2; r <= 8; r += 2) {
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2,
+      top = cost(end.x, end.y, end.z);
+    for (let r = 2; r <= 14; r += 2) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2,
           x = end.x + Math.cos(a) * r,
           z = end.z + Math.sin(a) * r,
           y = W.ground(x, z, end.y + 1.5);
@@ -56,7 +58,7 @@ export function place() {
         ) {
           continue;
         }
-        const s = rough(x, y, z) * 5 + r * 0.4;
+        const s = cost(x, y, z) + r * 0.6;
         if (s < top) {
           top = s;
           best = V(x, y, z);
@@ -110,6 +112,8 @@ export function build() {
   G.world.keepFree?.((x, y, z) =>
     base.some((b) => y > b.y + 0.1 && y < b.y + 7 && Math.hypot(x - b.x, z - b.z) < BASE + 1),
   );
+  // and nothing is parked on one
+  G.vehicles?.clear?.((p) => base.some((b) => Math.hypot(p.x - b.x, p.z - b.z) < BASE + 3));
   const L = X.layer,
     body = toon(),
     ink = inkMat(0.05),

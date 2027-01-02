@@ -44,7 +44,8 @@ export function started({ mode }) {
   relabel();
   hints.reset();
   holds.reset();
-  if (!d.taught && !d.matches && !G.input?.touch && mode != 'horror') {
+  // not d.matches == 0: who began in Horror never saw them. Touch has its labelled buttons instead
+  if (!d.taught && d.matches < 3 && !G.input?.touch && mode != 'horror') {
     // only what your own hands need
     UI.tips = {
       move: 1,
