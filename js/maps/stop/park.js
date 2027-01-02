@@ -2,6 +2,7 @@
 // dead bumper cars, a shooting gallery and a carousel. Something ran out of the ticket gate and did not come back.
 import { BoxGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, Euler, Group, Matrix4, OctahedronGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { Plan, Batch, building, rise, mats, CREAM, INK } from '../../world/build.js';
+import { bats } from '../bats.js';
 import { IRON, STEEL, flat, disc, word, frame, skeleton } from './kit.js';
 
 // candy red, sea green, cream and banana, and a night purple for the haunted house
@@ -339,14 +340,9 @@ export default {
     cone(hat, DUSK, 2.5, 4.6, 74.5, 17.3, 24.5, 4, .1, Math.PI / 4); hat.box(BONE, 3.5, .25, 3.5, 74.5, 15.1, 24.5, .06);
     hat.beam(IRON, .06, [74.5, 19.4, 24.5], [74.8, 21, 24.5], .02, 5); hat.box(INK, 1.1, .3, .08, 74.9, 20.6, 24.5, 0, [0, .5, .15]);
     hang(hat.mesh(mats.decor, true), [[73, 14, 23], [75, 14, 25], [75, 14, 23]]);
-    const wings = new Batch();
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047, r = 2.8 + i % 3 * .7, x = Math.cos(a) * r, z = Math.sin(a) * r, y = i % 2 * 1.3;
-      wings.ball(INK, .18, x, y, z, 0, 1, 6);
-      for (const s of [-1, 1]) wings.box('#2a1c40', .7, .04, .3, x + Math.cos(a) * s * .42, y + .15, z + Math.sin(a) * s * .42, 0, [0, -a, s * .45]);
-    }
-    const bats = wings.mesh(mats.decor);
-    bats.position.set(74.5, 17, 24.5); root.add(bats);
+    // six bats of the inn, each on its own round, faces into the wind
+    const flock = bats(6);
+    root.add(flock.root);
     // inside: old boards, family who watch you pass, a coffin somebody left open
     flat(g, '#6b4a5e', 11, 13, 69.5, 30.5, .029); for (let i = 0; i < 7; i++) flat(g, '#57394e', 11, .12, 69.5, 25 + i * 1.8, .035);
     flat(g, CANDY, 1.8, 7, 72.5, 27.5, .041);
@@ -401,7 +397,10 @@ export default {
       pool.rotation.y = -t * .22; pool.position.y = Math.sin(t * 2.2) * .04;
       balloons.rotation.set(Math.sin(t * .8) * .05, Math.sin(t * .3) * .3, Math.sin(t * 1.1) * .07);
       rows[0].position.z = 29.5 + Math.sin(t * .9) * 1.4; rows[1].position.z = 29.5 - Math.sin(t * 1.25) * 1.4;
-      bats.rotation.y = t * .9; bats.position.y = 17 + Math.sin(t * 1.7) * .5;
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 - t * .9, r = 2.8 + i % 3 * .7, y = 17 + i % 2 * 1.3 + Math.sin(t * 1.7 + i) * .4;
+        flock.set(i, [74.5 + Math.cos(a) * r, y, 24.5 + Math.sin(a) * r], Math.atan2(Math.sin(a), -Math.cos(a)), 1.35 + i % 3 * .15, Math.sin(t * 11 + i * 2) * .6);
+      }
     };
   },
 };

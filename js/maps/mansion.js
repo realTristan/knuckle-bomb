@@ -6,6 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, BoxGeometry, CylinderGeometry } from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, thing, mats, INK, WAIT } from '../world/build.js';
+import { bats } from './bats.js';
 import { arena } from '../world/duel.js';
 
 export const SCULPTS = ['extra', 'mansionhouse'];
@@ -335,7 +336,9 @@ function life(m) {
   const ghost = thing('horror_ghost');
   ghost.position.set(7, 15, -10); m.root.add(ghost);
   const eyes = loose(m, b => { for (const s of [-1, 1]) { b.ball('#ff5a3c', .11, s * .2, 0, 0, 0, .7); b.ball(INK, .04, s * .2, 0, .1, 0, 1.6); } }, -15.5, 1.8, -12, glow);
-  const bats = Array.from({ length: 7 }, () => { const o = loose(m, b => { b.ball(IRON, .16, 0, 0, 0, .03); for (const s of [-1, 1]) { b.box(IRON, .5, .04, .26, s * .34, .04, 0, .03, [0, 0, s * .25]); b.ball('#fff27a', .03, s * .06, .05, .14, 0); } }, 24, 2, -23); o.visible = false; return o; });
+  const flock = bats(7);
+  flock.root.visible = false;
+  m.root.add(flock.root);
   ghost.visible = eyes.visible = false;
 
   const fright = (x, y, z, r, k, key, secs) => ({ p: V(x, y, z), r, k, go: () => { t0[key] = secs; } });
@@ -370,13 +373,11 @@ function life(m) {
     if (ghost.visible) { const up = Math.min(1, (4 - t0.ghost) * 2, t0.ghost * 2); ghost.scale.set(1.2, Math.max(.05, up) * 1.2, 1.2); ghost.rotation.set(0, Math.atan2(c.x - 7, c.z + 10), Math.sin(t * 11) * .06); }
     eyes.visible = t0.eyes > 0 && t0.eyes % 1.2 > .14;
     if (eyes.visible) eyes.lookAt(c);
-    bats.forEach((o, i) => {
-      o.visible = t0.bats > 0;
-      if (!o.visible) return;
+    flock.root.visible = t0.bats > 0;
+    if (flock.root.visible) for (let i = 0; i < 7; i++) {
       const k = 4 - t0.bats, a = i * .9 + k * (2 + i % 3 * .4);
-      o.position.set(24 + Math.cos(a) * (1 + k), 1.5 + k * 1.6 + i % 3 * .4, -23 + Math.sin(a) * (1 + k));
-      o.rotation.y = -a; o.scale.set(1 + Math.sin(t * 22 + i) * .35, 1, 1);
-    });
+      flock.set(i, [24 + Math.cos(a) * (1 + k), 1.5 + k * 1.6 + i % 3 * .4, -23 + Math.sin(a) * (1 + k)], Math.PI / 2 - a, 1.1, Math.sin(t * 16 + i) * .65);
+    }
   };
 }
 
