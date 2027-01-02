@@ -45,7 +45,7 @@ function fitted(P,at,step,r,I){
 const GOOD=2.5;
 function slim(S,r,tris,zombie){
  const box=boxOf(r.P0),want=shots(r.P0,r.C0,r.I0,box);let best;
- for(const more of zombie?tris<600?[1,1.33,1.7,2.2]:[1,1.15,1.33]:[1,1.2,1.45,1.7,2]){
+ for(const more of zombie?tris<600?[1.33,1.7,2.2,2.8]:[2,2.4,2.8]:[1,1.2,1.45,1.7,2]){
   for(const f of zombie?[fit,simplify]:[simplify]){const q=f(S,r,tris*more);q.bad=apart(want,shots(q.P0,q.C0,q.I,box));if(!best||q.bad<best.bad*(best.I.length<q.I.length*.95?.85:1))best=q}
   if(best.bad<GOOD||best.I.length>=r.I0.length*.95)break;
  }
