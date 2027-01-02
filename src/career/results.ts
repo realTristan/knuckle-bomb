@@ -87,6 +87,10 @@ export function rush() {
   }
 }
 export function count(raw) {
+  // no rank box on this screen (nothing changed, or a match without rank)
+  if (!show || !report) {
+    return;
+  }
   const q = show,
     { from, pts } = report;
   q.t = Math.min(q.t + raw, WAIT + COUNT + 2);
