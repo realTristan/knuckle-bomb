@@ -294,4 +294,6 @@ export const PRESTIGE = {
     B.flm.scale.set(1 + 0.12 * f - dip, 1 + 0.3 * sin(t * 13) * sin(t * 5.1) - dip, 1 + 0.12 * f - dip);
     gore(B);
   },
+  // Blue Monk only blinks
+  71: (B, _R, t) => wink(B, t),
 };

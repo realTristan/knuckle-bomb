@@ -234,6 +234,15 @@ function tally(keys, game) {
     G.save.write();
   }
 }
+// a splat of mine that counts (stats.ts)
+export function another() {
+  if (trophies.splat(data())) {
+    fresh.push(trophies.BLUE);
+    G.save.write();
+    G.ui?.toast?.('Blue Monk is yours, wear it in the locker');
+    G.audio?.play?.('crown', { own: true });
+  }
+}
 // the host says who got away, and that cannot be taken back: counted there and then, whoever leaves after it keeps it
 export function escaped({ ids }) {
   if (G.mode != 'zombie' || m.done || !ids.includes(G.me) || !escapedWithIt()) {

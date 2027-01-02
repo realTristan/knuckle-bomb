@@ -93,6 +93,9 @@ export function earned(d, kind, key) {
   if (pr) {
     return (d.rank?.pr | 0) >= pr;
   }
+  if (w == trophies.BLUE && d.all === true) {
+    return true;
+  }
   return w ? trophies.done(d.won, w) : null;
 }
 // rank, prestige and won skins are not on the road

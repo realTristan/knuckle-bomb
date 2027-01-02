@@ -8,7 +8,7 @@ import { MORE } from '../guns/index.ts';
 import * as Ends from '../skins/ends.ts';
 import { levelOf } from '../skins/i.gold.ts';
 import { owns, priceOf, presOf, wonOf } from '../road.ts';
-import { HEAD as WON } from '../trophies.ts';
+import { HEAD as WON, BLUE } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
 import { RANKS, tierOf } from '../ranks.ts';
 import { ROMAN } from '../prestige.ts';
@@ -198,7 +198,8 @@ export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
   const list = entries(k, G.save.data);
   // what a prestige gives and what is won in Zombies and Horror have their own headings at the end
   for (const q of list) {
-    if (wonBy(k, q[0])) {
+    const by = wonBy(k, q[0]);
+    if (by && by != BLUE) {
       q[4] = WON;
     } else if (prOf(k, q[0])) {
       q[4] = 'Prestige';

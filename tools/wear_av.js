@@ -961,8 +961,54 @@ NEW.slasher={suit:1,glove:'#5a3428',shoe:'#221d2a',sole:'#6a5a6a',cuff:'#453c58'
   for(const s of[-1,1]){const ear=f=>hd(Xf(f,[s*.82,.14,0],[0,s*.3,0]));p_(Su(.02,ear(El([0,0,0],[.22,.26,.095])),ear(El([s*.02,0,.11],[.13,.17,.07]))),PORC,{cl:1,tag:'hood',...own});p_(ear(El([s*.02,0,.035],[.12,.155,.03])),'#c8b8c4',{cl:.6,tag:'hood',cs:.6,...own})}
   p_(tailOf(.12),'#302a3c',{sk:1,tag:'fur',...own});const q=TL[5];chain(p_,[q,[q[0],q[1]-.14,q[2]+.1],[q[0]+.02,q[1]-.3,q[2]+.12]],'fur',5);hook(p_,[q[0]+.02,q[1]-.3,q[2]+.12],1,'fur',own)}};
 
+// ========== 71, for ten knockouts ==========
+// ---------- Blue Monk ----------
+// royal blue all over, a grey fuzzy face with huge wet eyes, two white cheek spots, a pale belly patch and big silver headphones
+const BLU='#1f35e0',BLU2='#1726a8',GREY_='#b3b3b8',PALE='#eceef4',SILV='#c9ccd6';
+const fuzz=(a,b,k=15)=>(x,y,z)=>mix([a,b],.5+.5*noise(x,y,z,k));
+NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,redo:masked,
+ bones:{lid:['head',HEAD(0,.14,.5)]},
+ arm:[BLU,BLU,s=>[P(U(0,[-.17,0,.17].map(x=>Sp([x,.15,.16],.05))),BLU2,{tag:'hand'})]],
+ make(X){const{p_,hd,cran}=X,own={own:1},F={sk:1,...own};
+  p_(suitOf(X,.075),BLU,{...F,tag:'vest',cf:fuzz('#1a2cc8','#2a46f2',9)});
+  // the pale patch, a soft square that wraps over the belly
+  const patch=(x,y)=>{const a=Math.abs(x)-.2,b=Math.abs(y-1.08)-.3;return Math.hypot(Math.max(a,0),Math.max(b,0))+Math.min(Math.max(a,b),0)-.07};
+  p_(In(.02,Of(X.torso,.105),D2(patch)),PALE,{tag:'vest',cs:.7,...own,cf:fuzz('#d3d6e0','#fbfcff',13)});
+  // head: one round ball of fur with a small tuft
+  const skull=U(.1,Of(cran,.085),El([0,-.2,.2],[.6,.5,.5]));
+  const face=(x,y)=>smin(Math.min(Math.hypot((x-.25)/.335,(y-.17)/.36)-1,Math.hypot((x+.25)/.335,(y-.17)/.36)-1),Math.hypot(x/.44,(y+.3)/.3)-1,.28)*.32;
+  const shape=U(.12,Of(skull,.022),El([0,-.3,.5],[.4,.25,.3]),Tu(.06,[[-.46,.43,.48],[-.24,.49,.6],[0,.42,.64],[.24,.49,.6],[.46,.43,.48]],[.05,.075,.06,.075,.05]));
+  const S=hd(In(.03,shape,D2(face),Pl([0,0,-1],-.15)));
+  p_(hd(skull),BLU,{...F,tag:'hood',cf:fuzz('#1a2cc8','#2a46f2',9)});
+  const on=f=>hd(D2(f)),eye=(rx,ry,dx=0,dy=0)=>(x,y)=>(Math.hypot((Math.abs(x)-.245-dx)/rx,(y-.14-dy)/ry)-1)*Math.min(rx,ry);
+  const dot=(u,v,r)=>(x,y)=>Math.min(...[-1,1].map(s=>Math.hypot(x-s*.245-u,y-.14-v)-r));
+  const dk={tag:'face',cs:.4,nl:1,...own};
+  // nose and mouth: two nostrils and a wavy smile that turns up at both ends
+  const wave=x=>-.43+.05*Math.cos(x*13)*Math.exp(-x*x*16)+1.05*x*x-1.2*x*x*x*x;
+  cuts(p_,S,[[on(eye(.19,.215)),'#fbfbff',.012,{tag:'face',cl:1,cs:.5,...own}],
+   [on((x,y)=>(Math.hypot((Math.abs(x)-.075)/.045,(y+.15+(Math.abs(x)-.075)*.5)/.032)-1)*.032),'#26222f',-.014,dk],
+   [on((x,y)=>Math.max(Math.abs(y-wave(x))-.017,Math.abs(x)-.35)),'#26222f',-.012,dk]],GREY_,{tag:'face',...own,cf:fuzz('#98989f','#cfcfd4',17)});
+  const wet=(f,o,c,k)=>p_(In(.005,Of(S,o),on(f)),c,{...dk,...k});
+  wet(eye(.172,.197),.026,'#170f14',{cl:1});
+  wet((x,y)=>Math.max(eye(.14,.16)(x,y),-eye(.145,.15,0,.055)(x,y)),.032,'#7a4a2c',{cl:1});
+  wet(dot(.055,.075,.056),.042,'#ffffff',{e:1,cs:.35});wet(dot(-.065,-.06,.028),.042,'#ffffff',{e:1,cs:.35});
+  // white spots on the cheeks
+  p_(hd(U(0,[-1,1].map(s=>El([s*.475,-.2,.56],[.088,.088,.06])))),'#ffffff',{tag:'face',cs:.5,...own});
+  // eyelids, out of sight but for a blink
+  p_(hd(In(.01,Of(shape,.05),D2(eye(.2,.225)),Pl([0,0,-1],-.15))),'#8f8f97',{tag:'@lid',e:1,nl:1,cs:.5,...own});
+  // headphones: a flat silver band, black cushions, silver cups
+  const arc=(R,z)=>Array.from({length:13},(_,i)=>{const a=-1.5+i*.25;return[Math.sin(a)*R,.06+Math.cos(a)*R*1.02,z]});
+  const bandOf=(R,t,w)=>In(.02,Su(0,Xf(Cy([0,0,-w],[0,0,w],R+t,.02),[0,.08,-.02]),Xf(Cy([0,0,-w*2],[0,0,w*2],R-t,0),[0,.08,-.02])),Pl([0,-1,0],-.1));
+  p_(hd(bandOf(.995,.045,.13)),SILV,{m:.6,cl:1,tag:'hood',...own});
+  p_(hd(In(.02,bandOf(.93,.03,.1),Pl([0,-1,0],-.5))),'#26222f',{tag:'hood',cs:.7,...own});
+  both(s=>{const cup=(x0,x1,r,q=.05)=>Cy([s*x0,.08,-.02],[s*x1,.08,-.02],r,q,r);
+   p_(hd(cup(.72,.9,.3,.07)),'#26222f',{tag:'hood',...own});
+   p_(hd(cup(.89,1.04,.265,.05)),SILV,{m:.6,cl:1,tag:'hood',...own});
+   p_(hd(cup(1.035,1.06,.15,.02)),'#3a3a48',{tag:'hood',cs:.5,...own})});
+  p_(tailOf(.122),BLU,{...F,tag:'fur',cf:fuzz('#1a2cc8','#2a46f2',9)})}};
+
 // places in FITS: twelve from 35 on, the prestige ones from 59 on, those of Zombies and Horror from 69 on
-const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher'],PLACE=i=>i<12?35+i:47+i;
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk'],PLACE=i=>i<12?35+i:47+i;
 ORDER_.forEach((n,i)=>{if(!NEW[n])return;CLOTHES['av_'+n]=NEW[n];WEAR[PLACE(i)]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
 const stone=p=>{if(p.o.keep)return p;

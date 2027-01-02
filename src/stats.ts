@@ -99,6 +99,7 @@ function onDie({ id, by }) {
     return;
   }
   s.kills++;
+  G.local('mysplat');
   s.far = Math.max(s.far, int(me.p.distanceTo(victim.p), FARTHEST));
   G.save.soon();
 }
@@ -108,6 +109,7 @@ function onZombie({ by }) {
   }
   const s = saved();
   s.zkills++;
+  G.local('mysplat');
   s.zmost = Math.max(s.zmost, ++run.zombies);
   G.save.soon();
 }

@@ -93,6 +93,8 @@ export function cleanSave() {
   const skin = part(d.skin, SKINS, 'skin'),
     splatted = mastery.clean(d.mastery),
     counted = stats.clean(d.stats);
+  // splats from before Blue Monk was there count too
+  won.kos = Math.max(won.kos, Math.min(1e4, counted.kills + counted.zkills));
   G.save.data = {
     v: d.v,
     name: cleanName(d.name),

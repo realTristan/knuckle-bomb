@@ -376,6 +376,8 @@ export const FITS = [
   // 69 and 70, only for Zombies and Horror, see js/trophies.js
   ['Patient zero', 103, { c: '#9fe04a', top: 3.9, won: 4 }],
   ['Slasher', 103, { c: '#c21f2c', top: 3.6, won: 10 }],
+  // 71, for the first ten splats, see js/trophies.js
+  ['Blue Monk', 2, { c: '#2a46f2', top: 3.45, won: 13 }],
 ];
 // the place of the mesh somebody wears
 export const meshFit = (f: number) => (FITS[f]?.[2].skin ? 0 : f);

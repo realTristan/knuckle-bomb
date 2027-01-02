@@ -77,7 +77,7 @@ export function locked(b, s, name, i) {
 export function goal(box, i, name, play) {
   const t = TROPHIES[i],
     parts = [words(el('b', '', name), el('small', '', t.how), ...(t.n > 1 ? [progress(i)] : []))];
-  if (play) {
+  if (play && MODE_NAMES[t.mode]) {
     const b = el('button', 'btn yel', 'Play ' + MODE_NAMES[t.mode]);
     b.type = 'button';
     b.dataset.snd = 'open';
@@ -89,7 +89,7 @@ export function goal(box, i, name, play) {
 // on the results: what this game opened, two at most, else how far the next one of this mode is
 export function results(panel, opened) {
   panel.querySelector('.zh-res')?.remove();
-  if (!MODE_NAMES[G.mode] || G.watch?.viewer) {
+  if ((!MODE_NAMES[G.mode] && !opened.length) || G.watch?.viewer) {
     return;
   }
   const won = opened.slice(-2),

@@ -17,13 +17,16 @@ export const TROPHIES = [
   { mode: 'horror', kind: 'avatar', name: 'Slasher', by: 'hor', n: 10, how: 'Win 10 times' },
   { mode: 'horror', kind: 'entry', name: 'Dead channel', by: 'horBeast', n: 1, how: 'Win a round as the monster' },
   { mode: 'horror', kind: 'skin', name: 'Blood moon', by: 'horHard', n: 1, how: 'Win on Hard' },
+  // for everybody: any mode, monkes and zombies both count. The secret code opens it too (earned() in road.ts)
+  { mode: 'any', kind: 'avatar', name: 'Blue Monk', by: 'kos', n: 10, how: 'Get 10 splats' },
 ];
+export const BLUE = 13;
 export const HEAD = 'Zombies and Horror';
 export const MODE_NAMES = { zombie: 'Zombies', horror: 'Horror' };
-const BY = ['esc', 'escHard', 'escCore', 'hor', 'horBeast', 'horHard'],
+const BY = ['esc', 'escHard', 'escCore', 'hor', 'horBeast', 'horHard', 'kos'],
   KEPT = 8;
 // w is d.won. games: the last ones counted, so that none counts twice
-export const clean = (w) => ({
+export const clean = (w): Record<string, any> => ({
   ...Object.fromEntries(BY.map((k) => [k, Math.min(1e4, Math.max(0, Math.floor(+w?.[k] || 0)))])),
   games: (Array.isArray(w?.games) ? w.games : [])
     .filter((g) => typeof g === 'string' && /^\w{1,24}$/.test(g))
@@ -47,6 +50,15 @@ export const next = (w, mode) =>
     0,
     TROPHIES.findIndex((t, i) => t?.mode == mode && !done(w, i)),
   );
+// one more splat. True when it opens something
+export function splat(d) {
+  const w = (d.won ||= clean(null));
+  if (done(w, BLUE)) {
+    return false;
+  }
+  w.kos = (w.kos | 0) + 1;
+  return done(w, BLUE);
+}
 // a game was won: keys as in BY. What that just opened
 export function count(d, keys, game) {
   const w = (d.won = clean(d.won));
