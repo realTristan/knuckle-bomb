@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { G, V } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
 import type { Cell, MapData, Spot } from '../types/world.ts';
-import { shape, geo, hull as rind, painted, need, groupOf } from '../things.ts';
+import { shape, geo, hull as rind, painted, need, groupOf, arrived } from '../things.ts';
 
 // cells across and half of that, for the map in use: see newMap
 export let N = 92,
@@ -371,27 +371,39 @@ export class Batch {
     if (!o.children.length) {
       o.add(new THREE.Mesh(new THREE.BufferGeometry(), mats.ink));
     }
-    need(l.map((q) => groupOf(q[0]))).then(() => {
+    const names = l.map((q) => groupOf(q[0]));
+    need(names).then(() => {
       this.asked = true;
-      for (const q of l) {
-        this.thing(...(q as [string, number, number, number]));
-      }
-      const f = this.mesh(mat, cast);
-      for (const [a, b] of [
-        [o, f],
-        [o.children[0], f.children[0]],
-      ]) {
-        if (b) {
-          a.geometry.dispose();
-          for (const k in b.geometry.attributes) {
-            a.geometry.setAttribute(k, b.geometry.attributes[k]);
-          }
-          a.geometry.setIndex(b.geometry.index);
-          a.geometry.boundingBox = a.geometry.boundingSphere = null;
+      // how far the batch was without them, to do it again if they were only boxes
+      const keep = [this.p, this.n, this.c, this.i, this.q, this.k, this.g || []].map((a) => [a, a.length] as const);
+      const fill = () => {
+        for (const [a, n] of keep) {
+          a.length = n;
         }
-      }
-      if (cast) {
-        G.world?.shadows?.();
+        for (const q of l) {
+          this.thing(...(q as [string, number, number, number]));
+        }
+        const f = this.mesh(mat, cast);
+        for (const [a, b] of [
+          [o, f],
+          [o.children[0], f.children[0]],
+        ]) {
+          if (b) {
+            a.geometry.dispose();
+            for (const k in b.geometry.attributes) {
+              a.geometry.setAttribute(k, b.geometry.attributes[k]);
+            }
+            a.geometry.setIndex(b.geometry.index);
+            a.geometry.boundingBox = a.geometry.boundingSphere = null;
+          }
+        }
+        if (cast) {
+          G.world?.shadows?.();
+        }
+      };
+      fill();
+      if (l.some((q) => shape(q[0]).box)) {
+        arrived(names, fill);
       }
     });
     return o;
@@ -421,8 +433,10 @@ export function crowd(name, list, tint?) {
   });
   o.castShadow = o.receiveShadow = true;
   o.add(line);
-  if (!shape(name).n) {
-    need(groupOf(name)).then(() => {
+  if (!shape(name).n || shape(name).box) {
+    need(groupOf(name));
+    // the bounds of all of them change when the shape does
+    arrived([groupOf(name)], () => {
       for (const p of pair) {
         p.boundingSphere = p.boundingBox = null;
       }

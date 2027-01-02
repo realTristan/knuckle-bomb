@@ -19,7 +19,7 @@ import { ASSETS as A } from './assets.data.js';
 import { G, meshFit } from './core.ts';
 import type { AssetsApi } from './types/core.ts';
 import { POWERS } from './powers.ts';
-import { kits, has, when, geo, ink, want, MATCH, packs, group } from './assets/packs.ts';
+import { kits, has, when, geo, ink, want, watch, MATCH, packs, group } from './assets/packs.ts';
 import { BODY, INK, gunMat, fitted } from './assets/skins.ts';
 import { mesh, swap } from './assets/mesh.ts';
 import { gun } from './assets/gun.ts';
@@ -83,6 +83,8 @@ export const assets: AssetsApi = {
   arm,
   // For pictures of things ('gun:rpg:3', 'pow:speed', 'fit:2:0', 'char:1'): true when every mesh is here, otherwise sends for them
   picture,
+  // sends for a list of meshes and says how far they are, in bytes. Names that are no mesh are left out
+  watch,
   // the menu: core and what you wear. Then the match files. Both give a promise, progress gets 0..1
   first(progress) {
     const { char, fit } = G.save.data,

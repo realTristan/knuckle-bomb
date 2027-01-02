@@ -46,15 +46,15 @@ export function init(_g) {
     get mine() {
       return mine;
     },
+    // behind the curtain, which waits for code() and says so when it does not come
     enter() {
-      load()
-        .then(() => {
-          if (G.mode == 'menu') {
-            G.start('den');
-          }
-        })
-        .catch(() => G.ui?.toast?.('The hideout did not load'));
+      G.maps.go('den');
     },
+    code: () =>
+      load().then(
+        () => true,
+        () => false,
+      ),
     // what E and Esc do while decorating
     back() {
       room?.back();

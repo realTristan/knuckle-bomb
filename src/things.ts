@@ -2,6 +2,7 @@
 // group: the list js/things/<group>.data.js and the meshes js/data/thing_<group>.*.bin. Nothing is fetched before
 // somebody needs it. Every shape exists from the start and is filled in place; a pack that never comes leaves a plain
 // box, nothing breaks. How they get onto a map: thing() and crowd() in world/build.
+// A pack that failed is asked for again by itself; what was built with boxes meanwhile hears of it through arrived().
 //
 // Used by the world and maps on every screen, and by dev/check.maps.js without a browser (no fetching there).
 // State it owns: the shapes and their shared geometries, which live as long as the page.
@@ -21,13 +22,38 @@ export const shape = (name) => (shapes[name] ||= { name, n: 0, geo: new Map() })
 // fetches groups. Never fails: the promise is done when they are here, or when they will not come
 export const need = (...names) =>
   Promise.all([...new Set(names.flat())].filter(Boolean).map((g) => (groups[g] ||= { job: load(g) }).job));
-export const here = (...names) => names.flat().every((g) => groups[g]?.done);
+export const here = (...names) => names.flat().every((g) => !g || groups[g]?.done);
+// runs f once all of these are really here: at once, or after a later try
+const hoping: [string[], () => void][] = [];
+export function arrived(names: string[], f: () => void) {
+  if (here(names)) {
+    f();
+  } else {
+    hoping.push([names, f]);
+  }
+}
+const lists: Record<string, any> = {},
+  fails: Record<string, number> = {};
+// every group that was asked for, and how far a list of them is in bytes (a guess until its list is here)
+export const asked = () => Object.keys(lists);
+export function progress(names: Iterable<string>) {
+  let all = 0,
+    have = 0;
+  for (const g of names) {
+    const size = lists[g]?.size || 3e5;
+    all += size;
+    have += here(g) ? size : Math.min(lists[g]?.got || 0, size) * 0.97;
+  }
+  return { all, have };
+}
 
 async function load(g) {
+  lists[g] ||= {};
   let list: Record<string, any> = {},
     b = null;
   try {
     list = (await import(`./things/${g}.data.js`)).default;
+    lists[g] = list;
     // without a browser (dev/check.maps.js) there is nothing to fetch and nothing to look at
     if (document.baseURI) {
       b = await download(list);
@@ -53,13 +79,19 @@ async function load(g) {
       }
     }
   }
-  // the next one to ask tries again
   if (b) {
     groups[g].done = true;
-  } else {
+    for (let i = hoping.length; i--;) {
+      if (here(hoping[i][0])) {
+        hoping.splice(i, 1)[0][1]();
+      }
+    }
+  } else if (document.baseURI) {
+    // the next one to ask tries again, and so does a clock, as most ask only once
     setTimeout(() => {
       delete groups[g];
     });
+    setTimeout(() => need(g), Math.min(30000, 2000 * 2 ** (fails[g] = (fails[g] | 0) + 1)));
   }
 }
 

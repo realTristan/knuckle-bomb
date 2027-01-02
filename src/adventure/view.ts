@@ -300,6 +300,10 @@ function tell(n, part, then, back?) {
       x = speaker(who);
     t = performance.now();
     frame.innerHTML = panel(n, part, i);
+    // the next picture travels while this one is read
+    if (i + 1 < panels.length) {
+      new Image().src = `art/story/${n}${part}${i + 1}.webp`;
+    }
     const say = el('span', 'adv-say' + (x > 0.5 ? ' right' : ''), words);
     say.style.setProperty(
       '--tail',

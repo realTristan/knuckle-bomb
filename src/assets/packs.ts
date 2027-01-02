@@ -1,6 +1,8 @@
 // What there is to load: the mesh lists (assets.data.js, the weapon packs, avatars), one record per mesh (kits) with its
 // empty geometry, one per file (packs), and the fetching of them. load() unzips a file and fills its meshes a few
-// milliseconds at a time, so the loading bar keeps moving. A failed download is tried again by the next one who asks.
+// milliseconds at a time, so the loading bar keeps moving. watch() says how far a list of meshes is.
+// Careful: most callers ask once and then wait, so a file that failed is asked for again by itself, for as long as the
+// page lives, with longer pauses (and at once when the line comes back). A failure must never be final.
 import * as THREE from 'three';
 import { GEARS } from '../skins/index.ts';
 import { download } from '../download.ts';
@@ -125,9 +127,41 @@ function load(name) {
       }
     })().catch((e) => {
       p.job = null;
+      later(p);
       throw e;
     }))
   );
+}
+const failed = new Set<Pack>();
+function later(p: Pack) {
+  failed.add(p);
+  p.timer ||= setTimeout(() => again(p), Math.min(30000, 1500 * 2 ** (p.fails = (p.fails | 0) + 1)));
+}
+function again(p: Pack) {
+  clearTimeout(p.timer);
+  p.timer = 0;
+  failed.delete(p);
+  if (!p.has) {
+    load(p.k).catch((e) => console.warn(e.message));
+  }
+}
+globalThis.addEventListener?.('online', () => [...failed].forEach(again));
+// send for these meshes and say how far they are: bytes that are here, bytes in all
+export function watch(keys: Iterable<string>) {
+  const set = new Set<Pack>();
+  for (const k of keys) {
+    if (kits[k] && !has(k)) {
+      set.add(packs[kits[k].pack]);
+      want(k);
+    }
+  }
+  let all = 0,
+    have = 0;
+  for (const p of set) {
+    all += p.size;
+    have += Math.min(p.got, p.size) * 0.97;
+  }
+  return { all, have, done: !set.size };
 }
 // runs f when mesh k has arrived, and sends for it
 export function when(k, f?) {
