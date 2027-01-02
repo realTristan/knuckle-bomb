@@ -390,7 +390,7 @@ const THINGS={
  hub:[hub,600,{cell:.032,ink:.035}],
  motor:[motor,600,{cell:.035,ink:.03}],
  bumper:[bumper,750,{cell:.032,ink:.03}],
- pillar:[pillar,850,{cell:.05,ink:.04}],
+ pillar:[pillar,1000,{cell:.05,ink:.04}],
  turnstile:[turnstile,400,{cell:.022,ink:.022}],
  dog:[dog,800,{cell:.05,ink:.04}],
  cart:[cart,450,{cell:.032,ink:.03}],
