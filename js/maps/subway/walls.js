@@ -2,7 +2,7 @@
 // Where a train goes through (w.cuts) the wall has an arch. While closed a grille hangs in it and rolls up for the train
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { Batch, thing, mats } from '../../world/build.js';
-import { TEAL, IRON, GROUT, LINE, LIME, CREAM } from './kit.js';
+import { TEAL, STEEL, IRON, GROUT, LINE, LIME, CREAM } from './kit.js';
 
 // seven strokes for the number of the wave on a shutter
 const SEGS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
@@ -44,8 +44,10 @@ export function walls(m, glow, AREAS, BARS) {
         arches.push(o); grilles.push({ o, z: (s + e) / 2 });
         continue;
       }
-      // a roller shutter with its lock, and the wave that opens it
-      shut.thing('zmall_shutter', x, 0, 0);
+      // a roller shutter, a lock and the wave that opens it
+      for (let i = 0; i < 8; i++) shut.box(i % 2 ? STEEL : '#7d8398', 4.98, .6, .2, x, .3 + i * .6, 0, .03);
+      shut.box(LINE, 4.98, .3, .24, x, .45, 0, 0);
+      shut.thing('zmall_padlock', x, 0, 0);
       digits(on, Math.max(A.wave, AREAS[w.a].wave), x, 1.9);
       if (!w.a) {
         const z = w.axis == 'x' ? w.at + .5 + side * .42 : s + 2.5, X = w.axis == 'x' ? s + 2.5 : w.at + .5 + side * .42;
