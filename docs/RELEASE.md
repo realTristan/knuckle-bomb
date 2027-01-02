@@ -9,7 +9,8 @@ the reset below: none of those numbers can be trusted once other people see them
 1. Progress moves to a server, which counts it. The browser only shows what the server says.
 2. **Every account starts from zero.** Nothing from the old save is taken over.
 3. **One thing is carried over: the beta tester mark**, `beta` in the save (`src/beta.ts`). It is the time of the first
-   start. Whoever has it gets the beta tester skin, outfit, pet and title, which nobody can get afterwards.
+   start. Whoever has it gets the four beta tester rewards, which nobody can get afterwards: the weapon skin **Prototype**, the
+   outfit **Crash test**, the pet **Bug** and the title **Beta tester**.
 
 Changing the mark by hand before the release is no problem: whoever does that is playing the beta.
 

@@ -609,6 +609,158 @@ PETS[12] = () => {
   };
   return g;
 };
+// 13, Bug, the beta testers' pet (beta.ts): a fat little beetle that hovers on buzzing wings, glitches now and then and
+// leaves pixels behind
+PETS[13] = () => {
+  const SHELL = '#3b2a86',
+    SHINE = '#6a55d0',
+    LIME = '#b6ff3d',
+    DARK = '#221a38';
+  const body = part(
+    'bug',
+    () => [
+      // belly, then the two shell halves with a seam between them
+      [ball(0.27, 1, 0.74, 1.14, 22), DARK, 0, -0.05, -0.06],
+      ...[-1, 1].map((i) => [
+        new THREE.SphereGeometry(0.31, 20, 14, i > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI, 0, Math.PI * 0.56)
+          .scale(1, 0.88, 1.16)
+          .rotateY(0),
+        SHELL,
+        i * 0.012,
+        -0.015,
+        -0.08,
+      ]),
+      [slab(0.05, 0.022, 0.5, 0.01), LIME, 0, 0.245, -0.09, 1],
+      ...[
+        [-0.15, 0.215, 0.04, 0.085],
+        [0.17, 0.205, -0.1, 0.1],
+        [-0.13, 0.2, -0.25, 0.07],
+        [0.11, 0.225, 0.1, 0.055],
+      ].map(([x, y, z, w]) => [
+        slab(w, 0.035, w, 0.008)
+          .rotateZ(-x * 2.2)
+          .rotateX(z),
+        SHINE,
+        x,
+        y,
+        z,
+        1,
+      ]),
+      // six stubby legs
+      ...[-1, 1].flatMap((i) =>
+        [0.12, -0.08, -0.27].map((z) => [cap(0.042, 0.1).rotateZ(i * 0.6), DARK, i * 0.23, -0.23, z]),
+      ),
+    ],
+    0.6,
+  );
+  const face = part('bughead', () => [
+    [ball(0.18, 1.08, 0.94, 0.92, 22), DARK, 0, 0, 0],
+    ...[-1, 1].flatMap((i) => [
+      [ball(0.082, 1, 1.1, 0.7, 16), '#ffffff', i * 0.082, 0.035, 0.135],
+      [ball(0.043, 1, 1.1, 0.6, 12), INK, i * 0.075, 0.028, 0.192, 1],
+      [ball(0.014, 1, 1, 0.6, 8), '#ffffff', i * 0.075 + 0.016, 0.052, 0.218, 1],
+      // pincers
+      [
+        torus(0.05, 0.018, 12, Math.PI * 0.8)
+          .rotateZ(i > 0 ? -2.4 : -3.2)
+          .rotateX(Math.PI / 2),
+        LIME,
+        i * 0.045,
+        -0.085,
+        0.165,
+      ],
+    ]),
+    // a crooked grin with one tooth
+    [slab(0.075, 0.018, 0.02, 0.008).rotateZ(0.14), '#ff5fa8', 0, -0.062, 0.162, 1],
+    [slab(0.022, 0.026, 0.02, 0.005), '#ffffff', 0.018, -0.076, 0.166, 1],
+  ]);
+  face.position.set(0, -0.01, 0.31);
+  const feeler = (i) => {
+    const o = part('bugfeeler' + i, () => [
+      [cyl(0.014, 0.018, 0.17, 8).rotateZ(-i * 0.25), DARK, i * 0.022, 0.082, 0],
+      [cyl(0.012, 0.014, 0.1, 8).rotateZ(-i * 1.15), DARK, i * 0.087, 0.188, 0],
+      [slab(0.066, 0.066, 0.066, 0.014), i > 0 ? '#3df5ff' : '#ff3dc8', i * 0.142, 0.21, 0],
+    ]);
+    o.position.set(i * 0.07, 0.12, 0.34);
+    return o;
+  };
+  const feelers = [-1, 1].map(feeler);
+  const wing = (i) => {
+    const m = new THREE.Mesh(
+      new THREE.CircleGeometry(0.2, 20)
+        .scale(1.5, 0.62, 1)
+        .translate(0.27, 0, 0)
+        .rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: '#bff6ff',
+        transparent: true,
+        opacity: 0.6,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    const hold = new THREE.Group();
+    m.rotation.y = i > 0 ? 0 : Math.PI;
+    hold.position.set(i * 0.2, 0.13, -0.08);
+    hold.add(m);
+    return hold;
+  };
+  const wings = [-1, 1].map(wing);
+  const head = group(body, face, ...feelers, ...wings);
+  head.position.y = 0.42;
+  head.scale.setScalar(1.15);
+  // two coloured copies of the shell, only seen while it glitches
+  const ghosts = ['#3df5ff', '#ff3dc8'].map((c) => {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.31, 14, 10).scale(1, 0.85, 1.16),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false }),
+    );
+    m.visible = false;
+    head.add(m);
+    return m;
+  });
+  // the pixels it leaves behind
+  const cube = new THREE.BoxGeometry(1, 1, 1);
+  const bits = ['#3df5ff', '#ff3dc8', '#b6ff3d', '#ffffff', '#3df5ff', '#ff3dc8', '#b6ff3d'].map((c) => {
+    const m = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: c }));
+    return m;
+  });
+  const drift = (t) =>
+    bits.forEach((m, i) => {
+      const k = (t * 0.75 + i / bits.length) % 1,
+        step = Math.floor(k * 6) / 6;
+      m.position.set(
+        (((i * 5) % 7) / 7 - 0.43) * 0.5,
+        0.3 + (((i * 3) % 7) / 7) * 0.3 + step * 0.12,
+        -0.45 - step * 0.7,
+      );
+      m.scale.setScalar(0.075 * (1 - step * 0.8));
+    });
+  drift(0.1);
+  const g = group(head, ...bits);
+  g.userData.own = true;
+  g.userData.move = (t, s) => {
+    const calm = G.save?.data.set.calm,
+      buzz = s.asleep ? 0 : Math.sin(t * 55) * 0.35 + 0.25;
+    wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (s.asleep ? -0.55 : buzz)));
+    feelers.forEach((f, i) => (f.rotation.x = Math.sin(t * 5 + i * 2.1) * 0.16 + (s.asleep ? 0.6 : 0)));
+    face.rotation.set(s.asleep ? 0.35 : Math.sin(t * 1.3) * 0.08, s.go || s.near ? 0 : Math.sin(t * 0.8) * 0.3, 0);
+    // every few seconds it is not quite there
+    const odd = !calm && !s.asleep && (t % 3.1 < 0.09 || (t % 7.7 > 7.4 && t % 7.7 < 7.52));
+    const shake = Math.floor(t * 40) & 1 ? 0.09 : -0.07;
+    head.position.x = odd ? shake : 0;
+    head.position.y = 0.42 + (s.cheer > 0 ? Math.abs(Math.sin(s.cheer * 7)) * 0.3 : 0);
+    head.scale.set(odd ? 1.4 : 1.15, odd ? 0.92 : 1.15, 1.15);
+    head.rotation.set(s.go ? 0.18 : 0, 0, s.cheer > 0 ? Math.sin(s.cheer * 12) * 0.5 : Math.sin(t * 2.2) * 0.07);
+    ghosts.forEach((m, i) => {
+      m.visible = odd;
+      m.position.set(i ? 0.1 : -0.1, i ? 0.05 : -0.04, -0.08);
+    });
+    bits.forEach((m) => (m.visible = !s.asleep));
+    drift(t);
+  };
+  return g;
+};
 /** Entrance i. */
 export const entry = (i) => (GRAND_ENTRIES[i] || ENTRIES[i])();
 // what a picture of one is taken of

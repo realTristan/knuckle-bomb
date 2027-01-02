@@ -26,6 +26,8 @@ export const S = {
   look: { char: 0, fit: 0, skin: 0 } as Look,
   /** the upgrade page of the weapon on show is open */
   upping: false,
+  /** the next outfit page opens at the beta tester rewards */
+  toBeta: false,
   /** the panel, and the parts of it that are looked up once in dom() */
   root: null as HTMLElement | null,
   els: {} as Record<string, HTMLElement>,

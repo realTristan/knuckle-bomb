@@ -59,6 +59,8 @@ export const LISTS = {
     ['Crawling hand', 0, 0, 1],
     ['Cursed doll', 0, 0, 7],
     ['Paparazzi', 0, 0, 14],
+    // a sixth field: a beta tester reward (beta.ts)
+    ['Bug', 0, 0, 0, 0, 1],
   ],
 };
 /** The kinds. */

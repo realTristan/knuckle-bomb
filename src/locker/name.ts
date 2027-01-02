@@ -3,7 +3,8 @@
 //
 // Careful: a name is typed by a person, only ever set as text (el), never as HTML.
 import { G } from '../core.ts';
-import { owns, priceOf, presOf, creOf, listed } from '../road.ts';
+import { owns, priceOf, presOf, creOf, betaOf, listed } from '../road.ts';
+import * as beta from '../beta.ts';
 import { ROMAN } from '../prestige.ts';
 import { openPrestige } from '../career.ts';
 import { STYLES, TITLES, ownsTitle, titleGoal, titleOf, paint as paintName } from '../names.ts';
@@ -105,6 +106,10 @@ export function openName() {
     if (creOf(S.part, i) && !creators) {
       creators = true;
       all.push(el('h3', 'sect', 'Creators'));
+    }
+    // one of them, at the very end of its list
+    if (betaOf(S.part, i)) {
+      all.push(el('h3', 'sect', beta.HEAD), el('p', 'sectnote', beta.LINE));
     }
     const b = card(d, [i, name, yours, pr ? 'Prestige ' + ROMAN[pr] : need], pr);
     all.push(b);

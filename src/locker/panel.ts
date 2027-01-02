@@ -188,4 +188,9 @@ export function openTab(k: string) {
   dress();
   refresh();
   reveal(long);
+  const note = S.toBeta && k == 'fit' && S.els.cards.querySelector<HTMLElement>('.sectnote');
+  if (note) {
+    S.els.cards.scrollTop = note.offsetTop - 60;
+  }
+  S.toBeta = false;
 }

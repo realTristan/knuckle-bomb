@@ -108,7 +108,18 @@ export function onScreen(s) {
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 }
+// said once: what the mark of beta.ts gives. A tap on it shows the outfit
+function betaWord() {
+  const d = G.save.data;
+  if (d.betaSeen) {
+    return;
+  }
+  d.betaSeen = true;
+  G.save.write();
+  G.ui.toast('Beta tester rewards are yours', '', () => G.locker.beta());
+}
 export function home() {
+  betaWord();
   $('.home .gorow').before($('.status'));
   joinNote('');
   picking(false);

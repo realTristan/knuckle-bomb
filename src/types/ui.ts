@@ -23,7 +23,8 @@ export interface UiApi {
   /** from the menus: pick a mode and show the home page */
   playMode(mode: string): void;
   /** a short message, over the HUD or over a menu */
-  toast(text: string, color?: string): void;
+  /** go: a tap on it does this, and it stays longer */
+  toast(text: string, color?: string, go?: () => void): void;
   /** the power weapon key was pressed with nothing to give */
   noPower(text?: string): void;
   /** the big line in the middle of the top, with a smaller one under it */

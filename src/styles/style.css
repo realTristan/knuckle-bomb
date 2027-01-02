@@ -455,6 +455,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .touch #hud #tab{z-index:7}
 /* a toast over a menu, where the HUD is away */
 #toast.loose{position:fixed;left:12px;right:12px;top:max(8px,9vh);margin:0 auto;width:max-content;max-width:calc(100vw - 24px);z-index:9;pointer-events:none}
+#toast.loose.go{pointer-events:auto;cursor:pointer}
 .pause .goeson{margin:-6px 0 0;font-weight:700;color:var(--cyan)}
 .sl b:empty{display:none}
 /* the names of the ten prestiges */

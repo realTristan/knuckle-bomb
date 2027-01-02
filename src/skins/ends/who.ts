@@ -139,8 +139,9 @@ export function light(skin, p, size = 1) {
   }
 }
 
-// the creator skins (skins/s.ts)
+// the creator and beta tester skins (skins/s.ts)
 Object.assign(WHO, {
   78: ['disco', ['#ff2338', '#35f0ff', '#ff3dc8', '#ffffff']], // On air
   79: ['balloon', ['#ff5fa8', '#ffb8d8', '#ffe14a'], { gum: 1 }], // Fan club
+  80: ['robot', ['#aab2c4', '#35d8ff', '#ffc414'], { bits: ['c_nut', 'c_claw'] }], // Prototype
 });

@@ -99,6 +99,7 @@
 .screen.home{overflow:hidden}
 .withbar .road{justify-content:flex-start}.withbar .road #bar+*{margin-top:auto}.withbar .road>:last-child{margin-bottom:auto}
 .lkpanel .sect{border-radius:0;padding:12px 6px 10px;margin:0 -6px;background:var(--panel);box-shadow:0 -8px 0 var(--panel)}
+.sectnote{grid-column:1/-1;margin:-6px 2px 2px;font:600 14px/1.3 Figtree,sans-serif;color:var(--yel)}
 .card.locked[aria-pressed=true]{color:var(--ink)}.card.locked[aria-pressed=true] .cstat{color:inherit}.card.locked[aria-pressed=true] .pic{filter:none}
 .seg button small{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:3px;font:600 13px/1 Figtree,sans-serif;color:var(--yel)}
 .seg [aria-pressed=true] small{color:var(--ink)}.seg button small .ico{width:12px;height:12px;margin:0;flex:none;position:static}

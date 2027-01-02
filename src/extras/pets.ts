@@ -20,7 +20,7 @@ const DUCK = 1,
   NAP = 6,
   CHARGE = 2.2;
 // how high the ones that float are
-const FLOAT = { [KRAKEN]: 0.3, [SUN]: 0.55, 12: 1.15 };
+const FLOAT = { [KRAKEN]: 0.3, [SUN]: 0.55, 12: 1.15, 13: 0.4 };
 // what each one does when it gets there: how far off it stops, how often it strikes, its noise, its colours
 const ATTACKS = [
   null,
@@ -37,6 +37,8 @@ const ATTACKS = [
   { at: 0.9, every: 0.3, sound: 'ex_knife', call: 'ex_doll', colours: ['#dfe6f4', '#5ac8ff'] },
   // Paparazzi takes pictures of them
   { at: 2.2, every: 0.55, sound: 'tap', call: 'pop', colours: ['#fff6c8', '#4be1ff'] },
+  // Bug buzzes them into pixels
+  { at: 1.1, every: 0.28, sound: 'tap', call: 'pop', colours: ['#3df5ff', '#ff3dc8'] },
 ];
 const from = new THREE.Vector3(),
   hit = new THREE.Vector3(),

@@ -115,11 +115,20 @@ export function splat({ id, by, w, head }) {
     UI.feed.shift().e.remove();
   }
 }
-export function toast(t, c?) {
+// go: a tap on the toast does this, and it stays long enough to be tapped
+export function toast(t, c?, go?: () => void) {
   T(E.toast, String(t));
   E.toast.style.color = c || '';
   H(E.toast, false);
-  UI.toastT = performance.now() + 2200;
+  UI.toastT = performance.now() + (go ? 7000 : 2200);
+  C(E.toast, 'go', !!go);
+  E.toast.onclick = go
+    ? () => {
+        H(E.toast, true);
+        G.audio?.play?.('open');
+        go();
+      }
+    : null;
   placeToast();
   if (!calm) {
     kick(E.toast, 'in');
