@@ -1,5 +1,5 @@
 // The numbers of every kind of vehicle, and other plain tables. Adding a kind also means: a model (build.ts), how it moves
-// (frame.ts step), its words (WHAT), its colour, the touch buttons (input/touch-buttons.ts) and its sounds ride_<kind>.
+// (frame.ts step), its verb (VERB), its colour, the touch buttons (input/touch-buttons.ts) and its sounds ride_<kind>.
 import { V } from '../core.ts';
 import type { World } from '../types/body.ts';
 
@@ -124,13 +124,7 @@ export const FLAT: World = {
 };
 
 // for the line near it: what it is and does, why not, or when it is back. key '': fingers see it too, and no key is shown
-export const WHAT = {
-  buggy: 'Buggy: drive and shoot',
-  tank: 'Tank: fire big shells',
-  chopper: 'Chopper: fly and bomb',
-  boat: 'Boat: drive and shoot',
-  mech: 'Mech: smash and missiles',
-};
+export const VERB = { buggy: 'Drive', tank: 'Drive', chopper: 'Fly', mech: 'Pilot', boat: 'Sail' };
 
 /** The kind with a capital letter. */
 export const title = (k) => k[0].toUpperCase() + k.slice(1);

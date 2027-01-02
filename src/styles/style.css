@@ -329,7 +329,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 .touch .keys,.touch .seg:has([data-pick=pad]){display:none}.touch .cols{grid-template-columns:minmax(0,640px);justify-content:center}
 @media(orientation:landscape){.touch .duelling .h-tr{left:16px;right:auto;align-items:flex-start}}
 /* the buttons for power and cars come and go on the right */
-@media(max-height:520px) and (orientation:landscape){.touch .h-tr{gap:5px;top:9px}.touch #feed{display:none}.touch #chaos{position:fixed;left:20px;top:164px;padding:6px 12px;text-align:left;display:flex;gap:8px;align-items:center;max-width:196px;font-size:14px;line-height:1.1}.touch #chaos[hidden]{display:none}.touch #chaos b{font-size:16px;white-space:nowrap}.touch .h-tr .box{padding-top:5px;padding-bottom:5px}}
+@media(max-height:520px) and (orientation:landscape){.touch .h-tr{gap:5px;top:9px}.touch #feed li:not(:last-child){display:none}.touch #chaos{position:fixed;left:20px;top:164px;padding:6px 12px;text-align:left;display:flex;gap:8px;align-items:center;max-width:196px;font-size:14px;line-height:1.1}.touch #chaos[hidden]{display:none}.touch #chaos b{font-size:16px;white-space:nowrap}.touch .h-tr .box{padding-top:5px;padding-bottom:5px}}
 @media(max-height:520px) and (orientation:landscape){.touch #banner{margin-right:54px}.touch .h-low{left:334px;right:190px;bottom:24px;transform:none;width:auto;max-width:none;text-align:center}}
 @media(max-width:820px) and (orientation:portrait){.touch .h-top{right:76px}.touch .h-tr{top:104px;right:12px}.touch .h-br{left:12px;bottom:88px}.touch .gt{gap:9px}.touch .gt b{font-size:16px}.touch .gt .mine b{font-size:24px}.touch .h-bm{left:12px;bottom:200px}.touch .h-low{left:12px;right:104px;bottom:276px;width:auto;max-width:none;transform:none;text-align:center}.touch #banner b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
@@ -499,7 +499,12 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 .touch #hud.tapme .h-top .goal::after{content:'Tap for scores';position:absolute;left:50%;top:calc(100% - 4px);translate:-50% 0;white-space:nowrap;font:400 12px/1 var(--big);background:var(--panel);border:2px solid var(--ink);border-radius:9px;padding:3px 7px;color:#fff}
 .touch #hud.tapme .h-top .goal{position:relative}
 /* the chat button keeps off the weapons and the chaos line on a phone on its side */
-@media(max-height:520px) and (orientation:landscape){.touch .btn.wh-btn{top:16px;left:16px}}
+@media(max-height:520px) and (orientation:landscape){.touch .btn.wh-btn{top:16px;left:16px}.touch .wh-lines{left:76px;top:18px}
+/* the beast tiles of Horror lay on the legend, which only repeats the round buttons */
+.touch .h-cover .h2-keys{display:none}}
+/* Horror and Zombies have no bananas: the list on Tab has one column less */
+#tab.nobananas .thead,#tab.nobananas li{grid-template-columns:minmax(0,1fr) 78px 84px}#tab.nobananas .thead span:last-child,#tab.nobananas li .sc{display:none}
+@media(max-width:700px){#tab.nobananas .thead,#tab.nobananas li{grid-template-columns:minmax(0,1fr) 46px 62px}}
 /* letters for a gamepad (ui/padkeys.ts) */
 #padkeys{position:fixed;z-index:30;left:50%;top:50%;translate:-50% -50%;display:grid;gap:12px;justify-items:center;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:16px;border:4px solid var(--ink);border-radius:22px;background:var(--panel)}
 #padkeys[hidden]{display:none}#padkeys output{font:400 28px/1.2 var(--big);color:var(--yel);letter-spacing:.2em;white-space:pre}

@@ -57,7 +57,7 @@ const PAGES = ['Chat', 'Stickers', 'Dance'],
   LIFE = 3.4,
   GAP = 1.5;
 
-let G, root, ring, dot, btn, lines;
+let G, root, ring, dot, off, btn, lines;
 let open = false,
   page = 0,
   pick = -1,
@@ -100,7 +100,8 @@ export function init(g) {
     tabs.append(b);
   });
   dot = el('i', 'wh-dot');
-  root.append(ring, tabs, dot);
+  off = el('b', 'wh-off', 'Quick chat is off');
+  root.append(ring, tabs, off, dot);
   btn = el('button', 'btn white wh-btn');
   btn.type = 'button';
   btn.hidden = true;
@@ -213,6 +214,8 @@ function start(how) {
   pick = -1;
   root.hidden = false;
   root.querySelector('.wh-tabs').hidden = muted();
+  // say why there is only dancing
+  off.hidden = !muted();
   show(page);
   G.audio?.ui?.('open');
 }
@@ -446,7 +449,8 @@ export function update(G, dt) {
         G.audio?.ui?.('hover');
       }
     }
-    dot.hidden = by == 'touch';
+    // not before it was moved: in the middle it lay on the tabs
+    dot.hidden = by == 'touch' || (!cx && !cy);
     dot.style.transform = `translate(${cx.toFixed(0)}px,${cy.toFixed(0)}px)`;
   }
   for (const b of balloons) {

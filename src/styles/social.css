@@ -11,6 +11,7 @@
 .wh-tabs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;width:92px}
 .btn.wh-tab{min-height:40px;padding:0;font-size:13px;background:var(--panel);color:#fff;border-radius:14px}
 .btn.wh-tab[aria-pressed=true]{background:var(--yel);color:var(--ink)}
+.wh-off{position:absolute;left:50%;top:50%;translate:-50% -50%;width:104px;text-align:center;font:400 13px/1.2 var(--big);background:var(--panel);border:3px solid var(--ink);border-radius:14px;padding:7px 5px}.wh-off[hidden]{display:none}
 .wh-dot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--cyan);border:3px solid var(--ink);pointer-events:none;z-index:2}
 .btn.wh-btn{position:fixed;left:14px;top:50%;width:48px;min-height:48px;padding:0;z-index:4}
 .wh-btn svg{width:30px;height:30px}

@@ -3,7 +3,7 @@
 // Careful: duel, horror and zombie hide parts of this (see the classes on #hud); horror and zombie add their own HUD.
 // Write elements only through T/H/C/B (ui/dom.ts).
 
-import { downed } from '../status/traits.ts';
+import { downed, stuck } from '../status/traits.ts';
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
@@ -18,7 +18,7 @@ import { E } from './build.ts';
 import { duelFrame } from './duel.ts';
 import { UI } from './state.ts';
 import { board, still } from './scoreboard.ts';
-import { ending, placeToast } from './messages.ts';
+import { bannerFrame, ending, placeToast } from './messages.ts';
 import { ARM, nearby, rideFrame, teaching, tipFrame } from './ride.ts';
 import { KEY, POW, short } from './tables.ts';
 
@@ -172,32 +172,27 @@ export function hudFrame(raw) {
   still(E.br, me.w + a + spare, car || a === 0);
   still(E.wn, car ? car.kind : me.w);
   // messages
-  if (UI.bannerT && now > UI.bannerT) {
-    UI.bannerT = 0;
-    H(E.banner, true);
-  }
+  bannerFrame();
   while (UI.feed.length && now > UI.feed[0].t) {
     UI.feed.shift().e.remove();
   }
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
-  // anything to do with a key stands under the crosshair (hold.ts), only what names another action stays low
-  const mid = !!h && (h.mid || (h.key !== '' && !h.act));
+  // anything to do with a key stands under the crosshair (hold.ts), only a line about a thing stays low
+  const mid = !!h && (h.mid || h.key !== '');
   H(E.hint, !h || mid);
   G.ui.now = h;
   if (mid && G.phase == 'play' && !G.screen) {
     // a hint that is held says how far it is, and its one word
     const key = h.key === '' ? '' : hintKey(h);
-    hold.show(key, h.hold ? h.short || h.text : h.text || h, h.hold ? h.f || 0 : null, 'hint', h.state);
+    hold.show(key, h.hold ? h.short || h.text : h.text || h, h.hold ? h.f || 0 : null, 'hint', h.state, h.act);
   } else {
     hold.clear();
   }
-  // a hint may name another action than Use
   if (h && !mid) {
-    T(E.hintK, hintKey(h));
     T(E.hintT, h.text || h);
-    H(E.hintK, h.key === '');
-    C(E.hint, 'nokey', h.key === '');
+    H(E.hintK, true);
+    C(E.hint, 'nokey', true);
   }
   // waiting to come back
   const own = horror || zombie; // they say themselves what it means to be out
@@ -216,7 +211,8 @@ export function hudFrame(raw) {
   }
   rideFrame(car);
   if (UI.tips && !car) {
-    tipFrame(I, !!h || !E.toast.hidden);
+    // frozen or stunned nothing of it can be done
+    tipFrame(I, !!h || !E.toast.hidden || stuck(me));
   }
   // what the weapon in hand does, the first time. Only one line at a time over the weapons
   const down = downed(me); // nothing in the hands: no bar, no ammo, no lesson
@@ -225,7 +221,7 @@ export function hudFrame(raw) {
   if (down) {
     H(E.tips, true);
   }
-  hints.frame(UI.$low, me, down || !!h || teaching || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
+  hints.frame(UI.$low, me, down || stuck(me) || !!h || teaching || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
 }
 

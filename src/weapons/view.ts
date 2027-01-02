@@ -294,6 +294,8 @@ export function updateView(dt, s) {
     G.screen != 'home' &&
     !G.thirdPerson &&
     !me.third &&
+    // the kart is seen from behind, a gun hung in the corner
+    !(G.variant && G.variants.id == 'kart') &&
     !(me.giantT > G.time) &&
     !downed(me)
   );

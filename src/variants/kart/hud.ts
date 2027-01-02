@@ -2,6 +2,7 @@
 import { icon } from '../../icons.ts';
 import { once } from '../../hints.ts';
 import { clamp } from '../../core.ts';
+import * as hold from '../../ui/hold.ts';
 import { hud, setHud, S, G, WAIT, DOES, GO, ORD, LAPS, X, NAMES, CP, wrap } from './state.ts';
 import { order } from './race.ts';
 
@@ -45,17 +46,23 @@ const write = (e, v) => {
 // a lesson is shown the first race or the first time.
 // Careful: S.first is the leader's progress (frame.ts). Sharing that name made NaN speeds and a black screen.
 const first = (k) => ((S.lessons ||= {})[k] ??= once(k));
-// one short line: how to drift at the start, how to use the first item, how long is left once somebody is home
+// how long is left once somebody is home stands in the race box. What is pressed (the gas, the first item, the drift)
+// stands under the crosshair like every other prompt (ui/hold.ts)
+const press = (act, word) => hold.show(G.input?.keyOf?.(act) || act, word, null, 'kart', '', act);
 function hint() {
   let text = '';
+  const item = S.hold.get(G.me);
   if (S.fin.length && !S.fin.includes(G.me)) {
     text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
-  } else if (S.hold.has(G.me) && G.time < S.tell && first('kart_' + S.hold.get(G.me))) {
-    text = (G.input?.keyOf?.('fire') || 'Fire') + ': ' + DOES[S.hold.get(G.me)];
-  } else if (G.time < GO && first('kart_gas')) {
-    text = 'Gas as 1 shows';
-  } else if (G.time >= GO && G.time < GO + 6 && first('kart_drift')) {
-    text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
+  }
+  if (!text && item && G.time < S.tell && first('kart_' + item)) {
+    press('fire', DOES[item]);
+  } else if (!text && G.time < GO && first('kart_gas')) {
+    press('fwd', 'Gas at 1');
+  } else if (!text && G.time >= GO && G.time < GO + 6 && first('kart_drift')) {
+    press('jump', 'Drift');
+  } else {
+    hold.clear('kart');
   }
   if (hud.hint.hidden == !!text) {
     hud.hint.hidden = !text;

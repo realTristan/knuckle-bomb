@@ -67,7 +67,7 @@ function taps(holding: boolean, share: number) {
  * key: what is pressed, '' for nothing to press. word: one word. share: 0..1 of a thing that is held (or that fills
  * while one stands), null for a plain press. by: the caller. state: 'good' or 'bad' colours the ring for a beat.
  */
-export function show(key: string, word: string, share: number | null, by = 'hint', state = '') {
+export function show(key: string, word: string, share: number | null, by = 'hint', state = '', act = 'use') {
   // lifting a friend goes before a shop or a car that happens to stand there
   if ((!box && !build()) || (owner === 'lift' && by === 'hint')) {
     return;
@@ -77,7 +77,8 @@ export function show(key: string, word: string, share: number | null, by = 'hint
     f = held ? Math.round(clamp(share, 0, 1) * 100) : -1;
   let html = '';
   if (key) {
-    html = G.input?.touch ? `<kbd class="m">${touchIcon('use')}</kbd>` : cap(key);
+    // a finger has no key: the picture of the round button that does it
+    html = G.input?.touch ? `<kbd class="m">${touchIcon(act)}</kbd>` : cap(key);
   }
   owner = by;
   box.hidden = false;

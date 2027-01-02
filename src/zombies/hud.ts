@@ -15,6 +15,7 @@ import * as hard from './hardcore.ts';
 import { once } from '../hints.ts';
 import * as waves from './waves.ts';
 import { icon } from '../icons.ts';
+import { lowTop } from '../ui/dom.ts';
 const NEAR = 4,
   ARROWS = 10,
   /** so many left: each gets an arrow */
@@ -489,10 +490,12 @@ function mark(p, friend, place?, job?) {
   const x = at.x,
     y = at.z > 0 ? at.z : -at.y;
   // kept clear of the boxes at the top, and of the weapons and the key tip at the bottom
-  const s = Math.min(
-    (w - 40) / (Math.abs(x) || 1e-6),
-    (h - Math.min(y > 0 ? 200 : 130, G.H * (y > 0 ? 0.32 : 0.24))) / (Math.abs(y) || 1e-6),
-  );
+  let keep = Math.min(y > 0 ? 200 : 130, G.H * (y > 0 ? 0.32 : 0.24));
+  if (y > 0) {
+    // above whatever the column of lines really takes, as far as half the screen allows
+    keep = Math.max(keep, Math.min(lowTop() + 30, h - 60));
+  }
+  const s = Math.min((w - 40) / (Math.abs(x) || 1e-6), (h - keep) / (Math.abs(y) || 1e-6));
   const a = E.arrows[used++];
   hide(a, false);
   a.classList.toggle('friend', friend);

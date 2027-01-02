@@ -52,9 +52,9 @@ export function onNet({ status, why }) {
   // the match goes on with bots when the connection drops
   if (['match', 'duel', 'horror', 'zombie', 'den'].includes(G.mode) && !lobby()) {
     if (bad) {
-      toast(why == 'lost' ? 'Connection lost. Bots took over' : bad);
+      toast(why == 'lost' ? 'Connection lost. Bots took over' : bad, undefined, true);
     } else if (status == 'again') {
-      toast(SAY.again);
+      toast(SAY.again, undefined, true);
     }
   } else if ((UI.asking || status == 'lobby') && G.screen != 'locker' && UI.cur != at) {
     G.setScreen(at);

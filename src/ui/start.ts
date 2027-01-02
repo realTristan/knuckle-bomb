@@ -12,7 +12,7 @@ import { G, me, setMe } from './ctx.ts';
 import { relabel } from './settings.ts';
 import { auto, onPad } from './tables.ts';
 import { startTips, startP } from './ride.ts';
-import { banner } from './messages.ts';
+import { banner, hush } from './messages.ts';
 
 export function started({ mode }) {
   for (const f of UI.feed) {
@@ -26,6 +26,7 @@ export function started({ mode }) {
   UI.tabSig = '';
   // what the kind of match said in its start stays up
   if (!UI.early) {
+    hush();
     UI.bannerT = 0;
     H(E.banner, true);
   }

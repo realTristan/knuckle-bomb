@@ -133,7 +133,7 @@ export async function comeBack() {
   s.waiting = true;
   G.isHost = false;
   s.out.length = 0;
-  G.ui?.toast?.('Connection lost, trying again');
+  G.ui?.toast?.('Connection lost, trying again', undefined, true);
   while (S === s && now() - t0 < 17) {
     let tr = null;
     try {
