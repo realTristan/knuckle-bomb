@@ -1,12 +1,12 @@
 // True shapes for blocks with bent corners (bend.ts): a Plan made with { shape } has its rim corners moved onto it.
 // A Shape is a signed distance in metres, in map coordinates: below 0 inside, above 0 outside. It only has to be right
-// near the surface. Outlines (disc, oval, rrect) are endless in y, so floors and tops stay as the blocks have them.
+// near the surface. Outlines (disc) are endless in y, so floors and tops stay as the blocks have them.
 // Same answer on every screen: plain arithmetic only, nothing random.
 import type { Plan } from './build.ts';
 
 export type Shape = ((x: number, y: number, z: number) => number) & { level?: boolean };
 
-const { abs, hypot, max, min, sqrt } = Math;
+const { abs, hypot, max, min } = Math;
 
 /** Layer by layer: corners only move sideways, so floors and ledges stay flat and at their height. For hills and
  * hulls that are stepped on. y is then the middle of the layer of blocks whose outline is asked for. */
@@ -19,37 +19,11 @@ export const disc =
   (cx: number, cz: number, r: number): Shape =>
   (x, _, z) =>
     hypot(x - cx, z - cz) - r;
-/** An ellipse, half widths rx and rz. */
-export const oval =
-  (cx: number, cz: number, rx: number, rz: number): Shape =>
-  (x, _, z) =>
-    (hypot((x - cx) / rx, (z - cz) / rz) - 1) * min(rx, rz);
-/** A rectangle hx by hz to each side, corners rounded with radius r. */
-export const rrect =
-  (cx: number, cz: number, hx: number, hz: number, r: number): Shape =>
-  (x, _, z) => {
-    const u = abs(x - cx) - hx + r,
-      v = abs(z - cz) - hz + r;
-    return hypot(max(u, 0), max(v, 0)) + min(max(u, v), 0) - r;
-  };
 /** A ball, or a dome when the blocks start at its middle. sy below 1 flattens it. */
 export const ball =
   (cx: number, cy: number, cz: number, r: number, sy = 1): Shape =>
   (x, y, z) =>
     (hypot(x - cx, (y - cy) / sy, z - cz) - r) * min(1, sy);
-/** An upright cone or a straight sided tower: radius r0 at y0, r1 at y1. */
-export const cone =
-  (cx: number, cz: number, r0: number, y0: number, r1: number, y1: number): Shape =>
-  (x, y, z) => {
-    const s = (r1 - r0) / (y1 - y0),
-      t = max(y0, min(y1, y));
-    return (hypot(x - cx, z - cz) - r0 - s * (t - y0)) / sqrt(1 + s * s);
-  };
-/** A cylinder lying down, along x or z. The axis runs through (at, cy), at being z or x. */
-export const tube =
-  (along: 'x' | 'z', cy: number, at: number, r: number): Shape =>
-  (x, y, z) =>
-    hypot((along == 'x' ? z : x) - at, y - cy) - r;
 /** Everything on the side of a plane that (nx, ny, nz) points away from: a slanted wall or roof. */
 export const slant = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): Shape => {
   const l = hypot(nx, ny, nz);

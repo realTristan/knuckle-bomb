@@ -7,6 +7,7 @@
 
 import { G, V, rr } from '../core.ts';
 import * as props from './props.ts';
+import * as impact from './impact.ts';
 import { N, HALF, TALL, STATIC, cellAt, hash } from './build.ts';
 import { M, WAIT_NUKE, col, now } from '../world.ts';
 import { NEAR, neighbour, refreshAround, writeColor, writeScale } from './grid.ts';
@@ -34,6 +35,7 @@ function chunk(m, id, vx, vy, vz) {
     b: 0.38,
   });
 }
+const hue = (m, id) => '#' + col.setRGB(m.C[id * 3], m.C[id * 3 + 1], m.C[id * 3 + 2]).getHexString();
 function dust(x, y, z, s) {
   if (BUDGET.smoke <= 0 || !G.fx?.smoke) {
     return;
@@ -222,6 +224,9 @@ export function blast(p, r, seed = 1) {
 export function chip(hit, n = 10, own = true) {
   const id = hit?.b,
     m = M;
+  if (m && hit?.p && !(id >= 0) && !(id < -1)) {
+    impact.solid(m, hit, n, props.kindAt(hit));
+  }
   if (hit?.post?.prop != null) {
     if (own) {
       props.struck(hit, n);
@@ -232,6 +237,7 @@ export function chip(hit, n = 10, own = true) {
   if (m && id < -1) {
     const c = -2 - id,
       q = m.put?.get(c);
+    impact.block(hit.p, hit.n, n, '#c98b5a');
     if (own && q && (q.hp -= n) <= 0) {
       G.send('hbrk', { id: G.me, c });
       return true;
@@ -242,11 +248,7 @@ export function chip(hit, n = 10, own = true) {
     return false;
   }
   const q = m.builds[m.B[id]];
-  BUDGET.cubes = 1;
-  BUDGET.smoke = 0;
-  if (Math.random() < 0.5) {
-    chunk(m, id, (hit.n?.x || 0) * 4 + rr(-2, 2), rr(2, 6), (hit.n?.z || 0) * 4 + rr(-2, 2));
-  }
+  impact.block(hit.p, hit.n, n, hue(m, id));
   if (q.hard || !own) {
     return false;
   }
@@ -266,7 +268,8 @@ export function onBreak(d) {
   }
   BUDGET.cubes = 24;
   BUDGET.smoke = 4;
-  let hit = 0;
+  let hit = 0,
+    said = 0;
   for (const id of d.i.slice(0, 64)) {
     if (!Number.isInteger(id) || id < 0 || id >= m.n) {
       continue;
@@ -276,6 +279,9 @@ export function onBreak(d) {
       continue;
     }
     chunk(m, id, rr(-3, 3), rr(3, 7), rr(-3, 3));
+    if (said++ < 3) {
+      impact.block(V(m.X[id] + 0.5, m.Y[id] + 0.5, m.Z[id] + 0.5), null, 0, hue(m, id), true);
+    }
     wake(m, q);
     hit |= 1 << q.i;
   }

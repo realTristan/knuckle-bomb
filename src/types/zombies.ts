@@ -1,6 +1,6 @@
 // The shapes of Zombies (src/zombies.ts and src/zombies/). G.zombies and G.escape are made in the init() of those files
 // and read all over the game: HUD, weapons, bots, the net. Names here are the contract; renaming one breaks callers.
-import type { Group, Vector3 } from 'three';
+import type { Vector3 } from 'three';
 
 /** One zombie. It carries the fields weapons read from a player too, so that everything that can be shot looks alike. */
 export interface Zombie {
@@ -115,51 +115,4 @@ export interface ZombieHit {
   /** where on the body it went in: height and side in the zombie's own space */
   x?: number;
   y?: number;
-}
-
-/** What Zombies hangs on G.zombies. */
-export interface ZombiesPart {
-  /** a run of Zombies is what is being played */
-  readonly on: boolean;
-  readonly s: ZombieState | null;
-  list: Zombie[];
-  /** players and zombies together, for whatever looks for a target */
-  targets: any[];
-  get(id: string): Zombie | undefined;
-  make(kind: string, at: Vector3): Zombie;
-  hit(z: Zombie, dmg: number, o?: any): void;
-  status(z: Zombie, k: string, t: number, by?: any): void;
-  snapshot(): any;
-  restore(s: any): void;
-  clear(): void;
-  isDown(p: { id: string }): boolean;
-  /** Hardcore: no second lift for them in this wave */
-  spent(p: { id: string }): boolean;
-  say(text: string, sub?: string): void;
-  settle(p: any): void;
-  putBack(p: any): void;
-  /** a gamepad button while the shop is open; true if the shop took it */
-  shopPad(i: number): boolean;
-  /** the load after picking up weapon w, or null if the usual rule holds */
-  keeps(load: string[], w: string): string[] | null;
-  /** where a computer friend should walk for something Zombies offers */
-  wants(p: any): Vector3 | null;
-  escaped(p: any): boolean;
-  readonly hardcore: boolean;
-  dry(p: any): boolean;
-  /** Hardcore: rounds outside the magazine, null for what needs none */
-  reserve(p: any): number | null;
-  /** zombies still to beat in this wave */
-  readonly left: number;
-}
-
-/** What the way out (zombies/escape) hangs on G.escape. */
-export interface EscapePart {
-  /** true when the ride has the camera this frame */
-  camera(raw: number): boolean;
-  way(me: any): { t: string; at?: Vector3 | null; k?: string; far?: number } | null;
-  result(): { me: boolean; wave: number; out: string[]; left: string[]; got: string[] } | null;
-  control(p: any, input: any): void;
-  model(): { g: Group; drop: () => void; spin: any; tail: any };
-  readonly seed: number | undefined;
 }

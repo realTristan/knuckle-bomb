@@ -4,7 +4,6 @@ import type * as THREE from 'three';
 import type { Dict, Vector3 } from './game.ts';
 
 export type Kind = 'saw' | 'stalk' | 'howl' | 'puppet';
-export type Role = 'monster' | 'runner' | 'ghost';
 export type Phase = 'wait' | 'reveal' | 'hunt' | 'end';
 export type Win = '' | 'monster' | 'runners' | 'left' | 'slain' | null;
 /** A gun somebody holds: n shots left, dmg done to the monster so far, toss: when the empty one is thrown, end: when it was. */
@@ -103,20 +102,6 @@ export interface HorrorRound {
   swipe: number;
   watched: boolean;
   look: number;
-}
-export interface HorrorState extends HorrorRound {
-  been: Dict<boolean>;
-  n: number;
-  of: number;
-  phase: Phase;
-  monster: string | null;
-  seed: number;
-  at: number;
-  ids: string[];
-  win: Win;
-  endT: number;
-  waitT: number;
-  done: boolean;
 }
 /** Where a head is built from (horror/beast.ts, HEADS). */
 export interface HeadShape {

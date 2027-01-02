@@ -16,6 +16,7 @@ import { TIME } from './toon.ts';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.ts';
 import * as water from './world/water.ts';
 import * as props from './world/props.ts';
+import * as impact from './world/impact.ts';
 import { under, tick as tickSoft } from './world/soft.ts';
 import { HALF, mats, U, makeMaterials, blockAt } from './world/build.ts';
 import {
@@ -183,6 +184,7 @@ function make(id, part) {
   m.part = part;
   finish(m, m.plans);
   m.after?.(m);
+  impact.index(m);
   weld(m, mats.ink);
   addSigns(m);
   m.plans = null;
@@ -278,6 +280,7 @@ export function reset(_, mode) {
     mode == 'match' || mode == 'horror' ? G.mapSize : 'l',
   );
   noBite();
+  impact.clear();
   st.floor = null;
   world.floor = null;
   st.icy = false;
@@ -398,6 +401,7 @@ export function update(_, dt) {
   stepMood(raw);
   water.tick(st.env.sky.material.uniforms, SKY, dt);
   tickSoft(m, raw);
+  impact.tick();
   props.tick(dt);
   for (const s of m.signs) {
     if (s.obj) {

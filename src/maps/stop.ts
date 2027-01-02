@@ -58,7 +58,6 @@ import {
   LIME,
   SKYBLUE,
   BANANA,
-  LAMP,
   WRECKS,
   bare,
   plank,

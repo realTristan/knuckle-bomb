@@ -358,8 +358,7 @@ function crane(m, root, hang) {
       [85, 8, Math.floor(z)],
     ]);
   }
-  const span = HD - 1,
-    mid = HZ + HD / 2,
+  const mid = HZ + HD / 2,
     move = (o, ...at) => {
       o.position.set(...at);
       return o;
@@ -423,7 +422,7 @@ function controls(b, glow, hang, post) {
         -72 + i * 2.1,
         Math.PI / 2,
         1,
-        bad ? '' : (i + j) % 2 ? '#1f6f4a' : '#215b80',
+        bad ? '' : ['#215b80', '#1f6f4a'][(i + j) % 2],
       );
     }
   }

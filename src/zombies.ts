@@ -58,7 +58,6 @@ import { comeBack, fallen, onDown, onHurt, onSpawn, onUp, putBack, settle } from
 import { choose, lead, onBreak, onOver, onWave } from './zombies/director.ts';
 import { onDie } from './zombies/deaths.ts';
 import { fly, onSpit } from './zombies/lobs.ts';
-export { STATUS } from './zombies/state.ts';
 
 let sendT = 0;
 // a found weapon never takes the place of the secret prize, nor of the only one that swings in Hardcore

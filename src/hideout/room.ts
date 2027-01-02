@@ -331,4 +331,3 @@ export const faces = () => R.map?.faces || [];
 // The den map, if built.
 export const theMap = () => R.map;
 export { FACES, FLOORS } from '../maps/den.ts';
-export { use } from './room/use.ts';

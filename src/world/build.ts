@@ -195,6 +195,9 @@ export class Batch {
   /** things whose file was not there yet */
   late?: any[] | null;
   asked?: boolean;
+  /** every sculpted thing in it, for world/impact.ts */
+  had: any[] = [];
+  again = false;
   constructor() {
     this.p = [];
     this.n = [];
@@ -303,6 +306,9 @@ export class Batch {
   // a sculpted thing, see js/things.js. yaw: a turn around y, or all three. tint: the colour of its paint
   thing(name, x, y, z, yaw: Turn = 0, size = 1, tint = '') {
     const s = shape(name);
+    if (!this.again) {
+      this.had.push([name, x, y, z, yaw, size, tint]);
+    }
     // not here yet, or only a box because the line was down: ask once more
     if (!s.n || (s.box && !this.asked)) {
       (this.late ||= []).push([name, x, y, z, yaw, size, tint]);
@@ -357,6 +363,7 @@ export class Batch {
     const o = new THREE.Mesh(g, mat);
     o.castShadow = !!cast;
     o.receiveShadow = true;
+    o.userData.things = this.had.slice();
     if (this.k.length) {
       const q = new THREE.BufferGeometry();
       q.setAttribute('position', new THREE.Float32BufferAttribute(this.q, 3));
@@ -382,6 +389,7 @@ export class Batch {
         for (const [a, n] of keep) {
           a.length = n;
         }
+        this.again = true;
         for (const q of l) {
           this.thing(...(q as [string, number, number, number]));
         }
@@ -839,70 +847,6 @@ export function hull(s, o) {
     }
   };
   return { put, del, fill, cut, half };
-}
-// a white line where the lowest blocks of m.plans meet the water
-export function foam(m, y, wide = 0.4, c = '#ffffff') {
-  const wet = new Set<string>(),
-    p = [],
-    ix = [];
-  for (const s of m.plans) {
-    for (const q of s.cells.values()) {
-      if (!q.y) {
-        wet.add(q.x + ',' + q.z);
-      }
-    }
-  }
-  for (const k of wet) {
-    const [x, z] = (k as string).split(',').map(Number);
-    for (const [a, b] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      if (wet.has(x + a + ',' + (z + b))) {
-        continue;
-      }
-      const s = p.length / 3,
-        u = x + 0.5 + a * 0.52,
-        v = z + 0.5 + b * 0.52;
-      // longer on a corner that sticks out
-      const e = wet.has(x + b + ',' + (z + a)) ? 0.5 : 0.5 + wide,
-        f = wet.has(x - b + ',' + (z - a)) ? 0.5 : 0.5 + wide;
-      p.push(
-        u + b * e,
-        0,
-        v + a * e,
-        u - b * f,
-        0,
-        v - a * f,
-        u - b * f + a * wide,
-        0,
-        v - a * f + b * wide,
-        u + b * e + a * wide,
-        0,
-        v + a * e + b * wide,
-      );
-      ix.push(s, s + 1, s + 2, s, s + 2, s + 3);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.setIndex(ix);
-  const o = new THREE.Mesh(
-    g,
-    new THREE.MeshBasicMaterial({
-      color: c,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
-  );
-  o.position.y = y;
-  (m.own ||= []).push(o.material);
-  m.root.add(o);
-  return o;
 }
 // takes away the blocks of a wild shape that hang on nothing
 export function tidy(s) {

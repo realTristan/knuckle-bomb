@@ -71,12 +71,7 @@ export function merge(mine, other) {
   }
   mine.stats = a;
 }
-// a save from before Hardcore has no records of it yet
-const saved = (): SavedStats => {
-  const s = (G.save.data.stats ||= clean());
-  s.hwave ||= clean().hwave;
-  return s;
-};
+const saved = (): SavedStats => (G.save.data.stats ||= clean());
 
 // ---------- counting ----------
 let run = { zombies: 0, told: false, record: false, over: true, first: 0 };

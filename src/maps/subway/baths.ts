@@ -7,10 +7,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   SphereGeometry,
-  TorusGeometry,
   Vector3,
 } from 'three';
-import { Plan, Batch, rise, palm, umbrella, thing, mats, INK, CREAM } from '../../world/build.ts';
+import { Plan, Batch, rise, palm, umbrella, thing, mats, INK } from '../../world/build.ts';
 import { tiles, flat, disc, word, tube } from './kit.ts';
 
 const MARBLE = '#f6ead6',
@@ -19,10 +18,8 @@ const MARBLE = '#f6ead6',
   DEEP = '#1d6a78',
   CORAL = '#ff7466',
   GOLD = '#f4b63c';
-const STONE = '#e9e4ee',
-  SLIME = '#93d62c',
-  NEON = '#5ff2ff',
-  PLANKC = '#b57d52';
+const SLIME = '#93d62c',
+  NEON = '#5ff2ff';
 
 const POOL = { x0: 63, z0: 62, x1: 84, z1: 80 }; // outer edge of the deck round it
 const SPRING = [87, 55]; // the hot pool

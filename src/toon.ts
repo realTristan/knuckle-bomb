@@ -361,4 +361,4 @@ function FX(n) {
   };
 }
 
-export { RAMP, TIME, HEAT, TORCH, GORE, torchlit, toon, inkMat, setBack, FXTEX, FX };
+export { TIME, HEAT, TORCH, GORE, torchlit, toon, inkMat, setBack, FX };

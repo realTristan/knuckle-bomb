@@ -14,6 +14,6 @@ export { T } from './player/tuning.ts';
 export { apart } from './player/bodies.ts';
 export { init } from './player/setup.ts';
 export { reset } from './player/life.ts';
-export { update, frozen, jetTime, zoomOf } from './player/update.ts';
+export { update, jetTime } from './player/update.ts';
 export { moveName } from './player/step.ts';
 export { slamWall, slamCars } from './player/slam.ts';

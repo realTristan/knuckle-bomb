@@ -18,7 +18,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 
 ## Round and slanted things
 
-Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `oval`, `rrect`, `ball` (dome), `cone`, `tube` (lying), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
+Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `ball` (dome), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
 
 ```js
 const deck = disc(4.5, 20.5, 5.6);
@@ -76,7 +76,7 @@ The floor is at y 0 everywhere. Without `deep` that is also true under water: wh
 
 ## Inflatables
 
-`js/world/toys.js` has them ready: `pad`, `log`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `banana`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
+`js/world/toys.js` has them ready: `pad`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
 
 A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} })`. `y` is the top, `cells` what is solid, `k` how much of a fall comes back, `most` the limit, `up` a fixed throw, `flow` pulls along like a slide. `draw` gets a `Vinyl` with rings, cushions, tubes, valves and handles, in metres from the top. Things of one `kind` are drawn together. They never break.
 

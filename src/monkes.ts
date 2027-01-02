@@ -31,7 +31,7 @@ import { TEAM } from './monkes/common.ts';
 import { makeShared, ices, bubbles, crown, rings, flames, put, flameGeometry } from './monkes/shared.ts';
 import { endShow, flash, onHurt, onDie, onSpawn, onAct, tickHat } from './monkes/events.ts';
 import { snap, follow } from './monkes/remote.ts';
-import { drawOne, drawTag, detail, effects, fxOf, sideOf, layDown, turnOver } from './monkes/draw.ts';
+import { drawOne, drawTag, detail, effects, sideOf, layDown, turnOver } from './monkes/draw.ts';
 import { downed, unseen } from './status/traits.ts';
 
 let losI = 0,
@@ -193,7 +193,6 @@ function standIns(dt) {
     }
   }
 }
-export { fxOf };
 export function update(g, dt) {
   if (G.mode == 'menu') {
     return;
@@ -269,4 +268,4 @@ export function update(g, dt) {
   Ends.end();
 }
 
-export { fadeable, colourOf, flameGeometry };
+export { fadeable, flameGeometry };

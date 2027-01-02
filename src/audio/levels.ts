@@ -3,6 +3,7 @@
 
 import { rr } from '../core.ts';
 import { S } from './recipes.ts';
+import { IMPACTS } from './impacts.ts';
 import { noise, notes, tone } from './blocks.ts';
 
 export const UI = {
@@ -80,6 +81,8 @@ export const LIM = {
   hurt: [0.12, 2],
   ko: [0.08, 2],
   honk: [0.3, 2],
+  // what the map says when it is hit, many times a second
+  ...Object.fromEntries(Object.keys(IMPACTS).map((k) => [k, [0.06, 3]])),
 };
 export const PRIO = {
   bigboom: 5,
@@ -108,6 +111,7 @@ export const PRIO = {
   rebuild: 0.4,
   jet: 0.6,
   slide: 0.6,
+  ...Object.fromEntries(Object.keys(IMPACTS).map((k) => [k, 0.5])),
 };
 export const LOUD = {
   boom: 1.25,

@@ -14,5 +14,5 @@
 //   manager   init, reset, update
 //   body      the physics body (a copy of player/)       nav       places and paths
 // Horror borrows some of this, see horror/bots.ts.
-export { CAST, LEVEL, level } from './bots/table.ts';
+export { level } from './bots/table.ts';
 export { init, reset, update } from './bots/manager.ts';
