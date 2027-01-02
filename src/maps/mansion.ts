@@ -12,6 +12,8 @@ import {
   MeshBasicMaterial,
   Points,
   PointsMaterial,
+  BoxGeometry,
+  SphereGeometry,
 } from 'three';
 import { G, V, rng } from '../core.ts';
 import {
