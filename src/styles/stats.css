@@ -36,6 +36,8 @@ html.pulling,html.pulling *{cursor:var(--hold)!important;user-select:none}.gl-se
 /* a big message needs the room of the code, and the dead need no weapon boxes under a finger */
 @media(orientation:portrait){#hud:has(#banner:not([hidden])) #roomtag{display:none!important}}
 .touch #hud:has(#dead:not([hidden])) .h-bm{display:none}
+/* a low window: the card of who got you needs the room of the bars under it, which say nothing while you are out */
+@media(max-height:520px){#hud:has(#dead:not([hidden])) :is(.h-bm,.h-bl,.h-br){display:none}}
 @media(max-width:700px) and (orientation:landscape){.seg button>small{font-size:12px}.seg button{padding-inline:2px}}
 @media(max-height:520px){.opts button{min-height:40px}}
 @media(max-height:520px) and (orientation:landscape){.pause .pcols{gap:24px}}

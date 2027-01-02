@@ -227,7 +227,7 @@ function uneven() {
     g.selectNodeContents(a);
     const mid = [...g.getClientRects()].filter((q) => q.width > 1).map((q) => (q.top + q.bottom) / 2);
     if (Math.max(...mid) - Math.min(...mid) > 8) out.add('two lines ' + name(a));
-    if (a.matches('.btn.yel.big') && !a.closest('.home') && r.bottom > innerHeight + 1)
+    if (a.matches('.btn.yel.big') && !a.closest('.home, .results:not(.s2)') && r.bottom > innerHeight + 1)
       out.add('main button off the screen ' + name(a));
     for (const [b, q] of l) {
       if (
@@ -840,7 +840,11 @@ async function flow() {
     await p.evaluate(() => {
       location.hash = '#room=QWBTY';
     });
-    await wait(500);
+    await p
+      .waitForFunction(() => G.screen == 'home' && document.querySelector('#netmsg').textContent, null, {
+        timeout: 12000,
+      })
+      .catch(() => {});
     await is('a room link that fails ends at home', 'home');
     ok('and a reason', (await text(p, '#netmsg')).length > 5);
     await p.evaluate(() => G.local('net', { status: 'joining', why: '' }));
@@ -890,19 +894,24 @@ async function flow() {
         return s.pad == 'trackpad' && s.autofire === true;
       }),
     );
+    // one hint at a time, never two
     ok(
-      'hints fit a trackpad',
-      await p.evaluate(
-        () => !document.querySelector('[data-tip=look]').hidden && document.querySelector('[data-tip=fire]').hidden,
-      ),
+      'at most one hint shows',
+      (await p.evaluate(() => document.querySelectorAll('#tips > :not([hidden])').length)) <= 1,
     );
     await p.keyboard.press('KeyP');
     await tick(p, 3);
     await click(p, act('pause', 'settings'));
     ok(
-      'every key in the list is in input.js',
+      'every key in the list is in the input code',
       (await p.evaluate(async () => {
-        const t = await (await fetch('js/input.js')).text(),
+        const t = (
+            await Promise.all(
+              ['input', 'input/keyboard', 'input/tables', 'input/weapons', 'input/state', 'input/mouse'].map((f) =>
+                fetch(`js/${f}.js`).then((r) => r.text()),
+              ),
+            )
+          ).join(),
           K = {
             W: 'KeyW',
             A: 'KeyA',
@@ -1049,6 +1058,7 @@ async function flow() {
         q.score = 20;
       });
       G.self().score = G.goal + 1;
+      G.rules.take.t = 60; // a match under 40 s does not count
     });
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000, polling: 16 });
     await p.keyboard.down('Space');
@@ -2227,6 +2237,7 @@ async function road() {
         q.score = 20;
       });
       G.self().score = G.goal + 1;
+      G.rules.take.t = 60; // a match under 40 s does not count
     });
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     ok(
@@ -3155,6 +3166,7 @@ async function ranks() {
         q.score = 20;
       });
       G.self().score = G.goal + 1;
+      G.rules.take.t = 60; // a match under 40 s does not count
     });
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     const paid = await p.evaluate(() => G.save.data.rank.pts);

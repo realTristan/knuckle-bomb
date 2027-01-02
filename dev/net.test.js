@@ -233,7 +233,10 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
     const s = await see(B);
     return s.pl.every((x) => x.alive) || (real && s.pl.filter((x) => x.alive).length > 5);
   });
-  await until('all seats taken', async () => (await see(A)).pl.length >= 8 && (await see(B)).pl.length === (await see(A)).pl.length);
+  await until(
+    'all seats taken',
+    async () => (await see(A)).pl.length >= 8 && (await see(B)).pl.length === (await see(A)).pl.length,
+  );
   b = await see(B);
   assert(b.pl.filter((x) => x.bot).every((x) => x.owner === a.me));
   const clock = Math.abs((await see(A)).time - (await see(B)).time);
@@ -601,7 +604,7 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
     guest = hostTab === A ? C : A;
   await hostTab.evaluate(() => {
     for (const p of G.players.values()) p.score = 9;
-    G.start('match');
+    G.start('match', { map: G.mapId });
   });
   await until('guest follows a rematch', async () => {
     const x = await see(hostTab),

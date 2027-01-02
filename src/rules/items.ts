@@ -52,6 +52,9 @@ export function addMeter(p, n) {
   }
   // the meter gives you one of your own. Bots, and practice, have everything
   const k = pick(p.id == G.me ? road.streaks(G.mode == 'practice') : STREAKS);
+  if (!k) {
+    return; // none opened yet: the meter stays full until there is one
+  }
   p.meter = 0;
   give(p, k);
   if (p.id == G.me) {

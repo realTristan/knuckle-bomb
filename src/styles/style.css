@@ -235,7 +235,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 #tab h2{font-size:24px;text-align:center;margin-bottom:12px}
 .thead,#tab li{display:grid;grid-template-columns:minmax(0,1fr) 78px 84px 88px;align-items:center;gap:8px;padding:0 14px;text-align:right}
 .thead{font-size:14px;color:var(--dim);margin-bottom:6px}.thead span:first-child{text-align:left}
-#tab li{min-height:36px;border-radius:9px;font-size:17px}#tab li .nm{display:flex;align-items:center;gap:12px;text-align:left}#tab .rk{width:1.6ch}#tab .nm span{overflow:hidden;text-overflow:ellipsis}
+#tab li{min-height:36px;border-radius:9px;font-size:17px}#tab li .nm{display:flex;align-items:center;gap:12px;text-align:left}#tab .rk{width:2.3ch}#tab .nm span{overflow:hidden;text-overflow:ellipsis}
 .tabbed>:not(#tab){visibility:hidden}
 
 @keyframes show{from{opacity:0}}

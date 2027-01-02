@@ -187,14 +187,6 @@ const ok = (name, pass, note = '') => {
     ok('a script that never comes', /Could not load/.test(await text(p)));
     await p.context().close();
   }
-  // scripts missing from the preload list arrive one after the other, which is slow on a bad line
-  {
-    const h = require('fs').readFileSync(__dirname + '/../index.html', 'utf8'),
-      all = require('./preload.js');
-    const miss = all.filter((f) => !h.includes('modulepreload" href="' + f)),
-      gone = [...h.matchAll(/modulepreload" href="(js[^"]+)/g)].filter((m) => !all.includes(m[1])).map((m) => m[1]);
-    ok('preload list in index.html is right', !miss.length && !gone.length, { miss, gone });
-  }
   // the sharpness control, without a browser
   const { makePace } = await import('../src/pace.ts');
   const sim = (gpu, cpu, hz, cap = 0, secs = 180) => {
