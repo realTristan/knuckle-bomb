@@ -63,12 +63,6 @@ const SHAPES = {
     soft(b, INK, .66, .22, .06, 0, -.44, .17, 0);
     for (const x of [-.22, 0, .22]) soft(b, CREAM, .13, .13, .06, x, -.4, .2, .012);
   },
-  ring(b) {
-    const m = b.at(0, 0, .16, Math.PI / 2);
-    for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(.58, .17, 8, 8, Math.PI / 2).rotateZ(i * Math.PI / 2 + .39).rotateX(-Math.PI / 2), i % 2 ? CREAM : '#ff5a3c', m, .035);
-    b.tube(STEEL, .05, [0, .82, .04], [0, .74, .18], .018, 6);
-    b.bend('#d9a866', [[-.5, .3, .18, .025], [-.72, -.2, .16, .025], [-.45, -.72, .14, .025], [0, -.9, .12, .025], [.45, -.72, .14, .025], [.72, -.2, .16, .025], [.5, .3, .18, .025]], 5, .012);
-  },
   hazard(b) {
     soft(b, YEL, 1.3, 1.1, .1, 0, 0, .05, .045);
     for (const y of [-.42, .42]) { soft(b, INK, 1.2, .16, .03, 0, y, .11, 0); for (let i = -2; i < 3; i++) soft(b, YEL, .1, .2, .03, i * .25, y, .12, 0, -.6); }
@@ -92,7 +86,7 @@ const SHAPES = {
 };
 
 // the sculpted ones (js/things.js): name, size and how far out of the wall
-const THINGS = { lamp: ['common_bulkhead', 1.2, .22] };
+const THINGS = { lamp: ['common_bulkhead', 1.2, .22], ring: ['ship_ring'] };
 
 const FACES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 // every place on a wall where a piece fits, from what the plans and the solid cells say
