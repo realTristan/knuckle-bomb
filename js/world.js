@@ -170,6 +170,8 @@ function finish(map, plans) {
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3);
     for (const a of [mesh.instanceMatrix, mesh.instanceColor, aS]) a.setUsage(THREE.DynamicDrawUsage);
     mesh.customDepthMaterial = mats.depth;
+    // only there to be stood on: something sculpted is drawn in its place
+    mesh.visible = !p.o.unseen;
     mesh.castShadow = mesh.receiveShadow = true;
     const box = new THREE.Box3();
     for (const c of L) { box.expandByPoint(tmpP.set(c.x, c.y, c.z)); box.expandByPoint(tmpP.set(c.x + 1, c.y + 1, c.z + 1)); }

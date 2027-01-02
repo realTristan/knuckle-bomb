@@ -47,12 +47,11 @@ function head(v=0){
  // the heart-shaped mask, and the oval where the skin is gone
  const mask=In(0,U(.07,ball([-.24,.57,.55],.27),ball([.24,.57,.55],.27),El([0,.28,.52],[.46,.27,.36])),half([0,0,.1],[0,0,-1]));
  const O=[X(.3),.5,.27,.36],gone=where((x,y,z)=>Math.max((Math.hypot((x-O[0])/O[2],(y-O[1])/O[3])-1)*.27,.1-z));
- const L=cut(face,[[mask,TEAL,.012,{r:.6,nl:1}],[gone,BONE,-.012,{r:.35,cl:.3,nl:1}]],FUR,{r:.85});
+ const L=cut(face,[[mask,TEAL,.012,{r:.6,nl:1}],[gone,BONE,-.012,{r:.35,cl:.3,nl:1}],
+  // the holes, black to the bottom
+  [OVAL(live[0],live[1],.185,.185,.2),'#3d2450',-.014,{r:.6,nl:1,cs:.7}],[OVAL(dead[0],dead[1],.165,.175,.2),DARK,-.016,{r:.7,nl:1,cs:.6}]],FUR,{r:.85});
  // the torn edge of the skin, rolled and raw
  L.push(P(lip(face,O[0],O[1],O[2],O[3],.019,34),'#7a1020',{r:.6,cs:.55}));
- // holes: black to the bottom
- const pit=(c,r)=>In(0,Of(face,.004),ball([c[0],c[1],.6],r));
- L.push(P(pit(dead,.17),DARK,{r:.7,nl:1,cs:.7}),P(pit(live,.188),'#3d2450',{r:.6,cs:.7,nl:1}));
  // upper teeth in the dark of the mouth
  L.push(P(In(.02,El([0,.17,.4],[.36,.085,.3]),skull),'#2c0616',{r:.4,nl:1}),
   P(U(0,[[-.21,.095,.07],[-.07,.065,.058],[.07,.065,.058],[.21,.085,.064]].map(([x,l,w])=>{const z=.73-x*x*1.15;return Cp([X(x),.21,z],[X(x*1.02),.21-l,z+.012],w,w*.42)})),TOOTH,{r:.2,cl:.9,cell:.034,lk:1}));
@@ -73,7 +72,7 @@ function head(v=0){
   L.push(P(Tu(.02,[[.28,.47,.58],[.36,.37,.75],[.47,.34,.78],[.56,.26,.75],[.55,.17,.72]],[.026,.017,.016,.017,.024]),'#b8566e',{r:.3,cl:.7,cs:.4}),
    P(ball([.55,.1,.72],.125),WHITE,{r:.15,cl:1,cell:.05,lk:1}),
    P(ball([.54,.085,.815],.07),'#e8a81c',{r:.15,cl:1,nl:1,cell:.036,lk:1}),P(ball([.535,.083,.875],.032),DARK,{r:.1,cl:1,nl:1,cell:.024,lk:1}),
-   P(ball([H[0],H[1],.46],.032),'#ff3b2e',{e:1,nl:1,cs:.4}),
+   P(ball([H[0],H[1],.5],.045),'#ff3b2e',{e:1,nl:1,cell:.028,lk:1}),
    meat(drip([-.2,.16,.7],.13,.024),{cs:.5}));
  }
  if(v==1){
@@ -81,7 +80,7 @@ function head(v=0){
   const band=(w,lift)=>In(0,Of(skull,lift),Xf(box([0,0,0],[2,w,2],.005),[0,.94,0],[-.1,0,.08]));
   L.push(P(band(.095,.05),RED,{r:.8,cs:.8}),P(band(.028,.066),WHITE,{r:.8,cs:.55}),
    P(U(0,Tu(0,[[-.4,.46,front(face,-.4,.46)],[-.34,.36,front(face,-.34,.36)],[-.3,.24,front(face,-.3,.24)]],.018),[[-.39,.43],[-.33,.33]].map(([x,y])=>Cp([x-.065,y-.035,front(face,x-.065,y-.035)],[x+.065,y+.035,front(face,x+.065,y+.035)],.018))),INKY,{r:.7,nl:1,cs:.4}),
-   P(ball([H[0],H[1],.46],.034),GLOW,{e:1,nl:1,cs:.4}));
+   P(ball([H[0],H[1],.5],.05),GLOW,{e:1,nl:1,cell:.028,lk:1}));
  }
  if(v==2){
   // a site helmet, cracked, jammed down over one brow, and a ring through the nose
@@ -89,7 +88,7 @@ function head(v=0){
   const shell=U(.025,In(.01,dome,under),In(.01,at(El([0,.01,.03],[.77,.17,.8])),at(box([0,.01,0],[1,.045,1],.01))),at(Cp([0,.47,-.4],[0,.45,.28],.07)));
   const crack=U(0,Tu(0,[[.24,1.54,.2],[.13,1.36,.52],[.27,1.24,.58],[.17,1.08,.72]],.03));
   L.push(P(Su(.006,shell,crack,ball([-.53,1.3,.36],.13)),YEL,{r:.3,cl:.6,cs:.8}),P(In(.01,Of(dome,-.045),under),'#3a1a10',{r:.9,nl:1}),
-   P(ball([dead[0],dead[1],.47],.052),'#ff5a1e',{e:1,nl:1,cs:.4}),
+   P(ball([dead[0],dead[1],.5],.055),'#ff5a1e',{e:1,nl:1,cell:.028,lk:1}),
    P(In(.01,To([0,.31,.78],[0,.25,1],.11,.026),Pl([0,1,0],.37)),STEEL,{r:.3,m:.8,cs:.45}));
  }
  return L;
@@ -105,10 +104,11 @@ function jaw(){
 // ---------- the chest of all but the big one, with a hole in the side: ribs, and something glowing in there
 const TORSO=()=>U(.18,El([0,.12,0],[.36,.24,.28]),El([0,.42,.05],[.37,.3,.3]),El([0,.76,.03],[.5,.34,.33]),El([0,.86,-.13],[.4,.3,.3]),two(s=>ball([s*.4,.88,0],.19)),Cp([0,.92,.04],[0,1.1,.14],.2,.17));
 const OVAL=(cx,cy,rx,ry,z0=.08)=>where((x,y,z)=>Math.max((Math.hypot((x-cx)/rx,(y-cy)/ry)-1)*Math.min(rx,ry),z0-z));
-// the wound: a dark hollow, a raw lip round it, ribs across, and the glow behind them
+// what shows in the hole: dark red, everywhere under the skin
+const inside=(T,x,y,rx,ry)=>{const o=OVAL(x,y,rx+.07,ry+.07);return[where((a,b,c)=>Math.max(o.d(a,b,c),T.d(a,b,c)+.03)),'#34040f',.002,{r:.4,nl:1,cs:.8}]};
+// the wound: a raw lip round it, ribs across, and the glow behind them
 function wound(T,x,y,rx,ry){const z=front(T,x,y),sgn=Math.sign(x);
- return[P(In(.02,Of(T,-.13),OVAL(x,y,rx+.06,ry+.06)),'#34040f',{r:.4,nl:1}),
-  P(lip(T,x,y,rx,ry,.024,30,.008),'#7a1020',{r:.6,cs:.55}),
+ return[P(lip(T,x,y,rx,ry,.024,30,.008),'#7a1020',{r:.6,cs:.55}),
   P(ball([x,y,z-.12],Math.min(rx,ry)*.62),GLOW,{e:1,cs:.6,nl:1}),P(ball([x-sgn*.02,y+.03,z-.06],Math.min(rx,ry)*.26),'#eaffa0',{e:1,cs:.5,nl:1}),
   bone(U(0,[-.5,.5].map(k=>{const Y=y+ry*k,w=rx*Math.sqrt(1-k*k*.6)+.01;return Tu(0,[[x-w,Y+.02,front(T,x-w,Y+.02)],[x,Y,front(T,x,Y)+.006],[x+w,Y-.02,front(T,x+w,Y-.02)]],.024)})),{cs:.5})];
 }
@@ -120,7 +120,7 @@ function body(){
  const L=cut(Su(.02,T,In(0,Of(T,.1),hollow,where((x,y,z)=>-T.d(x,y,z+.13)))),[
   [over(.3,1.4),HOOD,.038,{r:.9,cs:.9}],
   [Su(0,over(.3,.37),OVAL(hx,hy,rx+.06,ry+.06)),'#163f8c',.05,{r:.9,cs:.7}],
-  [slab(-.3,.3),JEANS,.022,{r:.9}],[slab(.22,.3),'#3b2414',.034,{r:.6,cs:.7}]],FLESH,{r:.75});
+  [slab(-.3,.3),JEANS,.022,{r:.9}],[slab(.22,.3),'#3b2414',.034,{r:.6,cs:.7}],inside(T,hx,hy,rx,ry)],FLESH,{r:.75});
  L.push(...wound(T,hx,hy,rx,ry));
  // the pocket, the hood bunched behind, two cords
  L.push(P(In(0,Of(T,.056),through(box([-.15,.5,0],[.15,.085,1],.06),.1,1)),'#1652b0',{r:.9,cs:.8}),
@@ -139,7 +139,7 @@ function runbody(){
  const L=cut(Su(.02,T,In(0,Of(T,.1),hollow,where((x,y,z)=>-T.d(x,y,z+.13)))),[
   [vest(.0),YEL,.026,{r:.8,cs:.75}],[Su(0,vest(-.055),slab(-9,.37)),GREEN,.036,{r:.8}],
   [Su(0,through(num,.1,1),hollow),WHITE,.052,{r:.8,cs:.5}],
-  [Su(0,slab(-.3,.3),notch(-.24,.2,.06,-.2)),PURPLE,.028,{r:.85}],[slab(.22,.29),YEL,.042,{r:.7,cs:.7}]],FLESH,{r:.75});
+  [Su(0,slab(-.3,.3),notch(-.24,.2,.06,-.2)),PURPLE,.028,{r:.85}],[slab(.22,.29),YEL,.042,{r:.7,cs:.7}],inside(T,hx,hy,rx,ry)],FLESH,{r:.75});
  L.push(...wound(T,hx,hy,rx,ry));
  return L;
 }
@@ -199,7 +199,7 @@ function brute(){
   [Su(0,slab(-.3,.4),hollow),JEANS,.03,{r:.9}],
   [vest(slab(.4,2)),VEST,.046,{r:.75}],
   [vest(slab(.48,.59)),STRIPE,.06,{r:.3,m:.4,cs:.75}],[vest(where((x,y,z)=>Math.max(Math.abs(Math.abs(x)-.52)-.052,.59-y))),STRIPE,.06,{r:.3,m:.4,cs:.75}],
-  [Su(0,slab(.28,.39),hollow),'#2a1a10',.056,{r:.6,cs:.7}]],FLESH,{r:.75});
+  [Su(0,slab(.28,.39),hollow),'#2a1a10',.056,{r:.6,cs:.7}],inside(H,hx,hy,rx,ry)],FLESH,{r:.75});
  L.push(...wound(H,hx,hy,rx,ry));
  // the belt buckle
  L.push(

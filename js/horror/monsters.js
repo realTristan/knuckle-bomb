@@ -2,6 +2,7 @@
 // Stalker steps through the dark, the Howler screams, the Puppeteer strings traps and sends a puppet. Their heads: beast.js
 import * as THREE from 'three';
 import { V, clamp } from '../core.js';
+import { thing } from '../world/build.js';
 import * as noise from './noise.js';
 
 // pace: how much faster than a runner. hear: how far noise reaches it. reach: its hands, the Sawman has the saw instead
@@ -15,7 +16,7 @@ export const MONSTERS = {
 export const KINDS = Object.keys(MONSTERS);
 const STEP = 30, SCREAM = 18, DAZE = 4, STRINGS = 6, HALF = 1.8, WALK = 7.5, LIFE = 6;
 
-let G, root, strings, doll = null, mat, dim, thread;
+let G, root, strings, doll = null, dim, thread;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const sound = (n, o) => G.audio?.play?.('horror_' + n, o);
 const A = V(), B = V();
@@ -138,12 +139,14 @@ export function init(g) {
   root = new THREE.Group(); root.visible = false;
   G.scene.add(root);
   const add = o => new THREE.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false, fog: false });
-  thread = add(.9); thread.color.set('#ff7ad0'); dim = add(.28); dim.color.set('#b9c8ff'); mat = new THREE.MeshBasicMaterial({ color: '#5a3d2a' });
-  const line = new THREE.BoxGeometry(HALF * 2, .025, .025), peg = new THREE.CylinderGeometry(.05, .08, .5, 6);
+  thread = add(.9); thread.color.set('#ff7ad0'); dim = add(.28); dim.color.set('#b9c8ff');
+  const line = new THREE.BoxGeometry(HALF * 2, .025, .025);
   strings = Array.from({ length: STRINGS }, () => {
     const o = new THREE.Group(), s = new THREE.Mesh(line, dim);
     s.position.y = .36;
-    for (const x of [-HALF, HALF]) { const q = new THREE.Mesh(peg, mat); q.position.set(x, .22, 0); o.add(q); }
+    // a crooked stake at each end, and cans and a little bell that hang from the wire
+    for (const x of [-HALF, HALF]) { const q = thing('horror_trap_stake', '', false); q.position.x = x; q.rotation.y = x > 0 ? Math.PI : 0; o.add(q); }
+    s.add(thing('horror_trap_cans', '', false));
     o.add(s); o.line = s; o.visible = false; root.add(o);
     return o;
   });
