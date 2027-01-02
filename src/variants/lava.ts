@@ -33,7 +33,7 @@ import { over, tallyText } from './lava/rounds.ts';
 import { hud, draw } from './lava/hud.ts';
 
 export default {
-  sculpts: ['extra'],
+  sculpts: ['extra', 'modes'],
   plain: false,
   delay: 1.5,
   asks: ['lsave'],

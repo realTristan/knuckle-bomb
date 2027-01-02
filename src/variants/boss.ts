@@ -13,6 +13,7 @@ import { strike, onState, onMinis } from './boss/sync.ts';
 import { onAttack } from './boss/attacks.ts';
 
 export default {
+  sculpts: ['modes'],
   coop: true,
   delay: DOWN,
   // friends can not hurt each other

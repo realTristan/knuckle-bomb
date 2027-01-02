@@ -1,6 +1,7 @@
 // Horror, the look: what every player carries or is: torches and their cones of light, guns, ghost sheets, my own
 // torch hand. drawPlayers runs every frame.
 import { geo } from '../../things.ts';
+import { thing } from '../../world/build.ts';
 import * as THREE from 'three';
 import type { Ghost, GhostMaker } from '../../types/horror.ts';
 import {
@@ -23,8 +24,7 @@ import {
   RINGS,
   flashes,
 } from './shared.ts';
-import { paint } from '../../rules.ts';
-import { toon, inkMat, TORCH } from '../../toon.ts';
+import { TORCH } from '../../toon.ts';
 import { V, clamp } from '../../core.ts';
 import * as noise from '../noise.ts';
 import { MONSTERS } from '../monsters.ts';
@@ -55,18 +55,6 @@ export function makeGhost() {
   L.root.add(o);
   return o;
 }
-// Geometry of a torch.
-export function torchShape() {
-  const z = (g, k) => g.rotateX(-Math.PI / 2).translate(0, 0, k);
-  return paint([
-    [z(new THREE.CylinderGeometry(0.075, 0.085, 0.5, 12), 0), '#ffcb1f'],
-    [z(new THREE.CylinderGeometry(0.15, 0.09, 0.16, 14), -0.32), '#1c1230'],
-    [z(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 14), -0.43), '#ee2f78'],
-    [z(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 14), -0.47), '#fff6d0'],
-    [z(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), 0.25), '#1c1230'],
-    [new THREE.BoxGeometry(0.05, 0.03, 0.1).translate(0, 0.09, -0.08), '#ee2f78'],
-  ]);
-}
 // a gun that lies about: the real thing, turning slowly. Made the first time one turns up in its place
 export const lying = new Map();
 // The small gun shown on a player or on the floor.
@@ -96,9 +84,7 @@ function holdTorch(p) {
     L.hand = new THREE.Group();
     L.hand.key = key;
     const arm = (L.hand.arm = L.G.assets.arm('R', p.look.char | 0, p.look.fit | 0)),
-      s = torchShape(),
-      o = new THREE.Mesh(s.geo, toon());
-    o.add(new THREE.Mesh(s.ink, inkMat(0.012)));
+      o = thing('modes_torch', '', false);
     o.position.set(0.34, -0.29, -0.72);
     o.rotation.set(0.05, 0.06, 0);
     const from = V(0.52, -0.74, 0.02),

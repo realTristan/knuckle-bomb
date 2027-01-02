@@ -4,7 +4,7 @@ import { V } from '../../core.ts';
 import { paint } from '../../rules.ts';
 import { toon, inkMat } from '../../toon.ts';
 import { thing } from '../../world/build.ts';
-import { G, X, T, base, made, BASE, setMade, N, INK, wall } from './state.ts';
+import { G, X, T, base, made, BASE, setMade, N, wall } from './state.ts';
 import { drop } from './banana.ts';
 import { cells, setMask } from './wall.ts';
 
@@ -68,6 +68,13 @@ export function place() {
 }
 
 // ---------- looks ----------
+// the shape of a sculpted thing belongs to everybody
+const shared = <T extends THREE.Object3D>(o: T) => {
+  o.traverse((q) => {
+    q.userData.shared = true;
+  });
+  return o;
+};
 function part(geo, mat, ink, into) {
   const m = new THREE.Mesh(geo.geo, mat);
   if (ink) {
@@ -130,13 +137,12 @@ export function build() {
         [new THREE.CylinderGeometry(BASE, BASE + 0.25, 0.12, 36), col, 0, 0.04, 0],
         [new THREE.CylinderGeometry(BASE * 0.68, BASE * 0.68, 0.13, 36), '#fff6e6', 0, 0.05, 0],
         [new THREE.CylinderGeometry(BASE * 0.54, BASE * 0.54, 0.14, 36), col, 0, 0.06, 0],
-        [new THREE.CylinderGeometry(0.9, 1.15, 0.34, 20), INK, 0, 0.2, 0],
-        [new THREE.CylinderGeometry(0.7, 0.8, 0.18, 20), '#ffcb1f', 0, 0.42, 0],
       ]),
       body,
       ink,
       g,
     ).receiveShadow = true;
+    g.add(shared(thing('modes_heistpad')));
     // the flag stands on the side that looks away from the other base
     const dx = at.x - base[1 - t].x,
       dz = at.z - base[1 - t].z,
@@ -144,24 +150,13 @@ export function build() {
     const pole = new THREE.Group();
     pole.position.set((dx / l) * 2.1, 0, (dz / l) * 2.1);
     g.add(pole);
-    part(
-      paint([
-        [new THREE.CylinderGeometry(0.11, 0.15, 6, 10), '#fff6e6', 0, 3, 0],
-        [new THREE.CylinderGeometry(0.34, 0.45, 0.35, 12), INK, 0, 0.2, 0],
-      ]),
-      body,
-      ink,
-      pole,
-    ).castShadow = true;
+    pole.add(shared(thing('modes_pole')));
     const cloth = thing('common_flag', col),
       top = thing('common_flagtop');
     cloth.position.y = 5.2;
     top.position.y = 6;
-    for (const o of [cloth, top]) {
-      o.traverse((q) => {
-        q.userData.shared = true;
-      });
-    }
+    shared(cloth);
+    shared(top);
     pole.add(cloth, top);
     // their banana: gold, with a ring in the team colour
     const nana = new THREE.Group(),
@@ -174,7 +169,8 @@ export function build() {
     if (gold) {
       nana.add(gold);
     }
-    const ring = part(paint([[new THREE.TorusGeometry(0.85, 0.13, 8, 24).rotateX(Math.PI / 2), col]]), body, ink, nana);
+    const ring = shared(thing('modes_halo', col));
+    nana.add(ring);
     ring.position.y = -0.55;
     L.add(nana);
     const mat = new THREE.MeshBasicMaterial({

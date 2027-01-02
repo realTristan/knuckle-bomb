@@ -51,6 +51,7 @@ import { watch, cheer, run } from './tower/play.ts';
 export { crownMesh } from './tower/mesh.ts';
 
 export default {
+  sculpts: ['modes'],
   on: {
     tmark(d) {
       if (!T || !Array.isArray(d.p) || d.p.length != 3 || !d.p.every(Number.isFinite) || !Number.isInteger(d.n)) {

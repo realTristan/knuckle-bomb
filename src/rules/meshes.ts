@@ -3,10 +3,8 @@
 
 import * as THREE from 'three';
 import { PAL } from '../core.ts';
-import { toon, inkMat } from '../toon.ts';
 import { thing } from '../world/build.ts';
 import { makeMark } from '../variants/mark.ts';
-import { paint } from './paint.ts';
 import { MAX_CRATES } from './golden.ts';
 import { G, R, P, NANA, normal } from './common.ts';
 
@@ -17,16 +15,6 @@ export let gold: THREE.Group & { body?: THREE.Object3D; beam?: THREE.Object3D } 
 
 // Once at start.
 export function buildMeshes() {
-  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-  const wood = paint([
-    [box(1.5, 1.3, 1.5), PAL.orange, 0, 0.7, 0],
-    [box(1.62, 0.22, 1.62), PAL.purple, 0, 0.16, 0],
-    [box(1.62, 0.22, 1.62), PAL.purple, 0, 1.24, 0],
-    [box(0.34, 1.2, 1.6), PAL.yel, 0, 0.7, 0],
-    [box(1.6, 1.2, 0.34), PAL.yel, 0, 0.7, 0],
-  ]);
-  const body = toon(),
-    ink = inkMat(0.045);
   const beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 40, 12, 1, true).translate(0, 20, 0);
   const beam = (colour, op) =>
     new THREE.Mesh(
@@ -39,19 +27,9 @@ export function buildMeshes() {
         side: THREE.DoubleSide,
       }),
     );
-  const mesh = (g, m) => {
-    const o = new THREE.Mesh(g.geo, m);
-    o.castShadow = true;
-    o.add(new THREE.Mesh(g.ink, ink));
-    return o;
-  };
   for (let i = 0; i < MAX_CRATES + 1; i++) {
     const o = new THREE.Group() as (typeof crateMeshes)[number];
-    o.add(
-      G.assets?.geo.crate ? G.assets.mesh('crate') : mesh(wood, body),
-      (o.chute = thing('match_chute')),
-      (o.beam = beam(PAL.cyan, 0.22)),
-    );
+    o.add(G.assets.mesh('crate'), (o.chute = thing('match_chute')), (o.beam = beam(PAL.cyan, 0.22)));
     o.chute.position.y = 1.47;
     o.visible = false;
     G.scene.add(o);

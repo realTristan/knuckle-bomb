@@ -13,6 +13,7 @@ import { onFall } from './kart/breaks.ts';
 import { onBox, onGo, onHit, use } from './kart/items.ts';
 
 export default {
+  sculpts: ['modes'],
   locked: true,
   delay: 2,
   // empty hands: fire is for the item
