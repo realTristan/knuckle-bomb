@@ -35,6 +35,9 @@ function digits(b, n, x, y) {
     }
   });
 }
+const LONG = { 'Ticket hall': 'tickets', 'Old tunnels': 'tunnels' };
+const gateOf = (A) => LONG[A.name] || A.name.toLowerCase();
+
 const LOW = '#d9cfc0',
   HIGH = '#e8dfcf';
 
@@ -106,11 +109,11 @@ export function walls(m, glow, AREAS, BARS) {
       u = e;
       const x = along((s + e) / 2),
         half = (e - s) / 2;
-      for (const q of [-1, 1]) {
-        wall.box(IRON, 0.5, 5.4, 1.1, x + q * (half + 0.24), 2.7, 0, 0.06);
-      }
-      wall.box('#2a2040', e - s + 1, 1.2, 0.7, x, door ? 5.4 : 5, 0, 0.07);
       if (!door) {
+        for (const q of [-1, 1]) {
+          wall.box(IRON, 0.5, 5.4, 1.1, x + q * (half + 0.24), 2.7, 0, 0.06);
+        }
+        wall.box('#2a2040', e - s + 1, 1.2, 0.7, x, 5, 0, 0.07);
         for (let i = 0; i < 6; i++) {
           wall.box(i % 2 ? LINE : '#1c1230', 1, 0.3, 0.74, x - 2.5 + i, 4.55, 0, 0);
         }
@@ -120,7 +123,9 @@ export function walls(m, glow, AREAS, BARS) {
         grilles.push({ o, z: (s + e) / 2 });
         continue;
       }
-      // a roller shutter, a lock and the wave that opens it
+      // every area has a gate of its own kind, which says what is behind it
+      wall.thing('blocks_gate_' + gateOf(A), x, 0, 0);
+      // a roller shutter with its lock, and the wave that opens it
       for (let i = 0; i < 8; i++) {
         shut.box(i % 2 ? STEEL : '#7d8398', 4.98, 0.6, 0.2, x, 0.3 + i * 0.6, 0, 0.03);
       }

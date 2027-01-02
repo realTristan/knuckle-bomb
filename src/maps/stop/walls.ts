@@ -11,6 +11,9 @@ import {
 import { Batch, mats, CREAM } from '../../world/build.ts';
 import { LIME, word } from './kit.ts';
 
+const LONG = { 'Amusement park': 'park', 'Power plant': 'power' };
+const gateOf = (A) => LONG[A.name] || A.name.toLowerCase();
+
 export function walls(m, glow, AREAS, BARS) {
   const veil = new MeshBasicMaterial({
     vertexColors: true,
@@ -64,11 +67,9 @@ export function walls(m, glow, AREAS, BARS) {
       if (s == w.to) {
         break;
       }
+      // every area has a gate of its own kind, which says what is behind it
       const x = at(s + 2.5);
-      for (const q of [-1, 1]) {
-        wall.thing('zmotel_gatepost', x + q * 2.74, 0, 0);
-      }
-      wall.thing('zmotel_gateboard', x, 5, 0);
+      wall.thing('blocks_gate_' + gateOf(A), x, 0, 0);
       u = s + 5;
       // closed: sheets, crossed beams, and the wave that opens it in lights
       shut.thing('zmotel_shut', x, 0, 0);
