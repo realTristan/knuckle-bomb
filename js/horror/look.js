@@ -6,7 +6,7 @@ import { V, clamp, rng, rr } from '../core.js';
 import { toon, inkMat, TORCH } from '../toon.js';
 import { U } from '../world/build.js';
 import { paint } from '../rules.js';
-import { makeHead, part } from './beast.js';
+import { HEADS, makeSet, putOn, takeOff, part, talons, PAW } from './beast.js';
 import { rakeGeo } from '../guns/j.js';
 import { pose } from '../guns/melee.js';
 import { MONSTERS } from './monsters.js';
@@ -16,8 +16,6 @@ import * as noise from './noise.js';
 const NIGHT = { top: '#070b1e', low: '#0c1224', fog: [1, 17], sun: ['#9db8ff', .2], hemi: ['#7088d8', '#241d3c', .15], moon: [40, 62, 35] };
 const BLOOD = new THREE.Color('#3a030c'), ALARM = new THREE.Color('#ff3048'), DEEP = new THREE.Color('#06223a'), BOLT = new THREE.Color('#b9c8ff'), LAMP = new THREE.Color('#ffc45c');
 const FUR = new THREE.Color(), MOSTGLOW = 96, LAMPS = 24, BLIND = 9.5, RINGS = 30;
-// how big the head sits on each, as the body is pulled long or wide
-const FIT = { saw: [1, 1, 1], stalk: [1.2, .86, 1.2], howl: [.95, 1.04, .95], puppet: [1.1, .94, 1.1] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const UP = V(0, 1, 0), A = V(), B = V(), C = V(), PV = V(), SV = V(), Q = new THREE.Quaternion(), ONE = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 
@@ -31,12 +29,6 @@ const light = (o = {}) => basic({ transparent: true, blending: THREE.AdditiveBle
 
 // ---------- small shapes ----------
 const at = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
-// a tuft: a thin cone from one place towards another
-function tuft(x, y, z, dx, dy, dz, r) {
-  const d = V(dx, dy, dz), l = d.length(), g = new THREE.ConeGeometry(r, l, 5).translate(0, l / 2, 0);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.divideScalar(l)));
-  return g.translate(x, y, z);
-}
 // fades to black from the middle out (a pool) or from the tip on (a cone), which is nothing when it is added
 function fade(g, f) {
   const p = g.attributes.position, c = new Float32Array(p.count * 3);
@@ -91,44 +83,20 @@ function makeGlows() {
 
 // ---------- the monster ----------
 // The monke it was, gone dark, with a sculpted head over its own, something on its back and, for three of them, long hands
-// The head of the monke is drawn smaller under it, so that no ear or hair looks out
-const HEADK = .8;
-function spikes() {
-  const c = ['#1d1236', '#2a1a4c', '#3c2568'], back = [];
-  for (let i = 0; i < 7; i++) for (const s of [-1, 0, 1]) back.push([tuft(s * .3, 1.75 - i * .15, -.34 - (s ? 0 : .08), s * .3, .2 - i * .05, -.62 + i * .03 - (s ? 0 : .22), .14), c[(i + s + 3) % 3]]);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) back.push([tuft(s * (.42 + i * .03), 1.62, .16 - i * .12, s * .5, .1 - i * .03, -.1, .13), c[i % 3]]);
-  const q = paint(back), o = new THREE.Mesh(q.geo, toon());
-  o.add(new THREE.Mesh(q.ink, inkMat(.03)));
-  return o;
-}
-// the Stalker's claws, black and longer than any weapon: over the back of a hand that hangs, hooked forward (tools/guns_j.js)
-function talons() {
-  const o = G.assets.mesh('claws.night');
-  o.rotation.set(Math.PI / 2, 0, Math.PI); o.scale.setScalar(.62); o.position.set(0, -.21, 0);
-  return o;
-}
 // made the first time somebody is it
 function wardrobe(kind) {
   let w = beast.made[kind];
   if (w) return w;
-  w = beast.made[kind] = { head: makeHead(kind, .03), hands: [] };
-  if (kind == 'saw') w.back = spikes();
-  else {
-    const pre = kind == 'puppet' ? 'beast_doll' : 'beast_' + kind, mat = toon(), ink = inkMat(.03);
-    w.back = part(pre + '_back', mat, ink);
-    for (const s of [1, -1]) { const o = part(pre + '_hand', mat, ink); o.side = s; o.rotation.z = s * .7; if (kind == 'stalk') o.add(talons()); w.hands.push(o); }
-  }
+  w = beast.made[kind] = makeSet(kind);
   for (const o of [w.head, w.back, ...w.hands]) o.traverse(q => { q.frustumCulled = false; });
   return w;
 }
 const makeBeast = () => ({ made: {}, on: null, body: null, shut: 0, jaw: 0 });
 function undress() {
   if (!beast.body) return;
-  const w = beast.on;
-  w.head.removeFromParent(); w.back.removeFromParent();
-  for (const o of w.hands) o.removeFromParent();
-  beast.body.bones.head.scale.setScalar(1);
+  takeOff(beast.on, beast.body);
   if (beast.body.hat) beast.body.hat.visible = true;
+  if (beast.body.jet) beast.body.jet.visible = true;
   beast.body = beast.on = null;
 }
 function monster(dt) {
@@ -136,29 +104,24 @@ function monster(dt) {
   if (!m?.body || !p) return undress();
   const kind = D.kind, w = wardrobe(kind), head = w.head;
   // the body is built again when its clothes change, and the one it is may still change its mind
-  if (beast.body !== m.body || beast.on !== w) {
+  if (beast.body !== m.body || beast.on !== w || !w.own && G.assets.has(`${HEADS[kind].pre}_body`)) {
     undress();
     beast.body = m.body;
     beast.on = w;
-    const B_ = m.body.bones, h = m.body.rest.head, c = m.body.rest.chest, fit = FIT[kind];
-    B_.head.scale.setScalar(HEADK);
-    head.scale.set(...fit).divideScalar(HEADK);
-    // pulled about its own middle, so it stays on the neck
-    head.position.set(0, 2.16 * (1 - fit[1]), .1 * (1 - fit[2])).sub(h).divideScalar(HEADK);
-    w.back.position.copy(c).negate();
-    B_.head.add(head); B_.chest.add(w.back);
-    for (const o of w.hands) (o.side > 0 ? B_.handL : B_.handR).add(o);
-    head.userData.z = head.position.z;
+    putOn(w, m.body);
   }
-  // no funny hats on a monster
+  // no funny hats on a monster, and no jetpack through its spikes and bones
   if (m.body.hat) m.body.hat.visible = false;
+  if (m.body.jet) m.body.jet.visible = false;
   if (!m.g.visible) return;
-  if (!(m.fl > .05)) { m.u.uC.value.copy(FUR.set(MONSTERS[kind].fur)); m.u.uF.value = .93; }
+  // a body of its own has its own colours. Until it is here, the monke goes dark
+  if (w.own) w.own[1].visible = m.d <= 50 && m.near > .99;   // no outline far off, or in my face
+  else if (!(m.fl > .05)) { m.u.uC.value.copy(FUR.set(MONSTERS[kind].fur)); m.u.uF.value = .93; }
   const speed = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time, swipe = clamp((G.time - D.swipe) / .35, 0, 1), hit = Math.sin(swipe * Math.PI);
   w.back.rotation.set(Math.sin(t * 9) * .03 * Math.min(1, speed / 8), 0, Math.sin(t * 1.7) * .03);
   for (const o of w.hands) {
     const h = o.side == D.side ? hit : 0;
-    o.scale.setScalar(1.05 + h * .25);
+    o.scale.setScalar((PAW + h * .25) / o.parent.scale.x);
     o.rotation.set(-h * .9 + Math.sin(t * 7 + o.side) * .12 * Math.min(1, speed / 6), 0, o.side * (.7 - h * .5));
   }
   act(D, kind, m.body, head);
@@ -172,8 +135,9 @@ function monster(dt) {
   head.blink(beast.shut);
   // the Stalker holds its head on one side while it is looked at
   head.rotation.z = kind == 'stalk' ? (D.watched ? .45 : Math.sin(t * .8) * .12) : kind == 'puppet' ? Math.sin(Math.floor(t * 3) * 2.4) * .2 : 0;
+  onNeck(head, head.userData.ahead);
   head.updateWorldMatrix(true, false);
-  for (const e of head.eyeAt) glows.put(A.copy(e).applyMatrix4(head.matrixWorld), K.set(head.glow), shut ? .5 : (kind == 'stalk' ? .55 : kind == 'howl' ? .8 : 1.4) + Math.sin(t * 7) * .12, shut ? .2 : .7);
+  for (const e of head.eyeAt) glows.put(A.copy(e).applyMatrix4(head.matrixWorld), K.set(head.glow), shut ? .5 : (kind == 'stalk' ? .55 : kind == 'saw' ? 1.4 : .75) + Math.sin(t * 7) * .12, shut ? .2 : .7);
 }
 
 // ---------- what a monster does with its body ----------
@@ -212,26 +176,61 @@ function act(D, kind, body, head) {
   const yell = kind == 'howl' && cast < 1.2 ? Math.sin(Math.min(1, cast / 1.2) * Math.PI) : 0;
   twist(B_.chest, lean - yell * .35, 0);
   // the bite: the whole head goes for them
-  head.position.z = head.userData.z + bite * .6;
   head.rotation.x = -yell * .4;
+  onNeck(head, bite * .6);
+}
+// the head turns about its neck, not about its feet, so it never comes off
+function onNeck(head, ahead = 0) {
+  PV.set(0, 1.92, .08).multiply(head.scale);
+  head.position.copy(head.userData.home).add(PV).sub(SV.copy(PV).applyQuaternion(head.quaternion));
+  head.position.z += ahead;
+  head.userData.ahead = ahead;
 }
 
 // ---------- marks in the air ----------
 const fx = [];
 let rakes = null, jaws = null, dusted = 0, did = -9, yelled = -9;
 const flatMat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
-// two rows of fangs that snap shut: upper and lower, each on a gum. Facing +z, about a metre wide
+// a round thing along a line, thick as r(t) says, pale towards the end: a fang or a gum
+function horn(pts, r, from, to, R = 10, S = 10) {
+  const line = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), g = new THREE.TubeGeometry(line, R, 1, S), p = g.attributes.position;
+  const c = new Float32Array(p.count * 3), a = new THREE.Color(from), b = new THREE.Color(to), mid = V();
+  for (let i = 0; i <= R; i++) {
+    const t = i / R, w = r(t);
+    line.getPointAt(t, mid);
+    for (let j = 0; j <= S; j++) {
+      const n = i * (S + 1) + j;
+      p.setXYZ(n, mid.x + (p.getX(n) - mid.x) * w, mid.y + (p.getY(n) - mid.y) * w, mid.z + (p.getZ(n) - mid.z) * w);
+      K.copy(a).lerp(b, Math.min(1, t * 1.6)).toArray(c, n * 3);
+    }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// two rows of fangs that snap shut, upper and lower, each on a gum. The lower ones go between the upper ones, so they
+// never run through each other. Facing +z, about a metre wide
 function fangs() {
   const o = new THREE.Group();
   o.rows = [1, -1].map(way => {
-    const parts = [];
-    for (let i = 0; i < 9; i++) {
-      const u = (i - 4) / 4, long = i == 2 || i == 6 ? .34 : .16 + (i % 2) * .05, x = u * .55, y = way * (.06 - u * u * .14);
-      parts.push([tuft(x, y, -u * u * .2, u * .04, -way * long, .04, i == 2 || i == 6 ? .065 : .045), '#fff1c9']);
+    const row = new THREE.Group(), edge = u => way * (.15 - u * u * .17), back = u => -u * u * .2;
+    const add = (g, line) => {
+      const m = new THREE.Mesh(g, basic());
+      // the outline is the same thing a little bigger, seen from inside
+      const n = g.attributes.normal, q = g.clone(), p = q.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * line, p.getY(i) + n.getY(i) * line, p.getZ(i) + n.getZ(i) * line);
+      m.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide, fog: false })));
+      row.add(m);
+    };
+    const n = way > 0 ? 8 : 7;
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) / 4.2, big = way > 0 ? i == 1 || i == 6 : i == 1 || i == 5;
+      const long = big ? .3 : .13 + (i % 2) * .035, w = big ? .058 : .042, x = u * .55, y = edge(u) + way * .02;
+      add(horn([[x, y, back(u)], [x * 1.03, y - way * long * .6, back(u) + .06], [x * .97, y - way * long, back(u) + .04]],
+        t => Math.max(.001, w * (1 - t ** 1.7)), '#d9b98a', '#fff6da'), .012);
     }
-    parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -.5, 0, .5, 1].map(u => V(u * .6, way * (.1 - u * u * .14), -u * u * .2))), 24, .06, 8), '#a31f45']);
-    const q = paint(parts), row = new THREE.Mesh(q.geo, basic());
-    row.add(new THREE.Mesh(q.ink, inkMat(.018)));
+    add(horn([-1.08, -.7, -.35, 0, .35, .7, 1.08].map(u => [u * .6, edge(u) + way * .05, back(u) - .02]),
+      t => .075 * Math.max(.02, Math.sin(Math.PI * (t * .96 + .02))) ** .45, '#b8284f', '#a31f45', 36, 12), .014);
     row.way = way; o.add(row);
     return row;
   });
@@ -302,7 +301,7 @@ function drawActs(raw) {
 
 // ---------- my own hands, when I am the one ----------
 let claws = null;
-const ARM_COL = { stalk: '#cfc8bd', howl: '#7a4636', puppet: '#a8704a' };
+const ARM_COL = { stalk: '#aaa2a8', howl: '#7a4636', puppet: '#a8704a' };
 // [seconds, x, y, z, rx, ry, rz] for the right hand, the left one is the mirror
 const STILL = [0, 0, 0, 0, 0, 0];
 const SWIPE = [[0, ...STILL], [.07, .16, .3, .05, .5, -.4, -.4], [.16, -.34, -.02, -.3, -.15, .65, .7], [.25, -.46, -.18, -.22, -.4, .85, .9], [.48, ...STILL]];
