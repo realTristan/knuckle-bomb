@@ -200,7 +200,9 @@ function make(type) {
     holder.scale.setScalar(L[2]);
     if (baked && type != 'piano') {
       const q = A.geo[key];
-      q.boundingBox || q.computeBoundingBox();
+      if (!q.boundingBox) {
+        q.computeBoundingBox();
+      }
       q.boundingBox.getCenter(m.position).negate();
     }
     holder.add(m);
@@ -297,7 +299,17 @@ function wear(g, type, s) {
       }
       const m = (o.userData.m0 ||= o.material);
       if (o.kit) {
-        o.material = e ? (o.line ? e.i : e.m) : m;
+        let picked;
+        if (e) {
+          if (o.line) {
+            picked = e.i;
+          } else {
+            picked = e.m;
+          }
+        } else {
+          picked = m;
+        }
+        o.material = picked;
         if (o.line) {
           o.renderOrder = e?.i.transparent ? 1 : 0;
         }

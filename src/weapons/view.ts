@@ -562,7 +562,11 @@ export function updateView(dt, s) {
   }
   let size = 1;
   if (s.reload >= 0 && !W.held) {
-    typeof W.load === 'function' ? W.load(s.reload, hv) : LOAD[W.load || (gun.second ? 'twirl' : 'dip')](s.reload);
+    if (typeof W.load === 'function') {
+      W.load(s.reload, hv);
+    } else {
+      LOAD[W.load || (gun.second ? 'twirl' : 'dip')](s.reload);
+    }
   }
   hv.size = 1;
   W.pose?.(hv);
@@ -698,8 +702,17 @@ export function updateView(dt, s) {
   re.set(rh.x + 0.2, rh.y - 0.5, rh.z + 0.42);
   let rollL = W.rl ?? 2.4,
     rollR = W.rr ?? (W.held ? 2.9 : -1.3),
-    gripL = 0.75,
-    gripR = W.held ? (gone ? 0.1 : 0.45) : 1;
+    gripL = 0.75;
+  let gripR;
+  if (W.held) {
+    if (gone) {
+      gripR = 0.1;
+    } else {
+      gripR = 0.45;
+    }
+  } else {
+    gripR = 1;
+  }
   if (gun.second) {
     lh.set(gr[0], gr[1], gr[2]).applyMatrix4(hold2.matrix);
     le.set(lh.x - 0.2 * thin, lh.y - 0.5, lh.z + 0.42);
@@ -872,9 +885,17 @@ export function spareView(parent) {
       try {
         return f();
       } finally {
-        flash.children.forEach((c, i) =>
-          c.material.color.set(pal ? pal[i < 5 && i % 2 ? 1 : 0] : i < 5 && i % 2 ? '#ff9a1f' : '#fff3a0'),
-        );
+        flash.children.forEach((c, i) => {
+          let picked;
+          if (pal) {
+            picked = pal[i < 5 && i % 2 ? 1 : 0];
+          } else if (i < 5 && i % 2) {
+            picked = '#ff9a1f';
+          } else {
+            picked = '#fff3a0';
+          }
+          return c.material.color.set(picked);
+        });
         mine = pack();
         unpack(was);
       }

@@ -715,8 +715,16 @@ function shape(s) {
   TU.crossVectors(TS, TT);
   const back = s.state === 3 ? min(1, (s.t - s.at) / BACK) : 0,
     held = s.state === 1 || s.state === 2;
-  const wave = (held ? 0.34 * exp(-s.stuck * 9) : s.state ? 0 : 0.2) * min(1, len / 5),
-    sag = held ? -0.25 * min(1, s.stuck * 6) : 0.22 * (s.state ? 0 : 1);
+  let waveBy;
+  if (held) {
+    waveBy = 0.34 * exp(-s.stuck * 9);
+  } else if (s.state) {
+    waveBy = 0;
+  } else {
+    waveBy = 0.2;
+  }
+  const wave = waveBy * min(1, len / 5);
+  const sag = held ? -0.25 * min(1, s.stuck * 6) : 0.22 * (s.state ? 0 : 1);
   const curl = back ? sin(min(1, back * 1.2) * PI) * min(1, len * 0.2) : 0;
   for (let i = 0; i <= SEG; i++) {
     const u = i / SEG,
@@ -895,7 +903,15 @@ export default {
     fire(p, o, d, s, mine) {
       const m = TAPS.step(p);
       blow(p, o, d, s, mine, m, 3.4, 0.5, (at, who) => {
-        say(p, m.big && who ? 'clawhammer_bonk' : 'clawhammer_tink', at, { pitch: m.big ? 0.8 : m.dir > 0 ? 1.19 : 1 });
+        let pitch;
+        if (m.big) {
+          pitch = 0.8;
+        } else if (m.dir > 0) {
+          pitch = 1.19;
+        } else {
+          pitch = 1;
+        }
+        say(p, m.big && who ? 'clawhammer_bonk' : 'clawhammer_tink', at, { pitch });
         stars(at, m.big ? 10 : 4, ['#ffffff', '#ffcb1f', '#ff8a1e'], m.big ? 12 : 8);
         flash(at, m.big ? 0.55 : 0.22);
         if (who && m.big) {
@@ -1291,7 +1307,15 @@ export default {
         k.after(p, 0.1, (p) => say(p, 'crowbar_hook', p.p));
       }
       blow(p, o, d, s, mine, m, 3.6, 0.5, (at, who) => {
-        say(p, 'crowbar_clank', at, { pitch: (who ? 0.84 : 1.1) * (m.hook ? 0.8 : m.dir > 0 ? 1 : 1.12) });
+        let pitch2;
+        if (m.hook) {
+          pitch2 = 0.8;
+        } else if (m.dir > 0) {
+          pitch2 = 1;
+        } else {
+          pitch2 = 1.12;
+        }
+        say(p, 'crowbar_clank', at, { pitch: (who ? 0.84 : 1.1) * pitch2 });
         stars(at, m.hook ? 9 : 6, ['#ff7a10', '#ffcb1f', '#ffffff'], 10);
         flash(at, m.hook ? 0.5 : 0.32);
         if (!who) {
@@ -2146,7 +2170,15 @@ export default {
       blow(p, o, d, s, mine, m, 3.7, 0.48, (at) => {
         const c = hueOf(0),
           c2 = hueOf(0.33);
-        say(p, 'glowstick_zap', at, { pitch: m.last ? 0.75 : m.dir > 0 ? 1 : 1.19 });
+        let pitch3;
+        if (m.last) {
+          pitch3 = 0.75;
+        } else if (m.dir > 0) {
+          pitch3 = 1;
+        } else {
+          pitch3 = 1.19;
+        }
+        say(p, 'glowstick_zap', at, { pitch: pitch3 });
         stars(at, m.last ? 14 : 8, ['#ffffff', c, c2], m.last ? 15 : 11);
         flash(at, m.last ? 0.7 : 0.4, c);
         ring(at, m.last ? 3.2 : 1.9, 0.26, c);

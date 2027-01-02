@@ -171,7 +171,7 @@ export default {
   },
   // a whip as tall as a house, and a valley that answers
   sniper: {
-    sound({ take, tail, dip, noise }) {
+    sound({ take, tail, dip }) {
       take(
         'sniper',
         1,

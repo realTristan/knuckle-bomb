@@ -36,7 +36,11 @@ function roomy(p, s = 1) {
 const fling = (q, x, y, z) => {
   q.v.y = max(q.v.y, 0);
   q.ground = false;
-  q.zombie ? q.v.add(t4.set(x, y, z)) : k.shove(q, t4.set(x, y, z));
+  if (q.zombie) {
+    q.v.add(t4.set(x, y, z));
+  } else {
+    k.shove(q, t4.set(x, y, z));
+  }
 };
 function part(g, key, size = 1, y = 0) {
   const m = G.assets.mesh(key);
@@ -452,7 +456,15 @@ function drag(s, dt) {
     if (l > PULL) {
       continue;
     }
-    const f = (q.zombie ? 24 : q.id === s.by ? 24 : 48) * (1.1 - l / PULL) * dt;
+    let fBy;
+    if (q.zombie) {
+      fBy = 24;
+    } else if (q.id === s.by) {
+      fBy = 24;
+    } else {
+      fBy = 48;
+    }
+    const f = fBy * (1.1 - l / PULL) * dt;
     q.v.addScaledVector(t2.divideScalar(l || 1), f);
     if (q.ground && !q.zombie) {
       q.v.y = max(q.v.y, 1.6);
@@ -811,9 +823,11 @@ const padShot = {
       if (h?.pl || h?.veh) {
         t1.copy(s.v).normalize().y += 0.7;
         if (s.mine) {
-          h.pl
-            ? k.hurt(h.pl, 12, s.by, 'trampo', t1.normalize(), { knock: 24 })
-            : k.hurtVehicle(h.veh, 12, s.by, 'trampo');
+          if (h.pl) {
+            k.hurt(h.pl, 12, s.by, 'trampo', t1.normalize(), { knock: 24 });
+          } else {
+            k.hurtVehicle(h.veh, 12, s.by, 'trampo');
+          }
         }
         boing(s, false, 1.3);
         s.skip = h.pl?.id;
@@ -979,7 +993,14 @@ export default {
     ),
     hold: { p: [-0.4, 1.05, 0.35], s: 0.55, k: 1.6, one: 1 },
     move(b, m) {
-      const here = m.k >= 0 ? ramp(m.k, 0.45, 0.85) : m.act < 0.12 ? 0 : ramp(m.act, 0.3, 0.7);
+      let here;
+      if (m.k >= 0) {
+        here = ramp(m.k, 0.45, 0.85);
+      } else if (m.act < 0.12) {
+        here = 0;
+      } else {
+        here = ramp(m.act, 0.3, 0.7);
+      }
       grow(b.pal, here, 0, 0.1, 0.5);
       b.pal.position.y += abs(sin(m.t * 4)) * 0.025;
       grow(b.tail, here, 0, 0.1, 0.5);
@@ -1211,7 +1232,14 @@ export default {
     ),
     hold: { p: [-0.4, 1, 0.38], s: 0.55, k: 1.6, one: 1 },
     move(b, m) {
-      const here = m.k >= 0 ? ramp(m.k, 0.45, 0.85) : m.act < 0.1 ? 0 : ramp(m.act, 0.25, 0.55);
+      let here;
+      if (m.k >= 0) {
+        here = ramp(m.k, 0.45, 0.85);
+      } else if (m.act < 0.1) {
+        here = 0;
+      } else {
+        here = ramp(m.act, 0.25, 0.55);
+      }
       grow(b.puck, here, 0, 0.1, 0.5);
       b.puck.position.y += 0.25 * bump(here, 0.2, 1);
       grow(b.lamp, here * (sin(m.t * 6) > 0.6 ? 1.35 : 1), 0, 0.1, 0.5);
@@ -1322,7 +1350,14 @@ export default {
     hold: { p: [0, 0.98, 0.45], s: 0.6, k: 1.5 },
     move(b, m) {
       // the next one climbs on
-      const here = m.k >= 0 ? ramp(m.k, 0.72, 0.95) : m.act < 0.15 ? 0 : 1;
+      let here;
+      if (m.k >= 0) {
+        here = ramp(m.k, 0.72, 0.95);
+      } else if (m.act < 0.15) {
+        here = 0;
+      } else {
+        here = 1;
+      }
       grow(b.pal, here, 0, 0.15, 0.44);
       b.pal.position.y += 0.35 * bump(here, 0.2, 1) + abs(sin(m.t * 3)) * 0.02;
       hinge(b.stick, 'x', sin(m.t * 9) * (m.k >= 0 && m.k < 0.7 ? 0.3 : 0.05), 0, 0.17, 0.24);
@@ -1437,7 +1472,14 @@ export default {
     },
     hold: { p: [-0.36, 0.96, 0.3], s: 0.66, k: 2.2 },
     move(b, m) {
-      const here = m.k >= 0 ? ramp(m.k, 0.45, 0.75) : m.act < 0.1 ? 0 : ramp(m.act, 0.35, 0.6);
+      let here;
+      if (m.k >= 0) {
+        here = ramp(m.k, 0.45, 0.75);
+      } else if (m.act < 0.1) {
+        here = 0;
+      } else {
+        here = ramp(m.act, 0.35, 0.6);
+      }
       grow(b.pad, here, 0, 0.18, 1.38);
       b.pad.position.z += 0.3 * bump(here, 0.3, 1) + sin(m.t * 4) * 0.008;
     },

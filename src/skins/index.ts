@@ -27,8 +27,17 @@ export const GEARS = [gearA, gearB, gearC, gearH, gearI, gearP, gearQ, gearR];
 // a skin without a colour is only a name and a price so far, and nobody gets to see it
 export const drawn = (i) => i === 0 || !!ALL[i]?.color;
 // what can be worn, cheapest first, then the rank skins (tier 1 to 7) and those of a prestige (pres 1 to 10) and the ones to win (won, js/trophies.js), which have no rank or price
-const place = (i) =>
-  ALL[i].won ? 3000 + ALL[i].won : ALL[i].pres ? 2000 + ALL[i].pres : ALL[i].tier ? 1000 + ALL[i].tier : ALL[i].rank;
+const place = (i) => {
+  if (ALL[i].won) {
+    return 3000 + ALL[i].won;
+  } else if (ALL[i].pres) {
+    return 2000 + ALL[i].pres;
+  } else if (ALL[i].tier) {
+    return 1000 + ALL[i].tier;
+  } else {
+    return ALL[i].rank;
+  }
+};
 export const ORDER = ALL.map((_, i) => i)
   .filter((i) => drawn(i) && !ALL[i].mastery)
   .sort((x, y) => place(x) - place(y) || x - y);

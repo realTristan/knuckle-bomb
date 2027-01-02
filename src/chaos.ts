@@ -47,16 +47,9 @@ const M4 = new THREE.Matrix4(),
   S = V(),
   T = V(),
   COL = new THREE.Color();
-let marks,
-  rings,
-  pianos = [],
-  rocks = [],
-  cubes,
-  tiles,
-  nanas,
-  nanaInk,
-  bomb,
-  ring;
+const pianos = [],
+  rocks = [];
+let marks, rings, cubes, tiles, nanas, nanaInk, bomb, ring;
 
 function put(mesh, i, x, y, z, s, rx = 0, ry = 0, rz = 0) {
   mesh.setMatrixAt(
@@ -629,7 +622,7 @@ const EV = {
         ui('Take cover');
       }
     },
-    tick(a, dt) {
+    tick(a) {
       if (a.done) {
         return;
       }

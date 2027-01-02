@@ -1217,7 +1217,15 @@ function match(c, p) {
   if (p.mix && l < 0.75) {
     return p.mix[(C[0] * 3 + C[1] * 5 + C[2] * 7) % p.mix.length];
   }
-  return p.pal[l > 0.7 ? 0 : l > 0.36 ? 1 : 2];
+  let picked;
+  if (l > 0.7) {
+    picked = 0;
+  } else if (l > 0.36) {
+    picked = 1;
+  } else {
+    picked = 2;
+  }
+  return p.pal[picked];
 }
 export function dyed(c) {
   if (!pal || typeof c !== 'string' || c[0] != '#') {

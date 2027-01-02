@@ -3,7 +3,15 @@ const TAU = Math.PI * 2;
 // 0 to 1 and round again, each piece at its own time
 const turn = (t, speed, i, n) => (t * speed + i / n) % 1;
 // pops out with a bounce, stays, shrinks away
-const grow = (k) => (k < 0.18 ? Math.sin((k / 0.18) * 2.1) * 1.16 : k > 0.9 ? Math.max(0.001, (1 - k) * 10) : 1);
+const grow = (k) => {
+  if (k < 0.18) {
+    return Math.sin((k / 0.18) * 2.1) * 1.16;
+  } else if (k > 0.9) {
+    return Math.max(0.001, (1 - k) * 10);
+  } else {
+    return 1;
+  }
+};
 const orbit = (o, a, r, b, z) => o.position.set(Math.cos(a) * r, b.c + Math.sin(a) * r, z);
 // a drop that swells under the gun, lets go and falls
 const drip = (o, k, b, u, a = Math.PI) => {
@@ -60,28 +68,30 @@ export default [
         p.tone('sine', 7400, 900, d * 0.6, v * 0.4, { dl: t, sw: d * 0.2 });
       };
       if (q) {
-        return n % 3 == 2
-          ? 0
-          : n % 3
-            ? take(
-                '*ice tick',
-                0.08,
-                (p) => {
-                  p.struck('glass', 2100, 1, { d: 0.1, hard: 2 });
-                  p.noise('highpass', 5200, 3800, 0.04, 0.8, { grain: 700 });
-                },
-                0.5,
-              )
-            : take(
-                '*ice q',
-                0.24,
-                (p) => {
-                  p.struck('glass', 2600, 0.5, { d: 0.1, hard: 2 });
-                  run(p, 0.004, 1, 0.2);
-                },
-                0.8,
-                { rate: [1, 1.26, 0.84, 1.12][(n / 3) % 4], wild: 0.05 },
-              );
+        if (n % 3 == 2) {
+          return 0;
+        } else if (n % 3) {
+          return take(
+            '*ice tick',
+            0.08,
+            (p) => {
+              p.struck('glass', 2100, 1, { d: 0.1, hard: 2 });
+              p.noise('highpass', 5200, 3800, 0.04, 0.8, { grain: 700 });
+            },
+            0.5,
+          );
+        } else {
+          return take(
+            '*ice q',
+            0.24,
+            (p) => {
+              p.struck('glass', 2600, 0.5, { d: 0.1, hard: 2 });
+              run(p, 0.004, 1, 0.2);
+            },
+            0.8,
+            { rate: [1, 1.26, 0.84, 1.12][(n / 3) % 4], wild: 0.05 },
+          );
+        }
       }
       take(
         '*ice',
@@ -797,8 +807,16 @@ export default [
     gear: ['a_leaf', 'a_leaf', 'a_leaf', 'a_curl', 'a_curl', 'a_bloom', 'a_bloom'],
     at(o, i, t, b) {
       b.sit(o, [0.1, 0.42, 0.74, 0.26, 0.6, 0.3, 0.88][i], [0.3, -0.5, 0.55, -0.35, 0.25, 1.15, 0.1][i], 0);
-      const k = turn(t, 0.13, i * 3, 7),
-        s = Math.max(0.001, k < 0.3 ? Math.sin((k / 0.3) * 2) * 1.09 : k > 0.94 ? (1 - k) * 16 : 1);
+      const k = turn(t, 0.13, i * 3, 7);
+      let sBy;
+      if (k < 0.3) {
+        sBy = Math.sin((k / 0.3) * 2) * 1.09;
+      } else if (k > 0.94) {
+        sBy = (1 - k) * 16;
+      } else {
+        sBy = 1;
+      }
+      const s = Math.max(0.001, sBy);
       if (i > 4) {
         o.rotateX(-1.57);
         o.rotateZ(t * 0.6);
@@ -928,8 +946,15 @@ export default [
         return;
       }
       // the panda hides, looks out, looks around
-      const k = (t * 0.22) % 1,
-        up = k < 0.08 ? k / 0.08 : k > 0.8 ? Math.max(0, 1 - (k - 0.8) / 0.06) : 1;
+      const k = (t * 0.22) % 1;
+      let up;
+      if (k < 0.08) {
+        up = k / 0.08;
+      } else if (k > 0.8) {
+        up = Math.max(0, 1 - (k - 0.8) / 0.06);
+      } else {
+        up = 1;
+      }
       b.sit(o, 0.32, 0.35, -0.24 + 0.24 * up);
       o.rotateY(1.2 + Math.sin(t * 1.6) * 0.9 * up);
       o.rotateZ(0.12 * Math.sin(t * 5) * up);

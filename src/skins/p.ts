@@ -203,20 +203,22 @@ export default [
         p.noise('bandpass', 2600, 800, 0.035, v, { dl: t, a: 0.001 });
       };
       if (q) {
-        return n % 4 == 0
-          ? take(
-              '*viper snap',
-              0.14,
-              (p) => {
-                snap(p, 0.02, 1);
-                p.tone('sine', 520, 160, 0.07, 0.7);
-              },
-              0.9,
-              { wild: 0.08 },
-            )
-          : n % 4 == 2
-            ? take('*viper tss', 0.12, (p) => hiss(p, 0, 0.09, 1), 0.8, { takes: 4 })
-            : 0;
+        if (n % 4 == 0) {
+          return take(
+            '*viper snap',
+            0.14,
+            (p) => {
+              snap(p, 0.02, 1);
+              p.tone('sine', 520, 160, 0.07, 0.7);
+            },
+            0.9,
+            { wild: 0.08 },
+          );
+        } else if (n % 4 == 2) {
+          return take('*viper tss', 0.12, (p) => hiss(p, 0, 0.09, 1), 0.8, { takes: 4 });
+        } else {
+          return 0;
+        }
       }
       take('*viper', 0.65, (p) => {
         hiss(p, 0, 0.34, 1);
@@ -418,28 +420,30 @@ export default [
       };
       const ha = (p, t, f, d, v) => p.say('a', [f, f * 0.8], d, v, { dl: t, size: 0.6, rough: 1, breath: 0.35 });
       if (q) {
-        return n % 16 == 15
-          ? take(
-              '*hell heh',
-              0.2,
-              (p) => {
-                ha(p, 0, 120, 0.08, 1);
-                ha(p, 0.09, 100, 0.09, 0.9);
-              },
-              1,
-            )
-          : n % 2
-            ? 0
-            : take(
-                '*hell q',
-                0.11,
-                (p) => {
-                  p.struck('wood', 380, 0.8, { d: 0.06, hard: 2 });
-                  link(p, 0.01, p.rr(1100, 1900), 1);
-                },
-                0.75,
-                { takes: 5, wild: 0.1 },
-              );
+        if (n % 16 == 15) {
+          return take(
+            '*hell heh',
+            0.2,
+            (p) => {
+              ha(p, 0, 120, 0.08, 1);
+              ha(p, 0.09, 100, 0.09, 0.9);
+            },
+            1,
+          );
+        } else if (n % 2) {
+          return 0;
+        } else {
+          return take(
+            '*hell q',
+            0.11,
+            (p) => {
+              p.struck('wood', 380, 0.8, { d: 0.06, hard: 2 });
+              link(p, 0.01, p.rr(1100, 1900), 1);
+            },
+            0.75,
+            { takes: 5, wild: 0.1 },
+          );
+        }
       }
       take('*hell', 0.85, (p) => {
         chains(p, 0, 1);

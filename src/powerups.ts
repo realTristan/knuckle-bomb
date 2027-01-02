@@ -46,10 +46,17 @@ const play = (n, o) => G.audio?.play?.(n, o);
 
 export const has = (p, k) => p.up?.[k] > G.time;
 // what the bodies of players and bots ask for
-export const run = (p) =>
-  (has(p, 'speed') ? 1.4 : 1) *
-  (G.mode == 'horror' ? p.pace || 1 : G.mode == 'zombie' && G.zombies.isDown(p) ? 0.18 : 1) *
-  (G.variant?.pace?.(p) || 1);
+export const run = (p) => {
+  let picked;
+  if (G.mode == 'horror') {
+    picked = p.pace || 1;
+  } else if (G.mode == 'zombie' && G.zombies.isDown(p)) {
+    picked = 0.18;
+  } else {
+    picked = 1;
+  }
+  return (has(p, 'speed') ? 1.4 : 1) * picked * (G.variant?.pace?.(p) || 1);
+};
 export const spring = (p) => (has(p, 'jump') ? 1.55 : 1);
 // shooting gives it away for a moment
 const hidden = (p) => has(p, 'ghost') && !(G.time - p.loudT < LOUD);

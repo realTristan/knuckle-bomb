@@ -391,7 +391,15 @@ export default {
         f(q, c) {
           const b = behind(p, q);
           c.y = max(c.y, 0) + (last || b ? 0.35 : 0.1);
-          k.hurt(q, b ? 50 : m.dmg, p.id, 'butterfly', c.normalize(), { knock: b ? 12 : last ? 13 : 2 });
+          let knock;
+          if (b) {
+            knock = 12;
+          } else if (last) {
+            knock = 13;
+          } else {
+            knock = 2;
+          }
+          k.hurt(q, b ? 50 : m.dmg, p.id, 'butterfly', c.normalize(), { knock });
           if (b) {
             k.state(p).cool = 0.5;
           }
@@ -399,10 +407,34 @@ export default {
       });
       land(p, 0.06, 3.2, 0.6, (at, who) => {
         const b = who && behind(p, who);
-        say(p, b ? 'butterfly_back' : who ? 'butterfly_flesh' : 'butterfly_wall', at, { pitch: last ? 0.85 : 1 });
-        feel(p, who, b ? 0.5 : last ? 0.22 : 0.1);
+        let picked;
+        if (b) {
+          picked = 'butterfly_back';
+        } else if (who) {
+          picked = 'butterfly_flesh';
+        } else {
+          picked = 'butterfly_wall';
+        }
+        say(p, picked, at, { pitch: last ? 0.85 : 1 });
+        let picked2;
+        if (b) {
+          picked2 = 0.5;
+        } else if (last) {
+          picked2 = 0.22;
+        } else {
+          picked2 = 0.1;
+        }
+        feel(p, who, picked2);
         bite(p, b ? 0.1 : 0.035);
-        stars(at, b ? 16 : last ? 8 : 4, QUICK, b ? 14 : 8);
+        let picked3;
+        if (b) {
+          picked3 = 16;
+        } else if (last) {
+          picked3 = 8;
+        } else {
+          picked3 = 4;
+        }
+        stars(at, picked3, QUICK, b ? 14 : 8);
         k.puff(at, { s: last ? 0.32 : 0.2, c2: '#ff7a10', life: 0.12 });
         if (b) {
           k.G.fx?.ring?.(at, 2.6, 0.3, '#ff7a10', 0);
@@ -1040,7 +1072,7 @@ export default {
         g.visible = !away('cleaver', holder(b, m));
       }
     },
-    sound({ take, rr }) {
+    sound({ take }) {
       take(
         'cleaver',
         0.4,
@@ -1496,8 +1528,15 @@ export default {
     },
     hold: { p: [-0.38, 0.98, 0.24], s: 0.76, k: 1.4 },
     move(b, m) {
-      const out = away('buzzsaw', holder(b, m)),
-        v = m.charge ? 8 + 50 * m.charge : m.inspect ? 16 : 1.2;
+      const out = away('buzzsaw', holder(b, m));
+      let v;
+      if (m.charge) {
+        v = 8 + 50 * m.charge;
+      } else if (m.inspect) {
+        v = 16;
+      } else {
+        v = 1.2;
+      }
       b.rev = (b.rev || 0) + (v - (b.rev || 0)) * min(1, m.dt * (v > (b.rev || 0) ? 12 : 2.5));
       b.q = (b.q || 0) + b.rev * m.dt;
       // a new one grows when it was lost, the old one only has to click in

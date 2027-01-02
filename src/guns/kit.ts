@@ -7,7 +7,15 @@ import * as util from '../weapons/util.ts';
 import type { ArmsKit } from '../types/arms.ts';
 export const bump = (k, from = 0, to = 1) =>
   k <= from || k >= to ? 0 : Math.sin(((k - from) / (to - from)) * Math.PI);
-export const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+export const ease = (k) => {
+  if (k <= 0) {
+    return 0;
+  } else if (k >= 1) {
+    return 1;
+  } else {
+    return k * k * (3 - 2 * k);
+  }
+};
 // 0 before a, 1 after b, smooth between
 export const ramp = (k, a, b) => ease((k - a) / (b - a));
 // turn a part of a gun around a point in gun space, for a hinge or an axle

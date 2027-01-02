@@ -290,19 +290,21 @@ export default [
         p.tone('sawtooth', 130, 190, d, v * 0.7, { dl: t, fm: [7.3, 5, 3], stay: 0.8 });
       };
       if (q) {
-        return n % 4 == 3
-          ? 0
-          : n % 4 == 2
-            ? take(
-                '*volt krak',
-                0.22,
-                (p) => {
-                  p.noise('highpass', 4200, 900, 0.05, 1.4, { a: 0.0004 });
-                  p.noise('bandpass', 1900, 300, 0.18, 1.2);
-                },
-                1,
-              )
-            : take('*volt q', 0.07, (p) => arc(p, 0, p.rr(0.03, 0.065), 1), 0.8, { takes: 6, wild: 0.25 });
+        if (n % 4 == 3) {
+          return 0;
+        } else if (n % 4 == 2) {
+          return take(
+            '*volt krak',
+            0.22,
+            (p) => {
+              p.noise('highpass', 4200, 900, 0.05, 1.4, { a: 0.0004 });
+              p.noise('bandpass', 1900, 300, 0.18, 1.2);
+            },
+            1,
+          );
+        } else {
+          return take('*volt q', 0.07, (p) => arc(p, 0, p.rr(0.03, 0.065), 1), 0.8, { takes: 6, wild: 0.25 });
+        }
       }
       take('*volt', 0.95, (p) => {
         arc(p, 0, 0.035, 0.5);

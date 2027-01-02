@@ -449,7 +449,17 @@ export default {
       );
       grow(b.fork, min(1, r * 4), 0, 0.3, -0.2);
       b.fork.position.y -= 0.36 * (1 - r);
-      const q = turning(b, m, m.inspect ? 9 : m.k >= 0 ? -7 * bump(m.k, 0, 0.5) : m.act < 0.25 ? -16 : 0, 12);
+      let qBy;
+      if (m.inspect) {
+        qBy = 9;
+      } else if (m.k >= 0) {
+        qBy = -7 * bump(m.k, 0, 0.5);
+      } else if (m.act < 0.25) {
+        qBy = -16;
+      } else {
+        qBy = 0;
+      }
+      const q = turning(b, m, qBy, 12);
       hinge(b.wheels, 'x', q, 0, -0.14, 0.3);
       hinge(b.back, 'x', q, 0, -0.14, -0.5);
     },
@@ -620,14 +630,17 @@ export default {
     },
     hold: { p: [-0.34, 0.95, 0.28], s: 0.7, k: 0.5 },
     move(b, m) {
-      hinge(
-        b.key,
-        'x',
-        turning(b, m, m.fire ? 7 : m.k >= 0 ? 24 * bump(m.k, 0, 0.85) : m.inspect ? 3 : 0),
-        0,
-        0.08,
-        -1,
-      );
+      let picked;
+      if (m.fire) {
+        picked = 7;
+      } else if (m.k >= 0) {
+        picked = 24 * bump(m.k, 0, 0.85);
+      } else if (m.inspect) {
+        picked = 3;
+      } else {
+        picked = 0;
+      }
+      hinge(b.key, 'x', turning(b, m, picked), 0, 0.08, -1);
       b.key.position.z += 0.05 * bump(m.act, 0, 0.12);
     },
     // thoop, splat
@@ -787,7 +800,14 @@ export default {
     },
     hold: { p: [-0.36, 0.96, 0.28], s: 0.74, k: 1.7 },
     move(b, m) {
-      const chat = m.k >= 0 ? bump(m.k, 0.55, 0.95) : m.inspect ? 1 : bump(m.act, 0.18, 0.6);
+      let chat;
+      if (m.k >= 0) {
+        chat = bump(m.k, 0.55, 0.95);
+      } else if (m.inspect) {
+        chat = 1;
+      } else {
+        chat = bump(m.act, 0.18, 0.6);
+      }
       hinge(b.jaw, 'x', 0.62 * bump(m.act, -0.03, 0.24) + 0.22 * abs(sin(m.t * 24)) * chat, 0, 0.05, 0.95);
       hinge(b.crank, 'x', -2 * PI * (m.k >= 0 ? 2 * ramp(m.k, 0.2, 0.6) : ramp(m.act, 0.1, 0.6)), 0, 0, -0.3);
     },
@@ -987,7 +1007,15 @@ export default {
     },
     hold: { p: [-0.36, 0.94, 0.28], s: 0.7, k: 0.15 },
     move(b, m) {
-      const q = turning(b, m, m.fire && m.k < 0 ? 15 : m.inspect ? 3 : 0, 5);
+      let qBy2;
+      if (m.fire && m.k < 0) {
+        qBy2 = 15;
+      } else if (m.inspect) {
+        qBy2 = 3;
+      } else {
+        qBy2 = 0;
+      }
+      const q = turning(b, m, qBy2, 5);
       hinge(b.roll, 'x', -q, 0, -0.02, 0);
       const f = min(1, (b.v || 0) / 9);
       hinge(b.sheet, 'x', f * (0.35 + 0.3 * sin(m.t * 23)) + 0.05 * sin(m.t * 2), 0, -0.1, 0.125);
@@ -1331,7 +1359,15 @@ export default {
     },
     hold: { toss: 1, p: [-0.3, 0.98, 0.34], s: 0.7 },
     move(b, m) {
-      b.q = (b.q || 0) + m.dt * (m.inspect ? 9 : m.act < 1 ? 14 : 0.5);
+      let picked2;
+      if (m.inspect) {
+        picked2 = 9;
+      } else if (m.act < 1) {
+        picked2 = 14;
+      } else {
+        picked2 = 0.5;
+      }
+      b.q = (b.q || 0) + m.dt * picked2;
       hinge(b.hands, 'z', -b.q, 0, 0.05);
       hinge(b.hammer, 'z', m.inspect > 0.35 && m.inspect < 0.7 ? 0.3 * sin(m.t * 80) : 0, 0, 0.46);
     },
@@ -1534,7 +1570,14 @@ export default {
         wob = m.act < 0.8 ? sin(m.act * 70) * exp(-m.act * 7) : 0,
         q = 0.1 + 0.9 * c - 0.16 * wob;
       along(b.string, 'z', q, 0.1);
-      const on = c ? 1 : m.k >= 0 ? ramp(m.k, 0.85, 1) : ramp(m.act, 0.12, 0.28);
+      let on;
+      if (c) {
+        on = 1;
+      } else if (m.k >= 0) {
+        on = ramp(m.k, 0.85, 1);
+      } else {
+        on = ramp(m.act, 0.12, 0.28);
+      }
       grow(b.arrow, on, 0, 0.04, 0);
       b.arrow.position.z += 0.12 - 0.5 * q;
     },
@@ -1740,7 +1783,16 @@ export default {
     },
     hold: { p: [-0.35, 0.94, 0.28], s: 0.72, k: 0.4 },
     move(b, m) {
-      const busy = m.fire && m.k < 0 ? 1 : m.k >= 0 ? 0.6 * bump(m.k) : m.inspect ? 0.5 : 0;
+      let busy;
+      if (m.fire && m.k < 0) {
+        busy = 1;
+      } else if (m.k >= 0) {
+        busy = 0.6 * bump(m.k);
+      } else if (m.inspect) {
+        busy = 0.5;
+      } else {
+        busy = 0;
+      }
       hinge(b.drum, 'x', turning(b, m, 24 * busy, 7), 0, 0.24, 0.24);
       b.up = (b.up || 0) + (busy - (b.up || 0)) * min(1, m.dt * 7);
       const s = 0.55 + 0.75 * b.up + 0.1 * sin(m.t * 47) * b.up;
@@ -1818,7 +1870,7 @@ export default {
     range: 34,
     hit: 5.6,
     zoom: { fov: 1.6, spread: 1, move: 0.7 },
-    fire(p, o, d, seed, mine, x) {
+    fire(p, o, d, seed, mine) {
       const G = k.G;
       let s = k.live.find((s) => s.type == 'laser' && s.by === p.id);
       if (!s) {
@@ -1833,8 +1885,15 @@ export default {
         K = k.state(p),
         h = k.rayPlayers(o, d, w.t, p.id, 0.1),
         car = k.hitCar(o, d, h ? h.t : w.t, p.id),
-        q = car ? null : h?.pl,
-        far = car ? car.t : h ? h.t : w.t;
+        q = car ? null : h?.pl;
+      let far;
+      if (car) {
+        far = car.t;
+      } else if (h) {
+        far = h.t;
+      } else {
+        far = w.t;
+      }
       if (q) {
         K.warm = K.hot === q.id && G.time - K.hotT < 0.35 ? min(1, (K.warm || 0) + 0.075) : 0;
         K.hot = q.id;
@@ -1910,8 +1969,16 @@ export default {
             w = k.rayWorld(e, d, 36).t,
             h = k.rayPlayers(e, d, w, s.by, 0.1),
             c = k.hitCar(e, d, h ? h.t : w, s.by);
-          const end = (s.end = e.addScaledVector(d, c ? c.t : h ? h.t : w)),
-            at = k.muzzle(o, k.V()),
+          let endBy;
+          if (c) {
+            endBy = c.t;
+          } else if (h) {
+            endBy = h.t;
+          } else {
+            endBy = w;
+          }
+          const end = (s.end = e.addScaledVector(d, endBy));
+          const at = k.muzzle(o, k.V()),
             go = end.clone().sub(at),
             l = go.length(),
             t = k.G.time,
@@ -2188,12 +2255,28 @@ export default {
         back = m.k >= 0 ? ramp(m.k, 0.8, 1) : ramp(a, 0.2, 0.42);
       b.train.visible = c > 0 || out || back > 0.02;
       grow(b.train, c || out ? 1 : max(0.01, back), 0, 0.1, -0.3);
-      b.train.position.z += c ? -0.06 * c + 0.025 * sin(m.t * 90) * c : out ? a * 17 : 0.2 * (1 - back);
+      let picked3;
+      if (c) {
+        picked3 = -0.06 * c + 0.025 * sin(m.t * 90) * c;
+      } else if (out) {
+        picked3 = a * 17;
+      } else {
+        picked3 = 0.2 * (1 - back);
+      }
+      b.train.position.z += picked3;
       if (m.inspect) {
         b.train.position.z += 0.55 * (1 - cos(m.inspect * PI * 2));
       }
       // the signal says when it may go
-      b.sig = (b.sig ?? -0.75) + ((c >= 1 ? 0.55 : c ? -0.5 + 0.6 * c : -0.75) - (b.sig ?? -0.75)) * min(1, m.dt * 16);
+      let picked4;
+      if (c >= 1) {
+        picked4 = 0.55;
+      } else if (c) {
+        picked4 = -0.5 + 0.6 * c;
+      } else {
+        picked4 = -0.75;
+      }
+      b.sig = (b.sig ?? -0.75) + (picked4 - (b.sig ?? -0.75)) * min(1, m.dt * 16);
       hinge(b.signal, 'z', b.sig, -0.3, 0.68);
     },
     // a whole train comes out of it: the boiler goes, the whistle screams past

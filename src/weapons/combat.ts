@@ -4,7 +4,7 @@ import { MORE } from '../guns/index.ts';
 import { hitOf, knockOf, splashOf, spark as sparkUp, HURT } from '../upgrades.ts';
 import { kit } from '../guns/kit.ts';
 import { dye, ammoOf } from '../skins/ammo.ts';
-import { on, friend, riding, gap, centre, newSeed, puff, smoke, cube, spark, burst, sound } from './util.ts';
+import { on, friend, riding, gap, centre, newSeed, puff, cube, spark, burst, sound } from './util.ts';
 
 const d1 = V(),
   d2 = V(),

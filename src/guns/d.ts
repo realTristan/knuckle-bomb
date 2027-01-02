@@ -59,7 +59,11 @@ function rest(s, dt) {
 const fling = (q, x, y, z) => {
   q.v.y = max(q.v.y, 0);
   q.ground = false;
-  q.zombie ? q.v.add(t3.set(x, y, z)) : k.shove(q, t3.set(x, y, z));
+  if (q.zombie) {
+    q.v.add(t3.set(x, y, z));
+  } else {
+    k.shove(q, t3.set(x, y, z));
+  }
 };
 const dust = (p, n = 6, c = '#fff6e8', c2 = '#c9b199') =>
   k.burst(k.smoke, p, n, 3, 2, () => ({ s: k.rr(0.16, 0.3), c, c2, life: k.rr(0.25, 0.45) }));
@@ -262,7 +266,17 @@ export default {
       b.head.position.z += 0.28 * bump(show(m), 0.3, 0.62);
       b.head.rotation.z = sin(m.t * 3) * 0.12;
       b.head.rotation.y = sin(m.t * 1.7) * 0.1;
-      hinge(b.crank, 'x', spinUp(b, m, out ? 34 : m.act < 0.5 ? -50 : show(m) ? 9 : 0), 0, 0.18, -0.08);
+      let picked;
+      if (out) {
+        picked = 34;
+      } else if (m.act < 0.5) {
+        picked = -50;
+      } else if (show(m)) {
+        picked = 9;
+      } else {
+        picked = 0;
+      }
+      hinge(b.crank, 'x', spinUp(b, m, picked), 0, 0.18, -0.08);
     },
     // zzzip, clack: a strip of steel runs out faster and faster and bites
     sound({ take }) {
@@ -418,7 +432,15 @@ export default {
     },
     hold: { p: [-0.36, 0.96, 0.3], s: 0.7, k: 1 },
     move(b, m) {
-      hinge(b.drum, 'z', spinUp(b, m, m.k > 0.3 ? 40 : m.act < 0.4 ? 16 : 2.4, 4), 0, 0.1);
+      let picked2;
+      if (m.k > 0.3) {
+        picked2 = 40;
+      } else if (m.act < 0.4) {
+        picked2 = 16;
+      } else {
+        picked2 = 2.4;
+      }
+      hinge(b.drum, 'z', spinUp(b, m, picked2, 4), 0, 0.1);
     },
     // slosh, swash, sss: once around in the drum
     sound({ take }) {
@@ -674,18 +696,26 @@ export default {
           : max(1 - ramp(m.act, 0.3, 0.6), bump(show(m), 0.3, 0.8)) * ramp(m.act, -0.05, 0.04);
       b.a.position.x = -0.16 * open;
       b.b.position.x = 0.16 * open;
-      hinge(
-        b.arrow,
-        'z',
-        m.k >= 0
-          ? 1.3 - 2.6 * ease(m.k)
-          : m.act < 0.8
-            ? -1.3 + 0.6 * sin(m.act * 20) * exp(-m.act * 5)
-            : -1.3 + 0.05 * sin(m.t * 3),
-        0,
-        0.67,
-      );
-      hinge(b.wheel, 'x', spinUp(b, m, m.k >= 0 ? 13 : m.act < 0.5 ? -22 : show(m) ? 6 : 0), 0, 0.98, 0.36);
+      let picked3;
+      if (m.k >= 0) {
+        picked3 = 1.3 - 2.6 * ease(m.k);
+      } else if (m.act < 0.8) {
+        picked3 = -1.3 + 0.6 * sin(m.act * 20) * exp(-m.act * 5);
+      } else {
+        picked3 = -1.3 + 0.05 * sin(m.t * 3);
+      }
+      hinge(b.arrow, 'z', picked3, 0, 0.67);
+      let picked4;
+      if (m.k >= 0) {
+        picked4 = 13;
+      } else if (m.act < 0.5) {
+        picked4 = -22;
+      } else if (show(m)) {
+        picked4 = 6;
+      } else {
+        picked4 = 0;
+      }
+      hinge(b.wheel, 'x', spinUp(b, m, picked4), 0, 0.98, 0.36);
     },
     // bing, bonnng. Doors
     sound({ take, dip }) {
@@ -976,11 +1006,16 @@ export default {
       const w = k.rayWorld(o, d, 30),
         h = k.rayPlayers(o, d, w.t, p.id, 0.15),
         c = k.hitCar(o, d, h ? h.t : w.t, p.id);
-      const at = k
-          .V()
-          .copy(o)
-          .addScaledVector(d, c ? c.t : h ? h.t : w.t),
-        m = k.muzzle(p, k.V()),
+      let atBy;
+      if (c) {
+        atBy = c.t;
+      } else if (h) {
+        atBy = h.t;
+      } else {
+        atBy = w.t;
+      }
+      const at = k.V().copy(o).addScaledVector(d, atBy);
+      const m = k.muzzle(p, k.V()),
         l = at.distanceTo(m);
       // a jet of water
       for (let i = 0, n = min(14, 4 + l * 0.5); i < n; i++) {
@@ -1120,7 +1155,15 @@ export default {
         0.62,
         1.02,
       );
-      hinge(b.water, 'z', spinUp(b, m, m.act < 0.5 ? -24 : m.k >= 0 ? -14 : -3, 5), 0, 0.16);
+      let picked5;
+      if (m.act < 0.5) {
+        picked5 = -24;
+      } else if (m.k >= 0) {
+        picked5 = -14;
+      } else {
+        picked5 = -3;
+      }
+      hinge(b.water, 'z', spinUp(b, m, picked5, 5), 0, 0.16);
       hinge(
         b.chain,
         'x',
@@ -1287,9 +1330,11 @@ export default {
               t1.copy(s.v).normalize().y += 0.35;
               k.sound('bed_boing', s.p, { pitch: 1.2 });
               if (s.mine) {
-                h.pl
-                  ? k.hurt(h.pl, 40, s.by, 'bed', t1.normalize(), { knock: 27 })
-                  : k.hurtVehicle(h.veh, 40, s.by, 'bed');
+                if (h.pl) {
+                  k.hurt(h.pl, 40, s.by, 'bed', t1.normalize(), { knock: 27 });
+                } else {
+                  k.hurtVehicle(h.veh, 40, s.by, 'bed');
+                }
               }
               feathers(s.p);
               s.hit.push(h.veh || h.pl.id);
@@ -1383,7 +1428,14 @@ export default {
     },
     hold: { p: [-0.36, 0.94, 0.3], s: 0.7, k: 2.2 },
     move(b, m) {
-      const gone = m.k >= 0 ? ramp(m.k, 0.45, 0.7) : m.act < 0.09 ? 1 : ramp(m.act, 0.3, 0.55);
+      let gone;
+      if (m.k >= 0) {
+        gone = ramp(m.k, 0.45, 0.7);
+      } else if (m.act < 0.09) {
+        gone = 1;
+      } else {
+        gone = ramp(m.act, 0.3, 0.55);
+      }
       grow(b.mat, m.act < 0.09 && m.k < 0 ? 1 : gone, 0, 0.2, 0.2);
       b.mat.position.z += m.act < 0.09 && m.k < 0 ? m.act * 12 : 0;
       b.mat.position.y += 0.15 * bump(gone, 0.5, 1);
@@ -1600,7 +1652,17 @@ export default {
     },
     hold: { p: [-0.34, 0.97, 0.26], s: 0.7, k: 0.9 },
     move(b, m) {
-      const q = spinUp(b, m, m.act < 0.35 ? 24 : m.k >= 0 ? -10 : show(m) ? 12 : 0, 5);
+      let qBy;
+      if (m.act < 0.35) {
+        qBy = 24;
+      } else if (m.k >= 0) {
+        qBy = -10;
+      } else if (show(m)) {
+        qBy = 12;
+      } else {
+        qBy = 0;
+      }
+      const q = spinUp(b, m, qBy, 5);
       hinge(b.a, 'x', q, 0, -0.2, -0.34);
       hinge(b.b, 'x', q, 0, -0.2, 0.14);
       hinge(b.c, 'x', q, 0, -0.2, 0.6);
@@ -1878,14 +1940,17 @@ export default {
     },
     hold: { p: [-0.34, 0.97, 0.32], s: 0.7, k: 1.5 },
     move(b, m) {
-      hinge(
-        b.fan,
-        'z',
-        spinUp(b, m, m.act < 0.7 ? 60 : m.k >= 0 ? 30 * bump(m.k) : show(m) ? 20 : 3, 5),
-        0,
-        0.22,
-        -0.47,
-      );
+      let picked6;
+      if (m.act < 0.7) {
+        picked6 = 60;
+      } else if (m.k >= 0) {
+        picked6 = 30 * bump(m.k);
+      } else if (show(m)) {
+        picked6 = 20;
+      } else {
+        picked6 = 3;
+      }
+      hinge(b.fan, 'z', spinUp(b, m, picked6, 5), 0, 0.22, -0.47);
       const w = exp(-m.act * 3) * +(m.act < 2);
       hinge(b.hair, 'x', 0.12 * sin(m.t * 2.3) + w * (0.35 + 0.2 * sin(m.t * 38)) + 0.3 * +(b.v > 15), 0, 0.38, 0.5);
       b.hair.scale.y = 1 + 0.3 * w;
@@ -2096,12 +2161,27 @@ export default {
     },
     hold: { p: [-0.34, 0.96, 0.3], s: 0.74, k: 0.8 },
     move(b, m) {
-      const back = m.k >= 0 ? ramp(m.k, 0.7, 0.95) : m.act < 0.04 ? 1 : ramp(m.act, 0.42, 0.62),
-        y = 0.12 * max(0, show(m) ? sin(show(m) * 20) : 0) + 0.4 * (1 - back);
+      let back;
+      if (m.k >= 0) {
+        back = ramp(m.k, 0.7, 0.95);
+      } else if (m.act < 0.04) {
+        back = 1;
+      } else {
+        back = ramp(m.act, 0.42, 0.62);
+      }
+      const y = 0.12 * max(0, show(m) ? sin(show(m) * 20) : 0) + 0.4 * (1 - back);
       grow(b.heli, back, 0, 0.25, 0.72);
       grow(b.rotor, back, 0, 0.25, 0.72);
       b.heli.position.y += y;
-      const q = spinUp(b, m, m.act < 0.7 || m.k > 0.6 ? 40 : show(m) ? 30 : 4);
+      let qBy2;
+      if (m.act < 0.7 || m.k > 0.6) {
+        qBy2 = 40;
+      } else if (show(m)) {
+        qBy2 = 30;
+      } else {
+        qBy2 = 4;
+      }
+      const q = spinUp(b, m, qBy2);
       b.rotor.rotation.y = q;
       const x = 0,
         z = 0.72 - 0.04 * 0.86;
@@ -2665,7 +2745,11 @@ function slip(s) {
 function gone(s, shot?) {
   k.sound('parents_nag', s.p, { pitch: 0.5, vol: 0.7 });
   k.puff(s.p, { s: 0.45, c: '#ffffff', c2: '#cfe3ef', life: 0.25 });
-  shot ? vanish(s, 'parents') : k.drop(s);
+  if (shot) {
+    vanish(s, 'parents');
+  } else {
+    k.drop(s);
+  }
 }
 const feathers = (p, n = 7) =>
   k.burst(k.cube, p, n, 4, 6, () => ({ c: '#ffffff', s: k.rr(0.08, 0.16), life: k.rr(0.8, 1.5), g: 5, drag: 2.5 }));

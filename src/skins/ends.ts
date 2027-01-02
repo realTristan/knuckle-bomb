@@ -1298,8 +1298,15 @@ const ENDS = {
         mem.a = rr(0, 6);
       }
       this.still = true;
-      const wild = more.neon ? 0.35 : more.holo ? 0.6 : 1,
-        on = more.neon && (t < 0.5 ? 1 : (n * 7) % 3 > 0);
+      let wild;
+      if (more.neon) {
+        wild = 0.35;
+      } else if (more.holo) {
+        wild = 0.6;
+      } else {
+        wild = 1;
+      }
+      const on = more.neon && (t < 0.5 ? 1 : (n * 7) % 3 > 0);
       this.a.u.eX.value.copy(this.r);
       this.bend(2, p.x, p.y, p.z, mem.much * wild * (1 - off1) * sc, 3 / sc, mem.seed);
       if (off1) {
@@ -1366,14 +1373,16 @@ const ENDS = {
       for (let i = 0, t = 0; t < 0.78; i++) {
         const d = pick([0.03, 0.045, 0.065]),
           f = pick([220, 330, 880, 1320, 147, 1760]);
-        Math.random() < 0.35
-          ? p.noise('bandpass', f * 4, f * 2, d, 0.9, { dl: t, q: 2, stay: 0.8 })
-          : p.tone('square', f, f * pick([1, 1, 2, 0.5]), d, 0.65, {
-              dl: t,
-              lp: 5000,
-              stay: 0.8,
-              fm: [pick([0.5, 1.41, 3]), rr(0, 3), 1],
-            });
+        if (Math.random() < 0.35) {
+          p.noise('bandpass', f * 4, f * 2, d, 0.9, { dl: t, q: 2, stay: 0.8 });
+        } else {
+          p.tone('square', f, f * pick([1, 1, 2, 0.5]), d, 0.65, {
+            dl: t,
+            lp: 5000,
+            stay: 0.8,
+            fm: [pick([0.5, 1.41, 3]), rr(0, 3), 1],
+          });
+        }
         t += d + pick([0, 0.015, 0.05]);
       }
       p.tone('sawtooth', 2400, 60, 0.2, 0.9, { dl: 0.84, lp: 4200 });
@@ -1391,12 +1400,15 @@ const ENDS = {
         h = 3 * sc * (1 - k);
       this.st.fx = 'stun';
       this.fade = 1 - ss(t, 1.22, 1.5);
-      this.paint(
-        more.paint ? cols[floor(t * 7) % cols.length] : more.hot && t < 0.4 ? cols[1] : cols[0],
-        0.88 * ss(t, 0, 0.25),
-        1,
-        more.hot ? 0.7 : 0.1,
-      );
+      let picked;
+      if (more.paint) {
+        picked = cols[floor(t * 7) % cols.length];
+      } else if (more.hot && t < 0.4) {
+        picked = cols[1];
+      } else {
+        picked = cols[0];
+      }
+      this.paint(picked, 0.88 * ss(t, 0, 0.25), 1, more.hot ? 0.7 : 0.1);
       this.bend(3, p.x, p.y, p.z, k * 0.985, 1.15, 3.2 * sc, t * 5);
       if (this.at(0.3)) {
         this.spot(p, cols[0], 4.4);
@@ -2680,7 +2692,7 @@ const ENDS = {
     air: 1,
     props: ['fishA', 'fishB'],
     go(t) {
-      const { sc, cols, c, off, mem } = this,
+      const { sc, cols, c, off } = this,
         up = back(ss(t, 0, 0.22)),
         pop = t >= 1.2;
       this.pivot = 1.45;
@@ -2920,7 +2932,7 @@ const ENDS = {
     T: 1.75,
     props: ['h_fist', 'h_ape', 'h_jaw', 'h_ember'],
     go(t) {
-      const { sc, cols, p, c, r } = this,
+      const { sc, cols, p, r } = this,
         HIT = 0.55,
         fall = clamp((t - 0.36) / (HIT - 0.36), 0, 1) ** 2,
         flat = ss(t, HIT - 0.03, HIT + 0.03);
@@ -3087,8 +3099,7 @@ const ENDS = {
         wind = ss(t, 0.02, 0.34),
         squeeze = ss(t, 0.36, 0.66),
         eaten = 0.92,
-        gone = ss(t, 1.4, 1.68),
-        a = this.facing(p);
+        gone = ss(t, 1.4, 1.68);
       this.st.fx = 'stun';
       this.still = t > 0.4;
       this.size.set(1 - 0.55 * squeeze, 1 + 0.45 * squeeze, 1 - 0.55 * squeeze);
@@ -3394,7 +3405,7 @@ const ENDS = {
     T: 1.75,
     props: ['p_tent', 'p_keye', 'p_iris', 'i_fish', 'i_bubble'],
     go(t) {
-      const { sc, cols, p, c, r } = this,
+      const { sc, cols, p, r } = this,
         rise = back(ss(t, 0.04, 0.3)),
         pull = ss(t, 0.78, 1.04),
         a = this.facing(p);
@@ -3813,8 +3824,8 @@ const ENDS = {
   reap: {
     T: 1.75,
     props: ['q_rscythe', 'q_rsoul', 'q_rskull'],
-    go(t, dt) {
-      const { sc, cols, p, c, r, off } = this,
+    go(t) {
+      const { sc, cols, p, c, r } = this,
         q = this.facing(p),
         CUT = 0.42;
       this.st.fx = t > CUT ? 'stun' : null;

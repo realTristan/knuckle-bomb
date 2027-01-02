@@ -1,7 +1,7 @@
 // Pack c: things to launch, throw and swing. What every field means is in README.md
 import { kit as k } from './kit.ts';
 import { bump, ease, ramp, hinge, grow } from './kit.ts';
-import { bits, fog, pose, mix, glide, inHand, others, land, feel, say, stars, back, streak, sweep } from './melee.ts';
+import { bits, fog, pose, mix, inHand, others, land, feel, say, stars, back, streak, sweep } from './melee.ts';
 const { sin, cos, abs, PI, min, max } = Math;
 const PARTY = ['#ee2f78', '#ffcb1f', '#4be1ff', '#35c46a', '#a35cff'];
 
@@ -420,13 +420,15 @@ export default {
     move(b, m) {
       const jump = bump(m.act, 0, 0.3),
         off = m.k >= 0 ? bump(m.k, 0.05, 0.95) : 0;
-      grow(
-        b.ball,
-        m.charge > 0 ? 0.6 + 0.75 * m.charge : m.k >= 0 ? ramp(m.k, 0.8, 1) * 0.7 : ramp(m.act, 0.06, 0.2) * 0.7,
-        0,
-        0.12,
-        1,
-      );
+      let picked;
+      if (m.charge > 0) {
+        picked = 0.6 + 0.75 * m.charge;
+      } else if (m.k >= 0) {
+        picked = ramp(m.k, 0.8, 1) * 0.7;
+      } else {
+        picked = ramp(m.act, 0.06, 0.2) * 0.7;
+      }
+      grow(b.ball, picked, 0, 0.12, 1);
       b.ball.position.z += 0.22 * (m.charge || 0);
       b.ball.rotation.z = 0;
       hinge(b.hat, 'x', -0.5 * jump - 1.1 * off + 0.05 * sin(m.t * 40) * (m.charge || 0), 0, 0.7, -0.1);
@@ -1021,9 +1023,25 @@ export default {
     },
     hold: { p: [-0.34, 0.95, 0.24], s: 0.74, k: 0.9 },
     move(b, m) {
-      b.v = (b.v || 0) + ((m.fire ? 30 : m.inspect ? 9 : 2) - (b.v || 0)) * min(1, m.dt * 6);
+      let picked2;
+      if (m.fire) {
+        picked2 = 30;
+      } else if (m.inspect) {
+        picked2 = 9;
+      } else {
+        picked2 = 2;
+      }
+      b.v = (b.v || 0) + (picked2 - (b.v || 0)) * min(1, m.dt * 6);
       b.q = ((b.q || 0) + b.v * m.dt) % (PI * 2);
-      spinUp(b.wheel, b.q, m.k >= 0 ? ramp(m.k, 0.6, 0.8) : m.act < 0.06 ? 0 : ramp(m.act, 0.08, 0.24), 0, 0.17, 1.14);
+      let picked3;
+      if (m.k >= 0) {
+        picked3 = ramp(m.k, 0.6, 0.8);
+      } else if (m.act < 0.06) {
+        picked3 = 0;
+      } else {
+        picked3 = ramp(m.act, 0.08, 0.24);
+      }
+      spinUp(b.wheel, b.q, picked3, 0, 0.17, 1.14);
     },
     // shwing ing ing ing: a cutter that spins
     sound({ take }) {
@@ -1685,12 +1703,19 @@ export default {
             who = k.rayPlayers(eye, d, reach, s.by, 0.3),
             from = s.p.clone();
           // it stops at whoever is in the way
-          const far = who ? max(0.7, who.t) : reach,
-            out = t < 0.2 ? sin(((t / 0.2) * PI) / 2) : t < 0.66 ? 1 : 1 - ease((t - 0.66) / 0.26),
-            to = k
-              .V()
-              .copy(eye)
-              .addScaledVector(d, min(9 * out, far));
+          const far = who ? max(0.7, who.t) : reach;
+          let out;
+          if (t < 0.2) {
+            out = sin(((t / 0.2) * PI) / 2);
+          } else if (t < 0.66) {
+            out = 1;
+          } else {
+            out = 1 - ease((t - 0.66) / 0.26);
+          }
+          const to = k
+            .V()
+            .copy(eye)
+            .addScaledVector(d, min(9 * out, far));
           to.y -= 0.25 * (1 - out);
           if (t > 0.2 && t < 0.66) {
             to.y += 0.18 * sin(t * 30);
@@ -1699,15 +1724,30 @@ export default {
             stars(to, 6, ['#ffcb1f', '#ffffff'], 8);
             k.sound('yoyo_tok', to, { vol: 0.7, pitch: 0.8 });
           }
-          s.p.lerp(to, min(1, dt * (t < 0.2 ? 60 : t < 0.66 ? 11 : 26)));
+          let picked4;
+          if (t < 0.2) {
+            picked4 = 60;
+          } else if (t < 0.66) {
+            picked4 = 11;
+          } else {
+            picked4 = 26;
+          }
+          s.p.lerp(to, min(1, dt * picked4));
           s.turn += dt * (t < 0.66 ? 42 : -42);
           if (t > 0.2 && t < 0.66 && (s.tick -= dt) < 0) {
             s.tick = 0.05;
             stars(s.p, 1, [s.n % 2 ? '#a98bff' : '#ffcb1f'], 6);
           }
           // once on the way out, a few bites while it hangs, once on the way back
-          const part = t < 0.2 ? 0 : t < 0.66 ? 1 + min(3, ((t - 0.2) / 0.115) | 0) : 9,
-            step = from.distanceTo(s.p),
+          let part;
+          if (t < 0.2) {
+            part = 0;
+          } else if (t < 0.66) {
+            part = 1 + min(3, ((t - 0.2) / 0.115) | 0);
+          } else {
+            part = 9;
+          }
+          const step = from.distanceTo(s.p),
             n = Math.ceil(step / 0.5) || 1,
             at = k.V();
           for (const q of k.G.targets()) {
@@ -1725,14 +1765,29 @@ export default {
             stars(at, part && part < 9 ? 3 : 7, ['#ffcb1f', '#a98bff', '#ffffff'], 9);
             k.sound('yoyo_tok', at, { vol: part && part < 9 ? 0.6 : 1, pitch: 1 + 0.1 * min(part, 5) });
             if (s.mine) {
-              k.hurt(
-                q,
-                part ? (part < 9 ? 9 : 16) : 24,
-                s.by,
-                'yoyo',
-                part < 9 ? k.V(d.x, max(d.y, 0.15), d.z) : k.V(-d.x, 0.35, -d.z),
-                { knock: part ? (part < 9 ? 1.5 : 15) : 7 },
-              );
+              let picked5;
+              if (part) {
+                if (part < 9) {
+                  picked5 = 9;
+                } else {
+                  picked5 = 16;
+                }
+              } else {
+                picked5 = 24;
+              }
+              let knock;
+              if (part) {
+                if (part < 9) {
+                  knock = 1.5;
+                } else {
+                  knock = 15;
+                }
+              } else {
+                knock = 7;
+              }
+              k.hurt(q, picked5, s.by, 'yoyo', part < 9 ? k.V(d.x, max(d.y, 0.15), d.z) : k.V(-d.x, 0.35, -d.z), {
+                knock,
+              });
             }
           }
           const c = s.got.car !== part && k.hitCar(from, d, step + 0.3, s.by);
@@ -1779,8 +1834,19 @@ export default {
     },
     hold: { p: [-0.34, 0.98, 0.42], s: 0.74, k: 0.5, one: 1, act: others(() => TOSS) },
     move(b, m) {
-      const t = m.act,
-        v = t < 0.2 ? -44 : t < 0.66 ? 3 : t < 0.95 ? 38 : m.inspect ? 10 * sin(m.inspect * PI * 8) : 0;
+      const t = m.act;
+      let v;
+      if (t < 0.2) {
+        v = -44;
+      } else if (t < 0.66) {
+        v = 3;
+      } else if (t < 0.95) {
+        v = 38;
+      } else if (m.inspect) {
+        v = 10 * sin(m.inspect * PI * 8);
+      } else {
+        v = 0;
+      }
       b.q = (b.q || 0) + v * m.dt;
       hinge(b.crank, 'x', b.q, 0, 0.14, -0.02);
       spinUp(b.disc, b.q, t < 0.9 ? 0 : ramp(t, 0.88, 1.02), 0, 0.1, 1.02);
@@ -1995,7 +2061,6 @@ export default {
 // The gavel comes down. Near the floor everybody around the spot is thrown up, high above it only the head counts
 function gavel(p, mine) {
   const G = k.G,
-    d = k.aimOf(p, k.V()),
     at = k
       .V(-sin(p.yaw), 0, -cos(p.yaw))
       .multiplyScalar(2.3 * p.scale)

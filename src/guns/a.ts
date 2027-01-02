@@ -648,9 +648,17 @@ export default {
     },
     hold: { p: [-0.34, 0.9, 0.28], s: 0.7, k: 0.35 },
     move(b, m) {
-      b.v =
-        (b.v || 0) +
-        ((m.fire ? 30 : m.k >= 0 ? 22 * bump(m.k) : m.inspect ? 7 : 0) - (b.v || 0)) * Math.min(1, m.dt * 9);
+      let picked;
+      if (m.fire) {
+        picked = 30;
+      } else if (m.k >= 0) {
+        picked = 22 * bump(m.k);
+      } else if (m.inspect) {
+        picked = 7;
+      } else {
+        picked = 0;
+      }
+      b.v = (b.v || 0) + (picked - (b.v || 0)) * Math.min(1, m.dt * 9);
       b.q = (b.q || 0) + b.v * m.dt;
       hinge(b.wheel, 'x', b.q, 0, 0.56, -0.42);
       hinge(b.spool, 'y', b.q * 0.6, 0, 0, -0.02);
@@ -769,9 +777,17 @@ export default {
     },
     hold: { p: [-0.38, 0.94, 0.46], s: 0.64, k: 0.25 },
     move(b, m) {
-      b.v =
-        (b.v || 0) +
-        ((m.fire ? 36 : m.k >= 0 ? 26 * bump(m.k, 0, 0.8) : m.inspect ? 12 : 0) - (b.v || 0)) * Math.min(1, m.dt * 7);
+      let picked2;
+      if (m.fire) {
+        picked2 = 36;
+      } else if (m.k >= 0) {
+        picked2 = 26 * bump(m.k, 0, 0.8);
+      } else if (m.inspect) {
+        picked2 = 12;
+      } else {
+        picked2 = 0;
+      }
+      b.v = (b.v || 0) + (picked2 - (b.v || 0)) * Math.min(1, m.dt * 7);
       b.q = (b.q || 0) + b.v * m.dt;
       hinge(b.a, 'z', b.q, 0.12, 0.06);
       hinge(b.b, 'z', -b.q, -0.12, 0.06);

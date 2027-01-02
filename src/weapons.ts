@@ -355,7 +355,11 @@ export function swing(p, mine, spec: SwingSpec) {
         hurtVehicle(c.v, dmg, p.id, w);
       }
     };
-  lag ? after(p, lag, go) : go(p);
+  if (lag) {
+    after(p, lag, go);
+  } else {
+    go(p);
+  }
 }
 // one piece of toast from the left (side -1) or right slot
 function slice(p, d, seed, mine, side) {
@@ -698,7 +702,15 @@ function shoot(p, d, x?) {
     if (D.kick > 10) {
       G.input?.rumble?.(Math.min(1, D.kick / 22), 90);
     }
-    const [shells, c] = w == 'minigun' ? [1, '#e0ac3c'] : w == 'shotgun' ? [2, '#ee2f78'] : D.shells || [0];
+    let picked;
+    if (w == 'minigun') {
+      picked = [1, '#e0ac3c'];
+    } else if (w == 'shotgun') {
+      picked = [2, '#ee2f78'];
+    } else {
+      picked = D.shells || [0];
+    }
+    const [shells, c] = picked;
     for (let i = shells; i--;) {
       const q = rr(1.5, 3);
       cube(ejectAt(e1), {
@@ -713,8 +725,13 @@ function shoot(p, d, x?) {
   sound(w, p.p, { own: self, skin: skinOf(p.look, w) });
   bang(p, w, o, d, seed, true, x);
   // others see the same thing. Fast guns are bundled to stay under ten messages a second
-  const say: { id: string; w: string; o: number[]; d: number[]; s: number; x?: any } =
-    { id: p.id, w, o: arr(o), d: dir3(d), s: seed };
+  const say: { id: string; w: string; o: number[]; d: number[]; s: number; x?: any } = {
+    id: p.id,
+    w,
+    o: arr(o),
+    d: dir3(d),
+    s: seed,
+  };
   if (x != null) {
     say.x = x;
   }
@@ -782,7 +799,17 @@ function tint() {
     return;
   }
   tinted = e;
-  cones.forEach((m, i) => m.color.set(e ? e.pal[i ? 1 : 0] : i ? '#ff9a1f' : '#fff3a0'));
+  cones.forEach((m, i) => {
+    let picked2;
+    if (e) {
+      picked2 = e.pal[i ? 1 : 0];
+    } else if (i) {
+      picked2 = '#ff9a1f';
+    } else {
+      picked2 = '#fff3a0';
+    }
+    return m.color.set(picked2);
+  });
 }
 function tell(k) {
   const q = k.rest;
@@ -1034,7 +1061,15 @@ const weapons = {
 // ---------- zoom
 // zoom is how far in the view is, 0 to 1. Turning it off is instant in the rules, the view follows
 let zoom = 0;
-const zoomed = (p) => (p.id === G.me ? zoom : p.zoom ? 1 : 0);
+const zoomed = (p) => {
+  if (p.id === G.me) {
+    return zoom;
+  } else if (p.zoom) {
+    return 1;
+  } else {
+    return 0;
+  }
+};
 // what is left of the spread of this gun
 export const tight = (p) => (1 - (1 - (DEFS[p.w].zoom.spread ?? 1)) * zoomed(p)) * steady(p);
 const busyHands = (p) =>
@@ -1072,7 +1107,15 @@ function feedback(d) {
     sumId = d.id;
     sumT = G.time;
     if (n > 0) {
-      G.fx?.pop?.('' + n, e1, d.head ? 34 : n > 45 ? 30 : 22, d.head ? '#ffcb1f' : '#fff');
+      let picked3;
+      if (d.head) {
+        picked3 = 34;
+      } else if (n > 45) {
+        picked3 = 30;
+      } else {
+        picked3 = 22;
+      }
+      G.fx?.pop?.('' + n, e1, picked3, d.head ? '#ffcb1f' : '#fff');
     }
   } else {
     sum += d.dmg;
@@ -1213,7 +1256,11 @@ export function update(_, dt) {
       tell(k);
     }
     if (k.left > 0 && k.cool <= 0) {
-      may(p) && k.last === p.w ? shoot(p, aimOf(p, V())) : (k.left = 0);
+      if (may(p) && k.last === p.w) {
+        shoot(p, aimOf(p, V()));
+      } else {
+        k.left = 0;
+      }
     }
     // let go, or held for too long
     const c = DEFS[p.w]?.charge;
