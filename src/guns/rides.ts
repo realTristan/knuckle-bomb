@@ -1,6 +1,6 @@
 // Read by the audio like the weapon packs: gun_* is the shot of a mounted gun, ride_* the engine of a vehicle.
 // Vehicles decide when to play them (vehicles.ts). Only sound, nothing here is synced or changes the game.
-import OLD from './old.ts';
+import CORE from './core.ts';
 // What buggy, tank, helicopter and boat sound like. Same building blocks as the weapons, see README.md.
 // ride_*: the engine, asked for about nine times a second with the speed as pitch. Mine is one motor that never stops, others give a beat each.
 // A wave at .25 of the pitch is too low for a note: one hears each stroke of the engine
@@ -8,8 +8,8 @@ const engine = (o, more?) => (t) => {
   t.whirr({ hold: 0.2, down: 0.5, up: 0.05, ...o });
   more?.(t);
 };
-const GUN = { cd: 0.062, sound: OLD.minigun.sound, limits: { lim: [0.045, 5], loud: 0.9, reach: 24, prio: 1.6 } };
-const ROCKET = { cd: 0.9, sound: OLD.rpg.sound, limits: { lim: [0.2, 3], loud: 0.8, reach: 26, prio: 2 } };
+const GUN = { cd: 0.062, sound: CORE.minigun.sound, limits: { lim: [0.045, 5], loud: 0.9, reach: 24, prio: 1.6 } };
+const ROCKET = { cd: 0.9, sound: CORE.rpg.sound, limits: { lim: [0.2, 3], loud: 0.8, reach: 26, prio: 2 } };
 export default {
   // every mounted gun is the minigun that one carries, every rocket the one of the rocket launcher
   gun_chopper: GUN,

@@ -54,8 +54,6 @@ export const MATCH_EVENTS = {
     head: opt(bool),
     dir: opt(nul(dir)),
     k: opt(nul(or(num(-90, 90), push))),
-    st: opt(one(STATUS)),
-    stT: opt(num(0, 20)),
   }),
   hurt: shape({
     id,
@@ -132,7 +130,7 @@ export const MATCH_EVENTS = {
   vx: shape({ w: key, d: vmsg }),
   vq: shape({ w: key, d: vmsg }),
   rematch: shape({ s: opt(seed) }),
-  duelround: shape({ n: int(1, 40), seed, at: time, rule: opt(one(RULE_IDS)), hardcore: opt(bool) }),
+  duelround: shape({ n: int(1, 40), seed, at: time, rule: opt(one(RULE_IDS)) }),
   // a 1v1 is over and this one wants another
   dagain: shape({ id }),
   // where a remote duck is, ten times a second, see js/guns/i.js

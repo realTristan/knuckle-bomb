@@ -386,7 +386,7 @@ export function buy() {
   G.save.write();
   G.local('purse');
 }
-// any save in, a good one out. A key this page does not know stays: another version of the game may
+// any save in, a good one out
 export function clean(d) {
   const own = (Array.isArray(d.own) ? d.own : [])
     .filter(

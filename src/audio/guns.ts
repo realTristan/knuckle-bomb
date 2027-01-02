@@ -4,7 +4,7 @@
 import { WEAPONS, rr, pick } from '../core.ts';
 import { MORE } from '../guns/index.ts';
 import { ALL } from '../skins/index.ts';
-import OLD from '../guns/old.ts';
+import CORE from '../guns/core.ts';
 import RIDES from '../guns/rides.ts';
 import HORROR from '../horror/sound.ts';
 import ZOMBIE from '../zombies/sound.ts';
@@ -72,7 +72,7 @@ const TOOLS = {
   beat,
   ...PAINTED,
 };
-export const ARMS = { ...OLD, ...MORE },
+export const ARMS = { ...CORE, ...MORE },
   SHOTS = { ...ARMS, ...RIDES, ...ENDS, ...HORROR, ...ZOMBIE, ...PROPS, ...TRAINS }; // SHOTS: everything that goes through the channels for guns
 for (const k in SHOTS) {
   const D = SHOTS[k],
