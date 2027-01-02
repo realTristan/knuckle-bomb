@@ -6,7 +6,7 @@ import { G } from '../core.ts';
 import { owns, priceOf, presOf } from '../road.ts';
 import { ROMAN } from '../prestige.ts';
 import { openPrestige } from '../career.ts';
-import { STYLES, TITLES, ownsTitle, titleOf, paint as paintName } from '../names.ts';
+import { STYLES, TITLES, ownsTitle, titleGoal, titleOf, paint as paintName } from '../names.ts';
 import { SEASONAL } from '../season.ts';
 import { calm } from '../comfort.ts';
 import { dress } from './stage.ts';
@@ -37,7 +37,7 @@ export function label(t: string) {
 function entries(d) {
   return S.part == 'tag'
     ? STYLES.map((s, i) => [i, s[0], owns('tag', i), priceOf('tag:' + i).toLocaleString('en-US')])
-    : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
+    : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), ownsTitle(d, i) ? t[3] : titleGoal(d, i)]);
 }
 function card(d, [i, name, yours, need]: any[], pr: number): Card {
   const tag = S.part == 'tag';

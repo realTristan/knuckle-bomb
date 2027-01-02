@@ -808,8 +808,8 @@ async function flow() {
           [...c('x'.repeat(99))].length == 16 &&
           !o({ all: true, rank: { best: 2 } }, 17) &&
           o({ all: true }, 6) &&
-          !o({ splats: 24 }, 3) &&
-          o({ splats: 25 }, 3)
+          !o({ stats: { kills: 24 } }, 3) &&
+          o({ stats: { kills: 25 } }, 3)
         );
       }),
     );
@@ -1967,7 +1967,7 @@ async function save() {
           int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
         if (!int(d.char, 7) || !int(d.fit, 34) || !int(d.skin, 49) || Object.values(d.skins).some((x) => !int(x, 49)))
           wrong.push('look');
-        if (!int(d.splats, 1e7) || !int(d.wins, 1e7)) wrong.push('progress ' + d.splats + ' ' + d.wins);
+        if (!int(d.wins, 1e7)) wrong.push('progress ' + d.wins);
         if (
           d.load.length != 3 ||
           new Set(d.load).size != 3 ||
@@ -2016,7 +2016,7 @@ async function save() {
         G.save.load();
         G.ui.cleanSave();
         const d = G.save.data;
-        return !d.splats && !d.bananas && !d.skin && d.own.length == G.rewards.road.START.length && d.set.vol == 0.2;
+        return !d.stats.kills && !d.bananas && !d.skin && d.own.length == G.rewards.road.START.length && d.set.vol == 0.2;
       }),
     );
     ok(

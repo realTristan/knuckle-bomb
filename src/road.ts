@@ -219,20 +219,28 @@ export function items() {
 export const find = (id) => items().find((x) => x.id == id);
 
 // ---------- what you have ----------
-// the one place that answers whether something is yours
+// the one place that answers whether something is yours, by the save d.
+// Careful: the secret code opens nothing that a rank, a prestige, Zombies, Horror or a season gives
+export function ownsIn(d, kind, key) {
+  const e = earned(d, kind, key);
+  if (e != null) {
+    return e;
+  }
+  // a rank skin is yours once you have been there
+  const tier = kind == 'skin' && tierOf(key);
+  if (tier) {
+    return (d.rank?.best | 0) >= tier;
+  }
+  const of = { tag: STYLES, avatar: FITS, title: TITLES }[kind];
+  return (d.all === true && !season.SEASONAL.has(kind + ':' + of?.[key]?.[0])) || d.own.includes(kind + ':' + key);
+}
 export const owns = (kind, key, gun?) => {
-  const d = G.save.data,
-    tier = kind == 'skin' && tierOf(key);
+  const d = G.save.data;
   // the gold finish belongs to one gun at a time, and only its splats give it
   if (kind == 'skin' && +key === GOLD) {
     return !!gun && goldOf(d, gun);
   }
-  const e = earned(d, kind, key);
-  if (e != null) {
-    return e;
-  } // not even the secret code
-  // a rank skin is yours once you have been there
-  return tier ? (d.rank?.best | 0) >= tier : d.all === true || d.own.includes(kind + ':' + key); // the secret code opens no rank skin
+  return ownsIn(d, kind, key);
 };
 export const skinName = (i) => SKINS[i]?.[0];
 export const owned = (kind, all?) =>

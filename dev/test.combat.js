@@ -330,7 +330,7 @@ const duels = async () => {
   const fight = () => until(() => D.phase == 'fight', 8);
   const kill = (p, by) => G.rules.hit(p, 200, { by, w: 'rpg' });
   const save = G.save.data,
-    before = { wins: save.wins, splats: save.splats, matches: save.matches };
+    before = { wins: save.wins, matches: save.matches };
 
   begin();
   until(() => D.phase == 'ready', 3);
@@ -376,8 +376,8 @@ const duels = async () => {
   go(1);
   ok(
     'it counts once',
-    save.wins == before.wins + 1 && save.splats == before.splats + 5 && save.matches == before.matches + 1,
-    save.wins - before.wins + ' win, ' + (save.splats - before.splats) + ' splats',
+    save.wins == before.wins + 1 && save.matches == before.matches + 1,
+    save.wins - before.wins + ' win',
   );
   G.rules.rematch();
   await again();

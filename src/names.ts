@@ -186,7 +186,16 @@ export const TITLES = [
   // one for each prestige
   ...PRESTIGE.slice(1).map((p, i) => [p.title, 'pr', i + 1, 'Prestige']),
 ];
-// the secret code opens all but those that a rank or a prestige gives
+// how far the save d is on the way to a title with a number. Kills are the ones Stats shows
+const have = (d, k) =>
+  k == 'splats' ? (d.stats?.kills | 0) + (d.stats?.zkills | 0) : (k in (d.runs || {}) ? d.runs[k] : d[k]) | 0;
+/** What a locked title takes, with how far you are: "12 of 25 kills". */
+export function titleGoal(d, i) {
+  const [, k, n, say] = TITLES[i];
+  const counted = ['splats', 'wins', 'winBest', 'koBest', 'daysBest'].includes(String(k)) && Number(n) > 1;
+  return counted ? `${Math.min(have(d, k), Number(n) - 1).toLocaleString('en-US')} of ${say}` : String(say);
+}
+// What a title takes is earned: the secret code opens none of these. Careful: it once gave the win, streak and season ones
 export function ownsTitle(d, i) {
   // a title that does not exist is nobody's
   const t = TITLES[i] || ['', 'never', 1],
@@ -199,12 +208,12 @@ export function ownsTitle(d, i) {
     return (d.rank?.pr | 0) >= n;
   }
   if (k == 'season') {
-    return d.all === true || !!d.own?.includes('title:' + i);
+    return !!d.own?.includes('title:' + i);
   }
   if (k == 'best') {
     return (d.rank?.best | 0) >= n;
   }
-  return d.all === true || ((k in (d.runs || {}) ? d.runs[k] : d[k]) | 0) >= n;
+  return have(d, k) >= n;
 }
 /** A safe style number. */
 export const styleOf = (i) => (STYLES[i] ? i | 0 : 0);
