@@ -611,6 +611,7 @@ function build(edge, list) {
     tidy(s);
   }
   makeAreas(AREAS, BARS, { wall: 4 }).setup(m);
+  (m as any).painted = true; // the wave is on the shutters, see stop.ts
   const parts = chunks(m),
     box = toolbox(m, glow, shine);
   ground(g, parts, r, lines, edge, list.length);
