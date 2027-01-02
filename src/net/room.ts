@@ -71,7 +71,7 @@ export function toLobby() {
   G.me = 'me';
   if (host) {
     s.tr.tell('back');
-    s.tr.tell('free');
+    s.tr.tell((s.word = 'free'));
     return hold();
   }
   s.hold = false;
@@ -110,7 +110,7 @@ export function regroup() {
   s.starting = false;
   G.me = 'me';
   s.tr.tell('back');
-  s.tr.tell('free');
+  s.tr.tell((s.word = 'free'));
   hold();
 }
 

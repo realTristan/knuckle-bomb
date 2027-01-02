@@ -3,6 +3,7 @@
 // call back join, leave, host, data, lost, broken. Nothing here knows what the messages mean.
 // Careful: RELAY_V here and the relay in relay/ must match. PROTOCOL (schema.ts) is something else: page against page.
 
+import { MOST } from '../variants/list.ts';
 import { RELAY_URL } from '../config.ts';
 const LOCALHOST = ['localhost', '127.0.0.1'].includes(location.hostname),
   q = new URLSearchParams(location.search);
@@ -15,8 +16,8 @@ export const canPlay = isLocal || !!URL_;
 const RELAY_V = 1; // what the relay in relay/ speaks. Pages compare PROTOCOL in schema.js
 // Letters a room code is made of, and how many players fit.
 export const CODE = 'BCDFGHJKMNPQRTVWXY',
-  MAX = 8,
-  SEATS = { match: 8, duel: 2 };
+  MAX = MOST,
+  SEATS = { match: MOST, duel: 2 };
 const ID = /^[A-Za-z0-9]{6,20}$/,
   ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const text = (n, abc) => {
@@ -167,7 +168,7 @@ function openRelay(kind, { code = '', not = '', game = 'match', key = '' }, on) 
         ws.close();
         return;
       }
-      if (k === 'j' && ID.test(s) && ids.size < 16) {
+      if (k === 'j' && ID.test(s) && ids.size < 20) {
         ids.add(s);
         on.join(s);
       } else if (k === 'z' && ids.has(s)) {

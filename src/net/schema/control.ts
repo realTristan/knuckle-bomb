@@ -64,7 +64,7 @@ export const CONTROL = {
     t: time,
     end: time,
     phase: one(['play', 'results']),
-    rows: list(row, 8),
+    rows: list(row, 12),
     golden: nul(id),
     round: int(0, 1e6),
     bots: bool,
@@ -107,7 +107,7 @@ const ST = [
   num(-30, 160),
   num(-100, 100),
 ];
-// Up to 8 players of one frame, or undefined.
+// Up to 12 players of one frame, or undefined.
 export const STATE = list((x) => {
   if (!Array.isArray(x) || (x.length !== 13 && x.length !== 16)) {
     return;
@@ -129,7 +129,7 @@ export const STATE = list((x) => {
     x[12],
     x.length === 16 ? [x[13], x[14], x[15]] : null,
   ];
-}, 8);
+}, 12);
 
 // small, shallow, plain data for other modules: no odd keys, no long strings, a limited number of values
 function plain(x, left, deep) {

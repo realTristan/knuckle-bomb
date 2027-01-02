@@ -8,7 +8,7 @@
 // Careful: a new kind needs a line in variants/list.ts, asks: [] for what guests may ask, snapshot()/restore() for late
 // joiners and host changes, and a stop() that undoes everything it changed on players, G and the HUD.
 // Careful: reset() must clear every piece of shared/state.ts, or a second match starts with the first one still in it.
-import { KINDS } from './variants/list.ts';
+import { KINDS, CROWD, MOST } from './variants/list.ts';
 import { need } from './things.ts';
 import { tries } from './loading.ts';
 import { forMode } from './options.ts';
@@ -133,7 +133,7 @@ function end() {
         .map((p) => p.id)
     )
       .filter((i) => P(i))
-      .slice(0, 8),
+      .slice(0, MOST),
   };
 }
 function steps() {
@@ -267,7 +267,10 @@ export function init(g) {
     // how many take part, when a kind wants less than a full match
     // false in a kind without streak items
     streaks: () => !X || id == 'adventure' || !!X.facts.has?.includes('strk'),
-    seats: (n) => (G.mode == 'match' ? Math.min(n, facts(kindNow()).bots ?? 99) : n),
+    seats() {
+      const all = G.mode == 'zombie' ? 8 : G.cup?.on ? 8 : CROWD[G.mapSize] || MOST;
+      return G.mode == 'match' ? Math.min(all, facts(kindNow()).bots ?? 99) : all;
+    },
     forget() {
       setWant('');
       setWantData(null);

@@ -2,6 +2,7 @@
 // Every part of the state that lasts must be in snapshot() and restore(). A new host ignores restore (it knows better),
 // and nobody takes over hp or life of their own players.
 
+import { MOST } from '../variants/list.ts';
 import * as duel from '../duel.ts';
 import { arr, clamp, WEAPONS } from '../core.ts';
 import { R, G, inDuel, P, num, RESULTS, inMatch, inHorror, inZombie, isPos } from './common.ts';
@@ -54,7 +55,7 @@ function resultsNow() {
 
 function showResults(d) {
   const list = [];
-  for (const r of d.ranks.slice(0, 8)) {
+  for (const r of d.ranks.slice(0, MOST)) {
     const p = P(r?.id);
     if (p) {
       list.push({

@@ -1,5 +1,6 @@
 // King of the tower: numbers and state. T = the tower now (place, floor height, who holds it, when it blows),
 // pads/flying = ways up, later = bangs that are due. start() and stop() in ../tower.ts reset them.
+import { MOST } from '../list.ts';
 import { icon } from '../../icons.ts';
 import { V } from '../../core.ts';
 
@@ -85,5 +86,5 @@ export const winners = () => {
   return X.people()
     .filter((p) => (p.score || 0) == top)
     .map((p) => p.id)
-    .slice(0, 8);
+    .slice(0, MOST);
 };

@@ -5,7 +5,7 @@ import { specials, MORE } from '../guns/index.ts';
 import { tierOf, botPr } from '../ranks.ts';
 import { onlyEarned, wonOf, presOf, creOf, betaOf } from '../road.ts';
 import { STYLES, TITLES } from '../names.ts';
-import { CAST, MAIN, LONG, HOMING, SEATS } from './table.ts';
+import { CAST, MAIN, LONG, HOMING } from './table.ts';
 import { closet, S, dueling, dummies } from './state.ts';
 
 // ---------- coming and going ----------
@@ -102,7 +102,7 @@ export function fill(n) {
       bots.push(p);
     }
   }
-  n = clamp(n | 0, 0, (dueling() && !G.cup?.on ? 2 : G.variants.seats(SEATS)) - (all.length - bots.length));
+  n = clamp(n | 0, 0, (dueling() && !G.cup?.on ? 2 : G.variants.seats()) - (all.length - bots.length));
   // the ones with the fewest bananas leave first
   // and the monster of a round that runs last of all
   const H = G.horror?.on && G.horror.s,

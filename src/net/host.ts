@@ -7,7 +7,7 @@ import { closed } from './api.ts';
 import { G } from '../core.ts';
 import { FULL } from '../options.ts';
 import { MAX } from './transport.ts';
-import { S, now, playersLeft, hi, SETTLE, live, end, duel, mark, humans, setSession } from './session.ts';
+import { S, now, playersLeft, hi, SETTLE, live, end, duel, mark, humans, seats, setSession } from './session.ts';
 import { lead, rename } from './room.ts';
 import { admit, drop } from './peers.ts';
 import { sync } from './sync.ts';
@@ -154,6 +154,7 @@ export function solo(why) {
 
 // in Zombies bots only fill up to four in all
 export const fill = () => {
+  busy();
   if (G.isHost && (G.mode === 'match' || G.mode === 'horror' || G.mode === 'zombie')) {
     G.bots?.fill?.(
       S?.nobots && humans().length > 1 ? 0 : Math.max(0, (G.mode === 'zombie' ? 4 : MAX) - humans().length),
@@ -163,7 +164,9 @@ export const fill = () => {
 
 // Host: tell the relay whether a random player may be sent here.
 export const busy = () => {
-  if (G.isHost) {
-    S.tr.tell(G.phase === 'results' ? 'busy' : 'free');
+  const word = G.phase === 'results' || humans().length >= seats() ? 'busy' : 'free';
+  if (G.isHost && S?.tr && S.word !== word) {
+    S.word = word;
+    S.tr.tell(word);
   }
 };

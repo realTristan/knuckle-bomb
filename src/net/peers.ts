@@ -6,7 +6,6 @@ import { closed } from './api.ts';
 import { G, makePlayer, clamp } from '../core.ts';
 import { Guard } from './guard.ts';
 import { CONTROL } from './schema.ts';
-import { MAX } from './transport.ts';
 import { net } from './api.ts';
 import { nameOf, S, blocked, now, duel, humans, seats, alone, live, playersLeft, duelish, left } from './session.ts';
 import { sync, collect } from './sync.ts';
@@ -131,7 +130,7 @@ export function add(p, say?) {
   });
   o.p.set(0, -20, 0);
   o.fresh = true;
-  if (G.isHost && G.players.size >= MAX) {
+  if (G.isHost && G.players.size >= G.variants.seats()) {
     // a bot gives up its seat
     const b = [...G.players.values()].filter((x) => x.bot).sort((a, b) => a.score - b.score)[0];
     if (b) {

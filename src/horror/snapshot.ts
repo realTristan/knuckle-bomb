@@ -65,7 +65,7 @@ export function restore(s) {
   }
   if (s.n > D.n) {
     begin(
-      { n: s.n, of: clamp(s.of | 0, 1, 12), m: s.monster, seed: num(s.seed), at: num(s.at), ids: s.ids.slice(0, 8) },
+      { n: s.n, of: clamp(s.of | 0, 1, 12), m: s.monster, seed: num(s.seed), at: num(s.at), ids: s.ids.slice(0, 12) },
       true,
     );
     // came in the middle of a round: say why there is nothing to hold

@@ -2,7 +2,7 @@
 // name, line under it, teams, seconds, switches that make sense (see js/options.js), not: maps that do not suit it, size: bots fill up to this many
 export const KINDS = {
   climb: { name: 'Gun climb', text: 'Every kill swaps your gun', time: 480, has: ['pows'] },
-  team: { name: 'Team match', text: '4 against 4', teams: true, time: 420, has: ['ups', 'pows', 'strk', 'wild'] },
+  team: { name: 'Team match', text: 'Two teams, most splats wins', teams: true, time: 420, has: ['ups', 'pows', 'strk', 'wild'] },
   heist: {
     name: 'Banana heist',
     text: 'Steal their golden banana',
@@ -29,7 +29,7 @@ export const KINDS = {
     has: ['ups', 'pows', 'strk'],
     not: ['train', 'sky', 'sea', 'ship', 'subway'],
   },
-  kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, has: [] },
+  kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, bots: 8, has: [] },
   lava: {
     name: 'Lava race',
     text: 'First to the flag',
@@ -63,6 +63,9 @@ export const KINDS = {
     has: ['rand', 'ups'],
   },
 };
+/** how many play on a map of each size, in a match or Horror, and the most there ever are */
+export const CROWD = { s: 8, m: 10, l: 12 },
+  MOST = CROWD.l;
 export const KEYS = Object.keys(KINDS);
 // Whether a kind can be played on a map
 export const fits = (kind, map) => !KINDS[kind]?.not?.includes(map);
