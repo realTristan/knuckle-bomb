@@ -33,8 +33,9 @@ import {
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
 import { car, covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['extra', 'fun', 'blocks'];
+export const SCULPTS = ['extra', 'fun', 'blocks', 'mapthings'];
 
 const SKY = ['#2f86e0', '#ffe0c4', '#fff4dc', 3],
   HEMI = ['#f4f8ff', '#b79ac0', 1.6];
@@ -225,7 +226,7 @@ function escalators(P, m, b) {
   return o;
 }
 
-function shop(P, m, b, s, i) {
+function shop(P, m, b, s, i, wares: covers.Ware[]) {
   const p = new Plan(s.n.toLowerCase()),
     X = (x) => (s.sx < 0 ? x : -1 - x),
     Z = (z) => (s.sz < 0 ? z : -1 - z);
@@ -297,6 +298,34 @@ function shop(P, m, b, s, i) {
     box(-18, 0, -21, 3, 2, 2, (n, j) => (j ? '#ffb02e' : STEEL));
   }
   P.push(p);
+  // the machines and the food of the shop get their shapes (match(), mapcovers.ts)
+  const ware = (name, x, z, w, y, high, d, tint = '', stands = 0) => {
+    const x0 = Math.min(X(x), X(x + w - 1)),
+      z0 = Math.min(Z(z), Z(z + d - 1)),
+      hold = [];
+    for (let i = 0; i < w; i++) {
+      for (let j = 0; j < high; j++) {
+        for (let k = 0; k < d; k++) {
+          hold.push([x0 + i, y + j, z0 + k]);
+        }
+      }
+    }
+    // what stands on the counter looks into the shop, the rest to its front
+    const yaw = stands ? (s.sx < 0 ? Math.PI / 2 : -Math.PI / 2) : s.sz < 0 ? 0 : Math.PI;
+    wares.push({ name, x: x0 + w / 2, y: stands, z: z0 + d / 2, yaw, tint, hold });
+  };
+  if (i == 2) {
+    for (const z of [-20, -17, -14]) {
+      ware('cabinet', -27, z, 2, 0, 3, 1, TOY[(z + 40) % 4]);
+    }
+  }
+  if (i == 3) {
+    ware('grill', -18, -21, 3, 0, 1, 2);
+    ware('burger', -18, -21, 3, 1, 1, 2);
+    ware('fries', -27, -19, 2, 0, 1, 1, '', 1);
+    ware('soda', -27, -17, 2, 0, 1, 1, '', 1);
+    ware('slider', -27, -15, 2, 0, 1, 1, '', 1);
+  }
   const x = s.sx * 21,
     z = s.sz * 16;
   b.thing('match_plate', x, 0, z, 0, 1.4, s.c);
@@ -419,7 +448,8 @@ export function match() {
   upstairs(P);
   court(P);
   const steps = escalators(P, m, b);
-  const shops = SHOPS.map((s, i) => shop(P, m, b, s, i));
+  const wares: covers.Ware[] = [],
+    shops = SHOPS.map((s, i) => shop(P, m, b, s, i, wares));
   outside(P, m, b, g);
   const drops = fountain(m, b);
   m.plans = P;
@@ -469,6 +499,7 @@ export function match() {
       car(hang, q, 3, 3);
     }
   }
+  covers.wares(hang, wares);
 
   const mat = new Matrix4(),
     turn = new Quaternion(),
