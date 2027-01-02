@@ -1308,7 +1308,7 @@ function control(raw) {
     }
     if (r == 'monster') {
       // a pad has no number keys: the shoulder buttons go through the four
-      const turn = !!I.powerHit - !!I.flingHit;
+      const turn = Number(!!I.powerHit) - Number(!!I.flingHit);
       if (turn && D.phase == 'reveal' && play) {
         use(p, 'pick', null, p.p, { i: (KINDS.indexOf(D.kind) + turn + KINDS.length) % KINDS.length });
       }
@@ -1590,7 +1590,7 @@ export function update(g, dt) {
     jobs.draw(D, G.raw || 0);
     monsters.draw(D);
   }
-  hud.update(G.raw || 0);
+  hud.update();
 }
 
 // ---------- late joiners ----------

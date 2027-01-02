@@ -13,7 +13,7 @@ let room = null,
 const load = () =>
   (coming ||= import('./room.ts')
     .then((m) => {
-      m.init(G);
+      m.init();
       return (room = m);
     })
     .catch((e) => {

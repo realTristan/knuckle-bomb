@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, V } from '../core.ts';
 import { banana, crate, hoop, plinth, statue, mark } from './models.ts';
 import { makeBoss } from './boss.ts';
+import type { HitInfo } from '../types/adventure.ts';
 
 const tmp = V();
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -74,7 +75,7 @@ const thing = (id, p, hp, mesh, size, done) => ({
   owner: null,
   safe: 0,
   mesh,
-  hit(dmg, o = {}) {
+  hit(dmg, o: HitInfo = {}) {
     const by = typeof o.by === 'object' ? o.by?.id : o.by;
     if (!this.alive || by !== G.me || !(dmg > 0)) {
       return;

@@ -100,7 +100,7 @@ export function init() {
       e.metaKey ||
       e.altKey ||
       G.mode != 'den' ||
-      e.target.matches?.('input')
+      (e.target as Element).matches?.('input')
     ) {
       return;
     }

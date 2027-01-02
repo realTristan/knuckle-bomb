@@ -330,7 +330,7 @@ export function init(g) {
     }
     s.add(thing('horror_trap_cans', '', false));
     o.add(s);
-    o.line = s;
+    (o as THREE.Group & { line?: THREE.Object3D }).line = s;
     o.visible = false;
     root.add(o);
     return o;

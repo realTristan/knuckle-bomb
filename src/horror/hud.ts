@@ -127,12 +127,12 @@ export function init(g) {
   addEventListener('keydown', (e) => {
     const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
     if (n && !e.repeat && open()) {
-      pick(n[1] - 1);
+      pick(Number(n[1]) - 1);
     }
   });
   // Enter or Space on a button that has the focus
   addEventListener('click', (e) => {
-    const b = !e.detail && e.target.closest?.('.h2-kind');
+    const b = !e.detail && (e.target as Element).closest?.<HTMLElement>('.h2-kind');
     if (b && open()) {
       pick(+b.dataset.i);
     }
@@ -559,7 +559,7 @@ function blocked(D) {
   if (D.exit && !D.open && by(D.exit.p, 3)) {
     return `Way out: fix ${Math.max(1, D.need - done(D))} more`;
   }
-  return Object.values(D.in).some((i) => D.hides[i] && by(D.hides[i].p, D.hides[i].r + 0.3))
+  return Object.values(D.in as Record<string, number>).some((i) => D.hides[i] && by(D.hides[i].p, D.hides[i].r + 0.3))
     ? 'Somebody is in there'
     : '';
 }

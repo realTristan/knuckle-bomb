@@ -2,7 +2,7 @@
 // my: my weapon, null is what I carry. foe: theirs. par: seconds for the second star.
 // twist: [which of TWISTS in goals.js, the line, the line under it], near the end
 // A panel: [scene, who, line]. who: 'name:mood', left to right. The line belongs to the one with a * in front
-const M = (name, map, goal, o = {}) => ({
+const M = (name, map, goal, o: { boss?: boolean; [key: string]: any } = {}) => ({
   name,
   map,
   goal,

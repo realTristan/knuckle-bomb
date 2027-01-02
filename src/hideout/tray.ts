@@ -60,7 +60,7 @@ let hand = null,
   mark = null,
   drag = null;
 // eye: where this camera is. The player's own camera is set again every frame, so G.cam cannot remember it
-const keysDown = new Set(),
+const keysDown = new Set<string>(),
   eye = V(),
   aim = V(-4, 0, 0),
   ray = new THREE.Raycaster(),
@@ -296,8 +296,8 @@ export function changed() {
 }
 
 // ---------- the tray ----------
-const pictures = new Map(),
-  queue = [];
+const pictures = new Map<number, HTMLCanvasElement>(),
+  queue: number[] = [];
 function card(inner, name, sub, f, on?) {
   const b = btn('dn-card', '', '', 'press', f);
   const face = el('span', 'dn-face');
@@ -798,7 +798,8 @@ function under() {
     true,
   );
   for (const h of found) {
-    if (h.object.material?.transparent && !h.object.material.alphaTest) {
+    const mat = (h.object as THREE.Mesh).material as THREE.Material | undefined;
+    if (mat?.transparent && !mat.alphaTest) {
       continue;
     }
     for (let o = h.object; o; o = o.parent) {

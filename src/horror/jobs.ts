@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { V, rng } from '../core.ts';
 import { thing } from '../world/build.ts';
+import type { ExitGate } from '../types/horror.ts';
 
 export const JOB = 9; // seconds of work each one takes
 export const NAMES = { gen: 'Generator', wires: 'Wires', valve: 'Valve', bell: 'Bell', fuse: 'Fuse' };
@@ -134,7 +135,7 @@ export const done = (D) => D.jobs.reduce((n, q) => n + (q.done ? 1 : 0), 0);
 
 // ---------- what they look like ----------
 // what moves on each job, and where it is hung
-const MOVES = {
+const MOVES: Record<string, [string, [number, number, number]]> = {
   gen: ['wheel', [0.24, 0.58, 0.45]],
   wires: ['door', [-0.57, 1.5, 0.2]],
   valve: ['wheel', [0, 1.2, 0.5]],
@@ -158,7 +159,7 @@ function job(j) {
   return o;
 }
 function exit(e) {
-  const o = new THREE.Group(),
+  const o = new THREE.Group() as ExitGate,
     leaf = (s) => {
       const g = new THREE.Group(),
         d = sculpt('gate_leaf');
@@ -187,8 +188,9 @@ function exit(e) {
 function furniture(h) {
   const o = new THREE.Group(),
     bin = h.k == 'bin',
-    move = sculpt(bin ? 'bin_lid' : 'wardrobe_door');
-  move.position.set(...(bin ? [0, 1.84, -0.8] : [0.82, 1.65, 0.47]));
+    move = sculpt(bin ? 'bin_lid' : 'wardrobe_door'),
+    at: [number, number, number] = bin ? [0, 1.84, -0.8] : [0.82, 1.65, 0.47];
+  move.position.set(...at);
   o.add(sculpt(bin ? 'bin' : 'wardrobe'), move);
   o.position.copy(h.p);
   o.rotation.y = h.yaw || 0;

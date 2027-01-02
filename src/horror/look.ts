@@ -12,6 +12,7 @@ import { rakeGeo } from '../guns/j.ts';
 import { pose } from '../guns/melee.ts';
 import { MONSTERS } from './monsters.ts';
 import * as noise from './noise.ts';
+import type { Many, Glows, Ghost, GhostMaker, Fangs, ClawRig } from '../types/horror.ts';
 
 // maps that say nothing about the night get this one
 const NIGHT = {
@@ -95,7 +96,7 @@ function fade(g, f) {
 // one drawing for many of the same. With an outline when there is one
 function many(g, mat, n, line?) {
   const make = (geo, m) => {
-    const o = new THREE.InstancedMesh(geo, m, n);
+    const o = new THREE.InstancedMesh(geo, m, n) as Many;
     o.frustumCulled = false;
     o.count = 0;
     root.add(o);
@@ -114,7 +115,7 @@ function many(g, mat, n, line?) {
     if (o.count >= n) {
       return;
     }
-    o.setMatrixAt(o.count, M.compose(p, q, C.setScalar(1).multiply(s.isVector3 ? s : B.setScalar(s))));
+    o.setMatrixAt(o.count, M.compose(p, q, C.setScalar(1).multiply(typeof s != 'number' ? s : B.setScalar(s))));
     if (c) {
       o.setColorAt(o.count, c);
     }
@@ -144,7 +145,7 @@ function makeGlows() {
   g.setAttribute('position', b(3));
   g.setAttribute('color', b(3));
   g.setAttribute('aS', b(1));
-  const o = new THREE.Points(
+  const o: Glows = new THREE.Points(
     g,
     new THREE.ShaderMaterial({
       transparent: true,
@@ -432,9 +433,9 @@ function horn(pts, r, from, to, R = 10, S = 10) {
 // two rows of fangs that snap shut, upper and lower, each on a gum. The lower ones go between the upper ones, so they
 // never run through each other. Facing +z, about a metre wide
 function fangs() {
-  const o = new THREE.Group();
+  const o = new THREE.Group() as Fangs;
   o.rows = [1, -1].map((way) => {
-    const row = new THREE.Group(),
+    const row = new THREE.Group() as Fangs['rows'][number],
       edge = (u) => way * (0.15 - u * u * 0.17),
       back = (u) => -u * u * 0.2;
     const add = (g, line) => {
@@ -657,11 +658,11 @@ const inFront = (o) =>
     }
   });
 function makeClaws(kind) {
-  const o = new THREE.Group(),
+  const o = new THREE.Group() as ClawRig,
     pre = kind == 'puppet' ? 'beast_doll' : 'beast_' + kind;
   o.kind = kind;
   o.hands = [1, -1].map((side) => {
-    const h = new THREE.Group(),
+    const h = new THREE.Group() as ClawRig['hands'][number],
       q = paint([
         [new THREE.CylinderGeometry(0.115, 0.062, 0.8, 14).rotateX(Math.PI / 2).translate(0, 0, 0.42), ARM_COL[kind]],
         [new THREE.SphereGeometry(0.07, 12, 10).translate(0, 0, 0.02), ARM_COL[kind]],
@@ -754,11 +755,11 @@ function myClaws() {
 // one sheet, see-through. Its outline is drawn behind it, so only the rim of it shows
 function makeGhost() {
   const [g, q] = geo('horror_ghost'),
-    o = new THREE.Group();
-  const body = new THREE.Mesh(g, (makeGhost.mat ||= basic({ transparent: true, opacity: 0.68 })));
+    o = new THREE.Group() as Ghost;
+  const body = new THREE.Mesh(g, ((makeGhost as GhostMaker).mat ||= basic({ transparent: true, opacity: 0.68 })));
   const line = new THREE.Mesh(
     q,
-    (makeGhost.ink ||= new THREE.MeshBasicMaterial({
+    ((makeGhost as GhostMaker).ink ||= new THREE.MeshBasicMaterial({
       color: '#1c1230',
       side: THREE.BackSide,
       fog: false,

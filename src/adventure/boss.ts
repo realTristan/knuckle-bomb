@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G, V, arr, rr, pick } from '../core.ts';
 import { monke, banana, hoop, mark, weakSpot } from './models.ts';
+import type { HitInfo } from '../types/adventure.ts';
 
 const KIND = {
   nut: { name: 'Nut', hp: 1300, size: 1.5, r: 1.5, speed: 6, rest: 2.2, moves: ['charge', 'throw'] },
@@ -207,7 +208,7 @@ export function makeBoss(kind, layer, home) {
     rage: 0,
     y: 0,
     spots: [],
-    hit(dmg, o = {}) {
+    hit(dmg, o: HitInfo = {}) {
       const by = typeof o.by === 'object' ? o.by?.id : o.by;
       if (!this.alive || by !== G.me || !(dmg > 0)) {
         return;
@@ -509,7 +510,7 @@ function spot(boss, i, layer, colour) {
     safe: 0,
     flash: 0,
     mesh,
-    hit(dmg, o = {}) {
+    hit(dmg, o: HitInfo = {}) {
       const by = typeof o.by === 'object' ? o.by?.id : o.by;
       if (!this.alive || by !== G.me || !(dmg > 0)) {
         return;

@@ -67,7 +67,8 @@ function veil(order, behind?) {
   o.frustumCulled = false;
   o.renderOrder = order;
   // the numbers are the ones on the screen, as in a style sheet
-  o.set = (c, e, a, b) => {
+  const sheet = o as typeof o & { set?: (c: string, e: string, a: number, b: number) => void };
+  sheet.set = (c, e, a, b) => {
     u.c.value.setStyle(c, THREE.LinearSRGBColorSpace);
     u.e.value.setStyle(e, THREE.LinearSRGBColorSpace);
     u.a.value.set(a, b);

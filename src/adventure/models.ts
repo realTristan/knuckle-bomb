@@ -48,7 +48,7 @@ export function monke(kind, gold?) {
     }
   });
   g.add(body);
-  g.userData = { body, anim, act: (dt, s) => anim.update(dt, { move: 'ground', ...s, yaw: (s?.yaw || 0) + Math.PI }) };
+  g.userData = { body, anim, act: (dt, s) => (anim as typeof anim & { update: (dt: number, state: object) => void }).update(dt, { move: 'ground', ...s, yaw: (s?.yaw || 0) + Math.PI }) };
   return g;
 }
 // the shapes below are made once and shared: the layer of a mission must not throw them away
