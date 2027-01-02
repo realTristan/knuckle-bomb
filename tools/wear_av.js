@@ -966,11 +966,11 @@ NEW.slasher={suit:1,glove:'#5a3428',shoe:'#221d2a',sole:'#6a5a6a',cuff:'#453c58'
 
 // ========== 71, for ten knockouts ==========
 // ---------- Blue Monk ----------
-// royal blue all over, a grey fuzzy face with huge matt eyes, no glints in them, two white cheek spots, a pale belly patch and big silver headphones
+// royal blue all over, a grey fuzzy face with the eyes of the other monkes, two white cheek spots, a pale belly patch and big silver headphones
 const BLU='#1f35e0',BLU2='#1726a8',GREY_='#b3b3b8',PALE='#eceef4',SILV='#c9ccd6';
 const fuzz=(a,b,k=15)=>(x,y,z)=>mix([a,b],.5+.5*noise(x,y,z,k));
 NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,redo:masked,
- bones:{lid:['head',HEAD(0,.14,.5)]},
+ bones:{lid:['head',HEAD(0,.18,.6)]},
  arm:[BLU,BLU,s=>[P(U(0,[-.17,0,.17].map(x=>Sp([x,.15,.16],.05))),BLU2,{tag:'hand'})]],
  make(X){const{p_,hd,cran}=X,own={own:1},F={sk:1,...own};
   p_(suitOf(X,.075),BLU,{...F,tag:'vest',cf:fuzz('#1a2cc8','#2a46f2',9)});
@@ -985,17 +985,21 @@ NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,re
   p_(hd(skull),BLU,{...F,tag:'hood',cf:fuzz('#1a2cc8','#2a46f2',9)});
   const on=f=>hd(D2(f)),eye=(rx,ry,dx=0,dy=0)=>(x,y)=>(Math.hypot((Math.abs(x)-.245-dx)/rx,(y-.14-dy)/ry)-1)*Math.min(rx,ry);
   const dk={tag:'face',cs:.4,nl:1,...own};
-  // nose and mouth: two nostrils and a wavy smile that turns up at both ends
-  const wave=x=>-.43+.05*Math.cos(x*13)*Math.exp(-x*x*16)+1.05*x*x-1.2*x*x*x*x;
-  cuts(p_,S,[[on((x,y)=>(Math.hypot((Math.abs(x)-.075)/.045,(y+.15+(Math.abs(x)-.075)*.5)/.032)-1)*.032),'#26222f',-.014,dk],
-   [on((x,y)=>Math.max(Math.abs(y-wave(x))-.017,Math.abs(x)-.35)),'#26222f',-.012,dk]],GREY_,{tag:'face',...own,cf:fuzz('#98989f','#cfcfd4',17)});
+  // all of it is laid on the face, not cut into it, or what is under it shows round the edges
   const wet=(f,o,c,k)=>p_(In(.005,Of(S,o),on(f)),c,{...dk,...k});
-  // laid on the face, not cut into it, or the blue under it shows round the edge. Lots of white, a warm brown iris and a
-  // small pupil, all full rounds: nothing thin that could tear, and no glint
-  wet(eye(.2,.225),.016,'#fbfbff',{cs:.5});
-  wet(eye(.16,.18,-.01,-.014),.026,'#6b3a1c');
-  wet(eye(.142,.16,-.01,-.014),.034,'#b87236');
-  wet(eye(.09,.102,-.01,-.008),.042,'#2a1712');
+  p_(S,GREY_,{tag:'face',...own,cf:fuzz('#98989f','#cfcfd4',17)});
+  // two nostrils and a plain broad smile
+  wet((x,y)=>(Math.hypot((Math.abs(x)-.07)/.04,(y+.15+(Math.abs(x)-.07)*.5)/.03)-1)*.03,.014,'#26222f');
+  wet((x,y)=>{const u=Math.min(Math.abs(x),.25);return Math.hypot(Math.abs(x)-u,y+.43-1.5*u*u)-.02},.014,'#26222f');
+  // the eyes of every other monke (monkeParts in forge.js: same size, place, pupil, lid and brow), moved out to this rounder
+  // face, and without the white glints
+  both(s=>{const ey=El([s*.225,.18,.6],[.205,.255,.17]),px=s*.18,py=.17,E=(f,off,c,q={})=>p_(hd(In(.008,Of(ey,off),D2(f))),c,{...dk,cs:.45,...q});
+   p_(hd(ey),'#ffffff',{tag:'face',cs:.5,...own});
+   E((x,y)=>(Math.hypot((x-px)/.1,(y-py)/.13)-1)*.1,.01,'#1c1230');
+   E((x,y)=>-(y-.33+(x*s-.225)*.1),.036,GREY_);
+   p_(hd(Tu(.02,[[s*.09,.45,.785],[s*.24,.49,.775],[s*.41,.445,.665]],[.05,.056,.036])),'#101c78',{tag:'face',cs:.5,...own});
+   // the blink: the whole eye in the colour of the face
+   p_(hd(Of(ey,.045)),GREY_,{tag:'@lid',nl:1,cs:.5,...own})});
   // white spots on the cheeks
   p_(hd(U(0,[-1,1].map(s=>El([s*.475,-.2,.56],[.088,.088,.06])))),'#ffffff',{tag:'face',cs:.5,...own});
   // eyelids, out of sight but for a blink
