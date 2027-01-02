@@ -1,6 +1,9 @@
 // What there is to do. Each type: setup(S), step(S, dt, me), and perhaps die(S, d).
 // S is the running mission: m, X, places, n of `of` done, target for the arrow, win(), lose(why).
 // Near the end each mission turns on you: TWISTS, which one and its line are in missions.js
+//
+// variants/adventure.ts calls GOALS[type].setup once and step every frame, TWISTS near the end.
+// A new goal type: GOALS here, its words in WHAT (missions.ts) and its use in MISSIONS.
 import { G, V } from '../core.ts';
 import { banana, crate, hoop, plinth, statue, mark } from './models.ts';
 import { makeBoss } from './boss.ts';
@@ -100,6 +103,7 @@ export const heat = (S) => {
 // the last third, or the last half minute
 export const late = (S) => (S.of ? S.of - S.n <= Math.max(1, Math.round(S.of * 0.3)) : S.left > 0 && S.left <= 32);
 
+// What turns on you near the end.
 export const TWISTS = {
   bombs(S) {
     S.bombs = true;
@@ -159,6 +163,7 @@ function flee(q, me, dt) {
   }
 }
 
+// What there is to do, by type.
 export const GOALS = {
   splat: {
     setup(S) {

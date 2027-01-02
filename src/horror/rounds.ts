@@ -50,6 +50,7 @@ function nextMonster(rounds) {
     from = Math.random() * rounds < humans.length ? humans : noneLeft;
   return from[(Math.random() * from.length) | 0];
 }
+// Host: pick the monster and announce the next round.
 export function next() {
   const of = D.n ? D.of : clamp(people().filter((p) => !p.bot).length, LEAST, MOST),
     m = nextMonster(Math.max(1, of - D.n));
@@ -68,6 +69,7 @@ export function next() {
       .slice(0, 8),
   });
 }
+// Builds a round on this screen.
 export function begin(d, late?) {
   Object.assign(D, {
     n: d.n,
@@ -114,6 +116,7 @@ export function begin(d, late?) {
   hud.round();
   sound('reveal', { own: true });
 }
+// hround arrived.
 export function onRound(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n <= D.n || !P(d.m)) {
     return;
@@ -123,6 +126,7 @@ export function onRound(d, from) {
   }
   begin(d);
 }
+// hend arrived: show the winner, the host pays.
 export function onEnd(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n !== D.n || D.phase == 'end' || D.phase == 'wait') {
     return;

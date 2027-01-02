@@ -43,6 +43,7 @@ function shyness(e, t, i) {
   }
   return e < 15 && Math.sin(t * 41 + i) + Math.sin(t * 17) > 0.2 ? 0.25 : 1;
 }
+// Every frame.
 export function drawLamps(raw) {
   const c = L.G.cam.position,
     far = L.G.scene.fog.far;

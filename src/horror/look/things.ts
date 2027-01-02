@@ -9,6 +9,7 @@ import { mats } from '../../world/build.ts';
 import { lying, gunMesh } from './players.ts';
 import { V, rr } from '../../core.ts';
 
+// Geometry of a peel.
 export const peelShape = () =>
   paint([
     [new THREE.CylinderGeometry(0.05, 0.09, 0.26, 7).translate(0, 0.34, 0), '#8a5a2a'],
@@ -34,6 +35,7 @@ export function sculpted(name, n) {
   const [g, ink] = geo(name);
   return many({ geo: g, ink }, mats.decor, n, mats.ink);
 }
+// Every frame: what lies on the floor.
 export function drawThings() {
   const D = S(),
     see = D.phase != 'wait' && L.G.horror.role(L.G.me) != 'monster';
@@ -79,6 +81,7 @@ export const flash = (p, dir) => {
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), dir.lengthSq() ? dir : V(0, 0, -1));
   flashes.push({ p: V(p.p.x, p.p.y + 1.7, p.p.z).addScaledVector(dir, 0.8), q, t: 0, mine: p.id === L.G.me });
 };
+// A ghost shouted at p.
 export function boo(p) {
   const at = V(p.x, p.y + 1.5, p.z),
     o = ghosts.reduce(
@@ -103,6 +106,7 @@ export function boo(p) {
     });
   }
 }
+// The monster slipped.
 export function slip(m) {
   L.G.monkes?.get?.(m.id)?.anim.pop(-9);
   const p = V(m.p.x, m.p.y + 0.2, m.p.z);
@@ -123,6 +127,7 @@ export function slip(m) {
 export const stare = (p, secs) => {
   L.eyes = { p, t: 0, secs, y: rr(0.16, 0.24), s: rr(0.5, 0.8) };
 };
+// Every frame: the eyes in the dark that fear.ts asked for.
 export function drawEyes(raw) {
   if (!L.eyes) {
     return;

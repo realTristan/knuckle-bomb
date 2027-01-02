@@ -76,6 +76,7 @@ function makeClaws(kind) {
   L.G.cam.add(o);
   return o;
 }
+// Every frame: my hands, if I am a monster without a saw.
 export function myClaws() {
   const D = S(),
     me = L.G.self(),

@@ -23,6 +23,7 @@ import { day, prepare, night } from './look/night.ts';
 import { drawLamps } from './look/lamps.ts';
 import { myClaws } from './look/claws.ts';
 
+// New round: take away what the last one left.
 export function round() {
   L.eyes = null;
   ripples.length = flashes.length = 0;
@@ -36,6 +37,7 @@ export function round() {
   }
 }
 
+// Once, from horror.ts.
 export function init(g) {
   L.G = g;
   L.root = new THREE.Group();
@@ -90,6 +92,7 @@ export function init(g) {
   L.moon.frustumCulled = false;
   L.root.add(L.moon);
 }
+// Before every match: build the night for Horror, or put the day back.
 export function reset(mode) {
   round();
   if (mode != 'horror') {
@@ -97,6 +100,7 @@ export function reset(mode) {
   }
   prepare();
 }
+// Every frame.
 export function update(_dt) {
   const raw = L.G.raw || 0;
   L.t += raw;

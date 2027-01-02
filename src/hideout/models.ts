@@ -1,6 +1,11 @@
 // The looks of the pieces: a few bevelled and turned shapes merged into one mesh with an ink outline, parts that move
 // on their own. Every kind is built once, the room gets clones that share the shapes.
 // Origin: on the floor in the middle (wall things: the middle of their back, hanging things: where they hang from). Front is +z.
+//
+// make() and free() are called by room.ts for every piece, and by the decorator for its ghost and card pictures.
+// One long file on purpose: it is sculpting data, one function per piece in MAKE (built once, cloned) or SHOW (shows something
+// of the player's own, built each time). A new piece: a row at the end of ITEMS (items.ts) and a function here.
+// Careful: shared shapes must survive free(); only what belongs to one room may be disposed.
 import * as THREE from 'three';
 import { G, GUNS, WEAPONS, SKINS, FITS, CHARS, clamp } from '../core.ts';
 import { Batch, mats, thing, INK, YEL, CREAM, PINK, CYAN } from '../world/build.ts';

@@ -1,4 +1,6 @@
 // The people and things of the missions: the baron, his helpers, banana, crate, rings
+//
+// Used by goals.ts and boss.ts. Shapes in kept are made once and shared, a mission must not dispose of them.
 import * as THREE from 'three';
 import { toon, inkMat } from '../toon.ts';
 import { toy } from '../weapons/util.ts';

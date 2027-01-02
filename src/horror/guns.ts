@@ -29,6 +29,7 @@ import {
 import { clamp, arr } from '../core.ts';
 import { place } from './places.ts';
 
+// The gun is gone (empty, caught, got out, another picked up).
 export function drop(id) {
   const g = D.gun[id];
   if (!g) {
@@ -63,6 +64,7 @@ function report() {
     }
   }
 }
+// Host: my own harm report (hshot) of a player, checked.
 export function onShot(d, from) {
   const p = P(d.id),
     m = P(D?.monster),
@@ -90,6 +92,7 @@ export function onShot(d, from) {
     G.send('hend', { n: D.n, win: 'slain' });
   }
 }
+// Every frame: guns turn up, empty ones are thrown away, harm is reported.
 export function guns() {
   if (D.phase == 'hunt') {
     for (const q of D.items) {
@@ -107,6 +110,7 @@ export function guns() {
   }
   report();
 }
+// A shot of one of my players hit the monster.
 export function shotAt(by, dmg, w) {
   const p = P(by);
   if (D.phase != 'hunt' || !(dmg > 0) || !p || !G.mine(p) || gunOf(by)?.w !== w) {
@@ -157,6 +161,7 @@ function learn(p, k) {
   learnt.add(k);
   G.ui?.toast?.(LEARN[k]);
 }
+// Somebody picked something up (hitem).
 export function onItem(d, from) {
   const q = D?.items[d.i],
     p = P(d.id);

@@ -1,5 +1,9 @@
 // Things to do and places to hide: the jobs spread over the map, the early way out they open, and the wardrobes and bins of
 // maps that bring none. Places come from m.jobs, m.exit and m.hides, or are found from the seed, the same on every page
+//
+// rounds.ts calls place(D) on every screen at the start of a round (same seed, same places); the host counts the work
+// (judge, events); draw() every frame. It owns the models, D.jobs / D.hides / D.exit are the state.
+// Careful: the host alone moves a job forward; a late joiner gets the progress from snap().
 import * as THREE from 'three';
 import { V, rng } from '../core.ts';
 import { thing } from '../world/build.ts';
@@ -80,6 +84,7 @@ function wall(s, r) {
   return { p: s, yaw: turn };
 }
 
+// At the start of a round on every screen: where jobs, way out and hiding places are, from D.seed.
 export function place(D) {
   const W = G.world,
     m = W.map || {},
@@ -132,6 +137,7 @@ export function place(D) {
   }
   build(D);
 }
+// How many jobs are finished.
 export const done = (D) => D.jobs.reduce((n, q) => n + (q.done ? 1 : 0), 0);
 
 // ---------- what they look like ----------
@@ -234,6 +240,7 @@ export function swing(i) {
     o.t = 0;
   }
 }
+// Every frame: lamps, moving parts, the gate.
 export function draw(D, raw) {
   root.visible = true;
   const t = G.time;
@@ -280,14 +287,17 @@ export function draw(D, raw) {
     }
   }
 }
+// Nothing of the mode is shown (waiting, results).
 export function hide() {
   if (root) {
     root.visible = false;
   }
 }
+// Between matches: remove all models.
 export function reset() {
   drop();
 }
+// Once, from horror.ts.
 export function init(g) {
   G = g;
   root = new THREE.Group();
@@ -305,4 +315,5 @@ export function init(g) {
     side: THREE.DoubleSide,
   });
 }
+// The progress of the jobs for a late joiner.
 export const snap = (D) => D.jobs.map((q) => +q.at.toFixed(1));

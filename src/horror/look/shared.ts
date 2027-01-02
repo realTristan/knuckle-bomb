@@ -70,10 +70,14 @@ export const L: Record<string, any> = {
   did: -9,
 };
 
+// Is my player unable to see far right now.
 export const sightless = () => S().kind == 'howl' && S().monster === L.G.me && S().phase != 'wait';
 
+// The state of the mode.
 export const S = () => L.G.horror.s;
+// A material that takes no light.
 export const basic = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, ...o });
+// A material that only adds light.
 export const light = (o = {}) =>
   basic({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, ...o });
 

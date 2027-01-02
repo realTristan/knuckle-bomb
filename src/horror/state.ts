@@ -78,18 +78,30 @@ export let G,
   D = null;
 // the two things every file of the mode reads. Only the front door (horror.ts) sets them
 export const setGame = (g) => (G = g);
+// Only horror.ts: a new D for a match, null outside Horror.
 export const setState = (d) => (D = d);
+// A number from the network, or d.
 export const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
+// Is a Horror match running: check before touching D.
 export const on = () => !!D && G.mode == 'horror';
+// A player by id.
 export const P = (id) => G.players.get(id);
+// Everybody who takes part, without the things that are only targets.
 export const people = () => [...G.players.values()].filter((p) => !p.dummy);
+// May this message be believed as a verdict.
 export const fromHost = (from) => from === G.me || G.net?.hostId == null || G.net.rules(from);
+// May this message speak for player p.
 export const fromOwner = (p, from) => from === G.me || p.owner === from;
+// True where the verdicts are made: the host, not while a new host is settling in.
 export const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
+// Distance on the ground, height left out.
 export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// A horror_ sound from sound.ts.
 export const sound = (n, o) => G.audio?.play?.('horror_' + n, o);
+// Where a sound of player p comes from.
 export const near = (p) => (p.id === G.me ? { own: true } : { p: p.p });
 
+// D at the start of a match.
 export function fresh() {
   return {
     been: {},
@@ -170,17 +182,23 @@ export const role = (id) => {
   }
   return D.ids.includes(id) && !(id in D.free) && !(id in D.out) ? 'runner' : 'ghost';
 };
+// The kind of monster of this round.
 export const beast = () => MONSTERS[D.kind];
+// Who is still in it and not a monster or ghost.
 export const runners = () => people().filter((p) => role(p.id) == 'runner');
+// Just cut: cannot be cut again yet.
 export const saved = (id) => (D.safe[id] || 0) > G.time;
 // cuts somebody can take. Bots against a person fall at the first, or one against seven never ends
 export const lives = (id) => (P(id)?.bot && !P(D.monster)?.bot ? 1 : LIVES);
+// Points of the round, host only.
 export const pay = (id, why) => G.rules.addScore(id, PAYS[why], why);
 
 // ---------- guns ----------
 // the gun somebody has, or threw away a moment ago
 export const gunOf = (id) => D.gun[id] || (D.had[id] && G.time - D.had[id].end < HAD ? D.had[id] : null);
+// Does this player hold gun w, or did a moment ago (late shots count).
 export const armed = (id, w) => on() && (D.gun[id]?.w === w || (D.had[id]?.w === w && G.time - D.had[id].end < HAD));
+// Knock a body: mine through the player code, others directly.
 export function push(p, v) {
   if (p.id === G.me) {
     G.player.knock(v);
@@ -191,13 +209,17 @@ export function push(p, v) {
     }
   }
 }
+// Where p looks from.
 export const eye = (p) => V(p.p.x, p.p.y + p.eye, p.p.z);
+// Nothing solid between two points.
 export function clear(a, b) {
   const d = V().subVectors(b, a),
     l = d.length();
   return l < 1 || !G.world.ray(a, d.multiplyScalar(1 / l), l - 0.5);
 }
+// The id of who sits in hiding place i, if anybody.
 export const inHide = (i) => Object.keys(D.in).find((id) => D.in[id] === i);
+// Gives a player the weapon the mode says (saw, picked up gun, nothing).
 export function dress(p) {
   const g = D.gun[p.id],
     own = p.id === D.monster,

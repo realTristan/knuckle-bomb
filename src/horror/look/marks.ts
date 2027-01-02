@@ -109,6 +109,7 @@ export function fangs() {
   };
   return o;
 }
+// The shape of three claw marks, made once.
 export function makeRake(color) {
   const o = new THREE.Group();
   for (const [w, c, i] of [
@@ -156,6 +157,7 @@ export function clawed(p, kind) {
   }
   L.G.audio?.play?.('horror_rip', mine ? { own: true } : { p: p.p });
 }
+// Every frame: move and remove the marks.
 export function drawActs(raw) {
   const D = S(),
     m = L.G.players.get(D.monster),

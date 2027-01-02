@@ -18,6 +18,7 @@ function shuffle(l, r) {
   }
   return l;
 }
+// Where everybody starts this round.
 export function places() {
   const W = G.world,
     r = rng(D.seed),
@@ -84,6 +85,7 @@ export function place(q, i) {
   q.p = l[at];
   q.n = GUNS[q.w][0];
 }
+// Put a player at the start place of the round.
 export function settle(p) {
   const s = D?.spots[p.id];
   if (p.net) {

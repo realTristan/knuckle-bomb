@@ -55,6 +55,7 @@ export function makeGhost() {
   L.root.add(o);
   return o;
 }
+// Geometry of a torch.
 export function torchShape() {
   const z = (g, k) => g.rotateX(-Math.PI / 2).translate(0, 0, k);
   return paint([
@@ -68,6 +69,7 @@ export function torchShape() {
 }
 // a gun that lies about: the real thing, turning slowly. Made the first time one turns up in its place
 export const lying = new Map();
+// The small gun shown on a player or on the floor.
 export function gunMesh(i, w) {
   if (!L.G.assets.has(w)) {
     return null;

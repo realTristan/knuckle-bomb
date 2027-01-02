@@ -1,5 +1,8 @@
 // The heads of the four Horror monsters, put together from the baked meshes (tools/beast.js). Each is in monke body space: middle of
 // the head at (0,2.16,.1), facing +z. The meshes are filled in when they arrive, so it can be built before they are here
+//
+// Used by look/monster.ts, look/claws.ts and fright.ts. Runs on every screen, no state of its own.
+// Careful: a new monster kind needs HEADS, FIT, HEADK here, MONSTERS (monsters.ts), HOW (hud/news.ts) and its meshes in PARTS.
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.ts';
 import { toon, inkMat } from '../toon.ts';
@@ -13,6 +16,7 @@ export const HEADS: Record<Kind, HeadShape> = {
   howl: { pre: 'beast_howl', jaw: [0, 1.93, 0.06], eye: [0.12, 1.9, 0.82], glow: '#ff4a2e' },
   puppet: { pre: 'beast_doll', jaw: [0, 1.9, 0.4], eye: [0.25, 2.27, 0.86], glow: '#ff5ab0', slide: true },
 };
+// The mesh names to fetch before a Horror match.
 export const PARTS = [
   ...Object.values(HEADS).flatMap((h) => ['head', 'jaw', 'eyes'].map((k) => `${h.pre}_${k}`)),
   ...['stalk', 'howl', 'doll'].flatMap((k) => [`beast_${k}_back`, `beast_${k}_hand`]),
@@ -33,6 +37,7 @@ export function part(k, mat, ink?) {
   }
   return m;
 }
+// A head that can open its mouth and blink: for the monster in the match and the fright.
 export function makeHead(kind, inkWidth) {
   const H: HeadShape = HEADS[kind] || HEADS.saw,
     mat = toon(),
@@ -100,6 +105,7 @@ export function makeSet(kind, line = 0.024) {
   }
   return set;
 }
+// When this player becomes the monster: hang the set on the bones of the monke.
 export function putOn(set, body) {
   const pre = HEADS[set.kind].pre,
     B = body.bones,
@@ -140,6 +146,7 @@ export function putOn(set, body) {
     b.add(o);
   }
 }
+// Back to a plain monke. Must undo everything putOn did.
 export function takeOff(set, body) {
   set.head.removeFromParent();
   set.back.removeFromParent();

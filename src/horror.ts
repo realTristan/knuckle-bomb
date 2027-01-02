@@ -72,6 +72,7 @@ import { snapshot, restore } from './horror/snapshot.ts';
 import { onUse } from './horror/deeds.ts';
 import { onDo } from './horror/events.ts';
 
+// Every frame (main.ts): the order matters, roles before the host judges.
 export function update(g, dt) {
   if (!on()) {
     return;
@@ -259,6 +260,7 @@ export function init(g) {
     }
   });
 }
+// Before every match of any mode: forget held buttons and remove everything of Horror.
 export function reset(g, mode) {
   was.alt = was.fire = true;
   if (mode == 'horror') {

@@ -1,5 +1,9 @@
 // The four monsters of Horror: who they are, and what three of them do besides biting. The Sawman lunges (js/horror.js), the
 // Stalker steps through the dark, the Howler screams, the Puppeteer strings traps and sends a puppet. Their heads: beast.js
+//
+// The table MONSTERS is read by nearly every file of the mode. use() runs on every screen when a huse arrives (deeds.ts),
+// update() every frame (the host decides, rules = true), draw() shows strings and the puppet.
+// Careful: tools[1] is the main power of a kind: controls.ts presses it and the HUD shows it.
 import * as THREE from 'three';
 import { V, clamp } from '../core.ts';
 import { thing } from '../world/build.ts';
@@ -65,6 +69,7 @@ export const MONSTERS = {
     ],
   },
 };
+// The kinds in the order of the keys 1 to 4. The index is sent: add at the end.
 export const KINDS = Object.keys(MONSTERS);
 const STEP = 30,
   SCREAM = 18,
@@ -306,6 +311,7 @@ export function snag(D, p, n) {
   }
 }
 
+// Once, from horror.ts.
 export function init(g) {
   G = g;
   root = new THREE.Group();
@@ -336,6 +342,7 @@ export function init(g) {
     return o;
   });
 }
+// Every frame: strings and puppet.
 export function draw(D) {
   root.visible = true;
   const mine = D.monster === G.me;
@@ -368,6 +375,7 @@ export function draw(D) {
   doll.position.set(q.p.x, q.p.y + Math.abs(Math.sin(k * 0.9)) * 0.18, q.p.z);
   doll.rotation.set(0, Math.atan2(q.d.x, q.d.z) + Math.sin(k * 1.7) * 0.25, Math.sin(k * 0.9) * 0.16);
 }
+// Nothing of the mode is shown.
 export function hide() {
   if (root) {
     root.visible = false;

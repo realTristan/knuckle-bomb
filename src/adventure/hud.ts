@@ -1,5 +1,7 @@
 // One box: the goal, its counter and the hearts. Boss health under it, an arrow to what comes next. The words of the goal
 // and the time for the star show for a moment and step back
+//
+// Made by variants/adventure.ts for each mission. Only reads S.
 import { G, V } from '../core.ts';
 import { WHAT } from './missions.ts';
 import { icon } from '../icons.ts';
@@ -21,6 +23,7 @@ const SHOWN = 6,
   SOON = 30; // seconds the goal is written out, and when the time star counts down aloud
 const timed = (S) => S.m.par > 0 && S.m.goal.type != 'protect' && S.m.goal.type != 'survive';
 
+// The goal box of one mission. Returns update() and what removes it.
 export function makeHud(root, S, lives) {
   const line = el('div', 'adv-line'),
     text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)),

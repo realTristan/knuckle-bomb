@@ -28,6 +28,7 @@ import * as noise from './noise.ts';
 import * as jobs from './jobs.ts';
 import * as monsters from './monsters.ts';
 
+// huse arrived.
 export function onUse(d, from) {
   const p = P(d.id),
     m = P(D?.monster);

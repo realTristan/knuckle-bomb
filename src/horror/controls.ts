@@ -24,6 +24,7 @@ const ask = { k: '', i: 0 },
     ask.i = i;
     return ask;
   };
+// What the use key would do for me now, or null. The HUD shows exactly this.
 export function prompt() {
   const p = G.self();
   if (!on() || D.phase != 'hunt' || !p?.alive) {

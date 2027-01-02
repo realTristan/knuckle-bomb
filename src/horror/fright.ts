@@ -1,5 +1,8 @@
 // The monster up close, in a scene of its own drawn over the picture of the game: the fright when it gets you, and its head
 // floating over the name when a round begins. Each of the four comes at you its own way. Its lights are its own, so the night of the map does not matter
+//
+// Called by hud.ts (init, show) and events (play, through hud.fright). draw() runs after the game picture is drawn.
+// Careful: own scene and camera, so what is set here never shows in the map. stop() when the match ends.
 import * as THREE from 'three';
 import { clamp, rng } from '../core.ts';
 import { TORCH } from '../toon.ts';
@@ -78,6 +81,7 @@ function veil(order, behind?) {
   return o;
 }
 
+// Once: builds its own scene.
 export function init(g) {
   G = g;
   scene = new THREE.Scene();
@@ -158,14 +162,18 @@ function wear(k) {
     o.scale.setScalar({ stalk: 0.45, howl: 0.7 }[k] || 1);
   }
 }
+// It got me: the face comes at the screen.
 export function play() {
   time = 0;
 }
+// Cut the fright short (reset).
 export function stop() {
   time = DUR;
   reveal = false;
 }
+// Is the fright still showing.
 export const busy = () => time < DUR;
+// The head over the name when a round begins.
 export function show(on, own?) {
   if (on && !reveal) {
     since = 0;

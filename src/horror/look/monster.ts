@@ -24,7 +24,9 @@ function wardrobe(kind) {
   }
   return w;
 }
+// The models of one monster kind, made once.
 export const makeBeast = () => ({ made: {}, on: null, body: null, shut: 0, jaw: 0 });
+// Take the monster parts off a player again.
 export function undress() {
   if (!L.beast.body) {
     return;
@@ -62,6 +64,7 @@ function tilt(kind, D, t) {
   return kind == 'puppet' ? Math.sin(Math.floor(t * 3) * 2.4) * 0.2 : 0;
 }
 
+// Every frame: dress and animate whoever is the monster.
 export function monster(dt) {
   const D = S(),
     m = D.phase != 'wait' && L.G.monkes.get(D.monster),

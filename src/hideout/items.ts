@@ -2,6 +2,8 @@
 // spent here, ui.js cleans the save, the net checks the numbers.
 // The place of a piece in ITEMS is saved and sent: add at the end, never move one.
 // w wide, d deep, h high, in metres. at: floor, rug (flat, under the others), wall, hang (from above)
+//
+// Careful: prices are read by road.ts to know the balance, so a price change changes what players have left.
 const floor = (k, n, cost, w, d, h, o?) => ({ k, n, cost, w, d, h, at: 'floor', ...o });
 const rug = (k, n, cost, w, d) => floor(k, n, cost, w, d, 0.08, { at: 'rug' });
 const wall = (k, n, cost, w, h, o?) => floor(k, n, cost, w, 0.35, h, { at: 'wall', ...o });
@@ -64,6 +66,7 @@ export const WALLS = [
   ['Leaves', 140],
   ['Night', 200],
 ];
+// Floor styles and prices.
 export const FLOORS = [
   ['Boards', 0],
   ['Checker', 60],
@@ -72,6 +75,7 @@ export const FLOORS = [
   ['Grass', 120],
   ['Gold', 400],
 ];
+// Most pieces in one room.
 export const MOST = 80;
 // what is bought once: a piece by its number, a wall style at 1000 and on, a floor at 1100 and on
 export const priceOf = (i) => {
@@ -87,6 +91,7 @@ export const priceOf = (i) => {
   // what is earned by rank or wins has no price
   return ITEMS[i] && !ITEMS[i].rank && !ITEMS[i].wins ? ITEMS[i].cost : undefined;
 };
+// What a saved room has cost, for the balance.
 export const spent = (den) => (Array.isArray(den?.own) ? den.own.reduce((n, i) => n + (priceOf(i) || 0), 0) : 0);
 
 // a piece: [what, x, z, y, turn, a, b], places in half metres, turn in eighths, a and b say which poster, gun or monke
@@ -99,6 +104,7 @@ export const RANGE = [
   [0, 999],
   [0, 999],
 ];
+// A layout list with everything invalid thrown out.
 export function pieces(l) {
   const out = [],
     n = {};
@@ -121,6 +127,7 @@ export function pieces(l) {
   return out;
 }
 const style = (v, l) => (Number.isInteger(v) && l[v] ? v : 0);
+// A safe layout from anything: the save or the net.
 export const look = (d?) => ({ w: style(d?.w, WALLS), f: style(d?.f, FLOORS), p: pieces(d?.p) });
 // anything in, a good save out
 export const clean = (d) => ({

@@ -38,6 +38,7 @@ export function hit(t, dmg, o) {
   D.used.swing = G.time + 0.2;
   G.send('hswing', { id: by, to: t.id });
 }
+// Host: a claimed cut, checked.
 export function onSwing(d, from) {
   const m = P(d.id),
     t = P(d.to);
@@ -57,6 +58,7 @@ export function onSwing(d, from) {
   const v = V().subVectors(t.p, m.p).setY(0).normalize();
   G.send('hhit', { id: t.id, left: Math.max(0, lives(t.id) - 1 - (D.hits[t.id] || 0)), p: arr(t.p), d: arr(v) });
 }
+// A cut that counts: hurt, thrown, or out of the round.
 export function onHit(d, from) {
   const t = P(d.id),
     m = P(D?.monster);

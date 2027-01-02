@@ -30,6 +30,7 @@ function fogFar(under, N, r, air) {
   return N.fog[1] * far * (1 - L.gloom * 0.18) * thick;
 }
 
+// Every frame: fog, sky and moon.
 export function night(raw) {
   const W = L.G.world,
     env = W.env,
@@ -90,6 +91,7 @@ export function night(raw) {
     L.glows.put(A.copy(L.G.cam.position).addScaledVector(L.N.moon, f.far + 4), K.set('#8fa8ff'), 24, 0.3);
   }
 }
+// At the start of a Horror match: lamps, sky.
 export function prepare() {
   const q = L.G.world.map?.night,
     own = q?.top,
@@ -117,6 +119,7 @@ export function prepare() {
   }
   findLamps();
 }
+// Give the scene back to the other modes.
 export function day() {
   if (!L.dark) {
     return;

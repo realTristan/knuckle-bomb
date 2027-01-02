@@ -1,5 +1,8 @@
 // The hideout: the way in, the layout that is shown and what goes over the net. The room and the decorator are only
 // fetched when somebody goes in. Mine is saved in save.den, a visitor sees what the host sends: numbers only.
+//
+// main.ts calls init, reset before every match and update every frame. G.den is how others reach the hideout.
+// Careful: lay is cleaned with look() whenever it comes from outside. mine is decided in reset only.
 import { G } from '../core.ts';
 import { wallet } from '../road.ts';
 import { ITEMS, priceOf, look } from './items.ts';
@@ -30,6 +33,7 @@ function take(d) {
   room?.rebuild();
 }
 
+// Once, from main.ts: makes G.den and listens for the room.
 export function init(g) {
   G.den = {
     get on() {
@@ -101,6 +105,7 @@ export function init(g) {
   });
 }
 
+// Every frame: the host sends changes, not too often.
 export function update(_g, dt) {
   if (!on()) {
     return;
@@ -113,6 +118,7 @@ export function update(_g, dt) {
   room?.update(dt);
 }
 
+// Before every match: whose room is shown.
 export function reset(g, mode) {
   room?.clear();
   if (mode != 'den') {

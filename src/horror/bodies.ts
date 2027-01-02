@@ -34,6 +34,7 @@ function runnerPace(p, t) {
   }
   return p.sneak ? SNEAK : 1;
 }
+// Every frame: apply each player's role to the body.
 export function roles(dt) {
   const t = G.time,
     m = P(D.monster),

@@ -40,6 +40,7 @@ export function snapshot() {
     peels: D.peels.map((q) => arr(q.p)),
   };
 }
+// A late joiner takes over the state.
 export function restore(s) {
   if (
     !on() ||

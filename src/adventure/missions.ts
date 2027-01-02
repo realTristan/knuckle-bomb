@@ -2,6 +2,9 @@
 // my: my weapon, null is what I carry. foe: theirs. par: seconds for the second star.
 // twist: [which of TWISTS in goals.js, the line, the line under it], near the end
 // A panel: [scene, who, line]. who: 'name:mood', left to right. The line belongs to the one with a * in front
+//
+// Read by view.ts, screen.ts and variants/adventure.ts. Plain data.
+// Careful: stars are saved by the number of the mission (progress.ts): never reorder, only add at the end (and raise COUNT).
 const M = (name, map, goal, o: { boss?: boolean; [key: string]: any } = {}) => ({
   name,
   map,
@@ -17,6 +20,7 @@ const M = (name, map, goal, o: { boss?: boolean; [key: string]: any } = {}) => (
   ...o,
 });
 
+// The story in order.
 export const MISSIONS = [
   M(
     'Grand theft banana',
