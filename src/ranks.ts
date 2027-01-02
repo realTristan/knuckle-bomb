@@ -129,6 +129,19 @@ export function clean(d, now = seasonIx()) {
     },
   };
 }
+// a match the page was closed in, still to be paid (career/match.ts): checked, or nothing
+export const cleanOwes = (o) =>
+  o && (o.mode == 'match' || o.mode == 'duel')
+    ? {
+        mode: o.mode,
+        place: int(o.place, 99) || 1,
+        of: int(o.of, 99) || 2,
+        left: true,
+        short: o.short === true,
+        level: ['easy', 'medium', 'hard'].includes(o.level) ? o.level : 'medium',
+        people: o.people === true,
+      }
+    : null;
 // the game open in two tabs: the higher prestige has the points, else the one that played more, and no best gets smaller
 export function merge(d, other) {
   const a = clean(d),

@@ -217,6 +217,8 @@ export interface Save {
   data: Dict;
   load(): Dict;
   write(): void;
+  /** written a few seconds later: for what changes all the time */
+  soon(): void;
 }
 
 export type Quality = 'auto' | 'low' | 'high';

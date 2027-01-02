@@ -1,12 +1,15 @@
 // What this player has done so far: counted on this screen while playing, kept in save.data.stats
 // (types/stats.ts), shown on the Stats page (page(), asked for by career.ts, which also calls init).
-// Careful: practice, the hideout and watching do not count (counts()). A new mode needs a name in NAMES, or its games
-// are dropped by clean(). A new number needs clean() and merge().
+// Careful: practice, the hideout and watching do not count (counting()). A new mode needs a name in NAMES, or its games
+// are dropped by clean(). A new number needs clean() and merge(). A game counts only when played.ts says so.
+// Wins and Matches on the page come from the list of modes, so that they always add up. Kills here are the only kill
+// counter: the kill titles (names.ts) read it too.
 
 import type { SavedStats } from './types/stats.ts';
 import { G, WEAPONS } from './core.ts';
 import { KINDS } from './variants/list.ts';
 import { pic } from './locker.ts';
+import { counting, played, escapedWithIt } from './played.ts';
 
 const LEVELS = [
   ['easy', 'Easy'],
@@ -18,6 +21,7 @@ const NAMES = {
   duel: '1v1',
   horror: 'Horror',
   zombie: 'Zombies',
+  adventure: 'Adventure',
   ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.name])),
 };
 const TICK = 10,
@@ -76,18 +80,18 @@ const saved = (): SavedStats => {
 
 // ---------- counting ----------
 let run = { zombies: 0, told: false, record: false, over: true, first: 0 };
-const counts = () => G.mode != 'menu' && G.mode != 'practice' && G.mode != 'den' && !G.watch?.viewer;
 const level = () => G.net?.level || G.save.data.set.bots || 'medium';
 const modeKey = () => (G.mode == 'match' ? G.variants?.id || 'match' : G.mode);
 
 function onDie({ id, by }) {
-  if (!counts() || G.phase != 'play') {
+  if (!counting() || G.phase != 'play') {
     return;
   }
   const s = saved(),
     me = G.self();
   if (id == G.me) {
     s.deaths++;
+    G.save.soon();
     return;
   }
   const victim = G.players.get(id);
@@ -96,18 +100,20 @@ function onDie({ id, by }) {
   }
   s.kills++;
   s.far = Math.max(s.far, int(me.p.distanceTo(victim.p), FARTHEST));
+  G.save.soon();
 }
 function onZombie({ by }) {
-  if (by != G.me || !counts()) {
+  if (by != G.me || !counting()) {
     return;
   }
   const s = saved();
   s.zkills++;
   s.zmost = Math.max(s.zmost, ++run.zombies);
+  G.save.soon();
 }
 // a wave is held when the next break starts
 function onHeld(waves) {
-  if (G.mode != 'zombie' || !counts() || waves < 1 || G.zombies?.escaped?.(G.self())) {
+  if (G.mode != 'zombie' || !counting() || waves < 1 || G.zombies?.escaped?.(G.self())) {
     return;
   }
   // Hardcore has records of its own
@@ -130,7 +136,7 @@ function onHeld(waves) {
   }
 }
 function onEscape({ ids, wave }) {
-  if (!counts() || !ids.includes(G.me)) {
+  if (!escapedWithIt() || !ids.includes(G.me)) {
     return;
   }
   const s = saved();
@@ -140,7 +146,7 @@ function onEscape({ ids, wave }) {
 }
 function onOver() {
   const res = G.rules.results;
-  if (run.over || !res || !counts() || !res.ranks.some((r) => r.id == G.me)) {
+  if (run.over || !res || !played() || !res.ranks.some((r) => r.id == G.me)) {
     return;
   }
   run.over = true;
@@ -249,7 +255,10 @@ function modes(s: SavedStats) {
       bar,
       el('span', '', k == 'zombie' ? `${num(games)} played` : `${num(won)} won of ${num(games)}`),
     );
-    li.append(img, info, fact(num(best), 'Best score'));
+    li.append(img, info);
+    if (best) {
+      li.append(fact(num(best), 'Best score'));
+    }
     list.append(li);
   }
   return all.length ? card('Modes', list) : null;
@@ -271,13 +280,14 @@ export function page() {
   const d = G.save.data,
     s = saved(),
     games = Object.values(s.modes).reduce((n, m) => n + m[0], 0),
+    wins = Object.values(s.modes).reduce((n, m) => n + m[1], 0),
     top = el('div', 'st-top'),
     grid = el('div', 'st-grid');
   const kills = s.kills + s.zkills;
   top.append(
     fact(num(kills), 'Kills', 'Zombies count too'),
     fact(num(s.deaths), 'Deaths'),
-    fact(num(d.wins), 'Wins'),
+    fact(num(wins), 'Wins'),
     fact(num(games), 'Matches'),
     fact(s.deaths ? (s.kills / s.deaths).toFixed(1) : num(s.kills), 'Kills per death', 'Without zombies'),
     fact(clock(s.secs), 'Played'),
@@ -300,7 +310,7 @@ export function page() {
 
 export function init() {
   G.on('started', () => {
-    run = { zombies: 0, told: false, record: false, over: !counts(), first: 0 };
+    run = { zombies: 0, told: false, record: false, over: !counting(), first: 0 };
   });
   G.on('die', onDie);
   G.on('zdie', onZombie);
@@ -317,8 +327,9 @@ export function init() {
   });
   G.on('over', onOver);
   setInterval(() => {
-    if (counts() && G.phase == 'play' && !document.hidden && !G.screen) {
+    if (counting() && G.phase == 'play' && !document.hidden && !G.screen) {
       saved().secs += TICK;
+      G.save.soon();
     }
   }, TICK * 1000);
 }

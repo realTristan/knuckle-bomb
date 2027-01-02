@@ -1,6 +1,7 @@
 // Makes the save file safe to use. cleanSave runs at start, after a transfer code and when the secret code is turned
 // off; it builds a NEW object from known fields only. otherTab merges the save of a second browser tab (progress only
-// goes up). Also the player's name box.
+// goes up). Also the player's name box. A save brought over by code (transfer.ts) has a newer `era`: other tabs take
+// it whole instead of merging their old numbers back into it.
 // Careful: a field that is not listed in cleanSave disappears on the next load. A new field also needs a merge rule.
 
 import * as road from '../road.ts';
@@ -55,17 +56,15 @@ export function cleanSave() {
     set: Record<string, any> = {};
   const count = (v) => (Number.isFinite(+v) && typeof v !== 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0);
   const all = d.all === true,
-    { bananas, own } = road.clean(d),
-    has = (id) => all || own.includes(id);
+    { bananas, own } = road.clean(d);
   const { rank, runs } = ranks.clean(d),
-    won = trophies.clean(d.won);
-  const yours = (v, list, kind) =>
-    road.earned({ rank, won }, kind, v) ??
-    (list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v));
+    won = trophies.clean(d.won),
+    owes = ranks.cleanOwes(d.owes);
+  const has = (kind, v) => road.ownsIn({ rank, won, all, own }, kind, v);
   const part = (v, list, kind?) =>
-    Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || yours(v, list, kind)) ? v : 0;
+    Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || has(kind, v)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(
-    (k) => typeof k === 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k),
+    (k) => typeof k === 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun', k),
   );
   for (const k of LOAD) {
     if (load.length < 3 && !load.includes(k)) {
@@ -92,14 +91,15 @@ export function cleanSave() {
   set.mode = Object.hasOwn(MODES, old.mode) ? old.mode : 'match';
   set.who = Object.hasOwn(WHO, old.who) ? old.who : 'bots';
   const skin = part(d.skin, SKINS, 'skin'),
-    splatted = mastery.clean(d.mastery);
+    splatted = mastery.clean(d.mastery),
+    counted = stats.clean(d.stats);
   G.save.data = {
     v: d.v,
     name: cleanName(d.name),
     char: part(d.char, CHARS),
     fit: part(d.fit, FITS, 'avatar'),
     tag: part(d.tag, STYLES, 'tag'),
-    title: Number.isInteger(d.title) && ownsTitle({ ...d, all, rank, runs }, d.title) ? d.title : 0,
+    title: Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, stats: counted }, d.title) ? d.title : 0,
     ...Object.fromEntries(EXTRA.map((k) => [k, part(d[k], LISTS[k], k)])),
     skin,
     skins: Object.fromEntries(
@@ -109,15 +109,13 @@ export function cleanSave() {
       ]),
     ),
     mastery: splatted,
-    stats: stats.clean(d.stats),
+    stats: counted,
     load: load.slice(0, 3),
     bananas,
     own,
     ups: ups.clean(d.ups),
-    splats: count(d.splats),
     wins: count(d.wins),
     matches: count(d.matches),
-    best: count(d.best),
     all,
     // streak items switched off, so new ones are on
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(
@@ -132,6 +130,9 @@ export function cleanSave() {
     goals: goals.clean(d.goals),
     story: story.clean(d.story),
     den: hideout.clean(d.den),
+    ...(owes && { owes }),
+    ...(Number.isFinite(d.duelSkill) && { duelSkill: clamp(d.duelSkill, 0.05, 0.95) }),
+    ...(Number.isFinite(d.era) && { era: d.era }),
     // weapons whose hint was shown
     hints: [...new Set(Array.isArray(d.hints) ? d.hints : [])].filter(
       (k) => typeof k === 'string' && Object.hasOwn(hints.HINTS, k),
@@ -156,6 +157,27 @@ export function otherTab(e) {
       G.local('purse');
     }
     const me = G.save.data;
+    if ((d.era || 0) !== (me.era || 0)) {
+      if ((d.era || 0) > (me.era || 0)) {
+        G.save.data = d;
+        cleanSave();
+        if (G.screen == 'home') {
+          home();
+        }
+        G.local('purse');
+      }
+      return;
+    }
+    // a match closed in the other tab is still to be paid, or was paid there
+    const owes = ranks.cleanOwes(d.owes);
+    if (owes) {
+      me.owes = owes;
+    } else if (e.oldValue && JSON.parse(e.oldValue).owes) {
+      delete me.owes;
+    }
+    if (Number.isFinite(d.duelSkill)) {
+      me.duelSkill = clamp(d.duelSkill, 0.05, 0.95);
+    }
     if (d.all === true && !was) {
       me.all = true;
     }
@@ -180,7 +202,7 @@ export function otherTab(e) {
     goals.merge(me, d.goals);
     mastery.merge(me, d.mastery);
     story.merge(me, d);
-    for (const k of ['bananas', 'splats', 'wins', 'matches', 'best']) {
+    for (const k of ['bananas', 'wins', 'matches']) {
       if (Number.isFinite(d[k])) {
         me[k] = Math.max(me[k], Math.min(1e7, Math.floor(d[k])));
       }

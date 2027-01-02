@@ -3,7 +3,7 @@
 //
 // Called by: main.ts (init adds the button to Settings). Own page only. "Replace" writes the other save and reloads.
 // Careful: what is read is untrusted, it must go through the same cleaning as the stored save (checked) and the size
-// limits above stay.
+// limits above stay. The panel closes with its screen: a hidden one once kept eating keys.
 import { copyText } from './matchcode.ts';
 import { icon } from './icons.ts';
 
@@ -105,7 +105,7 @@ function open(on) {
   if (on) {
     start();
     panel.querySelector('.gl-body .btn').focus({ preventScroll: true });
-  } else {
+  } else if (G.screen == 'settings') {
     opener.focus({ preventScroll: true });
   }
 }
@@ -198,6 +198,8 @@ function ask(d) {
   const no = button('white', 'Keep mine', 'back', start);
   row.append(
     button('pink', 'Replace', 'start', () => {
+      // newer than anything another tab holds: they take it whole
+      d.era = Date.now();
       G.save.data = d;
       G.save.write();
       location.reload();
@@ -261,6 +263,10 @@ export function init(g, menu) {
   G.on('screen', ({ s }) => {
     if (s == 'settings') {
       btn.hidden = G.mode != 'menu';
+    } else if (!panel.hidden) {
+      open(false);
     }
   });
+  // a match starting under the panel must not leave it eating keys
+  G.on('started', () => panel.hidden || open(false));
 }

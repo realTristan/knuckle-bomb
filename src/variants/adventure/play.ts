@@ -164,9 +164,10 @@ export function record() {
   const d = G.save.data,
     n = S.n0,
     won = S.end.won,
-    type = S.m.goal.type;
+    type = S.m.goal.type,
+    replay = story.stars(d, n) > 0; // asked by played.ts: no second win for the same mission
   if (!won) {
-    state.result = { n, won, why: S.end.why };
+    state.result = { n, won, replay, why: S.end.why };
     return;
   }
   let second = S.time <= S.m.par;
@@ -184,5 +185,5 @@ export function record() {
     earn(gain);
   }
   G.save.write();
-  state.result = { n, won, stars, got, gain };
+  state.result = { n, won, replay, stars, got, gain };
 }

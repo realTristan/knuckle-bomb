@@ -210,7 +210,7 @@ export function makePlayer(o: Partial<Player>): Player {
   );
 }
 // saved progress, in this browser only
-// bananas = all you ever earned, own = what is yours, see road.js. Splats, wins and the rest are only numbers to look at
+// bananas = all you ever earned, own = what is yours, see road.js. Wins and matches are only numbers to look at
 const VERSION = 2,
   DEF = {
     v: VERSION,
@@ -232,10 +232,8 @@ const VERSION = 2,
     ups: {},
     season: null,
     goals: null,
-    splats: 0,
     wins: 0,
     matches: 0,
-    best: 0,
     mastery: {},
     stats: null,
     story: {},
@@ -282,11 +280,26 @@ G.save = {
     return G.save.data;
   },
   write() {
+    clearTimeout(saveT);
+    saveT = 0;
     try {
       localStorage.setItem('knucklebomb', JSON.stringify(G.save.data));
-    } catch {}
+    } catch {
+      // full or blocked storage: say it once, or everything is lost without a word
+      if (!warned && G.ui?.toast) {
+        warned = true;
+        G.ui.toast('This browser cannot save your progress');
+      }
+    }
+  },
+  // for what changes all the time (every splat): written a few seconds later, or when the page goes
+  soon() {
+    saveT ||= setTimeout(G.save.write, 5000);
   },
 };
+let saveT: any = 0,
+  warned = false;
+globalThis.addEventListener?.('pagehide', () => saveT && G.save.write());
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
 export const SKINS = ALL.map((s: { name: string; rank?: number }) => [s.name, s.rank]),

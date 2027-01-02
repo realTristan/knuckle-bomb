@@ -6,18 +6,21 @@
 // - m.done must be true once paid, or a match pays twice (results drawn again, leaving after the end).
 // - A new mode must be decided here: paid in over(), or put aside like variants, Zombies and the cup. costly() lists
 //   the modes where leaving is a loss.
-// - Closing the page mid match is noted in save.owes and paid at the next start (settle).
+// - Closing the page mid match is noted in save.owes and paid at the next start (settle). save.owes must be kept by
+//   cleanSave and ranks.cleanOwes: it was dropped once, and reloading a lost match cost nothing. A 1v1 whose seat is
+//   still held is paid only if the page does not get back into it.
+// - What counts as played is asked of played.ts.
 import { G } from '../core.ts';
 import * as road from '../road.ts';
 import * as ranks from '../ranks.ts';
 import * as trophies from '../trophies.ts';
+import { played, escapedWithIt } from '../played.ts';
 import { data, level } from './who.ts';
 import { forget, tell } from './results.ts';
 import type { Tally } from '../types/shop.ts';
 
-/** seconds: who came later than this did not play it, and leaving before it costs nothing */
-const LATE = 40,
-  LEAVE = 60;
+/** seconds: leaving before this costs nothing */
+const LEAVE = 60;
 // ---------- what a match tells ----------
 /** the match in progress, as far as ranks care */
 let m: Tally = { done: true };
@@ -39,6 +42,16 @@ function pay(result) {
 }
 const players = () => [...G.players.values()].filter((p) => !p.dummy);
 export function started() {
+  if (held) {
+    // back at my 1v1, or something else started: then it was left after all
+    if (G.mode == 'duel' && performance.now() < held) {
+      delete data().owes;
+      G.save.write();
+    } else {
+      charge();
+    }
+    held = 0;
+  }
   forget();
   fresh = [];
   // the easiest the bots were counts
@@ -70,6 +83,10 @@ export function over() {
     off = () => {
       m.done = true;
     };
+  // nothing at all for a game that does not count
+  if (!played() || (mode == 'horror' && !m.rounds)) {
+    return off();
+  }
   if (G.cup?.on) {
     ranks.today(data());
     G.save.write();
@@ -79,13 +96,6 @@ export function over() {
   if (G.variant || mode == 'zombie') {
     ranks.today(data());
     G.save.write();
-    return off();
-  }
-  // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
-  if ((mode != 'duel' && t <= LATE) || (mode == 'horror' && !m.rounds)) {
-    return off();
-  }
-  if (mode == 'duel' && D?.left && !Object.values<number>(D.wins).some((n) => n > 0)) {
     return off();
   }
   // others count as people when they play, not when they only stand there
@@ -137,21 +147,29 @@ export function closing() {
   data().owes = { mode: G.mode, place: n, of: n, left: true, short: G.goal < 150, level: m.level, people: m.people };
   G.save.write();
 }
-export function settle() {
+/** set while a 1v1 may still get its seat back: until when */
+let held = 0;
+function charge() {
   const o = data().owes;
   if (!o) {
     return;
   }
   delete data().owes;
-  // a 1v1 page that was loaded again goes back to its seat
+  ranks.after(data(), { ...o, ko: 0, koWas: 0 });
+  G.save.write();
+}
+export function settle() {
+  const o = data().owes;
+  // a 1v1 page that was loaded again goes back to its seat, which the relay keeps for some seconds (net/reconnect.ts)
   let seat = null;
   try {
-    seat = sessionStorage.getItem('kb.seat');
+    seat = JSON.parse(sessionStorage.getItem('kb.seat'));
   } catch {}
-  if (!seat) {
-    ranks.after(data(), { ...o, ko: 0, koWas: 0 });
+  if (o?.mode == 'duel' && Date.now() - seat?.at < 25000) {
+    held = performance.now() + 30000;
+    return;
   }
-  G.save.write();
+  charge();
 }
 export function splat({ id, by }) {
   if (G.phase != 'play' || (G.mode != 'match' && G.mode != 'duel')) {
@@ -207,8 +225,6 @@ export function round({ n, win }) {
 }
 
 // ---------- what only Zombies and Horror give, see js/trophies.js ----------
-// came for the very end of a run: that one did not escape it
-const LAST_MOMENT = 60;
 let fresh = [];
 // what this game just opened, for the results
 export const justWon = () => fresh;
@@ -221,7 +237,7 @@ function tally(keys, game) {
 }
 // the host says who got away, and that cannot be taken back: counted there and then, whoever leaves after it keeps it
 export function escaped({ ids }) {
-  if (G.mode != 'zombie' || m.done || G.watch?.viewer || !ids.includes(G.me) || G.rules.take.t <= LAST_MOMENT) {
+  if (G.mode != 'zombie' || m.done || !ids.includes(G.me) || !escapedWithIt()) {
     return;
   }
   tally(
