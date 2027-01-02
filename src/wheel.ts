@@ -347,7 +347,10 @@ function over(b, dt) {
     b.e.hidden = true;
     return;
   }
-  let on = p.alive && !G.screen && !G.powers?.hidden?.(p) && !!G.cam;
+  // nor over somebody who hides in Horror: in a bush, in the corn, in a wardrobe
+  const H = G.horror?.on && G.horror.s,
+    hides = !!H && (!!H.hid[b.id] || H.in[b.id] != null);
+  let on = p.alive && !G.screen && !hides && !G.powers?.hidden?.(p) && !!G.cam;
   if (on) {
     V.set(p.p.x, p.p.y + 3.7 * (p.scale || 1), p.p.z);
     if ((b.look -= dt) <= 0) {
