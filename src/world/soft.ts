@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G, V, clamp, rr } from '../core.ts';
 import { TIME, toon } from '../toon.ts';
 import { Batch, N, HALF, STATIC, INK, cellAt, mats } from './build.ts';
+import { geo } from '../things.ts';
 
 // ------------------------------------------------------------------ vinyl
 
@@ -251,30 +252,36 @@ export function soft(m, o) {
     m.pads.push({ p: V(x, y, z), r: o.r || 2, up: o.up, soft: s });
   }
   const kinds = KINDS.get(m) || KINDS.set(m, new Map()).get(m);
-  if (o.draw) {
+  if (o.draw || o.thing) {
     if (!kinds.has(o.kind)) {
-      kinds.set(o.kind, { draw: o.draw, all: [] });
+      kinds.set(o.kind, { draw: o.draw, thing: o.thing, all: [] });
     }
     kinds.get(o.kind).all.push(s);
   }
   return s;
 }
+// the shape, its outline and its material
+function drawn(draw, mat) {
+  const b = new Vinyl();
+  draw(b);
+  const o = b.mesh(mat),
+    n = o.geometry.attributes.position.count,
+    gloss = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    gloss[i * 4] = 1;
+  }
+  o.geometry.setAttribute('aM', new THREE.BufferAttribute(gloss, 4));
+  return [o.geometry, (o.children[0] as THREE.Mesh)?.geometry, mat];
+}
 // call it once, when they are all there
 export function inflate(m) {
   const mat = toon();
   (m.own ||= []).push(mat);
-  for (const { draw, all } of KINDS.get(m)?.values() || []) {
-    const b = new Vinyl();
-    draw(b);
-    const o = b.mesh(mat),
-      n = o.geometry.attributes.position.count,
-      gloss = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      gloss[i * 4] = 1;
-    }
-    o.geometry.setAttribute('aM', new THREE.BufferAttribute(gloss, 4));
-    const q = new THREE.InstancedMesh(o.geometry, mat, all.length),
-      ink = o.children[0] && new THREE.InstancedMesh(o.children[0].geometry, mats.ink, all.length);
+  for (const { draw, thing, all } of KINDS.get(m)?.values() || []) {
+    // a sculpted one (tools/things), or drawn here
+    const [body, line, skin] = thing ? [...geo(thing), mats.decor] : drawn(draw, mat),
+      q = new THREE.InstancedMesh(body, skin, all.length),
+      ink = line && new THREE.InstancedMesh(line, mats.ink, all.length);
     q.castShadow = q.receiveShadow = true;
     all.forEach((s, i) => {
       s.mesh = q;
