@@ -90,6 +90,66 @@ export const AV = {
   // prestige 1 to 5: 59 hazmat, 60 cobra, 61 hitman, 62 demon, 63 kraken
 
   // prestige 6 to 10: 64 clock, 65 warlord, 66 stareater, 67 reaper, 68 apegod
+  64: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    // the works tick: a little jump, then a rest
+    const tick = (k) => { const q = t * k, f = q % 1; return (q - f + min(1, f * 4)) * PI / 6; };
+    B.g1.rotation.z = t * 1.6; B.g2.rotation.z = -t * 2.1; B.g3.rotation.z = t * 3.4;
+    B.pend.rotation.set(max(0, m.b) * -.3, 0, .42 * sin(t * 3.4) + m.s * .4);
+    B.orr.rotation.z = -t * .22; B.hh.rotation.z = -tick(.5); B.mh.rotation.z = -tick(2.4);
+    B.lens.rotation.z = t % 4 < .7 ? sin((t % 4) * 9) * 1.3 : 0;
+    swing(B.watch, m, .8); B.watch.rotation.z += .16 * sin(t * 2.3);
+    trail(B.ct1, B.ct2, m, t); B.ct1.rotation.x *= .7;
+  },
+  65: (B, R, t, m) => {
+    wink(B, t);
+    B.pl1.rotation.set(-cl(m.w * .3, 0, .4) + .06 * sin(t * 2.3), .09 * sin(t * 1.7), m.s * .4);
+    B.pl2.rotation.set((.07 + .16 * m.w) * sin(t * 8) + m.b * .4, .12 * sin(t * 2.6), m.s * .5);
+    for (const [o, q] of [[B.bnL, 0], [B.bnR, 2.2]]) o.rotation.set((.05 + .25 * m.w) * sin(t * 7 + q) + .07 * sin(t * 1.9 + q) + m.w * .25, (.16 + .2 * m.w) * sin(t * 3.1 + q), m.s * .15);
+    swing(B.tr1, m, .8); swing(B.tr2, m, .8); B.tr1.rotation.z += .14 * sin(t * 2.6); B.tr2.rotation.z += .14 * sin(t * 2.6 + 2);
+    trail(B.cp1, B.cp2, m, t);
+  },
+  66: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    B.ray.rotation.z = t * .9; B.ray.scale.setScalar(1 + .12 * sin(t * 5.3));
+    B.co1.rotation.z = .16 * sin(t * 1.3); B.co1.scale.setScalar(1 + .045 * sin(t * 7.1));
+    B.co2.rotation.z = -.2 * sin(t * 1.05); B.co2.scale.setScalar(1 + .055 * sin(t * 5.7 + 2));
+    for (let i = 1; i < 4; i++) {
+      const o = B['p' + i]; o.rotation.y = t * [.9, -.65, 1.35][i - 1];
+      o.position.y = R['p' + i].y + .1 * sin(t * 1.7 + i * 2);
+    }
+    for (let i = 1; i < 6; i++) { const o = B['tw' + i]; o.scale.setScalar(SHUT + max(0, sin(t * 2.4 + i * 2.3)) ** 4 * 1.4); o.rotation.z = t * (i & 1 ? 1 : -1); }
+  },
+  67: (B, R, t, m) => {
+    const fly = cl(.05 + m.w * .6 + cl(-m.vy * .05, -.1, .8) + .05 * sin(t * 1.6), 0, 1.2);
+    B.cp1.rotation.set(fly * .65, 0, m.s * .35 + .05 * sin(t * 1.1));
+    B.cp2.rotation.set(fly * .45 + (.09 + .14 * m.w) * sin(t * 5), 0, m.s * .45);
+    B.eyes.scale.set(1, t % 5.3 < .16 ? .15 : 1 + .14 * sin(t * 13) * sin(t * 3.7), 1);
+    // now and then the jaw chatters
+    B.jaw.rotation.x = .05 + .04 * sin(t * 2) + (t % 6 < .8 ? .22 * Math.abs(sin(t * 22)) : 0);
+    for (let i = 1; i < 4; i++) {
+      const o = B['s' + i]; o.rotation.y = t * (.8 + i * .17) + .15 * sin(t * 2 + i);
+      o.position.y = R['s' + i].y + .17 * sin(t * 2.2 + i * 2.1);
+    }
+    trail(B.r1, null, m, t, 1); trail(B.r2, null, m, t, 2.5); trail(B.r3, null, m, t, 4); trail(B.r4, null, m, t, 5.3); B.r3.rotation.x *= -.5; B.r4.rotation.x *= -.5;
+  },
+  68: (B, R, t, m) => {
+    wink(B, t);
+    B.halo.rotation.z = t * .35;
+    for (let i = 1; i < 4; i++) {
+      const o = B['f' + i];
+      o.scale.set(1 + .06 * sin(t * 11 + i * 2), 1 + .13 * sin(t * 8.3 + i * 2.6) + .05 * sin(t * 17 + i), 1);
+      o.rotation.set(-cl(m.w * .45, 0, .45), 0, .09 * sin(t * 5.1 + i * 1.9) + m.s * .3);
+    }
+    const flap = .1 * sin(t * 1.8) + m.w * .16 * sin(t * 9) + cl(m.vy * -.03, -.25, .35);
+    B.wL.rotation.set(0, .1 + flap * .7 + m.w * .25, flap * .6); B.wR.rotation.set(0, -.1 - flap * .7 - m.w * .25, -flap * .6);
+    for (let i = 1; i < 7; i++) {
+      const o = B['h' + i], q = t * 1.9 + ((i - 1) % 3) * 1.4 + (i > 3 ? PI : 0);
+      o.position.copy(R['h' + i]); o.position.y += .11 * sin(q); o.position.x += .06 * cos(q) * (i > 3 ? -1 : 1);
+      o.rotation.set(.16 * sin(q * .8), .35 * sin(q * .6), .1 * sin(q));
+    }
+    trail(B.bk1, B.bk2, m, t); B.bk1.rotation.x *= .8; B.sh1.rotation.x = -cl(m.w * .6 + .04 * sin(t * 2), 0, .8); B.sh2.rotation.x = -(.04 + .18 * m.w) * sin(t * 8);
+  },
 
 };
 
