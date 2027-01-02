@@ -5,7 +5,7 @@ import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { Plan, Batch, building, crateStack, rise, pad, tidy, newMap, spot, hash, cellAt, HALF, STATIC, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra', 'train'];
+export const SCULPTS = ['studiolab', 'extra', 'train'];
 
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7], HEMI = ['#f4eeff', '#8a7490', 1.55];
 const PLANK = ['#a8623a', '#b9713f'], STONE = ['#9a97ad', '#aaa7bd', '#87849c'], MOON = ['#c9c6dc', '#b8b5cc'];
@@ -81,7 +81,8 @@ function western(P, m, b) {
   for (const x of [-31, -29]) for (const z of [8, 11]) street.set(x, 0, z, INK);
   P.push(street);
   // the water tower
-  for (const [x, z] of [[-42, 36], [-37, 36], [-42, 41], [-37, 41]]) { b.cyl('#8d5a3a', .25, .3, 8, x, 4, z, .05, 7); m.posts.push({ x, z, r: .35, h: 8 }); }
+  for (const [x, z] of [[-42, 36], [-37, 36], [-42, 41], [-37, 41]]) m.posts.push({ x, z, r: .35, h: 8 });
+  b.thing('studiolab_towerlegs', -39.5, 0, 38.5, Math.PI / 2);
   b.thing('extra_watertank', -39.5, 8, 38.5, Math.atan2(39.5, -38.5), 1.5);
   for (const [x, z] of [[-42, 2], [-19, -20], [-19, 40]]) { b.thing('train_cactus', x, 0, z, Math.atan2(-x, -z), .92); m.posts.push({ x, z, r: .6, h: 4.3 }); }
 }
@@ -104,8 +105,9 @@ function space(P, m, b) {
   for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (Math.hypot(x, z) <= 5.4) ufo.set(4 + x, 5, 20 + z, Math.hypot(x, z) > 4 ? (x + z & 1 ? YEL : PINK) : '#b7c3e6');
   rise(ufo, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[(i >> 1) + q & 1]);
   P.push(ufo);
-  for (const [x, z] of [[4, 16.5], [1, 23], [7, 23]]) { b.cyl('#8d97b4', .35, .7, 5, x, 2.5, z, .06, 8); m.posts.push({ x, z, r: .5, h: 5 }); }
-  b.cyl('#9fa9c8', 5.3, 2.6, 1.2, 4, 4.4, 20, .09, 24);
+  for (const [x, z] of [[4, 16.5], [1, 23], [7, 23]]) { b.thing('studiolab_ufoleg', x, 0, z, Math.atan2(x - 4.5, z - 20.5)); m.posts.push({ x, z, r: .5, h: 5 }); }
+  // the middle of the disc of blocks, which its rim and belly hide the edge of
+  b.thing('studiolab_ufo', 4.5, 0, 20.5);
   const rocks = new Plan('moon');
   for (const [x, z, r] of [[9, -17, 2], [-9, 9, 2], [9, 34, 3], [-11, -40, 2], [9, -40, 2]]) ball(rocks, x, 0, z, r, (i, j, k) => MOON[(i + j * 2 + k + 30) & 1]);
   rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => j ? i % 2 ? CYAN : '#7dffb0' : '#454c7a');
@@ -156,22 +158,23 @@ function hall(m, b, g) {
     b.box('#8a7a9e', 2, 30, 104, s * 52, 15, 0, .15);
     for (let z = -40; z <= 40; z += 20) { b.box('#6a5c80', 1, 30, 2, s * 50.6, 15, z, .08); if (z < 40) { b.box('#3f3566', .4, 12, 10, s * 50.8, 6, z + 10, .1); b.box(YEL, .5, 1, 10, s * 50.7, 12.4, z + 10, .04); b.ball('#fff3b0', 1.1, s * 50.6, 19, z + 10, .06); } }
   }
-  // girders with film lamps
+  // girders with film lamps, each tipped down towards the middle of the hall
   for (const z of [-22, 22]) {
     b.box('#454c7a', 104, .6, .6, 0, 27, z, .06); b.box('#454c7a', 104, .4, .4, 0, 29, z, .05);
     for (let x = -50; x < 50; x += 5) b.beam('#454c7a', .14, [x, 27, z], [x + 5, 29, z], .03, 5);
-    for (let x = -40; x <= 40; x += 16) { const q = z < 0 ? .6 : -.6; b.cyl(INK, .12, .12, 1.4, x, 26.2, z, .03, 6); b.cyl('#2c3560', .9, 1.3, 2, x, 24.8, z, .08, 14, [-q, 0, 0]); b.cyl('#fff3b0', 1.15, 1.15, .2, x, 23.9, z + q * 1.2, .03, 14, [-q, 0, 0]); }
+    for (let x = -40; x <= 40; x += 16) b.thing('studiolab_yoke', x, 24.8, z, [0, 0, Math.PI]).thing('studiolab_spot', x, 24.8, z, z < 0 ? [.93, 0, 0] : [-.93, Math.PI, 0]);
   }
   // cameras on tripods
   for (const [x, z, a] of [[-19, 6, 1.6], [19, 26, -1.6], [-9, 42, 3.1], [9, -24, -.6], [-20, -43, .5], [43, 40, -2.4]]) {
-    for (let i = 0; i < 3; i++) { const q = i * 2.094; b.beam(INK, .09, [x + Math.cos(q), 0, z + Math.sin(q)], [x, 2.4, z], .03, 6); }
-    const fx = -Math.sin(a), fz = -Math.cos(a);
-    b.box('#2c3560', 1, 1.1, 1.8, x, 3, z, .07, a); b.cyl(INK, .36, .46, .8, x + fx * 1.2, 3, z + fz * 1.2, .05, 12, [Math.PI / 2, 0, -a]);
-    for (const q of [-.45, .55]) b.cyl('#ee2f78', .55, .55, .4, x + fx * q, 4.1, z + fz * q, .05, 14, [0, a, Math.PI / 2]);
+    b.thing('studiolab_camera', x, 0, z, a + Math.PI);
     m.posts.push({ x, z, r: .8, h: 4.4 });
   }
   // lamps on stands
-  for (const [x, z] of [[-19, 20], [19, -20], [-19, -6], [19, 40]]) { b.cyl(INK, .1, .14, 5, x, 2.5, z, .04, 7); b.box('#454c7a', 1.5, 1.2, 1, x, 5.4, z, .07); b.box('#fff3b0', 1.2, .9, .2, x, 5.4, z + (z < 0 ? .55 : -.55), .02); m.posts.push({ x, z, r: .18, h: 6 }); }
+  for (const [x, z] of [[-19, 20], [19, -20], [-19, -6], [19, 40]]) {
+    const yaw = z < 0 ? 0 : Math.PI;
+    b.thing('studiolab_stand', x, 0, z, yaw).thing('studiolab_yoke', x, 5.4, z, yaw, .55).thing('studiolab_spot', x, 5.4, z, yaw, .55);
+    m.posts.push({ x, z, r: .18, h: 6 });
+  }
 }
 
 // one moving wall: a painted flat, each face for the set that it looks at
@@ -279,7 +282,11 @@ export const duel = () => arena({
   out(m, b, twice) {
     twice(s => {
       b.box(s > 0 ? '#ffb070' : '#241a5c', 30, 18, 1, 0, 9, s * 29, .12);
-      for (const x of [-19, 19]) { b.cyl(INK, .25, .3, 13, x * s, 6.5, s * 13, .05, 7); b.box('#454c7a', 3, 2.4, 2, x * s, 13.6, s * 13, .1); b.box('#fff3b0', .3, 1.8, 1.5, x * s - s * Math.sign(x) * 1.6, 13.6, s * 13, .03); }
+      for (const x of [-19, 19]) {
+        const yaw = -Math.sign(x * s) * Math.PI / 2;
+        b.cyl(INK, .25, .3, 11.4, x * s, 5.7, s * 13, .05, 7);
+        b.thing('studiolab_yoke', x * s, 13.6, s * 13, yaw, 1.3).thing('studiolab_spot', x * s, 13.6, s * 13, yaw, 1.3);
+      }
     });
   },
 });
