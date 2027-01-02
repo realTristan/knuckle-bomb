@@ -57,8 +57,9 @@ export const others = (pick) => (t, out) => {
   out.rz = rz;
 };
 // What a swing looks and sounds like when it lands. Every screen works it out for itself. f(where, who or null)
-export const land = (p, lag, reach, wide, f) =>
-  k.after(p, lag, (p) => {
+export const land = (p, lag, reach, wide, g) => {
+  const f = (at, who) => k.lands(() => g(at, who));
+  return k.after(p, lag, (p) => {
     const o = k.eyeOf(p, k.V()),
       d = k.aimOf(p, k.V()),
       w = k.rayWorld(o, d, reach),
@@ -89,6 +90,7 @@ export const land = (p, lag, reach, wide, f) =>
       f(c.copy(w.p), null);
     }
   });
+};
 // the two it happens to feel it
 export const feel = (p, q, n) => {
   if (p.id === k.G.me || q?.id === k.G.me) {

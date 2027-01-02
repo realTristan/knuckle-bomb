@@ -5,6 +5,7 @@
 // Who may be hurt is decided in friend() and rayPlayers(): a new team mode or co-op mode has to be true there.
 import * as THREE from 'three';
 import { G, V, clamp, rr } from '../core.ts';
+import { heard } from '../world/impact.ts';
 
 export const UP = V(0, 1, 0);
 const a = V(),
@@ -188,7 +189,24 @@ export const burst = (f, p, n, sp, up, o) => {
     f(p, { v: bv.set(rr(-sp, sp), rr(0, up), rr(-sp, sp)), ...o(i) });
   }
 };
-export const sound = (k, p, o = {}) => G.audio?.play?.(k, { p, ...o });
+// the weapon speaks for itself where it lands: no second knock from the map (world/impact.ts)
+const LANDS = /_(bonk|splat|clang|wall|stick|tick|ring|thud|crash|smash|land|clank)$/;
+let landing = false;
+export const sound = (k, p, o = {}) => {
+  if (p && (landing || LANDS.test(k))) {
+    heard(p);
+  }
+  return G.audio?.play?.(k, { p, ...o });
+};
+/** Every sound made in f is of a swing that lands. */
+export function lands(f: () => void) {
+  landing = true;
+  try {
+    f();
+  } finally {
+    landing = false;
+  }
+}
 
 // ---- toy geometry: simple coloured parts merged into one mesh that takes the cel and ink materials
 const col = new THREE.Color();

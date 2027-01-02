@@ -195,6 +195,9 @@ export class Batch {
   /** things whose file was not there yet */
   late?: any[] | null;
   asked?: boolean;
+  /** every sculpted thing in it, for world/impact.ts */
+  had: any[] = [];
+  again = false;
   constructor() {
     this.p = [];
     this.n = [];
@@ -303,6 +306,9 @@ export class Batch {
   // a sculpted thing, see js/things.js. yaw: a turn around y, or all three. tint: the colour of its paint
   thing(name, x, y, z, yaw: Turn = 0, size = 1, tint = '') {
     const s = shape(name);
+    if (!this.again) {
+      this.had.push([name, x, y, z, yaw, size, tint]);
+    }
     // not here yet, or only a box because the line was down: ask once more
     if (!s.n || (s.box && !this.asked)) {
       (this.late ||= []).push([name, x, y, z, yaw, size, tint]);
@@ -357,6 +363,7 @@ export class Batch {
     const o = new THREE.Mesh(g, mat);
     o.castShadow = !!cast;
     o.receiveShadow = true;
+    o.userData.things = this.had.slice();
     if (this.k.length) {
       const q = new THREE.BufferGeometry();
       q.setAttribute('position', new THREE.Float32BufferAttribute(this.q, 3));
@@ -382,6 +389,7 @@ export class Batch {
         for (const [a, n] of keep) {
           a.length = n;
         }
+        this.again = true;
         for (const q of l) {
           this.thing(...(q as [string, number, number, number]));
         }

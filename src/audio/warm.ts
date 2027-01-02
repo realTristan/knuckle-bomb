@@ -21,6 +21,12 @@ const COMMON = [
     'reload',
     'empty',
     'bigboom',
+    'impact_block',
+    'impact_break',
+    'impact_ground',
+    'impact_stone',
+    'impact_metal',
+    'impact_wood',
   ],
   todo = COMMON.map((n) => [() => S[n](), 20] as [() => void, number]),
   seen = new Set();

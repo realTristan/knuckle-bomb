@@ -4,6 +4,7 @@
 import { rr, pick } from '../core.ts';
 import { bell, dip, hush, noise, notes, struck, take, throat, tone } from './blocks.ts';
 import { FEEL } from './feel.ts';
+import { IMPACTS } from './impacts.ts';
 import { PEN, semi } from './engine.ts';
 import { st } from './state.ts';
 
@@ -12,6 +13,7 @@ let hitT = -9,
   popT = -9,
   pickT = -9;
 export const S: Record<string, any> = {
+  ...IMPACTS,
   // explosions
   boom() {
     take(

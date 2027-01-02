@@ -61,6 +61,8 @@ const A = V(),
   S = V();
 
 const light = (q) => !q.K.r;
+/** what kind a hit thing is, for its sound */
+export const kindAt = (hit): string => list[hit?.post?.prop]?.k || '';
 const centre = (q, out = V()) => out.set(q.x, q.y + q.K.h / 2, q.z);
 const play = (n, p, o?) => G.audio?.play?.(n, { p, ...o });
 const fromHost = (from) => from === G.me || G.net?.hostId == null || !!G.net.rules?.(from);

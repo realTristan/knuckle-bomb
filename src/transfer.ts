@@ -1,5 +1,5 @@
 // Move to another computer: the whole save as one code (or a file), and back. Nothing is sent anywhere.
-// KB1.<the save, deflated, base64url>.<checksum>
+// MM1.<the save, deflated, base64url>.<checksum>
 //
 // Called by: main.ts (init adds the button to Settings). Own page only. "Replace" writes the other save and reloads.
 // Careful: what is read is untrusted, it must go through the same cleaning as the stored save (checked) and the size
@@ -7,7 +7,7 @@
 import { copyText } from './matchcode.ts';
 import { icon } from './icons.ts';
 
-const HEAD = 'KB1',
+const HEAD = 'MM1',
   LONGEST = 4e5,
   BIGGEST = 2e6;
 const sum = (bytes) => {
@@ -49,7 +49,7 @@ export async function pack(data) {
 /** Code to save. Throws on anything damaged or too big. */
 export async function unpack(code) {
   const t = String(code).replace(/\s+/g, '');
-  const m = t.length <= LONGEST && /^KB1\.([\w-]+)\.([0-9a-z]{1,7})$/.exec(t);
+  const m = t.length <= LONGEST && /^MM1\.([\w-]+)\.([0-9a-z]{1,7})$/.exec(t);
   if (!m) {
     throw new Error('not a code');
   }
