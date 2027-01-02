@@ -4,9 +4,6 @@
 // or the second match starts with the first one still in it. call() gives up logging after 8 errors in one match.
 import { KINDS } from '../list.ts';
 
-// The modes that are a kind of normal match: picks the module, gives it its kit, teams and messages.
-// Each kind is js/variants/<id>.js, its facts are in js/variants/list.js. Which one comes with the rules of the room, see js/options.js.
-// G.variant is the module that runs, or null. Everybody else asks G.variants, never the module itself.
 export let G,
   X = null,
   id = '',

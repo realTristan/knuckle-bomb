@@ -1,3 +1,13 @@
+// Special matches (Team match, Banana heist, Kart chaos and so on): the modes that are a kind of the normal match.
+// This file picks the module of the chosen kind, gives it its kit and runs it. Which kind comes with the rules of the
+// room, see options.ts; the table of kinds is variants/list.ts. Each kind is variants/<id>.ts, loaded when needed.
+// G.variant is the module that runs, or null. Everybody else asks G.variants, never the module itself.
+// Called by: main.ts (init, reset, update); rules.ts asks allow, home, end, weapon, snapshot, restore via G.variants.
+// Parts in variants/shared/: state, teams, places, kit. Kinds keep theirs in variants/<id>/.
+// Host only: sort(), steps(), end(), and asks coming in (`vq`). Every page: everything else.
+// Careful: a new kind needs a line in variants/list.ts, asks: [] for what guests may ask, snapshot()/restore() for late
+// joiners and host changes, and a stop() that undoes everything it changed on players, G and the HUD.
+// Careful: reset() must clear every piece of shared/state.ts, or a second match starts with the first one still in it.
 import { KINDS } from './variants/list.ts';
 import { need } from './things.ts';
 import { forMode } from './options.ts';
@@ -48,10 +58,6 @@ async function code(k) {
   return !k || !!got[k];
 }
 // with the sculpted things it brings, see js/things.js: `sculpts: ['heist']` in its module
-// Parts in variants/shared/: state, teams, places, kit. Each kind is variants/<id>.ts with its parts in variants/<id>/.
-// Host only: sort(), steps(), end(). Every page: the rest.
-// Careful: a new kind needs a line in variants/list.ts, asks: [] for what guests may ask, snapshot()/restore() for late
-// joiners, and stop() that undoes everything it changed. This file is shared by all of them.
 async function load(k) {
   await code(k);
   await need(got[k]?.sculpts);
