@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { V } from '../core.js';
 import { Vinyl } from '../world/soft.js';
-import { blockAt, cellAt, N, HALF, TALL, STATIC, INK, YEL, CREAM, PINK, CYAN, mats, hash } from '../world/build.js';
+import { blockAt, cellAt, crowd, N, HALF, TALL, STATIC, INK, YEL, CREAM, PINK, CYAN, mats, hash } from '../world/build.js';
 
 const STEEL = '#c3cbe0', DARK = '#3b2b66', RED = '#e8333f', LEAF = ['#2f9e57', '#47bd6a', '#237a47'];
 const soft = (b, c, w, h, d, x, y, z, ink = .035, rz = 0) => b.cushion(c, w, h, d, x, y, z, { r: .06, puff: .015, ink, seg: 3, rz });
@@ -38,14 +38,6 @@ const SHAPES = {
     star(b, RED, .62, .1, .11); star(b, YEL, .38, .1, .15);
     b.egg(INK, 0, .08, .21, .15, .15, .05, 0); b.tube(INK, .025, [.08, .2, .22], [.2, .34, .22], 0, 5); b.egg(CREAM, -.05, .13, .26, .04, .05, .02, 0, 0, 6);
     soft(b, CREAM, .85, .16, .04, 0, -.56, .12, .015);
-  },
-  lamp(b, g) {
-    soft(b, DARK, .34, .5, .08, 0, .05, .04);
-    b.bend(DARK, [[0, .18, .06, .045], [0, .44, .24, .04], [0, .34, .42, .035]], 6, .02);
-    b.cyl(DARK, .09, .3, .2, 0, .24, .42, .035, 12);
-    b.cyl(DARK, .17, .1, .09, 0, -.22, .42, .03, 10);
-    g.egg('#ffe48a', 0, 0, .42, .19, .22, .19, 0, 0, 12);
-    for (const s of [-1, 1]) b.tube(DARK, .018, [s * .19, .14, .42], [s * .11, -.2, .42], 0, 5);
   },
   flowers(b) {
     soft(b, '#c8622f', 1.5, .32, .34, 0, -.55, .18); soft(b, '#e0864a', 1.58, .09, .4, 0, -.37, .19, .025);
@@ -98,6 +90,9 @@ const SHAPES = {
     for (const x of [-.65, 0, .65]) soft(b, '#5d5480', .05, .04, .66, x, -.21, 0, 0);
   },
 };
+
+// the sculpted ones (js/things.js): name, size and how far out of the wall
+const THINGS = { lamp: ['common_bulkhead', 1.2, .22] };
 
 const FACES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 // every place on a wall where a piece fits, from what the plans and the solid cells say
@@ -157,9 +152,12 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
     (m.own ||= []).push(glow);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), P = V(), UP = V(0, 1, 0);
     for (const [kind, places] of sets) {
-      const b = new Vinyl(), g = new Vinyl();
-      SHAPES[kind](b, g);
-      const parts = [];
+      const b = new Vinyl(), g = new Vinyl(), [name, size = 1, out = 0] = THINGS[kind] || [], parts = [];
+      if (name) {
+        const o = crowd(name, places.map(p => [0, 0, 0]));
+        parts.push(o, ...o.children);
+        for (const t of parts) { t.frustumCulled = false; m.root.add(t); }
+      } else SHAPES[kind](b, g);
       for (const [batch, mat] of [[b, mats.decor], [g, glow]]) {
         if (!batch.p.length) continue;
         const o = batch.mesh(mat);
@@ -169,7 +167,7 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
         }
       }
       places.forEach((p, i) => {
-        const show = k => { M.compose(P.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.ry), S.setScalar(k)); for (const t of parts) { t.setMatrixAt(i, M); t.instanceMatrix.needsUpdate = true; } };
+        const show = k => { M.compose(P.set(p.x + Math.sin(p.ry) * out, p.y, p.z + Math.cos(p.ry) * out), Q.setFromAxisAngle(UP, p.ry), S.setScalar(k * size)); for (const t of parts) { t.setMatrixAt(i, M); t.instanceMatrix.needsUpdate = true; } };
         show(1);
         const hold = p.hold.map(h => blockAt(m, ...h)).filter(id => id >= 0);
         // the world shrinks and grows `obj` when the blocks in `hold` go and come back

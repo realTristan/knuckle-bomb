@@ -2,6 +2,7 @@
 import { V } from '../core.js';
 import { Plan, Batch, rise, planter, crateStack, container, palm, pad, land, stripe, newMap, spot, hash, mats, YEL, CREAM, PINK, CYAN } from '../world/build.js';
 
+export const SCULPTS = ['zombieride'];
 export function practice() {
   const m = newMap('yard', 30, 42, 4);
   // two high floors and a flat roof. Doors north, east and west, wide ramps up
