@@ -6,10 +6,12 @@ import { G } from '../core.js';
 
 export const LONG = 1.25;
 // the prestige ones are longer shows
-const LENS = { 7: 1.9, 8: 2.1, 9: 2.3 }, lenOf = i => LENS[i] || LONG;
+const LENS = { 7: 1.9, 8: 2.1, 9: 2.3, 10: 2.7, 11: 2.7 }, lenOf = i => LENS[i] || LONG;
 const clamp = k => k < 0 ? 0 : k > 1 ? 1 : k;
 const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
-const SOUND = [null, ['whistle', 'piano', .36], ['rebuild', 'pop', .45], ['fling', 'land', .7], ['tap', 'pop', .25], ['jet', 'land', .4], ['swell', 'pop', .35], ['ex_dark', 'ex_casings', .5], ['ex_rift', 'ex_lock', 1.3], ['ex_sky', 'ex_smite', .62]];
+const SOUND = [null, ['whistle', 'piano', .36], ['rebuild', 'pop', .45], ['fling', 'land', .7], ['tap', 'pop', .25], ['jet', 'land', .4], ['swell', 'pop', .35], ['ex_dark', 'ex_casings', .5], ['ex_rift', 'ex_lock', 1.3], ['ex_sky', 'ex_smite', .62], ['ex_grave', 'ex_burst', .52], ['ex_static', 'ex_smash', 2.08]];
+// more noises along the way
+const CUES = { 10: [[1.96, 'ex_kick']], 11: [[.68, 'ex_crawl'], [1.52, 'ex_snap']] };
 // t = seconds since it began. off: where the monke is drawn from its real place, turned with its yaw, and whether it shows
 const MOVE = [null,
   (o, t, off) => {
@@ -122,6 +124,72 @@ const MOVE = [null,
     o.cracks.visible = t > .62;
     o.cracks.scale.setScalar(.3 + ease((t - .62) / .15) * .7); fade(o.cracks, 1 - ease((t - 1.5) / .7));
   },
+  // Grave rise: the ground cracks, a stone shoots up, a fist, he climbs out and kicks the stone away
+  (o, t, off) => {
+    const open = ease((t - .38) / .15), gone = ease((t - 2.3) / .35);
+    o.cracks.scale.setScalar(.25 + ease(t / .35) * .75); fade(o.cracks, 1 - ease((t - 1.6) / .6));
+    o.hole.scale.setScalar(Math.max(.01, open * (1 - gone)));
+    o.earth.scale.set(.5 + open * .5, Math.max(.01, open * (1 - gone)), .5 + open * .5); o.earth.visible = open > 0;
+    o.shaft.material.uniforms.uT.value = t; fade(o.shaft, ease((t - .25) / .2) * (1 - ease((t - 1.4) / .4)));
+    // the stone overshoots, settles, and later flies off turning
+    const up = clamp((t - .12) / .26), fly = Math.max(0, t - 1.98);
+    o.stone.visible = t > .12 && t < 2.62;
+    o.stone.position.set(fly * 2.5, -2.2 + (up + Math.sin(up * Math.PI) * .22) * 2.2 + fly * 8 - fly * fly * 9, -1.4 - fly * 9);
+    o.stone.rotation.set(-fly * 8, 0, (up < 1 ? 0 : Math.sin(t * 40) * .04 * Math.max(0, 1 - (t - .38) * 4)) + fly * 3);
+    // the fist bursts out, feels about, and goes back down to push
+    const punch = clamp((t - .52) / .12), sink = ease((t - .95) / .14);
+    o.fist.visible = t > .52 && t < 1.1;
+    o.fist.position.y = -1.4 + (punch + Math.sin(punch * Math.PI) * .25) * 2.1 - sink * 2;
+    o.fist.rotation.set(Math.sin(t * 19) * .12, -.3, Math.sin(t * 27) * .17);
+    for (let i = 0; i < 16; i++) {
+      const c = o['c' + i], s = t - (i < 10 ? .52 : 1.05), a = i * 2.4, far = 1.2 + (i % 5) * .45;
+      c.visible = s > 0;
+      const y = .1 + (3.6 + (i % 4)) * s - 11 * s * s, land = Math.max(0, s);
+      c.position.set(Math.cos(a) * (.4 + Math.min(land, .6) * far * 1.6), Math.max(.08, y), Math.sin(a) * (.4 + Math.min(land, .6) * far * 1.6));
+      c.rotation.set(Math.min(s, .6) * 9 + i, a, Math.min(s, .6) * 7);
+      if (t > 2.35) c.visible = false;
+    }
+    // two heaves out of the hole
+    const a = ease((t - 1.06) / .24), b = ease((t - 1.38) / .22), hop = clamp((t - 1.56) / .24);
+    off.hide = t < 1.04; off.y = -2.9 + a * 1.5 + b * 1.4 + Math.sin(hop * Math.PI) * .7;
+    off.turn = Math.PI * (ease((t - 1.76) / .16) - ease((t - 2.24) / .25));
+    const kick = t > 1.9 && t < 2.24 ? Math.sin(clamp((t - 1.9) / .34) * Math.PI) : 0;
+    off.z = -kick * .75; off.lean = -kick * .55; off.y += kick * .35;
+  },
+  // Dead channel: an old set drops in, he crawls out of the glass far too long, snaps back and smashes it
+  (o, t, off) => {
+    const fall = clamp(t / .3), squash = t > .3 ? Math.sin(clamp((t - .3) / .2) * Math.PI) : 0, boom = t - 2.08;
+    o.tv.position.y = (1 - fall * fall) * 9 + (t > .3 ? Math.abs(Math.sin((t - .3) * 14)) * Math.max(0, .25 - (t - .3) * .8) : 0);
+    o.tv.scale.set(1 + squash * .1, 1 - squash * .14, 1); o.tv.rotation.z = t < .5 ? Math.sin(t * 26) * .05 : t < 2.08 ? Math.sin(t * 60) * .006 : 0;
+    o.tv.visible = boom < 0;
+    const on = t > .42 && (t > .6 || Math.floor(t * 30) % 2 == 0) ? 1 : 0;
+    o.screen.material.uniforms.uA.value = on; o.screen.material.uniforms.uT.value = t;
+    for (const n of ['beam', 'pool']) { o[n].material.uniforms.uT.value = t; fade(o[n], boom < 0 ? on * (.8 + Math.sin(t * 47) * .2) : Math.max(0, 1 - boom * 5)); }
+    o.beam.visible = t < 2.08;
+    for (let i = 0; i < 22; i++) {
+      const c = o['s' + i], a = i * 2.4, s = Math.max(0, boom), out = 4.5 + (i % 5) * 1.5;
+      c.visible = boom > 0 && boom < .62;
+      c.position.set(Math.cos(a) * s * out, Math.max(.08, 1.15 + Math.sin(a) * .5 + (2 + (i % 4)) * s - 11 * s * s), -2.1 + Math.sin(a * 1.7) * s * out);
+      c.rotation.set(s * 11 + i, a, s * 8);
+    }
+    // crawling: flat, thin, longer in jerks. Then all of it snaps back
+    const k = clamp((t - .68) / .72) * 6, step = (Math.floor(k) + ease((k % 1) * 1.8)) / 6, snap = clamp((t - 1.5) / .2), back = ease(snap);
+    const ring = t > 1.5 ? Math.sin((t - 1.5) * 30) * Math.max(0, 1 - (t - 1.5) * 3.2) * .22 : 0;
+    off.hide = t < .68; off.crawl = t < 1.52;
+    off.tall = (.12 + step * 1.45) * (1 - back) + back + ring;
+    off.thin = .46 * (1 - back) + back - ring * .6;
+    off.lean = (1.08 + step * .16) * (1 - back);
+    // he keeps looking at you
+    off.look = 1.2 * (1 - back);
+    off.z = -1.95 * (1 - back);
+    off.y = (1.15 - step * .75 + Math.sin(t * 38) * .03) * (1 - back) + Math.sin(snap * Math.PI) * .9;
+    off.x = t < 1.5 ? Math.sin(Math.floor(k * 2) * 2.4) * .09 : 0;
+    // turns round and puts a fist through it
+    off.turn = Math.PI * (ease((t - 1.74) / .16) - ease((t - 2.3) / .26));
+    const hit = t > 1.92 && t < 2.28 ? Math.sin(clamp((t - 1.92) / .34) * Math.PI) : 0;
+    off.z -= hit * 1.25; if (hit) off.lean = hit * .5;
+    off.y += hit * .5;
+  },
 ];
 // the moment of each one, through G.fx: looks and noise only, nothing is broken or hurt
 const at_ = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 };
@@ -150,6 +218,8 @@ const BANG = [null,
   (fx, p) => { fx.ring?.(up(p, .15), 4, .5, '#4a3a66'); shower(fx, p, 10, ['#e8b23a', '#2a2a36'], .1, 6); },
   (fx, p) => { slam(fx, p, 6, '#3df5ff', .25); fx.ring?.(up(p, 1.8), 4, .4, '#ffc766', 0); shower(fx, p, 30, ['#ffc766', '#b0662a', '#3df5ff'], .16, 10); },
   (fx, p) => { fx.explode?.(up(p, .8), 3.6, { c: '#ffe27a', c2: '#ff8a1e' }); slam(fx, p, 12, '#ffd45a', .9); if (near(p) > .5) fx.flash?.('#fff0b0', .3); shower(fx, p, 60, ['#ffe27a', '#ffcb1f', '#fff6e6', '#ff3da5'], .24, 17); },
+  (fx, p) => { slam(fx, p, 6, '#8dff3a', .35); shower(fx, p, 30, ['#6a3f2a', '#4f7a34', '#3a2418', '#a8ff3d'], .2, 11); },
+  (fx, p) => { slam(fx, p, 6, '#bfe4ff', .35); if (near(p) > .5) fx.flash?.('#dcefff', .14); shower(fx, p, 26, ['#e8f4ff', '#7ab8ff', '#241a38'], .12, 12); },
 ];
 
 // fx: gives G.fx, left out where there is no world to throw things into (the locker)
@@ -158,7 +228,7 @@ export function makeEntries(scene, fx) {
   function make(i) {
     const root = entry(i), o = { root };
     root.traverse(c => { if (c.name) o[c.name] ||= c; });
-    return { i, o, root, t: 0, id: null, off: { x: 0, y: 0, z: 0, hide: false, turn: 0, kneel: false }, sound: null, at: { x: 0, y: 0, z: 0 } };
+    return { i, o, root, t: 0, id: null, off: { x: 0, y: 0, z: 0, hide: false, turn: 0, kneel: false, tall: 1, thin: 1, lean: 0, look: 0, crawl: false }, sound: null, at: { x: 0, y: 0, z: 0 } };
   }
   function done(n) {
     const e = on.splice(n, 1)[0];
@@ -181,7 +251,7 @@ export function makeEntries(scene, fx) {
     },
     step(e, t) {
       const off = e.off;
-      off.x = off.y = off.z = off.turn = 0; off.hide = off.kneel = false;
+      off.x = off.y = off.z = off.turn = off.lean = off.look = 0; off.tall = off.thin = 1; off.hide = off.kneel = off.crawl = false;
       // the door stands behind the spot, so its place is set each time
       MOVE[e.i](e.o, t, off);
       if (e.i == 4) e.root.position.set(e.at.x - Math.sin(e.root.rotation.y) * .9, e.at.y, e.at.z - Math.cos(e.root.rotation.y) * .9);
@@ -197,6 +267,7 @@ export function makeEntries(scene, fx) {
           if (fx?.()) BANG[e.i](fx(), e.at);
         }
         if (e.t >= lenOf(e.i)) { done(n); continue; }
+        for (const [when, name] of CUES[e.i] || []) if (was < when && e.t >= when) e.sound?.(name, e.at);
         this.step(e, e.t);
       }
     },

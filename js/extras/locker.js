@@ -22,7 +22,7 @@ const el = (t, c, txt) => {
 export function makeExtras(api) {
   const { G } = api, row = el('div', 'ex-parts');
   let part = 'dance', cards = [], kit = 0, scene = null, trails = null, entries = null, pets = [], pet = null, t = 0, due = 0, again = 0, on = false;
-  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false, turn: 0, kneel: false };
+  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false, turn: 0, kneel: false, tall: 1, thin: 1, lean: 0, look: 0, crawl: false };
   row.hidden = true;
   for (const [k, n] of PARTS) {
     const b = el('button', 'slot ex-part', n);
@@ -134,7 +134,7 @@ export function makeExtras(api) {
   // ---------- on the stage ----------
   // stage: the scene, at: where the monke stands (feet). Returns how to draw him
   function tick(dt, stage, at) {
-    out.x = out.y = out.z = out.turn = 0; out.kneel = false; out.hide = false; out.dance = null; out.fly = false;
+    out.x = out.y = out.z = out.turn = out.lean = out.look = 0; out.tall = out.thin = 1; out.crawl = false; out.kneel = false; out.hide = false; out.dance = null; out.fly = false;
     if (!on) return out;
     if (!scene) { scene = stage; trails = makeTrails(scene); entries = makeEntries(scene); }
     t += dt;
@@ -148,7 +148,7 @@ export function makeExtras(api) {
     if (ent && (again -= dt) <= 0) { again = 2.8; entries.play(ent, 'me', at.x, 0, at.z, .3, (n, p) => G.audio?.play?.(n, { own: 1, vol: .5 })); }
     entries.update(dt);
     const o = entries.off('me');
-    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; out.turn = o.turn; out.kneel = o.kneel; }
+    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; out.turn = o.turn; out.kneel = o.kneel; out.tall = o.tall; out.thin = o.thin; out.lean = o.lean; out.crawl = o.crawl; out.look = o.look; }
     if (pet?.kind != kind) {
       if (pet) scene.remove(pet.g);
       pet = kind ? pets[kind] ||= makePet(kind) : null;
@@ -158,6 +158,8 @@ export function makeExtras(api) {
       // it trots about beside him, and cheers now and then
       const away = part == 'pet' && t % 7 > 3.5, x = at.x + (away ? 1.9 : 1.15), z = at.z + (away ? .2 : .95);
       if (part == 'pet' && (t % 7) < dt) pet.cheer();
+      // now and then he looks elsewhere
+      pet.seen = t % 7 < 3.5;
       pet.update(dt, x, away ? -.3 : 0, z, part != 'pet', .35);
     }
     return out;

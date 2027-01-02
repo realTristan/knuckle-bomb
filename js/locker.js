@@ -111,8 +111,8 @@ export function here(key) {
   key = key.replace('big:', '');
   // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own.
   // The prestige ones of both are in a pack of their own
-  const grand = /^ex:(pet|entry):[789]$/.test(key);
-  if (grand) { if (packed('pres')) return true; need('pres'); return false; }
+  const n = +/^ex:(?:pet|entry):(\d+)$/.exec(key)?.[1], pack = n > 9 ? 'won' : 'pres';
+  if (n > 6) { if (packed(pack)) return true; need(pack); return false; }
   if (key.startsWith('ex:entry')) {
     if (!packed('match')) { need('match'); return false; }
     if (key != 'ex:entry:1' || A.has('piano')) return true;
@@ -1251,6 +1251,7 @@ export function update(g, raw) {
   if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
   if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
   if (ex.kneel) { st.play = 'dance'; st.dance = 'kneel'; }
+  if (ex.crawl) { st.play = null; st.move = 'climb'; st.v = tmp.set(0, 5, 0); st.pitch = ex.look; }
   if (due) {
     if (M.mode == 'rest' && !startEnd(due)) fling(M, V(due.x * 10, 10, 2));
     due = null;
@@ -1258,6 +1259,7 @@ export function update(g, raw) {
   if (ending) endStep(raw);
   else {
     M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide; M.show.g.rotation.y = ex.turn;
+    M.show.g.rotation.order = 'YXZ'; M.show.g.rotation.x = ex.lean; M.show.g.scale.set(ex.thin, ex.tall, ex.thin);
     M.show.tick(raw, st);
   }
   // its mesh was still on the way

@@ -5,6 +5,7 @@ import { paint } from '../rules.js';
 import { G } from '../core.js';
 import { thing } from '../world/build.js';
 import { GRAND_PETS, GRAND_ENTRIES, grandStill } from './grand.js';
+import { wonStill } from './won.js';
 
 const INK = '#1c1230', WHITE = '#fff6e6';
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) => new THREE.SphereGeometry(r, d, Math.round(d * .7)).scale(x, y, z);
@@ -183,7 +184,7 @@ export const entry = i => (GRAND_ENTRIES[i] || ENTRIES[i])();
 export function exModel(kind, i) {
   if (kind == 'pet') { const o = pet(i); o.userData.fx?.removeFromParent(); return o; }
   const o = entry(i);
-  if (GRAND_ENTRIES[i]) return grandStill(i, o);
+  if (GRAND_ENTRIES[i]) return i > 9 ? wonStill(i, o) : grandStill(i, o);
   if (i == 3) o.getObjectByName('chute').position.y = 0;
   if (i == 4) o.getObjectByName('leaf').rotation.y = -.9;
   if (i == 6) for (let n = 0; n < 2; n++) o.getObjectByName('w' + n).getObjectByName('flap').rotation.x = .6;

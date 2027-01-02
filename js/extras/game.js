@@ -7,7 +7,9 @@ import { makePet } from './pets.js';
 let G, trails, entries;
 const pets = new Map(), spare = [], due = new Map(), hunt = new Map(), parties = new Map();
 // seconds a pet rests between two goes at somebody, and how near they have to be
-const REST = 4, SNIFF = 11;
+const REST = 4, SNIFF = 11, DOLL = 11;
+// trails that make a noise of their own: [sound, seconds between]
+const NOISY = { 11: ['ex_guts', .7], 12: ['ex_shadow', 1.4] }, hum = new Map();
 const PARTY = ['#ff3d7f', '#ffcb1f', '#4be1ff', '#7cf08a', '#b58cff'];
 const hidden = p => !!G.powers?.hidden(p);
 const floorAt = (x, z, y) => G.world?.ground ? G.world.ground(x, z, y) : 0;
@@ -108,7 +110,10 @@ function follow(p, dt) {
   let x = p.p.x - s * ahead + c * side, z = p.p.z - c * ahead - s * side, y = floorAt(x, z, p.p.y + 1.2);
   // no floor beside it, or a wall: stay with the friend
   if (p.p.y - y > 3 || G.world?.solid?.(x, p.p.y + .5, z)) { x = p.p.x + s; z = p.p.z + c; y = p.p.y; }
-  q.update(dt, x, y, z, still, Math.atan2(-s, -c));
+  // is its friend looking at it? The doll minds, and turns to face them
+  const dx = q.g.position.x - p.p.x, dz = q.g.position.z - p.p.z, far = Math.hypot(dx, dz) || 1;
+  q.seen = -(dx * s + dz * c) / far > .88;
+  q.update(dt, x, y, z, still, kind == DOLL ? Math.atan2(-dx, -dz) : Math.atan2(-s, -c));
 }
 function smoke(p, dt) {
   const kind = p.look.trail | 0;
@@ -120,6 +125,8 @@ function smoke(p, dt) {
     trails.emit(kind, p.p.x + s * .8 * sc, p.p.y + low * sc, p.p.z + c * .8 * sc, s * 1.5, c * 1.5, p.yaw, sc);
   }
   due.set(p.id, t);
+  const n = NOISY[kind];
+  if (n && G.time > (hum.get(p.id) || 0)) { hum.set(p.id, G.time + n[1]); G.audio?.play?.(n[0], { p: p.p, vol: p.id === G.me ? .2 : .4 }); }
 }
 
 export function init(g) {

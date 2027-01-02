@@ -1,7 +1,7 @@
 // The trails of the prestiges: each is a few layers at once. Fire and fumes are lumpy puffs that change colour as they
 // age and break up at the end, the solid bits are sculpted (tools/things/pres.js).
 import * as THREE from 'three';
-import { rr } from '../core.js';
+import { G, rr } from '../core.js';
 import { geo } from '../things.js';
 import { mats } from '../world/build.js';
 
@@ -65,7 +65,7 @@ const shell = () => {
 
 // one layer. o: on(every nth puff), n at once, life, fall, drag, size(k), vy [from, to], spread, and how it turns
 function layer(scene, o) {
-  const made = o.thing ? null : o.geo(), pair = o.thing ? geo('pres_' + o.thing) : null;
+  const made = o.thing ? null : o.geo(), pair = o.thing ? geo((o.pack || 'pres') + '_' + o.thing) : null;
   const look = o.puff ? puff(...o.puff) : null;
   const g = pair ? pair[0] : made, count = MAX * (o.n || 1);
   const age = new THREE.InstancedBufferAttribute(new Float32Array(count), 1), seed = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
@@ -81,13 +81,16 @@ function layer(scene, o) {
   let next = 0, live = 0, beat = 0, clock = 0, shown = 0;
   return {
     emit(x, y, z, vx, vz, yaw, size) {
+      if (o.gore && !G.save?.data.set.blood) return;
       if (beat++ % (o.on || 1)) return;
+      // where what bounces comes down
+      const floor = o.bounce ? (G.mode != 'menu' && G.world?.ground ? Math.max(y - 9, G.world.ground(x, z, y)) : y - o.bounce * size) : 0;
       for (let n = 0; n < (o.n || 1); n++) {
         const b = bits[next], w = o.spread ?? .2;
         next = (next + 1) % count;
         b.t = 0; b.x = x + rr(-w, w); b.y = y + rr(-w, w) * .6 + (o.lift || 0) * size; b.z = z + rr(-w, w);
         b.vx = vx * (o.carry ?? 1) + rr(-.8, .8) * (o.wide || 1); b.vy = rr(...(o.vy || [-3, -1.4])); b.vz = vz * (o.carry ?? 1) + rr(-.8, .8) * (o.wide || 1);
-        b.yaw = yaw; b.r = Math.random() * 6.283; b.s = size * rr(.75, 1.2);
+        b.yaw = yaw; b.r = Math.random() * 6.283; b.s = size * rr(.75, 1.2); b.floor = floor + .12 * b.s;
       }
       live = o.life;
     },
@@ -101,6 +104,7 @@ function layer(scene, o) {
         if (b.t >= o.life) continue;
         b.t += dt; b.vx *= keep; b.vz *= keep; b.vy = b.vy * keep - o.fall * dt;
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        if (o.bounce && b.y < b.floor) { b.y = b.floor; b.vy = Math.abs(b.vy) * .62; b.vx *= .8; b.vz *= .8; }
         const k = Math.min(1, b.t / o.life), s = Math.max(0, o.size(k)) * b.s;
         let x = b.x, y = b.y;
         if (o.tumble) E.set(b.r + b.t * o.tumble * .6, b.r, b.r + b.t * o.tumble);
@@ -116,6 +120,80 @@ function layer(scene, o) {
       meshes[0].instanceMatrix.needsUpdate = age.needsUpdate = seed.needsUpdate = true;
     },
     clear() { for (const b of bits) b.t = 99; live = shown = 0; for (const m of meshes) m.count = 0; },
+  };
+}
+
+// long black hands: each comes out of the smoke, reaches back and away, claws at the air and dissolves.
+// Then the white eyes that blink in there
+function reachers(scene) {
+  const N = 36, look = () => puff('#241238', '#120a1e', '#07040e', '#5a58c8', 0, 2);
+  const kinds = ['won_shand', 'won_sfist'].map(name => {
+    const g = geo(name)[0], l = look(), age = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), seed = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+    g.setAttribute('iAge', age); g.setAttribute('iSeed', seed);
+    const meshes = [new THREE.InstancedMesh(g, l.mat, N), new THREE.InstancedMesh(g, l.ink, N)];
+    meshes[1].instanceMatrix = meshes[0].instanceMatrix;
+    for (const m of meshes) { m.frustumCulled = false; m.count = 0; scene.add(m); }
+    return { meshes, age, seed, u: l.u, n: 0 };
+  });
+  const eye = new THREE.SphereGeometry(.07, 10, 7).scale(1, .72, .5), white = new THREE.MeshBasicMaterial({ color: '#f4fbff' });
+  // two eyes in one shape
+  const two = [eye.clone().rotateZ(.25).translate(-.1, 0, 0), eye.clone().rotateZ(-.25).translate(.1, 0, 0)], off = two[0].attributes.position.count, pair = new THREE.BufferGeometry();
+  pair.setAttribute('position', new THREE.Float32BufferAttribute(two.flatMap(g => [...g.attributes.position.array]), 3));
+  pair.setIndex(two.flatMap((g, i) => [...g.index.array].map(n => n + i * off)));
+  const eyes = new THREE.InstancedMesh(pair, white, N);
+  eyes.frustumCulled = false; eyes.count = 0; scene.add(eyes);
+  const bit = () => ({ t: 99, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, r: 0, yaw: 0 });
+  const hands = Array.from({ length: N }, bit), peeks = Array.from({ length: N }, bit);
+  const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), turn = new THREE.Quaternion();
+  let next = 0, seen = 0, beat = 0, clock = 0, live = 0, shown = 0;
+  return {
+    emit(x, y, z, vx, vz, yaw, size) {
+      const i = beat++;
+      live = 1.3;
+      if (!(i % 4)) {
+        const b = hands[next = (next + 1) % N], back = Math.hypot(vx, vz) || 1, side = next & 1 ? 1 : -1;
+        d.set(vx / back * .5 + rr(-.3, .3), side * rr(.45, 1.1) + .25, vz / back * .5 + side * rr(-.2, .5)).normalize();
+        b.q.setFromUnitVectors(up, d).multiply(turn.setFromAxisAngle(up, rr(-1.3, 1.3)));
+        b.p.set(x + rr(-.15, .15), y + rr(-.2, .3), z + rr(-.15, .15)); b.v.set(vx * .45, rr(-2.2, -.8), vz * .45);
+        b.t = 0; b.s = size * rr(1.1, 1.4); b.r = Math.random();
+      }
+      if (!(i % 6)) {
+        const b = peeks[seen = (seen + 1) % N];
+        b.p.set(x + rr(-.4, .4), y + (seen & 1 ? rr(.25, .8) : rr(-.65, -.25)), z + rr(.1, .6)); b.v.set(vx * rr(.3, .75), rr(-1.6, -.5), vz * .35);
+        b.t = 0; b.s = size * rr(1.05, 1.6); b.r = rr(-.3, .3); b.yaw = yaw;
+      }
+    },
+    update(dt) {
+      if (live <= 0 && !shown) return;
+      live -= dt; clock += dt;
+      const keep = Math.exp(-dt * 2.6), step = b => { b.t += dt; b.v.multiplyScalar(keep); b.p.addScaledVector(b.v, dt); };
+      for (const k of kinds) { k.n = 0; k.u.uT.value = clock; }
+      for (const b of hands) {
+        if (b.t >= 1.15) continue;
+        step(b);
+        const a = b.t / 1.15, k = kinds[a < .52 || (a > .68 && a < .76) ? 0 : 1];
+        // it shoots out long, then draws back a little
+        const grow = Math.min(1, a * 4.5), reach = grow * (1.3 + Math.sin(grow * Math.PI) * .25 - Math.max(0, a - .55) * .35);
+        turn.copy(b.q).multiply(Q.setFromEuler(E.set(Math.sin(clock * 9 + b.r * 9) * .16, 0, Math.sin(clock * 7 + b.r * 5) * .16)));
+        k.meshes[0].setMatrixAt(k.n, M.compose(b.p, turn, S.set(b.s * (.4 + grow * .6), b.s * Math.max(.01, reach), b.s * (.4 + grow * .6))));
+        k.age.array[k.n] = a; k.seed.array[k.n] = b.r; k.n++;
+      }
+      let n = 0;
+      for (const b of peeks) {
+        if (b.t >= 1.25) continue;
+        step(b);
+        const a = b.t / 1.25, open = Math.min(1, a * 9, (1 - a) * 5) * (a > .42 && a < .52 ? .08 : 1);
+        eyes.setMatrixAt(n++, M.compose(b.p, Q.setFromEuler(E.set(0, b.yaw, b.r)), S.set(b.s, b.s * Math.max(.05, open), b.s)));
+      }
+      eyes.count = n; eyes.instanceMatrix.needsUpdate = true;
+      shown = n;
+      for (const k of kinds) {
+        for (const m of k.meshes) m.count = k.n;
+        shown += k.n;
+        k.meshes[0].instanceMatrix.needsUpdate = k.age.needsUpdate = k.seed.needsUpdate = true;
+      }
+    },
+    clear() { for (const b of [...hands, ...peeks]) b.t = 99; live = shown = 0; eyes.count = 0; for (const k of kinds) for (const m of k.meshes) m.count = 0; },
   };
 }
 const many = (every, layers) => ({
@@ -160,4 +238,27 @@ export const GRAND = {
     { thing: 'soul', on: 3, life: 1.6, fall: -1.4, drag: 1.5, spread: .35, wide: 4.5, vy: [-3.6, .4], face: true, size: k => pop(k) * (.95 + k * .4) },
     { geo: () => new THREE.OctahedronGeometry(.075).scale(1, 1.7, 1), mat: () => shine('#8afff0'), n: 2, life: 1.2, fall: -2.5, drag: 2, wide: 3.5, spread: .5, tumble: 3, size: k => pop(k) },
   ]),
+  // Guts: ropes of insides, eyeballs, bones and lumps flopping out and bouncing, green goo. Red only with blood on
+  11: many(.052, [
+    { geo: () => ball(.16, 3), puff: ['#eaff6a', '#7ed81e', '#2c6a1a', '#163008', .3, .86], on: 2, life: .8, fall: 3, drag: 2.6, spread: .2, wide: 2, bounce: 2.4, size: k => swell(.45, 1.15)(k) * (1 - k * k * .6) },
+    { pack: 'won', thing: 'gut_loop', on: 3, life: 1.5, fall: 15, drag: .9, wide: 4, vy: [-1, 3.5], bounce: 2.6, tumble: 5, size: k => pop(k) * 1.15 },
+    { pack: 'won', thing: 'gut_eye', on: 5, life: 1.6, fall: 16, drag: .7, wide: 5, vy: [0, 4.5], bounce: 2.7, tumble: 7, size: k => pop(k) * 1.15 },
+    { pack: 'won', thing: 'gut_bone', on: 4, life: 1.5, fall: 16, drag: .7, wide: 5.5, vy: [0, 5], bounce: 2.7, tumble: 9, size: k => pop(k) * 1.1 },
+    { pack: 'won', thing: 'gut_organ', on: 6, life: 1.5, fall: 14, drag: .9, wide: 3.5, vy: [-1, 3], bounce: 2.5, tumble: 4, size: k => pop(k) * 1.15 },
+    { geo: () => ball(.06, 1).scale(1, 1.5, 1), mat: () => shine('#9dff2e'), n: 2, life: .9, fall: 14, drag: 1, wide: 6, vy: [-2, 3.5], bounce: 2.8, size: k => 1.3 * (1 - k) },
+    { geo: () => ball(.07, 1).scale(1, 1.6, 1), mat: () => shine('#a00c22'), gore: true, n: 2, life: .9, fall: 15, drag: 1, wide: 5, vy: [-2, 3], bounce: 2.8, size: k => 1.4 * (1 - k) },
+  ]),
+  // Shadow hands: black smoke, long hands that claw out of it, white eyes
+  12: (() => {
+    const mist = many(.05, [
+      { geo: () => ball(.19, 3), puff: ['#4a2a6e', '#221438', '#0e0a1c', '#5a58c8', .26, .97], life: .85, fall: -.7, drag: 2.7, spread: .18, wide: 1.5, size: swell(.45, 1.05) },
+    ]);
+    return {
+      every: .056,
+      make(scene) {
+        const a = mist.make(scene), b = reachers(scene);
+        return { emit(...q) { a.emit(...q); b.emit(...q); }, update(dt) { a.update(dt); b.update(dt); }, clear() { a.clear(); b.clear(); } };
+      },
+    };
+  })(),
 };
