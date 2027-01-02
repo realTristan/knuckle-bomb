@@ -127,6 +127,8 @@ function face(hang) {
 function poster(b, x, z, yaw, text, c, y = 2.4) {
   const p = new Batch();
   p.thing('zgrave_banner', 0, 0, 0, 0, 1, c);
+  // two poles hold it up
+  for (const u of [-2.25, 2.25]) p.thing('zgrave_bar', u, -y, -.12, 0, (y + 1.25) / 4);
   const rows = text.split('|');
   rows.forEach((t, i) => word(p, p, t, 0, rows.length > 1 ? .42 - i * .84 : -.35, Math.min(.17, 3.4 / (t.length * 3 - 1)), CREAM));
   if (rows.length < 2) for (let i = -1; i < 2; i++) p.thing('zgrave_goldstar', i * .8, .55, .13);
@@ -264,7 +266,7 @@ export default {
     // the weights of the strongman, and he has bent one bar
     b.thing('zgrave_barbell', -89, 0, 77);
     for (const s of [-1.3, 1.3]) post(-89 + s, 77, .7, 1.4);
-    // a pair of stilts somebody left against the wall
+    // a pair of stilts stood against each other
     b.thing('zgrave_stilts', -89.6, 0, 62.9);
     // one enormous shoe
     b.thing('zgrave_shoe', -63.2, 0, 89.5); post(-63.2, 89.5, 1, .9);
