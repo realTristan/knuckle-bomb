@@ -123,7 +123,7 @@ export default {
     const m = Math.max(1, Math.round(l)),
       w = l / m;
     for (let i = 0; i < m; i++) {
-      b.thing('zmall_awning', x - l / 2 + w * (i + 0.5), 3.4, 0, 0, w);
+      b.thing('zmall_awning', x - l / 2 + w * (i + 0.5), 3.4, 0, 0, w, (i + n) % 2 ? CREAM : CORAL);
     }
   },
   spawns: [

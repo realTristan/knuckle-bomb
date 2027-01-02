@@ -41,3 +41,5 @@ js/maps/subway/walls.js | wall.box(IRON, .5, 5.4, 1.1 | jambs of the gates, part
 js/maps/subway/walls.js | wall.box('#2a2040' | lintel of the gates, part of the wall
 js/maps/subway/walls.js | wall.box(i % 2 ? LINE : '#1c1230' | warning paint on the lintel
 js/maps/subway/baths.js | k.beam(INK, .02, [x, 4, 87.8] | the wire the lamp hangs on
+js/maps/subway/walls.js | shut.box(i % 2 ? STEEL : '#7d8398' | the slats of a roller shutter, a flat door; its lock is a model
+js/maps/subway/walls.js | shut.box(LINE, 4.98 | warning paint on the shutter
