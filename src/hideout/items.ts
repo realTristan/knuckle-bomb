@@ -74,16 +74,19 @@ export const FLOORS = [
 ];
 export const MOST = 80;
 // what is bought once: a piece by its number, a wall style at 1000 and on, a floor at 1100 and on
-export const priceOf = (i) =>
-  !Number.isInteger(i)
-    ? undefined
-    : i >= 1100
-      ? FLOORS[i - 1100]?.[1]
-      : i >= 1000
-        ? WALLS[i - 1000]?.[1]
-        : ITEMS[i] && !ITEMS[i].rank && !ITEMS[i].wins
-          ? ITEMS[i].cost
-          : undefined;
+export const priceOf = (i) => {
+  if (!Number.isInteger(i)) {
+    return undefined;
+  }
+  if (i >= 1100) {
+    return FLOORS[i - 1100]?.[1];
+  }
+  if (i >= 1000) {
+    return WALLS[i - 1000]?.[1];
+  }
+  // what is earned by rank or wins has no price
+  return ITEMS[i] && !ITEMS[i].rank && !ITEMS[i].wins ? ITEMS[i].cost : undefined;
+};
 export const spent = (den) => (Array.isArray(den?.own) ? den.own.reduce((n, i) => n + (priceOf(i) || 0), 0) : 0);
 
 // a piece: [what, x, z, y, turn, a, b], places in half metres, turn in eighths, a and b say which poster, gun or monke

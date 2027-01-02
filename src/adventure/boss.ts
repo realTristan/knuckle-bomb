@@ -2,7 +2,7 @@
 // it stands there dizzy and then comes back angrier. Also the marks and falling bananas that the twists use.
 // Everything here runs on my page only, the missions are offline.
 import * as THREE from 'three';
-import { G, V, arr, rr, pick } from '../core.ts';
+import { G, V, arr, rr } from '../core.ts';
 import { monke, banana, hoop, mark, weakSpot } from './models.ts';
 import type { HitInfo } from '../types/adventure.ts';
 
@@ -346,9 +346,9 @@ export function makeBoss(kind, layer, home) {
       stars.visible = this.mode == 'dizzy';
       stars.rotation.y += dt * 6;
       this.hurtT -= dt;
-      go.set(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(
-        walk == 2 ? 13 * K.size : walk ? K.speed * 1.2 : 0,
-      );
+      // 2: charging, 1: walking, 0: standing
+      const stride = walk ? K.speed * 1.2 : 0;
+      go.set(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(walk == 2 ? 13 * K.size : stride);
       act(dt, {
         v: go,
         yaw: this.face,
@@ -408,7 +408,7 @@ export function makeBoss(kind, layer, home) {
         this.mode = 'throw';
         this.t = 0.7;
         anim.toss();
-        const n = kind == 'baron2' ? 6 : kind == 'baron1' ? 5 : 3;
+        const n = { baron2: 6, baron1: 5 }[kind] || 3; // how many bananas he throws
         go.copy(this.p).y += 3 * K.size;
         for (let i = 0; i < n; i++) {
           tmp.set(me.p.x + (i ? rr(-7, 7) : 0), me.p.y, me.p.z + (i ? rr(-7, 7) : 0));

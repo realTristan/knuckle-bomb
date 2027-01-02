@@ -1132,7 +1132,7 @@ const MAKE = {
       b.ball(GOLD, 0.09, s * 1.5, 0.4, 0.1, 0.03);
     }
   },
-  mirror(b, g) {
+  mirror(b, _g) {
     // round the two half circles and down the sides without a joint
     const path = (r, h, n = 16) => [
       ...steps(n, (t) => [Math.cos(t * PI) * r, h + Math.sin(t * PI) * r]),

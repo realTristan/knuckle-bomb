@@ -54,8 +54,7 @@ export function update(raw) {
   }
   t += raw;
   const r = G.horror.role(G.me),
-    k = fear(),
-    W = G.world;
+    k = fear();
   if ((wind -= raw) < 0) {
     wind = rr(4, 6);
     sound('horror_wind', { own: true, vol: sting >= 0 ? 0.1 : rr(0.6, 1) });

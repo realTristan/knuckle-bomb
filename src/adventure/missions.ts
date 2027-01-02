@@ -274,7 +274,12 @@ export const WHAT = {
   collect: (m) => `Grab ${m.goal.n} ${m.goal.at == 'water' ? 'crates' : 'bananas'}`,
   statues: (m) => `Smash ${m.goal.n} statues`,
   walls: (m) => `Break ${m.goal.n} marked walls`,
-  rings: (m) => (m.goal.drive ? 'Drive the hoops' : m.goal.top ? 'Reach the top' : 'Fly the rings'),
+  rings: (m) => {
+    if (m.goal.drive) {
+      return 'Drive the hoops';
+    }
+    return m.goal.top ? 'Reach the top' : 'Fly the rings';
+  },
   protect: () => 'Guard the gold',
   survive: () => 'Stay alive',
   boss: () => 'Pop the batteries',

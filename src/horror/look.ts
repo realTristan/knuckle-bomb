@@ -46,6 +46,9 @@ const UP = V(0, 1, 0),
   E = new THREE.Euler(0, 0, 0, 'YXZ'),
   K = new THREE.Color();
 
+const ghosts = [], // one sheet for every ghost on show
+  ripples = [], // rings in the air (a boo, a noise)
+  flashes = []; // flashes that are still fading
 let G,
   root,
   N = null,
@@ -68,9 +71,6 @@ let stow = 0,
   rings,
   beast,
   hand,
-  ghosts = [],
-  ripples = [],
-  flashes = [],
   eyes = null,
   heard = 0;
 const sightless = () => S().kind == 'howl' && S().monster === G.me && S().phase != 'wait';
@@ -212,6 +212,30 @@ function undress() {
   }
   beast.body = beast.on = null;
 }
+// how far the mouth of the monster should be open: 0 closed, 1 as far as it goes
+function jawTarget(kind, t, dazed, yell, biting) {
+  if (dazed) {
+    return 0.22 + Math.sin(t * 38) * 0.18;
+  }
+  if (yell) {
+    return 0.95 + Math.sin(t * 50) * 0.05;
+  }
+  if (biting) {
+    return 0.8;
+  }
+  if (kind == 'puppet') {
+    return Math.sin(t * 2.3) > 0.8 ? 0.5 + Math.sin(t * 22) * 0.4 : 0.06;
+  }
+  return 0.1 + Math.sin(t * 2.3) * 0.06;
+}
+// how the head is held to one side
+function tilt(kind, D, t) {
+  if (kind == 'stalk') {
+    return D.watched ? 0.45 : Math.sin(t * 0.8) * 0.12;
+  }
+  return kind == 'puppet' ? Math.sin(Math.floor(t * 3) * 2.4) * 0.2 : 0;
+}
+
 function monster(dt) {
   const D = S(),
     m = D.phase != 'wait' && G.monkes.get(D.monster),
@@ -260,38 +284,22 @@ function monster(dt) {
   act(D, kind, m.body, head);
   // it breathes, gapes with the saw, a lunge, a swipe or a scream, and its teeth chatter while it is dazed
   const yell = since(D, 'scream') < 1.4 || (kind == 'howl' && swipe < 0.35);
-  const jaw = shut
-    ? 0.22 + Math.sin(t * 38) * 0.18
-    : yell
-      ? 0.95 + Math.sin(t * 50) * 0.05
-      : p.firing || D.dash > G.time || hit > 0.05
-        ? 0.8
-        : kind == 'puppet'
-          ? Math.sin(t * 2.3) > 0.8
-            ? 0.5 + Math.sin(t * 22) * 0.4
-            : 0.06
-          : 0.1 + Math.sin(t * 2.3) * 0.06;
+  const biting = p.firing || D.dash > G.time || hit > 0.05;
+  const jaw = jawTarget(kind, t, shut, yell, biting);
   beast.jaw += (jaw - beast.jaw) * Math.min(1, dt * (shut ? 60 : 14));
   head.open(beast.jaw);
   // it blinks now and then, and does not look at all after a flash
   beast.shut += ((shut || t % 4.3 < 0.12 ? 1 : 0) - beast.shut) * Math.min(1, dt * 30);
   head.blink(beast.shut);
   // the Stalker holds its head on one side while it is looked at
-  head.rotation.z =
-    kind == 'stalk'
-      ? D.watched
-        ? 0.45
-        : Math.sin(t * 0.8) * 0.12
-      : kind == 'puppet'
-        ? Math.sin(Math.floor(t * 3) * 2.4) * 0.2
-        : 0;
+  head.rotation.z = tilt(kind, D, t);
   onNeck(head, head.userData.ahead);
   head.updateWorldMatrix(true, false);
   for (const e of head.eyeAt) {
     glows.put(
       A.copy(e).applyMatrix4(head.matrixWorld),
       K.set(head.glow),
-      shut ? 0.5 : (kind == 'stalk' ? 0.55 : kind == 'saw' ? 1.4 : 0.75) + Math.sin(t * 7) * 0.12,
+      shut ? 0.5 : ({ stalk: 0.55, saw: 1.4 }[kind] || 0.75) + Math.sin(t * 7) * 0.12,
       shut ? 0.2 : 0.7,
     );
   }
@@ -394,8 +402,7 @@ const fx = [];
 let rakes = null,
   jaws = null,
   dusted = 0,
-  did = -9,
-  yelled = -9;
+  did = -9;
 const flatMat = (color, o = {}) =>
   new THREE.MeshBasicMaterial({
     color,
@@ -523,7 +530,7 @@ function mark(p, color, size, tilt) {
 export function clawed(p, kind) {
   const mine = p.id === G.me,
     at = V(p.p.x, p.p.y + 1.7, p.p.z),
-    color = kind == 'howl' ? 'red' : kind == 'puppet' ? 'pink' : 'red';
+    color = kind == 'puppet' ? 'pink' : 'red';
   if (mine) {
     at.addScaledVector(V(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), 1.6);
   }
@@ -909,6 +916,13 @@ function findLamps() {
     l.y = W.ground(l.p.x, l.p.z, l.p.y) + 0.07;
   }
 }
+// how bright a lamp stays with the monster e metres away
+function shyness(e, t, i) {
+  if (e < 7.5) {
+    return 0;
+  }
+  return e < 15 && Math.sin(t * 41 + i) + Math.sin(t * 17) > 0.2 ? 0.25 : 1;
+}
 function drawLamps(raw) {
   const c = G.cam.position,
     far = G.scene.fog.far;
@@ -927,20 +941,16 @@ function drawLamps(raw) {
       continue;
     }
     const seen = clamp(1.25 - d / (far + 12), 0, 1),
-      bad = l.i % 4 == 1 ? (Math.sin(t * 31) + Math.sin(t * 7.3 + l.i) > 1.1 ? 0.15 : 1) : 1;
+      bad = l.i % 4 == 1 && Math.sin(t * 31) + Math.sin(t * 7.3 + l.i) > 1.1 ? 0.15 : 1; // every fourth lamp is broken
     // the light does not like the monster: it trembles, and dies when it stands below
     const e = m ? m.p.distanceTo(l.p) : 99,
-      shy = e < 7.5 ? 0 : e < 15 ? (Math.sin(t * 41 + l.i) + Math.sin(t * 17) > 0.2 ? 0.25 : 1) : 1;
+      shy = shyness(e, t, l.i);
     // in the last half minute every lamp turns to a red alarm
     const panic = S().panic,
       c2 = panic ? ALARM : l.c,
       alarm = panic ? 0.45 + 0.55 * Math.max(0, Math.sin(t * 7)) : 1;
-    const k =
-      (l.fire
-        ? 0.85 + Math.sin(t * 11) * 0.1 + Math.sin(t * 17) * 0.07
-        : gone && !panic
-          ? 0
-          : bad * shy * alarm * (0.93 + Math.sin(t * 9 + l.i) * 0.05)) * seen;
+    const lit = gone && !panic ? 0 : bad * shy * alarm * (0.93 + Math.sin(t * 9 + l.i) * 0.05);
+    const k = (l.fire ? 0.85 + Math.sin(t * 11) * 0.1 + Math.sin(t * 17) * 0.07 : lit) * seen;
     if (k < 0.02) {
       continue;
     }
@@ -1102,9 +1112,11 @@ function drawPlayers(raw) {
   if (hand) {
     hand.visible = on_ && !D.gun[G.me] && stow < 0.97;
   }
-  const scared = D.close < 9 ? (Math.sin(t * 37) + Math.sin(t * 13.7) > 1.15 ? 0.25 : 1) : 1,
+  // my torch flickers when the monster is close
+  const scared = D.close < 9 && Math.sin(t * 37) + Math.sin(t * 13.7) > 1.15 ? 0.25 : 1,
     f = flashes.find((q) => q.mine);
-  const want = on_ || (mine == 'runner' && me?.alive) ? (off ? 0.05 : D.hid[G.me] ? 0.2 : scared) : 0.22;
+  const carried = D.hid[G.me] ? 0.2 : scared;
+  const want = on_ || (mine == 'runner' && me?.alive) ? (off ? 0.05 : carried) : 0.22;
   TORCH.value += (want - TORCH.value) * Math.min(1, raw * 22);
   if (f) {
     TORCH.value = Math.max(TORCH.value, 3.4 * (1 - f.t / 0.35));
@@ -1159,6 +1171,19 @@ const AIR = {
   sand: [0.8, '#2c1d10', 0.6],
   fog: [0.68, '#1c2432', 0.6],
 };
+// how far one can see. The monster and ghosts see farther than runners
+function fogFar(under, N, r, air) {
+  if (under) {
+    return 24;
+  }
+  if (sightless()) {
+    return BLIND;
+  }
+  const far = { monster: 1.45, ghost: 1.4 }[r] || 1;
+  const thick = r == 'monster' || r == 'ghost' ? (1 + air[0]) / 2 : air[0];
+  return N.fog[1] * far * (1 - gloom * 0.18) * thick;
+}
+
 function night(raw) {
   const W = G.world,
     env = W.env,
@@ -1195,14 +1220,7 @@ function night(raw) {
   }
   f.color.copy(U.low.value);
   f.near = under ? -4 : N.fog[0];
-  f.far = under
-    ? 24
-    : sightless()
-      ? BLIND
-      : N.fog[1] *
-        (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) *
-        (1 - gloom * 0.18) *
-        (r == 'monster' || r == 'ghost' ? (1 + air[0]) / 2 : air[0]);
+  f.far = fogFar(under, N, r, air);
   env.sun.color.copy(N.sun);
   env.sun.intensity = N.power * (sky == 'day' ? 1 : 0.7) + b * 2.2;
   env.hemi.color.copy(N.up);
@@ -1411,7 +1429,7 @@ export function reset(mode) {
   }
   prepare();
 }
-export function update(dt) {
+export function update(_dt) {
   const raw = G.raw || 0;
   t += raw;
   // the winners stand in the light

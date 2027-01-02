@@ -49,9 +49,9 @@ export function makeHud(root, S, lives) {
   const page = document.getElementById('hud');
   page?.append(arrow, dist);
   page?.classList.add('adv-on');
+  const boss = [];
   let was = '',
     splats = 0,
-    boss = [],
     born = null,
     hurt = -9;
   return {

@@ -367,8 +367,10 @@ function fill() {
       }
       const locked = G.den.locked(i),
         has = !locked && G.den.has(i);
-      const why = it.wins ? `${it.wins} ${it.wins > 1 ? 'wins' : 'win'}` : it.rank ? RANKS[it.rank].name : '';
-      const b = card(thumb(i), it.n, locked ? ICON.lock + why : has ? '' : price(it.cost), async () => {
+      const rank = it.rank ? RANKS[it.rank].name : '';
+      const why = it.wins ? `${it.wins} ${it.wins > 1 ? 'wins' : 'win'}` : rank;
+      const cost = has ? '' : price(it.cost);
+      const b = card(thumb(i), it.n, locked ? ICON.lock + why : cost, async () => {
         // the card says what it takes
         if (locked) {
           sound('error');
@@ -620,7 +622,13 @@ function hangAt(p) {
   // the height says which floor it belongs to as well
   p[3] = r ? Math.round(r.top * 2) : level ? 18 : 15;
 }
-const WALLTURN = (f) => (f.ax == 'x' ? (f.n > 0 ? 0 : 4) : f.n > 0 ? 2 : 6);
+// eighth turns, so that a thing on a wall faces into the room
+const WALLTURN = (f) => {
+  if (f.ax == 'x') {
+    return f.n > 0 ? 0 : 4;
+  }
+  return f.n > 0 ? 2 : 6;
+};
 function faceOf(p) {
   return room.FACES.find(
     (f) =>
@@ -1039,6 +1047,13 @@ function snap(i) {
   free(o);
 }
 
+// still shown while only the ground floor is looked at: what stands, hangs or is fixed below the upper floor
+function downstairs(it, p) {
+  if (it.at == 'wall') {
+    return p[3] < 10 || p[1] >= 8 || p[2] >= -8;
+  }
+  return it.at == 'hang' ? p[3] < 18 : p[3] < 10;
+}
 // ---------- every frame ----------
 export function update(dt) {
   const m = room.theMap();
@@ -1083,10 +1098,7 @@ export function update(dt) {
       p = o.userData.p,
       it = ITEMS[p[0]];
     const f = it.at == 'wall' ? faceOf(p) : null;
-    o.visible =
-      (!f || shown(f)) &&
-      (level == 1 ||
-        (it.at == 'wall' ? p[3] < 10 || p[1] >= 8 || p[2] >= -8 : it.at == 'hang' ? p[3] < 18 : p[3] < 10));
+    o.visible = (!f || shown(f)) && (level == 1 || downstairs(it, p));
   }
   const n = wallet() + '';
   if (purse.dataset.n != n) {
@@ -1097,7 +1109,8 @@ export function update(dt) {
   if (invite.hidden == can) {
     invite.hidden = !can;
   }
-  const word = G.online ? (invite.textContent == 'Copied' ? 'Copied' : 'Copy link') : 'Invite';
+  const linked = invite.textContent == 'Copied' ? 'Copied' : 'Copy link';
+  const word = G.online ? linked : 'Invite';
   if (invite.textContent != word) {
     invite.textContent = word;
   }

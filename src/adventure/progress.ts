@@ -25,5 +25,7 @@ export const open = (d, n) => d.all === true || n == 1 || stars(d, n - 1) > 0;
 const MORE = { easy: 0, medium: 0.25, hard: 0.5 };
 export function gain(d, n, got, boss) {
   const had = stars(d, n);
-  return Math.round(((had ? 0 : boss ? 60 : 30) + Math.max(0, got - had) * 20) * (1 + (MORE[d.set.bots] ?? 0.25)));
+  // paid once for getting through, twice as much for a boss
+  const first = boss ? 60 : 30;
+  return Math.round(((had ? 0 : first) + Math.max(0, got - had) * 20) * (1 + (MORE[d.set.bots] ?? 0.25)));
 }

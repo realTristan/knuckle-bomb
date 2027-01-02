@@ -101,7 +101,7 @@ export function init(g) {
   });
 }
 
-export function update(g, dt) {
+export function update(_g, dt) {
   if (!on()) {
     return;
   }

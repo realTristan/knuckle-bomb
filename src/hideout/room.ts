@@ -1,7 +1,7 @@
 // What stands in the hideout and what it does: the pieces, their little movements, what happens when you press or
 // shoot one, the slide, the shooting corner and the button that opens the decorator.
 import * as THREE from 'three';
-import { G, V, clamp } from '../core.ts';
+import { G, V } from '../core.ts';
 import { FACES, FLOORS, RANGE, SLIDE } from '../maps/den.ts';
 import { ITEMS } from './items.ts';
 import { make, free, screens, tend } from './models.ts';
@@ -162,7 +162,11 @@ export function rebuild() {
     had = new Map();
   for (const o of objs) {
     const k = o.userData.key;
-    had.has(k) ? had.get(k).push(o) : had.set(k, [o]);
+    if (had.has(k)) {
+      had.get(k).push(o);
+    } else {
+      had.set(k, [o]);
+    }
   }
   objs = lay.p.map((p) => had.get(p.join())?.pop() || born(p));
   for (const l of had.values()) {
@@ -513,9 +517,10 @@ function shot(d) {
   objs.forEach((o, i) => {
     const it = ITEMS[o.userData.p[0]],
       p = o.position;
+    const drop = it.at == 'hang' ? -it.h * 0.7 : 0;
     const t = along(
       p.x,
-      p.y + (it.at == 'floor' ? it.h / 2 : it.at == 'hang' ? -it.h * 0.7 : 0),
+      p.y + (it.at == 'floor' ? it.h / 2 : drop),
       p.z,
       it.at == 'rug' ? it.w * 0.3 : Math.min(it.w, it.h) * 0.45,
     );
@@ -799,7 +804,9 @@ export function update(dt) {
       // a rug loses against whatever stands on it
       const it = ITEMS[u.p[0]],
         p = o.position,
-        d = Math.hypot(p.x - me.p.x, p.z - me.p.z) - (it.at == 'floor' ? it.w / 2 : it.at == 'rug' ? -1 : 0),
+        // a rug is walked on, so it counts as a metre farther than it is
+        wide = it.at == 'rug' ? -1 : 0,
+        d = Math.hypot(p.x - me.p.x, p.z - me.p.z) - (it.at == 'floor' ? it.w / 2 : wide),
         dy = p.y - me.p.y;
       if (d < 1.6 && d < best && (it.at == 'floor' ? Math.abs(dy) < 2 : dy > -1 && dy < 7.6)) {
         best = d;

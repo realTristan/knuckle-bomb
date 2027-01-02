@@ -232,6 +232,20 @@ export function round() {
   face.show(false);
 }
 // who it is and what it is, while it is announced. It may still change its mind
+// the key to press for the i-th monster. A pad only has the two shoulder buttons, shown at both ends
+function keyCap(i, pad, touch) {
+  if (touch) {
+    return '';
+  }
+  if (!pad) {
+    return `<kbd>${i + 1}</kbd>`;
+  }
+  if (i == 0) {
+    return '<kbd>LB</kbd>';
+  }
+  return i == KINDS.length - 1 ? '<kbd>RB</kbd>' : '';
+}
+
 function announce(D, r) {
   const p = G.players.get(D.monster),
     mine = D.monster === G.me,
@@ -248,7 +262,7 @@ function announce(D, r) {
   const touch = G.input?.touch;
   E.pick.innerHTML = KINDS.map(
     (k, i) =>
-      `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : !pad ? `<kbd>${i + 1}</kbd>` : i == 0 ? '<kbd>LB</kbd>' : i == KINDS.length - 1 ? '<kbd>RB</kbd>' : ''}</button>`,
+      `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${keyCap(i, pad, touch)}</button>`,
   ).join('');
 }
 // how to be this one, said on the card
@@ -300,6 +314,18 @@ const clear = (on) => {
     E.hud.style.visibility = v;
   }
 };
+// one runner in the row at the top: got out, caught, cut once, or fine
+function dot(D, id) {
+  const mine = id === G.me ? ' me' : '';
+  if (id in D.out) {
+    return `<i class="h2-safe${mine}">${EXIT}</i>`;
+  }
+  if (id in D.free) {
+    return `<i class="out${mine}">${GHOST}</i>`;
+  }
+  return `<i class="${D.hits[id] ? 'hurt' : ''}${mine}">${HEAD}</i>`;
+}
+
 export function update() {
   if (!E && !build()) {
     return;
@@ -356,10 +382,7 @@ export function update() {
     E.heads.innerHTML =
       D.ids
         .filter((id) => id !== D.monster && G.players.has(id))
-        .map(
-          (id) =>
-            `<i class="${id in D.out ? 'h2-safe' : id in D.free ? 'out' : D.hits[id] ? 'hurt' : ''}${id === G.me ? ' me' : ''}">${id in D.out ? EXIT : id in D.free ? GHOST : HEAD}</i>`,
-        )
+        .map((id) => dot(D, id))
         .join('') + `<i class="saw">${SAWS}</i>`;
   }
   bag(D, r, t);
@@ -368,7 +391,9 @@ export function update() {
   ask(D, r, t, play);
   marks(D, r, play);
   const f = r == 'runner' ? fear() : 0;
-  const fog = (r == 'monster' ? (D.kind == 'howl' ? 1 : 0.55) : 0.5 + f * 0.5).toFixed(2);
+  // the Howler is blind, so its screen is darkest at the edge
+  const own = D.kind == 'howl' ? 1 : 0.55;
+  const fog = (r == 'monster' ? own : 0.5 + f * 0.5).toFixed(2);
   if (E.edge._o !== fog) {
     E.edge.style.opacity = E.edge._o = fog;
   }
@@ -481,6 +506,33 @@ function jobs(D, r) {
         `<b>${Math.min(done(D), D.need)}/${D.need}</b>`) + (seen ? `<b class="h2-eye" title="Watched">${EYE}</b>` : '');
 }
 // what the use key does here, and a job that is being done
+// the word on the use key. j: the job it stands at, if any. holding: the key is held on that job right now
+function askWord(D, q, j, t, holding) {
+  const B = G.horror.beat;
+  if (!j) {
+    return hideWord(D, q, t);
+  }
+  if (t - B.ok < 0.6) {
+    return 'Nice';
+  }
+  if (t - B.bad < 0.9) {
+    return 'Missed';
+  }
+  return holding ? NAMES[j.k] : `Fix ${NAMES[j.k]}`;
+}
+// the same without a job: search a hiding place, get into one or out of it again
+function hideWord(D, q, t) {
+  if (q.k == 'leave') {
+    const stay = Math.max(0, Math.ceil((D.since[G.me] || 0) + G.horror.STAY - t));
+    return stay < 10 ? `Get out ${stay}` : 'Get out';
+  }
+  if (q.k == 'hide') {
+    const rest = Math.ceil((D.used[G.me + 'hide'] || 0) - t);
+    return rest > 0 ? `Hide in ${rest}` : 'Hide';
+  }
+  return 'Search';
+}
+
 function ask(D, r, t, play) {
   const q = play && D.phase == 'hunt' ? G.horror.prompt() : null;
   const no = !q && play && D.phase == 'hunt' && r == 'runner' ? blocked(D) : '';
@@ -503,19 +555,7 @@ function ask(D, r, t, play) {
     B = G.horror.beat;
   const holding = !!j && B.i === q.i && t - B.t < 0.2;
   // how the last beat went is said for a moment
-  const stay = q.k == 'leave' ? Math.max(0, Math.ceil((D.since[G.me] || 0) + G.horror.STAY - t)) : 99;
-  const rest = q.k == 'hide' ? Math.ceil((D.used[G.me + 'hide'] || 0) - t) : 0;
-  const word = !j
-    ? { open: 'Search', leave: stay < 10 ? `Get out ${stay}` : 'Get out', hide: rest > 0 ? `Hide in ${rest}` : 'Hide' }[
-        q.k
-      ]
-    : t - B.ok < 0.6
-      ? 'Nice'
-      : t - B.bad < 0.9
-        ? 'Missed'
-        : holding
-          ? NAMES[j.k]
-          : `Fix ${NAMES[j.k]}`;
+  const word = askWord(D, q, j, t, holding);
   const how = j && !holding ? 'Hold ' : '',
     pad = !!G.input?.pad;
   const s = how + word + touch + pad;
@@ -565,6 +605,14 @@ function blocked(D) {
 }
 // where to go: for who runs the jobs and then the way out, for a ghost the monster to boo. A small sign at each place, and
 // the nearest one also stays at the edge of the screen, pointing there, with how far it is
+// what a runner is shown arrows to: the way out once it is open, before that the jobs still to do
+function goals(D) {
+  if (D.open && D.exit) {
+    return [[D.exit.p, 'out', EXIT]];
+  }
+  return D.jobs.filter((j) => !j.done).map((j) => [j.p, j.k, JOBI[j.k]]);
+}
+
 function marks(D, r, play) {
   const me = G.self(),
     m = G.players.get(D.monster);
@@ -575,11 +623,7 @@ function marks(D, r, play) {
     return;
   }
   const far = (p) => Math.hypot(p.x - me.p.x, p.y - me.p.y, p.z - me.p.z);
-  const l = booer
-    ? [[m.p, 'boo', GHOST]]
-    : D.open && D.exit
-      ? [[D.exit.p, 'out', EXIT]]
-      : D.jobs.filter((j) => !j.done).map((j) => [j.p, j.k, JOBI[j.k]]);
+  const l = booer ? [[m.p, 'boo', GHOST]] : goals(D);
   l.sort((a, b) => far(a[0]) - far(b[0]));
   const side = 32,
     top = Math.min(150, G.H * 0.36),
@@ -622,7 +666,9 @@ function marks(D, r, play) {
     if (turn) {
       u.style.transform = turn;
     }
-    e.style.opacity = d < 3 ? 0 : i ? 0.7 : 0.95;
+    // the nearest mark stands out, one I stand next to is gone
+    const shown = i ? 0.7 : 0.95;
+    e.style.opacity = d < 3 ? 0 : shown;
   });
   for (; n < MARKS; n++) {
     E.marks.children[n].hidden = true;

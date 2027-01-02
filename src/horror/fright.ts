@@ -27,12 +27,13 @@ const back = (x) => {
 }; // runs past and settles
 const mix = THREE.MathUtils.lerp;
 
+// one built head for each kind
+const heads = {};
 let G,
   scene,
   cam,
   rig,
   head,
-  heads = {},
   halos,
   kind = 'saw',
   shade,
@@ -154,7 +155,7 @@ function wear(k) {
   // red on nothing, and small: the other shine is the size of a lamp
   shine.uniforms.c.value.setStyle(head.glow, THREE.LinearSRGBColorSpace);
   for (const o of halos) {
-    o.scale.setScalar(k == 'stalk' ? 0.45 : k == 'howl' ? 0.7 : 1);
+    o.scale.setScalar({ stalk: 0.45, howl: 0.7 }[k] || 1);
   }
 }
 export function play() {
@@ -312,8 +313,8 @@ function float(raw) {
   const h = SIDE / Math.min(1, cam.aspect),
     px = G.H / (2 * h);
   // a head is about 3.2 high with its horns and 3.3 wide with its ears
-  let s = Math.min(box.size / px / 3.2, (1.84 * h * cam.aspect) / 3.3),
-    grow = still ? 1 : back(t / 0.6);
+  let s = Math.min(box.size / px / 3.2, (1.84 * h * cam.aspect) / 3.3);
+  const grow = still ? 1 : back(t / 0.6);
   skin(true);
   head.open(still ? 0.22 : 0.22 + Math.sin(t * 2.1) * 0.07);
   head.blink(1 - Math.abs((t % 2.6) - 2.4) / 0.1);

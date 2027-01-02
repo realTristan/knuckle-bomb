@@ -1,7 +1,6 @@
 // What there is to do. Each type: setup(S), step(S, dt, me), and perhaps die(S, d).
 // S is the running mission: m, X, places, n of `of` done, target for the arrow, win(), lose(why).
 // Near the end each mission turns on you: TWISTS, which one and its line are in missions.js
-import * as THREE from 'three';
 import { G, V } from '../core.ts';
 import { banana, crate, hoop, plinth, statue, mark } from './models.ts';
 import { makeBoss } from './boss.ts';
@@ -474,11 +473,8 @@ export const GOALS = {
           }
         }
       }
-      S.target = spot
-        ? tmp.copy(spot.mesh.position)
-        : alive[0]
-          ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6)
-          : null;
+      const over = alive[0] ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6) : null;
+      S.target = spot ? tmp.copy(spot.mesh.position) : over;
       if (!alive.length) {
         S.win();
       }

@@ -48,7 +48,16 @@ export function monke(kind, gold?) {
     }
   });
   g.add(body);
-  g.userData = { body, anim, act: (dt, s) => (anim as typeof anim & { update: (dt: number, state: object) => void }).update(dt, { move: 'ground', ...s, yaw: (s?.yaw || 0) + Math.PI }) };
+  g.userData = {
+    body,
+    anim,
+    act: (dt, s) =>
+      (anim as typeof anim & { update: (dt: number, state: object) => void }).update(dt, {
+        move: 'ground',
+        ...s,
+        yaw: (s?.yaw || 0) + Math.PI,
+      }),
+  };
   return g;
 }
 // the shapes below are made once and shared: the layer of a mission must not throw them away
@@ -283,7 +292,8 @@ function hoopShape(colour) {
         const a = ((i + 0.5) / N) * Math.PI * 2,
           b = ((j + 0.5) / M) * Math.PI * 2,
           flat = Math.abs(Math.sin(b));
-        c.copy(clamp(a) ? white : Math.floor(a / step + 0.5) & 1 ? pale : base).multiplyScalar(0.68 + 0.32 * flat);
+        const stripe = Math.floor(a / step + 0.5) & 1 ? pale : base;
+        c.copy(clamp(a) ? white : stripe).multiplyScalar(0.68 + 0.32 * flat);
         if (flat > 0.6 && Math.cos(b) > 0 && a > 1.7 && a < 2.7) {
           c.lerp(white, 0.75);
         }

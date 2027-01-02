@@ -168,8 +168,12 @@ const round = () => ({
 });
 
 // monster, runner, or ghost: caught, got away, or came in the middle of a round
-const role = (id) =>
-  id === D.monster ? 'monster' : D.ids.includes(id) && !(id in D.free) && !(id in D.out) ? 'runner' : 'ghost';
+const role = (id) => {
+  if (id === D.monster) {
+    return 'monster';
+  }
+  return D.ids.includes(id) && !(id in D.free) && !(id in D.out) ? 'runner' : 'ghost';
+};
 const beast = () => MONSTERS[D.kind];
 const runners = () => people().filter((p) => role(p.id) == 'runner');
 const saved = (id) => (D.safe[id] || 0) > G.time;
@@ -289,7 +293,9 @@ function nextMonster(rounds) {
     due = l.filter((p) => !D.been[p.id]),
     humans = due.filter((p) => !p.bot);
   const bots = due.filter((p) => p.bot),
-    from = Math.random() * rounds < humans.length ? humans : bots.length ? bots : l.length ? l : all;
+    rest = l.length ? l : all,
+    noneLeft = bots.length ? bots : rest,
+    from = Math.random() * rounds < humans.length ? humans : noneLeft;
   return from[(Math.random() * from.length) | 0];
 }
 function next() {
@@ -749,12 +755,8 @@ function press(p, k, d?, at?, more?) {
     return;
   }
   G.audio?.ui?.('error');
-  const why =
-    (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time
-      ? 'Hands shaking'
-      : k == 'step' && able(p.id, k)
-        ? 'Nowhere to step'
-        : '';
+  const nowhere = k == 'step' && able(p.id, k) ? 'Nowhere to step' : '';
+  const why = (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time ? 'Hands shaking' : nowhere;
   if (why) {
     G.ui?.toast?.(why);
   }
@@ -1134,10 +1136,9 @@ function judge() {
     return;
   }
   if (!l.length) {
-    return G.send('hend', {
-      n: D.n,
-      win: Object.keys(D.out).length ? 'runners' : Object.keys(D.free).length ? 'monster' : 'left',
-    });
+    // caught them all, unless somebody got out before: or they all just left
+    const caught = Object.keys(D.free).length ? 'monster' : 'left';
+    return G.send('hend', { n: D.n, win: Object.keys(D.out).length ? 'runners' : caught });
   }
   if (t >= D.at + HUNT) {
     return G.send('hend', { n: D.n, win: 'runners' });
@@ -1178,7 +1179,10 @@ const was = { alt: false, fire: false },
   walk = V();
 function dress(p) {
   const g = D.gun[p.id],
-    w = D.phase == 'wait' ? null : p.id === D.monster ? (D.kind == 'saw' ? SAW : null) : (g?.w ?? null);
+    own = p.id === D.monster,
+    saw = D.kind == 'saw' ? SAW : null,
+    held = own ? saw : (g?.w ?? null),
+    w = D.phase == 'wait' ? null : held;
   if (p.w === w) {
     return;
   }
@@ -1449,6 +1453,21 @@ function solid(p, h) {
   p.p.x = h.p.x + (x / d) * r;
   p.p.z = h.p.z + (z / d) * r;
 }
+// hurt: slower for a moment. The Stalker is slow while watched. Faster in the last half minute
+function monsterPace(M, t) {
+  const watched = D.kind == 'stalk' && D.watched ? 0.55 : M.pace;
+  return (D.sore > t ? 1 : watched) * (D.panic ? RAGE : 1);
+}
+// slowed by a trap beats the burst after a cut beats sneaking
+function runnerPace(p, t) {
+  if ((D.slow[p.id] || 0) > t) {
+    return 0.45;
+  }
+  if ((D.burst[p.id] || 0) > t) {
+    return 1.38;
+  }
+  return p.sneak ? SNEAK : 1;
+}
 function roles(dt) {
   const t = G.time,
     m = P(D.monster),
@@ -1486,15 +1505,7 @@ function roles(dt) {
       p.thin = M.thin;
       p.tall = M.tall;
     }
-    p.pace = it
-      ? (D.sore > t ? 1 : D.kind == 'stalk' && D.watched ? 0.55 : M.pace) * (D.panic ? RAGE : 1)
-      : (D.slow[p.id] || 0) > t
-        ? 0.45
-        : (D.burst[p.id] || 0) > t
-          ? 1.38
-          : p.sneak
-            ? SNEAK
-            : 1;
+    p.pace = it ? monsterPace(M, t) : runnerPace(p, t);
     p.tank = it ? 1 : 0.5;
     if (it) {
       // whoever is in the way of a lunge gets the saw
@@ -1725,6 +1736,18 @@ function restore(s) {
   }
 }
 
+// how far away a name can be read: a hidden runner or the monster never gives itself away
+function tag(p) {
+  if (D.phase == 'wait' || D.hid[p.id] || p.id === D.monster) {
+    return 0;
+  }
+  const mine = role(G.me);
+  if (mine == 'ghost') {
+    return 30;
+  }
+  return mine == 'monster' ? 9 : 14;
+}
+
 // ---------- module ----------
 export function init(g) {
   G = g;
@@ -1746,7 +1769,10 @@ export function init(g) {
       return !!D?.done;
     },
     get left() {
-      return D?.phase == 'wait' ? HUNT : D?.phase == 'end' ? 0 : clamp(D.at + HUNT - G.time, 0, HUNT);
+      if (D?.phase == 'wait') {
+        return HUNT;
+      }
+      return D?.phase == 'end' ? 0 : clamp(D.at + HUNT - G.time, 0, HUNT);
     },
     role,
     runners,
@@ -1773,15 +1799,7 @@ export function init(g) {
     in: (id) => on() && D.in[id] != null,
     // the touch buttons ask
     puppeteer: () => on() && D.kind == 'puppet' && D.monster === G.me,
-    // how far away a name can be read: a hidden runner or the monster never gives itself away
-    tag: (p) =>
-      D.phase == 'wait' || D.hid[p.id] || p.id === D.monster
-        ? 0
-        : role(G.me) == 'ghost'
-          ? 30
-          : role(G.me) == 'monster'
-            ? 9
-            : 14,
+    tag,
     think: bots.think,
     act: bots.act,
     after: hud.after,

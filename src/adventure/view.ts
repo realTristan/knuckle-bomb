@@ -213,7 +213,6 @@ function open(n) {
   go.focus({ preventScroll: true });
 }
 function begin(n) {
-  const m = MISSIONS[n - 1];
   const start = () => {
     G.setScreen('adventure');
     tell(
@@ -346,7 +345,8 @@ export function result() {
     const part = r.won && m.outro.length ? 'b' : 'a',
       pics = part == 'b' ? m.outro : m.intro;
     top.innerHTML = pics.length ? panel(r.n, part, pics.length - 1) : poster();
-    name.append(el('h3', '', r.won ? (r.n == MISSIONS.length ? 'The end' : 'Done') : 'Try again'));
+    const ended = r.n == MISSIONS.length ? 'The end' : 'Done';
+    name.append(el('h3', '', r.won ? ended : 'Try again'));
     top.append(name);
     box.append(top);
     if (r.won) {

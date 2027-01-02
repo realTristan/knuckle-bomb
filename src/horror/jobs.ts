@@ -12,6 +12,8 @@ const TYPES = Object.keys(NAMES),
   FOUND = 5;
 const FURNITURE = ['wardrobe', 'bin', 'bed', 'closet', 'locker'];
 
+// the bins and wardrobes of this round, by their place in D.hides
+const boxes = new Map();
 let G,
   root,
   red,
@@ -19,7 +21,6 @@ let G,
   glow,
   jobs = [],
   gate = null,
-  boxes = new Map(),
   wide = 0;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -252,11 +253,13 @@ export function draw(D, raw) {
     } else if (o.k == 'valve') {
       m.rotation.z += (-j.at * 1.6 - m.rotation.z) * Math.min(1, raw * 8);
     } else if (o.k == 'bell') {
-      m.rotation.z = on ? Math.sin(t * 7) * 0.7 : j.done ? Math.sin(t * 3) * 0.25 : 0;
+      const ringing = j.done ? Math.sin(t * 3) * 0.25 : 0;
+      m.rotation.z = on ? Math.sin(t * 7) * 0.7 : ringing;
     } else if (o.k == 'fuse') {
       m.rotation.x += ((j.done ? 0 : 2.2 - (j.at / JOB) * 1.4) - m.rotation.x) * Math.min(1, raw * 10);
     } else {
-      m.rotation.y += ((j.done ? 0 : on ? -2 + Math.sin(t * 20) * 0.08 : -1.2) - m.rotation.y) * Math.min(1, raw * 6);
+      const swung = on ? -2 + Math.sin(t * 20) * 0.08 : -1.2;
+      m.rotation.y += ((j.done ? 0 : swung) - m.rotation.y) * Math.min(1, raw * 6);
     }
   });
   if (gate) {

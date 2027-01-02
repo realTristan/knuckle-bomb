@@ -150,7 +150,9 @@ function hunt(p, b, h) {
     const d = q.p.distanceTo(p.p),
       a = ahead(p, q);
     const far = L.see * (D.off[q.id] ? 0.6 : 1); // no light, harder to see
-    if (D.kind == 'howl' ? d < BLIND : D.hid[q.id] ? d < 2.6 : d < BACK * far || (d < SEE * far && a > 0.3)) {
+    // who hides is only found close up; the Howler has no eyes at all
+    const seeing = D.hid[q.id] ? d < 2.6 : d < BACK * far || (d < SEE * far && a > 0.3);
+    if (D.kind == 'howl' ? d < BLIND : seeing) {
       if (d < top && kit.sees(p, q)) {
         top = d;
         best = q;
