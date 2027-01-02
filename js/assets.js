@@ -101,6 +101,11 @@ function fill(kit, b) {
   // monkes: the same from the ground up, for the furs. An arm is as high as a hand hangs
   if (/^[mt]\d+_|^jet$/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = Math.max(0, Math.min(255, u.p[i * 4 + 1] / 32767 * mx / 3.2 * 255));
   else if (/^arm[LR]r/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = 90;
+  // the jetpack is marked as the clothes of tools/bodies.js are, so a fur leaves it plain: body, white bands, yellow fins
+  if (kit.k == 'jet') for (let i = 0; i < n * 4; i += 4) {
+    const [r, g, b] = [u.c[i], u.c[i + 1], u.c[i + 2]];
+    u.m[i + 1] = u.m[i + 1] > 127 ? 26 : r > 190 && g > 190 && b > 180 ? 76 : r > 190 && g > 130 && b < 130 ? 102 : u.m[i + 1];
+  }
   const list = { position: new THREE.Float16BufferAttribute(P, 4), normal: at(u.N, true), color: at(u.c, true), aM: at(u.m, true) };
   list.position.array = P;
   if (u.si) { list.skinIndex = at(u.si); list.skinWeight = at(u.sw, true); }
@@ -266,6 +271,8 @@ export const assets = {
       return g;
     }
     const g = new THREE.Group(), D = ALL[s], own = D.own ? k + s : k, late = [];
+    // in Horror the only chainsaw is the Sawman's own: rusty, and no hearts
+    const saw = k == 'chainsaw' && G.horror?.on && kits.beast_saw ? 'beast_saw' : '';
     // a skin that changes during a match needs a material of its own on every gun: the program is the same one
     const live = D.idle && { v: new THREE.Vector4(...D.idle), t: 0, skin: s };
     let mine; const body = M => live && M === guns[s] ? mine ||= toon({ skin: s, live: live.v }) : M.m;
@@ -273,10 +280,10 @@ export const assets = {
     const mesh = k => { const o = assets.mesh(k); wear(o, M); late.push(o); return o; }, wear = (o, M) => { o.material = body(M); o.children[0].material = M.i; o.renderOrder = o.under ? -1 : 0; o.children[0].renderOrder = o.under ? -1 : M.i.transparent ? 1 : 0; }, go = () => { for (const o of late) wear(o, gunMat(s)); };
     // the outline of a see-through gun comes after it, so it only shows around it
     const M = gunMat(fitted(s, scene, go) ? s : 0);
-    const m = mesh(kits[own]?.has ? own : k);
+    const m = mesh(saw || (kits[own]?.has ? own : k));
     g.add(m); g.body = m; g.parts = {}; g.moving = [];
-    for (const n of moving[k] || []) { const o = g.parts[n] = mesh(k + '_' + n); o.name = n; g.add(o); g.moving.push(o); }
-    if (kits[own] && !kits[own].has) when(own, () => assets.swap(m, own));
+    for (const n of moving[k] || []) { const o = g.parts[n] = mesh((saw || k) + '_' + n); o.name = n; g.add(o); g.moving.push(o); }
+    if (!saw && kits[own] && !kits[own].has) when(own, () => assets.swap(m, own));
     if (k == 'minigun') {
       const b = new THREE.Group(), q = mesh('barrels');
       b.position.y = .12; q.position.y = -.12; b.add(q); g.add(b); g.spin = b;
@@ -299,6 +306,14 @@ export const assets = {
   // builds a skin ahead of time. Gives a promise
   wear: s => new Promise(r => { if (!drawn(s) || fitted(s, G.scene, r)) r(); }),
   fitted: (s, scene) => fitted(s, scene),
+  // another body on the bones of one that is there: what a monster of Horror wears instead of its own. [body, outline]
+  skinned(k, g) {
+    return [g.mat, g.inkMat].map((m, line) => {
+      const o = dress(new THREE.SkinnedMesh(undefined, m), k, line);
+      o.boundingSphere = LIMIT.clone(); g.add(o); o.bind(g.skeleton, new THREE.Matrix4());
+      return o;
+    });
+  },
   // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
   // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
   body(char = 0, fit = 0) {
@@ -332,7 +347,13 @@ export const assets = {
     return d.ok;
   },
   // First person forearm pointing along +z, palm down. L has its thumb on -x. Bones fore, hand, grip, tip, thumb. setGrip(0 open .. 1 fist)
-  arm(side = 'R', char = 0, fit = 0) {
+  arm(side = 'R', char = 0, fit = 0, own) {
+    if (own && kits[own + side]) {
+      const g = rigged(own + side, 0, null), q = side == 'L' ? -1 : 1, b = g.bones;
+      g.setGrip = k => { b.grip.rotation.x = 1.6 * k; b.tip.rotation.x = 1.75 * k; b.thumb.rotation.set(.5 * k, -.75 * q * k, 0); g.grip = k; };
+      g.setGrip(.25);
+      return g;
+    }
     const s = kits[`arm${side}r_${fit}`] ? '_' + fit : char || '', g = rigged(`arm${side}r${s}`, FITS[fit][2].skin || 0, null, `arm${side}r`), q = side == 'L' ? -1 : 1, b = g.bones;
     g.setGrip = k => { b.grip.rotation.x = 1.6 * k; b.tip.rotation.x = 1.75 * k; b.thumb.rotation.set(.5 * k, -.75 * q * k, 0); g.grip = k; };
     g.setGrip(.25);
