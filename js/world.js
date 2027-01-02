@@ -4,6 +4,7 @@ import { TIME } from './toon.js';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
 import * as water from './world/water.js';
 import * as props from './world/props.js';
+import { weld, shown } from './world/still.js';
 import { under, tick as tickSoft } from './world/soft.js';
 import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, crowd, INK, YEL, CREAM, PINK } from './world/build.js';
 
@@ -128,6 +129,19 @@ function makeEnv() {
   G.scene.fog = new THREE.Fog('#ffd9b0', 90, 330);
   env.tiny = new THREE.WebGLRenderTarget(1, 1);
   env.tinyCam = new THREE.PerspectiveCamera(1, 1, .01, .02); env.tinyCam.position.set(0, -500, 0);
+  env.tinyCam.layers.enableAll();      // the shadow picture has also the squares that are out of sight, see world/still.js
+  const before = G.scene.onBeforeRender;
+  G.scene.onBeforeRender = (r, s, cam) => { before.call(s, r, s, cam); cull(cam); };
+}
+// just before the scene is drawn: leave out what this camera cannot see or the fog hides
+const VIEW = new THREE.Frustum(), PV = new THREE.Matrix4(), EYE = new THREE.Vector3();
+function cull(cam) {
+  const far = G.scene.fog ? G.scene.fog.far + 2 : cam.far;
+  VIEW.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  EYE.setFromMatrixPosition(cam.matrixWorld);
+  shown(M, EYE, far);
+  for (const s of M?.many || []) s.cull(VIEW, EYE, far);
+  props.cull(VIEW, EYE, far);
 }
 // Draw the shadow map with only the city in it. Rendering the env group on its own keeps players out of it.
 function bake() {
@@ -965,6 +979,7 @@ function make(id, part) {
   m.no = ++no; m.id = id; m.part = part;
   finish(m, m.plans);
   m.after?.(m);
+  weld(m, mats.ink);
   addSigns(m);
   m.plans = null;
   m.day = tint(m.sky || DAY);

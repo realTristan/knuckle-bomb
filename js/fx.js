@@ -1365,7 +1365,8 @@ export function init() {
   G.on('zhurt', d => gore(d, clamp(d.dmg / 45, .15, 1)));
   G.on('zdie', d => gore(d, 2));
   G.on('spawn', d => stained.delete(d.id));
-  G.scene.onBeforeRender = (_, __, cam) => showBlood(cam);
+  const before = G.scene.onBeforeRender;
+  G.scene.onBeforeRender = (r, s, cam) => { before.call(s, r, s, cam); showBlood(cam); };
   G.scene.onAfterRender = () => { GORE.n.value = 0; };
   G.on('hurt', d => {
     if (d.id !== G.me) return;

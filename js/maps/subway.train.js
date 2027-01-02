@@ -75,7 +75,7 @@ export function trains(m, glow, LINES, through = []) {
     m.root.add(lamp, edge, shine);
     return { L, cars, lamp, edge, shine, horn: -1, rush: -1, mouth: V(0, 3, L.z), mid: V((L.x0 + L.x1) / 2, 2, L.z) };
   });
-  m.root.add(arch.mesh(mats.decor, true));
+  m.still.push(arch.mesh(mats.decor, true));
   let shook = 0;
   const tick = () => {
     // what the fog hides is not drawn
