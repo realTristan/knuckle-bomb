@@ -1,7 +1,7 @@
 // Baths: the old grand baths under the city. A half drained pool with the diving tower standing in it, a hot pool that
 // still steams, an arcade with a walk on top, changing cabins and a bar. Marble, turquoise, coral and gold
 import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { Plan, Batch, rise, palm, umbrella, mats, INK, CREAM } from '../../world/build.js';
+import { Plan, Batch, rise, palm, umbrella, thing, mats, INK, CREAM } from '../../world/build.js';
 import { tiles, flat, disc, word, tube } from './kit.js';
 
 const MARBLE = '#f6ead6', SHADE = '#dccbb8', AQUA = '#35bcae', DEEP = '#1d6a78', CORAL = '#ff7466', GOLD = '#f4b63c';
@@ -69,28 +69,10 @@ const seg8 = (b, c, r, x, y, z, ink = .03, sy = 1) => b.ball(c, r, x, y, z, ink,
 // s: one that is 1.34 high. Its beak looks along x turned by ry
 function duck(b, x, y, z, s, ry) { b.thing('extra_duck', x, y, z, ry + Math.PI / 2, s * 1.155); }
 // a marble athlete with swimming goggles, looking to ry
-function statue(b, x, z, ry, pose) {
-  const k = new Batch();
-  k.box(DEEP, 1.4, 1.1, 1.4, 0, .55, 0, .06); k.box(GOLD, 1.55, .18, 1.55, 0, 1.18, 0, .03);
-  for (const q of [-.24, .24]) { k.cyl(STONE, .17, .14, 1.15, q, 1.85, 0, .035, 8); k.box(STONE, .3, .14, .46, q, 1.34, .08, .025); }
-  k.cyl(CORAL, .42, .36, .42, 0, 2.5, 0, .04, 10);                       // trunks, the only colour they got
-  k.cyl(STONE, .55, .38, 1, 0, 3.15, 0, .05, 10);
-  k.ball(STONE, .42, 0, 4.05, 0, .045, 1, 12);
-  for (const q of [-.44, .44]) seg8(k, STONE, .16, q, 4.08, 0);
-  for (const q of [-.17, .17]) { k.add(new TorusGeometry(.14, .045, 5, 10), INK, k.at(q, 4.12, .39), .02); seg8(k, NEON, .11, q, 4.12, .37, 0, 1); }
-  k.beam(INK, .03, [-.3, 4.12, .33], [-.4, 4.14, -.1], 0, 4); k.beam(INK, .03, [.3, 4.12, .33], [.4, 4.14, -.1], 0, 4);
-  const arm = (a, e, h) => { k.beam(STONE, .13, a, e, .035, 6); k.beam(STONE, .11, e, h, .035, 6); seg8(k, STONE, .14, ...h); };
-  if (pose == 0) {                                                       // ready to dive
-    for (const q of [-1, 1]) arm([q * .5, 3.45, 0], [q * .75, 3.9, .35], [q * .2, 4.5, .75]);
-  } else if (pose == 1) {                                                // in a ring, hands on hips
-    for (const q of [-1, 1]) arm([q * .5, 3.45, 0], [q * 1, 2.95, -.1], [q * .45, 2.65, .1]);
-    k.thing('extra_lifering', 0, 2.72, 0, [Math.PI / 2, 0, 0], 1.1);
-    duck(k, 0, 2.8, .8, .45, -Math.PI / 2);
-  } else {                                                               // with a plunger held high
-    arm([-.5, 3.45, 0], [-.85, 2.9, 0], [-.55, 2.55, .25]);
-    arm([.5, 3.45, 0], [.95, 3.8, .1], [.9, 4.55, .15]);
-    k.beam(PLANKC, .06, [.9, 4.1, .15], [.9, 5.5, .15], .03, 6); k.cyl(CORAL, .14, .34, .34, .9, 5.62, .15, .04, 10);
-  }
+function statue(x, z, ry, pose) {
+  const k = new Batch().thing('zmall_athlete' + pose, 0, 0, 0);
+  // the one with his hands on his hips stands in a ring, with a friend
+  if (pose == 1) { k.thing('extra_lifering', 0, 2.62, 0, [Math.PI / 2, 0, 0], 1.1); duck(k, 0, 2.7, .8, .45, -Math.PI / 2); }
   const m = k.mesh(mats.decor, true);
   m.position.set(x, 0, z); m.rotation.y = ry;
   return m;
@@ -130,8 +112,8 @@ export default {
   at: 'se', name: 'Baths', wave: 16, sign: NEON, skin: ['#a8d8d0', '#d8f0e6'], kinds: ['sewage', 'nurse'],
   // waves along the top of the wall, and here and there a duck that sits them out
   top(b, x, l, n) {
-    b.box(MARBLE, l, .22, 1, x, 3.44, 0, .03);
-    for (let u = .5; u < l - .2; u += 1) b.cyl(u % 2 < 1 ? AQUA : DEEP, .46, .46, .84, x - l / 2 + u, 3.55, 0, .03, 10, [Math.PI / 2, 0, 0]);
+    const m = Math.max(1, Math.round(l)), w = l / m;
+    for (let i = 0; i < m; i++) b.thing('zmall_wave', x - l / 2 + w * (i + .5), 3.4, 0, 0, w);
     if (n % 3 == 1) duck(b, x, 3.92, 0, .65, n % 2 ? 0 : Math.PI);
   },
   spawns: [[89.5, 47.5, 'gap'], [89.5, 66, 'gap'], [70, 90.8, 'hole'], [47.6, 90.5, 'gap'], [47.6, 69.5, 'hole'], [73.5, 71, 'grave'], [70, 53, 'hole']],
@@ -175,7 +157,7 @@ export default {
     // the drain the dead come up
     disc(g, DEEP, 1.2, 73.5, 71, .088, 14); for (let i = -2; i <= 2; i++) flat(g, INK, .18, 1.9 - Math.abs(i) * .25, 73.5 + i * .42, 71, .093);
     // floats and a rope of corks across the deep end
-    for (let z = 64.6; z < 69; z += .6) seg8(b, (z / .6 | 0) & 1 ? CORAL : MARBLE, .17, 74.6, .2, z, .02);
+    for (let z = 64.6; z < 69; z += .6) b.thing('zmall_cork', 74.6, .2, z, 0, 1, (z / .6 | 0) & 1 ? CORAL : MARBLE);
     duck(b, 76.8, .05, 66.4, 1.5, 2.4); post(76.8, 66.4, .8, 1.6);
     duck(b, 81, .05, 75.2, .7, 4); duck(b, 66.5, .02, 65.5, .55, .6);
     for (const [x, z, c] of [[77, 75.8, CORAL], [66.8, 75.8, GOLD]]) b.thing('extra_lifering', x, .28, z, [Math.PI / 2, 0, 0], 1.2, c);
@@ -190,7 +172,7 @@ export default {
       }
       // the mast with the flag of the house
       k.beam(DEEP, .1, [82.5, 9, 69.5], [82.5, 11.8, 69.5], .03, 6);
-      k.box(CORAL, 1.7, .9, .08, 81.6, 11.25, 69.5, .03); k.box(MARBLE, 1.7, .24, .12, 81.6, 11.25, 69.5, 0);
+      k.thing('common_flag', 82.5, 11.25, 69.5, Math.PI, .72, CORAL);
     });
     // DIVE in lights, turned to the two west gates and the north ones
     const dive = group(79.6, 10.75, 69.6, ...neon(2.5, .9, (a, off) => { word(a, off, 'DIVE', 0, 0, .36, NEON, 2); tube(a, CORAL, [[-2.25, -.74], [2.25, -.74]], .08, .16); }, 31));
@@ -207,7 +189,7 @@ export default {
 
     // strings of bulbs from the tower down to posts at the corners of the pool
     const posts = [[x0 - .8, z0 - .8], [x0 - .8, z1 + .8], [x1 + .8, z1 + .8], [x1 + .8, z0 - .8]];
-    for (const [x, z] of posts) { b.cyl(DEEP, .09, .15, 5, x, 2.5, z, .035, 7); seg8(b, GOLD, .22, x, 5.1, z); post(x, z, .16, 5); }
+    for (const [x, z] of posts) { b.thing('zmall_bulbpost', x, 0, z); post(x, z, .16, 5); }
     const string = (a, c, sag) => {
       b.rope(INK, .025, a, c, sag, 7);
       for (let i = 1; i < 8; i++) { const t = i / 8; seg8(lights, ['#ffd27a', CORAL, NEON][i % 3], .14, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - Math.sin(t * Math.PI) * sag - .17, a[2] + (c[2] - a[2]) * t, 0); }
@@ -218,16 +200,11 @@ export default {
     // ---------- the hot pool: it glows, it steams, and the fountain in it still runs
     disc(lights, '#2fe0c0', 3.35, hx, hz, .05, 24); disc(lights, '#8dffe0', 2.2, hx + .2, hz - .1, .058, 18); disc(lights, '#e0fff4', .9, hx - .5, hz + .6, .066, 12);
     // a golden banana on a plinth, as big as the man who paid for it
-    b.cyl(MARBLE, .6, .85, .9, hx + .8, .45, hz - .8, .05, 10);
-    const peel = [[.25, .8, 0], [.85, 1.5, 0], [1.05, 2.4, 0], [.8, 3.3, 0], [.2, 3.95, 0]].map(([u, y]) => [hx + .6 + u * .75, y, hz - 1.4 + u * .95]);
-    const thick = [.3, .58, .56, .3];
-    for (let i = 0; i < 4; i++) { b.beam(GOLD, thick[i], peel[i], peel[i + 1], .05, 7); if (i) seg8(b, GOLD, Math.min(thick[i], thick[i - 1]) + .04, ...peel[i], 0); }
-    b.beam('#6b4a2a', .14, peel[4], [peel[4][0] - .25, 4.25, peel[4][2] - .3], .03, 6);
-    for (let i = 1; i < 6; i++) seg8(lights, '#bffff0', .12, peel[4][0] - .25 - i * .35, 4.25 + i * .12 - i * i * .14, peel[4][2] - .3 - i * .15, 0);
+    b.thing('zmall_banana', hx + .8, 0, hz - .8, -.9);
+    for (let i = 1; i < 6; i++) seg8(lights, '#bffff0', .12, hx + .55 - i * .35, 4.3 + i * .12 - i * i * .14, hz - 1.11 - i * .15, 0);
     post(hx + .8, hz - .8, .8, 2.2);
     // somebody's head, still enjoying it
-    b.ball('#9dbb86', .45, hx - 1.4, .35, hz - 1.2, .04, 1, 10); b.ball(MARBLE, .47, hx - 1.4, .55, hz - 1.2, .03, .55, 10);
-    for (const u of [-.17, .17]) seg8(b, INK, .09, hx - 1.75, .45, hz - 1.05 + u, 0);
+    b.thing('zmall_bather', hx - 1.4, 0, hz - 1.2, -Math.PI / 2);
     const mist = new MeshBasicMaterial({ color: '#e8fff8', transparent: true, opacity: .2, depthWrite: false });
     m.own.push(mist);
     const puff = new SphereGeometry(.6, 8, 6), steam = [...Array(9)].map((_, i) => { const o = new Mesh(puff, mist); o.position.set(hx + Math.cos(i * 2.4) * (1 + i % 3 * .6), 1, hz + Math.sin(i * 2.4) * (1 + i % 3 * .6)); root.add(o); return o; });
@@ -235,14 +212,14 @@ export default {
     // ---------- the arcade: gold arches, a rail on top
     for (let i = 0; i < COLS.length - 1; i++) {
       const a = COLS[i] + 1, c = COLS[i + 1], x = (a + c) / 2, half = (c - a) / 2;
-      on([[COLS[i], 3, 86], [COLS[i + 1], 3, 86]], k => { arch(k, x, 85.94, 2, half, 2.2, false); seg8(k, CORAL, .3, x, 4.4, 85.9); });
+      on([[COLS[i], 3, 86], [COLS[i + 1], 3, 86]], k => { arch(k, x, 85.94, 2, half, 2.2, false); k.thing('zmall_shell', x, 4.4, 85.9, Math.PI); });
     }
     for (let x = 54.5; x < 86; x += 6.2) on([[x | 0, 4, 89], [Math.min(85, x + 6 | 0), 4, 89]], k => {
       const w = Math.min(6.2, 85.8 - x);
       k.beam(GOLD, .1, [x, 6.05, 89.85], [x + w, 6.05, 89.85], .025, 6);
       for (let u = 0; u <= w; u += w / 4) k.beam(MARBLE, .09, [x + u, 5, 89.85], [x + u, 6, 89.85], .025, 6);
     });
-    for (const x of [57, 63.5, 70, 76, 82]) on([[x | 0, 4, 87]], k => { k.beam(INK, .02, [x, 4, 87.8], [x, 3.6, 87.8], 0, 3); seg8(k, '#ffe6a8', .24, x, 3.45, 87.8, 0); }, glow);
+    for (const x of [57, 63.5, 70, 76, 82]) on([[x | 0, 4, 87]], k => { k.beam(INK, .02, [x, 4, 87.8], [x, 3.75, 87.8], 0, 3); k.thing('zmall_hanglamp', x, 3.4, 87.8); });
 
     // ---------- the walls of the hall, east and south: pilasters, arched windows, a band of tiles
     for (const [across, from] of [[true, 47], [false, 47]]) for (let i = 0; i <= 7; i++) {
@@ -257,39 +234,41 @@ export default {
     }
 
     // ---------- the cabins: one shut with feet under the curtain, one open, one nobody should open
-    const curtain = (x, c1, c2, from, to, low) => on([[x - 2, 3, 48], [x + 1, 3, 48]], k => {
-      k.beam(GOLD, .06, [x - 1.5, 2.85, 49.05], [x + 1.5, 2.85, 49.05], .02, 5);
-      for (let u = from, i = 0; u < to - .1; u += .375, i++) k.box(i & 1 ? c1 : c2, .39, 2.85 - low, .09, x - 1.5 + u + .19, low + (2.85 - low) / 2, 49.05 + (i & 1 ? .07 : -.07), 0);
-    });
-    curtain(66.5, CORAL, '#ff9b8f', 0, 3, .65);
-    curtain(70.5, GOLD, '#ffd06a', 0, 1.1, .15);
-    curtain(74.5, '#7f5fb8', '#9778cc', .4, 3, .3);
-    for (const q of [-.3, .3]) { b.cyl('#c98d6a', .13, .11, .8, 66.5 + q, .42, 48.5, .03, 7); b.box(CORAL, .28, .14, .55, 66.5 + q, .09, 48.65, .025); }
-    on([[68, 2, 47]], k => { k.box(MARBLE, .7, 1, .12, 70.5, 2, 47.15, .03); k.box('#bfe9ff', .55, .84, .02, 70.5, 2, 47.23, 0); });
+    const curtain = (x, c, from, to, low) => {
+      const hold = [[x - 2, 3, 48], [x + 1, 3, 48]], cloth = thing('zmall_curtain', c);
+      cloth.position.set(x - 1.5 + (from + to) / 2, 2.85, 49.05); cloth.scale.set((to - from) / 3, (2.85 - low) / 1.2, 1); hang(cloth, hold);
+      on(hold, k => k.beam(GOLD, .04, [x - 1.5, 2.85, 49.05], [x + 1.5, 2.85, 49.05], .02, 5));
+    };
+    curtain(66.5, CORAL, 0, 3, .65);
+    curtain(70.5, GOLD, 0, 1.1, .15);
+    curtain(74.5, '#7f5fb8', .4, 3, .3);
+    b.thing('zmall_feet', 66.5, 0, 48.5);
+    on([[68, 2, 47]], k => k.thing('zmall_mirror', 70.5, 2, 47.15));
     b.thing('shared_bench', 70.5, 0, 47.6);
     for (const q of [-.28, .28]) seg8(lights, SLIME, .1, 74.5 + q - 1.2, 1.9, 48.6, 0);
     disc(g, SLIME, .9, 73.8, 49.9, .098, 10); disc(g, SLIME, .35, 74.9, 50.8, .103, 8); disc(g, SLIME, .25, 74.2, 51.9, .108, 7);
     const cabins = new Batch(); word(cabins, cabins, 'DRESS', 0, 0, .2, NEON);
-    const sign = group(70.5, 3.55, 49.05, new Batch().box(INK, 4, 1.05, .14, 0, 0, 0, .04).mesh(mats.decor), cabins.mesh(glow));
+    const tin = thing('common_sign_tin');
+    tin.scale.set(.46, .39, .5);
+    const sign = group(70.5, 3.55, 49.05, tin, cabins.mesh(glow));
     hang(sign, [[68, 3, 48], [72, 3, 48]]);
 
     // ---------- the bar: a striped roof on four poles, stools, bottles
     const BAR = [[50.4, 65.6], [56.4, 65.6], [50.4, 73.4], [56.4, 73.4]];
-    for (const [x, z] of BAR) { b.cyl(PLANKC, .13, .16, 3.5, x, 1.75, z, .04, 8); post(x, z, .18, 3.5); }
+    for (const [x, z] of BAR) { b.thing('zmall_tikipole', x, 0, z); post(x, z, .18, 3.5); }
     on([[51, 0, 67], [55, 0, 67], [51, 0, 72]], k => {
-      for (let i = 0; i < 8; i++) for (const s of [-1, 1]) k.box(i & 1 ? CORAL : MARBLE, .85, .14, 4.3, 50.45 + i * .85, 3.95, 69.5 + s * 2.05, .035, [s * .24, 0, 0]);
-      for (let i = 0; i < 13; i++) for (const z of [65.4, 73.6]) k.ball(i & 1 ? MARBLE : CORAL, .27, 50.4 + i * .5, 3.38, z, .025, 1, 7);
+      k.thing('zmall_tikiroof', 53.4, 0, 69.5);
     });
     for (const [x, z] of [[52.6, 68.6], [52.6, 70.4], [52.6, 72.2], [54.4, 68.4]]) { b.thing('shared_stool', x, 0, z, x > 53 ? 0 : Math.PI / 2, .88); post(x, z, .3, .9); }
     on([[51, 0, 68], [55, 0, 67]], k => {
-      for (const [x, z, c] of [[51.4, 68.6, SLIME], [51.5, 69.1, CORAL], [51.35, 69.7, GOLD], [54.4, 67.4, AQUA]]) { k.cyl(c, .13, .15, .5, x, 1.26, z, .02, 7); k.cyl(c, .05, .05, .2, x, 1.6, z, .015, 5); }
-      seg8(k, '#7a4a30', .26, 55.2, 1.24, 67.5); k.beam(CORAL, .03, [55.2, 1.4, 67.5], [55.45, 1.9, 67.4], .015, 4);
+      for (const [x, z, c] of [[51.4, 68.6, SLIME], [51.5, 69.1, CORAL], [51.35, 69.7, GOLD], [54.4, 67.4, AQUA]]) k.thing('zmall_bottle', x, 1, z, 0, .9, c);
+      k.thing('zmall_coconut', 55.2, 1, 67.5);
     });
 
     // ---------- statues in goggles, palms, parasols with their deck chairs
-    for (const [x, z, ry, pose] of [[67.2, 58.6, Math.PI, 0], [75.6, 59, -2.6, 1], [49.8, 49.4, .8, 2], [56, 84.6, Math.PI, 0]]) { root.add(statue(b, x, z, ry, pose)); post(x, z, .85, 4.4); }
+    for (const [x, z, ry, pose] of [[67.2, 58.6, Math.PI, 0], [75.6, 59, -2.6, 1], [49.8, 49.4, .8, 2], [56, 84.6, Math.PI, 0]]) { root.add(statue(x, z, ry, pose)); post(x, z, .85, 4.4); }
     for (const [x, z, h, lean] of [[63.4, 52.4, 4.6, .4], [48, 64.4, 5, 2], [48, 74.6, 4.4, 1], [90, 61.6, 4.8, -1.6], [86.5, 84.6, 5.2, -2], [63, 84.8, 4.2, 2.6]]) {
-      b.cyl(CORAL, .78, .52, 1, x, .5, z, .05, 10); b.cyl(GOLD, .86, .86, .16, x, 1.02, z, .03, 10);
+      b.thing('zmall_planter', x, 0, z);
       palm(b, m, x, z, h, lean); post(x, z, .8, 1.1);
     }
     for (const [x, z, c] of [[86.6, 68.5, CORAL], [86.6, 76, AQUA], [66, 55, GOLD]]) { umbrella(b, m, x, z, c); post(x + 1.7, z - .6, .55, .6); post(x + 1.7, z + .6, .55, .6); }
@@ -299,8 +278,8 @@ export default {
     for (const q of [-1, 1]) { bone('arm', q * .27, 1.07, -.4, -1.1, q * .1); bone('leg', q * .11, .74, -.05, -1.42, q * .06); }
 
     // ---------- the warning nobody read
-    for (const x of [62.3, 65.7]) { b.cyl(DEEP, .09, .12, 3, x, 1.5, 60.2, .035, 7); post(x, 60.2, .15, 3); }
-    b.box(MARBLE, 4, 1.35, .2, 64, 2.75, 60.2, .05);
+    b.thing('zmall_nodiving', 64, 0, 60.2);
+    for (const x of [62.3, 65.7]) post(x, 60.2, .15, 3);
     for (const [z, ry] of [[60.08, Math.PI], [60.32, 0]]) { const t = new Batch(); word(t, t, 'NO DIVING', 0, 0, .14, '#d9434b'); const o = group(64, 2.75, z, t.mesh(mats.decor)); o.rotation.y = ry; root.add(o); }
 
     for (const [x, z, a, bad] of [[48.5, 55.5, 1.57, 0], [74, 53.5, 0, 0], [49, 83.8, .5, 1], [89, 63.5, 1.57, 0]]) lamp(x, z, a, bad, b);
