@@ -1,0 +1,15 @@
+# file | a piece of the code on that line | why it may stay plain
+js/hideout/models.js | b.beam(CREAM, .025, [s * 1.6, 1.45, 0] | the ropes of the hammock
+js/hideout/models.js | glow(g, 'glow', new THREE.LatheGeometry( | the glass of the lava lamp
+js/hideout/models.js | new THREE.BoxGeometry(2.62, 1.12, .92) | the water in the aquarium
+js/hideout/models.js | rug(b) { for | a round rug, flat on the floor
+js/hideout/models.js | b.box(INK, 4, .02, 2.6 | the stripy rug, flat on the floor
+js/hideout/models.js | b.box([RED, CREAM, ORANGE | the stripes of that rug
+js/hideout/models.js | b.box(CREAM, .22, .03, .09 | its fringe, flat on the floor
+js/hideout/models.js | b.beam(GREY, .03, [0, 0, 0], [0, -.68, 0] | the chain the disco ball hangs on
+js/hideout/models.js | b.beam(INK, .025, [0, 0, 0], [0, -.8, 0] | the cord of the lantern
+js/hideout/models.js | new THREE.TubeGeometry(new THREE.CatmullRomCurve3 | the glass tubes of the neon sign
+js/hideout/models.js | b.rope(INK, .03 | the line the flags hang on
+js/hideout/models.js | new THREE.SphereGeometry(.08, 6, 4) | drops of water in the air
+js/hideout/models.js | glint = new THREE.ExtrudeGeometry | a glint of light
+js/hideout/tray.js | mark = new THREE.Mesh | the square of light under what is in the hand

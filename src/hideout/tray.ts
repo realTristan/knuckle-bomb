@@ -10,7 +10,7 @@ import { pic } from '../locker.ts';
 import { tile } from '../maps/den.ts';
 import { ITEMS, WALLS, FLOORS as FLOORINGS, MOST, priceOf } from './items.ts';
 import { sure } from '../pop.ts';
-import { make, free, coreGun } from './models.ts';
+import { make, free, coreGun, ready } from './models.ts';
 import * as room from './room.ts';
 import { icon } from '../icons.ts';
 
@@ -298,6 +298,10 @@ export function changed() {
 // ---------- the tray ----------
 const pictures = new Map(),
   queue = [];
+let loaded = false;
+ready.then(() => {
+  loaded = true;
+});
 function card(inner, name, sub, f, on) {
   const b = btn('dn-card', '', '', 'press', f);
   const face = el('span', 'dn-face');
@@ -1044,7 +1048,7 @@ export function update(dt) {
   if (!open_ || !m) {
     return;
   }
-  if (queue.length) {
+  if (loaded && queue.length) {
     snap(queue.shift());
   }
   padMoves(dt);
