@@ -59,7 +59,7 @@ const again = (e, c) => {
   void e.offsetWidth;
   e.classList.add(c);
 };
-const left = (me, k) => (k == 'stun' ? (me.stun > 0.35 ? me.stun : 0) : (me.st[k] || 0) - G.time);
+const left = (me, k) => secondsLeft(me, k);
 
 export function frame(me, cap) {
   if (!E) {
@@ -145,4 +145,12 @@ export function reset() {
   if (E) {
     E.edge.hidden = E.box.hidden = E.fling.hidden = true;
   }
+}
+
+// how long a status still runs. A short stun is not worth a chip
+function secondsLeft(me, k) {
+  if (k != 'stun') {
+    return (me.st[k] || 0) - G.time;
+  }
+  return me.stun > 0.35 ? me.stun : 0;
 }

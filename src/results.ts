@@ -26,14 +26,7 @@ export function countdown(r) {
     n = r.next ?? 0;
   const back = G.mode == 'duel' && G.online && !ui.rival(),
     ring = !more.hidden && !back;
-  const words =
-    (G.mode == 'zombie'
-      ? 'Next game in '
-      : G.mode != 'duel'
-        ? 'Next match in '
-        : back
-          ? 'Back to the lobby in '
-          : 'Next fight in ') + n;
+  const words = nextWords(back) + n + n;
   if (t.textContent != words) {
     t.textContent = words;
   }
@@ -136,4 +129,15 @@ export function init(g, menu, c) {
       skip();
     }
   });
+}
+
+// the words in front of the seconds to the next game
+function nextWords(back) {
+  if (G.mode == 'zombie') {
+    return 'Next game in ';
+  }
+  if (G.mode != 'duel') {
+    return 'Next match in ';
+  }
+  return back ? 'Back to the lobby in ' : 'Next fight in ';
 }

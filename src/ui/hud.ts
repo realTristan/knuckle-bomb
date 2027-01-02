@@ -54,7 +54,11 @@ export function hudFrame(raw) {
   // a plain match has one box: the clock stands in it. Other kinds count for themselves, the clock comes for the last minute
   const home = match && !other ? E.goalClock : E.tr;
   if (UI.$clock.parentElement != home) {
-    home == E.tr ? E.chaos.before(UI.$clock) : home.append(UI.$clock);
+    if (home == E.tr) {
+      E.chaos.before(UI.$clock);
+    } else {
+      home.append(UI.$clock);
+    }
   }
   H(UI.$clock, !match || (other && !I.touch && left >= 60));
   if (match) {
@@ -85,7 +89,7 @@ export function hudFrame(raw) {
   const car = (me.alive && G.vehicles?.of?.(me.id)) || null;
   // on a wall the lower bar is the strength left in the arms
   const arms = !car && me.move == 'climb' ? G.player.arms : -1;
-  B(E.fub, car ? car.fuel : arms >= 0 ? arms : me.fuel);
+  B(E.fub, lowerBar(car, arms));
   C(hud, 'driving', car);
   C(hud, 'arms', arms >= 0);
   still(E.hpBox, hp, !me.alive || car || arms >= 0 || hp < me.maxHp * 0.6 || me.fuel < 0.98);
@@ -113,7 +117,7 @@ export function hudFrame(raw) {
   }
   // weapons
   // in a car the ammo box shows what the car can still take
-  const a = car ? Math.max(0, Math.ceil(car.hp)) : WEAPONS[me.w]?.power ? 1 : ammoOf(me);
+  const a = ammoShown(car);
   T(E.wn, car ? car.kind[0].toUpperCase() + car.kind.slice(1) : WEAPONS[me.w]?.n || '');
   if (a == null) {
     if (E.am._t !== 'inf') {
@@ -171,7 +175,7 @@ export function hudFrame(raw) {
   G.ui.now = h;
   // a hint may name another action than Use
   if (h) {
-    T(E.hintK, h.act ? short(KEY(h.act)) : h.key && h.key != 'E' ? h.key : short(KEY('use')));
+    T(E.hintK, hintKey(h));
     T(E.hintT, h.text || h);
     H(E.hintK, h.key === '');
     C(E.hint, 'nokey', h.key === '');
@@ -198,4 +202,28 @@ export function hudFrame(raw) {
   // what the weapon in hand does, the first time. Only one line at a time over the weapons
   hints.frame(UI.$low, me, !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
+}
+
+// the lower bar is the ride's fuel, the arms on a wall, or the jet
+function lowerBar(car, arms) {
+  if (car) {
+    return car.fuel;
+  }
+  return arms >= 0 ? arms : me.fuel;
+}
+
+// the number in the ammo box; null is endless
+function ammoShown(car) {
+  if (car) {
+    return Math.max(0, Math.ceil(car.hp));
+  }
+  return WEAPONS[me.w]?.power ? 1 : ammoOf(me);
+}
+
+// the cap in front of a hint: its action's real key, its own, or Use
+function hintKey(h) {
+  if (h.act) {
+    return short(KEY(h.act));
+  }
+  return h.key && h.key != 'E' ? h.key : short(KEY('use'));
 }

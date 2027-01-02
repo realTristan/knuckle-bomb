@@ -61,18 +61,7 @@ export function board() {
   if (E.tab._h) {
     return;
   }
-  T(
-    $('h2', E.tab),
-    G.mode == 'zombie'
-      ? 'Zombies'
-      : G.mode == 'horror'
-        ? 'Horror'
-        : G.mode == 'practice'
-          ? 'Practice'
-          : G.variant
-            ? G.variants.name
-            : 'First to ' + G.goal,
-  );
+  T($('h2', E.tab), tabTitle());
   const zs = G.mode == 'zombie' && G.zombies?.s?.splats,
     splats = (p) => (zs ? zs[p.id] | 0 : p.splats);
   const sig = l.map((p) => [p.id, p.score | 0, splats(p), p.deaths, p.crown, G.rules?.marked?.(p.id)]).join();
@@ -96,4 +85,13 @@ export function board() {
       return li;
     }),
   );
+}
+
+// the heading of the Tab list
+function tabTitle() {
+  const plain = { zombie: 'Zombies', horror: 'Horror', practice: 'Practice' }[G.mode];
+  if (plain) {
+    return plain;
+  }
+  return G.variant ? G.variants.name : 'First to ' + G.goal;
 }

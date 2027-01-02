@@ -6,7 +6,7 @@ import { UI } from './state.ts';
 import { E } from './build.ts';
 import { H, cap } from './dom.ts';
 
-export let startP = V();
+export const startP = V();
 let rideT = 0;
 // what the keys do in the thing you sit in, for the first seconds of every ride
 const wasd = () => (G.input?.pad ? [KEY('fwd')] : ['fwd', 'left', 'back', 'right'].map(KEY));

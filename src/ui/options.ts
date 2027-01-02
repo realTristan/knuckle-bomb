@@ -14,14 +14,14 @@ export let optOpen = false;
 let optKey = '';
 const optNow = () => {
   const r = lobby() && G.net?.room,
-    mode = r ? (r.zombie ? 'zombie' : r.horror ? 'horror' : r.duel || r.cup ? 'duel' : 'match') : now(),
+    mode = r ? roomMode(r) : now(),
     pub = r ? r.random : withWho() == 'online';
   return {
     box: r ? $('#room .side') : $('.home .side'),
     mode,
     fixed: pub || (!!r && !r.host),
     pub,
-    o: r ? r.opts : pub ? { ...options.FULL, ups: mode != 'duel' } : options.forMode(G.save.data.set, mode),
+    o: r ? r.opts : ownOpts(pub, mode),
   };
 };
 export function optSheet(open) {
@@ -175,4 +175,20 @@ export function drawOpts() {
   if (at) {
     $(`[data-o=${at}]`, host)?.focus({ preventScroll: true });
   }
+}
+
+// the mode of the room I am in
+function roomMode(r) {
+  if (r.zombie) {
+    return 'zombie';
+  }
+  if (r.horror) {
+    return 'horror';
+  }
+  return r.duel || r.cup ? 'duel' : 'match';
+}
+
+// outside a room: online everybody gets the same, else what I chose for this mode
+function ownOpts(pub, mode) {
+  return pub ? { ...options.FULL, ups: mode != 'duel' } : options.forMode(G.save.data.set, mode);
 }

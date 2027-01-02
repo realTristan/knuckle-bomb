@@ -11,14 +11,12 @@ export let bare = false;
 export let framed = false;
 let rig = null;
 export let filter = 0;
-let pose = 0;
 let third = false;
 export const S = { p: V(), yaw: 0, pitch: 0, roll: 0, fov: 60 };
 
 export const may = () => !G.online && G.mode != 'menu' && G.phase == 'play';
 
 export function stand(i) {
-  pose = i;
   PH.E.poses.forEach((b, j) => b.setAttribute('aria-pressed', j == i));
   if (!rig) {
     return;
@@ -112,11 +110,7 @@ export function enter() {
   pick(0);
   stand(0);
   PH.E.poserow.hidden = !rig;
-  PH.E.hint.textContent = G.input?.touch
-    ? 'Drag to look, pinch to fly'
-    : G.input?.pad
-      ? 'Sticks to fly and look, triggers for height'
-      : 'Drag to look. WASD, Q and E to fly';
+  PH.E.hint.textContent = controlsLine();
   G.setScreen('photo');
 }
 export function leave() {
@@ -158,4 +152,12 @@ export function frameIt(v) {
   framed = v;
   PH.box.classList.toggle('ph-framed', v);
   PH.E.frame.setAttribute('aria-pressed', v);
+}
+
+// what the line over the buttons says, by what is in your hands
+function controlsLine() {
+  if (G.input?.touch) {
+    return 'Drag to look, pinch to fly';
+  }
+  return G.input?.pad ? 'Sticks to fly and look, triggers for height' : 'Drag to look. WASD, Q and E to fly';
 }

@@ -1,6 +1,6 @@
 // Watching: follow somebody or fly about, for a viewer of a room (js/net.js) and for whoever is out.
 // G.watch = { on, viewer, follow(id), stop(), camera(raw) }. A viewer has a stand in for self that takes no part.
-import { V, clamp, lerp } from './core.ts';
+import { V, clamp } from './core.ts';
 import { paint } from './names.ts';
 import { icon } from './icons.ts';
 
@@ -271,7 +271,11 @@ function draw() {
 // ---------- joining to watch ----------
 function watchRoom(code) {
   const go = () => G.net.watch(code);
-  G.ui?.ask ? G.ui.ask(go) : go();
+  if (G.ui?.ask) {
+    G.ui.ask(go);
+  } else {
+    go();
+  }
 }
 // a Watch button next to every Join
 function buttons() {
@@ -376,7 +380,7 @@ export function update(g, dt) {
   const raw = G.raw || dt,
     playing = G.mode != 'menu' && G.phase == 'play';
   const me = G.self(),
-    c = G.mode == 'menu' ? '' : S.viewer ? 'watching' : S.on ? 'following' : '';
+    c = bodyClass();
   if (c !== cls) {
     if (cls) {
       document.body.classList.remove(cls);
@@ -419,7 +423,7 @@ export function update(g, dt) {
   }
   const I = G.input;
   if (I && G.canPlay()) {
-    const side = S.free ? 0 : I.strafe > 0.5 ? 1 : I.strafe < -0.5 ? -1 : 0;
+    const side = stepOf(I);
     if (I.flingHit) {
       free();
     }
@@ -443,4 +447,23 @@ export function update(g, dt) {
   if (shown) {
     draw();
   }
+}
+
+// what the page's body is marked with while not playing
+function bodyClass() {
+  if (G.mode == 'menu') {
+    return '';
+  }
+  if (S.viewer) {
+    return 'watching';
+  }
+  return S.on ? 'following' : '';
+}
+
+// the stick or A and D as one step to the next player
+function stepOf(I) {
+  if (S.free || Math.abs(I.strafe || 0) <= 0.5) {
+    return 0;
+  }
+  return Math.sign(I.strafe);
 }

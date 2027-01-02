@@ -10,8 +10,7 @@ import { back, pickMode } from './screens.ts';
 
 // the second half of a double click must not press something on the next screen,
 // and neither may the trigger finger when a match ends
-const tooSoon = () =>
-  G.screen && performance.now() - UI.openedAt < (G.screen == 'results' ? 800 : G.screen == 'unlocked' ? 500 : 0);
+const tooSoon = () => G.screen && performance.now() - UI.openedAt < ({ results: 800, unlocked: 500 }[G.screen] || 0);
 export function guard(e) {
   const on = e.target.closest?.('#menu');
   if (on && (tooSoon() || (e.detail > 1 && performance.now() - UI.openedAt < 400))) {

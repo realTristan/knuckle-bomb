@@ -22,14 +22,7 @@ export function mapSheet(open) {
   UI.openedAt = performance.now();
   if (open) {
     $('.maps', box).replaceChildren(
-      ...[
-        '',
-        ...(hunt
-          ? ZOMBIES
-          : spooky
-            ? [...HORRORS, ...MAPS.filter((id) => !HORRORS.includes(id))]
-            : MAPS.filter((id) => fits(r ? r.opts?.kind : kind(), id))),
-      ].map((id) => {
+      ...['', ...offered(hunt, spooky, r)].map((id) => {
         const b = el('button', 'mcard');
         b.type = 'button';
         b.dataset.act = 'map';
@@ -44,4 +37,15 @@ export function mapSheet(open) {
   } else if (was) {
     [...menu.querySelectorAll('.mapb')].find((b) => b.offsetWidth)?.focus({ preventScroll: true });
   }
+}
+
+// the maps this mode can be played on
+function offered(hunt, spooky, r) {
+  if (hunt) {
+    return ZOMBIES;
+  }
+  if (spooky) {
+    return [...HORRORS, ...MAPS.filter((id) => !HORRORS.includes(id))];
+  }
+  return MAPS.filter((id) => fits(r ? r.opts?.kind : kind(), id));
 }

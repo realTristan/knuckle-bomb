@@ -24,7 +24,7 @@ export function duelFrame(raw) {
     const q = E.men[i],
       n = D.wins?.[p?.id] | 0,
       hp = p?.alive ? p.hp / p.maxHp : 0;
-    T(q.n, p == me ? 'You' : !p ? 'Waiting' : p.name);
+    T(q.n, fighterName(p));
     const r = p ? career.rankIx(p) : -1,
       pr = p ? career.prIx(p) : 0,
       sig = r + '.' + pr;
@@ -45,14 +45,7 @@ export function duelFrame(raw) {
     B(q.bar, hp);
     C(q.hp, 'low', hp < 0.3);
   });
-  T(
-    E.dtime,
-    D.phase == 'ready' || !D.phase
-      ? clockTxt(Math.ceil(D.len || 75))
-      : D.phase == 'end'
-        ? E.dtime._t || ''
-        : clockTxt(Math.ceil(t)),
-  );
+  T(E.dtime, roundClock(D, t));
   C(E.dclock, 'hot', D.phase == 'fight' && t < 10);
   // 3, 2, 1, Go
   if (D.phase == 'fight' && UI.wasPhase == 'ready') {
@@ -104,13 +97,41 @@ export function roundOver({ win, why }) {
   if (why == 'left') {
     return banner(win == G.me ? 'You win' : 'They win', win == G.me ? 'They left' : '');
   }
-  const more =
-    why == 'time' && a != b ? `Damage ${Math.max(a, b)} to ${Math.min(a, b)}` : why == 'coin' ? 'Coin toss' : '';
+  const more = whyLine(why, a, b);
   const D = G.rules?.duel,
     point =
       p && Object.values(D?.wins || {}).includes((D?.best || 5) - 1) && !Object.values(D.wins).includes(D.best || 5);
-  banner(
-    !p ? 'Draw' : win == G.me ? 'You win the round' : p.name + ' wins the round',
-    p ? [more, point && 'Match point'].filter(Boolean).join(', ') : 'Play it again',
-  );
+  banner(roundTitle(p, win), p ? [more, point && 'Match point'].filter(Boolean).join(', ') : 'Play it again');
+}
+
+// the name over a fighter's bar
+function fighterName(p) {
+  if (p == me) {
+    return 'You';
+  }
+  return p ? p.name : 'Waiting';
+}
+
+// full time before a round, stands still after it
+function roundClock(D, t) {
+  if (D.phase == 'ready' || !D.phase) {
+    return clockTxt(Math.ceil(D.len || 75));
+  }
+  return D.phase == 'end' ? E.dtime._t || '' : clockTxt(Math.ceil(t));
+}
+
+// how a round was decided when nobody fell
+function whyLine(why, a, b) {
+  if (why == 'time' && a != b) {
+    return `Damage ${Math.max(a, b)} to ${Math.min(a, b)}`;
+  }
+  return why == 'coin' ? 'Coin toss' : '';
+}
+
+// the banner after a round
+function roundTitle(p, win) {
+  if (!p) {
+    return 'Draw';
+  }
+  return win == G.me ? 'You win the round' : p.name + ' wins the round';
 }

@@ -7,12 +7,7 @@ export const $ = (s, r = document) => r.querySelector(s);
 // ---------- drawn icons (js/icons.js) ----------
 export const ico = (k, c = '') => icon(k, `ico ${c}`);
 export const ARROWS = ['left', 'up', 'down', 'right'];
-export const cap = (k) =>
-  ARROWS.includes(k)
-    ? `<kbd class="a">${ico(k)}</kbd>`
-    : hasIcon(k)
-      ? `<kbd class="m">${ico(k)}</kbd>`
-      : `<kbd>${k}</kbd>`;
+export const cap = (k) => `<kbd${capClass(k)}>${ARROWS.includes(k) || hasIcon(k) ? ico(k) : k}</kbd>`;
 
 export const el = (t, c?, txt?) => {
   const e = document.createElement(t);
@@ -61,4 +56,12 @@ export const clockTxt = (s) => ((s / 60) | 0) + ':' + String(Math.floor(s % 60))
 export function kick(e, c) {
   e.classList.remove(c);
   requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add(c)));
+}
+
+// arrows and drawn keys look different from letters
+function capClass(k) {
+  if (ARROWS.includes(k)) {
+    return ' class="a"';
+  }
+  return hasIcon(k) ? ' class="m"' : '';
 }

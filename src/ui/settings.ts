@@ -53,7 +53,7 @@ export function device() {
 // the keys drawn on the screen, after one was changed
 export function relabel() {
   E.slots?.forEach((s, i) => {
-    s.k.textContent = i == 3 ? (G.input?.pad ? '' : '4') : short(KEY(i == POW ? 'power' : 'w' + (i + 1)));
+    s.k.textContent = slotKey(i);
   });
   UI.rideOf = null;
 }
@@ -138,4 +138,12 @@ export function sounds() {
       ui('level');
     }
   });
+}
+
+// what is printed on a weapon box; a pad has no fourth
+function slotKey(i) {
+  if (i == 3) {
+    return G.input?.pad ? '' : '4';
+  }
+  return short(KEY(i == POW ? 'power' : 'w' + (i + 1)));
 }

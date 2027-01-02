@@ -60,7 +60,7 @@ export function party(r) {
   H($('.rsay', box), !r || r.random);
   H(go, !r?.host);
   T($('.join[data-s=join] h2'), (r && options.KINDS[r.opts?.kind]?.name) || 'Lobby');
-  T(go, r?.random ? (r.duel ? 'Fight a bot' : 'Play with bots') : 'Start');
+  T(go, startWords(r));
   if (go.disabled != stuck) {
     go.disabled = stuck;
   }
@@ -72,21 +72,7 @@ export function party(r) {
   if (UI.note && performance.now() > noteT) {
     UI.note = '';
   }
-  T(
-    $('.rsay', box),
-    !r
-      ? ''
-      : UI.note ||
-          (G.net.viewer
-            ? 'Waiting for the next match'
-            : !r.host
-              ? `Waiting for ${chief?.name || 'the host'} to start`
-              : stuck
-                ? r.duel
-                  ? 'Waiting for a friend'
-                  : 'Waiting for friends'
-                : ''),
-  );
+  T($('.rsay', box), lobbyLine(r, chief, stuck));
   // in Zombies the level is the difficulty, bots or not, and the first button only says whether there are bots
   T($('.withbots>span', box), zombie ? 'Difficulty' : 'Bots');
   for (const b of menu.querySelectorAll('[data-lbots]')) {
@@ -94,7 +80,7 @@ export function party(r) {
     if (!v) {
       T(b, zombie ? 'No bots' : 'Off');
     }
-    b.setAttribute('aria-pressed', !!r && (zombie ? (v ? v == r.level : !r.bots) : v == (r.bots ? r.level : '')));
+    b.setAttribute('aria-pressed', !!r && botsPicked(r, v, zombie));
     b.disabled = !r?.host;
     if (b.disabled) {
       b.dataset.tip = 'The host picks';
@@ -117,7 +103,7 @@ export function party(r) {
     mapSheet(false);
   }
   // seen from another tab: how many are here, or that it began
-  const t = (r && n > 1 ? `(${n}) ` : document.hidden && G.online && !r ? 'Go! ' : '') + 'Knuckle Bomb';
+  const t = tabMark(r, n) + 'Knuckle Bomb';
   if (t != UI.title) {
     document.title = UI.title = t;
   }
@@ -151,7 +137,7 @@ export function party(r) {
       name.append(el('i', 'ttl', title));
     }
     li.innerHTML = career.badge(p.me ? career.mine().i : p.rank | 0, 0, p.me ? career.mine().pr : p.pr | 0);
-    li.append(name, el('small', '', p.me ? (p.host ? 'You, host' : 'You') : p.host ? 'Host' : ''));
+    li.append(name, el('small', '', roleWords(p)));
     if (!p.me) {
       li.append(banButton(p));
     }
@@ -229,9 +215,61 @@ function stand(li, i, n) {
     back = i >= front,
     m = back ? n - front : front,
     gap = two ? 23 : 31;
-  const side = two && !(n % 2) ? (back ? -5 : 5) : 0,
+  const side = Number(two && !(n % 2)) * (back ? -5 : 5),
     s = li.style;
   s.left = 50 + (back ? i - front - (m - 1) / 2 : i - (m - 1) / 2) * gap + side + '%';
-  s.bottom = (two ? (back ? 74 : 4) : 26) + '%';
+  s.bottom = [26, 26, 4, 74][Number(two) * 2 + Number(back)] + '%';
   s.zIndex = back ? 0 : 1;
+}
+
+// the big button of a lobby
+function startWords(r) {
+  if (!r?.random) {
+    return 'Start';
+  }
+  return r.duel ? 'Fight a bot' : 'Play with bots';
+}
+
+// the one line of a lobby: news first, then what it waits for
+function lobbyLine(r, chief, stuck) {
+  if (!r) {
+    return '';
+  }
+  if (UI.note) {
+    return UI.note;
+  }
+  if (G.net.viewer) {
+    return 'Waiting for the next match';
+  }
+  if (!r.host) {
+    return `Waiting for ${chief?.name || 'the host'} to start`;
+  }
+  if (!stuck) {
+    return '';
+  }
+  return r.duel ? 'Waiting for a friend' : 'Waiting for friends';
+}
+
+// which of Off / Easy / Medium / Hard is pressed
+function botsPicked(r, v, zombie) {
+  if (!zombie) {
+    return v == (r.bots ? r.level : '');
+  }
+  return v ? v == r.level : !r.bots;
+}
+
+// in front of the title of the browser tab
+function tabMark(r, n) {
+  if (r && n > 1) {
+    return `(${n}) `;
+  }
+  return document.hidden && G.online && !r ? 'Go! ' : '';
+}
+
+// what stands behind a name in the lobby list
+function roleWords(p) {
+  if (p.me) {
+    return p.host ? 'You, host' : 'You';
+  }
+  return p.host ? 'Host' : '';
 }

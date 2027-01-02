@@ -80,7 +80,7 @@ export function build(esc) {
       sorry,
       tag,
       landed: false,
-      s: sorry ? { ...SAD } : dance ? { play: 'dance', dance } : { ...CHEER[i] },
+      s: moodOf(sorry, dance, i),
     });
   });
   $('.rs-tags', root).replaceChildren(...list.map((m) => m.tag));
@@ -148,4 +148,12 @@ export function drop() {
     G.cam.clearViewOffset();
     G.cam.updateProjectionMatrix();
   }
+}
+
+// what a monke on the stage does: look sorry, its own dance, or one of the four
+function moodOf(sorry, dance, i) {
+  if (sorry) {
+    return { ...SAD };
+  }
+  return dance ? { play: 'dance', dance } : { ...CHEER[i] };
 }

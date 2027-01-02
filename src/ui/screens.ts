@@ -60,7 +60,7 @@ export function setup() {
   T($('.now b'), n);
   T($('.now small'), about);
   $('.now').dataset.tip = about;
-  T($('.now em'), kd ? 'Not ranked' : m == 'zombie' && G.save.data.set.hardcore ? 'Hardcore' : tag(m));
+  T($('.now em'), modeTag(kd, m));
   C($('.now em'), 'no', !!kd || !RANKED.includes(m));
   for (const b of menu.querySelectorAll('.tiles .mode')) {
     b.setAttribute('aria-pressed', b.dataset.mode == m && (b.dataset.kind || '') == kd);
@@ -138,7 +138,7 @@ export function back() {
   if (UI.cur == 'rank') {
     return G.setScreen(UI.rankFrom);
   }
-  G.setScreen(UI.cur == 'locker' || UI.cur == 'settings' ? UI.from : UI.cur == 'pause' ? null : 'home');
+  G.setScreen(screenBefore());
 }
 function leaveLobby() {
   leaveNet();
@@ -183,4 +183,20 @@ export function padIs(v) {
   const f = then || (() => G.setScreen('home'));
   then = null;
   f();
+}
+
+// the small sticker on the picked mode
+function modeTag(kd, m) {
+  if (kd) {
+    return 'Not ranked';
+  }
+  return m == 'zombie' && G.save.data.set.hardcore ? 'Hardcore' : tag(m);
+}
+
+// where Esc leads from a screen without a rule of its own
+function screenBefore() {
+  if (UI.cur == 'locker' || UI.cur == 'settings') {
+    return UI.from;
+  }
+  return UI.cur == 'pause' ? null : 'home';
 }

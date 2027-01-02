@@ -118,7 +118,7 @@ function space() {
     l = box('.rs-l'),
     r = box('.rs-r');
   if (W < H) {
-    return { x0: 0, x1: W, y0: head.bottom, y1: (l.height ? l.top : r.height ? r.top : foot.top) - 10 };
+    return { x0: 0, x1: W, y0: head.bottom, y1: ([l, r, foot].find((box) => box.height)?.top ?? foot.top) - 10 };
   }
   const h1 = $('.wintitle', root),
     card = Math.max($('.rlist', root).offsetWidth, $('.pt-res', root)?.offsetWidth || 0),
@@ -185,8 +185,7 @@ export function frame(raw) {
     q.box = space();
   }
   const b = q.box,
-    c = G.cam,
-    S = q.at;
+    c = G.cam;
   const cx = (b.x0 + b.x1) / 2;
   let y1 = b.y1,
     px,

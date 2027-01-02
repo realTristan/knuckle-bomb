@@ -17,7 +17,7 @@ function celebrate(r) {
     r.m.anim.emote(DANCES[(RP.show.clip.score | 0) % DANCES.length]);
   }
 }
-export function play(raw, dt) {
+export function play(raw, _dt) {
   const clip = RP.show.clip,
     end = clip.frames.at(-1).t;
   if (RP.show.dance < 0) {

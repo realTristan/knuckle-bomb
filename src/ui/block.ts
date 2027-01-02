@@ -26,7 +26,7 @@ export function setBlk(s, back?) {
       box.replaceChildren();
       continue;
     }
-    const t = el('b', '', s.ask ? `Block ${s.name}?` : s.gone ? `${s.name} already left` : `Blocked ${s.name}`);
+    const t = el('b', '', blockTitle(s));
     if (!s.ask) {
       box.replaceChildren(t);
       if (!s.gone) {
@@ -56,7 +56,6 @@ export function setBlk(s, back?) {
   }
 }
 function block({ id, name }) {
-  const duel = G.mode == 'duel' || G.net?.kind == 'duel';
   let ok = false;
   try {
     ok = G.net.block(id);
@@ -105,4 +104,12 @@ export function people() {
       b.remove();
     }
   }
+}
+
+// the question before blocking, then what came of it
+function blockTitle(s) {
+  if (s.ask) {
+    return `Block ${s.name}?`;
+  }
+  return s.gone ? `${s.name} already left` : `Blocked ${s.name}`;
 }

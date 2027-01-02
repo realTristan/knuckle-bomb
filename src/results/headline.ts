@@ -28,15 +28,7 @@ function wonBy() {
     return k.win.length ? 'Mech destroyed!' : 'The mech won';
   }
   const l = k.win.map((i) => G.players.get(i)).filter(Boolean);
-  return k.win.includes(G.me)
-    ? l.length > 1
-      ? 'Shared win'
-      : 'You won'
-    : l.length == 1
-      ? l[0].name + ' won'
-      : l.length
-        ? 'Match over'
-        : 'You lost';
+  return teamLine(k, l);
 }
 // words, with the one number that can be a record in the middle
 export function headline(esc) {
@@ -57,21 +49,7 @@ export function headline(esc) {
   } else {
     const win = RS.rows[0],
       at = RS.rows.findIndex((p) => p.id == G.me);
-    a =
-      wonBy() ||
-      (!win
-        ? 'Match over'
-        : G.mode == 'horror'
-          ? G.rules.results?.won
-            ? 'You won'
-            : 'Game over'
-          : win.id == G.me
-            ? 'You won'
-            : G.mode == 'duel' && at >= 0
-              ? 'You lost'
-              : at > 0
-                ? nth(at + 1) + ' place'
-                : win.name + ' won');
+    a = wonBy() || placeLine(win, at);
   }
   h.replaceChildren(a);
   if (zombie && G.zombies?.hardcore) {
@@ -89,4 +67,32 @@ export function headline(esc) {
     q.append(el('span', 'newrec', 'Record'));
   }
   h.append(q, b);
+}
+
+// a kind of match with its own winners (teams, hiders)
+function teamLine(k, l) {
+  if (k.win.includes(G.me)) {
+    return l.length > 1 ? 'Shared win' : 'You won';
+  }
+  if (l.length == 1) {
+    return l[0].name + ' won';
+  }
+  return l.length ? 'Match over' : 'You lost';
+}
+
+// one winner: you, a place, or the name of who did
+function placeLine(win, at) {
+  if (!win) {
+    return 'Match over';
+  }
+  if (G.mode == 'horror') {
+    return G.rules.results?.won ? 'You won' : 'Game over';
+  }
+  if (win.id == G.me) {
+    return 'You won';
+  }
+  if (G.mode == 'duel' && at >= 0) {
+    return 'You lost';
+  }
+  return at > 0 ? nth(at + 1) + ' place' : win.name + ' won';
 }

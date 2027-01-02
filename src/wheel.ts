@@ -233,7 +233,7 @@ function show(n) {
   page = muted() ? 2 : n;
   pick = -1;
   const list = dances();
-  const count = page == 0 ? SAYS.length : page == 1 ? STICKERS.length : list.length;
+  const count = [SAYS.length, STICKERS.length, list.length][page];
   items.length = 0;
   for (let i = 0; i < count; i++) {
     const b = el('button', 'btn wh-item' + (page == 1 ? ' wh-sticker' : ''));
@@ -363,7 +363,7 @@ function over(b, dt) {
   }
 }
 
-function pad(I) {
+function pad(_I) {
   const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.buttons.length > 13);
   const held = !!g?.buttons[13].pressed,
     up = !!g?.buttons[12].pressed;

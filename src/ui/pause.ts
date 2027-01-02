@@ -75,13 +75,21 @@ function arm(k) {
     return;
   }
   if (WEAPONS[k].power) {
-    G.weapons?.give ? G.weapons.give(p, k) : (p.power = k);
+    if (G.weapons?.give) {
+      G.weapons.give(p, k);
+    } else {
+      p.power = k;
+    }
     return;
   }
   if (!p.load.includes(k)) {
     p.load[Math.max(0, p.load.indexOf(p.w))] = k;
   }
-  G.weapons?.select ? G.weapons.select(k) : (p.w = k);
+  if (G.weapons?.select) {
+    G.weapons.select(k);
+  } else {
+    p.w = k;
+  }
 }
 export function sparring() {
   const bots = [...G.players.values()].filter((p) => p.bot && !p.dummy);

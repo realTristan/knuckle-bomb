@@ -69,14 +69,7 @@ export function splat({ id, by, w, head }) {
   if (id == G.me) {
     UI.killer = by;
     T(E.dt, by == G.me || !a ? 'Killed' : 'Killed by');
-    T(
-      E.dn,
-      G.variants?.id == 'lava' && (!a || by == G.me)
-        ? 'Melted'
-        : by == G.me || !a
-          ? CAUSES[w]?.[1] || 'Your own fault'
-          : a.name,
-    );
+    T(E.dn, deathName(a, by, w));
     nick(E.dn, by == G.me ? null : a, a && by != G.me ? tint(a) : '#fff');
     E.dk.querySelector('canvas')?.remove();
     if (a && WEAPONS[w]) {
@@ -134,7 +127,7 @@ export function placeToast() {
   // watching hides the death box by its style, and a 1v1 has none
   const box = !E.dead.hidden && E.dead.offsetWidth > 0,
     away = hud.hidden || (!box && UI.$low.hidden),
-    to = away ? document.body : box ? E.dead : UI.$low;
+    to = toastPlace(away, box);
   C(E.toast, 'loose', away);
   if (E.toast.parentElement != to) {
     if (to == UI.$low) {
@@ -197,4 +190,20 @@ export function ending(on, left) {
     banner(top == me ? `You need ${n}` : `${top.name} needs ${n}`, 'To win');
     G.audio?.play?.('siren', { own: 1 });
   }
+}
+
+// who or what got me
+function deathName(a, by, w) {
+  if (G.variants?.id == 'lava' && (!a || by == G.me)) {
+    return 'Melted';
+  }
+  return by == G.me || !a ? CAUSES[w]?.[1] || 'Your own fault' : a.name;
+}
+
+// the parent the toast can be seen in right now
+function toastPlace(away, box) {
+  if (away) {
+    return document.body;
+  }
+  return box ? E.dead : UI.$low;
 }

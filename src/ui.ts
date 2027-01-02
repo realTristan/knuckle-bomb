@@ -171,7 +171,7 @@ export function reset(g, mode) {
   }
 }
 let netT = 0;
-export function update(g, dt) {
+export function update(_g, _dt) {
   const raw = G.raw;
   device();
   UI.early = false;

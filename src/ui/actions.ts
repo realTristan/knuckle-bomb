@@ -99,13 +99,7 @@ export const ACT = {
       asks &&
       !(await pop.sure(b, {
         title: 'Leave the match?',
-        text: career.costly()
-          ? G.mode == 'duel'
-            ? 'It counts as a loss.'
-            : 'It counts as last place.'
-          : G.online
-            ? 'It goes on without you.'
-            : 'This game ends here.',
+        text: leaveCost(),
         yes: 'Leave',
         no: 'Stay',
         bad: true,
@@ -199,4 +193,12 @@ function again() {
   } else {
     play(G.mode);
   }
+}
+
+// what leaving now costs, said in the question
+function leaveCost() {
+  if (career.costly()) {
+    return G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.';
+  }
+  return G.online ? 'It goes on without you.' : 'This game ends here.';
 }

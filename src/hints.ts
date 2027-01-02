@@ -150,7 +150,7 @@ const FITS = {
   dive: (me) => me.move == 'swim',
   // a mouse and keys get these from the first match tips (js/ui.js)
   fly: (me) => (G.input?.touch || G.input?.pad) && me.move == 'ground',
-  flingoff: (me) => (G.input?.touch || G.input?.pad) && G.player.atWall,
+  flingoff: () => (G.input?.touch || G.input?.pad) && G.player.atWall,
 };
 function subject(me) {
   const seen = G.save.data.hints || [];
@@ -174,7 +174,7 @@ export function frame(low, me, busy, cap) {
   const now = performance.now(),
     on = !!box && !box.hidden;
   // what is up stays its whole time, a lesson also after the wall
-  const key = !me?.alive ? '' : on && now <= until && (LESSONS.includes(shown) || shown == me.w) ? shown : subject(me);
+  const key = lessonFor(me, now, on);
   if (on && (now > until || key != shown)) {
     box.hidden = true;
     until = 0;
@@ -209,4 +209,13 @@ export function frame(low, me, busy, cap) {
   box.hidden = false;
   seen.push(key);
   G.save.write();
+}
+
+// the weapon the line is about: the one whose lesson still runs, else whatever is new
+function lessonFor(me, now, on) {
+  if (!me?.alive) {
+    return '';
+  }
+  const running = on && now <= until && (LESSONS.includes(shown) || shown == me.w);
+  return running ? shown : subject(me);
 }
