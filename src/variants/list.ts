@@ -27,7 +27,8 @@ export const KINDS = {
     text: 'All together against one huge mech',
     time: 480,
     has: ['ups', 'pows', 'strk'],
-    not: ['train', 'sky', 'sea', 'ship', 'subway'],
+    // space: the mech stands at height 0 and the deck is at 5
+    not: ['train', 'sky', 'sea', 'ship', 'subway', 'space'],
   },
   kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, has: [] },
   lava: {
@@ -35,7 +36,8 @@ export const KINDS = {
     text: 'First to the flag',
     time: 420,
     has: ['pows'],
-    not: ['train', 'sky', 'sea', 'ship', 'subway'],
+    // space: the mech stands at height 0 and the deck is at 5
+    not: ['train', 'sky', 'sea', 'ship', 'subway', 'space'],
   },
 };
 export const KEYS = Object.keys(KINDS);

@@ -43,7 +43,7 @@ const write = (e, v) => {
   }
 };
 // a lesson is shown the first race or the first time
-const first = (k) => ((S.first ||= {})[k] ??= once(k));
+const first = (k) => ((S.lessons ||= {})[k] ??= once(k));
 // one short line: how to drift at the start, how to use the first item, how long is left once somebody is home
 function hint() {
   let text = '';
