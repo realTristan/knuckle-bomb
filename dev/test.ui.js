@@ -894,33 +894,34 @@ async function ranks() {
       const K = await import('./js/ranks.js'), wrong = [], is = (name, a, b) => { if (JSON.stringify(a) != JSON.stringify(b)) wrong.push([name, a, b]); };
       const play = (d, o) => K.after(d, { mode: 'match', of: 8, place: 1, people: false, level: 'medium', day: '2026-03-01', ...o });
       const at = (pts, best) => ({ rank: { pts, best, wins: 0, games: 0 }, runs: K.clean({}).runs }), got = (pts, o) => play(at(pts, K.rankOf(pts).i), o).pts - pts;
-      is('the table for eight', [1, 2, 3, 4, 5, 6, 7, 8].map(place => got(1250, { place, people: true })), [43, 30, 19, 8, -2, -10, -16, -22]);
-      is('easy, medium, hard', ['easy', 'medium', 'hard'].map(level => got(1250, { level })), [17, 27, 37]);
-      is('fewer players', [got(1250, { of: 2 }), got(1250, { of: 2, place: 2 })], [27, -14]);
-      is('a 1v1', [got(1250, { mode: 'duel', won: true, people: true }), got(1250, { mode: 'duel', people: true }), got(1250, { mode: 'duel', draw: true })], [35, -20, 0]);
-      is('horror', [got(1250, { mode: 'horror', won: true, people: true }), got(1250, { mode: 'horror' })], [15, 0]);
+      is('the table for eight', [1, 2, 3, 4, 5, 6, 7, 8].map(place => got(600, { place, people: true })), [43, 30, 19, 8, -2, -10, -16, -22]);
+      is('easy, medium, hard', ['easy', 'medium', 'hard'].map(level => got(600, { level })), [12, 27, 37]);
+      is('fewer players', [got(600, { of: 2 }), got(600, { of: 2, place: 2 })], [27, -14]);
+      is('a 1v1', [got(600, { mode: 'duel', won: true, people: true }), got(600, { mode: 'duel', people: true }), got(600, { mode: 'duel', draw: true })], [35, -20, 0]);
+      is('weak bots and losses at the top', [got(3500, { level: 'easy' }), got(3500, {}), got(3500, { place: 8, people: true })], [3, 12, -33]);
+      is('horror', [got(600, { mode: 'horror', won: true, people: true }), got(600, { mode: 'horror' })], [15, 0]);
       is('practice', play(at(0, 0), { mode: 'practice' }), null);
       is('Wood loses nothing', got(50, { place: 8 }), 0);
-      is('Bronze loses half', got(450, { place: 8 }), -7);
-      is('never below a rank you reached', [play(at(901, 3), { place: 8 }).pts, play(at(900, 3), { place: 8 }).pts], [900, 900]);
+      is('Bronze loses half', got(300, { place: 8 }), -7);
+      is('never below a rank you reached', [play(at(841, 3), { place: 8 }).pts, play(at(840, 3), { place: 8 }).pts], [840, 840]);
       const d = at(0, 0);
       is('wins in a row', [1, 2, 3, 4, 5, 6, 7].map(() => play(d, {}).lines[1]?.[1] || 0), [0, 6, 9, 12, 15, 15, 15]);
       is('a loss ends them', (play(d, { place: 2 }), [d.runs.win, d.runs.winBest]), [0, 7]);
-      const e = at(295, 0), up = play(e, {});
+      const e = at(175, 0), up = play(e, {});
       is('a new rank and its skin', [up.up, up.skin, e.rank.best, K.rankOf(e.rank.pts).label], [1, K.SKINS[1], 1, 'Bronze III']);
       const f = at(0, 0), days = day => (play(f, { day }), f.runs.days);
       is('days in a row', ['2026-02-27', '2026-02-28', '2026-02-28', '2026-03-01', '2026-03-04'].map(days), [1, 2, 2, 3, 1]);
       is('the best days stay', f.runs.daysBest, 3);
       is('days shown', [K.daysNow(f, '2026-03-05'), K.daysNow(f, '2026-03-06')], [1, 0]);
       is('knockouts', [1, 2, 3].map(() => K.knock(f)).concat((K.down(f), K.knock(f)), f.runs.koBest), [true, true, true, false, 3]);
-      is('a broken save', (({ pts, best, wins, games }) => ({ pts, best, wins, games }))(K.clean({ rank: { pts: 'x', best: 99 }, runs: { day: 7, win: -2 } }).rank), { pts: 2100, best: 7, wins: 0, games: 0 });
+      is('a broken save', (({ pts, best, wins, games }) => ({ pts, best, wins, games }))(K.clean({ rank: { pts: 'x', best: 99 }, runs: { day: 7, win: -2 } }).rank), { pts: 4320, best: 7, wins: 0, games: 0 });
       return wrong;
     });
     ok('the points and streaks', !r.length, r);
 
     const rank = (pts, best) => p.evaluate(([pts, best]) => { Object.assign(G.save.data, { all: false, rank: { pts, best, wins: 0, games: 0 } }); G.save.data.set.pad = 'mouse'; G.setScreen('home'); }, [pts, best]);
     await rank(620, 2); await look('home with a rank'); await openScreen(p, 'rank'); await look('rank');
-    await rank(2345, 7); await openScreen(p, 'rank'); await look('rank Kong');
+    await rank(4700, 7); await openScreen(p, 'rank'); await look('rank Kong');
     await rank(0, 0); await p.evaluate(() => { G.setScreen('locker'); document.querySelector('[data-tab=skin]').click(); });
     const gold = () => p.evaluate(async () => { const { SKINS } = await import('./js/ranks.js'), c = document.querySelector(`.card[data-id="${SKINS[3]}"]`); return { locked: c.classList.contains('locked'), words: c.querySelector('.cstat').textContent }; });
     ok('a rank skin is locked', JSON.stringify(await gold()) == '{"locked":true,"words":"Reach Gold"}', await gold()); await look('locker with rank skins');
@@ -929,11 +930,11 @@ async function ranks() {
     ok('then owned', !(await gold()).locked);
 
     // a whole match into a new rank: paid once, whatever happens after
-    await rank(295, 0); await p.evaluate(() => { G.start('match'); G.freeze = 1e9; }); await tick(p, 4);
+    await rank(175, 0); await p.evaluate(() => { G.start('match'); G.freeze = 1e9; }); await tick(p, 4);
     await p.evaluate(() => { G.freeze = 0; G.rules.take.t = 99; G.players.forEach(q => { q.score = 20; }); G.self().score = G.goal + 1; });
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
     const paid = await p.evaluate(() => G.save.data.rank.pts);
-    ok('the match is paid', paid > 295 && await p.evaluate(() => G.save.data.rank.games == 1), paid);
+    ok('the match is paid', paid > 175 && await p.evaluate(() => G.save.data.rank.games == 1), paid);
     await p.evaluate(() => G.local('over', {})); ok('only once', await p.evaluate(() => G.save.data.rank.pts) == paid);
     await p.waitForFunction(() => G.screen == 'unlocked', null, { timeout: 20000 });
     const shown = [];
@@ -943,7 +944,7 @@ async function ranks() {
     await p.evaluate(() => { G.leave(); G.start('match'); G.time = 100; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
     ok('leaving a match early costs nothing', await p.evaluate(() => G.save.data.rank.pts) == paid);
     await p.evaluate(() => { G.start('duel'); G.time = 100; G.rules.take.t = 99; G.setScreen('pause'); document.querySelector('[data-s=pause] [data-act=leave]').click(); });
-    ok('leaving a 1v1 is a loss', await p.evaluate(() => G.save.data.rank.games == 2 && G.save.data.rank.pts >= 300));
+    { const k = await p.evaluate(() => G.save.data.rank); ok('leaving a 1v1 is a loss', k.games == 2 && k.pts >= 180, k); }
     await p.evaluate(() => { G.start('match'); G.hitstop = () => {}; G.freeze = 1e9; }); await tick(p, 3);
     await p.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' })); }); await look('scores with ranks');
     ok('no errors with ranks', !er.length, er);
