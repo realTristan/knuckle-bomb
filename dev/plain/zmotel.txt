@@ -1,0 +1,26 @@
+# the motel, the junkyard, the walls between the areas: what is plain on purpose
+js/maps/stop/junkyard.js | b.beam(GOLD[0], .16, [CX + u * 1.1 | lattice of the crane, thin steel bars
+js/maps/stop/junkyard.js | b.beam(GOLD[1], .07 | lattice of the crane, thin steel bars
+js/maps/stop/junkyard.js | b.beam(GOLD[0], .14, at(-.42, H, s) | the crane's arm, lattice
+js/maps/stop/junkyard.js | b.beam(GOLD[0], .14, at(-.2, H + 1.3, 0) | the crane's arm, lattice
+js/maps/stop/junkyard.js | b.beam(GOLD[1], .06, at(t, H, i % 2 | the crane's arm, lattice
+js/maps/stop/junkyard.js | b.beam(IRON, .06, [CX, H + 4, CZ] | crane cables
+js/maps/stop/junkyard.js | b.beam(GOLD[0], .2, [CX, H, CZ] | the mast the cables hang from, a plain steel bar
+js/maps/stop/junkyard.js | hook.beam(IRON, .09 | the cable of the magnet
+js/maps/stop/junkyard.js | spark.ball( | sparks, points of light
+js/maps/stop/junkyard.js | back.beam(IRON, .1 | two struts behind a neon sign
+js/maps/stop/junkyard.js | under.beam(RUST[1] | the long pipe under the bus
+js/maps/stop/junkyard.js | wire.rope(RUBBER | wires
+js/maps/stop/junkyard.js | b.cyl(IRON, .1, .14, 5.2 | a bare pole that holds a wire
+js/maps/stop/kit.js | export const tube = | neon letters and frames
+js/maps/stop/kit.js | export const flat = | ground and paint on the road
+js/maps/stop/kit.js | export const disc = | round paint, puddles and earth on the ground
+js/maps/stop/kit.js | new ConeGeometry(.07 | blades of grass, 40 triangles a tuft and over 500 tufts
+js/maps/stop/motel.js | rim.box(SKYBLUE | strips of light round the pool
+js/maps/stop/motel.js | q.beam(CREAM, .06 | posts of the gallery rail
+js/maps/stop/motel.js | q.beam(CREAM, .09 | the gallery rail
+js/maps/stop/motel.js | trim.box(PINK | neon strips along the roof
+js/maps/stop/motel.js | back.beam(IRON, .26 | the two legs of the mast, plain poles
+js/maps/stop/motel.js | back.beam(IRON, .09 | braces of the mast
+js/maps/stop/motel.js | q.ball(BANANA, .2, path | running bulbs of the arrow, points of light
+js/maps/stop/walls.js | wall.box(c[n % c.length] | the walls themselves
