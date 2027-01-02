@@ -12,6 +12,8 @@ import * as hard from './hardcore.ts';
 import { icon } from '../icons.ts';
 import { made, pic } from '../locker.ts';
 
+/** a spot on the ground with the way it faces */
+export type Place = THREE.Vector3 & { yaw: number };
 const REACH = 3.4,
   SHIELD = 80,
   SHIELD_FOR = 90,
@@ -126,7 +128,7 @@ export function place(used, r0, r1, like) {
       if (m.trains && onTrack(m.trains, x, y, z)) {
         continue;
       }
-      const v = V(x, y, z);
+      const v = V(x, y, z) as Place;
       v.yaw = Math.atan2(x - h.x, z - h.z);
       if (!like) {
         return v;
@@ -152,12 +154,12 @@ function onTrack(T, x, y, z) {
   return false;
 }
 // what a map gives: a Vector3 with .yaw, or { p, yaw }
-export function spotOf(q) {
+export function spotOf(q): Place | null {
   const p = q?.isVector3 ? q : q?.p || q;
   if (!p || !Number.isFinite(p.x + p.y + p.z)) {
     return null;
   }
-  const v = V(p.x, p.y, p.z);
+  const v = V(p.x, p.y, p.z) as Place;
   v.yaw = Number.isFinite(q.yaw) ? q.yaw : Math.atan2(p.x - api.hold().x, p.z - api.hold().z);
   return v;
 }
@@ -317,7 +319,12 @@ function serve(p, i) {
   if (purse(p.id) < cost) {
     return;
   }
-  const m = { id: p.id, i, t: (S.spent[p.id] || 0) + cost, c: Math.min(999, count(p.id, i) + 1) };
+  const m: { id: string; i: number; t: number; c: number; k?: string; s?: number } = {
+    id: p.id,
+    i,
+    t: (S.spent[p.id] || 0) + cost,
+    c: Math.min(999, count(p.id, i) + 1),
+  };
   if (i == 1) {
     const l = specials();
     m.k = pick(l.filter((k) => !p.load.includes(k))) || pick(l);
@@ -472,7 +479,7 @@ function makeTrap(k, level = 0) {
   const o = new THREE.Group(),
     b = new Batch(),
     parts = [];
-  const add = (name, x = 0, y = 0, z = 0, to = o) => {
+  const add = (name, x = 0, y = 0, z = 0, to: THREE.Object3D = o) => {
     const m = name ? thing('shop_' + name) : new THREE.Group();
     m.position.set(x, y, z);
     to.add(m);
@@ -804,8 +811,8 @@ function good(i) {
   // our own paint, or a dark map would darken the pictures
   shot ||= decor();
   o.traverse((c) => {
-    if (c.material === mats.decor) {
-      c.material = shot;
+    if ((c as THREE.Mesh).material === mats.decor) {
+      (c as THREE.Mesh).material = shot;
     }
   });
   const turn = new THREE.Group(),
@@ -837,7 +844,7 @@ function buildUi() {
     return false;
   }
   ITEMS.forEach((_, i) => {
-    (made['zs' + i] = () => good(i)).things = 'shop';
+    made['zs' + i] = Object.assign(() => good(i), { things: 'shop' });
   });
   const el = document.createElement('div');
   el.className = 'zs-panel';
@@ -865,10 +872,10 @@ function buildUi() {
   chip.className = 'zs-purse';
   chip.innerHTML = BANANA + '<b></b>';
   info.append(chip);
-  el.querySelector('.zs-x').onclick = () => show(false);
+  el.querySelector<HTMLButtonElement>('.zs-x').onclick = () => show(false);
   const tiles = [],
     art = [];
-  for (const b of el.querySelectorAll('.zs-item')) {
+  for (const b of el.querySelectorAll<HTMLButtonElement>('.zs-item')) {
     const i = +b.dataset.i;
     tiles[i] = b;
     b.querySelector('.zs-art').append((art[i] = pic('made:zs' + i, 232)));
@@ -891,7 +898,7 @@ function buildUi() {
     tiles,
     art,
     say: q('.zs-say'),
-    order: [...el.querySelectorAll('.zs-item')].map((b) => +b.dataset.i),
+    order: [...el.querySelectorAll<HTMLButtonElement>('.zs-item')].map((b) => +b.dataset.i),
     money: q('.zs-top .zs-purse b'),
     clock: q('.zs-clock'),
     secs: q('.zs-clock b'),
@@ -1126,7 +1133,7 @@ function draw(me) {
 }
 // the traps out there, and what runs out when
 function traps(D) {
-  const l = S.traps.map((t) => [
+  const l: [number, number, boolean][] = S.traps.map((t) => [
     TRAPS[t.k],
     t.k == 4 ? 0 : Math.max(1, t.until - D.wave + 1),
     !!ui.art[TRAPS[t.k]].dataset.ready,
@@ -1149,7 +1156,7 @@ function traps(D) {
       e.append(c);
       if (waves) {
         const n = document.createElement('b');
-        n.textContent = waves;
+        n.textContent = String(waves);
         e.append(n);
       }
       if (waves == 1) {
@@ -1181,7 +1188,7 @@ export function pad(i) {
   if (!open || G.screen) {
     return false;
   }
-  const step = { 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] }[i];
+  const step = ({ 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] } as Record<number, [number, number]>)[i];
   if (step) {
     move(...step);
   } else if (i == 1) {

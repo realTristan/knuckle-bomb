@@ -4,6 +4,7 @@
 // Everybody keeps the whole state in D, so anybody can go on as the host. The host alone runs the zombies and says what
 // counts. A client says what it hit (zhit), and the host takes it from there.
 import { V, arr, clamp, pick, WEAPONS } from './core.ts';
+import type { Zombie, ZombieHit } from './types/zombies.ts';
 import { specials } from './guns/index.ts';
 import { KINDS, IDS, ACTS } from './zombies/kinds.ts';
 import * as brain from './zombies/brain.ts';
@@ -103,7 +104,7 @@ function make(n, kind, at, yaw = 0) {
         : K.hp * (1 + 0.07 * (wave - 1))),
   );
   // what weapons read from a player is here too
-  const z = {
+  const z: Zombie = {
     id: 'z' + n,
     n,
     k: kind,
@@ -303,7 +304,7 @@ function where(z, m, p) {
   m.x = +clamp((oz * Math.sin(z.yaw) - ox * Math.cos(z.yaw)) / z.scale, -3, 3).toFixed(2);
 }
 // Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
-function hit(z, dmg, o = {}) {
+function hit(z, dmg, o: { by?: any; dir?: any; w?: string; head?: boolean; knock?: any } = {}) {
   if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') {
     return;
   }
@@ -313,7 +314,7 @@ function hit(z, dmg, o = {}) {
   }
   const by = o.by?.id ?? o.by ?? null;
   const d = o.dir?.isVector3 ? o.dir : Array.isArray(o.dir) ? A.fromArray(o.dir) : null;
-  const m = {
+  const m: ZombieHit = {
     id: by,
     z: z.id,
     dmg: +Math.min(num(dmg), HARDEST).toFixed(1),
@@ -1265,7 +1266,7 @@ export function update(g, dt) {
   }
   look.update(dt);
   moves.look();
-  hud.update(G.raw || 0);
+  hud.update();
   areas.update();
   shop.update(G.phase == 'play' ? dt : 0);
   hard.update(G.phase == 'play' ? dt : 0);

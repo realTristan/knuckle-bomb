@@ -530,7 +530,7 @@ function animate() {
     bulb.scale.setScalar(blink == k ? 1.35 : 1);
     halo.visible = !!on;
     halo.scale.setScalar((blink == k ? 1.5 : 0.85) + Math.sin(t * 6 + k) * 0.06);
-    const swing = miss ? 1 : Math.max(0, 1 - (G.time - wobble[k]) / 0.7) * (G.time >= wobble[k]);
+    const swing = miss ? 1 : Math.max(0, 1 - (G.time - wobble[k]) / 0.7) * Number(G.time >= wobble[k]);
     g.rotation.z = swing ? Math.sin(t * 24) * 0.12 * swing : 0;
   });
   view.pips.forEach((m, i) => {

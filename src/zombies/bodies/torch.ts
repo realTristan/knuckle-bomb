@@ -19,7 +19,7 @@ export default {
       return;
     }
     // soaked: head down, arms hanging, a shiver
-    const q = Math.sin(c.t * 33) * 0.025 * (Math.sin(c.t * 2.2 + (z.seed % 7)) > 0.2);
+    const q = Math.sin(c.t * 33) * 0.025 * Number(Math.sin(c.t * 2.2 + (z.seed % 7)) > 0.2);
     P.lean += 0.14;
     P.hx += 0.2;
     P.aL = -0.08 + q;

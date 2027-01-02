@@ -48,7 +48,7 @@ export const on = () => {
   const o = G.net?.opts;
   return o && 'hardcore' in o ? !!o.hardcore : !G.online && !!G.save.data.set.hardcore;
 };
-const defs = () => G.weapons?.defs || {};
+const defs = (): Record<string, any> => G.weapons?.defs || {};
 const swings = (k, d) => !!d.melee || k == 'glove';
 export const melee = (k) => !!defs()[k] && swings(k, defs()[k]);
 const cap = (p, w) => {
@@ -80,7 +80,7 @@ function state(p) {
       return t[w];
     },
     set(t, w, v) {
-      if (!defs()[w]?.clip) {
+      if (!defs()[w as string]?.clip) {
         t[w] = v;
         return true;
       }

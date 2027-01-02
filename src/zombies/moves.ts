@@ -245,7 +245,7 @@ export function special(sk, rest, may, during) {
     return true;
   };
 }
-export const MOVE = {
+export const MOVE: Record<string, (z, b, p, d, busy, dt) => any> = {
   porter: special(
     'throw',
     () => rr(3.5, 5.5),

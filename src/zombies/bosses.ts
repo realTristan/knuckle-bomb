@@ -645,12 +645,13 @@ export function init(g, a) {
   const paint = [flatm('#ffe23d'), flatm('#ee2f78'), flatm('#1c1230'), flatm('#fff6e6')];
   marks = [0, 1].map(() => {
     const o = new THREE.Group();
-    [
+    const layers: [THREE.BufferGeometry, THREE.Material][] = [
       [dot, paint[0]],
       [ring, paint[1]],
       [ink, paint[2]],
       [inner, paint[3]],
-    ].forEach(([geo, m]) => {
+    ];
+    layers.forEach(([geo, m]) => {
       const q = new THREE.Mesh(geo, m);
       q.renderOrder = 8;
       o.add(q);

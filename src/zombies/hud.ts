@@ -150,7 +150,7 @@ function build() {
     arrows: [],
   });
   for (let i = 0; i < ARROWS; i++) {
-    const a = make(
+    const a: HTMLDivElement & { job?: any; point?: any; far?: any } = make(
       'z-mark',
       ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + AMMO + CRATE + '<span class="z-part"></span></i><b></b>',
     );

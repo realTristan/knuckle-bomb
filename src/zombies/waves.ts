@@ -28,7 +28,7 @@ export function init(g) {
 
 const named = (a, list) => list.some((h) => a.name.toLowerCase().includes(h));
 // the kinds of one area: what the map says, else those that are at home in a place of that name
-export const own = (a) =>
+export const own = (a): string[] =>
   a.kinds?.filter((k) => Object.hasOwn(KINDS, k)) ??
   IDS.filter((k) => !KINDS[k].boss && KINDS[k].home && named(a, KINDS[k].home));
 // those open by this wave, the newest last
@@ -50,7 +50,7 @@ export function local(wave) {
   if (!open.length) {
     return [];
   }
-  const all = [...new Set(open.flatMap(own))].filter((k) => KINDS[k].from <= wave);
+  const all = [...new Set<string>(open.flatMap(own))].filter((k) => KINDS[k].from <= wave);
   if (!all.length) {
     return [];
   }

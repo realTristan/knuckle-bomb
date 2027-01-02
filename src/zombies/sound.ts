@@ -2,7 +2,7 @@
 const near = { lim: [0.08, 3], loud: 0.9, reach: 18, prio: 2 },
   all = { lim: [0.5, 1], loud: 1, reach: 24, prio: 5 };
 // vowels and pitch of one moan each: groans that sag, whines that rise, gurgles
-const MOANS = [
+const MOANS: [string, number[], number][] = [
   ['uo', [105, 130, 78], 1.2],
   ['aou', [150, 118, 92], 1.4],
   ['eu', [92, 150, 120], 1],

@@ -100,7 +100,7 @@ const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'],
 let G,
   root,
   mat,
-  mesh = {},
+  mesh: Record<string, any> = {},
   lod = false,
   farAt = FAR,
   unseen = false,
@@ -140,7 +140,7 @@ const vec = (p) => (Array.isArray(p) ? V(...p) : p);
 
 // ---------- the drawings
 function many(geo, m, n, shadow?) {
-  const o = new THREE.InstancedMesh(geo, m, n);
+  const o: THREE.InstancedMesh & { ink?: any; lo?: any } = new THREE.InstancedMesh(geo, m, n);
   o.frustumCulled = false;
   o.count = 0;
   o.visible = false;

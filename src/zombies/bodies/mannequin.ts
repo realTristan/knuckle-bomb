@@ -63,7 +63,7 @@ export default {
       for (const [name, side] of [
         ['mannequin_outarm', 1],
         ['mannequin_hiparm', -1],
-      ]) {
+      ] as [string, number][]) {
         c.piece(name, c.joint(c.M, c.TORSO, side * 0.56, 0.92, 0, -c.P.lean, 0, 0));
       }
     }

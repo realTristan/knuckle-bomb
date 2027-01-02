@@ -510,7 +510,7 @@ function onEsc(d, from) {
 }
 const toast = (t, c = '#ffcb1f') => G.ui?.toast?.(t, c);
 const say = (t, sub?) => (G.zombies?.say || G.ui?.banner)?.(t, sub);
-const sound = (n, o = { own: true }) => G.audio?.play?.(n, o);
+const sound = (n, o: { own?: boolean; p?: any; pitch?: number; vol?: number } = { own: true }) => G.audio?.play?.(n, o);
 const who = (id) => (id === G.me ? 'You' : G.players.get(id)?.name || 'Monke');
 function tell(was) {
   const at = S.r && V(S.r[0], S.r[1], S.r[2]);
@@ -616,7 +616,7 @@ export function model() {
     ...extra,
     drop: () => {
       g.removeFromParent();
-      g.traverse((c) => c.geometry?.dispose());
+      g.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
     },
   };
 }
@@ -743,7 +743,7 @@ function hint(v) {
   }
   hinted = null;
 }
-let said = { key: 'E', text: '' };
+let said: { key: string; text: string; short?: string } = { key: 'E', text: '' };
 const PUMPING = { key: 'E', text: 'Fuel pump: hold to fill', short: 'Pump' };
 function hands(me, raw) {
   const I = G.input,

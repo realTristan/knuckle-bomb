@@ -4,7 +4,7 @@ const CAR = new THREE.Matrix4(),
   PI = Math.PI;
 const parts = ['clowncar_body', 'clowncar_wheel', 'clowncar_muga', 'clowncar_mugb', 'clowncar_gam', 'clowncar_wave'];
 // what sticks out: part, where, how it is turned, size, how much it flails
-const LOAD = [
+const LOAD: [string, number, number, number, number, number, number, number, number][] = [
   ['muga', 0, 1.68, -0.16, 0.05, 0, -0.08, 1.08, 1],
   ['mugb', 1.0, 1.18, 0.02, 0.12, 0.75, -0.5, 1, 1.4],
   ['muga', -1.02, 1.14, -0.34, 0.1, -1.2, 0.55, 0.92, 1.2],
