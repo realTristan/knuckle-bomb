@@ -71,9 +71,9 @@ export function field(mode, o, fixed, use) {
   box.append(mine);
   if (fixed) return box;
   const form = el('form'), input = el('input'), go = el('button', 'btn white', 'Use');
-  input.placeholder = 'Rules code'; input.maxLength = 12; input.autocomplete = 'off'; input.spellcheck = false; input.dataset.o = 'code';
+  input.placeholder = 'Paste a code'; input.maxLength = 12; input.autocomplete = 'off'; input.spellcheck = false; input.dataset.o = 'code';
   input.setAttribute('aria-label', 'Rules code'); input.setAttribute('autocapitalize', 'characters'); input.setAttribute('enterkeyhint', 'go');
-  input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); form.classList.remove('no'); input.placeholder = 'Rules code'; };
+  input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); form.classList.remove('no'); input.placeholder = 'Paste a code'; };
   go.type = 'submit'; go.dataset.snd = 'start';
   form.onsubmit = e => {
     e.preventDefault();

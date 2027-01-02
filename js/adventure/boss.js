@@ -128,7 +128,7 @@ export function makeBoss(kind, layer, home) {
       if (!this.alive) return;
       this.daze(2.4);
       this.y = 0;
-      G.ui?.banner?.(this.rage < SPOTS ? `${K.name} is cross` : `${K.name} lost it`, this.rage < SPOTS ? `${SPOTS - this.rage} batteries left` : '');
+      G.ui?.banner?.(this.rage < SPOTS ? `${K.name} is cross` : `${K.name} lost it`);
     },
     // batteries circle above the shoulders, clear of the body
     circle(dt) {

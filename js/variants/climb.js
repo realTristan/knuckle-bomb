@@ -93,7 +93,7 @@ function bump(c) {
 function mineUp(p, n, k) {
   bump('up');
   X.sound('levelup');
-  if (n < HOOK) X.say(gunName(n), k == 'leader' ? 'Leader down, two up' : k == 'double' ? 'Catching up, two up' : k == 'pity' ? 'A free one' : 'Gun ' + (n + 1) + ' of ' + TOP);
+  if (n < HOOK) X.say(gunName(n), k == 'leader' ? 'Leader down, two up' : k == 'double' ? 'Catching up, two up' : k == 'pity' ? 'A free one' : '');
   A.copy(p.p).y += .3;
   G.fx?.ring?.(A, 3, .35, PAL.yel, 1);
   A.y += 2.5;
@@ -128,7 +128,8 @@ function newLeader() {
   const p = leader();
   if (!p || stepOf(p.id) < LEADS || p.id == king || stepOf(p.id) <= bestStep(p.id)) return;
   king = p.id;
-  G.ui?.toast?.(p.id == G.me ? 'You lead' : p.name + ' takes the lead', p.id == G.me ? PAL.yel : PAL.cyan);
+  // the crown and the row under the guns say who
+  X.sound('crown');
 }
 
 // a crown over the one in front, a beam on whoever holds the plunger
@@ -282,10 +283,11 @@ export default {
       if (!s.firstChild) s.append(pic(key, 116, true)); else setPic(s.firstChild, key, true);
       s.dataset.tip = WEAPONS[order[n]].n;
     });
-    el.next.textContent = now == HOOK ? 'One hook wins' : 'Next: ' + gunName(now + 1);
+    el.next.textContent = now == HOOK ? 'One hook wins' : '';
+    el.next.hidden = now != HOOK;
     el.fill.style.width = mine / TOP * 100 + '%';
     el.mark.style.left = best / TOP * 100 + '%';
-    el.me.textContent = 'Gun ' + Math.min(mine + 1, TOP) + ' of ' + TOP;
+    el.me.textContent = Math.min(mine + 1, TOP) + '/' + TOP;
     el.name.textContent = name;
     el.lead.textContent = Math.min(best + 1, TOP);
   },

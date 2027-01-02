@@ -48,6 +48,29 @@ function showTip(e, now) {
 }
 const target = e => e.target.closest?.('button,a,[data-tip],[title]');
 
+// a finger has no hover: held still in a menu it shows the same words, and lifting it presses nothing
+const HOLD = 450, READ = 2500;
+let press = 0, from = null, held = false;
+const letGo = () => { clearTimeout(press); from = null; };
+function fingers() {
+  addEventListener('pointerdown', e => {
+    letGo();
+    held = false;
+    const at = e.pointerType != 'mouse' && e.target.closest?.('#menu') && target(e);
+    if (!at || at.closest('.holdfill') || !wordsOf(at)) { return; }
+    from = e;
+    press = setTimeout(() => { held = true; showTip(at, true); }, HOLD);
+  }, true);
+  addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 10) { letGo(); } }, true);
+  addEventListener('pointercancel', letGo, true);
+  addEventListener('pointerup', () => {
+    letGo();
+    if (held) { setTimeout(hideTip, READ); }
+  }, true);
+  addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('contextmenu', e => { if (from || held) { e.preventDefault(); } }, true);
+}
+
 // ---------- the question ----------
 function close(yes) {
   if (!done) { return; }
@@ -100,6 +123,7 @@ export function init(g) {
   box.setAttribute('role', 'alertdialog');
   tip.hidden = box.hidden = true;
   root.append(box, tip);
+  fingers();
   document.addEventListener('pointerover', e => { if (e.pointerType == 'mouse') { showTip(target(e)); } });
   document.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { showTip(target(e), true); } });
   document.addEventListener('focusout', hideTip);

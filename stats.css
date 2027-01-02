@@ -23,7 +23,6 @@
 .st-modes .st-fact,.st-guns .st-fact{text-align:right;justify-items:end;gap:3px}.st-modes .st-fact b,.st-guns .st-fact b{font-size:20px}
 .st-guns li{grid-template-columns:84px minmax(0,1fr) auto;padding-block:5px}.st-guns .pic{width:84px;height:auto}.st-guns li>b{font:400 16px/1.1 var(--big)}
 .withbots{display:grid;gap:8px}.withbots[hidden]{display:none}.withbots>span{font-size:15px;color:var(--dim)}.withbots .seg{display:grid;grid-template-columns:.7fr 1fr 1.15fr 1.15fr;min-height:0;padding:4px;gap:4px;border-radius:15px;background:#150d28}.withbots .seg button{min-height:52px;padding:4px 6px;min-width:0}
-.newrec{align-self:center;margin-top:8px;padding:8px 16px 9px;border-radius:12px;background:#7cf08a;color:var(--ink);font:400 18px/1 var(--big)}
 .allopen{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 5px 4px 18px;border-radius:14px;background:var(--panel);color:#fff;font-weight:600}.allopen[hidden]{display:none}.corner>.allopen{grid-column:1/-1;order:3}.allopen button{white-space:nowrap;min-height:40px;padding:0 14px;border-radius:10px;background:var(--soft);color:#fff;font:400 13px/1 var(--big)}
 @media(max-width:820px){.st-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px),(max-width:820px) and (orientation:portrait){.st-top{grid-template-columns:1fr 1fr 1fr;gap:18px 0;padding:18px 4px}.st-top .st-fact{padding:0 6px}.st-top .st-fact:nth-child(4){border-left:0}}
@@ -46,3 +45,18 @@ html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-seaso
 :is(.rp-card b,.hn,.mo-po-who,.wintitle,#banner b,.tm-head b).nick{padding:.08em;margin:-.08em;filter:drop-shadow(.06em 0 0 var(--ink)) drop-shadow(-.06em 0 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 -.06em 0 var(--ink))}
 @media(max-width:700px) and (orientation:landscape){.withbots .seg{grid-template-columns:.6fr .9fr 1.3fr 1.1fr;gap:2px;padding:3px}.withbots .seg button{padding:4px 2px;font-size:12px}.withbots .seg small{font-size:12px;letter-spacing:-.01em}}
 @media(max-width:700px) and (orientation:landscape){[data-s=results] .mapb{gap:8px;padding-right:8px}[data-s=results] .mapb b{font-size:12px}[data-s=results] .mapb .mpic{width:44px}}
+
+/* calm menus: one yellow thing to press, and words only where they are looked for */
+.mode.now small,.tiles .mode:not(.adv-tile) em.no,.seg button:not([aria-pressed=true])>small{display:none}
+.side .seg [aria-pressed=true],.lset .seg [aria-pressed=true]{background:#fff!important}
+.mode.now i,.chg{color:var(--dim)}
+.codeask{justify-self:start;order:3;grid-column:1/-1;min-height:40px;padding:0 14px;border-radius:12px;border:2px solid #ffffff59;background:#231a3a8c;color:#fff;font:600 14px/1 Figtree,sans-serif}.codeask:hover{background:var(--panel)}.codeask[hidden],.secret[hidden]{display:none}
+.every:has(>:disabled){display:none}
+.lku-card:not([aria-pressed=true])>small{display:none}
+.ph-hint{animation:ph-bye .6s 7s forwards}@keyframes ph-bye{to{opacity:0;visibility:hidden}}
+/* the rank page: your badge is the picture, the table of points opens on a press */
+.cwrap{display:grid;justify-items:center;gap:14px;flex:none}.counts{width:100%}.counts[hidden]{display:none}.chead{justify-content:center}
+.counts .ccard:first-child ul{grid-template:none;grid-auto-flow:row}.counts p{text-align:center}
+.st-none{margin:auto;color:var(--dim);font-size:18px}
+@media(max-width:820px) and (orientation:portrait){.corner .nc{position:static}}
+@media(min-height:521px){.you{padding:24px 32px;gap:32px}.you>span{width:clamp(72px,20vh,150px);height:clamp(72px,20vh,150px)}.ladder li{padding-block:16px 14px;gap:10px}}

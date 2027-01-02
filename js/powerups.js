@@ -3,6 +3,7 @@ import { G, V, clamp, rr } from './core.js';
 import { POWERS, KINDS } from './powers.js';
 import { icon } from './icons.js';
 import { Batch, mats } from './world/build.js';
+import { once } from './hints.js';
 
 // Power ups float about the map and work for a few seconds. The host says where they are and who got one ('pow').
 // Everybody then runs the same clock: p.up = { kind: end time }, p.soak = what the shield still takes.
@@ -372,9 +373,12 @@ function buildHud() {
 function name(k) {
   if (!hud) return;
   hud.name.textContent = POWERS[k].n; hud.name.style.color = POWERS[k].c;
-  const line = document.createElement('small');
-  line.textContent = POWERS[k].d; line.style.cssText = 'display:block;font-size:.55em';
-  hud.name.append(line);
+  // what it does, the first time
+  if (once('pow_' + k)) {
+    const line = document.createElement('small');
+    line.textContent = POWERS[k].d; line.style.cssText = 'display:block;font-size:.55em';
+    hud.name.append(line);
+  }
   hud.name.style.animation = 'none'; void hud.name.offsetWidth; hud.name.style.animation = '';
   label = performance.now() + 1600; hud.last = k;
 }

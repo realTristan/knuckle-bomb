@@ -32,7 +32,7 @@ let hand = null, sel = -1, ghost = null, mark = null, drag = null;
 const keysDown = new Set(), eye = V(), aim = V(-4, 0, 0), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hit = V(), plane = new THREE.Plane(V(0, 1, 0), 0);
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const btn = (cls, html, label, snd, f) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.innerHTML = html; b.dataset.snd = snd; if (label) b.setAttribute('aria-label', label); b.onclick = f; return b; };
+const btn = (cls, html, label, snd, f) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.innerHTML = html; b.dataset.snd = snd; if (label) { b.setAttribute('aria-label', label); b.dataset.tip = label; } b.onclick = f; return b; };
 const sound = n => G.audio?.ui?.(n);
 
 export function init() {
@@ -169,7 +169,8 @@ function fill() {
     const locked = G.den.locked(i), has = !locked && G.den.has(i);
     const why = it.wins ? `${it.wins} ${it.wins > 1 ? 'wins' : 'win'}` : it.rank ? RANKS[it.rank].name : '';
     const b = card(thumb(i), it.n, locked ? ICON.lock + why : has ? '' : price(it.cost), async () => {
-      if (locked) { sound('error'); G.ui?.toast?.(it.wins ? `Needs ${why}` : `Needs rank ${why}`, '#ff8fb8'); return; }
+      // the card says what it takes
+      if (locked) { sound('error'); return; }
       if (!await pay(i, b, it.n)) return;
       if (it.pick) { choosing = i; fill(); } else { take(i, 0, 0); if (!has) fill(); }
     });
@@ -242,7 +243,8 @@ function take(i, a, b) {
 }
 function put() {
   if (!hand) return;
-  if (!fits(hand, -1)) { sound('error'); G.ui?.toast?.('Does not fit there', '#ff8fb8'); return; }
+  // the pink mark says it does not fit
+  if (!fits(hand, -1)) { sound('error'); return; }
   const p = [...hand];
   letGo();
   sel = G.den.lay.p.length;
@@ -254,7 +256,7 @@ function change(i, p) { const l = G.den.lay.p.slice(); l[i] = p; G.den.change({ 
 function turn() {
   const p = pieceNow();
   if (!p) return;
-  if (ITEMS[p[0]].at == 'wall') { sound('error'); G.ui?.toast?.('Wall things do not turn'); return; }
+  if (ITEMS[p[0]].at == 'wall') { sound('error'); return; }
   const q = [...p];
   q[4] = (p[4] + 1) % 8;
   if (hand) hand = q;
@@ -348,6 +350,10 @@ function settle() {
   tools.hidden = !p;
   const n = `${G.den.lay.p.length}/${MOST}`;
   if (count.textContent != n) count.textContent = n;
+  // how many fit only matters when the room fills up
+  count.hidden = G.den.lay.p.length < MOST - 8;
+  // a thing on the wall has no turn button
+  if (p) tools.firstChild.hidden = ITEMS[p[0]].at == 'wall';
   if (!p) { mark.visible = false; return; }
   const q = drag?.to && sel >= 0 && !hand ? drag.to : p, it = ITEMS[q[0]], o = hand ? ghost : room.objs[sel];
   if (!o) return;

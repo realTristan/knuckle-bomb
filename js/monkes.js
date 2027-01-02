@@ -665,7 +665,7 @@ function drawTag(m, p) {
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
   m.see += ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : 42) && !G.powers?.hidden(p) ? 1 : 0) - m.see) * Math.min(1, G.raw * 9);
-  if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03 || G.photo?.on) return;
+  if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < .03 || G.photo?.on || G.screen == 'results') return;
   const y = topOf(p) * (p.scale || 1) + .25 + (p.crown ? 1.15 : 0) + (p.golden ? 1 : 0);
   tags.put(m.vis.x, m.vis.y + y, m.vis.z, m.slot, hp, m.lag, m.see, G.variants.sides && G.variants.team(p) >= 0 ? STYLES.length + G.variants.team(p) : styleOf(p.look.tag));
 }

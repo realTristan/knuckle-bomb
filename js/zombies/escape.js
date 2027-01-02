@@ -304,7 +304,14 @@ export function result() {
   if (!S?.out.length) return null;
   const mine = S.out.find(o => o[0] === G.me), out = [], left = [];
   for (const p of G.players.values()) if (!p.dummy) (gone(p.id) ? out : left).push(p.name);
-  return { me: !!mine, wave: mine ? mine[1] : 0, out, left };
+  return { me: !!mine, wave: mine ? mine[1] : Math.max(...S.out.map(o => o[1])), out, left, got: S.out.map(o => o[0]) };
+}
+// the ride alone, to hang behind the crew on the results
+export function model() {
+  const g = new THREE.Group(), body = new THREE.Group(), track = new THREE.Group();
+  const extra = rail() ? car(body, track, []) : chopper(body, []);
+  g.add(track, body);
+  return { g, ...extra, drop: () => { g.removeFromParent(); g.traverse(c => c.geometry?.dispose()); } };
 }
 
 // ---------- what to do now ----------
@@ -836,5 +843,5 @@ export function init(g, a) {
   G.on('zride', onRide);
   G.on('zesc', onEsc);
   addEventListener('pointerdown', onTap, true);
-  G.escape = { camera, way, result, control };
+  G.escape = { camera, way, result, control, model };
 }

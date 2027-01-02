@@ -43,7 +43,6 @@ export function init(g) {
   });
   // Hardcore: the one lift of this wave is used up
   G.on('zup', e => { if (e.id === G.me && G.zombies?.hardcore) G.ui?.toast?.('No second lift this wave', '#ff8fb8'); });
-  G.on('zdown', e => { const p = G.players.get(e.id); if (p && e.id !== G.me) G.ui?.banner?.(`${p.name} is down`); });
 }
 // ui.js makes the page after this file has started, so these wait for the first frame
 function build() {
@@ -217,8 +216,8 @@ function mark(p, friend, place, job) {
   if (seen && !place) return;
   // behind you points down, so turning either way brings it into sight
   const x = at.x, y = at.z > 0 ? at.z : -at.y;
-  // kept clear of the boxes at the top and the bottom
-  const s = Math.min((w - 40) / (Math.abs(x) || 1e-6), (h - Math.min(130, G.H * .24)) / (Math.abs(y) || 1e-6));
+  // kept clear of the boxes at the top, and of the weapons and the key tip at the bottom
+  const s = Math.min((w - 40) / (Math.abs(x) || 1e-6), (h - Math.min(y > 0 ? 200 : 130, G.H * (y > 0 ? .32 : .24))) / (Math.abs(y) || 1e-6));
   const a = E.arrows[used++];
   hide(a, false);
   a.classList.toggle('friend', friend);

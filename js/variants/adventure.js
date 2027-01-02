@@ -1,7 +1,7 @@
 // Adventure: fifteen short missions, one player, offline. Started by js/adventure/view.js with {mission}.
 // The list of them is js/adventure/missions.js, the things to do js/adventure/goals.js
 import { G, V, arr } from '../core.js';
-import { MISSIONS, WHAT } from '../adventure/missions.js';
+import { MISSIONS } from '../adventure/missions.js';
 import { GOALS, TWISTS, heat, late } from '../adventure/goals.js';
 import { pool, stepPool, bombs } from '../adventure/boss.js';
 import { makeHud } from '../adventure/hud.js';
@@ -27,7 +27,7 @@ function finish(won, why) {
   // a boss takes a moment longer to blow up
   S.end = { won, why, at: G.time + (won ? S.bosses ? 3.6 : 2.2 : 1.6) };
   S.time = G.time;
-  G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed', won ? '' : why || '');
+  G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed');
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
   if (won) { const me = G.self(); if (me) G.fx?.confetti?.(V(me.p.x, me.p.y + 3, me.p.z), 80); }
 }
@@ -158,7 +158,7 @@ export default {
     if (low) G.grav = low * G.air;
     if (!S.begun && me.alive) {
       S.begun = true;
-      G.ui?.banner?.(S.m.name, WHAT[S.m.goal.type](S.m));
+      G.ui?.banner?.(S.m.name);
       if (S.m.goal.drive) G.vehicles?.enter?.(me);
     }
     if (!S.begun) return;

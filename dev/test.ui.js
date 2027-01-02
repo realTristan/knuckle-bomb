@@ -328,7 +328,7 @@ async function flow() {
 
     // play, die, come back
     await click(p, act('home', 'go'), { clickCount: 2 }); await p.waitForFunction(() => G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); await is('Play starts at once now', null);
-    ok('the goal is on screen', await p.evaluate(() => /First to 150 bananas/.test(document.querySelector('.goal').textContent) && /Kill monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
+    ok('the goal is on screen', await p.evaluate(() => /\/150/.test(document.querySelector('.goal').textContent) && /Kill monkes/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden));
     await p.evaluate(() => { const me = G.self(), by = [...G.players.values()].find(q => q != me); me.safe = 0; G.rules.hit(me, 999, { by, w: 'rpg' }); });
     await p.waitForFunction(() => !document.querySelector('#dead').hidden, null, { timeout: 8000 });
     ok('splatted, and by whom', await p.evaluate(() => /Killed by/.test(document.querySelector('#dead').textContent) && document.querySelector('#dead .dn').textContent.length > 2));
@@ -351,7 +351,7 @@ async function flow() {
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000, polling: 16 });
     await p.keyboard.down('Space'); await p.keyboard.up('Space'); await p.mouse.up();
     await click(p, act('results', 'again')); await is('results wait for you to let go', 'results');
-    ok('you win', /You win/.test(await text(p, '.wintitle')));
+    ok('you win', /You won/.test(await text(p, '.wintitle')));
     const after = await count(); ok('one win and one match counted', after[0] == before[0] + 1 && after[1] == before[1] + 1, [before, after]);
     await p.evaluate(() => { G.setScreen('results'); G.setScreen('results'); });
     ok('showing results again counts nothing', String(await count()) == String(after));
@@ -394,7 +394,7 @@ async function duel(touch) {
     await p.evaluate(() => { clearInterval(keepEnd); clearInterval(keepRoom); document.querySelector('#roomtag').hidden = true; const me = G.self(), he = [...G.players.values()].find(q => q != me); G.phase = 'results';
       G.rules.results = { winner: me.id, next: 9, take: { from: 20, got: 59, parts: [['Finish', 10], ['1st', 40]], total: 109 }, ranks: [me, he].map((q, i) => ({ id: q.id, name: q.name, look: q.look, splats: 5 - i, deaths: 3, score: 0, rounds: 5 - i * 2, dmg: 640 - i * 100 })) }; G.setScreen('results'); });
     await look('1v1 results');
-    ok('rounds and damage at the end', await p.evaluate(() => /You win/.test(document.querySelector('.wintitle').textContent) && /You5640/.test(document.querySelector('.ranks').textContent)));
+    ok('rounds and damage at the end', await p.evaluate(() => /You won/.test(document.querySelector('.wintitle').textContent) && /You5640/.test(document.querySelector('.ranks').textContent)));
     ok('no errors in 1v1', !er.length, er);
   });
 }
@@ -416,7 +416,7 @@ async function rounds() {
     ok('the locker cannot swap weapons in a 1v1', await p.evaluate(() => G.self().load.join()) == load); await p.keyboard.press('Escape'); await tick(p, 2); await wait(420); await p.keyboard.press('Escape');
     await fight(); await p.evaluate(() => { G.rules.duel.wins[G.me] = 4; }); const wins = await p.evaluate(() => G.save.data.wins); await splat(true);
     await p.waitForFunction(() => G.screen == 'results', null, { timeout: 25000 });
-    ok('five rounds win it', await p.evaluate(() => /You win/.test(document.querySelector('.wintitle').textContent) && document.querySelector('.ranks .sc').textContent == '5'));
+    ok('five rounds win it', await p.evaluate(() => /You won/.test(document.querySelector('.wintitle').textContent) && document.querySelector('.ranks .sc').textContent == '5'));
     ok('and count as one win', await p.evaluate(() => G.save.data.wins) == wins + 1);
     await wait(900); await click(p, act('results', 'again')); await p.waitForFunction(() => G.mode == 'duel' && G.screen === null && !document.querySelector('#curtain.shut'), null, { timeout: 6000 }).catch(() => {}); ok('Play again is a new 1v1', await p.evaluate(() => G.mode == 'duel' && G.screen === null && !G.rules.duel.wins[G.me]));
     await p.keyboard.press('KeyP'); await tick(p, 2); await wait(420); await click(p, act('pause', 'leave')); ok('and home again', await screen(p) == 'home');
@@ -478,16 +478,17 @@ async function ride() {
   await run({ url: '?skip=bots', w: 800, h: 450 }, async (p, er) => { // bots would take the rides
     await noDraw(p); const look = looker(p, [[800, 450], ...SIZES]);
     await p.evaluate(() => { G.start('match'); }); await tick(p, 6);
-    const seen = () => p.evaluate(() => [...document.querySelectorAll('#ride span,#tips span,#hint')].filter(e => e.offsetWidth).map(e => e.querySelector('b').textContent).join());
-    ok('on foot: the normal hints', /Hold to fly/.test(await seen()), await seen());
-    const want = { buggy: 'Drive,Boost,Drift,Fire,Get out', tank: 'Drive,Fire,Get out', chopper: 'Fly,Up,Down,Fire,Bomb,Get out' };
+    // keys come one after the other: a ride's panel is read whole while it is up
+    const seen = () => p.evaluate(() => [...document.querySelectorAll('#ride span,#tips span,#hint')].filter(e => e.offsetWidth || e.closest('#ride:not([hidden])')).map(e => e.querySelector('b').textContent).join());
+    ok('on foot: one hint at a time', await seen() === 'Move', await seen());
+    const want = { buggy: 'Drive,Boost,Drift,Fire,Horn,Get out', tank: 'Drive,Fire,Horn,Get out', chopper: 'Fly,Up,Down,Fire,Bomb,Horn,Get out' };
     for (const k in want) {
       // in and out with the real E key
       const at = () => p.evaluate(k => { const v = G.vehicles.list.find(v => v.kind == k && !v.dead), me = G.self(); if (v && !G.vehicles.of(me.id)) { if (v.driver) return; me.alive = true; me.hp = 100; me.p.copy(v.p); me.p.x += 3; G.player.teleport?.(me.p.clone(), me.yaw); } return !!v; }, k);
       for (let i = 0; i < 12 && !await p.evaluate(() => !!G.vehicles.of(G.me)); i++) { await at(); await p.keyboard.press('KeyE'); await tick(p, 4); }
       ok('in the ' + k, await p.evaluate(() => G.vehicles.of(G.me)?.kind) == k); ok(k + ' hints', await seen() == want[k], await seen());
       await p.evaluate(() => { G.freeze = 1e9; window.pn = performance.now.bind(performance); const t = pn(); performance.now = () => t; }); await look('hints in the ' + k); await p.evaluate(() => { delete performance.now; G.freeze = 0; });
-      await p.waitForFunction(() => document.querySelector('#ride').hidden, null, { timeout: 12000 }); ok('they go away', await seen() === '', await seen());
+      await p.waitForFunction(() => document.querySelector('#ride').hidden, null, { timeout: 20000 }); ok('they go away', await seen() === '', await seen());
       for (let i = 0; i < 8 && await p.evaluate(() => !!G.vehicles.of(G.me)); i++) { await p.keyboard.press('KeyE'); await tick(p, 4); }
       ok('out again, no ride hints', await p.evaluate(() => !G.vehicles.of(G.me) && document.querySelector('#ride').hidden));
     }

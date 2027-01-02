@@ -116,8 +116,8 @@ export function makeExtras(api) {
     }
     api.done(label());
   }
-  // how to show off what is worn, for the two that are not seen by themselves
-  const how = () => part == 'dance' ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote')) : part == 'trail' ? ', others see it' : '';
+  // how to show off a dance, which is not seen by itself
+  const how = () => part == 'dance' ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote')) : '';
   // a kit with locked pieces says which the match will not have
   const kitName = q => {
     const tried = pieces(q).filter(([k, i]) => !owns(k, String(i))).map(([k]) => ({ avatar: 'outfit', skin: 'skin', trail: 'trail', dance: 'dance' })[k]);
