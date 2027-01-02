@@ -145,23 +145,17 @@ function bookcase(b, m, x, y, z, w, h, d, ry) {
   f.box(WOOD, long, h, deep - .16, 0, h / 2, 0, .06); f.box(DARK, long + .1, .2, deep, 0, h, 0);
   shelves(f, long, h, deep / 2 - .04, x * 13 + z + 500); shelves(f, long, h, -deep / 2 + .04, x + z * 7 + 900);
 }
-function table(b, m, x, y, z, w, d, cloth = TRIM) {
+function table(b, m, x, y, z, w, d) {
   fix(m, x, y, z, w, 1, d);
-  const f = frame(b, x + w / 2, y, z + d / 2);
-  f.box(WOOD, w, .18, d, 0, .92, 0); f.box(cloth, w - .2, .05, d - .3, 0, 1.02, 0, .02);
-  for (const i of [-1, 1]) for (const k of [-1, 1]) f.cyl(DARK, .1, .14, .85, i * (w / 2 - .2), .43, k * (d / 2 - .2));
-  f.box(DARK, w - .3, .35, d - .3, 0, .65, 0);
-  for (let i = 0; i < 3; i++) f.cyl(i == 1 ? GOLD : SHEET, .18 - i % 2 * .1, .2, .1 + (i % 2) * .4, (i - 1) * w * .28, 1.12 + (i % 2) * .15, 0, .03);
+  b.thing(w > 2 ? 'shared_table_big' : w > 1 ? 'shared_table' : 'shared_table_small', x + w / 2, y, z + d / 2);
 }
 function bed(b, m, x, y, z, w, d, c, ry) {
   fix(m, x, y, z, w, 1, d);
-  const side = Math.abs(Math.sin(ry)) > .5, long = side ? w : d, wide = side ? d : w, f = frame(b, x + w / 2, y, z + d / 2, ry);
-  f.box(WOOD, wide, .5, long, 0, .3, 0, .05); f.box(c, wide - .1, .45, long - .2, 0, .76, .06, .05); f.box(SHEET, wide - .4, .25, .7, 0, 1.08, -long / 2 + .55);
-  f.box(DARK, wide + .1, 1.7, .18, 0, .85, -long / 2 + .06); f.ball(GOLD, .16, -wide / 2, 1.75, -long / 2 + .06); f.ball(GOLD, .16, wide / 2, 1.75, -long / 2 + .06);
+  b.thing('shared_bed', x + w / 2, y, z + d / 2, ry, 1, c);
 }
 function barrel(b, m, x, y, z) {
-  b.cyl(WOOD, .55, .55, 1.4, x, y + .7, z, .05, 12); b.cyl('#96603f', .66, .66, .5, x, y + .7, z, .03, 12);
-  for (const h of [.25, 1.15]) b.cyl(IRON, .62, .62, .1, x, y + h, z, .02, 12);
+  // the tap towards the room
+  b.thing('shared_cask', x, y, z, Math.abs(x) > 10 ? -Math.sign(x) * H : z > 0 ? Math.PI : 0);
   m.posts.push({ x, z, r: .66, h: y + 1.4, y });
 }
 // places to hide in, made to stand inside: nothing of them is solid
@@ -181,16 +175,9 @@ function sheeted(b, x, y, z, a) {
   for (const [px, w, h] of [[-.9, .8, 2.4], [.9, 1, 1.8]]) { f.cyl(SHEET, w * .4, w * .75, h, px, h / 2, -.7, .06, 9); f.ball(SHEET, w * .42, px, h, -.7, .05, .8); }
   f.box(SHEET, 1.4, 1.2, .8, 0, .6, -1);
 }
-function bush(b, x, z, a) {
-  for (let i = 0; i < 20; i++) { const q = a + i * 2.4, d = 1.05 + i % 3 * .18, h = .5 + (i * 7 % 5) * .42; b.ball(['#4f8a6c', '#3f755f', '#62a07c', '#386655'][i % 4], .42 + i % 2 * .1, x + Math.cos(q) * d, h, z + Math.sin(q) * d, .06, 1.2, 6); }
-}
-// a dead tree: trunk and crooked arms
+// a dead tree, its face to the middle
 function tree(b, m, x, z, a, s = 1, base = 0) {
-  b.cyl('#6d5470', .2 * s, .5 * s, 5 * s, x, base + 2.5 * s, z, .07, 8);
-  for (let i = 0; i < 5; i++) {
-    const q = a + i * 2.4, y = base + (2.4 + i * .65) * s, l = (2.2 - i * .22) * s, e = [x + Math.cos(q) * l, y + l * .5, z + Math.sin(q) * l];
-    b.beam('#62496a', .13 * s, [x, y, z], e, .05, 6); b.beam('#62496a', .06 * s, e, [e[0] + Math.cos(q + .9) * l * .55, e[1] + l * .55, e[2] + Math.sin(q + .9) * l * .55], .03, 5);
-  }
+  b.thing('shared_snag' + (a % 2 ? 2 : 1), x, base, z, Math.atan2(-x, -z) + (a - 2.5) * .15, s * .85);
   m?.posts.push({ x, z, r: .45 * s, h: 4.5 * s });
 }
 // one batch as a thing of its own that can move
@@ -344,7 +331,7 @@ function life(m) {
   });
   knights.forEach(k => { k.rotation.y = Math.PI; });
   // rocking chairs
-  const chair = (x, y, z, a) => { const o = loose(m, b => { for (const s of [-.45, .45]) { b.rope(WOOD, .07, [s, .3, -.8], [s, .3, .8], .25, 5); b.beam(WOOD, .06, [s, .15, -.4], [s, 1.9, -.65], .03, 5); b.beam(WOOD, .06, [s, .15, .4], [s, 1.1, .4], .03, 5); b.beam(WOOD, .06, [s, 1.1, .4], [s, 1.1, -.55], .03, 5); } b.box(DARK, 1, .14, .9, 0, .7, 0); b.box(DARK, 1, .7, .12, 0, 1.45, -.6, .04, [-.15, 0, 0]); }, x, y, z); o.rotation.order = 'YXZ'; o.rotation.y = a; return o; };
+  const chair = (x, y, z, a) => { const o = thing('shared_rocker'); o.position.set(x, y, z); m.root.add(o); o.rotation.order = 'YXZ'; o.rotation.y = a; return o; };
   const chairs = [chair(-9, 10, -11, .6), chair(3, 15, -3, -2)];
   // books that jump out of the shelf, pans over the range, a shape under a sheet, eyes in the cellar, bats by the graves
   const books = Array.from({ length: 6 }, (_, i) => { const o = loose(m, b => b.box(BOOKS[i], .5, .12, .36, 0, 0, 0, .03), -11.5, 7, -3.5); o.visible = false; return o; });
@@ -439,7 +426,7 @@ export function match() {
   fix(m, -16, fl, -4, 1, 2, 3); lib.box(STONE[1], 3, 2, 1, 0, 1, .5, .06); lib.box('#231a36', 1.8, 1.3, .05, 0, .7, 1.02, 0); lib.box(TRIM, 3.4, .25, 1.3, 0, 2.1, .6); lib.box(STONE[0], 1.8, 2, .6, 0, 3, .3);
   for (const s of [-.5, 0, .5]) { lib.ball('#ff8a1e', .22, s, .35, 1.05, .02, 1.7, 7); lib.cyl(WOOD, .1, .1, .8, s, .15, 1.15, .02, 6, 0, H); }
   bookcase(b, m, -13, fl, -5, 1, 3, 3, H); bookcase(b, m, -8, fl, -1, 1, 3, 3, -H);
-  table(b, m, -12, fl, 1, 2, 1, '#3f8a7c');
+  table(b, m, -12, fl, 1, 2, 1);
   // ---------- kitchen
   table(b, m, -13, fl, -13, 3, 2);
   const range = frame(b, -5.5, fl, -10.5, -H);
@@ -458,7 +445,7 @@ export function match() {
   rug(0, 5, 1, 3, 5, '#a8445a'); rug(0, 5, -13.5, 3, 7, '#a8445a'); rug(-10, 5, -2.5, 5, 4, '#3f6c8a'); rug(0, 10, 1, 4, 4, '#5a4a80'); rug(-9, 10, -3, 5, 3.4, '#a8445a'); rug(-9, 10, -13, 4, 5, '#3f8a7c'); rug(0, 15, -8, 5, 4, '#7c6244');
   // ---------- bedrooms
   bed(b, m, -15, 10, -6, 3, 2, '#a85a88', H); bed(b, m, -16, 10, -13, 3, 2, '#4a9f8a', H);
-  table(b, m, -12, 10, -7, 1, 1, '#a85a88');
+  table(b, m, -12, 10, -7, 1, 1);
   // a rocking horse
   const hf = frame(b, -11, 10, -18, .5);
   hf.box('#c6823c', 1.2, .55, .45, 0, .9, 0); hf.box('#c6823c', .35, .8, .35, .6, 1.3, 0, .045, -.5); hf.box('#c6823c', .6, .35, .32, .95, 1.65, 0); hf.box('#c0504a', .6, .12, .5, -.05, 1.22, 0); for (const s of [-.25, .25]) { for (const u of [-.4, .4]) hf.box(WOOD, .12, .6, .1, u, .4, s, .03); hf.box('#c0504a', 1.8, .12, .1, 0, .08, s, .03); }
@@ -468,7 +455,7 @@ export function match() {
   // ---------- cellar
   for (const [x, z] of [[-15.2, -12], [-15.2, -10.6], [-15.2, -9.2], [14.5, -6.5], [14.5, -5], [-8, -18], [-6.6, -18], [2.6, -14], [8, 1.5]]) barrel(b, m, x, 0, z);
   for (const [x, z] of [[-11, -11], [10, -5], [-2, -2], [1, -14], [10, -17]]) { fix(m, x, 0, z, 1, 4, 1); b.box(STONE[1], 1, 4, 1, x + .5, 2, z + .5, .05); b.box(STONE[2], 1.3, .3, 1.3, x + .5, 3.85, z + .5); b.box(STONE[2], 1.3, .3, 1.3, x + .5, .15, z + .5); }
-  for (let i = 0; i < 26; i++) b.ball('#2c2344', .18 + r() * .22, -14.5 + r() * 2.2, .1 + r() * .3, -3 + r() * 1.6, .03, .8, 6);
+  for (let i = 0; i < 7; i++) b.thing('shared_rock1', -14.4 + r() * 2, i > 4 ? .22 : 0, -2.9 + r() * 1.4, r() * 6.3, .28 + r() * .16, '#4a3f66');
   // cobwebs in the corners
   for (const y of [3.9, 8.9, 13.9, 17.9]) for (const [x, z, sx, sz] of [[-15.95, -18.95, 1, 1], [15.95, -18.95, -1, 1], [-15.95, 3.95, 1, -1], [15.95, 3.95, -1, -1]]) {
     const at = (i, d) => [x + sx * Math.cos(i / 3 * H) * d, y - d * .3, z + sz * Math.sin(i / 3 * H) * d];
@@ -485,7 +472,7 @@ export function match() {
   // behind the two stairs, under the two out of the cellar, and in the shed
   for (const [x, z] of [[0, -7.9], [11, -17]]) { wardrobe(b, x, 5, z, Math.PI); hide(x, 5, z, 'wardrobe', Math.PI); }
   hide(-14.5, 0, -17.5, 'closet', -H); hide(14, 0, 1.7, 'closet', 0); hide(-26.5, 0, -26.5, 'shed', 0, 2);
-  for (const [x, z] of BUSH) { bush(b, x, z, x); hide(x, 0, z, 'bush', undefined, 1.3); }
+  for (const [x, z] of BUSH) { b.thing('shared_bush', x, 0, z, x); hide(x, 0, z, 'bush', undefined, 1.3); }
   m.hides = hides;
 
   // ---------- the garden: a fountain, a gazebo, graves, dead trees, lamp posts by the gate
@@ -494,9 +481,9 @@ export function match() {
   for (let i = 0; i < 6; i++) { const a = i * 1.047, x = -24 + Math.cos(a) * 3, z = 8 + Math.sin(a) * 3; b.cyl(TRIM, .18, .22, 3.6, x, 1.8, z, .04, 8); m.posts.push({ x, z, r: .22, h: 3.6 }); }
   b.cyl(ROOF[2], .2, 3.7, 1.8, -24, 4.5, 8, .08, 6); b.ball(GOLD, .3, -24, 5.5, 8);
   for (let i = 0; i < 14; i++) {
-    const x = 19.5 + i % 5 * 2.2, z = -28 + (i / 5 | 0) * 3.4 + (i % 2) * .4, f = frame(b, x, 0, z, (hash(3, i) - .5) * .6);
+    const x = 19.5 + i % 5 * 2.2, z = -28 + (i / 5 | 0) * 3.4 + (i % 2) * .4;
     if (Math.abs(x - 24) < 1 && Math.abs(z + 23) < 2) continue;
-    f.box(STONE[i % 3], 1, 1.1, .3, 0, .6, 0, .05, (hash(5, i) - .5) * .35); if (i % 3) f.cyl(STONE[i % 3], .5, .5, .3, 0, 1.15, 0, .05, 12, H); else f.box(STONE[2], 1.3, .22, .4, 0, 1.2, 0); f.box(GOLD, .5, .1, .06, 0, .8, .18, .02, -.35);
+    b.thing('shared_grave' + (1 + i % 3), x, 0, z, [0, (hash(3, i) - .5) * .6, (hash(5, i) - .5) * .2], 1, STONE[i % 3]);
     m.posts.push({ x, z, r: .5, h: 1.4 });
   }
   for (const [x, z, a, s] of [[-29, 27, 1, 1.2], [29, 26, 2, 1], [29, -20, 4, 1.3], [-22, -18, 0, 1], [8, -27, 3, 1.1], [-8, -26, 5, .9], [-29, -6, 2, 1.1], [24, 16, 0, 1], [-18, 29, 4, .9], [29, -29, 1, 1]]) tree(b, m, x, z, a, s);
