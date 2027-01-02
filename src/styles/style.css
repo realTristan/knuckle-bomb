@@ -503,7 +503,8 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 @media(max-height:520px) and (orientation:landscape){body.touch .btn.wh-btn{top:16px;left:16px}
 /* the scores come and go beside it, not over it; what was said stands under the goal box */
 .touch .h-tl{left:76px;width:148px}body.touch .wh-lines{left:232px;top:104px}.touch #ghost{left:236px;top:36%}
-.touch .h-cover .hn{font-size:23px;line-height:1.15;max-width:330px}}
+.touch .h-cover .hn{font-size:23px;line-height:1.15;max-width:330px}
+body.touch #hud .h-cover .h2-pick{gap:5px}body.touch #hud .h-cover .h2-pick .h2-kind{width:82px;min-width:0;padding:4px 0;font-size:11px}}
 /* Horror: the legend only repeats the round buttons and lay under them and the beast tiles */
 .touch .h-cover .h2-keys{display:none}
 .touch:has(#hud .h-cover:not([hidden],.h2-away)) .btn.wh-btn{visibility:hidden}
