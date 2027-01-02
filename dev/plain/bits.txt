@@ -1,0 +1,97 @@
+# file | a piece of the code on that line | why it may stay plain
+# --- light, beams, glows, rings on the floor
+src/extras/grand.ts | new THREE.SphereGeometry(r, 24, 16), shade( | soft ball of light
+src/extras/grand.ts | const ring = (r, t, colour) | thin rings of light
+src/extras/grand.ts | 56).rotateX(Math.PI / 2), red) | cross hairs of red light on the floor
+src/extras/grand.ts | new THREE.SphereGeometry(5.2, 40, 20 | dome of darkness of the Blackout entrance
+src/extras/grand.ts | new THREE.CylinderGeometry(0.035, 0.035, 9 | red beam of light
+src/extras/grand.ts | new THREE.OctahedronGeometry(0.07) | particles
+src/extras/grand.ts | new THREE.CylinderGeometry(1.5, 2.1, 6.2 | shaft of light from the sky
+src/extras/grand.ts | new THREE.CylinderGeometry(1, 1, 1, 48 | wall of light
+src/extras/won.ts | const drip = new THREE.Mesh | drops of blood, particles
+src/extras/won.ts | new THREE.SphereGeometry(0.085, 16, 12) | glow of the doll's eye
+src/extras/won.ts | new THREE.CylinderGeometry(1.25, 0.85, 2.6 | shaft of light out of the grave
+src/extras/won.ts | new THREE.CylinderGeometry(0.62, 1.7, 2.6 | beam of the telly
+src/zombies/secret.ts | const dial = new THREE.Mesh | light in the eye of the sculpted radio
+src/zombies/secret.ts | color: COLS[c] | light beads that show the order
+src/zombies/secret.ts | const bulbGeo = new THREE.SphereGeometry | the glass bulb that lights up, held by the sculpted lamp
+src/zombies/secret.ts | const halo = light(new THREE.SphereGeometry | halo of light
+src/zombies/secret.ts | const m = light(new THREE.SphereGeometry(1, 14, 10) | halo of light
+src/zombies/secret.ts | new THREE.CylinderGeometry(0.45, 0.7, 40 | beam of light
+src/zombies/escape/models.ts | const pillar = new THREE.CylinderGeometry | pillar of light over a part
+src/zombies/escape/models.ts | new THREE.ConeGeometry(2.2, 18 | cone of the searchlight
+src/zombies/escape/models.ts | beacon = new THREE.Mesh | glass of the blinking beacon
+src/zombies/look.ts | new THREE.CylinderGeometry(1.1, 1.6, 2.4 | wall of light at the gates
+src/zombies/hardcore.ts | g: new THREE.ConeGeometry(0.35, 0.7, 4) | marker drawn through walls, part of the screen and not of the world
+# --- particles, flashes, jet flames
+src/extras/smoke.ts | const ball = (r, d = 2) | puffs of smoke, particles
+src/extras/smoke.ts | const g = new THREE.LatheGeometry( | tongues of fire and empty shells, particles
+src/extras/smoke.ts | const eye = new THREE.SphereGeometry(0.07 | eyes in a puff of smoke, particles
+src/extras/smoke.ts | new THREE.OctahedronGeometry(0.06) | sparks
+src/extras/smoke.ts | new THREE.OctahedronGeometry(0.05) | sparks
+src/extras/smoke.ts | new THREE.OctahedronGeometry(0.075) | sparks
+src/extras/trails.ts | new THREE.TorusGeometry(0.26, 0.075 | confetti and smoke rings, particles
+src/extras/models.ts | new THREE.SphereGeometry(r, d, Math.round | shape of the bubble, drop and snore particles
+src/extras/models.ts | const cone = (r, h, n = 10) | flame under the rocket
+src/extras/models.ts | const cyl = (a, b, h, n = 14) | stalk of the peeled banana entrance
+src/extras/models.ts | return new THREE.ExtrudeGeometry(s, { | builders of the star and confetti particles
+src/fx.ts | cubes = new Bits( | particles
+src/fx.ts | sparks = new Bits( | sparks, particles
+src/fx.ts | ban || new THREE.BoxGeometry | stand-in until the banana has loaded
+src/fx/pools.ts | new THREE.ConeGeometry(0.13, 1, 5) | muzzle flash
+src/fx/pools.ts | new THREE.ConeGeometry(0.2, 1.3, 6) | muzzle flash
+src/weapons/view.ts | new THREE.ConeGeometry(0.13, 1, 6) | muzzle flash
+src/weapons/view.ts | new THREE.ConeGeometry(0.2, 1.3, 7) | muzzle flash
+src/weapons/view.ts | new THREE.IcosahedronGeometry(1, 0), | see-through ice round a frozen gun
+src/monkes/shared.ts | new THREE.ConeGeometry(r, l, 10, 1, true) | flame of the jetpack
+src/monkes/shared.ts | new THREE.BoxGeometry(1.9, 3.1, 1.9) | see-through block of ice
+src/monkes/shared.ts | new THREE.SphereGeometry(1.95, 28, 20) | see-through shield bubble
+src/weapons/shots/looks.ts | shared('ball' | see-through bubble shot
+src/weapons/shots/looks.ts | shared('rim' | rim of the bubble shot
+src/weapons/shots/looks.ts | shared('wave' | waves of sound
+src/weapons/shots/looks.ts | shared('coil' | coil of light behind a shot
+src/weapons/shots/looks.ts | shared('rope' | rope
+src/weapons/shots/toys.ts | const S = (r, x = 0 | stand-in until the baked shot has loaded
+src/weapons/shots/toys.ts | export const B = (w, h, d | stand-in until the baked shot has loaded
+src/weapons/shots/toys.ts | const C = (a, b, h, x = 0 | stand-in until the baked shot has loaded
+src/weapons/shots/toys.ts | new THREE.CylinderGeometry(0.16, 0.36, 0.34 | stand-in until the baked shot has loaded
+src/weapons/shots/toys.ts | new THREE.IcosahedronGeometry(0.4, 1) | stand-in until the baked shot has loaded
+src/weapons/shots/toys.ts | new THREE.IcosahedronGeometry(0.5, 1) | stand-in until the baked shot has loaded
+src/wear_av/glass.ts | new THREE.SphereGeometry(1.08, 24, 18) | glass of a helmet
+src/wear_av/glass.ts | new THREE.SphereGeometry(0.49, 28, 12 | glass dome
+src/wear_av/glass.ts | new THREE.CylinderGeometry(1.02, 0.8, 1.2 | glass of a visor
+# --- water
+src/world/props.look.ts | new THREE.LatheGeometry( | water out of a broken hydrant
+src/world/props.look.ts | b.egg('#e6fbff' | foam on that water
+# --- inflatables: welded vinyl, whose real shape is tubes, cushions and patches
+src/world/soft.ts | new THREE.TorusGeometry(R, r | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.BoxGeometry(w, h, d, seg | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.CapsuleGeometry(r, l | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.TubeGeometry(curve | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.SphereGeometry(1, seg | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.SphereGeometry(1, 22, 5 | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | new THREE.TorusGeometry(1, 0.012 | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | this.egg('#ffffff', x, y, z * s | eyes printed on a vinyl toy
+src/world/soft.ts | this.egg('#1c1230' | eyes printed on a vinyl toy
+src/world/soft.ts | this.egg('#ffffff', x + r * 0.46 | eyes printed on a vinyl toy
+src/world/soft.ts | return this.cyl('#ffffff', 0.2, 0.2, 0.05 | air valve of a vinyl toy
+src/world/soft.ts | new THREE.TorusGeometry(0.3, 0.06 | rope handle
+src/world/toys.ts | v.box([YEL, CYAN, WHITE, GREEN] | sprinkles printed on the doughnut
+src/world/toys.ts | v.cyl(NAVY, 2.5, 2.5 | mat of the trampoline, printed rings
+src/world/toys.ts | v.cyl(CYAN, 1.5, 1.5 | printed ring on the trampoline mat
+src/world/toys.ts | v.cyl(WHITE, 0.85, 0.85 | printed ring on the trampoline mat
+src/world/toys.ts | v.cyl(RED, 0.35, 0.35 | printed dot on the trampoline mat
+src/world/toys.ts | v.beam( WHITE | ropes of the trampoline
+src/world/toys.ts | v.cyl(NAVY, 1.75, 1.75 | jump patch welded on the pillow
+src/world/toys.ts | v.cyl(YEL, 1.35, 1.35 | printed ring of the jump patch
+src/world/toys.ts | v.cyl(NAVY, 0.75, 0.75 | printed arrow of the jump patch
+src/world/toys.ts | v.egg( [RED, YEL, GREEN | climbing holds on the iceberg
+src/world/toys.ts | v.egg('#ffffff', 1.1, 7.15 | heap of snow on the iceberg
+src/world/toys.ts | v.beam(NAVY, 0.07 | flag pole
+src/world/toys.ts | v.box(RED, 1.7, 1 | cloth of the flag
+src/world/toys.ts | v.egg(YEL, -1.2, 10.5 | knob on the flag pole
+src/world/toys.ts | v.box('#e0a800' | printed stripes on the banana boat
+src/world/toys.ts | v.egg(YEL, 0, 0.25, 0, 1, 0.72, 1) | round cap of the vinyl post
+src/world/toys.ts | v.egg(YEL, -5.5, 3 | hand holds on the climbing wall
+src/world/soft.ts | return this.add(g, c, this.at(x, y, z, rx, ry, rz) | builder of the vinyl shapes, as build.ts
+src/world/soft.ts | this.add(g, col, this.at(0, 0, 0), ink) | builder of the vinyl shapes, as build.ts
