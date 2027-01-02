@@ -92,13 +92,16 @@ export function over() {
     return off();
   }
   // a mode without rank points
-  if (G.variant || mode == 'zombie') {
+  if ((G.variant && !G.variant.ranked) || mode == 'zombie') {
     ranks.today(data());
     G.save.write();
     return off();
   }
   // others count as people when they play, not when they only stand there
-  if (mode == 'match') {
+  if (G.variant?.ranked) {
+    // only rivals count: a friend at my side and bots against us is a fight against bots
+    m.people &&= res.ranks.some((r) => !r.bot && G.variants.foe(G.self(), r.id));
+  } else if (mode == 'match') {
     m.people &&= res.ranks.some((r) => r.id != G.me && !r.bot && r.score > 0);
   }
   if (EASE.indexOf(data().set.bots) < EASE.indexOf(m.level)) {
@@ -108,15 +111,17 @@ export function over() {
     horrorWin();
   }
   pay({
-    mode,
+    // a team win is worth what a 1v1 is
+    mode: G.variant?.ranked ? 'duel' : mode,
     place: res.place,
     of: res.ranks.length,
     won: mode == 'horror' ? survived() : res.won,
-    draw: mode == 'duel' && res.winner == null,
+    draw: mode == 'duel' ? res.winner == null : !!G.variant?.ranked && res.kind?.team < 0,
     late: G.time - t > LEAVE,
     short: G.goal < 150,
   });
 }
+const asDuel = () => (G.variant?.ranked ? 'duel' : G.mode);
 // leaving now is a last place or a lost 1v1. The first minute is free, and Horror has nothing to lose
 /** True when leaving now would cost: the pause menu warns with it. */
 export const costly = () =>
@@ -124,7 +129,7 @@ export const costly = () =>
   !G.watch?.viewer &&
   !G.cup?.on &&
   ['match', 'duel'].includes(G.mode) &&
-  !G.variant &&
+  (!G.variant || G.variant.ranked) &&
   G.phase == 'play' &&
   !G.net?.waiting &&
   G.rules.take.t > LEAVE;
@@ -135,7 +140,7 @@ export function quit() {
     return;
   }
   const n = Math.max(2, players().length);
-  pay({ mode: G.mode, place: n, of: n, left: true, short: G.goal < 150 });
+  pay({ mode: asDuel(), place: n, of: n, left: true, short: G.goal < 150 });
 }
 // closing or loading the page again is leaving too: noted now, paid at the next start
 export function closing() {
@@ -143,7 +148,7 @@ export function closing() {
     return;
   }
   const n = Math.max(2, players().length);
-  data().owes = { mode: G.mode, place: n, of: n, left: true, short: G.goal < 150, level: m.level, people: m.people };
+  data().owes = { mode: asDuel(), place: n, of: n, left: true, short: G.goal < 150, level: m.level, people: m.people };
   G.save.write();
 }
 /** set while a 1v1 may still get its seat back: until when */

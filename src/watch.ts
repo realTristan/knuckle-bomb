@@ -52,8 +52,12 @@ const FLY = svg('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3
 // somebody only watching must not show anybody where the hiders are: no flying about, and only the hunting side
 const secret = () => S.viewer && (G.mode === 'horror' || G.variants?.id === 'props');
 const hides = (p) => (G.mode === 'horror' ? G.horror?.role(p.id) === 'runner' : !!G.variant?.hider?.(p));
-const targets = () =>
-  [...G.players.values()].filter((p) => !p.dummy && p.alive && p.id !== G.me && !(secret() && hides(p)));
+const targets = () => {
+  const l = [...G.players.values()].filter((p) => !p.dummy && p.alive && p.id !== G.me && !(secret() && hides(p)));
+  // 2v2 and 3v3: down means watching a team mate, as long as one stands
+  const mine = !S.viewer && G.variant?.rounds ? l.filter((p) => !G.variants.foe(G.self(), p)) : [];
+  return mine.length ? mine : l;
+};
 function step(d) {
   const l = targets();
   S.lost = 0;

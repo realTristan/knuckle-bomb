@@ -250,7 +250,7 @@ export function update(g, dt) {
   if (G.mode == 'menu' || !dt || !S.W?.collide) {
     return;
   }
-  const round = dueling() ? G.rules?.duel?.phase : '';
+  const round = dueling() ? G.rules?.duel?.phase : G.variant?.rounds?.();
   if (G.phase != 'play' || round == 'ready' || round == 'end') {
     return rest(dt);
   }

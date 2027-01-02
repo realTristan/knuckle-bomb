@@ -79,7 +79,7 @@ export function onScreen(s) {
     pause();
     const c = $('.leaving');
     H(c, !career.costly());
-    T(c, G.mode == 'duel' ? 'Leaving now counts as a loss' : 'Leaving now counts as last place');
+    T(c, G.mode == 'duel' || G.variant?.ranked ? 'Leaving now counts as a loss' : 'Leaving now counts as last place');
   }
   if (s == 'road') {
     rewards.road();

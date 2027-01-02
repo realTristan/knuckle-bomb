@@ -1,3 +1,4 @@
+import { KINDS } from '../variants/list.ts';
 // The room this page is in, and the small helpers that every file in src/net/ uses.
 // S is null when offline. A new one is made by enter() (join.ts) and dropped by end(). After every await compare
 // S with the one you started with: the player may have left meanwhile.
@@ -57,6 +58,8 @@ export interface Session {
   go?: boolean;
   ran?: boolean;
   ready?: boolean;
+  /** 2v2 and 3v3: the side I picked in the lobby */
+  side?: number;
   nobots?: boolean;
   kept?: { level?: string; size?: string; opts?: any } | null;
   opts?: any;
@@ -143,6 +146,7 @@ export const hi = () =>
     rank: myRank(),
     pr: myPr(),
     ...(S.view && { view: true }),
+    ...(S.side != null && { side: S.side }),
   });
 
 // somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
@@ -173,7 +177,8 @@ export const mark = (c) => {
 
 // True while a match runs online.
 export const live = () => !!S && S.on,
-  seats = () => SEATS[S.game] || MAX,
+  // 2v2 and 3v3 have no more seats than their two sides
+  seats = () => (S.game === 'match' && KINDS[G.net?.opts?.kind]?.size * 2) || SEATS[S.game] || MAX,
   duel = () => S?.game === 'duel',
   horror = () => S?.game === 'horror',
   zombie = () => S?.game === 'zombie';

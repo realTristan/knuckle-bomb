@@ -195,7 +195,7 @@ function again() {
 // what leaving now costs, said in the question
 function leaveCost() {
   if (career.costly()) {
-    return G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.';
+    return G.mode == 'duel' || G.variant?.ranked ? 'It counts as a loss.' : 'It counts as last place.';
   }
   return G.online ? 'It goes on without you.' : 'This game ends here.';
 }

@@ -4,6 +4,7 @@
 import { G, V, clamp, arr, rng, rr } from '../core.ts';
 import type { VehMsg } from '../types/body.ts';
 import { S, list, play, P, of, say, turnTo, a1, a2 } from './state.ts';
+import { noRides } from './rounds.ts';
 import { KINDS, REACH, RATE, RESPAWN } from './kinds.ts';
 import { place, drop } from './build.ts';
 import { near, called, inReach, seat, unseat, popOut } from './riding.ts';
@@ -16,7 +17,7 @@ const host = (from) => from === G.me || (from != null && from === G.net?.hostId)
 
 /** Every 'veh' message, own ones too (G.send runs them locally first). */
 export function onVeh(d: VehMsg, from: string) {
-  if (S.mode == 'menu' || S.mode == 'duel' || S.mode == 'horror' || !d) {
+  if (S.mode == 'menu' || S.mode == 'duel' || noRides() || S.mode == 'horror' || !d) {
     return;
   }
   if (KINDS[d.k]) {
@@ -202,7 +203,14 @@ const nums = (a) => Array.isArray(a) && a.length == 3 && a.every((x) => Number.i
 
 /** Take over the vehicles of a snapshot; checks every value. */
 export function restore(s) {
-  if (!Array.isArray(s?.v) || s.v.length > 12 || S.mode == 'menu' || S.mode == 'duel' || S.mode == 'horror') {
+  if (
+    !Array.isArray(s?.v) ||
+    s.v.length > 12 ||
+    S.mode == 'menu' ||
+    S.mode == 'duel' ||
+    noRides() ||
+    S.mode == 'horror'
+  ) {
     return;
   }
   const seen = new Set();

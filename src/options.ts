@@ -68,7 +68,7 @@ export const forMode = (o, mode) => {
       }
     }
   }
-  if (mode == 'duel') {
+  if (mode == 'duel' || (mode == 'match' && KINDS[c.kind]?.rounds)) {
     out.rule = c.rule;
   }
   return out;

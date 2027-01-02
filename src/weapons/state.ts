@@ -74,6 +74,7 @@ export const may = (p) =>
   !(p.jamT > G.time) &&
   !riding(p) &&
   G.rules?.duel?.phase != 'ready' &&
+  !G.variant?.still?.(G.self()) &&
   !(p.giantT > G.time && MELEE(p.w));
 
 // a giant shoots what it holds, and slams instead of swinging (guns/j.js)
