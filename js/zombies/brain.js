@@ -4,6 +4,7 @@ import { V, arr, clamp, rr } from '../core.js';
 import { KINDS } from './kinds.js';
 import { chilled } from '../weapons/combat.js';
 import * as moves from './moves.js';
+import * as more from './moves2.js';
 import { levelNow } from '../rules.js';
 import { BITE, QUICK } from './hardcore.js';
 
@@ -48,7 +49,7 @@ function open(a, b) {
 }
 export const sight = (z, p) => open(A.copy(z.p).setY(z.p.y + 1.8 * z.scale), B.copy(p.p).setY(p.p.y + 1.6));
 // does anybody look at it
-function seen(z) {
+export function seen(z) {
   for (const p of G.players.values()) {
     if (!Z.standing(p)) continue;
     const x = z.p.x - p.p.x, zz = z.p.z - p.p.z, d = Math.hypot(x, zz) || 1;
@@ -136,11 +137,12 @@ function strike(z, b, p) {
     if (p) lob(z, p, b.kind == 'rock');
   } else {
     // the big ones hit everybody in front of them
-    const reach = K.reach + z.r * z.scale + .6, wide = z.k == 'brute' || K.boss;
+    const reach = (z.k == 'seesaw' && z.off & 1 ? 1.3 : K.reach) + z.r * z.scale + .6, wide = z.k == 'brute' || z.k == 'strongman' || z.k == 'seesaw' && !(z.off & 1) || K.boss;
     for (const q of G.players.values()) {
       if (!wide && q !== p || !Z.standing(q) || flat(z.p, q.p) > reach || Math.abs(q.p.y - z.p.y) > 2.4 * z.scale) continue;
       if (G.time - (bitten.get(q.id) ?? -9) < .45) continue;
       bitten.set(q.id, G.time);
+      // without the two on its shoulders there is no bat, only fists
       bite(q, K.dmg, z.p, wide ? 14 : 4);
       const v = G.vehicles?.of?.(q.id);
       if (v) G.vehicles.hurt(v, K.dmg, {});
@@ -152,7 +154,7 @@ function attack(z, b, p, d) {
   if (G.time < b.cool) return;
   // the ride is big, and nothing is thrown at it
   if (p.ride) d -= p.r;
-  const K = KINDS[z.k], dy = Math.abs(p.p.y - z.p.y), near = d < K.reach + z.r * z.scale + .3 && dy < 2.2 * z.scale;
+  const K = KINDS[z.k], dy = Math.abs(p.p.y - z.p.y), near = d < (z.k == 'seesaw' && z.off & 1 ? 1.3 : K.reach) + z.r * z.scale + .3 && dy < 2.2 * z.scale;
   let kind = near ? '' : null;
   if (z.k == 'chief') {
     if (d < 5.5 && dy < 3 && Math.random() < .35) kind = 'stomp';
@@ -221,11 +223,13 @@ function think(z, dt) {
     if (!b.done && gone >= K.swing * .55) { b.done = true; strike(z, b, p); if (!z.alive) return; }
     if (gone >= K.swing) z.act = 'walk';
     b.bestT = t;
-    if (p) turn(z, to.x - z.p.x, to.z - z.p.z, dt * 8);
+    if (p) turn(z, to.x - z.p.x, to.z - z.p.z, dt * 8 * (K.turn || 1));
   } else if (z.act != 'hurt') {
     if (p) attack(z, b, p, d);
     // close enough: no need to stand on their toes
-    if (p && d < z.r * z.scale + p.r + .35 && Math.abs(to.y - z.p.y) < 2) { turn(z, to.x - z.p.x, to.z - z.p.z, dt * 8); b.bestT = t; }
+    if (p && d < z.r * z.scale + p.r + .35 && Math.abs(to.y - z.p.y) < 2) { turn(z, to.x - z.p.x, to.z - z.p.z, dt * 8 * (K.turn || 1)); b.bestT = t; }
+    // some keep their distance
+    else if (p && K.shy && d < K.shy && b.sight) { wx = (z.p.x - to.x) / (d || 1); wz = (z.p.z - to.z) / (d || 1); b.bestT = t; }
     else if (p || d > 3) {
       kind = step(z, b, to);
       wx = way.x - z.p.x; wz = way.z - z.p.z;
@@ -244,7 +248,7 @@ function think(z, dt) {
   b.wantX = wx;
   b.wantZ = wz;
 
-  const speed = K.speed * (G.zombies.hardcore ? QUICK : 1) * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1) * (!K.boss && Z.rush() ? 1.5 : 1);
+  const speed = K.speed * (G.zombies.hardcore ? QUICK : 1) * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1) * (!K.boss && Z.rush() ? 1.5 : 1) * more.pace(z);
   const grip = 1 - Math.exp(-(z.ground ? 9 : 2) * dt);
   v.x += (wx * speed - v.x) * grip;
   v.z += (wz * speed - v.z) * grip;
@@ -272,14 +276,16 @@ function think(z, dt) {
     const wall = c.wallN && c.wallN.x * wx + c.wallN.z * wz < -.3;
     if (wall) {
       const x = z.p.x - c.wallN.x * (r + .35), zz = z.p.z - c.wallN.z * (r + .35), top = W.ground(x, zz, z.p.y + 2.7) - z.p.y;
-      if (z.ground && top > .03 && top <= 1.15 && !W.solid(x, z.p.y + top + 1.5, zz)) z.p.y += top;
-      else if (z.k == 'brute' || K.boss) { smash(z, wx, wz, 2.4); if (b.tries) climb(z, b); }
+      // stilts step over what others climb
+      if (z.ground && top > .03 && top <= (z.k == 'stilts' && !(z.off & 1) ? 2.75 : 1.15) && !W.solid(x, z.p.y + top + 1.5, zz)) z.p.y += top;
+      else if (z.k == 'miner') more.drill(z, wx, wz);
+      else if (z.k == 'brute' || z.k == 'strongman' || z.k == 'clowncar' || K.boss) { smash(z, wx, wz, 2.4); if (b.tries) climb(z, b); }
       else if (up > 1.2 || b.tries || W.ground(x, zz, z.p.y + TALL) - z.p.y < 2.7) climb(z, b);
     }
   }
   z.move = b.climbing ? 'climb' : 'ground';
   if (z.act == 'walk' || z.act == 'run' || z.act == 'climb') z.act = b.climbing ? 'climb' : Math.hypot(v.x, v.z) > 4.2 ? 'run' : 'walk';
-  if (Math.hypot(wx, wz) > .1) turn(z, wx, wz, dt * 9);
+  if (Math.hypot(wx, wz) > .1) turn(z, wx, wz, dt * 9 * (K.turn || 1));
   else if (under) turn(z, way.x - z.p.x, way.z - z.p.z, dt * 9);
 
   // stuck on a corner or a thing: hop, step aside, break it

@@ -6,10 +6,14 @@ import { V, arr, rr, clamp } from '../core.js';
 import { KINDS } from './kinds.js';
 import { bite, sight, turn } from './brain.js';
 import * as draw from './moves.fx.js';
+import * as more from './moves2.js';
 import { chilled } from '../weapons/combat.js';
 
-const SK = ['throw', 'doze', 'pull', 'under', 'fade', 'zap', 'ooze', 'charge', 'wail', 'heave', 'copy'];   // the place in this list goes over the network
-const LONG = { throw: 1, doze: .875, pull: 2.1, fade: 2.4, zap: .8, ooze: .7, charge: 1.7, wail: 2.2, heave: 1.5, copy: 4 };  // seconds
+const SK = ['throw', 'doze', 'pull', 'under', 'fade', 'zap', 'ooze', 'charge', 'wail', 'heave', 'copy',
+  'scream', 'leap', 'perch', 'pie', 'hoist', 'flung', 'wipe', 'heal', 'drill', 'still', 'taze', 'sunk', 'pile', 'skate',
+  'whip', 'cannon', 'summon', 'needle', 'inject', 'pound'];   // the place in this list goes over the network
+const LONG = { throw: 1, doze: .875, pull: 2.1, fade: 2.4, zap: .8, ooze: .7, charge: 1.7, wail: 2.2, heave: 1.5, copy: 4,
+  scream: 3, leap: 1.3, perch: 1.4, pie: 1, hoist: 1.4, wipe: 2.2, heal: 1.2, taze: 1.1, pile: 3.5, whip: 1.2, cannon: 1.6, summon: 1.4, needle: 1.2, inject: 3, pound: 1.5 };  // seconds
 // look2.js draws by sp too: when the case is gone from the hand, how deep the digger is, how faint the ghost
 const LET = .6, TUG = .6 / 2.1;                                         // sp when the case leaves the hand, and when the pull starts
 const WAKE = 12, DOZE_MOST = 30, ZAP = 5, DIG = 9, DIG_MOST = 4, RUMBLE = .8, SINK = .22, UP = .78, SOLID = 3.4, SLOWED = 5;
@@ -22,11 +26,12 @@ const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
 export const mind = z => z.mv ||= { cool: G.time + rr(1.5, 3.5), solid: G.time + SOLID, dozed: 0 };
 
 // ---------- what the rules ask ----------
-export function born(z) { z.sk = z.k == 'sleeper' ? 'doze' : null; z.sp = z.sk ? ASLEEP : 0; z.mv = null; }
+export function born(z) { z.sk = z.k == 'sleeper' ? 'doze' : null; z.sp = z.sk ? ASLEEP : 0; z.mv = null; more.born(z); }
 // cannot be hit just now
 export const gone = z => z.sk == 'ooze' || z.sk == 'under' && z.sp > .15 && z.sp < .85 || z.sk == 'fade' && z.sp > .12 && z.sp < .88;
 // a glow one does not go at once: it swells first, and the puddle spreads under it (true: not dead yet)
-export function lasts(z) {
+export function lasts(z, m) {
+  if (more.lasts(z, m)) return true;
   if (z.k != 'glow' || z.sk == 'ooze') return false;
   start(z, 'ooze');
   z.hp = 1;
@@ -38,12 +43,14 @@ export function lasts(z) {
 // how much of a hit gets through: a tin one has its plate in front
 export function harm(z, m) {
   if (weak(z, m)) return +(m.dmg * 2.5).toFixed(1);
-  if (z.k != 'tin' || !m.d) return m.dmg;
+  if (z.k != 'tin' || !m.d) return +more.harm(z, m, front).toFixed(1);
   return front(z, -m.d[0], -m.d[2]) ? +(m.dmg * .25).toFixed(1) : m.dmg;
 }
 // a boss has one place that hurts much more: its head, or its back
 export function weak(z, m) {
   const w = KINDS[z.k].weak;
+  // the park mascot's head counts once the foam is off it
+  if (z.k == 'bigfoam' && !z.off) return false;
   return w == 'head' ? !!m.head : w == 'back' && !!m.d && front(z, m.d[0], m.d[2]);
 }
 // is the way x,zz from it within 60 degrees of where it faces
@@ -91,6 +98,8 @@ export function run(z, b, p, d, busy, dt) {
     if (z.sp >= 1) api.kill(z);
     return 'own';
   }
+  if (z.sk == 'flung') return more.flung(z, dt);
+  more.drilled(z);
   return MOVE[z.k]?.(z, b, p, d, busy, dt) || false;
 }
 // what porter, magnet and sparky share: wait, then stand and do it
@@ -240,6 +249,7 @@ function onZap(d, from) {
   }
 }
 export function update(dt) {
+  more.update(dt);
   const s = G.zombies.s;
   for (let i = s.pulls?.length; i--;) {
     const q = s.pulls[i], z = G.zombies.get(q.id), p = G.players.get(q.to);
@@ -278,6 +288,7 @@ export function init(g, a) {
   G.on('zbag', onBag);
   G.on('zpull', onPull);
   G.on('zzap', onZap);
+  more.init(g, a);
 }
-export const clear = () => draw.clear();
-export const look = () => draw.update();
+export const clear = () => { draw.clear(); more.clear(); };
+export const look = () => { draw.update(); more.look(); };

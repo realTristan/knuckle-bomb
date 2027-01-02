@@ -38,9 +38,10 @@ const BODY=[[1.55,.66],[1.05,.68],[.5,.55]];
 export function rayPlayer(o,d,p,pad,out){
   // a part of something big (G.extra) is one ball
   if(p.ball){out.t=ball(o,d,p.p.x,p.p.y+1.35*p.scale,p.p.z,p.ball+pad);out.head=false;return out.t>=0}
-  const s=p.scale;let t=ball(o,d,p.p.x,p.p.y+2.3*s,p.p.z,.7*s+pad),head=t>=0;
-  for(const[y,r]of BODY){
-    const u=ball(o,d,p.p.x,p.p.y+y*s,p.p.z,r*s+pad);
+  // some zombies are shaped otherwise: balls [height, radius, side], top = where the head is (zombies/kinds.js)
+  const s=p.scale;let t=ball(o,d,p.p.x,p.p.y+(p.top||2.3)*s,p.p.z,(p.headR||.7)*s+pad),head=t>=0;
+  for(const[y,r,x=0]of p.balls||BODY){
+    const u=ball(o,d,x?p.p.x-Math.cos(p.yaw)*x*s:p.p.x,p.p.y+y*s,x?p.p.z+Math.sin(p.yaw)*x*s:p.p.z,r*s+pad);
     if(u>=0&&(t<0||u<t-.12)){t=u;head=false}
   }
   out.t=t;out.head=head;return t>=0;

@@ -274,7 +274,7 @@ function setSpeed(s) {
 
 function step(dt) {
   const I = G.input, v = P.v, s = P.scale || 1, grav = T.gravity * (G.grav ?? 1);
-  const stunned = P.stun > 0, bubble = has('bubble'), dance = has('dance'), ice = has('ice') || !!G.world?.slick?.(P.p);
+  const stunned = P.stun > 0, bubble = has('bubble'), dance = has('dance'), ice = has('ice') || !!G.world?.slick?.(P.p) || P.slickT > G.time;
   const ctl = stunned || bubble ? 0 : dance ? .35 : 1, iced = has('ice');
   if (stunned) P.stun -= dt;
   a.jump -= dt;

@@ -7,6 +7,7 @@ import { paint } from '../names.js';
 import { KINDS } from './kinds.js';
 import * as hard from './hardcore.js';
 import { once } from '../hints.js';
+import * as waves from './waves.js';
 import { icon } from '../icons.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
 let G, E = null, phase = '', wave = 0, tick = 0, called = 0;
@@ -34,7 +35,7 @@ function tell() {
 }
 export function init(g) {
   G = g;
-  G.on('zwave', e => { lines.length = 0; free = 0; say(`Wave ${e.n}`); });
+  G.on('zwave', e => { lines.length = 0; free = 0; say(`Wave ${e.n}`, waves.theme(e.n)?.n); });
   // the first run ever: what this is about, before the first wave
   G.on('zbreak', e => {
     if (e.n != 1 || G.mode != 'zombie') return;
@@ -80,6 +81,10 @@ export function update() {
   if (!E && !build()) return;
   tell();
   const Z = G.zombies?.s, me = G.self();
+  if (Z?.phase == 'wave' && !lines.length && performance.now() > free + 800) for (const z of G.zombies.list) {
+    const K = KINDS[z.k];
+    if (K.hint && z.alive && z.act != 'rise' && !G.save.data.hints?.includes('z_' + z.k) && once('z_' + z.k)) { say(K.n, K.hint); break; }
+  }
   const on = !!Z && !!me && Z.phase != 'wait';
   hide(E.top, !on); hide(E.marks, !on || Z.phase == 'over' || G.phase != 'play');
   if (!on) { hide(E.edge, true); hide(E.down, true); hide(E.help, true); return; }

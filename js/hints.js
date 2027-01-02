@@ -2,6 +2,7 @@
 // Shown once for each weapon, save.hints keeps which. Only the ones that need it.
 import { G } from './core.js';
 import { touchIcon } from './input.js';
+import { KINDS } from './zombies/kinds.js';
 
 // weapon: [what to press (an action of keys.js, '' for nothing), words]
 export const HINTS = {
@@ -26,6 +27,8 @@ export const HINTS = {
 };
 // lines a mode says one time only, at the moment they matter
 HINTS.zgoal = HINTS.zammo = ['', ''];
+// and one for each later kind of zombie, said the first time one is met (js/zombies/hud.js)
+for (const k in KINDS) if (KINDS[k].hint) HINTS['z_' + k] = ['', ''];
 export function once(k) {
   const seen = G.save.data.hints ||= [];
   if (seen.includes(k)) return false;
