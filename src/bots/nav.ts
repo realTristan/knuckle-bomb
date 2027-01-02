@@ -1,7 +1,20 @@
 // A coarse map of places to stand, built once per arena from the world's own floor samples.
 // Links are walked, dropped down, jumped up with the jetpack, or leapt from roof to roof.
+// makeNav(world) is called by bots/manager.ts (ready) and zombies; the result has nodes, nearest, path and block.
+// State: per map, inside the returned object. Only whoever runs the bots or zombies (the host) needs it.
+// Careful: it measures the map once. Doors and areas that open later go through map.shut/rev; a map where the floor
+// changes otherwise needs a new nav. Reach upwards depends on gravity (G.air), tuned to the jetpack in player/tuning.ts.
 import { G, V } from '../core.ts';
 import { FLOAT, WADE, surface } from '../world/water.ts';
+
+/** How path() should go: lava = low places cost much, high = any place above `over`, drive = streets only, now = match time. */
+interface PathWish {
+  lava?: boolean;
+  high?: boolean;
+  drive?: boolean;
+  now?: number;
+  over?: number;
+}
 
 const GAP = 3,
   MAX = 9000;
@@ -262,7 +275,7 @@ function measure(W) {
     return best;
   }
   // fills out with node * 4 + kind. lava: low places cost a lot. high: any place above the lava will do. drive: streets only
-  function path(a, b, out, { lava, high, drive, now, over } = {}) {
+  function path(a, b, out, { lava, high, drive, now, over }: PathWish = {}) {
     out.length = 0;
     if (!a || (!b && !high)) {
       return false;
