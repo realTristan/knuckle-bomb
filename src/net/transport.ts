@@ -245,7 +245,7 @@ async function openTabs(kind, { code = '', not = '', game = 'match' }, on) {
   return openTab(kind, kind === 'join' ? code : text(5, CODE), on, game);
 }
 async function openTab(kind, code, on, game) {
-  const ch = new BroadcastChannel('kb:' + code),
+  const ch = new BroadcastChannel('mm:' + code),
     id = text(12, ABC),
     at = Date.now() + Math.random(),
     all = new Map<string, { at: number; away: number; n?: number; pub?: boolean; game?: string }>([
