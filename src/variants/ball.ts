@@ -100,6 +100,7 @@ function makeBall(i) {
     bump: 0,
     trail: 0,
     mine: 0,
+    t: null as ReturnType<typeof thing> | null,
   };
   b.t = thing(b);
   return b;

@@ -98,10 +98,11 @@ function make() {
     g.add(line, body);
     // the mark shows through walls
     if (over) {
-      for (const [m, n] of [
+      const onTop: [THREE.Mesh<THREE.BufferGeometry, THREE.Material>, number][] = [
         [line, 10],
         [body, 11],
-      ]) {
+      ];
+      for (const [m, n] of onTop) {
         m.material.depthTest = false;
         m.material.transparent = true;
         m.renderOrder = n;

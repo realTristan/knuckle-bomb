@@ -8,6 +8,7 @@ import { toon, inkMat } from '../toon.ts';
 import { paint, levelNow } from '../rules.ts';
 import { icon } from '../icons.ts';
 import { makeMark } from './mark.ts';
+import type { BossAttack } from '../types/modes.ts';
 
 const PI = Math.PI,
   SEND = 0.2,
@@ -35,7 +36,7 @@ const PARTS = [
 const CORE = 6;
 const GONE = { cannon: 'Cannon off', rocket: 'Rockets off', knee: 'Knee gone' };
 // what only stops shots
-const ARMOUR = [
+const ARMOUR: [group: string, middle: [number, number, number], radius: number][] = [
   ['torso', [0, 2.3, -0.35], 1.95],
   ['head', [0, 1, 0], 1.35],
   ['body', [0, 5.2, 0], 1.5],
@@ -174,7 +175,7 @@ function build() {
   for (const [name, s] of [
     ['legL', 1],
     ['legR', -1],
-  ]) {
+  ] as const) {
     const leg = (M[name] = group(body, s * 1.45, 5, 0));
     solid(leg, [
       [bev(1.3, 2.5, 1.45, 0.25), C.steel, 0, -1.25, 0],
@@ -237,7 +238,7 @@ function build() {
   for (const [name, s] of [
     ['armL', 1],
     ['armR', -1],
-  ]) {
+  ] as const) {
     const arm = (M[name] = group(torso, s * 3, 3.1, 0));
     solid(arm, [
       [ball(1.05, 12), C.orange, s * 0.1, 0.1, 0],
@@ -1103,7 +1104,7 @@ function onAttack(d) {
     }
     return;
   }
-  const a = { k: d.k, at: G.time, done: {}, t: 0, p: V(), q: V(), tick: 0 };
+  const a: BossAttack = { k: d.k, at: G.time, done: {}, t: 0, p: V(), q: V(), tick: 0 };
   if (pos(d.p)) {
     a.p.fromArray(d.p);
   }
@@ -1568,7 +1569,7 @@ function pose(dt) {
     }
     // smoke from where something was, or is badly hurt
     if (dt && !S.boomed && S.f[i] < 0.35 && i != CORE && Math.random() < dt * 5) {
-      T.set(...info.at).applyMatrix4(q.parent.matrixWorld);
+      T.set(...(info.at as [number, number, number])).applyMatrix4(q.parent.matrixWorld);
       G.fx?.smoke?.({
         p: T.clone(),
         v: V(rr(-1, 1), rr(2, 4), rr(-1, 1)),

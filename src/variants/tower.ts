@@ -318,7 +318,7 @@ let crownParts = null;
 // the big gold crown. Kept for the whole page, so the room's clearing away leaves it alone
 export function crownMesh() {
   if (!crownParts) {
-    const parts = [
+    const parts: [THREE.BufferGeometry, string][] = [
       [new THREE.CylinderGeometry(0.85, 0.72, 0.45, 20), PAL.yel],
       [new THREE.TorusGeometry(0.76, 0.11, 8, 24).rotateX(Math.PI / 2).translate(0, -0.22, 0), PAL.orange],
     ];
@@ -490,7 +490,7 @@ function cheer(h) {
   G.audio?.play?.('siren', { own: 1 });
 }
 function rate(h) {
-  const n = 1 + (G.time - T.since >= HOT) + (topScore() - h.score >= BEHIND);
+  const n = 1 + Number(G.time - T.since >= HOT) + Number(topScore() - h.score >= BEHIND);
   return G.endsAt - G.time < LAST ? n * 2 : n;
 }
 

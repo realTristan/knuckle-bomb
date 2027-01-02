@@ -8,6 +8,7 @@ import { makeHud } from '../adventure/hud.ts';
 import { facts, state } from '../adventure/state.ts';
 import * as story from '../adventure/progress.ts';
 import { earn } from '../road.ts';
+import type { Mission } from '../types/modes.ts';
 
 const LIVES = 5,
   HEAVY_HP = 260,
@@ -182,7 +183,7 @@ export default {
 
   start(X) {
     const n0 = X.data?.mission,
-      m = MISSIONS[n0 - 1] || MISSIONS[0];
+      m: Mission = MISSIONS[n0 - 1] || MISSIONS[0];
     const P = places(X),
       rnd = X.rng(1000 + n0);
     S = {

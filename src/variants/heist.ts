@@ -165,7 +165,7 @@ function build() {
   const L = X.layer,
     body = toon(),
     ink = inkMat(0.05),
-    own = [body, ink];
+    own: { dispose(): void }[] = [body, ink];
   made = { own, bases: [] };
   const cube = blockShape();
   made.blocks = new THREE.InstancedMesh(cube.geo, body, N * 2);

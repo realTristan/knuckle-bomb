@@ -202,11 +202,12 @@ function lavaMesh() {
   cv.width = cv.height = 128;
   c.fillStyle = '#ff5a1f';
   c.fillRect(0, 0, 128, 128);
-  for (const [col, n, r] of [
+  const blobs: [colour: string, count: number, radius: number][] = [
     ['#ff8a1e', 22, 15],
     ['#ffcb1f', 13, 8],
     ['#c81f3a', 14, 9],
-  ]) {
+  ];
+  for (const [col, n, r] of blobs) {
     c.fillStyle = col;
     for (let i = 0; i < n; i++) {
       const x = f() * 128,

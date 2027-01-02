@@ -93,7 +93,7 @@ const bestStep = (not?) => {
 
 function draft(seed) {
   const r = X.rng(seed),
-    left = {};
+    left: Record<string, string[]> = {};
   for (const k in FEEL) {
     left[k] = FEEL[k].filter((w) => G.weapons.defs?.[w]);
   }

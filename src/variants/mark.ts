@@ -9,8 +9,8 @@ export function makeMark(pic, colour) {
   box.className = 'hv-marks';
   box.innerHTML = '<div class="hv-mark" hidden><i></i><span></span><b></b></div>';
   document.getElementById('hud')?.append(box);
-  const e = box.firstChild,
-    [arrow, ico, dist] = e.children;
+  const e = box.firstChild as HTMLElement,
+    [arrow, ico, dist] = e.children as unknown as HTMLElement[];
   e.style.setProperty('--team', colour);
   ico.innerHTML = pic;
   const off = () => {

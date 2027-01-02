@@ -9,6 +9,7 @@ import { toon, inkMat } from '../toon.ts';
 import { paint, levelNow } from '../rules.ts';
 import { icon } from '../icons.ts';
 import { once } from '../hints.ts';
+import type { KartShot } from '../types/modes.ts';
 
 const PI = Math.PI,
   TAU = PI * 2,
@@ -1228,7 +1229,7 @@ function use(d, from) {
   if (!v || p.owner !== from || v.dead || G.time < GO || S.fin.includes(p.id)) {
     return;
   }
-  const msg = { a: p.id, k, i: ++S.shot };
+  const msg: KartShot = { a: p.id, k, i: ++S.shot };
   if (k == 'rocket') {
     const l = order(),
       at = l.indexOf(p.id),
