@@ -1,23 +1,7 @@
 // Depot: parked trains to run through and climb on, containers, a crane and cabinets that spark.
 // The rail car of the way out leaves on line 0 and is watched from 53, 34: nothing tall around there
 import { Plan, crateStack, rise, Batch } from '../../world/build.ts';
-import {
-  tiles,
-  flat,
-  steel,
-  INK,
-  CREAM,
-  TEAL,
-  MUSTARD,
-  RED,
-  STEEL,
-  IRON,
-  RAIL,
-  BED,
-  GLASS,
-  LINE,
-  SKYBLUE,
-} from './kit.ts';
+import { tiles, flat, steel, CREAM, TEAL, MUSTARD, RED, STEEL, IRON, RAIL, BED, GLASS, LINE, SKYBLUE } from './kit.ts';
 
 // x, z, colour of the parked cars, 4 by 12
 const CARS = [
@@ -87,7 +71,15 @@ export default {
               continue;
             }
             const pane = side && y == 1 && k % 3;
-            s.set(x + i, y, z + k, pane ? GLASS : y == 0 ? IRON : c, { glass: pane ? 1 : 0 });
+            let colour2;
+            if (pane) {
+              colour2 = GLASS;
+            } else if (y == 0) {
+              colour2 = IRON;
+            } else {
+              colour2 = c;
+            }
+            s.set(x + i, y, z + k, colour2, { glass: pane ? 1 : 0 });
           }
           s.set(x + i, 3, z + k, side ? CREAM : STEEL);
         }
@@ -113,7 +105,7 @@ export default {
     crateStack(yard, 58, 4);
     return [s, yard];
   },
-  dress({ a, m, root, b, g, glow, r, post, lamp }) {
+  dress({ a, root, b, g, glow, r, post, lamp }) {
     tiles(g, a.box, r);
     // rails under the parked cars, not across line 0
     for (const [x0, z0] of CARS) {

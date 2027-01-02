@@ -79,7 +79,15 @@ function court() {
   // the mall stop: a platform on each side
   for (const z of [-75, -67]) {
     const h = z == -75 ? 2 : 1,
-      c = (i, j, k) => (k == (z == -75 ? h - 1 : 0) ? SUN : i % 3 ? SHELL : CORAL);
+      c = (i, j, k) => {
+        if (k == (z == -75 ? h - 1 : 0)) {
+          return SUN;
+        }
+        if (i % 3) {
+          return SHELL;
+        }
+        return CORAL;
+      };
     s.fill(-76, 0, z, 12, 1, h, c);
     rise(s, -78, 0, z, 2, h, 'e', 2, () => CORAL);
     rise(s, -64, 0, z, 2, h, 'w', 2, () => CORAL);
@@ -619,8 +627,18 @@ export default {
     b.box(IRON, 3.6, 0.2, 2.6, cx, 0.1, cz, 0.04);
     b.box(IRON, 3.6, 0.14, 2.6, cx, 2.7, cz, 0.04);
     for (let i = 0; i <= 8; i++) {
-      const x = cx - 1.7 + i * 0.425,
-        out = i > 2 && i < 6 ? (i == 4 ? 1 : 0.65) : 0;
+      const x = cx - 1.7 + i * 0.425;
+      let out;
+      if (i > 2 && i < 6) {
+        if (i == 4) {
+          out = 1;
+        } else {
+          out = 0.65;
+        }
+      } else {
+        out = 0;
+      }
+
       if (out) {
         b.beam(STEEL, 0.05, [x, 0.2, cz + 1.2], [x + (i - 4) * 0.5, 1.3, cz + 1.2 + out * 1.3], 0.02, 5);
         b.beam(

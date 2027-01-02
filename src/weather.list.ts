@@ -21,16 +21,21 @@ const ALLOWED = {
 };
 // Zombies and Horror take everything that the place can have: no rain under a roof
 const INSIDE = ['mall', 'kitchen', 'studio', 'subway'];
-export const allowed = (id, m, mode) =>
-  mode == 'zombie' || mode == 'horror'
-    ? id == 'space'
-      ? ['day', 'night']
-      : m?.roof || INSIDE.includes(id)
-        ? DRAWN.filter((k) => k != 'rain')
-        : DRAWN
-    : m?.stars
-      ? ['day']
-      : m?.weather || ALLOWED[id] || DRAWN;
+export const allowed = (id, m, mode) => {
+  if (mode == 'zombie' || mode == 'horror') {
+    if (id == 'space') {
+      return ['day', 'night'];
+    }
+    if (m?.roof || INSIDE.includes(id)) {
+      return DRAWN.filter((k) => k != 'rain');
+    }
+    return DRAWN;
+  }
+  if (m?.stars) {
+    return ['day'];
+  }
+  return m?.weather || ALLOWED[id] || DRAWN;
+};
 // not: what it must not be again
 export function draw(id, m, mode, not) {
   const all = allowed(id, m, mode),

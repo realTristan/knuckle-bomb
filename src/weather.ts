@@ -2,7 +2,7 @@
 // and a little of it in the play. Only matches: Horror and Zombies have their own night. The host draws it, net.js tells
 // the others. Everything that counts for play comes from G.time, which all pages share.
 import * as THREE from 'three';
-import { G, V, rng, rr } from './core.ts';
+import { G, V, rng } from './core.ts';
 import { TIME, toon, inkMat } from './toon.ts';
 import { U } from './world/build.ts';
 import { below } from './world/water.ts';
@@ -98,7 +98,7 @@ const M4 = new THREE.Matrix4(),
   P = V(),
   S = V(),
   E = new THREE.Euler(),
-  C = new THREE.Color();
+  _C = new THREE.Color();
 
 // ---------- how high the roof is over every square metre, so that nothing falls indoors ----------
 const high = new Uint8Array(N * N);
@@ -483,7 +483,15 @@ function loop() {
   }
   const p = G.cam.position,
     under = now == 'rain' && p.y + 0.5 < topAt(p.x, p.z);
-  const loud = now == 'sand' ? 0.45 + gustK * 0.55 : under ? 0.55 : 1;
+  let loud;
+  if (now == 'sand') {
+    loud = 0.45 + gustK * 0.55;
+  } else if (under) {
+    loud = 0.55;
+  } else {
+    loud = 1;
+  }
+
   G.audio?.bed?.(BED[now] || placeSound(), loud, under);
 }
 // far off lightning, at the same moment on every page: the flash, and the thunder a beat behind it

@@ -42,7 +42,17 @@ function house() {
         const c = ex ? z - Z0 : x - X0,
           end = ex && ez;
         const glass = !end && y < 15 && (y % 5 == 1 || y % 5 == 2) && (c % 4 == 1 || c % 4 == 2);
-        s.set(x, y, z, y == 15 ? WHITE : glass ? PANE : y % 5 == 4 ? TEAL : WHITE, { glass: glass ? 1 : 0 });
+        let colour;
+        if (y == 15) {
+          colour = WHITE;
+        } else if (glass) {
+          colour = PANE;
+        } else if (y % 5 == 4) {
+          colour = TEAL;
+        } else {
+          colour = WHITE;
+        }
+        s.set(x, y, z, colour, { glass: glass ? 1 : 0 });
       }
     }
   }

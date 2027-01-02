@@ -96,8 +96,23 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   const p = building(name, x0, z0, w, d, h, paint, glass, o);
   for (const [side, off, wide, fl = 0] of o.open) {
     for (let i = 0; i < wide; i++) {
-      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i,
-        z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+      let x;
+      if (side == 'w') {
+        x = 0;
+      } else if (side == 'e') {
+        x = w - 1;
+      } else {
+        x = off + i;
+      }
+      let z;
+      if (side == 'n') {
+        z = 0;
+      } else if (side == 's') {
+        z = d - 1;
+      } else {
+        z = off + i;
+      }
+
       p.del(x0 + x, fl * 5 + (fl ? 3 : 4), z0 + z);
     }
   }
@@ -147,7 +162,15 @@ function western(P, m, b) {
       ['e', 4, 4, 1],
     ],
   });
-  saloon.fill(-34, 11, -30, 1, 3, 8, (i, j, k) => (j == 2 && (k < 2 || k > 5) ? null : j == 1 ? '#fff6e6' : '#c8452f'));
+  saloon.fill(-34, 11, -30, 1, 3, 8, (i, j, k) => {
+    if (j == 2 && (k < 2 || k > 5)) {
+      return null;
+    }
+    if (j == 1) {
+      return '#fff6e6';
+    }
+    return '#c8452f';
+  });
   const bank = roomy('bank', -43, 18, 10, 12, 10, '#2fa58f', '#ffe27a', {
     floor: '#c98a52',
     band: '#ffcb1f',
@@ -157,7 +180,15 @@ function western(P, m, b) {
       ['e', 4, 4, 1],
     ],
   });
-  bank.fill(-34, 11, 20, 1, 3, 8, (i, j, k) => (j == 2 && (k < 2 || k > 5) ? null : j == 1 ? '#ffcb1f' : '#2fa58f'));
+  bank.fill(-34, 11, 20, 1, 3, 8, (i, j, k) => {
+    if (j == 2 && (k < 2 || k > 5)) {
+      return null;
+    }
+    if (j == 1) {
+      return '#ffcb1f';
+    }
+    return '#2fa58f';
+  });
   const jail = roomy('jail', -28, -36, 8, 10, 5, '#d9a05a', '#8ff0ff', {
     floor: '#a8623a',
     open: [
@@ -193,9 +224,15 @@ function western(P, m, b) {
   }
   // a wagon
   street.fill(-31, 1, 7, 3, 1, 6, plank);
-  street.fill(-31, 2, 7, 3, 3, 6, (i, j, k) =>
-    ((i != 1 && j < 2) || j == 2) && k > 0 && k < 5 ? (k % 2 ? '#fff6e6' : '#e8ddc4') : null,
-  );
+  street.fill(-31, 2, 7, 3, 3, 6, (i, j, k) => {
+    if (((i != 1 && j < 2) || j == 2) && k > 0 && k < 5) {
+      if (k % 2) {
+        return '#fff6e6';
+      }
+      return '#e8ddc4';
+    }
+    return null;
+  });
   for (const x of [-31, -29]) {
     for (const z of [8, 11]) {
       street.set(x, 0, z, INK);
@@ -234,7 +271,19 @@ function space(P, m, b) {
         if (d > r || d < r - 1.5 || (y < 5 && (Math.abs(x + 0.5) < 2 || Math.abs(z + 0.5) < 2))) {
           continue;
         }
-        rocket.set(x, y, -34 + z, y > 17 ? '#ee2f78' : y == 8 || y == 9 ? ((x + z) % 3 ? '#ee2f78' : CYAN) : '#eef3fc');
+        let colour;
+        if (y > 17) {
+          colour = '#ee2f78';
+        } else if (y == 8 || y == 9) {
+          if ((x + z) % 3) {
+            colour = '#ee2f78';
+          } else {
+            colour = CYAN;
+          }
+        } else {
+          colour = '#eef3fc';
+        }
+        rocket.set(x, y, -34 + z, colour);
       }
     }
   }
@@ -255,7 +304,17 @@ function space(P, m, b) {
   for (let x = -6; x <= 6; x++) {
     for (let z = -6; z <= 6; z++) {
       if (Math.hypot(x, z) <= 5.4) {
-        ufo.set(4 + x, 5, 20 + z, Math.hypot(x, z) > 4 ? ((x + z) & 1 ? YEL : PINK) : '#b7c3e6');
+        let colour2;
+        if (Math.hypot(x, z) > 4) {
+          if ((x + z) & 1) {
+            colour2 = YEL;
+          } else {
+            colour2 = PINK;
+          }
+        } else {
+          colour2 = '#b7c3e6';
+        }
+        ufo.set(4 + x, 5, 20 + z, colour2);
       }
     }
   }
@@ -280,7 +339,15 @@ function space(P, m, b) {
   ]) {
     ball(rocks, x, 0, z, r, (i, j, k) => MOON[(i + j * 2 + k + 30) & 1]);
   }
-  rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => (j ? (i % 2 ? CYAN : '#7dffb0') : '#454c7a'));
+  rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => {
+    if (j) {
+      if (i % 2) {
+        return CYAN;
+      }
+      return '#7dffb0';
+    }
+    return '#454c7a';
+  });
   rocks.fill(-11, 0, 36, 5, 3, 1, (i, j) => (j == 2 && i % 2 ? null : MOON[i & 1]));
   P.push(rocks);
 }
@@ -315,9 +382,15 @@ function castle(P, m, b) {
   }
   P.push(keep, tower);
   const wall = new Plan('curtain');
-  wall.fill(20, 0, -14, 24, 6, 2, (i, j, k) =>
-    i > 8 && i < 15 && j < 5 ? null : j == 5 && i % 3 == 1 && (i < 9 || i > 14) ? null : stone(i, j, k),
-  );
+  wall.fill(20, 0, -14, 24, 6, 2, (i, j, k) => {
+    if (i > 8 && i < 15 && j < 5) {
+      return null;
+    }
+    if (j == 5 && i % 3 == 1 && (i < 9 || i > 14)) {
+      return null;
+    }
+    return stone(i, j, k);
+  });
   wall.fill(28, 6, -14, 1, 2, 2, YEL);
   wall.fill(35, 6, -14, 1, 2, 2, YEL);
   P.push(wall);
@@ -483,7 +556,15 @@ function flatWall([x, z, w, d]) {
   const b = new Batch(),
     along = d > w,
     L = along ? d : w,
-    set = (i) => (i < -14 ? 0 : i < 14 ? 1 : 2);
+    set = (i) => {
+      if (i < -14) {
+        return 0;
+      }
+      if (i < 14) {
+        return 1;
+      }
+      return 2;
+    };
   const box = (c, u, y, v, lu, h, lv, ink = 0) =>
     along ? b.box(c, lv, h, lu, v, y, u, ink) : b.box(c, lu, h, lv, u, y, v, ink);
   box('#8d5a3a', 0, TALL_W / 2, 0, L - 0.06, TALL_W, 1.7, 0.08);
@@ -645,7 +726,15 @@ export function match() {
       o.visible = k > 0.01;
       o.position.y = (k - 1) * (TALL_W + 0.5) + (age < 1.2 && k > 0.01 ? Math.sin(age * 40 + i) * 0.05 : 0);
       // solid a moment after it starts to rise, gone a moment after it starts to drop
-      const on = was == up ? !!up : up ? age > 0.4 : age < 0.4;
+      let on;
+      if (was == up) {
+        on = !!up;
+      } else if (up) {
+        on = age > 0.4;
+      } else {
+        on = age < 0.4;
+      }
+
       if (on != solid[i]) {
         solid[i] = on;
         fill(i, on);

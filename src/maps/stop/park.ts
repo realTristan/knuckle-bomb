@@ -94,13 +94,19 @@ function rides() {
       s.fill(x, 0, z, 1, 5, 1, candy);
     }
   }
-  s.fill(65, 5, -37, 11, 1, 14, (i, j, k) =>
-    i == 0 || i == 10 || k == 0 || k == 13 ? SEA : (i + k) % 4 < 2 ? CREAM : CANDY,
-  );
+  s.fill(65, 5, -37, 11, 1, 14, (i, j, k) => {
+    if (i == 0 || i == 10 || k == 0 || k == 13) {
+      return SEA;
+    }
+    if ((i + k) % 4 < 2) {
+      return CREAM;
+    }
+    return CANDY;
+  });
   rise(s, 63, 0, -30, 6, 2, 'n', 1, (i) => (i % 2 ? GOLD : CREAM));
   // the shooting gallery: counter, back wall, ends with a door, a roof
   s.fill(85, 0, 24, 1, 1, 11, (i, j, k) => (k % 2 ? CREAM : SEA));
-  s.fill(90, 0, 23, 1, 5, 13, (i, j, k) => (j == 4 ? GOLD : SEA));
+  s.fill(90, 0, 23, 1, 5, 13, (i, j, _k) => (j == 4 ? GOLD : SEA));
   for (const z of [23, 35]) {
     s.fill(85, 0, z, 1, 5, 1, candy);
     s.fill(89, 0, z, 1, 5, 1, SEA);
@@ -396,7 +402,7 @@ export default {
   ],
   plans: () => [haunted(), rides()],
 
-  dress({ b, g, lights, glow, root, m, post, hang, group, neon, odd, lamp }) {
+  dress({ b, g, lights, glow, root, post, hang, group, neon, odd, lamp }) {
     const bulb = new OctahedronGeometry(0.16),
       chase = [new Batch(), new Batch()];
     let lit = 0;

@@ -5,7 +5,7 @@ import type { SoundOpts } from '../types/world.ts';
 
 export const RATE = 44100;
 const TAU = Math.PI * 2,
-  { sin, cos, exp, tanh, min, max, abs, round, random } = Math;
+  { sin, cos, exp, tanh, min, max, abs, random } = Math;
 const rr = (a, b) => a + random() * (b - a),
   semi = (n) => 2 ** (n / 12);
 
@@ -239,7 +239,13 @@ export function paint(seconds, recipe) {
       min(end, L) | 0,
       () => {
         const n = i++;
-        return n < up ? (v * n) / up : n < hold ? g : (g *= fall);
+        if (n < up) {
+          return (v * n) / up;
+        }
+        if (n < hold) {
+          return g;
+        }
+        return (g *= fall);
       },
     ];
   };
@@ -260,13 +266,26 @@ export function paint(seconds, recipe) {
           l = s2 + g * b;
         s1 = 2 * b - s1;
         s2 = 2 * l - s2;
-        return type == 'lowpass' ? l : type == 'bandpass' ? k * b : x - k * b - l;
+        if (type == 'lowpass') {
+          return l;
+        }
+        if (type == 'bandpass') {
+          return k * b;
+        }
+        return x - k * b - l;
       },
     };
   };
   // without the corners that fold back into the hearing range
-  const corner = (p, d) =>
-    p < d ? ((p /= d), p + p - p * p - 1) : p > 1 - d ? ((p = (p - 1) / d), p * p + p + p + 1) : 0;
+  const corner = (p, d) => {
+    if (p < d) {
+      return ((p /= d), p + p - p * p - 1);
+    }
+    if (p > 1 - d) {
+      return ((p = (p - 1) / d), p * p + p + p + 1);
+    }
+    return 0;
+  };
   const wave = {
     sine: (p) => sin(p * TAU),
     triangle: (p) => 1 - 4 * abs(p - 0.5),
@@ -285,7 +304,9 @@ export function paint(seconds, recipe) {
     let p = type == 'sine' ? 0 : 0.25,
       f = f0,
       m = 0;
-    lp && lp.set(o.lp);
+    if (lp) {
+      lp.set(o.lp);
+    }
     for (let i = 0; i < n && s + i < L; i++) {
       let q = f;
       if (i < sw) {
@@ -324,7 +345,17 @@ export function paint(seconds, recipe) {
         F.set(f);
         f *= turn;
       }
-      const x = p ? (random() < p ? rr(-loud, loud) : 0) : random() * 2 - 1;
+      let x;
+      if (p) {
+        if (random() < p) {
+          x = rr(-loud, loud);
+        } else {
+          x = 0;
+        }
+      } else {
+        x = random() * 2 - 1;
+      }
+
       out[s + i] += F.run(x) * amp() * (o.flut ? 1 - o.flut[1] * (0.5 + 0.5 * sin((TAU * o.flut[0] * i) / RATE)) : 1);
     }
   }

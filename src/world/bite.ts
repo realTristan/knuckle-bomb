@@ -40,13 +40,17 @@ export function bite(d) {
   const w = d.w,
     near = d.id == G.me ? null : at;
   // the train map's own: off the train, and the tunnel beam
-  const c = Object.hasOwn(LOOK, w)
-    ? LOOK[w]
-    : w == 'rails'
-      ? ['#ffffff', '#b9ae94', 'land']
-      : w == 'tunnel'
-        ? ['#ffcb1f', '#8c566a', 'punch']
-        : null;
+  let c;
+  if (Object.hasOwn(LOOK, w)) {
+    c = LOOK[w];
+  } else if (w == 'rails') {
+    c = ['#ffffff', '#b9ae94', 'land'];
+  } else if (w == 'tunnel') {
+    c = ['#ffcb1f', '#8c566a', 'punch'];
+  } else {
+    c = null;
+  }
+
   if (!c) {
     return;
   }

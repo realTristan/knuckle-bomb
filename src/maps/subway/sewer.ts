@@ -45,7 +45,15 @@ function works() {
       s.set(x, 1, z, STONE);
     }
   }
-  s.fill(-79, 0, 71, 4, 5, 4, (i, j, k) => (j == 4 ? ((i + k) % 2 ? RUST : RUST2) : brick(i, j, k)));
+  s.fill(-79, 0, 71, 4, 5, 4, (i, j, k) => {
+    if (j == 4) {
+      if ((i + k) % 2) {
+        return RUST;
+      }
+      return RUST2;
+    }
+    return brick(i, j, k);
+  });
   rise(s, -84, 0, 72, 5, 2, 'e', 1, (i) => (i % 2 ? RUST : RUST2));
   s.fill(-75, 4, 72, 13, 1, 2, (i) => (i % 3 ? RUST2 : RUST));
   s.fill(-66, 0, 72, 1, 4, 1, (i, j) => (j % 2 ? STONE : DARK));
@@ -58,7 +66,15 @@ function vaults() {
   for (let i = 0; i < VLEN; i++) {
     const x = VX0 + i,
       ring = i == 0 || i == VLEN - 1 || i == 4,
-      c = (y, z) => (ring ? ((y + z) % 2 ? '#8c6a34' : '#7d5e2e') : brick(i, y, z));
+      c = (y, z) => {
+        if (ring) {
+          if ((y + z) % 2) {
+            return '#8c6a34';
+          }
+          return '#7d5e2e';
+        }
+        return brick(i, y, z);
+      };
     for (const z of [51, 57]) {
       for (let y = 0; y < 4; y++) {
         // a side way out in the middle
@@ -337,17 +353,19 @@ function arches(b) {
   for (const x of [VX0 - 0.3, VX0 + VLEN + 0.3]) {
     for (let i = 0; i <= 12; i++) {
       const a = (i / 12) * Math.PI;
-      b.box(
-        i == 6 ? RUST : i % 2 ? STONE : '#c9bf98',
-        0.55,
-        0.62,
-        0.9,
-        x,
-        2 + Math.sin(a) * 2.6,
-        54.5 - Math.cos(a) * 2.75,
-        0.05,
-        [a - Math.PI / 2, 0, 0],
-      );
+      let colour;
+      if (i == 6) {
+        colour = RUST;
+      } else if (i % 2) {
+        colour = STONE;
+      } else {
+        colour = '#c9bf98';
+      }
+      b.box(colour, 0.55, 0.62, 0.9, x, 2 + Math.sin(a) * 2.6, 54.5 - Math.cos(a) * 2.75, 0.05, [
+        a - Math.PI / 2,
+        0,
+        0,
+      ]);
     }
     for (const z of [51.75, 57.25]) {
       for (let i = 0; i < 3; i++) {

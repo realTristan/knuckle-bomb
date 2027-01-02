@@ -46,7 +46,6 @@ import {
   SKYBLUE,
   PINK,
   flat,
-  tube,
   tiles,
   bench,
   board,
@@ -163,20 +162,47 @@ const PILLARS = [
 function pillars() {
   const s = new Plan('pillars', { hard: 1 });
   for (const [x, z] of PILLARS) {
-    s.fill(x, 0, z, 2, LID, 2, (i, j) => (j == 0 || j == LID - 1 ? IRON : j == 3 ? TEAL : j % 2 ? CREAM : '#e4d8c6'));
+    s.fill(x, 0, z, 2, LID, 2, (i, j) => {
+      if (j == 0 || j == LID - 1) {
+        return IRON;
+      }
+      if (j == 3) {
+        return TEAL;
+      }
+      if (j % 2) {
+        return CREAM;
+      }
+      return '#e4d8c6';
+    });
   }
   return s;
 }
 // the clock in the middle, with stairs to its roof
 function tower() {
   const s = new Plan('tower');
-  s.fill(-3, 0, -15, 6, 5, 6, (i, j, k) => (j == 4 ? IRON : j == 2 && (i % 5 || k % 5) ? GLASS : TEAL));
+  s.fill(-3, 0, -15, 6, 5, 6, (i, j, k) => {
+    if (j == 4) {
+      return IRON;
+    }
+    if (j == 2 && (i % 5 || k % 5)) {
+      return GLASS;
+    }
+    return TEAL;
+  });
   rise(s, 3, 0, -13, 5, 2, 'w', 1, (i) => PLANK[i % 3]);
   return s;
 }
 function gallery() {
   const s = new Plan('gallery');
-  s.fill(-28, 4, -40, 56, 1, 4, (i, j, k) => (k == 3 ? RED : (i + k) % 2 ? CREAM : MUSTARD));
+  s.fill(-28, 4, -40, 56, 1, 4, (i, j, k) => {
+    if (k == 3) {
+      return RED;
+    }
+    if ((i + k) % 2) {
+      return CREAM;
+    }
+    return MUSTARD;
+  });
   for (const x of [-26, -12, 11, 25]) {
     s.fill(x, 0, -37, 1, 4, 1, STEEL);
   }
@@ -246,7 +272,15 @@ function cover() {
 // ---------- what never breaks and what is only looked at ----------
 // One batch for each of the nine places (the hall and the eight round it), hidden when the fog hides it
 function chunks(m, edge) {
-  const side = (v) => (v < -44.5 ? 0 : v > 44.5 ? 2 : 1),
+  const side = (v) => {
+      if (v < -44.5) {
+        return 0;
+      }
+      if (v > 44.5) {
+        return 2;
+      }
+      return 1;
+    },
     box = [
       [-edge, -44.5],
       [-44.5, 44.5],
@@ -377,10 +411,29 @@ function shell(parts, edge, r) {
       put(IRON, 0.5, LID + 0.6, u + l / 2, LID / 2, -0.12, 0.05);
       // a portrait in a frame of some colour, but not where the mall or the baths have their own wall. out: from the wall into the station
       if (i % 3 == 1) {
-        const tint = [RED, MUSTARD, SKYBLUE, PINK][(r() * 4) | 0],
-          own = q > 0 ? u > 46 : ax ? u < -61 : u > -66 && u < -45;
-        const face = ax ? (q > 0 ? Math.PI : 0) : (-q * Math.PI) / 2,
-          hung = (name, y, out, c?) => b.thing(name, ax ? u : at - q * out, y, ax ? at - q * out : u, face, 1.15, c);
+        const tint = [RED, MUSTARD, SKYBLUE, PINK][(r() * 4) | 0];
+        let own;
+        if (q > 0) {
+          own = u > 46;
+        } else if (ax) {
+          own = u < -61;
+        } else {
+          own = u > -66 && u < -45;
+        }
+
+        let face;
+        if (ax) {
+          if (q > 0) {
+            face = Math.PI;
+          } else {
+            face = 0;
+          }
+        } else {
+          face = (-q * Math.PI) / 2;
+        }
+        const hung = (name, y, out, c?) =>
+          b.thing(name, ax ? u : at - q * out, y, ax ? at - q * out : u, face, 1.15, c);
+
         if (!own) {
           hung('extra_frame', 2, 0.14, tint);
           hung('extra_portrait', 2.07, 0.22);

@@ -1034,8 +1034,18 @@ function streaks(e, a, b, w, f) {
   const straight = kind == 'dash' || kind == 'ribbon',
     N = straight ? 1 : clamp(Math.round(L / 1.7), 3, w < 1 ? 6 : 12);
   for (let i = 0; i < n; i++) {
-    const c = o.ink && i % 2 ? INK : o.slash && i == 1 ? INK : n > 1 && e.mix ? e.mix[i % e.mix.length] : e.pal[i % 2],
-      thick = (o.w || 0.7) * (w < 1 ? 1 : 1.5);
+    let c;
+    if (o.ink && i % 2) {
+      c = INK;
+    } else if (o.slash && i == 1) {
+      c = INK;
+    } else if (n > 1 && e.mix) {
+      c = e.mix[i % e.mix.length];
+    } else {
+      c = e.pal[i % 2];
+    }
+    const thick = (o.w || 0.7) * (w < 1 ? 1 : 1.5);
+
     if (straight && !o.full) {
       W[0] = W[1] = 0;
       LINE[kind](o, i, 0, 0.5);
@@ -1539,6 +1549,16 @@ const fx: Record<string, any> = {
       const shell = i % 3 == 0,
         a = rr(0.2, r * 0.35),
         v = ((shell ? rr(10, 17) : rr(3, 11)) * r) / 3;
+      let main;
+      if (tint) {
+        if (e.mix) {
+          main = pick(e.mix);
+        } else {
+          main = e.pal[i % 2];
+        }
+      } else {
+        main = o.c || '#8f8296';
+      }
       const q = soft.add(
         p.x + D.x * a,
         p.y + D.y * a,
@@ -1548,7 +1568,7 @@ const fx: Record<string, any> = {
         D.z * v,
         ((rr(0.35, 1) * r) / 2.8) * big,
         rr(0.5, 1),
-        tint ? (e.mix ? pick(e.mix) : e.pal[i % 2]) : o.c || '#8f8296',
+        main,
         tint ? e.pal[(i % 2) + 1] : o.c2 || '#3a2d44',
       );
       q.drag = 6.5;
@@ -1896,7 +1916,13 @@ const fx: Record<string, any> = {
       return;
     }
     hm = hmK = k ? 1.6 : 1;
-    hmc = k ? '#ff4d5e' : head ? YEL : '#fff';
+    if (k) {
+      hmc = '#ff4d5e';
+    } else if (head) {
+      hmc = YEL;
+    } else {
+      hmc = '#fff';
+    }
   },
   // whole screen tint. Never more than 2.5 a second, always gentle
   flash(c = '#fff', a = 0.4) {
@@ -2070,15 +2096,21 @@ const TRAIL: Record<string, any> = {
   rocket: {
     rate: 110,
     make(x, y, z) {
-      Math.random() < 0.5 ? rocket(x, y, z) : hot(x, y, z, 0.24, 0.14);
+      if (Math.random() < 0.5) {
+        rocket(x, y, z);
+      } else {
+        hot(x, y, z, 0.24, 0.14);
+      }
     },
   },
   meteor: {
     rate: 90,
     make(x, y, z) {
-      Math.random() < 0.4
-        ? meteor(x, y, z)
-        : hot(x + rr(-0.5, 0.5), y + rr(-0.5, 0.5), z + rr(-0.5, 0.5), rr(0.6, 1.1), 0.35);
+      if (Math.random() < 0.4) {
+        meteor(x, y, z);
+      } else {
+        hot(x + rr(-0.5, 0.5), y + rr(-0.5, 0.5), z + rr(-0.5, 0.5), rr(0.6, 1.1), 0.35);
+      }
     },
   },
   jet: {

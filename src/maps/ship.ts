@@ -55,7 +55,13 @@ const STEEL = ['#8a93b8', '#7d86ac'];
 // half her width at x
 const half = (x) => {
   const c = x + 0.5;
-  return c < -30 ? 9 : c <= 20 ? 11 : Math.round(11 * Math.sqrt(Math.max(0.2, 1 - ((c - 20) / 16) ** 2)));
+  if (c < -30) {
+    return 9;
+  }
+  if (c <= 20) {
+    return 11;
+  }
+  return Math.round(11 * Math.sqrt(Math.max(0.2, 1 - ((c - 20) / 16) ** 2)));
 };
 const aboard = (x, z) => x >= -34 && x < 34 && z >= -half(x) && z < half(x);
 const edge = (x, z) => !aboard(x + 1, z) || !aboard(x - 1, z) || !aboard(x, z + 1) || !aboard(x, z - 1);
@@ -94,13 +100,17 @@ function hullAndDeck(P, m, b) {
       if (!(side && door(x))) {
         for (let y = HOLD; y < DECK - 1; y++) {
           const port = y == 7 && (x + 99) % 5 == 0;
-          walls.set(
-            x,
-            y,
-            z,
-            port ? '#ffe27a' : y == HOLD ? '#b8403a' : y == DECK - 2 ? CREAM : '#3a4170',
-            port ? { glass: 1 } : {},
-          );
+          let colour2;
+          if (port) {
+            colour2 = '#ffe27a';
+          } else if (y == HOLD) {
+            colour2 = '#b8403a';
+          } else if (y == DECK - 2) {
+            colour2 = CREAM;
+          } else {
+            colour2 = '#3a4170';
+          }
+          walls.set(x, y, z, colour2, port ? { glass: 1 } : {});
         }
       }
       // a low bulwark, open where the stairs come up
@@ -130,7 +140,9 @@ function hullAndDeck(P, m, b) {
   // the keel and the side decks, smooth and never broken
   for (let x = -34, n = 1; x < 34; x += n) {
     const w = half(x);
-    for (n = 1; x + n < 34 && half(x + n) == w; n++) {}
+    for (n = 1; x + n < 34 && half(x + n) == w; n++) {
+      // only counts how long this width goes on
+    }
     b.box('#8a2f36', n, 3.9, w * 2, x + n / 2, 1.95, 0, 0);
     b.box('#23294a', n + 0.02, 1.06, w * 2 + 0.04, x + n / 2, 4.43, 0, 0);
     b.box('#565e86', n, 0.04, w * 2, x + n / 2, HOLD - 0.015, 0, 0);
@@ -198,7 +210,15 @@ function boxes(P, m) {
   ];
   const plans = [new Plan('aft'), new Plan('mid'), new Plan('fore')];
   for (const [x, z, h, c, open] of list) {
-    const s = plans[x < -8 ? 0 : x < 7 ? 1 : 2];
+    let choice;
+    if (x < -8) {
+      choice = 0;
+    } else if (x < 7) {
+      choice = 1;
+    } else {
+      choice = 2;
+    }
+    const s = plans[choice];
     for (let j = 0; j < h; j++) {
       can(s, x, DECK + j * 3, z, ...(BOXES[(c + j) % BOXES.length] as [string, string]), true);
     }
@@ -246,9 +266,18 @@ function tower(P) {
     t.set(q.x, q.y + DECK, q.z, q.c, { glass: q.glass, a: q.a, bx: q.bx, bz: q.bz });
   }
   const funnel = new Plan('funnel');
-  funnel.fill(-31, DECK + 15, -2, 3, 4, 3, (i, j, k) =>
-    i == 1 && k == 1 ? null : j == 2 ? CREAM : j == 3 ? '#23294a' : '#e8433f',
-  );
+  funnel.fill(-31, DECK + 15, -2, 3, 4, 3, (i, j, k) => {
+    if (i == 1 && k == 1) {
+      return null;
+    }
+    if (j == 2) {
+      return CREAM;
+    }
+    if (j == 3) {
+      return '#23294a';
+    }
+    return '#e8433f';
+  });
   P.push(t, funnel);
 }
 
@@ -577,7 +606,7 @@ export function match() {
     far = afar(m),
     surf = breaker(m);
   let smoke = 0;
-  m.tick = (t, raw) => {
+  m.tick = (t, _raw) => {
     lean();
     // the menu has no clock of its own
     const T = G.mode == 'menu' ? t : G.time,

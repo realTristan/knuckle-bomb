@@ -1,7 +1,7 @@
 // What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
-import { G, V, rng } from '../core.ts';
+import { G, V } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
 import type { Cell, MapData, Spot } from '../types/world.ts';
 import { shape, geo, hull as rind, painted, need, groupOf } from '../things.ts';
@@ -95,8 +95,23 @@ export function building(name, x0, z0, w, d, h, paint, glass, o: any = {}) {
   for (const [side, off, wide, fl = 0] of o.open || []) {
     for (let i = 0; i < wide; i++) {
       for (let y = 0; y < (fl ? 3 : 4); y++) {
-        const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i,
-          z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+        let x;
+        if (side == 'w') {
+          x = 0;
+        } else if (side == 'e') {
+          x = w - 1;
+        } else {
+          x = off + i;
+        }
+        let z;
+        if (side == 'n') {
+          z = 0;
+        } else if (side == 's') {
+          z = d - 1;
+        } else {
+          z = off + i;
+        }
+
         open.add(x + ',' + (fl * 5 + y) + ',' + z);
       }
     }
@@ -124,7 +139,17 @@ export function building(name, x0, z0, w, d, h, paint, glass, o: any = {}) {
         }
         const isGlass = edge && !corner && y < h && (y % 5 == 1 || y % 5 == 2) && c % 3 && c < n - 1 && !o.frame;
         const band = edge && (slab || y == 0 || y == h);
-        p.set(x0 + x, y, z0 + z, !edge ? o.floor || '#b9aec2' : isGlass ? glass : band ? o.band || CREAM : paint, {
+        let colour2;
+        if (!edge) {
+          colour2 = o.floor || '#b9aec2';
+        } else if (isGlass) {
+          colour2 = glass;
+        } else if (band) {
+          colour2 = o.band || CREAM;
+        } else {
+          colour2 = paint;
+        }
+        p.set(x0 + x, y, z0 + z, colour2, {
           glass: isGlass ? 1 : 0,
         });
       }
@@ -606,7 +631,13 @@ export function makeMaterials() {
 // What every map starts as. bx, bz: half its size, above 45 the grid gets wider, and again above 63, 95 at most. wait: seconds of quiet before broken blocks grow back.
 // The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
 export function newMap(kind, bx, bz, wait): MapData {
-  HALF = Math.max(bx, bz) < 46 ? 46 : Math.max(bx, bz) < 64 ? 64 : 96;
+  if (Math.max(bx, bz) < 46) {
+    HALF = 46;
+  } else if (Math.max(bx, bz) < 64) {
+    HALF = 64;
+  } else {
+    HALF = 96;
+  }
   N = HALF * 2;
   return {
     kind,
@@ -653,7 +684,15 @@ export const spot = (x, y, z, yaw?) => {
 
 export function planter(s, x, z, w, d) {
   s.fill(x, 0, z, w, 1, d, CREAM);
-  s.fill(x, 1, z, w, 1, d, (i, j, k) => ((i * 3 + k * 5) % 4 == 1 ? '#ff6fa8' : (i + k) % 2 ? '#2fb56b' : '#35c46a'));
+  s.fill(x, 1, z, w, 1, d, (i, j, k) => {
+    if ((i * 3 + k * 5) % 4 == 1) {
+      return '#ff6fa8';
+    }
+    if ((i + k) % 2) {
+      return '#2fb56b';
+    }
+    return '#35c46a';
+  });
 }
 export function crateStack(s, x, z) {
   const c = (i, j, k) => ((i + j + k) % 2 ? '#d99a52' : '#c6823c');

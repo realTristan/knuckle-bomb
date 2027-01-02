@@ -45,7 +45,19 @@ function hall() {
           continue;
         }
         const pane = !pier && (y == 6 || y == 7);
-        s.set(x, y, z, pane ? GLASS : y == 0 || y == HH - 1 ? SLATE : pier ? SLATE2 : y == 4 ? YELLOW : CONC, {
+        let colour;
+        if (pane) {
+          colour = GLASS;
+        } else if (y == 0 || y == HH - 1) {
+          colour = SLATE;
+        } else if (pier) {
+          colour = SLATE2;
+        } else if (y == 4) {
+          colour = YELLOW;
+        } else {
+          colour = CONC;
+        }
+        s.set(x, y, z, colour, {
           glass: pane ? 1 : 0,
         });
       }
@@ -70,13 +82,21 @@ function control() {
           continue;
         }
         const pane = (y == 1 || y == 2) && (x == 53 || z == -66) && x % 4 != 1 && z % 4 != 3;
-        s.set(x, y, z, pane ? GLASS : y ? CONC : SLATE, { glass: pane ? 1 : 0 });
+        let colour2;
+        if (pane) {
+          colour2 = GLASS;
+        } else if (y) {
+          colour2 = CONC;
+        } else {
+          colour2 = SLATE;
+        }
+        s.set(x, y, z, colour2, { glass: pane ? 1 : 0 });
       }
     }
   }
   // up to the roof, and from there over to the gallery
   rise(s, 49, 0, -65, 5, 2, 'w', 1, (i) => (i % 2 ? SLATE : SLATE2));
-  s.fill(54, 4, -68, 12, 1, 3, (i, j, k) => (i % 4 == 3 ? YELLOW : SLATE2));
+  s.fill(54, 4, -68, 12, 1, 3, (i, _j, _k) => (i % 4 == 3 ? YELLOW : SLATE2));
   s.fill(59, 0, -67, 1, 4, 1, (i, j) => (j % 2 ? YELLOW : SLATE));
   return s;
 }
@@ -470,15 +490,31 @@ function controls(b, glow, hang, post) {
         y = 1.55 + j * 1.25,
         bad = i == 1 && j == 1;
       s.box(INK, 0.16, 1.1, 1.85, 46.09, y, z, 0.04);
-      on.box(bad ? '#ff4d4d' : (i + j) % 2 ? '#1f6f4a' : '#215b80', 0.04, 0.9, 1.65, 46.2, y, z, 0);
-      const line = bad ? CREAM : (i + j) % 2 ? LIME : '#6fe8ff',
-        pts = [
-          [-0.65, -0.15],
-          [-0.3, 0.15],
-          [-0.05, -0.1],
-          [0.25, 0.25],
-          [0.65, ((i * 2 + j) % 3) * 0.15 - 0.15],
-        ];
+      let colour3;
+      if (bad) {
+        colour3 = '#ff4d4d';
+      } else if ((i + j) % 2) {
+        colour3 = '#1f6f4a';
+      } else {
+        colour3 = '#215b80';
+      }
+      on.box(colour3, 0.04, 0.9, 1.65, 46.2, y, z, 0);
+      let line;
+      if (bad) {
+        line = CREAM;
+      } else if ((i + j) % 2) {
+        line = LIME;
+      } else {
+        line = '#6fe8ff';
+      }
+      const pts = [
+        [-0.65, -0.15],
+        [-0.3, 0.15],
+        [-0.05, -0.1],
+        [0.25, 0.25],
+        [0.65, ((i * 2 + j) % 3) * 0.15 - 0.15],
+      ];
+
       if (!bad) {
         for (let k = 1; k < pts.length; k++) {
           on.beam(
@@ -613,7 +649,7 @@ function pylons(b, post) {
   }
 }
 // pipes from the towers into the hall, high over the way between them
-function pipes(b, hang, post) {
+function pipes(b, hang, _post) {
   for (const [x, z0, c] of [
     [68.5, -75.7, YELLOW],
     [71, -76.6, SLIME],

@@ -25,7 +25,15 @@ export function rounded(w, h, d, r = 0.08) {
       const H = half[j],
         k = Math.round(((p[j] / H + 1) * n) / 2),
         m = Math.min(k, n - k);
-      p[j] = (2 * k < n ? -1 : 1) * (H - (m == 0 ? 0 : m == 1 && n == 5 ? r * 0.3 : r));
+      let choice;
+      if (m == 0) {
+        choice = 0;
+      } else if (m == 1 && n == 5) {
+        choice = r * 0.3;
+      } else {
+        choice = r;
+      }
+      p[j] = (2 * k < n ? -1 : 1) * (H - choice);
       q[j] = p[j] - Math.max(r - H, Math.min(H - r, p[j]));
     }
     const l = Math.hypot(q[0], q[1], q[2]) || 1;

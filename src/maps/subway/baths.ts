@@ -10,7 +10,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
-import { Plan, Batch, rise, palm, umbrella, mats, INK, CREAM } from '../../world/build.ts';
+import { Plan, Batch, rise, palm, umbrella, mats, INK } from '../../world/build.ts';
 import { tiles, flat, disc, word, tube } from './kit.ts';
 
 const MARBLE = '#f6ead6',
@@ -79,7 +79,15 @@ function hall() {
   // ---------- the arcade in the south, walked on top
   for (const x of COLS) {
     for (const z of [86, 89]) {
-      s.fill(x, 0, z, 1, 4, 1, (i, j) => (j == 0 ? DEEP : j == 3 ? GOLD : MARBLE));
+      s.fill(x, 0, z, 1, 4, 1, (i, j) => {
+        if (j == 0) {
+          return DEEP;
+        }
+        if (j == 3) {
+          return GOLD;
+        }
+        return MARBLE;
+      });
       for (const d of [-1, 1]) {
         if (x + d > 53 && x + d < 86) {
           s.set(x + d, 3, z, MARBLE);
@@ -87,7 +95,15 @@ function hall() {
       }
     }
   }
-  s.fill(54, 4, 86, 32, 1, 4, (i, j, k) => (k == 0 || k == 3 ? AQUA : (i + k) & 1 ? MARBLE : SHADE));
+  s.fill(54, 4, 86, 32, 1, 4, (i, j, k) => {
+    if (k == 0 || k == 3) {
+      return AQUA;
+    }
+    if ((i + k) & 1) {
+      return MARBLE;
+    }
+    return SHADE;
+  });
   const up = (i) => (i % 2 ? MARBLE : SHADE);
   rise(s, 49, 0, 86, 5, 3, 'e', 1, up);
   rise(s, 86, 0, 86, 5, 3, 'w', 1, up);
@@ -106,12 +122,28 @@ function hall() {
   }
 
   // ---------- changing cabins between the two gates
-  const wall = (i, j) => (j == 2 ? GOLD : j ? AQUA : DEEP);
+  const wall = (i, j) => {
+    if (j == 2) {
+      return GOLD;
+    }
+    if (j) {
+      return AQUA;
+    }
+    return DEEP;
+  };
   s.fill(64, 0, 46, 13, 3, 1, wall);
   for (const x of [64, 68, 72, 76]) {
     s.fill(x, 0, 47, 1, 3, 2, wall);
   }
-  s.fill(64, 3, 46, 13, 1, 3, (i, j, k) => (k == 2 ? MARBLE : i & 1 ? CORAL : '#ff9487'));
+  s.fill(64, 3, 46, 13, 1, 3, (i, j, k) => {
+    if (k == 2) {
+      return MARBLE;
+    }
+    if (i & 1) {
+      return CORAL;
+    }
+    return '#ff9487';
+  });
 
   // ---------- the counter of the bar
   const counter = (i, j, k) => ((i + k) & 1 ? CORAL : MARBLE);

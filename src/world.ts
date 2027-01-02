@@ -22,7 +22,6 @@ import {
   INK,
   YEL,
   CREAM,
-  PINK,
 } from './world/build.ts';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
@@ -40,7 +39,7 @@ const col = new THREE.Color(),
   tmpQ = new THREE.Quaternion();
 const tmpS = V(),
   tmpP = V(),
-  tmpE = new THREE.Euler();
+  _tmpE = new THREE.Euler();
 
 let M: MapData = null; // the map in use
 let env = null; // sky, sea, sun, overlays shared by all maps
@@ -270,7 +269,11 @@ function finish(map, plans) {
   const taken = new Set<string>();
   for (const p of [...plans].reverse()) {
     for (const k of [...p.cells.keys()]) {
-      taken.has(k) ? p.cells.delete(k) : taken.add(k);
+      if (taken.has(k)) {
+        p.cells.delete(k);
+      } else {
+        taken.add(k);
+      }
     }
   }
   for (const p of plans) {
@@ -684,7 +687,7 @@ function checkSigns(m) {
 
 // ------------------------------------------------------------------ breaking
 
-const cubeV = V(),
+const _cubeV = V(),
   BUDGET = { cubes: 0, smoke: 0 };
 function chunk(m, id, vx, vy, vz) {
   if (BUDGET.cubes <= 0 || !G.fx?.cube) {
@@ -1346,7 +1349,15 @@ function stepRipple(m, dt) {
     }
     const t = (m.popT[id] += dt) / POP,
       u = t - 1;
-    writeScale(m, id, t >= 1 ? 1 : t <= 0 ? 0.01 : Math.max(0.01, 1 + 2.7 * u * u * u + 1.7 * u * u));
+    let choice;
+    if (t >= 1) {
+      choice = 1;
+    } else if (t <= 0) {
+      choice = 0.01;
+    } else {
+      choice = Math.max(0.01, 1 + 2.7 * u * u * u + 1.7 * u * u);
+    }
+    writeScale(m, id, choice);
     if (t < 1) {
       L[k++] = id;
     }
@@ -1873,9 +1884,9 @@ function ray(o, d, max = 200) {
     nz = 0,
     post = null;
   // the box of the arena: start at its edge when outside, stop at its edge when inside
+  const inside = Math.abs(o.x) <= M.bx && Math.abs(o.z) <= M.bz;
   let t0 = 0,
     t1 = max,
-    inside = Math.abs(o.x) <= M.bx && Math.abs(o.z) <= M.bz,
     bx = 0,
     bz = 0;
   for (const a of [0, 2]) {
@@ -1973,7 +1984,15 @@ function ray(o, d, max = 200) {
       if (i >= 0 && k >= 0 && i < N && k < N && j >= 0 && j < TALL) {
         const v = M.grid[cellAt(i, j, k)];
         if (v && filled(v)) {
-          const id = v == STATIC ? -1 : v >= PUT ? -2 - cellAt(i, j, k) : v - 1; // below -1: a put block
+          let id;
+          if (v == STATIC) {
+            id = -1;
+          } else if (v >= PUT) {
+            id = -2 - cellAt(i, j, k);
+          } else {
+            id = v - 1;
+          }
+          // below -1: a put block
           if (id < 0 || !M.slope[id]) {
             return {
               t,
@@ -2056,9 +2075,19 @@ function setFloor(k) {
   }
 }
 function stepMood(raw) {
-  const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day',
-    T = MOODS[k] || (k == 'day' && world.wx) || M.day,
+  let k;
+  if (mood != 'day') {
+    k = mood;
+  } else if (floor == 'lava' || warn > 0) {
+    k = 'lava';
+  } else if (icy) {
+    k = 'ice';
+  } else {
+    k = 'day';
+  }
+  const T = MOODS[k] || (k == 'day' && world.wx) || M.day,
     a = 1 - Math.exp(-raw * (warn > 0 ? 0.6 : 2));
+
   if (warn > 0) {
     warn -= raw;
   }
@@ -2306,7 +2335,17 @@ function shrink(k) {
   );
   m.spots = Object.fromEntries(
     Object.entries(m.spots)
-      .map(([n, q]) => [n, Array.isArray(q) ? q.filter(near) : near(q) ? q : null])
+      .map(([n, q]) => {
+        let choice3;
+        if (Array.isArray(q)) {
+          choice3 = q.filter(near);
+        } else if (near(q)) {
+          choice3 = q;
+        } else {
+          choice3 = null;
+        }
+        return [n, choice3];
+      })
       .filter((e) => e[1]),
   );
   Object.assign(m.spots, cars);
@@ -2425,8 +2464,16 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
+  let choice2;
+  if (mode == 'practice') {
+    choice2 = 'yard';
+  } else if (mode == 'menu') {
+    choice2 = G.maps.behind();
+  } else {
+    choice2 = G.mapId;
+  }
   use(
-    mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId,
+    choice2,
     mode == 'practice' || mode == 'duel' || mode == 'zombie' ? mode : 'match',
     mode == 'match' || mode == 'horror' ? G.mapSize : 'l',
   );

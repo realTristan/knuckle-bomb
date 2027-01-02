@@ -1,5 +1,5 @@
 // An old temple deep in the jungle: a pyramid to climb and to go into, a river with crocodiles, spikes, and a stone head that spits boulders.
-import { Points, PointsMaterial, BufferGeometry, Float32BufferAttribute, Group } from 'three';
+import { Points, PointsMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
 import { G, V, rng } from '../core.ts';
 import {
   Plan,
@@ -11,7 +11,6 @@ import {
   land,
   tidy,
   newMap,
-  fix,
   spot,
   hash,
   thing,
@@ -56,7 +55,19 @@ const SPIKES = [
   ROUND = 3.6;
 const spikeUp = (i, t) => {
   const s = (t + i * 0.9) % ROUND;
-  return s < 1.9 ? 0 : s < 2.4 ? 0.15 : s < 2.5 ? 0.15 + (s - 2.4) * 8.5 : s < 3.4 ? 1 : (ROUND - s) * 5;
+  if (s < 1.9) {
+    return 0;
+  }
+  if (s < 2.4) {
+    return 0.15;
+  }
+  if (s < 2.5) {
+    return 0.15 + (s - 2.4) * 8.5;
+  }
+  if (s < 3.4) {
+    return 1;
+  }
+  return (ROUND - s) * 5;
 };
 // the boulder: out of the mouth, down the lane, into the hole at its end. Then the next one
 const LANE = -21,
@@ -75,8 +86,23 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   const p = building(name, x0, z0, w, d, h, paint, glass, o);
   for (const [side, off, wide, fl = 0] of o.open) {
     for (let i = 0; i < wide; i++) {
-      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i,
-        z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+      let x;
+      if (side == 'w') {
+        x = 0;
+      } else if (side == 'e') {
+        x = w - 1;
+      } else {
+        x = off + i;
+      }
+      let z;
+      if (side == 'n') {
+        z = 0;
+      } else if (side == 's') {
+        z = d - 1;
+      } else {
+        z = off + i;
+      }
+
       p.del(x0 + x, fl * 5 + (fl ? 3 : 4), z0 + z);
     }
   }
@@ -101,11 +127,17 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   return p;
 }
 
-function pyramid(P, m, b) {
+function pyramid(P, _m, _b) {
   const s = new Plan('pyramid'),
     top = (x, z) => {
       const d = Math.max(Math.abs(x), Math.abs(z));
-      return d > 15 ? -1 : d <= 5 ? 17 : Math.floor((15.9 - d) / 2) * 3 + 2;
+      if (d > 15) {
+        return -1;
+      }
+      if (d <= 5) {
+        return 17;
+      }
+      return Math.floor((15.9 - d) / 2) * 3 + 2;
     };
   for (let x = -15; x <= 15; x++) {
     for (let z = -15; z <= 15; z++) {
@@ -117,16 +149,15 @@ function pyramid(P, m, b) {
           }
         }
         if (skin) {
-          s.set(
-            x,
-            y,
-            z,
-            y % 3 == 2 && Math.max(Math.abs(x), Math.abs(z)) % 2 && (x + z) % 4 == 0
-              ? RED
-              : y % 3 == 1 && hash(9, x * 31 + y * 7 + z * 131) < 0.05
-                ? JADE
-                : stone(x, y, z),
-          );
+          let colour;
+          if (y % 3 == 2 && Math.max(Math.abs(x), Math.abs(z)) % 2 && (x + z) % 4 == 0) {
+            colour = RED;
+          } else if (y % 3 == 1 && hash(9, x * 31 + y * 7 + z * 131) < 0.05) {
+            colour = JADE;
+          } else {
+            colour = stone(x, y, z);
+          }
+          s.set(x, y, z, colour);
         }
       }
     }
@@ -219,9 +250,15 @@ function pyramid(P, m, b) {
   ]) {
     s.fill(x, 18, z, 1, 5, 1, (i, j) => (j == 2 ? RED : stone(x, j, z)));
   }
-  s.fill(-5, 23, -5, 11, 1, 11, (i, j, k) =>
-    i > 3 && i < 7 && k > 3 && k < 7 ? null : (i + k) % 2 ? RED : stone(i, 23, k),
-  );
+  s.fill(-5, 23, -5, 11, 1, 11, (i, j, k) => {
+    if (i > 3 && i < 7 && k > 3 && k < 7) {
+      return null;
+    }
+    if ((i + k) % 2) {
+      return RED;
+    }
+    return stone(i, 23, k);
+  });
   s.fill(-4, 24, -4, 9, 1, 9, (i, j, k) => (i == 0 || i == 8 || k == 0 || k == 8 ? stone(i, 24, k) : null));
   for (const [x, z] of [
     [-5, -5],
@@ -389,7 +426,15 @@ export function match() {
   P.push(t2);
   const court = new Plan('court');
   for (const x of [-44, -32]) {
-    court.fill(x, 0, 2, 3, 8, 20, (i, j, k) => (j > 5 && (k + 1) % 5 > 2 ? null : j == 5 ? RED : stone(x + i, j, k)));
+    court.fill(x, 0, 2, 3, 8, 20, (i, j, k) => {
+      if (j > 5 && (k + 1) % 5 > 2) {
+        return null;
+      }
+      if (j == 5) {
+        return RED;
+      }
+      return stone(x + i, j, k);
+    });
   }
   for (const [x, z] of [
     [-41, 11],
@@ -424,8 +469,16 @@ export function match() {
     const t = u / 150,
       x = 4 + t * 34,
       z = 33 + Math.sin(t * 7) * 4,
-      y = Math.abs(Math.sin(t * Math.PI * 2.5 + 0.25)) * 8 + t * 2,
-      c = Math.floor(u / 6) % 3 ? JADE : Math.floor(u / 6) % 2 ? YEL : '#24977a';
+      y = Math.abs(Math.sin(t * Math.PI * 2.5 + 0.25)) * 8 + t * 2;
+    let c;
+    if (Math.floor(u / 6) % 3) {
+      c = JADE;
+    } else if (Math.floor(u / 6) % 2) {
+      c = YEL;
+    } else {
+      c = '#24977a';
+    }
+
     for (let i = -2; i < 2; i++) {
       for (let j = -3; j < 1; j++) {
         for (let k = -2; k < 2; k++) {
@@ -436,9 +489,15 @@ export function match() {
       }
     }
   }
-  snake.fill(36, 7, 33, 6, 5, 7, (i, j, k) =>
-    ((i == 0 || i == 5) && (j == 0 || j == 4)) || (j == 1 && k > 3) ? null : j == 0 ? '#e9d9a0' : JADE,
-  );
+  snake.fill(36, 7, 33, 6, 5, 7, (i, j, k) => {
+    if (((i == 0 || i == 5) && (j == 0 || j == 4)) || (j == 1 && k > 3)) {
+      return null;
+    }
+    if (j == 0) {
+      return '#e9d9a0';
+    }
+    return JADE;
+  });
   for (const x of [36, 41]) {
     snake.fill(x, 10, 38, 1, 1, 1, '#ff3b2f');
   }
@@ -763,8 +822,16 @@ export function match() {
   };
   const heard = (T, z) => {
     SPIKES.forEach((q, i) => {
-      const k = spikeUp(i, T),
-        s = !k ? 0 : k <= 0.15 ? 1 : 2;
+      const k = spikeUp(i, T);
+      let s;
+      if (!k) {
+        s = 0;
+      } else if (k <= 0.15) {
+        s = 1;
+      } else {
+        s = 2;
+      }
+
       if (s == tips[i]) {
         return;
       }
@@ -777,7 +844,15 @@ export function match() {
       tips[i] = s;
     });
     // 1 rolling, 2 going into the hole
-    const now = z === null ? 0 : T % EVERY < ROLL - 0.25 ? 1 : 2;
+    let now;
+    if (z === null) {
+      now = 0;
+    } else if (T % EVERY < ROLL - 0.25) {
+      now = 1;
+    } else {
+      now = 2;
+    }
+
     if (now && now != roll) {
       thud(ball.position);
     }

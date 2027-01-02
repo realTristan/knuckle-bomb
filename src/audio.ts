@@ -193,7 +193,7 @@ function sweep() {
     }
   }
 }
-function voice(name, vol, pan, cutoff, pitch, bus, dur?) {
+function voice(name, vol, pan, cutoff, pitch, bus, _dur?) {
   const c = X.ctx,
     v: Voice = {
       name,
@@ -1829,14 +1829,16 @@ for (const k in FAR) {
 const ofGun = (name, w) => {
   const more = S[w + '_' + name],
     base = name == 'hit' || name == 'head' || name == 'ko' ? () => S[name](feelOf(w)) : S[name];
-  return !more
-    ? base
-    : name == 'reload'
-      ? more
-      : () => {
-          base();
-          more();
-        };
+  if (!more) {
+    return base;
+  }
+  if (name == 'reload') {
+    return more;
+  }
+  return () => {
+    base();
+    more();
+  };
 };
 const dressed = (base, name, skin) => {
   const D = ALL[skin],
@@ -1932,8 +1934,16 @@ function company() {
   return false;
 }
 function quiet() {
-  const over = G.mode != 'menu' && G.phase != 'results' && MENUS.has(G.screen),
-    to = !over ? 1 : company() ? 0.2 : 0;
+  const over = G.mode != 'menu' && G.phase != 'results' && MENUS.has(G.screen);
+  let to;
+  if (!over) {
+    to = 1;
+  } else if (company()) {
+    to = 0.2;
+  } else {
+    to = 0;
+  }
+
   if (to == X.level) {
     return;
   }
@@ -2020,16 +2030,24 @@ function bar(s, t) {
     }
     // the hook: the same four bars with a new end each time, so it sticks
     const hook = [
-        [0, 0],
-        [3, 0],
-        [6, 3],
-        [8, 5],
-        [10, 3],
-        [12, 0],
-        [14, 7],
-      ],
-      up = m % 4 == 3 ? 5 : m % 4 == 1 ? 3 : 0,
-      hit = hook.find((x) => x[0] == b);
+      [0, 0],
+      [3, 0],
+      [6, 3],
+      [8, 5],
+      [10, 3],
+      [12, 0],
+      [14, 7],
+    ];
+    let up;
+    if (m % 4 == 3) {
+      up = 5;
+    } else if (m % 4 == 1) {
+      up = 3;
+    } else {
+      up = 0;
+    }
+    const hit = hook.find((x) => x[0] == b);
+
     if (hit && (part != 0 || room || m >= 4)) {
       const f = 329.6 * semi(hit[1] + (b > 9 ? up : 0) + (part == 3 && m % 8 > 3 ? 12 : 0));
       play('square', f, 0.11, 0.13, { lp: 2600 });
@@ -2097,8 +2115,18 @@ function music() {
     t = c.currentTime;
   const left = G.endsAt - G.time,
     rush = G.mode == 'match' && G.phase == 'play' && left < 30;
-  const bpm = G.mode == 'menu' ? 132 : G.mode == 'horror' && G.phase == 'play' ? 72 : rush ? 156 : 138,
-    S16 = 60 / bpm / 4;
+  let bpm;
+  if (G.mode == 'menu') {
+    bpm = 132;
+  } else if (G.mode == 'horror' && G.phase == 'play') {
+    bpm = 72;
+  } else if (rush) {
+    bpm = 156;
+  } else {
+    bpm = 138;
+  }
+  const S16 = 60 / bpm / 4;
+
   spb = 60 / bpm;
   if (rush) {
     heat = Math.max(heat, 0.75);
@@ -2205,6 +2233,18 @@ const audio: Record<string, any> = {
       g.setTargetAtTime(SIDE * 0.6, t, 0.01);
       g.setTargetAtTime(SIDE, t + 0.12, 0.15);
     }
+    let bus;
+    if (shown) {
+      bus = X.ui;
+    } else if (!gun) {
+      bus = X.sfx;
+    } else if (o.own) {
+      bus = X.own;
+    } else if (cutoff < 9000) {
+      bus = X.far;
+    } else {
+      bus = X.rest;
+    }
     perform(
       recipe,
       o.own ? name + '*' : name,
@@ -2213,7 +2253,7 @@ const audio: Record<string, any> = {
       pan,
       cutoff,
       clamp(o.pitch || 1, 0.25, 4) * turn * (G.squeaky?.(o) ? 1.55 : 1),
-      shown ? X.ui : !gun ? X.sfx : o.own ? X.own : cutoff < 9000 ? X.far : X.rest,
+      bus,
       !!o.own || !gun,
     );
   },
@@ -2379,6 +2419,18 @@ audio.test = {
       half = REACH[name] || 13,
       v = vol * (LOUD[name] || 1) * (far ? 0.85 / (1 + (far / half) ** 2) : 1),
       cut = far ? Math.max(400, 17000 * Math.exp(-far / (half * 1.5))) : 20000;
+    let route;
+    if (!S[name]) {
+      route = X.ui;
+    } else if (!gun) {
+      route = X.sfx;
+    } else if (!far) {
+      route = X.own;
+    } else if (cut < 9000) {
+      route = X.far;
+    } else {
+      route = X.rest;
+    }
     perform(
       S[name] ? dressed(S[name], name, skin) : UI[name],
       name + (far ? '' : '*'),
@@ -2387,7 +2439,7 @@ audio.test = {
       0,
       cut,
       1,
-      !S[name] ? X.ui : !gun ? X.sfx : !far ? X.own : cut < 9000 ? X.far : X.rest,
+      route,
       !far,
     );
   },
@@ -2421,7 +2473,15 @@ export function init() {
     audio.intensity = Math.min(1, audio.intensity + v);
   };
   G.on('die', (d) => {
-    warmer(d.by === G.me ? 0.2 : d.id === G.me ? 0 : 0.04);
+    let choice3;
+    if (d.by === G.me) {
+      choice3 = 0.2;
+    } else if (d.id === G.me) {
+      choice3 = 0;
+    } else {
+      choice3 = 0.04;
+    }
+    warmer(choice3);
     if (d.by === G.me && d.id !== G.me) {
       audio.play('ko', { own: 1, w: d.w });
     }

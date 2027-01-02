@@ -45,7 +45,7 @@ const inRiver = (x, z) => {
   return r && !(z > FORD[0] && z < FORD[1]) && Math.abs(x - r[0]) < r[1];
 };
 
-function volcano(P, m, b) {
+function volcano(P, m, _b) {
   const s = new Plan('volcano'),
     H = 21,
     r0 = (y) => 15.5 - y * 0.52;
@@ -54,8 +54,16 @@ function volcano(P, m, b) {
       for (let z = -17; z <= 17; z++) {
         const a = Math.atan2(z, x),
           d = Math.hypot(x, z),
-          out = r0(y) + Math.sin(a * 5 + y * 0.35) * 0.7 + Math.sin(a * 11) * 0.35,
-          inn = y < 12 ? Math.max(out - 2.3, 0) : y == 12 ? 0 : 2.9;
+          out = r0(y) + Math.sin(a * 5 + y * 0.35) * 0.7 + Math.sin(a * 11) * 0.35;
+        let inn;
+        if (y < 12) {
+          inn = Math.max(out - 2.3, 0);
+        } else if (y == 12) {
+          inn = 0;
+        } else {
+          inn = 2.9;
+        }
+
         if (d > out || d < inn) {
           continue;
         }
@@ -64,18 +72,17 @@ function volcano(P, m, b) {
         if (y > 13 && !edge && d > 4.1) {
           continue;
         }
-        s.set(
-          x,
-          y,
-          z,
-          y > H - 2
-            ? '#ff7a2f'
-            : y == H - 2
-              ? '#c8402f'
-              : hash(5, Math.round(a * 9) * 31 + (y >> 1)) < 0.07 && edge
-                ? '#ff8a3c'
-                : rock(x, y, z),
-        );
+        let colour2;
+        if (y > H - 2) {
+          colour2 = '#ff7a2f';
+        } else if (y == H - 2) {
+          colour2 = '#c8402f';
+        } else if (hash(5, Math.round(a * 9) * 31 + (y >> 1)) < 0.07 && edge) {
+          colour2 = '#ff8a3c';
+        } else {
+          colour2 = rock(x, y, z);
+        }
+        s.set(x, y, z, colour2);
       }
     }
   }
@@ -155,13 +162,20 @@ function silo(P, m, b) {
     for (let z = -8; z <= 8; z++) {
       const d = Math.hypot(x, z);
       if (d < 8.6) {
-        for (let y = 0; y < (d > 7.5 ? 6 : d > 3.6 ? 1 : 0); y++) {
-          s.set(
-            X + x,
-            y,
-            Z + z,
-            y == 5 ? stripe(Math.round(Math.atan2(z, x) * 4) + 20) : y == 2 ? '#ff5a8c' : steel(x, y, z),
-          );
+        let tall = d > 3.6 ? 1 : 0;
+        if (d > 7.5) {
+          tall = 6;
+        }
+        for (let y = 0; y < tall; y++) {
+          let colour3;
+          if (y == 5) {
+            colour3 = stripe(Math.round(Math.atan2(z, x) * 4) + 20);
+          } else if (y == 2) {
+            colour3 = '#ff5a8c';
+          } else {
+            colour3 = steel(x, y, z);
+          }
+          s.set(X + x, y, Z + z, colour3);
         }
       }
     }
@@ -224,7 +238,15 @@ function hall(name, x0, z0, w, d, paint, band, floor, doors) {
           continue;
         }
         const glass = !(ex && ez) && (y == 2 || y == 3) && c % 3;
-        s.set(x0 + x, y, z0 + z, glass ? '#ffb02e' : y == 0 ? band : paint, { glass: glass ? 1 : 0 });
+        let colour4;
+        if (glass) {
+          colour4 = '#ffb02e';
+        } else if (y == 0) {
+          colour4 = band;
+        } else {
+          colour4 = paint;
+        }
+        s.set(x0 + x, y, z0 + z, colour4, { glass: glass ? 1 : 0 });
       }
     }
   }
@@ -305,13 +327,15 @@ export function match() {
         tree.fill(x - 4 + i, H + 1, z - 4 + k, 1, 5, 1, '#8d5a3a');
       }
     }
-    tree.fill(x - 4, H + 6, z - 4, 10, 1, 10, (i, j, k) =>
-      i > 3 && i < 6 && k > 3 && k < 6
-        ? null
-        : Math.max(Math.abs(i - 4.5), Math.abs(k - 4.5)) % 2 > 1
-          ? '#e0b45a'
-          : '#cf9f45',
-    );
+    tree.fill(x - 4, H + 6, z - 4, 10, 1, 10, (i, j, k) => {
+      if (i > 3 && i < 6 && k > 3 && k < 6) {
+        return null;
+      }
+      if (Math.max(Math.abs(i - 4.5), Math.abs(k - 4.5)) % 2 > 1) {
+        return '#e0b45a';
+      }
+      return '#cf9f45';
+    });
     rise(tree, rx, 0, rz, 7, 4, dir, 1, () => '#c98a52', 9);
   });
   P.push(tree);
@@ -335,7 +359,11 @@ export function match() {
         row(x, was[0], z);
       }
       if (was && was[1] != (ax ? z : x)) {
-        ax ? row(x, y, was[1]) : row(was[1], y, z);
+        if (ax) {
+          row(x, y, was[1]);
+        } else {
+          row(was[1], y, z);
+        }
       }
       row(x, y, z);
       was = [y, ax ? z : x];
@@ -417,7 +445,15 @@ export function match() {
     [51, 18, 1, 4],
     [-6, -44, 3, 1],
   ]) {
-    bush.fill(x, 0, z, w, 2, d, (i, j, k) => (j && (i + k) % 3 == 1 ? null : j ? LEAF[(i + k) % 3] : '#8b84a0'));
+    bush.fill(x, 0, z, w, 2, d, (i, j, k) => {
+      if (j && (i + k) % 3 == 1) {
+        return null;
+      }
+      if (j) {
+        return LEAF[(i + k) % 3];
+      }
+      return '#8b84a0';
+    });
   }
   for (const [x, z] of [
     [-31, -40],
@@ -541,8 +577,16 @@ export function match() {
   let stage = 0;
   m.tick = (t) => {
     const c = G.time % 24,
-      on = c > 20 && c < 22.5,
-      now = on ? 2 : c > 18.5 && c <= 20 ? 1 : 0;
+      on = c > 20 && c < 22.5;
+    let now;
+    if (on) {
+      now = 2;
+    } else if (c > 18.5 && c <= 20) {
+      now = 1;
+    } else {
+      now = 0;
+    }
+
     if (now != stage && G.mode != 'menu' && G.phase == 'play') {
       stage = now;
       if (now) {
@@ -665,9 +709,18 @@ export const duel = () =>
     tiles: ['#d8b98a', '#e0a884', '#a8c98a', '#3a2f4f', '#ff8a3c'],
     cover(both, hole, capped, S) {
       // stone heads and pipes
-      both(-14, 0, 9, 5, 5, 2, (i, j) =>
-        j == 4 ? CREAM : j == 3 && i % 2 ? YEL : j == 1 && i > 0 && i < 4 ? INK : S.tower,
-      );
+      both(-14, 0, 9, 5, 5, 2, (i, j) => {
+        if (j == 4) {
+          return CREAM;
+        }
+        if (j == 3 && i % 2) {
+          return YEL;
+        }
+        if (j == 1 && i > 0 && i < 4) {
+          return INK;
+        }
+        return S.tower;
+      });
       both(-3, 0, 9, 4, 2, 1, capped(S.low, 1));
       both(5, 0, 8, 2, 5, 2, capped(S.tower, 4));
       both(9, 0, 11, 3, 2, 1, capped(S.low, 1));

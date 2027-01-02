@@ -39,7 +39,17 @@ function room(s, x0, z0, w, d, gap, wall) {
           continue;
         }
         const slit = y == 2 && !(ex && ez) && (ex ? z : x) % 4 == 1;
-        s.set(x, y, z, slit ? GLASS : y == 0 ? DARK : ex && ez ? OLIVE : wall(ex ? z : x, y), { glass: slit ? 1 : 0 });
+        let colour;
+        if (slit) {
+          colour = GLASS;
+        } else if (y == 0) {
+          colour = DARK;
+        } else if (ex && ez) {
+          colour = OLIVE;
+        } else {
+          colour = wall(ex ? z : x, y);
+        }
+        s.set(x, y, z, colour, { glass: slit ? 1 : 0 });
       }
     }
   }
@@ -57,7 +67,15 @@ function house() {
     (x, y, z) =>
       (z == -80 && within(x, 54, 58) && (y < 3 || within(x, 55, 57))) ||
       ((x == 50 || x == 65) && within(z, -87, -84) && y < 3),
-    (u, y) => (y == 3 ? KHAKI2 : (u + y) % 2 ? KHAKI : '#cbc39f'),
+    (u, y) => {
+      if (y == 3) {
+        return KHAKI2;
+      }
+      if ((u + y) % 2) {
+        return KHAKI;
+      }
+      return '#cbc39f';
+    },
   );
   // the barracks
   room(

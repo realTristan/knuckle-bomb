@@ -28,7 +28,13 @@ const GLASS = '#c58cff',
 // calm walls: one stone, a stray lighter one, and moss only at the foot
 const stones = (x, y, z) => {
   const h = hash(5, x * 31 + y * 7 + z);
-  return y == 0 ? (h < 0.35 ? MOSS : STONE[1]) : STONE[h < 0.1 ? 2 : 0];
+  if (y == 0) {
+    if (h < 0.35) {
+      return MOSS;
+    }
+    return STONE[1];
+  }
+  return STONE[h < 0.1 ? 2 : 0];
 };
 
 const paint = (s, x, y, z, c) => {
@@ -96,7 +102,15 @@ function chapel() {
       const u = Math.abs(x + 5),
         top = 5 - u;
       if (y <= top) {
-        s.set(x, y, 65, y == top || u == 2 ? TRIM : u ? WOOD : '#5e3f3a');
+        let colour;
+        if (y == top || u == 2) {
+          colour = TRIM;
+        } else if (u) {
+          colour = WOOD;
+        } else {
+          colour = '#5e3f3a';
+        }
+        s.set(x, y, 65, colour);
       }
     }
   }
@@ -116,16 +130,19 @@ function chapel() {
     }
     for (let i = 0; i < w; i++) {
       for (let k = 0; k < w; k++) {
-        const slope =
-          i == 0
-            ? { a: 0.5, bx: 1 }
-            : i == w - 1
-              ? { a: 0.5, bx: -1 }
-              : k == 0
-                ? { a: 0.5, bz: 1 }
-                : k == w - 1
-                  ? { a: 0.5, bz: -1 }
-                  : {};
+        let slope;
+        if (i == 0) {
+          slope = { a: 0.5, bx: 1 };
+        } else if (i == w - 1) {
+          slope = { a: 0.5, bx: -1 };
+        } else if (k == 0) {
+          slope = { a: 0.5, bz: 1 };
+        } else if (k == w - 1) {
+          slope = { a: 0.5, bz: -1 };
+        } else {
+          slope = {};
+        }
+
         s.set(x0 + i, y, z0 + k, w == 1 ? TRIM : SLATE, slope);
       }
     }
@@ -197,7 +214,15 @@ function chapel() {
   s.fill(1, 0, 73, 1, 1, 2, WOOD);
 
   // the bridge from the mausoleum roof to the tower, on two pairs of legs beside the road
-  s.fill(-24, 4, 68, 15, 1, 3, (i, j, k) => (k == 1 ? FLAG : i % 2 ? TRIM : STONE[2]));
+  s.fill(-24, 4, 68, 15, 1, 3, (i, j, k) => {
+    if (k == 1) {
+      return FLAG;
+    }
+    if (i % 2) {
+      return TRIM;
+    }
+    return STONE[2];
+  });
   for (const x of [-20, -11]) {
     for (const z of [68, 70]) {
       s.fill(x, 0, z, 1, 4, 1, (i, j) => (j ? STONE[1] : MOSS));

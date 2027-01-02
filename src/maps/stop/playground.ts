@@ -146,7 +146,7 @@ function yard() {
   for (const x of [-74, -67]) {
     s.fill(x, 0, -49, 1, 4, 1, GRAPE);
   }
-  s.fill(-74, 4, -49, 8, 1, 4, (i, j, k) => (i & 1 ? CREAM : LEMON));
+  s.fill(-74, 4, -49, 8, 1, 4, (i, _j, _k) => (i & 1 ? CREAM : LEMON));
   s.fill(-72, 0, -47, 3, 1, 1, PLUM);
   // the digger, sunk to its belly. Its arm lies on the sand: a way up
   s.fill(-59, 0, -90, 6, 1, 4, DARK);
@@ -317,16 +317,15 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   const chart = new Batch();
   chart.box(CREAM, 0.7, 3.4, 0.1, -79.4, 1.75, -75.9, 0.04);
   for (let i = 1; i < 11; i++) {
-    chart.box(
-      i == 3 ? NOSE : INK,
-      i == 3 ? 1.1 : i % 2 ? 0.25 : 0.4,
-      i == 3 ? 0.12 : 0.05,
-      0.14,
-      -79.4,
-      i * 0.31,
-      -75.88,
-      0,
-    );
+    let colour2;
+    if (i == 3) {
+      colour2 = 1.1;
+    } else if (i % 2) {
+      colour2 = 0.25;
+    } else {
+      colour2 = 0.4;
+    }
+    chart.box(i == 3 ? NOSE : INK, colour2, i == 3 ? 0.12 : 0.05, 0.14, -79.4, i * 0.31, -75.88, 0);
   }
   hang(solid(chart), [
     [-80, 1, -77],

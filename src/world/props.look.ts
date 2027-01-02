@@ -1,7 +1,7 @@
 // How the props look (js/world/props.js says what they do). One sculpted shape per kind and colour, drawn in one go
 // however often the map has it. Every shape stands on y 0 and faces +z.
 import * as THREE from 'three';
-import { V } from '../core.ts';
+import {} from '../core.ts';
 import { toon } from '../toon.ts';
 import { Vinyl } from './soft.ts';
 import { Batch, mats, INK, YEL, CREAM, PINK, CYAN } from './build.ts';

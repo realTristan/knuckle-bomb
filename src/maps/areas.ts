@@ -78,11 +78,23 @@ export function makeAreas(AREAS, BARS, { wall: WALL = 3 } = {}) {
         const [x0, z0, x1, z1] = AREAS[me].box,
           x = w.axis == 'x' ? s + DOOR / 2 : w.at + 0.5,
           z = w.axis == 'x' ? w.at + 0.5 : s + DOOR / 2;
+        let choice;
+        if (w.axis == 'x') {
+          if ((z0 + z1) / 2 > z) {
+            choice = Math.PI;
+          } else {
+            choice = 0;
+          }
+        } else if ((x0 + x1) / 2 > x) {
+          choice = -Math.PI / 2;
+        } else {
+          choice = Math.PI / 2;
+        }
         AREAS[me].gates.push({
           x,
           z,
           w: DOOR,
-          yaw: w.axis == 'x' ? ((z0 + z1) / 2 > z ? Math.PI : 0) : (x0 + x1) / 2 > x ? -Math.PI / 2 : Math.PI / 2,
+          yaw: choice,
           to,
         });
       }

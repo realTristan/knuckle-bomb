@@ -53,9 +53,19 @@ export function walls(m, glow, AREAS, BARS) {
   for (const w of BARS) {
     const A = AREAS[w.b],
       skin = A.skin || [LOW, HIGH],
-      side = w.a ? 1 : -Math.sign(w.at),
-      ry = w.axis == 'x' ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2,
-      mid = (w.from + w.to) / 2;
+      side = w.a ? 1 : -Math.sign(w.at);
+    let ry;
+    if (w.axis == 'x') {
+      if (side > 0) {
+        ry = 0;
+      } else {
+        ry = Math.PI;
+      }
+    } else {
+      ry = (side * Math.PI) / 2;
+    }
+    const mid = (w.from + w.to) / 2;
+
     const wall = new Batch(),
       shut = new Batch(),
       on = new Batch(),
