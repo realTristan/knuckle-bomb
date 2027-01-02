@@ -14,11 +14,11 @@ const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.dat
 
 // the sculpting code is written for a browser page, but only needs three.js maths
 function forge(extra='',give=''){
- const src=f=>fs.readFileSync(f,'utf8'),scene=src('scene.js').split('const renderer=')[0];
+ const src=f=>fs.readFileSync(f,'utf8'),first=['a.js','b.js','c.js'],zombies=()=>first.concat(fs.readdirSync('zombies').filter(f=>/\.js$/.test(f)&&!first.includes(f)).sort()).map(f=>src('zombies/'+f)).join('\n'),scene=src('scene.js').split('const renderer=')[0];
  if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
  // in a box of its own, so names in it may be anything
  if(GROUP){extra+='\nconst THINGS_=(()=>{'+src('things/'+GROUP+'.js')+'\nreturn THINGS})();';give+=',THINGS_'}
- const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('zombie.js')+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
+ const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('zombie.js')+'\n'+zombies()+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
@@ -33,6 +33,30 @@ function simplify(S,r,tris){
  const lock=new Uint8Array(r.K0);
  for(const err of[.05,.12,.3])if(I.length>tris*3*1.03)I=S.simplifyWithAttributes(I,P,3,at,step,wt,lock,tris*3,err,[])[0];
  return I;
+}
+
+// the zombies have very few triangles each. So every loose piece gets its own share (the small ones more than their size,
+// or eyes and teeth turn into crystals), and the corners that stay may move and take new colours and normals to fit the
+// shape they stand for, which keeps them smooth instead of faceted
+// the loose pieces of a mesh, smallest first, each with how many triangles it may keep. Pieces under least (area) go
+function pieces(P,I,tris,least){
+ const up=new Int32Array(P.length/3).map((_,i)=>i),find=i=>{while(up[i]!=i)i=up[i]=up[up[i]];return i},bits=new Map();
+ for(let i=0;i<I.length;i+=3){const a=find(I[i]);up[find(I[i+1])]=a;up[find(I[i+2])]=a}
+ for(let i=0;i<I.length;i+=3){const[a,b,c]=[I[i]*3,I[i+1]*3,I[i+2]*3],u=[0,1,2].map(j=>P[b+j]-P[a+j]),v=[0,1,2].map(j=>P[c+j]-P[a+j]),k=find(I[i]);
+  let q=bits.get(k);if(!q)bits.set(k,q={I:[],area:0});q.I.push(I[i],I[i+1],I[i+2]);q.area+=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2}
+ const list=[...bits.values()].filter(q=>q.area>least),w=q=>q.area**.82;
+ // never so few that a piece stops being round, but the small ones together may not starve the big ones
+ const low=Math.min(least>.005?12:32,Math.max(least>.005?12:8,Math.floor(tris*.6/(list.length||1)))),give=(q,k)=>Math.min(q.I.length/3,Math.max(low,Math.round(w(q)*k)));
+ let a=0,b=1e5;for(let i=0;i<40;i++){const k=(a+b)/2;if(list.reduce((s,q)=>s+give(q,k),0)>tris)b=k;else a=k}
+ for(const q of list)q.want=give(q,a);
+ return list;
+}
+function fit(S,r,tris){
+ const P=new Float32Array(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
+ for(let i=0;i<n;i++)at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*7);
+ for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
+ r.P0=P;for(let i=0;i<n;i++){const a=at.subarray(i*7),l=Math.hypot(a[0],a[1],a[2])||1;for(let j=0;j<3;j++){r.N0[i*3+j]=a[j]/l;r.C0[i*3+j]=a[3+j]}}
+ return new Uint32Array(out);
 }
 
 // quantise: 16 bit positions, 8 bit normals and colours, outlined triangles first
@@ -76,7 +100,7 @@ async function worker(){
  process.on('message',k=>{
   const t=Date.now(),j=J[k];let r;try{r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
   if(j.o.weigh)r.W=j.o.weigh(r);
-  process.send({k,raw:r.I0.length/3,...pack(r,simplify(S,r,j.tris)),ms:Date.now()-t},()=>{});
+  process.send({k,raw:r.I0.length/3,...pack(r,/^zombie_/.test(k)?fit(S,r,j.tris):simplify(S,r,j.tris)),ms:Date.now()-t},()=>{});
  });
  process.send({ready:1},()=>{});
 }
@@ -84,10 +108,10 @@ async function worker(){
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
 // The rest (outfits, weapon skins) is fetched one by one when somebody wears it
 const CORE=['banana','piano','crate','goldban','jet'];
-const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^zombie_/.test(k)?'zombie':/^pw[A-Z]/.test(k)?'power':'match';
+const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^zombie_/.test(k)?k.split('_').length>2?'zombie_'+k.split('_')[1]:'zombie':/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
-const farTris=(k,t)=>/^beast\w*_body$/.test(k)?2200:/^beast\w*_head$/.test(k)?3000:/^beast\w*_jaw$/.test(k)?1200:/^beast_saw$/.test(k)?4200:/^(beast|zombie_)/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
+const farTris=(k,t)=>/^beast\w*_body$/.test(k)?2200:/^beast\w*_head$/.test(k)?3000:/^beast\w*_jaw$/.test(k)?1200:/^beast_saw$/.test(k)?4200:/^beast/.test(k)?0:/^zombie_/.test(k)?Math.max(12,Math.round(t*.15)):k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
 function far(S,m,d){
  const want=farTris(m.key,m.t/3);if(!want)return null;
  const n=m.n,P=new Float32Array(n*3),p=new Int16Array(d.p.buffer.slice(d.p.byteOffset,d.p.byteOffset+d.p.length)),bones=d.si?12:0,step=6+bones,A=new Float32Array(n*step);
@@ -96,7 +120,11 @@ function far(S,m,d){
   if(bones)for(let j=0;j<4;j++)A[i*step+6+d.si[i*4+j]%bones]+=d.sw[i*4+j]/255;
  }
  const I=Uint32Array.from({length:m.t},(_,i)=>d.i.readUInt16LE(i*2)),ink=new Set(I.subarray(0,m.k));
- const[L]=S.simplifyWithAttributes(I,P,3,A,step,[.5,.5,.5,.8,.8,.8,...Array(bones).fill(.3)],null,want*3,1,[]);
+ const W=[.5,.5,.5,.8,.8,.8,...Array(bones).fill(.3)];let L;
+ // a zombie far away: piece by piece, and crumbs (teeth, studs) go. Bigger crumbs until it is near the count asked for
+ if(/^zombie_/.test(m.key))for(let least=.012;least<.1;least*=1.6){L=pieces(P,I,want,least).flatMap(q=>{const I=new Uint32Array(q.I),[a]=S.simplifyWithAttributes(I,P,3,A,step,W,null,q.want*3,1,[]);
+   return[...(a.length>q.want*12?S.simplifySloppy(I,P,3,null,q.want*3,1)[0]:a)]});if(L.length<want*3.9)break}
+ else[L]=S.simplifyWithAttributes(I,P,3,A,step,W,null,want*3,1,[]);
  const a=[],c=[];for(let i=0;i<L.length;i+=3)(ink.has(L[i])?a:c).push(L[i],L[i+1],L[i+2]);
  return{a,c};
 }
@@ -223,7 +251,7 @@ function pool(todo,made){
 async function main(){
  const args=ARGS;let db=await read();const F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
  db.meta._R=db.meta._R||{};
- if(args[0]=='--drop'){for(const k of Object.keys(db.data))if(args.slice(1).some(a=>hit(a,k))){delete db.data[k];delete db.meta[k];delete db.meta._R[k]}return write(db)}
+ if(args[0]=='--drop'){const gone=Object.keys(db.data).filter(k=>args.slice(1).some(a=>hit(a,k)));for(const k of gone){delete db.data[k];delete db.meta[k];delete db.meta._R[k]}return write(db,gone)}
  if(args[0]=='--repack')return write(db);
  const todo=Object.keys(J).filter(k=>args.length?args.some(a=>hit(a,k)):!db.meta[k]);
  if(LETTER){db.meta._A={};for(const k of Object.keys(db.data))if(!J[k]){delete db.data[k];delete db.meta[k]}}
