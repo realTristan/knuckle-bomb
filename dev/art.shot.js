@@ -36,6 +36,38 @@ const SET = {
       [5.8, 2, -6, 2.4],
     ],
   },
+  // two and three a side, back to back with the other side across from them
+  duo: {
+    kind: 'trio', // five bots, so that four can stand in it
+    map: 'city',
+    open: 1,
+    still: 1,
+    cam: [0, 2.2, 7.8],
+    look: 1.9,
+    crew: [
+      [-3.1, 0.9, 1.1, 'minigun', 2],
+      [-1.3, -0.5, 1.0, 'shotgun', 2],
+      [1.3, -0.5, -1.0, 'rpg', 4],
+      [3.1, 0.9, -1.1, 'sniper', 4],
+    ],
+    boom: [[0, 1.6, -3.2, 3.2]],
+  },
+  trio: {
+    map: 'city',
+    open: 1,
+    still: 1,
+    cam: [0, 2.4, 9.4],
+    look: 1.9,
+    crew: [
+      [-4.2, 1.1, 1.1, 'rpg', 1],
+      [-2.6, 0, 1.2, 'minigun', 1],
+      [-1.05, -1.1, 0.9, 'shotgun', 1],
+      [1.05, -1.1, -0.9, 'shotgun', 3],
+      [2.6, 0, -1.2, 'minigun', 3],
+      [4.2, 1.1, -1.1, 'rpg', 3],
+    ],
+    boom: [[0, 1.6, -3.4, 3.4]],
+  },
   heist: {
     map: 'island',
     near: 1,
@@ -157,7 +189,7 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
       async ([id, S]) => {
         if (G.mode != 'menu') G.leave();
         G.save.data.set.mode = 'match';
-        G.save.data.set.kind = id;
+        G.save.data.set.kind = S.kind || id;
         await G.maps.go('match', S.map);
         const nap = (ms) => new Promise((f) => setTimeout(f, ms)),
           { default: X } = { default: null };

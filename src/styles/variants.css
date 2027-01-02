@@ -1,13 +1,13 @@
 /* picking a mode: the big ones, and under them the other kinds of a match */
 .tiles{display:flex;flex-direction:column;overflow:hidden auto;max-height:none;padding:5px;margin:-5px}
 .tmain{flex:1.55 0 0;min-height:250px;display:grid;grid-template:1fr 1fr/repeat(6,1fr);gap:var(--gap)}
-.tkinds{flex:1 0 0;min-height:190px;display:grid;grid-template:1fr 1fr/repeat(5,1fr);gap:var(--gap)}
+.tkinds{flex:1 0 0;min-height:190px;display:grid;grid-template:1fr 1fr/repeat(6,1fr);gap:var(--gap)}
 .tiles .tkinds .mode:nth-child(n){grid-column:auto}
 .tkinds .mode b{font-size:clamp(14px,1.350vw,20px);line-height:1.05}.tkinds .mode span{left:13px;right:10px;bottom:12px}
 /* in a match */
 #hud.other .goal{display:none}
 .vhud{display:grid;justify-items:center;gap:8px}.vhud:empty{display:none}
-@media(orientation:portrait){.tmain{flex:none;min-height:0;grid-template:repeat(3,104px)/1fr 1fr}.tkinds{flex:none;min-height:0;grid-template:repeat(5,92px)/1fr 1fr}}
+@media(orientation:portrait){.tmain{flex:none;min-height:0;grid-template:repeat(3,104px)/1fr 1fr}.tkinds{flex:none;min-height:0;grid-template:repeat(6,92px)/1fr 1fr}}
 @media(max-height:520px) and (orientation:landscape){.tmain{flex:none;min-height:0;grid-auto-rows:96px;grid-template-rows:96px 96px}.tkinds{flex:none;min-height:0;grid-template:repeat(4,84px)/repeat(3,1fr)}.tkinds .mode b{font-size:14px}}
 .sq-top{display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font:400 16px/1 var(--big)}
 .sq-side{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:15px;background:var(--team,#231a3a);box-shadow:0 0 0 3px var(--ink)}
