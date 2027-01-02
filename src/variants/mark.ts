@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { G } from '../core.ts';
 
 const T = new THREE.Vector3();
+// A sign that points at a place, used by several kinds and js/rules
 export function makeMark(pic, colour) {
   const box = document.createElement('div');
   box.className = 'hv-marks';
   box.innerHTML = '<div class="hv-mark" hidden><i></i><span></span><b></b></div>';
   document.getElementById('hud')?.append(box);
-  const e = box.firstChild,
-    [arrow, ico, dist] = e.children;
+  const e = box.firstChild as HTMLElement,
+    [arrow, ico, dist] = e.children as unknown as HTMLElement[];
   e.style.setProperty('--team', colour);
   ico.innerHTML = pic;
   const off = () => {

@@ -1,357 +1,49 @@
 // Hot potato: one monke has the bomb. Hit somebody, or run into them, and it is theirs. Who holds it when the time is up is
 // out, and comes back tiny: no bomb for them, but they can still shove everybody about.
 // The host says who holds it and when it blows, and every page has the whole state, so any of them can go on.
-import * as THREE from 'three';
-import { V, arr, PAL, tallOf, clamp } from '../core.ts';
-import { toon, inkMat } from '../toon.ts';
-import { paint } from '../rules.ts';
+// The parts are in potato/. Host: potato/host.ts. The messages every page hears are in on: {} below.
+import { clamp, PAL, arr, V } from '../core.ts';
 import { makeMark } from './mark.ts';
-
-const FIRST = 4,
-  GAP = 1.5,
-  BREAK = 4,
-  NOBACK = 1.6,
-  TOUCH = 2.1,
-  SLAP = 3.4,
-  FAST = 1.22,
-  SURVIVE = 2,
-  WIN = 10;
-// a pass in the last moment still leaves this long to get rid of it, once for each bomb
-const GRACE = 1.5,
-  BLAST = 8,
-  SHOVED = 11;
-const BOMB =
-  '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 14c1-7 7-9 11-5" fill="none" stroke="#1c1230" stroke-width="4" stroke-linecap="round"/><path d="M22 14l3-5 9 5-3 5" fill="#8d7f99" stroke="#1c1230" stroke-width="3" stroke-linejoin="round"/><circle cx="21" cy="29" r="15" fill="#3a2b59" stroke="#1c1230" stroke-width="4"/><path d="M12 27c1-5 4-8 9-9" fill="none" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path class="mo-po-spark" d="M41 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
-
-let X,
+import {
+  P,
+  S,
+  whole,
   G,
-  S = null,
-  el = null,
-  panic = null,
-  shown = '',
-  tick = 0,
-  pulse = 0,
-  kit = null,
-  sign = null;
-const out = new Set(),
-  wins = new Map(),
-  flee = new Map(),
-  A = V(),
-  B = V();
-
-const P = (id) => G.players.get(id);
-const live = () => S.phase == 'live';
-const inside = () => X.people().filter((p) => !out.has(p.id));
-const name = (p) => (p.id == G.me ? 'You' : p.name);
-const whole = (n, most) => (Number.isInteger(n) ? clamp(n, 0, most) : 0);
-// the last seconds
-const hot = () => live() && S.at - G.time <= 3.5;
-
-// ---------- the bomb on the head and the mark over it ----------
-// kept for the whole page, so the room's clearing away leaves them alone
-function make() {
-  if (kit) {
-    return kit;
-  }
-  const at = (g, x, y, z, rz = 0) => g.rotateZ(rz).translate(x, y, z);
-  const bomb = paint([
-    [new THREE.SphereGeometry(0.5, 18, 14), '#3a2b59'],
-    [at(new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1.4, 0.5), -0.22, 0.17, 0.39, 0.6), '#fff6e6'],
-    [at(new THREE.CylinderGeometry(0.19, 0.23, 0.12, 14), 0.17, 0.46, 0, -0.36), '#8d7f99'],
-    [at(new THREE.CylinderGeometry(0.15, 0.15, 0.14, 14), 0.21, 0.56, 0, -0.36), '#b9aec2'],
-    [
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([V(0.23, 0.6, 0), V(0.3, 0.82, 0), V(0.48, 0.86, 0), V(0.56, 0.74, 0)]),
-        12,
-        0.045,
-        7,
-      ),
-      '#e3aa62',
-    ],
-  ]);
-  const shape = new THREE.Shape(
-    [
-      [0, -0.6],
-      [0.62, 0.08],
-      [0.26, 0.08],
-      [0.26, 0.6],
-      [-0.26, 0.6],
-      [-0.26, 0.08],
-      [-0.62, 0.08],
-    ].map((q) => new THREE.Vector2(...q)),
-  );
-  const arrow = paint([
-    [
-      new THREE.ExtrudeGeometry(shape, {
-        depth: 0.2,
-        bevelThickness: 0.08,
-        bevelSize: 0.07,
-        bevelSegments: 2,
-      }).translate(0, 0, -0.1),
-      PAL.pink,
-    ],
-  ]);
-  const group = (parts, ink, over?) => {
-    const g = new THREE.Group(),
-      body = new THREE.Mesh(parts.geo, over ? new THREE.MeshBasicMaterial({ color: PAL.pink }) : toon()),
-      line = new THREE.Mesh(parts.ink, inkMat(ink));
-    g.add(line, body);
-    // the mark shows through walls
-    if (over) {
-      for (const [m, n] of [
-        [line, 10],
-        [body, 11],
-      ]) {
-        m.material.depthTest = false;
-        m.material.transparent = true;
-        m.renderOrder = n;
-      }
-    }
-    for (const m of [body, line]) {
-      m.userData.shared = true;
-    }
-    return g;
-  };
-  const b = group(bomb, 0.05),
-    spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: PAL.yel }));
-  spark.position.set(0.57, 0.72, 0);
-  spark.userData.shared = true;
-  b.add(spark);
-  return (kit = { bomb: b, spark, mark: group(arrow, 0.06, true) });
-}
-function place(dt) {
-  const K = kit,
-    p = S.holder && P(S.holder),
-    show = !!p && live() && p.alive;
-  const own = show && p.id == G.me && !p.third;
-  K.bomb.visible = show && !own;
-  K.mark.visible = show && p.id != G.me;
-  if (!show) {
-    return sign?.off();
-  }
-  pulse = Math.max(0, pulse - dt * 6);
-  const y = p.p.y + tallOf(p.look) * p.scale,
-    k = clamp(1 - (S.at - G.time) / S.len, 0, 1),
-    jitter = hot() ? 0.12 : 0;
-  // it swells as it goes, and at the end it will not hold still
-  K.bomb.position.set(
-    p.p.x + Math.sin(G.time * 61) * jitter,
-    y + 0.25 + k * 0.3,
-    p.p.z + Math.cos(G.time * 53) * jitter,
-  );
-  K.bomb.scale.setScalar(p.scale * (1 + k * 0.6 + pulse * 0.28));
-  K.bomb.rotation.y = G.time * 1.3;
-  K.spark.rotation.set(G.time * 9, G.time * 7, 0);
-  K.spark.scale.setScalar(1 + pulse);
-  K.mark.position.set(p.p.x, y + 1.9 + Math.sin(G.time * 7) * 0.18, p.p.z);
-  K.mark.rotation.y = Math.atan2(G.cam.position.x - p.p.x, G.cam.position.z - p.p.z);
-  // when it is mine, the way to the nearest one to give it to
-  const to = p.id == G.me && victim(p);
-  if (to) {
-    sign?.at(to.p, 4.5);
-  } else {
-    sign?.off();
-  }
-}
-
-function victim(h) {
-  let best = null,
-    near = 1e9;
-  for (const q of G.players.values()) {
-    if (q === h || !q.alive || q.dummy || out.has(q.id) || (q.id == S.back && G.time < S.backT)) {
-      continue;
-    }
-    const d = h.p.distanceTo(q.p);
-    if (d < near) {
-      near = d;
-      best = q;
-    }
-  }
-  return best;
-}
-
-// ---------- host ----------
-// short, shorter with fewer left, and never quite the same
-const fuse = (n) => Math.min(12, 5 + n * 0.7) + Math.random() * 2;
-function give(id, n, len, at = G.time + len) {
-  // the last bomb of the match blows just before the time is up
-  const left = G.endsAt - G.time - 1;
-  if (left - len < 8) {
-    len = Math.max(3, left);
-    at = G.time + len;
-  }
-  X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] });
-}
-const random = (l) => l[(Math.random() * l.length) | 0];
-function may(q, h) {
-  return (
-    q &&
-    q !== h &&
-    q.alive &&
-    !q.dummy &&
-    !out.has(q.id) &&
-    !(q.id == S.back && G.time < S.backT) &&
-    G.time - S.passT > 0.3
-  );
-}
-// running into somebody is enough, pulling the trigger reaches a bit further
-function slap(h) {
-  if (!h.alive) {
-    return;
-  }
-  const reach = h.firing ? SLAP : TOUCH;
-  for (const q of G.players.values()) {
-    if (!may(q, h)) {
-      continue;
-    }
-    const x = q.p.x - h.p.x,
-      z = q.p.z - h.p.z,
-      l = Math.hypot(x, z);
-    if (
-      l > reach ||
-      Math.abs(q.p.y - h.p.y) > 2.6 ||
-      (l > TOUCH && (x * -Math.sin(h.yaw) + z * -Math.cos(h.yaw)) / l < 0.3)
-    ) {
-      continue;
-    }
-    return X.send('ppass', { a: h.id, b: q.id });
-  }
-}
-function run() {
-  if (!live()) {
-    if (G.time < S.next || G.endsAt - G.time < 4) {
-      return;
-    }
-    const l = inside();
-    // between two bombs of one round, or a new round with everybody
-    if (S.phase == 'gap' && l.length > 1) {
-      return give(random(l).id, S.round, fuse(l.length));
-    }
-    const all = X.people();
-    if (all.length > 1) {
-      give(random(all).id, S.round + 1, fuse(all.length));
-    }
-    return;
-  }
-  const h = P(S.holder),
-    l = inside();
-  if (l.length < 2) {
-    return end(l);
-  }
-  if (!h || out.has(h.id)) {
-    return give(random(l).id, S.round, S.len, Math.max(S.at, G.time + 5));
-  }
-  if (G.time >= S.at) {
-    X.send('pout', { a: h.id, i: (Math.random() * 1e6) | 0 });
-    const rest = l.filter((p) => p !== h);
-    for (const p of rest) {
-      X.add(p.id, SURVIVE, p.p, 'potato');
-    }
-    if (rest.length < 2) {
-      end(rest);
-    }
-    return;
-  }
-  slap(h);
-}
-// throws somebody I run away from a place
-function shove(p, from, power) {
-  if (!G.mine(p) || !p.alive) {
-    return;
-  }
-  B.set(p.p.x - from.x, 0, p.p.z - from.z);
-  B.setLength(power).setY(power * 0.8);
-  if (p.id == G.me) {
-    G.player?.knock?.(B.clone());
-  } else {
-    p.v.copy(B);
-    p.ground = false;
-  }
-}
-function boom(p, seed) {
-  A.copy(p.p).y += 1.5;
-  G.fx?.explode?.(A, BLAST);
-  for (let i = 0; i < 4; i++) {
-    G.fx?.explode?.(B.set(A.x + Math.sin(i * 1.6) * 3.4, A.y + (i % 2) * 2, A.z + Math.cos(i * 1.6) * 3.4), 3, {
-      quiet: true,
-    });
-  }
-  G.fx?.ring?.(A, 12, 0.5, PAL.orange, 0);
-  G.fx?.confetti?.(A, 80);
-  G.fx?.pop?.('Boom', A, 64, PAL.orange, true);
-  const near = clamp(1 - G.cam.position.distanceTo(A) / 45, 0, 1);
-  G.fx?.shake?.(0.3 + near * 0.7);
-  if (near > 0.5) {
-    G.fx?.flash?.('#ffd27a', near * 0.5);
-  }
-  G.audio?.play?.('bigboom', { p: A });
-  G.world?.blast?.(A, 3.5, seed);
-  for (const q of G.players.values()) {
-    if (q !== p && q.p.distanceTo(p.p) < 10) {
-      shove(q, p.p, SHOVED * 1.6);
-    }
-  }
-}
-// those who are out stay tiny, on every page
-function shrink() {
-  for (const p of G.players.values()) {
-    if (out.has(p.id) && p.alive) {
-      p.st.shrink = G.time + 0.5;
-    }
-  }
-}
-function grow() {
-  for (const i of out) {
-    delete P(i)?.st.shrink;
-  }
-  out.clear();
-}
-// red round the edge of my own screen while it is mine
-function alarm() {
-  if (!panic) {
-    panic = document.createElement('div');
-    panic.className = 'mo-po-panic';
-    panic.hidden = true;
-    document.getElementById('hud')?.prepend(panic);
-  }
-  const mine = G.phase == 'play' && live() && S.holder == G.me && !!G.self()?.alive;
-  if (panic.hidden == mine) {
-    panic.hidden = !mine;
-  }
-  const cls = hot() ? 'mo-po-panic hot' : 'mo-po-panic';
-  if (panic.className != cls) {
-    panic.className = cls;
-  }
-}
-// rounds won, mine and the best of the others: what decides the match
-function standing() {
-  let best = 0;
-  for (const [id, n] of wins) {
-    if (id != G.me && P(id)) {
-      best = Math.max(best, n);
-    }
-  }
-  const mine = wins.get(G.me) || 0;
-  return mine || best ? 'Wins: you ' + mine + ', best ' + best : '';
-}
-function win(p) {
-  A.copy(p.p).y += 3;
-  G.fx?.confetti?.(A, 120);
-  for (let i = 0; i < 5; i++) {
-    G.fx?.explode?.(B.set(p.p.x + Math.sin(i * 1.25) * 5, p.p.y + 5 + (i % 3), p.p.z + Math.cos(i * 1.25) * 5), 2, {
-      quiet: i > 1,
-    });
-  }
-  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'), standing());
-  X.sound('crown');
-}
-function end(l) {
-  const w = l[0];
-  if (w) {
-    X.add(w.id, WIN, w.p, 'potato');
-  }
-  X.send('pwin', w ? { a: w.id, i: (wins.get(w.id) || 0) + 1 } : {});
-}
+  tick,
+  setTick,
+  X,
+  live,
+  NOBACK,
+  GRACE,
+  setPulse,
+  A,
+  SHOVED,
+  out,
+  GAP,
+  name,
+  inside,
+  BREAK,
+  wins,
+  setXState,
+  setGState,
+  flee,
+  setSState,
+  FIRST,
+  shown,
+  setShown,
+  panic,
+  sign,
+  el,
+  setEl,
+  setPanic,
+  setSign,
+  hot,
+  FAST,
+  B,
+  BOMB,
+} from './potato/state.ts';
+import { grow, shove, boom, win, run, shrink, may, alarm, standing } from './potato/host.ts';
+import { bombTitle, make, place, carrierText } from './potato/bomb.ts';
 
 export default {
   on: {
@@ -377,16 +69,13 @@ export default {
         passT: G.time,
         grace: fresh ? false : S.grace,
       });
-      tick = 0;
+      setTick(0);
       if (!fresh) {
         return;
       }
       const p = P(d.a),
         last = at > G.endsAt - 2;
-      X.say(
-        last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato',
-        p.id == G.me ? 'Shoot or bump to pass' : '',
-      );
+      X.say(bombTitle(last, p), p.id == G.me ? 'Shoot or bump to pass' : '');
       X.sound('siren');
     },
     ppass(d) {
@@ -399,8 +88,8 @@ export default {
       if (!S.grace && S.at - G.time < GRACE) {
         Object.assign(S, { at: G.time + GRACE, grace: true });
       }
-      pulse = 1;
-      tick = 0;
+      setPulse(1);
+      setTick(0);
       A.copy(p.p).y += 2.2;
       G.fx?.ring?.(A, 3.5, 0.35, PAL.orange, 0);
       G.fx?.confetti?.(A, 14);
@@ -444,12 +133,12 @@ export default {
   },
 
   start(x) {
-    X = x;
-    G = x.G;
+    setXState(x);
+    setGState(x.G);
     out.clear();
     wins.clear();
     flee.clear();
-    S = {
+    setSState({
       phase: 'wait',
       holder: null,
       round: 0,
@@ -460,9 +149,9 @@ export default {
       backT: 0,
       passT: 0,
       grace: false,
-    };
-    shown = '';
-    tick = pulse = 0;
+    });
+    setShown('');
+    setTick(setPulse(0));
     const K = make();
     K.bomb.visible = K.mark.visible = false;
     X.layer.add(K.bomb, K.mark);
@@ -476,7 +165,7 @@ export default {
     flee.clear();
     panic?.remove();
     sign?.remove();
-    S = el = panic = sign = null;
+    setSState(setEl(setPanic(setSign(null))));
   },
 
   update(dt) {
@@ -494,11 +183,11 @@ export default {
     if (G.audio) {
       G.audio.intensity = Math.max(G.audio.intensity || 0, 1 - k);
     }
-    if ((tick -= dt) > 0) {
+    if (setTick(tick - dt) > 0) {
       return;
     }
-    tick = 0.09 + k * 0.8;
-    pulse = 1;
+    setTick(0.09 + k * 0.8);
+    setPulse(1);
     G.audio?.play?.(
       'mine',
       p.id == G.me ? { own: 1, pitch: 1.9 - k * 0.9 } : { p: p.p, pitch: 1.9 - k * 0.9, vol: 1.3 },
@@ -609,14 +298,16 @@ export default {
 
   hud(root) {
     root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b><small class="mo-po-wins" hidden></small></div>`;
-    el = {
+    setEl({
       box: root.firstChild,
       time: root.querySelector('.mo-po-clock b'),
       who: root.querySelector('.mo-po-who'),
       wins: root.querySelector('.mo-po-wins'),
-    };
-    shown = '';
-    sign ||= makeMark(BOMB, '#ee2f78');
+    });
+    setShown('');
+    if (!sign) {
+      setSign(makeMark(BOMB, '#ee2f78'));
+    }
   },
   draw(dt = 0) {
     if (!S) {
@@ -631,16 +322,18 @@ export default {
       p = on && P(S.holder),
       s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
     const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
-    const carrier = p ? (p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it') : idle;
-    const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier : p ? 'Pass it!' : carrier;
-    const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
+    const carrier = carrierText(p, idle);
+    const mine = p && p.id == G.me ? 'Pass it!' : carrier;
+    const who = out.has(G.me) ? 'Out: shove them' : mine;
+    const held = p?.id == G.me ? ' mine' : '';
+    const cls = 'mo-po' + (on ? held : ' idle') + (on && s <= 5 ? ' hot' : '');
     // the rounds only between two bombs
     const tally = on ? '' : standing(),
       sig = cls + s + who + tally;
     if (sig == shown) {
       return;
     }
-    shown = sig;
+    setShown(sig);
     el.box.className = cls;
     el.time.textContent = s;
     el.who.textContent = who;

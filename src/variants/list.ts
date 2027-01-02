@@ -39,4 +39,5 @@ export const KINDS = {
   },
 };
 export const KEYS = Object.keys(KINDS);
+// Whether a kind can be played on a map
 export const fits = (kind, map) => !KINDS[kind]?.not?.includes(map);
