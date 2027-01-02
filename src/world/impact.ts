@@ -105,11 +105,38 @@ const box = (s) => {
   return s.size as THREE.Box3 | undefined;
 };
 const at = V(),
-  GAP = 0.45; // metres between the solid edge of a thing and what is drawn of it
+  GAP = 0.45, // metres between the solid edge of a thing and what is drawn of it
+  CELL = 8;
+// the things near a place. Those that stand still are sorted into squares once, as soon as their shape is here
+function near(m, p): Placed[] {
+  m.nooks ||= {
+    at: new Map<string, Placed[]>(),
+    moving: m.placed.filter((q) => q.o),
+    wait: m.placed.filter((q) => !q.o),
+  };
+  const { at, moving, wait } = m.nooks;
+  for (let i = wait.length; i--;) {
+    const q = wait[i],
+      s = shape(q.name);
+    if (!box(s)) {
+      continue;
+    }
+    const e = q.m.elements,
+      r = s.wide * Math.hypot(e[0], e[1], e[2]) + GAP;
+    for (let x = Math.floor((e[12] - r) / CELL); x <= (e[12] + r) / CELL; x++) {
+      for (let z = Math.floor((e[14] - r) / CELL); z <= (e[14] + r) / CELL; z++) {
+        const k = x + ',' + z;
+        at.has(k) ? at.get(k).push(q) : at.set(k, [q]);
+      }
+    }
+    wait.splice(i, 1);
+  }
+  return [...moving, ...(at.get(Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL)) || [])];
+}
 function found(m, p): Placed | null {
   let best: Placed = null,
     small = Infinity;
-  for (const q of m.placed || []) {
+  for (const q of m.placed ? near(m, p) : []) {
     const s = shape(q.name),
       b = box(s);
     if (!b) {

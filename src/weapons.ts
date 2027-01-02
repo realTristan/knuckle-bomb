@@ -25,13 +25,14 @@ import { feedback } from './weapons/feedback.ts';
 import { DEFS } from './weapons/defs.ts';
 import { MORE } from './guns/index.ts';
 import { clear as clearUps, clipOf } from './upgrades.ts';
-import { riding, sound } from './weapons/util.ts';
+import { riding, sound, lands } from './weapons/util.ts';
 export { DEFS } from './weapons/defs.ts';
 export { later, state, tight } from './weapons/state.ts';
 export { hitLook, wallLook, bullet, spill, scatter } from './weapons/hitscan.ts';
 export { toss, kickBack, aimOf, after, rounds, swing, plain } from './weapons/aiming.ts';
 
 Object.assign(kit, {
+  lands,
   bullet,
   spill,
   scatter,

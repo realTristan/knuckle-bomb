@@ -78,7 +78,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async (p) => {
         shot(k);
         for (let q = 0; q < sub; q++) go();
       }
-      scene.remove(b);
+      hold.remove(b);
       b.dispose();
       got['dance' + i] = strip.toDataURL('image/webp', 0.82);
     }
@@ -143,7 +143,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async (p) => {
       }
       for (const q of puffs) scene.remove(q.m);
       for (const o of [...scene.children]) if (o.isInstancedMesh) scene.remove(o);
-      scene.remove(b);
+      hold.remove(b);
       b.dispose();
       got['trail' + i] = strip.toDataURL('image/webp', 0.82);
     }
