@@ -39,7 +39,7 @@ import {
 import { bats } from './bats.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra', 'mansionhouse'];
+export const SCULPTS = ['extra', 'mansionhouse', 'night'];
 
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5],
   HEMI = ['#c3c8ff', '#6a5072', 1.9];
@@ -1305,21 +1305,14 @@ export function match() {
   m.hides = hides;
 
   // ---------- the garden: a fountain, a gazebo, graves, dead trees, lamp posts by the gate
-  b.thing('extra_basin', 0, 0, 19, 0, 0.84, STONE[2]);
-  b.cyl('#2f5f8c', 2.38, 2.38, 0.05, 0, 0.58, 19, 0, 24);
-  b.cyl(STONE[0], 0.35, 0.55, 2.5, 0, 1.75, 19, 0.05, 10);
-  b.cyl(STONE[1], 1.1, 0.5, 0.4, 0, 3, 19, 0.05, 12);
-  b.ball(STONE[2], 0.4, 0, 3.6, 19, 0.05);
+  b.thing('extra_basin', 0, 0, 19, 0, 0.84, STONE[2]).thing('night_gargoyle', 0, 0, 19, Math.PI);
+  b.cyl('#3f8a5c', 2.38, 2.38, 0.05, 0, 0.58, 19, 0, 24);
   m.posts.push({ x: 0, z: 19, r: 2.5, h: 0.8 }, { x: 0, z: 19, r: 0.5, h: 3.9 });
+  b.thing('night_gazebo', -24, 0, 8);
   for (let i = 0; i < 6; i++) {
-    const a = i * 1.047,
-      x = -24 + Math.cos(a) * 3,
-      z = 8 + Math.sin(a) * 3;
-    b.cyl(TRIM, 0.18, 0.22, 3.6, x, 1.8, z, 0.04, 8);
-    m.posts.push({ x, z, r: 0.22, h: 3.6 });
+    const a = (i * Math.PI) / 3;
+    m.posts.push({ x: -24 + Math.cos(a) * 3, z: 8 + Math.sin(a) * 3, r: 0.22, h: 3.6 });
   }
-  b.cyl(ROOF[2], 0.2, 3.7, 1.8, -24, 4.5, 8, 0.08, 6);
-  b.ball(GOLD, 0.3, -24, 5.5, 8);
   for (let i = 0; i < 14; i++) {
     const x = 19.5 + (i % 5) * 2.2,
       z = -28 + ((i / 5) | 0) * 3.4 + (i % 2) * 0.4;
@@ -1364,15 +1357,10 @@ export function match() {
     tree(b, null, x, z, a, s, -2.2);
   }
   for (const x of [-2.6, 2.6]) {
-    b.box(STONE[2], 1, 5, 1, x, 2.5, 31.5, 0.06);
-    b.ball('#ffd98a', 0.45, x, 5.4, 31.5, 0.06);
+    b.thing('night_gatepost', x, 0, 31.5, Math.PI);
   }
   // the turret on the roof
-  b.cyl(SIDING[0], 2.4, 2.4, 5, -14, 24, 1, 0.09, 10);
-  b.cyl(ROOF[0], 0.15, 3.1, 5.5, -14, 29.2, 1, 0.09, 10);
-  for (const a of [0, 1.57, 3.14, 4.71]) {
-    b.box('#ffd98a', 0.8, 1.4, 0.8, -14 + Math.sin(a) * 2.1, 24.6, 1 + Math.cos(a) * 2.1, 0.06);
-  }
+  b.thing('night_turret', -14, 21.5, 1);
 
   for (const [x, z, h] of PADS) {
     pad(b, m, x, 0, z, h);
