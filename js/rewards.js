@@ -206,7 +206,7 @@ function select(x) {
   } else {
     const row = el('div', 'far'), left = R.need(x) - R.wallet();
     row.append(bar(R.progress(x)), el('b', '', short(x)));
-    info.append(row, el('p', '', left > 0 ? `${num(left)} more ${left == 1 ? 'banana' : 'bananas'}` : `Unlock ${R.next().name} first`));
+    info.append(row, ...left > 0 ? [] : [el('p', '', `Unlock ${R.next().name} first`)]);
   }
   const pictures = el('div', 'show');
   pictures.append(p);
@@ -280,7 +280,7 @@ export function takeHome(mine, news) {
   const t = G.rules?.results?.take;
   tally = null;
   mine.replaceChildren(); news.replaceChildren();
-  if (!t) return;
+  if (!t?.total) return;
   const sum = svg('div', BANANA, 'sum'), b = el('b'), list = t.parts.length ? [['Collected', t.got], ...t.parts] : [];
   sum.append(b);
   mine.append(sum, ...list.map(([n, v]) => { const d = el('div'); d.append(el('b', '', '+' + num(v)), el('span', '', n)); return d; }));
@@ -289,6 +289,7 @@ export function takeHome(mine, news) {
   t.told = true;
   count(0);
 }
+export function rush() { if (tally) { tally.k = 1; count(0); } }
 function count(raw) {
   const q = tally;
   q.k = Math.min(1, q.k + raw / COUNT);
@@ -302,7 +303,7 @@ function count(raw) {
   q.news.querySelector('.bar i').style.transform = `translateX(${(R.progress(x, have) - 1) * 100}%)`;
   q.news.querySelector('.nc').lastChild.textContent = words(x, have);
   if (!ready(x, have) || q.news.querySelector('.btn')) return;
-  const b = el('button', 'btn yel', 'Unlock');
+  const b = el('button', 'btn white', 'Unlock');
   b.dataset.snd = 'open';
   b.onclick = () => open();
   q.news.append(b);
@@ -325,12 +326,19 @@ export function init(g, menu) {
   took.innerHTML = box.querySelector('.ico').outerHTML;
   took.append(count, gain);
   document.querySelector('.h-tr').prepend(took);
-  G.on('started', () => { count.textContent = '0'; });
+  G.on('started', () => { count.textContent = '0'; took.classList.remove('on'); });
+  let away = 0;
   let sum = 0, t = 0;
   G.on('paid', ({ n, why }) => {
     // only a plain match has its bananas in the goal box
     const match = G.mode == 'match' && G.variants?.normal !== false, chip = match ? box.lastChild : gain;
-    if (!match) count.textContent = G.rules.take.got;
+    if (!match) {
+      count.textContent = G.rules.take.got;
+      // it shows when it changes
+      took.classList.add('on');
+      clearTimeout(away);
+      away = setTimeout(() => took.classList.remove('on'), 2500);
+    }
     if (calm) return;
     (match ? box : took).querySelector('.ico').animate([{ transform: 'scale(1.35) rotate(-14deg)' }, { transform: 'none' }], 240);
     if (why == 'golden') return;
@@ -342,6 +350,8 @@ export function init(g, menu) {
   });
 }
 export function update(raw) {
+  // the results first bring their cards in
+  if (G.screen == 'results' && G.rsHold) return;
   if (G.screen == 'results' && tally) count(raw);
   if (G.screen == 'road' && Math.abs(glide) > 20 && !drag) { E.rail.scrollLeft += glide * raw; glide *= Math.exp(-raw * 4); }
   if (G.screen != 'results' && G.screen != 'home' || !R.fresh.length || !G.ready || busy()) return;

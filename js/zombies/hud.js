@@ -43,7 +43,6 @@ export function init(g) {
   });
   // Hardcore: the one lift of this wave is used up
   G.on('zup', e => { if (e.id === G.me && G.zombies?.hardcore) G.ui?.toast?.('No second lift this wave', '#ff8fb8'); });
-  G.on('zdown', e => { const p = G.players.get(e.id); if (p && e.id !== G.me) G.ui?.banner?.(`${p.name} is down`); });
 }
 // ui.js makes the page after this file has started, so these wait for the first frame
 function build() {

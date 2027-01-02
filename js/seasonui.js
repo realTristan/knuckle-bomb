@@ -66,11 +66,11 @@ export function row(box, G) {
     const li = el('li'), b = el('button'), yours = road.owns(r.kind, r.key), slot = SLOT[r.kind], on = yours && d[slot] == r.key;
     li.style.setProperty('--gl-i', i);
     b.type = 'button'; b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : ''); b.dataset.snd = yours ? 'equip' : 'error';
-    b.title = yours ? `${KIND[r.kind]}: ${r.name}` : `${num(Math.max(0, r.at - got))} more season bananas`;
+    b.title = `${KIND[r.kind]}: ${r.name}` + (yours ? '' : `, ${num(Math.max(0, r.at - got))} more season bananas`);
     b.setAttribute('aria-label', `${KIND[r.kind]} ${r.name}, ${yours ? on ? 'in use' : 'yours' : num(r.at) + ' season bananas'}`);
     const foot = svg('span', yours ? on ? TICK : '' : LOCK, 'gl-at');
     foot.append(yours ? on ? 'Wearing' : 'Wear' : num(r.at));
-    b.append(el('small', 'gl-kind', KIND[r.kind]), art(r, G), ...r.kind == 'title' ? [] : [el('em', '', r.name)], foot);
+    b.append(art(r, G), ...r.kind == 'title' ? [] : [el('em', '', r.name)], foot);
     if (r == next) { const f = el('i', 'gl-prog'); f.style.width = Math.min(100, got / r.at * 100) + '%'; b.append(f); }
     b.onclick = () => {
       // not there yet: a shake of the head

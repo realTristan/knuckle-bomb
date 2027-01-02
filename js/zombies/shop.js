@@ -8,6 +8,7 @@ import { specials } from '../guns/index.js';
 import { KINDS } from './kinds.js';
 import { gone } from './moves.js';
 import * as secret from './secret.js';
+import { once } from '../hints.js';
 import * as hard from './hardcore.js';
 import { icon } from '../icons.js';
 import { made, pic } from '../locker.js';
@@ -557,6 +558,7 @@ function move(dx, dy) {
 }
 // the thing drops out of the slot, the machine chews and shakes
 function spit(i, name, gun) {
+  if (!once('zsbuy1')) once('zsbuy2');
   const from = ui.tiles[i].getBoundingClientRect(), box = ui.el.getBoundingClientRect(), c = document.createElement('canvas');
   const src = i == 1 && reel.find(r => r.k == gun)?.c || ui.art[i];
   c.width = src.width; c.height = src.height;
@@ -663,6 +665,8 @@ function draw(me) {
     ui.left.style.transform = `scaleX(${clamp((D.until - G.time) / Math.max(1, D.until - D.at), 0, 1).toFixed(3)})`;
     flag(ui.clock, 'late', secs <= 3);
   }
+  // how to buy, until it was done twice
+  ui.how.hidden = !!G.save.data.hints?.includes('zsbuy2');
   html(ui.how, HOW[G.input?.pad ? 'pad' : G.input?.touch ? 'touch' : fight ? 'fight' : 'keys']);
   let n = 0;
   for (const i of ui.order) {
@@ -670,7 +674,7 @@ function draw(me) {
     const cost = price(me.id, i), why = refusal(me, i), dear = why == 'Too poor';
     text(b.firstChild, ++n <= 10 && !G.input?.pad && !G.input?.touch ? String(n % 10) : '');
     // dear: what is missing. Not to be had: why, stamped over it
-    html(b.querySelector('strong'), why && !dear ? '' : `${BANANA}<i>${cost}</i>` + (dear ? `<span>${cost - +money} more</span>` : ''));
+    html(b.querySelector('strong'), why && !dear ? '' : `${BANANA}<i>${cost}</i>`);
     text(b.querySelector('u'), why && !dear ? why : '');
     if (q.max) { const lv = count(me.id, i); text(b.querySelector('em'), lv ? 'Lv ' + lv : ''); }
     if (i == 0) text(b.querySelector('small'), hard.on() ? 'Fill reserve' : q.t);
@@ -686,7 +690,8 @@ function draw(me) {
   traps(D);
   spin();
   // it talks, and looks at what you look at
-  text(ui.say, performance.now() < saidT ? line : secs <= 5 ? 'Hurry up!' : refusal(me, sel) == 'Too poor' ? 'Go earn it' : 'Hungry...');
+  // the small strip of a wave has no names, so it says the one that is picked
+  text(ui.say, performance.now() < saidT ? line : fight ? q.n : secs <= 5 ? 'Hurry up!' : refusal(me, sel) == 'Too poor' ? 'Go earn it' : 'Hungry...');
   const a = ui.tiles[sel].getBoundingClientRect(), f = ui.face.getBoundingClientRect();
   const dx = a.left + a.width / 2 - f.left - f.width / 2, dy = a.top - f.top, l = Math.hypot(dx, dy) || 1;
   ui.eyes.style.transform = `translate(${(dx / l * 5).toFixed(1)}px,${(dy / l * 4).toFixed(1)}px)`;
@@ -727,17 +732,17 @@ export function pad(i) {
 function hands(me) {
   const I = G.input, may = !!me && api.standing(me) && !G.screen && G.phase == 'play';
   const by = may && near(me), here = by && trading(), closed = by && !here;
-  const radio = may && !by ? secret.prompt(me) : null, crate = may && !by && !radio ? hard.crate(me) : null;
+  const radio = may && !by ? secret.prompt(me) : null;
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
   // shooting closes it, whatever one shoots with
   if (open && I?.fireHit && !lull()) show(false);
-  hint(here && !open ? HINT : closed ? CLOSED : radio || crate);
+  // an ammo crate says itself what to do (hardcore.js)
+  hint(here && !open ? HINT : closed ? CLOSED : radio);
   if (!may || !I || !I.useHit) return;
   if (open) { if (I.pad) buy(me, sel); else show(false); }
   else if (here) { show(true); G.audio?.ui?.('press'); }
-  else if (closed) { G.ui?.toast?.('Not yet', '#ff8fb8'); G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
+  else if (closed) { G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
   else if (radio) secret.use(me);
-  else if (crate) { G.ui?.toast?.(crate.say, '#ffcb1f'); G.audio?.ui?.('press'); }
   else return;
   I.useHit = false;
 }

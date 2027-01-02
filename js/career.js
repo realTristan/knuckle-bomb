@@ -56,9 +56,10 @@ export function chip(b) {
 
 // ---------- what counts ----------
 const LEVELS = [['easy', 'Easy bots'], ['medium', 'Medium bots'], ['hard', 'Hard bots'], ['', 'Real players']];
-let versus = null;
+let versus = null, told = false;
+// the table of points waits behind its button
 function counts() {
-  const box = el('div', 'counts'), head = el('div', 'chead'), pick = el('div', 'seg'), cards = el('div', 'ccards');
+  const all = el('div', 'cwrap'), ask = el('button', 'btn white', 'What counts'), box = el('div', 'counts'), head = el('div', 'chead'), pick = el('div', 'seg'), cards = el('div', 'ccards');
   const signed = n => (n > 0 ? '+' : '') + n;
   const draw = () => {
     const w = ranks.worth(mine().i, versus, !versus);
@@ -66,22 +67,30 @@ function counts() {
     cards.replaceChildren(...[
       ['Normal match', ...['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((n, i) => [n, w.places[i]])],
       ['1v1', ['Win', w.win], ['Lose', w.loss]],
-      ['Horror', ['Win half your rounds', w.horror], ['Lose', 0]],
+      ['Horror', ['Win half your rounds', w.horror]],
       ['Wins in a row', ['Each one', 'up to +' + w.row]],
-      ['No points', ['Zombies', 0], ['Special matches', 0], ['Tournaments', 0], ['Practice', 0]],
     ].map(([name, ...rows]) => {
+      // what changes nothing is not shown
+      rows = rows.filter(r => r[1] !== 0);
       const c = el('div', 'ccard'), l = el('ul');
-      l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
+      l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
       c.append(el('h4', '', name), l);
       return c;
     }));
   };
   versus ??= data().set.bots;
   pick.append(...LEVELS.map(([v, name]) => { const b = el('button', '', name); b.type = 'button'; b.dataset.v = v; b.dataset.snd = 'press'; b.onclick = () => { versus = v; draw(); }; return b; }));
-  head.append(el('h3', '', 'What counts'), pick);
-  box.append(head, el('p', 'cyes', 'Ranked: Normal match, 1v1, Horror'), el('p', '', 'Leaving after the first minute counts as last. A new season takes you one rank down.'), cards);
+  head.append(pick);
+  const leave = el('p', '', 'Leaving after a minute counts as last');
+  leave.dataset.tip = 'A new season takes you one rank down';
+  box.append(head, cards, leave);
+  ask.type = 'button'; ask.dataset.snd = 'press';
+  const show = () => { box.hidden = !told; ask.setAttribute('aria-expanded', told); };
+  ask.onclick = () => { told = !told; show(); if (told) box.scrollIntoView({ block: 'nearest', behavior: calm ? 'instant' : 'smooth' }); };
+  show();
+  all.append(ask, box);
   draw();
-  return box;
+  return all;
 }
 
 // ---------- the Rank page ----------
@@ -96,19 +105,21 @@ export function screen() {
   f.style.transform = `translateX(${(r.into - 1) * 100}%)`;
   bar.append(f);
   const top = el('div', 'youtop');
-  top.append(el('h3', '', r.label), el('b', '', num(r.pts) + ' points'));
+  top.append(el('h3', '', r.label));
   info.append(top, bar, el('p', '', r.next ? `${r.next.need} more for ${r.next.label}` : 'Highest rank there is'));
+  you.dataset.tip = num(r.pts) + ' points';
   you.append(svg(badge(r.i, r.step)), info);
   ladder.append(...RANKS.map((k, i) => {
     const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
     li.append(svg(badge(i), 'face'), el('b', '', k.name));
     if (i && skin != null) {
-      li.append(calm ? skinPic(skin) : turning(data().load[0], skin, n++), el('small', '', ranks.skinName(skin)));
-    } else if (skin != null) li.append(calm ? skinPic(0) : turning(data().load[0], 0, n++), el('small', '', ranks.skinName(0)));
+      li.append(calm ? skinPic(skin) : turning(data().load[0], skin, n++));
+    } else if (skin != null) li.append(calm ? skinPic(0) : turning(data().load[0], 0, n++));
+    if (skin != null) li.dataset.tip = ranks.skinName(i ? skin : 0);
     return li;
   }));
   const now = { win: ['Wins in a row', d.runs.win, d.runs.winBest], ko: ['Kills in one life', d.runs.ko, d.runs.koBest], day: ['Days in a row', ranks.daysNow(d), d.runs.daysBest] };
-  runs.append(...Object.values(now).map(([name, n, top]) => {
+  runs.append(...Object.values(now).filter(v => v[2] > 0).map(([name, n, top]) => {
     const t = el('div', 'run'), row = el('div');
     for (const [v, w] of [[n, 'Now'], [top, 'Best']]) { const s = el('span'); s.append(el('b', '', num(v)), el('small', '', w)); row.append(s); }
     t.append(el('h3', '', name), row);
@@ -123,24 +134,23 @@ export function screen() {
     t.title = `${themeOf(n).name} ${Math.floor(n / 6)}: ${RANKS[i].name}`;
     return t;
   }));
-  page.querySelector('.scroll').replaceChildren(sw, you, ...past.children.length ? [past] : [], counts(), ladder, runs);
+  page.querySelector('.scroll').replaceChildren(sw, you, ladder, ...past.children.length ? [past] : [], ...runs.children.length ? [runs] : [], counts());
 }
 
 // ---------- the panel on the results ----------
 // report: what the last match changed. show: where it is on its way up or down
-let report = null, show = null, none = '';
+let report = null, show = null;
 export function panel(box) {
-  box.hidden = !report && !none;
+  // only what changed
+  box.hidden = !report || report.from == report.pts && report.up == null && !report.streaks.length;
   box.parentElement.classList.toggle('ranked', !box.hidden);
   show = null;
-  if (!report) {
-    if (none) { const r = mine(), head = el('div', 'rkhead'), info = el('div'); info.append(el('b', '', r.label), el('span', 'why', none)); head.append(svg(badge(r.i, r.step), 'face'), info); box.replaceChildren(head); }
-    return;
-  }
+  if (box.hidden) return;
   const head = el('div', 'rkhead'), info = el('div'), face = el('span', 'face'), label = el('b'), bar = el('span', 'bar'), fill = el('i'), list = el('ul');
   bar.append(fill);
   info.append(label, bar);
-  head.append(face, info);
+  const d = report.pts - report.from;
+  head.append(face, info, el('b', d < 0 ? 'rk-d less' : 'rk-d', (d < 0 ? '' : '+') + d));
   const line = (name, n) => { const li = el('li'); li.append(el('span', '', name)); if (n != null) li.append(el('b', n < 0 ? 'less' : '', (n < 0 ? '' : '+') + n)); return li; };
   list.append(...report.lines.map(([name, n]) => line(name, n)), ...report.streaks.map(s => {
     const li = line(`New best: ${s.n} ${s.k == 'win' ? 'wins in a row' : s.k == 'ko' ? 'knockouts in one life' : 'days in a row'}`);
@@ -152,6 +162,10 @@ export function panel(box) {
   report.seen = true;
   count(0);
 }
+// straight to the new points
+export function rush() { if (show) { show.t = Math.max(show.t, WAIT + COUNT); count(0); } }
+// the most kills in one life, in this match
+export const lifeBest = () => m.ko | 0;
 function count(raw) {
   const q = show, { from, pts } = report;
   q.t = Math.min(q.t + raw, WAIT + COUNT + 2);
@@ -177,7 +191,7 @@ function celebrate(q) {
 export const busy = () => G.screen == 'results' && !!show && show.t < WAIT + COUNT + (report.up != null ? 1.2 : 0);
 export function update(raw) {
   if (G.screen == 'rank') drawGuns(raw); else stopGuns();
-  if (G.screen == 'results' && show) count(raw);
+  if (G.screen == 'results' && show && !G.rsHold) count(raw);
 }
 
 // ---------- what a match tells ----------
@@ -193,7 +207,7 @@ function pay(result) {
 }
 const players = () => [...G.players.values()].filter(p => !p.dummy);
 function started() {
-  report = show = null; none = '';
+  report = show = null;
   // the easiest the bots were counts
   m = { done: G.mode == 'practice' || G.mode == 'den', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
   ranks.down(data());
@@ -204,13 +218,13 @@ function over() {
   const res = G.rules.results;
   if (m.done || !res || G.phase != 'results' || !res.ranks.some(r => r.id == G.me)) return;
   const mode = G.mode, D = G.rules.duel;
-  const t = G.rules.take.t, off = why => { m.done = true; none = why; };
-  if (G.cup?.on) { ranks.today(data()); G.save.write(); return off('Tournaments are not ranked'); }
-  // a mode without rank points says so
-  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(mode == 'zombie' ? 'Zombies are not ranked' : G.variants.id == 'adventure' ? 'Missions are not ranked' : 'Special matches are not ranked'); }
+  const t = G.rules.take.t, off = () => { m.done = true; };
+  if (G.cup?.on) { ranks.today(data()); G.save.write(); return off(); }
+  // a mode without rank points
+  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(); }
   // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
-  if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
-  if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off('They left too early to count');
+  if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off();
+  if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off();
   // others count as people when they play, not when they only stand there
   if (mode == 'match') m.people &&= res.ranks.some(r => r.id != G.me && !r.bot && r.score > 0);
   if (EASE.indexOf(data().set.bots) < EASE.indexOf(m.level)) m.level = data().set.bots;

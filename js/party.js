@@ -47,20 +47,20 @@ function lobby(r) {
 function open() {
   const r = G.net?.room;
   if (!r?.host) return;
-  const now = modeOf(r), top = el('header'), x = button('btn sq white pt-x', null, 'back'), grid = el('div', 'pt-modes'), done = button('btn yel', 'Done', 'back');
+  const now = modeOf(r), top = el('header'), x = button('btn sq white pt-x', null, 'back'), grid = el('div', 'pt-modes');
   x.innerHTML = CROSS; x.setAttribute('aria-label', 'Close');
-  x.onclick = done.onclick = shut;
+  x.onclick = shut;
   top.append(el('h2', '', 'Mode'), x);
   for (const [k, name] of Object.entries(OWN)) {
     const b = button('btn pt-mode', name, 'equip');
-    // what it is, and whether it counts for your rank
-    b.append(el('small', '', KINDS[k]?.text || { match: 'Ranked', horror: 'Ranked', zombie: 'Hold out together', cup: '1v1s, 3 or more' }[k]));
+    // what it is, on hover
+    b.dataset.tip = KINDS[k]?.text || { match: 'Ranked', horror: 'Ranked', zombie: 'Hold out together', cup: '1v1s, 3 or more' }[k];
     b.setAttribute('aria-pressed', k == now);
     b.onclick = () => choose(k);
     grid.append(b);
   }
   const card = el('div', 'pt-card');
-  card.append(top, grid, done);
+  card.append(top, grid);
   sheet.replaceChildren(card);
   sheet.hidden = false;
   grid.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });

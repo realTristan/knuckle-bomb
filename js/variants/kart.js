@@ -8,6 +8,7 @@ import { V, arr, clamp, lerp, rr } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint, levelNow } from '../rules.js';
 import { icon } from '../icons.js';
+import { once } from '../hints.js';
 
 const PI = Math.PI, TAU = PI * 2, LAPS = 4, WIDE = 5.5, GO = 5, BACK = 2, CAR = 40, CP = 10, CELL = 6;
 const PRIZE = [60, 45, 35, 25, 20, 15, 10, 10], LAP_PAY = 5, WAIT = 12, PARTY = 3.5, BOXBACK = 3;
@@ -845,13 +846,15 @@ function makeHud(root) {
   hud = { place: q('.vk-place'), lap: q('.vk-lap'), arrow: q('.vk-arrow'), item: q('.vk-item'), count: q('.vk-count'), hint: q('.vk-hint') };
 }
 const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
+// a lesson is shown the first race or the first time
+const first = k => (S.first ||= {})[k] ??= once(k);
 // one short line: how to drift at the start, how to use the first item, how long is left once somebody is home
 function hint() {
   let text = '';
   if (S.fin.length && !S.fin.includes(G.me)) text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
-  else if (S.hold.has(G.me) && G.time < S.tell) text = (G.input?.keyOf?.('fire') || 'Fire') + ': ' + DOES[S.hold.get(G.me)];
-  else if (G.time < GO) text = 'Gas on 1 for a boost';
-  else if (G.time < GO + 6) text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
+  else if (S.hold.has(G.me) && G.time < S.tell && first('kart_' + S.hold.get(G.me))) text = (G.input?.keyOf?.('fire') || 'Fire') + ': ' + DOES[S.hold.get(G.me)];
+  else if (G.time < GO && first('kart_gas')) text = 'Gas on 1 for a boost';
+  else if (G.time >= GO && G.time < GO + 6 && first('kart_drift')) text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
   if (hud.hint.hidden == !!text) hud.hint.hidden = !text;
   write(hud.hint, text);
 }

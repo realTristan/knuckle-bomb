@@ -193,7 +193,7 @@ export function beaten(d, wave) {
   for (const p of G.players.values()) if (p.alive && !G.zombies.isDown(p)) p.hp = p.maxHp;
   // it comes apart in a string of blasts
   for (let i = 0; i < 7; i++) booms.push({ at: G.time + i * .22, p: V(d.p[0] + rr(-2.5, 2.5), d.p[1] + rr(.5, 4), d.p[2] + rr(-2.5, 2.5)), r: i == 6 ? 7 : rr(2.5, 4) });
-  (G.zombies?.say || G.ui?.banner)?.(`${KINDS[d.k].n} is down`, 'Grab the crate');
+  (G.zombies?.say || G.ui?.banner)?.(`${KINDS[d.k].n} is down`);
   G.fx?.confetti?.(V(d.p[0], d.p[1] + 3, d.p[2]), 90);
   G.fx?.shake?.(.7);
   G.audio?.play?.('zombie_secret', { own: true });

@@ -363,14 +363,11 @@ function use(p, k, d, at = p.p, more) {
   if (k == 'claw') claw(p);
   return true;
 }
-const WORDS = { hide: 'Hide', boo: 'Boo', lunge: 'Lunge', step: 'Step', scream: 'Scream', string: 'String', puppet: 'Puppet', open: 'Search' };
-// my own button, and it did nothing: say so
+// my own button, and it did nothing: a sound. Words only for what its tile does not show
 function press(p, k, d, at, more) {
   if (use(p, k, d, at, more) || D.phase != 'hunt') return;
   G.audio?.ui?.('error');
-  const b = D.bag[p.id], wait = Math.ceil((D.used[p.id + k] || 0) - G.time - .05), why = (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time ? 'Hands shaking'
-    : k == 'bat' && !b?.bat ? 'No flash left' : k == 'peel' && !b?.peel ? 'No peels left' : k == 'step' && able(p.id, k) ? 'Nowhere to step'
-    : p.id === D.monster && D.blind > G.time ? 'Blinded' : wait > 1 && WORDS[k] ? `${WORDS[k]} in ${wait}` : '';
+  const why = (k == 'bat' || k == 'lamp') && D.dazed[p.id] > G.time ? 'Hands shaking' : k == 'step' && able(p.id, k) ? 'Nowhere to step' : '';
   if (why) G.ui?.toast?.(why);
 }
 // hands reach whoever is right in front

@@ -204,7 +204,9 @@ const WHAT = { buggy: 'Buggy: drive and shoot', tank: 'Tank: fire big shells', c
 const title = k => k[0].toUpperCase() + k.slice(1);
 function label(p) {
   const v = freeNear(p), no = why(p) || (p.stun > 0 ? 'stunned' : '');
-  if (v) return no ? { text: title(v.kind) + ': ' + no.toLowerCase(), key: '' } : { text: WHAT[v.kind], ...G.input?.touch && { key: '' } };
+  // what it does is said until I rode one
+  const known = G.save.data.hints?.includes('ride_' + v?.kind);
+  if (v) return no ? { text: title(v.kind) + ': ' + no.toLowerCase(), key: '' } : { text: known ? title(v.kind) : WHAT[v.kind], ...G.input?.touch && { key: '' } };
   const d = list.find(v => v.dead && !v.K.once && Math.hypot(p.p.x - v.home.x, p.p.z - v.home.z) < 7 && Math.abs(p.p.y - v.home.y) < 5);
   return d ? { text: title(d.kind) + ' back in ' + Math.max(1, Math.ceil(d.backAt - now)), key: '' } : null;
 }

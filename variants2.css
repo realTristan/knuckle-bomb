@@ -2,12 +2,13 @@
 /* the team bars take the place of the bananas of one monke */
 #hud .h-top:has(.v-team,.v-heist) .goal{display:none}
 .tm-team,.hv-heist{display:flex;justify-content:center;gap:10px;margin:0 auto;width:min(420px,100%)}
-.tm-side{flex:1;min-width:0;background:var(--panel);border:3px solid var(--ink);border-radius:16px;padding:6px 10px 9px;box-shadow:0 5px 0 #0006;position:relative}
+/* one box for both sides */
+.tm-team,.hv-heist{background:var(--panel);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 #0006}
+.tm-side{flex:1;min-width:0;border-radius:14px;padding:6px 10px 9px;position:relative}
+.tm-head small{display:none}
 .tm-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 .tm-side:last-child .tm-head{flex-direction:row-reverse}
 .tm-head i{display:flex;align-items:baseline;gap:4px;font-style:normal;white-space:nowrap}
-.tm-head small{font:400 14px/1 var(--big);color:var(--dim)}
-@media(max-width:520px){.tm-head small{display:none}}
 .tm-head b{font:400 28px/1.1 var(--big);color:var(--team);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;display:inline-block}
 .tm-head span{font:400 14px/1 var(--big);color:#fff}
 .tm-head em{font:400 14px/1 var(--big);font-style:normal;color:var(--ink);background:var(--yel);border:2px solid var(--ink);border-radius:8px;padding:2px 6px;animation:tm-in .3s}
@@ -15,9 +16,9 @@
 .tm-rage{height:9px;margin-top:4px;border-radius:6px;background:#0007;border:2px solid var(--ink);overflow:hidden}
 .tm-rage i{display:block;height:100%;background:#fff6e6;transform:scaleX(0);transform-origin:left;transition:transform .25s}
 .tm-side:last-child .tm-rage i{transform-origin:right}
-.tm-wild{animation:tm-wild .35s infinite alternate}
+.tm-wild{animation:tm-wild .35s infinite alternate;background:#ffffff14}
 .tm-wild .tm-rage i{background:var(--yel)}
-@keyframes tm-wild{to{box-shadow:0 0 0 4px var(--yel),0 5px 0 #0006;translate:0 -2px}}
+@keyframes tm-wild{to{box-shadow:0 0 0 4px var(--yel);translate:0 -2px}}
 .tm-bar{height:14px;border-radius:9px;background:#0007;overflow:hidden;border:2px solid var(--ink)}
 .tm-bar i{display:block;height:100%;background:var(--team);transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.3,1.6,.5,1);box-shadow:inset 0 3px 0 #fff5}
 .tm-side:last-child .tm-bar i{transform-origin:right}
@@ -31,7 +32,7 @@
 @keyframes tm-in{from{transform:scale(0)}70%{transform:scale(1.2)}}
 @keyframes tm-pulse{to{box-shadow:0 0 0 3px #ffcb1f}}
 
-.hv-side{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--panel);border:3px solid var(--ink);border-bottom:6px solid var(--team);border-radius:16px;padding:5px 10px}
+.hv-side{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border-bottom:5px solid var(--team);border-radius:14px;padding:5px 10px}
 .hv-side:last-child{flex-direction:row-reverse}
 .hv-side>div{display:grid;gap:3px;justify-items:center;flex:1;min-width:0}
 .hv-ico svg{width:36px;height:36px;display:block}
@@ -58,8 +59,8 @@
 
 @media(max-width:960px),(max-height:520px){
 .tm-team,.hv-heist{gap:6px}
-.tm-side{padding:3px 7px 5px;border-radius:14px}.tm-head b{font-size:20px}.tm-head em{padding:1px 4px}.tm-bar{height:10px}.tm-rage{height:7px;margin-top:3px}
+.tm-side{padding:3px 7px 5px}.tm-head b{font-size:20px}.tm-head em{padding:1px 4px}.tm-bar{height:10px}.tm-rage{height:7px;margin-top:3px}
 .tm-out{top:calc(100% + 5px);gap:2px}.tm-out span{width:24px;height:24px;border-radius:8px;border-width:2px}.tm-out .pic{width:31px}
-.hv-side{padding:3px 6px;gap:4px;border-radius:14px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side>div{gap:2px}
+.hv-side{padding:3px 6px;gap:4px}.hv-ico svg{width:26px;height:26px}.hv-pips i{width:13px;height:13px;border-width:2px}.hv-side>div{gap:2px}
 .hv-mark span{width:32px;height:32px;margin:-16px 0 0 -16px}.hv-mark span svg{width:22px;height:22px}.hv-mark i::after{left:19px}.hv-mark b{transform:translate(-50%,18px)}
 }

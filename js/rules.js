@@ -8,6 +8,7 @@ import { MORE, specials } from './guns/index.js';
 import * as road from './road.js';
 import { makeMark } from './variants/mark.js';
 import { icon } from './icons.js';
+import { once } from './hints.js';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -532,9 +533,10 @@ function give(p, k) {
   else if (WEAPONS[k].power) p.power = k;
   else p.w = k;
   if (p.id != G.me) return;
-  // a streak item says how it is used
+  // a new gun is in the hand already. A streak item waits on its key, which is said the first time
+  if (!WEAPONS[k].power) return;
   const how = G.input?.touch ? 'tap the bolt' : 'press ' + (G.input?.pad ? 'RB' : G.input?.keyOf?.('power') || 'Q');
-  G.ui?.toast?.(WEAPONS[k].power ? `${WEAPONS[k].n} ready, ${how}` : WEAPONS[k].n, WEAPONS[k].power ? PAL.yel : PAL.cyan);
+  G.ui?.toast?.(once('streak_key') ? `${WEAPONS[k].n} ready, ${how}` : `${WEAPONS[k].n} ready`, PAL.yel);
 }
 
 // ---------- respawn ----------
@@ -630,12 +632,12 @@ function onGolden(d, from) {
     const first = g.state == 'off';
     g.state = 'ground';
     g.id = null;
-    if (first) G.ui?.banner?.('Golden Banana', 'Hold it for +1 a second');
+    if (first) G.ui?.banner?.('Golden Banana', '+1 a second');
     return;
   }
   Object.assign(g, { state: 'held', id: h.id, acc: 0 });
   h.golden = true;
-  if (h.id == G.me) G.ui?.banner?.('You got the Golden Banana', '+1 a second');
+  if (h.id == G.me) G.ui?.banner?.('Golden Banana is yours');
   else G.ui?.toast?.(h.name + ' has the Golden Banana', PAL.yel);
   G.audio?.play?.('crown', h.id == G.me ? { own: 1 } : { p: h.p });
 }

@@ -236,7 +236,8 @@ export const GOALS = {
       // the first thief after a quiet spell sets off the alarm
       S.gold.hot = n > 0;
       if (n) {
-        if (G.time - (S.gold.seen ?? -99) > 6) { G.ui?.banner?.('Thief at the gold!', ''); G.audio?.play?.('siren', { own: 1, vol: .5 }); }
+        // written the first time, after that the siren and the red count say it
+        if (G.time - (S.gold.seen ?? -99) > 6) { if (S.gold.seen == null) G.ui?.banner?.('Thief at the gold!'); G.audio?.play?.('siren', { own: 1, vol: .5 }); }
         S.gold.seen = G.time;
       }
       // coins fly off it while they take it

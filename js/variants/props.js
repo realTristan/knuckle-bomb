@@ -11,6 +11,7 @@ import { Vinyl } from '../world/soft.js';
 import { mats } from '../world/build.js';
 import { icon } from '../icons.js';
 import { live } from '../weapons/shots.js';
+import { once } from '../hints.js';
 
 const ROUNDS = 4, HIDE = 12, HUNT = 75, PAUSE = 5, CHANGES = 3, SEATS = 8, HARM = 7;
 const WHISTLE = 13, RUSH = 20, RUSH_WHISTLE = 6;
@@ -541,7 +542,7 @@ function draw() {
   show(E.when, !waiting);
   set(E.time, clock(back || t));
   set(E.left, S.round ? S.hide.filter(id => !S.out.has(id) && G.players.has(id)).length + ' still hidden' : '');
-  const tally = standing();
+  const tally = S.phase == 'hide' || S.phase == 'hunt' ? '' : standing();
   set(E.wins, tally);
   show(E.wins, !!tally);
   const last = thing && S.last === me.id, cd = me ? wait(me.id) : 0, what = thing && form.left > 0 ? aimed : null;
@@ -549,10 +550,10 @@ function draw() {
   button('copy', thing, (what ? 'Be ' + NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
   button('taunt', thing && hunting(), (last ? 'Blast' : 'Taunt') + (cd ? ' ' + cd + 's' : ''), 'emote', !cd, last ? TIPS.Blast : TIPS.taunt);
   button('boo', hunter, 'Boo' + (cd ? ' ' + cd + 's' : ''), 'use', !cd);
-  let note = '';
-  if (thing && hunting()) note = last ? 'You are the last one' : form.lock == null ? 'Taunt for bananas' : 'Frozen: look around freely';
-  else if (thing) note = form.lock == null ? 'Copy a thing, hold still' : 'Frozen: look around freely';
-  else if (hunter) note = 'Shoot fakes. Wrong ones explode';
+  // how it goes, for the first round of each side. After that the buttons say it
+  const side = thing ? 'props_hide' : hunter ? 'props_hunt' : '';
+  if (side && S.taught?.[side] === undefined) (S.taught ||= {})[side] = once(side) ? S.round : -1;
+  const note = side && S.taught[side] === S.round ? thing ? form.lock == null ? 'Copy a thing, hold still' : 'Look around freely' : 'Wrong things explode' : '';
   set(E.soon, note);
 }
 

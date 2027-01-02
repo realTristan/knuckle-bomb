@@ -923,7 +923,7 @@ function masteryStrip() {
     top.append(name, num); bar.append(fill); mid.append(top, bar); r.append(pic, mid);
     return { r, name, num, fill, bar };
   };
-  const box = el('div', 'ms-strip'), face = el('span', 'ms-face'), look1 = shots.pic(`gun:${gunKey}:${GOLD}`, 116), next = row('ms-row', face), gold = row('ms-row', look1), use = el('button', 'btn yel ms-use');
+  const box = el('div', 'ms-strip'), face = el('span', 'ms-face'), look1 = shots.pic(`gun:${gunKey}:${GOLD}`, 116), next = row('ms-row', face), gold = row('ms-row', look1), use = el('button', 'btn white ms-use');
   gold.name.textContent = 'Gold finish';
   gold.r.append(use);
   use.type = 'button';
@@ -1039,6 +1039,9 @@ function drawUps() {
       c.append(el('b', '', name), el('small', '', text));
       c.dataset.c = i + '-' + k;
       c.dataset.snd = 'equip';
+      // only the picked card says what it does, the others on hover
+      c.dataset.tip = text;
+      c.setAttribute('aria-label', `${name}, ${text}`);
       c.setAttribute('aria-pressed', sel.i == i && sel.k == k);
       c.onclick = () => { sel = { w, i, k }; drawUps(); els.ups.querySelector(`[data-c="${i}-${k}"]`).focus({ preventScroll: true }); };
       return c;
@@ -1067,7 +1070,8 @@ function drawUps() {
     (els.ups.querySelector('.buy:not(:disabled)') || els.ups.querySelector('.lku-card[aria-pressed=true]'))?.focus({ preventScroll: true });
   };
   const left = why == 'poor' && cost - wallet();
-  els.ups.replaceChildren(head, rows, el('p', 'more', left ? `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}` : 'Off in Horror and quick 1v1'), b);
+  head.firstChild.dataset.tip = 'Off in Horror and quick 1v1';
+  els.ups.replaceChildren(head, rows, ...left ? [el('p', 'more', `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}`)] : [], b);
   // the one looked at is in view
   const now = rows.children[i];
   rows.scrollTop = now.offsetTop - rows.offsetTop - (rows.clientHeight - now.offsetHeight) / 2;
@@ -1151,7 +1155,7 @@ function refresh() {
   else if (tab == 'gun') els.name.textContent = WEAPONS[gunKey].n;
   if (does && !upping) els.name.append(el('small', 'ttl does', does));
   if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
-  else if (tab == 'skin' && Ends.endOf(on)) els.name.append(el('small', 'ttl', 'Own knockout, try Fire'));
+  else if (tab == 'skin' && Ends.endOf(on)) els.name.append(el('small', 'ttl', 'Own knockout'));
 }
 
 // ---------- module ----------

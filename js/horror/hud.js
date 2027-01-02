@@ -12,7 +12,8 @@ import { WEAPONS, skinOf, clamp } from '../core.js';
 import * as face from './fright.js';
 import { icon } from '../icons.js';
 export { draw as after } from './fright.js';
-let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '', told = 0;
+let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '', told = 0, hunted = 0, beats = 0, lastOk = 0;
+const NAMED = 10;                    // seconds of a hunt that the tiles say their names and keys
 // what a gamepad has for each thing, and the leafy hiding places that are no cupboard
 const PAD = { fire: 'RT', zoom: 'LT', power: 'RB', jump: 'A', slide: 'B', use: 'X' }, LEAFY = ['bush', 'corn', 'tree'];
 const keyOf = a => (G.input?.pad ? PAD[a] : G.input?.keyOf?.(a)) || '';
@@ -80,30 +81,30 @@ function build() {
   if (!top) return false;
   const make = (c, html) => { const d = document.createElement('div'); d.className = c; d.innerHTML = html; d.hidden = true; return d; };
   E = {
-    top: make('box h-hunt', '<span class="hr"></span><div class="heads"></div><b class="ht"></b>'),
-    hp: make('box h-hp', '<span></span><div><i></i></div>'), bag: make('h-bag', ''), edge: make('h-edge', ''), blind: make('h-blind', ''), cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b><div class="h2-pick"></div>'),
-    jobs: make('box h2-jobs', ''), use: make('h2-use', '<div class="h2-ask"></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>'),
+    top: make('box h-hunt', '<span class="hr"></span><div class="h2-jobs"></div><div class="heads"></div><b class="ht"></b><div class="h2-hp" hidden><i></i></div>'),
+    bag: make('h-bag', ''), edge: make('h-edge', ''), blind: make('h-blind', ''), cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b><div class="h2-pick"></div>'),
+    use: make('h2-use', '<div class="h2-ask"></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>'),
     peek: make('h2-peek', ''), marks: make('h2-marks', '<i></i>'.repeat(MARKS)),
   };
-  for (const e of [E.top, E.hp, E.jobs]) top.insertBefore(e, top.querySelector('#banner'));
+  top.insertBefore(E.top, top.querySelector('#banner'));
   hud.prepend(E.peek, E.edge, E.blind, E.marks);
   hud.append(E.bag, E.use, E.cover);
   E.hud = hud;
   const q = s => hud.querySelector(s);
-  Object.assign(E, { round: q('.hr'), heads: q('.heads'), time: q('.ht'), name: q('.hn'), say: q('.hs'), count: q('.hc'), life: q('.h-hp i'), who: q('.h-hp span'), pick: q('.h2-pick'), ask: q('.h2-ask'), bar: q('.h2-bar'), fill: q('.h2-bar i'), beat: q('.h2-beat'), zone: q('.h2-beat i'), needle: q('.h2-beat b'), hit: q('.h2-beat span') });
+  Object.assign(E, { round: q('.hr'), heads: q('.heads'), time: q('.ht'), name: q('.hn'), say: q('.hs'), count: q('.hc'), hp: q('.h2-hp'), life: q('.h2-hp i'), jobs: q('.h2-jobs'), pick: q('.h2-pick'), ask: q('.h2-ask'), bar: q('.h2-bar'), fill: q('.h2-bar i'), beat: q('.h2-beat'), zone: q('.h2-beat i'), needle: q('.h2-beat b'), hit: q('.h2-beat span') });
   return true;
 }
 export function round() {
   if (!E && !build()) return;
   sig = bagSig = jobSig = useSig = pickSig = '';
-  told = 0;
+  told = hunted = 0;
   face.show(false);
 }
 // who it is and what it is, while it is announced. It may still change its mind
 function announce(D, r) {
   const p = G.players.get(D.monster), mine = D.monster === G.me, kind = MONSTERS[D.kind].name;
   set(E.name, mine ? `You are the ${kind}` : `${p?.name || 'Somebody'} is the ${kind}`);
-  set(E.say, r == 'ghost' ? 'You are a ghost until the next round' : `${mine ? 'Catch them all' : `Fix ${D.need} to escape, or hide`}. ${MONSTERS[D.kind].say}`);
+  set(E.say, r == 'ghost' ? 'You watch this round' : mine ? HOW[D.kind] || '' : `Fix ${D.need} or hide`);
   hide(E.pick, !mine);
   E.cover.classList.toggle('h2-picking', mine);
   const pad = !!G.input?.pad;
@@ -112,36 +113,39 @@ function announce(D, r) {
   const touch = G.input?.touch;
   E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : !pad ? `<kbd>${i + 1}</kbd>` : i == 0 ? '<kbd>LB</kbd>' : i == KINDS.length - 1 ? '<kbd>RB</kbd>' : ''}</button>`).join('');
 }
-// how to be this one, said once more as it starts
+// how to be this one, said on the card
 const HOW = { saw: 'Cut them all down', howl: 'Blind. Follow the rings', stalk: 'Slow while they look', puppet: 'Set strings, send the puppet' };
 export function hunt() {
   const D = G.horror.s, mine = D.monster === G.me;
-  if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(mine ? 'Hunt' : 'It is coming', mine ? HOW[D.kind] || '' : `Fix ${D.need} or outlast the clock`);
+  hunted = G.time;
+  if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(mine ? 'Hunt' : 'It is coming');
 }
 export function panic() {
   const r = G.horror.role(G.me);
   if (r == 'ghost') return;
-  G.ui?.banner?.(r == 'monster' ? 'Finish them' : 'Get out now', r != 'monster' && G.horror.s.exit ? 'Escape for a bonus' : '');
+  G.ui?.banner?.(r == 'monster' ? 'Finish them' : 'Get out now');
   G.fx?.shake?.(.5);
   jobSig = '';
 }
 export function ended() {
   const D = G.horror.s, n = Object.keys(D.out).length + G.horror.runners().length;
   G.ui?.banner?.({ monster: 'The monster wins', runners: 'The runners win', slain: 'The monster is down', left: 'The monster is gone' }[D.win],
-    { monster: 'Nobody got away', runners: `${n} got away`, slain: 'The runners win', left: 'Next round' }[D.win]);
+    { monster: 'Nobody got away', runners: `${n} got away`, slain: 'The runners win' }[D.win]);
 }
 export const fright = () => face.play();
-export const wayOut = () => { const mine = G.horror.s.monster === G.me; G.ui?.banner?.(mine ? 'They can get out' : 'The way out is open', mine ? '' : 'Escape for a bonus'); jobSig = ''; };
+export const wayOut = () => { G.ui?.banner?.(G.horror.s.monster === G.me ? 'They can get out' : 'The way out is open'); jobSig = ''; };
 // nothing is written over the fright
 const clear = on => { const v = on ? 'hidden' : ''; if (E.hud.style.visibility != v) E.hud.style.visibility = v; };
 export function update() {
   if (!E && !build()) return;
   const D = G.horror.s, play = G.phase == 'play', me = G.self(), r = D.phase == 'wait' || !me ? '' : G.horror.role(G.me), t = G.time;
   hide(E.top, !r); hide(E.edge, !r); hide(E.cover, D.phase != 'reveal' || !play); hide(E.bag, !r || !play || D.phase == 'end' || D.out[G.me] != null && !!G.input?.touch);
-  hide(E.jobs, !r || D.phase == 'reveal');
+  // one box: the round before the hunt, then the jobs in its place
+  hide(E.round, D.phase == 'hunt');
+  hide(E.jobs, !r || D.phase != 'hunt');
   hide(E.peek, !r || !play || D.in[G.me] == null);
   // its health shows once it has been hurt
-  hide(E.hp, !r || D.hp >= D.hpMax);
+  hide(E.hp, !r || D.hp >= D.hpMax || D.phase == 'end');
   if (!E.hp.hidden && E.life._v !== D.hp) { E.life._v = D.hp; E.life.style.transform = `scaleX(${(D.hp / D.hpMax).toFixed(3)})`; }
   face.show(!E.cover.hidden, D.monster === G.me);
   clear(face.busy());
@@ -153,9 +157,8 @@ export function update() {
   const out = D.out[G.me] != null;
   if (r == 'ghost' && play && D.phase == 'hunt' && told != D.n && !face.busy() && (out || D.free[G.me] != null)) {
     told = D.n;
-    G.ui?.banner?.(out ? 'You got away' : 'You are a ghost', out ? 'Watch the rest' : 'Boo near the monster');
+    G.ui?.banner?.(out ? 'You got away' : 'You are a ghost', out ? '' : 'Boo near the monster');
   }
-  if (!E.hp.hidden) set(E.who, MONSTERS[D.kind].name);
   const left = Math.ceil(G.horror.left);
   set(E.round, `Round ${D.n} of ${D.of}`);
   set(E.time, `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`);
@@ -167,6 +170,7 @@ export function update() {
     E.heads.innerHTML = D.ids.filter(id => id !== D.monster && G.players.has(id)).map(id => `<i class="${id in D.out ? 'h2-safe' : id in D.free ? 'out' : D.hits[id] ? 'hurt' : ''}${id === G.me ? ' me' : ''}">${id in D.out ? EXIT : id in D.free ? GHOST : HEAD}</i>`).join('') + `<i class="saw">${SAWS}</i>`;
   }
   bag(D, r, t);
+  E.bag.classList.toggle('h2-calm', D.phase == 'hunt' && t - hunted > NAMED);
   jobs(D, r);
   ask(D, r, t, play);
   marks(D, r, play);
@@ -202,6 +206,7 @@ function bag(D, r, t) {
     const out = D.out[G.me] != null, early = Math.max(0, Math.ceil((D.free[G.me] ?? -9) + 2 - t));
     l = [...out ? [] : [['boo', 'Boo', Math.max(wait('boo'), early) || '', key('fire')]], ...touch ? [] : [['up', 'Up', '', key('jump')], ['down', 'Down', '', key('slide')]]];
   }
+  if (touch) l = l.filter(q => q[0] != 'lamp' && q[0] != 'step');
   const s = JSON.stringify(l) + touch + r + dazed;
   if (s != bagSig) {
     bagSig = s;
@@ -209,6 +214,7 @@ function bag(D, r, t) {
     E.bag.innerHTML = (r == 'runner' ? `<div class="h2-me"><i class="h2-heart">${HEART}</i><i class="h2-ear">${EAR}</i></div>` : '')
       + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 || dazed && (k == 'bat' || k == 'lamp') ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
     if (gun) E.bag.querySelector('.gun .face').prepend(pic(l[0][4], 116, 1));
+    if (gun) E.bag.querySelector('.gun .face').title = l[0][1];
     E.shots = gun ? E.bag.querySelector('.gun b') : null;
     E.heart = E.bag.querySelector('.h2-heart'); E.ear = E.bag.querySelector('.h2-ear');
   }
@@ -226,9 +232,9 @@ function jobs(D, r) {
   const seen = watched(D), s = D.jobs.map(j => j.k + (j.done ? 1 : 0)).join() + D.need + D.open + seen + r;
   if (s == jobSig) return;
   jobSig = s;
-  E.jobs.innerHTML = D.jobs.map(j => `<i class="${j.done ? 'h2-done' : ''}">${JOBI[j.k]}</i>`).join('')
-    + (D.open ? `<b class="h2-out">${EXIT}Way out</b>` : `<b>${r == 'runner' ? 'Fix ' : ''}${Math.min(done(D), D.need)}/${D.need}</b>`)
-    + (seen ? `<b class="h2-eye">${EYE}Watched</b>` : '');
+  E.jobs.innerHTML = (D.open ? `<b class="h2-out">${EXIT}Way out</b>`
+    : D.jobs.map(j => `<i class="${j.done ? 'h2-done' : ''}">${JOBI[j.k]}</i>`).join('') + `<b>${Math.min(done(D), D.need)}/${D.need}</b>`)
+    + (seen ? `<b class="h2-eye" title="Watched">${EYE}</b>` : '');
 }
 // what the use key does here, and a job that is being done
 function ask(D, r, t, play) {
@@ -259,6 +265,8 @@ function ask(D, r, t, play) {
   hide(E.bar, !j);
   const beating = holding && B.at >= 0;
   hide(E.beat, !beating);
+  if (B.ok != lastOk) { lastOk = B.ok; if (B.ok > 0) beats++; }
+  hide(E.hit, beats >= 2);
   E.use.classList.toggle('h2-good', !!j && t - B.ok < .6);
   E.use.classList.toggle('h2-bad', !!j && t - B.bad < .9);
   if (j) E.fill.style.transform = `scaleX(${(j.at / JOB).toFixed(3)})`;
@@ -324,4 +332,5 @@ export function reset() {
   if (!E) return;
   clear(false);
   for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks']) E[k].hidden = true;
+  hunted = 0;
 }

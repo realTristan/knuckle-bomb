@@ -346,7 +346,7 @@ function run(dt) {
 const matchPoint = t => (X.score[t] | 0) == WIN - 1;
 function onTaken(t, id, by) {
   const mine = t == mineTeam(), at = by ? by.p : ban[t].p;
-  if (id === G.me) { X.say('You got it', 'Slap and run home'); G.ui?.toast?.('Too heavy: no rides, short hops', '#ffcb1f'); }
+  if (id === G.me) { X.say('You got it', 'Run home'); }
   else if (mine) X.say(matchPoint(1 - t) ? 'Stop them!' : 'They have your banana', 'Chase the thief');
   else if (by) X.say('Your team has theirs', 'Cover them');
   X.sound(mine ? 'siren' : 'crown');
@@ -574,16 +574,19 @@ function draw() {
       s.d.classList.toggle('hv-point', sc == WIN - 1);
       s.n = sc;
     }
-    const k = b.s == HOME ? 'Home' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
+    // the word only when something is wrong
+    const k = b.s == HOME ? '' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
     if (s.k != k) { s.say.textContent = s.k = k; s.d.classList.toggle('hv-out', b.s != HOME); }
   }
   if (!marks) return;
   const cam = G.cam, W = G.W, H = G.H;
+  // one arrow: home when I carry, else to mine when it is away, else to theirs
+  const carry = me ? carried(me) : -1, want = carry >= 0 ? carry : ban[us].s != HOME ? us : 1 - us;
   for (let t = 0; t < 2; t++) {
     const m = marks.list[t], b = ban[t], mine = b.s == HELD && b.id === G.me;
     // the one I carry: the marker shows the way home
     const at = mine ? base[1 - t] : b.p;
-    const hide = !me || G.phase != 'play' || !!G.screen;
+    const hide = !me || G.phase != 'play' || !!G.screen || t != want;
     if (m.d.hidden != hide) m.d.hidden = hide;
     if (hide) continue;
     if (m.t != t) { m.t = t; m.d.style.setProperty('--team', X.TEAMC[t]); m.ico.innerHTML = NANA(X.TEAMC[t]); }

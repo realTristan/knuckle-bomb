@@ -203,7 +203,7 @@ export default {
       tick = 0;
       if (!fresh) return;
       const p = P(d.a), last = at > G.endsAt - 2;
-      X.say(last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it');
+      X.say(last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Shoot or bump to pass' : '');
       X.sound('siren');
     },
     ppass(d) {
@@ -355,9 +355,10 @@ export default {
     const on = live(), p = on && P(S.holder), s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
     const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
     const carrier = p ? (p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it') : idle;
-    const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier + ', ' + inside().length + ' left' : carrier;
+    const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier : p ? 'Pass it!' : carrier;
     const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
-    const tally = standing(), sig = cls + s + who + tally;
+    // the rounds only between two bombs
+    const tally = on ? '' : standing(), sig = cls + s + who + tally;
     if (sig == shown) return;
     shown = sig;
     el.box.className = cls;

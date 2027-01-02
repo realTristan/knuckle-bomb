@@ -128,7 +128,7 @@ function open(n) {
   if (m.intro.length && got) row.append(btn('btn white', 'Story', 'open', () => tell(n, 'a', () => open(n))));
   const top = el('div', 'adv-top'), name = el('div');
   top.innerHTML = m.intro.length ? panel(n, 'a', 0) : poster();
-  name.append(el('small', '', `Mission ${n}`), el('h3', '', m.name));
+  name.append(el('h3', '', m.name));
   top.append(name);
   const goal = el('p', 'adv-goal', WHAT[m.goal.type](m));
   box.append(top, x, goal, wants(m, [got > 0, got > 1, got > 2]), row);
@@ -205,10 +205,15 @@ export function result() {
   const m = MISSIONS[r.n - 1];
   at = r.n;
   const show = () => {
-    const box = sheet('adv-end' + (r.won ? ' won' : '')), row = el('div', 'adv-row');
-    box.append(el('small', '', m.name), el('h3', '', r.won ? (r.n == MISSIONS.length ? 'The end' : 'Done') : 'Try again'));
+    // the last picture of the story has the room, one word on it
+    const box = sheet('adv-end' + (r.won ? ' won' : '')), row = el('div', 'adv-row'), top = el('div', 'adv-top'), name = el('div');
+    const part = r.won && m.outro.length ? 'b' : 'a', pics = part == 'b' ? m.outro : m.intro;
+    top.innerHTML = pics.length ? panel(r.n, part, pics.length - 1) : poster();
+    name.append(el('h3', '', r.won ? (r.n == MISSIONS.length ? 'The end' : 'Done') : 'Try again'));
+    top.append(name);
+    box.append(top);
     if (r.won) {
-      box.append(stars(r.stars), wants(m, r.got));
+      box.append(wants(m, r.got));
       if (r.gain) { const s = el('b', 'adv-gain'); s.innerHTML = BANANA; s.append('+' + r.gain); box.append(s); }
       G.audio?.play?.('levelup', { own: 1 });
       if (r.n < MISSIONS.length) row.append(btn('btn yel big', 'Next', 'start', () => open(r.n + 1)));

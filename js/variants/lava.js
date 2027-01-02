@@ -469,7 +469,7 @@ function draw() {
   if (S.phase == 'climb' && own?.alive && !atFlag(own)) sign.at(FLAG_AT.set(tower.cx, tower.top, tower.cz), 5); else sign.off();
   const me = G.self(), h = level(), wait = Math.ceil(S.t0 + CALM - G.time);
   set(E.round, `${Math.max(1, S.round)}/${ROUNDS}`);
-  const tally = tallyText();
+  const tally = S.phase == 'climb' ? '' : tallyText();
   set(E.wins, tally);
   if (E.wins.hidden == !!tally) E.wins.hidden = !tally;
   set(E.gap, S.phase == 'climb' && wait > 0 ? String(wait) : me?.alive ? Math.max(0, Math.round(me.p.y - h)) + ' m' : inIt().length + ' left');

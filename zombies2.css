@@ -64,7 +64,6 @@
 #hud #res{font-size:20px;color:#cfc3ea}#hud #res[hidden]{display:none}
 #hud .hcmark{padding:7px 14px;white-space:nowrap}
 .hcmark{display:flex;justify-content:center;align-items:center;gap:7px;margin:0;font:400 14px/1 var(--big);color:#ff8fa8;text-transform:uppercase}.hcmark .ico{width:20px;height:20px}
-.hcbest{align-self:center;margin:8px 0 0;padding:6px 14px;border-radius:12px;background:var(--ink);text-align:center;font:400 15px/1.2 var(--big);color:#fff}
 .opts .tog span small{display:block;font:600 13px/1.25 Figtree,sans-serif;color:var(--dim)}
 .z-ring[hidden]{display:none}.z-down .bar.up i{background:#4be1ff}
 /* what opens next and the step of the secret share a line (js/zombies/secret.js) */
@@ -91,3 +90,7 @@
 .z-man[hidden]{display:none}
 /* the purse is beside the wave already */
 .undead .took{display:none}
+
+/* calmer shop: the tray says what the picked thing does, the shelves have their colours, a wave shows pictures and prices */
+body:not(.touch) .zs-item>small,.zs-shelf h4{display:none}.zs-how[hidden]{display:none}
+.fight .zs-item>b{display:none}.fight .zs-item>strong{grid-row:1/3;align-self:center}

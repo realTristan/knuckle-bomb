@@ -1,4 +1,5 @@
-// One line with the goal and its counter, hearts, boss health and an arrow to what comes next
+// One box: the goal, its counter and the hearts. Boss health under it, an arrow to what comes next. The words of the goal
+// and the time for the star show for a moment and step back
 import { G, V } from '../core.js';
 import { WHAT } from './missions.js';
 import { icon } from '../icons.js';
@@ -9,12 +10,13 @@ const el = (t, c, txt) => { const e = document.createElement(t); e.className = c
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v = V();
 
+const SHOWN = 6, SOON = 30;          // seconds the goal is written out, and when the time star counts down aloud
 const timed = S => S.m.par > 0 && S.m.goal.type != 'protect' && S.m.goal.type != 'survive';
 
 export function makeHud(root, S, lives) {
   const line = el('div', 'adv-line'), text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)), count = el('span', 'adv-count'), hearts = el('div', 'adv-hearts'), bars = el('div', 'adv-bars');
   line.append(text, count);
-  // the time left for the second star, where that star is about time
+  // the time left for the second star, where that star is about time. The hearts stand at the end
   const par = timed(S) ? el('span', 'adv-par') : null, time = el('span', '');
   if (par) {
     par.innerHTML = icon('star', '', 'inherit');
@@ -24,7 +26,8 @@ export function makeHud(root, S, lives) {
   }
   hearts.innerHTML = HEART.repeat(lives);
   hearts.setAttribute('role', 'img');
-  root.append(line, hearts, bars);
+  line.append(hearts);
+  root.append(line, bars);
   const arrow = el('div', 'adv-arrow');
   arrow.innerHTML = ARROW;
   const dist = el('b', 'adv-far');
@@ -33,7 +36,7 @@ export function makeHud(root, S, lives) {
   const page = document.getElementById('hud');
   page?.append(arrow, dist);
   page?.classList.add('adv-on');
-  let was = '', boss = [];
+  let was = '', splats = 0, boss = [], born = null, hurt = -9;
   return {
     update() {
       const g = S.m.goal.type, parts = [];
@@ -41,12 +44,21 @@ export function makeHud(root, S, lives) {
       if (S.gold) parts.push(`${Math.max(0, Math.round(S.gold.hp * 100))}%`);
       if (S.left > 0) parts.push(clock(Math.ceil(S.left)));
       count.classList.toggle('hot', !!S.gold?.hot);
+      if (born == null && S.begun) born = G.time;
+      const fresh = born == null || G.time - born < SHOWN;
+      // a boss has its bars and the arrow to say it, the rest their counter
+      const words = fresh;
+      if (text.hidden == words) text.hidden = !words;
+      if (splats != S.splats) { splats = S.splats; hurt = G.time; }
+      hearts.classList.toggle('quiet', !fresh && G.time - hurt > 4 && lives - S.splats > 1);
       if (par) {
         const left = Math.max(0, Math.ceil(S.m.par - (S.end ? S.time : G.time))), t = clock(left);
         if (time.textContent != t) time.textContent = t;
         if (!left && !par.classList.contains('lost') && !S.end) { par.classList.add('lost'); G.audio?.ui?.('error'); }
+        const soon = fresh || left > 0 && left <= SOON;
+        if (par.hidden == soon) par.hidden = !soon;
       }
-      const s = parts.join('  '), key = s + S.splats;
+      const s = parts.join('  '), key = s + '/' + S.splats;
       if (key != was) {
         was = key;
         count.textContent = s;
@@ -70,7 +82,8 @@ export function makeHud(root, S, lives) {
     // on the thing when it is in view, at the edge of the screen when not
     arrow() {
       const t = S.target, cam = G.cam, me = G.self();
-      if (!t || !me?.alive || S.end) { arrow.hidden = dist.hidden = true; return; }
+      // a monke close by needs no arrow
+      if (!t || !me?.alive || S.end || S.m.goal.type == 'splat' && me.p.distanceTo(t) < 12) { arrow.hidden = dist.hidden = true; return; }
       v.copy(t).applyMatrix4(cam.matrixWorldInverse);
       const behind = v.z > 0;
       v.applyMatrix4(cam.projectionMatrix);

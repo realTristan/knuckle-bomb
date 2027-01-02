@@ -11,7 +11,7 @@ const HP = 70, FIRE = 14;                       // health, and seconds of non st
 const HOLD = .8, REACH = 1.9, REFILL = 2;       // by a crate, and the waves until it is full again
 const CRATE = .55, DROP = .22, HEAL = 35, LIFE = 30, MOSTDROPS = 12;
 let G, api, D = null, group = null, map = null, was = null;
-let spots = [], stock = [], drops = [], next = 1, filled = 0;
+let spots = [], stock = [], drops = [], next = 1, filled = 0, told = 0;
 const meshes = [], owned = new Map(), held = new Map(), need = new Map(), added = [];
 let beacon = [], toldT = -9, clickT = -9, sentNeed = -1;
 
@@ -73,9 +73,11 @@ export function dry(p) {
   if (p.id === G.me && s.mag[p.w] <= 0 && performance.now() > clickT) { clickT = performance.now() + 350; G.audio?.play?.('empty', { own: true, w: p.w }); tell(); }
   return true;
 }
+// written twice, after that the click, the arrow and the crate's own mark say it
 function tell() {
-  if (performance.now() < toldT) return;
+  if (performance.now() < toldT || told > 1) return;
   toldT = performance.now() + 5000;
+  told++;
   G.ui?.toast?.('No ammo. Find a crate', '#ff8fb8');
 }
 
@@ -242,21 +244,12 @@ function onStock(d, from) {
   if (!p) return;
   G.fx?.confetti?.(V(p.p.x, p.p.y + 1, p.p.z), 14);
   G.audio?.play?.('zombie_buy', p.id === G.me ? { own: true } : { p: p.p });
-  if (p.id === G.me) G.ui?.toast?.(g.k == 1 ? 'Health' : 'Ammo', '#ffcb1f');
   if (!G.mine(p)) return;
   if (g.k == 1) p.hp = Math.min(p.maxHp, p.hp + HEAL); else fill(p, g.k == 2 ? CRATE : DROP);
 }
 function onNeed(d, from) {
   const p = G.players.get(d.id);
   if (p && p.owner === from) need.set(d.id, d.v);
-}
-
-// ---------- what a crate says to whoever stands by it ----------
-const LOAD = { key: 'E', text: 'Stand to load', say: 'Stay close to load' }, FULLUP = { key: 'E', text: 'Full', say: 'You are full' }, EMPTY = { key: 'E', text: 'Empty', say: 'Empty. Back in a bit' };
-export function crate(me) {
-  if (!on()) return null;
-  const i = spots.findIndex(q => open(q) && Math.hypot(me.p.x - q.x, me.p.z - q.z) < REACH && Math.abs(me.p.y - q.y) < 2);
-  return i < 0 ? null : !(stock[i] > 0) ? EMPTY : lack(me) ? LOAD : FULLUP;
 }
 
 // ---------- bots ----------
@@ -287,8 +280,8 @@ function label(me, low) {
   if (me && me.alive && !G.zombies.isDown(me)) {
     const i = spots.findIndex(s => open(s) && near(me, s, REACH + .8));
     const d = drops.find(d => near(me, d, 1.6));
-    if (i >= 0) text = !stock[i] ? `Empty, full again wave ${filled + REFILL}` : low ? 'Ammo crate: stand here' : 'Ammo crate: you are full';
-    else if (d) text = d.heal ? me.hp >= me.maxHp - 5 ? 'Health: you are full' : '' : low ? '' : 'Ammo: you are full';
+    if (i >= 0) text = !stock[i] ? `Empty till wave ${filled + REFILL}` : low ? 'Stay here to load' : 'Ammo full';
+    else if (d) text = d.heal ? me.hp >= me.maxHp - 5 ? 'Health full' : '' : low ? '' : 'Ammo full';
   }
   if (!G.ui) return;
   // a line with no key to press
@@ -350,7 +343,7 @@ export function clear() {
   unbuild();
   if (was) soften();
   was = null;
-  spots = []; stock = []; drops = []; filled = 0; sentNeed = -1;
+  spots = []; stock = []; drops = []; filled = 0; sentNeed = -1; told = 0;
   owned.clear(); held.clear(); need.clear();
   hide();
 }
