@@ -4,6 +4,7 @@ import { V, rng } from '../core.js';
 import { Plan, Batch, rise, can, pad, stripe, newMap, fix, spot, hash, mats, thing, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['cold'];
 const SKY = ['#0b0a2c', '#3d2a86', '#ffe9d2', 3.2], HEMI = ['#cfd6ff', '#5a46a8', 1.5], AIR = .5;
 const WHITE = ['#e9edf8', '#d9dff0'], DARK = ['#4b5380', '#545d8c'], ORANGE = '#ff8a1e', Y = 4;
 const tile = (x, z) => WHITE[(x + z) & 1], dark = (x, z) => DARK[(x + z) & 1];
@@ -27,7 +28,6 @@ function sky(m) {
   m.root.add(s, b.mesh(fire)); (m.own ||= []).push(fire, dots);
   return s;
 }
-const face = (b, x, y, z, r, c, n = 16) => b.cyl(c, r, r, .2, x, y, z, 0, n);
 
 function rocks(P, m, list) {
   const s = new Plan('rocks');
@@ -74,8 +74,8 @@ export function match() {
   for (const [x, z, y] of [[2, 2, Y + 6], [-5, -5, Y + 6], [2, -5, Y + 12], [-5, 2, Y + 12]]) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) hub.del(x + i, y, z + k);
   P.push(hub);
   // the keel under it and the reactor column
-  for (let i = 0; i < 5; i++) b.cyl(i % 2 ? '#545d8c' : ORANGE, 2.2 + i * 1.5, 1.6 + i * 1.2, 1, .5, -3 + i * 1.35, .5, .07, 18);
-  for (let y = Y + 1; y < 20; y++) b.cyl(y % 3 ? '#8ff0ff' : '#3a2f6c', y % 3 ? 1.5 : 1.95, y % 3 ? 1.5 : 1.95, 1, .5, y + .5, .5, y % 3 ? 0 : .05, 16);
+  b.thing('cold_keel', .5, -3.5, .5);
+  b.thing('cold_column', .5, 2.9, .5);
   b.thing('common_aerial', .5, 20, .5, Math.PI / 4);
   const d1 = thing('common_boom'), d3 = thing('common_dish'), d2 = new Group();
   d1.position.y = d3.position.y = .6; d3.position.z = 2; d3.scale.setScalar(.67); d2.add(d1, d3); d2.position.set(.5, 21.5, .5); m.root.add(d2);
@@ -140,11 +140,10 @@ export function match() {
   for (const [x, z] of [[-5, -5], [-5, 5], [5, -5], [5, 5]]) react.fill(-36 + x, Y + 1, z, 1, 6, 1, (i, j) => j % 3 ? '#ff5a8c' : INK);
   for (const [x, z] of [[-36, 2], [-36, -2], [-34, 0], [-38, 0]]) react.fill(x, Y + 7, z, 1, 1, 1, '#ffffff');
   P.push(react);
-  const fire = new MeshBasicMaterial({ vertexColors: true }); m.own = [fire];
-  const core = new Batch(); core.ball('#ff5a8c', 2.9, 0, 0, 0, .1, 1, 18); const ball = core.mesh(fire); ball.position.set(-35.5, Y + 11.5, .5); m.root.add(ball);
+  const ball = thing('cold_core', '', false); ball.position.set(-35.5, Y + 11.5, .5); ball.rotation.y = Math.PI / 2; m.root.add(ball);
   m.posts.push({ x: -35.5, z: .5, r: 2.1, h: 18 });
-  const hoop = [0, 1].map(i => { const q = new Batch(); for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, e = (k + 1) / 20 * 6.283; q.beam(i ? YEL : CYAN, .2, [Math.cos(a) * 4, Math.sin(a) * 4, 0], [Math.cos(e) * 4, Math.sin(e) * 4, 0], .04, 6); } const o = q.mesh(mats.decor); o.position.copy(ball.position); m.root.add(o); return o; });
-  for (const y of [5.5, 7.5, 9.5]) b.cyl(y == 7.5 ? YEL : '#3a2f6c', 2, 2.1, 2, -35.5, y, .5, .06, 16);
+  const hoop = ['cold_gyro_a', 'cold_gyro_b'].map(k => { const o = thing(k, '', false); o.position.copy(ball.position); m.root.add(o); return o; });
+  b.thing('cold_drum', -35.5, 4.8, .5, Math.PI / 2);
   // north: where they sleep and eat. Two cabins with a bar between them
   const home = new Plan('home');
   keel(-13, -36, 27, 2); keel(-1, -35, 3, 8);
@@ -160,7 +159,7 @@ export function match() {
   // ---------- solar wings: wide flat roofs to run on, on masts that stay
   const wing = new Plan('wings');
   for (const [x, z, s] of [[19, -19, 1], [-20, 19, -1]]) {
-    fix(m, x, Y + 1, z, 1, 7, 1); b.cyl('#dfe6f7', .5, .7, 7, x + .5, Y + 4.5, z + .5, .06, 10); m.posts.push({ x: x + .5, z: z + .5, r: .7, h: Y + 8 });
+    fix(m, x, Y + 1, z, 1, 7, 1); b.thing('cold_strut', x + .5, Y + 1, z + .5, Math.atan2(-x, -z)); m.posts.push({ x: x + .5, z: z + .5, r: .7, h: Y + 8 });
     ring.fill(x - 2, Y, z - 2, 5, 1, 5, (i, j, k) => dark(i, k)); fix(m, x - 1, Y - 1, z - 1, 3, 1, 3);
     for (let u = -4; u < 20; u++) for (let v = -3; v <= 3; v++) { const X = x + s * u, Z = z - s * u + v, c = Math.abs(v) == 3 || u % 5 == 0 ? '#ffffff' : (u + v) % 2 ? '#2f5fe0' : '#3a74f5'; if (Math.abs(X) < 43 && Math.abs(Z) < 43) wing.set(X, Y + 8, Z, c); }
   }
@@ -179,7 +178,7 @@ export function match() {
   pad(b, m, -6.5, 5, 7, 16); pad(b, m, 12.5, 5, 36.5, 17); pad(b, m, .5, 5, -32, 17); pad(b, m, -35.5, 5, 9.5, 17);
   // bits that drift
   const r = rng(3), drift = [];
-  for (let i = 0; i < 12; i++) { const c = new Batch(); i % 3 == 0 ? c.cyl('#ffffff', .5, .5, 1.4, 0, 0, 0, .05, 12).cyl(PINK, .52, .52, .5, 0, 0, 0, 0, 12) : i % 3 == 1 ? c.box('#9b8cc6', 1.2, .9, 1, 0, 0, 0, .06) : c.ball(YEL, .45, 0, 0, 0, .05, 1.7); const o = c.mesh(mats.decor); m.root.add(o); drift.push([o, r() * 6.283, 12 + r() * 32, 1 + r() * 20, r() * 3]); }
+  for (let i = 0; i < 12; i++) { const [k, size] = [['boot', 1], ['bubble', .8], ['satellite', .6], ['toilet', 1]][i % 4], o = thing('cold_' + k); o.scale.setScalar(size); m.root.add(o); drift.push([o, r() * 6.283, 12 + r() * 32, 1 + r() * 20, r() * 3]); }
   m.root.add(b.mesh(mats.decor, true));
   const stars = sky(m);
   m.tick = t => {
@@ -222,11 +221,11 @@ export const duel = () => arena({
     both(-16, 0, 0, 5, 2, 1, capped(S.low, 1)); both(-12, 0, 4, 1, 4, 2, capped(S.pane, 3)); both(10, 0, 13, 2, 3, 2, capped(S.pane, 2));
   },
   out(m, b, twice) {
-    twice((s) => {
+    twice((s, turn) => {
       // engines at the ends, solar wings at the sides
-      for (const x of [-9, 0, 9]) { b.cyl('#dfe6f7', 1.6, 2.6, 4, x, -2, s * 25, .09, 16, [s * Math.PI / 2, 0, 0]); b.cyl('#8ff0ff', 1.2, 2, .6, x, -2, s * 27.2, 0, 16, [s * Math.PI / 2, 0, 0]); }
+      for (const x of [-9, 0, 9]) b.thing('cold_engine', x, -2, s * 25, turn);
       b.beam('#dfe6f7', .4, [s * 17, 6, 0], [s * 24, 9, 0]);
-      for (let i = 0; i < 4; i++) b.box(i % 2 ? '#2f5fe0' : '#3a74f5', .4, 7, 7, s * 24, 9, -12 + i * 8, .08, [0, 0, s * -.35]);
+      for (let i = 0; i < 4; i++) b.thing(i == 1 ? 'cold_panel_cracked' : 'cold_panel', s * 24, 9, -12 + i * 8, [0, 0, s * -.35]);
     });
   },
 });
