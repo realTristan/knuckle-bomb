@@ -7,6 +7,11 @@ import b from './b.js';
 import c from './c.js';
 import areas from './areas.js';
 import others from './others.js';
+import clown from './clown.js';
+import clowncar from './clowncar.js';
+import strongman from './strongman.js';
+import stilts from './stilts.js';
+import ringmaster from './ringmaster.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas];
+export const OWN = [...others, ...areas, clown, clowncar, strongman, stilts, ringmaster];

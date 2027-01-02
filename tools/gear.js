@@ -15,7 +15,7 @@ const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
   if(only.length&&!only.includes(k)&&o){
    const u=unpack(was,o[1],{n:o[2],t:o[3]});m={n:o[2],t:o[3],k:o[4],mx:o[7]};d={p:buf(u.p),N:buf(u.N),c:buf(u.c),m:buf(u.m),i:buf(u.i)};
   }else{
-   const[parts,want=500,cell=.016]=F.GEAR_[k],r=F.bake(parts(),cell,cell*2.5,{cull:.02}).userData.raw,q=X.pack(r,X.simplify(S,r,want));
+   const[parts,want=500,cell=.016]=F.GEAR_[k],r=F.bake(parts(),cell,cell*2.5,{cull:.02}).userData.raw,w=X.slim(S,r,want),q=X.pack(w,w.I);
    m=q.meta;d=q.data;console.log(k,r.I0.length/3,'->',m.t/3);
   }
   const b=X.squeeze(m,X.order(E,m,d,null)),p=i=>[0,1,2].map(j=>d.p.readInt16LE(i*8+j*2)/32767*m.mx),lo=[9,9,9],hi=[-9,-9,-9];let r=0;
