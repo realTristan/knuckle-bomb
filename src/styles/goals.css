@@ -19,7 +19,7 @@
 .gl-sheet{width:min(100%,560px);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px;border-radius:22px;border:4px solid var(--ink);background:#4a2aa6;animation:gl-in .22s ease-out}
 .gl-top{display:flex;align-items:center;gap:12px;flex:none}.gl-top>svg{width:38px;height:38px}.gl-top h2{flex:1;text-transform:uppercase;font-size:26px}
 .btn.gl-x{width:42px;min-height:42px;background:var(--panel);color:#fff}.btn.gl-x .ico{width:20px;height:20px}
-.gl-body{display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.gl-body{display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding:2px 2px 8px}
 .gl-body>*{flex:none}
 .gl-body header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.gl-body h4{margin:4px 0 0;font:400 16px/1.1 var(--big);text-transform:uppercase}.gl-body header small{color:var(--dim);font-size:13px}
 .gl-body ul{display:grid;gap:7px}

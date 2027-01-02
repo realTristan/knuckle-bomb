@@ -27,8 +27,7 @@ export const KINDS = {
     text: 'All together against one huge mech',
     time: 480,
     has: ['ups', 'pows', 'strk'],
-    // space: the mech stands at height 0 and the deck is at 5
-    not: ['train', 'sky', 'sea', 'ship', 'subway', 'space'],
+    not: ['train', 'sky', 'sea', 'ship', 'subway'],
   },
   kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, has: [] },
   lava: {
@@ -36,7 +35,6 @@ export const KINDS = {
     text: 'First to the flag',
     time: 420,
     has: ['pows'],
-    // space: the mech stands at height 0 and the deck is at 5
     not: ['train', 'sky', 'sea', 'ship', 'subway', 'space'],
   },
 };

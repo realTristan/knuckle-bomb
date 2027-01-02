@@ -5,6 +5,7 @@ import { danceKey } from '../extras/list.ts';
 import { DANCE, DANCES } from './tables.ts';
 import { RP } from './state.ts';
 import { G } from './ctx.ts';
+import { wear } from '../status/traits.ts';
 import { fire } from './machines.ts';
 import { pose } from './pose.ts';
 import { arm, endShow, stop } from './actors.ts';
@@ -50,7 +51,10 @@ export function play(raw, _dt) {
       p.v.set(0, 0, 0);
       r.m.g.position.copy(p.p);
       r.m.g.visible = true;
-      Object.assign(r.state, { v: p.v, move: 'ground', fire: false, gun: null, pitch: 0, play: null });
+      wear(p, 0); // the dance is danced on his own two feet
+      r.m.g.rotation.x = 0;
+      r.m.anim.hold.visible = r.m.anim.hold2.visible = true;
+      Object.assign(r.state, { v: p.v, move: 'ground', fire: false, gun: null, pitch: 0, play: null, fx: null });
       celebrate(r);
       G.audio?.play?.('win', { own: true });
       G.fx?.confetti?.(tmp.copy(p.p).setY(p.p.y + 3), 40);

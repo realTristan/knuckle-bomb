@@ -6,6 +6,7 @@ import { setWeapon, stomp } from '../actions.ts';
 import { WEAPONS, rng, clamp, V } from '../../core.ts';
 import { planFall, MARK, tickFall, endFall } from '../fall.ts';
 import { pianos, cubes, put } from '../props.ts';
+import { refit } from '../../status/traits.ts';
 import { KING_HP } from '../../rules.ts';
 
 // ---------- the events ----------
@@ -160,8 +161,7 @@ export const RULE_EVENTS: Record<string, any> = {
           continue;
         }
         p.king = false;
-        p.maxHp = 100;
-        p.hp = Math.min(p.hp, 100);
+        refit(p); // a Giant (or a big one in Adventure) keeps his own full health
       }
     },
   },

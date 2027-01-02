@@ -18,9 +18,10 @@ export function snap(id, s) {
     t0 = now(),
     t = num(s.t, t0),
     off = t0 - t;
-  // a new sender (bots after a host change) has its own clock: old times would drop all of its reports
+  // somebody else simulates them now: his clock is another one, and old snapshots say nothing
   if (m.from !== p.owner) {
     m.from = p.owner;
+    b.length = 0;
     m.off = null;
   }
   // the smallest delay seen is the real clock difference. It may creep up slowly if the route gets longer

@@ -2,6 +2,7 @@
 // the race buggy, where bots go and what gets saved at the end. Offline only, one player, so no host and guest here.
 // Careful: S is made anew by start() in ../adventure.ts and dropped in stop(). Anything changed on players or on G
 // (size, name, gravity) has to be put back in stop().
+import { HEAVY_HP } from '../../status/traits.ts';
 import * as story from '../../adventure/progress.ts';
 import { V, G, arr } from '../../core.ts';
 import { heat, late, TWISTS } from '../../adventure/goals.ts';
@@ -9,7 +10,6 @@ import { state } from '../../adventure/state.ts';
 import { earn } from '../../road.ts';
 
 export const LIVES = 5,
-  HEAVY_HP = 260,
   BOMB_EVERY = 2.8;
 export const ONLY = { bat: 'Bats only', sniper: 'Snipers only', rpg: 'Rockets only' };
 export let S = null,

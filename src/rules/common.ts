@@ -6,6 +6,7 @@ import type { Rules } from '../types/net.ts';
 import { icon } from '../icons.ts';
 import { WEAPONS, V } from '../core.ts';
 import { MORE } from '../guns/index.ts';
+import { KING_HP } from '../status/traits.ts';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -27,7 +28,7 @@ export const SAFE = 1.5,
 export const BOUND = 34.5;
 
 // Health of the king (chaos).
-export const KING_HP = 500;
+export { KING_HP };
 
 // Streak items, and the ordinary guns a crate can hold.
 export const STREAKS = Object.keys(WEAPONS).filter((k) => WEAPONS[k].power);

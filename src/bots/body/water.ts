@@ -1,4 +1,5 @@
 // Swimming and getting out, as player/water.ts.
+import { G } from '../../core.ts';
 import { surface, FLOAT, LEAP, swim } from '../../world/water.ts';
 import { T } from '../../player.ts';
 import { spring, run as boost } from '../../powerups.ts';
@@ -9,6 +10,11 @@ import { leave } from './state.ts';
 export function inWater(p, c, dt, x, z, push, s, limp) {
   const v = p.v,
     top = surface() - FLOAT * s - p.p.y < 0.5;
+  // an ice block floats, and that is all
+  if (p.st.ice > G.time) {
+    x = z = 0;
+    limp = true;
+  }
   c.sliding = p.jet = c.slam = false;
   if (c.slamY) {
     const y = c.slamY;

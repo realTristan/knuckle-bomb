@@ -68,7 +68,13 @@ export function draw(t) {
   if (!gold.visible) {
     return;
   }
-  const h = g.state == 'held' && P(g.id);
+  // in the play of the match it sits on whoever had it then
+  const show = G.replay?.on,
+    h = show ? G.replay.cast().find((s) => s.p.golden && s.m.g.visible)?.p : g.state == 'held' && P(g.id);
+  if (show && !h) {
+    gold.visible = false;
+    return;
+  }
   gold.beam.visible = !h;
   if (gold.body) {
     gold.body.rotation.y = t * 2;
@@ -82,7 +88,7 @@ export function draw(t) {
   }
   // where it lies or who runs off with it, also behind me
   sign ||= makeMark(NANA, PAL.yel);
-  if (normal() && g.id !== G.me) {
+  if (normal() && g.id !== G.me && !show) {
     sign.at(h ? h.p : g.p, h ? 4 : 2.6);
   } else {
     sign.off();

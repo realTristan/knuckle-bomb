@@ -2,6 +2,7 @@
 
 import type { Show } from '../types/ui.ts';
 import { V, skinOf } from '../core.ts';
+import { record, downed } from '../status/traits.ts';
 import { showMonke } from '../locker.ts';
 import { G } from './ctx.ts';
 import { PH } from './state.ts';
@@ -13,7 +14,7 @@ export let bare = false;
 export let framed = false;
 let rig = null;
 export let filter = 0;
-let third = false;
+let third: boolean | null = null; // what me.third was, null when it was not touched
 export const S = { p: V(), yaw: 0, pitch: 0, roll: 0, fov: 60 };
 
 export const may = () => !G.online && G.mode != 'menu' && G.phase == 'play';
@@ -92,17 +93,33 @@ export function enter() {
   S.roll = 0;
   S.fov = 55;
   if (me?.alive && !G.vehicles?.of?.(me.id)) {
-    rig = makeRig(me);
     third = !!me.third;
-    me.third = false;
-    // step out in front of my monke and look back at him
-    at.copy(me.p).y += 2.2;
-    fwd.set(-Math.sin(me.yaw), 0.12, -Math.cos(me.yaw)).normalize();
-    const hit = G.world.ray?.(at, fwd, 8),
-      d = hit ? Math.max(1.5, hit.t - 0.5) : 7.5;
+    // a plain monke gets a stand-in to pose. Anything else is the real thing or the picture lies: down, frozen,
+    // burning, crowned, a prop, a Horror role
+    const plain = !record(me) && !me.disguised && !G.horror?.on;
+    rig = plain ? makeRig(me) : null;
+    me.third = !plain;
+    // step out in front of my monke and look back at him, from above if he lies there
+    const flat = downed(me),
+      big = Math.max(1, me.scale || 1),
+      back = flat ? 1.4 * big : 0;
+    at.copy(me.p);
+    at.x += Math.sin(me.yaw) * back;
+    at.z += Math.cos(me.yaw) * back;
+    at.y += (flat ? 0.4 : 1.5) * big;
+    const want = (flat ? 6 : 8) * big,
+      from = (up) => G.world.ray?.(at, fwd.set(-Math.sin(me.yaw), up, -Math.cos(me.yaw)).normalize(), want);
+    let hit = from(flat ? 1.2 : 0.22);
+    // under a low roof: from lower down
+    if (flat && hit && hit.t < 4) {
+      hit = from(0.4);
+    }
+    const d = hit ? Math.max(1.5, hit.t - 0.5) : want;
     S.p.copy(at).addScaledVector(fwd, d);
     S.yaw = me.yaw + Math.PI;
-    S.pitch = -0.12;
+    // the buttons fill the lower half: looking below him puts him above them. On a low wide screen they stand at the side
+    const side = matchMedia('(orientation:landscape) and (max-height:520px)').matches;
+    S.pitch = -Math.asin(fwd.y) - (side ? 0.03 : 0.24);
   }
   PH.box.hidden = false;
   PH.box.classList.remove('ph-bare');
@@ -120,14 +137,13 @@ export function leave() {
     return;
   }
   on = false;
-  if (rig) {
-    rig.m.drop();
-    rig = null;
-    const me = G.self();
-    if (me) {
-      me.third = third;
-    }
+  rig?.m.drop();
+  rig = null;
+  const me = G.self();
+  if (me && third !== null) {
+    me.third = third;
   }
+  third = null;
   G.gl.domElement.style.filter = '';
   PH.box.hidden = true;
   document.body.classList.remove('ph-on');

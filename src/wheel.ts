@@ -5,6 +5,7 @@
 // Careful: SAYS and STICKERS travel as numbers, so add only at the end of SAYS if old and new pages must understand
 // each other.
 
+import { downed } from './status/traits.ts';
 import * as THREE from 'three';
 import { EMOTES } from './anim.ts';
 import { iconBody } from './icons.ts';
@@ -289,7 +290,7 @@ function send(i) {
   if (page == 2) {
     const k = dances()[i]?.[0],
       n = EMOTES.indexOf(k);
-    if (k && p.alive && !G.vehicles?.of?.(G.me)) {
+    if (k && p.alive && !downed(p) && !G.vehicles?.of?.(G.me)) {
       G.send('emote', { id: G.me, k: n < 0 ? k : n });
     }
     return;

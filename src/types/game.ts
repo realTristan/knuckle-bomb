@@ -193,7 +193,7 @@ export interface Player {
   landV?: number;
   /** what a mode took away and gives back (chaos.ts, hardcore.ts) */
   keepW?: { w: WeaponId; ammo?: number; extra?: boolean } | null;
-  swapW?: { w: WeaponId; load: WeaponId[] } | null;
+  swapW?: { w: WeaponId; load: WeaponId[]; got?: WeaponId } | null;
   fullHp?: number;
   /** variants/props.ts: looks like a thing */
   disguised?: boolean;
