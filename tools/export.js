@@ -52,6 +52,22 @@ function slim(S,r,tris,zombie){
  return best;
 }
 
+// the two sides of a cut were one point: the slimming may pull them apart, and the outline then splits along the border
+function weld(r,q){const at=new Map(),used=new Set(q.I);for(let i=0;i<r.P0.length/3;i++)if(used.has(i)){const k=r.P0[i*3]+' '+r.P0[i*3+1]+' '+r.P0[i*3+2];let l=at.get(k);if(!l)at.set(k,l=[]);l.push(i)}
+ for(const l of at.values())if(l.length>1)for(const A of[q.P0,q.N0]){const m=[0,1,2].map(j=>l.reduce((s,i)=>s+A[i*3+j],0)/l.length),len=A==q.N0?Math.hypot(...m)||1:1;for(const i of l)for(let j=0;j<3;j++)A[i*3+j]=m[j]/len}
+}
+
+// bakes and slims. A painted pattern is also tried cut along its borders (forge.js), and that stays where it is no more
+// ragged and at most 10% heavier: a speckled or fine pattern comes out of the slimming worse, or much bigger, that way
+function sculpt(F,S,parts,cell,ao,o,tris,zombie){
+ const bake=more=>{const r=F.bake(parts(),cell,ao,{...o,...more}).userData.raw;if(o.weigh)r.W=o.weigh(r);return r};
+ const r=bake({plain:1}),q=slim(S,r,tris,zombie);
+ if(!o.hid&&parts().flat(9).some(p=>p&&p.o&&p.o.cf&&!p.o.op)){const c=bake(),k=slim(S,c,tris,zombie),box=boxOf(c.P0);
+  // both seen against the crisp pattern, which is what was meant
+  if(k.I.length<=q.I.length*1.1&&k.bad<apart(shots(c.P0,c.C0,c.I0,box),shots(q.P0,q.C0,q.I,box))+.3){weld(c,k);return{r:c,q:k}}}
+ return{r,q};
+}
+
 // the zombies have very few triangles each. So every loose piece gets its own share (the small ones more than their size,
 // or eyes and teeth turn into crystals), and the corners that stay may move and take new colours and normals to fit the
 // shape they stand for, which keeps them smooth instead of faceted
@@ -114,9 +130,7 @@ const gunOf=k=>k.split(/[_.]/)[0];
 async function worker(){
  const F=forge(),J=jobs(F),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await S.ready;
  process.on('message',k=>{
-  const t=Date.now(),j=J[k];let r;try{r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
-  if(j.o.weigh)r.W=j.o.weigh(r);
-  const q=slim(S,r,j.tris,/^zombie_/.test(k));
+  const t=Date.now(),j=J[k];let r,q;try{({r,q}=sculpt(F,S,j.parts,j.cell,j.ao,j.o,j.tris,/^zombie_/.test(k)))}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
   process.send({k,raw:r.I0.length/3,bad:+q.bad.toFixed(1),...pack(q,q.I),ms:Date.now()-t},()=>{});
  });
  process.send({ready:1},()=>{});
@@ -282,5 +296,5 @@ async function main(){
  for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
-if(require.main!==module)module.exports={forge,slim,pack,order,squeeze,far};
+if(require.main!==module)module.exports={forge,slim,sculpt,pack,order,squeeze,far};
 else WORK?worker():(GROUP?things():main()).catch(e=>{console.error(e.message);process.exit(1)});

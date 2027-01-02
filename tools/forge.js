@@ -28,8 +28,30 @@ function meshSDF(f,c){const b=f.b,m=c*2,ox=b[0]-m,oy=b[1]-m,oz=b[2]-m,nx=Math.ce
  const N=new Float32Array(pos.length),e=c*.35;const gr=(x,y,z)=>{const a=f.d(x+e,y,z)-f.d(x-e,y,z),b=f.d(x,y+e,z)-f.d(x,y-e,z),d=f.d(x,y,z+e)-f.d(x,y,z-e),l=Math.hypot(a,b,d)||1;return[a/l,b/l,d/l]};
  for(let i=0;i<pos.length;i+=3){let n=gr(pos[i],pos[i+1],pos[i+2]);const d=Math.max(-c,Math.min(c,f.d(pos[i],pos[i+1],pos[i+2])));pos[i]-=n[0]*d;pos[i+1]-=n[1]*d;pos[i+2]-=n[2]*d;n=gr(pos[i],pos[i+1],pos[i+2]);N.set(n,i)}
  return{pos:new Float32Array(pos),N,idx}}
+// a painted pattern (o.cf) is colour per point, so its borders wander from point to point and come out ragged once slimmed.
+// Every triangle is cut along the border, and the two sides get points of their own: the simplifier keeps such a seam.
+// A pattern of many shades (a wash from one colour into another) is left as it is. Not for zombies (o.hid): their
+// slimming gives every loose piece its own share, and the cut colours would count as pieces
+function cleanColours(r,cf){const pos=Array.from(r.pos),N=Array.from(r.N),n=pos.length/3,C=[];for(let i=0;i<n;i++)C.push(cf(pos[i*3],pos[i*3+1],pos[i*3+2]));
+ if(new Set(C).size>24)return r;
+ const idx=[],cut=new Map();
+ const add=(p,q,c)=>{for(let j=0;j<3;j++)pos.push(p[j]);const l=Math.hypot(q[0],q[1],q[2])||1;N.push(q[0]/l,q[1]/l,q[2]/l);C.push(c);return C.length-1};
+ const mix=(a,b,t)=>[0,1,2].map(j=>a[j]+(b[j]-a[j])*t),at=i=>pos.slice(i*3,i*3+3),nor=i=>N.slice(i*3,i*3+3);
+ // where the edge i..j leaves the colour of i: a point there for each side
+ const edge=(i,j)=>{const k=i<j?i+'_'+j:j+'_'+i;let e=cut.get(k);if(!e){const[a,b]=i<j?[i,j]:[j,i],A=at(a),B=at(b);let lo=0,hi=1;for(let s=0;s<9;s++){const t=(lo+hi)/2;cf(...mix(A,B,t))===C[a]?lo=t:hi=t}
+   const p=mix(A,B,(lo+hi)/2),q=mix(nor(a),nor(b),(lo+hi)/2);cut.set(k,e={[a]:add(p,q,C[a]),[b]:add(p,q,C[b])})}return e};
+ for(let i=0;i<r.idx.length;i+=3){const t=[r.idx[i],r.idx[i+1],r.idx[i+2]],[a,b,c]=t;
+  if(C[a]===C[b]&&C[b]===C[c]){idx.push(a,b,c);continue}
+  if(C[a]!==C[b]&&C[b]!==C[c]&&C[a]!==C[c]){const m=mix(mix(at(a),at(b),.5),at(c),1/3),q=mix(mix(nor(a),nor(b),.5),nor(c),1/3);
+   for(let k=0;k<3;k++){const x=t[k],y=t[(k+1)%3],z=t[(k+2)%3],g=add(m,q,C[x]);idx.push(x,edge(x,y)[x],g,x,g,edge(z,x)[x])}continue}
+  // one corner alone (x), turned so that the order stays
+  const k=C[a]===C[b]?2:C[b]===C[c]?0:1,x=t[k],y=t[(k+1)%3],z=t[(k+2)%3],xy=edge(x,y),xz=edge(x,z);
+  idx.push(x,xy[x],xz[x],xy[y],y,z,xy[y],z,xz[z]);
+ }
+ return{pos:new Float32Array(pos),N:new Float32Array(N),idx,C};
+}
 function bake(parts,cell=.03,aoS=.07,o={}){const g=new T.Group();parts=parts.filter(Boolean);const solid=parts.filter(p=>!p.o.e&&!p.o.op&&!p.o.whole);const all=(x,y,z,m)=>{for(const p of solid)if(bd(p.f.b,x,y,z)<m)m=Math.min(m,p.f.d(x,y,z));return m};
- const P0=[],N0=[],C0=[],M0=[],I0=[],I1=[],T0=[],K0=[],gl=[];const col=new T.Color();for(const p of parts){const r=p.o.geo?p.o.geo():meshSDF(p.f,p.o.cell||cell*(p.o.cs||1));if(!r.idx.length)continue;if(p.o.cut)Object.assign(r,p.o.cut(r));col.set(p.c);const n=r.pos.length/3,base=P0.length/3;const tgt=p.o.op?{P:[],N:[],C:[],M:[]}:{P:P0,N:N0,C:C0,M:M0};
+ const P0=[],N0=[],C0=[],M0=[],I0=[],I1=[],T0=[],K0=[],gl=[];const col=new T.Color();for(const p of parts){const r=p.o.geo?p.o.geo():meshSDF(p.f,p.o.cell||cell*(p.o.cs||1));if(!r.idx.length)continue;if(p.o.cut)Object.assign(r,p.o.cut(r));if(p.o.cf&&!r.C&&!p.o.op&&!o.hid&&!o.plain)Object.assign(r,cleanColours(r,p.o.cf));col.set(p.c);const n=r.pos.length/3,base=P0.length/3;const tgt=p.o.op?{P:[],N:[],C:[],M:[]}:{P:P0,N:N0,C:C0,M:M0};
   for(let i=0;i<n*3;i+=3){if(p.o.cf)col.set(p.o.cf(r.pos[i],r.pos[i+1],r.pos[i+2]));if(r.C)col.set(r.C[i/3]);let a=0;if(!p.o.e&&!p.o.op){let w=1;for(let s=1;s<5;s++){const h=aoS*s;a+=w*Math.max(0,h-all(r.pos[i]+r.N[i]*h,r.pos[i+1]+r.N[i+1]*h,r.pos[i+2]+r.N[i+2]*h,h));w*=.62}a=Math.min(1,a*(.34/aoS))}const k=1-.5*a*a*(3-2*a);tgt.P.push(r.pos[i],r.pos[i+1],r.pos[i+2]);tgt.N.push(r.N[i],r.N[i+1],r.N[i+2]);tgt.C.push(col.r*k,col.g*k*(1-.06*a),col.b*k*(1+.08*a));tgt.M.push(p.o.m?.9:p.o.cl?.6:0,p.o.sk||0,p.o.e?1:0,p.o.w?Math.max(0,Math.min(1,p.o.w(r.pos[i],r.pos[i+1],r.pos[i+2]))):0)}
   if(p.o.op){const q=new T.BufferGeometry();for(const[k,s,z]of[['position','P',3],['normal','N',3],['color','C',3],['aM','M',4]])q.setAttribute(k,new T.Float32BufferAttribute(tgt[s],z));q.setIndex(r.idx);const m=new T.Mesh(q,toon({op:p.o.op}));m.material.depthWrite=false;m.renderOrder=3;g.add(m);gl.push(m);continue}const buried=o.cull&&!p.o.whole?Array.from({length:n},(_,i)=>solid.some(s=>s!==p&&bd(s.f.b,r.pos[i*3],r.pos[i*3+1],r.pos[i*3+2])<=0&&s.f.d(r.pos[i*3],r.pos[i*3+1],r.pos[i*3+2])<-o.cull)):null;
   const tag=p.o.tag||'';for(let i=0;i<n;i++){T0.push(tag);K0.push(p.o.lk||r.K?.[i]?1:0)}

@@ -96,8 +96,25 @@ Object.assign(GP,{
   const c=[0,.1,.5],R_=.56,n=9;
   const cell=(x,y,z)=>{x-=c[0];y-=c[1];z-=c[2];const v=Math.asin(Math.max(-1,Math.min(1,y/(Math.hypot(x,y,z)||1))))/Math.PI*n+n/2,k=Math.floor(v),m=Math.max(3,Math.round(Math.cos((k+.5-n/2)/n*Math.PI)*n*2)),u=(Math.atan2(z,x)/6.2832+.5)*m;return{i:Math.floor(u)%m,k,e:Math.max(Math.abs(u-Math.floor(u)-.5),Math.abs(v-k-.5))}};
   const cols=['#e9eeff','#aeb9e2','#4be1ff','#ff7fc0','#d5dcf7','#ffd84a','#b59bff'];
+ // the mirrors are laid as a mesh of their own, so every tile and seam has a straight edge. A ring of 36 points plus the
+ // seams of both neighbours on each circle between two bands: no cracks
+ const tiles=()=>{const pos=[],N=[],C=[],idx=[],TAU=6.2832,cols_=k=>Math.max(3,Math.round(Math.cos((k+.5-n/2)/n*Math.PI)*n*2)),seams=k=>k<0||k>=n?[]:Array.from({length:cols_(k)},(_,i)=>(i/cols_(k)-.5)*TAU);
+  const norm=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,sorted=l=>l.map(norm).sort((a,b)=>a-b).filter((a,i,q)=>!i||a-q[i-1]>.004),ring_=k=>sorted([...Array.from({length:36},(_,i)=>i*TAU/36),...seams(k),...seams(k-1)]);
+  const vert=(a,v,r,col)=>{const t=(v-n/2)/n*Math.PI,d=[Math.cos(t)*Math.cos(a),Math.sin(t),Math.cos(t)*Math.sin(a)];pos.push(c[0]+d[0]*r,c[1]+d[1]*r,c[2]+d[2]*r);N.push(...d);C.push(col);return C.length-1};
+  // a strip between two rows of angles, each at its own height
+  const strip=(A,va,B,vb,col)=>{const a=A.concat(A[0]+TAU),b=B.concat(B[0]+TAU),ia=a.map(x=>vert(x,va,R_,col)),ib=b.map(x=>vert(x,vb,R_,col));for(let i=0,j=0;i<a.length-1||j<b.length-1;){
+    if(j>=b.length-1||i<a.length-1&&a[i+1]<b[j+1]){idx.push(ia[i],ib[j],ia[i+1]);i++}else{idx.push(ia[i],ib[j],ib[j+1]);j++}}};
+  for(let k=0;k<n;k++){const m=cols_(k),w=TAU/m,g=.06,low=k?k+g:k,high=k<n-1?k+1-g:k+1,mid=sorted([...Array.from({length:36},(_,i)=>i*TAU/36),...seams(k).flatMap(a=>[a-w*g,a+w*g])]);
+   if(k)strip(ring_(k),k,mid,low,'#57608f');if(k<n-1)strip(mid,high,ring_(k+1),k+1,'#57608f');
+   // the band itself: tile by tile, each with its own points
+   for(let i=0;i<m;i++){const a0=(i/m-.5)*TAU,col=cols[Math.floor(rnd(i*7+k*31)*cols.length)];
+    for(const[from,to,paint]of[[a0,a0+w*g,'#57608f'],[a0+w*g,a0+w*(1-g),col],[a0+w*(1-g),a0+w,'#57608f']]){
+     const pts=r=>{const l=[from,to];for(const a of r)for(const q of[a,a+TAU,a-TAU])if(q>from+.004&&q<to-.004)l.push(q);return l.sort((x,y)=>x-y)};
+     const A=pts(mid),ia=A.map(x=>vert(x,low,R_,paint)),ib=A.map(x=>vert(x,high,R_,paint));for(let j=0;j<A.length-1;j++)idx.push(ia[j],ib[j],ia[j+1],ia[j+1],ib[j],ib[j+1])}}}
+  return{pos:new Float32Array(pos),N:new Float32Array(N),idx,C};
+ };
   return[
-   P(Di(Sp(c,R_),(x,y,z)=>.03*Math.max(0,Math.min(1,(cell(x,y,z).e-.39)/.07)),.03),'#d9def2',{r:.1,m:1,cl:1,sk:1,cs:.85,cf:(x,y,z)=>{const q=cell(x,y,z);return q.e>.44?'#57608f':cols[Math.floor(rnd(q.i*7+q.k*31)*cols.length)]}}),
+   P(Di(Sp(c,R_),(x,y,z)=>.03*Math.max(0,Math.min(1,(cell(x,y,z).e-.39)/.07)),.03),'#d9def2',{r:.1,m:1,cl:1,sk:1,geo:tiles,cf:(x,y,z)=>{const q=cell(x,y,z);return q.e>.44?'#57608f':cols[Math.floor(rnd(q.i*7+q.k*31)*cols.length)]}}),
    P(U(.04,Cy([0,.58,.5],[0,.8,.5],.25,.05,.2),ring(8,a=>Cp([Math.cos(a)*.24,.62,.5+Math.sin(a)*.24],[Math.cos(a)*.21,.76,.5+Math.sin(a)*.21],.032))),YEL,PAINT),
    P(Cy([0,.78,.5],[0,.92,.5],.13,.04),PLUM,PAINT),
    P(U(.03,Tu(.03,[[0,.9,.5],[0,.98,.36],[0,.86,.06],[0,.55,-.14]],.05),Bx([0,.93,.42],[.09,.035,.12],.03)),PINK,PAINT),
