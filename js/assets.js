@@ -101,6 +101,11 @@ function fill(kit, b) {
   // monkes: the same from the ground up, for the furs. An arm is as high as a hand hangs
   if (/^[mt]\d+_|^jet$/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = Math.max(0, Math.min(255, u.p[i * 4 + 1] / 32767 * mx / 3.2 * 255));
   else if (/^arm[LR]r/.test(kit.k)) for (let i = 0; i < n; i++) u.c[i * 4 + 3] = 90;
+  // the jetpack is marked as the clothes of tools/bodies.js are, so a fur leaves it plain: body, white bands, yellow fins
+  if (kit.k == 'jet') for (let i = 0; i < n * 4; i += 4) {
+    const [r, g, b] = [u.c[i], u.c[i + 1], u.c[i + 2]];
+    u.m[i + 1] = u.m[i + 1] > 127 ? 26 : r > 190 && g > 190 && b > 180 ? 76 : r > 190 && g > 130 && b < 130 ? 102 : u.m[i + 1];
+  }
   const list = { position: new THREE.Float16BufferAttribute(P, 4), normal: at(u.N, true), color: at(u.c, true), aM: at(u.m, true) };
   list.position.array = P;
   if (u.si) { list.skinIndex = at(u.si); list.skinWeight = at(u.sw, true); }
