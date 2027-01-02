@@ -510,7 +510,7 @@ export default {
         'h bite',
         0.5,
         (p) => {
-          p.say('ra', [130, 210, 80], 0.2, 0.9, { rough: 0.95, size: 0.62, breath: 0.3 });
+          p.say('a', [130, 210, 80], 0.2, 0.9, { rough: 0.95, size: 0.62, breath: 0.3 });
           p.struck('log', 340, 1.3, { dl: 0.14, hard: 2 });
           p.struck('china', 900, 0.5, { dl: 0.14, d: 0.3 });
           p.struck('flesh', 160, 0.9, { dl: 0.15 });
