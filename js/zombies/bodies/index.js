@@ -48,4 +48,4 @@ import seesaw from './seesaw.js';
 import sewage from './sewage.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite, chief, mole, bride, baby, mirror, porter, sleeper, digger, sparky, glow, tin, magnet, ghost, areas, rattler, jumper, splitter, rider, seesaw, sewage];
+export const OWN = [...others, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite, chief, mole, bride, baby, mirror, porter, sleeper, digger, sparky, glow, tin, magnet, ghost, rattler, jumper, splitter, rider, seesaw, sewage];
