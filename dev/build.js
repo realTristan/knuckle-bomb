@@ -59,10 +59,14 @@ async function build() {
     splitting: true,
     metafile: true,
     plugins: [together],
+    alias: { three: at('lib/three.module.min.js') }, // ours, with its two changes, never the one of node_modules
     entryNames: '[name]-[hash]',
     chunkNames: '[name]-[hash]',
   });
   await esbuild.build({ ...shared, format: 'iife', entryPoints: [at('src/beat.ts')], outfile: at('js/beat.js') });
+
+  if (Object.keys(metafile.inputs).some((f) => /node_modules\/three\//.test(f)))
+    throw new Error('three.js came from node_modules, not from lib/');
 
   let html = fs.readFileSync(at('src/index.html'), 'utf8');
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)];

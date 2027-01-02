@@ -1,1 +1,0 @@
-import{a,b,c,d,e}from"./chunk-FEM43NN7.js";import"./chunk-3NKJRGMR.js";import"./chunk-AH2EFUUI.js";import"./chunk-YSC7B6P5.js";import"./chunk-IKF4AEA3.js";import"./chunk-SRO24Z4Y.js";import"./chunk-KQWBI755.js";import"./chunk-QKJ6STM2.js";import"./chunk-A4RL62LA.js";e();export{a as crownMesh,c as holderText,b as make,d as paintZone};
