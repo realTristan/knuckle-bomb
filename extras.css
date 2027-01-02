@@ -1,5 +1,6 @@
 /* The Extras tab of the locker, and the drawn pictures of what is in it. Names start with ex- */
-.ex-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 20px;flex:none}
+.ex-parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:0 20px;flex:none}
+.ex-parts>*{grid-column:span 2}.ex-parts>:nth-child(n+4){grid-column:span 3}
 .ex-parts[hidden]{display:none}
 .ex-parts .ex-part{font:400 13px/1 var(--big);min-height:40px;padding:4px 2px;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
 .ex-parts .ex-part[aria-pressed=true]{background:#fff;color:var(--ink)}
