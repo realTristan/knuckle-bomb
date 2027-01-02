@@ -1,6 +1,6 @@
 // Rigged monkes. One rest pose per character and outfit; weights come from the distance to each limb's own shape.
 // Model faces +z, so its left side is +x. Every bone has zero rotation in the rest pose.
-const REST={hands:[[-.98,.84,.16],[.98,.84,.16]],feet:[[-.36,.12,.06],[.36,.12,.06]],tail:[[0,.8,-.28],[.1,.52,-.75],[.34,.52,-1.2],[.58,.84,-1.44],[.68,1.24,-1.36],[.5,1.42,-1.16]]};
+const REST={hands:[[-.98,.84,.16],[.98,.84,.16]],feet:[[-.36,.12,.06],[.36,.12,.06]],tail:[[0,.8,-.28],[.1,.52,-.75],[.34,.52,-1.2],[.6,.84,-1.44],[.82,1.23,-1.34],[.8,1.46,-1.12]]};
 // joints follow the same maths monkeParts uses to place limbs
 const JOINTS=(()=>{const B_={hips:['',[0,.84,0]],chest:['hips',[0,1.12,0]],head:['chest',[0,1.6,.02]],tail:['hips',[0,.8,-.28]],tail2:['tail',[.34,.52,-1.2]]};
  [['R',-1,0],['L',1,1]].forEach(([n,s,i])=>{
@@ -79,12 +79,12 @@ const ARMJ={fore:['',[0,0,-.9]],hand:['fore',[0,0,-.18]],grip:['hand',[0,.02,.2]
 const ARMN=['fore','hand','grip','tip','thumb'];
 function armParts(s,C,Fc,o={}){
  const palm=U(.12,Bx([0,0,.03],[.31,.145,.25],.14),Cy([0,0,-.25],[0,0,-.05],.17,.06));
- const fing=[-.215,0,.215].map((x,i)=>{const k=[.93,1,.95][i];return Tu(.02,[[x,.02,.17],[x*1.04,.035,.17+.2*k],[x*1.05,.02,.17+.37*k],[x*1.05,-.03,.17+.5*k]],[.11,.114,.112,.102])});
+ const fing=[-.215,0,.215].map((x,i)=>{const k=[.93,1,.95][i];return U(.03,Tu(.02,[[x,.02,.17],[x*1.04,.035,.17+.2*k],[x*1.05,.02,.17+.37*k],[x*1.05,-.03,.17+.5*k]],[.104,.108,.105,.096]),Sp([x*1.03,.07,.2],.095))});
  const thumb=Tu(.03,[[-s*.2,-.03,-.06],[-s*.38,-.06,.08],[-s*.43,-.1,.25]],[.11,.112,.1]);
  const glove=(f,t)=>P(f,C,{sk:1,tag:t});
- const L=[glove(U(.04,palm,[-.215,0,.215].map(x=>Sp([x,.02,.19],.115))),'hand'),...fing.map(f=>glove(f,'finger')),glove(thumb,'thumb'),
+ const L=[glove(U(.04,palm,[-.215,0,.215].map(x=>Sp([x,.02,.17],.1))),'hand'),...fing.map(f=>glove(f,'finger')),glove(thumb,'thumb'),
   P(U(.03,Cy([0,0,-.38],[0,0,-.2],.235,.07)),'#fff6e6',{tag:'hand'}),
-  P(In(.01,Of(U(.04,palm),.016),U(0,[-.11,.11].map(x=>Bx([x,.2,.05],[.018,.2,.1],.01)))),new T.Color(C).lerp(new T.Color('#1c1230'),.35).getStyle(),{tag:'hand'}),
+  P(U(0,[-.11,.11].map(x=>Tu(0,[[x,.125,-.14],[x,.14,-.03],[x,.135,.09]],.022))),new T.Color(C).lerp(new T.Color('#1c1230'),.35).getStyle(),{tag:'hand',nl:1,cs:.6}),
   P(Tu(.05,[[0,0,-.3],[0,0,-.85],[0,0,-2]],[.175,.235,.26]),Fc,{sk:1,tag:'fore'})];
  if(o.ring)L.push(P(U(0,To([0,0,-.62],[0,0,1],.215,.05),To([0,0,-1.25],[0,0,1],.255,.05)),o.ring,{tag:'fore'}));
  return L}
@@ -94,13 +94,23 @@ const weighArm=r=>{const rows=[];for(let i=0;i<r.P0.length/3;i++){const z=r.P0[i
   else{const a=sstep(.13,.29,z),b=sstep(.33,.5,z);w.hand=1-a;w.grip=a*(1-b);w.tip=a*b}}
  return packWeights(ARMN,rows,[['fore'],['grip'],['tip'],['thumb']])};
 
+// the jetpack on everybody's back. Nozzles sit over the flames that js/anim.js draws at x=+-.28, y=.66, z=-.62
+function jetParts(){const NAVY='#3d3178',dk='#1c1230',W='#fff6e6',T2=f=>[-1,1].map(f);
+ return[P(U(.04,T2(s=>U(.07,Cy([s*.285,.92,-.63],[s*.285,1.5,-.63],.215,.08),El([s*.285,1.48,-.63],[.215,.23,.215]))),Bx([0,1.2,-.5],[.2,.25,.1],.07)),NAVY,{sk:1,r:.5}),
+  P(U(0,T2(s=>U(0,To([s*.285,1.405,-.63],[0,1,0],.205,.038),To([s*.285,1.02,-.63],[0,1,0],.205,.03)))),W),
+  P(U(0,T2(s=>Cy([s*.285,.82,-.63],[s*.285,.94,-.63],.175,.035))),'#aab4d2',{r:.4,m:.6}),
+  P(U(0,T2(s=>Su(.02,Cy([s*.285,.63,-.63],[s*.285,.84,-.63],.225,.03,.14),Cy([s*.285,.5,-.63],[s*.285,.72,-.63],.15,.02)))),dk,{r:.5}),
+  P(U(0,T2(s=>Cy([s*.285,.69,-.63],[s*.285,.75,-.63],.15,.01))),'#ff8a1e',{e:1}),
+  P(U(0,T2(s=>Xf(Poly([[-.05,-.24],[.17,-.27],[.18,-.07],[-.05,.22]],.04,.035),[s*.5,1.07,-.64],[0,s<0?Math.PI:0,0]))),YEL,{cl:1}),
+  P(Cy([0,1.19,-.72],[0,1.19,-.56],.085,.03),YEL,{cl:1}),P(Cy([0,1.19,-.77],[0,1.19,-.7],.04,.012),W)]}
 function BODIES(job){
+ job('jet',jetParts,.024,.06,5200,{cull:.03});
  CAST.forEach((C,c)=>{
   WEAR.forEach((w,f)=>{
    if(!w)return;
    const limbs={};
-   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?6700:7000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit,C.who)),rigOf(w.fit,C.who)),weigh:r=>weighBody(limbs,w.fit,C.who)(r)});
-   if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,f>5?1900:1500);
+   job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?8700:9000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit,C.who)),rigOf(w.fit,C.who)),weigh:r=>weighBody(limbs,w.fit,C.who)(r)});
+   if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,f>5?2400:2000);
   });
   for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r${c||''}`,()=>armParts(s,C.c,C.fur||'#8a4a22'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});
  });
