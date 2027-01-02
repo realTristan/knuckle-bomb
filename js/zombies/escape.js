@@ -5,7 +5,7 @@
 // the longer you waited. The host decides everything and says the whole state (zesc), so anybody can go on as the host.
 import * as THREE from 'three';
 import { V, arr, rng, rr, pick, clamp } from '../core.js';
-import { Batch, mats } from '../world/build.js';
+import { mats, thing as sculpt } from '../world/build.js';
 import { LINES } from '../maps/subway.train.js';
 import { icon } from '../icons.js';
 import { cap } from '../ui.js';
@@ -461,80 +461,33 @@ function onTap(e) {
 }
 
 // ---------- looks ----------
-const mesh = (b, cast = true) => b.mesh(mats.decor, cast);
-const GREY = '#8d93a8', DARK = '#514868', INKY = '#241a38', RED = '#e0525f', TEAL = '#2fa08f', YEL = '#ffcb1f', CREAM = '#fff6e6';
-// a part as it lies about or rides on a back
-function partMesh(kind) {
-  const b = new Batch();
-  if (kind == 'rotor') {
-    b.cyl(DARK, .26, .3, .3, 0, 0, 0, .05, 12); b.ball(YEL, .18, 0, .2, 0, .04);
-    for (const s of [-1, 1]) { b.box(GREY, 1.25, .09, .32, s * .85, .02, 0, .04); b.box(YEL, .3, .1, .34, s * 1.38, .02, 0, .03); }
-  } else if (kind == 'cartwheel') {
-    b.cyl(DARK, .6, .6, .24, 0, 0, 0, .06, 18, [Math.PI / 2, 0, 0]); b.cyl(GREY, .44, .44, .3, 0, 0, 0, .04, 18, [Math.PI / 2, 0, 0]); b.cyl(YEL, .15, .15, .42, 0, 0, 0, .035, 10, [Math.PI / 2, 0, 0]);
-  } else if (kind == 'fuel') {
-    b.box(RED, .7, .85, .42, 0, 0, 0, .06); b.box(RED, .5, .16, .18, -.06, .55, 0, .04); b.cyl(YEL, .09, .09, .2, .26, .52, 0, .03, 8, [0, 0, -.5]);
-    for (const s of [-1, 1]) b.beam('#a8323f', .05, [-.25, -.3 * s, .23], [.25, .3 * s, .23], .02, 5);
-  } else {
-    b.box(INKY, .86, .56, .46, 0, 0, 0, .06); b.box(TEAL, .9, .2, .5, 0, .02, 0, .03); b.cyl(RED, .09, .09, .18, -.24, .36, 0, .035, 8); b.cyl(GREY, .09, .09, .18, .24, .36, 0, .035, 8);
-    b.box(YEL, .22, .07, .04, -.22, .02, .26, 0); b.box(YEL, .07, .22, .04, -.22, .02, .26, 0); b.box(YEL, .22, .07, .04, .22, .02, .26, 0);
-  }
-  return mesh(b);
-}
+// the sculpts are in tools/things/zombieride.js. A part as it lies about or rides on a back
+const partMesh = kind => sculpt('zombieride_' + kind);
 function pumpMesh() {
-  const b = new Batch();
-  b.box(DARK, 1.5, .25, 1.1, 0, .12, 0, .06); b.box(RED, .85, 1.7, .6, 0, 1.1, 0, .08); b.box(CREAM, .95, .3, .7, 0, 2.1, 0, .06);
-  b.box('#9fe8ff', .55, .45, .08, 0, 1.5, .33, .03); b.box(YEL, .55, .16, .06, 0, 1.05, .32, .02); b.ball(YEL, .22, 0, 2.45, 0, .05);
-  b.beam(INKY, .08, [.43, 1.5, 0], [.9, .9, .2], .04, 7); b.beam(INKY, .08, [.9, .9, .2], [.7, .45, .55], .04, 7); b.cyl(GREY, .11, .11, .35, .68, .45, .6, .035, 8, [1.1, 0, 0]);
-  const m = mesh(b), can = partMesh('fuel');
+  const o = new THREE.Group(), can = partMesh('fuel');
   can.position.set(-.8, .68, .35); can.rotation.y = .4;
-  m.add(can);
-  return m;
+  o.add(sculpt('zombieride_pump'), can);
+  return o;
 }
 // the chopper, nose to +z
 function chopper(o, fit) {
-  const b = new Batch();
-  b.ball(RED, 1.35, 0, 1.75, .45, .09, .92, 18); b.box(RED, 2.2, 1.75, 2.1, 0, 1.65, -.35, .09); b.box(CREAM, 2.26, .3, 2.16, 0, 1.35, -.35, .03);
-  b.ball('#9fe8ff', .86, 0, 2.02, 1.18, .06, .82, 16); b.box(INKY, .08, 1.1, .08, 0, 2.1, 1.98, 0);
-  b.box(INKY, 2.24, 1.15, .95, 0, 1.75, -.25, .02); b.box(CREAM, .06, .6, .18, 1.16, 1.75, -1.05, .02); b.box(CREAM, .06, .18, .6, 1.16, 1.75, -1.05, .02);
-  b.beam(RED, .36, [0, 2, -1.2], [0, 2.3, -4.1], .08, 10); b.box(RED, .18, 1.25, .75, 0, 2.85, -4.15, .06); b.box(YEL, 1.3, .14, .5, 0, 2.3, -3.6, .05);
-  b.box(GREY, 1.4, .45, 1.5, 0, 2.75, -.4, .07); b.cyl(DARK, .16, .2, .6, 0, 3.15, -.2, .05, 10);
-  // skids, one bent
-  for (const s of [-1, 1]) {
-    b.beam(DARK, .11, [s * 1.25, .14, -1.5], [s * 1.25, .14, 1.4], .05, 8); b.beam(DARK, .11, [s * 1.25, .14, 1.4], [s * 1.25, s > 0 ? .55 : .36, 1.95], .05, 8);
-    for (const z of [-.95, .75]) b.beam(DARK, .08, [s * 1.25, .14, z], [s * .8, 1, z * .9], .04, 7);
-  }
-  // patches, tape and soot
-  b.box('#b9bfd4', .06, .5, .7, -1.13, 1.95, -.9, .025, [.3, 0, 0]); b.box(GREY, .08, .14, .9, -1.16, 1.15, .1, .02, [-.5, 0, 0]); b.box(INKY, .9, .04, .6, .3, 3.0, -.8, 0, .4); b.ball(INKY, .24, .12, 2.5, -3.9, 0, .5);
-  o.add(mesh(b));
-  const spin = new THREE.Group(), tail = new THREE.Group(), r = new Batch(), t = new Batch();
-  r.cyl(DARK, .28, .28, .22, 0, 0, 0, .05, 12); r.ball(YEL, .17, 0, .16, 0, .04);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = Math.cos(a), z = -Math.sin(a); r.box(GREY, 3.4, .07, .34, x * 1.9, 0, z * 1.9, .04, a); r.box(YEL, .5, .09, .36, x * 3.4, 0, z * 3.4, .03, a); }
-  spin.add(mesh(r)); spin.position.set(0, 3.5, -.2);
-  t.cyl(DARK, .12, .12, .16, 0, 0, 0, .03, 8, [0, 0, Math.PI / 2]); t.box(GREY, .06, 1.3, .16, .06, 0, 0, .03); t.box(GREY, .06, .16, 1.3, .06, 0, 0, .03);
-  tail.add(mesh(t)); tail.position.set(.22, 2.9, -4.2);
-  const f = partMesh('fuel'), c = partMesh('battery');
+  const spin = sculpt('zombieride_mainrotor'), tail = sculpt('zombieride_tailrotor'), f = partMesh('fuel'), c = partMesh('battery');
+  spin.position.set(0, 3.5, -.2);
+  tail.position.set(.22, 2.9, -4.2);
   f.position.set(-1.35, 1.1, -.75); f.rotation.y = -Math.PI / 2; c.position.set(1.4, .6, -.2); c.rotation.y = Math.PI / 2;
-  o.add(spin, tail, f, c);
+  o.add(sculpt('zombieride_chopper'), spin, tail, f, c);
   fit.push(spin, f, c);
   return { spin, tail };
 }
-// the rail car on its own bit of track
+// the rail car on its own bit of track. Three wheels are on, the fourth is the part
 function car(o, track, fit) {
-  const b = new Batch(), r = new Batch();
-  for (let i = -5; i <= 5; i++) r.box('#7a5645', 2.5, .12, .34, 0, .06, i * .8, .03);
-  for (const x of [-.85, .85]) r.beam(GREY, .09, [x, .18, -4.4], [x, .18, 4.4], .035, 6);
-  r.box(DARK, 2.2, .55, .35, 0, .42, -4.55, .05); r.box(YEL, 2.25, .2, .38, 0, .55, -4.55, .03);
-  track.add(mesh(r));
-  b.box(DARK, 2.3, .34, 4.4, 0, .95, 0, .07); b.box(TEAL, 2.35, .8, 1.9, 0, 1.5, -1.1, .08); b.box(CREAM, 2.4, .14, 2.05, 0, 3.08, -1.1, .07);
-  for (const x of [-1.05, 1.05]) for (const z of [-1.9, -.3]) b.cyl(TEAL, .1, .1, 1.2, x, 2.4, z, .04, 7);
-  b.box('#9fe8ff', 1.9, .9, .06, 0, 2.4, -.22, .03); b.box(INKY, .08, .9, .1, .1, 2.4, -.2, 0, [0, 0, .6]);
-  b.box(YEL, 2.4, .18, .18, 0, 1, 2.25, .04); b.cyl(GREY, .26, .3, .22, 0, 1.4, 2.15, .04, 12, [Math.PI / 2, 0, 0]); b.ball('#ffe9a0', .2, 0, 1.4, 2.3, .03);
-  b.box(GREY, .6, .06, .8, -.8, 1.16, 1.1, .02, .3); b.box('#b5653f', .06, .4, .7, 1.2, 1.5, -1.3, .02, [.25, 0, 0]);
-  for (const [x, z] of [[-1.05, 1.5], [1.05, -1.5], [-1.05, -1.5]]) { b.cyl(DARK, .52, .52, .22, x, .72, z, .05, 16, [0, 0, Math.PI / 2]); b.cyl(GREY, .22, .22, .3, x, .72, z, .03, 10, [0, 0, Math.PI / 2]); }
-  o.add(mesh(b));
-  const w = partMesh('cartwheel'), f = partMesh('fuel'), c = partMesh('battery');
-  w.position.set(1.1, .72, 1.5); w.rotation.y = Math.PI / 2; w.scale.setScalar(.88); f.position.set(-.55, 1.56, .6); c.position.set(.55, 1.4, 1.2);
-  o.add(w, f, c);
+  const wheel = (x, z) => { const w = partMesh('cartwheel'); w.position.set(x, .72, z); w.rotation.y = Math.sign(x) * Math.PI / 2; w.scale.setScalar(.88); o.add(w); return w; };
+  track.add(sculpt('zombieride_track'));
+  o.add(sculpt('zombieride_car'));
+  for (const [x, z] of [[-1.1, 1.5], [1.1, -1.5], [-1.1, -1.5]]) wheel(x, z);
+  const w = wheel(1.1, 1.5), f = partMesh('fuel'), c = partMesh('battery');
+  f.position.set(-.55, 1.56, .6); c.position.set(.55, 1.4, 1.2);
+  o.add(f, c);
   fit.push(w, f, c);
   return { spin: null, tail: null };
 }
@@ -561,7 +514,7 @@ function build() {
     light.add(c);
   }
   const zone = new THREE.Mesh(new THREE.RingGeometry(REACH - .25, REACH, 36).rotateX(-Math.PI / 2), shine), beacon = new THREE.Mesh(new THREE.SphereGeometry(.44, 10, 8), lamp);
-  beacon.position.set(0, 4.1, rail() ? -1.1 : -.4);
+  beacon.position.set(0, 4.1, rail() ? -1.12 : -.2);
   body.add(beacon);
   track.add(body);
   o.add(track, light, zone, pump);
@@ -589,7 +542,7 @@ function unbuild() {
   map = null;
   if (!view) return;
   view.o.removeFromParent();
-  view.o.traverse(c => c.geometry?.dispose());
+  view.o.traverse(c => c.geometry?.userData.thing || c.geometry?.dispose());
   for (const m of [view.shine, view.lamp, view.sweep]) m.dispose();
   view = null;
 }
