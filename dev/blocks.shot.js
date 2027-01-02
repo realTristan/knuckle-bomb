@@ -19,6 +19,8 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
       async ([id, names, mode]) => {
         if (G.mode != 'menu') G.leave();
         await G.maps.go(mode, id);
+        // the shapes over the blocks must be here, or the picture shows bare cubes
+        await (await import('/js/things.js')).need('blocks', 'mapthings');
         await new Promise((f) => setTimeout(f, 3500));
         G.freeze = 1e9;
         const m = G.world.map,

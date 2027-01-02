@@ -34,7 +34,7 @@ island | jungle | plain, a building or a piece of ground: houses, rooms and floo
 space | hub | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | ring | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | hangar | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-space | green | todo, dome of cubes (round shapes are in the works)
+space | green | model, bent to a glass dome with a sprouting lid
 space | reactor | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | home | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | wings | plain, loose cover, ground or walls, which are cubes in this game
@@ -133,7 +133,7 @@ sky | nw | plain, floors, bridges, ramps and pillars to walk and climb on
 sky | se | plain, floors, bridges, ramps and pillars to walk and climb on
 sky | steps | plain, loose cover, ground or walls, which are cubes in this game
 sky | perches | plain, loose cover, ground or walls, which are cubes in this game
-sky | mill | todo, windmill body of cubes
+sky | mill | model, a round tower with a roof, windows, doors and a shaft for the sails
 sky | barn | plain, buildings, carriages and islands of the map, which are cubes in this game
 sky | cover | plain, loose cover, ground or walls, which are cubes in this game
 sky | trees | plain, buildings, carriages and islands of the map, which are cubes in this game
@@ -149,8 +149,8 @@ mall | court | plain, a building or a piece of ground: houses, rooms and floors 
 mall | escalators | plain, floors, bridges, ramps and pillars to walk and climb on
 mall | toys | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 mall | sports | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-mall | arcade | todo, cabinets of cubes inside
-mall | burgers | todo, counter food of cubes
+mall | arcade | model, the machines are arcade cabinets; the shop is a building
+mall | burgers | model, a giant burger on its grill and food on the counter; shop and counter are plain
 mall | balconies | plain, floors, bridges, ramps and pillars to walk and climb on
 mall | cars | model, every car of the lot has the shape of a car
 park | station | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -164,24 +164,25 @@ kitchen | toaster | plain, a building or a piece of ground: houses, rooms and fl
 kitchen | sink | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 kitchen | shelf | plain, floors, bridges, ramps and pillars to walk and climb on
 kitchen | rack | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-kitchen | flakes | todo, cereal box of cubes
-kitchen | pops | todo, cereal box of cubes
-kitchen | loops | todo, cereal box of cubes
-kitchen | mug | todo, mug of cubes
-kitchen | cup | todo, cup of cubes
-kitchen | jug | todo, jug of cubes
+kitchen | flakes | model, a cereal box with a face whose mouth is the way in, and what is in it painted on
+kitchen | pops | model, as the flakes
+kitchen | loops | model, as the flakes
+kitchen | mug | model, blocks bent round, with a sculpted handle and a face
+kitchen | cup | model, as the mug, with a tea bag
+kitchen | jug | model, as the mug, with a spout
 kitchen | cheddar | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 kitchen | edam | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-kitchen | loaf | todo, loaf of cubes
-kitchen | roll | todo, bread roll of cubes
+kitchen | loaf | model, blocks bent to a rounded crust, with a face and cuts on top
+kitchen | roll | model, blocks bent to a bun, with a face and sesame
 kitchen | food | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | saloon | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | bank | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | jail | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | store | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | street | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-studio | rocket | todo, rocket of cubes (round shapes are in the works)
-studio | dome | todo, dome of cubes (round shapes are in the works)
+studio | rocket | model, bent round, with a nose cone, fins and a monke at the porthole
+studio | dome | model, bent to a ball, with arches, portholes and a dish
+studio | gangway | plain, floors, bridges, ramps and pillars to walk and climb on
 studio | saucer | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | moon | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 studio | keep | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -197,7 +198,7 @@ ship | mid | plain, a building or a piece of ground: houses, rooms and floors ar
 ship | fore | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 ship | sunk | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 ship | tower | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-ship | funnel | todo, funnel of cubes (round shapes are in the works)
+ship | funnel | model, bent round, with rim, bands and a face
 ship | hang0 | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 ship | hang1 | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 mansion | house | plain, floors, bridges, ramps and pillars to walk and climb on

@@ -25,8 +25,10 @@ import {
 } from '../world/build.ts';
 import { ball as globe, carve, disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
+import { covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['studiolab', 'extra', 'train', 'mapsa'];
+export const SCULPTS = ['studiolab', 'extra', 'train', 'mapsa', 'mapthings'];
 
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7],
   HEMI = ['#f4eeff', '#8a7490', 1.55];
@@ -834,6 +836,15 @@ export function match() {
     { k: 'bell', x: 30, z: 10 },
     { k: 'vend', x: 12.5, z: -34 },
   ];
+  const hang = covering(m);
+  covers.rocket(
+    hang,
+    P.find((p) => p.name == 'rocket'),
+  );
+  covers.dome(
+    hang,
+    P.find((p) => p.name == 'dome'),
+  );
   return m;
 }
 

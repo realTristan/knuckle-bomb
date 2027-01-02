@@ -24,10 +24,12 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
-import { disc, union, where } from '../world/shapes.ts';
+import { cone, disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
+import { covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['wild', 'extra'];
+export const SCULPTS = ['wild', 'extra', 'mapthings'];
 
 const SKY = ['#1f86e0', '#cdeeff', '#fff2d2', 3.1],
   HEMI = ['#eefaff', '#8fa6d8', 1.45];
@@ -276,9 +278,11 @@ function bridge(m, P, b, n, ax, az) {
 
 // ---------- the windmill ----------
 function mill(P, m) {
-  const s = new Plan('mill'),
-    X = -6,
-    Z = -8;
+  const X = -6,
+    Z = -8,
+    // a round tower (world/bend.ts). The steps of the roof stay square under its shape (mapcovers.ts)
+    round = cone(X + 2.5, Z + 2.5, 3, HIGH, 2.75, HIGH + 7),
+    s = new Plan('mill', { shape: where((_, y) => y < HIGH + 7.01, round) });
   for (let y = 0; y < 7; y++) {
     for (let i = 0; i < 5; i++) {
       for (let k = 0; k < 5; k++) {
@@ -309,7 +313,7 @@ function mill(P, m) {
   P.push(s);
   const sails = thing('wild_sails'),
     hub = new THREE.Group();
-  hub.position.set(X + 2.5, HIGH + 5.5, Z + 5.5);
+  hub.position.set(X + 2.5, HIGH + 5.5, Z + 6.45);
   hub.add(sails);
   m.root.add(hub);
   return { sails, hub };
@@ -627,6 +631,13 @@ export function match() {
     { k: 'gas', x: 5, z: -32, y: HIGH },
     { k: 'gas', x: -5, z: 32, y: HIGH },
   ];
+  covers.mill(
+    covering(m),
+    P.find((p) => p.name == 'mill'),
+    -3.5,
+    HIGH,
+    -5.5,
+  );
   return m;
 }
 

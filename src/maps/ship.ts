@@ -25,12 +25,14 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
-import { level, where } from '../world/shapes.ts';
+import { disc, level, where } from '../world/shapes.ts';
 import { dress } from './dress.ts';
 import { seabed, splash } from '../world/water.ts';
 import { arena } from '../world/duel.ts';
+import { covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['extra', 'sea', 'train', 'ship'];
+export const SCULPTS = ['extra', 'sea', 'train', 'ship', 'mapthings'];
 
 const SKY = ['#0b1230', '#2c3c68', '#a9bcff', 1.6],
   HEMI = ['#a6b6e8', '#2c3358', 1.4],
@@ -275,7 +277,8 @@ function tower(P) {
   for (const q of L) {
     t.set(q.x, q.y + DECK, q.z, q.c, { glass: q.glass, a: q.a, bx: q.bx, bz: q.bz });
   }
-  const funnel = new Plan('funnel');
+  // round (world/bend.ts), with a rim, bands and a face over it (mapcovers.ts)
+  const funnel = new Plan('funnel', { shape: disc(-29.5, -0.5, 1.62) });
   funnel.fill(-31, DECK + 15, -2, 3, 4, 3, (i, j, k) => {
     if (i == 1 && k == 1) {
       return null;
@@ -515,7 +518,13 @@ function lean() {
   }
   G.fx.camera = (cam) => {
     f(cam);
-    if (G.mapId == 'ship' && G.mode != 'menu' && G.world.map?.kind == 'ship' && G.save.data.set.shake > 0 && !less.matches) {
+    if (
+      G.mapId == 'ship' &&
+      G.mode != 'menu' &&
+      G.world.map?.kind == 'ship' &&
+      G.save.data.set.shake > 0 &&
+      !less.matches
+    ) {
       cam.rotation.z += tilt(G.time) * Math.sin(cam.rotation.y);
     }
   };
@@ -741,7 +750,12 @@ export function match() {
     { k: 'bell', x: 28, z: -3, y: DECK },
     { k: 'tire', x: 13, z: 9, y: DECK },
   ];
-  dress(m, ['ring', 'hazard', 'lamp', 'banana', 'panel', 'lamp'], { max: 44, gap: 6, ceil: 6 });
+  dress(m, ['ring', 'hazard', 'lamp', 'banana', 'panel', 'lamp'], { max: 44, gap: 6, ceil: 6, skip: ['funnel'] });
+  covers.funnel(
+    covering(m),
+    P.find((p) => p.name == 'funnel'),
+    DECK + 15,
+  );
   return m;
 }
 
