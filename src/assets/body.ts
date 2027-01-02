@@ -21,6 +21,8 @@ export function skinned(k: string, g: RigModel): THREE.SkinnedMesh[] {
 // Rigged monke facing +z, so L is the +x side. Bones have zero rotation at rest.
 // Returns a Group with .bones{name}, .mesh, .hat (on the head) and .jet (on the chest), .mat (own flash uniforms: mat.userData.u), .dispose()
 export function body(char = 0, fit = 0): RigModel {
+  // an outfit this page does not know, from a newer save or another player
+  fit = FITS[fit] ? fit : 0;
   const f = meshFit(fit),
     skin = FITS[fit][2].skin || 0,
     plain = [`m${char}_0`, `m${char % 4}_0`],
@@ -85,6 +87,7 @@ export function arm(side: 'L' | 'R' = 'R', char = 0, fit = 0, own?: string): Rig
     gripper(g, side);
     return g;
   }
+  fit = FITS[fit] ? fit : 0;
   const s = kits[`arm${side}r_${fit}`] ? '_' + fit : char || '',
     g = rigged(`arm${side}r${s}`, FITS[fit][2].skin || 0, null, `arm${side}r`);
   gripper(g, side);
