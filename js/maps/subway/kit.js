@@ -2,6 +2,8 @@
 export { flat, disc, word, tube, frame, house, bare } from '../stop/kit.js';
 import { flat } from '../stop/kit.js';
 import { INK, CREAM } from '../../world/build.js';
+import { need } from '../../things.js';
+need('zmall');                 // the sculpted things of Deep Line (tools/things/zmall.js)
 
 export const LID = 12;          // how high the station is
 export const FLOOR = '#6f6787', TILE = '#7d7596', GROUT = '#5b5374', BED = '#332b48', RAIL = '#c3c8dc', SLEEPER = '#6a4a42';
@@ -20,8 +22,9 @@ export function bench(b, post, x, z, y = 0) {
 }
 // a departure board on two chains from the ceiling
 export function board(b, lights, x, y, z, r) {
-  b.box(INK, 5, 1.7, .4, x, y, z, .07);
-  for (const s of [-2, 2]) b.beam(IRON, .05, [x + s, y + .8, z], [x + s, LID + .6, z], 0, 4);
+  b.thing('zmall_departures', x, y, z);
+  const from = y + 1.05, n = Math.ceil((LID + .6 - from) / 2), k = (LID + .6 - from) / n / 2;
+  for (const s of [-2, 2]) for (let i = 0; i < n; i++) b.thing('zmall_chain', x + s, from + i * k * 2, z, 0, k);
   for (let i = 0; i < 3; i++) for (let k = 0, u = -2.2; u < 1.9; k++) { const w = .3 + r() * .8; for (const v of [-.22, .22]) lights.box(k % 3 == 2 ? LIME : LINE, w, .16, .02, x + u + w / 2, y + .45 - i * .45, z + v, 0); u += w + .25; }
 }
 export { INK, CREAM };

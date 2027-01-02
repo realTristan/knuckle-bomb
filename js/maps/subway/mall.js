@@ -1,9 +1,9 @@
 // Mall: a dead underground mall with its own stop. Six shops under a gallery round a dry fountain, stopped escalators
 // up to it, a bridge over the line, a food court and a photo booth. Coral, cream, plum and mint
-import { Plan, Batch, rise, tidy, mats, INK, CREAM } from '../../world/build.js';
+import { Plan, Batch, rise, tidy, thing, crowd, mats, INK, CREAM } from '../../world/build.js';
 import { flat, disc, word, tiles, STEEL, IRON } from './kit.js';
 
-const CORAL = '#f0798c', PLUM = '#6d3f73', MINT = '#7fdcc4', SHELL = '#f7e6da', SKIN = '#f1c9b4', SLAT = ['#c7bfd2', '#a59db6'];
+const CORAL = '#f0798c', PLUM = '#6d3f73', MINT = '#7fdcc4', SHELL = '#f7e6da', SLAT = ['#c7bfd2', '#a59db6'];
 const HOT = '#ff4f9a', GLOW = '#8dffe0', SUN = '#ffd24a', DARK = '#33243f';
 
 const esc = i => (i % 2 ? '#5b5470' : '#a49db8');          // escalator steps
@@ -66,57 +66,19 @@ function court() {
   return s;
 }
 
-// ---------- small things, drawn around their own feet
-// a shop window dummy looking along a. up: how its arms are
-function dummy(b, x, y, z, a = 0, up = 0, dress = null) {
-  const c = Math.cos(a), s = Math.sin(a), at = (u, h, f = 0) => [x + c * u + s * f, y + h, z - s * u + c * f];
-  b.cyl(IRON, .34, .38, .07, x, y + .04, z, 0, 8);
-  for (const q of [-.15, .15]) b.beam(SKIN, .095, at(q, .06), at(q * .8, 1.05), .02, 5);
-  if (dress) b.cyl(dress, .2, .46, .85, x, y + 1.2, z, .035, 8);
-  b.beam(dress || SKIN, .22, at(0, 1.05), at(0, 1.8), .035, 7);
-  b.ball(SKIN, .21, ...at(0, 2.2), .035, 1.2, 8);
-  for (const q of [-1, 1]) {
-    const high = up == 2 || up == 1 && q > 0;
-    b.beam(SKIN, .065, at(q * .24, 1.72), at(q * .5, high ? 1.9 : 1.35, .05), .02, 4);
-    b.beam(SKIN, .055, at(q * .5, high ? 1.9 : 1.35, .05), at(q * .42, high ? 2.45 : .98, high ? .1 : .2), .02, 4);
-  }
-}
-// a wig on a stand
-function wig(b, x, y, z, c, tall) {
-  b.cyl(CREAM, .1, .18, .3, x, y + .15, z, 0, 6);
-  b.ball(SKIN, .24, x, y + .5, z, .02, 1.15, 8);
-  b.ball(c, .3, x, y + .68 + tall * .2, z - .06, .03, .8 + tall, 8);
-  for (const u of [-.24, .24]) b.ball(c, .16, x + u, y + .46, z - .04, .02, 1.3, 6);
-}
-function toygun(b, x, y, z, c, s = 1) {
-  b.box(c, 1.1 * s, .34 * s, .2 * s, x, y, z, .035);
-  b.box(c, .26 * s, .5 * s, .18 * s, x - .3 * s, y - .34 * s, z, .03, [0, 0, -.25]);
-  b.box('#ff8a2a', .2 * s, .4 * s, .24 * s, x + .62 * s, y, z, .025);
-  b.cyl(SUN, .17 * s, .17 * s, .24 * s, x - .05 * s, y + .02 * s, z, .02, 8, [Math.PI / 2, 0, 0]);
-}
-// a sneaker as long as a car, toe to +x
-function shoe(b) {
-  b.box(CREAM, 4.6, .45, 1.9, 0, .23, 0, .08);
-  b.cyl(CREAM, .95, .95, .45, 2.3, .23, 0, .06, 12); b.cyl(CREAM, .95, .95, .45, -2.3, .23, 0, .06, 12);
-  b.box(CORAL, 2.4, 1.15, 1.7, -1.2, 1.02, 0, .08); b.box(CORAL, 2.2, .65, 1.65, 1, .77, 0, .06);
-  b.ball(CORAL, .9, 2.1, .45, 0, .06, .75, 12);
-  b.cyl(PLUM, .82, .82, .4, -1.6, 1.75, 0, .05, 12); b.cyl(DARK, .6, .6, .05, -1.6, 1.97, 0, 0, 12);
-  for (let i = 0; i < 4; i++) b.box(CREAM, .16, .14, 1.1, -.5 + i * .55, 1.6 - i * .14, 0, .02, [0, i % 2 ? .45 : -.45, -.22]);
-  for (const v of [-.88, .88]) { b.beam(CREAM, .1, [-2, .8, v], [.4, 1.35, v], .02, 5); b.beam(CREAM, .1, [.4, 1.35, v], [1.5, .75, v], .02, 5); }
-}
+// ---------- small things (tools/things/zmall.js), each placed by its own feet
+// a shop window dummy looking along a. up: how its arms are. One that got no dress has its head on backwards
+const dummy = (b, x, y, z, a = 0, up = 0, dress = null) => b.thing(dress ? 'zmall_dummy' + up : 'zmall_dummy_bare', x, y, z, a, 1, dress || '');
+// a wig on a stand: tall says which hairdo
+const wig = (b, x, y, z, c, tall) => b.thing('zmall_wig_' + ['mullet', 'mohawk', 'afro', 'hive'][Math.min(3, Math.round(tall / .18))], x, y, z, 0, 1, c);
+const toygun = (b, x, y, z, c, s = 1) => b.thing('zmall_blaster', x, y, z, 0, s, c);
 
 export default {
   at: 'nw', name: 'Mall', wave: 10, sign: HOT, skin: ['#f3d6d2', '#e9bfc4'], kinds: ['mannequin', 'guard'],
   // the scalloped awnings of the shops that were
   top(b, x, l, n) {
-    b.box(PLUM, l, .22, .94, x, 3.4, 0, .03);
-    const m = Math.round(l / .66), w = l / m;
-    for (let i = 0; i < m; i++) for (const q of [-1, 1]) {
-      const c = (i + n) % 2 ? CREAM : CORAL, u = x - l / 2 + w * (i + .5);
-      b.box(c, w, .1, .7, u, 3.72, q * .28, 0, [q * .62, 0, 0]);
-      b.cyl(c, w / 2, w / 2, .08, u, 3.52, q * .57, 0, 7, [Math.PI / 2, 0, 0]);
-    }
-    b.box(MINT, l, .14, .2, x, 3.95, 0, .03);
+    const m = Math.max(1, Math.round(l)), w = l / m;
+    for (let i = 0; i < m; i++) b.thing('zmall_awning', x - l / 2 + w * (i + .5), 3.4, 0, 0, w);
   },
   spawns: [[-86, -89.5, 'gap'], [-65.5, -89.5, 'hole'], [-50, -87.5, 'grave'], [-89.5, -78, 'gap'], [-89, -55.5, 'hole'], [-52, -64.5, 'hole'], [-70, -47.5, 'grave']],
   crates: [[-78, -89, 5], [-90, -55.5, 5], [-80, -77], [-57, -77], [-73, -47.5], [-49, -66]],
@@ -134,12 +96,12 @@ export default {
     const on = (hold, draw, mat) => hang(made(draw, mat), hold);
     // a dark board with words in lights, looking along ry. It goes with the blocks in hold
     const board = (x, y, z, ry, text, u, c, hold, dud = -1) => {
-      const back = new Batch(), lit = new Batch(), bad = new Batch();
+      const lit = new Batch(), bad = new Batch();
       const w = u * (text.length * 3 - 1) / 2 + u * 1.6;
-      back.box(DARK, w * 2, u * 6, .16, 0, 0, 0, .05);
-      for (const v of [-1, 1]) back.box(CREAM, w * 2, u * .45, .2, 0, v * u * 2.8, 0, 0);
+      const back = thing('common_sign_tin');
+      back.scale.set(w / 4.34, u * 2.25, .5);
       word(lit, bad, text, 0, 0, u, c, dud);
-      const parts = [back.mesh(mats.decor), lit.mesh(glow)];
+      const parts = [back, lit.mesh(glow)];
       if (bad.p.length) parts.push(odd(bad.mesh(glow), x * 3 + z));
       const o = group(x, y, z, ...parts);
       o.rotation.y = ry;
@@ -151,9 +113,9 @@ export default {
     tiles(g, a.box, r, '#857090', '#786786');
     disc(g, PLUM, 8.6, FX, FZ, .018, 32); disc(g, '#c98a9e', 7.6, FX, FZ, .023, 32); disc(g, PLUM, 5.6, FX, FZ, .028, 32);
     disc(g, '#5f8f99', 3.7, FX, FZ, .034, 24);
-    for (let i = 0; i < 8; i++) { const q = i * Math.PI / 2, x = FX + Math.cos(q) * 2.7, z = FZ + Math.sin(q) * 2.7; b.cyl(STEEL, .09, .16, .55, x, .28, z, .03, 6); b.beam(STEEL, .06, [x, .52, z], [x - Math.cos(q) * .35, .75, z - Math.sin(q) * .35], .02, 5); }
-    // cracks and what is left in the basin: coins and one rubber duck
-    for (let i = 0; i < 26; i++) { const q = r() * 6.28, d = 2.2 + r() * .8; disc(lights, SUN, .09, FX + Math.cos(q) * d, FZ + Math.sin(q) * d, .05 + (i % 3) * .005, 6); }
+    for (let i = 0; i < 8; i++) { const q = i * Math.PI / 2; b.thing('zmall_spout', FX + Math.cos(q) * 2.7, 0, FZ + Math.sin(q) * 2.7, -Math.PI / 2 - q); }
+    // what is left in the basin: coins and one rubber duck
+    for (let i = 0; i < 5; i++) { const q = i * 1.3 + r() * .5; b.thing('zmall_coins', FX + Math.cos(q) * 2, .03, FZ + Math.sin(q) * 2, r() * 6); }
     b.thing('extra_duck', FX - 2.2, .03, FZ + 1.7, -Math.PI / 2, .9);
     for (const [x, z, w, d, c] of [[-84.8, -55.5, 1.4, 18, '#b9708c'], [-76, -83.4, 28, 1.4, '#b9708c'], [-56.5, -52, 2.6, 3, CORAL]]) flat(g, c, w, d, x, z, .02);
     // floors of the shops
@@ -161,19 +123,16 @@ export default {
     for (const [z, d, c] of [[-65, 6, '#8fc7b4'], [-58, 6, '#d99aa8'], [-51, 5, '#e0bd7c']]) flat(g, c, 6, d, -89, z + d / 2, .022);
 
     // ---------- the ad column, slowly turning. It is what one sees from all the gates
-    b.cyl(PLUM, 2.05, 2.2, .6, FX, .3, FZ, .08, 10); b.cyl(CREAM, 1.7, 1.9, .9, FX, 1.05, FZ, .06, 10);
-    b.cyl(IRON, .5, .5, 10, FX, 5, FZ, 0, 8);
+    b.thing('zmall_column_base', FX, 0, FZ);
     post(FX, FZ, 2.2, 11);
     const drum = new Batch(), face = new Batch();
-    drum.cyl(DARK, 1.84, 1.84, 6, 0, 4.7, 0, .09, 6);
-    for (const y of [1.65, 7.75]) drum.cyl(MINT, 2.15, 2.15, .3, 0, y, 0, .06, 12);
+    drum.thing('zmall_column_drum', 0, 0, 0);
     for (let i = 0; i < 6; i++) {
       // each face is drawn flat, then turned into its place
-      const k = new Batch(), ad = i % 3, paint = [CORAL, MINT, SUN][ad];
-      k.box(paint, 1.65, 5.4, .06, 0, 0, 0, .03);
-      if (!ad) { word(k, k, 'SALE', 0, 1.7, .14, CREAM); word(k, k, '50', 0, .2, .25, DARK); k.ball(CREAM, .45, 0, -1.5, .05, .03, 1, 10); k.box(DARK, .2, 1.1, .06, 0, -1.5, .5, 0, [0, 0, .7]); }
-      else if (ad == 1) { for (let j = 0; j < 7; j++) { const t = j / 6 * 2.4 - 1.2; k.ball(SUN, .34 - Math.abs(t) * .12, Math.sin(t) * .6, -Math.cos(t) * 1 + 1, .06, .025, 1, 8); } word(k, k, 'EAT', 0, -1.3, .19, DARK); }
-      else { k.ball(HOT, .55, -.28, .9, .03, .03, .6, 10); k.ball(HOT, .55, .28, .9, .03, .03, .6, 10); k.box(DARK, 1.2, .07, .06, 0, .9, .38, 0); word(k, k, 'MODE', 0, -1, .14, DARK); }
+      const k = new Batch(), ad = i % 3;
+      if (!ad) { word(k, k, 'SALE', 0, 1.7, .14, CREAM); word(k, k, '50', 0, .2, .25, DARK); }
+      else if (ad == 1) word(k, k, 'EAT', 0, -1.3, .19, DARK);
+      else word(k, k, 'MODE', 0, -1, .14, DARK);
       const q = (i + .5) * Math.PI / 3, s = Math.sin(q), c = Math.cos(q), base = face.p.length / 3;
       const turn = P => { for (let v = 0; v < P.length; v += 3) { const x = P[v], z = P[v + 2] + 1.62; P[v] = x * c + z * s; P[v + 1] += 4.7; P[v + 2] = z * c - x * s; } };
       turn(k.p);
@@ -186,8 +145,7 @@ export default {
     const adverts = group(FX, 0, FZ, drum.mesh(mats.decor, true), face.mesh(glow));
     // the crown turns the other way
     const crown = new Batch(), bulbs = [new Batch(), new Batch()], front = new Batch();
-    crown.cyl(CORAL, 2.15, 1.8, .5, 0, 8.4, 0, .08, 12);
-    crown.cyl(IRON, .2, .2, 1, 0, 9, 0, .03, 6); crown.box(DARK, 4.6, 1.7, .5, 0, 10.25, 0, .08); crown.ball(SUN, .38, 0, 11.45, 0, .05, 1, 10);
+    crown.thing('zmall_column_crown', 0, 0, 0);
     word(front, front, 'MALL', 0, 0, .34, HOT);
     const names = [0, Math.PI].map(ry => { const o = front.mesh(glow); o.position.set(0, 10.25, ry ? -.16 : .16); o.rotation.y = ry; return o; });
     for (let i = 0; i < 16; i++) { const q = i * Math.PI / 8; bulbs[i % 2].ball(i % 2 ? SUN : CREAM, .17, Math.cos(q) * 2.1, 8.4, Math.sin(q) * 2.1, 0, 1, 7); }
@@ -243,51 +201,41 @@ export default {
     }
     for (const [x, z] of [[-90.8, -90.8], [-63, -90.8], [-90.8, -65], [-90.8, -79]]) {
       up(x, z, k => {
-        k.cyl(CORAL, .6, .42, .8, x, 5.4, z, .05, 8); k.beam('#8a6a4a', .1, [x, 5.7, z], [x + .15, 7.2, z], .03, 6);
-        for (let i = 0; i < 5; i++) { const a = i * 1.26 + x, u = Math.cos(a), v = Math.sin(a); k.beam('#a89a58', .07, [x + .15, 7.2, z], [x + .15 + u * .7, 7.35, z + v * .7], .02, 4); k.beam('#a89a58', .05, [x + .15 + u * .7, 7.35, z + v * .7], [x + .15 + u * 1.1, 6.6, z + v * 1.1], 0, 4); }
+        k.thing('zmall_deadpalm', x, 5, z, x);
       });
       post(x, z, .55, 1.6, 5);
     }
-    for (const [x, z] of [[-86, -89], [-66, -89], [-89.5, -53]]) up(x, z, k => { k.box(PLUM, 2.4, .14, 2.4, x, 5.07, z, .03); k.box('#7fa8c8', 1.9, .1, 1.9, x, 5.17, z, .02); k.box(CREAM, .12, .12, 2, x, 5.2, z, 0); k.box(CREAM, 2, .12, .12, x, 5.21, z, 0); });
+    for (const [x, z] of [[-86, -89], [-66, -89], [-89.5, -53]]) up(x, z, k => k.thing('zmall_skylight', x, 5, z));
 
     // ---------- wigs: two shelves of hair, one bald head that got none
     for (const y of [1, 2.3]) {
-      b.box(PLUM, 7.6, .12, .8, -85.5, y, -91.6, .03);
+      b.thing('zmall_shelf', -85.5, y, -91.6);
       for (let i = 0; i < 6; i++) if (y < 2 || i != 3) wig(b, -88.5 + i * 1.2, y, -91.6, [HOT, MINT, SUN, '#b96bff', '#ff8a3c', '#5b3b2e'][(i + (y > 2 ? 2 : 0)) % 6], (i * 7 + (y > 2 ? 3 : 0)) % 4 * .18);
-      else { b.cyl(CREAM, .1, .18, .3, -84.9, y + .15, -91.6, 0, 6); b.ball(SKIN, .24, -84.9, y + .5, -91.6, .02, 1.15, 8); }
+      else b.thing('zmall_wig_bald', -84.9, y, -91.6);
     }
-    b.box(CORAL, 2, 1, .9, -83.5, .5, -88.5, .05); wig(b, -83.9, 1, -88.5, '#ff5f6d', .8); post(-83.5, -88.5, .8, 1.2);
+    b.thing('zmall_counter', -83.5, 0, -88.5); wig(b, -83.9, 1, -88.5, '#ff5f6d', .8); post(-83.5, -88.5, .8, 1.2);
     dummy(b, -88.3, 0, -87.2, .5, 1, HOT);
 
     // ---------- pets: the big cage, bent open from inside, and what walked out
     const cx = -76, cz = -90;
-    b.box(IRON, 3.6, .2, 2.6, cx, .1, cz, .04); b.box(IRON, 3.6, .14, 2.6, cx, 2.7, cz, .04);
-    for (let i = 0; i <= 8; i++) {
-      const x = cx - 1.7 + i * .425, out = i > 2 && i < 6 ? (i == 4 ? 1 : .65) : 0;
-      if (out) { b.beam(STEEL, .05, [x, .2, cz + 1.2], [x + (i - 4) * .5, 1.3, cz + 1.2 + out * 1.3], .02, 5); b.beam(STEEL, .05, [x + (i - 4) * .5, 1.3, cz + 1.2 + out * 1.3], [x + (i - 4) * .9, 1.5, cz + 1.3 + out * 1.5], .02, 5); b.beam(STEEL, .05, [x, 2.7, cz + 1.2], [x + (i - 4) * .35, 2, cz + 1.2 + out * .7], .02, 5); }
-      else b.beam(STEEL, .05, [x, .2, cz + 1.2], [x, 2.7, cz + 1.2], .02, 5);
-      b.beam(STEEL, .05, [x, .2, cz - 1.2], [x, 2.7, cz - 1.2], .02, 5);
-    }
-    for (const x of [-1.7, 1.7]) for (let i = 1; i < 5; i++) b.beam(STEEL, .05, [cx + x, .2, cz - 1.2 + i * .48], [cx + x, 2.7, cz - 1.2 + i * .48], .02, 5);
+    b.thing('zmall_cage', cx, 0, cz);
     post(cx - 1, cz, 1, 2.8); post(cx + 1, cz, 1, 2.8);
     board(cx, 2.4, cz + 1.4, 0, 'TINA', .11, CREAM);
     // a bone as big as an arm and its bowl
-    b.cyl(CORAL, .6, .45, .3, -73.4, .15, -88, .04, 10); b.beam(CREAM, .11, [-74, .45, -88.2], [-72.8, .6, -87.8], .03, 6);
-    for (const [x, y, z] of [[-74, .45, -88.2], [-72.8, .6, -87.8]]) for (const v of [-.14, .14]) b.ball(CREAM, .16, x, y, z + v, .025, 1, 7);
+    b.thing('zmall_bone', -73.4, 0, -88);
     for (let i = 0; i < 7; i++) {
       const x = -76 + (i % 2 ? .45 : -.45) + i * .12, z = -87.4 + i * 1.05;
       disc(g, '#4a2f55', .24, x, z, .045, 7); for (const u of [-.25, 0, .25]) disc(g, '#4a2f55', .09, x + u, z + .33 - Math.abs(u) * .3, .05, 6);
     }
 
     // ---------- toy guns: a wall of them, and a very large one
-    b.box(PLUM, 8, 2.6, .12, -65.5, 1.6, -91.74, .03);
+    b.thing('zmall_toywall', -65.5, 1.6, -91.74);
     for (let i = 0; i < 9; i++) toygun(b, -68 + (i % 3) * 2.5, 2.5 - (i / 3 | 0) * .8, -91.56, [MINT, CORAL, SUN][(i + (i / 3 | 0)) % 3], .9);
-    b.box(CREAM, 2.6, .8, 1.1, -67.3, .4, -88.2, .05); toygun(b, -67.3, 1.65, -88.2, MINT, 1.6); post(-68, -88.2, .6, 1.2); post(-66.6, -88.2, .6, 1.2);
+    b.thing('zmall_plinth', -67.3, 0, -88.2); toygun(b, -67.3, 1.45, -88.2, MINT, 1.6); post(-68, -88.2, .6, 1.2); post(-66.6, -88.2, .6, 1.2);
 
     // ---------- televisions that only get snow, and one still on
     const snow = [new Batch(), new Batch()];
-    for (const y of [1.26, 2.56]) b.box(DARK, .6, .08, 4.6, -91.55, y, -62.5, .03);
-    for (const z of [-64.8, -60.2]) b.box(DARK, .5, 2.6, .1, -91.55, 1.3, z, .03);
+    b.thing('zmall_tvrack', -91.55, 0, -62.5);
     for (const [z, row] of [[-64, 0], [-62.5, 0], [-61, 0], [-63.3, 1], [-61.7, 1], [-62.5, 2]]) {
       const y = row * 1.3, s = snow[(z * 2 | 0) & 1];
       b.thing('extra_tv', -91.4, y, z, Math.PI / 2, .55);
@@ -297,21 +245,20 @@ export default {
     const tvs = snow.map(s => s.mesh(glow));
     root.add(...tvs);
     post(-91.4, -63.6, .6, 3.2); post(-91.4, -62.3, .6, 3.2); post(-91.4, -61.1, .6, 3.2);
-    b.box(CORAL, 1.2, .5, 2.4, -88.2, .25, -62.5, .05); b.box(CORAL, .4, 1.2, 2.4, -87.6, .6, -62.5, .05); post(-88, -62.5, .9, 1.2);
+    b.thing('zmall_sofa', -88.2, 0, -62.5); post(-88, -62.5, .9, 1.2);
 
     // ---------- fashion: the dummies of the window, and the sale they started
     for (const [x, z, q, up, c] of [[-90.4, -57.2, 1.57, 1, MINT], [-90.4, -53.8, 1.9, 0, SUN], [-89, -57.4, 1.2, 2, HOT]]) { dummy(b, x, 0, z, q, up, c); post(x, z, .35, 2.4); }
-    for (let i = 0; i < 6; i++) b.box([HOT, MINT, SUN, CREAM][i % 4], .5, 1.1, .12, -91.4, 1.75, -57.4 + i * .42, .025);
-    b.beam(STEEL, .05, [-91.4, 2.4, -57.7], [-91.4, 2.4, -55], .02, 5);
+    b.thing('zmall_clothes', -91.4, 0, -56.35);
 
     // ---------- shoes: boxes, single shoes, and the giant one on the roof
-    for (let i = 0; i < 14; i++) b.box([CORAL, MINT, SUN, CREAM][i % 4], .6, .38, 1, -91.4, .2 + (i % 4) * .4, -50.5 + (i / 4 | 0) * 1.05, .03, r() * .2 - .1);
-    for (let i = 0; i < 7; i++) { const x = -87.8 + r() * 1.4, z = -50.5 + r() * 3, q = r() * 6; b.box(i % 2 ? CORAL : MINT, .55, .24, .24, x, .14, z, .025, q); b.box(CREAM, .6, .08, .28, x, .04, z, 0, q); }
+    for (let i = 0; i < 14; i++) b.thing('zmall_shoebox', -91.4, (i % 4) * .4, -50.5 + (i / 4 | 0) * 1.05, r() * .2 - .1, .9, [CORAL, MINT, SUN, CREAM][i % 4]);
+    for (let i = 0; i < 7; i++) b.thing('zmall_shoe', -87.8 + r() * 1.4, 0, -50.5 + r() * 3, r() * 6, 1, i % 2 ? CORAL : MINT);
     // up on a stand, so that it shows over the rail from the whole court
-    const big = group(-87.6, 6.35, -49.6, made(shoe));
+    const big = group(-87.6, 6.35, -49.6, thing('zmall_bigshoe'));
     big.rotation.set(0, Math.PI / 2 - .25, .12); big.scale.setScalar(1.2);
     hang(big, [[-88, 4, -51], [-88, 4, -49]]);
-    on([[-88, 4, -51], [-88, 4, -49]], k => { for (const z of [-50.7, -48.6]) k.cyl(PLUM, .22, .38, 1.4, -87.6, 5.7, z, .04, 8); });
+    on([[-88, 4, -51], [-88, 4, -49]], k => k.thing('zmall_pedestal', -87.6, 5, -49.65));
     post(-87.6, -49.6, 1.4, 3.5, 5);
 
     // ---------- food court: tables, one chair pushed over, and a cup as big as a man on the stall
@@ -327,15 +274,14 @@ export default {
     }
     dummy(b, -52.2, 0, -85, -.1, 1); post(-52.2, -85, .35, 2.4);
     on([[-53, 3, -91], [-49, 3, -91]], k => {
-      k.cyl(CREAM, .95, .7, 2.2, -50.5, 5.1, -91, .07, 12); k.cyl(CORAL, .9, .82, .7, -50.5, 5.1, -91, 0, 12); k.cyl(PLUM, 1.02, 1.02, .18, -50.5, 6.25, -91, .05, 12);
-      k.beam(MINT, .11, [-50.3, 6.2, -91], [-49.6, 7.7, -90.7], .03, 7);
+      k.thing('zmall_cup', -50.5, 4, -91);
     });
     board(-50.5, 3.6, -89, 0, 'EATS', .2, SUN, [[-52, 3, -90], [-49, 3, -90]]);
 
     // ---------- the photo booth and the queue that never got in
     board(-55.15, 4.7, -51.5, -Math.PI / 2, 'SMILE', .2, GLOW, [[-55, 3, -52], [-55, 3, -51]]);
-    on([[-55, 3, -54], [-55, 3, -50]], k => { for (let i = 0; i < 7; i++) k.box(i % 2 ? HOT : '#d63f7f', .1, 2.1 - (i % 3) * .12, .24, -54.9, 1.95 + (i % 3) * .06, -52.9 + i * .22, 0); });
-    b.box(DARK, .14, 1.4, 1.2, -52.1, 1.7, -51.5, .04); lights.box(CREAM, .04, .5, .5, -52.2, 2, -51.5, 0); b.thing('shared_stool', -52.9, 0, -51.5, 0, .68);
+    on([[-55, 3, -54], [-55, 3, -50]], k => k.thing('zmall_curtain_photo', -54.9, 3.1, -52.24, -Math.PI / 2, .9));
+    b.thing('zmall_photos', -52.1, 1.7, -51.5, -Math.PI / 2); lights.box(CREAM, .02, .5, .5, -52.168, 2, -51.6, 0); b.thing('shared_stool', -52.9, 0, -51.5, 0, .68);
     const flash = made(k => { k.box('#ffffff', .05, 2.7, 2.9, -52.25, 1.6, -51.5, 0); for (const z of [-53.5, -49.5]) k.ball('#ffffff', .35, -55.2, 3.5, z, 0, 1, 8); }, glow);
     root.add(flash);
     for (const [x, z, up] of [[-56.3, -48.2, 0], [-55, -48, 2]]) { dummy(b, x, 0, z, up ? -.4 : 1, up, up ? SUN : MINT); post(x, z, .35, 2.4); }
@@ -344,14 +290,11 @@ export default {
     for (const [x, z, q, up, c] of [[FX + 3.6, FZ + 3.5, .8, 2, CORAL], [FX - 6.8, FZ + 6.5, 2.4, 1, null]]) { dummy(b, x, 0, z, q, up, c); post(x, z, .35, 2.4); }
     // a trolley with somebody's legs in it
     const tx = -64.5, tz = -47;
-    b.box(STEEL, 1.5, .08, .9, tx, .55, tz, .025);
-    for (const v of [-.45, .45]) for (const y of [.85, 1.15]) b.beam(STEEL, .035, [tx - .75, y, tz + v], [tx + .75, y, tz + v], 0, 4);
-    for (const u of [-.75, .75]) for (const v of [-.45, .45]) { b.beam(STEEL, .035, [tx + u, .15, tz + v], [tx + u, 1.15, tz + v], .015, 4); b.ball(INK, .13, tx + u, .13, tz + v, 0, 1, 7); }
-    for (const v of [-.18, .2]) b.beam(SKIN, .09, [tx - .2, .6, tz + v], [tx + v, 1.9, tz + v * 2.4], .025, 5);
+    b.thing('zmall_trolley', tx, 0, tz);
     post(tx, tz, .7, 1.2);
 
     // ---------- the mall stop
-    for (const u of [-2.3, 2.3]) b.beam(PLUM, .1, [-70 + u, 1, -74.7], [-70 + u, 3.9, -74.7], .03, 6);
+    for (const u of [-2.3, 2.3]) b.thing('zmall_signpost', -70 + u, 1, -74.7, 0, .95);
     for (const u of [-2.3, 2.3]) post(-70 + u, -74.7, .15, 2.9, 1);
     board(-70, 4.2, -74.7, 0, 'MALL', .25, GLOW, null);
     board(-70, 4.2, -74.9, Math.PI, 'MALL', .25, GLOW, null);
@@ -360,30 +303,33 @@ export default {
     // ---------- sale banners under the way over the line, and stands that shout
     for (const [z, c, t] of [[-77, CORAL, '50'], [-70.5, SUN, 'SALE'], [-82.5, MINT, '70']]) {
       const k = new Batch(), u = t.length > 2 ? .14 : .24;
-      k.box(c, t.length * .5 + .9, 1.3, .08, 0, 0, 0, .04); word(k, k, t, 0, 0, u, DARK);
-      for (const v of [-.6, .6]) k.beam(IRON, .025, [v, .6, 0], [v, 1.05, 0], 0, 4);
-      const o = group(-87.2, t == 'SALE' ? 3.45 : 2.95, z, k.mesh(mats.decor));
+      word(k, k, t, 0, 0, u, DARK);
+      const cloth = thing('zmall_banner', c);
+      cloth.scale.x = (t.length * .5 + .9) / 1.96;
+      const o = group(-87.2, t == 'SALE' ? 3.45 : 2.95, z, cloth, k.mesh(mats.decor));
       o.rotation.y = Math.PI / 2;
       hang(o, [[-88, 4, Math.floor(z)]]);
     }
     for (const [x, z, q] of [[-75.5, -60, .3], [-61.5, -82, -.4], [-54, -46.5, .15]]) {
-      const k = new Batch(), front = new Batch();
-      for (const s of [-1, 1]) k.box(CREAM, 1.3, 1.7, .08, 0, .8, s * .28, .04, [s * -.3, 0, 0]);
+      const front = new Batch();
       word(front, front, 'SALE', 0, 0, .1, HOT);
       const t = front.mesh(mats.decor);
-      t.position.set(0, .9, .22); t.rotation.x = -.3;
-      const o = group(x, 0, z, k.mesh(mats.decor, true), t);
+      t.position.set(0, .9, .14); t.rotation.x = -.3;
+      const o = group(x, 0, z, thing('zmall_aboard'), t);
       o.rotation.y = q; root.add(o); post(x, z, .45, 1.6);
     }
     // bunting from the column to the corners of the court
+    const flags = [[], [], []];
     for (const [x, y, z] of [[-85, 6.1, -46], [-85, 6.1, -63], [-86, 6.1, -84]]) {
       for (let i = 1; i < 16; i++) {
         const t = i / 16, px = FX + (x - FX) * t, pz = FZ + (z - FZ) * t, py = 8 + (y - 8) * t - Math.sin(t * Math.PI) * .9;
-        b.cyl([HOT, MINT, SUN][i % 3], .26, 0, .5, px, py - .25, pz, 0, 3);
+        flags[i % 3].push([px, py, pz, Math.atan2(FZ - z, x - FX), .5]);
       }
       let last = [FX, 8, FZ];
       for (let i = 1; i <= 6; i++) { const t = i / 6, p = [FX + (x - FX) * t, 8 + (y - 8) * t - Math.sin(t * Math.PI) * .9, FZ + (z - FZ) * t]; b.beam(IRON, .025, last, p, 0, 3); last = p; }
     }
+
+    [HOT, MINT, SUN].forEach((c, i) => root.add(crowd('common_pennant', flags[i], c)));
 
     for (const [x, z, q, bad] of [[-75.5, -63.5, .3, 0], [-55.5, -65.8, 0, 1], [-47.5, -66.5, 1.2, 0], [-63.5, -83, 1.2, 0], [-47.5, -46.5, 0, 0]]) lamp(x, z, q, bad, b);
 
