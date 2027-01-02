@@ -183,6 +183,7 @@ const ok = (n) => console.log('ok  ' + n);
   await wait(200);
   const q = [];
   for (let i = 0; i < 9; i++) q.push(await join('quick'));
+  for (const x of q) x.send('*hi');
   assert.equal(new Set(q.slice(0, 8).map((x) => x.w.code)).size, 1);
   assert.notEqual(q[8].w.code, q[0].w.code);
   assert.equal((await join('join?code=' + q[0].w.code)).gone, 4003);
@@ -232,6 +233,20 @@ const ok = (n) => console.log('ok  ' + n);
   assert.equal(said.gone, null);
   for (const x of [own, h2, h3, said]) x.s.close();
   ok('a connection that never joins in is dropped');
+  // a host waits alone without a word, longer than that, and is still there when a friend comes
+  const host = await as('203.0.113.70', 'private');
+  await wait(11000);
+  const pal = await as('203.0.113.70', 'join?code=' + host.w.code);
+  for (let i = 0; i < 4; i++) {
+    pal.send('*hi');
+    await wait(1100);
+  }
+  host.send('*hi');
+  await until('host is heard', () => pal.lines.some((l) => l === host.w.id + ' hi'));
+  assert.equal(host.gone, null);
+  host.s.close();
+  pal.s.close();
+  ok('a host who waited alone keeps the room');
   // duels: two seats, a queue of their own, and the code knows what kind of room it is
   const D = 'quick?kind=duel',
     d1 = await as('203.0.113.1', D),
