@@ -1,5 +1,6 @@
 // The first person camera (and the view from behind while a Giant or dancing). Bob, dip, roll and field of view.
 // All of it is off with screen shake at 0 or reduced motion. The chase camera of vehicles is vehicles/camera.ts.
+// Careful: whatever moves the view up or down goes into `sink`, or shots miss the crosshair (they did in a slide).
 // Careful: cam.near is moved to cut away what stands between the Giant and the view; cut(0) in update resets it each frame.
 import { G, clamp, lerp } from '../core.ts';
 import { less as calm } from '../comfort.ts';
@@ -54,7 +55,10 @@ export function camera(raw, _dt) {
   cam.position.lerpVectors(prev, S.P.p, k);
   cam.position.x += cos * side;
   cam.position.z -= sin * side;
-  cam.position.y += S.P.eye * s - a.low * 1.05 * s + a.step + lift * s;
+  // how far the view sits from the standing eye: weapons/util.ts eyeOf starts my shots there. Not for a giant
+  const sink = a.step + (lift - a.low * 1.05) * s;
+  S.P.sink = S.P.giantT > t ? 0 : sink;
+  cam.position.y += S.P.eye * s + sink;
   cam.rotation.set(
     clamp(
       S.P.pitch + G.player.view.recoil + (a.dip * 0.05 - a.dive * 0.07 - Math.sin(a.climbP * 2) * 0.012 * a.pull) * K,

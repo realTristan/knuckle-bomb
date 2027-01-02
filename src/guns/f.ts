@@ -515,6 +515,7 @@ const SIGN = [-0.02, -0.1, -0.02, -1.36, 0.06, 0.04],
 const shield = {
   cap: 10,
   stays: 1,
+  local: true, // every page makes its own (below), not for late joiners
   make() {},
   start(s) {
     s.life = 1e9;
@@ -704,7 +705,7 @@ function shape(s) {
   if (s.state === 3) {
     TB.copy(s.from).lerp(TA, ease((s.t - s.at) / BACK));
   } else {
-    TB.copy(s.p).addScaledVector(s.off, max(0, 1 - s.t / OUT));
+    k.near(s.p, TB.copy(s.p).addScaledVector(s.off, max(0, 1 - s.t / OUT)));
   }
   TT.copy(TB).sub(TA);
   const len = TT.length();

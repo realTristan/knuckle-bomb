@@ -18,6 +18,12 @@ export function snap(id, s) {
     t0 = now(),
     t = num(s.t, t0),
     off = t0 - t;
+  // somebody else simulates them now: his clock is another one, and old snapshots say nothing
+  if (m.from !== p.owner) {
+    m.from = p.owner;
+    b.length = 0;
+    m.off = null;
+  }
   // the smallest delay seen is the real clock difference. It may creep up slowly if the route gets longer
   if (m.off == null || Math.abs(off - m.off) > 3) {
     b.length = 0;

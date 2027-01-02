@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { paint } from '../../rules.ts';
 import { V } from '../../core.ts';
-import { inkMat, toon } from '../../toon.ts';
-import { ONE, M4, C, Q, E, S, WIDE, NONE, X, PI, CP } from './state.ts';
+import { inkMat } from '../../toon.ts';
+import { geo } from '../../things.ts';
+import { mats, thing } from '../../world/build.ts';
+import { ONE, M4, COL, C, Q, E, S, WIDE, NONE, X, PI, CP } from './state.ts';
 import { many } from './drive.ts';
 import { mod } from './track.ts';
 
@@ -98,6 +100,22 @@ function warnings(long, ink, chevron) {
     }
   }
 }
+// many of one sculpted thing, placed with put()
+function sculpted(name, n) {
+  const [g, q] = geo(name),
+    o = new THREE.InstancedMesh(g, mats.decor, n),
+    line = new THREE.InstancedMesh(q, mats.ink, n);
+  line.instanceMatrix = o.instanceMatrix;
+  for (let i = 0; i < n; i++) {
+    o.setColorAt(i, COL.set('#fff'));
+  }
+  o.castShadow = true;
+  o.frustumCulled = line.frustumCulled = false;
+  o.userData.shared = line.userData.shared = true;
+  o.add(line);
+  X.layer.add(o);
+  return o;
+}
 // Makes the whole track once per race
 export function build() {
   const { N, seg } = S,
@@ -139,16 +157,7 @@ export function build() {
   const s0 = seg[0],
     line = many(paint(flag), 1, ink);
   put(line, 0, s0.p.x, s0.p.y + 0.06, s0.p.z, Math.atan2(s0.dx, s0.dz), 0);
-  S.gates = many(
-    paint([
-      [new THREE.TorusGeometry(WIDE + 0.7, 0.35, 6, 18, PI), '#fff6e6'],
-      [box(1, 1.1, 1), '#7c3df0', -WIDE - 0.7, 0.2, 0],
-      [box(1, 1.1, 1), '#7c3df0', WIDE + 0.7, 0.2, 0],
-      [box(2.2, 0.9, 0.6), '#ee2f78', 0, WIDE + 0.75, 0],
-    ]),
-    N / CP,
-    ink,
-  );
+  S.gates = sculpted('modes_gate', N / CP);
   for (let g = 0; g < N / CP; g++) {
     const s = seg[g * CP];
     put(S.gates, g, s.p.x, s.p.y, s.p.z, Math.atan2(s.dx, s.dz), 0, 0);
@@ -184,52 +193,22 @@ export function build() {
       S.boxes.push({ p: seg[i].mid.clone().addScaledVector(seg[i].side, side), back: 0 });
     }
   }
-  S.cubes = many(
-    paint([
-      [box(1.2, 1.2, 1.2), '#4be1ff'],
-      [box(1.32, 0.22, 1.32), '#ffcb1f', 0, 0.52, 0],
-      [box(1.32, 0.22, 1.32), '#ffcb1f', 0, -0.52, 0],
-      [box(0.4, 0.4, 1.3), '#ee2f78'],
-      [box(1.3, 0.4, 0.4), '#ee2f78'],
-    ]),
-    S.boxes.length,
-    ink,
-  );
-  const one = (parts, n) => {
-    const g = paint(parts),
-      m = toon(),
-      out = [];
+  S.cubes = sculpted('modes_itembox', S.boxes.length);
+  // those that fly and lie around, one by one
+  const one = (name, n, size = 1) => {
+    const out = [];
     for (let i = 0; i < n; i++) {
-      const o = new THREE.Mesh(g.geo, m);
-      o.add(new THREE.Mesh(g.ink, ink));
+      const o = thing(name);
+      o.traverse((q) => {
+        q.userData.shared = true;
+      });
+      o.scale.setScalar(size);
       o.visible = false;
       X.layer.add(o);
       out.push(o);
     }
     return out;
   };
-  const tip = new THREE.ConeGeometry(0.4, 0.8, 8).rotateX(PI / 2);
-  S.rocketMesh = one(
-    [
-      [new THREE.CylinderGeometry(0.4, 0.4, 1.4, 10).rotateX(PI / 2), '#fff6e6'],
-      [tip, '#ff3d5e', 0, 0, 1.1],
-      [box(1.4, 0.12, 0.5), '#ee2f78', 0, 0, -0.6],
-      [box(0.12, 1.4, 0.5), '#ee2f78', 0, 0, -0.6],
-    ],
-    8,
-  );
-  S.peelMesh = one(
-    [
-      [new THREE.SphereGeometry(0.45, 8, 6), '#ffcb1f', 0, 0.35, 0],
-      [new THREE.SphereGeometry(0.16, 6, 5), '#6a4a20', 0, 0.85, 0],
-      ...[0, 1, 2, 3].map((k) => [
-        new THREE.ConeGeometry(0.24, 1.1, 5).rotateZ(PI / 2).rotateY((k * PI) / 2),
-        '#ffe05a',
-        Math.cos((k * PI) / 2) * 0.6,
-        0.14,
-        -Math.sin((k * PI) / 2) * 0.6,
-      ]),
-    ],
-    16,
-  );
+  S.rocketMesh = one('modes_zoomer', 8);
+  S.peelMesh = one('modes_peel', 16, 1.6);
 }

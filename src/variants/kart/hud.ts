@@ -42,7 +42,8 @@ const write = (e, v) => {
     e.textContent = v;
   }
 };
-// a lesson is shown the first race or the first time
+// a lesson is shown the first race or the first time.
+// Careful: S.first is the leader's progress (frame.ts). Sharing that name made NaN speeds and a black screen.
 const first = (k) => ((S.lessons ||= {})[k] ??= once(k));
 // one short line: how to drift at the start, how to use the first item, how long is left once somebody is home
 function hint() {
@@ -52,7 +53,7 @@ function hint() {
   } else if (S.hold.has(G.me) && G.time < S.tell && first('kart_' + S.hold.get(G.me))) {
     text = (G.input?.keyOf?.('fire') || 'Fire') + ': ' + DOES[S.hold.get(G.me)];
   } else if (G.time < GO && first('kart_gas')) {
-    text = 'Gas on 1 for a boost';
+    text = 'Gas as 1 shows';
   } else if (G.time >= GO && G.time < GO + 6 && first('kart_drift')) {
     text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
   }
@@ -89,7 +90,8 @@ export function draw() {
   const item = S.hold.get(G.me) || '';
   if (hud.item._k !== item) {
     hud.item._k = item;
-    hud.item.innerHTML = ICON[item] || '';
+    // its name under it all the while it is held: a bare picture is not understood
+    hud.item.innerHTML = item ? ICON[item] + '<s>' + NAMES[item] + '</s>' : '';
     hud.item.className = 'vk-item' + (item ? ' has' : '');
     hud.item.setAttribute('aria-label', NAMES[item] || 'No item');
   }

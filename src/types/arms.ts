@@ -80,6 +80,7 @@ export type ArmsKit = typeof import('../guns/kit.ts').BASE &
     | 'owner'
     | 'rope'
     | 'muzzle'
+    | 'near'
     | 'hitCar'
     | 'rayShots'
     | 'shootDown'

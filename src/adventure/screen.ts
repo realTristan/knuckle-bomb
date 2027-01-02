@@ -3,13 +3,14 @@
 // ui.ts calls init with the menu; view.ts is only fetched when Adventure is opened.
 import { state } from './state.ts';
 import { poster } from './art.ts';
+import { waiting, tries } from '../loading.ts';
 
 let G,
   page,
   view = null,
   coming = null;
 const load = () =>
-  (coming ||= import('./view.ts')
+  (coming ||= tries(() => import('./view.ts'))
     .then((v) => {
       v.init(G, page);
       return (view = v);
@@ -58,11 +59,7 @@ export function init(g, menu) {
       if (view) {
         view.draw();
       } else {
-        load().then((v) => {
-          if (v && G.screen == 'adventure' && !state.result) {
-            v.draw();
-          }
-        });
+        fetching();
       }
     }
     // a mission ends on its own page, not on the scores of a match
@@ -83,6 +80,36 @@ export function init(g, menu) {
       }
     }, 0);
   });
+}
+// the page while view.ts is on its way: never empty, always with Back
+async function fetching() {
+  const look = waiting(''),
+    box = document.createElement('div'),
+    row = document.createElement('div'),
+    button = (cls, words, snd, press) => {
+      const o = document.createElement('button');
+      o.type = 'button';
+      o.className = cls;
+      o.textContent = words;
+      o.dataset.snd = snd;
+      o.onclick = press;
+      return o;
+    };
+  box.className = 'waitpage';
+  row.className = 'row';
+  row.append(button('btn white', 'Back', 'back', () => G.setScreen('home')));
+  box.append(look.el, row);
+  page.replaceChildren(box);
+  const v = await load();
+  if (!v) {
+    look.say('Could not load Adventure');
+    row.prepend(button('btn yel', 'Try again', 'press', fetching));
+    return;
+  }
+  box.remove();
+  if (G.screen == 'adventure' && !state.result) {
+    v.draw();
+  }
 }
 // Play the same mission again.
 export const restart = () => view?.restart();

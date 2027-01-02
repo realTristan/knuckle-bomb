@@ -46,6 +46,7 @@ import { grow, shove, boom, win, run, shrink, may, alarm, standing } from './pot
 import { bombTitle, make, place, carrierText } from './potato/bomb.ts';
 
 export default {
+  sculpts: ['modes'],
   on: {
     pbomb(d) {
       const at = d.v?.[0],
@@ -216,6 +217,8 @@ export default {
   },
   // the one with the bomb is a bit quicker, see run() in js/powerups.js
   pace: (p) => (S && live() && S.holder == p.id ? FAST : 1),
+  // recorded for the play of the match
+  holds: (p) => !!S && live() && S.holder == p.id,
 
   over(late) {
     if (!late) {

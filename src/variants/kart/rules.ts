@@ -1,6 +1,6 @@
 // What the match asks: where to come back, the end, bots and late joiners.
-import { clamp } from '../../core.ts';
-import { S, X, G, PARTY, WAIT, PRIZE, P, num, LAPS, ITEMS, GO } from './state.ts';
+import { clamp, arr, V } from '../../core.ts';
+import { S, X, G, PARTY, WAIT, PRIZE, P, num, LAPS, ITEMS, GO, BOXBACK } from './state.ts';
 import { back, order } from './race.ts';
 import { fall } from './breaks.ts';
 
@@ -54,7 +54,34 @@ export function snapshot() {
     fin: S.fin.slice(0, 8),
     finAt: +S.finAt.toFixed(1),
     level: S.level,
+    // what lies and flies, and the boxes that are still away (seconds left)
+    peels: S.peels.slice(-16).map((m) => [m.n, m.a, arr(m.p), +m.at.toFixed(1)]),
+    rockets: S.rockets.slice(-8).map((m) => [m.n, m.a, m.b, arr(m.p), m.at, +m.t.toFixed(1), arr(m.d)]),
+    boxes: S.boxes.map((b) => +Math.max(0, b.back - G.time).toFixed(1)),
   };
+}
+const spot = (a) => Array.isArray(a) && a.length == 3 && a.every(Number.isFinite);
+function things(s) {
+  S.peels = (Array.isArray(s.peels) ? s.peels : [])
+    .filter((m) => Array.isArray(m) && spot(m[2]))
+    .slice(-16)
+    .map(([n, a, p, at]) => ({ n: num(n), a, p: V().fromArray(p), at: num(at) }));
+  S.rockets = (Array.isArray(s.rockets) ? s.rockets : [])
+    .filter((m) => Array.isArray(m) && spot(m[3]) && spot(m[6]))
+    .slice(-8)
+    .map(([n, a, b, p, at, t, d]) => ({
+      n: num(n),
+      a,
+      b,
+      p: V().fromArray(p),
+      at: num(at) | 0,
+      t: num(t),
+      d: V().fromArray(d),
+    }));
+  S.shot = Math.max(S.shot, 0, ...S.peels.map((m) => m.n), ...S.rockets.map((m) => m.n));
+  S.boxes.forEach((b, i) => {
+    b.back = G.time + clamp(num(s.boxes?.[i]), 0, BOXBACK);
+  });
 }
 // A late joiner takes over cars, progress and holes
 export function restore(s) {
@@ -80,4 +107,5 @@ export function restore(s) {
   S.done = new Map([...S.prog].map(([id, q]) => [id, Math.floor(q / S.N)]));
   fall(clamp(num(s.level) | 0, 0, 2), true);
   S.went = G.time > GO;
+  things(s);
 }

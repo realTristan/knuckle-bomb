@@ -9,6 +9,7 @@ import { V, clamp, lerp, rr, pick, skinOf, WEAPONS } from '../core.ts';
 import * as Ends from '../skins/ends.ts';
 import { toon, inkMat } from '../toon.ts';
 import { KINDS } from './kinds.ts';
+import { atOnce } from '../loading.ts';
 import * as more from './look2.ts';
 import { LOOKS, OWN } from './bodies/index.ts';
 
@@ -109,6 +110,16 @@ const NAMES = (() => {
   }
   return [...all];
 })();
+// what a first wave is made of: the curtain fetches these, the rest follows by itself
+atOnce.push((mode) => {
+  if (mode != 'zombie') {
+    return [];
+  }
+  for (const name of NAMES) {
+    G.assets.want('zombie_' + name);
+  }
+  return Object.values(STYLE[0]).flatMap((d) => ['body', 'skull', 'jaw', 'arm', 'leg'].map((k) => 'zombie_' + d.k[k]));
+});
 const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'],
   RED = ['#7a0f1d', '#520811'];
 
@@ -125,6 +136,7 @@ let G,
   glowWall,
   bars,
   ready = false,
+  spare,
   views = new WeakMap(),
   gates = [],
   rev;
@@ -452,6 +464,15 @@ function draw(z, dt) {
   if (!dead && more.under(z, ctx())) {
     return;
   }
+  if (!G.assets.has('zombie_' + k.body) || !G.assets.has('zombie_' + k.skull)) {
+    if (!dead && !unseen) {
+      put(spare, joint(M, M.identity(), z.p.x, z.p.y, z.p.z, 0, z.yaw + PI, 0, (size * k.tall) / 2.9), WHITE);
+      if (z.hp < z.maxHp) {
+        bar(z, size * k.tall, 1.6);
+      }
+    }
+    return;
+  }
   seed = z.seed | 0;
   part = 0;
   floor = z.p.y;
@@ -527,7 +548,8 @@ function draw(z, dt) {
     effects(z, size, fuse);
   }
 }
-const NONE = [];
+const NONE = [],
+  WHITE = new THREE.Color('#fff');
 // what the kinds draw with (look2.js, bodies/)
 const C = {
   put,
@@ -972,6 +994,36 @@ export function init(g) {
   );
   bars.setColorAt(0, K.set('#fff'));
   bars.renderOrder = 9;
+  // the stand in: a green lump with two eyes, made here so that it is always there
+  const part = (g, c, x, y, z = 0) => {
+      const n = g.translate(x, y, z).toNonIndexed(),
+        col = new THREE.Color(c),
+        list = new Float32Array(n.attributes.position.count * 3);
+      for (let i = 0; i < list.length; i += 3) {
+        col.toArray(list, i);
+      }
+      n.deleteAttribute('uv');
+      n.setAttribute('color', new THREE.BufferAttribute(list, 3));
+      return n;
+    },
+    parts = [
+      part(new THREE.CapsuleGeometry(0.5, 0.7, 4, 12), '#6fae3a', 0, 0.9),
+      part(new THREE.SphereGeometry(0.5, 14, 10), '#8dd34a', 0, 2.25),
+      part(new THREE.SphereGeometry(0.13, 8, 6), '#ffe93a', -0.19, 2.34, 0.44),
+      part(new THREE.SphereGeometry(0.13, 8, 6), '#ffe93a', 0.19, 2.34, 0.44),
+    ],
+    lump = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) {
+    lump.setAttribute(
+      k,
+      new THREE.Float32BufferAttribute(
+        parts.flatMap((g) => [...g.attributes[k].array]),
+        3,
+      ),
+    );
+  }
+  spare = many(lump, new THREE.MeshLambertMaterial({ vertexColors: true }), ZOMBIES);
+  spare.setColorAt(0, K.set('#fff'));
   more.init(mesh);
   events();
 }
@@ -996,15 +1048,9 @@ export function update(dt) {
   if (!root.visible) {
     return;
   }
-  // the shaders are built on the side as soon as the meshes are here, not when the first one climbs out
-  if (!ready) {
-    const not = NAMES.filter((name) => !G.assets.has('zombie_' + name));
-    if (not.length) {
-      for (const name of not) {
-        G.assets.want('zombie_' + name);
-      }
-      return;
-    }
+  // the shaders are built on the side as soon as the meshes are here, not when the first one climbs out. Nothing
+  // waits for that: a zombie whose body is still on its way is drawn as a stand in
+  if (!ready && NAMES.every((name) => G.assets.has('zombie_' + name))) {
     ready = true;
     G.gl.compileAsync(root, G.cam, G.scene).catch(() => {});
   }

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { G, V, arr, rr } from '../core.ts';
 import { monke, banana, hoop, mark, weakSpot } from './models.ts';
+import { thing } from '../world/build.ts';
 import type { HitInfo } from '../types/adventure.ts';
 
 const KIND = {
@@ -169,8 +170,9 @@ export function makeBoss(kind, layer, home) {
     stars = new THREE.Group();
   mesh.scale.setScalar(K.size);
   for (let i = 0; i < 3; i++) {
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ffcb1f' }));
+    const s = thing('modes_star');
     s.position.set(Math.cos(i * 2.09) * 0.8, 0, Math.sin(i * 2.09) * 0.8);
+    s.rotation.y = i * 2.09;
     stars.add(s);
   }
   stars.position.y = 3.7;

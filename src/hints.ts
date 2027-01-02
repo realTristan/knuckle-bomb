@@ -4,6 +4,7 @@
 // Careful: a new weapon or move needs a line in HINTS, and keys given to once() must be listed in HINTS too, or
 // cleanSave (ui/save.ts) forgets them and they are said again.
 
+import { downed } from './status/traits.ts';
 import { G } from './core.ts';
 import { touchIcon } from './input.ts';
 import { KINDS } from './zombies/kinds.ts';
@@ -107,6 +108,15 @@ export function once(k) {
   G.save.write();
   return true;
 }
+/** True for the first n calls with this key, ever. */
+export function upTo(k, n) {
+  for (let i = 0; i < n; i++) {
+    if (once(i ? k + '_' + i : k)) {
+      return true;
+    }
+  }
+  return false;
+}
 const TIME = 4200,
   GAP = 5000;
 let box = null,
@@ -150,7 +160,11 @@ const FITS = {
   wallrun: (me) => me.move == 'climb' && G.player.onRun,
   slam: (me) => (me.move == 'air' || me.move == 'jet') && high(me),
   slide: (me) => me.move == 'ground' && Math.hypot(me.v.x, me.v.z) > 9,
-  wall: (me) => G.player.atWall && me.move != 'climb',
+  // not at a shut gate of Zombies: nobody climbs over that one
+  wall: (me) =>
+    G.player.atWall &&
+    me.move != 'climb' &&
+    !G.world.map?.shut?.(me.p.x - Math.sin(me.yaw) * 2, me.p.z - Math.cos(me.yaw) * 2),
   dive: (me) => me.move == 'swim',
   // a mouse and keys get these from the first match tips (js/ui.js)
   fly: (me) => (G.input?.touch || G.input?.pad) && me.move == 'ground',
@@ -179,7 +193,7 @@ export function frame(low, me, busy, cap) {
     on = !!box && !box.hidden;
   // what is up stays its whole time, a lesson also after the wall
   const key = lessonFor(me, now, on);
-  if (on && (now > until || key != shown)) {
+  if (on && (now > until || key != shown || downed(me))) {
     box.hidden = true;
     until = 0;
     rest = now + GAP;

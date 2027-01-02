@@ -8,6 +8,8 @@ import { F, HZ, ZF, wrap } from './tables.ts';
 import { tmp, want } from './camera.ts';
 import { arm, endShow } from './actors.ts';
 import { G } from './ctx.ts';
+import { wear } from '../status/traits.ts';
+import { fxOf } from '../monkes/draw.ts';
 
 // everybody as they were at time t
 export function pose(t, dt) {
@@ -42,6 +44,7 @@ export function pose(t, dt) {
     p.yaw = A[o + 3] + wrap(B[q + 3] - A[o + 3]) * x;
     p.pitch = lerp(A[o + 4], B[q + 4], x);
     p.scale = A[o + 5];
+    wear(p, A[o + 7]);
     const flags = A[o + 6],
       alive = !!(flags & 1),
       ride = !!(flags & 2);
@@ -81,17 +84,21 @@ export function pose(t, dt) {
       continue;
     }
     m.g.position.copy(p.p);
+    m.g.rotation.x = 0;
     m.g.rotation.y = p.yaw + Math.PI;
     m.g.scale.setScalar(p.scale);
     r.shot -= dt;
+    p.move = ride ? 'ride' : a.mv[i] || 'ground';
+    p.jet = p.move == 'jet';
     Object.assign(r.state, {
       v: p.v,
       yaw: p.yaw,
       pitch: p.pitch,
-      move: ride ? 'ride' : a.mv[i] || 'ground',
+      move: p.move,
       fire: !!(flags & 4) || r.shot > 0,
       gun: r.gun ? a.w[i] : null,
       scale: p.scale,
+      fx: fxOf(p, p.st.ice > 0, p.st.bubble > 0),
     });
     m.tick(dt, r.state);
     if (r.gun?.spin && r.state.fire) {

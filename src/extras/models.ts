@@ -8,15 +8,13 @@ import { thing } from '../world/build.ts';
 import { GRAND_PETS, GRAND_ENTRIES, grandStill } from './grand.ts';
 import { wonStill } from './won.ts';
 
-const INK = '#1c1230',
-  WHITE = '#fff6e6';
 /** A squashed ball. */
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) =>
   new THREE.SphereGeometry(r, d, Math.round(d * 0.7)).scale(x, y, z);
-const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
+const INK = '#1c1230';
+const torus = (r, t, n = 18, arc?) => new THREE.TorusGeometry(r, t, 7, n, arc);
 const cone = (r, h, n = 10) => new THREE.ConeGeometry(r, h, n);
 const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
-const torus = (r, t, n = 18, arc?) => new THREE.TorusGeometry(r, t, 7, n, arc);
 // a box with its edges taken off
 export function slab(w, h, d, r = 0.08) {
   const s = new THREE.Shape(),
@@ -90,244 +88,33 @@ const group = (...l) => {
   g.add(...l);
   return g;
 };
-const eyes = (x, y, z, r = 0.085) =>
-  [-1, 1].flatMap((i) => [
-    [ball(r, 1, 1.1, 0.7, 16), WHITE, i * x, y, z],
-    [ball(r * 0.55, 1, 1.1, 0.5, 14), INK, i * x, y, z + r * 0.55, 1],
-    [ball(r * 0.18, 1, 1, 0.6, 8), '#ffffff', i * x + r * 0.2, y + r * 0.24, z + r * 0.86, 1],
-  ]);
 
 // ---------- pets, about .8 tall, feet at 0, looking along +z ----------
-export function duckParts(s = 1) {
-  return [
-    [ball(0.3, 1, 0.82, 1.15), '#ffd21f', 0, 0.33, -0.04],
-    [ball(0.22), '#ffd21f', 0, 0.66, 0.16],
-    [
-      cone(0.1, 0.2)
-        .rotateX(Math.PI / 2)
-        .scale(1.2, 0.55, 1),
-      '#ff8a1e',
-      0,
-      0.63,
-      0.42,
-    ],
-    [ball(0.07, 1.2, 0.5, 1), '#e86a10', 0, 0.575, 0.37, 1],
-    [cone(0.11, 0.22).rotateX(-1), '#ffd21f', 0, 0.45, -0.38],
-    [cone(0.045, 0.14).rotateX(-0.4), '#ffb01f', 0, 0.89, 0.12],
-    ...[-1, 1].flatMap((i) => [
-      [ball(0.17, 0.35, 0.7, 1.1).rotateX(0.3), '#ffb91f', i * 0.29, 0.36, -0.07],
-      [ball(0.09, 1.1, 0.35, 1.5), '#ff8a1e', i * 0.13, 0.045, 0.08],
-    ]),
-    ...eyes(0.1, 0.72, 0.33, 0.06),
-  ].map(([g, c, x, y, z]) => [g.scale(s, s, s), c, x * s, y * s, z * s]);
-}
+// sculpted (tools/things/bits.js, extra.js): all of the packs a pet may need
+export const PET_PACKS = ['bits', 'extra'];
+const sculpt = (name, size = 1) => {
+  const o = thing(name);
+  o.scale.setScalar(size);
+  return group(o);
+};
 const PETS = [
   null,
-  () => group(part('duck', () => duckParts())),
-  () =>
-    group(
-      part(
-        'bot',
-        () => [
-          [slab(0.46, 0.38, 0.36, 0.1), '#2fb7c6', 0, 0.42, 0],
-          [slab(0.5, 0.34, 0.4, 0.12), '#cfd8ee', 0, 0.81, 0],
-          [slab(0.36, 0.2, 0.05, 0.05), INK, 0, 0.81, 0.2],
-          [cyl(0.12, 0.12, 0.08, 14), '#3a2f5c', 0, 0.63, 0],
-          ...[-1, 1].flatMap((i) => [
-            [ball(0.055, 1, 1.3, 0.4, 10), '#7cf08a', i * 0.09, 0.82, 0.235, 1],
-            [cyl(0.115, 0.115, 0.09, 18).rotateZ(Math.PI / 2), '#3a2f5c', i * 0.15, 0.12, 0],
-            [cyl(0.05, 0.05, 0.11, 12).rotateZ(Math.PI / 2), '#ffcb1f', i * 0.155, 0.12, 0, 1],
-            [cap(0.055, 0.18).rotateZ(i * 0.5), '#8a94b8', i * 0.33, 0.42, 0.03],
-            [ball(0.075), '#ffcb1f', i * 0.26, 0.53, 0.02],
-            [cyl(0.05, 0.05, 0.08, 12).rotateZ(Math.PI / 2), '#ffcb1f', i * 0.27, 0.83, 0],
-          ]),
-          [cyl(0.018, 0.018, 0.16, 8), '#8a94b8', 0, 1.05, 0],
-          [ball(0.065), '#ff3d5f', 0, 1.15, 0],
-          [slab(0.18, 0.1, 0.05, 0.03), '#ffcb1f', 0, 0.44, 0.19],
-        ],
-        0.5,
-      ),
-    ),
-  () =>
-    group(
-      part(
-        'blob',
-        () => [
-          [
-            new THREE.LatheGeometry(
-              [
-                [0, 0],
-                [0.3, 0.01],
-                [0.41, 0.12],
-                [0.38, 0.33],
-                [0.25, 0.54],
-                [0.1, 0.68],
-                [0, 0.71],
-              ].map(([x, y]) => new THREE.Vector2(x, y)),
-              28,
-            ),
-            '#8dff3a',
-            0,
-            0,
-            0,
-          ],
-          ...eyes(0.13, 0.4, 0.31),
-          [torus(0.085, 0.024, 14, Math.PI).rotateZ(Math.PI), '#1f5a0c', 0, 0.28, 0.395, 1],
-          [cyl(0.02, 0.025, 0.14, 6), '#2fa34a', 0, 0.74, 0],
-          [ball(0.1, 1.3, 0.35, 0.7).rotateZ(0.4), '#35d85a', 0.1, 0.82, 0],
-          [ball(0.08, 1.2, 0.3, 0.7).rotateZ(-0.5), '#35d85a', -0.08, 0.8, 0],
-        ],
-        0.9,
-      ),
-    ),
+  () => sculpt('extra_duck', 0.72),
+  () => sculpt('bits_pet_bot'),
+  () => sculpt('bits_pet_blob'),
+  // the bat of the inn, its wings on the shoulders
   () => {
-    const body = part('bat', () => [
-      [ball(0.25, 1, 1.05, 0.9), '#6a3de0', 0, 0.4, 0],
-      [ball(0.14, 1, 1.1, 0.6), '#a98bff', 0, 0.34, 0.17],
-      ...[-1, 1].flatMap((i) => [
-        [cone(0.1, 0.28, 6).rotateZ(-i * 0.35), '#6a3de0', i * 0.16, 0.7, 0],
-        [
-          cone(0.05, 0.17, 6)
-            .rotateZ(-i * 0.35)
-            .scale(1, 1, 0.5),
-          '#ff8ac0',
-          i * 0.155,
-          0.68,
-          0.07,
-          1,
-        ],
-        [cone(0.03, 0.11, 8).rotateX(Math.PI), WHITE, i * 0.055, 0.3, 0.245, 1],
-        [ball(0.05, 1, 0.8, 1.4), '#46289c', i * 0.1, 0.14, 0.05],
-      ]),
-      ...eyes(0.1, 0.47, 0.2, 0.075),
-    ]);
-    // a wing hangs on its shoulder, three points along the bottom
-    const wing = (i) => {
-      const w = part('wing' + i, () => {
-        const s = new THREE.Shape();
-        [
-          [0, 0.1],
-          [0.25, 0.27],
-          [0.62, 0.2],
-          [0.5, 0.04],
-          [0.44, -0.08],
-          [0.34, 0.02],
-          [0.24, -0.14],
-          [0.14, -0.01],
-          [0, -0.12],
-        ].forEach(([x, y], n) => s[n ? 'lineTo' : 'moveTo'](x * i, y));
-        return [
-          [
-            new THREE.ExtrudeGeometry(s, {
-              depth: 0.03,
-              bevelEnabled: true,
-              bevelSize: 0.012,
-              bevelThickness: 0.012,
-              bevelSegments: 1,
-            }),
-            '#46289c',
-            0,
-            0,
-            -0.015,
-          ],
-        ];
-      });
-      w.position.set(i * 0.2, 0.42, -0.03);
-      w.name = 'wing' + i;
-      return w;
-    };
-    return group(body, wing(1), wing(-1));
+    const bat = group(named(thing('extra_bat_body'), 'body', 0, 0.33));
+    for (const [i, name] of [
+      [1, 'extra_bat_wing'],
+      [-1, 'extra_bat_wing_l'],
+    ] as [number, string][]) {
+      bat.add(named(thing(name), 'wing' + i, 0, 0.33));
+    }
+    return bat;
   },
-  () =>
-    group(
-      part('crab', () => {
-        // the shell: whorls, each smaller and further up and back than the last, with a band where they meet
-        const lean = -0.62,
-          whorl = [
-            [0.29, 0, 0.43, -0.17],
-            [0.2, 0.01, 0.64, -0.3],
-            [0.13, 0.02, 0.79, -0.4],
-          ];
-        return [
-          ...whorl.flatMap(([r, x, y, z]) => [
-            [ball(r, 1, 0.86, 1, 22).rotateX(lean), '#c9a06a', x, y, z],
-            [torus(r * 0.93, r * 0.16, 26).rotateX(Math.PI / 2 + lean), '#f0d49c', x, y + r * 0.22, z - r * 0.16, 1],
-          ]),
-          [cone(0.075, 0.17, 14).rotateX(lean), '#a87c48', 0.025, 0.9, -0.48],
-          [ball(0.22, 1.1, 0.7, 0.9), '#ff6a3a', 0, 0.24, 0.16],
-          ...[-1, 1].flatMap((i) => [
-            [cyl(0.032, 0.04, 0.24, 10).rotateZ(-i * 0.25), '#ff6a3a', i * 0.1, 0.45, 0.27],
-            [ball(0.082, 1, 1, 1, 16), WHITE, i * 0.135, 0.58, 0.28],
-            [ball(0.046, 1, 1.1, 0.6, 12), INK, i * 0.135, 0.58, 0.35, 1],
-            [ball(0.015), '#ffffff', i * 0.135 + 0.016, 0.6, 0.38, 1],
-            // a claw: an arm, a palm and two blunt fingers with a gap between them
-            [
-              cap(0.05, 0.1)
-                .rotateZ(i * 1.2)
-                .rotateY(-i * 0.5),
-              '#e85a2c',
-              i * 0.24,
-              0.2,
-              0.22,
-            ],
-            [ball(0.12, 1, 0.85, 1.05), '#f0452a', i * 0.37, 0.23, 0.32],
-            [
-              cap(0.048, 0.1)
-                .rotateX(1.05)
-                .rotateY(-i * 0.85),
-              '#f0452a',
-              i * 0.3,
-              0.34,
-              0.44,
-            ],
-            [
-              cap(0.037, 0.08)
-                .rotateX(1.85)
-                .rotateY(-i * 0.85),
-              '#c8331c',
-              i * 0.3,
-              0.13,
-              0.44,
-            ],
-            ...[0, 1].map((k) => [
-              cap(0.04, 0.2).rotateZ(i * 0.9),
-              '#e85a2c',
-              i * (0.28 + k * 0.03),
-              0.11,
-              0.07 - k * 0.19,
-            ]),
-          ]),
-        ];
-      }),
-    ),
-  () =>
-    group(
-      part(
-        'dog',
-        () => {
-          const c = '#ff3d8a',
-            seg = (r, len, x, y, z, rx = 0, rz = 0) => [cap(r, len).rotateX(rx).rotateZ(rz), c, x, y, z];
-          return [
-            seg(0.125, 0.26, 0, 0.38, -0.06, Math.PI / 2),
-            seg(0.11, 0.16, 0, 0.55, 0.22, 0.35),
-            seg(0.125, 0.06, 0, 0.76, 0.29, Math.PI / 2),
-            seg(0.085, 0.14, 0, 0.73, 0.5, Math.PI / 2),
-            [ball(0.045), INK, 0, 0.74, 0.66],
-            ...[-1, 1].flatMap((i) => [
-              seg(0.07, 0.2, i * 0.12, 0.92, 0.25, -0.25, -i * 0.35),
-              seg(0.08, 0.16, i * 0.15, 0.15, 0.17, 0.1, i * 0.2),
-              seg(0.08, 0.16, i * 0.15, 0.15, -0.3, -0.1, i * 0.2),
-              [ball(0.042, 1, 1.3, 0.6, 12), INK, i * 0.095, 0.805, 0.42, 1],
-              [ball(0.014), '#ffffff', i * 0.095 + 0.012, 0.828, 0.447, 1],
-            ]),
-            seg(0.06, 0.2, 0, 0.55, -0.38, -0.5),
-            [ball(0.08), c, 0, 0.7, -0.47],
-            [ball(0.05), c, 0, 0.38, -0.34],
-          ];
-        },
-        1,
-      ),
-    ),
+  () => sculpt('bits_pet_crab'),
+  () => sculpt('bits_pet_dog'),
 ];
 /** Pet i. */
 export const pet = (i) => (GRAND_PETS[i] || PETS[i])();
@@ -456,46 +243,11 @@ const ENTRIES = [
     return group(named(group(c), 'chute', 0, 4.4));
   },
   () => group(thing('match_door'), named(thing('match_door_leaf'), 'leaf', -0.8, 0.05)),
+  // the rocket of the maps, small
   () => {
-    const r = part(
-      'rocket',
-      () => [
-        [
-          new THREE.LatheGeometry(
-            [
-              [0, 0],
-              [0.45, 0.02],
-              [0.68, 0.5],
-              [0.72, 1.4],
-              [0.62, 2.1],
-              [0.4, 2.65],
-              [0, 3.1],
-            ].map(([x, y]) => new THREE.Vector2(x, y)),
-            20,
-          ),
-          WHITE,
-          0,
-          0.4,
-          0,
-        ],
-        [cone(0.42, 0.75, 20), '#ff3d5f', 0, 3.22, 0],
-        [torus(0.34, 0.09), '#ffcb1f', 0, 1.9, 0.65],
-        [ball(0.3, 1, 1, 0.4), '#4be1ff', 0, 1.9, 0.65],
-        [torus(0.66, 0.08, 20).rotateX(Math.PI / 2), '#ff3d5f', 0, 0.85, 0],
-        [cyl(0.34, 0.46, 0.3), '#6a6488', 0, 0.32, 0],
-        ...[0, 1, 2].map((i) => {
-          const a = i * 2.094 + 1.05;
-          return [
-            slab(0.14, 0.9, 0.6, 0.08).rotateX(0.25).rotateY(a),
-            '#ff3d5f',
-            Math.sin(a) * 0.8,
-            0.55,
-            Math.cos(a) * 0.8,
-          ];
-        }),
-      ],
-      0.5,
-    );
+    const r = thing('extra_rocket');
+    r.scale.setScalar(0.17);
+    r.position.y = 0.3;
     const f = part('fire', () => [
       [cone(0.36, 1.2, 12).rotateX(Math.PI), '#ff6a1e', 0, -0.6, 0],
       [cone(0.22, 0.75, 10).rotateX(Math.PI), '#ffcb1f', 0, -0.36, 0.02],

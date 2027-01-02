@@ -143,7 +143,14 @@ export function draw(dt, raw) {
   for (; n < meshes.length; n++) {
     meshes[n].visible = false;
   }
-  if (on()) {
+  // in the play of the match the stand-ins wear what the tape recorded
+  if (G.replay?.on) {
+    for (const { p, m } of G.replay.cast()) {
+      if (m.g.visible) {
+        aura(p, dt, raw);
+      }
+    }
+  } else if (on()) {
     for (const p of G.players.values()) {
       if (p.alive && p.up) {
         aura(p, dt, raw);
@@ -169,6 +176,10 @@ function aura(p, dt, raw) {
   const { x, y, z } = m?.vis || p.p,
     sc = p.scale || 1,
     some = (k) => dt && Math.random() < raw * k;
+  // nothing round an invisible one, the shield neither
+  if (hidden(p)) {
+    return;
+  }
   if (has(p, 'shield')) {
     const end = p.up.shield - t,
       blink = end < 2 && (t * 6) % 1 < 0.4 ? 0.3 : 1;
@@ -181,9 +192,6 @@ function aura(p, dt, raw) {
       COL.shield,
       Math.round(p.shockT * 10) + clamp((p.soak / SOAK) * blink, 0.02, 0.98),
     );
-  }
-  if (hidden(p)) {
-    return;
   }
   if (has(p, 'rage')) {
     put(glow, x, y + 1.5 * sc, z, sc * (2.9 + 0.3 * Math.sin(t * 11)), COL.rage, 0.85);

@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { G, PAL, rr } from '../core.ts';
 import { paint } from '../rules.ts';
-import { ball, star, slab, skin, duckParts } from './models.ts';
+import { ball, star, slab, skin } from './models.ts';
+import { geo as sculpted } from '../things.ts';
+import { mats } from '../world/build.ts';
 import { GRAND } from './smoke.ts';
 
 const MAX = 90,
@@ -89,6 +91,10 @@ function shape(i) {
       }),
     };
   }
+  if (i == 3) {
+    const [geo, ink] = sculpted('bits_duckling');
+    return { geo, ink, mat: mats.decor, line: mats.ink };
+  }
   const g = paint(solid(i));
   return { geo: g.geo, ink: g.ink, mat: skin() };
 }
@@ -105,9 +111,6 @@ function solid(i: number): any[] {
       [ball(0.06, 1, 1, 1, 7), white, -0.1, -0.13, 0.05],
     ];
   }
-  if (i == 3) {
-    return duckParts(0.55);
-  }
   if (i == 4) {
     return [[star(0.26, 0.12, 0.08), PAL.yel]];
   }
@@ -118,7 +121,7 @@ export function makeTrails(scene) {
   const pools = [],
     grand = [];
   function pool(i) {
-    const { geo, ink, mat } = shape(i),
+    const { geo, ink, mat, line } = shape(i),
       mesh = new THREE.InstancedMesh(geo, mat, MAX);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -129,7 +132,7 @@ export function makeTrails(scene) {
       }
     }
     if (ink) {
-      const o = new THREE.InstancedMesh(ink, G.assets.INK, MAX);
+      const o = new THREE.InstancedMesh(ink, line || G.assets.INK, MAX);
       o.instanceMatrix = mesh.instanceMatrix;
       o.frustumCulled = false;
       o.count = 0;

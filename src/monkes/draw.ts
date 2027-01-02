@@ -1,7 +1,8 @@
 // One monke, once a frame: where it stands and how it is turned (drawOne), which pose and what the gun does (animate),
 // what is drawn around it (effects), its name and health (drawTag). pop and show run instead while it dies.
 // Order in drawOne matters: every branch that tips or stretches the body must put rotation and scale back when it ends.
-// A new status effect shows up here (fxOf for the pose, effects for the tint or shell).
+// A new status effect shows up here (fxOf for the pose, effects for the tint or shell), and in status/traits.ts so
+// the replay and photo mode know it. The replay draws its stand-ins through the same effects().
 import * as THREE from 'three';
 import { clamp, rr } from '../core.ts';
 import { feed } from '../skins/i.live.ts';
@@ -10,9 +11,11 @@ import { STYLES, styleOf, titleOf } from '../names.ts';
 import { danceKey } from '../extras/list.ts';
 import { on, B, G, play, WHITE, camP, C, camF, A, ICE, HOT, Q, X, TEAM, E, topOf } from './common.ts';
 import { closeness } from './body.ts';
+import { wideOf, tallOf } from '../weapons/util.ts';
 import { tags } from './tags.ts';
 import { put, flames, rings, ices, bubbles } from './shared.ts';
-import { burst, pay, endShow } from './events.ts';
+import { burst, pay, endShow, revive } from './events.ts';
+import { downed, unseen } from '../status/traits.ts';
 import { heard } from './remote.ts';
 
 const motion = { act: 9, k: -1, t: 0, dt: 0, fire: false, charge: 0, first: false };
@@ -130,7 +133,7 @@ const moveOf = (p, ride) => {
   return p.ground ? 'ground' : 'air';
 };
 // the state that takes over the pose, the strongest first
-const fxOf = (p, ice, bub) => {
+export const fxOf = (p, ice, bub) => {
   if (ice) {
     return 'ice';
   }
@@ -149,11 +152,26 @@ const reloadOf = (m, p) => {
   }
   return m.reload ? clamp((G.time - m.reload.at) / m.reload.len, 0, 1) : -1;
 };
+export function layDown(g, sc) {
+  g.rotation.order = 'YXZ';
+  g.rotation.x = -Math.PI / 2;
+  g.position.y += 0.45 * sc;
+}
+// head over heels around the same middle, k 0 to 1
+export function turnOver(g, sc, k) {
+  g.rotation.order = 'YXZ';
+  g.rotation.x = Math.PI * k;
+  g.position.y += 1.45 * sc * (1 - Math.cos(Math.PI * k));
+}
 // each player, each frame
 export function drawOne(m, p, dt, raw) {
   const ride = G.vehicles?.of?.(p.id) || null,
     me = p.id === G.me,
     sc = (p.scale || 1) * (G.mode == 'horror' ? p.loom || 1 : 1);
+  // back, and the 'spawn' that says so never came (a guest who joined mid respawn, a host change)
+  if (m.popped && p.alive) {
+    revive(m);
+  }
   if (m.dying) {
     return pop(m, p, dt, sc);
   }
@@ -191,20 +209,18 @@ export function drawOne(m, p, dt, raw) {
   const yaw = Number.isFinite(ride?.seatYaw) ? ride.seatYaw : p.yaw;
   m.g.rotation.y = yaw + Math.PI;
   // down in Zombies: flat on the back, until somebody lifts them
-  const flat = G.mode == 'zombie' && G.zombies.isDown(p);
+  const flat = downed(p);
   if (G.mode == 'zombie') {
     m.g.rotation.order = 'YXZ';
-    m.g.rotation.x = flat ? -Math.PI / 2 : 0;
+    m.g.rotation.x = 0;
     if (flat) {
-      m.g.position.y += 0.45 * sc;
+      layDown(m.g, sc);
     }
   }
-  // falling up (guns/h.js): head over heels around the same middle
+  // falling up (guns/h.js)
   m.flip = (m.flip || 0) + ((on(p, 'lift') ? 1 : 0) - (m.flip || 0)) * Math.min(1, dt * 9);
   if (m.flip > 0.005) {
-    m.g.rotation.order = 'YXZ';
-    m.g.rotation.x = Math.PI * m.flip;
-    m.g.position.y += 1.45 * sc * (1 - Math.cos(Math.PI * m.flip));
+    turnOver(m.g, sc, m.flip);
     m.flipped = true;
   } else if (m.flipped) {
     m.flipped = false;
@@ -212,7 +228,8 @@ export function drawOne(m, p, dt, raw) {
   }
   m.g.scale.setScalar(sc);
   if (G.mode == 'horror' && p.thin) {
-    m.g.scale.set(sc * p.thin, sc * p.tall, sc * p.thin);
+    const wide = wideOf(p);
+    m.g.scale.set(wide, tallOf(p), wide);
   } // monsters are pulled long or wide
   m.near = Math.min(me && !ride ? 1 : closeness(m, sc), G.powers?.haze(p) ?? 1);
   m.u.uA.value = m.near;
@@ -322,6 +339,14 @@ function animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt }) {
   }
   m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > 0.5;
   m.body.still = m.d > (G.low ? 14 : 45);
+  // first seen while time stands (photo mode): never posed since the spawn, he would hang up in the air in his drop in
+  if (!dt && !m.posed) {
+    m.anim.revive();
+    for (let i = 0; i < 30; i++) {
+      m.anim.update(1 / 30, state);
+    }
+  }
+  m.posed = true;
   m.anim.update(dt, state);
   // what the owner of somebody else told (see onAct). My own reloads I know for myself
   const R = m.reload,
@@ -375,7 +400,9 @@ function animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt }) {
   }
 }
 // everything around a body that is drawn: flash and tint, jet flames, team ring, ice and bubble shells, trails
-function effects(m, p, { move, sc, ice, bub, burn, dt }) {
+export function effects(m, p, { move, sc, ice, bub, burn, dt, side = sideOf(p) }) {
+  // nothing beside an invisible body: ring, shells, flames, trails would all give him away
+  const bare = unseen(p);
   if (m.fl > 0.02) {
     tint(m, WHITE, m.fl * 0.85);
   } else if (ice) {
@@ -388,7 +415,7 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
     tint(m, WHITE, 0);
   }
 
-  if (move == 'jet' && m.seen && m.near > 0.5) {
+  if (!bare && move == 'jet' && m.seen && m.near > 0.5) {
     const ch = m.body.bones.chest,
       r = m.body.rest.chest;
     ch.updateWorldMatrix(true, false);
@@ -400,7 +427,9 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
     }
     G.fx?.trail?.('jet', A);
   }
-  const side = G.variants.sides ? G.variants.team(p) : -1;
+  if (bare) {
+    return;
+  }
   if (side >= 0 && p.alive) {
     A.copy(m.vis).y += 0.06;
     put(rings, X.compose(A, Q.identity(), C.setScalar(sc)));
@@ -412,6 +441,7 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
   }
   if (bub) {
     const w = Math.sin(G.time * 6) * 0.04;
+    B.copy(m.vis).y += 1.5 * sc;
     put(bubbles, X.compose(B, Q.identity(), C.set(sc * (1 + w), sc * (1 - w), sc * (1 + w))));
   }
   if (!dt) {
@@ -429,11 +459,12 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
     G.fx?.trail?.('golden', A);
   }
 }
+export const sideOf = (p) => (G.variants.sides ? G.variants.team(p) : -1);
 // after drawOne: name and health, hidden behind walls
 export function drawTag(m, p) {
   const title = titleOf(p.look.title);
   const cre = p.look.cre > 0 && !p.bot;
-  if (m.name !== p.name || m.title !== title || m.cre !== cre) {
+  if (m.name !== p.name || m.title !== title || m.cre !== cre || m.slot < 0) {
     m.cre = cre;
     m.name = p.name;
     m.title = title;
@@ -441,8 +472,10 @@ export function drawTag(m, p) {
   }
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
+  // dummies stand in rows: only near ones and hurt ones are named, or the names lie over each other
+  const far = p.dummy && hp >= 1 ? 16 : 42;
   m.see +=
-    ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : 42) && !G.powers?.hidden(p) ? 1 : 0) - m.see) *
+    ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : far) && !G.powers?.hidden(p) ? 1 : 0) - m.see) *
     Math.min(1, G.raw * 9);
   if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < 0.03 || G.photo?.on || G.screen == 'results') {
     return;

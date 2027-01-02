@@ -33,7 +33,7 @@ import { over, tallyText } from './lava/rounds.ts';
 import { hud, draw } from './lava/hud.ts';
 
 export default {
-  sculpts: ['extra'],
+  sculpts: ['extra', 'modes'],
   plain: false,
   delay: 1.5,
   asks: ['lsave'],
@@ -215,7 +215,8 @@ export default {
         return;
       }
       S.final = true;
-      X.say('Final stretch', 'Grab the flag');
+      // one line only: the flag has its own sign and the box stands there too
+      X.say('Final stretch');
       X.sound('siren');
     },
     lsave(d, from) {

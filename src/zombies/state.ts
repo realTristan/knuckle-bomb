@@ -1,7 +1,7 @@
 // What every file of Zombies shares: the run itself (D, null in every other mode), the lists of zombies and the numbers
 // of the rules. Who changes D: init of a run (setD, from clear in zombies.ts), director.ts (phases), damage.ts and
 // deaths.ts (kills), downed.ts (down, lift, used), sync.ts (what the host sent). G is set once by bind() in init.
-// Careful: BLEED and REACH exist a second time in hud.ts. LOW and EYE are eye heights set on players; whoever puts
+// Careful: LOW and EYE are eye heights set on players; whoever puts
 // somebody down has to give EYE back (rise, onSpawn, restore).
 import { V } from '../core.ts';
 

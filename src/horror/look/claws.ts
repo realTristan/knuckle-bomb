@@ -2,8 +2,8 @@
 // Careful: it stays on the camera between rounds and matches, so it has to be hidden (update, reset).
 import * as THREE from 'three';
 import type { ClawRig } from '../../types/horror.ts';
-import { paint } from '../../rules.ts';
 import { toon, inkMat } from '../../toon.ts';
+import { thing } from '../../world/build.ts';
 import { part, talons } from '../beast.ts';
 import { fangs } from './marks.ts';
 import { L, S } from './shared.ts';
@@ -49,13 +49,8 @@ function makeClaws(kind) {
   o.kind = kind;
   o.hands = [1, -1].map((side) => {
     const h = new THREE.Group() as ClawRig['hands'][number],
-      q = paint([
-        [new THREE.CylinderGeometry(0.115, 0.062, 0.8, 14).rotateX(Math.PI / 2).translate(0, 0, 0.42), ARM_COL[kind]],
-        [new THREE.SphereGeometry(0.07, 12, 10).translate(0, 0, 0.02), ARM_COL[kind]],
-      ]),
-      arm = new THREE.Mesh(q.geo, toon()),
+      arm = thing('modes_arm', ARM_COL[kind], false),
       hand = part(pre + '_hand', toon(), inkMat(0.014));
-    arm.add(new THREE.Mesh(q.ink, inkMat(0.012)));
     // it hangs from the wrist in the model, here the fingers point ahead
     hand.rotation.x = Math.PI / 2;
     hand.scale.setScalar(0.6);

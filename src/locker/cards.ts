@@ -115,7 +115,7 @@ const betaBy = (k: string, i: number) => {
   }
   return k == 'fit' ? betaOf('avatar', i) : 0;
 };
-const creWords = (c: number) => (c == FAN ? 'From a creator link' : 'Creators');
+const creWords = (c: number) => (c == FAN ? 'Fan link' : 'Creators');
 // 3 for the beta tester rewards, 2 for what is won in Zombies and Horror, 1 for prestige, 0 for the rest
 const last = (q: Entry) => {
   if (q[4] == beta.HEAD) {

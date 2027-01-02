@@ -193,7 +193,7 @@ export interface Player {
   landV?: number;
   /** what a mode took away and gives back (chaos.ts, hardcore.ts) */
   keepW?: { w: WeaponId; ammo?: number; extra?: boolean } | null;
-  swapW?: { w: WeaponId; load: WeaponId[] } | null;
+  swapW?: { w: WeaponId; load: WeaponId[]; got?: WeaponId } | null;
   fullHp?: number;
   /** variants/props.ts: looks like a thing */
   disguised?: boolean;
@@ -292,6 +292,8 @@ export interface Game {
   // ---------- flow (main.ts) ----------
   /** every file is here and a match can start */
   ready?: boolean;
+  /** the curtain is still fetching looks: offline the match holds still, see maps.ts */
+  held?: boolean;
   /** the home screen has been on screen once */
   shown?: boolean;
   start: (mode: string, o?: { map?: string; size?: string }) => void;

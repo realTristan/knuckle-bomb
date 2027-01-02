@@ -4,6 +4,7 @@
 import { HUD, hide, keyOf } from './shared.ts';
 import { NAMES, JOB, done } from '../jobs.ts';
 import { cap } from '../../ui.ts';
+import { ring } from '../../ui/hold.ts';
 import { clamp } from '../../core.ts';
 
 // what the use key does here, and a job that is being done
@@ -34,18 +35,27 @@ function hideWord(D, q, t) {
   return 'Search';
 }
 
+const lastBeat = (B, t) => {
+  if (t - B.ok < 0.6) {
+    return 'good';
+  }
+  return t - B.bad < 0.9 ? 'bad' : '';
+};
+
 // Every frame: the use key and the beat bar.
 export function ask(D, r, t, play) {
   const q = play && D.phase == 'hunt' ? HUD.G.horror.prompt() : null;
   const no = !q && play && D.phase == 'hunt' && r == 'runner' ? blocked(D) : '';
   hide(HUD.E.use, !q && !no);
+  if (!q || q.k != 'work') {
+    ring('horror', null);
+  }
   if (no) {
     // nothing to press here, and why
     if (HUD.useSig != no) {
       HUD.useSig = no;
       HUD.E.ask.innerHTML = `<b>${no}</b>`;
     }
-    hide(HUD.E.bar, true);
     hide(HUD.E.beat, true);
     HUD.E.use.classList.remove('h2-good', 'h2-bad');
   }
@@ -66,9 +76,10 @@ export function ask(D, r, t, play) {
     HUD.E.ask.innerHTML = `${how}${touch ? '' : cap(keyOf('use') || 'E')}<b>${word}</b>`;
     HUD.E.hit.innerHTML = touch ? 'Tap here' : cap(pad ? 'RT' : keyOf('jump') || 'Space');
   }
-  hide(HUD.E.bar, !j);
   const beating = holding && B.at >= 0;
-  hide(HUD.E.beat, !beating);
+  // until I have hit two, the bar stands there from the start: its key, and the needle on the spot to hit
+  hide(HUD.E.beat, !beating && !(j && HUD.beats < 2));
+  HUD.E.beat.classList.toggle('h2-wait', !beating);
   if (B.ok != HUD.lastOk) {
     HUD.lastOk = B.ok;
     if (B.ok > 0) {
@@ -78,10 +89,13 @@ export function ask(D, r, t, play) {
   hide(HUD.E.hit, HUD.beats >= 2);
   HUD.E.use.classList.toggle('h2-good', !!j && t - B.ok < 0.6);
   HUD.E.use.classList.toggle('h2-bad', !!j && t - B.bad < 0.9);
-  if (j) {
-    HUD.E.fill.style.transform = `scaleX(${(j.at / JOB).toFixed(3)})`;
-  }
+  // the job's progress is the ring at the crosshair
+  ring('horror', holding ? { f: j.at / JOB, state: lastBeat(B, t) } : null);
   if (!beating) {
+    HUD.E.zone.style.left = '52%';
+    HUD.E.zone.style.width = `${HUD.G.horror.ZONE * 100}%`;
+    HUD.E.needle.style.left = `${52 + HUD.G.horror.ZONE * 50}%`;
+    HUD.E.beat.classList.remove('h2-now');
     return;
   }
   HUD.E.zone.style.left = `${(B.zone * 100).toFixed(1)}%`;

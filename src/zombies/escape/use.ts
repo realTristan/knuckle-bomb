@@ -45,20 +45,20 @@ export function action(me) {
   }
   const mine = carries(me.id);
   if (mine >= 0) {
-    return { k: 0, t: `hold to fit the ${low(mine)}`, short: 'Fit' };
+    return { k: 0, t: `Fit the ${low(mine)}`, short: 'Fit' };
   }
   if (st.S.n == STALL) {
-    return { k: 1, t: 'hold to restart the engine', short: 'Restart' };
+    return { k: 1, t: 'Restart the engine', short: 'Restart' };
   }
   if (st.S.n == DOOR) {
-    return { k: 2, t: 'hold to get on and escape', short: 'Get on' };
+    return { k: 2, t: 'Get on and escape', short: 'Get on' };
   }
   if (st.S.n == RUN) {
-    return { t: `guard it ${clock(st.S.t - G.time)}`, short: 'Guard' };
+    return { t: `Guard it ${clock(st.S.t - G.time)}`, short: 'Guard' };
   }
   if (!fitted()) {
     return {
-      t: `needs the ${st.S.q
+      t: `Needs the ${st.S.q
         .map((q, k) => (q.s == 3 ? null : low(k)))
         .filter(Boolean)
         .join(', ')}`,
@@ -66,8 +66,8 @@ export function action(me) {
     };
   }
   return wave() < FROM
-    ? { t: `leaves from wave ${FROM}`, short: `Wave ${FROM}` }
-    : { k: 1, t: `hold to start, then guard it ${DEFEND} s`, short: 'Start' };
+    ? { t: `Leaves from wave ${FROM}`, short: `Wave ${FROM}` }
+    : { k: 1, t: `Start, guard ${DEFEND} s`, short: 'Start' };
 }
 /** Sets or clears the key hint, leaving those of others alone. */
 export function hint(v) {
@@ -85,20 +85,38 @@ export function hint(v) {
   }
   hinted = null;
 }
-let said: { key: string; text: string; short?: string } = { key: 'E', text: '' };
-const PUMPING = { key: 'E', text: 'Fuel pump: hold to fill', short: 'Pump' };
-const touchPump = (show) => (show ? PUMPING : null);
+let said: { key: string; text: string; short?: string; mid: true; hold: boolean; f: number } = {
+  key: 'E',
+  text: '',
+  mid: true,
+  hold: true,
+  f: 0,
+};
+// the pump has its own box: on a screen with keys its hint only keeps other tips away
+const PUMPING = { key: 'E', text: 'Fill', short: 'Pump', mid: true, quiet: true };
+const TOUCHED = { ...PUMPING, quiet: false, key: '', text: 'Hold to fill' };
+const pumpHint = (here, touch) => {
+  if (!here) {
+    return null;
+  }
+  return touch ? TOUCHED : PUMPING;
+};
 /** Every frame for the own player: hint, pump and holding use. */
 export function hands(me, raw) {
   const I = G.input,
     may = !!st.S && !!me && !G.screen && G.phase == 'play';
   const pumping = may && api.standing(me) && !gone(me.id) && atPump(me);
   const a = may && !pumping ? action(me) : null;
-  if (a && said.text !== `${Thing()}: ${a.t}`) {
-    said = { key: 'E', text: `${Thing()}: ${a.t}`, short: a.short };
+  if (a) {
+    // with nothing to hold it is a plain line, without a key
+    const text = a.k == null ? `${Thing()}: ${a.t.charAt(0).toLowerCase()}${a.t.slice(1)}` : a.t;
+    if (said.text !== text || said.hold !== (a.k != null)) {
+      said = { key: a.k == null ? '' : 'E', text, short: a.short, mid: true, hold: a.k != null, f: 0 };
+    }
+    said.f = a.k != null && st.held > 0 ? st.held / HOLD[a.k] : 0;
   }
   // a finger has no key to hold: the button for it comes up
-  hint(a ? said : touchPump(pumping && I?.touch));
+  hint(a ? said : pumpHint(pumping, I?.touch));
   work(me, I, pumping);
   // held must be let go before it counts again
   if (a?.k == null) {

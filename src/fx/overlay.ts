@@ -1,6 +1,7 @@
 // Everything drawn flat on the fx canvas: hit mark, damage numbers, arcs to who hurt me, red edge, speed lines, scope and
 // crosshair, streak words. Redrawn only when something changed (see the key built in draw).
 
+import { downed, unseen } from '../status/traits.ts';
 import { G, clamp } from '../core.ts';
 import { less as calm } from '../comfort.ts';
 import { arcs, c2, cv, golden, pops, still } from '../fx.ts';
@@ -173,7 +174,7 @@ export function draw(cam, raw) {
         if (p.golden) {
           gold = p;
         }
-        if (p.crown) {
+        if (p.crown && !unseen(p)) {
           crown = p;
         }
       }
@@ -202,8 +203,11 @@ export function draw(cam, raw) {
   // closes up with zoom, and the scope has its own
   const zoom = clamp(G.player?.zoom || 0, 0, 1);
   st.aim += (zoom - st.aim) * Math.min(1, raw * 16);
+  // the card before a Horror hunt stands where the crosshair is
+  const covered = !!G.horror?.on && G.horror.s.phase == 'reveal';
   const key = playing
     ? 'x' +
+      +covered +
       Math.round(spread * 2) +
       ' ' +
       Math.round(st.aim * 14) +
@@ -277,7 +281,7 @@ export function draw(cam, raw) {
       k > 0.75 ? (1 - k) * 4 : 1,
     );
   }
-  if (playing && !G.variant?.locked) {
+  if (playing && !G.variant?.locked && !covered && !downed(me)) {
     crosshair(W / 2, H / 2, spread * (1 - st.aim * 0.45));
   }
 }

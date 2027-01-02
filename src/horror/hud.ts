@@ -4,10 +4,13 @@
 //   news.ts    what is said when a round begins, the hunt starts, the way out opens, and the choice of monster
 //   tiles.ts   who is left, what I carry, the jobs      ask.ts    the use key: what it would do, and the job's beat bar
 //   marks.ts   arrows to the jobs, the way out, the monster
+//   cue.ts     a key with a picture under the crosshair when it matters
 // Runs on every screen and only reads G.horror.
 //
 // Careful: players look at the bottom of the screen. What they must do now belongs in ask.ts, near the middle and bottom,
 // not only in the line at the top. Key names: keyOf (shared.ts) follows the player's keys and pad, never write a fixed one.
+import { ring } from '../ui/hold.ts';
+// While the card before the hunt is up (the cover) the tiles and the crosshair are hidden: the card lay on top of them.
 import { HUD, MARKS, hide, set, SAWS, NAMED, LEAFY } from './hud/shared.ts';
 import * as face from './fright.ts';
 import { KINDS } from './monsters.ts';
@@ -15,6 +18,7 @@ import { clear, announce } from './hud/news.ts';
 import { dot, bag, jobs, watched } from './hud/tiles.ts';
 import { ask } from './hud/ask.ts';
 import { marks } from './hud/marks.ts';
+import { cue } from './hud/cue.ts';
 import { fear } from './fear.ts';
 
 export { draw as after } from './fright.ts';
@@ -96,17 +100,21 @@ export function build() {
     bag: make('h-bag', ''),
     edge: make('h-edge', ''),
     blind: make('h-blind', ''),
-    cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b><div class="h2-pick"></div>'),
+    cover: make(
+      'h-cover',
+      '<b class="hn"></b><span class="hs"></span><div class="h2-keys"></div><b class="hc"></b><div class="h2-pick"></div>',
+    ),
+    cue: make('h2-cue', ''),
     use: make(
       'h2-use',
-      '<div class="h2-ask"></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>',
+      '<div class="h2-ask"></div><div class="h2-beat"><i></i><b></b><span></span></div>',
     ),
     peek: make('h2-peek', ''),
     marks: make('h2-marks', '<i></i>'.repeat(MARKS)),
   };
   top.insertBefore(HUD.E.top, top.querySelector('#banner'));
   hud.prepend(HUD.E.peek, HUD.E.edge, HUD.E.blind, HUD.E.marks);
-  hud.append(HUD.E.bag, HUD.E.use, HUD.E.cover);
+  hud.append(HUD.E.bag, HUD.E.use, HUD.E.cue, HUD.E.cover);
   HUD.E.hud = hud;
   const q = (s) => hud.querySelector(s);
   Object.assign(HUD.E, {
@@ -120,9 +128,8 @@ export function build() {
     life: q('.h2-hp i'),
     jobs: q('.h2-jobs'),
     pick: q('.h2-pick'),
+    keys: q('.h2-keys'),
     ask: q('.h2-ask'),
-    bar: q('.h2-bar'),
-    fill: q('.h2-bar i'),
     beat: q('.h2-beat'),
     zone: q('.h2-beat i'),
     needle: q('.h2-beat b'),
@@ -144,7 +151,10 @@ export function update() {
   hide(HUD.E.top, !r);
   hide(HUD.E.edge, !r);
   hide(HUD.E.cover, D.phase != 'reveal' || !play);
-  hide(HUD.E.bag, !r || !play || D.phase == 'end' || (D.out[HUD.G.me] != null && !!HUD.G.input?.touch));
+  hide(
+    HUD.E.bag,
+    !r || !play || D.phase == 'end' || D.phase == 'reveal' || (D.out[HUD.G.me] != null && !!HUD.G.input?.touch),
+  );
   // one box: the round before the hunt, then the jobs in its place
   hide(HUD.E.round, D.phase == 'hunt');
   hide(HUD.E.jobs, !r || D.phase != 'hunt');
@@ -158,7 +168,8 @@ export function update() {
   face.show(!HUD.E.cover.hidden, D.monster === HUD.G.me);
   clear(face.busy());
   if (!r) {
-    HUD.E.blind.hidden = HUD.E.use.hidden = HUD.E.marks.hidden = true;
+    ring('horror', null);
+    HUD.E.blind.hidden = HUD.E.use.hidden = HUD.E.marks.hidden = HUD.E.cue.hidden = true;
     return;
   }
   // who runs gets the screen back after a moment
@@ -203,6 +214,7 @@ export function update() {
   jobs(D, r);
   ask(D, r, t, play);
   marks(D, r, play);
+  cue(D, r, t, play);
   const f = r == 'runner' ? fear() : 0;
   // the Howler is blind, so its screen is darkest at the edge
   const own = D.kind == 'howl' ? 1 : 0.55;
@@ -229,10 +241,13 @@ export function reset() {
     return;
   }
   clear(false);
-  for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks']) {
+  ring('horror', null);
+  for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks', 'cue']) {
     HUD.E[k].hidden = true;
   }
   HUD.hunted = 0;
+  HUD.got = null;
+  HUD.beats = 0;
 }
 export { HUD } from './hud/shared.ts';
 export { round } from './hud/news.ts';

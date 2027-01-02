@@ -124,7 +124,7 @@ export const STATE = list((x) => {
 
 // small, shallow, plain data for other modules: no odd keys, no long strings, a limited number of values
 function plain(x, left, deep) {
-  if (--left.n < 0 || deep > 5) {
+  if (--left.n < 0 || deep > 8) {
     return;
   }
   if (x === null || typeof x === 'boolean') {

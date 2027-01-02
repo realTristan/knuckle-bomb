@@ -1,0 +1,36 @@
+# What the modes, chaos, horror and the duel draw as plain shapes on purpose. file | piece | reason
+src/chaos/props.ts | new THREE.BoxGeometry(1, 1, 1) | bits of rubble that float up in Gravity flip, particles (building blocks stay blocks)
+src/horror/fright.ts | new THREE.SphereGeometry(0.011 | drops of spit in the jump scare, particles
+src/horror/jobs.ts | new THREE.SphereGeometry(r, 12, 8) | the light in the lamp of a job, red or green: a point of light on the sculpted job
+src/horror/look.ts | new THREE.CylinderGeometry(1, 0.05 | the cone of a torch, a beam of light
+src/horror/look/marks.ts | g = new THREE.TubeGeometry(line | fangs and gums, each one shaped along its own curve and coloured by hand, no plain shape left
+src/horror/monsters.ts | new THREE.BoxGeometry(HALF * 2, 0.025 | the wire of a trap, its stakes and cans are models
+src/rules/meshes.ts | new THREE.CylinderGeometry(0.5, 0.5, 40 | beam of light over a crate
+src/variants/ball/meshes.ts | b.beam('#fff6e6', 0.05, at(s, y, 0) | ropes of the net
+src/variants/ball/meshes.ts | b.beam('#fff6e6', 0.045 | ropes of the net
+src/variants/ball/meshes.ts | b.beam(c, 0.18, at(-w, 0.06 | paint on the ground before the goal
+src/variants/boss/model.ts | new THREE.CylinderGeometry(1, 1, 1, 8) | the laser, a beam of light
+src/variants/boss/model.ts | new THREE.BoxGeometry(0.5, 0.04, 1) | the line on the floor where the laser will go, paint
+src/variants/boss/model.ts | barX = new THREE.BoxGeometry(0.9, 0.05 | a cross painted on the floor where somebody fell
+src/variants/boss/model.ts | barZ = new THREE.BoxGeometry(0.28 | a cross painted on the floor where somebody fell
+src/variants/climb/show.ts | new THREE.CylinderGeometry(0.6, 0.6, 40 | beam of light on whoever holds the plunger
+src/variants/heist/base.ts | new THREE.ExtrudeGeometry(s, | a block of the wall, building blocks stay blocks
+src/variants/heist/base.ts | new THREE.BoxGeometry(0.56, 0.56, 1.03) | a block of the wall, building blocks stay blocks
+src/variants/heist/base.ts | new THREE.BoxGeometry(1.03, 0.56, 0.56) | a block of the wall, building blocks stay blocks
+src/variants/heist/base.ts | new THREE.CylinderGeometry(0.45, 0.45, 34 | beam of light over a base
+src/variants/heist/base.ts | new THREE.CylinderGeometry(BASE, BASE + 0.25 | paint of the base, flat on the ground
+src/variants/heist/base.ts | new THREE.CylinderGeometry(BASE * 0.68 | paint of the base, flat on the ground
+src/variants/heist/base.ts | new THREE.CylinderGeometry(BASE * 0.54 | paint of the base, flat on the ground
+src/variants/heist/base.ts | new THREE.CapsuleGeometry(0.58 | the glow of a thief seen through walls, light
+src/variants/kart/build.ts | const box = (w, h, d) => new THREE.BoxGeometry | the road, its kerbs, the chequered line and the ramp plates: ground and paint
+src/variants/kart/build.ts | new THREE.ExtrudeGeometry(arrow | arrows painted on the road
+src/variants/lava/tower.ts | b.beam('#c9935a' | a rope one climbs
+src/variants/lava/tower.ts | b.ball('#8d5a2e' | knots in that rope
+src/variants/lava/tower.ts | g.cyl('#ffcb1f', 2, 2.2, 0.1 | paint on the top disc
+src/variants/tower/mesh.ts | new THREE.TorusGeometry(R, 0.2 | the ring of light that marks the zone
+src/variants/tower/mesh.ts | new THREE.TorusGeometry(R, 0.3 | its dark edge, part of the ring of light
+src/variants/tower/mesh.ts | new THREE.TorusGeometry(R, 0.08 | a wave of light that runs over the zone
+src/variants/tower/mesh.ts | new THREE.CylinderGeometry(0.9, 0.9, 44 | beam of light over the crown
+src/world/duel.ts | const flat = (c, w, d, x, z, y) | paint on the floor of the duel arena
+src/world/duel.ts | g.cyl(T3, 7.6 | paint on the floor of the duel arena
+src/world/duel.ts | g.cyl(T4, 7.3 | paint on the floor of the duel arena

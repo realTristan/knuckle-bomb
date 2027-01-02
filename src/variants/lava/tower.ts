@@ -43,22 +43,8 @@ function clearest() {
 }
 function discMesh(r, c, spring) {
   const b = new Batch();
-  b.cyl(c, r, r * 0.92, 0.34, 0, -0.17, 0, 0.07, 18);
-  b.cyl('#fff6e6', r * 0.82, r * 0.82, 0.06, 0, 0.01, 0, 0, 18);
-  b.cyl('#3b2b66', r * 0.6, r * 0.3, 0.34, 0, -0.5, 0, 0.05, 12);
-  for (let i = 0; i < 6; i++) {
-    b.box(
-      '#ffcb1f',
-      0.22,
-      0.16,
-      0.22,
-      Math.cos(i * 1.047) * r * 0.93,
-      -0.18,
-      Math.sin(i * 1.047) * r * 0.93,
-      0.03,
-      -i * 1.047,
-    );
-  }
+  // 1.85 round as sculpted, its top at 0
+  b.thing('modes_disc', 0, 0, 0, 0, r / 1.85, c);
   if (spring) {
     b.thing('common_pad', 0, 0.03, 0, 0, 0.5);
   }
@@ -145,7 +131,7 @@ export function build(seed, at?) {
   tower.rig = b.mesh(mats.decor, true);
   // the flag on top, what everybody is after
   const g = new Batch();
-  g.cyl('#fff6e6', 0.12, 0.16, 5, cx, tower.top + 2.5, cz, 0.05, 8);
+  g.thing('modes_pole', cx, tower.top, cz, 0, 5 / 6);
   g.thing('common_flag', cx, tower.top + 4.2, cz, 0, 1, '#ee2f78').thing('common_flagtop', cx, tower.top + 5, cz);
   g.cyl('#ffcb1f', 2, 2.2, 0.1, cx, tower.top + 0.04, cz, 0.03, 20);
   tower.flag = g.mesh(mats.decor, true);

@@ -96,6 +96,7 @@ export function snapshot() {
     own,
     team: st.S.team.slice(),
     big,
+    done: { ...st.S.done },
     kit: Object.keys(st.S.kit),
     traps: st.S.traps.map((t) => [t.k, t.s, t.until, t.by, +(t.at || 0).toFixed(2)]),
   };
@@ -117,6 +118,9 @@ export function restore(s) {
     }
     if (Array.isArray(s.kit) && s.kit.includes(p.id)) {
       st.S.kit[p.id] = true;
+    }
+    if (get(s.done) != null) {
+      st.S.done[p.id] = int(get(s.done), 999);
     }
     if (get(s.big) != null) {
       st.S.big[p.id] = int(get(s.big), 999);

@@ -1,1 +1,0 @@
-import{a,b,c,d,e,f,g,h,i,j}from"./chunk-2YLFKB27.js";import"./chunk-OGJCRMOO.js";import"./chunk-2TPIJ3GC.js";import"./chunk-6GUNVLFM.js";import"./chunk-A4RL62LA.js";j();export{g as centre,a as homes,e as place,i as rng,b as setHomes,d as side,c as sidesOf,f as spot,h as tower};

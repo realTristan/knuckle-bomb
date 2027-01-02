@@ -2,7 +2,8 @@
 // fetched when somebody goes in. Mine is saved in save.den, a visitor sees what the host sends: numbers only.
 //
 // main.ts calls init, reset before every match and update every frame. G.den is how others reach the hideout.
-// Careful: lay is cleaned with look() whenever it comes from outside. mine is decided in reset only.
+// Careful: lay is cleaned with look() whenever it comes from outside. mine is decided in reset only. So when the room
+// changes hands (the owner left) everybody goes home: nobody could decorate a room that stayed.
 import { G } from '../core.ts';
 import { wallet } from '../road.ts';
 import { ITEMS, priceOf, look } from './items.ts';
@@ -46,15 +47,15 @@ export function init(_g) {
     get mine() {
       return mine;
     },
+    // behind the curtain, which waits for code() and says so when it does not come
     enter() {
-      load()
-        .then(() => {
-          if (G.mode == 'menu') {
-            G.start('den');
-          }
-        })
-        .catch(() => G.ui?.toast?.('The hideout did not load'));
+      G.maps.go('den');
     },
+    code: () =>
+      load().then(
+        () => true,
+        () => false,
+      ),
     // what E and Esc do while decorating
     back() {
       room?.back();
@@ -102,6 +103,18 @@ export function init(_g) {
   });
   G.on('join', () => {
     dirty = true;
+  });
+  G.on('host', () => {
+    if (!on() || mine) {
+      return;
+    }
+    // said first, so that going home does not come out of nowhere
+    G.ui?.banner?.('The owner left');
+    setTimeout(() => {
+      if (on() && !mine) {
+        G.leave();
+      }
+    }, 2500);
   });
 }
 

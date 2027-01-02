@@ -10,6 +10,7 @@
 // Careful: reset() must clear every piece of shared/state.ts, or a second match starts with the first one still in it.
 import { KINDS } from './variants/list.ts';
 import { need } from './things.ts';
+import { tries } from './loading.ts';
 import { forMode } from './options.ts';
 import {
   got,
@@ -36,8 +37,8 @@ import {
   facts,
   team,
   fromHost,
-  bad,
-  setBad,
+  errs,
+  oops,
   setTold,
   setTellT,
   sortT,
@@ -50,7 +51,7 @@ import { kit } from './variants/shared/kit.ts';
 async function code(k) {
   if (k && !got[k] && (Object.hasOwn(KINDS, k) || k == 'adventure')) {
     try {
-      got[k] = (await import(`./variants/${k}.ts`)).default;
+      got[k] = (await tries(() => import(`./variants/${k}.ts`))).default;
     } catch (e) {
       console.warn('variant ' + k, e.message);
     }
@@ -213,10 +214,7 @@ function off() {
 const kindNow = () => want || (G.net?.busy ? G.net.opts : forMode(G.save.data.set, 'match')).kind || '';
 // the kinds that are played without a room, such as the missions
 async function play(k, data = {}, map) {
-  await load(k);
-  if (!got[k]) {
-    return;
-  }
+  // a module that does not arrive is said by the curtain of G.maps.go, with Try again
   setWant(k);
   setWantData(data);
   await G.maps.go('match', map);
@@ -227,6 +225,7 @@ export function init(g) {
   G.variant = null;
   G.variants = {
     load,
+    code,
     all: () => Promise.all(Object.keys(KINDS).map(code)),
     has: (k) => !k || !!got[k],
     here: () => Object.keys(KINDS).every((k) => got[k]),
@@ -316,9 +315,7 @@ export function init(g) {
       try {
         f.call(G.variant.on, d.d, from);
       } catch (e) {
-        if (setBad(bad + 1) <= 8) {
-          console.error(id + ' ' + d.w, e);
-        }
+        oops(d.w, e);
       }
     }
   });
@@ -328,9 +325,7 @@ export function init(g) {
       try {
         f.call(G.variant.on, d.d, from);
       } catch (e) {
-        if (setBad(bad + 1) <= 8) {
-          console.error(id + ' ' + d.w, e);
-        }
+        oops(d.w, e);
       }
     }
   });
@@ -361,7 +356,7 @@ export function reset(g, mode) {
   setTold('');
   setTellT(0);
   setSortT(0);
-  setBad(0);
+  errs.clear();
   const k = mode == 'match' ? kindNow() : '';
   if (!k || !got[k]) {
     return;

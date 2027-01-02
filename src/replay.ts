@@ -27,6 +27,8 @@ export function init(g) {
       (G.phase == 'results' && !RP.done && !!RP.best && RP.age > 1),
     camera,
     stop,
+    // the stand-ins on the stage, for those who draw what is worn; none once the dance is on
+    cast: () => (RP.show ? [...RP.show.rigs].map(([id, r]) => ({ id, p: r.p, m: r.m })) : []),
     // a gamepad button, with the same short wait as the keys
     skip: () => {
       if (RP.show && performance.now() - RP.show.at > 600) {

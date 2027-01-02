@@ -39,6 +39,7 @@ import { mineUp, mineDown, hooked, won, newLeader, make, marks, nameOf } from '.
 import { draft, catchUp, gain, move, pity, leader } from './climb/steps.ts';
 
 export default {
+  sculpts: ['modes'],
   delay: 2,
   on: {
     cstep(d) {

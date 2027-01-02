@@ -38,6 +38,7 @@ import { clear, cheers, look, hud, draw, bang, blowAway } from './ball/screen.ts
 import { run, decided, kickoff } from './ball/host.ts';
 
 export default {
+  sculpts: ['modes'],
   plain: false,
   delay: 2,
   asks: ['bpush'],

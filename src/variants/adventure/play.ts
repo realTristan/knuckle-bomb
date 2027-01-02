@@ -2,6 +2,7 @@
 // the race buggy, where bots go and what gets saved at the end. Offline only, one player, so no host and guest here.
 // Careful: S is made anew by start() in ../adventure.ts and dropped in stop(). Anything changed on players or on G
 // (size, name, gravity) has to be put back in stop().
+import { HEAVY_HP } from '../../status/traits.ts';
 import * as story from '../../adventure/progress.ts';
 import { V, G, arr } from '../../core.ts';
 import { heat, late, TWISTS } from '../../adventure/goals.ts';
@@ -9,7 +10,6 @@ import { state } from '../../adventure/state.ts';
 import { earn } from '../../road.ts';
 
 export const LIVES = 5,
-  HEAVY_HP = 260,
   BOMB_EVERY = 2.8;
 export const ONLY = { bat: 'Bats only', sniper: 'Snipers only', rpg: 'Rockets only' };
 export let S = null,
@@ -20,6 +20,29 @@ export const setHeard = (v: any) => (heard = v);
 export const setHud = (v: any) => (hud = v);
 const botGo = V();
 
+// how far it is clear from p at height up, looking along angle a (0 is -z, as player yaw)
+const room = (p, a, up, max) => G.world.ray(V(p.x, p.y + up, p.z), V(-Math.sin(a), 0, -Math.cos(a)), max)?.t ?? max;
+const TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI];
+// Where to look at the start: at q, or as near to it as nothing stands right in front. behind: how much room the chase
+// camera of a car needs at the back. score: 1 when all of it is clear
+export function facing(p, q, behind = 0) {
+  const want = q ? Math.atan2(p.x - q.x, p.z - q.z) : Math.atan2(p.x, p.z),
+    ahead = behind ? 14 : 7;
+  let best = { yaw: want, score: -1 };
+  for (const turn of TURNS) {
+    const yaw = want + turn,
+      front = room(p, yaw, 1.6, ahead) / ahead,
+      back = behind ? room(p, yaw + Math.PI, 3, behind) / behind : 1,
+      score = Math.min(front, back);
+    if (score > best.score) {
+      best = { yaw, score };
+    }
+    if (score >= 1) {
+      break;
+    }
+  }
+  return best;
+}
 // places to stand, from the map the bots walk on
 export function places(X) {
   const open = G.bots.map?.()?.open || [],

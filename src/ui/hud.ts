@@ -3,11 +3,14 @@
 // Careful: duel, horror and zombie hide parts of this (see the classes on #hud); horror and zombie add their own HUD.
 // Write elements only through T/H/C/B (ui/dom.ts).
 
+import { downed } from '../status/traits.ts';
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
+import { ring } from './hold.ts';
 import { calm } from '../comfort.ts';
 import { clamp, WEAPONS, skinOf } from '../core.ts';
+import { clipOf } from '../upgrades.ts';
 import { setPic } from '../locker.ts';
 import { G, hud, me, setMe } from './ctx.ts';
 import { B, C, H, T, cap, clockTxt, ico, kick } from './dom.ts';
@@ -16,7 +19,7 @@ import { duelFrame } from './duel.ts';
 import { UI } from './state.ts';
 import { board, still } from './scoreboard.ts';
 import { ending, placeToast } from './messages.ts';
-import { ARM, nearby, rideFrame, tipFrame } from './ride.ts';
+import { ARM, nearby, rideFrame, teaching, tipFrame } from './ride.ts';
 import { KEY, POW, short } from './tables.ts';
 
 function ammoOf(p) {
@@ -139,6 +142,8 @@ export function hudFrame(raw) {
     T(E.res, `/ ${spare}`);
   }
   C(E.br, 'low', car ? car.hp < car.maxHp * 0.3 : a === 0);
+  // nearly empty: on a phone the box then shows that it is the reload button
+  C(E.br, 'few', !car && WEAPONS[me.w]?.clip > 0 && a < clipOf(me) * 0.35 && (G.weapons?.reloading?.(me) ?? 1) < 0);
   for (let i = 0; i < POW; i++) {
     const s = E.slots[i],
       k = me.load[i];
@@ -176,10 +181,13 @@ export function hudFrame(raw) {
   }
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
-  H(E.hint, !h);
+  // a hint that says mid stands at the crosshair, with its ring (hold.ts)
+  const mid = !!h?.mid;
+  H(E.hint, !h || mid);
   G.ui.now = h;
+  ring('hint', mid && !h.quiet && G.phase == 'play' && !G.screen ? midLook(h, I) : null);
   // a hint may name another action than Use
-  if (h) {
+  if (h && !mid) {
     T(E.hintK, hintKey(h));
     T(E.hintT, h.text || h);
     H(E.hintK, h.key === '');
@@ -205,7 +213,13 @@ export function hudFrame(raw) {
     tipFrame(I, !!h || !E.toast.hidden);
   }
   // what the weapon in hand does, the first time. Only one line at a time over the weapons
-  hints.frame(UI.$low, me, !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
+  const down = downed(me); // nothing in the hands: no bar, no ammo, no lesson
+  H(E.bm, down);
+  H(E.br, down);
+  if (down) {
+    H(E.tips, true);
+  }
+  hints.frame(UI.$low, me, down || !!h || teaching || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
 }
 
@@ -224,6 +238,12 @@ function ammoShown(car) {
   }
   return WEAPONS[me.w]?.power ? 1 : ammoOf(me);
 }
+
+// "Hold E  Start": no key for a finger, its round button comes up instead
+const midLook = (h, I) => ({
+  f: h.f,
+  html: `${h.key === '' || I.touch ? '' : `<span>${h.hold ? 'Hold' : 'Press'}</span>${cap(hintKey(h))}`}<span>${h.text}</span>`,
+});
 
 // the cap in front of a hint: its action's real key, its own, or Use
 function hintKey(h) {

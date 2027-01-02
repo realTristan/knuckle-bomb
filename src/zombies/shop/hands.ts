@@ -44,8 +44,8 @@ export function hint(v) {
   }
   hinted = null;
 }
-const HINT = { key: 'E', text: 'Shop' };
-const CLOSED = { key: 'E', text: 'Closed' };
+const HINT = { key: 'E', text: 'Shop', mid: true };
+const CLOSED = { key: 'E', text: 'Closed', mid: true };
 // a gamepad while it is open: the d-pad picks, use buys, B closes. True if the press was for the shop
 export function pad(i) {
   if (!open || G.screen) {
@@ -63,6 +63,7 @@ export function pad(i) {
   return true;
 }
 const closedHint = (closed, radio) => (closed ? CLOSED : radio);
+let hp = 0;
 /** Every frame for the own player: opening, closing and the hint. */
 export function hands(me) {
   const I = G.input,
@@ -89,12 +90,18 @@ export function hands(me) {
   if (open && I?.fireHit) {
     show(false);
   }
+  // and being bitten: the window is in the way of what does it
+  if (open && me && me.hp < hp - 0.5) {
+    show(false);
+  }
+  hp = me?.hp ?? 0;
   // an ammo crate says itself what to do (hardcore.js)
   hint(here && !open ? HINT : closedHint(closed, radio));
   if (!may || !I || !I.useHit) {
     return;
   }
   if (open) {
+    // on a pad Use buys. With keys E does nothing here: the owner wants only the X (and Esc) to close the shop
     if (I.pad) {
       buy(me, st.sel);
     }

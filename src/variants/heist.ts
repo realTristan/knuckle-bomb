@@ -1,6 +1,7 @@
 // Golden banana heist: a base at each end of the map. Carry theirs home to score, while yours is still there.
 // The host alone decides who holds which banana and which wall blocks stand. Everybody else just hears it.
 // The parts are in heist/. Host: host.ts run() and damage.ts. Careful: stop() must give hands and hint back.
+import { ring } from '../ui/hold.ts';
 import { V, arr, clamp } from '../core.ts';
 import {
   carried,
@@ -54,6 +55,7 @@ import { bot } from './heist/bots.ts';
 import { setMask } from './heist/wall.ts';
 
 export const mode = {
+  sculpts: ['modes'],
   delay: 3,
   noRide: (p) => (carried(p) >= 0 ? 'No rides with the banana' : ''),
   asks: ['hfix'],
@@ -69,6 +71,7 @@ export const mode = {
     held.clear();
     setWallT(0);
     setFixT(0);
+    ring('heist', null);
     setHinted(null);
     setClock(0);
     setWaveT(G.time);

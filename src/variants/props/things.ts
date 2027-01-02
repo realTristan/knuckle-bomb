@@ -198,6 +198,9 @@ export function along(o, d, max, wide = 0, only = null) {
 export function disguise(p, on) {
   // dud: aim help leaves it alone, or it would pick the hider out of the things (js/aim.js)
   p.disguised = p.dud = on;
+  if (!on) {
+    p.balls = p.top = p.headR = undefined;
+  }
   const m = G.monkes?.get?.(p.id);
   if (!m) {
     return;
@@ -207,6 +210,31 @@ export function disguise(p, on) {
   } else if (!on && !m.g.parent) {
     G.scene.add(m.g);
   }
+}
+// Careful: shots hit what is seen. The balls of weapons/util.ts rayPlayer() are filled from the thing's own size (they
+// are in units of p.scale, which tickScale in rules leaves alone while p.disguised).
+function shape(p, k) {
+  if (p.balls && p.shapeK === k) {
+    return;
+  }
+  p.shapeK = k;
+  const { w, h } = SIZE(k),
+    s = p.scale,
+    r = Math.min(w, h) / 2,
+    out = [];
+  // stacked up if it is tall, side by side if it is wide
+  const up = Math.max(1, Math.ceil((h - 2 * r) / r) + 1),
+    side = w > h ? [-(w / 2 - r), 0, w / 2 - r] : [0];
+  for (let i = 0; i < up; i++) {
+    const y = up > 1 ? r + ((h - 2 * r) * i) / (up - 1) : h / 2;
+    for (const x of side) {
+      out.push([y / s, r / s, x / s]);
+    }
+  }
+  // no head to hit: a speck in the middle
+  p.balls = out;
+  p.top = h / 2 / s;
+  p.headR = 0.01;
 }
 // Draws hiders as things, every frame
 export function looks(dt) {
@@ -236,6 +264,7 @@ export function looks(dt) {
       continue;
     }
     p.scale = clamp(SIZE(form.k).h / 2.5, 0.4, 1);
+    shape(p, form.k);
     let v = S.shown.get(p.id);
     if (!v) {
       S.shown.set(p.id, (v = p.p.clone()));

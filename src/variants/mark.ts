@@ -22,8 +22,8 @@ export function makeMark(pic, colour) {
   return {
     off,
     remove: () => box.remove(),
-    // at: the place, null for none. lift: how far over it the sign hangs
-    at(at, lift = 3) {
+    // at: the place, null for none. lift: how far over it the sign hangs. away: not while it is on the screen and near
+    at(at, lift = 3, away = false) {
       const me = G.self();
       if (!at || !me?.alive || G.phase != 'play' || G.screen) {
         return off();
@@ -42,6 +42,9 @@ export function makeMark(pic, colour) {
       let x = ((dx + 1) / 2) * W,
         y = ((1 - dy) / 2) * H;
       const out = behind || x < side || x > W - side || y < top || y > H - low;
+      if (away && !behind && Math.abs(dx) < 0.92 && Math.abs(dy) < 0.92 && Math.hypot(at.x - me.p.x, at.z - me.p.z) < 30) {
+        return off();
+      }
       arrow.hidden = !out;
       if (out) {
         const vx = dx * W,

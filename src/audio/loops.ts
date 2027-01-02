@@ -11,11 +11,13 @@ const asked = new Set();
 async function load(k) {
   try {
     const r = await fetch(new URL(`js/audio/tapes/${k}.mp3`, document.baseURI));
-    if (r.ok) {
-      st.X.beds.set(k, await st.X.ctx.decodeAudioData(await r.arrayBuffer()));
+    if (!r.ok) {
+      throw Error('http ' + r.status);
     }
+    st.X.beds.set(k, await st.X.ctx.decodeAudioData(await r.arrayBuffer()));
   } catch {
-    /* no network: weather without a sound */
+    // no network: weather without a sound, and another try a little later
+    setTimeout(() => asked.delete(k), 5000);
   }
 }
 // the loop of that name, once it is there

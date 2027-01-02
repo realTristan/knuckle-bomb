@@ -33,7 +33,9 @@ let typed = '',
   rested = 0,
   busy = false,
   party = false,
-  turn = 0;
+  turn = 0,
+  topKey = '',
+  upper: HTMLElement;
 
 const el = (t: string, c = '', text?: string): any => {
   const e = document.createElement(t);
@@ -96,10 +98,14 @@ function levels() {
     );
     row.append(box);
   }
-  return add(el('div'), row, el('p', 'cr-note', 'Each level also has everything of the levels before it. Whoever splats you online gets a pet.'));
+  return add(
+    el('div'),
+    row,
+    el('p', 'cr-note', 'Each level also has everything of the levels before it. Whoever splats you online gets a pet.'),
+  );
 }
 function step(n: number, title: string, done: boolean, open: boolean, ...kids) {
-  const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' done' : '')),
+  const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' cr-ok' : '')),
     dot = el('i', '', String(n));
   if (done) {
     dot.innerHTML = TICK;
@@ -130,7 +136,7 @@ function linkRow(link: string) {
   );
 }
 function checkButton(text: string) {
-  const b = button('yel big cr-check', busy ? 'Checking' : text, check, 'start');
+  const b = button('yel cr-check', busy ? 'Checking' : text, check, 'start');
   const tick = () => {
     const left = Math.ceil((rested - Date.now()) / 1000);
     b.disabled = busy || left > 0;
@@ -165,7 +171,8 @@ const over = () =>
       typed = say = '';
       copied = false;
       changed();
-      draw();
+      await draw();
+      body.querySelector<HTMLElement>('.cr-input')?.focus({ preventScroll: true });
     }
   });
 
@@ -206,7 +213,12 @@ function applying(link: string) {
     next.disabled = !r.handle;
   };
   input.oninput = read;
-  input.onkeydown = (e) => e.key == 'Enter' && next.click();
+  // Careful: a handler that gives back false throws the key away, so nothing could be typed
+  input.onkeydown = (e) => {
+    if (e.key == 'Enter') {
+      next.click();
+    }
+  };
   read();
   const seen = has && (copied || c.at > 0);
   const handle = c?.handle.startsWith('UC') ? 'your channel' : '@' + c?.handle;
@@ -312,7 +324,21 @@ async function draw() {
     return;
   }
   const top = body.scrollTop;
-  body.replaceChildren(...[levels(), ...(c?.level ? accepted(link) : applying(link))].filter(Boolean));
+  // the levels keep their pictures: built again only when they would look different
+  const key = [c?.level | 0, G.save.data.name, G.save.data.char].join();
+  if (key != topKey) {
+    topKey = key;
+    upper = levels();
+  }
+  const rest = (c?.level ? accepted(link) : applying(link)).filter(Boolean);
+  if (body.firstChild != upper) {
+    body.replaceChildren(upper, ...rest);
+  } else {
+    while (upper.nextSibling) {
+      upper.nextSibling.remove();
+    }
+    body.append(...rest);
+  }
   // the levels stay above; what is new is brought into view
   body.scrollTop = top;
 }
@@ -463,15 +489,14 @@ export function init(g, menu: HTMLElement) {
     true,
   );
   G.creators = { open };
-  const entry = button('white gl-movebtn cr-entry', '', open, 'open');
+  // on the home page, next to the secret code
+  const entry = button('cr-entry', '', open, 'open');
+  entry.className = 'cr-entry';
   entry.innerHTML = YT;
-  entry.append('Creator program');
-  menu.querySelector('.settings .scroll').append(entry);
-  G.on('screen', ({ s }) => {
-    if (s == 'settings') {
-      entry.hidden = G.mode != 'menu' || !C.live();
-    }
-  });
+  entry.append('Creators');
+  entry.dataset.tip = 'YouTube creators get rewards';
+  entry.hidden = !C.live();
+  menu.querySelector('.corner').append(entry);
   G.on('started', () => {
     shut(panel);
     shut(hello);

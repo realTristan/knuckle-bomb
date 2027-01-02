@@ -4,6 +4,7 @@
 // copy with spareView(). The tables are in view/.
 // Careful: its state is module wide; a new piece of state must be added to pack() and unpack() or the locker's spare view
 // and the game's get mixed up. Sizes of giants and shrunk players are handled elsewhere, the view always looks the same.
+import { downed } from '../status/traits.ts';
 import { o, PI, cos, sin, abs, max, a, zero, blend, min, tan, toward, exp, lh, ease, bump } from './view/offsets.ts';
 import { V, G, skinOf, clamp, WEAPONS } from '../core.ts';
 import * as THREE from 'three';
@@ -293,7 +294,8 @@ export function updateView(dt, s) {
     G.screen != 'home' &&
     !G.thirdPerson &&
     !me.third &&
-    !(me.giantT > G.time)
+    !(me.giantT > G.time) &&
+    !downed(me)
   );
   tip.on = rig.visible;
   if (!rig.visible) {

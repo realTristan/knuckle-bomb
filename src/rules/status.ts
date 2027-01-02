@@ -3,20 +3,18 @@
 // leave a wrong one behind.
 
 import * as duel from '../duel.ts';
-import { clamp, big } from '../core.ts';
+import { clamp, big, V } from '../core.ts';
+import { sizeOf } from '../status/traits.ts';
 import { G, num, P, playing, inHorror, inZombie, fromOwner } from './common.ts';
 import { hit } from './damage.ts';
-
-// how much bigger or smaller than usual a player is drawn and hit
-const GIANT = 4.2,
-  KING_SIZE = 2.2,
-  TINY = 0.5,
-  ADV_BIG = 1.35;
 
 // longest time each status may last
 export const STATUS = { ice: 4, bubble: 5, dance: 5, shrink: 10, burn: 6, lift: 3.5 };
 
 const STUNS = { ice: 1, bubble: 1, dance: 1 };
+// what a King or a Giant shrugs off, also what already had hold of him when he grew
+const NOT_BIG = [...Object.keys(STUNS), 'lift', 'shrink'];
+const swimming = (p) => p.move == 'swim';
 
 // ---------- statuses ----------
 function setStatus(t, k, time, by) {
@@ -49,7 +47,7 @@ export function status(target, k, time, by) {
   if ((G.time < t.safe && src !== t) || G.vehicles?.of?.(t.id)) {
     return;
   }
-  if (big(t) && (STUNS[k] || k == 'lift')) {
+  if ((big(t) && NOT_BIG.includes(k)) || (k == 'burn' && swimming(t))) {
     return;
   }
   if (src && src !== t) {
@@ -84,6 +82,17 @@ export function tickStatus(p, dt) {
   if (p.st.burn && G.weather?.now == 'rain') {
     p.st.burn -= dt;
   }
+  // water puts it out at once. Every page sees the swimming, so every page can
+  if (p.st.burn && p.alive && swimming(p)) {
+    delete p.st.burn;
+    G.audio?.play?.('splash', p.id == G.me ? { own: true, pitch: 1.5 } : { p: p.p, pitch: 1.5, vol: 0.5 });
+    G.fx?.puff?.({ p: V(p.p.x, p.p.y + 2.4 * p.scale, p.p.z), s: 1, grow: 0.3, c: '#ffffff', c2: '#bfc8d8' });
+  }
+  if (big(p)) {
+    for (const k of NOT_BIG) {
+      delete p.st[k];
+    }
+  }
   for (const k in p.st) {
     if (G.time < p.st[k]) {
       continue;
@@ -98,17 +107,13 @@ export function tickStatus(p, dt) {
   }
 }
 
-// giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
+// every size comes from one table (status/traits.ts), so nothing can leave a wrong one behind
 export function tickScale(p, dt) {
-  const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
-  // giant power up, boss king, shrunk, big in Adventure: the first that holds wins
-  const sizes: [boolean, number][] = [
-    [p.giantT > G.time, GIANT],
-    [!!p.king, KING_SIZE],
-    [!!small, TINY],
-    [!!p.advBig, ADV_BIG],
-  ];
-  const want = sizes.find(([on]) => on)?.[1] ?? 1;
+  // a hider is the size of its thing (variants/props/things.ts)
+  if (p.disguised) {
+    return;
+  }
+  const want = sizeOf(p, G.chaos?.active?.k == 'tiny');
   if (p.scale == want) {
     return;
   }

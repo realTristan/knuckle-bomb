@@ -9,7 +9,7 @@
 // Careful: S is replaced by every 'zsec'; compare with `seen`, not with S. clear() must reset all timers.
 import * as THREE from 'three';
 import { V, arr, rng, WEAPONS } from '../core.ts';
-import { Batch, mats } from '../world/build.ts';
+import { mats, thing } from '../world/build.ts';
 import * as shop from './shop.ts';
 
 const PRIZES = ['lightning', 'laser', 'railgun', 'fireworks'],
@@ -36,6 +36,7 @@ let S = null,
   playT = -99,
   saidT = -99,
   callT = 0,
+  calledN = 0,
   flash = -1,
   flashT = -99;
 let pulseT = -99,
@@ -285,13 +286,19 @@ function note(k) {
 function arm(p) {
   const w = prize();
   if (G.mine(p) && !p.load.includes(w)) {
+    const had = [...p.load];
     G.weapons?.give?.(p, w);
+    // a full load gives one up for it: which one is said
+    const lost = p.id === G.me && had.find((k) => !p.load.includes(k));
+    if (lost) {
+      G.ui?.toast?.(`${WEAPONS[w].n} for your ${WEAPONS[lost].n}`, '#ffcb1f');
+    }
   }
 }
 function win() {
   G.assets?.want?.(prize());
   G.audio?.play?.('zombie_secret', { own: true });
-  G.ui?.banner?.(WEAPONS[prize()].n, 'Secret found');
+  G.zombies.say(WEAPONS[prize()].n, 'Secret found');
   G.fx?.confetti?.(V(at.radio.x, at.radio.y + 2, at.radio.z), 80);
   G.fx?.shake?.(0.5);
   for (const p of api.people()) {
@@ -309,7 +316,7 @@ export function onBreak() {
 const near = (me) =>
   !!S && !!at && Math.hypot(me.p.x - at.radio.x, me.p.z - at.radio.z) < REACH && Math.abs(me.p.y - at.radio.y) < 2.5;
 // what use would do here, for the hint and the touch button
-const PROMPTS = ['Radio', 'Show me', 'Show me', 'Play again', 'Play', 'Take it'].map((text) => ({ key: 'E', text }));
+const PROMPTS = ['Radio', 'Show me', 'Show me', 'Play again', 'Play', 'Take it'].map((text) => ({ key: 'E', text, mid: true }));
 /** The key hint at the radio, or null. */
 export const prompt = (me) => (near(me) ? PROMPTS[S.n == 4 && !me.load.includes(prize()) ? 5 : S.n] : null);
 /** The own player uses the radio. */
@@ -360,24 +367,11 @@ function layout() {
 }
 
 // ---------- looks ----------
-const mesh = (b, cast = true) => b.mesh(mats.decor, cast);
 function build() {
   const o = new THREE.Group();
   // the radio: a fat wooden box on a stump, one big glowing eye
-  const radio = new THREE.Group(),
-    b = new Batch();
-  b.cyl('#6b4a2e', 0.5, 0.62, 0.8, 0, 0.4, 0, 0.06, 10);
-  b.box('#c6823c', 1.15, 0.78, 0.55, 0, 1.2, 0, 0.07);
-  b.box('#8a5a32', 1.23, 0.12, 0.62, 0, 1.63, 0, 0.04);
-  for (let i = 0; i < 5; i++) {
-    b.box('#241a38', 0.42, 0.06, 0.06, -0.28, 0.98 + i * 0.11, 0.28, 0);
-  }
-  b.cyl('#fff6e6', 0.2, 0.2, 0.06, 0.28, 1.36, 0.28, 0.035, 14, [Math.PI / 2, 0, 0]);
-  b.ball('#ee2f78', 0.08, 0.16, 0.98, 0.3, 0.025);
-  b.ball('#4be1ff', 0.08, 0.42, 0.98, 0.3, 0.025);
-  b.beam('#8d93a8', 0.035, [0.4, 1.68, 0], [0.85, 2.5, 0], 0.02, 6);
-  b.ball('#ee2f78', 0.1, 0.86, 2.54, 0, 0.03);
-  radio.add(mesh(b));
+  const radio = new THREE.Group();
+  radio.add(thing('bits_radio'));
   const dial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#8dff3c' }));
   dial.position.set(0.28, 1.36, 0.34);
   radio.add(dial);
@@ -413,15 +407,10 @@ function build() {
   // three lamps, each its own colour
   const bulbGeo = new THREE.SphereGeometry(0.55, 16, 12);
   const lamps = at.lamps.map((q) => {
-    const g = new THREE.Group(),
-      p = new Batch();
-    p.cyl('#4a3c6e', 0.3, 0.42, 0.25, 0, 0.12, 0, 0.05, 10);
-    p.beam('#6d6a80', 0.09, [0, 0.2, 0], [0, LAMP_Y - 0.4, 0], 0.04, 7);
-    p.cyl('#8d93a8', 0.22, 0.3, 0.18, 0, LAMP_Y - 0.36, 0, 0.04, 10);
-    p.cyl('#8d93a8', 0.06, 0.24, 0.18, 0, LAMP_Y + 0.42, 0, 0.035, 10);
+    const g = new THREE.Group();
     const bulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: '#453a5c' }));
     bulb.position.y = LAMP_Y;
-    g.add(mesh(p), bulb);
+    g.add(thing('bits_songpost'), bulb);
     g.position.copy(q);
     o.add(g);
     const halo = light(new THREE.SphereGeometry(1, 16, 12), '#ffffff', 0.35);
@@ -430,25 +419,15 @@ function build() {
   });
   // a golden idol, a rubber duck, an old boot
   const things = at.things.map((q, k) => {
-    const p = new Batch();
-    if (k == 0) {
-      p.cyl('#ffc93c', 0.14, 0.22, 0.34, 0, 0.2, 0, 0.04, 10);
-      p.ball('#ffc93c', 0.22, 0, 0.55, 0, 0.04);
-      for (const x of [-0.22, 0.22]) {
-        p.ball('#ffc93c', 0.1, x, 0.6, 0, 0.03);
-      }
-      for (const x of [-0.08, 0.08]) {
-        p.ball('#241a38', 0.035, x, 0.58, 0.2, 0);
-      }
-    } else if (k == 1) {
-      p.thing('extra_duck', 0, 0, 0, 0, 0.75);
-    } else {
-      p.box('#7a5232', 0.3, 0.52, 0.32, 0, 0.42, -0.08, 0.05);
-      p.box('#7a5232', 0.34, 0.24, 0.6, 0, 0.16, 0.08, 0.05);
-      p.box('#241a38', 0.38, 0.08, 0.66, 0, 0.04, 0.09, 0.025);
-      p.box('#fff6e6', 0.34, 0.07, 0.36, 0, 0.66, -0.08, 0.02);
-    }
-    const g = mesh(p);
+    const [name, size] = [
+        ['bits_idol', 1],
+        ['extra_duck', 0.75],
+        ['zsewer_boot', 0.8],
+      ][k] as [string, number],
+      g = new THREE.Group(),
+      o = thing(name);
+    o.scale.setScalar(size);
+    g.add(o);
     g.position.copy(q);
     g.scale.setScalar(1.5);
     o.add(g);
@@ -532,8 +511,9 @@ function animate() {
     blink = flash;
   }
   // an odd radio calls now and then, until somebody looks into it
-  else if (S.n == 0 && G.time > callT) {
+  else if (S.n == 0 && G.time > callT && calledN < 2) {
     callT = G.time + 9;
+    calledN++;
     G.audio?.play?.('zombie_radio', { p: at.radio, vol: 0.45 });
   }
   view.lamps.forEach(({ g, bulb, halo }, k) => {
@@ -653,16 +633,12 @@ function buildRow() {
   if (!info) {
     return false;
   }
-  // one line with what opens next, under the wave
+  // the line of the secret, under the wave
   let box = document.querySelector('#hud .z-tasks');
   if (!box) {
     box = document.createElement('div');
     box.className = 'z-tasks';
-    const area = document.querySelector('#hud .z-area');
     info.after(box);
-    if (area) {
-      box.append(area);
-    }
   }
   row = document.createElement('div');
   row.className = 'z-secret box';
@@ -772,6 +748,7 @@ export function clear() {
   lastHit = [-9, -9, -9];
   playT = saidT = flashT = pulseT = hopT = badT = -99;
   callT = 0;
+  calledN = 0;
   wobble = [-9, -9, -9];
   calls = [0, 0, 0];
   reset();

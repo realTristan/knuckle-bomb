@@ -28,6 +28,7 @@ let G,
   group = null,
   map = null,
   was = null;
+const RIDE = 4.5;
 let spots = [],
   stock = [],
   drops = [],
@@ -42,7 +43,8 @@ const meshes = [],
 let beacon = [],
   toldT = -9,
   clickT = -9,
-  sentNeed = -1;
+  sentNeed = -1,
+  sentTo = null;
 
 /** Is this run Hardcore: the room says, offline the setting. */
 export const on = () => {
@@ -227,9 +229,12 @@ function places() {
     for (const a of A) {
       const l = a.players || [],
         picks = a.id ? [0] : [0, (l.length / 3) | 0, ((l.length * 2) / 3) | 0];
+      // Careful: not in the middle of the map, the ride of the way out stands there
+      const h = m.hold;
       for (const i of picks) {
-        if (l[i]) {
-          spots.push({ x: l[i][0], z: l[i][1], a: a.id });
+        const q = l.slice(i).find(([x, z]) => !h || Math.hypot(x - h.x, z - h.z) > RIDE);
+        if (q) {
+          spots.push({ x: q[0], z: q[1], a: a.id });
         }
       }
     }
@@ -329,6 +334,8 @@ export function died(d, z) {
   const boss = !!z?.boss,
     special = !boss && d.k != 'walker';
   for (let i = boss ? 3 : Number(Math.random() < (special ? 0.3 : 0.09)); i--;) {
+    // a new host counts on after what already lies about
+    next = drops.reduce((n, d) => Math.max(n, d.n + 1), next);
     drops.push({
       n: next++,
       x: d.p[0] + (boss ? rr(-1.6, 1.6) : 0),
@@ -515,25 +522,42 @@ function crateLine(left, low) {
   }
   return low ? 'Stay here to load' : 'Ammo full';
 }
+// how long I have stood at a full crate: the host counts for itself, this is what the ring shows
+let standT = 0,
+  standAt = 0;
+function loading(there) {
+  const now = G.time,
+    dt = clamp(now - standAt, 0, 0.1);
+  standAt = now;
+  standT = there ? standT + dt : 0;
+  if (standT >= HOLD) {
+    standT = 0;
+  }
+  return standT / HOLD;
+}
 function label(me, low) {
-  let text = '';
+  let text = '',
+    at = -1;
   if (me && me.alive && !G.zombies.isDown(me)) {
     const i = spots.findIndex((s) => open(s) && near(me, s, REACH + 0.8));
     const d = drops.find((d) => near(me, d, 1.6));
     if (i >= 0) {
       text = crateLine(stock[i], low);
+      at = stock[i] > 0 && low && near(me, spots[i], REACH) ? i : -1;
     } else if (d) {
       text = dropLine(d, me, low);
     }
   }
+  const f = loading(at >= 0);
   if (!G.ui) {
     return;
   }
   // a line with no key to press
   if (text && (!G.ui.hint || G.ui.hint === shown)) {
     if (shown?.text != text) {
-      shown = { key: '', text };
+      shown = { key: '', text, mid: true, f: 0 };
     }
+    shown.f = f;
     G.ui.hint = shown;
   } else if (!text && shown) {
     if (G.ui.hint === shown) {
@@ -580,8 +604,11 @@ export function update(dt) {
   const me = G.self(),
     low = me ? lack(me) : 0,
     t = performance.now() / 1000;
-  if (me && !api.rules() && low !== sentNeed) {
+  // a new host knows nobody's needs, so it is told again
+  const host = G.net?.hostId;
+  if (me && !api.rules() && (low !== sentNeed || host !== sentTo)) {
     sentNeed = low;
+    sentTo = host;
     G.net?.broadcast('zneed', { id: me.id, v: low });
   }
   spots.forEach((s, i) => {
@@ -656,6 +683,7 @@ export function clear() {
   drops = [];
   filled = 0;
   sentNeed = -1;
+  sentTo = null;
   told = 0;
   owned.clear();
   held.clear();

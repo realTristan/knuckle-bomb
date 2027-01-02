@@ -5,6 +5,7 @@ import { V, rng, PAL } from '../core.ts';
 import { G } from './state.ts';
 import { paint } from '../rules.ts';
 import { toon, inkMat } from '../toon.ts';
+import { thing } from '../world/build.ts';
 
 // ---------- shared pools, built once ----------
 export const M4 = new THREE.Matrix4();
@@ -105,26 +106,8 @@ export function buildMeshes() {
       pianos.push(hide(G.assets.mesh('piano')));
     }
   }
-  const ico = new THREE.IcosahedronGeometry(1.25, 1),
-    a = ico.attributes.position,
-    r = rng(9),
-    seen = new Map();
-  for (let i = 0; i < a.count; i++) {
-    const k = [a.getX(i), a.getY(i), a.getZ(i)].map((x) => x.toFixed(2)).join();
-    if (!seen.has(k)) {
-      seen.set(k, 0.82 + r() * 0.34);
-    }
-    const s = seen.get(k);
-    a.setXYZ(i, a.getX(i) * s, a.getY(i) * s, a.getZ(i) * s);
-  }
-  ico.computeVertexNormals();
-  const rock = paint([[ico, '#6b4a5e']]),
-    rockMat = toon(),
-    rockInk = inkMat(0.08);
   for (let i = 0; i < 6; i++) {
-    const m = new THREE.Mesh(rock.geo, rockMat);
-    m.castShadow = true;
-    m.add(new THREE.Mesh(rock.ink, rockInk));
+    const m = thing('modes_meteor');
     rocks.push(hide(m));
   }
   const cube = paint([[new THREE.BoxGeometry(1, 1, 1), '#ffffff']]).geo;
@@ -144,23 +127,7 @@ export function buildMeshes() {
     nanaInk = instanced(G.assets.ink.banana, inkMat(0.03), 30);
   }
   // the banana bomb, nose down
-  const fat = new THREE.SphereGeometry(1, 20, 14).scale(1, 1.45, 1),
-    parts: any[][] = [[fat, PAL.yel]];
-  parts.push([new THREE.CylinderGeometry(1, 1, 0.34, 20), PAL.ink, 0, 0.12, 0]);
-  parts.push([new THREE.CylinderGeometry(0.62, 0.5, 0.8, 14), PAL.pink, 0, 1.6, 0]);
-  parts.push([new THREE.ConeGeometry(0.3, 0.4, 10).rotateX(Math.PI), PAL.ink, 0, -1.5, 0]);
-  for (let i = 0; i < 4; i++) {
-    parts.push([
-      new THREE.BoxGeometry(0.9, 1, 0.16).translate(0.75, 0, 0).rotateY((i * Math.PI) / 2),
-      PAL.pink,
-      0,
-      1.9,
-      0,
-    ]);
-  }
-  const shell = paint(parts);
-  bomb = new THREE.Mesh(shell.geo, toon());
-  bomb.add(new THREE.Mesh(shell.ink, inkMat(0.05)));
+  bomb = thing('modes_bomb');
   bomb.scale.setScalar(3);
   G.scene.add(hide(bomb));
   ring = hide(

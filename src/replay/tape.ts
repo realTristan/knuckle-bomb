@@ -2,6 +2,7 @@
 // between them, and the score that picks the best moment, which capture() copies out of the ring.
 
 import { AFTER, BEFORE, CHAIN, EVENTS, F, LONGEST, MAX, N, NOT, ON, ZED, ZF } from './tables.ts';
+import { record } from '../status/traits.ts';
 import { G } from './ctx.ts';
 import { RP } from './state.ts';
 
@@ -44,6 +45,7 @@ export function frame() {
     FR[o + 4] = p.pitch;
     FR[o + 5] = p.scale || 1;
     FR[o + 6] = (p.alive ? 1 : 0) | (G.vehicles?.of?.(p.id) ? 2 : 0) | (p.firing ? 4 : 0);
+    FR[o + 7] = record(p);
   }
   COUNT[f] = n;
   VEH[f] = (G.vehicles?.list || [])

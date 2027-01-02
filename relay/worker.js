@@ -8,7 +8,7 @@ const MAX = { match: 8, duel: 2 }; // players in a room. The kind is fixed when 
 const HOLD = 10000;                // ms the seat of a duellist is kept after the connection broke
 const PER_IP = 10;                 // open connections from one address
 const PER_ROOM = 2;                // seats one address may hold in one room, so that nobody can fill it alone
-const HELLO = 10000;               // ms in which a new connection must say its first word to the room
+const HELLO = 10000;               // ms in which a player must say a first word to the room, once there is company
 const JOINS = 30;                  // new connections a minute from one address
 const MAX_FRAME = 64 * 1024;       // characters in one message
 const TICK = 50;                   // ms between broadcasts of a room
@@ -141,7 +141,7 @@ export class Lobby extends DurableObject {
 
 // One object per room. Client frames are "*text" for everyone, "@id text" for one player, or "!word" for the room itself.
 // What is known about a player sits on the socket: id, at (joined), away, pub, code, ticket, tag (scrambled address),
-// duel (two players only), key (proves who it is after a broken connection), drops, said (0 until the first word to the room), no (ids this player blocked, with their tags), solo (alone since). salt and bans belong to the room, everybody carries a copy.
+// duel (two players only), key (proves who it is after a broken connection), drops, said (0 until the first word to the room), met (since when there is somebody to talk to: the game says nothing while it is alone), no (ids this player blocked, with their tags), solo (alone since). salt and bans belong to the room, everybody carries a copy.
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -197,7 +197,8 @@ export class Room extends DurableObject {
     const [client, ws] = Object.values(new WebSocketPair());
     const pub = all.length ? all[0].a.pub : kind !== 'private';
     const at = all.reduce((t, m) => Math.max(t, m.a.at + 1), Date.now());
-    const a = { id: newId(), at, away: 0, pub, code, ticket, tag, duel, key: duel ? random(24, IDS) : '', drops: 0, said: 0, no: [], solo: all.length ? 0 : Date.now(), salt: this.salt, bans: this.bans };
+    const a = { id: newId(), at, away: 0, pub, code, ticket, tag, duel, key: duel ? random(24, IDS) : '', drops: 0, said: 0, met: all.length ? Date.now() : 0, no: [], solo: all.length ? 0 : Date.now(), salt: this.salt, bans: this.bans };
+    if (all.length === 1 && !all[0].a.met) this.note(all[0], { met: Date.now() });
     for (const m of all) {
       const again = m.a.no.some(n => n.tag === tag) && !all.some(x => x.a.tag === tag && !m.a.no.some(n => n.id === x.a.id));
       if (again) this.note(m, { no: [...m.a.no, { id: a.id, tag }].slice(-12), solo: 0 });
@@ -353,7 +354,7 @@ export class Room extends DurableObject {
     const all = this.members();
     if (all.length < 2) return;
     for (const { ws, a } of all) {
-      if (now - this.meter(ws, now).last > QUIET || a.said === 0 && now - a.at > HELLO) this.drop(ws, 'idle');
+      if (now - this.meter(ws, now).last > QUIET || a.said === 0 && a.met && now - a.met > HELLO) this.drop(ws, 'idle');
     }
   }
   drop(ws, why) {

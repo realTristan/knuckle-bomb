@@ -5,6 +5,7 @@
 import { G, C, MAIN, EXTRA, SLOTS, NUKE_AT, fromHost, num, WARN, sound, ui, topAt } from './state.ts';
 import { rng, V, clamp } from '../core.ts';
 import { LONG } from '../options.ts';
+import { KINDS } from '../variants/list.ts';
 import { EV } from '../chaos.ts';
 
 // ---------- order and timing ----------
@@ -25,12 +26,19 @@ export function plan(seed) {
     [...shuffle(MAIN.filter(fits), r).slice(0, 3), ...shuffle(EXTRA.filter(fits), r).slice(0, 2)],
     r,
   );
-  // a short match has them closer together, so the nuke still comes
-  const fit = Math.min(1, LONG[G.goal] / LONG[150] || 1);
+  // a short match has them closer together, so the nuke still comes. A kind of match with its own length (Team match:
+  // 420 s) has them spread over that, whatever its goal is
+  const len = G.mode == 'match' && KINDS[G.variants?.id]?.time;
+  let fit = Math.min(1, LONG[G.goal] / LONG[150] || 1),
+    last = fit < 1 ? LONG[G.goal] - 30 : NUKE_AT;
+  if (len) {
+    fit = (len - 45) / NUKE_AT;
+    last = len - 45;
+  }
   C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] * fit }));
-  C.order.push({ k: 'nuke', n: EV.nuke.n, at: fit < 1 ? LONG[G.goal] - 30 : NUKE_AT });
+  C.order.push({ k: 'nuke', n: EV.nuke.n, at: last });
   // a long match has them twice
-  if (G.goal > 150) {
+  if (!len && G.goal > 150) {
     C.order.push(...C.order.map((o) => ({ ...o, at: o.at + 300 })));
   }
   C.slot = 0;
@@ -154,7 +162,8 @@ export function snapshot() {
     seed: C.seed,
     slot: C.slot,
     warn: w && { k: w.k, s: w.s, left: w.at - G.time },
-    active: a && { k: a.k, s: a.s, t: a.t, id: a.id, taken: a.taken?.map((x) => !!x) },
+    // paid, was, by: King Knuckle pays once, also over a host change
+    active: a && { k: a.k, s: a.s, t: a.t, id: a.id, taken: a.taken?.map((x) => !!x), paid: a.paid, was: a.was, by: a.by },
   };
 }
 
@@ -178,6 +187,7 @@ export function restore(s) {
   const a = s.active;
   if (a && Object.hasOwn(EV, a.k)) {
     const taken = Array.isArray(a.taken) ? a.taken.slice(0, 30) : undefined;
-    begin({ k: a.k, s: num(a.s), id: a.id ?? null, t: Math.max(0, num(a.t)), taken, late: true });
+    const king = { paid: !!a.paid, was: !!a.was, by: typeof a.by === 'string' ? a.by : undefined };
+    begin({ k: a.k, s: num(a.s), id: a.id ?? null, t: Math.max(0, num(a.t)), taken, late: true, ...king });
   }
 }
