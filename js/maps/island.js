@@ -4,6 +4,8 @@ import { G, V, rng } from '../core.js';
 import { Plan, Batch, crateStack, rise, can, palm, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#3b2f8f', '#ff9d6e', '#ffd9a0', 2.9], HEMI = ['#ffe0d0', '#8a5a7a', 1.35];
 const ROCK = ['#5b4a7a', '#67558a', '#524270'], rock = (x, y, z) => ROCK[(x * 7 + y * 3 + z * 5 + 999) % 3];
 const LEAF = ['#2f9e57', '#3bb567', '#268a4b'], STEEL = ['#8d93b8', '#9ba1c6'], steel = (i, j, k) => STEEL[(i + k) & 1];
@@ -67,10 +69,7 @@ function silo(P, m, b) {
   P.push(s);
   fix(m, X - 2, 0, Z - 2, 5, 1, 5); fix(m, X - 1, 1, Z - 1, 3, 20, 3);
   b.cyl('#3a2a55', 3.4, 3.7, 1, X + .5, .5, Z + .5, .06, 20);
-  for (const [y, h, r, q, c] of [[2, 2, 1.5, 1.9, '#8d93b8'], [8, 10, 1.9, 1.5, '#fff6e6'], [14, 2, 1.95, 1.9, PINK], [17, 4, 1.5, 1.95, '#fff6e6'], [20.6, 3.2, .15, 1.5, PINK]]) b.cyl(c, r, q, h, X + .5, y, Z + .5, .07, 18);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .785, c = Math.cos(a), t = Math.sin(a); b.box(PINK, .3, 4.6, 2.2, X + .5 + c * 2.3, 3.8, Z + .5 + t * 2.3, .06, Math.PI / 2 - a); }
-  // a round window with a worried banana in it
-  b.cyl(INK, .95, .95, .3, X + .5, 15, Z + 2.5, 0, 18, [Math.PI / 2, 0, 0]); b.cyl('#8ff0ff', .75, .75, .34, X + .5, 15, Z + 2.52, 0, 18, [Math.PI / 2, 0, 0]); b.ball(YEL, .36, X + .5, 15, Z + 2.66, .03, 1.5);
+  b.thing('extra_rocket', X + .5, 1, Z + .5, 0, 1.05);
 }
 
 // one high room with a roof to stand on. Doors are [side, offset along it], 5 wide and 5 high

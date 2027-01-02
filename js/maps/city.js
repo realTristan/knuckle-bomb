@@ -4,6 +4,8 @@ import { G, V } from '../core.js';
 import { Plan, Batch, building, planter, crateStack, container, palm, umbrella, pad, land, stripe, newMap, fix, spot, blockAt, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 
+export const SCULPTS = ['extra'];
+
 export { duel } from '../world/duel.js';
 // like building(), with ground doors 5 m high and stairs 4 m wide
 function roomy(name, x0, z0, w, d, h, paint, glass, o) {
@@ -106,7 +108,7 @@ export function match() {
   for (const [x, z] of [[9, 9], [-9, -9], [24, -5], [-43.5, 28], [-43.5, -40], [17, 38], [42, 23]]) pad(b, m, x, 0, z);
   pad(b, m, -19, 0, 33, 30); pad(b, m, 15, 0, -27, 30);
   // fountain
-  b.cyl('#fff0d8', 3.9, 4.1, 1, 0, .5, FZ, .07, 28); b.cyl('#4be1ff', 3.5, 3.5, .04, 0, 1.01, FZ, 0, 28);
+  b.thing('extra_basin', 0, 0, FZ, 0, 1.3, '#fff0d8'); b.cyl('#4be1ff', 3.66, 3.66, .04, 0, .9, FZ, 0, 28);
   b.cyl('#fff0d8', .6, .9, 2.2, 0, 2, FZ, .06, 14); b.cyl('#fff0d8', 1.7, .7, .6, 0, 3, FZ, .06, 20); b.cyl('#7deaff', 1.5, 1.5, .05, 0, 3.3, FZ, 0, 20);
   b.add(new THREE.SphereGeometry(.55, 12, 8), YEL, b.at(0, 3.9, FZ), .05);
   // crane

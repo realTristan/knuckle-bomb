@@ -4,8 +4,10 @@
 import { AdditiveBlending, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LOD, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial } from 'three';
 import { G, V, clamp, rng } from '../core.js';
 import { TIME } from '../toon.js';
-import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, mats, blockAt, U, INK, WAIT } from '../world/build.js';
+import { Plan, Batch, thing, rise, pad, land, tidy, newMap, spot, hash, mats, blockAt, U, INK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
+
+export const SCULPTS = ['extra'];
 
 const SKY = ['#101a45', '#3b527f', '#c3d2ff', 1.5], HEMI = ['#9db4ff', '#4a3f6b', 1.35], FOG = [6, 62];
 const LAND = ['#3f5f58', '#3a564f', '#334a48', '#2c3f42'];
@@ -302,7 +304,7 @@ export function match() {
   for (let i = 0; i < 6; i++) cv.box(i & 1 ? '#efe6d2' : '#e0664f', 1, .1, 3, -31.5 + i, 4.25 - i * .07, -21.5, .03, [.28, 0, -.07]); for (const [x, h] of [[-31.9, 3.9], [-26.1, 3.4]]) { cv.beam('#cfc6dd', .07, [x, 0, -20.2], [x, h, -20.2], .03, 6); }
   for (const z of [-27.4, -23.6]) cv.beam('#4a4264', .06, [-32.5, 6.3, z], [-24.5, 6.3, z], .03, 5); for (let x = -32; x < -24; x += 1.9) cv.beam('#4a4264', .05, [x, 6.3, -27.4], [x, 6.3, -23.6], .03, 5); cv.box('#96603f', 2, 1, 1.3, -26.3, 6.85, -25.4, .05, .2); cv.box('#c65a6a', 1.4, .7, 1, -28.6, 6.7, -25.8, .05, -.3);
   // the fire
-  for (let i = 0; i < 9; i++) { const a = i * .698; fi.ball(STONE[i % 3], .38, Math.cos(a) * 1.35, .14, Math.sin(a) * 1.35, .05, .8, 7); } for (let i = 0; i < 5; i++) { const a = i * 1.257; fi.beam('#7a4c3a', .16, [Math.cos(a) * 1, .1, Math.sin(a) * 1], [-Math.cos(a) * .12, 1.05, -Math.sin(a) * .12], .05, 6); } lamp(V(0, 1, 0), '#ff9a3c', 'fire'); m.posts.push({ x: 0, z: 0, r: 1, h: .7 });
+  fi.thing('extra_fire_logs', 0, 0, 0, 0, 1.6); lamp(V(0, 1, 0), '#ff9a3c', 'fire'); m.posts.push({ x: 0, z: 0, r: 1, h: .7 });
   // the searchlight hangs on the tower, the swing in its frame
   for (const x of [32.6, 37.4]) for (const s of [-1, 1]) { pl.beam('#4a9fb5', .13, [x, 0, 34.5 + s * 1.5], [x, 5, 34.5], .05, 7); } for (const x of [32.6, 37.4]) m.posts.push({ x, z: 34.5, r: .4, h: 3 }); pl.beam('#e0664f', .13, [32.3, 5, 34.5], [37.7, 5, 34.5], .05, 7);
   pl.cyl('#4a4264', .2, .3, .5, 33.5, .25, 27.5, .04, 9); m.posts.push({ x: 33.5, z: 27.5, r: 1.75, h: .55 });
@@ -345,7 +347,7 @@ export function match() {
   const blade = (b, c, a, l, w, h, bend) => { const x = Math.cos(a), z = Math.sin(a), q = new BufferGeometry(), e = [[.15, 0, w], [.15 + l * .4, h * .62, w * .9], [.15 + l, h, 0]], p = []; for (const [d, y, s] of e) p.push(x * d - z * s, y, z * d + x * s, x * d + z * s, y, z * d - x * s); q.setAttribute('position', new Float32BufferAttribute(p, 3)); q.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3]); q.setAttribute('normal', new Float32BufferAttribute(e.flatMap(() => [x * .3, .95, z * .3, x * .3, .95, z * .3]), 3)); b.add(q, c, b.at(0, 0, 0)); };
   herd(b => { for (let i = 0; i < 7; i++) blade(b, ['#5f9a80', '#4f8672', '#73ad8d'][i % 3], i * .9, .25 + i % 3 * .12, .07, .55 + i % 4 * .12); }, grass, { reach: 30 });
   herd(b => { for (let i = 0; i < 8; i++) blade(b, i & 1 ? '#568f74' : '#467c68', i * .785, 1, .17, .8 + i % 3 * .15); }, fern, { reach: 34 });
-  herd(b => { for (const [x, z, h] of [[0, 0, .55], [.35, .15, .38], [-.2, .32, .3]]) { b.cyl('#efe6d2', .05, .08, h, x, h / 2, z, .02, 5); b.ball(h > .5 ? '#e0664f' : GLOW, .2 + h * .12, x, h, z, .03, .62, 8); } }, caps, { reach: 30 });
+  herd(b => b.thing('extra_toadstool', 0, 0, 0, 0, .95, '#e0664f'), caps, { reach: 30 });
   herd(b => { limb(b, '#5f4c68', [[0, -.1, 0], [.12, 2.2, 0], [-.05, 4.4, .08], [.2, 6.4, .1]], .13, .04, 5, .04); for (const [y, a] of [[2.9, 1], [4.1, 3.8], [5.2, 5.6]]) bough(b, '#5f4c68', 0, y, 0, a, 1.5, .07, .8, .03); }, thin, { reach: 44 });
   // bushes are rings of leaves with room inside: you can look out between them
   herd(b => b.thing('shared_bush', 0, 0, 0), BUSH.map(([x, z], i) => ({ x, z, a: i * 1.3 })), { cast: 1 });
@@ -410,8 +412,9 @@ function scares(m, trees, lamps, hide) {
   }
   pools.setAttribute('position', new Float32BufferAttribute(pp, 3)); pools.setAttribute('color', new Float32BufferAttribute(pc, 3)); pools.setIndex(pi);
   const spill = new Mesh(pools, pool); spill.renderOrder = 2; own.add(bulbs.mesh(glow), spill); m.root.add(own);
-  // the fire: rings of tongues that lick, the brightest in the middle
-  const flames = [['#ff5a24', 7, .62, 1, .26], ['#ff9a2e', 5, .36, 1.55, .25], ['#ffe27a', 1, 0, 2.1, .26]].map(([c, n, q, h, w]) => { const b = new Batch(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + n, x = Math.cos(a), z = Math.sin(a), l = h * (1 + i % 2 * .3); limb(b, c, [[x * q * .7, 0, z * q * .7], [x * q * 1.1, l * .35, z * q * 1.1], [x * q * .8 + .05, l * .7, z * q * .8], [x * q * .9, l, z * q * .9]], w, .01, 6, 0); } const o = b.mesh(glow); o.position.y = .35; m.root.add(o); return o; });
+  // the fire
+  const flames = [new Group()], blaze = thing('extra_flame', '', false);
+  blaze.scale.setScalar(2.1); flames[0].add(blaze); flames[0].position.y = .25; m.root.add(flames[0]);
 
   // the searchlight turns by the clock of the match
   const head = new Group(), hb = new Batch(); hb.cyl('#4a4264', .62, .5, 1.1, 0, 0, -.1, .06, 12, [Math.PI / 2, 0, 0]); hb.cyl('#cfc6dd', .7, .7, .16, 0, 0, .48, .04, 14, [Math.PI / 2, 0, 0]); hb.box('#4a4264', 1.7, .14, .3, 0, -.85, 0, .04); for (const x of [-.8, .8]) hb.box('#4a4264', .12, 1, .3, x, -.4, 0, .04);
@@ -419,8 +422,8 @@ function scares(m, trees, lamps, hide) {
   ray.setAttribute('position', new Float32BufferAttribute(rp, 3)); ray.setAttribute('color', new Float32BufferAttribute(rc, 3)); ray.setIndex(ri); const beam = new Mesh(ray, shine); shine.side = 2; beam.renderOrder = 6; head.add(hb.mesh(mats.decor), lens, beam); head.position.set(-34.5, 15.6, 26.5); m.root.add(head);
 
   // playground: one swing goes by itself, the other hangs. And the roundabout is never quite still
-  const seat = x => { const b = new Batch(); for (const s of [-.4, .4]) b.beam('#cfc6dd', .035, [s, 0, 0], [s, -3.6, 0], .02, 4); b.box('#e8b64a', 1.1, .12, .5, 0, -3.65, 0, .04); const o = b.mesh(mats.decor, false); o.position.set(x, 4.95, 34.5); m.root.add(o); return o; }, swing = seat(34), still = seat(36);
-  const rb = new Batch(); for (let i = 0; i < 6; i++) { const a = i * 1.047; rb.beam('#efe6d2', .06, [Math.cos(a) * 1.5, .5, Math.sin(a) * 1.5], [Math.cos(a) * 1.5, 1.5, Math.sin(a) * 1.5], .03, 5); rb.beam('#efe6d2', .05, [0, 1.3, 0], [Math.cos(a) * 1.5, 1.5, Math.sin(a) * 1.5], .03, 5); rb.add(disc([[1.7, '#fff']], 6), i & 1 ? '#e0664f' : '#4a9fb5', rb.at(0, .55 - i * .001, 0, -Math.PI / 2, a), 0); } rb.cyl('#9b6fd0', 1.72, 1.6, .2, 0, .44, 0, .05, 18); const round = rb.mesh(mats.decor, false); round.position.set(33.5, 0, 27.5); m.root.add(round);
+  const seat = x => { const o = thing('extra_swing_seat', '', false); o.position.set(x, 4.95, 34.5); m.root.add(o); return o; }, swing = seat(34), still = seat(36);
+  const round = thing('extra_roundabout', '', false); round.position.set(33.5, 0, 27.5); m.root.add(round);
   // the front door of the cabin
   const db = new Batch(); db.box('#a04f45', 1.9, 3.7, .16, .95, 1.85, 0, .05); for (const y of [.8, 2.9]) db.box('#7a3a38', 1.7, .22, .06, .95, y, .1, 0); db.box('#7a3a38', .22, 2.6, .06, .95, 1.85, .1, 0, [0, 0, .62]); db.ball('#e8b64a', .11, 1.66, 1.8, .16, .03); const door = db.mesh(mats.decor, true); door.position.set(21.02, 5, -25.9); m.root.add(door);
   // the scarecrow: a sack for a head, a grin, a torn coat
@@ -437,10 +440,8 @@ function scares(m, trees, lamps, hide) {
   };
 
   // crows sit about in threes. Who runs past sends them up, and everybody sees where
-  const FLOCK = [[-5, 7.2, -33], [30, 1.6, 4], [26, 1, -14], [-22, 6, 15.4], [-31, 6, -26], [8, 4, 30.5], [14, 1, 7.5], [-28, 4, 9]], body = new Batch(), wing = new Batch();
-  body.ball('#35305c', .23, 0, .26, 0, .04, .85, 9); body.ball('#35305c', .15, 0, .46, .2, .035, 1, 8); body.cyl('#e8b64a', .01, .06, .2, 0, .45, .41, .015, 5, [Math.PI / 2, 0, 0]); body.box('#2a2548', .16, .05, .34, 0, .26, -.34, .03, [-.3, 0, 0]); for (const s of [-1, 1]) body.ball('#fff27a', .035, s * .1, .5, .3, 0, 1, 5); for (const s of [-.08, .08]) body.beam('#e8b64a', .018, [s, .1, 0], [s, 0, .03], 0, 3);
-  wing.add(disc([[.5, '#fff']], 7).scale(1, .46, 1).rotateX(-Math.PI / 2).translate(.48, 0, 0), '#2a2548', wing.at(0, 0, 0), .02);
-  const N = FLOCK.length * 3, bird = (b, n) => { const e = b.mesh(mats.decor), list = [e, ...e.children].map(q => { const i = new InstancedMesh(q.geometry, q.material, n); i.frustumCulled = false; m.root.add(i); return i; }); for (const q of list) q.instanceMatrix = list[0].instanceMatrix; return list[0].instanceMatrix; }, bodies = bird(body, N), wings = bird(wing, N * 2);
+  const FLOCK = [[-5, 7.2, -33], [30, 1.6, 4], [26, 1, -14], [-22, 6, 15.4], [-31, 6, -26], [8, 4, 30.5], [14, 1, 7.5], [-28, 4, 9]];
+  const N = FLOCK.length * 3, bird = (e, n) => { const list = [e, ...e.children].map(q => { const i = new InstancedMesh(q.geometry, q.material, n); i.frustumCulled = false; m.root.add(i); return i; }); for (const q of list) q.instanceMatrix = list[0].instanceMatrix; return list[0].instanceMatrix; }, bodies = bird(thing('extra_crow_body'), N), wings = bird(thing('extra_crow_wing'), N * 2);
   const flocks = FLOCK.map(([x, y, z], i) => ({ x, y, z, t: -1, a: i * 2 })), side = new Matrix4(), half = new Matrix4();
   const birds = (T, dt) => flocks.forEach((f, i) => {
     if (f.t >= 0) { f.t += dt; if (f.t > 24) { let near = false; for (const p of G.players.values()) if (p.alive && Math.hypot(p.p.x - f.x, p.p.z - f.z) < 14) near = true; if (!near) f.t = -1; } }

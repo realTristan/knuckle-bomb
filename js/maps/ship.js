@@ -9,6 +9,8 @@ import { dress } from './dress.js';
 import { seabed, splash } from '../world/water.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra', 'sea', 'train'];
+
 const SKY = ['#0b1230', '#2c3c68', '#a9bcff', 1.6], HEMI = ['#a6b6e8', '#2c3358', 1.4], DEEP = 4.3;
 const NIGHT = { top: '#070b22', low: '#1a2446', fog: [18, 80], sun: ['#8fa8ff', .6], hemi: ['#5c6ca8', '#151a30', .9], moon: [-30, 45, 25] };
 const DECK = 10, HOLD = 5;          // the floors of the main deck and of the holds and side decks
@@ -289,7 +291,6 @@ function shove(roll, w, dt) {
   }
 }
 
-export const SCULPTS = ['sea', 'train'];
 export function match() {
   const m = newMap('ship', 44, 44, WAIT), P = [], b = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, deep: DEEP, sea: DEEP, land: [.1, .1], night: NIGHT, without: ['lava'] });
@@ -311,7 +312,7 @@ export function match() {
   for (const s of [-1, 1]) {
     b.thing('sea_anchor_bare', 27.5, 4.1, s * 10.3, s > 0 ? 0 : Math.PI, 1.5);
     // life rings on the tower
-    b.add(new THREE.TorusGeometry(.65, .2, 7, 16), '#ff6a3c', b.at(-29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2), .05);
+    b.thing('extra_lifering', -29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2, s < 0 ? Math.PI : 0, 1.1);
   }
   m.root.add(b.mesh(mats.decor, true));
 

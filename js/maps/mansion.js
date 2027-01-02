@@ -8,6 +8,8 @@ import { G, V, rng } from '../core.js';
 import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, thing, mats, INK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5], HEMI = ['#c3c8ff', '#6a5072', 1.9];
 const LAND = ['#3c5350', '#364a4a', '#2f3e44', '#28343c'];
 const STONE = ['#8d93ad', '#7f86a3', '#9aa0b8'], BOARD = ['#9c6a48', '#8b5c40', '#ab7852'], DARK = '#5a3a44', TRIM = '#d8cbb8';
@@ -148,6 +150,8 @@ function bookcase(b, m, x, y, z, w, h, d, ry) {
 function table(b, m, x, y, z, w, d) {
   fix(m, x, y, z, w, 1, d);
   b.thing(w > 2 ? 'shared_table_big' : w > 1 ? 'shared_table' : 'shared_table_small', x + w / 2, y, z + d / 2);
+  // the top of a table is at 1.02
+  for (let i = 0; i < 3; i++) b.thing('extra_candle', x + w / 2 + (i - 1) * w * .28, y + 1.02, z + d / 2, (i - 1) * .4, i == 1 ? 1.5 : 1);
 }
 function bed(b, m, x, y, z, w, d, c, ry) {
   fix(m, x, y, z, w, 1, d);
@@ -164,12 +168,7 @@ function wardrobe(b, x, y, z, ry) {
   const c = Math.cos(ry), s = Math.sin(ry);
   b.thing('horror_wardrobe', x, y, z, ry).thing('horror_wardrobe_door', x + .82 * c + .47 * s, y + 1.65, z - .82 * s + .47 * c, ry + 1.9);
 }
-function curtain(b, x, y, z, ry, c = '#8f3550') {
-  const f = frame(b, x, y, z, ry);
-  f.cyl(GOLD, .07, .07, 2.8, 0, 3.6, 0, .03, 8, 0, Math.PI / 2);
-  for (let i = 0; i < 9; i++) { const u = -1.2 + i * .3, open = Math.abs(u) < .35; f.cyl(i & 1 ? c : '#7c2c46', .13, .22, open ? 1 : 3.5, u, open ? 3.05 : 1.78, .62 + (i & 1) * .14, .035, 7); }
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) f.cyl('#7c2c46', .14, .2, 3.5, s * 1.3, 1.78, .45 - i * .34, .03, 7);
-}
+function curtain(b, x, y, z, ry, c = '#8f3550') { b.thing('extra_curtain', x, y, z, ry, 1, c); }
 function sheeted(b, x, y, z, a) {
   const f = frame(b, x, y, z, a);
   for (const [px, w, h] of [[-.9, .8, 2.4], [.9, 1, 1.8]]) { f.cyl(SHEET, w * .4, w * .75, h, px, h / 2, -.7, .06, 9); f.ball(SHEET, w * .42, px, h, -.7, .05, .8); }
@@ -234,19 +233,16 @@ const H = Math.PI / 2;
 const FACES = [[0, 7.2, -19, 0], [0, 12.4, -19, 0], [-16, 7.4, 1.2, H], [-16, 12.2, -10, H], [16, 7.2, -12.5, -H], [16, 12.2, -12.5, -H], [16, 12.2, 1.5, -H], [0, 12.2, 4, Math.PI], [-10.5, 7.4, 4, Math.PI], [10.5, 7.4, 4, Math.PI], [-10.5, 7.2, -19, 0], [16, 7.2, 1.5, -H]];
 function portraits(m, b) {
   FACES.forEach(([x, y, z, a], i) => {
-    const f = frame(b, x, y, z, a);
-    f.box(GOLD, 1.5, 1.8, .16, 0, 0, .08, .05); f.box(['#3f4a6c', '#6c3f4e', '#3f6c58'][i % 3], 1.24, 1.54, .05, 0, 0, .17, 0);
-    f.ball(['#8a5a3a', '#b98e6a', '#6d4a5c'][i % 3], .46, 0, .06, .16, .02, 1.1); f.ball('#e8c39a', .3, 0, -.08, .34, .02, 1.05);
-    for (const s of [-1, 1]) f.ball('#fff6e6', .13, s * .17, .12, .52, .015);
-    f.box(DARK, .5, .4, .1, 0, -.6, .2, .02); f.ball(INK, .06, 0, -.22, .64, 0, .6);
+    b.thing('extra_frame', x, y, z, a, 1, ['#3f4a6c', '#6c3f4e', '#3f6c58'][i % 3]);
+    b.thing('extra_portrait', x, y, z, a);
   });
-  const mat = new MeshBasicMaterial({ color: '#150c26' }), eyes = new InstancedMesh(new SphereGeometry(.06, 8, 6), mat, FACES.length * 2), M = new Matrix4();
+  const mat = new MeshBasicMaterial({ color: '#150c26' }), eyes = new InstancedMesh(new SphereGeometry(.045, 8, 6), mat, FACES.length * 2), M = new Matrix4();
   eyes.frustumCulled = false; m.root.add(eyes); m.own.push(mat);
   return () => {
     const c = G.cam.position;
     FACES.forEach(([x, y, z, a], i) => {
-      const nx = Math.sin(a), nz = Math.cos(a), dx = c.x - x, dy = c.y - y, dz = c.z - z, l = Math.hypot(dx, dy, dz) || 1, u = (dx * nz - dz * nx) / l * .07, v = dy / l * .06;
-      for (let s = 0; s < 2; s++) { const w = (s ? .17 : -.17) + u; eyes.setMatrixAt(i * 2 + s, M.makeTranslation(x + nz * w + nx * .65, y + .12 + v, z - nx * w + nz * .65)); }
+      const nx = Math.sin(a), nz = Math.cos(a), dx = c.x - x, dy = c.y - y, dz = c.z - z, l = Math.hypot(dx, dy, dz) || 1, u = (dx * nz - dz * nx) / l * .045, v = dy / l * .045;
+      for (let s = 0; s < 2; s++) { const w = (s ? .17 : -.17) + u; eyes.setMatrixAt(i * 2 + s, M.makeTranslation(x + nz * w + nx * .35, y + .12 + v, z - nx * w + nz * .35)); }
     });
     eyes.instanceMatrix.needsUpdate = true;
   };
@@ -262,7 +258,7 @@ function lamps(m, b) {
   const mat = new MeshBasicMaterial({ vertexColors: true });
   m.own.push(mat);
   return LAMPS.map(([x, y, z, c, k], i) => {
-    if (i == 12) { b.cyl(IRON, .1, .16, 4, x, 2, z, .04, 8); b.cyl(IRON, .4, .2, .15, x, 4.1, z); m.posts.push({ x, z, r: .22, h: 4 }); }
+    if (i == 12) { b.cyl(IRON, .1, .16, 4, x, 2, z, .04, 8); b.cyl(IRON, .4, .2, .15, x, 4.1, z); b.thing('extra_flame', x, 4.16, z, 0, .8); m.posts.push({ x, z, r: .22, h: 4 }); }
     else if (!k) {
       // the chain, and the shade. The ballroom has its chandelier
       const top = y < 4 ? 4 : y < 9 ? 9 : y < 14 ? 14 : 24;
@@ -318,8 +314,7 @@ function life(m) {
     for (let i = 0; i < 8; i++) { const a = i * .785, x = Math.cos(a) * 1.5, z = Math.sin(a) * 1.5; b.rope(GOLD, .07, [0, -1.6, 0], [x, -1.9, z], .35, 4); b.cyl(GOLD, .18, .08, .14, x, -1.88, z, .03, 8); b.cyl(SHEET, .06, .06, .35, x, -1.65, z, .02, 6); b.ball('#ffe27a', .09, x, -1.38, z, 0, 1.6, 6); b.ball('#bfe8ff', .08, x * .7, -2.35, z * .7, .02, 1.8, 5); }
   }, 10, 14, -8);
   // the grandfather clock in the hall
-  const c = new Batch(), cf = frame(c, -3.6, 5, -11.5, H);
-  cf.box(DARK, 1, 3.4, .55, 0, 1.7, 0, .06); cf.box(WOOD, 1.2, .35, .7, 0, 3.5, 0); cf.box('#231a36', .6, 1.5, .05, 0, 1.3, .29, 0); cf.cyl(SHEET, .36, .36, .08, 0, 2.7, .3, .03, 16, H); cf.box(INK, .05, .28, .03, 0, 2.82, .36, 0); cf.box(INK, .2, .05, .03, .08, 2.7, .36, 0);
+  const c = new Batch().thing('extra_clock_tall', -3.6, 5, -11.5, H);
   m.root.add(c.mesh(mats.decor, true)); m.posts.push({ x: -3.6, z: -11.5, r: .42, h: 8.5, y: 5 });
   const pend = loose(m, b => { b.beam(GOLD, .025, [0, 0, 0], [0, -1.05, 0], 0, 4); b.ball(GOLD, .14, 0, -1.12, 0, .025); }, -3.27, 7.1, -11.5);
   // two suits of armour. Their heads turn while nobody looks
@@ -424,7 +419,7 @@ export function match() {
   // ---------- library
   const fl = 5, lib = frame(b, -16, fl, -2.5, H);
   fix(m, -16, fl, -4, 1, 2, 3); lib.box(STONE[1], 3, 2, 1, 0, 1, .5, .06); lib.box('#231a36', 1.8, 1.3, .05, 0, .7, 1.02, 0); lib.box(TRIM, 3.4, .25, 1.3, 0, 2.1, .6); lib.box(STONE[0], 1.8, 2, .6, 0, 3, .3);
-  for (const s of [-.5, 0, .5]) { lib.ball('#ff8a1e', .22, s, .35, 1.05, .02, 1.7, 7); lib.cyl(WOOD, .1, .1, .8, s, .15, 1.15, .02, 6, 0, H); }
+  for (const s of [-.5, 0, .5]) { b.thing('extra_flame', -14.9, fl + .06, -2.5 - s, Math.PI / 2, .7); lib.cyl(WOOD, .1, .1, .8, s, .15, 1.15, .02, 6, 0, H); }
   bookcase(b, m, -13, fl, -5, 1, 3, 3, H); bookcase(b, m, -8, fl, -1, 1, 3, 3, -H);
   table(b, m, -12, fl, 1, 2, 1);
   // ---------- kitchen
@@ -447,8 +442,7 @@ export function match() {
   bed(b, m, -15, 10, -6, 3, 2, '#a85a88', H); bed(b, m, -16, 10, -13, 3, 2, '#4a9f8a', H);
   table(b, m, -12, 10, -7, 1, 1);
   // a rocking horse
-  const hf = frame(b, -11, 10, -18, .5);
-  hf.box('#c6823c', 1.2, .55, .45, 0, .9, 0); hf.box('#c6823c', .35, .8, .35, .6, 1.3, 0, .045, -.5); hf.box('#c6823c', .6, .35, .32, .95, 1.65, 0); hf.box('#c0504a', .6, .12, .5, -.05, 1.22, 0); for (const s of [-.25, .25]) { for (const u of [-.4, .4]) hf.box(WOOD, .12, .6, .1, u, .4, s, .03); hf.box('#c0504a', 1.8, .12, .1, 0, .08, s, .03); }
+  b.thing('extra_rocking_horse', -11, 10, -18, .5 + H, .9);
   // ---------- attic: beams, trunks, an old mirror
   for (const x of [-11, -2, 4, 10]) for (const z of [-17, 1]) { b.box(WOOD, .3, 4, .3, x + .5, 17, z + .5, .04); m.posts.push({ x: x + .5, z: z + .5, r: .2, h: 19, y: 15 }); }
   for (const [x, z, a] of [[-7, 1, .3], [13, -2, 1.7], [5, -17, -.4]]) { const f = frame(b, x, 15, z, a); f.box('#8f4a5a', 1.6, .8, .9, 0, .4, 0); f.cyl('#a85a68', .45, .45, 1.6, 0, .8, 0, .045, 10, 0, H); for (const u of [-.5, .5]) f.box(GOLD, .1, 1.3, .96, u, .62, 0, .02); m.posts.push({ x, z, r: .7, h: 16.1, y: 15 }); }
@@ -476,7 +470,7 @@ export function match() {
   m.hides = hides;
 
   // ---------- the garden: a fountain, a gazebo, graves, dead trees, lamp posts by the gate
-  b.cyl(STONE[2], 2.4, 2.6, .8, 0, .4, 19, .07, 16); b.cyl('#2f5f8c', 2.1, 2.1, .05, 0, .83, 19, 0, 16); b.cyl(STONE[0], .35, .55, 2.2, 0, 1.9, 19, .05, 10); b.cyl(STONE[1], 1.1, .5, .4, 0, 3, 19, .05, 12); b.ball(STONE[2], .4, 0, 3.6, 19, .05);
+  b.thing('extra_basin', 0, 0, 19, 0, .84, STONE[2]); b.cyl('#2f5f8c', 2.38, 2.38, .05, 0, .58, 19, 0, 24); b.cyl(STONE[0], .35, .55, 2.5, 0, 1.75, 19, .05, 10); b.cyl(STONE[1], 1.1, .5, .4, 0, 3, 19, .05, 12); b.ball(STONE[2], .4, 0, 3.6, 19, .05);
   m.posts.push({ x: 0, z: 19, r: 2.5, h: .8 }, { x: 0, z: 19, r: .5, h: 3.9 });
   for (let i = 0; i < 6; i++) { const a = i * 1.047, x = -24 + Math.cos(a) * 3, z = 8 + Math.sin(a) * 3; b.cyl(TRIM, .18, .22, 3.6, x, 1.8, z, .04, 8); m.posts.push({ x, z, r: .22, h: 3.6 }); }
   b.cyl(ROOF[2], .2, 3.7, 1.8, -24, 4.5, 8, .08, 6); b.ball(GOLD, .3, -24, 5.5, 8);

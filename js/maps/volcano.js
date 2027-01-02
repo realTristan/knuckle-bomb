@@ -6,6 +6,8 @@ import { Plan, Batch, building, rise, pad, newMap, fix, spot, mats, INK, YEL, CR
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#3a1440', '#ff8a5c', '#ffb080', 2.4], HEMI = ['#ffe6d8', '#a85a62', 1.75];
 const ROCK = ['#5a3b55', '#6a4660', '#4d3249'], STEEL = ['#8b97b8', '#99a5c5'], GREEN = '#7dffb0', ORANGE = '#ff7a3d';
 const grate = (i, j, k) => (i + k) & 1 ? STEEL[0] : STEEL[1];
@@ -149,7 +151,7 @@ export function match() {
     pipe(b, '#23a99b', .35, [s * -14.4, 3.6, -14.4], [s * -14.4, 3.6, 14.4]); pipe(b, ORANGE, .28, [-14.4, 3.2, s * -14.4], [14.4, 3.2, s * -14.4]);
     pipe(b, '#23a99b', .8, [s * 33.5, 3, -30], [s * 33.5, 3, 30]); pipe(b, '#647493', .6, [-30, 5.5, s * 33.5], [30, 5.5, s * 33.5]);
     for (const e of [-20, 0, 20]) { pipe(b, '#23a99b', .8, [s * 33.5, 3, e], [s * 33.5, 22, e]); b.cyl(YEL, 1.1, 1.1, .5, s * 33.5, 9, e, .04, 12); }
-    for (const [x, z] of [[-30, -24], [-30, 22]]) { b.cyl('#647493', 1.3, 1.5, 3, s * x, 1.5, s * z, .07, 14); b.cyl(GREEN, 1, 1, 1.2, s * x, 3.6, s * z, .05, 14); b.ball('#647493', 1.1, s * x, 4.3, s * z, .06, .6); m.posts.push({ x: s * x, z: s * z, r: 1.4, h: 4.6 }); }
+    for (const [x, z] of [[-30, -24], [-30, 22]]) { b.cyl('#647493', 1.4, 1.5, 1.4, s * x, .7, s * z, .07, 14); b.thing('extra_watertank', s * x, 1.4, s * z, Math.atan2(-s * x, -s * z), .56, '#23a99b'); m.posts.push({ x: s * x, z: s * z, r: 1.4, h: 4.6 }); }
   }
   crater(b, 34);
   g.box('#5a3b55', 220, .1, 220, 0, -.07, 0, 0);

@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { Plan, Batch, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN } from '../world/build.js';
 import { G } from '../core.js';
 
+export const SCULPTS = ['extra', 'sea', 'train'];
+
 // a box with round edges and smooth shading, for the room and the pieces in it
-export const SCULPTS = ['sea', 'train'];
 export function rounded(w, h, d, r = .08) {
   r = Math.min(r, w / 2.2, h / 2.2, d / 2.2);
   const n = r < .08 ? 3 : 5, g = new THREE.BoxGeometry(w, h, d, n, n, n), P = g.attributes.position, N = g.attributes.normal, half = [w / 2, h / 2, d / 2];
@@ -200,7 +201,7 @@ export function match() {
   });
   // in the cave: crystals and toadstools in the corners
   for (const [x, z, k, c] of [[13.3, -9.2, 1.15, CYAN], [12.35, -9.5, .6, '#b98cff'], [13.45, -8.15, .55, PINK], [5.6, 1.4, .8, '#b98cff']]) b.thing('sea_gems', x, 0, z, x * 5, k, c);
-  for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) { b.cyl(CREAM, r * .35, r * .45, r * 1.6, x, r * .8, z, .04, 8); b.ball(PINK, r, x, r * 1.6, z, .05, .6); b.ball(CREAM, r * .2, x + r * .35, r * 2.05, z, 0); }
+  for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) b.thing('extra_mushroom', x, 0, z, x * 3, r * 2.5, PINK);
   for (let i = 0; i < 9; i++) top.thing('shared_rock2', 5.8 + i, 5.8 - i % 3 * .25 + (1 + i % 3 * .5) / 2, -9.6, [0, i * 1.9, Math.PI], (1 + i % 3 * .5) / 2.3, '#6f6294');
   // the tree: big trunks outside, beams over the room and leaves up high
   for (const [x, z, r, k] of [[-14.2, -11.6, 1.5, 1.7], [15.6, -11.4, 1.2, 1.55], [-13.6, 15, .8, 1.5]]) { b.thing('shared_trunk_tall', x, -14.5, z, Math.atan2(-x, -z), k, '#6b4030'); ground.cyl('#7d4d38', r * .35, r * .5, 5, x + Math.sign(-x) * 1.5, 12, z + .4, .08, 8, [0, 0, Math.sign(x) * .7]); }
