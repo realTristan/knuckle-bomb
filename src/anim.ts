@@ -16,11 +16,12 @@
 // reads: step -1|0|1 the foot that landed this frame, dying 0..1
 import * as THREE from 'three';
 import { MORE } from './guns/index.ts';
-import { WEAPONS } from './core.ts';
+import { WEAPONS, clamp } from './core.ts';
+import type { Animator } from './types/core.ts';
 import { dancePoses } from './extras/dances.ts';
 const Q = () => new THREE.Quaternion(),
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
+const cl = clamp,
   mix = (a, b, t) => a + (b - a) * t,
   ss = (x, a, b) => {
     x = cl((x - a) / (b - a), 0, 1);
@@ -106,8 +107,8 @@ const POSES = {
       dz = a.dz,
       lift = mix(0.16, 0.42, k) * (a.heavy ? 1.5 : 1);
     for (let i = 0; i < 2; i++) {
-      let f = (a.ph + i * 0.5) % 1,
-        o,
+      const f = (a.ph + i * 0.5) % 1;
+      let o,
         y = 0,
         r = 0;
       if (f < d) {
@@ -160,7 +161,8 @@ const POSES = {
       foot(i, 0.06, y, o + 0.02, r);
       f = (a.ph + 0.5 + (i ? 0.07 : 0)) % 1;
       if (f < d) {
-        ((o = A_ * (1 - (2 * f) / d)), (y = 0));
+        o = A_ * (1 - (2 * f) / d);
+        y = 0;
       } else {
         const u = (f - d) / (1 - d);
         o = -A_ * cos(u * PI);
@@ -177,7 +179,7 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 2;
   },
-  rise(a, t) {
+  rise(a) {
     set3(HP, 0, 0.02, 0);
     set3(HR, 0.06 + a.lz * 0.02, 0, -a.lx * 0.02);
     set3(CR, -0.14, 0, 0);
@@ -234,7 +236,7 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 0;
   },
-  climb(a, t) {
+  climb(a) {
     const q = a.climbPh * TAU;
     set3(HP, sin(q) * 0.05, sin(q * 2) * 0.04, 0.1);
     set3(HR, 0.04, sin(q) * 0.16, -sin(q) * 0.1);
@@ -267,7 +269,7 @@ const POSES = {
     P[AIML] = a.fireW;
     P[UP] = 0.1;
   },
-  slam(a, t) {
+  slam() {
     set3(HP, 0, 0.05, 0);
     set3(HR, 0.5, 0, 0);
     set3(CR, 0.25, 0, 0);
@@ -312,7 +314,7 @@ const POSES = {
   },
   // Crawl: the whole body lies down (a.lean), so up is ahead here and the back is where the sky is.
   // The arms go round, the shoulders roll with them, the feet flutter
-  swim(a, t) {
+  swim(a) {
     const q = a.swimPh * TAU,
       back = a.lean < 0 ? -1 : 1,
       slow = ss(a.spd, 1, 6);
@@ -375,7 +377,7 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 0.2;
   },
-  dead(a) {
+  dead() {
     set3(HP, 0, 0.05, 0);
     set3(HR, -0.25, 0, 0);
     set3(CR, -0.3, 0, 0);
@@ -724,7 +726,6 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'),
   qH = Q(),
   qC = Q(),
   qD = Q(),
-  qA = Q(),
   qG = Q(),
   q1 = Q(),
   q2 = Q(),
@@ -747,8 +748,7 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'),
   pD = V(),
   gr = V(),
   hW = [V(), V()],
-  hQ = [Q(), Q()],
-  UPV = V(0, 1, 0);
+  hQ = [Q(), Q()];
 // rotation that maps x to dir and y as close as possible to pole
 function frame(out, dir, pole) {
   a1.copy(dir);
@@ -761,7 +761,7 @@ function frame(out, dir, pole) {
   return out.setFromRotationMatrix(m1.makeBasis(a1, a2, a3));
 }
 
-export function makeAnim(body) {
+export function makeAnim(body: any): Animator {
   const B = body.bones || body.userData?.bones,
     hold = new THREE.Group(),
     hold2 = new THREE.Group();
@@ -820,7 +820,9 @@ export function makeAnim(body) {
   body.traverse((o) => {
     const g = o.isMesh && o.geometry;
     if (g) {
-      g.boundingBox || g.computeBoundingBox();
+      if (!g.boundingBox) {
+        g.computeBoundingBox();
+      }
       if (o.isSkinnedMesh) {
         high = Math.max(high, g.boundingBox.max.y);
       }
@@ -882,7 +884,7 @@ export function makeAnim(body) {
     rv: 0,
     nod: 0,
     nv: 0,
-  };
+  } as unknown as Animator;
   a.floorHand = -(shY - 0.2);
   let prev = 'ground',
     pvy = 0,
@@ -903,6 +905,13 @@ export function makeAnim(body) {
   const spring = (x, v, k, c, e) => {
     a[v] += (-a[x] * k - a[v] * c) * e;
     a[x] += a[v] * e;
+  };
+  // which pose stands for a state: the dance and the emote states have many
+  const poseName = (n, s) => {
+    if (n == 'dance') {
+      return s.dance || DANCES[a.danceK];
+    }
+    return n == 'emote' ? em || a.lastEm : n;
   };
   const limb = (l, parentQ, from, to, pole, stretch) => {
     // two bone IK in body space. leaves the world rotation of the lower bone in q2
@@ -1194,9 +1203,11 @@ export function makeAnim(body) {
       if (W[i]) {
         P.fill(0);
         const n = NAMES[i],
-          k_ = n == 'dance' ? s.dance || DANCES[a.danceK] : n == 'emote' ? em || a.lastEm : n;
+          k_ = poseName(n, s);
         if (k_) {
-          POSES[k_](a, BEAT[k_] ? beats * BEAT[k_] : n == 'emote' ? emT : t);
+          // dances run on the beat, an emote from when it began, the rest on the clock of this monke
+          const clock = n == 'emote' ? emT : t;
+          POSES[k_](a, BEAT[k_] ? beats * BEAT[k_] : clock);
         }
         const w = W[i] / sum;
         for (let j = 0; j < N; j++) {
@@ -1363,7 +1374,11 @@ export function makeAnim(body) {
       if (i && tossT < 0.42) {
         const u = tossT / 0.42,
           wu = sin(PI * Math.min(1, u * 1.15 + 0.12));
-        u < 0.35 ? gr.set(0.35, 0.35, -0.35) : gr.set(-0.1, mix(0.5, -0.2, (u - 0.35) / 0.65), 0.8);
+        if (u < 0.35) {
+          gr.set(0.35, 0.35, -0.35);
+        } else {
+          gr.set(-0.1, mix(0.5, -0.2, (u - 0.35) / 0.65), 0.8);
+        }
         gr.add(S);
         a1.lerp(gr, cl(wu * 1.4, 0, 1));
       }

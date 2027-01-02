@@ -1,8 +1,9 @@
 // What moves on the outfits of tools/wear_av.js (places 35 to 46 in FITS), and what cannot be baked: the glass of the
 // snow globe. Bones and their rest places come from the mesh. Same arguments as the moves in wear.js
+import { clamp } from './core.ts';
 import * as THREE from 'three';
 const { sin, cos, max, min, PI } = Math;
-const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const cl = clamp;
 const SHUT = 0.001;
 // blood shows only with the blood switch on
 const gore = (B) => {
@@ -57,7 +58,7 @@ export const AV = {
     B.orb.rotation.y = t * 1.15;
     B.orb.position.y = R.orb.y + 0.1 * sin(t * 1.9);
   },
-  40: (B, R, t, m, a) => {
+  40: (B, R, t, m) => {
     wink(B, t);
     for (let i = 1; i < 5; i++) {
       // each goes round at its own distance. The rest place is the far left of the round
@@ -124,7 +125,7 @@ export const AV = {
     for (const [n, q] of [
       ['a', 0],
       ['b', 1.4],
-    ]) {
+    ] as [string, number][]) {
       trail(B[n + '1'], B[n + '2'], m, t, q);
     }
     B.a1.rotation.x *= -0.6;
@@ -140,7 +141,7 @@ export const AV = {
     B.beak.rotation.x = q < 1.2 ? 0.5 * Math.abs(sin(q * 10)) : 0;
   },
   // prestige 1 to 5: 59 hazmat, 60 cobra, 61 hitman, 62 demon, 63 kraken
-  59: (B, R, t, m, a) => {
+  59: (B, R, t, m) => {
     wink(B, t);
     // the third eye looks where it likes
     B.eye3.rotation.set(0.3 * sin(t * 1.7) * sin(t * 0.6), 0.45 * sin(t * 1.1) + 0.2 * sin(t * 4.3), 0);
@@ -172,7 +173,7 @@ export const AV = {
     for (const [n, s] of [
       ['L', 1],
       ['R', -1],
-    ]) {
+    ] as [string, number][]) {
       // each looks about on its own and tastes the air
       const q = s > 0 ? 0 : 2.3;
       B['sn' + n].rotation.set(
@@ -215,7 +216,7 @@ export const AV = {
       ['f1', 0],
       ['f2', 2],
       ['ft', 4],
-    ]) {
+    ] as [string, number][]) {
       const o = B[n];
       o.scale.set(
         1 + 0.12 * sin(t * 17 + q),
@@ -262,7 +263,7 @@ export const AV = {
   },
 
   // prestige 6 to 10: 64 clock, 65 warlord, 66 stareater, 67 reaper, 68 apegod
-  64: (B, R, t, m, a, dt) => {
+  64: (B, R, t, m) => {
     wink(B, t);
     // the works tick: a little jump, then a rest
     const tick = (k) => {
@@ -290,7 +291,7 @@ export const AV = {
     for (const [o, q] of [
       [B.bnL, 0],
       [B.bnR, 2.2],
-    ]) {
+    ] as [THREE.Object3D, number][]) {
       o.rotation.set(
         (0.05 + 0.25 * m.w) * sin(t * 7 + q) + 0.07 * sin(t * 1.9 + q) + m.w * 0.25,
         (0.16 + 0.2 * m.w) * sin(t * 3.1 + q),
@@ -303,7 +304,7 @@ export const AV = {
     B.tr2.rotation.z += 0.14 * sin(t * 2.6 + 2);
     trail(B.cp1, B.cp2, m, t);
   },
-  66: (B, R, t, m, a, dt) => {
+  66: (B, R, t) => {
     wink(B, t);
     B.ray.rotation.z = t * 0.9;
     B.ray.scale.setScalar(1 + 0.12 * sin(t * 5.3));
@@ -404,7 +405,7 @@ export const AV = {
       ['hk1', 0],
       ['hk2', 2],
       ['hk3', 4],
-    ]) {
+    ] as [string, number][]) {
       swing(B[n], m, 0.6);
       B[n].rotation.x += (0.05 + 0.12 * m.w) * sin(t * 6 + q);
       B[n].rotation.z += 0.1 * sin(t * 2.3 + q);
@@ -415,7 +416,7 @@ export const AV = {
     for (const [o, s] of [
       [B.fl, -1],
       [B.fr, 1],
-    ]) {
+    ] as [THREE.Object3D, number][]) {
       o.rotation.set(
         -m.w * 0.25 - 0.04 * sin(t * 2 + s),
         0,

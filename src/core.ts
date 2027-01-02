@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Game, Player, Look, WeaponName, WeaponId, Vec } from './types/game.ts';
+import type { Game, Player, Look, WeaponName, WeaponId } from './types/game.ts';
 import a from './guns/a.names.ts';
 import b from './guns/b.names.ts';
 import c from './guns/c.names.ts';
@@ -25,7 +25,17 @@ export const rng = (s: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-export const PAL = {
+/** the colours of the menus. comfort.ts adds the ones for colour blind eyes */
+export const PAL: Record<
+  'ink' | 'panel' | 'yel' | 'pink' | 'blue' | 'orange' | 'purple' | 'green' | 'cyan' | 'cream',
+  string
+> & {
+  blind?: boolean;
+  health?: string[];
+  foe?: string;
+  mark?: string;
+  team?: string[];
+} = {
   ink: '#1c1230',
   panel: '#231a3a',
   yel: '#ffcb1f',
@@ -108,7 +118,12 @@ export const G: Game = {
   self: () => G.players.get(G.me),
   // what weapons can hit: the players, and in Zombies the zombies too
   extra: [], // things that are not players but can be hit: {id,extra,p,v,alive,hit(dmg,o),...}. A variant fills and empties it
-  targets: (): Iterable<any> => (G.mode == 'zombie' ? G.zombies.targets : G.extra.length ? withExtra() : G.players.values()),
+  targets: (): Iterable<any> => {
+    if (G.mode == 'zombie') {
+      return G.zombies.targets;
+    }
+    return G.extra.length ? withExtra() : G.players.values();
+  },
   target: (id: string): any =>
     G.players.get(id) || (G.mode == 'zombie' ? G.zombies.get(id) : G.extra.find((e) => e.id === id)) || undefined,
   canPlay: () => G.mode != 'menu' && G.phase == 'play' && !G.screen,

@@ -16,13 +16,15 @@ const LOUD = { play: null, move: 'air', v: V(0, -16, 0), yaw: Math.PI }; // a fa
 const JET = { play: null, move: 'jet', v: V(), yaw: Math.PI },
   DROP = { play: null, move: 'air', v: V(0, -7, 0), yaw: Math.PI };
 
+/** one puff of jetpack smoke, in hero units, see puff() */
+type Puff = Record<string, any>;
 let G,
   page,
   hero = null,
   fx,
   flames,
   face,
-  puffs = [];
+  puffs: Puff[] = [];
 let grab = null,
   mouse = null,
   cursor = '';
@@ -142,7 +144,8 @@ function lift() {
   g.r = clamp(Math.abs(h), 0.7, 1.3);
   g.c.copy(p).addScaledVector(b, g.r * s);
   g.a = Math.atan2(p.x - g.c.x, g.c.y - p.y);
-  g.av = s < 0 && !calm ? (g.at.x < g.c.x ? 5 : -5) : 0;
+  const kick = g.at.x < g.c.x ? 5 : -5;
+  g.av = s < 0 && !calm ? kick : 0;
   g.turn = s < 0 ? Math.PI : 0;
   g.yaw = clamp(hero.yaw, -0.5, 0.5);
   enter('held');
@@ -214,7 +217,7 @@ function poke() {
 // ---------- what he wears for it ----------
 // eyes that pop out and a round mouth. Every monke has his face in the same place
 function makeFace() {
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 0.5) => [
+  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 0.5): [THREE.BufferGeometry, number, number, number] => [
       new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz),
       x,
       y,
@@ -276,7 +279,7 @@ function flicker() {
   }
   flames.instanceMatrix.needsUpdate = true;
 }
-function puff(x, y, n, size, o = {}) {
+function puff(x, y, n, size, o: { vx?: number; vy?: number; life?: number; heat?: number } = {}) {
   if (calm) {
     n = Math.ceil(n / 3);
   }
@@ -599,7 +602,7 @@ export function tossed(h, raw) {
     JET.v.copy(v).applyAxisAngle(UP, -e1.setFromQuaternion(q, 'YXZ').y);
     h.tick(raw, JET);
   } else {
-    h.tick(raw, mode == 'drop' ? DROP : mode == 'catch' ? CAUGHT : LOUD);
+    h.tick(raw, { drop: DROP, catch: CAUGHT }[mode] || LOUD);
   }
   if (mouse && !grab) {
     hover();

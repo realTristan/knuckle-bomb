@@ -37,7 +37,11 @@ async function load(g) {
   for (const k in shapes) {
     if (groupOf(k) == g) {
       try {
-        b && mesh[k] ? open(shapes[k], b, mesh[k]) : box(shapes[k], mesh[k]);
+        if (b && mesh[k]) {
+          open(shapes[k], b, mesh[k]);
+        } else {
+          box(shapes[k], mesh[k]);
+        }
       } catch (e) {
         console.warn(k, e.message);
         box(shapes[k], mesh[k]);

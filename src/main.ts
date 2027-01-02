@@ -1,11 +1,23 @@
 import { LONG } from './options.ts';
 import * as THREE from 'three';
 import { G, makePlayer, skinOf } from './core.ts';
+import type { Game } from './types/game.ts';
+import './types/core.ts';
 import { TIME } from './toon.ts';
 import './assets.ts';
 import { ready as scenery } from './maps.ts';
 import { makePace, LEVELS } from './pace.ts';
 import { wornBy } from './extras/list.ts';
+
+declare global {
+  interface Window {
+    /** set by js/check.js: shows a message over the loading screen, and says this browser cannot play */
+    KB_SAY: (title: string, text: string, o?: { go?: () => void }) => void;
+    KB_NO?: boolean;
+    /** for the tests and the console */
+    G: Game;
+  }
+}
 
 // Each module exports init(G) and optionally update(G,dt) and reset(G,mode).
 const LOAD = {
@@ -38,12 +50,12 @@ const LOAD = {
   extras: () => import('./extras/game.ts'),
 };
 const ORDER = Object.keys(LOAD),
-  M = {};
+  M: Record<string, any> = {};
 const NEEDED = ['input', 'world', 'fx', 'player', 'weapons', 'monkes', 'rules', 'ui'];
 const q = new URLSearchParams(location.search),
   skip = (q.get('skip') || '').split(',');
 const boot = document.getElementById('boot'),
-  bar = document.querySelector('#bootbar i');
+  bar = document.querySelector<HTMLElement>('#bootbar i');
 
 G.save.load();
 const set = () => G.save.data.set;
@@ -56,14 +68,14 @@ let gl, scene, cam;
 // G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and
 // steps down a ladder of detail (js/pace.js) when that does not help. G.low says whether low detail is on.
 // This computer remembers where it got to.
-const remember = (key, v?) => {
+const remember = (key: string, v?: number): number | void => {
   try {
-    return v === undefined ? +localStorage.getItem(key) || 0 : localStorage.setItem(key, v);
+    return v === undefined ? +localStorage.getItem(key) || 0 : localStorage.setItem(key, String(v));
   } catch {
     return 0;
   }
 };
-const kept = (key, most) => Math.min(most, Math.max(0, remember(key) | 0));
+const kept = (key: string, most: number) => Math.min(most, Math.max(0, +remember(key) | 0));
 const pace = makePace(kept('kb.pace', 3), kept('kb.detail', LEVELS.length - 1));
 const FIXED = {
   low: { q: 0.3, lim: 90, ink: 16, low: true, far: 420, shadow: 1024 },
@@ -73,14 +85,13 @@ let level = -1,
   shadowSize = 0;
 const sharp = () => {
   const full = Math.min(devicePixelRatio || 1, 1.5);
-  return Math.max(
-    0.5,
-    set().quality == 'high'
-      ? full
-      : set().quality == 'low'
-        ? Math.min(full, 1) * Math.min(0.85, pace.scale)
-        : full * pace.scale,
-  );
+  let want = full * pace.scale;
+  if (set().quality == 'high') {
+    want = full;
+  } else if (set().quality == 'low') {
+    want = Math.min(full, 1) * Math.min(0.85, pace.scale);
+  }
+  return Math.max(0.5, want);
 };
 function detail() {
   const L = FIXED[set().quality] || LEVELS[pace.level];
@@ -158,6 +169,13 @@ const guard = (n, f, ...a) => {
 };
 // start a match or practice. Called by ui and net. If the match files are still on their way it starts when they are here.
 // o.map: which map, the city when it is not known here. G.maps.go picks and fetches one first
+// the den has its own place, practice is always in the city
+const mapFor = (mode: string, map?: string) => {
+  if (mode == 'den') {
+    return 'den';
+  }
+  return mode != 'practice' && G.maps.has(map) && G.maps.known(map) ? map : 'city';
+};
 G.start = (mode, o = {}) => {
   if (!G.ready) {
     whenReady(() => G.start(mode, o));
@@ -168,7 +186,7 @@ G.start = (mode, o = {}) => {
   }
   G.players.clear();
   const was = G.mapId + G.mode;
-  G.mapId = mode == 'den' ? 'den' : mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
+  G.mapId = mapFor(mode, o.map);
   // missions are laid out for the whole map
   G.mapSize = G.variants?.kindNow?.() == 'adventure' ? 'l' : o.size || G.net?.size || G.save.data.set.size || 'l';
   if (mode != 'practice' && mode != 'den') {
@@ -346,7 +364,7 @@ const show = (k) => {
   bar.style.width = Math.round(k * 100) + '%';
 };
 const breathe = () =>
-  new Promise((r) => {
+  new Promise<void>((r) => {
     const c = new MessageChannel();
     c.port1.onmessage = () => {
       c.port1.close();

@@ -54,7 +54,8 @@ const ICE = new THREE.Color('#8fe6ff'),
   HOT = new THREE.Color('#ff5a10'),
   WHITE = new THREE.Color('#ffffff');
 const motion = { act: 9, k: -1, t: 0, dt: 0, fire: false, charge: 0, first: false }; // what moves the parts of a gun
-const state = {
+/** what is told to the animator every frame, see anim.ts. One object, reused for every monke */
+const state: Record<string, any> = {
   v: null,
   yaw: 0,
   pitch: 0,
@@ -282,7 +283,9 @@ function makeTags() {
       uH: { value: ['#35c46a', '#ffcc1f', '#f2334d'].map(raw) },
       cb: { value: 0 },
       uC: {
-        value: LOOKS.flatMap((s) => s.slice(3).map((c) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace))),
+        value: LOOKS.flatMap((s) =>
+          s.slice(3).map((c: string) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)),
+        ),
       },
       uK: { value: LOOKS.map((s) => s[2]) },
     },
@@ -456,7 +459,7 @@ export function flameGeometry() {
     ['#ff6a1e', 0.2, 1.3],
     ['#ffb01f', 0.14, 0.95],
     ['#fff3b0', 0.075, 0.6],
-  ]) {
+  ] as [string, number, number][]) {
     const g = new THREE.ConeGeometry(r, l, 10, 1, true).rotateX(Math.PI).translate(0, -l / 2, 0),
       o = pos.length / 3;
     pos.push(...g.attributes.position.array);
@@ -514,7 +517,9 @@ function makeShared() {
   ices = shell(new THREE.BoxGeometry(1.9, 3.1, 1.9).translate(0, 1.5, 0), '#8fe6ff', '.42', '.75', '.985');
   bubbles = shell(new THREE.SphereGeometry(1.95, 28, 20), '#a8ecff', '.16', '.6', '.975');
 
-  const bits = [[new THREE.CylinderGeometry(0.62, 0.56, 0.3, 18), PAL.yel, 0, 0.15, 0]];
+  const bits: [THREE.BufferGeometry, string, number, number, number][] = [
+    [new THREE.CylinderGeometry(0.62, 0.56, 0.3, 18), PAL.yel, 0, 0.15, 0],
+  ];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2,
       x = Math.cos(a) * 0.5,
@@ -877,9 +882,16 @@ function heard(m, p, move, raw) {
 
 // ---------- every frame ----------
 const topOf = (p) => tallOf(p.look);
+// how coarse: 0 close, 3 far away
+const levelFor = (d, rank) => {
+  if (d > 30) {
+    return d > 50 ? 3 : 2;
+  }
+  return d > 16 || rank > 3 ? 1 : 0;
+};
 // detail by distance. rank 0 is the closest monke
 function detail(m, rank) {
-  const l = m.d > 50 ? 3 : m.d > 30 ? 2 : m.d > 16 || rank > 3 ? 1 : 0,
+  const l = levelFor(m.d, rank),
     lod = l + (rank ? 10 : 0) + (m.near < 0.99 ? 20 : 0);
   if (lod == m.lod && m.lodGun == m.gun) {
     return;
@@ -955,6 +967,39 @@ function show(m, p, dt, sc) {
     endShow(m);
   }
 }
+// the snapshot says how somebody moves. Without one it is read off jet and ground
+const moveOf = (p, ride) => {
+  if (ride) {
+    return 'ride';
+  }
+  if (p.move && p.move != 'ride') {
+    return p.move;
+  }
+  if (p.jet) {
+    return 'jet';
+  }
+  return p.ground ? 'ground' : 'air';
+};
+// the state that takes over the pose, the strongest first
+const fxOf = (p, ice, bub) => {
+  if (ice) {
+    return 'ice';
+  }
+  if (bub) {
+    return 'bubble';
+  }
+  if (on(p, 'dance')) {
+    return 'dance';
+  }
+  return p.stun > 0.3 ? 'stun' : null;
+};
+// how far a reload is, 0 to 1, or -1. Mine from the weapons, others from what their owner told
+const reloadOf = (m, p) => {
+  if (G.mine(p)) {
+    return G.weapons?.reloading?.(p) ?? -1;
+  }
+  return m.reload ? clamp((G.time - m.reload.at) / m.reload.len, 0, 1) : -1;
+};
 function drawOne(m, p, dt, raw) {
   const ride = G.vehicles?.of?.(p.id) || null,
     me = p.id === G.me,
@@ -1054,7 +1099,7 @@ function drawOne(m, p, dt, raw) {
   m.seen = m.d < 9 || ahead > m.d * 0.4;
   m.shot -= dt;
   m.fl = Math.max(0, m.fl - raw * 9);
-  let move = ride ? 'ride' : p.move && p.move != 'ride' ? p.move : p.jet ? 'jet' : p.ground ? 'ground' : 'air';
+  let move = moveOf(p, ride);
   if (!me && dt) {
     heard(m, p, move, raw);
   }
@@ -1064,7 +1109,11 @@ function drawOne(m, p, dt, raw) {
     move = 'ground';
     const wall = (s) => G.world?.solid?.(p.p.x + Math.cos(yaw) * s, p.p.y + 1.2 * sc, p.p.z - Math.sin(yaw) * s);
     if (m.seen) {
-      lean = wall(1) ? -0.32 : wall(-1) ? 0.32 : 0;
+      if (wall(1)) {
+        lean = -0.32;
+      } else if (wall(-1)) {
+        lean = 0.32;
+      }
     }
   }
   m.lean = (m.lean || 0) + (lean - (m.lean || 0)) * Math.min(1, raw * 12);
@@ -1084,7 +1133,7 @@ function drawOne(m, p, dt, raw) {
     state.gun = ride ? null : p.w;
     state.fire = !!p.firing || m.shot > 0;
     state.steer = ride ? (ride.steer ?? p.steer ?? 0) : 0;
-    state.fx = ice ? 'ice' : bub ? 'bubble' : on(p, 'dance') ? 'dance' : p.stun > 0.3 ? 'stun' : null;
+    state.fx = fxOf(p, ice, bub);
     state.play = null;
     state.dance = null;
     state.beat = G.audio?.beat;
@@ -1126,11 +1175,7 @@ function drawOne(m, p, dt, raw) {
     if (D && (D.w !== p.w || !p.alive || G.time > D.at + D.len + 0.3)) {
       m.pull = null;
     }
-    const rel = G.mine(p)
-      ? (G.weapons?.reloading?.(p) ?? -1)
-      : m.reload
-        ? clamp((G.time - m.reload.at) / m.reload.len, 0, 1)
-        : -1;
+    const rel = reloadOf(m, p);
     if (rel >= 0 && !m.rel) {
       m.anim.reload((G.mine(p) ? G.weapons.defs[p.w]?.rel || 1 : m.reload.len) * (1 - rel));
     }
@@ -1253,6 +1298,14 @@ function drawTag(m, p) {
   );
 }
 
+// with a dance of your own, every other press of the emote key is that one
+const emoteFor = (dance, n) => {
+  if (!dance) {
+    return EMOTES[n % EMOTES.length];
+  }
+  return n & 1 ? EMOTES[(n >> 1) % EMOTES.length] : dance;
+};
+
 export function init(g) {
   G = g;
   setGrips(G.assets.grips);
@@ -1356,7 +1409,7 @@ export function update(g, dt) {
       n = emoteI++;
     G.send('emote', {
       id: G.me,
-      k: dance ? (n & 1 ? EMOTES[(n >> 1) % EMOTES.length] : dance) : EMOTES[n % EMOTES.length],
+      k: emoteFor(dance, n),
     });
   }
   G.cam.updateMatrixWorld();

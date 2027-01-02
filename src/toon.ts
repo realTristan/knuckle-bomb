@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { PATTERNS as ALL } from './skins/index.ts';
+import { PATTERNS } from './skins/index.ts';
+import type { Skin } from './types/core.ts';
+const ALL = PATTERNS as Skin[];
 // one cel material for everything: vertex colour + aM(gloss, skinnable, unlit); skins are animated in the shader
 // Each skin is a program of its own with only its own code in it, so 50 skins cost no more than the ones being worn.
 // js/skins/README.md lists what a skin's code can use. #rrggbb in it becomes a colour
@@ -89,7 +91,7 @@ float gore(vec3 p,float a){float d=1.;p+=.03*sin(p.yzx*23.)+.012*sin(p.zxy*61.);
 const TIME = { value: 0 },
   HEAT = { value: 0 },
   plain = (s) => (ALL[s]?.color ? s : 0);
-function toon(o = {}) {
+function toon(o: { op?: number; skin?: number; live?: THREE.Vector4 } = {}) {
   const m = new THREE.MeshToonMaterial({
       vertexColors: true,
       gradientMap: RAMP,
@@ -104,7 +106,7 @@ function toon(o = {}) {
   if (S) {
     m.defines = { SKIN: S };
   }
-  const u = (m.userData.u = {
+  const u: Record<string, { value: any }> = (m.userData.u = {
     uF: { value: 0 },
     uC: { value: new THREE.Color('#fff') },
     uT: TIME,
@@ -273,12 +275,12 @@ function FX(n) {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  const at = [
+  const at = ([
     ['iA', 4],
     ['iB', 4],
     ['iC', 4],
     ['iD', 4],
-  ].map(([k, z]) => {
+  ] as [string, number][]).map(([k, z]) => {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(n * z), z);
     a.setUsage(35048);
     g.setAttribute(k, a);

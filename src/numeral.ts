@@ -9,12 +9,13 @@ export function strokes(n) {
   for (const g of ROMAN[n]) {
     const w = WIDE[g],
       at = (v) => +(x + v).toFixed(1);
-    d +=
-      g == 'I'
-        ? `M${at(1.1)} 0v10`
-        : g == 'V'
-          ? `M${at(0)} 0L${at(3.2)} 10L${at(6.4)} 0`
-          : `M${at(0)} 0L${at(6.4)} 10M${at(6.4)} 0L${at(0)} 10`;
+    if (g == 'I') {
+      d += `M${at(1.1)} 0v10`;
+    } else if (g == 'V') {
+      d += `M${at(0)} 0L${at(3.2)} 10L${at(6.4)} 0`;
+    } else {
+      d += `M${at(0)} 0L${at(6.4)} 10M${at(6.4)} 0L${at(0)} 10`;
+    }
     x += w + GAP;
   }
   const w = +(x - GAP).toFixed(1);
