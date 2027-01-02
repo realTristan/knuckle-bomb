@@ -17,7 +17,7 @@ import * as den from './maps/den.ts';
 import { need, asked, here, progress } from './things.ts';
 
 const got = { city, yard, den },
-  KEY = 'kb.map';
+  KEY = 'mm.map';
 let last = '';
 try {
   last = localStorage.getItem(KEY) || '';

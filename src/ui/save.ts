@@ -157,7 +157,7 @@ export function cleanSave() {
 }
 // the game open in two tabs: progress only ever goes up
 export function otherTab(e) {
-  if (e.key != 'knucklebomb' || !e.newValue) {
+  if (e.key != 'monkemadness' || !e.newValue) {
     return;
   }
   try {

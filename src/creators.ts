@@ -28,7 +28,7 @@ export const DAY = 864e5,
 export function key() {
   try {
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
-      return localStorage.getItem('kb-yt-key') || KEY;
+      return localStorage.getItem('mm-yt-key') || KEY;
     }
   } catch {}
   return KEY;

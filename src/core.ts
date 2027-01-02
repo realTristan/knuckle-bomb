@@ -268,7 +268,7 @@ G.save = {
   data: structuredClone(DEF),
   load() {
     try {
-      const d = JSON.parse(localStorage.getItem('knucklebomb') || '{}');
+      const d = JSON.parse(localStorage.getItem('monkemadness') || '{}');
       G.save.data = { ...structuredClone(DEF), ...d, set: { ...DEF.set, ...d.set } };
     } catch {}
     return G.save.data;
@@ -277,7 +277,7 @@ G.save = {
     clearTimeout(saveT);
     saveT = 0;
     try {
-      localStorage.setItem('knucklebomb', JSON.stringify(G.save.data));
+      localStorage.setItem('monkemadness', JSON.stringify(G.save.data));
     } catch {
       // full or blocked storage: say it once, or everything is lost without a word
       if (!warned && G.ui?.toast) {
