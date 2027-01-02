@@ -168,7 +168,7 @@ export default {
     hang(rotor, [[75, 9, 70], [76, 9, 70]]);
     // one main blade came down in the yard and stuck there
     const stuck = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), new Vector3(-1.8, 6.6, -1.6).normalize())
-      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.9));
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.2));
     b.thing('zpower_blade', 83.5, 3.1, 57.2, new Euler().setFromQuaternion(stuck).toArray().slice(0, 3), 2.1); post(84.2, 57.8, .45, 2.5);
     // and what it knocked out of the wall
     for (let i = 0; i < 26; i++) { const x = 70 + r() * 13, z = 58.6 + r() * 3.6, s = .15 + r() * .35; b.thing('zpower_chunk', x, -.04, z, [r() * .5, r() * 6, r() * .5], s * 1.5, i % 3 ? WHITE : TEAL); }
