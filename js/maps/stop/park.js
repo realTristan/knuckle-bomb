@@ -19,6 +19,9 @@ function haunted() {
     if (x == 74 && z == 24) continue;
     if (y == 12 && (x == 74 || z == 24)) s.set(x, y, z, SLIME, { glass: 1 }); else s.set(x, y, z, y == 14 ? BONE : NIGHT);
   }
+  // the fire stairs behind, past the upstairs door to the roof. Bots only find their way up in the open
+  rise(s, 64, 0, 38, 10, 2, 'e', 1, i => i % 2 ? BONE : DUSK);
+  for (let x = 72; x < 76; x++) s.del(x, 10, 37);
   return s;
 }
 // ---------- everything else that breaks
@@ -154,12 +157,12 @@ export default {
     for (let i = 0; i < 3; i++) { const u = x - l / 2 + i * l / 3, w = u + l / 3; b.beam(CANDY, .11, [u, y(u), 0], [w, y(w), 0], .03, 5); }
     b.beam(CREAM, .07, [x, 3, 0], [x, y(x), 0], 0, 4); b.box(GOLD, l - .06, .14, .96, x, 3.04, 0, 0);
   },
-  spawns: [[47.5, -5, 'gap'], [88.5, 5, 'hole'], [87.5, -39, 'grave'], [48, -41, 'gap'], [70, 41.5, 'grave'], [48, 40.5, 'hole']],
+  spawns: [[47.5, -5, 'gap'], [88.5, 5, 'hole'], [87.5, -39, 'grave'], [48, -41, 'gap'], [70.5, 42.5, 'grave'], [48, 40.5, 'hole']],
   crates: [[70.5, -31, 6], [70.5, 27, 5], [46.5, -33], [88, 29], [74.5, 6], [54, -8]],
-  power: [[68.5, -27, 6], [46.5, -31, 5], [72, 29, 10], [68, 1.2], [56, 24], [87, -16], [66, 41], [80.5, -6]],
+  power: [[68.5, -27, 6], [46.5, -31, 5], [72, 29, 10], [68, 1.2], [56, 24], [87, -16], [74.5, 40], [80.5, -6]],
   players: [[59.5, -9], [73.5, 8], [80, -11], [59.5, 30]],
   props: [
-    { k: 'barrel', x: 85, z: 8.5 }, { k: 'barrel', x: 72.5, z: 39.5 }, { k: 'gas', x: 49, z: 9.5 }, { k: 'gas', x: 86.5, z: -1 },
+    { k: 'barrel', x: 85, z: 8.5 }, { k: 'barrel', x: 66, z: 42.5 }, { k: 'gas', x: 49, z: 9.5 }, { k: 'gas', x: 86.5, z: -1 },
     { k: 'ball', x: 73, z: -34 }, { k: 'ball', x: 64.5, z: 2.5 }, { k: 'tire', x: 67, z: -34.5 }, { k: 'tire', x: 84, z: 20.8 },
     { k: 'bell', x: 55.4, z: 30 }, { k: 'vend', x: 62.6, z: 40.5 }, { k: 'trash', x: 53, z: 9 }, { k: 'glass', x: 86.5, z: 26 },
   ],
@@ -389,14 +392,14 @@ export default {
     }
 
     // pumpkins at the doors, webs, and candles upstairs
-    for (const [x, z, s] of [[70.2, 22.4, .6], [74.8, 22.3, .42], [62.4, 28.2, .5], [76.6, 33.4, .55], [63.9, 38.6, .45]]) {
+    for (const [x, z, s] of [[70.2, 22.4, .6], [74.8, 22.3, .42], [62.4, 28.2, .5], [76.6, 33.4, .55], [62.5, 38.4, .45]]) {
       b.ball('#ff8a3c', s, x, s * .75, z, .05, .8, 10); b.cyl('#3f7a45', .07, .1, .25, x, s * 1.5, z, .02, 5);
       for (const u of [-.3, .3]) lights.box(GOLD, s * .24, s * .2, .06, x + u * s, s * .9, z - s * .96, 0);
       lights.box(GOLD, s * .8, s * .14, .06, x, s * .52, z - s * .96, 0);
     }
     for (const [x, z] of [[64.4, 24.4], [74.4, 36.4], [64.4, 36.4]]) for (const y of [3.4, 8.4]) { light(x, y, z, eyes, SLIME); }
     // somebody in a sheet never left
-    b.cyl(CREAM, .42, .85, 1.7, 65, .85, 39.4, .06, 10); b.ball(CREAM, .46, 65, 1.85, 39.4, .06, 1, 10); for (const u of [-.16, .16]) b.ball(INK, .1, 65 + u, 1.95, 39.82, 0, 1.3, 6); post(65, 39.4, .6, 2.2);
+    b.cyl(CREAM, .42, .85, 1.7, 63.5, .85, 42, .06, 10); b.ball(CREAM, .46, 63.5, 1.85, 42, .06, 1, 10); for (const u of [-.16, .16]) b.ball(INK, .1, 63.5 + u, 1.95, 42.42, 0, 1.3, 6); post(63.5, 42, .6, 2.2);
 
     // ---------- bulbs on strings over the midway, and lamps
     const mast = (x, z, h = 7.6) => { b.beam(CREAM, .13, [x, 0, z], [x, h, z], .04, 7); b.ball(CANDY, .24, x, h + .15, z, .04, 1, 7); post(x, z, .18, h); };

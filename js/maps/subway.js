@@ -194,7 +194,7 @@ function toolbox(m, glow, shine) {
   const lamp = (x, z, angle, bad, o) => {
     const c = Math.cos(angle), s = Math.sin(angle), lit = bad ? new Batch() : bulbs, pool = bad ? new Batch() : pools;
     o.cyl(IRON, .11, .2, 4.6, x, 2.3, z, .04, 8); o.cyl(TEAL, .3, .36, .5, x, .25, z, .04, 8);
-    tube(o, IRON, [[x - c * .7, 4.5], [x + c * .7, 4.5]], .07, z);
+    o.beam(IRON, .07, [x - c * .7, 4.5, z - s * .7], [x + c * .7, 4.5, z + s * .7], .03, 5);
     for (const q of [-.7, .7]) { o.cyl('#3d3458', .1, .3, .2, x + c * q, 4.5, z + s * q, .03, 8); lit.ball(LAMP, .24, x + c * q, 4.24, z + s * q, 0, .9, 9); }
     pool.cyl('#ffb861', 2.6, 2.6, .01, x, .075, z, 0, 14);
     post(x, z, .2, 4.6);
