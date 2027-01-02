@@ -1,1 +1,0 @@
-import{a,b,c,d,e,f,g}from"./chunk-VSV4SVM6.js";import"./chunk-7WCWVWMF.js";import"./chunk-7EVA6YZU.js";import"./chunk-A4RL62LA.js";g();export{c as DANCES,a as EMOTES,d as HOLDS,b as SILLY,f as makeAnim,e as setGrips};
