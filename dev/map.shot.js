@@ -1,4 +1,4 @@
-// The pictures of the maps: node dev/map.shot.js folder [map ...]   <id>.webp from above, <id>.eye.webp from the ground. The better one goes to art/maps
+// The pictures of the maps: node dev/map.shot.js folder [map ...]   <id>.webp from above (the one dev/pictures.js takes), <id>.b.webp from the other side, <id>.eye.webp from the ground
 const run = require('./run.js'), fs = require('fs'), [out, ...want] = process.argv.slice(2);
 // maps whose picture needs its own spot: [from, to, angle] for each of the three shots, and how much to brighten it
 const SPOTS = {
@@ -37,6 +37,8 @@ run({ w: 960, h: 600, url: '?skip=audio' }, async p => {
       const shoot = ([at, to], fov) => new Promise(done => { let n = 0; const f = () => {
         if (n++ < 6) return requestAnimationFrame(f);
         for (const o of G.scene.children) if (o.renderOrder == 12) o.visible = false;
+        // nobody so close that they fill the picture
+        for (const q of G.players.values()) { const m = G.monkes.get(q.id); if (m && q.p.distanceTo(at) < 22) m.g.visible = false; }
         cam.fov = fov; cam.aspect = 1.6; cam.updateProjectionMatrix(); cam.position.copy(at); cam.lookAt(to); cam.updateMatrixWorld();
         const fog = G.scene.fog; G.scene.fog = null; G.gl.render(G.scene, cam); G.scene.fog = fog;
         const x = c.getContext('2d'); x.filter = own?.light ? `brightness(${own.light}) saturate(1.1)` : 'none'; x.drawImage(G.gl.domElement, 0, 0, 480, 300); done(c.toDataURL('image/webp', .8));

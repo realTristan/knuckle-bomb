@@ -1,4 +1,4 @@
-// The moving pictures of the dances and jetpack trails on the cards: node dev/extras.shot.js folder   then move them to art/ex
+// The moving pictures of the dances and jetpack trails on the cards: node dev/extras.shot.js folder   then move them to art/ex, or: node dev/pictures.js cards
 // A strip of 24 frames of the real monke, 128 pixels each, that loops without a jump
 const run = require('./run.js'), fs = require('fs'), [out] = process.argv.slice(2);
 run({ w: 500, h: 400, url: '?skip=audio' }, async p => {

@@ -1,4 +1,4 @@
-// The pictures of the Adventure: node dev/story.shot.js folder [map ...]   every panel of js/adventure/missions.js, and the tile
+// The pictures of the Adventure: node dev/story.shot.js folder [map ...]   every panel of js/adventure/missions.js. The tile is in art.shot.js
 const run = require('./run.js'), fs = require('fs'), [out, ...want] = process.argv.slice(2);
 
 // Every panel has a shot of its own, like a comic. x goes right, y up, z to the camera; a monke is about 3.2 high.
@@ -24,7 +24,7 @@ const SHOTS = {
   // from far below
   '4a0': { eye: [.2, .7, 7.8], look: [0, 3.2, 0], fov: 40, roll: -.06, a: [at([-1.5, 1.2, 0], { ry: .2, gun: 'sniper' }), at([1.5, 1.2, -.4], { ry: -.25, gun: 'rpg' })],
     x: [['crate', [-1.5, 0, 0], { s: 1 }], ['crate', [1.5, 0, -.4], { s: 1, ry: .4 }]] },
-  '4a1': { eye: [.5, .8, 7], look: [0, 3.1, 0], fov: 40, roll: -.12, a: [at([-.7, 1.4, 0], { ry: .4, rz: -.15, move: 'jet', v: [0, 6, 0], jet: true })],
+  '4a1': { skip: 12, eye: [.5, .8, 7], look: [0, 3.1, 0], fov: 40, roll: -.12, a: [at([-.7, 1.4, 0], { ry: .4, rz: -.15, move: 'jet', v: [0, 6, 0], jet: true })],
     x: [['nut', [2.4, 0, -2.5], { ry: -.6, pitch: .9, gun: 'shotgun', play: 'rest' }]] },
   '4b0': { eye: [-.4, 1.4, 8], look: [0, 3, -1], fov: 44, roll: .06, a: [at([-1.5, .2, 1.5], { ry: .5, pitch: .9, ...air(-7) }), at([2.3, 4, -4], { ry: -.5, move: 'jet', v: [0, 6, 0], jet: true })] },
   // the good stuff
@@ -36,9 +36,9 @@ const SHOTS = {
   '5b0': { eye: [.3, 4.4, 8.5], look: [.3, 1, 0], fov: 40, roll: .05, a: [at([-1.8, 0, -1.6], { ry: .25, em: 'flex' }), at([.3, .7, .9], { rz: 1.4, ...air(-3) }), at([1, .7, -.4], { rz: -1.4, ...air(-3) })],
     x: [['stars', [-1.9, 1.9, .9]], ['stars', [3.3, 1.9, -.4]]] },
   // the shipment, what is left of it
-  '6a0': { eye: [.3, 3.8, 8.5], look: [0, 1.2, -.5], fov: 42, roll: .03, a: [at([-1.4, 0, .3], { ry: .4, play: 'sad' }), at([1.5, -.5, .3], { s: 1.2, rz: .35, ry: .3 })],
+  '6a0': { skip: 10, eye: [.3, 3.8, 8.5], look: [0, 1.2, -.5], fov: 42, roll: .03, a: [at([-1.4, 0, .3], { ry: .4, play: 'sad' }), at([1.5, -.5, .3], { s: 1.2, rz: .35, ry: .3 })],
     x: [['crate', [3, -.7, -1.8], { rz: -.5, ry: .8 }], ['crate', [.2, -.9, -3], { rx: .5 }]] },
-  '6a1': { eye: [0, 1.2, 7.8], look: [0, 3, 0], fov: 38, roll: -.08, a: [at([-.7, 1.2, 0], { ry: .15, em: 'flex' }), at([-.7, 0, 0], { s: 1 })],
+  '6a1': { skip: 10, eye: [0, 1.2, 7.8], look: [0, 3, 0], fov: 38, roll: -.08, a: [at([-.7, 1.2, 0], { ry: .15, em: 'flex' }), at([-.7, 0, 0], { s: 1 })],
     x: [['crate', [1, 0, -.3], { s: 1.2, ry: .5 }], ['crate', [1.1, 1.44, -.3], { s: .8, ry: -.3 }], ['banana', [-1.9, .45, 1.2], { ry: .6 }]] },
   '6b0': { eye: [.4, 1.1, 7.2], look: [0, 3.05, 0], fov: 40, roll: -.1, a: [at([-1.2, 0, 1], { ry: .6, s: 1.35, em: 'point' }), at([1.5, 0, -.2], { ry: -.6, s: .9, play: 'sad' })] },
   // from above, the way down goes through the hoops
@@ -67,7 +67,7 @@ const SHOTS = {
     x: [['sign', [.3, -.5, -2.4], { rz: -.75 }]] },
   '12a0': { eye: [.1, 2.2, 7], look: [0, 2.3, 0], fov: 36, roll: .04, a: [at([-1.2, 0, 0], { s: 1.1 }), at([1.3, 0, .5], { ry: -.9, pitch: .1 })] },
   // they come running
-  '12a1': { eye: [0, .8, 8.2], look: [0, 2.5, 0], fov: 42, roll: -.1, a: [at([-2, 0, .9], { ry: .15, ...run_(7) }), at([.4, 0, -.6], { gun: 'shotgun', ...run_(6) }), at([2.5, 0, -1.2], { ry: -.15, gun: 'rpg', ...run_(6) })] },
+  '12a1': { skip: 12, eye: [0, .8, 8.2], look: [0, 2.5, 0], fov: 42, roll: -.1, a: [at([-2, 0, .9], { ry: .15, ...run_(7) }), at([.4, 0, -.6], { gun: 'shotgun', ...run_(6) }), at([2.5, 0, -1.2], { ry: -.15, gun: 'rpg', ...run_(6) })] },
   '12b0': { eye: [.2, 1.4, 7], look: [0, 2.3, 0], fov: 40, roll: .07, a: [at([-1.3, 0, -1.4], { s: 1.2 }), at([.8, 0, 1], { ry: .15, gun: 'minigun' })] },
   '13a0': { eye: [0, 2, 8.5], look: [0, 2.4, 0], fov: 36, roll: -.03, a: [at([-1.5, 0, .8], { ry: .35, em: 'laugh' }), at([1.5, 0, -.5], { s: 1.3, ry: -.2 })] },
   '13a1': { eye: [-.6, 2.6, 7.5], look: [.1, 2.2, 0], fov: 38, roll: -.08, a: [at([-1.6, 0, .8], { ry: 1.15, gun: 'rpg' }), at([2.3, 0, -.4], { ry: -.8 })] },
@@ -88,7 +88,6 @@ const SHOTS = {
   '15b1': { eye: [.1, 2.4, 6.8], look: [0, 2.3, 0], fov: 38, roll: -.1, a: [at([-1.3, 0, 1.3], { ry: .75, em: 'point' }), at([1.7, -.3, -.6], { ry: -.5, play: 'sad' }), at([.3, 2.5, 1], { rz: .8 })] },
   '15b2': { eye: [0, 2.8, 10.5], look: [0, 2.2, 0], fov: 40, roll: -.05, a: [at([-3, 0, -.2], { ry: .3, em: 'floss' }), at([-1, 0, .4], { play: 'victory' }), at([1.1, 0, .9], { em: 'disco' }), at([3, 0, -.2], { ry: -.3, em: 'clap' })],
     x: [['confetti', [0, 3.2, 0], { s: 1.8 }]] },
-  tile: { eye: [.6, 2.2, 10.5], look: [0, 1.5, 0], fov: 30, roll: 0, a: [at([0, 0, 0], { ry: .25, em: 'flex' })] },
 };
 // where the light is poor
 const LIFT = { volcano: 1.9, lair: 1.6, ship: 1.7, moon: 1.35, temple: 1.15 };
@@ -97,7 +96,6 @@ run({ w: 960, h: 720, url: '?skip=audio' }, async p => {
   await p.evaluate(() => { G.save.data.set.quality = 'high'; G.save.data.set.sky = 'day'; });
   const maps = { lair: 'mansion', moon: 'space' };
   const list = await p.evaluate(async () => (await import('/js/adventure/missions.js')).MISSIONS.flatMap((m, i) => [['a', m.intro], ['b', m.outro]].flatMap(([s, l]) => l.map(([bg, who], k) => [`${i + 1}${s}${k}`, bg, who]))));
-  list.push(['tile', 'city', ['*baron:grin']]);
   for (const bg of [...new Set(list.map(l => l[1]))].filter(b => !want.length || want.includes(b))) {
     await p.evaluate(async map => {
       if (G.mode != 'menu') G.leave();
@@ -105,6 +103,8 @@ run({ w: 960, h: 720, url: '?skip=audio' }, async p => {
       await G.maps.go('match', map);
       await new Promise(f => setTimeout(f, 2500));
       G.rules.hit = () => {};
+      // no parked car or helicopter in the way
+      G.vehicles.clear(1e9);
       for (const q of [...G.players.values()]) if (q.id != G.me) { G.players.delete(q.id); G.local('gone', { id: q.id }); }
       window.spots = null;
     }, maps[bg] || bg);
@@ -192,12 +192,12 @@ run({ w: 960, h: 720, url: '?skip=audio' }, async p => {
         }
         // the best of them from which nothing of the map is between the camera and anybody
         const things = [];
-        G.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && o.frustumCulled && ![o.material].flat()[0].transparent) things.push(o); });
+        G.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && (o.frustumCulled || o.isInstancedMesh) && ![o.material].flat()[0].transparent) things.push(o); });
         G.scene.add(stage);
         const ray = new T.Raycaster(), eye = G.V(), to = G.V();
         const stand = q => { stage.position.set(q.x, q.y, q.z); stage.rotation.y = q.a; stage.updateMatrixWorld(true); };
         let best = null, fewest = 1e9;
-        for (const q of window.spots.slice(0, 60)) {
+        for (const q of window.spots.slice(S.skip || 0, 200)) {
           stand(q);
           stage.localToWorld(eye.fromArray(S.eye));
           let bad = W.solid(eye.x, eye.y, eye.z) ? 20 : 0;
