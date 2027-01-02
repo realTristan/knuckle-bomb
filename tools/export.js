@@ -7,7 +7,7 @@
 // node export.js thing_shop_   the things of tools/things/shop.js: bakes them into js/things/shop.data.js and js/data/thing_shop.*.bin.
 //                           thing_shop_turret bakes only that one. Groups never touch each other's files
 // Needs three and meshoptimizer in tools/node_modules. Writes js/assets.data.js (the list) and js/data/*.bin (the meshes)
-const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process');
+const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process'),{shots,boxOf,apart}=require('./ragged.js');
 process.chdir(__dirname);
 const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'',GROUP=/^thing_([a-z0-9]+)_/.exec(ARGS[0]||'')?.[1]||'';
 const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
@@ -22,17 +22,34 @@ function forge(extra='',give=''){
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
+// the corners that stay may move and take new colours to fit the shape they stand for, or eyes and teeth come out ragged
 function simplify(S,r,tris){
- const P=new Float32Array(r.P0),n=P.length/3,extra=r.W?r.W.groups:[],step=7+extra.length,at=new Float32Array(n*step);
+ const P=Float32Array.from(r.P0),n=P.length/3,extra=r.W?r.W.groups:[],step=7+extra.length,at=new Float32Array(n*step);
  for(let i=0;i<n;i++){
   at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*step);
   extra.forEach((g,j)=>at[i*step+7+j]=g[i]);
  }
- let I=new Uint32Array(r.I0);
- const q=r.W?1:.5,wt=[.25,.25,.25,q,q,q,.2,...extra.map(()=>.25)];
- const lock=new Uint8Array(r.K0);
- for(const err of[.05,.12,.3])if(I.length>tris*3*1.03)I=S.simplifyWithAttributes(I,P,3,at,step,wt,lock,tris*3,err,[])[0];
- return I;
+ const q=r.W?1:.5,I=new Uint32Array(r.I0),[k]=S.simplifyWithUpdate(I,P,3,at,step,[.1,.1,.1,q,q,q,.2,...extra.map(()=>.25)],new Uint8Array(r.K0),Math.round(tris)*3,1,[]);
+ return fitted(P,at,step,r,I.slice(0,k));
+}
+// a corner that moved takes no colour its loose piece never had, or thin pieces get green and blue fringes
+function fitted(P,at,step,r,I){
+ const N0=Float32Array.from(r.N0),C0=Float32Array.from(r.C0),up=new Int32Array(P.length/3).map((_,i)=>i),find=i=>{while(up[i]!=i)i=up[i]=up[up[i]];return i},span=new Map();
+ for(let i=0;i<r.I0.length;i+=3){const a=find(r.I0[i]);up[find(r.I0[i+1])]=a;up[find(r.I0[i+2])]=a}
+ for(const i of r.I0){const k=find(i);let q=span.get(k);if(!q)span.set(k,q=[1,1,1,0,0,0]);for(let j=0;j<3;j++){const v=r.C0[i*3+j];if(v<q[j])q[j]=v;if(v>q[j+3])q[j+3]=v}}
+ for(const i of new Set(I)){const a=at.subarray(i*step),l=Math.hypot(a[0],a[1],a[2])||1,q=span.get(find(i));for(let j=0;j<3;j++){N0[i*3+j]=a[j]/l;C0[i*3+j]=Math.min(q[j+3],Math.max(q[j],a[3+j]))}}
+ return{...r,P0:P,N0,C0,I};
+}
+// slims a mesh to the triangles asked for, and looks at it (ragged.js). One that comes out ragged gets more of them, up to
+// twice as many. A big part of a zombie a third more, because many stand about at once
+const GOOD=2.5;
+function slim(S,r,tris,zombie){
+ const box=boxOf(r.P0),want=shots(r.P0,r.C0,r.I0,box);let best;
+ for(const more of zombie?tris<600?[1,1.33,1.7,2.2]:[1,1.15,1.33]:[1,1.2,1.45,1.7,2]){
+  for(const f of zombie?[fit,simplify]:[simplify]){const q=f(S,r,tris*more);q.bad=apart(want,shots(q.P0,q.C0,q.I,box));if(!best||q.bad<best.bad*(best.I.length<q.I.length*.95?.85:1))best=q}
+  if(best.bad<GOOD||best.I.length>=r.I0.length*.95)break;
+ }
+ return best;
 }
 
 // the zombies have very few triangles each. So every loose piece gets its own share (the small ones more than their size,
@@ -52,11 +69,10 @@ function pieces(P,I,tris,least){
  return list;
 }
 function fit(S,r,tris){
- const P=new Float32Array(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
+ const P=Float32Array.from(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
  for(let i=0;i<n;i++)at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*7);
  for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
- r.P0=P;for(let i=0;i<n;i++){const a=at.subarray(i*7),l=Math.hypot(a[0],a[1],a[2])||1;for(let j=0;j<3;j++){r.N0[i*3+j]=a[j]/l;r.C0[i*3+j]=a[3+j]}}
- return new Uint32Array(out);
+ return fitted(P,at,7,r,new Uint32Array(out));
 }
 
 // quantise: 16 bit positions, 8 bit normals and colours, outlined triangles first
@@ -100,7 +116,8 @@ async function worker(){
  process.on('message',k=>{
   const t=Date.now(),j=J[k];let r;try{r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
   if(j.o.weigh)r.W=j.o.weigh(r);
-  process.send({k,raw:r.I0.length/3,...pack(r,/^zombie_/.test(k)?fit(S,r,j.tris):simplify(S,r,j.tris)),ms:Date.now()-t},()=>{});
+  const q=slim(S,r,j.tris,/^zombie_/.test(k));
+  process.send({k,raw:r.I0.length/3,bad:+q.bad.toFixed(1),...pack(q,q.I),ms:Date.now()-t},()=>{});
  });
  process.send({ready:1},()=>{});
 }
@@ -243,7 +260,7 @@ function pool(todo,made){
    w.on('message',m=>{
     if(m.ready)return next();
     made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
-    console.log(m.k,m.raw,'->',m.meta.t/3,m.ms+'ms');next();if(!--left)done();
+    console.log(m.k,m.raw,'->',m.meta.t/3,'ragged',m.bad,m.ms+'ms');next();if(!--left)done();
    });
   }
  });
@@ -263,5 +280,5 @@ async function main(){
  for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
-if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze,far};
+if(require.main!==module)module.exports={forge,slim,pack,order,squeeze,far};
 else WORK?worker():(GROUP?things():main()).catch(e=>{console.error(e.message);process.exit(1)});

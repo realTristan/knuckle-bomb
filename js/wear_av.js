@@ -87,6 +87,10 @@ export const AV = {
     B.dove.rotation.y = sin(t * .7) > .3 ? .7 : -.3;
     B.beak.rotation.x = q < 1.2 ? .5 * Math.abs(sin(q * 10)) : 0;
   },
+  // prestige 1 to 5: 59 hazmat, 60 cobra, 61 hitman, 62 demon, 63 kraken
+
+  // prestige 6 to 10: 64 clock, 65 warlord, 66 stareater, 67 reaper, 68 apegod
+
 };
 
 // one glass for everybody: clear in the middle, bright at the rim, with a window shine

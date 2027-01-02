@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require(
 process.chdir(__dirname);
 const X=require('./export.js'),args=process.argv.slice(2),WORK=args[0]=='--worker';
 const LIST=path.resolve('../js/avatars.data.js'),DIR=path.resolve('../js/data/fits');
-const NAMES=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue'];
+const NAMES=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod'];
 const jobs=F=>F.AVJOB();
 const load=()=>X.forge(fs.readFileSync('wear_av.js','utf8'),',AVJOB');
 const packOf=k=>/^arm/.test(k)?'arm_'+k.split('_')[1]:'m'+k.slice(1);
@@ -16,7 +16,7 @@ async function worker(){
  process.on('message',k=>{
   const j=J[k],r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw;
   if(j.o.weigh)r.W=j.o.weigh(r);
-  const q=X.pack(r,X.simplify(S,r,j.tris));
+  const w=X.slim(S,r,j.tris),q=X.pack(w,w.I);
   process.send({k,raw:r.I0.length/3,bones:j.o.bones,...q});
  });
  process.send({ready:1});
@@ -24,7 +24,7 @@ async function worker(){
 
 async function main(){
  const F=load(),J=jobs(F),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier'),{MeshoptEncoder:E}=await import('meshoptimizer/encoder');await S.ready;await E.ready;
- const want=new Set(args.map(n=>{const i=NAMES.indexOf(n);if(i<0)throw Error('no outfit '+n+', one of: '+NAMES.join(' '));return 35+i}));
+ const want=new Set(args.map(n=>{const i=NAMES.indexOf(n);if(i<0)throw Error('no outfit '+n+', one of: '+NAMES.join(' '));return i<12?35+i:47+i}));
  const old=fs.existsSync(LIST)?JSON.parse(fs.readFileSync(LIST,'utf8').replace(/^[^{]*/,'').replace(/;\s*$/,'')):{packs:{},mesh:{},rigs:[]};
  const todo=Object.keys(J).filter(k=>!want.size||want.has(+k.split('_')[1])||!old.mesh[k]),made={};
  await new Promise(done=>{

@@ -1,4 +1,4 @@
-// Twelve more outfits, places 35 to 46 in FITS of js/core.js. Read by avatars.js, after bodies.js and wear.js.
+// Twelve more outfits, places 35 to 46 in FITS of js/core.js, and the ten of the prestiges, places 59 to 68. Read by avatars.js, after bodies.js and wear.js.
 // Same toolbox and tags as wear.js. Their bones are moved by js/wear_av.js
 const AVJOB=(()=>{
 const GOLD={m:1,cl:1},OWN={keep:1};
@@ -350,9 +350,15 @@ NEW.statue={flat:1,glove:'#b9bdca',shoe:'#a4a9b8',sole:'#8a8fa0',cuff:'#c9ccd8',
   p_(U(0,[-1,1].map(s=>Cp(at(s*.055,.02,0),at(s*.065,-.07,.03),.022))),'#ff7a6a',{tag:'@dove',keep:1,cs:.4,nl:1});
  }};
 
-// places in FITS
-const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue'];
-ORDER_.forEach((n,i)=>{CLOTHES['av_'+n]=NEW[n];WEAR[35+i]={fit:'av_'+n,hat:null}});
+// ========== prestige 1 to 5 ==========
+// (hazmat cobra hitman demon kraken go here)
+
+// ========== prestige 6 to 10 ==========
+// (clock warlord stareater reaper apegod go here)
+
+// places in FITS: twelve from 35 on, the prestige ones from 59 on
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod'],PLACE=i=>i<12?35+i:47+i;
+ORDER_.forEach((n,i)=>{if(!NEW[n])return;CLOTHES['av_'+n]=NEW[n];WEAR[PLACE(i)]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
 const stone=p=>{if(p.o.keep)return p;
  // carved eyes are pale: what was painted black on an eyeball is only scored into the stone
@@ -365,7 +371,7 @@ const covered=L=>{const i=L.findIndex(p=>p.o.tag=='fur'),tip=L[i+1];if(i<0)retur
 const SLIT=mk((x,y,z)=>2.08-y,[-9,2,-9,9,9,9]);
 const wrapped=L=>L.flatMap(p=>p.o.tag!='face'?[p]:p.c=='#3fa9ff'||p.f.b[4]<2.1||p.f.b[3]-p.f.b[0]>1&&p.f.b[4]-p.f.b[1]<.6?[]:[{...p,f:In(.01,p.f,SLIT)}]);
 return()=>{const J=JOBS(),out={};
- for(const k in J){const f=+(/^(?:[mt]\d+|arm[LR]r)_(\d+)$/.exec(k)?.[1]??-1);if(f<35||f>46)continue;const j=out[k]=J[k],orig=j.parts;
+ for(const k in J){const f=+(/^(?:[mt]\d+|arm[LR]r)_(\d+)$/.exec(k)?.[1]??-1);if(f<35||f>46&&f<59||!WEAR[f])continue;const j=out[k]=J[k],orig=j.parts;
   if(/^m/.test(k)&&f!=46)j.parts=()=>f==37?wrapped(covered(orig())):covered(orig());
   if(f==46)j.parts=()=>orig().map(stone);
   // thin and busy things need more triangles than a plain suit
