@@ -1,6 +1,6 @@
 // Colours, neon letters and small things every part of Last Stop is made of
-import { ConeGeometry } from 'three';
-import { Plan, building, hash, CREAM } from '../../world/build.js';
+import { ConeGeometry, Euler, Quaternion, Vector3 } from 'three';
+import { building } from '../../world/build.js';
 
 export const DIRT = '#8a7260', PATCH = ['#93785f', '#7f6a5c', '#8c8a55', '#75805a'], ROAD = '#564a64', PAINT = '#f4e4c0', LINE = '#ffc23d';
 export const STEEL = '#8d93a8', IRON = '#514868', RUST = ['#b5653f', '#9a5236'], PLANK = ['#b57d52', '#96603f', '#a8704a'], WOOD = '#7a5645', DEAD = '#5c4660';
@@ -52,4 +52,20 @@ export function house(name, x, z, w, d, paint, glass, o) {
 // only the posts of a frame reach the ground, so that it is open all round
 export function bare(s, x, z, w, d) {
   for (const q of [...s.cells.values()]) if (!q.y && (q.x == x || q.x == x + w - 1 || q.z == z || q.z == z + d - 1) && !s.cells.has(q.x + ',1,' + q.z)) s.del(q.x, 0, q.z);
+}
+
+// ---------- bones in parts. (x, y, z): the hips. lean: head forward. A limb hangs down, [forward, out to its side]
+const UP = new Vector3(0, 1, 0), E = new Euler(), turned = (yaw, rx, rz = 0) => new Quaternion().setFromAxisAngle(UP, yaw).multiply(new Quaternion().setFromEuler(E.set(rx, 0, rz)));
+const angles = q => E.setFromQuaternion(q).toArray().slice(0, 3);
+// gives back: where the hands are, a point by the chest [u, up, forward] and how the chest is turned
+export function skeleton(b, x, y, z, yaw, { size = 1, lean = 0, legs = [[0, 0], [0, 0]], arms = [[0, .1], [0, .1]] } = {}) {
+  const chest = turned(yaw, lean), tilt = angles(chest);
+  const at = (u, v, w, q = chest, from = [x, y, z]) => new Vector3(u, v, w).multiplyScalar(size).applyQuaternion(q).toArray().map((t, i) => t + from[i]);
+  b.thing('extra_skel_ribs', x, y, z, tilt, size).thing('extra_skel_skull', ...at(0, .52, 0), tilt, size);
+  const hands = [-1, 1].map((s, i) => {
+    const leg = turned(yaw, -legs[i][0], s * legs[i][1]), arm = turned(yaw, -arms[i][0], s * arms[i][1]), hip = at(s * .11, 0, 0), shoulder = at(s * .26, .5, 0);
+    b.thing('extra_skel_leg', ...hip, angles(leg), size).thing('extra_skel_arm', ...shoulder, angles(arm), size);
+    return at(0, -.6, .05, arm, shoulder);
+  });
+  return { hands, at, tilt };
 }

@@ -3,6 +3,7 @@
 import { InstancedMesh, Matrix4, Quaternion, TorusGeometry, Euler } from 'three';
 import { V } from '../../core.js';
 import { Batch, Plan, rise, blockAt, hash, mats, CREAM } from '../../world/build.js';
+import { geo } from '../../things.js';
 import { IRON, STEEL, PLANK, LAMP, LINE, flat, disc, frame, word } from './kit.js';
 
 const RUST = ['#b5653f', '#9a5236'], TEAL = ['#4f8f8c', '#437c7e'], GOLD = ['#efb743', '#d99c32'], PANE = '#2c3350', RUBBER = '#2c2344';
@@ -123,7 +124,7 @@ export default {
     b.box(c[0], w, .42, 1.05, x, 3.24, 0, .04, [0, 0, tip]);
     if (w > 2) b.box(PANE, w * .45, .3, .9, x + (n % 2 ? .3 : -.3), 3.58, 0, .04, [0, 0, tip]);
     if (w > 2) b.box(c[1], w * .38, .1, .96, x + (n % 2 ? .3 : -.3), 3.77, 0, .03, [0, 0, tip]);
-    if (w > 1) for (const s of [-1, 1]) for (const [c, q, d] of [[RUBBER, .31, 1.2], [STEEL, .12, 1.26]]) b.cyl(c, q, q, d, x + s * w * .32, 3.2, 0, q > .2 ? .04 : 0, 10, [Math.PI / 2, 0, 0]);
+    if (w > 1) for (const s of [-1, 1]) for (const v of [-.53, .53]) b.thing('shared_wheel', x + s * w * .32, 3.2, v, Math.PI / 2, .39);
   },
   spawns: [[-38, -87, 'gap'], [-29, -69, 'hole'], [-40, -49, 'gap'], [16, -87, 'hole'], [27, -89, 'gap'], [40, -49, 'hole'], [17, -64, 'hole']],
   crates: [[-27, -74.5, 5], [33, -70.5, 10], [8, -87, 0], [-8, -71, 0], [-29, -50, 5], [13, -63, 0]],
@@ -149,16 +150,15 @@ export default {
     // loose bits at the feet of the piles
     for (const [x, z, n] of [[-31, -72, 9], [-22, -66, 7], [-14, -88, 9], [24, -90, 8], [-43, -63, 6], [42, -64, 6], [-43, -90, 7], [43, -90, 6], [20, -46.5, 6]]) for (let i = 0; i < n; i++) {
       const u = x + (r() - .5) * 2.6, v = z + (r() - .5) * 1.8, k = r();
-      if (k < .25) b.add(new TorusGeometry(.4, .17, 5, 9), RUBBER, b.at(u, .18, v, Math.PI / 2 + r() * .3, 0, 0), .03);
+      if (k < .25) b.thing('shared_wheel', u, .17, v, [r() * .3, 0, Math.PI / 2], .71);
       else b.box([RUST[0], TEAL[0], IRON, GOLD[1]][i % 4], .35 + r() * .7, .1 + r() * .25, .25 + r() * .5, u, .1 + r() * .16, v, .03, [r() - .5, r() * 3, r() - .5]);
     }
 
     // ---------- tyres: towers of them, and two fat ones that throw you up
-    const tyre = new TorusGeometry(.78, .36, 6, 12).rotateX(Math.PI / 2);
     const towers = [[-27, -85.5, 9], [-25, -87, 6], [23, -88.5, 11], [21.2, -87.4, 5], [29.5, -48, 10], [31.6, -47.6, 7], [-43, -48, 8], [-14, -90, 7], [42.6, -47, 12]];
     towers.forEach(([x, z, n], j) => {
       let u = x, v = z;
-      for (let i = 0; i < n; i++) { u += (r() - .5) * .2; v += (r() - .5) * .2; b.add(tyre.clone(), i == n - 1 && j % 2 ? TEAL[0] : j % 3 == 0 && i % 4 == 2 ? '#4a3f66' : RUBBER, b.at(u, .36 + i * .68, v), .045); }
+      for (let i = 0; i < n; i++) { u += (r() - .5) * .2; v += (r() - .5) * .2; b.thing('shared_wheel', u, .36 + i * .68, v, [0, i * 2.4 + j, Math.PI / 2], 1.4, i == n - 1 && j % 2 ? TEAL[0] : j % 3 == 0 && i % 4 == 2 ? GOLD[1] : ''); }
       post(x, z, 1.1, n * .68);
     });
     for (const [x, z, up] of [[-24, -81, 20], [26.5, -72, 25]]) {
@@ -167,13 +167,11 @@ export default {
       disc(g, GOLD[0], 1.15, x, z, .08, 18); disc(g, IRON, .8, x, z, .085, 18); disc(g, GOLD[0], .4, x, z, .09, 14);
       m.pads.push({ p: V(x, 0, z), r: 1.5, up });
     }
-    tyre.dispose();
 
     // ---------- oil barrels in their corners
     for (const [x, z, n] of [[39, -47.5, 5], [-43, -84, 4], [-19.8, -47, 3], [27, -82.5, 3], [-9, -90, 4]]) for (let i = 0; i < n; i++) {
       const u = x + [0, 1.05, .5, -.55, 1.6][i], v = z + [0, .1, .95, .85, 1][i], c = [TEAL[0], RUST[0], GOLD[0]][(i + n) % 3];
-      b.cyl(c, .48, .48, 1.4, u, .7, v, .05, 10);
-      for (const y of [.35, 1.05]) b.cyl(IRON, .51, .51, .1, u, y, v, 0, 10);
+      b.thing('shared_drum', u, 0, v, Math.atan2(-u, -68 - v), .93, c);
       post(u, v, .5, 1.45);
     }
 
@@ -206,7 +204,7 @@ export default {
     hook.beam(IRON, .09, [0, 0, 0], [0, -9.6, 0], .03, 5);
     hook.cyl(RUST[1], .5, .9, .6, 0, -9.9, 0, .05, 12); hook.cyl(IRON, 1.7, 1.7, .8, 0, -10.6, 0, .07, 16); hook.cyl(GOLD[0], 1.74, 1.74, .22, 0, -10.5, 0, 0, 16);
     hook.box(TEAL[0], 4.4, .75, 1.9, 0, -11.55, 0, .07, [0, .25, .12]); hook.box(PANE, 2, .6, 1.7, -.1, -12.2, 0, .06, [0, .25, .12]); hook.box(TEAL[1], 1.7, .14, 1.76, -.2, -12.55, -.02, .04, [0, .25, .12]);
-    for (const [u, v] of [[-1.5, -.95], [1.5, -.95], [-1.5, .95], [1.5, .95]]) hook.cyl(RUBBER, .46, .46, .34, u + v * .25, -11.9 + u * .12, v - u * .25, .05, 10, [Math.PI / 2, 0, .25]);
+    for (const [u, v] of [[-1.5, -.95], [1.5, -.95], [-1.5, .95], [1.5, .95]]) hook.thing('shared_wheel', u + v * .25, -11.9 + u * .12, v - u * .25, Math.PI / 2 + .25, .575);
     for (const s of [-1, 1]) spark.ball('#8ff4ff', .17, s * 1.75, -10.9, 0, 0, 1, 6);
     const swing = group(tip.x, H, tip.z, hook.mesh(mats.decor, true), odd(spark.mesh(glow), 8));
     root.add(swing);
@@ -253,7 +251,7 @@ export default {
 
     // ---------- the bus: wheels on its underside, lamps at its ends
     const under = new Batch(), eyes = new Batch();
-    for (const x of [4, 12]) for (const y of [1, 3.1]) { under.cyl(RUBBER, .85, .85, .4, x, y, -83.86, .06, 14, [Math.PI / 2, 0, 0]); under.cyl(STEEL, .34, .34, .48, x, y, -83.86, .03, 9, [Math.PI / 2, 0, 0]); }
+    for (const x of [4, 12]) for (const y of [1, 3.1]) under.thing('shared_wheel', x, y, -83.86, Math.PI / 2, 1.06);
     under.beam(RUST[1], .13, [4, 2, -83.8], [12, 2.3, -83.8], .03, 6);
     for (const y of [1, 3]) for (const x of [1.96, 14.04]) eyes.ball('#fff0b0', .2, x, y, -84.5, 0, 1, 8);
     hang(under.mesh(mats.decor, true), [[4, 1, -85], [12, 3, -85]]); hang(eyes.mesh(glow), [[2, 1, -85], [13, 1, -85]]);
@@ -273,7 +271,7 @@ export default {
     // ---------- small stories: a bath on the canyon wall with its duck, a traffic light nobody obeys
     const bath = new Batch();
     bath.box(CREAM, 2.2, .7, 1.2, -31, 5.45, -75, .06); bath.box('#8fdcea', 1.9, .06, .9, -31, 5.82, -75, 0);
-    bath.ball(GOLD[0], .3, -31.3, 6.02, -75, .04, .8, 9); bath.ball(GOLD[0], .2, -31.1, 6.35, -75, .04, 1, 8); bath.box('#ff8a3c', .22, .09, .18, -30.86, 6.32, -75, .02);
+    bath.thing('extra_duck', -31.15, 5.83, -75, Math.PI / 2, .65);
     hang(bath.mesh(mats.decor, true), [[-32, 4, -75], [-31, 4, -75]]);
     b.cyl(IRON, .12, .16, 4.4, -10.4, 2.2, -79, .04, 7); post(-10.4, -79, .18, 4.4);
     b.box(RUBBER, .7, 1.8, .6, -10.4, 5, -79, .06, [0, 0, .24]);
@@ -292,11 +290,11 @@ export default {
     for (const [x, z, a, bad] of [[-10.6, -56, -.4, 0], [19.5, -83, 2.4, 0], [-37, -57, .6, 1], [38.5, -63, 2.8, 0], [-36, -79.5, -.9, 0]]) lamp(x, z, a, bad, b);
 
     // ---------- the wheels of the stacked cars, all in one go. Each goes with the block it is on
-    const proto = new Batch().cyl(RUBBER, .35, .35, .3, 0, 0, 0, .045, 10).cyl(STEEL, .16, .16, .36, 0, 0, 0, 0, 7).mesh(mats.decor);
-    const tyres = new InstancedMesh(proto.geometry, mats.decor, wheels.length), ink = new InstancedMesh(proto.children[0].geometry, mats.ink, wheels.length);
+    const [hoop, line] = geo('shared_wheel');
+    const tyres = new InstancedMesh(hoop, mats.decor, wheels.length), ink = new InstancedMesh(line, mats.ink, wheels.length);
     const list = wheels, place = (i, on) => {
       const w = list[i];
-      M4.compose(P.set(w.x, w.y, w.z), Q.setFromEuler(E.set(w.along ? Math.PI / 2 : 0, 0, w.along ? 0 : Math.PI / 2)), S.setScalar(on ? 1 : 0));
+      M4.compose(P.set(w.x, w.y, w.z), Q.setFromEuler(E.set(0, w.along ? Math.PI / 2 : 0, 0)), S.setScalar(on ? .44 : 0));
       tyres.setMatrixAt(i, M4); ink.setMatrixAt(i, M4);
       w.on = on;
       tyres.instanceMatrix.needsUpdate = ink.instanceMatrix.needsUpdate = true;

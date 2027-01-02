@@ -1,7 +1,7 @@
 // The motel: two floors of rooms in an L round a dry pool, reception, a laundry and the neon on its mast.
-import { Group, TorusGeometry } from 'three';
+import { TorusGeometry } from 'three';
 import { Plan, Batch, rise, tidy, hash, mats, INK, CREAM } from '../../world/build.js';
-import { IRON, STEEL, RED, PINK, LIME, SKYBLUE, BANANA, LAMP, PAINT, FONT, word, tube, frame, flat, disc, wreck } from './kit.js';
+import { IRON, STEEL, RED, PINK, LIME, SKYBLUE, BANANA, LAMP, PAINT, FONT, word, tube, frame, flat, disc, wreck, skeleton } from './kit.js';
 
 // coral walls, teal doors, plum roofs, cream
 const CORAL = '#e4907c', CORAL2 = '#d67e72', TEAL = '#2f9497', TEAL2 = '#5fc0bb', PLUM = '#6d466c', TILE = '#f3e3c8';
@@ -152,7 +152,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     if (tip < 1) b.ball(BANANA, .13, x + .45, 1.4, z + .6, .03, 1, 7);
   }
   // a television that left by the window
-  b.box(IRON, 1.3, 1, 1.1, -83, .5, -1.4, .06, [0, .5, .3]); b.box('#9fe8d0', .1, .7, .8, -82.4, .55, -1.7, 0, [0, .5, .3]);
+  b.thing('extra_tv', -83, .16, -1.4, [0, .5 + Math.PI / 2, .3], .6);
   for (let i = 0; i < 7; i++) b.box('#ffd98a', .3, .04, .18, -84.6 + i * .33, .06, -.6 - (i % 3) * .7, 0, i);
 
   // gallery rails with washing on them
@@ -215,7 +215,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   hang(board.mesh(mats.decor, true), [[-73, 4, 26], [-66, 4, 26]]); hang(cs, [[-73, 4, 26], [-66, 4, 26]]);
 
   // ---------- the trailer: a wheel, a stove pipe, deck lights
-  for (const z of [29.8, 34.2]) b.cyl('#2c2344', .6, .6, .4, -47.6, .6, z, .05, 12, [Math.PI / 2, 0, 0]);
+  for (const z of [29.8, 34.2]) b.thing('shared_wheel', -47.6, .6, z, Math.PI / 2, .75);
   b.beam(STEEL, .18, [-47.5, 4, 33], [-47.5, 5.4, 33], .04, 7);
   const fairy = new Batch();
   for (let i = 0; i < 8; i++) fairy.ball([RED, BANANA, LIME, SKYBLUE][i % 4], .14, -52.6 + i * .85, 3.5 - Math.sin(i / 7 * Math.PI) * .3, 29.7, 0, 1.3, 6);
@@ -266,12 +266,8 @@ function letter(b, ch, x, y, u, c, r) {
 // the way the mast looks: at the gate by the road and up the plot
 const FACE = 1.05;
 
-function bed(b, x, z, c, yaw = 0, y = 0) {
-  const cos = Math.cos(yaw), sin = Math.sin(yaw), at = (u, v) => [x + cos * u + sin * v, z - sin * u + cos * v];
-  const part = (col, w, h, d, u, py, v, ink = .04) => { const [px, pz] = at(u, v); b.box(col, w, h, d, px, y + py, pz, ink, yaw); };
-  part('#7a5645', 2.4, .4, 1.7, 0, .25, 0); part(CREAM, 2.3, .22, 1.6, 0, .56, 0); part(c, 1.5, .16, 1.72, .38, .72, 0);
-  part('#fff', .55, .24, 1.2, -.82, .76, 0, .03); part('#7a5645', .2, 1.3, 1.8, -1.25, .65, 0);
-}
+// yaw 0: the head to the west
+const bed = (b, x, z, c, yaw = 0, y = 0) => b.thing('shared_bed', x, y, z, yaw + Math.PI / 2, .72, c);
 // a bath with green in it and a hand
 function tub(b, x, z, y = 0) {
   b.box(CREAM, 1.3, .7, 2.4, x, y + .45, z, .06); b.box('#8fd45a', 1.05, .1, 2.15, x, y + .81, z, 0);
@@ -281,15 +277,11 @@ function tub(b, x, z, y = 0) {
 }
 // bones in sunglasses with a drink
 function deckchair(b, x, z) {
-  const bone = '#efe6d2';
-  b.box(TEAL, 2.3, .14, 1, x, .5, z, .04); b.box(TEAL, .14, 1.3, 1, x - 1.25, 1, z, .04, [0, 0, .45]);
-  for (const u of [-.9, .9]) for (const v of [-.42, .42]) b.beam(CREAM, .07, [x + u, 0, z + v], [x + u, .5, z + v], .02, 5);
-  for (const v of [-.22, .22]) { b.beam(bone, .09, [x - .2, .68, z + v], [x + .95, .72, z + v], .03, 6); b.ball(bone, .14, x + 1.08, .75, z + v, .03, 1, 7); }
-  b.beam(bone, .13, [x - .3, .7, z], [x - .95, 1.25, z], .04, 6);
-  for (let i = 0; i < 3; i++) b.box(bone, .12, .1, .7, x - .45 - i * .18, .86 + i * .15, z, .02, [0, 0, -.7]);
-  b.ball(bone, .34, x - 1.08, 1.6, z, .04, 1, 10); b.box(INK, .14, .16, .56, x - .8, 1.66, z, 0);
-  b.cyl(PINK, .2, .14, .42, x + .05, 1.16, z + .42, .03, 9); b.beam(BANANA, .03, [x + .05, 1.3, z + .42], [x + .3, 1.75, z + .42], 0, 4);
-  b.beam(bone, .07, [x - .75, 1.2, z + .35], [x, 1.05, z + .45], .03, 5);
+  b.thing('shared_lounger', x, 0, z, Math.PI / 2);
+  const q = skeleton(b, x - .34, .65, z, Math.PI / 2, { lean: -.95, legs: [[1.57, .08], [1.57, .08]], arms: [[.25, .35], [1.3, -.15]] });
+  b.box(INK, .36, .09, .07, ...q.at(0, .69, .18), 0, q.tilt);
+  const [u, v, w] = q.hands[0];
+  b.cyl(PINK, .13, .09, .28, u, v + .06, w, .025, 9); b.beam(BANANA, .022, [u, v + .16, w], [u - .16, v + .44, w], 0, 4);
 }
 function luggage(b, x, z, yaw) {
   b.box('#a8663c', 1.2, .8, .5, x, .42, z, .05, yaw); b.box(BANANA, .5, .14, .14, x, .9, z, .03, yaw);

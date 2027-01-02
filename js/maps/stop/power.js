@@ -99,27 +99,26 @@ function towers(b, lights, g, post) {
     for (let q = a0 + .06; q < a1; q += .125) post(tx + Math.cos(q) * 7.15, tz + Math.sin(q) * 7.15, .5, Math.min(h(q), 6));
   }
   // the pieces that came off, by the holes
-  for (const [x, z, s, t] of [[55.6, -77.4, 1, .4], [56.6, -76, .6, 1.9], [73.6, -76.4, .7, .9], [61, -86.6, .8, 2.2]]) {
-    b.box(CONC2, 1.5 * s, .7 * s, 1.1 * s, x, .3 * s, z, .06, [.25, t, .2]);
+  [[55.6, -77.4, 1, .4], [56.6, -76, .6, 1.9], [73.6, -76.4, .7, .9], [61, -86.6, .8, 2.2]].forEach(([x, z, s, t], i) => {
+    b.thing('shared_rock' + (1 + i % 2), x, 0, z, t, s * (i % 2 ? .55 : .72), CONC2);
     b.beam(INK, .04, [x, .4 * s, z], [x + .8 * s, 1.1 * s, z - .3], 0, 4);
     post(x, z, .6 * s, .7 * s);
-  }
+  });
   flat(g, '#5b6180', 9.4, 9.4, tx, tz, .036, Math.PI / 4);
 }
 
 // storage tanks fill the corners behind the towers, where no zombie would find anybody
 function tanks(b, post) {
-  for (const [x, z, r, h, c] of [[74.4, -88.6, 2.9, 8, CONC2], [89.9, -89.9, 1.5, 5.5, CONC]]) {
-    b.cyl(c, r, r, h, x, h / 2, z, .1, 20); b.ball(SLATE2, r, x, h, z, .08, .38, 20);
-    for (const y of [.35, h * .55, h - .25]) b.cyl(y > 1 && y < h - 1 ? YELLOW : SLATE, r + .06, r + .06, .45, x, y, z, 0, 20);
-    b.beam(SLATE, .12, [x, h + r * .3, z], [x, h + r * .38 + 1, z], .03, 6); b.ball(SLIME, .25, x, h + r * .38 + 1.1, z, .02, 1, 8);
+  for (const [x, z, r, h] of [[74.4, -88.6, 2.9, 8], [89.9, -89.9, 1.5, 5.5]]) {
+    // on legs, as high as the posts
+    const k = r / 2.4, foot = h - 5 * k;
+    for (const u of [-1, 1]) for (const v of [-1, 1]) b.beam(SLATE, .2 * k, [x + u * 1.8 * k, 0, z + v * 1.8 * k], [x + u * 1.5 * k, foot, z + v * 1.5 * k], .05, 6);
+    b.box(SLATE2, 4 * k, .24, 4 * k, x, foot - .1, z, .05);
+    b.thing('extra_watertank', x, foot, z, Math.atan2(68 - x, -68 - z), k);
     post(x, z, r, h);
   }
   // and drums of what was scooped up stop the gap between the towers
-  for (const [u, v, y] of [[-.55, -.4, .65], [.55, -.4, .65], [0, .55, .65], [0, -.1, 1.9]]) {
-    b.cyl(SLIME, .55, .55, 1.2, 74.4 + u, y, -82.8 + v, .06, 12);
-    for (const q of [-.28, .28]) b.cyl(INK, .58, .58, .1, 74.4 + u, y + q, -82.8 + v, 0, 12);
-  }
+  for (const [u, v, y] of [[-.55, -.4, 0], [.55, -.4, 0], [0, .55, 0], [0, -.1, 1.17]]) b.thing('shared_drum', 74.4 + u, y, -82.8 + v, u, .8, SLIME);
   post(74.4, -82.8, 1.2, 2.5);
 }
 
@@ -214,7 +213,7 @@ function controls(b, glow, hang, post) {
   b.cyl(CREAM, .15, .13, .32, 47.7, 1.3, -68.2, .025, 10); b.box('#ff8fb8', .7, .16, .7, 47.6, 1.22, -68.9, .025, .3);
   for (const [x, z] of [[47.25, -69.05], [47.7, -68.75]]) b.add(new TorusGeometry(.13, .07, 6, 10).rotateX(Math.PI / 2), '#c98a4a', b.at(x, 1.35, z));
   // the chair, pushed over in a hurry
-  b.box(INK, .8, .16, .8, 49.6, .35, -68.6, .03, [0, .6, 1.4]); b.box(INK, .16, .9, .7, 50.1, .16, -68.4, .03, [0, .6, 1.4]);
+  b.thing('shared_chair', 49.8, .45, -68.5, [0, .6, 1.4]);
   for (const z of [-71.4, -69.9, -68.4]) post(47.5, z, .75, 1.1);
 }
 

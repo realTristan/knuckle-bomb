@@ -1,9 +1,8 @@
 // Hospital: three floors, the front torn open where the rescue helicopter flew into it. Bone white, theatre teal and red
-import { TorusGeometry } from 'three';
-import { Plan, Batch, rise, tidy, mats, INK, CREAM } from '../../world/build.js';
-import { STEEL, IRON, frame, word, tube, flat, disc, weed } from './kit.js';
+import { Plan, Batch, rise, tidy, mats, CREAM } from '../../world/build.js';
+import { STEEL, IRON, frame, word, tube, flat, disc, weed, skeleton } from './kit.js';
 
-const WHITE = '#fff1ee', TEAL = '#46a6a6', DEEP = '#2f6f73', BLOOD = '#d8404f', DARK = '#33405c', PANE = '#5f79ab', BONE = '#f1e7cf', SHEET = '#dcefe9';
+const WHITE = '#fff1ee', TEAL = '#46a6a6', DEEP = '#2f6f73', BLOOD = '#d8404f', DARK = '#33405c', PANE = '#5f79ab';
 const TAR = '#565b74', TILE = '#b9d6cc', NEON = '#ff4256', TUBE = '#dffff4';
 // the walls of the house: x0..x1, z0..z1 are their outer cells. A floor every 5, the roof is walked on at 15
 const X0 = 66, X1 = 85, Z0 = 66, Z1 = 81;
@@ -77,12 +76,10 @@ function cars() {
 }
 
 // ---------- small things, all drawn around their own feet
-function wheels(b, x, y, z, r, across) {
-  b.add(new TorusGeometry(r, r * .16, 5, 12), INK, b.at(x, y + r, z, 0, across ? Math.PI / 2 : 0), .02);
-  b.beam(STEEL, .025, [x, y + .08, z], [x, y + r * 2 - .08, z], 0, 4);
-}
+// on an axle along z
+const wheels = (b, x, y, z, r) => b.thing('shared_wheel', x, y + r * 1.16, z, Math.PI / 2, r * 1.45);
 function wheelchair(b, x, y, z) {
-  for (const q of [-.42, .42]) wheels(b, x, y, z + q, .42, false);
+  for (const q of [-.56, .56]) wheels(b, x, y, z + q, .42);
   b.box(DARK, .7, .12, .7, x, y + .62, z, .03); b.box(DARK, .12, .75, .7, x - .38, y + 1.04, z, .03);
   for (const q of [-.3, .3]) { b.beam(STEEL, .03, [x + .35, y + .62, z + q], [x + .55, y + .12, z + q], 0, 4); b.beam(STEEL, .03, [x - .4, y + 1.35, z + q], [x - .7, y + 1.4, z + q], 0, 4); }
 }
@@ -93,36 +90,17 @@ function drip(b, x, y, z, c) {
 }
 // d: which way the feet point along x. who: somebody is still in it
 function bed(b, x, y, z, d, who) {
-  b.box(STEEL, 2.5, .14, 1.2, x, y + .55, z, .035);
-  for (const u of [-1.15, 1.15]) for (const v of [-.5, .5]) b.box(IRON, .1, .5, .1, x + u, y + .25, z + v, 0);
-  b.box(STEEL, .1, .85, 1.2, x - d * 1.28, y + .9, z, .03);
-  b.box(SHEET, 2.4, .2, 1.12, x, y + .72, z, .03); b.box(CREAM, .45, .16, .8, x - d * .9, y + .9, z, .025);
-  b.box(who ? TEAL : DEEP, 1.4, who ? .22 : .1, 1.18, x + d * .45, y + .87, z, .03);
+  b.thing('shared_bed', x, y, z, d * Math.PI / 2, .75, who ? TEAL : DEEP);
   if (!who) return;
   b.ball('#a8c98a', .26, x - d * .8, y + 1.1, z, .03, 1, 9);
-  b.ball(TEAL, .45, x + d * .15, y + .9, z, 0, .55, 9);
-  for (const v of [-.2, .2]) b.ball('#a8c98a', .15, x + d * 1.25, y + 1, z + v, .025, 1.2, 7);
+  b.ball(TEAL, .45, x + d * .15, y + .7, z, 0, .55, 9);
+  for (const v of [-.2, .2]) b.ball('#a8c98a', .13, x + d * .95, y + .82, z + v, .025, 1.2, 7);
 }
 // a privacy curtain on its rail, along x
-function curtain(b, x, y, z, w, torn) {
-  b.beam(STEEL, .035, [x, y + 2.7, z], [x + w, y + 2.7, z], 0, 5);
-  const n = Math.round(w / .36);
-  for (let i = 0; i < n; i++) if (!torn || i < n - 2) b.box(i % 2 ? TEAL : '#63bdae', w / n + .03, 2.25 - (torn && i == n - 3 ? .7 : 0), .08, x + (i + .5) * w / n, y + 1.54 + (torn && i == n - 3 ? .35 : 0), z + (i % 2 ? .08 : -.08), 0);
-  for (const u of [0, w]) b.beam(STEEL, .04, [x + u, y, z], [x + u, y + 2.72, z], .02, 5);
+function curtain(b, x, y, z, w) {
+  b.thing('extra_curtain', x + w / 2, y, z - .48, 0, .72, TEAL);
+  for (const u of [0, w]) b.beam(STEEL, .04, [x + u, y, z], [x + u, y + 2.6, z], .02, 5);
 }
-function skeleton(b, x, z) {
-  b.ball(BONE, .27, x, 1.72, z, .035, 1.05, 10);
-  for (const u of [-.09, .09]) b.ball(INK, .065, x + u, 1.75, z - .23, 0, 1, 6);
-  b.box(INK, .16, .03, .04, x, 1.58, z - .24, 0);
-  b.beam(BONE, .05, [x, .78, z], [x, 1.45, z], .02, 5);
-  for (let i = 0; i < 3; i++) b.box(BONE, .5 - i * .06, .07, .22, x, 1.32 - i * .15, z, .02);
-  for (const u of [-1, 1]) {
-    b.beam(BONE, .045, [x + u * .28, 1.4, z], [x + u * .34, 1, z - .12], .02, 4); b.beam(BONE, .035, [x + u * .34, 1, z - .12], [x + u * .1, .98, z - .42], .02, 4);
-    b.beam(BONE, .06, [x + u * .16, .72, z], [x + u * .2, .74, z - .55], .02, 4); b.beam(BONE, .045, [x + u * .2, .74, z - .55], [x + u * .22, .06, z - .6], .02, 4);
-  }
-  b.box(CREAM, .24, .16, .02, x, 1.08, z - .45, .015, [-.4, 0, .1]);
-}
-const seat = (b, x, z) => { b.box(BLOOD, .8, .12, .7, x, .62, z, .03); b.box(BLOOD, .8, .7, .12, x, 1.05, z + .38, .03); for (const u of [-.32, .32]) b.box(IRON, .08, .56, .6, x + u, .28, z, 0); };
 // somebody zipped up, lying along x with the head to the west
 function bag(b, x, y, z, c = '#4a5568') {
   const lie = [0, 0, Math.PI / 2];
@@ -228,8 +206,9 @@ export default {
     });
 
     // ---------- the lobby: the queue that never moved
-    for (let i = 0; i < 3; i++) { const x = 76.6 + i * 1.05; seat(b, x, 72.9); post(x, 73, .5, 1.3); }
-    skeleton(b, 77.65, 72.8);
+    for (let i = 0; i < 3; i++) { const x = 76.6 + i * 1.05; b.thing('shared_chair', x, 0, 72.9, Math.PI, 1, BLOOD); post(x, 73, .5, 1.3); }
+    const q = skeleton(b, 77.65, .78, 72.65, Math.PI, { lean: -.08, legs: [[.55, .05], [.55, .05]], arms: [[.2, .15], [.9, -.1]] });
+    b.box(CREAM, .24, .16, .02, ...q.hands[0], .015, [-.4, 0, .1]);
     board(77.7, 3.2, 73.82, Math.PI, '002', .18, '#a6ff5c');
     b.box(TEAL, 3.2, 1.15, .9, 69.6, .58, 72.2, .06); b.box(CREAM, 3.5, .14, 1.15, 69.6, 1.22, 72.2, .04); for (const x of [68.6, 69.6, 70.6]) post(x, 72.2, .6, 1.3);
     b.box(DARK, .8, .55, .1, 69, 1.62, 72.4, .03); lights.box('#7dffd0', .68, .43, .02, 69, 1.62, 72.34, 0); b.ball('#ffc23d', .17, 70.5, 1.42, 72, .025, .7, 8);
@@ -255,8 +234,8 @@ export default {
       const hold = zs.flatMap(z => [[Math.floor(x), y - 1, Math.floor(z)], [Math.floor(x + d), y - 1, Math.floor(z)]]);
       on(hold, k => zs.forEach((z, i) => {
         bed(k, x, y, z, d, (i + y) % 2 == 0);
-        curtain(k, d > 0 ? x - 1.3 : x - 1.1, y, z + 1.6, 2.4, i == 1);
-        drip(k, x - d * .9, y, z - 1, i % 2 ? '#ff6fa8' : '#a6ff5c');
+        curtain(k, d > 0 ? x - 1.3 : x - 1.1, y, z + 1.6, 2.4);
+        drip(k, x - d * .9, y, z - 1.2, i % 2 ? '#ff6fa8' : '#a6ff5c');
       }));
     }
     on([[79, 4, 70]], k => wheelchair(k, 79.5, 5, 70.5));
@@ -271,7 +250,7 @@ export default {
     // ---------- the ambulances: wheels, crosses, open doors, lights that never stop
     const ambulance = (x, z, ry, hold) => {
       const body = new Batch(), red = new Batch(), blue = new Batch();
-      for (const u of [-2.1, 1.9]) for (const v of [-1.55, 1.55]) { body.cyl('#2c2344', .62, .62, .36, u, .6, v, .05, 12, [Math.PI / 2, 0, 0]); body.cyl(CREAM, .26, .26, .42, u, .6, v, .02, 8, [Math.PI / 2, 0, 0]); }
+      for (const u of [-2.1, 1.9]) for (const v of [-1.55, 1.55]) wheels(body, u, 0, v, .535);
       for (const v of [-1.53, 1.53]) { body.box(CREAM, 1.5, 1.2, .04, 1, 1.9, v, 0); body.box(BLOOD, 1.05, .34, .04, 1, 1.9, v * 1.02, 0); body.box(BLOOD, .34, 1.05, .04, 1, 1.9, v * 1.03, 0); }
       for (const v of [-1, 1]) { body.ball('#fff0b0', .22, -3.03, .7, v, .03, 1, 8); body.box(WHITE, 1.3, 2.4, .12, 3.55, 1.65, v * 2, .04, [0, -v * .6, 0]); body.box(DARK, .6, .6, .14, 3.55, 2.1, v * 2, 0, [0, -v * .6, 0]); }
       body.box(STEEL, .25, .35, 3.1, -3.1, .3, 0, .03); body.box(IRON, .5, .16, 2.2, -2, 2.1, 0, .03);
@@ -285,7 +264,7 @@ export default {
     bed(b, 63.2, 0, 60.6, 1, false); post(62.5, 60.6, .6, 1.2); post(63.9, 60.6, .6, 1.2);
 
     // ---------- the truck and its load
-    for (const x of [52, 56.5]) for (const z of [81.85, 86.15]) { b.cyl('#2c2344', .68, .68, .4, x, .68, z, .05, 12, [Math.PI / 2, 0, 0]); b.cyl(CREAM, .28, .28, .46, x, .68, z, .02, 8, [Math.PI / 2, 0, 0]); }
+    for (const x of [52, 56.5]) for (const z of [81.85, 86.15]) wheels(b, x, 0, z, .586);
     on([[54, 0, 83], [56, 0, 84]], k => { for (const [x, y, z] of [[54, 1, 83.4], [54, 1, 84.6], [54.1, 1.62, 84], [56.1, 1, 84.65]]) bag(k, x, y, z); k.box(DARK, .08, 1, 3.6, 50.96, 1.2, 84, .02); });
     // not everybody in there agrees: it turns on its feet and the head comes up
     const up = group(57.4, 1, 83.35, made(k => bag(k, -1.12, 0, 0, '#5d6b80')));

@@ -1,8 +1,8 @@
 // Amusement park: a ferris wheel nobody rides, a coaster that never stops, a haunted house to run through,
 // dead bumper cars, a shooting gallery and a carousel. Something ran out of the ticket gate and did not come back.
-import { BoxGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, Euler, Group, Matrix4, OctahedronGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { BoxGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, Euler, Group, Matrix4, OctahedronGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { Plan, Batch, building, rise, mats, CREAM, INK } from '../../world/build.js';
-import { IRON, STEEL, flat, disc, tube, word, frame } from './kit.js';
+import { IRON, STEEL, flat, disc, word, frame, skeleton } from './kit.js';
 
 // candy red, sea green, cream and banana, and a night purple for the haunted house
 const CANDY = '#ff4d6d', SEA = '#17a398', GOLD = '#ffd23f', NIGHT = '#4b3573', DUSK = '#6a4c93', SLIME = '#b8ff6a', BONE = '#eadfca';
@@ -78,11 +78,10 @@ function coaster(b, post) {
   }
   const train = [0, 1, 2].map(n => {
     const car = new Batch(), c = [GOLD, CANDY, SEA][n];
-    car.box(c, 1.3, .55, 1.7, 0, .52, 0, .07); car.box(INK, 1.02, .04, 1.2, 0, .82, -.06, 0); car.box(c, 1.3, .6, .24, 0, 1, -.72, .06);
-    for (const x of [-.6, .6]) for (const z of [-.55, .55]) car.cyl(INK, .2, .2, .16, x, .18, z, 0, 8, [0, 0, Math.PI / 2]);
-    if (n == 0) { car.cyl(CREAM, .3, .42, .3, 0, .62, .95, .05, 8, [Math.PI / 2, 0, 0]); for (const x of [-.3, .3]) car.ball(INK, .1, x, .72, .88, 0, 1, 6); }
+    car.thing('extra_coaster_car', 0, .36, 0, 0, .55, c);
+    if (n == 0) car.thing('extra_coaster_face', 0, .36, 0, 0, .55);
     // one rider is still on board, what there is of him
-    if (n == 1) { car.ball(BONE, .28, 0, 1.38, -.2, .04, 1, 8); for (const x of [-.1, .1]) car.ball(INK, .07, x, 1.4, .05, 0, 1, 5); car.beam(BONE, .06, [.2, 1, -.2], [.7, 1.75, -.1], .02, 4); car.beam(BONE, .06, [-.2, 1, -.2], [-.7, 1.75, -.1], .02, 4); }
+    if (n == 1) skeleton(car, 0, .58, -.2, 0, { size: .75, legs: [[1.57, .05], [1.57, .05]], arms: [[2.7, .45], [2.7, .45]] });
     return car.mesh(mats.decor, true);
   });
   const all = T[N];
@@ -96,17 +95,6 @@ function coaster(b, post) {
       car.quaternion.slerpQuaternions(Q[lo], Q[(lo + 1) % N], f);
     }
   } };
-}
-
-// a banana to sit on, along x, thin at both ends
-function banana() {
-  const curve = new CatmullRomCurve3([[-1.3, .75], [-.75, .22], [0, 0], [.75, .22], [1.3, .75]].map(([x, y]) => new Vector3(x, y, 0))), g = new TubeGeometry(curve, 10, .38, 8);
-  const P = g.attributes.position, c = new Vector3(), v = new Vector3();
-  for (let i = 0; i <= 10; i++) for (let k = 0; k <= 8; k++) {
-    const n = i * 9 + k, thick = .35 + .65 * Math.sin(Math.PI * (i + .6) / 11.2);
-    curve.getPointAt(i / 10, c); v.fromBufferAttribute(P, n).sub(c).multiplyScalar(thick).add(c); P.setXYZ(n, v.x, v.y, v.z);
-  }
-  return g;
 }
 
 // ---------- the wheel: 24 m, its face to the middle
@@ -130,8 +118,8 @@ function wheel(b, glow, post) {
     c.cyl(col, 1.05, .8, 1, 0, -1.45, 0, .07, 10); c.cyl(CREAM, 1.12, 1.12, .16, 0, -.95, 0, .03, 10); c.cyl(col, .06, 1.15, .5, 0, -.15, 0, .05, 10);
     for (const z of [-.75, .75]) c.beam(IRON, .05, [0, -.35, z], [0, -.95, z], 0, 4);
     // somebody's balloon went for a ride, and one cab is not empty
-    if (i == 3) { c.beam(CREAM, .02, [.6, -.9, .3], [.9, .5, .5], 0, 3); c.ball(CANDY, .34, .9, .8, .5, .04, 1.15, 8); }
-    if (i == 7) { c.ball(BONE, .3, -.2, -.72, 0, .04, 1, 8); for (const z of [-.1, .1]) c.ball(INK, .07, -.46, -.7, z, 0, 1, 5); }
+    if (i == 3) { c.beam(CREAM, .02, [.6, -.9, .3], [.9, .4, .5], 0, 3); c.thing('extra_balloon', .9, .37, .5, -1.57, .42, CANDY); }
+    if (i == 7) c.thing('extra_skel_skull', -.2, -1, 0, -Math.PI / 2, 1.5);
     const o = c.mesh(mats.decor, true);
     hold.add(o);
     return o;
@@ -207,8 +195,8 @@ export default {
     b.box(GOLD, 2.4, 1.4, 1.6, 86, .7, -2.6, .08); b.box(IRON, 2.6, .2, 1.8, 86, 1.5, -2.6, .04); b.cyl(IRON, .18, .18, 1.1, 86.8, 2.1, -2.6, .03, 7); post(85.3, -2.6, .8, 1.5); post(86.7, -2.6, .8, 1.5);
     for (const [a, c] of [[[86, -3.4], [84.6, -6]], [[84.6, -6], [86.2, -9.4]], [[86.2, -9.4], [84.9, -10]]]) b.beam(INK, .09, [a[0], .09, a[1]], [c[0], .09, c[1]], 0, 5);
     // a car that did not make the turn, nose first in the ground
-    b.box(CANDY, 1.3, .55, 1.7, 89.2, .75, 2, .07, [.9, .4, .25]); b.box(CANDY, 1.3, .6, .24, 89.3, 1.6, 1.4, .06, [.9, .4, .25]); post(89.2, 1.8, .7, 1.4);
-    for (const [x, z] of [[88, .2], [90.2, 3.8], [86.8, 2.4]]) b.cyl(INK, .22, .22, .18, x, .1, z, 0, 8);
+    b.thing('extra_coaster_car', 89.2, .8, 2, [.9, .4, .25], .55, CANDY); post(89.2, 1.8, .7, 1.4);
+    for (const [x, z] of [[88, .2], [90.2, 3.8], [86.8, 2.4]]) b.thing('shared_wheel', x, .08, z, [0, x, Math.PI / 2], .3);
     for (const s of [-.55, .55]) { b.beam(CANDY, .1, [89.6 + s, 4.4, -2.5], [89.6 + s, 3.3, -.2], .03, 5); b.beam(CANDY, .1, [89.6 + s, 3.3, -.2], [89.4 + s * 1.4, 1.8, .6], .03, 5); }
     b.beam(CREAM, .2, [89.6, 0, -2.5], [89.6, 4.2, -2.5], .05, 7); post(89.6, -2.5, .25, 4);
 
@@ -251,13 +239,10 @@ export default {
     const ducks = new Batch();
     for (let i = 0; i < 9; i++) {
       const a = i / 9 * 6.283, x = Math.cos(a) * 2.8, z = Math.sin(a) * 2.8, fx = -Math.sin(a), fz = Math.cos(a);
-      ducks.ball(i == 4 ? CANDY : GOLD, .4, x, .34, z, .05, .7, 9); ducks.ball(i == 4 ? CANDY : GOLD, .24, x + fx * .3, .72, z + fz * .3, .04, 1, 8);
-      cone(ducks, '#ff8a3c', .11, .26, x + fx * .55, .7, z + fz * .55, 5, 0);
-      ducks.ball(INK, .05, x + fx * .42 + fz * .15, .8, z + fz * .42 - fx * .15, 0, 1, 4); ducks.ball(INK, .05, x + fx * .42 - fz * .15, .8, z + fz * .42 + fx * .15, 0, 1, 4);
+      ducks.thing('extra_duck', x, .064, z, Math.atan2(fx, fz), .8, i == 4 ? CANDY : '');
     }
     // the big one on the spout
-    b.ball(GOLD, .75, 68, 2, -2, .07, .75, 12); b.ball(GOLD, .45, 67.5, 2.75, -2, .06, 1, 10); cone(b, '#ff8a3c', .22, .45, 66.98, 2.7, -2, 6, .03, 0);
-    for (const z of [-2.3, -1.7]) b.ball(INK, .08, 67.15, 2.9, z, 0, 1, 5);
+    b.thing('extra_duck', 68, 1.44, -2, -Math.PI / 2, 1.55);
     const pool = ducks.mesh(mats.decor, true);
     pool.position.set(68, 0, -2); root.add(pool);
 
@@ -274,15 +259,15 @@ export default {
     // ---------- the balloon man left his cart
     const bunch = new Batch();
     b.box(SEA, 2, .9, 1.2, 50, .95, -8.5, .07); b.box(CREAM, 2.2, .14, 1.4, 50, 1.46, -8.5, .04); post(49.5, -8.5, .65, 1.5); post(50.5, -8.5, .65, 1.5);
-    for (const x of [49.2, 50.8]) b.cyl(INK, .45, .45, .2, x, .45, -7.85, .03, 12, [Math.PI / 2, 0, 0]);
+    for (const x of [49.2, 50.8]) b.thing('shared_wheel', x, .45, -7.85, Math.PI / 2, .56);
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4, r = .35 + i % 3 * .42, x = Math.cos(a) * r, y = 2.3 + i % 4 * .55 + (i < 3 ? 1 : 0), z = Math.sin(a) * r;
-      bunch.beam(CREAM, .015, [0, 0, 0], [x, y, z], 0, 3); bunch.ball(GAY[i % 3], .46, x, y + .45, z, .05, 1.2, 9);
+      bunch.beam(CREAM, .015, [0, 0, 0], [x, y - .1, z], 0, 3); bunch.thing('extra_balloon', x, y - .14, z, Math.atan2(x, z), .57, GAY[i % 3]);
     }
     const balloons = bunch.mesh(mats.decor, true);
     balloons.position.set(50.4, 1.5, -8.5); root.add(balloons);
     // three got away and one bit the dust
-    for (const [x, y, z, c] of [[66.6, 4.5, -36, CANDY], [67.5, 4.55, -35.4, GOLD], [74, 4.5, -25.5, SEA]]) { b.ball(c, .4, x, y, z, .05, 1.15, 8); b.beam(CREAM, .015, [x, y - .4, z], [x + .2, y - 1.7, z], 0, 3); }
+    for (const [x, y, z, c] of [[66.6, 4.5, -36, CANDY], [67.5, 4.55, -35.4, GOLD], [74, 4.5, -25.5, SEA]]) { b.thing('extra_balloon', x, y - .5, z, x * 2, .5, c); b.beam(CREAM, .015, [x, y - .4, z], [x + .2, y - 1.7, z], 0, 3); }
 
     // ---------- the high striker, its bell high over the south west
     b.box(CANDY, 2.2, .5, 2.2, 55, .25, 33.5, .07); b.box(CREAM, .7, 9, .3, 55, 4.9, 33.5, .07); post(55, 33.5, .6, 9);
@@ -291,7 +276,7 @@ export default {
     b.beam('#b57d52', .09, [54, .3, 31.6], [55.6, .65, 32.4], .03, 6); b.box(IRON, .75, .45, .45, 53.9, .4, 31.55, .05, .45);
     for (let i = 0; i < 8; i++) light(55.44, 1.4 + i, 33.3);
 
-    // ---------- the carousel: bananas to ride, one pole bent
+    // ---------- the carousel: horses that grin, one pole bent
     const CX = 49.8, CZ = 27;
     b.cyl(SEA, 4.2, 4.4, .24, CX, .12, CZ, .06, 20); b.cyl(CREAM, 3.7, 3.7, .06, CX, .27, CZ, 0, 20);
     b.cyl(CREAM, .55, .65, 5, CX, 2.5, CZ, .07, 12); post(CX, CZ, .7, 5);
@@ -299,11 +284,11 @@ export default {
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; cone(b, i % 2 ? GOLD : SEA, .45, .6, CX + Math.sin(a) * 4.4, 4.75, CZ + Math.cos(a) * 4.4, 4, 0, a); light(CX + Math.sin(a) * 4.6, 5.15, CZ + Math.cos(a) * 4.6); }
     b.ball(GOLD, .4, CX, 7.2, CZ, .05, 1, 9);
     for (let i = 0; i < 5; i++) {
-      const a = i * 1.257 + .5, x = CX + Math.sin(a) * 3, z = CZ + Math.cos(a) * 3, dx = Math.cos(a), dz = -Math.sin(a), y = 1.25 + i % 2 * .45, bent = i == 2 ? .8 : 0;
-      b.beam(GOLD, .07, [x, .2, z], [x + bent, 5.1, z], .02, 6);
-      b.add(banana(), '#ffe23d', b.at(x, y, z, 0, a, 0), .06);
-      b.ball(INK, .13, x + dx * 1.3, y + .8, z + dz * 1.3, 0, 1, 5); b.ball('#6b4a2a', .14, x - dx * 1.3, y + .8, z - dz * 1.3, .03, 1, 5);
-      b.box(CANDY, .6, .16, .6, x, y + .36, z, .03, a);
+      const a = i * 1.257 + .5, x = CX + Math.sin(a) * 3, z = CZ + Math.cos(a) * 3, dx = Math.cos(a), dz = -Math.sin(a), bent = i == 2 ? .16 : 0;
+      // every other one is up, on a longer pole
+      const lift = i % 2 * .35;
+      if (lift) b.beam('#ffd968', .06, [x, .25, z], [x, .45 + lift, z], .02, 6);
+      b.thing('extra_carousel_mount', x, lift, z, [0, Math.atan2(dx, dz), bent], .8, [GOLD, '', CANDY, SEA, ''][i]);
       post(x, z, .35, 2);
     }
 
@@ -312,8 +297,7 @@ export default {
     rows.forEach((row, n) => {
       for (let i = 0; i < 5; i++) {
         const z = i * 1.8 - 3.6, y = 1.6 + n * 1.3;
-        row.ball(n ? BONE : GOLD, .38, 0, y, z, .04, 1, 9); row.box(n ? BONE : GOLD, .3, .22, .36, 0, y - .36, z, .03);
-        for (const u of [-.13, .13]) row.ball(INK, .09, -.32, y + .03, z + u, 0, 1, 5);
+        row.thing('extra_skel_skull', 0, y - .42, z, -Math.PI / 2, 1.9);
         row.beam(IRON, .04, [0, y - .4, z], [0, y - .65, z], 0, 4);
       }
       const o = row.mesh(mats.decor, true);
@@ -369,11 +353,9 @@ export default {
     const art = new Batch(), stare = new Batch();
     // turn: the way one looks at it from, as on a wall that faces it
     const portrait = (x, y, z, turn) => {
-      const dx = Math.sin(turn), dz = Math.cos(turn), on = (u, out) => [x + dz * u + dx * out, z - dx * u + dz * out], part = (to, c, w, h, u, up, out) => { const [px, pz] = on(u, out); to.box(c, w, h, .08, px, y + up, pz, 0, turn); };
-      part(art, GOLD, 1.3, 1.6, 0, 0, .04); part(art, '#2a1c40', 1.05, 1.35, 0, 0, .07); part(art, CANDY, .8, .3, 0, -.5, .1);
-      const head = (c, r, u, up, out) => { const [px, pz] = on(u, out); art.cyl(c, r, r, .05, px, y + up, pz, 0, 9, [Math.PI / 2, 0, -turn]); };
-      head('#8a5a3c', .36, 0, .08, .11); for (const u of [-.38, .38]) head('#8a5a3c', .14, u, .16, .11); head('#e3b78c', .2, 0, -.06, .14);
-      for (const u of [-.13, .13]) part(stare, SLIME, .16, .11, u, .17, .16);
+      const dx = Math.sin(turn), dz = Math.cos(turn), s = .82;
+      art.thing('extra_frame', x, y, z, turn, s, GOLD).thing('extra_portrait', x, y, z, turn, s);
+      for (const u of [-.17, .17]) stare.box(SLIME, .07, .07, .03, x + dz * u * s + dx * .35 * s, y + .12 * s, z - dx * u * s + dz * .35 * s, 0, turn);
     };
     portrait(68, 2.2, 29.5, Math.PI / 2); portrait(71.5, 2.2, 31, Math.PI); portrait(70.5, 7.2, 31, 0); portrait(69, 7.2, 28, Math.PI / 2);
     hang(art.mesh(mats.decor), [[67, 2, 29], [71, 2, 31], [70, 7, 30], [68, 7, 28]]);
@@ -383,8 +365,7 @@ export default {
     const said = paint.mesh(glow);
     said.position.set(72, 2.4, 31.87); hang(said, [[70, 2, 31], [72, 2, 31]]);
     b.box('#7a4a30', .7, 2.6, 1.3, 74.6, 1.3, 27, .07); b.box(INK, .1, 2.2, .95, 74.25, 1.3, 27, 0); post(74.6, 27, .55, 2.6);
-    b.ball(BONE, .3, 74.15, 1.9, 27, .03, 1, 7); for (const u of [-.1, .1]) b.ball(INK, .08, 73.9, 1.93, 27 + u, 0, 1, 4);
-    for (const y of [1.45, 1.2, .95]) b.box(BONE, .1, .1, .6, 74.15, y, 27, 0);
+    skeleton(b, 74.08, .95, 27, -Math.PI / 2, { arms: [[0, .15], [.6, .1]] });
     b.box('#7a4a30', .16, 2.5, 1.2, 73.6, 1.15, 28.5, .06, [0, .5, -.25]);
     for (const [x, z, sx, sz] of [[64, 24, 1, 1], [75, 37, -1, -1], [64, 37, 1, -1], [75, 24, -1, 1]]) for (const y of [3.9, 8.9]) {
       for (let i = 0; i < 3; i++) b.beam(CREAM, .012, [x, y, z], [x + sx * (.4 + i * .5), y - .2, z + sz * (1.4 - i * .5)], 0, 3);
@@ -397,7 +378,9 @@ export default {
       for (const u of [-.3, .3]) lights.box(GOLD, s * .24, s * .2, .06, x + u * s, s * .9, z - s * .96, 0);
       lights.box(GOLD, s * .8, s * .14, .06, x, s * .52, z - s * .96, 0);
     }
-    for (const [x, z] of [[64.4, 24.4], [74.4, 36.4], [64.4, 36.4]]) for (const y of [3.4, 8.4]) { light(x, y, z, eyes, SLIME); }
+    const wax = new Batch();
+    for (const [x, z] of [[64.4, 24.4], [74.4, 36.4], [64.4, 36.4]]) { b.thing('extra_candle', x, 0, z, 0, 1.5); wax.thing('extra_candle', x, 5, z, 0, 1.5); }
+    hang(wax.mesh(mats.decor), [[64, 4, 24], [74, 4, 36], [64, 4, 36]]);
     // somebody in a sheet never left
     b.cyl(CREAM, .42, .85, 1.7, 63.5, .85, 42, .06, 10); b.ball(CREAM, .46, 63.5, 1.85, 42, .06, 1, 10); for (const u of [-.16, .16]) b.ball(INK, .1, 63.5 + u, 1.95, 42.42, 0, 1.3, 6); post(63.5, 42, .6, 2.2);
 
