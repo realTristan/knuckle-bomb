@@ -1,12 +1,18 @@
 // Horror: the state for somebody who joins in the middle. The host calls snapshot(), the newcomer restore(), and from then on
 // the messages keep both equal. restore() gets data from the network: check every value, trust nothing.
-// Careful: every field of D that a late screen needs must be in both functions.
-import { on, D, KINDS, G, P, num, HUNT, REVEAL, people, LIVES, BAG, BACK, GUNS, MOST, WINS, END } from './state.ts';
+// Careful: every field of D that a late screen needs must be in both functions. The times of D are moments on the clock
+// of the match and go as they are: without them a new host forgot who was blind, stunned or waiting, and since when
+// somebody sat in a wardrobe.
+import { on, D, KINDS, G, P, num, HUNT, REVEAL, people, LIVES, BAG, BACK, GUNS, MOST, WINS, END, WAIT } from './state.ts';
 import * as jobs from './jobs.ts';
 import { arr, clamp, V } from '../core.ts';
 import { begin } from './rounds.ts';
 import { place } from './places.ts';
 
+// one moment per player, and the moments of the whole round
+const EACH = ['since', 'safe', 'burst', 'slow', 'dazed', 'seen'],
+  ALL = ['blind', 'mark', 'stunAt', 'sore', 'dash'];
+const moment = (x) => Math.min(num(x), G.time + 60);
 // ---------- late joiners ----------
 export function snapshot() {
   if (!on()) {
@@ -38,6 +44,9 @@ export function snapshot() {
     turns: D.items.map((q) => q.t || 0),
     away: D.items.map((q) => Math.max(0, +(q.back - G.time).toFixed(1))),
     peels: D.peels.map((q) => arr(q.p)),
+    used: { ...D.used },
+    ...Object.fromEntries(EACH.map((k) => [k, { ...D[k] }])),
+    ...Object.fromEntries(ALL.map((k) => [k, D[k]])),
   };
 }
 // A late joiner takes over the state.
@@ -73,10 +82,23 @@ export function restore(s) {
     D.hits[p.id] = clamp(num(o('hits')) | 0, 0, LIVES);
     D.off[p.id] = o('off') === true;
     D.since[p.id] = G.time;
+    for (const k of EACH) {
+      if (o(k) != null) {
+        D[k][p.id] = moment(o(k));
+      }
+    }
+    for (const k of Object.keys(WAIT)) {
+      if (s.used && Object.hasOwn(s.used, p.id + k)) {
+        D.used[p.id + k] = moment(s.used[p.id + k]);
+      }
+    }
     if (o('free') != null) {
       D.free[p.id] = num(o('free'));
     }
     D.bag[p.id] = { bat: clamp(num(b?.bat) | 0, 0, BAG), peel: clamp(num(b?.peel) | 0, 0, BAG) };
+  }
+  for (const k of ALL) {
+    D[k] = moment(s[k]);
   }
   D.items.forEach((q, i) => {
     const gun = q.k == 'gun';

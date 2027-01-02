@@ -28,6 +28,7 @@ import {
 } from './state.ts';
 import { clamp, arr } from '../core.ts';
 import { place } from './places.ts';
+import { HUD } from './hud/shared.ts';
 
 // The gun is gone (empty, caught, got out, another picked up).
 export function drop(id) {
@@ -151,15 +152,16 @@ export function hurt(m, d) {
     pay(d.by, 'hit');
   }
 }
-// what a thing does, the first time I pick one up
-const LEARN = { bat: 'Flash: blinds it up close', peel: 'Peel: drop it, it slips', gun: 'Gun: shoot the monster down' },
-  learnt = new Set();
-function learn(p, k) {
+// the first time in a match that I pick a thing up, its button is shown with its picture (hud/cue.ts)
+const learnt = new Set();
+// Before every match: the next player at this computer has not seen them.
+export const forget = () => learnt.clear();
+function learn(p, k, w?) {
   if (p.id !== G.me || learnt.has(k)) {
     return;
   }
   learnt.add(k);
-  G.ui?.toast?.(LEARN[k]);
+  HUD.got = { k, w, till: G.time + 5 };
 }
 // Somebody picked something up (hitem).
 export function onItem(d, from) {
@@ -172,7 +174,7 @@ export function onItem(d, from) {
   if (q.k == 'gun') {
     drop(p.id);
     D.gun[p.id] = { w: q.w, n: q.n, dmg: 0 };
-    learn(p, 'gun');
+    learn(p, 'gun', q.w);
     dress(p);
     sound('pick', heard);
     q.t++;

@@ -52,6 +52,18 @@
 .h2-marks u{position:absolute;inset:0}.h2-marks u[hidden]{display:none}.h2-marks u::after{content:'';position:absolute;left:100%;top:50%;margin-top:-7px;border:7px solid transparent;border-left:10px solid var(--yel);filter:drop-shadow(0 0 2px #1c1230)}.h2-marks i.h2-out u::after{border-left-color:#6dff8a}
 /* after the first seconds of a hunt the tiles are pictures only, and what does not change steps back */
 .h-bag .hact>span,.h-bag .hact .face,.h2-me i{transition:opacity .4s}
-.h-bag.h2-calm .hact>span{opacity:0}
+.h-bag .hact>span em{font-style:normal;transition:opacity .4s}.h-bag.h2-calm .hact>span em{display:none}
 .h-bag.h2-calm :is(.step,.lamp.lit) .face{opacity:.45}.h-bag.h2-calm :is(.up,.down){display:none}
 .h2-me i{opacity:0}.h2-me i:is(.h2-on,.h2-quiet){opacity:1}
+/* a key with its picture: under the crosshair when it matters (hud/cue.ts), and on the card before the hunt */
+.h2-cue,.h2-keys{display:flex;justify-content:center;align-items:center;gap:16px}.h2-cue[hidden],.h2-keys[hidden]{display:none}
+:is(.h2-cue,.h2-keys) span{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:13px;background:var(--panel);border:3px solid var(--ink);color:#fff}
+:is(.h2-cue,.h2-keys) svg{width:30px;height:30px;color:var(--yel)}:is(.h2-cue,.h2-keys) kbd{text-shadow:none}:is(.h2-cue,.h2-keys) kbd svg{color:#fff}
+.h2-cue{position:absolute;left:50%;top:58%;transform:translateX(-50%);animation:h2-pulse .45s ease-in-out infinite alternate}.h2-cue canvas,.h2-cue img{width:58px;height:auto}
+.h-cover .h2-keys{gap:9px}
+.h2-beat.h2-wait{opacity:.85}
+.h2-marks b kbd{min-width:24px;height:24px;font-size:14px;-webkit-text-stroke:0}.h2-marks b kbd.m{height:28px}
+/* the health and jet box and the scores of a fight mean nothing here */
+#hud:has(.h-hunt:not([hidden])) :is(.h-bl,.h-tl){display:none}
+@media(max-height:520px){.h2-cue{top:56%}:is(.h2-cue,.h2-keys) span{padding:3px 7px}:is(.h2-cue,.h2-keys) svg{width:22px;height:22px}.h-cover .h2-keys kbd:not(.m){min-width:26px;height:26px;font-size:12px}.h-cover .h2-keys kbd.m{min-width:22px}.h-cover .h2-keys kbd.m .ico{width:22px;height:22px}}
+@media(prefers-reduced-motion:reduce){.h2-cue{animation:none}}
