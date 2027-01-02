@@ -7,6 +7,13 @@ import b from './b.js';
 import c from './c.js';
 import areas from './areas.js';
 import others from './others.js';
+import mascot from './mascot.js';
+import skater from './skater.js';
+import mannequin from './mannequin.js';
+import guard from './guard.js';
+import bigfoam from './bigfoam.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas];
+export const OWN = [...others, ...areas,
+  mascot, skater, mannequin, guard, bigfoam,
+];

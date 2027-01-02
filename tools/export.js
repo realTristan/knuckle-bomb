@@ -50,7 +50,10 @@ function pieces(P,I,tris,least){
 function fit(S,r,tris){
  const P=new Float32Array(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
  for(let i=0;i<n;i++)at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*7);
- for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
+ for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),lo=[9,9,9],hi=[0,0,0];for(const v of q.I)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],at[v*7+3+j]);hi[j]=Math.max(hi[j],at[v*7+3+j])}
+  const[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);
+  // a corner that moved may not take a colour the piece never had: thin pieces overshot into green and blue fringes
+  for(let i=0;i<count;i++){for(let j=0;j<3;j++){const k=I[i]*7+3+j;at[k]=Math.min(hi[j],Math.max(lo[j],at[k]))}out.push(I[i])}}
  r.P0=P;for(let i=0;i<n;i++){const a=at.subarray(i*7),l=Math.hypot(a[0],a[1],a[2])||1;for(let j=0;j<3;j++){r.N0[i*3+j]=a[j]/l;r.C0[i*3+j]=a[3+j]}}
  return new Uint32Array(out);
 }
