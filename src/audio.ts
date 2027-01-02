@@ -17,6 +17,8 @@ import { warm } from './audio/warm.ts';
 import { st } from './audio/state.ts';
 
 // ---------- public
+// an explosion: its bus goes past the compressor (audio/engine)
+const isBang = (name) => name == 'boom' || name == 'bigboom' || name.endsWith('_boom');
 function place(p, name) {
   const cam = G.cam,
     e = cam.matrixWorld.elements;
@@ -129,6 +131,8 @@ export const audio: Record<string, any> = {
     let bus;
     if (shown) {
       bus = st.X.ui;
+    } else if (isBang(name)) {
+      bus = st.X.bang;
     } else if (!gun) {
       bus = st.X.sfx;
     } else if (o.own) {
@@ -279,6 +283,8 @@ audio.test = {
     let route;
     if (!S[name]) {
       route = st.X.ui;
+    } else if (isBang(name)) {
+      route = st.X.bang;
     } else if (!gun) {
       route = st.X.sfx;
     } else if (!far) {

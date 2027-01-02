@@ -23,6 +23,9 @@ export const S: Record<string, any> = {
         p.blast(5200, 0.75, 1.1, { dirt: 5 });
         p.drop(36, 1.2, 0.7, { dirt: 6, curve: 1.2 });
         p.struck('log', 78, 0.8, { d: 1.5 });
+        // the middle: what a small speaker can play of it
+        p.drop(110, 0.75, 0.9, { dirt: 8, curve: 1, from: 2 });
+        p.blast(1800, 0.8, 0.8, { dl: 0.04, dirt: 6 });
         p.drops('stone', 620, 9, 0.5, { dl: 0.2, gap: 0.12 });
         p.room('hall', 0.3);
       },
@@ -30,6 +33,7 @@ export const S: Record<string, any> = {
       { takes: 4, wild: 0.06, rv: 0.25 },
     );
     dip(0.12, 0.9);
+    hush(0.35, 0.7);
   },
   bigboom() {
     take(
@@ -40,6 +44,8 @@ export const S: Record<string, any> = {
         p.blast(4200, 1.8, 1, { dirt: 6 });
         p.drop(28, 1, 1.9, { dirt: 7, curve: 1.2 });
         p.blast(900, 1.8, 0.8, { dl: 0.4 });
+        p.drop(95, 0.8, 1.6, { dirt: 8, curve: 1, from: 2 });
+        p.blast(1800, 1.3, 0.9, { dl: 0.05, dirt: 6 });
         p.drops('stone', 380, 10, 0.6, { dl: 0.3, gap: 0.25 });
         p.room('hall', 0.4);
       },
@@ -47,6 +53,7 @@ export const S: Record<string, any> = {
       { takes: 1, rv: 0.5 },
     );
     dip(0.05, 2.4);
+    hush(0.25, 1.4);
   },
   mine() {
     notes('square', 980, [0, 0, 5], 0.07, 0.05, 0.16, { lp: 2600 });
