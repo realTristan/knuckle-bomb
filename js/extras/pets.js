@@ -4,7 +4,7 @@ import { G } from '../core.js';
 import { pet, ball } from './models.js';
 import { here, need } from '../things.js';
 
-const DUCK = 1, BOT = 2, BLOB = 3, BAT = 4, CRAB = 5, BALLOON = 6, VIPER = 7, KRAKEN = 8, SUN = 9, NAP = 6, CHARGE = 2.2;
+const DUCK = 1, BOT = 2, BLOB = 3, BAT = 4, CRAB = 5, BALLOON = 6, VIPER = 7, KRAKEN = 8, SUN = 9, HAND = 10, DOLL = 11, NAP = 6, CHARGE = 2.2;
 // how high the ones that float are
 const FLOAT = { [KRAKEN]: .3, [SUN]: .55 };
 // what each one does when it gets there: how far off it stops, how often it strikes, its noise, its colours
@@ -18,6 +18,8 @@ const ATTACKS = [null,
   { at: 1.5, every: .31, sound: 'ex_bite', call: 'ex_hiss', colours: ['#a8ff3d', '#ffd23a'] },
   { at: 1.5, every: .4, sound: 'ex_ink', call: 'ex_ink', colours: ['#2a1060', '#3df5ff'] },
   { at: 4.5, every: .45, sound: 'ex_flare', call: 'ex_flare', colours: ['#ffd21f', '#ff6a10'] },
+  { at: 1, every: .53, sound: 'ex_slap', call: 'ex_thumb', colours: ['#a8ff3d', '#8a4aa8'] },
+  { at: .9, every: .3, sound: 'ex_knife', call: 'ex_doll', colours: ['#dfe6f4', '#5ac8ff'] },
 ];
 const from = new THREE.Vector3(), hit = new THREE.Vector3(), vel = new THREE.Vector3();
 function strike(kind, p, foe) {
@@ -30,6 +32,8 @@ function strike(kind, p, foe) {
   if (kind == BOT) G.fx?.tracer?.(from.set(p.x, p.y + .55, p.z), hit, A.colours[0], 1.2);
   if (kind == BLOB || kind == BALLOON) G.fx?.ring?.(hit, 1.4, .25, A.colours[0], 0);
   // the prestige ones: venom, ink and a beam of the sun
+  if (kind == HAND) G.fx?.ring?.(hit, 1.7, .2, A.colours[0], 0);
+  if (kind == DOLL) G.fx?.tracer?.(from.set(hit.x - .7, hit.y + .7, hit.z), vel.set(hit.x + .7, hit.y - .7, hit.z), A.colours[0], .9);
   if (kind == VIPER) { G.fx?.ring?.(hit, 1.6, .2, A.colours[0], 0); G.fx?.confetti?.(hit, 8); }
   if (kind == KRAKEN) {
     G.fx?.explode?.(hit, 1.1, { c: '#5a3dff', c2: '#160a3a' });
@@ -50,21 +54,24 @@ export function makePet(kind) {
   const bubble = new THREE.Mesh(snore, glass);
   bubble.position.set(.12, .55, .45); bubble.visible = false;
   g.add(body, bubble);
-  let t = Math.random() * 9, hop = 0, cheer = 0, idle = 0, placed = false, y = 0, foe = null, charge = 0, next = 0;
+  let t = Math.random() * 9, hop = 0, cheer = 0, idle = 0, placed = false, y = 0, foe = null, charge = 0, next = 0, taunt = 0;
+  const own = body.userData.own, noise = n => G.audio?.play?.(n, { p: g.position, vol: .3 });
   return {
     g, kind,
+    // its friend is looking its way (game.js, the locker)
+    seen: false,
     cheer() {
       cheer = 1.3; idle = 0;
       if (kind < VIPER) return;
       const p = { x: g.position.x, y: g.position.y + 1, z: g.position.z };
       G.fx?.ring?.(p, kind == SUN ? 4 : 2.4, .35, ATTACKS[kind].colours[0], 0);
-      G.fx?.confetti?.(p, 24);
+      if (kind != DOLL) G.fx?.confetti?.(p, 24);
       G.audio?.play?.(ATTACKS[kind].call, { p, vol: .5 });
     },
     // go for somebody: anything with a place p
     attack(who) { foe = who; charge = CHARGE; next = 0; idle = cheer = 0; },
     get busy() { return charge > 0; },
-    reset() { placed = false; cheer = idle = hop = charge = 0; foe = null; },
+    reset() { placed = false; cheer = idle = hop = charge = taunt = 0; foe = null; },
     // x, z: where it wants to be. base: the floor it should be on there. still: its friend does nothing
     update(dt, x, base, z, still, face) {
       const p = g.position;
@@ -82,16 +89,19 @@ export function makePet(kind) {
         base = foe.p.y;
         face = Math.atan2(fx, fz);
         if (near && (next -= dt) <= 0) { next = A.every; strike(kind, p, foe); }
-        if (charge <= 0 || foe.alive === false) { charge = 0; foe = null; cheer = 1; }
+        if (charge <= 0 || foe.alive === false) { charge = 0; foe = null; if (own) { taunt = 1.7; noise('ex_tut'); } else cheer = 1; }
       }
-      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), go = d > .3;
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      // the doll does not move a hair while it is watched, unless it is left far behind
+      const go = d > .3 && !(kind == DOLL && this.seen && charge <= 0 && d < 7);
+      taunt = go || charge > 0 ? 0 : taunt - dt;
       idle = still && !go && cheer <= 0 ? idle + dt : 0;
       if (go) {
         const step = Math.min(d, Math.min(20, charge > 0 ? 8 + d * 4 : d * 4) * dt);
         p.x += dx / d * step; p.z += dz / d * step;
         face = Math.atan2(dx, dz);
       }
-      g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 9);
+      if (!(kind == DOLL && this.seen && !go && charge <= 0)) g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 9);
       y += (base - y) * Math.min(1, dt * (charge > 0 ? 12 : 7));
       const asleep = idle > NAP, fly = kind == BAT;
       // the hop goes on until its feet are down again
@@ -112,21 +122,22 @@ export function makePet(kind) {
         up = float != null ? (asleep ? .05 : float + Math.sin(t * 2.4) * .13 + (near ? .5 : 0)) : 0;
         sq = 1 + Math.sin(t * 2.6) * .012;
         body.rotation.set(0, 0, 0);
-        move(t, { go, near, cheer, asleep });
+        move(t, { go, near, cheer, asleep, taunt, idle, dt, seen: this.seen, play: noise });
         // its mesh may still be on the way
-        body.visible = here('pres') || !need('pres');
+        const pack = body.userData.pack || 'pres';
+        body.visible = here(pack) || !need(pack);
       }
       if (asleep && !move) { sq = .74 + Math.sin(t * 2) * .05; body.rotation.z = kind == 2 ? 0 : .22; }
       if (cheer > 0) {
         cheer -= dt;
-        up += Math.abs(Math.sin(cheer * 9)) * (kind == VIPER ? .25 : .9);
-        body.rotation.y = kind == VIPER ? Math.sin(cheer * 8) * .6 : cheer * 9.66;
+        if (!own) up += Math.abs(Math.sin(cheer * 9)) * (kind == VIPER ? .25 : .9);
+        if (!own) body.rotation.y = kind == VIPER ? Math.sin(cheer * 8) * .6 : cheer * 9.66;
       }
       p.y = y + up;
       body.scale.set(2 - sq, sq, 2 - sq);
       if (wings[0]) for (let i = 0; i < 2; i++) wings[i].rotation.y = (i ? -1 : 1) * (asleep ? 1.35 : Math.sin(t * (go || cheer > 0 ? 18 : 11)) * .8);
       bubble.position.y = move ? 1.6 : .55;
-      bubble.visible = asleep;
+      bubble.visible = asleep && !own;
       if (asleep) bubble.scale.setScalar(.35 + (t % 2.4) / 2.4 * 1.1);
     },
   };

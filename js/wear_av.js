@@ -4,6 +4,8 @@ import * as THREE from 'three';
 const { sin, cos, max, min, PI } = Math;
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 const SHUT = .001;
+// blood shows only with the blood switch on
+const gore = B => { const on = globalThis.G?.save?.data.set.blood ? 1 : SHUT; B.gore.scale.setScalar(on); B.gorh.scale.setScalar(on); B.gorc.scale.setScalar(on); };
 const wink = (B, t) => B.lid.scale.setScalar(t % 3.7 < .12 ? 1 : SHUT);
 // hangs down, and trails out behind when he moves
 const trail = (a, b, m, t, q = 0) => {
@@ -219,6 +221,41 @@ export const AV = {
     }
     trail(B.bk1, B.bk2, m, t); B.bk1.rotation.x *= .8; B.sh1.rotation.x = -cl(m.w * .6 + .04 * sin(t * 2), 0, .8); B.sh2.rotation.x = -(.04 + .18 * m.w) * sin(t * 8);
   },
+  // Zombies and Horror: 69 patient zero, 70 slasher
+  69: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    // the brain throbs, the glass bubbles
+    const th = sin(t * 5) ** 6;
+    B.brn.scale.set(1 + .05 * th, 1 + .08 * th, 1 + .05 * th);
+    for (let i = 1; i < 4; i++) {
+      const o = B['bb' + i], k = (t * (.6 + i * .11) + i * .37) % 1;
+      o.position.copy(R['bb' + i]).y += k * .24; o.position.x *= 1 - .45 * k * k; o.position.z = R['bb' + i].z - .2 * k * k;
+      o.scale.setScalar(max(SHUT, min(1, k * 5) * (.6 + k * .6) * cl((1 - k) * 5, 0, 1)));
+    }
+    // the eye dangles and bounces on its string
+    B.eye.rotation.set(-max(0, .18 * sin(t * 3.1) + .25 * m.b) - cl(-m.vy * .03, -.05, .4), 0, .26 * sin(t * 2.2) + m.s * .7);
+    B.eye.scale.y = 1 + .09 * sin(t * 6.2) + cl(m.vy * -.015, -.12, .2);
+    swing(B.bag, m, .35); B.bag.rotation.z += .1 * sin(t * 1.9);
+    B.tube.rotation.set(m.b * .1, 0, .025 * sin(t * 2.6 - 1));
+    trail(B.hose, null, m, t, 2); B.hose.rotation.x *= -.5; B.hose.rotation.z += .1 * sin(t * 2.4);
+    for (let i = 1; i < 4; i++) B['w' + i].rotation.x += dt * (.6 + m.w * 14);
+    B.pus.scale.setScalar(1 + .22 * sin(t * 3.3) ** 3 + .05 * sin(t * 11));
+    swing(B.tg, m, .8); B.tg.rotation.z += .2 * sin(t * 2.8);
+  },
+  70: (B, R, t, m) => {
+    for (const [n, q] of [['hk1', 0], ['hk2', 2], ['hk3', 4]]) {
+      swing(B[n], m, .6); B[n].rotation.x += (.05 + .12 * m.w) * sin(t * 6 + q); B[n].rotation.z += .1 * sin(t * 2.3 + q);
+    }
+    const fly = cl(.03 + m.w * .7 + cl(-m.vy * .05, -.1, .8) + .04 * sin(t * 2), 0, 1.2);
+    B.cp1.rotation.set(fly * .6, 0, m.s * .35);
+    B.cp2.rotation.set(fly * .45 + (.04 + .14 * m.w) * sin(t * 9), 0, m.s * .45);
+    for (const [o, s] of [[B.fl, -1], [B.fr, 1]]) o.rotation.set(-m.w * .25 - .04 * sin(t * 2 + s), 0, s * (.04 + .14 * m.w + .04 * sin(t * 9 + s)) + m.s * .3);
+    swing(B.lan, m, .5); B.lan.rotation.z += .09 * sin(t * 2.1);
+    // the flame gutters
+    const f = sin(t * 17) * sin(t * 7.3), dip = t % 4.3 < .2 ? .45 : 0;
+    B.flm.scale.set(1 + .12 * f - dip, 1 + .3 * sin(t * 13) * sin(t * 5.1) - dip, 1 + .12 * f - dip);
+    gore(B);
+  },
 
 };
 
@@ -231,6 +268,28 @@ const globe = () => glass || (glass = new THREE.Mesh(new THREE.SphereGeometry(1.
     vec3 n = normalize(N); float e = 1. - abs(dot(n, normalize(V))), s = smoothstep(.955, .975, dot(n, normalize(vec3(-.45, .55, .7))));
     gl_FragColor = vec4(mix(vec3(.72, .9, 1.), vec3(1.), s), .05 + .6 * e * e * e + .6 * s); }`,
 })));
+
+// the cracked glass over patient zero's brain
+let cap;
+const dome = () => (cap || (cap = new THREE.Mesh(new THREE.SphereGeometry(.49, 28, 12, 0, PI * 2, 0, PI / 2), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 N, V, P; void main() { vec4 m = modelViewMatrix * vec4(position, 1.); N = normalMatrix * normal; V = -m.xyz; P = position / .49; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: `varying vec3 N, V, P;
+    float line(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
+    void main() {
+      vec3 n = normalize(N); float e = 1. - abs(dot(n, normalize(V))), s = smoothstep(.95, .975, dot(n, normalize(vec3(-.45, .55, .7))));
+      float c = 9.;
+      if (P.z > 0.) {
+        vec2 p = P.xy, o = vec2(.42, .6);
+        c = min(c, min(line(p, o, vec2(.2, .72)), line(p, vec2(.2, .72), vec2(.14, .93))));
+        c = min(c, min(line(p, o, vec2(.5, .38)), line(p, vec2(.5, .38), vec2(.38, .2))));
+        c = min(c, min(line(p, o, vec2(.68, .64)), line(p, vec2(.68, .64), vec2(.94, .34))));
+        c = min(c, line(p, o, vec2(.26, .5)));
+      }
+      float k = 1. - smoothstep(.012, .03, c);
+      gl_FragColor = vec4(mix(mix(vec3(.62, 1., .66), vec3(1.), s), vec3(1.), k), max(.1 + .65 * e * e + .6 * s, k * .95));
+    }`,
+})))).clone();
 
 // the beekeeper's net: a fine square mesh, thin enough to see who is in it
 let net;
@@ -247,7 +306,11 @@ const veil = () => net || (net = new THREE.Mesh(new THREE.CylinderGeometry(1.02,
 export function dressAv(rig, fit) {
   // the poison tank takes the place of the jetpack, nozzles and all
   if (fit == 59 && rig.jet) rig.jet.visible = false;
+  // so do the drip stand and the cleaver
+  if ((fit == 69 || fit == 70) && rig.jet) rig.jet.visible = false;
   rig.bones.lid?.scale.setScalar(SHUT);
+  if (fit == 70) gore(rig.bones);
+  if (fit == 69) { const o = dome(); o.position.set(0, 1.22, .04); o.renderOrder = 4; rig.bones.head.add(o); }
   if (fit == 40) { const o = veil().clone(); o.position.set(0, .56, .08); o.renderOrder = 4; rig.bones.head.add(o); }
   if (fit != 44) return;
   const o = globe().clone();

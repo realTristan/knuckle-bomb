@@ -7,6 +7,8 @@ import { initCrew, dancer, clearCrew, drawCrew, moveAt, clock } from './crew.js'
 import { pic, setPic, lazy, showMonke, snapSome, BANANA } from './locker.js';
 import { init as initHero, tossed } from './hero.js';
 import * as road from './road.js';
+import * as trophies from './trophies.js';
+import { chip as trophyChip } from './trophyui.js';
 import * as ups from './upgrades.js';
 import * as comfort from './comfort.js';
 import { calm } from './comfort.js';
@@ -92,7 +94,8 @@ function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
   const all = d.all === true, { bananas, own } = road.clean(d), has = id => all || own.includes(id);
-  const { rank, runs, duel } = ranks.clean(d), yours = (v, list, kind) => road.presOf(kind, v) ? rank.pr >= road.presOf(kind, v) : list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v);
+  const { rank, runs, duel } = ranks.clean(d), won = trophies.clean(d.won);
+  const yours = (v, list, kind) => road.earned({ rank, won }, kind, v) ?? (list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v));
   const part = (v, list, kind) => Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || yours(v, list, kind)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k));
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);
@@ -120,7 +123,7 @@ function cleanSave() {
     skin, skins: Object.fromEntries(GUNS.filter(k => d.skins?.[k] !== undefined).map(k => [k, d.skins[k] === GOLD && goldOf({ mastery: splatted }, k) ? GOLD : part(d.skins[k], SKINS, 'skin')])), mastery: splatted, stats: stats.clean(d.stats), load: load.slice(0, 3), bananas, own, ups: ups.clean(d.ups), splats: count(d.splats), wins: count(d.wins), matches: count(d.matches), best: count(d.best), all,
     // streak items switched off, so new ones are on
     streaksOff: [...new Set(Array.isArray(d.streaksOff) ? d.streaksOff : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && WEAPONS[k].power),
-    taught: d.taught === true, set, rank, runs, duel, season: seasons.clean(d.season), goals: goals.clean(d.goals), story: story.clean(d.story), den: hideout.clean(d.den),
+    taught: d.taught === true, set, rank, runs, duel, won, season: seasons.clean(d.season), goals: goals.clean(d.goals), story: story.clean(d.story), den: hideout.clean(d.den),
     // weapons whose hint was shown
     hints: [...new Set(Array.isArray(d.hints) ? d.hints : [])].filter(k => typeof k == 'string' && Object.hasOwn(hints.HINTS, k)) };
 }
@@ -134,6 +137,7 @@ function otherTab(e) {
     const me = G.save.data;
     if (d.all === true && !was) me.all = true;
     ranks.merge(me, d);
+    trophies.merge(me, d);
     stats.merge(me, d.stats);
     // furniture bought in the other tab stays bought
     me.den = hideout.clean({ ...me.den, own: [...me.den?.own || [], ...hideout.clean(d.den).own] });
@@ -235,7 +239,7 @@ const HTML = `
     <button class="next" data-act="road" data-snd="open" data-tip="Next unlock"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}" data-tip="${TIPS['who ' + k]}">${n}</button>`).join('')}</div></div>
-    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button>${CODE('id="code"')}
+    ${picks('bots')}<button class="mapb" type="button" data-act="maps" data-snd="open"></button><div class="zh-chip" hidden></div>${CODE('id="code"')}
     <div class="status" role="status"><p id="netmsg"></p><button class="btn white" data-act="refresh" data-snd="start" hidden>Refresh</button></div>
     <div class="gorow"><button class="btn yel big" data-act="go" data-snd="start">Play</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside>
 </section>
@@ -457,6 +461,7 @@ function setup() {
   const id = G.maps?.[m] || '';
   mapName(map, m != 'match' || fits(kd, id) ? id : '', true, m == 'match' || m == 'horror' ? G.save.data.set.size : 'l');
   drawOpts();
+  trophyChip($('.zh-chip', side), !kd && (m == 'zombie' || m == 'horror') ? m : '');
   H($('.codes', side), w != 'friends');
   const go = $('[data-act=go]');
   T(go, w == 'friends' ? 'Host a lobby' : 'Play');
@@ -1581,7 +1586,7 @@ export function init(g) {
   const d = G.save.data;
   if (room) { $('#code').value = room[1].toUpperCase(); d.set.who = 'friends'; }
   if (!d.name) roll();
-  G.ui = { toast, noPower, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
+  G.ui = { playMode: m => { choose('mode', m); G.setScreen('home'); }, toast, noPower, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
   menu.addEventListener('click', onClick);
   drag.init();
   // before the keys of the menu: a key there skips to the end of the results

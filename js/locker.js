@@ -8,7 +8,9 @@ import { flier } from './weapons/shots.js';
 import { makeStage } from './locker.fire.js';
 import * as Ends from './skins/ends.js';
 import { MORE } from './guns/index.js';
-import { owns, owned, priceOf, streaks, wallet, presOf } from './road.js';
+import { owns, owned, priceOf, streaks, wallet, presOf, wonOf } from './road.js';
+import { HEAD as WON } from './trophies.js';
+import * as trophyui from './trophyui.js';
 import { RANKS, tierOf } from './ranks.js';
 import { ROMAN } from './prestige.js';
 import { openPrestige } from './career.js';
@@ -111,8 +113,8 @@ export function here(key) {
   key = key.replace('big:', '');
   // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own.
   // The prestige ones of both are in a pack of their own
-  const grand = /^ex:(pet|entry):[789]$/.test(key);
-  if (grand) { if (packed('pres')) return true; need('pres'); return false; }
+  const n = +/^ex:(?:pet|entry):(\d+)$/.exec(key)?.[1], pack = n > 9 ? 'won' : 'pres';
+  if (n > 6) { if (packed(pack)) return true; need(pack); return false; }
   if (key.startsWith('ex:entry')) {
     if (!packed('match')) { need('match'); return false; }
     if (key != 'ex:entry:1' || A.has('piano')) return true;
@@ -726,12 +728,12 @@ function dom() {
   const bar = root.querySelector('#bar');
   root.innerHTML = `<div id="lkstage"></div>
     <header class="lkhead"><button class="btn white" data-act="back" data-snd="back">Back</button><h2>Locker</h2></header>
-    <div class="lkfoot"><p id="lkname" class="tag"></p><button class="btn white" id="lkup" data-snd="open">Upgrade</button><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
+    <div class="lkfoot"><p id="lkname" class="tag"></p><div id="lkgoal" hidden></div><button class="btn white" id="lkup" data-snd="open">Upgrade</button><button class="btn pink holdfill" id="lkfire" data-snd="none"><span>Fire</span></button></div>
     <div class="lkpanel"><div class="tabs" role="tablist"></div><div id="lkups" hidden></div><div id="lkslots" class="slots3"></div><div id="lkparts" hidden>${NAMEBOX}<div class="slots3 parts"></div></div><div id="lkcards" class="cards" role="tabpanel"></div></div>`;
   if (bar) root.prepend(bar);
   stageEl = root.querySelector('#lkstage');
   els = { tabs: root.querySelector('.tabs'), slots: root.querySelector('#lkslots'), naming: root.querySelector('#lkparts'), parts: root.querySelector('.parts'), cards: root.querySelector('#lkcards'),
-    name: root.querySelector('#lkname'), fire: root.querySelector('#lkfire'), ups: root.querySelector('#lkups'), up: root.querySelector('#lkup') };
+    name: root.querySelector('#lkname'), goal: root.querySelector('#lkgoal'), fire: root.querySelector('#lkfire'), ups: root.querySelector('#lkups'), up: root.querySelector('#lkup') };
   els.up.onclick = () => showUps(true);
   for (const [k, n] of TABS) {
     const b = el('button', 'tab', n);
@@ -762,7 +764,7 @@ function dom() {
   }
   shots = lazy(els.cards);
   extras = makeExtras({ G, cards: els.cards, pics: shots, LOCK, BANANA, TICK, wear,
-    done: name => { els.name.textContent = name; },
+    done: (name, won) => { els.name.textContent = name; goal(won, name); },
     // the monke in an outfit and the gun in a skin, to look at. Without them, as worn
     dress(fit, skin) {
       const d = G.save.data;
@@ -801,21 +803,26 @@ function openTab(k) {
     : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).filter(q => owns('avatar', q[0]) || !SEASONAL.has('avatar:' + q[1])).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
     : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i])
     : GUNS.map((g, i) => [i, WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 'gun:' + g, kindOf(g)]);
-  // what a prestige gives has its own heading at the end
+  // what a prestige gives and what is won in Zombies and Horror have their own headings at the end
   const prOf = i => k == 'skin' ? presOf('skin', i) : k == 'fit' ? presOf('avatar', i) : 0;
-  for (const q of list) if (prOf(q[0])) q[4] = 'Prestige';
-  const long = list.length > LONG, all = [];
-  if (long) list.sort((a, b) => (a[4] == 'Prestige') - (b[4] == 'Prestige') || (a[4] == 'Prestige' ? prOf(a[0]) - prOf(b[0]) : k == 'gun' ? KINDS.indexOf(a[4]) - KINDS.indexOf(b[4]) : (a[4] < b[4]) - (a[4] > b[4])));
+  const won = i => k == 'skin' ? wonOf('skin', i) : k == 'fit' ? wonOf('avatar', i) : 0;
+  for (const q of list) if (prOf(q[0]) || won(q[0])) q[4] = won(q[0]) ? WON : 'Prestige';
+  const long = list.length > LONG, all = [], last = q => q[4] == WON ? 2 : q[4] == 'Prestige' ? 1 : 0;
+  if (long) list.sort((a, b) => last(a) - last(b) || (last(a) == 2 ? won(a[0]) - won(b[0]) : last(a) ? prOf(a[0]) - prOf(b[0]) : k == 'gun' ? KINDS.indexOf(a[4]) - KINDS.indexOf(b[4]) : (a[4] < b[4]) - (a[4] > b[4])));
   let under;
   shots.clear();
   cards = list.map(([i, name, key, id, head]) => {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
-    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), pr = prOf(i), price = no && !tier && !pr && priceOf(id).toLocaleString('en-US');
+    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), pr = prOf(i), zh = won(i), price = no && !tier && !pr && !zh && priceOf(id).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
     b.append(shots.pic(key), label(name));
     const s = el('span', 'cstat');
     if (tier) b.insertAdjacentHTML('beforeend', badge(tier));
-    if (no) {
+    if (no && zh) {
+      b.classList.add('locked');
+      b.dataset.snd = 'press';
+      trophyui.locked(b, s, name, zh);
+    } else if (no) {
       b.classList.add('locked');
       b.setAttribute('aria-label', pr ? `${name}, locked, Prestige ${ROMAN[pr]}` : tier ? `${name}, locked, reach ${RANKS[tier].name}` : `${name}, locked, ${price} bananas`);
       s.innerHTML = tier || pr ? LOCK : LOCK + BANANA;
@@ -825,7 +832,7 @@ function openTab(k) {
     if (k == 'skin' && Ends.endOf(i)) b.dataset.tip = 'Own knockout';
     b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
     // a locked one shows where it waits on the reward road, a rank one is tried on
-    b.onclick = () => !no ? choose(b) : pr ? openPrestige() : tier ? tryOn(i) : G.rewards.open(id);
+    b.onclick = () => !no ? choose(b) : zh ? (k == 'fit' ? tryFit(i) : tryOn(i)) : pr ? openPrestige() : tier ? tryOn(i) : G.rewards.open(id);
     all.push(b);
     return b;
   });
@@ -1006,6 +1013,17 @@ function tryOn(i) {
   look.skin = i;
   dress('gun'); refresh();
 }
+// an outfit that is still to be won, the same way
+function tryFit(i) {
+  look.fit = i;
+  dress('monke'); refresh();
+}
+// under the stage, where the name is: what it takes to get the thing on show, and the way to go and do it
+function goal(i, name) {
+  els.name.hidden = !!i;
+  els.goal.hidden = !i;
+  if (i) trophyui.goal(els.goal, i, name, G.mode == 'menu' && !G.net?.room);
+}
 // ---------- upgrades of the weapon on show ----------
 let upping = false;
 // Esc is one step back: out of the upgrades first. Added as this file loads, so it comes before the keys of the menu.
@@ -1142,7 +1160,7 @@ function refresh() {
   els.naming.hidden = tab != 'tag';
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
   if (tab == 'extra') return extras.refresh();
-  if (tab == 'tag') return showName();
+  if (tab == 'tag') { goal(0); return showName(); }
   [...els.slots.children].forEach((b, i) => {
     b.setAttribute('aria-pressed', i == slot);
     b.setAttribute('aria-label', `Slot ${i + 1}, ${WEAPONS[d.load[i]].n}`);
@@ -1175,7 +1193,9 @@ function refresh() {
   // a streak item has no card in the list to take the name from
   else if (tab == 'gun') els.name.textContent = WEAPONS[gunKey].n;
   if (does && !upping) els.name.append(el('small', 'ttl does', does));
-  if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
+  const zh = tab == 'skin' ? !owns('skin', on, gunKey) && wonOf('skin', on) : tab == 'fit' && !owns('avatar', on) && wonOf('avatar', on);
+  goal(zh || 0, c?.querySelector('.cname').textContent);
+  if (c?._no && tab == 'skin' && tierOf(on)) els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
   else if (tab == 'skin' && Ends.endOf(on)) els.name.append(el('small', 'ttl', 'Own knockout'));
 }
 
@@ -1251,6 +1271,7 @@ export function update(g, raw) {
   if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
   if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
   if (ex.kneel) { st.play = 'dance'; st.dance = 'kneel'; }
+  if (ex.crawl) { st.play = null; st.move = 'climb'; st.v = tmp.set(0, 5, 0); st.pitch = ex.look; }
   if (due) {
     if (M.mode == 'rest' && !startEnd(due)) fling(M, V(due.x * 10, 10, 2));
     due = null;
@@ -1258,6 +1279,7 @@ export function update(g, raw) {
   if (ending) endStep(raw);
   else {
     M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide; M.show.g.rotation.y = ex.turn;
+    M.show.g.rotation.order = 'YXZ'; M.show.g.rotation.x = ex.lean; M.show.g.scale.set(ex.thin, ex.tall, ex.thin);
     M.show.tick(raw, st);
   }
   // its mesh was still on the way

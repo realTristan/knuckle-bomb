@@ -98,6 +98,13 @@ Object.assign(WHO, {
   72: ['reap', ['#6affc0', '#e8fff4', '#1a1e3a']],                                // Reaper
   73: ['judged', ['#ffc21f', '#fff6dc', '#ff4fb0']],                              // Ape god
 });
+// only for Zombies and Horror
+Object.assign(WHO, {
+  74: ['turned', ['#86d81e', '#eaff8a', '#7a1c90']],                              // Infected
+  75: ['boarded', ['#ff9a14', '#ffe27a', '#6a4428']],                             // Last stand
+  76: ['dragged', ['#6a58aa', '#eef8ff', '#0c0818']],                             // Nightmare
+  77: ['moonrise', ['#ff2038', '#ff9a7a', '#1a0c20']],                            // Blood moon
+});
 export const endOf = skin => WHO[skin]?.[0] || null;
 
 // the short of it, for what has no monke to move (a zombie): the colours and the sound of the show, just as capped
@@ -1538,6 +1545,171 @@ const ENDS = {
       p.tone('sine', 900, 300, .34, .4, { dl: .38, a: .25 }); p.tone('sine', 300, 520, .18, .5, { dl: .76 });
       p.struck('wood', 900, 1.4, { dl: .98, d: .1, hard: 2 }); p.struck('brass', 131, 1.2, { dl: .98, d: .5 }); p.drop(55, 1.4, .25, { dl: .98 }); p.tone('sine', 400, 2400, .45, .6, { dl: 1.02, a: .02 });
       p.struck('brass', 1400, .6, { dl: 1.38, d: .12 }); p.struck('bell', 3520, .6, { dl: 1.48, d: .2 }); p.struck('brass', 1500, .35, { dl: 1.6, d: .1 }); p.room('hall', .3);
+    }),
+  },
+  // it swells, goes green, staggers two steps, and its head leaves. The rest waves it off
+  turned: {
+    T: 1.75,
+    go(t) {
+      const { sc, cols, p, off, f } = this, sick = ss(t, 0, .4), swell = ss(t, .05, .42) * (1 - ss(t, .95, 1.02));
+      const step = ss(t, .45, .62) + ss(t, .7, .87), hop = max(0, sin(clamp((t - .45) / .17, 0, 1) * PI)) + max(0, sin(clamp((t - .7) / .17, 0, 1) * PI));
+      this.st.fx = t < 1 ? 'stun' : null;
+      this.size.set(1 + .28 * swell + .04 * sin(t * 40) * swell, 1 + .06 * swell, 1 + .28 * swell);
+      off.copy(f).multiplyScalar(.55 * step * sc); off.y = .16 * hop * sc;
+      this.rot.z = t < .98 ? (t < .68 ? .2 : -.2) * ss(t, .42, .52) : .05 * sin(t * 9);
+      this.paint(cols[0], .88 * sick, .3, .12); this.edge(cols[2]);
+      if (this.at(.1) || this.at(.3)) { this.cubes(this.c, 5, [cols[0], cols[2]], .11, 3); }
+      for (const h of [.58, .83]) if (this.at(h)) { B.copy(p).add(off).y = this.floor + .15; this.puffs(B, 4, '#b8c878', '#4a5a2a', .25, 3); }
+      if (this.at(1)) { this.twin(); B.copy(this.c).add(off).y += 1 * sc; this.ring(B, 2.4, .22, cols[1], 0); this.sparks(B, 12, cols, 11, 1.1); this.puffs(B, 6, cols[1], cols[0], .25, 4); this.shake(.2); }
+      for (let i = this.rate(t > 1 && t < 1.4 ? 26 : 0); i--;) this.fx?.cube?.({ p: A.copy(p).add(off).setY(p.y + 2 * sc), v: D.set(rr(-2, 2), rr(3, 7), rr(-2, 2)), s: .11 * sc, life: .6, c: cols[i % 2], g: 22, fl: this.floor + .06 });
+      if (this.at(1.58)) { this.hide(); B.copy(this.c).add(off); this.puffs(B, 10, cols[0], cols[2], .45, 5); this.cubes(B, 20, cols, .16, 7); this.spot(p, cols[0], 3.4); this.shake(.25); }
+      if (t >= 1.58) this.hide();
+    },
+    late(t) {
+      const b = this.a.body.bones, { sc, r } = this;
+      // arms out like a good zombie, then one of them waves
+      const arms = ss(t, .36, .5);
+      for (const [n, s] of [['armL', 1], ['armR', -1]]) if (b[n]) {
+        if (t < 1.02) b[n].rotation.x = lerp(b[n].rotation.x, -1.5 + s * .12 * sin(t * 22), arms);
+        else if (s > 0) b[n].rotation.set(-.35, 0, 2.15 + .55 * sin(t * 24));
+        b[n].updateWorldMatrix(false, true);
+      }
+      const m = this.copy;
+      if (!m || !b.head) return;
+      const neck = A.setFromMatrixPosition(b.head.matrixWorld), y = neck.y + .04 * sc, u = m.u, k = hue(this.cols[0]), up = t - 1;
+      this.a.u.eL.value.set(0, -1, 0, -y); u.eL.value.set(0, 1, 0, y);
+      u.eS.value.set(k.r, k.g, k.b, .88); u.eK.value.x = .3; u.eZ.value.y = .12; this.edge(this.cols[2], .1 * sc, u);
+      // up, a long look back at us to say bye, and off
+      const rise = back(ss(up, 0, .22)), away = ss(up, .4, .58) ** 2, side = 1.5 * rise + 7 * away;
+      this.bend(5, neck.x, neck.y + .5 * sc, neck.z, 0, r.x * side * sc, (1.3 * rise + .08 * sin(t * 18) + 4 * away) * sc, r.z * side * sc, -.35 * sin(up * 16) * (1 - away) - 11 * away, u);
+      u.eX.value.set(-r.z, 0, r.x).normalize();
+    },
+    loud: 1.2,
+    sound: one('turned', 1.75, p => {
+      p.noise('lowpass', 300, 1500, .38, .9, { a: .3, q: 5, flut: [13, .8] }); p.tone('sine', 70, 200, .38, .6, { a: .25 });
+      for (const [t, f] of [[.5, 130], [.75, 105]]) { p.say('uaa', [f, f * 1.2, f * .8], .2, 1, { dl: t, rough: 1, size: .75 }); p.struck('flesh', 100, .8, { dl: t + .08, d: .15 }); }
+      p.tone('sine', 240, 1100, .06, 1.4, { dl: .99 }); p.noise('bandpass', 1400, 500, .08, 1, { dl: 1, q: 3 });
+      p.say('a', [520, 560], .09, .9, { dl: 1.14, size: 1.4 }); p.say('ai', [640, 880], .24, .9, { dl: 1.27, size: 1.4 }); p.noise('lowpass', 2200, 300, .14, 1.1, { dl: 1.58, grain: 1800 });
+    }),
+  },
+  // boarded up in one second flat, hammer and all. Then all of it blows out
+  boarded: {
+    T: 1.75, props: ['plank', 'r_saw', 'r_tag1', 'r_batt'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, BOOM = 1.12;
+      this.st.fx = 'stun'; this.still = t > .3;
+      const q = B.copy(this.cam.position).sub(c).setY(0).normalize(), qx = q.x, qz = q.z;
+      // [height, tilt, which side it comes from, when]
+      const PL = [[.45, .06, 1, .06], [2.6, -.08, -1, .2], [1.15, -.12, -1, .34], [1.9, .1, 1, .48], [1.55, .72, 1, .64]];
+      const shake = t > .8 && t < BOOM ? sin(t * 70) * .07 * ss(t, .8, BOOM) : 0;
+      PL.forEach(([h, tilt, side, when], i) => {
+        if (t < when - .09 || t >= BOOM) return;
+        const far = (1 - ss(t, when - .09, when)) * 6 * side, out = (.95 + i * .045) * sc;
+        Q.setFromRotationMatrix(M.makeBasis(C.set(0, 1, 0), D.set(qx, 0, qz), H.set(qz, 0, -qx)));
+        Q.premultiply(Q2.setFromAxisAngle(D, tilt + shake * (i % 2 ? 1 : -1) + far * .05));
+        propQ('plank', R.set(p.x + qx * out + r.x * (far + shake) * sc, p.y + h * sc, p.z + qz * out + r.z * (far + shake) * sc), Q, 6 * sc, 6 * sc, (i == 4 ? 10.5 : 8.5) * sc);
+        if (this.at(when)) { B.set(p.x + qx * out, p.y + h * sc, p.z + qz * out); this.sparks(B, 7, ['#ffffff', cols[1]], 10, .9); this.puffs(B, 3, '#e8c795', cols[2], .2, 4); this.shake(.14); }
+      });
+      if (this.at(BOOM)) {
+        this.hide(); this.shake(.55); B.copy(c).x += qx * .6 * sc; B.z += qz * .6 * sc;
+        this.ring(B, 4.6, .32, '#ffffff', 0); this.ring(p, 4, .35, cols[0], 1); this.sparks(B, 22, cols, 20, 1.7); this.puffs(B, 11, cols[1], cols[2], .5, 8);
+        this.toss('plank', 6, { p: B, s: 5.5, up: 10, out: 8 }); this.cubes(B, 16, ['#c48a42', '#8a5424', cols[0]], .17, 9);
+        this.toss('r_saw', 2, { p: B, s: 4, up: 9, out: 7, spin: 22 }); this.toss('r_tag1', 3, { p: B, s: 7, up: 8, out: 4 }); this.toss('r_batt', 1, { p: B, s: 4.5, up: 11, out: 3 });
+      }
+      if (t >= BOOM) this.hide();
+    },
+    loud: 1.5,
+    sound: one('boarded', 1.75, p => {
+      [.06, .2, .34, .48, .64].forEach((t, i) => { p.struck('wood', 300 + i * 40, 1.2, { dl: t, d: .1, hard: 2 }); p.struck('steel', 2400, .4, { dl: t, d: .05, hard: 2 }); p.noise('bandpass', 900, 500, .04, .5, { dl: t }); });
+      p.say('uu', [180, 260], .25, .5, { dl: .78, size: 1.1, breath: .4 }); p.tone('sine', 200, 900, .28, .5, { dl: .84, a: .22 });
+      p.drop(48, 1.6, .35, { dl: 1.12, dirt: 4 }); p.noise('lowpass', 2600, 200, .3, 1.3, { dl: 1.12, grain: 2400 }); p.drops('wood', 700, 7, .7, { dl: 1.2, gap: .05, d: .12 }); p.struck('brass', 2600, .6, { dl: 1.62, d: .12 });
+    }),
+  },
+  // two very large hands out of the floor, and under it goes. One eye looks up, blinks, and is gone
+  dragged: {
+    T: 1.75, props: ['r_ghand', 'r_eye1'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, rise = back(ss(t, .06, .34)), grab = ss(t, .34, .52), pull = ss(t, .66, 1.08), sink = ss(t, 1.0, 1.24);
+      const q = B.copy(this.cam.position).sub(c).setY(0).normalize(), qx = q.x, qz = q.z;
+      this.st.fx = 'stun'; this.still = t > 1;
+      if (this.at(0)) { this.spot(p, cols[2], 6); this.ring(p, 3.2, .35, cols[0], 1); this.shake(.2); }
+      if (this.at(.4)) this.spot(p, cols[2], 4.5);
+      this.off.y = (.35 * ss(t, .36, .5) * (1 - pull) - 4.4 * pull * pull) * sc;
+      this.off.x = r.x * .08 * sin(t * 45) * grab * sc; this.off.z = r.z * .08 * sin(t * 45) * grab * sc;
+      this.size.set(1 - .2 * grab, 1 + .16 * pull, 1 - .2 * grab);
+      this.above(this.floor + .02);
+      this.paint(cols[2], .75 * pull, 0, .3);
+      for (let side = -1; side < 2; side += 2) {
+        const S = 6.6 * sc * rise * (1 - ss(t, 1.16, 1.28));
+        if (S < .1) continue;
+        const d = lerp(1.6, .72, grab) * sc, yaw = Math.atan2(-r.x * side + qx * .75, -r.z * side + qz * .75), y = this.floor + lerp(-1.2, .25, rise) * sc - 2.9 * sink * sc + (side > 0 ? .25 : 0) * sc * grab;
+        Q.setFromEuler(E.set(lerp(-.25, .42, grab) + .05 * sin(t * 13 + side), yaw, 0, 'YXZ'));
+        propQ('r_ghand', R.set(p.x + r.x * side * d + qx * .35 * sc, y, p.z + r.z * side * d + qz * .35 * sc), Q, S, S, S);
+      }
+      for (let i = this.rate(t < 1.3 ? 18 : 0); i--;) this.fx?.puff?.({ p: A.set(p.x + rr(-1.3, 1.3) * sc, this.floor + .15, p.z + rr(-1.3, 1.3) * sc), v: D.set(0, rr(.5, 2), 0), s: .22 * sc, life: .5, c: '#3a2c66', c2: cols[2], op: .7 });
+      if (this.at(1.08)) { this.hide(); this.shake(.35); B.copy(p).setY(this.floor + .2); this.ring(B, 3.6, .35, cols[0], 1); this.cubes(B, 14, [cols[2], '#3a2c66'], .16, 7); }
+      if (t >= 1.08) this.hide();
+      // the eye
+      const open = back(ss(t, 1.24, 1.38)) * (1 - ss(t, 1.66, 1.73));
+      if (open > .02) {
+        const blink = t > 1.48 && t < 1.57 ? abs((t - 1.525) / .045) : 1;
+        Q.setFromEuler(E.set(-.55, Math.atan2(qx, qz), 0, 'YXZ'));
+        propQ('r_eye1', R.set(p.x, this.floor + .65 * sc, p.z), Q, 9 * sc, max(.4, 10 * sc * open * min(1, blink)), 7 * sc);
+      }
+      if (this.at(1.7)) { B.copy(p).y += .4 * sc; this.puffs(B, 6, '#3a2c66', cols[2], .35, 3); }
+    },
+    late(t) {
+      const b = this.a.body.bones, k = ss(t, .5, .68);
+      // it claws at the air
+      for (const [n, s] of [['armL', 1], ['armR', -1]]) if (b[n]) { b[n].rotation.x = lerp(b[n].rotation.x, -2.8 + .5 * sin(t * 26 + s * 2), k); b[n].updateWorldMatrix(false, true); }
+    },
+    loud: 1.35,
+    sound: one('dragged', 1.75, p => {
+      p.noise('lowpass', 300, 90, .9, 1, { a: .1, grain: 800 }); p.tone('sine', 55, 40, .9, .8, { a: .2, stay: .7 });
+      p.say('ha', [260, 520], .16, .8, { dl: .34, breath: .8 }); p.struck('flesh', 90, 1.1, { dl: .42, d: .3 });
+      p.say('aaaa', [600, 780, 180], .5, .9, { dl: .6, size: 1.15, vib: [11, 9] }); p.drop(44, 1.4, .3, { dl: 1.08 });
+      p.struck('china', 1900, .8, { dl: 1.5, d: .05, hard: 2 }); p.struck('china', 2500, .6, { dl: 1.56, d: .05, hard: 2 }); p.room('hall', .35);
+    }),
+  },
+  // an enormous red moon behind it, bats straight through, and only the cape comes down
+  moonrise: {
+    T: 1.75, props: ['r_fmoon', 'r_bat', 'r_cape'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, GONE = .82, rise = ss(t, 0, .5), set_ = ss(t, 1.45, 1.74);
+      const q = B.copy(this.cam.position).sub(c).setY(0).normalize(), qx = q.x, qz = q.z, face = Math.atan2(qx, qz);
+      this.st.fx = t < .3 ? 'stun' : 'bubble'; this.still = t > .6;
+      this.off.y = .45 * ss(t, .3, .8) * sc;
+      this.paint(cols[2], .8 * ss(t, .25, .55), 0, .3); this.edge(cols[0], .08 * sc);
+      const S = 21 * sc * back(ss(t, 0, .3)) * (1 - set_);
+      if (S > .1) prop('r_fmoon', c.x - qx * 3.4 * sc, c.y + lerp(-2.6, 1.5, rise * (2 - rise)) * sc - 3 * set_ * sc, c.z - qz * 3.4 * sc, 0, face + .25 * sin(t), t * .15, S);
+      if (this.at(0)) { this.ring(p, 3.6, .4, cols[0], 1); this.shake(.2); }
+      for (let i = 0; i < 30; i++) {
+        const k = (t - .42 - (i % 10) * .028 - (i / 10 | 0) * .08) / .68;
+        if (k <= 0 || k >= 1) continue;
+        const x = (k - .5) * 13 * sc, y = c.y + (sin(i * 2.4) * 1.35 + .6 * (k - .5) * (i % 3 - 1) + .25 * sin(t * 13 + i)) * sc, out = (.4 + (i % 5) * .22) * sc, s = (4 + (i * 7 % 5) * .7) * sc;
+        Q.setFromEuler(E.set(0, face + .25, .25 * sin(t * 9 + i), 'YXZ'));
+        propQ('r_bat', R.set(c.x + r.x * x + qx * out, y, c.z + r.z * x + qz * out), Q, s, s * (.5 + .9 * abs(sin(t * 24 + i))), s);
+      }
+      if (this.at(GONE)) { this.hide(); this.puffs(c, 7, '#3a1634', cols[2], .45, 5); this.sparks(c, 12, cols, 13, 1.1); this.shake(.25); }
+      if (t >= GONE) {
+        this.hide();
+        const k = clamp((t - GONE) / .42, 0, 1), land = t - GONE - .42, wob = land > 0 ? exp(-9 * land) * sin(land * 30) : 0;
+        const hop = t > 1.42 && t < 1.52 ? sin((t - 1.42) * PI * 10) : 0, S2 = 9.5 * sc * (1 - ss(t, 1.68, 1.75)), sy = (land > 0 ? .55 - .2 * wob : 1) * (1 + .3 * hop);
+        Q.setFromEuler(E.set(0, face, (1 - k) * .3 * sin(t * 14), 'YXZ'));
+        propQ('r_cape', R.set(p.x + r.x * .25 * sin(t * 11) * (1 - k) * sc, this.floor + ((1 - k * k) * 1.5 + .06 + .12 * hop) * sc, p.z + r.z * .25 * sin(t * 11) * (1 - k) * sc), Q, S2 * (1 + .12 * wob), S2 * sy, S2);
+      }
+      if (this.at(1.24)) { B.copy(p).setY(this.floor + .15); this.puffs(B, 7, '#8a5a6a', cols[2], .3, 4); }
+      // one last little one comes out from under it
+      const u = t - 1.46;
+      if (u > 0 && t < 1.73) prop('r_bat', p.x + r.x * u * 7 * sc + qx * .8 * sc, this.floor + (.5 + u * 9 + .2 * sin(u * 40)) * sc, p.z + r.z * u * 7 * sc + qz * .8 * sc, 0, face, .2 * sin(u * 30), 6 * sc);
+    },
+    loud: 1.2,
+    sound: one('moonrise', 1.75, p => {
+      for (const [f, v] of [[73, 1], [110, .7], [147, .5]]) p.tone('square', f, f, .55, v * .5, { a: .15, stay: .8, lp: 1400 });
+      p.say('ouu', [250, 520, 470], .42, .8, { dl: .08, size: .8, vib: [6, 10] });
+      for (let i = 0; i < 14; i++) p.noise('lowpass', 1800, 600, .035, .7, { dl: .45 + i * .03 });
+      for (let i = 0; i < 7; i++) p.tone('sine', rr(2800, 3600), rr(4000, 4800), .035, .5, { dl: .5 + i * .06 });
+      p.noise('bandpass', 700, 300, .16, .9, { dl: 1.24, a: .03 }); p.tone('sine', 3400, 4800, .05, .8, { dl: 1.48 }); p.tone('sine', 3800, 5200, .05, .6, { dl: 1.56 }); p.room('hall', .35);
     }),
   },
 };

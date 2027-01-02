@@ -1,11 +1,13 @@
 // The moving pictures of the dances and jetpack trails on the cards: node dev/extras.shot.js folder   then move them to art/ex
 // A strip of 24 frames of the real monke, 128 pixels each, that loops without a jump
 const run = require('./run.js'), fs = require('fs'), [out] = process.argv.slice(2);
+// only the ones named, if any: node dev/extras.shot.js folder trail11 trail12
+const only = process.argv.slice(3);
 run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
-  const l = await p.evaluate(async () => {
+  const l = await p.evaluate(async only => {
     const T = await import('three'), { makeAnim } = await import('/js/anim.js'), { makeTrails, everyOf } = await import('/js/extras/trails.js'), { LISTS, danceKey } = await import('/js/extras/list.js');
     const things = await import('/js/things.js'), build = await import('/js/world/build.js');
-    await things.need('pres');
+    await things.need('pres', 'won');
     if (!build.mats.decor) build.makeMaterials();
     const N = 24, S = 128, gl = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), got = {}, random = Math.random;
     gl.setSize(S * 2, S * 2, false); gl.outputColorSpace = G.gl.outputColorSpace; gl.toneMapping = G.gl.toneMapping; gl.toneMappingExposure = G.gl.toneMappingExposure;
@@ -16,6 +18,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
     const shot = i => { gl.render(scene, cam); c.drawImage(gl.domElement, i * S, 0, S, S); };
     const body = () => { const b = G.assets.body(0, 0); b.traverse(m => { m.castShadow = false; }); hold.add(b); scene.add(hold); const a = makeAnim(b); a.update(.016, { play: 'rest' }); return [b, a]; };
     for (let i = 0; i < LISTS.dance.length; i++) {
+      if (only.length && !only.includes('dance' + i)) continue;
       seed(7); c.clearRect(0, 0, strip.width, S);
       const [b, a] = body(), beat = .5, len = 4 * beat, sub = 4, dt = len / N / sub, s = { play: 'rest', fx: 'dance', beat: 0, dance: danceKey(i) || 'floss' };
       hold.position.set(0, 0, 0); hold.rotation.set(0, .25, 0); cam.position.set(0, 2.2, 8.9); cam.lookAt(0, 1.72, 0);
@@ -25,6 +28,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
       scene.remove(b); b.dispose(); got['dance' + i] = strip.toDataURL('image/webp', .82);
     }
     for (let i = 0; i < LISTS.trail.length; i++) {
+      if (only.length && !only.includes('trail' + i)) continue;
       c.clearRect(0, 0, strip.width, S);
       const [b, a] = body(), trails = makeTrails(scene), len = 1.6, sub = 6, dt = len / N / sub, every = len / (Math.ceil(len / (i ? everyOf(i) : .05) / 6) * 6), puffs = [];
       const hot = new T.MeshBasicMaterial({ color: '#ffb01f' }), ball = new T.SphereGeometry(.42, 12, 9);
@@ -36,7 +40,7 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
         hold.position.set(1.15, y, 0); hold.rotation.set(0, .55, -.2);
         if ((due -= dt) <= 1e-6) {
           due += every;
-          if (i) trails.emit(i, .2, y + 1, .5, i > 6 ? -6 : i == 2 || i == 4 || i == 3 || i == 5 ? -9 : -8, 0, i == 10 ? -2.1 : i > 6 ? .35 : 1.2, i > 6 ? 1.4 : 1.8);
+          if (i) trails.emit(i, .2, y + 1, .5, i == 11 ? -5 : i > 6 ? -6 : i == 2 || i == 4 || i == 3 || i == 5 ? -9 : -8, 0, i == 10 || i == 12 ? -2.1 : i == 11 ? .9 : i > 6 ? .35 : 1.2, i > 6 ? 1.4 : 1.8);
           else { const m = new T.Mesh(ball, hot); m.position.set(.3 + Math.random() * .2, y + .9, .2); m.userData.v = new T.Vector3(-4 - Math.random(), -2.6 + Math.random(), 0); scene.add(m); puffs.push({ m, t: 0 }); }
         }
         for (const q of puffs) { q.t += dt; q.m.position.addScaledVector(q.m.userData.v, dt); q.m.scale.setScalar(Math.max(.001, 1 - q.t / .6)); }
@@ -50,6 +54,6 @@ run({ w: 500, h: 400, url: '?skip=audio' }, async p => {
     }
     Math.random = random;
     return got;
-  });
+  }, only);
   for (const k in l) fs.writeFileSync(`${out}/${k}.webp`, Buffer.from(l[k].split(',')[1], 'base64'));
 });

@@ -1,14 +1,14 @@
 // What you earn and wear besides guns and clothes. Plain facts, anything may import it.
 // The place in a list is saved and sent: add at the end, never move one. 0 is what everybody has.
-// [name, rank on the reward road, the prestige that gives it instead]
+// [name, rank on the reward road, the prestige that gives it instead, the goal in js/trophies.js that does]
 export const LISTS = {
   dance: [['Any', 0], ['Robot', 7], ['Chicken', 17], ['Squat kicks', 29], ['Lasso', 40], ['Air guitar', 52], ['Windmill', 65], ['Sprinkler', 78], ['Dab', 92]],
   trail: [['Plain', 0], ['Bubbles', 5], ['Paint', 22], ['Tiny ducks', 38], ['Stars', 55], ['Confetti', 71], ['Smoke rings', 89],
-    ['Toxic cloud', 0, 1], ['Hellfire', 0, 4], ['War smoke', 0, 7], ['Lost souls', 0, 9]],
+    ['Toxic cloud', 0, 1], ['Hellfire', 0, 4], ['War smoke', 0, 7], ['Lost souls', 0, 9], ['Guts', 0, 0, 3], ['Shadow hands', 0, 0, 9]],
   entry: [['Drop in', 0], ['Piano', 11], ['Crate', 32], ['Parachute', 45], ['Door', 63], ['Rocket', 83], ['Banana', 96],
-    ['Blackout', 0, 3], ['Time rift', 0, 6], ['Wrath of the gods', 0, 10]],
+    ['Blackout', 0, 3], ['Time rift', 0, 6], ['Wrath of the gods', 0, 10], ['Grave rise', 0, 0, 5], ['Dead channel', 0, 0, 11]],
   pet: [['None', 0], ['Attack duck', 9], ['Tin bot', 25], ['Blob', 49], ['Bat', 68], ['Hermit crab', 81], ['Guard balloon', 95],
-    ['Viper', 0, 2], ['Baby kraken', 0, 5], ['Pocket sun', 0, 8]],
+    ['Viper', 0, 2], ['Baby kraken', 0, 5], ['Pocket sun', 0, 8], ['Crawling hand', 0, 0, 1], ['Cursed doll', 0, 0, 7]],
 };
 export const EXTRA = Object.keys(LISTS);
 // the names anim.js knows the dances by

@@ -152,6 +152,15 @@ const LIST = {
     hit: [['q_rscythe', 1, .4, 0, 'pop'], ['q_rsoul', 3, .15, 2, 'float'], ['puff', 3, .24, 2, 'float']], shed: ['q_rsoul', 1.5, .07, 1.4, 'float'] },
   'Ape god': { pal: ['#fff6c0', '#ffc21f', '#b01c9a'], mix: ['#ffe27a', '#ff4fb0', '#ffffff'], m: 'q_amask', r: .34, line: ['ribbon', { n: 4, gap: .08, w: .6, full: 1 }], flash: 'q_ahalo',
     hit: [['q_apalm', 1, .55, 0, 'drop'], ['q_ahalo', 1, .5, 0, 'pop'], ['q_awing', 4, .19, 3, 'sway'], ['ring', 1, 1.8], ['spark', 8, 1.2, 16, 'out']], shed: ['q_awing', 2, .09, 1.4, 'sway'] },
+  // only for Zombies and Horror
+  Infected: { pal: ['#eaff8a', '#86d81e', '#7a1c90'], m: 'r_ipus', f: 'y', r: .22, spin: 4, path: 'hop', line: ['wave', { n: 1, amp: .08, w: 1.2 }], flash: 'r_ipus',
+    hit: [['r_ipus', 4, .11, 5, 'fall'], ['r_iball', 1, .12, 6, 'fall'], ['splat', .7, 1.1]], shed: ['r_ipus', 1.2, .07, 1.4, 'fall'] },
+  'Last stand': { pal: ['#fff2a0', '#ff9a14', '#5a3a28'], m: 'r_saw', r: .26, spin: 24, line: ['dash', { w: 1 }], flash: 'r_spark',
+    hit: [['r_spark', 2, .25, 5, 'jump'], ['r_tag1', 1, .2, 6, 'fall'], ['spark', 7, 1, 13, 'out'], ['cube', 4, .09, 6, 'fall']], shed: ['spark', 2, .6, 1.4, 'out'] },
+  Nightmare: { pal: ['#eef8ff', '#6a58aa', '#140c28'], m: 'r_eye1', r: .24, path: 'wave', line: ['ribbon', { n: 3, gap: .09, w: .6, full: 1 }], flash: 'r_eye1',
+    hit: [['r_eye1', 3, .17, 1.5, 'float'], ['puff', 4, .24, 2, 'float']], shed: ['puff', 2, .1, 1.4, 'float'] },
+  'Blood moon': { pal: ['#ffd0b0', '#ff2038', '#3a0818'], m: 'r_bat', r: .24, path: 'wave', line: ['helix', { n: 2, amp: .1, w: .45 }], flash: 'r_fmoon',
+    hit: [['r_fmoon', 1, .3, 0, 'pop'], ['r_bat', 3, .17, 5, 'float'], ['ring', 1, 1.2]], shed: ['r_bat', .8, .09, 1.4, 'float'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);

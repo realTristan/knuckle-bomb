@@ -714,6 +714,27 @@ Object.assign(S, {
     bell(196, [1, 1.19, 2, 2.74], 1.6, .3); bell(392, [1, 1.5, 2], 1.3, .18, { dl: .03 });
     dip(.35, .9);
   },
+  // the crawling hand: fingers on a table, a wet slap, a tut tut and a squeak of approval
+  ex_drum() { for (let i = 0; i < 4; i++) { tone('sine', 520 - i * 40, 160, .035, .5, { dl: i * .09 }); noise('bandpass', 2600, 1400, .02, .25, { dl: i * .09, q: 3 }); } },
+  ex_slap() { noise('bandpass', 2400, 500, .09, .8, { q: 1 }); tone('sine', 190, 60, .1, .7); noise('lowpass', 900, 200, .14, .4, { dl: .03 }); },
+  ex_tut() { for (let i = 0; i < 3; i++) noise('bandpass', 3400, 2200, .025, .6, { dl: i * .2, q: 7 }); },
+  ex_thumb() { tone('square', 330, 660, .1, .12, { lp: 2400 }); tone('square', 440, 990, .16, .12, { dl: .11, lp: 2800 }); noise('lowpass', 700, 200, .1, .35); },
+  // the doll: three notes of a music box that has dropped one, its neck, its knife
+  ex_doll() { [1319, 1568, 1245, 988].forEach((f, i) => bell(f * (i == 2 ? .97 : 1), [1, 2.74], .7, .14, { dl: i * .17 })); },
+  ex_creak() { tone('sawtooth', 70, 120, 1.9, .07, { lp: 900, vib: [23, 14], a: .3 }); for (let i = 0; i < 14; i++) noise('bandpass', 1900, 1500, .012, .22, { dl: .15 + i * .14, q: 9 }); },
+  ex_knife() { noise('highpass', 3000, 7500, .12, .35, { a: .03 }); tone('sine', 2900, 2500, .14, .1, { rv: .3 }); },
+  // the trails
+  ex_guts() { tone('sine', 240, 80, .14, .45, { vib: [31, 60] }); noise('lowpass', 1200, 250, .12, .4, { a: .02 }); tone('sine', 420, 900, .06, .2, { dl: .14 }); },
+  ex_shadow() { noise('bandpass', 500, 180, .9, .3, { a: .4, q: 2 }); tone('sine', 150, 92, 1, .16, { a: .35, vib: [6, 9], rv: .6 }); tone('sine', 227, 140, .9, .07, { a: .45, rv: .7 }); },
+  // grave rise
+  ex_grave() { noise('lowpass', 500, 120, .55, .9, { a: .05 }); for (let i = 0; i < 7; i++) noise('bandpass', 1500 - i * 110, 500, .05, .35, { dl: i * .06, q: 2 }); tone('sine', 60, 130, .45, .5, { dl: .12 }); },
+  ex_burst() { tone('sine', 130, 35, .35, 1); noise('lowpass', 2600, 150, .4, .9, { rv: .35 }); tone('sawtooth', 110, 75, .6, .12, { dl: .4, lp: 700, vib: [9, 12] }); },
+  ex_kick() { tone('sine', 170, 55, .14, .9); noise('bandpass', 900, 300, .12, .7, { q: 1.2 }); bell(233, [1, 1.41], .5, .14, { dl: .03 }); },
+  // dead channel
+  ex_static() { noise('highpass', 1800, 2600, 1.5, .22, { dl: .4, a: .06 }); tone('sine', 7600, 7600, 1.4, .025, { dl: .4 }); tone('square', 60, 58, 1.4, .07, { dl: .42, lp: 500 }); tone('sine', 110, 40, .25, .8, { dl: .29 }); },
+  ex_crawl() { for (let i = 0; i < 6; i++) { noise('bandpass', 2200, 900, .035, .5, { dl: i * .12, q: 8 }); tone('triangle', 240 - i * 18, 90, .06, .3, { dl: i * .12 + .02 }); } },
+  ex_snap() { tone('sine', 140, 1500, .16, .4); noise('highpass', 2500, 5000, .08, .4, { dl: .12 }); },
+  ex_smash() { noise('highpass', 5200, 2200, .45, .8, { rv: .4 }); tone('sine', 110, 35, .35, 1); for (let i = 0; i < 9; i++) tone('triangle', 2100 + (i * 911 % 2300), 1500, .07, .14, { dl: .03 + i * .045, rv: .4 }); tone('sine', 900, 50, .3, .25); },
   ex_hiss() { noise('highpass', 4200, 6500, .45, .4, { a: .08 }); noise('bandpass', 2600, 2000, .4, .2, { a: .05, q: 3 }); },
   ex_bite() { noise('highpass', 5200, 3000, .09, .45); tone('sine', 900, 200, .08, .4); noise('bandpass', 1800, 700, .05, .4, { dl: .05, q: 2 }); },
   ex_ink() { tone('sine', 420, 90, .2, .55, { vib: [26, 90] }); noise('lowpass', 1600, 200, .22, .5, { a: .01 }); tone('sine', 300, 900, .08, .25, { dl: .14 }); },

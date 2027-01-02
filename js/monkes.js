@@ -246,6 +246,7 @@ function makeTags() {
   };
 }
 
+const CRAWL = new THREE.Vector3(0, 5, 0);
 // ---------- shared extras, each one draw call ----------
 function makeMany(geo, mat, n, order = 0) {
   const o = new THREE.InstancedMesh(geo, mat, n);
@@ -581,7 +582,11 @@ function drawOne(m, p, dt, raw) {
     m.g.position.x += (come.x * c + come.z * s) * sc; m.g.position.y += come.y * sc; m.g.position.z += (come.z * c - come.x * s) * sc;
     m.g.rotation.y += come.turn;
     if (come.hide) m.g.visible = false;
+    // some are pulled long and thin, or tip over
+    m.g.scale.x *= come.thin; m.g.scale.z *= come.thin; m.g.scale.y *= come.tall;
   }
+  if (come?.lean) { m.g.rotation.order = 'YXZ'; m.g.rotation.x = come.lean; m.leaned = true; }
+  else if (m.leaned) { m.leaned = false; m.g.rotation.x = 0; }
   B.copy(m.vis).y += 1.5 * sc;
   const ahead = C.subVectors(B, camP).dot(camF);
   m.seen = m.d < 9 || ahead > m.d * .4;
@@ -617,6 +622,8 @@ function drawOne(m, p, dt, raw) {
       // the winner does the dance they brought
       if (at == 0 && state.play == 'victory' && (state.dance = danceKey(p.look.dance))) state.play = 'dance';
     }
+    // crawling: he climbs along the air
+    if (come?.crawl) { state.move = 'climb'; state.v = CRAWL; state.gun = null; state.pitch = come.look; }
     // some arrive down on one knee
     if (come?.kneel) { state.play = 'dance'; state.dance = 'kneel'; state.fx = null; state.gun = null; }
     m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > .5;
