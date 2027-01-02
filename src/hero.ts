@@ -2,12 +2,11 @@
 // state. ui.ts says where he stands and calls tossed() every home page frame; hero = showMonke() (locker.ts) plus x y z
 // (feet, in camera space), k (size) and yaw. In here one unit is one unit of the monke, 0,0 is the middle of the window
 // and p is his belly. mode goes rest -> held -> fly -> catch -> jet -> drop -> rest.
-// Careful: every screen change calls reset(); anything added (flames, face, puffs, cursor class) must be undone there.
+// Careful: every screen change calls reset(); anything added (flames, puffs, cursor class) must be undone there.
 import * as THREE from 'three';
 import { V, clamp, rr, pick } from './core.ts';
 import { FX } from './toon.ts';
 import { flameGeometry } from './monkes.ts';
-import { thing } from './world/build.ts';
 import { calm } from './comfort.ts';
 
 const MID = 1.5,
@@ -25,7 +24,6 @@ let G,
   hero = null,
   fx,
   flames,
-  face,
   puffs: Puff[] = [];
 let grab = null,
   mouse = null,
@@ -151,7 +149,6 @@ function lift() {
   g.turn = s < 0 ? Math.PI : 0;
   g.yaw = clamp(hero.yaw, -0.5, 0.5);
   enter('held');
-  worry(true);
   const now = performance.now();
   if (now - yellAt > 1500) {
     yellAt = now;
@@ -217,21 +214,6 @@ function poke() {
 }
 
 // ---------- what he wears for it ----------
-// eyes that pop out and a round mouth (tools/things/bits.js). Every monke has his face in the same place
-const makeFace = () => thing('bits_popface');
-function worry(on) {
-  if (face) {
-    face.visible = on;
-  }
-  if (!on) {
-    return;
-  }
-  const r = hero.rig.rest.head;
-  face ||= makeFace();
-  face.visible = true;
-  hero.rig.bones.head.add(face);
-  face.position.set(-r.x, -r.y, -r.z);
-}
 function light(on) {
   lit = on;
   if (flames) {
@@ -445,7 +427,6 @@ function caught(dt) {
   }
 }
 function leave(quick) {
-  worry(false);
   const W = halfW(),
     H = halfH(),
     far = Math.hypot(p.x - home.x, p.y - home.y),
@@ -604,9 +585,6 @@ function reset() {
   if (fx) {
     fx.m.visible = false;
   }
-  if (face) {
-    face.visible = false;
-  }
   light(false);
   if (hero?.k) {
     hero.g.scale.setScalar(hero.k);
@@ -644,7 +622,6 @@ export function init(g, el) {
       lit,
       hits,
       puffs: puffs.length,
-      worried: !!face?.visible,
       x: G.W / 2 + p.x * unit(),
       y: G.H / 2 - p.y * unit(),
     };

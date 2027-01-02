@@ -2905,11 +2905,9 @@ async function hero() {
       ok(
         at + 'he flies, catches himself and jets back to his place',
         fly.mode == 'fly' &&
-          fly.worried &&
           /jet,drop,rest$/.test(seen.join()) &&
           Math.hypot(back.x - s.x, back.y - s.y) < 14 &&
           !back.lit &&
-          !back.worried &&
           !back.puffs,
         { fly, seen, back, s },
       );
