@@ -7,6 +7,12 @@ import b from './b.js';
 import c from './c.js';
 import areas from './areas.js';
 import others from './others.js';
+import crawler from './crawler.js';
+import screamer from './screamer.js';
+import shield from './shield.js';
+import bomber from './bomber.js';
+import torch from './torch.js';
+import mite from './mite.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas];
+export const OWN = [...others, ...areas, crawler, screamer, shield, bomber, torch, mite];
