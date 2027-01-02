@@ -1,6 +1,6 @@
 // Adventure: fifteen short missions, one player, offline. Started by js/adventure/view.js with {mission}.
 // The list of them is js/adventure/missions.js, the things to do js/adventure/goals.js
-import { G, V } from '../core.js';
+import { G, V, arr } from '../core.js';
 import { MISSIONS, WHAT } from '../adventure/missions.js';
 import { GOALS, TWISTS, heat, late } from '../adventure/goals.js';
 import { pool, stepPool, bombs } from '../adventure/boss.js';
@@ -10,7 +10,8 @@ import * as story from '../adventure/progress.js';
 import { earn } from '../road.js';
 
 const LIVES = 5, HEAVY_HP = 260, BOMB_EVERY = 2.8;
-let S = null, hud = null;
+const ONLY = { bat: 'Bats only', sniper: 'Snipers only', rpg: 'Rockets only' };
+let S = null, hud = null, heard = false;
 const botGo = V();
 
 // places to stand, from the map the bots walk on
@@ -34,6 +35,7 @@ function finish(won, why) {
 function crowd() {
   // in a boss fight the helpers only come when he is hurt
   if (S.bosses) return S.bosses[0].hp < S.bosses[0].maxHp * .66 ? 2 : 0;
+  if (!S.m.on) return S.more;
   const k = heat(S);
   return Math.max(1, S.m.on - (k < .3 ? 1 : 0) + (k > .6 ? 1 : 0)) + S.more;
 }
@@ -43,9 +45,21 @@ function dress(p) {
   p.advAt = p.safe;
   let big = 0;
   for (const q of G.players.values()) if (q !== p && q.bot && q.alive && q.advBig) big++;
+  plain(p);
   p.advBig = big < S.heavies;
-  p.scale = p.advBig ? 1.35 : 1;
-  if (p.advBig) p.hp = p.maxHp = HEAVY_HP;
+  if (!p.advBig) return;
+  // a big one is told apart by size and a hot name, and lands with a thud. js/rules.js keeps the size
+  p.scale = 1.35;
+  p.hp = p.maxHp = HEAVY_HP;
+  p.advWas = [p.name, p.look];
+  p.name = 'Heavy';
+  p.look = { ...p.look, tag: 7 };
+  G.audio?.play?.('boom', { p: p.p, vol: .7, pitch: .6 });
+  G.fx?.ring?.(V(p.p.x, p.p.y + .15, p.p.z), 3, .5, '#ff4b5f', true);
+}
+function plain(p) {
+  if (p.advWas) [p.name, p.look] = p.advWas;
+  p.advWas = null;
 }
 function twist() {
   const t = S.m.twist;
@@ -59,14 +73,20 @@ function twist() {
 // a race needs wheels, also after a crash or a splat
 function wheels(me, dt) {
   if (G.vehicles?.of?.(me.id)) { S.onFoot = 0; return; }
-  if ((S.onFoot += dt) < 2) return;
+  // got out next to it on purpose: a while longer
+  const car = G.vehicles?.list?.find(v => v.i === S.car);
+  if ((S.onFoot += dt) < (car && !car.dead && car.p.distanceTo(me.p) < 8 ? 6 : 2)) return;
   S.onFoot = 0;
-  const q = S.list[S.n]?.p;
-  G.vehicles?.spawn?.('buggy', me.p, q ? Math.atan2(me.p.x - q.x, me.p.z - q.z) : me.yaw);
+  const q = S.list[S.n]?.p, yaw = q ? Math.atan2(me.p.x - q.x, me.p.z - q.z) : me.yaw;
+  // always the same buggy, brought to me
+  if (car) G.send('veh', { i: car.i, k: 'buggy', p: arr(me.p), yaw });
+  else S.car = G.vehicles?.spawn?.('buggy', me.p, yaw);
   G.vehicles?.enter?.(me);
 }
 // not all of them do the same: one rushes, one keeps away and shoots, one comes round the side
 function hunt(p, me) {
+  // with a bat there is nothing to keep away for
+  if (S.m.foe == 'bat') return me.p;
   const role = p.advBig ? 0 : p.id.charCodeAt(p.id.length - 1) % 3;
   if (!role) return me.p;
   const a = Math.atan2(p.p.x - me.p.x, p.p.z - me.p.z) + (role == 2 ? 1.2 : 0), r = role == 2 ? 7 : 15, B = G.world.bounds;
@@ -104,19 +124,25 @@ export default {
     const mid = X.spot('mid'), far = mid.find(p => Math.hypot(p.x - mid[0].x, p.z - mid[0].z) > 16);
     S.start = (m.goal.type == 'boss' || m.goal.type == 'protect' ? far : P.ground[Math.floor(rnd() * P.ground.length)])?.clone() || mid[0].clone();
     if (m.posts) S.posts = X.spot('high').slice(0, 8);
+    // nothing to hide in from a boss: his bananas never reach a chopper
+    if (m.goal.type == 'boss') G.vehicles?.clear?.(1e9);
+    if (!heard) {
+      heard = true;
+      G.on('noswap', () => { if (S?.m.my && !S.end) G.ui?.toast?.(ONLY[S.m.my]); });
+    }
     G.extra.length = 0;
     GOALS[m.goal.type].setup(S);
     if (m.goal.drive) {
       const q = S.list[0]?.p;
       S.yaw = q ? Math.atan2(S.start.x - q.x, S.start.z - q.z) : 0;
-      G.vehicles?.spawn?.('buggy', S.start, S.yaw);
+      S.car = G.vehicles?.spawn?.('buggy', S.start, S.yaw);
     }
   },
   hud(root) { if (S) hud = makeHud(root, S, LIVES); },
   stop() {
     hud?.remove(); hud = null;
     if (S?.m.low || S?.low) G.grav = G.air;
-    for (const p of G.players.values()) if (p.advBig) { p.scale = 1; p.advBig = false; }
+    for (const p of G.players.values()) if (p.advBig) { p.scale = 1; p.advBig = false; plain(p); }
     S = null;
   },
 
@@ -136,6 +162,7 @@ export default {
       if (S.m.goal.drive) G.vehicles?.enter?.(me);
     }
     if (!S.begun) return;
+    if (S.m.my && me.load.length > 1) me.load = [S.m.my];
     const at = me.alive && !S.end ? me : null;
     stepPool(S.pool, at, dt);
     // the fallen boss still has to fall

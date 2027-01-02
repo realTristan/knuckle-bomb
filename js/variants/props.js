@@ -10,13 +10,14 @@ import { Many, material } from '../world/props.look.js';
 import { Vinyl } from '../world/soft.js';
 import { mats } from '../world/build.js';
 import { icon } from '../icons.js';
+import { live } from '../weapons/shots.js';
 
 const ROUNDS = 4, HIDE = 12, HUNT = 75, PAUSE = 5, CHANGES = 3, SEATS = 8, HARM = 7;
 const WHISTLE = 13, RUSH = 20, RUSH_WHISTLE = 6;
 // seconds before a taunt, a blast and a boo are ready again, and how far the last two reach
 const TAUNT_EVERY = 6, BLAST_EVERY = 7, BOO_EVERY = 16, BLAST_R = 9, BOO_R = 10;
 // how long a hunter who blew up stays away, and what a find gives back
-const DAZE = 5, HEAL = 35, LAST_PACE = 1.45, NEAR = 14;
+const DAZE = 4.4, HEAL = 35, LAST_PACE = 1.45, NEAR = 14;
 const NOISES = ['chicken', 'duck', 'cuckoo', 'honk', 'pistol', 'boing', 'yell'];
 const ALWAYS = ['crate', 'barrel', 'cone', 'trash'], FROM_MAP = ['gas', 'hydrant', 'vend', 'pump', 'bell', 'ball', 'tire'];
 const NAMES = { crate: 'Crate', barrel: 'Barrel', cone: 'Cone', trash: 'Bin', gas: 'Gas bottle', hydrant: 'Hydrant', vend: 'Machine', pump: 'Pump', bell: 'Bell', ball: 'Ball', tire: 'Tyres' };
@@ -141,7 +142,7 @@ function looks(dt) {
     if (!on) { if (p.disguised) disguise(p, false); S.shown.delete(p.id); continue; }
     disguise(p, true);
     // a thing does not drive
-    if (G.mine(p) && G.vehicles?.of?.(p.id)) G.vehicles.exit(p);
+    if (G.mine(p) && G.vehicles?.of?.(p.id)) { G.vehicles.exit(p); if (p.id === G.me) G.ui?.toast?.('Things do not drive', '#ffcb1f'); }
     const set = world.sets.get(form.k);
     if (!set) continue;
     p.scale = clamp(SIZE(form.k).h / 2.5, .4, 1);
@@ -160,7 +161,7 @@ function looks(dt) {
 // from behind, so you see what you are
 function pull(cam) {
   const me = G.self();
-  if (!X || !me?.disguised || !me.alive) return;
+  if (!X || !me?.disguised || !me.alive || G.photo?.on) return;
   B.set(0, 0, 1).applyQuaternion(cam.quaternion);
   C.set(me.p.x, me.p.y + 2.2, me.p.z);
   const room = () => { const hit = G.world.ray(C, B, 6.4); return hit ? Math.max(.4, hit.t - .4) : 6; };
@@ -320,20 +321,47 @@ function onShot(d) {
   if (wall && wall.t < found.t - .8 && !wall.post?.prop) return;
   if (!shields(o, dir, found.t)) pay(p, found.q, HARM);
 }
+// slow shots: follow mine while they fly, and charge once for each that reaches a thing
+const charged = new WeakMap(), touched = new Map();
+function probes(dt) {
+  if (!(dt > 0)) return;
+  for (const s of live) {
+    if (s.done || !s.mine || charged.get(s) === s.seed || !s.v || s.v.lengthSq() < 25) continue;
+    const p = G.players.get(s.by);
+    if (!guilty(p)) continue;
+    const step = s.v.length() * dt, dir = V().copy(s.v).normalize(), o = V().copy(s.p).addScaledVector(dir, -step);
+    const found = along(o, dir, step * 2, .15);
+    if (!found || shields(o, dir, found.t)) continue;
+    charged.set(s, s.seed);
+    touched.set(p.id, G.time);
+    pay(p, found.q, HARM);
+  }
+}
 function onBoom(d) {
   const p = G.players.get(d.by);
   if (!guilty(p) || !Array.isArray(d.p) || !(d.r > 0) || d.w == 'suck') return;
+  // the same shot already cost them on its way in
+  if (G.time - (touched.get(p.id) ?? -9) < .4) return;
   const at = V().fromArray(d.p), r = Math.min(d.r, 10);
   if (X.people().some(q => hider(q) && q.alive && at.distanceTo(q.p) < r + .5)) return;
   for (const q of things()) if (Math.hypot(q.x - at.x, q.y + .6 - at.y, q.z - at.z) < r * .7) return pay(p, q, HARM * 2);
+}
+
+// rounds won, mine and the best of the others: what decides the match
+function standing() {
+  let best = 0;
+  for (const [id, n] of S.wins) if (id != G.me && G.players.has(id)) best = Math.max(best, n);
+  const mine = S.wins.get(G.me) || 0;
+  return mine || best ? 'Wins: you ' + mine + ', best ' + best : '';
 }
 
 // ---------- rounds, the host ----------
 function sides(round) {
   const ids = X.people().map(p => p.id).sort(), f = X.rng(X.seed ^ 0x51de);
   for (let i = ids.length - 1; i > 0; i--) { const j = f() * (i + 1) | 0; [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  const half = Math.max(1, Math.floor(ids.length / 2));
-  return (round % 2 ? ids.slice(0, half) : ids.slice(half, half * 2)).slice(0, SEATS);
+  // each round takes up where the last one stopped, so an odd one out is not the same every time
+  const n = ids.length, half = Math.max(1, Math.floor(n / 2)), from = (round - 1) * half;
+  return ids.slice(0, Math.min(half, SEATS)).map((_, i) => ids[(from + i) % n]);
 }
 function phase(k, secs, n = 0) {
   X.send('pphase', { i: S.round, k, n: Math.round((G.time + secs) * 10), v: [n] });
@@ -359,7 +387,8 @@ function over(late) {
   if (!late && !(S.round >= ROUNDS && S.phase == 'end' && G.time >= S.until)) return null;
   let top = -1, win = [];
   for (const p of X.people()) {
-    const n = S.wins.get(p.id) || 0;
+    // most rounds, then most bananas
+    const n = (S.wins.get(p.id) || 0) * 1e4 + (p.score || 0);
     if (n > top) { top = n; win = [p.id]; } else if (n == top) win.push(p.id);
   }
   return { win };
@@ -417,7 +446,16 @@ function point(me, dt) {
 function act(me, k) {
   if (!me?.alive || !S || !world || !G.canPlay()) return;
   const mine = hider(me);
+  // a press that can not do it says why
+  const no = why => { G.audio?.ui?.('error'); G.ui?.toast?.(why); };
+  const cooling = (mine ? k == 'taunt' : k == 'boo') && !ready(me.id);
+  if (cooling && hunting()) no('Ready in ' + wait(me.id));
   if (mine && (S.phase == 'hide' || S.phase == 'hunt')) {
+    if (k == 'copy') {
+      const form = S.forms.get(me.id);
+      if (!form?.left) no('No changes left'); else if (!wanted(me)) no('Aim at a thing nearby');
+    }
+    if (k == 'taunt' && !hunting()) no('Taunt once they hunt');
     if (k == 'lock') lockNow(me);
     if (k == 'copy') become(me);
     if (k == 'taunt' && hunting() && ready(me.id)) X.ask('ptaunt', { a: me.id });
@@ -427,11 +465,13 @@ function update(dt) {
   if (!S || !world) return;
   settle(dt);
   looks(dt);
+  probes(dt);
   const me = G.self(), I = G.input;
   if (hunting()) { whistles(); rush(); }
   if (me && I) {
     if (hider(me)) {
-      if (I.reloadHit) act(me, 'lock');
+      // on a pad X copies, so lock has the zoom trigger, which a thing without a gun does not need
+      if (I.pad ? I.altHit : I.reloadHit) act(me, 'lock');
       if (I.useHit) act(me, 'copy');
       if (I.emoteHit) act(me, 'taunt');
       if (me.alive && (S.phase == 'hide' || S.phase == 'hunt')) point(me, dt);
@@ -461,11 +501,11 @@ const BUTTONS = [['lock', 'ink', 'press'], ['copy', 'yel', 'equip'], ['taunt', '
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-props';
-  box.innerHTML = '<div class="m3-pill"><span class="m3-role"></span><span class="m3-when">' + CLOCK + '<b></b></span><i></i></div><div class="m3-btns">'
+  box.innerHTML = '<div class="m3-pill"><span class="m3-role"></span><span class="m3-when">' + CLOCK + '<b></b></span><i></i><em hidden></em></div><div class="m3-btns">'
     + BUTTONS.map(([k, c, snd]) => `<button type="button" class="btn ${c} m3-${k}" data-snd="${snd}" hidden><span></span><kbd></kbd></button>`).join('') + '</div><small></small>';
   root.append(box);
   const q = s => box.querySelector(s);
-  E = { box, role: q('.m3-role'), when: q('.m3-when'), time: q('b'), left: q('i'), soon: q('small'), btn: {} };
+  E = { box, role: q('.m3-role'), when: q('.m3-when'), time: q('b'), left: q('i'), wins: q('em'), soon: q('small'), btn: {} };
   for (const [k] of BUTTONS) {
     const b = q('.m3-' + k);
     E.btn[k] = { e: b, text: b.querySelector('span'), key: b.querySelector('kbd') };
@@ -483,7 +523,7 @@ function button(k, on, text, key, can = true, tip = TIPS[k]) {
   set(b.text, text);
   if (b.e.dataset.tip !== tip) b.e.dataset.tip = tip;
   b.e.setAttribute('aria-disabled', !can);
-  set(b.key, G.input?.keyOf?.(key) || '');
+  set(b.key, G.input?.keyOf?.(G.input.pad && k == 'lock' ? 'zoom' : key) || '');
   b.e.classList.toggle('m3-off', !can);
 }
 const wait = id => Math.max(0, Math.ceil((S.cool.get(id) ?? 0) - G.time));
@@ -501,15 +541,18 @@ function draw() {
   show(E.when, !waiting);
   set(E.time, clock(back || t));
   set(E.left, S.round ? S.hide.filter(id => !S.out.has(id) && G.players.has(id)).length + ' still hidden' : '');
+  const tally = standing();
+  set(E.wins, tally);
+  show(E.wins, !!tally);
   const last = thing && S.last === me.id, cd = me ? wait(me.id) : 0, what = thing && form.left > 0 ? aimed : null;
-  button('lock', thing, form?.lock == null ? 'Lock' : 'Unlock', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Unlock);
-  button('copy', thing, (what ? NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
+  button('lock', thing, form?.lock == null ? 'Hold still' : 'Move', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Unlock);
+  button('copy', thing, (what ? 'Be ' + NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
   button('taunt', thing && hunting(), (last ? 'Blast' : 'Taunt') + (cd ? ' ' + cd + 's' : ''), 'emote', !cd, last ? TIPS.Blast : TIPS.taunt);
   button('boo', hunter, 'Boo' + (cd ? ' ' + cd + 's' : ''), 'use', !cd);
   let note = '';
-  if (thing && hunting()) note = last ? 'You are the last one' : 'Taunt for bananas';
-  else if (thing) note = form.lock == null ? 'Copy a thing, then lock' : 'Locked in place';
-  else if (hunter) note = 'Wrong guesses blow up';
+  if (thing && hunting()) note = last ? 'You are the last one' : form.lock == null ? 'Taunt for bananas' : 'Frozen: look around freely';
+  else if (thing) note = form.lock == null ? 'Copy a thing, hold still' : 'Frozen: look around freely';
+  else if (hunter) note = 'Shoot fakes. Wrong ones explode';
   set(E.soon, note);
 }
 
@@ -667,11 +710,13 @@ function deal() {
 const owns = (d, from) => G.players.get(d.a)?.owner === from;
 
 export default {
-  plain: false, still,
+  plain: false, still, hider,
+  noRide: p => (hider(p) ? 'No rides while hiding' : ''),
   asks: ['pbe', 'pfix', 'ptaunt', 'phoot', 'poops'],
   start(x) {
     X = x; S = fresh();
     minds.clear();
+    touched.clear();
     build();
     hook();
   },
@@ -708,6 +753,8 @@ export default {
     if (S && S.phase == 'hunt' && G.time < (S.back.get(p.id) ?? 0)) return false;
   },
   delay: 1,
+  soon: p => !!S && G.time < (S.back.get(p.id) ?? 0),
+  deadText: p => (S && G.time < (S.back.get(p.id) ?? 0) ? 'Back in ' + Math.ceil(S.back.get(p.id) - G.time) : ''),
   pace: p => (S && hunting() && S.last === p.id && hider(p) ? LAST_PACE : 1),
   // the hunters wait where they are
   move(p, v) {
@@ -719,6 +766,7 @@ export default {
     v.y = Math.min(v.y, 0);
   },
   over,
+  tally: id => S?.wins.get(id) || 0,
   bot,
   hud,
   draw,
@@ -766,7 +814,7 @@ export default {
       // the ones who were found do not win with anybody
       for (const p of X.people()) if (won ? hider(p) : !S.hide.includes(p.id)) S.wins.set(p.id, (S.wins.get(p.id) || 0) + 1);
       reveal(won);
-      X.say(won ? 'Hiders win' : 'Hunters win', '');
+      X.say(won ? 'Hiders win' : 'Hunters win', standing());
       X.sound(me && S.hide.includes(me.id) == won ? 'win' : 'crown');
     },
     // a hider asks

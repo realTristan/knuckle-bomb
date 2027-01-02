@@ -1,13 +1,32 @@
 // Last Stop: a lonely petrol station and diner at a crossroads, late dusk. Made for the mode Zombies.
 // The diner with its roof and the pumps are in the middle, what is left of the road trade stands around them,
 // then comes a ring of other places: an arcade, a drive-in, a parking deck, a park, a shop, a car wash and a market.
-// Four more areas lie outside of that behind walls and open later: areas.js. Everything also works in a normal match.
+// In Zombies eight more areas lie round that behind walls and open later, each in a file of its own in stop/.
+// Every other mode has the middle only.
 import { AdditiveBlending, BufferGeometry, CircleGeometry, ConeGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry } from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, building, crateStack, rise, tidy, newMap, spot, hash, mats, blockAt, INK, CREAM, WAIT, can, umbrella } from '../world/build.js';
 import { arena } from '../world/duel.js';
-import { AREAS, BARS, setup, openAll } from './areas.js';
-export { AREAS, openArea, closeAll, isOpen, areaAt } from './areas.js';
+import { plot, makeAreas, furnish } from './areas.js';
+import { walls } from './stop/walls.js';
+import { DIRT, PATCH, ROAD, PAINT, LINE, STEEL, IRON, RUST, PLANK, WOOD, RED, MINT, MUSTARD, GLASS, WEED, house, PINK, LIME, SKYBLUE, BANANA, LAMP, WRECKS, bare, plank, tube, word, frame, flat, disc, weed, shroom, snag, wreck, } from './stop/kit.js';
+import motel from './stop/motel.js';
+import junkyard from './stop/junkyard.js';
+import playground from './stop/playground.js';
+import graveyard from './stop/graveyard.js';
+import circus from './stop/circus.js';
+import park from './stop/park.js';
+import power from './stop/power.js';
+import hospital from './stop/hospital.js';
+
+// the middle, where one starts. doors: where the gates to the four sides start
+const MIDDLE = { name: 'Last Stop', doors: { w: [-26, 13], n: [-18, 22], s: [-18, 16], e: [-20, 13] },
+  spawns: [[-15, -40, 'gap'], [12, -38, 'grave'], [38, -23, 'hole'], [39, 1.5, 'gap'], [39.5, 15.5, 'bus'], [18, 37.5, 'hole'], [-15, 39.5, 'gap'], [-38.5, 37, 'grave'], [-39.5, 15.5, 'gap'], [-38, -29, 'grave'], [-4, -21.6, 'grave'], [21.5, -20.5, 'hole'], [0, 21.8, 'gap'], [-21.6, 21.6, 'hole']],
+  crates: [[-9.5, 0], [9, -7], [0, 13], [-15, -8], [16, 1], [3, -17], [17, -8, 5], [-3, -8, 10], [-4, 6, 6], [-15, 15.5], [4, 21.5], [-30.5, -17, 5], [-37, -8], [1, -29], [24, -28.5, 5], [36, -2], [30, 30, 5], [7, 31, 5], [-27, 36], [18.6, -31]],
+  power: [[-3, -6, 10], [-5, -8, 5], [3, 8, 6], [18, -11, 5], [12, 15.5, 4], [-9, -13], [1, -6], [16.7, -10.3], [15, 15.5], [-20.5, -15], [-6, 16], [-18.5, 5], [6.5, 12], [-30, -13], [-30, -9.5, 5], [-18, -21.5, 5], [0, -32], [28, -30], [29, -6, 8], [30, 8.5], [25.5, 17, 5], [31, 30], [6, 31.5], [-25, 30], [-32.5, -30.5]],
+  players: [[-21.5, -16], [1, -16], [21, -2], [16, 8], [1, 21], [-22, 7], [-36, -18], [-24, -27], [-15, -31], [13, -22.6], [36, -38], [36, -17], [36, 9], [36, 27], [12, 39], [-3, 33], [-20, 36], [-40, 22]] };
+// in the order they open
+const ROUND = [motel, junkyard, playground, graveyard, circus, park, power, hospital];
 
 // sick green above, orange where the sun went
 const SKY = ['#33604f', '#f29455', '#ffc48a', 2.2], HEMI = ['#d2f0bc', '#75567c', 1.55], FOG = [9, 78];
@@ -35,12 +54,13 @@ function roads(g, r) {
   for (const [x, z, q] of [[-13.5, -9, 1], [-16.5, 7, .7], [4, 17, .9], [-4, 13.8, .6], [-15.5, 17, 1.2]]) { disc(g, '#6d6078', q * 1.25, x, z, .05, 9); disc(g, '#342a46', q, x + .1, z, .056, 7); }
 }
 // dead hills, trees and a low sun beyond the edge, so that the world does not stop
-function beyond(m, r) {
+// edge: where the map ends
+function beyond(m, r, edge) {
   const b = new Batch(), h = new Batch(), glow = new Batch();
-  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283 + r() * .1, d = 128 + r() * 34, q = 18 + r() * 20; h.ball(['#5c4a63', '#665566', '#4f4a5c'][i % 3], q, Math.cos(a) * d, -q * .12, Math.sin(a) * d, 0, .34 + r() * .18, 12); }
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283 + r() * .1, d = edge + 84 + r() * 34, q = 18 + r() * 20; h.ball(['#5c4a63', '#665566', '#4f4a5c'][i % 3], q, Math.cos(a) * d, -q * .12, Math.sin(a) * d, 0, .34 + r() * .18, 12); }
   for (let i = 0; i < 90; i++) {
-    const a = i * 2.39996, d = 64 + r() * 44, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (Math.max(Math.abs(x), Math.abs(z)) > 63 && Math.abs(x + 15) > 6 && Math.abs(z - 15.5) > 6) snag(b, x, z, 4 + r() * 5, r, d < 72 ? .07 : 0);
+    const a = i * 2.39996, d = edge + 3 + r() * 46, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (Math.max(Math.abs(x), Math.abs(z)) > edge + 3 && Math.abs(x + 15) > 6 && Math.abs(z - 15.5) > 6) snag(b, x, z, 4 + r() * 5, r, d < edge + 12 ? .07 : 0);
   }
   glow.cyl('#ffb45a', 17, 17, 1, -120, 13, -190, 0, 32, [Math.PI / 2, -.56, 0]);
   for (const [x, y, z, w] of [[-60, 46, -190, 26], [40, 60, -180, 18], [170, 38, 40, 22], [-180, 52, 60, 24]]) for (const [u, v, q] of [[0, 0, 1], [.8, -.1, .7], [-.9, -.16, .6]]) glow.ball('#7d8a58', w * q, x + u * w, y + v * w, z, 0, .14, 10);
@@ -207,7 +227,7 @@ function air(m, r) {
   const disc = new CircleGeometry(1, 16), n = disc.attributes.position.count, c = [];
   for (let i = 0; i < n; i++) c.push(.86, .92, .74, i ? 0 : .34);
   disc.setAttribute('color', new Float32BufferAttribute(c, 4)); disc.rotateX(-Math.PI / 2);
-  const mist = new InstancedMesh(disc, soft, 56), banks = Array.from({ length: 56 }, (_, i) => ({ x: r() * 130, z: r() * 116 - 58, y: .25 + i * .015, s: 4 + r() * 5, v: .25 + r() * .5 }));
+  const mist = new InstancedMesh(disc, soft, 56), banks = Array.from({ length: 56 }, (_, i) => ({ x: r() * 130, z: r() * 116, y: .25 + i * .015, s: 4 + r() * 5, v: .25 + r() * .5 }));
   mist.frustumCulled = false; mist.renderOrder = 3;
   const body = new Batch().ball('#fff', .24, 0, 0, 0, 0, .8, 8).ball('#fff', .15, 0, .1, -.24, 0, 1, 7).add(new ConeGeometry(.07, .24, 5), '#fff', new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, .08, -.45)).box('#fff', .18, .04, .34, 0, .02, .34, 0).mesh(black).geometry;
   const wing = new BufferGeometry(); wing.setAttribute('position', new Float32BufferAttribute([0, 0, -.16, .85, 0, .08, 0, 0, .2], 3));
@@ -216,7 +236,9 @@ function air(m, r) {
   const birds = Array.from({ length: 8 }, (_, i) => ({ r: 7 + r() * 13, y: 15 + r() * 7, a: i * 2.4, v: (i % 3 ? 1 : -1) * (.22 + r() * .16), x: i < 5 ? 0 : -15, z: i < 5 ? -4 : 12 }));
   m.root.add(mist, crows, wings);
   return t => {
-    banks.forEach((q, i) => put(mist, i, (q.x + t * q.v) % 130 - 65, q.y, q.z + Math.sin(t * .11 + i) * 2, 0, 0, q.s));
+    // they stay round the camera, one that leaves comes back on the other side
+    const c = G.cam.position, near = (v, at, w) => at + ((v - at) % w + w * 1.5) % w - w / 2;
+    banks.forEach((q, i) => put(mist, i, near(q.x + t * q.v, c.x, 130), q.y, near(q.z, c.z, 116) + Math.sin(t * .11 + i) * 2, 0, 0, q.s));
     birds.forEach((q, i) => {
       const a = q.a + t * q.v, d = Math.sign(q.v), x = q.x + Math.cos(a) * q.r, z = q.z + Math.sin(a) * q.r, y = q.y + Math.sin(t * .7 + i), yaw = d > 0 ? Math.PI - a : -a, flap = Math.sin(t * 7 + i * 2) * Math.max(.1, Math.sin(t * .8 + i));
       put(crows, i, x, y, z, yaw);
@@ -228,11 +250,11 @@ function air(m, r) {
 // the fog of this map, and no white clouds in a dusk sky
 function dusk() {
   const f = G.scene.fog, e = G.world?.env;
-  if (f && G.mode != 'horror') { f.near = FOG[0]; f.far = FOG[1]; }
+  if (f && G.mode != 'horror') [f.near, f.far] = G.world?.map?.haze || FOG;
   if (e) e.clouds.visible = false;
 }
 // ---------- what stands around the blocks further out. One batch for each side, so that what is behind you is not drawn
-function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
+function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   const r = rng(31), [bn, be, bs, bw] = Array.from({ length: 4 }, () => new Batch()), side = (x, z) => Math.abs(x) > Math.abs(z) ? x > 0 ? be : bw : z > 0 ? bs : bn;
   // tar, tiles and grass
   flat(g, ROAD, 25, 14, 3, -30, .022); flat(g, '#9a8f9c', 7, 27, -22.5, -10.5, .021); flat(g, '#9a8f9c', 16, 15, 28, 29, .021); flat(g, '#8c8296', 19, 12, 7.5, 30, .023);
@@ -249,7 +271,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
   for (const [x, z, s, c] of [[-36.6, -35, 1.5, LIME], [35.6, 8.2, 1.4, '#c86ad0'], [-36.4, 36.4, 1.6, RED], [36.4, 36.4, 1.3, LIME], [-3, 37, 1.2, '#c86ad0']]) shroom(side(x, z), x, z, s, c);
   for (const [x, z, h] of [[-36.8, 5, 7], [-22, 36.6, 7.5], [36.4, -14, 8], [26.4, -15, 6], [35.6, 6, 6.5], [-20.4, -36, 7], [16.6, 21.4, 6], [18, -22, 6.5]]) { snag(side(x, z), x, z, h, r, .07); post(x, z, h * .06, h * .6); }
   // what is left of a fence all round, with the roads open
-  for (let u = -60; u <= 56; u += 4) for (const [x, z, turn] of [[u, -60.6, 0], [u, 60.6, 0], [-60.6, u, 1], [60.6, u, 1]]) {
+  for (let u = -edge; u <= edge - 4; u += 4) for (const [x, z, turn] of [[u, -edge - .6, 0], [u, edge + .6, 0], [-edge - .6, u, 1], [edge + .6, u, 1]]) {
     if (Math.abs(turn ? z - 15.5 : x + 15) < 5) continue;
     const b = side(x, z), tip = (r() - .5) * .3;
     b.beam(WOOD, .1, [x, 0, z], [x + tip, 1.5, z + tip], 0, 5);
@@ -290,12 +312,16 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
 // mostly on, now and then it stutters
 const lit = (t, seed) => Math.sin(t * 1.3 + seed) + Math.sin(t * .47 + seed * 3) < 1.15 || Math.sin(t * 37 + seed) * Math.sin(t * 23) > .1;
 
-export function match() {
-  const m = newMap('stop', 60, 60, WAIT), r = rng(13), g = new Batch(), b = new Batch(), glow = new MeshBasicMaterial({ vertexColors: true }), shine = new MeshBasicMaterial({ color: '#ffb861', transparent: true, opacity: .13, blending: AdditiveBlending, depthWrite: false });
+export const match = () => build(44, []);
+export const zombie = () => build(92, ROUND);
+// edge: half of the side, list: the areas round the middle
+function build(edge, list) {
+  const m = newMap('stop', edge, edge, WAIT), { AREAS, BARS } = plot(MIDDLE, list), r = rng(13), g = new Batch(), b = new Batch(), glow = new MeshBasicMaterial({ vertexColors: true }), shine = new MeshBasicMaterial({ color: '#ffb861', transparent: true, opacity: .13, blending: AdditiveBlending, depthWrite: false });
   Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, own: [glow, shine] });
   const house = diner(), roof = canopy(), shop = garage(), boarded = boards(house, -7, -12, 14, 9);
-  m.plans = [house, roof, shop, bus(), lowWalls(), arcade(), bridges(), drivein(), parking(), tower(), mart(), wash(), market(), outskirts(), motel(), office(), junk(), chapel(), plant()];
-  setup(m);
+  m.plans = [house, roof, shop, bus(), lowWalls(), arcade(), bridges(), drivein(), parking(), tower(), mart(), wash(), market(), outskirts(), ...AREAS.slice(1).flatMap(a => a.plans())];
+  for (const s of m.plans) tidy(s);
+  makeAreas(AREAS, BARS).setup(m);
   const post = (x, z, rad, h, y) => m.posts.push({ x, z, r: rad, h, y });
   const flicker = [], loose = [];
   const odd = (mesh, seed) => { flicker.push({ mesh, seed }); return mesh; };
@@ -409,29 +435,30 @@ export function match() {
 
   // ---------- street lamps with their pools of light
   const pools = new Batch(), bulbs = new Batch();
-  [[-10.6, 11, -2.4, 0], [-19.6, 20, -.6, 0], [10.6, 11.4, 2.2, 1], [10.4, -15.4, -2.7, 0], [-10.4, -13.4, 2.9, 1],
-    [-24.6, -15, .5, 0], [-23.6, 3.4, 1, 0], [-19.6, 23.4, 2.6, 1], [14.6, 26.4, 3.1, 0], [21, 21, .8, 0], [27, -18, 1.2, 0], [26.6, 3.4, -.9, 0], [1.6, -22.6, -1.8, 0], [-22, -32, 2.6, 0], [-40, -36, .9, 0], [40, -40, 2.4, 0], [40.6, 33, 3.6, 1], [-22, 40, 1, 0],
-    [-49, -44, 2.6, 0], [-50.6, 11, .4, 0], [-50, 36, 2.2, 1], [-28.6, -48, -.8, 1], [10, -49, -2.2, 0], [40, -52.4, 2.2, 0], [-38, 53.6, -.6, 1], [3, 49, 2, 0], [36, 55, -2.3, 0], [47, -12, .8, 0], [48, 19.6, 1, 0], [56, 45, -2.4, 1]].forEach(([x, z, a, bad], i) => {
-    const ex = x + Math.cos(a) * 1.5, ez = z + Math.sin(a) * 1.5;
-    b.cyl(IRON, .11, .17, 5.6, x, 2.8, z, .04, 8); b.beam(IRON, .09, [x, 5.5, z], [x + Math.cos(a) * .5, 6.1, z + Math.sin(a) * .5], .03, 6); b.beam(IRON, .09, [x + Math.cos(a) * .5, 6.1, z + Math.sin(a) * .5], [ex, 6, ez], .03, 6);
-    b.cyl('#3d3458', .16, .48, .34, ex, 5.85, ez, .05, 9);
+  let lamps = 0;
+  // a: where the arm points, bad: it flickers
+  const lamp = (x, z, a, bad, o = b) => {
+    const ex = x + Math.cos(a) * 1.5, ez = z + Math.sin(a) * 1.5, i = lamps++ % 24;
+    o.cyl(IRON, .11, .17, 5.6, x, 2.8, z, .04, 8); o.beam(IRON, .09, [x, 5.5, z], [x + Math.cos(a) * .5, 6.1, z + Math.sin(a) * .5], .03, 6); o.beam(IRON, .09, [x + Math.cos(a) * .5, 6.1, z + Math.sin(a) * .5], [ex, 6, ez], .03, 6);
+    o.cyl('#3d3458', .16, .48, .34, ex, 5.85, ez, .05, 9);
     post(x, z, .18, 5.6);
     const bulb = bad ? new Batch() : bulbs, pool = bad ? new Batch() : pools;
     bulb.ball(LAMP, .24, ex, 5.66, ez, 0, .7, 9);
     if (!bad) (m.glow ||= []).push([ex, 5.66, ez]);   // they glow in bad weather
     disc(pool, '#fff', 2.7, ex, ez, .09 + i * .002, 20); disc(pool, '#fff', 1.5, ex, ez, .101 + i * .002, 16);
-    if (bad) { const o = bulb.mesh(glow); o.add(pool.mesh(shine)); m.root.add(odd(o, i * 5)); }
-  });
-  m.root.add(bulbs.mesh(glow), pools.mesh(shine));
+    if (bad) { const k = bulb.mesh(glow); k.add(pool.mesh(shine)); m.root.add(odd(k, i * 5)); }
+  };
+  for (const l of [[-10.6, 11, -2.4, 0], [-19.6, 20, -.6, 0], [10.6, 11.4, 2.2, 1], [10.4, -15.4, -2.7, 0], [-10.4, -13.4, 2.9, 1], [-24.6, -15, .5, 0], [-23.6, 3.4, 1, 0],
+    [-19.6, 23.4, 2.6, 1], [14.6, 26.4, 3.1, 0], [21, 21, .8, 0], [27, -18, 1.2, 0], [26.6, 3.4, -.9, 0], [1.6, -22.6, -1.8, 0], [-22, -32, 2.6, 0], [-40, -36, .9, 0], [40, -40, 2.4, 0], [40.6, 33, 3.6, 1], [-22, 40, 1, 0]]) lamp(...l);
 
   // ---------- telegraph poles with wires, off into the distance
   const wires = new Batch(), crow = (x, y, z) => { b.ball(INK, .2, x, y + .18, z, 0, .85, 7); b.ball(INK, .12, x, y + .4, z + .14, 0, 1, 6); b.box(MUSTARD, .06, .05, .18, x, y + .4, z + .28, 0); };
   let was = null;
-  for (let i = 0, z = -76; z <= 68; z += 12, i++) {
+  for (let i = 0, z = -40; z <= 44; z += 12, i++) {
     const x = -10.4, tilt = i % 3 == 1 ? .35 : -.08, top = [x + tilt, 8, z];
     b.beam(WOOD, .17, [x, -.2, z], top, .05, 7); b.box(WOOD, 2, .16, .16, top[0], 7.6, z, .04);
     for (const s of [-.85, .85]) { b.cyl('#9fe8d0', .08, .1, .2, top[0] + s, 7.8, z, .02, 6); if (was) wires.rope(INK, .025, [was[0] + s, 7.9, was[2]], [top[0] + s, 7.9, z], .9, 5); }
-    if (Math.abs(z) < 59) post(x, z, .2, 7.6);
+    post(x, z, .2, 7.6);
     if (Math.abs(z) < 24) crow(top[0] + .35, 7.68, z);
     was = top;
   }
@@ -443,8 +470,10 @@ export function match() {
     b.box('#a4a2b4', 1, tall, .3, x, tall / 2, z, .06, [0, yaw, tip]); b.cyl('#a4a2b4', .5, .5, .3, x - c * Math.sin(tip) * tall / 2, tall * .98, z + s * Math.sin(tip) * tall / 2, .06, 12, [Math.PI / 2, 0, -yaw]);
     post(x, z, .45, tall);
   };
-  ring(m, { g, post, hang, group, neon, odd, glow, stone });
-  outer(m, { g, post, hang, glow, stone });
+  ring(m, { g, post, hang, group, neon, odd, glow, edge });
+  walls(m, glow, AREAS, BARS);
+  const area = furnish(m, AREAS, { far: 66, glow, tools: { post, hang, group, neon, odd, lamp, stone } });
+  m.root.add(bulbs.mesh(glow), pools.mesh(shine));
 
   // ---------- the gates: graves, holes, gaps in the wall and the bus
   for (const { p, yaw, k } of m.gates) {
@@ -465,13 +494,12 @@ export function match() {
   for (const [x, z, h] of [[-22, -20, 8], [-22, 2, 6.5], [22.4, 7.6, 7], [22, -9, 5.5], [17, 22, 6]]) { snag(b, x, z, h, r, .07); post(x, z, h * .06, h * .6); }
 
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
-  beyond(m, r);
+  beyond(m, r, edge);
   const move = air(m, r);
   m.after = () => { for (const s of loose) { s.hold = s.hold.map(h => blockAt(m, ...h)).filter(i => i >= 0); m.signs.push(s); } };
   m.tick = t => {
-    // only Zombies has closed gates
-    if (G.mode != 'zombie') openAll();
-    dusk(); move(t);
+    if (G.mode != 'zombie') m.areas.openAll();
+    dusk(); move(t); area(t);
     for (const q of flicker) q.mesh.visible = lit(t, q.seed);
     eat.rotation.z = Math.sin(t * 1.4) * .07;
   };
@@ -481,17 +509,18 @@ export function match() {
   // pumps that blow up, tyres to bounce on, and more that reacts
   m.props = [
     { k: 'barrel', x: 13.6, z: -6.6 }, { k: 'barrel', x: -28.2, z: 1 }, { k: 'barrel', x: 30, z: -27.6 },
-    { k: 'barrel', x: 21.2, z: 25.4 }, { k: 'barrel', x: -27.8, z: 27.8 }, { k: 'barrel', x: 56.2, z: 31.6 },
-    { k: 'bell', x: -8.6, z: 50.2 }, { k: 'cone', x: -6.4, z: 22.4 }, { k: 'gas', x: 7, z: -12.8 },
+    { k: 'barrel', x: 21.2, z: 25.4 }, { k: 'barrel', x: -27.8, z: 27.8 }, 
+    { k: 'cone', x: -6.4, z: 22.4 }, { k: 'gas', x: 7, z: -12.8 },
     { k: 'gas', x: -20, z: -29.8 }, { k: 'gas', x: 12.4, z: 19.4 }, { k: 'glass', x: 1.2, z: -12.4 },
     { k: 'hydrant', x: -19.2, z: 26.6 }, { k: 'hydrant', x: -20.6, z: -1 }, { k: 'pump', x: -3, z: 5.5 },
     { k: 'pump', x: 2, z: 5.5 }, { k: 'tire', x: 10.8, z: -3.9 }, { k: 'tire', x: -19.6, z: 11 },
-    { k: 'tire', x: 10.5, z: 10.4 }, { k: 'tire', x: -31, z: -58.8 }, { k: 'tire', x: -9, z: 8.2 },
+    { k: 'tire', x: 10.5, z: 10.4 }, { k: 'tire', x: -9, z: 8.2 },
     { k: 'tire', x: 20.6, z: -15.2 }, { k: 'tire', x: -9.2, z: -16.9 }, { k: 'tire', x: 20.8, z: 10.6 },
-    { k: 'tire', x: -24.2, z: 4.2 }, { k: 'tire', x: 33.4, z: -25 }, { k: 'tire', x: 11.8, z: -58.8 },
-    { k: 'tire', x: 33.8, z: -46.2 }, { k: 'tire', x: 54.1, z: -47 }, { k: 'tire', x: 19.4, z: 29 },
-    { k: 'tire', x: -43, z: -58.6 }, { k: 'trash', x: 11, z: -10.8 }, { k: 'trash', x: -9.8, z: 21 },
+    { k: 'tire', x: -24.2, z: 4.2 }, { k: 'tire', x: 33.4, z: -25 }, 
+    { k: 'tire', x: 19.4, z: 29 },
+    { k: 'trash', x: 11, z: -10.8 }, { k: 'trash', x: -9.8, z: 21 },
     { k: 'vend', x: -5.6, z: -13 }, { k: 'vend', x: 11.2, z: -16.6 }, { k: 'vend', x: -27, z: -18 },
+    ...AREAS.slice(1).flatMap(a => a.props || []),
   ];
   return m;
 }

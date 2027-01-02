@@ -60,7 +60,7 @@ const throwUp = (p, v) => { if (p.id == G.me && G.player?.knock) G.player.knock(
 
 export function match() {
   const m = newMap('kitchen', 44, 44, WAIT), P = [], b = new Batch(), g = new Batch();
-  Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, land: [47, 47], without: ['ice'] });
+  Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, land: [47, 47], minX: 33, without: ['ice'] });
   m.hazard = (x, y, z, t) => {
     if (y < .6) for (let i = 0; i < PLATES.length; i++) { const q = PLATES[i]; if (Math.hypot(x - q[0], z - q[1]) < PR) return t === undefined || hot(i, t) > .9 ? 'magma' : ''; }
     return '';
@@ -166,6 +166,8 @@ export function match() {
   const blades = bl.mesh(mats.decor); blades.position.set(BX, .22, BZ); m.root.add(blades);
   const slices = [], levers = [];
   for (const q of slots) { const t = new Batch(); t.box(CRUST, 2.6, .3, 5.4, 0, 0, 0, .06); t.box(BREAD, 2.2, .34, 5, 0, 0, 0, 0); const o = t.mesh(mats.decor); m.root.add(o); slices.push(o); const l = new Batch(); l.box(INK, 2, .5, .9, 0, 0, 0, .05); const k = l.mesh(mats.decor); k.position.set(q.p.x, 4, -21.6); m.root.add(k); levers.push(k); }
+  // the slots glow as the pop comes near
+  const warm = slots.map(q => flat(new CircleGeometry(1.7, 24), '#ffb02e', q.p.x, 2.08, q.p.z));
   const out = V(), spat = { n: -1 }; let popped = -1, ran = -1;
   m.tick = t => {
     const menu = G.mode == 'menu', T = menu ? t : G.time, dt = G.dt || 0;
@@ -173,6 +175,7 @@ export function match() {
     // the toaster
     const s = T % POP, pop = Math.floor(T / POP), armed = s < .45 && T > 1;
     slots.forEach(q => q.r = armed ? 1.7 : 0);
+    for (const o of warm) o.material.opacity = armed ? .9 : s > POP - 2 ? (s - POP + 2) * .3 * (1 + Math.sin(t * 16) * .4) : 0;
     slices.forEach((o, i) => { const u = s < 1.1 ? s / 1.1 : 0; o.position.set(slots[i].p.x, 2.2 + Math.sin(u * Math.PI) * 10, -27); o.rotation.z = u * Math.PI * 2 * (i ? 1 : -1); o.visible = u > 0 || s > 1.1; });
     for (const o of levers) o.position.y = s < .45 ? 4 : 4 - Math.min(1, s / POP * 1.2) * 2.6;
     if (armed && pop != popped) { popped = pop; if (!menu) G.audio?.play?.('boing', { p: slots[0].p, vol: 1, pitch: .7 }); }

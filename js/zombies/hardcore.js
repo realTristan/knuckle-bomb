@@ -21,7 +21,8 @@ export const on = () => {
   return o && 'hardcore' in o ? !!o.hardcore : !G.online && !!G.save.data.set.hardcore;
 };
 const defs = () => G.weapons?.defs || {};
-const melee = (k, d) => !!d.melee || k == 'glove';
+const swings = (k, d) => !!d.melee || k == 'glove';
+export const melee = k => !!defs()[k] && swings(k, defs()[k]);
 const cap = (p, w) => { const d = defs()[w], c = clipOf(p, w); return Math.round(clamp(Math.ceil(FIRE / d.cd), c * 2, c * 8)); };
 
 // ---------- rounds ----------
@@ -80,7 +81,7 @@ function tell() {
 
 // ---------- the rules of the weapons and of health, only while it is on ----------
 function harden() {
-  for (const [k, d] of Object.entries(defs())) if (!d.clip && !d.power && !melee(k, d)) { d.clip = 4; d.rel = 1.1; added.push(k); }
+  for (const [k, d] of Object.entries(defs())) if (!d.clip && !d.power && !swings(k, d)) { d.clip = 4; d.rel = 1.1; added.push(k); }
 }
 function soften() {
   for (const k of added) { delete defs()[k].clip; delete defs()[k].rel; }
@@ -93,7 +94,8 @@ function soften() {
   owned.clear();
 }
 function body(p) {
-  if (p.maxHp > HP) { p.fullHp = p.maxHp; p.maxHp = HP; }
+  // the Giant keeps his own health
+  if (p.maxHp > HP && !(p.giantT > G.time)) { p.fullHp = p.maxHp; p.maxHp = HP; }
   p.hp = Math.min(p.hp, p.maxHp);
   if (!G.mine(p)) return;
   // nothing heals by itself: the wait for it never ends (js/rules.js)
@@ -101,7 +103,7 @@ function body(p) {
   const s = state(p);
   if (p.ammo !== s.px) p.ammo = s.px;
   // nobody is ever helpless
-  if (p.load.length && p.load.length < 4 && !p.load.some(w => defs()[w] && melee(w, defs()[w]))) {
+  if (p.load.length && p.load.length < 4 && !p.load.some(melee)) {
     const w = Object.keys(defs()).find(k => defs()[k].melee);
     if (w) { G.assets?.want?.(w); p.load = [...p.load, w]; }
   }
@@ -194,8 +196,10 @@ export function died(d, z) {
   say();
 }
 export function onBreak(wave) {
-  if (!on() || !api.rules() || !spots.length || wave - filled < REFILL && wave > 1) return;
+  if (!on() || wave - filled < REFILL && wave > 1) return;
+  // every page keeps the wave, to say when an empty crate is full again
   filled = wave;
+  if (!api.rules() || !spots.length) return;
   stock = spots.map(uses);
   say();
 }
@@ -247,6 +251,14 @@ function onNeed(d, from) {
   if (p && p.owner === from) need.set(d.id, d.v);
 }
 
+// ---------- what a crate says to whoever stands by it ----------
+const LOAD = { key: 'E', text: 'Stand to load', say: 'Stay close to load' }, FULLUP = { key: 'E', text: 'Full', say: 'You are full' }, EMPTY = { key: 'E', text: 'Empty', say: 'Empty. Back in a bit' };
+export function crate(me) {
+  if (!on()) return null;
+  const i = spots.findIndex(q => open(q) && Math.hypot(me.p.x - q.x, me.p.z - q.z) < REACH && Math.abs(me.p.y - q.y) < 2);
+  return i < 0 ? null : !(stock[i] > 0) ? EMPTY : lack(me) ? LOAD : FULLUP;
+}
+
 // ---------- bots ----------
 export function wants(p) {
   if (!on() || !p.bot || !G.mine(p) || lack(p) < 2) return null;
@@ -255,6 +267,33 @@ export function wants(p) {
   for (const d of drops) if (!d.heal) near(d.x, d.y, d.z);
   spots.forEach((s, i) => { if (stock[i] > (dryHuman() ? 1 : 0) && open(s)) near(s.x, s.y, s.z); });
   return best;
+}
+
+// ---------- what stands here, and where to go ----------
+// for the arrow of the HUD: dry, the nearest crate with something in it
+export function way(me) {
+  if (!on() || lack(me) < 2) return null;
+  let best = null, top = 1e9;
+  spots.forEach((s, i) => {
+    const d = Math.hypot(me.p.x - s.x, me.p.z - s.z);
+    if (stock[i] > 0 && open(s) && d < top) { top = d; best = s; }
+  });
+  return best && V(best.x, best.y + 1, best.z);
+}
+const near = (p, q, r) => Math.hypot(p.p.x - q.x, p.p.z - q.z) < r && Math.abs(p.p.y - q.y) < 2;
+let shown = null;
+function label(me, low) {
+  let text = '';
+  if (me && me.alive && !G.zombies.isDown(me)) {
+    const i = spots.findIndex(s => open(s) && near(me, s, REACH + .8));
+    const d = drops.find(d => near(me, d, 1.6));
+    if (i >= 0) text = !stock[i] ? `Empty, full again wave ${filled + REFILL}` : low ? 'Ammo crate: stand here' : 'Ammo crate: you are full';
+    else if (d) text = d.heal ? me.hp >= me.maxHp - 5 ? 'Health: you are full' : '' : low ? '' : 'Ammo: you are full';
+  }
+  if (!G.ui) return;
+  // a line with no key to press
+  if (text && (!G.ui.hint || G.ui.hint === shown)) { if (shown?.text != text) shown = { key: '', text }; G.ui.hint = shown; }
+  else if (!text && shown) { if (G.ui.hint === shown) G.ui.hint = null; shown = null; }
 }
 
 // ---------- every frame ----------
@@ -290,6 +329,7 @@ export function update(dt) {
     d.o.visible = G.time - d.at < LIFE - 5 || Math.sin(t * 14) > 0;
   }
   if (api.rules() && dt > 0) lead(dt);
+  label(me, low);
 
 }
 
@@ -302,6 +342,8 @@ export function restore(s) {
   drops = s.l.slice(0, MOSTDROPS).filter(q => Array.isArray(q) && q.length == 5 && q.every(Number.isFinite)).map(([n, x, y, z, h]) => ({ n, x, y, z, heal: !!h, at: G.time, o: null }));
 }
 function hide() {
+  if (shown && G.ui?.hint === shown) G.ui.hint = null;
+  shown = null;
   if (group) group.visible = false;
 }
 export function clear() {

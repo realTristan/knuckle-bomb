@@ -23,7 +23,7 @@ function lobby(r) {
   const box = document.getElementById('room'), on = !!r && !r.random && !r.duel;
   if (!box) return;
   set(modeBtn, 'hidden', !on);
-  set(readyBtn, 'hidden', !on || r.host);
+  set(readyBtn, 'hidden', !on || r.host || !!G.net.viewer);
   set(need, 'hidden', !on || !(r.host && r.cup && !r.bots && r.people.length < 3));
   if (!on) { if (sheet && !sheet.hidden) shut(); return; }
   if (!modeBtn.parentNode) box.querySelector('.lset').prepend(modeBtn);
@@ -53,6 +53,8 @@ function open() {
   top.append(el('h2', '', 'Mode'), x);
   for (const [k, name] of Object.entries(OWN)) {
     const b = button('btn pt-mode', name, 'equip');
+    // what it is, and whether it counts for your rank
+    b.append(el('small', '', KINDS[k]?.text || { match: 'Ranked', horror: 'Ranked', zombie: 'Hold out together', cup: '1v1s, 3 or more' }[k]));
     b.setAttribute('aria-pressed', k == now);
     b.onclick = () => choose(k);
     grid.append(b);
@@ -79,7 +81,7 @@ function choose(k) {
 }
 
 // ---------- after a game ----------
-const together = () => !!G.online && !!G.net?.private;
+const together = () => !!G.online && !!G.net?.private && !G.net.viewer;
 // pressed Again as a guest: that says I am ready
 function again() {
   if (!together()) return false;
@@ -125,7 +127,7 @@ function results() {
   set(lobbyBtn, 'hidden', !(private_ && host));
   if (s == sig) return;
   sig = s;
-  cards.hidden = !ballot;
+  cards.hidden = !ballot || !!G.net?.viewer;
   if (ballot) {
     if (cards.dataset.l != String(ballot.l)) {
       cards.dataset.l = String(ballot.l);

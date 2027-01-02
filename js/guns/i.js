@@ -1,6 +1,7 @@
 // Pack i: the monkey that fetches, the swap cannon, the magnet mine, the remote duck and the trampoline.
 // Whoever a thing touches is moved by the client that simulates them, harm only comes from the owner's client.
 import { kit as k } from './kit.js';
+import { big } from '../core.js';
 import { bump, ramp, hinge, grow } from './kit.js';
 const { sin, cos, abs, PI, max, min, hypot, atan2, sqrt } = Math;
 const G = k.G, t1 = k.V(), t2 = k.V(), t3 = k.V(), t4 = k.V(), UP = k.V(0, 1, 0);
@@ -210,7 +211,7 @@ function burstMine(s) {
 function drag(s, dt) {
   t3.copy(s.p).y += 1;
   for (const q of G.targets()) {
-    if (!fair(q) || !moves(q) || k.friend(s.by, q)) continue;
+    if (!fair(q) || !moves(q) || big(q) || k.friend(s.by, q)) continue;
     k.centre(q, t1); t2.copy(t3).sub(t1); const l = t2.length(); if (l > PULL) continue;
     const f = (q.zombie ? 24 : q.id === s.by ? 24 : 48) * (1.1 - l / PULL) * dt;
     q.v.addScaledVector(t2.divideScalar(l || 1), f);

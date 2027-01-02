@@ -170,7 +170,7 @@ export function match() {
   m.root.add(lamps.mesh(glow));
   (m.own ||= []).push(glow);
 
-  let told = -1;
+  let told = -1, was = true;
   m.tick = t => {
     if (G.world?.map !== m) return;
     const live = G.mode != 'menu' && G.phase == 'play', s = live ? G.time % CYCLE : 0, y = live ? level(G.time) : DRY;
@@ -179,6 +179,10 @@ export function match() {
     const w = live ? WARNS.findIndex(([a, e]) => s >= a && s < e) : -1;
     glow.color.set(w >= 0 && Math.sin(t * 14) > 0 ? '#ff3b3b' : y > 0 ? '#ff9a2e' : '#4a2438');
     const key = w < 0 ? -1 : Math.floor(G.time / CYCLE) * 2 + w;
+    // banners are hidden while out, so say it again on coming back
+    const alive = !!G.players.get(G.me)?.alive;
+    if (alive && !was) told = -1;
+    was = alive;
     if (key >= 0 && key != told) {
       G.ui?.banner?.(w ? 'Lava still rising' : 'Lava rising', 'Get higher');
       G.audio?.play?.('siren', { own: true, vol: .8 });

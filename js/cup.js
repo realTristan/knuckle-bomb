@@ -78,7 +78,9 @@ function lead(raw) {
   if (C.k == 'draw') {
     if (G.time < C.at) return;
     // somebody left: the other goes through without a fight
-    if (!here(m.a) || !here(m.b)) return publish({ l: C.l, w: [...C.w, here(m.a) ? m.a : m.b], k: tree(C.l, [...C.w, m.a]).next ? 'draw' : 'done', at: +(G.time + 4).toFixed(2) });
+    // and two bots are not watched, one of them just goes through
+    const bots = P(m.a)?.bot && P(m.b)?.bot;
+    if (!here(m.a) || !here(m.b) || bots) return publish({ l: C.l, w: [...C.w, bots ? (Math.random() < .5 ? m.a : m.b) : here(m.a) ? m.a : m.b], k: tree(C.l, [...C.w, m.a]).next ? 'draw' : 'done', at: +(G.time + 4).toFixed(2) });
     publish({ l: C.l, w: C.w, k: 'fight', at: C.at });
   } else if (C.k == 'fight') {
     // once a round has begun js/duel.js sees to that itself
@@ -117,11 +119,22 @@ function show() {
   if (on != shown) { shown = on; board.hidden = !on; sig = ''; }
   if (!on) return;
   const left = C ? Math.max(0, Math.ceil(C.at - G.time)) : 0;
-  const s = C ? C.n + ':' + C.l.map(name).join() : 'wait';
+  const s = C ? C.n + ':' + C.l.map(name).join() : `wait ${G.players.size} ${!!G.net?.fillsBots} ${G.isHost}`;
   if (s != sig) {
     sig = s;
     const head = el('h2', '', 'Tournament');
-    if (!C) return board.replaceChildren(head, el('p', '', G.net?.fillsBots || G.players.size > 2 ? 'Drawing' : 'Needs 3 players'));
+    if (!C) {
+      const short = !G.net?.fillsBots && G.players.size < 3;
+      board.replaceChildren(head, el('p', '', short ? 'Needs 3 players' : 'Drawing'));
+      // no way on from here but back
+      if (short && G.isHost && G.net?.private) {
+        const b = el('button', 'btn white', 'Lobby');
+        b.type = 'button'; b.dataset.snd = 'back';
+        b.onclick = () => G.net.toLobby();
+        board.append(b);
+      }
+      return;
+    }
     const cols = el('div', 'cup-cols');
     for (const round of T.rounds) {
       const col = el('div', 'cup-col');

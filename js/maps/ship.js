@@ -184,7 +184,7 @@ function storm(m) {
     const o = b.mesh(white); o.visible = false; m.root.add(o);
     return o;
   });
-  let was = 0, lit = false;
+  let was = 0, lit = false, sun = 0, sky = 0;
   return T => {
     const c = G.cam.position;
     // no rain indoors or under water
@@ -200,9 +200,11 @@ function storm(m) {
     if (G.horror?.on) { was = age; return; }
     const env = G.world.env;
     if (on) {
+      // the weather may have its own light: give that back after
+      if (!lit) { sun = env.sun.intensity; sky = env.hemi.intensity; }
       env.sun.intensity = 4.5; env.hemi.intensity = 3.2; lit = true;
       if (was < 0) G.fx?.flash?.('#cfe0ff', .22);
-    } else if (lit) { env.sun.intensity = SKY[3]; env.hemi.intensity = HEMI[2]; lit = false; }
+    } else if (lit) { env.sun.intensity = sun; env.hemi.intensity = sky; lit = false; }
     if (was < .7 && age >= .7 && age < 1.5 && G.mode != 'menu') G.audio?.play?.('horror_thunder', { own: true, vol: .55 });
     was = age;
   };
@@ -232,11 +234,18 @@ function breaker(m) {
     b.ball(i % 3 ? '#2f86b8' : '#57b4d8', h * .75, x, h * .35, z, 0, .8, 10); b.ball('#f2fbff', h * .38, x - .3, h * .85, z * 1.2, 0, .8, 8);
   }
   const o = b.mesh(mats.decor); o.visible = false; m.root.add(o);
-  let next = 0, called = false;
+  let next = 0, called = false, warned = false;
   return (w, dt) => {
     o.visible = !!w;
-    if (!w) { called = false; return; }
+    if (!w) { called = warned = false; return; }
     const z = w.side * 13.2;
+    // a horn before it comes, and a word for who stands in its way
+    if (!warned && !w.runs && G.mode != 'menu' && G.phase == 'play') {
+      warned = true;
+      G.audio?.play?.('honk', { own: true, vol: .8, pitch: .45 });
+      const me = G.players.get(G.me);
+      if (me?.alive && me.p.y < HOLD + 2 && me.p.z * w.side > 11) G.ui?.toast?.('Big wave!', CYAN);
+    }
     o.position.set(w.front, w.runs ? HOLD : DEEP - 1.2 + w.u * .9, w.runs ? z : w.side * (17.5 - w.u));
     o.scale.setScalar(w.runs ? clamp((5.4 - w.u) / 1.2, .2, 1) : clamp(w.u * .6, .1, 1));
     if (w.runs && !called) { called = true; G.audio?.play?.('splash', { p: V(0, HOLD, z), vol: 1, pitch: .5 }); }
@@ -260,7 +269,16 @@ function shove(roll, w, dt) {
   for (const p of G.players.values()) {
     if (!G.mine(p) || !p.alive || p.move == 'ride' || p.p.y < HOLD - .4) continue;
     if (p.ground) p.p.z += roll * 14 * dt;
-    if (w?.runs && w.front > -30 && p.p.y < HOLD + 2 && p.p.z * w.side > 11 && Math.abs(p.p.x - w.front) < 2.2) { p.p.x -= 7 * dt; p.p.z += w.side * 1.6 * dt; }
+    if (w?.runs && w.front > -30 && p.p.y < HOLD + 2 && p.p.z * w.side > 11 && Math.abs(p.p.x - w.front) < 2.2) {
+      // knocked off your feet, once a wave
+      if (G.time - (p.waveT ?? -99) > WAVE / 2) {
+        p.waveT = G.time; p.v.y = Math.max(p.v.y, 7); p.ground = false;
+        splash(p.p.x, p.p.z, 1.6, p.p.y + .4);
+        G.audio?.play?.('splash', p.id == G.me ? { own: true } : { p: p.p });
+        if (p.id == G.me) G.fx?.shake?.(.45);
+      }
+      p.p.x -= 7 * dt; p.p.z += w.side * 1.6 * dt;
+    }
   }
   // balls, cones and bins that stand on the deck
   if (Math.abs(roll) < .012) return;
@@ -319,6 +337,8 @@ export function match() {
     power: [[-10.5, DECK + 10, 1.5], [10.5, DECK + 10, -1.5], [-19, DECK + 3, 6.5], [29, DECK, 3], [-4, HOLD, -7], [12.5, HOLD, 6], [-20, HOLD, 5], [-19, DECK + 6, -6.5], [10, DECK + 6, 7.5], [18, 6, 29.5], [-18, 6, -29.5], [-28, HOLD, 13.5]].map(p => V(...p)) };
   // rounds for the bots in boats: close by and far out
   m.lanes = [[[41, -21], [41, 21], [-41, 21], [-41, -21]], [[41.5, -38], [41.5, 38], [-41.5, 38], [-41.5, -38]]];
+  // on a small map there is no way round her: to and fro along each side
+  m.shortLanes = (bx, bz) => { const x = Math.min(30, bx - 5), z = Math.min(21, bz - 4); return [[[-x, z], [x, z]], [[-x, -z], [x, -z]]]; };
   m.props = [
     { k: 'barrel', x: -6.5, z: -1.5, y: DECK }, { k: 'barrel', x: 3.5, z: 4, y: DECK }, { k: 'barrel', x: 23, z: -6, y: DECK }, { k: 'barrel', x: -15, z: 9, y: DECK },
     { k: 'barrel', x: -2, z: 6, y: HOLD }, { k: 'gas', x: 15, z: 5, y: HOLD }, { k: 'gas', x: -24, z: -4, y: HOLD },

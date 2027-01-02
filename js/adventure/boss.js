@@ -126,8 +126,7 @@ export function makeBoss(kind, layer, home) {
       G.fx?.confetti?.(tmp, 40);
       this.damage(this.maxHp * SPOT_BONUS);
       if (!this.alive) return;
-      this.mode = 'dizzy';
-      this.t = 2.4;
+      this.daze(2.4);
       this.y = 0;
       G.ui?.banner?.(this.rage < SPOTS ? `${K.name} is cross` : `${K.name} lost it`, this.rage < SPOTS ? `${SPOTS - this.rage} batteries left` : '');
     },
@@ -192,7 +191,7 @@ export function makeBoss(kind, layer, home) {
           G.fx?.explode?.(tmp.copy(me.p).setY(me.p.y + 1.4), 1.8);
           hurt(me, 35 * harm, this.p, 14);
         }
-        if (!went || this.t <= 0) { this.mode = 'dizzy'; this.t = 2.6; G.audio?.play?.('punch', { p: this.p }); }
+        if (!went || this.t <= 0) { this.daze(2.6); G.audio?.play?.('punch', { p: this.p }); }
       } else if (this.t <= 0) this.rest(.6);
       stars.visible = this.mode == 'dizzy';
       stars.rotation.y += dt * 6;
@@ -222,6 +221,11 @@ export function makeBoss(kind, layer, home) {
       G.fx?.explode?.(tmp.copy(this.p).setY(this.p.y + 2), kind == 'baron2' ? 16 : 7);
       G.fx?.confetti?.(tmp, 90);
       G.fx?.banana?.(tmp, 16, G.me);
+    },
+    // now he takes double
+    daze(t) {
+      this.mode = 'dizzy'; this.t = t;
+      G.fx?.pop?.('Dizzy! Hit him', V(this.p.x, this.p.y + K.size * 2, this.p.z), 30, '#ffcb1f', true);
     },
     rest(t) { this.mode = 'rest'; this.t = t; this.y = 0; },
     begin(what, P, me, warn, harm) {

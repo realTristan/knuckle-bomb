@@ -6,14 +6,14 @@ const now=()=>performance.now()/1000,CARS=['buggy','tank','chopper','boat','mech
 const SLACK=12,SPLAT=22;                        // points that may be off, and the most one splat can give (5, head 2, crown 10, streak 5)
 const SMALL=['assist','crate','power','smash'];
 // what Horror pays: the most at once, how often in a second, how many in a row
-const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],all:[10,.02,2],boo:[1,.12,2],hit:[1,1.2,4],last:[6,.02,2]};
-const ZOMB={zsplat:[1,4,12],zwave:[3,.1,2],zchief:[8,.05,2]};
+const SPOOK={alive:[2,.12,2],catch:[6,.6,7],win:[5,.02,2],out:[20,.02,2],all:[10,.02,2],boo:[1,.12,2],hit:[1,1.2,4],last:[6,.02,2]};
+const ZOMB={zsplat:[1,4,12],zwave:[3,.1,2],zchief:[8,.05,2],zescape:[300,.02,2]};
 
 export class Watch{
- constructor(){this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
+ constructor(){this.was=[];this.hurts=new Map();this.gifts=new Map();this.saw=new Map();this.cars=new Map();this.round(true)}
  round(first){
   this.base=new Map();this.earned=new Map();this.last=new Map();this.first=true;this.clock=null;this.nanas=0;this.paid=new Map();
-  this.gold=new Bucket(1.15,6);this.small=new Bucket(1,14);if(!first)this.hurts.clear()}
+  this.crown=0;this.gold=new Bucket(1.15,6);this.small=new Bucket(1,14);if(!first)this.hurts.clear()}
 
  // somebody of `owner` hit a player, and the hit was a fair one. Gives true when that player should have fallen long ago
  hit(d,owner,awake){
@@ -49,7 +49,7 @@ export class Watch{
   for(const e of this.hurts.values())if(e.to===d.id){e.hp=100;e.missed=Math.max(0,e.missed-1.5)}
   for(const k of this.saw.keys())if(k.endsWith('>'+d.id))this.saw.delete(k);
   if(by!=null&&by!==d.id)this.earn(by,SPLAT)}
- gone(id){for(const m of[this.gifts,this.base,this.earned,this.last,this.cars])m.delete(id);
+ gone(id){if(this.last.get(id)>SLACK)this.was.push({s:this.last.get(id),t:now()});for(const m of[this.gifts,this.base,this.earned,this.last,this.cars])m.delete(id);
   for(const[k,e]of this.hurts)if(e.to===id||e.owner===id)this.hurts.delete(k);
   for(const k of this.saw.keys())if(k.startsWith(id+'>')||k.endsWith('>'+id))this.saw.delete(k)}
 
@@ -59,7 +59,7 @@ export class Watch{
   for(const p of G.players.values())this.base.set(p.id,p.score);
   this.clock=document.hidden?null:[G.time,now()]}
  earn(id,n){this.earned.set(id,(this.earned.get(id)||0)+n)}
- chaos(k){this.nanas=k==='banana'?30:0}
+ chaos(k){this.nanas=k==='banana'?30:0;this.crown=k==='king'?1:0}
  point(d){
   if(G.mode==='horror'){
    const w=Object.hasOwn(SPOOK,d.why)&&SPOOK[d.why],k=d.id+d.why;if(!w||!(d.n>0&&d.n<=w[0]))return;
@@ -72,6 +72,7 @@ export class Watch{
   // getting even pays a splat twice over, see rules.js
   if(d.why==='revenge'){let b=this.paid.get('even'+d.id);if(!b)this.paid.set('even'+d.id,b=new Bucket(.2,3));if(d.n>0&&d.n<=SPLAT&&b.take())this.earn(d.id,d.n)}
   else if(d.why==='golden'&&G.players.get(d.id)?.golden&&this.gold.take())this.earn(d.id,1);
+  else if(d.why==='king'&&this.crown>0&&d.n===10){this.crown--;this.earn(d.id,10)}
   else if(d.why==='banana'&&this.nanas>0){this.nanas--;this.earn(d.id,1)}
   else if(SMALL.includes(d.why)&&d.n>0&&d.n<3&&this.small.take())this.earn(d.id,d.n)}
  // does what the host says about Horror fit what I see here?
@@ -88,7 +89,10 @@ export class Watch{
   // what a kind of match pays only its host knows, see fair() below
   for(const r of G.variant?[]:rows){
    const id=r[0],score=r[4];
-   if(!this.base.has(id))this.base.set(id,this.first?score:0);
+   if(!this.base.has(id)){
+    let b=this.first?score:0;const i=b?-1:this.was.findIndex(w=>score>SLACK&&score<=w.s+SLACK&&now()-w.t<150);
+    if(i>=0){b=score;this.was.splice(i,1)}
+    this.base.set(id,b)}
    const over=score-this.base.get(id)-(this.earned.get(id)||0);
    const off=Math.max(over,(this.last.get(id)??score)-score);
    if(off>SLACK){n+=Math.min(3,off/18);this.base.set(id,score);this.earned.set(id,0)}

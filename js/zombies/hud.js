@@ -5,23 +5,44 @@ import * as areas from './areas.js';
 import * as shop from './shop.js';
 import { paint } from '../names.js';
 import { KINDS } from './kinds.js';
+import * as hard from './hardcore.js';
+import { once } from '../hints.js';
+import { icon } from '../icons.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
 let G, E = null, phase = '', wave = 0, tick = 0, called = 0;
-const chips = new Map(), at = V();
+const chips = new Map(), at = V(), lines = [];   // lines: banners waiting their turn
+let free = 0;
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const HEAD = svg('<path d="M12 3c4.6 0 7.600 3 7.800 6.900 2.800-.7 3.100 4.100.2 4.600-.7 4-3.900 6.500-8 6.500s-7.300-2.500-8-6.500c-2.900-.5-2.600-5.300.2-4.600C4.400 6 7.400 3 12 3Z"/><path fill="#1c1230" d="M6.300 10.200a2.600 2.600 0 1 1 5.200 0 2.600 2.600 0 1 1-5.200 0Zm7.700.6a1.500 1.500 0 1 1 3 0 1.500 1.500 0 1 1-3 0ZM7 15.200l10.200 1.300c-.9 2-2.700 2.900-5 2.800-2.500-.2-4.400-1.700-5.200-4.100Z"/><path d="M9 15.4l1 2.100 1.300-1.800ZM14 16l.7 1.900 1.300-1.6Z"/>', 'z-head');
 const LIFT = svg('<path d="M12 2l8 9h-4.500v5h-7v-5H4ZM4 18.5h16V22H4Z"/>', 'z-lift');
 const DOOR = svg('<path d="M3 3h3v18H3ZM18 3h3v18h-3ZM7 7h4v11H7ZM13 7h4v11h-4Z"/>', 'z-door');
 const SHOP = svg('<path d="M5 2h14l1 4H4ZM5 7h14v15h-3v-2H8v2H5ZM8 9v5h8V9Zm0 7v2h8v-2Z" fill-rule="evenodd"/>', 'z-shop');
+const AMMO = svg('<path d="M5 22V9l2.5-6L10 9v13ZM14 22V9l2.5-6L19 9v13Z"/>', 'z-ammo');
+const CRATE = svg('<path d="M3 6h18v15H3Zm3 3v9h12V9ZM6 9l2-1 10 9-2 1Z" fill-rule="evenodd"/>', 'z-crate');
 const ARROW = svg('<path stroke="#1c1230" stroke-width="1" stroke-linejoin="round" d="M23.4 12 18 7.5v9Z"/>', 'z-point');
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
 const fill = (e, k) => { k = Math.round(Math.min(1, Math.max(0, k)) * 200) / 200; if (e._k !== k) { e._k = k; e.style.transform = `translateX(${(k - 1) * 100}%)`; } };
 const make = (c, html = '') => { const d = document.createElement('div'); d.className = c; d.innerHTML = html; d.hidden = true; return d; };
 
+// big news of a run, one after the other, so that none writes over another
+export function say(t, sub) { lines.push([t, sub]); tell(); }
+function tell() {
+  if (!lines.length || performance.now() < free) return;
+  free = performance.now() + 2600;
+  G.ui?.banner?.(...lines.shift());
+}
 export function init(g) {
   G = g;
-  G.on('zwave', e => G.ui?.banner?.(`Wave ${e.n}`));
+  G.on('zwave', e => { lines.length = 0; free = 0; say(`Wave ${e.n}`); });
+  // the first run ever: what this is about, before the first wave
+  G.on('zbreak', e => {
+    if (e.n != 1 || G.mode != 'zombie') return;
+    if (once('zgoal')) say('Hold out together', 'Kills pay for the shop');
+    if (G.zombies?.hardcore && once('zammo')) say('Ammo runs out', 'Refill at green crates');
+  });
+  // Hardcore: the one lift of this wave is used up
+  G.on('zup', e => { if (e.id === G.me && G.zombies?.hardcore) G.ui?.toast?.('No second lift this wave', '#ff8fb8'); });
   G.on('zdown', e => { const p = G.players.get(e.id); if (p && e.id !== G.me) G.ui?.banner?.(`${p.name} is down`); });
 }
 // ui.js makes the page after this file has started, so these wait for the first frame
@@ -42,11 +63,13 @@ function build() {
   Object.assign(E, {
     boss: q('.z-boss'), bossName: q('.z-boss b'), bossBar: q('.z-boss i'), wave: q('.z-wave'), count: q('.z-count'), left: q('.z-count b'),
     next: q('.z-next'), secs: q('.z-next b'), crew: q('.z-crew'), downT: q('.z-down>b'), downBar: q('.z-down .bar'), downFill: q('.z-down i'), say: q('.z-say'),
-    ring: q('.z-done'), helpT: q('.z-help>span:last-child'), arrows: [],
+    ring: q('.z-done'), ringBox: q('.z-ring'), helpT: q('.z-help>span:last-child'), arrows: [],
   });
   for (let i = 0; i < ARROWS; i++) {
-    const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + '</i>');
+    const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + AMMO + CRATE + '<span class="z-part"></span></i><b></b>');
+    a.part = a.querySelector('.z-part');
     a.point = a.querySelector('.z-point');
+    a.far = a.querySelector('b');
     E.marks.append(a);
     E.arrows.push(a);
   }
@@ -55,12 +78,13 @@ function build() {
 
 export function update() {
   if (!E && !build()) return;
+  tell();
   const Z = G.zombies?.s, me = G.self();
   const on = !!Z && !!me && Z.phase != 'wait';
   hide(E.top, !on); hide(E.marks, !on || Z.phase == 'over' || G.phase != 'play');
   if (!on) { hide(E.edge, true); hide(E.down, true); hide(E.help, true); return; }
   const t = G.time, brk = Z.phase == 'break';
-  if (brk && phase == 'wave' && !areas.news()) G.ui?.banner?.(`Wave ${wave} cleared`);
+  if (brk && phase == 'wave' && !areas.news()) say(`Wave ${wave} cleared`);
   phase = Z.phase;
   if (phase == 'wave') wave = Z.wave;
   // the last three seconds of a break are counted down aloud
@@ -95,10 +119,13 @@ function crew(Z) {
       chips.set(p.id, c = { e, name: e.querySelector('b'), bar: e.querySelector('i') });
     }
     c.seen = true;
-    const down = p.id in Z.down, out = !down && !p.alive;
+    // with no lift left, down is as good as out
+    const down = p.id in Z.down && !G.zombies.spent(p), out = !down && (!p.alive || p.id in Z.down);
     if (c.was !== p.name) { c.was = p.name; c.name.textContent = p.name; paint(c.name, p.look, ''); }
     c.e.classList.toggle('down', down);
     c.e.classList.toggle('out', out);
+    // only who needs help: the rest have their health over their heads
+    hide(c.e, !down && !out && p.hp > p.maxHp * .4);
     // while somebody is down the bar shows how far the lift is
     fill(c.bar, down ? Z.lift[p.id] || 0 : out ? 0 : p.hp / p.maxHp);
   }
@@ -107,15 +134,17 @@ function crew(Z) {
 
 // what has happened to me: down, or out until the break
 function self(Z, me, t) {
-  const down = G.me in Z.down, out = !down && !me.alive, show = (down || out) && Z.phase != 'over' && G.phase == 'play';
+  const down = G.me in Z.down, out = !down && !me.alive, show = (down || out) && !G.zombies.escaped(me) && Z.phase != 'over' && G.phase == 'play';
   hide(E.edge, !show); hide(E.down, !show);
   if (!show) return;
-  const lifted = down && Z.lift[G.me] > 0;
+  const lifted = down && Z.lift[G.me] > 0, spent = down && G.zombies.spent(me);
   set(E.downT, down ? 'You are down' : 'You are out');
-  hide(E.downBar, !down);
-  if (down) fill(E.downFill, 1 - (t - Z.down[G.me]) / BLEED);
+  hide(E.downBar, !down || spent);
+  // while somebody lifts, the bar is the lift
+  E.downBar.classList.toggle('up', lifted);
+  if (down) fill(E.downFill, lifted ? Z.lift[G.me] : 1 - (t - Z.down[G.me]) / BLEED);
   const back = me.backAt > t && Z.phase == 'wave' ? `Back in ${Math.ceil(me.backAt - t)}` : 'Back at the next break';
-  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : G.zombies.hardcore && Z.used?.[G.me] ? 'No second lift this wave' : 'Crawl to a friend');
+  set(E.say, shop.saved(G.me) ? 'Spare life, hang on' : lifted ? 'Hold on, help is coming' : out ? back : spent ? 'No second lift this wave' : 'Crawl to a friend');
 }
 
 // standing by a friend who is down
@@ -127,27 +156,59 @@ function help(Z, me) {
   }
   hide(E.help, !best);
   if (!best) return;
-  set(E.helpT, d <= REACH * REACH ? `Lifting ${best.name}` : `Get close to lift ${best.name}`);
+  const spent = G.zombies.spent(best);
+  hide(E.ringBox, spent);
+  set(E.helpT, spent ? 'Out of lifts' : d <= REACH * REACH ? `Lifting ${best.name}` : `Get close to lift ${best.name}`);
   const k = Math.round(100 - Math.min(1, Z.lift[best.id] || 0) * 100);
   if (E.ring._k !== k) E.ring.style.strokeDashoffset = E.ring._k = k;
 }
 
-// arrows at the edge of the screen to friends who are down, and to the last three zombies
+// arrows at the edge of the screen. One goal at a time: a friend who is down (or, down myself, one who can lift me),
+// the last three zombies, ammo when dry, the shop, the part of the map that just opened, a crate
 let used = 0;
-function marks(Z) {
-  used = 0;
+const goal = V();
+function nearest(me, list) {
+  let best = null, top = 1e9;
+  for (const p of list) { const d = p.distanceToSquared(me.p); if (d < top) { top = d; best = p; } }
+  return best;
+}
+function friends(Z, me) {
+  if (G.me in Z.down) {
+    const p = !G.zombies.spent(me) && nearest(me, [...G.players.values()].filter(q => q !== me && !q.dummy && q.alive && !(q.id in Z.down)).map(q => q.p));
+    if (p) mark(p, true);
+    return;
+  }
   for (const id in Z.down) {
     const p = id !== G.me && G.players.get(id);
-    if (p) mark(p.p, true);
+    if (p && !G.zombies.spent(p)) mark(p.p, true);
   }
-  if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) for (const z of G.zombies.list) if (z.alive) mark(z.p, false);
-  const me = G.self(), door = me && areas.way(me);
-  if (door) mark(door, false, 'door');
-  const vend = me && shop.way(me);
-  if (vend) mark(vend, false, 'shop');
-  for (let i = used; i < ARROWS; i++) hide(E.arrows[i], true);
 }
-function mark(p, friend, place) {
+// the prize of a boss and the treat of a break, while they lie there
+function crate(Z, me) {
+  const l = [];
+  for (const c of G.rules?.crates?.values?.() || []) if (c.i >= (Z.phase == 'break' ? 64 : 300)) l.push(goal.clone().set(c.x, c.y + 1, c.z));
+  return nearest(me, l);
+}
+function marks(Z) {
+  used = 0;
+  const me = G.self();
+  if (me) friends(Z, me);
+  if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) for (const z of G.zombies.list) if (z.alive) mark(z.p, false);
+  if (!used && me?.alive && !(G.me in Z.down)) {
+    let at, what;
+    const out = G.escape?.way(me);
+    if ((at = hard.way(me))) what = 'ammo';
+    // the next thing to do for the way out, and where
+    else if (out) return mark(out.at, false, 'part', out.k), rest();
+    else if ((at = shop.way(me))) what = 'shop';
+    else if ((at = areas.way(me))) what = 'door';
+    else if ((at = crate(Z, me))) what = 'crate';
+    if (at) mark(at, false, what);
+  }
+  rest();
+}
+const rest = () => { for (let i = used; i < ARROWS; i++) hide(E.arrows[i], true); };
+function mark(p, friend, place, job) {
   if (used >= ARROWS) return;
   const c = G.cam, w = G.W / 2, h = G.H / 2, k = Math.tan(c.fov * Math.PI / 360);
   at.copy(p); at.y += 1.5; at.applyMatrix4(c.matrixWorldInverse);
@@ -162,14 +223,18 @@ function mark(p, friend, place) {
   hide(a, false);
   a.classList.toggle('friend', friend);
   a.classList.toggle('door', place == 'door');
-  a.classList.toggle('shop', place == 'shop');
+  for (const k of ['shop', 'ammo', 'crate', 'part']) a.classList.toggle(k, place == k);
+  if (job && a.part._k !== job) { a.part._k = job; a.part.innerHTML = icon(job, ''); }
+  const d = Math.round(Math.hypot(p.x - (G.self()?.p.x ?? p.x), p.z - (G.self()?.p.z ?? p.z)));
+  set(a.far, d > 12 ? `${d} m` : '');
   const sx = seen ? w + at.x / (-at.z * k * c.aspect) * w : w + x * s, sy = seen ? h - at.y / (-at.z * k) * h - 40 : h + y * s;
   a.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px)`;
   a.point.style.transform = `rotate(${(seen ? Math.PI / 2 : Math.atan2(y, x)).toFixed(2)}rad)`;
 }
 
 export function reset() {
-  phase = ''; wave = tick = called = 0;
+  phase = ''; wave = tick = called = free = 0;
+  lines.length = 0;
   if (!E) return;
   for (const k of ['top', 'edge', 'down', 'help', 'marks']) E[k].hidden = true;
   for (const c of chips.values()) c.e.remove();

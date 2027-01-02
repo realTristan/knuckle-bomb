@@ -41,8 +41,7 @@ function splat(w, n) {
   if (now > was) {
     reached.push({ w, l: now, pay: PAY[now - 1] });
     earn(PAY[now - 1]);
-    // practice has no results to tell it on
-    if (G.mode == 'practice') G.ui?.toast?.(`${WEAPONS[w].n}: ${NAMES[now]} medal`);
+    G.ui?.toast?.(`${WEAPONS[w].n}: ${NAMES[now]} medal, +${PAY[now - 1]}`);
     G.audio?.play?.('levelup', { own: 1 });
   }
   G.save.write();

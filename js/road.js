@@ -118,6 +118,8 @@ export function wallet(d = G.save.data) {
 }
 // what stands between you and x: everything before it has to be opened first
 export const need = x => { let n = 0; for (const q of items()) { if (!owns(q.kind, q.key)) n += q.cost; if (q == x) break; } return n; };
+// the same by id, 0 for what is not on the road: this is the price a locked card shows
+export const priceOf = id => { const x = find(id); return x ? need(x) : 0; };
 export const progress = (x, have = wallet()) => Math.min(1, have / need(x));
 // fresh waits until a screen has shown it
 export const fresh = [];

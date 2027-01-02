@@ -12,26 +12,34 @@ export const RANK = [0, 0, 0, 3, 5], STEPS = COST.length;
 // guns whose shots do not all go to the same spot
 const WIDE = new Set('minigun shotgun sniper freeze bees rifle burst pistol duals smg smgs handcannon crossbow paintball confetti fireworks pizza hotwash gum'.split(' '));
 const boomy = w => ['rpg', 'jam', 'disco'].includes(w) || !!MORE[w]?.boom;
+// a swung thing with a bang has one that hurts nobody by itself, so no wider blast for it
 const blasts = w => boomy(w) && !MORE[w]?.melee;
+// where a step of the usual list would do nothing: the pull is the wait, a beam does not push, a thrown thing comes back on its own
+const OWN = {
+  bow: ['clip hands', 'knock draw', 'feet fuel', 'hit tough', 'over rush'],
+  railgun: ['clip hands', 'knock draw', 'feet fuel', 'hit tough', 'over rush'],
+  laser: ['clip hands', 'quick mend', 'feet fuel', 'hit tough', 'over rush'],
+  boomerang: ['feet fuel', 'knock draw', 'hit tough', 'mend rush', 'over knock'],
+};
 const defs = () => G.weapons.defs;
 const more = w => Math.max(1, Math.round(defs()[w].clip * .25));
 
 // the two of every step, [kind, name, what it does]
 export function list(w) {
-  const { clip } = defs()[w], n = clip > 1 && more(w), boom = boomy(w), melee = !!MORE[w]?.melee;
+  const { clip } = defs()[w], n = clip > 1 && more(w), boom = blasts(w), melee = !!MORE[w]?.melee;
   const O = {
     clip: ['Big clip', clip >= 8 ? '25% more ammo' : n + (n > 1 ? ' more shots' : ' more shot')],
     hands: ['Quick hands', 'Reloads 25% faster'], quick: [melee ? 'Fast swings' : 'Fast trigger', '15% faster attacks'],
     aim: ['Steady aim', '30% tighter shots'], knock: ['Hard knock', 'Pushes 30% harder'], splash: ['Wide splash', '15% bigger blast'],
-    hit: ['Hard hitter', '10% more damage'], tough: ['Thick skin', '8% less harm'],
-    feet: ['Fast feet', 'Run 8% faster'], fuel: ['Big tank', 'Jetpack 20% longer'], mend: ['Vampire', 'Kills heal 20'], draw: ['Quick draw', 'Ready at once'],
+    hit: ['Hard hitter', '10% more damage'], tough: ['Thick skin', '8% less harm while held'],
+    feet: ['Fast feet', 'Run 8% faster while held'], fuel: ['Big tank', '20% more jetpack while held'], mend: ['Vampire', 'Kills heal 20'], draw: ['Quick draw', 'Ready at once'],
     over: ['Boom shot', blasts(w) ? 'Every 10th blast bigger' : `Every 10th ${melee ? 'hit' : 'shot'} explodes`], rush: ['Rush', 'Kills speed you up'],
   };
   const steps = !(clip > 1) ? [clip ? 'hands feet' : 'quick feet', boom ? 'knock splash' : 'knock fuel', clip ? 'quick fuel' : 'hit tough', clip ? 'hit tough' : 'mend draw', 'over rush']
     : boom ? ['clip hands', 'knock splash', 'quick feet', 'hit tough', 'over rush']
     : WIDE.has(w) ? ['clip hands', 'aim quick', 'knock feet', 'hit tough', 'over rush']
     : ['clip hands', 'knock quick', 'feet fuel', 'hit tough', 'over rush'];
-  return (MORE[w]?.ups || steps).map(s => s.split(' ').map(k => [k, ...O[k]]));
+  return (MORE[w]?.ups || OWN[w] || steps).map(s => s.split(' ').map(k => [k, ...O[k]]));
 }
 export const level = w => G.save.data.ups[w]?.length | 0;
 // which of the two is on, for a step you have
@@ -91,7 +99,7 @@ function splatted(d) {
   if (d.by !== G.me || d.id === G.me) return;
   if (has(G.me, d.w, 'rush')) rushT = G.time + 3;
   const me = G.self();
-  if (me?.alive && has(G.me, d.w, 'mend')) me.hp = Math.min(me.maxHp, me.hp + 20);
+  if (me?.alive && has(G.me, d.w, 'mend') && !G.zombies?.hardcore) me.hp = Math.min(me.maxHp, me.hp + 20);
 }
 G.on('die', splatted);
 G.on('zdie', splatted);

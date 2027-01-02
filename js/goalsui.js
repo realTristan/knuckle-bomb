@@ -48,7 +48,8 @@ function splat({ by, w, head }, victim) {
   if (w) count('w:' + w);
   if (melee(w)) count('melee');
   if (WEAPONS[w]?.power) count('power');
-  if (w == 'fling' || w == 'slam') count(w);
+  if (w == 'slam') count(w);
+  if (G.time < G.player?.flung) count('fling'); // thrown by nobody but yourself: any kill on the way counts
   if (G.vehicles?.of?.(G.me)) count('ridesplat');
   else if (me.alive && !me.ground) count('air');
   if (me.alive && me.hp < 30) count('low');
@@ -92,7 +93,7 @@ function hend({ n, win }) {
   if (G.mode != 'horror' || !s || s.phase != 'end' || s.n != n || round == n || win == 'left' || !s.ids.includes(G.me)) return;
   round = n;
   count('hround');
-  if (s.monster != G.me && G.horror.role(G.me) == 'runner' && win != 'monster') count('survive');
+  if (s.monster != G.me && (s.out?.[G.me] != null || G.horror.role(G.me) == 'runner' && win != 'monster')) count('survive');
   G.save.write();
 }
 // seconds of hiding and of riding
@@ -165,10 +166,10 @@ export function init(g, menu) {
   // before the keys of the menu, which come after this
   addEventListener('keydown', e => {
     if (panel.hidden) return;
-    // the arrows stay in here
-    if (e.code.startsWith('Arrow')) return e.stopImmediatePropagation();
+    // the arrows stay in here. Those of a gamepad walk the two buttons, like Tab
+    if (e.code.startsWith('Arrow') && e.isTrusted) return e.stopImmediatePropagation();
     // and so does Tab: the page behind is covered
-    if (e.code == 'Tab') {
+    if (e.code == 'Tab' || e.code.startsWith('Arrow')) {
       e.preventDefault(); e.stopImmediatePropagation();
       const [x, ok] = panel.querySelectorAll('button');
       return (document.activeElement === ok ? x : ok).focus();
@@ -196,7 +197,8 @@ export function init(g, menu) {
   G.on('spawn', ({ id }) => { if (id == G.me) life = 0; });
   G.on('die', die);
   G.on('zdie', zdie);
-  G.on('zwave', ({ n }) => { if (G.mode == 'zombie' && G.self()) count('wave', n); });
+  G.on('zwave', ({ n }) => { if (G.mode == 'zombie' && G.self() && !G.zombies?.escaped?.(G.self())) count('wave', n); });
+  G.on('zescaped', ({ ids }) => { if (G.mode == 'zombie' && ids.includes(G.me)) count('escape'); });
   G.on('zup', ({ id, by }) => { if (G.mode == 'zombie' && by == G.me && id != G.me) count('revive'); });
   G.on('over', over);
   G.on('duelend', ({ win }) => { if (G.mode == 'duel' && win == G.me) count('round'); });

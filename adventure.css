@@ -22,6 +22,8 @@
 .adv-tall{display:none}
 .adv-stop{--w:min(156px,15vw);position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;padding:0;background:none;color:#fff;animation:adv-drop .35s backwards}
 .adv-stop>b{position:absolute;top:calc(100% + 7px);width:calc(var(--w) + 30px);font:400 clamp(12px,1.1vw,14px)/1.1 var(--big);text-transform:uppercase;text-align:center;text-shadow:0 2px 0 var(--ink)}
+/* on the face itself, so it runs into nothing */
+.adv-stop>b.adv-why{display:block;top:calc(var(--w) * .16);width:var(--w);color:var(--yel);z-index:1}
 .adv-face{position:relative;display:block;width:var(--w);aspect-ratio:16/10;border-radius:16px;border:4px solid var(--ink);background:var(--soft);box-shadow:0 5px 0 var(--ink);transition:transform .09s}
 .adv-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px}
 .adv-face em{position:absolute;left:-8px;top:-8px;display:grid;place-items:center;min-width:32px;height:32px;padding:0 6px;border-radius:11px;border:3px solid var(--ink);background:#fff;color:var(--ink);font:400 16px/1 var(--big)}.adv-face em svg{width:16px;height:16px}
@@ -75,13 +77,15 @@
 /* in a mission */
 #hud.adv-on .goal,#hud.adv-on .h-tl,#hud.adv-on #feed,#hud.adv-on #chaos,#hud.adv-on #clock{display:none!important}
 .adv-line{display:flex;align-items:center;gap:12px;padding:9px 16px;border-radius:16px;background:var(--panel);border:3px solid var(--ink);color:#fff;font:400 clamp(14px,2.4vmin,19px)/1.1 var(--big)}
-.adv-count{color:var(--yel);white-space:pre}.adv-count[hidden]{display:none}.adv-count.pop{display:inline-block;animation:adv-pop .3s}
+.adv-count{color:var(--yel);white-space:pre}.adv-count[hidden]{display:none}.adv-count.hot{color:var(--pink);scale:1.25;transition:scale .2s}
+.adv-par{display:flex;align-items:center;gap:4px;color:#fff}.adv-par svg{width:18px;height:18px;fill:var(--yel)}.adv-par.lost{color:#a99fc4}.adv-par.lost svg{fill:#a99fc4}.adv-count.pop{display:inline-block;animation:adv-pop .3s}
 .adv-hearts{display:flex;gap:4px}.adv-hearts svg{width:22px;height:22px;fill:var(--pink);animation:adv-idle 1s ease-in-out infinite alternate}.adv-hearts svg.off{fill:var(--line);animation:none}
 .adv-bars{display:grid;gap:6px;width:min(420px,100%)}.adv-bars:empty{display:none}
 .adv-bar{position:relative;height:24px;border-radius:12px;border:3px solid var(--ink);background:var(--line);overflow:hidden}.adv-bar.out{display:none}
 .adv-bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--pink);transition:width .2s}
 .adv-bar span{position:relative;display:block;font:400 14px/18px var(--big);color:#fff;text-align:center;text-shadow:0 1px 2px var(--ink)}
 .adv-arrow{position:fixed;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px}.adv-arrow[hidden]{display:none}.adv-arrow svg{width:100%;height:100%}
+.adv-far{position:fixed;left:0;top:0;font:400 14px/1 var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;white-space:nowrap;pointer-events:none}.adv-far[hidden]{display:none}
 
 @keyframes adv-walk{to{stroke-dashoffset:-18}}
 @keyframes adv-drop{from{opacity:0;translate:0 -12px}}

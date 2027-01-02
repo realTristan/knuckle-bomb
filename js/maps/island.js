@@ -199,8 +199,14 @@ export function match() {
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true), hot.mesh(fire));
 
   // once in a while the laser fires over everybody's head. The same moment on every page
+  // it hums while it fills up, then zaps, both from the gun
+  let stage = 0;
   m.tick = t => {
-    const c = G.time % 24, on = c > 20 && c < 22.5;
+    const c = G.time % 24, on = c > 20 && c < 22.5, now = on ? 2 : c > 18.5 && c <= 20 ? 1 : 0;
+    if (now != stage && G.mode != 'menu' && G.phase == 'play') {
+      stage = now;
+      if (now) G.audio?.play?.(now == 1 ? 'orbital_charge' : 'zap', { own: true, vol: now == 1 ? .35 : .45, pitch: now == 1 ? 1 : .5 });
+    }
     laser.rotation.y = .75 + Math.sin(t * .22) * .9; laser.rotation.x = -.06;
     beam.visible = on; beam.scale.set(1 + Math.sin(t * 40) * .25, 1 + Math.sin(t * 40) * .25, 1);
     m.smoke.forEach((o, i) => { const k = (t * .1 + i / 5) % 1; o.position.set(Math.sin(i * 2 + t * .2) * k * 5, 21 + k * 17, Math.cos(i * 3) * k * 4); o.scale.setScalar(.35 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.15 * (k > .9 ? 10 - k * 10 : 1) + .001); });

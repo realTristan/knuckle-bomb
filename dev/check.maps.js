@@ -1,6 +1,6 @@
 // node dev/check.maps.js [id ...]   builds every map without a browser: places, paths, breaking and mending. HIGH=12 also draws it from that height
 (async()=>{
-const o=await require('./node.js')(),{G,world:_}=o,W=G.world,V=G.V||((x,y,z)=>new o.THREE.Vector3(x,y,z)),{MAPS}=await import('../js/maps/list.js');
+const o=await require('./node.js')(),{G,world:_}=o,W=G.world,V=G.V||((x,y,z)=>new o.THREE.Vector3(x,y,z)),{MAPS,ZOMBIES}=await import('../js/maps/list.js');
 let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;if(!c||process.env.ALL)console.log((c?'  pass  ':'  FAIL  ')+n+(x===''?'':'  '+x))};
 // Deep water: put a body next to everything that can be climbed from it, on every side, and let it get out the way bots do.
 // Another one is dropped on every second metre of the water, to see that it floats up with its head out
@@ -19,14 +19,14 @@ async function swims(m,nav){
  ok('everybody floats',!sunk.length,sunk.length+' of '+n+' do not: '+sunk.slice(0,6).join(' | '));
 }
 const want=process.argv.slice(2);await G.maps.all();
-for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']:[]]){
+for(const id of MAPS)for(const mode of['match',...ZOMBIES.includes(id)?['zombie']:[],'duel',...id=='city'?['practice']:[]]){
  if(want.length&&!want.includes(id))continue;
  ok(id+' loads',G.maps.has(id));
  const t=performance.now(),m=o.build(id,mode),t1=performance.now(),nav=o.makeNav(W),t2=performance.now();
  const a=nav.nearest(m.spawns[0]),out=[],P=m.spots,at=q=>[q.x,q.y,q.z].map(c=>+c.toFixed(1)).join();
  let reach=0,home=0;for(const n of nav.nodes){if(nav.path(a,n,out,{now:0}))reach++;if(nav.path(n,a,out,{now:0}))home++}
  console.log(`${id} ${mode}: ${m.n} blocks, ${m.builds.length} builds, ${m.posts.length} posts, ${m.spawns.length} spawns, ${m.crates.length} crates, ${(P.power||[]).length} power, built in ${Math.round(t1-t)} ms, paths ${Math.round(t2-t1)} ms, bots reach ${reach} and come back from ${home} of ${nav.nodes.length}`);
- ok('size',m.bx<64&&m.bz<64&&m.builds.length<32&&m.n<14000);
+ ok('size',mode=='zombie'?m.bx<96&&m.bz<96&&m.builds.length<32&&m.n<30000:m.bx<64&&m.bz<64&&m.builds.length<32&&m.n<14000);
  const wet=m.deep?m.deep-.15:0; // how high things may stand under a boat
  // a place: on a floor, room to stand, dry. Bots must get away from a spawn, for the others it is only said
  const good=(x,y,z)=>{const g=W.float(x,z,y+.9);return Math.abs(g-y)<.1&&!W.hazard(x,g,z)&&W.free(V(x,g+.02,z))&&Math.abs(x)<m.bx-.8&&Math.abs(z)<m.bz-.8};
@@ -36,7 +36,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
   ok(k+' '+at(p)+' is inside',Math.abs(p.x)<m.bx-.7&&Math.abs(p.z)<m.bz-.7);
   const go=n&&Math.hypot(n.x-p.x,n.z-p.z)<5&&nav.path(a,n,out,{now:0}),back=n&&nav.path(n,a,out,{now:0});if(strict)ok(k+' '+at(p)+' is connected',go&&back,`there ${go}, back ${back}`);else if(!go)console.log('  note  no bot path to '+k+' '+at(p));if(bad>bad0)console.log('        '+near(p))};
  m.spawns.forEach((p,i)=>place('spawn '+i,p,1));
- if(mode=='match'){
+ if(mode!='duel'&&mode!='practice'){
   ok('enough places',m.spawns.length>=10&&m.crates.length>=7&&(P.power||[]).length>=10);
   m.crates.forEach((p,i)=>{place('crate '+i,p);const up=W.ground(p.x,p.z,200);if(up-p.y>.6)console.log('  note  crate '+i+' falls through a roof at '+up)});
   P.power.forEach((p,i)=>place('power '+i,p));
@@ -61,7 +61,7 @@ for(const id of MAPS)for(const mode of['match','duel',...id=='city'?['practice']
  const whole=W.state(),hits=()=>{for(let i=0;i<14;i++)W.blast(V(Math.sin(i*2.4)*m.bx*.8,1+i%5*3,Math.cos(i*1.7)*m.bz*.8),4,i)};
  hits();const one=W.state();W.setState(whole);ok('mends',W.state()==whole);hits();ok('breaks the same twice',W.state()==one&&(one!=whole||m.n<1000));W.setState(one);ok('a late page sees the same',W.state()==one&&one.length<6e4,one.length);W.setState(whole);
  // what hangs in the air would fall at the first hit
- {const H=Math.max(m.bx,m.bz)<46?46:64,id=(x,y,z)=>x<-H||z<-H||y<0||x>=H||z>=H||y>43?-1:m.grid[x+H+2*H*(z+H+2*H*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
+ {const H=Math.max(m.bx,m.bz)<46?46:Math.max(m.bx,m.bz)<64?64:96,id=(x,y,z)=>x<-H||z<-H||y<0||x>=H||z>=H||y>43?-1:m.grid[x+H+2*H*(z+H+2*H*y)]-1,see=new Uint8Array(m.n),L=[];for(let i=0;i<m.n;i++)if(m.base[i]||m.rest[i]){see[i]=1;L.push(i)}
  while(L.length){const i=L.pop();for(const[a,b,c]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=id(m.X[i]+a,m.Y[i]+b,m.Z[i]+c);if(n>=0&&n<m.n&&!see[n]&&m.B[n]==m.B[i]){see[n]=1;L.push(n)}}}
  const air={};for(let i=0;i<m.n;i++)if(!see[i]&&!m.builds[m.B[i]].hard){const k=m.builds[m.B[i]].name;(air[k]||=[]).push([m.X[i],m.Y[i],m.Z[i]].join())}for(const k in air)ok('nothing hangs in the air',air[k].length<1,k+' '+air[k].length+': '+air[k].slice(0,6).join(' '))}
  // nobody gets stuck: drop a body everywhere and see that it ends up somewhere free

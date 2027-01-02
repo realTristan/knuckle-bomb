@@ -14,6 +14,7 @@ const down = {};                       // e.code or Mouse0 to Mouse4 -> held
 let zoomed = false;                    // V on a trackpad and the touch button switch it on and off
 const tap = {};                        // pressed since the last frame
 const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [], on: false, i: -1 };
+let held0 = null, peek = false;        // what pad A holds down in a menu, and the scores a finger opened
 const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, use: false, free: null };
 let mx = 0, my = 0;                    // mouse pixels since the last frame
 let edgeX = 0, edgeY = 0;              // steering by mouse position when the lock is refused
@@ -31,10 +32,14 @@ export function init(g) {
     fwd: 0, strafe: 0, jet: false, lookX: 0, lookY: 0, locked: false, score: false, pad: false, assist: 0,
     touch: matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches,
     keyOf, lock, unlock, rumble, clear, unzoom: () => { zoomed = false; },
+    stick: pad, peek: () => { peek = !peek; },
   };
   for (const k of HITS) I[k] = I[k + 'Hit'] = tap[k] = false;
 
   addEventListener('keydown', keydown);
+  // the words on the screen follow what was used last
+  const unpad = e => { if (e.isTrusted && (e.type != 'mousemove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 3)) I.pad = false; };
+  for (const t of ['keydown', 'mousedown', 'mousemove', 'touchstart']) addEventListener(t, unpad, { capture: true, passive: true });
   addEventListener('keyup', e => {
     down[e.code] = false;
     // while Cmd is held macOS never reports other keys going up
@@ -107,21 +112,24 @@ export function update(G, dt) {
   I.jump ||= held(d, 'jump') || touch.jump || !!pad.was[0];
   I.slide ||= held(d, 'slide') || touch.slide || !!(pad.was[1] || pad.was[10]);
   I.fire ||= held(d, 'fire') || touch.fire || !!pad.was[7];
+  // in a ride the zoom key drops bombs and fires missiles: never left switched on
+  const riding = !!G.vehicles?.of?.(G.me);
   if (tap.zoom) {
-    if (s.pad == 'trackpad') zoomed = !zoomed;
+    if (riding) I.alt = true;
+    else if (s.pad == 'trackpad') zoomed = !zoomed;
     tap.zoom = false;
   }
   const w = G.self()?.w;
-  if (w != zoomW) { zoomW = w; zoomed = false; }
+  if (w != zoomW || riding) { zoomW = w; zoomed = false; }
   // a mouse button is held. On a trackpad a key switches the zoom instead
-  I.alt ||= touch.alt || zoomed || held(d, 'zoom') && (s.pad != 'trackpad' || !!d[boundTo('zoom')] && boundTo('zoom').startsWith('Mouse')) || !!pad.was[6];
+  I.alt ||= touch.alt || zoomed || held(d, 'zoom') && (riding || s.pad != 'trackpad' || !!d[boundTo('zoom')] && boundTo('zoom').startsWith('Mouse')) || !!pad.was[6];
   I.fling ||= held(d, 'fling') || !!pad.was[4];
   I.use ||= held(d, 'use') || touch.use || !!pad.was[2];
   I.power ||= held(d, 'power') || !!pad.was[5];
   I.reload ||= held(d, 'reload');
   I.emote ||= held(d, 'emote');
   I.jet = I.jump;
-  I.score = held(d, 'score') || !!pad.was[8];
+  I.score = held(d, 'score') || !!pad.was[8] || peek;
 
   const gain = BASE * (s.pad == 'trackpad' && !I.touch ? 1.6 : 1);
   let x = mx * gain, y = -my * gain;
@@ -148,7 +156,7 @@ export function reset() { clear(); showTouch(); }
 function clear() {
   for (const k in down) down[k] = false;
   for (const k in tap) tap[k] = false;
-  zoomed = false;
+  zoomed = peek = false;
   touch.x = touch.y = mx = my = edgeX = edgeY = wheel = keyX = keyY = 0;
   touch.jump = touch.slide = touch.fire = touch.alt = touch.use = false;
 }
@@ -291,11 +299,15 @@ function onWheel(e) {
   wheel = 0;
 }
 function pickWeapon(i) {
-  const k = G.self()?.load[i];
+  const me = G.self(), k = me?.load[i];
+  // one weapon or an empty hand: whoever holds it that way says why
+  if (me && (me.load.length < 2 || !me.w)) G.local('noswap');
   if (k) G.weapons?.select?.(k);
 }
 function cycle(n) {
   const p = G.self();
+  // nothing to swap in a ride: these buttons are its horn
+  if (G.vehicles?.of?.(G.me)) { tap.reload = true; return; }
   if (!p?.load.length) return;
   const at = Math.max(0, p.load.indexOf(p.w));
   pickWeapon((at + n + p.load.length) % p.load.length);
@@ -317,16 +329,22 @@ function pollPad(play) {
     const on = g.buttons[i].pressed || g.buttons[i].value > .4, hit = on && !pad.was[i];
     pad.was[i] = on;
     any ||= on;
+    if (hit) { pad.on = G.input.pad = true; G.local('padkey', { i }); }
+    if (!on && i == 0 && held0) { key(held0, 'keyup', 'Enter'); held0 = null; }
+    // the play of the match: A, B or Start goes on
+    if (hit && G.replay?.on && (i == 0 || i == 1 || i == 9)) { G.replay.skip?.(); continue; }
     if (hit && i == 9 && G.screen == 'pause') { G.setScreen(null); return; }
     if (hit && !play && G.screen) { padMenu(i); continue; }
     if (!hit || !play) continue;
+    if (G.zombies?.shopPad?.(i)) continue;
     if (PADTAP[i]) tap[PADTAP[i]] = true;
     if (i == 2) tap.reload = true;
     if (i == 3 || i == 15) cycle(1);
     if (i == 14) cycle(-1);
     if (i == 9) { pause(); play = false; }
   }
-  if (!play && G.screen) {
+  // where the sticks fly a camera, only the d-pad picks buttons
+  if (!play && G.screen && G.screen != 'photo' && G.screen != 'den') {
     const push = Math.abs(pad.x) > .6 ? (pad.x > 0 ? 15 : 14) : Math.abs(pad.y) > .6 ? (pad.y > 0 ? 12 : 13) : 0;
     if (push && push != pad.push) padMenu(push);
     pad.push = push;
@@ -337,6 +355,8 @@ function pollPad(play) {
 const PADKEY = { 1: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
 function padMenu(i) {
   const e = document.activeElement || document.body, none = e == document.body;
+  // a button that is held, like Fire in the locker, stays down as long as A does
+  if (i == 0 && e.dataset.hold) { held0 = e; key(e, 'keydown', 'Enter'); return; }
   if (i == 0 && !none) return e.click();
   const code = i == 0 ? 'ArrowDown' : PADKEY[i];
   if (!code) return;
@@ -347,8 +367,11 @@ function padMenu(i) {
     e.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
-  e.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }));
+  key(e, 'keydown', code);
+  // let go at once, or whoever listens for a held key keeps it for ever
+  key(e, 'keyup', code);
 }
+const key = (e, type, code) => e.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
 function rumble(v = .5, ms = 120) {
   if (!pad.on || pad.i < 0) return;
   const a = navigator.getGamepads?.()[pad.i]?.vibrationActuator, k = clamp(v, 0, 1);
@@ -373,34 +396,66 @@ function showTouch() {
   touch.el.hidden = !G.canPlay();
   if (touch.el.hidden) touch.free();
 }
+// the picture on a round button, for the hints
+export const touchIcon = k => ICON[k] ? `<svg viewBox="0 0 24 24">${ICON[k]}</svg>` : '';
 // these only show up when they would do something
 const some = {};
-let fill = '', lit = false, altAs = 'alt', lampAs = false;
+let horn = false, fill = '', lit = false, altAs = 'alt', lampAs = false;
+const HORN = '<path d="M3 10v4h4l8 5V5l-8 5zM18 9q2 3 0 6M20.500 6q4 6 0 12"/>';
 const ALT = {
   bomb: ['Drop a bomb', '<circle cx="11" cy="14" r="7"/><path d="M15 8l3-3M18 5l3 1M18 5l-1-3"/>'],
   swarm: ['Missiles', '<path d="M12 2c3 3 4 6 4 10v3H8v-3c0-4 1-7 4-10zM8 12l-3 5h3M16 12l3 5h-3M12 18v4"/>'],
   lunge: ['Lunge', '<path d="M4 12h13M11 5l7 7-7 7"/>'],
+  step: ['Step', '<path d="M5 20c-2-4 0-9 3-9s3 5 2 9c-1 2.500-4 2.500-5 0zM14 12c-1-5 1-10 4-10s4 5 2 9c-1 3-5.500 3.500-6 1z"/>'],
+  scream: ['Scream', '<path d="M3 8c4 0 7 1.500 7 4s-3 4-7 4zM14 9q2 3 0 6M18 6q4 6 0 12"/>'],
+  string: ['String', '<path d="M4 20V7M20 20V7M4 11q8 5 16 0"/><circle cx="12" cy="14" r="2.500"/>'],
+  giant: ['Slam', '<path d="M12 3v10M7 8l5 5 5-5M4 20h16M7 16l-3 2M17 16l3 2"/>'],
   peel: ['Drop a peel', '<path d="M12 3c0 5 3 8 8 10M12 3c0 5-3 8-8 10M12 3v17"/>'],
 };
+const PUPPET = '<circle cx="12" cy="9" r="4"/><path d="M8.5 14h7l1.5 7h-3l-1-3h-2l-1 3H7zM5 2h14M7 2l1.5 11M17 2l-1.5 11"/>';
+let sneakAs = false;
 function touchLook() {
   const p = G.self(), ride = !!G.vehicles?.of?.(G.me);
-  const near = ride || !!p?.alive && !!G.vehicles?.list?.some(v => !v.driver && !v.dead
-    && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 4.6 && Math.abs(v.p.y - p.p.y) < 4);
+  const near = ride ? !G.variant?.locked : !!p?.alive && !(p.stun > 0) && !G.vehicles?.why?.(p) && !!G.vehicles?.reach?.(p);
   const D = G.weapons?.defs?.[p?.w], rel = p ? G.weapons?.reloading?.(p) ?? -1 : -1;
-  const left = ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
+  const tank = ride && G.vehicles.of(G.me).kind == 'tank' && G.vehicles.of(G.me);
+  const left = tank ? clamp(1 - (tank.gunT || 0) / 1.25, 0, 1) : ride || !D ? 1 : rel >= 0 ? rel : D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
   const k = left.toFixed(2);
   if (k != fill) { fill = k; touch.fireEl.style.setProperty('--k', k); }
-  show('use', near || !!G.ui?.hint || !!G.horror?.prompt?.());
+  // a hint about another button is not for this one, and a kart holds on to its driver
+  const h = G.ui?.now, use = !!h && !h.act && h.key !== '' && !G.vehicles?.of?.(G.me);
+  show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
+  // no keys to read here, so the button says its word
+  word('use', use ? h.short || h.text || h : ride && !G.variant?.locked ? 'Get out' : near ? G.vehicles?.reach?.(p)?.kind == 'chopper' ? 'Fly' : 'Drive' : '');
+  word('slide', G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
   const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
   show('power', !ride && !!p?.alive && (lamp || !!p.power || !!G.horror?.puppeteer?.()));
-  if (lamp != lampAs) { lampAs = lamp; const b = touch.el.querySelector('[data-k=power]'); b.firstChild.innerHTML = lamp ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>' : ICON.power; b.setAttribute('aria-label', lamp ? 'Light on or off' : LABEL.power); }
-  const kind = ride && G.vehicles.of(G.me).kind;
-  show('alt', !ride || kind == 'chopper' || kind == 'mech');
+  const as2 = lamp ? 'lamp' : G.horror?.puppeteer?.() ? 'puppet' : false;
+  if (as2 != lampAs) { lampAs = as2; const b = touch.el.querySelector('[data-k=power]'); b.firstChild.innerHTML = as2 == 'lamp' ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>' : as2 ? PUPPET : ICON.power; b.setAttribute('aria-label', as2 == 'lamp' ? 'Light on or off' : as2 ? 'Puppet' : LABEL.power); }
+  // the slide button sneaks there
+  if (lamp != sneakAs) { sneakAs = lamp; const b = touch.el.querySelector('[data-k=slide]'); b.firstChild.innerHTML = lamp ? ALT.step[1] : ICON.slide; b.setAttribute('aria-label', lamp ? 'Sneak' : LABEL.slide); }
+  const car = ride && G.vehicles.of(G.me), kind = car && car.kind;
+  if (ride != horn) { horn = ride; const b = touch.el.querySelector('[data-k=swap]'); b.firstChild.innerHTML = ride ? HORN : ICON.swap; b.setAttribute('aria-label', ride ? 'Horn' : LABEL.swap); }
+  // how far along the big gun is: the tank on the fire button, bomb and missiles on the other one
+  const ready = kind == 'chopper' ? 1 - (car.bombT || 0) / .9 : kind == 'mech' ? 1 - (car.bombT || 0) / 5 : null;
+  const alt = touch.el.querySelector('[data-k=alt]');
+  alt.classList.toggle('holdfill', ready != null);
+  if (ready != null) alt.style.setProperty('--k', clamp(ready, 0, 1).toFixed(2));
+  // a ghost has the one button, Boo
+  show('alt', ride ? kind == 'chopper' || kind == 'mech' : !(G.horror?.on && G.horror.role(G.me) == 'ghost'));
   // the zoom button does other things in Horror and in the chopper
-  const H = G.horror?.on && G.horror.role(G.me), as = kind == 'mech' ? 'swarm' : ride ? 'bomb' : H == 'monster' ? 'lunge' : H == 'runner' ? 'peel' : 'alt';
+  const H = G.horror?.on && G.horror.role(G.me), as = kind == 'mech' ? 'swarm' : ride ? 'bomb' : H == 'monster' ? { stalk: 'step', howl: 'scream', puppet: 'string' }[G.horror.s?.kind] || 'lunge' : H == 'runner' ? 'peel' : p?.giantT > G.time ? 'giant' : 'alt';
   if (as != altAs) { altAs = as; const b = touch.el.querySelector('[data-k=alt]'); b.firstChild.innerHTML = ALT[as]?.[1] || ICON.alt; b.setAttribute('aria-label', ALT[as]?.[0] || LABEL.alt); }
   const on = !ride && !!G.player?.zoom;
   if (on != lit) { lit = on; touch.el.querySelector('[data-k=alt]').classList.toggle('on', on); }
+}
+const said = {};
+function word(k, w) {
+  if (said[k] === w) return;
+  said[k] = w;
+  const b = touch.el.querySelector(`[data-k=${k}]`), t = b.querySelector('b') || b.appendChild(document.createElement('b'));
+  t.textContent = w;
+  t.hidden = !w;
 }
 function show(k, on) {
   if (some[k] === on) return;
@@ -426,6 +481,9 @@ stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #touch [data-k=alt]{right:184px;bottom:96px}
 @media(orientation:portrait){#touch [data-k=use]{right:30px;bottom:276px}#touch [data-k=power]{right:30px;bottom:348px}}
 #touch [hidden]{display:none}
+#touch button b{position:absolute;right:100%;top:50%;translate:0 -50%;margin-right:6px;white-space:nowrap;pointer-events:none;
+font:400 14px/1 var(--big);background:#231a3aed;color:#fff;border-radius:10px;padding:7px 10px}
+#touch [data-k=slide] b{right:auto;left:50%;top:auto;bottom:-14px;translate:-50% 0;margin:0;padding:3px 7px;font-size:12px}
 #touch [data-k=swap]{right:30px;bottom:24px}
 #touch [data-k=pause]{right:16px;top:16px;width:48px;height:48px}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;box-sizing:border-box;border-radius:50%;
@@ -453,6 +511,13 @@ box-shadow:0 0 0 4px ${ink}}`;
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch {}
     const b = e.target.closest('button'), k = b?.dataset.k;
+    // phones have no reload button: a tap on the ammo box is it
+    const r = !k && document.querySelector('#hud .h-br')?.getBoundingClientRect();
+    if (r && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      tap.reload = true;
+      G.audio?.ui?.('press');
+      return;
+    }
     if (k) {
       b.classList.add('on');
       b.pid = e.pointerId;

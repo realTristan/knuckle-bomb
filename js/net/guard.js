@@ -9,7 +9,7 @@ export class Bucket{
 
 // events a second and burst, for each player the sender controls
 const RATE={den:[3,8],denuse:[5,10],drone:[14,20],shot:[32,40],hit:[60,80],hurt:[60,80],die:[.42,2],spawn:[.5,3],boom:[14,30],status:[12,24],take:[3,6],pow:[.5,12],brings:[.5,10],emote:[1.5,4],act:[5,12],veh:[45,60],
- vteam:[2,10],zstock:[8,20],zneed:[4,8],vpoint:[10,30],vx:[60,140],vq:[25,50],score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[120,240],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],zbuy:[3,8],zbought:[6,16],zuse:[2,5],zsec:[8,20],zboss:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],dagain:[.5,4],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
+ vteam:[2,10],zstock:[8,20],zneed:[4,8],vpoint:[10,30],vx:[60,140],vq:[25,50],score:[25,60],rebuild:[30,200],chaos:[.06,3],chaosgo:[.03,2],chaosend:[.06,3],crate:[.1,5],golden:[1,6],brk:[20,40],nana:[20,60],slap:[6,10],slam:[2,4],zhit:[120,240],zbreak:[.3,3],zwave:[.3,3],zover:[.05,2],zdown:[2,16],zup:[2,16],zdie:[30,60],zbite:[24,48],zs:[12,24],zspit:[8,24],zpop:[8,16],zstomp:[2,6],zbag:[10,30],zpull:[8,20],zzap:[8,20],zbuy:[3,8],zbought:[6,16],zuse:[2,5],zride:[6,10],zesc:[10,30],zsec:[8,20],zboss:[8,20],pop:[12,20],over:[.05,2],rematch:[.2,2],duelround:[.3,3],duelend:[.3,3],dagain:[.5,4],hround:[.3,3],hend:[.3,3],hhit:[2,8],hitem:[3,12],hdo:[40,60],hshot:[14,20],hswing:[6,8],look:[.5,4],
  say:[.7,3],vote:[2,6],ballot:[.2,3],cup:[1,6],ready:[2,6],shopgun:[2,10],hput:[10,14],hbrk:[20,40],hpop:[3,6],place:[1,14],smash:[6,12],gun:[4,8],phit:[30,45],prop:[40,300],wagon:[3,12]};
 // each weapon: shots a second, the most one shot can do to one player, how much of that can be saved up, and its reach in metres
 const GUN={minigun:[10,24,240],flame:[10,40,300,32],shotgun:[4.3,185,370,45],sniper:[1.25,200,400],rpg:[1.8,180,540],glove:[2.1,90,180,22],
@@ -59,6 +59,10 @@ export class Guard{
  get out(){return this.heat>=7||this.strikes>=60}
  pass(len){if(!this.bytes.take(len)||!this.frames.take()){this.flood();return false}return now()>=this.muted}
  item(){if(this.msgs.take())return true;this.flood();return false}
+ // something that was fired before I came and is still going on
+ credit(w,who){
+  if(!Object.hasOwn(GUN,w))return;
+  this.fired.set(w+who,now());this.fired.set(who,now());this.fuel.set(w+who,(this.fuel.get(w+who)||0)+GUN[w][1])}
  rate(type,who){
   const r=RATE[type];if(!r)return true;
   const k=type+who;let b=this.b.get(k);
@@ -124,7 +128,7 @@ export class Guard{
    // a push costs as much as harm, or people could be thrown about for free
    const push=Array.isArray(d.k)?Math.hypot(...d.k):Math.abs(d.k||0),cost=Math.max(d.dmg,push);
    if(!g&&!c&&!b||g&&cost>g[1])return'bad';
-   const reach=g?g[3]:b?b[2]:0;
+   const reach=g?g[3]:b?b[2]*(b===BODY.slam?Math.max(1,me.scale||1):1):0;
    if(reach&&dist(me.p,to.p)>reach)return false;
    if(c&&!this.drives(who,w))return false;
    // fast guns report their shots a moment after the hits
@@ -139,7 +143,7 @@ export class Guard{
    const reach=g?g[3]:b?b[2]:0;
    if(reach&&dist(me.p,z.p)>reach+4||c&&!this.drives(who,w))return false;
    if(g?!this.pay(w+who,d.z,d.dmg,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.z,(c||b)[0],(c||b)[1],d.dmg))return false;
-   return this.some('zharm'+who,2000,6000,d.dmg)}
+   return this.some('zharm'+who,6000,30000,d.dmg)}
   if(t==='veh'){
    const v=G.vehicles?.list?.find?.(q=>q.i===d.i);
    if(d.id!=null&&P.has(d.id)&&P.get(d.id).owner!==from&&(!isHost||d.k==='exit'))return'bad';

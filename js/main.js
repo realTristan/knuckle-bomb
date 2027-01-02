@@ -88,7 +88,8 @@ G.start = (mode, o = {}) => {
   G.players.clear();
   const was = G.mapId + G.mode;
   G.mapId = mode == 'den' ? 'den' : mode != 'practice' && G.maps.has(o.map) && G.maps.known(o.map) ? o.map : 'city';
-  G.mapSize = o.size || G.net?.size || G.save.data.set.size || 'l';
+  // missions are laid out for the whole map
+  G.mapSize = G.variants?.kindNow?.() == 'adventure' ? 'l' : o.size || G.net?.size || G.save.data.set.size || 'l';
   if (mode != 'practice' && mode != 'den') G.maps.played(G.mapId);
   G.mode = mode; G.phase = 'play'; G.time = 0; G.goal = G.net?.opts.goal || 150; G.endsAt = mode == 'match' ? LONG[G.goal] : 1e9; G.slow = 1; G.freeze = 0;
   const d = G.save.data;
@@ -123,7 +124,8 @@ function step(raw, t) {
   if (G.mode != 'menu' && G.phase == 'play' && !(G.locker?.active && !G.online)) G.time += dt;
   TIME.value = t / 1000;
   if (G.locker?.active) {
-    for (const n of G.online ? ORDER : ['audio', 'net']) if (n != 'locker') guard(n, 'update', G.online ? dt : raw);
+    // input still runs, or a gamepad could do nothing in there
+    for (const n of G.online ? ORDER : ['input', 'audio', 'net']) if (n != 'locker') guard(n, 'update', G.online ? dt : raw);
     return;
   }
   for (const n of ORDER) if (n != 'locker') guard(n, 'update', dt);

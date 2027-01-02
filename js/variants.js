@@ -67,6 +67,8 @@ function onTeam(d, from) {
     if (G.mine(p) && G.phase == 'play' && (G.time < 4 || !was.has(p.id))) { p.alive = false; G.rules.respawn(p); }
   }
   if (changed) G.local('teams');
+  const mine = team.get(G.me);
+  if (was.get(G.me) != null && mine != null && was.get(G.me) != mine && G.time >= 4) G.ui?.toast?.(`You are on ${TEAMN[mine]} now`);
 }
 
 // ---------- places ----------
@@ -239,7 +241,8 @@ function thank() {
 }
 function weapon(p) {
   const w = call('weapon', p);
-  if (w == null || p.w === w) return;
+  // a streak item in the hand stays until it is used
+  if (w == null || p.w === w || p.power && p.w === p.power) return;
   if (w && !G.weapons.defs?.[w]) return;
   if (w) p.load = [w];
   p.w = w; p.power = null;
@@ -276,7 +279,11 @@ export function init(g) {
     get normal() { return !G.variant || !!G.variant.plain; },
     get delay() { return G.variant ? G.variant.delay ?? 3 : 2.5; },
     bot: p => call('bot', p),
+    // down or out: the words for the death box, whether I am back soon (no need to watch), whether fire is taken
+    deadText: p => call('deadText', p) || '', soon: p => !!call('soon', p), fireTaken: p => !!call('fireTaken', p),
     // how many take part, when a kind wants less than a full match
+    // false in a kind without streak items
+    streaks: () => !X || id == 'adventure' || !!X.facts.has?.includes('strk'),
     seats: n => G.mode == 'match' ? Math.min(n, facts(kindNow()).bots ?? 99) : n,
     forget() { want = ''; wantData = null; },
     snapshot: () => (X ? { id, team: [...team], score: [...score], s: call('snapshot') ?? null } : null),

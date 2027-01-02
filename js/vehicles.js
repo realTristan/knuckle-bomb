@@ -8,7 +8,7 @@ import { toon } from './toon.js';
 import { FLOAT, WADE } from './world/water.js';
 import { less as calm } from './comfort.js';
 
-const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, AWAY = 30, REACH = 4.6, RATE = 1 / 12;
+const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, AWAY = 30, REACH = 4.6, RATE = 1 / 12, FADE = 45;
 // armor: how much of each hit still reaches the rider. size: mesh scale. len, rad: two upright cylinders at +-len. seat: where the rider's feet go, in metres
 export const KINDS = {
   buggy: { hp: 260, size: 1.25, r: 2.2, h: 3.5, len: 1.3, rad: 1.5, seat: [0, .6, -.55], cam: [9.5, 5], armor: .45,
@@ -50,18 +50,23 @@ const say = (k, v, d = {}) => G.send('veh', { i: v.i, k, ...d });
 export function init(g) {
   G = g;
   G.vehicles = {
-    list, KINDS, of, clear, hurt, drive, simulates, snapshot, restore,
-    enter: p => ask(p), exit: p => leave(p), shore: v => !!W.map?.deep || !!shore(v), // from a boat on deep water one simply jumps in
+    // ghost: a machine of that kind to look at, no more, for the play of the match
+    ghost: kind => build(kind),
+    list, KINDS, of, clear, hurt, drive, simulates, snapshot, restore, why, label, reach: p => freeNear(p),
+    enter: (p, call) => ask(p, call), exit: p => leave(p), shore: v => !!W.map?.deep || !!shore(v), // from a boat on deep water one simply jumps in
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
-    // take the parked ones of the map away, on this page
-    clear: below => { for (let i = list.length; i--;) if (list[i].i < below) drop(list[i]); },
+    // take the parked ones of the map away, on this page: all below a number, or where at(p) says so
+    clear: a => { if (typeof a == 'function') return clear(a); for (let i = list.length; i--;) if (list[i].i < a) drop(list[i]); },
     // host: put a new one somewhere. Gives back its index
-    spawn(kind, p, yaw = 0) {
+    // by: who called it down, and may be pulled in from a little way off
+    spawn(kind, p, yaw = 0, by = null) {
       if (!KINDS[kind] || !G.isHost || list.length > 11) return -1;
       const old = list.filter(v => v.K.once && !v.dead);
-      if (KINDS[kind].once && old.length > 2) say('die', old[0], { by: null, p: arr(old[0].p) });
+      // making room takes an empty one, quietly. One that is being driven stays
+      const spare = KINDS[kind].once && old.length > 2 && old.find(v => !v.driver);
+      if (spare) say('die', spare, { by: null, p: arr(spare.p), soft: 1 });
       const i = list.length ? Math.max(...list.map(v => v.i)) + 1 : 0;
-      G.send('veh', { i, k: kind, p: arr(p), yaw });
+      G.send('veh', { i, k: kind, p: arr(p), yaw, by });
       return i;
     },
   };
@@ -142,7 +147,7 @@ function fresh(v) {
     bounce: 0, bounceV: 0, lean: 0, leanV: 0, tilt: 0, kick: 0, spin: 0, roll0: 0, flash: 0, gunT: 0, bombT: 0, sndT: 0, smokeT: 0,
     smashT: 0, sendT: 0, restT: 0, hpT: 0, stuckT: 0, stuck: 0, stuckP: v.p.clone(), padT: 0, netT: -9, netAt: -9, emptyT: now, yawV: 0, toYawV: 0,
     touchF: 0, touchB: 0, nf: V(), nb: V(), dry: false, bumpT: 0, edgeSide: 0, wallTurn: 0, brakeT: 0, brake: 0, free: 0, freeTurn: 0, freeDir: 1, tries: 0,
-    to: v.p.clone(), toV: V(), toYaw: v.homeYaw, lastYaw: v.homeYaw, turnV: 0, vx: 0, vz: 0,
+    wasAir: false, wasBoost: false, wasDash: false, fallV: 0, brokeT: 0, to: v.p.clone(), toV: V(), toYaw: v.homeYaw, lastYaw: v.homeYaw, turnV: 0, vx: 0, vz: 0,
   });
   v.m.g.visible = true;
   pose(v, 0);
@@ -175,13 +180,38 @@ export function reset(g, md) {
 
 // ---------- getting in and out ----------
 const near = (p, v, d) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < d && Math.abs(p.p.y - v.p.y) < 4;
-function ask(p) {
-  if (!p?.alive || p.king || p.giantT > G.time || of(p.id) || G.zombies?.isDown(p) || ['ice', 'bubble', 'dance'].some(k => p.st[k] > G.time)) return false;
+// a machine its caller may be pulled into
+const called = (v, id) => v.owner === id && v.K.once && !v.driver && !v.dead && now - v.bornT < 6;
+const inReach = (p, v) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < 12 && Math.abs(p.p.y - v.p.y) < 10;
+// why this one cannot get into anything right now, '' when it can
+function why(p) {
+  if (p.king || p.giantT > G.time) return 'Too big';
+  if (G.zombies?.isDown(p)) return 'You are down';
+  for (const [k, n] of [['ice', 'Frozen'], ['bubble', 'Bubbled'], ['dance', 'Dancing']]) if (p.st[k] > G.time) return n;
+  return G.variant?.noRide?.(p) || '';
+}
+// the free one within reach
+function freeNear(p) {
   let best = null, d = REACH;
   for (const v of list) {
     const q = near(p, v, d) && !v.driver && !v.dead ? Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) : 99;
     if (q < d) { d = q; best = v; }
   }
+  return best;
+}
+// for the line near it: what it is and does, why not, or when it is back. key '': fingers see it too, and no key is shown
+const WHAT = { buggy: 'Buggy: drive and shoot', tank: 'Tank: fire big shells', chopper: 'Chopper: fly and bomb', boat: 'Boat: drive and shoot', mech: 'Mech: smash and missiles' };
+const title = k => k[0].toUpperCase() + k.slice(1);
+function label(p) {
+  const v = freeNear(p), no = why(p) || (p.stun > 0 ? 'stunned' : '');
+  if (v) return no ? { text: title(v.kind) + ': ' + no.toLowerCase(), key: '' } : { text: WHAT[v.kind], ...G.input?.touch && { key: '' } };
+  const d = list.find(v => v.dead && !v.K.once && Math.hypot(p.p.x - v.home.x, p.p.z - v.home.z) < 7 && Math.abs(p.p.y - v.home.y) < 5);
+  return d ? { text: title(d.kind) + ' back in ' + Math.max(1, Math.ceil(d.backAt - now)), key: '' } : null;
+}
+function ask(p, call) {
+  if (!p?.alive || of(p.id) || why(p)) return false;
+  let best = freeNear(p);
+  if (call) best = list.find(v => called(v, p.id) && inReach(p, v)) || null;
   if (!best) return false;
   say('ask', best, { id: p.id });
   return true;
@@ -239,7 +269,7 @@ function seat(v, id) {
   const p = P(id);
   if (!p) return;
   p.jet = p.firing = false;
-  if (v.kind == 'mech') { v.roarT = now + 1.1; v.combo = 0; play('mechdrop_roar', v.p, 1.4); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.4); }
+  if (v.kind == 'mech') { v.roarT = now + 1.1; v.combo = 0; sound('mechdrop_roar', v, id, id == G.me ? .9 : 1.4); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.4); }
   play('clank', v.p, .6, .7);
   if (id != G.me) return;
   p.yaw = v.yaw;
@@ -258,11 +288,14 @@ function unseat(id) {
 }
 
 // ---------- damage ----------
+// same side: a team mate, or anybody among the people in Zombies. Nothing of a ride lands on them
+const friend = (t, p) => !!t && !!p && t !== p && !t.zombie && !t.extra && (G.mode == 'zombie' || !!G.variants?.foe && !G.variants.foe(t, p));
 // called by the client that owns the shooter
 function hurt(v, dmg, o = {}) {
   if (typeof v == 'number') v = list.find(q => q.i == v);
   if (W.tough || !v || v.dead || !(dmg > 0) || G.phase != 'play') return;
   const by = typeof o.by == 'object' ? o.by?.id : o.by, rider = v.driver && v.driver !== by && P(v.driver);
+  if (rider && by && friend(rider, P(by))) return;
   // rules lets a part through. Without a by every client does this for its own players
   if (rider && by) G.rules?.hit?.(rider, dmg, { by, w: o.w || v.kind });
   say('hurt', v, { hp: Math.round(Math.min(dmg, 400)), by: by ?? null });
@@ -274,6 +307,13 @@ function wreck(v, d) {
   v.hp = 0;
   v.backAt = now + RESPAWN;
   v.m.g.visible = false;
+  // nobody wanted it: it just comes apart, and hurts no one
+  if (d.soft) {
+    G.fx?.explode?.(p, 3, { quiet: 1 });
+    play('clank', p, .8, .5);
+    for (let i = 0; i < 24; i++) G.fx?.cube?.({ p: p.clone(), v: V(rr(-6, 6), rr(4, 11), rr(-6, 6)), s: rr(.2, .5), c: [COLOUR[v.kind], '#231a3a', '#9aa2b8'][i % 3], life: rr(.8, 1.5) });
+    return;
+  }
   // everybody hurts the players they own, so this needs no extra messages
   if (rider) {
     unseat(rider.id);
@@ -325,7 +365,9 @@ function onVeh(d, from) {
     if (!host(from) || !Array.isArray(d.p)) return;
     if (!list.some(v => v.i == d.i) && list.length > 11) return;
     const old = list.find(v => v.i == d.i);
-    place(d.i, d.k, V(...d.p), d.yaw || 0);
+    const made = place(d.i, d.k, V(...d.p), d.yaw || 0);
+    made.owner = d.by ?? null;
+    made.bornT = now;
     if (old) { G.fx?.ring?.(V(...d.p).setY(d.p[1] + .15), 4, .5, '#ffcb1f', true); play('crate', V(...d.p), .7); }
     return;
   }
@@ -335,10 +377,13 @@ function onVeh(d, from) {
   const sim = h && !v.driver || v.driver && P(v.driver)?.owner === from || from === G.me;
   switch (d.k) {
     case 'ask': // two people at once: the host hears both, the first one gets it
-      if (G.isHost && own && who.alive && !v.driver && !v.dead && !of(d.id) && near(who, v, REACH + 3)) say('own', v, { id: d.id });
+      if (G.isHost && own && who.alive && !v.driver && !v.dead && !of(d.id) && (near(who, v, REACH + 3) || called(v, d.id) && inReach(who, v))) say('own', v, { id: d.id });
       break;
     case 'own':
       if (h && who && !v.dead) seat(v, d.id);
+      break;
+    case 'horn':
+      if (own && v.driver === d.id && !(now - v.honked < .5)) { v.honked = now; play('honk', v.p, 1, { tank: .5, boat: .7, mech: .35, chopper: 1.35 }[v.kind] || 1); }
       break;
     case 'exit':
       if (!(own || h) || v.driver !== d.id) break;
@@ -385,18 +430,18 @@ function onVeh(d, from) {
     case 'smash':
       if (!sim || !d.p) break;
       a1.set(...d.p);
-      if (a1.distanceTo(v.p) < 14) crash(a1.clone(), clamp(d.yaw || 1.5, .5, 3), d.hp | 0);
+      if (a1.distanceTo(v.p) < 14) crash(a1.clone(), clamp(d.yaw || 1.5, .5, 3), d.hp | 0, v.driver === G.me);
       break;
     case 'gun':
-      if (own && v.driver === d.id && d.p && d.v) if (v.kind == 'mech') salvo(v, who, V(...d.v)); else shoot(v, V(...d.p), V(...d.v), d.id);
+      if (own && v.driver === d.id && d.p && d.v) if (v.kind == 'mech') salvo(v, who, V(...d.v), V(...d.p)); else shoot(v, V(...d.p), V(...d.v), d.id);
   }
 }
 let broke = 0;
-function crash(p, r, seed) {
+function crash(p, r, seed, own) {
   const n = W.blast?.(p, r, seed) || 0, k = rng(seed);
   broke = n;
   if (!n) return;
-  play('rebuild', p, .9, .6);
+  G.audio?.play?.('crumble', { p, own, vol: clamp(.35 + n / 24, .35, 1) });
   G.fx?.shake?.(clamp(.3 - G.cam.position.distanceTo(p) * .012, 0, .3));
   for (let i = 0; i < 6; i++) G.fx?.puff?.({ p: p.clone().add(a2.set(k() - .5, k() - .5, k() - .5).multiplyScalar(r)), v: V(rr(-4, 4), rr(1, 4), rr(-4, 4)), drag: 4, s: rr(.5, 1), c: '#fff6e8', c2: '#c9b199', life: rr(.4, .8), op: .8 });
 }
@@ -451,9 +496,14 @@ export function update(g, dt) {
   W = G.surface || (G.world?.ground ? G.world : FLAT); // a variant may drive on ground of its own
   const self = G.self(), raw = G.raw || dt;
   now += dt;
-  if (self && G.input?.useHit && G.canPlay() && self.alive && !(self.stun > 0)) {
+  const used = G.input?.useHit; // on a pad one button is use and reload
+  if (self && used && G.canPlay() && self.alive && !(self.stun > 0)) {
     if (of(G.me) ? leave(self) : ask(self)) G.input.useHit = false;
+    else if (!of(G.me) && why(self) && freeNear(self)) { G.audio?.ui?.('error'); G.ui?.toast?.(why(self)); }
   }
+  // the reload key is the horn while one sits in something
+  const car = self?.alive && !used && G.input?.reloadHit && G.canPlay() && of(G.me);
+  if (car && !(now - car.hornT < .6)) { car.hornT = now; say('horn', car, { id: G.me }); }
   if (dt) {
     for (const v of list) step(v, dt);
     for (let i = list.length; i--;) if (list[i].dead && list[i].K.once) drop(list[i]);
@@ -476,8 +526,13 @@ function step(v, dt) {
     if (G.isHost && now > v.backAt) say(v.kind, v, { p: arr(v.home), yaw: v.homeYaw });
     return;
   }
-  // a dropped one has no spot to go back to: left alone it falls apart
-  if (G.isHost && v.K.once && !v.driver && now - v.emptyT > 45) return say('die', v, { by: null, p: arr(v.p) });
+  // a dropped one has no spot to go back to: left alone it falls apart, after flashing and beeping
+  if (v.K.once) {
+    const idle = v.driver ? 0 : now - v.emptyT;
+    v.m.g.visible = idle < FADE - 5 || now % .3 < .2;
+    if (idle > FADE - 5 && now > (v.beepT || 0)) { v.beepT = now + .6; play('tap', v.p, 1.6, 2); }
+    if (G.isHost && idle > FADE) return say('die', v, { by: null, p: arr(v.p), soft: 1 });
+  }
   // left behind somewhere: back to its own spot, once nobody is near
   if (G.isHost && !v.driver && !v.K.once &&now - v.emptyT > AWAY && (v.hp < v.maxHp || v.p.distanceToSquared(v.home) > 36)) {
     v.emptyT = now - AWAY + 3;
@@ -487,7 +542,12 @@ function step(v, dt) {
   if (v.driver && !p?.alive) { unseat(v.driver); return; }
   const o = control(p), local = simulates(v);
   // wheels do not like water or lava
-  if (local && v.kind != 'chopper' && v.kind != 'boat' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time) && (v.soak = (v.soak || 0) - dt) < 0) { v.soak = .5; hurt(v, 60); }
+  const bite = local && v.kind != 'chopper' && v.kind != 'boat' && W.hazard?.(v.p.x, v.p.y, v.p.z, G.time);
+  if (bite && (v.soak = (v.soak || 0) - dt) < 0) {
+    v.soak = .5;
+    hurt(v, 60);
+    if (v.driver == G.me) G.ui?.toast?.(bite == 'magma' || bite == 'lava' ? 'Burning, get out' : 'Sinking, get out', G.PAL.yel);
+  }
   v.aimYaw += turnTo(v.aimYaw, p ? p.yaw : v.yaw) * (1 - Math.exp(-(v.kind == 'tank' ? 9 : 16) * dt));
   v.aimPitch = ease(v.aimPitch, p ? p.pitch : 0, 14, dt);
   if (local) {
@@ -905,12 +965,12 @@ function march(v, p, o, dt) {
   v.boosting = false;
   // jets: jump, and hold it to keep going up
   if (v.ground) v.fuel = Math.min(1, v.fuel + dt / 1.6);
-  if (v.ground && o.up > 0) { v.v.y = 17; v.ground = false; play('jump', v.p, 1, .5); }
+  if (v.ground && o.up > 0) { v.v.y = 17; v.ground = false; }
   else if (!v.ground && o.up > 0 && v.fuel > 0) { v.v.y = Math.min(v.v.y + 52 * dt, 14); v.fuel -= dt / 1.3; v.boosting = true; }
   // the same key dashes on the ground, and dives from the air
   v.dashCd = (v.dashCd || 0) - dt;
   if (o.drift && !v.ground && v.v.y > -44) v.v.y = -44;
-  else if (o.drift && v.ground && v.dashCd <= 0) { v.dashCd = 2.6; v.dashT = .75; v.ramT = 0; play('mechdrop_dash', v.p, 1.2); }
+  else if (o.drift && v.ground && v.dashCd <= 0) { v.dashCd = 2.6; v.dashT = .75; v.ramT = 0; }
   if (v.dashT > 0) {
     v.dashT -= dt;
     v.boosting = true;
@@ -946,14 +1006,14 @@ function march(v, p, o, dt) {
   if ((o.fwd || o.strafe) && v.smashT < now) {
     const dash = v.dashT > 0;
     v.smashT = now + (dash ? .1 : .25);
+    broke = 0;
     say('smash', v, { p: arr(a1.copy(v.p).addScaledVector(v.nf, -K.rad - 1).setY(v.p.y + 3.8)), yaw: 3, hp: Math.random() * 4999 | 0 });
+    if (broke) v.brokeT = now + .3;
   }
-  if (!(v.dashT > 0)) stop(v, v.nf, 1);
+  if (!(v.dashT > 0 || v.brokeT > now)) stop(v, v.nf, 1);
 }
 // coming down hard: the harder, the bigger the hole
 function stomp(v, p, hard) {
-  play('mechdrop_step', v.p, 1.4, .7);
-  dust(v, 14);
   say('smash', v, { p: arr(a1.copy(v.p).setY(v.p.y + .6)), yaw: 3, hp: Math.random() * 4999 | 0 });
   if (!p) return;
   v.dashCd = Math.max(v.dashCd, .6);
@@ -970,7 +1030,7 @@ function strike(v, p, reach, front, dmg, iron, knock) {
   let landed = 0;
   const inFront = (x, z, far) => front < 0 || x * fwd.x + z * fwd.z > far * front;
   for (const t of G.targets()) {
-    if (!t.alive || t === p || of(t.id) || t.safe > G.time) continue;
+    if (!t.alive || t === p || friend(t, p) || of(t.id) || t.safe > G.time) continue;
     const x = t.p.x - v.p.x, y = t.p.y - v.p.y, z = t.p.z - v.p.z, far = Math.hypot(x, z);
     if (far > reach || y < -3 || y > 6 || !inFront(x, z, far)) continue;
     G.rules?.hit?.(t, dmg, { by: p.id, w: 'mech', dir: V(x / (far || 1), knock > 40 ? 1.2 : .8, z / (far || 1)).normalize(), knock });
@@ -979,7 +1039,7 @@ function strike(v, p, reach, front, dmg, iron, knock) {
   }
   for (const u of list) {
     const x = u.p.x - v.p.x, z = u.p.z - v.p.z, far = Math.hypot(x, z);
-    if (u !== v && !u.dead && far < reach + u.r && Math.abs(u.p.y - v.p.y) < 5 && inFront(x, z, far)) { hurt(u, iron, { by: p.id, w: 'mech' }); landed++; }
+    if (u !== v && !u.dead && !friend(P(u.driver), p) && far < reach + u.r && Math.abs(u.p.y - v.p.y) < 5 && inFront(x, z, far)) { hurt(u, iron, { by: p.id, w: 'mech' }); landed++; }
   }
   return landed;
 }
@@ -1008,7 +1068,7 @@ function smack(v, i, big) {
   if (big) { G.fx?.ring?.(V(x, v.p.y + .2, z), 7, .35, '#ffb01f', 1); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.2); }
 }
 // a swarm: ten missiles up from the shoulders, then down on whoever is in front
-function salvo(v, p, d) { v.salvo = { n: 10, t: 0, by: p.id, d: d.clone().normalize() }; play('mechdrop_swarm', v.p, 1.3); if (p.id == G.me) G.fx?.shake?.(.3); }
+function salvo(v, p, d, to) { v.salvo = { n: 10, t: 0, by: p.id, d: d.clone().normalize(), to }; sound('mechdrop_swarm', v, p.id, p.id == G.me ? .9 : 1.3); if (p.id == G.me) G.fx?.shake?.(.3); }
 function swarm(v, dt) {
   const s = v.salvo;
   if (!s || (s.t -= dt) > 0) return;
@@ -1019,18 +1079,19 @@ function swarm(v, dt) {
   if (!i) v.salvo = null;
   const near = [];
   for (const t of G.targets()) {
-    if (!t.alive || t === p || !t.zombie && G.variants?.foe && !G.variants.foe(t, p)) continue;
+    if (!t.alive || t === p || friend(t, p)) continue;
     a3.copy(t.p).sub(v.p);
     const far = a3.length();
     if (far < 70 && a3.dot(s.d) > far * .45) near.push([far * (1.6 - a3.dot(s.d) / (far || 1)), t]);
   }
   near.sort((a, b) => a[0] - b[0]);
-  for (const u of list) if (u !== v && !u.dead && u.driver && near.length < 5) { a3.copy(u.p).sub(v.p); if (a3.length() < 70 && a3.dot(s.d) > a3.length() * .6) near.push([0, u]); }
+  for (const u of list) if (u !== v && !u.dead && u.driver && !friend(P(u.driver), p) && near.length < 5) { a3.copy(u.p).sub(v.p); if (a3.length() < 70 && a3.dot(s.d) > a3.length() * .6) near.push([0, u]); }
   ahead(v.yaw, a3);
   const from = V(v.p.x - a3.z * 1.6 * side2, v.p.y + 6.2, v.p.z + a3.x * 1.6 * side2);
   const go = V(-a3.z * side2 * rr(3, 9) + a3.x * rr(2, 9), rr(17, 25), a3.x * side2 * rr(3, 9) + a3.z * rr(2, 9));
-  const far = rr(14, 30), at = V(v.p.x + s.d.x * far + rr(-6, 6), v.p.y, v.p.z + s.d.z * far + rr(-6, 6));
-  at.y = W.ground(at.x, at.z, v.p.y + 12);
+  // with nobody in front: around what is under the crosshair, and not further than they fly
+  const x = s.to.x - v.p.x, z = s.to.z - v.p.z, k = Math.min(1, 45 / (Math.hypot(x, z) || 1)), at = V(v.p.x + x * k + rr(-3, 3), s.to.y, v.p.z + z * k + rr(-3, 3));
+  if (k < 1) at.y = W.ground(at.x, at.z, v.p.y + 12);
   shoot(v, from, go, s.by, near.length ? near[i % Math.min(near.length, 5)][1] : null, at);
   v.leanV += side2 * .8;
 }
@@ -1110,7 +1171,7 @@ function squash(v, p) {
   if (v.kind == 'chopper' ? v.v.y > -6 && sp < 14 : sp < (tank ? 3 : v.kind == 'mech' ? 2 : 7)) return;
   ahead(v.yaw, fwd);
   for (const t of G.targets()) {
-    if (!t.alive || t === p || of(t.id) || t.safe > G.time || v.hits.get(t.id) > now) continue;
+    if (!t.alive || t === p || friend(t, p) || of(t.id) || t.safe > G.time || v.hits.get(t.id) > now) continue;
     a1.copy(t.p).sub(v.p);
     const f = a1.x * fwd.x + a1.z * fwd.z, s = a1.x * -fwd.z + a1.z * fwd.x, r = t.r * (t.scale || 1);
     if (Math.abs(f) > v.K.len + v.K.rad + r || Math.abs(s) > v.K.rad + .3 + r || a1.y > v.K.h - .8 || a1.y < -(t.h || 2.9) * (t.scale || 1) + .3) continue;
@@ -1185,7 +1246,8 @@ function trigger(v, p, o, dt) {
     if (o.alt && v.bombT <= 0) {
       v.bombT = 5; v.armed = false;
       look(v, p);
-      say('gun', v, { id: p.id, p: arr(a1.copy(v.p).setY(v.p.y + 6)), v: arr(a2.copy(aim).multiplyScalar(40)) });
+      a1.set(clamp(target.x, -90, 90), clamp(target.y, -30, 160), clamp(target.z, -90, 90));
+      say('gun', v, { id: p.id, p: arr(a1), v: arr(a2.copy(aim).multiplyScalar(40)) });
     }
     // a clunk when the next ten are in
     if (!v.armed && v.bombT <= 0) { v.armed = true; if (p.id == G.me) play('loaded', v.p, 1.2, .6); }
@@ -1205,7 +1267,7 @@ function trigger(v, p, o, dt) {
     a2.divideScalar(far || 1);
     if (a2.dot(aim) < .2) a2.copy(aim);
     a2.multiplyScalar(sp);
-    a2.y += Math.min(far / sp, 1.2) * SHELL_G / 2; // aim a little high so it lands on the crosshair
+    a2.y += Math.min(far / sp, 2.3) * SHELL_G * (G.grav ?? 1) / 2; // aim a little high so it lands on the crosshair
     say('gun', v, { id: p.id, p: arr(muzzle), v: arr(a2) });
     v.v.addScaledVector(ahead(v.aimYaw, a3), -3.5);
   }
@@ -1213,8 +1275,11 @@ function trigger(v, p, o, dt) {
     v.bombT = .9;
     look(v, p);
     muzzle.set(v.p.x, v.p.y + .4, v.p.z);
-    a2.copy(target).sub(muzzle).normalize().multiplyScalar(30).addScaledVector(v.v, .4);
-    a2.y += 1.5;
+    // lobbed so that it comes down on the crosshair
+    const t = clamp(a2.copy(target).sub(muzzle).length() / 34, .45, 1.8);
+    a2.divideScalar(t);
+    a2.y += SHELL_G * (G.grav ?? 1) * t / 2;
+    a2.clampLength(0, 90);
     say('gun', v, { id: p.id, p: arr(muzzle), v: arr(a2) });
   }
 }
@@ -1360,6 +1425,11 @@ function pose(v, dt) {
     }
   }
   if (m.legs) stride(v, dt, sp);
+  else if (dt && !W.drive && v.boosting && !v.wasBoost && (v.kind == 'buggy' || v.kind == 'boat')) {
+    sound('jet', v, v.driver, v.driver == G.me ? .8 : 1.1);
+    if (v.driver == G.me) { G.fx?.punch?.(.5); G.input?.rumble?.(.5, 120); }
+  }
+  v.wasBoost = v.boosting;
   if (m.motor) m.motor.rotation.y = v.steer * .5;
   if (m.gun) {
     m.gun.rotation.set(-v.aimPitch - v.tilt, turnTo(v.yaw, v.aimYaw), 0);
@@ -1395,9 +1465,18 @@ function stride(v, dt, sp) {
     o.position.y = 2.7 + Math.max(0, Math.cos(a)) * .45 * amp;
   });
   m.body.position.y += Math.abs(Math.sin(walk)) * .25 * amp;
+  // what is heard of a jump, a dash and a landing, worked out on every page
+  if (dt) {
+    const air = !v.ground, dash = v.boosting && v.ground && sp > 28;
+    if (air) v.fallV = Math.min(v.fallV || 0, v.v.y);
+    else { if (v.wasAir && v.fallV < -9) { sound('mechdrop_step', v, v.driver, v.driver == G.me ? .9 : 1.4, .7); dust(v, 14); } v.fallV = 0; }
+    if (air && !v.wasAir && v.v.y > 8 && !(v.padT > now)) play('jump', v.p, 1, .5);
+    if (dash && !v.wasDash) sound('mechdrop_dash', v, v.driver, v.driver == G.me ? .8 : 1.2);
+    v.wasAir = air; v.wasDash = dash;
+  }
   const roar = (v.roarT || 0) - now;
   if (amp > .4 && Math.floor(walk / PI) != Math.floor(was / PI)) {
-    play('mechdrop_step', v.p, .8);
+    sound('mechdrop_step', v, v.driver, v.driver == G.me ? .5 : .8);
     dust(v, 3);
     const far = G.cam.position.distanceTo(v.p);
     if (far < 20) G.fx?.shake?.(.12 * (1 - far / 20));
@@ -1405,7 +1484,7 @@ function stride(v, dt, sp) {
   // one fist after the other, as long as the pilot holds the trigger
   const before = v.swing || 0;
   v.swing = P(v.driver)?.firing ? before + dt / .42 : 0;
-  if (v.swing && (!before || Math.floor(before) != Math.floor(v.swing))) play('mechdrop_punch', v.p);
+  if (v.swing && (!before || Math.floor(before) != Math.floor(v.swing))) sound('mechdrop_punch', v, v.driver, v.driver == G.me ? .8 : 1);
   m.arms.forEach((o, i) => {
     const n = Math.floor(v.swing) % 4, t = v.swing % 1, mineNow = v.swing && (n == 3 || n % 2 == i);
     // straight out and longer than it should be, then back with a wobble

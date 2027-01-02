@@ -12,7 +12,10 @@ import { WEAPONS, skinOf, clamp } from '../core.js';
 import * as face from './fright.js';
 import { icon } from '../icons.js';
 export { draw as after } from './fright.js';
-let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '';
+let G, E = null, sig = '', bagSig = '', jobSig = '', useSig = '', pickSig = '', told = 0;
+// what a gamepad has for each thing, and the leafy hiding places that are no cupboard
+const PAD = { fire: 'RT', zoom: 'LT', power: 'RB', jump: 'A', slide: 'B', use: 'X' }, LEAFY = ['bush', 'corn', 'tree'];
+const keyOf = a => (G.input?.pad ? PAD[a] : G.input?.keyOf?.(a)) || '';
 const V3 = new THREE.Vector3(), MARKS = 6;
 const line = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 const svg = (d, c = '', box = '0 0 24 24') => `<svg class="${c}" viewBox="${box}" fill="currentColor" aria-hidden="true">${d}</svg>`;
@@ -29,6 +32,8 @@ const ICON = {
   bite: svg('<path d="M3 4h18l-1.5 7-2.500-4-2 5-3-5-3 5-2-5-2.500 4ZM4 21l1.500-6 2.500 3 2-4 2 4 2-4 2 4 2.500-3L20 21Z"/>'),
   step: svg('<path d="M5 20c-2-4 0-9 3-9s3 5 2 9c-.6 2.4-4 2.400-5 0ZM14 12c-1-5 1-10 4-10s4 5 2 9c-1.200 2.800-5.500 3.500-6 1Z"/>' + line('M3 7h5M2 3h8')),
   scream: svg('<path d="M4 8c4 0 7 1.500 7 4s-3 5-7 5Z"/>' + line('M14 9q2 3 0 7M17.500 6q4 6 0 12M7 3l2 3')),
+  up: svg(line('M5 15l7-7 7 7')),
+  down: svg(line('M5 9l7 7 7-7')),
   string: svg(line('M3 20V8M21 20V8M3 12q9 5 18 0') + '<circle cx="12" cy="14.500" r="2.600"/>'),
   puppet: svg('<circle cx="12" cy="9" r="4"/><path d="M8.500 14h7l1.500 7h-3l-1-3h-2l-1 3H7Z"/>' + line('M5 2h14M7 2l1.500 11M17 2l-1.500 11')),
   lamp: svg('<path d="M1.500 9.500h8v5h-8zM10.500 9l4-2.500v11l-4-2.500z"/><path d="M17 8l4-3M18 12h5M17 16l4 3" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>'),
@@ -42,6 +47,7 @@ const JOBI = {
 };
 const EXIT = svg('<path d="M4 2h11v20H4z"/><circle fill="#1c1230" cx="12" cy="12.500" r="1.500"/>' + line('M17 12h5M19.500 8.500 23 12l-3.500 3.500'));
 const HEART = icon('heart', '');
+const EYE = svg(line('M2 12q10-12 20 0-10 12-20 0Z') + '<circle cx="12" cy="12" r="3"/>');
 const EAR = svg(line('M7 9a6 6 0 0 1 12 0c0 4-4 4.500-4 8a3.500 3.500 0 0 1-6.500 1.800M10 9.500a3 3 0 0 1 6 0') + line('M3 6q-2 5 0 10'));
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
@@ -60,6 +66,12 @@ export function init(g) {
       const r = b.getBoundingClientRect();
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return pick(+b.dataset.i);
     }
+  }, true);
+  // a finger on the bar of a job is a hit, so that the other thumb can stay on Use
+  addEventListener('pointerdown', e => {
+    if (!G.input?.touch || !E || E.use.hidden || E.beat.hidden || !G.canPlay()) return;
+    const r = E.beat.getBoundingClientRect();
+    if (e.clientX > r.left - 30 && e.clientX < r.right + 30 && e.clientY > r.top - 30 && e.clientY < r.bottom + 40) G.horror.beat.tap = true;
   }, true);
 }
 // ui.js makes the page after this file has started, so these wait for the first round
@@ -84,41 +96,48 @@ function build() {
 export function round() {
   if (!E && !build()) return;
   sig = bagSig = jobSig = useSig = pickSig = '';
+  told = 0;
   face.show(false);
 }
 // who it is and what it is, while it is announced. It may still change its mind
 function announce(D, r) {
   const p = G.players.get(D.monster), mine = D.monster === G.me, kind = MONSTERS[D.kind].name;
   set(E.name, mine ? `You are the ${kind}` : `${p?.name || 'Somebody'} is the ${kind}`);
-  set(E.say, mine ? 'Catch them all' : r == 'ghost' ? 'You are a ghost until the next round' : 'Run and hide');
+  set(E.say, r == 'ghost' ? 'You are a ghost until the next round' : `${mine ? 'Catch them all' : `Fix ${D.need} to escape, or hide`}. ${MONSTERS[D.kind].say}`);
   hide(E.pick, !mine);
   E.cover.classList.toggle('h2-picking', mine);
-  if (!mine || pickSig == D.kind) return;
-  pickSig = D.kind;
+  const pad = !!G.input?.pad;
+  if (!mine || pickSig == D.kind + pad) return;
+  pickSig = D.kind + pad;
   const touch = G.input?.touch;
-  E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
+  E.pick.innerHTML = KINDS.map((k, i) => `<button class="btn h2-kind" data-snd="press" data-i="${i}" data-tip="${MONSTERS[k].say}" aria-pressed="${k == D.kind}">${ICON[MONSTERS[k].tools[1][0]]}<b>${MONSTERS[k].name}</b>${touch ? '' : !pad ? `<kbd>${i + 1}</kbd>` : i == 0 ? '<kbd>LB</kbd>' : i == KINDS.length - 1 ? '<kbd>RB</kbd>' : ''}</button>`).join('');
 }
-export function hunt() { if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(G.horror.s.monster === G.me ? 'Hunt' : 'It is coming', ''); }
+// how to be this one, said once more as it starts
+const HOW = { saw: 'Cut them all down', howl: 'Blind. Follow the rings', stalk: 'Slow while they look', puppet: 'Set strings, send the puppet' };
+export function hunt() {
+  const D = G.horror.s, mine = D.monster === G.me;
+  if (G.horror.role(G.me) != 'ghost') G.ui?.banner?.(mine ? 'Hunt' : 'It is coming', mine ? HOW[D.kind] || '' : `Fix ${D.need} or outlast the clock`);
+}
 export function panic() {
   const r = G.horror.role(G.me);
   if (r == 'ghost') return;
-  G.ui?.banner?.(r == 'monster' ? 'Finish them' : 'Get out now', '');
+  G.ui?.banner?.(r == 'monster' ? 'Finish them' : 'Get out now', r != 'monster' && G.horror.s.exit ? 'Escape for a bonus' : '');
   G.fx?.shake?.(.5);
   jobSig = '';
 }
 export function ended() {
-  const D = G.horror.s, n = G.horror.runners().length;
+  const D = G.horror.s, n = Object.keys(D.out).length + G.horror.runners().length;
   G.ui?.banner?.({ monster: 'The monster wins', runners: 'The runners win', slain: 'The monster is down', left: 'The monster is gone' }[D.win],
     { monster: 'Nobody got away', runners: `${n} got away`, slain: 'The runners win', left: 'Next round' }[D.win]);
 }
 export const fright = () => face.play();
-export const wayOut = () => { G.ui?.banner?.(G.horror.s.monster === G.me ? 'They can get out' : 'The way out is open', ''); jobSig = ''; };
+export const wayOut = () => { const mine = G.horror.s.monster === G.me; G.ui?.banner?.(mine ? 'They can get out' : 'The way out is open', mine ? '' : 'Escape for a bonus'); jobSig = ''; };
 // nothing is written over the fright
 const clear = on => { const v = on ? 'hidden' : ''; if (E.hud.style.visibility != v) E.hud.style.visibility = v; };
 export function update() {
   if (!E && !build()) return;
   const D = G.horror.s, play = G.phase == 'play', me = G.self(), r = D.phase == 'wait' || !me ? '' : G.horror.role(G.me), t = G.time;
-  hide(E.top, !r); hide(E.edge, !r); hide(E.cover, D.phase != 'reveal' || !play); hide(E.bag, !r || !play || D.phase == 'end' || D.out[G.me] != null);
+  hide(E.top, !r); hide(E.edge, !r); hide(E.cover, D.phase != 'reveal' || !play); hide(E.bag, !r || !play || D.phase == 'end' || D.out[G.me] != null && !!G.input?.touch);
   hide(E.jobs, !r || D.phase == 'reveal');
   hide(E.peek, !r || !play || D.in[G.me] == null);
   // its health shows once it has been hurt
@@ -127,7 +146,15 @@ export function update() {
   face.show(!E.cover.hidden, D.monster === G.me);
   clear(face.busy());
   if (!r) { E.blind.hidden = E.use.hidden = E.marks.hidden = true; return; }
+  // who runs gets the screen back after a moment
+  E.cover.classList.toggle('h2-away', D.monster !== G.me && D.at - t < 3);
   if (!E.cover.hidden) { announce(D, r); set(E.count, String(Math.max(1, Math.ceil(D.at - t)))); }
+  // out of the round: what happened and what is left to do, once the fright is over
+  const out = D.out[G.me] != null;
+  if (r == 'ghost' && play && D.phase == 'hunt' && told != D.n && !face.busy() && (out || D.free[G.me] != null)) {
+    told = D.n;
+    G.ui?.banner?.(out ? 'You got away' : 'You are a ghost', out ? 'Watch the rest' : 'Boo near the monster');
+  }
   if (!E.hp.hidden) set(E.who, MONSTERS[D.kind].name);
   const left = Math.ceil(G.horror.left);
   set(E.round, `Round ${D.n} of ${D.of}`);
@@ -140,7 +167,7 @@ export function update() {
     E.heads.innerHTML = D.ids.filter(id => id !== D.monster && G.players.has(id)).map(id => `<i class="${id in D.out ? 'h2-safe' : id in D.free ? 'out' : D.hits[id] ? 'hurt' : ''}${id === G.me ? ' me' : ''}">${id in D.out ? EXIT : id in D.free ? GHOST : HEAD}</i>`).join('') + `<i class="saw">${SAWS}</i>`;
   }
   bag(D, r, t);
-  jobs(D);
+  jobs(D, r);
   ask(D, r, t, play);
   marks(D, r, play);
   const f = r == 'runner' ? fear() : 0;
@@ -148,31 +175,39 @@ export function update() {
   if (E.edge._o !== fog) E.edge.style.opacity = E.edge._o = fog;
   E.edge.classList.toggle('red', r == 'monster');
   E.edge.classList.toggle('bush', !!D.hid[G.me]);
+  E.edge.classList.toggle('h2-watched', watched(D));
+  if (!E.peek.hidden) E.peek.classList.toggle('h2-leaf', LEAFY.includes(D.hides[D.in[G.me]]?.k));
   const k = r == 'monster' && D.blind > t ? Math.min(1, (D.blind - t) * 1.6) : 0;
   hide(E.blind, k <= 0);
   if (k > 0) E.blind.style.opacity = k.toFixed(2);
 }
+const watched = D => D.kind == 'stalk' && D.monster === G.me && D.watched && D.phase == 'hunt';
 // one small tile for each thing the hands can do, with its key under it
 function bag(D, r, t) {
-  const touch = G.input?.touch, key = a => G.input?.keyOf?.(a) || '', b = D.bag[G.me] || {};
+  const touch = G.input?.touch, key = keyOf, b = D.bag[G.me] || {};
+  const dazed = D.dazed[G.me] > t;
   const wait = k => Math.max(0, Math.ceil((D.used[G.me + k] || 0) - t));
   // with a gun the left button shoots: its picture, its name and the shots left
   const me = G.self(), gun = r == 'runner' && D.gun[G.me];
   // [class, name, count, key, lit]
   let l;
-  if (r == 'runner') l = [gun ? ['gun', WEAPONS[gun.w].n, '', key('fire'), `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, key('fire')], ['peel', 'Peel', b.peel | 0, key('zoom')], ['lamp', 'Light', '', key('power'), !D.off[G.me]]];
+  if (r == 'runner') l = [gun ? ['gun', WEAPONS[gun.w].n, '', key('fire'), `gun:${gun.w}:${skinOf(me.look, gun.w)}`] : ['bat', 'Flash', b.bat | 0, key('fire')], ['peel', 'Peel', b.peel | 0, key('zoom')], ['lamp', 'Light', '', key('power'), !D.off[G.me]], ['step', 'Sneak', '', key('slide'), !!me.sneak]];
   else if (r == 'monster') {
     const keys = D.kind == 'puppet' ? ['zoom', 'power'] : ['fire', 'zoom'];
     l = MONSTERS[D.kind].tools.map(([k, n], i) => [k, n, wait(k) > 1 ? wait(k) : '', key(keys[i])]);
     // its two tools are on other keys, the fire button still has hands
     if (D.kind == 'puppet') l.unshift(['claw', 'Claw', '', key('fire')]);
-  } else l = [['boo', 'Boo', wait('boo') || '', key('fire')]];
-  const s = JSON.stringify(l) + touch + r;
+  } else {
+    // a ghost can boo once it has come to itself, and flies up and down
+    const out = D.out[G.me] != null, early = Math.max(0, Math.ceil((D.free[G.me] ?? -9) + 2 - t));
+    l = [...out ? [] : [['boo', 'Boo', Math.max(wait('boo'), early) || '', key('fire')]], ...touch ? [] : [['up', 'Up', '', key('jump')], ['down', 'Down', '', key('slide')]]];
+  }
+  const s = JSON.stringify(l) + touch + r + dazed;
   if (s != bagSig) {
     bagSig = s;
     // heart and ear for who runs, then a tile with its picture, how many are left in the corner, and the key with the name under it
     E.bag.innerHTML = (r == 'runner' ? `<div class="h2-me"><i class="h2-heart">${HEART}</i><i class="h2-ear">${EAR}</i></div>` : '')
-      + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
+      + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 || dazed && (k == 'bat' || k == 'lamp') ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
     if (gun) E.bag.querySelector('.gun .face').prepend(pic(l[0][4], 116, 1));
     E.shots = gun ? E.bag.querySelector('.gun b') : null;
     E.heart = E.bag.querySelector('.h2-heart'); E.ear = E.bag.querySelector('.h2-ear');
@@ -187,29 +222,39 @@ function bag(D, r, t) {
   E.ear.classList.toggle('h2-on', noise.since(G.me) < .8);
   E.ear.classList.toggle('h2-quiet', !!me?.sneak);
 }
-function jobs(D) {
-  const s = D.jobs.map(j => j.k + (j.done ? 1 : 0)).join() + D.need + D.open;
+function jobs(D, r) {
+  const seen = watched(D), s = D.jobs.map(j => j.k + (j.done ? 1 : 0)).join() + D.need + D.open + seen + r;
   if (s == jobSig) return;
   jobSig = s;
   E.jobs.innerHTML = D.jobs.map(j => `<i class="${j.done ? 'h2-done' : ''}">${JOBI[j.k]}</i>`).join('')
-    + (D.open ? `<b class="h2-out">${EXIT}Way out</b>` : `<b>${Math.min(done(D), D.need)}/${D.need}</b>`);
+    + (D.open ? `<b class="h2-out">${EXIT}Way out</b>` : `<b>${r == 'runner' ? 'Fix ' : ''}${Math.min(done(D), D.need)}/${D.need}</b>`)
+    + (seen ? `<b class="h2-eye">${EYE}Watched</b>` : '');
 }
 // what the use key does here, and a job that is being done
 function ask(D, r, t, play) {
   const q = play && D.phase == 'hunt' ? G.horror.prompt() : null;
-  hide(E.use, !q);
+  const no = !q && play && D.phase == 'hunt' && r == 'runner' ? blocked(D) : '';
+  hide(E.use, !q && !no);
+  if (no) {
+    // nothing to press here, and why
+    if (useSig != no) { useSig = no; E.ask.innerHTML = `<b>${no}</b>`; }
+    hide(E.bar, true); hide(E.beat, true);
+    E.use.classList.remove('h2-good', 'h2-bad');
+  }
   if (!q) return;
   const j = q.k == 'work' ? D.jobs[q.i] : null, touch = G.input?.touch, B = G.horror.beat;
   const holding = !!j && B.i === q.i && t - B.t < .2;
   // how the last beat went is said for a moment
-  const word = !j ? { open: 'Open', leave: 'Get out', hide: 'Hide' }[q.k]
+  const stay = q.k == 'leave' ? Math.max(0, Math.ceil((D.since[G.me] || 0) + G.horror.STAY - t)) : 99;
+  const rest = q.k == 'hide' ? Math.ceil((D.used[G.me + 'hide'] || 0) - t) : 0;
+  const word = !j ? { open: 'Search', leave: stay < 10 ? `Get out ${stay}` : 'Get out', hide: rest > 0 ? `Hide in ${rest}` : 'Hide' }[q.k]
     : t - B.ok < .6 ? 'Nice' : t - B.bad < .9 ? 'Missed' : holding ? NAMES[j.k] : `Fix ${NAMES[j.k]}`;
-  const how = j && !holding && !touch ? 'Hold ' : '';
-  const s = how + word + touch;
+  const how = j && !holding ? 'Hold ' : '', pad = !!G.input?.pad;
+  const s = how + word + touch + pad;
   if (s != useSig) {
     useSig = s;
-    E.ask.innerHTML = `${how}${touch ? '' : cap(G.input?.keyOf?.('use') || 'E')}<b>${word}</b>`;
-    E.hit.innerHTML = touch ? 'Jump' : cap(G.input?.keyOf?.('jump') || 'Space');
+    E.ask.innerHTML = `${how}${touch ? '' : cap(keyOf('use') || 'E')}<b>${word}</b>`;
+    E.hit.innerHTML = touch ? 'Tap here' : cap(pad ? 'RT' : keyOf('jump') || 'Space');
   }
   hide(E.bar, !j);
   const beating = holding && B.at >= 0;
@@ -224,28 +269,54 @@ function ask(D, r, t, play) {
   // now: the whole beat lights up
   E.beat.classList.toggle('h2-now', k >= B.zone && k <= B.zone + G.horror.ZONE);
 }
-// where the jobs and the way out are, for who runs: a small sign at the place, or at the edge towards it
+// why there is nothing to do right here: the shut way out, or somebody else in the hiding place
+function blocked(D) {
+  const me = G.self();
+  if (!me?.alive || D.in[G.me] != null) return '';
+  const by = (p, far) => Math.hypot(p.x - me.p.x, p.z - me.p.z) < far && Math.abs(p.y - me.p.y) < 2.5;
+  if (D.exit && !D.open && by(D.exit.p, 3)) return `Way out: fix ${Math.max(1, D.need - done(D))} more`;
+  return Object.values(D.in).some(i => D.hides[i] && by(D.hides[i].p, D.hides[i].r + .3)) ? 'Somebody is in there' : '';
+}
+// where to go: for who runs the jobs and then the way out, for a ghost the monster to boo. A small sign at each place, and
+// the nearest one also stays at the edge of the screen, pointing there, with how far it is
 function marks(D, r, play) {
-  const on = r == 'runner' && play && D.phase == 'hunt' && D.in[G.me] == null;
+  const me = G.self(), m = G.players.get(D.monster);
+  const booer = r == 'ghost' && !(G.me in D.out) && !!m?.alive;
+  const on = !!me && play && D.phase == 'hunt' && (r == 'runner' && D.in[G.me] == null || booer);
   hide(E.marks, !on);
   if (!on) return;
+  const far = p => Math.hypot(p.x - me.p.x, p.y - me.p.y, p.z - me.p.z);
+  const l = booer ? [[m.p, 'boo', GHOST]] : D.open && D.exit ? [[D.exit.p, 'out', EXIT]] : D.jobs.filter(j => !j.done).map(j => [j.p, j.k, JOBI[j.k]]);
+  l.sort((a, b) => far(a[0]) - far(b[0]));
+  const side = 32, top = Math.min(150, G.H * .36), low = Math.min(170, G.H * .36);
   let n = 0;
-  const me = G.self(), put = (p, kind, icon) => {
-    const e = E.marks.children[n++];
-    if (!e) return;
+  l.forEach(([p, kind, pic], i) => {
     V3.set(p.x, p.y + 3.4, p.z).applyMatrix4(G.cam.matrixWorldInverse);
     const back = V3.z > 0;
     V3.applyMatrix4(G.cam.projectionMatrix);
-    let x = (back ? -V3.x : V3.x) * .5 + .5, y = .5 - V3.y * .5;
-    if (back) { x = x < .5 ? 0 : 1; y = .5; }
-    x = clamp(x * G.W, 28, G.W - 28); y = clamp(y * G.H, Math.min(150, G.H * .36), G.H - Math.min(170, G.H * .36));
-    if (e._k !== kind) { e._k = kind; e.innerHTML = icon; e.className = kind == 'out' ? 'h2-out' : ''; }
+    const dx = back ? -V3.x : V3.x, dy = back ? -V3.y : V3.y;
+    let x = (dx + 1) / 2 * G.W, y = (1 - dy) / 2 * G.H;
+    const off = back || x < side || x > G.W - side || y < top || y > G.H - low;
+    const e = off && i ? null : E.marks.children[n];
+    if (!e) return;
+    n++;
+    let turn = '';
+    if (off) {
+      const vx = dx * G.W, vy = back && Math.abs(vx) < 1 ? G.H : -dy * G.H;
+      const k = 1 / (Math.max(Math.abs(vx) / (G.W / 2 - side), Math.abs(vy) / (G.H / 2 - Math.max(top, low))) || 1);
+      x = G.W / 2 + vx * k; y = G.H / 2 + vy * k;
+      turn = `rotate(${Math.atan2(vy, vx).toFixed(2)}rad)`;
+    }
+    if (e._k !== kind) { e._k = kind; e.innerHTML = pic + '<b></b><u></u>'; e.className = kind == 'out' ? 'h2-out' : ''; }
     e.hidden = false;
     e.style.transform = `translate(${x | 0}px,${y | 0}px)`;
-    e.style.opacity = Math.hypot(p.x - me.p.x, p.z - me.p.z) < 3 ? 0 : .85;
-  };
-  if (D.open && D.exit) put(D.exit.p, 'out', EXIT);
-  else for (const j of D.jobs) if (!j.done) put(j.p, j.k, JOBI[j.k]);
+    const d = far(p);
+    set(e.querySelector('b'), !i && d > 6 ? `${Math.round(d)} m` : '');
+    const u = e.querySelector('u');
+    hide(u, !turn);
+    if (turn) u.style.transform = turn;
+    e.style.opacity = d < 3 ? 0 : i ? .7 : .95;
+  });
   for (; n < MARKS; n++) E.marks.children[n].hidden = true;
 }
 export function reset() {

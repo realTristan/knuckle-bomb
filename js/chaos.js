@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { V, arr, clamp, rng, PAL, WEAPONS } from './core.js';
+import { V, arr, clamp, rng, PAL, WEAPONS, big } from './core.js';
 import { toon, inkMat } from './toon.js';
 import { paint, KING_HP } from './rules.js';
+import { LONG } from './options.js';
 
 // Something silly every 45 seconds. The host picks the order from a seed and sends three events:
 // chaos (warning), chaosgo (start), chaosend. Everything inside an event comes from its seed,
@@ -331,17 +332,33 @@ const EV = {
       if (G.mine(p)) G.vehicles?.exit?.(p); // too big for a seat
       p.maxHp = KING_HP;
       if (p.alive && !a.late) p.hp = KING_HP;
-      if (p.id == G.me) ui('You are King Knuckle', 'Smash them');
+      if (p.id == G.me) ui('You are King Knuckle', 'Stomp them');
       else ui(p.name + ' is King Knuckle', 'Take them down');
       sound('crown');
+      a.walk = 0;
+      a.last = p.p.clone();
     },
     tick(a) {
       const p = G.players.get(a.id);
+      if (p?.alive && a.last) stomp(a, p);
+      // taken down, or still standing at the end: ten bananas either way
+      if (G.isHost && !a.paid && p && (p.alive ? a.t >= this.dur : a.was && a.by != null && a.by !== a.id)) {
+        a.paid = true;
+        G.rules?.addScore(p.alive ? p.id : a.by, 10, 'king', p.p);
+      }
+      if (p?.alive) a.was = true;
+      else if (a.was && !a.fell) {
+        a.fell = true;
+        ui('King is down', a.by === G.me && a.id !== G.me ? 'You did it' : '');
+        G.fx?.confetti?.(V(p.p.x, p.p.y + 3, p.p.z), 40);
+        sound('crown');
+      }
       // a splatted or missing king ends the event
       if (G.isHost && !a.over && a.t > .2 && (!p || (!p.alive && a.was))) { a.over = true; return true; }
-      if (p?.alive) a.was = true;
     },
-    end() {
+    end(a) {
+      const king = G.players.get(a.id);
+      if (king?.alive && a.t >= this.dur - .3) ui(a.id === G.me ? 'You held on' : king.name + ' held on', 'King Knuckle');
       for (const p of G.players.values()) {
         if (!p.king) continue;
         p.king = false;
@@ -375,14 +392,14 @@ const EV = {
     },
   },
   nuke: {
-    n: 'The nuke', sub: 'Get behind something', dur: 7,
+    n: 'The nuke', sub: 'Get far or behind a wall', dur: 7,
     warn(a) { a.beep = 99; G.world?.mood?.('nuke'); },
     warnTick(a, left) {
       showRing(NUKE_R, a.t);
       const n = Math.ceil(left);
       if (n >= a.beep || n < 1) return;
       a.beep = n;
-      ui('Nuke in ' + n, 'Get behind something');
+      ui('Nuke in ' + n, 'Get far or behind a wall');
       sound('countdown');
     },
     go(a) {
@@ -425,7 +442,12 @@ const EV = {
     n: 'Banana rain', sub: 'Grab them', dur: 20,
     go(a) {
       const r = rng(a.s), hx = edge('x', 3), hz = edge('z', 3);
-      a.items = Array.from({ length: 30 }, (_, i) => ({ t: 1 + i * .36, x: (r() * 2 - 1) * hx, z: (r() * 2 - 1) * hz, q: r() * 6 }));
+      a.items = Array.from({ length: 30 }, (_, i) => {
+        // not over the void or on the rails, where nobody can fetch it
+        let x, z, n = 0;
+        do { x = (r() * 2 - 1) * hx; z = (r() * 2 - 1) * hz; } while (++n < 12 && G.world?.hazard?.(x, topAt(x, z), z));
+        return { t: 1 + i * .36, x, z, q: r() * 6 };
+      });
       a.taken ||= [];
       if (nanas) nanas.visible = nanaInk.visible = true;
     },
@@ -478,6 +500,7 @@ const EV = {
       // a new beat starts when the music wraps around
       const now = G.audio?.beat ?? a.t / .5 % 1, fresh = now < a.last;
       a.last = now;
+      if (G.audio) G.audio.disco = .3; // the band plays disco while this runs
       if (!fresh) return;
       const b = ++a.beat, r = rng(a.s + b);
       for (let i = 0; i < 144; i++) tiles.setColorAt(i, COL.set(COLS[r() * COLS.length | 0]));
@@ -612,8 +635,27 @@ const EV = {
   // the size itself is set in rules, from G.chaos.active
   tiny: { n: 'Tiny monkes', sub: 'Small but angry', dur: 15 },
 };
+// every step of the King shakes the street and flattens who stands close. His own page does the harm
+function stomp(a, p) {
+  const moved = Math.hypot(p.p.x - a.last.x, p.p.z - a.last.z);
+  a.last.copy(p.p);
+  a.walk += Math.min(moved, 2);
+  if (a.walk < 3.6 || !p.ground) return;
+  a.walk = 0;
+  sound('land', p.id === G.me ? null : p.p, .55);
+  G.fx?.ring?.(V(p.p.x, p.p.y + .15, p.p.z), 4.5, .3, PAL.yel, true);
+  const far = G.cam.position.distanceTo(p.p);
+  if (far < 22) G.fx?.shake?.(.22 * (1 - far / 22));
+  if (!G.mine(p)) return;
+  for (const q of G.targets?.() || []) {
+    const dx = q.p.x - p.p.x, dz = q.p.z - p.p.z;
+    if (q === p || !q.alive || Math.hypot(dx, dz) > 4.5 || Math.abs(q.p.y - p.p.y) > 3) continue;
+    G.rules?.hit(q, 20, { by: p, w: 'slam', dir: V(dx, 0, dz).normalize().setY(.9).normalize(), knock: 16 });
+  }
+}
 // throws one of my own players, off the ground at once
 function shove(p, v) {
+  if (big(p)) v = v.clone().multiplyScalar(.25);
   if (p.id == G.me && G.player?.knock) G.player.knock(v);
   else { p.v.add(v); p.ground = false; }
 }
@@ -647,8 +689,10 @@ function plan(seed) {
   C.seed = seed;
   const r = rng(seed);
   const order = shuffle([...shuffle(MAIN.filter(fits), r).slice(0, 3), ...shuffle(EXTRA.filter(fits), r).slice(0, 2)], r);
-  C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] }));
-  C.order.push({ k: 'nuke', n: EV.nuke.n, at: NUKE_AT });
+  // a short match has them closer together, so the nuke still comes
+  const fit = Math.min(1, LONG[G.goal] / LONG[150] || 1);
+  C.order = order.map((k, i) => ({ k, n: EV[k].n, at: SLOTS[i] * fit }));
+  C.order.push({ k: 'nuke', n: EV.nuke.n, at: fit < 1 ? LONG[G.goal] - 30 : NUKE_AT });
   // a long match has them twice
   if (G.goal > 150) C.order.push(...C.order.map(o => ({ ...o, at: o.at + 300 })));
   C.slot = 0;
@@ -768,6 +812,8 @@ export function init(g) {
     sound('coin', d.id == G.me ? null : at);
   });
   G.on('over', () => { if (G.mode == 'match') stop(); });
+  // who took the King down
+  G.on('die', d => { if (C.active?.k == 'king' && d.id == C.active.id) C.active.by = d.by; });
 }
 export function reset(g, mode) {
   stop();

@@ -1,7 +1,7 @@
 // The first 18 weapons and every trigger: numbers, clips and hitscan. The rest come in packs, js/guns.
 // Flying things live in weapons/shots.js, hands in weapons/view.js.
 import{G,V,WEAPONS,arr,vec,rng,rr,clamp,skinOf}from'./core.js';
-import{UP,rayWorld,rayPlayers,eyeOf,centre,on,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
+import{UP,rayWorld,rayPlayers,eyeOf,centre,on,friend,riding,newSeed,puff,smoke,cube,spark,burst,sound}from'./weapons/util.js';
 import{dye,dyeing,ammoOf,ammo,meshesOf}from'./skins/ammo.js';
 import{explode,hurt,hurtVehicle,shove,plainly,onBoom,onHit,onStatus,stepChill,goBombs,forget,forgetAll}from'./weapons/combat.js';
 import{live,owners,add,drop,stepShots,clearShots,dropOwner,muzzle,hitCar,rayShots,shootDown,popShot,pushShots,onBlast}from'./weapons/shots.js';
@@ -124,7 +124,7 @@ function swing(p,mine,{dmg,knock=14,up=.35,reach=3.4,wide=.55,lag=0,send=false,h
     if(send)pushShots(o,d,reach+1.5,.4,p.id);
     if(!mine)return;
     for(const q of G.targets()){
-      if(!q.alive||q.id===p.id)continue;
+      if(!q.alive||q.id===p.id||friend(p.id,q))continue;
       centre(q,e1).sub(o);const l=e1.length(),near=l-.6*q.scale;
       if(near>reach||e1.dot(d)<l*(near<1?.1:wide))continue;
       e1.divideScalar(l||1);if(rayWorld(o,e1,l).t<l-1.2)continue;
@@ -245,6 +245,7 @@ function fire(p,d){
 function loose(p,k){
   const D=DEFS[p.w];if(!D?.charge){k.pull=0;return}
   const x=clamp((G.time-k.pull)/D.charge.full,.15,1);k.pull=0;
+  if(x<.3&&!D.melee&&p.id===G.me&&G.fx)G.fx.early=.9;             // a click only: the crosshair says to hold
   return may(p)&&shoot(p,aimOf(p,V()),D.aimX?D.aimX(p,k):+x.toFixed(2));
 }
 function shoot(p,d,x){
@@ -320,12 +321,43 @@ function setW(p,w){
   p.w=k.last=w;k.cool=Math.max(k.cool,quickDraw(p)?.02:.16);k.back=k.left=k.pull=0;
   if(p.id===G.me){view.draw();sound('swap',p.p,{own:true})}
 }
+// the shots that last long enough for a late joiner to meet them
+const LONG=new Set(['piano','blackhole','nuke','bigboy','airstrike','meteor','orbital','giant','ghosttrain','tornado']);
 const weapons={
   defs:DEFS,list:live,fire,explode,reload,view,
+  // a charged pull, for auto fire (js/aim.js): seconds so far, let it go now, or put it down again
+  pulled(p){const k=owners.get(p.id);return k?.pull?G.time-k.pull:0},
+  loose(p){const k=owners.get(p.id);if(k?.pull)loose(p,k)},
+  cancel(p){const k=owners.get(p.id);if(k)k.pull=0},
+  refused:-9,                                              // when the trigger last did nothing (js/status.js)
   // a shot seen again in the play of the match (js/replay.js): looks and noise, nobody is hurt
   echo(p,d){if(!Object.hasOwn(GO,d.w)||!Array.isArray(d.o)||!Array.isArray(d.d))return;sound(d.w,p.p,{skin:skinOf(p.look,d.w)});bang(p,d.w,vec(d.o),vec(d.d).normalize(),d.s|0,false,d.x)},
   // everything in the air is gone and every clip is full, for a new duel round
   clear(){clearShots();for(const k in MORE)MORE[k].clear?.();later.length=0;owners.clear();forgetAll();for(const p of G.players.values())if(G.mine(p))p.ammo={}},
+  // somebody who joins late gets the big ones that are already under way
+  snapshot(){return live.filter(s=>LONG.has(s.type)).map(s=>[s.type,s.by,arr(s.o0),arr(s.d0),s.seed,s.x0?.b?{b:arr(s.x0.b)}:s.x0||null,+(G.time-s.born).toFixed(2),s.way?.map(arr)||null])},
+  restore(l){
+    if(G.isHost||!Array.isArray(l))return;
+    const ok=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite),vecs=x=>x?.b?{...x,b:vec(x.b)}:{...x};
+    const todo=l.slice(0,24).filter(e=>Array.isArray(e)&&LONG.has(e[0])&&ok(e[2])&&ok(e[3])&&e[6]>0&&e[6]<20).sort((a,b)=>b[6]-a[6]);
+    if(!todo.length)return;
+    // played forward to now, without the noise of everything it did on the way
+    const play=G.audio?.play;if(play)G.audio.play=()=>{};
+    const old=[];
+    try{
+      for(let t=todo[0][6],i=0;t>0;t-=.05){
+        for(;i<todo.length&&todo[i][6]>=t;i++){
+          const[type,by,o,d,seed,x,age,way]=todo[i],q=G.players.get(by),hp=q?.hp;
+          const s=add(type,by,false,vec(o),vec(d),seed|0,x?vecs(x):undefined);
+          s.born=G.time-age;
+          if(Array.isArray(way)&&way.length==9&&way.every(ok))s.way=way.map(vec);
+          if(q&&q.giantS===s){q.hp=hp;old.push([q,age])}
+        }
+        stepShots(.05);
+      }
+    }finally{if(play)G.audio.play=play}
+    for(const[q,age]of old)q.giantT-=age;
+  },
   // my own weapon, by key
   select(w){const p=G.self();if(p&&DEFS[w]&&!(DEFS[w].power&&p.power!==w))setW(p,w)},
   // crate finds become the fourth weapon, power weapons wait on Q
@@ -333,14 +365,17 @@ const weapons={
     if(typeof p=='string')p=G.players.get(p);
     const D=DEFS[w];if(!p||!D)return;
     if(D.power){const holding=DEFS[p.w]?.power;p.power=w;if(holding)setW(p,w);return}
-    if(!p.load.includes(w))p.load=[...p.load.slice(0,3),w];
+    if(!p.load.includes(w))p.load=G.zombies?.keeps?.(p.load,w)||[...p.load.slice(0,3),w];
     if(D.clip)p.ammo[w]=clipOf(p,w);
     state(p).rel[w]=0;setW(p,w);
   },
   // Q: bring out the power weapon, or put it away again. Bots can use this, then fire
   power(p=G.self()){
     if(!p?.power||!p.alive)return false;
-    setW(p,p.w===p.power?state(p).prev||p.load[0]:p.power);return true;
+    setW(p,p.w===p.power?state(p).prev||p.load[0]:p.power);
+    // auto fire leaves these to the player
+    if(p.id===G.me&&p.w===p.power&&G.save.data.set.autofire)G.ui?.toast?.(G.input?.touch?'Tap Fire':'Click to throw','#ffcb1f');
+    return true;
   },
   // seconds until this player may fire again, and how far a reload is (-1 when none)
   ready(p){const k=state(p);return Math.max(0,k.cool,k.rel[p.w]||0)},
@@ -401,6 +436,7 @@ export function init(){
 }
 export function reset(){
   clearShots();clearUps();owners.clear();forgetAll();later.length=0;bag.clear();zoom=0;G.fx?.scope?.(0);
+  if(G.fx)G.fx.charge=G.fx.early=0;weapons.refused=-9;
   for(const k in MORE)MORE[k].clear?.();
   if(G.player)G.player.zoom=0;
   view.reset();updateView(0,{reload:-1,spin:0,firing:false,out:false,zoom:0});
@@ -427,12 +463,16 @@ export function update(_,dt){
   }
   if(me&&DEFS[me.w]?.clip)me.ammo[me.w]??=clipOf(me);       // the HUD reads this
   let firing=false;
+  // Q never stays silent
+  if(I?.powerHit&&me?.alive&&G.canPlay()&&!G.horror?.on&&G.mode!='duel'&&(ride||!me.power))G.ui?.noPower?.(ride&&me.power?'Get out to use it':'');
   if(play&&I){
     if(I.powerHit)weapons.power(me);
     if(I.reloadHit)reload(me);
     firing=!!I.fire;
     // a quick tap still gives a minigun time to spin up and spit a few
     if(DEFS[me.w]?.spin){const k=state(me);if(firing&&!me.firing)k.tap=G.time+.2;firing||=k.tap>G.time}
+    // a dead trigger is heard and seen
+    if(I.fireHit&&stuck(me)){weapons.refused=G.time;sound('empty',me.p,{own:true,w:me.w})}
     if(firing&&dt>0)fire(me,aimOf(me,aim));
     else if(state(me).pull)loose(me,state(me));
   }
@@ -443,8 +483,15 @@ export function update(_,dt){
   if(G.player)G.player.zoom=want;
   G.fx?.scope?.(me?.w=='sniper'?clamp((zoom-.55)/.35,0,1):0);
   if(G.fx&&me?.w=='minigun'&&k)G.fx.spread=Math.max(G.fx.spread||0,k.spin*5*tight(me));
+  // no scope, no aim: the crosshair shows how wide a sniper sends it
+  if(G.fx&&me?.w=='sniper'&&play&&zoom<.5)G.fx.spread=Math.max(G.fx.spread||0,20*tight(me));
+  const charge=k?.pull&&DEFS[me.w]?.charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0;
+  if(G.fx){
+    if(charge>=1&&G.fx.charge<1){G.audio?.play?.('tap',{own:true,vol:1.2,pitch:2.2});G.fx.punch?.(.15)}
+    G.fx.charge=me?.alive&&!ride?charge:0;
+  }
   stepChill(dt);
-  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge:k?.pull&&DEFS[me.w]?.charge?clamp((G.time-k.pull)/DEFS[me.w].charge.full,0,1):0,out:!!k?.out||!!DEFS[me?.w]?.power&&!me.power,zoom});
+  updateView(dt,{reload:rel,spin:k?.spin||0,firing,fist:k?.fist&&!k.fist.done,charge,out:!!k?.out&&me?.w=='boomerang'||!!DEFS[me?.w]?.power&&!me.power,zoom});
   stepShots(dt);
   for(const k in MORE)MORE[k].tick?.(G,dt);
 }

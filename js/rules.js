@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { V, arr, clamp, pick, WEAPONS, GUNS, PAL } from './core.js';
+import { V, arr, clamp, pick, WEAPONS, GUNS, PAL, big } from './core.js';
 import { toughOf } from './upgrades.js';
 import { toon, inkMat } from './toon.js';
 import * as duel from './duel.js';
 import * as fights from './fights.js';
 import { MORE, specials } from './guns/index.js';
 import * as road from './road.js';
+import { makeMark } from './variants/mark.js';
+import { icon } from './icons.js';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -13,6 +15,7 @@ import * as road from './road.js';
 // Every client keeps the whole state, so any of them can become host at any moment.
 
 let G, R;
+const NANA = icon('banana', '', '#ffcb1f');
 const RESPAWN = 2.5, SAFE = 1.5, CREDIT = 5, REGEN_WAIT = 5, REGEN = 20, RESULTS = 12;
 const GOLD_AT = 20, GOLD_HOME = 15, CRATE_EVERY = 20, MAX_CRATES = 4, CRATE_STAYS = 50;
 const BOUND = 34.5;
@@ -93,7 +96,7 @@ export function paint(parts) {
   return { geo: make(nor), ink: make(smooth) };
 }
 
-let crateMeshes = [], gold = null;
+let crateMeshes = [], gold = null, sign = null;
 function buildMeshes() {
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const wood = paint([
@@ -152,6 +155,7 @@ function freshMatch() {
   R.take = { got: 0, t: 0 };
   for (const m of crateMeshes) { m.visible = false; m.userData.id = null; }
   if (gold) gold.visible = false;
+  sign?.off();
 }
 function freshPlayer(p) {
   Object.assign(p, {
@@ -162,6 +166,8 @@ function freshPlayer(p) {
 }
 
 // ---------- damage ----------
+const TRICKS = ['freeze', 'bubble', 'disco', 'confetti', 'hotwash', 'clawhammer', 'shrinkray', 'upgun'];
+let tooBig = 0;
 // The one true damage call. o: {by, w, head, dir, knock}. by is a player or an id.
 const dirV = V();
 function hit(target, dmg, o = {}) {
@@ -169,6 +175,8 @@ function hit(target, dmg, o = {}) {
   if (!t || !t.alive || !playing() || !duel.live() || G.mode == 'den') return;   // nobody gets hurt in a hideout
   if (inHorror()) return G.horror.hit(t, dmg, o);
   if (t.zombie) return G.zombies.hit(t, dmg, o);
+  // what ices, shrinks or lifts only stings a boss or a statue
+  if (t.extra && TRICKS.includes(o.w) && G.variants.id == 'adventure' && G.time > tooBig) { tooBig = G.time + 2.5; say('Too big!', V(t.p.x, t.p.y + 2.5, t.p.z), 28, '#4be1ff', true); }
   // Rage counts against the boss and the ball too
   if (t.extra) return t.hit(G.powers?.defend(t, P(o.by?.id ?? o.by), dmg)[0] ?? dmg, o);
   const by = o.by && typeof o.by == 'object' ? o.by.id : o.by ?? null;
@@ -197,7 +205,7 @@ function applyKnock(t, d) {
   else if (isPos(d.dir) && num(d.k)) knockV.fromArray(d.dir).setLength(d.k);
   else return 0;
   knockV.clampLength(0, 45);
-  if (t.king) knockV.multiplyScalar(.25);
+  if (big(t)) knockV.multiplyScalar(.25);
   if (t.id == G.me && G.player?.knock) G.player.knock(knockV.clone());
   else t.v.add(knockV);
   return knockV.length();
@@ -235,9 +243,16 @@ function onHurt(d, from) {
   p.hurtT = G.time;
   const by = d.by !== d.id && P(d.by);
   if (!by) return;
+  if (by.id === G.me && TRAPS[d.w] && big(p) && !(p.noT > G.time)) {
+    p.noT = G.time + 1.5;
+    G.fx?.pop?.('No effect', V(p.p.x, p.p.y + 3.2 * p.scale, p.p.z), 26, '#fff6e6', true);
+  }
   addMeter(by, clamp(num(d.dmg), 0, 100) * .25);
   (p.harm ||= {})[by.id] = (p.harm[by.id] || 0) + clamp(num(d.dmg), 0, 100);
 }
+
+// guns that freeze, float or make dance: none of it works on the big ones
+const TRAPS = { freeze: 1, bubble: 1, disco: 1, upgun: 1 };
 
 // ---------- places that bite: deep water, lava, open space ----------
 // hp it costs, and how hard it throws you back up. Worked out by whoever owns the player, everybody sees the 'hurt' it sends
@@ -250,12 +265,33 @@ function tickHazard(p, dt) {
   const [dmg, up, far = 9] = BITE[k];
   if (G.time >= p.safe) hit(p, dmg, { w: k });
   if (!p.alive) return;
-  // towards the nearest place to stand
+  // towards the nearest place to stand, not one that the lava has
+  const over = G.world.map?.flood?.() || 0;
   let to = null, near = 1e9;
-  for (const s of G.world.spawns) { const d = Math.hypot(s.x - p.p.x, s.z - p.p.z); if (d < near) { near = d; to = s; } }
+  for (const s of G.world.spawns) { const d = Math.hypot(s.x - p.p.x, s.z - p.p.z); if (d < near && s.y >= over) { near = d; to = s; } }
+  // fallen again so soon: the throw did not get there
+  if (k == 'void') {
+    const again = G.time - (p.voidT ?? -99) < 3;
+    p.voidT = again ? -99 : G.time;
+    if (again && to) return rescue(p, to);
+  }
   knockV.set(to ? to.x - p.p.x : 0, 0, to ? to.z - p.p.z : 0).setLength(Math.min(near, far)).setY(up * Math.sqrt(G.air));
   p.v.set(0, 0, 0);
   if (p.id == G.me && G.player?.knock) G.player.knock(knockV.clone()); else { p.v.copy(knockV); p.ground = false; }
+  p.fuel = 1;
+  // nothing under me: say that the jets are full again
+  if (k == 'void' && p.id === G.me && !p.voidTold) { p.voidTold = true; G.ui?.toast?.('Hold jump to fly', PAL.yel); }
+}
+// off into the sky a throw may never get back: a puff, and you pop up on the nearest island
+function rescue(p, to) {
+  const puff = () => G.fx?.puff?.({ p: V(p.p.x, p.p.y + 1, p.p.z), s: 1.4, grow: .2, c: '#fff6e8', c2: '#c9b199' });
+  puff();
+  p.p.copy(to);
+  p.v.set(0, 0, 0);
+  knockV.set(0, 13 * Math.sqrt(G.air), 0);
+  if (p.id == G.me && G.player?.teleport) { G.player.teleport(p.p.clone(), p.yaw); G.player.knock(knockV.clone()); } else { p.v.copy(knockV); p.ground = false; }
+  puff();
+  G.audio?.play?.('boing', p.id == G.me ? { own: true } : { p: p.p });
   p.fuel = 1;
 }
 
@@ -275,6 +311,7 @@ function status(target, k, time, by) {
   if (!G.mine(t) || inZombie() && src && src !== t) return;
   if (src && src !== t && !G.variants.foe(t, src)) return;
   if (G.time < t.safe && src !== t || G.vehicles?.of?.(t.id)) return;
+  if (big(t) && (STUNS[k] || k == 'lift')) return;
   if (src && src !== t) { t.lastHit = src.id; t.lastHitT = G.time; }
   setStatus(t, k, time, src);
 }
@@ -296,13 +333,14 @@ function tickStatus(p, dt) {
   }
   if (p.st.burn && p.alive && G.mine(p) && (p.burnT -= dt) <= 0) {
     p.burnT = .5;
-    hit(p, 4, { by: P(p.burnBy), w: 'flame' });
+    // the tick that ends it counts for the gun that lit the fire
+    hit(p, 4, { by: P(p.burnBy), w: p.hp <= 4 && p.burnW || 'flame' });
   }
 }
 // giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
 function tickScale(p, dt) {
   const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
-  const want = p.giantT > G.time ? 4.2 : p.king ? 2.2 : small ? .5 : 1;
+  const want = p.giantT > G.time ? 4.2 : p.king ? 2.2 : small ? .5 : p.advBig ? 1.35 : 1;
   if (p.scale == want) return;
   p.scale += (want - p.scale) * Math.min(1, dt * 7);
   if (Math.abs(p.scale - want) < .01) p.scale = want;
@@ -387,16 +425,20 @@ function addScore(id, n, why = '', p = null) {
 function onScore(d, from) {
   const p = P(d.id);
   if (!p || !fromHost(from) || !inMatch() && !inHorror() && !inZombie()) return;
-  p.score = Math.max(0, num(d.total, p.score + num(d.n)));
+  // the pay for taking part goes to the save only, or it would change who is ahead
+  if (d.why != 'played') p.score = Math.max(0, num(d.total, p.score + num(d.n)));
   if (p.id == G.me && G.phase == 'play') pay(num(d.n), d.why);
   crownCheck();
 }
 let purse = 90, purseT = 0;
+let escT = -1e9;
 // straight into the save, so leaving early keeps them too
 function pay(n, why) {
-  n = clamp(Math.floor(n), 0, MOST * Math.max(1, G.goal / 150) - R.take.got);
-  // somebody else's game pays no faster than anybody could earn it
-  if (!G.isHost) {
+  // waves have no end, so neither does what they pay
+  n = clamp(Math.floor(n), 0, inZombie() ? 1e6 : MOST * Math.max(1, G.goal / 150) - R.take.got);
+  // an escape pays all at once, but not over and over. The rest of somebody else's game pays no faster than anybody could earn it
+  if (why == 'zescape' && inZombie() && performance.now() - escT > 60000) { n = Math.min(n, 300); escT = performance.now(); }
+  else if (!G.isHost) {
     const t = performance.now() / 1000;
     purse = Math.min(90, purse + (t - purseT) * 3); purseT = t;
     n = Math.min(n, Math.floor(purse)); purse -= n;
@@ -427,7 +469,10 @@ function powers() {
   if (G.net?.opts.pows === false || G.variants.id == 'kart' || G.variants.id == 'props') return [];
   const out = new Set(road.owned('power', G.mode == 'practice'));
   for (const p of G.players.values()) if (!p.bot) for (const k of p.brings || []) out.add(k);
-  return road.owned('power', true).filter(k => out.has(k));
+  // with few of them opened, two of the lively ones visit, another pair every minute
+  const guests = ['speed', 'jump', 'shield'].filter(k => !out.has(k)), at = Math.floor(G.time / 60);
+  for (let i = 0; out.size < 3 && i < guests.length; i++) out.add(guests[(at + i) % guests.length]);
+  return road.owned('power', true).filter(k => out.has(k) && !(k == 'heal' && G.zombies?.hardcore));
 }
 // said again now and then, for those who come later
 let bringT = 0;
@@ -486,7 +531,10 @@ function give(p, k) {
   if (G.weapons?.give) G.weapons.give(p, k);
   else if (WEAPONS[k].power) p.power = k;
   else p.w = k;
-  if (p.id == G.me) G.ui?.toast?.(WEAPONS[k].n, WEAPONS[k].power ? PAL.yel : PAL.cyan);
+  if (p.id != G.me) return;
+  // a streak item says how it is used
+  const how = G.input?.touch ? 'tap the bolt' : 'press ' + (G.input?.pad ? 'RB' : G.input?.keyOf?.('power') || 'Q');
+  G.ui?.toast?.(WEAPONS[k].power ? `${WEAPONS[k].n} ready, ${how}` : WEAPONS[k].n, WEAPONS[k].power ? PAL.yel : PAL.cyan);
 }
 
 // ---------- respawn ----------
@@ -496,7 +544,7 @@ function spawnPoint(p) {
   let best = null, top = -1e9;
   const test = (x, y, z, cost) => {
     if (!isFinite(y) || !free(x, y, z)) return;
-    if (lava && y < 1.5 || W.hazard?.(x, y, z) || W.hazard?.(x, y, z, G.time)) cost += 1000;
+    if (lava && y < 1.5 || y < (W.map?.flood?.() || 0) || W.hazard?.(x, y, z) || W.hazard?.(x, y, z, G.time)) cost += 1000;
     let near = 60;
     for (const q of G.players.values()) {
       if (q === p || !q.alive || q.dummy) continue;
@@ -574,6 +622,7 @@ function dropGold(at) {
 function onGolden(d, from) {
   if (!fromHost(from) || inDuel()) return;
   const g = R.golden, h = d.id != null ? P(d.id) : null;
+  if (!h && g.state == 'held' && g.id === G.me && P(G.me) && flies(P(G.me))) G.ui?.toast?.('No flying with the banana', PAL.yel);
   for (const p of G.players.values()) p.golden = false;
   if (isPos(d.p)) { g.p.fromArray(d.p); g.y = g.p.y; }
   g.t = 0;
@@ -622,7 +671,7 @@ function tickGold(dt) {
   }
   if (!G.isHost) return;
   const c = goldCentre(), home = Math.hypot(g.p.x - c.x, g.p.z - c.z) < 1;
-  if (!home && (g.t > GOLD_HOME || (lavaOn() || G.world.hazard?.(g.p.x, g.p.y, g.p.z)) && g.p.y < 1.2)) return G.send('golden', { id: null, p: arr(c) });
+  if (!home && (g.t > GOLD_HOME || (lavaOn() || G.world.hazard?.(g.p.x, g.p.y, g.p.z)) && g.p.y < 1.2 || g.p.y < (G.world.map?.flood?.() || 0))) return G.send('golden', { id: null, p: arr(c) });
   let best = null, near = 1e9;
   for (const q of G.players.values()) {
     if (q.dummy || !touches(q, g.p, 1.3) || flies(q)) continue;
@@ -636,7 +685,8 @@ function tickGold(dt) {
 // A crate is known by its spot, so there is never more than one in a place.
 function callCrate() {
   const spots = G.world?.crates || [], open = [];
-  spots.forEach((s, i) => { if (i < 64 && !R.crates.has(i)) open.push(i); });
+  const over = G.world?.map?.flood?.() || 0;
+  spots.forEach((s, i) => { if (i < 64 && !R.crates.has(i) && s.y >= over) open.push(i); });
   if (!open.length) return;
   const low = ranks().pop();
   let i = pick(open);
@@ -661,7 +711,12 @@ function onTake(d, from) {
   G.fx?.confetti?.(at, 24);
   G.audio?.play?.('crate', { p: at });
   // one you switched off is swapped for one you want
-  if (G.mine(p)) give(p, p.id == G.me && G.save.data.streaksOff?.includes(c.k) ? pick(road.streaks(G.mode == 'practice')) : c.k);
+  if (G.mine(p)) {
+    let k = p.id == G.me && G.save.data.streaksOff?.includes(c.k) ? pick(road.streaks(G.mode == 'practice')) : c.k;
+    // the one saved up stays: an ordinary weapon instead
+    if (WEAPONS[k].power && p.power) k = pick([...FUN, ...specials()]);
+    give(p, k);
+  }
   addScore(p.id, PAY.crate, 'crate');
 }
 const crateP = V();
@@ -676,6 +731,12 @@ function tickCrates(dt) {
     if (c.t > CRATE_STAYS + (G.isHost ? 0 : 2)) {
       R.crates.delete(c.i);
       G.fx?.puff?.({ p: V(c.x, c.y + .8, c.z), s: 1.1, grow: .1, c: '#fff6e8', c2: '#c9b199' });
+      continue;
+    }
+    // the lava of a map takes what lies too low
+    if (c.down && G.world?.map?.flood && G.world.hazard(c.x, c.y, c.z, G.time)) {
+      R.crates.delete(c.i);
+      G.fx?.puff?.({ p: V(c.x, c.y + .8, c.z), s: 1.1, grow: .1, c: '#ff9a2e', c2: '#8c3a2a' });
       continue;
     }
     const y = G.world?.ground ? G.world.ground(c.x, c.z, 200) : 0;
@@ -693,6 +754,15 @@ function tickCrates(dt) {
       break;
     }
   }
+}
+// the crate or the Golden Banana close by, for the line on the HUD
+function near(p) {
+  const close = (x, y, z, d) => Math.hypot(p.p.x - x, p.p.z - z) < d && Math.abs(p.p.y - y) < 7;
+  const g = R.golden;
+  if (g.state == 'ground' && close(g.p.x, g.p.y, g.p.z, 10)) return { text: flies(p) ? 'Golden Banana: not from a chopper' : 'Golden Banana: +1 a second', key: '' };
+  for (const c of R.crates.values()) if (close(c.x, c.down ? c.y : p.p.y, c.z, 8))
+    return { text: !c.down ? 'Crate dropping' : WEAPONS[c.k].power ? 'Crate: streak item inside' : 'Crate: new gun inside', key: '' };
+  return null;
 }
 function draw(t) {
   let n = 0;
@@ -718,6 +788,9 @@ function draw(t) {
   }
   if (h) gold.position.set(h.p.x, h.p.y + h.h * h.scale + .75, h.p.z);
   else gold.position.copy(g.p);
+  // where it lies or who runs off with it, also behind me
+  sign ||= makeMark(NANA, PAL.yel);
+  if (normal() && g.id !== G.me) sign.at(h ? h.p : g.p, h ? 4 : 2.6); else sign.off();
 }
 
 // ---------- end, results, rematch ----------
@@ -747,7 +820,7 @@ function onOver(d, from) {
   const v = G.variant ? { win: Array.isArray(d.win) ? d.win : [], team: num(d.team, -1), score: [...G.variants.score], name: G.variants.name } : null;
   // whoever won stands on top
   if (v) list.sort((a, b) => v.win.includes(b.id) - v.win.includes(a.id) || b.score - a.score);
-  finish(list, v ? v.win.includes(G.me) : inHorror() ? !!G.horrorWon?.() : place == 1 && list.length > 1 && !inZombie(), place > 0, v);
+  finish(list, v ? v.win.includes(G.me) : inHorror() ? !!G.horrorWon?.() : inZombie() ? !!G.escape?.result()?.me : place == 1 && list.length > 1, place > 0, v);
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
 function finish(list, won, mine, v = null) {
@@ -784,7 +857,7 @@ function finish(list, won, mine, v = null) {
 }
 function tickResults() {
   // no new match under somebody who looks at what just opened. Online it cannot wait
-  if (G.screen == 'unlocked' && !G.online) return;
+  if (G.screen && G.screen != 'results' && !G.online) return;
   if (G.replay?.busy()) return; // the play of the match comes first
   R.resT -= G.raw || G.dt || 0;
   if (R.results) R.results.next = Math.max(0, Math.ceil(R.resT));
@@ -820,6 +893,27 @@ function snapshot() {
     time: G.time, endsAt: G.endsAt,
     golden: { state: g.state, id: g.id, p: arr(g.p), t: g.t }, nextCrate: R.nextCrate,
     crates: [...R.crates.values()].map(c => ({ ...c })), players, duel: duel.snapshot(), variant: G.variants.snapshot(), horror: G.horror?.snapshot(), zombie: G.zombies?.snapshot(),
+    results: G.phase == 'results' && R.results && !inDuel() ? resultsNow() : null,
+  };
+}
+// for somebody who comes while the results are up
+function resultsNow() {
+  const { kind: k, ranks: l, winner } = R.results;
+  return { ranks: l.map(r => ({ id: r.id, score: r.score, splats: r.splats, deaths: r.deaths })), kind: k && { win: k.win, team: k.team, score: k.score }, winner, left: Math.max(0, R.resT) };
+}
+function showResults(d) {
+  const list = [];
+  for (const r of d.ranks.slice(0, 8)) {
+    const p = P(r?.id);
+    if (p) list.push({ id: p.id, name: p.name, bot: p.bot, look: { ...p.look }, score: num(r.score), splats: num(r.splats), deaths: num(r.deaths) });
+  }
+  const k = d.kind, bananas = G.save.data.bananas;
+  G.phase = 'results';
+  R.resT = clamp(num(d.left), 0, RESULTS + 2);
+  R.shown = false;
+  R.results = {
+    kind: k ? { win: Array.isArray(k.win) ? k.win : [], team: num(k.team, -1), score: Array.isArray(k.score) ? k.score : [], name: G.variants.name } : null,
+    ranks: list, winner: d.winner ?? null, place: 0, won: false, splats: 0, take: { from: bananas, got: 0, parts: [], total: 0 }, next: Math.ceil(R.resT),
   };
 }
 function restore(s) {
@@ -859,13 +953,14 @@ function restore(s) {
     R.crates.set(c.i, { i: c.i, x: num(c.x), z: num(c.z), y: num(c.y), t: num(c.t), k: c.k, down: !!c.down });
   }
   crownCheck();
+  if (Array.isArray(s.results?.ranks) && G.phase == 'play') showResults(s.results);
 }
 
 // ---------- module ----------
 export function init(g) {
   G = g;
   R = G.rules = {
-    hit, status, addScore, smashed, splat, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
+    hit, status, addScore, near, smashed, splat, meter: addMeter, powers, leader, ranks, respawn, give, rematch, snapshot, restore,
     marked: id => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED, duelAgain: duel.press,
     feed: [], results: null, golden: freshGold(), crates: new Map(), nextCrate: CRATE_EVERY,
     resT: 0, shown: false, mySplats: 0, banked: 0, take: { got: 0, t: 0 },
@@ -958,6 +1053,8 @@ export function update(g, dt) {
     }
     if (!inDuel() && !inHorror() && !G.zombies?.isDown(p) && p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
     if (!G.mine(p)) continue;
+    // a meter that filled while an item was held hands the next one out once that is gone
+    if (p.meter >= 100 && !p.power && !WEAPONS[p.w]?.power) addMeter(p, 0);
     if (!p.dummy) tickHazard(p, dt);
     if (!isFinite(p.p.x + p.p.y + p.p.z)) { respawn(p); continue; }
     if (p.p.y < -12) {

@@ -69,6 +69,7 @@ function bridge(m, P, b, n, ax, az) {
     b.cyl('#8d5a3a', .42, .52, 1, x + .5, HIGH + .5, z + .5, .06, 9); b.cyl(YEL, .55, .55, .14, x + .5, HIGH + .94, z + .5, .04, 12);
     knot.set(x, HIGH + 1, z, '#ff5a3c');
     ids.push([x + .5, HIGH + 1.5, z + .5]);
+    (m.knots ||= []).push(V(x + .5, HIGH + 1.5, z + .5));
   }
   // and the posts it turns on
   const dir = [-ax, -az], hx = ax ? ax * OUT : .5, hz = az ? az * OUT : .5, side = [az ? 1 : 0, ax ? 1 : 0];
@@ -225,6 +226,7 @@ export function match() {
     const o = q.mesh(mats.decor); m.root.add(o); return { o, i };
   });
 
+  m.near = p => (m.knots.some(q => q.distanceTo(p.p) < 6) ? { text: 'Rope knot: shoot, bridge drops', key: '' } : null);
   m.after = () => {
     for (const q of bridges) q.after();
     m.signs.push({ hold: [blockAt(m, -3.5, HIGH + 5.5, -3.5), blockAt(m, -3.5, HIGH + 6.5, -3.5)].filter(i => i >= 0), on: true, want: true, obj: wind.hub, still: 1 });

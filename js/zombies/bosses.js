@@ -180,18 +180,26 @@ export function died(d) {
   fallen.push({ k: d.k, p: d.p });
 }
 // the reward, on every page: breath for everybody, and the host drops something big where it fell
+// a crate falls onto the highest floor, so not under a roof: where the chief went down, or the nearest place under the sky
+function openSpot(p) {
+  for (let r = 0; r <= 12; r += 2) for (let i = 0; i < (r ? 12 : 1); i++) {
+    const a = i * .524, x = p[0] + Math.cos(a) * r, z = p[2] + Math.sin(a) * r, y = G.world.ground(x, z, p[1] + 1);
+    if (G.world.ground(x, z, 200) - y < .5 && G.world.free?.(V(x, y + .05, z)) !== false && !G.world.map?.shut?.(x, z)) return [x, y, z];
+  }
+  return p;
+}
 export function beaten(d, wave) {
   if (!KINDS[d.k]?.boss || !Array.isArray(d.p)) return;
   for (const p of G.players.values()) if (p.alive && !G.zombies.isDown(p)) p.hp = p.maxHp;
   // it comes apart in a string of blasts
   for (let i = 0; i < 7; i++) booms.push({ at: G.time + i * .22, p: V(d.p[0] + rr(-2.5, 2.5), d.p[1] + rr(.5, 4), d.p[2] + rr(-2.5, 2.5)), r: i == 6 ? 7 : rr(2.5, 4) });
-  G.ui?.banner?.(`${KINDS[d.k].n} is down`);
+  (G.zombies?.say || G.ui?.banner)?.(`${KINDS[d.k].n} is down`, 'Grab the crate');
   G.fx?.confetti?.(V(d.p[0], d.p[1] + 3, d.p[2]), 90);
   G.fx?.shake?.(.7);
   G.audio?.play?.('zombie_secret', { own: true });
   if (!api.rules()) return;
-  const y = G.world.ground(d.p[0], d.p[2], d.p[1] + 1);
-  G.send('crate', { i: 300 + wave, p: [d.p[0], +y.toFixed(2), d.p[2]], k: pick(PRIZE) });
+  const [x, y, z] = openSpot(d.p);
+  G.send('crate', { i: 300 + wave, p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], k: pick(PRIZE) });
 }
 
 // ---------- what they wear: sculpted in the space of the head (chin at 0, crown at about 1) and of the body (from the hips) ----------
@@ -311,7 +319,8 @@ function entrance(z) {
     seen.set(z.id, { next: 0, show: z.act == 'rise' });
     // somebody who joins in the middle of a fight does not get the show
     if (z.act != 'rise') return;
-    G.ui?.banner?.(KINDS[z.k].n);
+    const weak = KINDS[z.k].weak;
+    G.ui?.banner?.(KINDS[z.k].n, weak == 'head' ? 'Shoot the head' : weak == 'back' ? 'Shoot the back' : '');
     G.audio?.play?.('zombie_chief', { own: true });
     return;
   }

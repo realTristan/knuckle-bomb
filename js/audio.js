@@ -289,7 +289,7 @@ const drops = (what, f, n, v, o = {}) => lone(1, f, n * .12 + lasts(what, f, o),
 const part = (name, v, o = {}) => lone(1, 1 / (o.size || 1), 1, 'part' + name, v, { ...o, size: undefined }, (p, f) => p.part(name, 1, { size: 1 / f }));
 
 // What everybody hears all the time and what is in somebody's hands is painted before it is heard: one take at a time. Mine with all its sounds, others only the shot
-const COMMON = ['hit', 'boom', 'pop', 'land', 'step', 'jet', 'slide', 'swap', 'loaded', 'reload', 'empty', 'bigboom'], todo = COMMON.map(n => [() => S[n](), 20]), seen = new Set();
+const COMMON = ['hit', 'boom', 'pop', 'slam', 'land', 'step', 'jet', 'slide', 'swap', 'loaded', 'reload', 'empty', 'bigboom'], todo = COMMON.map(n => [() => S[n](), 20]), seen = new Set();
 let pulse = 0, rest = 0;    // a slow computer rests longer in between
 function soon(name, skin, all) {
   const key = name + '|' + skin + (all ? '*' : '');
@@ -415,10 +415,12 @@ const FEEL = {
   },
 };
 const GROUP = { Shotguns: 'heavy', Launchers: 'heavy', 'Throw and punch': 'blunt', Sprayers: 'wet' };
-const feelOf = w => SHOTS[w]?.limits?.feel || GROUP[WEAPONS[w]?.g] || 'shot';
+// what has no gun behind it: slams, being thrown, being run over
+const ROUGH = new Set(['slam', 'fling', 'buggy', 'tank', 'chopper', 'boat', 'mech', 'kart', 'ride']);
+const feelOf = w => ROUGH.has(w) ? 'heavy' : SHOTS[w]?.limits?.feel || GROUP[WEAPONS[w]?.g] || 'shot';
 
 // ---------- recipes
-let hitN = 0, hitT = -9, popN = 0, popT = -9, pickN = 0, pickT = -9;
+let ticked = 0, hitN = 0, hitT = -9, popN = 0, popT = -9, pickN = 0, pickT = -9;
 const S = {
   // explosions
   boom() {
@@ -545,6 +547,15 @@ const S = {
     noise('lowpass', 1800, 200, .4, .5, { dl: .68, rv: .6 });
     dip(.35, .9);
   },
+  // a dive into the floor: the drop, the stone and what is thrown up
+  slam() { take('slam', 1, p => { p.crack(.6, 1800); p.drop(40, 1.2, .45, { dirt: 6 }); p.struck('stone', 120, 1.1, { d: 2 }); p.blast(1600, .35, .8, { dirt: 3 }); p.drops('stone', 520, 7, .5, { dl: .14, gap: .08 }); p.room('hall', .2); }, 1.1, { wild: .08 }); dip(.35, .5); },
+  // a wall that gives way
+  crumble() { take('crumble', .8, p => { p.crack(.4, 1200); p.drop(55, .8, .25, { dirt: 5 }); p.struck('wood', 130, .8, { d: 1.5 }); p.drops('stone', 520, 11, .8, { gap: .05 }); p.blast(1100, .3, .5, { dirt: 3 }); }, .9, { wild: .12 }); },
+  // a lap done, and the bell for the last one
+  lap() { notes('triangle', 784, [0, 4, 7], .06, .18, .22, { rv: .3 }); tone('sine', 160, 70, .1, .5); },
+  lastlap() { [0, .22, .44].forEach(dl => { tone('triangle', 1245, 1245, .35, .25, { dl, rv: .5 }); tone('sine', 1870, 1870, .25, .12, { dl }); }); hush(.6, .5); dip(.4, .7); },
+  // splats in a row: a rising sting, higher with every step
+  streak() { notes('sawtooth', 330, [0, 4, 7, 12], .05, .14, .12, { lp: 2600 }); notes('triangle', 660, [0, 4, 7, 12], .05, .18, .16, { rv: .35 }); tone('sine', 110, 60, .18, .6); },
   // something falling: a wavering whistle with its own breath
   whistle() {
     tone('sine', 1700, 320, .62, .3, { a: .05, vib: [24, 45], rv: .2 });
@@ -663,7 +674,21 @@ const S = {
 };
 S.splat = S.pop;
 
+// a little tune for each emote and dance: [wave, base note, steps, seconds apart]
+const JINGLES = {
+  wave: ['triangle', 523, [0, 4, 7], .11], flex: ['sawtooth', 196, [0, 0, 7, 12], .13], laugh: ['square', 523, [7, 4, 7, 4, 0], .09], point: ['square', 440, [0, 12], .08],
+  clap: ['triangle', 660, [0, 0, 0, 0], .16], flip: ['triangle', 392, [0, 7, 12, 19], .07], groove: ['square', 262, [0, 3, 5, 7, 5, 10], .16], twist: ['triangle', 330, [0, 4, 2, 5, 4, 7, 12], .13],
+  floss: ['square', 392, [0, 7, 0, 7, 2, 9, 12], .12], disco: ['sawtooth', 330, [0, 12, 0, 12, 7, 19], .13], robot: ['square', 165, [0, 0, 12, 0, 7, 12], .14], chicken: ['square', 587, [0, 0, 3, 0, -5, 0, 7], .1],
+  kicks: ['sawtooth', 294, [0, 5, 0, 7, 0, 8, 12], .12], lasso: ['triangle', 392, [0, 4, 7, 9, 7, 4, 12], .13], guitar: ['sawtooth', 165, [0, 0, 3, 5, 3, 0, 10, 12], .11], windmill: ['triangle', 262, [0, 7, 12, 16, 12, 7, 19], .11],
+  sprinkler: ['square', 494, [0, 0, 0, 0, 2, 4, 7], .09], dab: ['sawtooth', 330, [0, 7, 12], .07],
+};
+for (const [k, [wave, f, steps, gap]] of Object.entries(JINGLES)) S['jingle_' + k] = () => {
+  notes(wave, f, steps, gap, gap * 1.4, wave == 'triangle' ? .22 : .1, { lp: 2600, rv: .2 });
+  steps.forEach((_, i) => { if (!(i & 1)) tone('sine', 150, 55, .09, .35, { dl: i * gap }); });
+};
+
 const UI = {
+  level() { S.pop(); },
   hover() { tone('sine', rr(980, 1040), 1300, .028, .1); noise('bandpass', 2400, 1800, .014, .09, { q: 3 }); },
   press() {
     tone('sine', 260, 760, .075, .5);
@@ -704,11 +729,11 @@ const UI = {
 // shortest gap between two of the same sound, most at once. Player's own sounds are counted apart from everyone else's
 const LIM = {
   jet: [.11, 3], slide: [.12, 2], chute: [.12, 2], boing: [.07, 4], splash: [.06, 4], dive: [.3, 2], hit: [.035, 4], tap: [.05, 4], coin: [.03, 6],
-  boom: [.07, 5], bigboom: [.5, 1], stone: [.1, 3], punch: [.06, 3], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], siren: [.9, 1],
+  boom: [.07, 5], bigboom: [.5, 1], stone: [.1, 3], slam: [.1, 3], crumble: [.12, 3], punch: [.06, 3], pop: [.06, 5], rebuild: [.06, 3], yell: [.08, 3], low: [.8, 1], siren: [.9, 1],
   win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], ko: [.08, 2], honk: [.3, 2],
 };
 const PRIO = {
-  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
+  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, slam: 3, crumble: 1.5, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
   tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6,
 };
 const LOUD = {
@@ -716,7 +741,15 @@ const LOUD = {
   swap: 2, empty: 1.5, low: .7, whistle: .6, hurt: 1.8, yell: 1.4, error: .6, hover: 1.6,
 };
 // distance where it is half as loud
-const REACH = { boom: 26, stone: 26, zap: 22, bigboom: 160, chaos: 60, siren: 60, honk: 20, step: 7, tap: 8, jet: 9 };
+const REACH = { boom: 26, stone: 26, slam: 30, crumble: 24, zap: 22, bigboom: 160, chaos: 60, siren: 60, honk: 20, step: 7, tap: 8, jet: 9 };
+// warnings and big arrivals: [reach, prio], they must carry across the map
+const FAR = {
+  airstrike_roar: [90, 4], meteor_fall: [70, 4], meteor_giant: [110, 5], tornado_roar: [60, 3], tornado_burst: [40, 2],
+  orbital_sat: [90, 4], orbital_beam: [70, 4], orbital_charge: [90, 4], ghosttrain_horn: [100, 4], ghosttrain_chug: [40, 2],
+  mechdrop_fall: [80, 4], mechdrop_land: [60, 4], mechdrop_roar: [50, 3], mechdrop_step: [30, 2], mechdrop_punch: [30, 2], mechdrop_dash: [34, 2], mechdrop_swarm: [40, 3],
+  giant_grow: [70, 4], giant_slam: [60, 4], giant_step: [34, 2], giant_heave: [34, 2], giant_shrink: [34, 2],
+  piano_chord: [40, 3], blackhole_open: [60, 3], hammer_slam: [34, 2],
+};
 // ---------- what a weapon skin adds on top of the gun's own sound: sound(SYNTH, q, n) in js/skins.
 // q: a quick gun, so keep it short and light. n counts the times it is heard from 0, for a tune, a pause starts it again.
 // loud: how much of it, [slow guns, quick guns]. hit(SYNTH) is a very short one on top of my own hits
@@ -739,6 +772,7 @@ for (const k in SHOTS) {
   PRIO[k] ||= 1 / (LOUD[k] || 1);                     // a quiet recipe is not a less important gun
   if (ARMS[k] && D.cd < .24) QUICK[k] = D.cd > .1 ? 1 : 2;
 }
+for (const k in FAR) [REACH[k], PRIO[k]] = FAR[k];
 // reloading, hitting and blowing up in this weapon's own way, where it has one
 const ofGun = (name, w) => {
   const more = S[w + '_' + name], base = name == 'hit' || name == 'head' || name == 'ko' ? () => S[name](feelOf(w)) : S[name];
@@ -838,6 +872,14 @@ function bar(s, t) {
     if (m % 8 == 0 && b == 0 && !rest) noise('highpass', 5000, 3000, .9, .2, o);
     return;
   }
+  if (audio.disco > 0) {
+    if (b % 4 == 0) tone('sine', 160, 45, .2, 1, o);
+    if (b % 8 == 4) noise('bandpass', 1800, 900, .12, .55, { ...o, q: .7 });
+    noise('highpass', 7000, 6000, b % 4 == 2 ? .1 : .025, b % 4 == 2 ? .22 : .1, o);
+    play('sawtooth', root * (b % 4 < 2 ? 2 : 4), .09, .34, { lp: 900 });
+    if (b == 2 || b == 6 || b == 11 || b == 14) for (const n of [12, 15, 19]) play('square', root * 4 * semi(n), .08, .07, { lp: 3000 });
+    return;
+  }
   const h = heat, fill = m % 8 == 7 && b >= 12, drop = part == 3 && m % 8 < 2 && h < .6;
   if (!drop && (b % 4 == 0 || (h > .7 && b == 14 && m % 2))) tone('sine', 150, 42, .2, 1, o);
   if (b % 8 == 4 || fill) noise('bandpass', fill ? 1500 + b * 90 : 1900, 900, .12, fill ? .4 : .55, { ...o, q: .7 });
@@ -899,7 +941,7 @@ function place(p, name) {
   };
 }
 const audio = {
-  intensity: .15, beat: 0,
+  intensity: .15, beat: 0, disco: 0,
   // o: {p: where, vol, pitch, skin: of the gun that fired, w: gun behind a hit or a reload, own: it came from me so no distance}
   play(name, o = {}) {
     // the locker is there to be listened to, even over a game
@@ -1028,12 +1070,33 @@ export function init() {
   });
   G.on('hurt', d => { if (d.by === G.me || d.id === G.me) warmer(.012); });
   G.on('chaosgo', () => warmer(.35));
+  // zombies go by their own events
+  G.on('zdie', d => {
+    warmer(d.by === G.me ? .07 : .02);
+    if (d.by === G.me) audio.play('ko', { own: 1, w: d.w, vol: .6 });
+  });
+  G.on('zhurt', d => { if (d.by === G.me) warmer(.006); });
+  G.on('zwave', () => warmer(.35));
+  G.on('emote', d => {
+    const p = G.players.get(d.id), k = typeof d.k == 'number' ? G.monkes?.emotes?.[d.k] : d.k;
+    if (p && JINGLES[k]) audio.play('jingle_' + k, { p: p.p, own: d.id === G.me, vol: .8 });
+  });
 }
 
 export function update() {
   const raw = G.raw || 0;
   now += raw;
+  audio.disco = Math.max(0, (audio.disco || 0) - raw);
   audio.intensity = clamp(audio.intensity - raw * (audio.intensity > .6 ? .035 : .018), .12, 1);
+  // the last seconds of a match tick
+  const left = G.mode == 'match' && G.phase == 'play' ? Math.ceil(G.endsAt - G.time) : 0;
+  if (left != ticked) { ticked = left; if (left > 0 && left <= 10) audio.play('countdown', { own: true, vol: .6 }); }
+  // a horde never lets the music calm down
+  if (G.mode == 'zombie' && G.phase == 'play') {
+    let n = 0;
+    for (const z of G.zombies?.list || []) if (z.alive) n++;
+    if (n) audio.intensity = Math.max(audio.intensity, Math.min(.75, .2 + n * .025));
+  }
   heat += (audio.intensity - heat) * Math.min(1, raw * 1.5);
   if (ready()) {
     sweep();
@@ -1048,5 +1111,6 @@ export function reset(_, mode) {
   audio.intensity = mode == 'menu' ? .12 : .2;
   step = 0;
   tune = 1 + Math.floor(Math.random() * 50);
+  audio.disco = 0;
   hitN = popN = pickN = 0;
 }

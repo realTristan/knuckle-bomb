@@ -144,7 +144,7 @@ const LOAD={
 // s: {reload 0..1 or -1, spin, firing, out (thrown thing not back yet), zoom}
 export function updateView(dt,s){
   const me=G.self(),raw=min(G.raw||dt||0,.05),W=LOOKS[me?.w];
-  rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson&&!(me.giantT>G.time));
+  rig.visible=!!(W&&me.alive&&G.mode!='menu'&&!G.vehicles?.of?.(G.me)&&G.screen!='locker'&&G.screen!='home'&&!G.thirdPerson&&!me.third&&!(me.giantT>G.time));
   tip.on=rig.visible;
   if(!rig.visible){flash.visible=false;return}
   dress(me.look);setGun(me.w,skinOf(me.look,me.w));
@@ -253,6 +253,10 @@ export function updateView(dt,s){
   const away=me.w=='glove'&&s.fist;if(me.w=='glove')fistAway(!!away);
   flashT-=raw;flash.visible=flashT>0;
   hold.updateMatrix();
+  // frozen: my own gun is in a block of ice too
+  const ice=on(me,'ice');
+  if(ice&&!rig.ice){rig.ice=front(new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:'#aef0ff',transparent:true,opacity:.42,depthWrite:false})));rig.add(rig.ice)}
+  if(rig.ice){rig.ice.visible=ice;rig.ice.position.copy(hold.position);rig.ice.position.z-=.15;rig.ice.scale.set(.3,.24,.55);rig.ice.rotation.set(.3,.6,.2)}
 
   // ---- hands
   const g=G.assets.grips?.[me.w]||NOGRIP,gl=W.l||g.l,gr=W.r||g.r;

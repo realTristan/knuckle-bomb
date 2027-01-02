@@ -49,12 +49,30 @@ G.on('left', calm);
 G.on('wagon', (d, from) => {
   const w = cur?.wagons[d?.i];
   if (!w || w.at != null || !fromHost(from) || !(d.at <= G.time + 3 && G.time - d.at < END)) return;
-  w.at = d.at; w.armed = false;
+  w.at = d.at; w.armed = false; w.by = d.by ?? null;
+  if (G.time - d.at < SHAKE) {
+    const me = G.players.get(G.me);
+    if (me?.alive && aboard(w, me)) G.ui?.banner?.('Wagon loose', 'Jump off');
+    else if (w.by === G.me) G.ui?.toast?.('You unhooked a wagon', YEL);
+  }
   const p = V(-w.side * 7, 3, w.hook);
   G.audio?.play?.('clank', { p, vol: 1, pitch: .6 });
   for (let i = 0; i < 8; i++) G.fx?.cube?.({ p: p.clone(), v: V(Math.cos(i * .8) * 4, 5 + i % 3, Math.sin(i * .8) * 4), s: .22, c: i % 2 ? YEL : INK, life: .8, g: 18, b: 0, fl: -2 });
 });
 
+const aboard = (w, p) => p.p.y > 2.6 && p.p.y < 8.5 && p.p.x * w.side > -11.5 && p.p.x * w.side < -2.5 && p.p.z * w.side > w.z0 - .5 && p.p.z * w.side < w.z0 + w.len + .5;
+// host: whoever aims closest at the planks when they give way shot them
+function breaker(w) {
+  let best = null, top = .93;
+  const x = -w.side * 7, y = 2.5, z = w.side * (w.hz + 1.5);
+  for (const p of G.players.values()) {
+    if (!p.alive || p.dummy) continue;
+    const dx = x - p.p.x, dy = y - p.p.y - p.eye * p.scale, dz = z - p.p.z, d = Math.hypot(dx, dy, dz) || 1, c = Math.cos(p.pitch);
+    const k = (-Math.sin(p.yaw) * c * dx + Math.sin(p.pitch) * dy - Math.cos(p.yaw) * c * dz) / d;
+    if (k > top) { top = k; best = p.id; }
+  }
+  return best;
+}
 function stepWagons(m) {
   for (let i = 0; i < m.wagons.length; i++) {
     const w = m.wagons[i];
@@ -72,12 +90,17 @@ function stepWagons(m) {
       if (intact) w.armed = true;
       if (cut && w.armed && G.isHost && !G.net?.settling && G.mode != 'menu' && G.phase == 'play') {
         w.sent = G.time;
-        G.send('wagon', { i, at: +G.time.toFixed(2) });
+        G.send('wagon', { i, at: +G.time.toFixed(2), by: breaker(w) });
       }
       continue;
     }
     // said again now and then, for whoever came late
-    if (G.isHost && !G.net?.settling && Math.abs(G.time - (w.sent ?? -9)) > 1.5) { w.sent = G.time; G.send('wagon', { i, at: +w.at.toFixed(2) }); }
+    if (G.isHost && !G.net?.settling && Math.abs(G.time - (w.sent ?? -9)) > 1.5) { w.sent = G.time; G.send('wagon', { i, at: +w.at.toFixed(2), by: w.by }); }
+    // it drops out: a fall from it is the shooter's doing
+    const by = w.solid && a >= SHAKE && G.players.get(w.by);
+    if (by) for (const p of G.players.values()) {
+      if (p !== by && p.alive && G.mine(p) && aboard(w, p) && G.variants.foe(p, by)) { p.lastHit = by.id; p.lastHitT = G.time; }
+    }
     solidify(w, a < SHAKE);
     // off to a siding and falling behind, later up from behind again
     const k = a < SHAKE ? 0 : a < BACK ? Math.min(1, (a - SHAKE) / 4) : 1 - (a - BACK) / (END - BACK);
@@ -138,7 +161,7 @@ function wagon(m, s, kind, z0, len, hook) {
   }
   for (const [x, y, z] of cells) fix(m, x, y, z, 1, 1, 1);
   const mesh = b.mesh(mats.decor, true); m.root.add(mesh);
-  return { side: s, mesh, cells, hook: s * (hook + 1.5), at: null, armed: false, solid: true, rows: null, hz: hook };
+  return { side: s, z0, len, by: null, mesh, cells, hook: s * (hook + 1.5), at: null, armed: false, solid: true, rows: null, hz: hook };
 }
 
 // walls, windows, a roof and a ramp up through it
@@ -216,7 +239,7 @@ const inside = p => { const s = p.x < 0 ? 1 : -1, x = p.x * s, z = p.z * s; retu
 function sweep(front) {
   for (const p of G.players.values()) {
     if (!p.alive || p.dummy || !G.mine(p) || Math.abs(G.time - (p.tunnelT ?? -9)) < 1) continue;
-    if (p.p.z > front || p.p.z < front - LONG || p.p.y < BEAM || inside(p.p) || p.move == 'slide' || p.id == G.me && G.input?.slide) continue;
+    if (p.p.z > front || p.p.z < front - LONG || p.p.y < BEAM || inside(p.p) || p.move == 'slide' || G.time < p.duckT || p.id == G.me && G.input?.slide) continue;
     p.tunnelT = G.time; p.ground = false;
     G.rules?.hit?.(p, 24, { w: 'tunnel', knock: [0, 5, 22] });
     G.audio?.play?.('punch', p.id == G.me ? { own: true } : { p: p.p });
@@ -241,6 +264,8 @@ export function match() {
       chassis(b, s, z0, len, s > 0 ? RED : BLUE);
     }
   }
+  // for the bots: is the beam about to pass over these feet
+  m.duck = p => { const u = tunnel(G.time), front = u && (u.front ?? (u.s > WARN - .4 ? FROM : null)); return front !== null && front !== undefined && p.y >= BEAM && !inside(p) && p.z < front + 22 && p.z > front - LONG; };
   m.wagons = [];
   for (const s of [1, -1]) m.wagons.push(wagon(m, s, 'flat', -22, 20, -25), wagon(m, s, 'open', 25, 19, 22));
 
@@ -272,6 +297,8 @@ export function match() {
     for (const x of [-2.9, 2.9]) { g.box('#8b97b8', .34, .26, 460, s * 7 + x, .2, 0, 0); g.box('#dfe6f7', .2, .05, 460, s * 7 + x, .35, 0, 0); }
   }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+  // on the car ends beside the planks
+  for (const s of [1, -1]) for (const z of [-24.96, 22.04]) m.labels.push({ t: 'SHOOT TO UNHOOK', c: YEL, x: s * -7, y: 7.5, z: s * z, w: 6, ry: s > 0 ? 0 : Math.PI });
 
   // ---------- warning lamps
   const glow = new THREE.MeshBasicMaterial({ color: '#5a2432' }), lamps = new Batch();
@@ -291,7 +318,11 @@ export function match() {
     if (mouth.visible) mouth.position.z = u.front;
     glow.color.set(u && Math.sin(t * 18) > 0 ? '#ff3b3b' : '#5a2432');
     if (u && u.s < WARN) {
-      if (told != u.n) { told = u.n; horn = -1; G.ui?.banner?.('Tunnel', 'Get low'); }
+      if (told != u.n) {
+        told = u.n; horn = -1;
+        const I = G.input, key = I?.touch ? 'Slide' : I?.pad ? 'B' : I?.keyOf?.('slide') || 'Shift';
+        G.ui?.banner?.('Tunnel', 'Drop down or hold ' + key);
+      }
       const beat = u.s < 1.6 ? 0 : 1;
       if (horn != beat) { horn = beat; G.audio?.play?.('train_horn', { own: true, vol: .8 }); }
     }

@@ -1,5 +1,5 @@
 // damage, explosions and status effects
-import{G,V,arr,rr,clamp,skinOf}from'../core.js';
+import{G,V,arr,rr,clamp,skinOf,big}from'../core.js';
 import{MORE}from'../guns/index.js';
 import{hitOf,knockOf,splashOf,spark as sparkUp,HURT}from'../upgrades.js';
 import{kit}from'../guns/kit.js';
@@ -11,6 +11,7 @@ const d1=V(),d2=V(),d3=V();
 // push a player I simulate
 export function shove(p,v){
   if(!G.mine(p)||!p.alive)return;
+  if(big(p))v=v.clone().multiplyScalar(.25);
   if(p.id===G.me&&G.player?.knock)G.player.knock(v);else p.v.add(v);
 }
 
@@ -22,6 +23,7 @@ export function hurt(pl,dmg,by,w,dir,o={}){
   if(self)dmg*=.4;
   else if(on(pl,'ice')&&w!='freeze'&&w!='flame')dmg*=1.5;
   else if(on(pl,'bubble'))dmg+=w=='minigun'||w=='flame'||w=='bees'||MORE[w]?.quick?12:35;
+  else if(on(pl,'shrink'))dmg*=1.4;             // small and quick, and it breaks easily
   plainly(()=>G.rules?.hit?.(pl,dmg,{by,w,head:!!o.head&&!self,dir:d3.copy(dir).clone(),knock:(o.knock||0)*(self?1:knockOf(by,w))}));
   // overdrive goes off where the shot landed, once the shot is done
   if(hot)bombs.push({p:centre(pl,V()),w,t:G.time});
@@ -125,8 +127,8 @@ export function effects(p,d,by){
     i.chill=G.time-i.chillT<2.2?i.chill+1:1;i.chillT=G.time;
     if(i.chill>=3){i.chill=0;give(p,'ice',1.8,by)}
   }
-  if(w=='flame'&&by&&d.dmg!=4)give(p,'burn',2.1,by);     // 4 is the burn tick itself
-  if(w=='toaster')give(p,'burn',1.1,by);
+  if(w=='flame'&&by&&d.dmg!=4){p.burnW=w;give(p,'burn',2.1,by)}     // 4 is the burn tick itself
+  if(w=='toaster'&&d.dmg>4){p.burnW=w;give(p,'burn',1.1,by)}
   if(w=='disco')give(p,'dance',2.5,by);
   MORE[w]?.onHit?.(p,d,by);
 }

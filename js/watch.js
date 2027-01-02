@@ -15,7 +15,10 @@ const EYE = svg('<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10
 const LEFT = icon('prev', ''), RIGHT = icon('next', '');
 const FLY = svg('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>');
 
-const targets = () => [...G.players.values()].filter(p => !p.dummy && p.alive && p.id !== G.me);
+// somebody only watching must not show anybody where the hiders are: no flying about, and only the hunting side
+const secret = () => S.viewer && (G.mode === 'horror' || G.variants?.id === 'props');
+const hides = p => G.mode === 'horror' ? G.horror?.role(p.id) === 'runner' : !!G.variant?.hider?.(p);
+const targets = () => [...G.players.values()].filter(p => !p.dummy && p.alive && p.id !== G.me && !(secret() && hides(p)));
 function step(d) {
   const l = targets();
   S.lost = 0;
@@ -28,10 +31,11 @@ function step(d) {
 function follow(id) {
   if (!S.on) S.snap = true;
   S.on = true; S.free = false; S.lost = 0; S.off = 0;
-  if (id != null && G.players.get(id)?.alive) S.id = id; else step(0);
+  if (targets().some(p => p.id === id)) S.id = id; else step(0);
 }
 function stop() { S.on = S.free = false; S.id = null; show(false); }
 function free() {
+  if (!S.free && secret()) return;
   S.free = !S.free;
   if (S.free) { S.pos.copy(G.cam.position); S.yaw = G.cam.rotation.y; S.pitch = G.cam.rotation.x; } else { S.off = 0; S.pitch = -.22; S.snap = true; }
   E.fly.setAttribute('aria-pressed', S.free);
@@ -60,7 +64,8 @@ function camera(raw) {
     cam.position.copy(S.pos);
     cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ');
   } else {
-    const p = G.players.get(S.id);
+    let p = G.players.get(S.id);
+    if (p && secret() && hides(p)) { p = null; step(1); }
     if (p) {
       S.off = wrap(S.off - lx);
       S.pitch = clamp(S.pitch + ly, -1.2, .5);
@@ -123,6 +128,7 @@ function show(on) {
   if (on) name = null;
 }
 function draw() {
+  E.fly.hidden = secret();
   const p = S.free ? null : G.players.get(S.id), n = S.free ? 'Free camera' : p?.name || 'Nobody';
   if (n !== name) {
     name = n;
@@ -149,7 +155,8 @@ function buttons() {
     b.type = 'button'; b.className = 'btn white wa-watch'; b.dataset.snd = 'start'; b.textContent = 'Watch';
     b.dataset.tip = 'Watch this room without playing';
     b.onclick = () => {
-      if (i.value.length < 5) { G.audio?.ui?.('error'); i.focus(); return; }
+      // too short: the form says so, as Join does
+      if (i.value.length < 5) return form.requestSubmit();
       watchRoom(i.value);
     };
     form.append(b);
@@ -205,7 +212,7 @@ export function update(g, dt) {
     if (!S.on && me?.watcher) follow();
   } else {
     // out for good, or for long: lava, potato, bled out. Horror has its ghosts
-    const out = !!me && !me.alive && (G.mode == 'zombie' || G.mode == 'match' && !!G.variant);
+    const out = !!me && !me.alive && (G.mode == 'zombie' || G.mode == 'match' && !!G.variant && !G.variants.soon(me));
     S.out = out ? S.out + raw : 0;
     if (S.out > OUT && !S.on) follow();
     if (S.on && me?.alive) stop();
@@ -219,7 +226,8 @@ export function update(g, dt) {
   if (I && G.canPlay()) {
     const side = S.free ? 0 : I.strafe > .5 ? 1 : I.strafe < -.5 ? -1 : 0;
     if (I.flingHit) free();
-    else if (!S.free && (I.fireHit || side > 0 && S.side <= 0)) { step(1); G.audio?.ui?.('press'); }
+    // in a Boss raid fire still calls the rocket while I am down
+    else if (!S.free && (I.fireHit && !(G.variant && G.variants.fireTaken(G.self())) || side > 0 && S.side <= 0)) { step(1); G.audio?.ui?.('press'); }
     else if (!S.free && (I.altHit || side < 0 && S.side >= 0)) { step(-1); G.audio?.ui?.('press'); }
     S.side = side;
   }

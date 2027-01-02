@@ -17,12 +17,12 @@ export function clean(s) {
   }
   const wave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.wave?.[k], 999)]));
   const hwave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.hwave?.[k], 999)]));
-  return { secs: int(s?.secs, 1e9), kills: int(s?.kills), deaths: int(s?.deaths), far: int(s?.far, FARTHEST), zkills: int(s?.zkills), zmost: int(s?.zmost), wave, hwave, modes };
+  return { secs: int(s?.secs, 1e9), kills: int(s?.kills), deaths: int(s?.deaths), far: int(s?.far, FARTHEST), zkills: int(s?.zkills), zmost: int(s?.zmost), esc: int(s?.esc), escw: int(s?.escw, 999), wave, hwave, modes };
 }
 // the game open in two tabs: no number gets smaller
 export function merge(mine, other) {
   const a = clean(mine.stats), b = clean(other);
-  for (const k of ['secs', 'kills', 'deaths', 'far', 'zkills', 'zmost']) { a[k] = Math.max(a[k], b[k]); }
+  for (const k of ['secs', 'kills', 'deaths', 'far', 'zkills', 'zmost', 'esc', 'escw']) { a[k] = Math.max(a[k], b[k]); }
   for (const k in a.wave) { a.wave[k] = Math.max(a.wave[k], b.wave[k]); a.hwave[k] = Math.max(a.hwave[k], b.hwave[k]); }
   for (const k in b.modes) { a.modes[k] = b.modes[k].map((n, i) => Math.max(n, a.modes[k]?.[i] || 0)); }
   mine.stats = a;
@@ -53,14 +53,21 @@ function onZombie({ by }) {
 }
 // a wave is held when the next break starts
 function onHeld(waves) {
-  if (G.mode != 'zombie' || !counts() || waves < 1) { return; }
+  if (G.mode != 'zombie' || !counts() || waves < 1 || G.zombies?.escaped?.(G.self())) { return; }
   // Hardcore has records of its own
-  const s = saved(), k = level(), of = G.zombies?.hardcore ? s.hwave : s.wave, had = Math.max(...Object.values(of));
+  const s = saved(), k = level(), of = G.zombies?.hardcore ? s.hwave : s.wave, had = of[k] || 0;   // each difficulty has its own record
   if (waves > (of[k] || 0)) { of[k] = waves; }
   if (waves <= had) { return; }
   run.record = true;
   G.save.write();
-  if (!run.told && had) { run.told = true; G.ui?.banner?.('New record', `${waves} waves held`); G.audio?.play?.('crown', { own: true }); }
+  if (!run.told && had) { run.told = true; (G.zombies?.say || G.ui?.banner)?.('New record', `${waves} waves held`); G.audio?.play?.('crown', { own: true }); }
+}
+function onEscape({ ids, wave }) {
+  if (!counts() || !ids.includes(G.me)) { return; }
+  const s = saved();
+  s.esc = (s.esc || 0) + 1;
+  s.escw = Math.max(s.escw || 0, wave);
+  G.save.write();
 }
 function onOver() {
   const res = G.rules.results;
@@ -114,6 +121,7 @@ function zombies(s) {
   }
   const facts = el('div', 'st-facts');
   facts.append(fact(num(s.zkills), 'Zombies killed'), fact(num(s.zmost), 'Most in one game'));
+  if (s.esc) { facts.append(fact(num(s.esc), 'Escapes'), fact('Wave ' + s.escw, 'Best escape')); }
   const e = card('Zombies', row, facts);
   e.classList.add('st-zombies');
   return e;
@@ -159,6 +167,7 @@ export function init() {
   G.on('started', () => { run = { zombies: 0, told: false, record: false, over: !counts(), first: 0 }; });
   G.on('die', onDie);
   G.on('zdie', onZombie);
+  G.on('zescaped', onEscape);
   // somebody who came late only gets the waves they were there for
   G.on('zbreak', d => { run.first ||= d.n; onHeld(d.n - run.first); });
   G.on('zover', d => { if (run.first) { onHeld(d.n + 1 - run.first); } });

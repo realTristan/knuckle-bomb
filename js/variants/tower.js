@@ -6,6 +6,7 @@ import { V, arr, PAL, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
 import { icon } from '../icons.js';
+import { makeMark } from './mark.js';
 
 const R = 3.8, GOAL = 120, FIRST = 3, CALM = 9, AGAIN = 7, WARN = 3.5, FLOORS = 3, LONGEST = 60;
 const HOT = 5, BEHIND = 25, LAST = 60, FINALE = 3.4, PAD_R = 1.6;
@@ -21,6 +22,7 @@ function topOf(x, y, z) {
   for (let i = 0; i < RING.length; i++) heights[i] = G.world.ground(x + RING[i][0], z + RING[i][1], y + .6);
   return heights.sort((a, b) => b - a)[2];
 }
+let sign = null;
 const flatTo = (x, z) => Math.hypot(x - T.p.x, z - T.p.z);
 const inZone = (v, r = 0) => flatTo(v.x, v.z) < R + r && v.y > T.top - 2.2 && v.y < T.top + 6;
 const vehicle = p => G.vehicles?.of?.(p.id)?.kind == 'chopper';
@@ -301,7 +303,7 @@ export default {
       level();
       layPads();
       padT = 2;
-      X.say(first ? 'Take the tower' : 'New tower', first ? 'Blue pads throw you up' : 'Follow the beam');
+      X.say(first ? 'Take the tower' : 'New tower', !first ? 'Follow the beam' : 'Stand on top alone to score');
       G.audio?.play?.(first ? 'siren' : 'levelup', { own: 1 });
       A.copy(T.p).y += 1;
       G.fx?.confetti?.(A, 60);
@@ -347,7 +349,7 @@ export default {
     for (const j of K.jumps) { j.g.visible = false; X.layer.add(j.g); }
     X.layer.add(K.group, K.crown);
   },
-  stop() { T = null; el = null; shown = ''; later.length = pads.length = 0; flying.clear(); },
+  stop() { T = null; el = null; shown = ''; later.length = pads.length = 0; flying.clear(); sign?.remove(); sign = null; },
 
   update(dt) {
     runLater();
@@ -360,6 +362,8 @@ export default {
     // rubble moves the ways up
     if ((padT -= dt) <= 0) { padT = 1.5; layPads(); }
     if (!T.gone) watch();
+    const me = G.self();
+    if (me?.alive && !T.gone && vehicle(me) && inZone(me.p) && G.time > (T.told || 0)) { T.told = G.time + 12; G.ui?.toast?.('Get out to hold it', PAL.yel); }
     const h = T.state == 1 && G.players.get(T.holder);
     if (h) cheer(h);
     if (T.boom) {
@@ -428,6 +432,10 @@ export default {
   draw() {
     if (!T) return;
     paintZone();
+    // the way to the tower, until I stand on it
+    const me = G.self();
+    sign ||= makeMark(CROWN, '#ffcb1f');
+    if (T.n && !T.gone && !T.final && me && !inZone(me.p)) sign.at(A.set(T.p.x, T.top, T.p.z)); else sign.off();
     if (!el) return;
     const mine = G.self()?.score || 0, h = T.holder && G.players.get(T.holder), top = topScore();
     const left = T.boom ? Math.max(1, Math.ceil(T.boom - G.time)) : 0;

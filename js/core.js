@@ -43,6 +43,8 @@ export const G={V,PAL,
  slowmo(k,s){if(!G.online){G.slow=k;G._slowT=s}},
 };
 function*withExtra(){yield*G.players.values();yield*G.extra}
+// the King and the Giant are too big to be thrown about or trapped
+export const big=p=>!!p.king||p.giantT>G.time;
 export function makePlayer(o){return Object.assign({id:'',name:'Monke',bot:false,dummy:false,owner:G.me,
  p:V(),v:V(),yaw:0,pitch:0,                   // p = feet. yaw 0 looks along -z. eye is p.y + eye
  eye:2.3,r:.62,h:2.9,scale:1,                 // body size, multiply by scale

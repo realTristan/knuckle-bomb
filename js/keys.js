@@ -61,8 +61,11 @@ const NAMES = { Mouse0: 'lmb', Mouse2: 'rmb', Mouse1: 'wheel', Mouse3: 'M4', Mou
   ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Backslash: '\\', IntlBackslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'Back', Insert: 'Ins', Delete: 'Del', PageUp: 'PgUp', PageDown: 'PgDn' };
 export const nameOf = c => NAMES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+// what each action is on a gamepad (js/input.js)
+const PADNAME = { fwd: 'LS', back: 'LS', left: 'LS', right: 'LS', jump: 'A', slide: 'B', fire: 'RT', zoom: 'LT', fling: 'LB', use: 'X', power: 'RB', reload: 'X', emote: 'RS', score: 'View' };
 // what to draw for an action, as cap() of ui.js takes it. A trackpad has no button to hold, so it shows the key beside it
 export function keyOf(a) {
+  if (G.input?.pad) return PADNAME[a] || '';
   const l = table().codes[a];
   if (!l) return '';
   const pad = G.save.data.set.pad == 'trackpad' && /^Mouse/.test(l[0]) && l.find(c => !/^Mouse/.test(c));

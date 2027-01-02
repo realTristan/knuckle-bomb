@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { V, arr, PAL, tallOf, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { makeMark } from './mark.js';
 
 const FIRST = 4, GAP = 1.5, BREAK = 4, NOBACK = 1.6, TOUCH = 2.1, SLAP = 3.4, FAST = 1.22, SURVIVE = 2, WIN = 10;
 // a pass in the last moment still leaves this long to get rid of it, once for each bomb
 const GRACE = 1.5, BLAST = 8, SHOVED = 11;
 const BOMB = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 14c1-7 7-9 11-5" fill="none" stroke="#1c1230" stroke-width="4" stroke-linecap="round"/><path d="M22 14l3-5 9 5-3 5" fill="#8d7f99" stroke="#1c1230" stroke-width="3" stroke-linejoin="round"/><circle cx="21" cy="29" r="15" fill="#3a2b59" stroke="#1c1230" stroke-width="4"/><path d="M12 27c1-5 4-8 9-9" fill="none" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path class="mo-po-spark" d="M41 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffcb1f" stroke="#1c1230" stroke-width="2" stroke-linejoin="round"/></svg>';
 
-let X, G, S = null, el = null, panic = null, shown = '', tick = 0, pulse = 0, kit = null;
+let X, G, S = null, el = null, panic = null, shown = '', tick = 0, pulse = 0, kit = null, sign = null;
 const out = new Set(), wins = new Map(), flee = new Map(), A = V(), B = V();
 
 const P = id => G.players.get(id);
@@ -55,7 +56,7 @@ function place(dt) {
   const own = show && p.id == G.me && !p.third;
   K.bomb.visible = show && !own;
   K.mark.visible = show && p.id != G.me;
-  if (!show) return;
+  if (!show) return sign?.off();
   pulse = Math.max(0, pulse - dt * 6);
   const y = p.p.y + tallOf(p.look) * p.scale, k = clamp(1 - (S.at - G.time) / S.len, 0, 1), jitter = hot() ? .12 : 0;
   // it swells as it goes, and at the end it will not hold still
@@ -66,12 +67,30 @@ function place(dt) {
   K.spark.scale.setScalar(1 + pulse);
   K.mark.position.set(p.p.x, y + 1.9 + Math.sin(G.time * 7) * .18, p.p.z);
   K.mark.rotation.y = Math.atan2(G.cam.position.x - p.p.x, G.cam.position.z - p.p.z);
+  // when it is mine, the way to the nearest one to give it to
+  const to = p.id == G.me && victim(p);
+  if (to) sign?.at(to.p, 4.5); else sign?.off();
+}
+
+function victim(h) {
+  let best = null, near = 1e9;
+  for (const q of G.players.values()) {
+    if (q === h || !q.alive || q.dummy || out.has(q.id) || q.id == S.back && G.time < S.backT) continue;
+    const d = h.p.distanceTo(q.p);
+    if (d < near) { near = d; best = q; }
+  }
+  return best;
 }
 
 // ---------- host ----------
 // short, shorter with fewer left, and never quite the same
 const fuse = n => Math.min(12, 5 + n * .7) + Math.random() * 2;
-function give(id, n, len, at = G.time + len) { X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] }); }
+function give(id, n, len, at = G.time + len) {
+  // the last bomb of the match blows just before the time is up
+  const left = G.endsAt - G.time - 1;
+  if (left - len < 8) { len = Math.max(3, left); at = G.time + len; }
+  X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] });
+}
 const random = l => l[Math.random() * l.length | 0];
 function may(q, h) {
   return q && q !== h && q.alive && !q.dummy && !out.has(q.id) && !(q.id == S.back && G.time < S.backT) && G.time - S.passT > .3;
@@ -89,7 +108,7 @@ function slap(h) {
 }
 function run() {
   if (!live()) {
-    if (G.time < S.next) return;
+    if (G.time < S.next || G.endsAt - G.time < 4) return;
     const l = inside();
     // between two bombs of one round, or a new round with everybody
     if (S.phase == 'gap' && l.length > 1) return give(random(l).id, S.round, fuse(l.length));
@@ -152,11 +171,18 @@ function alarm() {
   const cls = hot() ? 'mo-po-panic hot' : 'mo-po-panic';
   if (panic.className != cls) panic.className = cls;
 }
+// rounds won, mine and the best of the others: what decides the match
+function standing() {
+  let best = 0;
+  for (const [id, n] of wins) if (id != G.me && P(id)) best = Math.max(best, n);
+  const mine = wins.get(G.me) || 0;
+  return mine || best ? 'Wins: you ' + mine + ', best ' + best : '';
+}
 function win(p) {
   A.copy(p.p).y += 3;
   G.fx?.confetti?.(A, 120);
   for (let i = 0; i < 5; i++) G.fx?.explode?.(B.set(p.p.x + Math.sin(i * 1.25) * 5, p.p.y + 5 + i % 3, p.p.z + Math.cos(i * 1.25) * 5), 2, { quiet: i > 1 });
-  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'));
+  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'), standing());
   X.sound('crown');
 }
 function end(l) {
@@ -176,8 +202,8 @@ export default {
       Object.assign(S, { phase: 'live', holder: d.a, round, at: clamp(at, G.time - 1, G.time + 30), len: clamp(len, 1, 30), back: null, passT: G.time, grace: fresh ? false : S.grace });
       tick = 0;
       if (!fresh) return;
-      const p = P(d.a);
-      X.say(p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Pass it on' : p.name + ' has it');
+      const p = P(d.a), last = at > G.endsAt - 2;
+      X.say(last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it');
       X.sound('siren');
     },
     ppass(d) {
@@ -192,7 +218,7 @@ export default {
       G.fx?.pop?.('Tag', A, 40, PAL.orange, true);
       if (q) shove(p, q.p, SHOVED * .6);
       X.sound('boing', p);
-      if (p.id == G.me) { X.say('You have it'); G.audio?.play?.('low', { own: 1 }); G.fx?.shake?.(.4); }
+      if (p.id == G.me) { X.say('You have it', 'Shoot or bump to pass'); G.audio?.play?.('low', { own: 1 }); G.fx?.shake?.(.4); }
       else if (q?.id == G.me) { G.audio?.play?.('coin', { own: 1 }); G.fx?.pop?.('Passed', A, 28, PAL.cyan); }
     },
     pout(d) {
@@ -222,15 +248,20 @@ export default {
     const K = make();
     K.bomb.visible = K.mark.visible = false;
     X.layer.add(K.bomb, K.mark);
+    // no rides here: whoever sat in one could not be tagged
+    G.vehicles?.clear?.(1e9);
+    X.say('Hot potato', 'Do not hold it when it blows');
   },
   stop() {
     grow();
     wins.clear(); flee.clear();
     panic?.remove();
-    S = el = panic = null;
+    sign?.remove();
+    S = el = panic = sign = null;
   },
 
   update(dt) {
+    G.vehicles?.clear?.(1e9);
     if (X.host) run();
     shrink();
     // faster and higher the less there is left
@@ -265,6 +296,9 @@ export default {
     return { win: l.filter(p => worth(p) == top).map(p => p.id) };
   },
 
+  // rounds won, for the results
+  tally: id => wins.get(id) || 0,
+
   bot(p) {
     if (!S || !live() || out.has(p.id)) return null;
     if (p.id == S.holder) {
@@ -279,7 +313,16 @@ export default {
     const h = P(S.holder);
     if (!h) return null;
     const d = p.p.distanceTo(h.p);
-    if (d > 24) return null;
+    // far from it: go about, and never towards the one who has it
+    if (d > 24) {
+      let q = null, near = 40;
+      for (const o of G.players.values()) {
+        if (o === p || o === h || !o.alive || o.dummy || out.has(o.id)) continue;
+        const l = p.p.distanceTo(o.p);
+        if (l < near) { near = l; q = o; }
+      }
+      return { at: q };
+    }
     let f = flee.get(p.id);
     // each one runs its own way, or they would all go as one
     if (!f) flee.set(p.id, f = { go: V(), t: -9, lean: 0 });
@@ -299,9 +342,10 @@ export default {
   },
 
   hud(root) {
-    root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b></div>`;
-    el = { box: root.firstChild, time: root.querySelector('.mo-po-clock b'), who: root.querySelector('.mo-po-who') };
+    root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b><small class="mo-po-wins" hidden></small></div>`;
+    el = { box: root.firstChild, time: root.querySelector('.mo-po-clock b'), who: root.querySelector('.mo-po-who'), wins: root.querySelector('.mo-po-wins') };
     shown = '';
+    sign ||= makeMark(BOMB, '#ee2f78');
   },
   draw(dt = 0) {
     if (!S) return;
@@ -310,15 +354,17 @@ export default {
     if (!el) return;
     const on = live(), p = on && P(S.holder), s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
     const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
-    const carrier = p ? (p.id == G.me ? 'Pass it on' : p.name + ' has it') : idle;
+    const carrier = p ? (p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it') : idle;
     const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier + ', ' + inside().length + ' left' : carrier;
     const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
-    const sig = cls + s + who;
+    const tally = standing(), sig = cls + s + who + tally;
     if (sig == shown) return;
     shown = sig;
     el.box.className = cls;
     el.time.textContent = s;
     el.who.textContent = who;
+    el.wins.textContent = tally;
+    el.wins.hidden = !tally;
   },
 
   snapshot: () => S && { ...S, out: [...out], wins: Object.fromEntries(wins) },

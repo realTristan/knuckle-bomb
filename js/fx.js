@@ -1210,11 +1210,12 @@ function draw(cam, raw) {
     if (!gold && golden && !me?.golden) gold = golden;
   }
   // a still crosshair needs no redraw at all
-  const moving = show && (hm || flashA || hurtA || speedK || lowHp || pops.length || arcs.length || streak || gold || crown);
+  if (fx.early > 0) fx.early -= raw;
+  const moving = show && (fx.early > 0 || hm || flashA || hurtA || speedK || lowHp || pops.length || arcs.length || streak || gold || crown);
   // closes up with zoom, and the scope has its own
   const zoom = clamp(G.player?.zoom || 0, 0, 1);
   aim += (zoom - aim) * Math.min(1, raw * 16);
-  const key = playing ? 'x' + Math.round(spread * 2) + ' ' + Math.round(aim * 14) + (lens > .4) : '';
+  const key = playing ? 'x' + Math.round(spread * 2) + ' ' + Math.round(aim * 14) + (lens > .4) + Math.round((fx.charge || 0) * 24) + (fx.early > 0) : '';
   if (!moving && !dirty && key == lastKey) return;
   lastKey = key;
   c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -1247,7 +1248,7 @@ function draw(cam, raw) {
     const k = streak.t / 1.5;
     text(streak.txt, W / 2, H * .3, Math.min(streak.s, W / (streak.txt.length * .78)) * springy(streak.t), YEL, streak.r, k > .75 ? (1 - k) * 4 : 1);
   }
-  if (playing) crosshair(W / 2, H / 2, spread * (1 - aim * .45));
+  if (playing && !G.variant?.locked) crosshair(W / 2, H / 2, spread * (1 - aim * .45));
 }
 function hurtArc(a, x, y, cam) {
   A.copy(a.p).sub(camP);
@@ -1304,6 +1305,16 @@ function crosshair(x, y, spread) {
     c2.fillStyle = YEL;
     c2.beginPath(); c2.arc(x, y, 3, 0, 7); c2.fill();
   }
+  // how far a charged weapon is pulled: the ring goes round and turns yellow
+  const q = fx.charge || 0, R = 27 + spread;
+  if (q > 0) {
+    c2.lineCap = 'round';
+    for (const [w, col] of [[q >= 1 ? 12 : 10, INK], [q >= 1 ? 7 : 5, q >= 1 ? YEL : '#fff']]) {
+      c2.strokeStyle = col; c2.lineWidth = w;
+      c2.beginPath(); c2.arc(x, y, R, -Math.PI / 2, Math.PI * (2 * q - .5)); c2.stroke();
+    }
+  }
+  if (fx.early > 0) text('Hold', x, y + R + 14, 18, YEL, 0, Math.min(1, fx.early * 3));
   if (hm) {
     rays(ex, x, y, 8 + hm * 9, 11);
     strokes(seg, 8, INK, Math.min(1, hm * 2)); strokes(seg, 4.5, hmc, Math.min(1, hm * 2));
@@ -1369,7 +1380,10 @@ export function init() {
     kills = now - killT < 4 ? kills + 1 : 1;
     killT = now;
     fx.hitmark('kill');
-    if (kills > 1) fx.streak(STREAK[Math.min(kills, 5)], 40 + Math.min(kills, 6) * 5);
+    if (kills > 1) {
+      fx.streak(STREAK[Math.min(kills, 5)], 40 + Math.min(kills, 6) * 5);
+      SOUND('streak', { own: true, pitch: 1 + (Math.min(kills, 6) - 2) * .12 });
+    }
   });
   G.on('zdie', d => { if (d.by === G.me) fx.hitmark('kill'); });
   G.on('golden', d => { golden = !d.id && d.p ? { p: V(d.p[0], d.p[1], d.p[2]) } : null; });

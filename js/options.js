@@ -4,11 +4,11 @@ import { SKIES } from './weather.list.js';
 // The rules a match can be played with. The host of a room picks them for everybody, see net.js. Plain facts, so anything may import it
 // id: [name, the modes that have it]
 export const SWITCHES = {
-  ups: ['Weapon upgrades', ['match', 'duel', 'practice']],
-  pows: ['Power ups', ['match', 'zombie']],
-  strk: ['Streak items', ['match', 'zombie']],
-  wild: ['Surprise events', ['match']],
-  // off until picked, all the others start on. The third is the line under the name
+  ups: ['Weapon upgrades', ['match', 'duel', 'practice'], 'Your bought upgrades count'],
+  pows: ['Power ups', ['match', 'zombie'], 'Pickups: heal, speed, shield'],
+  strk: ['Streak items', ['match', 'zombie'], 'Fill your meter, get one'],
+  wild: ['Surprise events', ['match'], 'Chaos strikes mid match'],
+  // off until picked, all the others start on. The third of each is the line under the name
   hardcore: ['Hardcore', ['zombie'], 'Limited ammo, no healing, 2x bananas'],
 };
 const OFF = ['hardcore'];
@@ -22,7 +22,8 @@ export const clean = o => ({ ...Object.fromEntries(Object.keys(SWITCHES).map(k =
 export const forMode = (o, mode) => {
   const c = clean(o), out = { ...FULL };
   for (const k in SWITCHES) if (SWITCHES[k][1].includes(mode)) out[k] = c[k];
-  if (mode == 'match') { out.goal = c.goal; out.sky = c.sky; }
+  out.sky = c.sky;
+  if (mode == 'match') out.goal = c.goal;
   // one of the other kinds of a match, with the switches that make sense there
   if (mode == 'match' && c.kind) { out.kind = c.kind; out.goal = 150; for (const k in SWITCHES) if (!KINDS[c.kind].has.includes(k)) out[k] = false; }
   if (mode == 'duel') out.rule = c.rule;

@@ -5,8 +5,9 @@ import { makeAnim, DANCES } from './anim.js';
 import { meshesOf } from './skins/ammo.js';
 import { flier } from './weapons/shots.js';
 import { makeStage } from './locker.fire.js';
+import * as Ends from './skins/ends.js';
 import { MORE } from './guns/index.js';
-import { owns, owned, find, streaks, wallet } from './road.js';
+import { owns, owned, priceOf, streaks, wallet } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
 import { badge } from './career.js';
 import * as ups from './upgrades.js';
@@ -22,6 +23,7 @@ import { sure } from './pop.js';
 import { calm } from './comfort.js';
 import { makeExtras } from './extras/locker.js';
 import { icon, SHAPE } from './icons.js';
+import { HINTS } from './hints.js';
 
 let G, A;
 
@@ -98,12 +100,14 @@ function room() {
   tcam = new THREE.PerspectiveCamera(30, TW / TH, .1, 60);
   tkey = new THREE.Group(); studio.add(tkey);
 }
+// pictures that other files build: 'made:name', name → a model to frame
+export const made = {};
 // true when the meshes and the skin for a picture are here. Otherwise it sends for them
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
   // pets and entrances are built here, nothing to wait for
-  if (key.startsWith('ex:')) return true;
+  if (key.startsWith('ex:') || key.startsWith('made:')) return true;
   const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
   return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && (kind != 'fit' || A.furred(+a, studio)) && meshes;
 }
@@ -179,9 +183,10 @@ function snapOne() {
     it = { g: A.mesh(POWERS[a].mesh) };
     it.g.rotation.set(.15, -.45, 0);
     tcam.position.set(0, 0, 2.6); tcam.lookAt(0, 0, 0);
-  } else if (kind == 'ex') {
-    it = { g: exModel(a, +b) };
-    it.g.rotation.y = .45;
+  } else if (kind == 'ex' || kind == 'made') {
+    it = { g: kind == 'ex' ? exModel(a, +b) : made[a]() };
+    if (kind == 'ex') it.g.rotation.y = .45;
+    else it.drop = () => it.g.traverse(c => c.geometry?.dispose());
     box.setFromObject(it.g);
     const c = box.getCenter(V()), s = box.getSize(tmp), d = Math.max(s.y * 1.15, s.x, s.z) * 2.1;
     tcam.position.set(c.x, c.y + d * .14, c.z + d); tcam.lookAt(c);
@@ -283,6 +288,7 @@ const cloud = (x, y, z, vx, vy, vz, r, life, c, d, heat = 0) => {
 const look = { char: 0, fit: 0, skin: 0 }, stageGuns = new Map();
 let gunKey = 'minigun', shownGun = null;
 function dress(pop) {
+  if (ending) stopEnd();
   if (!M.show) {
     M.show = showMonke(look);
     M.show.g.position.y = -M.half;
@@ -441,8 +447,47 @@ function track(dt) {
   N.pitch += (clamp(-Math.atan2(spot.y, Math.hypot(spot.x, spot.z)), -1.2, 1.2) - N.pitch) * ease;
   N.yawV = 0; N.idle = 0;
 }
+// enough hits, and the skin on show does to him what it does in a match
+// due: the way the last hit came. The hit arrives while the stage plays at being a match, so the show starts in update
+let ending = null, due = null;
+function startEnd(d) {
+  const a = M.show, u = a.rig?.mat.userData.u;
+  if (ending || !Ends.endOf(look.skin) || !u || Ends.running() || !G.monkes?.fadeable) return false;
+  if (!u.uA) G.monkes.fadeable(a.rig.mat, u);
+  a.rig.mat.needsUpdate = true;
+  const p = V(M.p.x, M.p.y - M.half, M.p.z);
+  Ends.stage(scene);
+  // the show moves him in the world, so he leaves the springs for as long as it runs
+  scene.add(a.g);
+  a.g.position.copy(p); a.g.rotation.set(0, 0, 0); a.g.scale.setScalar(1);
+  u.uF.value = 0;
+  ending = Ends.play({ g: a.g, body: a.rig, anim: a.anim, u }, look.skin, {
+    p, yaw: Math.PI, sc: 1, top: tallOf(look), dir: d, force: .8, cam, floor: 0, fx: stage.fx, play: n => play(n, { own: 1 }),
+  });
+  if (!ending) stopEnd();
+  return !!ending;
+}
+function stopEnd() {
+  const was = ending;
+  ending = null;
+  was?.stop();
+  Ends.begin(); Ends.end();
+  Ends.stage(G.scene);
+  if (!M.show) return;
+  M.body.add(M.show.g);
+  M.show.g.position.set(0, -M.half, 0); M.show.g.rotation.set(0, 0, 0); M.show.g.scale.setScalar(1); M.show.g.visible = true;
+}
+function endStep(dt) {
+  Ends.begin();
+  const on = ending.step(dt, 1);
+  Ends.end();
+  if (on) return;
+  stopEnd();
+  puff(M.p, 6, .45);
+  play('pop', { own: 1 });
+}
 function struck(h) {
-  if (M.mode == 'back') return;
+  if (M.mode == 'back' || ending || due) return;
   sore += h.k; M.idle = 0; M.white = 1;
   spot.copy(M.p).addScaledVector(h.d, -.9); spot.y += rr(-.5, .9);
   for (let i = calm ? 1 : 3; i--;) cloud(spot.x, spot.y, spot.z + .3, rr(-4, 4) - h.d.x * 3, rr(0, 5), rr(0, 3), rr(.1, .2) + h.k * .15, .4, h.c[0], h.c[1]);
@@ -452,6 +497,7 @@ function struck(h) {
   M.axv -= 5 * h.k + 2; M.ayv += rr(-4, 4) * h.k; M.p.addScaledVector(h.d, .25 + h.k * .4); act('flail', .35);
   if (sore < 1) return;
   sore = 0;
+  if (M.mode == 'rest' && Ends.endOf(look.skin)) { due = { x: h.d.x, z: h.d.z }; return; }
   puff(spot, 5, .45);
   fling(M, V(h.d.x * (7 + h.k * 6), rr(8, 11), rr(1, 3)));
 }
@@ -460,6 +506,7 @@ function stepHits(dt) {
   const u = M.show?.rig?.mat.userData.u;
   if (u) { M.white = Math.max(0, (M.white || 0) - dt * 7); u.uF.value = M.white * .6; }
   M.small = Math.max(0, (M.small || 0) - dt);
+  if (ending) return;
   M.show.g.scale.setScalar(M.small ? .6 : 1);
   // falling up: on its head and off the floor
   if (M.up > 0 || M.flip) {
@@ -680,7 +727,9 @@ function dom() {
     els.tabs.append(b);
   }
   els.tabs.addEventListener('keydown', e => {
-    const d = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? -1 : 0;
+    // only along the row or the column they stand in, the other way leaves them (js/ui.js)
+    const [a, b] = els.tabs.children, down = b.offsetTop > a.offsetTop + 4;
+    const d = (down ? /Down/ : /Right/).test(e.key) ? 1 : (down ? /Up/ : /Left/).test(e.key) ? -1 : 0;
     if (!d) return;
     const i = (TABS.findIndex(t => t[0] == tab) + d + TABS.length) % TABS.length;
     openTab(TABS[i][0]); els.tabs.children[i].focus();
@@ -712,6 +761,7 @@ function dom() {
   els.cards.before(extras.row);
   els.naming.addEventListener('input', () => showName());
   fireButton(els.fire);
+  els.fire.dataset.hold = '1';   // A on a pad holds it down (js/input.js)
   els.fire.dataset.tip = 'Hold to fire';
   stageEl.addEventListener('pointerdown', down);
   stageEl.addEventListener('pointermove', move);
@@ -744,7 +794,7 @@ function openTab(k) {
   shots.clear();
   cards = list.map(([i, name, key, id, head]) => {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
-    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && (find(id)?.cost || 0).toLocaleString('en-US');
+    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && priceOf(id).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
     b.append(shots.pic(key), label(name));
     const s = el('span', 'cstat');
@@ -756,6 +806,7 @@ function openTab(k) {
       s.append(tier ? 'Reach ' + RANKS[tier].name : price);
     }
     b.append(s);
+    if (k == 'skin' && Ends.endOf(i)) b.dataset.tip = 'Own knockout';
     b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
     // a locked one shows where it waits on the reward road, a rank one is tried on
     b.onclick = () => !no ? choose(b) : tier ? tryOn(i) : G.rewards.open(id);
@@ -781,7 +832,7 @@ function openName() {
   const d = G.save.data, all = [];
   shots.clear();
   picks = []; every = null;
-  const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), (find('tag:' + i)?.cost || 0).toLocaleString('en-US')])
+  const list = part == 'tag' ? STYLES.map((s, i) => [i, s[0], owns('tag', i), priceOf('tag:' + i).toLocaleString('en-US')])
     : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
   // those of a season show once they are yours
   const seen = list.filter(([, name, yours]) => yours || !SEASONAL.has(part + ':' + name));
@@ -801,7 +852,12 @@ function openName() {
       s.append(need);
     }
     b.append(s);
-    b.onclick = () => yours ? rename(i) : part == 'tag' && G.rewards.open('tag:' + i);
+    b.onclick = () => {
+      if (yours) return rename(i);
+      if (part == 'tag') return G.rewards.open('tag:' + i);
+      // a title is earned, its card says how: a shake of the head
+      if (!calm) b.animate([{ translate: '-6px 0' }, { translate: '5px 0' }, { translate: '0 0' }], 220);
+    };
     all.push(b);
     return b;
   });
@@ -876,6 +932,7 @@ function masteryStrip() {
     look.skin = G.save.data.skins[gunKey] = GOLD;
     G.save.write(); wear(); dress('gun'); refresh();
   };
+  next.r.dataset.tip = gold.r.dataset.tip = 'Zombie kills count a quarter';
   box.append(next.r, gold.r);
   strip = { face, next, gold, use, pic: look1 };
   return box;
@@ -911,7 +968,7 @@ function streakRow() {
     b.append(shots.pic(`gun:${k}:0`, 116), label(WEAPONS[k].n), s);
     b.onclick = () => {
       if (!mine(k)) return G.rewards.open('streak:' + k);
-      hold(k); dress('gun');
+      hold(k); dress('gun'); refresh();
       const off = d.streaksOff.includes(k), last = !off && streaks().length < 2;
       G.audio?.ui?.(last ? 'error' : 'equip');
       if (last) { s.textContent = 'Keep one on'; setTimeout(show, 1400); return; }
@@ -994,7 +1051,7 @@ function drawUps() {
   b.disabled = !!why;
   b.dataset.snd = 'none';
   if (why == 'mine') { b.innerHTML = TICK; b.append(at >= ups.STEPS ? 'Fully upgraded' : 'Yours'); }
-  else if (why == 'early') b.append(ups.RANKED(i) ? 'One at a time' : 'Reach ' + ups.rankName(i));
+  else if (why == 'early') b.append(ups.RANKED(i) ? 'Buy the one before' : 'Reach ' + ups.rankName(i));
   else if (why == 'rank') b.append('Reach ' + ups.rankName(i));
   else {
     b.append(i < at ? 'Switch' : 'Upgrade'); b.insertAdjacentHTML('beforeend', BANANA); b.append(many(cost));
@@ -1010,7 +1067,7 @@ function drawUps() {
     (els.ups.querySelector('.buy:not(:disabled)') || els.ups.querySelector('.lku-card[aria-pressed=true]'))?.focus({ preventScroll: true });
   };
   const left = why == 'poor' && cost - wallet();
-  els.ups.replaceChildren(head, rows, ...left ? [el('p', 'more', `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}`)] : [], b);
+  els.ups.replaceChildren(head, rows, el('p', 'more', left ? `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}` : 'Off in Horror and quick 1v1'), b);
   // the one looked at is in view
   const now = rows.children[i];
   rows.scrollTop = now.offsetTop - rows.offsetTop - (rows.clientHeight - now.offsetHeight) / 2;
@@ -1031,6 +1088,7 @@ function choose(c) {
   dress(tab == 'skin' || tab == 'gun' ? 'gun' : 'monke');
   refresh();
 }
+const later = () => G.ui?.toast?.('New weapons next game', '#ffcb1f');
 // wear it right away when the locker was opened in the middle of a game
 function wear(guns) {
   const d = G.save.data, me = G.self();
@@ -1040,8 +1098,12 @@ function wear(guns) {
   // practice may have handed you other weapons, and new clothes do not change those
   if (!guns) return;
   const same = me.load.indexOf(me.w);
-  // a 1v1 gives both the same three
-  if (G.mode == 'duel') return;
+  // a 1v1 gives both the same three, and Horror has none to carry. Hardcore: a gun swapped in would come full
+  if (G.mode == 'duel' || G.mode == 'horror' || G.zombies?.hardcore) return later();
+  // where the mode hands out the weapon there are no three to carry
+  if (G.variant?.weapon) return later();
+  // a mode or a mission that hands out the weapon keeps it in your hands
+  if (G.variant?.weapon?.(me) != null) return;
   // keep the find from a crate in the fourth slot
   me.load = [...d.load, ...me.load.slice(3)];
   if (same >= 0 && me.w != me.load[same]) G.weapons?.select ? G.weapons.select(me.load[same]) : me.w = me.load[same];
@@ -1050,7 +1112,7 @@ function refresh() {
   const d = G.save.data;
   if (tab != 'gun') upping = false;
   els.slots.hidden = tab != 'gun' || upping;
-  els.ups.hidden = !upping; els.cards.hidden = upping; els.up.hidden = tab != 'gun' || upping;
+  els.ups.hidden = !upping; els.cards.hidden = upping; els.up.hidden = tab != 'gun' || upping || !GUNS.includes(gunKey);
   root.classList.toggle('upping', upping);
   els.naming.hidden = tab != 'tag';
   [...els.tabs.children].forEach(b => b.setAttribute('aria-selected', b.dataset.tab == tab));
@@ -1075,6 +1137,7 @@ function refresh() {
     if (worn) b._stat.append(at);
   }
   els.name.textContent = '';
+  const does = tab == 'gun' && HINTS[gunKey]?.[1];
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
   if (every) {
     const b = every.firstChild, why = !owns('skin', look.skin) ? 'Unlock this skin first' : GUNS.every(k => skinOf(d, k) == look.skin) ? 'Already on all guns' : '';
@@ -1083,8 +1146,12 @@ function refresh() {
   }
   els.name.append(c ? c.querySelector('.cname').textContent : tab == 'skin' && look.skin == GOLD ? 'Gold finish' : '');
   if (tab == 'skin' && strip) drawStrip();
-  if (tab == 'gun') { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }
+  if (tab == 'gun' && GUNS.includes(gunKey)) { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }
+  // a streak item has no card in the list to take the name from
+  else if (tab == 'gun') els.name.textContent = WEAPONS[gunKey].n;
+  if (does && !upping) els.name.append(el('small', 'ttl does', does));
   if (c?._no && tab == 'skin') els.name.append(el('small', 'ttl', 'Reach ' + RANKS[tierOf(on)].name));
+  else if (tab == 'skin' && Ends.endOf(on)) els.name.append(el('small', 'ttl', 'Own knockout, try Fire'));
 }
 
 // ---------- module ----------
@@ -1130,6 +1197,8 @@ function start() {
 }
 function stop() {
   G.locker.active = false;
+  if (ending) stopEnd();
+  due = null;
   release();
   stage.clear(); shownGun.g.visible = true;
   F.k = 1; M.small = M.up = M.flip = 0; M.show.g.rotation.z = 0;
@@ -1156,8 +1225,15 @@ export function update(g, raw) {
   st.dance = null;
   if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
   if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
-  M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide;
-  M.show.tick(raw, st);
+  if (due) {
+    if (M.mode == 'rest' && !startEnd(due)) fling(M, V(due.x * 10, 10, 2));
+    due = null;
+  }
+  if (ending) endStep(raw);
+  else {
+    M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide;
+    M.show.tick(raw, st);
+  }
   // its mesh was still on the way
   if (!shownGun.m && A.has(gunKey)) { N.body.remove(shownGun.g); stageGuns.delete(shownGun.id); shownGun = null; dress(); }
   if (shownGun.m?.live) demo(shownGun.m, gunKey);

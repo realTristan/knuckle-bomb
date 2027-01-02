@@ -563,17 +563,22 @@ function drawThings() {
 }
 
 // ---------- night ----------
+// what the weather does to it: how far one sees, and a colour in the fog
+const AIR = { day: [1], night: [.88], rain: [.9, '#101c2e', .4], sand: [.8, '#2c1d10', .6], fog: [.68, '#1c2432', .6] };
 function night(raw) {
   const W = G.world, env = W.env, f = G.scene.fog, r = S().phase == 'wait' ? '' : G.horror.role(G.me), under = W.map.deep && G.cam.position.y < W.map.deep;
   // now and then the sky lights up, and a moment later one hears it
   if ((boltT -= raw) < 0) { boltT = rr(19, 42); bolt = 1; setTimeout(() => { if (dark) G.audio?.play?.('horror_thunder', { own: true, vol: rr(.4, .9) }); }, rr(500, 1800)); }
   bolt = Math.max(0, bolt - raw * 1.9);
   const b = (calm.matches ? .25 : 1) * bolt * (bolt > .72 || bolt < .5 ? 1 : .2);
+  const sky = G.weather?.now || 'day', air = AIR[sky] || AIR.day;
+  if (sky == 'rain') boltT -= raw;   // twice the lightning in the rain
   U.top.value.copy(N.top).lerp(BOLT, b * .5); U.low.value.copy(under ? DEEP : N.low).lerp(BOLT, b * .3);
+  if (air[1] && !under) U.low.value.lerp(K.set(air[1]), air[2]);
   if (S().panic && S().phase == 'hunt' && !calm.matches) U.low.value.lerp(BLOOD, Math.max(0, Math.sin(t * 7)) * .6);
   f.color.copy(U.low.value);
-  f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : sightless() ? BLIND : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18);
-  env.sun.color.copy(N.sun); env.sun.intensity = N.power + b * 2.2;
+  f.near = under ? -4 : N.fog[0]; f.far = under ? 24 : sightless() ? BLIND : N.fog[1] * (r == 'monster' ? 1.45 : r == 'ghost' ? 1.4 : 1) * (1 - gloom * .18) * (r == 'monster' || r == 'ghost' ? (1 + air[0]) / 2 : air[0]);
+  env.sun.color.copy(N.sun); env.sun.intensity = N.power * (sky == 'day' ? 1 : .7) + b * 2.2;
   env.hemi.color.copy(N.up); env.hemi.groundColor.copy(N.down); env.hemi.intensity = N.hemi * (r == 'monster' || r == 'ghost' ? 3 : 1) + b * .9;
   U.dark.value = 1;
   env.clouds.visible = false;

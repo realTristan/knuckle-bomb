@@ -74,7 +74,7 @@ function enter() {
   pick(0);
   stand(0);
   E.poserow.hidden = !rig;
-  E.hint.textContent = G.input?.touch ? 'Drag to look, pinch to fly' : 'Drag to look. WASD, Q and E to fly';
+  E.hint.textContent = G.input?.touch ? 'Drag to look, pinch to fly' : G.input?.pad ? 'Sticks to fly and look, triggers for height' : 'Drag to look. WASD, Q and E to fly';
   G.setScreen('photo');
 }
 function leave() {
@@ -114,7 +114,10 @@ function move(f, s, u) {
 function camera(raw) {
   if (!on) return false;
   const k = (...c) => (c.some(x => held.has(x)) ? 1 : 0), v = 8 * raw;
-  move((k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')) * v, (k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft')) * v, (k('KeyE', 'Space') - k('KeyQ', 'ShiftLeft', 'ShiftRight')) * v);
+  // sticks: left flies, right looks, the triggers go up and down
+  const s = G.input?.pad && G.input.stick, up = s ? !!s.was[7] - !!s.was[6] : 0;
+  if (s) { S.yaw -= s.lx * 2 * raw; S.pitch = clamp(S.pitch - s.ly * 1.6 * raw, -1.5, 1.5); }
+  move((k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (s ? s.y : 0)) * v, (k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (s ? s.x : 0)) * v, (k('KeyE', 'Space') - k('KeyQ', 'ShiftLeft', 'ShiftRight') + up) * v);
   const cam = G.cam;
   cam.position.copy(S.p);
   cam.rotation.set(S.pitch, S.yaw, S.roll, 'YXZ');
@@ -264,7 +267,8 @@ export function init(g) {
   build();
   // registered before ui.js, which would take Esc for the way home
   addEventListener('keydown', e => {
-    if (!on) return;
+    // a pad's made up keys walk the buttons (js/ui.js), its sticks fly
+    if (!on || !e.isTrusted && e.code != 'Escape') return;
     e.stopImmediatePropagation();
     if (e.code == 'Escape' || e.code == 'KeyP') { e.preventDefault(); if (!e.repeat) back(); return; }
     if (e.code == 'Tab' || e.code == 'Enter' || e.ctrlKey || e.metaKey) return;

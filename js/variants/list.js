@@ -8,9 +8,9 @@ export const KINDS = {
   potato: { name: 'Hot potato', text: 'Pass the bomb on', time: 420, has: ['pows'] },
   props: { name: 'Prop hide', text: 'Hide as a thing, or hunt', time: 420, has: [] },
   tower: { name: 'King of the tower', text: 'Hold the top while it breaks', time: 360, has: ['ups', 'pows', 'strk'] },
-  boss: { name: 'Boss raid', text: 'All together against one huge mech', time: 480, has: ['ups', 'pows', 'strk'], not: ['train', 'sky', 'sea', 'ship'] },
+  boss: { name: 'Boss raid', text: 'All together against one huge mech', time: 480, has: ['ups', 'pows', 'strk'], not: ['train', 'sky', 'sea', 'ship', 'subway'] },
   kart: { name: 'Kart chaos', text: 'Four laps, and the track falls apart', time: 420, has: [] },
-  lava: { name: 'Lava race', text: 'First to the flag', time: 420, has: ['pows'], not: ['train', 'sky', 'sea', 'ship'] },
+  lava: { name: 'Lava race', text: 'First to the flag', time: 420, has: ['pows'], not: ['train', 'sky', 'sea', 'ship', 'subway'] },
 };
 export const KEYS = Object.keys(KINDS);
 export const fits = (kind, map) => !KINDS[kind]?.not?.includes(map);

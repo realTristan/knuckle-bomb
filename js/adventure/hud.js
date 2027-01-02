@@ -9,17 +9,29 @@ const el = (t, c, txt) => { const e = document.createElement(t); e.className = c
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v = V();
 
+const timed = S => S.m.par > 0 && S.m.goal.type != 'protect' && S.m.goal.type != 'survive';
+
 export function makeHud(root, S, lives) {
   const line = el('div', 'adv-line'), text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)), count = el('span', 'adv-count'), hearts = el('div', 'adv-hearts'), bars = el('div', 'adv-bars');
   line.append(text, count);
+  // the time left for the second star, where that star is about time
+  const par = timed(S) ? el('span', 'adv-par') : null, time = el('span', '');
+  if (par) {
+    par.innerHTML = icon('star', '', 'inherit');
+    par.append(time);
+    par.dataset.tip = 'Time star';
+    line.append(par);
+  }
   hearts.innerHTML = HEART.repeat(lives);
   hearts.setAttribute('role', 'img');
   root.append(line, hearts, bars);
   const arrow = el('div', 'adv-arrow');
   arrow.innerHTML = ARROW;
+  const dist = el('b', 'adv-far');
+  dist.hidden = true;
   arrow.hidden = true;
   const page = document.getElementById('hud');
-  page?.append(arrow);
+  page?.append(arrow, dist);
   page?.classList.add('adv-on');
   let was = '', boss = [];
   return {
@@ -28,6 +40,12 @@ export function makeHud(root, S, lives) {
       if (S.of && g != 'boss') parts.push(`${Math.min(S.n, S.of)}/${S.of}`);
       if (S.gold) parts.push(`${Math.max(0, Math.round(S.gold.hp * 100))}%`);
       if (S.left > 0) parts.push(clock(Math.ceil(S.left)));
+      count.classList.toggle('hot', !!S.gold?.hot);
+      if (par) {
+        const left = Math.max(0, Math.ceil(S.m.par - (S.end ? S.time : G.time))), t = clock(left);
+        if (time.textContent != t) time.textContent = t;
+        if (!left && !par.classList.contains('lost') && !S.end) { par.classList.add('lost'); G.audio?.ui?.('error'); }
+      }
       const s = parts.join('  '), key = s + S.splats;
       if (key != was) {
         was = key;
@@ -52,7 +70,7 @@ export function makeHud(root, S, lives) {
     // on the thing when it is in view, at the edge of the screen when not
     arrow() {
       const t = S.target, cam = G.cam, me = G.self();
-      if (!t || !me?.alive || S.end) { arrow.hidden = true; return; }
+      if (!t || !me?.alive || S.end) { arrow.hidden = dist.hidden = true; return; }
       v.copy(t).applyMatrix4(cam.matrixWorldInverse);
       const behind = v.z > 0;
       v.applyMatrix4(cam.projectionMatrix);
@@ -68,7 +86,14 @@ export function makeHud(root, S, lives) {
       const px = (x + 1) / 2 * W, py = (1 - y) / 2 * H - (on ? 44 + Math.abs(Math.sin(G.time * 5)) * 10 : 0);
       arrow.hidden = false;
       arrow.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px) rotate(${angle.toFixed(2)}rad)`;
+      // how far, under the arrow
+      const m = Math.round(me.p.distanceTo(t));
+      dist.hidden = m < 12;
+      if (!dist.hidden) {
+        if (dist._m != m) { dist._m = m; dist.textContent = `${m} m`; }
+        dist.style.transform = `translate(${px.toFixed(0)}px,${(py + 24).toFixed(0)}px) translateX(-50%)`;
+      }
     },
-    remove() { arrow.remove(); page?.classList.remove('adv-on'); },
+    remove() { arrow.remove(); dist.remove(); page?.classList.remove('adv-on'); },
   };
 }

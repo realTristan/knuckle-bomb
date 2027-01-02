@@ -12,6 +12,7 @@ import * as comfort from './comfort.js';
 import { calm } from './comfort.js';
 import * as keymap from './keys.js';
 import * as hints from './hints.js';
+import * as holds from './status.js';
 import * as options from './options.js';
 import * as fights from './fights.js';
 import { SKY_NAMES, SKY_ICONS, nextSky } from './weather.list.js';
@@ -256,16 +257,17 @@ ${Object.entries(HALL).map(([s, k]) => `<section class="screen join" data-s="${s
   <div class="scroll"><div class="cols cfg">${[
     group('Controls', picks('pad'), slide('sens'), picks('aim'), tog('autofire', 'Auto fire', 'Shoots when your aim is on somebody'), tog('invert', 'Invert up and down'), '<button class="btn ink cfk-open" data-act="keys" data-snd="open">Keys</button>'),
     group('Picture', picks('quality'), slide('fov', 'How much you see at once'), slide('freeze', 'A tiny stop when a hit lands, offline only'), slide('shake'), tog('blood', 'Blood', 'Red drops, only on your screen')),
-    group('Sound', slide('vol'), slide('music')), group('Game', picks('bots'), tog('chat', 'Quick chat', 'Short messages with T')),
+    group('Sound', slide('vol'), slide('music')), group('Game', picks('bots'), tog('chat', 'Quick chat', 'T, or d-pad down')),
     group('Accessibility', picks('blind'), picks('big'), tog('calm', 'Less motion', 'Calmer screens and effects'))].join('')}</div>
     <div class="cfk" hidden><div class="cfk-top"><h3>Keys</h3><button class="btn ink cfk-reset" type="button">Reset</button><button class="btn yel" data-act="keysdone" data-snd="back">Done</button></div><dl class="keys"></dl></div></div>
 </section>
 <section class="screen panel pause" data-s="pause" hidden>
-  <div class="scroll"><div class="pcols"><div class="pmain"><h2>Paused</h2>
+  <div class="scroll"><div class="pcols"><div class="pmain"><h2>Paused</h2><p class="goeson" hidden>The game goes on</p>
     <div id="pcode" hidden><span class="lab">Room code</span><b class="roomcode"></b><button class="btn white" data-act="copy">${ico('copy')}<span class="copytxt">Copy link</span></button></div>
     <button class="btn yel big" data-act="resume" data-snd="start">Resume</button>
     <button class="btn white" data-act="locker" data-snd="open">Locker</button>
     <button class="btn white" data-act="settings" data-snd="open">Settings</button>
+    <button class="btn white" data-act="restart" data-snd="start" hidden>Restart</button>
     <button class="btn white" data-act="leave" data-snd="back">Leave</button><p class="leaving" hidden></p></div>
     <div class="people" hidden><h3>Players</h3><ul class="plist"></ul><div class="blk" role="status" hidden></div></div>
     <div class="toys" hidden><h3>Weapons</h3><div class="gungrid"></div>
@@ -367,9 +369,19 @@ function choose(k, v) {
   if (k == 'blind' || k == 'big') comfort.apply();
   if (k == 'pad') relabel();
 }
+// between keys and a gamepad the drawings change
+let padded = false;
+function device() {
+  const on = !!G.input?.pad;
+  if (on == padded) return;
+  padded = on;
+  document.body.classList.toggle('padded', on);
+  relabel();
+  if (tips) drawTips();
+}
 // the keys drawn on the screen, after one was changed
 function relabel() {
-  E.slots?.forEach((s, i) => { s.k.textContent = i == 3 ? '4' : short(KEY(i == POW ? 'power' : 'w' + (i + 1))); });
+  E.slots?.forEach((s, i) => { s.k.textContent = i == 3 ? G.input?.pad ? '' : '4' : short(KEY(i == POW ? 'power' : 'w' + (i + 1))); });
   rideOf = null;
 }
 // the page for changing keys, inside the settings
@@ -411,6 +423,8 @@ function sounds() {
   document.addEventListener('input', e => {
     if (e.target.type == 'range' && performance.now() - lastTick > 60) { lastTick = performance.now(); ui('hover'); }
   });
+  // on letting go of the effects slider, one bang to judge it by: the game may be silent behind the menu
+  document.addEventListener('change', e => { if (e.target.dataset?.set == 'vol') ui('level'); });
 }
 
 // ---------- moving between screens ----------
@@ -437,7 +451,9 @@ function setup() {
   for (const b of menu.querySelectorAll('.tiles .mode')) b.setAttribute('aria-pressed', b.dataset.mode == m && (b.dataset.kind || '') == kd);
   H($('.with', side), !l.length);
   for (const b of side.querySelectorAll('[data-who]')) { H(b, !l.includes(b.dataset.who)); b.setAttribute('aria-pressed', b.dataset.who == w); }
-  H($('[data-pick=bots]', side).closest('.seg'), w != 'bots');
+  const lvl = $('[data-pick=bots]', side).closest('.seg');
+  H(lvl, w != 'bots');
+  T(lvl.firstElementChild, m == 'zombie' ? 'Difficulty' : 'Bots');   // it sets how tough the zombies are
   const map = $('.mapb', side);
   H(map, w != 'bots');
   const id = G.maps?.[m] || '';
@@ -493,6 +509,7 @@ function onScreen(s) {
     for (const b of bar.querySelectorAll('[data-to]')) b.toggleAttribute('aria-current', b.dataset.to == s);
   }
   if (lobby()) { sec0.append($('.status'), $('#room')); joinNote(''); hud.hidden = true; }
+  if (toastT) placeToast();
   if (s == 'home') home();
   // a game that runs keeps the bots it began with
   if (s == 'settings') H($('[data-s=settings] [data-pick=bots]').closest('.seg'), !['menu', 'practice', 'den'].includes(G.mode));
@@ -537,7 +554,7 @@ function leaveNet() { made = asking = false; note = ''; try { G.net?.leave?.(); 
 // the first time: what are you playing with? Then on to what you pressed
 let then = null;
 function ask(f) {
-  if (G.save.data.set.pad || G.input?.touch) return f();
+  if (G.save.data.set.pad || G.input?.touch || G.input?.pad) return f();
   then = f;
   G.setScreen('pad');
 }
@@ -570,8 +587,13 @@ const ACT = {
   rank: () => G.setScreen('rank'),
   back,
   resume: () => G.setScreen(null),
+  async restart(b) {
+    if (await pop.sure(b, { title: 'Restart the mission?', yes: 'Restart', no: 'Stay' })) adventure.restart();
+  },
   async leave(b) {
     const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.mode == 'horror' || G.variant);
+    // Menu sits right beside Lobby, and the host takes the room's seat with them
+    if (G.screen == 'results' && G.online && G.isHost && reals().length && !await pop.sure(b, { title: 'Leave the room?', text: 'Your friends are in it.', yes: 'Leave', no: 'Stay', bad: true })) return;
     if (asks && !await pop.sure(b, { title: 'Leave the match?', text: career.costly() ? G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.' : G.online ? 'It goes on without you.' : 'This game ends here.', yes: 'Leave', no: 'Stay', bad: true })) return;
     career.quit(); leaveNet(); if (G.mode != 'menu') G.leave();
   },
@@ -645,7 +667,10 @@ function onKey(e) {
   if (e.code == 'Escape' && optOpen) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return optSheet(false); }
   if (e.code == 'Escape' && blk?.ask) { e.preventDefault(); e.stopImmediatePropagation(); G.audio?.ui?.('back'); return setBlk(null, blk.id); }
   if (!G.screen || e.ctrlKey || e.metaKey || e.altKey) return;
-  const typing = e.target.matches?.('input:not([type=range]):not([type=checkbox])');
+  const text = e.target.matches?.('input:not([type=range]):not([type=checkbox])');
+  // a gamepad cannot type, so it must not get stuck in a text box: B lets go, the d-pad walks on
+  if (text && !e.isTrusted && e.code == 'Escape') { e.preventDefault(); e.target.blur(); return; }
+  const typing = text && e.isTrusted;
   if (e.code == 'Escape' || e.code == 'KeyP' && G.screen == 'pause') {
     if (typing && e.target.value) { e.target.value = ''; e.preventDefault(); return; }
     if (e.repeat || G.screen == 'home' && !pickMode || G.screen == 'results') return;
@@ -656,8 +681,10 @@ function onKey(e) {
   }
   // arrows move to the closest control in that direction
   const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
-  if (!D || typing || e.target.type == 'range' && D[0] || (e.target.getAttribute?.('role') == 'tab' || e.target.closest?.('.rail')) && D[0]) return;
-  const sec = $('#maps').hidden ? $(`[data-s=${G.screen}]`, menu) : $('#maps'), at = document.activeElement?.getBoundingClientRect();
+  if (!D || typing || e.target.type == 'range' && D[0] || e.target.closest?.('.rail') && D[0] || e.target.getAttribute?.('role') == 'tab' && along(e.target, D)) return;
+  // whatever lies on top has the arrows to itself
+  const top = [$('#pt-sheet'), $('#maps'), $('#wa-ask')].find(s => s && !s.hidden);
+  const sec = top || (G.screen == 'photo' ? $('#ph-box') : $(`[data-s=${G.screen}]`, menu)), at = document.activeElement?.getBoundingClientRect();
   if (!sec || !at) return;
   e.preventDefault();
   if (!sec.contains(document.activeElement)) { ($('.btn.yel.big', sec) || $('button', sec))?.focus(); return; }
@@ -673,6 +700,11 @@ function onKey(e) {
   best?.focus();
 }
 
+// a column or a row of tabs: is the arrow along it? The other way leaves the tabs
+function along(tab, D) {
+  const [a, b] = tab.parentElement.children;
+  return !!(b && b.offsetTop > a.offsetTop + 4 ? D[1] : D[0]);
+}
 // ---------- online ----------
 function joinNote(t, bad) {
   // who you just blocked, when that also took you out of the room
@@ -684,7 +716,7 @@ function joinNote(t, bad) {
 const WHY = {
   closed: 'That room is closed now', lost: 'Connection lost', nobody: 'Nobody came, so the room closed', full: 'That room is full', early: 'Not started yet', 'not found': 'No room with that code', version: 'Refresh the page', 'old host': 'Ask the host to refresh the page',
   many: 'Too many tries. Wait a minute', today: 'Online play is full for today', removed: 'You were taken out of that room',
-  unavailable: 'Online play is not open yet', away: 'You were away for too long',
+  unavailable: 'Online play is not open yet', away: 'You were away for too long', 'no watching': 'A 1v1 cannot be watched',
 };
 const SAY = { finding: 'Looking for players', making: 'Opening your room', joining: 'Joining', alone: 'Looking for players', again: 'Connection lost, trying again' };
 let asking = false, note = '', noteT = 0;
@@ -813,11 +845,13 @@ function drawOpts() {
     for (const n of options.GOALS) { const b = el('button', '', n); b.type = 'button'; b.dataset.act = 'goal'; b.dataset.v = n; b.dataset.o = 'g' + n; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-pressed', n == o.goal); d.append(b); }
     d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Bananas to win');
     s.append(el('span', '', 'First to'), d); rows.append(s);
-    // the weather: one button that steps to the next
+  }
+  // the weather: one button that steps to the next. Every mode has it
+  {
     const w = el('div', 'wx-row'), b = el('button', 'btn wx-btn'), k = o.sky || 'mix';
     b.type = 'button'; b.dataset.o = 'sky'; b.dataset.snd = 'press'; b.disabled = fixed; b.setAttribute('aria-label', 'Weather: ' + SKY_NAMES[k]);
     if (!fixed) b.dataset.tip = 'Press for the next one';
-    b.innerHTML = SKY_ICONS[k]; b.append(el('span', '', SKY_NAMES[k])); b.onclick = () => setOpt('sky', nextSky(k));
+    b.innerHTML = SKY_ICONS[k]; b.append(el('span', '', SKY_NAMES[k])); b.onclick = () => setOpt('sky', nextSky(k, lobby() && G.net?.room ? G.net.room.map : G.maps[mode], mode));
     w.append(el('span', '', 'Weather'), b); rows.append(w);
   }
   if (mode == 'duel' && !pub) rows.prepend(fights.ruleRow(o.rule, fixed, v => setOpt('rule', v)));
@@ -856,18 +890,14 @@ function party(r) {
   if (go.disabled != stuck) go.disabled = stuck;
   if (stuck) go.dataset.tip = 'Needs two players'; else delete go.dataset.tip;
   if (note && performance.now() > noteT) note = '';
-  T($('.rsay', box), !r ? '' : note || (!r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
-  for (const b of menu.querySelectorAll('[data-lbots]')) { b.setAttribute('aria-pressed', b.dataset.lbots == (r?.bots ? G.save.data.set.bots : '')); b.disabled = !r?.host; if (b.disabled) b.dataset.tip = 'The host picks'; else delete b.dataset.tip; }
+  T($('.rsay', box), !r ? '' : note || (G.net.viewer ? 'Waiting for the next match' : !r.host ? `Waiting for ${chief?.name || 'the host'} to start` : n < 2 ? r.duel ? 'Waiting for a friend' : 'Waiting for friends' : 'Ready when you are'));
+  // in Zombies the level is the difficulty, bots or not, and the first button only says whether there are bots
+  T($('.withbots>span', box), zombie ? 'Difficulty' : 'Bots');
+  for (const b of menu.querySelectorAll('[data-lbots]')) { const v = b.dataset.lbots; if (!v) T(b, zombie ? 'No bots' : 'Off'); b.setAttribute('aria-pressed', !!r && (zombie ? (v ? v == r.level : !r.bots) : v == (r.bots ? r.level : ''))); b.disabled = !r?.host; if (b.disabled) b.dataset.tip = 'The host picks'; else delete b.dataset.tip; }
   drawOpts();
   // how good the bots are: the host picks, the others only see it. A 1v1 lobby has none
   const lv = $('.lset .seg', box);
   H(lv, !r || r.duel && !r.random || !r.host && (r.random || !r.bots && !r.zombie));
-  if (r) for (const b of lv.querySelectorAll('button')) {
-    const on = String(b.dataset.v == r.level);
-    if (b.getAttribute('aria-pressed') != on) b.setAttribute('aria-pressed', on);
-    if (b.disabled == !!r.host) b.disabled = !r.host;
-    if (!r.host) b.dataset.tip = 'The host picks'; else delete b.dataset.tip;
-  }
   H($('.hcmark', box), !(r?.zombie && r.opts?.hardcore));
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
@@ -919,6 +949,8 @@ async function copy() {
   menu.querySelectorAll('.copytxt').forEach(e => { e.textContent = ok ? 'Copied' : 'No luck'; });
   clearTimeout(copied);
   copied = setTimeout(() => menu.querySelectorAll('.copytxt').forEach(e => { e.textContent = e.dataset.say || 'Copy link'; }), 1600);
+  // on a phone the link can go straight to a chat, without leaving the page
+  if (G.input?.touch && G.net?.link) navigator.share?.({ url: G.net.link }).catch(() => {});
 }
 
 // ---------- pause and the practice toys ----------
@@ -926,9 +958,13 @@ function pause() {
   const prac = G.mode == 'practice', sec = $('[data-s=pause]');
   C(sec, 'prac', prac);
   netLook();
+  // online nothing waits for me
+  T($('.pmain h2'), G.online ? 'Menu' : 'Paused'); H($('.goeson'), !G.online);
   // the locker stops the game loop, which the others in an online match would notice
-  $('.pmain [data-act=locker]').hidden = G.online;
+  const lk = $('.pmain [data-act=locker]');
+  lk.disabled = G.online; T(lk, G.online ? 'Locker: solo only' : 'Locker');
   $('.toys').hidden = !prac;
+  $('.pmain [data-act=restart]').hidden = G.variants?.id != 'adventure';
   if (!prac) return;
   const grid = $('.gungrid'), chips = $('.chips');
   const shots = !grid.children.length && lazy($('.pause .scroll'));
@@ -1083,26 +1119,41 @@ function rankRow(p, i) {
 function wonBy() {
   const k = G.rules.results?.kind, t = k?.team;
   if (!k) return '';
-  if (G.variants.sides) return t < 0 ? 'A draw' : t == G.variants.team(G.me) ? 'Your team wins!' : G.variants.TEAMN[t] + ' wins!';
+  if (G.variants.sides) {
+    const s = k.score || [0, 0];
+    if (t < 0) return `A draw ${s[0]}-${s[1]}`;
+    // level on points: the bananas decided it
+    return (t == G.variants.team(G.me) ? 'Your team wins' : G.variants.TEAMN[t] + ' wins') + (s[0] == s[1] ? ' on bananas' : ` ${s[t]}-${s[1 - t]}`) + '!';
+  }
+  if (G.variants.id == 'boss') return k.win.length ? 'Mech destroyed!' : 'The mech wins';
   const l = k.win.map(i => G.players.get(i)).filter(Boolean);
-  return k.win.includes(G.me) ? l.length > 1 ? 'You survived' : 'You win!' : l.length == 1 ? l[0].name + ' wins!' : l.length ? 'Match over' : 'You lost';
+  return k.win.includes(G.me) ? l.length > 1 ? 'Shared win!' : 'You win!' : l.length == 1 ? l[0].name + ' wins!' : l.length ? 'Match over' : 'You lost';
 }
 function results() {
   rows = ranksNow();
-  const duel = G.mode == 'duel' && !G.cup?.on, zombie = G.mode == 'zombie', win = rows[0], at = rows.findIndex(p => p.id == G.me);
+  const duel = G.mode == 'duel' && !G.cup?.on, zombie = G.mode == 'zombie', win = rows[0];
   const waves = zombie ? held ?? Math.max(0, (G.zombies?.s?.wave | 0) - 1) : 0;
   H($('.newrec'), !(zombie && stats.isRecord()));
   // the two best waves, side by side
   const [best, hard] = stats.bests();
-  H($('.hcbest'), !zombie || !hard);
-  T($('.hcbest'), `Best wave ${best}, Hardcore ${hard}`);
-  $('.wintitle').textContent = wonBy() || (zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You survived' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!');
+  // somebody got out: the line says who, and who was left
+  const esc = zombie ? G.escape?.result() : null, some = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  H($('.hcbest'), !zombie || !best && !hard && !esc);
+  T($('.hcbest'), esc ? `Out: ${some(esc.out)}${esc.left.length ? `. Left: ${some(esc.left)}` : ''}` : hard ? `Best wave ${best}, Hardcore ${hard}` : `Best wave ${best}`);
+  // a kind decided by rounds shows them, beside the bananas
+  const rounds = G.rules.results?.kind && G.variant?.tally;
+  if (rounds) {
+    const won = p => +G.rules.results.kind.win.includes(p.id);
+    rows = rows.map(p => ({ ...p, score: rounds(p.id), dmg: p.score })).sort((a, b) => won(b) - won(a) || b.score - a.score || b.dmg - a.dmg);
+  }
+  $('.wintitle').textContent = wonBy() || (esc?.me ? `You escaped at wave ${esc.wave}` : zombie ? `You held out ${waves} ${waves == 1 ? 'wave' : 'waves'}` : !win ? 'Match over' : G.mode == 'horror' ? G.rules.results?.won ? 'You win!' : 'Game over' : win.id == G.me ? 'You win!' : win.name + ' wins!');
+  const at = rows.findIndex(p => p.id == G.me);
   const show = rows.map((p, i) => [p, i]).filter(([p, i]) => i < 5 || i == at || reals().some(q => q.id == p.id));
   if (!reals().length && show.length > 5) show.splice(4, 1);
   C($('.ranks'), 'soc', reals().length);
-  C($('.results'), 'two', duel);
+  C($('.results'), 'two', duel || rounds);
   const lbn = $('.lbn');
-  if (duel) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', 'Damage')); else lbn.textContent = zombie ? 'Kills' : G.mode == 'horror' ? 'Most bananas' : 'Leaderboard';
+  if (duel || rounds) lbn.replaceChildren(el('span', '', 'Rounds'), el('span', '', duel ? 'Damage' : 'Bananas')); else lbn.textContent = zombie ? 'Kills' : G.mode == 'horror' ? 'Most bananas' : 'Leaderboard';
   $('.ranks').replaceChildren(...show.map(([p, i]) => rankRow(p, i)));
   rewards.takeHome($('.mine', $('.earn')), $('.news'));
   career.panel($('.rankbox'));
@@ -1264,6 +1315,7 @@ function leaveMenuCam() {
 }
 
 // ---------- HUD ----------
+let early = false;   // a banner said while this match was being set up
 let lbT = 0, feed = [], bannerT = 0, toastT = 0, killer = null, tips = null, startP = V(), lastHp = 100, tabSig = '';
 const live = () => G.rules?.ranks?.() || [...G.players.values()].filter(p => !p.dummy).sort((a, b) => b.score - a.score);
 function board() {
@@ -1316,7 +1368,7 @@ function hudFrame(raw) {
   const duel = G.mode == 'duel', horror = G.mode == 'horror', zombie = G.mode == 'zombie';   // those two have a hud.js of their own on top
   H(E.hard, !(zombie && G.zombies?.hardcore));
   C(hud, 'haunted', horror); C(hud, 'undead', zombie); C(hud, 'duelling', duel); H(E.duel, !duel);
-  if (duel) duelFrame(raw); else H(E.count, true);
+  if (duel) duelFrame(raw);
   H(E.tab, !I.score || duel); C(hud, 'tabbed', I.score && !duel);
   if (!duel && (lbT -= raw) < 0 || I.score && E.tab._was != I.score) { lbT = .2; board(); }
   E.tab._was = I.score;
@@ -1326,6 +1378,7 @@ function hudFrame(raw) {
   const other = match && !G.variants.normal;
   C(hud, 'other', other);
   T(E.goal, other ? G.variants.name : match ? 'First to ' + G.goal : 'Practice'); H(E.word, !match || other);
+  if (!duel) ending(match && !other && G.phase == 'play', left);
   const on = G.chaos?.active, nx = G.chaos?.next;
   H(E.chaos, !on && !(nx && match));
   if (on) {
@@ -1343,13 +1396,20 @@ function hudFrame(raw) {
   // on a wall the lower bar is the strength left in the arms
   const arms = !car && me.move == 'climb' ? G.player.arms : -1;
   B(E.fub, car ? car.fuel : arms >= 0 ? arms : me.fuel); C(hud, 'driving', car); C(hud, 'arms', arms >= 0);
-  // what the mech has ready
-  const mech = car?.kind == 'mech';
-  H(E.ab, !mech);
-  if (mech) [1 - clamp((car.dashCd || 0) / 2.6, 0, 1), 1 - clamp((car.bombT || 0) / 5, 0, 1)].forEach((k, i) => { const e = E.ab.children[i]; e.style.setProperty('--k', k.toFixed(2)); C(e, 'on', k >= 1); });
+  // what the mech, the tank and the chopper have ready
+  const arm = car && ARM[car.kind], ready = (e, k) => { e.style.setProperty('--k', k.toFixed(2)); C(e, 'on', k >= 1); };
+  H(E.ab, !arm);
+  C(hud, 'nofuel', car && (car.kind == 'tank' || car.kind == 'chopper'));
+  if (arm) {
+    const [dash, big] = E.ab.children, mech = car.kind == 'mech';
+    if (E.ab._k !== car.kind) { E.ab._k = car.kind; big.querySelector('svg').innerHTML = `<path d="${arm[1]}"/>`; big.querySelector('b').textContent = arm[0]; }
+    H(dash, !mech);
+    if (mech) ready(dash, 1 - clamp((car.dashCd || 0) / 2.6, 0, 1));
+    ready(big, 1 - clamp((car[arm[2]] || 0) / arm[3], 0, 1));
+  }
   // weapons
   // in a car the ammo box shows what the car can still take
-  const a = car ? Math.max(0, Math.ceil(car.hp)) : ammoOf(me);
+  const a = car ? Math.max(0, Math.ceil(car.hp)) : WEAPONS[me.w]?.power ? 1 : ammoOf(me);
   T(E.wn, car ? car.kind[0].toUpperCase() + car.kind.slice(1) : WEAPONS[me.w]?.n || '');
   if (a == null) { if (E.am._t !== 'inf') { E.am._t = 'inf'; E.am.innerHTML = ico('inf'); } } else T(E.am, String(a));
   // in Hardcore Zombies also what is left to load
@@ -1363,37 +1423,50 @@ function hudFrame(raw) {
     if (k) setPic(s.p, `gun:${k}:${skinOf(me.look, k)}`, 1);
   }
   const P = E.slots[POW], m = Math.round(clamp(me.power ? 100 : me.meter, 0, 100));
+  // a kind without streak items has no box for one
+  H(P.d, !!G.variant && options.KINDS[G.variants.id]?.has.includes('strk') === false);
+  H(P.d, !me.power && (G.net?.opts.strk === false || G.variants.streaks?.() === false));
   C(P.d, 'full', m >= 100); C(P.d, 'has', me.power); C(P.d, 'on', !!me.power && me.w == me.power);
   if (P.v !== m) { P.v = m; P.m.style.transform = `scaleY(${m / 100})`; }
   if (me.power) setPic(P.p, `gun:${me.power}:0`, 1);
   // messages
   if (bannerT && now > bannerT) { bannerT = 0; H(E.banner, true); }
-  if (toastT && now > toastT) { toastT = 0; H(E.toast, true); }
   while (feed.length && now > feed[0].t) feed.shift().e.remove();
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
   H(E.hint, !h);
-  if (h) { T(E.hintK, h.key && h.key != 'E' ? h.key : short(KEY('use'))); T(E.hintT, h.text || h); }
+  G.ui.now = h;
+  // a hint may name another action than Use
+  if (h) { T(E.hintK, h.act ? short(KEY(h.act)) : h.key && h.key != 'E' ? h.key : short(KEY('use'))); T(E.hintT, h.text || h); H(E.hintK, h.key === ''); C(E.hint, 'nokey', h.key === ''); }
   // waiting to come back
   const own = horror || zombie;   // they say themselves what it means to be out
-  H(E.dead, me.alive || duel || own); H($low, !me.alive && !own); H(E.banner, !me.alive && !duel && !own || !bannerT);
+  H(E.dead, me.alive || duel || own); H($low, !me.alive && !own); H(E.banner, !me.alive && !duel && !own && !G.variant || !bannerT);
   if (!me.alive) {
     const s = Math.max(0, me.respawnAt - G.time);
-    T(E.ds, s > .05 ? 'Back in ' + Math.ceil(s) : 'Here we go');
+    // a mode that keeps me out says so, no countdown that starts over and over
+    T(E.ds, G.variant && G.variants.deadText(me) || (s > .05 ? 'Back in ' + Math.ceil(s) : 'Here we go'));
   } else killer = null;
+  if (toastT) placeToast();
   rideFrame(car);
   if (tips && !car) tipFrame(I);
   // what the weapon in hand does, the first time. Below about 700 high there is no room next to the other lines
   hints.frame($low, me, !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden && G.H < 700, cap);
+  holds.frame(me, cap);
 }
 let looked = 0, rideT = 0, rideOf = null, $clock, $low, $next;
 function kick(e, c) { e.classList.remove(c); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add(c))); }
 // what the keys do in the thing you sit in, for the first seconds of every ride
-const wasd = () => ['fwd', 'left', 'back', 'right'].map(KEY), up = () => [KEY('jump')], low = () => [KEY('slide')];
+const wasd = () => G.input?.pad ? [KEY('fwd')] : ['fwd', 'left', 'back', 'right'].map(KEY), up = () => [KEY('jump')], low = () => [KEY('slide')];
+// the big gun of a ride: name, picture, its timer and how long that takes
+const ARM = {
+  mech: ['Missiles', 'M12 2c3 3 4 6 4 10v3H8v-3c0-4 1-7 4-10zM8 12l-3 5h3M16 12l3 5h-3M12 18v4', 'bombT', 5],
+  tank: ['Shell', 'M8 21V9c0-3 1.500-5 4-7 2.500 2 4 4 4 7v12zM8 16h8', 'gunT', 1.25],
+  chopper: ['Bomb', 'M11 7a7 7 0 100 14 7 7 0 000-14zM15 8l3-3M18 5l3 1M18 5l-1-3', 'bombT', .9],
+};
 const RIDE = {
   buggy: () => [[wasd(), 'Drive'], [up(), 'Boost'], [low(), 'Drift'], [trig(), 'Fire']],
   tank: () => [[wasd(), 'Drive'], [trig(), 'Fire']],
-  mech: () => [[wasd(), 'Walk'], [up(), 'Jets'], [low(), 'Dash'], [trig(), 'Smash'], [[KEY('zoom')], 'Missiles']],
+  mech: () => [[wasd(), 'Walk'], [up(), 'Jets'], [low(), 'Dash or slam'], [trig(), 'Smash'], [[KEY('zoom')], 'Missiles']],
   boat: () => [[wasd(), 'Steer'], [up(), 'Boost'], [low(), 'Sharp turn'], [trig(), 'Fire']],
   chopper: () => [[wasd(), 'Fly'], [up(), 'Up'], [low(), 'Down'], [trig(), 'Fire'], [[KEY('zoom')], 'Bomb']],
 };
@@ -1403,18 +1476,21 @@ function rideFrame(car) {
   if (car !== rideOf) {
     rideOf = car;
     rideT = now + 7000;
-    if (car) E.ride.innerHTML = [...RIDE[car.kind]?.() || [], [[KEY('use')], 'Get out']].map(([k, n]) => `<span>${k.map(cap).join('')}<b>${n}</b></span>`).join('');
+    // ground that drives its own way (Kart chaos) has its own keys, and nobody gets out
+    const own = G.surface?.keys?.map(([a, n]) => [[...new Set(a.map(KEY))], n]);
+    if (car) E.ride.innerHTML = (own || [...RIDE[car.kind]?.() || [], [[G.input?.pad ? 'Y' : KEY('reload')], 'Horn'], ...G.variant?.locked ? [] : [[[KEY('use')], 'Get out']]]).map(([k, n]) => `<span>${k.map(cap).join('')}<b>${n}</b></span>`).join('');
   }
   if (car) startP.copy(me.p);
   H(E.ride, !car || now > rideT);
 }
+// what stands close by: its name and what it does. Only a vehicle has a key, the rest (key '') is walked into
 function nearby() {
   if (G.vehicles?.of?.(me.id)) return null;
-  for (const v of G.vehicles?.list || []) {
-    const p = v.p || v.pos;
-    if (p && !v.driver && !v.dead && p.distanceToSquared(me.p) < 20) return v.kind == 'chopper' ? 'Fly' : 'Drive';
-  }
-  return null;
+  return G.vehicles?.label?.(me) || G.powers?.near?.(me) || G.rules?.near?.(me) || G.world?.map?.near?.(me) || null;
+}
+function drawTips() {
+  const tip = (k, keys, word) => { E.tipEl[k].innerHTML = keys.map(cap).join('') + `<b>${word}</b>`; };
+  tip('move', wasd(), 'Move'); tip('fly', up(), 'Hold to fly'); tip('fling', [KEY('fling')], 'Fling off walls'); tip('zoom', [KEY('zoom')], 'Zoom'); tip('fire', trig(), 'Fire');
 }
 function tipFrame(I) {
   if (tips.move && me.p.distanceToSquared(startP) > 16) done('move');
@@ -1435,8 +1511,9 @@ const CAUSES = (() => {
   const o = {}, set = (ic, keys) => { for (const [k, n] of Object.entries(keys)) o[k] = [ic, n]; };
   set('car', { buggy: 'Run over', tank: 'Tank shell', chopper: 'Chopper', boat: 'Run over', mech: 'Mech', train: 'Hit by a train', rails: 'Hit by a train', tunnel: 'Hit by a train' });
   set('flame', { lava: 'Melted', magma: 'Melted', flame: 'Burnt', meteor: 'Meteor', pump: 'Blown up', barrel: 'Blown up', gas: 'Blown up', boom: 'Blown up', bomb: 'Blown up', tower: 'Blown up' });
-  set('jump', { slam: 'Flattened', fall: 'Fell', fling: 'Flung', spike: 'Spiked', boulder: 'Flattened', icicle: 'Iced', duck: 'Stomped', zsmash: 'Flattened' });
-  set('head', { shark: 'Eaten', croc: 'Eaten', void: 'Lost in space', zombie: 'Eaten' });
+  set('jump', { piano: 'Flattened', slam: 'Flattened', fall: 'Fell', fling: 'Flung', spike: 'Spiked', boulder: 'Flattened', icicle: 'Iced', duck: 'Stomped', zsmash: 'Flattened' });
+  set('flame', { nuke: 'Nuked' });
+  set('head', { shark: 'Eaten', croc: 'Eaten', void: 'Lost in space', zombie: 'Eaten', claws: 'Clawed', bite: 'Eaten', strings: 'Strung up' });
   return o;
 })();
 function splat({ id, by, w, head }) {
@@ -1450,7 +1527,7 @@ function splat({ id, by, w, head }) {
     E.dk.querySelector('canvas')?.remove();
     if (a && WEAPONS[w]) E.dk.append(pic(`gun:${w}:0`, 116, 1));
     E.dk.querySelector('.ico')?.remove();
-    if (a && !WEAPONS[w] && CAUSES[w]) E.dk.insertAdjacentHTML('beforeend', ico(CAUSES[w][0]));
+    if ((!a || !WEAPONS[w]) && CAUSES[w]) E.dk.insertAdjacentHTML('beforeend', ico(CAUSES[w][0]));
   }
   if (G.mode == 'duel') return;
   const li = el('li', id == G.me || by == G.me ? 'me' : ''), N = p => {
@@ -1459,7 +1536,7 @@ function splat({ id, by, w, head }) {
     return s;
   };
   if (a && a != b) li.append(N(a));
-  if (WEAPONS[w]) li.append(pic(`gun:${w}:0`, 116, 1)); else if (CAUSES[w]) li.insertAdjacentHTML('beforeend', ico(CAUSES[w][0]));
+  if (WEAPONS[w] && (a || !CAUSES[w])) li.append(pic(`gun:${w}:0`, 116, 1)); else if (CAUSES[w]) li.insertAdjacentHTML('beforeend', ico(CAUSES[w][0]));
   if (head) li.insertAdjacentHTML('beforeend', ico('head'));
   li.append(N(b));
   E.feed.append(li);
@@ -1469,12 +1546,47 @@ function splat({ id, by, w, head }) {
 function toast(t, c) {
   T(E.toast, String(t)); E.toast.style.color = c || '';
   H(E.toast, false); toastT = performance.now() + 2200;
+  placeToast();
   if (!calm) kick(E.toast, 'in');
+}
+// one toast that is always seen: over a menu when the HUD is away, inside the death box when the column under it is
+function placeToast() {
+  // watching hides the death box by its style, and a 1v1 has none
+  const box = !E.dead.hidden && E.dead.offsetWidth > 0, away = hud.hidden || !box && $low.hidden, to = away ? document.body : box ? E.dead : $low;
+  C(E.toast, 'loose', away);
+  if (E.toast.parentElement != to) { if (to == $low) to.insertBefore(E.toast, E.ride); else to.append(E.toast); }
+}
+// Q with nothing to give: a sound, a shake, and why
+function noPower(t) {
+  const d = E.slots[POW].d;
+  if (d.hidden) return;
+  G.audio?.ui?.('error');
+  if (!calm) d.animate({ translate: ['0', '-7px', '7px', '0'] }, 250);
+  if (t) toast(t);
 }
 function banner(t, sub) {
   T(E.banner.firstChild, String(t)); T(E.banner.lastChild, sub ? String(sub) : ''); H(E.banner.lastChild, !sub);
-  H(E.banner, !!G.self() && !G.self().alive && !['duel', 'horror', 'zombie'].includes(G.mode)); bannerT = performance.now() + 2600;
+  // somebody who is out still hears how a special match goes
+  H(E.banner, !!G.self() && !G.self().alive && !G.variant && !['duel', 'horror', 'zombie'].includes(G.mode)); bannerT = performance.now() + 2600;
+  early = true;
   if (!calm) kick(E.banner, 'in');
+}
+// the end of a match is near: who is about to win and the half minute are said once, the last seconds are counted
+let nearSaid = {}, nearSec = 0;
+function ending(on, left) {
+  const sec = on && left > 0 && left <= 5 ? Math.ceil(left) : 0;
+  H(E.count, !sec || !me.alive);
+  if (sec && sec != nearSec) { T(E.countS, ''); T(E.countN, String(sec)); G.audio?.play?.('countdown', { own: 1 }); if (!calm) kick(E.countN, 'in'); }
+  nearSec = sec;
+  if (!on) return;
+  if (!nearSaid.time && left <= 30 && left > 5) { nearSaid.time = true; banner('30 seconds'); G.audio?.play?.('siren', { own: 1 }); }
+  const top = G.rules?.leader?.();
+  if (!nearSaid.goal && top && top.score >= G.goal - 20 && top.score < G.goal) {
+    nearSaid.goal = true;
+    const n = Math.ceil(G.goal - top.score);
+    banner(top == me ? `You need ${n}` : `${top.name} needs ${n}`, 'To win');
+    G.audio?.play?.('siren', { own: 1 });
+  }
 }
 // ---------- 1v1 ----------
 let goT = 0, wasPhase = '', wasN = 0;
@@ -1504,36 +1616,43 @@ function duelFrame(raw) {
   wasN = n;
   // somebody's line broke: the fight stands still and the seat is kept for ten seconds
   const held = D.away != null;
-  H(E.count, !n && !goT && !held);
+  // on time the damage decides: said while it can still be changed
+  const late = D.phase == 'fight' && t > 0 && t < 10 && !goT;
+  H(E.count, !n && !goT && !held && !late);
   if (held) {
     T(E.countS, 'Waiting for ' + (D.away == G.me ? 'you' : D.who?.[D.away]?.name || G.players.get(D.away)?.name || 'them'));
     T(E.countN, String(Math.ceil(clamp(10 - (D.waitT || 0), 0, 10))));
-  } else if (n) { T(E.countS, 'Round ' + (D.round || 1)); T(E.countN, String(n)); } else if (goT) { T(E.countS, ''); T(E.countN, 'Go'); }
+  } else if (n) { T(E.countS, D.round > 1 ? 'Round ' + D.round : 'First to 5 rounds'); T(E.countN, String(n)); } else if (goT) { T(E.countS, ''); T(E.countN, 'Go'); }
+  else if (late) { T(E.countS, `Most damage wins: ${Math.round(D.dmg?.[left?.id] || 0)} to ${Math.round(D.dmg?.[he?.id] || 0)}`); T(E.countN, ''); }
 }
 function roundOver({ win, why }) {
   if (G.mode != 'duel') return;
   const d = G.rules?.duel?.dmg || {}, p = G.players.get(win), [x, y] = G.cup?.on ? G.rules.duel.ids : [G.me, rival()?.id], a = Math.round(d[x] || 0), b = Math.round(d[y] || 0);
   if (why == 'left') return banner(win == G.me ? 'You win' : 'They win', win == G.me ? 'They left' : '');
   const more = why == 'time' && a != b ? `Damage ${Math.max(a, b)} to ${Math.min(a, b)}` : why == 'coin' ? 'Coin toss' : '';
-  banner(!p ? 'Draw' : win == G.me ? 'You win the round' : p.name + ' wins the round', p ? more : 'Play it again');
+  const D = G.rules?.duel, point = p && Object.values(D?.wins || {}).includes((D?.best || 5) - 1) && !Object.values(D.wins).includes(D.best || 5);
+  banner(!p ? 'Draw' : win == G.me ? 'You win the round' : p.name + ' wins the round', p ? [more, point && 'Match point'].filter(Boolean).join(', ') : 'Play it again');
 }
 
 function started({ mode }) {
   for (const f of feed) f.e.remove();
-  feed = []; bannerT = toastT = 0; killer = null; lbT = 0; lastHp = 100; tabSig = '';
-  H(E.banner, true); H(E.toast, true); H(E.dead, true); H(E.hint, true);
+  feed = []; toastT = 0; killer = null; lbT = 0; lastHp = 100; tabSig = '';
+  // what the kind of match said in its start stays up
+  if (!early) { bannerT = 0; H(E.banner, true); }
+  H(E.toast, true); H(E.dead, true); H(E.hint, true);
+  nearSaid = {}; nearSec = 0;
   leaveMenuCam();
   me = G.self();
   const d = G.save.data;
   tips = null;
   relabel();
   hints.reset();
+  holds.reset();
   if (!d.taught && !d.matches && !G.input?.touch && mode != 'horror') {
     // only what your own hands need
     tips = { move: 1, ...onPad() && { look: 1 }, fly: 1, ...G.W > 960 && { zoom: 1 }, fling: 1, ...!auto() && { fire: 1 } };
     looked = 0;
-    const tip = (k, keys, word) => { E.tipEl[k].innerHTML = keys.map(cap).join('') + `<b>${word}</b>`; };
-    tip('move', wasd(), 'Move'); tip('fly', up(), 'Hold to fly'); tip('fling', [KEY('fling')], 'Fling'); tip('zoom', [KEY('zoom')], 'Zoom'); tip('fire', trig(), 'Fire');
+    drawTips();
     for (const k in E.tipEl) { E.tipEl[k].hidden = !tips[k]; E.tipEl[k].classList.remove('bye'); }
     startP.copy(me?.p || V());
     // spawning moves you, so measure from where you land
@@ -1560,11 +1679,17 @@ export function init(g) {
   $clock = E.clock; $low = $('.h-low'); $next = $('.next');
   document.body.classList.toggle('touch', !!G.input?.touch);
   lostPicture();
+  // no Tab on a phone: the goal, the little leaderboard and the clock open the scores, a tap on them closes
+  hud.addEventListener('click', e => {
+    if (!G.input?.touch || !e.target.closest('.goal, #lb, #clock, #tab')) return;
+    G.audio?.ui?.('press');
+    G.input.peek();
+  });
   const room = /^#room=([a-z]{5})$/i.exec(location.hash);
   const d = G.save.data;
   if (room) { $('#code').value = room[1].toUpperCase(); d.set.who = 'friends'; }
   if (!d.name) roll();
-  G.ui = { toast, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
+  G.ui = { toast, noPower, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
   menu.addEventListener('click', onClick);
   drag.init();
   addEventListener('keydown', onKey, true);
@@ -1587,8 +1712,8 @@ export function init(g) {
   G.on('lobby', () => { if (lobby()) netLook(); });
   G.on('purse', bunch);
   for (const b of menu.querySelectorAll('[data-lbots]')) b.addEventListener('click', () => {
-    const v = b.dataset.lbots;
-    G.net?.setBots?.(!!v);
+    const v = b.dataset.lbots, hunt = G.net?.kind == 'zombie';
+    if (!hunt) G.net?.setBots?.(!!v); else if (!v) G.net.setBots(!G.net.room?.bots);
     if (v) { choose('bots', v); showPicks(); G.net?.setLevel?.(); }
     netLook();
   });
@@ -1605,6 +1730,9 @@ export function reset(g, mode) {
 let netT = 0;
 export function update(g, dt) {
   const raw = G.raw;
+  device();
+  early = false;
+  if (toastT && performance.now() > toastT) { toastT = 0; H(E.toast, true); }
   if (lobby()) { clock(raw); drawCrew(raw); }
   snapSome();
   career.update(raw);
