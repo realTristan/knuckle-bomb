@@ -108,6 +108,9 @@ export function kick(v, p) {
     G.input?.rumble?.(0.6, 140);
   }
 }
+// (fx.puff copies what it is given)
+const AT = V(),
+  FLY = V();
 function sparks(v, k, dt) {
   if (!k.dir || !v.ground || (k.puff -= dt) > 0) {
     return;
@@ -118,8 +121,8 @@ function sparks(v, k, dt) {
     fz = -Math.cos(v.yaw);
   for (const way of [-1, 1]) {
     G.fx?.puff?.({
-      p: V(v.p.x - fx * 1.9 - fz * way * 1.4, v.p.y + 0.25, v.p.z - fz * 1.9 + fx * way * 1.4),
-      v: V(rr(-2, 2), rr(1, 4), rr(-2, 2)),
+      p: AT.set(v.p.x - fx * 1.9 - fz * way * 1.4, v.p.y + 0.25, v.p.z - fz * 1.9 + fx * way * 1.4),
+      v: FLY.set(rr(-2, 2), rr(1, 4), rr(-2, 2)),
       s: rr(0.16, 0.34),
       heat: 1.6,
       life: 0.24,
@@ -272,9 +275,11 @@ function bounce(v, p, h, dt) {
     G.fx?.shake?.(Math.min(0.25, into * 0.015));
   }
 }
-// a broken half a little way ahead nudges the kart over to the half that stays
+// A broken half ahead takes the kart over to the half that stays, sooner and harder the faster it goes. On the broken
+// piece itself it is held there, so nobody drops into a missing half: only the gaps with a ramp are jumped.
 function steerClear(v, h, dt) {
-  for (let n = 0; n <= 8; n++) {
+  const quick = Math.max(12, Math.hypot(v.v.x, v.v.z) * 0.55);
+  for (let n = 0; n <= 10; n++) {
     const m = S.mask[mod(h.i + n)];
     if (m != 1 && m != 2) {
       continue;
@@ -283,7 +288,9 @@ function steerClear(v, h, dt) {
       way = m == 1 ? -1 : 1,
       short = WIDE * 0.45 - h.s * way;
     if (short > 0) {
-      const d = Math.min(short, 11 * dt) * way;
+      // already over the hole: pulled back hard
+      const over = !n && h.s * way < 0;
+      const d = Math.min(short, (over ? 40 : quick) * dt) * way;
       v.p.x += s.side.x * d;
       v.p.z += s.side.z * d;
     }

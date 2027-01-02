@@ -33,6 +33,7 @@ export function start(x) {
     kart: new Map(),
     spun: new Map(),
     first: 0,
+    lessons: null,
     human: 0,
     lastFin: 0,
     pop: 0,

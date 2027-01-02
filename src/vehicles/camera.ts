@@ -20,7 +20,8 @@ export function chase(v, p, raw) {
     K = v.K,
     M = calm.matches ? 0 : 1,
     sp = Math.hypot(v.v.x, v.v.z);
-  if (!cam.on) {
+  // a bad number once would be eased for ever and leave the screen black
+  if (!cam.on || !isFinite(cam.p.y + cam.d + cam.h + cam.lift + cam.fov)) {
     cam.on = true;
     cam.d = 3;
     cam.h = K.cam[1];
