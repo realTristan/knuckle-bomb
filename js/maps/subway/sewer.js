@@ -197,7 +197,7 @@ function overhead(b, post) {
   // long runs from the west wall to the outfall, above the jumping height
   for (const [y, c, z, r] of [[8, RUST, 90.6, .55], [9.4, '#5d8a4a', 90.9, .4]]) {
     b.beam(c, r, [-92, y, z], [-66.4, y, z], .06, 10);
-    for (let x = -89; x < -67; x += 5.5) collar(x, y, z, r + .17, [0, 0, Math.PI / 2]);
+    for (let x = -89; x < -67; x += 5.5) b.thing('zsewer_band', x, y, z, [0, 0, Math.PI / 2], (r + .17) / .6, DARK);
   }
   wheel(-78, 8, 89.9, 0);
 }
@@ -250,7 +250,7 @@ export default {
   top(b, x, l, n) {
     b.box(STONE, l, .2, .96, x, 3.4, 0, .03);
     b.beam(n % 3 ? RUST : '#5d8a4a', .3, [x - l / 2, 3.8, 0], [x + l / 2, 3.8, 0], .04, 9);
-    b.thing('zsewer_collar', x - l / 2 + .14, 3.8, 0, [0, 0, Math.PI / 2], .67, DARK);
+    b.thing('zsewer_band', x - l / 2 + .14, 3.8, 0, [0, 0, Math.PI / 2], .67, DARK);
     for (const s of [-1, 1]) { b.box(SLIME2, .16, .5 + (n * 7 % 3) * .3, .06, x - l * .3 + n % 2 * l * .5, 3.05 - (n * 7 % 3) * .15, s * .46, 0); }
   },
   spawns: [[-89.5, 60, 'gap'], [-89, 87, 'hole'], [-72, 89, 'grave'], [-49, 68.5, 'hole'], [-52, 48.5, 'gap'], [-68, 47.5, 'hole']],
