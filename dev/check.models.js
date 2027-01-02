@@ -33,7 +33,8 @@ const fs = require('fs'),
           hi[a] = Math.max(hi[a], v + 1);
         });
         const c = [...m.C.slice(i * 3, i * 3 + 3)];
-        if (!colours.some((d) => Math.hypot(...d.map((v, a) => Math.sqrt(v) - Math.sqrt(c[a]))) < 0.09)) colours.push(c);
+        if (!colours.some((d) => Math.hypot(...d.map((v, a) => Math.sqrt(v) - Math.sqrt(c[a]))) < 0.09))
+          colours.push(c);
       }
       const old = plans.get(k),
         parts = hung.filter((s) => s.hold.some((i) => i >= b.s && i < b.e)).length;
@@ -109,13 +110,7 @@ const fs = require('fs'),
     const walk = (d) =>
       fs
         .readdirSync(path.join(root, d), { withFileTypes: true })
-        .flatMap((e) =>
-          e.isDirectory()
-            ? walk(d + '/' + e.name)
-            : /\.ts$/.test(e.name)
-              ? [d + '/' + e.name]
-              : [],
-        );
+        .flatMap((e) => (e.isDirectory() ? walk(d + '/' + e.name) : /\.ts$/.test(e.name) ? [d + '/' + e.name] : []));
     const shape =
       /new (THREE\.)?(Sphere|Cylinder|Cone|Torus|Capsule|Lathe|Icosahedron|Octahedron|Dodecahedron|Tube|Extrude|Box|TorusKnot)Geometry|\b\w+\.(box|cyl|ball|beam|rope|egg)\(/;
     for (const f of walk('src'))
@@ -190,7 +185,8 @@ const fs = require('fs'),
     }
   }
   if (!want.length)
-    for (const k of said.keys()) if (!plans.has(k)) console.log('  no such plan any more in dev/plain/blocks.txt: ' + k);
+    for (const k of said.keys())
+      if (!plans.has(k)) console.log('  no such plan any more in dev/plain/blocks.txt: ' + k);
   console.log(`${plans.size} plans of blocks, ${bad} without a line`);
   process.exit(left.length || bad ? 1 : 0);
 })();
