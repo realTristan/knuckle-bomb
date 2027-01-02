@@ -1,4 +1,4 @@
-// npm run build   makes what goes live out of src/: js/app/*.js, js/beat.js, app.css and index.html. Commit the result:
+// npm run build   makes what goes live out of src/: js/app/*.js, js/beat.js, app-*.css and index.html. Commit the result:
 // pages are served straight from the repository, nothing is built on the server.
 // The page loads few big files instead of hundreds of small ones. Maps, modes and skins stay apart and come when needed.
 const esbuild = require('esbuild'),
@@ -69,18 +69,20 @@ async function build() {
   const css = sheets.map((m) => fs.readFileSync(at('src/styles', m[1]), 'utf8')).join('\n');
   const small = (await esbuild.transform(css, { loader: 'css', minify: true, charset: 'utf8', target: 'chrome110' }))
     .code;
-  fs.writeFileSync(at('app.css'), small);
   const main = Object.keys(metafile.outputs).find((f) => metafile.outputs[f].entryPoint === 'src/main.ts');
   const first = atStart(metafile, main);
   const stamp = require('crypto').createHash('sha256').update(small).digest('hex').slice(0, 8);
+  // the version stands in the name: the deploy checks that every file the page names is there, and wants no ?version
+  for (const f of fs.readdirSync(ROOT)) if (/^app(-\w+)?\.css$/.test(f)) fs.unlinkSync(at(f));
+  fs.writeFileSync(at(`app-${stamp}.css`), small);
   sheets.forEach((m, i) => {
     html = html.replace(
       m[0],
       i
         ? ''
-        : '<link rel="stylesheet" href="app.css?' +
+        : '<link rel="stylesheet" href="app-' +
             stamp +
-            '">\n' +
+            '.css">\n' +
             first.map((f) => `<link rel="modulepreload" href="${f}">\n`).join(''),
     );
   });
