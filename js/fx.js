@@ -755,6 +755,8 @@ const fx = {
 
   // ---- camera feel
   shake(v) { trauma = Math.min(1, trauma + v); },
+  // for what goes on and on: it trembles this much and no more, however often it is said
+  hum(v) { trauma = Math.max(trauma, Math.min(.45, v)); },
   punch(v) { punch = Math.max(punch, Math.min(1.2, v)); },
   // called by the player after it has placed the camera
   camera(cam) { shakeCamera(cam); finish(cam); },
