@@ -5,7 +5,8 @@ import { touchIcon } from './input.ts';
 import { KINDS } from './zombies/kinds.ts';
 
 // weapon: [what to press (an action of keys.js, '' for nothing), words]
-export const HINTS = {
+/** by the id of a weapon, ride or mode: [action whose key is drawn, the words] */
+export const HINTS: Record<string, string[]> = {
   sniper: ['zoom', 'Aim through the scope'],
   shotgun: ['fire', 'Shoot down to leap'],
   rpg: ['fire', 'Shoot your feet, fly'],

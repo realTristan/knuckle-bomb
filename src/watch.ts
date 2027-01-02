@@ -26,7 +26,7 @@ const eye = V(),
   dir = V();
 let G,
   box,
-  E = {},
+  E: Record<string, any> = {},
   ask,
   shown = false,
   cls = '',
@@ -286,7 +286,7 @@ function buttons() {
     b.onclick = () => {
       // too short: the form says so, as Join does
       if (i.value.length < 5) {
-        return form.requestSubmit();
+        return (form as HTMLFormElement).requestSubmit();
       }
       watchRoom(i.value);
     };

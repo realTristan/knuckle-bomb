@@ -91,7 +91,7 @@ function fingers() {
     (e) => {
       letGo();
       held = false;
-      const at = e.pointerType != 'mouse' && e.target.closest?.('#menu') && target(e);
+      const at = e.pointerType != 'mouse' && (e.target as HTMLElement).closest?.('#menu') && target(e);
       if (!at || at.closest('.holdfill') || !wordsOf(at)) {
         return;
       }
@@ -216,7 +216,7 @@ export function init(g) {
     }
   });
   document.addEventListener('focusin', (e) => {
-    if (e.target.matches(':focus-visible')) {
+    if ((e.target as HTMLElement).matches(':focus-visible')) {
       showTip(target(e), true);
     }
   });

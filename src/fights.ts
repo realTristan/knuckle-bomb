@@ -105,7 +105,7 @@ export function ruleRow(rule, fixed, set) {
   for (const [by, d, o, label] of [
     [-1, 'prev', 'rl', 'Rule before'],
     [1, 'next', 'rr', 'Next rule'],
-  ]) {
+  ] as [number, string, string, string][]) {
     const b = el('button');
     b.type = 'button';
     b.dataset.snd = 'press';

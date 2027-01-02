@@ -127,7 +127,7 @@ export function init(g) {
           G.canPlay() &&
           !e.ctrlKey &&
           !e.metaKey &&
-          !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)
+          !/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)
         ) {
           start('key');
         }
@@ -161,7 +161,7 @@ export function init(g) {
   addEventListener(
     'mousedown',
     (e) => {
-      if (!open || by == 'touch' || e.target.closest?.('#wheel button')) {
+      if (!open || by == 'touch' || (e.target as HTMLElement).closest?.('#wheel button')) {
         return;
       }
       e.preventDefault();
@@ -223,10 +223,11 @@ function release() {
   close();
 }
 // the dance you bought comes first
-const dances = () => {
+// [name for the animation, words]: the second part only when it is not the name
+const dances = (): string[][] => {
   const i = G.self()?.look?.dance,
     k = danceKey(i);
-  return k ? [[k, LISTS.dance[i][0]], ...DANCES.map((d) => [d])] : DANCES.map((d) => [d]);
+  return k ? [[k, String(LISTS.dance[i][0])], ...DANCES.map((d) => [d])] : DANCES.map((d) => [d]);
 };
 function show(n) {
   page = muted() ? 2 : n;
