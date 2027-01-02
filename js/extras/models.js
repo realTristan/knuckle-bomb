@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toon } from '../toon.js';
 import { paint } from '../rules.js';
 import { G } from '../core.js';
+import { thing } from '../world/build.js';
 
 const INK = '#1c1230', WHITE = '#fff6e6';
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) => new THREE.SphereGeometry(r, d, Math.round(d * .7)).scale(x, y, z);
@@ -100,14 +101,8 @@ export const pet = i => PETS[i]();
 
 // ---------- what you arrive in. Each returns a group with the parts that move by name ----------
 const named = (o, name, x = 0, y = 0, z = 0) => { o.name = name; o.position.set(x, y, z); return o; };
-const plank = '#d8943f', dark = '#9a5c24';
-const side = () => [[slab(1.9, 3, .14), plank, 0, 1.5, 0], ...[.18, 2.82].map(y => [slab(2, .3, .22), dark, 0, y, .02]), ...[-.86, .86].map(x => [slab(.28, 2.9, .2), dark, x, 1.5, .01]),
-  [slab(.24, 2.9, .17).rotateZ(-.54), dark, 0, 1.5, .02], ...[-.86, .86].flatMap(x => [.18, 2.82].map(y => [ball(.06, 1, 1, .6, 8), '#d7def2', x, y, .15]))];
-// a line from one place to another
-function line(a, b, r) {
-  const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length();
-  return new THREE.CylinderGeometry(r, r, l, 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-}
+// how big the weapon's piano is made to fill 2.6 x 2.2 x 1.6, where it stands, and where its plate goes
+const PIANO = [1.15, [.575, .9, -.25], [0, 1.62, .19]];
 // the big banana: how far its middle leans to the side at height y, how fat it is there, where a strip hinges
 const bend = y => .17 * (y - 1.9) ** 2 - .25, FOOT = .42;
 const FAT = [[0, .17], [.22, .36], [.7, .74], [1.5, .93], [2.3, .9], [3, .66], [3.6, .36], [4, .15]];
@@ -148,26 +143,24 @@ function peel(i) {
   return parts;
 }
 const ENTRIES = [null,
-  () => group(named(part('piano', () => [[slab(2.5, 1.5, 1.1, .2), '#2a2140', 0, 1.25, 0], [slab(2.6, .18, 1.25, .08), '#473a6c', 0, 2.08, .02], [slab(2.3, .2, .5, .06), '#473a6c', 0, 1.15, .72], [slab(2.1, .07, .34, .02), WHITE, 0, 1.28, .77],
-    ...[-.84, -.6, -.24, 0, .24, .6, .84].map(x => [slab(.11, .08, .22, .02), INK, x, 1.33, .7]), ...[-1.05, 1.05].flatMap(x => [[cyl(.14, .09, .55), '#2a2140', x, .3, .35], [ball(.12), '#ffcb1f', x, .07, .35], [cyl(.14, .09, .55), '#2a2140', x, .3, -.35], [ball(.12), '#ffcb1f', x, .07, -.35]]),
-    [slab(.6, .3, .05, .04), '#ffcb1f', 0, 1.7, .57]], .6), 'all')),
-  () => group(...[0, 1, 2, 3].map(i => {
-    const hinge = new THREE.Group(), s = part('crate', side);
-    hinge.add(named(group(s), 'flap', 0, 0, 1)); hinge.rotation.y = i * Math.PI / 2;
-    return named(hinge, 'w' + i);
-  }), named(part('lid', () => [[slab(2.25, .2, 2.25, .08), plank, 0, 0, 0], [slab(2.3, .14, .34), dark, 0, .11, 0], [slab(.34, .15, 2.3), dark, 0, .12, 0]]), 'lid', 0, 3.05)),
-  () => group(named(part('chute', () => {
-    const gore = (i, c) => [new THREE.SphereGeometry(1.9, 5, 10, i * Math.PI / 4, Math.PI / 4, 0, 1.15).scale(1, .75, 1), c, 0, 0, 0];
-    return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => gore(i, i & 1 ? WHITE : '#ff3d5f')), [ball(.14), '#ffcb1f', 0, 1.43, 0],
-      // it is also seen from underneath
-      ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const [g, c] = gore(i, i & 1 ? '#d9cbb8' : '#c4203c'); g.scale(-.97, .97, .97); return [g, c, 0, 0, 0]; }),
-      // the lines run from the rim down to one knot
-      ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + Math.PI / 4; return [line([Math.cos(a) * 1.72, .58, Math.sin(a) * 1.72], [0, -1.1, 0], .022), INK, 0, 0, 0]; }), [ball(.11), '#ffcb1f', 0, -1.1, 0]];
-  }), 'chute', 0, 4.4)),
+  // the very piano of the strike, keys to the front, with a plate of gold
   () => {
-    const leaf = part('leaf', () => [[slab(1.6, 3.1, .16), '#ff8a1e', .8, 1.55, 0], ...[.75, 2.15].map(y => [slab(1.15, 1, .24, .06), '#ffab3a', .8, y, 0]), [ball(.13), '#ffcb1f', 1.36, 1.45, .17], [ball(.13), '#ffcb1f', 1.36, 1.45, -.17]]);
-    return group(part('frame', () => [...[-1, 1].map(i => [slab(.36, 3.4, .42, .1), '#7c3df0', i * 1.02, 1.7, 0]), [slab(2.6, .4, .46, .12), '#7c3df0', 0, 3.45, 0], [star(.3, .14, .12), '#ffcb1f', 0, 3.95, 0], [slab(2.4, .1, .7, .03), '#4d3a86', 0, .05, 0]]), named(leaf, 'leaf', -.8, .05));
+    const piano = G.assets.mesh('piano'), plate = thing('match_nameplate');
+    piano.rotation.y = -Math.PI / 2; piano.scale.setScalar(PIANO[0]); piano.position.set(...PIANO[1]);
+    plate.position.set(...PIANO[2]);
+    return group(named(group(piano, plate), 'all'));
   },
+  () => group(...[0, 1, 2, 3].map(i => {
+    const hinge = new THREE.Group();
+    hinge.add(named(group(thing('match_wall')), 'flap', 0, 0, 1)); hinge.rotation.y = i * Math.PI / 2;
+    return named(hinge, 'w' + i);
+  }), named(thing('match_lid'), 'lid', 0, 3.05)),
+  () => {
+    const c = thing('match_chute');
+    c.position.y = -1.1;
+    return group(named(group(c), 'chute', 0, 4.4));
+  },
+  () => group(thing('match_door'), named(thing('match_door_leaf'), 'leaf', -.8, .05)),
   () => {
     const r = part('rocket', () => [[new THREE.LatheGeometry([[0, 0], [.45, .02], [.68, .5], [.72, 1.4], [.62, 2.1], [.4, 2.65], [0, 3.1]].map(([x, y]) => new THREE.Vector2(x, y)), 20), WHITE, 0, .4, 0],
       [cone(.42, .75, 20), '#ff3d5f', 0, 3.22, 0], [torus(.34, .09), '#ffcb1f', 0, 1.9, .65], [ball(.3, 1, 1, .4), '#4be1ff', 0, 1.9, .65], [torus(.66, .08, 20).rotateX(Math.PI / 2), '#ff3d5f', 0, .85, 0], [cyl(.34, .46, .3), '#6a6488', 0, .32, 0],

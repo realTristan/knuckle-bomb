@@ -79,7 +79,9 @@ export function arena(o) {
   const twice = f => { f(1, 0); f(-1, Math.PI); };
   (o.out || palms)(m, b, twice);
   if (o.lamps !== 0) for (const x of [-W - .5, W + .5]) for (const z of [-L - .5, L + .5]) {
-    b.thing('common_flood', x, WALL, z, Math.atan2(-x, -z));
+    // the post leans back from its own foot, the lamp hangs towards the arena
+    const a = Math.atan2(-x, -z);
+    b.thing('match_lamp', x + Math.sin(a) * .25, WALL, z + Math.cos(a) * .25, a);
   }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   const geo = !o.out && G.assets?.geo?.banana;

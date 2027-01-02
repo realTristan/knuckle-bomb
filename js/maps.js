@@ -13,9 +13,9 @@ let last = '';
 try { last = localStorage.getItem(KEY) || ''; } catch { /* then it only remembers until the page closes */ }
 
 const known = id => MAPS.includes(id);
-// The sculpted things (js/things.js) a map wants: `export const SCULPTS = ['city']` in its file. And what a mode brings, and 'common' for all
+// The sculpted things (js/things.js) a map wants: `export const SCULPTS = ['city']` in its file. And what a mode brings, and 'common' and 'match' for all
 const MODES = { zombie: ['shop'] };
-const dressed = (id, mode) => need('common', got[id]?.SCULPTS, MODES[mode]);
+const dressed = (id, mode) => need('common', 'match', got[id]?.SCULPTS, MODES[mode]);
 // true when it is here. Its things come along, but online all maps are fetched at once, and then only the one in use wants them
 async function load(id, mode) {
   await code(id);
