@@ -75,6 +75,7 @@ export function update(G, dt) {
 
   if (ride) {
     S.P.move = 'ride';
+    S.P.sink = 0;
     S.P.grab = null;
     S.P.jet = S.P.ground = false;
     prev.copy(S.P.p);

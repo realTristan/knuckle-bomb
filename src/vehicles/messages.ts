@@ -112,12 +112,13 @@ export function onVeh(d: VehMsg, from: string) {
       }
       v.hp = Math.max(0, v.hp - d.hp);
       v.flash = 1;
-      if (by) {
+      // its own rider (water, lava) takes no credit for it and sees no hit mark
+      if (by && by.id !== v.driver) {
         v.lastBy = by.id;
         v.lastByT = S.now;
       }
       play('clank', v.p, 1, 0.8);
-      if (by?.id == G.me) {
+      if (by?.id == G.me && by.id !== v.driver) {
         G.fx?.hitmark?.(false);
         if (d.hp >= 12 && !v.driver) {
           G.fx?.pop?.('' + d.hp, V(v.p.x, v.p.y + v.K.h, v.p.z), 22, '#ffd9a8');
@@ -193,6 +194,8 @@ export function snapshot() {
       hy: +v.homeYaw.toFixed(2),
       hp: Math.round(v.hp),
       d: v.driver,
+      o: v.owner ?? null,
+      a: +Math.min(999, S.now - (v.bornT || 0)).toFixed(1),
       w: v.dead ? +Math.max(0, v.backAt - S.now).toFixed(1) : 0,
     })),
   };
@@ -209,12 +212,15 @@ export function restore(s) {
   const good = s.v.filter(
     (o) => o && Object.hasOwn(KINDS, o.k) && Number.isInteger(o.i) && o.i >= 0 && o.i < 64 && nums(o.p) && nums(o.h),
   );
-  if (!good.length) {
+  // an empty list is a true one: no vehicles are left. Only a list of nothing but rubbish is ignored
+  if (s.v.length && !good.length) {
     return;
   }
   for (const o of good) {
     const v = place(o.i, o.k, V(...o.h), Number(o.hy) || 0);
     seen.add(o.i);
+    v.owner = typeof o.o == 'string' ? o.o : null;
+    v.bornT = S.now - clamp(Number(o.a) || 0, 0, 999);
     v.p.set(...o.p);
     v.to.copy(v.p);
     v.yaw = v.toYaw = Number(o.y) || 0;

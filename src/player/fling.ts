@@ -29,7 +29,7 @@ export function fling() {
     look = V(-Math.sin(S.P.yaw) * cp, Math.sin(S.P.pitch), -Math.cos(S.P.yaw) * cp);
   const eye = tmp
       .copy(S.P.p)
-      .setY(S.P.p.y + S.P.eye * s)
+      .setY(S.P.p.y + S.P.eye * s + (S.P.sink || 0))
       .clone(),
     cos = Math.cos(S.P.yaw),
     sin = Math.sin(S.P.yaw);

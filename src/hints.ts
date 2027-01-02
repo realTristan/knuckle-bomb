@@ -105,6 +105,10 @@ for (const k in KINDS) {
     HINTS['z_' + k] = ['', ''];
   }
 }
+// the keys of a ride are shown three times (upTo): all three must be kept by cleanSave
+for (const k of ['buggy', 'tank', 'mech', 'boat', 'chopper']) {
+  HINTS[`ride_${k}_1`] = HINTS[`ride_${k}_2`] = ['', ''];
+}
 // for the tips and touch buttons: how often each was let go, and what was learnt
 for (const k of ['move', 'look', 'fly', 'zoom', 'fling', 'fire', 'reload', 'swap', 'score', 'chat', 'emote']) {
   HINTS['t_' + k] = HINTS['t_' + k + '_1'] = HINTS['t_' + k + '_2'] = ['', ''];
@@ -130,6 +134,15 @@ export function once(k) {
   }
   pending.set(k, READ);
   return true;
+}
+/** True for the first n calls with this key, ever. */
+export function upTo(k, n) {
+  for (let i = 0; i < n; i++) {
+    if (once(i ? k + '_' + i : k)) {
+      return true;
+    }
+  }
+  return false;
 }
 let last = 0;
 // the time since the last frame, never more than one slow frame: a stall is not reading

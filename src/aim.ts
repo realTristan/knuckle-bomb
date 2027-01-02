@@ -6,7 +6,7 @@
 // Careful: a new kind of thing that can be hit (G.targets) is aimed at too; things that must not be (dud, decoys of a
 // friend) are filtered in list(). A mode where only some may be shot (Horror) must be handled there.
 import { G, V, clamp } from './core.ts';
-import { eyeOf, rayPlayer, friend } from './weapons/util.ts';
+import { eyeOf, rayPlayer, friend, headAt } from './weapons/util.ts';
 
 const FRICTION = 0.55,
   FOLLOW = 0.85,
@@ -72,8 +72,8 @@ function list(me, D) {
       continue;
     }
     c.low = car ? 0.5 : 0.5 * s;
-    c.high = car ? car.K.h * 0.75 : 1.55 * s;
-    c.head = car ? c.high : 2.3 * s;
+    c.high = car ? car.K.h * 0.75 : Math.min(1.55, headAt(q) - 0.55) * s;
+    c.head = car ? c.high : headAt(q) * s;
     c.r = car ? car.K.rad * 0.8 : 0.62 * s;
     // slow shots need to go a little ahead
     const ahead = D?.speed ? Math.min(0.45, c.d / D.speed) * 0.6 : 0;

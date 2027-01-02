@@ -19,6 +19,7 @@ export function deadCam(raw) {
     death.own = 0;
   }
   S.P.jet = false;
+  S.P.sink = 0;
   S.P.grab = null;
   S.P.move = 'air';
   death.t += raw;

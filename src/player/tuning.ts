@@ -25,6 +25,8 @@ export const T = {
   slideEvery: 0.8,
   slideJump: 2.5,
   slam: 42,
+  // a press this high up slams (higher than any plain jump); lower it slides on landing
+  slamGap: 3.2,
   slamR: 5,
   slamJump: 16.5,
   jetTime: 1.6,

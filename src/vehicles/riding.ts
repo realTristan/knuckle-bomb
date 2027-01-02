@@ -1,4 +1,4 @@
-// Getting in and out: who is near, why not, where one lands on leaving. seat() and unseat() change v.driver on every screen;
+// Getting in and out: who is near, why not, where one lands on leaving (never through a wall: clear()). seat() and unseat() change v.driver on every screen;
 // they are only reached through messages (or death and leaving the match).
 import { G, arr, V, clamp } from '../core.ts';
 import { WADE, FLOAT } from '../world/water.ts';
@@ -35,12 +35,25 @@ export function why(p) {
   return G.variant?.noRide?.(p) || '';
 }
 
+// no wall between two places, looked at head high. Props (posts) do not count, they are walked around
+function clear(a, b) {
+  look.set(b.x - a.x, b.y - a.y, b.z - a.z);
+  const d = look.length();
+  if (d < 0.5) {
+    return true;
+  }
+  const hit = S.W.ray?.(from.set(a.x, a.y + 1.8, a.z), look.divideScalar(d), d - 0.3);
+  return !hit || !!hit.post || hit.kind != 'block';
+}
+const look = V(),
+  from = V();
+
 // the free one within reach
 export function freeNear(p) {
   let best = null,
     d = REACH;
   for (const v of list) {
-    const q = near(p, v, d) && !v.driver && !v.dead ? Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) : 99;
+    const q = near(p, v, d) && !v.driver && !v.dead && clear(p.p, v.p) ? Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) : 99;
     if (q < d) {
       d = q;
       best = v;
@@ -109,7 +122,8 @@ function freeSpot(v, p) {
       y = v.p.y;
     }
     a2.set(x, y + 0.05, z);
-    if (S.W.free ? S.W.free(a2, 0.62 * s, 2.9 * s) : ![0.3, 1.4, 2.6].some((h) => S.W.solid(x, y + h * s, z))) {
+    const room = S.W.free ? S.W.free(a2, 0.62 * s, 2.9 * s) : ![0.3, 1.4, 2.6].some((h) => S.W.solid(x, y + h * s, z));
+    if (room && clear(v.p, a2)) {
       return a2.clone();
     }
   }
@@ -130,7 +144,8 @@ export function shore(v, p?) {
       if (
         S.W.hazard?.(x, y, z) ||
         (S.W.map?.deep && y < S.W.map.deep - WADE * s) ||
-        !S.W.free?.(a2.set(x, y + 0.05, z), 0.62 * s, 2.9 * s)
+        !S.W.free?.(a2.set(x, y + 0.05, z), 0.62 * s, 2.9 * s) ||
+        !clear(v.p, a2)
       ) {
         continue;
       }
