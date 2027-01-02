@@ -343,7 +343,7 @@ export default {
     return [chapel(), tomb()];
   },
 
-  dress({ b, g, lights, glow, root, r, m, post, hang, odd, lamp }) {
+  dress({ b, g, glow, root, r, m, post, hang, odd, lamp }) {
     const soft = new MeshBasicMaterial({
       vertexColors: true,
       transparent: true,

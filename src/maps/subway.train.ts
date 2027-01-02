@@ -61,7 +61,7 @@ export function trains(m, glow, LINES, through = []) {
   m.own.push(beam, warn);
   const arch = new Batch(),
     due = new Set(),
-    lines = LINES.map((L, i) => {
+    lines = LINES.map((L) => {
       const cars = Array.from({ length: CARS }, () => thing('zcore_car'));
       for (const c of cars) {
         c.position.z = L.z;
