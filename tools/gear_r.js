@@ -90,7 +90,7 @@ const SET_R={
   return[P(Sp([0,0,0],.1),'#ff3226',{e:1,cf:(x,y,z)=>{for(const[a,b,d,r]of c)if(Math.hypot(x-a,y-b,z-d)<r)return'#c0101e';return Math.hypot(x+.02,y-.015)>.082?'#ff6a30':'#ff3226'}})]},600,.007],
  // a cape with nobody in it, stands on y 0
  r_cape:[()=>{const outer=Cy([0,0,0],[0,.24,0],.15,.01,.055),shell=Su(.004,outer,Cy([0,-.03,0],[0,.27,0],.136,.004,.04),Bx([0,.12,.17],[.075,.16,.13],.02),ring(9,a=>Sp([Math.sin(a+.3)*.155,-.012,Math.cos(a+.3)*.155],.043)));
-  return[P(shell,'#1a0c20',{cl:.6,cf:(x,y,z)=>Math.hypot(x,z)<.147-y*.39?'#c01430':'#1a0c20'}),
+  return[P(shell,'#1a0c20',{cl:.6,cf:(x,y,z)=>Math.hypot(x,z)<.138-y*.36?'#c01430':'#1a0c20'}),
    P(U(.008,two(s=>Tu(.01,[[s*.02,.225,-.052],[s*.075,.26,-.035],[s*.105,.33,-.012]],[.024,.019,.002]))),'#1a0c20',{cl:.6,cf:(x,y,z)=>z>-.024?'#c01430':'#1a0c20'}),
    P(U(0,two(s=>Sp([s*.047,.236,.036],.015))),'#d4dcf0',{cl:1})]},800,.0085],
 };

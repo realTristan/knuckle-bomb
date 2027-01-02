@@ -26,7 +26,7 @@ const PROPS={
  fistB:[()=>[P(Di(Cy([0,0,-.52],[0,0,-.2],.27,.05,.32),(x,y,z)=>.01*Math.sin(Math.atan2(y,x)*22),.03),CREAM,{r:.7}),P(U(.07,El([0,.08,.1],[.5,.42,.42]),El([0,-.16,.2],[.46,.3,.36]),Cp([.36,-.08,-.12],[.46,.1,.28],.17,.15)),PINK,{r:.3,cl:.8}),P(Poly(ring(10,(a,i)=>[Math.sin(a)*(i%2?.07:.16),.12+Math.cos(a)*(i%2?.07:.16)]),.54,.02),YEL,{cl:1}),P(To([0,0,-.5],[0,0,1],.26,.04),YEL,PAINT)],.03,1800],
  // one metre of spring along +z, stretch it with scale.z
  spring:[()=>{const h=[];for(let i=0;i<=72;i++){const a=i*.62;h.push([Math.cos(a)*.2,Math.sin(a)*.2,i/72])}return[P(Tu(0,h,.04),'#a5adc2',STEEL)]},.022,1500],
- discoB:[()=>GP.disco().slice(0,1).map(p=>({...p,f:Xf(p.f,[0,-.1,-.5]),o:{...p.o,cf:(x,y,z)=>p.o.cf(x,y+.1,z+.5)}})).concat(P(U(.03,To([0,.62,0],[0,0,1],.09,.03),Cy([0,.5,0],[0,.58,0],.13,.03)),YEL,PAINT)),.026,2400],
+ discoB:[()=>GP.disco().slice(0,1).map(p=>({...p,f:Xf(p.f,[0,-.1,-.5]),o:{...p.o,cf:(x,y,z)=>p.o.cf(x,y+.1,z+.5)}})).concat(P(U(.03,To([0,.62,0],[0,0,1],.09,.03),Cy([0,.5,0],[0,.58,0],.13,.03)),YEL,PAINT)),.026,2900],
  iceB:[()=>[P(brain([0,0,0],.36),'#ff7fb2',{r:.25,cl:.8}),P(U(.04,Cy([0,-.34,0],[0,-.2,0],.22,.05,.3),ring(6,a=>El([Math.cos(a)*.27,-.25,Math.sin(a)*.27],[.09,.08,.09]))),CREAM,{r:.3,cl:.5}),P(Sp([0,.4,0],.085),'#e3271c',{r:.1,cl:1})],.024,1500],
  nukeB:[()=>GP.nuke().map(p=>({...p,f:Xf(p.f,[0,-.1,-.45])})),.032,3500],
  crate:[()=>{const box=Bx([0,.75,0],[.72,.72,.72],.06),g=[-.36,0,.36];

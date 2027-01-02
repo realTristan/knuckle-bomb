@@ -5,9 +5,9 @@ const X=require('./export.js'),[set,...only]=process.argv.slice(2),LIST=path.res
 const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
 (async()=>{
  if(!/^[a-z]$/.test(set||'')||!fs.existsSync('gear_'+set+'.js'))throw Error('which set? node gear.js a');
- const F=X.forge(fs.readFileSync('gear_'+set+'.js','utf8'),',GEAR_:SET_'+set.toUpperCase()),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier'),{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{unpack}=await import('../src/unpack.ts');
+ const F=X.forge(fs.readFileSync('gear_'+set+'.js','utf8'),',GEAR_:SET_'+set.toUpperCase()),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier'),{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{unpack}=await import('data:text/javascript,'+encodeURIComponent(require('esbuild').transformSync(fs.readFileSync('../src/unpack.ts','utf8'),{loader:'ts',format:'esm'}).code));
  await S.ready;await E.ready;
- const old=JSON.parse(fs.readFileSync(LIST,'utf8').replace(/^export default /,'').replace(/;\s*$/,'')),was=old.packs['gear_'+set]&&zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.packs['gear_'+set][0])));
+ const old=new Function('return '+fs.readFileSync(LIST,'utf8').replace(/^export default /,''))(),was=old.packs['gear_'+set]&&zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.packs['gear_'+set][0])));
  const mesh={},out=[];let size=0,tris=0;
  for(const k in F.GEAR_){
   if(!k.startsWith(set+'_'))throw Error(k+': names start with '+set+'_');
@@ -15,8 +15,8 @@ const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
   if(only.length&&!only.includes(k)&&o){
    const u=unpack(was,o[1],{n:o[2],t:o[3]});m={n:o[2],t:o[3],k:o[4],mx:o[7]};d={p:buf(u.p),N:buf(u.N),c:buf(u.c),m:buf(u.m),i:buf(u.i)};
   }else{
-   const[parts,want=500,cell=.016]=F.GEAR_[k],r=F.bake(parts(),cell,cell*2.5,{cull:.02}).userData.raw,w=X.slim(S,r,want),q=X.pack(w,w.I);
-   m=q.meta;d=q.data;console.log(k,r.I0.length/3,'->',m.t/3);
+   const[parts,want=500,cell=.016]=F.GEAR_[k],{r,q:w}=X.sculpt(F,S,parts,cell,cell*2.5,{cull:.02},want),q=X.pack(w,w.I);
+   m=q.meta;d=q.data;console.log(k,r.I0.length/3,'->',m.t/3,'ragged',w.bad.toFixed(1));
   }
   const b=X.squeeze(m,X.order(E,m,d,null)),p=i=>[0,1,2].map(j=>d.p.readInt16LE(i*8+j*2)/32767*m.mx),lo=[9,9,9],hi=[-9,-9,-9];let r=0;
   for(let i=0;i<m.n;i++)p(i).forEach((x,j)=>{lo[j]=Math.min(lo[j],x);hi[j]=Math.max(hi[j],x)});
