@@ -9,7 +9,7 @@ import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HA
 import { bats } from './bats.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra', 'mansionhouse'];
+export const SCULPTS = ['extra', 'mansionhouse', 'night'];
 
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5], HEMI = ['#c3c8ff', '#6a5072', 1.9];
 const LAND = ['#3c5350', '#364a4a', '#2f3e44', '#28343c'];
@@ -473,10 +473,10 @@ export function match() {
   m.hides = hides;
 
   // ---------- the garden: a fountain, a gazebo, graves, dead trees, lamp posts by the gate
-  b.thing('extra_basin', 0, 0, 19, 0, .84, STONE[2]); b.cyl('#2f5f8c', 2.38, 2.38, .05, 0, .58, 19, 0, 24); b.cyl(STONE[0], .35, .55, 2.5, 0, 1.75, 19, .05, 10); b.cyl(STONE[1], 1.1, .5, .4, 0, 3, 19, .05, 12); b.ball(STONE[2], .4, 0, 3.6, 19, .05);
+  b.thing('extra_basin', 0, 0, 19, 0, .84, STONE[2]).thing('night_gargoyle', 0, 0, 19, Math.PI); b.cyl('#3f8a5c', 2.38, 2.38, .05, 0, .58, 19, 0, 24);
   m.posts.push({ x: 0, z: 19, r: 2.5, h: .8 }, { x: 0, z: 19, r: .5, h: 3.9 });
-  for (let i = 0; i < 6; i++) { const a = i * 1.047, x = -24 + Math.cos(a) * 3, z = 8 + Math.sin(a) * 3; b.cyl(TRIM, .18, .22, 3.6, x, 1.8, z, .04, 8); m.posts.push({ x, z, r: .22, h: 3.6 }); }
-  b.cyl(ROOF[2], .2, 3.7, 1.8, -24, 4.5, 8, .08, 6); b.ball(GOLD, .3, -24, 5.5, 8);
+  b.thing('night_gazebo', -24, 0, 8);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; m.posts.push({ x: -24 + Math.cos(a) * 3, z: 8 + Math.sin(a) * 3, r: .22, h: 3.6 }); }
   for (let i = 0; i < 14; i++) {
     const x = 19.5 + i % 5 * 2.2, z = -28 + (i / 5 | 0) * 3.4 + (i % 2) * .4;
     if (Math.abs(x - 24) < 1 && Math.abs(z + 23) < 2) continue;
@@ -485,9 +485,9 @@ export function match() {
   }
   for (const [x, z, a, s] of [[-29, 27, 1, 1.2], [29, 26, 2, 1], [29, -20, 4, 1.3], [-22, -18, 0, 1], [8, -27, 3, 1.1], [-8, -26, 5, .9], [-29, -6, 2, 1.1], [24, 16, 0, 1], [-18, 29, 4, .9], [29, -29, 1, 1]]) tree(b, m, x, z, a, s);
   for (const [x, z, a, s] of [[-40, 30, 1, 1.4], [-43, 2, 2, 1.6], [-39, -34, 3, 1.3], [-8, -43, 4, 1.5], [24, -41, 5, 1.4], [42, -12, 0, 1.6], [40, 24, 1, 1.3], [14, 42, 2, 1.5]]) tree(b, null, x, z, a, s, -2.2);
-  for (const x of [-2.6, 2.6]) { b.box(STONE[2], 1, 5, 1, x, 2.5, 31.5, .06); b.ball('#ffd98a', .45, x, 5.4, 31.5, .06); }
+  for (const x of [-2.6, 2.6]) b.thing('night_gatepost', x, 0, 31.5, Math.PI);
   // the turret on the roof
-  b.cyl(SIDING[0], 2.4, 2.4, 5, -14, 24, 1, .09, 10); b.cyl(ROOF[0], .15, 3.1, 5.5, -14, 29.2, 1, .09, 10); for (const a of [0, 1.57, 3.14, 4.71]) b.box('#ffd98a', .8, 1.4, .8, -14 + Math.sin(a) * 2.1, 24.6, 1 + Math.cos(a) * 2.1, .06);
+  b.thing('night_turret', -14, 21.5, 1);
 
   for (const [x, z, h] of PADS) pad(b, m, x, 0, z, h);
   const look = portraits(m, b), creak = creaks(b), move = life(m), lights = lamps(m, b), dark = outages(lights), doors = secrets(m);
