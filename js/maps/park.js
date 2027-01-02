@@ -5,7 +5,7 @@ import { G, V, clamp } from '../core.js';
 import { Plan, Batch, thing, palm, pine, pad, land, crowd, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'fun'];
 
 const SKY = ['#1e8fe8', '#ffe6c9', '#fff2d6', 3], HEMI = ['#e6f6ff', '#b9a07a', 1.45];
 const STEEL = '#8d93b8', RED = '#e8434f', BLUE = '#3aa0ff', GREEN = '#35c46a';
@@ -213,17 +213,10 @@ function track(R, m, b) {
 
 function tower(m, b) {
   fix(m, TX - 1, 0, TZ - 1, 2, 28, 2);
-  for (let i = 0; i < 14; i++) b.box(i % 2 ? CREAM : PINK, 1.95, 2, 1.95, TX, i * 2 + 1, TZ, .06);
-  b.cyl(YEL, 2.6, 1.4, 1.2, TX, 28.6, TZ, .07, 16); b.ball(RED, .8, TX, 29.8, TZ, .06);
+  b.thing('fun_mast', TX, 0, TZ).thing('fun_clown', TX, 28, TZ, .785);
   b.cyl(INK, 4.5, 4.5, .06, TX, .05, TZ, 0, 32); b.cyl('#ffd968', 4.2, 4.2, .06, TX, .07, TZ, 0, 32);
-  m.labels.push({ t: 'DROP', c: YEL, x: TX, y: 6, z: TZ + 1.04, w: 5 });
-  const o = new Batch();
-  for (let i = 0; i < 8; i++) {
-    const a = i * .7854 + .3927, c = Math.cos(a), s = Math.sin(a), turn = Math.PI / 2 - a;
-    o.box(i % 2 ? BLUE : CYAN, 2.5, .3, 2.4, c * 2.8, -.16, s * 2.8, .05, turn);
-    o.box(YEL, 1.3, 1.5, .3, c * 1.6, .75, s * 1.6, .05, turn);
-  }
-  const plate = o.mesh(mats.decor); plate.position.set(TX, .3, TZ); m.root.add(plate);
+  m.labels.push({ t: 'DROP', c: YEL, x: TX, y: 6, z: TZ + 1.3, w: 5 });
+  const plate = thing('fun_seats'); plate.position.set(TX, .3, TZ); m.root.add(plate);
   return plate;
 }
 
@@ -246,10 +239,7 @@ function flume(R, m, b) {
   const white = new MeshBasicMaterial({ color: '#eafcff' }), flecks = new InstancedMesh(new BoxGeometry(.16, .05, .7), white, 40);
   flecks.frustumCulled = false; m.root.add(flecks); m.own.push(wet, white);
   const logs = Array.from({ length: LOGS }, () => {
-    const o = new Batch();
-    o.cyl('#a8623a', .6, .6, 2.6, 0, .05, 0, .07, 10, [Math.PI / 2, 0, 0]);
-    for (const s of [-1, 1]) { o.cyl('#e8c088', .46, .46, .12, 0, .05, s * 1.34, .04, 10, [Math.PI / 2, 0, 0]); o.box('#7a4a30', .18, .35, 1.6, s * .55, .45, 0, .04); }
-    const log = o.mesh(mats.decor); m.root.add(log);
+    const log = thing('fun_log'); m.root.add(log);
     return log;
   });
   m.labels.push({ t: 'LOG FLUME', c: CYAN, x: 15, y: 3, z: -22.7, w: 7 });
@@ -263,12 +253,11 @@ function carousel(m, b) {
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * Math.PI * 2;
     o.box(i % 2 ? PINK : CREAM, 3, .05, 1.5, Math.cos(a) * 4.5, .09, Math.sin(a) * 4.5, 0, Math.PI / 2 - a);
-    o.ball(i % 2 ? YEL : CYAN, .3, Math.cos(a) * 6.3, 6.1, Math.sin(a) * 6.3, .04);
   }
-  o.cyl(YEL, 1.35, 1.35, 6, 0, 3, 0, .07, 12); o.cyl(PINK, 6.5, 6.5, .45, 0, 6.35, 0, .07, 24); o.cyl(CREAM, .2, 6.2, 2.4, 0, 7.75, 0, .07, 12); o.ball(YEL, .55, 0, 9.3, 0, .05);
-  g.add(o.mesh(mats.decor));
+  g.add(o.mesh(mats.decor), thing('fun_canopy'), thing('fun_drum'));
   const horses = Array.from({ length: 8 }, (_, i) => {
-    const a = i / 8 * Math.PI * 2, q = thing('extra_carousel_mount', [CREAM, BLUE, GREEN, '#ff8a1e'][i % 4]);
+    const a = i / 8 * Math.PI * 2, kind = ['extra_carousel_mount', 'fun_mount_banana', 'fun_mount_shark', 'fun_mount_pig'][i % 4];
+    const q = thing(kind, i % 4 ? '' : i ? BLUE : CREAM);
     // nose first round the middle
     q.position.set(Math.cos(a) * 4.6, 0, Math.sin(a) * 4.6); q.rotation.y = -a;
     g.add(q);
@@ -334,7 +323,7 @@ export function match() {
   for (const [x, z] of [[-39, -38], [39, 38], [-40, 38], [40, -40], [-24, -2], [26, 2]]) pine(b, m, x, z, 7, '#2a9a5c');
   // bunting on poles along the middle ways
   for (const x of [-5.5, 5.5]) for (const z of [-22, -12, 12, 22]) {
-    b.cyl(INK, .1, .14, 4.4, x, 2.2, z, .03, 6); b.ball(x * z > 0 ? PINK : CYAN, .34, x, 4.6, z, .05);
+    b.thing('fun_pole', x, 0, z, x > 0 ? -Math.PI / 2 : Math.PI / 2, 1, x * z > 0 ? PINK : CYAN);
     m.posts.push({ x, z, r: .12, h: 4.4 });
   }
   for (const z of [-17, 17]) { b.rope(INK, .04, [-5.5, 4.3, z - 5], [-5.5, 4.3, z + 5], .6); b.rope(INK, .04, [5.5, 4.3, z - 5], [5.5, 4.3, z + 5], .6); }

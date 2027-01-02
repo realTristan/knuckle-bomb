@@ -1,12 +1,12 @@
 // Mega mall: two floors round an atrium with a fountain, escalators that carry, a glass roof,
 // and four shops whose shutters go up and down by the clock of the match, each with its own gun lying in it.
-import { Group, InstancedMesh, BoxGeometry, MeshBasicMaterial, MeshLambertMaterial, Matrix4, Quaternion, Vector3, Euler } from 'three';
+import { Group, InstancedMesh, BoxGeometry, IcosahedronGeometry, MeshBasicMaterial, MeshLambertMaterial, Matrix4, Quaternion, Vector3, Euler } from 'three';
 import { G, V, WEAPONS } from '../core.js';
 import { Plan, Batch, rise, palm, pad, land, newMap, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'fun'];
 
 const SKY = ['#2f86e0', '#ffe0c4', '#fff4dc', 3], HEMI = ['#f4f8ff', '#b79ac0', 1.6];
 const WALL = ['#f2b9a0', '#eaa98e'], FLOOR = ['#f4eee2', '#d9cdea'], STEEL = '#8d93b8';
@@ -95,11 +95,8 @@ function escalators(P, m, b) {
   rise(s, -11, 0, -9, 12, 4, 'n', 2, i => i == 0 || i == 3 ? YEL : STEEL);
   rise(s, 7, 0, -3, 12, 4, 's', 2, i => i == 0 || i == 3 ? YEL : STEEL);
   P.push(s);
-  for (const e of ESC) for (const x of [e.x0 + .1, e.x1 - .1]) {
-    const a = [x, e.h(e.z0) + 1.1, e.z0], c = [x, e.h(e.z1) + 1.1, e.z1];
-    b.beam(INK, .13, a, c, .04, 8);
-    for (const t of [.05, .5, .95]) { const z = a[2] + (c[2] - a[2]) * t, y = e.h(z); b.beam(STEEL, .07, [x, y, z], [x, y + 1.1, z], .03); }
-  }
+  // their sides, turned the way each one climbs
+  for (const e of ESC) for (const x of [e.x0 + .1, e.x1 - .1]) b.thing('fun_escalator', x, 0, (e.z0 + e.z1) / 2, e.h(e.z0) > e.h(e.z1) ? Math.PI : 0);
   // the moving edges of the steps
   const o = new InstancedMesh(new BoxGeometry(3.4, .06, .22), new MeshBasicMaterial({ color: CREAM }), 24);
   o.frustumCulled = false; m.root.add(o); m.own.push(o.material);
@@ -165,9 +162,9 @@ function outside(P, m, b, g) {
 
 function fountain(m, b) {
   b.thing('extra_basin', 0, 0, 0, 0, 1, CREAM); b.cyl('#4fd6f0', 2.84, 2.84, .06, 0, .68, 0, 0, 28);
-  b.cyl(CREAM, .6, .8, 2.6, 0, 2, 0, .06, 12); b.cyl(PINK, 1.5, .5, .5, 0, 3.5, 0, .06, 18); b.ball(YEL, .6, 0, 4.2, 0, .06);
+  b.thing('fun_statue', 0, 0, 0);
   m.posts.push({ x: 0, z: 0, r: 3.1, h: .8 }, { x: 0, z: 0, r: .75, h: 4.6 });
-  const o = new InstancedMesh(new BoxGeometry(.16, .24, .16), new MeshBasicMaterial({ color: '#bff3ff' }), 48);
+  const o = new InstancedMesh(new IcosahedronGeometry(.11, 0).scale(1, 1.5, 1), new MeshBasicMaterial({ color: '#bff3ff' }), 48);
   o.frustumCulled = false; m.root.add(o); m.own.push(o.material);
   return o;
 }
