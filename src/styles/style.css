@@ -462,7 +462,7 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 .lkpanel .cards:has(.word){grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.lkpanel .card.word{min-height:92px;align-content:center}
 
 /* the pause buttons in two columns where there is no height for one */
-@media(max-height:520px) and (orientation:landscape){.pause:not(.prac) .pmain{display:grid;grid-template-columns:1fr 1fr;flex:0 1 560px;min-width:0;gap:10px;padding:16px}.pmain>h2,.pmain>.yel,.pmain>#pcode,.pmain>.goeson,.pmain>.leaving{grid-column:1/-1}.pmain>.goeson{margin:-8px 0 0}.pmain>.leaving{margin:0}.pmain h2{font-size:24px;margin:0}.pmain>[data-act=locker]:not([hidden])~[data-act=leave]{grid-column:1/-1}.pmain:has([data-act=photo]:not([hidden],[style*=none])):not(:has([data-act=restart]:not([hidden])))>[data-act=leave]{grid-column:auto}}
+@media(max-height:520px) and (orientation:landscape){.pause:not(.prac) .pmain{display:grid;grid-template-columns:1fr 1fr;flex:0 1 560px;min-width:0;gap:10px;padding:16px}.pmain>h2,.pmain>.yel,.pmain>#pcode,.pmain>.goeson,.pmain>.leaving{grid-column:1/-1}.pause .pmain>.goeson{margin:-4px 0 0}.pmain>.leaving{margin:0}.pmain h2{font-size:24px;margin:0}.pmain>[data-act=locker]:not([hidden])~[data-act=leave]{grid-column:1/-1}.pmain:has([data-act=photo]:not([hidden],[style*=none])):not(:has([data-act=restart]:not([hidden])))>[data-act=leave]{grid-column:auto}}
 
 /* no gun in the hand at the wheel. The mech shows what it has ready */
 .driving .h-bm{display:none}.nofuel .h-bl>div+div{display:none}
@@ -497,10 +497,16 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 /* a new finger: the goal box says it can be tapped (input/touch-buttons.ts) */
 .touch #hud.tapme .h-top .goal::after{content:'Tap for scores';position:absolute;left:50%;top:calc(100% - 4px);translate:-50% 0;white-space:nowrap;font:400 12px/1 var(--big);background:var(--panel);border:2px solid var(--ink);border-radius:9px;padding:3px 7px;color:#fff}
 .touch #hud.tapme .h-top .goal{position:relative}
+/* the banner comes just there */
+.touch #hud.tapme:has(#banner:not([hidden])) .h-top .goal::after{content:none}
 /* the chat button keeps off the weapons and the chaos line on a phone on its side */
-@media(max-height:520px) and (orientation:landscape){.touch .btn.wh-btn{top:16px;left:16px}.touch .wh-lines{left:76px;top:18px}
-/* the beast tiles of Horror lay on the legend, which only repeats the round buttons */
-.touch .h-cover .h2-keys{display:none}}
+@media(max-height:520px) and (orientation:landscape){body.touch .btn.wh-btn{top:16px;left:16px}
+/* the scores come and go beside it, not over it; what was said stands under the goal box */
+.touch .h-tl{left:76px;width:148px}body.touch .wh-lines{left:232px;top:104px}.touch #ghost{left:236px;top:36%}
+.touch .h-cover .hn{font-size:23px;line-height:1.15;max-width:330px}}
+/* Horror: the legend only repeats the round buttons and lay under them and the beast tiles */
+.touch .h-cover .h2-keys{display:none}
+.touch:has(#hud .h-cover:not([hidden],.h2-away)) .btn.wh-btn{visibility:hidden}
 /* Horror and Zombies have no bananas: the list on Tab has one column less */
 #tab.nobananas .thead,#tab.nobananas li{grid-template-columns:minmax(0,1fr) 78px 84px}#tab.nobananas .thead span:last-child,#tab.nobananas li .sc{display:none}
 @media(max-width:700px){#tab.nobananas .thead,#tab.nobananas li{grid-template-columns:minmax(0,1fr) 46px 62px}}
@@ -514,7 +520,7 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 #aim svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg;fill:none}#aim.press svg{display:none}
 #aim .rim{stroke:var(--ink);stroke-width:12}#aim .way{stroke:var(--panel);stroke-width:7}#aim .fill{stroke:var(--yel);stroke-width:7;stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset .12s linear;opacity:0}#aim.on .fill{opacity:1}
 #aim[data-state=good] .fill{stroke:#6dff8a}#aim[data-state=bad] .fill{stroke:#ff3d6a}
-#aim span{position:relative;display:flex}#aim.press i{height:38px}
+#aim span{position:relative;display:flex}#aim.press kbd.m{width:40px;height:40px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:var(--panel)}#aim.press i{height:38px}
 #aim kbd{min-width:32px;height:32px;font-size:16px;padding:0 6px}#aim kbd .ico,#aim kbd.m svg{width:24px;height:24px;display:block}#aim kbd.m svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #aim b{white-space:nowrap;padding:5px 12px;border:3px solid var(--ink);border-radius:14px;background:var(--panel);color:#fff;font:400 17px/1 var(--big)}#aim b[hidden]{display:none}
 #aim.told b{background:var(--yel);color:var(--ink);font-size:22px;animation:aim-told .35s ease-in-out infinite alternate}@keyframes aim-told{to{scale:1.18}}
