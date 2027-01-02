@@ -1,7 +1,7 @@
 // The trains of Deep Line. Where a train is follows from G.time alone, so every page has it in the same place with no
 // message. tick() only looks and sounds. at() says what it runs over: players through the map's hazard, zombies in
 // js/zombies/areas.js.
-import { AdditiveBlending, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
+import { AdditiveBlending, ConeGeometry, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import { G, V, clamp } from '../core.ts';
 import { Batch, mats, thing, INK } from '../world/build.ts';
 

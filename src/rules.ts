@@ -48,7 +48,7 @@ import { tickHazard } from './rules/hazard.ts';
 // what other parts import from here, the front door of src/rules/
 export { paint } from './rules/paint.ts';
 export { KING_HP } from './rules/common.ts';
-export { BONUS, levelNow } from './rules/end.ts';
+export { levelNow } from './rules/end.ts';
 
 // ---------- module ----------
 // Once at start: G.rules, the crate and banana meshes, and the listeners for the events of a match.

@@ -1,7 +1,7 @@
 // The shop window on screen: shelves, prices, the chewing face, the fruit machine of the random weapon, what stands out
 // there. Made the first time it is drawn, redrawn every frame while open, writing only what changed.
 // Careful: show(false) must run whenever a run or the screen ends, or the cursor stays free (reset does).
-import { pick, clamp } from '../../core.ts';
+import { pick } from '../../core.ts';
 import { specials } from '../../guns/index.ts';
 import * as hard from '../hardcore.ts';
 import { icon } from '../../icons.ts';

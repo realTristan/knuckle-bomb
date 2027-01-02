@@ -9,7 +9,7 @@ import {
   Mesh,
   MeshBasicMaterial,
 } from 'three';
-import { Plan, Batch, building, rise, mats, hash, thing, crowd, YEL, INK } from '../../world/build.ts';
+import { Plan, Batch, building, rise, mats, hash, thing, crowd, YEL } from '../../world/build.ts';
 import { need } from '../../things.ts';
 import { IRON, WOOD, word, flat, disc, snag, weed, skeleton } from './kit.ts';
 
@@ -24,9 +24,7 @@ const STONE = ['#a2a6c4', '#8a8eb0', '#b6b9d2'],
 const GLASS = '#c58cff',
   AMBER = '#ffb347',
   WAX = '#f3e8cc',
-  DIRT = '#5a4452',
-  PIT = '#1b1028',
-  BRONZE = '#c89445';
+  PIT = '#1b1028';
 // calm walls: one stone, a stray lighter one, and moss only at the foot
 const stones = (x, y, z) => {
   const h = hash(5, x * 31 + y * 7 + z);

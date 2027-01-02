@@ -249,7 +249,6 @@ export function reset() {
   HUD.got = null;
   HUD.beats = 0;
 }
-export { HUD } from './hud/shared.ts';
 export { round } from './hud/news.ts';
 export { hunt } from './hud/news.ts';
 export { panic } from './hud/news.ts';

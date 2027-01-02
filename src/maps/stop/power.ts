@@ -358,8 +358,7 @@ function crane(m, root, hang) {
       [85, 8, Math.floor(z)],
     ]);
   }
-  const span = HD - 1,
-    mid = HZ + HD / 2,
+  const mid = HZ + HD / 2,
     move = (o, ...at) => {
       o.position.set(...at);
       return o;

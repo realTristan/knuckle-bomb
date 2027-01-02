@@ -44,7 +44,6 @@ import {
   PLANK,
   GLASS,
   LINE,
-  LAMP,
   SKYBLUE,
   PINK,
   flat,
@@ -441,8 +440,7 @@ function things(m, b, lights, r) {
     [3.06, -12, Math.PI / 2],
   ]) {
     const c = Math.cos(ry),
-      s = Math.sin(ry),
-      flatX = Math.abs(c) > 0.5;
+      s = Math.sin(ry);
     b.thing('extra_clock', x + s * 0.045, 3.6, z + c * 0.045, ry, 1.5);
     // its hands, in front of the dial
     b.thing('zcore_hands', x + s * 0.34, 3.6, z + c * 0.34, ry);

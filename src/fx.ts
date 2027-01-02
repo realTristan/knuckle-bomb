@@ -20,9 +20,6 @@ import { bled, blood, dry, gore, showBlood, stained } from './fx/blood.ts';
 import { finish } from './fx/camera.ts';
 import { scope } from './fx/overlay.ts';
 import { st } from './fx/state.ts';
-export { starGeometry } from './fx/pools.ts';
-export { Pieces } from './fx/pieces.ts';
-export { shower } from './fx/pieces.ts';
 
 // ---------- state
 export let soft, cubes, sparks, bans, rings, splats, stars, flares, pieces, light;

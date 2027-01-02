@@ -1,6 +1,6 @@
 // The shapes of the "shop" part: locker, reward road, ranks, goals, seasons, extras and the tournament.
 // Owned by the files listed in src/locker.ts and src/extras. Other files may import these types, none of them run any code.
-import type { Group, Blending, Side, Scene, PerspectiveCamera } from 'three';
+import type { Group } from 'three';
 import type { Game } from './game.ts';
 
 /** What somebody looks like: numbers are places in CHARS, FITS, SKINS, STYLES and TITLES, which are saved and sent. */
@@ -172,4 +172,3 @@ export interface ExtrasHost {
   dress(fit?: number, skin?: number): void;
 }
 
-export type { Group, Blending, Side, Scene, PerspectiveCamera };
