@@ -44,11 +44,19 @@ export default {
           p.drop(46, 1, 0.13, { dirt: 2, from: 1.2 });
           p.struck('skin', 62, 0.5, { d: 0.3 });
           p.drop(39, 0.8, 0.16, { dirt: 2, from: 1, dl: 0.17 });
-          // an octave or two up, for small speakers
-          p.struck('skin', 190, 0.55, { d: 0.3 });
-          p.struck('skin', 165, 0.45, { d: 0.3, dl: 0.17 });
         },
         1.1,
+        { takes: 2, wild: 0.01 },
+      );
+      // two octaves up, on its own so that the deep thud does not paint it small: all that a laptop plays of the heart
+      take(
+        'h beat high',
+        0.42,
+        (p) => {
+          p.struck('skin', 190, 1, { d: 0.3 });
+          p.struck('skin', 165, 0.8, { d: 0.3, dl: 0.17 });
+        },
+        0.9,
         { takes: 2, wild: 0.01 },
       );
     },
@@ -152,7 +160,7 @@ export default {
         0.8,
         (p) => {
           p.noise('lowpass', 120, 60, 0.7, 0.3, { a: 0.3 });
-          p.say('m', [190, 150], 0.7, 0.16, { breath: 0.2 });
+          p.say('m', [190, 150], 0.7, 0.06, { breath: 0.2 });
         },
         0.2,
       );

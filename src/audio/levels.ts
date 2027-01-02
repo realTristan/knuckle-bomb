@@ -120,7 +120,7 @@ export const LOUD = {
   hit: 1.9,
   swap: 2,
   empty: 1.5,
-  low: 1.1,
+  low: 1.6,
   whistle: 0.6,
   hurt: 1.8,
   yell: 1.4,
