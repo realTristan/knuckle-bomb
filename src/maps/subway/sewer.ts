@@ -1,7 +1,8 @@
 // Sewer: a round settling tank with a turning arm and a duck as big as a car, a brick channel to wade through, a slime
 // fall out of the south wall, pipes to run through and the hut of the people who were meant to look after it all
 import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
-import { Plan, Batch, rise, mats, INK, CREAM } from '../../world/build.ts';
+import { Plan, Batch, rise, mats, thing, INK } from '../../world/build.ts';
+import { need } from '../../things.ts';
 import { house, flat, disc, word, LAMP } from './kit.ts';
 
 // ochre brick, wet stone, rust, slime
@@ -13,8 +14,9 @@ const BRICK = ['#b8954e', '#a5813f', '#c4a25c'],
 const SLIME = '#3c8f2e',
   SLIME2 = '#69c23a',
   FOAM = '#c6ff7a',
-  DUCK = '#ffd21f',
-  WOOD = '#a8704a';
+  DUCK = '#ffd21f';
+// a lamp on a wall, its dome to: down, or a yaw
+const DOWN = [Math.PI / 2, 0, 0];
 const brick = (i, j, k) => BRICK[((i * 3 + j * 5 + k * 7 + 600) % 11) % 3];
 
 // ---------- the blocks
@@ -208,39 +210,10 @@ function tank(m, root, glow, b, lights, post) {
     rings.push(o);
   }
   // the arm and its drive on the pier, high over everybody's head
-  b.cyl(DARK, 0.45, 0.6, 4.4, TX, 7.2, TZ, 0.08, 10);
-  b.cyl(RUST, 1.1, 1.1, 0.7, TX, 9.5, TZ, 0.07, 14);
-  for (const y of [5.4, 8]) {
-    b.cyl(STONE, 0.7, 0.7, 0.25, TX, y, TZ, 0.04, 10);
-  }
+  b.thing('zsewer_drive', TX, 5, TZ);
   post(TX, TZ, 0.6, 4.4, 5);
-  const arm = new Batch(),
-    lamps = new Batch(),
-    L = 7.4;
-  for (const z of [-0.5, 0.5]) {
-    arm.beam(RUST, 0.13, [0, 9.5, z], [L, 9.5, z], 0.04, 6);
-    arm.beam(RUST2, 0.09, [0, 10.5, z], [L, 9.6, z], 0.03, 5);
-    arm.beam(RUST, 0.13, [0, 9.5, z], [-3, 9.5, z], 0.04, 6);
-  }
-  for (let x = 0.8; x < L; x += 1.3) {
-    arm.beam(RUST2, 0.07, [x, 9.5, -0.5], [x, 9.5, 0.5], 0, 4);
-    arm.beam(RUST2, 0.07, [x, 9.5, 0.5], [x, 10.5 - (x / L) * 0.9, 0.5], 0, 4);
-  }
-  arm.box(DARK, 1.6, 1.2, 1.4, -3.2, 9.4, 0, 0.07);
-  arm.beam(INK, 0.12, [L, 9.5, 0], [L, 8.6, 0], 0.03, 5);
-  arm.box(RUST, 0.3, 0.7, 2.4, L, 8.4, 0, 0.06);
-  for (const x of [3, 5.2]) {
-    arm.beam(INK, 0.06, [x, 9.4, 0], [x, 8.6, 0], 0, 4);
-    arm.box(STONE, 0.2, 0.45, 1.1, x, 8.4, 0, 0.04);
-  }
-  lamps.ball('#ff5a4a', 0.3, 0, 11.1, 0, 0, 1, 10);
-  arm.beam(DARK, 0.08, [0, 9.8, 0], [0, 10.9, 0], 0.02, 5);
-  for (let x = 1.5; x < L + 0.5; x += 1.5) {
-    lamps.ball(LAMP, 0.16, x, 9.25, 0.62, 0, 1, 7);
-  }
-  const turn = new Group();
-  turn.position.set(TX, 0, TZ);
-  turn.add(arm.mesh(mats.decor, true), lamps.mesh(glow));
+  const turn = thing('zsewer_arm');
+  turn.position.set(TX, 9.5, TZ);
   root.add(turn);
   // bulbs on the coping of the wall
   const wall = new Set([...works().cells.values()].filter((q) => q.y == 1).map((q) => q.x + ',' + q.z));
@@ -253,7 +226,7 @@ function tank(m, root, glow, b, lights, post) {
     }
     lights.ball(i % 2 ? LAMP : FOAM, 0.14, x, 2.16, z, 0, 1, 6);
   }
-  const duck = duckling(root, glow);
+  const duck = duckling(root);
   for (const [x, z] of [
     [-76.9, 78],
     [-74.9, 78],
@@ -261,37 +234,16 @@ function tank(m, root, glow, b, lights, post) {
     post(x, z, 1.5, 3.2);
   }
   // eyes that are not a duck
-  const croc = new Batch(),
-    eyes = new Batch();
-  for (const s of [-0.4, 0.4]) {
-    croc.ball('#3c7a34', 0.33, s, 0, 0, 0.04, 0.9, 9);
-    eyes.ball(DUCK, 0.17, s, 0.14, -0.22, 0, 1, 8);
-    eyes.box(INK, 0.05, 0.2, 0.05, s, 0.14, -0.39, 0);
-  }
-  croc.ball('#3c7a34', 0.25, 0, -0.12, -1.3, 0.04, 0.8, 8);
-  for (let i = 0; i < 4; i++) {
-    croc.add(new CylinderGeometry(0, 0.16, 0.3, 4), '#2c5a28', croc.at(0, 0.02, 0.6 + i * 0.55), 0.02);
-  }
-  const beast = new Group();
-  beast.add(croc.mesh(mats.decor), eyes.mesh(glow));
-  beast.position.set(-81.5, 0.55, 68);
-  beast.rotation.y = -2.3;
+  const beast = thing('match_croc', '', false),
+    jaw = thing('match_croc_jaw', '', false);
+  jaw.position.set(0, 0.02, 0.5);
+  beast.add(jaw);
+  beast.scale.setScalar(0.5);
+  beast.position.set(-81.5, 0.45, 68);
+  beast.rotation.y = -2.3 + Math.PI;
   root.add(beast);
   // a raft of three doors, with a sock for a flag and the only toilet for miles
-  const raft = new Batch();
-  ['#c9574a', '#4d8f9a', '#d9a03e'].forEach((c, i) => {
-    raft.box(c, 1.15, 0.22, 2.9, i * 1.22 - 1.22, 0, (i % 2) * 0.18, 0.05);
-    for (const z of [-0.65, 0.65]) {
-      raft.box(INK, 0.75, 0.02, 0.8, i * 1.22 - 1.22, 0.12, z + (i % 2) * 0.18, 0);
-    }
-    raft.ball(DUCK, 0.09, i * 1.22 - 0.82, 0.18, 0, 0.02, 1, 7);
-  });
-  raft.beam(WOOD, 0.08, [-1.4, 0, -0.9], [-1.5, 2.7, -0.9], 0.03, 6);
-  raft.box('#ff4f9a', 1.1, 0.6, 0.06, -0.94, 2.35, -0.9, 0.04, [0, 0, -0.15]);
-  raft.box('#ff4f9a', 0.4, 0.6, 0.07, -0.45, 1.95, -0.9, 0.04);
-  raft.cyl(CREAM, 0.42, 0.3, 0.65, 1.2, 0.43, 0.4, 0.05, 12);
-  raft.add(new TorusGeometry(0.34, 0.1, 6, 14).rotateX(Math.PI / 2), CREAM, raft.at(1.2, 0.79, 0.4), 0.03);
-  raft.box(CREAM, 0.85, 0.75, 0.3, 1.2, 0.9, 0.85, 0.05);
+  const raft = new Batch().thing('zsewer_raft', 0, 0, 0).thing('cold_toilet', 1.2, 0.11, 0.45, Math.PI, 0.6);
   const float = raft.mesh(mats.decor, true);
   float.position.set(-71.8, 0.55, 67.8);
   float.rotation.y = 0.7;
@@ -303,7 +255,7 @@ function tank(m, root, glow, b, lights, post) {
     duck.rotation.z = Math.sin(t * 0.8) * 0.025;
     float.position.y = 0.55 + Math.sin(t * 1.4 + 2) * 0.05;
     float.rotation.z = Math.sin(t * 0.9) * 0.03;
-    beast.position.y = 0.55 + Math.max(-0.6, Math.sin(t * 0.37) * 0.5);
+    beast.position.y = 0.45 + Math.max(-0.6, Math.sin(t * 0.37) * 0.5);
     rings.forEach((o, i) => {
       const u = (t * 0.35 + i * 0.21) % 1;
       o.scale.setScalar(0.2 + u * 1.1);
@@ -312,21 +264,12 @@ function tank(m, root, glow, b, lights, post) {
   };
 }
 // the duck: five metres of it, in a hard hat, looking west along x
-function duckling(root, glow) {
-  const b = new Batch(),
-    on = new Batch();
+function duckling(root) {
+  const b = new Batch();
   b.thing('extra_duck', 0, 0, 0, -Math.PI / 2, 4.5);
-  b.add(
-    new SphereGeometry(1.02, 16, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, 0.82, 1),
-    RUST,
-    b.at(-1.25, 4.3, 0, 0, 0, -0.14),
-    0.07,
-  );
-  b.cyl(RUST, 1.28, 1.28, 0.14, -1.27, 4.35, 0, 0.05, 18, [0, 0, -0.14]);
-  b.cyl(DARK, 0.28, 0.28, 0.3, -2.1, 4.7, 0, 0.03, 10, [0, 0, 1.43]);
-  on.cyl(FOAM, 0.2, 0.2, 0.06, -2.27, 4.72, 0, 0, 10, [0, 0, 1.43]);
+  b.thing('zsewer_hardhat', -1.25, 4.3, 0, [0, 0, -0.14]);
   const o = new Group();
-  o.add(b.mesh(mats.decor, true), on.mesh(glow));
+  o.add(b.mesh(mats.decor, true));
   o.position.set(-76, 0.25, 78);
   root.add(o);
   return o;
@@ -383,20 +326,9 @@ function outfall(root, b, lights, glow, post) {
   b.cyl(INK, 2.55, 2.55, 0.2, x, y, 91.75, 0, 24, [Math.PI / 2, 0, 0]);
   b.add(new CylinderGeometry(2.4, 2.4, 1.9, 24, 1, true), RUST, b.at(x, y, 90.9, Math.PI / 2), 0.07);
   b.add(new TorusGeometry(2.4, 0.24, 7, 24), RUST2, b.at(x, y, 89.95), 0.05);
-  for (let i = 0; i < 5; i++) {
-    b.beam(
-      DARK,
-      0.12,
-      [x - 1.6 + i * 0.8, y - Math.sqrt(5.6 - (i - 2) ** 2 * 0.64), 90],
-      [x - 1.6 + i * 0.8, y + (i == 3 ? 0.1 : Math.sqrt(5.6 - (i - 2) ** 2 * 0.64)), 90],
-      0.03,
-      6,
-    );
-  }
+  b.thing('zsewer_grate', x, y, 90);
   // somebody in there is looking
-  for (const s of [-0.4, 0.4]) {
-    lights.ball('#ff5a4a', 0.16, x + 0.7 + s, y + 0.8, 91.5, 0, 1, 8);
-  }
+  b.thing('zsewer_lurker', x + 0.7, y + 0.8, 90.5, Math.PI);
   // the fall: a sheet that bends down from the lip into the pool
   const path = (u) => [y - 1.7 - u * u * 5.6, 90 - u * 1.5];
   for (let i = 0; i < 10; i++) {
@@ -428,7 +360,7 @@ function outfall(root, b, lights, glow, post) {
 }
 
 // ---------- pipes one runs through, and the ones overhead
-function tunnelPipe(b, lights, post) {
+function tunnelPipe(b, post) {
   const x0 = -56,
     x1 = -46.4,
     z = 87,
@@ -440,19 +372,10 @@ function tunnelPipe(b, lights, post) {
   const skin = () => new CylinderGeometry(R, R, len, 22, 1, true, Math.PI * 1.75, Math.PI * 1.5);
   b.add(skin(), RUST, b.at(mid, y, z, 0, 0, Math.PI / 2), 0.07);
   for (const x of [x0, mid, x1]) {
-    b.add(
-      new TorusGeometry(R + 0.06, 0.2, 6, 24, Math.PI * 1.5).rotateZ(-Math.PI / 4),
-      x == mid ? DARK : STONE,
-      b.at(x, y, z, 0, Math.PI / 2),
-      0.04,
-    );
-    for (let i = 0; i < 7; i++) {
-      const a = -0.6 + i * 0.72;
-      b.ball(INK, 0.13, x, y + Math.sin(a) * (R + 0.27), z + Math.cos(a) * (R + 0.27), 0, 1, 6);
-    }
+    b.thing('zsewer_flange', x, y, z, Math.PI / 2, 1, x == mid ? DARK : STONE);
   }
   for (const x of [x0 + 2.4, x1 - 2.4]) {
-    lights.ball(LAMP, 0.24, x, y + R - 0.3, z, 0, 1, 8);
+    b.thing('common_bulkhead', x, y + R - 0.25, z, DOWN, 0.9, LAMP);
   }
   for (let x = x0 + 0.3; x < x1; x += 0.7) {
     for (const s of [-1, 1]) {
@@ -461,13 +384,8 @@ function tunnelPipe(b, lights, post) {
   }
 }
 function overhead(b, post) {
-  const wheel = (x, y, z, turn) => {
-    b.add(new TorusGeometry(0.62, 0.11, 6, 16), '#e0525f', b.at(x, y, z, 0, turn), 0.04);
-    for (let i = 0; i < 3; i++) {
-      b.box('#e0525f', 1.2, 0.1, 0.1, x, y, z, 0, [0, turn, i * 1.047]);
-    }
-    b.ball(STONE, 0.16, x, y, z, 0.03, 1, 8);
-  };
+  const wheel = (x, y, z, turn) => b.thing('horror_valve_wheel', x, y, z, turn, 1.3);
+  const collar = (x, y, z, r, turn = 0) => b.thing('zsewer_collar', x, y, z, turn, r / 0.6, DARK);
   // two standpipes with wheels that nobody dares to turn
   for (const [x, z, h, c] of [
     [-90.6, 78, 6, RUST],
@@ -478,7 +396,7 @@ function overhead(b, post) {
     b.beam(c, 0.45, [x, 0, z], [x, h, z], 0.06, 10);
     b.beam(c, 0.45, [x, h, z], [x - s * 1.6, h, z], 0.06, 10);
     for (const y of [0.25, h * 0.55, h]) {
-      b.cyl(DARK, 0.6, 0.6, 0.28, x, y, z, 0.04, 10);
+      collar(x, y, z, 0.68);
     }
     b.beam(STONE, 0.1, [x + s * 0.3, 1.9, z], [x + s * 0.8, 1.9, z], 0.02, 5);
     wheel(x + s * 0.85, 1.9, z, Math.PI / 2);
@@ -491,7 +409,7 @@ function overhead(b, post) {
   ]) {
     b.beam(c, r, [-92, y, z], [-66.4, y, z], 0.06, 10);
     for (let x = -89; x < -67; x += 5.5) {
-      b.cyl(DARK, r + 0.15, r + 0.15, 0.35, x, y, z, 0.03, 10, [0, 0, Math.PI / 2]);
+      collar(x, y, z, r + 0.17, [0, 0, Math.PI / 2]);
     }
   }
   wheel(-78, 8, 89.9, 0);
@@ -499,33 +417,7 @@ function overhead(b, post) {
 
 // ---------- the small things that tell what happened
 function trolleys(b, post) {
-  const cart = (x, y, z, ry, tip, c) => {
-    const t = new Batch(),
-      P = [
-        [-0.5, 0.55, -0.7],
-        [0.5, 0.55, -0.7],
-        [0.5, 0.55, 0.7],
-        [-0.5, 0.55, 0.7],
-      ],
-      Q = P.map(([u, , w]) => [u * 1.25, 1.35, w * 1.25]);
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      t.beam(c, 0.06, P[i], P[j], 0.02, 4);
-      t.beam(c, 0.08, Q[i], Q[j], 0.02, 4);
-      t.beam(c, 0.05, P[i], Q[i], 0, 4);
-      for (const k of [0.33, 0.66]) {
-        const at = (a, e) => a.map((v, n) => v + (e[n] - v) * k);
-        t.beam(c, 0.035, at(P[i], P[j]), at(Q[i], Q[j]), 0, 4);
-      }
-    }
-    t.beam(RUST, 0.09, [-0.65, 1.45, 1.1], [0.65, 1.45, 1.1], 0.02, 5);
-    for (const [u, , w] of P) {
-      t.beam(c, 0.04, [u, 0.55, w], [u, 0.2, w], 0, 4);
-      t.cyl(INK, 0.17, 0.17, 0.12, u, 0.18, w, 0, 8, [0, 0, Math.PI / 2]);
-    }
-    const g = t.mesh(mats.decor).geometry;
-    b.add(g, c, b.at(x, y, z, tip, ry));
-  };
+  const cart = (x, y, z, ry, tip, c) => b.thing('zsewer_cart', x, y, z, [tip, ry, 0], 1, c);
   const S = '#c9cfe0';
   cart(-89, 0, 48, 0.4, 0, S);
   cart(-87, 0, 49.6, 2.1, 0, '#aab2c8');
@@ -533,6 +425,7 @@ function trolleys(b, post) {
   cart(-88.4, 1.25, 48.9, 1.3, 0.25, '#aab2c8');
   cart(-87.8, 2.5, 49.4, -0.5, -0.3, S);
   cart(-69, 0.05, 62, 2.4, 1.5, '#aab2c8');
+  b.thing('zsewer_rat', -87.8, 3.05, 49.4, 1.1);
   for (const [x, z] of [
     [-89, 48.4],
     [-87.4, 49.6],
@@ -543,28 +436,22 @@ function trolleys(b, post) {
 }
 function story(b, root, glow, odd, post) {
   // the miner who came to dig it free left his pick in the wall of the tank, and his lunch on the pier
-  b.beam(WOOD, 0.09, [-85, 1.4, 81], [-86.5, 2.6, 82], 0.03, 6);
-  b.beam(DARK, 0.12, [-85.4, 2.3, 80.2], [-84.5, 1.2, 81.4], 0.04, 5);
-  b.box('#e0525f', 0.8, 0.45, 0.5, -75.7, 5.23, 74.3, 0.04, 0.4);
-  b.box(INK, 0.4, 0.08, 0.1, -75.7, 5.52, 74.3, 0, 0.4);
-  b.cyl(CREAM, 0.14, 0.12, 0.34, -76.6, 5.17, 74.5, 0.02, 10);
+  b.thing('zsewer_pick', -85, 1.7, 81);
+  b.thing('zsewer_lunch', -75.7, 5, 74.3, 0.4);
+  b.thing('zsewer_mug', -76.6, 5, 74.5, -0.5);
   // a fishing rod off the catwalk, and what it caught
-  b.beam(WOOD, 0.06, [-70, 5.1, 73.6], [-70, 6.2, 75.6], 0.02, 5);
-  b.beam(INK, 0.015, [-70, 6.2, 75.6], [-70, 2.4, 75.6], 0, 3);
-  b.box(DARK, 0.34, 0.65, 0.4, -70, 2.05, 75.6, 0.04);
-  b.box(DARK, 0.34, 0.28, 0.65, -70, 1.75, 75.45, 0.04);
+  b.thing('zsewer_rod', -70, 5.05, 73.6);
+  b.beam(INK, 0.015, [-70, 6.15, 75.6], [-70, 2.4, 75.6], 0, 3);
+  b.thing('zsewer_boot', -70, 1.62, 75.6, Math.PI - 0.5);
   // a plunger, stood to attention
-  b.cyl('#c23b30', 0.2, 0.55, 0.45, -55, 0.22, 61, 0.04, 12);
-  b.beam(WOOD, 0.09, [-55, 0.4, 61], [-55, 1.9, 61], 0.03, 6);
+  b.thing('zsewer_plunger', -55, 0, 61, -0.6);
   // the sign by the north way in, on two posts
-  const s = new Batch(),
-    on = new Batch(),
+  const on = new Batch(),
     off = new Batch(),
     x = -69.5,
     z = 63.2;
-  s.box('#2a2a1e', 5.6, 1.9, 0.22, x, 3.1, z, 0.07);
+  b.thing('zsewer_sign', x, 0, z);
   for (const u of [-2.4, 2.4]) {
-    s.beam(RUST2, 0.11, [x + u, 0, z], [x + u, 2.2, z], 0.03, 6);
     post(x + u, z, 0.2, 4);
   }
   const face = (txt, c, dud) => {
@@ -584,38 +471,35 @@ function story(b, root, glow, odd, post) {
     ]) {
       if (from.p.length) {
         const geo = from.mesh(glow).geometry;
-        to.add(geo.clone(), c, to.at(x, y, z - 0.02, 0, Math.PI));
-        to.add(geo, c, to.at(x, y, z + 0.02));
+        to.add(geo.clone(), c, to.at(x, y, z - 0.15, 0, Math.PI));
+        to.add(geo, c, to.at(x, y, z + 0.15));
       }
     }
   }
-  b.add(s.mesh(mats.decor).geometry, '#2a2a1e', b.at(0, 0, 0));
   root.add(on.mesh(glow), odd(off.mesh(glow), 3));
 }
 // what hangs on the hut: a pipe, a lamp over every door, a clock that stopped at lunch
-function hutThings(glow, hang) {
-  const put = (batch, cells, mat = mats.decor) => hang(batch.mesh(mat, true), cells);
-  for (const [x, y, z, on] of [
-    [-62.25, 3.7, 70.5, [-62, 3, 72]],
-    [-53.75, 3.7, 70.5, [-55, 3, 72]],
+function hutThings(hang) {
+  const put = (batch, cells) => hang(batch.mesh(mats.decor, true), cells);
+  for (const [x, y, z, yaw, on] of [
+    [-62.15, 3.7, 70.5, -Math.PI / 2, [-62, 3, 72]],
+    [-53.85, 3.7, 70.5, Math.PI / 2, [-55, 3, 72]],
   ]) {
-    put(new Batch().ball(LAMP, 0.24, x, y, z, 0, 1, 8), [on], glow);
+    put(new Batch().thing('common_bulkhead', x, y, z, yaw, 0.85, LAMP), [on]);
   }
   const p = new Batch();
   p.beam('#5d8a4a', 0.25, [-55.5, 0, 65.6], [-55.5, 6.4, 65.6], 0.05, 8);
   p.beam('#5d8a4a', 0.25, [-55.5, 6.4, 65.6], [-55.5, 6.4, 67], 0.05, 8);
   for (const y of [1.2, 4.2]) {
-    p.cyl(DARK, 0.34, 0.34, 0.2, -55.5, y, 65.6, 0.03, 8);
+    p.thing('zsewer_collar', -55.5, y, 65.6, 0, 0.62, DARK);
   }
   put(p, [
     [-56, 2, 66],
     [-56, 4, 66],
   ]);
-  const s = new Batch();
-  s.cyl(CREAM, 0.65, 0.65, 0.12, -60.5, 3.2, 65.9, 0.06, 16, [Math.PI / 2, 0, 0]);
-  s.box(INK, 0.08, 0.5, 0.04, -60.5, 3.4, 65.8, 0);
-  s.box(INK, 0.36, 0.08, 0.04, -60.35, 3.2, 65.8, 0);
-  put(s, [[-61, 3, 66]]);
+  put(new Batch().thing('extra_clock', -60.5, 3.2, 66, Math.PI, 1.1).thing('zsewer_hands', -60.5, 3.2, 65.76), [
+    [-61, 3, 66],
+  ]);
 }
 
 export default {
@@ -629,7 +513,7 @@ export default {
   top(b, x, l, n) {
     b.box(STONE, l, 0.2, 0.96, x, 3.4, 0, 0.03);
     b.beam(n % 3 ? RUST : '#5d8a4a', 0.3, [x - l / 2, 3.8, 0], [x + l / 2, 3.8, 0], 0.04, 9);
-    b.cyl(DARK, 0.4, 0.4, 0.24, x - l / 2 + 0.14, 3.8, 0, 0.025, 9, [0, 0, Math.PI / 2]);
+    b.thing('zsewer_collar', x - l / 2 + 0.14, 3.8, 0, [0, 0, Math.PI / 2], 0.67, DARK);
     for (const s of [-1, 1]) {
       b.box(
         SLIME2,
@@ -688,25 +572,27 @@ export default {
     { k: 'cone', x: -57, z: 84 },
     { k: 'ball', x: -73, z: 70 },
   ],
+  // the packs: common, match and horror come with every map
   plans() {
+    need('zsewer', 'extra', 'cold');
     return [works(), vaults()];
   },
   dress({ b, g, lights, glow, root, m, r, post, hang, odd, lamp }) {
     ground(g, b, lights, r);
     const moves = [tank(m, root, glow, b, lights, post), outfall(root, b, lights, glow, post)];
     arches(b);
-    tunnelPipe(b, lights, post);
+    tunnelPipe(b, post);
     overhead(b, post);
     trolleys(b, post);
     story(b, root, glow, odd, post);
-    hutThings(glow, hang);
+    hutThings(hang);
     // lamps in the channel, each under its own block
     for (const x of [-72, -68]) {
       hang(
         new Batch()
-          .beam(INK, 0.03, [x, 4, 54.5], [x, 3.6, 54.5], 0, 4)
-          .ball(LAMP, 0.26, x, 3.4, 54.5, 0, 1, 8)
-          .mesh(glow),
+          .beam(INK, 0.03, [x, 4, 54.5], [x, 3.55, 54.5], 0, 4)
+          .thing('common_bulkhead', x, 3.46, 54.5, DOWN, 0.9, LAMP)
+          .mesh(mats.decor),
         [[x, 4, 54]],
       );
     }

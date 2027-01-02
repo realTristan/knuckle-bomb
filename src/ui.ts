@@ -80,8 +80,8 @@ const print = (t) => {
   return x.toString(16) + '-' + y.toString(16);
 };
 let secretT = 0;
-// the box as it is when nothing was typed: shut, behind its button, unless it stays open for another try
-function secretRest(open) {
+// the box as it is when nothing was typed. Once everything is open, "All unlocked" stands in its place
+function secretRest() {
   const f = $('.secret'),
     i = $('input', f);
   clearTimeout(secretT);
@@ -89,8 +89,7 @@ function secretRest(open) {
   C(f, 'no', false);
   i.disabled = false;
   i.placeholder = 'Secret code';
-  H(f, !!G.save.data.all || open !== true);
-  H($('.codeask'), !!G.save.data.all || open === true);
+  H(f, !!G.save.data.all);
   H($('.allopen'), !G.save.data.all);
 }
 function secret(f) {
@@ -113,7 +112,7 @@ function secret(f) {
   C(f, 'no', !yes);
   i.disabled = yes;
   G.audio?.ui?.(yes ? 'equip' : 'error');
-  secretT = setTimeout(() => secretRest(!yes), yes ? 2600 : 1400);
+  secretT = setTimeout(secretRest, yes ? 2600 : 1400);
 }
 
 // ---------- the save file can hold anything: keep only what makes sense ----------
@@ -426,7 +425,7 @@ const slide = (k, t) => {
 const tog = (k, n, t) =>
   `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
 const SECRET =
-  '<form class="secret" hidden><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
+  '<form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
 const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${rows.join('')}</div>`;
 
 const CODE = (id) =>
@@ -474,7 +473,7 @@ const HTML = `
     )
     .join('')}</div></div>
   <div class="above" aria-hidden="true" hidden></div>
-  <div class="corner"><button class="codeask" type="button" data-act="code" data-snd="open">Secret code</button>${SECRET}
+  <div class="corner">${SECRET}
     <button class="next" data-act="road" data-snd="open" data-tip="Next unlock"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO)
@@ -1147,11 +1146,6 @@ function padIs(v) {
 }
 
 const ACT = {
-  code(b) {
-    H(b, true);
-    H($('.secret'), false);
-    $('.secret input').focus({ preventScroll: true });
-  },
   keys: () => keysOpen(true),
   keysdone: () => keysOpen(false),
   home: () => (cur == 'home' ? picking(false) : G.setScreen('home')),
@@ -1267,7 +1261,7 @@ const ACT = {
     G.local('purse');
     secretRest();
     if (keys) {
-      $('.codeask').focus({ preventScroll: true });
+      $('.secret input').focus({ preventScroll: true });
     }
   },
   roll(b) {

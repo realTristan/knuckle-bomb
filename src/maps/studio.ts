@@ -25,7 +25,7 @@ import {
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra', 'train'];
+export const SCULPTS = ['studiolab', 'extra', 'train'];
 
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7],
   HEMI = ['#f4eeff', '#8a7490', 1.55];
@@ -209,9 +209,9 @@ function western(P, m, b) {
     [-42, 41],
     [-37, 41],
   ]) {
-    b.cyl('#8d5a3a', 0.25, 0.3, 8, x, 4, z, 0.05, 7);
     m.posts.push({ x, z, r: 0.35, h: 8 });
   }
+  b.thing('studiolab_towerlegs', -39.5, 0, 38.5, Math.PI / 2);
   b.thing('extra_watertank', -39.5, 8, 38.5, Math.atan2(39.5, -38.5), 1.5);
   for (const [x, z] of [
     [-42, 2],
@@ -266,10 +266,11 @@ function space(P, m, b) {
     [1, 23],
     [7, 23],
   ]) {
-    b.cyl('#8d97b4', 0.35, 0.7, 5, x, 2.5, z, 0.06, 8);
+    b.thing('studiolab_ufoleg', x, 0, z, Math.atan2(x - 4.5, z - 20.5));
     m.posts.push({ x, z, r: 0.5, h: 5 });
   }
-  b.cyl('#9fa9c8', 5.3, 2.6, 1.2, 4, 4.4, 20, 0.09, 24);
+  // the middle of the disc of blocks, which its rim and belly hide the edge of
+  b.thing('studiolab_ufo', 4.5, 0, 20.5);
   const rocks = new Plan('moon');
   for (const [x, z, r] of [
     [9, -17, 2],
@@ -428,7 +429,7 @@ function hall(m, b, g) {
       }
     }
   }
-  // girders with film lamps
+  // girders with film lamps, each tipped down towards the middle of the hall
   for (const z of [-22, 22]) {
     b.box('#454c7a', 104, 0.6, 0.6, 0, 27, z, 0.06);
     b.box('#454c7a', 104, 0.4, 0.4, 0, 29, z, 0.05);
@@ -436,10 +437,13 @@ function hall(m, b, g) {
       b.beam('#454c7a', 0.14, [x, 27, z], [x + 5, 29, z], 0.03, 5);
     }
     for (let x = -40; x <= 40; x += 16) {
-      const q = z < 0 ? 0.6 : -0.6;
-      b.cyl(INK, 0.12, 0.12, 1.4, x, 26.2, z, 0.03, 6);
-      b.cyl('#2c3560', 0.9, 1.3, 2, x, 24.8, z, 0.08, 14, [-q, 0, 0]);
-      b.cyl('#fff3b0', 1.15, 1.15, 0.2, x, 23.9, z + q * 1.2, 0.03, 14, [-q, 0, 0]);
+      b.thing('studiolab_yoke', x, 24.8, z, [0, 0, Math.PI]).thing(
+        'studiolab_spot',
+        x,
+        24.8,
+        z,
+        z < 0 ? [0.93, 0, 0] : [-0.93, Math.PI, 0],
+      );
     }
   }
   // cameras on tripods
@@ -451,17 +455,7 @@ function hall(m, b, g) {
     [-20, -43, 0.5],
     [43, 40, -2.4],
   ]) {
-    for (let i = 0; i < 3; i++) {
-      const q = i * 2.094;
-      b.beam(INK, 0.09, [x + Math.cos(q), 0, z + Math.sin(q)], [x, 2.4, z], 0.03, 6);
-    }
-    const fx = -Math.sin(a),
-      fz = -Math.cos(a);
-    b.box('#2c3560', 1, 1.1, 1.8, x, 3, z, 0.07, a);
-    b.cyl(INK, 0.36, 0.46, 0.8, x + fx * 1.2, 3, z + fz * 1.2, 0.05, 12, [Math.PI / 2, 0, -a]);
-    for (const q of [-0.45, 0.55]) {
-      b.cyl('#ee2f78', 0.55, 0.55, 0.4, x + fx * q, 4.1, z + fz * q, 0.05, 14, [0, a, Math.PI / 2]);
-    }
+    b.thing('studiolab_camera', x, 0, z, a + Math.PI);
     m.posts.push({ x, z, r: 0.8, h: 4.4 });
   }
   // lamps on stands
@@ -471,9 +465,10 @@ function hall(m, b, g) {
     [-19, -6],
     [19, 40],
   ]) {
-    b.cyl(INK, 0.1, 0.14, 5, x, 2.5, z, 0.04, 7);
-    b.box('#454c7a', 1.5, 1.2, 1, x, 5.4, z, 0.07);
-    b.box('#fff3b0', 1.2, 0.9, 0.2, x, 5.4, z + (z < 0 ? 0.55 : -0.55), 0.02);
+    const yaw = z < 0 ? 0 : Math.PI;
+    b.thing('studiolab_stand', x, 0, z, yaw)
+      .thing('studiolab_yoke', x, 5.4, z, yaw, 0.55)
+      .thing('studiolab_spot', x, 5.4, z, yaw, 0.55);
     m.posts.push({ x, z, r: 0.18, h: 6 });
   }
 }
@@ -782,9 +777,16 @@ export const duel = () =>
       twice((s) => {
         b.box(s > 0 ? '#ffb070' : '#241a5c', 30, 18, 1, 0, 9, s * 29, 0.12);
         for (const x of [-19, 19]) {
-          b.cyl(INK, 0.25, 0.3, 13, x * s, 6.5, s * 13, 0.05, 7);
-          b.box('#454c7a', 3, 2.4, 2, x * s, 13.6, s * 13, 0.1);
-          b.box('#fff3b0', 0.3, 1.8, 1.5, x * s - s * Math.sign(x) * 1.6, 13.6, s * 13, 0.03);
+          const yaw = (-Math.sign(x * s) * Math.PI) / 2;
+          b.cyl(INK, 0.25, 0.3, 11.4, x * s, 5.7, s * 13, 0.05, 7);
+          b.thing('studiolab_yoke', x * s, 13.6, s * 13, yaw, 1.3).thing(
+            'studiolab_spot',
+            x * s,
+            13.6,
+            s * 13,
+            yaw,
+            1.3,
+          );
         }
       });
     },
