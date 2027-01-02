@@ -1,7 +1,7 @@
 // Areas of a Zombies map. Number 0 in the middle is open from the start, eight more lie round it behind walls and open
 // at a wave. Every map has a file for each (maps/stop/, maps/subway/), plot() puts them in their places, makeAreas()
 // opens and closes them. A map in another mode has the middle only.
-import { Group } from 'three';
+import { Box3, Group, Sphere } from 'three';
 import { G, V, rng } from '../core.js';
 import { Batch, HALF, TALL, STATIC, cellAt, mats, spot } from '../world/build.js';
 
@@ -114,13 +114,26 @@ export function furnish(m, AREAS, { far, glow, tools }) {
     if (b.p.length) root.add(b.mesh(mats.decor, true));
     if (lights.p.length) root.add(lights.mesh(glow));
     m.root.add(root);
-    return { root, tick, box: a.box };
+    // from far off: no outlines, and none of the small things that move on their own
+    const thin = [], size = new Sphere(), all = new Box3();
+    root.updateMatrixWorld(true);
+    for (const o of root.children) if (o.visible && !o.isLight) {
+      if (all.setFromObject(o).getBoundingSphere(size).radius < 3) thin.push(o);
+      else o.traverse(q => { if (q.isMesh && q.material == mats.ink) thin.push(q); });
+    }
+    return { root, tick, box: a.box, thin, near: true };
   });
   return t => {
     const c = G.cam.position;
-    for (const { root, tick, box } of parts) {
-      root.visible = Math.hypot(Math.max(box[0] - c.x, 0, c.x - box[2]), Math.max(box[1] - c.z, 0, c.z - box[3])) < far + 4;
+    for (const p of parts) {
+      const { root, tick, box } = p, d = Math.hypot(Math.max(box[0] - c.x, 0, c.x - box[2]), Math.max(box[1] - c.z, 0, c.z - box[3]));
+      root.visible = d < far + 4;
       if (root.visible) tick?.(t);
+      // after the tick, which may show and hide things of its own
+      const near = d < (p.near ? 30 : 26);
+      if (near && !p.near) for (const o of p.thin) o.visible = true;
+      if (!near) for (const o of p.thin) o.visible = false;
+      p.near = near;
     }
   };
 }
