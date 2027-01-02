@@ -3,7 +3,7 @@
 // need it (zneed).
 import * as THREE from 'three';
 import { V, rr, clamp } from '../core.js';
-import { Batch, mats } from '../world/build.js';
+import { mats, thing } from '../world/build.js';
 import { clipOf } from '../upgrades.js';
 
 export const BITE = 1.35, QUICK = 1.15, PAY = 2;
@@ -125,33 +125,15 @@ const open = s => !s.a || !!G.world.map?.areas?.isOpen(s.a);
 const uses = () => 1 + Math.floor(Math.max(0, api.people().length - 1) / 2);
 
 // ---------- models ----------
-const solid = b => b.mesh(mats.decor, true);
-function rounds(b, x, y, z, n) {
-  for (let i = 0; i < n; i++) { const u = x + (i - (n - 1) / 2) * .17; b.cyl('#e0ac3c', .065, .065, .24, u, y, z, .02, 8); b.cyl('#c9543d', 0, .065, .13, u, y + .18, z, .02, 8); }
-}
+// sculpted in tools/things/zombieride.js. The lid of the chest turns on its hinge
 function makeCrate() {
-  const o = new THREE.Group(), b = new Batch();
-  b.box('#5d7a3a', 1.2, .62, .8, 0, .37, 0, .06);
-  for (const x of [-.44, .44]) b.box('#3d5226', .14, .68, .86, x, .37, 0, .03);
-  b.box('#ffcb1f', .5, .22, .04, 0, .4, .42, .02); b.box('#241a38', 1.06, .05, .66, 0, .69, 0, 0);
-  for (const x of [-.62, .62]) b.box('#241a38', .07, .1, .36, x, .45, 0, .02);
-  rounds(b, 0, .74, .12, 5); rounds(b, 0, .74, -.14, 4);
-  o.add(solid(b));
-  const l = new Batch();
-  l.box('#6f9046', 1.26, .14, .86, 0, .07, .43, .05); l.box('#fff6e6', .34, .03, .34, 0, .16, .43, .01);
-  const lid = solid(l);
+  const o = new THREE.Group(), lid = thing('zombieride_lid');
   lid.position.set(0, .72, -.43);
-  o.add(lid);
+  o.add(thing('zombieride_crate'), lid);
   o.userData.lid = lid;
   return o;
 }
-function makeDrop(heal) {
-  const o = new THREE.Group(), b = new Batch();
-  if (heal) { b.box('#fff6e6', .55, .42, .36, 0, .24, 0, .05); b.box('#ee2f78', .3, .09, .05, 0, .25, .19, .015); b.box('#ee2f78', .09, .3, .05, 0, .25, .19, .015); b.box('#8d93a8', .24, .07, .1, 0, .49, 0, .02); }
-  else { b.box('#5d7a3a', .52, .3, .32, 0, .17, 0, .05); b.box('#ffcb1f', .54, .07, .34, 0, .2, 0, .02); rounds(b, 0, .42, 0, 3); }
-  o.add(solid(b));
-  return o;
-}
+const makeDrop = heal => thing('zombieride_' + (heal ? 'medkit' : 'ammo'));
 let mark = null;
 function makeMark() {
   mark ||= { g: new THREE.ConeGeometry(.35, .7, 4).rotateX(Math.PI), m: new THREE.MeshBasicMaterial({ color: '#ffcb1f', depthTest: false, transparent: true, opacity: .9 }) };
@@ -159,7 +141,7 @@ function makeMark() {
   m.renderOrder = 20;
   return m;
 }
-const remove = o => { o.removeFromParent(); o.traverse(c => { if (c.geometry && c.geometry !== mark?.g) c.geometry.dispose(); }); };
+const remove = o => { o.removeFromParent(); o.traverse(c => { if (c.geometry && c.geometry !== mark?.g && !c.geometry.userData.thing) c.geometry.dispose(); }); };
 function unbuild() {
   for (const o of meshes.concat(beacon)) remove(o);
   for (const d of drops) { if (d.o) remove(d.o); d.o = null; }
