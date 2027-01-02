@@ -31,6 +31,8 @@ import {
   hi,
 } from './session.ts';
 import { enter } from './join.ts';
+import { KINDS } from '../variants/list.ts';
+import { sidesFor } from '../variants/shared/sides.ts';
 import { pump } from './move.ts';
 import { myOpts, myLevel, mySize, lead, toLobby, tellLobby } from './room.ts';
 import { block } from './peers.ts';
@@ -146,6 +148,9 @@ export const net: Net = (G.net = {
     if (!S?.hold || (duel() && !S.peers.size)) {
       return;
     }
+    const size = KINDS[myOpts().kind]?.size;
+    // the sides as the lobby showed them
+    S.sides = size ? sidesFor(this.room.people, size) : undefined;
     S.go = true;
     lead();
   },
@@ -186,7 +191,7 @@ export const net: Net = (G.net = {
     G.local('lobby');
   },
   // 2v2 and 3v3: which side somebody picked, -1 for nobody's pick. Everybody picks their own, in the lobby
-  sideOf: (id) => (id === S?.tr?.id || id === G.me ? S?.side : S?.peers.get(id)?.hi?.side) ?? -1,
+  sideOf: (id) => S?.sides?.get(id) ?? (id === S?.tr?.id || id === G.me ? S?.side : S?.peers.get(id)?.hi?.side) ?? -1,
   setSide(t) {
     if (!S?.tr || S.view || S.on) {
       return;

@@ -44,8 +44,15 @@ export function sort() {
   const size = X.facts.size | 0;
   for (const p of l) {
     const want = size ? G.net?.sideOf?.(p.id) : -1;
-    if (!p.bot && !team.has(p.id) && (want === 0 || want === 1) && n[want] < size) {
+    if (!p.bot && !team.has(p.id) && (want === 0 || want === 1) && h[want] < size) {
       put(p, want);
+      // a bot that already sat there makes room
+      const b = n[want] > size && l.find((q) => q.bot && team.get(q.id) === want);
+      if (b) {
+        team.set(b.id, 1 - want);
+        n[want]--;
+        n[1 - want]++;
+      }
     }
   }
   for (const p of l) {

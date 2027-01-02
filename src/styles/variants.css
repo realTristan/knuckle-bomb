@@ -19,4 +19,4 @@
 @media(max-width:960px){.sq-top{gap:5px}.sq-side{gap:4px;padding:3px 4px;border-radius:11px}.sq-side>b{font-size:22px;min-width:1em}.sq-heads{gap:2px}.sq-heads i{width:26px;height:26px;border-radius:7px}.sq-heads i .pic{width:30px}.sq-clock{min-width:52px;padding:5px 6px}.sq-clock b{font-size:16px}.sq-clock small{display:none}}
 #hud .h-top:has(.v-duo,.v-trio) .goal{display:none}
 .sidetag{display:inline-flex;align-items:center;gap:5px;flex:none;border:0;border-radius:10px;padding:0 10px;height:32px;color:#fff;font:400 13px/1 var(--big);box-shadow:0 0 0 2px var(--ink);text-shadow:0 1px 0 var(--ink)}button.sidetag{cursor:pointer}.sidetag i{font-style:normal;font-size:17px}
-.crew li>b{flex:1;min-width:0}.dancers li.sided .plate{box-shadow:0 0 0 3px var(--side)}
+.crew li>b{flex:1;min-width:0;overflow:hidden}.crew li>b>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crew li>small{flex:none}.dancers li.sided .plate{box-shadow:0 0 0 3px var(--side)}

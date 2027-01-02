@@ -60,6 +60,8 @@ export interface Session {
   ready?: boolean;
   /** 2v2 and 3v3: the side I picked in the lobby */
   side?: number;
+  /** 2v2 and 3v3: everybody's side when the host pressed Start */
+  sides?: Map<string, number>;
   nobots?: boolean;
   kept?: { level?: string; size?: string; opts?: any } | null;
   opts?: any;
