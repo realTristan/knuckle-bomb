@@ -72,7 +72,15 @@ export const targets = [],
   T2 = V(),
   A = V(),
   B = V(),
-  botGo = V();
+  botGo = V(),
+  // for the options of puffs and crumbs made every frame (fx copies them)
+  AT = V(),
+  FLY = V();
+// the height of the floor it all happens on. Careful: never a bare 0, on the space station the deck is at 5
+export const floorOf = (spawns) => {
+  const low = Math.min(...spawns.map((q) => q.y));
+  return low >= 2 && isFinite(low) ? low : 0;
+};
 // Data from others as a number, with a default
 export const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
 // The player with an id

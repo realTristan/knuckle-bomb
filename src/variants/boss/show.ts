@@ -28,6 +28,8 @@ import {
   P,
   FINALE,
   PAY_WIN,
+  AT,
+  FLY,
 } from './state.ts';
 import { land, askStrike, acts, burn } from './attacks.ts';
 import { at, flush } from './targets.ts';
@@ -38,18 +40,18 @@ import { rearrange, ringOf } from './sync.ts';
 function tumble(q, dt) {
   q.off += dt;
   const o = q.o;
-  if (o.position.y > 1) {
+  if (o.position.y > S.floor + 1) {
     q.v.y -= 22 * dt;
     o.position.addScaledVector(q.v, dt);
     o.rotation.x += q.w.x * dt;
     o.rotation.z += q.w.z * dt;
   } else {
-    o.position.y = 1;
+    o.position.y = S.floor + 1;
     if (q.v.y < -8) {
       q.v.y *= -0.35;
       q.v.x *= 0.5;
       q.v.z *= 0.5;
-      o.position.y = 1.05;
+      o.position.y = S.floor + 1.05;
       play('clank', o.position);
       land(o.position, 2);
     }
@@ -69,7 +71,7 @@ export function pose(dt) {
   S.walk += S.moving && !S.deadAt ? dt * 3.5 : 0;
   const sw = S.moving ? Math.sin(S.walk) : 0,
     stag = clamp((S.stag - t) * 2, 0, 1);
-  R.position.set(S.x, S.y, S.z);
+  R.position.set(S.x, S.floor + S.y, S.z);
   R.rotation.set(Math.min(0.35, dead * dead * 0.08), S.yaw + PI, dead ? Math.sin(t * 25) * 0.04 : 0, 'YXZ');
   M.body.position.y = Math.abs(sw) * 0.3 - stag * 0.5 - S.crouch * 1.2 + Math.sin(t * 2) * 0.06;
   // dying: the head takes off and the arms give up
@@ -128,8 +130,8 @@ export function pose(dt) {
     if (dt && !S.boomed && S.f[i] < 0.35 && i != CORE && Math.random() < dt * 5) {
       T.set(...(info.at as [number, number, number])).applyMatrix4(q.parent.matrixWorld);
       G.fx?.smoke?.({
-        p: T.clone(),
-        v: V(rr(-1, 1), rr(2, 4), rr(-1, 1)),
+        p: T,
+        v: FLY.set(rr(-1, 1), rr(2, 4), rr(-1, 1)),
         s: rr(0.4, 0.8),
         c: '#8f8296',
         c2: '#3a2d44',
@@ -149,7 +151,7 @@ function helpers(dt) {
     const o = M.minis[i],
       alive = m.hp > 0 && !S.deadAt;
     if (m.was && !alive) {
-      A.set(m.x, 1, m.z);
+      A.set(m.x, S.floor + 1, m.z);
       G.fx?.explode?.(A, 1.2);
     }
     m.was = alive;
@@ -162,7 +164,7 @@ function helpers(dt) {
       m.x += (m.tx - m.x) * k;
       m.z += (m.tz - m.z) * k;
     }
-    const y = G.world.ground(m.x, m.z, 3),
+    const y = G.world.ground(m.x, m.z, S.floor + 3),
       hop = Math.abs(Math.sin(G.time * 9 + i)) * 0.25;
     let near = 1e9;
     for (const p of G.players.values()) {
@@ -182,7 +184,7 @@ function helpers(dt) {
         for (let k = 0; k < 8; k++) {
           G.fx?.spark?.({
             p: B.set(p.p.x, p.p.y + 1.4, p.p.z),
-            v: V(rr(-8, 8), rr(-2, 9), rr(-8, 8)),
+            v: FLY.set(rr(-8, 8), rr(-2, 9), rr(-8, 8)),
             c: k % 2 ? C.yel : C.white,
             s: rr(0.6, 1.1),
             line: 1,
@@ -191,7 +193,7 @@ function helpers(dt) {
           });
         }
         G.fx?.puff?.({
-          p: V((m.x + p.p.x) / 2, y + 1.2, (m.z + p.p.z) / 2),
+          p: AT.set((m.x + p.p.x) / 2, y + 1.2, (m.z + p.p.z) / 2),
           s: 0.5,
           life: 0.2,
           heat: 1.5,
@@ -229,7 +231,7 @@ export function update(dt) {
     atks.length = 0;
     S.wreck.length = 0;
     X.say('It is down', 'Stand back');
-    play('stone', A.set(S.x, 6, S.z));
+    play('stone', A.set(S.x, S.floor + 6, S.z));
   }
   if (S.deadAt) {
     dying(dt);
@@ -242,7 +244,7 @@ export function update(dt) {
   helpers(dt);
   // nobody walks through its legs
   for (const p of G.players.values()) {
-    if (S.deadAt || S.y > 1 || !standing(p) || !G.mine(p) || p.p.y > 5 || G.vehicles?.of?.(p.id)) {
+    if (S.deadAt || S.y > 1 || !standing(p) || !G.mine(p) || p.p.y > S.floor + 5 || G.vehicles?.of?.(p.id)) {
       continue;
     }
     const dx = p.p.x - S.x,
@@ -292,7 +294,7 @@ function dying(dt) {
   const t = G.time - S.deadAt;
   if (t < FINALE) {
     if (Math.random() < dt * (6 + t * 8)) {
-      land(A.set(S.x + rr(-3, 3), rr(1, 11), S.z + rr(-3, 3)), rr(1.5, 2.5 + t));
+      land(A.set(S.x + rr(-3, 3), S.floor + rr(1, 11), S.z + rr(-3, 3)), rr(1.5, 2.5 + t));
     }
     return;
   }
@@ -301,13 +303,13 @@ function dying(dt) {
   }
   S.boomed = true;
   M.root.visible = false;
-  G.fx?.explode?.(A.set(S.x, 5, S.z), 16);
-  for (const q of ringOf(S.x, S.z, 3, 7, 8)) {
+  G.fx?.explode?.(A.set(S.x, S.floor + 5, S.z), 16);
+  for (const q of ringOf(S.x, S.z, S.floor + 3, 7, 8)) {
     G.fx?.explode?.(q, 4);
     G.fx?.confetti?.(q, 40);
   }
   for (const p of X.people()) {
-    G.fx?.banana?.(A.set(S.x, 8, S.z), 16, p.id);
+    G.fx?.banana?.(A.set(S.x, S.floor + 8, S.z), 16, p.id);
   }
   X.say('KABOOM', `+${PAY_WIN} bananas`);
   play('win');

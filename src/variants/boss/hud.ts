@@ -2,7 +2,7 @@
 import { icon } from '../../icons.ts';
 import { clamp } from '../../core.ts';
 import { PARTS, hud, setHud, S, health, broken, CORE, G, down } from './state.ts';
-import { friendSign } from './fight.ts';
+import { friendSign, mechSign } from './fight.ts';
 
 // ---------- on the screen ----------
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
@@ -14,7 +14,8 @@ const ICON = {
   knee: svg('<path d="M5 3h14l2 5-2 11-7 3-7-3L3 8Zm3 6v2.500h8V9Zm1.500 5v2.500h5V14Z"/>'),
   core: svg('<path fill-rule="evenodd" d="M12 2l8.700 5v10L12 22l-8.700-5V7Zm0 5.500a4.500 4.500 0 1 0 .01 0Z"/>'),
 };
-export const HEART = icon('heart', '');
+export const HEART = icon('heart', ''),
+  MECH = ICON.core;
 // Builds the boss box when the HUD is made
 export function makeHud(root) {
   const e = document.createElement('div');
@@ -62,6 +63,7 @@ export function draw() {
     return;
   }
   friendSign();
+  mechSign();
   put(hud.bar, health());
   write(hud.lives, '' + S.lives);
   const open = broken() >= CORE;
