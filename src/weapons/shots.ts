@@ -4,7 +4,8 @@
 //   shots/looks.ts   meshes and skins     shots/bits.ts   small shared parts  shots/toys.ts   stand in shapes
 //   shots/blasts.ts, thrown.ts, big.ts    how each of the first weapons' things behaves
 // Careful: import from here, not from shots/, or the packs' behaviours may not be registered yet. A new type needs an
-// entry in TYPES (through its pack's shots), and maybe CAP, PUSH, SILENT (flight, air) and LONG (arsenal).
+// entry in TYPES (through its pack's shots), and maybe CAP, PUSH, SILENT (flight, air). Late joiners get it
+// by themselves (../late.ts).
 import { BLASTS } from './shots/blasts.ts';
 import { THROWN } from './shots/thrown.ts';
 import { BIG } from './shots/big.ts';

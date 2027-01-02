@@ -19,6 +19,7 @@ import { initView, view, updateView } from './weapons/view.ts';
 import { remoteShot, tell, shoot, loose, reload, fire } from './weapons/trigger.ts';
 import { onBlast, dropOwner, owners, drop, live, clearShots, stepShots } from './weapons/shots.ts';
 import { onBoom, onHit, onStatus, forget, forgetAll, goBombs, stepChill } from './weapons/combat.ts';
+import { reown } from './weapons/late.ts';
 import { feedback } from './weapons/feedback.ts';
 import { DEFS } from './weapons/defs.ts';
 import { MORE } from './guns/index.ts';
@@ -120,6 +121,7 @@ export function init() {
       }
     }
   });
+  G.on('host', reown);
   G.on('emote', (d) => {
     if (d.id === G.me) {
       view.emote(d.k);

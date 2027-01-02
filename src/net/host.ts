@@ -66,6 +66,10 @@ export function newHost(id) {
   S.watch.host();
   bots(id);
   G.local('host', { id });
+  // whatever already stands in the world may go on hurting under its new page: the guards must not turn that away
+  for (const [w, by] of G.weapons?.out?.() || []) {
+    S.peers.get(G.players.get(by)?.owner)?.guard.credit(w, by);
+  }
   if (!G.isHost) {
     return;
   }
