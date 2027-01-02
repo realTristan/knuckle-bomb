@@ -33,7 +33,9 @@ let typed = '',
   rested = 0,
   busy = false,
   party = false,
-  turn = 0;
+  turn = 0,
+  topKey = '',
+  upper: HTMLElement;
 
 const el = (t: string, c = '', text?: string): any => {
   const e = document.createElement(t);
@@ -134,7 +136,7 @@ function linkRow(link: string) {
   );
 }
 function checkButton(text: string) {
-  const b = button('yel big cr-check', busy ? 'Checking' : text, check, 'start');
+  const b = button('yel cr-check', busy ? 'Checking' : text, check, 'start');
   const tick = () => {
     const left = Math.ceil((rested - Date.now()) / 1000);
     b.disabled = busy || left > 0;
@@ -169,7 +171,8 @@ const over = () =>
       typed = say = '';
       copied = false;
       changed();
-      draw();
+      await draw();
+      body.querySelector<HTMLElement>('.cr-input')?.focus({ preventScroll: true });
     }
   });
 
@@ -321,7 +324,21 @@ async function draw() {
     return;
   }
   const top = body.scrollTop;
-  body.replaceChildren(...[levels(), ...(c?.level ? accepted(link) : applying(link))].filter(Boolean));
+  // the levels keep their pictures: built again only when they would look different
+  const key = [c?.level | 0, G.save.data.name, G.save.data.char].join();
+  if (key != topKey) {
+    topKey = key;
+    upper = levels();
+  }
+  const rest = (c?.level ? accepted(link) : applying(link)).filter(Boolean);
+  if (body.firstChild != upper) {
+    body.replaceChildren(upper, ...rest);
+  } else {
+    while (upper.nextSibling) {
+      upper.nextSibling.remove();
+    }
+    body.append(...rest);
+  }
   // the levels stay above; what is new is brought into view
   body.scrollTop = top;
 }

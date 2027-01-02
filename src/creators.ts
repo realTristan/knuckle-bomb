@@ -14,9 +14,9 @@ export const API = 'https://www.googleapis.com/youtube/v3/channels';
 // the owner's numbers and names: subscribers needed for each level
 export const LEVELS = [
   { n: 1, name: 'Fresh Monke', at: 100 },
-  { n: 2, name: 'Hype Monke', at: 1000 },
-  { n: 3, name: 'Viral Monke', at: 10000 },
-  { n: 4, name: 'Kong of Content', at: 50000 },
+  { n: 2, name: 'Hype Monke', at: 250 },
+  { n: 3, name: 'Viral Monke', at: 500 },
+  { n: 4, name: 'Kong of Content', at: 1000 },
 ];
 // the `cre` of what a fan link gives; 1 to 4 are the levels
 export const FAN = 9;

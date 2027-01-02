@@ -704,7 +704,7 @@ function shape(s) {
   if (s.state === 3) {
     TB.copy(s.from).lerp(TA, ease((s.t - s.at) / BACK));
   } else {
-    TB.copy(s.p).addScaledVector(s.off, max(0, 1 - s.t / OUT));
+    k.near(s.p, TB.copy(s.p).addScaledVector(s.off, max(0, 1 - s.t / OUT)));
   }
   TT.copy(TB).sub(TA);
   const len = TT.length();

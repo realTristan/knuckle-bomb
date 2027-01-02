@@ -10,13 +10,13 @@ import { THROWN } from './shots/thrown.ts';
 import { BIG } from './shots/big.ts';
 import { MORE } from '../guns/index.ts';
 import { LOOK, basic, shared, EDGE } from './shots/looks.ts';
-import { CAP, live, owners, add, drop, muzzle } from './shots/flight.ts';
+import { CAP, live, owners, add, drop, muzzle, near } from './shots/flight.ts';
 import { PUSH, rayShots, shootDown, pushShots, sendBack } from './shots/air.ts';
 import { kit } from '../guns/kit.ts';
 import { reel, sweep, bounce, face, boom, strike, owner, hitCar } from './shots/hit.ts';
 import { rope } from './shots/bits.ts';
 import { TOYS } from './shots/toys.ts';
-export { live, owners, pool, add, drop, clearShots, dropOwner, tip, muzzle, stepShots } from './shots/flight.ts';
+export { live, owners, pool, add, drop, clearShots, dropOwner, tip, muzzle, near, stepShots } from './shots/flight.ts';
 export { EDGE, basic, shared } from './shots/looks.ts';
 export { sweep, hitCar, bounce, face, boom, owner, reel, strike } from './shots/hit.ts';
 export { syncHole, rope } from './shots/bits.ts';
@@ -63,6 +63,7 @@ Object.assign(kit, {
   owner,
   rope,
   muzzle,
+  near,
   hitCar,
   rayShots,
   shootDown,

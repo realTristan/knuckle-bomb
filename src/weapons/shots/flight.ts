@@ -8,6 +8,7 @@ import { G, V, rng, skinOf, WEAPONS } from '../../core.ts';
 import { LOOK, make, wear } from './looks.ts';
 import { dye, ammoOf } from '../../skins/ammo.ts';
 import { gunOf } from './hit.ts';
+import { eyeOf } from '../util.ts';
 import { TYPES } from '../shots.ts';
 
 export const live = [];
@@ -158,22 +159,43 @@ export function crumble(s, k = 0.8) {
   dye(was);
 }
 
+// A shot flies from the eye but is drawn as if it left the gun, which hangs lower and further ahead. near() pulls the
+// drawn place q back to this side of whatever stands between it and the true place o, r is how thick the thing is.
+// Careful: without it rockets dive through the floor in front of your feet. It asks G.world.ray itself, because the
+// shared answer of rayWorld may still be in use by the caller
+const way = V();
+export function near(o, q, r = 0.05) {
+  const l = way.copy(q).sub(o).length();
+  if (l > 0.01) {
+    const h = G.world?.ray?.(o, way.divideScalar(l), l + r);
+    if (h && h.t < l + r) {
+      q.copy(o).addScaledVector(way, Math.max(0, h.t - r));
+    }
+  }
+  return q;
+}
 function place(s) {
-  s.g.position.copy(s.p).addScaledVector(s.off, Math.max(0, 1 - s.t / 0.22));
+  const k = 1 - s.t / 0.22;
+  s.g.position.copy(s.p);
+  if (k > 0 && (s.off.x || s.off.y || s.off.z)) {
+    near(s.p, s.g.position.addScaledVector(s.off, k), s.r);
+  }
 }
 
 // where shots leave the gun. The view model reports the real tip for me
 export const tip = { on: false, p: V(), q: V() };
 
+const eye = V();
 export function muzzle(p, out) {
   const left = WEAPONS[p.w]?.two && p.side,
     x = left ? -0.45 : 0.45;
   if (p.id === G.me && tip.on) {
-    return out.copy(left ? tip.q : tip.p);
+    return near(eyeOf(p, eye), out.copy(left ? tip.q : tip.p));
   }
   const c = Math.cos(p.yaw),
     s = Math.sin(p.yaw);
-  return out.set(p.p.x + (c * x - s * 1.1) * p.scale, p.p.y + 1.6 * p.scale, p.p.z + (-s * x - c * 1.1) * p.scale);
+  out.set(p.p.x + (c * x - s * 1.1) * p.scale, p.p.y + 1.6 * p.scale, p.p.z + (-s * x - c * 1.1) * p.scale);
+  return near(eyeOf(p, eye), out);
 }
 
 export function stepShots(dt) {
