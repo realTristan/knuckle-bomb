@@ -23,6 +23,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { ball as globe, carve, disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['studiolab', 'extra', 'train', 'mapsa'];
@@ -262,7 +263,9 @@ function western(P, m, b) {
 
 function space(P, m, b) {
   // a rocket to hide in, its nose is made of blocks too
-  const rocket = new Plan('rocket');
+  // round all the way up, the nose a smooth cone. The fins stay flat
+  const skin = (x, y, z) => Math.hypot(x, z + 34) - 4.85 + Math.max(0, y - 14) * 0.6;
+  const rocket = new Plan('rocket', { shape: where((x) => Math.abs(x) < 5.1, skin) });
   for (let x = -5; x < 5; x++) {
     for (let z = -5; z < 5; z++) {
       for (let y = 0; y < 22; y++) {
@@ -295,49 +298,42 @@ function space(P, m, b) {
   }
   tidy(rocket);
   P.push(rocket);
-  const dome = new Plan('dome');
+  const dome = new Plan('dome', { shape: globe(-5.5, 0.5, -12.5, 5.65) });
   ball(dome, -6, 0, -13, 5, (i, j, k) => (j == 2 ? CYAN : MOON[(i + k + 20) & 1]), 1);
   tidy(dome);
   P.push(dome);
-  // the saucer, on three legs that stay
-  const ufo = new Plan('saucer', { hard: 1 });
-  for (let x = -6; x <= 6; x++) {
-    for (let z = -6; z <= 6; z++) {
-      if (Math.hypot(x, z) <= 5.4) {
-        let colour2;
-        if (Math.hypot(x, z) > 4) {
-          if ((x + z) & 1) {
-            colour2 = YEL;
-          } else {
-            colour2 = PINK;
-          }
-        } else {
-          colour2 = '#b7c3e6';
-        }
-        ufo.set(4 + x, 5, 20 + z, colour2);
-      }
+  // the saucer, on three legs that stay. The deck is round: its rim meets the sculpted dish under it
+  const [ux, uz, ur] = [4.5, 20.5, 5.6];
+  const ufo = new Plan('saucer', { hard: 1, shape: disc(ux, uz, ur) });
+  carve(ufo, disc(ux, uz, ur), [-2, 5, 14], [11, 6, 27], (x, _, z) => {
+    if (Math.hypot(x - 4, z - 20) <= 4) {
+      return '#b7c3e6';
     }
-  }
-  rise(ufo, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
-  P.push(ufo);
+    return (x + z) & 1 ? YEL : PINK;
+  });
+  const gangway = new Plan('gangway', { hard: 1 });
+  rise(gangway, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
+  P.push(ufo, gangway);
   for (const [x, z] of [
-    [4, 16.5],
-    [1, 23],
-    [7, 23],
+    [ux, uz - 3.5],
+    [ux - 3, uz + 2.5],
+    [ux + 3, uz + 2.5],
   ]) {
     b.thing('studiolab_ufoleg', x, 0, z, Math.atan2(x - 4.5, z - 20.5));
     m.posts.push({ x, z, r: 0.5, h: 5 });
   }
   // the middle of the disc of blocks, which its rim and belly hide the edge of
   b.thing('studiolab_ufo', 4.5, 0, 20.5);
-  const rocks = new Plan('moon');
-  for (const [x, z, r] of [
+  const STONES = [
     [9, -17, 2],
     [-9, 9, 2],
     [9, 34, 3],
     [-11, -40, 2],
     [9, -40, 2],
-  ]) {
+  ];
+  const stones = STONES.map(([x, z, r]) => globe(x + 0.5, 0.5, z + 0.5, Math.sqrt(r * r + r * 0.6) + 0.35));
+  const rocks = new Plan('moon', { shape: union(...stones) });
+  for (const [x, z, r] of STONES) {
     ball(rocks, x, 0, z, r, (i, j, k) => MOON[(i + j * 2 + k + 30) & 1]);
   }
   rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => {
