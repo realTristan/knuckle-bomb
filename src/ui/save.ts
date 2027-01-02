@@ -19,6 +19,7 @@ import * as story from '../adventure/progress.ts';
 import * as hideout from '../hideout/items.ts';
 import * as hints from '../hints.ts';
 import * as creators from '../creators.ts';
+import * as beta from '../beta.ts';
 import { roll as newName, cleanName, STYLES, ownsTitle, paint as paintName } from '../names.ts';
 import { clamp, SKINS, SHELF, WEAPONS, CHARS, FITS, GUNS } from '../core.ts';
 import { EXTRA, LISTS } from '../extras/list.ts';
@@ -104,7 +105,8 @@ export function cleanSave() {
     char: part(d.char, CHARS),
     fit: part(d.fit, FITS, 'avatar'),
     tag: part(d.tag, STYLES, 'tag'),
-    title: Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, creator, stats: counted }, d.title) ? d.title : 0,
+    title:
+      Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, creator, stats: counted }, d.title) ? d.title : 0,
     ...Object.fromEntries(EXTRA.map((k) => [k, part(d[k], LISTS[k], k)])),
     skin,
     skins: Object.fromEntries(
@@ -138,6 +140,8 @@ export function cleanSave() {
     ...(owes && { owes }),
     ...(creator && { creator }),
     ...(fan && { fan }),
+    // kept when everything else is reset at the full release, see beta.ts
+    beta: beta.clean(d.beta),
     ...(Number.isFinite(d.duelSkill) && { duelSkill: clamp(d.duelSkill, 0.05, 0.95) }),
     ...(Number.isFinite(d.era) && { era: d.era }),
     // weapons whose hint was shown
@@ -196,6 +200,7 @@ export function otherTab(e) {
     if (d.fan === true) {
       me.fan = true;
     }
+    beta.merge(me, d);
     ranks.merge(me, d);
     trophies.merge(me, d);
     stats.merge(me, d.stats);

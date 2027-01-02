@@ -7,6 +7,8 @@ const VERSION = '1';
 const MAX = { match: 8, duel: 2 }; // players in a room. The kind is fixed when the room is made
 const HOLD = 10000;                // ms the seat of a duellist is kept after the connection broke
 const PER_IP = 10;                 // open connections from one address
+const PER_ROOM = 2;                // seats one address may hold in one room, so that nobody can fill it alone
+const HELLO = 10000;               // ms in which a new connection must say its first word to the room
 const JOINS = 30;                  // new connections a minute from one address
 const MAX_FRAME = 64 * 1024;       // characters in one message
 const TICK = 50;                   // ms between broadcasts of a room
@@ -139,7 +141,7 @@ export class Lobby extends DurableObject {
 
 // One object per room. Client frames are "*text" for everyone, "@id text" for one player, or "!word" for the room itself.
 // What is known about a player sits on the socket: id, at (joined), away, pub, code, ticket, tag (scrambled address),
-// duel (two players only), key (proves who it is after a broken connection), drops, no (ids this player blocked, with their tags), solo (alone since). salt and bans belong to the room, everybody carries a copy.
+// duel (two players only), key (proves who it is after a broken connection), drops, said (0 until the first word to the room), no (ids this player blocked, with their tags), solo (alone since). salt and bans belong to the room, everybody carries a copy.
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -184,10 +186,18 @@ export class Room extends DurableObject {
     if (taken >= MAX[duel ? 'duel' : 'match'] || kind !== 'join' && all.length && (kind === 'private' || !all[0].a.pub || duel !== !!h.get('x-duel'))) return no('full');
     // thrown out before, unless somebody from the same address is still welcome here
     if (this.bans.includes(tag) && !all.some(m => m.a.tag === tag)) return no('kicked');
+    // an old line of theirs that went quiet (a reload, a phone that changed networks) makes place for the new one
+    const mine = all.filter(m => m.a.tag === tag);
+    if (mine.length >= PER_ROOM) {
+      const last = m => Math.max(m.a.at, this.meters.get(m.ws)?.last || 0, this.ctx.getWebSocketAutoResponseTimestamp(m.ws)?.getTime() || 0), dead = mine.find(m => Date.now() - last(m) > QUIET / 2);
+      if (!dead) return no('full');
+      this.drop(dead.ws, 'idle');
+      all.splice(all.indexOf(dead), 1);
+    }
     const [client, ws] = Object.values(new WebSocketPair());
     const pub = all.length ? all[0].a.pub : kind !== 'private';
     const at = all.reduce((t, m) => Math.max(t, m.a.at + 1), Date.now());
-    const a = { id: newId(), at, away: 0, pub, code, ticket, tag, duel, key: duel ? random(24, IDS) : '', drops: 0, no: [], solo: all.length ? 0 : Date.now(), salt: this.salt, bans: this.bans };
+    const a = { id: newId(), at, away: 0, pub, code, ticket, tag, duel, key: duel ? random(24, IDS) : '', drops: 0, said: 0, no: [], solo: all.length ? 0 : Date.now(), salt: this.salt, bans: this.bans };
     for (const m of all) {
       const again = m.a.no.some(n => n.tag === tag) && !all.some(x => x.a.tag === tag && !m.a.no.some(n => n.id === x.a.id));
       if (again) this.note(m, { no: [...m.a.no, { id: a.id, tag }].slice(-12), solo: 0 });
@@ -263,11 +273,16 @@ export class Room extends DurableObject {
     m.words = Math.min(20, m.words + s) - (text[0] === '!' ? 1 : 0);
     m.t = m.last = now;
     if (m.frames < 0 || m.chars < 0 || m.words < 0) return this.drop(ws, 'flood');
-    if (text[0] === '*') this.push(a.id, null, text.slice(1));
+    if (text[0] === '*') {
+      if (!a.said) { a.said = 1; ws.serializeAttachment(a); }
+      this.push(a.id, null, text.slice(1));
+    }
     else if (text[0] === '@') {
       const i = text.indexOf(' ');
       if (i < 2 || i > 20) return this.drop(ws, 'bad');
-      this.push(a.id, text.slice(1, i), text.slice(i + 1));
+      // only the host ever speaks to one player. From anybody else it would let two cheats show the host things the others
+      // never saw. Nobody is thrown out for it: a host who has just lost the job may still have one on the way
+      if (a.id === this.host) this.push(a.id, text.slice(1, i), text.slice(i + 1));
     } else if (text[0] === '!') this.control(ws, a, text.slice(1, 40), m);
     else return this.drop(ws, 'bad');
     if (now - this.checked > 2000) this.silence(now);
@@ -337,8 +352,8 @@ export class Room extends DurableObject {
     this.checked = now;
     const all = this.members();
     if (all.length < 2) return;
-    for (const { ws } of all) {
-      if (now - this.meter(ws, now).last > QUIET) this.drop(ws, 'idle');
+    for (const { ws, a } of all) {
+      if (now - this.meter(ws, now).last > QUIET || a.said === 0 && now - a.at > HELLO) this.drop(ws, 'idle');
     }
   }
   drop(ws, why) {

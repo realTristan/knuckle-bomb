@@ -35,7 +35,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)),
     }
     throw Error('timed out: ' + n);
   };
-function join(p, origin = ORIGIN, v = 1, ip = '192.0.2.1', mute = false) {
+// every connection comes from an address of its own, unless the test says which
+let home = 0;
+function join(p, origin = ORIGIN, v = 1, ip = '192.0.2.' + ++home, mute = false) {
   return new Promise((done) => {
     const s = new WebSocket(`ws://127.0.0.1:${PORT}/${p}${p.includes('?') ? '&' : '?'}v=${v}`, {
       headers: { origin, 'CF-Connecting-IP': ip },
@@ -105,11 +107,13 @@ const ok = (n) => console.log('ok  ' + n);
   assert.deepEqual(c.lines, [a.w.id + ' one', b.w.id + ' two', b.w.id + ' ' + c.w.id + ' fake']);
   assert(c.log.filter((x) => x[0] === 'b').length <= 2);
   assert(!a.lines.some((l) => l.startsWith(a.w.id)));
+  b.send('@' + c.w.id + ' sneaky');
   a.send('@' + b.w.id + ' psst');
   await until('direct', () => b.lines.some((l) => l.endsWith('psst')));
   await wait(150);
-  assert(!c.lines.some((l) => l.endsWith('psst')));
-  ok('merging, stamps and private frames');
+  assert(!c.lines.some((l) => /psst|sneaky/.test(l)));
+  assert.equal(b.gone, null);
+  ok('merging, stamps, and only the host speaks to one player');
   b.send('!kick ' + a.w.id);
   b.send('!busy');
   await wait(150);
@@ -182,15 +186,52 @@ const ok = (n) => console.log('ok  ' + n);
   assert.equal(new Set(q.slice(0, 8).map((x) => x.w.code)).size, 1);
   assert.notEqual(q[8].w.code, q[0].w.code);
   assert.equal((await join('join?code=' + q[0].w.code)).gone, 4003);
-  const ten = await join('quick');
-  assert(ten.w);
-  assert.equal((await join('quick')).gone, 4004);
+  const ten = [];
+  for (let i = 0; i < 11; i++) ten.push(await as('192.0.2.250', 'private'));
+  assert(ten[9].w);
+  assert.equal(ten[10].gone, 4004);
+  for (const x of ten) x.s.close();
   const six = [];
   for (let i = 0; i < 11; i++) six.push(await as('2001:db8:1:2:' + i + '::7', 'private'));
   assert.equal(six[10].gone, 4004);
   assert((await as('2001:db8:1:3::7', 'private')).w);
   for (const x of six) x.s.close();
   ok('eight a room, ten an address');
+  // one home gets two seats in a room, and a place again once one of them has gone quiet
+  const own = await as('203.0.113.50', 'private'),
+    flat = 'join?code=' + own.w.code,
+    h1 = await as('203.0.113.51', flat),
+    h2 = await as('203.0.113.51', flat);
+  assert(h1.w && h2.w);
+  assert.equal((await as('203.0.113.51', flat)).gone, 4003);
+  assert((await as('203.0.113.52', flat)).w);
+  const talk = setInterval(() => [own, h2].forEach((x) => x.send('*hi')), 400);
+  await wait(5200);
+  const h3 = await as('203.0.113.51', flat);
+  clearInterval(talk);
+  assert(h3.w);
+  await until('the quiet line makes place', () => h1.gone === 4006);
+  assert.equal(h2.gone, null);
+  ok('two seats a home in one room');
+  const pair = [await as('203.0.113.60'), await as('203.0.113.60'), await as('203.0.113.60')];
+  assert(pair.every((x) => x.w));
+  assert(pair.filter((x) => x.w.code === pair[0].w.code).length <= 2);
+  for (const x of pair) x.s.close();
+  ok('the third of a home gets another public room');
+  // a line that never says a word to the room, however often it talks to the relay
+  const ghost = await join('join?code=' + own.w.code),
+    said = await join('join?code=' + own.w.code);
+  said.send('*hi');
+  const noise = setInterval(() => {
+    own.send('*hi');
+    said.send('!back');
+    if (!ghost.gone) ghost.send('!back');
+  }, 1200);
+  await until('ghost out', () => ghost.gone === 4006, 14000);
+  clearInterval(noise);
+  assert.equal(said.gone, null);
+  for (const x of [own, h2, h3, said]) x.s.close();
+  ok('a connection that never joins in is dropped');
   // duels: two seats, a queue of their own, and the code knows what kind of room it is
   const D = 'quick?kind=duel',
     d1 = await as('203.0.113.1', D),
@@ -226,7 +267,7 @@ const ok = (n) => console.log('ok  ' + n);
   assert.equal(p4.w.id, p1.w.id);
   await until('old one closed', () => p3.gone);
   assert.equal(p4.w.host, p2.w.id);
-  assert.equal(p2.log.filter((l) => l === 'z' + p1.w.id).length, 2);
+  await until('told again', () => p2.log.filter((l) => l === 'z' + p1.w.id).length === 2);
   p4.send('*hey');
   await until('heard', () => p2.lines.some((l) => l === p1.w.id + ' hey'));
   p4.s.close(4999);
@@ -285,7 +326,7 @@ const ok = (n) => console.log('ok  ' + n);
   const m = [await join('private')],
     lone = await join('private');
   for (let i = 0; i < 5; i++) m.push(await join('join?code=' + m[0].w.code));
-  const deaf = await join('join?code=' + m[0].w.code, ORIGIN, 1, '192.0.2.1', true);
+  const deaf = await join('join?code=' + m[0].w.code, ORIGIN, 1, '192.0.2.249', true);
   for (let i = 0; i < 5; i++) {
     for (const x of m) x.send('*' + 'y'.repeat(60000));
     await wait(120);
