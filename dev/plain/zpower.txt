@@ -1,0 +1,46 @@
+# Last Stop: hospital and power plant
+js/maps/stop/hospital.js | b.box(TEAL, l, .16, .96, x, 3.02 | coping of the wall
+js/maps/stop/hospital.js | b.beam(IRON, .05, [a + .2, 3.1, 0] | thin wire holder of the neon heartbeat
+js/maps/stop/hospital.js | k.cyl('#ffc23d', 4.9, 4.9 | paint of the helipad, flat on the roof
+js/maps/stop/hospital.js | for (const u of [-1.35, 1.35]) k.box(CREAM | paint of the helipad, a letter
+js/maps/stop/hospital.js | k.box(CREAM, 2, .03, .7, 79.5 | paint of the helipad, a letter
+js/maps/stop/hospital.js | q.hands[0] | a flat slip of paper in a skeleton's hand
+js/maps/stop/hospital.js | for (const [a, c] of [[[68, 1] | long rails of the fire escape
+js/maps/stop/hospital.js | k.box(DARK, .08, 1, 3.6, 50.96 | windscreen pane of the truck cab
+js/maps/stop/hospital.js | [55.5 + u, 3.15, 85.9] | two thin posts of the sign over the truck
+js/maps/stop/power.js | b.add(sheet((u, v) => at(ang(u), h(ang(u)) * v) | concrete wall of a cooling tower
+js/maps/stop/power.js | b.add(sheet((u, v) => at(ang(1 - u) | inner wall of a cooling tower
+js/maps/stop/power.js | b.add(sheet((u, v) => at(ang(u), h(ang(u)), .6 * v) | top edge of the tower wall
+js/maps/stop/power.js | if (caps) for (const [a, flip] | cut ends of the tower wall
+js/maps/stop/power.js | const band = (b, c, cx, cz, y0, y1) | paint bands on the tower wall
+js/maps/stop/power.js | new TorusGeometry(waist(TALL_T) | rounded lip of the tower wall, far up
+js/maps/stop/power.js | b.add(two.mesh(mats.decor).geometry | a number painted on the tower
+js/maps/stop/power.js | return [tx + Math.cos(q) * (waist(1.4 * v) | foot of the tower wall
+js/maps/stop/power.js | [x + Math.cos(q + i) * .4 | bent rebar wires in the broken wall
+js/maps/stop/power.js | [x + .8 * s, 1.1 * s, z - .3] | a rebar wire out of a fallen piece
+js/maps/stop/power.js | [x, 5.6, z - 5.6], [x, 5.6, z - 1.8] | long straight pipe, its flanges are models
+js/maps/stop/power.js | const drops = new Batch() | falling drops of slime, particles
+js/maps/stop/power.js | const bubble = new Batch() | bubbles in the slime, particles
+js/maps/stop/power.js | b.beam(YELLOW, .36, [75, y + 1.4, z] | long straight pipe from the turbine
+js/maps/stop/power.js | const rail = new Batch().box(SLATE, HW | long crane rail on the wall
+js/maps/stop/power.js | for (const h of [y, y - .8]) t.beam | long steel of the roof truss
+js/maps/stop/power.js | t.beam(SLATE, .06 | long steel of the roof truss
+js/maps/stop/power.js | t.beam(INK, .04, [x, y, end] | a loose wire hanging from the truss
+js/maps/stop/power.js | rail.beam(YELLOW, .06 | posts of the gallery railing
+js/maps/stop/power.js | rail.beam(YELLOW, .07 | rail of the gallery
+js/maps/stop/power.js | s.beam('#d6f8ff' | electric sparks
+js/maps/stop/power.js | b.beam(SLATE, .13 | long legs of the lattice pylon, its arms are models
+js/maps/stop/power.js | b.beam(SLATE2, .06 | thin bracing of the lattice pylon
+js/maps/stop/power.js | b.rope(INK, .04, [at[0][0] | power lines
+js/maps/stop/power.js | b.rope(INK, .04, [at[1][0] | power lines
+js/maps/stop/power.js | p.beam(c, .42, [x, 6.5, z0] | long straight pipe, its flanges are models
+js/maps/stop/power.js | run.beam(c, .34 | long straight pipe, its flanges are models
+js/maps/stop/power.js | foot.beam(SLATE, .1 | thin pole under a beacon
+js/maps/stop/power.js | const puff = new Batch() | steam
+js/maps/stop/power.js | b.beam(SLATE, .1, [x, 0, -75.5] | two thin posts of the DANGER sign
+js/maps/stop/power.js | lights.add(face.clone() | letters
+js/maps/stop/power.js | lights.add(face, YELLOW | letters
+js/maps/stop/power.js | b.box(SLATE, l, .18, .96, x, 3.06 | coping of the wall
+js/maps/stop/power.js | b.beam(n % 3 ? YELLOW : SLIME | cable duct along the wall, a long pipe
+js/maps/stop/power.js | lights.ball([BANANA, LIME | small points of light on a string
+js/maps/stop/power.js | b.rope(INK, .025, [66, 7, -54] | the string of the lights

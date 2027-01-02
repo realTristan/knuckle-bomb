@@ -1,7 +1,7 @@
 // Power plant: two cooling towers at the back, one torn open with the leak inside, a turbine hall with a gallery and a
 // crane, a control room with a pipe run over to the hall, and the transformers that should have been switched off
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, TorusGeometry, Vector3 } from 'three';
-import { Plan, Batch, rise, mats, INK, CREAM } from '../../world/build.js';
+import { Plan, Batch, rise, mats, thing, INK, CREAM } from '../../world/build.js';
 import { BANANA, LIME, flat, disc, tube, word, FONT } from './kit.js';
 
 // concrete, slate, hazard yellow, slime
@@ -112,8 +112,7 @@ function tanks(b, post) {
   for (const [x, z, r, h] of [[74.4, -88.6, 2.9, 8], [89.9, -89.9, 1.5, 5.5]]) {
     // on legs, as high as the posts
     const k = r / 2.4, foot = h - 5 * k;
-    for (const u of [-1, 1]) for (const v of [-1, 1]) b.beam(SLATE, .2 * k, [x + u * 1.8 * k, 0, z + v * 1.8 * k], [x + u * 1.5 * k, foot, z + v * 1.5 * k], .05, 6);
-    b.box(SLATE2, 4 * k, .24, 4 * k, x, foot - .1, z, .05);
+    b.thing(r > 2 ? 'zpower_stand1' : 'zpower_stand2', x, 0, z);
     b.thing('extra_watertank', x, foot, z, Math.atan2(68 - x, -68 - z), k);
     post(x, z, r, h);
   }
@@ -125,17 +124,14 @@ function tanks(b, post) {
 // ---------- the leak. It stays in its basin
 function leak(root, b, lights, g, glow, post) {
   const [x, z] = TORN, R = 2.7;
-  b.add(new TorusGeometry(R, .34, 8, 30).rotateX(Math.PI / 2), SLATE, b.at(x, .34, z), .06);
-  for (let i = 0; i < 10; i++) b.box(i % 2 ? YELLOW : INK, .8, .12, .72, x + Math.cos(i * .628) * R, .72, z + Math.sin(i * .628) * R, 0, -i * .628 + Math.PI / 2);
+  b.thing('zpower_basin', x, 0, z);
   disc(lights, SLIME, R - .1, x, z, .45, 28); disc(lights, '#b6ff4a', 1.5, x - .4, z + .3, .458, 16); disc(lights, '#e2ff8a', .5, x - .9, z + .8, .466, 12);
   post(x, z, R + .25, 1);
   // what is left of the man who leaned over: his hat, a boot, a three eyed fish
-  b.ball(YELLOW, .42, x + 1.2, .5, z + .7, .045, .65, 12); b.cyl(YELLOW, .54, .54, .08, x + 1.2, .48, z + .7, .03, 14);
-  b.box(INK, .3, .6, .34, x - 1.4, .7, z - .6, .03, [0, .5, .35]); b.box(INK, .3, .22, .6, x - 1.5, .5, z - .42, .03, [0, .5, 0]);
-  b.ball('#ff9a3c', .4, x + .1, .52, z - 1.4, .04, .55, 12); b.box('#ff9a3c', .08, .4, .36, x - .36, .66, z - 1.4, .03, [0, 0, .5]);
-  for (const [u, w] of [[.18, -.16], [.42, .02], [.2, .18]]) { b.ball(CREAM, .11, x + .1 + u, .68, z - 1.4 + w, .015, 1, 8); b.ball(INK, .05, x + .13 + u, .74, z - 1.38 + w, 0, 1, 6); }
+  b.thing('zpower_leftovers', x, 0, z);
   // the pipe that did it, high on the back wall
-  b.beam(YELLOW, .42, [x, 5.6, z - 5.6], [x, 5.6, z - 1.8], .06, 10); b.cyl(SLATE, .56, .56, .3, x, 5.6, z - 1.8, .05, 10, [Math.PI / 2, 0, 0]); b.cyl(SLATE, .56, .56, .3, x, 5.6, z - 5.4, .05, 10, [Math.PI / 2, 0, 0]);
+  b.beam(YELLOW, .42, [x, 5.6, z - 5.6], [x, 5.6, z - 1.8], .06, 10);
+  for (const d of [1.8, 5.4]) b.thing('zpower_flange', x, 5.6, z - d);
   const drops = new Batch().ball(SLIME, .22, 0, 0, 0, 0, 1.5, 8).mesh(glow).geometry, fall = [0, 1, 2].map(() => new Mesh(drops, glow));
   const bubble = new Batch().ball('#caff6a', .3, 0, 0, 0, 0, 1, 10).mesh(glow).geometry, boil = [[.6, .9], [-1.1, .5], [1.5, -.9], [-.5, -.4], [.2, 1.8], [-1.7, -1]].map(([u, w]) => { const o = new Mesh(bubble, glow); o.position.set(x + u, .45, z + w); return o; });
   root.add(...fall, ...boil);
@@ -146,14 +142,11 @@ function leak(root, b, lights, g, glow, post) {
 }
 
 // ---------- the hall: the turbine, trusses of a roof that is gone, and the crane
-function turbine(b, lights, post) {
-  const z = -60, y = 1.75, lie = [0, 0, Math.PI / 2];
-  b.box(SLATE, 10.4, .5, 3, 76, .25, z, .06);
-  for (const [x, r, w, c] of [[72.6, 1.15, 2.6, CONC], [75, 1.55, 2.2, CONC2], [77.4, 1.2, 2.2, CONC]]) b.cyl(c, r, r, w, x, y, z, .08, 18, lie);
-  for (const x of [71.2, 73.9, 76.1, 78.5]) b.cyl(YELLOW, 1.68, 1.68, .34, x, y, z, .05, 18, lie);
-  b.box(SLATE2, 2.2, 2.3, 2.3, 79.9, 1.4, z, .09); b.cyl(INK, .7, .7, .2, 81, 1.6, z, 0, 14, lie); b.cyl(YELLOW, .2, .2, .3, 81.05, 1.6, z, 0, 8, lie);
-  b.beam(YELLOW, .36, [75, 2.8, z], [75, 3.5, z], .05, 10); b.beam(YELLOW, .36, [75, 3.5, z], [75, 3.5, HZ + 1], .05, 10); b.ball(YELLOW, .42, 75, 3.5, z, .05, 1, 10);
-  for (let i = 0; i < 3; i++) lights.ball(i == 1 ? '#ff5a4a' : LIME, .14, 79.3 + i * .55, 2.72, z + .6, 0, 1, 7);
+function turbine(b, post) {
+  const z = -60, y = 1.75;
+  b.thing('zpower_turbine', 76, 0, z);
+  b.beam(YELLOW, .36, [75, y + 1.4, z], [75, 3.5, z], .05, 10); b.beam(YELLOW, .36, [75, 3.5, z], [75, 3.5, HZ + 1], .05, 10);
+  b.thing('zpower_flange', 75, 3.5, z - 2, 0, .82);
   for (let x = 71.6; x < 81; x += 1.5) post(x, z, 1.5, 3);
 }
 function crane(m, root, hang) {
@@ -164,14 +157,10 @@ function crane(m, root, hang) {
   }
   const span = HD - 1, mid = HZ + HD / 2, move = (o, ...at) => { o.position.set(...at); return o; };
   const bridge = new Batch(), car = new Batch(), hook = new Batch();
-  for (const x of [-.55, .55]) bridge.box(YELLOW, .42, .7, span + .6, x, 0, 0, .06);
-  for (const z of [-span / 2, span / 2]) bridge.box(SLATE, 2.2, .6, .8, 0, -.3, z, .06);
-  for (let z = -span / 2 + 1.5; z < span / 2 - 1; z += 2) bridge.box(INK, .45, .72, .5, .56, 0, z, 0);
-  car.box(SLATE2, 1.7, .6, 1.3, 0, .55, 0, .06); car.cyl(YELLOW, .36, .36, 1.5, 0, 1, 0, .04, 10, [0, 0, Math.PI / 2]);
+  bridge.thing('zpower_bridge', 0, 0, 0);
+  car.thing('zpower_winch', 0, 0, 0);
   // the hook took a generator part up and nobody came back for it
-  hook.beam(INK, .05, [0, 0, 0], [0, -1.3, 0], 0, 5); hook.box(YELLOW, .8, .6, .4, 0, -1.5, 0, .05); hook.add(new TorusGeometry(.34, .1, 6, 14, 4.4), SLATE, hook.at(0, -2.08, 0, 0, 0, 2.5), .03);
-  for (const x of [-.8, .8]) hook.beam(INK, .03, [0, -2.4, 0], [x, -3, 0], 0, 4);
-  hook.cyl(CONC2, .8, .8, 1.9, 0, -3.5, 0, .07, 14, [0, 0, Math.PI / 2]); hook.cyl(YELLOW, .9, .9, .25, 0, -3.5, 0, .04, 14, [0, 0, Math.PI / 2]);
+  hook.thing('zpower_hook', 0, 0, 0);
   const all = move(new Group(), 72, HH + .8, mid), trolley = move(new Group(), 0, 0, 0), chain = hook.mesh(mats.decor, true);
   trolley.add(car.mesh(mats.decor, true), chain); all.add(bridge.mesh(mats.decor, true), trolley); root.add(all);
   return t => {
@@ -197,40 +186,24 @@ function trusses(b, hang) {
 
 // ---------- the control room: a wall of screens, a desk, a coffee that went cold
 function controls(b, glow, hang, post) {
-  const s = new Batch(), on = new Batch();
+  const s = new Batch();
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-    const z = -72 + i * 2.1, y = 1.55 + j * 1.25, bad = i == 1 && j == 1;
-    s.box(INK, .16, 1.1, 1.85, 46.09, y, z, .04);
-    on.box(bad ? '#ff4d4d' : (i + j) % 2 ? '#1f6f4a' : '#215b80', .04, .9, 1.65, 46.2, y, z, 0);
-    const line = bad ? CREAM : (i + j) % 2 ? LIME : '#6fe8ff', pts = [[-.65, -.15], [-.3, .15], [-.05, -.1], [.25, .25], [.65, (i * 2 + j) % 3 * .15 - .15]];
-    if (!bad) for (let k = 1; k < pts.length; k++) on.beam(line, .035, [46.25, y + pts[k - 1][1], z + pts[k - 1][0]], [46.25, y + pts[k][1], z + pts[k][0]], 0, 4);
-    else { on.box(line, .03, .42, .16, 46.25, y + .12, z, 0); on.box(line, .03, .14, .16, 46.25, y - .27, z, 0); }
+    const bad = i == 1 && j == 1;
+    s.thing(bad ? 'zpower_screenbad' : 'zpower_screen', 46.09, 1.55 + j * 1.25, -72 + i * 2.1, Math.PI / 2, 1, bad ? '' : (i + j) % 2 ? '#1f6f4a' : '#215b80');
   }
   hang(s.mesh(mats.decor, true), [[45, 2, -72], [45, 2, -70], [45, 2, -68]]);
-  hang(on.mesh(glow), [[45, 2, -72], [45, 2, -70], [45, 2, -68]]);
-  b.box(SLATE2, 1.2, 1, 4.6, 47.5, .5, -69.9, .06); b.box(CONC, 1.35, .14, 4.75, 47.5, 1.07, -69.9, .04);
-  for (let i = 0; i < 9; i++) b.cyl(['#ff4d4d', YELLOW, SLIME][i % 3], .11, .13, .14, 47.2 + (i % 2) * .34, 1.2, -71.8 + i * .34, .02, 8);
-  b.cyl(CREAM, .15, .13, .32, 47.7, 1.3, -68.2, .025, 10); b.box('#ff8fb8', .7, .16, .7, 47.6, 1.22, -68.9, .025, .3);
-  for (const [x, z] of [[47.25, -69.05], [47.7, -68.75]]) b.add(new TorusGeometry(.13, .07, 6, 10).rotateX(Math.PI / 2), '#c98a4a', b.at(x, 1.35, z));
+  b.thing('zpower_console', 47.5, 0, -69.9, Math.PI / 2);
   // the chair, pushed over in a hurry
   b.thing('shared_chair', 49.8, .45, -68.5, [0, .6, 1.4]);
   for (const z of [-71.4, -69.9, -68.4]) post(47.5, z, .75, 1.1);
 }
 
 // ---------- transformers that spit, and the pylons that take it away
-function transformers(b, lights, root, glow, post) {
+function transformers(b, root, glow, post) {
   const sparks = [];
   for (const [x, z] of [[47.6, -51.6], [51.6, -48.4]]) {
-    b.box(INK, 3.2, .3, 2.6, x, .15, z, .03);
-    b.box(SLATE2, 2.4, 1.9, 1.8, x, 1.25, z, .09); b.box(CONC2, 2.6, .24, 2, x, 2.32, z, .05);
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) b.box(SLATE, .16, 1.5, .34, x - 1 + i * .4, 1.2, z + s * 1.06, .03);
-    for (const u of [-.7, 0, .7]) {
-      b.cyl(SLATE, .09, .09, .9, x + u, 2.9, z, .02, 6);
-      for (let i = 0; i < 3; i++) b.cyl('#7fd9cb', .24 - i * .03, .28 - i * .03, .14, x + u, 2.7 + i * .24, z, .02, 10);
-      b.ball(YELLOW, .15, x + u, 3.42, z, .02, 1, 8);
-    }
-    b.box(YELLOW, .06, .8, .8, x + 1.23, 1.35, z, .02, [Math.PI / 4, 0, 0]);
-    lights.box(INK, .03, .34, .1, x + 1.28, 1.45, z, 0); lights.box(INK, .03, .1, .1, x + 1.28, 1.1, z, 0);
+    b.thing('zpower_transformer', x, 0, z);
+    post(x, z, 1.45, 2.4);
     post(x, z, 1.45, 2.4);
     for (let k = 0; k < 2; k++) {
       const s = new Batch(), a = [x - .7 + k * .7, 3.45, z], c = [x + k * .7, 3.45, z], P = [a];
@@ -250,7 +223,7 @@ function pylons(b, post) {
       const y = i * 3.4 + .4, w = 1.1 - .8 * y / H, w2 = 1.1 - .8 * (y + 3.4) / H;
       for (const s of [-1, 1]) { b.beam(SLATE2, .06, [x - w, y, z + s * w], [x + w2, y + 3.4, z + s * w2], 0, 4); b.beam(SLATE2, .06, [x + s * w, y, z + w], [x + s * w2, y + 3.4, z - w2], 0, 4); }
     }
-    for (const y of [H - 2.4, H]) { b.box(SLATE, .24, .2, 3.6, x, y, z, .04); for (const s of [-1.6, 1.6]) b.cyl('#7fd9cb', .12, .2, .4, x, y - .3, z + s, .02, 8); }
+    for (const y of [H - 2.4, H]) b.thing('zpower_pylonhead', x, y, z);
     for (const u of [-1, 1]) for (const v of [-1, 1]) post(x + u, z + v, .22, 4);
   }
   for (const s of [-1.6, 1.6]) {
@@ -263,29 +236,29 @@ function pipes(b, hang, post) {
   for (const [x, z0, c] of [[68.5, -75.7, YELLOW], [71, -76.6, SLIME], [80.6, -76, CONC]]) {
     const p = new Batch();
     p.beam(c, .42, [x, 6.5, z0], [x, 6.5, HZ], .06, 10);
-    for (const z of [z0 + .5, -72.5, HZ - .18]) p.cyl(SLATE, .56, .56, .32, x, 6.5, z, .04, 10, [Math.PI / 2, 0, 0]);
+    for (const z of [z0 + .5, -72.5, HZ - .18]) p.thing('zpower_flange', x, 6.5, z);
     hang(p.mesh(mats.decor, true), [[Math.floor(x), 6, HZ]]);
   }
   // and the two thick ones along the pipe run
   const run = new Batch();
   for (const [z, c] of [[-68.35, YELLOW], [-64.65, SLIME]]) {
     run.beam(c, .34, [54, 4.45, z], [66, 4.45, z], .05, 10);
-    for (const x of [55.5, 59.5, 63.5]) run.cyl(SLATE, .45, .45, .3, x, 4.45, z, .03, 10, [0, 0, Math.PI / 2]);
+    for (const x of [55.5, 59.5, 63.5]) run.thing('zpower_flange', x, 4.45, z, Math.PI / 2, .82);
   }
   hang(run.mesh(mats.decor, true), [[56, 4, -68], [62, 4, -66], [65, 4, -67]]);
 }
 // lamps that turn: a red dome and two blades of light
-function beacons(m, root, glow, hang, b, post) {
+function beacons(m, root, hang, post) {
   const veil = new MeshBasicMaterial({ color: '#ffb31a', transparent: true, opacity: .2, depthWrite: false, side: 2 });
   m.own.push(veil);
   const blade = new BufferGeometry().setFromPoints([[.2, 0, 0], [3, .35, -.6], [3, .35, .6], [-.2, 0, 0], [-3, .35, .6], [-3, .35, -.6]].map(p => new Vector3(...p)));
-  const dome = new Batch().ball('#ff9a1f', .36, 0, 0, 0, 0, 1.1, 10).box(CREAM, .3, .24, .08, .26, 0, 0, 0).mesh(glow).geometry;
   const list = [[66.5, 9.75, -68.5, [66, 8, -69]], [85.5, 9.75, -53.5, [85, 8, -54]], [45.5, 6.4, -73.5, [45, 4, -74]], [57.4, 4.2, -76.4], [FULL[0], TALL_T + .9, FULL[1] + waist(TALL_T) - .25]].map(([x, y, z, on]) => {
-    const o = new Group(), foot = new Batch().cyl(SLATE, .42, .48, .4, x, y - .42, z, .04, 10);
+    const o = new Group(), foot = new Batch();
     if (y < 7) foot.beam(SLATE, .1, [x, on ? y - 1.4 : 0, z], [x, y - .5, z], .03, 6);
     if (!on && y < 7) post(x, z, .2, y);
-    o.position.set(x, y, z); o.add(new Mesh(dome, glow), new Mesh(blade, veil));
-    if (on) { hang(foot.mesh(mats.decor), [on]); hang(o, [on]); } else { root.add(foot.mesh(mats.decor), o); }
+    o.position.set(x, y, z); o.add(thing('zpower_beacon', '', false), new Mesh(blade, veil));
+    const pole = foot.p.length ? [foot.mesh(mats.decor)] : [];
+    for (const q of [...pole, o]) if (on) hang(q, [on]); else root.add(q);
     return o;
   });
   return t => list.forEach((o, i) => { o.rotation.y = t * 3 + i * 1.7; });
@@ -306,45 +279,42 @@ function steam(m, root) {
 function fittings(glow, hang) {
   const vent = (x, z, turn, cells) => {
     const v = new Batch();
-    v.box(SLATE, 2.2, 1.6, .16, 0, 0, 0, .05);
-    for (let i = 0; i < 4; i++) v.box(CONC2, 1.9, .16, .2, 0, -.54 + i * .36, .05, .02, [.5, 0, 0]);
+    v.thing('zpower_vent', 0, 0, 0);
     const o = v.mesh(mats.decor, true); o.position.set(x, 2.2, z); o.rotation.y = turn;
     hang(o, cells);
   };
   vent(75.5, -52.9, 0, [[74, 2, -54], [76, 2, -54]]); vent(83.6, -52.9, 0, [[82, 2, -54], [84, 2, -54]]);
   vent(65.9, -55.4, -Math.PI / 2, [[66, 2, -56], [66, 2, -55]]);
-  const bolt = new Batch(), P = [[.5, 2.1], [-.9, -.1], [-.05, -.1], [-.5, -2.1], [.9, .35], [.05, .35], [.5, 2.1]];
-  for (let i = 1; i < P.length; i++) bolt.beam(BANANA, .11, [65.86, 6.5 + P[i - 1][1], -59 + P[i - 1][0]], [65.86, 6.5 + P[i][1], -59 + P[i][0]], 0, 6);
-  hang(bolt.mesh(glow), [[66, 5, -59], [66, 8, -59]]);
+  const bolt = new Batch().thing('zpower_bolt', 65.86, 6.5, -59, -Math.PI / 2);
+  hang(bolt.mesh(mats.decor), [[66, 5, -59], [66, 8, -59]]);
 }
 // boards: the name over the front doors, a warning at the torn tower, and the score of the safety officer
 const Y = ['04 12 24', '12 10'];
 function signs(b, lights, glow, hang, odd, post) {
   const name = new Batch(), on = new Batch(), off = new Batch();
-  name.box(INK, 8.4, 2, .3, 75.5, 6.2, -52.82, .08);
+  name.thing('common_sign_tin', 75.5, 6.2, -52.82);
   word(on, off, 'POWER', 75.5, 6.2, .32, BANANA, 2);
   tube(on, LIME, [[71.6, 5.4], [79.4, 5.4], [79.4, 7], [71.6, 7], [71.6, 5.4]], .06, 0);
   for (const o of [on, off]) for (let i = 2; i < o.p.length; i += 3) o.p[i] += -52.75;
-  for (const x of [71.8, 79.2]) name.box(SLATE, .2, .2, .4, x, 6.2, -53, 0);
   const cells = [[72, 5, -54], [75, 5, -54], [79, 5, -54]];
   hang(name.mesh(mats.decor, true), cells); hang(on.mesh(glow), cells); hang(odd(off.mesh(glow), 5), cells);
 
   // DANGER on two posts by the big hole
-  b.box(INK, 4.3, 1.5, .2, 56.5, 2.5, -75.4, .06);
+  b.thing('common_sign_tin', 56.5, 2.5, -75.4, 0, .5);
   for (const x of [54.8, 58.2]) { b.beam(SLATE, .1, [x, 0, -75.5], [x, 2, -75.5], .03, 6); post(x, -75.5, .2, 2.2); }
   // readable from both sides
   const d = new Batch(); word(d, d, 'DANGER', 0, 0, .21, YELLOW);
   const face = d.mesh(glow).geometry;
-  lights.add(face.clone(), YELLOW, lights.at(56.5, 2.5, -75.44));
-  lights.add(face, YELLOW, lights.at(56.5, 2.5, -75.36, 0, Math.PI));
+  lights.add(face.clone(), YELLOW, lights.at(56.5, 2.5, -75.46));
+  lights.add(face, YELLOW, lights.at(56.5, 2.5, -75.34, 0, Math.PI));
 
   // 0 DAYS, on the south wall of the control room
   const s = new Batch(), n = new Batch(), u = .17;
-  s.box(CREAM, 3.6, 1.5, .14, 47, 2.5, -64.92, .05);
+  s.thing('common_sign_tin', 47, 2.5, -64.9, 0, .44);
   const write = (b, strokes, x, c) => { for (const q of strokes) tube(b, c, q.split(' ').map(p => [x + (+p[0] - 1) * u, 2.5 + (+p[1] - 2) * u]), .055, 0); };
   write(n, FONT[0], 45.8, '#ff4d4d');
-  [FONT.D, FONT.A, Y, FONT.S].forEach((f, i) => write(s, f, 46.75 + i * .55, INK));
-  for (const o of [s, n]) for (let i = 2; i < o.p.length; i += 3) if (Math.abs(o.p[i]) < 1) o.p[i] -= 64.82;
+  [FONT.D, FONT.A, Y, FONT.S].forEach((f, i) => write(s, f, 46.75 + i * .55, CREAM));
+  for (const o of [s, n]) for (let i = 2; i < o.p.length; i += 3) if (Math.abs(o.p[i]) < 1) o.p[i] -= 64.84;
   // only while the wall stands
   const wall = [[45, 3, -66], [48, 3, -66]];
   hang(s.mesh(mats.decor), wall); hang(n.mesh(glow), wall);
@@ -372,7 +342,7 @@ export default {
   // a cable duct on porcelain along the top of the wall
   top(b, x, l, n) {
     b.box(SLATE, l, .18, .96, x, 3.06, 0, .03);
-    for (const s of [-.3, .3]) { const u = x + s * l; b.cyl('#7fd9cb', .17, .23, .3, u, 3.28, 0, .025, 8); }
+    for (const s of [-.3, .3]) b.thing('zpower_insulator', x + s * l, 3.12, 0);
     b.beam(n % 3 ? YELLOW : SLIME, .2, [x - l / 2, 3.56, 0], [x + l / 2, 3.56, 0], .035, 8);
   },
   spawns: [[65.5, -87.6, 'hole'], [47.5, -88.5, 'gap'], [89.3, -71, 'gap'], [89, -48, 'grave'], [69, -48, 'hole'], [83, -66.5, 'hole']],
@@ -390,7 +360,7 @@ export default {
     ground(g);
     towers(b, lights, g, post);
     tanks(b, post);
-    turbine(b, lights, post);
+    turbine(b, post);
     trusses(b, hang);
     controls(b, glow, hang, post);
     pylons(b, post);
@@ -401,14 +371,14 @@ export default {
     lamp(46.6, -84, .5, 0, b); lamp(89.8, -50.5, 2.6, 1, b); lamp(74.5, -72.8, Math.PI / 2, 0, b);
     // a bulb over every door, each with the block it hangs on
     for (const [x, y, z, on] of [[71, 4.35, -52.9, [71, 4, -54]], [80, 4.35, -52.9, [80, 4, -54]], [65.9, 4.35, -59, [66, 4, -59]], [86.1, 4.35, -57, [85, 4, -57]], [54.15, 4.4, -70, [53, 4, -70]]])
-      hang(new Batch().ball(BANANA, .2, x, y, z, 0, 1, 8).mesh(glow), [on]);
+      hang(new Batch().thing('zpower_padlamp', x, y, z, [Math.PI, 0, 0], 1, BANANA).mesh(mats.decor), [on]);
     // a string of them from the hall to the pylon
     for (let i = 0; i <= 14; i++) {
       const u = i / 14, x = 66 - 11 * u, z = -54 + 6.6 * u, y = 7 - Math.sin(u * Math.PI) * 1.2;
       lights.ball([BANANA, LIME, '#6fe8ff'][i % 3], .15, x, y - .18, z, 0, 1.2, 6);
     }
     b.rope(INK, .025, [66, 7, -54], [55, 7, -47.4], 1.2, 12);
-    const moves = [leak(root, b, lights, g, glow, post), crane(m, root, hang), transformers(b, lights, root, glow, post), beacons(m, root, glow, hang, b, post), steam(m, root)];
+    const moves = [leak(root, b, lights, g, glow, post), crane(m, root, hang), transformers(b, root, glow, post), beacons(m, root, hang, post), steam(m, root)];
     return t => { for (const f of moves) f(t); };
   },
 };
