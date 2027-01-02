@@ -2,7 +2,7 @@
 // Where a train goes through (w.cuts) the wall has an arch. While closed a grille hangs in it and rolls up for the train
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { Batch, thing, mats } from '../../world/build.ts';
-import { TEAL, IRON, GROUT, LINE, LIME, CREAM } from './kit.ts';
+import { TEAL, STEEL, IRON, GROUT, LINE, LIME, CREAM } from './kit.ts';
 
 // seven strokes for the number of the wave on a shutter
 const SEGS = {
@@ -120,8 +120,12 @@ export function walls(m, glow, AREAS, BARS) {
         grilles.push({ o, z: (s + e) / 2 });
         continue;
       }
-      // a roller shutter with its lock, and the wave that opens it
-      shut.thing('zmall_shutter', x, 0, 0);
+      // a roller shutter, a lock and the wave that opens it
+      for (let i = 0; i < 8; i++) {
+        shut.box(i % 2 ? STEEL : '#7d8398', 4.98, 0.6, 0.2, x, 0.3 + i * 0.6, 0, 0.03);
+      }
+      shut.box(LINE, 4.98, 0.3, 0.24, x, 0.45, 0, 0);
+      shut.thing('zmall_padlock', x, 0, 0);
       digits(on, Math.max(A.wave, AREAS[w.a].wave), x, 1.9);
       if (!w.a) {
         const z = w.axis == 'x' ? w.at + 0.5 + side * 0.42 : s + 2.5,
@@ -137,7 +141,8 @@ export function walls(m, glow, AREAS, BARS) {
     for (const o of [shut.mesh(mats.decor), on.mesh(glow), haze, ...arches]) {
       w.shut.add(o);
     }
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
+    m.root.add(w.shut);
+    m.still.push(set(wall.mesh(mats.decor, true)));
   }
   return grilles;
 }

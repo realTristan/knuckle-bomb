@@ -216,6 +216,7 @@ export function makeEnv() {
   st.env.tiny = new THREE.WebGLRenderTarget(1, 1);
   st.env.tinyCam = new THREE.PerspectiveCamera(1, 1, 0.01, 0.02);
   st.env.tinyCam.position.set(0, -500, 0);
+  st.env.tinyCam.layers.enableAll(); // the shadow picture has also the squares that are out of sight, see still.ts
 }
 // Draw the shadow map with only the city in it. Rendering the env group on its own keeps players out of it.
 export function bake() {
