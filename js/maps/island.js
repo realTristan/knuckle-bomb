@@ -1,11 +1,10 @@
 // The lair: a volcano with a hall inside, a rocket in its silo, a laser that turns on the roof, jungle and lava all round.
-import { MeshBasicMaterial } from 'three';
+import { Group, MeshBasicMaterial } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, crateStack, rise, can, palm, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, WAIT } from '../world/build.js';
+import { Plan, Batch, thing, crateStack, rise, can, palm, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra'];
-
+export const SCULPTS = ['landmarks', 'extra'];
 const SKY = ['#3b2f8f', '#ff9d6e', '#ffd9a0', 2.9], HEMI = ['#ffe0d0', '#8a5a7a', 1.35];
 const ROCK = ['#5b4a7a', '#67558a', '#524270'], rock = (x, y, z) => ROCK[(x * 7 + y * 3 + z * 5 + 999) % 3];
 const LEAF = ['#2f9e57', '#3bb567', '#268a4b'], STEEL = ['#8d93b8', '#9ba1c6'], steel = (i, j, k) => STEEL[(i + k) & 1];
@@ -49,7 +48,10 @@ function volcano(P, m, b) {
   tidy(s); P.push(s);
   // the smoke
   m.smoke = [];
-  for (let i = 0; i < 5; i++) { const c = new Batch(); c.ball(i % 2 ? '#fff6e6' : '#e8d8ea', 1.5 + i * .35, 0, 0, 0, .09, .85); const o = c.mesh(mats.decor); m.root.add(o); m.smoke.push(o); }
+  for (let i = 0; i < 5; i++) {
+    const c = thing(i == 2 ? 'landmarks_skull' : 'landmarks_puff', i % 2 ? '#fff6e6' : '#e8d8ea', false), o = new Group().add(c);
+    c.scale.setScalar(1.5 + i * .35); c.rotation.y = i == 2 ? 0 : i * 2.4; m.root.add(o); m.smoke.push(o);
+  }
 }
 
 // the big one. The gantry and the silo break, the rocket stands on a pad that does not
@@ -69,7 +71,9 @@ function silo(P, m, b) {
   P.push(s);
   fix(m, X - 2, 0, Z - 2, 5, 1, 5); fix(m, X - 1, 1, Z - 1, 3, 20, 3);
   b.cyl('#3a2a55', 3.4, 3.7, 1, X + .5, .5, Z + .5, .06, 20);
-  b.thing('extra_rocket', X + .5, 1, Z + .5, 0, 1.05);
+  b.thing('landmarks_rocket', X + .5, 0, Z + .5);
+  // a window with a worried banana behind it
+  b.thing('landmarks_porthole', X + .5, 15, Z + 2.33);
 }
 
 // one high room with a roof to stand on. Doors are [side, offset along it], 5 wide and 5 high
@@ -98,11 +102,8 @@ export function match() {
   base.fill(-40, 0, -43, 6, 2, 1, (i, j) => j ? '#4be1ff' : '#3a2a55');
   rise(base, -38, 0, -48, 6, 4, 'w', 1, () => '#ff8a1e', 9);
   P.push(base);
-  fix(m, -44, 6, -44, 3, 3, 3); b.cyl('#3a2a55', 1.9, 2.3, 3, -42.5, 7.5, -42.5, .08, 14); b.cyl(YEL, 2.1, 2.1, .4, -42.5, 8.7, -42.5, .04, 14);
-  const gun = new Batch();
-  gun.ball('#8d93b8', 1.9, 0, 0, 0, .08); gun.cyl('#8d93b8', .9, 1.3, 5, 0, .4, 3, .07, 14, [Math.PI / 2, 0, 0]); for (let i = 0; i < 4; i++) gun.cyl(i % 2 ? '#3a2a55' : PINK, 1.45 - i * .12, 1.45 - i * .12, .35, 0, .4, 1.9 + i * 1.05, .05, 14, [Math.PI / 2, 0, 0]);
-  gun.cyl('#ff5a8c', .55, .55, .4, 0, .4, 5.7, .03, 12, [Math.PI / 2, 0, 0]); gun.box('#3a2a55', .7, 1.6, 2, 0, 1.9, -.6, .06); gun.box(YEL, 3.4, .5, .9, 0, 0, -1.6, .05);
-  const laser = gun.mesh(mats.decor, false); laser.position.set(-42.5, 10.6, -42.5); m.root.add(laser);
+  fix(m, -44, 6, -44, 3, 3, 3); b.thing('landmarks_drum', -42.5, 6, -42.5);
+  const laser = thing('landmarks_ray', '', false); laser.position.set(-42.5, 10.6, -42.5); m.root.add(laser);
   const fire = new MeshBasicMaterial({ vertexColors: true }); m.own = [fire];
   const ray = new Batch(); ray.cyl('#ff5a8c', .22, .22, 70, 0, 0, 35, 0, 8, [Math.PI / 2, 0, 0]); ray.cyl('#ffffff', .09, .09, 70.2, 0, 0, 35, 0, 6, [Math.PI / 2, 0, 0]);
   const beam = ray.mesh(fire); beam.position.set(0, .4, 6); laser.add(beam);
@@ -187,14 +188,19 @@ export function match() {
   for (let z = FORD[0]; z < FORD[1]; z++) g.box(z % 2 ? '#e6c48f' : '#d9b47f', 7, .3, 1.04, river(z + .5)[0], .06, z + .5, 0);
   fix(m, -3, 18, -3, 7, 2, 7);
   const r = rng(4), lumps = [];
-  for (let i = 0; i < 9; i++) { const c = new Batch(); c.cyl(i % 2 ? '#3a2f4f' : '#ffd968', .45, .6, .2, 0, 0, 0, .04, 7); const o = c.mesh(mats.decor); m.root.add(o); lumps.push([o, i / 9, (r() - .5) * 1.6]); }
+  for (let i = 0; i < 9; i++) {
+    // one of them is a bath toy having a bad day
+    const o = i == 4 ? thing('extra_duck', '', false) : thing('landmarks_crust', '', false);
+    if (i == 4) { const f = thing('extra_flame', '', false); f.position.set(0, .45, -.15); f.scale.setScalar(.7); o.add(f); } else o.scale.setScalar(i % 2 ? 1.4 : 1.1);
+    m.root.add(o); lumps.push([o, i / 9, (r() - .5) * 1.6]);
+  }
 
   for (const [x, z, h, l] of [[-50, -50, 7, 1], [50, -48, 6, 4], [49, 50, 7, 0], [-50, 47, 6, 2], [50, 8, 6.4, 3], [-7, 49, 6, 5], [3, -50, 6.6, 2]]) palm(b, m, x, z, h, l);
   for (const [x, z] of [[-13, 31], [17, 34], [-27, -23], [19, -34], [-47, 27], [47, -8]]) pad(b, m, x, 0, z, 29);
   pad(b, m, -38, 0, -28, 27);
   for (const [x, z] of [[-27.5, -31], [22.5, -20.5], [-8.5, 28.5], [8.5, 28.5]]) { b.thing('common_torch', x, 0, z, Math.atan2(-x, -z)); m.posts.push({ x, z, r: .14, h: 3.2 }); }
   // a face cut into the mountain, over the gate: two eyes that glow
-  for (const s of [1, -1]) { b.box('#ffb02e', 2.6, 1.5, .8, s * 3.3, 8.6, 11.6, .1, [-.4, 0, s * .32]); b.box('#c8402f', .7, 1.2, .5, s * 3, 8.5, 12, 0, [-.4, 0, 0]); }
+  b.thing('landmarks_gate', .5, 9, 11.8);
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true), hot.mesh(fire));
 
   // once in a while the laser fires over everybody's head. The same moment on every page
@@ -209,7 +215,7 @@ export function match() {
     laser.rotation.y = .75 + Math.sin(t * .22) * .9; laser.rotation.x = -.06;
     beam.visible = on; beam.scale.set(1 + Math.sin(t * 40) * .25, 1 + Math.sin(t * 40) * .25, 1);
     m.smoke.forEach((o, i) => { const k = (t * .1 + i / 5) % 1; o.position.set(Math.sin(i * 2 + t * .2) * k * 5, 21 + k * 17, Math.cos(i * 3) * k * 4); o.scale.setScalar(.35 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.15 * (k > .9 ? 10 - k * 10 : 1) + .001); });
-    for (const [o, k, dx] of lumps) { const z = 5 + ((t * .03 + k) % 1) * 46, q = river(z); o.position.set((q ? q[0] : 0) + dx, .2 + Math.sin(t * 2 + k * 9) * .05, z); o.rotation.y = t * .3 + k * 6; }
+    for (const [o, k, dx] of lumps) { const z = 5 + ((t * .03 + k) % 1) * 46, q = river(z); o.position.set((q ? q[0] : 0) + dx, .22 + Math.sin(t * 2 + k * 9) * .05, z); o.rotation.y = t * .3 + k * 6; }
   };
 
   m.labels.push({ t: 'KEEP OUT', c: '#ff8ac0', x: -35, y: 5.5, z: -31.96, w: 5 }, { t: 'BOSS ONLY', c: YEL, x: -29.96, y: 5.5, z: -35, w: 4, ry: Math.PI / 2 }, { t: 'SPA', c: '#7deaff', x: 23.96, y: 4.6, z: 34.5, w: 4, ry: -Math.PI / 2 });
@@ -245,7 +251,7 @@ export const duel = () => arena({
     twice(s => {
       // the mountain behind each end
       for (let i = 0; i < 7; i++) b.cyl(ROCK[i % 3], 11 - i * 1.45 - 1.4, 11 - i * 1.45, 3, s * 4, i * 3, s * 34, .1, 9);
-      b.cyl('#ff5a1f', 1.9, 1.9, .5, s * 4, 20, s * 34, 0, 12); b.ball('#fff6e6', 2, s * 5, 24, s * 34, .1, .8); b.ball('#e8d8ea', 2.7, s * 7.5, 28, s * 34.5, .1, .8);
+      b.cyl('#ff5a1f', 1.9, 1.9, .5, s * 4, 20, s * 34, 0, 12); b.thing('landmarks_puff', s * 5, 24, s * 34, 0, 2, '#fff6e6'); b.thing('landmarks_puff', s * 7.5, 28, s * 34.5, 2, 2.7, '#e8d8ea');
       for (let i = 0; i < 3; i++) b.box(i % 2 ? '#ffb02e' : '#ff5a1f', 1.3, 5.6, .6, s * 4 + (i - 1) * 2.4, 15.5 - i, s * 29.4 - s * (i * .5), .05, [s * -.5, 0, 0]);
     });
   },
