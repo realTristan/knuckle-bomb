@@ -55,7 +55,6 @@ for (const k in MORE) {
   }
 }
 
-export const SEATS = 8;
 
 export const THINK = 0.1;
 

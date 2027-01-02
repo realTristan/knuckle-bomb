@@ -340,7 +340,17 @@ export function init(g) {
   lobbyBtn.onclick = () => G.net?.toLobby?.();
   foot?.querySelector('[data-act=again]').before(lobbyBtn);
 
-  G.party = { lobby, again, nextMap, esc: () => (sheet.hidden ? false : (shut(), true)) };
+  // the vote for the next map, for somebody who comes during the results (sync.ts SNAP)
+  const snapshot = () => (ballot && G.phase == 'results' ? { l: ballot.l, v: [...ballot.votes] } : null);
+  const restore = (s) => {
+    if (G.phase != 'results' || !Array.isArray(s?.l) || s.l.length != 3 || !s.l.every((m) => MAPS[m])) {
+      return;
+    }
+    const v = Array.isArray(s.v) ? s.v.filter((q) => q?.[1] >= 0 && q[1] < 3) : [];
+    ballot = { l: [...s.l], votes: new Map(v), won: null };
+    sig = '';
+  };
+  G.party = { lobby, again, nextMap, snapshot, restore, esc: () => (sheet.hidden ? false : (shut(), true)) };
   G.on('over', () => {
     ballot = null;
     sig = '';

@@ -19,6 +19,5 @@
 //   looks, mechlook                               what is seen
 //   camera     the chase camera
 // No vehicles in menu, duel and horror.
-export { KINDS } from './vehicles/kinds.ts';
 export { init, reset } from './vehicles/setup.ts';
 export { update } from './vehicles/frame.ts';

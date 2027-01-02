@@ -4,6 +4,7 @@
 // bank() saves what was earned when somebody leaves or closes the tab mid match.
 // Matches and wins count only when played.ts says so; kills are counted by stats.ts alone.
 
+import { MOST as HEADS } from '../variants/list.ts';
 import * as road from '../road.ts';
 import { PAL } from '../core.ts';
 import { played } from '../played.ts';
@@ -53,7 +54,7 @@ export function checkEnd() {
       G.send('over', {
         ...o,
         ranks: ranks()
-          .slice(0, 8)
+          .slice(0, HEADS)
           .map((p) => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })),
       });
     }
@@ -68,7 +69,7 @@ export function checkEnd() {
   }
   G.send('over', {
     ranks: ranks()
-      .slice(0, 8)
+      .slice(0, HEADS)
       .map((p) => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })),
   });
 }
@@ -94,7 +95,7 @@ export function onOver(d, from) {
   }
   // names and looks come from our own list
   const list = [];
-  for (const r of d.ranks.slice(0, 8)) {
+  for (const r of d.ranks.slice(0, HEADS)) {
     const p = P(r?.id);
     if (p) {
       list.push({

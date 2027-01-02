@@ -123,7 +123,6 @@ export function update(_dt) {
     o.done();
   }
 }
-export { L } from './look/shared.ts';
 export { clawed } from './look/marks.ts';
 export { flash } from './look/things.ts';
 export { boo } from './look/things.ts';

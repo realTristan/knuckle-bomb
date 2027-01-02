@@ -20,7 +20,20 @@ module.exports = async () => {
   const el = () => ({
     style: {},
     append() {},
-    firstChild: {},
+    setAttribute() {},
+    // built from innerHTML in the game (maps.ts takes its parts apart at import): as many empty ones as anyone asks for
+    get firstChild() {
+      return el();
+    },
+    get lastChild() {
+      return el();
+    },
+    get childNodes() {
+      return [el(), el(), el(), el(), el()];
+    },
+    get children() {
+      return [el(), el(), el(), el(), el()];
+    },
     getContext: () => any(),
     addEventListener() {},
     classList: { add() {}, remove() {} },

@@ -66,7 +66,7 @@ export function next() {
     at: +(G.time + REVEAL).toFixed(3),
     ids: people()
       .map((p) => p.id)
-      .slice(0, 8),
+      .slice(0, 12),
   });
 }
 // Builds a round on this screen.

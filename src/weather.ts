@@ -97,8 +97,7 @@ const M4 = new THREE.Matrix4(),
   ONE = V(1, 1, 1),
   P = V(),
   S = V(),
-  E = new THREE.Euler(),
-  _C = new THREE.Color();
+  E = new THREE.Euler();
 
 // ---------- how high the roof is over every square metre, so that nothing falls indoors ----------
 const high = new Uint8Array(N * N);

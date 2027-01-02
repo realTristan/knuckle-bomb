@@ -42,7 +42,7 @@ const vmsg = shape({
   q: opt(pos),
   v: opt(list(num(-1e6, 1e6), 24)),
   k: opt(key),
-  l: opt(list(id, 8)),
+  l: opt(list(id, 12)),
 });
 export const MATCH_EVENTS = {
   shot: shape({ id, w: weapon, o: pos, d: dir, s: opt(seed), x: opt(or(num(-1000, 1000), bool, id)) }),
@@ -54,8 +54,6 @@ export const MATCH_EVENTS = {
     head: opt(bool),
     dir: opt(nul(dir)),
     k: opt(nul(or(num(-90, 90), push))),
-    st: opt(one(STATUS)),
-    stT: opt(num(0, 20)),
   }),
   hurt: shape({
     id,
@@ -113,7 +111,7 @@ export const MATCH_EVENTS = {
   crate: shape({ i: int(0, 1e6), p: pos, k: weapon }),
   golden: shape({ id: nul(id), p: opt(nul(pos)) }),
   over: shape({
-    win: opt(list(id, 8)),
+    win: opt(list(id, 12)),
     team: opt(int(-1, 1)),
     ranks: list(
       shape({
@@ -127,12 +125,12 @@ export const MATCH_EVENTS = {
       8,
     ),
   }),
-  vteam: shape({ a: list(id, 8), b: list(id, 8) }),
+  vteam: shape({ a: list(id, 12), b: list(id, 12) }),
   vpoint: shape({ t: int(0, 1), n: int(0, 9999) }),
   vx: shape({ w: key, d: vmsg }),
   vq: shape({ w: key, d: vmsg }),
   rematch: shape({ s: opt(seed) }),
-  duelround: shape({ n: int(1, 40), seed, at: time, rule: opt(one(RULE_IDS)), hardcore: opt(bool) }),
+  duelround: shape({ n: int(1, 40), seed, at: time, rule: opt(one(RULE_IDS)) }),
   // a 1v1 is over and this one wants another
   dagain: shape({ id }),
   // where a remote duck is, ten times a second, see js/guns/i.js

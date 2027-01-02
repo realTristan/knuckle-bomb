@@ -4,7 +4,7 @@
 import type { Object3D, Vector3 } from 'three';
 import type { Dict } from './game.ts';
 
-/** The numbers of one weapon. The old ones are in DEFS (weapons/defs), the rest come from the packs in src/guns. */
+/** The numbers of one weapon. The core ones are in DEFS (weapons/defs), the rest come from the packs in src/guns. */
 export interface WeaponDef {
   cd: number;
   kick: number;

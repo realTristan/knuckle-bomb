@@ -19,10 +19,12 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
-import { ball, disc, shell, union, where } from '../world/shapes.ts';
+import { ball, both, disc, rrect, shell, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
+import { covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['kitchen'];
+export const SCULPTS = ['kitchen', 'mapthings'];
 const SKY = ['#5fb7e8', '#ffe9c4', '#fff1d6', 2.9],
   HEMI = ['#fff8e8', '#c79a72', 1.5];
 const WOOD = ['#d99a52', '#c9863f'],
@@ -151,8 +153,21 @@ function wedge(P, name, x, z, dir) {
   tidy(s);
   P.push(s);
 }
-function loaf(P, name, x, z, w, d) {
-  const s = new Plan(name);
+// a loaf, or a roll: round on top and at the corners, as bread is (world/bend.ts). over, along, corner: how round
+function loaf(P, name, x, z, w, d, [over, along, corner] = [2.3, 1.4, 1.5]) {
+  const xc = x + w / 2,
+    zc = z + d / 2;
+  const top = (u, y, half, r) => {
+    const a = Math.abs(u) - half + r,
+      b = y - 5 + r;
+    return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
+  };
+  const skin = both(
+      (x, y, z) => top(z - zc, y, d / 2, over),
+      (x, y) => top(x - xc, y, w / 2, along),
+      rrect(xc, zc, w / 2, d / 2, corner),
+    ),
+    s = new Plan(name, { shape: skin });
   s.fill(x, 0, z, w, 5, d, (i, j, k) => {
     if (j == 4 && (k == 0 || k == d - 1)) {
       return null;
@@ -165,6 +180,12 @@ function loaf(P, name, x, z, w, d) {
     }
     return BREAD;
   });
+  // what would stand out of the round crust is not there at all
+  for (const [key, c] of s.cells) {
+    if (skin(c.x + 0.5, c.y + 0.5, c.z + 0.5) > 0.15) {
+      s.cells.delete(key);
+    }
+  }
   P.push(s);
 }
 function tomato(s, x, z, r) {
@@ -193,6 +214,20 @@ const throwUp = (p, v) => {
   }
   p.fuel = 1;
 };
+
+// what is built of blocks here but is a thing gets its shape (mapcovers.ts)
+function shapes(m, P) {
+  const hang = covering(m),
+    plan = (n) => P.find((p) => p.name == n);
+  covers.cereal(hang, plan('flakes'), -20, -9, 6, 10, '#ff9a1f');
+  covers.cereal(hang, plan('pops'), 19, -4, 6, 10, '#2f8df6');
+  covers.cereal(hang, plan('loops'), -9, 30, 10, 6, '#35c46a');
+  covers.mug(hang, plan('mug'), 32, -8, '#ee2f78');
+  covers.mug(hang, plan('cup'), -31, -4, '#23a99b');
+  covers.mug(hang, plan('jug'), -4, -24, '#7c3df0');
+  covers.bread(hang, plan('loaf'), 28, -41, 11, 6);
+  covers.bun(hang, plan('roll'), 10, 36, 38.5);
+}
 
 export function match() {
   const m = newMap('kitchen', 44, 44, WAIT),
@@ -286,7 +321,7 @@ export function match() {
   wedge(P, 'cheddar', 4, 13, 'e');
   wedge(P, 'edam', -16, -36, 'w');
   loaf(P, 'loaf', 28, -41, 11, 6);
-  loaf(P, 'roll', 6, 36, 8, 5);
+  loaf(P, 'roll', 6, 36, 8, 5, [2.4, 3, 2.2]);
   // the tomatoes are round, the sugar cubes beside them stay cubes
   const tomatoes = (
     [
@@ -623,6 +658,7 @@ export function match() {
     { k: 'gas', x: -36, z: 30 },
     { k: 'bell', x: 2, z: 8 },
   ];
+  shapes(m, P);
   return m;
 }
 

@@ -4,7 +4,7 @@ import { V } from '../../core.ts';
 import { paint } from '../../rules.ts';
 import { toon, inkMat } from '../../toon.ts';
 import { thing } from '../../world/build.ts';
-import { G, X, T, base, made, BASE, setMade, N, INK, wall, COLS } from './state.ts';
+import { G, X, T, base, made, BASE, setMade, N, wall, COLS } from './state.ts';
 import { drop } from './banana.ts';
 import { cells, setMask, standsAt } from './wall.ts';
 

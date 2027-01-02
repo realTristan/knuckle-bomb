@@ -1,4 +1,4 @@
-import { KINDS } from '../variants/list.ts';
+import { CROWD, KINDS } from '../variants/list.ts';
 // The room this page is in, and the small helpers that every file in src/net/ uses.
 // S is null when offline. A new one is made by enter() (join.ts) and dropped by end(). After every await compare
 // S with the one you started with: the player may have left meanwhile.
@@ -69,12 +69,16 @@ export interface Session {
   size?: string;
   was?: string | null;
   moved?: number;
+  /** what the relay last heard: busy or free */
+  word?: string;
   syncAt?: number;
   onAt?: number;
   roundAt?: number;
   had?: number;
   shut?: number;
-  again?: boolean;
+  hiAt?: number;
+  ticked?: number;
+  tell?: boolean;
   hid?: number;
   dirty?: boolean;
 }
@@ -142,7 +146,7 @@ export const myRank = () => rankOf(G.save.data.rank?.pts).i,
   myPr = () => clamp(G.save.data.rank?.pr | 0, 0, 10);
 
 // Say hello (again): name, look, rank, version.
-export const hi = () =>
+export const hi = () => {
   queue('hi', {
     v: PROTOCOL,
     n: S.name,
@@ -152,6 +156,11 @@ export const hi = () =>
     ...(S.view && { view: true }),
     ...(S.side != null && { side: S.side }),
   });
+  // Careful: 'ready' was said only when it changed, so whoever came later did not see who is
+  if (S.ready) {
+    queue('ready', { r: true });
+  }
+};
 
 // somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
 export const playersLeft = () => [...S.peers.values()].some((p) => !p.hi?.view);
@@ -182,7 +191,13 @@ export const mark = (c) => {
 // True while a match runs online.
 export const live = () => !!S && S.on,
   // 2v2 and 3v3 have no more seats than their two sides
-  seats = () => (S.game === 'match' && KINDS[G.net?.opts?.kind]?.size * 2) || SEATS[S.game] || MAX,
+  seats = () => {
+    const K = S.game === 'match' ? KINDS[G.net?.opts?.kind] : null;
+    if (S.game === 'match' || S.game === 'horror') {
+      return K?.size * 2 || K?.bots || CROWD[G.net?.size] || MAX;
+    }
+    return SEATS[S.game] || 8;
+  },
   duel = () => S?.game === 'duel',
   horror = () => S?.game === 'horror',
   zombie = () => S?.game === 'zombie';

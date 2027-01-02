@@ -10,6 +10,7 @@ import { kit } from '../guns/kit.ts';
 import { MORE } from '../guns/index.ts';
 import type { WeaponDef } from '../types/arms.ts';
 import { hitCar, rayShots, shootDown, muzzle } from './shots.ts';
+import { ground } from '../world/impact.ts';
 import { dyeing } from '../skins/ammo.ts';
 
 // ---------- hitscan
@@ -37,6 +38,8 @@ export function wallLook(w, dmg, mine) {
   }
   if (w.kind == 'block' && w.raw) {
     plainly(() => G.world?.chip?.(w.raw, dmg, mine));
+  } else if (w.kind == 'floor') {
+    ground(w.p, dmg);
   }
 }
 

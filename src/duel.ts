@@ -1,4 +1,4 @@
-// Competitive 1v1: rounds, the same three guns for both, time out, ties, somebody leaving, the end. The front door of
+// Competitive 1v1: rounds, the guns (duel/loadout.ts), time out, ties, somebody leaving, the end. The front door of
 // src/duel/. src/rules.ts calls init/reset and update; src/cup.ts uses it for tournaments.
 //
 // Both pages keep the whole state in G.rules.duel (D, type DuelState), so either can go on as host. The host alone

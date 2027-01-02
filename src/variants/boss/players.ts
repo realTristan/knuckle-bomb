@@ -1,5 +1,6 @@
 // The players: going down, lives, being lifted, who comes back, the end of the match, bots, and what late joiners get.
 // Careful: restore() must set everything the host would need if this page became the host.
+import { MOST } from '../list.ts';
 import { V, clamp } from '../../core.ts';
 import {
   S,
@@ -215,7 +216,7 @@ export function restore(s) {
     }
   });
   down.clear();
-  for (const e of Array.isArray(s.down) ? s.down.slice(0, 8) : []) {
+  for (const e of Array.isArray(s.down) ? s.down.slice(0, MOST) : []) {
     if (Array.isArray(e) && P(e[0])) {
       down.set(e[0], { x: num(e[1]), y: num(e[2]), z: num(e[3]), at: G.time, up: false, out: !!e[4], lift: 0 });
     }

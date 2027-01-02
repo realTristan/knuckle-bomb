@@ -24,12 +24,15 @@ import {
   WAIT,
 } from '../world/build.ts';
 import { level } from '../world/shapes.ts';
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
+import { hullbits, shipshape, type Hull } from './shipsb.ts';
 import { dress } from './dress.ts';
 import { ground, seabed } from '../world/water.ts';
 import { inflate } from '../world/soft.ts';
 import * as toys from '../world/toys.ts';
 
-export const SCULPTS = ['sea', 'extra'];
+export const SCULPTS = ['sea', 'extra', 'mapthingsb'];
 
 // the surface. Decks and inflatables are a little higher, at 5. Blocks of ships start at 4, smooth keels hang below
 const DEEP = 4.3,
@@ -278,9 +281,10 @@ function island(P, m, b) {
   b.thing('common_flag', X, 29.2, Z, -0.4, 1, PINK);
 
   // cover on the beach: a sand castle, a bar, boards stuck in the sand
-  const c = new Plan('castle'),
+  const c = new Plan('castle', { smooth: 1 }),
     castle = (x, z) => {
       const y = Math.ceil(sand(x + 1.5, z + 1.5) - 0.05);
+      sandcastle(m, x, y, z);
       c.fill(x, y - 1, z, 3, 3, 3, (i, j, k) => (j == 2 && (i + k) % 2 ? null : '#e9c580'));
       for (const [a, e] of [
         [-1, -1],
@@ -343,6 +347,37 @@ function island(P, m, b) {
   b.thing('sea_bucket', 9.4, sand(9.4, 9), 9, 0.8);
   b.thing('sea_crab', -8, sand(-8, 10.4), 10.4, -0.6);
 }
+// the shapes over a castle of blocks: a round tower on each corner, a face with a grin on each side
+function sandcastle(m, x, y, z) {
+  const bits = [];
+  for (const [a, e] of [
+    [-1, -1],
+    [3, -1],
+    [-1, 3],
+    [3, 3],
+  ]) {
+    const at = [x + a + 0.5, y - 2, z + e + 0.5],
+      yaw = Math.atan2(a - 1, e - 1);
+    bits.push({ n: 'turretfoot', at, yaw, hold: cells([x + a, y - 2, z + e, 1, 2, 1]) });
+    bits.push({ n: 'turrettop', at: [at[0], y, at[2]], yaw, hold: cells([x + a, y, z + e, 1, 2, 1]) });
+  }
+  for (const [u, v, yaw, hold] of [
+    [1.5, 3, 0, [x, y - 1, z + 2, 3, 2, 1]],
+    [1.5, 0, Math.PI, [x, y - 1, z, 3, 2, 1]],
+    [3, 1.5, Math.PI / 2, [x + 2, y - 1, z, 1, 2, 3]],
+    [0, 1.5, -Math.PI / 2, [x, y - 1, z, 1, 2, 3]],
+  ] as [number, number, number, [number, number, number, number, number, number]][]) {
+    bits.push({ n: 'keepface', at: [x + u, y - 1, z + v], yaw, hold: cells(hold) });
+  }
+  for (let i = 0; i < 3; i++) {
+    for (let k = 0; k < 3; k++) {
+      if (!((i + k) % 2)) {
+        bits.push({ n: 'merlon', at: [x + i + 0.5, y + 1, z + k + 0.5], hold: [[x + i, y + 1, z + k]] });
+      }
+    }
+  }
+  herd(m, bits);
+}
 // what stands on the sand counts from there, not from the sea floor
 function tidyOn(s, y) {
   up(s, -y);
@@ -353,22 +388,24 @@ function tidyOn(s, y) {
 // ------------------------------------------------------------------ ships
 
 function galleon(P, m, b) {
-  const o = { x: -4, z: -31, len: 41, wide: 11, along: 'x' },
-    s = new Plan('galleon'),
+  const o = {
+      x: -4,
+      z: -31,
+      len: 41,
+      wide: 11,
+      along: 'x',
+      // round to the bow, drawn in a little at the stern
+      shapeOf: (t) => (t > 0.5 ? Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2)) : 1 - 0.2 * +(t < -0.8)),
+    },
+    s = new Plan('galleon', {
+      smooth: (x, y, z) => y > LINE + 6 || ((x == -12 || x == 2) && y > LINE + 4) || x < -15 || shipshape(s, x, y, z),
+    }),
     h = hull(s, {
       ...o,
       deck: 4,
       rail: 6,
       top: '#7a3f28',
-      shape: (t) => {
-        if (t > 0.5) {
-          return Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2));
-        }
-        if (t < -0.8) {
-          return 0.8;
-        }
-        return 1;
-      },
+      shape: o.shapeOf,
       side: (y) => {
         if (y == 0) {
           return '#5a2d22';
@@ -483,8 +520,16 @@ function galleon(P, m, b) {
     }
   }
   up(s, LINE);
+  // the crow's nests are round tubs
+  const sides = s.o.shape;
+  s.o.shape = level((x, y, z) =>
+    y > LINE + 13
+      ? Math.min(Math.hypot(x - o.x + 9 - 0.5, z - o.z - 0.5), Math.hypot(x - o.x - 5 - 0.5, z - o.z - 0.5)) - 2.55
+      : sides(x, y, z),
+  );
   P.push(s);
   keel(m, b, o, h.half, '#7a3326', YEL);
+  galleonbits(m, o, h);
   // nets on the sides, to climb out of the water
   for (const [u, v, a] of [
     [-16, 6.22, 0],
@@ -495,15 +540,133 @@ function galleon(P, m, b) {
   }
 }
 
+function galleonbits(m, o, h: Hull) {
+  const { x: X, z: Z } = o,
+    L = o.len >> 1,
+    mid = Z + 0.5,
+    bits = hullbits(o, h, LINE + 5, [-L, L], o.shapeOf);
+  // the rail of the poop, and the cabin's windows on the stern
+  for (let u = -20; u <= -14; u += 2) {
+    for (const s of [-1, 1]) {
+      const v = s * h.half(u);
+      bits.push({
+        n: 'bulwark',
+        at: [X + u + 1, 13, Z + v + 0.5],
+        s: [2, 1, 1],
+        hold: cells([X + u, 13, Z + v, 2, 1, 1]),
+      });
+    }
+  }
+  for (const v of [-3, 3]) {
+    bits.push({
+      n: 'sterngallery',
+      at: [X - 20, 10, Z + v + 0.5],
+      yaw: -Math.PI / 2,
+      hold: cells([X - 20, 9, Z + v, 1, 3, 1]),
+    });
+  }
+  bits.push({
+    n: 'figurehead',
+    at: [X + L + 1.5, LINE + 3.3, mid],
+    s: 1.25,
+    yaw: Math.PI / 2,
+    hold: cells([X + L, LINE + 2, Z, 1, 1, 1], [X + L, LINE + 4, Z, 1, 1, 1]),
+  });
+  bits.push({ n: 'sprit', at: [X + 19, LINE + 5, mid], yaw: Math.PI / 2, hold: cells([X + 19, LINE + 5, Z, 6, 1, 1]) });
+  // the yards the sails hang on are round timber
+  for (const [u, top, wide] of [
+    [-9, 19, 4],
+    [5, 21, 5],
+  ]) {
+    const x = X + u + 1,
+      y = LINE + top - 7,
+      n = wide * 2 + 1;
+    bits.push({ n: 'log', at: [x + 0.5, y, mid], s: [1, 1, n / 4.2], hold: cells([x, y, Z - wide, 1, 1, n]) });
+  }
+  // guns in the small ports
+  for (const u of [-14, -12, 0, 10]) {
+    for (const s of [-1, 1]) {
+      bits.push({
+        n: 'cannon',
+        at: [X + u + 0.5, LINE + 2.5, Z + s * 5 + 0.5 + s * 0.45],
+        yaw: s > 0 ? 0 : Math.PI,
+        hold: cells([X + u, LINE + 1, Z + s * 5, 1, 1, 1]),
+      });
+    }
+  }
+  herd(m, bits);
+}
+// a piece on the side of a hull that runs along z. s: which side, u: how far along, out: from the hull outwards
+function flank(o, h: Hull, n, u, s, y, out = 0, size = 1) {
+  const W = o.wide >> 1,
+    L = o.len >> 1,
+    at = (a) => W * o.shapeOf(Math.max(-1, Math.min(1, (a - 0.5) / L))) + 0.5,
+    across = at(u + 0.5),
+    turn = Math.atan2(s * (at(u + 1.5) - at(u - 0.5)), -2 * s);
+  // the way out of the hull, seen from above: square to the curve
+  const yaw = turn + (Math.sin(turn) * s < 0 ? Math.PI : 0),
+    x = o.x + 0.5 + s * across + Math.sin(yaw) * out,
+    z = o.z + u + 0.5 + Math.cos(yaw) * out;
+  const v = s * h.half(u);
+  return { n, at: [x, y, z], yaw, s: size, hold: cells([o.x + v, LINE + 1, o.z + u, 1, 1, 1]) };
+}
+function fisherbits(m, o, h: Hull) {
+  const { x: X, z: Z } = o,
+    L = o.len >> 1,
+    bits = hullbits(o, h, LINE + 2, [-L, L], o.shapeOf);
+  for (const s of [-1, 1]) {
+    bits.push(flank(o, h, 'bigeye', 9, s, LINE + 1.55, 0.06, 1.05));
+    for (const u of [-9, -4, 1]) {
+      bits.push(flank(o, h, 'fender', u, s, LINE + 0.9, 0.06));
+    }
+  }
+  // the wheelhouse: a rim round its roof, and the funnel
+  roofrim(bits, X - 2, LINE + 7, Z + 1, 5, 6, '#e8433f');
+  bits.push({ n: 'funnel', at: [X, LINE + 7, Z + 4], hold: cells([X - 1, LINE + 7, Z + 3, 2, 2, 2]) });
+  herd(m, bits);
+}
+function yachtbits(m, o, h: Hull) {
+  const { x: X, z: Z } = o,
+    L = o.len >> 1,
+    bits = hullbits(o, h, LINE + 2, [-L, L], o.shapeOf);
+  for (const s of [-1, 1]) {
+    bits.push(flank(o, h, 'bigeye', 10, s, LINE + 1.5, 0.06, 0.9));
+    for (const u of [-10, -6, -2, 2, 6]) {
+      bits.push(flank(o, h, 'porthole', u, s, LINE + 1.4, 0.08));
+    }
+  }
+  roofrim(bits, X - 3, LINE + 6, Z - 7, 7, 13, PINK);
+  herd(m, bits);
+}
+// a round edge round a roof of blocks from (x, z), w by d. y: its top
+function roofrim(bits, x, y, z, w, d, tint) {
+  const put = (a, b, yaw, cx, cz) => bits.push({ n: 'rooflip', at: [a, y, b], yaw, tint, hold: [[cx, y - 1, cz]] });
+  for (let i = 0; i < w; i++) {
+    put(x + i + 0.5, z + d, 0, x + i, z + d - 1);
+    put(x + i + 0.5, z, Math.PI, x + i, z);
+  }
+  for (let k = 0; k < d; k++) {
+    put(x + w, z + k + 0.5, Math.PI / 2, x + w - 1, z + k);
+    put(x, z + k + 0.5, -Math.PI / 2, x, z + k);
+  }
+}
+
 function fisher(P, m, b) {
-  const o = { x: -33, z: 18, len: 25, wide: 9, along: 'z' },
-    s = new Plan('fisher'),
+  const o = {
+      x: -33,
+      z: 18,
+      len: 25,
+      wide: 9,
+      along: 'z',
+      shapeOf: (t) => (t > 0.35 ? Math.sqrt(Math.max(0, 1 - ((t - 0.35) / 0.7) ** 2)) : 1),
+    },
+    s = new Plan('fisher', { smooth: (x, y, z) => shipshape(s, x, y, z) }),
     h = hull(s, {
       ...o,
       deck: 1,
       rail: 5,
       top: YEL,
-      shape: (t) => (t > 0.35 ? Math.sqrt(Math.max(0, 1 - ((t - 0.35) / 0.7) ** 2)) : 1),
+      shape: o.shapeOf,
       side: (y) => (y ? '#23b3a4' : '#16324a'),
       planks: plank,
     });
@@ -552,6 +715,7 @@ function fisher(P, m, b) {
   up(s, LINE);
   P.push(s);
   keel(m, b, o, h.half, '#c4432f');
+  fisherbits(m, o, h);
   fix(m, -33, 6, 13, 1, 13, 1);
   fix(m, -33, 18, 3, 1, 1, 10);
   b.thing('sea_derrick', -32.5, 6, 13.5);
@@ -563,14 +727,21 @@ function fisher(P, m, b) {
 }
 
 function yacht(P, m, b) {
-  const o = { x: 32, z: 22, len: 29, wide: 9, along: 'z' },
-    s = new Plan('yacht'),
+  const o = {
+      x: 32,
+      z: 22,
+      len: 29,
+      wide: 9,
+      along: 'z',
+      shapeOf: (t) => (t > 0.15 ? Math.sqrt(Math.max(0, 1 - ((t - 0.15) / 0.88) ** 2)) : 1),
+    },
+    s = new Plan('yacht', { smooth: (x, y, z) => shipshape(s, x, y, z) }),
     y = hull(s, {
       ...o,
       deck: 1,
       rail: 4,
       top: CREAM,
-      shape: (t) => (t > 0.15 ? Math.sqrt(Math.max(0, 1 - ((t - 0.15) / 0.88) ** 2)) : 1),
+      shape: o.shapeOf,
       side: (q) => (q ? '#ffffff' : '#3b2b66'),
       planks: (u, v) => (v % 2 ? '#e0b070' : '#d6a462'),
     });
@@ -633,6 +804,7 @@ function yacht(P, m, b) {
   up(s, LINE);
   P.push(s);
   keel(m, b, o, y.half, '#4a3a86');
+  yachtbits(m, o, y);
   // the landing place is painted on
   b.cyl(YEL, 2.6, 2.6, 0.03, 32.5, 10.03, 21.5, 0, 30);
   b.cyl('#3b2b66', 2.3, 2.3, 0.03, 32.5, 10.045, 21.5, 0, 30);

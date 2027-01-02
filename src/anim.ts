@@ -20,7 +20,7 @@
 // A new weapon needs nothing here unless it is held differently (guns/*: hold). A new dance: extras/dances.ts, or a pose
 // in playing.ts plus its length in EM_T.
 import { EMOTES, SILLY, DANCES } from './anim/poses.ts';
-import { HOLDS, setGrips } from './anim/holds.ts';
+import { setGrips } from './anim/holds.ts';
 import { makeAnim } from './anim/animator.ts';
 
-export { EMOTES, SILLY, DANCES, HOLDS, setGrips, makeAnim };
+export { EMOTES, SILLY, DANCES, setGrips, makeAnim };

@@ -1,6 +1,7 @@
 // Who is on which side. The host decides (sort) and says so with `vteam` now and then; every page keeps the answer (onTeam).
 // Used by all team kinds through X.team/X.foe and by everybody else through G.variants.team/foe.
 // Careful: a guest only learns its side from the message, which is why it respawns again when it hears (late joiners too).
+import { MOST } from '../list.ts';
 import { team, G, X, P, told, tellT, setTold, setTellT, score, fromHost, TEAMN } from './state.ts';
 
 // ---------- teams ----------
@@ -95,11 +96,11 @@ export function sort() {
     a: l
       .filter((p) => !team.get(p.id))
       .map((p) => p.id)
-      .slice(0, 8),
+      .slice(0, MOST),
     b: l
       .filter((p) => team.get(p.id))
       .map((p) => p.id)
-      .slice(0, 8),
+      .slice(0, MOST),
   });
   for (const t of [0, 1]) {
     G.send('vpoint', { t, n: score[t] });

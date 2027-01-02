@@ -1,6 +1,6 @@
 # Monke Madness
 
-**[Play it in your browser](https://realtristan.github.io/knuckle-bomb/)**
+**[Play it in your browser](https://realtristan.github.io/monke-madness/)**
 
 ![The home screen, with a monke in a space suit in front of the city](docs/home.jpg)
 

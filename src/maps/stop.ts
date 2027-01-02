@@ -58,7 +58,6 @@ import {
   LIME,
   SKYBLUE,
   BANANA,
-  LAMP,
   WRECKS,
   bare,
   plank,
@@ -81,7 +80,7 @@ import park from './stop/park.ts';
 import power from './stop/power.ts';
 import hospital from './stop/hospital.ts';
 
-export const SCULPTS = ['extra', 'studiolab', 'zcore', 'blocks'];
+export const SCULPTS = ['extra', 'studiolab', 'zcore', 'blocks', 'mapthingsb'];
 // the middle, where one starts. doors: where the gates to the four sides start
 const MIDDLE = {
   name: 'Last Stop',

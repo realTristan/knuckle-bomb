@@ -172,4 +172,3 @@ export function update(dt) {
     T.invite.textContent = word;
   }
 }
-export { T } from './tray/shared.ts';

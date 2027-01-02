@@ -21,8 +21,10 @@ import {
 } from '../world/build.ts';
 import { both, disc, shell, slant, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
+import { covering } from './cover.ts';
+import * as covers from './mapcovers.ts';
 
-export const SCULPTS = ['cold'];
+export const SCULPTS = ['cold', 'mapthings'];
 const SKY = ['#0b0a2c', '#3d2a86', '#ffe9d2', 3.2],
   HEMI = ['#cfd6ff', '#5a46a8', 1.5],
   AIR = 0.5;
@@ -762,6 +764,14 @@ export function match() {
     { k: 'vend', x: 10, z: -40, y: 5 },
     { k: 'vend', x: -7, z: 2.2, y: 5 },
   ];
+  // a lid with a flower on the greenhouse
+  covers.crown(
+    covering(m),
+    P.find((p) => p.name == 'green'),
+    35.5,
+    Y + 5.5 + 8.7 / 1.7,
+    0.5,
+  );
   return m;
 }
 

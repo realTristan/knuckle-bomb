@@ -16,6 +16,7 @@ import { TIME } from './toon.ts';
 import { bite, tick as tickBite, clear as noBite } from './world/bite.ts';
 import * as water from './world/water.ts';
 import * as props from './world/props.ts';
+import * as impact from './world/impact.ts';
 import { under, tick as tickSoft } from './world/soft.ts';
 import { HALF, mats, U, makeMaterials, blockAt } from './world/build.ts';
 import {
@@ -38,6 +39,7 @@ import { collide, fits, floorAt, ray, solid } from './world/collide.ts';
 import { blast, chip, flatten, onBreak, stepFlatten } from './world/damage.ts';
 import { DAY, MOODS, day, setFloor, stepMood, tint } from './world/mood.ts';
 import { finish, flush } from './world/grid.ts';
+import { hangHerds } from './maps/herd.ts';
 import { addSigns, drawSigns, signTexture } from './world/signs.ts';
 import { KEPT, SIZES, shrink } from './world/size.ts';
 import { sizeFor } from './world/sizefor.ts';
@@ -74,6 +76,8 @@ export const world = {
   unput,
   cellOf,
   cellPos,
+  // where block id stands, for the net guard
+  where: (id) => (M && id < M.n ? { x: M.X[id] + 0.5, y: M.Y[id] + 0.5, z: M.Z[id] + 0.5 } : null),
   isPut: (c) => !!M?.put?.has(c),
   collide,
   ray,
@@ -184,6 +188,8 @@ function make(id, part) {
   m.part = part;
   finish(m, m.plans);
   m.after?.(m);
+  hangHerds(m);
+  impact.index(m);
   weld(m, mats.ink);
   addSigns(m);
   m.plans = null;
@@ -275,6 +281,7 @@ export function reset(_, mode) {
   }
   use(choice2, partOf(mode), sizeOf(mode, mode == 'menu' ? 'l' : G.mapSize));
   noBite();
+  impact.clear();
   st.floor = null;
   world.floor = null;
   st.icy = false;
@@ -398,6 +405,7 @@ export function update(_, dt) {
   stepMood(raw);
   water.tick(st.env.sky.material.uniforms, SKY, dt);
   tickSoft(m, raw);
+  impact.tick();
   props.tick(dt);
   for (const s of m.signs) {
     if (s.obj) {

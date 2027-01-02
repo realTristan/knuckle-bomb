@@ -743,7 +743,7 @@ const guns = async (only) => {
     D_ = G.weapons.defs,
     without = ['chaos', 'rules', 'monkes', 'audio', 'vehicles'];
   ok(
-    'old weapons keep their places',
+    'core weapons keep their places',
     GUNS.slice(0, 15).join() ==
       'minigun,rpg,shotgun,sniper,glove,boomerang,jam,bees,flame,freeze,toaster,bubble,plunger,boombox,disco',
   );

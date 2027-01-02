@@ -15,7 +15,6 @@ import { drop, give, forgetPlaces, clearPlates, stand, host } from './powerups/p
 import { snapshot, restore, onPow, onHurt, clear } from './powerups/grant.ts';
 import { buildLooks, draw } from './powerups/looks.ts';
 import { buildHud, forgetName, hud, drawHud } from './powerups/hud.ts';
-export { has } from './powerups/state.ts';
 
 // what the bodies of players and bots ask for
 export const run = (p) => {

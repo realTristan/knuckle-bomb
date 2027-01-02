@@ -105,10 +105,7 @@ export function build() {
       '<b class="hn"></b><span class="hs"></span><div class="h2-keys"></div><b class="hc"></b><div class="h2-pick"></div>',
     ),
     cue: make('h2-cue', ''),
-    use: make(
-      'h2-use',
-      '<div class="h2-ask"></div><div class="h2-beat"><i></i><b></b><span></span></div>',
-    ),
+    use: make('h2-use', '<div class="h2-ask"></div><div class="h2-beat"><i></i><b></b><span></span></div>'),
     peek: make('h2-peek', ''),
     marks: make('h2-marks', '<i></i>'.repeat(MARKS)),
   };
@@ -249,7 +246,6 @@ export function reset() {
   HUD.got = null;
   HUD.beats = 0;
 }
-export { HUD } from './hud/shared.ts';
 export { round } from './hud/news.ts';
 export { hunt } from './hud/news.ts';
 export { panic } from './hud/news.ts';

@@ -10,7 +10,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 ## Recipe
 
 1. `const m = newMap(id, bx, bz, wait)`. bx, bz: half the size, at most 45 by 45, or 63 when it has to be (a bigger grid). wait: seconds before broken blocks grow back.
-2. Blocks that break go in Plans: `fill`, `set`, `del`, `ramp`, `building()`. One Plan is one thing that breaks and grows back together, at most 31, `{ hard: 1 }` never breaks, and with `unseen: 1` too it only carries: a sculpted thing is drawn in its place. List them in `m.plans`.
+2. Blocks that break go in Plans: `fill`, `set`, `del`, `ramp`, `building()`. One Plan is one thing that breaks and grows back together, at most 31, `{ hard: 1 }` never breaks, and with `unseen: 1` too it only carries: a sculpted thing is drawn in its place. `smooth: 1`, or a test of x, y, z, draws its blocks without lines round them, for round or curved things (with pieces of maps/herd.ts over them). List them in `m.plans`.
 3. Solid things that never break: draw them with a `Batch` and mark their cells with `fix()`. Round ones go in `m.posts`.
 4. Looks: one Batch for the ground (`mats.ground`), one for the rest (`mats.decor`), both added to `m.root`.
 5. Places, see below.
@@ -18,7 +18,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 
 ## Round and slanted things
 
-Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `oval`, `rrect`, `ball` (dome), `cone`, `tube` (lying), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
+Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `ball` (dome), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
 
 ```js
 const deck = disc(4.5, 20.5, 5.6);
@@ -76,7 +76,7 @@ The floor is at y 0 everywhere. Without `deep` that is also true under water: wh
 
 ## Inflatables
 
-`js/world/toys.js` has them ready: `pad`, `log`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `banana`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
+`js/world/toys.js` has them ready: `pad`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
 
 A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} })`. `y` is the top, `cells` what is solid, `k` how much of a fall comes back, `most` the limit, `up` a fixed throw, `flow` pulls along like a slide. `draw` gets a `Vinyl` with rings, cushions, tubes, valves and handles, in metres from the top. Things of one `kind` are drawn together. They never break.
 

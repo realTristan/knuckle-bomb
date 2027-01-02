@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const VERSION = '1';
-const MAX = { match: 8, duel: 2 }; // players in a room. The kind is fixed when the room is made
+const MAX = { match: 12, duel: 2 }; // players in a room. The kind is fixed when the room is made
 const HOLD = 10000;                // ms the seat of a duellist is kept after the connection broke
 const PER_IP = 10;                 // open connections from one address
 const PER_ROOM = 2;                // seats one address may hold in one room, so that nobody can fill it alone

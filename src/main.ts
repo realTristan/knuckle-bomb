@@ -525,7 +525,10 @@ async function start() {
   });
   detail();
   size();
-  window.G = G;
+  // for tests on this machine only: on the public page it was an open door to the console
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    window.G = G;
+  }
   // build the shaders of the first picture before drawing it. No number comes from that, so the bar creeps
   const creep = setInterval(() => show(full + (0.97 - full) * 0.06), 120);
   try {

@@ -36,5 +36,3 @@ export const SOUNDS: Record<string, any> = {};
 for (const k in ENDS) {
   SOUNDS['end_' + k] = { sound: ENDS[k].sound, limits: { lim: [0.12, 3], loud: ENDS[k].loud, reach: 22, prio: 2.6 } };
 }
-
-export const shows = Object.keys(ENDS);

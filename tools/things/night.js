@@ -267,15 +267,20 @@ const THINGS={
  // ---------- the turret on the roof: a leaning witch's hat over lit windows, and somebody at one of them
  turret:[()=>{
   const lean=y=>.022*y*y*.5;
-  const body=U(.25,Cy([0,-.2,0],[.04,.55,0],2.85,.15,2.45),Cy([.02,.4,0],[.14,2.8,0],2.4,.1,2.22),Cy([.14,2.7,0],[.3,5.1,0],2.22,.1,2.45));
+  // its foot is cut to the steps of the roof, which fall one down for one out towards +z from a flat ridge: nothing may hang in
+  // the air in front or show in the attic under it. up: how far over the roof
+  const roof=up=>In(0,Pl([0,1,1],(1.45+up)/Math.SQRT2),Pl([0,1,0],3.2+up));
+  const body=U(.25,Su(.02,Cy([0,-2.4,0],[.14,2.8,0],2.38,.05,2.22),roof(0)),Cy([.14,2.7,0],[.3,5.1,0],2.22,.1,2.45));
   const wall=(a,r,y)=>[sin(a)*r+.14*y/2.8,y,cos(a)*r];
+  // a sill of stone all round, lying on the roof
+  const skirt=Su(.03,In(.06,Cy([0,-2.6,0],[.16,4,0],2.62,.05,2.46),roof(.62)),roof(0));
   const arch=(w,h,d,g=0)=>U(0,Bx([0,-h*.2,0],[w+g,h*.62+g,d],.04),Cy([0,h*.4,-d],[0,h*.4,d],w+g,.04));
-  const win=(a,f)=>Xf(f,wall(a,2.24,3.1),[0,a,0]);
-  const A=[0,PI/2,PI,-PI/2];
+  const win=(a,f)=>Xf(f,wall(a,2.24,a?3.75:3.1),[0,a,0]);
+  const A=[0,PI/2,-PI/2];
   const hat=U(.3,Cy([.3,4.9,0],[.34,5.35,0],3.15,.1,2.6),Tu(.4,[[.32,5.2,0],[.42,6.6,0],[.62,8.1,-.05],[1.0,9.4,-.1],[1.75,10.2,-.1],[2.6,10.15,-.1]],[2.3,1.45,.86,.46,.22,.08]));
   return[
    P(body,'#8a6a94',{sk:1,cl:.1}),
-   P(U(0,ring(10,a=>Cp([sin(a)*2.35,.5,cos(a)*2.35],[sin(a)*2.75,-.1,cos(a)*2.75],.24,.18))),DSTONE),
+   P(skirt,DSTONE,{cs:.8}),
    P(U(0,A.map(a=>win(a,arch(.45,1.3,.2)))),GLASS,{e:1}),
    P(U(0,A.map(a=>win(a,Su(.03,arch(.45,1.3,.3,.17),arch(.45,1.3,.6))))),CREAM_,{cs:.7}),
    P(U(0,A.slice(1).map(a=>win(a,U(0,Bx([0,0,.22],[.05,.9,.04],.02),Bx([0,.1,.22],[.47,.05,.04],.02))))),DWOOD,{cs:.5,nl:1}),

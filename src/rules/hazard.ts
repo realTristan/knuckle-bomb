@@ -26,6 +26,10 @@ export function tickHazard(p, dt) {
   if (!k || (lavaOn() && p.p.y < 0.5)) {
     return;
   }
+  // a map that names a hazard not in the table threw here every frame
+  if (!BITE[k]) {
+    return;
+  }
   p.biteT = 0.7;
   const [dmg, up, far = 9] = BITE[k];
   if (G.time >= p.safe) {

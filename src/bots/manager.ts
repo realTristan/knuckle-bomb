@@ -1,5 +1,6 @@
 // The life cycle: init once, reset at every match (fills the seats on the host), update every frame on the host.
 // Careful: reset must forget everything of the last match, including the map of places when going to the menu.
+import { MOST } from '../variants/list.ts';
 import { G, clamp, pick } from '../core.ts';
 import { move } from './body.ts';
 import type { Game } from '../types/game.ts';
@@ -10,7 +11,7 @@ import { EMOTES } from '../anim.ts';
 import { brain, fresh } from './brain.ts';
 import { A, turn, dummies, S, brains, isBot, dueling, closet, visible, chaosKind, flat } from './state.ts';
 import { fill, remove, addDummies } from './roster.ts';
-import { level, SEATS, THINK } from './table.ts';
+import { level, THINK } from './table.ts';
 import { wheel, drive } from './drive.ts';
 import { think } from './think.ts';
 import { feel, steer } from './move.ts';
@@ -164,7 +165,7 @@ export function reset(g, mode) {
   }
   // in Zombies they only fill up to four in all. js/duel.js asks for its one bot
   if (mode != 'duel') {
-    fill(mode == 'zombie' ? 4 - [...G.players.values()].filter((p) => !p.bot).length : SEATS);
+    fill(mode == 'zombie' ? 4 - [...G.players.values()].filter((p) => !p.bot).length : MOST);
   }
   ready();
 }

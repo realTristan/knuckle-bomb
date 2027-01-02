@@ -20,7 +20,7 @@
 // - Player.st, up and the "...T" fields are times on the match clock G.time, which starts at 0 in every match.
 import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 
-export type { Object3D, Vector3 };
+export type { Vector3 };
 export type Vec = Vector3;
 export type Dict<T = any> = Record<string, T>;
 /** A key of WEAPONS in core.ts, for example 'rpg'. Sent over the network and saved, so a key never changes. */
@@ -214,7 +214,7 @@ export interface Hittable {
   [more: string]: any;
 }
 
-/** What is kept in this browser (localStorage 'knucklebomb'), see core.ts. cleanSave (ui/save.ts) keeps only what it knows. */
+/** What is kept in this browser (localStorage 'monkemadness'), see core.ts. cleanSave (ui/save.ts) keeps only what it knows. */
 export interface Save {
   data: Dict;
   load(): Dict;

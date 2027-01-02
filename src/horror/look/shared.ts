@@ -83,8 +83,6 @@ export const light = (o = {}) =>
   basic({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, ...o });
 
 // ---------- small shapes ----------
-export const at = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) =>
-  g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
 // fades to black from the middle out (a pool) or from the tip on (a cone), which is nothing when it is added
 export function fade(g, f) {
   const p = g.attributes.position,

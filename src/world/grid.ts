@@ -57,6 +57,7 @@ export function finish(map, plans) {
     flat: null,
     bent: null,
     K: null,
+    smooth: null,
   });
   if (plans.some((p) => p.o.shape && p.cells.size)) {
     map.bent = new Uint8Array(n);
@@ -69,7 +70,12 @@ export function finish(map, plans) {
       .map((c) => ({ ...c, k: hash(c.x * 73 + c.y * 31, c.z + 99) }))
       .sort((a, c) => a.y - c.y || a.k - c.k || a.x - c.x || a.z - c.z);
     const s = id;
+    const smooth = p.o.smooth;
     for (const c of L) {
+      // no lines round a block that is part of a round or curved thing
+      if (smooth && (smooth === 1 || smooth(c.x, c.y, c.z))) {
+        (map.smooth ||= new Uint8Array(n))[id] = 1;
+      }
       map.X[id] = c.x;
       map.Y[id] = c.y;
       map.Z[id] = c.z;
@@ -86,7 +92,7 @@ export function finish(map, plans) {
       map.hp[id] = c.glass ? HP_GLASS : HP;
       col
         .set(c.c)
-        .offsetHSL(0, 0, (c.k - 0.5) * 0.036)
+        .offsetHSL(0, 0, map.smooth?.[id] ? 0 : (c.k - 0.5) * 0.036)
         .toArray(map.C, id * 3);
       map.grid[cellAt(c.x + HALF, c.y, c.z + HALF)] = id + 1;
       id++;
@@ -210,7 +216,8 @@ function openSides(m, id) {
     8 * gone(i, j - 1, k) +
     16 * gone(i, j, k + 1) +
     32 * gone(i, j, k - 1) +
-    64 * m.glass[id]
+    64 * m.glass[id] +
+    128 * (m.smooth?.[id] || 0)
   );
 }
 function touch(q, id) {

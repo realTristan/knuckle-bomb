@@ -1,1 +1,0 @@
-import{a,b}from"./chunk-CVNGU2N3.js";import"./chunk-MNP5NK7X.js";import"./chunk-WUF6TDNS.js";import"./chunk-5Z42O6ZN.js";import"./chunk-HXTCV3YJ.js";import"./chunk-KQWBI755.js";import"./chunk-A4RL62LA.js";b();export{a as walls};

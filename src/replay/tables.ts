@@ -2,7 +2,7 @@
 
 export const HZ = 20;
 export const N = 220;
-export const MAX = 10;
+export const MAX = 13;
 export const ZED = 48;
 export const F = 8;
 export const ZF = 6;
