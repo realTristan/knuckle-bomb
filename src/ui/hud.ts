@@ -209,6 +209,9 @@ export function hudFrame(raw) {
   const down = downed(me); // nothing in the hands: no bar, no ammo, no lesson
   H(E.bm, down);
   H(E.br, down);
+  if (down) {
+    H(E.tips, true);
+  }
   hints.frame(UI.$low, me, down || !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
 }

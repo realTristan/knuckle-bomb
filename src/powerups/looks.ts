@@ -177,7 +177,7 @@ function aura(p, dt, raw) {
     sc = p.scale || 1,
     some = (k) => dt && Math.random() < raw * k;
   // nothing round an invisible one, the shield neither
-  if (hidden(p) || p.faint) {
+  if (hidden(p)) {
     return;
   }
   if (has(p, 'shield')) {

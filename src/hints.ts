@@ -4,6 +4,7 @@
 // Careful: a new weapon or move needs a line in HINTS, and keys given to once() must be listed in HINTS too, or
 // cleanSave (ui/save.ts) forgets them and they are said again.
 
+import { downed } from './status/traits.ts';
 import { G } from './core.ts';
 import { touchIcon } from './input.ts';
 import { KINDS } from './zombies/kinds.ts';
@@ -179,7 +180,7 @@ export function frame(low, me, busy, cap) {
     on = !!box && !box.hidden;
   // what is up stays its whole time, a lesson also after the wall
   const key = lessonFor(me, now, on);
-  if (on && (now > until || key != shown)) {
+  if (on && (now > until || key != shown || downed(me))) {
     box.hidden = true;
     until = 0;
     rest = now + GAP;

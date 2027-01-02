@@ -99,15 +99,27 @@ export function enter() {
     const plain = !record(me) && !me.disguised && !G.horror?.on;
     rig = plain ? makeRig(me) : null;
     me.third = !plain;
-    // step out in front of my monke and look back at him
-    at.copy(me.p).y += (downed(me) ? 1 : 2.2) * (me.scale || 1);
-    fwd.set(-Math.sin(me.yaw), 0.12, -Math.cos(me.yaw)).normalize();
-    const hit = G.world.ray?.(at, fwd, 8),
-      d = hit ? Math.max(1.5, hit.t - 0.5) : 7.5 * Math.max(1, me.scale || 1);
+    // step out in front of my monke and look back at him, from above if he lies there
+    const flat = downed(me),
+      big = Math.max(1, me.scale || 1),
+      back = flat ? 1.4 * big : 0;
+    at.copy(me.p);
+    at.x += Math.sin(me.yaw) * back;
+    at.z += Math.cos(me.yaw) * back;
+    at.y += (flat ? 0.4 : 1.5) * big;
+    const want = (flat ? 6 : 8) * big,
+      from = (up) => G.world.ray?.(at, fwd.set(-Math.sin(me.yaw), up, -Math.cos(me.yaw)).normalize(), want);
+    let hit = from(flat ? 1.2 : 0.22);
+    // under a low roof: from lower down
+    if (flat && hit && hit.t < 4) {
+      hit = from(0.4);
+    }
+    const d = hit ? Math.max(1.5, hit.t - 0.5) : want;
     S.p.copy(at).addScaledVector(fwd, d);
     S.yaw = me.yaw + Math.PI;
-    // looking down a little puts him above the buttons (on a low wide screen they stand at the side)
-    S.pitch = matchMedia('(orientation:landscape) and (max-height:520px)').matches ? -0.18 : -0.34;
+    // the buttons fill the lower half: looking below him puts him above them. On a low wide screen they stand at the side
+    const side = matchMedia('(orientation:landscape) and (max-height:520px)').matches;
+    S.pitch = -Math.asin(fwd.y) - (side ? 0.03 : 0.24);
   }
   PH.box.hidden = false;
   PH.box.classList.remove('ph-bare');

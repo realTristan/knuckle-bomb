@@ -167,10 +167,11 @@ function standIns(dt) {
       dt,
       side: who ? sideOf(who) : -1,
     });
-    if (p.crown && !p.faint) {
+    const faint = unseen(p);
+    if (p.crown && !faint) {
       wearCrown(fake.vis, { look: p.look, golden: p.golden }, sc);
     }
-    if (p.faint) {
+    if (faint) {
       // see-through as it was on every other screen
       if (!u.uA) {
         fadeable(rig.mat, u);
@@ -180,7 +181,7 @@ function standIns(dt) {
     } else if (u.uA) {
       u.uA.value = 1;
     }
-    m.anim.hold.visible = m.anim.hold2.visible = !p.down && !p.faint;
+    m.anim.hold.visible = m.anim.hold2.visible = !p.down && !faint;
     if (p.down) {
       layDown(m.g, sc);
     }

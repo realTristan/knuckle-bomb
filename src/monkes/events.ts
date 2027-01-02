@@ -229,4 +229,5 @@ export function revive(m) {
   m.buf.length = 0;
   m.off = null;
   m.anim.spawn();
+  m.posed = false;
 }

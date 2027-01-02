@@ -3,10 +3,10 @@
 // Careful: these were scattered, and each new state or extra was forgotten somewhere (a ring under an invisible
 // player, a gun in the hands of a downed one, 100 health on a Giant). A new state goes into WORN and record()/wear();
 // a new thing drawn beside a body asks unseen(p).
+// Import only core and powerups/state here: guns load this early, and anything heavier makes a circle at start.
 import { G, big } from '../core.ts';
 import { has, hidden } from '../powerups/state.ts';
 import { KINDS } from '../powers.ts';
-import { KING_HP } from '../rules/common.ts';
 
 const on = (p, k) => p.st?.[k] > G.time;
 
@@ -22,7 +22,8 @@ const GIANT = 4.2,
   KING_SIZE = 2.2,
   TINY = 0.5,
   ADV_BIG = 1.35;
-export const HEAVY_HP = 260; // a big one in Adventure
+export const HEAVY_HP = 260, // a big one in Adventure
+  KING_HP = 500; // the chaos King and the Giant
 
 // giant power up, boss king, shrunk, big in Adventure: the first that holds wins
 export function sizeOf(p, tinyAll) {
@@ -95,6 +96,6 @@ export function wear(p, n) {
   p.down = is('down');
   p.crown = is('crown');
   p.golden = is('golden');
-  p.faint = is('unseen');
+  p.loudT = is('unseen') ? -99 : G.time; // hidden() then says what it said when it was recorded
   p.bomb = is('bomb');
 }

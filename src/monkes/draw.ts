@@ -337,6 +337,14 @@ function animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt }) {
   }
   m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > 0.5;
   m.body.still = m.d > (G.low ? 14 : 45);
+  // first seen while time stands (photo mode): never posed since the spawn, he would hang up in the air in his drop in
+  if (!dt && !m.posed) {
+    m.anim.revive();
+    for (let i = 0; i < 30; i++) {
+      m.anim.update(1 / 30, state);
+    }
+  }
+  m.posed = true;
   m.anim.update(dt, state);
   // what the owner of somebody else told (see onAct). My own reloads I know for myself
   const R = m.reload,
@@ -392,7 +400,7 @@ function animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt }) {
 // everything around a body that is drawn: flash and tint, jet flames, team ring, ice and bubble shells, trails
 export function effects(m, p, { move, sc, ice, bub, burn, dt, side = sideOf(p) }) {
   // nothing beside an invisible body: ring, shells, flames, trails would all give him away
-  const bare = unseen(p) || p.faint;
+  const bare = unseen(p);
   if (m.fl > 0.02) {
     tint(m, WHITE, m.fl * 0.85);
   } else if (ice) {
