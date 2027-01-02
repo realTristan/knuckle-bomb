@@ -17,6 +17,11 @@ import clowncar from './clowncar.js';
 import strongman from './strongman.js';
 import stilts from './stilts.js';
 import ringmaster from './ringmaster.js';
+import mascot from './mascot.js';
+import skater from './skater.js';
+import mannequin from './mannequin.js';
+import guard from './guard.js';
+import bigfoam from './bigfoam.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster];
+export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam];
