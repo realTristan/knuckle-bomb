@@ -9,8 +9,10 @@ import * as more from './look2.js';
 import * as bosses from './bosses.js';
 import { LOOKS, OWN } from './bodies/index.js';
 
-// past this many metres (as seen through an ordinary lens) the part with fewer triangles is drawn
-const PI = Math.PI, TAU = PI * 2, ZOMBIES = 48, GATES = 32, FAR = 24;
+// past this many metres (as seen through an ordinary lens) the part with fewer triangles is drawn. So it is for all but the
+// FULL nearest ones when it gets crowded, though never for one within CLOSE metres
+const PI = Math.PI, TAU = PI * 2, ZOMBIES = 48, GATES = 32, FAR = 24, FULL = 10, CLOSE = 15;
+const VIEW = new THREE.Frustum(), BALL = new THREE.Sphere(), seen = [];
 const A = V(), B = V(), S = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), K = new THREE.Color();
 const ROOT = new THREE.Matrix4(), TORSO = new THREE.Matrix4(), HEAD = new THREE.Matrix4(), ARM = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4();
 
@@ -48,7 +50,7 @@ const NAMES = (() => {
 })();
 const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'], RED = ['#7a0f1d', '#520811'];
 
-let G, root, mat, mesh = {}, lod = false, ink, glowDisc, glowWall, bars, ready = false, views = new WeakMap(), flying = [], gates = [], rev;
+let G, root, mat, mesh = {}, lod = false, farAt = FAR, unseen = false, ink, glowDisc, glowWall, bars, ready = false, views = new WeakMap(), flying = [], gates = [], rev;
 let t = 0, moanT = 0, moans = [0, 0, 0], mist = 0, coming = 0, since = 0, tick = false, dying = -1, part = 0, seed = 0, floor = 0, map = null;
 const HIT = V();
 
@@ -106,6 +108,7 @@ function joint(out, parent, x, y, z, rx, ry, rz, sx = 1, sy = sx, sz = sx) {
 // one part of the zombie at hand. A dead one comes apart: every part flies its own way, bounces and shrinks to nothing
 function piece(name, m) {
   part++;
+  if (unseen) return;
   const o = lod && mesh[name].lo || mesh[name];
   if (dying < 0) return put(o, m, K);
   m.decompose(B, Q2, S);
@@ -128,6 +131,8 @@ function drop(name, m, age) {
 }
 
 // ---------- one zombie
+// how far off it seems, through the lens of the moment
+const apart = z => z.p.distanceTo(G.cam.position) * Math.tan(G.cam.fov * PI / 360) / .7;
 const P = { y: 0, lean: 0, twist: 0, roll: 0, hx: 0, hy: 0, hz: 0, jaw: 0, aL: 0, aR: 0, oL: 0, oR: 0, lL: 0, lR: 0 };
 function look(z, dt) {
   let v = views.get(z);
@@ -211,7 +216,9 @@ function draw(z, dt) {
   const d = (BUILD[z.k] && !STYLE[0][z.k] ? BUILD[z.k] : STYLE[z.style ?? (v.style ??= lookFor(z))][z.k]) || BUILD.walker, k = d.k;
   const size = z.scale || 1, fuse = z.k == 'popper' && z.act == 'swing' && !dead ? clamp((G.time - z.actT) / (KINDS.popper.swing * .55), 0, 1) : 0;
   if (!dead) v.ph += dt * (v.speed / size) * (z.act == 'run' ? 1.5 : 2.6);
-  lod = z.p.distanceTo(G.cam.position) * Math.tan(G.cam.fov * PI / 360) > FAR * .7 * Math.max(1, size);
+  lod = apart(z) > farAt * Math.max(1, size);
+  BALL.center.set(z.p.x, z.p.y + 1.7 * size, z.p.z); BALL.radius = (dead ? 6 : 4) * size;
+  unseen = !VIEW.intersectsSphere(BALL);
   if (!dead && more.under(z, ctx())) return;
   seed = z.seed | 0; part = 0; floor = z.p.y; dying = dead ? G.time - z.actT : -1;
   pose(z, v, now, dead ? 0 : dt, d);
@@ -460,7 +467,13 @@ export function update(dt) {
   tick = (since += raw) > .07;
   if (tick) since = 0;
   for (const o of root.children) o.count = 0;
+  G.cam.updateMatrixWorld();
+  VIEW.setFromProjectionMatrix(M.multiplyMatrices(G.cam.projectionMatrix, G.cam.matrixWorldInverse));
+  seen.length = 0;
+  for (const z of G.zombies.list) if (z.alive) seen.push(apart(z));
+  farAt = clamp(seen.sort((a, b) => a - b)[FULL] ?? FAR, CLOSE, FAR);
   for (const z of G.zombies.list) draw(z, dt);
+  unseen = lod = false;
   more.drawPuddles(ctx());
   drawShots();
   drawGates(raw);
