@@ -1,10 +1,11 @@
 // The city on its little island: where it all began, and the picture behind the menu.
 import * as THREE from 'three';
 import { G, V } from '../core.js';
-import { Plan, Batch, building, planter, crateStack, container, palm, umbrella, pad, land, stripe, newMap, fix, spot, blockAt, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, thing, building, planter, crateStack, container, palm, umbrella, pad, land, stripe, newMap, fix, spot, blockAt, mats, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 
 export { duel } from '../world/duel.js';
+export const SCULPTS = ['landmarks'];
 // like building(), with ground doors 5 m high and stairs 4 m wide
 function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   const p = building(name, x0, z0, w, d, h, paint, glass, o);
@@ -107,18 +108,19 @@ export function match() {
   pad(b, m, -19, 0, 33, 30); pad(b, m, 15, 0, -27, 30);
   // fountain
   b.cyl('#fff0d8', 3.9, 4.1, 1, 0, .5, FZ, .07, 28); b.cyl('#4be1ff', 3.5, 3.5, .04, 0, 1.01, FZ, 0, 28);
-  b.cyl('#fff0d8', .6, .9, 2.2, 0, 2, FZ, .06, 14); b.cyl('#fff0d8', 1.7, .7, .6, 0, 3, FZ, .06, 20); b.cyl('#7deaff', 1.5, 1.5, .05, 0, 3.3, FZ, 0, 20);
-  b.add(new THREE.SphereGeometry(.55, 12, 8), YEL, b.at(0, 3.9, FZ), .05);
+  b.thing('landmarks_statue', 0, 0, FZ, Math.PI);
   // crane
-  for (let y = 0; y < JY; y += 2) b.box(stripe(y / 2), 1.5, 2, 1.5, MX + 1, y + 1, MZ + 1, .06);
-  for (let x = 0; x < 22; x++) b.box(stripe(x), 2, .9, .9, 1 + x * 2, JY + .5, MZ + .5, .05);
-  b.box(PINK, 3, 2.2, 2.2, 42.4, JY - .5, MZ + .5, .07); b.box(CYAN, 1.9, 2, 1.9, MX + 1, JY - 1.4, MZ + 1, .07);
-  b.cyl('#7b7390', 2.2, 2.5, .5, MX + 1, .25, MZ + 1, .05, 8);
+  // the booth is the top two metres of the mast
+  for (let y = 0; y < JY - 2; y += 2) b.thing('landmarks_mast', MX + 1, y, MZ + 1, y % 4 ? Math.PI / 2 : 0, 1, stripe(y / 2));
+  for (let x = 0; x < 22; x++) b.thing('landmarks_jib', x * 2, JY, MZ + .5, 0, 1, stripe(x));
+  b.thing('landmarks_cab', MX + 1, JY - 2, MZ + 1, -Math.PI / 2); b.thing('landmarks_weights', 42.4, JY, MZ + .5);
+  b.thing('landmarks_foot', MX + 1, 0, MZ + 1);
   // helipad lights and lamp posts
   for (const [x, z] of [[-4, 14], [14, 4], [-15, 4], [4, -16], [22, -4], [4, 23]]) { const a = Math.atan2(-x, -z); b.thing('common_lamp', x, 0, z, a); m.posts.push({ x, z, r: .12, h: 4.4 }); (m.glow ||= []).push([x + Math.sin(a) * .72, 4.45, z + Math.cos(a) * .72]); }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
-  const wb = new Batch(); wb.cyl(INK, .07, .07, 9, 0, -4.5, 0, 0, 6).add(new THREE.SphereGeometry(1.7, 18, 14), '#3a2f5c', wb.at(0, -10.4, 0), .07);
-  m.ball = wb.mesh(mats.decor); m.ball.position.set(7.5, JY, MZ + .5); m.root.add(m.ball);
+  // the wrecking ball swings about the hook, and looks at the middle of town
+  const wreck = thing('landmarks_wreck'); wreck.position.y = -10.4; wreck.rotation.y = -Math.PI / 2;
+  m.ball = new THREE.Group().add(thing('landmarks_chain'), wreck); m.ball.position.set(7.5, JY, MZ + .5); m.root.add(m.ball);
 
   m.labels.push({ t: 'BANK', x: 0, y: 5.9, z: 5.04, w: 5 }, { t: 'ARCADE', c: PINK, x: -31.5, y: 5.9, z: -27.96, w: 6.4 }, { t: 'HOTEL', c: '#7deaff', x: 30.5, y: 5.9, z: -24.96, w: 6 },
     { t: 'GARAGE', c: '#ff9a3c', x: -31.5, y: 5.9, z: 23.96, w: 7, ry: Math.PI }, { t: 'BANK', x: 5.04, y: 5.9, z: 0, w: 5, ry: Math.PI / 2 }, { t: 'BANK', x: -5.04, y: 5.9, z: 0, w: 5, ry: -Math.PI / 2 },
