@@ -121,6 +121,7 @@ function gun(m, p) {
   }
   m.anim.pop(3);
 }
+// the record of a player, made or brought up to date. Safe to call every frame
 export function get(p) {
   let m = M.get(p.id);
   if (!m) {
@@ -178,6 +179,7 @@ export function get(p) {
   gun(m, p);
   return m;
 }
+// when a player is gone: frees body, name tag and hat
 export function drop(id) {
   const m = M.get(id);
   if (!m) {

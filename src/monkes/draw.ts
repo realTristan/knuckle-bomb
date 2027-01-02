@@ -149,6 +149,7 @@ const reloadOf = (m, p) => {
   }
   return m.reload ? clamp((G.time - m.reload.at) / m.reload.len, 0, 1) : -1;
 };
+// each player, each frame
 export function drawOne(m, p, dt, raw) {
   const ride = G.vehicles?.of?.(p.id) || null,
     me = p.id === G.me,
@@ -428,6 +429,7 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
     G.fx?.trail?.('golden', A);
   }
 }
+// after drawOne: name and health, hidden behind walls
 export function drawTag(m, p) {
   const title = titleOf(p.look.title);
   if (m.name !== p.name || m.title !== title) {

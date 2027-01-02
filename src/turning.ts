@@ -1,4 +1,8 @@
-// Weapons that turn slowly on a page. All are drawn in one go, side by side, then copied to their canvases, like the monkes in crew.js
+// Weapons that turn slowly on a menu page. All are drawn in one go on the game's own canvas, side by side, then copied to
+// their canvases, like the monkes in crew.ts. The page calls turning() to get a canvas, drawGuns() every frame and
+// stopGuns() when it closes.
+// Careful: stopGuns must run on leaving a page, or the list keeps drawing and at 24 no new ones are taken. The renderer's
+// viewport, scissor and clear colour are changed and must be put back.
 import * as THREE from 'three';
 import { showGun, here, pic } from './locker.ts';
 const W = 220,
@@ -10,15 +14,18 @@ let G,
   list = [],
   t = 0,
   odd = false;
+// once, from the page that shows turning weapons
 export function initGuns(g) {
   G = g;
 }
+// when that page closes
 export function stopGuns() {
   for (const o of list) {
     o.it?.g.removeFromParent();
   }
   list = [];
 }
+// a canvas for weapon k in skin; n offsets its turn so neighbours differ
 export function turning(k, skin, n = 0) {
   // the still picture stands in until the weapon and its skin are here
   const c = pic(`gun:${k}:${skin}`, W, 1);
@@ -27,6 +34,7 @@ export function turning(k, skin, n = 0) {
   }
   return c;
 }
+// every frame while the page is open
 export function drawGuns(dt) {
   if (!list.length || G.gl.getContext().isContextLost()) {
     return;

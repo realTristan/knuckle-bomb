@@ -7,6 +7,7 @@ import { get } from './body.ts';
 
 // ---------- remote players ----------
 const num = (x, d) => (Number.isFinite(x) ? x : d);
+// one snapshot, from net.ts
 export function snap(id, s) {
   const p = G.players.get(id);
   if (!p || G.mine(p) || !s) {
@@ -58,6 +59,7 @@ export function snap(id, s) {
 }
 const TAU = Math.PI * 2;
 const turn = (a, b, k) => a + (((((b - a + Math.PI) % TAU) + TAU) % TAU) - Math.PI) * k;
+// every frame before drawing: writes the player position that aiming hits
 export function follow(m, p) {
   const b = m.buf,
     t = now() - m.off - DELAY;

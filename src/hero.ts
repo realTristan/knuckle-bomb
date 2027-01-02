@@ -1,6 +1,8 @@
-// The big monke on the home page: pick him up, fling him, and he comes back with his jetpack.
-// ui.js says where he stands. hero = showMonke() plus x y z (feet, in camera space), k (size) and yaw.
-// In here one unit is one unit of the monke, 0,0 is the middle of the window and p is his belly.
+// The big monke on the home page: pick him up, fling him, and he comes back with his jetpack. Only on this screen, no game
+// state. ui.ts says where he stands and calls tossed() every home page frame; hero = showMonke() (locker.ts) plus x y z
+// (feet, in camera space), k (size) and yaw. In here one unit is one unit of the monke, 0,0 is the middle of the window
+// and p is his belly. mode goes rest -> held -> fly -> catch -> jet -> drop -> rest.
+// Careful: every screen change calls reset(); anything added (flames, face, puffs, cursor class) must be undone there.
 import * as THREE from 'three';
 import { V, clamp, rr, pick } from './core.ts';
 import { toon, FX } from './toon.ts';
@@ -630,6 +632,7 @@ function reset() {
     hero.g.scale.setScalar(hero.k);
   }
 }
+// once, with the home page element that gets the pointer
 export function init(g, el) {
   G = g;
   page = el;

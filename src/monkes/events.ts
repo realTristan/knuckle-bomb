@@ -109,6 +109,7 @@ export function pay(m, p) {
     G.fx?.banana?.(A, 5 + (m.head ? 3 : 0), m.by);
   }
 }
+// also when a round ends: G.monkes.endShows
 export function endShow(m) {
   if (!m.end) {
     return;
@@ -171,6 +172,7 @@ export function hatBack(m) {
   m.hat.scale.copy(o.s);
   G.scene.remove(m.hatG);
 }
+// the flying hat, every frame
 export function tickHat(m, dt) {
   if (m.hatT > 3.2) {
     return;

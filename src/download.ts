@@ -1,3 +1,5 @@
+// One zipped data file over the network, with a timeout for a silent line and three more tries. Used by assets/ and
+// things.ts. Runs on each screen for itself; the caller decides what happens when it gives up (it throws).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // one zipped file of js/data, unzipped by the browser, off the main thread. p: { file, size }, p.got says how far it is
 export async function download(p) {

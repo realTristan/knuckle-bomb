@@ -1,13 +1,18 @@
-// Sculpted things. Sculpted in tools/things/<group>.js, baked by tools/export.js into one small pack for each group: the list
-// js/things/<group>.data.js and the meshes js/data/thing_<group>.*.bin. Nothing is fetched before somebody needs it.
-// Every shape exists from the start and is filled in place. A pack that never comes leaves a plain box, nothing breaks.
-// How they get onto a map: thing() and crowd() in js/world/build.js
+// Sculpted things on maps. Sculpted in tools/things/<group>.js, baked by tools/export.js into one small pack for each
+// group: the list js/things/<group>.data.js and the meshes js/data/thing_<group>.*.bin. Nothing is fetched before
+// somebody needs it. Every shape exists from the start and is filled in place; a pack that never comes leaves a plain
+// box, nothing breaks. How they get onto a map: thing() and crowd() in world/build.
+//
+// Used by the world and maps on every screen, and by dev/check.maps.js without a browser (no fetching there).
+// State it owns: the shapes and their shared geometries, which live as long as the page.
+// Careful: geometry from geo() is shared by everybody, so do not change or dispose it.
 import * as THREE from 'three';
 import { unpack } from './unpack.ts';
 import { download } from './download.ts';
 
 const shapes: Record<string, any> = {},
   groups = {};
+// a thing is named <group>_<name>
 export const groupOf = (name) => name.slice(0, name.indexOf('_'));
 
 // name → { n: number of points, 0 until it is here, P places, N normals, C colours, G gloss, light and paint, I triangles, Q the outline, K its triangles }

@@ -1,4 +1,4 @@
-// Roman numerals as drawn strokes, for the badges and the prestige page
+// Roman numerals as drawn strokes, for the prestige badges and the prestige page (prestigeui.ts).
 import { ROMAN } from './prestige.ts';
 const WIDE = { I: 2.2, V: 6.4, X: 6.4 },
   GAP = 2.2;

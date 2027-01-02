@@ -12,6 +12,7 @@ const half = THREE.DataUtils.toHalfFloat,
 const JET_BODY = 26,
   JET_BAND = 76,
   JET_FIN = 102;
+// runs once per mesh when its pack arrives
 export function fill(kit, b) {
   const { n, mx } = kit,
     u = unpack(b, kit.at, kit),

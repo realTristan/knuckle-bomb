@@ -1,3 +1,12 @@
+// The look of the game: one cel shading material for everything, ink outlines, the smoke and fire particles, and the few
+// numbers all materials share (TIME for skins, HEAT, TORCH in Horror, GORE for blood).
+//
+// Used by assets, world, fx, maps and more, on every screen. Shared uniforms: TIME is set by main.ts every step, HEAT by
+// the weapons, TORCH by horror, GORE by fx.ts.
+// Careful:
+// - Every skin is a shader program of its own (codeOf). customProgramCacheKey must stay in step with what differs in the
+//   code, or a material gets the program of another.
+// - Blood and torch cost nothing while their numbers are 0: whoever raises them must lower them when the match ends.
 import * as THREE from 'three';
 import { PATTERNS } from './skins/index.ts';
 import type { Skin } from './types/core.ts';
@@ -91,6 +100,7 @@ float gore(vec3 p,float a){float d=1.;p+=.03*sin(p.yzx*23.)+.012*sin(p.zxy*61.);
 const TIME = { value: 0 },
   HEAT = { value: 0 },
   plain = (s) => (ALL[s]?.color ? s : 0);
+// the cel material. skin = number in SKINS, op = see through, live = own uL of a skin that changes in a match
 function toon(o: { op?: number; skin?: number; live?: THREE.Vector4 } = {}) {
   const m = new THREE.MeshToonMaterial({
       vertexColors: true,
@@ -271,16 +281,19 @@ const FXTEX = (() => {
   T_.needsUpdate = true;
   return T_;
 })();
+// n particles drawn as puffs. write(list, camera) every frame, m is the group to add to the scene
 function FX(n) {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  const at = ([
-    ['iA', 4],
-    ['iB', 4],
-    ['iC', 4],
-    ['iD', 4],
-  ] as [string, number][]).map(([k, z]) => {
+  const at = (
+    [
+      ['iA', 4],
+      ['iB', 4],
+      ['iC', 4],
+      ['iD', 4],
+    ] as [string, number][]
+  ).map(([k, z]) => {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(n * z), z);
     a.setUsage(35048);
     g.setAttribute(k, a);

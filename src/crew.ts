@@ -1,4 +1,7 @@
-// The dancing monkes on the cards in a lobby. Everybody is drawn in one go, side by side, then copied to the cards
+// The dancing monkes on the cards in a lobby. Everybody is drawn in one go, side by side, then copied to the cards.
+// ui.ts calls initCrew once, dancer() for each card, drawCrew() every frame and clearCrew() when the lobby closes.
+// Careful: clearCrew drops the monkes; without it they are drawn forever. The renderer's viewport and scissor are put
+// back at the end of drawCrew.
 import * as THREE from 'three';
 import { SILLY } from './anim.ts';
 import { tallOf } from './core.ts';
@@ -20,10 +23,12 @@ let G,
   last = 0;
 const S = { play: 'rest', fx: 'dance', beat: 0, dance: '' },
   OLD = new THREE.Color();
+// once. showMonke comes from locker.ts, passed in to avoid a circle of imports
 export function initCrew(g, showMonke) {
   G = g;
   make = showMonke;
 }
+// a card picture of somebody with this look; seed picks which dance
 export function dancer(look, seed) {
   const c = document.createElement('canvas');
   c.width = W;
@@ -36,6 +41,7 @@ export function dancer(look, seed) {
   list.push({ c, m, seed, x: c.getContext('2d') });
   return c;
 }
+// when the lobby closes or is drawn again
 export function clearCrew() {
   for (const d of list) {
     d.m.drop();
@@ -67,6 +73,7 @@ function measure(cv) {
     d.c.height = H;
   }
 }
+// every frame while the lobby is open
 export function drawCrew(dt) {
   if (!list.length || G.gl.getContext().isContextLost()) {
     return;

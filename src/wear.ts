@@ -1,7 +1,8 @@
 // What moves on the clothes: ribbons, a parrot, chimney smoke, lights. Each piece has a bone of its own in the mesh of the
 // outfit (bones in tools/wear.js), so none of it costs another draw call.
 //   rig.live = liven(rig, fit)      gives null where nothing moves: plain clothes on a monke without a tongue
-//   rig.live(dt, anim)              anim.js calls it every frame. rig.still = true stops it, for monkes far away
+//   rig.live(dt, anim)              anim calls it every frame. rig.still = true stops it, for monkes far away
+// Outfits 6 to 18 are here, 35 and up in wear_av.ts. The numbers are places in FITS (core.ts). Every screen, looks only.
 import { clamp } from './core.ts';
 import { AV, dressAv } from './wear_av.ts';
 const { sin, cos, max, min, abs, PI } = Math,
@@ -134,6 +135,7 @@ const lick = (B, R, t, m, a, dt) => {
     o.scale.setScalar(max(OFF, min(1, k * 2.2) * (1 - fall * fall)));
   });
 };
+// called by assets when a body is built
 export function liven(rig, fit) {
   dressAv(rig, fit);
   const go = MOVES[fit] || AV[fit],

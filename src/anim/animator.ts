@@ -32,6 +32,7 @@ import { NAMES, DANCES, EMOTES, EM_T, IX, RATE, POSES, BEAT } from './poses.ts';
 import { holdOf, E, S, pH, qH, qC, qD, pC, pD, q3, qL, qG, gr, pG, hW, hQ, pL } from './holds.ts';
 import { frame, qI, T, a1, a2, M_, limb, q2 } from './ik.ts';
 
+// one per body, see anim.ts for how to drive it
 export function makeAnim(body: any): Animator {
   const B = body.bones || body.userData?.bones,
     hold = new THREE.Group(),

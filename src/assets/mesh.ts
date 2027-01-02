@@ -42,6 +42,7 @@ for (const k in kits) {
     (moving[w] ||= []).push(n);
   }
 }
+// points a mesh object at mesh k, body or outline
 export function dress(o, k, line) {
   o.geometry = line ? ink[k] : geo[k];
   o.line = line;
