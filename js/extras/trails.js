@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, PAL, rr } from '../core.js';
 import { paint } from '../rules.js';
 import { ball, star, slab, skin, duckParts } from './models.js';
+import { GRAND } from './smoke.js';
 
 const MAX = 90, MANY = ['#ff3d7f', '#ffcb1f', '#4be1ff', '#7cf08a', '#b58cff', '#ff8a1e'];
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
@@ -15,7 +16,7 @@ const KINDS = [null,
   { every: .03, life: 1.3, fall: 4, drag: 3, size: k => Math.min(1, (1 - k) * 4), spin: 9, tint: true },
   { every: .13, life: 1.1, fall: -.8, drag: 3, size: k => (.4 + k * 1.5) * Math.min(1, (1 - k) * 3), spin: 0, tint: true, flat: true },
 ];
-export const everyOf = i => KINDS[i]?.every || 1;
+export const everyOf = i => KINDS[i]?.every || GRAND[i]?.every || 1;
 function shape(i) {
   if (i == 1) return {
     geo: ball(.22), mat: new THREE.ShaderMaterial({
@@ -36,7 +37,7 @@ function shape(i) {
   return { geo: g.geo, ink: g.ink, mat: skin() };
 }
 export function makeTrails(scene) {
-  const pools = [];
+  const pools = [], grand = [];
   function pool(i) {
     const { geo, ink, mat } = shape(i), mesh = new THREE.InstancedMesh(geo, mat, MAX);
     mesh.frustumCulled = false; mesh.count = 0; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -55,6 +56,8 @@ export function makeTrails(scene) {
   return {
     // yaw: which way the one who leaves it looks. size: of that one
     emit(i, x, y, z, vx, vz, yaw, size = 1) {
+      // the prestige ones are several things at once
+      if (GRAND[i]) return (grand[i] ||= GRAND[i].make(scene)).emit(x, y, z, vx, vz, yaw, size);
       if (!KINDS[i]) return;
       const q = pools[i] ||= pool(i), b = q.bits[q.next];
       q.next = (q.next + 1) % MAX;
@@ -64,6 +67,7 @@ export function makeTrails(scene) {
       q.live = q.k.life;
     },
     update(dt) {
+      for (const g of grand) g?.update(dt);
       for (const q of pools) {
         if (!q || q.live <= 0 && !q.mesh.count) continue;
         q.live -= dt;
@@ -87,6 +91,6 @@ export function makeTrails(scene) {
         if (k.tint) q.mesh.instanceColor.needsUpdate = true;
       }
     },
-    clear() { for (const q of pools) if (q) { for (const b of q.bits) b.t = 9; q.live = 0; q.mesh.count = 0; if (q.mesh.userData.ink) q.mesh.userData.ink.count = 0; } },
+    clear() { for (const g of grand) g?.clear(); for (const q of pools) if (q) { for (const b of q.bits) b.t = 9; q.live = 0; q.mesh.count = 0; if (q.mesh.userData.ink) q.mesh.userData.ink.count = 0; } },
   };
 }

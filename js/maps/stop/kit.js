@@ -30,17 +30,11 @@ export const disc = (g, c, r, x, z, y, seg = 10) => g.cyl(c, r, r, .02, x, y - .
 export function weed(b, x, z, r, s = 1) {
   for (let i = 0; i < 5; i++) { const a = i * 1.256 + r(), h = (.35 + r() * .4) * s; b.add(new ConeGeometry(.07 * s, h, 4), WEED[i % 3], b.at(x + Math.cos(a) * .18 * s, h * .42, z + Math.sin(a) * .18 * s, Math.sin(a) * .45, 0, -Math.cos(a) * .45)); }
 }
-export function shroom(b, x, z, s, c) {
-  for (const [dx, dz, q] of [[0, 0, 1], [.36, .14, .62], [-.18, .32, .45]]) { b.cyl(CREAM, .07 * s * q, .11 * s * q, .5 * s * q, x + dx * s, .25 * s * q, z + dz * s, .02, 6); b.ball(c, .27 * s * q, x + dx * s, .52 * s * q, z + dz * s, .035, .6, 8); }
-}
+export function shroom(b, x, z, s, c) { b.thing('extra_toadstool', x, 0, z, x * 7, s * .75, c); }
 // a tree that has given up
-export function snag(b, x, z, h, r, ink = .06) {
-  const tip = [x + (r() - .5) * h * .25, h, z + (r() - .5) * h * .25];
-  b.beam(DEAD, h * .055, [x, -.2, z], tip, ink, 6);
-  for (let i = 0; i < 4; i++) {
-    const t = .35 + i * .17, a = r() * 6.3, l = h * (.36 - i * .05), o = [x + (tip[0] - x) * t, h * t, z + (tip[2] - z) * t], e = [o[0] + Math.cos(a) * l, o[1] + l * .7, o[2] + Math.sin(a) * l];
-    b.beam(DEAD, h * .022, o, e, ink * .7, 5); b.beam(DEAD, h * .012, e, [e[0] + Math.cos(a + 1) * l * .4, e[1] + l * .45, e[2] + Math.sin(a + 1) * l * .4], 0, 4);
-  }
+export function snag(b, x, z, h, r) {
+  const v = [r(), r(), r(), r(), r(), r()];
+  b.thing('shared_snag' + (v[0] < .5 ? 1 : 2), x, -.2, z, Math.atan2(-x, -z) + v[1] - .5, h / 7.4);
 }
 export const WRECKS = [SKYBLUE, '#d9783f', '#8f7fb8', MINT, MUSTARD, '#c9616f'];
 // a car that stays here, 2 by 5. across: it stands along x

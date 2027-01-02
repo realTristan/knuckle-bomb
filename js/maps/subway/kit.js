@@ -15,8 +15,7 @@ export function tiles(g, [x0, z0, x1, z1], r, a = TILE, b = GROUT) {
   for (let x = x0 + 2; x < x1 - 1; x += 4) for (let z = z0 + 2; z < z1 - 1; z += 4) if ((Math.floor(x / 4) + Math.floor(z / 4)) & 1) flat(g, r() < .14 ? b : a, 3.9, 3.9, x, z, .012);
 }
 export function bench(b, post, x, z, y = 0) {
-  b.box(PLANK[0], 2.4, .14, .7, x, y + .55, z, .04); b.box(PLANK[2], 2.4, .55, .12, x, y + 1, z + .36, .04);
-  for (const s of [-1, 1]) b.box(IRON, .14, .5, .6, x + s, y + .27, z, 0);
+  b.thing('shared_bench', x, y, z, Math.PI);
   for (const s of [-.7, .7]) post(x + s, z, .4, .7, y);
 }
 // a departure board on two chains from the ceiling

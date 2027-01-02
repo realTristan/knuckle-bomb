@@ -10,6 +10,8 @@ import { plot, makeAreas, furnish } from './areas.js';
 import { LINES, trains } from './subway.train.js';
 import { walls } from './subway/walls.js';
 import { LID, FLOOR, TILE, GROUT, BED, RAIL, SLEEPER, TEAL, MUSTARD, RED, STEEL, IRON, CONCRETE, PLANK, GLASS, LINE, LAMP, SKYBLUE, PINK, flat, tube, tiles, bench, board } from './subway/kit.js';
+
+export const SCULPTS = ['extra'];
 import tickets from './subway/tickets.js';
 import platformsArea from './subway/platforms.js';
 import tunnels from './subway/tunnels.js';

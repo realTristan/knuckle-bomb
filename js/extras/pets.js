@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { G } from '../core.js';
 import { pet, ball } from './models.js';
+import { here, need } from '../things.js';
 
-const DUCK = 1, BOT = 2, BLOB = 3, BAT = 4, CRAB = 5, BALLOON = 6, NAP = 6, CHARGE = 2.2;
+const DUCK = 1, BOT = 2, BLOB = 3, BAT = 4, CRAB = 5, BALLOON = 6, VIPER = 7, KRAKEN = 8, SUN = 9, NAP = 6, CHARGE = 2.2;
+// how high the ones that float are
+const FLOAT = { [KRAKEN]: .3, [SUN]: .55 };
 // what each one does when it gets there: how far off it stops, how often it strikes, its noise, its colours
 const ATTACKS = [null,
   { at: .8, every: .22, sound: 'duck_quack', colours: ['#ffd21f', '#fff6e6'] },
@@ -12,6 +15,9 @@ const ATTACKS = [null,
   { at: 1.1, every: .18, sound: 'tap', colours: ['#b58cff', '#ff6aa5'] },
   { at: .7, every: .2, sound: 'tap', colours: ['#ff8a1e', '#ffcb1f'] },
   { at: .5, every: .5, sound: 'pop', colours: ['#ff3d7f', '#4be1ff'] },
+  { at: 1.5, every: .31, sound: 'ex_bite', call: 'ex_hiss', colours: ['#a8ff3d', '#ffd23a'] },
+  { at: 1.5, every: .4, sound: 'ex_ink', call: 'ex_ink', colours: ['#2a1060', '#3df5ff'] },
+  { at: 4.5, every: .45, sound: 'ex_flare', call: 'ex_flare', colours: ['#ffd21f', '#ff6a10'] },
 ];
 const from = new THREE.Vector3(), hit = new THREE.Vector3(), vel = new THREE.Vector3();
 function strike(kind, p, foe) {
@@ -23,6 +29,17 @@ function strike(kind, p, foe) {
   }
   if (kind == BOT) G.fx?.tracer?.(from.set(p.x, p.y + .55, p.z), hit, A.colours[0], 1.2);
   if (kind == BLOB || kind == BALLOON) G.fx?.ring?.(hit, 1.4, .25, A.colours[0], 0);
+  // the prestige ones: venom, ink and a beam of the sun
+  if (kind == VIPER) { G.fx?.ring?.(hit, 1.6, .2, A.colours[0], 0); G.fx?.confetti?.(hit, 8); }
+  if (kind == KRAKEN) {
+    G.fx?.explode?.(hit, 1.1, { c: '#5a3dff', c2: '#160a3a' });
+    G.fx?.ring?.(hit, 2.4, .3, '#3df5ff', 0);
+  }
+  if (kind == SUN) {
+    from.set(p.x, p.y + .92, p.z);
+    G.fx?.tracer?.(from, hit, '#ff8a14', 3.2); G.fx?.tracer?.(from, hit, '#fff6a8', 1.4);
+    G.fx?.explode?.(hit, 1.3);
+  }
   G.audio?.play?.(A.sound, { p: hit, vol: .45, pitch: 1.2 + Math.random() * .4 });
 }
 let snore = null, glass = null;
@@ -36,7 +53,14 @@ export function makePet(kind) {
   let t = Math.random() * 9, hop = 0, cheer = 0, idle = 0, placed = false, y = 0, foe = null, charge = 0, next = 0;
   return {
     g, kind,
-    cheer() { cheer = 1.3; idle = 0; },
+    cheer() {
+      cheer = 1.3; idle = 0;
+      if (kind < VIPER) return;
+      const p = { x: g.position.x, y: g.position.y + 1, z: g.position.z };
+      G.fx?.ring?.(p, kind == SUN ? 4 : 2.4, .35, ATTACKS[kind].colours[0], 0);
+      G.fx?.confetti?.(p, 24);
+      G.audio?.play?.(ATTACKS[kind].call, { p, vol: .5 });
+    },
     // go for somebody: anything with a place p
     attack(who) { foe = who; charge = CHARGE; next = 0; idle = cheer = 0; },
     get busy() { return charge > 0; },
@@ -81,15 +105,27 @@ export function makePet(kind) {
         up = kind == BAT ? 2.2 : kind == CRAB ? .05 : kind == BALLOON ? 1.8 + beat * 1.2 : kind == BLOB ? beat * 2 : .5 + beat;
         body.rotation.x = kind == DUCK ? beat * .6 : 0;
       }
-      if (asleep) { sq = .74 + Math.sin(t * 2) * .05; body.rotation.z = kind == 2 ? 0 : .22; }
+      // the grand ones move their own parts
+      const move = body.userData.move;
+      if (move) {
+        const float = FLOAT[kind];
+        up = float != null ? (asleep ? .05 : float + Math.sin(t * 2.4) * .13 + (near ? .5 : 0)) : 0;
+        sq = 1 + Math.sin(t * 2.6) * .012;
+        body.rotation.set(0, 0, 0);
+        move(t, { go, near, cheer, asleep });
+        // its mesh may still be on the way
+        body.visible = here('pres') || !need('pres');
+      }
+      if (asleep && !move) { sq = .74 + Math.sin(t * 2) * .05; body.rotation.z = kind == 2 ? 0 : .22; }
       if (cheer > 0) {
         cheer -= dt;
-        up += Math.abs(Math.sin(cheer * 9)) * .9;
-        body.rotation.y = cheer * 9.66;
+        up += Math.abs(Math.sin(cheer * 9)) * (kind == VIPER ? .25 : .9);
+        body.rotation.y = kind == VIPER ? Math.sin(cheer * 8) * .6 : cheer * 9.66;
       }
       p.y = y + up;
       body.scale.set(2 - sq, sq, 2 - sq);
       if (wings[0]) for (let i = 0; i < 2; i++) wings[i].rotation.y = (i ? -1 : 1) * (asleep ? 1.35 : Math.sin(t * (go || cheer > 0 ? 18 : 11)) * .8);
+      bubble.position.y = move ? 1.6 : .55;
       bubble.visible = asleep;
       if (asleep) bubble.scale.setScalar(.35 + (t % 2.4) / 2.4 * 1.1);
     },

@@ -87,6 +87,139 @@ export const AV = {
     B.dove.rotation.y = sin(t * .7) > .3 ? .7 : -.3;
     B.beak.rotation.x = q < 1.2 ? .5 * Math.abs(sin(q * 10)) : 0;
   },
+  // prestige 1 to 5: 59 hazmat, 60 cobra, 61 hitman, 62 demon, 63 kraken
+  59: (B, R, t, m, a) => {
+    wink(B, t);
+    // the third eye looks where it likes
+    B.eye3.rotation.set(.3 * sin(t * 1.7) * sin(t * .6), .45 * sin(t * 1.1) + .2 * sin(t * 4.3), 0);
+    B.eye3.scale.setScalar(1 + .06 * sin(t * 5));
+    for (let i = 1; i < 4; i++) {
+      const o = B['bub' + i], k = (t * (.55 + i * .07) + i * .37) % 1;
+      o.position.copy(R['bub' + i]); o.position.y += k * .75; o.position.x += .06 * sin(t * 5 + i * 2) * k; o.position.z -= k * k * m.w * .8;
+      o.scale.setScalar(max(SHUT, min(1, k * 5) * (.55 + k * .8) * cl((1 - k) * 5, 0, 1)));
+    }
+    for (let i = 1; i < 4; i++) {
+      const o = B['dr' + i], k = (t * .75 + i * .33) % 1, fall = max(0, k - .5) / .5;
+      o.position.copy(R['dr' + i]).y -= fall * fall * .6;
+      o.scale.setScalar(max(SHUT, min(1, k * 2.4) * (1 - fall * fall * fall)));
+    }
+    trail(B.tape, null, m, t); B.tape.rotation.x *= -.6;
+  },
+  60: (B, R, t, m) => {
+    wink(B, t);
+    const f = sin(t * 1.6);
+    B.fan.scale.set(1 + .06 * f + .05 * m.w, 1 + .015 * f, 1);
+    B.fan.rotation.x = -.05 - .3 * m.w + .02 * f;
+    for (const [n, s] of [['L', 1], ['R', -1]]) {
+      // each looks about on its own and tastes the air
+      const q = s > 0 ? 0 : 2.3;
+      B['sn' + n].rotation.set(.12 * sin(t * 2.3 + q) + m.b * .3, .55 * sin(t * .8 + q) + .2 * sin(t * 2.9 + q), s * .08 * sin(t * 1.5 + q) + m.s * .25);
+      const k = (t + q) % 2.2;
+      B['tg' + n].scale.setScalar(k < .5 ? .6 + .7 * Math.abs(sin(k * 19)) : SHUT);
+    }
+    trail(B.flap, null, m, t); B.flap.rotation.x *= -.6;
+  },
+  61: (B, R, t, m) => {
+    wink(B, t);
+    trail(B.tie, B.tie2, m, t); B.tie.rotation.x = -B.tie.rotation.x * .55; B.tie2.rotation.x = -B.tie2.rotation.x * .7;
+    trail(B.t1, null, m, t, 1); trail(B.t2, null, m, t, 2.5);
+    // the red glass sweeps the room
+    B.laser.rotation.set(.16 * sin(t * 2.7), .6 * sin(t * 1.15), 0);
+    B.laser.scale.z = .85 + .15 * sin(t * 40);
+    // the blades breathe, spread when he runs and snap round now and then
+    const q = t % 6, snap = q < .7 ? sin(q / .7 * PI) ** 2 : 0, k = 1 + .07 * sin(t * 1.8) + .12 * m.w - .55 * snap;
+    for (let i = 0; i < 7; i++) { const at = (i - 3) * .5; B['bl' + i].rotation.set(0, 0, at * (k - 1) + m.s * .12); }
+  },
+  62: (B, R, t, m) => {
+    wink(B, t);
+    const beat = sin(t * (2.2 + m.w * 5)), f = .12 + .26 * beat + .15 * m.w;
+    B.wl.rotation.set(0, f, .07 * beat); B.wr.rotation.set(0, -f, -.07 * beat);
+    for (const [n, q] of [['f1', 0], ['f2', 2], ['ft', 4]]) {
+      const o = B[n];
+      o.scale.set(1 + .12 * sin(t * 17 + q), 1 + .22 * sin(t * 13 + q) * sin(t * 7.3 + q), 1 + .12 * sin(t * 15 + q));
+      o.rotation.set(-.6 * m.w, 0, .14 * sin(t * 9 + q) + m.s * .5);
+    }
+    trail(B.chL, null, m, t); trail(B.chR, null, m, t, 2); B.chL.rotation.x *= .6; B.chR.rotation.x *= .6;
+  },
+  63: (B, R, t, m) => {
+    wink(B, t);
+    for (let i = 0; i < 5; i++) {
+      const q = i * 1.3;
+      B['bd' + i].rotation.set(-.06 + .09 * sin(t * 2.2 + q) - .25 * m.w + m.b * .3, 0, .13 * sin(t * 1.6 + q) + m.s * .4);
+      B['be' + i].rotation.set(.22 * sin(t * 2.7 + q - 1) - .2 * m.w, 0, .3 * sin(t * 2.1 + q - 1.2) + m.s * .3);
+    }
+    for (let i = 0; i < 8; i++) {
+      const s = i & 1 ? 1 : -1, q = (i >> 1) * 1.7 + (s > 0 ? 1 : 0);
+      B['ta' + i].rotation.set(.06 * sin(t * 1.3 + q) + m.w * .2 + m.b * .2, s * (.14 * sin(t * 1.1 + q)) - s * .25 * m.w, s * .08 * sin(t * 1.7 + q) + m.s * .25);
+      B['tb' + i].rotation.set(.16 * sin(t * 1.9 + q), 0, s * .26 * sin(t * 2.3 + q - 1));
+    }
+    // it glances about, holds, glances again
+    const k = Math.floor(t * .8), at = n => sin(n * 12.9 + 4) * .5, e = min(1, (t * .8 - k) * 6);
+    B.eye.rotation.set(at(k * 3) * .6 * e + at((k - 1) * 3) * .6 * (1 - e), at(k) * 1.1 * e + at(k - 1) * 1.1 * (1 - e), 0);
+  },
+
+  // prestige 6 to 10: 64 clock, 65 warlord, 66 stareater, 67 reaper, 68 apegod
+  64: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    // the works tick: a little jump, then a rest
+    const tick = (k) => { const q = t * k, f = q % 1; return (q - f + min(1, f * 4)) * PI / 6; };
+    B.g1.rotation.z = t * 1.6; B.g2.rotation.z = -t * 2.1; B.g3.rotation.z = t * 3.4;
+    B.pend.rotation.set(max(0, m.b) * -.3, 0, .42 * sin(t * 3.4) + m.s * .4);
+    B.orr.rotation.z = -t * .22; B.hh.rotation.z = -tick(.5); B.mh.rotation.z = -tick(2.4);
+    B.lens.rotation.z = t % 4 < .7 ? sin((t % 4) * 9) * 1.3 : 0;
+    swing(B.watch, m, .8); B.watch.rotation.z += .16 * sin(t * 2.3);
+    trail(B.ct1, B.ct2, m, t); B.ct1.rotation.x *= .7;
+  },
+  65: (B, R, t, m) => {
+    wink(B, t);
+    B.pl1.rotation.set(-cl(m.w * .3, 0, .4) + .06 * sin(t * 2.3), .09 * sin(t * 1.7), m.s * .4);
+    B.pl2.rotation.set((.07 + .16 * m.w) * sin(t * 8) + m.b * .4, .12 * sin(t * 2.6), m.s * .5);
+    for (const [o, q] of [[B.bnL, 0], [B.bnR, 2.2]]) o.rotation.set((.05 + .25 * m.w) * sin(t * 7 + q) + .07 * sin(t * 1.9 + q) + m.w * .25, (.16 + .2 * m.w) * sin(t * 3.1 + q), m.s * .15);
+    swing(B.tr1, m, .8); swing(B.tr2, m, .8); B.tr1.rotation.z += .14 * sin(t * 2.6); B.tr2.rotation.z += .14 * sin(t * 2.6 + 2);
+    trail(B.cp1, B.cp2, m, t);
+  },
+  66: (B, R, t, m, a, dt) => {
+    wink(B, t);
+    B.ray.rotation.z = t * .9; B.ray.scale.setScalar(1 + .12 * sin(t * 5.3));
+    B.co1.rotation.z = .16 * sin(t * 1.3); B.co1.scale.setScalar(1 + .045 * sin(t * 7.1));
+    B.co2.rotation.z = -.2 * sin(t * 1.05); B.co2.scale.setScalar(1 + .055 * sin(t * 5.7 + 2));
+    for (let i = 1; i < 4; i++) {
+      const o = B['p' + i]; o.rotation.y = t * [.9, -.65, 1.35][i - 1];
+      o.position.y = R['p' + i].y + .1 * sin(t * 1.7 + i * 2);
+    }
+    for (let i = 1; i < 6; i++) { const o = B['tw' + i]; o.scale.setScalar(SHUT + max(0, sin(t * 2.4 + i * 2.3)) ** 4 * 1.4); o.rotation.z = t * (i & 1 ? 1 : -1); }
+  },
+  67: (B, R, t, m) => {
+    const fly = cl(.05 + m.w * .6 + cl(-m.vy * .05, -.1, .8) + .05 * sin(t * 1.6), 0, 1.2);
+    B.cp1.rotation.set(fly * .65, 0, m.s * .35 + .05 * sin(t * 1.1));
+    B.cp2.rotation.set(fly * .45 + (.09 + .14 * m.w) * sin(t * 5), 0, m.s * .45);
+    B.eyes.scale.set(1, t % 5.3 < .16 ? .15 : 1 + .14 * sin(t * 13) * sin(t * 3.7), 1);
+    // now and then the jaw chatters
+    B.jaw.rotation.x = .05 + .04 * sin(t * 2) + (t % 6 < .8 ? .22 * Math.abs(sin(t * 22)) : 0);
+    for (let i = 1; i < 4; i++) {
+      const o = B['s' + i]; o.rotation.y = t * (.8 + i * .17) + .15 * sin(t * 2 + i);
+      o.position.y = R['s' + i].y + .17 * sin(t * 2.2 + i * 2.1);
+    }
+    trail(B.r1, null, m, t, 1); trail(B.r2, null, m, t, 2.5); trail(B.r3, null, m, t, 4); trail(B.r4, null, m, t, 5.3); B.r3.rotation.x *= -.5; B.r4.rotation.x *= -.5;
+  },
+  68: (B, R, t, m) => {
+    wink(B, t);
+    B.halo.rotation.z = t * .35;
+    for (let i = 1; i < 4; i++) {
+      const o = B['f' + i];
+      o.scale.set(1 + .06 * sin(t * 11 + i * 2), 1 + .13 * sin(t * 8.3 + i * 2.6) + .05 * sin(t * 17 + i), 1);
+      o.rotation.set(-cl(m.w * .45, 0, .45), 0, .09 * sin(t * 5.1 + i * 1.9) + m.s * .3);
+    }
+    const flap = .1 * sin(t * 1.8) + m.w * .16 * sin(t * 9) + cl(m.vy * -.03, -.25, .35);
+    B.wL.rotation.set(0, .1 + flap * .7 + m.w * .25, flap * .6); B.wR.rotation.set(0, -.1 - flap * .7 - m.w * .25, -flap * .6);
+    for (let i = 1; i < 7; i++) {
+      const o = B['h' + i], q = t * 1.9 + ((i - 1) % 3) * 1.4 + (i > 3 ? PI : 0);
+      o.position.copy(R['h' + i]); o.position.y += .11 * sin(q); o.position.x += .06 * cos(q) * (i > 3 ? -1 : 1);
+      o.rotation.set(.16 * sin(q * .8), .35 * sin(q * .6), .1 * sin(q));
+    }
+    trail(B.bk1, B.bk2, m, t); B.bk1.rotation.x *= .8; B.sh1.rotation.x = -cl(m.w * .6 + .04 * sin(t * 2), 0, .8); B.sh2.rotation.x = -(.04 + .18 * m.w) * sin(t * 8);
+  },
+
 };
 
 // one glass for everybody: clear in the middle, bright at the rim, with a window shine
@@ -112,6 +245,8 @@ const veil = () => net || (net = new THREE.Mesh(new THREE.CylinderGeometry(1.02,
 
 // runs when a body is built, before anything moves: pictures show it like this
 export function dressAv(rig, fit) {
+  // the poison tank takes the place of the jetpack, nozzles and all
+  if (fit == 59 && rig.jet) rig.jet.visible = false;
   rig.bones.lid?.scale.setScalar(SHUT);
   if (fit == 40) { const o = veil().clone(); o.position.set(0, .56, .08); o.renderOrder = 4; rig.bones.head.add(o); }
   if (fit != 44) return;

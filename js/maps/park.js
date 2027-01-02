@@ -2,8 +2,10 @@
 // Everything that moves follows from G.time alone, so every page agrees and nothing is sent.
 import { Group, Mesh, InstancedMesh, BoxGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, Matrix4, Quaternion, Vector3, DoubleSide } from 'three';
 import { G, V, clamp } from '../core.js';
-import { Plan, Batch, palm, pine, pad, land, crowd, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, thing, palm, pine, pad, land, crowd, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
+
+export const SCULPTS = ['extra'];
 
 const SKY = ['#1e8fe8', '#ffe6c9', '#fff2d6', 3], HEMI = ['#e6f6ff', '#b9a07a', 1.45];
 const STEEL = '#8d93b8', RED = '#e8434f', BLUE = '#3aa0ff', GREEN = '#35c46a';
@@ -202,12 +204,9 @@ function track(R, m, b) {
   // stripes where the train comes down to the ground
   for (const [x, z, w, d] of [[-1, -31, 8, 3], [31.6, -2, 3, 7]]) for (let i = 0; i < 6; i++) b.box(i % 2 ? INK : YEL, w > d ? w / 6 : w, .04, w > d ? d : d / 6, w > d ? x - w / 2 + (i + .5) * w / 6 : x, .06, w > d ? z : z - d / 2 + (i + .5) * d / 6, 0);
   return Array.from({ length: CARS }, (_, i) => {
-    const o = new Batch(), col = i ? [BLUE, GREEN, PINK][i - 1] : YEL;
-    o.box(col, 2.2, .45, 2.5, 0, .05, 0, .07);
-    for (const s of [-1, 1]) { o.box(col, .24, .55, 2.5, s * 1.1, .5, 0, .06); o.box(CREAM, .26, .14, 2.5, s * 1.1, .82, 0, .04); for (const z of [-.8, .8]) o.cyl(INK, .28, .28, .22, s * .85, -.22, z, 0, 10, [0, 0, Math.PI / 2]); }
-    o.box(col, 2.2, 1, .25, 0, .72, -1.25, .06); o.box(col, 2.2, .55, .35, 0, .5, 1.25, .07);
-    if (!i) for (const s of [-1, 1]) { o.ball(CREAM, .3, s * .45, .72, 1.42, .04); o.ball(INK, .13, s * .45, .72, 1.68, 0); }
-    const car = o.mesh(mats.decor); m.root.add(car);
+    const car = thing('extra_coaster_car', i ? [BLUE, GREEN, PINK][i - 1] : YEL);
+    if (!i) car.add(thing('extra_coaster_face'));
+    m.root.add(car);
     return car;
   });
 }
@@ -269,12 +268,7 @@ function carousel(m, b) {
   o.cyl(YEL, 1.35, 1.35, 6, 0, 3, 0, .07, 12); o.cyl(PINK, 6.5, 6.5, .45, 0, 6.35, 0, .07, 24); o.cyl(CREAM, .2, 6.2, 2.4, 0, 7.75, 0, .07, 12); o.ball(YEL, .55, 0, 9.3, 0, .05);
   g.add(o.mesh(mats.decor));
   const horses = Array.from({ length: 8 }, (_, i) => {
-    const h = new Batch(), a = i / 8 * Math.PI * 2, col = [CREAM, BLUE, GREEN, '#ff8a1e'][i % 4];
-    h.cyl(STEEL, .08, .08, 5, 0, 3.1, 0, .03, 6);
-    h.box(col, .6, .7, 1.6, 0, 1.5, 0, .07); h.box(col, .42, 1, .5, 0, 2.1, .75, .06, [.35, 0, 0]); h.box(col, .46, .45, .8, 0, 2.6, 1.15, .06, [.2, 0, 0]);
-    h.box(PINK, .16, .8, .3, 0, 2.4, .6, .04, [.35, 0, 0]); h.box(PINK, .2, .8, .25, 0, 1.4, -.95, .04, [-.5, 0, 0]); h.box(INK, .5, .16, .6, 0, 1.9, -.1, .03);
-    for (const x of [-.22, .22]) for (const z of [-.55, .55]) h.box(col, .18, .8, .2, x, .85, z, .04, [z, 0, 0]);
-    const q = h.mesh(mats.decor);
+    const a = i / 8 * Math.PI * 2, q = thing('extra_carousel_mount', [CREAM, BLUE, GREEN, '#ff8a1e'][i % 4]);
     // nose first round the middle
     q.position.set(Math.cos(a) * 4.6, 0, Math.sin(a) * 4.6); q.rotation.y = -a;
     g.add(q);

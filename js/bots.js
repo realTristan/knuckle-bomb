@@ -4,8 +4,9 @@
 import { gone, front } from './zombies/moves.js';
 import { KINDS } from './zombies/kinds.js';
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
-import { STYLES } from './names.js';
-import { tierOf } from './ranks.js';
+import { STYLES, TITLES } from './names.js';
+import { tierOf, botPr } from './ranks.js';
+import { presOf } from './road.js';
 import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.js';
 import { makeBody, move, clean, fling } from './bots/body.js';
 import { EMOTES } from './anim.js';
@@ -66,11 +67,15 @@ function addBot() {
   // every other skin is one more program for the graphics card, so a match has only a few
   // the nuke launcher is rare, and only for the far shot
   if (Math.random() < .07) load[2] = 'nukelauncher';
-  while (closet.length < 3) { const s = pick(SHELF); if (s && !tierOf(s) && !closet.includes(s)) closet.push(s); }
+  while (closet.length < 3) { const s = pick(SHELF); if (s && !tierOf(s) && !presOf('skin', s) && !closet.includes(s)) closet.push(s); }
+  // a bot that has prestiged may wear what that gave, nothing higher
+  const pr = botPr(who[0], G.net?.level || G.save.data.set.bots), may = (kind, l) => l.map((_, i) => i).filter(i => i && presOf(kind, i) <= pr);
+  const fits = may('avatar', FITS), tags = may('tag', STYLES), mine = (kind, l) => pr && Math.random() < .7 ? l.findIndex((_, i) => presOf(kind, i) == pr) : -1;
+  const fit = mine('avatar', FITS), title = mine('title', TITLES), tag = mine('tag', STYLES);
   const p = makePlayer({
     id: 'b' + (count++).toString(36) + (Math.random() * 46656 | 0).toString(36), name: who[0], bot: true, owner: G.me,
-    look: { char: Math.random() * CHARS.length | 0, fit: Math.random() < .35 ? 0 : 1 + (Math.random() * (FITS.length - 1) | 0), skin: Math.random() < .2 ? 0 : pick(closet),
-      tag: Math.random() < .5 ? 0 : Math.random() * STYLES.length | 0, title: Math.random() < .6 ? 0 : 1 + (Math.random() * 7 | 0) },
+    look: { char: Math.random() * CHARS.length | 0, fit: fit > 0 ? fit : Math.random() < .35 ? 0 : pick(fits), skin: Math.random() < .2 ? 0 : pick(closet),
+      tag: tag > 0 ? tag : Math.random() < .5 ? 0 : pick(tags), title: title > 0 ? title : Math.random() < .6 ? 0 : 1 + (Math.random() * 7 | 0) },
     load, w: load[0], alive: false,
   });
   p.p.set(0, -5, 0);

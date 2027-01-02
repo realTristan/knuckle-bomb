@@ -15,7 +15,7 @@ import { paint, shared, lasts, RATE } from './audio/paint.js';
 // with a little chance, the rest is made on the fly. A crack, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
 // screens that lie over a running game. Results and the like are not among them: their sounds are the point
-const MENUS = new Set(['pause', 'settings', 'pad', 'locker', 'join', 'home', 'road', 'rank', 'adventure', 'photo']);
+const MENUS = new Set(['pause', 'settings', 'pad', 'locker', 'join', 'home', 'road', 'rank', 'prestige', 'adventure', 'photo']);
 const MAX_VOICES = 28, MAX_SOURCES = 130, CEILING = .82, GUNS = .55, SIDE = .5;
 const PEN = [0, 2, 4, 7, 9];
 const semi = n => 2 ** (n / 12);
@@ -500,6 +500,18 @@ const S = {
     noise('bandpass', 700, 4200, .4, .18, { a: .25, q: 1.5 });
     tone('sine', 130, 260, .4, .4);
   },
+  // a new prestige: a deep hit, a wall of brass that builds and a run of bells over it
+  prestige() {
+    tone('sine', 110, 41, 1.3, .9, { hard: 1 });
+    noise('bandpass', 500, 5200, .7, .22, { a: .5, q: 1.3 });
+    [0, 7, 12, 16, 19, 24].forEach((s, i) => {
+      const f = 196 * semi(s), dl = .08 + i * .09;
+      tone('sawtooth', f, f, 1.9 - dl, .06, { dl, a: .04, lp: 2400, rv: .6 });
+      tone('triangle', f * 2, f * 2, 1.6 - dl, .11, { dl, rv: .5 });
+    });
+    notes('triangle', 784, [0, 4, 7, 12, 16, 19, 24], .075, .45, .14, { dl: .7, rv: .6 });
+    dip(.25, 2.6);
+  },
   rebuild() {
     const f = pick([330, 392, 440, 523]);
     tone('triangle', f, f * 1.5, .07, .25);
@@ -674,6 +686,40 @@ const S = {
 };
 S.splat = S.pop;
 
+// the prestige entrances and pets
+Object.assign(S, {
+  // the lights go out: everything drops away, a thin hum of the laser
+  ex_dark() { tone('sine', 220, 30, .5, .7); noise('lowpass', 900, 60, .45, .5, { a: .02 }); tone('sine', 2400, 2400, .5, .05, { a: .1 }); dip(.4, .8); },
+  // a soft thud and brass on the floor
+  ex_casings() {
+    tone('sine', 90, 40, .22, .8);
+    [0, .09, .15, .24, .31, .45, .52].forEach((dl, i) => { tone('sine', 3100 + (i * 731 % 1400), 2900 + (i * 377 % 900), .09, .11, { dl, rv: .35 }); noise('bandpass', 5200, 4200, .03, .12, { dl, q: 6 }); });
+  },
+  // a rising shimmer over a clock that runs too fast, and back
+  ex_rift() {
+    tone('triangle', 180, 900, .75, .2, { a: .2, vib: [11, 30], rv: .5 });
+    tone('sawtooth', 900, 220, .25, .09, { dl: .8, lp: 1800, rv: .3 });
+    for (let i = 0; i < 13; i++) tone('square', i & 1 ? 1500 : 1900, 700, .025, .14, { dl: .06 + i * .085, lp: 3600 });
+  },
+  ex_lock() { tone('sine', 130, 50, .25, 1); noise('bandpass', 2600, 900, .06, .6, { q: 2 }); bell(587, [1, 2, 2.74], 1.1, .25); bell(880, [1, 2], .9, .15, { dl: .04 }); },
+  // a choir opens the sky
+  ex_sky() {
+    for (const [f, v] of [[220, .14], [277, .1], [330, .11], [440, .09], [554, .06]]) tone('sawtooth', f, f * 1.03, 1.1, v, { a: .35, lp: 1500, vib: [5.5, 4], rv: .6 });
+    noise('bandpass', 300, 2600, .6, .3, { a: .45, q: 1.2 });
+  },
+  // the hand lands: a blow, the bell of heaven and thunder rolling off
+  ex_smite() {
+    tone('sine', 120, 28, .9, 1.2); noise('lowpass', 3000, 90, 1.1, 1, { rv: .6 });
+    noise('highpass', 3000, 1500, .12, .8); noise('bandpass', 420, 110, .9, .7, { dl: .22, q: .7, rv: .7 });
+    bell(196, [1, 1.19, 2, 2.74], 1.6, .3); bell(392, [1, 1.5, 2], 1.3, .18, { dl: .03 });
+    dip(.35, .9);
+  },
+  ex_hiss() { noise('highpass', 4200, 6500, .45, .4, { a: .08 }); noise('bandpass', 2600, 2000, .4, .2, { a: .05, q: 3 }); },
+  ex_bite() { noise('highpass', 5200, 3000, .09, .45); tone('sine', 900, 200, .08, .4); noise('bandpass', 1800, 700, .05, .4, { dl: .05, q: 2 }); },
+  ex_ink() { tone('sine', 420, 90, .2, .55, { vib: [26, 90] }); noise('lowpass', 1600, 200, .22, .5, { a: .01 }); tone('sine', 300, 900, .08, .25, { dl: .14 }); },
+  ex_flare() { noise('bandpass', 500, 2600, .22, .55, { a: .04, q: 1 }); tone('sawtooth', 110, 60, .35, .25, { lp: 700 }); tone('triangle', 1318, 880, .25, .12, { rv: .4 }); },
+});
+
 // a little tune for each emote and dance: [wave, base note, steps, seconds apart]
 const JINGLES = {
   wave: ['triangle', 523, [0, 4, 7], .11], flex: ['sawtooth', 196, [0, 0, 7, 12], .13], laugh: ['square', 523, [7, 4, 7, 4, 0], .09], point: ['square', 440, [0, 12], .08],
@@ -733,7 +779,7 @@ const LIM = {
   win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], ko: [.08, 2], honk: [.3, 2],
 };
 const PRIO = {
-  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, slam: 3, crumble: 1.5, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
+  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, slam: 3, crumble: 1.5, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, prestige: 5, coin: 1.4,
   tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6,
 };
 const LOUD = {

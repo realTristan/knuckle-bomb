@@ -92,7 +92,7 @@ function cleanSave() {
   const d = G.save.data || {}, old = d.set && typeof d.set == 'object' ? d.set : {}, set = {};
   const count = v => Number.isFinite(+v) && typeof v != 'object' ? clamp(Math.floor(+v), 0, 1e7) : 0;
   const all = d.all === true, { bananas, own } = road.clean(d), has = id => all || own.includes(id);
-  const { rank, runs, duel } = ranks.clean(d), yours = (v, list, kind) => list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v);
+  const { rank, runs, duel } = ranks.clean(d), yours = (v, list, kind) => road.presOf(kind, v) ? rank.pr >= road.presOf(kind, v) : list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v);
   const part = (v, list, kind) => Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || yours(v, list, kind)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(k => typeof k == 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k));
   for (const k of LOAD) if (load.length < 3 && !load.includes(k)) load.push(k);
@@ -474,6 +474,8 @@ function back() {
   if (cur == 'home') return picking(false);
   // one step at a time: out of the keys page first
   if (cur == 'settings' && !$('.settings .cfk').hidden) return keysOpen(false);
+  // Esc on the prestige show is the same as Done
+  if (cur == 'prestige') return G.setScreen('rank');
   // with the bar on top, back is always home
   if (barOn(cur)) return G.setScreen('home');
   if (cur == 'unlocked') return rewards.on();
@@ -488,7 +490,7 @@ function leaveLobby() {
 function onScreen(s) {
   if ((s == 'locker' || s == 'settings') && ['home', 'pause', 'results'].includes(cur)) from = cur;
   rewards.leaving(s, cur);
-  if (s == 'rank' && ['home', 'locker'].includes(cur)) rankFrom = cur;
+  if (s == 'rank' && ['home', 'locker', 'results'].includes(cur)) rankFrom = cur;
   cur = s; openedAt = performance.now();
   // a question does not follow you to another screen, the answer does
   if (blk) setBlk(blk.ask ? null : { ...blk, t: openedAt + 2000 });
@@ -909,13 +911,13 @@ function party(r) {
   clearCrew();
   const all = r && !r.random ? r.people : [];
   C($('.dancers', box), 'two', all.length > 3);
-  $('.dancers', box).replaceChildren(...all.map((p, i) => { const li = el('li'); li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 232, 1) : dancer(p.look, i), plate(el('div'), p.name, p.look, p.me ? career.mine().i : p.rank | 0)); stand(li, i, all.length); return li; }));
+  $('.dancers', box).replaceChildren(...all.map((p, i) => { const li = el('li'); li.append(calm ? pic(`fit:${p.look.fit | 0}:${p.look.char | 0}`, 232, 1) : dancer(p.look, i), plate(el('div'), p.name, p.look, p.me ? career.mine().i : p.rank | 0, 0, p.me ? career.mine().pr : p.pr | 0)); stand(li, i, all.length); return li; }));
   const rows = all.map(p => {
     const li = el('li', p.me ? 'me' : ''), name = el('b'), word = el('span', '', p.name), title = titleOf(p.look.title);
     nick(word, p, '');
     name.append(word);
     if (title) name.append(el('i', 'ttl', title));
-    li.innerHTML = career.badge(p.me ? career.mine().i : p.rank | 0);
+    li.innerHTML = career.badge(p.me ? career.mine().i : p.rank | 0, 0, p.me ? career.mine().pr : p.pr | 0);
     li.append(name, el('small', '', p.me ? p.host ? 'You, host' : 'You' : p.host ? 'Host' : ''));
     if (!p.me) li.append(banButton(p));
     return li;
@@ -1126,10 +1128,10 @@ function menuFrame(raw) {
   hero.tick(raw, calm ? IDLE : DANCE);
 }
 // rank, name and title, to stand over a head
-function plate(e, name, look, rank, step) {
+function plate(e, name, look, rank, step, pr) {
   const b = el('b', '', name), w = el('span'), t = titleOf(look.title);
   e.classList.add('plate');
-  e.innerHTML = career.badge(rank, step);
+  e.innerHTML = career.badge(rank, step, pr);
   nick(b, { look }, '');
   w.append(b);
   if (t) w.append(el('i', 'ttl', t));
@@ -1148,10 +1150,10 @@ function stand(li, i, n) {
 function overHead() {
   const e = $('.above');
   if (!hero?.g.visible) return;
-  const d = G.save.data, rank = career.mine(), sig = [d.name, d.tag, d.title, rank.i, rank.step].join('|'), p = hero.g.position, k = Math.tan(G.cam.fov * Math.PI / 360), far = -p.z;
+  const d = G.save.data, rank = career.mine(), sig = [d.name, d.tag, d.title, rank.i, rank.step, rank.pr].join('|'), p = hero.g.position, k = Math.tan(G.cam.fov * Math.PI / 360), far = -p.z;
   if (e.sig !== sig || e.w != G.W) {
     e.sig = sig; e.w = G.W; H(e, false);
-    plate(e, d.name, d, rank.i, rank.step);
+    plate(e, d.name, d, rank.i, rank.step, rank.pr);
     e.tall = e.offsetHeight;
   }
   const y = (1 - (p.y + 3.35 * hero.g.scale.y) / (far * k)) / 2 * G.H;
@@ -1207,7 +1209,7 @@ function board() {
     nick(t, p, p == me ? '' : tint(p));
     n.append(el('b', 'rk', i + 1), t);
     t.classList.toggle('fg-grudge', !!G.rules?.marked?.(p.id));
-    t.insertAdjacentHTML('beforebegin', career.badge(career.rankIx(p)));
+    t.insertAdjacentHTML('beforebegin', career.badge(career.rankIx(p), 0, career.prIx(p)));
     if (p.crown) n.insertAdjacentHTML('beforeend', ico('crown'));
     li.append(n, el('b', '', splats(p)), el('b', '', p.deaths), el('b', 'sc', Math.floor(p.score)));
     return li;
@@ -1486,8 +1488,8 @@ function duelFrame(raw) {
   [left, he].forEach((p, i) => {
     const q = E.men[i], n = D.wins?.[p?.id] | 0, hp = p?.alive ? p.hp / p.maxHp : 0;
     T(q.n, p == me ? 'You' : !p ? 'Waiting' : p.name);
-    const r = p ? career.rankIx(p) : -1;
-    if (q.r !== r) { q.r = r; q.rb.innerHTML = r < 0 ? '' : career.badge(r); }
+    const r = p ? career.rankIx(p) : -1, pr = p ? career.prIx(p) : 0, sig = r + '.' + pr;
+    if (q.r !== sig) { q.r = sig; q.rb.innerHTML = r < 0 ? '' : career.badge(r, 0, pr); }
     const c = p == me ? '#fff' : tint(p), look = p ? `fit:${p.look.fit | 0}:${p.look.char | 0}` : '';
     nick(q.n, p, c);
     if (q.look !== look) { q.look = look; q.face.replaceChildren(...look ? [pic(look, 116, 1)] : []); }

@@ -258,7 +258,7 @@ function build() {
   const things = at.things.map((q, k) => {
     const p = new Batch();
     if (k == 0) { p.cyl('#ffc93c', .14, .22, .34, 0, .2, 0, .04, 10); p.ball('#ffc93c', .22, 0, .55, 0, .04); for (const x of [-.22, .22]) p.ball('#ffc93c', .1, x, .6, 0, .03); for (const x of [-.08, .08]) p.ball('#241a38', .035, x, .58, .2, 0); }
-    else if (k == 1) { p.ball('#ffdf1f', .3, 0, .28, 0, .045, .8); p.ball('#ffdf1f', .19, 0, .62, .14, .04); p.cyl('#ff8a1e', .03, .09, .18, 0, .59, .36, .025, 8, [Math.PI / 2, 0, 0]); for (const x of [-.08, .08]) p.ball('#241a38', .03, x, .68, .3, 0); }
+    else if (k == 1) p.thing('extra_duck', 0, 0, 0, 0, .75);
     else { p.box('#7a5232', .3, .52, .32, 0, .42, -.08, .05); p.box('#7a5232', .34, .24, .6, 0, .16, .08, .05); p.box('#241a38', .38, .08, .66, 0, .04, .09, .025); p.box('#fff6e6', .34, .07, .36, 0, .66, -.08, .02); }
     const g = mesh(p);
     g.position.copy(q);
@@ -273,7 +273,7 @@ function build() {
 function unbuild() {
   if (!view) return;
   view.o.removeFromParent();
-  view.o.traverse(c => c.geometry?.dispose());
+  view.o.traverse(c => c.geometry?.userData.thing || c.geometry?.dispose());
   for (const m of [view.dial, ...view.lamps.map(l => l.bulb), ...view.pips]) m.material.dispose();
   for (const m of view.glows) m.dispose();
   view = null;

@@ -83,7 +83,21 @@ const WHO = [
   ['ghost', ['#6dffb8', '#eefcff']],                                              // Haunted
   ['flat', ['#1c52c8', '#f4f8ff'], { bits: 'i_ruler' }],                          // Blueprint
   ['statue', ['#ffc91f', '#ffe884'], { bits: 'i_star' }],                         // Gold finish
+  // prestige
+  ['ooze', ['#6fe016', '#c6ff4a', '#1f6a10']],                                    // Biohazard
+  ['gulp', ['#17e070', '#ffd21a', '#04503a']],                                    // Viper
+  ['lights', ['#ff1f38', '#ffffff', '#0b0910']],                                  // Blackout
+  ['hellpit', ['#ff6a0a', '#ffd23a', '#2a1218']],                                 // Hellfire
+  ['kraken', ['#12e8d8', '#ff4fd0', '#0b0a3a']],                                  // Kraken
 ];
+// prestige VI to X, by their numbers
+Object.assign(WHO, {
+  69: ['rewind', ['#e0a436', '#fff0c0', '#8a4a22']],                              // Clockwork
+  70: ['warband', ['#d8202c', '#f2e2b4', '#2a2433']],                             // Warlord
+  71: ['nova', ['#ff8a14', '#fff8d0', '#ff3da5', '#8a5ac8']],                     // Supernova
+  72: ['reap', ['#6affc0', '#e8fff4', '#1a1e3a']],                                // Reaper
+  73: ['judged', ['#ffc21f', '#fff6dc', '#ff4fb0']],                              // Ape god
+});
 export const endOf = skin => WHO[skin]?.[0] || null;
 
 // the short of it, for what has no monke to move (a zombie): the colours and the sound of the show, just as capped
@@ -1145,8 +1159,388 @@ const ENDS = {
       p.say('uaaaa', [120, 300, 270, 90], .6, 1.5, { dl: 1.08, size: .6, rough: 1, breath: .3 }); p.tone('sine', 500, 1200, .05, .6, { dl: 1.6 }); p.room('hall', .25);
     }),
   },
+  // prestige
+  // sinks into a puddle, and the puddle grows a hand of its own, which waves and gives a thumbs up
+  ooze: {
+    T: 1.75, props: ['p_mhand', 'p_drip', 'p_bub', 'i_joy'],
+    go(t) {
+      const { sc, cols, p, r } = this, k = ss(t, .08, .72), u = t - .8;
+      this.st.fx = 'stun'; this.fade = 1 - ss(t, .74, .86);
+      this.paint(cols[0], .92 * ss(t, 0, .2), 1, .35);
+      this.bend(3, p.x, p.y, p.z, k * .99, 1.25, 3.1 * sc, t * 6);
+      if (this.at(.25)) this.spot(p, cols[0], 5.2);
+      if (this.at(.5)) { this.spot(p, cols[2], 3.2); this.spot(A.copy(p).addScaledVector(r, .8), cols[0], 2.6); }
+      for (let i = this.rate(t < 1.5 ? 16 : 0); i--;) { const a = rr(0, TAU), d = rr(0, 1.1) * sc; prop('p_bub', p.x + cos(a) * d, this.floor + .12, p.z + sin(a) * d, 0, this.facing(p), 0, rr(1.5, 4.5) * sc); }
+      if (this.at(.2) || this.at(.45)) this.toss('p_drip', 7, { p: this.c, s: 3, up: 8, out: 4 });
+      if (u < 0) return;
+      // up it comes, waves hard, stops, and down again
+      const up = back(ss(u, 0, .18)) * (1 - ss(u, .72, .86)), a = this.facing(p), wave = u < .55 ? .55 * sin(u * 24) : 0, y = this.floor - .3 * sc + .5 * up * sc;
+      if (up > .01) prop('p_mhand', p.x, y, p.z, 0, a, wave, 6.2 * sc * min(1, up * 1.6));
+      // a little face peeps out next to it
+      const peek = back(ss(u, .22, .4)) * (1 - ss(u, .66, .8));
+      if (peek > .01) prop('i_joy', p.x + r.x * 1.25 * sc, this.floor + .42 * peek * sc, p.z + r.z * 1.25 * sc, 0, a, .18 * sin(u * 14), 5.5 * sc * peek);
+      if (this.at(1.66)) { B.copy(p).y += .3; this.puffs(B, 8, cols[1], cols[2], .35, 4); this.ring(B, 2.4, .25, cols[1], 1); this.cubes(B, 14, cols, .14, 6); }
+    },
+    loud: .9,
+    sound: one('ooze', 1.75, p => {
+      p.noise('lowpass', 900, 220, .7, .8, { a: .08, q: 3, flut: [12, .7] }); p.say('oou', [230, 170, 70], .6, .8, { rough: .6 });
+      for (let i = 0; i < 8; i++) { const t = .1 + i * .09, f = rr(140, 400); p.tone('sine', f, f * 2.6, .05, .8, { dl: t }); }
+      p.tone('sine', 90, 520, .16, 1.2, { dl: .8, a: .05 }); for (let i = 0; i < 4; i++) p.tone('sine', 520 + (i % 2) * 220, 700 + (i % 2) * 220, .09, .6, { dl: 1 + i * .12, a: .02 });
+      p.struck('wood', 1200, .8, { dl: 1.52, d: .06 }); p.noise('bandpass', 1600, 500, .07, 1, { dl: 1.66, q: 3 });
+    }),
+  },
+  // wound up, squeezed thin, and swallowed whole. It burps up a little something
+  gulp: {
+    T: 1.75, props: ['p_coil', 'p_head', 'p_jaw', 'p_tongue', 'b_bone', 'b_skull'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, wind = ss(t, .02, .34), squeeze = ss(t, .36, .66), eaten = .92, gone = ss(t, 1.4, 1.68), a = this.facing(p);
+      this.st.fx = 'stun'; this.still = t > .4;
+      this.size.set(1 - .55 * squeeze, 1 + .45 * squeeze, 1 - .55 * squeeze);
+      this.paint('#5a2ae0', .6 * squeeze * (1 - .4 * sin(t * 30)));
+      // three turns of it come out of the floor and draw tight
+      const wide = lerp(1.8, .68, ss(t, .3, .64)) * sc, fat = t > eaten ? 1 + .45 * sin(ss(t, eaten, 1.25) * PI) : 1;
+      for (let i = 0; i < 2; i++) {
+        const y = this.floor + (.35 + i * 1.15) * wind * sc * (1 + .15 * squeeze) - .5 * sc * (1 - wind), s = wide / .3 * (t > eaten ? lerp(1, .55, ss(t, eaten, 1.05)) * fat : 1) * (1 - gone);
+        if (s > .05) propQ('p_coil', R.set(p.x + this.r.x * gone * 3 * sc, y, p.z + this.r.z * gone * 3 * sc), Q.setFromEuler(E.set(PI / 2, 0, t * (9 - 3 * squeeze) + i * 2.6, 'YXZ')), s, s, 2.5 * sc, '#ffffff');
+      }
+      if (this.at(.34) || this.at(.5)) { this.sparks(c, 7, ['#ffffff', cols[1]], 9, .9); this.shake(.15); }
+      // the head rises behind, and comes down over it
+      const rise = back(ss(t, .45, .72)), dive = ss(t, .8, eaten), hs = 11 * sc * rise * (1 - gone);
+      if (hs > .1) {
+        const open = (1 - ss(t, eaten - .02, eaten + .04)) * ss(t, .6, .74) + .5 * ss(t, 1.24, 1.3) * (1 - ss(t, 1.42, 1.5));
+        const y = p.y + (t < eaten ? lerp(lerp(.5, 5.2, rise), 1.9, dive * dive) : lerp(1.9, 2.6, ss(t, eaten, 1.15)) - 2.6 * gone) * sc, pitch = t < eaten ? lerp(.25, 1.25, dive) : lerp(1.25, -.1, ss(t, eaten, 1.15));
+        const out = (t < eaten ? lerp(-1.6, -.25, dive) : lerp(-.25, .1, ss(t, eaten, 1.2))) * sc, x = p.x + r.x * out + r.x * gone * 3 * sc, z = p.z + r.z * out + r.z * gone * 3 * sc;
+        // seen from the side while it strikes, then it turns to us, very pleased
+        const face = Math.atan2(r.x, r.z) - .9 * ss(t, 1, 1.2);
+        prop('p_head', x, y, z, pitch, face, 0, hs);
+        Q.setFromEuler(E.set(pitch + open * .95, face, 0));
+        propQ('p_jaw', R.set(x, y - .012 * hs, z), Q, hs, hs, hs);
+        if (t > 1.12 && t < 1.3) prop('p_tongue', x + sin(face) * .17 * hs, y - .02 * hs, z + cos(face) * .17 * hs, .3 * sin(t * 50), face, 0, hs);
+      }
+      if (this.at(eaten)) { this.hide(); this.shake(.4); this.sparks(c, 10, ['#ffffff'], 13); this.ring(c, 2.6, .22, '#ffffff', 0); }
+      if (this.at(1.34)) { B.copy(c).y += 1.1 * sc; this.puffs(B, 7, '#d8ff9a', cols[0], .35, 4); this.toss('b_skull', 1, { p: B, s: 2.6, up: 8, out: 3 }); this.toss('b_bone', 3, { p: B, s: 2.2, up: 7, out: 4 }); }
+      if (this.at(1.62)) { B.copy(p).addScaledVector(r, 3 * sc).y += .4; this.puffs(B, 6, '#fff6e8', cols[0], .3, 3); }
+    },
+    loud: 1,
+    sound: one('gulp', 1.75, p => {
+      p.noise('highpass', 4000, 7000, .35, .7, { a: .2, grain: 6000 });
+      for (let i = 0; i < 4; i++) p.struck('rubber', 160 + i * 40, .8, { dl: .3 + i * .09, rub: .09 });
+      p.say('iii', [700, 1300], .25, .4, { dl: .5, size: 1.4 }); p.tone('sine', 520, 70, .16, 1.4, { dl: .92 }); p.struck('flesh', 110, 1.2, { dl: .93, d: .5 });
+      p.say('oeaa', [95, 70, 55], .24, 1.3, { dl: 1.3, size: .55, rough: 1 }); p.struck('wood', 900, .7, { dl: 1.5, d: .1 }); p.struck('wood', 1150, .6, { dl: 1.58, d: .08 });
+    }),
+  },
+  // lights out. Two eyes in the dark, a red cross on them, and only the chalk is left
+  lights: {
+    T: 1.75, props: ['p_eyes', 'p_chalk', 'p_ring'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, dark = ss(t, .04, .08), fall = clamp((t - .74) / .2, 0, 1) ** 2, a = this.facing(p);
+      this.still = t > .12; this.st.fx = 'stun';
+      this.paint(cols[2], dark, 0, .55); this.edge(cols[2]);
+      if (this.at(.04) || this.at(.14)) this.ring(c, 1.6, .12, '#ffffff', 0);
+      this.size.set(1, lerp(1, .04, fall), 1);
+      this.fade = 1 - ss(t, .94, 1.02);
+      // the cross: two lines that close in, and a ring that shrinks
+      if (t > .2 && t < .74) {
+        const k = ss(t, .2, .52), on = t < .58 || (t * 24 | 0) % 2, q = A.copy(this.cam.position).sub(c).setY(0).normalize(), mx = c.x + q.x * 1.2 * sc, my = c.y + .2 * sc + lerp(1.6, 0, k) * sc, mz = c.z + q.z * 1.2 * sc, w = .035 * sc;
+        if (on) {
+          const L = lerp(3.2, 1.3, k) * sc, sx = (1 - k) * 1.4 * sc;
+          stick(H.set(mx - r.x * L + r.x * sx, my, mz - r.z * L + r.z * sx), C.set(mx + r.x * L + r.x * sx, my, mz + r.z * L + r.z * sx), w, w, cols[0]);
+          stick(H.set(mx + r.x * sx, my - L, mz + r.z * sx), C.set(mx + r.x * sx, my + L, mz + r.z * sx), w, w, cols[0]);
+          prop('p_ring', mx + r.x * sx, my, mz + r.z * sx, 0, a, t * 5, lerp(12, 4.6, k) * sc);
+        }
+      }
+      if (this.at(.66)) { this.sparks(c, 16, [cols[0], '#ffffff'], 18, 1.4); this.shake(.25); }
+      // the eyes stay where they were, blink, look down, and drop after the rest
+      if (t > .08 && t < 1.66) {
+        const blink = (t > .36 && t < .4) || (t > 1.28 && t < 1.33) || (t > 1.38 && t < 1.43), drop = ss(t, .86, 1.06) ** 2, q = A.copy(this.cam.position).sub(c).setY(0).normalize();
+        const y = lerp(p.y + 2.45 * sc, this.floor + .35 * sc, drop), look = t > 1.08 && t < 1.28 ? sin((t - 1.08) * 30) * .18 * sc : 0;
+        Q.setFromEuler(E.set(-.5 * drop, a, t > .6 && t < .8 ? .12 * sin(t * 40) : 0));
+        propQ('p_eyes', R.set(p.x + q.x * .75 * sc + r.x * look, y, p.z + q.z * .75 * sc + r.z * look), Q, 3.4 * sc, blink ? .25 * sc : 3.4 * sc, 3.4 * sc);
+      }
+      if (this.at(.94)) { this.hide(); this.puffs(B.copy(p).setY(p.y + .2), 8, '#ffffff', '#c9c4d8', .3, 5); this.shake(.2); }
+      if (t > .94) { const s = back(ss(t, .94, 1.08)) * (1 - ss(t, 1.66, 1.75)) * 1.25 * sc, yaw = Math.atan2(r.x, r.z); prop('p_chalk', p.x, this.floor + .08, p.z, 0, yaw + 1.2, 0, s); }
+      if (this.at(1.66)) this.sparks(B.copy(p).setY(p.y + .4), 10, ['#ffffff'], 9, 1);
+    },
+    loud: 1.2,
+    sound: one('lights', 1.75, p => {
+      p.struck('plastic', 900, 1.3, { d: .05, hard: 2 }); p.tone('sawtooth', 120, 35, .18, .8, { dl: .02, lp: 900 });                       // click, the fuse
+      p.tone('sine', 1500, 1500, .05, .6, { dl: .24 }); p.tone('sine', 1500, 1500, .05, .6, { dl: .36 }); p.tone('sine', 2100, 2100, .18, .7, { dl: .47, stay: .9 });
+      p.noise('lowpass', 2400, 400, .08, 1.3, { dl: .66 }); p.struck('flesh', 130, 1, { dl: .92, d: .5 }); p.struck('wood', 1900, .5, { dl: 1.28, d: .04 }); p.struck('wood', 1900, .5, { dl: 1.38, d: .04 });
+      p.noise('bandpass', 2600, 4200, .14, .8, { dl: .98, grain: 700 }); p.tone('sine', 600, 1500, .05, .8, { dl: 1.65 });
+    }),
+  },
+  // the ground opens, chains take it down, and what is down there burps
+  hellpit: {
+    T: 1.75, props: ['p_chain', 'p_flame', 'p_skull', 'p_sjaw', 'b_bone'],
+    go(t) {
+      const { sc, cols, p, c } = this, open = back(ss(t, 0, .22)) * (1 - ss(t, 1.52, 1.72)), pull = ss(t, .52, .92), a = this.facing(p), R0 = 1.5 * sc;
+      this.st.fx = 'stun'; this.still = t > .5;
+      if (this.at(0)) { this.spot(p, cols[2], 5.6); this.shake(.25); }
+      if (this.at(.08)) { this.spot(p, cols[0], 3.4); this.ring(p, 3, .4, cols[1], 1); }
+      // a ring of fire round the hole
+      for (let i = 0; i < 9 && open > .01; i++) { const q = i * TAU / 9 + .3; prop('p_flame', p.x + cos(q) * R0 * open, this.floor, p.z + sin(q) * R0 * open, 0, q + t * 3, .1 * sin(t * 21 + i), (3.4 + 1.6 * sin(t * 17 + i * 2.3)) * sc * open); }
+      this.paint(cols[0], .65 * ss(t, .3, .6), 0, .5); this.edge(cols[1], .1 * sc);
+      this.off.y = -3.6 * pull * pull * sc + (t > .34 && t < .52 ? .1 * sin(t * 70) : 0);
+      this.size.set(1 - .25 * pull, 1 + .3 * pull, 1 - .25 * pull);
+      this.above(this.floor + .02);
+      // chains whip up out of the ground, take hold, and haul
+      if (t > .14 && t < .96) for (let i = 0; i < 4; i++) {
+        const q = i * PI / 2 + .8, up = back(ss(t, .14 + i * .04, .36 + i * .04)), bx = p.x + cos(q) * 1.35 * sc, bz = p.z + sin(q) * 1.35 * sc;
+        const hx = p.x + cos(q) * .45 * sc, hz = p.z + sin(q) * .45 * sc, hy = lerp(this.floor, p.y + (1.5 + (i % 2) * .6) * sc + this.off.y, up);
+        A.set(bx, this.floor, bz); H.set(lerp(bx, hx, up), hy, lerp(bz, hz, up));
+        // the mesh hangs .28 below its top
+        B.subVectors(A, H); const len = B.length();
+        if (len < .05) continue;
+        Q.setFromUnitVectors(D.set(0, -1, 0), B.multiplyScalar(1 / len));
+        propQ('p_chain', H, Q, 4.6 * sc, len / .27, 4.6 * sc);
+      }
+      if (this.at(.34)) this.sparks(c, 12, [cols[1], '#ffffff'], 13);
+      if (this.at(.92)) { this.hide(); this.shake(.5); B.copy(p).setY(this.floor + .2); this.ring(B, 4, .35, cols[0], 1); this.cubes(B, 18, [cols[2], cols[0], cols[1]], .18, 9); this.puffs(B, 6, cols[1], cols[2], .28, 6); }
+      // the landlord comes up, licks his teeth and burps
+      const sk = back(ss(t, .98, 1.16)) * (1 - ss(t, 1.46, 1.62));
+      if (sk > .02) {
+        const s = 10 * sc * sk, burp = ss(t, 1.24, 1.3) * (1 - ss(t, 1.38, 1.46)), y = this.floor + lerp(-.3, .95, sk) * sc, chew = t < 1.22 ? .35 * abs(sin(t * 24)) : 0, roll = .14 * sin(t * 12);
+        prop('p_skull', p.x, y, p.z, -.25 * burp, a, roll, s);
+        Q.setFromEuler(E.set(.06 + chew + .75 * burp, a, roll));
+        propQ('p_sjaw', R.set(p.x, y - (.016 + .02 * burp) * s, p.z), Q, s, s, s);
+      }
+      if (this.at(1.3)) { B.copy(p).y += 1.2 * sc; this.ring(B, 2.4, .25, cols[1], 0); this.puffs(B, 8, '#c9ff7a', '#5a7a2a', .35, 4); this.toss('b_bone', 2, { p: B, s: 2.4, up: 8, out: 4 }); }
+      if (this.at(1.68)) { B.copy(p).y += .2; this.puffs(B, 6, '#8f8296', '#2a1218', .35, 2); }
+    },
+    loud: 1.5,
+    sound: one('hellpit', 1.75, p => {
+      p.noise('lowpass', 600, 120, .6, 1.2, { a: .03, grain: 1400 }); p.drop(46, 1.2, .25, { dirt: 3 });
+      for (let i = 0; i < 12; i++) p.struck('steel', rr(700, 2100), .55, { dl: .14 + i * .03, d: .06, hard: 2 });
+      p.say('aaa', [520, 300], .35, .6, { dl: .52, size: 1.2 }); p.noise('highpass', 2400, 6000, .3, .6, { dl: .62, a: .15, grain: 900 }); p.drop(55, 1.3, .2, { dl: .92 });
+      p.struck('wood', 420, .8, { dl: 1.08, d: .08, hard: 2 }); p.struck('wood', 520, .8, { dl: 1.17, d: .08, hard: 2 }); p.say('oae', [90, 140, 60], .18, 1.5, { dl: 1.28, size: .6, rough: 1 }); p.tone('sine', 300, 900, .05, .6, { dl: 1.66 });
+    }),
+  },
+  // arms out of the ink, a good shake, under it goes. One comes back up to show off a fish
+  kraken: {
+    T: 1.75, props: ['p_tent', 'p_keye', 'p_iris', 'i_fish', 'i_bubble'],
+    go(t) {
+      const { sc, cols, p, c, r } = this, rise = back(ss(t, .04, .3)), pull = ss(t, .78, 1.04), a = this.facing(p);
+      this.st.fx = 'stun'; this.still = t > .72;
+      if (this.at(0)) { this.spot(p, cols[2], 6); this.ring(p, 3.4, .35, cols[0], 1); }
+      if (this.at(.5)) this.spot(A.copy(p).addScaledVector(r, .9), '#1a1670', 3);
+      // it has hold of it, and shakes it like a money box
+      const shake = ss(t, .34, .42) * (1 - ss(t, .72, .8)), q = sin(t * 34);
+      this.off.x = r.x * q * .45 * shake * sc; this.off.z = r.z * q * .45 * shake * sc; this.rot.z = q * .3 * shake;
+      this.off.y = (.55 * ss(t, .3, .45) + .15 * abs(q) * shake - 4 * pull * pull) * sc;
+      this.above(this.floor + .02);
+      this.paint(cols[2], .6 * pull, .6, .2);
+      for (let i = this.rate(shake > .5 ? 14 : 0); i--;) this.toss(['b_button', 'a_coin'], 1, { p: this.c, s: 1.8, up: 7, out: 4 });
+      for (let i = 0; i < 4; i++) {
+        const w = i * PI / 2 + .75, s = 11 * sc * rise * (1 - ss(t, .98 + i * .02, 1.14 + i * .02)), d = (1.5 - .45 * ss(t, .26, .4)) * sc, sway = .3 * sin(t * 7 + i * 2) * (1 - shake);
+        if (s < .1) continue;
+        // curls towards the middle
+        Q.setFromEuler(E.set(sway * .4 + .08 * q * shake, Math.atan2(-cos(w), -sin(w)) + .85, sway * .3, 'YXZ'));
+        propQ('p_tent', R.set(p.x + cos(w) * d + this.off.x * .6, this.floor - .2 * sc - .6 * pull * sc, p.z + sin(w) * d + this.off.z * .6), Q, s * .6, s, s * .85);
+      }
+      for (let i = this.rate(t < 1.6 ? 12 : 0); i--;) { const w = rr(0, TAU), d = rr(.2, 1.4) * sc; prop('i_bubble', p.x + cos(w) * d, this.floor + .12, p.z + sin(w) * d, 0, a, 0, rr(1.5, 3.5) * sc); }
+      if (this.at(1.04)) { this.hide(); this.shake(.3); B.copy(p).setY(this.floor + .2); this.ring(B, 3.8, .35, cols[0], 1); this.cubes(B, 20, ['#1a1670', cols[2], cols[0]], .18, 8); }
+      // last look: the eye peeps out, and one arm holds up what it found
+      const eye = back(ss(t, 1.1, 1.24)) * (1 - ss(t, 1.62, 1.72));
+      if (eye > .02) {
+        const s = 6.5 * sc * eye, x = p.x - r.x * .7 * sc, y = this.floor + lerp(-.6, .45, eye) * sc, z = p.z - r.z * .7 * sc, blink = t > 1.44 && t < 1.5;
+        Q.setFromEuler(E.set(-.15, a, 0));
+        propQ('p_keye', R.set(x, y, z), Q, s, blink ? s * .18 : s, s);
+        if (!blink) prop('p_iris', x, y, z, -.15, a + .45 * sin(t * 13), 0, s);
+        const h = 10 * sc * eye, wav = .3 * sin(t * 16), tx = p.x + r.x * .8 * sc, tz = p.z + r.z * .8 * sc;
+        Q.setFromEuler(E.set(0, a + PI / 2, wav, 'YXZ'));
+        propQ('p_tent', R.set(tx, this.floor - .15 * sc, tz), Q, h * .75, h, h);
+        prop('i_fish', tx - sin(wav) * .24 * h + r.x * .12 * sc, this.floor - .15 * sc + .25 * h, tz, 0, a + PI / 2, .5 * sin(t * 30), 6.5 * sc * eye);
+      }
+      if (this.at(1.68)) { B.copy(p).y += .3; this.ring(B, 2.4, .25, cols[0], 1); this.puffs(B, 6, '#3a34a0', cols[2], .3, 3); }
+    },
+    loud: 1.3,
+    sound: one('kraken', 1.75, p => {
+      p.tone('sine', 60, 150, .5, 1, { a: .2, stay: .8, vib: [8, 10] }); p.noise('lowpass', 1600, 300, .25, .8, { a: .04 });
+      for (let i = 0; i < 6; i++) p.tone('sine', i % 2 ? 420 : 300, i % 2 ? 700 : 520, .05, .8, { dl: .36 + i * .065 });
+      p.drops('brass', 2200, 7, .4, { dl: .4, gap: .055, d: .15 }); p.noise('bandpass', 500, 2000, .14, 1.2, { dl: .88, q: 4, a: .08 }); p.tone('sine', 500, 90, .12, 1.3, { dl: 1.02 });
+      p.say('uii', [150, 260, 390], .32, .8, { dl: 1.18, size: .7 }); p.tone('sine', 400, 1200, .05, .9, { dl: 1.66 }); p.room('tube', .35);
+    }),
+  },
+  // prestige
+  // time runs backwards for it, in jerks. Then three ticks, and it is all wheels
+  rewind: {
+    T: 1.75, props: ['q_cdial', 'q_chand', 'q_cbig', 'q_csmall'],
+    go(t) {
+      const { sc, cols, c, p, r, off } = this, q = this.facing(p), TICK = [1.0, 1.18, 1.36];
+      // in jerks: up and back along the way it came
+      const k = floor(ss(t, .18, .92) * 9) / 9, beats = TICK.filter(h => t >= h).length;
+      this.pivot = 1.45; this.st.fx = 'stun'; this.still = t > .92;
+      off.copy(this.f).multiplyScalar(-1.1 * sin(k * PI) * sc); off.y = 1.5 * sin(k * PI) * sc; this.rot.x = -k * TAU;
+      this.paint(cols[0], .65 * ss(t, .05, .3), .9, .15); this.edge(cols[1]);
+      const since = beats ? t - TICK[beats - 1] : 9;
+      if (since < .09) { this.size.set(1.22, .8, 1.22); this.rot.z = (beats % 2 ? 1 : -1) * .16; } else this.rot.z = beats ? (beats % 2 ? 1 : -1) * .09 : 0;
+      // the great dial behind it, its hands racing the wrong way
+      const grow = back(ss(t, 0, .22)) * (1 - ss(t, 1.62, 1.74)), x = c.x - sin(q) * 1.1 * sc, y = c.y + .35 * sc, z = c.z - cos(q) * 1.1 * sc, S = 18 * sc * grow;
+      prop('q_cdial', x, y, z, 0, q, 0, S);
+      const turn = t < .92 ? k * 34 + t * 3 : 33 + beats * TAU / 12;
+      const hx = x + sin(q) * .25 * sc, hz = z + cos(q) * .25 * sc;
+      prop('q_chand', hx, y, hz, 0, q, turn, S); prop('q_chand', hx, y, hz, 0, q, turn / 12 + 1.9, S * .68);
+      for (let i = -1; i < 2; i += 2) prop(i < 0 ? 'q_cbig' : 'q_csmall', x + r.x * i * 2 * sc, y - (i < 0 ? 1 : -1.2) * sc, z + r.z * i * 2 * sc, 0, q, i * turn * .6, 7 * sc * grow);
+      for (let i = this.rate(t > .18 && t < .92 ? 30 : 0); i--;) this.fx?.cube?.({ p: A.copy(c).add(off), v: D.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)), s: .13 * sc, life: .3, c: pick(cols), g: 0 });
+      for (const h of TICK) if (this.at(h)) { B.copy(c); this.ring(B, 2.6, .18, cols[1], 0); this.shake(.08); }
+      if (this.at(1.52)) { this.ring(c, 3.6, .28, '#ffffff', 0); this.toss(['q_cbig', 'q_csmall', 'q_csmall'], 11, { p: c, s: 5, up: 9, out: 5 }); this.toss('q_chand', 3, { p: c, s: 6, up: 8 }); this.sparks(c, 16, cols, 15); this.puffs(c, 7, cols[1], cols[2], .4, 5); this.shake(.25); }
+      if (t >= 1.52) this.hide();
+    },
+    loud: .9,
+    sound: one('rewind', 1.75, p => {
+      for (let i = 0; i < 14; i++) p.struck('tin', 700 + i * 110, .5, { dl: .18 + i * .052, d: .04 });
+      p.tone('sawtooth', 180, 900, .72, .35, { dl: .18, a: .6, lp: 2400, flut: [19, .8] }); p.say('aoi', [180, 260, 520], .6, .5, { dl: .25, size: .9 });
+      [1.0, 1.18, 1.36].forEach((t, i) => { p.struck('wood', i % 2 ? 900 : 1500, 1.2, { dl: t, d: .07, hard: 2 }); });
+      p.struck('bell', 1175, 1, { dl: 1.52, d: .3 }); p.spring(260, .2, .8, { dl: 1.53, gap: .05 }); p.drops('brass', 1900, 9, .5, { dl: 1.55, gap: .02, d: .12 }); p.room('hall', .2);
+    }),
+  },
+  // three beats on a war drum it happens to be standing on, and the third one throws it out of the war
+  warband: {
+    T: 1.75, props: ['q_wdrum', 'q_wbanner', 'q_wskull'],
+    go(t) {
+      const { sc, cols, p, c, off, r } = this, HIT = [.26, .56, .9], q = this.facing(p), n = HIT.filter(h => t >= h).length;
+      const since = n ? t - HIT[n - 1] : 9, squash = since < .14 ? sin(since / .14 * PI) : 0, S = 11 * sc * back(ss(t, 0, .18)) * (1 - ss(t, 1.06, 1.16));
+      const topAt = .135 * S * (1 - .3 * squash);
+      if (S > .01) propQ('q_wdrum', R.set(p.x, p.y + .062 * S * (1 - .3 * squash), p.z), Q.setFromEuler(E.set(0, q, 0)), S * (1 + .18 * squash), S * (1 - .3 * squash), S * (1 + .18 * squash));
+      this.st.fx = 'stun';
+      // every beat throws it higher
+      let y = .135 * 11 * sc * ss(t, 0, .18);
+      if (n == 1) y = topAt + sin(clamp(since / .3, 0, 1) * PI) * .9 * sc;
+      if (n == 2) y = topAt + sin(clamp(since / .34, 0, 1) * PI) * 1.9 * sc;
+      if (n == 3) { const f = since; y = topAt + 17 * f * sc; off.addScaledVector(r, 5 * f * f * sc); this.rot.z = -f * 19; this.size.setScalar(max(.05, 1 - f * 1.6)); this.st.move = 'air'; }
+      off.y = y; this.pivot = 1.45;
+      if (squash && n < 3) this.size.set(1 + .3 * squash, 1 - .3 * squash, 1 + .3 * squash);
+      this.paint(cols[0], .25 * n, .2, since < .1 ? .5 : 0); this.edge(cols[1]);
+      HIT.forEach((h, i) => { if (this.at(h)) { B.copy(p).y = this.floor + .2; this.ring(B, 3 + i, .3, cols[i % 2], 1); this.cubes(B, 10 + i * 6, cols, .17, 5 + i * 2); this.puffs(B, 4 + i * 2, '#c9a878', '#6a4a34', .35, 4 + i); this.shake(.2 + i * .12); } });
+      if (this.at(1.36)) { this.hide(); B.copy(p).addScaledVector(r, 1.4 * sc).y = c.y + 4.2 * sc; this.sparks(B, 14, [cols[1], '#ffffff'], 12, 1.4); this.ring(B, 1.6, .22, '#ffffff', 0); }
+      // what is left is a flag over it, and a skull
+      if (t >= 1.08) {
+        const drop = ss(t, 1.08, 1.24), land = 1 - ss(t, 1.64, 1.74), wob = exp(-6 * max(0, t - 1.24)) * sin((t - 1.24) * 26) * (t > 1.24 ? .35 : 0);
+        prop('q_wbanner', p.x, this.floor + (1 - drop * drop) * 5 * sc, p.z, 0, q + 1.57, wob, 7.5 * sc * land);
+        prop('q_wskull', p.x + r.x * .8 * sc, this.floor + .38 * sc + (1 - ss(t, 1.2, 1.4) ** 2) * 4 * sc, p.z + r.z * .8 * sc, 0, q, .25, 5 * sc * land * ss(t, 1.2, 1.26));
+      }
+      if (this.at(1.24)) { B.copy(p).y = this.floor + .15; this.ring(B, 3.4, .3, cols[0], 1); this.spot(p, cols[0], 3.4); this.sparks(B, 10, [cols[1]], 10); this.shake(.25); }
+    },
+    loud: 1.4,
+    sound: one('warband', 1.75, p => {
+      [[.26, 90, 1], [.56, 78, 1.2], [.9, 62, 1.5]].forEach(([t, f, v]) => { p.struck('skin', f, v, { dl: t, d: .5, hard: 1.5 }); p.drop(f * .7, v, .14, { dl: t }); p.noise('bandpass', 800, 300, .05, v * .6, { dl: t, grain: 900 }); });
+      p.say('uaaa', [200, 520, 900], .45, .8, { dl: .93, size: .8 }); p.struck('glass', 3200, .4, { dl: 1.36, d: .2 });
+      p.struck('wood', 210, 1.3, { dl: 1.24, d: .3, hard: 2 }); p.noise('bandpass', 1200, 600, .25, .5, { dl: 1.28, flut: [14, .8] }); p.struck('wood', 760, .8, { dl: 1.42, d: .08 }); p.room('hall', .2);
+    }),
+  },
+  // it swells into a little sun, falls in on itself and goes off. One very small planet is left
+  nova: {
+    T: 1.75, air: 1, props: ['q_nsun', 'q_nshell', 'q_nplanet', 'q_nmoon', 'q_nflare'],
+    go(t) {
+      const { sc, cols, c, p, off, r } = this, up = ss(t, 0, .5), swell = ss(t, .08, .55), fall = ss(t, .72, .98), y = c.y + .9 * sc * up, q = this.facing(p);
+      this.st.fx = 'bubble'; this.still = t > .35; off.y = .9 * sc * up; this.pivot = 1.45;
+      this.paint(swell > .65 ? cols[1] : cols[0], .95 * ss(t, .05, .35), 0, .4 + .6 * swell); this.edge(cols[2]);
+      this.bend(4, c.x, y, c.z, swell, 1.25 * sc);
+      if (t >= .55) this.hide();
+      if (t >= .55 && t < 1.08) {
+        const s = (1.25 * (1 - fall) + .14) * sc, S = s / .09, sh = s / .122 * 1.06, gap = (.5 - .45 * ss(t, .55, .72)) * sc;
+        prop('q_nsun', c.x, y, c.z, t * 3, t * 5, 0, S, '#ffc060');
+        for (let i = -1; i < 2; i += 2) prop('q_nshell', c.x, y + i * gap, c.z, 0, t * 4 * i, i * PI / 2, sh);
+        for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + t * 4; prop('q_nflare', c.x + r.x * sin(a) * s, y + cos(a) * s, c.z + r.z * sin(a) * s, 0, q, -a, 7 * sc * (1 - fall)); }
+        for (let i = this.rate(t > .7 ? 70 : 0); i--;) { D.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(); this.fx?.spark?.({ p: A.set(c.x, y, c.z).addScaledVector(D, 3 * sc), v: D.multiplyScalar(-14), s: rr(.8, 1.5), life: .18, c: pick(cols), line: 1.5 }); }
+      }
+      if (this.at(1.1)) { B.set(c.x, y, c.z); this.ring(B, 6.5, .45, '#ffffff', 0); this.ring(B, 4.5, .35, cols[2], 0); this.ring(p, 5, .4, cols[0], 1); this.sparks(B, 30, cols, 22, 2); this.cubes(B, 24, cols, .18, 10); this.toss('q_nflare', 8, { p: B, s: 5, up: 7, out: 8, g: 6 }); this.spot(p, cols[3], 4); this.shake(.55); }
+      // the small one that is left drops, and bonks
+      if (t >= 1.12) {
+        const f = t - 1.12, low = this.floor + .5 * sc, yy = max(low, y - 16 * f * f), hop = f > .36 ? max(0, sin((f - .36) * 11)) * .5 * sc * max(0, 1 - (f - .36) * 2.4) : 0, s = 1 - ss(t, 1.64, 1.74), a = t * 11;
+        prop('q_nplanet', c.x, yy + hop, c.z, .35, t * 6, .3, 6.5 * sc * s);
+        prop('q_nmoon', c.x + cos(a) * .85 * sc, yy + hop + sin(a) * .3 * sc, c.z + sin(a) * .85 * sc, t * 3, 0, 0, 4 * sc * s);
+      }
+    },
+    loud: 1.3,
+    sound: one('nova', 1.75, p => {
+      p.tone('sine', 90, 520, .55, .8, { a: .4 }); p.say('oooi', [180, 240, 600], .55, .4, { dl: .05 });
+      p.tone('sawtooth', 300, 2600, .36, .4, { dl: .7, a: .3, lp: 5000 }); p.noise('highpass', 800, 7000, .36, .5, { dl: .7, a: .33 });
+      p.drop(38, 1.8, .5, { dl: 1.1, dirt: 4 }); p.noise('lowpass', 3000, 120, .5, 1.4, { dl: 1.1, grain: 3000 }); p.drops('glass', 3600, 8, .4, { dl: 1.25, gap: .04, d: .15 });
+      p.struck('wood', 480, .9, { dl: 1.48, d: .1 }); p.tone('sine', 700, 1300, .06, .6, { dl: 1.64 }); p.room('hall', .3);
+    }),
+  },
+  // one swing of a very large scythe. Its soul floats off waving, until two others come to fetch it
+  reap: {
+    T: 1.75, props: ['q_rscythe', 'q_rsoul', 'q_rskull'],
+    go(t, dt) {
+      const { sc, cols, p, c, r, off } = this, q = this.facing(p), CUT = .42;
+      this.st.fx = t > CUT ? 'stun' : null; this.still = t > .3;
+      const swing = ss(t, CUT - .08, CUT + .08), gone = 1 - ss(t, .72, .92);
+      if (gone > .01) {
+        const a = lerp(1.9, -1.1, swing) - .35 * ss(t, 0, .32) * (1 - swing), x = c.x + r.x * lerp(-1.5, 1.2, swing) * sc + sin(q) * .9 * sc, z = c.z + r.z * lerp(-1.5, 1.2, swing) * sc + cos(q) * .9 * sc;
+        prop('q_rscythe', x, c.y + .8 * sc, z, 0, q, a, 10 * sc * back(ss(t, 0, .22)) * gone);
+        prop('q_rskull', c.x - r.x * 2.6 * sc, c.y + (1.1 + .15 * sin(t * 7)) * sc, c.z - r.z * 2.6 * sc, 0, q + .4, -.15, 7 * sc * back(ss(t, .05, .25)) * gone);
+      }
+      if (this.at(CUT)) { for (let i = -1; i < 2; i += 2) { stick(C.copy(c).addScaledVector(r, -2.4 * sc), D.copy(c).addScaledVector(r, 2.4 * sc), .2 * sc, .2 * sc, '#ffffff'); } this.sparks(c, 18, cols, 18, 1.6); this.ring(c, 3, .22, cols[1], 0); this.shake(.25); this.twin(); }
+      if (t > CUT && t < CUT + .12) stick(C.copy(c).addScaledVector(r, -2.6 * sc), D.copy(c).addScaledVector(r, 2.6 * sc), .16 * sc, .16 * sc, cols[1]);
+      // the body stays behind, stiff as a plank, and goes over
+      const over = ss(t, .68, .98) ** 2;
+      this.rot.x = -PI / 2 * over; this.paint(cols[2], .8 * ss(t, CUT, .6), .1);
+      if (this.at(.98)) { this.puffs(B.copy(p).setY(this.floor + .3), 7, '#8a90b0', cols[2], .4, 4); this.shake(.12); }
+      const m = this.copy;
+      if (m) {
+        // the soul
+        const up = ss(t, CUT + .05, 1.2), away = ss(t, 1.34, 1.66), u = m.u, k = hue(cols[0]);
+        u.eS.value.set(k.r, k.g, k.b, .92); u.eZ.value.y = .85; this.edge(cols[1], 0, u);
+        this.bend(5, c.x, c.y, c.z, 0, r.x * .35 * sin(t * 7) * sc, (1.7 * up + 5 * away * away) * sc, r.z * .35 * sin(t * 7) * sc, .45 * sin(t * 9) * up, u);
+        u.eX.value.set(-r.z, 0, r.x).normalize();
+        const come = ss(t, .95, 1.3), y = c.y + (1.9 * up + 5 * away * away) * sc;
+        if (t > .95 && t < 1.68) for (let i = -1; i < 2; i += 2) {
+          const d = (1.05 + 2.5 * (1 - come)) * i * sc;
+          prop('q_rsoul', c.x + r.x * d, y + .25 * sin(t * 11 + i) * sc, c.z + r.z * d, 0, q - i * 1.2, i * .25, 8 * sc * come * (1 - ss(t, 1.58, 1.68)));
+        }
+      }
+      for (let i = this.rate(t > CUT && t < 1.4 ? 22 : 0); i--;) this.fx?.puff?.({ p: A.set(p.x + rr(-.7, .7) * sc, p.y + rr(.1, .7), p.z + rr(-.7, .7) * sc), v: D.set(0, rr(1.5, 3), 0), s: .16 * sc, life: .55, c: cols[0], c2: cols[2], op: .6 });
+      if (this.at(1.6)) { this.hide(); B.copy(c).y += 5 * sc; this.sparks(B, 12, [cols[0], cols[1]], 10); this.ring(B, 2, .14, cols[1], 0); }
+    },
+    loud: 1.1,
+    sound: one('reap', 1.75, p => {
+      p.noise('bandpass', 600, 5600, .22, 1.1, { dl: .24, a: .18, q: 3 }); p.struck('steel', 1900, .9, { dl: .42, d: .4, hard: 2 });
+      p.struck('bell', 110, 1.1, { dl: .46, d: 1.1 }); p.say('oooo', [330, 440, 390], .6, .6, { dl: .6, size: 1.3, breath: .6, vib: [6, 14] });
+      p.struck('wood', 180, 1, { dl: .98, d: .2 }); p.say('aae', [520, 700, 900], .3, .5, { dl: 1.3, size: 1.4 }); p.struck('bell', 2637, .4, { dl: 1.6, d: .12 }); p.room('hall', .45);
+    }),
+  },
+  // wings and a halo, it hopes. Then the hand comes down and flicks it off
+  judged: {
+    T: 1.75, air: 1, props: ['q_apalm', 'q_ahalo', 'q_awing'],
+    go(t) {
+      const { sc, cols, p, c, r, off } = this, q = this.facing(p), FLICK = .98, f = max(0, t - FLICK), up = ss(t, .05, .45), y = .8 * sc * up;
+      this.st.fx = t < FLICK ? 'bubble' : 'stun'; this.pivot = 1.45;
+      off.y = y + (f ? 9 * f * sc : .06 * sin(t * 9) * sc); off.addScaledVector(r, f * 19 * sc);
+      if (f) { this.rot.z = -f * 24; this.size.setScalar(max(.06, 1 - f * 1.7)); }
+      this.paint(cols[0], .5 * up, .9, .25 + (f && f < .1 ? .75 : 0)); this.edge(cols[1]);
+      // light from above
+      const beam = ss(t, 0, .12) * (1 - ss(t, .9, 1.05));
+      if (beam > .01) for (let i = -1; i < 2; i++) { C.copy(p).addScaledVector(r, i * 1.25 * sc); D.copy(C).y += 11 * sc; stick(C, D, (i ? .09 : .16) * sc * beam, (i ? .09 : .16) * sc * beam, i ? cols[2] : cols[1]); }
+      // tiny wings, and hope
+      const w = back(ss(t, .18, .4)) * (f ? max(0, 1 - f * 2) : 1), beat = sin(t * 22) * .45;
+      if (w > .01) for (let s = -1; s < 2; s += 2) prop('q_awing', c.x + off.x + r.x * s * .45 * sc, c.y + off.y + .3 * sc, c.z + off.z + r.z * s * .45 * sc, 0, s > 0 ? q : q + PI, beat, 2.6 * sc * w);
+      // its halo stays behind when it leaves, and drops
+      const fall = max(0, t - FLICK - .04), hy = max(this.floor + .18, c.y + y + 1.75 * sc - 26 * fall * fall), hop = fall > .36 ? abs(sin((fall - .36) * 12)) * .4 * sc * max(0, 1 - (fall - .36) * 2.5) : 0;
+      const halo = back(ss(t, .28, .46)) * (1 - ss(t, 1.64, 1.74));
+      if (halo > .01) prop('q_ahalo', c.x, hy + hop, c.z, PI / 2 - .25 - (fall > .36 ? .1 * sin(fall * 30) : 0), q, t * 2, 2.3 * sc * halo);
+      // the hand: down from the sky, thinks about it, and flicks
+      const come = ss(t, .38, .72), wind = ss(t, .72, .92), go = ss(t, FLICK - .05, FLICK + .03), leave = ss(t, 1.2, 1.5);
+      if (t > .36 && t < 1.52) {
+        const x = -2.5 - .7 * wind * (1 - go) + 1.6 * go, hyy = c.y + y + (1.1 + 8 * (1 - come) + 9 * leave * leave) * sc;
+        prop('q_apalm', c.x + r.x * x * sc, hyy, c.z + r.z * x * sc, 0, q, .55 + .16 * sin(t * 24) * (come >= 1 ? 1 - wind : 0) - .45 * wind * (1 - go) + 1.15 * go, 14 * sc);
+      }
+      for (let i = this.rate(t < 1 ? 24 : 0); i--;) this.fx?.cube?.({ p: A.set(p.x + rr(-1.2, 1.2) * sc, p.y + rr(0, 3) * sc, p.z + rr(-1.2, 1.2) * sc), v: D.set(0, rr(2, 5), 0), s: .09 * sc, life: .5, c: pick(cols), g: 0 });
+      if (this.at(.72)) this.ring(B.copy(c).setY(c.y + y), 3, .3, cols[0], 0);
+      if (this.at(FLICK)) { B.copy(c).y += y; this.ring(B, 4.5, .3, '#ffffff', 0); this.ring(B, 2.8, .25, cols[2], 0); this.sparks(B, 22, cols, 22, 1.8); this.toss('q_awing', 5, { p: B, s: 1.8, up: 6, out: 5, g: 5, drag: 1.5 }); this.shake(.55); }
+      if (this.at(1.48)) { this.hide(); B.copy(c).addScaledVector(r, 9.5 * sc).y += 5.5 * sc; this.sparks(B, 20, ['#ffffff', cols[0]], 14, 2); this.ring(B, 2.4, .24, '#ffffff', 0); }
+      if (t >= 1.48) this.hide();
+    },
+    loud: 1.5,
+    sound: one('judged', 1.75, p => {
+      for (const [k, v] of [[1, 1], [1.26, .7], [1.5, .6]]) p.say('aaaa', [330 * k, 333 * k], .9, .5 * v, { a: .25, size: .85, vib: [5.5, 5] });
+      p.tone('sine', 900, 300, .34, .4, { dl: .38, a: .25 }); p.tone('sine', 300, 520, .18, .5, { dl: .76 });
+      p.struck('wood', 900, 1.4, { dl: .98, d: .1, hard: 2 }); p.struck('brass', 131, 1.2, { dl: .98, d: .5 }); p.drop(55, 1.4, .25, { dl: .98 }); p.tone('sine', 400, 2400, .45, .6, { dl: 1.02, a: .02 });
+      p.struck('brass', 1400, .6, { dl: 1.38, d: .12 }); p.struck('bell', 3520, .6, { dl: 1.48, d: .2 }); p.struck('brass', 1500, .35, { dl: 1.6, d: .1 }); p.room('hall', .3);
+    }),
+  },
 };
-
 // for js/audio.js, which plays them as end_hole and so on
 export const SOUNDS = {};
 for (const k in ENDS) SOUNDS['end_' + k] = { sound: ENDS[k].sound, limits: { lim: [.12, 3], loud: ENDS[k].loud, reach: 22, prio: 2.6 } };
