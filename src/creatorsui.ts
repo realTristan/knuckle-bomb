@@ -96,7 +96,11 @@ function levels() {
     );
     row.append(box);
   }
-  return add(el('div'), row, el('p', 'cr-note', 'Each level also has everything of the levels before it. Whoever splats you online gets a pet.'));
+  return add(
+    el('div'),
+    row,
+    el('p', 'cr-note', 'Each level also has everything of the levels before it. Whoever splats you online gets a pet.'),
+  );
 }
 function step(n: number, title: string, done: boolean, open: boolean, ...kids) {
   const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' done' : '')),
@@ -463,15 +467,14 @@ export function init(g, menu: HTMLElement) {
     true,
   );
   G.creators = { open };
-  const entry = button('white gl-movebtn cr-entry', '', open, 'open');
+  // on the home page, next to the secret code
+  const entry = button('cr-entry', '', open, 'open');
+  entry.className = 'cr-entry';
   entry.innerHTML = YT;
-  entry.append('Creator program');
-  menu.querySelector('.settings .scroll').append(entry);
-  G.on('screen', ({ s }) => {
-    if (s == 'settings') {
-      entry.hidden = G.mode != 'menu' || !C.live();
-    }
-  });
+  entry.append('Creators');
+  entry.dataset.tip = 'YouTube creators get rewards';
+  entry.hidden = !C.live();
+  menu.querySelector('.corner').append(entry);
   G.on('started', () => {
     shut(panel);
     shut(hello);
