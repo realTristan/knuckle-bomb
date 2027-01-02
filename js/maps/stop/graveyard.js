@@ -6,7 +6,7 @@ import { IRON, WOOD, word, flat, disc, snag, weed, skeleton } from './kit.js';
 
 // moonstone, moss, violet slate and candle light
 const STONE = ['#a2a6c4', '#8a8eb0', '#b6b9d2'], TRIM = '#d9d4e4', SLATE = '#54467e', MOSS = '#5f8a6c', FLAG = '#6e6a8c';
-const GLASS = '#c58cff', AMBER = '#ffb347', WAX = '#f3e8cc', DIRT = '#5a4452', PIT = '#1b1028', BONE = '#efe6cf', BRONZE = '#c89445';
+const GLASS = '#c58cff', AMBER = '#ffb347', WAX = '#f3e8cc', DIRT = '#5a4452', PIT = '#1b1028', BRONZE = '#c89445';
 // calm walls: one stone, a stray lighter one, and moss only at the foot
 const stones = (x, y, z) => { const h = hash(5, x * 31 + y * 7 + z); return y == 0 ? h < .35 ? MOSS : STONE[1] : STONE[h < .1 ? 2 : 0]; };
 

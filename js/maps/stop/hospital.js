@@ -2,7 +2,7 @@
 import { Plan, Batch, rise, tidy, mats, CREAM } from '../../world/build.js';
 import { STEEL, IRON, frame, word, tube, flat, disc, weed, skeleton } from './kit.js';
 
-const WHITE = '#fff1ee', TEAL = '#46a6a6', DEEP = '#2f6f73', BLOOD = '#d8404f', DARK = '#33405c', PANE = '#5f79ab', BONE = '#f1e7cf', SHEET = '#dcefe9';
+const WHITE = '#fff1ee', TEAL = '#46a6a6', DEEP = '#2f6f73', BLOOD = '#d8404f', DARK = '#33405c', PANE = '#5f79ab';
 const TAR = '#565b74', TILE = '#b9d6cc', NEON = '#ff4256', TUBE = '#dffff4';
 // the walls of the house: x0..x1, z0..z1 are their outer cells. A floor every 5, the roof is walked on at 15
 const X0 = 66, X1 = 85, Z0 = 66, Z1 = 81;
