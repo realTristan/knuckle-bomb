@@ -3,7 +3,7 @@
 const run = require('./run.js'),
   real = process.argv.includes('real'),
   assert = require('assert');
-const SKIP = real ? '' : '&skip=input,world,fx,audio,player,vehicles,weapons,monkes,bots,chaos,ui,locker';
+const SKIP = real ? '' : '&skip=input,world,fx,horror,audio,player,vehicles,weapons,monkes,bots,chaos,ui,locker';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (name, f, ms = 15000) => {
   const t = Date.now();
@@ -616,6 +616,9 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
       humans(y) === 2 &&
       y.pl.every((q) => q.score < 9)
     );
+  }).catch(async (e) => {
+    for (const p of [hostTab, guest]) console.log(JSON.stringify(await see(p)).slice(0, 700));
+    throw e;
   });
   ok('rematch');
   for (const p of [A, C]) await p.evaluate(() => G.net.leave());

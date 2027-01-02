@@ -55,7 +55,10 @@ export function receive(id, text) {
   // this page was not in that match yet. So that sync is read first
   const i = isHost ? m[2].findIndex((e) => e?.[0] === 'sync' && (!S.on || e[1]?.round !== S.round)) : -1;
   if (i > 0) {
-    m[2].unshift(...m[2].splice(i, 1));
+    const [first] = m[2].splice(i, 1);
+    // an older sync in the same frame still tells of the last round: after this one it would throw us back into it,
+    // and a host who starts over again and again is taken for a cheat
+    m[2] = [first, ...m[2].filter((e, n) => n >= i || e?.[0] !== 'sync')];
   }
   const hits = [];
   for (const e of m[2]) {
