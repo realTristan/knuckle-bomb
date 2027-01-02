@@ -96,11 +96,10 @@ const TANKS = [
 function leg(m, b, legs, x, z, h, y0 = 0) {
   fix(m, x, y0, z, 1, h - y0, 1);
   legs.push([x, z, y0, h]);
-  for (let y = y0; y < h; y++) {
-    b.thing('mapsa_strut', x + 0.5, y, z + 0.5);
-  }
-  for (let y = y0 + 1; y < h; y += 3) {
-    b.thing('mapsa_strut_band', x + 0.5, y, z + 0.5);
+  for (let y = y0; y < h;) {
+    const tall = h - y >= 3;
+    b.thing(tall ? 'mapsa_strut3' : 'mapsa_strut', x + 0.5, y, z + 0.5);
+    y += tall ? 3 : 1;
   }
 }
 function drill(m, b) {
