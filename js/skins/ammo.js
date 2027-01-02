@@ -130,6 +130,17 @@ const LIST = {
     hit: [['i_ruler', .6, .13, 6, 'fall'], ['i_pencil', .7, .12, 7, 'fall'], ['cube', 5, .07, 7, 'fall']], shed: ['cube', 1.4, .05, 1.4, 'still'] },
   'Gold finish': { pal: ['#fff3b0', '#ffc21f', '#a35a08'], m: 'i_star', r: .22, f: 'w', spin: 16, line: ['dash', { w: .9, full: 1 }], flash: 'i_star',
     hit: [['i_star', 4, .14, 6, 'fall'], ['a_coin', 2, .09, 6, 'fall'], ['ring', 1, 1.1]], shed: ['i_star', 1, .07, 1.4, 'fall'] },
+  // prestige
+  Clockwork: { pal: ['#fff0c0', '#e0a436', '#5a3018'], m: ['q_cbig', 'q_csmall'], f: 'w', r: .24, spin: 13, step: 1, line: ['helix', { n: 2, amp: .13, w: .45, turns: 3 }], flash: 'q_cdial',
+    hit: [['q_csmall', 4, .11, 7, 'fall'], ['q_chand', 2, .17, 5, 'sway'], ['q_cdial', 1, .34, 0, 'pop']], shed: ['q_csmall', 1.2, .06, 1.4, 'fall'] },
+  Warlord: { pal: ['#fff0d0', '#ff4632', '#3a1414'], m: 'q_wskull', r: .25, path: 'hop', line: ['tear', { amp: .14, w: 1 }], flash: 'q_wspikes',
+    hit: [['q_wtrophy', 2, .13, 7, 'fall'], ['q_wspikes', 3, .11, 8, 'fall'], ['cube', 6, .09, 7, 'fall'], ['splat', .7, 1.2]], shed: ['cube', 2.4, .06, 1.4, 'fall'] },
+  Supernova: { fire: 1, pal: ['#fff3b0', '#ff7ae0', '#2a0f5e'], m: ['q_nsun', 'q_nplanet', 'q_nmoon'], r: .24, spin: 7, path: 'spiral', line: ['helix', { n: 3, amp: .15, w: .5 }], flash: 'q_nflare',
+    hit: [['q_nflare', 3, .17, 4, 'pop'], ['q_nmoon', 2, .09, 7, 'fall'], ['spark', 8, 1.1, 15, 'out'], ['ring', 1, 1.4]], shed: ['q_ncomet', 2, .09, 1.4, 'out'] },
+  Reaper: { pal: ['#e8fff4', '#6affc0', '#1a1e3a'], m: 'q_rsoul', r: .27, path: 'wave', line: ['wave', { n: 2, amp: .16, w: .6, full: 1 }], flash: 'q_rscythe',
+    hit: [['q_rscythe', 1, .4, 0, 'pop'], ['q_rsoul', 3, .15, 2, 'float'], ['puff', 3, .24, 2, 'float']], shed: ['q_rsoul', 1.5, .07, 1.4, 'float'] },
+  'Ape god': { pal: ['#fff6c0', '#ffc21f', '#b01c9a'], mix: ['#ffe27a', '#ff4fb0', '#ffffff'], m: 'q_amask', r: .34, line: ['ribbon', { n: 4, gap: .08, w: .6, full: 1 }], flash: 'q_ahalo',
+    hit: [['q_apalm', 1, .55, 0, 'drop'], ['q_ahalo', 1, .5, 0, 'pop'], ['q_awing', 4, .19, 3, 'sway'], ['ring', 1, 1.8], ['spark', 8, 1.2, 16, 'out']], shed: ['q_awing', 2, .09, 1.4, 'sway'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);
