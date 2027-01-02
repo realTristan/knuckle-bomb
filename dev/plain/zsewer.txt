@@ -26,3 +26,25 @@ js/maps/subway/sewer.js | b.box(SLIME2, .16 | slime dripping down the wall
 js/maps/subway/sewer.js | .beam(INK, .03, [x, 4, 54.5] | short cable of a hanging lamp
 js/maps/subway/sewer.js | b.rope(INK, .025, [ax, ay, az] | wire of the bulb string
 js/maps/subway/sewer.js | lights.ball([DUCK, FOAM, '#ff9a5a'] | light spots on a wire
+# the bunker
+js/maps/subway/bunker.js | b.beam(INK, .16, hose[i - 1] | fuel hose on the floor
+js/maps/subway/bunker.js | const puff = new Batch().ball('#e9f4ee' | cold steam
+js/maps/subway/bunker.js | b.beam(INK, .08, [x + .7, .15, z] | cable from the button to the rocket
+js/maps/subway/bunker.js | n.box('#ff5340', w, h | the digits of the countdown
+js/maps/subway/bunker.js | s.beam(METAL, .08, [73, 5, -58.5] | flag pole, the flag and its head are models
+js/maps/subway/bunker.js | on.box(['#1d6b48' | lit glass of the screens, the console round them is a model
+js/maps/subway/bunker.js | const line = (c, p, q) => on.beam | drawings on the screens
+js/maps/subway/bunker.js | if (kind == 0) { for | drawings on the screens
+js/maps/subway/bunker.js | on.box(SLIME, .22 | bar chart drawn on a screen
+js/maps/subway/bunker.js | const sweep = new Batch() | sweep line of the radar screen
+js/maps/subway/bunker.js | box('#ffe7a8', 7, .08, .3 | light strip under the roof
+js/maps/subway/bunker.js | const bubble = new Batch() | bubbles in the tanks
+js/maps/subway/bunker.js | b.box((i + n * 4) % 2 ? HAZ : INK | hazard paint on the wall
+js/maps/subway/bunker.js | b.box(DARK, l, .18, 1, x, 3.87 | coping of the wall
+js/maps/subway/bunker.js | new TorusGeometry(.32, .03, 3, 8) | coil of wire along the wall
+js/maps/subway/bunker.js | rail.beam(HAZ, .06 | guard rail of the bridge
+js/maps/subway/bunker.js | rail.beam(HAZ, .07 | guard rail of the bridge
+js/maps/subway/bunker.js | l.box(i % 2 ? INK : HAZ | hazard paint on the lintels
+js/maps/subway/bunker.js | b.rope(INK, .025, [RX, 10.2 | wire of the bulb strings
+js/maps/subway/bunker.js | b.beam(DARK, .1, [x, 0, z], [x, y, z] | thin poles that carry the bulb wires
+js/maps/subway/bunker.js | lights.ball([HAZ, '#ff6a50', SLIME] | light spots on a wire
