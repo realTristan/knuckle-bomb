@@ -77,8 +77,7 @@ export function over() {
   if (m.done || !res || G.phase != 'results' || !res.ranks.some((r) => r.id == G.me)) {
     return;
   }
-  const mode = G.mode,
-    D = G.rules.duel;
+  const mode = G.mode;
   const t = G.rules.take.t,
     off = () => {
       m.done = true;
