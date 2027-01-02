@@ -47,7 +47,7 @@ export const HTML = `
     ]
       .map(([k, n]) => `<button data-act="${k}" data-to="${k}" data-snd="open">${n}</button>`)
       .join('')}</nav>
-    <button class="bunch" data-act="road" data-snd="open" data-tip="Your bananas">${ico('banana')}<b></b></button>
+    <button class="bunch" data-act="road" data-snd="open" data-tip="Bananas you won. Spend them here">${ico('banana')}<b></b></button>
     <div class="who"><div class="myid"><button class="myrank" data-act="rank" data-snd="open"></button>${NAMEBOX}<button class="roll" data-act="roll" aria-label="Roll a new name" data-tip="Random name">${ico('dice')}</button></div>
       <button class="btn ink sq dn-homebtn" data-act="den" data-snd="open" aria-label="Hideout" data-tip="Your hideout"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1c1230" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 13h3l1 10h-5z" fill="#e0a463"/><path d="M5 9h14v7H5z" fill="#ffcb1f"/><path d="M3 10l9-8 9 8z" fill="#ee2f78"/><path d="M10 16v-3a2 2 0 0 1 4 0v3z" fill="#1c1230"/></svg></button>
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
@@ -114,7 +114,7 @@ ${Object.entries(HALL)
       tog('blood', 'Blood', 'Red drops, only on your screen'),
     ),
     group('Sound', slide('vol'), slide('music')),
-    group('Game', picks('bots'), tog('chat', 'Quick chat', 'T, or d-pad down')),
+    group('Game', picks('bots'), tog('chat', 'Quick chat', 'Short lines and stickers')),
     group('Accessibility', picks('blind'), picks('big'), tog('calm', 'Less motion', 'Calmer screens and effects')),
   ].join('')}</div>
     <div class="cfk" hidden><div class="cfk-top"><h3>Keys</h3><button class="btn ink cfk-reset" type="button">Reset</button><button class="btn yel" data-act="keysdone" data-snd="back">Done</button></div><dl class="keys"></dl></div></div>
