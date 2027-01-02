@@ -32,7 +32,8 @@ let X = null, G = null, S = null, M = null, hud = null, flushT = 0;
 const targets = [], parts = [], minis = [], atks = [], down = new Map(), pending = new Map(), T = V(), T2 = V(), A = V(), B = V(), botGo = V();
 const num = (x, d = 0) => (typeof x == 'number' && isFinite(x) ? x : d);
 const P = id => G.players.get(id);
-const play = (n, p) => G.audio?.play?.(n, { p });
+// without a place it is news for everybody, heard like my own
+const play = (n, p) => G.audio?.play?.(n, p ? { p } : { own: true });
 const standing = p => p.alive && !p.dummy;
 const broken = () => { let n = 0; for (let i = 0; i < CORE; i++) if (S.f[i] <= 0) n++; return n; };
 const phase = () => (broken() >= CORE ? 3 : broken() >= 2 ? 2 : 1);
@@ -359,11 +360,13 @@ function lead(dt) {
     S.cd = age + (ph == 3 ? 2.8 : ph == 2 ? 3.4 : 4.2) + Math.random();
   }
   if ((S.shotCd -= dt) <= 0) {
-    S.shotCd = ph == 1 ? 3 : 2.4;
-    const guns = [0, 1].filter(i => S.f[i] > 0), q = prey();
+    // whoever hovers out of reach of all the rest gets shot at more often
+    const high = [...G.players.values()].filter(p => standing(p) && p.p.y > 7), flier = high.length ? pick(high) : null;
+    S.shotCd = flier ? 1.3 : ph == 1 ? 3 : 2.4;
+    const guns = [0, 1].filter(i => S.f[i] > 0), q = flier || prey(), far = flier ? 1.1 : .4;
     if (guns.length && q && t > S.stag) {
       mid(targets[pick(guns)], A);
-      X.send('batk', { k: 'shot', p: [r1(A.x), r1(A.y), r1(A.z)], q: [r1(q.p.x + q.v.x * .4), r1(Math.max(0, q.p.y)), r1(q.p.z + q.v.z * .4)] });
+      X.send('batk', { k: 'shot', p: [r1(A.x), r1(A.y), r1(A.z)], q: [r1(q.p.x + q.v.x * far), r1(Math.max(0, q.p.y)), r1(q.p.z + q.v.z * far)] });
     }
   }
   // the helpers run at whoever is nearest
@@ -418,7 +421,7 @@ function size() {
   let n = 0;
   for (const p of X.people()) n += p.bot ? .6 : 1;
   S.max = Math.round((2600 + 1900 * Math.max(1, n)) * HARD[levelNow()]);
-  if (!S.deadAt && !down.size) S.lives = 3 + 2 * Math.max(1, X.people().length);
+  if (!S.deadAt && !down.size) S.lives = 3 + 2 * Math.max(1, X.people().filter(p => !p.bot).length);
 }
 // kept on the map, `edge` metres in
 const inX = (x, edge = 1) => r1(clamp(x, edge - G.world.bounds.x, G.world.bounds.x - edge));
@@ -508,14 +511,14 @@ function onAttack(d) {
       const x = num(d.v[i]), z = num(d.v[i + 1]);
       a.marks.push({ x, z, y: G.world.ground(x, z, 60), t: 1.6 + i * .07, hit: false });
     }
-    play('whistle', A.set(S.x, 8, S.z));
+    play('whistle');
     warn(d.i ? 'Take cover!' : 'Move!');
   } else if (d.k == 'grab') { a.b = d.b; if (d.b === G.me) warn('Run!'); }
-  else if (d.k == 'laser') { play('orbital_charge', A.set(S.x, 10, S.z)); warn('Laser!'); }
-  else if (d.k == 'leap') { play('siren', a.p); warn('Get clear!'); }
+  else if (d.k == 'laser') { play('orbital_charge'); warn('Laser!'); }
+  else if (d.k == 'leap') { play('siren'); warn('Get clear!'); }
   else if (d.k == 'stomp') warn('Jump!');
   else if (d.k == 'shot') { play('zap', a.p); G.fx?.explode?.(a.p, 1.3, { quiet: true }); }
-  else if (d.k == 'strike' && Number.isInteger(d.i) && PARTS[d.i]) { a.by = d.a; a.i = d.i; play('whistle', targets[d.i].p); }
+  else if (d.k == 'strike' && Number.isInteger(d.i) && PARTS[d.i]) { a.by = d.a; a.i = d.i; play('whistle'); }
   else return;
   atks.push(a);
 }
@@ -824,7 +827,7 @@ function update(dt) {
   if (ph != S.phase) {
     if (ph > S.phase && !S.deadAt) {
       X.say(ph == 2 ? 'Now it is angry' : 'The core is open', ph == 2 ? 'There goes the neighbourhood' : 'Finish it');
-      play('countdown', A.set(S.x, 8, S.z));
+      play('countdown');
       G.fx?.shake?.(.5);
       if (X.host) rearrange(ph);
     }
@@ -855,16 +858,18 @@ function dying(dt) {
   for (const q of ringOf(S.x, S.z, 3, 7, 8)) { G.fx?.explode?.(q, 4); G.fx?.confetti?.(q, 40); }
   for (const p of X.people()) G.fx?.banana?.(A.set(S.x, 8, S.z), 16, p.id);
   X.say('KABOOM', `+${PAY_WIN} bananas`);
-  play('win', A.set(S.x, 6, S.z));
+  play('win');
 }
 
 // ---------- going down and coming back ----------
 function onDie(d) {
   const p = S && P(d.id);
   if (!p || !pos(d.p)) return;
+  // bots spend no lives, or a person is out through no fault of their own
   const out = S.lives <= 0;
-  if (!out) S.lives--;
+  if (!out && !p.bot) S.lives--;
   const y = G.world.ground(d.p[0], d.p[2], d.p[1] + .5);
+  if (p.id !== G.me && !p.bot && G.self()?.alive) G.ui?.toast?.('Stand in the ring to lift ' + p.name, C.cyan);
   down.set(p.id, { x: d.p[0], y: y > d.p[1] - 4 ? y : d.p[1], z: d.p[2], at: G.time, up: false, out, lift: 0 });
 }
 // somebody stood by long enough
@@ -872,10 +877,14 @@ function onUp(d) {
   const p = S && P(d.a), q = p && down.get(p.id);
   if (!q || q.up || p.alive) return;
   q.up = true;
-  if (!q.out) S.lives++;
+  if (!q.out && !p.bot) S.lives++;
   play('power', V(q.x, q.y, q.z));
   X.put(p, V(q.x, q.y + .05, q.z), p.yaw);
 }
+// on the ground but coming back by myself
+const soon = p => !!down.get(p.id) && (!down.get(p.id).out || down.get(p.id).up);
+const fireTaken = p => !!p && !p.alive && down.has(p.id);
+const deadText = p => (down.get(p.id)?.out && !down.get(p.id).up ? 'A friend can get you up' : '');
 function respawn(p) {
   const q = down.get(p.id);
   if (q?.up) return { p: V(q.x, q.y + .05, q.z), yaw: p.yaw };
@@ -1000,7 +1009,7 @@ function draw() {
   const me = G.self(), d = me && !me.alive && down.get(me.id);
   if (hud.down.hidden == !!d) hud.down.hidden = !d;
   if (d) {
-    write(hud.downT, d.out ? 'Out' : 'Down');
+    write(hud.downT, d.lift > 0 ? 'Getting up' : d.out ? 'Out' : 'Down');
     put(hud.downFill, d.lift);
     write(hud.hint, G.time < S.cool ? 'Reloading' : 'Shoot: rocket strike');
   }
@@ -1013,7 +1022,7 @@ export default {
   coop: true, delay: DOWN,
   // friends can not hurt each other
   allow: () => false,
-  start, stop, update, onDie, respawn, over, bot, snapshot, restore, draw,
+  start, stop, update, onDie, respawn, soon, fireTaken, deadText, over, bot, snapshot, restore, draw,
   hud: makeHud,
   asks: ['bh', 'bc'],
   on: { bh: hits, bc: strike, bs: onState, bm: onMinis, batk: onAttack, bup: onUp },

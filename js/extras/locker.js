@@ -1,8 +1,9 @@
 // The Extras tab of the locker: dances, trails, stamps, entrances, pets and kits, each shown on the monke on the stage.
 import * as THREE from 'three';
 import { FITS, SKINS, skinOf } from '../core.js';
-import { owns, find } from '../road.js';
+import { owns, priceOf } from '../road.js';
 import { LISTS, KITS, STAMPS, danceKey } from './list.js';
+import { keyOf } from '../keys.js';
 import { art } from './pics.js';
 import { makeTrails, everyOf } from './trails.js';
 import { makeEntries } from './entries.js';
@@ -29,7 +30,7 @@ export function makeExtras(api) {
   }
   const worn = k => G.save.data[k] | 0;
   const has = (k, i) => !i || owns(k, String(i));
-  const price = (k, i) => (find(k + ':' + i)?.cost || 0).toLocaleString('en-US');
+  const price = (k, i) => priceOf(k + ':' + i).toLocaleString('en-US');
   // what the stage shows: the one worn, or the kit being looked at
   const shown = k => part == 'kit' ? kit && (k == 'trail' || k == 'dance') ? KITS[kit - 1][k] : k == 'pet' ? worn(k) : 0 : part == k ? worn(k) : k == 'pet' ? worn(k) : 0;
   const pieces = q => [['avatar', q.avatar], ['skin', q.skin], ['trail', q.trail], ['dance', q.dance]];
@@ -115,7 +116,14 @@ export function makeExtras(api) {
     }
     api.done(label());
   }
-  const label = () => part == 'kit' ? KITS[kit - 1]?.n || 'Kits' : LISTS[part][worn(part)]?.[0] || '';
+  // how to show off what is worn, for the two that are not seen by themselves
+  const how = () => part == 'dance' ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote')) : part == 'trail' ? ', others see it' : '';
+  // a kit with locked pieces says which the match will not have
+  const kitName = q => {
+    const tried = pieces(q).filter(([k, i]) => !owns(k, String(i))).map(([k]) => ({ avatar: 'outfit', skin: 'skin', trail: 'trail', dance: 'dance' })[k]);
+    return q.n + (tried.length ? `, only tried on: ${tried.join(', ')}` : '');
+  };
+  const label = () => part == 'kit' ? KITS[kit - 1] ? kitName(KITS[kit - 1]) : 'Kits' : (LISTS[part][worn(part)]?.[0] || '') + (worn(part) ? how() : '');
 
   // ---------- on the stage ----------
   function stamp(i) {

@@ -67,7 +67,7 @@ function counts() {
       ['Normal match', ...['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((n, i) => [n, w.places[i]])],
       ['1v1', ['Win', w.win], ['Lose', w.loss]],
       ['Horror', ['Win half your rounds', w.horror], ['Lose', 0]],
-      ['Extras', ['Each win in a row', 'up to +15'], ['Special matches', 'No points'], ['Tournaments', 'No points'], ['Zombies', 'No points'], ['Practice', 'No points']],
+      ['Extras', ['Each win in a row', 'up to +' + w.row], ['Special matches', 'No points'], ['Tournaments', 'No points'], ['Zombies', 'No points'], ['Practice', 'No points']],
     ].map(([name, ...rows]) => {
       const c = el('div', 'ccard'), l = el('ul');
       l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 || n == 'No points' ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));
@@ -206,7 +206,7 @@ function over() {
   const t = G.rules.take.t, off = why => { m.done = true; none = why; };
   if (G.cup?.on) { ranks.today(data()); G.save.write(); return off('Tournaments are not ranked'); }
   // a mode without rank points says nothing about them
-  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(''); }
+  if (G.variant || mode == 'zombie') { ranks.today(data()); G.save.write(); return off(G.variant && G.variants.id != 'adventure' ? 'Special matches are not ranked' : ''); }
   // somebody who came for the last seconds did not play it, and a rival who left before one round was done gave no fight
   if (mode != 'duel' && t <= LATE || mode == 'horror' && !m.rounds) return off('Too short to count');
   if (mode == 'duel' && D?.left && !Object.values(D.wins).some(n => n > 0)) return off('They left too early to count');
@@ -216,12 +216,29 @@ function over() {
   pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? survived() : res.won, draw: mode == 'duel' && res.winner == null, late: G.time - t > LEAVE, short: G.goal < 150 });
 }
 // leaving now is a last place or a lost 1v1. The first minute is free, and Horror has nothing to lose
-export const costly = () => !m.done && !G.watch?.viewer && !G.cup?.on && ['match', 'duel'].includes(G.mode) && G.phase == 'play' && !G.net?.waiting && G.rules.take.t > LEAVE;
+export const costly = () => !m.done && !G.watch?.viewer && !G.cup?.on && ['match', 'duel'].includes(G.mode) && !G.variant && G.phase == 'play' && !G.net?.waiting && G.rules.take.t > LEAVE;
 // I pressed Leave. A line that broke or a host that left never comes here
 export function quit() {
   if (!costly()) return;
   const n = Math.max(2, players().length);
   pay({ mode: G.mode, place: n, of: n, left: true, short: G.goal < 150 });
+}
+// closing or loading the page again is leaving too: noted now, paid at the next start
+function closing() {
+  if (!costly()) return;
+  const n = Math.max(2, players().length);
+  data().owes = { mode: G.mode, place: n, of: n, left: true, short: G.goal < 150, level: m.level, people: m.people };
+  G.save.write();
+}
+function settle() {
+  const o = data().owes;
+  if (!o) return;
+  delete data().owes;
+  // a 1v1 page that was loaded again goes back to its seat
+  let seat = null;
+  try { seat = sessionStorage.getItem('kb.seat'); } catch {}
+  if (!seat) ranks.after(data(), { ...o, ko: 0, koWas: 0 });
+  G.save.write();
 }
 function splat({ id, by }) {
   if (G.phase != 'play' || G.mode != 'match' && G.mode != 'duel') return;
@@ -261,6 +278,10 @@ export function init(g, menu) {
     b.focus({ preventScroll: true });
   };
   stats.init();
+  settle();
+  addEventListener('pagehide', closing);
+  // it was only put aside and came back
+  addEventListener('pageshow', e => { if (e.persisted && data().owes) { delete data().owes; G.save.write(); } });
   G.on('started', started);
   G.on('over', over);
   G.on('die', splat);

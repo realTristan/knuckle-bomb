@@ -86,6 +86,20 @@ const WHO = [
 ];
 export const endOf = skin => WHO[skin]?.[0] || null;
 
+// the short of it, for what has no monke to move (a zombie): the colours and the sound of the show, just as capped
+const lit = [];
+export function light(skin, p, size = 1) {
+  const who = WHO[skin], now = performance.now();
+  while (lit.length && now - lit[0] > 900) lit.shift();
+  if (!who || lit.length >= (G.low ? 2 : MOST) || G.cam.position.distanceTo(p) > FAR) return;
+  lit.push(now);
+  const [name, cols] = who, at = V(p.x, p.y + 1.4 * size, p.z);
+  G.audio?.play?.('end_' + name, { p: at, vol: .8 });
+  G.fx?.ring?.(at, 3 * size, .4, cols[0]);
+  for (let i = 14; i--;) G.fx?.cube?.({ p: V(at.x + rr(-.4, .4), at.y + rr(-.5, .5), at.z + rr(-.4, .4)), v: V(rr(-6, 6), rr(3, 11), rr(-6, 6)), s: rr(.12, .3) * size, c: pick(cols), life: rr(.6, 1.2), g: 24 });
+  for (let i = 10; i--;) { const d = V(rr(-1, 1), rr(-.3, 1), rr(-1, 1)).normalize(); G.fx?.spark?.({ p: at.clone(), v: d.multiplyScalar(rr(8, 15)), s: rr(1, 1.6), life: rr(.2, .4), c: pick(cols), drag: 3, line: 1.1 }); }
+}
+
 // ---------- bending and painting a monke, part of the shader of every body and idle unless eM says so
 // eM: x how it bends (0 not, see bent), y 1 = painted or cut. eD: middle and how far. eE, eX: depends on the bend
 // eS: colour and how much of it. eL: world plane, what lies under it is cut away. eV: colour of cut edges, and how wide that is

@@ -1,7 +1,8 @@
 // What the zombies look like: loose sculpted parts (tools/zombie.js), one drawing for all parts of a sort, posed here from what
 // each one is doing. Also their goo, dirt, rocks, the gates they come through, and when they are heard. Nothing here is known to the rules.
 import * as THREE from 'three';
-import { V, clamp, lerp, rr, pick } from '../core.js';
+import { V, clamp, lerp, rr, pick, skinOf, WEAPONS } from '../core.js';
+import * as Ends from '../skins/ends.js';
 import { toon, inkMat } from '../toon.js';
 import { KINDS } from './kinds.js';
 import * as more from './look2.js';
@@ -328,6 +329,9 @@ function events() {
     if (!p) return;
     splash(p, 1.3 * size, 10 * size | 0, size);
     play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });
+    // the skin of the gun that did it sends them off its own way
+    const by = G.players.get(d.by), skin = by?.look && Object.hasOwn(WEAPONS, d.w) ? skinOf(by.look, d.w) : 0;
+    if (skin) Ends.light(skin, p, size);
   });
   G.on('zpop', d => {
     const p = vec(d.p);

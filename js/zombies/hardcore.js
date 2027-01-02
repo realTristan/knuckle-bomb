@@ -21,7 +21,8 @@ export const on = () => {
   return o && 'hardcore' in o ? !!o.hardcore : !G.online && !!G.save.data.set.hardcore;
 };
 const defs = () => G.weapons?.defs || {};
-const melee = (k, d) => !!d.melee || k == 'glove';
+const swings = (k, d) => !!d.melee || k == 'glove';
+export const melee = k => !!defs()[k] && swings(k, defs()[k]);
 const cap = (p, w) => { const d = defs()[w], c = clipOf(p, w); return Math.round(clamp(Math.ceil(FIRE / d.cd), c * 2, c * 8)); };
 
 // ---------- rounds ----------
@@ -80,7 +81,7 @@ function tell() {
 
 // ---------- the rules of the weapons and of health, only while it is on ----------
 function harden() {
-  for (const [k, d] of Object.entries(defs())) if (!d.clip && !d.power && !melee(k, d)) { d.clip = 4; d.rel = 1.1; added.push(k); }
+  for (const [k, d] of Object.entries(defs())) if (!d.clip && !d.power && !swings(k, d)) { d.clip = 4; d.rel = 1.1; added.push(k); }
 }
 function soften() {
   for (const k of added) { delete defs()[k].clip; delete defs()[k].rel; }
@@ -93,7 +94,8 @@ function soften() {
   owned.clear();
 }
 function body(p) {
-  if (p.maxHp > HP) { p.fullHp = p.maxHp; p.maxHp = HP; }
+  // the Giant keeps his own health
+  if (p.maxHp > HP && !(p.giantT > G.time)) { p.fullHp = p.maxHp; p.maxHp = HP; }
   p.hp = Math.min(p.hp, p.maxHp);
   if (!G.mine(p)) return;
   // nothing heals by itself: the wait for it never ends (js/rules.js)
@@ -101,7 +103,7 @@ function body(p) {
   const s = state(p);
   if (p.ammo !== s.px) p.ammo = s.px;
   // nobody is ever helpless
-  if (p.load.length && p.load.length < 4 && !p.load.some(w => defs()[w] && melee(w, defs()[w]))) {
+  if (p.load.length && p.load.length < 4 && !p.load.some(melee)) {
     const w = Object.keys(defs()).find(k => defs()[k].melee);
     if (w) { G.assets?.want?.(w); p.load = [...p.load, w]; }
   }

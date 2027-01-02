@@ -44,6 +44,8 @@ function spark(o, max, skip, d) {
   for (const q of k.G.targets()) {
     if (!q.alive || skip.includes(q.id) || k.friend(skip[0], q) || k.riding(q)) continue;
     const v = k.centre(q, k.V()).sub(o), l = v.length(), c = d ? v.dot(d) / (l || 1) : 1;
+    // an unseen one is not sought out: only a straight aim up close finds it
+    if ((!d || l > 8) && k.G.powers?.hidden(q)) continue;
     if (l > max || d && c < (l < 3 ? .6 : .9)) continue;
     const s = l * (4 - 3 * c);
     if (s < bs && clear(o, q, l)) { bs = s; best = q; }
@@ -430,7 +432,7 @@ export default {
             const o = k.owner(s), more = k.live.filter(x => x.type == 'sticky' && x.by === s.by && x.t < s.t).length;
             if (!o?.alive || k.state(o).want < k.G.time - .02 || s.fuse <= 0 || more > 3) s.ring = .42;
           }
-          if (!s.mine && s.t - s.t0 > .15) s.ring ||= 9;
+          if (!s.mine && s.t - s.t0 > 2) s.ring ||= 9; // the owner may hold it long: a slow tick until then
           if ((s.tick -= dt) < 0) { s.tick = s.ring ? .17 : .4; k.sound(s.ring ? 'sticky_ring' : 'sticky_tick', s.p); if (s.ring) k.G.fx?.ring?.(s.p, 1.5, .2, '#ffcb1f', 0); }
           if (s.ring) { s.g.rotateZ(sin(s.t * 75) * .22); s.g.scale.setScalar(1 + .14 * abs(sin(s.t * 38))); if ((s.ring -= dt) <= 0) return k.boom(s, 2.9, 42, { direct: s.car ? null : s.on?.id, knock: .8 }); }
           if (!s.mine && s.t - s.t0 > 4) k.drop(s);
@@ -605,15 +607,23 @@ export default {
           for (const m of [glow[0], glow[1], k.basic('#fffdf0')]) g.add(new Mesh(rod, m));
           for (const m of [glow[1], k.basic('#fffdf0')]) g.add(new Mesh(dot, m));
         },
-        start(s) { s.till = k.G.time + .2; },
+        start(s) { s.till = k.G.time + .2; s.warm = s.since = s.zzt = 0; s.hot = null; },
         step(s, dt) {
           const o = k.owner(s); if (!o?.alive || k.G.time > s.till || o.w != 'laser') return k.drop(s);
+          // heating up is heard: a sizzle that climbs
+          if (s.warm > .15 && (s.zzt -= dt) < 0) { s.zzt = .16; k.sound('laser_hit', s.end, { pitch: .8 + s.warm, vol: .5 + .4 * s.warm, own: s.by === k.G.me }); }
           if ((s.tick -= dt) < 0 && s.end) { s.tick = .05; k.puff(s.end, { v: k.V(k.rr(-1, 1), k.rr(1, 2.5), k.rr(-1, 1)), s: k.rr(.12, .22), heat: 1.6, life: .2 }); if (s.n++ % 2) k.smoke(s.end, { v: k.V(0, 1.6, 0), s: .2, c: '#fff6e0', c2: '#a89a80', op: .4, life: .6 }); }
         },
         draw(s) {
           const o = k.owner(s); if (!o) return;
           const e = k.eyeOf(o, k.V()), d = k.aimOf(o, k.V()), w = k.rayWorld(e, d, 36).t, h = k.rayPlayers(e, d, w, s.by, .1), c = k.hitCar(e, d, h ? h.t : w, s.by);
-          const end = s.end = e.addScaledVector(d, c ? c.t : h ? h.t : w), at = k.muzzle(o, k.V()), go = end.clone().sub(at), l = go.length(), t = k.G.time, r = min(1, .3 + s.t * 9) * (1 + .12 * sin(t * 70)), q = s.g.children;
+          const end = s.end = e.addScaledVector(d, c ? c.t : h ? h.t : w), at = k.muzzle(o, k.V()), go = end.clone().sub(at), l = go.length(), t = k.G.time, q = s.g.children;
+          // the longer on one monke the hotter, as the harm in fire: every screen works it out for itself. Wider, and orange to white
+          const on = c ? null : h?.pl?.id ?? null;
+          if (on !== s.hot) { s.hot = on; s.since = t; }
+          s.warm = on === null ? 0 : min(1, (t - s.since) / .8);
+          const r = min(1, .3 + s.t * 9) * (1 + .12 * sin(t * 70)) * (1 + .8 * s.warm);
+          q[0].material = s.warm > .66 ? glow[1] : glow[0]; q[1].material = s.warm > .66 ? k.basic('#fffdf0') : glow[1];
           s.g.position.copy(at); k.face(s, go);
           q[0].scale.set(.17 * r, .17 * r, l); q[1].scale.set(.095 * r, .095 * r, l); q[2].scale.set(.045 * r, .045 * r, l);
           q[3].position.z = q[4].position.z = l; q[3].scale.setScalar(.3 * r * (1 + .2 * sin(t * 43))); q[4].scale.setScalar(.15 * r);

@@ -165,19 +165,28 @@ function float(raw) {
   const t = since += raw, still = calm.matches;
   if (box?.w != G.W || box.h != G.H) box = room();
   shade.visible = true; black.visible = false; spit.count = 0;
-  shade.set(mine ? '#07040f' : '#05030d', mine ? '#07040f' : '#05030d', mine ? 1 : .6, mine ? 1 : .2);
+  // who runs has things to do: after a moment the head goes up into the corner and the dark lifts
+  const away = mine ? 0 : span(t, 2, 2.6);
+  shade.set(mine ? '#07040f' : '#05030d', mine ? '#07040f' : '#05030d', mine ? 1 : .6 * (1 - away), mine ? 1 : .2 * (1 - away));
   rig.visible = G.assets.has(PARTS[0]);
   const h = SIDE / Math.min(1, cam.aspect), px = G.H / (2 * h);
   // a head is about 3.2 high with its horns and 3.3 wide with its ears
-  const s = Math.min(box.size / px / 3.2, 1.84 * h * cam.aspect / 3.3), grow = still ? 1 : back(t / .6);
+  let s = Math.min(box.size / px / 3.2, 1.84 * h * cam.aspect / 3.3), grow = still ? 1 : back(t / .6);
   skin(true);
   head.open(still ? .22 : .22 + Math.sin(t * 2.1) * .07);
   head.blink(1 - Math.abs(t % 2.6 - 2.4) / .1);
   shine.uniforms.k.value = .45;
-  const y = h - (box.top + box.size / 2) / px - .22 * s;
+  let y = h - (box.top + box.size / 2) / px - .22 * s, x = 0;
+  if (away) {
+    const size = Math.min(110, G.H * .22), small = size / px / 3.2;
+    x = (G.W / 2 - size * .7) / px * away;
+    y = mix(y, h - (76 + size / 2) / px - .22 * small, away);
+    s = mix(s, small, away);
+  }
   if (still) place(y, s, 0);
   else if (kind == 'puppet') { const f = Math.floor(t * 3); place(y, s * grow, 0, Math.sin(f * 2.1) * .45, Math.sin(f * 3.7) * .28, 0); head.open(Math.sin(t * 2) > .5 && Math.floor(t * 12) % 2 ? .55 : 0); }
   else place(y + Math.sin(t * 1.6) * .04 * s, s * grow, 0, Math.sin(t * 1.3) * .4 + Math.sin(t * 2.9) * .06, Math.sin(t * .7) * .06 + (kind == 'stalk' ? Math.sin(t * .5) * .3 : 0), Math.sin(t * .9) * .07);
+  rig.position.x = x;
 }
 
 // every frame, right after the game has been drawn (js/main.js)

@@ -1,5 +1,5 @@
 /* Comfort: weapon upgrade cards, the settings groups and Keys page, weapon hints, bigger text and colour blind */
-:root{--hs:1;--hp:#35c46a;--hp-low:#f2334d;--foe:#ff6a9d;--mark:#ffcb1f}
+:root{--hs:1;--hc:1;--hp:#35c46a;--hp-low:#f2334d;--foe:#ff6a9d;--mark:#ffcb1f}
 
 /* upgrades: every step has two cards next to each other */
 .lku-step{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:stretch}
@@ -33,14 +33,17 @@
 /* the hint of a weapon in hand, in the column of short messages */
 #cfh{display:flex;align-items:center;gap:11px;background:#231a3aed;border-radius:14px;padding:8px 16px 8px 10px;font:400 16px/1.2 var(--big);text-align:left;animation:pop .35s}
 #cfh b{font-weight:400}
-#hud:has(#banner:not([hidden])) #cfh,.scoped #cfh,.touch #cfh{display:none}
+#hud:has(#banner:not([hidden])) #cfh,.scoped #cfh{display:none}
+#cfh kbd svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.touch #cfh{font-size:13px;padding:5px 10px 5px 6px;gap:7px}
 @media(max-height:520px){#cfh{font-size:13px;padding:5px 11px 5px 7px;gap:8px}}
 
 /* bigger text: the HUD grows from its own corners. --hs stays 1 where there is no room (js/comfort.js) */
-body:not(.touch) .h-tl{scale:var(--hs);transform-origin:0 0}
-body:not(.touch) .h-tr{scale:var(--hs);transform-origin:100% 0}
-body:not(.touch) .h-bl{scale:var(--hs);transform-origin:0 100%}
-body:not(.touch) .h-br{scale:var(--hs);transform-origin:100% 100%}
+/* fingers have less room up right and down right, so only the left side grows there */
+.h-tl{scale:var(--hc);transform-origin:0 0}
+.h-bl{scale:var(--hc);transform-origin:0 100%}
+body:not(.touch) .h-tr{scale:var(--hc);transform-origin:100% 0}
+body:not(.touch) .h-br{scale:var(--hc);transform-origin:100% 100%}
 html.big body:not(.touch) .h-top{scale:var(--hs);transform-origin:0 0;width:min(480px,(100vw - 540px) / var(--hs))}
 html.big body:not(.touch) .h-bm{scale:var(--hs);transform-origin:0 100%}
 html.big body:not(.touch) .h-low{scale:var(--hs);transform-origin:0 100%;bottom:calc(108px * var(--hs))}
@@ -61,3 +64,32 @@ html.cb #feed li.me{box-shadow:inset 0 0 0 3px #fff}
 /* Less motion: what the system setting does (end of style.css), for the one in the game */
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 html.calm .gl-fall{display:none}html.calm .nick{animation:none!important}
+
+/* what has hold of you (js/status.js): the edge of the screen, the word over the crosshair, the fling charges under it */
+#stedge,#stw,#stf{pointer-events:none}
+#stedge[hidden],#stw[hidden],#stw [hidden],#stf[hidden]{display:none}
+#stedge{position:absolute;inset:0;--c:#8fe6ff;box-shadow:inset 0 0 70px 22px var(--c)}
+#stedge[data-k=ice]{background:radial-gradient(ellipse at center,transparent 45%,#bff2ff66 100%)}
+#stedge[data-k=bubble]{--c:#ff9cf0}
+#stedge[data-k=dance]{--c:#a35cff}
+#stedge[data-k=lift]{--c:#c9a2ff}
+#stedge[data-k=stun]{--c:#ffe14a}
+#stedge[data-k=burn],#stedge[data-k=shrink]{box-shadow:none}
+#stedge.hot::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;background:radial-gradient(ellipse 9% 90% at 8% 100%,#ffd21f,#ff6a10cc 45%,transparent 75%),radial-gradient(ellipse 7% 60% at 24% 100%,#ffd21f,#ff6a10cc 45%,transparent 75%),radial-gradient(ellipse 7% 60% at 76% 100%,#ffd21f,#ff6a10cc 45%,transparent 75%),radial-gradient(ellipse 9% 90% at 92% 100%,#ffd21f,#ff6a10cc 45%,transparent 75%),linear-gradient(transparent,#ff6a1088);animation:stfire .22s infinite alternate;transform-origin:50% 100%}
+#stedge.burst{animation:stburst .45s}
+@keyframes stfire{to{transform:scaleY(1.18);opacity:.8}}
+@keyframes stburst{0%{filter:brightness(2.2);transform:scale(1)}100%{transform:scale(1.18);opacity:.2}}
+#stw{position:absolute;left:50%;top:calc(50% - 84px);translate:-50% 0;display:flex;align-items:center;gap:9px;background:#231a3aed;border-radius:14px;padding:6px 14px;font:400 20px/1 var(--big);color:#fff;white-space:nowrap}
+#hud:has(#banner:not([hidden])) #stw{top:calc(50% + 60px)}
+#stw b{font-weight:400}
+#stw i{width:22px;height:22px;border-radius:50%;background:conic-gradient(#fff calc(var(--k)*360deg),#ffffff30 0);mask:radial-gradient(circle,transparent 5px,#000 6px)}
+#stw span{display:flex;align-items:center;gap:4px}
+#stw kbd{min-width:24px;height:24px;font-size:12px;padding:0 6px}#stw kbd.m{min-width:0;padding:0}#stw kbd svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#stw u,#stf u{width:8px;height:8px;border-radius:50%;background:#ffffff40;box-shadow:0 0 0 2px #1c1230;text-decoration:none}
+#stw u.on{background:#ff9cf0}
+#stf{position:absolute;left:50%;top:calc(50% + 48px);translate:-50% 0;display:flex;gap:8px}
+#stf u.on{background:#ffcb1f}
+#stw.no,#stf.no{animation:stno .3s}
+@keyframes stno{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+html.calm #stedge,html.calm #stedge::after,html.calm #stw.no,html.calm #stf.no{animation:none!important}
+.scoped #stf{display:none}

@@ -68,7 +68,8 @@ function deal() {
 }
 // host: slot i gets something new somewhere else. id took what was there
 function next(i, wait, id = null) {
-  const old = items.get(i), list = places(), k = deal();
+  // not under the lava of a map
+  const over = G.world.map?.flood?.() || 0, old = items.get(i), list = places().filter(s => s.y >= over), k = deal();
   if (!k || !list.length) return;
   let best = null, top = -1;
   for (let n = 0; n < 5; n++) {
@@ -107,10 +108,13 @@ function host() {
   for (const o of [...items.values()]) {
     if (G.time < o.at) continue;
     // nobody can get there or wants it
-    if (match && G.time - o.at > STAYS + o.i * 3) { next(o.i, 1); continue; }
+    if (match && (G.time - o.at > STAYS + o.i * 3 || G.world.map?.flood && G.world.hazard(o.p.x, o.p.y, o.p.z, G.time))) { next(o.i, 1); continue; }
     A.copy(o.p).y += 1.2;
     for (const q of G.players.values()) {
-      if (q.dummy || !touches(q, A) || G.vehicles?.of?.(q.id) || G.zombies?.isDown(q)) continue;
+      // a car picks one up for whoever drives it. A heart nobody needs stays
+      const car = G.vehicles?.of?.(q.id);
+      if (q.dummy || G.zombies?.isDown(q) || !(car ? q.alive && Math.hypot(car.p.x - A.x, car.p.z - A.z) < car.r + 1 && Math.abs(car.p.y - o.p.y) < 3 : touches(q, A))) continue;
+      if (o.k == 'heal' && q.hp >= q.maxHp && !q.st?.burn) continue;
       if (match) { next(o.i, rr(...BACK), q.id); G.rules?.addScore?.(q.id, 1, 'power'); }
       else { grant(q, o.k); o.at = G.time + 3; o.t = 0; }
       break;
@@ -353,8 +357,11 @@ function buildHud() {
 function name(k) {
   if (!hud) return;
   hud.name.textContent = POWERS[k].n; hud.name.style.color = POWERS[k].c;
+  const line = document.createElement('small');
+  line.textContent = POWERS[k].d; line.style.cssText = 'display:block;font-size:.55em';
+  hud.name.append(line);
   hud.name.style.animation = 'none'; void hud.name.offsetWidth; hud.name.style.animation = '';
-  label = performance.now() + 1080; hud.last = k;
+  label = performance.now() + 1600; hud.last = k;
 }
 function drawHud() {
   const p = G.self(), named = performance.now() < label;

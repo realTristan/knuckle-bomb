@@ -109,10 +109,12 @@ function points(base, i, level, people) {
   const n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
   return Math.round(n * (n < 0 ? LOSS[i] : people ? 1 : WEAK[level]?.[i] ?? 1)) || 0;
 }
+// the extra for wins in a row is worth less against weak bots too
+const inRow = (wins, i, level, people) => Math.round(Math.min(ROW_MOST, ROW * wins) * (people ? 1 : (VS[level] || VS.medium) * (WEAK[level]?.[i] ?? 1)));
 // what a finish is worth against these bots, before any extras. For the Rank page
 export const worth = (i, level, people) => {
   const f = n => points(n, i, level, people);
-  return { places: PLACE.map(f), win: f(DUEL.win), loss: f(DUEL.loss), horror: f(HORROR) };
+  return { places: PLACE.map(f), win: f(DUEL.win), loss: f(DUEL.loss), horror: f(HORROR), row: inRow(99, i, level, people) };
 };
 // result = { mode: match | duel | horror | practice, place, of, won, draw, left, people (others were there), level (of the bots),
 // late (came in the middle), short (first to 75), ko (best life this match), koWas (the best before it), day }. Changes d and says what changed, or null when nothing counts
@@ -132,7 +134,8 @@ export function after(d, result) {
   if (won) {
     rank.wins++;
     runs.win++;
-    if (runs.win > 1) lines.push([`${runs.win} wins in a row`, Math.min(ROW_MOST, ROW * runs.win)]);
+    const row = runs.win > 1 ? inRow(runs.win, now.i, level, people) : 0;
+    if (row) lines.push([`${runs.win} wins in a row`, row]);
     if (runs.win > runs.winBest) { runs.winBest = runs.win; if (runs.win > 1) streaks.push({ k: 'win', n: runs.win }); }
   } else if (!draw || left) runs.win = 0;
   const raw = from + lines.reduce((a, l) => a + l[1], 0);

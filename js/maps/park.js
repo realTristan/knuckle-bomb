@@ -98,6 +98,7 @@ function riding(R) {
     else { const c = R.logs(t)[r.i]; out.copy(c.p).addScaledVector(c.f, r.side * .7); out.y += .55; }
     return out;
   }
+  const hint = { key: '', text: 'Hop off' };
   const free = (p, q) => { for (const o of G.players.values()) if (o !== p && o.alive && o.p.distanceToSquared(q) < .3) return false; return true; };
   const take = (p, t, k, i, sides) => {
     for (const side of sides) { const r = { k, i, side, at: t, moved: false, x: 0, y: 0, z: 0 }; if (free(p, seat(r, t, at))) return r; }
@@ -139,12 +140,14 @@ function riding(R) {
   function carry(p, dt, jump) {
     const t = G.time;
     let r = riders.get(p);
+    // a ride grabs you: say how to get off
+    const tell = on => { if (p.id != G.me || !G.ui) return; if (on) { hint.key = G.input?.touch ? 'Jump' : G.input?.pad ? 'A' : G.input?.keyOf?.('jump') || 'Space'; G.ui.hint = hint; } else if (G.ui.hint === hint) G.ui.hint = null; };
     // a new match, or somebody put elsewhere
     if (r && (!p.alive || t < r.at - 1 || Math.hypot(p.p.x - r.x, p.p.y - r.y, p.p.z - r.z) > 2.5)) { riders.delete(p); r = null; }
-    if (!p.alive) return false;
+    if (!p.alive) { tell(false); return false; }
     if (!r) {
       r = board(p, t);
-      if (!r) { nudge(p, dt); return false; }
+      if (!r) { tell(false); nudge(p, dt); return false; }
       riders.set(p, r);
       G.audio?.play?.('clank', { p: p.p, vol: .6, own: p.id == G.me });
     } else {
@@ -161,9 +164,11 @@ function riding(R) {
           if (r.k == 'car') p.p.set(at.x, 0, 27.3); else if (r.k == 'tower') p.p.y = 0; else p.p.y += .2;
         }
         p.ground = false;
+        tell(false);
         return false;
       }
     }
+    tell(true);
     seat(r, t, p.p);
     r.x = p.p.x; r.y = p.p.y; r.z = p.p.z;
     p.v.set(0, 0, 0);
@@ -307,7 +312,8 @@ function blocks(P, m) {
 export function match() {
   const m = newMap('park', 44, 44, WAIT), P = [], b = new Batch(), g = new Batch();
   const R = machines(), on = riding(R);
-  Object.assign(m, { sky: SKY, hemi: HEMI, land: [47, 47], own: [], carry: on.carry });
+  // Small keeps the coaster's station inside
+  Object.assign(m, { sky: SKY, hemi: HEMI, land: [47, 47], own: [], carry: on.carry, minZ: 32 });
   blocks(P, m);
   m.plans = P;
   const cars = track(R, m, b), plate = tower(m, b), wet = flume(R, m, b), merry = carousel(m, b);

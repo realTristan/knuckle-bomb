@@ -468,6 +468,18 @@ function follow(m, p) {
   if (s.steer !== undefined) p.steer = num(s.steer, 0);
 }
 
+// what others hear of somebody moving. My own come from js/player.js
+function heard(m, p, move, raw) {
+  if (move == 'ride') { m.grounded = null; m.fall = 0; return; }
+  const ground = move != 'jet' && !!p.ground;
+  m.jetT = (m.jetT || 0) - raw;
+  if ((move == 'jet' || move == 'slide') && m.jetT <= 0) { m.jetT = .16; play(move, { p: m.vis, vol: move == 'jet' ? .45 : .6 }); }
+  if (m.grounded === true && !ground && p.v.y > 3 && move != 'jet') play('jump', { p: m.vis, vol: .5 });
+  if (m.grounded === false && ground && m.fall > 9 && move != 'slam') play('land', { p: m.vis, vol: clamp(m.fall / 30, .2, .8) });
+  m.fall = ground ? 0 : Math.max(m.fall || 0, -p.v.y);
+  m.grounded = ground;
+}
+
 // ---------- every frame ----------
 const topOf = p => tallOf(p.look);
 // detail by distance. rank 0 is the closest monke
@@ -566,6 +578,7 @@ function drawOne(m, p, dt, raw) {
   m.shot -= dt;
   m.fl = Math.max(0, m.fl - raw * 9);
   let move = ride ? 'ride' : p.move && p.move != 'ride' ? p.move : p.jet ? 'jet' : p.ground ? 'ground' : 'air';
+  if (!me && dt) heard(m, p, move, raw);
   // js/player.js calls a run along a wall 'climb' too. Only a run is this fast: legs going, gun up, leaning off the wall
   let lean = 0;
   if (move == 'climb' && Math.hypot(p.v.x, p.v.z) > 6.8) {
@@ -617,7 +630,7 @@ function drawOne(m, p, dt, raw) {
       if (m.gun.live) feed(m.gun, p, rel, state.fire);
       if (m.gear[0]?.visible) m.gun.animate?.(G.time);
     }
-    if (m.anim.step && dt && sc > 1.5) { play('land', { p: m.vis, vol: .8 }); G.fx?.shake?.(.22 * clamp(1 - m.d / 30, 0, 1)); }
+    if (m.anim.step && dt && sc > 1.5) { play('land', { p: m.vis, vol: me ? .5 : .8, own: me }); G.fx?.shake?.(.22 * clamp(1 - m.d / 30, 0, 1)); }
     else if (m.anim.step && dt && !me && m.d < 24 && m.anim.spd > 5) play('step', { p: m.vis, vol: .35 });
   }
   if (m.fl > .02) tint(m, WHITE, m.fl * .85);
@@ -663,7 +676,7 @@ export function init(g) {
   makeShared();
   tags = makeTags();
   Ends.init(G, { paint, fadeable, ice: { geo: ices.geometry, mat: ices.material }, bubble: { geo: bubbles.geometry, mat: bubbles.material } });
-  G.monkes = { snap, flash, get: id => M.get(id) || null, pose: (id, n) => M.get(id)?.anim.emote(n), emotes: EMOTES, colourOf, top: topOf, count: () => M.size };
+  G.monkes = { fadeable, endShows: () => { for (const m of M.values()) endShow(m); }, snap, flash, get: id => M.get(id) || null, pose: (id, n) => M.get(id)?.anim.emote(n), emotes: EMOTES, colourOf, top: topOf, count: () => M.size };
   G.on('hurt', onHurt);
   G.on('die', onDie);
   G.on('spawn', onSpawn);
@@ -698,7 +711,6 @@ function hideAll() {
   crown.visible = false;
   for (const o of [flames, ices, bubbles]) { o.count = 0; o.visible = false; }
   tags.begin(); tags.end();
-  Ends.begin(); Ends.end();
 }
 export function update(g, dt) {
   if (G.mode == 'menu') return;

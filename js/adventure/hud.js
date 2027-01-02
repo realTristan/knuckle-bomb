@@ -9,9 +9,19 @@ const el = (t, c, txt) => { const e = document.createElement(t); e.className = c
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v = V();
 
+const timed = S => S.m.par > 0 && S.m.goal.type != 'protect' && S.m.goal.type != 'survive';
+
 export function makeHud(root, S, lives) {
   const line = el('div', 'adv-line'), text = el('b', 'adv-goal', WHAT[S.m.goal.type](S.m)), count = el('span', 'adv-count'), hearts = el('div', 'adv-hearts'), bars = el('div', 'adv-bars');
   line.append(text, count);
+  // the time left for the second star, where that star is about time
+  const par = timed(S) ? el('span', 'adv-par') : null, time = el('span', '');
+  if (par) {
+    par.innerHTML = icon('star', '', 'inherit');
+    par.append(time);
+    par.dataset.tip = 'Time star';
+    line.append(par);
+  }
   hearts.innerHTML = HEART.repeat(lives);
   hearts.setAttribute('role', 'img');
   root.append(line, hearts, bars);
@@ -28,6 +38,12 @@ export function makeHud(root, S, lives) {
       if (S.of && g != 'boss') parts.push(`${Math.min(S.n, S.of)}/${S.of}`);
       if (S.gold) parts.push(`${Math.max(0, Math.round(S.gold.hp * 100))}%`);
       if (S.left > 0) parts.push(clock(Math.ceil(S.left)));
+      count.classList.toggle('hot', !!S.gold?.hot);
+      if (par) {
+        const left = Math.max(0, Math.ceil(S.m.par - (S.end ? S.time : G.time))), t = clock(left);
+        if (time.textContent != t) time.textContent = t;
+        if (!left && !par.classList.contains('lost') && !S.end) { par.classList.add('lost'); G.audio?.ui?.('error'); }
+      }
       const s = parts.join('  '), key = s + S.splats;
       if (key != was) {
         was = key;

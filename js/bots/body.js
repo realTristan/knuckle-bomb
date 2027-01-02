@@ -1,6 +1,6 @@
 // The same body the player has (js/player.js), driven by a few wishes instead of keys.
 import { G, V, arr, clamp, lerp, rr } from '../core.js';
-import { T, apart, jetTime } from '../player.js';
+import { T, apart, jetTime, slamCars, slamWall } from '../player.js';
 import { run as boost, spring } from '../powerups.js';
 import { FLOAT, LEAP, surface, swim, wet } from '../world/water.js';
 
@@ -46,6 +46,8 @@ function step(p, c, dt) {
   const stunned = p.stun > 0, bubble = has(p, 'bubble'), ice = has(p, 'ice') || !!W.slick?.(p.p);
   const ctl = stunned || bubble ? 0 : has(p, 'dance') ? .35 : 1;
   if (stunned) p.stun -= dt;
+  // an ice block slides, and that is all
+  if (has(p, 'ice')) { c.jump = c.jet = c.slam = false; c.slamY = c.wallT = 0; }
   c.slideCd -= dt;
   c.flingCd -= dt;
   c.slamT += dt;
@@ -66,8 +68,9 @@ function step(p, c, dt) {
   const h = Math.hypot(v.x, v.z);
   if (h > T.cap) setSpeed(v, T.cap + (h - T.cap) * Math.exp(-7 * dt));
   v.y = clamp(v.y, -46, 36);
-  const on = apart(p, dt, c.slamY > 0);
+  const on = apart(p, dt, p.giantS?.wind > 0 ? 'fist' : c.slamY > 0);
   if (on) {
+    if (c.slamY) land(p, c, 0, s);
     leave(p, c);
     snd('jump', p.p, .6, 1.3);
     G.monkes?.get?.(on.id)?.anim.pop(-7);
@@ -118,7 +121,6 @@ function jump(p, c, h, push) {
   c.hop = 1;
   c.jump = false;
   leave(p, c);
-  snd('jump', p.p, .4, rr(.95, 1.1));
 }
 function onGround(p, c, dt, x, z, push, ice, stunned) {
   const v = p.v;
@@ -140,7 +142,6 @@ function onGround(p, c, dt, x, z, push, ice, stunned) {
       c.slideCd = T.slideEvery;
       const to = Math.min(T.slideMax, Math.max(T.slideMin, h + T.slideBoost));
       if (push > .2 && h < T.run + 1) { v.x = x / push * to; v.z = z / push * to; } else setSpeed(v, to);
-      snd('slide', p.p, .6);
       h = Math.hypot(v.x, v.z);
     }
   }
@@ -313,7 +314,7 @@ export function fling(p, c, d) {
   eye.copy(p.p).y += p.eye * p.scale;
   let hit = null;
   for (const [r, f] of SIDES) {
-    hit = G.world.ray(eye, grab.set(-d.z * r + d.x * f, 0, d.x * r + d.z * f).normalize(), T.flingReach);
+    hit = G.world.ray(eye, grab.set(-d.z * r + d.x * f, 0, d.x * r + d.z * f).normalize(), T.flingReach * Math.max(1, p.scale));
     if (hit && hit.kind == 'block' && hit.n.x * d.x + hit.n.z * d.z > -.5) break;
     hit = null;
   }
@@ -344,16 +345,15 @@ function land(p, c, fall, s) {
   p.fuel = Math.min(1, p.fuel + .15);
   p.landT = G.time;
   p.landV = Math.max(0, fall);
-  if (fall > 9) snd('land', p.p, clamp(fall / 30, .2, .8));
   if (!c.slamY) return;
-  const k = clamp((c.slamY - p.p.y) / 14, .25, 1), R = T.slamR * (.8 + k * .5) * s;
+  const k = clamp((c.slamY - p.p.y) / 14, .25, 1), R = T.slamR * (.8 + k * .5) * Math.min(s, 1.5);
   c.slamY = c.slamT = 0;
-  snd('land', p.p, 1, .6);
-  G.send('slam', { p: arr(p.p), k: +k.toFixed(2) });
+  G.send('slam', { id: p.id, p: arr(p.p), k: +k.toFixed(2), r: +R.toFixed(2) });
+  slamCars(p, R, 20 + 40 * k);
   for (const t of G.targets()) {
     if (t === p || !t.alive) continue;
     const dx = t.p.x - p.p.x, dz = t.p.z - p.p.z, d = Math.hypot(dx, dz);
-    if (d > R || Math.abs(t.p.y - p.p.y) > 2.6) continue;
+    if (d > R || Math.abs(t.p.y - p.p.y) > 2.6 || slamWall(p.p, t.p)) continue;
     const near = 1 - d / R * .6, l = d || 1;
     G.rules?.hit?.(t, Math.round((12 + 20 * k) * near), {
       by: p.id, w: 'slam', head: false, dir: [dx / l, .6, dz / l], knock: (8 + 8 * k) * near,

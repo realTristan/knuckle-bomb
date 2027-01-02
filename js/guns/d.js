@@ -1,6 +1,7 @@
 // Pack d, the gadgets: things that pull, lift, shrink, wait and nag. What every field means is in README.md
 // Whoever a thing touches is moved by the client that simulates them, harm only comes from the owner's client.
 import { kit as k } from './kit.js';
+import { big } from '../core.js';
 import { bump, ease, ramp, hinge, grow } from './kit.js';
 const { sin, cos, abs, PI, max, min, hypot, atan2, exp } = Math;
 const G = k.G, t1 = k.V(), t2 = k.V(), t3 = k.V(), UP = k.V(0, 1, 0), DOWN = k.V(0, -1, 0);
@@ -214,7 +215,7 @@ export default {
           crowd(q => {
             const dy = q.p.y - s.p.y, own = q.id === s.by;
             if (flat(q, s) > 3 || dy < -1 || dy > s.top + 3) return;
-            if (!down && moves(q) && !q.king && !k.friend(s.by, q)) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
+            if (!down && moves(q) && !big(q) && !k.friend(s.by, q)) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
             // ground floor. The one who called it just hops on
             if (down && !s.state && s.mine && !own) k.hurt(q, 50, s.by, 'lift', DOWN, { knock: 30 });
           });
@@ -595,7 +596,7 @@ export default {
             const b = s.in.get(q.id) || { t: 0, n: 0, at: G.time + .08 }; s.in.set(q.id, b); b.t += dt;
             if (b.t > (own ? .7 : 1.6) || b.n > 4) return;
             busy ||= !own; const x = -dz / r, z = dx / r;
-            if (moves(q) && !q.king) {
+            if (moves(q) && !big(q)) {
               const f = 1 - exp(-9 * dt), pull = r > .9 ? 6 : 0;
               q.ground = false; q.v.x += (x * 8 - dx / r * pull + s.v.x * 3 - q.v.x) * f; q.v.z += (z * 8 - dz / r * pull + s.v.z * 3 - q.v.z) * f;
               q.v.y += ((own ? 14 : k.clamp((2.4 - dy) * 5, -5, 9)) - q.v.y) * f;

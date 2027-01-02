@@ -149,6 +149,8 @@ export function makeStage(o) {
 
   return {
     count,
+    // the stage's own effects, for what is put on here from outside
+    get fx() { return fx?.mine; },
     get busy() { return busy; },
     // the hands hold the gun (rather than it being on show)
     get held() { return vs.visible; },

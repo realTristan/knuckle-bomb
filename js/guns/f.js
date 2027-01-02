@@ -420,9 +420,12 @@ export default {
         start(s) { s.v.copy(s.d).multiplyScalar(27); s.v.y += 1; s.life = 9; s.r = .24; s.turn = 1; s.got = []; s.at = 0; },
         step(s, dt) {
           const o = k.owner(s), G = k.G;
-          // put away or splatted: whoever takes an axe out again has a new one
-          if (!o?.alive || o.w !== 'axe') { if (s.mine && o) k.state(o).cool = min(k.state(o).cool, .2); return k.drop(s); }
-          const gun = G.monkes?.get?.(s.by)?.gun; if (gun) { gun.visible = false; s.gun = gun; }
+          if (!o?.alive) return k.drop(s);
+          // put away, it flies on and the next thing is ready. Held again, there is no second one yet
+          const held = o.w === 'axe';
+          if (s.mine) { const q = k.state(o); if (held) { if (s.away) q.cool = max(q.cool, .1); } else if (!s.away) { s.away = 1; q.cool = min(q.cool, .2); } }
+          const gun = G.monkes?.get?.(s.by)?.gun;
+          if (gun && held) { gun.visible = false; s.gun = gun; } else if (s.gun) { s.gun.visible = true; s.gun = null; }
           if ((s.beat = (s.beat || 0) - dt) < 0 && s.state != 1) { s.beat = .13; k.sound('axe_whup', s.p); }
           if (!s.state) {
             s.v.y -= 5 * G.grav * dt; const h = k.sweep(s, dt); s.turn += dt * 19;
@@ -442,7 +445,7 @@ export default {
             const to = k.eyeOf(o, k.V()); to.y -= .5; to.sub(s.p); const l = to.length(), sp = min(34, 6 + (s.t - s.at) * 60), from = s.p.clone();
             s.turn -= dt * 22;
             if (l < 1.3 || l < sp * dt) {
-              if (s.mine) k.state(o).cool = min(k.state(o).cool, .14);
+              if (s.mine && held) k.state(o).cool = min(k.state(o).cool, .14);
               say(o, 'axe_catch', s.p); feel(o, null, .16); return k.drop(s);
             }
             s.v.copy(to).multiplyScalar(sp / l); s.p.addScaledVector(s.v, dt);

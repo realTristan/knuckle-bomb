@@ -178,7 +178,7 @@ export function match() {
   g.cyl(INK, 3.1, 3.1, .03, LANE, .09, TO, 0, 24); g.cyl('#8a7c5e', 3.6, 3.6, .03, LANE, .075, TO, 0, 24);
   for (const q of SPIKES) { g.box('#5a4c38', q[2], .05, q[3], q[0] + q[2] / 2, .06, q[1] + q[3] / 2, 0); for (let i = 0; i < q[2] * 2; i++) for (let k = 0; k < q[3] * 2; k++) g.box(INK, .22, .02, .22, q[0] + .25 + i / 2, .09, q[1] + .25 + k / 2, 0); }
   for (const [x, z] of [[-4.5, 23.5], [5.5, 23.5], [-4.5, -23.5], [5.5, -23.5], [-16.5, -6], [-16.5, 7]]) { b.cyl('#8a7c5e', .7, .45, 1.5, x, .75, z, .06, 8); b.ball('#ff8a1e', .5, x, 1.8, z, .05, 1.3, 8); b.ball('#ffe27a', .27, x, 2.1, z, 0, 1.5, 8); m.posts.push({ x, z, r: .6, h: 1.6 }); }
-  for (const [x, y, z, up] of [[15, 0, -19, 28], [-15, 0, -18, 27], [-37, 0, 26, 27], [21, 0, 30, 27], [38, 0, -20, 27], [.5, 9.02, -7, 24]]) pad(b, m, x, y, z, up);
+  for (const [x, y, z, up] of [[15, 0, -19, 28], [-15, 0, -22, 27], [-37, 0, 26, 27], [21, 0, 26, 27], [38, 0, -20, 27], [.5, 9.02, -7, 24]]) pad(b, m, x, y, z, up);
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
 
   // ---------- what moves: spikes, the boulder, crocodile eyes, fireflies. All by the clock of the match, so every page sees the same
@@ -188,11 +188,38 @@ export function match() {
   const crocs = []; for (let i = 0; i < 5; i++) { const q = new Batch(); q.box('#4f9a3f', .8, .3, 1.5, 0, .05, 0, .05); q.box('#4f9a3f', .55, .22, .9, 0, .02, 1.1, .05); for (const s of [-1, 1]) { q.ball('#fff29a', .17, s * .27, .28, .4, .03); q.box(INK, .05, .2, .06, s * .27, .3, .55, 0); } const o = q.mesh(mats.decor); m.root.add(o); crocs.push(o); }
   const p = []; for (let i = 0; i < 130; i++) p.push(r() * 84 - 42, .8 + r() * 9, r() * 84 - 42);
   const fg = new BufferGeometry(), dots = new PointsMaterial({ color: '#fff7a0', size: .2, transparent: true, opacity: .9, depthWrite: false }); fg.setAttribute('position', new Float32BufferAttribute(p, 3)); const fly = new Points(fg, dots); m.root.add(fly); m.own = [dots];
+  // what is heard of them: the ball rumbles and thuds, spikes click, then shoot up
+  const tips = SPIKES.map(() => 0), mid = SPIKES.map(q => V(q[0] + q[2] / 2, .5, q[1] + q[3] / 2));
+  let roll = 0, hum = 0;
+  const thud = p => {
+    G.audio?.play?.('stone', { p, vol: 1, pitch: .7 });
+    const d = Math.hypot(G.cam.position.x - p.x, G.cam.position.z - p.z);
+    if (d < 16) G.fx?.shake?.(.35 * (1 - d / 16));
+  };
+  const heard = (T, z) => {
+    SPIKES.forEach((q, i) => {
+      const k = spikeUp(i, T), s = !k ? 0 : k <= .15 ? 1 : 2;
+      if (s == tips[i]) return;
+      if (s == 1 && !tips[i]) G.audio?.play?.('empty', { p: mid[i], vol: 1, pitch: .7 });
+      if (s == 2 && tips[i] == 1) G.audio?.play?.('clank', { p: mid[i], vol: .8, pitch: 1.7 });
+      tips[i] = s;
+    });
+    // 1 rolling, 2 going into the hole
+    const now = z === null ? 0 : T % EVERY < ROLL - .25 ? 1 : 2;
+    if (now && now != roll) thud(ball.position);
+    roll = now;
+    if (now == 1 && (hum -= G.dt || 0) <= 0) {
+      hum = .25;
+      G.audio?.play?.('land', { p: ball.position, vol: 1, pitch: .4 });
+      G.fx?.puff?.({ p: V(LANE, .3, z - 1.8), s: .8, grow: .3, c: '#e9d9a0', c2: '#8a7c5e' });
+    }
+  };
   m.tick = t => {
     const T = G.mode == 'menu' ? t : G.time;
     teeth.forEach((o, i) => { const k = spikeUp(i, T); o.visible = k > 0; o.position.y = k * 1.15; });
     const z = boulder(T); ball.visible = z !== null;
     if (ball.visible) { const s = T % EVERY, drop = Math.max(0, s - ROLL + .25) * 14; ball.position.set(LANE, BIG - drop, z); ball.rotation.x = z / BIG; }
+    if (G.mode != 'menu') heard(T, z);
     crocs.forEach((o, i) => { const k = (t * .03 * (1 + i % 2 * .4) + i * .2) % 1, z = k * 84 - 42; o.position.set(river(z) + Math.sin(t * .5 + i * 2) * 1.6, .06 + Math.sin(t * 1.3 + i) * .06, z); o.rotation.y = Math.atan(Math.cos(z * .11) * .33); });
     fly.position.set(Math.sin(t * .3) * 1.5, Math.sin(t * .7) * .6, Math.cos(t * .25) * 1.5); dots.opacity = .6 + Math.sin(t * 2.2) * .35;
   };

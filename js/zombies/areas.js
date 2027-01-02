@@ -39,7 +39,7 @@ export function onBreak(D, host) {
   door = fresh.flatMap(a => (a.gates || []).filter(g => g.to == null || open(g.to)));
   doorT = G.time;
   const a = fresh[fresh.length - 1];
-  G.ui?.banner?.(`The ${a.name} is open`, D.wave > 1 ? `Wave ${D.wave - 1} cleared` : '');
+  (G.zombies?.say || G.ui?.banner)?.(`The ${a.name} is open`, D.wave > 1 ? `Wave ${D.wave - 1} cleared` : '');
   for (const g of door) burst(g);
   G.fx?.shake?.(.6);
   G.audio?.play?.('zombie_open', { own: true });

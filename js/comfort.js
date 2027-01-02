@@ -24,7 +24,10 @@ export const kind = () => Object.hasOwn(COLOURS, G.save.data.set.blind) ? G.save
 const STEP = { 0: 1, 1: 1.1, 2: 1.2 };
 function size() {
   const want = STEP[G.save.data.set.big] || 1;
-  document.documentElement.style.setProperty('--hs', Math.max(1, Math.min(want, innerWidth / 1100, innerHeight / 600)).toFixed(3));
+  const fit = Math.max(1, Math.min(want, innerWidth / 1100, innerHeight / 600)), css = document.documentElement.style;
+  css.setProperty('--hs', fit.toFixed(3));
+  // the corners have room for one small step on any window
+  css.setProperty('--hc', Math.max(fit, Math.min(want, 1.1)).toFixed(3));
 }
 export function apply() {
   const k = kind(), l = COLOURS[k], root = document.documentElement;
@@ -61,8 +64,15 @@ export function keysPage(o) {
   addEventListener('mousedown', onMouse, true);
   draw();
 }
+// the same for a gamepad, which is not changed here. up and down are the d-pad
+const PADROWS = [['Move', ['LS']], ['Look', ['RS']], ['Jump, hold to fly', ['A']], ['Slide, slam', ['B']], ['Fire', ['RT']], ['Zoom', ['LT']], ['Fling', ['LB']],
+  ['Use, drive', ['X']], ['Power weapon', ['RB']], ['Next weapon', ['Y']], ['Emote', ['up']], ['Quick chat', ['down']], ['Scores', ['View']], ['Pause', ['Start']]];
 export function draw() {
   if (!E) return;
+  if (G.input?.pad) {
+    E.box.innerHTML = PADROWS.map(([n, k]) => `<div class="cfk-row fixed"><dt>${n}</dt><dd>${k.map(E.cap).join('')}</dd></div>`).join('');
+    return;
+  }
   const caps = a => [...new Set(codesOf(a).filter(c => !c.startsWith('Numpad') && !/^Mouse[34]$/.test(c) || c == codesOf(a)[0]).map(nameOf))].map(E.cap).join('');
   E.box.innerHTML = ACTIONS.map(([a, n]) => `<div class="cfk-row"><dt>${n}</dt><dd><button class="cfk-key${waiting == a ? ' wait' : ''}" data-key="${a}" data-snd="equip">${waiting == a ? '<b>Press a key</b>' : (a == 'fire' && G.save.data.set.autofire ? E.cap('Auto') : '') + caps(a)}</button></dd></div>`).join('')
     + E.fixed().map(([n, k]) => `<div class="cfk-row fixed"><dt>${n}</dt><dd>${k.map(E.cap).join('')}</dd></div>`).join('');

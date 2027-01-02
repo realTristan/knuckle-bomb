@@ -14,7 +14,7 @@ const is3 = a => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && 
 const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
 let X = null, S = null, view = null, goals = [], mid = V(), hooked = false, E = null;
-const A = V(), B = V(), C = V(), N = V(), Q = new THREE.Quaternion();
+const NONE = V(), A = V(), B = V(), C = V(), N = V(), Q = new THREE.Quaternion();
 
 // ---------- the balls ----------
 // what the weapons see of a ball: a thing with one round body
@@ -174,6 +174,7 @@ function struck(b, dmg, o) {
   if (by === G.me && G.time > b.mine) {
     b.mine = G.time + .08;
     G.fx?.hitmark?.(false);
+    X.sound('prop_ball');
     A.copy(b.p).addScaledVector(B.copy(C).normalize(), -R);
     G.fx?.puff?.({ p: A.clone(), s: .3, grow: .12, c: '#ffffff', c2: '#ffcb1f', life: .22 });
   }
@@ -218,6 +219,19 @@ function bodies(b) {
     // a running start sends it flying, standing in the way only nudges
     const f = Math.max(into, 0) * .7 + over * 1.4 + .3;
     shove(b, C.x * f, Math.max(0, C.y) * f + Math.max(into, 0) * .2, C.z * f, p.id);
+    b.hop = 0;
+  }
+  // and it bounces off cars, tanks and mechs, not only off who sits in them
+  for (const v of G.vehicles?.list || []) {
+    if (v.dead) continue;
+    const r = v.r || 1.5;
+    A.set(v.p.x, clamp(b.p.y, v.p.y + .5, v.p.y + r + 1), v.p.z);
+    C.copy(b.p).sub(A);
+    const l = C.length() || 1, over = R + r - l;
+    if (over <= 0) continue;
+    C.divideScalar(l);
+    const s = v.v || NONE, into = (s.x - b.v.x) * C.x + (s.y - b.v.y) * C.y + (s.z - b.v.z) * C.z, f = Math.max(into, 0) * .7 + over * 1.4 + .3;
+    shove(b, C.x * f, Math.max(0, C.y) * f + Math.max(into, 0) * .2, C.z * f, v.driver || null);
     b.hop = 0;
   }
 }
@@ -682,8 +696,10 @@ export default {
       const at = V().fromArray(d.p);
       bang(at, 9, X.TEAMC[team]);
       blowAway(at);
-      X.say(d.v[1] > 1 ? 'Golden goal, 2 points' : 'Goal', own ? 'Own goal by ' + who.name : who ? who.name : X.TEAMN[team]);
-      X.sound('win', V(g.x, g.y + 3, g.z));
+      const mt = X.team(G.self()), title = mt < 0 ? X.TEAMN[team] + ' scores' : mt == team ? 'Your team scores' : 'They score';
+      const by = own ? 'Own goal by ' + who.name : who ? who.name : '';
+      X.say(title, d.v[1] > 1 ? 'Gold counts 2' + (by ? ', ' + by : '') : by);
+      X.sound('win');
       X.sound('boom', at);
       G.fx?.shake?.(.8);
       G.fx?.flash?.(X.TEAMC[team], .35);
@@ -715,7 +731,7 @@ export default {
       b.into = -1; b.last = null; b.hop = 0;
       b.wait = (d.n || 0) / 10;
       b.still = b.wait;
-      X.sound('whistle', b.p);
+      X.sound('whistle');
       G.fx?.ring?.(A.fromArray(d.p), 5, .6, b.i ? '#ffcb1f' : '#fff6e6', true);
       if (d.k == 'all') for (const p of G.players.values()) if (G.mine(p) && !p.dummy) G.rules.respawn(p);
     },

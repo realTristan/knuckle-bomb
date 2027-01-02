@@ -2,7 +2,7 @@
 // What stands in the world stands on every screen. Whoever is hit is moved by the page that simulates them.
 import { kit as k } from './kit.js';
 import { bump, ease, ramp, hinge, grow } from './kit.js';
-import { makePlayer, skinOf } from '../core.js';
+import { makePlayer, skinOf, big } from '../core.js';
 import { AMMO, ammoOf } from '../skins/ammo.js';
 const { sin, cos, abs, PI, max, min, hypot, atan2 } = Math;
 const G = k.G, t1 = k.V(), t2 = k.V(), t3 = k.V(), m1 = k.V(), UP = k.V(0, 1, 0);
@@ -571,9 +571,9 @@ export default {
   // ---- gravity boots, on somebody else, the wrong way round
   upgun: {
     cd: .7, clip: 5, rel: 1.6, kick: 11, shake: .12, punch: .22, range: 36, speed: 42, hit: 24, total: 70, boom: 4,
-    // kings stay down, and nobody goes up twice in a row
+    // kings and giants stay down, and nobody goes up twice in a row
     onHit(p, d, by) {
-      if (d.by === d.to || p.king || (again.get(p.id) || 0) > G.time) return;
+      if (d.by === d.to || big(p) || (again.get(p.id) || 0) > G.time) return;
       again.set(p.id, G.time + 5.5); k.status(p, 'lift', 3, by);
     },
     tick(g, dt) { for (const q of G.players.values()) lift(q, dt); if (G.mode == 'zombie') for (const q of G.targets()) lift(q, dt); crashDown(dt); },
@@ -591,7 +591,7 @@ export default {
           const h = k.sweep(s, dt); k.face(s, s.v); s.g.rotateX(s.t * 14);
           if ((s.tick -= dt) < 0) { s.tick = .03; k.spark(s.p, { v: { x: k.rr(-1, 1), y: k.rr(4, 8), z: k.rr(-1, 1) }, c: Math.random() < .5 ? '#c9a2ff' : '#8ee03a', s: .9, life: .22, g: 0 }); }
           if (h?.pl || h?.veh) k.strike(s, h, 24, 3);
-          if (h?.pl && s.mine && !h.pl.king) landings.set(h.pl.id, { by: s.by, t: 0 });
+          if (h?.pl && s.mine && !big(h.pl)) landings.set(h.pl.id, { by: s.by, t: 0 });
           if (h || s.t > s.life) {
             cloud(s.p, 5, '#fff', '#a35cff', .3); stars(s.p, 12, '#c9a2ff', 9);
             G.fx?.ring?.(s.p, 2, .3, '#a35cff', 0);

@@ -57,7 +57,7 @@ export function draw() {
   MISSIONS.forEach((m, i) => {
     const n = i + 1, can = story.open(d, n), got = story.stars(d, n);
     if (can && !got && next == 1) next = n;
-    const b = btn(`adv-stop${can ? '' : ' adv-shut'}${m.boss ? ' adv-boss' : ''}${got ? ' adv-done' : ''}`, '', can ? 'open' : 'error', () => { if (can) open(n); });
+    const b = btn(`adv-stop${can ? '' : ' adv-shut'}${m.boss ? ' adv-boss' : ''}${got ? ' adv-done' : ''}`, '', can ? 'open' : 'error', () => { if (can) open(n); else locked(b, n); });
     if (!can) b.dataset.tip = `Finish mission ${n - 1} first`;
     const [x, y] = where(i, 5, 3), [px, py] = where(i, 3, 5);
     b.style.cssText = `--x:${x}%;--y:${y}%;--px:${px}%;--py:${py}%;animation-delay:${i * .03}s`;
@@ -74,6 +74,15 @@ export function draw() {
   });
   map.querySelectorAll('.adv-stop')[next - 1]?.classList.add('adv-now');
   page.replaceChildren(head, map);
+}
+
+// a phone has no hover: a locked stop says it under itself for a moment
+function locked(b, n) {
+  const word = b.lastChild;
+  word.textContent = `Finish ${n - 1} first`;
+  word.className = 'adv-why';
+  clearTimeout(b.said);
+  b.said = setTimeout(() => { word.textContent = word.className = ''; }, 2200);
 }
 
 // ---------- one mission ----------
@@ -139,7 +148,7 @@ async function launch(n) {
   if (going) return;
   going = true;
   close();
-  at = n;
+  at = state.n = n;
   facts.bots = Math.min(7, m.bots + 3) + 1;   // me, and room for the ones a twist brings
   state.result = null;
   state.running = true;
@@ -148,6 +157,13 @@ async function launch(n) {
   going = false;
   // it did not start. Before everything has loaded, main.js starts it a little later
   if (G.mode == 'menu' && G.ready) { state.running = false; G.variants.forget(); draw(); }
+}
+
+// from the pause menu: out, and straight back in
+export function restart() {
+  state.running = false;
+  G.leave();
+  launch(state.n);
 }
 
 // ---------- the comic ----------

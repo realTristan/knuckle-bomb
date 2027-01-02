@@ -301,7 +301,7 @@ export default {
       level();
       layPads();
       padT = 2;
-      X.say(first ? 'Take the tower' : 'New tower', first ? 'Blue pads throw you up' : 'Follow the beam');
+      X.say(first ? 'Take the tower' : 'New tower', !first ? 'Follow the beam' : pads.length ? 'Blue pads throw you up' : 'Stand in the circle');
       G.audio?.play?.(first ? 'siren' : 'levelup', { own: 1 });
       A.copy(T.p).y += 1;
       G.fx?.confetti?.(A, 60);
@@ -360,6 +360,8 @@ export default {
     // rubble moves the ways up
     if ((padT -= dt) <= 0) { padT = 1.5; layPads(); }
     if (!T.gone) watch();
+    const me = G.self();
+    if (me?.alive && !T.gone && vehicle(me) && inZone(me.p) && G.time > (T.told || 0)) { T.told = G.time + 12; G.ui?.toast?.('Get out to hold it', PAL.yel); }
     const h = T.state == 1 && G.players.get(T.holder);
     if (h) cheer(h);
     if (T.boom) {

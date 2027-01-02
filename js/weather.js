@@ -207,7 +207,7 @@ function push(dt) {
   if (!(dt > 0) || !(gustK > 0) || G.phase != 'play') return;
   const s = 2.4 * gustK * dt;
   for (const p of G.players.values()) {
-    if (!p.alive || p.dummy || !G.mine(p) || p.move == 'ride' || G.vehicles?.of?.(p.id) || !open(p.p)) continue;
+    if (!p.alive || p.dummy || !G.mine(p) || p.move == 'ride' || G.vehicles?.of?.(p.id) || G.variant?.still?.(p) || !open(p.p)) continue;
     p.p.x += wx * s; p.p.z += wz * s;
   }
 }
@@ -268,7 +268,8 @@ export function reset() {
   now = 'day'; mapRef = null; gustK = 0; flashed = rolled = -1;
   apply();
   if (!playing() || !G.isHost) return;
-  const want = G.net?.opts.sky || 'mix';
+  // a mission looks the same on every try
+  const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
   set(want == 'mix' ? draw(G.mapId, G.world?.map) : want);
 }
 export function update() {

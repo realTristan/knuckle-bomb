@@ -91,7 +91,7 @@ function gift(p, i) {
   const k = GIFTS[(X.seed + i) % GIFTS.length];
   p.fuel = 1;
   p.hp = p.maxHp;
-  if (!p.power && G.net?.opts.strk !== false && G.weapons.defs?.[k]) G.weapons.give(p, k);
+  if (!p.power && G.net?.opts.strk !== false && G.weapons.defs?.[k]) G.rules.give(p, k);
 }
 function frenzy(d) {
   const t = d.i;

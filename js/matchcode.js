@@ -67,22 +67,23 @@ export function field(mode, o, fixed, use) {
   const box = el('div', 'gl-match'), mine = el('div'), code = encode(mode, o), copy = el('button', 'btn white', 'Copy');
   copy.type = 'button'; copy.dataset.snd = 'press'; copy.dataset.o = 'copycode';
   copy.onclick = async () => { copy.textContent = await copyText(code) ? 'Copied' : 'No luck'; setTimeout(() => { copy.textContent = 'Copy'; }, 1400); };
-  mine.append(el('span', '', 'Code'), el('b', '', code), copy);
+  mine.append(el('span', '', 'Rules code'), el('b', '', code), copy);
   box.append(mine);
   if (fixed) return box;
   const form = el('form'), input = el('input'), go = el('button', 'btn white', 'Use');
-  input.placeholder = 'Enter a code'; input.maxLength = 12; input.autocomplete = 'off'; input.spellcheck = false; input.dataset.o = 'code';
-  input.setAttribute('aria-label', 'Match code'); input.setAttribute('autocapitalize', 'characters'); input.setAttribute('enterkeyhint', 'go');
-  input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); form.classList.remove('no'); input.placeholder = 'Enter a code'; };
+  input.placeholder = 'Rules code'; input.maxLength = 12; input.autocomplete = 'off'; input.spellcheck = false; input.dataset.o = 'code';
+  input.setAttribute('aria-label', 'Rules code'); input.setAttribute('autocapitalize', 'characters'); input.setAttribute('enterkeyhint', 'go');
+  input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); form.classList.remove('no'); input.placeholder = 'Rules code'; };
   go.type = 'submit'; go.dataset.snd = 'start';
   form.onsubmit = e => {
     e.preventDefault();
     const c = decode(input.value);
     if (c && use(c)) return;
     form.classList.add('no');
-    // say which of the two it was: a code for another mode reads fine, but this room cannot take it
+    // say which it was: a room code, a code for another mode that this room cannot take, or nonsense
+    const room = input.value.length == 5;
     input.value = '';
-    input.placeholder = c ? 'For another mode' : 'Wrong code';
+    input.placeholder = room ? 'That is a room code' : c ? 'For another mode' : 'Wrong code';
     window.G?.audio?.ui?.('error');
   };
   form.append(input, go);

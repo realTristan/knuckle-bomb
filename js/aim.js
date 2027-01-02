@@ -107,7 +107,7 @@ export function aim(me, I, dt) {
   out.slow = 1;
   const set = G.save.data.set, D = G.weapons?.defs?.[me.w];
   // a little more help through a zoom, less through the scope
-  const k = Math.min(1, (I.assist || 0) * (G.player.zoom ? me.w == 'sniper' ? .45 : 1.2 : 1)), wants = set.autofire && !D?.power;
+  const k = Math.min(1, (I.assist || 0) * (G.player.zoom ? me.w == 'sniper' ? .45 : 1.2 : 1)), wants = set.autofire && !D?.power && !G.horror?.in?.(me.id);
   const start = I.fire && !held;
   held = I.fire;
   if (!k && !wants || !(dt > 0) || me.st.dance > G.time || me.st.ice > G.time || me.st.bubble > G.time) {
@@ -155,7 +155,7 @@ function trigger(me, D, dt) {
   if (autoW != me.w) { autoW = me.w; onT = 0; auto = false; }
   const cp = Math.cos(me.pitch);
   fwd.set(-Math.sin(me.yaw) * cp, Math.sin(me.pitch), -Math.cos(me.yaw) * cp);
-  let on = false;
+  let on = false, near = 99;
   for (const c of all) {
     if (c.d > (D?.range || 30) || !visible(c.q.id)) continue;
     if (c.car) on = c.off <= (auto ? .03 : 0);
@@ -164,11 +164,19 @@ function trigger(me, D, dt) {
       // ahead of somebody running, for slow shots
       if (!on && D?.speed < 1e9) on = c.off <= (auto ? .03 : 0);
     }
-    if (on) break;
+    if (on) { near = c.d; break; }
   }
   if (on) { onT += dt; offT = 0; } else { offT += dt; if (offT > LET_GO) onT = 0; }
   const was = auto;
   auto = onT >= REACT && offT <= LET_GO;
+  // a charged weapon goes while still on target: when full, or at once as a chop when a blade is in reach.
+  // The aim gone before that, it is put down again. My own finger on the trigger decides for itself
+  const pulled = D?.charge && !held ? G.weapons.pulled(me) : 0;
+  if (pulled && auto && on && (pulled >= D.charge.full || D.melee && near <= 3.5)) {
+    G.weapons.loose(me);
+    auto = false;
+    onT = 0;
+  } else if (pulled && was && !auto) G.weapons.cancel(me);
   if (auto && !was) G.input.fireHit = true;
 }
 export const firing = () => auto;

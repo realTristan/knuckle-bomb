@@ -10,6 +10,10 @@
 .zs-panel .zs-item{position:relative;flex-direction:column;gap:5px;min-width:0;min-height:88px;padding:8px 2px;background:var(--soft);font-size:14px}
 .zs-item>svg{width:30px;height:30px;color:var(--cyan)}.zs-item:hover>svg{animation:zs-wob .4s ease-in-out}
 @keyframes zs-wob{30%{rotate:-12deg;scale:1.15}65%{rotate:9deg}}
+.zs-item>small{min-height:2.2em;font:600 11px/1.1 Figtree,sans-serif;text-align:center;white-space:normal;color:#fff}
+.zs-pad{display:flex;justify-content:center;gap:16px;margin-top:8px;font:400 13px/1 var(--big)}.zs-pad[hidden]{display:none}.zs-pad span{display:inline-flex;align-items:center;gap:5px}
+.zs-pad kbd{display:grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#fff;color:var(--ink);font:400 12px/1 var(--big)}.zs-pad svg{width:13px;height:13px}
+.zs-panel.pad .zs-item kbd{display:none}
 .zs-item>b{display:flex;align-items:center;gap:3px;font:400 14px/1 var(--big);color:var(--yel)}.zs-item>b svg{width:13px;height:13px}.zs-item i{font-style:normal}
 .zs-item kbd{position:absolute;left:4px;top:4px;min-width:14px;padding:1px 2px;border-radius:5px;background:#fff;color:var(--ink);font:400 12px/15px var(--big)}
 .zs-panel .zs-item.no{filter:saturate(.25);background:#2d2348}.zs-item.no>b{color:#ff8fb8}
@@ -30,3 +34,4 @@
 .hcmark{display:flex;justify-content:center;align-items:center;gap:7px;margin:0;font:400 14px/1 var(--big);color:#ff8fa8;text-transform:uppercase}.hcmark .ico{width:20px;height:20px}
 .hcbest{margin:6px 0 0;text-align:center;font:400 14px/1.2 var(--big);color:var(--dim)}
 .opts .tog span small{display:block;font:600 13px/1.25 Figtree,sans-serif;color:var(--dim)}
+.z-ring[hidden]{display:none}.z-down .bar.up i{background:#4be1ff}

@@ -135,6 +135,8 @@ export function match() {
   const react = new Plan('reactor');
   keel(-35, -1, 7, 3); keel(-37, -5, 2, 11); fix(m, -37, Y + 1, -1, 3, 13, 3);
   for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) { const d = out(x, z), X = -36 + x; if (d > 8.4 || X < -43) continue; react.set(X, Y, z, d > 7.4 ? stripe(Math.round(Math.atan2(z, x) * 5) + 40) : dark(x, z)); if (d > 3.3 && d < 7.6 && !(x > 1 && Math.abs(z) < 3)) react.set(X, Y + 7, z, d > 6.6 ? YEL : tile(x, z)); }
+  // a step out past the catwalk, for the pad
+  keel(-37, 8, 3, 4); react.fill(-37, Y, 7, 3, 1, 5, (i, j, k) => dark(i, k));
   for (const [x, z] of [[-5, -5], [-5, 5], [5, -5], [5, 5]]) react.fill(-36 + x, Y + 1, z, 1, 6, 1, (i, j) => j % 3 ? '#ff5a8c' : INK);
   for (const [x, z] of [[-36, 2], [-36, -2], [-34, 0], [-38, 0]]) react.fill(x, Y + 7, z, 1, 1, 1, '#ffffff');
   P.push(react);
@@ -174,7 +176,7 @@ export function match() {
 
   // everything that lights up bounces. Little gravity, so less of a push
   for (const [x, y, z] of [[19.5, 5, 19.5], [-18.5, 5, -18.5]]) { fix(m, Math.floor(x) - 1, Y - 1, Math.floor(z) - 1, 3, 1, 3); ring.fill(Math.floor(x) - 2, Y, Math.floor(z) - 2, 5, 1, 5, (i, j, k) => tile(i, k)); pad(b, m, x, y, z, 17); }
-  pad(b, m, -6.5, 5, 7, 16); pad(b, m, 12.5, 5, 36.5, 17); pad(b, m, .5, 5, -32, 17); pad(b, m, -35.5, 5, 7, 17);
+  pad(b, m, -6.5, 5, 7, 16); pad(b, m, 12.5, 5, 36.5, 17); pad(b, m, .5, 5, -32, 17); pad(b, m, -35.5, 5, 9.5, 17);
   // bits that drift
   const r = rng(3), drift = [];
   for (let i = 0; i < 12; i++) { const c = new Batch(); i % 3 == 0 ? c.cyl('#ffffff', .5, .5, 1.4, 0, 0, 0, .05, 12).cyl(PINK, .52, .52, .5, 0, 0, 0, 0, 12) : i % 3 == 1 ? c.box('#9b8cc6', 1.2, .9, 1, 0, 0, 0, .06) : c.ball(YEL, .45, 0, 0, 0, .05, 1.7); const o = c.mesh(mats.decor); m.root.add(o); drift.push([o, r() * 6.283, 12 + r() * 32, 1 + r() * 20, r() * 3]); }

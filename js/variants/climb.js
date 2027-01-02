@@ -188,6 +188,9 @@ export default {
     for (const w of order) G.assets?.want?.(w);
     const K = make();
     for (const m of [...K.beams, K.crown]) { m.visible = false; X.layer.add(m); }
+    // no rides: a splat from one would climb nothing
+    G.vehicles?.clear?.(1e9);
+    X.say('Gun climb', 'Splat to swap guns, plunger wins');
     if (watching) return;
     watching = true;
     // a match that turns into a room gives me another id
@@ -200,6 +203,7 @@ export default {
   stop() { step.clear(); sore.clear(); dry.clear(); here.clear(); el = null; shown = ''; king = ''; },
 
   update() {
+    G.vehicles?.clear?.(1e9);
     // every page notes who was there from the start, so whoever takes over as host knows too
     for (const p of G.players.values()) if (!p.dummy) catchUp(p);
     if (!X.host) return;
@@ -214,8 +218,7 @@ export default {
 
   onDie(d) {
     if (!X.host) return;
-    // a splat from a ride climbs nobody: the ladder is for the gun in the hand
-    if (d.by && d.by != d.id && G.players.has(d.by) && !Object.hasOwn(G.vehicles?.KINDS || {}, d.w)) gain(d.by, d.id, d.w);
+    if (d.by && d.by != d.id && G.players.has(d.by)) gain(d.by, d.id, d.w);
     if (d.w == 'fall') move(d.id, stepOf(d.id) - 1, 'fall');
     else pity(d.id);
   },

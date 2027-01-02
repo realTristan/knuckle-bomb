@@ -233,6 +233,12 @@ export const GOALS = {
       for (const p of G.players.values()) if (p.bot && p.alive && d2(p.p, S.post) < 3.5 && Math.abs(p.p.y - S.post.y) < 3) n++;
       S.gold.hp -= Math.min(3, n) * dt * .03 * ({ easy: .6, hard: 1.4 }[G.save.data.set.bots] || 1);
       S.gold.m.rotation.y += dt * (n ? 12 : 1.5);
+      // the first thief after a quiet spell sets off the alarm
+      S.gold.hot = n > 0;
+      if (n) {
+        if (G.time - (S.gold.seen ?? -99) > 6) { G.ui?.banner?.('Thief at the gold!', ''); G.audio?.play?.('siren', { own: 1, vol: .5 }); }
+        S.gold.seen = G.time;
+      }
       // coins fly off it while they take it
       if (n) {
         if (Math.random() < dt * 8 * n) G.fx?.spark?.({ p: tmp.copy(S.post).setY(S.post.y + 2), v: V(Math.random() * 8 - 4, 3 + Math.random() * 5, Math.random() * 8 - 4), c: '#ffcb1f', s: 1, life: .5, g: 16, line: .6 });
@@ -272,8 +278,11 @@ export const GOALS = {
           G.fx?.explode?.(tmp.copy(b.p).setY(b.p.y + 2), 5);
         }
       }
+      // the arrow is on the nearest battery, that is where it hurts
       const alive = S.bosses.filter(b => b.alive);
-      S.target = alive[0] ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6) : null;
+      let spot = null;
+      for (const b of alive) for (const q of b.spots) if (q.alive && (!spot || q.p.distanceTo(me.p) < spot.p.distanceTo(me.p))) spot = q;
+      S.target = spot ? tmp.copy(spot.mesh.position) : alive[0] ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6) : null;
       if (!alive.length) S.win();
     },
   },
