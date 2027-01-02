@@ -265,13 +265,16 @@ const THINGS={
    P(U(0,two(s=>El([s*.058,.42,.215],[.028,.032,.022]))),NIGHT,{nl:1,cs:.6}),
    P(U(0,two(s=>El([s*.18,.17,-.05],[.05,.08,.13]))),'#ffb91f',{cl:.6})];
  },240,{cell:.012,ink:.012}],
- // ---------- the podium of the locker: radius 1, its top at 0, painted
+ // ---------- the podium of the locker: radius 1, its top at 0, painted. One round drum without a step, so its ink is one clean
+ // line. It goes on under the floor (y -.3): a foot that ends on the floor shows ink in slivers
  podium:[()=>{
-  const body=turned([[1.17,-.3],[1.16,-.24],[1.08,-.2],[1.02,-.07],[1.07,-.04],[1.06,-.012]],.02,.015);
+  const body=Cy([0,-.5,0],[0,-.012,0],1.1,.05);
   return[P(body,'#ffffff',{cl:.5,sk:1}),
-   band(body,-.28,-.235,'#3b2b66'),
-   P(U(0,ring(18,a=>Sp([cos(a)*1.065,-.135,sin(a)*1.065],.038))),'#fff3a0',{e:1,cs:.5})];
- },1200,{cell:.016}],
+   P(In(0,Of(body,.006),Bx([0,-.18,0],[4,.06,4],0)),'#3b2b66',{nl:1}),
+   P(In(0,Of(body,.009),U(0,ring(20,a=>Sp([cos(a)*1.1,-.18,sin(a)*1.1],.04)))),'#fff3a0',{e:1,nl:1}),
+   // the ink round the foot, which the floor would hide
+   P(Cy([0,-.5,0],[0,-.288,0],1.145,.004),NIGHT,{nl:1})];
+ },6000,{cell:.018}],
  // ---------- bathing toys of the sea, made of welded vinyl. y 0 is one metre under the deck one stands on, the head looks to +x
  floatduck:[()=>{
   const Y='#ffd023',D='#f5a800';
