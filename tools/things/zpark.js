@@ -12,7 +12,7 @@ const octagon=r=>Array.from({length:8},(_,i)=>[cos((i+.5)*PI/4)*r,sin((i+.5)*PI/
 
 // ---------- the wheel: a teacup of a gondola, hung from the origin, with a sagging umbrella
 const cab=()=>{
- const cup=Su(.06,U(.22,Cy([0,-1.86,0],[0,-1.5,0],.6,.16,.98),Cy([0,-1.55,0],[0,-.98,0],1.0,.08,1.08)),Cy([0,-1.55,0],[0,0,0],.92,.1,.98));
+ const cup=Su(.06,U(.22,Cy([0,-1.86,0],[0,-1.5,0],.6,.16,.98),Cy([0,-1.55,0],[0,-.98,0],1.0,.08,1.08)),Cy([0,-1.5,0],[0,0,0],.82,.1,.88));
  const roof=Su(.04,U(.08,El([0,-.36,0],[1.12,.5,1.12]),Cp([0,0,0],[0,.14,0],.14,.06)),Cy([0,-1.4,0],[0,-.37,0],1.3,.02),ring(8,a=>El([cos(a)*1.14,-.35,sin(a)*1.14],[.24,.17,.24])));
  return[
   P(cup,CANDY,{sk:1,cl:.7}),
@@ -22,8 +22,8 @@ const cab=()=>{
   P(U(0,two(s=>Cp([s*.82,-.36,0],[s*.96,-.98,0],.055))),IRON,{m:1}),
   P(Sp([0,.18,0],.15),GOLD,{m:1,cs:.6}),
   // it enjoys the view more than anyone
-  ...peep(.3,-1.24,1.06,.18,['#c9304c',.3,.3]),
-  lip([[-.34,-1.5,1.06],[-.12,-1.62,1.04],[.14,-1.61,1.05],[.36,-1.46,1.04]],.055),
+  ...peep(.3,-1.32,1.07,.18,['#c9304c',.3,.3]),
+  lip([[-.34,-1.56,1.05],[-.12,-1.68,1.0],[.14,-1.67,1.01],[.36,-1.52,1.03]],.055),
  ];
 };
 
@@ -173,9 +173,10 @@ const prize=()=>{
 
 // ---------- striped canvas roofs: the ridge along z at y .2, a fat scallop under each stripe at both x ends
 const canvas=(hx,hz,n)=>{
- const w=hz*2/n,tip=atan2(.22,hx);
+ const w=hz*2/n;
+ // puffy ridges, one to a stripe: flat sheets come out of the slimming torn
  const stripes=odd=>U(0,Array.from({length:n},(_,i)=>i).filter(i=>i%2==odd).map(i=>{const z=-hz+w*(i+.5);
-  return U(.04,two(s=>U(.05,Xf(Bx([0,0,0],[hx/2+.03,.07,w/2],.03),[s*hx/2,.11,z],[0,0,-s*tip]),El([s*hx,-.1,z],[.09,.24,w*.46]))))}));
+  return U(.08,two(s=>Tu(.08,[[0,.16,z],[s*hx*.6,.06,z],[s*hx,-.08,z]],[w*.3,w*.34,w*.3])))}));
  return[P(stripes(0),CANDY,{cl:.35}),P(stripes(1),CREAM_,{cl:.35}),P(Cp([0,.24,-hz],[0,.24,hz],.09),GOLD,{m:1,cs:.8})];
 };
 
@@ -385,7 +386,7 @@ const crayon=h=>[
 ];
 
 const THINGS={
- cab:[cab,560,{cell:.035,ink:.03}],
+ cab:[cab,600,{cell:.04,ink:.03}],
  hub:[hub,600,{cell:.032,ink:.035}],
  motor:[motor,600,{cell:.035,ink:.03}],
  bumper:[bumper,750,{cell:.032,ink:.03}],
@@ -396,8 +397,8 @@ const THINGS={
  striker:[striker,700,{cell:.055,ink:.04}],
  mallet:[mallet,240,{cell:.025,ink:.025}],
  prize:[prize,520,{cell:.022,ink:.022}],
- awning:[()=>canvas(2.5,2.7,6),420,{cell:.055,ink:.03}],
- canopy:[()=>canvas(2.1,4.25,8),520,{cell:.06,ink:.035}],
+ awning:[()=>canvas(2.5,2.7,6),600,{cell:.06,ink:.03}],
+ canopy:[()=>canvas(2.1,4.25,8),700,{cell:.065,ink:.035}],
  lever:[lever,200,{cell:.018,ink:.02}],
  eye:[()=>socket(1),420,{cell:.045,ink:.04}],
  eye_l:[()=>socket(-1),420,{cell:.045,ink:.04}],
