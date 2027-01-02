@@ -197,7 +197,11 @@ const FITS = {
   wallrun: (me) => me.move == 'climb' && G.player.onRun,
   slam: (me) => (me.move == 'air' || me.move == 'jet') && high(me),
   slide: (me) => me.move == 'ground' && Math.hypot(me.v.x, me.v.z) > 9,
-  wall: (me) => G.player.atWall && me.move != 'climb',
+  // not at a shut gate of Zombies: nobody climbs over that one
+  wall: (me) =>
+    G.player.atWall &&
+    me.move != 'climb' &&
+    !G.world.map?.shut?.(me.p.x - Math.sin(me.yaw) * 2, me.p.z - Math.cos(me.yaw) * 2),
   dive: (me) => me.move == 'swim',
   // a mouse and keys get these from the first match tips (js/ui.js)
   fly: (me) => (G.input?.touch || G.input?.pad) && me.move == 'ground',

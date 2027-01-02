@@ -8,6 +8,7 @@
 //
 // Careful: players look at the bottom of the screen. What they must do now belongs in ask.ts, near the middle and bottom,
 // not only in the line at the top. Key names: keyOf (shared.ts) follows the player's keys and pad, never write a fixed one.
+import { ring } from '../ui/hold.ts';
 import { HUD, MARKS, hide, set, SAWS, NAMED, LEAFY } from './hud/shared.ts';
 import * as face from './fright.ts';
 import { KINDS } from './monsters.ts';
@@ -99,7 +100,7 @@ export function build() {
     cover: make('h-cover', '<b class="hn"></b><span class="hs"></span><b class="hc"></b><div class="h2-pick"></div>'),
     use: make(
       'h2-use',
-      '<div class="h2-ask"></div><div class="h2-bar"><i></i></div><div class="h2-beat"><i></i><b></b><span></span></div>',
+      '<div class="h2-ask"></div><div class="h2-beat"><i></i><b></b><span></span></div>',
     ),
     peek: make('h2-peek', ''),
     marks: make('h2-marks', '<i></i>'.repeat(MARKS)),
@@ -121,8 +122,6 @@ export function build() {
     jobs: q('.h2-jobs'),
     pick: q('.h2-pick'),
     ask: q('.h2-ask'),
-    bar: q('.h2-bar'),
-    fill: q('.h2-bar i'),
     beat: q('.h2-beat'),
     zone: q('.h2-beat i'),
     needle: q('.h2-beat b'),
@@ -159,6 +158,7 @@ export function update() {
   clear(face.busy());
   if (!r) {
     HUD.E.blind.hidden = HUD.E.use.hidden = HUD.E.marks.hidden = true;
+    ring('horror', null);
     return;
   }
   // who runs gets the screen back after a moment
@@ -229,6 +229,7 @@ export function reset() {
     return;
   }
   clear(false);
+  ring('horror', null);
   for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks']) {
     HUD.E[k].hidden = true;
   }

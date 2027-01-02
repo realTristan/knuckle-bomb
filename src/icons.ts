@@ -105,7 +105,7 @@ const BODY = {
       light('M6 9.500C7 7.500 8.500 6.500 10.500 6'),
   ),
   fuel: out(
-    '<path d="M4 8 8 4h9l3 3v14.500H4z" fill="#e0525f"/><path d="M13 1.500h5V4h-5z" fill="#ffcb1f"/><path d="M8 11l8 7.500M16 11l-8 7.500" fill="none" stroke="#fff" stroke-width="2"/>' +
+    '<path d="M4 8 8 4h9l3 3v14.500H4z" fill="#e0525f"/><path d="M13 1.500h5V4h-5z" fill="#ffcb1f"/><path d="M12 10c3 3.500 3.500 5 3.500 6.200a3.500 3.500 0 0 1-7 0C8.500 15 9 13.500 12 10z" fill="#ffcb1f"/>' +
       light('M6 9.500 8.500 7'),
   ),
   battery: out(

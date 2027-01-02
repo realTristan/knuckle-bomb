@@ -6,6 +6,7 @@
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
+import { ring } from './hold.ts';
 import { calm } from '../comfort.ts';
 import { clamp, WEAPONS, skinOf } from '../core.ts';
 import { setPic } from '../locker.ts';
@@ -176,10 +177,13 @@ export function hudFrame(raw) {
   }
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
-  H(E.hint, !h);
+  // a hint that says mid stands at the crosshair, with its ring (hold.ts)
+  const mid = !!h?.mid;
+  H(E.hint, !h || mid);
   G.ui.now = h;
+  ring('hint', mid && !h.quiet && G.phase == 'play' && !G.screen ? midLook(h, I) : null);
   // a hint may name another action than Use
-  if (h) {
+  if (h && !mid) {
     T(E.hintK, hintKey(h));
     T(E.hintT, h.text || h);
     H(E.hintK, h.key === '');
@@ -224,6 +228,12 @@ function ammoShown(car) {
   }
   return WEAPONS[me.w]?.power ? 1 : ammoOf(me);
 }
+
+// "Hold E  Start": no key for a finger, its round button comes up instead
+const midLook = (h, I) => ({
+  f: h.f,
+  html: `${h.key === '' || I.touch ? '' : `<span>${h.hold ? 'Hold' : 'Press'}</span>${cap(hintKey(h))}`}<span>${h.text}</span>`,
+});
 
 // the cap in front of a hint: its action's real key, its own, or Use
 function hintKey(h) {

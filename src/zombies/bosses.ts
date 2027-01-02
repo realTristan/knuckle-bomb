@@ -28,20 +28,26 @@ const seen = new Map(),
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = (p) => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
 
-// wave 5, 10 and so on bring one each, later they come back in another order. Where the newest open area has a boss
-// of its own, that one takes every other turn
+// wave 5, 10 and so on bring one each, later they come back in another order. Every other turn goes to the boss of the
+// newest open area, but only the first time: once it has been, the order goes on, or that one would come for ever
 export function pickFor(wave) {
-  const i = Math.max(0, Math.round(wave / 5) - 1),
-    n = ORDER.length;
-  if (i % 2) {
-    const theirs = waves
-      .opened(wave)
-      .flatMap((a) => ORDER.filter((k) => KINDS[k].home?.some((h) => a.name.toLowerCase().includes(h))));
-    if (theirs.length) {
-      return theirs[theirs.length - 1];
+  const n = ORDER.length,
+    met = new Set();
+  let k = ORDER[0];
+  for (let i = 0; i <= Math.max(0, Math.round(wave / 5) - 1); i++) {
+    k = ORDER[i < n ? i : (i * 3 + ((i / n) | 0)) % n];
+    if (i % 2) {
+      const own = waves
+        .opened((i + 1) * 5)
+        .flatMap((a) => ORDER.filter((o) => KINDS[o].home?.some((h) => a.name.toLowerCase().includes(h))))
+        .pop();
+      if (own && !met.has(own)) {
+        k = own;
+      }
     }
+    met.add(k);
   }
-  return ORDER[i < n ? i : (i * 3 + ((i / n) | 0)) % n];
+  return k;
 }
 
 // ---------- the tricks, on the host ----------
@@ -453,13 +459,13 @@ function openSpot(p) {
   }
   return p;
 }
-/** Every page, when a boss dies: heals all, string of blasts; the host drops the prize crate. */
+/** Every page, when a boss dies: heals all (not in Hardcore), string of blasts; the host drops the prize crate. */
 export function beaten(d, wave) {
   if (!KINDS[d.k]?.boss || !Array.isArray(d.p)) {
     return;
   }
   for (const p of G.players.values()) {
-    if (p.alive && !G.zombies.isDown(p)) {
+    if (!G.zombies.hardcore && p.alive && !G.zombies.isDown(p)) {
       p.hp = p.maxHp;
     }
   }
@@ -541,7 +547,7 @@ function entrance(z) {
       return;
     }
     const weak = KINDS[z.k].weak;
-    G.ui?.banner?.(KINDS[z.k].n, z.k == 'bigfoam' ? 'Pop its head' : weakSpotTip(weak));
+    G.zombies.say(KINDS[z.k].n, z.k == 'bigfoam' ? 'Pop its head' : weakSpotTip(weak));
     G.audio?.play?.('zombie_chief', { own: true });
     return;
   }
@@ -630,6 +636,16 @@ export function update() {
 }
 
 // ---------- module ----------
+/** The fallen the bride can raise, for a new host. */
+export const snapshot = () => fallen.slice();
+export function restore(l) {
+  fallen.length = 0;
+  for (const f of Array.isArray(l) ? l.slice(-12) : []) {
+    if (KINDS[f?.k] && Array.isArray(f.p) && f.p.length == 3 && f.p.every(Number.isFinite)) {
+      fallen.push({ k: f.k, p: f.p.slice() });
+    }
+  }
+}
 /** Between runs: forgets everything of the last one. */
 export function clear() {
   seen.clear();

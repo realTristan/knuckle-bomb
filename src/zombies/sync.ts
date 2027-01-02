@@ -12,6 +12,9 @@ import * as escape from './escape.ts';
 import * as moves from './moves.ts';
 import * as more from './moves2.ts';
 import * as areas from './areas.ts';
+import * as bosses from './bosses.ts';
+import { airborne, landing } from './lobs.ts';
+import { settle } from './downed.ts';
 import { A, CROWD, D, EYE, G, LOW, PHASES, SEND, STATUS, byId, fromHost, list, num, on, people } from './state.ts';
 import { make, refresh, remove } from './horde.ts';
 
@@ -27,9 +30,9 @@ function pack(z) {
   return [
     z.n,
     IDS.indexOf(z.k),
-    clamp(r2(z.p.x), -90, 90),
+    clamp(r2(z.p.x), -100, 100),
     clamp(r2(z.p.y), -30, 160),
-    clamp(r2(z.p.z), -90, 90),
+    clamp(r2(z.p.z), -100, 100),
     r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))),
     ACTS.indexOf(z.act),
     Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6),
@@ -65,6 +68,8 @@ function take(l) {
       z = make(n, IDS[k], A.set(x, y, zz), yaw);
     }
     seen.add(z.id);
+    // seen from outside: should this page become the host, it has no memory of what it is doing
+    z.far = true;
     moves.unpack(z, sk);
     if (z.off != off) {
       z.off = off;
@@ -132,6 +137,8 @@ export function snapshot() {
     down: { ...D.down },
     splats: { ...D.splats },
     goo: moves.puddles(),
+    air: airborne(),
+    fallen: bosses.snapshot(),
     used: { ...D.used },
     hard: hard.snapshot(),
     shop: shop.snapshot(),
@@ -191,6 +198,8 @@ export function restore(s) {
     z.yaw = z.yawTo;
   }
   moves.puddles(s.goo);
+  landing(s.air);
+  bosses.restore(s.fallen);
   for (const p of people()) {
     if (s.used && Object.hasOwn(s.used, p.id)) {
       D.used[p.id] = true;
@@ -201,4 +210,9 @@ export function restore(s) {
   secret.restore(s.secret);
   escape.restore(s.escape);
   areas.sync(D);
+  // who joins in the middle of a wave had been put in the middle before this came: over to somebody who stands
+  const me = G.self();
+  if (me?.alive && D.phase == 'wave' && !(me.id in D.down)) {
+    settle(me);
+  }
 }

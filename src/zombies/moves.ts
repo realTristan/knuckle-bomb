@@ -186,6 +186,8 @@ export function puddles(l?) {
   }
 }
 
+// these need no memory and go on as they are
+const PLAIN = ['doze', 'pile', 'ooze', 'perch', 'still', 'sunk', 'under', 'fade'];
 // ---------- one zombie, on the host ----------
 /** Begins a special move. */
 export function start(z, sk) {
@@ -217,6 +219,16 @@ export function run(z, b, p, d, busy, dt) {
   }
   if (z.sk == 'flung') {
     return more.flung(z, dt);
+  }
+  // Careful: a new host knows sk and sp but not what the move had in mind (z.mv): it starts afresh, or the first tick
+  // of a leap or a charge throws and every zombie after it stands still
+  if (z.far) {
+    z.far = false;
+    z.mv = null;
+    if (z.sk && !PLAIN.includes(z.sk)) {
+      z.sk = null;
+      z.sp = 0;
+    }
   }
   more.drilled(z);
   return MOVE[z.k]?.(z, b, p, d, busy, dt) || false;

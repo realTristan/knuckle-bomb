@@ -38,13 +38,9 @@ function swapLoad(me, d) {
   if (G.mode == 'duel' || G.mode == 'horror' || G.zombies?.hardcore) {
     return later();
   }
-  // where the mode hands out the weapon there are no three to carry
-  if (G.variant?.weapon) {
-    return later();
-  }
   // a mode or a mission that hands out the weapon keeps it in your hands
   if (G.variant?.weapon?.(me) != null) {
-    return;
+    return later();
   }
   // keep the find from a crate in the fourth slot
   me.load = [...d.load, ...me.load.slice(3)];

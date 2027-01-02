@@ -242,6 +242,16 @@ function patter(secs, me) {
   return refusal(me, st.sel) == 'Too poor' ? 'Go earn it' : 'Hungry...';
 }
 /** Every frame: purse chip, and the window while open. */
+// what the picked good does. Ammo bought while a wave runs only lasts the rest of it, and says so
+function does(q) {
+  if (st.sel != 0) {
+    return q.d;
+  }
+  if (hard.on()) {
+    return 'Fills your reserve';
+  }
+  return api.D().phase == 'wave' ? 'No reloading, rest of this wave only' : q.d;
+}
 export function draw(me) {
   if (!ui && !buildUi()) {
     return;
@@ -288,7 +298,7 @@ export function draw(me) {
   // what the pick does
   const q = ITEMS[st.sel];
   text(ui.what, q.n);
-  text(ui.does, (st.sel == 0 && hard.on() ? 'Fills your reserve' : q.d) + (q.life ? `, ${q.life} waves` : ''));
+  text(ui.does, does(q) + (q.life ? `, ${q.life} waves` : ''));
   traps(D);
   spin();
   // it talks, and looks at what you look at
