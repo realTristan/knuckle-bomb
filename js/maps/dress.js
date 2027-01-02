@@ -64,7 +64,6 @@ const SHAPES = {
     soft(b, INK, .66, .22, .06, 0, -.44, .17, 0);
     for (const x of [-.22, 0, .22]) soft(b, CREAM, .13, .13, .06, x, -.4, .2, .012);
   },
-  ring(b) { b.thing('extra_lifering', 0, 0, .18); },
   hazard(b) {
     soft(b, YEL, 1.3, 1.1, .1, 0, 0, .05, .045);
     for (const y of [-.42, .42]) { soft(b, INK, 1.2, .16, .03, 0, y, .11, 0); for (let i = -2; i < 3; i++) soft(b, YEL, .1, .2, .03, i * .25, y, .12, 0, -.6); }
@@ -88,7 +87,7 @@ const SHAPES = {
 };
 
 // the sculpted ones (js/things.js): name, size and how far out of the wall
-const THINGS = { lamp: ['common_bulkhead', 1.2, .22] };
+const THINGS = { lamp: ['common_bulkhead', 1.2, .22], ring: ['extra_lifering', 1, .18] };
 
 const FACES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 // every place on a wall where a piece fits, from what the plans and the solid cells say

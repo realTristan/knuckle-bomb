@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.js';
 import { TIME } from '../toon.js';
-import { Plan, Batch, building, can, rise, pad, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, building, can, rise, pad, newMap, fix, spot, hash, mats, thing, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { seabed, splash } from '../world/water.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra', 'sea', 'train'];
+export const SCULPTS = ['extra', 'sea', 'train', 'ship'];
 
 const SKY = ['#0b1230', '#2c3c68', '#a9bcff', 1.6], HEMI = ['#a6b6e8', '#2c3358', 1.4], DEEP = 4.3;
 const NIGHT = { top: '#070b22', low: '#1a2446', fog: [18, 80], sun: ['#8fa8ff', .6], hemi: ['#5c6ca8', '#151a30', .9], moon: [-30, 45, 25] };
@@ -76,12 +76,14 @@ function hullAndDeck(P, m, b) {
     fix(m, -30, 0, z, 48, HOLD, 4);
     b.box('#6b7399', 48, .5, 4, -6, HOLD - .25, z + 2, .07);
     b.box(YEL, 48, .05, .35, -6, HOLD + .005, s * 14.7, 0);
-    for (let x = -29; x <= 17; x += 5.75) { b.cyl('#3a4170', .55, .75, HOLD, x, HOLD / 2 - .3, s * 13.4, .06, 10); b.thing('common_bulkhead', x, HOLD - .45, s * 15.08, s > 0 ? 0 : Math.PI, .8, x % 2 ? '#ffe27a' : '#ff8a5c'); }
+    for (let x = -29; x <= 17; x += 5.75) { b.thing('ship_post', x, 0, s * 13.4, s > 0 ? 0 : Math.PI); b.thing('common_bulkhead', x, HOLD - .45, s * 15.08, s > 0 ? 0 : Math.PI, .8, x % 2 ? '#ffe27a' : '#ff8a5c'); }
   }
+  // mooring posts at the outer edge of the side decks, which never break
+  for (const x of [-28, -1.5, 17.5]) for (const s of [-1, 1]) b.thing('ship_bollard', x, HOLD, s * 14.25, s > 0 ? Math.PI : 0, .9);
   // pillars in the holds, with a lamp on each
   for (const x of [-27, -8, 2, 18]) for (const z of [-6, 5]) {
     fix(m, x, HOLD, z, 1, 4, 1);
-    b.box('#3a4170', .9, 4, .9, x + .5, HOLD + 2, z + .5, .06); b.box(YEL, 1, .25, 1, x + .5, HOLD + .4, z + .5, .03);
+    b.thing('ship_pillar', x + .5, HOLD, z + .5);
     b.thing('common_bulkhead', x + .5, HOLD + 3, z + (z < 0 ? 1.12 : -.12), z < 0 ? 0 : Math.PI, 1, '#ffe9a0');
   }
   const cargo = new Plan('cargo'), crate = (i, j, k) => (i + j + k) % 2 ? '#d99a52' : '#c6823c';
@@ -122,15 +124,13 @@ function tower(P) {
 // a mast that never breaks, its arm, and a container on the hook to stand on
 function crane(P, m, b, n, x, z0, z1) {
   const s = new Plan('hang' + n), dir = Math.sign(z1 - z0), len = Math.abs(z1 - z0) + 1;
+  const yaw = dir > 0 ? 0 : Math.PI;
   fix(m, x, DECK, z0, 1, 15, 1);
-  b.box(YEL, .9, 15, .9, x + .5, DECK + 7.5, z0 + .5, .07);
-  for (let y = DECK + 1; y < DECK + 14; y += 2) for (const e of [-.47, .47]) b.beam(INK, .05, [x + .05, y, z0 + .5 + e], [x + .95, y + 1.8, z0 + .5 + e], 0, 4);
-  b.box('#ff8a1e', 1.6, 1.4, 1.6, x + .5, DECK + 15.4, z0 + .5, .07);
+  b.thing('ship_crane_mast', x + .5, DECK, z0 + .5);
   fix(m, x, DECK + 14, Math.min(z0, z1), 1, 1, len);
-  b.box(YEL, .8, .8, len + 2, x + .5, DECK + 14.5, (z0 + z1) / 2 + .5 - dir, .06);
+  for (const part of ['jib', 'cab']) b.thing('ship_crane_' + part, x + .5, DECK + 14.5, z0 + .5, yaw);
   fix(m, x, DECK + 10, z1, 1, 4, 1);
-  for (const e of [.2, .8]) b.beam('#c9cfe6', .1, [x + e, DECK + 10, z1 + .5], [x + .5, DECK + 14, z1 + .5], .03, 6);
-  b.box(INK, 1.1, .35, 1.1, x + .5, DECK + 10.15, z1 + .5, 0);
+  b.thing('ship_crane_hook', x + .5, DECK + 10, z1 + .5, yaw);
   can(s, x - 3, DECK + 7, z1 - 1, ...BOXES[n * 2], true);
   P.push(s);
 }
@@ -218,9 +218,7 @@ function afar(m) {
     const a = i * 2.4, q = 75 + hash(12, i) * 110, w = 10 + hash(13, i) * 16;
     b.add(new THREE.SphereGeometry(1, 12, 6).scale(w, 1.4 + hash(14, i) * 2.4, w * .35), i % 2 ? '#122a4a' : '#17345a', b.at(Math.cos(a) * q, DEEP - .4, Math.sin(a) * q, 0, a * 3), 0);
   }
-  b.cyl('#3a3f60', 9, 14, 8, -130, DEEP + 2, -80, 0, 9);
-  for (let i = 0; i < 5; i++) b.cyl(i % 2 ? '#e8433f' : CREAM, 3.2 - i * .3, 3.5 - i * .3, 5, -130, DEEP + 8.5 + i * 5, -80, .3, 12);
-  b.ball('#fff3b0', 2.6, -130, DEEP + 34, -80, .3);
+  b.thing('ship_lighthouse', -130, DEEP - 2, -80, 1);
   world.add(b.mesh(mats.decor));
   const ray = new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: .16, depthWrite: false, fog: false, side: THREE.DoubleSide });
   (m.own ||= []).push(ray);
@@ -230,12 +228,7 @@ function afar(m) {
 }
 // the ridge of water that runs down a side deck
 function breaker(m) {
-  const b = new Batch();
-  for (let i = 0; i < 9; i++) {
-    const x = i * .7, h = 1.7 - i * .15, z = (hash(15, i) - .5) * 2.4;
-    b.ball(i % 3 ? '#2f86b8' : '#57b4d8', h * .75, x, h * .35, z, 0, .8, 10); b.ball('#f2fbff', h * .38, x - .3, h * .85, z * 1.2, 0, .8, 8);
-  }
-  const o = b.mesh(mats.decor); o.visible = false; m.root.add(o);
+  const o = thing('ship_wave', '', false); o.visible = false; m.root.add(o);
   let next = 0, called = false, warned = false;
   return (w, dt) => {
     o.visible = !!w;
@@ -249,7 +242,8 @@ function breaker(m) {
       if (me?.alive && me.p.y < HOLD + 2 && me.p.z * w.side > 11) G.ui?.toast?.('Big wave!', CYAN);
     }
     o.position.set(w.front, w.runs ? HOLD : DEEP - 1.2 + w.u * .9, w.runs ? z : w.side * (17.5 - w.u));
-    o.scale.setScalar(w.runs ? clamp((5.4 - w.u) / 1.2, .2, 1) : clamp(w.u * .6, .1, 1));
+    const k = w.runs ? clamp((5.4 - w.u) / 1.2, .2, 1) : clamp(w.u * .6, .1, 1);
+    o.scale.set(k, k * .8, k * 1.1);
     if (w.runs && !called) { called = true; G.audio?.play?.('splash', { p: V(0, HOLD, z), vol: 1, pitch: .5 }); }
     if (w.runs && w.front > -30 && (next -= dt) < 0) { next = .09; splash(w.front, z + (Math.random() - .5) * 3, .45, HOLD + .2); }
   };
@@ -305,7 +299,8 @@ export function match() {
   for (const [x, y, z, up] of [[-3, DECK, 0, 24], [19, DECK, 0, 22], [-23, DECK, -3, 28], [19, DECK, -9, 20], [2, HOLD, -13.5, 19], [-10, HOLD, 13.5, 19]]) pad(b, m, x, y, z, up);
 
   // the bow mast, rails of light and the anchor
-  fix(m, 31, DECK, -2, 1, 10, 1); b.cyl('#c9cfe6', .22, .4, 10, 31.5, DECK + 5, -1.5, .05, 8); b.box('#c9cfe6', .18, .18, 5, 31.5, DECK + 8, -1.5, .04);
+  fix(m, 31, DECK, -2, 1, 10, 1); b.thing('ship_bowmast', 31.5, DECK, -1.5);
+  const scanner = thing('ship_scanner'); scanner.position.set(32.5, DECK + 9, -1.5); m.root.add(scanner);
   b.thing('common_bulkhead', 31.5, DECK + 10.3, -1.5, [-Math.PI / 2, 0, 0], 1.5, '#fff3b0'); b.thing('common_bulkhead', 31.5, DECK + 8, -4.1, Math.PI, .9, '#ff5a5a'); b.thing('common_bulkhead', 31.5, DECK + 8, 1.1, 0, .9, '#5dff8f');
   b.beam('#6b7399', .06, [31.5, DECK + 9.8, -1.5], [-26, DECK + 16, 0], 0, 4);
   for (const z of [-5.5, 4.5]) { b.thing('common_bulkhead', -24.82, DECK + 4.3, z, Math.PI / 2, 1.05, '#ff8a5c'); b.thing('common_bulkhead', -24.82, DECK + 9.3, z, Math.PI / 2, 1.05, '#ffe27a'); }
@@ -314,6 +309,7 @@ export function match() {
     // life rings on the tower
     b.thing('extra_lifering', -29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2, s < 0 ? Math.PI : 0, 1.1);
   }
+  b.thing('ship_horn', -25, DECK + 13, 5.2, Math.PI / 2);
   m.root.add(b.mesh(mats.decor, true));
 
   ocean(m);
@@ -323,7 +319,7 @@ export function match() {
     lean();
     // the menu has no clock of its own
     const T = G.mode == 'menu' ? t : G.time, dt = G.dt || 0, roll = tilt(T), w = wave(T);
-    rain(T); far(t, roll); surf(w, dt); shove(roll, w, dt);
+    rain(T); far(t, roll); scanner.rotation.y = T * 1.6; surf(w, dt); shove(roll, w, dt);
     if (dt > 0 && (smoke -= dt) < 0) {
       smoke = .35;
       G.fx?.smoke?.({ p: V(-29.5, DECK + 19.4, -.5), v: V(-3, 2, roll * 30), s: .8, grow: .35, c: '#8f93ac', c2: '#3a3f5c', heat: 0, op: .5, life: 1.8, drag: .3 });
@@ -361,10 +357,13 @@ export function duel() {
     out(m, b, twice) {
       twice(s => {
         for (const x of [-20, 20]) {
-          b.box(YEL, .9, 18, .9, s * x, 6, s * 12, .07); b.box(YEL, 7, .8, .8, s * x * .82, 15, s * 12, .06);
-          b.beam('#c9cfe6', .08, [s * x * .68, 15, s * 12], [s * x * .68, 12, s * 12], .02, 5); b.box(x < 0 ? PINK : CYAN, 3, 2, 2, s * x * .68, 11, s * 12, .08);
+          const X = s * x, Z = s * 12, yaw = X > 0 ? -Math.PI / 2 : Math.PI / 2;
+          b.thing('ship_crane_mast', X, -3, Z, 0, 1.25);
+          for (const part of ['jib', 'cab']) b.thing('ship_crane_' + part, X, 15, Z, yaw, .8);
+          b.thing('ship_crane_hook', X * .68, 11.9, Z, yaw, .7);
+          b.thing('train_box6', X * .68, 10.57, Z, Math.PI / 2, .66, x < 0 ? PINK : CYAN);
         }
-        for (let i = 0; i < 4; i++) b.box(BOXES[i][0], 6, 3, 3, s * (-9 + i * 6), 1, s * 26, .08);
+        for (let i = 0; i < 4; i++) b.thing('train_box6', s * (-9 + i * 6), 0, s * 26, Math.PI / 2, 1, BOXES[i][0]);
       });
     },
   });
