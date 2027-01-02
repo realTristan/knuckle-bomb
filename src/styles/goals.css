@@ -28,8 +28,7 @@
 .gl-body li small{text-align:right;color:var(--dim);font-size:13px;white-space:nowrap}.gl-body li small .ico{color:#7cf08a;width:22px;height:22px}
 .gl-body li.gl-done{background:#2f6b52}.gl-body li.gl-done .gl-pay{opacity:.6}.gl-body li.gl-all{border:3px solid var(--yel)}
 .gl-pay{display:flex;align-items:center;justify-content:flex-end;gap:4px;font:400 15px/1 var(--big);color:var(--yel)}.gl-pay .ico{width:18px;height:18px}
-.gl-ok{flex:none}
-@media(max-height:520px){.gl-sheet{width:min(100%,640px);padding:10px 14px 14px;gap:8px}.gl-top>svg{width:28px;height:28px}.gl-top h2{font-size:19px}.btn.gl-x{width:40px;min-height:40px}.gl-body li{min-height:40px;padding-block:5px}.gl-ok{min-height:40px}}
+@media(max-height:520px){.gl-sheet{width:min(100%,640px);padding:10px 14px 14px;gap:8px}.gl-top>svg{width:28px;height:28px}.gl-top h2{font-size:19px}.btn.gl-x{width:40px;min-height:40px}.gl-body li{min-height:40px;padding-block:5px}}
 @media(max-width:480px){.gl-sheet{padding:14px 12px 16px}.gl-body li{grid-template-columns:minmax(0,1fr) 66px 58px;gap:8px;padding-left:10px}.gl-body li b{font-size:13px}}
 
 
