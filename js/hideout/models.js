@@ -9,10 +9,12 @@ import { badge } from '../career.js';
 import { badge as medal } from '../mastery.js';
 import { RANKS } from '../ranks.js';
 import { ITEMS } from './items.js';
+import { need } from '../things.js';
 import { rounded } from '../maps/den.js';
 
 const WOOD = '#b0703c', DARK = '#6b3f24', LIGHT = '#e0a463', PURPLE = '#7c3df0', BLUE = '#2f6df6', GREEN = '#35c46a', ORANGE = '#ff8a1e', GREY = '#aab4cc', NAVY = '#3a2a66', RED = '#e3264a', GOLD = '#ffc01f';
 const PI = Math.PI, TAU = PI * 2;
+need('shared');
 
 // a box with soft edges
 const soft = (b, c, w, h, d, x, y, z, r = .12, turn, ink = .045) => b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...(turn || [0, 0, 0])), ink);
@@ -137,27 +139,12 @@ const MAKE = {
     b.ball(YEL, .11, x, y + .02, z, .03, .6);
   },
   table(b, g) {
-    for (const s of [-1, 1]) { soft(b, DARK, .16, .8, 1, s * .68, .4, 0, .05); soft(b, DARK, .3, .14, 1.15, s * .68, .08, 0, .05); }
-    soft(b, LIGHT, 2, .18, 1.4, 0, .9, 0, .08);
-    soft(b, DARK, 1.3, .1, .14, 0, .45, 0, .04);
-    turned(b, CYAN, [[0, 0], [.14, 0], [.17, .28], [.13, .3], [0, .05]], -.4, .99, .1);
+    b.thing('shared_table', 0, 0, 0);
     nana(g, .27, .48, 1.06, -.14, -PI / 2, 0, .25);
     nana(g, .27, .5, 1.07, .13, -PI / 2, 0, -.3);
   },
-  stool(b) {
-    for (let i = 0; i < 3; i++) { const a = i * TAU / 3; b.beam(DARK, .08, [Math.cos(a) * .36, 0, Math.sin(a) * .36], [Math.cos(a) * .2, .85, Math.sin(a) * .2]); }
-    ring(b, GREY, .28, .035, 0, .35, 0, PI / 2);
-    turned(b, YEL, [[0, .8], [.4, .82], [.46, .9], [.4, 1], [0, 1.03]]);
-  },
-  bed(b) {
-    legs(b, DARK, 1.85, 3.05, .3, .14);
-    soft(b, WOOD, 2.2, .32, 3.4, 0, .44, 0, .1);
-    soft(b, CREAM, 2.02, .34, 3.15, 0, .72, .04, .16);
-    soft(b, BLUE, 2.14, .24, 2.15, 0, .92, .55, .11); soft(b, '#6fa8ff', 2.15, .14, .34, 0, 1.03, -.42, .06);
-    for (const s of [-1, 1]) soft(b, '#fff', .82, .26, .6, s * .48, 1.02, -1.15, .12, [.12, s * .1, 0]);
-    soft(b, WOOD, 2.25, 1.2, .24, 0, .9, -1.65, .1);
-    for (const s of [-1, 1]) turned(b, DARK, [[0, 0], [.14, 0], [.14, 1.6], [.2, 1.68], [0, 1.85]], s * 1.05, 0, -1.65);
-  },
+  stool(b) { b.thing('shared_stool', 0, 0, 0, 0, .93); },
+  bed(b) { b.thing('shared_bed', 0, 0, 0, 0, 1, BLUE); },
   hammock(b, g) {
     for (const s of [-1, 1]) {
       b.beam(DARK, .11, [s * 1.78, 0, 0], [s * 1.6, 1.5, 0]); b.beam(DARK, .08, [s * 1.75, .06, -.55], [s * 1.75, .06, .55]); b.ball(YEL, .15, s * 1.6, 1.52, 0, .04);

@@ -200,12 +200,12 @@ export function match() {
   // in the cave: crystals and toadstools in the corners
   for (const [x, z, h, c] of [[13.4, -9.4, 1.6, CYAN], [12.7, -9.6, 1, '#b98cff'], [13.6, -8.6, .8, PINK], [5.5, 1.5, 1.1, '#b98cff']]) b.cyl(c, .02, .34, h, x, h / 2, z, .05, 5, [0, 0, (x % 1 - .5) * .5]);
   for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) { b.cyl(CREAM, r * .35, r * .45, r * 1.6, x, r * .8, z, .04, 8); b.ball(PINK, r, x, r * 1.6, z, .05, .6); b.ball(CREAM, r * .2, x + r * .35, r * 2.05, z, 0); }
-  for (let i = 0; i < 9; i++) top.cyl('#5f5478', .45 - i % 3 * .1, .02, 1 + i % 3 * .5, 5.8 + i, 5.8 - i % 3 * .25, -9.6, .05, 6);
+  for (let i = 0; i < 9; i++) top.thing('shared_rock2', 5.8 + i, 5.8 - i % 3 * .25 + (1 + i % 3 * .5) / 2, -9.6, [0, i * 1.9, Math.PI], (1 + i % 3 * .5) / 2.3, '#6f6294');
   // the tree: big trunks outside, beams over the room and leaves up high
-  for (const [x, z, r] of [[-14.2, -11.6, 1.5], [15.6, -11.4, 1.2], [-13.6, 15, .8]]) { ground.cyl('#6b4030', r * .8, r * 1.25, 27, x, -1, z, .12, 10); ground.cyl('#7d4d38', r * .35, r * .5, 5, x + Math.sign(-x) * 1.5, 12, z + .4, .08, 8, [0, 0, Math.sign(x) * .7]); }
-  for (const [x, y, z, r] of [[-14, 13.5, -11, 4], [-10, 14.5, -14, 3], [15, 13, -11, 3.5], [11, 14.5, -13, 2.6], [-15, 12, -5, 2.4], [-13, 11, 16, 2.4]]) {
-    top.ball('#35a862', r, x, y, z, .14, .75, 10); top.ball('#57c872', r * .6, x + r * .45, y + r * .45, z + r * .2, .1, .75, 9);
-  }
+  for (const [x, z, r, k] of [[-14.2, -11.6, 1.5, 1.7], [15.6, -11.4, 1.2, 1.55], [-13.6, 15, .8, 1.5]]) { b.thing('shared_trunk_tall', x, -14.5, z, Math.atan2(-x, -z), k, '#6b4030'); ground.cyl('#7d4d38', r * .35, r * .5, 5, x + Math.sign(-x) * 1.5, 12, z + .4, .08, 8, [0, 0, Math.sign(x) * .7]); }
+  [[-14, 13.5, -11, 4], [-10, 14.5, -14, 3], [15, 13, -11, 3.5], [11, 14.5, -13, 2.6], [-15, 12, -5, 2.4], [-13, 11, 16, 2.4]].forEach(([x, y, z, r], i) => {
+    top.thing(i % 3 ? 'shared_leaves' : 'shared_leaves_fruit', x, y, z, i * 2.1, r / 3, i & 1 ? '#57c872' : '#35a862');
+  });
   for (const z of [-6, 0]) top.beam('#6b3f24', .24, [-12.2, 9.2, z], [4.4, 9.2, z], .05, 9);
   top.rope(INK, .03, [-12, 9, 0], [4, 9, -6], .8, 10);
   for (let i = 1; i < 10; i++) { const t = i / 10; top.ball([YEL, PINK, CYAN][i % 3], .16, -12 + 16 * t, 8.75 - Math.sin(t * Math.PI) * .8, -6 * t, .03); }

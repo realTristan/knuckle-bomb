@@ -87,9 +87,13 @@ function head(P) {
 
 // a giant tree with vines
 function tree(b, m, x, z, h, a) {
-  b.cyl('#6f4a34', .9, 1.7, h, x, h / 2, z, .08, 9);
-  for (let i = 0; i < 4; i++) { const q = a + i * 1.57; b.beam('#6f4a34', .35, [x + Math.cos(q) * 2.6, -.1, z + Math.sin(q) * 2.6], [x + Math.cos(q) * .8, 3, z + Math.sin(q) * .8], .05, 6); }
-  for (let i = 0; i < 6; i++) { const q = a + i * 1.256, r = i ? 3 : 0, y = h + (i ? i % 2 * .8 : 1.8); b.ball(LEAF[i % 3], i ? 2.9 : 3.7, x + Math.cos(q) * r, y, z + Math.sin(q) * r, .1, .6, 10); if (i) b.beam('#3ba556', .09, [x + Math.cos(q) * 4.4, y - .6, z + Math.sin(q) * 4.4], [x + Math.cos(q) * 4.5, y - 3 - i % 3 * 1.5, z + Math.sin(q) * 4.5], .03, 5); }
+  const tall = h >= 12;
+  b.thing(tall ? 'shared_trunk_tall' : 'shared_trunk', x, 0, z, Math.atan2(-x, -z), h / (tall ? 15 : 10), '#6f4a34');
+  for (let i = 0; i < 6; i++) {
+    const q = a + i * 1.256, r = i ? 3 : 0, y = h + (i ? i % 2 * .8 : 1.8);
+    b.thing(i == 1 ? 'shared_leaves_fruit' : 'shared_leaves', x + Math.cos(q) * r, y, z + Math.sin(q) * r, q, (i ? 2.9 : 3.7) / 3.6, LEAF[i % 3]);
+    if (i) b.beam('#3ba556', .09, [x + Math.cos(q) * 4.4, y - .6, z + Math.sin(q) * 4.4], [x + Math.cos(q) * 4.5, y - 3 - i % 3 * 1.5, z + Math.sin(q) * 4.5], .03, 5);
+  }
   m.posts.push({ x, z, r: 1.35, h: h - 1 });
 }
 

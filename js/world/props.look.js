@@ -5,6 +5,7 @@ import { V } from '../core.js';
 import { toon } from '../toon.js';
 import { Vinyl } from './soft.js';
 import { mats, INK, YEL, CREAM, PINK, CYAN } from './build.js';
+import { geo } from '../things.js';
 
 const RED = '#e8333f', DARK = '#3b2b66', STEEL = '#c3cbe0', SOOT = '#2a2233', BRASS = '#ffb52e';
 
@@ -12,6 +13,9 @@ const RED = '#e8333f', DARK = '#3b2b66', STEEL = '#c3cbe0', SOOT = '#2a2233', BR
 function lathe(b, c, side, x = 0, y = 0, z = 0, ink = .045, seg = 18) {
   return b.add(new THREE.LatheGeometry(side.map(p => new THREE.Vector2(p[0], p[1])), seg), c, b.at(x, y, z), ink);
 }
+
+// these are sculpted: tools/things/shared.js
+const SCULPT = { barrel: 'shared_drum', barrelStump: 'shared_drum_stump', tire: 'shared_tyres', wheel: 'shared_wheel' };
 
 const SHAPES = {
   pump(b, c = RED) {
@@ -39,33 +43,6 @@ const SHAPES = {
     lathe(b, c, [[.2, 1.04], [.22, 1.2], [.18, 1.24], [.16, 1.08]], 0, 0, 0, .03);
     b.tube(BRASS, .06, [0, 1.05, 0], [0, 1.18, 0], .025, 8);
     b.ring(RED, .1, .035, 0, 1.25, 0, 1, 0, 6.2832, .02, 14);
-  },
-  barrel(b, c = RED) {
-    lathe(b, c, [[0, 0], [.49, 0], [.53, .04], [.49, .1], [.52, .4], [.57, .47], [.53, .54], [.55, .75], [.53, .96], [.57, 1.03], [.52, 1.1], [.49, 1.4], [.53, 1.46], [.49, 1.5], [.44, 1.44], [0, 1.44]], 0, 0, 0, .05, 20);
-    lathe(b, CREAM, [[.556, .6], [.566, .75], [.556, .9]], 0, 0, 0, .015, 20);
-    for (const s of [1, -1]) {
-      lathe(b, YEL, [[0, 0], [.13, .06], [.14, .14], [.06, .26], [0, .34]], 0, .6, .56 * s, .02, 10);
-      b.egg(PINK, 0, .7, .69 * s, .06, .08, .03, 0, 0, 8);
-    }
-    b.cyl(STEEL, .09, .11, .07, .22, 1.48, .1, .025, 10);
-  },
-  barrelStump(b, c = RED) {
-    lathe(b, SOOT, [[0, 0], [.5, 0], [.54, .08], [.5, .3], [.58, .52], [.44, .3], [.42, .12], [0, .1]], 0, 0, 0, .045, 11);
-    lathe(b, c, [[.52, .06], [.56, .14], [.52, .2]], 0, 0, 0, .015, 11);
-  },
-  tire(b, c = '#433a58') {
-    for (let i = 0; i < 3; i++) {
-      const y = .18 + i * .37, x = (i - 1) * .04;
-      b.ring(c, .55, .25, x, y, 0, .74, 0, 6.2832, .045, 24);
-      b.ring(INK, .785, .025, x, y, 0, 1, 0, 6.2832, 0, 24);
-      b.ring(i == 2 ? YEL : STEEL, .3, .05, x, y + .06, 0, .9, 0, 6.2832, .02, 20);
-    }
-  },
-  wheel(b, c = '#433a58') {          // one on its edge, round the middle, axle along x
-    const m = b.at(0, 0, 0, 0, 0, Math.PI / 2);
-    b.add(new THREE.TorusGeometry(.5, .25, 9, 22).rotateX(Math.PI / 2), c, m, .045);
-    b.add(new THREE.CylinderGeometry(.28, .28, .22, 14), STEEL, m, .025);
-    b.add(new THREE.BoxGeometry(.1, .25, .44), YEL, m, .02);
   },
   hydrant(b, c = '#ffb01f') {
     lathe(b, c, [[0, 0], [.4, 0], [.4, .12], [.27, .18], [.25, .7], [.33, .74], [.33, .84], [.27, .88], [.25, 1], [.16, 1.1], [0, 1.13]]);
@@ -127,12 +104,21 @@ const SHAPES = {
 // an instanced shape and its outline, `n` places. Geometry is made once per map and dropped with it
 export class Many {
   constructor(root, kind, colour, n, mat) {
-    const b = new Vinyl(); SHAPES[kind](b, colour || undefined);
-    const o = b.mesh(mat), g = o.geometry, count = g.attributes.position.count, aM = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) aM[i * 4] = .5;
-    g.setAttribute('aM', new THREE.BufferAttribute(aM, 4));
-    this.body = new THREE.InstancedMesh(g, mat, n);
-    this.ink = o.children[0] ? new THREE.InstancedMesh(o.children[0].geometry, mats.ink, n) : null;
+    const name = SCULPT[kind];
+    this.shared = !!name;
+    if (name) {
+      // everybody who shows the thing uses the same shape
+      const [g, q] = geo(name, colour || '');
+      this.body = new THREE.InstancedMesh(g, mats.decor, n);
+      this.ink = new THREE.InstancedMesh(q, mats.ink, n);
+    } else {
+      const b = new Vinyl(); SHAPES[kind](b, colour || undefined);
+      const o = b.mesh(mat), g = o.geometry, count = g.attributes.position.count, aM = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) aM[i * 4] = .5;
+      g.setAttribute('aM', new THREE.BufferAttribute(aM, 4));
+      this.body = new THREE.InstancedMesh(g, mat, n);
+      this.ink = o.children[0] ? new THREE.InstancedMesh(o.children[0].geometry, mats.ink, n) : null;
+    }
     const white = new THREE.Color('#ffffff');
     for (let i = 0; i < n; i++) this.body.setColorAt(i, white);
     for (const t of [this.body, this.ink]) if (t) { t.instanceMatrix.setUsage(THREE.DynamicDrawUsage); t.frustumCulled = false; root.add(t); }
@@ -147,7 +133,7 @@ export class Many {
   hide(i) { this.set(i, NONE); }
   tint(i, c) { this.body.setColorAt(i, col.set(c)); this.body.instanceColor.needsUpdate = true; }
   drop() {
-    for (const t of [this.body, this.ink]) if (t) { t.removeFromParent(); t.geometry.dispose(); t.dispose(); }
+    for (const t of [this.body, this.ink]) if (t) { t.removeFromParent(); if (!this.shared) t.geometry.dispose(); t.dispose(); }
   }
 }
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color();

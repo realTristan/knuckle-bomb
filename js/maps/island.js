@@ -112,8 +112,8 @@ export function match() {
   const tree = new Plan('huts'), H = 6, TR = [[-37, 10, -38, -1, 's'], [-22, 24, -23, 30, 'n'], [-37, 36, -48, 35, 'e']];
   TR.forEach(([x, z, rx, rz, dir], n) => {
     fix(m, x, 0, z, 2, H + 11, 2);
-    b.cyl('#7a4a30', .95, 1.5, H + 11, x + 1, (H + 11) / 2, z + 1, .08, 10); m.posts.push({ x: x + 1, z: z + 1, r: 1.25, h: 3 });
-    for (let i = 0; i < 5; i++) { const a = i * 1.256 + x, q = i ? 2.3 : 0; b.ball(LEAF[i % 3], i ? 2.5 : 3.1, x + 1 + Math.cos(a) * q, H + 11 + (i ? 0 : 1.2), z + 1 + Math.sin(a) * q, .09, .75, 10); }
+    b.thing('shared_trunk_tall', x + 1, 0, z + 1, Math.atan2(-x, -z), (H + 11) / 15.8, '#7a4a30'); m.posts.push({ x: x + 1, z: z + 1, r: 1.25, h: 3 });
+    for (let i = 0; i < 5; i++) { const a = i * 1.256 + x, q = i ? 2.3 : 0; b.thing(i == 1 ? 'shared_leaves_fruit' : 'shared_leaves', x + 1 + Math.cos(a) * q, H + 11 + (i ? 0 : 1.2), z + 1 + Math.sin(a) * q, a, (i ? 2.7 : 3.3) / 3.6, LEAF[i % 3]); }
     tree.fill(x - 4, H, z - 4, 10, 1, 10, (i, j, k) => (i == 4 || i == 5) && (k == 4 || k == 5) ? null : WOOD(i, j, k));
     // posts on the corners the bridges leave free
     const taken = [['9,9'], ['0,0', '0,9'], ['9,0']][n];

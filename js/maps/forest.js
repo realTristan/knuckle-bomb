@@ -253,15 +253,9 @@ function lantern(b, m, x, z, a = 0, h = 3.6, y = 0) {
 }
 function hang(b, x, y, z) { b.beam('#3b3050', .03, [x, y, z], [x, y - .2, z], 0, 4); b.cyl('#3b3050', .06, .3, .2, x, y - .26, z, .03, 6); b.cyl('#3b3050', .26, .26, .08, x, y - .84, z, .03, 6); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; b.beam('#3b3050', .025, [x + Math.cos(a) * .21, y - .34, z + Math.sin(a) * .21], [x + Math.cos(a) * .21, y - .82, z + Math.sin(a) * .21], 0, 4); } }
 function grave(b, m, x, z, a, lean, kind) {
-  const c = STONE[kind % 3], M = (px, py, pz, rx = 0) => b.at(0, 0, 0, lean, a, lean * .6).multiply(b.at(px, py, pz, rx)).premultiply(new Matrix4().makeTranslation(x, 0, z)), put = (w, h, d, py, k = c) => { const q = new Batch(); q.box(k, w, h, d, 0, 0, 0, 0); addTo(b, q, M(0, py, 0)); };
-  put(1.5, .3, .8, .1); put(1.1, 1.2, .34, .85);
-  if (kind % 3) { const q = new Batch(); q.cyl(c, .55, .55, .34, 0, 0, 0, 0, 14, [Math.PI / 2, 0, 0]); addTo(b, q, M(0, 1.45, 0)); } else put(1.36, .24, .5, 1.52, '#b3b8cc');
-  // a banana over every name
-  const q = new Batch(); limb(q, '#e8c65a', [[-.26, .1, 0], [-.12, -.06, 0], [.1, -.07, 0], [.28, .12, 0]], .07, .04, 5, 0); for (const y of [-.28, -.42]) q.box('#4a4264', .6 + y * .4, .05, .04, 0, y, 0, 0); addTo(b, q, M(0, 1.2, .2));
+  b.thing('shared_grave' + (1 + kind % 3), x, 0, z, [lean * .4, a, lean * .3], 1, STONE[kind % 3]);
   m.posts.push({ x, z, r: .52, h: 1.55 });
 }
-// one batch into another, with its outline made there
-function addTo(b, q, M) { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new Float32BufferAttribute(q.n, 3)); g.setIndex(q.i); const s = b.c.length; b.add(g, '#fff', M, .045); for (let i = 0; i < q.c.length; i++) b.c[s + i] = q.c[i]; }
 
 const SPAWNS = [[-37, 0, 38.5], [-9, 0, 41], [14, 0, 41.5], [40, 0, 40], [40.5, 0, 17], [40.5, 0, -19], [37.5, 0, -41], [12.5, 0, -19], [-10, 0, -41.5], [-37, 0, -41], [-41, 0, -20], [-41.5, 0, 10], [-20, 0, 8], [18, 0, 4]];
 const CRATES = [[1, 0, -11], [-23, 0, -18], [26, 0, -19], [-10, 0, 12.5], [28.5, 0, 9.5], [13, 0, 26.5], [-28, 0, 15], [-0.5, 6, -35], [6, 0, 9.5], [-24, 0, 38], [41, 0, 27]];
@@ -303,7 +297,7 @@ export function match() {
   // the well: two posts, a roof, a bucket
   for (const x of [1.5, 6.5]) we.box('#7a4c3a', .3, 3.4, .3, x, 8.2, -37.5, .05); for (const s of [-1, 1]) we.box('#6b5a94', 6.6, .2, 2.4, 4, 10.1, -37.5 + s * .95, .06, [s * .6, 0, 0]); we.beam('#96603f', .17, [1.5, 8.7, -37.5], [6.5, 8.7, -37.5], .04, 7); we.beam('#cdb48a', .04, [4, 8.6, -37.5], [4, 7.4, -37.5], 0, 4); we.cyl('#96603f', .36, .28, .6, 4, 7.1, -37.5, .05, 9); we.cyl('#4a4264', .375, .36, .09, 4, 7.28, -37.5, 0, 9);
   // the camper: wheels, bumper, lamps, an awning that has seen better days
-  for (const x of [-33.2, -24.8]) for (const z of [-28.05, -22.95]) { const flat = x < -28 && z > -25 ? .8 : 1; cv.cyl('#2c2344', .85, .85, .36, x, .8 * flat, z, .05, 14, [Math.PI / 2, 0, 0]); cv.cyl('#cfc6dd', .42, .42, .42, x, .8 * flat, z, .03, 10, [Math.PI / 2, 0, 0]); }
+  for (const x of [-33.2, -24.8]) for (const z of [-28.05, -22.95]) { const flat = x < -28 && z > -25 ? .8 : 1; cv.thing('shared_wheel', x, .85 * flat, z, Math.PI / 2, 1.06); }
   cv.box('#cfc6dd', .3, .35, 5.4, -36.15, .55, -25.5, .05); for (const z of [-27.3, -23.7]) { cv.cyl('#cfc6dd', .44, .44, .3, -36.1, 1.35, z, .05, 12, [0, 0, Math.PI / 2]); if (z < -25) cv.cyl('#4a4264', .3, .3, .34, -36.12, 1.35, z, 0, 10, [0, 0, Math.PI / 2]); } lamp(V(-36.5, 1.35, -23.7), '#fff0b0');
   for (let i = 0; i < 4; i++) cv.box('#4a4264', .12, .8, .14, -36.05, 1.2, -26.4 + i * .6, .02); cv.box('#e0664f', 11.9, .34, .06, -28, 2.95, -22.97, 0); cv.box('#e0664f', 11.9, .34, .06, -28, 2.95, -28.03, 0);
   for (let i = 0; i < 6; i++) cv.box(i & 1 ? '#efe6d2' : '#e0664f', 1, .1, 3, -31.5 + i, 4.25 - i * .07, -21.5, .03, [.28, 0, -.07]); for (const [x, h] of [[-31.9, 3.9], [-26.1, 3.4]]) { cv.beam('#cfc6dd', .07, [x, 0, -20.2], [x, h, -20.2], .03, 6); }
@@ -355,7 +349,7 @@ export function match() {
   herd(b => { for (const [x, z, h] of [[0, 0, .55], [.35, .15, .38], [-.2, .32, .3]]) { b.cyl('#efe6d2', .05, .08, h, x, h / 2, z, .02, 5); b.ball(h > .5 ? '#e0664f' : GLOW, .2 + h * .12, x, h, z, .03, .62, 8); } }, caps, { reach: 30 });
   herd(b => { limb(b, '#5f4c68', [[0, -.1, 0], [.12, 2.2, 0], [-.05, 4.4, .08], [.2, 6.4, .1]], .13, .04, 5, .04); for (const [y, a] of [[2.9, 1], [4.1, 3.8], [5.2, 5.6]]) bough(b, '#5f4c68', 0, y, 0, a, 1.5, .07, .8, .03); }, thin, { reach: 44 });
   // bushes are rings of leaves with room inside: you can look out between them
-  herd(b => { for (let i = 0; i < 26; i++) { const a = i * 2.39996, q = 1.05 + i % 3 * .28, h = 1.5 + (i * 7 % 5) * .42; b.ball(['#4f8a6c', '#3f755f', '#62a07c', '#386655'][i % 4], .44 + i % 2 * .1, Math.cos(a) * q, h * .32 + .1, Math.sin(a) * q, .06, 1.15, 5); limb(b, i % 2 ? '#62a07c' : '#467c68', [[Math.cos(a) * q, h * .4, Math.sin(a) * q], [Math.cos(a) * q * 1.15, h, Math.sin(a) * q * 1.15], [Math.cos(a) * q * 1.5, h + .5, Math.sin(a) * q * 1.5]], .3, .04, 3, .04); } }, BUSH.map(([x, z], i) => ({ x, z, a: i * 1.3 })), { cast: 1 });
+  herd(b => b.thing('shared_bush', 0, 0, 0), BUSH.map(([x, z], i) => ({ x, z, a: i * 1.3 })), { cast: 1 });
   herd(b => { limb(b, '#b7a25e', [[0, 0, 0], [.04, 1.5, 0], [0, 3.1, .05]], .08, .04, 5, .03); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = .5 + i * .36, x = Math.cos(a), z = Math.sin(a); limb(b, i % 2 ? '#a3a055' : '#8b9450', [[0, y, 0], [x * .4, y + .4, z * .4], [x * .85, y + .12, z * .85]], .11, .02, 3, .025); } b.ball('#e8b64a', .15, .12, 1.75, 0, .03, 1.8, 7); }, corn, { cast: 1 });
 
   // ---------- crowns and trappings go when the blocks go that carry them
