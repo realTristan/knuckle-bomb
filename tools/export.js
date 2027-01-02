@@ -1,4 +1,4 @@
-// node export.js            bake keys that are missing from ../js/assets.data.js and merge them in
+// node export.js            bake keys that are missing from ../src/assets.data.js and merge them in
 // node export.js toast m0_  bake these keys again (a trailing _ or * matches a prefix)
 // node export.js --drop k   remove keys
 // node export.js --repack   write the files again without baking
@@ -10,7 +10,7 @@
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process'),{shots,boxOf,apart}=require('./ragged.js');
 process.chdir(__dirname);
 const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'',GROUP=/^thing_([a-z0-9]+)_/.exec(ARGS[0]||'')?.[1]||'';
-const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
+const FILE=path.resolve(LETTER?'../src/guns/'+LETTER+'.data.js':'../src/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
 
 // the sculpting code is written for a browser page, but only needs three.js maths
 function forge(extra='',give=''){
@@ -182,7 +182,7 @@ function readOld(src){
 async function read(){
  if(!fs.existsSync(FILE))return{meta:{_A:{},_G:{},_R:{}},data:{}};
  const src=fs.readFileSync(process.env.OLD||FILE,'utf8');if(src.startsWith('window.'))return readOld(src);
- const A=JSON.parse(src.slice(src.indexOf('{')).replace(/;\s*$/,'')),{unpack}=await import('../js/unpack.js'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
+ const A=JSON.parse(src.slice(src.indexOf('{')).replace(/;\s*$/,'')),{unpack}=await import('../src/unpack.ts'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
  const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
  for(const k in A.mesh){const[pack,o,n,t,ink,l,fk,mx,,,,,s]=A.mesh[k],b=A._bin?.[pack]||((A._bin||={})[pack]=zlib.gunzipSync(fs.readFileSync(path.join(DIR,A.packs[pack][0])))),u=unpack(b,o,{n,t,l,s});
   meta[k]={n,t,k:ink,mx};data[k]={};for(const f of FIELDS)if(u[f])data[k][f]=buf(u[f]);if(s)meta._R[k]={bones:A.rigs[s-1]}}
@@ -226,7 +226,7 @@ async function write({meta,data,list:was},done){
 
 // the list of a group: name: [where, bytes, points, triangles*3, of them outlined, size, width of the outline, box]
 async function things(){
- const F=forge(),J=jobs(F),FILE=path.resolve('../js/things/'+GROUP+'.data.js'),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k,made=[];
+ const F=forge(),J=jobs(F),FILE=path.resolve('../src/things/'+GROUP+'.data.js'),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k,made=[];
  const{MeshoptEncoder:E}=await import('meshoptimizer/encoder');await E.ready;
  const old=fs.existsSync(FILE)?JSON.parse(fs.readFileSync(FILE,'utf8').replace(/^[^{]*|;\s*$/g,'')):{mesh:{}},bin=old.file&&fs.existsSync(path.join(DIR,old.file))?zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.file))):null;
  const name=k=>k.slice(6),todo=Object.keys(J).filter(k=>ARGS.some(a=>hit(a,k))||!bin||!old.mesh[name(k)]);

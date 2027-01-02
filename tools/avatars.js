@@ -1,11 +1,11 @@
 // node avatars.js             bakes the outfits of wear_av.js, all of them
 // node avatars.js yeti plush  only these again, the others stay as they are
-// Writes ../js/avatars.data.js (the list) and ../js/data/fits/*.bin, one file for each monke in each outfit and one for
+// Writes ../src/avatars.data.js (the list) and ../js/data/fits/*.bin, one file for each monke in each outfit and one for
 // each pair of arms, so nothing is fetched before somebody wears it. Same packing as export.js
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require('crypto'),{fork}=require('child_process');
 process.chdir(__dirname);
 const X=require('./export.js'),args=process.argv.slice(2),WORK=args[0]=='--worker';
-const LIST=path.resolve('../js/avatars.data.js'),DIR=path.resolve('../js/data/fits');
+const LIST=path.resolve('../src/avatars.data.js'),DIR=path.resolve('../js/data/fits');
 const NAMES=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher'];
 const jobs=F=>F.AVJOB();
 const load=()=>X.forge(fs.readFileSync('wear_av.js','utf8'),',AVJOB');

@@ -1,0 +1,29 @@
+// The stars of every mission, in the save as story {mission: 1..3}
+export const COUNT = 15;
+
+export function clean(s) {
+  const out = {};
+  for (let n = 1; n <= COUNT; n++) {
+    const v = s?.[n];
+    if (Number.isInteger(v) && v > 0) {
+      out[n] = Math.min(3, v);
+    }
+  }
+  return out;
+}
+// another tab: stars only go up
+export function merge(me, d) {
+  me.story = clean(me.story);
+  for (const [n, v] of Object.entries(clean(d.story))) {
+    me.story[n] = Math.max(me.story[n] || 0, v);
+  }
+}
+export const stars = (d, n) => d.story?.[n] || 0;
+export const open = (d, n) => d.all === true || n == 1 || stars(d, n - 1) > 0;
+
+// bananas for the first finish and for every new star, more on stronger settings
+const MORE = { easy: 0, medium: 0.25, hard: 0.5 };
+export function gain(d, n, got, boss) {
+  const had = stars(d, n);
+  return Math.round(((had ? 0 : boss ? 60 : 30) + Math.max(0, got - had) * 20) * (1 + (MORE[d.set.bots] ?? 0.25)));
+}

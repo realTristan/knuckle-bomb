@@ -1,0 +1,22 @@
+{
+  "name": "knuckle-bomb",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "build": "node dev/build.js",
+    "dev": "node dev/serve.js",
+    "maps": "node dev/check.maps.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/three": "0.160.0",
+    "esbuild": "^0.25",
+    "eslint": "^9",
+    "prettier": "^3",
+    "three": "0.160.1",
+    "typescript": "^5",
+    "typescript-eslint": "^8"
+  }
+}

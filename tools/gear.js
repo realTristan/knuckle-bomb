@@ -1,11 +1,11 @@
 // node gear.js a [name ...]   bakes the small meshes of one set of skins, all of them or only the ones named.
-// Reads gear_a.js, writes ../js/skins/a.gear.js (the list) and ../js/data/gear_a.*.bin (the meshes)
+// Reads gear_a.js, writes ../src/skins/a.gear.js (the list) and ../js/data/gear_a.*.bin (the meshes)
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require('crypto');
-const X=require('./export.js'),[set,...only]=process.argv.slice(2),LIST=path.resolve('../js/skins/'+set+'.gear.js'),DIR=path.resolve('../js/data');
+const X=require('./export.js'),[set,...only]=process.argv.slice(2),LIST=path.resolve('../src/skins/'+set+'.gear.js'),DIR=path.resolve('../js/data');
 const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
 (async()=>{
  if(!/^[a-z]$/.test(set||'')||!fs.existsSync('gear_'+set+'.js'))throw Error('which set? node gear.js a');
- const F=X.forge(fs.readFileSync('gear_'+set+'.js','utf8'),',GEAR_:SET_'+set.toUpperCase()),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier'),{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{unpack}=await import('../js/unpack.js');
+ const F=X.forge(fs.readFileSync('gear_'+set+'.js','utf8'),',GEAR_:SET_'+set.toUpperCase()),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier'),{MeshoptEncoder:E}=await import('meshoptimizer/encoder'),{unpack}=await import('../src/unpack.ts');
  await S.ready;await E.ready;
  const old=JSON.parse(fs.readFileSync(LIST,'utf8').replace(/^export default /,'').replace(/;\s*$/,'')),was=old.packs['gear_'+set]&&zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.packs['gear_'+set][0])));
  const mesh={},out=[];let size=0,tris=0;
