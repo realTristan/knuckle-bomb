@@ -130,6 +130,17 @@ const LIST = {
     hit: [['i_ruler', .6, .13, 6, 'fall'], ['i_pencil', .7, .12, 7, 'fall'], ['cube', 5, .07, 7, 'fall']], shed: ['cube', 1.4, .05, 1.4, 'still'] },
   'Gold finish': { pal: ['#fff3b0', '#ffc21f', '#a35a08'], m: 'i_star', r: .22, f: 'w', spin: 16, line: ['dash', { w: .9, full: 1 }], flash: 'i_star',
     hit: [['i_star', 4, .14, 6, 'fall'], ['a_coin', 2, .09, 6, 'fall'], ['ring', 1, 1.1]], shed: ['i_star', 1, .07, 1.4, 'fall'] },
+  // prestige
+  Biohazard: { pal: ['#f4ffb8', '#8dff1f', '#2c7a00'], mix: ['#8dff1f', '#ffd814'], m: 'p_drip', r: .22, f: '-y', path: 'wave', line: ['wave', { n: 2, amp: .09, w: .8 }], flash: 'p_bub',
+    hit: [['p_drip', 5, .11, 6, 'fall'], ['p_bub', 5, .14, 2.5, 'float'], ['splat', 1, 1.3], ['p_rat', .25, .17, 6, 'fall']], shed: ['p_bub', 2.6, .07, 1.4, 'float'] },
+  Viper: { pal: ['#eaffd0', '#17e070', '#04503a'], mix: ['#17e070', '#ffd21a', '#5affd0'], m: 'p_head', r: .3, path: 'wave', line: ['helix', { n: 2, amp: .11, w: .7 }], flash: 'p_jaw',
+    hit: [['p_head', 1, .22, 2, 'pop'], ['p_tail', 2, .14, 6, 'fall'], ['cube', 6, .07, 7, 'fall'], ['splat', .6, 1]], shed: ['cube', 2, .055, 1.4, 'sway'] },
+  Blackout: { pal: ['#ffd0d6', '#ff1f38', '#14101c'], m: 'p_glint', r: .16, spin: 22, line: ['dash', { w: .45, full: 1 }], flash: 'p_ring',
+    hit: [['p_ring', 1, .42, 0, 'pop'], ['p_blade', 2, .13, 7, 'fall'], ['spark', 6, 1, 16, 'out']], shed: ['p_glint', .8, .06, 1.4, 'pop'] },
+  Hellfire: { fire: 1, pal: ['#fff2a0', '#ff5a0a', '#2a1218'], m: 'p_skull', r: .26, path: 'wave', line: ['ribbon', { n: 3, gap: .08, w: .8 }], flash: 'p_flame',
+    hit: [['p_skull', .6, .19, 5, 'fall'], ['p_flame', 3, .18, 3, 'float'], ['p_chain', 2, .13, 7, 'fall'], ['hot', 3, .35, 3, 'float'], ['ring', 1, 1.2]], shed: ['p_flame', 3, .08, 1.4, 'float'] },
+  Kraken: { pal: ['#e0fffa', '#12e8d8', '#0a2a90'], mix: ['#12e8d8', '#ff4fd0', '#1538c0'], m: 'p_tent', r: .27, f: 'y', spin: 11, line: ['wave', { n: 2, amp: .14, w: 1 }], flash: 'p_keye',
+    hit: [['p_tent', 3, .17, 6, 'fall'], ['i_bubble', 5, .11, 3, 'float'], ['splat', 1, 1.5], ['p_keye', .35, .13, 5, 'fall']], shed: ['i_bubble', 2.6, .06, 1.4, 'float'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);
