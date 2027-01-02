@@ -37,7 +37,7 @@ export const KINDS = {
   splitter: { n: 'Triple Threat', hp: 220, speed: 2.8, scale: 1.15, r: .75, h: 2.9, dmg: 18, reach: 1.3, swing: 1.1, push: .35, from: 11, weight: 1, most: 3, costs: 2, like: 'popper', hint: 'Blow it whole' },
   mite: { n: 'Mini Me', hp: 28, speed: 6.6, scale: .55, r: .55, h: 2.9, dmg: 6, reach: 1, swing: .6, push: .9, from: 999, weight: 0, like: 'runner' },
   // playground
-  seesaw: { n: 'Seesaw Squad', hp: 380, speed: 2.6, scale: 1.3, r: .72, h: 2.9, dmg: 20, reach: 2.8, swing: 1.4, push: .15, from: 2, weight: 1.6, most: 2, costs: 3, home: ['playground'], like: 'brute', hint: 'Shoot the riders', sh: 150, balls: [[3.35, .6], [1.55, .68], [1.05, .68], [.5, .55]] },
+  seesaw: { n: 'Seesaw Squad', hp: 380, speed: 2.6, scale: 1.3, r: .72, h: 2.9, dmg: 20, reach: 2.8, swing: 1.4, push: .15, from: 2, weight: 1.6, most: 2, costs: 3, home: ['playground'], like: 'brute', hint: 'Shoot the riders', sh: 150, balls: [[3.05, .52, -1.28], [2.5, .45, -1.28], [3.05, .52, 1.28], [2.5, .45, 1.28], [1.55, .68], [1.05, .68], [.5, .55]] },
   rider: { n: 'Bat Brat', hp: 40, speed: 6.8, scale: .6, r: .55, h: 2.9, dmg: 7, reach: 1.4, swing: .6, push: .9, from: 999, weight: 0, home: ['playground'], like: 'runner' },
   // circus
   clown: { n: 'Pie Clown', hp: 110, speed: 3.1, scale: 1, r: .62, h: 2.9, dmg: 12, reach: 1.2, swing: .9, push: .5, from: 2, weight: 2, home: ['circus'], like: 'walker', hint: 'Dodge the pie' },

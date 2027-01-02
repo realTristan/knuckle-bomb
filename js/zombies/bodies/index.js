@@ -7,6 +7,12 @@ import b from './b.js';
 import c from './c.js';
 import areas from './areas.js';
 import others from './others.js';
+import rattler from './rattler.js';
+import jumper from './jumper.js';
+import splitter from './splitter.js';
+import rider from './rider.js';
+import seesaw from './seesaw.js';
+import sewage from './sewage.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas];
+export const OWN = [...others, ...areas, rattler, jumper, splitter, rider, seesaw, sewage];

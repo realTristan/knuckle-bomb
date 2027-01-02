@@ -16,7 +16,7 @@ async function worker(){
  process.on('message',k=>{
   const j=J[k],r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw;
   if(j.o.weigh)r.W=j.o.weigh(r);
-  const q=X.pack(r,X.simplify(S,r,j.tris));
+  const w=X.slim(S,r,j.tris),q=X.pack(w,w.I);
   process.send({k,raw:r.I0.length/3,bones:j.o.bones,...q});
  });
  process.send({ready:1});
