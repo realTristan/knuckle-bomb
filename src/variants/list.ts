@@ -35,7 +35,7 @@ export const KINDS = {
     text: 'First to the flag',
     time: 420,
     has: ['pows'],
-    not: ['train', 'sky', 'sea', 'ship', 'subway', 'space'],
+    not: ['train', 'sky', 'sea', 'ship', 'subway'],
   },
 };
 export const KEYS = Object.keys(KINDS);

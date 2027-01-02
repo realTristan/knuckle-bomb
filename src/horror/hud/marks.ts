@@ -1,6 +1,13 @@
 // Horror HUD: arrows and icons over things far away or behind me: jobs, the way out, and for a ghost the monster.
-import { EXIT, JOBI, HUD, hide, GHOST, V3, set, MARKS } from './shared.ts';
+import { EXIT, JOBI, HUD, hide, GHOST, V3, MARKS, keyOf } from './shared.ts';
+import { cap } from '../../ui.ts';
 
+const write = (e, v) => {
+  if (e._h !== v) {
+    e._h = v;
+    e.innerHTML = v;
+  }
+};
 // where to go: for who runs the jobs and then the way out, for a ghost the monster to boo. A small sign at each place, and
 // the nearest one also stays at the edge of the screen, pointing there, with how far it is
 // what a runner is shown arrows to: the way out once it is open, before that the jobs still to do
@@ -60,7 +67,10 @@ export function marks(D, r, play) {
     e.hidden = false;
     e.style.transform = `translate(${x | 0}px,${y | 0}px)`;
     const d = far(p);
-    set(e.querySelector('b'), !i && d > 6 ? `${Math.round(d)} m` : '');
+    // near my first jobs the sign itself says which key to hold
+    const key = !i && d < 9 && !off && r == 'runner' && !D.open && HUD.beats < 2 && !HUD.G.input?.touch;
+    const label = !i && d > 6 ? `${Math.round(d)} m` : '';
+    write(e.querySelector('b'), key ? cap(keyOf('use') || 'E') : label);
     const u = e.querySelector('u');
     hide(u, !turn);
     if (turn) {

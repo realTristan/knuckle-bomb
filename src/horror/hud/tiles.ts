@@ -21,6 +21,13 @@ export function dot(D, id) {
 }
 // Is somebody looking at me as the Stalker.
 export const watched = (D) => D.kind == 'stalk' && D.monster === HUD.G.me && D.watched && D.phase == 'hunt';
+// [tile, name, action] of the tools of the monster: on its tiles and on the card before the hunt. The puppeteer's two are
+// on other keys, its fire button still has hands
+export function toolsOf(D) {
+  const keys = D.kind == 'puppet' ? ['zoom', 'power'] : ['fire', 'zoom'];
+  const l = MONSTERS[D.kind].tools.map(([k, n], i) => [k, n, keys[i]]);
+  return D.kind == 'puppet' ? [['claw', 'Claw', 'fire'], ...l] : l;
+}
 // one small tile for each thing the hands can do, with its key under it
 export function bag(D, r, t) {
   const touch = HUD.G.input?.touch,
@@ -43,12 +50,7 @@ export function bag(D, r, t) {
       ['step', 'Sneak', '', key('slide'), !!me.sneak],
     ];
   } else if (r == 'monster') {
-    const keys = D.kind == 'puppet' ? ['zoom', 'power'] : ['fire', 'zoom'];
-    l = MONSTERS[D.kind].tools.map(([k, n], i) => [k, n, wait(k) > 1 ? wait(k) : '', key(keys[i])]);
-    // its two tools are on other keys, the fire button still has hands
-    if (D.kind == 'puppet') {
-      l.unshift(['claw', 'Claw', '', key('fire')]);
-    }
+    l = toolsOf(D).map(([k, n, a]) => [k, n, k != 'claw' && wait(k) > 1 ? wait(k) : '', key(a)]);
   } else {
     // a ghost can boo once it has come to itself, and flies up and down
     const out = D.out[HUD.G.me] != null,
@@ -75,7 +77,7 @@ export function bag(D, r, t) {
       l
         .map(
           ([k, n, c, key, lit]) =>
-            `<div class="hact ${k}${c === 0 || (dazed && (k == 'bat' || k == 'lamp')) ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`,
+            `<div class="hact ${k}${c === 0 || (dazed && (k == 'bat' || k == 'lamp')) ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}<em>${n}</em></span></div>`,
         )
         .join('');
     if (gun) {

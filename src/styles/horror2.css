@@ -23,7 +23,7 @@
 .h2-pick .h2-kind:nth-child(2){animation-delay:.05s}.h2-pick .h2-kind:nth-child(3){animation-delay:.1s}.h2-pick .h2-kind:nth-child(4){animation-delay:.15s}
 .h2-pick svg{width:27px;height:27px;color:#ff7a8a}.h2-pick b{font-weight:400}.h2-pick kbd{position:absolute;left:-5px;top:-6px;min-width:18px;height:18px;font-size:12px}
 #hud .h2-pick .h2-kind[aria-pressed=true]{background:var(--yel);color:var(--ink)}.h2-pick [aria-pressed=true] svg{color:var(--ink)}
-.h-cover.h2-picking{padding-top:48vh}
+.h-cover.h2-picking{padding-top:46vh;gap:5px}.h-cover.h2-picking .hc{font-size:30px}.h-cover.h2-picking .h2-keys span{padding:3px 9px}
 .h2-peek{position:absolute;inset:0;background:linear-gradient(#05030d 0 30%,transparent 30% 35%,#05030d 35% 40%,transparent 40% 60%,#05030d 60% 65%,transparent 65% 70%,#05030d 70%);opacity:.96;animation:h2-shut .25s}.h2-peek[hidden]{display:none}
 .h2-marks{position:absolute;inset:0;overflow:hidden}.h2-marks[hidden]{display:none}
 .h2-marks i{position:absolute;left:-15px;top:-15px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#231a3ad0;color:var(--yel)}.h2-marks i[hidden]{display:none}.h2-marks i.h2-out{color:#6dff8a}.h2-marks svg{width:20px;height:20px}
@@ -31,7 +31,7 @@
 @keyframes h2-in{from{transform:translateY(14px);opacity:0}}
 @keyframes h2-shut{from{transform:scaleY(1.8)}}
 @media(max-width:1180px),(max-height:680px){.h2-jobs{gap:5px}.h2-jobs i{width:18px;height:18px}.h2-jobs b{font-size:15px}.h2-me{height:42px;gap:4px}.h2-me i{width:19px;height:19px}.h2-ask{font-size:16px}}
-@media(max-height:520px){.h2-use{top:calc(50% + 40px);gap:5px}.h2-beat{margin-bottom:18px}.h-cover.h2-picking{padding-top:42vh;gap:4px}.h2-pick{gap:7px}#hud .h2-pick .h2-kind{min-height:50px;padding:4px}.h2-pick svg{width:20px;height:20px}}
+@media(max-height:520px){.h2-use{top:53%;gap:5px}.h2-beat{margin-bottom:18px}.h-cover.h2-picking{padding-top:37vh;gap:3px}.h-cover.h2-picking .hc{display:none}.h2-pick{gap:7px}#hud .h2-pick .h2-kind{min-height:50px;padding:4px}.h2-pick svg{width:20px;height:20px}}
 @media(max-width:460px){.h2-pick{grid-template-columns:repeat(2,auto)}}
 @media(max-width:820px) and (orientation:portrait){.h2-use{top:58%}}
 @media(prefers-reduced-motion:reduce){.h-edge.h2-panic,.h-hunt.hot .ht,.h2-jobs b.h2-out,.h2-me .h2-ear.h2-on,.h2-pick .h2-kind,.h2-peek{animation:none}}
@@ -50,6 +50,18 @@
 .h2-marks u{position:absolute;inset:0}.h2-marks u[hidden]{display:none}.h2-marks u::after{content:'';position:absolute;left:100%;top:50%;margin-top:-7px;border:7px solid transparent;border-left:10px solid var(--yel);filter:drop-shadow(0 0 2px #1c1230)}.h2-marks i.h2-out u::after{border-left-color:#6dff8a}
 /* after the first seconds of a hunt the tiles are pictures only, and what does not change steps back */
 .h-bag .hact>span,.h-bag .hact .face,.h2-me i{transition:opacity .4s}
-.h-bag.h2-calm .hact>span{opacity:0}
+.h-bag .hact>span em{font-style:normal;transition:opacity .4s}.h-bag.h2-calm .hact>span em{display:none}
 .h-bag.h2-calm :is(.step,.lamp.lit) .face{opacity:.45}.h-bag.h2-calm :is(.up,.down){display:none}
 .h2-me i{opacity:0}.h2-me i:is(.h2-on,.h2-quiet){opacity:1}
+/* a key with its picture: under the crosshair when it matters (hud/cue.ts), and on the card before the hunt */
+.h2-cue,.h2-keys{display:flex;justify-content:center;align-items:center;gap:16px}.h2-cue[hidden],.h2-keys[hidden]{display:none}
+:is(.h2-cue,.h2-keys) span{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:13px;background:var(--panel);border:3px solid var(--ink);color:#fff}
+:is(.h2-cue,.h2-keys) svg{width:30px;height:30px;color:var(--yel)}:is(.h2-cue,.h2-keys) kbd{text-shadow:none}:is(.h2-cue,.h2-keys) kbd svg{color:#fff}
+.h2-cue{position:absolute;left:50%;top:58%;transform:translateX(-50%);animation:h2-pulse .45s ease-in-out infinite alternate}.h2-cue canvas,.h2-cue img{width:58px;height:auto}
+.h-cover .h2-keys{gap:9px}
+.h2-beat.h2-wait{opacity:.85}
+.h2-marks b kbd{min-width:24px;height:24px;font-size:14px;-webkit-text-stroke:0}.h2-marks b kbd.m{height:28px}
+/* the health and jet box and the scores of a fight mean nothing here */
+#hud:has(.h-hunt:not([hidden])) :is(.h-bl,.h-tl){display:none}
+@media(max-height:520px){.h2-beat span{left:100%;right:auto;top:-5px;margin-left:10px}.h2-cue{top:56%}:is(.h2-cue,.h2-keys) span{padding:3px 7px}:is(.h2-cue,.h2-keys) svg{width:22px;height:22px}.h-cover .h2-keys kbd:not(.m){min-width:26px;height:26px;font-size:12px}.h-cover .h2-keys kbd.m{min-width:22px}.h-cover .h2-keys kbd.m .ico{width:22px;height:22px}}
+@media(prefers-reduced-motion:reduce){.h2-cue{animation:none}}

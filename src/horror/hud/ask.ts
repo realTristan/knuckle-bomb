@@ -77,7 +77,9 @@ export function ask(D, r, t, play) {
     HUD.E.hit.innerHTML = touch ? 'Tap here' : cap(pad ? 'RT' : keyOf('jump') || 'Space');
   }
   const beating = holding && B.at >= 0;
-  hide(HUD.E.beat, !beating);
+  // until I have hit two, the bar stands there from the start: its key, and the needle on the spot to hit
+  hide(HUD.E.beat, !beating && !(j && HUD.beats < 2));
+  HUD.E.beat.classList.toggle('h2-wait', !beating);
   if (B.ok != HUD.lastOk) {
     HUD.lastOk = B.ok;
     if (B.ok > 0) {
@@ -90,6 +92,10 @@ export function ask(D, r, t, play) {
   // the job's progress is the ring at the crosshair
   ring('horror', holding ? { f: j.at / JOB, state: lastBeat(B, t) } : null);
   if (!beating) {
+    HUD.E.zone.style.left = '52%';
+    HUD.E.zone.style.width = `${HUD.G.horror.ZONE * 100}%`;
+    HUD.E.needle.style.left = `${52 + HUD.G.horror.ZONE * 50}%`;
+    HUD.E.beat.classList.remove('h2-now');
     return;
   }
   HUD.E.zone.style.left = `${(B.zone * 100).toFixed(1)}%`;

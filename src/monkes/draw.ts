@@ -11,6 +11,7 @@ import { STYLES, styleOf, titleOf } from '../names.ts';
 import { danceKey } from '../extras/list.ts';
 import { on, B, G, play, WHITE, camP, C, camF, A, ICE, HOT, Q, X, TEAM, E, topOf } from './common.ts';
 import { closeness } from './body.ts';
+import { wideOf, tallOf } from '../weapons/util.ts';
 import { tags } from './tags.ts';
 import { put, flames, rings, ices, bubbles } from './shared.ts';
 import { burst, pay, endShow, revive } from './events.ts';
@@ -227,7 +228,8 @@ export function drawOne(m, p, dt, raw) {
   }
   m.g.scale.setScalar(sc);
   if (G.mode == 'horror' && p.thin) {
-    m.g.scale.set(sc * p.thin, sc * p.tall, sc * p.thin);
+    const wide = wideOf(p);
+    m.g.scale.set(wide, tallOf(p), wide);
   } // monsters are pulled long or wide
   m.near = Math.min(me && !ride ? 1 : closeness(m, sc), G.powers?.haze(p) ?? 1);
   m.u.uA.value = m.near;

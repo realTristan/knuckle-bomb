@@ -56,7 +56,7 @@ import { roles } from './horror/bodies.ts';
 import { endgame } from './horror/finale.ts';
 import { next, onRound, onEnd } from './horror/rounds.ts';
 import { judge } from './horror/judge.ts';
-import { guns, onItem, onShot, onFired } from './horror/guns.ts';
+import { guns, onItem, onShot, onFired, forget } from './horror/guns.ts';
 import * as noise from './horror/noise.ts';
 import * as monsters from './horror/monsters.ts';
 import * as bots from './horror/bots.ts';
@@ -258,6 +258,13 @@ export function init(g) {
         delete D[k][from];
       }
     }
+    // a wait is kept under id + action
+    for (const k of Object.keys(D.used)) {
+      if (k.startsWith(from) && k.slice(from.length) in WAIT) {
+        D.used[to + k.slice(from.length)] = D.used[k];
+        delete D.used[k];
+      }
+    }
   });
 }
 // Before every match of any mode: forget held buttons and remove everything of Horror.
@@ -270,6 +277,7 @@ export function reset(g, mode) {
   }
   look.reset(mode);
   hud.reset();
+  forget();
   bots.reset();
   noise.clear();
   jobs.reset();

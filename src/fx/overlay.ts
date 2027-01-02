@@ -203,8 +203,11 @@ export function draw(cam, raw) {
   // closes up with zoom, and the scope has its own
   const zoom = clamp(G.player?.zoom || 0, 0, 1);
   st.aim += (zoom - st.aim) * Math.min(1, raw * 16);
+  // the card before a Horror hunt stands where the crosshair is
+  const covered = !!G.horror?.on && G.horror.s.phase == 'reveal';
   const key = playing
     ? 'x' +
+      +covered +
       Math.round(spread * 2) +
       ' ' +
       Math.round(st.aim * 14) +
@@ -278,7 +281,7 @@ export function draw(cam, raw) {
       k > 0.75 ? (1 - k) * 4 : 1,
     );
   }
-  if (playing && !G.variant?.locked && !downed(me)) {
+  if (playing && !G.variant?.locked && !covered && !downed(me)) {
     crosshair(W / 2, H / 2, spread * (1 - st.aim * 0.45));
   }
 }
