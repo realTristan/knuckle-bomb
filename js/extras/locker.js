@@ -1,7 +1,9 @@
 // The Extras tab of the locker: dances, trails, entrances, pets and kits, each shown on the monke on the stage.
 import * as THREE from 'three';
 import { FITS, SKINS, skinOf } from '../core.js';
-import { owns, priceOf } from '../road.js';
+import { owns, priceOf, presOf } from '../road.js';
+import { ROMAN } from '../prestige.js';
+import { openPrestige } from '../career.js';
 import { LISTS, KITS, danceKey } from './list.js';
 import { keyOf } from '../keys.js';
 import { art } from './pics.js';
@@ -60,16 +62,16 @@ export function makeExtras(api) {
     refresh();
   }
   function card(i, name) {
-    const b = el('button', 'card ex-card'), s = el('span', 'cstat'), no = !has(part, i);
+    const b = el('button', 'card ex-card'), s = el('span', 'cstat'), no = !has(part, i), pr = presOf(part, i);
     b.append(art(part, i, api.pics.pic), el('span', 'cname', name), s);
     b.dataset.snd = no ? 'open' : 'equip'; b.dataset.id = i;
     if (no) {
       b.classList.add('locked');
-      b.setAttribute('aria-label', `${name}, locked, ${price(part, i)} bananas`);
-      s.innerHTML = api.LOCK + api.BANANA;
-      s.append(price(part, i));
+      b.setAttribute('aria-label', `${name}, locked, ${pr ? 'Prestige ' + ROMAN[pr] : price(part, i) + ' bananas'}`);
+      s.innerHTML = api.LOCK + (pr ? '' : api.BANANA);
+      s.append(pr ? 'Prestige ' + ROMAN[pr] : price(part, i));
     }
-    b.onclick = () => no ? G.rewards.open(part + ':' + i) : wear(i);
+    b.onclick = () => !no ? wear(i) : pr ? openPrestige() : G.rewards.open(part + ':' + i);
     b._i = i; b._no = no; b._stat = s;
     return b;
   }
@@ -97,7 +99,9 @@ export function makeExtras(api) {
     on = true; t = 0; again = 0;
     api.pics.clear();
     cards = part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => card(i, n));
-    api.cards.replaceChildren(...cards);
+    // those of a prestige last, under their own heading
+    const first = part == 'kit' ? null : cards.find(b => presOf(part, b._i));
+    api.cards.replaceChildren(...cards.flatMap(b => b == first ? [el('h3', 'sect', 'Prestige'), b] : [b]));
     api.cards.scrollTop = 0;
     trails?.clear(); entries?.clear();
     refresh();

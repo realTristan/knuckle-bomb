@@ -92,6 +92,7 @@ Hold right mouse (or V, or the touch or gamepad aim button) to zoom; trackpad: V
 
 ## Ranks
 `js/ranks.js` (plain logic) holds points, ranks and personal streaks in `save.rank` and `save.runs`; `js/career.js` draws the badge, the Rank page (`rank` screen) and the results panel, and tells ranks what a match did. A skin with `tier: 1..7` is never on the reward road: `owns('skin', i)` gives it once `save.rank.best >= tier`. Other players' rank comes with `hi` (0..7) and is only for show.
+Prestige (js/prestige.js, `save.rank.pr` 0..10): only at Kong, `ranks.prestige(d)` restarts points and the season's best, `best` stays; in a merge the higher `pr` wins with its points. A piece marked with it (skin and outfit `pres`, third field in `LISTS`, seventh in `STYLES`, `['name','pr',n]` in `TITLES`) is owned only by `save.rank.pr >= n`: `road.presOf(kind, key)`, never the secret code, road or seasons. `pr` travels in `hi` and in `rank` (sent after a prestige); UI in js/prestigeui.js, `badge(i, step, pr)` in js/career.js.
 
 ## Zombies (G.mode 'zombie', js/zombies.js and js/zombies/)
 - zombies.js has the waves, going down and getting up, damage and the network. kinds.js the numbers of each kind, brain.js walking and attacking (host only), look.js drawing, hud.js the screen, sound.js the sounds. Bots that help: js/bots.js.

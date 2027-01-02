@@ -15,7 +15,7 @@ import { paint, shared, lasts, RATE } from './audio/paint.js';
 // with a little chance, the rest is made on the fly. A crack, a body and a tail, mixed per voice, placed in the world,
 // then run through one limiter and a soft ceiling so nothing can ever get painfully loud.
 // screens that lie over a running game. Results and the like are not among them: their sounds are the point
-const MENUS = new Set(['pause', 'settings', 'pad', 'locker', 'join', 'home', 'road', 'rank', 'adventure', 'photo']);
+const MENUS = new Set(['pause', 'settings', 'pad', 'locker', 'join', 'home', 'road', 'rank', 'prestige', 'adventure', 'photo']);
 const MAX_VOICES = 28, MAX_SOURCES = 130, CEILING = .82, GUNS = .55, SIDE = .5;
 const PEN = [0, 2, 4, 7, 9];
 const semi = n => 2 ** (n / 12);
@@ -500,6 +500,18 @@ const S = {
     noise('bandpass', 700, 4200, .4, .18, { a: .25, q: 1.5 });
     tone('sine', 130, 260, .4, .4);
   },
+  // a new prestige: a deep hit, a wall of brass that builds and a run of bells over it
+  prestige() {
+    tone('sine', 110, 41, 1.3, .9, { hard: 1 });
+    noise('bandpass', 500, 5200, .7, .22, { a: .5, q: 1.3 });
+    [0, 7, 12, 16, 19, 24].forEach((s, i) => {
+      const f = 196 * semi(s), dl = .08 + i * .09;
+      tone('sawtooth', f, f, 1.9 - dl, .06, { dl, a: .04, lp: 2400, rv: .6 });
+      tone('triangle', f * 2, f * 2, 1.6 - dl, .11, { dl, rv: .5 });
+    });
+    notes('triangle', 784, [0, 4, 7, 12, 16, 19, 24], .075, .45, .14, { dl: .7, rv: .6 });
+    dip(.25, 2.6);
+  },
   rebuild() {
     const f = pick([330, 392, 440, 523]);
     tone('triangle', f, f * 1.5, .07, .25);
@@ -733,7 +745,7 @@ const LIM = {
   win: [1.5, 1], lose: [1.5, 1], chaos: [1, 1], step: [.09, 2], head: [.06, 3], swell: [.05, 3], hurt: [.12, 2], ko: [.08, 2], honk: [.3, 2],
 };
 const PRIO = {
-  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, slam: 3, crumble: 1.5, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, coin: 1.4,
+  bigboom: 5, ko: 4, win: 5, lose: 5, chaos: 4, boom: 2.2, stone: 2, slam: 3, crumble: 1.5, punch: 2, pop: 2, hit: 2, head: 3, hurt: 5, low: 5, countdown: 3, siren: 2, crown: 2, levelup: 2, prestige: 5, coin: 1.4,
   tap: .3, step: .4, rebuild: .4, jet: .6, slide: .6,
 };
 const LOUD = {

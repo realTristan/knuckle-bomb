@@ -169,7 +169,16 @@ function makeTags() {
         if (K < 3.5) return mix(C0, C1, .5 + .5 * sin(t * 3.));
         if (K < 4.5) return mix(mix(C0, C1, y), C2, 1. - smoothstep(.05, .22, abs(mod(x + y * .3 - t * 1.3, 4.) - 2.)));
         if (K < 5.5) { float s = abs(fract((x + y * .35) * 2.2 - t * .6) - .5), w = fwidth(s) + .01; return mix(C0, C1, smoothstep(.25 - w, .25 + w, s)); }
-        return .62 + .38 * cos(6.283 * (x * .3 - t * .25 + vec3(0., .33, .67)));
+        if (K < 6.5) return .62 + .38 * cos(6.283 * (x * .3 - t * .25 + vec3(0., .33, .67)));
+        // the ten of the prestiges
+        float shine = 1. - smoothstep(.04, .2, abs(mod(x + y * .35 - t * 1.6, 3.) - 1.5));
+        vec2 g = vec2(x * 3.2 + y, y * 2.2 - t * 1.4); vec2 f = fract(g) - .5; float h = fract(sin(dot(floor(g), vec2(12.9, 78.2))) * 437.5);
+        float dot1 = (1. - smoothstep(.1, .22, length(f))) * step(.55, h);
+        if (K < 7.5) return mix(y > .5 ? mix(C1, C0, y * 2. - 1.) : mix(C2, C1, y * 2.), vec3(1.), dot1 * .85);
+        if (K < 8.5) return mix(three(x * .7 + y * .3 - t * .8), vec3(1.), shine);
+        float tw = dot1 * (.5 + .5 * sin(t * 9. + h * 40.));
+        if (K < 9.5) return mix(three(x * .5 - t * .35), vec3(1.), tw);
+        return mix(three(x * .8 - t * .6), vec3(1.), max(shine, tw));
       }
       void main() {
         vec4 c;

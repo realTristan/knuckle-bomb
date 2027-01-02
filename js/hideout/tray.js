@@ -201,7 +201,7 @@ function choices() {
   if (kind == 'skin') for (const s of SHELF) { if (s == 0 || owns('skin', s)) add(pic(`gun:${coreGun(s)}:${s}`, 96), SKINS[s][0], s, 0); }
   if (kind == 'gun') for (const k of GUNS) { if (owns('gun', k)) { const s = skinOf(d, k); add(pic(`gun:${k}:${s}`, 96), WEAPONS[k].n, GUNS.indexOf(k), s); } }
   if (kind == 'medal') for (const k of GUNS) { const l = mastery(d, k); if (l > 0) add(drawing(medal(l)), WEAPONS[k].n, GUNS.indexOf(k), l); }
-  if (kind == 'badge') for (let r = 0; r <= clamp(d.rank?.best | 0, 0, RANKS.length - 1); r++) add(drawing(badge(r)), RANKS[r].name, r, 0);
+  if (kind == 'badge') for (let r = 0; r <= clamp(d.rank?.best | 0, 0, RANKS.length - 1); r++) add(drawing(badge(r, 0, d.rank?.pr | 0)), RANKS[r].name, r, d.rank?.pr | 0);
   if (kind == 'monke') FITS.forEach((f, n) => { if (n == 0 || owns('avatar', n)) add(pic(`fit:${n}:${d.char}`, 96), f[0], n, clamp(d.char, 0, CHARS.length - 1)); });
   if (list.children.length == 1) list.append(el('p', 'dn-none', 'Earn a gun medal first'));
   list.scrollLeft = 0;
