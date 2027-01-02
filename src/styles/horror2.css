@@ -32,6 +32,7 @@
 @keyframes h2-shut{from{transform:scaleY(1.8)}}
 @media(max-width:1180px),(max-height:680px){.h2-jobs{gap:5px}.h2-jobs i{width:18px;height:18px}.h2-jobs b{font-size:15px}.h2-me{height:42px;gap:4px}.h2-me i{width:19px;height:19px}.h2-ask{font-size:16px}}
 @media(max-height:520px){.h2-use{gap:5px}.h2-beat{margin-bottom:18px}.h-cover.h2-picking{padding-top:37vh;gap:3px}.h-cover.h2-picking .hc{display:none}.h2-pick{gap:7px}#hud .h2-pick .h2-kind{min-height:50px;padding:4px}.h2-pick svg{width:20px;height:20px}}
+@media(max-width:460px){.h2-use .h2-beat{width:56vw}}
 @media(max-width:460px){.h2-pick{grid-template-columns:repeat(2,auto)}}
 @media(prefers-reduced-motion:reduce){.h-edge.h2-panic,.h-hunt.hot .ht,.h2-jobs b.h2-out,.h2-me .h2-ear.h2-on,.h2-pick .h2-kind,.h2-peek{animation:none}}
 /* nothing on the screen in a fight is smaller than this (style.css says 12 and 13px) */

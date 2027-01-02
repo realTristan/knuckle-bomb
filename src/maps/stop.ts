@@ -1025,6 +1025,8 @@ function build(edge, list) {
     tidy(s);
   }
   makeAreas(AREAS, BARS).setup(m);
+  // its shut gates have the wave painted on them (stop/walls.ts), so no prompt says it again (zombies/areas.ts)
+  (m as any).signs = true;
   const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   const flicker = [],
     loose = [];

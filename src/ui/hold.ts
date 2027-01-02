@@ -99,6 +99,8 @@ export function show(key: string, word: string, share: number | null, by = 'hint
     box.dataset.state = state;
   });
 }
+/** Is a prompt standing under the crosshair */
+export const up = () => !!box && !box.hidden;
 export function clear(by = 'hint') {
   if (box && owner === by) {
     box.hidden = true;
