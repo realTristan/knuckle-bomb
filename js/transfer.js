@@ -102,7 +102,7 @@ function start() {
     in_.value = await f.text();
     load();
   };
-  take.append(button('yel', 'Load', 'press', load), button('white', 'Open file', 'press', () => file.click()), file);
+  take.append(button('white', 'Load', 'press', load), button('white', 'Open file', 'press', () => file.click()), file);
   body.replaceChildren(el('h4', '', 'Your code'), out, give, el('h4', '', 'Bring one here'), in_, take, say);
 }
 function ask(d) {

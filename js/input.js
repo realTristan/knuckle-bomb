@@ -18,7 +18,7 @@ let held0 = null, peek = false;        // what pad A holds down in a menu, and t
 const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, use: false, free: null };
 let mx = 0, my = 0;                    // mouse pixels since the last frame
 let edgeX = 0, edgeY = 0;              // steering by mouse position when the lock is refused
-let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0;
+let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0, escAt = -1e4, lockedAt = -1e4;
 const LEVEL = { off: 0, low: .4, medium: .7, high: 1 };
 let device = 'mouse';                  // what turned the view last: mouse, keys, pad or touch
 let zoomW = '';
@@ -58,6 +58,7 @@ export function init(g) {
   // Ctrl and W close the tab and no page can stop that, but it can ask first
   addEventListener('beforeunload', e => { if (G.canPlay() && performance.now() - ctrlAt < 1500) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('keydown', e => { if (e.code == 'Escape') escAt = performance.now(); }, true);
   document.addEventListener('pointerlockchange', lockChange);
   document.addEventListener('pointerlockerror', () => lockFailed());
   addEventListener('gamepadconnected', e => { pad.i = e.gamepad.index; });
@@ -77,7 +78,9 @@ export function init(g) {
     else {
       document.activeElement?.blur?.(); // or Space would press the button that started the game again
       if (everLocked) refused = false;
-      if (navigator.userActivation?.isActive !== false) lock();
+      // the browser counts the Esc that closed the menu as letting go of the mouse, so ask when that is over
+      if (performance.now() - escAt < 400) { clearTimeout(retry); retry = setTimeout(() => { if (G.canPlay()) lock(); }, 1350); }
+      else if (navigator.userActivation?.isActive !== false) lock();
     }
     showTouch();
   });
@@ -207,13 +210,14 @@ function lockChange() {
   G.input.locked = on;
   if (on) {
     everLocked = true;
+    lockedAt = performance.now();
     refused = false;
     fails = 0;
     canvas.style.cursor = '';
     if (!G.canPlay() || G.input.free) unlock();
   } else if (was && ours) {
     if (G.canPlay()) lock(); // back in the game before the browser had let go
-  } else if (was && !G.input.free) pause();
+  } else if (was && !G.input.free && performance.now() - lockedAt > 350) pause(); // lost at once: the browser took it back, nobody asked for the menu
 }
 
 // keys
@@ -424,7 +428,7 @@ const ALT = {
   peel: ['Drop a peel', '<path d="M12 3c0 5 3 8 8 10M12 3c0 5-3 8-8 10M12 3v17"/>'],
 };
 const PUPPET = '<circle cx="12" cy="9" r="4"/><path d="M8.5 14h7l1.5 7h-3l-1-3h-2l-1 3H7zM5 2h14M7 2l1.5 11M17 2l-1.5 11"/>';
-let sneakAs = false;
+let sneakAs = false, sneaked = false;
 function touchLook() {
   const p = G.self(), ride = !!G.vehicles?.of?.(G.me);
   const near = ride ? !G.variant?.locked : !!p?.alive && !(p.stun > 0) && !G.vehicles?.why?.(p) && !!G.vehicles?.reach?.(p);
@@ -438,7 +442,9 @@ function touchLook() {
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
   // no keys to read here, so the button says its word
   word('use', use ? h.short || h.text || h : ride && !G.variant?.locked ? 'Get out' : near ? G.vehicles?.reach?.(p)?.kind == 'chopper' ? 'Fly' : 'Drive' : '');
-  word('slide', G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
+  // the word under the button until it was used once
+  sneaked ||= !!p?.sneak;
+  word('slide', !sneaked && G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
   const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
   show('power', !ride && !!p?.alive && (lamp || !!p.power || !!G.horror?.puppeteer?.()));
   const as2 = lamp ? 'lamp' : G.horror?.puppeteer?.() ? 'puppet' : false;

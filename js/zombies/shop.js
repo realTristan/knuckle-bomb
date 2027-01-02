@@ -645,7 +645,7 @@ export function pad(i) {
 function hands(me) {
   const I = G.input, may = !!me && api.standing(me) && !G.screen && G.phase == 'play';
   const by = may && near(me), here = by && trading(), closed = by && !here;
-  const radio = may && !by ? secret.prompt(me) : null, crate = may && !by && !radio ? hard.crate(me) : null;
+  const radio = may && !by ? secret.prompt(me) : null;
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
   // so does walking on or jumping: a fresh step, not the one that brought you here
   if (open) {
@@ -656,13 +656,13 @@ function hands(me) {
   }
   // and shooting, with a gamepad or a finger
   if (open && I?.fireHit) show(false);
-  hint(here && !open ? HINT : closed ? CLOSED : radio || crate);
+  // an ammo crate says itself what to do (hardcore.js)
+  hint(here && !open ? HINT : closed ? CLOSED : radio);
   if (!may || !I || !I.useHit) return;
   if (open) { if (I.pad) buy(me, sel); }
   else if (here) { show(true); G.audio?.ui?.('press'); }
-  else if (closed) { G.ui?.toast?.('Not yet', '#ff8fb8'); G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
+  else if (closed) { G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
   else if (radio) secret.use(me);
-  else if (crate) { G.ui?.toast?.(crate.say, '#ffcb1f'); G.audio?.ui?.('press'); }
   else return;
   I.useHit = false;
 }

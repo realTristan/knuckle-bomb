@@ -2,11 +2,13 @@
 // and everything that can be blown up with a pump in between. Nobody sinks, nothing bites.
 import * as THREE from 'three';
 import { V, clamp } from '../core.js';
-import { Plan, Batch, rise, hull, palm, tidy, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, rise, hull, palm, tidy, newMap, fix, spot, hash, mats, crowd, thing, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { ground, seabed } from '../world/water.js';
 import { inflate } from '../world/soft.js';
 import * as toys from '../world/toys.js';
+
+export const SCULPTS = ['sea'];
 
 // the surface. Decks and inflatables are a little higher, at 5. Blocks of ships start at 4, smooth keels hang below
 const DEEP = 4.3, LINE = 4;
@@ -16,6 +18,17 @@ const WOOD = ['#a8623a', '#b9713f', '#9c5833'], plank = (i, k) => WOOD[(i * 3 + 
 const ROCK = [['#d98b5f', '#cf8055'], ['#f0bd7e', '#e8b273'], ['#b9705a', '#ad6650'], ['#e3a06c', '#d99562']], rock = (x, y, z) => ROCK[(y >> 1) % 4][(x * 7 + z * 5 + 999) % 2];
 
 const up = (s, by) => { const L = [...s.cells.values()]; s.cells.clear(); for (const q of L) s.set(q.x, q.y + by, q.z, q.c, { glass: q.glass, a: q.a, bx: q.bx, bz: q.bz }); return s; };
+// a chain from a hull down to its anchor in the sand
+function chain(b, e, f, sag) {
+  const at = t => V(...e).lerp(V(f[0], 1.45, f[2]), t).setY(e[1] + (1.45 - e[1]) * t + Math.sin(t * Math.PI) * sag);
+  const n = Math.ceil(at(0).distanceTo(at(1)) / .82), q = new THREE.Quaternion(), r = new THREE.Euler();
+  for (let i = 0; i < n; i++) {
+    const a = at(i / n), d = at((i + 1) / n), p = a.clone().add(d).multiplyScalar(.5);
+    r.setFromQuaternion(q.setFromUnitVectors(V(0, 0, 1), d.sub(a).normalize()));
+    b.thing('sea_chain', p.x, p.y, p.z, [r.x, r.y, r.z]);
+  }
+  b.thing('sea_anchor', f[0], 0, f[2], Math.atan2(f[0] - e[0], f[2] - e[2]) + Math.PI / 2);
+}
 // what is under water of a ship: round, solid, and nothing to blow up
 function keel(m, b, { x, z, len, along }, half, c, line = CREAM) {
   const L = len >> 1, P = [], ix = [], rows = [[1, 4.02], [.99, 3.45], [.92, 2.5], [.6, 1.6], [.05, 1.15], [-.05, 1.15], [-.6, 1.6], [-.92, 2.5], [-.99, 3.45], [-1, 4.02]], n = rows.length;
@@ -30,7 +43,7 @@ function keel(m, b, { x, z, len, along }, half, c, line = CREAM) {
   for (let u = -L; u <= L; u++) for (const [y, less] of [[3, 0], [2, 1], [1, 3]]) { const h = half(u) - less; if (h >= 0) along == 'x' ? fix(m, x + u, y, z - h, 1, 1, h * 2 + 1) : fix(m, x - h, y, z + u, h * 2 + 1, 1, 1); }
   // and a chain to the sand
   const e = along == 'x' ? [x + L - 1, 4.4, z + .5] : [x + .5, 4.4, z + L - 1], f = along == 'x' ? [x + L + 4, .2, z + 2.5] : [x + 2.5, .2, z + L + 4];
-  b.rope('#6b6488', .09, e, f, -.6, 5); b.beam('#6b6488', .14, [f[0], .1, f[2]], [f[0], 1.3, f[2]], .03); b.beam('#6b6488', .12, [f[0] - .8, .35, f[2]], [f[0] + .8, .35, f[2]], .03);
+  chain(b, e, f, .6);
 }
 
 // ------------------------------------------------------------------ the island
@@ -63,7 +76,7 @@ function island(P, m, b) {
   }
   tidyOn(s, 6); P.push(s);
   // gems in the hall, for the light
-  for (const [x, z, c] of [[-3.1, -2.8, CYAN], [3.4, -2.6, PINK], [-3.2, .9, YEL]]) for (let i = 0; i < 3; i++) b.cyl(c, .02, .2 - i * .04, 1.1 - i * .25, X + x + i * .3, 6.5, Z + z + (i % 2) * .3, .04, 5, [(i - 1) * .3, 0, (1 - i) * .35]);
+  for (const [x, z, c] of [[-1.9, -1.75, CYAN], [2.1, -2.1, PINK], [-3.2, .9, YEL]]) b.thing('sea_gems', X + x + .3, 6, Z + z + .15, x, 1, c);
 
   // the lookout on the hill: a hut on legs under a straw roof
   const h = new Plan('hut'), hx = X - 3, hz = Z - 3;
@@ -72,7 +85,7 @@ function island(P, m, b) {
   for (let i = -1; i < 7; i++) for (const k of [-1, 6]) { if (i < 1 || i > 4) { h.set(hx + i, 18, hz + k, i % 2 ? '#d9a866' : '#c98a52'); h.set(hx + k, 18, hz + i, i % 2 ? '#d9a866' : '#c98a52'); } }
   for (let j = 0; j < 4; j++) for (let i = j - 1; i < 7 - j; i++) for (let k = j - 1; k < 7 - j; k++) if (j == 3 || i <= j || i >= 5 - j || k <= j || k >= 5 - j) h.set(hx + i, 22 + j, hz + k, (i + k + j) % 2 ? '#e8c55c' : '#d9ad45');
   P.push(h);
-  b.beam(INK, .09, [X, 26, Z], [X, 30, Z]); b.ball(YEL, .3, X, 30.1, Z);
+  b.beam(INK, .09, [X, 26, Z], [X, 30, Z]); b.thing('common_flagtop', X, 30, Z, .6); b.thing('common_flag', X, 29.2, Z, -.4, 1, PINK);
 
   // cover on the beach: a sand castle, a bar, boards stuck in the sand
   const c = new Plan('castle'), castle = (x, z) => { const y = Math.ceil(sand(x + 1.5, z + 1.5) - .05); c.fill(x, y - 1, z, 3, 3, 3, (i, j, k) => j == 2 && (i + k) % 2 ? null : '#e9c580'); for (const [a, e] of [[-1, -1], [3, -1], [-1, 3], [3, 3]]) c.fill(x + a, y - 2, z + e, 1, 4, 1, (i, j) => j == 3 ? '#f2d797' : '#dcb36c'); };
@@ -82,10 +95,17 @@ function island(P, m, b) {
   bar.fill(-4, 6, 8, 6, 2, 1, (i, j) => j ? '#f2d797' : ['#ff8a1e', '#ffa647'][i % 2]); for (const x of [-4, 1]) bar.fill(x, 8, 8, 1, 3, 1, '#8d5a3a'); bar.fill(-5, 11, 6, 8, 1, 4, (i, j, k) => (i + k) % 2 ? '#e8c55c' : '#d9ad45'); for (const x of [-4, 1]) bar.fill(x, 6, 6, 1, 5, 1, '#8d5a3a');
   P.push(bar);
   for (const [x, z, h, a] of [[9.2, -6.5, 12, 1], [-9.4, 2.8, 12.6, 4], [7.5, 9, 11.6, .5], [-7, 9, 11.8, 2.6], [-2.5, -11, 12.4, 3.4], [11, 1.5, 11, 1.6]]) palm(b, m, x, z, h, a);
-  for (const [x, z, c1, c2, a] of [[5.5, -10, PINK, CREAM, .3], [-11.3, -3.2, CYAN, '#2f6df6', 1.9], [3.6, 11.3, YEL, '#ff8a1e', 2.8]]) { const y = sand(x, z); b.add(new THREE.SphereGeometry(1, 12, 8).scale(.5, 1.6, .1), c1, b.at(x, y + 1.3, z, 0, a, .1), .05); b.add(new THREE.SphereGeometry(1, 10, 6).scale(.16, 1.5, .12), c2, b.at(x, y + 1.3, z, 0, a, .1), 0); m.posts.push({ x, z, r: .4, y, h: y + 2.8 }); }
-  // little things: towels, a bucket, shells, a crab
-  for (const [x, z, c1, a] of [[10.3, 3.8, '#ff6f61', .4], [-9.8, 6, '#4fa3e0', 1.2], [-3, 12, '#35c46a', 2]]) { const y = sand(x, z); for (let i = 0; i < 4; i++) b.box(i % 2 ? CREAM : c1, 1.1, .05, .5, x + Math.sin(a) * (i * .5 - .75), y + .05 - (i * .5 - .75) * .3 * (Math.cos(a) * z + Math.sin(a) * x > 0 ? 1 : -1) * .9, z + Math.cos(a) * (i * .5 - .75), 0, a); }
-  b.cyl('#ff4f45', .3, .22, .45, 9.4, sand(9.4, 9) + .2, 9, .04, 10); const cy = sand(-8, 10.4) + .22; b.ball('#ff5a3c', .32, -8, cy, 10.4, .04, .6, 10); for (const e of [1, -1]) { b.ball('#ff5a3c', .15, -8 + e * .45, cy + .15, 10.7, .03, 1, 8); b.ball('#fff', .08, -8 + e * .12, cy + .3, 10.6, .02, 1, 6); }
+  // boards face the sea, one has met it
+  for (const [x, z, c1, a, name] of [[5.5, -10, PINK, .3, 'board'], [-11.3, -3.2, CYAN, 1.9, 'bitten'], [3.6, 11.3, YEL, 2.8, 'board']]) { const y = sand(x, z); b.thing('sea_' + name, x, y, z, [0, a + Math.PI, .1], 1, c1); m.posts.push({ x, z, r: .4, y, h: y + 2.8 }); }
+  // little things: towels that lie as the sand does, a bucket, a crab
+  const tilt = new THREE.Quaternion(), turn = new THREE.Quaternion(), r = new THREE.Euler();
+  for (const [x, z, c1, a] of [[10.3, 3.8, '#ff6f61', .4], [-9.8, 6, '#4fa3e0', 1.2], [-3, 12, '#35c46a', 2]]) {
+    tilt.setFromUnitVectors(V(0, 1, 0), V(sand(x - .7, z) - sand(x + .7, z), 1.4, sand(x, z - .7) - sand(x, z + .7)).normalize());
+    r.setFromQuaternion(tilt.multiply(turn.setFromAxisAngle(V(0, 1, 0), a)));
+    b.thing('sea_towel', x, sand(x, z), z, [r.x, r.y, r.z], 1, c1);
+  }
+  b.thing('sea_bucket', 9.4, sand(9.4, 9), 9, .8);
+  b.thing('sea_crab', -8, sand(-8, 10.4), 10.4, -.6);
 }
 // what stands on the sand counts from there, not from the sea floor
 function tidyOn(s, y) { up(s, -y); tidy(s); up(s, y); }
@@ -134,16 +154,13 @@ function galleon(P, m, b) {
     const face = ['.#######.', '#########', '#..###..#', '#..###..#', '####.####', '.#######.', '..#.#.#..'];
     for (let j = 0; j < 7; j++) for (let k = -wide + 1; k < wide; k++) s.set(x + 1, top - 8 - j, z + k, wide == 5 && face[j][k + 4] == '#' ? '#3a2a55' : j % 3 == 2 ? '#ff6f61' : CREAM, { glass: 1 });
     fix(m, x, 5 + LINE, z, 1, top - 5, 1);
-    b.cyl('#8a4a30', .3, .55, top - 5, x + .5, 5 + LINE + (top - 5) / 2, z + .5, .06, 10);
-    for (const y of [10, top - 6]) b.cyl(INK, .6, .6, .4, x + .5, y + LINE, z + .5, 0, 10);
+    b.thing(wide > 4 ? 'sea_mast2' : 'sea_mast1', x + .5, 5 + LINE, z + .5);
+    if (wide < 5) b.thing('sea_note', x + .5, 12.1, z + 1, 0, 1);
   }
   up(s, LINE); P.push(s);
   keel(m, b, o, h.half, '#7a3326', YEL);
   // nets on the sides, to climb out of the water
-  for (const [u, v] of [[-3, 5.56], [-3, -4.56], [11, 5.56]]) {
-    for (let i = 0; i < 5; i++) b.beam('#d9a866', .045, [o.x + u + i * .6, 3.6, o.z + v], [o.x + u + i * .6, 9.2, o.z + v], 0, 4);
-    for (let j = 0; j < 8; j++) b.beam('#d9a866', .045, [o.x + u - .2, 3.9 + j * .7, o.z + v], [o.x + u + 2.6, 3.9 + j * .7, o.z + v], 0, 4);
-  }
+  for (const [u, v, a] of [[-16, 6.22, 0], [-3, -5.22, Math.PI], [11, 6.22, 0]]) b.thing('sea_net', o.x + u + 1.2, 3.5, o.z + v, a);
 }
 
 function fisher(P, m, b) {
@@ -160,13 +177,11 @@ function fisher(P, m, b) {
   h.fill(-11, 2, -3, 3, 2, 2, (i, j) => j ? '#bfe9ff' : '#4fa3e0'); h.fill(-8, 2, 1, 2, 2, 2, (i, j) => j ? '#bfe9ff' : '#ff8a1e'); h.fill(-3, 2, 2, 2, 1, 2, '#4fa3e0'); h.fill(9, 2, -1, 1, 1, 3, '#d9a866');
   for (const v of [-4, 4]) for (const u of [-6, 4]) h.cut(u, 2, v, 2, 1, 1);
   up(s, LINE); P.push(s); keel(m, b, o, h.half, '#c4432f');
-  fix(m, -33, 6, 13, 1, 13, 1); b.cyl(YEL, .25, .45, 13, -32.5, 12.5, 13.5, .06, 10);
-  fix(m, -33, 18, 3, 1, 1, 10); b.box(YEL, .6, .6, 11, -32.5, 18.5, 8.2, .05); b.beam(INK, .06, [-32.5, 18.9, 3.5], [-32.5, 11.4, 21], .02, 5);
-  // the big catch
-  const n = new Batch(); n.beam(INK, .05, [0, 0, 0], [0, -4, 0]); n.ball('#4fa3e0', 1.7, 0, -5.4, 0, .07, 1.1); n.ball(CREAM, .42, .8, -4.9, 1.2, .04); n.ball(INK, .2, 1, -4.9, 1.55, 0); n.ball(CREAM, .42, -.8, -4.9, 1.2, .04); n.ball(INK, .2, -1, -4.9, 1.55, 0);
-  n.box('#2f7fc0', .2, 1.3, 1, 0, -7.2, -.4, .05, [.5, 0, 0]); n.box(INK, 1.1, .14, .2, 0, -5.9, 1.55, 0);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; n.beam(CREAM, .05, [0, -3.6, 0], [Math.cos(a) * 1.9, -5.4, Math.sin(a) * 1.9], 0, 4); n.beam(CREAM, .05, [Math.cos(a) * 1.9, -5.4, Math.sin(a) * 1.9], [0, -7.3, 0], 0, 4); }
-  m.ball = n.mesh(mats.decor); m.ball.position.set(-32.5, 18.2, 4); m.root.add(m.ball);
+  fix(m, -33, 6, 13, 1, 13, 1); fix(m, -33, 18, 3, 1, 1, 10);
+  b.thing('sea_derrick', -32.5, 6, 13.5);
+  b.beam(INK, .06, [-32.5, 18.9, 3.5], [-32.5, 11.4, 21], .02, 5);
+  // the big catch, it swings
+  m.ball = thing('sea_catch'); m.ball.position.set(-32.5, 18.2, 4); m.root.add(m.ball);
 }
 
 function yacht(P, m, b) {
@@ -208,7 +223,7 @@ function wreck(P, m, b) {
   // its funnel, leaning with it
   for (let j = 0; j < 7; j++) for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) if (x || z) s.set(Math.round(X + 15 * c - 6 * d - j * d * .8) + x, Math.round(15 * d + 5 * c - 2.2) + j, Z + z, j == 4 ? CREAM : j > 4 ? INK : '#e8433f');
   tidy(s); P.push(s);
-  b.rope('#6b6488', .1, [8, 11, 35.5], [13, .3, 41], -1.5, 7);
+  chain(b, [8, 11, 35.5], [13, 0, 41], 1.5);
 }
 
 // ------------------------------------------------------------------ round about
@@ -219,11 +234,12 @@ function floor(m) {
   for (let i = 0; i < 58; i++) {
     const x = hash(1, i) * 84 - 42, z = hash(2, i) * 84 - 42, k = hash(3, i), s = .6 + hash(5, i) * .7;
     if (Math.hypot(x, z) < 20) continue;
-    if (k < .4) for (let j = 0; j < 5; j++) { const a = j * 1.3 + i; b.cyl(C[i % 4], .05, .15 * s, 1.1 * s, x + Math.cos(a) * .3, .45 * s, z + Math.sin(a) * .3, 0, 5, [Math.sin(a) * .5, 0, -Math.cos(a) * .5]); }
-    else if (k < .7) for (let j = 0; j < 4; j++) b.box(j % 2 ? '#3fae6c' : '#57c77f', .16, 1.5 * s + j * .25, .05, x + (j - 1.5) * .28, .7 * s, z + Math.sin(j * 2) * .25, 0, [.12 * (j - 1), j, .12]);
-    else if (k < .9) { b.ball('#9a93ad', .9 * s, x, .1, z, 0, .6, 8); b.ball('#8a829f', .6 * s, x + .8, .05, z + .3, 0, .6, 8); } else for (let j = 0; j < 5; j++) b.cyl('#ff6f61', .02, .13, .5, x + Math.cos(j * 1.257) * .24, .08, z + Math.sin(j * 1.257) * .24, 0, 5, [Math.sin(j * 1.257) * 1.57, 0, -Math.cos(j * 1.257) * 1.57]);
+    if (k < .4) b.thing('sea_coral', x, 0, z, i, s * .8, C[i % 4]);
+    else if (k < .7) b.thing('sea_kelp', x, 0, z, i, s);
+    else if (k < .9) b.thing('sea_reef', x, 0, z, i, s * .9);
+    else b.thing('sea_star', x, .02, z, i, s * .9);
   }
-  b.box('#8d5a3a', 1.6, .9, 1.1, 22.5, .45, 18, .05, .5); b.box('#a8623a', 1.6, .3, 1.1, 22.2, 1.15, 17.6, .05, [-.9, .5, 0]); b.ball(YEL, .6, 22.5, .9, 18, .04, .5, 8);
+  b.thing('sea_chest', 22.5, 0, 18, .5);
   m.root.add(b.mesh(mats.decor));
 }
 // far outside: islands, sails, a fin. All of it only for the eye
@@ -235,10 +251,7 @@ function afar(m) {
   }
   const far = [];
   for (const [kind, x, z, c] of [['sail', -62, 8, PINK], ['sail', 70, -14, YEL], ['sail', 34, 74, CYAN], ['fin', -58, -58, 0], ['fin', 62, 60, 0]]) {
-    const q = new Batch();
-    if (kind == 'sail') { q.add(new THREE.SphereGeometry(1, 14, 8, 0, 6.283, 1.57, 1.57).scale(3.4, 1.4, 1.2), CREAM, q.at(0, .9, 0), .1); q.cyl(INK, .09, .12, 8, 0, 4.6, 0, 0, 6); const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute([.2, 1.6, 0, 3, 1.6, 0, .2, 8.4, 0, -.2, 1.8, 0, -2.2, 1.8, 0, -.2, 7, 0], 3)); t.setIndex([0, 1, 2, 3, 5, 4]); t.computeVertexNormals(); q.add(t, c, q.at(0, 0, 0), 0); }
-    else { q.box('#4f7fb5', .2, 1.7, 1.4, 0, .3, 0, .08, [-.5, 0, 0]); q.box('#4f7fb5', .16, 1, .7, 0, 0, -2.9, .08, [-.4, 0, 0]); }
-    const o = q.mesh(mats.decor); m.root.add(o); far.push({ o, kind, x, z, i: far.length });
+    const o = thing('sea_' + kind, c, false); m.root.add(o); far.push({ o, kind, x, z, i: far.length });
   }
   m.root.add(b.mesh(mats.decor));
   return t => { for (const { o, kind, x, z, i } of far) { const a = t * (kind == 'fin' ? .3 : .05) * (i % 2 ? 1 : -1) + i, r = kind == 'fin' ? 9 : 14; o.position.set(x + Math.cos(a) * r, DEEP + Math.sin(t * .9 + i) * .15, z + Math.sin(a) * r); o.rotation.set(0, -a + (i % 2 ? 0 : Math.PI) + (kind == 'sail' ? 1.57 : 0), Math.sin(t * .8 + i) * .05); } };
@@ -246,13 +259,15 @@ function afar(m) {
 // buoys to take cover behind, and shoals of fish that go round
 function floats(m, buoys, shoals) {
   const all = buoys.map(([x, z], i) => {
-    const b = new Batch(); b.cyl('#ff5a3c', 1.05, .8, 1.2, 0, 0, 0, .06, 16); b.cyl(CREAM, .75, 1.05, .5, 0, .85, 0, .05, 16); b.cyl('#ff5a3c', .3, .72, 1.3, 0, 1.75, 0, .05, 12); b.cyl(CREAM, .24, .3, .4, 0, 2.55, 0, .04, 10); b.ball('#fff3b0', .3, 0, 2.95, 0, .05); b.beam('#6b6488', .05, [0, -.5, 0], [0, -4.2, 0], 0, 5);
-    const o = b.mesh(mats.decor); o.position.set(x, DEEP, z); m.root.add(o); m.posts.push({ x, z, r: .9, y: DEEP - 1, h: DEEP + 2 });
+    const o = thing('sea_buoy'), chain = new Batch().beam('#6b6488', .05, [0, -.4, 0], [0, -4.2, 0], 0, 5);
+    o.add(chain.mesh(mats.decor)); o.position.set(x, DEEP, z); m.root.add(o);
+    
+    m.posts.push({ x, z, r: .9, y: DEEP - 1, h: DEEP + 2 });
     return { o, i };
   });
-  const fish = shoals.map(([x, z, r, c, c2], i) => {
+  const fish = shoals.map(([x, z, r, c], i) => {
     const b = new Batch();
-    for (let k = 0; k < 9; k++) { const a = k * .17, e = r + Math.sin(k * 5) * .8, y = Math.sin(k * 2.3) * .5, X = Math.cos(a) * e, Z = Math.sin(a) * e; b.add(new THREE.SphereGeometry(1, 8, 6).scale(.1, .2, .36), c, b.at(X, y, Z, 0, -a, 0), .03); b.add(new THREE.ConeGeometry(.2, .3, 4).scale(.3, 1, 1).rotateX(1.57), c2, b.at(X + Math.sin(a) * .45, y, Z - Math.cos(a) * .45, 0, -a, 0), .02); b.ball('#1c1230', .05, X + Math.cos(a) * .09 - Math.sin(a) * .22, y + .05, Z + Math.sin(a) * .09 + Math.cos(a) * .22, 0, 1, 5); }
+    for (let k = 0; k < 9; k++) { const a = k * .17, e = r + Math.sin(k * 5) * .8; b.thing('sea_fish', Math.cos(a) * e, Math.sin(k * 2.3) * .5, Math.sin(a) * e, -a, 1, c); }
     const o = b.mesh(mats.decor); m.root.add(o);
     return { o, x, z, i };
   });
@@ -290,13 +305,14 @@ export function match() {
   m.plans = P;
 
   // flags from mast to mast
+  const bunting = [PINK, YEL, CYAN, '#35c46a'].map(c => [c, []]);
   for (const [a, e, q] of [[[-12.5, 23, -30.5], [0, 28, -1], 4], [[1.5, 25, -30.5], [33, 17.3, -36.5], 4], [[0, 28, -1], [32.5, 11, 21.5], 3], [[0, 28, -1], [-32.5, 18.8, 13.5], 3]]) {
     b.rope('#fff6e6', .06, a, e, q, 8);
-    for (let i = 1; i < 15; i++) { const t = i / 15; b.box([PINK, YEL, CYAN, '#35c46a'][i % 4], .06, .9, .7, a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * q - .5, a[2] + (e[2] - a[2]) * t, 0, [0, Math.atan2(e[0] - a[0], e[2] - a[2]), i % 2 * .3]); }
+    for (let i = 1; i < 15; i++) { const t = i / 15; bunting[i % 4][1].push([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * q - .03, a[2] + (e[2] - a[2]) * t, Math.atan2(a[2] - e[2], e[0] - a[0])]); }
   }
-  m.root.add(b.mesh(mats.decor, true));
+  m.root.add(b.mesh(mats.decor, true), ...bunting.map(([c, l]) => crowd('common_pennant', l, c)));
   floor(m);
-  const far = afar(m), near = floats(m, [[39, -26], [-40, -22]], [[-22, 12, 3, '#ffb52e', '#ff6f2e'], [22, -9, 3.4, '#4fa3ff', YEL], [8, 22, 2.6, '#ff6fa8', CREAM], [-14, -22, 3, '#8df08a', '#2f9e57']]);
+  const far = afar(m), near = floats(m, [[39, -26], [-40, -22]], [[-22, 12, 3, '#ffb52e'], [22, -9, 3.4, '#4fa3ff'], [8, 22, 2.6, '#ff6fa8'], [-14, -22, 3, '#8df08a']]);
   m.tick = t => { far(t); near(t); };
 
   m.labels.push({ t: 'SPLASH BAY', c: YEL, x: -3.5, y: 6.5, z: -24.96, w: 7 }, { t: 'FISH', c: CYAN, x: -27.96, y: 5.1, z: 15.5, w: 3.6, ry: Math.PI / 2 }, { t: 'JUICE', c: '#ff8ac0', x: -1, y: 11.5, z: 10.04, w: 3.6 });
@@ -364,7 +380,7 @@ export function duel() {
   const no = { posts: [] };
   for (const s of [1, -1]) {
     for (const [x, z, h, a] of [[-21, 9, 17, 1], [21, 14, 18, 4], [8, 27, 17.5, 0]]) { palm(b, no, x * s, z * s, h, a + (s < 0 ? Math.PI : 0)); b.add(new THREE.SphereGeometry(1, 16, 7).scale(4.5, 3.2, 4.5), '#f2dcaf', b.at(x * s, DEEP - 1.4, z * s), 0); }
-    for (const x of [-W - .5, W + .5]) { b.cyl(CREAM, .18, .22, 5, x, LID + 2.5, s * (L + .5), .04, 8); b.box(s > 0 ? PINK : CYAN, .08, 1.1, 2.2, x, LID + 4.3, s * (L + .5) - s * 1.2, .04); b.ball(YEL, .28, x, LID + 5.1, s * (L + .5)); }
+    for (const x of [-W - .5, W + .5]) { b.cyl(CREAM, .18, .22, 5, x, LID + 2.5, s * (L + .5), .04, 8); b.thing('common_flag', x, LID + 4.3, s * (L + .35), s * Math.PI / 2, 1, s > 0 ? PINK : CYAN); b.thing('common_flagtop', x, LID + 5, s * (L + .5), s > 0 ? Math.PI : 0); }
     b.rope('#fff6e6', .06, [-W - .5, LID + 3.4, s * (L + .5)], [W + .5, LID + 3.4, s * (L + .5)], 1.6, 8);
   }
   m.root.add(b.mesh(mats.decor, true));

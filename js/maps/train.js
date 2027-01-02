@@ -5,6 +5,7 @@ import { G, V, rng } from '../core.js';
 import { Plan, Batch, rise, pad, newMap, fix, spot, hash, blockAt, cellAt, HALF, STATIC, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['train'];
 const SKY = ['#1f7fd6', '#ffe2b0', '#fff0d0', 3.1], HEMI = ['#fff3dc', '#c98a5a', 1.4];
 const RED = '#d9454f', BLUE = '#3f6fd6', TRIM = CREAM, WOOD = '#b9713f', DARK = '#3a2f55';
 const SPEED = 24, LOOP = 240;
@@ -110,11 +111,7 @@ function stepWagons(m) {
 }
 
 // ---------- drawing ----------
-function wheel(b, x, y, z, r = .9) {
-  b.cyl(INK, r, r, .5, x, y, z, .04, 14, [0, 0, Math.PI / 2]);
-  b.cyl('#8b97b8', r * .62, r * .62, .56, x, y, z, 0, 12, [0, 0, Math.PI / 2]);
-  b.cyl(YEL, r * .22, r * .22, .66, x, y, z, 0, 8, [0, 0, Math.PI / 2]);
-}
+const wheel = (b, x, y, z, r = .9) => b.thing('train_wheel', x, y, z, 0, r);
 // deck and undercarriage of the car that starts at z0, on the train of side s. The floor is at y 3
 function chassis(b, s, z0, len, paint) {
   const X = s * -7, Z = s * (z0 + len / 2);
@@ -122,8 +119,13 @@ function chassis(b, s, z0, len, paint) {
   b.box(paint, 8.1, .42, len + .1, X, 2.3, Z, .04);
   b.box(DARK, 6.6, 1.1, len - 1.4, X, 1.55, Z, .06);
   for (let i = 2; i < len - 1; i += 2) b.box('#a8623a', 7.9, .04, .12, X, 3.005, s * (z0 + i), 0);
-  for (const e of [3, 5.2, len - 5.2, len - 3]) for (const side of [-1, 1]) wheel(b, X + side * 3.55, .92, s * (z0 + e));
-  for (const side of [-1, 1]) { b.box(INK, .3, .5, len - 4, X + side * 3.6, 1.35, Z, .03); b.cyl('#647493', .45, .45, len * .35, X + side * 2.9, 1, Z, .04, 10, [Math.PI / 2, 0, 0]); }
+  // springs and axle boxes over the wheels, air tanks between them, buffers at both ends
+  for (const side of [-1, 1]) {
+    for (const e of [3, 5.2, len - 5.2, len - 3]) wheel(b, X + side * 3.55, .92, s * (z0 + e));
+    for (const e of [4.1, len - 4.1]) b.thing('train_bogie', X + side * 3.86, 0, s * (z0 + e));
+    b.thing('train_tank', X + side * 3.15, 1.05, Z);
+  }
+  for (const e of [0, 1]) b.thing('train_bumper', X, 0, s * (z0 + e * len), (s > 0) == !!e ? 0 : Math.PI, 1, paint);
 }
 const deckCells = (s, z0, len) => {
   const L = [];
@@ -133,31 +135,21 @@ const deckCells = (s, z0, len) => {
 // a wagon that can leave: its deck and cargo never break, they go and come as one
 function wagon(m, s, kind, z0, len, hook) {
   const b = new Batch(), cells = deckCells(s, z0, len), paint = s > 0 ? RED : BLUE;
-  // a thing on the deck, in the numbers of the first train
-  const load = (x, y, z, w, h, d, c, look = 'box') => {
+  // a thing on the deck, in the numbers of the first train: what it is, its corner, the cells it fills
+  const load = (name, x, y, z, w, h, d, c) => {
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) cells.push([s > 0 ? x + i : -1 - x - i, y + j, s > 0 ? z + k : -1 - z - k]);
-    const X = s * (x + w / 2), Y = y + h / 2, Z = s * (z + d / 2);
-    if (look == 'coal') {
-      b.box(DARK, w, h * .6, d, X, y + h * .3, Z, .05);
-      for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) b.ball(k + i & 1 ? '#2a2040' : '#4a3f6a', .62, s * (x + i + .5), y + h - .48, s * (z + k + .5), .04, .75, 7);
-      return;
-    }
-    b.box(c, w - .06, h - .04, d - .06, X, Y, Z, .06);
-    b.box(TRIM, w + .02, .16, d + .02, X, y + h - .14, Z, 0);
-    // ribs on a long container, a cross on a small crate
-    if (d > 3) for (let k = 1; k < d; k++) b.box(INK, w + .03, h - .5, .08, X, Y - .05, s * (z + k), 0);
-    else for (const e of [-1, 1]) b.beam(TRIM, .08, [X - w / 2, y + .1, Z + e * (d / 2 + .02)], [X + w / 2, y + h - .2, Z + e * (d / 2 + .02)], 0, 5);
+    b.thing('train_' + name, s * (x + w / 2), y, s * (z + d / 2), s > 0 ? 0 : Math.PI, 1, c);
   };
   chassis(b, s, z0, len, paint);
   if (kind == 'flat') {
-    load(-10, 3, z0 + 3, 3, 2, 6, s > 0 ? '#ff8a1e' : '#23a99b');
-    load(-7, 3, z0 + 12, 3, 2, 5, s > 0 ? '#7c3df0' : '#35c46a');
-    load(-6, 3, z0 + 5, 2, 1, 2, '#d99a52'); load(-10, 3, z0 + 13, 2, 1, 2, '#c6823c');
+    load('box6', -10, 3, z0 + 3, 3, 2, 6, s > 0 ? '#ff8a1e' : '#23a99b');
+    load('box5', -7, 3, z0 + 12, 3, 2, 5, s > 0 ? '#7c3df0' : '#35c46a');
+    load('crate', -6, 3, z0 + 5, 2, 1, 2, '#d99a52'); load('crate', -10, 3, z0 + 13, 2, 1, 2, '#c6823c');
   } else {
     // low sides with a gap to get in and out
-    for (const x of [-11, -4]) { load(x, 3, z0, 1, 1, 7, paint); load(x, 3, z0 + 12, 1, 1, len - 12, paint); }
-    for (const z of [z0, z0 + len - 1]) { load(-10, 3, z, 2, 1, 1, paint); load(-6, 3, z, 2, 1, 1, paint); }
-    load(-10, 3, z0 + 3, 2, 2, 2, 0, 'coal'); load(-6, 3, z0 + 14, 2, 2, 2, 0, 'coal'); load(-8, 3, z0 + 8, 3, 1, 3, 0, 'coal');
+    for (const x of [-11, -4]) { load('side', x, 3, z0, 1, 1, 7, paint); load('side', x, 3, z0 + 12, 1, 1, len - 12, paint); }
+    for (const z of [z0, z0 + len - 1]) { load('end', -10, 3, z, 2, 1, 1, paint); load('end', -6, 3, z, 2, 1, 1, paint); }
+    load('coal', -10, 3, z0 + 3, 2, 2, 2); load('coal', -6, 3, z0 + 14, 2, 2, 2); load('coal_low', -8, 3, z0 + 8, 3, 1, 3);
   }
   for (const [x, y, z] of cells) fix(m, x, y, z, 1, 1, 1);
   const mesh = b.mesh(mats.decor, true); m.root.add(mesh);
@@ -179,18 +171,11 @@ function boxcar(s, z0, len) {
   s.fill(x0 + 5, 3, z0 + len - 5, 2, 2, 2, (i, j, k) => (i + j + k) % 2 ? '#d99a52' : '#c6823c');
 }
 
-// the engine that pulls, out in front of the arena
+// the engine that pulls, out in front of the arena, nose first
 function engine(b, s) {
   const X = s * -7, c = s > 0 ? RED : BLUE;
-  b.box(DARK, 7, 1.4, 13, X, 2, -52, .08);
-  b.cyl(c, 2.5, 2.5, 8, X, 4.8, -53, .09, 22, [Math.PI / 2, 0, 0]);
-  for (const z of [-55.5, -52.5, -50]) b.cyl(YEL, 2.6, 2.6, .3, X, 4.8, z, .03, 22, [Math.PI / 2, 0, 0]);
-  b.cyl(INK, 2.1, 2.1, .6, X, 4.8, -57.3, .05, 20, [Math.PI / 2, 0, 0]); b.ball('#fff3b0', .8, X, 5.6, -57.8, .05);
-  b.box(c, 7.2, 5, 4.4, X, 5, -47, .1); b.box(TRIM, 7.9, .6, 5.2, X, 7.8, -47, .08);
-  for (const side of [-1, 1]) { b.box('#8ff0ff', .1, 1.8, 2.4, X + side * 3.63, 5.8, -47, .03); for (const z of [-56, -53, -50, -47]) wheel(b, X + side * 3.5, 1.15, z, 1.15); }
-  b.cyl(INK, 1.15, .7, 2.6, X, 8.2, -55, .07, 14); b.cyl(YEL, 1.35, 1.35, .4, X, 9.6, -55, .04, 16);
-  b.ball(YEL, .9, X, 7.2, -51.5, .06, .8);
-  for (let i = -3; i < 4; i++) b.beam('#8b97b8', .18, [X + i * .9, 2.4, -58.6], [X + i * 1.3, .3, -61], .04, 6);
+  b.thing('train_loco', X, 0, -52, Math.PI, 1, c).thing('train_cow', X, 0, -58.5, Math.PI, 1, c);
+  for (const side of [-1, 1]) for (const z of [-56, -53, -50, -47]) wheel(b, X + side * 3.5, 1.15, z, 1.15);
 }
 
 // what rushes by: sleepers, cactus, rocks and table mountains. One long strip, twice, moved round
@@ -199,12 +184,13 @@ function desert(m, ties, wide) {
   for (let z = -LOOP / 2; z < LOOP / 2; z += 2) for (const x of ties) a.box('#8d5a3a', 7.4, .16, .8, x, .06, z, 0);
   for (let i = 0; i < 70; i++) {
     const side = i & 1 ? 1 : -1, z = r() * LOOP - LOOP / 2, x = side * (wide + r() * 38), k = r(), q = .7 + r() * .8;
-    if (k < .45) {
-      b.cyl('#2fa86a', .45 * q, .55 * q, 4 * q, x, 2 * q, z, .08, 9); b.ball('#2fa86a', .45 * q, x, 4 * q, z, .08);
-      for (const e of [-1, 1]) { const y = (1.4 + e * .4) * q; b.beam('#2fa86a', .26 * q, [x, y, z], [x + e * q, y, z], .05); b.beam('#2fa86a', .26 * q, [x + e * q, y, z], [x + e * q, y + 1.3 * q, z], .05); b.ball('#2fa86a', .27 * q, x + e * q, y + 1.3 * q, z, .05); }
-      if (r() < .4) b.ball(PINK, .22 * q, x, 4.45 * q, z, .03);
-    } else if (k < .85) { b.ball('#c2764e', 1.5 * q, x, .3, z, .08, .65, 8); b.ball('#a8623f', .8 * q, x + 1.4 * q, .1, z + .8, .05, .7, 7); }
-    else b.ball('#d9b26a', .7 * q, x, .6, z, .05, .9, 7);
+    // faces and skulls look at the track
+    const yaw = -side * Math.PI / 2 + r() - .5;
+    if (k < .45) b.thing('train_cactus', x, 0, z, yaw, q * .85);
+    else if (k < .85) {
+      b.thing('train_rock', x, -.05, z, r() * 6.283, q);
+      if (r() < .4) b.thing('train_skull', x - side * 2.4 * q, 0, z + .8, yaw, q);
+    } else b.thing('train_bush', x, 0, z, r() * 6.283, q);
   }
   for (let i = 0; i < 9; i++) {
     const side = i & 1 ? 1 : -1, z = (i + r() * .6) / 9 * LOOP - LOOP / 2, x = side * (wide + 48 + r() * 24), R = 7 + r() * 7, H = 9 + r() * 12;
@@ -218,16 +204,18 @@ function desert(m, ties, wide) {
 
 function arch(m, half) {
   const b = new Batch(), dark = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .4, depthWrite: false, side: THREE.DoubleSide });
-  const ROCK = ['#7a4a5e', '#8c566a', '#6b3f55'], wide = half * 2 + 12;
+  const wide = half * 2 + 12;
+  // a mouth of rock, then timber and rock ribs. The beam and what dangles from it show how low one has to be
+  b.thing('train_mouth', 0, 0, 0);
   for (let i = 0; i <= 9; i++) {
     const z = -i * LONG / 9;
-    for (const s of [-1, 1]) { b.box(ROCK[i % 3], 3, 14, 2.4, s * (half + 3), 7, z, .1); b.box(YEL, 3.1, .5, 2.5, s * (half + 3), 2, z, 0); }
-    b.box(ROCK[(i + 1) % 3], wide - 3, 1.6, 1.6, 0, 10.2, z, .1);
-    // the teeth of the beam, so it is clear how low it hangs
-    for (let x = -half; x <= half; x += 4) b.box((x + half) / 4 & 1 ? INK : YEL, 2, .5, 1.7, x, 9.65, z, 0);
+    for (const s of [-1, 1]) {
+      b.thing('train_prop', s * (half + 2.2), 0, z, s > 0 ? 0 : Math.PI);
+      if (i) b.thing('train_pillar', s * (half + 4.5), 0, z, i * s);
+    }
+    for (let k = -2; k <= 2; k++) b.thing('train_beam', k * 9.1, 10.2, z);
+    for (const x of i & 1 ? [-13, -4, 5, 14] : [-15, -6, 3, 12]) b.thing('train_chain', x, 9.5, z, x);
   }
-  for (let x = -half - 6; x <= half + 6; x += 4) b.ball(ROCK[(x + 99) % 3], 3.4, x, 13 + hash(5, x + 60) * 2, 0, .12, .9, 8);
-  for (const s of [-1, 1]) for (let y = 2; y < 14; y += 4) b.ball(ROCK[y % 3], 3.2, s * (half + 6), y, 0, .12, 1, 8);
   const o = b.mesh(mats.decor), roof = new THREE.Mesh(new THREE.PlaneGeometry(wide, LONG), dark);
   roof.rotation.x = -Math.PI / 2; roof.position.set(0, 14, -LONG / 2); o.add(roof);
   (m.own ||= []).push(dark); o.visible = false; m.root.add(o);
@@ -284,10 +272,9 @@ export function match() {
   for (const s of [1, -1]) {
     const z = s * 13;
     fix(m, -1, 0, z - 1, 2, 3, 2);
-    b.box(WOOD, 2, .4, 2, 0, 2.8, z, .06); b.box(DARK, 1.6, 1.9, 1.6, 0, 1.65, z, .06);
+    b.thing('train_cart', 0, 0, z, s > 0 ? 0 : Math.PI);
     for (const x of [-.9, .9]) for (const e of [-.7, .7]) wheel(b, x, .6, z + e, .55);
     pad(b, m, 0, 3, z, 24);
-    b.cyl(INK, .14, .18, 7, 0, 6.5, z + s * 1.5, .04, 8); b.beam(INK, .12, [0, 3, z + s * .9], [0, 3.2, z + s * 1.5], .03);
     engine(b, s);
   }
   // rails and the sand they lie on
@@ -296,6 +283,8 @@ export function match() {
     g.box('#b08a78', 10, .1, 460, s * 7, -.07, 0, 0);
     for (const x of [-2.9, 2.9]) { g.box('#8b97b8', .34, .26, 460, s * 7 + x, .2, 0, 0); g.box('#dfe6f7', .2, .05, 460, s * 7 + x, .35, 0, 0); }
   }
+  // a cage round each warning lamp
+  for (const s of [1, -1]) { b.thing('common_bulbcage', 0, 10.2, s * 14.5, [-Math.PI / 2, 0, 0], 2.1); for (const x of [-4.4, 4.4]) b.thing('common_bulbcage', s * -7 + x * .5, 8.9, -47, 0, 1.75); }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   // on the car ends beside the planks
   for (const s of [1, -1]) for (const z of [-24.96, 22.04]) m.labels.push({ t: 'SHOOT TO UNHOOK', c: YEL, x: s * -7, y: 7.5, z: s * z, w: 6, ry: s > 0 ? 0 : Math.PI });
@@ -365,8 +354,8 @@ export function duel() {
     out(m, b) {
       for (const s of [1, -1]) {
         for (const e of [-1, 1]) for (let i = 0; i < 6; i++) wheel(b, e * 17.4, 1.6, s * (3 + i * 3.2), 1.5);
-        b.cyl(s > 0 ? RED : BLUE, 2.8, 2.8, 12, s * -7, 10, -s * 27, .1, 22, [0, 0, Math.PI / 2]);
-        b.cyl(INK, 1.3, .8, 3, s * -11, 13.6, -s * 27, .07, 14); b.cyl(YEL, 1.5, 1.5, .4, s * -11, 15.2, -s * 27, .04, 16);
+        // an engine idles behind each end, high enough to look over the wall
+        b.thing('train_loco', s * -7, 5.2, -s * 27, -s * Math.PI / 2, 1, s > 0 ? RED : BLUE);
       }
       const scroll = desert(m, [], 24);
       m.tick = t => scroll(t);

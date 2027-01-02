@@ -128,7 +128,7 @@ function zombies(s) {
 }
 function records(s, d) {
   const e = el('div', 'st-facts st-two');
-  e.append(fact(num(d.runs.winBest), 'Wins in a row'), fact(num(d.runs.koBest), 'Kills in one life'), fact(num(d.runs.daysBest), 'Days in a row'), fact(s.far + ' m', 'Longest kill'));
+  e.append(...[[d.runs.winBest, 'Wins in a row'], [d.runs.koBest, 'Kills in one life'], [d.runs.daysBest, 'Days in a row'], [s.far, 'Longest kill', ' m']].filter(r => r[0] > 0).map(([n, name, unit = '']) => fact(num(n) + unit, name)));
   const c = card('Records', e);
   c.classList.add('st-records');
   return c;
@@ -144,7 +144,7 @@ function modes(s) {
     li.append(img, info, fact(num(best), 'Best score'));
     list.append(li);
   }
-  return card('Modes', all.length ? list : el('p', '', 'Play a match and it shows up here'));
+  return all.length ? card('Modes', list) : null;
 }
 function guns(d) {
   const top = Object.entries(d.mastery).filter(([k, n]) => n && WEAPONS[k]).sort((a, b) => b[1] - a[1]).slice(0, TOP_GUNS), list = el('ol', 'st-guns');
@@ -153,13 +153,16 @@ function guns(d) {
     li.append(pic(`gun:${k}:${d.skins[k] ?? d.skin}`, 116, 1), el('b', '', WEAPONS[k].n), fact(num(n), 'kills'));
     list.append(li);
   }
-  return card('Top weapons', top.length ? list : el('p', '', 'Your first kill goes here'));
+  return top.length ? card('Top weapons', list) : null;
 }
 export function page() {
   const d = G.save.data, s = saved(), games = Object.values(s.modes).reduce((n, m) => n + m[0], 0), top = el('div', 'st-top'), grid = el('div', 'st-grid');
   const kills = s.kills + s.zkills;
   top.append(fact(num(kills), 'Kills', 'Zombies count too'), fact(num(s.deaths), 'Deaths'), fact(num(d.wins), 'Wins'), fact(num(games), 'Matches'), fact(s.deaths ? (s.kills / s.deaths).toFixed(1) : num(s.kills), 'Kills per death', 'Without zombies'), fact(clock(s.secs), 'Played'));
-  grid.append(zombies(s), records(s, d), modes(s), guns(d));
+  // only what has something in it
+  const rec = records(s, d);
+  grid.append(...[s.zkills || Math.max(0, ...Object.values(s.wave)) ? zombies(s) : null, rec.querySelector('.st-fact') ? rec : null, modes(s), guns(d)].filter(Boolean));
+  if (!grid.children.length) return [el('p', 'st-none', 'Play a match and it shows up here')];
   return [top, grid];
 }
 

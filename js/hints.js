@@ -27,6 +27,8 @@ export const HINTS = {
 };
 // lines a mode says one time only, at the moment they matter
 HINTS.zgoal = HINTS.zammo = ['', ''];
+// keys of a ride or a mode, shown once (js/ui.js, js/variants), and power ups explained once (js/powerups.js)
+for (const k of ['ride_buggy', 'ride_tank', 'ride_mech', 'ride_boat', 'ride_chopper', 'kart_drift', 'kart_gas', 'kart_boost', 'kart_rocket', 'kart_blast', 'kart_peel', 'props_hide', 'props_hunt', 'streak_key', ...['speed', 'jump', 'shield', 'rage', 'fuel', 'ghost', 'heal'].map(k => 'pow_' + k)]) HINTS[k] = ['', ''];
 // and one for each later kind of zombie, said the first time one is met (js/zombies/hud.js)
 for (const k in KINDS) if (KINDS[k].hint) HINTS['z_' + k] = ['', ''];
 export function once(k) {
@@ -36,9 +38,9 @@ export function once(k) {
   G.save.write();
   return true;
 }
-const TIME = 4200;
-let box = null, until = 0, shown = '';
-export function reset() { until = 0; shown = ''; if (box) box.hidden = true; }
+const TIME = 4200, GAP = 5000;
+let box = null, until = 0, shown = '', rest = 0;
+export function reset() { until = 0; shown = ''; rest = 0; if (box) box.hidden = true; }
 // moves teach themselves, once each. Everything else is about the weapon held
 const LESSONS = ['climb', 'wallrun', 'slam', 'slide', 'wall', 'dive', 'fly', 'flingoff', 'pbarrel', 'pgas', 'ppump', 'pvend', 'ptire'];
 const high = me => me.p.y - (G.world?.ground?.(me.p.x, me.p.z, me.p.y + .3) ?? 0) > 3.5;
@@ -72,9 +74,11 @@ export function frame(low, me, busy, cap) {
   const now = performance.now(), on = !!box && !box.hidden;
   // what is up stays its whole time, a lesson also after the wall
   const key = !me?.alive ? '' : on && now <= until && (LESSONS.includes(shown) || shown == me.w) ? shown : subject(me);
-  if (on && (now > until || key != shown)) { box.hidden = true; until = 0; }
+  if (on && (now > until || key != shown)) { box.hidden = true; until = 0; rest = now + GAP; }
   const h = key && key !== shown && Object.hasOwn(HINTS, key) ? HINTS[key] : null;
-  if (!h || busy || now < until) { if (!h) shown = key; return; }
+  // a prompt or a toast goes first, the lesson keeps out of its way
+  if (box) box.classList.toggle('wait', busy);
+  if (!h || busy || now < until || now < rest && LESSONS.includes(key)) { if (!h) shown = key; return; }
   const seen = G.save.data.hints ||= [];
   // the monster of Horror has its own tiles
   if (seen.includes(key) || G.horror?.on) { shown = key; return; }

@@ -42,7 +42,6 @@ function leadChange() {
   const now = d > 0 ? 0 : 1;
   if (now === lead) return;
   if (lead >= 0) {
-    X.say(now == mineTeam() ? 'You take the lead' : 'They take the lead');
     X.sound(now == mineTeam() ? 'crown' : 'siren');
   }
   lead = now;

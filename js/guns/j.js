@@ -33,6 +33,7 @@ function cluster(s, at, n, ring, r, dmg, w) {
 const party = (p, y = 2) => k.G.fx?.confetti?.(k.V(p.x, p.y + y, p.z), 70);
 const flat = d => { const l = hypot(d.x, d.z); return l > .01 ? k.V(d.x / l, 0, d.z / l) : k.V(0, 0, 1); };
 const mark = (x, y, z, r, c = '#ff3b4a') => k.G.fx?.ring?.(k.V(x, y + .2, z), r, .5, c);
+const hum = (p, v) => { const n = near(p); if (n > 0) k.G.fx?.hum?.(v * n); };
 const shake = (p, v) => { const n = near(p); if (n > 0) k.G.fx?.shake?.(v * n); };
 
 // ---------- shared shapes, made once
@@ -306,7 +307,7 @@ export default {
               s.tick = .04;
               k.spark(s.at, { v: k.V(k.rr(-14, 14), k.rr(4, 16), k.rr(-14, 14)), s: k.rr(1, 2), line: 1.4, c: k.rr(0, 1) < .5 ? '#fff' : '#ffd21f', life: .35 });
               k.smoke(s.at, { v: k.V(k.rr(-2, 2), k.rr(2, 5), k.rr(-2, 2)), s: .6, grow: .4, c: '#7a6a86', c2: '#3a2d44', op: .6, life: .9 });
-              shake(s.at, .12);
+              hum(s.at, .32);
             }
             // carve: at the roof and again in the street below it
             while (s.mine && s.n * 3.6 <= u * s.len && s.n * 3.6 <= s.len) {
@@ -512,7 +513,7 @@ export default {
               s.tick = .05;
               k.smoke(k.V(head.x - s.d.x * .6, y + 5.4, head.z - s.d.z * .6), { v: k.V(k.rr(-1, 1), k.rr(3, 6), k.rr(-1, 1)), s: .7, grow: .5, c: '#eafff8', c2: '#5fb8a4', op: .7, life: 1.2 });
               for (const side of [-1, 1]) k.spark(k.V(head.x + s.d.z * side * 1.4, y + .2, head.z - s.d.x * side * 1.4), { v: k.V(-s.d.x * 9 + s.d.z * side * 5, k.rr(2, 7), -s.d.z * 9 - s.d.x * side * 5), c: '#9fffe4', life: .3 });
-              shake(head, .3);
+              hum(head, .38);
             }
             if (s.p.distanceToSquared(head) > (s.chugs || 0)) { s.chugs = (hypot(head.x - s.p.x, head.z - s.p.z) + 16) ** 2; k.sound('ghosttrain_chug', head.clone()); }
           }
@@ -612,7 +613,7 @@ export default {
             const w = k.rr(0, 6.28), r = k.rr(2, 7), big = small() ? .25 : 1;
             k.smoke(k.V(s.p.x + cos(w) * r * big, s.p.y + .3, s.p.z + sin(w) * r * big), { v: k.V(-sin(w) * 12 * big, k.rr(2, 6) * big, cos(w) * 12 * big), s: .6 * big, grow: .3, c: '#e9dcf2', c2: '#8c7aa6', op: .55, life: .7 });
             if (k.rr(0, 1) < .5) k.cube(k.V(s.p.x + cos(w) * 3 * big, s.p.y + 1, s.p.z + sin(w) * 3 * big), { v: k.V(-sin(w) * 15 * big, k.rr(9, 18) * big, cos(w) * 15 * big), s: k.rr(.15, .4) * big, c: k.pick(['#c96a3a', '#d8d2e6', '#8a6a4a', '#f2b134']), life: 1.6, g: 12 });
-            shake(s.p, .14);
+            hum(s.p, .26);
           }
           const R = 9, ending = s.t > s.life;
           // whoever I move goes up and round, and out again a moment later

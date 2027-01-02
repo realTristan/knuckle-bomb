@@ -1,7 +1,7 @@
 // An old temple deep in the jungle: a pyramid to climb and to go into, a river with crocodiles, spikes, and a stone head that spits boulders.
 import { Points, PointsMaterial, BufferGeometry, Float32BufferAttribute, Group } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, building, crateStack, rise, pad, land, tidy, newMap, fix, spot, hash, mats, INK, YEL, WAIT } from '../world/build.js';
+import { Plan, Batch, building, crateStack, rise, pad, land, tidy, newMap, fix, spot, hash, thing, mats, INK, YEL, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
@@ -185,7 +185,7 @@ export function match() {
   const teeth = SPIKES.map(q => { const c = new Batch(); for (let i = 0; i < q[2] * 2; i++) for (let k = 0; k < q[3] * 2; k++) c.cyl((i + k) % 2 ? '#dfe3ee' : '#c3c9d8', .01, .15, 1.15, q[0] + .25 + i / 2, -.58, q[1] + .25 + k / 2, .025, 5); const o = c.mesh(mats.decor); m.root.add(o); return o; });
   const c = new Batch(); c.ball('#9a8c6c', BIG, 0, 0, 0, .1, 1, 11); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - (i + .5) / 4.5, q = Math.sqrt(1 - y * y); c.ball(i % 3 ? '#7d7054' : '#6f9a52', .62, Math.cos(a) * q * 1.72, y * 1.72, Math.sin(a) * q * 1.72, 0, 1, 7); }
   const ball = c.mesh(mats.decor, true); m.root.add(ball);
-  const crocs = []; for (let i = 0; i < 5; i++) { const q = new Batch(); q.box('#4f9a3f', .8, .3, 1.5, 0, .05, 0, .05); q.box('#4f9a3f', .55, .22, .9, 0, .02, 1.1, .05); for (const s of [-1, 1]) { q.ball('#fff29a', .17, s * .27, .28, .4, .03); q.box(INK, .05, .2, .06, s * .27, .3, .55, 0); } const o = q.mesh(mats.decor); m.root.add(o); crocs.push(o); }
+  const crocs = []; for (let i = 0; i < 5; i++) { const o = thing('match_croc', '', false), jaw = thing('match_croc_jaw', '', false); jaw.position.set(0, .02, .5); o.add(jaw); o.scale.setScalar(.37); m.root.add(o); crocs.push(o); }
   const p = []; for (let i = 0; i < 130; i++) p.push(r() * 84 - 42, .8 + r() * 9, r() * 84 - 42);
   const fg = new BufferGeometry(), dots = new PointsMaterial({ color: '#fff7a0', size: .2, transparent: true, opacity: .9, depthWrite: false }); fg.setAttribute('position', new Float32BufferAttribute(p, 3)); const fly = new Points(fg, dots); m.root.add(fly); m.own = [dots];
   // what is heard of them: the ball rumbles and thuds, spikes click, then shoot up

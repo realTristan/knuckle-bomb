@@ -1,15 +1,15 @@
-// The Extras tab of the locker: dances, trails, stamps, entrances, pets and kits, each shown on the monke on the stage.
+// The Extras tab of the locker: dances, trails, entrances, pets and kits, each shown on the monke on the stage.
 import * as THREE from 'three';
 import { FITS, SKINS, skinOf } from '../core.js';
 import { owns, priceOf } from '../road.js';
-import { LISTS, KITS, STAMPS, danceKey } from './list.js';
+import { LISTS, KITS, danceKey } from './list.js';
 import { keyOf } from '../keys.js';
 import { art } from './pics.js';
 import { makeTrails, everyOf } from './trails.js';
 import { makeEntries } from './entries.js';
 import { makePet } from './pets.js';
 
-const PARTS = [['dance', 'Dances'], ['trail', 'Trails'], ['stamp', 'Stamps'], ['entry', 'Entrances'], ['pet', 'Pets'], ['kit', 'Kits']];
+const PARTS = [['dance', 'Dances'], ['trail', 'Trails'], ['entry', 'Entrances'], ['pet', 'Pets'], ['kit', 'Kits']];
 const el = (t, c, txt) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -19,7 +19,7 @@ const el = (t, c, txt) => {
 // api: G, cards (the list), lazy pictures, LOCK, BANANA, TICK, dress(fit, skin), wear() and done()
 export function makeExtras(api) {
   const { G } = api, row = el('div', 'ex-parts');
-  let part = 'dance', cards = [], kit = 0, scene = null, trails = null, entries = null, pets = [], pet = null, mark = null, t = 0, due = 0, again = 0, on = false;
+  let part = 'dance', cards = [], kit = 0, scene = null, trails = null, entries = null, pets = [], pet = null, t = 0, due = 0, again = 0, on = false;
   const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false };
   row.hidden = true;
   for (const [k, n] of PARTS) {
@@ -78,13 +78,15 @@ export function makeExtras(api) {
     const cells = [api.pics.pic(`fit:${q.avatar}:${d.char}`, 116), api.pics.pic(`gun:${d.load[0]}:${q.skin}`, 116), art('trail', q.trail), art('dance', q.dance)];
     const names = [FITS[q.avatar][0], SKINS[q.skin][0], LISTS.trail[q.trail][0], LISTS.dance[q.dance][0]];
     pieces(q).forEach(([k, i], at) => {
-      const c = el('i');
-      c.append(cells[at]);
-      c.dataset.tip = names[at];
-      if (!owns(k, String(i))) { c.className = 'no'; c.dataset.tip += ', locked'; c.insertAdjacentHTML('beforeend', api.LOCK); }
+      const c = el('span', 'ex-piece'), box = el('i');
+      box.append(cells[at]);
+      if (!owns(k, String(i))) { c.classList.add('no'); box.insertAdjacentHTML('beforeend', api.LOCK); }
+      c.append(box, el('small', '', names[at]));
       four.append(c);
     });
-    b.append(four, el('span', 'cname', q.n), s);
+    const head = el('span', 'ex-head');
+    head.append(el('span', 'cname', q.n), s);
+    b.append(head, four);
     b.dataset.snd = 'equip'; b.dataset.id = n;
     b.setAttribute('aria-label', `${q.n} kit: ${names.join(', ')}`);
     b.onclick = () => wearKit(n);
@@ -116,8 +118,8 @@ export function makeExtras(api) {
     }
     api.done(label());
   }
-  // how to show off what is worn, for the two that are not seen by themselves
-  const how = () => part == 'dance' ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote')) : part == 'trail' ? ', others see it' : '';
+  // how to show off a dance, which is not seen by itself
+  const how = () => part == 'dance' ? ', ' + (G.input?.touch ? 'in quick chat' : G.input?.pad ? 'd-pad up' : 'press ' + keyOf('emote')) : '';
   // a kit with locked pieces says which the match will not have
   const kitName = q => {
     const tried = pieces(q).filter(([k, i]) => !owns(k, String(i))).map(([k]) => ({ avatar: 'outfit', skin: 'skin', trail: 'trail', dance: 'dance' })[k]);
@@ -126,33 +128,13 @@ export function makeExtras(api) {
   const label = () => part == 'kit' ? KITS[kit - 1] ? kitName(KITS[kit - 1]) : 'Kits' : (LISTS[part][worn(part)]?.[0] || '') + (worn(part) ? how() : '');
 
   // ---------- on the stage ----------
-  function stamp(i) {
-    if (!mark) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 256;
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      mark = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-      mark.userData = { c, i: 0 };
-      scene.add(mark);
-    }
-    const u = mark.userData;
-    if (u.i != i) {
-      const x = u.c.getContext('2d'), p = new Path2D(STAMPS[i][1]);
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 256, 256);
-      x.setTransform(2.3, 0, 0, 2.3, 13, 13); x.lineJoin = 'round'; x.strokeStyle = '#1c1230'; x.lineWidth = 10; x.stroke(p);
-      x.fillStyle = STAMPS[i][0]; x.fill(p, 'evenodd');
-      u.i = i; mark.material.map.needsUpdate = true;
-    }
-    return mark;
-  }
   // stage: the scene, at: where the monke stands (feet). Returns how to draw him
   function tick(dt, stage, at) {
     out.x = out.y = out.z = 0; out.hide = false; out.dance = null; out.fly = false;
     if (!on) return out;
     if (!scene) { scene = stage; trails = makeTrails(scene); entries = makeEntries(scene); }
     t += dt;
-    const trail = shown('trail'), dance = shown('dance'), st = shown('stamp'), ent = shown('entry'), kind = shown('pet');
+    const trail = shown('trail'), dance = shown('dance'), ent = shown('entry'), kind = shown('pet');
     if (dance) out.dance = danceKey(dance);
     if (trail && (part != 'kit' || t % 6 > 3)) {
       out.dance = null; out.fly = true; out.y = .5 + Math.sin(t * 2.4) * .18;
@@ -163,13 +145,6 @@ export function makeExtras(api) {
     entries.update(dt);
     const o = entries.off('me');
     if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; }
-    if (st) {
-      const m = stamp(st), k = t % 2.4;
-      m.visible = true;
-      m.position.set(at.x + 2, 1.35, .6);
-      m.rotation.set(0, -.2, Math.sin((t / 2.4 | 0) * 7) * .3);
-      m.scale.setScalar(k < .2 ? 2 - k * 5 : k > 2.15 ? Math.max(.01, (2.4 - k) * 4) : 1);
-    } else if (mark) mark.visible = false;
     if (pet?.kind != kind) {
       if (pet) scene.remove(pet.g);
       pet = kind ? pets[kind] ||= makePet(kind) : null;
@@ -188,7 +163,6 @@ export function makeExtras(api) {
     row.hidden = true;
     trails?.clear(); entries?.clear();
     if (pet) { scene.remove(pet.g); pet = null; }
-    if (mark) mark.visible = false;
   }
   return { row, open: () => { row.hidden = false; open(); }, refresh: () => { if (on) refresh(); }, tick, leave, label };
 }

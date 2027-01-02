@@ -5,7 +5,7 @@ import { bite, tick as tickBite, clear as noBite } from './world/bite.js';
 import * as water from './world/water.js';
 import * as props from './world/props.js';
 import { under, tick as tickSoft } from './world/soft.js';
-import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, INK, YEL, CREAM, PINK } from './world/build.js';
+import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats, U, makeMaterials, blockAt, crowd, INK, YEL, CREAM, PINK } from './world/build.js';
 
 // Breaks, mends and draws the map in use, and moves bodies through it. Every block is a 1 m voxel in a flat grid, so collision,
 // rays and destruction all read the same numbers and every client gets the same result from the same seed.
@@ -31,7 +31,7 @@ function gradientSky() {
       gl_FragColor=vec4(mix(b,a,smoothstep(.0,.55,h)),1.);\n#include <colorspace_fragment>\n}`
   });
   const o = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), m);
-  o.frustumCulled = false; o.renderOrder = -10;
+  o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(20); // past any near edge
   return o;
 }
 function sea() {
@@ -170,6 +170,8 @@ function finish(map, plans) {
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3);
     for (const a of [mesh.instanceMatrix, mesh.instanceColor, aS]) a.setUsage(THREE.DynamicDrawUsage);
     mesh.customDepthMaterial = mats.depth;
+    // only there to be stood on: something sculpted is drawn in its place
+    mesh.visible = !p.o.unseen;
     mesh.castShadow = mesh.receiveShadow = true;
     const box = new THREE.Box3();
     for (const c of L) { box.expandByPoint(tmpP.set(c.x, c.y, c.z)); box.expandByPoint(tmpP.set(c.x + 1, c.y + 1, c.z + 1)); }
@@ -248,10 +250,9 @@ function drawSigns(map) {
   x.clearRect(0, 0, 1024, 2048); x.textAlign = 'center'; x.textBaseline = 'middle';
   w.forEach((s, i) => {
     const ox = i % 2 * 512, oy = (i >> 1) * 128, num = +s > 0;
-    x.font = (num ? 118 : 82) + 'px Bungee, Impact, sans-serif';
-    if (!num) { x.fillStyle = INK; x.beginPath(); x.roundRect(ox + 6, oy + 6, 500, 116, 26); x.fill(); }
+    x.font = (num ? 118 : 90) + 'px Bungee, Impact, sans-serif';
     x.fillStyle = num ? CREAM : map.labels.find(l => l.t == s).c || YEL;
-    if (num) { x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = INK; x.strokeText(s, ox + 256, oy + 70); }
+    x.lineWidth = 16; x.lineJoin = 'round'; x.strokeStyle = INK; x.strokeText(s, ox + 256, oy + 70, 450);
     x.fillText(s, ox + 256, oy + 70, 450);
   });
   mats.sign.map.needsUpdate = true;
@@ -262,22 +263,28 @@ function signTexture() {
   document.fonts?.load?.('80px Bungee').then(() => M && drawSigns(M), () => { });
   return t;
 }
-// one mesh for all signs. A sign on a wall goes away when the wall behind it does.
+// what the board behind the words is made of, by map: wood, tin or neon tubes
+const BOARDS = { sea: 'plank', island: 'plank', temple: 'plank', forest: 'plank', mansion: 'plank', sky: 'plank', city: 'neon', mall: 'neon', park: 'neon', studio: 'neon', stop: 'neon', subway: 'neon' };
+// one mesh for all signs, and their boards drawn at once. A sign on a wall goes away when the wall behind it does.
 function addSigns(map) {
   map.words = [...new Set(map.labels.map(l => l.t))].slice(0, 32);
   const L = map.labels, p = new Float32Array(L.length * 12), uv = [], ix = [];
+  const boards = [];
   L.forEach((s, i) => {
     const k = map.words.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 16, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
-    [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([a, b], j) => p.set(s.flat ? [s.x + a, s.y, s.z - b] : [s.x + c * a, s.y + b, s.z - q * a], i * 12 + j * 3));
+    // the words stand just in front of their board
+    const off = s.w / 8 * .09, X = s.x + q * off, Z = s.z + c * off, board = s.flat || s.bare ? -1 : boards.push([s.x, s.y, s.z, s.ry || 0, s.w / 8]) - 1;
+    [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([a, b], j) => p.set(s.flat ? [s.x + a, s.y, s.z - b] : [X + c * a, s.y + b, Z - q * a], i * 12 + j * 3));
     uv.push(u, v - .0625, u + .5, v - .0625, u + .5, v, u, v); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
     const hold = [];
     if (!s.flat) for (const a of [-w * .7, 0, w * .7]) { const id = blockAt(map, s.x + c * a - q * .5, s.y, s.z - q * a - c * .5); if (id >= 0) hold.push(id); }
-    map.signs.push({ hold, on: true, o: i * 12, keep: p.slice(i * 12, i * 12 + 12) });
+    map.signs.push({ hold, on: true, board, o: i * 12, keep: p.slice(i * 12, i * 12 + 12) });
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
   map.signMesh = new THREE.Mesh(g, mats.sign); map.signMesh.frustumCulled = false;
   map.root.add(map.signMesh);
+  if (boards.length) map.root.add(map.boards = crowd('common_sign_' + (BOARDS[map.kind.replace('1v1', '')] || 'tin'), boards));
 }
 function checkSigns(m) {
   for (const s of m.signs) {
@@ -290,6 +297,10 @@ function checkSigns(m) {
     const a = m.signMesh.geometry.attributes.position;
     for (let i = 0; i < 12; i++) a.array[s.o + i] = ok ? s.keep[i] : 0;
     a.needsUpdate = true;
+    if (s.board >= 0) for (const o of [m.boards, m.boards.children[0]]) {
+      if (ok) o.setMatrixAt(s.board, s.stood); else { o.getMatrixAt(s.board, s.stood ||= new THREE.Matrix4()); o.setMatrixAt(s.board, new THREE.Matrix4().makeScale(0, 0, 0)); }
+      o.instanceMatrix.needsUpdate = true;
+    }
   }
 }
 

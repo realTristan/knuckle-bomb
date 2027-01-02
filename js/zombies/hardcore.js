@@ -3,7 +3,7 @@
 // need it (zneed).
 import * as THREE from 'three';
 import { V, rr, clamp } from '../core.js';
-import { Batch, mats } from '../world/build.js';
+import { mats, thing } from '../world/build.js';
 import { clipOf } from '../upgrades.js';
 
 export const BITE = 1.35, QUICK = 1.15, PAY = 2;
@@ -11,7 +11,7 @@ const HP = 70, FIRE = 14;                       // health, and seconds of non st
 const HOLD = .8, REACH = 1.9, REFILL = 2;       // by a crate, and the waves until it is full again
 const CRATE = .55, DROP = .22, HEAL = 35, LIFE = 30, MOSTDROPS = 12;
 let G, api, D = null, group = null, map = null, was = null;
-let spots = [], stock = [], drops = [], next = 1, filled = 0;
+let spots = [], stock = [], drops = [], next = 1, filled = 0, told = 0;
 const meshes = [], owned = new Map(), held = new Map(), need = new Map(), added = [];
 let beacon = [], toldT = -9, clickT = -9, sentNeed = -1;
 
@@ -73,9 +73,11 @@ export function dry(p) {
   if (p.id === G.me && s.mag[p.w] <= 0 && performance.now() > clickT) { clickT = performance.now() + 350; G.audio?.play?.('empty', { own: true, w: p.w }); tell(); }
   return true;
 }
+// written twice, after that the click, the arrow and the crate's own mark say it
 function tell() {
-  if (performance.now() < toldT) return;
+  if (performance.now() < toldT || told > 1) return;
   toldT = performance.now() + 5000;
+  told++;
   G.ui?.toast?.('No ammo. Find a crate', '#ff8fb8');
 }
 
@@ -123,31 +125,18 @@ const open = s => !s.a || !!G.world.map?.areas?.isOpen(s.a);
 const uses = () => 1 + Math.floor(Math.max(0, api.people().length - 1) / 2);
 
 // ---------- models ----------
-const solid = b => b.mesh(mats.decor, true);
-function rounds(b, x, y, z, n) {
-  for (let i = 0; i < n; i++) { const u = x + (i - (n - 1) / 2) * .17; b.cyl('#e0ac3c', .065, .065, .24, u, y, z, .02, 8); b.cyl('#c9543d', 0, .065, .13, u, y + .18, z, .02, 8); }
-}
+// sculpted in tools/things/zombieride.js. The lid of the chest turns on its hinge
 function makeCrate() {
-  const o = new THREE.Group(), b = new Batch();
-  b.box('#5d7a3a', 1.2, .62, .8, 0, .37, 0, .06);
-  for (const x of [-.44, .44]) b.box('#3d5226', .14, .68, .86, x, .37, 0, .03);
-  b.box('#ffcb1f', .5, .22, .04, 0, .4, .42, .02); b.box('#241a38', 1.06, .05, .66, 0, .69, 0, 0);
-  for (const x of [-.62, .62]) b.box('#241a38', .07, .1, .36, x, .45, 0, .02);
-  rounds(b, 0, .74, .12, 5); rounds(b, 0, .74, -.14, 4);
-  o.add(solid(b));
-  const l = new Batch();
-  l.box('#6f9046', 1.26, .14, .86, 0, .07, .43, .05); l.box('#fff6e6', .34, .03, .34, 0, .16, .43, .01);
-  const lid = solid(l);
+  const o = new THREE.Group(), lid = thing('zombieride_lid');
   lid.position.set(0, .72, -.43);
-  o.add(lid);
+  o.add(thing('zombieride_crate'), lid);
   o.userData.lid = lid;
   return o;
 }
+// the same box and kit as in the shop, small
 function makeDrop(heal) {
-  const o = new THREE.Group(), b = new Batch();
-  if (heal) { b.box('#fff6e6', .55, .42, .36, 0, .24, 0, .05); b.box('#ee2f78', .3, .09, .05, 0, .25, .19, .015); b.box('#ee2f78', .09, .3, .05, 0, .25, .19, .015); b.box('#8d93a8', .24, .07, .1, 0, .49, 0, .02); }
-  else { b.box('#5d7a3a', .52, .3, .32, 0, .17, 0, .05); b.box('#ffcb1f', .54, .07, .34, 0, .2, 0, .02); rounds(b, 0, .42, 0, 3); }
-  o.add(solid(b));
+  const o = thing('shop_' + (heal ? 'medkit' : 'ammo'));
+  o.scale.setScalar(.4);
   return o;
 }
 let mark = null;
@@ -157,7 +146,7 @@ function makeMark() {
   m.renderOrder = 20;
   return m;
 }
-const remove = o => { o.removeFromParent(); o.traverse(c => { if (c.geometry && c.geometry !== mark?.g) c.geometry.dispose(); }); };
+const remove = o => { o.removeFromParent(); o.traverse(c => { if (c.geometry && c.geometry !== mark?.g && !c.geometry.userData.thing) c.geometry.dispose(); }); };
 function unbuild() {
   for (const o of meshes.concat(beacon)) remove(o);
   for (const d of drops) { if (d.o) remove(d.o); d.o = null; }
@@ -242,21 +231,12 @@ function onStock(d, from) {
   if (!p) return;
   G.fx?.confetti?.(V(p.p.x, p.p.y + 1, p.p.z), 14);
   G.audio?.play?.('zombie_buy', p.id === G.me ? { own: true } : { p: p.p });
-  if (p.id === G.me) G.ui?.toast?.(g.k == 1 ? 'Health' : 'Ammo', '#ffcb1f');
   if (!G.mine(p)) return;
   if (g.k == 1) p.hp = Math.min(p.maxHp, p.hp + HEAL); else fill(p, g.k == 2 ? CRATE : DROP);
 }
 function onNeed(d, from) {
   const p = G.players.get(d.id);
   if (p && p.owner === from) need.set(d.id, d.v);
-}
-
-// ---------- what a crate says to whoever stands by it ----------
-const LOAD = { key: 'E', text: 'Stand to load', say: 'Stay close to load' }, FULLUP = { key: 'E', text: 'Full', say: 'You are full' }, EMPTY = { key: 'E', text: 'Empty', say: 'Empty. Back in a bit' };
-export function crate(me) {
-  if (!on()) return null;
-  const i = spots.findIndex(q => open(q) && Math.hypot(me.p.x - q.x, me.p.z - q.z) < REACH && Math.abs(me.p.y - q.y) < 2);
-  return i < 0 ? null : !(stock[i] > 0) ? EMPTY : lack(me) ? LOAD : FULLUP;
 }
 
 // ---------- bots ----------
@@ -287,8 +267,8 @@ function label(me, low) {
   if (me && me.alive && !G.zombies.isDown(me)) {
     const i = spots.findIndex(s => open(s) && near(me, s, REACH + .8));
     const d = drops.find(d => near(me, d, 1.6));
-    if (i >= 0) text = !stock[i] ? `Empty, full again wave ${filled + REFILL}` : low ? 'Ammo crate: stand here' : 'Ammo crate: you are full';
-    else if (d) text = d.heal ? me.hp >= me.maxHp - 5 ? 'Health: you are full' : '' : low ? '' : 'Ammo: you are full';
+    if (i >= 0) text = !stock[i] ? `Empty till wave ${filled + REFILL}` : low ? 'Stay here to load' : 'Ammo full';
+    else if (d) text = d.heal ? me.hp >= me.maxHp - 5 ? 'Health full' : '' : low ? '' : 'Ammo full';
   }
   if (!G.ui) return;
   // a line with no key to press
@@ -350,7 +330,7 @@ export function clear() {
   unbuild();
   if (was) soften();
   was = null;
-  spots = []; stock = []; drops = []; filled = 0; sentNeed = -1;
+  spots = []; stock = []; drops = []; filled = 0; sentNeed = -1; told = 0;
   owned.clear(); held.clear(); need.clear();
   hide();
 }

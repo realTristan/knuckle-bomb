@@ -271,8 +271,10 @@ let gunAsked = false, saidAt = -9;
 function noGun() {
   if (G.time >= saidAt && G.time - saidAt < 3) return;
   saidAt = G.time;
-  G.ui?.toast?.('Guns are in the shooting corner', '#ffcb1f');
-  G.fx?.pop?.('Guns here', V((RANGE.x0 + RANGE.x1) / 2, 2.6, (RANGE.z0 + RANGE.z1) / 2), 34, '#ffcb1f', true);
+  // the sign over the corner says it. Words only with the corner behind me
+  const at = V((RANGE.x0 + RANGE.x1) / 2, 2.6, (RANGE.z0 + RANGE.z1) / 2), seen = at.clone().project(G.cam);
+  if (seen.z < 1 && Math.abs(seen.x) < .9 && Math.abs(seen.y) < .9) G.fx?.pop?.('Guns here', at, 34, '#ffcb1f', true);
+  else G.ui?.toast?.('Guns are in the shooting corner', '#ffcb1f');
 }
 
 export function update(dt) {

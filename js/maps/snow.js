@@ -1,7 +1,7 @@
 // A base in the snow: a hollow mountain, a frozen lake to slide over, a cable car across it, and something very old in the ice.
 import { Group, Points, PointsMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, stripe, newMap, fix, spot, hash, mats, thing, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
@@ -74,11 +74,8 @@ function radar(P, m, b) {
   const s = roomy('radar', -40, -10, 13, 13, 10, '#4f7fd0', '#ffe27a', { floor: '#aab6d4', band: '#ffffff', open: [['e', 5, 4], ['s', 4, 4], ['n', 4, 4], ['e', 5, 4, 1], ['n', 8, 4, 1]] });
   s.fill(-38, 0, 0, 1, 3, 2, (i, j) => j == 1 ? '#7dffb0' : '#2c3560'); s.fill(-31, 5, -4, 2, 1, 4, '#ff7a3d');
   P.push(s);
-  fix(m, -35, 10, -5, 2, 6, 2); b.cyl('#8b97b8', .7, 1.3, 6, -34, 13, -4, .07, 12); b.cyl(YEL, 1.5, 1.5, .5, -34, 15.8, -4, .05, 12);
-  const d = new Batch();
-  for (const [r, R, h, y, c] of [[5.6, 3.4, 1.4, 1.5, '#ffffff'], [3.4, 1, .8, .4, '#e1ebf8']]) d.cyl(c, r, R, h, 0, y, 0, .09, 26);
-  d.cyl('#b7c8e6', 5.1, .8, .1, 0, 2.05, 0, 0, 26); for (let i = 0; i < 3; i++) { const a = i * 2.094; d.beam('#ff7a3d', .12, [Math.cos(a) * 4.4, 2.1, Math.sin(a) * 4.4], [0, 5.4, 0], .04, 6); } d.ball(PINK, .6, 0, 5.4, 0, .06);
-  const o = d.mesh(mats.decor, true), turn = new Group(); o.rotation.x = .95; turn.add(o); turn.position.set(-34, 17.2, -4); m.root.add(turn);
+  fix(m, -35, 10, -5, 2, 6, 2); b.thing('common_mast', -34, 10, -4, Math.atan2(34, 4));
+  const turn = new Group(); turn.add(thing('common_dish')); turn.position.set(-34, 17.2, -4); m.root.add(turn);
   return turn;
 }
 
@@ -177,7 +174,7 @@ export function match() {
   for (const [x, z, q] of HOLES) { disc(rgb('#ffffff'), x, z, q + .5, q + .5, .075); disc(rgb('#124a86'), x, z, q, q, .09); }
   for (const [x, z, a] of [[-4, -10, 0], [-28, 10, 1.2], [20, -22, .9], [-14, 24, .7]]) for (let i = 0; i < 2; i++) g.box('#cfe0f0', .8, .03, 15, x + (i - .5) * 2.6 * Math.cos(a), .03, z - (i - .5) * 2.6 * Math.sin(a), 0, a);
   for (const [x, z, q] of [[-56, 20, 4], [-60, -12, 5], [57, 8, 5], [61, -28, 4], [20, 60, 5], [-25, 59, 4], [8, -60, 5]]) floe(g, x, z, q);
-  for (const [x, z] of [[-10, -15.5], [3, -15.5], [25, 18], [-27.5, 2.5]]) { b.cyl(INK, .13, .18, 3.4, x, 1.7, z, .04, 8); b.ball('#ffdf7a', .42, x, 3.6, z, .05); m.posts.push({ x, z, r: .15, h: 3.5 }); }
+  for (const [x, z] of [[-10, -15.5], [3, -15.5], [25, 18], [-27.5, 2.5]]) { b.thing('common_lamp', x, 0, z, Math.atan2(-x, -z), .78); m.posts.push({ x, z, r: .15, h: 3.5 }); }
   // the way round the lake, trodden flat
   for (const [x, z, w, d] of [[.5, -10, 47, 6], [.5, 28, 47, 6], [-20, 9, 6, 32], [21, 9, 6, 32]]) g.box('#c9dbef', w, .02, d, x, w > d ? .062 : .058, z, 0);
   for (const [x, y, z, up] of [[-16, 0, -3, 27], [16, 0, -4, 28], [-34, 0, 39, 27], [40, 0, 20, 27], [-36, 0, -20, 27], [4, 0, -3, 25]]) pad(b, m, x, y, z, up);

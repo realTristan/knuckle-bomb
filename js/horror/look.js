@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { V, clamp, rng, rr } from '../core.js';
 import { toon, inkMat, TORCH } from '../toon.js';
-import { U } from '../world/build.js';
+import { U, mats } from '../world/build.js';
+import { geo } from '../things.js';
 import { paint } from '../rules.js';
 import { HEADS, makeSet, putOn, takeOff, part, talons, PAW } from './beast.js';
 import { rakeGeo } from '../guns/j.js';
@@ -42,7 +43,7 @@ function many(g, mat, n, line) {
   const o = make(g.geo || g, mat);
   // it has a colour from the start, so the material is never built a second time
   if (mat.blending == THREE.AdditiveBlending) o.setColorAt(0, K.set('#fff'));
-  if (line) { o.ink = make(g.ink, inkMat(line)); o.ink.instanceMatrix = o.instanceMatrix; }
+  if (line) { o.ink = make(g.ink, line.isMaterial ? line : inkMat(line)); o.ink.instanceMatrix = o.instanceMatrix; }
   o.put = (p, q, s, c) => {
     if (o.count >= n) return;
     o.setMatrixAt(o.count, M.compose(p, q, C.setScalar(1).multiply(s.isVector3 ? s : B.setScalar(s))));
@@ -355,14 +356,14 @@ function myClaws() {
 }
 
 // ---------- ghosts, torches, things ----------
+// one sheet, see-through. Its outline is drawn behind it, so only the rim of it shows
 function makeGhost() {
-  const pts = [[.02, 1.95], [.26, 1.9], [.5, 1.7], [.62, 1.38], [.6, .95], [.56, .5], [.62, .12]].map(q => new THREE.Vector2(...q)).reverse(), g = new THREE.LatheGeometry(pts, 20), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) < .3) p.setY(i, p.getY(i) + Math.sin(Math.atan2(p.getX(i), p.getZ(i)) * 5) * .16);
-  g.computeVertexNormals();
-  const body = paint([[g, '#cfe6ff'], [new THREE.SphereGeometry(.2, 10, 8).translate(.68, 1.45, 0), '#cfe6ff'], [new THREE.SphereGeometry(.2, 10, 8).translate(-.68, 1.45, 0), '#cfe6ff'], [at(new THREE.SphereGeometry(.16, 8, 8).scale(1, 1, 1.6), .62, .9, .25), '#cfe6ff'], [at(new THREE.SphereGeometry(.16, 8, 8).scale(1, 1, 1.6), -.62, .9, .25), '#cfe6ff']]);
-  const face = paint([[at(new THREE.SphereGeometry(.11, 10, 8).scale(1, 1.5, .5), .2, 1.45, .56), '#1c1230'], [at(new THREE.SphereGeometry(.11, 10, 8).scale(1, 1.5, .5), -.2, 1.45, .56), '#1c1230'], [at(new THREE.SphereGeometry(.12, 10, 8).scale(1, 1.3, .5), 0, 1.08, .6), '#3a2a66'], [at(new THREE.SphereGeometry(.035, 6, 6), .23, 1.52, .62), '#ffffff'], [at(new THREE.SphereGeometry(.035, 6, 6), -.17, 1.52, .62), '#ffffff']]);
-  const o = new THREE.Group();
-  o.add(new THREE.Mesh(body.geo, makeGhost.mat ||= basic({ transparent: true, opacity: .62, depthWrite: false })), new THREE.Mesh(face.geo, makeGhost.ink ||= basic()));
+  const [g, q] = geo('horror_ghost'), o = new THREE.Group();
+  const body = new THREE.Mesh(g, makeGhost.mat ||= basic({ transparent: true, opacity: .68 }));
+  const line = new THREE.Mesh(q, makeGhost.ink ||= new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide, fog: false, transparent: true, opacity: .68 }));
+  body.renderOrder = 3; line.renderOrder = 4;
+  body.scale.setScalar(.93); line.scale.setScalar(.93);
+  o.add(body, line);
   o.visible = false; o.boo = 0;
   root.add(o);
   return o;
@@ -409,20 +410,14 @@ function holdTorch(p) {
   hand.scale.set(f * (G.cam.aspect < 1 ? .6 : 1), f, 1);
   hand.position.set(Math.sin(p.stride || 0) * .018 * walk, Math.abs(Math.cos(p.stride || 0)) * .018 * walk - low * f, 0);
 }
-const things = () => ({
-  bat: paint([
-    [new THREE.CylinderGeometry(.24, .24, .62, 16).translate(0, .36, 0), '#1c1230'], [new THREE.CylinderGeometry(.245, .245, .24, 16).translate(0, .58, 0), '#ffcb1f'], [new THREE.CylinderGeometry(.1, .1, .1, 12).translate(0, .75, 0), '#d5cbee'],
-    ...[0, Math.PI].flatMap(a => [[at(new THREE.BoxGeometry(.06, .2, .02), .03 * Math.cos(a), .38, .245 * Math.cos(a), 0, a, .5), '#4be1ff'], [at(new THREE.BoxGeometry(.06, .2, .02), -.03 * Math.cos(a), .24, .245 * Math.cos(a), 0, a, .5), '#4be1ff']]),
-  ]),
-  peel: paint([
-    [new THREE.CylinderGeometry(.05, .09, .26, 7).translate(0, .34, 0), '#8a5a2a'], [new THREE.SphereGeometry(.15, 10, 7).scale(1, 1.1, 1).translate(0, .2, 0), '#ffe27a'],
-    ...[0, 1, 2, 3].flatMap(i => { const a = i * Math.PI / 2 + .3, c = Math.cos(a), s = Math.sin(a); return [[at(new THREE.SphereGeometry(.2, 8, 6).scale(1.3, .28, .7), c * .24, .17, s * .24, 0, -a, -.45), '#ffcb1f'], [at(new THREE.SphereGeometry(.17, 8, 6).scale(1.3, .22, .62), c * .5, .05, s * .5, 0, -a, .1), '#ffb31a']]; }),
-  ]),
-});
-function lanternShape() {
-  const p = [[new THREE.CylinderGeometry(.34, .42, .22, 8).translate(0, .11, 0), '#3a2f5c'], [new THREE.CylinderGeometry(.07, .1, 3, 8).translate(0, 1.6, 0), '#4b3d73'], [new THREE.CylinderGeometry(.3, .2, .1, 8).translate(0, 3.05, 0), '#3a2f5c'], [new THREE.ConeGeometry(.42, .34, 8).translate(0, 3.78, 0), '#3a2f5c'], [new THREE.SphereGeometry(.2, 10, 8).translate(0, 3.34, 0), '#ffd98a']];
-  for (let i = 0; i < 4; i++) p.push([new THREE.BoxGeometry(.05, .6, .05).translate(Math.cos(i * 1.571 + .785) * .27, 3.34, Math.sin(i * 1.571 + .785) * .27), '#4b3d73']);
-  return paint(p);
+const peelShape = () => paint([
+  [new THREE.CylinderGeometry(.05, .09, .26, 7).translate(0, .34, 0), '#8a5a2a'], [new THREE.SphereGeometry(.15, 10, 7).scale(1, 1.1, 1).translate(0, .2, 0), '#ffe27a'],
+  ...[0, 1, 2, 3].flatMap(i => { const a = i * Math.PI / 2 + .3, c = Math.cos(a), s = Math.sin(a); return [[at(new THREE.SphereGeometry(.2, 8, 6).scale(1.3, .28, .7), c * .24, .17, s * .24, 0, -a, -.45), '#ffcb1f'], [at(new THREE.SphereGeometry(.17, 8, 6).scale(1.3, .22, .62), c * .5, .05, s * .5, 0, -a, .1), '#ffb31a']]; }),
+]);
+// many of one sculpted thing, see js/things.js
+function sculpted(name, n) {
+  const [g, ink] = geo(name);
+  return many({ geo: g, ink }, mats.decor, n, mats.ink);
 }
 
 // ---------- lamps ----------
@@ -651,8 +646,7 @@ export function init(g) {
   cones = many(cone, light(), 40); pools = many(pool, light({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), LAMPS + 8);
   rings = many(fade(new THREE.RingGeometry(.8, 1, 30), () => 1), light({ depthTest: false }), RINGS);
   cones.renderOrder = 6; rings.renderOrder = 8; pools.renderOrder = 2;
-  const q = things();
-  bats = many(q.bat, toon(), 16, .03); peels = many(q.peel, toon(), 24, .03); torches = many(torchShape(), toon(), 8, .02); posts = many(lanternShape(), toon(), 9, .035);
+  bats = sculpted('horror_battery', 16); peels = many(peelShape(), toon(), 24, .03); torches = many(torchShape(), toon(), 8, .02); posts = sculpted('horror_lantern', 9);
   beast = makeBeast();
   rakes = { red: Array.from({ length: 6 }, () => makeRake('#e0103c')), pink: Array.from({ length: 4 }, () => makeRake('#ff3db0')) };
   jaws = fangs(); jaws.visible = false; root.add(jaws);

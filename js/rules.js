@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { V, arr, clamp, pick, WEAPONS, GUNS, PAL, big } from './core.js';
 import { toughOf } from './upgrades.js';
 import { toon, inkMat } from './toon.js';
+import { thing } from './world/build.js';
 import * as duel from './duel.js';
 import * as fights from './fights.js';
 import { MORE, specials } from './guns/index.js';
 import * as road from './road.js';
 import { makeMark } from './variants/mark.js';
 import { icon } from './icons.js';
+import { once } from './hints.js';
 
 // The match: damage, splats, score, golden banana, crates, banana meter, end and rematch.
 // The owner of a player decides its hp and death. The host alone decides score, crates and the golden banana.
@@ -106,17 +108,7 @@ function buildMeshes() {
     [box(.34, 1.2, 1.6), PAL.yel, 0, .7, 0],
     [box(1.6, 1.2, .34), PAL.yel, 0, .7, 0],
   ]);
-  const dome = [];
-  for (let i = 0; i < 8; i++) {
-    const g = new THREE.SphereGeometry(1.9, 3, 5, i * Math.PI / 4, Math.PI / 4, 0, Math.PI / 2.2);
-    dome.push([g, i % 2 ? PAL.cream : PAL.pink, 0, 2.3, 0]);
-  }
-  for (const [x, z] of [[.6, .6], [-.6, .6], [.6, -.6], [-.6, -.6]]) {
-    dome.push([new THREE.BoxGeometry(.05, 1.5, .05), PAL.ink, x * 1.5, 2, z * 1.5]);
-  }
-  const chute = paint(dome);
-  const body = toon(), cloth = toon(), ink = inkMat(.045);
-  cloth.side = THREE.DoubleSide;
+  const body = toon(), ink = inkMat(.045);
   const beamGeo = new THREE.CylinderGeometry(.5, .5, 40, 12, 1, true).translate(0, 20, 0);
   const beam = (colour, op) => new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
     color: colour, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide,
@@ -129,7 +121,8 @@ function buildMeshes() {
   };
   for (let i = 0; i < MAX_CRATES + 1; i++) {
     const o = new THREE.Group();
-    o.add(G.assets?.geo.crate ? G.assets.mesh('crate') : mesh(wood, body), o.chute = mesh(chute, cloth), o.beam = beam(PAL.cyan, .22));
+    o.add(G.assets?.geo.crate ? G.assets.mesh('crate') : mesh(wood, body), o.chute = thing('match_chute'), o.beam = beam(PAL.cyan, .22));
+    o.chute.position.y = 1.47;
     o.visible = false;
     G.scene.add(o);
     crateMeshes.push(o);
@@ -532,9 +525,10 @@ function give(p, k) {
   else if (WEAPONS[k].power) p.power = k;
   else p.w = k;
   if (p.id != G.me) return;
-  // a streak item says how it is used
+  // a new gun is in the hand already. A streak item waits on its key, which is said the first time
+  if (!WEAPONS[k].power) return;
   const how = G.input?.touch ? 'tap the bolt' : 'press ' + (G.input?.pad ? 'RB' : G.input?.keyOf?.('power') || 'Q');
-  G.ui?.toast?.(WEAPONS[k].power ? `${WEAPONS[k].n} ready, ${how}` : WEAPONS[k].n, WEAPONS[k].power ? PAL.yel : PAL.cyan);
+  G.ui?.toast?.(once('streak_key') ? `${WEAPONS[k].n} ready, ${how}` : `${WEAPONS[k].n} ready`, PAL.yel);
 }
 
 // ---------- respawn ----------
@@ -630,12 +624,12 @@ function onGolden(d, from) {
     const first = g.state == 'off';
     g.state = 'ground';
     g.id = null;
-    if (first) G.ui?.banner?.('Golden Banana', 'Hold it for +1 a second');
+    if (first) G.ui?.banner?.('Golden Banana', '+1 a second');
     return;
   }
   Object.assign(g, { state: 'held', id: h.id, acc: 0 });
   h.golden = true;
-  if (h.id == G.me) G.ui?.banner?.('You got the Golden Banana', '+1 a second');
+  if (h.id == G.me) G.ui?.banner?.('Golden Banana is yours');
   else G.ui?.toast?.(h.name + ' has the Golden Banana', PAL.yel);
   G.audio?.play?.('crown', h.id == G.me ? { own: 1 } : { p: h.p });
 }

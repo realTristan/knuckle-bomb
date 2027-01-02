@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { G, V, arr, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
 import { Vinyl } from '../world/soft.js';
-import { icon } from '../icons.js';
+import { makeMark } from './mark.js';
 
 const R = 2.5, WIDE = 12, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 2.6, KICK = 1.4, ROOM = 15, SEND = .11, MOST = 38, STILL = 5;
 const GRAV = 21, BOUNCE = .68, LATE = 60, OVERTIME = 90, PUSH = .1;
@@ -13,7 +13,7 @@ const num = x => typeof x == 'number' && isFinite(x);
 const is3 = a => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && num(a[2]);
 const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
-let X = null, S = null, view = null, goals = [], mid = V(), hooked = false, E = null;
+let X = null, S = null, view = null, goals = [], mid = V(), hooked = false, E = null, sign = null;
 const NONE = V(), A = V(), B = V(), C = V(), N = V(), Q = new THREE.Quaternion();
 
 // ---------- the balls ----------
@@ -463,13 +463,13 @@ function botWant(b) {
 
 // ---------- the screen ----------
 const BALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff6e6" stroke="#1c1230" stroke-width="2"/><path d="M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z" fill="#e8333f" stroke="#1c1230" stroke-width="1.6"/></svg>';
-const ARROW = icon('up', '', '#ffcb1f');
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-ball';
-  box.innerHTML = `<div class="m3-score"><b></b><span>${BALL}</span><b></b></div><div class="m3-pill m3-find"><i class="m3-arrow">${ARROW}</i><span></span><em></em></div>`;
+  box.innerHTML = `<div class="m3-score"><b></b><span>${BALL}</span><b></b></div><em class="m3-tag" hidden></em>`;
   root.append(box);
-  E = { box, n: box.querySelectorAll('b'), arrow: box.querySelector('.m3-arrow'), far: box.querySelector('.m3-find span'), tag: box.querySelector('em'), turn: null };
+  E = { box, n: box.querySelectorAll('b'), tag: box.querySelector('em') };
+  sign ||= makeMark(BALL, '#e8333f');
   E.n.forEach((b, t) => { b.style.background = '#' + new THREE.Color(X.TEAMC[t]).getHexString(); });
 }
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
@@ -477,17 +477,13 @@ function draw() {
   if (!E || !X || !S) return;
   const me = G.self(), t = X.team(me);
   E.n.forEach((b, i) => { set(b, String(X.score[i] || 0)); b.classList.toggle('m3-mine', i == t); });
-  set(E.tag, S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : 'First to ' + WIN);
-  E.tag.classList.toggle('m3-gold', S.ot || S.balls[1].on);
+  const tag = S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : '';
+  set(E.tag, tag);
+  if (E.tag.hidden == !!tag) E.tag.hidden = !tag;
   // which way the nearest ball is
   let q = null;
   for (const b of S.balls) if (b.on && b.into < 0 && (!q || b.p.distanceToSquared(me.p) < q.p.distanceToSquared(me.p))) q = b;
-  E.arrow.parentNode.classList.toggle('m3-none', !q);
-  if (!q || !me) return;
-  const yaw = Math.atan2(me.p.x - q.p.x, me.p.z - q.p.z);
-  const turn = Math.round((me.yaw - yaw) * 36 / Math.PI) * 5;
-  if (turn !== E.turn) { E.turn = turn; E.arrow.style.transform = `rotate(${turn}deg)`; }
-  set(E.far, Math.round(Math.hypot(q.p.x - me.p.x, q.p.z - me.p.z)) + ' m');
+  if (q) sign.at(q.p, 2.5); else sign.off();
 }
 
 // ---------- everybody ----------
@@ -593,6 +589,7 @@ export default {
     clear();
     E?.box.remove();
     E = X = S = null;
+    sign?.remove(); sign = null;
     goals = [];
     want.clear();
   },

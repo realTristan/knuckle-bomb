@@ -53,8 +53,11 @@ function toon(o={}){const m=new THREE.MeshToonMaterial({vertexColors:true,gradie
  float sp=max(dot(normal,normalize(vd+normalize(vec3(-.35,.8,.45)))),0.);outgoingLight+=vec3(1.)*smoothstep(.965,.972,sp)*glo*.75+vec3(1.)*smoothstep(.86,.875,sp)*glo*.14;
  ${TORCHED}
  outgoingLight=mix(outgoingLight,diffuseColor.rgb,max(vM.z,sk.a));outgoingLight=mix(outgoingLight,uC,uF);\n#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'toon'+!!o.op;return m}
+// an outline lies a little behind its own shape, or it shows through wherever the shape is thin, folded or has small parts.
+// Only the depth moves: at the rim, with nothing behind, it is as wide as ever
+const BACK=.06,setBack=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,${BACK},0.));gl_Position.z=bk.z/bk.w*gl_Position.w;`)};
 // the outline moves along with what it outlines, and a few skins give it a colour
-const inkMat=(w,skin)=>{const S=plain(skin),V=S?codeOf(S).vert:'',m=new THREE.MeshBasicMaterial({color:ALL[S].line||'#1c1230',side:1});if(S&&codeOf(S).see)Object.assign(m,{transparent:true,opacity:.8});if(V)m.defines={SKIN:S};const u=m.userData.u={uW:{value:w},uT:TIME};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;uniform float uT,uW;\n'+V+s.vertexShader.replace('#include <begin_vertex>',`\nvec3 transformed=${V?'mv(position,normal,aM,uT)':'vec3(position)'};\ntransformed+=normal*uW;`)};m.customProgramCacheKey=()=>'ink';return m};
+const inkMat=(w,skin)=>{const S=plain(skin),V=S?codeOf(S).vert:'',m=new THREE.MeshBasicMaterial({color:ALL[S].line||'#1c1230',side:1});if(S&&codeOf(S).see)Object.assign(m,{transparent:true,opacity:.8});if(V)m.defines={SKIN:S};const u=m.userData.u={uW:{value:w},uT:TIME};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='attribute vec4 aM;uniform float uT,uW;\n'+V+s.vertexShader.replace('#include <begin_vertex>',`\nvec3 transformed=${V?'mv(position,normal,aM,uT)':'vec3(position)'};\ntransformed+=normal*uW;`);setBack(s)};m.customProgramCacheKey=()=>'ink';return m};
 // cartoon smoke and fire: lumpy puffs with flat colour bands. Each band is drawn for every puff before the next, so puffs merge into one bold shape.
 const FXTEX=(()=>{const N=256,A=N*2,d=new Uint8Array(A*A*4);let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;const G=Float32Array.from({length:4096},r);const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const q=(a,b)=>G[(a&63)+(b&63)*64];return(q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v};
  for(let t=0;t<4;t++){const n=5+t%3,o=r()*6.28,L=[[0,0,.5]];for(let i=0;i<n;i++){const a=o+i/n*6.28+(r()-.5)*.45,R=.24+r()*.17,c=.9-R-r()*.1;L.push([Math.cos(a)*c,Math.sin(a)*c,R])}
@@ -79,4 +82,4 @@ function FX(n){const g=new THREE.InstancedBufferGeometry();g.setAttribute('posit
  const col={};const rgb=c=>col[c]||(col[c]=(()=>{const q=new THREE.Color(c).convertLinearToSRGB();return[q.r,q.g,q.b]})());
  return{m:M,write(L,cam){const p=cam.position;for(const o of L)o._d=(o.p.x-p.x)**2+(o.p.y-p.y)**2+(o.p.z-p.z)**2;L.sort((a,b)=>b._d-a._d);const k=Math.min(n,L.length),[A,B,C,D]=at.map(a=>a.array);for(let i=0;i<k;i++){const o=L[i],l=rgb(o.cl||'#b9aebc'),d=rgb(o.cd||'#4a3f55');A.set([o.p.x,o.p.y,o.p.z,o.sz],i*4);B.set([o.rot||0,o.age||0,o.seed||0,o.heat||0],i*4);C.set([l[0],l[1],l[2],o.ink??1],i*4);D.set([d[0],d[1],d[2],o.op??.85],i*4)}g.instanceCount=k;at.forEach(a=>a.needsUpdate=true)}}}
 
-export{RAMP,TIME,HEAT,TORCH,GORE,torchlit,toon,inkMat,FXTEX,FX};
+export{RAMP,TIME,HEAT,TORCH,GORE,torchlit,toon,inkMat,setBack,FXTEX,FX};

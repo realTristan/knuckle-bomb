@@ -2,7 +2,7 @@
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
 import { G, V, rng } from '../core.js';
-import { TIME, torchlit } from '../toon.js';
+import { TIME, torchlit, setBack } from '../toon.js';
 import { shape, geo, hull as rind, painted, need, groupOf } from '../things.js';
 
 // cells across and half of that, for the map in use: see newMap
@@ -207,49 +207,28 @@ export function crowd(name, list, tint) {
   return o;
 }
 
+// the palms, firs, parasols and pads are sculpted: tools/things/common.js
 export function palm(b, map, x, z, h, lean = 0) {
-  const tx = Math.sin(lean) * .5, tz = Math.cos(lean) * .5;
-  for (let i = 0; i < 4; i++) {
-    const t = (i + .5) / 4;
-    b.cyl(i % 2 ? '#a8663c' : '#8f5230', .24 - t * .06, .29 - t * .06, h / 4 + .02, x + tx * t * t, h * t, z + tz * t * t, .05, 8);
-  }
-  const cx = x + tx, cz = z + tz;
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * 6.283 + lean, p = [], ix = [];
-    for (let j = 0; j < 6; j++) {
-      const t = j / 5, r = t * 3, y = Math.sin(t * 2.2) * .7 - t * t * 1.3, w = .5 * Math.sin(Math.PI * (t * .85 + .12));
-      for (const e of [-1, 0, 1]) p.push(Math.cos(a) * r - Math.sin(a) * w * e, y - (e ? .16 : 0), Math.sin(a) * r + Math.cos(a) * w * e);
-      if (j) for (const q of [0, 1]) { const k = (j - 1) * 3 + q; ix.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-    b.add(g, i % 2 ? '#20a878' : '#178a62', b.at(cx, h, cz));
-  }
-  for (let i = 0; i < 3; i++) b.add(new THREE.SphereGeometry(.24, 8, 6), YEL, b.at(cx + Math.cos(i * 2.1) * .36, h - .25, cz + Math.sin(i * 2.1) * .36), .04);
+  const tx = Math.sin(lean) * .5, tz = Math.cos(lean) * .5, tall = h >= 10, k = h / (tall ? 13 : 7);
+  b.thing(tall ? 'common_palm_tall' : 'common_palm_trunk', x, 0, z, lean, k);
+  b.thing('common_palm_crown', x + tx * k, h, z + tz * k, lean, tall ? 1.15 : 1);
   map.posts.push({ x: x + tx * .3, z: z + tz * .3, r: .3, h });
 }
 
-// a fir with snow on it
+// a fir with snow on it, its face to the middle
 export function pine(b, map, x, z, h, c = '#1f7a5c') {
-  b.cyl('#7a4a30', .3, .42, h * .3, x, h * .15, z, .05, 8);
-  for (let i = 0; i < 3; i++) {
-    const r = h * (.27 - i * .06), y = h * (.36 + i * .22), t = h * .34;
-    b.cyl(c, r * .25, r, t, x, y, z, .08, 9); b.cyl('#ffffff', .02, r * .62, t * .62, x, y + t * .25, z, .03, 9);
-  }
+  for (const name of ['common_fir', 'common_firface']) b.thing(name, x, 0, z, Math.atan2(-x, -z), h / 8, name == 'common_fir' ? c : '');
   map.posts.push({ x, z, r: .42, h: h * .9 });
 }
+// with a deck chair beside it
 export function umbrella(b, map, x, z, c) {
-  b.cyl(CREAM, .07, .07, 3.6, x, 1.8, z, .03, 8);
-  for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(2, .8, 2, 1, true, i / 8 * 6.283, .7854), i % 2 ? c : CREAM, b.at(x, 3.7, z));
-  b.add(new THREE.SphereGeometry(.14, 8, 6), c, b.at(x, 4.15, z), .03);
-  b.box(c, 1.1, .16, 2.4, x + 1.7, .28, z, .04); b.box(c, 1.1, .9, .16, x + 1.7, .7, z - 1.15, .04);
+  b.thing('common_parasol', x, 0, z, 0, 1, c);
   map.posts.push({ x, z, r: .1, h: 3.4 });
 }
 
+// the arrow points to the middle
 export function pad(b, map, x, y, z, up = 27) {
-  b.cyl(INK, 1.7, 1.95, .34, x, y + .17, z, 0, 28);
-  b.cyl('#8df0ff', 1.38, 1.38, .06, x, y + .36, z, 0, 28);
-  b.cyl(CYAN, .8, .8, .05, x, y + .385, z, 0, 24);
+  b.thing('common_pad', x, y, z, Math.atan2(x, z));
   map.pads.push({ p: V(x, y, z), r: 1.7, up });
 }
 
@@ -306,6 +285,7 @@ export function decor() {
 }
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  mats.ink.onBeforeCompile = setBack;
   mats.decor = decor();
   mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
   mats.ground.onBeforeCompile = s => {

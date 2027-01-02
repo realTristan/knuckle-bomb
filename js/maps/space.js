@@ -1,7 +1,7 @@
 // A station in orbit: a hub, a ring round it, modules on the ring and rocks between them. Half the gravity, and a long way down.
 import { MeshBasicMaterial, Points, PointsMaterial, BufferGeometry, Float32BufferAttribute, Group } from 'three';
 import { V, rng } from '../core.js';
-import { Plan, Batch, rise, can, pad, stripe, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, rise, can, pad, stripe, newMap, fix, spot, hash, mats, thing, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#0b0a2c', '#3d2a86', '#ffe9d2', 3.2], HEMI = ['#cfd6ff', '#5a46a8', 1.5], AIR = .5;
@@ -76,9 +76,9 @@ export function match() {
   // the keel under it and the reactor column
   for (let i = 0; i < 5; i++) b.cyl(i % 2 ? '#545d8c' : ORANGE, 2.2 + i * 1.5, 1.6 + i * 1.2, 1, .5, -3 + i * 1.35, .5, .07, 18);
   for (let y = Y + 1; y < 20; y++) b.cyl(y % 3 ? '#8ff0ff' : '#3a2f6c', y % 3 ? 1.5 : 1.95, y % 3 ? 1.5 : 1.95, 1, .5, y + .5, .5, y % 3 ? 0 : .05, 16);
-  b.cyl('#dfe6f7', .35, .5, 7, .5, 23.5, .5, .06, 10); b.ball('#ff5a5a', .5, .5, 27.3, .5);
-  const dish = new Batch(); dish.cyl('#e9edf8', 3.6, .7, 1.4, 0, 0, 0, .09, 22); dish.cyl('#9fb0dc', 3.1, .5, .2, 0, .66, 0, 0, 22); dish.cyl(ORANGE, .1, .1, 2.4, 0, 1.6, 0, .03, 6); dish.ball(PINK, .32, 0, 2.9, 0);
-  const d1 = dish.mesh(mats.decor, true), d2 = new Group(); d1.position.y = .6; d1.rotation.x = .9; d2.add(d1); d2.position.set(.5, 21.5, .5); m.root.add(d2);
+  b.thing('common_aerial', .5, 20, .5, Math.PI / 4);
+  const d1 = thing('common_boom'), d3 = thing('common_dish'), d2 = new Group();
+  d1.position.y = d3.position.y = .6; d3.position.z = 2; d3.scale.setScalar(.67); d2.add(d1, d3); d2.position.set(.5, 21.5, .5); m.root.add(d2);
 
   // ---------- the ring and four spokes. Their keel never breaks, so there is always a way
   const ring = new Plan('ring'), IN = 21, OUT = 28;

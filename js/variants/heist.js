@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, arr, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { thing } from '../world/build.js';
 import { teamBanana } from '../icons.js';
 
 const WIN = 3, BASE = 4.6, TAKE = 1.9, HOME = 0, HELD = 1, DOWN = 2, BACK = 15, WALLS = 45, SLOW = 7.5;
@@ -112,16 +113,12 @@ function build() {
     g.add(pole);
     part(paint([
       [new THREE.CylinderGeometry(.11, .15, 6, 10), '#fff6e6', 0, 3, 0],
-      [new THREE.SphereGeometry(.26, 12, 9), '#ffcb1f', 0, 6.15, 0],
       [new THREE.CylinderGeometry(.34, .45, .35, 12), INK, 0, .2, 0],
     ]), body, ink, pole).castShadow = true;
-    const f = new THREE.Shape();
-    f.moveTo(0, .65); f.quadraticCurveTo(1.2, .95, 2.4, .6); f.lineTo(1.75, 0); f.lineTo(2.4, -.6); f.quadraticCurveTo(1.2, -.35, 0, -.65);
-    const cloth = part(paint([
-      [new THREE.ExtrudeGeometry(f, { depth: .06, bevelThickness: .04, bevelSize: .04, bevelSegments: 1 }), col, .1, 0, 0],
-      [new THREE.CylinderGeometry(.3, .3, .2, 16).rotateX(Math.PI / 2), '#ffcb1f', .85, 0, .03],
-    ]), body, ink, pole);
-    cloth.position.y = 5.2;
+    const cloth = thing('common_flag', col), top = thing('common_flagtop');
+    cloth.position.y = 5.2; top.position.y = 6;
+    for (const o of [cloth, top]) o.traverse(q => { q.userData.shared = true; });
+    pole.add(cloth, top);
     // their banana: gold, with a ring in the team colour
     const nana = new THREE.Group(), name = G.assets?.geo.goldban ? 'goldban' : 'banana';
     const gold = G.assets?.geo[name] ? G.assets.mesh(name) : null;
@@ -346,7 +343,7 @@ function run(dt) {
 const matchPoint = t => (X.score[t] | 0) == WIN - 1;
 function onTaken(t, id, by) {
   const mine = t == mineTeam(), at = by ? by.p : ban[t].p;
-  if (id === G.me) { X.say('You got it', 'Slap and run home'); G.ui?.toast?.('Too heavy: no rides, short hops', '#ffcb1f'); }
+  if (id === G.me) { X.say('You got it', 'Run home'); }
   else if (mine) X.say(matchPoint(1 - t) ? 'Stop them!' : 'They have your banana', 'Chase the thief');
   else if (by) X.say('Your team has theirs', 'Cover them');
   X.sound(mine ? 'siren' : 'crown');
@@ -574,16 +571,19 @@ function draw() {
       s.d.classList.toggle('hv-point', sc == WIN - 1);
       s.n = sc;
     }
-    const k = b.s == HOME ? 'Home' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
+    // the word only when something is wrong
+    const k = b.s == HOME ? '' : b.s == HELD ? (b.id === G.me ? 'You' : 'Taken') : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
     if (s.k != k) { s.say.textContent = s.k = k; s.d.classList.toggle('hv-out', b.s != HOME); }
   }
   if (!marks) return;
   const cam = G.cam, W = G.W, H = G.H;
+  // one arrow: home when I carry, else to mine when it is away, else to theirs
+  const carry = me ? carried(me) : -1, want = carry >= 0 ? carry : ban[us].s != HOME ? us : 1 - us;
   for (let t = 0; t < 2; t++) {
     const m = marks.list[t], b = ban[t], mine = b.s == HELD && b.id === G.me;
     // the one I carry: the marker shows the way home
     const at = mine ? base[1 - t] : b.p;
-    const hide = !me || G.phase != 'play' || !!G.screen;
+    const hide = !me || G.phase != 'play' || !!G.screen || t != want;
     if (m.d.hidden != hide) m.d.hidden = hide;
     if (hide) continue;
     if (m.t != t) { m.t = t; m.d.style.setProperty('--team', X.TEAMC[t]); m.ico.innerHTML = NANA(X.TEAMC[t]); }

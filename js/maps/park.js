@@ -2,7 +2,7 @@
 // Everything that moves follows from G.time alone, so every page agrees and nothing is sent.
 import { Group, Mesh, InstancedMesh, BoxGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, Matrix4, Quaternion, Vector3, DoubleSide } from 'three';
 import { G, V, clamp } from '../core.js';
-import { Plan, Batch, palm, pine, pad, land, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, palm, pine, pad, land, crowd, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#1e8fe8', '#ffe6c9', '#fff2d6', 3], HEMI = ['#e6f6ff', '#b9a07a', 1.45];
@@ -345,7 +345,9 @@ export function match() {
   }
   for (const z of [-17, 17]) { b.rope(INK, .04, [-5.5, 4.3, z - 5], [-5.5, 4.3, z + 5], .6); b.rope(INK, .04, [5.5, 4.3, z - 5], [5.5, 4.3, z + 5], .6); }
   for (const [x, z, up] of [[-7, -16, 24], [27, 22, 26], [-25, -4, 27]]) pad(b, m, x, 0, z, up);
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+  const bunting = [PINK, YEL, CYAN].map(c => [c, []]);
+  for (const z of [-17, 17]) for (const x of [-5.5, 5.5]) for (let i = 1; i < 14; i++) { const t = i / 14; bunting[i % 3][1].push([x, 4.27 - Math.sin(t * Math.PI) * .6, z - 5 + t * 10, Math.PI / 2, .6]); }
+  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true), ...bunting.map(([c, l]) => crowd('common_pennant', l, c)));
 
   const mat = new Matrix4(), q = new Quaternion(), at = V(), f = V(), one = V(1, 1, 1), zed = new Vector3(0, 0, 1);
   let fell = false, splashed = [false, false, false];

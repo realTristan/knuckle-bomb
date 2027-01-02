@@ -33,7 +33,7 @@ function wave(T) {
 
 // ------------------------------------------------------------------ the ship
 
-function hullAndDeck(P, m, b, glow) {
+function hullAndDeck(P, m, b) {
   const walls = new Plan('hull'), deck = new Plan('deck');
   const door = x => x >= -16 && x < -12 || x >= -2 && x < 2 || x >= 14 && x < 18;
   for (let x = -34; x < 34; x++) {
@@ -74,13 +74,13 @@ function hullAndDeck(P, m, b, glow) {
     fix(m, -30, 0, z, 48, HOLD, 4);
     b.box('#6b7399', 48, .5, 4, -6, HOLD - .25, z + 2, .07);
     b.box(YEL, 48, .05, .35, -6, HOLD + .005, s * 14.7, 0);
-    for (let x = -29; x <= 17; x += 5.75) { b.cyl('#3a4170', .55, .75, HOLD, x, HOLD / 2 - .3, s * 13.4, .06, 10); glow.ball(x % 2 ? '#ffe27a' : '#ff8a5c', .22, x, HOLD - .45, s * 15.05, 0, 1, 8); }
+    for (let x = -29; x <= 17; x += 5.75) { b.cyl('#3a4170', .55, .75, HOLD, x, HOLD / 2 - .3, s * 13.4, .06, 10); b.thing('common_bulkhead', x, HOLD - .45, s * 15.08, s > 0 ? 0 : Math.PI, .8, x % 2 ? '#ffe27a' : '#ff8a5c'); }
   }
   // pillars in the holds, with a lamp on each
   for (const x of [-27, -8, 2, 18]) for (const z of [-6, 5]) {
     fix(m, x, HOLD, z, 1, 4, 1);
     b.box('#3a4170', .9, 4, .9, x + .5, HOLD + 2, z + .5, .06); b.box(YEL, 1, .25, 1, x + .5, HOLD + .4, z + .5, .03);
-    glow.ball('#ffe9a0', .28, x + .5, HOLD + 3, z + (z < 0 ? 1.05 : -.05), 0, 1, 8);
+    b.thing('common_bulkhead', x + .5, HOLD + 3, z + (z < 0 ? 1.12 : -.12), z < 0 ? 0 : Math.PI, 1, '#ffe9a0');
   }
   const cargo = new Plan('cargo'), crate = (i, j, k) => (i + j + k) % 2 ? '#d99a52' : '#c6823c';
   for (const [x, z, h] of [[-31, -3, 2], [-18, 5, 2], [-12, -8, 1], [-5, -2, 2], [9, 4, 2], [13, -9, 1], [21, -3, 2], [-25, -8, 1]]) cargo.fill(x, HOLD, z, 2, h, 3, crate);
@@ -100,7 +100,7 @@ function boxes(P, m) {
   const sunk = new Plan('sunk'), b = new Batch();
   for (const [x, z, c] of [[15, 28, 0], [-21, -31, 1], [-26, 26, 2], [10, -31, 3]]) {
     fix(m, x, 0, z, 6, 3, 3);
-    b.box(BOXES[c][0], 6, 3, 3, x + 3, 1.5, z + 1.5, .08);
+    b.thing('train_box6', x + 3, .95, z + 1.5, Math.PI / 2, 1, BOXES[c][0]);
     can(sunk, x, 3, z, ...BOXES[c], true);
   }
   m.root.add(b.mesh(mats.decor));
@@ -289,11 +289,12 @@ function shove(roll, w, dt) {
   }
 }
 
+export const SCULPTS = ['sea', 'train'];
 export function match() {
-  const m = newMap('ship', 44, 44, WAIT), P = [], b = new Batch(), glow = new Batch();
+  const m = newMap('ship', 44, 44, WAIT), P = [], b = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, deep: DEEP, sea: DEEP, land: [.1, .1], night: NIGHT, without: ['lava'] });
   seabed(m, { colours: ['#2c3a5c', '#243150', '#14243c'] });
-  hullAndDeck(P, m, b, glow);
+  hullAndDeck(P, m, b);
   boxes(P, m);
   tower(P);
   crane(P, m, b, 0, -9, 9, 1);
@@ -304,17 +305,15 @@ export function match() {
 
   // the bow mast, rails of light and the anchor
   fix(m, 31, DECK, -2, 1, 10, 1); b.cyl('#c9cfe6', .22, .4, 10, 31.5, DECK + 5, -1.5, .05, 8); b.box('#c9cfe6', .18, .18, 5, 31.5, DECK + 8, -1.5, .04);
-  glow.ball('#fff3b0', .45, 31.5, DECK + 10.3, -1.5, 0, 1, 10); glow.ball('#ff5a5a', .25, 31.5, DECK + 8, -4, 0, 1, 8); glow.ball('#5dff8f', .25, 31.5, DECK + 8, 1, 0, 1, 8);
+  b.thing('common_bulkhead', 31.5, DECK + 10.3, -1.5, [-Math.PI / 2, 0, 0], 1.5, '#fff3b0'); b.thing('common_bulkhead', 31.5, DECK + 8, -4.1, Math.PI, .9, '#ff5a5a'); b.thing('common_bulkhead', 31.5, DECK + 8, 1.1, 0, .9, '#5dff8f');
   b.beam('#6b7399', .06, [31.5, DECK + 9.8, -1.5], [-26, DECK + 16, 0], 0, 4);
-  for (const z of [-5.5, 4.5]) { glow.ball('#ff8a5c', .3, -24.9, DECK + 4.3, z, 0, 1, 8); glow.ball('#ffe27a', .3, -24.9, DECK + 9.3, z, 0, 1, 8); }
+  for (const z of [-5.5, 4.5]) { b.thing('common_bulkhead', -24.82, DECK + 4.3, z, Math.PI / 2, 1.05, '#ff8a5c'); b.thing('common_bulkhead', -24.82, DECK + 9.3, z, Math.PI / 2, 1.05, '#ffe27a'); }
   for (const s of [-1, 1]) {
-    b.beam(INK, .28, [27.5, 1.6, s * 9.4], [27.5, 3.9, s * 9.4], .05); b.box(INK, 2.2, .4, .4, 27.5, 1.8, s * 9.4, .05);
+    b.thing('sea_anchor_bare', 27.5, 4.1, s * 10.3, s > 0 ? 0 : Math.PI, 1.5);
     // life rings on the tower
     b.add(new THREE.TorusGeometry(.65, .2, 7, 16), '#ff6a3c', b.at(-29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2), .05);
   }
-  const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
-  (m.own ||= []).push(lamp);
-  m.root.add(b.mesh(mats.decor, true), glow.mesh(lamp));
+  m.root.add(b.mesh(mats.decor, true));
 
   ocean(m);
   const rain = storm(m), far = afar(m), surf = breaker(m);

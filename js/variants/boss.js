@@ -1006,7 +1006,7 @@ function makeHud(root) {
   e.innerHTML = `<div class="vb-top box"><b>Mech</b><span class="vb-bar"><i></i></span><span class="vb-lives">${HEART}<b></b></span></div><div class="vb-parts">${PARTS.map(q => `<i>${ICON[q.n]}<s></s></i>`).join('')}</div><div class="vb-down box" hidden><b></b><span class="vb-bar"><i></i></span><em>Shoot: rocket strike</em></div><div class="vb-warn box" hidden></div>`;
   root.append(e);
   const q = s => e.querySelector(s);
-  hud = { bar: q('.vb-top .vb-bar i'), lives: q('.vb-lives b'), parts: [...e.querySelectorAll('.vb-parts i')], down: q('.vb-down'), downT: q('.vb-down b'), downFill: q('.vb-down .vb-bar i'), hint: q('.vb-down em'), warn: q('.vb-warn') };
+  hud = { bar: q('.vb-top .vb-bar i'), lives: q('.vb-lives b'), parts: [...e.querySelectorAll('.vb-parts i')], down: q('.vb-down'), downT: q('.vb-down b'), downFill: q('.vb-down .vb-bar i'), hint: q('.vb-down em'), warn: q('.vb-warn'), box: q('.vb-parts') };
 }
 const put = (e, k) => { k = Math.round(clamp(k, 0, 1) * 200) / 200; if (e._k !== k) { e._k = k; e.style.transform = `translateX(${(k - 1) * 100}%)`; } };
 const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
@@ -1016,6 +1016,11 @@ function draw() {
   put(hud.bar, health());
   write(hud.lives, '' + S.lives);
   const open = broken() >= CORE;
+  // the parts show when one takes a hit, then make room
+  const sig = S.f.map(f => Math.ceil(f * 20)).join() + open;
+  if (hud.sig !== sig) { hud.sig = sig; hud.until = G.time + 5; }
+  const rest = G.time > hud.until || G.time < hud.until - 6;
+  if (hud.rest !== rest) { hud.rest = rest; hud.box.classList.toggle('rest', rest); }
   hud.parts.forEach((e, i) => {
     const f = S.f[i], c = f <= 0 ? 'off' : i == CORE && !open ? 'shut' : f < .4 ? 'low' : '';
     if (e.className !== c) e.className = c;

@@ -1,6 +1,7 @@
 /* The menu pages: a bar on top, your monke in the middle, a panel on the right. --side: panel, --e: edge of the page */
 #menu{--side:clamp(300px,29.700vw,430px);--e:clamp(14px,2.500vw,36px);--bar:56px;--row:56px;--gap:16px;--deep:#2c1a66}
 .logo{font-size:clamp(20px,2.350vw,34px);line-height:.94;text-transform:uppercase;white-space:nowrap}
+.above{position:absolute;left:0;top:0;pointer-events:none;font-size:clamp(15px,1.500vw,22px)}.above[hidden],.picking .above{display:none}
 .mode.now,.side,.myid,.nav,.mapb,.codes input,.secret input,:where(.home) .next{color:#fff}
 .status .bad{color:#ffd76a}.status .btn{margin-top:10px;width:100%}.status .btn[hidden]{display:none}
 
@@ -94,11 +95,10 @@
 @media(orientation:portrait){.withbar .cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.crew .free~.free{display:none}}
 @media(max-height:520px) and (orientation:landscape){#room .side{top:var(--e)}.withbots{min-height:36px}.withbar .lkfoot .btn{min-height:42px;font-size:15px}.withbar #lkname{font-size:14px;padding:12px 14px}.withbar .every .btn{min-height:42px;font-size:14px}}
 @media(max-height:400px) and (orientation:landscape){#menu{--bar:42px;--row:40px;--gap:8px}.side{padding:9px;gap:7px}.side .big{min-height:46px;font-size:19px}.mode.now{flex-basis:60px;min-height:40px}.mapb{min-height:42px;padding-block:4px}.mapb .mpic{width:48px}.mapb b{font-size:13px}.withbar .tabs{gap:5px}.withbar .tab{min-height:40px}.tiles .mode span{font-size:13px;gap:3px;bottom:8px}.lset{gap:4px}.rsay{font-size:13px}.crew{min-height:84px}#bar .gear{height:42px}}
-.above{position:absolute;left:0;top:0;pointer-events:none;font-size:clamp(15px,1.500vw,22px)}.above[hidden],.picking .above{display:none}
 .screen.inroom{overflow-x:hidden}
 .screen.home{overflow:hidden}
 .withbar .road{justify-content:flex-start}.withbar .road #bar+*{margin-top:auto}.withbar .road>:last-child{margin-bottom:auto}
-.lkpanel .sect{border-radius:12px;padding:10px 12px 9px;margin:0}
+.lkpanel .sect{border-radius:0;padding:12px 6px 10px;margin:0 -6px;background:var(--panel);box-shadow:0 -8px 0 var(--panel)}
 .card.locked[aria-pressed=true]{color:var(--ink)}.card.locked[aria-pressed=true] .cstat{color:inherit}.card.locked[aria-pressed=true] .pic{filter:none}
 .seg button small{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:3px;font:600 13px/1 Figtree,sans-serif;color:var(--yel)}
 .seg [aria-pressed=true] small{color:var(--ink)}.seg button small .ico{width:12px;height:12px;margin:0;flex:none;position:static}

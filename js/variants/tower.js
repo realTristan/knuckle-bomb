@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { V, arr, PAL, clamp } from '../core.js';
 import { toon, inkMat } from '../toon.js';
 import { paint } from '../rules.js';
+import { thing } from '../world/build.js';
 import { icon } from '../icons.js';
 import { makeMark } from './mark.js';
 
@@ -195,13 +196,12 @@ function make() {
   const beam = solid(new THREE.CylinderGeometry(.9, .9, 44, 16, 1, true).translate(0, 30, 0), PAL.yel, .22);
   const crown = crownMesh();
   group.add(floor, beam);
-  const disk = new THREE.CylinderGeometry(PAD_R, PAD_R + .2, .3, 24), rim = new THREE.TorusGeometry(PAD_R, .16, 8, 32).rotateX(Math.PI / 2), arrow = new THREE.ConeGeometry(.55, .9, 12);
+  const arrow = new THREE.ConeGeometry(.55, .9, 12);
   const jumps = [0, 1, 2, 3].map(() => {
     const g = new THREE.Group(), up = solid(arrow, PAL.cyan);
-    const base = solid(disk, PAL.cyan), lip = solid(rim, PAL.cream);
-    base.position.y = .15;
-    lip.position.y = .3;
-    g.add(base, lip, up);
+    const base = thing('common_pad');
+    base.scale.setScalar(PAD_R / 1.85);
+    g.add(base, up);
     return { g, up };
   });
   return kit = { group, floor, wave, crown, jumps, color: 0, tint: [ring.material, disc.material, wave.material, beam.material] };

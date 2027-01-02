@@ -82,8 +82,6 @@ const BODY = {
   trail: out('<path d="M2 20.500 9.500 9l5.500 5.500z"/><path d="M2 12.500 9 7.5M11.500 22l5-6.500" fill="none" stroke-width="3.600"/>')
     + line('M2 12.500 9 7.5M11.500 22l5-6.500', 1.3)
     + out(`<path d="${SHAPE.star}" transform="translate(7.2 .2) scale(.68)" stroke-width="2.400"/>`) + light('M13 8.500l2-.3.8-1.700', 1.1),
-  stamp: out('<circle cx="12" cy="5.500" r="4.2"/><path d="M10 9h4l1 5H9z"/><path d="M4 16c0-1.5 1-2.5 2.5-2.500h11c1.5 0 2.500 1 2.5 2.5v2H4z"/><path d="M5 18h14v2H5z" fill="#3a2a66"/>'
-    + shade('M12 14h7v3.5h-7z') + light('M10 5c0-1.200.8-2 2-2M6 15.8h4', 1.4)) + '<path d="M5 22.800h3M10 22.800h5M17 22.800h2" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/>',
   // coming in under a parachute
   entry: out('<path d="M4.500 10 10 17M19.500 10 14 17M12 10v6" fill="none" stroke-width="1.400"/><path d="M2 10.500C2 5 6.500 2 12 2s10 3 10 8.5c-2-2-4.5-2-6.500 0-2-2-5-2-7 0-2-2-4.5-2-6.500 0z"/>'
     + '<path d="M8.500 10C8.8 5 10 2.500 12 2.200c2 .3 3.2 2.800 3.5 7.8-2-1.6-5-1.6-7 0z" fill="#fff" stroke-width="1.200"/><rect x="7.500" y="15.500" width="9" height="7" rx="1.5" fill="#c9853f"/>'

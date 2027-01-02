@@ -115,7 +115,7 @@ export function match() {
   b.box(PINK, 3, 2.2, 2.2, 42.4, JY - .5, MZ + .5, .07); b.box(CYAN, 1.9, 2, 1.9, MX + 1, JY - 1.4, MZ + 1, .07);
   b.cyl('#7b7390', 2.2, 2.5, .5, MX + 1, .25, MZ + 1, .05, 8);
   // helipad lights and lamp posts
-  for (const [x, z] of [[-4, 14], [14, 4], [-15, 4], [4, -16], [22, -4], [4, 23]]) { b.cyl(INK, .09, .12, 4.4, x, 2.2, z, 0, 7); b.add(new THREE.SphereGeometry(.34, 10, 8), '#fff3b0', b.at(x, 4.6, z), .05); m.posts.push({ x, z, r: .12, h: 4.4 }); (m.glow ||= []).push([x, 4.6, z]); }
+  for (const [x, z] of [[-4, 14], [14, 4], [-15, 4], [4, -16], [22, -4], [4, 23]]) { const a = Math.atan2(-x, -z); b.thing('common_lamp', x, 0, z, a); m.posts.push({ x, z, r: .12, h: 4.4 }); (m.glow ||= []).push([x + Math.sin(a) * .72, 4.45, z + Math.cos(a) * .72]); }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   const wb = new Batch(); wb.cyl(INK, .07, .07, 9, 0, -4.5, 0, 0, 6).add(new THREE.SphereGeometry(1.7, 18, 14), '#3a2f5c', wb.at(0, -10.4, 0), .07);
   m.ball = wb.mesh(mats.decor); m.ball.position.set(7.5, JY, MZ + .5); m.root.add(m.ball);

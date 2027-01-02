@@ -1,7 +1,8 @@
 // Goals on screen and what counts towards them: the button on the home page, the panel, the toast and the line on the results.
 import { WEAPONS, GUNS } from './core.js';
 import { MORE } from './guns/index.js';
-import { BANANA, TICK } from './locker.js';
+import { BANANA, TICK, pic } from './locker.js';
+import { paint } from './names.js';
 import * as road from './road.js';
 import * as goals from './goals.js';
 import { calm } from './comfort.js';
@@ -17,7 +18,7 @@ const svg = (t, html, c) => { const e = el(t, c); e.innerHTML = html; return e; 
 const TARGET = '<svg viewBox="0 0 32 32" aria-hidden="true" stroke="#1c1230" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><circle cx="15" cy="17" r="12.500" fill="#ee2f78"/><circle cx="15" cy="17" r="8" fill="#fff6e6"/><circle cx="15" cy="17" r="3.500" fill="#ee2f78"/><path d="M15 17 25 7" fill="none" stroke-width="3"/><path d="M23 9V3l4 2.500L30 5l-2 4 1 2z" fill="#ffcb1f"/></svg>';
 const CROSS = icon('cross');
 
-let G, panel, btn, line, done = [], said = 0;
+let G, panel, btn, done = [], said = 0;
 const data = () => G.save.data;
 const melee = k => k == 'glove' || !!MORE[k]?.melee;
 const fits = need => (need == 'melee' ? GUNS.some(k => melee(k) && road.owns('gun', k)) : road.owns('gun', need));
@@ -119,7 +120,8 @@ function row(say, have, need, pay, ok, i) {
   f.style.transform = `translateX(${(Math.min(1, have / need) - 1) * 100}%)`;
   bar.append(f);
   mid.append(el('b', '', say), bar);
-  li.append(mid, el('small', '', ok ? '' : `${have.toLocaleString('en-US')} / ${need.toLocaleString('en-US')}`), svg('span', BANANA + pay, 'gl-pay'));
+  // "0 of 1" says nothing the empty bar does not
+  li.append(mid, el('small', '', ok || need < 2 ? '' : `${have.toLocaleString('en-US')} / ${need.toLocaleString('en-US')}`), svg('span', BANANA + pay, 'gl-pay'));
   if (ok) li.children[1].innerHTML = TICK;
   return li;
 }
@@ -144,7 +146,7 @@ function open(on) {
   if (!panel.hidden == on) return;
   if (on) draw();
   panel.hidden = !on;
-  if (on) panel.querySelector('.btn.yel').focus({ preventScroll: true });
+  if (on) panel.querySelector('.gl-x').focus({ preventScroll: true });
   else if (G.screen == 'home') btn.focus({ preventScroll: true });
 }
 function badge() {
@@ -154,25 +156,50 @@ function badge() {
   btn.setAttribute('aria-label', `Goals, ${n} of ${s.d.list.length} done today`);
 }
 
+const WORD = { tag: 'Name tag', avatar: 'Outfit', fit: 'Outfit', title: 'Title' };
+// a season reward as itself: the outfit on your monke, your name in the new tag, a star for a title
+function drawn(r) {
+  if (r.kind == 'fit' || r.kind == 'avatar') return pic(`fit:${r.key}:${G.save.data.char}`, 116, 1);
+  if (r.kind != 'tag') return icon('star');
+  const t = el('b', '', 'Abc');
+  paint(t, { tag: +r.key });
+  return t;
+}
+// on the results: a row of its own for each goal done, and for each season reward reached
+export function results(panel) {
+  panel.querySelector('.gl-res')?.remove();
+  const all = [...done.map(([n, v]) => [TARGET, n, v]), ...road.reached.map(r => [drawn(r), `${WORD[r.kind] || 'Title'}: ${r.name}`, 0, `${r.at.toLocaleString('en-US')} season bananas`])].slice(-2);
+  if (!all.length) return;
+  const ul = el('ul', 'gl-res');
+  ul.append(...all.map(([art, name, pay, why]) => {
+    const li = el('li'), face = el('span', 'gl-pic'), words = el('span', '', name);
+    if (typeof art == 'string') face.innerHTML = art; else face.append(art);
+    if (why) words.append(el('small', '', why));
+    li.append(face, words);
+    if (pay) li.append(svg('b', BANANA + '+' + pay));
+    return li;
+  }));
+  panel.append(ul);
+}
+
 export function init(g, menu) {
   G = g;
   panel = el('div', 'gl-panel');
   panel.hidden = true;
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Goals');
-  panel.innerHTML = `<div class="gl-sheet"><header class="gl-top">${TARGET}<h2>Goals</h2><button class="btn sq gl-x" type="button" data-snd="back" aria-label="Close">${CROSS}</button></header><div class="gl-body"></div><button class="btn yel gl-ok" type="button" data-snd="back">Done</button></div>`;
+  panel.innerHTML = `<div class="gl-sheet"><header class="gl-top">${TARGET}<h2>Goals</h2><button class="btn sq gl-x" type="button" data-snd="back" aria-label="Close">${CROSS}</button></header><div class="gl-body"></div></div>`;
   for (const b of panel.querySelectorAll('button')) b.onclick = () => open(false);
   panel.addEventListener('click', e => { if (e.target == panel) open(false); });
   menu.append(panel);
   // before the keys of the menu, which come after this
   addEventListener('keydown', e => {
     if (panel.hidden) return;
-    // the arrows stay in here. Those of a gamepad walk the two buttons, like Tab
+    // the arrows stay in here, like Tab: there is only the cross
     if (e.code.startsWith('Arrow') && e.isTrusted) return e.stopImmediatePropagation();
     // and so does Tab: the page behind is covered
     if (e.code == 'Tab' || e.code.startsWith('Arrow')) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const [x, ok] = panel.querySelectorAll('button');
-      return (document.activeElement === ok ? x : ok).focus();
+      return panel.querySelector('.gl-x').focus();
     }
     if (e.code != 'Escape') return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -183,15 +210,8 @@ export function init(g, menu) {
   btn.type = 'button'; btn.dataset.snd = 'open';
   btn.onclick = () => open(true);
   menu.querySelector('.home .corner').append(btn);
-  line = el('p', 'gl-res');
-  menu.querySelector('.results .earn').append(line);
-
   G.on('screen', ({ s }) => {
     if (s == 'home') badge();
-    if (s != 'results') return;
-    const all = [...done.map(([n, v]) => `${n} +${v}`), ...road.reached.map(r => r.name)];
-    line.hidden = !all.length;
-    line.replaceChildren(svg('span', TICK), el('span', '', all.join(', ')));
   });
   G.on('started', () => { done = []; road.reached.length = said = 0; life = round = hid = rode = 0; last = -99; if (counts()) now(); });
   G.on('spawn', ({ id }) => { if (id == G.me) life = 0; });

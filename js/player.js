@@ -188,6 +188,7 @@ export function update(G, dt) {
   W = G.world?.collide ? G.world : FLAT;
   const I = G.input, raw = G.raw || dt;
   // the play of the match, a photo, or watching somebody: their own camera
+  cut(0);
   if (G.replay?.camera(raw) || G.photo?.camera(raw) || G.watch?.camera(raw) || G.escape?.camera(raw)) return;
   if (G.horror?.control(raw)) { lens(0); return; } // a ghost flies by itself
   if (!P.alive) { deadCam(raw); return; }
@@ -949,16 +950,23 @@ function camera(raw, dt) {
   if (P.giantT > t) {
     const cp = Math.cos(cam.rotation.x);
     dir.set(sin * cp, -Math.sin(cam.rotation.x), cos * cp);
-    const hit = W.ray?.(cam.position, dir, 20);
-    const back = hit ? Math.max(5, hit.t - .5) : 19, close = 1 - back / 19;
-    cam.position.addScaledVector(dir, back);
-    // over the right shoulder, and over the head where a wall is in the way, so the crosshair is not on its own back
-    const aside = 6.5 - 5 * close;
-    cam.position.x += cos * aside;
-    cam.position.z -= sin * aside;
-    cam.position.y += 10 * close - 3;
+    // over the right shoulder, always from as far. What stands between is cut away
+    const eye = tmp.copy(cam.position);
+    cam.position.addScaledVector(dir, 19);
+    cam.position.x += cos * 6.5;
+    cam.position.z -= sin * 6.5;
+    cam.position.y = Math.max(P.p.y + 1.5, cam.position.y - 3);
+    const mid = eye.sub(cam.position).dot(dir) * -1;
+    let edge = 0;
+    for (const up of [.95, .5, .12]) {
+      to.copy(P.p); to.y += P.eye * s * up;
+      const back = low.copy(cam.position).sub(to), far = back.length(), hit = W.ray?.(to, back.divideScalar(far), far);
+      if (hit) edge = Math.max(edge, mid - hit.t * back.dot(dir) + .4);
+    }
+    // but nothing of the giant itself, which leans out of or into the picture when one looks up or down
+    cut(a.cut = Math.min(mid - Math.abs(dir.y) * P.eye * s - 2.8, ease(a.cut || 0, edge, 14, raw)));
     P.third = P.giantSee = true;
-  } else if (P.giantSee) P.third = P.giantSee = false;
+  } else if (P.giantSee) { P.third = P.giantSee = false; a.cut = 0; }
   // from the front, and back as soon as you move or shoot
   if (a.showT > t && !(P.giantT > t) && P.alive && !G.input?.fire && Math.hypot(P.v.x, P.v.z) < 2) {
     const yaw = P.yaw, out = dir.set(-Math.sin(yaw), .12, -Math.cos(yaw)).normalize(), hit = W.ray?.(cam.position, out, 6);
@@ -973,6 +981,12 @@ function camera(raw, dt) {
   lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
   G.drone?.camera(cam);
   G.fx?.camera?.(cam);
+}
+// nothing nearer than this is drawn
+function cut(d) {
+  d = Math.max(.08, d);
+  if (Math.abs(G.cam.near - d) < .01) return;
+  G.cam.near = d; G.cam.updateProjectionMatrix();
 }
 // the setting is the sideways view on a 4:3 screen, as in most shooters
 const RAD = Math.PI / 180;
