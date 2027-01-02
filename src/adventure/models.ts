@@ -7,11 +7,9 @@ import { toy } from '../weapons/util.ts';
 import { G } from '../core.ts';
 import { fadeable } from '../monkes.ts';
 import { makeAnim } from '../anim.ts';
-import { paint } from '../rules.ts';
-import { slab, star } from '../extras/models.ts';
+import { thing } from '../world/build.ts';
 
 const at = (g, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => g.scale(sx, sy, sz).translate(x, y, z);
-const ball = (r, x, y, z, sx?, sy?, sz?) => at(new THREE.SphereGeometry(r, 16, 12), x, y, z, sx, sy, sz);
 
 // parts in toon colours with an ink line around them
 export function sculpt(parts, line = 0.045) {
@@ -71,35 +69,17 @@ const shared = (o) =>
   o.traverse((c) => {
     c.userData.shared = true;
   });
-let body;
-// one cel mesh with its outline from [geometry, colour, x, y, z] parts. shine: how glossy, glow: how much its own light
-function solid(id, parts, w = 0.03, shine = 0, glow = 0) {
-  const q = keep(id, () => {
-    const q = paint(parts()),
-      a = q.geo.attributes.aM;
-    for (let i = 0; i < a.count; i++) {
-      a.setX(i, shine);
-      a.setZ(i, glow);
-    }
-    return q;
-  });
-  const m = new THREE.Mesh(q.geo, (body ||= toon()));
-  m.castShadow = true;
-  m.add(new THREE.Mesh(q.ink, line(w)));
-  shared(m);
-  return m;
-}
+// a sculpted thing of tools/things/modes.js, its shape is everybody's
+const sculpted = (name, tint?) => {
+  const o = thing(name, tint);
+  shared(o);
+  return o;
+};
 const group = (...l) => {
   const g = new THREE.Group();
   g.add(...l);
   return g;
 };
-const lathe = (pts, n = 24) =>
-  new THREE.LatheGeometry(
-    pts.map(([r, y]) => new THREE.Vector2(r, y)),
-    n,
-  );
-
 // the sculpted banana, as wide as a crate is. Any colour asks for the golden one
 export function banana(gold?) {
   const o = G.assets.mesh(gold ? 'goldban' : 'banana', G.assets.BODY, line(0.04));
@@ -122,87 +102,8 @@ export function crate() {
 }
 // a carved stone stand with a gold band and a little banana on its plaque. 1.12 high before k
 function pedestal(k) {
-  const y = (l) => l.map(([r, h]) => [r, h * k]);
-  const o = solid(
-    'stand' + k,
-    () => [
-      [
-        lathe(
-          y([
-            [0, 0],
-            [1.04, 0],
-            [1.1, 0.05],
-          ]),
-        ),
-        '#6d6088',
-      ],
-      [
-        lathe(
-          y([
-            [1.1, 0.05],
-            [1.1, 0.19],
-            [1.03, 0.25],
-          ]),
-        ),
-        '#8d7f99',
-      ],
-      [
-        lathe(
-          y([
-            [1.03, 0.25],
-            [0.84, 0.28],
-            [0.8, 0.34],
-          ]),
-        ),
-        '#a99cb8',
-      ],
-      [
-        lathe(
-          y([
-            [0.8, 0.34],
-            [0.66, 0.46],
-            [0.62, 0.66],
-            [0.68, 0.82],
-            [0.82, 0.9],
-          ]),
-        ),
-        '#8d7f99',
-      ],
-      [
-        lathe(
-          y([
-            [0.82, 0.9],
-            [0.98, 0.91],
-            [1.04, 0.96],
-          ]),
-        ),
-        '#ffcb1f',
-      ],
-      [
-        lathe(
-          y([
-            [1.04, 0.96],
-            [1.04, 1.06],
-            [0.98, 1.12],
-          ]),
-        ),
-        '#ffb01f',
-      ],
-      [
-        lathe(
-          y([
-            [0.98, 1.12],
-            [0, 1.12],
-          ]),
-        ),
-        '#a99cb8',
-      ],
-      [slab(0.74, 0.46 * k, 0.1, 0.04), '#ffcb1f', 0, 0.58 * k, 0.66],
-      [slab(0.62, 0.34 * k, 0.04, 0.02), '#3a2a55', 0, 0.58 * k, 0.72],
-    ],
-    0.03,
-    0.4,
-  );
+  const o = sculpted('modes_stand');
+  o.scale.y = k;
   const b = G.assets.mesh('banana', G.assets.BODY, line(0.05));
   b.scale.setScalar(0.24 * Math.min(1, k + 0.15));
   b.position.set(0, 0.6 * k, 0.77);
@@ -224,42 +125,7 @@ export function statue() {
 }
 // the stand of the golden banana: the stone with a velvet cushion on it, a tassel on each side
 export function plinth() {
-  const cushion = solid(
-    'cushion',
-    () => [
-      [
-        lathe([
-          [0, 1.1],
-          [0.76, 1.12],
-          [0.86, 1.19],
-          [0.8, 1.27],
-          [0.55, 1.33],
-          [0, 1.3],
-        ]),
-        '#ee2f78',
-      ],
-      [
-        lathe([
-          [0.84, 1.15],
-          [0.89, 1.19],
-          [0.84, 1.23],
-        ]),
-        '#ffcb1f',
-      ],
-      ...[0, 1, 2, 3].flatMap((i) => {
-        const a = (i * Math.PI) / 2 + Math.PI / 4,
-          x = Math.sin(a),
-          z = Math.cos(a);
-        return [
-          [ball(0.085, 0, 0, 0), '#ffcb1f', x * 0.98, 1.17, z * 0.98],
-          [at(new THREE.CylinderGeometry(0.04, 0.11, 0.26, 10)), '#ffb01f', x * 1.07, 1.02, z * 1.07],
-        ];
-      }),
-    ],
-    0.025,
-    0.3,
-  );
-  return group(pedestal(1), cushion);
+  return group(pedestal(1), sculpted('modes_cushion'));
 }
 
 // a fat racing hoop: eight cream clamps hold it together, the light is painted on so it shows in any dark
@@ -324,97 +190,7 @@ export function hoop(r, colour = '#ffcb1f') {
 }
 // a weak point: a fat glowing battery with a bolt on both faces and sparks round it
 export function weakSpot(colour = '#4be1ff') {
-  const o = solid(
-    'spot' + colour,
-    () => {
-      const zap = () => {
-        const s = new THREE.Shape();
-        [
-          [0.06, 0.27],
-          [-0.17, -0.03],
-          [-0.02, -0.03],
-          [-0.08, -0.27],
-          [0.17, 0.05],
-          [0.02, 0.05],
-          [0.14, 0.27],
-        ].forEach(([x, y], n) => s[n ? 'lineTo' : 'moveTo'](x, y));
-        return new THREE.ExtrudeGeometry(s, {
-          depth: 0.05,
-          bevelEnabled: true,
-          bevelSize: 0.02,
-          bevelThickness: 0.02,
-          bevelSegments: 1,
-        });
-      };
-      return [
-        [
-          lathe([
-            [0, -0.56],
-            [0.34, -0.56],
-            [0.41, -0.5],
-          ]),
-          '#3a2a55',
-        ],
-        [
-          lathe([
-            [0.41, -0.5],
-            [0.41, -0.34],
-            [0.37, -0.3],
-          ]),
-          '#473a6c',
-        ],
-        [
-          lathe([
-            [0.37, -0.3],
-            [0.4, -0.24],
-            [0.4, 0.26],
-            [0.37, 0.32],
-          ]),
-          colour,
-        ],
-        [
-          lathe([
-            [0.37, 0.32],
-            [0.41, 0.36],
-            [0.41, 0.48],
-            [0.34, 0.54],
-          ]),
-          '#473a6c',
-        ],
-        [
-          lathe([
-            [0.34, 0.54],
-            [0, 0.54],
-          ]),
-          '#3a2a55',
-        ],
-        [
-          lathe(
-            [
-              [0.16, 0.54],
-              [0.16, 0.66],
-              [0.11, 0.71],
-              [0, 0.71],
-            ],
-            16,
-          ),
-          '#cfd8ee',
-        ],
-        [zap(), '#2a1c4a', 0, 0, 0.37],
-        [zap().rotateY(Math.PI), '#2a1c4a', 0, 0, -0.37],
-        [new THREE.CapsuleGeometry(0.035, 0.3, 3, 8), '#fff6e6', -0.25, 0.02, 0.31],
-        ...[
-          [0.66, 0.42, 0],
-          [-0.68, 0.1, 0.15],
-          [0.52, -0.46, -0.2],
-        ].map(([x, y, z]) => [star(0.16, 0.05, 0.05, 4), '#fff6e6', x, y, z]),
-      ];
-    },
-    0.035,
-    0.6,
-    0.55,
-  );
-  return group(o);
+  return group(sculpted('modes_cell', colour));
 }
 // a mark on the floor that says: not here. A red ring, arrows that point in and a cross
 export function mark() {

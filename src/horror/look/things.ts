@@ -1,35 +1,13 @@
 // Horror, the look: batteries, peels and guns on the floor, and the one-off effects that deeds, events and cuts ask for:
 // flash, boo, slip, stare.
-import { paint } from '../../rules.ts';
 import * as THREE from 'three';
-import { at, S, L, A, K, Q, UP, flashes, ghosts, C } from './shared.ts';
+import { S, L, A, K, Q, UP, flashes, ghosts, C } from './shared.ts';
 import { geo } from '../../things.ts';
 import { many } from './batches.ts';
 import { mats } from '../../world/build.ts';
 import { lying, gunMesh } from './players.ts';
 import { V, rr } from '../../core.ts';
 
-// Geometry of a peel.
-export const peelShape = () =>
-  paint([
-    [new THREE.CylinderGeometry(0.05, 0.09, 0.26, 7).translate(0, 0.34, 0), '#8a5a2a'],
-    [new THREE.SphereGeometry(0.15, 10, 7).scale(1, 1.1, 1).translate(0, 0.2, 0), '#ffe27a'],
-    ...[0, 1, 2, 3].flatMap((i) => {
-      const a = (i * Math.PI) / 2 + 0.3,
-        c = Math.cos(a),
-        s = Math.sin(a);
-      return [
-        [
-          at(new THREE.SphereGeometry(0.2, 8, 6).scale(1.3, 0.28, 0.7), c * 0.24, 0.17, s * 0.24, 0, -a, -0.45),
-          '#ffcb1f',
-        ],
-        [
-          at(new THREE.SphereGeometry(0.17, 8, 6).scale(1.3, 0.22, 0.62), c * 0.5, 0.05, s * 0.5, 0, -a, 0.1),
-          '#ffb31a',
-        ],
-      ];
-    }),
-  ]);
 // many of one sculpted thing, see js/things.js
 export function sculpted(name, n) {
   const [g, ink] = geo(name);

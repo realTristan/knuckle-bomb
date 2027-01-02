@@ -55,6 +55,7 @@ import { bot } from './heist/bots.ts';
 import { setMask } from './heist/wall.ts';
 
 export const mode = {
+  sculpts: ['modes'],
   delay: 3,
   noRide: (p) => (carried(p) >= 0 ? 'No rides with the banana' : ''),
   asks: ['hfix'],

@@ -1,8 +1,6 @@
 // Crown, ring, beam and pads as meshes, and their frame update. crownMesh() is also used by Gun climb.
 import * as THREE from 'three';
 import { PAL } from '../../core.ts';
-import { paint } from '../../rules.ts';
-import { toon, inkMat } from '../../toon.ts';
 import { thing } from '../../world/build.ts';
 import { kit, R, PAD_R, setKit, G, T, pads } from './state.ts';
 
@@ -21,37 +19,15 @@ const solid = (geo, color, op = 1) => {
   m.userData.shared = true;
   return m;
 };
-let crownParts = null;
-// the big gold crown. Kept for the whole page, so the room's clearing away leaves it alone
+// the big gold crown. Its shape is shared and kept for the whole page, so the room's clearing away leaves it alone
 export function crownMesh() {
-  if (!crownParts) {
-    const parts: [THREE.BufferGeometry, string][] = [
-      [new THREE.CylinderGeometry(0.85, 0.72, 0.45, 20), PAL.yel],
-      [new THREE.TorusGeometry(0.76, 0.11, 8, 24).rotateX(Math.PI / 2).translate(0, -0.22, 0), PAL.orange],
-    ];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2,
-        x = Math.cos(a) * 0.7,
-        z = Math.sin(a) * 0.7;
-      parts.push(
-        [new THREE.ConeGeometry(0.25, 0.7, 10).translate(x, 0.52, z), PAL.yel],
-        [new THREE.SphereGeometry(0.14, 10, 8).translate(x, 0.92, z), PAL.pink],
-        [new THREE.SphereGeometry(0.1, 8, 6).translate(x * 1.2, 0, z * 1.2), PAL.cyan],
-      );
-    }
-    const c = paint(parts);
-    crownParts = [
-      [c.geo, toon()],
-      [c.ink, inkMat(0.07)],
-    ];
-  }
-  const crown = new THREE.Group();
-  for (const [geo, mat] of crownParts) {
-    const m = new THREE.Mesh(geo, mat);
-    m.userData.shared = true;
-    crown.add(m);
-  }
-  return crown;
+  const crown = thing('modes_crown');
+  crown.traverse((q) => {
+    q.userData.shared = true;
+  });
+  const g = new THREE.Group();
+  g.add(crown);
+  return g;
 }
 // Builds the meshes once per page
 export function make() {
@@ -72,10 +48,12 @@ export function make() {
   const beam = solid(new THREE.CylinderGeometry(0.9, 0.9, 44, 16, 1, true).translate(0, 30, 0), PAL.yel, 0.22);
   const crown = crownMesh();
   group.add(floor, beam);
-  const arrow = new THREE.ConeGeometry(0.55, 0.9, 12);
   const jumps = [0, 1, 2, 3].map(() => {
     const g = new THREE.Group(),
-      up = solid(arrow, PAL.cyan);
+      up = thing('modes_arrow', PAL.cyan);
+    // it points up: where this pad throws
+    up.rotation.z = Math.PI;
+    up.scale.setScalar(0.85);
     const base = thing('common_pad');
     base.scale.setScalar(PAD_R / 1.85);
     g.add(base, up);

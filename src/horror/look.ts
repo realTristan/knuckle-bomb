@@ -14,9 +14,8 @@ import { rr } from '../core.ts';
 import { fx, makeRake, fangs, drawActs } from './look/marks.ts';
 import * as THREE from 'three';
 import { makeGlows, many } from './look/batches.ts';
-import { sculpted, peelShape, drawThings, drawEyes } from './look/things.ts';
-import { toon } from '../toon.ts';
-import { torchShape, makeGhost, drawPlayers } from './look/players.ts';
+import { sculpted, drawThings, drawEyes } from './look/things.ts';
+import { makeGhost, drawPlayers } from './look/players.ts';
 import { makeBeast, monster } from './look/monster.ts';
 import { paint } from '../rules.ts';
 import { day, prepare, night } from './look/night.ts';
@@ -63,8 +62,8 @@ export function init(g) {
   L.rings.renderOrder = 8;
   L.pools.renderOrder = 2;
   L.bats = sculpted('horror_battery', 16);
-  L.peels = many(peelShape(), toon(), 24, 0.03);
-  L.torches = many(torchShape(), toon(), 8, 0.02);
+  L.peels = sculpted('modes_peel', 24);
+  L.torches = sculpted('modes_torch', 8);
   L.posts = sculpted('horror_lantern', 9);
   L.beast = makeBeast();
   L.rakes = {

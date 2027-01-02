@@ -1,38 +1,30 @@
 // What is drawn: balls, their landing rings and the two goals. build() may be called again (restore), so drop() first.
 import * as THREE from 'three';
-import { Vinyl } from '../../world/soft.ts';
-import { mats, Batch } from '../../world/build.ts';
-import { R, WIDE, HIGH, DEEP, view, setView, goals, X } from './state.ts';
+import { mats, Batch, thing } from '../../world/build.ts';
+import { WIDE, HIGH, DEEP, view, setView, goals, X } from './state.ts';
 
 // ---------- drawing ----------
-function ballMesh(cols, cap) {
-  const b = new Vinyl();
-  cols.forEach((c, i) =>
-    b.add(new THREE.SphereGeometry(R, 7, 22, (i * Math.PI) / 3, Math.PI / 3), c, b.at(0, 0, 0), 0.13),
-  );
-  for (const s of [1, -1]) {
-    b.egg(cap, 0, s * (R - 0.06), 0, 0.62, 0.16, 0.62, 0.07);
-  }
-  return b.mesh(mats.decor, true);
-}
+// sculpted, see tools/things/modes.js. Each use a mesh of its own, drop() must leave its shape alone
+const sculpted = (name, tint = '') => {
+  const o = thing(name, tint);
+  o.traverse((q) => {
+    q.userData.shared = true;
+  });
+  return o;
+};
 function goalMesh(g, c) {
   const b = new Batch(),
     w = WIDE / 2,
     tx = -g.nz,
     tz = g.nx;
   const at = (l, y, d) => [g.x + tx * l - g.nx * d, g.y + y, g.z + tz * l - g.nz * d];
+  b.thing('modes_goal', g.x, g.y, g.z, Math.atan2(g.nx, g.nz), 1, c);
+  // the net and its ropes
   for (const s of [-w, w]) {
-    b.beam(c, 0.34, at(s, 0, 0), at(s, HIGH, 0), 0.07, 10);
-    b.beam(c, 0.2, at(s, HIGH, 0), at(s, HIGH * 0.7, DEEP), 0.05, 8);
-    b.beam(c, 0.2, at(s, HIGH * 0.7, DEEP), at(s, 0, DEEP), 0.05, 8);
-    b.beam(c, 0.16, at(s, 0.15, 0), at(s, 0.15, DEEP), 0.04, 6);
     for (const y of [1.6, 3.2]) {
       b.beam('#fff6e6', 0.05, at(s, y, 0), at(s, y, DEEP), 0, 4);
     }
   }
-  b.beam(c, 0.34, at(-w, HIGH, 0), at(w, HIGH, 0), 0.07, 10);
-  b.beam(c, 0.2, at(-w, HIGH * 0.7, DEEP), at(w, HIGH * 0.7, DEEP), 0.05, 8);
-  b.beam(c, 0.16, at(-w, 0.15, DEEP), at(w, 0.15, DEEP), 0.04, 6);
   // a wide stripe on the ground, so the mouth reads from far away
   b.beam(c, 0.18, at(-w, 0.06, -0.6), at(w, 0.06, -0.6), 0, 6);
   for (let l = -w + 1.1; l < w; l += 1.1) {
@@ -51,7 +43,7 @@ export function drop() {
   }
   for (const o of [...view.balls, ...view.rings, ...view.goals]) {
     o.removeFromParent();
-    o.traverse((m) => m.geometry?.dispose());
+    o.traverse((m) => m.userData.shared || m.geometry?.dispose());
   }
   for (const o of view.rings) {
     o.material.dispose();
@@ -74,10 +66,7 @@ export function build() {
     return m;
   };
   setView({
-    balls: [
-      ballMesh(['#e8333f', '#fff6e6', '#4be1ff', '#fff6e6', '#ffcb1f', '#fff6e6'], '#fff6e6'),
-      ballMesh(['#ffcb1f', '#ffe680', '#ff9a1f', '#ffcb1f', '#ffe680', '#ff9a1f'], '#fff6e6'),
-    ],
+    balls: [sculpted('modes_ball'), sculpted('modes_goldball')],
     rings: [ring('#fff6e6'), ring('#ffcb1f')],
     goals: goals.map((g, t) => goalMesh(g, col(t))),
   });

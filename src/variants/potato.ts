@@ -46,6 +46,7 @@ import { grow, shove, boom, win, run, shrink, may, alarm, standing } from './pot
 import { bombTitle, make, place, carrierText } from './potato/bomb.ts';
 
 export default {
+  sculpts: ['modes'],
   on: {
     pbomb(d) {
       const at = d.v?.[0],
