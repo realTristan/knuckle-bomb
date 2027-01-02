@@ -22,6 +22,12 @@ import skater from './skater.js';
 import mannequin from './mannequin.js';
 import guard from './guard.js';
 import bigfoam from './bigfoam.js';
+import crawler from './crawler.js';
+import screamer from './screamer.js';
+import shield from './shield.js';
+import bomber from './bomber.js';
+import torch from './torch.js';
+import mite from './mite.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam];
+export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite];
