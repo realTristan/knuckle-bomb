@@ -1,8 +1,9 @@
 // Junkyard: canyons of crushed cars with a way over the top, a crane that swings a wreck, a press that never stops,
 // a bus on its side, tyres that bounce and an office on stilts to look out from. Rust, teal, mustard and iron.
-import { Matrix4, Quaternion, TorusGeometry, Euler } from 'three';
+import { Matrix4, Quaternion, Euler } from 'three';
 import { V } from '../../core.ts';
-import { Batch, Plan, rise, blockAt, hash, mats, CREAM } from '../../world/build.ts';
+import { Batch, Plan, thing, rise, blockAt, hash, mats, CREAM } from '../../world/build.ts';
+import { need } from '../../things.ts';
 import { Many } from '../../world/props.look.ts';
 import { IRON, STEEL, PLANK, LAMP, LINE, flat, disc, frame, word } from './kit.ts';
 
@@ -204,21 +205,11 @@ export default {
   // what sits on the wall: cars that did not fit
   top(b, x, l, n) {
     const c = PAINTS[(n * 2 + 1) % 5],
-      tip = ((n % 3) - 1) * 0.05,
       w = l - 0.5;
-    b.box(c[0], w, 0.42, 1.05, x, 3.24, 0, 0.04, [0, 0, tip]);
     if (w > 2) {
-      b.box(PANE, w * 0.45, 0.3, 0.9, x + (n % 2 ? 0.3 : -0.3), 3.58, 0, 0.04, [0, 0, tip]);
-    }
-    if (w > 2) {
-      b.box(c[1], w * 0.38, 0.1, 0.96, x + (n % 2 ? 0.3 : -0.3), 3.77, 0, 0.03, [0, 0, tip]);
-    }
-    if (w > 1) {
-      for (const s of [-1, 1]) {
-        for (const v of [-0.53, 0.53]) {
-          b.thing('shared_wheel', x + s * w * 0.32, 3.2, v, Math.PI / 2, 0.39);
-        }
-      }
+      b.thing('zmotel_wallcar', x, 3, 0, n % 2 ? Math.PI : 0, w / 3.5, c[0]);
+    } else {
+      b.thing('zmotel_fender', x, 3.08, 0, n, 1.2);
     }
   },
   spawns: [
@@ -269,6 +260,7 @@ export default {
     { k: 'glass', x: -9, z: -66 },
   ],
   plans() {
+    need('zmotel', 'extra', 'landmarks');
     wheels = [];
     return [scrap(), works()];
   },
@@ -338,16 +330,13 @@ export default {
         if (k < 0.25) {
           b.thing('shared_wheel', u, 0.17, v, [r() * 0.3, 0, Math.PI / 2], 0.71);
         } else {
-          b.box(
-            [RUST[0], TEAL[0], IRON, GOLD[1]][i % 4],
-            0.35 + r() * 0.7,
-            0.1 + r() * 0.25,
-            0.25 + r() * 0.5,
+          b.thing(
+            ['zmotel_spring', 'zmotel_fender', 'zmotel_sink', 'zmotel_fender'][i % 4],
             u,
-            0.1 + r() * 0.16,
+            0,
             v,
-            0.03,
-            [r() - 0.5, r() * 3, r() - 0.5],
+            r() * 6.3,
+            0.7 + r() * 0.45,
           );
         }
       }
@@ -387,14 +376,7 @@ export default {
       [-24, -81, 20],
       [26.5, -72, 25],
     ]) {
-      b.add(new TorusGeometry(1.5, 0.42, 7, 18).rotateX(Math.PI / 2), RUBBER, b.at(x, 0.26, z), 0.05);
-      for (let i = 0; i < 12; i++) {
-        const a = i * 0.524;
-        b.box('#4a3f66', 0.34, 0.12, 0.7, x + Math.sin(a) * 1.5, 0.66, z + Math.cos(a) * 1.5, 0, a);
-      }
-      disc(g, GOLD[0], 1.15, x, z, 0.08, 18);
-      disc(g, IRON, 0.8, x, z, 0.085, 18);
-      disc(g, GOLD[0], 0.4, x, z, 0.09, 14);
+      b.thing('zmotel_bouncer', x, 0, z, up);
       m.pads.push({ p: V(x, 0, z), r: 1.5, up });
     }
 
@@ -421,7 +403,7 @@ export default {
       H = 19,
       tip = V(-0.5, H, -61.5),
       back = V(CX + (CX - tip.x) * 0.42, H, CZ + (CZ - tip.z) * 0.42);
-    b.box(STEEL, 3.6, 0.7, 3.6, CX, 0.35, CZ, 0.07);
+    b.thing('landmarks_foot', CX, 0, CZ, 0, 0.75);
     post(CX, CZ, 1.5, H);
     const foot = [
       [-1, -1],
@@ -467,42 +449,18 @@ export default {
     b.beam(IRON, 0.06, [CX, H + 4, CZ], at(-0.4, H + 0.2, 0), 0, 4);
     b.beam(GOLD[0], 0.2, [CX, H, CZ], [CX, H + 4, CZ], 0.05, 6);
     const yaw = Math.atan2(tip.x - CX, tip.z - CZ);
-    b.box(IRON, 2.2, 1.7, 1.9, back.x, H - 0.5, back.z, 0.08, yaw);
-    // the cab: somebody left the light on
-    const cab = at(0.08, H - 1.35, 2.6);
-    b.box(TEAL[0], 1.9, 2, 2.2, cab[0], cab[1], cab[2], 0.08, yaw);
-    b.box(CREAM, 2.1, 0.18, 2.4, cab[0], cab[1] + 1.1, cab[2], 0.04, yaw);
-    lights.box(
-      LAMP,
-      1.5,
-      0.9,
-      0.12,
-      cab[0] + Math.sin(yaw) * 1.12,
-      cab[1] + 0.2,
-      cab[2] + Math.cos(yaw) * 1.12,
-      0,
-      yaw,
-    );
-    const beacon = new Batch().ball('#ff6a4a', 0.35, CX, H + 4.25, CZ, 0, 1, 8).mesh(glow);
+    b.thing('landmarks_weights', back.x, H + 0.35, back.z, yaw, 0.78);
+    // the cab, and the one who should be driving
+    b.thing('landmarks_cab', ...at(0.08, H - 2.35, 2.6), yaw);
+    b.thing('zmotel_beacon', CX, H + 4.25, CZ);
+    const beacon = thing('zmotel_lens', '#ff6a4a');
+    beacon.position.set(CX, H + 4.27, CZ);
     root.add(odd(beacon, 3));
     // what swings: cable, magnet, chains and the car, from the end of the arm
     const hook = new Batch(),
       spark = new Batch();
     hook.beam(IRON, 0.09, [0, 0, 0], [0, -9.6, 0], 0.03, 5);
-    hook.cyl(RUST[1], 0.5, 0.9, 0.6, 0, -9.9, 0, 0.05, 12);
-    hook.cyl(IRON, 1.7, 1.7, 0.8, 0, -10.6, 0, 0.07, 16);
-    hook.cyl(GOLD[0], 1.74, 1.74, 0.22, 0, -10.5, 0, 0, 16);
-    hook.box(TEAL[0], 4.4, 0.75, 1.9, 0, -11.55, 0, 0.07, [0, 0.25, 0.12]);
-    hook.box(PANE, 2, 0.6, 1.7, -0.1, -12.2, 0, 0.06, [0, 0.25, 0.12]);
-    hook.box(TEAL[1], 1.7, 0.14, 1.76, -0.2, -12.55, -0.02, 0.04, [0, 0.25, 0.12]);
-    for (const [u, v] of [
-      [-1.5, -0.95],
-      [1.5, -0.95],
-      [-1.5, 0.95],
-      [1.5, 0.95],
-    ]) {
-      hook.thing('shared_wheel', u + v * 0.25, -11.9 + u * 0.12, v - u * 0.25, Math.PI / 2 + 0.25, 0.575);
-    }
+    hook.thing('zmotel_magnet', 0, -9.6, 0).thing('zmotel_hookcar', 0, -11, 0, 0.25);
     for (const s of [-1, 1]) {
       spark.ball('#8ff4ff', 0.17, s * 1.75, -10.9, 0, 0, 1, 6);
     }
@@ -525,31 +483,21 @@ export default {
       [-2, -0.9],
       [2.1, 1],
     ]) {
-      b.cyl(RUBBER, 0.45, 0.45, 0.14, PX + u, 0.17, PZ + v, 0.04, 10);
+      b.thing('shared_wheel', PX + u, 0.12, PZ + v, [u, 0, Math.PI / 2], 0.52);
     }
     for (const s of [-1, 1]) {
       const x = PX + s * 4.2;
-      b.box(TEAL[0], 1.4, 9, 2, x, 4.5, PZ, 0.09);
-      b.box(IRON, 1.9, 0.6, 2.6, x, 0.3, PZ, 0.05);
-      for (let i = 0; i < 4; i++) {
-        b.box(i % 2 ? GOLD[0] : RUBBER, 1.46, 0.36, 2.06, x, 1 + i * 0.36, PZ, 0);
-      }
+      b.thing('zmotel_presspost', x, 0, PZ);
       post(x, PZ - 0.45, 0.8, 9);
       post(x, PZ + 0.45, 0.8, 9);
-      b.cyl(IRON, 0.3, 0.36, 0.3, x, 9.15, PZ, 0.04, 8);
-      root.add(odd(new Batch().ball('#ffb02e', 0.38, x, 9.55, PZ, 0, 1, 8).mesh(glow), 5 + s * 4));
+      b.thing('zmotel_beacon', x, 9.8, PZ);
+      const lens = thing('zmotel_lens');
+      lens.position.set(x, 9.82, PZ);
+      root.add(odd(lens, 5 + s * 4));
     }
-    b.box(TEAL[1], 10, 1.5, 2.4, PX, 8.2, PZ, 0.09);
-    b.cyl(IRON, 0.75, 0.75, 1.4, PX, 9.6, PZ, 0.06, 12);
+    b.thing('zmotel_pressbeam', PX, 8.2, PZ);
     const head = new Batch();
-    head.box(IRON, 6.6, 1.1, 3.6, 0, 0, 0, 0.09);
-    head.box(GOLD[0], 6.66, 0.3, 3.66, 0, -0.22, 0, 0);
-    for (let i = 0; i < 6; i++) {
-      for (const v of [-1.84, 1.84]) {
-        head.box(RUBBER, 0.45, 0.3, 0.04, -2.6 + i * 1.05, -0.22, v, 0);
-      }
-    }
-    head.cyl(STEEL, 0.34, 0.34, 4, 0, 2.4, 0, 0.05, 10);
+    head.thing('zmotel_presshead', 0, 0, 0);
     const ram = head.mesh(mats.decor, true);
     ram.position.set(PX, 6, PZ);
     root.add(ram);
@@ -591,19 +539,7 @@ export default {
     ]);
     const shop = new Batch();
     for (let i = 0; i < 7; i++) {
-      shop.cyl(
-        i % 3 ? STEEL : GOLD[0],
-        0.42,
-        0.42,
-        0.1,
-        -31.6 + i * 1.05,
-        2.5 + (i % 2) * 0.3,
-        -46.96 - 0.14,
-        0.03,
-        10,
-        [Math.PI / 2, 0, 0],
-      );
-      shop.ball(CREAM, 0.13, -31.6 + i * 1.05, 2.5 + (i % 2) * 0.3, -47.2, 0, 1, 6);
+      shop.thing('zmotel_hubcap', -31.6 + i * 1.05, 2.5 + (i % 2) * 0.3, -47.08, Math.PI, 1, i % 3 ? STEEL : GOLD[0]);
     }
     hang(shop.mesh(mats.decor), [
       [-31, 2, -47],
@@ -621,14 +557,14 @@ export default {
     under.beam(RUST[1], 0.13, [4, 2, -83.8], [12, 2.3, -83.8], 0.03, 6);
     for (const y of [1, 3]) {
       for (const x of [1.96, 14.04]) {
-        eyes.ball('#fff0b0', 0.2, x, y, -84.5, 0, 1, 8);
+        eyes.thing('zmotel_headlamp', x, y, -84.5, x < 8 ? -Math.PI / 2 : Math.PI / 2);
       }
     }
     hang(under.mesh(mats.decor, true), [
       [4, 1, -85],
       [12, 3, -85],
     ]);
-    hang(eyes.mesh(glow), [
+    hang(eyes.mesh(mats.decor), [
       [2, 1, -85],
       [13, 1, -85],
     ]);
@@ -636,63 +572,34 @@ export default {
     // ---------- the dog. Nobody has seen more of it than this
     const DX = -20.5,
       DZ = -89.6;
-    b.box(RUST[0], 2.4, 1.8, 2, DX, 0.9, DZ, 0.07);
-    b.box(IRON, 2, 0.2, 2.5, DX - 0.65, 2.15, DZ, 0.04, [0, 0, 0.62]);
-    b.box(IRON, 2, 0.2, 2.5, DX + 0.65, 2.15, DZ, 0.04, [0, 0, -0.62]);
-    b.box('#150e22', 1.2, 1.2, 0.1, DX, 0.6, DZ + 1.01, 0);
+    b.thing('zmotel_kennel', DX, 0, DZ);
     post(DX, DZ, 1.3, 2.4);
-    const dog = new Batch();
-    for (const s of [-0.22, 0.22]) {
-      dog.ball('#a6ff5c', 0.1, DX + s, 0.85, DZ + 1.09, 0, 1, 6);
-    }
-    root.add(odd(dog.mesh(glow), 17));
-    for (let i = 0; i < 9; i++) {
-      b.add(
-        new TorusGeometry(0.16, 0.045, 4, 8),
-        STEEL,
-        b.at(
-          DX + 0.7 + i * 0.27,
-          0.06 + (i % 2) * 0.07,
-          DZ + 1.4 + Math.sin(i * 0.9) * 0.35,
-          i % 2 ? 0 : Math.PI / 2,
-          0,
-          0,
-        ),
-      );
-    }
-    b.cyl('#e0525f', 0.5, 0.34, 0.25, DX + 2.4, 0.13, DZ + 1.7, 0.03, 10);
+    const dog = thing('zmotel_dogeyes', '', false);
+    dog.position.set(DX, 0.85, DZ + 1.07);
+    root.add(odd(dog, 17));
+    b.thing('zmotel_dogchain', DX + 0.65, 0, DZ + 1.4);
+    b.thing('zmotel_bowl', DX + 2.4, 0, DZ + 1.7);
     for (const [u, v, a] of [
       [-1.7, 1.6, 0.4],
       [1.9, 2.6, 1.9],
     ]) {
-      b.beam(
-        CREAM,
-        0.08,
-        [DX + u - Math.cos(a) * 0.4, 0.09, DZ + v - Math.sin(a) * 0.4],
-        [DX + u + Math.cos(a) * 0.4, 0.09, DZ + v + Math.sin(a) * 0.4],
-        0.03,
-        5,
-      );
-      for (const s of [-1, 1]) {
-        b.ball(CREAM, 0.14, DX + u + Math.cos(a) * 0.4 * s, 0.1, DZ + v + Math.sin(a) * 0.4 * s, 0.03, 1, 6);
-      }
+      b.thing('zmotel_bone', DX + u, 0, DZ + v, -a);
     }
     m.labels.push({ t: 'BEWARE', c: LINE, x: DX, y: 2.9, z: DZ + 1.3, w: 3 });
 
     // ---------- small stories: a bath on the canyon wall with its duck, a traffic light nobody obeys
     const bath = new Batch();
-    bath.box(CREAM, 2.2, 0.7, 1.2, -31, 5.45, -75, 0.06);
-    bath.box('#8fdcea', 1.9, 0.06, 0.9, -31, 5.82, -75, 0);
-    bath.thing('extra_duck', -31.15, 5.83, -75, Math.PI / 2, 0.65);
+    bath.thing('zmotel_tub', -31, 5.08, -75, Math.PI / 2, 0.9);
+    bath.thing('extra_duck', -31.15, 5.7, -75, Math.PI / 2, 0.65);
     hang(bath.mesh(mats.decor, true), [
       [-32, 4, -75],
       [-31, 4, -75],
     ]);
-    b.cyl(IRON, 0.12, 0.16, 4.4, -10.4, 2.2, -79, 0.04, 7);
+    b.thing('zmotel_trafficlight', -10.4, 0, -79);
     post(-10.4, -79, 0.18, 4.4);
-    b.box(RUBBER, 0.7, 1.8, 0.6, -10.4, 5, -79, 0.06, [0, 0, 0.24]);
-    ['#5a3040', '#5a4a30'].forEach((c, i) => b.ball(c, 0.2, -10.4 - 0.13 + i * 0.13, 5.5 - i * 0.52, -78.68, 0, 1, 8));
-    const green = new Batch().ball('#a6ff5c', 0.22, -10.16, 4.46, -78.68, 0, 1, 8).mesh(glow);
+    const green = thing('zmotel_lens', '#a6ff5c', false);
+    green.position.set(-10.16, 4.46, -78.68);
+    green.scale.setScalar(0.6);
     root.add(odd(green, 26));
 
     // ---------- light: bulbs strung from the crane to the office and the shop end, and lamps
@@ -705,15 +612,14 @@ export default {
       wire.rope(RUBBER, 0.03, a, c, 1.2, 8);
       for (let i = 1; i < n; i++) {
         const t = i / n;
-        lights.ball(
-          [LAMP, '#ff8a5c', '#8ff4ff'][i % 3],
-          0.17,
+        b.thing(
+          'zmotel_bulb',
           a[0] + (c[0] - a[0]) * t,
           a[1] + (c[1] - a[1]) * t - Math.sin(t * Math.PI) * 1.2 - 0.2,
           a[2] + (c[2] - a[2]) * t,
           0,
-          1.2,
-          6,
+          1.1,
+          [LAMP, '#ff8a5c', '#8ff4ff'][i % 3],
         );
       }
     }
