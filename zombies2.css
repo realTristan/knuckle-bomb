@@ -1,12 +1,12 @@
 /* Zombies: the shop of a run (js/zombies/shop.js). The rest of the Zombies look is at the end of style.css */
 .zs-purse{display:inline-flex;align-items:center;gap:4px;font:400 15px/1 var(--big);color:var(--yel)}.zs-purse[hidden]{display:none}.zs-purse svg{width:16px;height:16px}
-/* a pink vending machine with a face. --w is one tile, and everything else follows it */
-.zs-panel{--w:min(112px,calc((100vw - 100px) / 7),calc((100vh - 312px) / 1.64));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;box-sizing:border-box;width:calc(var(--w) * 7 + 84px);padding:8px 10px 10px;border:4px solid var(--ink);border-radius:24px 24px 16px 16px;background:#ee2f78;box-shadow:inset 0 5px 0 #ff7aa8,inset 0 -8px 0 #b81e5e,0 8px 0 var(--ink),0 18px 40px #0008;color:#fff;animation:zs-in .22s cubic-bezier(.3,1.6,.5,1)}
+/* a pink vending machine with a face, the same in a break and in a wave. --w is one tile, and everything else follows it */
+.zs-panel{--w:min(112px,calc((100vw - 142px) / 7),calc((100vh - 330px) / 2.1));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;box-sizing:border-box;width:calc(var(--w) * 7 + 126px);padding:12px 14px 18px;border:4px solid var(--ink);border-radius:24px 24px 16px 16px;background:#ee2f78;box-shadow:inset 0 5px 0 #ff7aa8,inset 0 -8px 0 #b81e5e,0 8px 0 var(--ink),0 18px 40px #0008;color:#fff;animation:zs-in .22s cubic-bezier(.3,1.6,.5,1)}
 #hud .zs-panel,#hud .zs-panel *{pointer-events:auto}
 #hud .zs-panel .zs-drop{pointer-events:none;position:absolute;z-index:3;filter:drop-shadow(0 4px 0 #0007)}
 .zs-panel[hidden]{display:none}
 @keyframes zs-in{from{scale:.7;opacity:0}}
-.zs-top{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-width:0}
+.zs-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-width:0}
 .zs-face{width:66px;height:44px;flex:none;overflow:visible}.zs-eyes{transition:transform .15s}.zs-jaw{transform-origin:48px 33px}
 .zs-chew .zs-jaw{animation:zs-chew .2s 3}@keyframes zs-chew{50%{transform:scaleY(.25)}}
 .zs-say{position:relative;flex:1;min-width:0;padding:7px 10px;border-radius:12px;background:#fff6e6;color:var(--ink);font:400 14px/1.1 var(--big);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:none}
@@ -14,47 +14,35 @@
 .zs-clock{position:relative;display:flex;align-items:center;gap:5px;flex:none;overflow:hidden;min-width:66px;padding:7px 10px 11px;border-radius:12px;background:var(--ink);font:400 20px/1 var(--big)}.zs-clock[hidden]{display:none}.zs-clock svg{width:22px;height:22px}
 .zs-clock i{position:absolute;left:0;right:0;bottom:0;height:5px;background:#4be1ff;transform-origin:0 50%}.zs-clock.late{color:#ff8fb8;animation:throb .5s infinite alternate}.zs-clock.late i{background:#ff4d7e}
 .zs-panel .zs-x{width:40px;min-height:40px;border-radius:14px;flex:none}.zs-x svg{width:18px;height:18px}
-.zs-shelves{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;padding:6px 0 10px;border:3px solid var(--ink);border-radius:14px;background:#241a38}
-.zs-shelf h4{margin:0 0 4px;text-align:center;font:400 11px/1 var(--big);color:var(--dim);text-transform:uppercase}
-.zs-shelf>div{display:flex;justify-content:center;gap:5px;padding-bottom:5px;border-bottom:4px solid #8d93a8}
-.zs-panel .zs-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;box-sizing:border-box;width:var(--w);min-width:0;padding:2px 2px 4px;border:3px solid var(--ink);border-radius:12px;background:#4a3590;color:#fff;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.zs-shelves{display:flex;flex-wrap:wrap;gap:22px 26px;padding:16px 12px 20px;border-radius:16px;background:#241a38}
+.zs-shelf h4{margin:0 0 9px 3px;text-align:left;font:400 15px/1 var(--big);color:#fff}
+.zs-shelf>div{display:flex;justify-content:center;gap:8px}
+.zs-panel .zs-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;box-sizing:border-box;width:var(--w);min-width:0;padding:5px 2px 8px;border-radius:13px;background:#4a3590;color:#fff;cursor:pointer}
 .zs-shelf.me .zs-item{background:#2d5fa8}.zs-shelf.trap .zs-item{background:#8a3d55}
 .zs-art{width:100%;aspect-ratio:232/190}.zs-art canvas{display:block;width:100%;height:100%;object-fit:contain}
 .zs-item.sel .zs-art{animation:zs-wob .6s ease-in-out infinite alternate}@keyframes zs-wob{from{rotate:-6deg;scale:1.05}to{rotate:6deg;scale:1.14}}
 .zs-item>b{font:400 clamp(9px,calc(var(--w) * .12),13px)/1.1 var(--big);white-space:nowrap}
 .zs-item>small{font:700 clamp(10px,calc(var(--w) * .12),12px)/1.15 Figtree,sans-serif;white-space:nowrap;color:#e6dcff}
 .zs-item>strong{display:flex;align-items:center;justify-content:center;gap:2px;height:18px;margin-top:1px;font:400 15px/1 var(--big);color:var(--yel);white-space:nowrap}.zs-item>strong svg{width:15px;height:15px}.zs-item strong i{font-style:normal}
-.zs-item strong span{margin-left:3px;font:800 10px/1 Figtree,sans-serif;color:#ffd0e0}
 .zs-panel .zs-item.dear{background:#3a2f52}.zs-item.dear>strong{color:#ff8fb8}.zs-item.dear .zs-art{filter:saturate(.35) brightness(.8)}
 .zs-panel .zs-item.no{background:#2d2348}.zs-item.no .zs-art{filter:grayscale(1) brightness(.65)}.zs-item.no>:is(b,small){color:#b9aed6}
 .zs-item>u{position:absolute;left:50%;top:32%;translate:-50% 0;rotate:-9deg;padding:3px 5px;border:2px solid var(--ink);border-radius:7px;background:#fff6e6;color:var(--ink);font:400 clamp(9px,calc(var(--w) * .11),12px)/1 var(--big);text-decoration:none;white-space:nowrap;text-shadow:none}.zs-item>u:empty{display:none}
-.zs-item>kbd,.zs-item>em{position:absolute;z-index:1;top:3px;font:400 11px/14px var(--big);font-style:normal;text-shadow:none}
-.zs-item>kbd{left:3px;min-width:14px;height:auto;padding:0 2px;border-radius:5px;background:#fff;color:var(--ink);box-shadow:none}
-.zs-item>em{right:3px;display:flex;align-items:center;gap:2px;padding:0 3px;border-radius:5px;background:var(--ink);color:#fff}.zs-item>em svg{width:10px;height:10px}.zs-item>:is(kbd,em):empty{display:none}
-.zs-panel .zs-item.sel{border-color:var(--yel);box-shadow:0 0 0 3px var(--yel),0 3px 0 3px var(--ink)}
+.zs-item>em{position:absolute;z-index:1;top:6px;font:400 11px/14px var(--big);font-style:normal;text-shadow:none}
+.zs-item>em{right:6px;display:flex;align-items:center;gap:2px;padding:0 3px;border-radius:5px;background:var(--ink);color:#fff}.zs-item>em svg{width:10px;height:10px}.zs-item>em:empty{display:none}
+.zs-panel .zs-item.sel{box-shadow:0 0 0 4px var(--yel)}
 .zs-panel .zs-item.zs-nope{animation:zs-nope .35s}@keyframes zs-nope{20%{translate:-6px 0}45%{translate:5px 0}70%{translate:-3px 0}}
 .zs-panel.zs-shake{animation:zs-shake .35s .4s}@keyframes zs-shake{20%{translate:-7px 3px;rotate:-1deg}45%{translate:6px -2px;rotate:1deg}70%{translate:-3px 1px}}
 .zs-panel .zs-item.zs-sold{animation:zs-sold .4s}@keyframes zs-sold{40%{scale:1.15;filter:brightness(1.5)}}
-/* the slot: what the pick does, what stands out there, how to choose */
-.zs-tray{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin-top:6px;padding:5px 10px;border-radius:12px;background:var(--ink)}
-.zs-what{grid-column:1/-1;margin:0;font:700 13px/1.2 Figtree,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zs-what b{margin-right:8px;font:400 1em/1.2 var(--big);color:var(--yel)}
+/* the slot: what the pick does, what stands out there */
+.zs-tray{display:flex;align-items:center;gap:12px;min-height:40px;box-sizing:border-box;margin-top:12px;padding:5px 14px;border-radius:12px;background:var(--ink)}
+.zs-what{flex:1;min-width:0;margin:0;font:700 15px/1.2 Figtree,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zs-what b{margin-right:8px;font:400 1em/1.2 var(--big);color:var(--yel)}
 .zs-out{display:flex;gap:4px;min-width:0;height:26px;overflow:hidden}.zs-out span{display:flex;align-items:center;gap:2px;flex:none;padding:0 4px;border-radius:7px;background:var(--soft);font:400 12px/1 var(--big)}.zs-out canvas{width:29px;height:24px}.zs-out .last{background:#5c1740;animation:throb .7s infinite alternate}
-.zs-how{display:flex;align-items:center;justify-content:flex-end;gap:12px;font:400 12px/1 var(--big);white-space:nowrap}.zs-how span{display:inline-flex;align-items:center;gap:4px}
-.zs-how kbd{display:grid;place-items:center;min-width:20px;height:20px;padding:0 3px;border-radius:7px;background:#fff;color:var(--ink);font:400 12px/1 var(--big);box-shadow:none}.zs-how>span>svg{width:20px;height:20px}.zs-how kbd svg{width:12px;height:12px}
-@media (max-height:440px){.zs-panel{--w:min(112px,calc((100vw - 100px) / 7),calc((100vh - 254px) / 1.3));padding:6px 8px 8px}.zs-art{aspect-ratio:232/150}.zs-tray{grid-template-columns:minmax(0,1fr) auto auto}.zs-tray .zs-what{grid-column:auto;white-space:normal;max-height:26px;font-size:11px;line-height:13px}.zs-out{max-width:190px}.zs-top{margin-bottom:4px}.zs-face{width:52px;height:35px}.zs-shelf h4{display:none}.zs-shelves{padding:5px 0;row-gap:5px}.zs-tray{margin-top:4px;padding:3px 8px;gap:2px 8px}.zs-top .zs-purse{font-size:24px}.zs-top .zs-purse svg{width:26px;height:26px}}
-@media (max-width:620px) and (orientation:portrait){.zs-panel{--w:min(100px,calc((100vw - 60px) / 4),calc((100vh - 360px) / 4));width:calc(var(--w) * 4 + 48px)}.zs-shelf>div{flex-wrap:wrap}.zs-face{display:none}.zs-how{display:none}.zs-out{grid-column:1/-1}}
-/* a wave is on: a small strip at the top, so one sees what comes */
-.zs-panel.fight{top:6px;transform:translateX(-50%);width:min(680px,calc(100% - 12px));padding:5px 7px 9px}
-.touch .zs-panel.fight{left:6px;transform:none;width:min(680px,calc(100% - 80px))}
-.fight .zs-top{margin-bottom:4px;justify-content:flex-end}.fight .zs-face,.fight .zs-shelf h4,.fight .zs-tray,.fight .zs-item>:is(small,em),.fight .zs-item strong span{display:none}
-.fight .zs-say{padding:4px 8px;font-size:12px}.fight .zs-top .zs-purse{font-size:20px}.fight .zs-top .zs-purse svg{width:20px;height:20px}.zs-panel.fight .zs-x{width:32px;min-height:32px}
-.fight .zs-shelves{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:4px}.fight :is(.zs-shelf,.zs-shelf>div){display:contents}
-.zs-panel.fight .zs-item{display:grid;grid-template-columns:34px minmax(0,1fr);align-content:center;justify-items:start;column-gap:2px;width:auto;height:40px;padding:0 2px}
-.fight .zs-art{grid-row:1/3;align-self:center}.fight .zs-item>b{font-size:9px;max-width:100%;overflow:hidden}.fight .zs-item>strong{height:16px;font-size:13px}.fight .zs-item>u{left:17px;top:12px;font-size:8px;padding:1px 2px}.fight .zs-item>kbd{left:0;top:0;font-size:9px;line-height:11px}
-@media (max-width:620px){.zs-panel.fight .zs-shelves{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-height:680px){.zs-panel{--w:min(112px,calc((100vw - 142px) / 7),calc((100vh - 300px) / 1.9))}.zs-shelves{row-gap:16px;padding:12px 12px 14px}}
+@media (max-height:440px){.zs-panel{--w:min(112px,calc((100vw - 112px) / 7),calc((100vh - 288px) / 1.32));width:calc(var(--w) * 7 + 92px);padding:7px 9px 11px}.zs-item>small{display:none}.zs-art{aspect-ratio:232/150}.zs-top{margin-bottom:7px}.zs-face{width:52px;height:35px}.zs-shelf h4{margin-bottom:5px;font-size:12px}.zs-shelf>div{gap:5px}.zs-shelves{padding:7px 9px 9px;gap:9px 18px}.zs-tray{margin-top:6px;min-height:28px;padding:3px 10px}.zs-what{font-size:13px}.zs-top .zs-purse{font-size:22px}.zs-top .zs-purse svg{width:24px;height:24px}}
+@media (max-width:620px) and (orientation:portrait){.zs-panel{--w:min(100px,calc((100vw - 70px) / 4),calc((100vh - 360px) / 6));width:calc(var(--w) * 4 + 66px)}.zs-shelf>div{flex-wrap:wrap}.zs-face{display:none}.zs-tray{flex-wrap:wrap}}
 /* the shop has the middle of the screen to itself */
 #hud.zs-open :is(.h-top,.h-tl,.h-tr){visibility:hidden}
-@media (max-height:680px),(max-width:960px){#hud.zs-open:has(.zs-panel:not(.fight)) :is(.h-low,.h-bm,.h-bl,.h-br){visibility:hidden}body:has(.zs-panel:not([hidden],.fight)) #touch button{visibility:hidden}}
+@media (max-height:800px),(max-width:960px){#hud.zs-open :is(.h-low,.h-bm,.h-bl,.h-br){visibility:hidden}body:has(.zs-panel:not([hidden])) #touch button{visibility:hidden}}
 .z-mark .z-shop{display:none}.z-mark.shop :is(i,.z-point){color:var(--yel)}.z-mark.shop .z-shop{display:block}.z-mark.shop :is(.z-head,.z-lift,.z-door){display:none}
 /* nothing on the screen in a fight is smaller than this (style.css says 12px) */
 #hud .z-man b{font-size:14px}

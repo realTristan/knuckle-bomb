@@ -37,8 +37,8 @@ const TRAPS = [4, 5, 6, 7, DECOY];   // which good each kind of trap is
 const SHELVES = [['me', 'Me'], ['up', 'Upgrades'], ['trap', 'Traps']];
 const FUSE = 12, LURE = 20;
 let G, api, group = null, map = null, glow = null;
-let from = null;               // where one stood when it opened
-let given = null, wheelT = 0, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
+let from = null;               // still: the keys were let go since it opened
+let given = null, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
 let S = fresh(), ui = null, open = false, sel = 0, hinted = null, botT = 0;
 const built = new Map();
 
@@ -109,8 +109,6 @@ function places() {
   }
 }
 export const spot = () => at;
-// for Esc: true if there was something to close
-export const leave = () => open && (show(false), true);
 export const taken = () => [api.hold(), at, ...slots].filter(Boolean);
 
 // ---------- books ----------
@@ -156,7 +154,7 @@ export function buy(p, i) {
 function deny(i, why) {
   G.audio?.ui?.('error');
   if (!open || !ui) return G.ui?.toast?.(why, '#ff8fb8');
-  say(why == 'Too poor' ? 'Broke!' : why);
+  say(why == 'Too poor' ? `Broke! ${price(G.me, i) - purse(G.me)} more` : why);
   jolt(ui.tiles[i], 'zs-nope');
 }
 // starts a CSS animation again
@@ -513,13 +511,6 @@ const FACE = '<svg class="zs-face" viewBox="0 0 96 64" aria-hidden="true"><g str
   + '<g class="zs-jaw"><path d="M12 33h72c0 14-14 24-36 24S12 47 12 33z" fill="#1c1230"/><path d="M34 54c3-9 25-9 28 0-8 3-20 3-28 0z" fill="#ff7aa8" stroke="none"/>'
   + '<path d="M17 34l5 8 6-8 6 8 7-8 7 8 7-8 7 8 6-8 6 8 5-8z" fill="#fff6e6" stroke-width="1.5"/></g></g>'
   + '<g class="zs-eyes" fill="#1c1230"><circle cx="30" cy="17" r="6"/><circle cx="66" cy="17" r="6"/></g></svg>';
-const key = k => `<kbd>${k}</kbd>`;
-const HOW = {
-  keys: `<span>${icon('wheel', '')}Pick</span><span>${icon('lmb', '')}Buy</span><span>${key('E')}Close</span>`,
-  fight: `<span>${key('1')}${key('0')}Buy</span><span>${key('E')}Close</span>`,
-  pad: `<span>${key(svg('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>'))}Pick</span><span>${key('X')}Buy</span><span>${key('B')}Close</span>`,
-  touch: '<span>Tap to buy</span>',
-};
 function buildUi() {
   const hud = document.querySelector('#hud'), info = hud?.querySelector('.z-info');
   if (!info) return false;
@@ -530,10 +521,10 @@ function buildUi() {
     + `<span class="zs-purse">${BANANA}<b></b></span><span class="zs-clock">${icon('clock', '')}<b></b><i></i></span>`
     + `<button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (Esc)">${icon('cross', '')}</button></div>`
     + '<div class="zs-shelves">' + SHELVES.map(([g, name]) => `<div class="zs-shelf ${g}"><h4>${name}</h4><div>`
-      + ITEMS.map((q, i) => (q.g != g ? '' : `<button type="button" class="zs-item" data-i="${i}" data-snd="press"><kbd></kbd><em>${q.life ? icon('clock', '') + q.life : ''}</em><span class="zs-art"></span><b>${q.n}</b><small>${q.t}</small><strong></strong><u></u></button>`)).join('')
+      + ITEMS.map((q, i) => (q.g != g ? '' : `<button type="button" class="zs-item" data-i="${i}" data-snd="press"><em>${q.life ? icon('clock', '') + q.life : ''}</em><span class="zs-art"></span><b>${q.n}</b><small>${q.t}</small><strong></strong><u></u></button>`)).join('')
       + '</div></div>').join('') + '</div>'
-    // the slot at the bottom: what the pick does, what stands out there, and how to choose
-    + '<div class="zs-tray"><p class="zs-what"><b></b><span></span></p><div class="zs-out"></div><div class="zs-how"></div></div>';
+    // the slot at the bottom: what the one under the cursor does, and what stands out there
+    + '<div class="zs-tray"><p class="zs-what"><b></b><span></span></p><div class="zs-out"></div></div>';
   el.hidden = true;
   hud.append(el);
   const chip = document.createElement('span');
@@ -551,9 +542,9 @@ function buildUi() {
   }
   const q = s => el.querySelector(s);
   ui = {
-    el, chip, chipT: chip.lastChild, tiles, art, order: [...el.querySelectorAll('.zs-item')].map(b => +b.dataset.i),
-    x: q('.zs-x'), say: q('.zs-say'), money: q('.zs-top .zs-purse b'), clock: q('.zs-clock'), secs: q('.zs-clock b'), left: q('.zs-clock i'),
-    eyes: q('.zs-eyes'), face: q('.zs-face'), what: q('.zs-what b'), does: q('.zs-what span'), out: q('.zs-out'), how: q('.zs-how'),
+    el, chip, chipT: chip.lastChild, tiles, art, say: q('.zs-say'), order: [...el.querySelectorAll('.zs-item')].map(b => +b.dataset.i),
+    money: q('.zs-top .zs-purse b'), clock: q('.zs-clock'), secs: q('.zs-clock b'), left: q('.zs-clock i'),
+    eyes: q('.zs-eyes'), face: q('.zs-face'), what: q('.zs-what b'), does: q('.zs-what span'), out: q('.zs-out'),
   };
   return true;
 }
@@ -625,45 +616,27 @@ function show(v) {
   if (!ui) return;
   ui.el.hidden = !v;
   ui.el.parentNode.classList.toggle('zs-open', v);
+  G.input?.cursor?.(v);
   if (!v) { for (const c of ui.el.querySelectorAll('.zs-drop')) c.remove(); return; }
   const me = G.self();
   sel = (me && ui.order.find(i => !refusal(me, i))) ?? ui.order[0];
   say('Feed me!');
 }
-// number keys buy while it is open, and do not also swap the weapon. Arrows pick, Enter buys
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Esc closes it and does not also pause the game
 function onKey(e) {
-  if (!open || G.screen || !ui) return;
-  const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code), a = ARROWS[e.code], enter = e.code == 'Enter' || e.code == 'NumpadEnter';
-  // the arrows may be for walking, which matters more while a wave runs
-  if (e.code != 'Escape' && !n && !(a && lull()) && !enter) return;
+  if (!open || G.screen || e.code != 'Escape') return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (e.code == 'Escape') return show(false);
-  if (a) return move(...a);
-  if (e.repeat) return;
-  const i = n ? shown()[(+n[1] + 9) % 10] : sel;
-  if (i == null) return;
-  choose(i);
-  buy(G.self(), i);
+  show(false);
+  G.audio?.ui?.('back');
 }
-// with the mouse held by the game there is no cursor: the wheel picks and a click buys
+// so does a click beside it, which is no shot
 function onClick(e) {
-  if (!open || G.screen || !G.input?.locked || e.button != 0) return;
-  // in a wave a click is a shot: the shop gets out of the way
-  if (!lull()) return show(false);
+  if (!open || G.screen || G.input?.touch || e.target.closest?.('.zs-panel')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  buy(G.self(), sel);
-}
-function onWheel(e) {
-  if (!open || G.screen || !lull()) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  const now = performance.now();
-  if (now < wheelT || Math.abs(e.deltaY) < 4) return;
-  wheelT = now + 110;
-  move(Math.sign(e.deltaY), 0);
+  show(false);
+  G.audio?.ui?.('back');
 }
 const text = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const html = (e, v) => { if (e._h !== v) { e._h = v; e.innerHTML = v; } };
@@ -675,29 +648,21 @@ function draw(me) {
   ui.chip.hidden = D.phase == 'wait';
   if (!open || !me) return;
   text(ui.money, money);
-  // while a wave runs it hangs small at the top, out of the way, and there is no clock
-  const rest = D.phase == 'break', fight = !rest;
-  flag(ui.el, 'fight', fight);
+  const rest = D.phase == 'break', secs = rest ? Math.max(0, Math.ceil(D.until - G.time)) : 99;
   ui.clock.hidden = !rest;
-  const secs = rest ? Math.max(0, Math.ceil(D.until - G.time)) : 99;
   if (rest) {
     text(ui.secs, String(secs));
     ui.left.style.transform = `scaleX(${clamp((D.until - G.time) / Math.max(1, D.until - D.at), 0, 1).toFixed(3)})`;
-    flag(ui.clock, 'late', secs <= 3);
+    flag(ui.clock, 'late', secs <= 5);
   }
-  // no cursor while the game holds the mouse, so the button says the key
-  html(ui.x, G.input?.touch || !G.input?.locked && !G.input?.pad ? icon('cross', '') : key(G.input.pad ? 'B' : 'E'));
-  html(ui.how, HOW[G.input?.pad ? 'pad' : G.input?.touch ? 'touch' : fight ? 'fight' : 'keys']);
-  let n = 0;
   for (const i of ui.order) {
     const b = ui.tiles[i], q = ITEMS[i];
     const cost = price(me.id, i), why = refusal(me, i), dear = why == 'Too poor';
-    text(b.firstChild, ++n <= 10 && !G.input?.pad && !G.input?.touch ? String(n % 10) : '');
-    // dear: what is missing. Not to be had: why, stamped over it
-    html(b.querySelector('strong'), why && !dear ? '' : `${BANANA}<i>${cost}</i>` + (dear ? `<span>${cost - +money} more</span>` : ''));
+    // not to be had: why, stamped over it
+    html(b.querySelector('strong'), why && !dear ? '' : `${BANANA}<i>${cost}</i>`);
     text(b.querySelector('u'), why && !dear ? why : '');
-    if (q.max) { const lv = count(me.id, i); text(b.querySelector('em'), lv ? 'Lv ' + lv : ''); }
     if (i == 0) text(b.querySelector('small'), hard.on() ? 'Fill reserve' : q.t);
+    if (q.max) { const lv = count(me.id, i); text(b.querySelector('em'), lv ? 'Lv ' + lv : ''); }
     flag(b, 'dear', dear);
     flag(b, 'no', !!why && !dear);
     flag(b, 'sel', i == sel);
@@ -754,17 +719,17 @@ function hands(me) {
   const radio = may && !by ? secret.prompt(me) : null, crate = may && !by && !radio ? hard.crate(me) : null;
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
   // so does walking on or jumping: a fresh step, not the one that brought you here
-  if (open && lull()) {
+  if (open) {
     const walks = Math.hypot(I?.fwd || 0, I?.strafe || 0) > .3;
-    from ||= { p: me.p.clone(), still: false };
+    from ||= { still: false };
     if (!walks) from.still = true;
-    if (walks && from.still || I?.jumpHit || me.p.distanceTo(from.p) > 1.5) show(false);
+    if (walks && from.still || I?.jumpHit) show(false);
   }
-  // shooting closes it, whatever one shoots with
-  if (open && I?.fireHit && !lull()) show(false);
+  // and shooting, with a gamepad or a finger
+  if (open && I?.fireHit) show(false);
   hint(here && !open ? HINT : closed ? CLOSED : radio || crate);
   if (!may || !I || !I.useHit) return;
-  if (open) { if (I.pad) buy(me, sel); else show(false); }
+  if (open) { if (I.pad) buy(me, sel); }
   else if (here) { show(true); G.audio?.ui?.('press'); }
   else if (closed) { G.ui?.toast?.('Not yet', '#ff8fb8'); G.audio?.play?.('zombie_tin', { p: at }); boughtT = G.time; }
   else if (radio) secret.use(me);
@@ -870,5 +835,4 @@ export function init(g, a) {
   G.on('zup', d => { if (d.by === d.id) delete S.kit[d.id]; });
   addEventListener('keydown', onKey, true);
   addEventListener('mousedown', onClick, true);
-  addEventListener('wheel', onWheel, { capture: true, passive: false });
 }
