@@ -14,7 +14,7 @@ export function build() {
   const chips = (list, k) =>
     list.map((x, i) => `<button class="btn ph-chip" data-snd="press" data-${k}="${i}">${x[0]}</button>`).join('');
   PH.box.innerHTML = `<div class="ph-frame" aria-hidden="true"><b>Knuckle Bomb</b></div><i class="ph-light"></i>
-    <button class="btn white sq ph-x" data-snd="none" aria-label="Done">${CROSS}</button>
+    <button class="btn white sq ph-x" data-snd="back" aria-label="Done">${CROSS}</button>
     <div class="ph-panel">
       <p class="ph-hint"></p>
       <div class="ph-row" role="group" aria-label="Filter">${chips(FILTERS, 'f')}</div>

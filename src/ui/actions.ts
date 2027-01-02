@@ -76,9 +76,10 @@ export const ACT = {
   },
   async leave(b) {
     const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.mode == 'horror' || G.variant);
-    // Menu sits right beside Lobby, and the host takes the room's seat with them
+    // Menu sits right beside Lobby, and the host takes the room's seat with them. From pause too, unless the
+    // question below comes anyway
     if (
-      G.screen == 'results' &&
+      (G.screen == 'results' || (G.screen == 'pause' && !asks)) &&
       G.online &&
       G.isHost &&
       reals().length &&

@@ -302,6 +302,7 @@ export function init(g) {
   sheet.setAttribute('aria-label', 'Mode');
   sheet.onclick = (e) => {
     if (e.target == sheet) {
+      G.audio?.ui?.('back');
       shut();
     }
   };

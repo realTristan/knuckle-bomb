@@ -8,6 +8,18 @@ import { $, C, H, T, el } from './dom.ts';
 import { netLook } from './online.ts';
 import { UI } from './state.ts';
 
+// online the match goes on behind this page: say what is happening to you (ui.ts, every frame)
+export function goesOn() {
+  const me = G.self();
+  if (G.screen != 'pause' || !G.online || !me) {
+    return;
+  }
+  const hp = Math.max(0, Math.ceil(me.hp)),
+    line = $('.goeson');
+  T(line, me.alive ? `The game goes on. Health ${hp}` : 'The game goes on. You are out');
+  C(line, 'hurt', !me.alive || hp < 50);
+}
+
 // ---------- pause and the practice toys ----------
 export function pause() {
   const prac = G.mode == 'practice',

@@ -59,6 +59,10 @@ export function onNet({ status, why }) {
   } else if ((UI.asking || status == 'lobby') && G.screen != 'locker' && UI.cur != at) {
     G.setScreen(at);
   }
+  // in the menu locker the screen stays, so say it
+  else if (bad && G.screen == 'locker') {
+    toast(bad);
+  }
   // no room: back to where you can try again
   else if (bad && lobby() && !G.net?.room) {
     G.audio?.ui?.('error');

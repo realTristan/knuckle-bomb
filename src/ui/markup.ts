@@ -85,7 +85,7 @@ ${Object.entries(HALL)
     <div class="lset"><button class="mapb" type="button" data-act="maps" data-snd="open"></button><div class="withbots"><span>Bots</span><div class="seg" role="group" aria-label="Bots">${[['', 'Off'], ...PICKS.find((p) => p[0] == 'bots')[2]].map(([v, n]) => `<button type="button" data-lbots="${v}" data-snd="press">${n}</button>`).join('')}</div></div></div>
     <p class="hcmark" hidden>${HARD}</p><p class="rsay" role="status"></p>
     <div class="gorow"><button class="btn yel big" data-act="enter" data-snd="start">Start</button><button class="btn ink sq optb" data-act="opts" data-snd="open" aria-label="Match settings">${ico('dials')}</button></div><div class="opts" role="group" aria-label="Match settings" hidden></div></aside></div>
-<div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><button class="btn white" data-act="nomap" data-snd="back">Back</button><h2>Map</h2></header>
+<div id="maps" role="dialog" aria-label="Map" hidden><div class="sheet"><header class="top"><h2>Map</h2><button class="btn sq gl-x" type="button" data-act="nomap" data-snd="back" aria-label="Close">${icon('cross')}</button></header>
   ${picks('size')}
   <div class="scroll"><div class="maps"></div></div></div></div>
 <section class="screen pad" data-s="pad" hidden>

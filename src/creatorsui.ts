@@ -6,6 +6,7 @@ import * as C from './creators.ts';
 import * as pop from './pop.ts';
 import * as road from './road.ts';
 import { copyText } from './matchcode.ts';
+import { walk } from './transfer.ts';
 import { icon } from './icons.ts';
 import { ALL } from './skins/index.ts';
 import { STYLES, TITLES } from './names.ts';
@@ -447,7 +448,12 @@ const dialog = (label: string) => {
   p.hidden = true;
   p.setAttribute('role', 'dialog');
   p.setAttribute('aria-label', label);
-  p.addEventListener('click', (e) => e.target == p && shut(p));
+  p.addEventListener('click', (e) => {
+    if (e.target == p) {
+      G.audio?.ui?.('back');
+      shut(p);
+    }
+  });
   return p;
 };
 
@@ -468,6 +474,10 @@ export function init(g, menu: HTMLElement) {
         return;
       }
       if (e.code.startsWith('Arrow')) {
+        if (!e.isTrusted) {
+          e.preventDefault();
+          walk(p, e.code == 'ArrowUp' || e.code == 'ArrowLeft' ? -1 : 1);
+        }
         return e.stopImmediatePropagation();
       }
       if (e.code == 'Tab') {
