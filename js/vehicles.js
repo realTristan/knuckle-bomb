@@ -1091,7 +1091,8 @@ function swarm(v, dt) {
   const go = V(-a3.z * side2 * rr(3, 9) + a3.x * rr(2, 9), rr(17, 25), a3.x * side2 * rr(3, 9) + a3.z * rr(2, 9));
   // with nobody in front: around what is under the crosshair, and not further than they fly
   const x = s.to.x - v.p.x, z = s.to.z - v.p.z, k = Math.min(1, 45 / (Math.hypot(x, z) || 1)), at = V(v.p.x + x * k + rr(-3, 3), s.to.y, v.p.z + z * k + rr(-3, 3));
-  if (k < 1) at.y = W.ground(at.x, at.z, v.p.y + 12);
+  // always on the floor or a roof, never a point in the air to circle round
+  at.y = W.ground(at.x, at.z, k < 1 ? v.p.y + 12 : s.to.y + 1);
   shoot(v, from, go, s.by, near.length ? near[i % Math.min(near.length, 5)][1] : null, at);
   v.leanV += side2 * .8;
 }
@@ -1331,11 +1332,16 @@ function flyShells(dt) {
     if (s.spot) {
       // up first, then round to the one it was sent for
       if (s.t > .32) {
-        a2.copy(s.at && (s.at.alive ?? !s.at.dead) ? s.at.p : s.spot);
-        if (s.at) a2.y += 1.2;
+        const on = s.at && (s.at.alive ?? !s.at.dead);
+        // who is gone leaves the place where they stood
+        if (on) s.spot.set(s.at.p.x, W.ground(s.at.p.x, s.at.p.z, s.at.p.y + 1), s.at.p.z);
+        a2.copy(s.spot);
+        if (on) a2.y = s.at.p.y + 1.2;
         a2.sub(s.p).normalize();
-        a1.copy(s.v).normalize().lerp(a2, 1 - Math.exp(-(5 + s.t * 7) * dt)).normalize();
-        s.v.copy(a1).multiplyScalar(Math.min(52, s.v.length() + 60 * dt));
+        // the longer it flies the sharper it turns, so that none goes round and round
+        const fast = Math.min(52, s.v.length() + 60 * dt);
+        a1.copy(s.v).normalize().lerp(a2, 1 - Math.exp(-(5 + s.t * s.t * 26) * dt)).normalize();
+        s.v.copy(a1).multiplyScalar(fast);
       }
     } else s.v.y -= SHELL_G * (G.grav ?? 1) * dt;
     const len = s.v.length() * dt;
