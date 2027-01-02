@@ -473,9 +473,11 @@ export function drawTag(m, p) {
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);
   // dummies stand in rows: only near ones and hurt ones are named, or the names lie over each other
-  const far = p.dummy && hp >= 1 ? 16 : 42;
+  const far = p.dummy && hp >= 1 ? 16 : 42,
+    // 2v2 and 3v3: the names of team mates are read through walls, at any distance
+    mate = !!G.variant?.rounds && !!G.self() && !G.variants.foe(G.self(), p);
   m.see +=
-    ((m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : far) && !G.powers?.hidden(p) ? 1 : 0) - m.see) *
+    ((mate || (m.clear && m.d < (G.horror?.on ? G.horror.tag(p) : far) && !G.powers?.hidden(p)) ? 1 : 0) - m.see) *
     Math.min(1, G.raw * 9);
   if (p.id === G.me || !m.g.visible || m.dying || m.slot < 0 || m.see < 0.03 || G.photo?.on || G.screen == 'results') {
     return;

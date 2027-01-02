@@ -374,7 +374,7 @@ export class Batch {
       o.add(new THREE.Mesh(new THREE.BufferGeometry(), mats.ink));
     }
     const names = l.map((q) => groupOf(q[0]));
-    need(names).then(() => {
+    o.ready = need(names).then(() => {
       this.asked = true;
       // how far the batch was without them, to do it again if they were only boxes
       const keep = [this.p, this.n, this.c, this.i, this.q, this.k, this.g || []].map((a) => [a, a.length] as const);
@@ -707,6 +707,8 @@ export function newMap(kind, bx, bz, wait): MapData {
     plans: [],
     labels: [],
     signs: [],
+    still: [],
+    many: [],
   };
 }
 /** Block id at a point, -1 for none, static or put. */

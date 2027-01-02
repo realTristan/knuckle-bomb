@@ -1,5 +1,6 @@
 // Start and stop of a race, grid places, where a racer comes back, progress along the track and the order.
 import { arr } from '../../core.ts';
+import * as hold from '../../ui/hold.ts';
 import { X, setXState, G, setGState, CAR, S, setSState, GO, CELL, WIDE, setHud, CP, LAPS, P } from './state.ts';
 import { shape, measure, surface } from './track.ts';
 import { build } from './build.ts';
@@ -64,6 +65,7 @@ export function stop() {
     }
   });
   setSState(null);
+  hold.clear('kart');
   setHud(null);
 }
 

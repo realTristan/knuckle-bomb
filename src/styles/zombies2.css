@@ -11,8 +11,8 @@
 .zs-chew .zs-jaw{animation:zs-chew .2s 3}@keyframes zs-chew{50%{transform:scaleY(.25)}}
 .zs-say{position:relative;flex:1;min-width:0;padding:7px 10px;border-radius:12px;background:#fff6e6;color:var(--ink);font:400 14px/1.1 var(--big);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:none}
 .zs-top .zs-purse{gap:6px;font-size:30px;flex:none;padding:3px 12px 3px 8px;border-radius:12px;background:var(--ink)}.zs-top .zs-purse svg{width:32px;height:32px}
-.zs-clock{position:relative;display:flex;align-items:center;gap:5px;flex:none;overflow:hidden;min-width:66px;padding:7px 10px 11px;border-radius:12px;background:var(--ink);font:400 20px/1 var(--big)}.zs-clock[hidden]{display:none}.zs-clock svg{width:22px;height:22px}
-.zs-clock i{position:absolute;left:0;right:0;bottom:0;height:5px;background:#4be1ff;transform-origin:0 50%}.zs-clock.late{color:#ff8fb8;animation:throb .5s infinite alternate}.zs-clock.late i{background:#ff4d7e}
+.zs-clock{position:relative;display:flex;align-items:center;gap:5px;flex:none;overflow:hidden;min-width:66px;padding:9px 10px;border-radius:12px;background:var(--ink);font:400 20px/1 var(--big)}.zs-clock[hidden]{display:none}.zs-clock svg{width:22px;height:22px}
+.zs-clock.late{color:#ff8fb8;animation:throb .5s infinite alternate}
 .zs-panel .zs-x{width:40px;min-height:40px;border-radius:14px;flex:none}.zs-x svg{width:18px;height:18px}
 .zs-shelves{display:flex;flex-wrap:wrap;gap:22px 26px;padding:16px 12px 20px;border-radius:16px;background:#241a38}
 .zs-shelf h4{margin:0 0 9px 3px;text-align:left;font:400 15px/1 var(--big);color:#fff}

@@ -92,6 +92,7 @@ export default {
     ]) {
       rise(s, x - 4, 0, z, 4, 2, 'e', 1, steel);
     }
+    s.o.trains = CARS;
     const yard = new Plan('yard');
     for (const [x, z, c] of [
       [86, -30, '#4f8a64'],

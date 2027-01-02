@@ -1,4 +1,5 @@
 // Hideout decorator: builds its buttons and lists once, and the Invite button.
+import { actionOf } from '../../keys.ts';
 import { T, el, btn, ICON, aim, PI, TABS, MOVE, keysDown, sound } from './shared.ts';
 import { G, clamp } from '../../core.ts';
 import { turn, remove, put, settle } from './place.ts';
@@ -23,10 +24,10 @@ export function buildUi() {
   T.invite.dataset.tip = 'Get a link for friends';
   top.append(
     T.upBtn,
-    btn('ink sq', ICON.left, 'Look from the left (Q)', 'press', () => {
+    btn('ink sq', ICON.left, 'Look from the left ({power})', 'press', () => {
       T.yaw -= PI / 4;
     }),
-    btn('ink sq', ICON.turn, 'Look from the right (E)', 'press', () => {
+    btn('ink sq', ICON.turn, 'Look from the right ({use})', 'press', () => {
       T.yaw += PI / 4;
     }),
     T.count,
@@ -37,7 +38,7 @@ export function buildUi() {
   );
   T.tools = el('div', 'dn-tools');
   T.tools.append(
-    btn('ink sq', ICON.turn + '<kbd>Y</kbd>', 'Turn (R)', 'press', turn),
+    btn('ink sq', ICON.turn + '<kbd>Y</kbd>', 'Turn ({reload})', 'press', turn),
     btn('pink sq', ICON.bin, 'Take away (Del)', 'back', remove),
     btn('ink sq', ICON.tick + '<kbd>X</kbd>', 'Put down', 'equip', () => {
       if (T.hand) {
@@ -103,22 +104,29 @@ export function buildUi() {
     if (!e.isTrusted || G.screen != 'den' || e.ctrlKey || e.metaKey || e.altKey) {
       return;
     }
-    if (e.code == 'KeyR') {
+    // the keys as the player set them (keys.ts): reload turns what is held, power and use swing the view, and the
+    // movement keys and arrows slide it
+    const a = actionOf(e.code),
+      way = WAYS[a] || (e.code.startsWith('Arrow') ? e.code : '');
+    if (a == 'reload') {
       turn();
     } else if (e.code == 'Delete' || e.code == 'Backspace') {
       remove();
-    } else if (e.code == 'KeyQ') {
+    } else if (a == 'power') {
       T.yaw -= PI / 4;
-    } else if (e.code == 'KeyE') {
+    } else if (a == 'use') {
       T.yaw += PI / 4;
-    } else if (MOVE[e.code]) {
+    } else if (MOVE[way]) {
       e.preventDefault();
-      keysDown.add(e.code);
+      keysDown.add(way);
     }
   });
-  addEventListener('keyup', (e) => keysDown.delete(e.code));
+  addEventListener('keyup', (e) => keysDown.delete(WAYS[actionOf(e.code)] || e.code));
   addEventListener('blur', () => keysDown.clear());
 }
+
+// the slide of the view by action
+const WAYS = { fwd: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
 async function share() {
   if (G.online) {

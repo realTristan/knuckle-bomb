@@ -51,8 +51,8 @@ const batting=()=>ZBASE.rider.bat([0,0,0],[0,0,1.25],.17);
 const rub=m=>{const e=[m*.46,-.52,.3],h=[m*.04,-.02,.46],up=U(.07,ball([0,0,0],.18),Tu(.05,[[0,0,0],e],[.17,.14]));
  return[P(up,TEE,{r:.9}),P(Tu(.06,[e,[m*.05,-.14,.6],h],[.13,.115,.13]),FLESH,{r:.75}),
   P(U(.08,ball(h,.17),[-1,0,1].map(i=>Tu(.03,[[h[0]-m*.02+i*.1,h[1]+.06,h[2]],[h[0]-m*.06+i*.11,h[1]+.17,h[2]-.16],[h[0]-m*.08+i*.11,h[1]+.1,h[2]-.27]],[.085,.078,.068]))),TEAL,{r:.65})]};
-ZADD('seesaw',{head:[head,.018,2000],body:[body,.028,640],leg:[leg,.026,160],
- arml:[()=>hold(1),.024,320],armr:[()=>hold(-1),.024,320],plank:[plank,.02,500,.024],
- kida:[()=>ZBASE.rider.kida(),.014,2200,.022],kidb:[()=>ZBASE.rider.kidb(),.014,2200,.022],bat:[batting,.021,100,.022],
- rubr:[()=>rub(-1),.024,300],rubl:[()=>rub(1),.024,300]});
+ZADD('seesaw',{head:[head,.018,1100],body:[body,.028,450],leg:[leg,.026,130],
+ arml:[()=>hold(1),.024,220],armr:[()=>hold(-1),.024,220],plank:[plank,.02,330,.024],
+ kida:[()=>ZBASE.rider.kida(),.014,1300,.022],kidb:[()=>ZBASE.rider.kidb(),.014,1400,.022],bat:[batting,.021,90,.022],
+ rubr:[()=>rub(-1),.024,200],rubl:[()=>rub(1),.024,200]});
 })();

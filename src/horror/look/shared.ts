@@ -2,6 +2,7 @@
 // Careful: A, B, C, PV, SV, Q, M, E, K are scratch: never keep one over a call to another function.
 import * as THREE from 'three';
 import { V } from '../../core.ts';
+import { less } from '../../comfort.ts';
 
 // maps that say nothing about the night get this one
 export const NIGHT = {
@@ -22,7 +23,7 @@ export const FUR = new THREE.Color(),
   LAMPS = 24,
   BLIND = 9.5,
   RINGS = 30;
-export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export const calm = less;
 export const UP = V(0, 1, 0),
   A = V(),
   B = V(),

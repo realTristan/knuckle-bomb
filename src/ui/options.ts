@@ -169,7 +169,7 @@ export function drawOpts() {
     w.append(el('span', '', 'Weather'), b);
     rows.append(w);
   }
-  if (mode == 'duel' && !pub) {
+  if ((mode == 'duel' && !pub) || options.KINDS[o.kind]?.rounds) {
     rows.prepend(fights.ruleRow(o.rule, fixed, (v) => setOpt('rule', v)));
   }
   rows.append(matchcode.field(mode, o, fixed, useCode));

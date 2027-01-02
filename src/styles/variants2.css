@@ -32,7 +32,7 @@
 @keyframes tm-in{from{transform:scale(0)}70%{transform:scale(1.2)}}
 @keyframes tm-pulse{to{box-shadow:0 0 0 3px #ffcb1f}}
 
-.hv-side{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border-bottom:5px solid var(--team);border-radius:14px;padding:5px 10px}
+.hv-side{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--team) 50%,#1d1236);border-radius:14px;padding:7px 10px}
 .hv-side:last-child{flex-direction:row-reverse}
 .hv-side>div{display:grid;gap:3px;justify-items:center;flex:1;min-width:0}
 .hv-ico svg{width:36px;height:36px;display:block}

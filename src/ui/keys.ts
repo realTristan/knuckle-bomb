@@ -9,6 +9,7 @@ import { UI } from './state.ts';
 import { ACT } from './actions.ts';
 import { $ } from './dom.ts';
 import { mapSheet } from './mapsheet.ts';
+import { closeLetters } from './padkeys.ts';
 import { optOpen, optSheet } from './options.ts';
 import { blk, setBlk } from './block.ts';
 import { back, pickMode } from './screens.ts';
@@ -88,6 +89,12 @@ export function onKey(e) {
     G.audio?.ui?.('back');
     return setBlk(null, blk.id);
   }
+  if (e.code == 'Escape' && closeLetters()) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    G.audio?.ui?.('back');
+    return;
+  }
   if (!G.screen || e.ctrlKey || e.metaKey || e.altKey) {
     return;
   }
@@ -132,7 +139,7 @@ export function onKey(e) {
     return;
   }
   // whatever lies on top has the arrows to itself
-  const top = [$('#pt-sheet'), $('#maps'), $('#wa-ask')].find((s) => s && !s.hidden);
+  const top = [$('#padkeys'), $('#pt-sheet'), $('#maps'), $('#wa-ask')].find((s) => s && !s.hidden);
   const sec = top || (G.screen == 'photo' ? $('#ph-box') : $(`[data-s=${G.screen}]`, menu)),
     at = document.activeElement?.getBoundingClientRect();
   if (!sec || !at) {

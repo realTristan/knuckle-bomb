@@ -32,8 +32,9 @@ import {
 } from '../world/build.ts';
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
+import { car, covering } from './cover.ts';
 
-export const SCULPTS = ['extra', 'fun'];
+export const SCULPTS = ['extra', 'fun', 'blocks'];
 
 const SKY = ['#2f86e0', '#ffe0c4', '#fff4dc', 3],
   HEMI = ['#f4f8ff', '#b79ac0', 1.6];
@@ -367,6 +368,7 @@ function outside(P, m, b, g) {
     [-17, -33, '#7c3df0'],
     [13, 30, '#ff8a1e'],
   ] as [number, number, string][]) {
+    (cars.o.cars ||= []).push({ x, y: 0, z, c });
     cars.fill(x, 0, z, 3, 1, 5, (i, j, k) => (i != 1 && (k == 0 || k == 4) ? INK : c));
     cars.fill(x, 1, z + 1, 3, 1, 3, (i, j, k) => (k == 1 ? '#8fe3ff' : c));
     for (let i = -1; i < 4; i += 2) {
@@ -460,6 +462,13 @@ export function match() {
     q.mesh.castShadow = false;
     m.own.push(pane);
   };
+  // the cars in the lot get the shape of cars
+  const hang = covering(m);
+  for (const plan of m.plans) {
+    for (const q of plan.o.cars || []) {
+      car(hang, q, 3, 3);
+    }
+  }
 
   const mat = new Matrix4(),
     turn = new Quaternion(),

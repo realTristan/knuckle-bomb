@@ -36,7 +36,7 @@ export function wear(guns?: boolean) {
 function swapLoad(me, d) {
   const same = me.load.indexOf(me.w);
   // a 1v1 gives both the same three, and Horror has none to carry. Hardcore: a gun swapped in would come full
-  if (G.mode == 'duel' || G.mode == 'horror' || G.zombies?.hardcore) {
+  if (G.mode == 'duel' || G.variant?.rounds || G.mode == 'horror' || G.zombies?.hardcore) {
     return later();
   }
   // a mode or a mission that hands out the weapon right now keeps it in your hands. Careful: one that only can

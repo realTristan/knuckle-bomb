@@ -37,6 +37,31 @@ export const KINDS = {
     has: ['pows'],
     not: ['train', 'sky', 'sea', 'ship', 'subway'],
   },
+  // rounds: the rules of a 1v1 (no regen, half a jetpack, no vehicles), ranked: rank points like a 1v1. file: shared module
+  duo: {
+    name: '2v2',
+    text: 'Last team standing',
+    teams: true,
+    rounds: true,
+    ranked: true,
+    file: 'squads',
+    size: 2,
+    bots: 4,
+    time: 600,
+    has: ['ups'],
+  },
+  trio: {
+    name: '3v3',
+    text: 'Last team standing',
+    teams: true,
+    rounds: true,
+    ranked: true,
+    file: 'squads',
+    size: 3,
+    bots: 6,
+    time: 600,
+    has: ['ups'],
+  },
 };
 export const KEYS = Object.keys(KINDS);
 // Whether a kind can be played on a map

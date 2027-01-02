@@ -1,9 +1,11 @@
 // What the touch buttons show right now: which are there, their word and picture, the reload ring.
 // Called every frame from update while playing on a phone.
 // Careful: a new ride, Horror role or streak item that uses the zoom or power button needs its picture and name here.
+import * as hold from '../ui/hold.ts';
 import { G, clamp } from '../core.ts';
 import { clipOf } from '../upgrades.ts';
 import { touch, S } from './state.ts';
+import { learn, seen } from '../hints.ts';
 import { LAMP, PUPPET, ICON, LABEL, ALT, HORN } from './touch-icons.ts';
 
 /** Show the buttons only while playing; hiding lets go of all fingers. */
@@ -24,6 +26,8 @@ let horn = false;
 
 let fill = '';
 
+let filled = 0;
+
 let altAs = 'alt';
 
 let lampAs: string | false = false;
@@ -43,11 +47,8 @@ function ammoLeft(p, ride: boolean, D, rel: number) {
   return D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
 }
 
-// the word under the use button: the hint on screen if it is about it, else what a press would do
-function useWord(p, hint, ride: boolean, near: boolean) {
-  if (hint) {
-    return hint.short || hint.text || hint;
-  }
+// the word under the use button: what a press would do
+function useWord(p, ride: boolean, near: boolean) {
   if (ride && !G.variant?.locked) {
     return 'Get out';
   }
@@ -103,8 +104,15 @@ export function touchLook() {
   const h = G.ui?.now,
     use = !!h && !(h as any).act && (h as any).key !== '' && !G.vehicles?.of?.(G.me);
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
+  // the button under the finger fills too, as the ring at the crosshair does (ui/hold.ts)
+  const f = use && (h as any).hold ? Math.round(((h as any).f || 0) * 100) : 0;
+  if (f !== filled) {
+    filled = f;
+    part('use').style.background = f ? `conic-gradient(var(--yel) ${f}%,var(--panel) 0)` : '';
+  }
   // no keys to read here, so the button says its word
-  word('use', useWord(p, use ? h : null, ride, near));
+  // (a hint stands at the crosshair with its word, so the button does not say it twice)
+  word('use', use ? '' : useWord(p, ride, near));
   // the word under the button until it was used once
   sneaked ||= !!p?.sneak;
   word('slide', !sneaked && G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
@@ -154,6 +162,43 @@ export function touchLook() {
     S.lit = on;
     part('alt').classList.toggle('on', on);
   }
+  intro();
+}
+
+// a new finger sees no keys: until each is used once, its button says its word, a faint stick shows where to move, and
+// the goal box says that it opens the scores
+const TAGS = { fire: 'Fire', jump: 'Jump', slide: 'Slide', fling: 'Fling', alt: 'Zoom', swap: 'Swap' };
+let tagged = '';
+function intro() {
+  const on = !G.save.data.taught && !G.horror?.on;
+  if (on && (touch.x || touch.y)) {
+    learn('b_move');
+  }
+  if (on && G.input.score) {
+    learn('b_score');
+  }
+  const sig = on ? Object.keys(TAGS).filter((k) => !seen('b_' + k)) : [],
+    // out of the way while a prompt stands at the crosshair
+    ghost = on && !seen('b_move') && !hold.up(),
+    score = on && !seen('b_score') && G.mode == 'match';
+  const s = `${sig}|${ghost}|${score}`;
+  if (s === tagged) {
+    return;
+  }
+  tagged = s;
+  for (const k in TAGS) {
+    const b = part(k);
+    let t = b.querySelector('em');
+    if (!t && sig.includes(k)) {
+      t = b.appendChild(document.createElement('em'));
+      t.textContent = TAGS[k];
+    }
+    if (t) {
+      t.hidden = !sig.includes(k);
+    }
+  }
+  (touch.el.querySelector('#ghost') as HTMLElement).hidden = !ghost;
+  document.querySelector('#hud')?.classList.toggle('tapme', score);
 }
 
 // one of the round buttons on the screen, by its data-k

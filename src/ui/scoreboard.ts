@@ -44,7 +44,7 @@ export function board() {
     }
     C(r.li, 'fg-grudge', G.rules?.marked?.(p.id));
   }
-  H(E.lb, l.length < 2 || G.mode == 'practice' || (!G.variants.normal && G.variants.id != 'team'));
+  H(E.lb, l.length < 2 || G.mode == 'practice' || G.mode == 'horror' || (!G.variants.normal && G.variants.id != 'team'));
   // it shows itself when the lead or my place changes, then gets out of the way. Tab has all of it
   const places = l[0]?.id + ' ' + at,
     now = performance.now();
@@ -64,6 +64,8 @@ export function board() {
     return;
   }
   T($('h2', E.tab), tabTitle());
+  // nobody gathers bananas in Horror or Zombies
+  C(E.tab, 'nobananas', G.mode == 'horror' || G.mode == 'zombie');
   const zs = G.mode == 'zombie' && G.zombies?.s?.splats,
     splats = (p) => (zs ? zs[p.id] | 0 : p.splats);
   const sig = l.map((p) => [p.id, p.score | 0, splats(p), p.deaths, p.crown, G.rules?.marked?.(p.id)]).join();

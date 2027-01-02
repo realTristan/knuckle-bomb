@@ -40,6 +40,21 @@ export function sort() {
       }
     }
   }
+  // 2v2 and 3v3: what each one picked in the lobby goes first, as long as that side has room
+  const size = X.facts.size | 0;
+  for (const p of l) {
+    const want = size ? G.net?.sideOf?.(p.id) : -1;
+    if (!p.bot && !team.has(p.id) && (want === 0 || want === 1) && h[want] < size) {
+      put(p, want);
+      // a bot that already sat there makes room
+      const b = n[want] > size && l.find((q) => q.bot && team.get(q.id) === want);
+      if (b) {
+        team.set(b.id, 1 - want);
+        n[want]--;
+        n[1 - want]++;
+      }
+    }
+  }
   for (const p of l) {
     if (!p.bot && !team.has(p.id)) {
       put(p, h[0] != h[1] ? +(h[0] > h[1]) : +(n[0] > n[1]));
@@ -54,7 +69,7 @@ export function sort() {
     const big = +(n[1] > n[0]),
       b =
         l.find((p) => p.bot && team.get(p.id) == big) ||
-        (h[big] > h[1 - big] + 1 ? l.findLast((p) => team.get(p.id) == big) : null);
+        (h[big] > h[1 - big] + 1 && (!size || n[big] > size) ? l.findLast((p) => team.get(p.id) == big) : null);
     if (!b) {
       break;
     }

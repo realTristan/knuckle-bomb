@@ -79,7 +79,7 @@ export function onScreen(s) {
     pause();
     const c = $('.leaving');
     H(c, !career.costly());
-    T(c, G.mode == 'duel' ? 'Leaving now counts as a loss' : 'Leaving now counts as last place');
+    T(c, G.mode == 'duel' || G.variant?.ranked ? 'Leaving now counts as a loss' : 'Leaving now counts as last place');
   }
   if (s == 'road') {
     rewards.road();
@@ -108,7 +108,18 @@ export function onScreen(s) {
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 }
+// said once, on the home page when all has arrived: what the mark of beta.ts gives. A tap on it shows the outfit
+export function betaWord() {
+  const d = G.save.data;
+  if (d.betaSeen || !G.ready || G.screen != 'home') {
+    return;
+  }
+  d.betaSeen = true;
+  G.save.write();
+  G.ui.toast('Beta tester rewards are yours', '', () => G.locker.beta());
+}
 export function home() {
+  betaWord();
   $('.home .gorow').before($('.status'));
   joinNote('');
   picking(false);
@@ -116,7 +127,7 @@ export function home() {
   if (!$('.secret.yes')) {
     secretRest();
   }
-  const n = rewards.nextUp(''),
+  const n = rewards.nextUp('Next'),
     b = $('.next');
   b.hidden = !n;
   if (n) {

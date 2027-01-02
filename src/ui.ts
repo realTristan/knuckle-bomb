@@ -33,12 +33,12 @@ import { UI } from './ui/state.ts';
 import { E, build } from './ui/build.ts';
 import { goesOn, lostPicture } from './ui/pause.ts';
 import { applySet, choose, device, showPicks, sounds } from './ui/settings.ts';
-import { banner, noPower, splat, toast } from './ui/messages.ts';
+import { banner, hush, noPower, splat, toast, toastFrame } from './ui/messages.ts';
 import { ask, back, bunch, lobby } from './ui/screens.ts';
 import { guard, onClick, onKey } from './ui/keys.ts';
 import { banButton, reals } from './ui/block.ts';
 import { rival, roundOver } from './ui/duel.ts';
-import { onScreen } from './ui/onscreen.ts';
+import { onScreen, betaWord } from './ui/onscreen.ts';
 import { started } from './ui/start.ts';
 import { netLook, onNet, onWho } from './ui/online.ts';
 import { menuFrame } from './ui/behind.ts';
@@ -136,9 +136,11 @@ export function init(g) {
   initGuns(G);
   applySet('vol');
   G.on('screen', ({ s }) => onScreen(s));
+  G.on('ready', betaWord);
   G.on('started', started);
   G.on('die', splat);
   G.on('duelround', () => {
+    hush();
     UI.bannerT = 0;
     H(E.banner, true);
   });
@@ -192,10 +194,7 @@ export function update(_g, _dt) {
   device();
   UI.early = false;
   goesOn();
-  if (UI.toastT && performance.now() > UI.toastT) {
-    UI.toastT = 0;
-    H(E.toast, true);
-  }
+  toastFrame();
   if (lobby()) {
     clock(raw);
     drawCrew(raw);

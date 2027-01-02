@@ -36,6 +36,7 @@ import {
 import { arena } from '../world/duel.ts';
 import { plot, makeAreas, furnish } from './areas.ts';
 import { walls } from './stop/walls.ts';
+import { covers } from './stop/covers.ts';
 import {
   DIRT,
   PATCH,
@@ -80,7 +81,7 @@ import park from './stop/park.ts';
 import power from './stop/power.ts';
 import hospital from './stop/hospital.ts';
 
-export const SCULPTS = ['extra', 'studiolab', 'zcore'];
+export const SCULPTS = ['extra', 'studiolab', 'zcore', 'blocks'];
 // the middle, where one starts. doors: where the gates to the four sides start
 const MIDDLE = {
   name: 'Last Stop',
@@ -305,7 +306,8 @@ function beyond(m, r, edge) {
   }
   const sky = new MeshBasicMaterial({ vertexColors: true, fog: false });
   (m.own ||= []).push(sky);
-  m.root.add(h.mesh(mats.ground), b.mesh(mats.decor), glow.mesh(sky));
+  m.still.push(h.mesh(mats.ground), b.mesh(mats.decor));
+  m.root.add(glow.mesh(sky));
 }
 
 // ---------- the blocks
@@ -407,7 +409,7 @@ function garage() {
 }
 // lies on its side: the underside looks south, the roof looks at the middle, the windows at the sky
 function bus() {
-  const s = new Plan('bus', { hard: 1 }),
+  const s = new Plan('bus', { hard: 1, unseen: 1 }),
     X = 10;
   for (let i = 0; i < 10; i++) {
     const x = X + i;
@@ -465,8 +467,7 @@ function lowWalls() {
   crateStack(s, -10, -11);
   crateStack(s, 8, 20);
   crateStack(s, 15, 4);
-  s.fill(8, 0, -2, 2, 1, 5, SKYBLUE);
-  s.fill(8, 1, -1, 2, 1, 2, '#3b4a66', { glass: 1 });
+  wreck(s, 8, -2, SKYBLUE);
   tidy(s);
   return s;
 }
@@ -975,7 +976,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   m.root.add(odd(fire.mesh(glow), 21));
   post(-22, -33.6, 0.7, 0.5);
   for (const b of [bn, be, bs, bw]) {
-    m.root.add(b.mesh(mats.decor, true));
+    m.still.push(b.mesh(mats.decor, true));
   }
 }
 // mostly on, now and then it stutters
@@ -1025,6 +1026,8 @@ function build(edge, list) {
     tidy(s);
   }
   makeAreas(AREAS, BARS).setup(m);
+  // its shut gates have the wave painted on them (stop/walls.ts), so no prompt says it again (zombies/areas.ts)
+  (m as any).painted = true;
   const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   const flicker = [],
     loose = [];
@@ -1422,7 +1425,7 @@ function build(edge, list) {
     }
     was = top;
   }
-  m.root.add(wires.mesh(mats.decor));
+  m.still.push(wires.mesh(mats.decor));
   crow(-3, 11, -4);
   crow(16.5, 6, -6);
 
@@ -1441,7 +1444,9 @@ function build(edge, list) {
   ring(m, { g, post, hang, group, neon, odd, glow, edge });
   walls(m, glow, AREAS, BARS);
   const area = furnish(m, AREAS, { far: 66, glow, tools: { post, hang, group, neon, odd, lamp, stone } });
-  m.root.add(pools.mesh(shine));
+  m.still.push(pools.mesh(shine));
+
+  covers(m, hang, b);
 
   // ---------- the gates: graves, holes, gaps in the wall and the bus
   for (const { p, yaw, k } of m.gates) {
@@ -1484,7 +1489,7 @@ function build(edge, list) {
     post(x, z, h * 0.06, h * 0.6);
   }
 
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+  m.still.push(g.mesh(mats.ground), b.mesh(mats.decor, true));
   beyond(m, r, edge);
   const move = air(m, r);
   m.after = () => {

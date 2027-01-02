@@ -47,11 +47,13 @@ html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-seaso
 @media(max-width:700px) and (orientation:landscape){[data-s=results] .mapb{gap:8px;padding-right:8px}[data-s=results] .mapb b{font-size:12px}[data-s=results] .mapb .mpic{width:44px}}
 
 /* calm menus: one yellow thing to press, and words only where they are looked for */
-.mode.now small,.tiles .mode:not(.adv-tile) em.no,.seg button:not([aria-pressed=true])>small{display:none}
+.tiles .mode:not(.adv-tile) em.no,.seg button:not([aria-pressed=true])>small{display:none}
+/* the goal of the picked mode, where the tile has the height for it */
+@media(max-height:600px) and (orientation:landscape){.mode.now small{display:none}}
 .side .seg [aria-pressed=true],.lset .seg [aria-pressed=true]{background:#fff!important}
 .mode.now i,.chg{color:var(--dim)}
 .secret[hidden]{display:none}
-.every:has(>:disabled){display:none}
+
 .lku-card:not([aria-pressed=true])>small{display:none}
 .ph-hint{animation:ph-bye .6s 7s forwards}@keyframes ph-bye{to{opacity:0;visibility:hidden}}
 /* the rank page: your badge is the picture, the table of points opens on a press */
