@@ -165,7 +165,7 @@ function pose(z, v, now, dt) {
   P.hy = v.hy - P.twist;
 }
 function draw(z, dt) {
-  const k = BUILD[z.k] || walker, v = look(z, dt), dead = !z.alive || z.act == 'dead', now = dead ? z.actT : G.time;
+  const k = BUILD[z.k] || (KINDS[z.k].stand = BUILD[KINDS[z.k].like]) || walker, v = look(z, dt), dead = !z.alive || z.act == 'dead', now = dead ? z.actT : G.time;
   if (dead && G.time - z.actT > 1.6) return;
   const size = z.scale || 1, fuse = z.k == 'popper' && z.act == 'swing' && !dead ? clamp((G.time - z.actT) / (KINDS.popper.swing * .55), 0, 1) : 0;
   if (!dead) v.ph += dt * (v.speed / size) * (z.act == 'run' ? 1.5 : 2.6);

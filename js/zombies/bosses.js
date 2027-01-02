@@ -6,19 +6,26 @@ import { V, arr, rr, pick, WEAPONS } from '../core.js';
 import { Batch, mats } from '../world/build.js';
 import { KINDS } from './kinds.js';
 import * as moves from './moves.js';
+import * as more from './moves2.js';
+import * as waves from './waves.js';
 import { bite, sight, turn } from './brain.js';
 
-const ORDER = ['chief', 'mole', 'bride', 'baby', 'mirror'], PRIZE = ['nuke', 'blackhole', 'piano'];
+const ORDER = ['chief', 'mole', 'bride', 'baby', 'mirror', 'ringmaster', 'doctor', 'bigfoam'], PRIZE = ['nuke', 'blackhole', 'piano'];
 let G, api, group = null, marks = [], gun = null, gunW = '', cars = [];
 const worn = new Map();
 const seen = new Map(), fallen = [], booms = [];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = p => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
 
-// wave 5, 10, 15, 20, 25 bring one each, later they come back in another order
+// wave 5, 10 and so on bring one each, later they come back in another order. Where the newest open area has a boss
+// of its own, that one takes every other turn
 export function pickFor(wave) {
-  const i = Math.max(0, Math.round(wave / 5) - 1);
-  return ORDER[i < 5 ? i : (i * 3 + (i / 5 | 0)) % 5];
+  const i = Math.max(0, Math.round(wave / 5) - 1), n = ORDER.length;
+  if (i % 2) {
+    const theirs = waves.opened(wave).flatMap(a => ORDER.filter(k => KINDS[k].home?.some(h => a.name.toLowerCase().includes(h))));
+    if (theirs.length) return theirs[theirs.length - 1];
+  }
+  return ORDER[i < n ? i : (i * 3 + (i / n | 0)) % n];
 }
 
 // ---------- the tricks, on the host ----------
@@ -143,6 +150,66 @@ const copy = moves.special('copy', () => rr(1.5, 3), d => d < 34, (z, p, dt) => 
   if (!miss) bite(t, 6, z.p, 2);
   G.send('zboss', { id: z.id, k: 'shot', p: round(V(z.p.x - Math.sin(z.yaw) * 1.8, z.p.y + 1.7 * z.scale, z.p.z - Math.cos(z.yaw) * 1.8)), aim: round(V(t.p.x + (miss ? rr(-2, 2) : 0), t.p.y + 1.5, t.p.z + (miss ? rr(-2, 2) : 0))) });
 });
+
+// ---------- the bosses of the areas ----------
+// each has a few tricks, each a move of its own: when it may, and what happens `at` that point of it. They take turns
+function tricks(list, rest) {
+  return (z, b, p, d, busy, dt) => {
+    const m = moves.mind(z);
+    let t = list.find(t => t.sk == z.sk);
+    if (!t) {
+      if (busy || !p || z.act == 'swing' || z.act == 'rise' || z.act == 'hurt' || G.time < m.cool || !sight(z, p)) return false;
+      const may = list.filter(t => t.may(d, z));
+      if (!may.length) return false;
+      t = may[(m.turn = (m.turn || 0) + 1) % may.length];
+      moves.start(z, t.sk);
+    }
+    if (busy) { moves.stop(z, rest); return false; }
+    if (p && z.sp < t.at) turn(z, p.p.x - z.p.x, p.p.z - z.p.z, dt * 6);
+    t.during?.(z, dt);
+    if (moves.passes(z, dt, t.at) && p) t.go(z, p);
+    if (z.sp >= 1) moves.stop(z, rest * (z.hp < z.maxHp / 2 ? .6 : 1) * rr(.8, 1.2));
+    return true;
+  };
+}
+const ahead = (z, p) => (-(p.p.x - z.p.x) * Math.sin(z.yaw) - (p.p.z - z.p.z) * Math.cos(z.yaw)) / (flat(p.p, z.p) || 1);
+const count = k => api.list.reduce((n, z) => n + (z.alive && z.k == k ? 1 : 0), 0);
+
+const ringmaster = tricks([
+  // the whip: everybody in front, thrown back
+  { sk: 'whip', at: .5, may: d => d < 10, go: z => {
+    G.send('zfx', { k: 'whip', id: z.id, p: round(z.p) });
+    for (const q of G.players.values()) if (api.standing(q) && flat(q.p, z.p) < 10.5 && Math.abs(q.p.y - z.p.y) < 3 && ahead(z, q) > .75) bite(q, 20, z.p, 24);
+  } },
+  { sk: 'cannon', at: .6, may: d => d > 7 && d < 40, go: (z, p) => more.lob(z, p, 'ball', 2.3, 18) },
+  { sk: 'summon', at: .6, may: () => count('clown') < 5, go: z => more.children(z, 'clown', 3) },
+], 3);
+const doctor = tricks([
+  { sk: 'needle', at: .6, may: d => d > 3 && d < 30, go: (z, p) => {
+    for (const a of [-.22, 0, .22]) {
+      const dx = p.p.x - z.p.x, dz = p.p.z - z.p.z, c = Math.cos(a), s = Math.sin(a);
+      more.lob(z, { p: V(z.p.x + dx * c - dz * s, p.p.y, z.p.z + dx * s + dz * c), v: p.v }, 'needle', 2.2, 19);
+    }
+  } },
+  // heals itself for as long as the tank on its back is left alone
+  { sk: 'inject', at: 1, may: (d, z) => z.hp < z.maxHp * .8, go: () => {}, during: (z, dt) => { z.hp = Math.min(z.maxHp, z.hp + z.maxHp * .025 * dt); } },
+  { sk: 'summon', at: .6, may: () => count('nurse') < 2, go: z => more.children(z, 'nurse', 2) },
+], 3);
+const pound = tricks([
+  { sk: 'pound', at: .6, may: d => d < 7, go: z => {
+    G.send('zstomp', { p: arr(z.p) });
+    for (const q of G.players.values()) if (api.standing(q) && q.p.y < z.p.y + 1.6 && q.p.distanceTo(z.p) < 7.5) bite(q, 26, z.p, 20);
+  } },
+], 2);
+// three stages: pounds in its foam, runs you over without the head, leaps about without the suit
+function bigfoam(z, b, p, d, busy, dt) {
+  const stage = z.hp < z.maxHp * .33 ? 2 : z.hp < z.maxHp * .66 ? 1 : 0;
+  if (stage > z.off && !['charge', 'leap', 'perch'].includes(z.sk)) {
+    z.off = stage;
+    moves.stop(z, 1.5);
+  }
+  return (z.off == 0 ? pound : z.off == 1 ? chief : moves.MOVE.jumper)(z, b, p, d, busy, dt);
+}
 
 // ---------- what the host said ----------
 const push = q => { const s = api.D(); if (s.shots.length < 40) s.shots.push(q); };
@@ -320,7 +387,7 @@ function entrance(z) {
     // somebody who joins in the middle of a fight does not get the show
     if (z.act != 'rise') return;
     const weak = KINDS[z.k].weak;
-    G.ui?.banner?.(KINDS[z.k].n, weak == 'head' ? 'Shoot the head' : weak == 'back' ? 'Shoot the back' : '');
+    G.ui?.banner?.(KINDS[z.k].n, z.k == 'bigfoam' ? 'Pop its head' : weak == 'head' ? 'Shoot the head' : weak == 'back' ? 'Shoot the back' : '');
     G.audio?.play?.('zombie_chief', { own: true });
     return;
   }
@@ -362,7 +429,7 @@ export function update() {
     if (!z.alive || !KINDS[z.k].boss) continue;
     entrance(z);
     if (z.k == 'mirror') mirror = z;
-    if (n < marks.length && z.act != 'rise' && !moves.gone(z)) mark(z, marks[n++]);
+    if (n < marks.length && z.act != 'rise' && !moves.gone(z) && !(z.k == 'bigfoam' && !z.off)) mark(z, marks[n++]);
   }
   for (; n < marks.length; n++) marks[n].visible = false;
   holding(mirror);
@@ -386,7 +453,7 @@ export function reset() { if (group) group.visible = false; }
 export function init(g, a) {
   G = g;
   api = a;
-  Object.assign(moves.MOVE, { chief, mole, bride: wail, baby: heave, mirror: copy });
+  Object.assign(moves.MOVE, { chief, mole, bride: wail, baby: heave, mirror: copy, ringmaster, doctor, bigfoam });
   group = new THREE.Group();
   group.visible = false;
   G.scene.add(group);

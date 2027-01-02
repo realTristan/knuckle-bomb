@@ -15,11 +15,14 @@ import * as hard from './zombies/hardcore.js';
 import * as secret from './zombies/secret.js';
 import * as escape from './zombies/escape.js';
 import * as moves from './zombies/moves.js';
+import * as more from './zombies/moves2.js';
+import * as waves from './zombies/waves.js';
 import { levelNow } from './rules.js';
 import * as areas from './zombies/areas.js';
 import { effects } from './weapons/combat.js';
+import { allowed } from './weather.list.js';
 
-const HORDE = 28, FIRST = 6, BREAK = 12, BACK = 18, MOST = 26, FALLEN = 1.6, SEND = .125;
+const CROWD = 48, HORDE = 28, FIRST = 6, BREAK = 12, BACK = 18, MOST = 26, FALLEN = 1.6, SEND = .125;
 const NEAR = 22, FAR = 40;              // how far from people zombies like to come out
 const BLEED = 25, LIFT = 3, REACH = 2.2, UP_HP = 40, EYE = 2.3, LOW = .9;
 const PAYS = { zsplat: 1, zwave: 3, zchief: 8 }, PER = 2;        // splats for one banana
@@ -59,6 +62,8 @@ function make(n, kind, at, yaw = 0) {
     from: at.clone(), to: at.clone(), blend: 1, yawTo: yaw,
   };
   moves.born(z);
+  // what can be shot off grows tougher with the waves like the rest
+  z.sh *= hp / K.hp;
   if (K.boss) D.boss = false;
   list.push(z);
   byId.set(z.id, z);
@@ -140,6 +145,16 @@ function no(z, by, text) {
   toldT = performance.now() + 2500;
   G.fx?.pop?.(text, V(z.p.x, z.p.y + 3 * z.scale, z.p.z), 24, '#dff6ff', true);
 }
+// the height and the side (from its middle, as its model has them) where a shot from somebody went into it.
+// Nothing for what did not come from that direction: a blast goes where it likes
+function where(z, m, p) {
+  if (!p || !m.d || !G.mine(p)) return;
+  const [dx, dy, dz] = m.d, flat2 = dx * dx + dz * dz, x = z.p.x - p.p.x, zz = z.p.z - p.p.z, t = (x * dx + zz * dz) / (flat2 || 1);
+  if (flat2 < .04 || t <= 0 || (x * dx + zz * dz) / Math.sqrt(flat2 * (x * x + zz * zz) || 1) < .9) return;
+  const ox = p.p.x + dx * t - z.p.x, oz = p.p.z + dz * t - z.p.z;
+  m.y = +clamp((p.p.y + p.eye * p.scale + dy * t - z.p.y) / z.scale, -2, 6).toFixed(2);
+  m.x = +clamp((oz * Math.sin(z.yaw) - ox * Math.cos(z.yaw)) / z.scale, -3, 3).toFixed(2);
+}
 // Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
 function hit(z, dmg, o = {}) {
   if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') return;
@@ -151,11 +166,13 @@ function hit(z, dmg, o = {}) {
     id: by, z: z.id, dmg: +Math.min(num(dmg), HARDEST).toFixed(1), w: o.w || null, head: !!o.head,
     d: d && d.lengthSq() > 1e-6 ? arr(V().copy(d).normalize()) : null, k: +clamp(o.knock?.length?.() ?? num(o.knock), 0, 45).toFixed(1),
   };
+  where(z, m, P(by));
   if (by === G.me && moves.weak(z, m) && G.time - sparked > .12) {
     sparked = G.time;
     G.fx?.confetti?.(V(z.p.x, z.p.y + 2.4 * z.scale, z.p.z), 5);
   }
   if (z.k == 'tin' && by === G.me && moves.harm(z, m) < m.dmg) no(z, by, 'Armour! Hit the back');
+  else if (more.NOTE[z.k] && by === G.me && moves.harm(z, m) < m.dmg * .5) no(z, by, more.NOTE[z.k]);
   if (G.isHost) return apply(z, m);
   const p = P(by);
   if (!p || !G.mine(p)) return;
@@ -165,10 +182,14 @@ function hit(z, dmg, o = {}) {
 }
 function apply(z, m) {
   const K = KINDS[z.k];
-  if (moves.gone(z)) return;
+  // the small ones that have only just burst out are let be for a moment
+  if (moves.gone(z) || G.time < z.safe) return;
   const by = m.id != null && P(m.id);
   if (by) m.dmg = G.powers.defend(z, by, m.dmg)[0];
+  const raw = m.dmg * might(z, m.w) * shop.sauce(m.id);
   m.dmg = moves.harm(z, m) * might(z, m.w) * shop.sauce(m.id);
+  more.parts(z, { ...m, dmg: raw });
+  z.big = raw >= z.maxHp * .8 || m.y == null && m.k >= 12 && raw >= z.maxHp * .4;
   z.hp -= m.dmg;
   z.hitT = G.time;
   z.by = m.id;
@@ -180,7 +201,7 @@ function apply(z, m) {
     if (z.v.y > 3) z.ground = false;
   }
   G.local('zhurt', { id: z.id, dmg: m.dmg, by: m.id, w: m.w, head: m.head });
-  if (z.hp <= 0) return moves.lasts(z) || kill(z);
+  if (z.hp <= 0) return moves.lasts(z, m) || kill(z);
   const p = m.id != null && P(m.id);
   if (p) effects(z, { to: z.id, by: m.id, w: m.w, dmg: m.dmg }, p);
   // a good one makes it stagger. The big ones do not care
@@ -202,6 +223,7 @@ function kill(z) {
   z.hp = 0;
   z.act = 'dead';
   z.actT = G.time;
+  if (rules()) more.dead(z);
   G.send('zdie', { id: z.id, k: z.k, p: arr(z.p), by: z.by, w: z.w });
   if (z.k == 'popper' && !z.burst) pop(z, false);
 }
@@ -361,18 +383,26 @@ function fly() {
 const count = n => Math.round(9 + 3.5 * n + 2 * (people().length - 1));
 function choose(g) {
   if (D.boss && D.todo <= count(D.wave) / 2) { D.boss = false; return bosses.pickFor(D.wave); }
-  const local = areas.kind(g, D.wave);
-  if (local) return local;
-  let brutes = 0;
-  for (const z of list) if (z.alive && z.k == 'brute') brutes++;
-  const open = IDS.filter(k => !KINDS[k].area && KINDS[k].from <= D.wave && (k != 'brute' || brutes < 3));
-  let r = Math.random() * open.reduce((s, k) => s + KINDS[k].weight, 0);
-  return open.find(k => (r -= KINDS[k].weight) < 0) || 'walker';
+  const out = {};
+  for (const z of list) if (z.alive) out[z.k] = (out[z.k] || 0) + 1;
+  const room = k => (out[k] || 0) < (KINDS[k].most ?? (k == 'brute' ? 3 : 99));
+  let k = areas.kind(g, D.wave);
+  if (!k || !room(k)) {
+    const open = waves.mix(D.wave).filter(room);
+    let r = Math.random() * open.reduce((s, k) => s + KINDS[k].weight, 0);
+    k = open.find(k => (r -= KINDS[k].weight) < 0) || open[0] || 'walker';
+  }
+  // those that bring others take their places too (the caller takes one)
+  if (KINDS[k].costs && D.todo > 1) D.todo = Math.max(1, D.todo - KINDS[k].costs + 1);
+  return k;
 }
 function onBreak(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n <= D.wave && D.phase != 'wait') return;
   Object.assign(D, { phase: 'break', wave: d.n, at: G.time, until: d.until, todo: 0 });
   if (d.wx) G.weather.set(d.wx);
+  D.shots.length = 0;
+  D.lobs = [];
+  D.patches = [];
   D.used = {};
   for (const p of people()) {
     if (escape.gone(p.id)) continue;
@@ -439,7 +469,12 @@ function lead(raw) {
       D.todo--;
       refresh();
     }
-  } else if (!n) G.send('zbreak', { n: D.wave + 1, until: +(t + BREAK).toFixed(3), ...Math.random() < .5 && { wx: G.weather.next() } });
+  } else if (!n) {
+    // a themed wave may bring its own sky, where the map can have it
+    let wx = waves.theme(D.wave + 1)?.wx;
+    if (!wx || !allowed(G.mapId, G.world.map, 'zombie').includes(wx)) wx = waves.theme(D.wave)?.wx ? 'day' : Math.random() < .5 && G.weather.next();
+    G.send('zbreak', { n: D.wave + 1, until: +(t + BREAK).toFixed(3), ...wx && { wx } });
+  }
 }
 
 // ---------- over the network ----------
@@ -447,21 +482,22 @@ const r2 = x => Math.round(x * 100) / 100;
 function pack(z) {
   let bits = 0;
   for (let i = 0; i < STATUS.length; i++) if (z.st[STATUS[i]] > G.time) bits |= 1 << i;
-  return [z.n, IDS.indexOf(z.k), clamp(r2(z.p.x), -90, 90), clamp(r2(z.p.y), -30, 160), clamp(r2(z.p.z), -90, 90), r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))), ACTS.indexOf(z.act), Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6), bits, moves.code(z)];
+  return [z.n, IDS.indexOf(z.k), clamp(r2(z.p.x), -90, 90), clamp(r2(z.p.y), -30, 160), clamp(r2(z.p.z), -90, 90), r2(Math.atan2(Math.sin(z.yaw), Math.cos(z.yaw))), ACTS.indexOf(z.act), Math.ceil(clamp(z.hp / z.maxHp, 0, 1) * 100 - 1e-6), bits, moves.code(z), z.off];
 }
 const packed = () => list.filter(z => z.alive).map(pack);
-const fits = e => Array.isArray(e) && e.length == 10 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && e[0] <= 1e6 && IDS[e[1]] && ACTS[e[6]];
+const fits = e => Array.isArray(e) && e.length == 11 && e.every(x => Number.isFinite(x)) && Number.isInteger(e[0]) && e[0] > 0 && e[0] <= 1e6 && IDS[e[1]] && ACTS[e[6]];
 // what the host saw, for those who only draw
 function take(l) {
   const seen = new Set();
   for (const e of l) {
     if (!fits(e)) continue;
-    const [n, k, x, y, zz, yaw, act, share, bits, sk] = e;
+    const [n, k, x, y, zz, yaw, act, share, bits, sk, off] = e;
     let z = byId.get('z' + n);
     if (z && !z.alive) continue;
     if (!z) z = make(n, IDS[k], A.set(x, y, zz), yaw);
     seen.add(z.id);
     moves.unpack(z, sk);
+    if (z.off != off) { z.off = off; more.rig(z); }
     z.from.copy(z.p);
     z.to.set(x, y, zz);
     z.blend = 0;
@@ -505,7 +541,7 @@ function restore(s) {
   }
   list.length = 0;
   byId.clear();
-  take(Array.isArray(s.l) ? s.l.slice(0, MOST * 2) : []);
+  take(Array.isArray(s.l) ? s.l.slice(0, CROWD) : []);
   for (const z of list) { z.p.copy(z.to); z.from.copy(z.to); z.yaw = z.yawTo; }
   moves.puddles(s.goo);
   for (const p of people()) if (s.used && Object.hasOwn(s.used, p.id)) D.used[p.id] = true;
@@ -549,9 +585,10 @@ export function init(g) {
     rush: () => D.phase == 'wave' && !D.todo && alive() <= 3,
   });
   look.init(G);
-  moves.init(G, { standing, hold, kill, data: from => (on() && fromHost(from) ? D : null) });
+  moves.init(G, { standing, hold, kill, alive, apply, room: () => CROWD - 4 - alive(), make: (kind, at) => make(next, kind, at), data: from => (on() && fromHost(from) ? D : null) });
   hud.init(G);
   areas.init(G);
+  waves.init(G);
   const api = { on, rules, fromHost, standing, people, hold, status, hit, alive, list, D: () => D, make: (kind, at) => make(next, kind, at) };
   shop.init(G, api);
   hard.init(G, api);

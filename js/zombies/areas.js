@@ -3,7 +3,8 @@
 // Also what runs over zombies on a map (m.trains, see maps/subway.js): the host's job.
 import { V, arr, pick } from '../core.js';
 import { specials } from '../guns/index.js';
-import { KINDS, IDS } from './kinds.js';
+import { KINDS } from './kinds.js';
+import * as waves from './waves.js';
 import { icon } from '../icons.js';
 
 const ARROW_FOR = 12, NAME_FOR = 2.6, CRATE = 64;   // crate numbers below are the map's own, see js/rules.js
@@ -88,13 +89,15 @@ export function from(gates) {
   const out = gates.filter(g => areaOf(g.p) == i);
   return out.length ? out : gates;
 }
-// the kinds of an area come once it is open, mostly out of its own ways in
+// the kinds of an area come once it is open, mostly out of its own ways in. Which two of them a wave brings: waves.js
 export function kind(g, wave) {
   if (!here()) return null;
-  const i = areaOf(g.p);
-  const may = IDS.filter(k => { const own = KINDS[k].area; return own && open(own) && (!i || own == i) && (KINDS[k].from || 0) <= wave; });
+  const picks = waves.local(wave);
+  if (!picks.length) return null;
+  const i = areaOf(g.p), own = i ? picks.filter(k => waves.own(areas().AREAS[i]).includes(k)) : [];
+  const may = own.length ? own : picks;
   const inside = i && standing().some(p => areaOf(p.p) == i);
-  if (!may.length || Math.random() >= (!i ? .05 : inside ? .65 : .35)) return null;
+  if (Math.random() >= (!i ? .2 : inside ? .65 : .4)) return null;
   let r = Math.random() * may.reduce((s, k) => s + (KINDS[k].weight || 1), 0);
   return may.find(k => (r -= KINDS[k].weight || 1) < 0) || may[0];
 }

@@ -221,7 +221,7 @@ Object.assign(kit,{bullet,spill,scatter,toss,kickBack,aimOf,after,rounds,swing,s
 // a reload or a draw, told to everybody, or only the one holding it would know
 const tellAct=(p,w,k,t)=>G.send('act',{id:p.id,w,k,t:+clamp(t,0,10).toFixed(2)});
 // ---------- the trigger. Call it every frame while it is held
-const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time&&MELEE(p.w));
+const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!(p.jamT>G.time)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time&&MELEE(p.w));
 // a giant shoots what it holds, and slams instead of swinging (guns/j.js)
 const MELEE=w=>!!DEFS[w]?.melee;
 function fire(p,d){
@@ -472,7 +472,7 @@ export function update(_,dt){
     // a quick tap still gives a minigun time to spin up and spit a few
     if(DEFS[me.w]?.spin){const k=state(me);if(firing&&!me.firing)k.tap=G.time+.2;firing||=k.tap>G.time}
     // a dead trigger is heard and seen
-    if(I.fireHit&&stuck(me)){weapons.refused=G.time;sound('empty',me.p,{own:true,w:me.w})}
+    if(I.fireHit&&(stuck(me)||me.jamT>G.time)){weapons.refused=G.time;sound('empty',me.p,{own:true,w:me.w})}
     if(firing&&dt>0)fire(me,aimOf(me,aim));
     else if(state(me).pull)loose(me,state(me));
   }

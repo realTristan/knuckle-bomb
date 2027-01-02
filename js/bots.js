@@ -1,7 +1,7 @@
 // Computer monkes and practice dummies. The host runs them, with the player's body (bots/body.js),
 // a coarse map of places to stand (bots/nav.js) and the same weapons as everybody else.
 // G.bots = { fill(n) sets the number of bots, remove(id), sparring(n), dummies, skill }
-import { gone } from './zombies/moves.js';
+import { gone, front } from './zombies/moves.js';
 import { KINDS } from './zombies/kinds.js';
 import { V, WEAPONS, SHELF, CHARS, FITS, makePlayer, clamp, lerp, rr, pick } from './core.js';
 import { STYLES } from './names.js';
@@ -405,13 +405,23 @@ function findPath(p, b) {
 const KIT = { sees, aimFor, wander, turn: (a, b) => turn(a, b) };
 // ---------- Zombies: stay with the others, shoot what is closest, lift friends. Never a player ----------
 const near = [null, null, null], far = [0, 0, 0], mid = V();
-// the closest zombie in sight. The chief and spitters come first when it is about the same
+// where to shoot one: the skull of a heap of bones, else what its kind says (zombies/kinds.js)
+const height = z => z.sk == 'pile' ? z.top || 1.3 : z.balls ? KINDS[z.k].aim ?? z.balls[0][0] : 1.3;
+// who is gone for first, and who is better left for somebody else, in metres
+const FIRST = { spitter: 3, nurse: 8, screamer: 6, bomber: 2, jumper: 2 };
+function want(p, z) {
+  if (KINDS[z.k].boss) return 3;
+  // a shield held this way swallows shots
+  if (z.k == 'shield' && !(z.off & 1) && front(z, p.p.x - z.p.x, p.p.z - z.p.z)) return -5;
+  return FIRST[z.k] || 0;
+}
+// the closest zombie in sight. The dangerous ones come first when it is about the same
 function mark(p, b) {
   near.fill(null); far.fill(1e9);
   for (const z of G.zombies.list) {
     // not one that cannot be hit just now
     if (!z.alive || gone(z)) continue;
-    let s = p.p.distanceTo(z.p) - (z.k == 'spitter' || KINDS[z.k].boss ? 3 : 0) - (z.id == b.target ? 2 : 0);
+    let s = p.p.distanceTo(z.p) - want(p, z) - (z.id == b.target ? 2 : 0);
     for (let i = 0, q = z; i < 3; i++) if (s < far[i]) { const t = far[i], o = near[i]; far[i] = s; near[i] = q; s = t; q = o; }
   }
   let best = null;
@@ -676,7 +686,7 @@ function shoot(p, b, dt, foe) {
   if (foe && D && visible(b, foe.id, .45)) {
     b.lostT = 0;
     if (G.time > b.react) b.track += dt;
-    aim.copy(foe.p).y += (TIP[p.w]?.feet && foe.ground ? .5 : b.high && D.speed == Infinity ? 2.3 : 1.3) * foe.scale;
+    aim.copy(foe.p).y += (TIP[p.w]?.feet && foe.ground ? .5 : b.high && D.speed == Infinity ? foe.top || 2.3 : foe.zombie ? height(foe) : 1.3) * foe.scale;
     A.copy(p.p).y += p.eye * p.scale;
     d = aim.distanceTo(A);
     const t = D.speed ? Math.min(1.2, d / D.speed) : 0;
