@@ -2,9 +2,11 @@
 // prizes into the save (finish), and the host starts the next one after RESULTS seconds (rematch).
 // Careful: finish() runs once, because it also ends the play phase. Names and looks come from my own list, not the wire.
 // bank() saves what was earned when somebody leaves or closes the tab mid match.
+// Matches and wins count only when played.ts says so; kills are counted by stats.ts alone.
 
 import * as road from '../road.ts';
 import { PAL } from '../core.ts';
+import { played } from '../played.ts';
 import { G, inHorror, inZombie, inMatch, fromHost, P, num, inDuel, R, RESULTS } from './common.ts';
 import { ranks } from './score.ts';
 
@@ -153,13 +155,11 @@ export function finish(list, won, mine, v = null) {
     parts = [],
     from = s.bananas - got;
   if (mine) {
-    s.splats += R.mySplats - R.banked;
-    s.matches++;
-    if (won) {
-      s.wins++;
-    }
-    if (inMatch()) {
-      s.best = Math.max(s.best, num(list[place - 1].score));
+    if (played()) {
+      s.matches++;
+      if (won) {
+        s.wins++;
+      }
     }
     // leaving and coming back, or doing nothing, pays nothing extra
     if (R.take.t > PLAYED && got >= TRIED) {
@@ -192,7 +192,7 @@ export function finish(list, won, mine, v = null) {
     take: { from, got, parts, total: s.bananas - from },
     next: RESULTS,
   };
-  R.mySplats = R.banked = 0;
+  R.mySplats = 0;
   G.slowmo(0.2, 1.1);
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
 }
@@ -240,7 +240,5 @@ export function bank() {
   if (!R?.mySplats && !R?.take.got) {
     return;
   }
-  G.save.data.splats += R.mySplats - R.banked;
-  R.banked = R.mySplats;
   G.save.write();
 }

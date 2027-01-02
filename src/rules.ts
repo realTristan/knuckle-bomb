@@ -81,7 +81,6 @@ export function init(g) {
       resT: 0,
       shown: false,
       mySplats: 0,
-      banked: 0,
       take: { got: 0, t: 0 },
     }),
   );
@@ -191,7 +190,7 @@ export function reset(g, mode) {
   R.live = false;
   G.chaos?.stop?.(); // or lava from the last round still picks the first spawn
   bank();
-  R.mySplats = R.banked = 0;
+  R.mySplats = 0;
   freshMatch();
   fights.hideMarks();
   duel.reset(mode);

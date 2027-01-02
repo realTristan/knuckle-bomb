@@ -2,13 +2,16 @@
 //
 // Called by: main.ts (init, update), results.ts (results). It listens to game events of this page and counts only for
 // G.me, so it works the same for host and guest. It writes save.goals through goals.ts and pays with road.earn.
-// Careful: its counters must be reset at 'started'. A new mode must be thought of here: what counts in it.
+// Careful: its counters must be reset at 'started'. A new mode must be thought of here: what counts in it (played.ts
+// says whether at all). The panel closes with the home page: left open and hidden it once ate Esc, Tab and arrows.
 import { WEAPONS, GUNS } from './core.ts';
 import { MORE } from './guns/index.ts';
 import { BANANA, TICK, pic } from './locker.ts';
 import { paint } from './names.ts';
 import * as road from './road.ts';
 import * as goals from './goals.ts';
+import { counting, played, escapedWithIt } from './played.ts';
+import { KINDS } from './zombies/kinds.ts';
 import { icon } from './icons.ts';
 
 const el = (t, c?, txt?) => {
@@ -58,9 +61,8 @@ function count(ev, n = 1) {
     G.audio?.play?.('levelup', { own: 1 });
   }
 }
-// practice is for trying things out
-const counts = () => G.mode != 'menu' && G.mode != 'practice' && G.mode != 'den';
 let life = 0,
+  wave1 = 0,
   last = -99;
 function splat({ by, w, head }: { by: string; w?: string; head?: boolean; [k: string]: any }, victim) {
   const me = G.self();
@@ -104,7 +106,7 @@ function splat({ by, w, head }: { by: string; w?: string; head?: boolean; [k: st
   count('life', ++life);
 }
 function die(d) {
-  if (!counts()) {
+  if (!counting()) {
     return;
   }
   if (d.id == G.me) {
@@ -117,6 +119,7 @@ function die(d) {
     return;
   }
   splat(d, p.p);
+  G.save.soon();
   if (G.mode == 'horror' && d.by == G.me && G.horror?.s?.monster == G.me) {
     count('catch');
   }
@@ -127,25 +130,24 @@ function zdie(d) {
   }
   splat({ by: d.by, w: d.w }, null);
   count('zsplat');
-  if (d.k == 'chief') {
+  if (KINDS[d.k]?.boss) {
     count('chief');
   }
 }
 // a match or a 1v1 that ran to its end
 function over() {
   const res = G.rules?.results;
-  if (!res || G.phase != 'results' || !res.ranks.some((r) => r.id == G.me)) {
+  if (!res || G.phase != 'results' || !played() || !res.ranks.some((r) => r.id == G.me)) {
     return;
   }
   const mode = G.mode;
-  // somebody who came for the last seconds did not play it
   if (mode == 'duel') {
     count('duel');
     if (res.won) {
       count('duelwin');
     }
   }
-  if (mode == 'match' && G.rules.take.t > 40) {
+  if (mode == 'match') {
     count('match');
     if (res.won) {
       count('win');
@@ -196,7 +198,7 @@ export function update(raw) {
     const r = road.reached[said++];
     G.ui?.toast?.('Season reward: ' + r.name, G.PAL.cyan);
   }
-  if (!counts() || !G.canPlay() || !G.self()?.alive) {
+  if (!counting() || !G.canPlay() || !G.self()?.alive) {
     return;
   }
   if (G.mode == 'horror' && G.horror?.s?.phase == 'hunt' && G.horror.s.hid?.[G.me] && (hid += raw) >= 1) {
@@ -389,14 +391,18 @@ export function init(g, menu) {
   G.on('screen', ({ s }) => {
     if (s == 'home') {
       badge();
+    } else {
+      open(false);
     }
   });
   G.on('started', () => {
+    open(false);
     done = [];
+    wave1 = 0;
     road.reached.length = said = 0;
     life = round = hid = rode = 0;
     last = -99;
-    if (counts()) {
+    if (counting()) {
       now();
     }
   });
@@ -407,13 +413,16 @@ export function init(g, menu) {
   });
   G.on('die', die);
   G.on('zdie', zdie);
+  // somebody who came late gets the waves from where they came in, as in stats.ts
+  G.on('zbreak', ({ n }) => (wave1 ||= n));
   G.on('zwave', ({ n }) => {
-    if (G.mode == 'zombie' && G.self() && !G.zombies?.escaped?.(G.self())) {
-      count('wave', n);
+    if (G.mode == 'zombie' && counting() && G.self() && !G.zombies?.escaped?.(G.self())) {
+      wave1 ||= n;
+      count('wave', n - wave1 + 1);
     }
   });
   G.on('zescaped', ({ ids }) => {
-    if (G.mode == 'zombie' && ids.includes(G.me)) {
+    if (G.mode == 'zombie' && escapedWithIt() && ids.includes(G.me)) {
       count('escape');
     }
   });
@@ -430,7 +439,7 @@ export function init(g, menu) {
   });
   G.on('hend', hend);
   G.on('paid', ({ n, why }) => {
-    if (!counts()) {
+    if (!counting()) {
       return;
     }
     count('bananas', n);
@@ -439,17 +448,17 @@ export function init(g, menu) {
     }
   });
   G.on('take', ({ id }) => {
-    if (counts() && id == G.me) {
+    if (counting() && id == G.me) {
       count('crate');
     }
   });
   G.on('pow', ({ id }) => {
-    if (counts() && id == G.me) {
+    if (counting() && id == G.me) {
       count('pow');
     }
   });
   G.on('emote', ({ id }) => {
-    if (counts() && id == G.me) {
+    if (counting() && id == G.me) {
       count('emote');
     }
   });

@@ -1,8 +1,11 @@
 // Weapon mastery: every gun counts its own splats, in every mode, and hands out five badges. The last one gives the gold
 // finish for that gun alone (js/skins/i.gold.js). Here: counting, the badges and what the locker and the results show.
+// Careful: a splat counts only where played.ts says so (practice once farmed medals and bananas), and is saved soon,
+// not at once: writing the whole save on every zombie hitched.
 import { G, GUNS, WEAPONS } from './core.ts';
 import { AT, splatsOf, levelOf } from './skins/i.gold.ts';
 import { earn } from './road.ts';
+import { counting } from './played.ts';
 
 const PAY = [20, 40, 80, 150, 300],
   ZOMBIE = 0.25,
@@ -61,7 +64,7 @@ export function progress(d, k) {
 let reached = [];
 function splat(w, n) {
   const d = G.save.data;
-  if (G.phase != 'play' || !GUNS.includes(w)) {
+  if (!counting() || G.phase != 'play' || !GUNS.includes(w)) {
     return;
   }
   const was = levelOf(d, w);
@@ -72,8 +75,10 @@ function splat(w, n) {
     earn(PAY[now - 1]);
     G.ui?.toast?.(`${WEAPONS[w].n}: ${NAMES[now]} medal, +${PAY[now - 1]}`);
     G.audio?.play?.('levelup', { own: 1 });
+    G.save.write();
+  } else {
+    G.save.soon();
   }
-  G.save.write();
 }
 G.on('die', ({ id, by, w }) => {
   if (by === G.me && id !== G.me && !G.players.get(id)?.dummy) {

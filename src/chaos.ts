@@ -42,6 +42,10 @@ export function init(g) {
   // the host gives a point for a banana, and its place tells everyone which one is gone
   G.on('score', (d) => {
     const a = C.active;
+    // the King was paid for: a page that becomes host later must not pay again
+    if (a?.k == 'king' && d.why == 'king') {
+      a.paid = true;
+    }
     if (a?.k != 'banana' || d.why != 'banana' || !Array.isArray(d.p)) {
       return;
     }

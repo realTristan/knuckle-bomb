@@ -195,7 +195,6 @@ export interface Rules {
   shown: boolean;
   /** splats of this match that are mine, and how many of them are already in the save */
   mySplats: number;
-  banked: number;
   /** bananas collected this match, and seconds of it played */
   take: { got: number; t: number };
   /** true between the start of a match and the next reset */
