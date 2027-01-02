@@ -294,6 +294,8 @@ export interface Game {
   ready?: boolean;
   /** the curtain is still fetching looks: offline the match holds still, see maps.ts */
   held?: boolean;
+  /** the curtain covers all and the next map is being put up: no picture is drawn (maps.ts) */
+  building?: boolean;
   /** the home screen has been on screen once */
   shown?: boolean;
   start: (mode: string, o?: { map?: string; size?: string }) => void;

@@ -40,6 +40,7 @@ import { DAY, MOODS, day, setFloor, stepMood, tint } from './world/mood.ts';
 import { finish, flush } from './world/grid.ts';
 import { addSigns, drawSigns, signTexture } from './world/signs.ts';
 import { KEPT, SIZES, shrink } from './world/size.ts';
+import { sizeFor } from './world/sizefor.ts';
 import { bake, makeEnv } from './world/env.ts';
 import { weld, shown } from './world/still.ts';
 import { st } from './world/state.ts';
@@ -67,6 +68,8 @@ export let now = 0,
   menuA = 0.6;
 const SKY = { top: U.top, low: U.low };
 export const world = {
+  // behind the curtain, so that building the map and starting the match are not one long wait
+  prepare: (mode, map) => use(map, partOf(mode), sizeOf(mode, sizeFor())),
   put,
   unput,
   cellOf,
@@ -270,11 +273,7 @@ export function reset(_, mode) {
   } else {
     choice2 = G.mapId;
   }
-  use(
-    choice2,
-    mode == 'practice' || mode == 'duel' || mode == 'zombie' ? mode : 'match',
-    mode == 'match' || mode == 'horror' ? G.mapSize : 'l',
-  );
+  use(choice2, partOf(mode), sizeOf(mode, mode == 'menu' ? 'l' : G.mapSize));
   noBite();
   st.floor = null;
   world.floor = null;
@@ -290,6 +289,9 @@ export function reset(_, mode) {
   cam.fov = mode == 'menu' ? 46 : G.save.data.set.fov || 85;
   cam.updateProjectionMatrix();
 }
+// what a match of this mode is played on: the map's own part for it, and only matches and Horror come smaller
+const partOf = (mode) => (mode == 'practice' || mode == 'duel' || mode == 'zombie' ? mode : 'match');
+const sizeOf = (mode, size) => (mode == 'match' || mode == 'horror' ? size : 'l');
 function shadowsUnder() {
   let n = 0;
   const put = (p, r) => {

@@ -35,7 +35,8 @@ const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${row
 
 const CODE = (id) =>
   `<form class="codes"><input ${id} aria-label="Room code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
-const art = (k) => `<img src="art/${k}.webp" alt="" draggable="false">`;
+// the tiles are out of sight at first: lazy, so they do not hold up the menu. main.ts fetches them once it stands
+const art = (k) => `<img src="art/${k}.webp" alt="" loading="lazy" draggable="false">`;
 export const HTML = `
 <section class="screen home" data-s="home" hidden>
   <div id="bar"><h1 class="logo">Monke <br>Madness</h1>

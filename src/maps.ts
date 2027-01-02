@@ -314,12 +314,35 @@ async function go(mode, map = next(mode)) {
   if (kind) {
     G.variants.load(kind);
   }
+  if (G.mode == 'menu' && !G.net?.busy && mode != 'practice' && mode != 'den') {
+    await ahead(mode, map);
+  }
   job = null;
   // somebody pressed back, or a room opened meanwhile
   if ([G.mode, G.online, G.isHost].join() == was) {
     G.start(mode, { map });
   }
   reveal();
+}
+// The heavy parts of a start, one at a time so the curtain keeps moving: the map, the paths for the bots, the shaders
+// (built on the side where the browser can). G.start then finds them done. Only from the menu: nobody stands on the old map
+const turn = () => sleep(30);
+async function ahead(mode: string, map: string) {
+  G.building = true;
+  try {
+    await turn();
+    G.world.prepare(mode, map);
+    await turn();
+    G.bots.prepare();
+    await turn();
+    // Horror and Zombies change the light, so shaders built now would be the wrong ones
+    if (mode == 'match' || mode == 'duel') {
+      await Promise.race([G.gl.compileAsync(G.scene, G.cam), sleep(5000)]);
+    }
+  } catch (e) {
+    console.warn('ahead', e);
+  }
+  G.building = false;
 }
 // the picked map, or any but the last one
 function next(mode) {

@@ -13,7 +13,7 @@
 // - A part that keeps anything across a match must export reset and clear it there.
 // - A part that throws is logged three times and then stays quiet: look at the first lines of the console.
 // - A hidden tab of an online player gets no frames, beat.ts drives step() instead (unseen).
-import { KINDS } from './variants/list.ts';
+import { sizeFor } from './world/sizefor.ts';
 import { LONG } from './options.ts';
 import * as THREE from 'three';
 import { G, makePlayer, skinOf } from './core.ts';
@@ -119,11 +119,7 @@ G.start = (mode, o = {}) => {
   const was = G.mapId + G.mode;
   G.mapId = mapFor(mode, o.map);
   // missions are laid out for the whole map
-  const kind = G.variants?.kindNow?.();
-  // 2v2 and 3v3 are always fought on the small map
-  const small = KINDS[kind]?.rounds ? 's' : '';
-  G.mapSize =
-    kind == 'adventure' ? 'l' : small || o.size || G.net?.size || G.save.data.set.size || 'l';
+  G.mapSize = sizeFor(o.size);
   if (mode != 'practice' && mode != 'den') {
     G.maps.played(G.mapId);
   }
@@ -272,6 +268,10 @@ function frame(t) {
     guard('locker', 'update', Math.min(all, 0.05));
     return;
   }
+  // the curtain covers everything: a picture now would only wait for shaders that are still being built
+  if (G.building) {
+    return;
+  }
   gl.render(scene, cam);
   G.horror?.after(gl, all);
   followPace(ms, t0);
@@ -412,6 +412,10 @@ function later() {
     for (const id of MAPS) {
       new Image().src = `art/maps/${id}.webp`;
     }
+    // and of the modes, which wait out of sight (ui/markup.ts)
+    for (const i of document.querySelectorAll<HTMLImageElement>('.tiles img')) {
+      i.loading = 'eager';
+    }
   }, 1500);
 }
 // have the driver build the shaders a fight needs while the menu is up. In the background where the browser can
@@ -547,6 +551,8 @@ if (!window.KB_NO) {
     antialias: set().quality != 'low',
     powerPreference: 'high-performance',
   });
+  // asking each new shader for its errors makes the page wait for it to be built, so only on this machine
+  gl.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname);
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
   scene = G.scene = new THREE.Scene();

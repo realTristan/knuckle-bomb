@@ -59,7 +59,8 @@ function outline(id, top, x, z, i, j, k) {
     const t = clamp(((x - qx[b]) * ex + (z - qz[b]) * ez) / l, 0, 1),
       cx = qx[b] + ex * t,
       cz = qz[b] + ez * t,
-      d = Math.hypot(x - cx, z - cz);
+      // not Math.hypot, which is several times slower and this runs for every bent block near a body
+      d = Math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
     if (d < best) {
       best = d;
       near.x = cx;

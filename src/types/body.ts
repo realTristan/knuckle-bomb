@@ -17,6 +17,8 @@ export interface RayHit {
 
 /** What movement, vehicles and bots need from a map. world/*.ts is the real one, the FLAT stand-ins have the first few. */
 export interface World {
+  /** puts up the map of a match before it starts (world.ts) */
+  prepare?(mode: string, map: string): void;
   pads?: { p: Vec; r: number; up?: number }[];
   bounds?: { x: number; z: number };
   floor?: string;
@@ -172,5 +174,7 @@ export interface BotsApi {
   readonly skill: number;
   readonly rays: number;
   brain(id: string): any;
+  /** measures the paths of the map in use now, not at the start of the match */
+  prepare(): void;
   nav?: any;
 }

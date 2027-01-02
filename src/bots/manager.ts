@@ -58,6 +58,10 @@ export function init(_g: Game) {
     fill,
     remove,
     sparring: fill,
+    prepare() {
+      S.W = G.world;
+      ready();
+    },
     dummies,
     map: () => (ready() ? S.nav : null),
     get skill() {

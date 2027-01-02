@@ -74,6 +74,7 @@ export function makePace(tier = 0, extra = 0): Pace {
     now = 0,
     hold = 0,
     wait = 10,
+    stalls = 0,
     skip = 20,
     trial = null,
     raised = 0;
@@ -97,9 +98,15 @@ export function makePace(tier = 0, extra = 0): Pace {
   // one frame took ms, and our own code was busy for some of that. Returns true when the sharpness changed
   p.feed = (ms, busy = 0) => {
     now += ms / 1000;
+    // one very long frame is a hitch. One after another is a very slow computer, and that one needs help most
     if (ms > 250) {
-      p.rest();
-      return false;
+      if (++stalls < 3) {
+        p.rest(2);
+        return false;
+      }
+      ms = 250;
+    } else {
+      stalls = 0;
     }
     if (skip > 0) {
       skip--;
