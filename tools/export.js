@@ -4,16 +4,20 @@
 // node export.js --repack   write the files again without baking
 // node export.js --pack a    the same for one weapon pack: bakes tools/guns_a.js into js/guns/a.data.js and js/data/guns/*.bin,
 //                           one file for each weapon. Keys, --drop and --repack work as above, after the letter
+// node export.js thing_shop_   the things of tools/things/shop.js: bakes them into js/things/shop.data.js and js/data/thing_shop.*.bin.
+//                           thing_shop_turret bakes only that one. Groups never touch each other's files
 // Needs three and meshoptimizer in tools/node_modules. Writes js/assets.data.js (the list) and js/data/*.bin (the meshes)
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process');
 process.chdir(__dirname);
-const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'';
+const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'',GROUP=/^thing_([a-z0-9]+)_/.exec(ARGS[0]||'')?.[1]||'';
 const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
 
 // the sculpting code is written for a browser page, but only needs three.js maths
 function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),first=['a.js','b.js','c.js'],zombies=()=>first.concat(fs.readdirSync('zombies').filter(f=>/\.js$/.test(f)&&!first.includes(f)).sort()).map(f=>src('zombies/'+f)).join('\n'),scene=src('scene.js').split('const renderer=')[0];
  if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
+ // in a box of its own, so names in it may be anything
+ if(GROUP){extra+='\nconst THINGS_=(()=>{'+src('things/'+GROUP+'.js')+'\nreturn THINGS})();';give+=',THINGS_'}
  const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('zombie.js')+'\n'+zombies()+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
@@ -73,7 +77,17 @@ function pack(r,I){
 }
 
 // a pack names its meshes pistol, pistol_slide (a part that moves) or pistol.ball (something that flies)
+// a thing: [parts, triangles, {cell, ao, ink, loose}]. The cell follows the size, 1/80 of it
 function jobs(F){
+ if(GROUP){
+  const J={};
+  for(const k in F.THINGS_){
+   const[parts,tris=600,o={}]=F.THINGS_[k],box=()=>{const b=parts().filter(Boolean).map(p=>p.f.b);return Math.max(...[0,1,2].map(i=>Math.max(...b.map(q=>q[i+3]))-Math.min(...b.map(q=>q[i]))))};
+   const cell=o.cell||Math.max(.008,Math.min(.06,box()/80));
+   J['thing_'+GROUP+'_'+k]={parts,cell,ao:o.ao||Math.max(.05,cell*2.5),tris,ink:o.ink,o:o.loose?{}:{cull:cell}};
+  }
+  return J;
+ }
  if(!LETTER)return F.JOBS();
  const J={},{meshes:M,tris={},cell={}}=F.PACK;
  for(const k in M)J[k]={parts:M[k],cell:cell[k]||(gunOf(k)==k?.026:.02),ao:.05,tris:tris[k]||(gunOf(k)==k?4000:900),o:{cull:.025}};
@@ -84,11 +98,11 @@ const gunOf=k=>k.split(/[_.]/)[0];
 async function worker(){
  const F=forge(),J=jobs(F),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await S.ready;
  process.on('message',k=>{
-  const t=Date.now(),j=J[k],r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw;
+  const t=Date.now(),j=J[k];let r;try{r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
   if(j.o.weigh)r.W=j.o.weigh(r);
-  process.send({k,raw:r.I0.length/3,...pack(r,/^zombie_/.test(k)?fit(S,r,j.tris):simplify(S,r,j.tris)),ms:Date.now()-t});
+  process.send({k,raw:r.I0.length/3,...pack(r,/^zombie_/.test(k)?fit(S,r,j.tris):simplify(S,r,j.tris)),ms:Date.now()-t},()=>{});
  });
- process.send({ready:1});
+ process.send({ready:1},()=>{});
 }
 
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
@@ -186,13 +200,54 @@ async function write({meta,data,list:was},done){
   fs.writeFileSync(path.join(DATA,name),z);names[k]=[LETTER?'guns/'+name:name,z.length];sum+=z.length;
  }
  // other packs keep their files in the same folder
- for(const f of old)if(/\.bin$/.test(f)&&!f.startsWith('gear_')&&(!LETTER||had.concat(Object.keys(names)).includes(f.split('.')[0]))&&!Object.values(names).some(n=>path.basename(n[0])==f))fs.unlinkSync(path.join(DATA,f));
+ for(const f of old)if(/\.bin$/.test(f)&&!/^(gear|thing)_/.test(f)&&(!LETTER||had.concat(Object.keys(names)).includes(f.split('.')[0]))&&!Object.values(names).some(n=>path.basename(n[0])==f))fs.unlinkSync(path.join(DATA,f));
  const row=o=>'{'+Object.entries(o).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}';
  fs.writeFileSync(FILE+'.tmp',(LETTER?'export default':'export const ASSETS=')+'{"packs":'+row(names)+',\n"mesh":'+row(mesh)+',\n"rigs":'+JSON.stringify(rigs)+',\n"boxes":'+JSON.stringify(meta._A)+',\n"grips":'+JSON.stringify(meta._G)+'};\n');
  fs.renameSync(FILE+'.tmp',FILE);
  console.log('wrote '+Object.keys(names).length+' files, '+(sum/1e6).toFixed(2)+' MB in all'+(LETTER?' ('+Object.values(names).map(n=>n[0].split(/[/.]/)[1]+' '+(n[1]/1e3).toFixed(0)+'K').join(', ')+')':', core '+(names.core[1]/1e6).toFixed(2)+', match '+(names.match[1]/1e6).toFixed(2))+'. '+Math.round(tris)+' triangles, '+Object.keys(data).length+' meshes');
 }
 
+// the list of a group: name: [where, bytes, points, triangles*3, of them outlined, size, width of the outline, box]
+async function things(){
+ const F=forge(),J=jobs(F),FILE=path.resolve('../js/things/'+GROUP+'.data.js'),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k,made=[];
+ const{MeshoptEncoder:E}=await import('meshoptimizer/encoder');await E.ready;
+ const old=fs.existsSync(FILE)?JSON.parse(fs.readFileSync(FILE,'utf8').replace(/^[^{]*|;\s*$/g,'')):{mesh:{}},bin=old.file&&fs.existsSync(path.join(DIR,old.file))?zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.file))):null;
+ const name=k=>k.slice(6),todo=Object.keys(J).filter(k=>ARGS.some(a=>hit(a,k))||!bin||!old.mesh[name(k)]);
+ if(!todo.length)throw Error('no such thing in tools/things/'+GROUP+'.js');
+ await pool(todo,made);
+ const mesh={},out=[];let at=0,tris=0;
+ for(const k in J){
+  const q=made.find(m=>m[0]==k),n=name(k);let b,row;
+  if(q){
+   const[,m,d]=q,o=order(E,m,d,null),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];b=squeeze(m,o);
+   for(let i=0;i<m.n;i++)for(let j=0;j<3;j++){const x=d.p.readInt16LE(i*8+j*2)/32767*m.mx;lo[j]=Math.min(lo[j],x);hi[j]=Math.max(hi[j],x)}
+   const r=Math.hypot(...hi.map((x,i)=>x-lo[i]))/2;
+   row=[0,b.length,m.n,m.t,m.k,m.mx,J[k].ink??+Math.min(.05,.016+r*.016).toFixed(3),[...lo,...hi].map(x=>+x.toFixed(3))];
+  }else{row=old.mesh[n];b=bin.subarray(row[0],row[0]+row[1])}
+  row[0]=at;at+=b.length;out.push(b);mesh[n]=row;tris+=row[3]/3;
+ }
+ const z=zlib.gzipSync(Buffer.concat(out),{level:9}),file='thing_'+GROUP+'.'+require('crypto').createHash('sha256').update(z).digest('hex').slice(0,8)+'.bin';
+ fs.writeFileSync(path.join(DIR,file),z);fs.mkdirSync(path.dirname(FILE),{recursive:true});
+ fs.writeFileSync(FILE,'export default {"file":"'+file+'","size":'+z.length+',"mesh":{'+Object.entries(mesh).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}};\n');
+ for(const f of fs.readdirSync(DIR))if(f.startsWith('thing_'+GROUP+'.')&&f!=file)fs.unlinkSync(path.join(DIR,f));
+ console.log(Object.keys(mesh).length+' things, '+tris+' triangles, '+(z.length/1000).toFixed(1)+' kB in js/data/'+file);
+}
+
+function pool(todo,made){
+ return new Promise(done=>{
+  let left=todo.length;if(!left)return done();
+  const q=[...todo];
+  for(let i=0;i<Math.min(3,todo.length);i++){
+   const w=fork(__filename,['--worker',...LETTER?['--pack',LETTER]:GROUP?['thing_'+GROUP+'_']:[]],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
+   w.on('exit',c=>{if(c)process.exit(1)});
+   w.on('message',m=>{
+    if(m.ready)return next();
+    made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
+    console.log(m.k,m.raw,'->',m.meta.t/3,m.ms+'ms');next();if(!--left)done();
+   });
+  }
+ });
+}
 async function main(){
  const args=ARGS;let db=await read();const F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
  db.meta._R=db.meta._R||{};
@@ -202,23 +257,11 @@ async function main(){
  if(LETTER){db.meta._A={};for(const k of Object.keys(db.data))if(!J[k]){delete db.data[k];delete db.meta[k]}}
  for(const[k,[z0,z1,c,r]]of Object.entries(LETTER?F.PACK.boxes||{}:F.ANCHOR))db.meta._A[k]={z0,z1,c,r};
  const grips=LETTER?F.PACK.grips:F.GRIPS,made=[];db.meta._G=grips;
- await new Promise(done=>{
-  let left=todo.length;if(!left)return done();
-  const q=[...todo];
-  for(let i=0;i<Math.min(3,todo.length);i++){
-   const w=fork(__filename,['--worker',...LETTER?['--pack',LETTER]:[]],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
-   w.on('exit',c=>{if(c)process.exit(1)});
-   w.on('message',m=>{
-    if(m.ready)return next();
-    made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
-    console.log(m.k,m.raw,'->',m.meta.t/3,m.ms+'ms');next();if(!--left)done();
-   });
-  }
- });
+ await pool(todo,made);
  // somebody else may have baked other things in the meantime
  if(!LETTER){const{_A,_G}=db.meta;db=await read();db.meta._A={...db.meta._A,..._A};db.meta._G=_G}
  for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
 if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze,far};
-else WORK?worker():main();
+else WORK?worker():(GROUP?things():main()).catch(e=>{console.error(e.message);process.exit(1)});

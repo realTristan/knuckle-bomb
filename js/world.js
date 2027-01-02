@@ -945,7 +945,7 @@ function free(m) {
   const shared = new Set(G.assets ? [...Object.values(G.assets.geo), ...Object.values(G.assets.ink)] : []);
   m.root.traverse(o => {
     if (o.isInstancedMesh) o.dispose();
-    if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+    if (o.geometry && !shared.has(o.geometry) && !o.geometry.userData.thing) o.geometry.dispose();
     if (m.own?.includes(o.material)) o.material.dispose();
   });
 }
