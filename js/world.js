@@ -31,7 +31,7 @@ function gradientSky() {
       gl_FragColor=vec4(mix(b,a,smoothstep(.0,.55,h)),1.);\n#include <colorspace_fragment>\n}`
   });
   const o = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), m);
-  o.frustumCulled = false; o.renderOrder = -10;
+  o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(20); // past any near edge
   return o;
 }
 function sea() {
