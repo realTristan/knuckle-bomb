@@ -5,9 +5,10 @@
 // Every frame: step() calls every part's update(G, dt) in the order of LOAD, then the picture is drawn.
 // G.start(mode, o), G.leave() and G.setScreen(s) are defined here and call every part's reset(G, mode).
 //
-// State it owns: the loaded parts, the screen flow, the clock (G.time, G.dt, G.slow, G.freeze). Everything here runs on
-// every screen. The host and the guests each run their own clock; net.ts keeps them together.
+// State it owns: the loaded parts, the screen flow, the clock (G.time, G.dt, G.slow, G.freeze), the boot screen and its
+// bar. Everything here runs on every screen. The host and the guests each run their own clock; net.ts keeps them together.
 // Careful:
+// - G.start never plays another map than the one asked for: one that is not here goes through G.maps.go.
 // - The order of LOAD is the order of update and reset. A new part goes where what it reads is already up to date.
 // - A part that keeps anything across a match must export reset and clear it there.
 // - A part that throws is logged three times and then stays quiet: look at the first lines of the console.
@@ -20,6 +21,7 @@ import './types/core.ts';
 import { TIME } from './toon.ts';
 import './assets.ts';
 import { ready as scenery } from './maps.ts';
+import { MAPS } from './maps/list.ts';
 import { set, sharp, detail, size, settle, resizeIfAsked, followPace, watchWindow } from './main/picture.ts';
 import { wornBy } from './extras/list.ts';
 
@@ -28,6 +30,8 @@ declare global {
     /** set by js/check.js: shows a message over the loading screen, and says this browser cannot play */
     KB_SAY: (title: string, text: string, o?: { go?: () => void }) => void;
     KB_NO?: boolean;
+    /** tells js/check.js that the bar is taken over */
+    KB_MAIN?: boolean;
     /** for the tests and the console */
     G: Game;
   }
@@ -90,7 +94,7 @@ const guard = (n, f, ...a) => {
   }
 };
 // start a match or practice. Called by ui and net. If the match files are still on their way it starts when they are here.
-// o.map: which map, the city when it is not known here. G.maps.go picks and fetches one first
+// o.map: which map, the city when there is none of that name. One that is not here yet is fetched first
 // the den has its own place, practice is always in the city
 const mapFor = (mode: string, map?: string) => {
   if (mode == 'den') {
@@ -101,6 +105,10 @@ const mapFor = (mode: string, map?: string) => {
 G.start = (mode, o = {}) => {
   if (!G.ready) {
     whenReady(() => G.start(mode, o));
+    return;
+  }
+  if (mode != 'practice' && mode != 'den' && G.maps.known(o.map) && !G.maps.has(o.map)) {
+    G.maps.go(mode, o.map);
     return;
   }
   for (const [id] of G.players) {
@@ -176,7 +184,7 @@ function step(raw, t) {
   }
   G.freeze -= raw;
   // offline, pausing stops the world. Online it cannot
-  const held = !G.online && G.mode != 'menu' && (G.screen == 'pause' || G.screen == 'settings'),
+  const held = !G.online && G.mode != 'menu' && (G.screen == 'pause' || G.screen == 'settings' || G.held),
     dt = held || G.freeze > 0 ? 0 : raw * G.slow;
   G.raw = raw;
   G.dt = dt;
@@ -265,8 +273,11 @@ function frame(t) {
 }
 
 // ---------- loading ----------
+// the bar of the boot screen. It never goes back while the screen is up
+let full = 0;
 const show = (k) => {
-  bar.style.width = Math.round(k * 100) + '%';
+  full = Math.max(full, k);
+  bar.style.width = Math.round(full * 100) + '%';
 };
 const breathe = () =>
   new Promise<void>((r) => {
@@ -277,33 +288,90 @@ const breathe = () =>
     };
     c.port2.postMessage(0);
   });
+const note = document.querySelector<HTMLElement>('#boot p'),
+  back = document.createElement('button');
+back.type = 'button';
+back.className = 'btn white';
+back.textContent = 'Back';
+back.hidden = true;
+boot.append(back);
 const uncover = () => {
   boot.hidden = true;
+  back.hidden = true;
+  note.textContent = '';
   document.getElementById('bootsay')?.remove();
   document.getElementById('bootbar').hidden = false;
 };
 const sorry = (go?) => window.KB_SAY('Could not load the game', 'Check your connection.', { go });
-// pressed Play before everything arrived: keep the last wish, show the bar
-let wish = null,
+// pressed Play before everything arrived: keep the last wish and show how far it is. drop: told when the wish is given up
+let wish: { f: () => void; drop?: () => void } = null,
   failed = false,
-  far = 0;
-function whenReady(f) {
-  wish = f;
+  far = 0,
+  moved = 0;
+function whenReady(f, drop?) {
+  const old = wish;
+  wish = { f, drop };
+  old?.drop?.();
+  full = 0;
   boot.hidden = false;
+  back.hidden = false;
+  note.textContent = 'Getting ready';
+  moved = performance.now();
   show(far);
   if (failed) {
     rest();
   }
 }
+function unwish() {
+  const old = wish;
+  wish = null;
+  G.audio?.ui?.('back');
+  uncover();
+  old?.drop?.();
+  // out of a room that was being joined, too
+  G.net?.leave();
+  if (G.screen != 'home') {
+    G.setScreen('home');
+  }
+}
+back.onclick = unwish;
+back.onpointerenter = () => G.audio?.ui?.('hover');
+addEventListener(
+  'keydown',
+  (e) => {
+    if (wish && !boot.hidden && e.code == 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      unwish();
+    }
+  },
+  true,
+);
+// say something long before the download gives up
+setInterval(() => {
+  if (wish && !boot.hidden && !failed && performance.now() - moved > 7000) {
+    note.textContent = 'Slow connection, still trying';
+  }
+}, 1000);
 async function rest() {
   failed = false;
   uncover();
-  boot.hidden = !wish;
+  if (wish) {
+    boot.hidden = false;
+    back.hidden = false;
+    note.textContent = 'Getting ready';
+  }
   try {
     await G.assets.rest((k) => {
+      if (k > far + 0.001) {
+        moved = performance.now();
+        if (wish) {
+          note.textContent = 'Getting ready';
+        }
+      }
       far = k;
       if (wish) {
-        show(k);
+        show(0.9 * k);
       }
     });
   } catch (e) {
@@ -323,15 +391,23 @@ async function rest() {
   await warm();
   G.ready = true;
   G.local('ready');
-  const f = wish;
+  const w = wish;
   wish = null;
   uncover();
-  if (f) {
-    f();
+  if (w) {
+    w.f();
   } else if (q.get('mode')) {
-    await G.maps.load(q.get('map'));
-    G.start(q.get('mode'), { map: q.get('map') });
+    G.maps.go(q.get('mode'), q.get('map') || undefined);
   }
+  later();
+}
+// what nobody waits for, once the menu stands and the match files are here: the pictures of the maps
+function later() {
+  setTimeout(() => {
+    for (const id of MAPS) {
+      new Image().src = `art/maps/${id}.webp`;
+    }
+  }, 1500);
 }
 // have the driver build the shaders a fight needs while the menu is up. In the background where the browser can
 const ready = (o, max = 6000) => Promise.race([gl.compileAsync(o, cam, scene), new Promise((r) => setTimeout(r, max))]);
@@ -368,11 +444,22 @@ function patient(net) {
         G.local('net', { status: { quick: 'finding', host: 'making', join: 'joining', watch: 'joining' }[k], why: '' });
       }
       return new Promise((r) => {
-        const go = () => Promise.all([G.maps.all(), G.variants.all()]).then(() => r(n == turn ? f(...a) : false));
+        const go = () =>
+          Promise.all([G.maps.all(), G.variants.all()]).then(() => {
+            if (n != turn) {
+              r(false);
+            } else if (G.maps.here() && G.variants.here()) {
+              r(f(...a));
+            } else {
+              // a room without them would show its guests other walls than the host has
+              G.local('net', { status: 'failed', why: 'maps' });
+              r(false);
+            }
+          });
         if (G.ready) {
           go();
         } else {
-          whenReady(go);
+          whenReady(go, () => r(false));
         }
       });
     };
@@ -385,7 +472,7 @@ function patient(net) {
 }
 async function start() {
   try {
-    await G.assets.first((k) => show(0.05 + 0.85 * k));
+    await G.assets.first((k) => show(0.4 + 0.2 * k));
   } catch (e) {
     console.warn(e.message);
     return sorry(() => {
@@ -395,7 +482,9 @@ async function start() {
     });
   }
   await scenery;
+  let done = 0;
   for (const n of ORDER) {
+    show(0.62 + (0.2 * done++) / ORDER.length);
     if (!skip.includes(n)) {
       try {
         M[n] = await mods[n];
@@ -428,12 +517,14 @@ async function start() {
   detail();
   size();
   window.G = G;
-  // build the shaders of the first picture before drawing it, so the bar keeps moving
+  // build the shaders of the first picture before drawing it. No number comes from that, so the bar creeps
+  const creep = setInterval(() => show(full + (0.97 - full) * 0.06), 120);
   try {
     await ready(scene);
   } catch (e) {
     console.warn('warm', e);
   }
+  clearInterval(creep);
   show(1);
   G.setScreen('home');
   G.shown = true;
@@ -459,7 +550,8 @@ if (!window.KB_NO) {
   G.low = false;
   G.dpr = sharp();
   watchWindow();
-  show(0.05);
+  window.KB_MAIN = true;
+  show(0.38);
   // scripts and meshes travel at the same time
   mods = {};
   for (const n of ORDER) {

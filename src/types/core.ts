@@ -93,6 +93,7 @@ export interface AssetsApi {
   furred(fit: number, scene: THREE.Scene, change?: (body: RigModel) => void): boolean;
   arm(side?: 'L' | 'R', char?: number, fit?: number, own?: string): RigModel;
   picture(key: string): boolean;
+  watch(keys: Iterable<string>): { all: number; have: number; done: boolean };
   first(progress?: (k: number) => void): Promise<void>;
   rest(progress?: (k: number) => void): Promise<void>;
 }

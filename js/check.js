@@ -26,6 +26,14 @@
     if (window.KB_NO == 'old') say('This browser is too old', 'Update it, or use the newest Chrome, Edge, Firefox or Safari.');
     if (window.KB_NO == 'gl') say('No 3D graphics here', 'Turn on hardware acceleration in the browser settings, or try another browser.', {});
   });
+  // the bar while the scripts arrive, until main.js takes it over: the files it is made of, counted as they come in
+  var count = setInterval(function () {
+    var bar = document.querySelector('#bootbar i'), all = document.querySelectorAll('link[rel=modulepreload]').length + 1;
+    if (window.KB_MAIN || window.KB_NO) return clearInterval(count);
+    if (!bar || !window.performance || !performance.getEntriesByType) return;
+    var got = performance.getEntriesByType('resource').filter(function (e) { return /\/js\/app\//.test(e.name); }).length;
+    bar.style.width = Math.round(36 * Math.min(1, got / all)) + '%';
+  }, 100);
   // a script that did not arrive
   window.addEventListener('error', function (e) { if (e.target && e.target.tagName == 'SCRIPT' && !window.KB_NO) say('Could not load the game', 'Check your connection.', {}); }, true);
 })();

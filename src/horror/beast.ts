@@ -5,6 +5,7 @@
 // Careful: a new monster kind needs HEADS, FIT, HEADK here, MONSTERS (monsters.ts), HOW (hud/news.ts) and its meshes in PARTS.
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.ts';
+import { atOnce } from '../loading.ts';
 import { toon, inkMat } from '../toon.ts';
 import type { BeastHead, BeastHand, BeastSet } from '../types/horror.ts';
 import type { Kind, HeadShape } from '../types/horror.ts';
@@ -28,6 +29,8 @@ export const PARTS = [
   'beast_armR',
   ...['', '_top', '_low', '_nose', '_leaf'].map((k) => 'beast_saw' + k),
 ];
+// seen from the first moment of Horror: the curtain fetches them
+atOnce.push((mode) => (mode == 'horror' ? PARTS : []));
 
 // one baked mesh with its outline
 export function part(k, mat, ink?) {

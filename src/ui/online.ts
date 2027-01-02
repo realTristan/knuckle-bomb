@@ -22,6 +22,7 @@ export function joinNote(t, bad?) {
 }
 const WHY = {
   closed: 'That room is closed now',
+  maps: 'Could not load the maps. Try again',
   lost: 'Connection lost',
   nobody: 'Nobody came, so the room closed',
   full: 'That room is full',

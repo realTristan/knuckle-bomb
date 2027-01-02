@@ -1,12 +1,20 @@
-// Which map comes next, fetching it, and the curtain between two maps
-import { G, pick } from './core.ts';
+// Which map comes next, fetching it, and the curtain between two maps.
+// The curtain shows the map, how far it is and a tip. It waits for the map and the mode (an error with Try again and Back
+// when they do not come), and then, over the match that has already started, for what is seen at once: things, guns and
+// clothes of everybody, the monster of Horror, the first zombies. That second wait ends after WAIT at the latest, and the
+// stand ins turn into the real thing when it arrives. Offline the match holds still behind it (G.held, see main.ts).
+// Careful: a map or mode that did not arrive is never swapped for another one (a guest once played the city against a
+// host on another map), and the curtain always has a way out.
+import { G, pick, skinOf, meshFit } from './core.ts';
+import { ALL } from './skins/index.ts';
+import { tries, sleep, waiting, atOnce } from './loading.ts';
 import { fits } from './variants/list.ts';
-import { MAPS, NAMES, DRAW, HORROR, HORRORS, ZOMBIE, ZOMBIES } from './maps/list.ts';
+import { MAPS, NAMES, DRAW, HORROR, HORRORS, ZOMBIE, ZOMBIES, picOf } from './maps/list.ts';
 import * as city from './maps/city.ts';
 import * as yard from './maps/yard.ts';
 // the hideout: not in MAPS, no match is ever played there
 import * as den from './maps/den.ts';
-import { need } from './things.ts';
+import { need, asked, here, progress } from './things.ts';
 
 const got = { city, yard, den },
   KEY = 'kb.map';
@@ -30,7 +38,7 @@ async function load(id, mode) {
 async function code(id) {
   if (!got[id] && known(id)) {
     try {
-      got[id] = await import(`./maps/${id}.ts`);
+      got[id] = await tries(() => import(`./maps/${id}.ts`));
     } catch (e) {
       console.warn('map ' + id, e.message);
     }
@@ -42,8 +50,8 @@ async function code(id) {
 // ?bg=sea shows a certain one
 const shown = new URLSearchParams(location.search).get('bg');
 let back = known(shown) ? shown : pick(DRAW);
-// a slow line does not hold up the menu for a few lamp posts
-export const ready = code(back).then(() => Promise.race([dressed(back), new Promise((r) => setTimeout(r, 4000))]));
+// a slow line does not hold up the menu: its things drop into place when they come
+export const ready = code(back).then(() => Promise.race([dressed(back), sleep(600)]));
 const behind = () => {
   if (G.mode == 'menu' && G.was) {
     back = G.was == 'practice' || G.was == 'den' ? pick(DRAW.filter((id) => got[id] && id != back)) || back : G.mapId;
@@ -53,54 +61,256 @@ const behind = () => {
 };
 
 // ---------- a curtain while the next map is put up ----------
-const calm = matchMedia('(prefers-reduced-motion: reduce)'),
-  wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// the longest the curtain waits for looks once the match runs, and for the code of a map before it says so
+const WAIT = 6000,
+  HANG = 25000;
+const TIPS = {
+  match: [
+    'Blow the floor out from under them',
+    'Grab a wall and fling yourself off it',
+    'First to 150 bananas wins',
+    'Slide to keep your speed',
+    'Headshots pay two bananas extra',
+  ],
+  zombie: ['Stick together', 'Aim for the head', 'Spend your money between waves'],
+  horror: ['Stay quiet, stay alive', 'Never split up. Or do', 'Batteries keep your light on'],
+};
 const curtain = document.createElement('div');
 curtain.id = 'curtain';
-curtain.append(document.createElement('b'));
+curtain.innerHTML =
+  '<div class="card"><div class="shot"></div><b></b><div class="how"></div><p></p><div class="row" hidden><button class="btn yel">Try again</button><button class="btn white">Back</button></div></div>';
+const [shot, title, how, tip, row] = curtain.firstChild.childNodes as unknown as HTMLElement[],
+  [again, leave] = row.children as unknown as HTMLButtonElement[],
+  look = waiting('');
+how.append(look.el);
 document.body.append(curtain);
-let going = false;
-function close(id) {
-  curtain.firstChild.textContent = NAMES[id] || '';
+// job: a go() on its way, told what was pressed. shows: counts reveals, so an older one lets go
+let job: { press?: (what: string) => void } = null,
+  shows = 0,
+  since = 0,
+  most = 0;
+for (const [o, what] of [
+  [again, 'again'],
+  [leave, 'back'],
+] as const) {
+  o.type = 'button';
+  o.onpointerenter = () => G.audio?.ui?.('hover');
+  o.onclick = () => {
+    G.audio?.ui?.(what == 'back' ? 'back' : 'press');
+    press(what);
+  };
+}
+function press(what: string) {
+  if (job) {
+    job.press?.(what);
+  } else if (what == 'back') {
+    // the match behind is already running
+    out();
+  }
+}
+// Esc is Back. Before the keys of the menu, which would act on what lies behind
+addEventListener(
+  'keydown',
+  (e) => {
+    if (curtain.className != 'shut') {
+      return;
+    }
+    if (e.code == 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!row.hidden && !e.repeat) {
+        press('back');
+      }
+    }
+  },
+  true,
+);
+function open() {
+  G.held = false;
+  curtain.className = '';
+}
+// give it up: out of the room, out of the match, back to the menu
+function out() {
+  shows++;
+  job = null;
+  open();
+  if (G.net?.busy) {
+    G.net.leave();
+  }
+  G.variants.forget?.();
+  if (G.mode != 'menu') {
+    G.leave();
+  }
+}
+function close(id, mode) {
+  if (curtain.className != 'shut') {
+    title.textContent = NAMES[id] || '';
+    shot.innerHTML = picOf(id);
+    const img = shot.querySelector('img');
+    if (img) {
+      img.loading = 'eager';
+      img.onerror = () => img.remove();
+    }
+    tip.textContent = pick(TIPS[mode] || TIPS.match);
+    since = performance.now();
+    most = 0;
+    look.bar(0);
+  }
+  row.hidden = true;
+  again.hidden = true;
+  how.hidden = false;
+  look.say('');
   curtain.className = 'shut';
 }
+let failures = 0;
+function fail(words: string) {
+  look.say(words);
+  row.hidden = false;
+  again.hidden = false;
+  // twice in a row: the page may be older than what is on the server, and some browsers never ask for a script again
+  again.textContent = failures++ ? 'Reload' : 'Try again';
+  G.audio?.ui?.('error');
+  again.focus({ preventScroll: true });
+}
+// the bar never goes back
+function far(k: number) {
+  most = Math.max(most, k);
+  look.bar(most);
+  // a way out for whoever has waited long enough
+  if (performance.now() - since > 4000) {
+    row.hidden = false;
+  }
+}
+
+// ---------- what is seen at once ----------
+function looks(): string[] {
+  const keys = new Set<string>();
+  for (const f of atOnce) {
+    for (const k of f(G.mode)) {
+      keys.add(k);
+    }
+  }
+  for (const p of G.players.values()) {
+    const l = p.look,
+      c = l.char | 0,
+      f = meshFit(l.fit | 0);
+    keys.add(`m${c}_${f}`).add(`t${c}_${f}`);
+    if (p.id == G.me) {
+      keys.add(`armLr_${l.fit | 0}`).add(`armRr_${l.fit | 0}`);
+    }
+    for (const w of [...(p.load || []), p.w]) {
+      if (w) {
+        const s = skinOf(l, w);
+        keys.add(w);
+        if (ALL[s]?.own) {
+          keys.add(w + s);
+        }
+      }
+    }
+  }
+  return [...keys];
+}
+// bytes of things and meshes still on their way
+function missing() {
+  const names = asked(),
+    t = progress(names),
+    m = G.assets.watch(looks());
+  return { done: m.done && here(names), k: (t.have + m.have) / (t.all + m.all || 1) };
+}
 // the first picture of a new map takes a moment
-function reveal() {
-  const fresh = curtain.className != 'shut';
+async function reveal() {
+  const fresh = curtain.className != 'shut',
+    n = ++shows;
   if (fresh) {
     curtain.style.transition = 'none';
-    close(G.mapId);
+    close(G.mapId, G.mode);
     void curtain.offsetWidth;
     curtain.style.transition = '';
   }
   // somebody who comes into a room builds the map at once. What is still on its way falls into place behind the curtain
-  Promise.all([Promise.race([dressed(G.mapId, G.mode), wait(6000)]), wait(fresh ? 250 : 420)]).then(() => {
-    if (!going) {
-      curtain.className = '';
+  dressed(G.mapId, G.mode);
+  const from = performance.now();
+  for (;;) {
+    await sleep(60);
+    if (n != shows || job) {
+      return;
     }
-  });
+    const { done, k } = missing(),
+      t = performance.now() - from;
+    far(0.25 + 0.75 * k);
+    if ((done && t >= (fresh ? 250 : 360)) || t > WAIT) {
+      break;
+    }
+    G.held = !done;
+  }
+  open();
 }
 // pick a map, fetch it behind the curtain and start
 async function go(mode, map = next(mode)) {
-  if (going) {
+  if (job) {
     return;
   }
   if (!G.ready) {
     load(map, mode);
     return G.start(mode, { map });
   }
-  const was = [G.mode, G.online, G.isHost].join();
-  going = true;
-  close(map);
-  await Promise.all([
-    load(map, mode),
-    mode == 'match' && G.variants.load(G.variants.kindNow()),
-    wait(calm.matches ? 0 : 200),
-  ]);
-  going = false;
+  const was = [G.mode, G.online, G.isHost].join(),
+    mine: typeof job = (job = {});
+  shows++;
+  close(map, mode);
+  const kind = mode == 'match' ? G.variants.kindNow() : '';
+  // the meshes of the mode travel along with its code
+  for (const f of atOnce) {
+    G.assets.watch(f(mode));
+  }
+  for (;;) {
+    const pressed = new Promise<string>((r) => (mine.press = r)),
+      ticker = setInterval(() => far(Math.min(0.25, (performance.now() - since) / 8000)), 100);
+    let how = await Promise.race([
+      Promise.all([
+        code(map),
+        G.variants.code(kind),
+        mode != 'den' || G.den.code(),
+        sleep(calm.matches ? 0 : 200),
+      ]).then(([m, k, d]) => {
+        if (!m) {
+          return 'Could not load the map';
+        }
+        if (!k) {
+          return 'Could not load the mode';
+        }
+        return d ? 'ok' : 'Could not load the hideout';
+      }),
+      pressed,
+      sleep(HANG).then(() => 'This takes too long'),
+    ]);
+    clearInterval(ticker);
+    if (how == 'ok') {
+      failures = 0;
+      break;
+    }
+    if (how != 'back' && how != 'again') {
+      const next = new Promise<string>((r) => (mine.press = r));
+      fail(how);
+      how = await next;
+    }
+    if (how == 'back') {
+      return out();
+    }
+    if (again.textContent == 'Reload') {
+      return location.reload();
+    }
+    close(map, mode);
+  }
+  load(map, mode);
+  if (kind) {
+    G.variants.load(kind);
+  }
+  job = null;
   // somebody pressed back, or a room opened meanwhile
   if ([G.mode, G.online, G.isHost].join() == was) {
-    G.start(mode, { map: got[map] ? map : 'city' });
+    G.start(mode, { map });
   }
   reveal();
 }

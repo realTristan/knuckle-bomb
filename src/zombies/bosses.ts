@@ -583,6 +583,9 @@ function mark(z, o) {
 function holding(z) {
   const w = z?.mw;
   if (!w || !G.assets.has(w)) {
+    if (w) {
+      G.assets.want(w);
+    }
     if (gun) {
       gun.visible = false;
     }
