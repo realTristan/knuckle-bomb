@@ -141,7 +141,7 @@ export function hudFrame(raw) {
   }
   C(E.br, 'low', car ? car.hp < car.maxHp * 0.3 : a === 0);
   // nearly empty: on a phone the box then shows that it is the reload button
-  C(E.br, 'few', !car && WEAPONS[me.w]?.clip > 0 && a < clipOf(me) * 0.35 && (G.weapons?.reloading?.(me) ?? 1) < 0);
+  C(E.br, 'few', !car && G.weapons?.defs[me.w]?.clip > 0 && a < clipOf(me) * 0.35 && (G.weapons?.reloading?.(me) ?? 1) < 0);
   for (let i = 0; i < POW; i++) {
     const s = E.slots[i],
       k = me.load[i];
