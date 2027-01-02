@@ -4,6 +4,11 @@ import { HOST_ONLY, ACTOR } from './schema.ts';
 import { MORE } from '../guns/index.ts';
 const now = () => performance.now() / 1000;
 export class Bucket {
+  /** tokens a second, most that can be saved up, tokens now, when last counted */
+  declare rate: number;
+  declare max: number;
+  declare n: number;
+  declare t: number;
   constructor(rate, burst) {
     this.rate = rate;
     this.max = this.n = burst;
@@ -22,7 +27,7 @@ export class Bucket {
 }
 
 // events a second and burst, for each player the sender controls
-const RATE = {
+const RATE: Record<string, [number, number]> = {
   den: [3, 8],
   denuse: [5, 10],
   drone: [14, 20],
@@ -133,11 +138,11 @@ const GUN = {
   nuke: [0.2, 400, 800],
 };
 // harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
-const CAR = { buggy: [130, 240], tank: [130, 300], chopper: [160, 240], boat: [140, 240] },
+const CAR: Record<string, number[]> = { buggy: [130, 240], tank: [130, 300], chopper: [160, 240], boat: [140, 240] },
   BODY = { slam: [45, 80, 14] },
   WHACK = [20, 40, 8];
 // explosions: how wide, how many a second and at once, and the gun they come from
-const BOOM = {
+const BOOM: Record<string, any[]> = {
   rpg: [3.6, 1.8, 5],
   jam: [3.3, 1.8, 6],
   disco: [6.1, 1.9, 5],
@@ -216,7 +221,7 @@ for (const k in BATCH) {
   BATCH[k][0] *= 1.18;
 } // the faster trigger of a weapon upgrade
 // Horror: how often somebody can flash, drop a peel, lunge, say boo and break a wall
-const USE = {
+const USE: Record<string, [number, number]> = {
   lamp: [4, 5],
   bat: [1, 2],
   peel: [1.5, 2],
@@ -238,6 +243,23 @@ const SPEED = 95,
   SLACK = 9; // metres a second, and metres, before a move looks like a teleport
 
 export class Guard {
+  declare heat: number;
+  declare muted: number;
+  declare seen: number;
+  declare over: boolean;
+  declare strikes: number;
+  declare badT: number;
+  declare isHost: boolean;
+  declare b: Map<string, Bucket>;
+  declare fired: Map<string, number>;
+  declare rode: Map<string, { kind: string; t: number }>;
+  declare fuel: Map<string, number>;
+  declare used: Map<string, number>;
+  declare cars: Map<string | number, { ok: number[] | null; at: number; free?: number }>;
+  declare frames: Bucket;
+  declare msgs: Bucket;
+  declare bytes: Bucket;
+
   constructor() {
     this.heat = 0;
     this.muted = 0;
@@ -398,6 +420,9 @@ export class Guard {
     // wall gun (guns/h.js): a block only near somebody who just fired one, and only a gun breaks it
     if (t === 'hput') {
       const c = {
+        x: 0,
+        y: 0,
+        z: 0,
         set(x, y, z) {
           this.x = x;
           this.y = y;

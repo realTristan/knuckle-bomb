@@ -1,5 +1,6 @@
 // Online play. Every player simulates only itself. One of them, the host, also runs the clock, the scores,
 // the bots and the chaos. Messages go through the relay in relay/, which only passes them on.
+import type { Net } from './types/net.ts';
 import { FULL, forMode } from './options.ts';
 import { G, V, clamp, makePlayer, GUNS, CHARS, FITS, skinOf } from './core.ts';
 import {
@@ -33,11 +34,87 @@ const FAST = 0.1,
   LATE = 0.15; // seconds between frames: in a fight, with nobody near, and when still. Others are drawn LATE behind
 const OWN = Object.hasOwn,
   now = () => performance.now() / 1000;
-let S = null;
+/** one connection to one room, from asking for it until leaving. Everything in it dies with the room */
+interface Session {
+  kind: string;
+  tries: number;
+  /** match, duel, horror, zombie, cup or den */
+  game: string;
+  ref: Referee;
+  tr: any;
+  on: boolean;
+  round: number;
+  peers: Map<string, Peer>;
+  guards: Map<string, Guard>;
+  out: [string, any][];
+  past: Map<string, { score: number; splats: number; deaths: number; round: number; at: number }>;
+  name: string;
+  sentAt: number;
+  last: string;
+  watch: Watch;
+  doubt: number;
+  doubtAt: number;
+  chief: string | null;
+  view: boolean;
+  on_?: any;
+  map?: string;
+  t0?: number;
+  early?: boolean;
+  seat?: any;
+  returned?: boolean;
+  said?: [string, string];
+  waiting?: boolean;
+  trying?: boolean;
+  hold?: boolean;
+  lobby?: boolean;
+  lobbied?: boolean;
+  starting?: boolean;
+  go?: boolean;
+  ran?: boolean;
+  ready?: boolean;
+  nobots?: boolean;
+  kept?: { level?: string; size?: string; opts?: any } | null;
+  opts?: any;
+  level?: string;
+  size?: string;
+  was?: string | null;
+  moved?: number;
+  syncAt?: number;
+  onAt?: number;
+  roundAt?: number;
+  had?: number;
+  shut?: number;
+  again?: boolean;
+  hid?: number;
+  dirty?: boolean;
+}
+/** somebody else in the room, as this page knows them */
+interface Peer {
+  id: string;
+  hi: any;
+  last: number;
+  off: number | null;
+  guard: Guard;
+  initAt: number;
+  ready?: boolean;
+  gotInit?: number;
+}
+/** what to join and how. quiet: trying to get back in after the connection broke */
+interface EnterOptions {
+  game?: string;
+  code?: string;
+  link?: boolean;
+  view?: boolean;
+  quiet?: boolean;
+  seat?: any;
+  key?: string;
+  not?: string;
+}
+let S: Session = null;
 let wish = 0; // goes up when the player decides something, so an old try to get back in stops
 let turnAt = -99; // when the last duel round began, both are put back to their ends then
-const blocked = new Set(),
-  left = new Set(); // players, and public rooms I walked out of
+const blocked = new Set<string>(),
+  left = new Set<string>(); // players, and public rooms I walked out of
 
 // a look travels as numbers, a name as cleaned text that is only ever shown as text
 const nameOf = (n) => cleanName(n) || 'Monke';
@@ -124,12 +201,12 @@ const DEN_OK = new Set(['den', 'denuse', 'shot', 'boom', 'emote', 'act', 'slap',
 // kind: quick, public, private or join. o.game: 'match', 'duel', 'horror' or 'zombie'. With a code the relay says which one it is.
 // For the relay Horror and Zombies are a match like any other, the host tells the others (lobby, sync)
 // quiet: trying to get back in after the connection broke
-async function enter(kind, o = {}, tries = 0) {
+async function enter(kind: string, o: EnterOptions = {}, tries = 0): Promise<boolean | string> {
   if (!o.quiet) {
     wish++;
   }
   end();
-  const s = (S = {
+  const s: Session = (S = {
     kind,
     tries,
     game: o.game || 'match',
@@ -216,7 +293,7 @@ async function enter(kind, o = {}, tries = 0) {
       peer(id);
     }
     if (s.said) {
-      receive(...s.said);
+      receive(s.said[0], s.said[1]);
       if (S !== s) {
         return;
       }
@@ -1751,7 +1828,7 @@ function block(id) {
 
 // quick, host and join give a promise: true once the room answers, false when it did not work (see net.why)
 const gameOf = (k, own?) => (k === 'duel' || (own && (k === 'horror' || k === 'zombie' || k === 'den')) ? k : 'match');
-const net = (G.net = {
+const net: Net = (G.net = {
   status: 'off',
   why: '',
   error: '',
@@ -1838,7 +1915,7 @@ const net = (G.net = {
       map: S.map || '',
       size: S.hold ? mySize() : S.size || 'l',
       full: people.length >= seats(),
-      people: people.sort((a, b) => b.host - a.host),
+      people: people.sort((a, b) => Number(b.host) - Number(a.host)),
     };
   },
   start() {

@@ -1,5 +1,7 @@
 // A private room stays together: the host picks another mode in the lobby, everybody says when they are ready,
 // after a game it is Again or back to the lobby, and the next map of a match is voted for.
+import type { Game } from './types/game.ts';
+import type { Room } from './types/net.ts';
 import { MAPS, DRAW, NAMES, picOf } from './maps/list.ts';
 import { KINDS, fits } from './variants/list.ts';
 import { icon } from './icons.ts';
@@ -16,7 +18,7 @@ const TICK = icon('tick', '');
 const CROSS = icon('cross', '');
 const VOTE = 13.4; // the results open 1.4 s in, so 12 s to vote
 
-let G,
+let G: Game,
   sheet,
   modeBtn,
   readyBtn,
@@ -64,7 +66,7 @@ const modeOf = (r) =>
           ? r.opts.kind
           : 'match';
 // called by js/ui.js whenever it draws the lobby
-function lobby(r) {
+function lobby(r: Room | null) {
   const box = document.getElementById('room'),
     on = !!r && !r.random && !r.duel;
   if (!box) {
@@ -110,7 +112,7 @@ function lobby(r) {
     li.classList.toggle('pt-ok', !!p && !p.host && G.net.ready(p.id));
   });
   if (!need.hidden) {
-    const go = box.querySelector('[data-act=enter]');
+    const go = box.querySelector<HTMLButtonElement>('[data-act=enter]');
     go.disabled = true;
   }
   // guests fetch the rules of the kind before the match starts
@@ -233,7 +235,7 @@ function results() {
     set(more, 'textContent', 'Again');
     const on = !host && !!G.net.ready(G.me);
     more.classList.toggle('pt-on', on);
-    more.setAttribute('aria-pressed', on);
+    more.setAttribute('aria-pressed', String(on));
   } else {
     more?.classList.remove('pt-on');
   }

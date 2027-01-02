@@ -2,6 +2,8 @@
 // Everybody keeps the whole state in G.rules.duel, so either side can go on as the host at any moment.
 // The host alone starts rounds (duelround) and ends them (duelend). n is the round, and a draw plays the same one
 // again with another seed. An old or doubled message is known by these two and does nothing.
+import type { Game } from './types/game.ts';
+import type { DuelState } from './types/net.ts';
 import { V, clamp, rng } from './core.ts';
 import { MORE } from './guns/index.ts';
 import { RULE_IDS } from './options.ts';
@@ -33,8 +35,8 @@ const PAUSES = 2,
   SORE = 2;
 const WHY = ['splat', 'time', 'draw', 'coin', 'left'];
 
-let G,
-  D = null,
+let G: Game,
+  D: DuelState = null,
   tools;
 const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
 const on = () => G.mode == 'duel';
@@ -115,7 +117,7 @@ function onAgain(d, from) {
   }
 }
 
-function fresh() {
+function fresh(): DuelState {
   return {
     n: 0,
     round: 0,
@@ -347,7 +349,7 @@ function finish() {
         deaths: p?.deaths ?? 0,
       };
     })
-    .sort((a, b) => (b.id == win) - (a.id == win) || b.score - a.score)
+    .sort((a, b) => Number(b.id == win) - Number(a.id == win) || b.score - a.score)
     .slice(0, 2);
   tally();
   // a room can see more than two people in a row, the last opponent is the one that counts

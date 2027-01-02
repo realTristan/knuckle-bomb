@@ -239,7 +239,9 @@ async function openTab(kind, code, on, game) {
   const ch = new BroadcastChannel('kb:' + code),
     id = text(12, ABC),
     at = Date.now() + Math.random(),
-    all = new Map([[id, { at, away: 0 }]]),
+    all = new Map<string, { at: number; away: number; n?: number; pub?: boolean; game?: string }>([
+      [id, { at, away: 0 }],
+    ]),
     ids = new Set();
   let me = null,
     shut = false,

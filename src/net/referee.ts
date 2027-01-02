@@ -7,6 +7,22 @@ const now = () => performance.now() / 1000,
 export const WIN = 5;
 
 export class Referee {
+  /** the round the book is at, round wins by player, whether a round runs, draws in a row, whether it is played again */
+  declare n: number;
+  declare wins: Map<string, number>;
+  declare open: boolean;
+  declare draws: number;
+  declare again: boolean;
+  /** this round: who fell, harm done by player, when it began */
+  declare fell: Set<string>;
+  declare harm: Map<string, number>;
+  declare at: number;
+  /** harm may be missing here, I started the round myself, seconds already played, when a round last ended */
+  declare loose: boolean;
+  declare own: boolean;
+  declare spent: number | null;
+  declare ended: number;
+
   constructor() {
     this.clear();
   }
@@ -45,7 +61,7 @@ export class Referee {
   }
   // a round begins: the next one, or the same number once more after a draw
   // mine: I run this duel myself
-  start(d, mine) {
+  start(d, mine?: boolean) {
     // both of us may have begun this round, while the job of host changed hands. Then theirs counts
     const ok =
       mine || this.twice(d) || (!this.open && this.top < WIN && (d.n === this.n + 1 || (this.again && d.n === this.n)));
@@ -86,7 +102,7 @@ export class Referee {
       this.harm.set(d.by, (this.harm.get(d.by) || 0) + Math.min(100, d.dmg));
     }
   }
-  end(d, mine) {
+  end(d, mine?: boolean) {
     if (mine) {
       this.open = true;
       this.n = d.n;

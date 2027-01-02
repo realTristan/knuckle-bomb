@@ -7,7 +7,7 @@ const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ',
   MODES = ['match', 'duel', 'horror', 'zombie', ...KEYS];
 // what a rule that is not on or off can be. A new one of those goes in here
 const LISTS = { goal: options.GOALS, sky: SKIES, rule: options.RULE_IDS, kind: ['', ...KEYS] };
-const rules = () =>
+const rules = (): { k: string; list: any[]; size: bigint }[] =>
   Object.keys(options.FULL).flatMap((k) => {
     const list = typeof options.FULL[k] === 'boolean' ? [false, true] : LISTS[k];
     // room to grow, so that a longer list does not change what the codes so far mean
@@ -16,7 +16,7 @@ const rules = () =>
 // mixed up, so that two nearly alike do not look alike
 const MUL = 5318009n,
   ADD = 90017n;
-const inverse = (a, m) => {
+const inverse = (a: bigint, m: bigint): bigint => {
   let [x, y, u, v] = [a % m, m, 1n, 0n];
   while (y) {
     const q = x / y;
@@ -155,7 +155,7 @@ export function field(mode, o, fixed, use) {
     const room = input.value.length == 5;
     input.value = '';
     input.placeholder = room ? 'That is a room code' : c ? 'For another mode' : 'Wrong code';
-    window.G?.audio?.ui?.('error');
+    (window as Window & { G?: { audio?: { ui?(name: string): void } } }).G?.audio?.ui?.('error');
   };
   form.append(input, go);
   box.append(form);

@@ -29,7 +29,8 @@ const or =
       }
     }
   };
-const opt = (f) => Object.assign((x) => f(x), { opt: true });
+type Rule = ((x: unknown) => any) & { opt?: boolean };
+const opt = (f): Rule => Object.assign((x) => f(x), { opt: true });
 const list = (f, max) => (x) => {
   if (!Array.isArray(x) || x.length > max) {
     return;
@@ -60,7 +61,7 @@ const tuple =
     }
     return out;
   };
-const shape = (s) => {
+const shape = (s: Record<string, Rule>) => {
   const keys = Object.entries(s);
   return (x) => {
     if (!x || typeof x !== 'object' || Array.isArray(x)) {
@@ -555,7 +556,7 @@ const opts = shape({
   pows: bool,
   strk: bool,
   wild: bool,
-  goal: (x) => (GOALS.includes(x) ? x : undefined),
+  goal: (x: number) => (GOALS.includes(x) ? x : undefined),
   sky: opt(one(SKIES)),
   kind: opt(one(['', ...VARIANTS])),
   rule: opt(one(RULE_IDS)),

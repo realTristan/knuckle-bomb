@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import type { Vector3 } from 'three';
+import type { Game } from './types/game.ts';
+import type { Rules, HitInfo, Golden } from './types/net.ts';
 import { V, arr, clamp, pick, WEAPONS, GUNS, PAL, big } from './core.ts';
 import { toughOf } from './upgrades.ts';
 import { toon, inkMat } from './toon.ts';
@@ -16,7 +19,7 @@ import { once } from './hints.ts';
 // The score is bananas, and what you collect is what you take home: pay() puts it in the save, road.js opens things with it.
 // Every client keeps the whole state, so any of them can become host at any moment.
 
-let G, R;
+let G: Game, R: Rules;
 const NANA = icon('banana', '', '#ffcb1f');
 const RESPAWN = 2.5,
   SAFE = 1.5,
@@ -167,8 +170,8 @@ export function paint(parts) {
   return { geo: make(nor), ink: make(smooth) };
 }
 
-let crateMeshes = [],
-  gold = null,
+let crateMeshes: (THREE.Group & { chute?: THREE.Object3D; beam?: THREE.Object3D })[] = [],
+  gold: THREE.Group & { body?: THREE.Object3D; beam?: THREE.Object3D } = null,
   sign = null;
 function buildMeshes() {
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
@@ -200,7 +203,7 @@ function buildMeshes() {
     return o;
   };
   for (let i = 0; i < MAX_CRATES + 1; i++) {
-    const o = new THREE.Group();
+    const o = new THREE.Group() as (typeof crateMeshes)[number];
     o.add(
       G.assets?.geo.crate ? G.assets.mesh('crate') : mesh(wood, body),
       (o.chute = thing('match_chute')),
@@ -223,7 +226,7 @@ function buildMeshes() {
 }
 
 // ---------- state ----------
-const freshGold = () => ({ state: 'off', id: null, p: V(), t: 0, acc: 0, y: 0 });
+const freshGold = (): Golden => ({ state: 'off', id: null, p: V(), t: 0, acc: 0, y: 0 });
 function freshMatch() {
   R.golden = freshGold();
   R.crates.clear();
@@ -278,7 +281,7 @@ const TRICKS = ['freeze', 'bubble', 'disco', 'confetti', 'hotwash', 'clawhammer'
 let tooBig = 0;
 // The one true damage call. o: {by, w, head, dir, knock}. by is a player or an id.
 const dirV = V();
-function hit(target, dmg, o = {}) {
+function hit(target, dmg: number, o: HitInfo = {}) {
   const t = typeof target === 'string' ? P(target) : target;
   if (!t || !t.alive || !playing() || !duel.live() || G.mode == 'den') {
     return;
@@ -298,7 +301,7 @@ function hit(target, dmg, o = {}) {
   if (t.extra) {
     return t.hit(G.powers?.defend(t, P(o.by?.id ?? o.by), dmg)[0] ?? dmg, o);
   }
-  const by = o.by && typeof o.by === 'object' ? o.by.id : (o.by ?? null);
+  const by: string | null = o.by && typeof o.by === 'object' ? o.by.id : ((o.by as string) ?? null);
   if (inZombie()) {
     if (o.w == 'fall') {
       if (G.mine(t)) {
@@ -314,12 +317,12 @@ function hit(target, dmg, o = {}) {
       dmg = 0;
     }
   }
-  const k = o.knock ?? 0;
+  const k: any = o.knock ?? 0;
   let dir = null;
-  if (o.dir?.isVector3) {
-    dirV.copy(o.dir);
+  if ((o.dir as Vector3)?.isVector3) {
+    dirV.copy(o.dir as Vector3);
   } else if (isPos(o.dir)) {
-    dirV.fromArray(o.dir);
+    dirV.fromArray(o.dir as number[]);
   } else {
     dirV.set(0, 0, 0);
   }
@@ -1731,9 +1734,9 @@ export function init(g) {
   };
   duel.init(G, {
     round: (won) => pay(won ? ROUND_WON : ROUND, 'round'),
-    finish: (...a) => {
-      finish(...a);
-      G.local('over', { ranks: a[0] });
+    finish: (list, won: boolean, mine: boolean) => {
+      finish(list, won, mine);
+      G.local('over', { ranks: list });
     },
     rematch,
   });

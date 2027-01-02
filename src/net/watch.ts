@@ -21,6 +21,22 @@ const SPOOK = {
 const ZOMB = { zsplat: [1, 4, 12], zwave: [3, 0.1, 2], zchief: [8, 0.05, 2], zescape: [300, 0.02, 2] };
 
 export class Watch {
+  declare was: { s: number; t: number }[];
+  declare hurts: Map<string, { to: string; owner: string; hp: number; t: number; missed: number; king: boolean }>;
+  declare gifts: Map<string, number>;
+  declare saw: Map<string, number>;
+  declare cars: Map<string, number>;
+  declare base: Map<string, number>;
+  declare earned: Map<string, number>;
+  declare last: Map<string, number>;
+  declare first: boolean;
+  declare clock: [number, number] | null;
+  declare nanas: number;
+  declare paid: Map<string, Bucket>;
+  declare crown: number;
+  declare gold: Bucket;
+  declare small: Bucket;
+
   constructor() {
     this.was = [];
     this.hurts = new Map();
@@ -29,7 +45,7 @@ export class Watch {
     this.cars = new Map();
     this.round(true);
   }
-  round(first) {
+  round(first?: boolean) {
     this.base = new Map();
     this.earned = new Map();
     this.last = new Map();
