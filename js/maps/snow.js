@@ -5,6 +5,7 @@ import { Plan, Batch, building, crateStack, rise, can, pine, pad, land, tidy, st
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['cold'];
 const SKY = ['#1d6fd6', '#d3efff', '#fff1dc', 3.1], HEMI = ['#eaf6ff', '#8fb0dc', 1.5], LAND = ['#eaf3fc', '#ffffff', '#c3ddf2', '#8fc0e6'];
 const SNOW = ['#f7fbff', '#e9f2fb', '#ffffff'], ROCK = ['#6f7f9e', '#7b8bab', '#647493'], ICE = ['#9fe4ff', '#b6ecff'], WOOD = ['#a8623a', '#b9713f'];
 const snow = (x, y, z) => SNOW[(x * 5 + y * 3 + z * 7 + 900) % 3], ice = (i, j, k) => ICE[(i + j + k) & 1], wood = (i, j, k) => WOOD[(j + (i + k >> 2)) & 1], steel = (i, j, k) => (i + k) & 1 ? '#8b97b8' : '#99a5c5';
@@ -37,7 +38,6 @@ function snowfall(m) {
   const o = new Points(g, dots); o.frustumCulled = false; m.root.add(o); (m.own ||= []).push(dots);
   return o;
 }
-function floe(g, x, z, r) { g.cyl('#ffffff', r, r * .92, .7, x, -.75, z, .08, 7); }
 
 function mountain(P, m) {
   const s = new Plan('mountain'), X = -4, Z = -30, top = (x, z) => {
@@ -112,19 +112,23 @@ export function match() {
 
   // ---------- the cable car. Three cabins stand still over the lake, empty seats run past them
   const A = [-3.5, 27, -29.5], B = [28.5, 19, 27.5], at = t => A.map((v, i) => v + (B[i] - v) * t), cab = new Plan('cabins');
-  for (const [p, y] of [[A, 20], [B, 11]]) { const x = Math.floor(p[0]), z = Math.floor(p[2]); fix(m, x, y, z, 1, p[1] - y + 1, 1); b.cyl('#ff7a3d', .4, .6, p[1] - y + 1, p[0], (p[1] + y + 1) / 2, p[2], .06, 10); b.cyl(INK, 1.9, 1.9, .5, p[0], p[1] + .9, p[2], .05, 20); b.cyl(YEL, 1.3, 1.3, .6, p[0], p[1] + .9, p[2], .03, 20); m.posts.push({ x: p[0], z: p[2], r: .4, h: 0 }); }
+  for (const [p, y, k, yaw] of [[A, 20, 'cold_pylon', .6], [B, 11, 'cold_pylon_tall', -2.35]]) { fix(m, Math.floor(p[0]), y, Math.floor(p[2]), 1, p[1] - y + 1, 1); b.thing(k, p[0], y, p[2], yaw); m.posts.push({ x: p[0], z: p[2], r: .4, h: 0 }); }
+  // the first one stands over the shaft in the peak: two girders carry its feet
+  for (const z of [-.66, .66]) b.beam('#46508c', .18, [-6.2, 19.9, A[2] + z], [-1.8, 19.9, A[2] + z]);
   const side = V(B[2] - A[2], 0, A[0] - B[0]).normalize().multiplyScalar(1.7), two = [1, -1].map(q => [[A[0] + side.x * q, A[1] + .9, A[2] + side.z * q], [B[0] + side.x * q, B[1] + .9, B[2] + side.z * q]]);
   for (const [p, q] of two) b.beam(INK, .09, p, q, 0, 6);
   for (const [i, t] of [[0, .28], [1, .5], [2, .73]]) {
     const p = at(t), x = Math.floor(p[0]), y = Math.floor(p[1]), z = Math.floor(p[2]), c = [PINK, YEL, '#35c46a'][i];
-    fix(m, x, y, z, 1, 1, 1); b.box(INK, 3.9, .5, .7, x + .5, y + .9, z + .5, .04, -Math.atan2(side.z, side.x)); b.box('#647493', 1, 1, 1, x + .5, y + .5, z + .5, .04);
+    fix(m, x, y, z, 1, 1, 1); b.thing('cold_grip', p[0], p[1] + .9, p[2], -Math.atan2(side.z, side.x)); b.thing('cold_hub', x + .5, y, z + .5);
     cab.fill(x, y - 2, z, 1, 2, 1, INK); cab.fill(x - 2, y - 3, z - 2, 5, 1, 5, c);
     cab.fill(x - 2, y - 8, z - 2, 5, 5, 5, (i, j, k) => { const e = (i == 0 || i == 4) + (k == 0 || k == 4); return j == 0 ? steel(i, j, k) : e > 1 ? c : e && j == 1 && i != 2 && k != 2 ? '#ffffff' : null; });
     for (const [u, v] of [[-2, 0], [2, -1], [0, 2], [-1, -2]]) { const n = 1 + Math.floor(hash(6, i * 9 + u + v + 4) * 3); for (let j = 0; j < n; j++) cab.set(x + u, y - 9 - j, z + v, ice(u + 2, j, v + 2), { glass: 1 }); m.fangs.add(x + u, y - 9, z + v, n); }
   }
   P.push(cab);
   const seats = [];
-  for (let i = 0; i < 6; i++) { const c = new Batch(); c.cyl(INK, .06, .06, 1.8, 0, -.9, 0, 0, 6); c.box(i % 2 ? PINK : YEL, 1.5, .18, .8, 0, -1.9, 0, .05); c.box(i % 2 ? PINK : YEL, 1.5, .8, .16, 0, -1.5, -.4, .05); const o = c.mesh(mats.decor, true); m.root.add(o); seats.push(o); }
+  for (let i = 0; i < 6; i++) { const o = thing('cold_seat', i % 2 ? PINK : YEL); m.root.add(o); seats.push(o); }
+  // one of them never got off
+  seats[2].add(thing('cold_rider'));
 
   // ---------- a bridge with icicles, from the radar roof to the ledge of the mountain
   const br = new Plan('bridge');
@@ -173,7 +177,11 @@ export function match() {
   for (let i = 0; i < 22; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * .85, x = LX + Math.cos(a) * 18 * q, z = LZ + Math.sin(a) * 11.5 * q; g.box('#e4f8ff', .09 + r() * .1, .02, 1.5 + r() * 4, x, .07, z, 0, r() * 3); }
   for (const [x, z, q] of HOLES) { disc(rgb('#ffffff'), x, z, q + .5, q + .5, .075); disc(rgb('#124a86'), x, z, q, q, .09); }
   for (const [x, z, a] of [[-4, -10, 0], [-28, 10, 1.2], [20, -22, .9], [-14, 24, .7]]) for (let i = 0; i < 2; i++) g.box('#cfe0f0', .8, .03, 15, x + (i - .5) * 2.6 * Math.cos(a), .03, z - (i - .5) * 2.6 * Math.sin(a), 0, a);
-  for (const [x, z, q] of [[-56, 20, 4], [-60, -12, 5], [57, 8, 5], [61, -28, 4], [20, 60, 5], [-25, 59, 4], [8, -60, 5]]) floe(g, x, z, q);
+  // floes far out, a penguin on some
+  [[-56, 20, 4], [-60, -12, 5], [57, 8, 5], [61, -28, 4], [20, 60, 5], [-25, 59, 4], [8, -60, 5]].forEach(([x, z, q], i) => {
+    b.thing('cold_floe', x, -.4, z, i * 2.1, q / 4.4);
+    if (i % 2 == 0) b.thing('cold_penguin', x, -.4, z, Math.atan2(-x, -z) + (i - 3) * .2, 1.5);
+  });
   for (const [x, z] of [[-10, -15.5], [3, -15.5], [25, 18], [-27.5, 2.5]]) { b.thing('common_lamp', x, 0, z, Math.atan2(-x, -z), .78); m.posts.push({ x, z, r: .15, h: 3.5 }); }
   // the way round the lake, trodden flat
   for (const [x, z, w, d] of [[.5, -10, 47, 6], [.5, 28, 47, 6], [-20, 9, 6, 32], [21, 9, 6, 32]]) g.box('#c9dbef', w, .02, d, x, w > d ? .062 : .058, z, 0);
@@ -208,7 +216,7 @@ export function match() {
 const EACH = 1.5, SHAKE = 1, PULL = 15;
 function icicles(m) {
   const rows = [], cells = new Map(), loose = [], spikes = [], now = [];
-  for (let i = 0; i < 8; i++) { const c = new Batch(); c.cyl('#d6f6ff', .3, .02, 1.5, 0, 0, 0, .05, 6); const o = c.mesh(mats.decor, true); o.visible = false; m.root.add(o); spikes.push(o); }
+  for (let i = 0; i < 8; i++) { const o = thing('cold_icicle'); o.visible = false; m.root.add(o); spikes.push(o); }
   // its tip u seconds after it let go, null once it is on the ground
   const tip = (q, u) => { const y = q.y - PULL * u * u; return y < G.world.ground(q.x, q.z, q.y - .2) ? null : y; };
   // everything in the air at time t, as [x, y of the tip, z, seconds since it let go]
