@@ -107,3 +107,26 @@
 }
 @media(prefers-reduced-motion:reduce){.rs-head,.rs-tags,.rs-card,.rfoot,.newrec,.rs-more .ico{transition:none}.results .earn li{animation:none}}
 body.watching .results .earn{display:none!important}
+
+/* what Zombies and Horror give, see js/trophyui.js: one row, or what was just won */
+.earn .zh-res{order:2;display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.earn .zh-res li{display:flex;align-items:center;gap:10px;min-height:var(--rh);animation:none}
+.earn .zh-res .zh-pic,.earn .zh-res .zh-pic .pic{width:50px;height:38px}
+.earn .zh-res .zh-words{flex:1}.earn .zh-res .zh-words b{font-size:14px}.earn .zh-res .zh-words small{color:var(--dim)}
+.earn .zh-res .zh-prog small{color:#fff;font:600 13px/1.1 Figtree,system-ui,sans-serif}.earn .zh-res li:not(.zh-won){padding:2px 0}
+.earn .zh-res .btn{flex:none;min-width:0;min-height:36px;padding:0 10px;font-size:13px}.earn .zh-res .btn:disabled{opacity:.65}
+.earn .zh-res li.zh-won{padding:4px 6px;margin:0 -6px;border-radius:12px;background:var(--soft);box-shadow:inset 0 0 0 2px var(--yel)}
+.earn .zh-res .zh-won .zh-words small{color:var(--yel)}
+.results.s2 .zh-won{animation:zh-in .7s cubic-bezier(.3,1.6,.5,1) both,zh-glow 2.6s .7s ease-in-out infinite!important}
+.results.s2 .zh-won+.zh-won{animation-delay:.18s,.9s!important}
+@keyframes zh-in{from{transform:scale(.6);opacity:0;filter:brightness(2.4)}60%{filter:brightness(1.5)}}
+@keyframes zh-glow{0%,100%{box-shadow:inset 0 0 0 2px var(--yel),0 0 0 0 #ffcb1f00}50%{box-shadow:inset 0 0 0 2px var(--yel),0 0 14px 2px #ffcb1f99}}
+/* short screens: the button under the words, and what was won goes before the next unlock */
+@media(max-height:520px){
+.earn .zh-res li{gap:6px}.earn .zh-res .zh-words b{font-size:13px}
+.earn .zh-res .zh-pic,.earn .zh-res .zh-pic .pic{width:34px;height:30px}
+.earn .zh-res li.zh-won{display:grid;grid-template-columns:34px minmax(0,1fr);gap:2px 6px;margin:0;padding:4px}
+.earn .zh-res .btn{grid-column:2;justify-self:start;min-height:30px;padding:0 10px}
+.earn:has(.zh-won) :is(.news,.gl-res,.ms-news){display:none}}
+html.calm .results .zh-won{animation:none!important}
+@media(prefers-reduced-motion:reduce){.results .zh-won{animation:none!important}}

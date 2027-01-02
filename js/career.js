@@ -3,6 +3,7 @@ import { pic } from './locker.js';
 import * as road from './road.js';
 import { turning, stopGuns, drawGuns } from './turning.js';
 import * as ranks from './ranks.js';
+import * as trophies from './trophies.js';
 import { themeOf } from './season.js';
 import * as stats from './stats.js';
 import { calm } from './comfort.js';
@@ -267,8 +268,9 @@ function pay(result) {
 const players = () => [...G.players.values()].filter(p => !p.dummy);
 function started() {
   report = show = null;
+  fresh = [];
   // the easiest the bots were counts
-  m = { done: G.mode == 'practice' || G.mode == 'den', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0 };
+  m = { done: G.mode == 'practice' || G.mode == 'den', level: data().set.bots, people: players().some(p => !p.bot && p.id != G.me), ko: 0, koWas: data().runs.koBest, told: false, rounds: 0, wins: 0, round: 0, beast: false };
   ranks.down(data());
 }
 const survived = () => m.wins > 0 && m.wins * 2 >= m.rounds;
@@ -287,6 +289,7 @@ function over() {
   // others count as people when they play, not when they only stand there
   if (mode == 'match') m.people &&= res.ranks.some(r => r.id != G.me && !r.bot && r.score > 0);
   if (EASE.indexOf(data().set.bots) < EASE.indexOf(m.level)) m.level = data().set.bots;
+  if (mode == 'horror') horrorWin();
   pay({ mode, place: res.place, of: res.ranks.length, won: mode == 'horror' ? survived() : res.won, draw: mode == 'duel' && res.winner == null, late: G.time - t > LEAVE, short: G.goal < 150 });
 }
 // leaving now is a last place or a lost 1v1. The first minute is free, and Horror has nothing to lose
@@ -332,7 +335,32 @@ function round({ n, win }) {
   if (G.mode != 'horror' || !s || s.phase != 'end' || s.n != n || m.round == n || win == 'left' || !s.ids.includes(G.me)) return;
   m.round = n;
   m.rounds++;
+  if (s.monster == G.me && win == 'monster') m.beast = true;
   if (s.monster == G.me ? win == 'monster' : s.out?.[G.me] != null || G.horror.role(G.me) == 'runner' && win != 'monster') m.wins++;
+}
+
+// ---------- what only Zombies and Horror give, see js/trophies.js ----------
+// came for the very end of a run: that one did not escape it
+const LAST_MOMENT = 60;
+let fresh = [];
+// what this game just opened, for the results
+export const justWon = () => fresh;
+function tally(keys, game) {
+  const got = trophies.count(data(), keys, game);
+  fresh.push(...got);
+  if (keys.length) G.save.write();
+}
+// the host says who got away, and that cannot be taken back: counted there and then, whoever leaves after it keeps it
+function escaped({ ids }) {
+  if (G.mode != 'zombie' || m.done || G.watch?.viewer || !ids.includes(G.me) || G.rules.take.t <= LAST_MOMENT) return;
+  tally(['esc', ...level() == 'hard' ? ['escHard'] : [], ...G.zombies.hardcore ? ['escCore'] : []], 'z' + G.escape.seed);
+}
+// at the end of a Horror game, for whoever was there for half of its rounds or more
+function horrorWin() {
+  const s = G.horror?.s;
+  if (!s || m.rounds * 2 < s.n) return;
+  const won = survived() ? ['hor', ...level() == 'hard' ? ['horHard'] : []] : [];
+  tally([...won, ...m.beast ? ['horBeast'] : []], 'h' + s.seed);
 }
 
 export function init(g, menu) {
@@ -361,6 +389,7 @@ export function init(g, menu) {
   G.on('over', over);
   G.on('die', splat);
   G.on('hend', round);
+  G.on('zescaped', escaped);
   // a new round of a 1v1 is a new life
   G.on('spawn', ({ id }) => { if (id == G.me && G.mode == 'duel') { ranks.down(data()); m.told = false; } });
   G.on('join', ({ id }) => { if (G.players.get(id)?.bot === false && id != G.me) m.people = true; });
