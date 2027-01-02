@@ -1,3 +1,6 @@
+// The rules a match can be played with. The host of a room picks them for everybody (net.ts), offline they come from the
+// settings. Plain facts, so anything may import it. clean() makes what came over the network safe.
+// Careful: a new switch needs SWITCHES, FULL and, if it starts off, OFF. A new mode must be in the lists of SWITCHES.
 import { KINDS } from './variants/list.ts';
 export { KINDS };
 import { SKIES } from './weather.list.ts';
@@ -34,6 +37,7 @@ export const FULL = {
   kind: '',
   hardcore: false,
 };
+// anything from a save or a message becomes a whole, valid set of rules
 export const clean = (o) => ({
   ...Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, OFF.includes(k) ? o?.[k] === true : o?.[k] !== false])),
   goal: GOALS.includes(o?.goal) ? o.goal : 150,
@@ -69,4 +73,5 @@ export const forMode = (o, mode) => {
   }
   return out;
 };
+// is there anything to pick for this mode at all
 export const has = (mode) => Object.values(SWITCHES).some((s) => s[1].includes(mode));

@@ -1,6 +1,5 @@
-// Undo the packing done by tools/export.js. Every number is stored as the step from the one before it,
-// bytes of one kind next to each other, which is what makes gzip work so well on it.
-// b bytes, o where the mesh starts, a = {n vertices, t indices, l indices of the far version, s skinned}
+// Reads the packed mesh format of tools/export.js (used by assets/ and things.ts).
+// Careful: packer and this must change together; a wrong byte count shows as torn meshes, not as an error.
 export function unpack(b, o, a) {
   const { n, t, l = 0 } = a;
   const bytes = (out, comps, stride) => {

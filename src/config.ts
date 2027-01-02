@@ -1,3 +1,2 @@
-// Address of the relay in relay/, for example 'wss://knuckle-bomb-relay.yourname.workers.dev'.
-// Empty means online play is off.
+// Build settings. Imported by net.ts. The CSP in src/index.html names the same relay: change both together.
 export const RELAY_URL = 'wss://knuckle-bomb-relay.heytristaann.workers.dev';

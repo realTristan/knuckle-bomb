@@ -1,19 +1,21 @@
 // What moves on the clothes: ribbons, a parrot, chimney smoke, lights. Each piece has a bone of its own in the mesh of the
 // outfit (bones in tools/wear.js), so none of it costs another draw call.
 //   rig.live = liven(rig, fit)      gives null where nothing moves: plain clothes on a monke without a tongue
-//   rig.live(dt, anim)              anim.js calls it every frame. rig.still = true stops it, for monkes far away
+//   rig.live(dt, anim)              anim calls it every frame. rig.still = true stops it, for monkes far away
+// Outfits 6 to 18 are here, 35 and up in wear_av.ts. The numbers are places in FITS (core.ts). Every screen, looks only.
+import { clamp } from './core.ts';
 import { AV, dressAv } from './wear_av.ts';
 const { sin, cos, max, min, abs, PI } = Math,
   TAU = PI * 2,
   OFF = 0.001;
-const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const cl = clamp;
 // b = swing to the back and front, s = sideways. Both lag behind the body and swing on when it stops. w = how fast it goes, 0 to 1
 const hang = (o, m, k = 1, more = 0) => o.rotation.set((m.b + more) * k, 0, m.s * k);
 const ribbons = (B, m, t) => {
   for (const [n, q] of [
     ['a', 0],
     ['b', 1.3],
-  ]) {
+  ] as [string, number][]) {
     // it hangs down, and flies when he does
     const f = 0.1 + 0.16 * m.w,
       up = -1 + m.w * 1.15 + cl(-m.vy * 0.05, -0.5, 1);
@@ -40,7 +42,7 @@ const MOVES = {
     hang(B.ladle, m, 0.9, k);
     hang(B.pan, m, 0.7, -k);
   },
-  7: (B, R, t, m, a) => {
+  7: (B, R, t, m) => {
     // it looks about, hops when it gets bored, and flaps whenever things get fast
     const q = t % 7,
       hop = q < 0.5 ? sin(q * TAU) ** 2 : 0,
@@ -51,7 +53,7 @@ const MOVES = {
     B.wingL.rotation.z = f;
     B.wingR.rotation.z = -f;
   },
-  9: (B, R, t, m, a) => {
+  9: (B, R, t, m) => {
     ribbons(B, m, t);
     B.sword.rotation.set(m.b * 0.25, 0, m.s * 0.2);
   },
@@ -133,6 +135,7 @@ const lick = (B, R, t, m, a, dt) => {
     o.scale.setScalar(max(OFF, min(1, k * 2.2) * (1 - fall * fall)));
   });
 };
+// called by assets when a body is built
 export function liven(rig, fit) {
   dressAv(rig, fit);
   const go = MOVES[fit] || AV[fit],

@@ -1,7 +1,9 @@
-// Picks how sharp to draw from how long frames take. Nothing else in the game is touched here.
-// A browser only tells us when frames arrive, so every change is a trial: when fewer pixels do not make
-// frames faster (a slow processor, a 30 Hz battery mode) the old sharpness comes back and we wait a good while.
-// On top of that a ladder of detail: a level down when frames stay late, a level up only after a long calm.
+// Picks how sharp to draw from how long frames take. Nothing else in the game is touched here (main/picture.ts applies it).
+// A browser only tells us when frames arrive, so every change is a trial: when fewer pixels do not make frames faster
+// (a slow processor, a 30 Hz battery mode) the old sharpness comes back and we wait a good while. On top of that a ladder
+// of detail: a level down when frames stay late, a level up only after a long calm. No browser needed, so it is testable.
+// Careful: after a pause, a new screen or a resize call rest(), or the pause is judged as slowness.
+import type { Pace } from './types/core.ts';
 export const SCALES = [1, 0.85, 0.72, 0.6, 0.5];
 // one level each: effects and particles (q, null = they watch themselves), below how many pixels a mesh is light
 // (lim) or loses its outline (ink), low detail (weather, water, monkes, plants), how far you see, shadow size
@@ -12,8 +14,17 @@ export const LEVELS = [
   { q: 0.35, lim: 90, ink: 12, low: true, far: 330, shadow: 1024 },
   { q: 0.25, lim: 120, ink: 18, low: true, far: 330, shadow: 512 },
 ];
-export function makePace(tier = 0, extra = 0) {
-  const p = { tier, scale: SCALES[tier], ms: 16.7, beat: 16.7, help: extra > 0, extra, level: Math.max(tier, extra) };
+// start where this computer was last time
+export function makePace(tier = 0, extra = 0): Pace {
+  const p = {
+    tier,
+    scale: SCALES[tier],
+    ms: 16.7,
+    beat: 16.7,
+    help: extra > 0,
+    extra,
+    level: Math.max(tier, extra),
+  } as Pace;
   let bad = 0,
     fine = 0,
     calm = 20,
@@ -107,7 +118,11 @@ export function makePace(tier = 0, extra = 0) {
     // the beat of the screen: the quickest frames seen lately
     // While our own code fills the frames, the processor sets that pace and not the screen, so the beat may only go down
     const q = Math.max(4, list[(n * 0.1) | 0]);
-    p.beat = q < p.beat ? q : own < p.beat * 0.7 ? Math.min(34, p.beat + (q - p.beat) * 0.03) : p.beat;
+    if (q < p.beat) {
+      p.beat = q;
+    } else if (own < p.beat * 0.7) {
+      p.beat = Math.min(34, p.beat + (q - p.beat) * 0.03);
+    }
     sum = n = 0;
     list = [];
     // fast screens do not need every beat, sixty a second is enough. A slow screen is not a slow computer

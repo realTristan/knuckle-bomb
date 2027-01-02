@@ -1,6 +1,8 @@
-// The big monke on the home page: pick him up, fling him, and he comes back with his jetpack.
-// ui.js says where he stands. hero = showMonke() plus x y z (feet, in camera space), k (size) and yaw.
-// In here one unit is one unit of the monke, 0,0 is the middle of the window and p is his belly.
+// The big monke on the home page: pick him up, fling him, and he comes back with his jetpack. Only on this screen, no game
+// state. ui.ts says where he stands and calls tossed() every home page frame; hero = showMonke() (locker.ts) plus x y z
+// (feet, in camera space), k (size) and yaw. In here one unit is one unit of the monke, 0,0 is the middle of the window
+// and p is his belly. mode goes rest -> held -> fly -> catch -> jet -> drop -> rest.
+// Careful: every screen change calls reset(); anything added (flames, face, puffs, cursor class) must be undone there.
 import * as THREE from 'three';
 import { V, clamp, rr, pick } from './core.ts';
 import { toon, FX } from './toon.ts';
@@ -16,13 +18,15 @@ const LOUD = { play: null, move: 'air', v: V(0, -16, 0), yaw: Math.PI }; // a fa
 const JET = { play: null, move: 'jet', v: V(), yaw: Math.PI },
   DROP = { play: null, move: 'air', v: V(0, -7, 0), yaw: Math.PI };
 
+/** one puff of jetpack smoke, in hero units, see puff() */
+type Puff = Record<string, any>;
 let G,
   page,
   hero = null,
   fx,
   flames,
   face,
-  puffs = [];
+  puffs: Puff[] = [];
 let grab = null,
   mouse = null,
   cursor = '';
@@ -142,7 +146,8 @@ function lift() {
   g.r = clamp(Math.abs(h), 0.7, 1.3);
   g.c.copy(p).addScaledVector(b, g.r * s);
   g.a = Math.atan2(p.x - g.c.x, g.c.y - p.y);
-  g.av = s < 0 && !calm ? (g.at.x < g.c.x ? 5 : -5) : 0;
+  const kick = g.at.x < g.c.x ? 5 : -5;
+  g.av = s < 0 && !calm ? kick : 0;
   g.turn = s < 0 ? Math.PI : 0;
   g.yaw = clamp(hero.yaw, -0.5, 0.5);
   enter('held');
@@ -214,7 +219,7 @@ function poke() {
 // ---------- what he wears for it ----------
 // eyes that pop out and a round mouth. Every monke has his face in the same place
 function makeFace() {
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 0.5) => [
+  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 0.5): [THREE.BufferGeometry, number, number, number] => [
       new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz),
       x,
       y,
@@ -276,7 +281,7 @@ function flicker() {
   }
   flames.instanceMatrix.needsUpdate = true;
 }
-function puff(x, y, n, size, o = {}) {
+function puff(x, y, n, size, o: { vx?: number; vy?: number; life?: number; heat?: number } = {}) {
   if (calm) {
     n = Math.ceil(n / 3);
   }
@@ -599,7 +604,7 @@ export function tossed(h, raw) {
     JET.v.copy(v).applyAxisAngle(UP, -e1.setFromQuaternion(q, 'YXZ').y);
     h.tick(raw, JET);
   } else {
-    h.tick(raw, mode == 'drop' ? DROP : mode == 'catch' ? CAUGHT : LOUD);
+    h.tick(raw, { drop: DROP, catch: CAUGHT }[mode] || LOUD);
   }
   if (mouse && !grab) {
     hover();
@@ -627,6 +632,7 @@ function reset() {
     hero.g.scale.setScalar(hero.k);
   }
 }
+// once, with the home page element that gets the pointer
 export function init(g, el) {
   G = g;
   page = el;
