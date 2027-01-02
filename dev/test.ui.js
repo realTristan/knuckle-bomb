@@ -42,6 +42,16 @@ function check() {
       if (b.bottom - b.top < 2) continue; }
     const shell = e.parentElement.closest('.box,.btn,.card,.tile,.next,.gun,.tag,#dead,#hint,#toast')?.getBoundingClientRect(), own = e.getBoundingClientRect();
     if (shell && (own.right > shell.right + 1 || own.left < shell.left - 1 || own.bottom > shell.bottom + 1)) out.push('sticks out of its box ' + name(e));
+    // a button keeps clear of the edge of the box it stands in, its thick shadow included
+    if (e.matches('button')) {
+      const s = getComputedStyle(e), deep = s.boxShadow.includes('inset') ? 0 : Math.max(0, +(s.boxShadow.match(/ 0px (\d+)px 0px/)?.[1] || 0));
+      let q = e.parentElement;
+      while (q && q != document.body && (getComputedStyle(q).backgroundColor == 'rgba(0, 0, 0, 0)' || q.matches('.scroll,.screen'))) q = q.parentElement;
+      if (q && q != document.body && deep) {
+        const c = q.getBoundingClientRect(), under = c.bottom - own.bottom - deep, over = own.top - c.top;
+        if (c.width < W - 4 && under > -10 && under < 4 && over >= 0) out.push(`on the edge ${Math.round(under)} ${name(e)}`);
+      }
+    }
     if (e.matches('button') && r.id != 'touch' && e.getBoundingClientRect().height < 30) out.push('tiny button ' + name(e));
     items.push([e, b]);
   }

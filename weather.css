@@ -1,6 +1,6 @@
 /* the weather row in the match settings */
 .opts .rows>.wx-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:4px 6px 4px 14px;border-radius:14px;background:#3a2a66;font-size:16px}
-.wx-row .btn.wx-btn{display:flex;align-items:center;gap:7px;width:auto;min-height:40px;margin:0;padding:0 12px 0 8px;border-radius:14px;background:#150d28;color:#fff;font-size:14px;flex:none}
+.wx-row .btn.wx-btn{display:flex;align-items:center;gap:7px;width:auto;min-height:40px;margin:0;padding:0 12px 0 8px;border-radius:14px;background:#150d28;color:#fff;font-size:14px;flex:none;box-shadow:none}
 .wx-btn svg{width:26px;height:26px;flex:none;animation:wx-pop .35s cubic-bezier(.3,1.7,.5,1)}
 @keyframes wx-pop{from{transform:scale(.4) rotate(-30deg)}}
 @media(max-height:600px){.opts .rows>.wx-row{min-height:40px;font-size:15px}.wx-row .btn.wx-btn{min-height:32px}.wx-btn svg{width:22px;height:22px}}

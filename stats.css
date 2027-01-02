@@ -45,4 +45,4 @@ html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-seaso
 .nick{-webkit-text-stroke:0!important}
 :is(.rp-card b,.hn,.mo-po-who,.wintitle,#banner b,.tm-head b).nick{padding:.08em;margin:-.08em;filter:drop-shadow(.06em 0 0 var(--ink)) drop-shadow(-.06em 0 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 -.06em 0 var(--ink))}
 @media(max-width:700px) and (orientation:landscape){.withbots .seg{grid-template-columns:.6fr .9fr 1.3fr 1.1fr;gap:2px;padding:3px}.withbots .seg button{padding:4px 2px;font-size:12px}.withbots .seg small{font-size:12px;letter-spacing:-.01em}}
-@media(max-width:700px) and (orientation:landscape){[data-s=results] .mapb{gap:8px;padding-right:8px}[data-s=results] .mapb b{font-size:12px}[data-s=results] .mapb .mpic{width:56px}}
+@media(max-width:700px) and (orientation:landscape){[data-s=results] .mapb{gap:8px;padding-right:8px}[data-s=results] .mapb b{font-size:12px}[data-s=results] .mapb .mpic{width:44px}}
