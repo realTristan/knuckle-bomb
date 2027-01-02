@@ -58,9 +58,9 @@ export async function remake(game) {
 }
 
 // the page was closed or loaded again a moment ago, in a 1v1 with somebody
-const SEAT = 'kb.seat';
+const SEAT = 'mm.seat';
 // my own lobby with nobody else in it: the relay drops it with me, so loading the page again opens a new one
-const OWN_ROOM = 'kb.own';
+const OWN_ROOM = 'mm.own';
 
 // On 'pagehide' in a 1v1: remember the seat.
 export function keepSeat() {

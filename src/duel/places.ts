@@ -2,6 +2,7 @@
 
 import { V } from '../core.ts';
 import { G, D, pair, fresh, setD } from './state.ts';
+import { gunsOf } from './loadout.ts';
 
 // ---------- places ----------
 function spotOf(i) {
@@ -13,7 +14,7 @@ function spotOf(i) {
 
 // Both sides do this for both players, so nothing has to travel
 export function place(p, i) {
-  stand(p, spotOf(i), D.load, D.rule == 'onehit');
+  stand(p, spotOf(i), gunsOf(p, D.seed, D.rule, D.load), D.rule == 'onehit');
 }
 
 // ready for a round at a spot, with its guns. Also 2v2 and 3v3 (variants/squads.ts)

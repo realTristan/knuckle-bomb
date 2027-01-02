@@ -48,7 +48,7 @@ export const KINDS = {
     size: 2,
     bots: 4,
     time: 600,
-    has: ['ups'],
+    has: ['rand', 'ups'],
   },
   trio: {
     name: '3v3',
@@ -60,7 +60,7 @@ export const KINDS = {
     size: 3,
     bots: 6,
     time: 600,
-    has: ['ups'],
+    has: ['rand', 'ups'],
   },
 };
 export const KEYS = Object.keys(KINDS);

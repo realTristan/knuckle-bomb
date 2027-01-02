@@ -1,7 +1,7 @@
 // How sharp and how detailed the picture is, on this computer only. Nothing here changes the game.
 // G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and steps down
 // a ladder of detail (pace.ts) when that does not help. G.low says whether low detail is on. This computer remembers
-// where it got to (localStorage kb.pace and kb.detail).
+// where it got to (localStorage mm.pace and mm.detail).
 //
 // Who calls it: main.ts only. It needs G.gl, G.scene and G.cam, which main.ts makes before the first size().
 // Careful: a screen change, a hidden tab or a resize must call settle(), or the pacer judges frames that mean nothing.
@@ -21,7 +21,7 @@ const remember = (key: string, v?: number): number | void => {
   }
 };
 const kept = (key: string, most: number) => Math.min(most, Math.max(0, +remember(key) | 0));
-const pace = makePace(kept('kb.pace', 3), kept('kb.detail', LEVELS.length - 1));
+const pace = makePace(kept('mm.pace', 3), kept('mm.detail', LEVELS.length - 1));
 const FIXED = {
   low: { q: 0.3, lim: 90, ink: 16, low: true, far: 420, shadow: 1024 },
   high: { q: 1, lim: 34, ink: 0, low: false, far: 420, shadow: 2048 },
@@ -116,10 +116,10 @@ export function followPace(ms: number, t0: number) {
   const cam = G.cam;
   if (set().quality != 'high' && !document.hidden && G.ready && pace.feed(ms, performance.now() - t0)) {
     resized = 1;
-    remember('kb.pace', pace.tier);
+    remember('mm.pace', pace.tier);
   }
   if (pace.level != level && set().quality == 'auto') {
-    remember('kb.detail', pace.extra);
+    remember('mm.detail', pace.extra);
     detail();
   } else if (!shadowSize && G.world?.shadows) {
     detail();

@@ -168,7 +168,7 @@ export function settle() {
   // a 1v1 page that was loaded again goes back to its seat, which the relay keeps for some seconds (net/reconnect.ts)
   let seat = null;
   try {
-    seat = JSON.parse(sessionStorage.getItem('kb.seat'));
+    seat = JSON.parse(sessionStorage.getItem('mm.seat'));
   } catch {}
   if (o?.mode == 'duel' && Date.now() - seat?.at < 25000) {
     held = performance.now() + 30000;

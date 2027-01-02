@@ -774,7 +774,7 @@ async function flow() {
       'the dice gives a new name',
       await p.evaluate((o) => {
         const n = document.querySelector('.home .myname').value;
-        return n != o && JSON.parse(localStorage.knucklebomb).name == n;
+        return n != o && JSON.parse(localStorage.monkemadness).name == n;
       }, old),
     );
     // a typed name: cleaned, kept, never emptied, and shown as text
@@ -784,7 +784,7 @@ async function flow() {
     ok(
       'a typed name is kept, 16 letters at most',
       await p
-        .evaluate(() => JSON.parse(localStorage.knucklebomb).name)
+        .evaluate(() => JSON.parse(localStorage.monkemadness).name)
         .then((n) => n.startsWith('<b>Zoe') && n.length <= 16),
     );
     await click(p, '.home .myname', { clickCount: 3 });
@@ -887,7 +887,7 @@ async function flow() {
     ok(
       'with auto fire, saved',
       await p.evaluate(() => {
-        const s = JSON.parse(localStorage.knucklebomb).set;
+        const s = JSON.parse(localStorage.monkemadness).set;
         return s.pad == 'trackpad' && s.autofire === true;
       }),
     );
@@ -929,7 +929,7 @@ async function flow() {
           /Look/.test(document.querySelector('.keys').textContent) && document.querySelectorAll('.keys .a').length == 4,
       ),
     );
-    const saved = (f) => p.evaluate(`(${f})(JSON.parse(localStorage.knucklebomb).set)`);
+    const saved = (f) => p.evaluate(`(${f})(JSON.parse(localStorage.monkemadness).set)`);
     for (const v of ['low', 'high', 'off', 'auto']) {
       await click(p, `[data-pick=aim][data-v=${v}]`);
       ok(
@@ -947,7 +947,7 @@ async function flow() {
         await p.evaluate(
           (v) =>
             G.quality == v &&
-            JSON.parse(localStorage.knucklebomb).set.quality == v &&
+            JSON.parse(localStorage.monkemadness).set.quality == v &&
             document.querySelector(`[data-pick=quality][data-v=${v}]`).getAttribute('aria-pressed') == 'true',
           v,
         ),
@@ -1750,7 +1750,7 @@ async function secret() {
     ok('each gun keeps its own skin', (await each()) == '3,1,0,5', await each());
     ok(
       'and is saved',
-      (await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.knucklebomb).skins))) ==
+      (await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.monkemadness).skins))) ==
         '{"minigun":3,"shotgun":1,"rpg":5}',
     );
     await press('.every button');
@@ -1947,7 +1947,7 @@ async function save() {
       (v) => {
         if (!sessionStorage.in) {
           sessionStorage.in = 1;
-          localStorage.setItem('knucklebomb', v);
+          localStorage.setItem('monkemadness', v);
         }
       },
       bad[7],
@@ -1958,7 +1958,7 @@ async function save() {
       // the cleaning code runs again for each
       const r = await q.evaluate(async (b) => {
         const { SKINS, SHELF } = await import('./js/core.js');
-        localStorage.setItem('knucklebomb', b);
+        localStorage.setItem('monkemadness', b);
         G.save.load();
         G.ui.cleanSave();
         const d = G.save.data,
@@ -2000,7 +2000,7 @@ async function save() {
       'good settings are kept',
       await q.evaluate(() => {
         localStorage.setItem(
-          'knucklebomb',
+          'monkemadness',
           '{"set":{"pad":"trackpad","aim":"high","autofire":true,"quality":"low","sens":2}}',
         );
         G.save.load();
@@ -2015,7 +2015,7 @@ async function save() {
         const d = G.save.data;
         d.bananas = 50;
         dispatchEvent(
-          new StorageEvent('storage', { key: 'knucklebomb', newValue: '{"bananas":700,"own":["skin:2"],"wins":"x"}' }),
+          new StorageEvent('storage', { key: 'monkemadness', newValue: '{"bananas":700,"own":["skin:2"],"wins":"x"}' }),
         );
         return d.bananas == 700 && d.own.includes('skin:2') && d.own.includes('gun:minigun') && d.wins == 0;
       }),
@@ -2268,7 +2268,7 @@ async function road() {
     ok(
       'and it is saved',
       await p.evaluate(() => {
-        const d = JSON.parse(localStorage.knucklebomb);
+        const d = JSON.parse(localStorage.monkemadness);
         return d.bananas == G.save.data.bananas && d.own.length == G.save.data.own.length;
       }),
     );
