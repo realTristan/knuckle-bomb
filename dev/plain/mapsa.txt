@@ -1,0 +1,125 @@
+# file | a piece of the code on that line | why it may stay plain
+src/maps/forest.ts | return b.add(g, c, b.at(0, 0, 0), ink) | trunks, boughs and roots: one swept tapering mesh each, a shape of its own already
+src/maps/forest.ts | b.box('#3b3050', .34 - i * .015 | dark bark marks painted on the birch
+src/maps/forest.ts | b.rope('#cdb48a' | rope of the rope bridge
+src/maps/forest.ts | b.beam('#cdb48a' | ropes of the rope bridge
+src/maps/forest.ts | gr.beam('#4a4264', .035 | the long rail of the grave fence, its pickets are models
+src/maps/forest.ts | cv.box('#e0664f' | painted stripe on the camper
+src/maps/forest.ts | g.cyl( | leaves, moss and path: flat ground
+src/maps/forest.ts | g.cyl('#7f6b62' | flat ground round the fire
+src/maps/forest.ts | g.cyl('#5a4a52' | ash on the ground
+src/maps/forest.ts | g.box('#c9b48a' | sand of the playground, flat
+src/maps/forest.ts | g.box('#5a5263' | bank of the creek, flat
+src/maps/forest.ts | g.box('#2f5f8c' | water
+src/maps/forest.ts | g.box(z % 3 | glints on the water
+src/maps/forest.ts | b.add(q, c, b.at(0, 0, 0)) | blades of grass and fern
+src/maps/forest.ts | b.cyl('#ffefb8' | the moon in the sky
+src/maps/forest.ts | b.cyl('#ecd894' | craters of the moon
+src/maps/forest.ts | b.cyl('#e0c87c' | craters of the moon
+src/maps/forest.ts | c.ball('#26346a' | clouds in the sky
+src/maps/forest.ts | new Batch().box(rings[0][1] | only reads a colour, draws nothing
+src/maps/forest.ts | new Batch().box(col | only reads a colour, draws nothing
+src/maps/forest.ts | bulbs.ball(l.c | the light spot inside a lantern
+src/maps/forest.ts | new Batch().box(l.c | only reads a colour, draws nothing
+src/maps/forest.ts | eb.add(disc( | pairs of glowing eyes in the dark, light only
+src/maps/mansion.ts | b.beam(IRON, .03, [x, top, z] | chain a lamp hangs on
+src/maps/mansion.ts | q.ball(c, .18 | the light bulb under the shade, a light spot
+src/maps/mansion.ts | b.box( | loose floorboards, flat in the floor
+src/maps/mansion.ts | b.ball('#ff5a3c' | glowing eyes in the dark, light only
+src/maps/mansion.ts | b.ball(INK, .04, s * .2 | pupils of those eyes
+src/maps/mansion.ts | b.cyl('#ffefb8' | the moon in the sky
+src/maps/mansion.ts | b.cyl('#e5cf8e' | craters of the moon
+src/maps/mansion.ts | l.box(i % 4 | windows of the village far below, light spots
+src/maps/mansion.ts | g.cyl('#2c3a42' | the hill the house stands on
+src/maps/mansion.ts | g.box(STONE[ | flagstones, flat floor
+src/maps/mansion.ts | g.cyl( | path and moss, flat ground
+src/maps/mansion.ts | g.cyl(['#48705f' | moss, flat ground
+src/maps/mansion.ts | g.cyl('#c9a36a' | dance floor, flat
+src/maps/mansion.ts | g.cyl('#a85a68' | dance floor, flat
+src/maps/mansion.ts | b.beam(WOOD, .09, [x0 | the long hand rail, its posts are models
+src/maps/mansion.ts | g.box(GOLD, w | rug, flat on the floor
+src/maps/mansion.ts | g.box(c, w - .4 | rug, flat on the floor
+src/maps/mansion.ts | b.box(WOOD, .3, 4, .3 | square timbers that carry the roof
+src/maps/mansion.ts | b.beam(SHEET | threads of the cobwebs
+src/maps/mansion.ts | b.cyl('#3f8a5c' | water in the fountain
+src/maps/studio.ts | b.cyl(INK, .12, .16, 7 | plain flag pole, the flag and its knob are models
+src/maps/studio.ts | g.box('#6a6078' | floor of the hall
+src/maps/studio.ts | g.box(c, e - a | floor of each set
+src/maps/studio.ts | g.box((z / 2) & 1 | paint on the floor
+src/maps/studio.ts | g.box((i / 2) & 1 | paint on the floor
+src/maps/studio.ts | g.cyl('#625c8c' | craters painted on the floor
+src/maps/studio.ts | g.cyl('#3f3a62' | craters painted on the floor
+src/maps/studio.ts | b.box('#ffb070', 30, 22 | painted cloth hanging at the end of the hall
+src/maps/studio.ts | b.box('#241a5c', 30, 22 | painted cloth hanging at the end of the hall
+src/maps/studio.ts | b.box('#8fd0f0', 30, 22 | painted cloth hanging at the end of the hall
+src/maps/studio.ts | b.box('#ffffff', .3, .3 | stars painted on the night cloth
+src/maps/studio.ts | b.box('#6fae5a' | grass painted along the foot of the cloth
+src/maps/studio.ts | b.box('#8d5a3a', 1, 24 | timber frame of the cloths
+src/maps/studio.ts | b.box('#8a7a9e' | wall of the hall
+src/maps/studio.ts | b.box('#6a5c80' | pilaster of the wall
+src/maps/studio.ts | b.box('#3f3566' | big door, flat in the wall
+src/maps/studio.ts | b.box(YEL, .5, 1, 10 | painted lintel over the door
+src/maps/studio.ts | b.box('#454c7a' | long girders under the roof
+src/maps/studio.ts | b.beam('#454c7a' | struts of the girders
+src/maps/studio.ts | along ? b.box(c | the sliding walls and the scenery painted on them
+src/maps/temple.ts | b.beam( | hanging vines, thin ropes of leaves
+src/maps/temple.ts | b.rope('#3ba556' | vines
+src/maps/temple.ts | g.cyl( | grass, flat ground
+src/maps/temple.ts | g.box(hash(8 | paving stones, flat floor
+src/maps/temple.ts | g.box('#7d6a48' | track on the ground
+src/maps/temple.ts | g.box('#6a5a3c' | ruts on the ground
+src/maps/temple.ts | g.box('#7a6a45' | river bank, flat
+src/maps/temple.ts | g.box('#2f8f86' | water
+src/maps/temple.ts | g.box('#5fc0ac' | glints on the water
+src/maps/temple.ts | g.cyl(INK, 3.1 | paint on the ground
+src/maps/temple.ts | g.cyl('#8a7c5e' | paint on the ground
+src/maps/temple.ts | g.box('#5a4c38' | flat floor under the spikes
+src/maps/train.ts | b.box(WOOD, 8, .5, len | floor of the wagon
+src/maps/train.ts | b.box(paint, 8.1 | side of the wagon floor
+src/maps/train.ts | b.box(DARK, 6.6 | frame under the wagon
+src/maps/train.ts | b.box('#a8623a', 7.9 | plank lines painted on the floor
+src/maps/train.ts | a.box('#8d5a3a' | sleepers of the track
+src/maps/train.ts | b.cyl('#c25f45' | table mountains far off in the desert
+src/maps/train.ts | b.cyl('#e08a55' | layer of a far mountain
+src/maps/train.ts | b.cyl('#a84a3d' | top of a far mountain
+src/maps/train.ts | g.box('#e9b877' | sand, flat ground
+src/maps/train.ts | g.box('#b08a78' | bed of the track, flat
+src/maps/train.ts | g.box('#8b97b8' | rails
+src/maps/train.ts | g.box('#dfe6f7' | shine on the rails
+src/maps/train.ts | lamps.ball('#ffffff' | warning light inside its cage model
+src/maps/volcano.ts | b.beam(INK, .18 | long plain masts beside the drill
+src/maps/volcano.ts | b.box(i & 1 ? INK : YEL | hazard paint on the kerb of the pit
+src/maps/volcano.ts | b.beam(c, r, a, e, .05, 10) | the pipe itself, its collars are models
+src/maps/volcano.ts | b.cyl(ROCK[i % 3] | crater wall behind the map, hills far away
+src/maps/volcano.ts | b.beam('#ff9a2e' | lava running down that far wall
+src/maps/volcano.ts | g.box('#5a3b55' | ground
+src/maps/volcano.ts | g.cyl(ROCK | flat patches on the ground
+src/maps/island.ts | ray.cyl( | laser beam, light
+src/maps/island.ts | b.rope('#ffd968' | ropes of the bridges
+src/maps/island.ts | g.box(c, w, .04 | paths, flat ground
+src/maps/island.ts | g.cyl('#7ccf6a' | jungle floor, flat
+src/maps/island.ts | g.cyl('#e6c48f' | path, flat
+src/maps/island.ts | g.cyl('#68bd58' | grass, flat
+src/maps/island.ts | g.cyl('#4a3c66' | rock ground, flat
+src/maps/island.ts | g.cyl('#5b4a7a' | rock ground, flat
+src/maps/island.ts | hot.cyl( | lava, flat and glowing
+src/maps/island.ts | g.box('#3a2f4f' | bank of the lava river, flat
+src/maps/island.ts | hot.box( | lava river
+src/maps/island.ts | g.box(z % 2 | sand of the ford, flat
+src/maps/kitchen.ts | g.cyl(INK, 5.6 | paint on the counter under the blender
+src/maps/kitchen.ts | g.cyl('#8d97b4', 5.1 | paint on the counter
+src/maps/kitchen.ts | g.cyl('#b9c3da' | paint on the counter
+src/maps/kitchen.ts | g.box(INK, 26 | the glass top of the stove, flat
+src/maps/kitchen.ts | g.box('#2c2748', 25.2 | the glass top of the stove
+src/maps/kitchen.ts | g.cyl('#8d97b4', PR | hot plate rings printed on the glass
+src/maps/kitchen.ts | g.cyl('#453d66', PR | hot plate, flat
+src/maps/kitchen.ts | g.cyl('#2c2748', 2.2 | hot plate, flat
+src/maps/kitchen.ts | g.cyl('#453d66', 1 | hot plate, flat
+src/maps/kitchen.ts | g.box('#eadfc8' | the worktop
+src/maps/kitchen.ts | g.box('#e2d3b6' | tiles of the worktop
+src/maps/kitchen.ts | g.box('#8a6a50' | edge of the worktop
+src/maps/kitchen.ts | g.box('#d99a52' | body of the counter, a wall
+src/maps/kitchen.ts | g.box('#b9c9e8' | floor far below
+src/maps/kitchen.ts | b.box('#bfe6df' | the tiled wall
+src/maps/kitchen.ts | b.box('#a3d3cc' | grout between the tiles
+src/maps/kitchen.ts | pour.cyl( | running water
