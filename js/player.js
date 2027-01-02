@@ -240,7 +240,7 @@ export function update(G, dt) {
   camera(raw, dt);
 }
 // before a duel round nobody moves, looking is fine
-export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready' || !!G.horror?.frozen(G.self());
+export const frozen = () => G.mode == 'duel' && G.rules?.duel?.phase == 'ready' || !!G.horror?.frozen(G.self()) || !!G.variant?.still?.(G.self());
 // how long a full jetpack burns
 export const jetTime = p => T.jetTime * fuelOf(p) * (G.mode == 'duel' ? .5 : G.mode == 'horror' ? p.tank || 1 : 1);
 // zoom of a weapon: how much bigger things look and how fast you walk

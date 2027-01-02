@@ -86,8 +86,6 @@ export function row(box, G) {
     li.append(b);
     return li;
   }));
-  // a mouse wheel goes along the row
-  ol.addEventListener('wheel', e => { if (ol.scrollWidth <= ol.clientWidth) return; e.preventDefault(); ol.scrollLeft += (e.deltaY || e.deltaX) * (e.deltaMode ? 30 : 1); }, { passive: false });
   box.replaceChildren(head, ol);
   if (next) requestAnimationFrame(() => { const li = ol.children[list.indexOf(next)]; if (li) ol.scrollLeft = li.offsetLeft - ol.clientWidth / 2; });
 }

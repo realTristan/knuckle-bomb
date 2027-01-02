@@ -52,7 +52,7 @@
 .btn.pt-mode{min-width:0;min-height:48px;padding:0 8px;font-size:13px;white-space:normal;text-align:center;background:var(--soft);color:#fff}
 .btn.pt-mode[aria-pressed=true]{background:var(--yel);color:var(--ink)}
 @keyframes pt-rise{from{transform:translateY(24px) scale(.94);opacity:0}}
-@media(max-height:520px){.pt-card{gap:8px;padding:10px}.btn.pt-mode{min-height:40px;font-size:13px}.pt-modes{gap:8px}.btn.pt-modeb{min-height:38px;font-size:13px}.pt-need{font-size:13px}}
+@media(max-height:520px){.pt-card{gap:8px;padding:10px}.btn.pt-mode{min-height:40px;font-size:13px}.pt-modes{gap:8px}.btn.pt-modeb{min-height:40px;font-size:13px}.pt-need{font-size:13px}}
 
 /* results: next map, who is ready */
 .pt-res{display:grid;gap:8px;min-width:0}

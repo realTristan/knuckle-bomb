@@ -7,6 +7,10 @@ Shipped with the game:
 - Figtree, SIL Open Font License 1.1. `lib/fonts/OFL-Figtree.txt`
 
 - Rain, recorded by alex36917 (https://freesound.org/people/alex36917/sounds/524605/), CC BY 4.0, cut, looped and softened. `js/audio/tapes/rain.mp3`
+- Waves, recorded by Luftrum (https://freesound.org/people/Luftrum/sounds/48412/), CC BY (Creative Commons Attribution), cut and looped. `js/audio/tapes/sea.mp3`
+- Wind, recorded by felix.blume (https://freesound.org/people/felix.blume/sounds/217506/), CC0. `js/audio/tapes/wind.mp3`, `sand.mp3`
+- Crickets, recorded by Lisa Redfern (https://soundbible.com/2083-Crickets-Chirping-At-Night.html), public domain. `js/audio/tapes/night.mp3`
+- Fire, recorded by ezwa (https://soundbible.com/1543-Fireplace.html), public domain, slowed down. `js/audio/tapes/lava.mp3`
 
 three.js is used under these terms:
 

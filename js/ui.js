@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as drag from './drag.js';
 import { fits } from './variants/list.js';
 import { MAPS, NAMES as MAPN, picOf, HORRORS, ZOMBIES } from './maps/list.js';
 import { V, clamp, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from './core.js';
@@ -1535,6 +1536,7 @@ export function init(g) {
   if (!d.name) roll();
   G.ui = { toast, banner, back, ask, cleanSave, hint: null, names, get killer() { return killer; } };
   menu.addEventListener('click', onClick);
+  drag.init();
   addEventListener('keydown', onKey, true);
   document.addEventListener('input', e => { if (e.target.matches?.('.myname')) typed(e.target); });
   document.addEventListener('focusout', e => { if (e.target.matches?.('.myname')) names(); });

@@ -1230,7 +1230,7 @@ function shoot(v, p, d, by, at = null, spot = null) {
   if (tank) {
     v.kick = 1;
     v.leanV += 1.5;
-    sound('gun_tank', v, by);
+    sound('gun_tank', v, by, 1, .72);
     G.fx?.muzzle?.(p.clone(), d.clone().normalize(), 3);
     for (let i = 0; i < 6; i++) G.fx?.puff?.({ p: p.clone(), v: d.clone().multiplyScalar(rr(.03, .16)).add(a3.set(rr(-3, 3), rr(-2, 3), rr(-3, 3))), s: rr(.4, .8), heat: i < 3 ? 1.5 : 0, life: rr(.25, .5), drag: 5, c: '#fff6e8', c2: '#9a8f86' });
     if (by == G.me) { G.fx?.shake?.(.35); G.input?.rumble?.(.9, 140); }

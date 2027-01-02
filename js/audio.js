@@ -10,7 +10,6 @@ import PROPS from './world/props.sound.js';
 import TRAINS from './maps/subway.sound.js';
 import { SOUNDS as ENDS, endOf } from './skins/ends.js';
 import { paint, shared, lasts, RATE } from './audio/paint.js';
-import { bed as paintBed, BED_RATE } from './audio/beds.js';
 
 // Every sound is made here, none is a file. What sounds like a thing is painted into buffers once (audio/paint.js) and played
 // with a little chance, the rest is made on the fly. A crack, a body and a tail, mixed per voice, placed in the world,
@@ -864,39 +863,19 @@ function music() {
 }
 
 // ---------- loops
-// Painted in a worker, and until it is there the answer is nothing. Where there is no worker it is painted here
-let painter = null;        // false: this browser cannot
+// The weather and the places are recordings (who made them: LICENSES.md). Seconds that come round without a seam, and one
+// more after them, as a browser may cut the ends of an mp3
+const TAPES = { rain: 24, wind: 12, sand: 10, night: 24, sea: 40, lava: 24 }, TAPE_AT = .5;
 const asked = new Set();
-function keep(k, ears) {
-  const b = X.ctx.createBuffer(2, ears[0].length, BED_RATE);
-  ears.forEach((d, i) => b.copyToChannel(d, i));
-  X.beds.set(k, b);
-}
-// recorded, not painted: 24 seconds that come round without a seam, and one more, as a browser may cut the ends of an mp3
-const TAPES = { rain: new URL('./audio/tapes/rain.mp3', import.meta.url) }, TAPE = 24, TAPE_AT = .5;
-async function tape(k) {
+async function load(k) {
   try {
-    const r = await fetch(TAPES[k]);
+    const r = await fetch(new URL(`./audio/tapes/${k}.mp3`, import.meta.url));
     if (r.ok) X.beds.set(k, await X.ctx.decodeAudioData(await r.arrayBuffer()));
-  } catch { /* no network: rain without a sound */ }
+  } catch { /* no network: weather without a sound */ }
 }
+// the loop of that name, once it is there
 function loopOf(k) {
-  if (X.beds.has(k)) return X.beds.get(k);
-  if (TAPES[k]) {
-    if (!asked.has(k)) { asked.add(k); tape(k); }
-    return;
-  }
-  if (painter === null) try {
-    painter = new Worker(new URL('./audio/beds.js', import.meta.url), { type: 'module' });
-    painter.onmessage = ({ data }) => keep(data.k, data.ears);
-    painter.onerror = () => { painter = false; };
-  } catch { painter = false; }
-  if (painter) {
-    if (!asked.has(k)) { asked.add(k); painter.postMessage(k); }
-    return;
-  }
-  const ears = paintBed(k);
-  if (ears) keep(k, ears);
+  if (TAPES[k] && !asked.has(k)) { asked.add(k); load(k); }
   return X.beds.get(k);
 }
 
@@ -935,7 +914,7 @@ const audio = {
     }
     perform(recipe, o.own ? name + '*' : name, name, vol, pan, cutoff, clamp(o.pitch || 1, .25, 4) * turn * (G.squeaky?.(o) ? 1.55 : 1), shown ? X.ui : !gun ? X.sfx : o.own ? X.own : cutoff < 9000 ? X.far : X.rest, !!o.own || !gun);
   },
-  // the weather and the place (js/weather.js): one quiet loop that stays, painted once (audio/beds.js).
+  // the weather and the place (js/weather.js): one quiet loop that stays (audio/tapes).
   // k 'rain', 'sand', 'wind', 'night', 'sea', 'lava', '' ends it. v 0..1 how strong right now. dull: heard from under a roof
   bed(k = '', v = 1, dull = false) {
     if (!X) return;
@@ -955,9 +934,8 @@ const audio = {
       const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = buffer; s.loop = true; f.type = 'lowpass'; f.frequency.value = 11000; f.Q.value = .3; g.gain.value = 0;
       s.connect(f); f.connect(g); g.connect(X.sfx);
-      const from = TAPES[k] ? TAPE_AT : 0, long = TAPES[k] ? TAPE : buffer.duration;
-      if (from) { s.loopStart = from; s.loopEnd = from + long; }
-      s.start(t, from + rr(0, long));
+      s.loopStart = TAPE_AT; s.loopEnd = TAPE_AT + TAPES[k];
+      s.start(t, TAPE_AT + rr(0, TAPES[k]));
       X.bed = b = { k, s, f, g, at: -1, dull: false };
     }
     if (Math.abs(b.at - v) < .03 && b.dull == dull) return;

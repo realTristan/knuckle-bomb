@@ -378,6 +378,8 @@ const lockNow = p => {
   const f = S.forms.get(p.id);
   if (f) X.ask('pfix', { a: p.id, i: f.lock == null ? 1 : 0, n: Math.round((p.yaw % 6.2832 + 6.2832) % 6.2832 * 100) });
 };
+// locked: the thing stays where it is, and only the view moves
+const still = p => !!p && hider(p) && p.alive && S?.forms.get(p.id)?.lock != null;
 function become(p) {
   const q = wanted(p);
   if (q && S.forms.get(p.id).left > 0) X.ask('pbe', { a: p.id, k: q.k });
@@ -453,7 +455,7 @@ function cover(on, secs) {
   }
 }
 const CLOCK = icon('clock', '', '#4be1ff');
-const TIPS = { lock: 'Stay facing this way', Turn: 'Turn with your view again', copy: 'Look at a thing to become it', taunt: 'Make noise for bananas', Blast: 'Blow the hunters away', boo: 'Nearby hiders jump' };
+const TIPS = { lock: 'Hold still, so you can look around without moving', Unlock: 'Move again', copy: 'Look at a thing to become it', taunt: 'Make noise for bananas', Blast: 'Blow the hunters away', boo: 'Nearby hiders jump' };
 const clock = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0');
 const BUTTONS = [['lock', 'ink', 'press'], ['copy', 'yel', 'equip'], ['taunt', 'white', 'start'], ['boo', 'yel', 'start']];
 function hud(root) {
@@ -500,13 +502,13 @@ function draw() {
   set(E.time, clock(back || t));
   set(E.left, S.round ? S.hide.filter(id => !S.out.has(id) && G.players.has(id)).length + ' still hidden' : '');
   const last = thing && S.last === me.id, cd = me ? wait(me.id) : 0, what = thing && form.left > 0 ? aimed : null;
-  button('lock', thing, form?.lock == null ? 'Lock' : 'Turn', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Turn);
+  button('lock', thing, form?.lock == null ? 'Lock' : 'Unlock', 'reload', true, form?.lock == null ? TIPS.lock : TIPS.Unlock);
   button('copy', thing, (what ? NAMES[what.k] : 'Copy') + ', ' + form?.left + ' left', 'use', !!what);
   button('taunt', thing && hunting(), (last ? 'Blast' : 'Taunt') + (cd ? ' ' + cd + 's' : ''), 'emote', !cd, last ? TIPS.Blast : TIPS.taunt);
   button('boo', hunter, 'Boo' + (cd ? ' ' + cd + 's' : ''), 'use', !cd);
   let note = '';
   if (thing && hunting()) note = last ? 'You are the last one' : 'Taunt for bananas';
-  else if (thing) note = 'Copy a thing, then lock';
+  else if (thing) note = form.lock == null ? 'Copy a thing, then lock' : 'Locked in place';
   else if (hunter) note = 'Wrong guesses blow up';
   set(E.soon, note);
 }
@@ -665,7 +667,7 @@ function deal() {
 const owns = (d, from) => G.players.get(d.a)?.owner === from;
 
 export default {
-  plain: false,
+  plain: false, still,
   asks: ['pbe', 'pfix', 'ptaunt', 'phoot', 'poops'],
   start(x) {
     X = x; S = fresh();
