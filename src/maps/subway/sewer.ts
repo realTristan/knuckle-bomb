@@ -1,6 +1,6 @@
 // Sewer: a round settling tank with a turning arm and a duck as big as a car, a brick channel to wade through, a slime
 // fall out of the south wall, pipes to run through and the hut of the people who were meant to look after it all
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { Plan, Batch, rise, mats, thing, INK } from '../../world/build.ts';
 import { need } from '../../things.ts';
 import { house, flat, disc, word, LAMP } from './kit.ts';

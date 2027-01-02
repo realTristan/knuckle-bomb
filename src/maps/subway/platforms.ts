@@ -7,12 +7,10 @@ import {
   board,
   flat,
   plank,
-  INK,
   CREAM,
   MUSTARD,
   RED,
   STEEL,
-  IRON,
   CONCRETE,
   LINE,
   LIME,
@@ -108,9 +106,8 @@ export default {
       [12, RED],
       [38, LIME],
     ]) {
-      b.cyl(IRON, 0.12, 0.12, 3.4, x, 1.7, -90.5, 0.04, 7);
-      b.box(INK, 0.6, 1.2, 0.5, x, 3.7, -90.5, 0.05);
-      lights.ball(c, 0.2, x, 3.95, -90.2, 0, 1, 8);
+      b.thing('zcore_signal', x, 0, -90.5);
+      lights.ball(c, 0.17, x, 3.95, -90.22, 0, 1, 8);
       post(x, -90.5, 0.2, 3.4);
     }
     for (const [x, y, z] of [

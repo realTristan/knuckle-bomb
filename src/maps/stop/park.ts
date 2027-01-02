@@ -1,23 +1,19 @@
 // Amusement park: a ferris wheel nobody rides, a coaster that never stops, a haunted house to run through,
 // dead bumper cars, a shooting gallery and a carousel. Something ran out of the ticket gate and did not come back.
 import {
-  BoxGeometry,
   CatmullRomCurve3,
   CircleGeometry,
-  ConeGeometry,
-  CylinderGeometry,
   Euler,
   Group,
   Matrix4,
   OctahedronGeometry,
   Quaternion,
   RingGeometry,
-  SphereGeometry,
-  TorusGeometry,
   Vector3,
 } from 'three';
-import { Plan, Batch, building, rise, mats, CREAM, INK } from '../../world/build.ts';
+import { Plan, Batch, building, rise, mats, thing, crowd, CREAM, INK } from '../../world/build.ts';
 import { bats } from '../bats.ts';
+import { need } from '../../things.ts';
 import { IRON, STEEL, flat, disc, word, frame, skeleton } from './kit.ts';
 
 // candy red, sea green, cream and banana, and a night purple for the haunted house
@@ -276,8 +272,9 @@ function wheel(b, glow, post) {
   for (let i = 0; i < CABS; i++) {
     rim.beam(CREAM, 0.1, at((i / CABS) * 6.283, R, -1.1), at((i / CABS) * 6.283, R, 1.1), 0, 5);
   }
-  rim.cyl(CANDY, 1.3, 1.3, 2.2, 0, 0, 0, 0.09, 14, [0, 0, Math.PI / 2]);
-  rim.cyl(GOLD, 0.6, 0.6, 2.7, 0, 0, 0, 0.05, 10, [0, 0, Math.PI / 2]);
+  for (const s of [-1, 1]) {
+    rim.thing('zpark_hub', s * 1.25, 0, 0, (s * Math.PI) / 2);
+  }
 
   const spin = new Group(),
     turn = new Group(),
@@ -286,14 +283,8 @@ function wheel(b, glow, post) {
   turn.add(rim.mesh(mats.decor, true), bulbs.mesh(glow));
   spin.add(turn, hold);
   const cabs = Array.from({ length: CABS }, (_, i) => {
-    const c = new Batch(),
-      col = [CANDY, GOLD, SEA][i % 3];
-    c.cyl(col, 1.05, 0.8, 1, 0, -1.45, 0, 0.07, 10);
-    c.cyl(CREAM, 1.12, 1.12, 0.16, 0, -0.95, 0, 0.03, 10);
-    c.cyl(col, 0.06, 1.15, 0.5, 0, -0.15, 0, 0.05, 10);
-    for (const z of [-0.75, 0.75]) {
-      c.beam(IRON, 0.05, [0, -0.35, z], [0, -0.95, z], 0, 4);
-    }
+    const c = new Batch();
+    c.thing('zpark_cab', 0, 0, 0, -Math.PI / 2, 1, [CANDY, GOLD, SEA][i % 3]);
     // somebody's balloon went for a ride, and one cab is not empty
     if (i == 3) {
       c.beam(CREAM, 0.02, [0.6, -0.9, 0.3], [0.9, 0.4, 0.5], 0, 3);
@@ -395,7 +386,11 @@ export default {
     { k: 'trash', x: 53, z: 9 },
     { k: 'glass', x: 86.5, z: 26 },
   ],
-  plans: () => [haunted(), rides()],
+  // its sculpted things are on the way while the blocks are built
+  plans: () => {
+    need('zpark', 'extra', 'fun');
+    return [haunted(), rides()];
+  },
 
   dress({ b, g, lights, glow, root, m, post, hang, group, neon, odd, lamp }) {
     const bulb = new OctahedronGeometry(0.16),
@@ -422,8 +417,6 @@ export default {
       o.rotation.y = ry;
       return o;
     };
-    const cone = (to, c, r, h, x, y, z, seg = 8, ink = 0.07, turn = 0) =>
-      to.add(new ConeGeometry(r, h, seg), c, to.at(x, y, z, 0, turn, 0), ink);
 
     // ---------- ground: a midway of pale boards with confetti, darker pitches under the rides
     flat(g, '#a8899c', 34, 21, 68, -3.5, 0.024);
@@ -455,12 +448,7 @@ export default {
 
     // ---------- the ticket gate, just inside from the middle
     for (const z of [-21.6, -13.4]) {
-      b.box(SEA, 1.4, 5.4, 1.2, 53, 2.7, z, 0.09);
-      b.box(CREAM, 1.6, 0.3, 1.4, 53, 5.5, z, 0.05);
-      b.box(GOLD, 1.5, 0.25, 1.3, 53, 1.2, z, 0.03);
-      b.ball(CANDY, 0.65, 53, 6.25, z, 0.07, 1, 10);
-      cone(b, GOLD, 0.22, 0.8, 53, 7.2, z, 6, 0.03);
-      b.box(INK, 0.1, 1, 0.7, 52.28, 2.4, z, 0);
+      b.thing('zpark_pillar', 53, 0, z, -Math.PI / 2);
       post(53, z, 0.65, 5.4);
     }
     const arch = [];
@@ -487,9 +475,7 @@ export default {
       ),
     );
     // a turnstile somebody went through at speed
-    b.cyl(STEEL, 0.22, 0.28, 1.1, 53, 0.55, -20.2, 0.04, 8);
-    b.beam(STEEL, 0.07, [53, 1, -20.2], [52, 0.25, -18.9], 0.02, 5);
-    b.beam(STEEL, 0.07, [53, 1, -20.2], [53.9, 1.25, -19.2], 0.02, 5);
+    b.thing('zpark_turnstile', 53, 0, -20.2, Math.PI);
     for (let i = 0; i < 16; i++) {
       flat(
         g,
@@ -508,9 +494,7 @@ export default {
       ride = coaster(b, post);
     root.add(big.spin, ...ride.train);
     // what runs it, and the cable
-    b.box(GOLD, 2.4, 1.4, 1.6, 86, 0.7, -2.6, 0.08);
-    b.box(IRON, 2.6, 0.2, 1.8, 86, 1.5, -2.6, 0.04);
-    b.cyl(IRON, 0.18, 0.18, 1.1, 86.8, 2.1, -2.6, 0.03, 7);
+    b.thing('zpark_motor', 86, 0, -2.6, Math.PI);
     post(85.3, -2.6, 0.8, 1.5);
     post(86.7, -2.6, 0.8, 1.5);
     for (const [a, c] of [
@@ -548,20 +532,14 @@ export default {
 
     // ---------- the bumper cars, where they stopped
     const car = (x, z, yaw, c, flip) => {
-      // its parts are turned and set down together, into the batch of everything else
-      const M = new Matrix4()
-        .makeRotationFromEuler(new Euler(0, yaw, flip ? 2.6 : 0, 'YXZ'))
-        .setPosition(x, flip ? 1.25 : 0, z);
-      const put = (geo, col, y, u, ink = 0.05) => b.add(geo, col, M.clone().multiply(b.at(0, y, u)), ink);
-      put(new TorusGeometry(0.82, 0.2, 6, 14).rotateX(Math.PI / 2).scale(0.92, 1, 1.15), INK, 0.36, 0, 0);
-      put(new CylinderGeometry(0.72, 0.82, 0.55, 12), c, 0.6, 0, 0.06);
-      put(new SphereGeometry(0.52, 10, 6).scale(1, 0.6, 1), c, 0.82, 0.5);
-      put(new BoxGeometry(0.7, 0.1, 0.6), INK, 0.9, -0.18, 0);
-      put(new BoxGeometry(0.8, 0.6, 0.18), CREAM, 1.12, -0.55);
-      for (const u of [-0.36, 0.36]) {
-        b.add(new SphereGeometry(0.14, 6, 4), CREAM, M.clone().multiply(b.at(u, 0.88, 0.82)));
-      }
-      put(new CylinderGeometry(0.05, 0.05, 3.8, 4), IRON, 2.7, -0.65, 0);
+      // the flipped one lies on its side, its turn first and then the roll
+      const turn = flip
+        ? new Euler()
+            .setFromQuaternion(new Quaternion().setFromEuler(new Euler(0, yaw, 2.6, 'YXZ')))
+            .toArray()
+            .slice(0, 3)
+        : yaw;
+      b.thing('zpark_bumper', x, flip ? 1.25 : 0, z, turn, 1, c);
       post(x, z, 0.85, 1.2);
     };
     car(68.2, -26.6, 0.7, CANDY);
@@ -570,26 +548,29 @@ export default {
     car(68, -31.5, -2.4, SEA);
     car(72, -35.2, 0.2, CANDY, true);
     // the roof edge: a striped skirt, bulbs and the name
-    const skirt = new Batch(),
-      edge = new Batch();
+    const edge = new Batch(),
+      skirt = [[], []];
+    const flagged = (lists, x, y, z, turn, i) => lists[i % 2].push([x, y, z, turn, 0.82]);
     for (let i = 0; i < 11; i++) {
-      for (const z of [-37.05, -22.95]) {
-        cone(skirt, i % 2 ? CANDY : CREAM, 0.55, 0.7, 65.5 + i, 4.7, z, 4, 0, Math.PI / 4);
+      for (const z of [-37.08, -22.92]) {
+        flagged(skirt, 65.5 + i, 5.06, z, 0, i);
         light(65.5 + i, 6.12, z, edge);
       }
     }
     for (let i = 0; i < 13; i++) {
-      for (const x of [64.95, 76.05]) {
-        cone(skirt, i % 2 ? CANDY : CREAM, 0.55, 0.7, x, 4.7, -36 + i, 4, 0, Math.PI / 4);
+      for (const x of [64.92, 76.08]) {
+        flagged(skirt, x, 5.06, -36 + i, Math.PI / 2, i);
         light(x, 6.12, -36 + i, edge);
       }
     }
-    hang(skirt.mesh(mats.decor), [
-      [70, 5, -24],
-      [70, 5, -37],
-      [65, 5, -30],
-      [75, 5, -30],
-    ]);
+    skirt.forEach((l, i) =>
+      hang(crowd('common_pennant', l, [CANDY, CREAM][i]), [
+        [70, 5, -24],
+        [70, 5, -37],
+        [65, 5, -30],
+        [75, 5, -30],
+      ]),
+    );
     hang(edge.mesh(glow), [
       [70, 5, -24],
       [70, 5, -37],
@@ -631,11 +612,8 @@ export default {
         top.beam(CREAM, 0.09, [x, 5, z], [x, 8, z], 0.03, 6);
       }
     }
-    for (let i = 0; i < 8; i++) {
-      top.box(i % 2 ? CREAM : CANDY, 4.2, 0.2, 1.05, 46.9, 8.15, -35.8 + i * 1.06, 0.04, [0, 0, -0.08]);
-    }
-    top.beam(IRON, 0.07, [48.4, 5, -30], [48.9, 6.1, -30], 0.02, 5);
-    top.ball(CANDY, 0.17, 48.9, 6.1, -30, 0.03, 1, 7);
+    top.thing('zpark_canopy', 46.9, 7.95, -32.1);
+    top.thing('zpark_lever', 48.4, 5, -30);
     hang(top.mesh(mats.decor, true), [
       [45, 4, -36],
       [48, 4, -29],
@@ -676,8 +654,7 @@ export default {
         -a + Math.PI / 2,
       );
     }
-    b.cyl(CREAM, 0.5, 0.7, 1.2, 68, 0.6, -2, 0.06, 10);
-    b.cyl(SEA, 1.3, 0.3, 0.3, 68, 1.3, -2, 0.05, 12);
+    b.thing('zpark_spout', 68, 0, -2);
     post(68, -2, 0.75, 1.4);
     const ducks = new Batch();
     for (let i = 0; i < 9; i++) {
@@ -696,29 +673,7 @@ export default {
 
     // ---------- the hot dog stand: a sausage you can see from the gate
     const dog = new Batch();
-    for (const s of [-0.62, 0.62]) {
-      dog.beam('#d99a52', 0.55, [49 + s, 4.25, 3.4], [49 + s, 4.25, 7.6], 0.07, 10);
-      for (const z of [3.4, 7.6]) {
-        dog.ball('#d99a52', 0.55, 49 + s, 4.25, z, 0.06, 1, 10);
-      }
-    }
-    dog.beam('#b5452f', 0.48, [49, 4.75, 2.8], [49, 4.75, 8.2], 0.07, 10);
-    for (const z of [2.8, 8.2]) {
-      dog.ball('#b5452f', 0.48, 49, 4.75, z, 0.06, 1, 10);
-    }
-    for (let i = 0; i < 10; i++) {
-      dog.beam(
-        GOLD,
-        0.11,
-        [48.75 + (i % 2) * 0.5, 5.24, 3.2 + i * 0.46],
-        [48.75 + ((i + 1) % 2) * 0.5, 5.24, 3.66 + i * 0.46],
-        0,
-        5,
-      );
-    }
-    for (let i = 0; i < 6; i++) {
-      dog.box(i % 2 ? CREAM : CANDY, 5, 0.18, 0.9, 49.2, 3.2, 3.25 + i * 0.9, 0.04);
-    }
+    dog.thing('zpark_dog', 49, 4.25, 5.5, Math.PI).thing('zpark_awning', 49.2, 3.08, 5.5);
     hang(dog.mesh(mats.decor, true), [
       [51, 2, 3],
       [51, 2, 7],
@@ -748,8 +703,7 @@ export default {
 
     // ---------- the balloon man left his cart
     const bunch = new Batch();
-    b.box(SEA, 2, 0.9, 1.2, 50, 0.95, -8.5, 0.07);
-    b.box(CREAM, 2.2, 0.14, 1.4, 50, 1.46, -8.5, 0.04);
+    b.thing('zpark_cart', 50, 0, -8.5);
     post(49.5, -8.5, 0.65, 1.5);
     post(50.5, -8.5, 0.65, 1.5);
     for (const x of [49.2, 50.8]) {
@@ -778,18 +732,10 @@ export default {
     }
 
     // ---------- the high striker, its bell high over the south west
-    b.box(CANDY, 2.2, 0.5, 2.2, 55, 0.25, 33.5, 0.07);
-    b.box(CREAM, 0.7, 9, 0.3, 55, 4.9, 33.5, 0.07);
+    b.thing('zpark_striker', 55, 0, 33.5, Math.PI).thing('zpark_mallet', 54.8, 0, 31.95);
     post(55, 33.5, 0.6, 9);
     for (let i = 0; i < 8; i++) {
-      b.box(GAY[i % 3], 0.5, 0.5, 0.12, 55, 1.4 + i, 33.28, 0.02);
-    }
-    b.ball(GOLD, 0.75, 55, 9.9, 33.5, 0.08, 0.85, 12);
-    b.box(IRON, 0.6, 0.25, 0.45, 55, 1.6, 33.1, 0.03);
-    b.beam('#b57d52', 0.09, [54, 0.3, 31.6], [55.6, 0.65, 32.4], 0.03, 6);
-    b.box(IRON, 0.75, 0.45, 0.45, 53.9, 0.4, 31.55, 0.05, 0.45);
-    for (let i = 0; i < 8; i++) {
-      light(55.44, 1.4 + i, 33.3);
+      light(55.72, 1.4 + i, 33.25);
     }
 
     // ---------- the carousel: horses that grin, one pole bent
@@ -797,22 +743,13 @@ export default {
       CZ = 27;
     b.cyl(SEA, 4.2, 4.4, 0.24, CX, 0.12, CZ, 0.06, 20);
     b.cyl(CREAM, 3.7, 3.7, 0.06, CX, 0.27, CZ, 0, 20);
-    b.cyl(CREAM, 0.55, 0.65, 5, CX, 2.5, CZ, 0.07, 12);
+    // the same tent and drum as the carousel of the theme park, smaller
+    b.thing('fun_canopy', CX, 0, CZ, 0, 0.7);
     post(CX, CZ, 0.7, 5);
-    for (let i = 0; i < 12; i++) {
-      b.add(
-        new ConeGeometry(4.6, 2, 2, 1, true, (i / 12) * 6.283, 6.283 / 12),
-        i % 2 ? CANDY : CREAM,
-        b.at(CX, 6, CZ),
-        0,
-      );
-    }
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * 6.283;
-      cone(b, i % 2 ? GOLD : SEA, 0.45, 0.6, CX + Math.sin(a) * 4.4, 4.75, CZ + Math.cos(a) * 4.4, 4, 0, a);
-      light(CX + Math.sin(a) * 4.6, 5.15, CZ + Math.cos(a) * 4.6);
-    }
-    b.ball(GOLD, 0.4, CX, 7.2, CZ, 0.05, 1, 9);
+    const drum = thing('fun_drum');
+    drum.position.set(CX, 0.24, CZ);
+    drum.scale.set(0.62, 0.74, 0.62);
+    root.add(drum);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.257 + 0.5,
         x = CX + Math.sin(a) * 3,
@@ -852,27 +789,27 @@ export default {
       [29.5, CANDY],
       [33.4, SEA],
     ]) {
-      prize.ball(c, 0.5, 85.5, 3.7, z, 0.05, 1, 9);
-      prize.ball(c, 0.36, 85.5, 4.3, z, 0.04, 1, 8);
-      prize.ball(CREAM, 0.2, 85.2, 4.2, z, 0.02, 0.8, 7);
-      for (const u of [-0.34, 0.34]) {
-        prize.ball(c, 0.16, 85.5, 4.5, z + u, 0.03, 1, 6);
-      }
-      for (const u of [-0.11, 0.11]) {
-        prize.ball(INK, 0.06, 85.18, 4.4, z + u, 0, 1, 4);
-      }
+      prize.thing('zpark_prize', 85.5, 3.2, z, -Math.PI / 2, 1.05, c);
     }
     hang(prize.mesh(mats.decor, true), [
       [85, 5, 25],
       [85, 5, 29],
       [85, 5, 33],
     ]);
-    const front = new Batch();
+    const front = new Batch(),
+      frill = [[], []];
     for (let i = 0; i < 13; i++) {
-      cone(front, i % 2 ? CREAM : CANDY, 0.55, 0.8, 84.95, 4.75, 23.5 + i, 4, 0, Math.PI / 4);
+      flagged(frill, 84.95, 5.15, 23.5 + i, Math.PI / 2, i);
       light(84.75, 5.2, 23.5 + i, front, GOLD);
     }
-    hang(front.mesh(mats.decor), [
+    frill.forEach((l, i) =>
+      hang(crowd('common_pennant', l, [CREAM, CANDY][i]), [
+        [85, 5, 24],
+        [85, 5, 29],
+        [85, 5, 34],
+      ]),
+    );
+    hang(front.mesh(glow), [
       [85, 5, 24],
       [85, 5, 29],
       [85, 5, 34],
@@ -899,37 +836,24 @@ export default {
 
     // ---------- the haunted house wears a face
     const face = new Batch(),
-      eyes = new Batch();
-    for (const x of [66.4, 72.6]) {
-      const lean = x < 70 ? -1 : 1,
-        oval = (to, c, r, y, z) =>
-          to.add(
-            new CylinderGeometry(r, r, 0.12, 16).rotateX(Math.PI / 2).scale(1.25, 0.72, 1),
-            c,
-            to.at(x, y, z, 0, 0, lean * 0.2),
-            0,
-          );
-      oval(face, INK, 1.25, 7.3, 22.92);
-      oval(eyes, GOLD, 1, 7.3, 22.83);
-      oval(eyes, '#ff5a2a', 0.55, 7.2, 22.76);
-      eyes.box(INK, 0.2, 0.75, 0.06, x - lean * 0.15, 7.2, 22.68, 0);
-      face.box(NIGHT, 3.5, 0.6, 0.5, x, 8.05, 22.62, 0.07, [0, 0, lean * 0.33]);
+      eyes = new Group();
+    for (const [x, q] of [
+      [66.4, '_l'],
+      [72.6, ''],
+    ]) {
+      face.thing('zpark_eye' + q, x, 7.35, 22.82, Math.PI);
+      const o = thing('zpark_iris' + q, '', false);
+      o.position.set(x, 7.35, 22.62);
+      o.rotation.y = Math.PI;
+      eyes.add(o);
     }
-    for (let i = 0; i < 6; i++) {
-      face.add(
-        new ConeGeometry(0.28, i % 2 ? 0.7 : 1.15, 5),
-        CREAM,
-        face.at(71.25 + i * 0.5, 4.1 - (i % 2 ? 0.35 : 0.57), 22.75, Math.PI, 0, 0),
-        0.04,
-      );
-    }
-    face.box(CANDY, 3.5, 0.3, 0.3, 72.5, 4.25, 22.8, 0.06);
+    face.thing('zpark_fangs', 72.5, 4.2, 22.75, Math.PI);
     hang(face.mesh(mats.decor, true), [
       [66, 7, 23],
       [72, 7, 23],
       [70, 4, 23],
     ]);
-    hang(odd(eyes.mesh(glow), 41), [
+    hang(odd(eyes, 41), [
       [66, 7, 23],
       [72, 7, 23],
     ]);
@@ -959,10 +883,7 @@ export default {
     ]);
     // the witch hat on the turret, and what flies round it
     const hat = new Batch();
-    cone(hat, DUSK, 2.5, 4.6, 74.5, 17.3, 24.5, 4, 0.1, Math.PI / 4);
-    hat.box(BONE, 3.5, 0.25, 3.5, 74.5, 15.1, 24.5, 0.06);
-    hat.beam(IRON, 0.06, [74.5, 19.4, 24.5], [74.8, 21, 24.5], 0.02, 5);
-    hat.box(INK, 1.1, 0.3, 0.08, 74.9, 20.6, 24.5, 0, [0, 0.5, 0.15]);
+    hat.thing('zpark_witch', 74.5, 15, 24.5, Math.PI);
     hang(hat.mesh(mats.decor, true), [
       [73, 14, 23],
       [75, 14, 25],
@@ -1023,8 +944,7 @@ export default {
       [70, 2, 31],
       [72, 2, 31],
     ]);
-    b.box('#7a4a30', 0.7, 2.6, 1.3, 74.6, 1.3, 27, 0.07);
-    b.box(INK, 0.1, 2.2, 0.95, 74.25, 1.3, 27, 0);
+    b.thing('zpark_coffin', 74.55, 0, 27, -Math.PI / 2);
     post(74.6, 27, 0.55, 2.6);
     skeleton(b, 74.08, 0.95, 27, -Math.PI / 2, {
       arms: [
@@ -1032,7 +952,7 @@ export default {
         [0.6, 0.1],
       ],
     });
-    b.box('#7a4a30', 0.16, 2.5, 1.2, 73.6, 1.15, 28.5, 0.06, [0, 0.5, -0.25]);
+    b.thing('zpark_coffin_lid', 73.65, 0, 28.5, [0, -Math.PI / 2 + 0.5, 0.12], 0.95);
     for (const [x, z, sx, sz] of [
       [64, 24, 1, 1],
       [75, 37, -1, -1],
@@ -1055,12 +975,7 @@ export default {
       [76.6, 33.4, 0.55],
       [62.5, 38.4, 0.45],
     ]) {
-      b.ball('#ff8a3c', s, x, s * 0.75, z, 0.05, 0.8, 10);
-      b.cyl('#3f7a45', 0.07, 0.1, 0.25, x, s * 1.5, z, 0.02, 5);
-      for (const u of [-0.3, 0.3]) {
-        lights.box(GOLD, s * 0.24, s * 0.2, 0.06, x + u * s, s * 0.9, z - s * 0.96, 0);
-      }
-      lights.box(GOLD, s * 0.8, s * 0.14, 0.06, x, s * 0.52, z - s * 0.96, 0);
+      b.thing('zpark_pumpkin', x, 0, z, Math.PI, s);
     }
     const wax = new Batch();
     for (const [x, z] of [
@@ -1077,18 +992,13 @@ export default {
       [64, 4, 36],
     ]);
     // somebody in a sheet never left
-    b.cyl(CREAM, 0.42, 0.85, 1.7, 63.5, 0.85, 42, 0.06, 10);
-    b.ball(CREAM, 0.46, 63.5, 1.85, 42, 0.06, 1, 10);
-    for (const u of [-0.16, 0.16]) {
-      b.ball(INK, 0.1, 63.5 + u, 1.95, 42.42, 0, 1.3, 6);
-    }
+    b.thing('horror_ghost', 63.5, 0, 42, 0, 1);
     post(63.5, 42, 0.6, 2.2);
 
     // ---------- bulbs on strings over the midway, and lamps
-    const mast = (x, z, h = 7.6) => {
-      b.beam(CREAM, 0.13, [x, 0, z], [x, h, z], 0.04, 7);
-      b.ball(CANDY, 0.24, x, h + 0.15, z, 0.04, 1, 7);
-      post(x, z, 0.18, h);
+    const mast = (x, z) => {
+      b.thing('fun_pole', x, 0, z, x < 69.5 ? Math.PI / 2 : -Math.PI / 2, 1.58, CANDY);
+      post(x, z, 0.18, 7.6);
     };
     for (const [x, z] of [
       [55.6, -12],

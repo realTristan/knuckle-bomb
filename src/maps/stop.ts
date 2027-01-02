@@ -86,6 +86,7 @@ import park from './stop/park.ts';
 import power from './stop/power.ts';
 import hospital from './stop/hospital.ts';
 
+export const SCULPTS = ['extra', 'studiolab', 'zcore'];
 // the middle, where one starts. doors: where the gates to the four sides start
 const MIDDLE = {
   name: 'Last Stop',
@@ -805,26 +806,15 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
         continue;
       }
       const b = side(x, z),
-        tip = (r() - 0.5) * 0.3;
-      b.beam(WOOD, 0.1, [x, 0, z], [x + tip, 1.5, z + tip], 0, 5);
-      if (r() < 0.75) {
-        b.box(
-          PLANK[(u / 4) & 1],
-          turn ? 0.07 : 3.9,
-          0.18,
-          turn ? 3.9 : 0.07,
-          x + (turn ? 0 : 1.95),
-          0.95,
-          z + (turn ? 1.95 : 0),
-          0,
-          turn ? [(r() - 0.5) * 0.2, 0, 0] : [0, 0, (r() - 0.5) * 0.2],
-        );
-      }
+        tip = (r() - 0.5) * 0.18,
+        yaw = turn ? -Math.PI / 2 : 0;
+      // leaning along the run of the fence, a plank missing here and there
+      b.thing(r() < 0.75 ? 'zcore_fence' : 'zcore_fencepost', x, 0, z, [0, yaw, tip]);
     }
   }
 
   // ---------- neon: the arcade on its mast, and what the drive-in still shows
-  bw.beam(IRON, 0.16, [-22.6, 0, 9], [-22.6, 9.6, 9], 0.05, 7);
+  bw.thing('zcore_mast', -22.6, 0, 9);
   post(-22.6, 9, 0.22, 9);
   const sign = group(
     -22.3,
@@ -865,11 +855,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   const strips = new Batch();
   for (const x of [1, 6, 11]) {
     for (let i = 0; i < 5; i++) {
-      strips.box(WRECKS[((i + x) | 0) % 6], 0.08, 1.5 + (i % 2) * 0.3, 0.7, x, 3.2, 29.6 + i * 0.95, 0, [
-        0,
-        0,
-        (r() - 0.5) * 0.3,
-      ]);
+      strips.thing('zcore_rag', x, 4, 29.6 + i * 0.95, [0, 0, (r() - 0.5) * 0.3], 1, WRECKS[((i + x) | 0) % 6]);
     }
   }
   hang(strips.mesh(mats.decor), [
@@ -1077,10 +1063,14 @@ function build(edge, list) {
   const neon = (w, h, draw, seed) => {
     const back = new Batch(),
       on = new Batch(),
-      off = new Batch();
-    back.box('#2a2040', w * 2, h * 2, 0.22, 0, 0, 0, 0.07);
+      off = new Batch(),
+      board = thing('zcore_signboard');
+    board.scale.set(w / 3, h / 1.2, 1);
     draw(on, off, back);
-    const o = [back.mesh(mats.decor, true), on.mesh(glow)];
+    const o = [board, on.mesh(glow)];
+    if (back.p.length) {
+      o.push(back.mesh(mats.decor, true));
+    }
     if (off.p.length) {
       o.push(odd(off.mesh(glow), seed));
     }
@@ -1164,15 +1154,7 @@ function build(edge, list) {
   ]);
   // the striped awning over the front doors, torn
   const awn = new Batch();
-  for (let i = 0; i < 12; i++) {
-    if (i != 8) {
-      awn.box(i % 2 ? CREAM : RED, 1, 0.1, 1.5, -6.5 + i, 4.25 - (i == 7 ? 0.18 : 0), -2.35, 0.03, [
-        0.3,
-        0,
-        i == 7 ? -0.3 : 0,
-      ]);
-    }
-  }
+  awn.thing('zcore_awning', -1, 4.25, -2.35, [0.3, 0, 0]);
   hang(awn.mesh(mats.decor, true), [
     [-6, 4, -4],
     [-1, 4, -4],
@@ -1186,23 +1168,21 @@ function build(edge, list) {
     const w = new Batch(),
       face = [
         [0, 0.53, 0],
-        [0, -0.53, 0],
+        [0, -0.53, Math.PI],
         [0.53, 0, Math.PI / 2],
-        [-0.53, 0, Math.PI / 2],
+        [-0.53, 0, -Math.PI / 2],
       ][n];
     for (const q of cells) {
       for (let k = 0; k < 2; k++) {
         const h = hash(23 + k, q.x * 31 + q.y * 7 + q.z);
-        w.box(
-          PLANK[(q.y + k) % 3],
-          1.15,
-          0.22,
-          0.08,
+        w.thing(
+          'zcore_nailplank',
           q.x + 0.5 + face[0],
           q.y + 0.25 + k * 0.45,
           q.z + 0.5 + face[1],
-          0,
           [0, face[2], (h - 0.5) * 0.55],
+          1,
+          PLANK[(q.y + k) % 3],
         );
       }
     }
@@ -1213,14 +1193,10 @@ function build(edge, list) {
   });
   // on the diner roof: a fan, a vent and an aerial
   const top = new Batch();
-  top.box(STEEL, 1.6, 0.9, 1.6, -4, 10.45, -6, 0.06);
-  top.cyl(INK, 0.55, 0.55, 0.08, -4, 10.92, -6, 0, 12);
-  top.cyl(RUST[0], 0.3, 0.3, 1.3, 4, 10.65, -9, 0.05, 9);
-  top.cyl(IRON, 0.52, 0.34, 0.3, 4, 11.4, -9, 0.04, 9);
-  top.beam(IRON, 0.05, [1, 10, -10.6], [1.3, 13.4, -10.6], 0.02, 5);
-  for (let i = 0; i < 3; i++) {
-    top.beam(IRON, 0.03, [0.6, 12.3 + i * 0.4, -10.6], [1.9, 12.3 + i * 0.4, -10.6], 0, 4);
-  }
+  top
+    .thing('zcore_rooffan', -4, 10, -6)
+    .thing('zcore_vent', 4, 10, -9)
+    .thing('common_aerial', 1.15, 10, -10.6, 0, 0.45);
   hang(top.mesh(mats.decor, true), [
     [-4, 9, -6],
     [4, 9, -9],
@@ -1244,26 +1220,23 @@ function build(edge, list) {
       }
     }
   }
-  b.beam(RUST[0], 0.14, [12.5, 2.2, 18.15], [19.4, 2.5, 18.2], 0.04, 7);
-  b.beam(IRON, 0.18, [11.6, 0.9, 18.1], [11.6, 2.9, 18.1], 0.04, 6);
-  b.beam(IRON, 0.18, [17.4, 0.9, 18.1], [17.4, 2.9, 18.1], 0.04, 6);
-  for (const x of [10.05, 19.95]) {
+  b.thing('zcore_buswork', 14.5, 0, 18.1);
+  for (const x of [10, 20]) {
     for (const z of [13.5, 17.5]) {
-      b.cyl('#fff0b0', 0.24, 0.24, 0.12, x, 0.6, z, 0.04, 9, [0, 0, Math.PI / 2]);
+      b.thing('zcore_headlamp', x, 0.6, z, x < 15 ? -Math.PI / 2 : Math.PI / 2);
     }
+  }
+  // the rail that was on its roof
+  for (const x of [10.05, 19.95]) {
     b.box(STEEL, 0.18, 0.24, 4.9, x, 3.86, 15.5, 0.04);
   }
 
   // ---------- the garage: a lift, shelves, a tool wall
+  b.thing('zcore_lift', 18.4, 0, -10.5);
   for (const z of [-12.4, -8.6]) {
-    b.box(MUSTARD, 0.24, 2.7, 0.24, 18.4, 1.35, z, 0.04);
     post(18.4, z, 0.2, 2.7);
   }
-  b.box(IRON, 0.16, 0.16, 3.8, 18.4, 2.75, -10.5, 0.03);
-  for (let i = 0; i < 4; i++) {
-    b.box(STEEL, 0.1, 0.7 + (i % 2) * 0.3, 0.14, 20.94, 2.3, -11.6 + i * 0.6, 0.02);
-    b.box(RED, 0.14, 0.22, 0.34, 20.92, 2.75 + (i % 2) * 0.16, -11.6 + i * 0.6, 0.02);
-  }
+  b.thing('zcore_toolwall', 20.93, 0, -10.7, -Math.PI / 2);
 
   // ---------- one tyre that rolled off. The stacks are props
   b.thing('shared_wheel', 9.2, 0.72, -6.2, [0, 2.2, 0.35], 0.92);
@@ -1271,35 +1244,25 @@ function build(edge, list) {
   // ---------- the water tank on its legs
   const TX = 13,
     TZ = -19;
+  b.thing('studiolab_towerlegs', TX, 0, TZ, 0, 0.7);
   for (const [u, v] of [
     [-1, -1],
     [1, -1],
     [1, 1],
     [-1, 1],
   ]) {
-    b.beam(WOOD, 0.2, [TX + u * 1.9, 0, TZ + v * 1.9], [TX + u * 1.4, 5.7, TZ + v * 1.4], 0.05, 7);
     post(TX + u * 1.8, TZ + v * 1.8, 0.24, 2.8);
     post(TX + u * 1.55, TZ + v * 1.55, 0.24, 5.6, 2.8);
-    b.beam(IRON, 0.06, [TX + u * 1.85, 0.6, TZ + v * 1.85], [TX - v * 1.55, 4.2, TZ + u * 1.55], 0.02, 5);
   }
   b.thing('extra_watertank', TX, 5.6, TZ, Math.atan2(-TX, -TZ), 0.9);
   post(TX, TZ, 2.4, 8.5, 5.6);
-  b.beam(RUST[0], 0.14, [TX - 2.2, 6, TZ + 1], [TX - 2.9, 3.4, TZ + 1.3], 0.04, 7);
 
   // ---------- the sign tower, leaning
   const TW = [-8, 21.6],
-    lean = 1.5,
-    H = 15;
+    lean = 1.5;
+  b.thing('zcore_signtower', TW[0], 0, TW[1]);
   for (const s of [-1, 1]) {
-    b.beam(IRON, 0.2, [TW[0] + s * 1.1, 0, TW[1]], [TW[0] + s * 0.8 + lean, H, TW[1]], 0.05, 8);
     post(TW[0] + s * 1.06, TW[1], 0.24, 5);
-  }
-  for (let i = 0; i < 5; i++) {
-    const y = 1 + i * 2,
-      x = TW[0] + (lean * y) / H,
-      w = 1.1 - (0.3 * y) / H,
-      e = i % 2 ? 1 : -1;
-    b.beam(IRON, 0.07, [x - e * w, y, TW[1]], [x + e * w, y + 2, TW[1]], 0.02, 5);
   }
   const big = group(
     TW[0] + lean * 0.86,
@@ -1338,35 +1301,28 @@ function build(edge, list) {
   // turned to the middle, its chains with it
   under.rotation.set(0, Math.PI, -0.08);
   eat.add(under);
-  b.beam(IRON, 0.1, [TW[0] + 0.9, 9.4, TW[1]], [TW[0] + 3.8, 9.4, TW[1] - 0.2], 0.03, 6);
   m.root.add(big, eat);
 
   // ---------- street lamps with their pools of light
-  const pools = new Batch(),
-    bulbs = new Batch();
+  const pools = new Batch();
   let lamps = 0;
   // a: where the arm points, bad: it flickers
   const lamp = (x, z, a, bad, o = b) => {
-    const ex = x + Math.cos(a) * 1.5,
-      ez = z + Math.sin(a) * 1.5,
+    const ex = x + Math.cos(a) * 0.88,
+      ez = z + Math.sin(a) * 0.88,
       i = lamps++ % 24;
-    o.cyl(IRON, 0.11, 0.17, 5.6, x, 2.8, z, 0.04, 8);
-    o.beam(IRON, 0.09, [x, 5.5, z], [x + Math.cos(a) * 0.5, 6.1, z + Math.sin(a) * 0.5], 0.03, 6);
-    o.beam(IRON, 0.09, [x + Math.cos(a) * 0.5, 6.1, z + Math.sin(a) * 0.5], [ex, 6, ez], 0.03, 6);
-    o.cyl('#3d3458', 0.16, 0.48, 0.34, ex, 5.85, ez, 0.05, 9);
+    // its banana of a bulb hangs .72 out to its front
+    o.thing('common_lamp', x, 0, z, Math.PI / 2 - a, 1.22);
     post(x, z, 0.18, 5.6);
-    const bulb = bad ? new Batch() : bulbs,
-      pool = bad ? new Batch() : pools;
-    bulb.ball(LAMP, 0.24, ex, 5.66, ez, 0, 0.7, 9);
+    const pool = bad ? new Batch() : pools;
     if (!bad) {
-      (m.glow ||= []).push([ex, 5.66, ez]);
+      (m.glow ||= []).push([ex, 5.4, ez]);
     } // they glow in bad weather
     disc(pool, '#fff', 2.7, ex, ez, 0.09 + i * 0.002, 20);
     disc(pool, '#fff', 1.5, ex, ez, 0.101 + i * 0.002, 16);
+    // a bad one: its light comes and goes on the road
     if (bad) {
-      const k = bulb.mesh(glow);
-      k.add(pool.mesh(shine));
-      m.root.add(odd(k, i * 5));
+      m.root.add(odd(pool.mesh(shine), i * 5));
     }
   };
   for (const l of [
@@ -1400,10 +1356,8 @@ function build(edge, list) {
     const x = -10.4,
       tilt = i % 3 == 1 ? 0.35 : -0.08,
       top = [x + tilt, 8, z];
-    b.beam(WOOD, 0.17, [x, -0.2, z], top, 0.05, 7);
-    b.box(WOOD, 2, 0.16, 0.16, top[0], 7.6, z, 0.04);
+    b.thing('zcore_telepole', x, 0, z, [0, 0, -Math.atan(tilt / 8)]);
     for (const s of [-0.85, 0.85]) {
-      b.cyl('#9fe8d0', 0.08, 0.1, 0.2, top[0] + s, 7.8, z, 0.02, 6);
       if (was) {
         wires.rope(INK, 0.025, [was[0] + s, 7.9, was[2]], [top[0] + s, 7.9, z], 0.9, 5);
       }
@@ -1433,7 +1387,7 @@ function build(edge, list) {
   ring(m, { g, post, hang, group, neon, odd, glow, edge });
   walls(m, glow, AREAS, BARS);
   const area = furnish(m, AREAS, { far: 66, glow, tools: { post, hang, group, neon, odd, lamp, stone } });
-  m.root.add(bulbs.mesh(glow), pools.mesh(shine));
+  m.root.add(pools.mesh(shine));
 
   // ---------- the gates: graves, holes, gaps in the wall and the bus
   for (const { p, yaw, k } of m.gates) {
@@ -1444,10 +1398,7 @@ function build(edge, list) {
       // churned earth to climb out of, crooked stones behind it
       disc(g, '#4a3848', 1.6, p.x, p.z, 0.058, 11);
       disc(g, '#2c2036', 0.9, p.x, p.z, 0.064, 9);
-      for (let i = 0; i < 7; i++) {
-        const [x, z] = at(Math.cos(i * 0.9) * 1.4, Math.sin(i * 0.9) * 1.4);
-        b.ball('#6d5460', 0.22 + (i % 3) * 0.08, x, 0.04, z, 0.03, 0.7, 6);
-      }
+      b.thing('zcore_mound', p.x, 0, p.z, yaw);
       for (const [u, v, tall, tip] of [
         [-1.7, 0.8, 1.5, 0.16],
         [1.6, 1, 1.1, -0.24],
@@ -1457,26 +1408,15 @@ function build(edge, list) {
     } else if (k == 'hole') {
       disc(g, '#5a4450', 2, p.x, p.z, 0.058, 10);
       disc(g, '#150e22', 1.45, p.x, p.z, 0.07, 10);
-      for (let i = 0; i < 9; i++) {
-        const a = i * 0.698,
-          x = p.x + Math.cos(a) * 1.75,
-          z = p.z + Math.sin(a) * 1.75;
-        b.box(i % 2 ? ROAD : '#77616a', 0.7, 0.16, 0.45, x, 0.1, z, 0.035, [0.3 * Math.sin(a), -a, 0.35]);
-      }
+      b.thing('zcore_holelip', p.x, 0, p.z, yaw);
     } else if (k == 'gap') {
       // what is left of the fence that stood here
+      b.thing('zcore_gapwreck', p.x, 0, p.z, yaw);
       for (const u of [-2.2, 2.2]) {
-        const [x, z] = at(u, 0.8);
-        b.beam(WOOD, 0.13, [x, 0, z], [x + u * 0.08, 1.8, z], 0.04, 6);
-        post(x, z, 0.18, 1.6);
-        const [x2, z2] = at(u * 0.45, 0.4);
-        b.box(PLANK[1], 1.8, 0.1, 0.24, x2, 0.09, z2, 0.03, yaw + u);
+        post(...at(u, 0.8), 0.18, 1.6);
       }
     } else {
-      for (let i = 0; i < 4; i++) {
-        const [x, z] = at((i - 1.5) * 0.8, 0.9 - (i % 2) * 0.5);
-        b.box(i % 2 ? MUSTARD : STEEL, 0.5, 0.08, 0.3, x, 0.06, z, 0.02, i * 1.3);
-      }
+      b.thing('zcore_busjunk', p.x, 0, p.z, yaw);
     }
   }
   for (const [x, z, h] of [

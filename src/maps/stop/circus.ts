@@ -1,7 +1,10 @@
 // Circus: the big top in the south west, its clown face looks at the east gates. Midway, mirror booth and cage wagons round it
-import { BufferGeometry, ConeGeometry, Float32BufferAttribute, SphereGeometry } from 'three';
-import { Plan, Batch, rise, tidy, mats, INK } from '../../world/build.ts';
+import { BufferGeometry, Float32BufferAttribute, SphereGeometry } from 'three';
+import { Plan, Batch, rise, tidy, mats, thing, INK } from '../../world/build.ts';
+import { need } from '../../things.ts';
 import { FONT, flat, disc, word } from './kit.ts';
+
+need('zgrave', 'extra');
 
 const RED = '#d6334a',
   CREAM = '#fff0d6',
@@ -220,124 +223,36 @@ function string(b, lights, a, c, sag = 0.8, step = 1.5) {
   }
 }
 
-// a flat round thing on a wall that looks east
-const dot = (b, c, r, x, y, z, ink = 0.06, seg = 18) => b.cyl(c, r, r, 0.14, x, y, z, ink, seg, [0, 0, Math.PI / 2]);
-const line = (b, c, r, x, pts, ink = 0.05) => {
-  for (let i = 1; i < pts.length; i++) {
-    b.beam(c, r, [x, pts[i - 1][1], pts[i - 1][0]], [x, pts[i][1], pts[i][0]], ink, 7);
-  }
-  pts.forEach(([z, y]) => b.ball(c, r, x, y, z, 0, 1, 7));
-};
-
+// the clown face, sculpted in parts: each hangs on the blocks behind it
 function face(hang) {
   const X = FACE.x + 1,
-    part = (hold, draw) => {
-      const b = new Batch();
-      draw(b);
-      hang(
-        b.mesh(mats.decor, true),
-        hold.map(([y, z]) => [FACE.x, y, z]),
-      );
-    };
+    E = Math.PI / 2;
+  const part = (hold, draw) => {
+    const b = new Batch();
+    draw(b);
+    hang(
+      b.mesh(mats.decor, true),
+      hold.map(([y, z]) => [FACE.x, y, z]),
+    );
+  };
   for (const s of [-1, 1]) {
     const z = FZ + s * 2.9;
-    part([[9, Math.floor(z)]], (b) => {
-      dot(b, BLUE, 1.75, X + 0.07, 9.2, z);
-      dot(b, '#ffffff', 1.25, X + 0.18, 9.2, z, 0.04);
-      dot(b, INK, 0.52, X + 0.3, 9, z - s * 0.25, 0, 12);
-      dot(b, '#ffffff', 0.16, X + 0.39, 9.25, z - s * 0.05, 0, 8);
-      line(b, INK, 0.17, X + 0.2, [
-        [z - 1.4, 11.2],
-        [z, 11.9 + s * 0.15],
-        [z + 1.4, 11.2],
-      ]);
-      // the paint over and under the eye
-      for (const [y, h] of [
-        [11, 0.6],
-        [6.9, 0.8],
-      ]) {
-        shape(
-          b,
-          BLUE,
-          [
-            [X + 0.22, y + h, z],
-            [X + 0.22, y, z - 0.36],
-            [X + 0.22, y - h, z],
-            [X + 0.22, y, z + 0.36],
-          ],
-          0.04,
-        );
-      }
-    });
-    part([[4, Math.floor(FZ + s * 5)]], (b) => {
-      dot(b, PINK, 1.15, X + 0.1, 4.6, FZ + s * 5.1);
-    });
-    part([[8, s < 0 ? 67 : 80]], (b) => {
-      for (const [dz, y, r] of [
-        [6.4, 10.3, 1.25],
-        [7.3, 8.4, 1.5],
-        [7.1, 6.1, 1.15],
-        [5.4, 11.8, 1],
-      ]) {
-        b.ball('#ff8a2a', r, FACE.x + 0.5, y, FZ + s * dz, 0.09, 1, 11);
-      }
-    });
+    part([[9, Math.floor(z)]], (b) => b.thing(s > 0 ? 'zgrave_eyel' : 'zgrave_eyer', X + 0.06, 9.2, z, E));
+    part([[4, Math.floor(FZ + s * 5)]], (b) => b.thing('zgrave_cheek', X + 0.05, 4.6, FZ + s * 5.1, E));
+    part([[8, s < 0 ? 67 : 80]], (b) =>
+      b.thing(s > 0 ? 'zgrave_hairr' : 'zgrave_hairl', FACE.x + 0.6, 8.4, FZ + s * 6.4, E),
+    );
+    // the frills of the ruff
+    part([[1, s < 0 ? 68 : 79]], (b) => b.thing('zgrave_ruff', X + 0.2, 2, FZ + s * 5.5, E, 0.85));
   }
-  part([[6, 73]], (b) => {
-    b.ball(RED, 1.35, X + 0.55, 6.9, FZ, 0.09, 1, 16);
-    b.ball('#ff9a9a', 0.34, X + 1.6, 7.5, FZ - 0.55, 0, 1, 8);
-  });
+  part([[6, 73]], (b) => b.thing('zgrave_clownnose', X, 6.9, FZ, E));
+  // the grin round the way in, one tooth of gold
   part(
     [
       [5, 73],
       [4, 70],
     ],
-    (b) => {
-      // a big grin: two bows on top, the corners curl up onto the cheeks
-      line(
-        b,
-        RED,
-        0.46,
-        X + 0.25,
-        [
-          [69.4, 7.1],
-          [69.9, 6.15],
-          [70.8, 5.5],
-          [72.2, 5.2],
-          [74, 5.35],
-          [75.8, 5.2],
-          [77.2, 5.5],
-          [78.1, 6.15],
-          [78.6, 7.1],
-        ],
-        0.07,
-      );
-      line(b, RED, 0.3, X + 0.2, [
-        [70.8, 5.4],
-        [70.75, 2.2],
-        [70.9, 0.2],
-      ]);
-      line(b, RED, 0.3, X + 0.2, [
-        [77.2, 5.4],
-        [77.25, 2.2],
-        [77.1, 0.2],
-      ]);
-      // teeth, one of them gold
-      for (let i = 0; i < 5; i++) {
-        if (i != 1) {
-          b.box(
-            i == 3 ? GOLD : '#fffdf4',
-            0.2,
-            i % 2 ? 0.6 : 0.85,
-            0.78,
-            X + 0.08,
-            5 - (i % 2 ? 0.3 : 0.42),
-            72.4 + i * 0.8,
-            0.04,
-          );
-        }
-      }
-    },
+    (b) => b.thing('zgrave_grin', X + 0.05, 0, FZ, E),
   );
   // a rim round the top of the head hides the steps of its blocks
   part(
@@ -345,65 +260,28 @@ function face(hang) {
       [12, 70],
       [12, 77],
     ],
-    (b) => {
-      line(
-        b,
-        CREAM,
-        0.42,
-        FACE.x + 0.75,
-        Array.from({ length: 13 }, (_, i) => {
-          const a = 0.5 + (i * (Math.PI - 1)) / 12;
-          return [FZ + Math.cos(a) * FACE.r, FACE.y + Math.sin(a) * FACE.r];
-        }),
-        0.07,
-      );
-    },
+    (b) => b.thing('zgrave_headrim', FACE.x + 0.75, FACE.y, FZ, E),
   );
-  // a hat too small for the head, and the frills of the ruff
+  // a hat too small for the head
   part(
     [
       [12, 74],
       [12, 72],
     ],
-    (b) => {
-      b.cyl(BLUE, 1.9, 1.9, 0.3, FACE.x + 0.5, 13.15, FZ - 0.6, 0.06, 16, [0.16, 0, 0]);
-      b.cyl(BLUE, 0.28, 1.45, 3.4, FACE.x + 0.5, 14.9, FZ - 0.9, 0.08, 14, [-0.18, 0, 0]);
-      b.cyl(GOLD, 1.12, 1.25, 0.45, FACE.x + 0.5, 13.95, FZ - 0.73, 0, 14, [-0.18, 0, 0]);
-      b.ball(GOLD, 0.55, FACE.x + 0.5, 16.8, FZ - 1.25, 0.06, 1, 10);
-      for (const [y, z] of [
-        [14.2, -1.7],
-        [15.3, 0.0],
-      ]) {
-        b.ball(CREAM, 0.24, X + 0.55, y, FZ + z, 0.03, 1, 8);
-      }
-    },
-  );
-  part(
-    [
-      [1, 68],
-      [1, 79],
-    ],
-    (b) => {
-      for (let z = 66.6; z < 82; z += 1.06) {
-        if (Math.abs(z - FZ) > 3.6) {
-          b.ball(z % 2 < 1 ? CREAM : GOLD, 0.62, X + 0.05, 2, z, 0.06, 0.6, 9);
-        }
-      }
-    },
+    (b) => b.thing('zgrave_clownhat', FACE.x + 0.5, 13, FZ - 0.6, E),
   );
 }
 
 function poster(b, x, z, yaw, text, c, y = 2.4) {
   const p = new Batch();
-  p.box(CREAM, 4.2, 2.2, 0.12, 0, 0, 0, 0.06);
-  p.box(c, 3.8, 1.8, 0.12, 0, 0, 0.03, 0);
+  p.thing('zgrave_banner', 0, 0, 0, 0, 1, c);
   const rows = text.split('|');
   rows.forEach((t, i) =>
     word(p, p, t, 0, rows.length > 1 ? 0.42 - i * 0.84 : -0.35, Math.min(0.17, 3.4 / (t.length * 3 - 1)), CREAM),
   );
   if (rows.length < 2) {
     for (let i = -1; i < 2; i++) {
-      p.add(new ConeGeometry(0.24, 0.34, 5), GOLD, p.at(i * 0.8, 0.55, 0.12, Math.PI / 2));
+      p.thing('zgrave_goldstar', i * 0.8, 0.55, 0.13);
     }
   }
   const m = p.mesh(mats.decor, true);
@@ -434,8 +312,7 @@ export default {
         ]);
       }
     }
-    b.cyl(GOLD, 0.08, 0.08, 0.5, x - l / 2, 3.35, 0, 0, 6);
-    b.ball(GOLD, 0.22, x - l / 2, 3.72, 0, 0.04, 1, 8);
+    b.thing('zgrave_knob', x - l / 2, 3.1, 0);
   },
   spawns: [
     [-89, 48, 'hole'],
@@ -524,14 +401,10 @@ export default {
       flat(g, [RED, GOLD, CREAM, BLUE][i % 4], 0.16, 0.1, x, z, 0.08 + (i % 3) * 0.001, r() * 6);
     }
     // spilled popcorn
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 6; i++) {
       const a = r() * 6.3,
-        d = r() * r() * 3.4;
-      b.add(
-        new SphereGeometry(0.09 + r() * 0.07, 5, 3),
-        i % 5 ? '#fff4c2' : GOLD,
-        b.at(-85.4 + Math.cos(a) * d * 0.7, 0.09, 54 + Math.sin(a) * d),
-      );
+        d = r() * 2.6;
+      b.thing('zgrave_spill', -85.4 + Math.cos(a) * d * 0.7, 0.05, 54 + Math.sin(a) * d, a);
     }
 
     // ---------- the big top
@@ -548,10 +421,7 @@ export default {
       }
       // a perch for the trapeze
       const q = z < FZ ? 1 : -1;
-      roof.box(WOOD, 2, 0.16, 1.6, MX + 0.5, 10, cz + q * 1.2, 0.05);
-      for (const s of [-0.8, 0.8]) {
-        roof.beam(STEEL, 0.06, [MX + 0.5 + s, 10, cz + q * 1.9], [MX + 0.5, 8.6, cz + q * 0.5], 0, 5);
-      }
+      roof.thing('zgrave_perch', MX + 0.5, 10, cz + q * 1.2, q > 0 ? 0 : Math.PI);
     }
     roof.beam(STEEL, 0.16, [MX + 0.5, TOP - 0.2, MASTS[0] + 0.5], [MX + 0.5, TOP - 0.2, MASTS[1] + 0.5], 0.05, 7);
     const hold = [...POLES.map(([x, z]) => [x, 7, z]), [MX, 12, MASTS[0]], [MX, 12, MASTS[1]]];
@@ -559,17 +429,10 @@ export default {
     hang(lit.mesh(glow), hold);
     for (const z of MASTS) {
       const p = new Batch();
-      p.cyl(GOLD, 0.1, 0.1, 3, 0, 1.5, 0, 0.03, 7);
-      p.ball(GOLD, 0.32, 0, 3.1, 0, 0.05, 1, 9);
+      p.thing('zgrave_finial', 0, 0, 0, Math.PI / 2);
       const top = p.mesh(mats.decor),
-        f = new Batch();
-      shape(f, z < FZ ? RED : BLUE, [
-        [0, 0.6, 0],
-        [0, -0.6, 0],
-        [3.4, 0, 0],
-      ]);
-      const flag = f.mesh(mats.decor);
-      flag.position.y = 2.3;
+        flag = new Batch().thing('zgrave_flag', 0, 0, 0, 0, 1, z < FZ ? RED : BLUE).mesh(mats.decor);
+      flag.position.y = 1.8;
       top.add(flag);
       top.position.set(MX + 0.5, TOP, z + 0.5);
       flags.push(flag);
@@ -580,18 +443,7 @@ export default {
     for (const s of [-0.8, 0.8]) {
       t.beam(CREAM, 0.05, [s, 0, 0], [s, -7.2, 0], 0, 5);
     }
-    t.beam(RED, 0.12, [-1.1, -7.2, 0], [1.1, -7.2, 0], 0.04, 7);
-    for (const s of [-0.28, 0.28]) {
-      t.beam(BLUE, 0.2, [s, -7, 0], [s * 1.3, -8.3, 0.1], 0.05, 7);
-      t.ball(RED, 0.3, s * 1.3, -8.35, 0.18, 0.05, 0.7, 8);
-    }
-    t.beam('#fbf3e6', 0.42, [0, -8.2, 0.1], [0, -9.4, 0.1], 0.06, 9);
-    t.ball('#a8704a', 0.42, 0, -9.9, 0.1, 0.06, 1, 10);
-    t.ball(RED, 0.14, 0, -9.95, 0.52, 0, 1, 7);
-    for (const s of [-0.5, 0.5]) {
-      t.beam('#fbf3e6', 0.13, [s * 0.6, -8.6, 0.1], [s * 1.9, -9.6, 0.1], 0.04, 6);
-      t.ball('#a8704a', 0.17, s * 2, -9.7, 0.1, 0.03, 1, 7);
-    }
+    t.thing('zgrave_acrobat', 0, -7.2, 0);
     const swing = t.mesh(mats.decor, true);
     swing.position.set(MX + 0.5, TOP - 0.3, FZ);
     hang(swing, [
@@ -599,30 +451,19 @@ export default {
       [MX, TOP - 1, MASTS[1]],
     ]);
     // whoever was shot out of the cannon came down through the hole
-    for (const s of [-1, 1]) {
-      b.beam(s < 0 ? BLUE : GOLD, 0.24, [-68.6, 0, 76 + s * 0.35], [-68.6 + s * 0.25, 1.5, 76 + s * 0.8], 0.06, 8);
-      b.box(RED, 0.9, 0.34, 0.5, -68.3 + s * 0.25, 1.65, 76 + s * 0.82, 0.05, [0, s * 0.3, s * 0.2]);
-    }
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.698;
-      b.box(SAND, 0.6, 0.16, 0.25, -68.6 + Math.cos(a) * 1.1, 0.14, 76 + Math.sin(a) * 1.1, 0.03, [0, -a, 0.4]);
-    }
+    b.thing('zgrave_cannonlegs', -68.6, 0, 76);
     // tubs for the animals that are not here
     for (const [x, z, h, c] of [
       [-74.5, 69.5, 1, BLUE],
       [-68.5, 68.8, 0.7, RED],
     ]) {
-      b.cyl(c, 0.75, 1, h, x, h / 2, z, 0.06, 12);
-      b.cyl(GOLD, 0.82, 0.82, 0.12, x, h + 0.04, z, 0.03, 12);
+      b.thing(h < 1 ? 'zgrave_tublow' : 'zgrave_tub', x, 0, z, 0.6, 1, c);
       post(x, z, 0.9, h);
     }
     face(hang);
     const big = new Batch(),
       name = new Batch();
-    big.box(INK, 9.4, 2.2, 0.24, 0, 0, 0, 0.07);
-    for (const y of [-1.18, 1.18]) {
-      big.box(GOLD, 9.4, 0.14, 0.3, 0, y, 0, 0.03);
-    }
+    big.thing('zgrave_marquee', 0, 0, 0);
     word(name, name, 'CIRCUS', 0, 0, 0.36, '#ffd04a');
     const over = big.mesh(mats.decor, true);
     over.add(name.mesh(glow));
@@ -634,50 +475,14 @@ export default {
     ]);
 
     // ---------- the cannon, aimed at the big top
-    b.box(RED, 3.2, 0.7, 2, -52.4, 1.1, 70, 0.07);
-    b.box(GOLD, 3.3, 0.14, 2.1, -52.4, 1.5, 70, 0);
     for (const z of [68.75, 71.25]) {
       wheel(b, -52.4, 1.15, z, 1.15);
     }
-    const A = [-51, 1.9, 70],
-      M = [-55.4, 5.2, 70],
-      on = (t2) => mix(A, M, t2);
-    b.beam(BLUE, 0.85, A, M, 0.1, 16);
-    for (const [u, w] of [
-      [0.04, 0.98],
-      [0.36, 0.93],
-      [0.68, 0.93],
-    ]) {
-      b.beam(GOLD, w, on(u), on(u + 0.06), 0.05, 16);
-    }
-    b.beam(GOLD, 1.05, on(0.9), on(1.02), 0.07, 16);
-    b.beam(INK, 0.68, on(1), on(1.035), 0, 16);
-    b.ball(BLUE, 0.88, -51, 1.9, 70, 0.08, 1, 14);
-    b.ball(GOLD, 0.3, -50.2, 1.4, 70, 0.04, 1, 9);
+    b.thing('zgrave_cannon', -52.4, 0, 70);
     post(-52.4, 70, 1.45, 3);
     post(-51.2, 70, 1.2, 2.6);
-    for (const [x, y, z] of [
-      [-49.4, 0.35, 71.6],
-      [-48.7, 0.35, 72.1],
-      [-49.2, 0.35, 72.6],
-      [-49.1, 0.92, 72.1],
-    ]) {
-      b.ball('#333a5c', 0.36, x, y, z, 0.05, 1, 10);
-    }
-    const sp = new Batch();
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047;
-      sp.beam(
-        i % 2 ? GOLD : '#fff6c0',
-        0.04,
-        [0, 0, 0],
-        [Math.cos(a) * 0.45, Math.sin(a) * 0.45, ((i % 3) - 1) * 0.2],
-        0,
-        4,
-      );
-    }
-    b.beam(WOOD, 0.05, [-50.3, 2.5, 70], [-49.7, 3.1, 70.3], 0, 5);
-    const spark = sp.mesh(glow);
+    b.thing('zgrave_cannonballs', -49.1, 0, 72.1, 0.4);
+    const spark = thing('zgrave_spark', '', false);
     spark.position.set(-49.7, 3.1, 70.3);
     root.add(spark);
 
@@ -693,12 +498,12 @@ export default {
           if (v == front && u > 2.2 && u < 4.8) {
             continue;
           }
-          bars.beam(STEEL, 0.06, [x + u, 1, v], [x + u, 5, v], 0.025, 5);
+          bars.thing('zgrave_bar', x + u, 1, v);
         }
       }
       for (const u of [0.5, 6.5]) {
         for (let v = 1; v < 2.2; v += 0.55) {
-          bars.beam(STEEL, 0.06, [x + u, 1, z + v], [x + u, 5, z + v], 0.025, 5);
+          bars.thing('zgrave_bar', x + u, 1, z + v);
         }
       }
       hang(bars.mesh(mats.decor, true), [
@@ -711,32 +516,17 @@ export default {
           wheel(b, x + u, 0.62, z + v, 0.62);
         }
       }
-      for (let i = 0; i < 5; i++) {
-        for (const v of [-0.02, 3.02]) {
-          b.ball(i % 2 ? CREAM : GOLD, 0.45, x + 0.9 + i * 1.3, 6, z + v, 0.04, 0.8, 8);
-        }
+      for (const [v, yaw] of [
+        [-0.02, Math.PI],
+        [3.02, 0],
+      ]) {
+        b.thing('zgrave_crest', x + 3.5, 6, z + v, yaw);
       }
       // straw and a gnawed bone inside
-      for (let i = 0; i < 24; i++) {
-        b.box(
-          i % 2 ? '#e8c25a' : '#c99a3a',
-          0.5,
-          0.05,
-          0.08,
-          x + 0.6 + r() * 5.8,
-          1.04,
-          z + 0.4 + r() * 2.2,
-          0,
-          r() * 3,
-        );
-      }
-      b.beam(CREAM, 0.09, [x + 1.6, 1.12, z + 1], [x + 2.4, 1.12, z + 1.4], 0.03, 6);
+      b.thing('zgrave_straw', x + 3.5, 1, z + 1.5);
     }
     // what was in the one up north bent its door off
-    for (let u = 0; u < 5; u++) {
-      b.beam(STEEL, 0.06, [-51.4 + u * 0.55, 0.12 + u * 0.03, 50.2], [-50.8 + u * 0.62, 0.12, 53], 0.025, 5);
-    }
-    b.beam(STEEL, 0.08, [-51.6, 0.14, 50.4], [-48.9, 0.3, 50.2], 0.03, 5);
+    b.thing('zgrave_grille', -50.2, 0, 51.6);
     for (let i = 0; i < 5; i++) {
       const x = -53.5 - i * 0.9,
         z = 51.5 + i * 1.5 + (i % 2) * 0.7;
@@ -753,18 +543,7 @@ export default {
       [-66.96, 53.5, -Math.PI / 2],
       [-71.9, 52.04, 0],
     ]) {
-      const c = Math.cos(ry),
-        s = Math.sin(ry);
-      mirrors.box(GOLD, 1.6, 2.9, 0.08, x, 1.8, z, 0.03, ry);
-      mirrors.box('#d8f6ff', 1.25, 2.55, 0.08, x + s * 0.03, 1.8, z + c * 0.03, 0, ry);
-      mirrors.beam(
-        '#ffffff',
-        0.06,
-        [x - c * 0.4 + s * 0.1, 1.2, z + s * 0.4 + c * 0.1],
-        [x + c * 0.2 + s * 0.1, 2.8, z - s * 0.2 + c * 0.1],
-        0,
-        4,
-      );
+      mirrors.thing('zgrave_mirror', x, 0, z, ry);
     }
     // bulbs under its ceiling
     const inside = new Batch();
@@ -774,9 +553,9 @@ export default {
       [-67, 4, 55],
     ]);
     const sign = new Batch();
-    sign.box(INK, 6.4, 1.15, 0.2, 0, 0, 0, 0.06);
     word(sign, sign, 'MIRRORS', 0, 0, 0.19, '#6fe8ff');
-    const head = sign.mesh(glow);
+    const head = new Batch().thing('zgrave_marquee', 0, 0, 0, 0, 0.68).mesh(mats.decor);
+    head.add(sign.mesh(glow));
     head.position.set(-69, 4.55, 50.87);
     head.rotation.y = Math.PI;
     hang(mirrors.mesh(mats.decor, true), [
@@ -789,26 +568,13 @@ export default {
       [-67, 4, 51],
     ]);
 
-    // ---------- popcorn: a glass machine and the name on the roof
+    // ---------- popcorn: a kettle cart and the name on the roof
     const corn = new Batch(),
       pc = new Batch();
-    corn.box(RED, 1.4, 1, 1.6, -89.2, 1.5, 54, 0.05);
-    corn.box(GOLD, 1.5, 0.14, 1.7, -89.2, 2.9, 54, 0.03);
-    for (const u of [-0.65, 0.65]) {
-      for (const v of [-0.75, 0.75]) {
-        corn.beam(GOLD, 0.05, [-89.2 + u, 2, 54 + v], [-89.2 + u, 2.9, 54 + v], 0, 5);
-      }
-    }
-    for (let i = 0; i < 34; i++) {
-      corn.add(
-        new SphereGeometry(0.14, 5, 3),
-        i % 4 ? '#fff4c2' : GOLD,
-        corn.at(-89.2 + r() * 0.9 - 0.45, 2.05 + r() * 0.45, 54 + r() * 1.2 - 0.6),
-      );
-    }
-    pc.box(INK, 5.4, 1.2, 0.18, 0, 0, 0, 0.05);
+    corn.thing('zgrave_popcorn', -89.2, 0, 54, Math.PI / 2);
     word(pc, pc, 'POPCORN', 0, 0, 0.17, GOLD);
-    const ps = pc.mesh(glow);
+    const ps = new Batch().thing('zgrave_marquee', 0, 0, 0, 0, 0.57).mesh(mats.decor);
+    ps.add(pc.mesh(glow));
     ps.position.set(-86.4, 5.7, 54);
     ps.rotation.y = Math.PI / 2;
     hang(corn.mesh(mats.decor, true), [
@@ -821,33 +587,17 @@ export default {
     ]);
 
     // ---------- test your strength. The bell on top is a prop
-    b.box(BLUE, 2.2, 0.5, 2.2, -49, 0.25, 53, 0.07);
-    b.box(CREAM, 0.5, 9, 0.34, -49, 4.8, 53, 0.07);
-    for (let i = 0; i < 8; i++) {
-      b.box([BLUE, GOLD, RED][(i / 3) | 0], 0.7, 0.55, 0.16, -49 - 0.01, 1.4 + i * 1.02, 53.16, 0.03);
-    }
-    b.box(GOLD, 1.5, 0.3, 0.8, -49, 9.4, 53, 0.05);
-    b.box(RED, 0.8, 0.35, 0.6, -49, 2.6, 53.32, 0.04);
-    b.beam(WOOD, 0.1, [-47.2, 0.12, 54.2], [-48.2, 1.5, 54.6], 0.04, 6);
-    b.cyl(RED, 0.34, 0.34, 0.9, -47.1, 0.36, 54.15, 0.05, 10, [0, 0, Math.PI / 2]);
+    b.thing('zgrave_striker', -49, 0, 53);
     post(-49, 53, 0.9, 9);
     // the weights of the strongman, and he has bent one bar
+    b.thing('zgrave_barbell', -89, 0, 77);
     for (const s of [-1.3, 1.3]) {
-      b.ball('#333a5c', 0.72, -89 + s, 0.72, 77, 0.07, 1, 12);
-      b.cyl(GOLD, 0.75, 0.75, 0.16, -89 + s * 0.99, 0.72, 77, 0, 12, [0, 0, Math.PI / 2]);
       post(-89 + s, 77, 0.7, 1.4);
     }
-    b.beam(STEEL, 0.12, [-89.8, 0.72, 77], [-89, 1.15, 77], 0.04, 7);
-    b.beam(STEEL, 0.12, [-89, 1.15, 77], [-88.2, 0.72, 77], 0.04, 7);
     // a pair of stilts somebody left against the wall
-    for (const z of [62.4, 63.4]) {
-      b.beam(WOOD, 0.1, [-89.6, 0.1, z], [-91.6, 5.4, z + 0.3], 0.04, 6);
-      b.box(RED, 0.5, 0.18, 0.34, -90.2, 2, z + 0.1, 0.03);
-    }
+    b.thing('zgrave_stilts', -89.6, 0, 62.9);
     // one enormous shoe
-    b.ball(RED, 0.8, -63.5, 0.45, 89.5, 0.08, 0.6, 12);
-    b.ball(RED, 0.62, -62.3, 0.38, 89.5, 0.07, 0.62, 12);
-    b.cyl(GOLD, 0.5, 0.5, 0.7, -64, 0.8, 89.5, 0.05, 10);
+    b.thing('zgrave_shoe', -63.2, 0, 89.5);
     post(-63.2, 89.5, 1, 0.9);
 
     // ---------- posters
@@ -871,9 +621,7 @@ export default {
       [-46.5, 85.5],
     ];
     for (const [x, z] of posts) {
-      b.cyl(CREAM, 0.14, 0.18, 6.6, x, 3.3, z, 0.05, 8);
-      b.cyl(RED, 0.2, 0.2, 0.7, x, 2, z, 0, 8);
-      b.ball(GOLD, 0.3, x, 6.8, z, 0.05, 1, 9);
+      b.thing('zgrave_barber', x, 0, z, Math.atan2(-72 - x, FZ - z));
       post(x, z, 0.2, 6.6);
     }
     for (const [i, j] of [

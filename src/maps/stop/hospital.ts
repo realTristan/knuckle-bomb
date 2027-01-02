@@ -1,5 +1,6 @@
 // Hospital: three floors, the front torn open where the rescue helicopter flew into it. Bone white, theatre teal and red
-import { Plan, Batch, rise, tidy, mats, CREAM } from '../../world/build.ts';
+import { Euler, Quaternion, Vector3 } from 'three';
+import { Plan, Batch, rise, tidy, mats, thing, CREAM } from '../../world/build.ts';
 import { STEEL, IRON, frame, word, tube, flat, disc, weed, skeleton } from './kit.ts';
 
 const WHITE = '#fff1ee',
@@ -160,53 +161,20 @@ function cars() {
 // ---------- small things, all drawn around their own feet
 // on an axle along z
 const wheels = (b, x, y, z, r) => b.thing('shared_wheel', x, y + r * 1.16, z, Math.PI / 2, r * 1.45);
-function wheelchair(b, x, y, z) {
-  for (const q of [-0.56, 0.56]) {
-    wheels(b, x, y, z + q, 0.42);
-  }
-  b.box(DARK, 0.7, 0.12, 0.7, x, y + 0.62, z, 0.03);
-  b.box(DARK, 0.12, 0.75, 0.7, x - 0.38, y + 1.04, z, 0.03);
-  for (const q of [-0.3, 0.3]) {
-    b.beam(STEEL, 0.03, [x + 0.35, y + 0.62, z + q], [x + 0.55, y + 0.12, z + q], 0, 4);
-    b.beam(STEEL, 0.03, [x - 0.4, y + 1.35, z + q], [x - 0.7, y + 1.4, z + q], 0, 4);
-  }
-}
-function drip(b, x, y, z, c) {
-  b.cyl(IRON, 0.3, 0.34, 0.1, x, y + 0.05, z, 0, 8);
-  b.beam(STEEL, 0.035, [x, y, z], [x, y + 2.3, z], 0.02, 5);
-  b.beam(STEEL, 0.025, [x - 0.28, y + 2.25, z], [x + 0.28, y + 2.25, z], 0, 4);
-  b.box(c, 0.24, 0.36, 0.1, x + 0.24, y + 1.95, z, 0.025);
-  b.beam(c, 0.012, [x + 0.24, y + 1.8, z], [x + 0.5, y + 0.9, z + 0.15], 0, 3);
-}
+// it looks east
+const wheelchair = (b, x, y, z) => b.thing('zpower_chair', x, y, z, Math.PI / 2);
+const drip = (b, x, y, z, c) => b.thing('zpower_drip', x, y, z, 0, 1, c);
 // d: which way the feet point along x. who: somebody is still in it
 function bed(b, x, y, z, d, who) {
   b.thing('shared_bed', x, y, z, (d * Math.PI) / 2, 0.75, who ? TEAL : DEEP);
-  if (!who) {
-    return;
-  }
-  b.ball('#a8c98a', 0.26, x - d * 0.8, y + 1.1, z, 0.03, 1, 9);
-  b.ball(TEAL, 0.45, x + d * 0.15, y + 0.7, z, 0, 0.55, 9);
-  for (const v of [-0.2, 0.2]) {
-    b.ball('#a8c98a', 0.13, x + d * 0.95, y + 0.82, z + v, 0.025, 1.2, 7);
+  if (who) {
+    b.thing('zpower_patient', x, y + 0.68, z, (d * Math.PI) / 2, 0.95);
   }
 }
 // a privacy curtain on its rail, along x
-function curtain(b, x, y, z, w) {
-  b.thing('extra_curtain', x + w / 2, y, z - 0.48, 0, 0.72, TEAL);
-  for (const u of [0, w]) {
-    b.beam(STEEL, 0.04, [x + u, y, z], [x + u, y + 2.6, z], 0.02, 5);
-  }
-}
+const curtain = (b, x, y, z, w) => b.thing('extra_curtain', x + w / 2, y, z - 0.48, 0, 0.72, TEAL);
 // somebody zipped up, lying along x with the head to the west
-function bag(b, x, y, z, c = '#4a5568') {
-  const lie = [0, 0, Math.PI / 2];
-  b.ball(c, 0.3, x - 0.78, y + 0.3, z, 0.04, 0.95, 10);
-  b.cyl(c, 0.4, 0.36, 0.75, x - 0.25, y + 0.34, z, 0.04, 10, lie);
-  b.cyl(c, 0.36, 0.22, 0.8, x + 0.5, y + 0.3, z, 0.04, 10, lie);
-  b.ball(c, 0.22, x + 0.92, y + 0.36, z, 0.04, 1.25, 8);
-  b.box(CREAM, 1.4, 0.03, 0.05, x - 0.05, y + 0.73, z, 0, [0, 0, -0.045]);
-  b.box('#ffcb1f', 0.22, 0.16, 0.03, x + 1.05, y + 0.45, z + 0.22, 0.015, [0.3, 0, 0.25]);
-}
+const bag = (b, x, y, z, c = '#4a5568') => b.thing('zpower_bag', x, y, z, 0, 1, c);
 
 export default {
   at: 'se',
@@ -292,10 +260,13 @@ export default {
       return k.mesh(mat, mat == mats.decor);
     };
     // words in lights on a dark board, looking to ry
-    const board = (x, y, z, ry, text, u, c) => {
-      const back = new Batch().box(DARK, u * (text.length * 3 - 1) + 0.5, u * 6, 0.16, 0, 0, 0, 0.04),
+    const board = (x, y, z, ry, text, u, size, c) => {
+      const back = new Batch().thing('common_sign_tin', 0, 0, 0, 0, size),
         letters = new Batch();
       word(letters, letters, text, 0, 0, u, c);
+      for (let i = 2; i < letters.p.length; i += 3) {
+        letters.p[i] -= 0.08;
+      }
       const o = group(x, y, z, back.mesh(mats.decor), letters.mesh(glow));
       o.rotation.y = ry;
       root.add(o);
@@ -366,16 +337,11 @@ export default {
 
     // ---------- the red cross on the roof, turned so that all four gates see it
     const cross = new Batch(),
-      lit = new Batch(),
       half = new Batch(),
       C = 6.2;
-    for (const u of [-1.7, 1.7]) {
-      cross.beam(IRON, 0.18, [u, 0, 0], [u * 0.5, C - 1, 0], 0.05, 6);
+    for (const name of ['zpower_cross', 'zpower_crosslit']) {
+      cross.thing(name, 0, 0, 0);
     }
-    cross.beam(IRON, 0.08, [-1.4, 1, 0], [1, 3.6, 0], 0.02, 5);
-    cross.beam(IRON, 0.08, [1.4, 1, 0], [-1, 3.6, 0], 0.02, 5);
-    cross.box(CREAM, 7, 2.6, 0.34, 0, C, 0, 0.09);
-    cross.box(CREAM, 2.6, 7, 0.3, 0, C, 0, 0.09);
     const arm = [
       [-3.2, -1],
       [-1, -1],
@@ -392,13 +358,9 @@ export default {
       [-3.2, -1],
     ].map(([x, y]) => [x, y + C]);
     for (const s of [-1, 1]) {
-      lit.box(NEON, 5.8, 1.4, 0.06, 0, C, s * 0.2, 0);
-      for (const v of [-1, 1]) {
-        lit.box(NEON, 1.4, 2.2, 0.06, 0, C + v * 1.8, s * 0.2, 0);
-      }
       tube(half, '#ffd9d0', arm, 0.09, s * 0.3);
     }
-    const mast = group(68.4, 15, 68.4, cross.mesh(mats.decor, true), lit.mesh(glow), odd(half.mesh(glow), 5));
+    const mast = group(68.4, 15, 68.4, cross.mesh(mats.decor, true), odd(half.mesh(glow), 5));
     mast.rotation.y = -Math.PI * 0.75;
     hang(mast, [
       [66, 14, 66],
@@ -434,13 +396,23 @@ export default {
       ],
       (k) => {
         for (let x = 72.5; x < 81; x += 2) {
-          k.ball('#fff2c0', 0.17, x, 3.9, 64.5, 0, 0.6, 7);
+          k.thing('zpower_padlamp', x, 3.86, 64.5, [Math.PI, 0, 0], 1, '#fff2c0');
         }
       },
-      glow,
     );
 
     // ---------- the helicopter that did it. Its tail still sticks out of the top ward, the rotor still turns
+    // where a point of the wreck is in the world
+    const AT = [76, 9.8, 68.8],
+      TILT = [0.18, -0.34, 0.12],
+      BIG = 1.15,
+      turn = new Euler(...TILT);
+    const spot = (x, y, z) =>
+      new Vector3(x, y, z)
+        .multiplyScalar(BIG)
+        .applyEuler(turn)
+        .add(new Vector3(...AT))
+        .toArray();
     on(
       [
         [75, 9, 70],
@@ -448,54 +420,44 @@ export default {
         [74, 9, 71],
       ],
       (k) => {
-        // the cabin, on its side in the ward
-        k.ball(WHITE, 1.5, 76, 11.35, 70.8, 0.08, 0.78, 16);
-        k.ball(DARK, 1.05, 74.95, 11.55, 70.35, 0.05, 0.8, 12);
-        k.box(BLOOD, 1.1, 0.36, 0.1, 76.35, 11.5, 69.36, 0.02);
-        k.box(BLOOD, 0.36, 1.1, 0.1, 76.35, 11.5, 69.34, 0.02);
-        // the skids it should have landed on
-        for (const z of [69.8, 71.8]) {
-          k.beam(IRON, 0.09, [74.4, 10.1, z], [77.4, 10.1, z], 0.03, 6);
-          for (const x of [75.2, 76.6]) {
-            k.beam(IRON, 0.06, [x, 10.1, z], [x, 10.7, 70.8], 0.02, 5);
-          }
+        k.thing('zombieride_chopper', ...AT, TILT, BIG);
+        // what is left of the big rotor
+        const hub = spot(0, 3.45, -0.2);
+        for (const [a, len] of [
+          [3.5, 1],
+          [0.4, 0.55],
+        ]) {
+          k.thing(
+            'zpower_blade',
+            hub[0] + Math.cos(a) * 1.7 * len,
+            hub[1],
+            hub[2] - Math.sin(a) * 1.7 * len,
+            [0, a, -0.08],
+            len,
+          );
         }
-        k.beam(BLOOD, 0.45, [76.4, 11.6, 70], [78.6, 13, 63.4], 0.06, 9);
-        k.beam(CREAM, 0.47, [77.5, 12.25, 66.8], [77.9, 12.5, 65.6], 0.02, 9);
-        k.box(WHITE, 0.16, 1.7, 0.9, 78.6, 13.6, 63.4, 0.05, [-0.15, -0.3, 0]);
-        k.box(WHITE, 1.8, 0.12, 0.6, 78.2, 12.7, 64.6, 0.04, [0, -0.3, 0.1]);
-        k.cyl(IRON, 0.22, 0.22, 0.7, 75.8, 12.6, 70.8, 0.03, 8);
-        k.box(IRON, 3.2, 0.08, 0.3, 74.6, 12.98, 70.4, 0.03, [0, 0.35, 0.1]);
       },
     );
-    const rotor = group(
-      78.9,
-      13.2,
-      63.3,
-      made((k) => {
-        for (const a of [0, Math.PI / 2]) {
-          k.box(IRON, 0.1, 3.6, 0.3, 0, 0, 0, 0.04, [a, 0, 0]);
-          for (const q of [-1.6, 1.6]) {
-            k.box(BLOOD, 0.12, 0.45, 0.32, 0, Math.cos(a) * q, Math.sin(a) * q, 0, [a, 0, 0]);
-          }
-        }
-        k.ball(CREAM, 0.24, 0.08, 0, 0, 0.02, 1, 7);
-      }),
-    );
+    const tail = thing('zombieride_tailrotor'),
+      rotor = group(...spot(0.22, 2.9, -4.2), tail);
+    rotor.rotation.copy(turn);
+    tail.scale.setScalar(BIG);
     hang(rotor, [
       [75, 9, 70],
       [76, 9, 70],
     ]);
     // one main blade came down in the yard and stuck there
-    b.beam(IRON, 0.22, [84.4, -0.2, 58], [82.6, 6.4, 56.4], 0.05, 5);
-    b.beam(CREAM, 0.24, [82.9, 5.4, 56.65], [82.6, 6.4, 56.4], 0.02, 5);
+    const stuck = new Quaternion()
+      .setFromUnitVectors(new Vector3(1, 0, 0), new Vector3(-1.8, 6.6, -1.6).normalize())
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.9));
+    b.thing('zpower_blade', 83.5, 3.1, 57.2, new Euler().setFromQuaternion(stuck).toArray().slice(0, 3), 2.1);
     post(84.2, 57.8, 0.45, 2.5);
     // and what it knocked out of the wall
     for (let i = 0; i < 26; i++) {
       const x = 70 + r() * 13,
         z = 58.6 + r() * 3.6,
         s = 0.15 + r() * 0.35;
-      b.box(i % 3 ? WHITE : TEAL, s * 1.6, s, s, x, s * 0.4, z, 0.03, [r() * 0.5, r() * 6, r() * 0.5]);
+      b.thing('zpower_chunk', x, -0.04, z, [r() * 0.5, r() * 6, r() * 0.5], s * 1.5, i % 3 ? WHITE : TEAL);
     }
 
     // ---------- the helipad
@@ -523,42 +485,24 @@ export default {
       (k) => {
         for (let i = 0; i < 12; i++) {
           const a = (i * Math.PI) / 6 + 0.26;
-          k.ball(
-            i % 2 ? '#a6ff5c' : '#ffd27a',
-            0.16,
+          k.thing(
+            'zpower_padlamp',
             79.5 + Math.cos(a) * 4.7,
-            15.14,
+            15.17,
             74 + Math.sin(a) * 4.7,
             0,
-            0.8,
-            6,
+            1,
+            i % 2 ? '#a6ff5c' : '#ffd27a',
           );
         }
       },
-      glow,
     );
     on(
       [
         [84, 15, 81],
         [85, 14, 80],
       ],
-      (k) => {
-        k.beam(IRON, 0.09, [85.4, 15, 81.4], [85.4, 18.6, 81.4], 0.03, 6);
-        for (let i = 0; i < 4; i++) {
-          k.cyl(
-            i % 2 ? CREAM : BLOOD,
-            0.42 - i * 0.07,
-            0.35 - i * 0.07,
-            0.55,
-            85.4 - 0.35 - i * 0.55,
-            18.5 - i * 0.1,
-            81.4,
-            0.03,
-            9,
-            [0, 0, Math.PI / 2 - 0.18],
-          );
-        }
-      },
+      (k) => k.thing('zpower_sock', 85.4, 15, 81.4),
     );
 
     // ---------- the lobby: the queue that never moved
@@ -579,83 +523,30 @@ export default {
       ],
     });
     b.box(CREAM, 0.24, 0.16, 0.02, ...q.hands[0], 0.015, [-0.4, 0, 0.1]);
-    board(77.7, 3.2, 73.82, Math.PI, '002', 0.18, '#a6ff5c');
-    b.box(TEAL, 3.2, 1.15, 0.9, 69.6, 0.58, 72.2, 0.06);
-    b.box(CREAM, 3.5, 0.14, 1.15, 69.6, 1.22, 72.2, 0.04);
+    board(77.7, 3.2, 73.94, Math.PI, '002', 0.15, 0.3, '#a6ff5c');
+    b.thing('zpower_desk', 69.6, 0, 72.2, Math.PI);
     for (const x of [68.6, 69.6, 70.6]) {
       post(x, 72.2, 0.6, 1.3);
     }
-    b.box(DARK, 0.8, 0.55, 0.1, 69, 1.62, 72.4, 0.03);
-    lights.box('#7dffd0', 0.68, 0.43, 0.02, 69, 1.62, 72.34, 0);
-    b.ball('#ffc23d', 0.17, 70.5, 1.42, 72, 0.025, 0.7, 8);
+    b.thing('extra_tv', 69, 1.3, 72.35, Math.PI, 0.34);
     drip(b, 79.7, 0, 73.2, '#a6ff5c');
 
     // ---------- the theatre: table, lamp, and the picture that explains the patient
     const T = [80.5, 77.4];
-    b.cyl(IRON, 0.3, 0.45, 0.8, T[0], 0.4, T[1], 0.04, 10);
-    b.box(STEEL, 2.8, 0.18, 1.2, T[0], 0.88, T[1], 0.04);
+    b.thing('zpower_optable', T[0], 0, T[1]);
     post(T[0] - 0.7, T[1], 0.6, 1.3);
     post(T[0] + 0.7, T[1], 0.6, 1.3);
-    b.box(TEAL, 2.2, 0.3, 1.24, T[0] + 0.2, 1.1, T[1], 0.04);
-    b.ball('#a8c98a', 0.3, T[0] - 1.15, 1.28, T[1], 0.035, 1, 10);
-    b.ball(TEAL, 0.52, T[0] + 0.15, 1.2, T[1], 0.03, 0.7, 10);
-    b.box(STEEL, 0.9, 0.08, 0.7, 78.5, 1.05, 79.6, 0.03);
-    b.beam(STEEL, 0.05, [78.5, 0, 79.6], [78.5, 1, 79.6], 0.02, 5);
-    b.beam(STEEL, 0.04, [78.2, 1.12, 79.4], [78.9, 1.14, 79.7], 0.015, 5);
-    b.box('#ff8a3c', 0.5, 0.14, 0.18, 78.5, 1.16, 79.85, 0.02);
+    b.thing('zpower_trolley', 78.5, 0, 79.6);
     drip(b, 82.7, 0, 78.6, NEON);
     on(
       [
         [80, 4, 77],
         [81, 4, 77],
       ],
-      (k) => {
-        k.beam(IRON, 0.08, [T[0], 4, T[1]], [T[0], 3.4, T[1]], 0.02, 5);
-        k.cyl(CREAM, 0.35, 1.05, 0.35, T[0], 3.25, T[1], 0.05, 14);
-      },
-    );
-    on(
-      [
-        [80, 4, 77],
-        [81, 4, 77],
-      ],
-      (k) => {
-        for (let i = 0; i < 5; i++) {
-          const a = i * 1.256;
-          k.ball(
-            '#fffbe0',
-            0.2,
-            T[0] + (i ? Math.cos(a) * 0.6 : 0),
-            3.07,
-            T[1] + (i ? Math.sin(a) * 0.6 : 0),
-            0,
-            0.4,
-            8,
-          );
-        }
-      },
-      glow,
+      (k) => k.thing('zpower_oplamp', T[0], 4, T[1]),
     );
     // x-ray on the east wall: ribs, and a banana
-    b.box(DARK, 0.1, 1.9, 2.4, 84.93, 2, 78, 0.04);
-    lights.box('#bfe9ff', 0.04, 1.65, 2.15, 84.87, 2, 78, 0);
-    b.beam(DEEP, 0.05, [84.83, 1.3, 78], [84.83, 2.5, 78], 0, 5);
-    b.ball(DEEP, 0.22, 84.84, 2.62, 78, 0, 1, 8);
-    for (let i = 0; i < 4; i++) {
-      for (const q of [-1, 1]) {
-        b.beam(DEEP, 0.035, [84.82, 2.3 - i * 0.24, 78], [84.82, 2.18 - i * 0.24, 78 + q * 0.62], 0, 4);
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      b.beam(
-        '#ffcb1f',
-        0.09,
-        [84.78, 1.5 - Math.sin((i / 5) * 3.14) * 0.25, 77.6 + i * 0.16],
-        [84.78, 1.5 - Math.sin(((i + 1) / 5) * 3.14) * 0.25, 77.6 + (i + 1) * 0.16],
-        0.015,
-        6,
-      );
-    }
+    b.thing('zpower_xray', 84.9, 2, 78, -Math.PI / 2);
 
     // ---------- the two wards. Beds along the side walls, curtains between
     for (const [y, x, d, zs] of [
@@ -691,10 +582,9 @@ export default {
           ],
           (k) => {
             for (const z of [69.5, 73]) {
-              k.box(TUBE, 0.2, 0.08, 1.8, x + 0.5, y, z, 0);
+              k.thing('zpower_strip', x + 0.5, y, z);
             }
           },
-          glow,
         );
       }
     }
@@ -733,31 +623,18 @@ export default {
 
     // ---------- the ambulances: wheels, crosses, open doors, lights that never stop
     const ambulance = (x, z, ry, hold) => {
-      const body = new Batch(),
-        red = new Batch(),
-        blue = new Batch();
+      const body = new Batch();
       for (const u of [-2.1, 1.9]) {
         for (const v of [-1.55, 1.55]) {
           wheels(body, u, 0, v, 0.535);
         }
       }
-      for (const v of [-1.53, 1.53]) {
-        body.box(CREAM, 1.5, 1.2, 0.04, 1, 1.9, v, 0);
-        body.box(BLOOD, 1.05, 0.34, 0.04, 1, 1.9, v * 1.02, 0);
-        body.box(BLOOD, 0.34, 1.05, 0.04, 1, 1.9, v * 1.03, 0);
-      }
-      for (const v of [-1, 1]) {
-        body.ball('#fff0b0', 0.22, -3.03, 0.7, v, 0.03, 1, 8);
-        body.box(WHITE, 1.3, 2.4, 0.12, 3.55, 1.65, v * 2, 0.04, [0, -v * 0.6, 0]);
-        body.box(DARK, 0.6, 0.6, 0.14, 3.55, 2.1, v * 2, 0, [0, -v * 0.6, 0]);
-      }
-      body.box(STEEL, 0.25, 0.35, 3.1, -3.1, 0.3, 0, 0.03);
-      body.box(IRON, 0.5, 0.16, 2.2, -2, 2.1, 0, 0.03);
-      red.box(NEON, 0.42, 0.3, 0.9, -2, 2.34, -0.55, 0);
-      blue.box('#4fb6ff', 0.42, 0.3, 0.9, -2, 2.34, 0.55, 0);
-      const a = red.mesh(glow),
-        c = blue.mesh(glow),
+      body.thing('zpower_amb', 0, 0, 0);
+      const a = thing('zpower_beacon', NEON, false),
+        c = thing('zpower_beacon', '#4fb6ff', false),
         o = group(x, 0, z, body.mesh(mats.decor, true), a, c);
+      a.position.set(-2, 2.34, -0.55);
+      c.position.set(-2, 2.34, 0.55);
       o.rotation.y = ry;
       hang(o, hold);
       return [a, c];
@@ -825,10 +702,10 @@ export default {
       root.add(k);
       post(x, z, 0.55, 0.7);
     }
-    board(55.5, 3.5, 86.15, 0, 'COLD', 0.17, '#5ff2ff');
-    board(55.5, 3.5, 85.85, Math.PI, 'COLD', 0.17, '#5ff2ff');
+    board(55.5, 3.5, 86.15, 0, 'COLD', 0.17, 0.36, '#5ff2ff');
+    board(55.5, 3.5, 85.85, Math.PI, 'COLD', 0.17, 0.36, '#5ff2ff');
     for (const u of [-1.4, 1.4]) {
-      b.beam(IRON, 0.06, [55.5 + u, 1.9, 85.9], [55.5 + u, 3, 85.9], 0.02, 5);
+      b.beam(IRON, 0.06, [55.5 + u, 1.9, 85.9], [55.5 + u, 3.15, 85.9], 0.02, 5);
     }
 
     // a wheelchair that goes for a roll on its own
@@ -854,7 +731,7 @@ export default {
     }
 
     return (t) => {
-      rotor.children[0].rotation.x = t * 2.2;
+      tail.rotation.x = t * 2.2;
       const x = Math.sin(t * 0.31);
       roller.position.x = 75.5 + x * 4.2;
       roller.rotation.y = x * 0.25;

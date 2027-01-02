@@ -1,23 +1,7 @@
 // Depot: parked trains to run through and climb on, containers, a crane and cabinets that spark.
 // The rail car of the way out leaves on line 0 and is watched from 53, 34: nothing tall around there
 import { Plan, crateStack, rise, Batch } from '../../world/build.ts';
-import {
-  tiles,
-  flat,
-  steel,
-  INK,
-  CREAM,
-  TEAL,
-  MUSTARD,
-  RED,
-  STEEL,
-  IRON,
-  RAIL,
-  BED,
-  GLASS,
-  LINE,
-  SKYBLUE,
-} from './kit.ts';
+import { tiles, flat, steel, CREAM, TEAL, MUSTARD, RED, STEEL, IRON, RAIL, BED, GLASS, SKYBLUE } from './kit.ts';
 
 // x, z, colour of the parked cars, 4 by 12
 const CARS = [
@@ -122,17 +106,13 @@ export default {
       }
     }
     // the crane over them
+    b.thing('zcore_crane', 72.5, 0, 16);
     for (const x of [60, 85]) {
-      b.beam(MUSTARD, 0.24, [x, 0, 16], [x, 8, 16], 0.06, 7);
       post(x, 16, 0.3, 8);
     }
-    b.box(MUSTARD, 26, 0.7, 0.7, 72.5, 8.3, 16, 0.07);
-    b.beam(IRON, 0.06, [70, 8, 16], [70, 5.4, 16], 0, 5);
-    b.box(IRON, 1.4, 0.8, 1.2, 70, 5, 16, 0.06);
     const zap = new Batch();
     for (const z of [-40, -6, 38]) {
-      b.box(STEEL, 0.8, 2.2, 1.6, 91.3, 1.1, z, 0.06);
-      b.box(LINE, 0.06, 0.5, 0.5, 90.88, 1.6, z, 0.02);
+      b.thing('zcore_cabinet', 91.3, 0, z, -Math.PI / 2);
       post(91.3, z, 0.7, 2.2);
       for (let i = 0; i < 4; i++) {
         zap.beam(SKYBLUE, 0.04, [90.8, 2.4, z], [90.3 - r() * 0.5, 2 + r() * 1.4, z + r() * 1.6 - 0.8], 0, 4);

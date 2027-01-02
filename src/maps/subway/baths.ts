@@ -10,7 +10,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
-import { Plan, Batch, rise, palm, umbrella, mats, INK, CREAM } from '../../world/build.ts';
+import { Plan, Batch, rise, palm, umbrella, thing, mats, INK, CREAM } from '../../world/build.ts';
 import { tiles, flat, disc, word, tube } from './kit.ts';
 
 const MARBLE = '#f6ead6',
@@ -127,49 +127,12 @@ function duck(b, x, y, z, s, ry) {
   b.thing('extra_duck', x, y, z, ry + Math.PI / 2, s * 1.155);
 }
 // a marble athlete with swimming goggles, looking to ry
-function statue(b, x, z, ry, pose) {
-  const k = new Batch();
-  k.box(DEEP, 1.4, 1.1, 1.4, 0, 0.55, 0, 0.06);
-  k.box(GOLD, 1.55, 0.18, 1.55, 0, 1.18, 0, 0.03);
-  for (const q of [-0.24, 0.24]) {
-    k.cyl(STONE, 0.17, 0.14, 1.15, q, 1.85, 0, 0.035, 8);
-    k.box(STONE, 0.3, 0.14, 0.46, q, 1.34, 0.08, 0.025);
-  }
-  k.cyl(CORAL, 0.42, 0.36, 0.42, 0, 2.5, 0, 0.04, 10); // trunks, the only colour they got
-  k.cyl(STONE, 0.55, 0.38, 1, 0, 3.15, 0, 0.05, 10);
-  k.ball(STONE, 0.42, 0, 4.05, 0, 0.045, 1, 12);
-  for (const q of [-0.44, 0.44]) {
-    seg8(k, STONE, 0.16, q, 4.08, 0);
-  }
-  for (const q of [-0.17, 0.17]) {
-    k.add(new TorusGeometry(0.14, 0.045, 5, 10), INK, k.at(q, 4.12, 0.39), 0.02);
-    seg8(k, NEON, 0.11, q, 4.12, 0.37, 0, 1);
-  }
-  k.beam(INK, 0.03, [-0.3, 4.12, 0.33], [-0.4, 4.14, -0.1], 0, 4);
-  k.beam(INK, 0.03, [0.3, 4.12, 0.33], [0.4, 4.14, -0.1], 0, 4);
-  const arm = (a, e, h) => {
-    k.beam(STONE, 0.13, a, e, 0.035, 6);
-    k.beam(STONE, 0.11, e, h, 0.035, 6);
-    seg8(k, STONE, 0.14, ...h);
-  };
-  if (pose == 0) {
-    // ready to dive
-    for (const q of [-1, 1]) {
-      arm([q * 0.5, 3.45, 0], [q * 0.75, 3.9, 0.35], [q * 0.2, 4.5, 0.75]);
-    }
-  } else if (pose == 1) {
-    // in a ring, hands on hips
-    for (const q of [-1, 1]) {
-      arm([q * 0.5, 3.45, 0], [q * 1, 2.95, -0.1], [q * 0.45, 2.65, 0.1]);
-    }
-    k.thing('extra_lifering', 0, 2.72, 0, [Math.PI / 2, 0, 0], 1.1);
-    duck(k, 0, 2.8, 0.8, 0.45, -Math.PI / 2);
-  } else {
-    // with a plunger held high
-    arm([-0.5, 3.45, 0], [-0.85, 2.9, 0], [-0.55, 2.55, 0.25]);
-    arm([0.5, 3.45, 0], [0.95, 3.8, 0.1], [0.9, 4.55, 0.15]);
-    k.beam(PLANKC, 0.06, [0.9, 4.1, 0.15], [0.9, 5.5, 0.15], 0.03, 6);
-    k.cyl(CORAL, 0.14, 0.34, 0.34, 0.9, 5.62, 0.15, 0.04, 10);
+function statue(x, z, ry, pose) {
+  const k = new Batch().thing('zmall_athlete' + pose, 0, 0, 0);
+  // the one with his hands on his hips stands in a ring, with a friend
+  if (pose == 1) {
+    k.thing('extra_lifering', 0, 2.62, 0, [Math.PI / 2, 0, 0], 1.1);
+    duck(k, 0, 2.7, 0.8, 0.45, -Math.PI / 2);
   }
   const m = k.mesh(mats.decor, true);
   m.position.set(x, 0, z);
@@ -266,9 +229,10 @@ export default {
   kinds: ['sewage', 'nurse'],
   // waves along the top of the wall, and here and there a duck that sits them out
   top(b, x, l, n) {
-    b.box(MARBLE, l, 0.22, 1, x, 3.44, 0, 0.03);
-    for (let u = 0.5; u < l - 0.2; u += 1) {
-      b.cyl(u % 2 < 1 ? AQUA : DEEP, 0.46, 0.46, 0.84, x - l / 2 + u, 3.55, 0, 0.03, 10, [Math.PI / 2, 0, 0]);
+    const m = Math.max(1, Math.round(l)),
+      w = l / m;
+    for (let i = 0; i < m; i++) {
+      b.thing('zmall_wave', x - l / 2 + w * (i + 0.5), 3.4, 0, 0, w);
     }
     if (n % 3 == 1) {
       duck(b, x, 3.92, 0, 0.65, n % 2 ? 0 : Math.PI);
@@ -438,7 +402,7 @@ export default {
     }
     // floats and a rope of corks across the deep end
     for (let z = 64.6; z < 69; z += 0.6) {
-      seg8(b, ((z / 0.6) | 0) & 1 ? CORAL : MARBLE, 0.17, 74.6, 0.2, z, 0.02);
+      b.thing('zmall_cork', 74.6, 0.2, z, 0, 1, ((z / 0.6) | 0) & 1 ? CORAL : MARBLE);
     }
     duck(b, 76.8, 0.05, 66.4, 1.5, 2.4);
     post(76.8, 66.4, 0.8, 1.6);
@@ -484,8 +448,7 @@ export default {
       }
       // the mast with the flag of the house
       k.beam(DEEP, 0.1, [82.5, 9, 69.5], [82.5, 11.8, 69.5], 0.03, 6);
-      k.box(CORAL, 1.7, 0.9, 0.08, 81.6, 11.25, 69.5, 0.03);
-      k.box(MARBLE, 1.7, 0.24, 0.12, 81.6, 11.25, 69.5, 0);
+      k.thing('common_flag', 82.5, 11.25, 69.5, Math.PI, 0.72, CORAL);
     });
     // DIVE in lights, turned to the two west gates and the north ones
     const dive = group(
@@ -583,8 +546,7 @@ export default {
       [x1 + 0.8, z0 - 0.8],
     ];
     for (const [x, z] of posts) {
-      b.cyl(DEEP, 0.09, 0.15, 5, x, 2.5, z, 0.035, 7);
-      seg8(b, GOLD, 0.22, x, 5.1, z);
+      b.thing('zmall_bulbpost', x, 0, z);
       post(x, z, 0.16, 5);
     }
     const string = (a, c, sag) => {
@@ -612,40 +574,13 @@ export default {
     disc(lights, '#8dffe0', 2.2, hx + 0.2, hz - 0.1, 0.058, 18);
     disc(lights, '#e0fff4', 0.9, hx - 0.5, hz + 0.6, 0.066, 12);
     // a golden banana on a plinth, as big as the man who paid for it
-    b.cyl(MARBLE, 0.6, 0.85, 0.9, hx + 0.8, 0.45, hz - 0.8, 0.05, 10);
-    const peel = [
-      [0.25, 0.8, 0],
-      [0.85, 1.5, 0],
-      [1.05, 2.4, 0],
-      [0.8, 3.3, 0],
-      [0.2, 3.95, 0],
-    ].map(([u, y]) => [hx + 0.6 + u * 0.75, y, hz - 1.4 + u * 0.95]);
-    const thick = [0.3, 0.58, 0.56, 0.3];
-    for (let i = 0; i < 4; i++) {
-      b.beam(GOLD, thick[i], peel[i], peel[i + 1], 0.05, 7);
-      if (i) {
-        seg8(b, GOLD, Math.min(thick[i], thick[i - 1]) + 0.04, ...peel[i], 0);
-      }
-    }
-    b.beam('#6b4a2a', 0.14, peel[4], [peel[4][0] - 0.25, 4.25, peel[4][2] - 0.3], 0.03, 6);
+    b.thing('zmall_banana', hx + 0.8, 0, hz - 0.8, -0.9);
     for (let i = 1; i < 6; i++) {
-      seg8(
-        lights,
-        '#bffff0',
-        0.12,
-        peel[4][0] - 0.25 - i * 0.35,
-        4.25 + i * 0.12 - i * i * 0.14,
-        peel[4][2] - 0.3 - i * 0.15,
-        0,
-      );
+      seg8(lights, '#bffff0', 0.12, hx + 0.55 - i * 0.35, 4.3 + i * 0.12 - i * i * 0.14, hz - 1.11 - i * 0.15, 0);
     }
     post(hx + 0.8, hz - 0.8, 0.8, 2.2);
     // somebody's head, still enjoying it
-    b.ball('#9dbb86', 0.45, hx - 1.4, 0.35, hz - 1.2, 0.04, 1, 10);
-    b.ball(MARBLE, 0.47, hx - 1.4, 0.55, hz - 1.2, 0.03, 0.55, 10);
-    for (const u of [-0.17, 0.17]) {
-      seg8(b, INK, 0.09, hx - 1.75, 0.45, hz - 1.05 + u, 0);
-    }
+    b.thing('zmall_bather', hx - 1.4, 0, hz - 1.2, -Math.PI / 2);
     const mist = new MeshBasicMaterial({ color: '#e8fff8', transparent: true, opacity: 0.2, depthWrite: false });
     m.own.push(mist);
     const puff = new SphereGeometry(0.6, 8, 6),
@@ -669,7 +604,7 @@ export default {
         ],
         (k) => {
           arch(k, x, 85.94, 2, half, 2.2, false);
-          seg8(k, CORAL, 0.3, x, 4.4, 85.9);
+          k.thing('zmall_shell', x, 4.4, 85.9, Math.PI);
         },
       );
     }
@@ -689,14 +624,10 @@ export default {
       );
     }
     for (const x of [57, 63.5, 70, 76, 82]) {
-      on(
-        [[x | 0, 4, 87]],
-        (k) => {
-          k.beam(INK, 0.02, [x, 4, 87.8], [x, 3.6, 87.8], 0, 3);
-          seg8(k, '#ffe6a8', 0.24, x, 3.45, 87.8, 0);
-        },
-        glow,
-      );
+      on([[x | 0, 4, 87]], (k) => {
+        k.beam(INK, 0.02, [x, 4, 87.8], [x, 3.75, 87.8], 0, 3);
+        k.thing('zmall_hanglamp', x, 3.4, 87.8);
+      });
     }
 
     // ---------- the walls of the hall, east and south: pilasters, arched windows, a band of tiles
@@ -743,39 +674,22 @@ export default {
     }
 
     // ---------- the cabins: one shut with feet under the curtain, one open, one nobody should open
-    const curtain = (x, c1, c2, from, to, low) =>
-      on(
-        [
+    const curtain = (x, c, from, to, low) => {
+      const hold = [
           [x - 2, 3, 48],
           [x + 1, 3, 48],
         ],
-        (k) => {
-          k.beam(GOLD, 0.06, [x - 1.5, 2.85, 49.05], [x + 1.5, 2.85, 49.05], 0.02, 5);
-          for (let u = from, i = 0; u < to - 0.1; u += 0.375, i++) {
-            k.box(
-              i & 1 ? c1 : c2,
-              0.39,
-              2.85 - low,
-              0.09,
-              x - 1.5 + u + 0.19,
-              low + (2.85 - low) / 2,
-              49.05 + (i & 1 ? 0.07 : -0.07),
-              0,
-            );
-          }
-        },
-      );
-    curtain(66.5, CORAL, '#ff9b8f', 0, 3, 0.65);
-    curtain(70.5, GOLD, '#ffd06a', 0, 1.1, 0.15);
-    curtain(74.5, '#7f5fb8', '#9778cc', 0.4, 3, 0.3);
-    for (const q of [-0.3, 0.3]) {
-      b.cyl('#c98d6a', 0.13, 0.11, 0.8, 66.5 + q, 0.42, 48.5, 0.03, 7);
-      b.box(CORAL, 0.28, 0.14, 0.55, 66.5 + q, 0.09, 48.65, 0.025);
-    }
-    on([[68, 2, 47]], (k) => {
-      k.box(MARBLE, 0.7, 1, 0.12, 70.5, 2, 47.15, 0.03);
-      k.box('#bfe9ff', 0.55, 0.84, 0.02, 70.5, 2, 47.23, 0);
-    });
+        cloth = thing('zmall_curtain', c);
+      cloth.position.set(x - 1.5 + (from + to) / 2, 2.85, 49.05);
+      cloth.scale.set((to - from) / 3, (2.85 - low) / 1.2, 1);
+      hang(cloth, hold);
+      on(hold, (k) => k.beam(GOLD, 0.04, [x - 1.5, 2.85, 49.05], [x + 1.5, 2.85, 49.05], 0.02, 5));
+    };
+    curtain(66.5, CORAL, 0, 3, 0.65);
+    curtain(70.5, GOLD, 0, 1.1, 0.15);
+    curtain(74.5, '#7f5fb8', 0.4, 3, 0.3);
+    b.thing('zmall_feet', 66.5, 0, 48.5);
+    on([[68, 2, 47]], (k) => k.thing('zmall_mirror', 70.5, 2, 47.15));
     b.thing('shared_bench', 70.5, 0, 47.6);
     for (const q of [-0.28, 0.28]) {
       seg8(lights, SLIME, 0.1, 74.5 + q - 1.2, 1.9, 48.6, 0);
@@ -785,13 +699,9 @@ export default {
     disc(g, SLIME, 0.25, 74.2, 51.9, 0.108, 7);
     const cabins = new Batch();
     word(cabins, cabins, 'DRESS', 0, 0, 0.2, NEON);
-    const sign = group(
-      70.5,
-      3.55,
-      49.05,
-      new Batch().box(INK, 4, 1.05, 0.14, 0, 0, 0, 0.04).mesh(mats.decor),
-      cabins.mesh(glow),
-    );
+    const tin = thing('common_sign_tin');
+    tin.scale.set(0.46, 0.39, 0.5);
+    const sign = group(70.5, 3.55, 49.05, tin, cabins.mesh(glow));
     hang(sign, [
       [68, 3, 48],
       [72, 3, 48],
@@ -805,7 +715,7 @@ export default {
       [56.4, 73.4],
     ];
     for (const [x, z] of BAR) {
-      b.cyl(PLANKC, 0.13, 0.16, 3.5, x, 1.75, z, 0.04, 8);
+      b.thing('zmall_tikipole', x, 0, z);
       post(x, z, 0.18, 3.5);
     }
     on(
@@ -815,20 +725,7 @@ export default {
         [51, 0, 72],
       ],
       (k) => {
-        for (let i = 0; i < 8; i++) {
-          for (const s of [-1, 1]) {
-            k.box(i & 1 ? CORAL : MARBLE, 0.85, 0.14, 4.3, 50.45 + i * 0.85, 3.95, 69.5 + s * 2.05, 0.035, [
-              s * 0.24,
-              0,
-              0,
-            ]);
-          }
-        }
-        for (let i = 0; i < 13; i++) {
-          for (const z of [65.4, 73.6]) {
-            k.ball(i & 1 ? MARBLE : CORAL, 0.27, 50.4 + i * 0.5, 3.38, z, 0.025, 1, 7);
-          }
-        }
+        k.thing('zmall_tikiroof', 53.4, 0, 69.5);
       },
     );
     for (const [x, z] of [
@@ -852,11 +749,9 @@ export default {
           [51.35, 69.7, GOLD],
           [54.4, 67.4, AQUA],
         ]) {
-          k.cyl(c, 0.13, 0.15, 0.5, x, 1.26, z, 0.02, 7);
-          k.cyl(c, 0.05, 0.05, 0.2, x, 1.6, z, 0.015, 5);
+          k.thing('zmall_bottle', x, 1, z, 0, 0.9, c);
         }
-        seg8(k, '#7a4a30', 0.26, 55.2, 1.24, 67.5);
-        k.beam(CORAL, 0.03, [55.2, 1.4, 67.5], [55.45, 1.9, 67.4], 0.015, 4);
+        k.thing('zmall_coconut', 55.2, 1, 67.5);
       },
     );
 
@@ -867,7 +762,7 @@ export default {
       [49.8, 49.4, 0.8, 2],
       [56, 84.6, Math.PI, 0],
     ]) {
-      root.add(statue(b, x, z, ry, pose));
+      root.add(statue(x, z, ry, pose));
       post(x, z, 0.85, 4.4);
     }
     for (const [x, z, h, lean] of [
@@ -878,8 +773,7 @@ export default {
       [86.5, 84.6, 5.2, -2],
       [63, 84.8, 4.2, 2.6],
     ]) {
-      b.cyl(CORAL, 0.78, 0.52, 1, x, 0.5, z, 0.05, 10);
-      b.cyl(GOLD, 0.86, 0.86, 0.16, x, 1.02, z, 0.03, 10);
+      b.thing('zmall_planter', x, 0, z);
       palm(b, m, x, z, h, lean);
       post(x, z, 0.8, 1.1);
     }
@@ -904,11 +798,10 @@ export default {
     }
 
     // ---------- the warning nobody read
+    b.thing('zmall_nodiving', 64, 0, 60.2);
     for (const x of [62.3, 65.7]) {
-      b.cyl(DEEP, 0.09, 0.12, 3, x, 1.5, 60.2, 0.035, 7);
       post(x, 60.2, 0.15, 3);
     }
-    b.box(MARBLE, 4, 1.35, 0.2, 64, 2.75, 60.2, 0.05);
     for (const [z, ry] of [
       [60.08, Math.PI],
       [60.32, 0],

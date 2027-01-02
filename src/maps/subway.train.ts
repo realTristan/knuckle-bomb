@@ -3,7 +3,7 @@
 // js/zombies/areas.js.
 import { AdditiveBlending, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
 import { G, V, clamp } from '../core.ts';
-import { Batch, mats, INK } from '../world/build.ts';
+import { Batch, mats, thing, INK } from '../world/build.ts';
 
 const SPEED = 40,
   CARS = 3,
@@ -46,46 +46,6 @@ function hit(lines, x, y, z, t) {
   return 0;
 }
 
-const RED = '#e0525f',
-  CREAM = '#fff6e6',
-  STEEL = '#b9bfd4',
-  IRON = '#453c62';
-function car(glow) {
-  const b = new Batch(),
-    lit = new Batch();
-  b.box(STEEL, 11.4, 2.5, 2.8, 0, 1.85, 0, 0.09);
-  b.box(CREAM, 11, 0.4, 2.5, 0, 3.28, 0, 0.08);
-  b.box(IRON, 7, 0.16, 1.6, 0, 3.54, 0, 0.05);
-  b.box(RED, 11.46, 0.5, 2.86, 0, 1.15, 0, 0);
-  b.box(IRON, 11, 0.35, 2.5, 0, 0.55, 0, 0.05);
-  for (const x of [-4, 4]) {
-    b.box(IRON, 2.8, 0.3, 2.2, x, 0.36, 0, 0.04);
-    for (const u of [-0.8, 0.8]) {
-      for (const v of [-1.2, 1.2]) {
-        b.cyl(INK, 0.34, 0.34, 0.22, x + u, 0.36, v, 0.03, 10, [Math.PI / 2, 0, 0]);
-      }
-    }
-  }
-  for (const v of [-1, 1]) {
-    for (const x of [-4.4, -1.5, 1.5, 4.4]) {
-      b.box(IRON, 1.7, 1.15, 0.06, x, 2.25, v * 1.41, 0.03);
-      lit.box('#ffe9a0', 1.46, 0.92, 0.05, x, 2.25, v * 1.45, 0);
-    }
-    for (const x of [-2.95, 2.95]) {
-      b.box(RED, 0.92, 2.05, 0.07, x, 1.75, v * 1.42, 0.03);
-      lit.box('#ffe9a0', 0.5, 0.6, 0.04, x, 2.3, v * 1.47, 0);
-    }
-  }
-  for (const x of [-5.75, 5.75]) {
-    b.box(IRON, 0.14, 1.9, 1.6, x, 1.7, 0, 0.04);
-    lit.box('#9fe8ff', 0.06, 0.7, 2, x * 1.012, 2.6, 0, 0);
-  }
-  const g = new Group();
-  g.add(b.mesh(mats.decor), lit.mesh(glow));
-  g.visible = false;
-  return g;
-}
-
 // puts the tunnel mouths and trains of the map up. through: [x, z] of the arches in the walls, they get lamps too.
 // Gives { tick(), at(x, y, z, t), due(z): a train of that line is coming or there }
 export function trains(m, glow, LINES, through = []) {
@@ -99,44 +59,43 @@ export function trains(m, glow, LINES, through = []) {
   });
   const warn = new MeshBasicMaterial({ color: '#ff3b4e', transparent: true, opacity: 0.34, depthWrite: false });
   m.own.push(beam, warn);
-  const first = car(glow),
-    arch = new Batch(),
+  const arch = new Batch(),
     due = new Set(),
     lines = LINES.map((L, i) => {
-      const cars = Array.from({ length: CARS }, (_, n) => (i || n ? first.clone() : first));
+      const cars = Array.from({ length: CARS }, () => thing('zcore_car'));
       for (const c of cars) {
         c.position.z = L.z;
+        c.visible = false;
         m.root.add(c);
       }
       for (const [x, q] of [
         [L.x0, 1],
         [L.x1, -1],
       ]) {
-        for (const v of [-2.5, 2.5]) {
-          arch.box(IRON, 2, 4.4, 1, x, 2.2, L.z + v, 0.08);
-          for (let y = 0; y < 4; y++) {
-            arch.box(y % 2 ? '#ffc23d' : INK, 0.1, 1, 0.9, x + q * 1.04, 0.6 + y, L.z + v, 0);
-          }
-        }
-        arch.box('#6a5f8a', 2.2, 1.1, 6.6, x, 4.95, L.z, 0.1);
+        arch.thing('zcore_portal', x, 0, L.z, (q * Math.PI) / 2);
         arch.box(INK, 0.4, 4.2, 4, x - q * 0.8, 2.1, L.z, 0);
       }
       // red lamps over both mouths and red edges along the track, they blink before a train
       const lamps = new Batch(),
         edges = new Batch();
+      // each in its cage, which is always there
+      const red = (x, y, z, q, size) => {
+        arch.thing('zcore_warnlamp', x, y, z, (q * Math.PI) / 2, size);
+        lamps.ball('#ff3b4e', 0.34 * size, x, y, z, 0, 1, 9);
+      };
       for (const [x, q] of [
         [L.x0, 1],
         [L.x1, -1],
       ]) {
         for (const v of [-1.6, 1.6]) {
-          lamps.ball('#ff3b4e', 0.34, x + q * 1.2, 5, L.z + v, 0, 1, 9);
+          red(x + q * 1.4, 5, L.z + v, q, 0.9);
         }
       }
       for (const [x, z] of through) {
         if (z == L.z) {
-          for (const q of [-0.6, 0.6]) {
+          for (const q of [-1, 1]) {
             for (const v of [-3.2, 3.2]) {
-              lamps.ball('#ff3b4e', 0.26, x + q, 4.9, z + v, 0, 1, 9);
+              red(x + q * 0.75, 4.9, z + v, q, 0.7);
             }
           }
         }
