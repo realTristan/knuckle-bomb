@@ -523,6 +523,18 @@ async function start() {
       m.forceSinglePass = true;
     }
   });
+  // three.js works out the place of every object each frame, hidden ones too: the pool of the zombies alone is 1400,
+  // more than the rest of a match. A hidden group waits until it is shown, and is worked out before that picture
+  for (const o of scene.children) {
+    if (o.type == 'Group') {
+      const up = o.updateMatrixWorld;
+      o.updateMatrixWorld = (force) => {
+        if (o.visible) {
+          up.call(o, force);
+        }
+      };
+    }
+  }
   detail();
   size();
   // for tests on this machine only: on the public page it was an open door to the console
