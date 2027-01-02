@@ -966,7 +966,7 @@ NEW.slasher={suit:1,glove:'#5a3428',shoe:'#221d2a',sole:'#6a5a6a',cuff:'#453c58'
 
 // ========== 71, for ten knockouts ==========
 // ---------- Blue Monk ----------
-// royal blue all over, a grey fuzzy face with huge wet eyes, two white cheek spots, a pale belly patch and big silver headphones
+// royal blue all over, a grey fuzzy face with huge matt eyes, no glints in them, two white cheek spots, a pale belly patch and big silver headphones
 const BLU='#1f35e0',BLU2='#1726a8',GREY_='#b3b3b8',PALE='#eceef4',SILV='#c9ccd6';
 const fuzz=(a,b,k=15)=>(x,y,z)=>mix([a,b],.5+.5*noise(x,y,z,k));
 NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,redo:masked,
@@ -984,17 +984,15 @@ NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,re
   const S=hd(In(.03,shape,D2(face),Pl([0,0,-1],-.15)));
   p_(hd(skull),BLU,{...F,tag:'hood',cf:fuzz('#1a2cc8','#2a46f2',9)});
   const on=f=>hd(D2(f)),eye=(rx,ry,dx=0,dy=0)=>(x,y)=>(Math.hypot((Math.abs(x)-.245-dx)/rx,(y-.14-dy)/ry)-1)*Math.min(rx,ry);
-  const dot=(u,v,r)=>(x,y)=>Math.min(...[-1,1].map(s=>Math.hypot(x-s*.245-u,y-.14-v)-r));
   const dk={tag:'face',cs:.4,nl:1,...own};
   // nose and mouth: two nostrils and a wavy smile that turns up at both ends
   const wave=x=>-.43+.05*Math.cos(x*13)*Math.exp(-x*x*16)+1.05*x*x-1.2*x*x*x*x;
-  cuts(p_,S,[[on(eye(.19,.215)),'#fbfbff',.012,{tag:'face',cl:1,cs:.5,...own}],
+  cuts(p_,S,[[on(eye(.19,.215)),'#fbfbff',.012,{tag:'face',cs:.5,...own}],
    [on((x,y)=>(Math.hypot((Math.abs(x)-.075)/.045,(y+.15+(Math.abs(x)-.075)*.5)/.032)-1)*.032),'#26222f',-.014,dk],
    [on((x,y)=>Math.max(Math.abs(y-wave(x))-.017,Math.abs(x)-.35)),'#26222f',-.012,dk]],GREY_,{tag:'face',...own,cf:fuzz('#98989f','#cfcfd4',17)});
   const wet=(f,o,c,k)=>p_(In(.005,Of(S,o),on(f)),c,{...dk,...k});
-  wet(eye(.172,.197),.026,'#170f14',{cl:1});
-  wet((x,y)=>Math.max(eye(.14,.16)(x,y),-eye(.145,.15,0,.055)(x,y)),.032,'#7a4a2c',{cl:1});
-  wet(dot(.055,.075,.056),.042,'#ffffff',{e:1,cs:.35});wet(dot(-.065,-.06,.028),.042,'#ffffff',{e:1,cs:.35});
+  wet(eye(.172,.197),.026,'#170f14');
+  wet((x,y)=>Math.max(eye(.14,.16)(x,y),-eye(.145,.15,0,.055)(x,y)),.032,'#7a4a2c');
   // white spots on the cheeks
   p_(hd(U(0,[-1,1].map(s=>El([s*.475,-.2,.56],[.088,.088,.06])))),'#ffffff',{tag:'face',cs:.5,...own});
   // eyelids, out of sight but for a blink
