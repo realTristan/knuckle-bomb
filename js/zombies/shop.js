@@ -48,13 +48,13 @@ const W = () => G.world;
 // ---------- places ----------
 // open ground at the height of the start, under the sky, away from things. The same on every page at the start of a game
 export function place(used, r0, r1, like) {
-  const h = api.hold(), m = W().map, up = V(), posts = m.posts || [];
+  const h = api.hold(), m = W().map, up = V(), posts = m.posts || [], cars = (G.vehicles?.list || []).map(v => v.home);
   let best = null, top = -1;
   for (let r = r0; r <= r1; r += 1.5) for (let i = 0; i < 24; i++) {
     const a = i * 2.39996 + r, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
     if (Math.abs(x) > W().bounds.x - 3 || Math.abs(z) > W().bounds.z - 3 || m.shut?.(x, z)) continue;
     const y = W().ground(x, z, h.y + 1.5);
-    if (Math.abs(y - h.y) > .7 || used.some(u => Math.hypot(u.x - x, u.z - z) < 5)) continue;
+    if (Math.abs(y - h.y) > .7 || used.some(u => Math.hypot(u.x - x, u.z - z) < 5) || cars.some(c => Math.hypot(c.x - x, c.z - z) < 12)) continue;
     if (![[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => W().free(up.set(x + dx, y + .05, z + dz)) && Math.abs(W().ground(x + dx, z + dz, y + 1) - y) < .5)) continue;
     if (posts.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.4) || (m.props || []).some(q => Math.hypot(q.x - x, q.z - z) < 2.2)) continue;
     if ((m.gates || []).some(g => Math.hypot(g.p.x - x, g.p.z - z) < 3.5) || W().ray(up.set(x, y + 1, z), UP, 25)) continue;

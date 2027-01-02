@@ -90,7 +90,7 @@ export function start() {
 }
 // open ground with the most room around it, not far from the start
 function place() {
-  const m = G.world.map, h = api.hold(), own = shop.spotOf(m.escape);
+  const m = G.world.map, h = api.hold(), own = shop.spotOf(m.escape), at = shop.spot() || h;
   if (own) return [own.x, own.y, own.z, own.yaw];
   const hidden = secret.snapshot()?.at || [], used = [...shop.taken(), ...hidden.map(q => V(q[0], q[1], q[2]))];
   const open = (x, z, y) => G.world.free?.(A.set(x, y + .05, z)) !== false && Math.abs(G.world.ground(x, z, y + 1) - y) < .5 && !m.shut?.(x, z);
@@ -98,7 +98,8 @@ function place() {
     let n = 0;
     for (const d of [2, 3.5, 5]) for (let i = 0; i < 12; i++) if (open(v.x + Math.cos(i * .5236) * d, v.z + Math.sin(i * .5236) * d, v.y)) n++;
     const near = Math.min(...used.map(u => Math.hypot(u.x - v.x, u.z - v.z)));
-    return n * 2 - Math.abs(Math.hypot(v.x - h.x, v.z - h.z) - 11) - (near < 7 ? (7 - near) * 12 : 0);
+    const buy = Math.hypot(at.x - v.x, at.z - v.z);   // the shop wants more room than a trap
+    return n * 2 - Math.abs(Math.hypot(v.x - h.x, v.z - h.z) - 11) - (near < 7 ? (7 - near) * 12 : 0) - (buy < 16 ? (16 - buy) * 12 : 0);
   };
   const v = shop.place([h], 6, 28, on) || shop.place([], 4, 40, on) || V(h.x + 8, h.y, h.z);
   // it lies along the side with the most room
