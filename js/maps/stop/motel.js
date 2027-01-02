@@ -1,6 +1,6 @@
 // The motel: two floors of rooms in an L round a dry pool, reception, a laundry and the neon on its mast.
-import { TorusGeometry } from 'three';
-import { Plan, Batch, rise, tidy, hash, mats, INK, CREAM } from '../../world/build.js';
+import { Plan, Batch, rise, tidy, hash, mats, CREAM } from '../../world/build.js';
+import { need } from '../../things.js';
 import { IRON, STEEL, RED, PINK, LIME, SKYBLUE, BANANA, LAMP, PAINT, FONT, word, tube, frame, flat, disc, wreck, skeleton } from './kit.js';
 
 // coral walls, teal doors, plum roofs, cream
@@ -120,7 +120,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   for (const x of [-71.5, -69, -66.5]) flat(g, '#2f7f8a', .22, 15, x, -10, .038);
   for (const [x, z, q] of [[-67.5, -13, 1.6], [-71, -3, 1.2], [-69.5, -17, 1]]) disc(g, '#7f9a4c', q, x, z, .044 + q * .002, 11);
   disc(g, '#241c36', 1.15, -69.5, -10, .052, 14); disc(g, '#4d8f5a', .8, -69.5, -10, .058, 12);
-  for (let i = -2; i <= 2; i++) b.box(STEEL, .16, .06, 2.2 - Math.abs(i) * .35, -69.5 + i * .42, .09, -10, .02);
+  b.thing('zmotel_drain', -69.5, .045, -10, .3);
 
   // cyan light round the water that is not there
   const rim = new Batch();
@@ -128,19 +128,12 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   hang(rim.mesh(glow), [[-70, 0, -20], [-74, 0, -9], [-64, 0, -9]]);
 
   // diving board, ladder, a flamingo that came down hard, and the guest who still waits for water
-  b.box(STEEL, 1.2, .7, .5, -68, 1.35, -20.2, .04); b.box(CREAM, 1, .14, 3.8, -68, 1.76, -18.8, .05, [.05, 0, 0]);
-  for (const s of [-.4, .4]) { b.beam(STEEL, .07, [-65.2, 0, -3 + s], [-65.2, 1.9, -3 + s], .03, 6); }
-  for (const y of [.4, .9]) b.beam(STEEL, .05, [-65.2, y, -3.4], [-65.2, y, -2.6], .02, 5);
-  const ring = [-67.2, .42, -3.4];
-  b.add(new TorusGeometry(1.15, .42, 8, 18).rotateX(Math.PI / 2), '#ff7fb0', b.at(...ring, .12, 0, .1), .05);
-  b.beam('#ff7fb0', .26, [-67.2, .6, -4.5], [-67.2, 2, -4.8], .05, 8); b.beam('#ff7fb0', .24, [-67.2, 2, -4.8], [-67.3, 2.7, -4.2], .05, 8);
-  b.ball('#ff7fb0', .42, -67.3, 2.8, -4.1, .05, .9, 10); b.cyl(INK, .04, .18, .6, -67.3, 2.62, -3.55, .03, 7, [2, 0, 0]);
-  for (const s of [-.25, .25]) b.ball(INK, .07, -67.3 + s, 2.95, -3.82, 0, 1, 6);
+  b.thing('zmotel_board', -68, 1, -20.2).thing('zmotel_ladder', -65.2, 0, -3);
+  b.thing('zmotel_flamingo', -67.2, .08, -3.4, [.07, 0, .06]);
   post(-67.2, -3.4, 1.3, .9);
   deckchair(b, -71.6, -10.5);
-  // beach ball colours on the coping, a towel
-  b.box(RED, 1.1, .06, 2, -74, 1.04, 0, .03, .3); b.box(CREAM, .3, .07, 2, -74, 1.05, 0, 0, .3);
-
+  // a towel somebody left on the coping
+  b.thing('zmotel_towel_deck', -74, 1.01, 0, .3);
   // ---------- the rooms: beds, baths with something in them, doors off their hinges
   for (const [z, c] of [[-21.5, TEAL], [-12, PLUM], [2.6, RED]]) bed(b, -89.6, z, c);
   bed(b, -71, -33.9, TEAL, Math.PI / 2);
@@ -148,44 +141,43 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   for (const [x, z] of [[-90.3, -34], [-90.3, -27.6], [-90.3, -17]]) tub(b, x, z);
   for (const [x, z, yaw, tip] of [[-85.9, -23.6, 0, .24], [-85.9, -2.6, .1, .3], [-84.6, -13.5, 1.2, 1.52]]) {
     const y = tip > 1 ? .12 : 1.65;
-    b.box(TEAL, .14, 3.3, 2, x, y, z, .05, [0, yaw, tip]);
-    if (tip < 1) b.ball(BANANA, .13, x + .45, 1.4, z + .6, .03, 1, 7);
+    b.thing('zmotel_door', x, y, z, [0, yaw, tip]);
   }
   // a television that left by the window
   b.thing('extra_tv', -83, .16, -1.4, [0, .5 + Math.PI / 2, .3], .6);
-  for (let i = 0; i < 7; i++) b.box('#ffd98a', .3, .04, .18, -84.6 + i * .33, .06, -.6 - (i % 3) * .7, 0, i);
+  b.thing('zmotel_shards', -83.6, .05, -1.3, .4);
 
   // gallery rails with washing on them
-  const rail = (axis, at, from, to, hold, towel) => {
+  const rail = (axis, at, from, to, hold, ...wash) => {
     const q = new Batch(), P = u => axis == 'z' ? [at, u] : [u, at];
     for (let u = from; u <= to; u += (to - from) / 4) q.beam(CREAM, .06, [P(u)[0], 5, P(u)[1]], [P(u)[0], 6.1, P(u)[1]], .02, 5);
     q.beam(CREAM, .09, [P(from)[0], 6.1, P(from)[1]], [P(to)[0], 6.1, P(to)[1]], .03, 6);
-    if (towel) { const [x, z] = P(from + (to - from) * .4); q.box(towel, axis == 'z' ? .2 : 1.2, 1.2, axis == 'z' ? 1.2 : .2, x, 5.6, z, .04); }
+    // the washing: [what, its colour, how far along]
+    for (const [what, tint, t] of wash) { const [x, z] = P(from + (to - from) * t); q.thing(what, x, 6.1, z, axis == 'z' ? Math.PI / 2 : 0, 1, tint); }
     hang(q.mesh(mats.decor, true), hold);
   };
-  rail('z', -84.1, -22, -13, [[-85, 4, -21], [-85, 4, -14]], TEAL2); rail('z', -84.1, -10, 5, [[-85, 4, -9], [-85, 4, 3]], BANANA);
-  rail('x', -28.1, -76, -68, [[-75, 4, -29], [-69, 4, -29]], RED);
+  rail('z', -84.1, -22, -13, [[-85, 4, -21], [-85, 4, -14]], ['zmotel_towel', TEAL2, .4]); rail('z', -84.1, -10, 5, [[-85, 4, -9], [-85, 4, 3]], ['zmotel_towel', BANANA, .4], ['zmotel_pants', '', .63]);
+  rail('x', -28.1, -76, -68, [[-75, 4, -29], [-69, 4, -29]], ['zmotel_towel', RED, .4], ['zmotel_pants', '', .66]);
   // bulbs under the gallery
   const string = (axis, at, from, to, hold) => {
     const q = new Batch();
-    for (let u = from, i = 0; u <= to; u += 2.2, i++) q.ball([LAMP, PINK, LAMP, SKYBLUE][i % 4], .17, axis == 'z' ? at : u, 3.72 - (i % 2) * .16, axis == 'z' ? u : at, 0, 1.2, 7);
-    hang(q.mesh(glow), hold);
+    for (let u = from, i = 0; u <= to; u += 2.2, i++) q.thing('zmotel_bulb', axis == 'z' ? at : u, 3.72 - (i % 2) * .16, axis == 'z' ? u : at, 0, 1.1, [LAMP, PINK, LAMP, SKYBLUE][i % 4]);
+    hang(q.mesh(mats.decor), hold);
   };
   string('z', -84.2, -27, -11, [[-85, 4, -25], [-85, 4, -13]]); string('z', -84.2, -9, 4, [[-85, 4, -7], [-85, 4, 3]]); string('x', -28.2, -82, -69, [[-81, 4, -29], [-70, 4, -29]]);
 
   // on the corner roof: a bath somebody carried up, an aerial, a crooked letter
   tub(b, -87, -33, 10);
-  b.beam(IRON, .07, [-91, 10, -31.5], [-90.6, 15, -31.5], .03, 5); for (let i = 0; i < 3; i++) b.beam(IRON, .04, [-91.6, 13.4 + i * .5, -31.5], [-89.8, 13.4 + i * .5, -31.5], .02, 4);
+  b.thing('common_aerial', -90.8, 10, -31.5, .4, .65);
 
   // ---------- reception: a bell, keys on the wall, the banner over the door
-  b.cyl(BANANA, .18, .26, .2, -49.5, 1.12, -8, .03, 10); b.ball(BANANA, .07, -49.5, 1.28, -8, 0, 1, 6);
-  b.box(PLUM, .2, 1.8, 3.4, -46.2, 2.2, -8.5, .04);
-  for (let i = 0; i < 10; i++) if (i != 3 && i != 7) b.box(BANANA, .08, .36, .16, -46.4, 2.7 - (i / 5 | 0) * .8, -9.8 + (i % 5) * .65, .02);
+  b.thing('zmotel_deskbell', -49.5, 1.02, -8, -Math.PI / 2);
+  b.thing('zmotel_keys', -46.2, 2.2, -8.5, -Math.PI / 2);
   luggage(b, -57.4, -11, .4); luggage(b, -58.2, -2.6, 1.9);
-  for (const [x, z, c] of [[-56.6, -5, RED], [-59, -.4, TEAL], [-60.5, 2.4, BANANA]]) b.box(c, .8, .05, .5, x, .07, z, .02, x);
+  for (const [x, z, c] of [[-56.6, -5, RED], [-59, -.4, TEAL], [-60.5, 2.4, BANANA]]) b.thing('zmotel_shirt', x, .045, z, x, 1, c);
   const open = new Batch();
   word(open, open, 'OPEN', 0, 0, .26, LIME); frame(open, PINK, 1.8, .75);
-  const card = new Batch(); card.box(PLUM, 3.8, 1.7, .16, 0, 0, 0, .06);
+  const card = new Batch().thing('zmotel_opensign', 0, 0, 0);
   const o = group(-55.15, 5.9, -7, open.mesh(glow), card.mesh(mats.decor, true)); o.rotation.y = -Math.PI / 2;
   hang(o, [[-55, 4, -8], [-55, 4, -6]]);
   const trim = new Batch();
@@ -193,33 +185,29 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   hang(trim.mesh(glow), [[-55, 4, -14], [-55, 4, -2], [-47, 4, -16]]);
 
   // ---------- laundry: drums, one still turning, and a sock pile
-  for (const z of [28.6, 31, 33.4]) {
-    b.box(CREAM, 1.4, 1.8, 1.8, -90.3, .9, z, .05); b.cyl(IRON, .6, .6, .12, -89.56, .85, z, .04, 14, [0, 0, Math.PI / 2]); b.cyl('#9fe8d0', .42, .42, .14, -89.52, .85, z, 0, 12, [0, 0, Math.PI / 2]);
-    b.box(RED, .06, .16, .3, -89.57, 1.62, z + .5, 0);
-  }
+  for (const z of [28.6, 31, 33.4]) b.thing('zmotel_washer', -90.3, 0, z, Math.PI / 2, 1, z == 31 ? '#9fe8d0' : CREAM);
   post(-90.3, 29.8, .75, 1.8); post(-90.3, 32.2, .75, 1.8);
-  for (let i = 0; i < 14; i++) b.ball([CREAM, RED, TEAL2, PLUM, BANANA][i % 5], .28, -87.6 + hash(3, i) * 1.4, .15 + (i % 3) * .14, 33.6 + hash(4, i) * 1.6, .03, .6, 7);
+  b.thing('zmotel_socks', -88.9, 0, 34.9, Math.PI * .75, .9);
 
   // ---------- the ice machine, burst, with somebody's legs in it
-  b.box(CREAM, 2.8, 2.2, 1.8, -72.4, 1.1, 31.6, .07); b.box(TEAL, 3, .5, 2, -72.4, 2.45, 31.6, .06); b.box(IRON, 1.8, .8, .1, -72.4, 1.2, 30.68, .03);
+  b.thing('zmotel_icebox', -72.4, 0, 31.6, Math.PI);
   const ice = new Batch(); word(ice, ice, 'ICE', 0, 0, .2, SKYBLUE);
-  const sign = group(-72.4, 2.1, 30.4, ice.mesh(glow)); sign.rotation.y = Math.PI; root.add(sign);
-  for (const s of [-.45, .45]) { b.beam('#4a5a90', .22, [-72.4 + s * .6, 2.6, 31.6], [-72.4 + s, 3.9, 31.5], .05, 7); b.box(RED, .34, .24, .62, -72.4 + s, 4, 31.35, .04); }
-  for (let i = 0; i < 16; i++) b.box('#c8f4ff', .34, .34, .34, -73.8 + hash(6, i) * 3, .17 + (i > 11 ? .3 : 0), 29.4 + hash(7, i) * 1.4, .025, i * 1.3);
+  const sign = group(-72.4, 1.65, 30.72, ice.mesh(glow)); sign.rotation.y = Math.PI; root.add(sign);
+  b.thing('zmotel_cubes', -73.1, 0, 30.1, .3).thing('zmotel_cubes', -71.4, 0, 29.8, 2.9, .85).thing('zmotel_cubes', -72.5, 0, 29.4, 5, .6);
   post(-73.2, 31.6, 1, 2.6); post(-71.6, 31.6, 1, 2.6);
 
   const board = new Batch();
-  board.box(PLUM, 8.6, 1.9, .3, -69.5, 6.1, 26.3, .07);
+  board.thing('zmotel_coldboard', -69.5, 6.1, 26.3, Math.PI);
   const a = new Batch(); word(a, a, 'ICE', 1.9, 0, .28, SKYBLUE); word(a, a, 'COLD', -1.7, 0, .28, PINK);
   const cs = group(-69.5, 6.1, 26.3, a.mesh(glow)); cs.rotation.y = Math.PI;
   hang(board.mesh(mats.decor, true), [[-73, 4, 26], [-66, 4, 26]]); hang(cs, [[-73, 4, 26], [-66, 4, 26]]);
 
   // ---------- the trailer: a wheel, a stove pipe, deck lights
   for (const z of [29.8, 34.2]) b.thing('shared_wheel', -47.6, .6, z, Math.PI / 2, .75);
-  b.beam(STEEL, .18, [-47.5, 4, 33], [-47.5, 5.4, 33], .04, 7);
+  b.thing('zmotel_stovepipe', -47.5, 4, 33);
   const fairy = new Batch();
-  for (let i = 0; i < 8; i++) fairy.ball([RED, BANANA, LIME, SKYBLUE][i % 4], .14, -52.6 + i * .85, 3.5 - Math.sin(i / 7 * Math.PI) * .3, 29.7, 0, 1.3, 6);
-  hang(fairy.mesh(glow), [[-53, 3, 30], [-47, 3, 30]]);
+  for (let i = 0; i < 8; i++) fairy.thing('zmotel_bulb', -52.6 + i * .85, 3.5 - Math.sin(i / 7 * Math.PI) * .3, 29.7, 0, .85, [RED, BANANA, LIME, SKYBLUE][i % 4]);
+  hang(fairy.mesh(mats.decor), [[-53, 3, 30], [-47, 3, 30]]);
 
   // ---------- the mast: MOTEL down, VACANCY across, and an arrow that points at the desk
   const MX = -53.5, MZ = 8.4;
@@ -228,8 +216,8 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   const back = new Batch();
   for (const u of [-1, 1]) back.beam(IRON, .26, [u, 0, 0], [u * .8, 22, 0], .06, 8);
   for (let i = 0; i < 4; i++) back.beam(IRON, .09, [i % 2 ? .9 : -.9, 1 + i * 2.2, 0], [i % 2 ? -.9 : .9, 3.2 + i * 2.2, 0], .02, 5);
-  back.box(PLUM, 3.4, 9.6, .7, 0, 17.4, 0, .12); back.box(PLUM, 7.6, 2.4, .7, 0, 11, 0, .12);
-  back.ball(BANANA, .8, 0, 23, 0, .06, 1, 10);
+  back.thing('zmotel_mastboard', 0, 17.4, 0).thing('zmotel_mastbar', 0, 11, 0);
+  back.thing('zmotel_star', 0, 23.2, 0);
   turn(back.mesh(mats.decor, true));
   // both faces the same, one letter of each gone bad
   for (const [i, ry] of [0, Math.PI].entries()) {
@@ -268,30 +256,28 @@ const FACE = 1.05;
 
 // yaw 0: the head to the west
 const bed = (b, x, z, c, yaw = 0, y = 0) => b.thing('shared_bed', x, y, z, yaw + Math.PI / 2, .72, c);
-// a bath with green in it and a hand
+// a bath with green in it and a hand with a duck
 function tub(b, x, z, y = 0) {
-  b.box(CREAM, 1.3, .7, 2.4, x, y + .45, z, .06); b.box('#8fd45a', 1.05, .1, 2.15, x, y + .81, z, 0);
-  for (const [u, v, r] of [[.2, -.5, .22], [-.25, .1, .16], [.1, .55, .12]]) b.ball('#b4f070', r, x + u, y + .87, z + v, .02, .7, 7);
-  b.beam('#9fc27a', .13, [x, y + .8, z + .2], [x + .15, y + 1.55, z + .3], .04, 6); b.ball('#9fc27a', .2, x + .16, y + 1.68, z + .3, .04, 1.2, 7);
-  for (const s of [-1, 1]) b.ball(STEEL, .16, x, y + .12, z + s * .9, 0, 1, 6);
+  b.thing('zmotel_tub', x, y, z).thing('zmotel_tubhand', x, y + .7, z + .2);
+  b.thing('extra_duck', x + .15, y + 1.47, z + .36, -.6, .4);
 }
 // bones in sunglasses with a drink
 function deckchair(b, x, z) {
   b.thing('shared_lounger', x, 0, z, Math.PI / 2);
   const q = skeleton(b, x - .34, .65, z, Math.PI / 2, { lean: -.95, legs: [[1.57, .08], [1.57, .08]], arms: [[.25, .35], [1.3, -.15]] });
-  b.box(INK, .36, .09, .07, ...q.at(0, .69, .18), 0, q.tilt);
+  b.thing('zmotel_shades', ...q.at(0, .69, .19), q.tilt);
   const [u, v, w] = q.hands[0];
-  b.cyl(PINK, .13, .09, .28, u, v + .06, w, .025, 9); b.beam(BANANA, .022, [u, v + .16, w], [u - .16, v + .44, w], 0, 4);
+  b.thing('zmotel_cocktail', u, v + .1, w);
 }
-function luggage(b, x, z, yaw) {
-  b.box('#a8663c', 1.2, .8, .5, x, .42, z, .05, yaw); b.box(BANANA, .5, .14, .14, x, .9, z, .03, yaw);
-  b.box(TEAL, .9, .5, .4, x + .2, 1.16, z + .1, .04, yaw + .6);
-}
+const luggage = (b, x, z, yaw) => b.thing('zmotel_suitcases', x, 0, z, yaw);
 
-// breeze blocks: teal scallops along the top of the wall round the plot
-function top(b, x, l) {
-  b.box(TILE, l, .18, .96, x, 3.05, 0, .03);
-  for (let u = .5; u < l - .2; u += 1) b.cyl(TEAL, .46, .46, .36, x - l / 2 + u, 3.14, 0, .04, 10, [Math.PI / 2, 0, 0]);
+// rounded tiles along the top of the wall round the plot, and a cat that is not moving for anybody
+function top(b, x, l, n) {
+  for (let u = 0; u < l - .5; u += 2) {
+    const w = Math.min(2, l - u);
+    b.thing('zmotel_coping', x - l / 2 + u + w / 2, 3, 0, 0, w / 2);
+  }
+  if (n % 9 == 4) b.thing('zmotel_wallcat', x, 3.45, 0, n);
 }
 
 export default {
@@ -305,6 +291,9 @@ export default {
     { k: 'ball', x: -68, z: -14 }, { k: 'trash', x: -66, z: 30 }, { k: 'tire', x: -72, z: -6.5 }, { k: 'glass', x: -52, z: -12 }, { k: 'cone', x: -63, z: 10 },
     { k: 'trash', x: -57.5, z: -14 }, { k: 'barrel', x: -90, z: -40 }, { k: 'hydrant', x: -87, z: 10 },
   ],
-  plans: () => [wings(), yard()],
+  plans: () => {
+    need('zmotel', 'extra', 'common');
+    return [wings(), yard()];
+  },
   dress,
 };
