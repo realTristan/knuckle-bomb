@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.ts';
 import { TIME } from '../toon.ts';
+import { less } from '../comfort.ts';
 import {
   Plan,
   Batch,
@@ -514,7 +515,7 @@ function lean() {
   }
   G.fx.camera = (cam) => {
     f(cam);
-    if (G.mapId == 'ship' && G.mode != 'menu' && G.world.map?.kind == 'ship' && G.save.data.set.shake > 0) {
+    if (G.mapId == 'ship' && G.mode != 'menu' && G.world.map?.kind == 'ship' && G.save.data.set.shake > 0 && !less.matches) {
       cam.rotation.z += tilt(G.time) * Math.sin(cam.rotation.y);
     }
   };

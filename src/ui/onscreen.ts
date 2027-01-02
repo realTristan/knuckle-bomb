@@ -127,7 +127,7 @@ export function home() {
   if (!$('.secret.yes')) {
     secretRest();
   }
-  const n = rewards.nextUp(''),
+  const n = rewards.nextUp('Next'),
     b = $('.next');
   b.hidden = !n;
   if (n) {

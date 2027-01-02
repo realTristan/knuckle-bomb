@@ -6,6 +6,7 @@
 // each other.
 
 import { downed } from './status/traits.ts';
+import { pad as gamePad } from './input/state.ts';
 import * as THREE from 'three';
 import { EMOTES } from './anim.ts';
 import { iconBody } from './icons.ts';
@@ -56,7 +57,7 @@ const PAGES = ['Chat', 'Stickers', 'Dance'],
   LIFE = 3.4,
   GAP = 1.5;
 
-let G, root, ring, dot, btn, lines;
+let G, root, ring, dot, off, btn, lines;
 let open = false,
   page = 0,
   pick = -1,
@@ -99,7 +100,8 @@ export function init(g) {
     tabs.append(b);
   });
   dot = el('i', 'wh-dot');
-  root.append(ring, tabs, dot);
+  off = el('b', 'wh-off', 'Quick chat is off');
+  root.append(ring, tabs, off, dot);
   btn = el('button', 'btn white wh-btn');
   btn.type = 'button';
   btn.hidden = true;
@@ -212,6 +214,8 @@ function start(how) {
   pick = -1;
   root.hidden = false;
   root.querySelector('.wh-tabs').hidden = muted();
+  // say why there is only dancing
+  off.hidden = !muted();
   show(page);
   G.audio?.ui?.('open');
 }
@@ -373,7 +377,8 @@ function over(b, dt) {
 }
 
 function pad(_I) {
-  const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.buttons.length > 13);
+  // the same pad the game listens to (input/setup.ts)
+  const g = navigator.getGamepads?.()[gamePad.i];
   const held = !!g?.buttons[13].pressed,
     up = !!g?.buttons[12].pressed;
   if (held && !padWas && !open) {
@@ -444,7 +449,8 @@ export function update(G, dt) {
         G.audio?.ui?.('hover');
       }
     }
-    dot.hidden = by == 'touch';
+    // not before it was moved: in the middle it lay on the tabs
+    dot.hidden = by == 'touch' || (!cx && !cy);
     dot.style.transform = `translate(${cx.toFixed(0)}px,${cy.toFixed(0)}px)`;
   }
   for (const b of balloons) {

@@ -77,7 +77,7 @@ export const wall = [0, 1].map(() => ({
   cells: [],
 }));
 export const SLAP_HINT = { act: 'fire', text: 'Slap' },
-  WALL_HINT = { key: 'E', text: 'Build walls' };
+  WALL_HINT = { key: 'E', text: 'Build walls', short: 'Build', hold: true, f: 0 };
 export const wants = new Map(); // what each bot was told last, one object each
 export const held = new Map(); // what a carrier had in their hands
 export const M4 = new THREE.Matrix4(),

@@ -78,7 +78,9 @@ function build() {
         select(x);
       }
     };
-    li.append(b, el('b', 'cost', num(x.cost)));
+    const cost = el('b', 'cost');
+    cost.innerHTML = BANANA + num(x.cost);
+    li.append(b, cost);
     return { x, li, b, mark, box };
   });
   E.rail.querySelector('ol').append(...cards.map((c) => c.li));
@@ -285,7 +287,9 @@ function select(x) {
   } else {
     const row = el('div', 'far'),
       left = R.need(x) - R.wallet();
-    row.append(bar(R.progress(x)), el('b', '', short(x)));
+    const so = el('b');
+    so.innerHTML = BANANA + short(x);
+    row.append(bar(R.progress(x)), so);
     info.append(row, ...(left > 0 ? [] : [el('p', '', `Unlock ${R.next().name} first`)]));
   }
   const pictures = el('div', 'show');

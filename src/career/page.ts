@@ -140,7 +140,7 @@ export function screen() {
   bar.append(f);
   const top = el('div', 'youtop');
   top.append(el('h3', '', r.label));
-  info.append(top, bar, el('p', '', r.next ? `${r.next.need} more for ${r.next.label}` : 'Highest rank there is'));
+  info.append(top, bar, el('p', '', r.next ? `${r.next.need} more points for ${r.next.label}` : 'Highest rank there is'));
   you.dataset.tip = num(r.pts) + ' points';
   you.append(svg(badge(r.i, r.step, r.pr)), info);
   if (ranks.canPrestige(d)) {

@@ -1,5 +1,6 @@
 // The flying camera of photo mode: keys, sticks and fingers.
 
+import { boundTo } from '../keys.ts';
 import { V, clamp } from '../core.ts';
 import { S, on } from './scene.ts';
 import { G } from './ctx.ts';
@@ -33,9 +34,10 @@ export function camera(raw) {
     S.pitch = clamp(S.pitch - s.ly * 1.6 * raw, -1.5, 1.5);
   }
   move(
-    (k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (s ? s.y : 0)) * v,
-    (k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (s ? s.x : 0)) * v,
-    (k('KeyE', 'Space') - k('KeyQ', 'ShiftLeft', 'ShiftRight') + up) * v,
+    // the keys as the player set them (keys.ts)
+    (k(boundTo('fwd'), 'ArrowUp') - k(boundTo('back'), 'ArrowDown') + (s ? s.y : 0)) * v,
+    (k(boundTo('right'), 'ArrowRight') - k(boundTo('left'), 'ArrowLeft') + (s ? s.x : 0)) * v,
+    (k(boundTo('use'), boundTo('jump')) - k(boundTo('power'), boundTo('slide'), 'ShiftRight') + up) * v,
   );
   const cam = G.cam;
   cam.position.copy(S.p);

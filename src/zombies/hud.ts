@@ -4,6 +4,7 @@
 // after the other. Runs on every page and only reads the run. Owns the DOM it builds inside #hud.
 // Careful: the key tip at the bottom is not here (shop, escape, hardcore set
 // G.ui.hint). A new arrow goal goes into marks(), one at a time in order of importance.
+import * as hold from '../ui/hold.ts';
 import { V } from '../core.ts';
 import { BLEED, REACH } from './state.ts';
 import * as areas from './areas.ts';
@@ -14,6 +15,7 @@ import * as hard from './hardcore.ts';
 import { once } from '../hints.ts';
 import * as waves from './waves.ts';
 import { icon } from '../icons.ts';
+import { lowTop } from '../ui/dom.ts';
 const NEAR = 4,
   ARROWS = 10,
   /** so many left: each gets an arrow */
@@ -347,16 +349,18 @@ function help(Z, me) {
     }
   }
   hide(E.help, !best);
+  // lifting fills by itself: the ring stands under the crosshair, like every other thing that fills
+  if (best && d <= REACH * REACH && !G.zombies.spent(best)) {
+    hold.show('', 'Lifting', Z.lift[best.id] || 0, 'lift');
+  } else {
+    hold.clear('lift');
+  }
   if (!best) {
     return;
   }
   const spent = G.zombies.spent(best);
-  hide(E.ringBox, spent);
+  hide(E.ringBox, spent || d <= REACH * REACH);
   set(E.helpT, spent ? 'Out of lifts' : liftLine(d, best.name));
-  const k = Math.round(100 - Math.min(1, Z.lift[best.id] || 0) * 100);
-  if (E.ring._k !== k) {
-    E.ring.style.strokeDashoffset = E.ring._k = k;
-  }
 }
 
 // arrows at the edge of the screen. One goal at a time: a friend who is down (or, down myself, one who can lift me),
@@ -486,10 +490,12 @@ function mark(p, friend, place?, job?) {
   const x = at.x,
     y = at.z > 0 ? at.z : -at.y;
   // kept clear of the boxes at the top, and of the weapons and the key tip at the bottom
-  const s = Math.min(
-    (w - 40) / (Math.abs(x) || 1e-6),
-    (h - Math.min(y > 0 ? 200 : 130, G.H * (y > 0 ? 0.32 : 0.24))) / (Math.abs(y) || 1e-6),
-  );
+  let keep = Math.min(y > 0 ? 200 : 130, G.H * (y > 0 ? 0.32 : 0.24));
+  if (y > 0) {
+    // above whatever the column of lines really takes, as far as half the screen allows
+    keep = Math.max(keep, Math.min(lowTop() + 30, h - 60));
+  }
+  const s = Math.min((w - 40) / (Math.abs(x) || 1e-6), (h - keep) / (Math.abs(y) || 1e-6));
   const a = E.arrows[used++];
   hide(a, false);
   a.classList.toggle('friend', friend);
@@ -515,6 +521,7 @@ export function reset() {
   phase = '';
   wave = tick = called = free = 0;
   lines.length = 0;
+  hold.clear('lift');
   if (!E) {
     return;
   }

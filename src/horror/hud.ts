@@ -9,8 +9,8 @@
 //
 // Careful: players look at the bottom of the screen. What they must do now belongs in ask.ts, near the middle and bottom,
 // not only in the line at the top. Key names: keyOf (shared.ts) follows the player's keys and pad, never write a fixed one.
-import { ring } from '../ui/hold.ts';
 // While the card before the hunt is up (the cover) the tiles and the crosshair are hidden: the card lay on top of them.
+import * as hold from '../ui/hold.ts';
 import { HUD, MARKS, hide, set, SAWS, NAMED, LEAFY } from './hud/shared.ts';
 import * as face from './fright.ts';
 import { KINDS } from './monsters.ts';
@@ -168,8 +168,8 @@ export function update() {
   face.show(!HUD.E.cover.hidden, D.monster === HUD.G.me);
   clear(face.busy());
   if (!r) {
-    ring('horror', null);
     HUD.E.blind.hidden = HUD.E.use.hidden = HUD.E.marks.hidden = HUD.E.cue.hidden = true;
+    hold.clear('horror');
     return;
   }
   // who runs gets the screen back after a moment
@@ -241,7 +241,7 @@ export function reset() {
     return;
   }
   clear(false);
-  ring('horror', null);
+  hold.clear('horror');
   for (const k of ['top', 'hp', 'bag', 'edge', 'blind', 'cover', 'jobs', 'use', 'peek', 'marks', 'cue']) {
     HUD.E[k].hidden = true;
   }

@@ -4,6 +4,7 @@
 // Called by zombies.ts: init, sync (every frame), onBreak, from/kind (director), update, reset, clear.
 // State: which gates just opened (door) and the label on screen; whether an area is open lives in the map itself.
 // Careful: the map object outlives a run, so sync() closes areas again, and zombies.ts opens all of them for other modes.
+import * as hold from '../ui/hold.ts';
 import { V, arr, pick } from '../core.ts';
 import { specials } from '../guns/index.ts';
 import { KINDS } from './kinds.ts';
@@ -269,9 +270,27 @@ export function update() {
   if (!label.hidden && performance.now() > named) {
     label.hidden = true;
   }
+  locked(me);
+}
+/** Standing at a shut gate says when it opens: it was a plain wall and nothing more. */
+function locked(me) {
+  const a =
+    me?.alive && G.phase == 'play' && !G.ui?.now
+      ? all().find(
+          (q) =>
+            !open(q.id) &&
+            q.gates?.some((g) => open(g.to ?? 0) && Math.hypot(g.x - me.p.x, g.z - me.p.z) < 4.5),
+        )
+      : null;
+  if (a) {
+    hold.show('', `Opens at wave ${a.wave}`, null, 'gate');
+  } else {
+    hold.clear('gate');
+  }
 }
 /** The screen is left: hides what is on it. */
 export function reset() {
+  hold.clear('gate');
   if (label) {
     label.hidden = true;
   }

@@ -3,7 +3,7 @@
 import { G, arr, V, clamp } from '../core.ts';
 import { WADE, FLOAT } from '../world/water.ts';
 import { S, list, of, say, ahead, a1, edgeX, edgeZ, a2, P, sound, play, cam } from './state.ts';
-import { REACH, title, WHAT, PI, TAU } from './kinds.ts';
+import { REACH, title, VERB, PI, TAU } from './kinds.ts';
 
 // ---------- getting in and out ----------
 export const near = (p, v, d) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < d && Math.abs(p.p.y - v.p.y) < 4;
@@ -67,12 +67,10 @@ export function freeNear(p) {
 export function label(p) {
   const v = freeNear(p),
     no = why(p) || (p.stun > 0 ? 'stunned' : '');
-  // what it does is said until I rode one
-  const known = G.save.data.hints?.includes('ride_' + v?.kind);
   if (v) {
     return no
       ? { text: title(v.kind) + ': ' + no.toLowerCase(), key: '' }
-      : { text: known ? title(v.kind) : WHAT[v.kind], ...(G.input?.touch && { key: '' }) };
+      : { text: VERB[v.kind] || 'Drive' };
   }
   const d = list.find(
     (v) => v.dead && !v.K.once && Math.hypot(p.p.x - v.home.x, p.p.z - v.home.z) < 7 && Math.abs(p.p.y - v.home.y) < 5,

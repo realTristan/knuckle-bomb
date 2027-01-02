@@ -206,9 +206,9 @@ function build() {
   box.id = 'wa-box';
   box.hidden = true;
   box.innerHTML = `<div class="wa-top">${EYE}<b></b></div><div class="wa-bar">
-    <button class="btn white sq wa-prev" data-snd="press" aria-label="Previous" data-tip="Previous player (A)">${LEFT}</button>
+    <button class="btn white sq wa-prev" data-snd="press" aria-label="Previous" data-tip="Previous player ({left})">${LEFT}</button>
     <div class="wa-who"><b></b></div>
-    <button class="btn white sq wa-next" data-snd="press" aria-label="Next" data-tip="Next player (D)">${RIGHT}</button>
+    <button class="btn white sq wa-next" data-snd="press" aria-label="Next" data-tip="Next player ({right})">${RIGHT}</button>
     <button class="btn ink sq wa-fly" data-snd="press" aria-label="Free camera" aria-pressed="false">${FLY}</button></div>`;
   document.body.append(box);
   E = {

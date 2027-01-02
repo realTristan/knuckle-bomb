@@ -16,7 +16,7 @@ import * as ranks from '../ranks.ts';
 import * as trophies from '../trophies.ts';
 import { played, escapedWithIt } from '../played.ts';
 import { data, level } from './who.ts';
-import { forget, tell } from './results.ts';
+import { forget, tell, why } from './results.ts';
 import type { Tally } from '../types/shop.ts';
 
 /** seconds: leaving before this costs nothing */
@@ -93,6 +93,7 @@ export function over() {
   }
   // a mode without rank points
   if (G.variant || mode == 'zombie') {
+    why(mode == 'zombie' ? 'Zombies gives no rank points' : 'Party games give no rank points');
     ranks.today(data());
     G.save.write();
     return off();

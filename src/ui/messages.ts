@@ -1,5 +1,7 @@
 // Passing messages of the HUD: toast, banner, kill feed and death box, countdown near the end of a match.
-// G.ui.toast and G.ui.banner are these; any mode may call them, the last call wins.
+// G.ui.toast and G.ui.banner are these; any mode may call them.
+// Careful: one slot each. The last call used to win, and "Connection lost. Bots took over" vanished behind "Get out to
+// use it": network news keeps its place (toast's third argument), a banner gets 1.5 s before the next one.
 
 import { WEAPONS } from '../core.ts';
 import { pic } from '../locker.ts';
@@ -115,12 +117,26 @@ export function splat({ id, by, w, head }) {
     UI.feed.shift().e.remove();
   }
 }
-// go: a tap on the toast does this, and it stays long enough to be tapped
-export function toast(t, c?, go?: () => void) {
+/** keep: news from the network, or what a tap on it does. Nothing takes its place before it was read, the next line waits behind it. */
+export function toast(t, c?, keep?: boolean | (() => void)) {
+  const go = typeof keep == 'function' ? keep : null;
+  const now = performance.now();
+  if (!keep && UI.toastT > now && kept && E.toast.textContent != String(t)) {
+    later = () => toast(t, c);
+    return;
+  }
+  kept = !!keep;
+  if (keep) {
+    later = null;
+  }
   T(E.toast, String(t));
   E.toast.style.color = c || '';
   H(E.toast, false);
-  UI.toastT = performance.now() + (go ? 7000 : 2200);
+  if (go) {
+    UI.toastT = now + 7000;
+  } else {
+    UI.toastT = now + (keep ? 3200 : 2200);
+  }
   C(E.toast, 'go', !!go);
   E.toast.onclick = go
     ? () => {
@@ -133,6 +149,23 @@ export function toast(t, c?, go?: () => void) {
   if (!calm) {
     kick(E.toast, 'in');
   }
+}
+let kept = false,
+  later: (() => void) | null = null;
+/** From the HUD every frame: the toast goes, and whoever waited behind it comes. */
+export function toastFrame() {
+  if (!UI.toastT) {
+    return;
+  }
+  if (performance.now() < UI.toastT) {
+    return placeToast();
+  }
+  UI.toastT = 0;
+  kept = false;
+  H(E.toast, true);
+  const next = later;
+  later = null;
+  next?.();
 }
 // one toast that is always seen: over a menu when the HUD is away, inside the death box when the column under it is
 export function placeToast() {
@@ -163,17 +196,51 @@ export function noPower(t) {
     toast(t);
   }
 }
+// one slot. A second headline waits until the first could be read (a boss fell over "Wave 4"); the latest waits
+const READ = 1500;
+let shownAt = 0,
+  waiting: [any, any] | null = null;
 export function banner(t, sub) {
+  const now = performance.now(),
+    title = E.banner.firstChild.textContent;
+  if (UI.bannerT > now && now - shownAt < READ && title != String(t)) {
+    waiting = [t, sub];
+    return;
+  }
+  waiting = null;
+  shownAt = now;
   T(E.banner.firstChild, String(t));
   T(E.banner.lastChild, sub ? String(sub) : '');
   H(E.banner.lastChild, !sub);
+  // under the score box of the mode, which stood a line lower for as long as the banner was above it
+  if (E.banner.nextElementSibling) {
+    E.banner.parentElement.append(E.banner);
+  }
   // somebody who is out still hears how a special match goes
   H(E.banner, !!G.self() && !G.self().alive && !G.variant && !['duel', 'horror', 'zombie'].includes(G.mode));
-  UI.bannerT = performance.now() + 2600;
+  UI.bannerT = now + 2600;
   UI.early = true;
   if (!calm) {
     kick(E.banner, 'in');
   }
+}
+/** From the HUD every frame: the banner goes, and whoever waited behind it comes. */
+export function bannerFrame() {
+  if (UI.bannerT && performance.now() > UI.bannerT) {
+    UI.bannerT = 0;
+    H(E.banner, true);
+    const next = waiting;
+    waiting = null;
+    if (next) {
+      banner(...next);
+    }
+  }
+}
+/** A new match or a new round: nothing of the old one is still to be said. */
+export function hush() {
+  waiting = null;
+  later = null;
+  kept = false;
 }
 export function ending(on, left) {
   const sec = on && left > 0 && left <= 5 ? Math.ceil(left) : 0;

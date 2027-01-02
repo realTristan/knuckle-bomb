@@ -6,13 +6,15 @@
 import * as THREE from 'three';
 import { clamp, rng } from '../core.ts';
 import { TORCH } from '../toon.ts';
+import { less } from '../comfort.ts';
 import { PARTS, HEADS, makeHead } from './beast.ts';
 
 const DUR = 1.25,
   SIDE = 1.6,
   FAR = 5,
   DROPS = 14; // seconds, and the smaller half of the screen at depth 0, seen from FAR
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// the setting and the system (comfort.ts)
+const calm = less;
 const M = new THREE.Matrix4(),
   P = new THREE.Vector3(),
   Z = new THREE.Vector3(0, 0, 1),
