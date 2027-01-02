@@ -71,6 +71,8 @@ export const world = {
   unput,
   cellOf,
   cellPos,
+  // where block id stands, for the net guard
+  where: (id) => (M && id < M.n ? { x: M.X[id] + 0.5, y: M.Y[id] + 0.5, z: M.Z[id] + 0.5 } : null),
   isPut: (c) => !!M?.put?.has(c),
   collide,
   ray,

@@ -16,7 +16,7 @@ import { pump } from './move.ts';
 export async function backIn(code) {
   const w = newWish();
   status('again');
-  for (const s of [1, 3, 6]) {
+  for (const s of [1, 3, 6, 8, 12]) {
     await sleep(s);
     if (w !== wish) {
       return;
@@ -36,6 +36,8 @@ export async function backIn(code) {
 export async function remake(game) {
   const w = newWish();
   status('again');
+  // after a reload only one map is here, and the host of a lobby may pick any
+  await Promise.all([G.maps.all?.(), G.variants.all?.()]).catch(() => {});
   for (const s of [1, 3, 6]) {
     await sleep(s);
     if (w !== wish) {
@@ -57,9 +59,17 @@ export async function remake(game) {
 
 // the page was closed or loaded again a moment ago, in a 1v1 with somebody
 const SEAT = 'kb.seat';
+// my own lobby with nobody else in it: the relay drops it with me, so loading the page again opens a new one
+const OWN_ROOM = 'kb.own';
 
 // On 'pagehide' in a 1v1: remember the seat.
 export function keepSeat() {
+  if (S?.tr && !S.on && S.hold && !S.tr.pub && !S.tr.ids.size && S.game !== 'den') {
+    try {
+      sessionStorage.setItem(OWN_ROOM, JSON.stringify({ code: S.tr.code, game: S.game, at: Date.now() }));
+    } catch {}
+    return;
+  }
   if (!duel() || !S.tr?.key || !S.tr.ids.size || !S.tr.snap || net.status === 'off') {
     return;
   }
@@ -88,6 +98,15 @@ export function keepSeat() {
 
 // After a load: go back to a 1v1 I was in. Gives false when there is none.
 export async function takeSeat() {
+  try {
+    const own = JSON.parse(sessionStorage.getItem(OWN_ROOM));
+    sessionStorage.removeItem(OWN_ROOM);
+    if (own && Date.now() - own.at < 120000 && location.hash === '#room=' + own.code) {
+      mark('');
+      remake(own.game);
+      return true;
+    }
+  } catch {}
   let o = null;
   try {
     o = JSON.parse(sessionStorage.getItem(SEAT));
@@ -103,6 +122,8 @@ export async function takeSeat() {
     return false;
   }
   G.setScreen('duel');
+  // the rematch may draw any map, also when the seat is gone and this becomes a plain join
+  Promise.all([G.maps.all?.(), G.variants.all?.()]).catch(() => {});
   const w = newWish();
   for (let i = 0; i < 9; i++) {
     status('again');

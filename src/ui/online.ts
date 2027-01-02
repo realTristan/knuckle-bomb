@@ -2,7 +2,7 @@
 // Fed by the 'net' and 'who' events of net.ts. Same on host and guest; host-only buttons are handled in ui/lobby.ts.
 
 import { blk, people } from './block.ts';
-import { $, C, H, T } from './dom.ts';
+import { $, C, H, T, el } from './dom.ts';
 import { ask, lobby, roomScreen } from './screens.ts';
 import { UI } from './state.ts';
 import { G, menu } from './ctx.ts';
@@ -30,7 +30,7 @@ const WHY = {
   'not found': 'No room with that code',
   version: 'Refresh the page',
   'old host': 'Ask the host to refresh the page',
-  many: 'Too many tries. Wait a minute',
+  many: 'Too many from here. Close other game tabs or wait',
   today: 'Online play is full for today',
   removed: 'You were taken out of that room',
   unavailable: 'Online play is not open yet',
@@ -113,7 +113,28 @@ export function joinCode(i) {
   }
   ask(() => net(() => G.net.join(c)));
 }
+// a small chip over everything while the line is bad: three bars, the last two gone
+let chip = null;
+function signal() {
+  const say = G.net?.weak || '';
+  if (!say && !chip) {
+    return;
+  }
+  if (!chip) {
+    chip = el('div', '');
+    chip.id = 'net-weak';
+    chip.setAttribute('role', 'status');
+    chip.innerHTML =
+      '<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 13h4v6H2z"/><path class="off" d="M10 8h4v11h-4zM18 2h4v17h-4z"/></svg><span></span>';
+    document.body.append(chip);
+  }
+  if (say) {
+    T(chip.lastChild, say);
+  }
+  H(chip, !say);
+}
 export function netLook() {
+  signal();
   const code = String(G.net?.code || '').slice(0, 5),
     room = G.net?.room,
     on = !!code && (G.online || !!room),

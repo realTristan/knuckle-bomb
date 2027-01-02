@@ -71,7 +71,9 @@ export interface Net {
   readonly map: string;
   readonly level: string;
   readonly opts: Options;
-  setOpts(): void;
+  setOpts(change?: Options): void;
+  readonly watchers: { id: string; name: string }[];
+  readonly weak: string;
   setBots(on: boolean): void;
   setLevel(): void;
   broadcast(type: string, data: any): void;
@@ -210,6 +212,8 @@ export interface Party {
   again(): boolean;
   nextMap(): string | undefined;
   esc(): boolean;
+  snapshot(): any;
+  restore(s: any): void;
 }
 
 declare module './game.ts' {

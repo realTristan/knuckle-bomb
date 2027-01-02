@@ -7,7 +7,7 @@ import { CONTROL } from './schema.ts';
 import { who, admit } from './peers.ts';
 import { S, now, live, duel } from './session.ts';
 import { status, net } from './api.ts';
-import { tellLobby, toLobby } from './room.ts';
+import { toLobby } from './room.ts';
 import { kindOf, applySync, restore } from './sync.ts';
 import { bad, soft, doubt } from './receive.ts';
 
@@ -18,6 +18,10 @@ const LOBBY_SETTLE_MS = 1500;
 
 /** hello: who they are, how they look, which version they run */
 function onHi(p, d) {
+  // Careful: one frame held 80 of them and each was answered with a frame, which got the host thrown off the relay
+  if (!p.guard.rate('hi', '')) {
+    return;
+  }
   const fresh = !p.hi;
   p.hi ||= d;
   p.hi.rank = d.rank;
@@ -32,7 +36,7 @@ function onHi(p, d) {
   if (live() && G.isHost) {
     admit(p);
   } else if (S.hold && !S.tr.pub) {
-    tellLobby();
+    S.tell = true; // tick() says the lobby, two a second at most
   }
   if (!S.on) {
     G.local('lobby');
@@ -50,6 +54,12 @@ function onLobby(p, d) {
   }
   if (S.on || S.hold) {
     return;
+  }
+  // a lost line left me playing on with bots, and the room I got back into is waiting in its lobby
+  if (G.mode !== 'menu') {
+    S.starting = true;
+    G.leave();
+    S.starting = false;
   }
   S.lobby = true;
   S.nobots = !d.bots;

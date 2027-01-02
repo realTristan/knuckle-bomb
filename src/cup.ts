@@ -171,6 +171,10 @@ function apply(s) {
   if (C && s.n <= C.n) {
     return;
   }
+  // somebody who came after the draw is in no bracket, say so once
+  if (!C && !s.l.includes(G.me)) {
+    G.ui?.toast?.('Watching. You play in the next one');
+  }
   C = { l: [...s.l], w: [...s.w], k: s.k, at: s.at, n: s.n };
   T = tree(C.l, C.w);
   gone = 0;

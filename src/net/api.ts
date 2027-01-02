@@ -28,6 +28,8 @@ import {
   live,
   OWN,
   newWish,
+  now,
+  modeOf,
   hi,
 } from './session.ts';
 import { enter } from './join.ts';
@@ -171,9 +173,15 @@ export const net: Net = (G.net = {
     if (!S?.hold || S.tr.pub || duel() || !['match', 'horror', 'zombie', 'cup'].includes(g)) {
       return;
     }
+    // a room that kept the rules of a host who left keeps them: only what was picked changes
+    const k = S.kept;
+    S.kept = k && {
+      level: k.level,
+      size: k.size,
+      opts: g === 'match' && S.game === 'match' && k.opts ? forMode({ ...k.opts, kind: G.save.data.set.kind }, g) : null,
+    };
     S.game = net.last = g;
     S.map = '';
-    S.kept = null;
     tellLobby();
     G.local('lobby');
   },
@@ -241,10 +249,11 @@ export const net: Net = (G.net = {
     }
     return S.tr.id === S.tr.host ? myOpts() : S.opts || FULL;
   },
-  setOpts() {
+  // change: only what was picked. Careful: the kept rules were dropped whole, and one switch changed the mode
+  setOpts(change) {
     if (S?.hold) {
-      if (S.kept) {
-        S.kept.opts = null;
+      if (S.kept?.opts) {
+        S.kept.opts = forMode({ ...S.kept.opts, ...change }, modeOf(S.game));
       }
       tellLobby();
       G.local('lobby');
@@ -266,6 +275,29 @@ export const net: Net = (G.net = {
       tellLobby();
       G.local('lobby');
     }
+  },
+  // people only looking on: no body and no seat, but they can be blocked
+  get watchers() {
+    return live() ? [...S.peers.values()].filter((p) => p.hi?.view).map((p) => ({ id: p.id, name: nameOf(p.hi.n) })) : [];
+  },
+  // nothing has come for a while: '', 'Weak signal' or 'Reconnecting'
+  get weak() {
+    if (net.status === 'again') {
+      return 'Reconnecting';
+    }
+    if (!S?.tr || (!S.on && !net.room)) {
+      return '';
+    }
+    if (S.trying) {
+      return 'Reconnecting';
+    }
+    const host = S.tr.host === S.tr.id ? null : S.peers.get(S.tr.host);
+    // the host hears the relay (a pong), a guest hears the host: a frame twice a second, every 2.5 s in a lobby
+    let quiet = S.tr.heard ? (performance.now() - S.tr.heard) / 1000 : 0;
+    if (host) {
+      quiet = now() - host.last;
+    }
+    return quiet > (S.on ? 3 : 4.5) ? 'Weak signal' : '';
   },
   broadcast(t, d) {
     if (!live() || S.view || !OWN(EVENTS, t) || (t === 'hit' && d.by == null)) {

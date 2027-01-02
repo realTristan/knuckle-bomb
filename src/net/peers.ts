@@ -5,6 +5,7 @@
 import { closed } from './api.ts';
 import { G, makePlayer, clamp } from '../core.ts';
 import { Guard } from './guard.ts';
+import { CONTROL } from './schema.ts';
 import { MAX } from './transport.ts';
 import { net } from './api.ts';
 import { nameOf, S, blocked, now, duel, humans, seats, alone, live, playersLeft, duelish, left } from './session.ts';
@@ -46,6 +47,25 @@ export function peer(id) {
   return p;
 }
 
+// The game as it stands. Too big for its schema, it would be a broken message and the newcomer would get nothing,
+// so the parts that matter least are left out
+function whole() {
+  const d = { world: G.world?.state?.() ?? null, mods: collect() },
+    fits = (o) => CONTROL.init(JSON.parse(JSON.stringify(o))) !== undefined;
+  if (fits(d)) {
+    return d;
+  }
+  console.warn('init does not fit its schema: ' + JSON.stringify(d).length + ' characters');
+  const less = { world: d.world, mods: { ...d.mods } };
+  for (const k of ['den', 'party', 'props', 'weapons', 'powers', 'vehicles']) {
+    delete less.mods[k];
+    if (fits(less)) {
+      return less;
+    }
+  }
+  return d;
+}
+
 // host: let somebody in
 export function admit(p) {
   if (!p.hi || blocked.has(p.id)) {
@@ -59,7 +79,7 @@ export function admit(p) {
     p.initAt = now();
     sync();
     pump(true);
-    S.tr.send(frame(null, [['init', { world: G.world?.state?.() ?? null, mods: collect() }]]), p.id);
+    S.tr.send(frame(null, [['init', whole()]]), p.id);
     return;
   }
   if (!G.players.has(p.id)) {
@@ -88,7 +108,7 @@ export function admit(p) {
   sync();
   pump(true);
   // duel.js stops the round while I collect, if it did not see the break before. Only then is the wait over
-  S.tr.send(frame(null, [['init', { world: G.world?.state?.() ?? null, mods: collect() }]]), p.id);
+  S.tr.send(frame(null, [['init', whole()]]), p.id);
   S.waiting = false;
 }
 
