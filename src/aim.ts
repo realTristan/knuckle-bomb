@@ -1,6 +1,10 @@
 // Aim help for people without a mouse. Three parts, all scaled by G.input.assist (0 = nothing happens):
 // the view turns slower near a target, follows a little of its movement while you move or look, and starting
 // to fire closes a small gap. Also decides when auto fire pulls the trigger.
+// Called by player/update.ts each frame for my own monke only; nothing of it is sent. State: the target and timers
+// below, cleared by reset() at every teleport. input/frame.ts decides I.assist (0 with a mouse).
+// Careful: a new kind of thing that can be hit (G.targets) is aimed at too; things that must not be (dud, decoys of a
+// friend) are filtered in list(). A mode where only some may be shot (Horror) must be handled there.
 import { G, V, clamp } from './core.ts';
 import { eyeOf, rayPlayer, friend } from './weapons/util.ts';
 
@@ -28,6 +32,7 @@ let target = null,
   autoW = '';
 
 const turn = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+/** Forget the target and timers: at every teleport or spawn of my own monke. */
 export function reset() {
   seen.clear();
   all.length = 0;
@@ -157,6 +162,7 @@ function pick(dt) {
 
 // called once a frame before the look is applied. Returns what to add to the view: { yaw, pitch }, and scales I.lookX and I.lookY
 const out = { yaw: 0, pitch: 0, slow: 1 };
+/** Once a frame before the look is applied: how much to turn the view for me (also pulls the trigger for auto fire). */
 export function aim(me, I, dt) {
   out.yaw = out.pitch = 0;
   out.slow = 1;
@@ -277,6 +283,7 @@ function trigger(me, D, dt) {
     G.input.fireHit = true;
   }
 }
+/** True while auto fire holds the trigger; player/update.ts copies it into I.fire. */
 export const firing = () => auto;
 // for the tests
 export const state = () => ({ target, auto });

@@ -38,6 +38,7 @@ export function brain(p) {
   return b;
 }
 
+/** Reset all that must not survive a death or a new match. */
 export function fresh(b) {
   clean(b.body);
   b.seen.clear();

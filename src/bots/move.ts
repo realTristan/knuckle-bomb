@@ -99,6 +99,7 @@ export function feel(p, b, c) {
   }
 }
 
+/** Every frame: turn goal, path and fight into the wishes of the body. */
 export function steer(p, b, dt, foe) {
   const c = b.body;
   c.x = c.z = 0;

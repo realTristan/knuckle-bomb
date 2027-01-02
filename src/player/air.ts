@@ -8,6 +8,7 @@ import { T } from './tuning.ts';
 import { boost, jetTime } from './update.ts';
 import { leave } from './life.ts';
 
+/** One step off the ground. */
 export function inAir(dt, push, jumpKey, grav, s) {
   const v = S.P.v,
     h = Math.hypot(v.x, v.z);
@@ -107,6 +108,7 @@ export function inAir(dt, push, jumpKey, grav, s) {
   } // tired arms still slow the fall
 }
 
+/** One step trapped in a bubble: jumping six times pops it. */
 export function inBubble(dt) {
   const v = S.P.v;
   a.climbing = S.P.jet = a.sliding = false;

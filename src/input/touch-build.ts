@@ -7,6 +7,7 @@ import type { TouchButton } from './touch-buttons.ts';
 import { pause } from './pointerlock.ts';
 import { cycle } from './weapons.ts';
 
+/** Once, on phones: make the style, stick, buttons and finger handlers. */
 export function buildTouch() {
   const { ink, panel, pink, yel } = G.PAL;
   const css = document.createElement('style');

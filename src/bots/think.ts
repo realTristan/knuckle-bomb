@@ -71,6 +71,7 @@ function plan(p, b) {
   }
 }
 
+/** Ten times a second for each living bot. */
 export function think(p, b) {
   const foe0 = G.target(b.target);
   if (foe0 && !foe0.alive) {

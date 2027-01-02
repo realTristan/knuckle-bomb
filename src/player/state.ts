@@ -92,13 +92,16 @@ export function clean() {
 
 export const death = { on: false, t: 0, by: null, yaw: 0, pitch: -0.3, p: V(), own: 0 };
 
+/** Is my status (ice, bubble, dance...) still on. */
 export const has = (k) => S.P.st[k] > G.time;
 
+/** A sound of my own monke. */
 export const snd = (n, vol = 1, pitch = 1) => {
   const o = { vol, pitch, own: true };
   G.audio?.play?.(n, o);
 };
 
+/** Move the sideways speed towards x,z by at most max. */
 export const toward = (v, x, z, max) => {
   const dx = x - v.x,
     dz = z - v.z,
@@ -108,6 +111,7 @@ export const toward = (v, x, z, max) => {
   v.z += dz * k;
 };
 
+/** Keep the direction, set my sideways speed. */
 export function setSpeed(s) {
   const v = S.P.v,
     h = Math.hypot(v.x, v.z);

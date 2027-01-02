@@ -8,6 +8,7 @@ import { dust } from './effects.ts';
 import { boost } from './update.ts';
 import { slam } from './slam.ts';
 
+/** One step on the floor: dance hop, jump, water slide, slide or run. */
 export function onGround(dt, push, ice, stunned) {
   const v = S.P.v;
   let h = Math.hypot(v.x, v.z);
@@ -93,6 +94,7 @@ export function onGround(dt, push, ice, stunned) {
   }
 }
 
+/** Leave the ground; bigger right after a slam, faster on timed hops. */
 export function jump(h, push) {
   const v = S.P.v;
   const big = a.slamT < 0.3;
@@ -139,6 +141,7 @@ export function boing(fall, jumpKey) {
   return true;
 }
 
+/** Feet touch down: refill, sound, dip, and finish a slam. */
 export function land(v, s) {
   S.P.landT = G.time;
   S.P.landV = Math.max(0, v);

@@ -6,6 +6,7 @@ import { less as calm } from '../comfort.ts';
 import { S, a, ease, wall, prev, dir, tmp, to, low } from './state.ts';
 import { STEP, T } from './tuning.ts';
 
+/** Place the first person camera for this frame, between the last two physics steps. */
 export function camera(raw, _dt) {
   const cam = G.cam,
     set = G.save.data.set,
@@ -135,6 +136,7 @@ export function cut(d) {
 // the setting is the sideways view on a 4:3 screen, as in most shooters
 const RAD = Math.PI / 180;
 
+/** Field of view from the setting, the screen shape, speed and zoom. */
 export function lens(add) {
   const cam = G.cam,
     set = clamp(G.save.data.set.fov || 85, 50, 120);

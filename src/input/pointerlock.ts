@@ -29,6 +29,7 @@ export function lock() {
   }
 }
 
+/** Give the mouse back to the browser, on purpose (no pause). */
 export function unlock() {
   clearTimeout(S.retry);
   if (document.pointerLockElement) {
@@ -54,6 +55,7 @@ export function cursor(on) {
   }
 }
 
+/** The browser refused the lock: try once more or steer without it. */
 export function lockFailed(e?) {
   if (!S.trying) {
     return;
@@ -75,6 +77,7 @@ export function lockFailed(e?) {
   S.canvas.style.cursor = S.refused && !G.input.free ? 'none' : '';
 }
 
+/** The lock came or went; losing it unasked opens the pause screen. */
 export function lockChange() {
   S.trying = false;
   const on = document.pointerLockElement == S.canvas,

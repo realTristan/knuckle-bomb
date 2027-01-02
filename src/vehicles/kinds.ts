@@ -132,6 +132,7 @@ export const WHAT = {
   mech: 'Mech: smash and missiles',
 };
 
+/** The kind with a capital letter. */
 export const title = (k) => k[0].toUpperCase() + k.slice(1);
 
 export const COLOUR = { mech: '#ffb01f', boat: '#ff5a3c', buggy: '#ff8a1e', tank: '#ee2f78', chopper: '#23a99b' };

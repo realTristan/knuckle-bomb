@@ -32,16 +32,22 @@ export const C = V();
 
 export const aim = V();
 
+/** Is the status (ice, bubble, dance...) still on. */
 export const has = (p, k) => p.st[k] > G.time;
 
+/** Shortest way round from angle a to b. */
 export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
+/** A real bot, not a practice dummy. */
 export const isBot = (p) => p.bot && !p.dummy;
 
+/** Distance seen from above. */
 export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** A random number around 0, mostly small. */
 export const gauss = () => (Math.random() + Math.random() + Math.random()) * 2 - 3;
 
+/** Which chaos event is on or coming, or empty. */
 export function chaosKind() {
   return G.chaos?.active?.k || G.chaos?.warn?.k || '';
 }
@@ -49,8 +55,10 @@ export function chaosKind() {
 // a duel: one careful opponent, as good as the person in front of it
 export const dueling = () => G.mode == 'duel';
 
+/** Seen within the last `ago` seconds. */
 export const visible = (b, id, ago = 0.3) => G.time - (b.seen.get(id) ?? -99) < ago;
 
+/** How good this bot is now, 0 to about 1. */
 export const smart = (b) =>
   (dueling()
     ? clamp(G.save.data.duelSkill ?? 0.35, 0.05, 0.95)
@@ -61,4 +69,5 @@ export const smart = (b) =>
 // an easy bot does not go for the last bit of a person
 export const spare = (q) => !q.bot && q.hp < level().mercy;
 
+/** Reloading or out of shots. */
 export const dry = (p) => (G.weapons.reloading?.(p) ?? -1) >= 0 || (!!G.weapons.defs?.[p.w]?.clip && p.ammo[p.w] === 0);

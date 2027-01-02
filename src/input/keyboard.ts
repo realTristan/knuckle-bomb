@@ -13,6 +13,7 @@ const typing = (e) => {
   return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 };
 
+/** The key listener of playing: remember held keys, turn fresh presses into actions. */
 export function keydown(e) {
   if (!G.canPlay() || typing(e)) {
     return;
@@ -53,6 +54,7 @@ export function keydown(e) {
   }
 }
 
+/** What one fresh key or mouse button means. */
 export function press(code) {
   const a = actionOf(code);
   if (!a) {

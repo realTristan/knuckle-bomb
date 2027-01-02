@@ -253,6 +253,7 @@ export function salvo(v, p, d, to) {
   }
 }
 
+/** Send the next missile of a salvo. */
 export function swarm(v, dt) {
   const s = v.salvo;
   if (!s || (s.t -= dt) > 0) {

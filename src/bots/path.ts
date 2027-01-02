@@ -5,6 +5,7 @@ import { S, chaosKind, flat, A } from './state.ts';
 import { firm } from './move.ts';
 import { level } from './table.ts';
 
+/** Ask nav for a way to the goal. At most one bot per frame, searching costs time. */
 export function findPath(p, b) {
   if (S.paths > 0) {
     return;

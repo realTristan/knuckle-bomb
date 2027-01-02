@@ -76,6 +76,7 @@ export function build(kind) {
   return Object.assign(m, { g });
 }
 
+/** Vehicle number i of this kind now stands here, brand new (makes or reuses the model). */
 export function place(i, kind, p, yaw) {
   let v = list.find((q) => q.i == i);
   if (v && v.kind != kind) {
@@ -107,6 +108,7 @@ export function place(i, kind, p, yaw) {
   return v;
 }
 
+/** Kinds whose rider always looks where they go. */
 export const faced = (v) => v.kind == 'buggy' || v.kind == 'boat'; // the rider looks where it goes
 
 function fresh(v) {
@@ -192,6 +194,7 @@ function fresh(v) {
   pose(v, 0);
 }
 
+/** Remove a vehicle and its model for good. */
 export function drop(v) {
   const i = list.indexOf(v);
   if (i >= 0) {

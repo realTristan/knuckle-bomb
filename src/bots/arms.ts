@@ -3,6 +3,7 @@ import { WEAPONS, G, rr } from '../core.ts';
 import { chaosKind, aim } from './state.ts';
 import { level, TIP } from './table.ts';
 
+/** Called when thinking: swap to the gun of the load that suits the distance d (not too often). */
 export function weaponFor(p, b, d) {
   if (WEAPONS[p.w]?.power || chaosKind() == 'minigun' || G.time < b.swapT) {
     return;
@@ -34,12 +35,14 @@ export function weaponFor(p, b, d) {
 // streak items: out only while they can be used, or a bot would stand there unarmed
 export const usable = (p, d) => !!p.power && !WEAPONS[p.w]?.power && d >= (TIP[p.power]?.min || 0);
 
+/** Get the streak item into the hands, and note when. */
 export function takeOut(p, b) {
   if (G.weapons.power?.(p)) {
     b.outT = G.time;
   }
 }
 
+/** Each think: use a held streak item at a good moment, or put it away again. */
 export function streak(p, b) {
   // the mech is called down at the bot's own feet, with or without somebody near
   if (p.power == 'mechdrop') {

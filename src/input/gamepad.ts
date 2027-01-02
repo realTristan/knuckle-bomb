@@ -32,6 +32,7 @@ function stickButton() {
   return 0;
 }
 
+/** Every frame: read the pad, press buttons for the game or for the menu. */
 export function pollPad(play) {
   if (pad.i < 0) {
     return;

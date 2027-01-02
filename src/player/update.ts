@@ -14,6 +14,7 @@ import { deadCam } from './deadcam.ts';
 import { fling } from './fling.ts';
 import { step } from './step.ts';
 
+/** Run speed factor from power ups and upgrades. */
 export const boost = (p) => run(p) * feetOf(p);
 
 /** Every frame: move my monke and place the camera, unless something else owns the camera right now. */

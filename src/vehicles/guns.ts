@@ -105,6 +105,7 @@ function muzzleAt(v, n) {
     .add(v.p);
 }
 
+/** Fire what the driver holds down; run by the owner of the driver. */
 export function trigger(v, p, o, dt) {
   v.gunT -= dt;
   v.bombT -= dt;
@@ -197,6 +198,7 @@ export function bullet(v, p, dmg, real = true) {
   }
 }
 
+/** Launch a shell, bomb or missile (from a gun message, on every screen). */
 export function shoot(v, p, d, by, at = null, spot = null) {
   let s = shells.find((q) => !q.on);
   if (!s) {
@@ -246,6 +248,7 @@ export function shoot(v, p, d, by, at = null, spot = null) {
   }
 }
 
+/** Move all shells; the owner of the shooter explodes them. */
 export function flyShells(dt) {
   for (const s of shells) {
     if (!s.on) {

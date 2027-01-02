@@ -4,6 +4,7 @@ import { clamp, G, arr, V } from '../core.ts';
 import { a, S, low, to } from './state.ts';
 import { T } from './tuning.ts';
 
+/** The moment a ground slam hits: effects for everybody and damage around. */
 export function slam(drop, s) {
   a.slam = 0;
   a.slamT = 0;

@@ -77,6 +77,7 @@ function addBot() {
   G.local('join', { id: p.id });
 }
 
+/** Take a bot out of the match, telling the others through join and gone. */
 export function remove(id) {
   const p = G.players.get(id);
   if (!p || !p.bot) {
@@ -112,6 +113,7 @@ export function fill(n) {
   }
 }
 
+/** The practice targets on the spots the map names. */
 export function addDummies() {
   const spots = S.W?.spots || {},
     list = [];

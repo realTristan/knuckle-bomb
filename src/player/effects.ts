@@ -39,10 +39,12 @@ export function slamLook(p, k, r, id) {
   }
 }
 
+/** Puff where a hand slapped a surface. */
 export function slapLook(p) {
   dust(p, 5, 3);
 }
 
+/** n puffs of dust spreading from p. */
 export function dust(p, n, speed) {
   if (!G.fx?.puff) {
     return;

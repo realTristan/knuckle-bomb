@@ -32,6 +32,7 @@ export function dust(v, n, wheels?) {
   }
 }
 
+/** Put the model where the vehicle is, with lean, bounce, turret and smoke. */
 export function pose(v, dt) {
   const m = v.m,
     K = v.K,

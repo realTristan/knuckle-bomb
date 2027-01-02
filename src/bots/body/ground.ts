@@ -4,6 +4,7 @@ import { spring, run as boost } from '../../powerups.ts';
 import { G } from '../../core.ts';
 import { setSpeed, leave, has, toward } from './state.ts';
 
+/** Leave the ground, with the bigger jump right after a slam and speed for timed hops. */
 export function jump(p, c, h, push) {
   const v = p.v,
     big = c.slamT < 0.3;
@@ -21,6 +22,7 @@ export function jump(p, c, h, push) {
   leave(p, c);
 }
 
+/** One step on the floor: slide, jump or run towards the wish. */
 export function onGround(p, c, dt, x, z, push, ice, stunned) {
   const v = p.v;
   let h = Math.hypot(v.x, v.z);

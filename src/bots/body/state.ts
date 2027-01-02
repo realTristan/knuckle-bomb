@@ -10,8 +10,10 @@ export const eye = V();
 
 export const grab = V();
 
+/** A sound of a bot, heard at its place. */
 export const snd = (n, p, vol = 1, pitch = 1) => G.audio?.play?.(n, { p, vol, pitch });
 
+/** Is the status (ice, bubble, dance...) still on. */
 export const has = (p, k) => p.st[k] > G.time;
 
 // wishes: x z (a direction up to 1 long), jump (once), jet (hold), slide (hold), slam (once)
@@ -86,6 +88,7 @@ export function clean(c) {
   c.last.set(0, 0, 0);
 }
 
+/** Move the sideways speed towards x,z by at most max. */
 export const toward = (v, x, z, max) => {
   const dx = x - v.x,
     dz = z - v.z,
@@ -95,6 +98,7 @@ export const toward = (v, x, z, max) => {
   v.z += dz * k;
 };
 
+/** Keep the direction, set the sideways speed. */
 export function setSpeed(v, s) {
   const h = Math.hypot(v.x, v.z);
   if (h > 0.01) {
@@ -103,6 +107,7 @@ export function setSpeed(v, s) {
   }
 }
 
+/** Note that the body left the ground (no coyote jump after this). */
 export function leave(p, c) {
   p.ground = false;
   c.coyote = 0;

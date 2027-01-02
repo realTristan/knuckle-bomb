@@ -25,6 +25,7 @@ export function floorUnder(v) {
   return Math.max((f + b) / 2, S.W.ground(v.p.x, v.p.z, top));
 }
 
+/** Tip the nose with the ground or the fall. */
 export function slope(v, ground, dt) {
   const L = v.len * 2,
     want = ground ? Math.atan2(clamp(v.gf - v.gb, -2, 2), L) : clamp(v.v.y * 0.022, -0.45, 0.35);
@@ -35,6 +36,7 @@ export function slope(v, ground, dt) {
 // softly and early, and gives back how hard the vehicle leans on it (0..1)
 export const press = { x: 0, z: 0, k: 0 };
 
+/** Keep the whole body inside the map, softly. */
 export function edge(v, dt) {
   const K = v.K,
     fx = K.len * Math.abs(fwd.x) + K.rad + 0.1,
@@ -82,6 +84,7 @@ export function turnIn(v, dir, steer, dt) {
   return v.edgeSide * k * k * clamp((0.3 - inward) * 3, 0, 1) * (v.kind == 'tank' ? 1.7 : 3) * dt;
 }
 
+/** One step of a buggy or tank. */
 export function roll(v, p, o, dt) {
   const K = v.K,
     tank = v.kind == 'tank',

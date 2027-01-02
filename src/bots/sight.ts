@@ -28,6 +28,7 @@ function withDecoys(p) {
   return l;
 }
 
+/** Update what this bot has seen: its target each time, everybody else in turn. */
 export function look(p, b) {
   // the target every time, everybody else in turn
   const list = withDecoys(p);
@@ -66,6 +67,7 @@ function freshness(ago: number, L) {
   return ago < 4 * L.memory ? 20 : 0;
 }
 
+/** Pick the foe by distance, sight, who hurt it and how many others are on it. */
 export function choose(p, b) {
   let best = null,
     top = -1e9;

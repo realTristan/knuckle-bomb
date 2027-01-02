@@ -155,6 +155,7 @@ export function bump(dt) {
   }
 }
 
+/** Run over whoever is in the way; run by the screen that moves the vehicle. */
 export function squash(v, p) {
   const sp = Math.hypot(v.v.x, v.v.z),
     tank = v.kind == 'tank';

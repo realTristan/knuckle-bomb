@@ -36,6 +36,7 @@ export function climb(p, c, dt, x, z) {
   p.jet = false;
 }
 
+/** Jump while climbing: a big pull up the same wall. */
 export function leapUp(p, c) {
   const v = p.v;
   c.jump = c.climbing = false;
@@ -46,6 +47,7 @@ export function leapUp(p, c) {
   snd('fling', p.p, 0.5, 1.3);
 }
 
+/** Keep running along a wall while fast enough; true when it did. */
 export function wallRun(p, c, dt, x, z, push, grav) {
   const v = p.v,
     tx = -c.wall.z,
@@ -77,6 +79,7 @@ export function wallRun(p, c, dt, x, z, push, grav) {
   return true;
 }
 
+/** Kick off a wall towards the wish. */
 export function wallJump(p, c, x, z) {
   const v = p.v,
     w = c.wall,

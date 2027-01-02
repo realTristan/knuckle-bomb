@@ -172,6 +172,7 @@ function boing(p, c, fall) {
   return true;
 }
 
+/** Touching the ground or water; finishes a slam with its damage. */
 export function land(p, c, fall, s) {
   c.groundT = 0;
   p.fuel = Math.min(1, p.fuel + 0.15);

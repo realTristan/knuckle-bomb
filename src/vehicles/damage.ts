@@ -37,6 +37,7 @@ export function hurt(v, dmg, o: HurtBy = {}) {
   say('hurt', v, { hp: Math.round(Math.min(dmg, 400)), by: by ?? null });
 }
 
+/** A vehicle blows up, on every screen. */
 export function wreck(v, d) {
   const p = v.p.clone(),
     rider = v.driver && P(v.driver),

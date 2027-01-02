@@ -17,6 +17,7 @@ function aimHeight(p, b, D, foe) {
   return foe.zombie ? height(foe) : 1.3;
 }
 
+/** Every frame: turn towards the foe (or where it walks) and fire in bursts. */
 export function shoot(p, b, dt, foe) {
   const L = level(),
     D = G.weapons.defs?.[p.w],

@@ -6,6 +6,7 @@ import { jump } from './ground.ts';
 import { leapUp, wallJump, edgeNear, climb, wallRun } from './walls.ts';
 import { toward, snd, leave } from './state.ts';
 
+/** One step off the ground. */
 export function inAir(p, c, dt, x, z, push, grav, limp) {
   const W = G.world,
     v = p.v,
@@ -91,6 +92,7 @@ export function inAir(p, c, dt, x, z, push, grav, limp) {
 // the walls, as js/player.js has them
 const strength = () => (G.mode == 'horror' ? 1.2 : T.climb);
 
+/** One step trapped in a bubble: float up slowly. */
 export function inBubble(p, c, dt) {
   const v = p.v;
   c.climbing = p.jet = c.sliding = false;

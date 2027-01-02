@@ -38,6 +38,7 @@ export function moveName(is: {
   return is.ground ? 'ground' : 'air';
 }
 
+/** One physics step of my monke. */
 export function step(dt) {
   const I = G.input,
     v = S.P.v,

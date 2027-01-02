@@ -51,6 +51,7 @@ export const IDLE: Order = { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, 
 
 const mine = { ...IDLE };
 
+/** What whoever drives wants now: my keys, or a bot order. */
 export function control(p) {
   if (!p) {
     return IDLE;

@@ -6,6 +6,7 @@ import { clipOf } from '../upgrades.ts';
 import { touch, S } from './state.ts';
 import { LAMP, PUPPET, ICON, LABEL, ALT, HORN } from './touch-icons.ts';
 
+/** Show the buttons only while playing; hiding lets go of all fingers. */
 export function showTouch() {
   if (!touch.el) {
     return;
@@ -82,6 +83,7 @@ function dressPower(as: string | false) {
   b.setAttribute('aria-label', look[1]);
 }
 
+/** Every frame on a phone: which buttons show and what they say. */
 export function touchLook() {
   const p = G.self(),
     ride = !!G.vehicles?.of?.(G.me);

@@ -100,6 +100,7 @@ function group(p) {
   return mid.copy(G.world.map?.hold || G.world.spawns[0]);
 }
 
+/** The whole of thinking in Zombies. */
 export function guard(p, b) {
   const Z = G.zombies,
     foe = mark(p, b),

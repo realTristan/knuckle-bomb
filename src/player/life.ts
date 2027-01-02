@@ -22,6 +22,7 @@ export function reset(G, mode) {
   }
 }
 
+/** Put me at p with nothing left over from before. */
 export function teleport(p, yaw) {
   S.P = G.self();
   if (!S.P) {
@@ -69,6 +70,7 @@ export function knock(v) {
   a.loose = 0.25;
 }
 
+/** Note that I left the ground. */
 export function leave() {
   S.P.ground = false;
   a.coyote = 0;

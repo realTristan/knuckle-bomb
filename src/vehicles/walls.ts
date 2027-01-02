@@ -43,6 +43,7 @@ export function shove(v, disc, x, y, z, h, n, dt) {
   return Math.max(0, -(v.v.x * n.x + v.v.z * n.z));
 }
 
+/** Take away the speed into a surface with normal n; bounce > 1 throws it back. */
 export function stop(v, n, bounce) {
   const into = -(v.v.x * n.x + v.v.z * n.z);
   if (into <= 0) {

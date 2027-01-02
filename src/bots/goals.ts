@@ -13,6 +13,7 @@ export function aimFor(p, b, k, x, y, z, secs) {
   b.want = true;
 }
 
+/** Try a few random places and go to the one test() likes best. */
 export function wander(p, b, k, test, secs) {
   let best = null,
     top = -1e9;
@@ -47,6 +48,7 @@ export function powerFor(p, far, only?) {
   return best;
 }
 
+/** Free for all: choose what to do next, most urgent first. */
 export function decide(p, b, foe) {
   const L = level(),
     R = G.rules,

@@ -11,6 +11,7 @@ export const near = (p, v, d) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < d &&
 // a machine its caller may be pulled into
 export const called = (v, id) => v.owner === id && v.K.once && !v.driver && !v.dead && S.now - v.bornT < 6;
 
+/** Close enough to be pulled into a called down mech. */
 export const inReach = (p, v) => Math.hypot(p.p.x - v.p.x, p.p.z - v.p.z) < 12 && Math.abs(p.p.y - v.p.y) < 10;
 
 // why this one cannot get into anything right now, '' when it can
@@ -155,6 +156,7 @@ function overboard(v, s) {
   return null;
 }
 
+/** Make id the driver (from the own message). */
 export function seat(v, id) {
   const old = of(id);
   if (old) {
@@ -190,6 +192,7 @@ export function seat(v, id) {
   G.input?.rumble?.(0.3, 80);
 }
 
+/** Nobody drives it any more. */
 export function unseat(id) {
   const v = of(id);
   if (!v) {
@@ -203,6 +206,7 @@ export function unseat(id) {
   }
 }
 
+/** Put a player who left or lost their vehicle into the air above it. */
 export function popOut(p, at, v, yaw) {
   if (p.id == G.me && G.player?.teleport) {
     G.player.teleport(at, p.yaw ?? yaw);

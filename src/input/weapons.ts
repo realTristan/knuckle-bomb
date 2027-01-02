@@ -2,6 +2,7 @@
 import { G } from '../core.ts';
 import { tap } from './state.ts';
 
+/** Take weapon number i of my load. */
 export function pickWeapon(i) {
   const me = G.self(),
     k = me?.load[i];
@@ -14,6 +15,7 @@ export function pickWeapon(i) {
   }
 }
 
+/** Next or previous weapon; honks in a vehicle. */
 export function cycle(n) {
   const p = G.self();
   // nothing to swap in a ride: these buttons are its horn

@@ -30,6 +30,7 @@ function laneFor(b, v) {
   }
 }
 
+/** Every frame while a bot sits in a vehicle: aim, steer, shoot, and get out when stuck or done. */
 export function drive(p, b, v, dt, foe) {
   b.rideT += dt;
   p.jet = p.firing = false;

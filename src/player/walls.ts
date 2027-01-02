@@ -9,8 +9,10 @@ import { slapLook } from './effects.ts';
 // nobody gets away over a roof in horror
 export const strength = () => (G.mode == 'horror' ? 1.2 : T.climb);
 
+/** Pressing forward into the wall I touch. */
 export const facesWall = () => G.input.fwd > 0.3 && -(wish.x * wall.x + wish.z * wall.z) > 0.4;
 
+/** A ledge just above that can be pulled over, even with tired arms. */
 export function edgeNear(s) {
   const d = S.P.r * s + 0.5,
     x = S.P.p.x - wall.x * d,
@@ -108,6 +110,7 @@ export function wallRun(dt, push, grav) {
   return true;
 }
 
+/** Kick off the wall towards where I look. */
 export function wallJump(s) {
   const v = S.P.v,
     k = Math.max(0.45, 1 - a.wallJumps * 0.14),
@@ -146,12 +149,14 @@ export function wallJump(s) {
   slapLook(tmp);
 }
 
+/** Draw a hand at p for t seconds (others see it too). */
 export function handAt(p, t) {
   S.P.grab = grabV.copy(p);
   S.P.grabHand = a.hand > 0 ? 'R' : 'L';
   a.grabT = t;
 }
 
+/** Next hand hold while climbing. */
 export function pull(s) {
   a.hand = -a.hand;
   const side = a.hand * 0.38 * s;

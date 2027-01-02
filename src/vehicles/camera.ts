@@ -13,6 +13,7 @@ const RAD = PI / 180;
 const buried = (q) =>
   Math.abs(q.x) < (S.W.map?.bx ?? 36) && Math.abs(q.z) < (S.W.map?.bz ?? 36) && S.W.solid(q.x, q.y, q.z);
 
+/** Every frame while I ride: follow from behind, pulled in by walls. */
 export function chase(v, p, raw) {
   const C = G.cam,
     I = G.input,

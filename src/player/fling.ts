@@ -18,6 +18,7 @@ const REACH = [
   [1, 0, 1],
 ];
 
+/** Try to fling; false when nothing is in reach, no charge is left or something holds me. */
 export function fling() {
   S.P = G.self();
   if (!S.P?.alive || !G.canPlay() || S.P.stun > 0 || has('bubble') || has('ice') || a.flingCd > 0) {

@@ -5,6 +5,7 @@ import { blocked } from './sight.ts';
 import { aimFor, wander } from './goals.ts';
 import { level, THINK } from './table.ts';
 
+/** Pick a spot near p that is hidden from the foe (hide) or sees it; false when none was found. */
 export function place(p, b, foe, hide) {
   const want = clamp((G.weapons.defs?.[p.w]?.range || 20) * 0.42, 5, 15);
   let best = null,
@@ -31,6 +32,7 @@ export function place(p, b, foe, hide) {
   return true;
 }
 
+/** The duel version of goals.decide: open fight, cover, peek. */
 export function tactics(p, b, foe) {
   if (!foe) {
     b.hid = 0;

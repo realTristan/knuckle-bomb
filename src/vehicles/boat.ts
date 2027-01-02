@@ -62,6 +62,7 @@ function hull(v, end, dt) {
   return Math.max(0, into);
 }
 
+/** One step of a boat. */
 export function sail(v, p, o, dt) {
   const K = v.K;
   if (!isFinite(v.p.x + v.p.z + v.v.x + v.v.z + v.yaw)) {

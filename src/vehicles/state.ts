@@ -45,21 +45,28 @@ export const q1 = new THREE.Quaternion();
 
 export const e1 = new THREE.Euler(0, 0, 0, 'YXZ');
 
+/** Player by id. */
 export const P = (id) => G.players.get(id);
 
+/** Move x towards `to`, the same at any frame rate. */
 export const ease = (x, to, k, dt) => x + (to - x) * (1 - Math.exp(-k * dt));
 
+/** Shortest way round from angle a to b. */
 export const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
+/** The flat unit vector of a yaw, written to out. */
 export const ahead = (yaw, out) => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
 
+/** A sound at a place. */
 export const play = (n, p, vol = 1, pitch = 1) => G.audio?.play?.(n, { p, vol, pitch });
 
 // guns and engines: loud and close for whoever drives
 export const sound = (n, v, by, vol = 1, pitch = 1) => G.audio?.play?.(n, { p: v.p, vol, pitch, own: by == G.me });
 
+/** Does this screen move it: the driver's owner, or the host when empty. */
 export const simulates = (v) => (v.driver ? G.mine(P(v.driver)) : G.isHost);
 
+/** The vehicle this player drives, or null. */
 export const of = (id) => {
   for (const v of list) {
     if (v.driver === id && id != null) {
@@ -69,13 +76,16 @@ export const of = (id) => {
   return null;
 };
 
+/** Send one 'veh' message about v. */
 export const say = (k: string, v, d: Partial<VehMsg> = {}) => G.send('veh', { i: v.i, k, ...d });
 
 // ---------- wheels and tracks ----------
 export const at = (v, f, s, out) => out.set(v.p.x + fwd.x * f + side.x * s, v.p.y, v.p.z + fwd.z * f + side.z * s);
 
+/** Half width of the map, a little inside. */
 export const edgeX = () => (S.W.map?.bx ?? 36) - 1;
 
+/** Half depth of the map, a little inside. */
 export const edgeZ = () => (S.W.map?.bz ?? 36) - 1;
 
 export const zero = V();

@@ -17,6 +17,7 @@ export function button(b, on) {
   }
 }
 
+/** The first click grabs the mouse, later ones press. */
 export function mousedown(e) {
   if (!G.canPlay() || G.input.touch || e.target.closest?.('button, a, input, select, textarea')) {
     return;
@@ -39,6 +40,7 @@ export function mousedown(e) {
   button(e.button, true);
 }
 
+/** Collect movement for the next frame. */
 export function mousemove(e) {
   if (!G.canPlay() || G.input.touch || G.input.free) {
     return;
@@ -76,6 +78,7 @@ function edge(k: number) {
   return k > 0.78 ? clamp((k - 0.78) / 0.2, 0, 1) : 0;
 }
 
+/** Wheel or trackpad swipe: one weapon on. */
 export function onWheel(e) {
   if (!G.canPlay()) {
     return;
