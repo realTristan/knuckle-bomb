@@ -193,7 +193,7 @@ export function match() {
   for (const [x, z, h, l] of [[-50, -50, 7, 1], [50, -48, 6, 4], [49, 50, 7, 0], [-50, 47, 6, 2], [50, 8, 6.4, 3], [-7, 49, 6, 5], [3, -50, 6.6, 2]]) palm(b, m, x, z, h, l);
   for (const [x, z] of [[-13, 31], [17, 34], [-27, -23], [19, -34], [-47, 27], [47, -8]]) pad(b, m, x, 0, z, 29);
   pad(b, m, -38, 0, -28, 27);
-  for (const [x, z] of [[-27.5, -31], [22.5, -20.5], [-8.5, 28.5], [8.5, 28.5]]) { b.cyl('#7a4a30', .1, .14, 2.8, x, 1.4, z, .03, 7); b.cyl('#3a2f4f', .34, .2, .5, x, 3, z, .04, 8); b.ball('#ffb02e', .32, x, 3.5, z, .05, 1.4); m.posts.push({ x, z, r: .14, h: 3.2 }); }
+  for (const [x, z] of [[-27.5, -31], [22.5, -20.5], [-8.5, 28.5], [8.5, 28.5]]) { b.thing('common_torch', x, 0, z, Math.atan2(-x, -z)); m.posts.push({ x, z, r: .14, h: 3.2 }); }
   // a face cut into the mountain, over the gate: two eyes that glow
   for (const s of [1, -1]) { b.box('#ffb02e', 2.6, 1.5, .8, s * 3.3, 8.6, 11.6, .1, [-.4, 0, s * .32]); b.box('#c8402f', .7, 1.2, .5, s * 3, 8.5, 12, 0, [-.4, 0, 0]); }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true), hot.mesh(fire));
