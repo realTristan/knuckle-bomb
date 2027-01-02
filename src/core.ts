@@ -251,6 +251,7 @@ const DEF = {
     chat: true,
     quality: 'auto',
     bots: 'medium',
+    rand: false,
     ups: true,
     pows: true,
     strk: true,

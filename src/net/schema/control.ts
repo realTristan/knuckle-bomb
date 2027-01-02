@@ -43,6 +43,7 @@ const opts = shape({
   kind: opt(one(['', ...VARIANTS])),
   rule: opt(one(RULE_IDS)),
   hardcore: opt(bool),
+  rand: opt(bool),
 }); // see js/options.js
 export const CONTROL = {
   hi: shape({

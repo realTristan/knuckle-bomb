@@ -1,5 +1,5 @@
 // 2v2 and 3v3 (kinds duo and trio in list.ts): the rounds of a 1v1 for two teams. Last team standing takes the round,
-// first to BEST rounds the match. Same guns for all, no regen, no friendly fire, a fallen one watches a team mate.
+// first to BEST rounds the match. No regen, no friendly fire, a fallen one watches a team mate.
 // Shared with the 1v1: the judge (duel/judge.ts), the guns (duel/loadout.ts), getting ready (duel/places.ts) and the
 // numbers (duel/state.ts). Sides, joining, host change, bots in empty places and results come from variants.ts.
 //
@@ -12,7 +12,7 @@ import { V, clamp } from '../core.ts';
 import { RULE_IDS } from '../options.ts';
 import { pay } from '../rules/score.ts';
 import { ROUND_WON, ROUND as ROUND_PAY } from '../rules/end.ts';
-import { loadFor, ruleNow } from '../duel/loadout.ts';
+import { loadFor, ruleNow, gunsOf } from '../duel/loadout.ts';
 import { stand } from '../duel/places.ts';
 import { decide, toss, REPLAYS } from '../duel/judge.ts';
 import { BEST, COUNT, ROUND, END, SLOW, WHY } from '../duel/state.ts';
@@ -70,7 +70,7 @@ function spotOf(p) {
 }
 function ready(p) {
   const s = spotOf(p);
-  stand(p, { p: [s.p.x, s.p.y, s.p.z], yaw: s.yaw }, load, S.rule == 'onehit');
+  stand(p, { p: [s.p.x, s.p.y, s.p.z], yaw: s.yaw }, gunsOf(p, S.seed, S.rule, load), S.rule == 'onehit');
   p.st = {};
 }
 
