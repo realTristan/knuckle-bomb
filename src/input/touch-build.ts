@@ -35,12 +35,13 @@ font:400 14px/1 var(--big);background:#231a3aed;color:#fff;border-radius:10px;pa
 #touch button em{position:absolute;left:50%;bottom:-11px;translate:-50% 0;white-space:nowrap;pointer-events:none;
 font:400 12px/1 var(--big);font-style:normal;background:${panel};border:2px solid ${ink};color:#fff;border-radius:9px;padding:3px 6px}
 #touch em[hidden]{display:none}
-#ghost{position:absolute;left:118px;top:46%;width:100px;height:100px;box-sizing:border-box;border-radius:50%;
+#touch [data-k=fire] em{bottom:5px}
+#ghost{position:absolute;left:118px;top:27%;width:100px;height:100px;box-sizing:border-box;border-radius:50%;
 border:4px dashed #ffffffb0;pointer-events:none}
 #ghost i{position:absolute;left:25px;top:25px;width:42px;height:42px;border-radius:50%;background:${yel}99}
 #ghost b{position:absolute;left:50%;top:-22px;translate:-50% 0;white-space:nowrap;font:400 13px/1 var(--big);color:#fff;
 background:${panel};border:2px solid ${ink};border-radius:9px;padding:4px 8px}
-@media(orientation:portrait){#ghost{left:40px;top:52%}}
+@media(orientation:portrait){#ghost{left:104px;top:54%}}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;box-sizing:border-box;border-radius:50%;
 border:4px solid ${ink};background:#fff3;pointer-events:none}
 #stick i{position:absolute;left:27px;top:27px;width:48px;height:48px;border-radius:50%;background:${yel};
