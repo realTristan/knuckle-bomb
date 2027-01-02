@@ -11,14 +11,12 @@ const MAGNET = 0.16,
   REACT = 0.12,
   LET_GO = 0.18; // seconds
 const eye = V(),
-  to = V(),
   fwd = V(),
   ray = V(),
   hit = { t: 0, head: false };
 const seen = new Map(); // id -> { t: last time it was visible, at: last check }
 const all = []; // this frame's candidates
-const now: Record<string, any> = {},
-  was = { id: null, yaw: 0, pitch: 0 };
+const was = { id: null, yaw: 0, pitch: 0 };
 let target = null,
   rival = null,
   rivalT = 0,
@@ -165,7 +163,8 @@ export function aim(me, I, dt) {
   const set = G.save.data.set,
     D = G.weapons?.defs?.[me.w];
   // a little more help through a zoom, less through the scope
-  const k = Math.min(1, (I.assist || 0) * (G.player.zoom ? (me.w == 'sniper' ? 0.45 : 1.2) : 1)),
+  const zoomed = me.w == 'sniper' ? 0.45 : 1.2;
+  const k = Math.min(1, (I.assist || 0) * (G.player.zoom ? zoomed : 1)),
     wants = set.autofire && !D?.power && !G.horror?.in?.(me.id);
   const start = I.fire && !held;
   held = I.fire;

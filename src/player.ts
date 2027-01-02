@@ -478,12 +478,17 @@ export const frozen = () =>
   !!G.horror?.frozen(G.self()) ||
   !!G.variant?.still?.(G.self());
 // how long a full jetpack burns
-export const jetTime = (p) => T.jetTime * fuelOf(p) * (G.mode == 'duel' ? 0.5 : G.mode == 'horror' ? p.tank || 1 : 1);
+export function jetTime(p) {
+  const horror = G.mode == 'horror' ? p.tank || 1 : 1;
+  return T.jetTime * fuelOf(p) * (G.mode == 'duel' ? 0.5 : horror);
+}
 // zoom of a weapon: how much bigger things look and how fast you walk
 const ZOOM = { mag: 1.35, move: 0.8 };
 export function zoomOf(w) {
   const q = G.weapons?.defs?.[w]?.zoom;
-  ZOOM.mag = q?.fov > 0 ? (q.fov < 1 ? 1 / q.fov : q.fov) : w == 'sniper' ? 4.5 : 1.35;
+  const own = q?.fov < 1 ? 1 / q?.fov : q?.fov,
+    usual = w == 'sniper' ? 4.5 : 1.35;
+  ZOOM.mag = q?.fov > 0 ? own : usual;
   ZOOM.move = q?.move ?? 0.8;
   return ZOOM;
 }
@@ -505,6 +510,32 @@ function setSpeed(s) {
   }
 }
 
+/** The one word for how a body moves right now (animations and sounds read p.move). Bots use it too. */
+export function moveName(is: {
+  slam: boolean;
+  climb: boolean;
+  swim: boolean;
+  jet: boolean;
+  slide: boolean;
+  ground: boolean;
+}) {
+  if (is.slam) {
+    return 'slam';
+  }
+  if (is.climb) {
+    return 'climb';
+  }
+  if (is.swim) {
+    return 'swim';
+  }
+  if (is.jet) {
+    return 'jet';
+  }
+  if (is.slide) {
+    return 'slide';
+  }
+  return is.ground ? 'ground' : 'air';
+}
 function step(dt) {
   const I = G.input,
     v = P.v,
@@ -514,7 +545,8 @@ function step(dt) {
     bubble = has('bubble'),
     dance = has('dance'),
     ice = has('ice') || !!G.world?.slick?.(P.p) || P.slickT > G.time;
-  const ctl = stunned || bubble ? 0 : dance ? 0.35 : 1,
+  const steer = dance ? 0.35 : 1,
+    ctl = stunned || bubble ? 0 : steer,
     iced = has('ice');
   if (stunned) {
     P.stun -= dt;
@@ -660,19 +692,14 @@ function step(dt) {
   }
   pads();
   footsteps(dt);
-  P.move = a.slam
-    ? 'slam'
-    : a.climbing || a.wallRun
-      ? 'climb'
-      : a.swim
-        ? 'swim'
-        : P.jet
-          ? 'jet'
-          : a.sliding || a.chute > 0
-            ? 'slide'
-            : P.ground
-              ? 'ground'
-              : 'air';
+  P.move = moveName({
+    slam: !!a.slam,
+    climb: a.climbing || !!a.wallRun,
+    swim: a.swim,
+    jet: P.jet,
+    slide: a.sliding || a.chute > 0,
+    ground: P.ground,
+  });
   G.player.charges = a.charges;
 }
 
@@ -877,7 +904,8 @@ function inAir(dt, push, jumpKey, grav, s) {
     return;
   }
   // a little hang at the top, a bit heavier on the way down
-  const hang = Math.abs(v.y) < 2.5 && jumpKey ? 0.6 : v.y < 0 ? 1.12 : 1;
+  const falling = v.y < 0 ? 1.12 : 1,
+    hang = Math.abs(v.y) < 2.5 && jumpKey ? 0.6 : falling;
   v.y -= grav * hang * dt;
   if (can && v.y < -5) {
     v.y = -5;
@@ -1480,7 +1508,7 @@ function footsteps(dt) {
 
 // camera motion is gentle, follows the animation state, and is off with shake at 0 or reduced motion
 const ease = (x, to, k, dt) => x + (to - x) * (1 - Math.exp(-k * dt));
-function camera(raw, dt) {
+function camera(raw, _dt) {
   const cam = G.cam,
     set = G.save.data.set,
     s = P.scale || 1,

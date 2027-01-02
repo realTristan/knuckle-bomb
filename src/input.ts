@@ -200,6 +200,22 @@ export function init(g) {
   }
 }
 
+// aim help when the setting says auto: none with a real mouse, most with fingers
+function autoAssist(pointer: boolean) {
+  if (pointer) {
+    return 0;
+  }
+  return device == 'touch' ? LEVEL.high : LEVEL.medium;
+}
+
+// turning speed of the arrow keys after `raw` more seconds: softly up to `to`, quickly back to zero
+function keySpeed(v: number, to: number, raw: number) {
+  if (to) {
+    return v + (to - v) * (1 - Math.exp(-raw / (v * to < 0 ? 0.04 : 0.2)));
+  }
+  return Math.abs(v) < 0.02 ? 0 : v * Math.exp(-raw / 0.035);
+}
+
 export function update(G, dt) {
   const I = G.input,
     play = G.canPlay(),
@@ -232,8 +248,7 @@ export function update(G, dt) {
     device = 'mouse';
   }
   const pointer = device == 'mouse' && s.pad != 'trackpad';
-  I.assist =
-    s.aim == 'auto' || !(s.aim in LEVEL) ? (pointer ? 0 : device == 'touch' ? LEVEL.high : LEVEL.medium) : LEVEL[s.aim];
+  I.assist = s.aim == 'auto' || !(s.aim in LEVEL) ? autoAssist(pointer) : LEVEL[s.aim];
   I.strafe = clamp((held(d, 'right') ? 1 : 0) - (held(d, 'left') ? 1 : 0) + pad.x + touch.x, -1, 1);
   I.fwd = clamp((held(d, 'fwd') ? 1 : 0) - (held(d, 'back') ? 1 : 0) + pad.y + touch.y, -1, 1);
   for (const k of HITS) {
@@ -285,14 +300,8 @@ export function update(G, dt) {
   x += pad.lx * Math.abs(pad.lx) * 3.6 * raw;
   y -= pad.ly * Math.abs(pad.ly) * 2.4 * raw;
   // a tap moves a little, holding speeds up
-  const ease = (v, to) =>
-    to
-      ? v + (to - v) * (1 - Math.exp(-raw / (v * to < 0 ? 0.04 : 0.2)))
-      : Math.abs(v) < 0.02
-        ? 0
-        : v * Math.exp(-raw / 0.035);
-  keyX = ease(keyX, ax * 3);
-  keyY = ease(keyY, ay * 1.7);
+  keyX = keySpeed(keyX, ax * 3, raw);
+  keyY = keySpeed(keyY, ay * 1.7, raw);
   x += keyX * raw;
   y += keyY * raw;
   I.lookX = x * sens;
@@ -531,7 +540,12 @@ const BUTTONS: [code: string, bit: number][] = [
   ['Mouse3', 8],
   ['Mouse4', 16],
 ];
-const edge = (k) => (k < 0.22 ? clamp((k - 0.22) / 0.2, -1, 0) : k > 0.78 ? clamp((k - 0.78) / 0.2, 0, 1) : 0);
+function edge(k: number) {
+  if (k < 0.22) {
+    return clamp((k - 0.22) / 0.2, -1, 0);
+  }
+  return k > 0.78 ? clamp((k - 0.78) / 0.2, 0, 1) : 0;
+}
 
 function onWheel(e) {
   if (!G.canPlay()) {
@@ -607,6 +621,16 @@ const PADTAP = {
   12: 'emote',
 };
 const dead = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
+// the d-pad button the left stick stands for right now, 0 when it rests
+function stickButton() {
+  if (Math.abs(pad.x) > 0.6) {
+    return pad.x > 0 ? 15 : 14;
+  }
+  if (Math.abs(pad.y) > 0.6) {
+    return pad.y > 0 ? 12 : 13;
+  }
+  return 0;
+}
 function pollPad(play) {
   if (pad.i < 0) {
     return;
@@ -671,7 +695,7 @@ function pollPad(play) {
   }
   // where the sticks fly a camera, only the d-pad picks buttons
   if (!play && G.screen && G.screen != 'photo' && G.screen != 'den') {
-    const push = Math.abs(pad.x) > 0.6 ? (pad.x > 0 ? 15 : 14) : Math.abs(pad.y) > 0.6 ? (pad.y > 0 ? 12 : 13) : 0;
+    const push = stickButton();
     if (push && push != pad.push) {
       padMenu(push);
     }
@@ -701,7 +725,11 @@ function padMenu(i) {
   }
   // a slider does not move for a made up key
   if (e.type == 'range' && (i == 14 || i == 15)) {
-    i == 15 ? e.stepUp() : e.stepDown();
+    if (i == 15) {
+      e.stepUp();
+    } else {
+      e.stepDown();
+    }
     e.dispatchEvent(new Event('input', { bubbles: true }));
     e.dispatchEvent(new Event('change', { bubbles: true }));
     return;
@@ -777,10 +805,58 @@ const ALT = {
   giant: ['Slam', '<path d="M12 3v10M7 8l5 5 5-5M4 20h16M7 16l-3 2M17 16l3 2"/>'],
   peel: ['Drop a peel', '<path d="M12 3c0 5 3 8 8 10M12 3c0 5-3 8-8 10M12 3v17"/>'],
 };
+const LAMP = '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>';
 const PUPPET =
   '<circle cx="12" cy="9" r="4"/><path d="M8.5 14h7l1.5 7h-3l-1-3h-2l-1 3H7zM5 2h14M7 2l1.5 11M17 2l-1.5 11"/>';
 let sneakAs = false,
   sneaked = false;
+// how full the ring on the fire button is (1 = full) when not in a tank: the reload, else the clip
+function ammoLeft(p, ride: boolean, D, rel: number) {
+  if (ride || !D) {
+    return 1;
+  }
+  if (rel >= 0) {
+    return rel;
+  }
+  return D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
+}
+// the word under the use button: the hint on screen if it is about it, else what a press would do
+function useWord(p, hint, ride: boolean, near: boolean) {
+  if (hint) {
+    return hint.short || hint.text || hint;
+  }
+  if (ride && !G.variant?.locked) {
+    return 'Get out';
+  }
+  if (!near) {
+    return '';
+  }
+  return G.vehicles?.reach?.(p)?.kind == 'chopper' ? 'Fly' : 'Drive';
+}
+// what the second round button does right now: a key of ALT, or 'alt' for plain zoom
+function altAction(p, ride: boolean, kind: string) {
+  if (kind == 'mech') {
+    return 'swarm';
+  }
+  if (ride) {
+    return 'bomb';
+  }
+  const role = G.horror?.on && G.horror.role(G.me);
+  if (role == 'monster') {
+    return { stalk: 'step', howl: 'scream', puppet: 'string' }[G.horror.s?.kind] || 'lunge';
+  }
+  if (role == 'runner') {
+    return 'peel';
+  }
+  return p?.giantT > G.time ? 'giant' : 'alt';
+}
+// the third round button is a lamp for runners and a puppet for the puppeteer in Horror
+function dressPower(as: string | false) {
+  const b = part('power'),
+    look = { lamp: [LAMP, 'Light on or off'], puppet: [PUPPET, 'Puppet'] }[as || ''] || [ICON.power, LABEL.power];
+  (b.firstChild as HTMLElement).innerHTML = look[0];
+  b.setAttribute('aria-label', look[1]);
+}
 function touchLook() {
   const p = G.self(),
     ride = !!G.vehicles?.of?.(G.me);
@@ -790,15 +866,7 @@ function touchLook() {
   const D = G.weapons?.defs?.[p?.w],
     rel = p ? (G.weapons?.reloading?.(p) ?? -1) : -1;
   const tank = ride && G.vehicles.of(G.me).kind == 'tank' && G.vehicles.of(G.me);
-  const left = tank
-    ? clamp(1 - (tank.gunT || 0) / 1.25, 0, 1)
-    : ride || !D
-      ? 1
-      : rel >= 0
-        ? rel
-        : D.clip
-          ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p)
-          : 1;
+  const left = tank ? clamp(1 - (tank.gunT || 0) / 1.25, 0, 1) : ammoLeft(p, ride, D, rel);
   const k = left.toFixed(2);
   if (k != fill) {
     fill = k;
@@ -809,34 +877,17 @@ function touchLook() {
     use = !!h && !h.act && h.key !== '' && !G.vehicles?.of?.(G.me);
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
   // no keys to read here, so the button says its word
-  word(
-    'use',
-    use
-      ? h.short || h.text || h
-      : ride && !G.variant?.locked
-        ? 'Get out'
-        : near
-          ? G.vehicles?.reach?.(p)?.kind == 'chopper'
-            ? 'Fly'
-            : 'Drive'
-          : '',
-  );
+  word('use', useWord(p, use ? h : null, ride, near));
   // the word under the button until it was used once
   sneaked ||= !!p?.sneak;
   word('slide', !sneaked && G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
   const lamp = G.horror?.on && G.horror.role(G.me) == 'runner';
   show('power', !ride && !!p?.alive && (lamp || !!p.power || !!G.horror?.puppeteer?.()));
-  const as2 = lamp ? 'lamp' : G.horror?.puppeteer?.() ? 'puppet' : false;
+  const puppeteer = G.horror?.puppeteer?.() ? 'puppet' : false,
+    as2 = lamp ? 'lamp' : puppeteer;
   if (as2 != lampAs) {
     lampAs = as2;
-    const b = part('power');
-    (b.firstChild as HTMLElement).innerHTML =
-      as2 == 'lamp'
-        ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>'
-        : as2
-          ? PUPPET
-          : ICON.power;
-    b.setAttribute('aria-label', as2 == 'lamp' ? 'Light on or off' : as2 ? 'Puppet' : LABEL.power);
+    dressPower(as2);
   }
   // the slide button sneaks there
   if (lamp != sneakAs) {
@@ -854,7 +905,8 @@ function touchLook() {
     b.setAttribute('aria-label', ride ? 'Horn' : LABEL.swap);
   }
   // how far along the big gun is: the tank on the fire button, bomb and missiles on the other one
-  const ready = kind == 'chopper' ? 1 - (car.bombT || 0) / 0.9 : kind == 'mech' ? 1 - (car.bombT || 0) / 5 : null;
+  const reload = { chopper: 0.9, mech: 5 }[kind],
+    ready = reload ? 1 - (car.bombT || 0) / reload : null;
   const alt = part('alt');
   alt.classList.toggle('holdfill', ready != null);
   if (ready != null) {
@@ -863,19 +915,7 @@ function touchLook() {
   // a ghost has the one button, Boo
   show('alt', ride ? kind == 'chopper' || kind == 'mech' : !(G.horror?.on && G.horror.role(G.me) == 'ghost'));
   // the zoom button does other things in Horror and in the chopper
-  const H = G.horror?.on && G.horror.role(G.me),
-    as =
-      kind == 'mech'
-        ? 'swarm'
-        : ride
-          ? 'bomb'
-          : H == 'monster'
-            ? { stalk: 'step', howl: 'scream', puppet: 'string' }[G.horror.s?.kind] || 'lunge'
-            : H == 'runner'
-              ? 'peel'
-              : p?.giantT > G.time
-                ? 'giant'
-                : 'alt';
+  const as = altAction(p, ride, kind);
   if (as != altAs) {
     altAs = as;
     const b = part('alt');

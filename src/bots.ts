@@ -172,6 +172,8 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const gauss = () => (Math.random() + Math.random() + Math.random()) * 2 - 3;
 
 // ---------- coming and going ----------
+// one part of a new bot's looks: the plain one (0) with this chance, else what other() gives
+const orPlain = (chance: number, other: () => number) => (Math.random() < chance ? 0 : other());
 function addBot() {
   const used = new Set();
   for (const p of G.players.values()) {
@@ -223,10 +225,10 @@ function addBot() {
     owner: G.me,
     look: {
       char: (Math.random() * CHARS.length) | 0,
-      fit: fit > 0 ? fit : Math.random() < 0.35 ? 0 : pick(fits),
+      fit: fit > 0 ? fit : orPlain(0.35, () => pick(fits)),
       skin: wonSkin ?? (Math.random() < 0.2 ? 0 : pick(closet)),
-      tag: tag > 0 ? tag : Math.random() < 0.5 ? 0 : pick(tags),
-      title: title > 0 ? title : Math.random() < 0.6 ? 0 : 1 + ((Math.random() * 7) | 0),
+      tag: tag > 0 ? tag : orPlain(0.5, () => pick(tags)),
+      title: title > 0 ? title : orPlain(0.6, () => 1 + ((Math.random() * 7) | 0)),
     },
     load,
     w: load[0],
@@ -449,6 +451,13 @@ function look(p, b) {
 const dueling = () => G.mode == 'duel';
 const visible = (b, id, ago = 0.3) => G.time - (b.seen.get(id) ?? -99) < ago;
 
+// how much more a foe counts when it was seen a moment ago
+function freshness(ago: number, L) {
+  if (ago < 0.7) {
+    return 70;
+  }
+  return ago < 4 * L.memory ? 20 : 0;
+}
 function choose(p, b) {
   let best = null,
     top = -1e9;
@@ -459,7 +468,7 @@ function choose(p, b) {
     }
     const d = p.p.distanceTo(q.p),
       ago = G.time - (b.seen.get(q.id) ?? -99);
-    let s = -d * 1.5 + (ago < 0.7 ? 70 : ago < 4 * L.memory ? 20 : 0);
+    let s = -d * 1.5 + freshness(ago, L);
     if (q.golden) {
       s += 55;
     }
@@ -874,7 +883,12 @@ const near = [null, null, null],
   far = [0, 0, 0],
   mid = V();
 // where to shoot one: the skull of a heap of bones, else what its kind says (zombies/kinds.js)
-const height = (z) => (z.sk == 'pile' ? z.top || 1.3 : z.balls ? (KINDS[z.k].aim ?? z.balls[0][0]) : 1.3);
+function height(z) {
+  if (z.sk == 'pile') {
+    return z.top || 1.3;
+  }
+  return z.balls ? (KINDS[z.k].aim ?? z.balls[0][0]) : 1.3;
+}
 // who is gone for first, and who is better left for somebody else, in metres
 const FIRST = { spitter: 3, nurse: 8, screamer: 6, bomber: 2, jumper: 2 };
 function want(p, z) {
@@ -1436,6 +1450,16 @@ function steer(p, b, dt, foe) {
 }
 
 // ---------- aiming and firing ----------
+// how far above its feet to aim at a foe: the floor for blasts, the head now and then, else the middle
+function aimHeight(p, b, D, foe) {
+  if (TIP[p.w]?.feet && foe.ground) {
+    return 0.5;
+  }
+  if (b.high && D.speed == Infinity) {
+    return foe.top || 2.3;
+  }
+  return foe.zombie ? height(foe) : 1.3;
+}
 function shoot(p, b, dt, foe) {
   const L = level(),
     D = G.weapons.defs?.[p.w],
@@ -1461,14 +1485,7 @@ function shoot(p, b, dt, foe) {
     if (G.time > b.react) {
       b.track += dt;
     }
-    aim.copy(foe.p).y +=
-      (TIP[p.w]?.feet && foe.ground
-        ? 0.5
-        : b.high && D.speed == Infinity
-          ? foe.top || 2.3
-          : foe.zombie
-            ? height(foe)
-            : 1.3) * foe.scale;
+    aim.copy(foe.p).y += aimHeight(p, b, D, foe) * foe.scale;
     A.copy(p.p).y += p.eye * p.scale;
     d = aim.distanceTo(A);
     const t = D.speed ? Math.min(1.2, d / D.speed) : 0;
@@ -1654,7 +1671,8 @@ function drive(p, b, v, dt, foe) {
       far = Math.hypot(to[0] - v.p.x, to[1] - v.p.z),
       back = b.backT > 1 && b.backT % 2.4 < 1.5;
     wheel.strafe = clamp(-e * 2.4, -1, 1) * (back ? -1 : 1);
-    wheel.fwd = back ? -1 : Math.abs(e) > 0.5 ? 0.25 : clamp(far / 14, 0.4, 1);
+    const onward = Math.abs(e) > 0.5 ? 0.25 : clamp(far / 14, 0.4, 1);
+    wheel.fwd = back ? -1 : onward;
     wheel.boost = !back && Math.abs(e) < 0.06 && far > 22;
   } else {
     if (b.wish?.go) {
@@ -1680,7 +1698,8 @@ function drive(p, b, v, dt, foe) {
     const e = turn(v.yaw, Math.atan2(v.p.x - to.x, v.p.z - to.z)),
       back = b.backT > 1 && b.backT % 2.4 < 1.5;
     wheel.strafe = clamp(-e * 2.2, -1, 1) * (back ? -1 : 1);
-    wheel.fwd = back ? -1 : Math.abs(e) > 1.9 ? 0.45 : 1;
+    const ahead = Math.abs(e) > 1.9 ? 0.45 : 1;
+    wheel.fwd = back ? -1 : ahead;
     wheel.boost = v.kind == 'buggy' && !back && Math.abs(e) < 0.15 && flat(to, v.p) > 9;
     if (v.kind == 'mech') {
       // it walks any way it likes: look at the foe, step towards the next place, and use all it has

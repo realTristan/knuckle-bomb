@@ -4,7 +4,7 @@
 // 'veh' event, k: ask exit own s(tate) hurt hp die smash gun, or a kind name (this vehicle now stands here, brand new).
 import type { HurtBy, Order, VehMsg, VehicleModel, VehiclesApi, World } from './types/body.ts';
 import * as THREE from 'three';
-import { V, arr, clamp, lerp, rr, rng, vec } from './core.ts';
+import { V, arr, clamp, lerp, rr, rng } from './core.ts';
 import { toon } from './toon.ts';
 import { FLOAT, WADE } from './world/water.ts';
 import { less as calm } from './comfort.ts';
@@ -1365,14 +1365,16 @@ function roll(v, p, o, dt) {
   if (gas > 0) {
     const top = boost ? K.boost : K.top * gas;
     if (run < top) {
-      run = Math.min(top, run + K.acc * (boost ? 1.9 : run < 0 ? 2.2 : 1) * grip * dt);
+      const braking = run < 0 ? 2.2 : 1;
+      run = Math.min(top, run + K.acc * (boost ? 1.9 : braking) * grip * dt);
     } else {
       run = ease(run, top, 1.4, dt);
     }
   } else if (gas < 0) {
     run = Math.max(-K.back, run + gas * K.acc * (run > 0 ? 1.9 : 0.8) * grip * dt);
   } else {
-    run = ease(run, 0, v.ground ? (p ? 0.9 : 2.5) : 0.05, dt);
+    const coast = p ? 0.9 : 2.5;
+    run = ease(run, 0, v.ground ? coast : 0.05, dt);
   }
 
   v.steer = ease(v.steer, o.strafe, 9, dt);
@@ -2272,7 +2274,8 @@ function bump(dt) {
         if (gap <= 0) {
           continue;
         }
-        const k = v.kind == 'tank' ? 0.25 : u.kind == 'tank' ? 1 : 0.55,
+        const other = u.kind == 'tank' ? 1 : 0.55,
+          k = v.kind == 'tank' ? 0.25 : other,
           into = -((v.v.x - u.v.x) * dx + (v.v.z - u.v.z) * dz) / l;
         const move = Math.min(gap * (1 - Math.exp(-9 * dt)), 9 * dt) * k;
         v.p.x += (dx / l) * move;
@@ -2318,7 +2321,9 @@ function bump(dt) {
 function squash(v, p) {
   const sp = Math.hypot(v.v.x, v.v.z),
     tank = v.kind == 'tank';
-  if (v.kind == 'chopper' ? v.v.y > -6 && sp < 14 : sp < (tank ? 3 : v.kind == 'mech' ? 2 : 7)) {
+  const walking = v.kind == 'mech' ? 2 : 7,
+    slowest = tank ? 3 : walking;
+  if (v.kind == 'chopper' ? v.v.y > -6 && sp < 14 : sp < slowest) {
     return;
   }
   ahead(v.yaw, fwd);
@@ -2366,6 +2371,8 @@ const MG = { buggy: [0.1, 7], chopper: [0.062, 5.1], boat: [0.13, 10] },
   muzzle = V(),
   aim = V(),
   target = V();
+// how far along a line a shot gets: to the body it meets, else to the wall, else all the way
+const reachOf = (hit, wall, max: number) => hit?.t ?? wall?.t ?? max;
 // where the driver is looking, from the camera for me and from the eyes for others
 function look(v, p) {
   const c = Math.cos(p.pitch);
@@ -2377,7 +2384,7 @@ function look(v, p) {
   }
   const w = W.ray(a1, aim, 140),
     h = body(a1, aim, w ? w.t : 140, p, v);
-  target.copy(a1).addScaledVector(aim, h ? h.t : w ? w.t : 140);
+  target.copy(a1).addScaledVector(aim, reachOf(h, w, 140));
 }
 // nearest player or vehicle on a line
 const found = { t: 0, pl: null, veh: null, head: false };
@@ -2526,7 +2533,7 @@ function bullet(v, p, dmg, real = true) {
   a2.normalize();
   const w = W.ray(muzzle, a2, 130),
     h = body(muzzle, a2, w ? w.t : 130, p, v),
-    end = muzzle.clone().addScaledVector(a2, h ? h.t : w ? w.t : 130);
+    end = muzzle.clone().addScaledVector(a2, reachOf(h, w, 130));
   G.fx?.tracer?.(muzzle.clone(), end, '#ffe45c', 0.06);
   G.fx?.muzzle?.(muzzle.clone(), a2.clone(), 1);
   sound('gun_' + v.kind, v, p.id);
@@ -2559,7 +2566,8 @@ function shoot(v, p, d, by, at = null, spot = null) {
   s.p.copy(p);
   s.v.copy(d.clampLength(0, 90));
   s.g.visible = true;
-  s.g.scale.setScalar(tank ? 1.1 : spot ? 0.75 : 0.95);
+  const small = spot ? 0.75 : 0.95;
+  s.g.scale.setScalar(tank ? 1.1 : small);
   if (tank) {
     v.kick = 1;
     v.leanV += 1.5;
@@ -2625,7 +2633,8 @@ function flyShells(dt) {
     a1.copy(s.v).normalize();
     const w = W.ray(s.p, a1, len + 0.3),
       h = body(s.p, a1, w ? w.t : len + 0.3, P(s.by), s.from);
-    s.p.addScaledVector(a1, h ? h.t : w ? Math.max(0, w.t - 0.1) : len);
+    const toWall = w ? Math.max(0, w.t - 0.1) : len;
+    s.p.addScaledVector(a1, h ? h.t : toWall);
     if (h || w || s.t > 5 || s.p.y < -2) {
       s.on = s.g.visible = false;
       if (s.real && P(s.by)) {
@@ -2688,7 +2697,8 @@ function dust(v, n, wheels?) {
     ahead(v.yaw, a1);
     const back = wheels ? -1.7 : 0,
       out = wheels ? 0 : v.r * 0.8,
-      sx = wheels ? (i % 2 ? 1.4 : -1.4) : 0;
+      wide = i % 2 ? 1.4 : -1.4,
+      sx = wheels ? wide : 0;
     G.fx?.puff?.({
       p: V(
         v.p.x + a1.x * back - a1.z * sx + Math.cos(q) * out,
@@ -2798,7 +2808,8 @@ function pose(v, dt) {
     m.turret.position.set(-Math.sin(y) * back, 1.7, -0.2 - Math.cos(y) * back);
   }
   if (m.rotor) {
-    v.spin = ease(v.spin, v.driver ? 26 : v.ground ? 0 : 15, v.driver ? 2 : 0.8, dt);
+    const idle = v.ground ? 0 : 15;
+    v.spin = ease(v.spin, v.driver ? 26 : idle, v.driver ? 2 : 0.8, dt);
     m.rotor.rotation.y += v.spin * dt;
     m.tail.rotation.x += v.spin * 1.3 * dt;
   }
@@ -2878,7 +2889,8 @@ function stride(v, dt, sp) {
       t = v.swing % 1,
       mineNow = v.swing && (n == 3 || n % 2 == i);
     // straight out and longer than it should be, then back with a wobble
-    const out = mineNow ? (t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.6)) : 0;
+    const reach = t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.6),
+      out = mineNow ? reach : 0;
     // it has just got all the way out
     if (dt && mineNow && t >= 0.3 && (before % 1 < 0.3 || Math.floor(before) != Math.floor(v.swing))) {
       smack(v, i, n == 3);
@@ -2943,6 +2955,13 @@ function ride(v) {
   p.move = 'ride';
   p.steer = v.steer;
 }
+// how high the engine sounds at this speed
+function engineTone(v, sp: number) {
+  if (v.kind == 'chopper') {
+    return 1 + v.v.y * 0.012 + sp * 0.004;
+  }
+  return v.kind == 'tank' ? 0.8 + sp * 0.05 : 0.75 + sp * 0.032;
+}
 function noise(v, p, dt) {
   if (!p || (v.sndT -= dt) > 0) {
     remoteFire(v, p, dt);
@@ -2952,8 +2971,7 @@ function noise(v, p, dt) {
     d = G.cam.position.distanceTo(v.p);
   v.sndT = Math.max(v.sndT + 0.1, 0.05);
   if (d < 55) {
-    const pitch =
-      v.kind == 'chopper' ? 1 + v.v.y * 0.012 + sp * 0.004 : v.kind == 'tank' ? 0.8 + sp * 0.05 : 0.75 + sp * 0.032;
+    const pitch = engineTone(v, sp);
     sound('ride_' + v.kind, v, v.driver, v.driver == G.me ? 0.34 : 1.3, pitch + (v.boosting ? 0.3 : 0));
   }
   remoteFire(v, p, dt);

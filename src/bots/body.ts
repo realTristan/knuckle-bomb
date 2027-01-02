@@ -1,6 +1,6 @@
 // The same body the player has (js/player.js), driven by a few wishes instead of keys.
-import { G, V, arr, clamp, lerp, rr } from '../core.ts';
-import { T, apart, jetTime, slamCars, slamWall } from '../player.ts';
+import { G, V, arr, clamp, lerp } from '../core.ts';
+import { T, apart, jetTime, moveName, slamCars, slamWall } from '../player.ts';
 import { run as boost, spring } from '../powerups.ts';
 import { FLOAT, LEAP, surface, swim, wet } from '../world/water.ts';
 
@@ -128,7 +128,8 @@ function step(p, c, dt) {
   const stunned = p.stun > 0,
     bubble = has(p, 'bubble'),
     ice = has(p, 'ice') || !!W.slick?.(p.p) || p.slickT > G.time;
-  const ctl = stunned || bubble ? 0 : has(p, 'dance') ? 0.35 : 1;
+  const steer = has(p, 'dance') ? 0.35 : 1,
+    ctl = stunned || bubble ? 0 : steer;
   if (stunned) {
     p.stun -= dt;
   }
@@ -238,19 +239,14 @@ function step(p, c, dt) {
     c.coyote -= dt;
   }
   pads(p, c);
-  p.move = c.slamY
-    ? 'slam'
-    : c.climbing || c.wallRun
-      ? 'climb'
-      : c.swim
-        ? 'swim'
-        : p.jet
-          ? 'jet'
-          : c.sliding
-            ? 'slide'
-            : p.ground
-              ? 'ground'
-              : 'air';
+  p.move = moveName({
+    slam: !!c.slamY,
+    climb: c.climbing || c.wallRun,
+    swim: c.swim,
+    jet: p.jet,
+    slide: c.sliding,
+    ground: p.ground,
+  });
 }
 function jump(p, c, h, push) {
   const v = p.v,
