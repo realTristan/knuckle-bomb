@@ -801,7 +801,8 @@ function draw() {
     set(b, String(X.score[i] || 0));
     b.classList.toggle('m3-mine', i == t);
   });
-  const tag = S.ot ? 'Next goal wins' : S.balls[1].on ? 'Gold counts 2' : '';
+  const gold = S.balls[1].on ? 'Gold counts 2' : '';
+    const tag = S.ot ? 'Next goal wins' : gold;
   set(E.tag, tag);
   if (E.tag.hidden == !!tag) {
     E.tag.hidden = !tag;
@@ -1049,7 +1050,7 @@ export default {
       return last ? { win: [] } : null;
     }
     const [a, b] = X.score,
-      team = a > b ? 0 : b > a ? 1 : -1;
+      team = Math.sign(a - b) ? +(b > a) : -1;
     if (S.balls.some((q) => q.into >= 0 && G.time < q.cheer)) {
       return null;
     }
@@ -1160,8 +1161,10 @@ export default {
       bang(at, 9, X.TEAMC[team]);
       blowAway(at);
       const mt = X.team(G.self()),
-        title = mt < 0 ? X.TEAMN[team] + ' scores' : mt == team ? 'Your team scores' : 'They score';
-      const by = own ? 'Own goal by ' + who.name : who ? who.name : '';
+        mineOrTheirs = mt == team ? 'Your team scores' : 'They score';
+      const title = mt < 0 ? X.TEAMN[team] + ' scores' : mineOrTheirs;
+      const scorer = who ? who.name : '';
+      const by = own ? 'Own goal by ' + who.name : scorer;
       X.say(title, d.v[1] > 1 ? 'Gold counts 2' + (by ? ', ' + by : '') : by);
       X.sound('win');
       X.sound('boom', at);

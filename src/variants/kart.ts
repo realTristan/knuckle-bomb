@@ -190,7 +190,7 @@ function measure(i, x, z) {
   hit.i = i;
   hit.t = t;
   hit.s = ax * s.side.x + az * s.side.z;
-  hit.past = t < 0 ? -t * s.l : t > 1 ? (t - 1) * s.l : 0;
+  hit.past = Math.max(0, -t, t - 1) * s.l;
   hit.y = s.p.y + (s.q.y - s.p.y) * clamp(t, 0, 1);
   return hit;
 }
@@ -447,7 +447,8 @@ function drive(v, p, o, dt) {
     S.boost.set(p.id, left - dt);
   }
   v.boosting = left > 0;
-  const gas = o.fwd < 0 ? -1 : o.fwd > 0 ? 1 : 0.6,
+  // no key held still rolls on
+  const gas = o.fwd ? Math.sign(o.fwd) : 0.6,
     top = TOP * pace(p);
   if (k.stun) {
     run = lerp(run, Math.min(run, TOP * 0.35), Math.min(1, dt * 4));
@@ -476,7 +477,8 @@ function drive(v, p, o, dt) {
   } else if (k.wrong > 1.2) {
     v.yaw += off * Math.min(1, dt * 4);
   }
-  slip = slip * Math.exp(-(k.dir ? 3.5 : v.ground ? 10 : 2) * dt) - k.dir * run * 0.45 * dt;
+  const grip = v.ground ? 10 : 2;
+  slip = slip * Math.exp(-(k.dir ? 3.5 : grip) * dt) - k.dir * run * 0.45 * dt;
   v.slide = lerp(v.slide || 0, -k.dir * 0.38, Math.min(1, dt * 10));
 
   const nx = -Math.sin(v.yaw),
@@ -940,6 +942,19 @@ const order = () =>
   });
 
 // ---------- the host ----------
+// what a box hands out: the leader gets something to drop or a boost, the further back the more often a blast
+function boxItem(leads, r, behind) {
+  if (leads) {
+    return r < 0.65 ? 'peel' : 'boost';
+  }
+  if (r < 0.25) {
+    return 'boost';
+  }
+  if (r < 0.6) {
+    return 'rocket';
+  }
+  return r < 0.65 + behind * 0.35 ? 'blast' : 'peel';
+}
 function lead(dt) {
   const people = X.people();
   for (const id of [...S.car.keys()]) {
@@ -1034,18 +1049,7 @@ function lead(dt) {
       X.send('kbox', {
         i,
         a: p.id,
-        k:
-          l[0] === p.id
-            ? r < 0.65
-              ? 'peel'
-              : 'boost'
-            : r < 0.25
-              ? 'boost'
-              : r < 0.6
-                ? 'rocket'
-                : r < 0.65 + behind * 0.35
-                  ? 'blast'
-                  : 'peel',
+        k: boxItem(l[0] === p.id, r, behind),
       });
       break;
     }
@@ -1132,7 +1136,8 @@ function onFall(d) {
     return;
   }
   fall(n, false);
-  X.say(n == 1 ? 'Track breaking' : S.lastLap ? 'Last lap' : 'More track gone', 'Take the ramps');
+  const later = S.lastLap ? 'Last lap' : 'More track gone';
+    X.say(n == 1 ? 'Track breaking' : later, 'Take the ramps');
   G.audio?.play?.('siren', { own: 1 });
   G.fx?.shake?.(0.4);
 }

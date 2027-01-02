@@ -398,7 +398,7 @@ const mode = {
     if (!late && a < GOAL && b < GOAL) {
       return null;
     }
-    return { team: a == b ? -1 : a > b ? 0 : 1 };
+    return { team: a == b ? -1 : +(b > a) };
   },
   hud: build,
   draw,

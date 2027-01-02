@@ -69,7 +69,8 @@ const isPos = (a) => Array.isArray(a) && a.length == 3 && a.every((x) => typeof 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // a tall can, so that jumping or jetting over a place still counts
 const near = (p, q, r, up = 3) => flat(p, q) < r && p.y - q.y > -3 && p.y - q.y < up;
-const carried = (p) => (ban[0].s == HELD && ban[0].id === p.id ? 0 : ban[1].s == HELD && ban[1].id === p.id ? 1 : -1);
+// which banana p carries: 0 or 1, -1 for none
+const carried = (p) => [0, 1].find((t) => ban[t].s == HELD && ban[t].id === p.id) ?? -1;
 const mineTeam = () => {
   const me = G.self(),
     t = me ? X.team(me) : -1;
@@ -505,7 +506,7 @@ function onShot(d) {
       for (let a = 0; a < 3; a++) {
         const o = d.o[a],
           v = d.d[a] || 1e-9,
-          m = a == 0 ? c.x : a == 1 ? c.y : c.z,
+          m = c.getComponent(a),
           u = (m - 0.52 - o) / v,
           q = (m + 0.52 - o) / v;
         lo = Math.max(lo, Math.min(u, q));
@@ -656,10 +657,8 @@ function scoreWords(c, p, id) {
   if (matchPoint(c)) {
     return X.say('Match point', ours ? 'One more!' : 'Guard your banana');
   }
-  X.say(
-    id === G.me ? 'Banana stolen' : ours ? 'Your team scores' : 'They score',
-    id === G.me ? '+1 for your team' : p?.name || '',
-  );
+  const team = ours ? 'Your team scores' : 'They score';
+  X.say(id === G.me ? 'Banana stolen' : team, id === G.me ? '+1 for your team' : p?.name || '');
 }
 function onScored(d) {
   const c = d.i;
@@ -796,7 +795,8 @@ function homeWork(me, dt) {
   } else {
     fixT = 0;
   }
-  hint(has ? SLAP_HINT : home ? WALL_HINT : null);
+  const wall = home ? WALL_HINT : null;
+  hint(has ? SLAP_HINT : wall);
 }
 function hint(h) {
   if (h === hinted || !G.ui) {
@@ -963,6 +963,16 @@ function buildMarks() {
     })),
   };
 }
+// the word next to a banana in the box on top: nothing while it is at home
+function whereIs(b) {
+  if (b.s == HOME) {
+    return '';
+  }
+  if (b.s == HELD) {
+    return b.id === G.me ? 'You' : 'Taken';
+  }
+  return 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
+}
 function draw() {
   if (!hud || !placed) {
     return;
@@ -987,14 +997,7 @@ function draw() {
       s.n = sc;
     }
     // the word only when something is wrong
-    const k =
-      b.s == HOME
-        ? ''
-        : b.s == HELD
-          ? b.id === G.me
-            ? 'You'
-            : 'Taken'
-          : 'Loose ' + Math.max(0, Math.ceil(BACK - b.t)) + 's';
+    const k = whereIs(b);
     if (s.k != k) {
       s.say.textContent = s.k = k;
       s.d.classList.toggle('hv-out', b.s != HOME);
@@ -1008,7 +1011,8 @@ function draw() {
     H = G.H;
   // one arrow: home when I carry, else to mine when it is away, else to theirs
   const carry = me ? carried(me) : -1,
-    want = carry >= 0 ? carry : ban[us].s != HOME ? us : 1 - us;
+    away = ban[us].s != HOME ? us : 1 - us,
+    want = carry >= 0 ? carry : away;
   for (let t = 0; t < 2; t++) {
     const m = marks.list[t],
       b = ban[t],
@@ -1041,8 +1045,8 @@ function draw() {
     let a = 999;
     if (off) {
       // out of sight: on the edge of the free middle, pointing there
-      let vx = dx * W,
-        vy = -dy * H;
+      const vx = dx * W;
+      let vy = -dy * H;
       if (behind && Math.abs(vx) < 1) {
         vy = H;
       }
@@ -1118,10 +1122,11 @@ function drawBanana(t, dt) {
   }
   o.cloth.rotation.y = Math.sin(clock * 2.6 + t * 3) * 0.35;
   o.cloth.scale.x = 1 + Math.sin(clock * 5.2 + t) * 0.06;
-  const scale = p ? 1.25 : b.s == DOWN ? 1.8 : 2.8;
+  const down = b.s == DOWN;
+    const scale = p ? 1.25 : [2.8, 1.8][+down];
   o.nana.scale.setScalar(scale * (p ? p.scale : 1));
   // over the head of who carries it
-  const y = p ? p.h * p.scale + 1 : b.s == DOWN ? 1.3 : 2.4;
+  const y = p ? p.h * p.scale + 1 : [2.4, 1.3][+down];
   o.nana.position.set(b.p.x, b.p.y + y + Math.sin(clock * (p ? 9 : 2.4) + t) * 0.15, b.p.z);
   if (b.s == DOWN && o.fly > 0) {
     // on its way to where it lands, in a high arc
@@ -1323,7 +1328,7 @@ const mode = {
         }
       }
     }
-    return { team: !d ? -1 : d > 0 ? 0 : 1 };
+    return { team: d ? +(d < 0) : -1 };
   },
   bot,
   onHurt: onSlap,

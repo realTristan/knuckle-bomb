@@ -41,7 +41,8 @@ function finish(won, why?) {
     return;
   }
   // a boss takes a moment longer to blow up
-  S.end = { won, why, at: G.time + (won ? (S.bosses ? 3.6 : 2.2) : 1.6) };
+  const winWait = S.bosses ? 3.6 : 2.2;
+  S.end = { won, why, at: G.time + (won ? winWait : 1.6) };
   S.time = G.time;
   G.ui?.banner?.(won ? 'Mission complete' : 'Mission failed');
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
@@ -164,7 +165,12 @@ function record() {
     state.result = { n, won, why: S.end.why };
     return;
   }
-  const second = type == 'protect' ? S.gold.hp >= 0.5 : type == 'survive' ? S.splats <= 1 : S.time <= S.m.par;
+  let second = S.time <= S.m.par;
+  if (type == 'protect') {
+    second = S.gold.hp >= 0.5;
+  } else if (type == 'survive') {
+    second = S.splats <= 1;
+  }
   const got = [true, second, !S.splats],
     stars = got.filter(Boolean).length,
     gain = story.gain(d, n, stars, S.m.boss);
@@ -270,7 +276,10 @@ export default {
 
   // mine with my own things, unless the mission hands out something
   weapon(p) {
-    return S ? (p.bot ? S.m.foe : S.m.my) : null;
+    if (!S) {
+      return null;
+    }
+    return p.bot ? S.m.foe : S.m.my;
   },
 
   update(dt) {
@@ -344,14 +353,12 @@ export default {
         const at = S.m.goal.drive && S.list[S.n - 1]?.p;
         return at ? { p: at, yaw: p.yaw } : undefined;
       }
-      return {
-        p: S.start,
-        yaw: S.m.goal.drive
-          ? S.yaw
-          : t
-            ? Math.atan2(S.start.x - t.x, S.start.z - t.z)
-            : Math.atan2(S.start.x, S.start.z),
-      };
+      // a race starts facing the first hoop, otherwise I look at what I came for
+      let yaw = S.yaw;
+      if (!S.m.goal.drive) {
+        yaw = t ? Math.atan2(S.start.x - t.x, S.start.z - t.z) : Math.atan2(S.start.x, S.start.z);
+      }
+      return { p: S.start, yaw };
     }
     if (S.end || G.time < 3) {
       return false;

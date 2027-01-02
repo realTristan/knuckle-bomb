@@ -114,7 +114,8 @@ function where(d, t, out) {
   const k = Math.sin(t * d.w + d.ph);
   const a = d.a + (d.kind == 0 ? k * 0.2 : 0);
   // the ones under the top only swing outwards, or heads would hit it
-  const r = d.out + (d.kind == 1 ? (d.high ? Math.abs(k) : k) : 0);
+  const slide = d.high ? Math.abs(k) : k;
+    const r = d.out + (d.kind == 1 ? slide : 0);
   const y = d.base + (d.kind == 2 ? k * 0.18 : 0);
   return out.set(tower.cx + Math.cos(a) * r, y, tower.cz + Math.sin(a) * r);
 }
@@ -798,7 +799,7 @@ function hop(p, v) {
     p.fuel = Math.max(0, p.fuel - 0.012);
   }
 }
-function move(p, v, dt) {
+function move(p, v, _dt) {
   if (!tower || !p.alive) {
     return;
   }
@@ -885,13 +886,13 @@ function draw() {
   if (E.wins.hidden == !!tally) {
     E.wins.hidden = !tally;
   }
+  let gap = me?.alive ? Math.max(0, Math.round(me.p.y - h)) + ' m' : inIt().length + ' left';
+  if (S.phase == 'climb' && wait > 0) {
+    gap = String(wait);
+  }
   set(
     E.gap,
-    S.phase == 'climb' && wait > 0
-      ? String(wait)
-      : me?.alive
-        ? Math.max(0, Math.round(me.p.y - h)) + ' m'
-        : inIt().length + ' left',
+    gap,
   );
   E.pill.classList.toggle('m3-hot', !!me?.alive && S.phase == 'climb' && wait <= 0 && me.p.y - h < 4);
   const spent = S.used.has(G.me);
@@ -974,11 +975,11 @@ export default {
     if (S.out.has(p.id)) {
       return S.round < ROUNDS ? 'Out until next round' : 'Out';
     }
-    return S.phase == 'end' || (S.phase == 'climb' && level() > LATE && !S.used.has(p.id))
-      ? S.round < ROUNDS
-        ? 'Next round soon'
-        : 'Out'
-      : '';
+    const sitsOut = S.phase == 'end' || (S.phase == 'climb' && level() > LATE && !S.used.has(p.id));
+    if (!sitsOut) {
+      return '';
+    }
+    return S.round < ROUNDS ? 'Next round soon' : 'Out';
   },
   respawn(p) {
     if (!tower) {

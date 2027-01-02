@@ -87,7 +87,17 @@ const broken = () => {
   }
   return n;
 };
-const phase = () => (broken() >= CORE ? 3 : broken() >= 2 ? 2 : 1);
+// 1 at the start, 2 angry (two parts off), 3 the core is open
+const phase = () => {
+  if (broken() >= CORE) {
+    return 3;
+  }
+  return broken() >= 2 ? 2 : 1;
+};
+// how fast it walks, and the wait between two attacks and two shots, by phase 1, 2, 3
+const WALK = [2.4, 3, 3.6],
+  ATTACK_WAIT = [4.2, 3.4, 2.8],
+  SHOT_WAIT = [3, 2.4, 2.4];
 const health = () => PARTS.reduce((s, q, i) => s + q.share * S.f[i], 0);
 
 // ---------- shapes ----------
@@ -828,7 +838,7 @@ function lead(dt) {
       turn = Math.atan2(Math.sin(want - S.yaw), Math.cos(want - S.yaw));
     S.yaw += clamp(turn, -1.1 * dt, 1.1 * dt);
     if (d > 6 && Math.abs(turn) < 1) {
-      let v = ph == 3 ? 3.6 : ph == 2 ? 3 : 2.4;
+      let v = WALK[ph - 1];
       if (S.f[4] <= 0) {
         v *= 0.8;
       }
@@ -859,13 +869,13 @@ function lead(dt) {
     S.big = age + BIG_EVERY;
   } else if (age >= S.cd && free) {
     attack();
-    S.cd = age + (ph == 3 ? 2.8 : ph == 2 ? 3.4 : 4.2) + Math.random();
+    S.cd = age + ATTACK_WAIT[ph - 1] + Math.random();
   }
   if ((S.shotCd -= dt) <= 0) {
     // whoever hovers out of reach of all the rest gets shot at more often
     const high = [...G.players.values()].filter((p) => standing(p) && p.p.y > 7),
       flier = high.length ? pick(high) : null;
-    S.shotCd = flier ? 1.3 : ph == 1 ? 3 : 2.4;
+    S.shotCd = flier ? 1.3 : SHOT_WAIT[ph - 1];
     const guns = [0, 1].filter((i) => S.f[i] > 0),
       q = flier || prey(),
       far = flier ? 1.1 : 0.4;
@@ -1998,6 +2008,15 @@ const write = (e, v) => {
     e.textContent = v;
   }
 };
+function partClass(f, shut) {
+  if (f <= 0) {
+    return 'off';
+  }
+  if (shut) {
+    return 'shut';
+  }
+  return f < 0.4 ? 'low' : '';
+}
 function draw() {
   if (!hud || !S) {
     return;
@@ -2019,7 +2038,7 @@ function draw() {
   }
   hud.parts.forEach((e, i) => {
     const f = S.f[i],
-      c = f <= 0 ? 'off' : i == CORE && !open ? 'shut' : f < 0.4 ? 'low' : '';
+      c = partClass(f, i == CORE && !open);
     if (e.className !== c) {
       e.className = c;
     }
@@ -2036,7 +2055,8 @@ function draw() {
     hud.down.hidden = !d;
   }
   if (d) {
-    write(hud.downT, d.lift > 0 ? 'Getting up' : d.out ? 'Out' : 'Down');
+    const lying = d.out ? 'Out' : 'Down';
+    write(hud.downT, d.lift > 0 ? 'Getting up' : lying);
     put(hud.downFill, d.lift);
     write(hud.hint, G.time < S.cool ? 'Reloading' : 'Shoot: rocket strike');
   }

@@ -60,8 +60,7 @@ let X = null,
   hooked = false,
   E = null,
   blind = null,
-  snapT = 0,
-  wobbles = 0;
+  snapT = 0;
 const EYE = V(),
   AIM = V(),
   used = new Set();
@@ -178,7 +177,7 @@ function build() {
       x,
       z,
       y: 0,
-      y0: near ? s.y + 1.5 : c < 0.7 ? 3 : 14,
+      y0: near ? s.y + 1.5 : [14, 3][+(c < 0.7)],
       yaw: g * 6.28,
       wob: 0,
       hop: 0,
@@ -530,8 +529,10 @@ function found(p, by) {
   X.sound('pop', p.p);
   X.sound('siren');
   const left = S.hide.filter((id) => !S.out.has(id) && G.players.has(id)).length;
-  const title = p.id == G.me ? 'Found you' : by?.id == G.me ? 'You found ' + p.name : p.name + ' is found';
-  X.say(title, p.id == G.me ? 'Now you hunt' : left ? left + ' left' : '');
+  const found = by?.id == G.me ? 'You found ' + p.name : p.name + ' is found';
+  const title = p.id == G.me ? 'Found you' : found;
+  const count = left ? left + ' left' : '';
+  X.say(title, p.id == G.me ? 'Now you hunt' : count);
   if (!by) {
     return;
   }
@@ -995,6 +996,19 @@ function button(k, on, text, key, can = true, tip = TIPS[k]) {
   b.e.classList.toggle('m3-off', !can);
 }
 const wait = (id) => Math.max(0, Math.ceil((S.cool.get(id) ?? 0) - G.time));
+// the word on the left of the box on top
+function roleWord(waiting, back, mine) {
+  if (waiting) {
+    return X.people().length < 2 ? 'Waiting for players' : 'Get ready';
+  }
+  if (back) {
+    return 'Back in';
+  }
+  if (S.phase == 'end') {
+    return 'Next round';
+  }
+  return mine ? 'Hide' : 'Hunt';
+}
 function draw() {
   if (!E || !S || !world) {
     return;
@@ -1011,20 +1025,7 @@ function draw() {
   E.box.classList.toggle('m3-hiding', thing);
   const back = me && !me.alive ? Math.max(0, Math.ceil((S.back.get(me.id) ?? 0) - G.time)) : 0;
   const waiting = S.phase == 'wait';
-  set(
-    E.role,
-    waiting
-      ? X.people().length < 2
-        ? 'Waiting for players'
-        : 'Get ready'
-      : back
-        ? 'Back in'
-        : S.phase == 'end'
-          ? 'Next round'
-          : mine
-            ? 'Hide'
-            : 'Hunt',
-  );
+  set(E.role, roleWord(waiting, back, mine));
   show(E.when, !waiting);
   set(E.time, clock(back || t));
   set(E.left, S.round ? S.hide.filter((id) => !S.out.has(id) && G.players.has(id)).length + ' still hidden' : '');
@@ -1053,18 +1054,16 @@ function draw() {
   );
   button('boo', hunter, 'Boo' + (cd ? ' ' + cd + 's' : ''), 'use', !cd);
   // how it goes, for the first round of each side. After that the buttons say it
-  const side = thing ? 'props_hide' : hunter ? 'props_hunt' : '';
+  const hunts = hunter ? 'props_hunt' : '';
+  const side = thing ? 'props_hide' : hunts;
   if (side && S.taught?.[side] === undefined) {
     (S.taught ||= {})[side] = once(side) ? S.round : -1;
   }
-  const note =
-    side && S.taught[side] === S.round
-      ? thing
-        ? form.lock == null
-          ? 'Copy a thing, hold still'
-          : 'Look around freely'
-        : 'Wrong things explode'
-      : '';
+  let note = '';
+  if (side && S.taught[side] === S.round) {
+    const hide = form?.lock == null ? 'Copy a thing, hold still' : 'Look around freely';
+    note = thing ? hide : 'Wrong things explode';
+  }
   set(E.soon, note);
 }
 

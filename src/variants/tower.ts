@@ -383,6 +383,42 @@ function make() {
     tint: [ring.material, disc.material, wave.material, beam.material],
   });
 }
+// the crown flashes while the floor is about to drop or it is fought over, else it shows who has it
+function crownColour(danger) {
+  const blink = (G.time * 6) % 1 < 0.5;
+  if (danger) {
+    return blink ? PAL.pink : PAL.orange;
+  }
+  if (T.state == 2) {
+    return blink ? PAL.pink : PAL.cream;
+  }
+  if (T.state == 1) {
+    return T.holder == G.me ? PAL.green : PAL.pink;
+  }
+  return PAL.yel;
+}
+// what the box on top says about the crown: the worst news first
+function holderText(h, left) {
+  if (T.final) {
+    return 'Boom';
+  }
+  if (!T.n) {
+    return 'Get ready';
+  }
+  if (T.gone) {
+    return 'Tower down';
+  }
+  if (left) {
+    return (T.kind == 'all' ? 'Blows in ' : 'Floor drops ') + left;
+  }
+  if (T.state == 2) {
+    return 'Contested';
+  }
+  if (!h) {
+    return 'Grab it';
+  }
+  return h.id == G.me ? 'You hold it' : h.name + ' holds it';
+}
 function paintZone() {
   const K = kit,
     on = T.n > 0 && !T.gone && !T.final;
@@ -415,19 +451,7 @@ function paintZone() {
   }
   K.crown.scale.setScalar(h ? 0.6 : 1);
   K.crown.rotation.y = G.time * 1.2;
-  const c = danger
-    ? (G.time * 6) % 1 < 0.5
-      ? PAL.pink
-      : PAL.orange
-    : T.state == 2
-      ? (G.time * 6) % 1 < 0.5
-        ? PAL.pink
-        : PAL.cream
-      : T.state == 1
-        ? T.holder == G.me
-          ? PAL.green
-          : PAL.pink
-        : PAL.yel;
+  const c = crownColour(danger);
   if (K.color != c) {
     K.color = c;
     for (const m of K.tint) {
@@ -594,7 +618,8 @@ export default {
       T.state = 0;
       finale(d.v?.[0] | 0);
       const w = G.players.get(T.win.includes(G.me) ? G.me : T.win[0]);
-      X.say(!w ? 'Time' : w.id == G.me ? 'You are king' : w.name + ' is king', 'Bring it all down');
+      const king = w && (w.id == G.me ? 'You are king' : w.name + ' is king');
+    X.say(king || 'Time', 'Bring it all down');
       if (w) {
         A.copy(w.p).y += 3;
         G.fx?.confetti?.(A, 90);
@@ -824,22 +849,14 @@ export default {
       h = T.holder && G.players.get(T.holder),
       top = topScore();
     const left = T.boom ? Math.max(1, Math.ceil(T.boom - G.time)) : 0;
-    const who = T.final
-      ? 'Boom'
-      : !T.n
-        ? 'Get ready'
-        : T.gone
-          ? 'Tower down'
-          : left
-            ? (T.kind == 'all' ? 'Blows in ' : 'Floor drops ') + left
-            : T.state == 2
-              ? 'Contested'
-              : h
-                ? h.id == G.me
-                  ? 'You hold it'
-                  : h.name + ' holds it'
-                : 'Grab it';
-    const cls = 'mo-tw' + (left || T.state == 2 ? ' fight' : h ? (h.id == G.me ? ' mine' : ' theirs') : '');
+    const who = holderText(h, left);
+    let tone = '';
+    if (left || T.state == 2) {
+      tone = ' fight';
+    } else if (h) {
+      tone = h.id == G.me ? ' mine' : ' theirs';
+    }
+    const cls = 'mo-tw' + tone;
     const sig = cls + who + mine + ' ' + top;
     if (sig == shown) {
       return;

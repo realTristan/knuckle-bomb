@@ -49,6 +49,20 @@ const hot = () => live() && S.at - G.time <= 3.5;
 
 // ---------- the bomb on the head and the mark over it ----------
 // kept for the whole page, so the room's clearing away leaves them alone
+// the banner when the bomb lands on somebody
+function bombTitle(last, p) {
+  if (last) {
+    return 'Last bomb';
+  }
+  return p.id == G.me ? 'You have it' : 'Hot potato';
+}
+// what the box on top says about whoever holds it
+function carrierText(p, idle) {
+  if (!p) {
+    return idle;
+  }
+  return p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it';
+}
 function make() {
   if (kit) {
     return kit;
@@ -385,7 +399,7 @@ export default {
       const p = P(d.a),
         last = at > G.endsAt - 2;
       X.say(
-        last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato',
+        bombTitle(last, p),
         p.id == G.me ? 'Shoot or bump to pass' : '',
       );
       X.sound('siren');
@@ -632,9 +646,11 @@ export default {
       p = on && P(S.holder),
       s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
     const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
-    const carrier = p ? (p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it') : idle;
-    const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier : p ? 'Pass it!' : carrier;
-    const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
+    const carrier = carrierText(p, idle);
+    const mine = p && p.id == G.me ? 'Pass it!' : carrier;
+    const who = out.has(G.me) ? 'Out: shove them' : mine;
+    const held = p?.id == G.me ? ' mine' : '';
+    const cls = 'mo-po' + (on ? held : ' idle') + (on && s <= 5 ? ' hot' : '');
     // the rounds only between two bombs
     const tally = on ? '' : standing(),
       sig = cls + s + who + tally;

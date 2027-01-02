@@ -141,7 +141,11 @@ function gain(id, victim, w) {
   }
   const down = v >= LEADS && v > bestStep(victim),
     far = bestStep(id) - at >= FAR;
-  move(id, Math.min(HOOK, at + (down || far ? 2 : 1)), down ? 'leader' : far ? 'double' : 'splat');
+  let why = far ? 'double' : 'splat';
+  if (down) {
+    why = 'leader';
+  }
+  move(id, Math.min(HOOK, at + (down || far ? 2 : 1)), why);
 }
 // splatted over and over and far behind: have one for free
 function pity(id) {
@@ -180,13 +184,26 @@ function bump(c) {
   void el.box.offsetWidth;
   el.box.classList.add(c);
 }
+// the line under the new gun's name, by how the step up was earned
+const WHY_UP: Record<string, string> = {
+  leader: 'Leader down, two up',
+  double: 'Catching up, two up',
+  pity: 'A free one',
+};
+// how the leader is called on my screen
+function nameOf(p) {
+  if (!p) {
+    return '';
+  }
+  return p.id == G.me ? 'You' : p.name;
+}
 function mineUp(p, n, k) {
   bump('up');
   X.sound('levelup');
   if (n < HOOK) {
     X.say(
       gunName(n),
-      k == 'leader' ? 'Leader down, two up' : k == 'double' ? 'Catching up, two up' : k == 'pity' ? 'A free one' : '',
+      WHY_UP[k] || '',
     );
   }
   A.copy(p.p).y += 0.3;
@@ -298,9 +315,14 @@ export default {
         return;
       }
       if (mine) {
-        up ? mineUp(p, n, d.k) : mineDown(d.k);
+        if (up) {
+      mineUp(p, n, d.k);
+    } else {
+      mineDown(d.k);
+    }
       } else {
-        G.fx?.pop?.(up ? 'Up' : d.k == 'back' ? 'Bonk' : 'Oops', A, up ? 24 : 32, up ? PAL.cyan : PAL.pink, !up);
+        const oops = d.k == 'back' ? 'Bonk' : 'Oops';
+    G.fx?.pop?.(up ? 'Up' : oops, A, up ? 24 : 32, up ? PAL.cyan : PAL.pink, !up);
         if (up) {
           G.fx?.ring?.(A, 1.4, 0.35, PAL.cyan, 1);
         } else {
@@ -501,7 +523,7 @@ export default {
     const mine = stepOf(G.me),
       top = leader(),
       best = top ? stepOf(top.id) : 0;
-    const name = !top ? '' : top.id == G.me ? 'You' : top.name,
+    const name = nameOf(top),
       sig = mine + ' ' + best + ' ' + name;
     if (sig == shown) {
       return;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V, arr, pick } from './core.ts';
+import { V, arr } from './core.ts';
 import { KINDS } from './variants/list.ts';
 import { forMode } from './options.ts';
 import { need } from './things.ts';
@@ -25,7 +25,6 @@ const got: Record<string, any> = {},
   score = [0, 0],
   TEAMC = ['#2f8bff', '#ff8a1e'],
   TEAMN = ['Blue', 'Orange'];
-const isPos = (a) => Array.isArray(a) && a.length == 3 && a.every((x) => typeof x === 'number' && isFinite(x));
 const facts = (k) => KINDS[k] || got[k]?.facts || {};
 const P = (i) => G.players.get(i);
 const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
@@ -194,10 +193,10 @@ function sidesOf() {
   return (homes = [s.slice(0, h), s.length > 1 ? s.slice(-h) : s]);
 }
 // the place at the far end of the own half
-const side = (t) =>
-  sidesOf()
-    [t ? 1 : 0].at(t ? -1 : 0)
-    .clone();
+const side = (t) => {
+  const half = sidesOf()[t ? 1 : 0];
+  return half.at(t ? -1 : 0).clone();
+};
 const place = (q) => V(q.x, G.world.ground(q.x, q.z, (q.y ?? 0) + 1), q.z);
 function spot(kind = 'open') {
   const W = G.world,
@@ -394,6 +393,17 @@ function rng(seed) {
   };
 }
 
+// how a sound is heard: like my own without a place, at a point, or from where somebody stands
+function heardAt(p) {
+  if (!p) {
+    return { own: 1 };
+  }
+  if (p.isVector3) {
+    return { p };
+  }
+  return p.id == G.me ? { own: 1 } : { p: p.p || p };
+}
+
 // ---------- the kit ----------
 const words = (d) => Object.fromEntries(Object.entries(d).filter((e) => e[1] !== undefined));
 function kit(k) {
@@ -455,7 +465,7 @@ function kit(k) {
       G.ui?.banner?.(title, sub);
     },
     sound(name, p) {
-      G.audio?.play?.(name, !p ? { own: 1 } : p.isVector3 ? { p } : p.id == G.me ? { own: 1 } : { p: p.p || p });
+      G.audio?.play?.(name, heardAt(p));
     },
     // puts somebody I run somewhere, alive and well
     put(p, at, yaw = p.yaw) {
