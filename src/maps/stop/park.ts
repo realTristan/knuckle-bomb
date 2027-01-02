@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { Plan, Batch, building, rise, mats, CREAM, INK } from '../../world/build.ts';
+import { bats } from '../bats.ts';
 import { IRON, STEEL, flat, disc, word, frame, skeleton } from './kit.ts';
 
 // candy red, sea green, cream and banana, and a night purple for the haunted house
@@ -973,25 +974,9 @@ export default {
       [75, 14, 25],
       [75, 14, 23],
     ]);
-    const wings = new Batch();
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047,
-        r = 2.8 + (i % 3) * 0.7,
-        x = Math.cos(a) * r,
-        z = Math.sin(a) * r,
-        y = (i % 2) * 1.3;
-      wings.ball(INK, 0.18, x, y, z, 0, 1, 6);
-      for (const s of [-1, 1]) {
-        wings.box('#2a1c40', 0.7, 0.04, 0.3, x + Math.cos(a) * s * 0.42, y + 0.15, z + Math.sin(a) * s * 0.42, 0, [
-          0,
-          -a,
-          s * 0.45,
-        ]);
-      }
-    }
-    const bats = wings.mesh(mats.decor);
-    bats.position.set(74.5, 17, 24.5);
-    root.add(bats);
+    // six bats of the inn, each on its own round, faces into the wind
+    const flock = bats(6);
+    root.add(flock.root);
     // inside: old boards, family who watch you pass, a coffin somebody left open
     flat(g, '#6b4a5e', 11, 13, 69.5, 30.5, 0.029);
     for (let i = 0; i < 7; i++) {
@@ -1147,8 +1132,18 @@ export default {
       balloons.rotation.set(Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.3) * 0.3, Math.sin(t * 1.1) * 0.07);
       rows[0].position.z = 29.5 + Math.sin(t * 0.9) * 1.4;
       rows[1].position.z = 29.5 - Math.sin(t * 1.25) * 1.4;
-      bats.rotation.y = t * 0.9;
-      bats.position.y = 17 + Math.sin(t * 1.7) * 0.5;
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 - t * 0.9,
+          r = 2.8 + (i % 3) * 0.7,
+          y = 17 + (i % 2) * 1.3 + Math.sin(t * 1.7 + i) * 0.4;
+        flock.set(
+          i,
+          [74.5 + Math.cos(a) * r, y, 24.5 + Math.sin(a) * r],
+          Math.atan2(Math.sin(a), -Math.cos(a)),
+          1.35 + (i % 3) * 0.15,
+          Math.sin(t * 11 + i * 2) * 0.6,
+        );
+      }
     };
   },
 };
