@@ -237,6 +237,8 @@ export function update() {
   }
 }
 
+const healthShare = (p, out) => (out ? 0 : p.hp / p.maxHp);
+
 // one chip for every friend, made once and then only changed
 function crew(Z) {
   for (const c of chips.values()) {
@@ -268,7 +270,7 @@ function crew(Z) {
     // only who needs help: the rest have their health over their heads
     hide(c.e, !down && !out && p.hp > p.maxHp * 0.4);
     // while somebody is down the bar shows how far the lift is
-    fill(c.bar, down ? Z.lift[p.id] || 0 : out ? 0 : p.hp / p.maxHp);
+    fill(c.bar, down ? Z.lift[p.id] || 0 : healthShare(p, out));
   }
   for (const [id, c] of chips) {
     if (!c.seen) {
@@ -276,6 +278,20 @@ function crew(Z) {
       chips.delete(id);
     }
   }
+}
+
+// what the box says to somebody who is down or out
+function downLine(lifted, out, back, spent) {
+  if (shop.saved(G.me)) {
+    return 'Spare life, hang on';
+  }
+  if (lifted) {
+    return 'Hold on, help is coming';
+  }
+  if (out) {
+    return back;
+  }
+  return spent ? 'No second lift this wave' : 'Crawl to a friend';
 }
 
 // what has happened to me: down, or out until the break
@@ -298,19 +314,10 @@ function self(Z, me, t) {
     fill(E.downFill, lifted ? Z.lift[G.me] : 1 - (t - Z.down[G.me]) / BLEED);
   }
   const back = me.backAt > t && Z.phase == 'wave' ? `Back in ${Math.ceil(me.backAt - t)}` : 'Back at the next break';
-  set(
-    E.say,
-    shop.saved(G.me)
-      ? 'Spare life, hang on'
-      : lifted
-        ? 'Hold on, help is coming'
-        : out
-          ? back
-          : spent
-            ? 'No second lift this wave'
-            : 'Crawl to a friend',
-  );
+  set(E.say, downLine(lifted, out, back, spent));
 }
+
+const liftLine = (d, name) => (d <= REACH * REACH ? `Lifting ${name}` : `Get close to lift ${name}`);
 
 // standing by a friend who is down
 function help(Z, me) {
@@ -332,7 +339,7 @@ function help(Z, me) {
   }
   const spent = G.zombies.spent(best);
   hide(E.ringBox, spent);
-  set(E.helpT, spent ? 'Out of lifts' : d <= REACH * REACH ? `Lifting ${best.name}` : `Get close to lift ${best.name}`);
+  set(E.helpT, spent ? 'Out of lifts' : liftLine(d, best.name));
   const k = Math.round(100 - Math.min(1, Z.lift[best.id] || 0) * 100);
   if (E.ring._k !== k) {
     E.ring.style.strokeDashoffset = E.ring._k = k;

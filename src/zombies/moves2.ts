@@ -60,6 +60,9 @@ function lose(z) {
   z.sh = 0;
   rig(z);
 }
+
+// how much slower or faster a kind is once a thing has been shot off it
+const offPace = (k) => ({ torch: 0.8, seesaw: 0.8, stilts: 0.65, mascot: 1.25, patient: 1.25 })[k] ?? 1;
 // faster or slower than its kind just now
 export function pace(z) {
   const off = z.off & 1;
@@ -67,15 +70,7 @@ export function pace(z) {
     (z.rage > G.time ? 1.45 : 1) *
     (z.sk == 'drill' ? 0.35 : 1) *
     (z.sk == 'sunk' ? 1.2 : 1) *
-    (!off
-      ? 1
-      : z.k == 'torch' || z.k == 'seesaw'
-        ? 0.8
-        : z.k == 'stilts'
-          ? 0.65
-          : z.k == 'mascot' || z.k == 'patient'
-            ? 1.25
-            : 1) *
+    (off ? offPace(z.k) : 1) *
     (z.k == 'bigfoam' ? 1 + 0.55 * z.off : 1)
   );
 }
@@ -686,7 +681,7 @@ export function init(g, a) {
       return true;
     },
     // honks, and lets them all out when it has reached somebody
-    clowncar(z, b, p, d, busy, dt) {
+    clowncar(z, b, p, d, busy) {
       const m = moves.mind(z);
       if (G.time > (m.honk || 0) && p && d < 25) {
         m.honk = G.time + rr(2.5, 4);
@@ -700,10 +695,11 @@ export function init(g, a) {
       return false;
     },
     // only while nobody looks
-    mannequin(z, b, p, d, busy, dt) {
+    mannequin(z, b, p, d, busy) {
       if (busy || z.act == 'rise' || !z.ground || !seen(z)) {
         if (z.sk == 'still') {
-          ((z.sk = null), (z.sp = 0));
+          z.sk = null;
+          z.sp = 0;
         }
         return false;
       }
@@ -715,7 +711,7 @@ export function init(g, a) {
       }
       return true;
     },
-    sewage(z, b, p, d, busy, dt) {
+    sewage(z, b, p, d, busy) {
       const m = moves.mind(z),
         under = !busy && z.act != 'swing' && (!p || d > 8);
       if (under != (z.sk == 'sunk')) {
@@ -751,11 +747,12 @@ export function drill(z, x, zz) {
 }
 export const drilled = (z) => {
   if (z.sk == 'drill' && G.time > (moves.mind(z).drilled || 0)) {
-    ((z.sk = null), (z.sp = 0));
+    z.sk = null;
+    z.sp = 0;
   }
 };
 // every frame, on every page
-export function update(dt) {
+export function update(_dt?: number) {
   const s = G.zombies.s;
   // what a pile or a move does to where it can be shot
   for (const z of G.zombies.list) {

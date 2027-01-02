@@ -1,5 +1,4 @@
 // Big Head (tools/zombies/mascot.js). The foam head rides on the neck until it is shot off (z.off & 1), then falls away
-const PI = Math.PI;
 export default {
   kind: 'mascot',
   build: {

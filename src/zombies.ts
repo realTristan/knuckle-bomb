@@ -303,6 +303,9 @@ function where(z, m, p) {
   m.y = +clamp((p.p.y + p.eye * p.scale + dy * t - z.p.y) / z.scale, -2, 6).toFixed(2);
   m.x = +clamp((oz * Math.sin(z.yaw) - ox * Math.cos(z.yaw)) / z.scale, -3, 3).toFixed(2);
 }
+
+// a direction that came as three numbers
+const fromList = (d) => (Array.isArray(d) ? A.fromArray(d) : null);
 // Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
 function hit(z, dmg, o: { by?: any; dir?: any; w?: string; head?: boolean; knock?: any } = {}) {
   if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') {
@@ -313,7 +316,7 @@ function hit(z, dmg, o: { by?: any; dir?: any; w?: string; head?: boolean; knock
     return z.sk == 'ooze' ? undefined : no(z, o.by, 'Wait till it shows');
   }
   const by = o.by?.id ?? o.by ?? null;
-  const d = o.dir?.isVector3 ? o.dir : Array.isArray(o.dir) ? A.fromArray(o.dir) : null;
+  const d = o.dir?.isVector3 ? o.dir : fromList(o.dir);
   const m: ZombieHit = {
     id: by,
     z: z.id,
@@ -391,12 +394,20 @@ function onHit(d, from) {
     apply(z, d);
   }
 }
+
+// share of a status time that sticks: bosses shake it off quickly, brutes fairly quickly
+function toughness(k) {
+  if (KINDS[k].boss) {
+    return 0.25;
+  }
+  return k == 'brute' ? 0.6 : 1;
+}
 // ice, bubble and the rest. Only the host keeps them, bosses shake them off quickly
 function status(z, k, t, by) {
   if (!on() || !G.isHost || !z.alive || !STATUS.includes(k)) {
     return;
   }
-  const s = t * (KINDS[z.k].boss ? 0.25 : z.k == 'brute' ? 0.6 : 1);
+  const s = t * toughness(z.k);
   if (s > 0) {
     z.st[k] = Math.max(z.st[k] || 0, G.time + s);
   } else {

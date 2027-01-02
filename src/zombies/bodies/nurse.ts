@@ -1,7 +1,6 @@
 // Night Nurse (tools/zombies/nurse.js): her cap, her bag in the left hand, the syringe in the right. Healing she holds it
 // up high and the crosses light
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
-  ease = (k) => k * k * (3 - 2 * k),
+const ease = (k) => k * k * (3 - 2 * k),
   lerp = (a, b, k) => a + (b - a) * k;
 const build = {
   body: 'nurse_body',

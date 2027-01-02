@@ -1,6 +1,6 @@
 // How zombies walk and attack. Only the host runs this. They find the way on the same map of places as the bots
 // (bots/nav.js), climb what is in the way and break thin blocks when they are stuck.
-import { V, arr, clamp, rr } from '../core.ts';
+import { V, arr, rr } from '../core.ts';
 import { KINDS } from './kinds.ts';
 import { chilled } from '../weapons/combat.ts';
 import * as moves from './moves.ts';
@@ -253,6 +253,17 @@ function strike(z, b, p) {
     }
   }
 }
+
+// seconds on top of the swing before it may attack again
+function rest(kind) {
+  if (kind == 'rock') {
+    return 3.5;
+  }
+  if (kind == 'goo') {
+    return rr(2, 3.5);
+  }
+  return kind == 'stomp' ? 2 : 0.25;
+}
 // start something if there is somebody for it. b.kind: what the swing does
 function attack(z, b, p, d) {
   if (G.time < b.cool) {
@@ -279,7 +290,7 @@ function attack(z, b, p, d) {
     return;
   }
   b.kind = kind;
-  b.cool = G.time + K.swing + (kind == 'rock' ? 3.5 : kind == 'goo' ? rr(2, 3.5) : kind == 'stomp' ? 2 : 0.25);
+  b.cool = G.time + K.swing + rest(kind);
   swing(z, b);
 }
 
@@ -305,6 +316,8 @@ function again(z) {
   z.actT = G.time;
   z.br = null;
 }
+
+const gait = (v) => (Math.hypot(v.x, v.z) > 4.2 ? 'run' : 'walk');
 
 // ---------- one zombie ----------
 function think(z, dt) {
@@ -519,7 +532,7 @@ function think(z, dt) {
   }
   z.move = b.climbing ? 'climb' : 'ground';
   if (z.act == 'walk' || z.act == 'run' || z.act == 'climb') {
-    z.act = b.climbing ? 'climb' : Math.hypot(v.x, v.z) > 4.2 ? 'run' : 'walk';
+    z.act = b.climbing ? 'climb' : gait(v);
   }
   if (Math.hypot(wx, wz) > 0.1) {
     turn(z, wx, wz, dt * 9 * (K.turn || 1));

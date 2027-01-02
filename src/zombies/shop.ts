@@ -18,7 +18,6 @@ const REACH = 3.4,
   SHIELD = 80,
   SHIELD_FOR = 90,
   UP = V(0, 1, 0);
-const svg = (s) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${s}</svg>`;
 const BANANA = icon('banana', '');
 // c: base price, g: shelf, life: how many waves a trap lasts, team: one count for all, max: how often at most
 // The places in this list go into the messages, so new goods go at the end
@@ -570,6 +569,22 @@ function harm(z, dmg, t) {
   const wave = api.D().wave;
   api.hit(z, dmg * (1 + 0.06 * wave) * (KINDS[z.k].boss ? 0.4 : 1), { by: t.by, w: null });
 }
+
+// per kind of trap (0 spikes, 1 saws, 2 flames): harm per bite, seconds between bites, between sounds, and the sound
+const TRAP_HARM = [28, 16, 10],
+  TRAP_EVERY = [0.6, 0.25, 0.4],
+  TRAP_SOUND_EVERY = [0.6, 0.25, 0.5],
+  TRAP_SOUND = ['zombie_tin', 'buzzsaw_wall', 'flame'];
+// is a zombie of half width r outside a trap of kind k; x and y are in the trap's own space
+function missedBy(k, x, y, r) {
+  if (k == 0) {
+    return Math.hypot(x, y) > 1.9 + r;
+  }
+  if (k == 1) {
+    return Math.hypot(x, y) > 2.2 + r;
+  }
+  return Math.abs(x) > 2.8 || Math.abs(y) > 0.9 + r;
+}
 function runTraps(dt, raw) {
   for (const [t, o] of built) {
     const u = o.userData,
@@ -599,32 +614,26 @@ function runTraps(dt, raw) {
           x = dx * c - dz * s,
           y = dx * s + dz * c,
           r = z.r * z.scale * 0.5;
-        if (
-          t.k == 0
-            ? Math.hypot(x, y) > 1.9 + r
-            : t.k == 1
-              ? Math.hypot(x, y) > 2.2 + r
-              : Math.abs(x) > 2.8 || Math.abs(y) > 0.9 + r
-        ) {
+        if (missedBy(t.k, x, y, r)) {
           continue;
         }
         any = true;
         if (!zap) {
           continue;
         }
-        harm(z, t.k == 0 ? 28 : t.k == 1 ? 16 : 10, t);
+        harm(z, TRAP_HARM[t.k], t);
         if (t.k == 2) {
           api.status(z, 'burn', 2.5, G.players.get(t.by));
         }
       }
     }
     if (zap) {
-      u.hit = t.k == 0 ? 0.6 : t.k == 1 ? 0.25 : 0.4;
+      u.hit = TRAP_EVERY[t.k];
     }
     // every page hears it bite and sees what it does to them
     if (any && (u.snd -= dt) <= 0) {
-      u.snd = t.k == 0 ? 0.6 : t.k == 1 ? 0.25 : 0.5;
-      G.audio?.play?.(t.k == 2 ? 'flame' : t.k == 1 ? 'buzzsaw_wall' : 'zombie_tin', {
+      u.snd = TRAP_SOUND_EVERY[t.k];
+      G.audio?.play?.(TRAP_SOUND[t.k], {
         p: q,
         vol: 0.5,
         pitch: t.k == 0 ? 0.7 : 1,
@@ -1064,6 +1073,14 @@ const flag = (e, c, v) => {
     e.classList.toggle(c, v);
   }
 };
+
+// what the machine says when it has nothing else to say
+function patter(secs, me) {
+  if (secs <= 5) {
+    return 'Hurry up!';
+  }
+  return refusal(me, sel) == 'Too poor' ? 'Go earn it' : 'Hungry...';
+}
 function draw(me) {
   if (!ui && !buildUi()) {
     return;
@@ -1114,16 +1131,7 @@ function draw(me) {
   traps(D);
   spin();
   // it talks, and looks at what you look at
-  text(
-    ui.say,
-    performance.now() < saidT
-      ? line
-      : secs <= 5
-        ? 'Hurry up!'
-        : refusal(me, sel) == 'Too poor'
-          ? 'Go earn it'
-          : 'Hungry...',
-  );
+  text(ui.say, performance.now() < saidT ? line : patter(secs, me));
   const a = ui.tiles[sel].getBoundingClientRect(),
     f = ui.face.getBoundingClientRect();
   const dx = a.left + a.width / 2 - f.left - f.width / 2,
@@ -1199,6 +1207,8 @@ export function pad(i) {
   } // no dancing at the counter
   return true;
 }
+
+const closedHint = (closed, radio) => (closed ? CLOSED : radio);
 function hands(me) {
   const I = G.input,
     may = !!me && api.standing(me) && !G.screen && G.phase == 'play';
@@ -1225,7 +1235,7 @@ function hands(me) {
     show(false);
   }
   // an ammo crate says itself what to do (hardcore.js)
-  hint(here && !open ? HINT : closed ? CLOSED : radio);
+  hint(here && !open ? HINT : closedHint(closed, radio));
   if (!may || !I || !I.useHit) {
     return;
   }

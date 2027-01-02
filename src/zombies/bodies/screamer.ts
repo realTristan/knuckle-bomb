@@ -52,11 +52,12 @@ export default {
   extra(z, c) {
     const k = scream(z, c),
       choke = choking(z) && !c.dead;
-    const pump = k
-      ? 1 + k * (0.1 + 0.24 * Math.abs(Math.sin(c.t * 10)))
-      : choke
-        ? 0.86
-        : 1 + Math.sin(c.t * 3 + (z.seed % 7)) * 0.045;
+    const pump = (() => {
+      if (k) {
+        return 1 + k * (0.1 + 0.24 * Math.abs(Math.sin(c.t * 10)));
+      }
+      return choke ? 0.86 : 1 + Math.sin(c.t * 3 + (z.seed % 7)) * 0.045;
+    })();
     c.piece(
       'screamer_lungs',
       c.joint(c.M, c.TORSO, 0, 0.36, 0.28, -c.P.lean * 0.3, 0, 0, pump, 0.88 * (1 + (pump - 1) * 0.45), pump),

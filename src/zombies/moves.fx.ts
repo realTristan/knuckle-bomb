@@ -8,9 +8,9 @@ const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'],
 const A = V(),
   B = V();
 const O = { p: V(), v: V(), s: 0.2, life: 0.6, c: '#fff', c2: undefined, g: 0, drag: 0, grow: 0, op: 1, fl: undefined };
+const seen = new WeakSet();
 let G,
   views = new WeakMap(),
-  seen = new WeakSet(),
   since = 0,
   t = 0;
 const play = (name, o) => G.audio?.play?.(name, o);

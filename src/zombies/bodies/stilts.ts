@@ -74,7 +74,12 @@ export default {
         side * 0.26,
         0.95 + HIGH + (off ? HIGH : 0),
         0,
-        off ? 0 : side > 0 ? c.P.lL : c.P.lR,
+        (() => {
+          if (off) {
+            return 0;
+          }
+          return side > 0 ? c.P.lL : c.P.lR;
+        })(),
         0,
         side * 0.04,
       );

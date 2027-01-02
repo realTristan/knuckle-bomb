@@ -83,7 +83,12 @@ function extra(z, c) {
   );
   c.K.setRGB(1, 1, 1);
   // what is in its right hand: a syringe to jab itself with, or three to throw
-  const name = sk == 'inject' ? 'doctor_syringe' : sk == 'needle' && z.sp < 0.6 ? 'doctor_fan' : '';
+  const name = (() => {
+    if (sk == 'inject') {
+      return 'doctor_syringe';
+    }
+    return sk == 'needle' && z.sp < 0.6 ? 'doctor_fan' : '';
+  })();
   if (name) {
     // jabbing: the arm straight out and the needle back into its own neck. Throwing: fanned out above the fist
     const jab = sk == 'inject';

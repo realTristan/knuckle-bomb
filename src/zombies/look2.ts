@@ -11,8 +11,8 @@ const ease = (k) => k * k * (3 - 2 * k);
 const MUD = '#7a5232',
   MUD2 = '#5b3a22',
   OOZE = '#8dff3c';
-let mesh,
-  puddles = [];
+let mesh;
+const puddles = [];
 export function init(all) {
   mesh = all;
 }

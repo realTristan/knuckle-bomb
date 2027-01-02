@@ -87,8 +87,7 @@ export const ASLEEP = 0.2,
 const PUDDLE = 1.75,
   OOZE = 6;
 let G, api;
-const A = V(),
-  B = V();
+const A = V();
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
 export const mind = (z) => (z.mv ||= { cool: G.time + rr(1.5, 3.5), solid: G.time + SOLID, dozed: 0 });

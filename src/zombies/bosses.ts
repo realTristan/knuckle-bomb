@@ -17,8 +17,8 @@ let G,
   group = null,
   marks = [],
   gun = null,
-  gunW = '',
-  cars = [];
+  gunW = '';
+const cars = [];
 const seen = new Map(),
   fallen = [],
   booms = [];
@@ -346,12 +346,17 @@ const pound = tricks(
 );
 // three stages: pounds in its foam, runs you over without the head, leaps about without the suit
 function bigfoam(z, b, p, d, busy, dt) {
-  const stage = z.hp < z.maxHp * 0.33 ? 2 : z.hp < z.maxHp * 0.66 ? 1 : 0;
+  const stage = (() => {
+    if (z.hp < z.maxHp * 0.33) {
+      return 2;
+    }
+    return z.hp < z.maxHp * 0.66 ? 1 : 0;
+  })();
   if (stage > z.off && !['charge', 'leap', 'perch'].includes(z.sk)) {
     z.off = stage;
     moves.stop(z, 1.5);
   }
-  return (z.off == 0 ? pound : z.off == 1 ? chief : moves.MOVE.jumper)(z, b, p, d, busy, dt);
+  return [pound, chief, moves.MOVE.jumper][Math.min(z.off, 2)](z, b, p, d, busy, dt);
 }
 
 // ---------- what the host said ----------
@@ -519,6 +524,9 @@ function blasts() {
     G.fx?.confetti?.(b.p, 24);
   }
 }
+
+// what the banner of a boss says to aim at
+const weakSpotTip = (weak) => ({ head: 'Shoot the head', back: 'Shoot the back' })[weak] || '';
 function entrance(z) {
   const s = seen.get(z.id);
   if (!s) {
@@ -529,10 +537,7 @@ function entrance(z) {
       return;
     }
     const weak = KINDS[z.k].weak;
-    G.ui?.banner?.(
-      KINDS[z.k].n,
-      z.k == 'bigfoam' ? 'Pop its head' : weak == 'head' ? 'Shoot the head' : weak == 'back' ? 'Shoot the back' : '',
-    );
+    G.ui?.banner?.(KINDS[z.k].n, z.k == 'bigfoam' ? 'Pop its head' : weakSpotTip(weak));
     G.audio?.play?.('zombie_chief', { own: true });
     return;
   }

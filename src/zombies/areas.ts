@@ -157,6 +157,14 @@ export function from(gates) {
   const out = gates.filter((g) => areaOf(g.p) == i);
   return out.length ? out : gates;
 }
+
+// how often an area's gate sends a plain wave zombie instead of a local one: the start area rarely has its own
+function spawnOdds(area, inside) {
+  if (!area) {
+    return 0.2;
+  }
+  return inside ? 0.65 : 0.4;
+}
 // the kinds of an area come once it is open, mostly out of its own ways in. Which two of them a wave brings: waves.js
 export function kind(g, wave) {
   if (!here()) {
@@ -170,7 +178,7 @@ export function kind(g, wave) {
     own = i ? picks.filter((k) => waves.own(areas().AREAS[i]).includes(k)) : [];
   const may = own.length ? own : picks;
   const inside = i && standing().some((p) => areaOf(p.p) == i);
-  if (Math.random() >= (!i ? 0.2 : inside ? 0.65 : 0.4)) {
+  if (Math.random() >= spawnOdds(i, inside)) {
     return null;
   }
   let r = Math.random() * may.reduce((s, k) => s + (KINDS[k].weight || 1), 0);

@@ -188,19 +188,14 @@ function drawLobs(s) {
         rr(-1, 1),
         0.07,
         0.25,
-        k == 'pie' ? '#fff6e6' : k == 'needle' ? '#8dff3c' : '#ffe23d',
+        { pie: '#fff6e6', needle: '#8dff3c' }[k] || '#ffe23d',
       );
     }
     // where it comes down
     if (!q.shown) {
       q.shown = true;
       if (!still) {
-        ring(
-          q.to,
-          k == 'ball' ? 3.8 : k == 'tnt' ? 3.4 : 1.8,
-          Math.min(1.4, q.t + 0.2),
-          k == 'pie' ? '#fff6e6' : '#ff5a3c',
-        );
+        ring(q.to, { ball: 3.8, tnt: 3.4 }[k] || 1.8, Math.min(1.4, q.t + 0.2), k == 'pie' ? '#fff6e6' : '#ff5a3c');
       } else {
         ring(q.to, 3.6, 0.9, '#ff5a3c');
       }
@@ -354,12 +349,7 @@ function watch(z, tick) {
   }
   if ((z.sk == 'scream' || z.sk == 'inject' || z.sk == 'taze') && G.time > v.next) {
     v.next = G.time + (z.sk == 'taze' ? 0.2 : 0.45);
-    ring(
-      p,
-      z.sk == 'scream' ? 9 : z.sk == 'taze' ? 1.4 : 3,
-      0.45,
-      z.sk == 'scream' ? '#ff5a7a' : z.sk == 'taze' ? '#4be1ff' : '#8dff3c',
-    );
+    ring(p, { scream: 9, taze: 1.4 }[z.sk] || 3, 0.45, { scream: '#ff5a7a', taze: '#4be1ff' }[z.sk] || '#8dff3c');
     if (z.sk == 'scream') {
       for (let i = 0; i < 5; i++) {
         const a = rr(0, 6.3);

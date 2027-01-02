@@ -512,6 +512,14 @@ const toast = (t, c = '#ffcb1f') => G.ui?.toast?.(t, c);
 const say = (t, sub?) => (G.zombies?.say || G.ui?.banner)?.(t, sub);
 const sound = (n, o: { own?: boolean; p?: any; pitch?: number; vol?: number } = { own: true }) => G.audio?.play?.(n, o);
 const who = (id) => (id === G.me ? 'You' : G.players.get(id)?.name || 'Monke');
+
+// the toast when a part starts lying about, by what it was before
+function lyingNews(was, part) {
+  if (was == HELD) {
+    return `The ${part} is yours to grab`;
+  }
+  return was == LOCKED ? 'Fuel can is full' : `The ${part} is up high`;
+}
 function tell(was) {
   const at = S.r && V(S.r[0], S.r[1], S.r[2]);
   S.q.forEach((q, k) => {
@@ -531,13 +539,7 @@ function tell(was) {
     } else if (q.s == 1 && o.s == 2) {
       toast(`${name(k)} dropped`, '#ff8fb8');
     } else if (q.s == 1) {
-      toast(
-        o.s == HELD
-          ? `The ${low(k)} is yours to grab`
-          : o.s == LOCKED
-            ? 'Fuel can is full'
-            : `The ${low(k)} is up high`,
-      );
+      toast(lyingNews(o.s, low(k)));
       sound('zombie_note');
     } else if (q.s == 2) {
       toast(`${who(q.by)} ${q.by === G.me ? 'have' : 'has'} the ${low(k)}`);
@@ -621,6 +623,20 @@ export function model() {
   };
 }
 
+// what the row says about one part that is still out
+function partTask(q, k, big, p) {
+  if (q.s == HELD) {
+    return big ? `${name(k)}: kill the big one` : `${name(k)}: next wave`;
+  }
+  if (q.s == LOCKED) {
+    return 'Fuel: work the pump';
+  }
+  if (q.s == 2) {
+    return `Cover the ${low(k)}`;
+  }
+  return p && p.y > 2.5 ? `${name(k)}: up high` : `Grab the ${low(k)}`;
+}
+
 // ---------- what to do now ----------
 // one thing at a time, in words, and where it is: for the row and the arrow
 function task(me) {
@@ -651,7 +667,12 @@ function task(me) {
   S.q.forEach((q, k) => {
     const z = q.s == HELD && zed(q.z),
       by = q.s == 2 && G.players.get(q.by);
-    const p = q.s == HELD ? z?.p : q.s == 2 ? by?.p : q.p && V(...q.p);
+    const p = (() => {
+      if (q.s == HELD) {
+        return z?.p;
+      }
+      return q.s == 2 ? by?.p : q.p && V(...q.p);
+    })();
     if (q.s == 0 || q.s == 3) {
       return;
     }
@@ -659,18 +680,7 @@ function task(me) {
       at: p ? V(p.x, p.y + (z ? 2.5 : 1), p.z) : null,
       k: ICONS[kinds()][k],
       far: 0,
-      t:
-        q.s == HELD
-          ? z
-            ? `${name(k)}: kill the big one`
-            : `${name(k)}: next wave`
-          : q.s == LOCKED
-            ? 'Fuel: work the pump'
-            : q.s == 2
-              ? `Cover the ${low(k)}`
-              : p && p.y > 2.5
-                ? `${name(k)}: up high`
-                : `Grab the ${low(k)}`,
+      t: partTask(q, k, z, p),
     });
   });
   if (open.length) {
@@ -745,6 +755,8 @@ function hint(v) {
 }
 let said: { key: string; text: string; short?: string } = { key: 'E', text: '' };
 const PUMPING = { key: 'E', text: 'Fuel pump: hold to fill', short: 'Pump' };
+
+const touchPump = (show) => (show ? PUMPING : null);
 function hands(me, raw) {
   const I = G.input,
     may = !!S && !!me && !G.screen && G.phase == 'play';
@@ -754,7 +766,7 @@ function hands(me, raw) {
     said = { key: 'E', text: `${Thing()}: ${a.t}`, short: a.short };
   }
   // a finger has no key to hold: the button for it comes up
-  hint(a ? said : pumping && I?.touch ? PUMPING : null);
+  hint(a ? said : touchPump(pumping && I?.touch));
   work(me, I, pumping);
   // held must be let go before it counts again
   if (a?.k == null) {
@@ -841,6 +853,17 @@ function work(me, I, here) {
   }
   drawJob(I, here, on);
 }
+
+// the word over the pump bar
+function pumpWord(t, on) {
+  if (t - job.ok < 0.6) {
+    return 'Nice';
+  }
+  if (t - job.bad < 0.9) {
+    return 'Spilt';
+  }
+  return on ? 'Pumping fuel' : 'Pump: hold to fill the fuel';
+}
 function drawJob(I, here, on) {
   if (!box) {
     const hud = document.querySelector('#hud');
@@ -861,10 +884,7 @@ function drawJob(I, here, on) {
     [ask, bar, beat] = box.children,
     [key, word] = ask.children,
     t = G.time;
-  put(
-    word,
-    t - job.ok < 0.6 ? 'Nice' : t - job.bad < 0.9 ? 'Spilt' : on ? 'Pumping fuel' : 'Pump: hold to fill the fuel',
-  );
+  put(word, pumpWord(t, on));
   show(key, !touch && !on);
   html(key, cap(I?.keyOf?.('use') || 'E'));
   html(beat.children[2], touch ? 'Tap here' : cap(I?.pad ? 'RT' : I?.keyOf?.('jump') || 'Space'));

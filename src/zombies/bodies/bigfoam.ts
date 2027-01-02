@@ -1,6 +1,5 @@
 // Big Foam (tools/zombies/bigfoam.js). z.off is its stage: 0 the whole mascot, 1 the head gone and the suit in rags, 2 in
 // its pants. From stage 1 on everything below the neck is drawn here. z.sk 'pound': both fists up, down at .6
-const PI = Math.PI;
 const clamp = (x) => Math.max(0, Math.min(1, x)),
   ease = (x) => {
     x = clamp(x);
@@ -31,7 +30,6 @@ const STAGE = [
     stance: 0.09,
   },
 ];
-const M = [];
 export default {
   kind: 'bigfoam',
   build: {

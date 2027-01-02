@@ -58,11 +58,22 @@ const BUILD = Object.fromEntries(OWN.map((d) => [d.kind, full(d)]));
 for (const k of ['walker', 'runner', 'brute']) {
   BUILD[k] = STYLE[0][k];
 }
+
+// odds of the three looks by wave
+function mixOf(wave) {
+  if (wave < 4) {
+    return [1];
+  }
+  if (wave < 8) {
+    return [0.65, 0.35];
+  }
+  return wave < 12 ? [0.4, 0.3, 0.3] : [1, 1, 1];
+}
 // which of the three looks: drawn from its number, so it is the same on every screen. Early waves are A, B joins from wave 4,
 // C from wave 8, and later they are all mixed
 function lookFor(z) {
   const wave = Z().wave,
-    odds = wave < 4 ? [1] : wave < 8 ? [0.65, 0.35] : wave < 12 ? [0.4, 0.3, 0.3] : [1, 1, 1];
+    odds = mixOf(wave);
   let r = hash(z.n ?? z.seed % 997, 7.31) * odds.reduce((a, b) => a + b),
     i = 0;
   while (r > odds[i]) {
@@ -97,10 +108,11 @@ const NAMES = (() => {
 const GOO = ['#8dff3c', '#c9ff5a', '#52c41a'],
   RED = ['#7a0f1d', '#520811'];
 
+const mesh: Record<string, any> = {};
+const flying = [];
 let G,
   root,
   mat,
-  mesh: Record<string, any> = {},
   lod = false,
   farAt = FAR,
   unseen = false,
@@ -110,12 +122,11 @@ let G,
   bars,
   ready = false,
   views = new WeakMap(),
-  flying = [],
   gates = [],
   rev;
+const moans = [0, 0, 0];
 let t = 0,
   moanT = 0,
-  moans = [0, 0, 0],
   mist = 0,
   coming = 0,
   since = 0,
@@ -211,8 +222,8 @@ function piece(name, m) {
     far = Math.min(dying, 0.9);
   let y = B.y,
     v = 2 + hash(seed + 5, part) * 5,
-    left = dying,
-    ground = floor + 0.18;
+    left = dying;
+  const ground = floor + 0.18;
   for (let i = 0; i < 3 && left > 0; i++) {
     const hit = (v + Math.sqrt(v * v + 36 * Math.max(0, y - ground))) / 18;
     if (left < hit) {
@@ -787,7 +798,12 @@ function moan(raw) {
   play('zombie_moan', {
     p: z.p,
     vol: rr(0.7, 1),
-    pitch: z.k == 'brute' || KINDS[z.k].boss ? 0.7 : z.k == 'runner' ? 1.3 : rr(0.9, 1.12),
+    pitch: (() => {
+      if (z.k == 'brute' || KINDS[z.k].boss) {
+        return 0.7;
+      }
+      return z.k == 'runner' ? 1.3 : rr(0.9, 1.12);
+    })(),
   });
 }
 
@@ -827,7 +843,12 @@ function events() {
     }
     const z = find(d.id),
       p = vec(d.p) || z?.p,
-      size = KINDS[d.k].boss ? 2 : d.k == 'brute' ? 1.5 : 1;
+      size = (() => {
+        if (KINDS[d.k].boss) {
+          return 2;
+        }
+        return d.k == 'brute' ? 1.5 : 1;
+      })();
     if (!p) {
       return;
     }
@@ -865,6 +886,14 @@ function events() {
   G.on('zover', () => play('zombie_over', { own: true }));
 }
 
+// how many of one part may be drawn at once
+function drawnMost(name) {
+  if (/arm|fist|leg|ember/.test(name)) {
+    return ZOMBIES * 2;
+  }
+  return name == 'rock' ? 24 : ZOMBIES;
+}
+
 // ---------- called from js/zombies.js ----------
 export function init(g) {
   G = g;
@@ -885,7 +914,7 @@ export function init(g) {
   line.transparent = true;
   line.opacity = 0.45;
   for (const name of NAMES) {
-    const n = /arm|fist|leg|ember/.test(name) ? ZOMBIES * 2 : name == 'rock' ? 24 : ZOMBIES;
+    const n = drawnMost(name);
     if (name.startsWith('ghost_')) {
       sculpt(name, n, thin, line, 2);
       sculpt(name + '~', n, faint, null, 2);

@@ -23,7 +23,6 @@ const TIPS = { 1: 'Shoot the lamps', 2: 'Find three things', 3: 'Shoot them in o
 let G,
   api,
   group = null,
-  glow = null,
   map = null,
   at = null,
   view = null;
@@ -483,6 +482,25 @@ function targets() {
   const q = at.things.filter((_, k) => !(S.i & (1 << k))).sort((a, b) => from(a) - from(b))[0];
   return q ? [{ q, c: '#fff3a0' }] : [];
 }
+
+// the bead of the order that is next beats
+function pipSize(i, t) {
+  if (i < S.j) {
+    return 1.7;
+  }
+  return i == S.j ? 1.1 + Math.sin(t * 8) * 0.3 : 0.85;
+}
+
+// the colour of lamp k this frame
+function lampColour(miss, on, k, t) {
+  if (miss) {
+    return Math.sin(t * 30) > 0 ? '#ff2a3c' : '#ffffff';
+  }
+  if (on) {
+    return COLS[k];
+  }
+  return S.n == 1 && Math.sin(t * 9 + k * 2) > 0.6 ? '#b8a8e0' : '#453a5c';
+}
 function animate() {
   const t = performance.now() / 1000,
     raw = G.raw || 0,
@@ -513,15 +531,7 @@ function animate() {
   view.lamps.forEach(({ g, bulb, halo }, k) => {
     const miss = G.time < badT && bad == k;
     const on = S.n == 4 || S.n == 2 || (S.n == 1 && S.i & (1 << k)) || blink == k || miss;
-    const c = miss
-      ? Math.sin(t * 30) > 0
-        ? '#ff2a3c'
-        : '#ffffff'
-      : on
-        ? COLS[k]
-        : S.n == 1 && Math.sin(t * 9 + k * 2) > 0.6
-          ? '#b8a8e0'
-          : '#453a5c';
+    const c = lampColour(miss, on, k, t);
     if (bulb._c != c) {
       bulb._c = c;
       bulb.material.color.set(c);
@@ -535,7 +545,7 @@ function animate() {
   });
   view.pips.forEach((m, i) => {
     m.visible = S.n == 3;
-    m.scale.setScalar(i < S.j ? 1.7 : i == S.j ? 1.1 + Math.sin(t * 8) * 0.3 : 0.85);
+    m.scale.setScalar(pipSize(i, t));
   });
   view.things.forEach((g, k) => {
     const out = S.n == 2 && !(S.i & (1 << k)),

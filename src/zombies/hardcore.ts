@@ -21,7 +21,6 @@ const CRATE = 0.55,
   MOSTDROPS = 12;
 let G,
   api,
-  D = null,
   group = null,
   map = null,
   was = null;
@@ -114,7 +113,12 @@ function lack(p) {
     have += s.res[w] + s.mag[w];
     all += c + clipOf(p, w);
   }
-  return all && have < all * 0.22 ? 2 : room ? 1 : 0;
+  return (() => {
+    if (all && have < all * 0.22) {
+      return 2;
+    }
+    return room ? 1 : 0;
+  })();
 }
 export function fill(p, share) {
   const s = state(p);
@@ -315,7 +319,7 @@ export function died(d, z) {
   }
   const boss = !!z?.boss,
     special = !boss && d.k != 'walker';
-  for (let i = boss ? 3 : Math.random() < (special ? 0.3 : 0.09) ? 1 : 0; i--;) {
+  for (let i = boss ? 3 : Number(Math.random() < (special ? 0.3 : 0.09)); i--;) {
     drops.push({
       n: next++,
       x: d.p[0] + (boss ? rr(-1.6, 1.6) : 0),
@@ -409,7 +413,7 @@ function onStock(d, from) {
     stock = d.c.slice(0, 40);
     const keep = new Map(drops.map((q) => [q.n, q]));
     drops = d.l.map(([n, x, y, z, h]) => keep.get(n) || { n, x, y, z, heal: !!h, at: G.time, o: null });
-    for (const [n, q] of keep) {
+    for (const q of keep.values()) {
       if (q.o && !drops.includes(q)) {
         remove(q.o);
       }
@@ -484,15 +488,31 @@ export function way(me) {
 }
 const near = (p, q, r) => Math.hypot(p.p.x - q.x, p.p.z - q.z) < r && Math.abs(p.p.y - q.y) < 2;
 let shown = null;
+
+// the line by something a zombie dropped
+function dropLine(d, me, low) {
+  if (d.heal) {
+    return me.hp >= me.maxHp - 5 ? 'Health full' : '';
+  }
+  return low ? '' : 'Ammo full';
+}
+
+// the line by a crate
+function crateLine(left, low) {
+  if (!left) {
+    return `Empty till wave ${filled + REFILL}`;
+  }
+  return low ? 'Stay here to load' : 'Ammo full';
+}
 function label(me, low) {
   let text = '';
   if (me && me.alive && !G.zombies.isDown(me)) {
     const i = spots.findIndex((s) => open(s) && near(me, s, REACH + 0.8));
     const d = drops.find((d) => near(me, d, 1.6));
     if (i >= 0) {
-      text = !stock[i] ? `Empty till wave ${filled + REFILL}` : low ? 'Stay here to load' : 'Ammo full';
+      text = crateLine(stock[i], low);
     } else if (d) {
-      text = d.heal ? (me.hp >= me.maxHp - 5 ? 'Health full' : '') : low ? '' : 'Ammo full';
+      text = dropLine(d, me, low);
     }
   }
   if (!G.ui) {
