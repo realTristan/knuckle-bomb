@@ -203,7 +203,8 @@ function lockChange() {
     if (!G.canPlay()) unlock();
   } else if (was && ours) {
     if (G.canPlay()) lock(); // back in the game before the browser had let go
-  } else if (was) pause();
+  } else if (was && G.canPlay() && G.zombies?.shopLeave?.()) { clear(); lock(); } // Esc only shuts the shop
+  else if (was) pause();
 }
 
 // keys

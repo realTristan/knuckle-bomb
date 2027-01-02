@@ -37,6 +37,7 @@ const TRAPS = [4, 5, 6, 7, DECOY];   // which good each kind of trap is
 const SHELVES = [['me', 'Me'], ['up', 'Upgrades'], ['trap', 'Traps']];
 const FUSE = 12, LURE = 20;
 let G, api, group = null, map = null, glow = null;
+let from = null;               // where one stood when it opened
 let given = null, wheelT = 0, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
 let S = fresh(), ui = null, open = false, sel = 0, hinted = null, botT = 0;
 const built = new Map();
@@ -79,9 +80,27 @@ export function spotOf(q) {
   v.yaw = Number.isFinite(q.yaw) ? q.yaw : Math.atan2(p.x - api.hold().x, p.z - api.hold().z);
   return v;
 }
+// room to walk up, buy and leave. Turns the front to the side with the most of it, rather to the start than away
+function room(v) {
+  const h = api.hold(), up = V(), clear = Array.from({ length: 12 }, (_, i) => {
+    let n = 0;
+    for (const r of [2, 3.5, 5]) {
+      const x = v.x + Math.sin(i * Math.PI / 6) * r, z = v.z + Math.cos(i * Math.PI / 6) * r, y = W().ground(x, z, v.y + 1);
+      if (Math.abs(y - v.y) > .3 || !W().free(up.set(x, y + .05, z))) break;
+      n++;
+    }
+    return n;
+  });
+  let top = -1;
+  for (let i = 0; i < 12; i++) {
+    const yaw = i * Math.PI / 6, s = [-2, -1, 0, 0, 1, 2].reduce((q, d) => q + clear[(i + d + 12) % 12], 0) * 2 + Math.cos(yaw - Math.atan2(h.x - v.x, h.z - v.z)) * 3;
+    if (s > top) { top = s; v.yaw = yaw; }
+  }
+  return 60 + top * 2 + clear.reduce((a, b) => a + b) - Math.hypot(h.x - v.x, h.z - v.z) * .8;
+}
 function places() {
   const m = W().map, h = api.hold();
-  if (!at) at = spotOf(m.shop) || place([h], 6, 22) || Object.assign(V(h.x, h.y, h.z + 6), { yaw: 0 });
+  if (!at) at = spotOf(m.shop) || place([h], 6, 22, room) || Object.assign(V(h.x, h.y, h.z + 6), { yaw: 0 });
   slots = given || (m.traps || []).map(spotOf).filter(Boolean).slice(0, 12);
   // between the ways in and the start
   for (let i = 0; !given && slots.length < 6 && i < 6; i++) {
@@ -90,6 +109,8 @@ function places() {
   }
 }
 export const spot = () => at;
+// for Esc: true if there was something to close
+export const leave = () => open && (show(false), true);
 export const taken = () => [api.hold(), at, ...slots].filter(Boolean);
 
 // ---------- books ----------
@@ -531,7 +552,7 @@ function buildUi() {
   const q = s => el.querySelector(s);
   ui = {
     el, chip, chipT: chip.lastChild, tiles, art, order: [...el.querySelectorAll('.zs-item')].map(b => +b.dataset.i),
-    say: q('.zs-say'), money: q('.zs-top .zs-purse b'), clock: q('.zs-clock'), secs: q('.zs-clock b'), left: q('.zs-clock i'),
+    x: q('.zs-x'), say: q('.zs-say'), money: q('.zs-top .zs-purse b'), clock: q('.zs-clock'), secs: q('.zs-clock b'), left: q('.zs-clock i'),
     eyes: q('.zs-eyes'), face: q('.zs-face'), what: q('.zs-what b'), does: q('.zs-what span'), out: q('.zs-out'), how: q('.zs-how'),
   };
   return true;
@@ -600,6 +621,7 @@ function spin() {
 function show(v) {
   if (open == v) return;
   open = v;
+  from = null;
   if (!ui) return;
   ui.el.hidden = !v;
   ui.el.parentNode.classList.toggle('zs-open', v);
@@ -663,6 +685,8 @@ function draw(me) {
     ui.left.style.transform = `scaleX(${clamp((D.until - G.time) / Math.max(1, D.until - D.at), 0, 1).toFixed(3)})`;
     flag(ui.clock, 'late', secs <= 3);
   }
+  // no cursor while the game holds the mouse, so the button says the key
+  html(ui.x, G.input?.touch || !G.input?.locked && !G.input?.pad ? icon('cross', '') : key(G.input.pad ? 'B' : 'E'));
   html(ui.how, HOW[G.input?.pad ? 'pad' : G.input?.touch ? 'touch' : fight ? 'fight' : 'keys']);
   let n = 0;
   for (const i of ui.order) {
@@ -729,6 +753,13 @@ function hands(me) {
   const by = may && near(me), here = by && trading(), closed = by && !here;
   const radio = may && !by ? secret.prompt(me) : null, crate = may && !by && !radio ? hard.crate(me) : null;
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
+  // so does walking on or jumping: a fresh step, not the one that brought you here
+  if (open && lull()) {
+    const walks = Math.hypot(I?.fwd || 0, I?.strafe || 0) > .3;
+    from ||= { p: me.p.clone(), still: false };
+    if (!walks) from.still = true;
+    if (walks && from.still || I?.jumpHit || me.p.distanceTo(from.p) > 1.5) show(false);
+  }
   // shooting closes it, whatever one shoots with
   if (open && I?.fireHit && !lull()) show(false);
   hint(here && !open ? HINT : closed ? CLOSED : radio || crate);
