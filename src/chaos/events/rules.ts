@@ -109,6 +109,9 @@ export const RULE_EVENTS: Record<string, any> = {
       if (!p) {
         return;
       }
+      if (!p.king) {
+        p.wasHp = p.maxHp; // full health is not 100 everywhere
+      }
       p.king = true;
       if (G.mine(p)) {
         G.vehicles?.exit?.(p);
@@ -160,8 +163,8 @@ export const RULE_EVENTS: Record<string, any> = {
           continue;
         }
         p.king = false;
-        p.maxHp = 100;
-        p.hp = Math.min(p.hp, 100);
+        p.maxHp = p.wasHp || 100;
+        p.hp = Math.min(p.hp, p.maxHp);
       }
     },
   },

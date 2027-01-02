@@ -18,7 +18,7 @@ import { weapons, setW } from './weapons/arsenal.ts';
 import { initView, view, updateView } from './weapons/view.ts';
 import { remoteShot, tell, shoot, loose, reload, fire } from './weapons/trigger.ts';
 import { onBlast, dropOwner, owners, drop, live, clearShots, stepShots } from './weapons/shots.ts';
-import { onBoom, onHit, onStatus, forget, forgetAll, goBombs, stepChill } from './weapons/combat.ts';
+import { onBoom, onHit, onStatus, forget, forgetAll, goBombs, stepChill, renamed } from './weapons/combat.ts';
 import { reown } from './weapons/late.ts';
 import { feedback } from './weapons/feedback.ts';
 import { DEFS } from './weapons/defs.ts';
@@ -119,7 +119,19 @@ export function init() {
       if (s.target === d.from) {
         s.target = d.to;
       }
+      for (let i = s.hit?.length; i--;) {
+        if (s.hit[i] === d.from) {
+          s.hit[i] = d.to;
+        }
+      }
     }
+    // and what still has to happen, or a second slice or a late swing is lost
+    for (const q of later) {
+      if (q.id === d.from) {
+        q.id = d.to;
+      }
+    }
+    renamed(d.from, d.to);
   });
   G.on('host', reown);
   G.on('emote', (d) => {

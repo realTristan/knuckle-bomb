@@ -139,7 +139,8 @@ export const SILLY_EVENTS: Record<string, any> = {
     sub: 'Not yours',
     dur: 18,
     go(a) {
-      const l = [...G.players.values()].filter((p) => p.alive && !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
+      // everybody, alive or not: two pages may disagree for a moment about who is, and would then hand out differently
+      const l = [...G.players.values()].filter((p) => !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
       if (l.length < 2) {
         return;
       }
@@ -167,8 +168,15 @@ export const SILLY_EVENTS: Record<string, any> = {
           continue;
         }
         p.swapW = null;
+        // what was found while swapped (a crate) is kept, as the fourth
+        const held = p.w,
+          found = p.load.slice(1).filter((w) => !k.load.includes(w));
         p.load = k.load;
-        setWeapon(p, k.load.includes(k.w) || p.power == k.w ? k.w : k.load[0]);
+        for (const w of found) {
+          p.load = G.zombies?.keeps?.(p.load, w) || [...p.load.slice(0, 3), w];
+        }
+        const w = found.includes(held) ? held : k.w;
+        setWeapon(p, p.load.includes(w) || p.power == w ? w : p.load[0]);
       }
     },
   },
