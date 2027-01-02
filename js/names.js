@@ -1,4 +1,5 @@
 import { SEASON_STYLES, SEASON_TITLES } from './season.js';
+import { PRESTIGE } from './prestige.js';
 // Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
 // A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
 // sent: add at the end, never move or remove one.
@@ -18,7 +19,8 @@ export const LONG = 16;
 export const cleanName = s => [...String(typeof s == 'string' ? s.slice(0, 80) : '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, LONG).join('').trim();
 
 // name, rank on the reward road, kind of paint, three colours
-// kinds: 0 as ever, 1 top to bottom, 2 colours that flow along, 3 two that take turns, 4 a shine that sweeps over, 5 stripes that walk
+// kinds: 0 as ever, 1 top to bottom, 2 colours that flow along, 3 two that take turns, 4 a shine that sweeps over, 5 stripes that walk, 6 rainbow,
+// 7 bubbles rising, 8 a blaze that races, 9 twinkling, 10 all of it. A seventh field: only that prestige gives it
 export const STYLES = [
   ['Plain', 0, 0, '#fff6e6', '#fff6e6', '#fff6e6'],
   ['Sunshine', 3, 1, '#fff27a', '#ffcb1f', '#ff9d1f'], ['Bubblegum', 8, 1, '#ffd0ea', '#ff7ac0', '#ff4f9e'], ['Minty', 13, 1, '#e4ffe9', '#7cf0b4', '#2fd0a0'],
@@ -28,6 +30,10 @@ export const STYLES = [
   ['Chrome', 72, 4, '#aebad6', '#eef3ff', '#ffffff'], ['Neon', 78, 3, '#ff5ce1', '#3df5ff', '#ff5ce1'], ['Solid gold', 84, 4, '#ffb81f', '#ffe27a', '#ffffff'],
   ['Galaxy', 90, 2, '#a77bff', '#ff7ae0', '#6fa8ff'], ['Rainbow', 96, 6, '#ff6a6a', '#ffe04a', '#5fb4ff'],
   ...SEASON_STYLES,
+  ...[['Toxic waste', 7, '#f0ff8a', '#a8ff3d', '#2fd04a'], ['Viper', 7, '#ffe45a', '#5ff0a8', '#14b884'], ['Hitman', 8, '#ffffff', '#ff6a78', '#ff2a3d'],
+    ['Hellfire', 7, '#fff27a', '#ff8a1e', '#ff3a2a'], ['Kraken', 9, '#b8fbff', '#3df5ff', '#8a6bff'], ['Clockwork', 8, '#fff3cc', '#ffc766', '#dd8038'],
+    ['Warlord', 8, '#fff3dc', '#ff6a4a', '#e82c1c'], ['Supernova', 9, '#fff3b0', '#ff7ae0', '#9d7bff'], ['Reaper', 9, '#ffffff', '#b6fff0', '#7d95e8'],
+    ['Ape god', 10, '#fff3a0', '#ff5cb8', '#ffc21a']].map(([n, ...p], i) => [n, 101, ...p, i + 1]),
 ];
 export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" maxlength="${LONG}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></span>`;
 // what it takes: a number in the save, how much, and how the locker says it. Nothing: for everybody
@@ -38,11 +44,14 @@ export const TITLES = [
   ['On a roll', 'winBest', 5, '5 wins in a row'], ['Untouchable', 'koBest', 8, '8 kills in one life'], ['Regular', 'daysBest', 7, '7 days in a row'],
   ['Silver fist', 'best', 2, 'Reach Silver'], ['Golden fist', 'best', 3, 'Reach Gold'], ['Diamond fist', 'best', 5, 'Reach Diamond'], ['Monke master', 'best', 6, 'Reach Master'], ['Top banana', 'best', 7, 'Reach Kong'],
   ...SEASON_TITLES,
+  // one for each prestige
+  ...PRESTIGE.slice(1).map((p, i) => [p.title, 'pr', i + 1, 'Prestige']),
 ];
-// the secret code opens all but those that a rank gives
+// the secret code opens all but those that a rank or a prestige gives
 export function ownsTitle(d, i) {
   const [, k, n] = TITLES[i] || [, 'never', 1];
   if (!k) return true;
+  if (k == 'pr') return (d.rank?.pr | 0) >= n;
   if (k == 'season') return d.all === true || !!d.own?.includes('title:' + i);
   if (k == 'best') return (d.rank?.best | 0) >= n;
   return d.all === true || ((k in (d.runs || {}) ? d.runs[k] : d[k]) | 0) >= n;
@@ -56,7 +65,7 @@ export function paint(e, look, plain = '') {
   if (e._nick === key) return;
   e._nick = key;
   const [, , kind, a, b, c] = STYLES[i];
-  for (let k = 1; k < 7; k++) e.classList.toggle('n' + k, k == kind);
+  for (let k = 1; k < 11; k++) e.classList.toggle('n' + k, k == kind);
   e.classList.toggle('nick', !!i);
   e.style.color = i ? '' : plain;
   for (const [k, v] of [['--na', a], ['--nb', b], ['--nc', c]]) i ? e.style.setProperty(k, v) : e.style.removeProperty(k);

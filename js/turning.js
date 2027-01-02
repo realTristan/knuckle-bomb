@@ -32,7 +32,8 @@ export function drawGuns(dt) {
   // one new weapon a frame, so the page opens without a hitch
   const next = list.find(o => !o.it && here(`gun:${o.k}:${o.skin}`));
   if (next) next.it = showGun(next.k, next.skin, stage, 4.25);
-  const some = list.filter(o => o.it), fit = across * Math.floor(cv.height / H);
+  // only what is in view is drawn
+  const some = list.filter(o => { if (!o.it) return false; const b = o.c.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.width > 0; }), fit = across * Math.floor(cv.height / H);
   if (!some.length) return;
   const old = gl.getClearColor(new THREE.Color()), oa = gl.getClearAlpha();
   gl.setClearColor(0, 0); gl.setScissorTest(true);

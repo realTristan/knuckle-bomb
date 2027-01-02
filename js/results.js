@@ -160,7 +160,7 @@ function rankRow(p, i) {
   const li = el('li', p.id == G.me ? 'me' : ''), n = el('span', 'nm', p.id == G.me ? 'You' : p.name), c = el('span', 'cr');
   ui.nick(n, p, p.id == G.me ? '' : ui.tint(p));
   if (!i) c.innerHTML = icon('crown', 'ico');
-  const q = G.players.get(p.id), r = el('span', 'nr'); if (q) r.innerHTML = career.badge(career.rankIx(q)); r.append(n);
+  const q = G.players.get(p.id), r = el('span', 'nr'); if (q) r.innerHTML = career.badge(career.rankIx(q), 0, career.prIx(q)); r.append(n);
   const sc = el('b', 'sc', num(p.score));
   li.append(el('b', 'rk', i + 1), r, c, sc);
   if (p.dmg != null) li.append(el('b', 'dm', num(p.dmg)));

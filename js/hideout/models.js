@@ -630,7 +630,7 @@ const SHOW = {
     shared(g, 'art', plane(.94, .96), drawn('medal' + l, medal(l)), 0, .2, .206);
     gunOn(g, gunOf(a), G.save.data.skin, .84, .3).position.y = -.5;
   },
-  badge(b, g, a) {
+  badge(b, g, a, c) {
     const i = clamp(a, 0, RANKS.length - 1);
     // a shield on a cord, two ribbon tails in the colour of the rank under it
     const shield = k => {
@@ -650,7 +650,7 @@ const SHOW = {
     slab(b, RANKS[i].dark, shield(.83), .15, .038, .012, 0);
     for (const s of [-1, 1]) { b.beam(INK, .016, [s * .42, .74, .08], [0, .93, .08], 0, 5); b.ball(GOLD, .055, s * .62, .61, .19, .02, 1, 8); }
     b.ball(GOLD, .06, 0, .93, .09, .022, 1, 8); b.ball(GOLD, .065, 0, -.75, .18, .022, 1, 8);
-    shared(g, 'art', plane(1.14, 1.14), drawn('rank' + i, badge(i)), 0, .02, .22);
+    shared(g, 'art', plane(1.14, 1.14), drawn(`rank${i}.${c | 0}`, badge(i, 0, clamp(c | 0, 0, 10))), 0, .02, .22);
   },
   stand(b, g, a, c) {
     turned(b, NAVY, [[0, 0], [.8, 0], [.76, .16], [.62, .22], [.66, .34], [0, .36]]);
