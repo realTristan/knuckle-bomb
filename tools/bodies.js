@@ -67,12 +67,21 @@ const CAST=[{c:TEAM.blue,hat:'helmet',angry:1,mouth:.6},{c:TEAM.pink,hat:'goggle
 // place = number of the outfit in FITS of js/core.js. 5 and the furs have no mesh of their own
 const WEAR=[{},{fit:'banana'},{fit:'dino'},{fit:'space',hat:'dome'},{fit:'king',hat:'crown'},null,...['chef','pirate','shark','ninja','rock','wizard','knight','diver','bones','sweep','racer','robot','mech'].map(fit=>({fit,hat:null}))];
 function outfit(c,f,limbs){const C=CAST[c],o={...C,...WEAR[f],...REST,hs:['fist','fist'],limbs};if(f==1||f==2)o.hat=c==2?'shades':null;return monkeParts(o).filter(p=>!p.o.op)}
-const bare=(c,f,limbs)=>{const L=outfit(c,f,limbs).filter(p=>p.o.tag!='hat');
+// A fur pattern (js/skins/furs.js) goes on the fur only, which keeps sk 1. Everything else it may recolour says with sk what
+// it is: .1 main (jacket, gloves, shoes, hat), .2 dark (trousers, collar), .3 white (cuffs, soles, grey beards), .4 accent
+const roles=(L,c)=>{const C=CAST[c],hex=v=>new T.Color(v).getHexString(),furC=hex(C.fur||'#8a4a22'),own=hex(C.c),
+  shades=[.3,.35,.45,.5].map(k=>hex(new T.Color(C.c).lerp(new T.Color('#1c1230'),k).getStyle()));
+ return L.map(p=>{const{sk,tag,e,op}=p.o,h=hex(p.c),q=new T.Color(p.c).convertLinearToSRGB(),light=.3*q.r+.6*q.g+.1*q.b;
+  if(e||op||sk&&(tag=='fur'||h==furC)||tag=='fur'||h=='1c1230')return p;
+  let v=0;if(tag=='face'){if(sk)v=light>.75?.3:.4}
+  else if(light>.88)v=.3;else if(h==hex(YEL))v=.4;else if(light<.3||shades.includes(h))v=.2;else if(sk||h==own)v=.1;
+  return v?{...p,o:{...p.o,sk:v}}:p})};
+const bare=(c,f,limbs)=>{let L=outfit(c,f,limbs).filter(p=>p.o.tag!='hat');if(!f)L=roles(L,c);
  if(f==1)L.forEach(p=>{if(p.o.tag=='vest')p.o.tag='suit'});
  if(f==2){const v=L.filter(p=>p.o.tag=='vest');v.forEach((p,i)=>{if(i>1)p.o.tag=i==3?'spike':'hood'});}
  if(f==4){const v=L.filter(p=>p.o.tag=='vest');v.slice(-4).forEach(p=>p.o.tag='cape')}
  return L};
-const hatOf=(c,f)=>{const L=outfit(c,f).filter(p=>p.o.tag=='hat');return c==2&&(f==1||f==2)?L.slice(-3):L};
+const hatOf=(c,f)=>{let L=outfit(c,f).filter(p=>p.o.tag=='hat');if(!f)L=roles(L,c);return c==2&&(f==1||f==2)?L.slice(-3):L};
 
 // first person forearm: the wrist bends, and grip + tip curl the fingers from open to fist
 const ARMJ={fore:['',[0,0,-.9]],hand:['fore',[0,0,-.18]],grip:['hand',[0,.02,.2]],tip:['grip',[0,.02,.42]],thumb:['hand',[0,-.02,.02]]};
@@ -102,10 +111,12 @@ function BODIES(job){
    job(`m${c}_${f}`,()=>bare(c,f,limbs),.042,.07,f>5?6700:7000,{cull:.06,bones:boneList(Object.keys(rigOf(w.fit,C.who)),rigOf(w.fit,C.who)),weigh:r=>weighBody(limbs,w.fit,C.who)(r)});
    if(hatOf(c,f).length)job(`t${c}_${f}`,()=>hatOf(c,f),.042,.07,f>5?1900:1500);
   });
-  for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r${c||''}`,()=>armParts(s,C.c,C.fur||'#8a4a22'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});
+  for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r${c||''}`,()=>roles(armParts(s,C.c,C.fur||'#8a4a22'),c),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});
  });
  // the clothes of the road cover the arms, so one pair does for everybody. Colours: glove, sleeve, then what sits on it
  WEAR.forEach((w,f)=>{const a=CLOTHES[w?.fit]?.arm;if(a)for(const[n,s]of[['L',1],['R',-1]])job(`arm${n}r_${f}`,()=>armParts(s,a[0]||'#ffc83d',a[1]||'#f4f1ff').concat(a[2](s)),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm})});
+ // the jetpack on everybody's back
+ job('jet',()=>monkeParts({c:'#3a2f66',jet:1}).filter(p=>p.o.tag=='jet'),.026,.07,4600,{cull:.04});
  // sleeves for the dino and space outfits
  for(const[n,s]of[['L',1],['R',-1]]){
   job(`arm${n}r_2`,()=>armParts(s,'#35c46a','#35c46a'),.028,.06,2600,{cull:.04,bones:boneList(ARMN,ARMJ),weigh:weighArm});
