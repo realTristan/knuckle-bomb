@@ -17,6 +17,7 @@ export interface RoomPerson {
   host: boolean;
   name: string;
   look: Dict;
+  side?: number;
   rank: number;
   pr: number;
 }
@@ -62,13 +63,17 @@ export interface Net {
   readonly fillsBots: boolean;
   ready(id: string): boolean;
   setReady(ready: boolean): void;
+  sideOf(id: string): number;
+  setSide(side: number): void;
   setSize(): void;
   readonly size: string;
   setMap(id: string): void;
   readonly map: string;
   readonly level: string;
   readonly opts: Options;
-  setOpts(): void;
+  setOpts(change?: Options): void;
+  readonly watchers: { id: string; name: string }[];
+  readonly weak: string;
   setBots(on: boolean): void;
   setLevel(): void;
   broadcast(type: string, data: any): void;
@@ -207,6 +212,8 @@ export interface Party {
   again(): boolean;
   nextMap(): string | undefined;
   esc(): boolean;
+  snapshot(): any;
+  restore(s: any): void;
 }
 
 declare module './game.ts' {

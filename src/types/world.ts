@@ -96,6 +96,9 @@ export interface MapData {
   pops?: any[];
   flat?: any;
   rip?: any[];
+  /** 1 for blocks with bent corners, and their offsets (src/world/bend.ts). null: a map without shapes */
+  bent?: Uint8Array;
+  K?: Int8Array;
   put?: Map<number, any>;
   // set by make() and use()
   no?: number;
@@ -211,6 +214,8 @@ export interface Engine {
   side?: GainNode;
   rest?: GainNode;
   far?: AudioNode;
+  /** explosions: past the compressor, so nothing is as loud */
+  bang?: GainNode;
   /** curve of the soft clipper */
   soft?: Float32Array<ArrayBuffer>;
   /** the looping weather bed */

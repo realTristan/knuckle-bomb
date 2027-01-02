@@ -9,7 +9,10 @@ import {
   MeshBasicMaterial,
 } from 'three';
 import { Batch, mats, CREAM } from '../../world/build.ts';
-import { IRON, LIME, PLANK, RUST, word } from './kit.ts';
+import { LIME, word } from './kit.ts';
+
+const LONG = { 'Amusement park': 'park', 'Power plant': 'power' };
+const gateOf = (A) => LONG[A.name] || A.name.toLowerCase();
 
 export function walls(m, glow, AREAS, BARS) {
   const veil = new MeshBasicMaterial({
@@ -64,25 +67,12 @@ export function walls(m, glow, AREAS, BARS) {
       if (s == w.to) {
         break;
       }
+      // every area has a gate of its own kind, which says what is behind it
       const x = at(s + 2.5);
-      for (const q of [-1, 1]) {
-        wall.box(IRON, 0.5, 5, 1, x + q * 2.74, 2.5, 0, 0.06);
-      }
-      wall.box('#2a2040', 6, 1.3, 0.5, x, 5, 0, 0.07);
+      wall.thing('blocks_gate_' + gateOf(A), x, 0, 0);
       u = s + 5;
       // closed: sheets, crossed beams, and the wave that opens it in lights
-      for (let i = 0; i < 4; i++) {
-        shut.box(i % 2 ? RUST[1] : '#8d7f88', 1.2, 3.9 + (i % 2) * 0.3, 0.2, x - 1.86 + i * 1.24, 2, 0, 0.05, [
-          0,
-          0,
-          (i - 1.5) * 0.02,
-        ]);
-      }
-      for (const q of [-1, 1]) {
-        for (const f of [-0.3, 0.3]) {
-          shut.beam(PLANK[q + 1], 0.15, [x - q * 2.4, 0.5, f], [x + q * 2.4, 3.9, f], 0.04, 5);
-        }
-      }
+      shut.thing('zmotel_shut', x, 0, 0);
       word(on, on, 'WAVE ' + Math.max(A.wave, AREAS[w.a].wave), x, 1.9, 0.2, LIME);
       if (!w.a) {
         const z = w.axis == 'x' ? w.at + 0.5 + side * 0.3 : s + 2.5,
@@ -100,9 +90,12 @@ export function walls(m, glow, AREAS, BARS) {
     air.setIndex([0, 1, 2, 0, 2, 3]);
     w.shut = set(new Group());
     w.shut.visible = false;
-    for (const o of [shut.mesh(mats.decor), on.mesh(glow), new Mesh(air, veil)]) {
+    const wave = on.mesh(glow);
+    wave.position.z = 0.36;
+    for (const o of [shut.mesh(mats.decor), wave, new Mesh(air, veil)]) {
       w.shut.add(o);
     }
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
+    m.root.add(w.shut);
+    m.still.push(set(wall.mesh(mats.decor, true)));
   }
 }

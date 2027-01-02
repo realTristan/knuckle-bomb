@@ -76,9 +76,10 @@ export const ACT = {
   },
   async leave(b) {
     const asks = G.screen == 'pause' && (career.costly() || G.mode == 'zombie' || G.mode == 'horror' || G.variant);
-    // Menu sits right beside Lobby, and the host takes the room's seat with them
+    // Menu sits right beside Lobby, and the host takes the room's seat with them. From pause too, unless the
+    // question below comes anyway
     if (
-      G.screen == 'results' &&
+      (G.screen == 'results' || (G.screen == 'pause' && !asks)) &&
       G.online &&
       G.isHost &&
       reals().length &&
@@ -195,7 +196,7 @@ function again() {
 // what leaving now costs, said in the question
 function leaveCost() {
   if (career.costly()) {
-    return G.mode == 'duel' ? 'It counts as a loss.' : 'It counts as last place.';
+    return G.mode == 'duel' || G.variant?.ranked ? 'It counts as a loss.' : 'It counts as last place.';
   }
   return G.online ? 'It goes on without you.' : 'This game ends here.';
 }

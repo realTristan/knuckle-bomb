@@ -1,5 +1,5 @@
 {
-  "name": "knuckle-bomb",
+  "name": "monke-madness",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -7,7 +7,8 @@
     "lint": "eslint src",
     "build": "node dev/build.js",
     "dev": "node dev/serve.js",
-    "maps": "node dev/check.maps.js"
+    "maps": "node dev/check.maps.js",
+    "sounds": "node dev/check.sounds.js"
   },
   "devDependencies": {
     "@eslint/js": "^9",

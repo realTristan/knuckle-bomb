@@ -13,6 +13,7 @@
 // - A part that keeps anything across a match must export reset and clear it there.
 // - A part that throws is logged three times and then stays quiet: look at the first lines of the console.
 // - A hidden tab of an online player gets no frames, beat.ts drives step() instead (unseen).
+import { KINDS } from './variants/list.ts';
 import { LONG } from './options.ts';
 import * as THREE from 'three';
 import { G, makePlayer, skinOf } from './core.ts';
@@ -118,7 +119,11 @@ G.start = (mode, o = {}) => {
   const was = G.mapId + G.mode;
   G.mapId = mapFor(mode, o.map);
   // missions are laid out for the whole map
-  G.mapSize = G.variants?.kindNow?.() == 'adventure' ? 'l' : o.size || G.net?.size || G.save.data.set.size || 'l';
+  const kind = G.variants?.kindNow?.();
+  // 2v2 and 3v3 are always fought on the small map
+  const small = KINDS[kind]?.rounds ? 's' : '';
+  G.mapSize =
+    kind == 'adventure' ? 'l' : small || o.size || G.net?.size || G.save.data.set.size || 'l';
   if (mode != 'practice' && mode != 'den') {
     G.maps.played(G.mapId);
   }
@@ -516,7 +521,10 @@ async function start() {
   });
   detail();
   size();
-  window.G = G;
+  // for tests on this machine only: on the public page it was an open door to the console
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    window.G = G;
+  }
   // build the shaders of the first picture before drawing it. No number comes from that, so the bar creeps
   const creep = setInterval(() => show(full + (0.97 - full) * 0.06), 120);
   try {

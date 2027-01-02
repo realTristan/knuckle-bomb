@@ -111,5 +111,5 @@ const arm=()=>ZPAINT(ZBASE.a.sleeve(),PAINT),leg=()=>ZPAINT(ZBASE.a.jeans(),PAIN
 const batarm=()=>[...arm(),...bat([0,-1.18,.3],[0,-.72,1.34],.17)];
 const place=(list,p,rot,s)=>list.map(q=>({...q,f:Xf(q.f,p,rot,s),o:{...q.o,cs:(q.o.cs||1)*Math.min(1,s*1.2)}}));
 ZBASE.rider={place,front,face,bat,paw,cut,kida,kidb};
-ZADD('rider',{head:[HEADS[0],.016,2000],body:[body,.026,700],arm:[arm,.026,300],batarm:[batarm,.022,460,.024],leg:[leg,.026,200]});
+ZADD('rider',{head:[HEADS[0],.016,800],body:[body,.026,520],arm:[arm,.026,220],batarm:[batarm,.022,340,.024],leg:[leg,.026,150]});
 })();

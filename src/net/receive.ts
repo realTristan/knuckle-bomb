@@ -51,6 +51,12 @@ export function receive(id, text) {
   // their clock against mine, by the quickest message so far. Lets go slowly, in case it drifts
   const gap = now() - m[0] / 1000;
   p.off = p.off === null || Math.abs(gap - p.off) > 2 || gap < p.off ? gap : p.off + Math.min(0.002, gap - p.off);
+  // Careful: what the host queued before the 'sync' that starts a round (the first wave, a horror round) was dropped, as
+  // this page was not in that match yet. So that sync is read first
+  const i = isHost ? m[2].findIndex((e) => e?.[0] === 'sync' && (!S.on || e[1]?.round !== S.round)) : -1;
+  if (i > 0) {
+    m[2].unshift(...m[2].splice(i, 1));
+  }
   const hits = [];
   for (const e of m[2]) {
     if (!S || !S.tr || blocked.has(id)) {

@@ -3,7 +3,8 @@
 // Used by src/locker/panel.ts (makeExtras once). It writes save.dance, trail, entry, pet, and for a kit fit and skin.
 // Careful: leave() must run when the tab or the locker closes, or pet and trails stay on the stage.
 import { FITS, SKINS, skinOf } from '../core.ts';
-import { owns, priceOf, presOf, wonOf, creOf, listed } from '../road.ts';
+import { owns, priceOf, presOf, wonOf, creOf, betaOf, listed } from '../road.ts';
+import * as beta from '../beta.ts';
 import { HEAD as WON, SNAP } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
 import { ROMAN } from '../prestige.ts';
@@ -231,7 +232,8 @@ export function makeExtras(api) {
     again = 0;
     tried = 0;
     api.pics.clear();
-    cards = part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => listed(part, i) && card(i, n)).filter(Boolean);
+    cards =
+      part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => listed(part, i) && card(i, n)).filter(Boolean);
     // those of a prestige and those to win last, under their own headings
     const heads =
       part == 'kit'
@@ -242,12 +244,17 @@ export function makeExtras(api) {
               [wonOf, WON],
               [creOf, 'Creators'],
               [(k, i) => +(wonOf(k, i) == SNAP), 'Creators'],
+              [betaOf, beta.HEAD],
             ] as [typeof presOf, string][]
           ).map(([of, name]) => [cards.find((b) => of(part, b._i)), name]);
     api.cards.replaceChildren(
       ...cards.flatMap((b) => {
         const h = heads.find((q) => q[0] == b);
-        return h ? [el('h3', 'sect', h[1]), b] : [b];
+        if (!h) {
+          return [b];
+        }
+        const note = h[1] == beta.HEAD ? [el('p', 'sectnote', beta.LINE)] : [];
+        return [el('h3', 'sect', h[1]), ...note, b];
       }),
     );
     api.cards.scrollTop = 0;

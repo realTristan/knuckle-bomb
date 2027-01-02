@@ -19,6 +19,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { ball, disc, shell, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['kitchen'];
@@ -93,7 +94,10 @@ function cereal(P, name, x, z, w, d, h, c, c2) {
   P.push(s);
 }
 function mug(P, name, cx, cz, r, h, c, door) {
-  const s = new Plan(name);
+  // round inside and out, where the handle is it stays as it is
+  const handle = (x, z) =>
+    door ? Math.abs(z - cz - 0.5) < 0.6 && x > cx + r - 0.6 : Math.abs(x - cx - 0.5) < 0.6 && z > cz + r - 0.6;
+  const s = new Plan(name, { shape: where((x, _, z) => !handle(x, z), shell(disc(cx, cz, r + 0.3), 1.35)) });
   for (let x = -r; x < r; x++) {
     for (let z = -r; z < r; z++) {
       const d = Math.hypot(x + 0.5, z + 0.5);
@@ -283,7 +287,14 @@ export function match() {
   wedge(P, 'edam', -16, -36, 'w');
   loaf(P, 'loaf', 28, -41, 11, 6);
   loaf(P, 'roll', 6, 36, 8, 5);
-  const food = new Plan('food');
+  // the tomatoes are round, the sugar cubes beside them stay cubes
+  const tomatoes = (
+    [
+      [-39, -40, 3],
+      [39, 10, 2],
+    ] as number[][]
+  ).map(([x, z, r]) => ball(x + 0.5, r - 0.5, z + 0.5, r + 0.5, 1 / 1.15));
+  const food = new Plan('food', { shape: union(...tomatoes) });
   tomato(food, -39, -40, 3);
   tomato(food, 39, 10, 2);
   for (const [x, z, n] of [

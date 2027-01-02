@@ -2,15 +2,14 @@
 // Runs on every page from 'duelround' / 'duelend'; only judge() and next() are the host's.
 
 import { RULE_IDS } from '../options.ts';
-import { clamp, rng } from '../core.ts';
+import { clamp } from '../core.ts';
+import { decide, toss, REPLAYS } from './judge.ts';
 import { pair, D, num, G, COUNT, ROUND, P, on, fromHost, WHY, END, BEST, tools, SLOW } from './state.ts';
 import { loadFor, ruleNow } from './loadout.ts';
 import { place } from './places.ts';
 import { tally } from './series.ts';
 
-const TRADE = 0.25; // both splatted within this time is a draw
-
-export const REPLAYS = 2; // draws in a row before a coin decides
+export { REPLAYS };
 
 // ---------- rounds ----------
 export function begin(d, late?) {
@@ -174,29 +173,18 @@ export function finish() {
 // while the line is down the other side hears it from the snapshot, a late event would only confuse them
 export const say = (win, why) => G[G.net?.waiting ? 'local' : 'send']('duelend', { n: D.n, win, why });
 
-// Host: splat, both down, or time out.
+// Host: splat, both down, or time out. The same judge as 2v2 and 3v3, with one player a side.
 export function judge() {
   const [a, b] = D.ids,
-    da = a in D.down,
-    db = b in D.down;
-  if (da || db) {
-    if (G.time - Math.min(D.down[a] ?? 1e9, D.down[b] ?? 1e9) < TRADE) {
-      return;
-    }
-    return da && db ? draw() : say(da ? b : a, 'splat');
-  }
-  if (D.t > 0) {
+    r = decide([[a], [b]], D.down, [D.dmg[a] || 0, D.dmg[b] || 0], D.t, G.time);
+  if (!r) {
     return;
   }
-  const off = Math.round(D.dmg[a] || 0) - Math.round(D.dmg[b] || 0);
-  if (off) {
-    say(off > 0 ? a : b, 'time');
-  } else {
-    draw();
+  if (r.win >= 0) {
+    return say(D.ids[r.win], r.why);
   }
+  return D.ties < REPLAYS ? say(null, 'draw') : say(D.ids[toss(D.seed + D.n)], 'coin');
 }
-
-const draw = () => (D.ties < REPLAYS ? say(null, 'draw') : say(D.ids[(rng(D.seed + D.n)() * 2) | 0], 'coin'));
 
 // Host: start the next round.
 export function next() {

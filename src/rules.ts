@@ -236,7 +236,14 @@ export function update(g, dt) {
       }
       continue;
     }
-    if (!inDuel() && !inHorror() && !G.zombies?.isDown(p) && p.hp < p.maxHp && G.time - p.hurtT > REGEN_WAIT) {
+    if (
+      !inDuel() &&
+      !G.variant?.rounds &&
+      !inHorror() &&
+      !G.zombies?.isDown(p) &&
+      p.hp < p.maxHp &&
+      G.time - p.hurtT > REGEN_WAIT
+    ) {
       p.hp = Math.min(p.maxHp, p.hp + REGEN * dt);
     }
     if (!G.mine(p)) {

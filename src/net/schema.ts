@@ -1,7 +1,7 @@
 // The shape of every message between pages, the front door of src/net/schema/.
 // A rule gives a fresh, checked value or undefined. Nothing from the wire is passed on by reference.
 
-export const PROTOCOL = 26;
+export const PROTOCOL = 30;
 
 import { MATCH_EVENTS } from './schema/match.ts';
 import { HORROR_EVENTS } from './schema/horror.ts';

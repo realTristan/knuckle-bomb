@@ -48,7 +48,7 @@ export function setOpt(k, v) {
   }
   G.save.data.set[k] = v;
   G.save.write();
-  G.net?.setOpts?.();
+  G.net?.setOpts?.({ [k]: v });
   drawOpts();
   if (k == 'hardcore' && UI.cur == 'home') {
     setup();
@@ -72,7 +72,7 @@ function useCode({ mode, o }) {
   }
   Object.assign(G.save.data.set, o);
   G.save.write();
-  G.net?.setOpts?.();
+  G.net?.setOpts?.(o);
   if (room) {
     drawOpts();
   } else {
@@ -106,14 +106,16 @@ export function drawOpts() {
     at = host.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.o : '',
     top = el('header'),
     done = el('button', 'btn yel big', 'Done'),
-    rows = el('div', 'rows');
+    rows = el('div', 'rows'),
+    // a switch pressed down the list must not send you back to its top
+    scrolled = $('.rows', host)?.scrollTop || 0;
   done.type = 'button';
   done.dataset.act = 'noopts';
   done.dataset.snd = 'back';
   done.dataset.o = 'done';
   top.append(el('h3', '', 'Match settings'));
-  for (const [k, [name, modes, line]] of Object.entries(options.SWITCHES)) {
-    if (modes.includes(mode) && (!o.kind || options.KINDS[o.kind].has.includes(k))) {
+  for (const [k, [name, , line]] of Object.entries(options.SWITCHES)) {
+    if (options.shows(k, mode, o.kind, pub ? 'all' : o.rule)) {
       const l = el('label', 'slide tog'),
         i = el('input');
       i.type = 'checkbox';
@@ -167,7 +169,7 @@ export function drawOpts() {
     w.append(el('span', '', 'Weather'), b);
     rows.append(w);
   }
-  if (mode == 'duel' && !pub) {
+  if ((mode == 'duel' && !pub) || options.KINDS[o.kind]?.rounds) {
     rows.prepend(fights.ruleRow(o.rule, fixed, (v) => setOpt('rule', v)));
   }
   rows.append(matchcode.field(mode, o, fixed, useCode));
@@ -175,6 +177,7 @@ export function drawOpts() {
     rows.append(el('p', '', pub ? 'Same for everyone online' : 'The host picks these'));
   }
   host.replaceChildren(top, rows, done);
+  rows.scrollTop = scrolled;
   if (at) {
     $(`[data-o=${at}]`, host)?.focus({ preventScroll: true });
   }

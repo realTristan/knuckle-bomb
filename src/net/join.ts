@@ -79,14 +79,13 @@ export async function enter(kind: string, o: EnterOptions = {}, tries = 0): Prom
     // I loaded the page again in the middle of a 1v1. Keep the seat warm until the game is here, then hear how it stands
     if (o.seat && tr.id === o.seat.id) {
       s.early = true;
-      let got = !o.seat.map;
-      if (!got) {
-        Promise.resolve(G.maps.load(o.seat.map))
-          .catch(() => {})
-          .then(() => {
-            got = true;
-          });
-      }
+      // all of them: a rematch draws another map, and one that is not here threw me out
+      let got = false;
+      Promise.all([o.seat.map && G.maps.load(o.seat.map), G.maps.all?.(), G.variants.all?.()])
+        .catch(() => {})
+        .then(() => {
+          got = true;
+        });
       for (let i = 0; !G.ready || !got; i++) {
         if (i % 30 === 0) {
           tr.send(frame(null, []));
@@ -131,6 +130,7 @@ export async function enter(kind: string, o: EnterOptions = {}, tries = 0): Prom
     if (S !== s) {
       return;
     }
+    s.tr?.close(); // or a socket stays in the room until the relay drops it
     setSession(null);
     const why = /^[a-z ]{1,20}$/.test(e.message) ? e.message : 'offline';
     if (o.quiet) {
@@ -196,6 +196,9 @@ export function another() {
     c = tr.code;
   if (kind === 'join' || tries > 2) {
     end();
+    if (kind === 'join') {
+      mark(c); // loading the page again is another try
+    }
     status('failed', 'offline');
     return false;
   }

@@ -143,7 +143,12 @@ export class Show {
         G.assets.want(n);
       }
     }
-    this.say('end_' + name, { p: this.p });
+    // Careful: the slot is busy by now. Were this to throw, the show would be lost half built and the slot never free again
+    try {
+      this.say('end_' + name, { p: this.p });
+    } catch (e) {
+      console.error('kill show sound', name, e);
+    }
   }
   // true once, when the clock passes t
   at(t) {

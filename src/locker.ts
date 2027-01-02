@@ -102,6 +102,12 @@ function api(): LockerApi {
     open() {
       G.setScreen('locker');
     },
+    // the beta tester rewards, on the outfit page
+    beta() {
+      S.tab = 'fit';
+      S.toBeta = true;
+      G.setScreen('locker');
+    },
     preview(i) {
       S.tab = 'skin';
       G.setScreen('locker');

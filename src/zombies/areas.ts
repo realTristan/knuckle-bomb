@@ -23,7 +23,16 @@ let label = null;
 const areas = () => G.world?.map?.areas;
 const here = () => !!areas();
 // those that open later, in the order they do
-const all = () => areas()?.AREAS.filter((a) => a.wave > 1) || [];
+let from_ = null,
+  later = [];
+const all = () => {
+  const l = areas()?.AREAS;
+  if (l !== from_) {
+    from_ = l;
+    later = l?.filter((a) => a.wave > 1) || [];
+  }
+  return later;
+};
 const open = (i) => !!areas()?.isOpen(i);
 const areaOf = (p) => areas()?.areaAt(p.x, p.z) || 0;
 // in a part that is still closed
@@ -266,7 +275,7 @@ export function update() {
 /** Standing at a shut gate says when it opens: it was a plain wall and nothing more. */
 function locked(me) {
   const a =
-    me?.alive && G.phase == 'play' && !G.ui?.now
+    me?.alive && G.phase == 'play' && !G.ui?.now && !(G.world.map as any).painted
       ? all().find(
           (q) =>
             !open(q.id) &&

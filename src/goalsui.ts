@@ -352,6 +352,7 @@ export function init(g, menu) {
   }
   panel.addEventListener('click', (e) => {
     if (e.target == panel) {
+      G.audio?.ui?.('back');
       open(false);
     }
   });

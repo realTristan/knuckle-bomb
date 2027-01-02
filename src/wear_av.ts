@@ -1,4 +1,4 @@
-// What moves on the outfits of tools/wear_av.js (places 35 to 71 in FITS, not 47 to 58, those are furs), and what cannot
+// What moves on the outfits of tools/wear_av.js (places 35 to 73 in FITS, not 47 to 58, those are furs), and what cannot
 // be baked: the glass of the snow globe, the dome over patient zero, the beekeeper's net. wear.ts calls dressAv once when
 // a body is built and then AV[fit] every frame. Same arguments as the moves in wear.ts.
 // The parts, in wear_av/: common.ts shared motions, street.ts 35 to 46, prestige.ts 59 to 70, glass.ts see-through parts.
@@ -15,8 +15,8 @@ export function dressAv(rig, fit) {
   if (fit == 59 && rig.jet) {
     rig.jet.visible = false;
   }
-  // so do the drip stand and the cleaver
-  if ((fit == 69 || fit == 70) && rig.jet) {
+  // so do the drip stand and the cleaver, and the flight recorder of Crash test
+  if ((fit == 69 || fit == 70 || fit == 73) && rig.jet) {
     rig.jet.visible = false;
   }
   rig.bones.lid?.scale.setScalar(SHUT);

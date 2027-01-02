@@ -123,6 +123,8 @@ export interface Skin {
   rank?: number;
   /** only that creator level (or a fan link, 9) opens it, see creators.ts */
   cre?: number;
+  /** a beta tester reward, see beta.ts */
+  beta?: boolean;
   own?: boolean;
   won?: number;
   pres?: number;

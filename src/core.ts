@@ -10,7 +10,6 @@
 // - A new weapon needs a name here (through guns/*.names.ts) and its DEFS in weapons.ts or guns/. GUNS is every weapon
 //   that can be in a loadout.
 // - A new setting goes into DEF.set, or a player who saved before gets undefined.
-// - Raising VERSION throws progress away except name and settings, see save.load.
 // - A handler that throws is caught in G.local and logged; the others still run.
 import * as THREE from 'three';
 import type { Game, Player, Look, WeaponName, WeaponId } from './types/game.ts';
@@ -211,70 +210,66 @@ export function makePlayer(o: Partial<Player>): Player {
 }
 // saved progress, in this browser only
 // bananas = all you ever earned, own = what is yours, see road.js. Wins and matches are only numbers to look at
-const VERSION = 2,
-  DEF = {
-    v: VERSION,
-    name: '',
-    char: 0,
-    fit: 0,
-    tag: 0,
-    title: 0,
-    skin: 0,
-    skins: {},
-    dance: 0,
-    trail: 0,
-    entry: 0,
-    pet: 0,
-    load: ['minigun', 'shotgun', 'boomerang'],
-    hints: [],
-    bananas: 0,
-    own: [],
-    ups: {},
-    season: null,
-    goals: null,
-    wins: 0,
-    matches: 0,
-    mastery: {},
-    stats: null,
-    story: {},
-    den: { own: [], w: 0, f: 0, p: [] },
-    streaksOff: [],
-    set: {
-      vol: 0.8,
-      music: 0.6,
-      sens: 1,
-      shake: 1,
-      freeze: 1,
-      fov: 85,
-      invert: false,
-      pad: '',
-      aim: 'auto',
-      autofire: false,
-      blood: false,
-      chat: true,
-      quality: 'auto',
-      bots: 'medium',
-      ups: true,
-      pows: true,
-      strk: true,
-      wild: true,
-      goal: 150,
-      sky: 'mix',
-      rule: 'all',
-      blind: 'off',
-      big: '0',
-      calm: false,
-      keys: {},
-    },
-  };
+const DEF = {
+  name: '',
+  char: 0,
+  fit: 0,
+  tag: 0,
+  title: 0,
+  skin: 0,
+  skins: {},
+  dance: 0,
+  trail: 0,
+  entry: 0,
+  pet: 0,
+  load: ['minigun', 'shotgun', 'boomerang'],
+  hints: [],
+  bananas: 0,
+  own: [],
+  ups: {},
+  season: null,
+  goals: null,
+  wins: 0,
+  matches: 0,
+  mastery: {},
+  stats: null,
+  story: {},
+  den: { own: [], w: 0, f: 0, p: [] },
+  streaksOff: [],
+  set: {
+    vol: 0.8,
+    music: 0.6,
+    sens: 1,
+    shake: 1,
+    freeze: 1,
+    fov: 85,
+    invert: false,
+    pad: '',
+    aim: 'auto',
+    autofire: false,
+    blood: false,
+    chat: true,
+    quality: 'auto',
+    bots: 'medium',
+    rand: false,
+    ups: true,
+    pows: true,
+    strk: true,
+    wild: true,
+    goal: 150,
+    sky: 'mix',
+    rule: 'all',
+    blind: 'off',
+    big: '0',
+    calm: false,
+    keys: {},
+  },
+};
 G.save = {
   data: structuredClone(DEF),
   load() {
     try {
-      let d = JSON.parse(localStorage.getItem('knucklebomb') || '{}');
-      if (d?.v !== VERSION) {
-        d = { name: d?.name, set: d?.set };
-      }
+      const d = JSON.parse(localStorage.getItem('monkemadness') || '{}');
       G.save.data = { ...structuredClone(DEF), ...d, set: { ...DEF.set, ...d.set } };
     } catch {}
     return G.save.data;
@@ -283,7 +278,7 @@ G.save = {
     clearTimeout(saveT);
     saveT = 0;
     try {
-      localStorage.setItem('knucklebomb', JSON.stringify(G.save.data));
+      localStorage.setItem('monkemadness', JSON.stringify(G.save.data));
     } catch {
       // full or blocked storage: say it once, or everything is lost without a word
       if (!warned && G.ui?.toast) {
@@ -380,6 +375,8 @@ export const FITS = [
   ['Blue Monk', 2, { c: '#2a46f2', top: 3.45, won: 13 }],
   // 72, for the highest creator level, see js/creators.js
   ['Director', 104, { c: '#ffc21f', top: 3.75, cre: 4 }],
+  // 73, for beta testers, see beta.ts
+  ['Crash test', 105, { c: '#ffcb1f', top: 3.8, beta: 1 }],
 ];
 // the place of the mesh somebody wears
 export const meshFit = (f: number) => (FITS[f]?.[2].skin ? 0 : f);

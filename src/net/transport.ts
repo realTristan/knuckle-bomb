@@ -49,6 +49,7 @@ function openRelay(kind, { code = '', not = '', game = 'match', key = '' }, on) 
     let me = null,
       asked = 0,
       beat = 0,
+      looked = 0,
       shut = false;
     const late = setTimeout(() => {
       shut = true;
@@ -118,7 +119,13 @@ function openRelay(kind, { code = '', not = '', game = 'match', key = '' }, on) 
           asked: 0,
           // a line can go dead without closing. Ask when it gets quiet, and give up on it when not even the relay answers
           check() {
-            const t = performance.now();
+            const t = performance.now(),
+              stalled = t - looked > 1500;
+            looked = t;
+            // this page hung (a map being built): ask again before judging the line
+            if (stalled) {
+              me.asked = 0;
+            }
             if (t - me.heard < 1200) {
               return;
             }

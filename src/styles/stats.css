@@ -53,7 +53,7 @@ html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-seaso
 .side .seg [aria-pressed=true],.lset .seg [aria-pressed=true]{background:#fff!important}
 .mode.now i,.chg{color:var(--dim)}
 .secret[hidden]{display:none}
-.every:has(>:disabled){display:none}
+
 .lku-card:not([aria-pressed=true])>small{display:none}
 .ph-hint{animation:ph-bye .6s 7s forwards}@keyframes ph-bye{to{opacity:0;visibility:hidden}}
 /* the rank page: your badge is the picture, the table of points opens on a press */

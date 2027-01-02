@@ -51,7 +51,7 @@ import { kit } from './variants/shared/kit.ts';
 async function code(k) {
   if (k && !got[k] && (Object.hasOwn(KINDS, k) || k == 'adventure')) {
     try {
-      got[k] = (await tries(() => import(`./variants/${k}.ts`))).default;
+      got[k] = (await tries(() => import(`./variants/${facts(k).file || k}.ts`))).default;
     } catch (e) {
       console.warn('variant ' + k, e.message);
     }

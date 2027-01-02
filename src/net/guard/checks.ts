@@ -1,6 +1,6 @@
 // What an honest player can have done, one check per kind of event. Each gives a Verdict to stop there, or nothing to
 // go on. The numbers are in ./limits.ts, the state (buckets, what was fired) in the Guard of the sender (../guard.ts).
-import { G } from '../../core.ts';
+import { G, WEAPONS } from '../../core.ts';
 import { HOST_ONLY, ACTOR } from '../schema.ts';
 import { CAR, BOOM, GUN, BATCH, USE, BODY, WHACK } from './limits.ts';
 import type { Guard } from '../guard.ts';
@@ -88,6 +88,21 @@ function wallBreak({ g, who }: Ctx): Verdict | void {
     return false;
   }
 }
+// blocks fall only to somebody who just fired or drives, and no further off than a gun reaches. Any of the sender's
+// players counts: the message has no name on it
+const REACH = 130; // metres
+function broke({ g, d, from }: Ctx): Verdict | void {
+  const armed = [...G.players.values()].filter(
+    (p) => p.owner === from && (since(g, p.id) < 15 || G.vehicles?.of?.(p.id)),
+  );
+  if (!armed.length || !g.some('blocks' + from, 150, 300, d.i.length)) {
+    return false;
+  }
+  const at = d.i.map((i) => G.world?.where?.(i)).filter(Boolean);
+  if (at.some((q) => armed.every((p) => Math.hypot(q.x - p.p.x, q.z - p.p.z) > REACH))) {
+    return false;
+  }
+}
 // it breaks where it stands, a loose bottle a little way off, and comes back after a while
 function prop({ d }: Ctx): Verdict | void {
   const q = G.props?.list[d.i];
@@ -121,6 +136,7 @@ const BEFORE: Record<string, Check> = {
   phit: propHit,
   hput: wallPut,
   hbrk: wallBreak,
+  brk: broke,
   prop,
   slap: swing,
   slam: swing,
@@ -181,6 +197,10 @@ function shot({ g, d, who, me }: Ctx): Verdict | void {
   const gun = GUN[d.w],
     k = d.w + who;
   if (!gun || (!me.alive && !me.fresh) || !g.some('shot ' + k, gun[0], gun[0] * 1.5 + 1.6) || far(d.o, me.p, 14)) {
+    return false;
+  }
+  // a crate or the banana meter gives one now and then, nobody has them one after the other
+  if (WEAPONS[d.w]?.power && !g.some('item' + who, 0.1, 3)) {
     return false;
   }
   const q = BATCH[d.w],
@@ -270,6 +290,10 @@ function zombieHit(c: Ctx): Verdict {
 function vehicle({ g, d, from, isHost }: Ctx): Verdict {
   const P = G.players,
     v = G.vehicles?.list?.find?.((q) => q.i === d.i);
+  // a made up name would fill the rate table
+  if ((d.id != null && !P.has(d.id)) || (d.k === 's' && G.vehicles?.list && !v)) {
+    return false;
+  }
   if (d.id != null && P.has(d.id) && P.get(d.id).owner !== from && (!isHost || d.k === 'exit')) {
     return 'bad';
   }
@@ -278,6 +302,13 @@ function vehicle({ g, d, from, isHost }: Ctx): Verdict {
   }
   if (Object.hasOwn(CAR, d.k || '')) {
     return g.rate('place', '');
+  }
+  // a wreck takes a weapon or a car, near enough. Its own rider (water, lava) is left alone
+  if (d.k === 'hurt' && d.by != null && v && v.driver !== d.by) {
+    const p = P.get(d.by);
+    if (!(since(g, d.by) < 15 || g.rode.has(d.by) || G.vehicles?.of?.(d.by)) || dist(p.p, v.p) > REACH) {
+      return false;
+    }
   }
   if (d.k === 'hurt' && !g.some('wreck' + (d.by || ''), 450, d.by == null ? 1500 : 800, d.hp || 0)) {
     return false;

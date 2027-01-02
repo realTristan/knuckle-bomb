@@ -153,7 +153,7 @@ export class Watch {
       hit = (by) => t - (this.saw.get(by + '>' + d.id) ?? -99);
     if (d.by != null && d.by !== d.id) {
       return hit(d.by) < 12 ||
-        CARS.includes(d.w) ||
+        (CARS.includes(d.w) && G.vehicles?.of?.(d.by)) ||
         G.props?.list.some((q) => q.k === d.w && q.s === 2 && q.by === d.by && G.time - q.t < 2) ||
         t - (this.cars.get(d.by) ?? -99) < 12
         ? d.by

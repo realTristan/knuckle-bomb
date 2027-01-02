@@ -117,8 +117,9 @@ export function splat({ id, by, w, head }) {
     UI.feed.shift().e.remove();
   }
 }
-/** keep: news from the network. Nothing takes its place before it was read, the next line waits behind it. */
-export function toast(t, c?, keep?) {
+/** keep: news from the network, or what a tap on it does. Nothing takes its place before it was read, the next line waits behind it. */
+export function toast(t, c?, keep?: boolean | (() => void)) {
+  const go = typeof keep == 'function' ? keep : null;
   const now = performance.now();
   if (!keep && UI.toastT > now && kept && E.toast.textContent != String(t)) {
     later = () => toast(t, c);
@@ -131,7 +132,19 @@ export function toast(t, c?, keep?) {
   T(E.toast, String(t));
   E.toast.style.color = c || '';
   H(E.toast, false);
-  UI.toastT = now + (keep ? 3200 : 2200);
+  if (go) {
+    UI.toastT = now + 7000;
+  } else {
+    UI.toastT = now + (keep ? 3200 : 2200);
+  }
+  C(E.toast, 'go', !!go);
+  E.toast.onclick = go
+    ? () => {
+        H(E.toast, true);
+        G.audio?.play?.('open');
+        go();
+      }
+    : null;
   placeToast();
   if (!calm) {
     kick(E.toast, 'in');

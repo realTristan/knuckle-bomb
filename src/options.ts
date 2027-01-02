@@ -7,6 +7,7 @@ import { SKIES } from './weather.list.ts';
 // The rules a match can be played with. The host of a room picks them for everybody, see net.js. Plain facts, so anything may import it
 // id: [name, the modes that have it]
 export const SWITCHES = {
+  rand: ['Randomize weapons', ['duel'], 'Everyone gets the same ones, new every round'],
   ups: ['Weapon upgrades', ['match', 'duel', 'zombie', 'practice'], 'Your bought upgrades count'],
   pows: ['Power ups', ['match', 'zombie'], 'Pickups: heal, speed, shield'],
   strk: ['Streak items', ['match', 'zombie'], 'Fill your meter, get one'],
@@ -14,7 +15,11 @@ export const SWITCHES = {
   // off until picked, all the others start on. The third of each is the line under the name
   hardcore: ['Hardcore', ['zombie'], 'Limited ammo, no self-healing, 2x bananas'],
 };
-const OFF = ['hardcore'];
+const OFF = ['hardcore', 'rand'];
+// Whether a switch is there for a mode, or for a kind of a match. The fights with one sort of weapon draw none
+export const shows = (k: string, mode: string, kind = '', rule = 'all') =>
+  (kind ? KINDS[kind].has.includes(k) : SWITCHES[k][1].includes(mode)) &&
+  (k != 'rand' || rule == 'all' || rule == 'onehit');
 export const GOALS = [75, 150, 300],
   LONG = { 75: 200, 150: 300, 300: 600 }; // bananas to win, and seconds at most
 // which weapons a 1v1 with friends or a bot is fought with. Never for a random one online
@@ -36,6 +41,7 @@ export const FULL = {
   rule: 'all',
   kind: '',
   hardcore: false,
+  rand: false,
 };
 // anything from a save or a message becomes a whole, valid set of rules
 export const clean = (o) => ({
@@ -63,12 +69,10 @@ export const forMode = (o, mode) => {
     out.kind = c.kind;
     out.goal = 150;
     for (const k in SWITCHES) {
-      if (!KINDS[c.kind].has.includes(k)) {
-        out[k] = false;
-      }
+      out[k] = KINDS[c.kind].has.includes(k) && c[k];
     }
   }
-  if (mode == 'duel') {
+  if (mode == 'duel' || (mode == 'match' && KINDS[c.kind]?.rounds)) {
     out.rule = c.rule;
   }
   return out;

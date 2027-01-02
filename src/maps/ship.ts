@@ -25,6 +25,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { level, where } from '../world/shapes.ts';
 import { dress } from './dress.ts';
 import { seabed, splash } from '../world/water.ts';
 import { arena } from '../world/duel.ts';
@@ -86,8 +87,16 @@ function wave(T) {
 // ------------------------------------------------------------------ the ship
 
 function hullAndDeck(P, m, b) {
-  const walls = new Plan('hull'),
-    deck = new Plan('deck');
+  // her bow is a curve
+  const side = (x) => 11 * Math.sqrt(Math.max(0.2, 1 - (Math.max(0, x - 20.5) / 16) ** 2));
+  const bow = level(
+    where(
+      (x) => x > 19,
+      (x, _, z) => Math.abs(z) - side(x),
+    ),
+  );
+  const walls = new Plan('hull', { shape: bow }),
+    deck = new Plan('deck', { shape: bow });
   const door = (x) => (x >= -16 && x < -12) || (x >= -2 && x < 2) || (x >= 14 && x < 18);
   for (let x = -34; x < 34; x++) {
     const w = half(x);

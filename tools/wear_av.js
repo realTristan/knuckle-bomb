@@ -35,6 +35,9 @@ const lids=X=>{const{p_,hd,Sk,o}=X;for(const[s,i]of[[-1,0],[1,1]]){if(s>0&&o.who
 const tufts=(c,R,n,len,r,down=.6)=>ring(n,(a,i)=>{const l=len*(.75+rnd(i*7+n)*.5),x=Math.sin(a),z=Math.cos(a);return Cp([c[0]+x*R[0],c[1],c[2]+z*R[1]],[c[0]+x*(R[0]+l*(1-down*.6)),c[1]-l*down,c[2]+z*(R[1]+l*(1-down*.6))],r,.012)});
 
 const NEW={};
+// a crash test target: a black disc with two yellow quarters, facing +z before it is turned
+const dummy=(R,at,rot,o)=>[P(Xf(Cy([0,0,-.022],[0,0,.012],R,.007),at,rot),'#2b2740',{cs:.5,...o}),
+ P(Xf(In(0,Cy([0,0,-.005],[0,0,.024],R-.022,.004),U(0,Bx([R/2,R/2,.01],[R/2,R/2,.08],0),Bx([-R/2,-R/2,.01],[R/2,R/2,.08],0))),at,rot),'#ffc414',{cs:.4,nl:1,...o})];
 // ---------- Yeti ----------
 NEW.yeti={suit:1,glove:'#7fb6e6',shoe:'#7fb6e6',sole:'#eef4ff',cuff:'#eef4ff',plain:1,
  bones:{...LID,ice:['head',HEAD(0,-.62,.55)]},
@@ -1049,8 +1052,86 @@ NEW.director={suit:1,glove:'#f4f1ff',shoe:'#17131f',sole:'#ffc83d',cuff:'#ffc83d
   p_(tailOf(.12),k,{sk:1,tag:'fur'});p_(Sp(TL[5],.13),gold,{...GOLD,tag:'fur'});
   lids(X)}};
 
+// ========== 73, for beta testers (src/beta.ts) ==========
+// ---------- Crash test ----------
+// the monke who tested everything: a slate test suit with tan dummy pads and yellow and black target marks, a battered
+// white helmet with its cracked visor flipped up, grey tape, a singed tuft that came out through the top, and the orange
+// flight recorder on the back where a jetpack would be
+NEW.crashtest={suit:1,glove:'#d99a57',shoe:'#2b2740',sole:'#ffc414',cuff:'#ffc414',plain:1,tris:15000,
+ bones:{...LID,tag:['hips',[.37,.86,.42]],strap:['head',HEAD(.76,-.52,.3)],tuft:['head',HEAD(-.31,.94,-.2)],ember:['tuft',HEAD(-.52,1.4,-.3)],blink:['chest',[.2,1.84,-.74]]},
+ arm:['#49536f','#49536f',s=>{const L=[P(To([0,0,-.9],[0,0,1],.215,.055),'#2b2740',{tag:'fore'}),P(U(0,To([0,0,-1.25],[0,0,1],.255,.035)),'#d99a57',{tag:'fore'})];
+   // tape wound round one forearm, a target mark on the other
+   if(s>0)L.push(P(Cy([0,0,-.74],[0,0,-.5],.228,.02),'#c3c8d4',{m:1,tag:'fore'}),P(Xf(To([0,0,0],[0,0,1],.224,.022),[0,0,-.62],[.09,.14,0]),'#9aa0ae',{tag:'fore'}));
+   else L.push(...dummy(.12,[0,.222,-.66],[-Math.PI/2,0,0],{tag:'fore'}));
+   return L}],
+ make(X){const{p_,hd,K,cran}=X,k='#49536f',dk='#2b2740',ye='#ffc414',tan='#d99a57',wh='#f3ecdc',tp='#c3c8d4',soot='#2a2230';
+  p_(suitOf(X,.065),k,{sk:1,cl:.2,tag:'vest'});
+  p_(U(.03,To([0,1.55,0],[0,1,.1],.38,.09)),dk,{sk:1,tag:'cape'});
+  // the big mark on the chest and a zip beside it
+  const disc=(cx,cy,R)=>(x,y)=>Math.hypot(x-cx,y-cy)-R,quad=(cx,cy,R)=>(x,y)=>{const a=x-cx,b=y-cy;return Math.max(Math.hypot(a,b)-R,Math.min(Math.max(-a,-b),Math.max(a,b)))};
+  p_(front(X,.088,disc(-.15,1.23,.19)),dk,{tag:'vest',cs:.5});p_(front(X,.102,quad(-.15,1.23,.16)),ye,{tag:'vest',cs:.4,nl:1});
+  // tape slapped over the other side, crosswise
+  const tape=(cx,cy,hl,hw,a)=>(x,y)=>{const c=Math.cos(a),s=Math.sin(a),u=(x-cx)*c+(y-cy)*s,v=(y-cy)*c-(x-cx)*s;return Math.max(Math.abs(u)-hl+.03*Math.abs(((v/.045)%1+1)%1-.5),Math.abs(v)-hw)};
+  p_(front(X,.096,tape(.2,1.2,.17,.05,.8)),tp,{m:1,tag:'vest',cs:.45});p_(front(X,.108,tape(.2,1.2,.16,.045,-.75)),'#b4bac8',{m:1,tag:'vest',cs:.45});
+  p_(front(X,.08,splat([[.27,1.0,.075,.01],[.2,.96,.05,.01],[-.3,1.45,.06,.01]])),soot,{tag:'vest',cs:.5,nl:1});
+  // a hazard belt
+  const haz=(px,w)=>mk((x,y,z)=>(Math.abs((((x+y*1.4+z*.35)/w)%1+1)%1-.5)-px)*w*.55,[-9,-9,-9,9,9,9]);
+  p_(belt(X,.1,.87,.065),ye,{tag:'cape',cs:.6});p_(In(0,belt(X,.108,.87,.055),haz(.25,.19)),dk,{tag:'cape',cs:.45,nl:1});
+  both((s,l)=>{const kn=l.leg[1];p_(El([s*.55,1.43,-.01],[.19,.16,.21]),tan,{sk:1,tag:'pad'});for(const q of dummy(.125,[s*.74,1.45,0],[0,s*Math.PI/2,0],{tag:'pad'}))p_(q.f,q.c,q.o);
+   p_(El([kn[0],kn[1],kn[2]+.1],[.17,.17,.15]),tan,{sk:1,tag:'vest'});for(const q of dummy(.125,[kn[0],kn[1],kn[2]+.255],[0,0,0],{tag:'vest'}))p_(q.f,q.c,q.o);
+   p_(band(l.leg[1],l.leg[2],.72,.2,.03),ye,{tag:'vest',cs:.6})});
+  const ml=LIMB(1).leg;p_(band(ml[0],ml[1],.45,.2,.055),tp,{m:1,tag:'vest',cs:.6});
+  // the helmet: open, white and much used
+  const C0=[0,.08,-.02],shell=Su(.02,Sp(C0,1.01),Sp(C0,.92)),hole=El([0,.0,.95],[.73,.66,.8]),
+   N=V(-.33,1,-.2).normalize().toArray(),at=r=>C0.map((v,i)=>v+N[i]*r),
+   gap=U(0,Sp(at(1),.25),ring(7,a=>{const t=V(1,0,0).cross(V(...N)).normalize(),b=V(...N).cross(t),d=t.multiplyScalar(Math.cos(a)).addScaledVector(b,Math.sin(a)).toArray();return Cp(at(.98).map((v,i)=>v+d[i]*.17),at(.98).map((v,i)=>v+d[i]*.37),.08,.005)})),
+   body=Su(.015,shell,hole,Bx([0,-1.05,0],[1.4,.36,1.4],.05),gap),skin=r=>In(.006,Of(body,r),Sp(C0,1.01+r));
+  K(body,wh,{sk:1,cl:.6});
+  // hazard stripe from the brow over the top, beside the hole
+  const mid=Bx([.14,.6,0],[.13,.75,1.3],.005),above=Pl([0,-1,0],-.5);
+  K(In(0,skin(.03),mid,above),ye,{cl:.4,cs:.7});K(In(0,skin(.046),Bx([.14,.6,0],[.125,.75,1.3],.005),above,mk((x,y,z)=>(Math.abs((((z+y*.6+x*.8)/.24)%1+1)%1-.5)-.25)*.13,[-9,-9,-9,9,9,9])),dk,{nl:1,cs:.5});
+  K(In(.02,Of(body,.035),Su(.02,El([0,.0,.95],[.83,.76,.9]),El([0,.0,.95],[.71,.64,.9])),Sp(C0,1.06)),dk,{cl:.5});
+  // scorching, a crack and a strip of tape, all on the back where there is room
+  K(In(0,skin(.03),DB(splat([[.48,.34,.13,.04],[.3,.5,.06,.02]]))),soot,{nl:1,cs:.6});
+  K(In(0,skin(.034),DB((x,y)=>Math.min(segD([[-.72,-.18],[-.5,-.02],[-.52,.14],[-.3,.22],[-.3,.42],[-.1,.52]])(x,y),segD([[-.52,.14],[-.72,.24]])(x,y),segD([[-.3,.22],[-.08,.18],[.02,.04]])(x,y))-.026)),dk,{nl:1,cs:.4});
+  K(In(0,skin(.032),DB(tape(.34,-.16,.22,.08,-.5))),tp,{m:1,cs:.5});
+  for(const s of[-1,1]){for(const q of dummy(.25,[s*1.015,.06,-.06],[0,s*Math.PI/2,0],{}))K(q.f,q.c,q.o);K(Cy([s*.88,.47,.28],[s*1.0,.49,.3],.085,.02),'#9aa0ae',{m:1,cs:.6})}
+  // the visor, flipped up and starred
+  const V0=[0,.08,-.02],glass=(r0,r1)=>Su(.01,Sp(V0,r1),Sp(V0,r0)),area=(w,y0,y1)=>Bx([0,(y0+y1)/2,.85],[w,(y1-y0)/2,.6],.09),bite=Xf(Poly([[-.2,-.1],[.03,-.02],[.06,.09],[.17,.07],[.22,.2],[-.2,.2]],.9,.01),[.52,.88,.6]);
+  K(In(.008,glass(1.035,1.085),Su(0,area(.7,.6,.98),area(.62,.67,.91))),dk,{cl:.5,cs:.6});
+  K(In(.008,Su(.005,glass(1.04,1.075),bite),area(.635,.655,.925)),'#62d6f5',{cl:1,cs:.6});
+  K(In(0,Su(.005,glass(1.06,1.092),bite),area(.62,.67,.91),D2((x,y)=>Math.min(segD([[.34,.9],[.22,.82],[.25,.76],[.1,.68]])(x,y),segD([[.22,.82],[.06,.86],[-.08,.8]])(x,y),segD([[.25,.76],[.4,.72],[.46,.66]])(x,y))-.012)),'#ffffff',{e:1,nl:1,cs:.35});
+  K(In(0,Su(.005,glass(1.06,1.092),bite),area(.62,.67,.91),D2((x,y)=>segD([[-.5,.72],[-.34,.86]])(x,y)-.022)),'#c8f4ff',{e:1,nl:1,cs:.4});
+  // the chin strap nobody ever does up
+  p_(hd(ribbon([[.76,-.52,.3],[.82,-.72,.4],[.8,-.93,.44]],.045,.018)),dk,{tag:'@strap',cs:.5});
+  p_(hd(Su(.006,Bx([.8,-.99,.445],[.075,.062,.028],.018),Bx([.8,-.99,.47],[.036,.028,.05],.008))),'#c3c8d4',{m:1,tag:'@strap',cs:.4});
+  // the tuft that found the way out, burnt at the ends
+  const tip=(a,b,l)=>{const t=V(1,0,0).cross(V(...N)).normalize(),u=V(...N).cross(t);return at(l).map((v,i)=>v+t.getComponent(i)*a+u.getComponent(i)*b)};
+  const locks=[[0,0,1.52,-.08,.03],[.17,.06,1.35,0,0],[-.16,.09,1.37,.02,0],[.03,-.18,1.3,0,.02],[-.06,.18,1.24,0,0]].map(([a,b,l,c,d])=>Tu(.02,[at(.86),tip(a*.55,b*.55,(l+.9)/2),tip(a+c,b+d,l)],[.13,.085,.012]));
+  const burnt=(x,y,z)=>{const r=Math.hypot(x,y-2.24,z-.08);return r>1.27?'#1c1230':r>1.19?'#4a2c22':X.Fc};
+  p_(hd(U(.03,locks)),X.Fc,{tag:'@tuft',cs:.6,cf:burnt});
+  for(const[a,b,l]of[[-.08,.03,1.52],[.17,.06,1.34],[-.14,.09,1.36]])p_(hd(Sp(tip(a,b,l),.034)),'#ff7a1e',{e:1,nl:1,tag:'@ember',cs:.35});
+  // the flight recorder: orange, two white bands, bolted on, with an aerial that still blinks
+  const B=(c,h,r)=>Bx([c[0],1.23+c[1],-.7+c[2]],h,r);
+  p_(B([0,0,0],[.31,.27,.15],.07),'#ff7a1e',{cl:.6,tag:'cape'});
+  p_(U(0,[-.14,.14].map(x=>B([x,0,-.004],[.05,.274,.155],.01))),wh,{tag:'cape',cs:.7});
+  p_(U(0,[-1,1].map(s=>B([0,s*.2,.03],[.33,.035,.165],.012))),dk,{tag:'cape',cs:.7});
+  p_(B([0,0,-.16],[.075,.075,.02],.01),dk,{tag:'cape',cs:.6});p_(Sp([0,1.23,-.885],.038),'#7dff5a',{e:1,tag:'cape',cs:.4});
+  p_(Tu(.004,[[.2,1.48,-.72],[.2,1.66,-.74],[.2,1.8,-.74]],.022),'#c3c8d4',{m:1,tag:'cape',cs:.5});
+  p_(Sp([.2,1.85,-.74],.058),'#ff2338',{e:1,tag:'@blink',cs:.5});
+  // a paper tag on a string: test subject
+  const T=[.37,.86,.5];
+  p_(Tu(.004,[T,[.4,.74,.56]],.012),dk,{tag:'@tag',cs:.35,nl:1});
+  const card=f=>Xf(f,[.42,.6,.57],[0,0,.14]);
+  p_(card(Su(.004,Bx([0,0,0],[.095,.145,.018],.012),Cy([0,.1,-.1],[0,.1,.1],.022,.004))),'#ffe6ad',{tag:'@tag',cs:.4});
+  p_(card(U(0,[[-.055,.012],[-.028,.006],[-.005,.015],[.026,.006],[.052,.012]].map(([x,w])=>Bx([x,-.045,.017],[w,.05,.007],.002)),Bx([0,.04,.017],[.06,.008,.007],.002))),dk,{tag:'@tag',cs:.3,nl:1});
+  // the tail: banded like a barrier, the end of it burnt
+  p_(tailOf(.122),k,{sk:1,tag:'fur'});p_(U(0,[2,3,4].map(i=>To(TL[i],dir(TL[i-1],TL[i+1]),.132,.036))),ye,{tag:'fur'});
+  p_(Sp(TL[5],.16),soot,{tag:'fur'});
+  lids(X)}};
+
 // places in FITS: twelve from 35 on, the prestige ones from 59 on, those of Zombies and Horror from 69 on
-const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk','director'],PLACE=i=>i<12?35+i:47+i;
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk','director','crashtest'],PLACE=i=>i<12?35+i:47+i;
 ORDER_.forEach((n,i)=>{if(!NEW[n])return;CLOTHES['av_'+n]=NEW[n];WEAR[PLACE(i)]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
 const stone=p=>{if(p.o.keep)return p;

@@ -14,6 +14,7 @@ import { banButton, blk } from './block.ts';
 import { UI } from './state.ts';
 import { noteT } from './online.ts';
 import { drawOpts } from './options.ts';
+import { lobbySides, sideTag } from './sides.ts';
 import { mapSheet } from './mapsheet.ts';
 import { PLUS } from './markup.ts';
 
@@ -99,18 +100,19 @@ export function party(r) {
   const mine = $('.mapb', box);
   H(mine, !r || r.random || !!blk);
   if (r && !r.random) {
-    mapName(mine, r.map, r.host, r.size);
+    mapName(mine, r.map, r.host, options.KINDS[r.opts?.kind]?.rounds ? 'l' : r.size);
   }
   // the lobby closed, began, or belongs to somebody else
   if (!$('#maps').hidden && (r ? !r.host : UI.asking || UI.cur != 'home')) {
     mapSheet(false);
   }
   // seen from another tab: how many are here, or that it began
-  const t = tabMark(r, n) + 'Knuckle Bomb';
+  const t = tabMark(r, n) + 'Monke Madness';
   if (t != UI.title) {
     document.title = UI.title = t;
   }
-  const sig = r ? JSON.stringify(r.people) : '';
+  const sides = lobbySides(r);
+  const sig = r ? JSON.stringify([r.people, sides && [...sides]]) : '';
   if (sig == crewSig) {
     return G.party?.lobby(r);
   }
@@ -126,6 +128,10 @@ export function party(r) {
         plate(el('div'), p.name, p.look, p.me ? career.mine().i : p.rank | 0, 0, p.me ? career.mine().pr : p.pr | 0),
       );
       stand(li, i, all.length);
+      if (sides) {
+        li.style.setProperty('--side', G.variants.TEAMC[sides.get(p.id)]);
+        li.classList.add('sided');
+      }
       return li;
     }),
   );
@@ -140,7 +146,11 @@ export function party(r) {
       name.append(el('i', 'ttl', title));
     }
     li.innerHTML = career.badge(p.me ? career.mine().i : p.rank | 0, 0, p.me ? career.mine().pr : p.pr | 0);
+    li.dataset.id = p.id;
     li.append(name, el('small', '', roleWords(p)));
+    if (sides) {
+      li.append(sideTag(p, sides.get(p.id)));
+    }
     if (!p.me) {
       li.append(banButton(p));
     }
@@ -158,6 +168,12 @@ export function party(r) {
     b.insertAdjacentHTML('afterbegin', PLUS);
     li.append(b);
     rows.push(li);
+  }
+  // side by side: Blue above Orange
+  if (sides) {
+    const at = (li) => (li.dataset.side ? +li.dataset.side : 2);
+    rows.forEach((li, i) => all[i] && (li.dataset.side = String(sides.get(all[i].id))));
+    rows.sort((a, b) => at(a) - at(b));
   }
   $('.crew', box).replaceChildren(...rows);
   G.party?.lobby(r);

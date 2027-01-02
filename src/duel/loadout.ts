@@ -38,5 +38,18 @@ export function loadFor(seed, rule) {
   return POOL.map((row) => row[(r() * row.length) | 0]);
 }
 
+// Whose guns: everybody's own, or with 'Randomize weapons' (and in the fights with one sort of weapon) the same drawn ones
+// for all. Bots draw their own. What somebody on another page holds comes with their moves, so that list stays empty.
+export const bring = (rule: string) => G.net?.opts?.rand !== true && (rule == 'all' || rule == 'onehit');
+export function gunsOf(p, seed: number, rule: string, drawn: string[]): string[] {
+  if (!bring(rule)) {
+    return drawn;
+  }
+  if (p.id === G.me) {
+    return G.save.data.load;
+  }
+  return p.bot ? loadFor(seed + [...p.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7), rule) : [];
+}
+
 // the host's pick, said with every round so both have the same
 export const ruleNow = () => G.net?.opts?.rule || G.save.data.set.rule || 'all';

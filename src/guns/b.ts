@@ -1066,7 +1066,7 @@ export default {
         );
       },
       hiss({ take }) {
-        take('water_hiss', 0.6, (p) => p.noise('highpass', 3200, 5200, 0.5, 1, { a: 0.02, grain: 5000 }), 0.23, {
+        take('water_hiss', 0.6, (p) => p.noise('bandpass', 1900, 3200, 0.5, 1, { a: 0.02, grain: 5000, q: 1.2 }), 0.23, {
           rv: 0.3,
         });
       },

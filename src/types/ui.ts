@@ -22,8 +22,9 @@ export interface CreatorsApi {
 export interface UiApi {
   /** from the menus: pick a mode and show the home page */
   playMode(mode: string): void;
-  /** a short message, over the HUD or over a menu. keep: news from the network, nothing takes its place for a while */
-  toast(text: string, color?: string, keep?: boolean): void;
+  /** a short message, over the HUD or over a menu. keep: news from the network, nothing takes its place for a while.
+   *  As a function: a tap on the message does this, and it stays longer */
+  toast(text: string, color?: string, keep?: boolean | (() => void)): void;
   /** the power weapon key was pressed with nothing to give */
   noPower(text?: string): void;
   /** the big line in the middle of the top, with a smaller one under it */

@@ -5,6 +5,7 @@ import type { VehiclesApi } from '../types/body.ts';
 import { G, arr } from '../core.ts';
 import { build, clear, drop, place } from './build.ts';
 import { list, of, simulates, S, say, orders, shells, cam } from './state.ts';
+import { noRides } from './rounds.ts';
 import { KINDS, FLAT, SPOTS } from './kinds.ts';
 import { hurt } from './damage.ts';
 import { drive } from './frame.ts';
@@ -90,7 +91,7 @@ export function reset(g, md) {
   orders.clear();
   cam.on = false;
   S.W = G.world?.ground ? G.world : FLAT; // what a variant laid last time is gone
-  if (S.mode == 'menu' || S.mode == 'duel' || S.mode == 'horror') {
+  if (S.mode == 'menu' || S.mode == 'duel' || noRides() || S.mode == 'horror') {
     return;
   }
   // the map marks them as buggy, buggy2, tank, chopper...

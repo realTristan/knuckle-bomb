@@ -116,8 +116,9 @@ export class Guard {
     const k = type + who;
     let b = this.b.get(k);
     if (!b) {
+      // the oldest goes, not all of them: that would hand every limit back full
       if (this.b.size > 2000) {
-        this.b.clear();
+        this.b.delete(this.b.keys().next().value);
       }
       this.b.set(k, (b = new Bucket(...r)));
     }
@@ -134,7 +135,8 @@ export class Guard {
   pay(k, to, cost, cap, debt) {
     const t = this.fuel.get(k) || 0,
       u = Math.max(this.used.get(k + '>' + to) || 0, t - cap);
-    if (u + cost > t + debt) {
+    // on credit only once that gun was seen firing
+    if (u + cost > t + (this.fired.has(k) ? debt : 0)) {
       return false;
     }
     this.used.set(k + '>' + to, u + cost);

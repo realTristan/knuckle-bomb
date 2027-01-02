@@ -7,7 +7,8 @@ import { G, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from '../core.ts'
 import { MORE } from '../guns/index.ts';
 import * as Ends from '../skins/ends.ts';
 import { levelOf } from '../skins/i.gold.ts';
-import { owns, priceOf, presOf, wonOf, creOf, listed } from '../road.ts';
+import { owns, priceOf, presOf, wonOf, creOf, betaOf, listed } from '../road.ts';
+import * as beta from '../beta.ts';
 import { FAN } from '../creators.ts';
 import { HEAD as WON, BLUE } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
@@ -18,7 +19,7 @@ import * as mastery from '../mastery.ts';
 import { SEASONAL } from '../season.ts';
 import { choose, tryOn, tryFit } from './choose.ts';
 import { label } from './name.ts';
-import { gunPicker, masteryStrip, streakRow, dropStrip } from './weapons.ts';
+import { masteryStrip, streakRow, dropStrip } from './weapons.ts';
 import { el } from './dom.ts';
 import { S, LOCK, BANANA, LONG, type Card } from './state.ts';
 
@@ -108,9 +109,18 @@ const creBy = (k: string, i: number) => {
   }
   return k == 'fit' ? creOf('avatar', i) : 0;
 };
+const betaBy = (k: string, i: number) => {
+  if (k == 'skin') {
+    return betaOf('skin', i);
+  }
+  return k == 'fit' ? betaOf('avatar', i) : 0;
+};
 const creWords = (c: number) => (c == FAN ? 'Fan link' : 'Creators');
-// 2 for what is won in Zombies and Horror, 1 for prestige, 0 for the rest
+// 3 for the beta tester rewards, 2 for what is won in Zombies and Horror, 1 for prestige, 0 for the rest
 const last = (q: Entry) => {
+  if (q[4] == beta.HEAD) {
+    return 3;
+  }
   if (q[4] == WON) {
     return 2;
   }
@@ -215,7 +225,7 @@ function medals() {
     }
   }
 }
-/** The list for tab k (skin, fit, gun, char), ready to go into the panel. Sets S.cards, S.picks and S.every. */
+/** The list for tab k (skin, fit, gun, char), ready to go into the panel. Sets S.cards. */
 export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
   const list = entries(k, G.save.data);
   // what a prestige gives and what is won in Zombies and Horror have their own headings at the end
@@ -223,6 +233,8 @@ export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
     const by = wonBy(k, q[0]);
     if (by && by != BLUE) {
       q[4] = WON;
+    } else if (betaBy(k, q[0])) {
+      q[4] = beta.HEAD;
     } else if (creBy(k, q[0])) {
       q[4] = 'Creators';
     } else if (prOf(k, q[0])) {
@@ -239,21 +251,21 @@ export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
   S.cards = list.map((q) => {
     if (long && q[4] != under) {
       all.push(el('h3', 'sect', (under = q[4])));
+      if (under == beta.HEAD) {
+        all.push(el('p', 'sectnote', beta.LINE));
+      }
     }
     const b = card(k, q);
     all.push(b);
     return b;
   });
-  S.picks = [];
   dropStrip();
   if (k == 'gun') {
     all.unshift(streakRow());
     medals();
   }
   if (k == 'skin') {
-    all.unshift(gunPicker());
-    all.splice(long ? 1 : all.length, 0, S.every);
-    all.splice(1, 0, masteryStrip());
+    all.unshift(masteryStrip());
   }
   return { all, long };
 }

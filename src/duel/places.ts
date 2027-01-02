@@ -2,6 +2,7 @@
 
 import { V } from '../core.ts';
 import { G, D, pair, fresh, setD } from './state.ts';
+import { gunsOf } from './loadout.ts';
 
 // ---------- places ----------
 function spotOf(i) {
@@ -13,7 +14,11 @@ function spotOf(i) {
 
 // Both sides do this for both players, so nothing has to travel
 export function place(p, i) {
-  const s = spotOf(i);
+  stand(p, spotOf(i), gunsOf(p, D.seed, D.rule, D.load), D.rule == 'onehit');
+}
+
+// ready for a round at a spot, with its guns. Also 2v2 and 3v3 (variants/squads.ts)
+export function stand(p, s: { p: number[]; yaw: number }, load: string[], onehit: boolean) {
   if (p.net) {
     p.net.buf.length = 0;
     if (p.net.track) {
@@ -22,16 +27,16 @@ export function place(p, i) {
   }
   p.power = null;
   p.meter = 0;
-  if (D.load.length) {
-    p.load = [...D.load];
-    p.w = D.load[0];
+  if (load.length) {
+    p.load = [...load];
+    p.w = load[0];
   }
   G.local('spawn', { id: p.id, p: s.p, yaw: s.yaw });
-  if (D.load.length) {
-    p.w = D.load[0];
+  if (load.length) {
+    p.w = load[0];
   }
   p.safe = 0;
-  if (D.rule == 'onehit') {
+  if (onehit) {
     p.hp = p.maxHp = 1;
   }
 }

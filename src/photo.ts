@@ -30,6 +30,7 @@ export function init(g) {
       if (e.code == 'Escape' || e.code == 'KeyP') {
         e.preventDefault();
         if (!e.repeat) {
+          G.audio?.ui?.('back');
           back();
         }
         return;
@@ -68,6 +69,7 @@ export function init(g) {
       button = document.createElement('button');
       button.className = 'btn white';
       button.dataset.snd = 'open';
+      button.dataset.act = 'photo';
       button.textContent = 'Photo';
       button.onclick = enter;
       before.before(button);
