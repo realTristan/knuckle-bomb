@@ -11,6 +11,8 @@ import { wonStill } from './won.ts';
 /** A squashed ball. */
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) =>
   new THREE.SphereGeometry(r, d, Math.round(d * 0.7)).scale(x, y, z);
+const INK = '#1c1230';
+const torus = (r, t, n = 18, arc?) => new THREE.TorusGeometry(r, t, 7, n, arc);
 const cone = (r, h, n = 10) => new THREE.ConeGeometry(r, h, n);
 const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
 // a box with its edges taken off
