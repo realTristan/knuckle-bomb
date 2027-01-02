@@ -132,10 +132,12 @@ const PACK=(()=>{
   P(U(.08,Cy([0,2.75,0],[0,3.2,0],.62,.1),Cy([-1,2.7,0],[1,2.7,0],.3,.08),Bx([0,2.85,.1],[.45,.3,.55],.12)),'#4a2f7a',{r:.4,m:.4}),
   // cockpit
   P(El([0,4.55,.75],[.82,.72,.6]),'#39d5ff',{r:.05,cl:1,sk:1}),
-  P(U(.05,To([0,4.55,.92],[0,0,1],.8,.14),Bx([0,4.55,1.34],[.07,.72,.05],.04)),'#4a2f7a',PAINT),
-  P(U(0,Xf(Bx([0,0,0],[.12,.4,.03],.03),[-.35,4.75,1.33],[0,-.3,.5])),'#fff',GLOW),
+  P(U(.05,To([0,4.55,.92],[0,0,1],.8,.14),Tu(.02,Array.from({length:11},(_,i)=>{const a=-1.25+i*.25;return[0,4.55+sin(a)*.74,.75+cos(a)*.62]}),.065)),'#4a2f7a',{...PAINT,cs:.55}),
+  {...P(Tu(.01,[[-.55,4.66],[-.48,4.83],[-.37,4.97],[-.24,5.06]].map(([x,y])=>[x,y,.755+.6*Math.sqrt(Math.max(0,1-(x/.82)**2-((y-4.55)/.72)**2))]),[.04,.065,.065,.04]),'#fff',GLOW),o:{...GLOW,cs:.4}},
   // a jaw of warning stripes under it
-  P(Bx([0,3.62,.95],[1.05,.24,.28],.14),YEL,{r:.35,cl:.6,cf:(x,y)=>((x+y*.8+9)*1.9)%1<.5?PLUM:YEL}),
+  P(Bx([0,3.62,.95],[1.05,.24,.28],.14),YEL,{r:.35,cl:.6,cs:.7}),
+  // the stripes are a second skin: straight edges at any size
+  P(In(.008,Of(Bx([0,3.62,.95],[1.05,.24,.28],.14),.014),U(0,[-3,-2,-1,0,1,2,3].map(i=>Xf(Bx([0,0,0],[.075,.6,.6],.005),[i*.3,3.62,.95],[0,0,-.6])))),PLUM,{r:.35,cl:.6,cs:.32,nl:1}),
   // shoulders
   ...sides(s=>[P(U(.1,Sp([s*1.75,4.8,0],.55),Cy([s*1.3,4.75,0],[s*2,4.75,0],.38,.08)),'#4a2f7a',{r:.3,cl:.7}),
    P(Su(.03,El([s*1.9,5.15,0],[.7,.45,.75]),Bx([s*1.9,4.45,0],[1,.6,1],.1)),ORA,{r:.35,cl:.6})]).flat(),
@@ -144,18 +146,20 @@ const PACK=(()=>{
   P(Bx([0,3.9,-1.2],[.75,.6,.25],.15),'#4a2f7a',PAINT),
   P(U(.03,Cp([.9,5.2,-.4],[1.05,6.35,-.55],.06)),CHROME,STEEL),P(Sp([1.05,6.45,-.56],.17),'#ff5a4a',GLOW),
   P(El([0,5.38,.2],[.5,.2,.5]),RED,PAINT),
-  ...banana([0,3.93,1.36],[0,0,0],.4)];
+  ...banana([0,3.6,1.33],[0,0,0],.4)];
  // a leg from the hip pivot down to the floor
  const leg=()=>[
-  P(U(.06,Sp([0,0,0],.42),Sp([0,-1.15,.38],.34)),'#4a2f7a',{r:.35,m:.4}),
-  P(U(.1,Cp([0,-.1,.04],[0,-1,.34],.36,.3),Cp([0,-1.2,.34],[0,-2.15,-.1],.3,.34)),ORA,{r:.35,cl:.6,sk:1}),
-  P(U(.04,Cp([0,-.3,-.35],[0,-1.75,-.3],.09),Cp([0,-1.25,.62],[0,-.2,.42],.08)),CHROME,STEEL),
-  P(Bx([0,-1.15,.72],[.28,.34,.12],.1),RED,PAINT),
+  P(U(.06,Sp([0,0,0],.43),Sp([0,-1.16,.36],.43)),'#4a2f7a',{r:.35,m:.4,cs:.7}),
+  P(U(0,Cy([0,-.36,.12],[0,-.82,.276],.34,.02,.32),Cy([0,-1.5,.21],[0,-2.08,-.07],.32,.02,.35)),ORA,{r:.35,cl:.6,sk:1,cs:.7}),
+  P(U(0,To([0,-.36,.12],[0,-.95,.32],.35,.075),To([0,-.8,.27],[0,-.95,.32],.33,.07),To([0,-1.52,.2],[0,-.9,-.44],.33,.07),To([0,-1.93,.01],[0,-.9,-.44],.35,.07)),YEL,{...PAINT,cs:.6}),
+  P(U(.04,Cp([0,-.2,-.36],[0,-1.85,-.34],.09),Cp([0,-1.22,.74],[0,-.18,.44],.08)),CHROME,{...STEEL,cs:.6}),
+  P(Bx([0,-1.16,.78],[.28,.34,.12],.1),RED,{...PAINT,cs:.7}),
   P(U(.14,Bx([0,-2.45,.18],[.62,.24,.82],.18),sides(x=>Cp([x*.34,-2.5,.7],[x*.44,-2.55,1.18],.22,.15)),Cp([0,-2.45,-.5],[0,-2.55,-.85],.24,.16),Sp([0,-2.2,-.05],.4)),'#4a2f7a',{r:.3,cl:.6})];
  // an arm from the shoulder pivot, with a very big fist. This one is the right one (+x), the other is mirrored
  const arm=()=>[
-  P(U(.08,Cp([.05,0,0],[.22,-.9,-.1],.27,.24),Sp([.22,-.95,-.1],.34)),'#4a2f7a',{r:.35,m:.4}),
-  P(U(.12,Cp([.22,-1,-.05],[.25,-1.9,.28],.4,.55)),ORA,{r:.35,cl:.6,sk:1}),
+  P(U(.08,Cp([.05,0,0],[.22,-.9,-.1],.27,.24),Sp([.22,-.95,-.08],.33)),'#4a2f7a',{r:.35,m:.4,cs:.7}),
+  P(U(.1,Cy([.225,-1.08,-.02],[.245,-1.8,.25],.4,.06,.54),Sp([.25,-1.9,.28],.5)),ORA,{r:.35,cl:.6,sk:1}),
+  P(To([.225,-1.1,-.015],[.03,-.92,.39],.34,.12),YEL,{...PAINT,cs:.6}),
   P(U(.03,To([.24,-1.72,.2],[.02,-.9,.4],.54,.09)),YEL,PAINT),
   P(U(.1,Bx([.25,-2.45,.45],[.55,.5,.55],.24),[-1,0,1].map(i=>Cp([.25+i*.36,-2.78,.55],[.25+i*.36,-2.5,1.05],.2)),Cp([-.22,-2.35,.6],[.05,-2.7,.95],.2)),RED,{r:.3,cl:.8}),
   P(U(0,[-1,0,1].map(i=>Sp([.25+i*.36,-2.35,1.02],.11))),CHROME,STEEL)];
@@ -193,7 +197,7 @@ const PACK=(()=>{
   P(Tu(.02,[[0,.24,-.4],[0,.42,-.55],[0,.5,-.76]],[.06,.035,.006]),'#cfc8bd',{r:.5}),
   ...[[-.2,-.13,.84],[-.067,-.045,1],[.067,.045,.96],[.2,.13,.76]].map(([x,yaw,k])=>blade(short(NTOP,k),short(NUNDER,k),x,yaw,.027,'#15101c','#8a7f9c',{r:.22,m:.75,cl:.9,sk:1},'#3a0a18'))];
  return{meshes:{orbital,'orbital.sat':sat,giant,ghosttrain,'ghosttrain.loco':loco,'ghosttrain.car':car,tornado,'tornado.ring':band,'tornado.bit':bit,mechdrop,'mechdrop.body':mbody,'mechdrop.leg':leg,'mechdrop.arm':arm,claws,claws_left,claws_bell,'claws.night':night},
-  tris:{orbital:3400,'orbital.sat':4200,giant:5000,ghosttrain:5200,'ghosttrain.loco':5200,'ghosttrain.car':3600,tornado:4000,'tornado.ring':700,'tornado.bit':800,mechdrop:5200,'mechdrop.body':5000,'mechdrop.leg':1800,'mechdrop.arm':1800,claws:3000,claws_left:3000,claws_bell:600,'claws.night':3600},
+  tris:{orbital:3400,'orbital.sat':4200,giant:5000,ghosttrain:5200,'ghosttrain.loco':5200,'ghosttrain.car':3600,tornado:4000,'tornado.ring':700,'tornado.bit':800,mechdrop:5200,'mechdrop.body':6600,'mechdrop.leg':2400,'mechdrop.arm':2400,claws:3000,claws_left:3000,claws_bell:600,'claws.night':3600},
   cell:{claws:.019,claws_left:.019,claws_bell:.016,'claws.night':.019,giant:.011,ghosttrain:.014,mechdrop:.012,tornado:.018,'orbital.sat':.05,'ghosttrain.loco':.06,'ghosttrain.car':.06,'tornado.ring':.035,'tornado.bit':.03,'mechdrop.body':.055,'mechdrop.leg':.05,'mechdrop.arm':.05},
   grips:{orbital:{r:[0,-.42,.05],l:[-.5,-.2,.6]},giant:{r:[0,-.3,.5],l:[-.5,-.15,.6]},ghosttrain:{r:[0,-.52,.35],l:[-.55,-.2,.6]},tornado:{r:[0,-.57,.35],l:[-.55,-.2,.6]},mechdrop:{r:[0,-.62,.35],l:[-.55,-.2,.6]},claws:{r:[0,0,-.18],l:[0,0,-.18]}}};
 })();

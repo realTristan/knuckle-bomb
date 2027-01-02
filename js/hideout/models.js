@@ -15,7 +15,7 @@ const WOOD = '#b0703c', DARK = '#6b3f24', LIGHT = '#e0a463', PURPLE = '#7c3df0',
 const PI = Math.PI, TAU = PI * 2;
 
 // a box with soft edges
-const soft = (b, c, w, h, d, x, y, z, r = .12, turn) => b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...(turn || [0, 0, 0])), .045);
+const soft = (b, c, w, h, d, x, y, z, r = .12, turn, ink = .045) => b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...(turn || [0, 0, 0])), ink);
 // turned on a lathe: [radius, height] from the bottom up
 const turned = (b, c, l, x = 0, y = 0, z = 0, ink = .045, seg = 16) => b.add(new THREE.LatheGeometry(l.map(p => new THREE.Vector2(p[0], p[1])), seg), c, b.at(x, y, z), ink);
 const ring = (b, c, r, t, x, y, z, rx = 0, ink = .03, arc = TAU) => b.add(new THREE.TorusGeometry(r, t, 8, 20, arc), c, b.at(x, y, z, rx, 0, 0), ink);
@@ -64,7 +64,7 @@ function lump(f, n = 14) {
   for (let i = 0; i < P.count; i++) P.setXYZ(i, ...f(P.getX(i), P.getY(i), P.getZ(i)));
   return smooth(g);
 }
-const cloud = (rx, ry, rz, bumps = .14) => lump((x, y, z) => { const k = 1 + bumps * Math.sin(x * 5 + 1) * Math.sin(y * 5 + 2) * Math.sin(z * 5 + 3) * 2; return [x * rx * k, (y < 0 ? y * .6 : y) * ry * k, z * rz * k]; });
+const cloud = (rx, ry, rz, bumps = .09) => lump((x, y, z) => { const k = 1 + bumps * Math.sin(x * 3.4 + 1) * Math.sin(y * 3.4 + 2) * Math.sin(z * 3.4 + 3) * 2; return [x * rx * k, (y < 0 ? y * .6 : y) * ry * k, z * rz * k]; }, 24);
 // a flat outline with bevelled edges, its back at z
 function slab(b, c, shape, z, depth, bevel, ink = .04, y = 0) {
   b.add(new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 7 }), c, b.at(0, y, z + bevel), ink);
@@ -108,16 +108,16 @@ const legs = (b, c, w, d, h, r = .1) => { for (const x of [-w / 2, w / 2]) for (
 const MAKE = {
   sofa(b) {
     legs(b, DARK, 2.9, 1, .25);
-    soft(b, RED, 3.3, .45, 1.4, 0, .48, .03);
+    soft(b, RED, 2.75, .45, 1.4, 0, .48, .03);
     soft(b, RED, 3.3, 1.1, .45, 0, 1.1, -.52, .18, [-.08, 0, 0]);
-    for (const s of [-1, 1]) { soft(b, '#c21d5b', .45, .75, 1.45, s * 1.5, .82, .02, .2); soft(b, '#ff5a74', 1.24, .3, 1.02, s * .64, .82, .14, .13); soft(b, '#ff5a74', 1.2, .62, .24, s * .63, 1.28, -.26, .11, [-.12, 0, 0]); }
+    for (const s of [-1, 1]) { soft(b, '#c21d5b', .45, .97, 1.46, s * 1.5, .73, .02, .2); soft(b, '#ff5a74', 1.24, .3, 1.02, s * .64, .82, .14, .13); soft(b, '#ff5a74', 1.2, .62, .24, s * .63, 1.28, -.26, .11, [-.12, 0, 0]); }
     soft(b, YEL, .55, .5, .22, -1.05, 1.18, -.04, .1, [-.2, .2, .25]);
   },
   armchair(b) {
     legs(b, DARK, 1.35, 1, .28);
-    soft(b, '#1fa98a', 1.75, .45, 1.35, 0, .5, 0);
+    soft(b, '#1fa98a', 1.3, .45, 1.35, 0, .5, 0);
     soft(b, '#1fa98a', 1.6, 1.15, .42, 0, 1.15, -.5, .2, [-.1, 0, 0]);
-    for (const s of [-1, 1]) soft(b, '#14806c', .4, .75, 1.35, s * .74, .85, 0, .19);
+    for (const s of [-1, 1]) soft(b, '#14806c', .4, .98, 1.37, s * .76, .735, 0, .19);
     soft(b, '#52d8b4', 1.06, .28, 1, 0, .82, .12, .12);
   },
   beanbag(b) {
@@ -129,7 +129,8 @@ const MAKE = {
     b.add(lump(sack, 24), ORANGE, b.at(0, 0, 0), .045);
     // the seams it was sewn with
     for (let i = 0; i < 5; i++) {
-      const a = i * TAU / 5 + .3, pts = steps(12, t => { const e = -.7 + t * 2.1; return sack(Math.cos(e) * Math.sin(a) * 1.012, Math.sin(e) * 1.012, Math.cos(e) * Math.cos(a) * 1.012); });
+      const a = i * TAU / 5 + .3, from = new THREE.Vector3(Math.cos(-.7) * Math.sin(a), Math.sin(-.7), Math.cos(-.7) * Math.cos(a)), to = new THREE.Vector3(0, .86, -.51).normalize();
+      const pts = steps(18, t => { const d = from.clone().lerp(to, t).normalize().multiplyScalar(1.015); return sack(d.x, d.y, d.z); });
       b.add(swept(pts, pts.map(() => .022), undefined, { up: [Math.cos(a), 0, -Math.sin(a)], n: 5 }), '#d96400', b.at(0, 0, 0), 0);
     }
     const [x, y, z] = sack(0, .86, -.51);
@@ -179,9 +180,10 @@ const MAKE = {
     const c = [PINK, YEL, CYAN, GREEN, PURPLE, ORANGE, CREAM];
     for (let r = 0; r < 4; r++) {
       soft(b, LIGHT, 2.4, .12, .8, 0, .1 + r * .93, 0, .04);
-      if (r < 3) for (let i = 0, x = -.95; x < (r == 1 ? .2 : .85); i++) { const w = .14 + (i * 7 + r) % 3 * .04, h = .5 + (i * 5 + r * 3) % 4 * .07; soft(b, c[(i + r * 2) % 7], w, h, .5, x + w / 2, .16 + r * .93 + h / 2, .04, .035, [0, 0, i == 4 ? -.18 : 0]); x += w + .03; }
+      if (r < 3) for (let i = 0, x = -.95; x < (r == 1 ? .2 : .85); i++) { const w = .14 + (i * 7 + r) % 3 * .04, h = .5 + (i * 5 + r * 3) % 4 * .07; soft(b, c[(i + r * 2) % 7], w, h, .5, x + w / 2, .16 + r * .93 + h / 2, .04, .035, [0, 0, i == 4 ? -.18 : 0], .018); x += w + .035; }
     }
-    pot(b, ORANGE, .2, .3); b.ball(GREEN, .25, .62, 1.4, .05, .04); b.ball(CYAN, .18, .85, 1.25, .05, .03);
+    turned(b, ORANGE, [[0, 0], [.14, 0], [.2, .24], [.23, .25], [.23, .31], [0, .3]], .68, 1.09, .06, .03);
+    b.add(cloud(.27, .24, .24, .07), GREEN, b.at(.68, 1.57, .06), .035);
   },
   lamp(b, g) {
     turned(b, NAVY, [[0, 0], [.42, 0], [.4, .08], [.12, .16], [0, .16]]);
@@ -231,8 +233,9 @@ const MAKE = {
       for (let i = 0; i < 5; i++) {
         const a = i * 1.26, x = Math.cos(a) * .3 * (i ? 1 : 0), z = Math.sin(a) * .3 * (i ? 1 : 0), y = i ? .42 + i % 2 * .14 : .66;
         p.beam(GREEN, .03, [0, 0, 0], [x, y, z], .02, 5);
-        for (let k = 0; k < 5; k++) p.ball([PINK, YEL, CREAM, ORANGE, PURPLE][i], .09, x + Math.cos(k * 1.26) * .11, y, z + Math.sin(k * 1.26) * .11, .025, .55, 8);
-        p.ball(i == 1 ? ORANGE : YEL, .08, x, y + .03, z, .02, .8, 8);
+        const bloom = lump((u, v, w) => { const k = .14 + .055 * Math.abs(Math.cos(Math.atan2(w, u) * 2.5)) * Math.hypot(u, w) ** 2; return [u * k, v * .055, w * k]; }, 30);
+        p.add(bloom, [PINK, YEL, CREAM, ORANGE, PURPLE][i], p.at(x, y, z, z * .9, i, -x * .9), .022);
+        p.ball(i == 1 ? ORANGE : YEL, .07, x, y + .05, z, .016, .8, 8);
       }
     });
   },
@@ -246,7 +249,7 @@ const MAKE = {
       b.add(cloud(r, r * .55, r * .8), '#249b5c', b.at(x, y, z), .045);
       b.add(cloud(r * .66, r * .34, r * .56), '#4fd07c', b.at(x - r * .12, y + r * .28, z + r * .18), 0);
     }
-    b.add(cloud(.13, .09, .11, .2), GREY, b.at(.38, .54, .22), .03);
+    b.add(cloud(.13, .09, .11, .08), GREY, b.at(.38, .54, .22), .03);
   },
   tv(b, g) {
     soft(b, WOOD, 2.6, .55, .9, 0, .4, 0, .08); legs(b, DARK, 2.25, .6, .14, .08);
@@ -254,7 +257,7 @@ const MAKE = {
     soft(b, NAVY, 2.2, 1.35, .35, 0, 1.4, -.05, .14);
     for (const s of [-1, 1]) { b.beam(GREY, .025, [s * .1, 2.05, 0], [s * .55, 2.5, 0], .02, 5); b.ball(PINK, .08, s * .55, 2.5, 0, .025); }
     shared(g, 'glow', plane(1.85, 1.05), screens.tv, 0, 1.4, .135);
-    part(g, 'show', 0, 1.25, .16, p => { p.ball(INK, .17, 0, .2, 0, 0, 1, 10); soft(p, INK, .46, .3, .03, 0, -.08, 0, .01); for (const s of [-1, 1]) p.ball(INK, .08, s * .18, .22, 0, 0, 1, 8); });
+    part(g, 'show', 0, 1.25, .16, p => { p.ball(INK, .17, 0, .2, 0, 0, 1, 10); soft(p, INK, .46, .3, .03, 0, -.08, 0, .01, undefined, 0); for (const s of [-1, 1]) p.ball(INK, .08, s * .18, .22, 0, 0, 1, 8); });
   },
   arcade(b, g) {
     soft(b, PURPLE, 1.4, 1.5, 1.15, 0, .75, -.05, .09);
@@ -268,7 +271,7 @@ const MAKE = {
     soft(b, DARK, .42, .55, .05, 0, .7, .54, .02); b.box(YEL, .06, .16, .04, 0, .74, .58, 0);
     shared(g, 'glow', plane(1.02, .86), screens.arcade, 0, 2.28, .14);
     shared(g, 'marquee', plane(1.05, .22), screens.neon, 0, 3, .13);
-    part(g, 'hero', 0, 2.1, .17, p => { p.ball(INK, .13, 0, .12, 0, 0, 1, 10); soft(p, INK, .22, .18, .02, 0, -.06, 0, .01); });
+    part(g, 'hero', 0, 2.1, .17, p => { p.ball(INK, .13, 0, .12, 0, 0, 1, 10); soft(p, INK, .22, .18, .02, 0, -.06, 0, .01, undefined, 0); });
     part(g, 'foe', .25, 2.45, .17, p => { p.cyl(INK, .02, .14, .2, 0, 0, 0, 0, 4); });
   },
   aquarium(b, g) {
@@ -287,8 +290,9 @@ const MAKE = {
     });
   },
   jukebox(b, g) {
-    soft(b, '#b5301f', 1.7, 1.9, .85, 0, .95, 0, .14);
-    b.cyl('#b5301f', .85, .85, .85, 0, 1.9, 0, .05, 24, [PI / 2, 0, 0]);
+    const body = new THREE.Shape();
+    body.moveTo(-.85, 0); body.lineTo(.85, 0); body.lineTo(.85, 1.9); body.absarc(0, 1.9, .85, 0, PI, false); body.lineTo(-.85, 0);
+    b.add(new THREE.ExtrudeGeometry(body, { depth: .71, bevelThickness: .07, bevelSize: .07, bevelOffset: -.07, bevelSegments: 2, curveSegments: 16 }), '#b5301f', b.at(0, 0, -.355), .045);
     ring(b, YEL, .72, .09, 0, 1.9, .44, 0, .03, PI); ring(b, CYAN, .52, .06, 0, 1.9, .45, 0, .02, PI);
     for (const s of [-1, 1]) b.beam(YEL, .09, [s * .72, .2, .44], [s * .72, 1.9, .44]);
     soft(b, NAVY, 1.1, .75, .08, 0, .65, .43, .03);
@@ -323,7 +327,7 @@ const MAKE = {
     }
     for (const [n, x, y] of [['crashL', -1.08, 1.85], ['crashR', 1.08, 1.75]]) { b.beam(GREY, .03, [x, 0, -.3], [x, y, -.3]); part(g, n, x, y, -.3, p => { turned(p, GOLD, [[0, .06], [.14, .05], [.44, -.02], [.43, -.04], [0, .02]]); p.ball(GREY, .05, 0, .09, 0, .02); }); }
     turned(b, NAVY, [[0, .75], [.3, .77], [.32, .87], [0, .92]], 0, 0, -.75); b.beam(GREY, .05, [0, 0, -.75], [0, .75, -.75]);
-    for (const s of [-1, 1]) b.beam(LIGHT, .03, [s * .2, .95, -.72], [s * .55, 1.35, -.3], .02, 6);
+    b.beam(LIGHT, .03, [-1.14, 1.37, -.24], [-.55, 1.35, .02], .018, 6); b.beam(LIGHT, .03, [-1.1, 1.36, .04], [-.56, 1.39, -.28], .018, 6);
   },
   guitar(b) {
     b.beam(NAVY, .05, [-.38, 0, .2], [0, .7, -.18]); b.beam(NAVY, .05, [.38, 0, .2], [0, .7, -.18]);
@@ -350,7 +354,19 @@ const MAKE = {
     ring(b, GOLD, .56, .035, 0, 1.3, 0, 0, .02);
     part(g, 'spin', 0, 1.3, 0, p => {
       p.ball(BLUE, .46, 0, 0, 0, .03, 1, 18);
-      for (const [a, e, r] of [[0, .4, .2], [1.2, -.2, .24], [2.6, .5, .17], [3.9, 0, .22], [5, -.6, .14], [.6, -.7, .13]]) p.add(ball(r, 10).scale(1, 1, .3), GREEN, p.at(Math.sin(a) * Math.cos(e) * .43, Math.sin(e) * .43, Math.cos(a) * Math.cos(e) * .43, -e, a, 0), 0);
+      [[0, .4, .42], [1.2, -.2, .5], [2.6, .5, .36], [3.9, 0, .47], [5, -.6, .3], [.6, -.7, .28]].forEach(([a, e, r], n) => {
+        // a cap of a slightly bigger ball with a ragged coast
+        const land = new THREE.SphereGeometry(.466, 18, 3, 0, TAU, 0, r), P = land.attributes.position, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i < P.count; i++) {
+          v.fromBufferAttribute(P, i);
+          const q = Math.atan2(v.z, v.x), t = Math.acos(clamp(v.y / .466, -1, 1)) * (1 + .24 * Math.sin(q * 3 + n) + .13 * Math.sin(q * 5 + n * 2));
+          v.set(Math.sin(t) * Math.cos(q), Math.cos(t), Math.sin(t) * Math.sin(q)).multiplyScalar(.466);
+          P.setXYZ(i, v.x, v.y, v.z);
+        }
+        land.computeVertexNormals();
+        land.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e))));
+        p.add(land, GREEN, p.at(0, 0, 0), 0);
+      });
     });
   },
   chest(b, g) {
@@ -375,7 +391,7 @@ const MAKE = {
     });
   },
   bath(b, g) {
-    legs(b, GOLD, 1.9, 1, .25, .14);
+    legs(b, GOLD, 1.5, .72, .36, .15);
     const from = b.p.length, edge = b.q.length;
     turned(b, CREAM, [[0, .22], [.62, .25], [.76, .6], [.82, 1.05], [.88, 1.1], [.82, 1.17], [.7, 1.08], [.6, .6], [0, .5]]);
     // stretched to a tub
@@ -390,7 +406,7 @@ const MAKE = {
     for (const [x, z, r] of [[-.6, .3, .13], [-.42, .18, .09], [-.75, .1, .08], [.9, -.25, .1]]) b.ball('#ffffff', r, x, .98, z, .02);
   },
   fire(b, g) {
-    for (let i = 0; i < 9; i++) { const a = i * TAU / 9; b.add(cloud(.21 - i % 3 * .02, .17 + i % 2 * .03, .19, .16), i % 2 ? GREY : '#8a93ad', b.at(Math.cos(a) * .64, .11, Math.sin(a) * .64, 0, i * 1.7, 0), .04); }
+    for (let i = 0; i < 9; i++) { const a = i * TAU / 9; b.add(cloud(.21 - i % 3 * .02, .17 + i % 2 * .03, .19, .07), i % 2 ? GREY : '#8a93ad', b.at(Math.cos(a) * .64, .11, Math.sin(a) * .64, 0, i * 1.7, 0), .04); }
     for (let i = 0; i < 3; i++) {
       const a = i * PI / 3, x = Math.cos(a) * .5, y = .12 + i * .07, z = Math.sin(a) * .5;
       b.beam(DARK, .11, [x, y, z], [-x, y, -z], .035, 9);
@@ -428,7 +444,10 @@ const MAKE = {
       p.ball('#8d97b8', .66, 0, 0, 0, .04, 1, 18);
       for (let j = -3; j <= 3; j++) { const e = j * .39, n = Math.max(4, Math.round(Math.cos(e) * 16)); for (let i = 0; i < n; i++) { const a = (i + j * .5) * TAU / n; p.box([CREAM, GREY, CYAN, '#c9d2ee'][(i + j + 8) % 4], .2, .2, .06, Math.sin(a) * Math.cos(e) * .66, Math.sin(e) * .66, Math.cos(a) * Math.cos(e) * .66, 0, [-e, a, 0]); } }
     });
-    for (let i = 0; i < 6; i++) shared(s, 'spark', ball(.06, 6), screens.disco, Math.cos(i * 2.4) * .72, Math.sin(i * 1.7) * .5, Math.sin(i * 2.4) * .72);
+    for (let i = 0; i < 6; i++) {
+      const q = shared(s, 'spark', sparkle(), screens.disco, Math.cos(i * 2.4) * .84, Math.sin(i * 1.7) * .55, Math.sin(i * 2.4) * .84);
+      q.lookAt(q.position.x * 2, q.position.y * 2, q.position.z * 2);
+    }
     for (let i = 0; i < 6; i++) pool(g, 'dot' + i, .55, [PINK, CYAN, YEL, GREEN, PURPLE, ORANGE][i], -2.2, .8);
   },
   lantern(b, g) {
@@ -436,6 +455,7 @@ const MAKE = {
     part(g, 'sway', 0, -.75, 0, p => {
       turned(p, NAVY, [[0, 0], [.2, -.02], [.42, -.16], [0, -.18]]);
       turned(p, NAVY, [[0, -.95], [.3, -.92], [.2, -1.05], [0, -1.08]]);
+      turned(p, CREAM, [[0, -.95], [.11, -.93], [.11, -.74], [0, -.72]], 0, 0, 0, .02, 10);
       for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; p.beam(NAVY, .03, [Math.cos(a) * .34, -.15, Math.sin(a) * .34], [Math.cos(a) * .27, -.93, Math.sin(a) * .27], .02, 5); }
     });
     glow(g.getObjectByName('sway'), 'glow', ball(.25), '#ffd968', 0, -.55, 0);
@@ -452,8 +472,8 @@ const MAKE = {
   clock(b, g) {
     b.cyl(RED, .65, .65, .18, 0, 0, .09, .045, 26, [PI / 2, 0, 0]); b.cyl(CREAM, .52, .52, .06, 0, 0, .18, 0, 26, [PI / 2, 0, 0]);
     for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.ball(INK, i % 3 ? .025 : .045, Math.sin(a) * .42, Math.cos(a) * .42, .22, 0, 1, 6); }
-    part(g, 'min', 0, 0, .24, p => soft(p, INK, .05, .4, .02, 0, .17, 0, .005));
-    part(g, 'hour', 0, 0, .25, p => soft(p, PINK, .08, .28, .02, 0, .11, 0, .005));
+    part(g, 'min', 0, 0, .24, p => soft(p, INK, .05, .4, .02, 0, .17, 0, .005, undefined, .01));
+    part(g, 'hour', 0, 0, .25, p => soft(p, PINK, .08, .28, .02, 0, .11, 0, .005, undefined, .012));
     b.ball(YEL, .06, 0, 0, .27, .015);
   },
   flags(b) {
@@ -462,17 +482,19 @@ const MAKE = {
     for (const s of [-1, 1]) b.ball(GOLD, .09, s * 1.5, .4, .1, .03);
   },
   mirror(b, g) {
-    ring(b, GOLD, .62, .09, 0, .38, .1, 0, .03, PI); ring(b, GOLD, .62, .09, 0, -.38, .1, PI, .03, PI);
-    for (const s of [-1, 1]) b.beam(GOLD, .09, [s * .62, -.38, .1], [s * .62, .38, .1]);
-    b.box('#9fdcf5', 1.2, .8, .06, 0, 0, .05, 0); for (const s of [-1, 1]) b.cyl('#9fdcf5', .6, .6, .055, 0, s * .38, .05, 0, 24, [PI / 2, 0, 0]);
-    for (const [x, y, w] of [[-.22, .34, .5], [0, .12, .28]]) soft(b, '#eafaff', .09, w, .03, x, y, .1, .012, [0, 0, -.7]);
+    // round the two half circles and down the sides without a joint
+    const path = (r, h, n = 16) => [...steps(n, t => [Math.cos(t * PI) * r, h + Math.sin(t * PI) * r]), ...steps(n, t => [-Math.cos(t * PI) * r, -h - Math.sin(t * PI) * r])];
+    const frame = new THREE.CatmullRomCurve3(path(.62, .38, 12).map(([x, y]) => new THREE.Vector3(x, y, .1)), true, 'centripetal');
+    b.add(new THREE.TubeGeometry(frame, 72, .09, 8, true), GOLD, b.at(0, 0, 0), .03);
+    b.add(new THREE.ExtrudeGeometry(new THREE.Shape(path(.6, .38).map(([x, y]) => new THREE.Vector2(x, y))), { depth: .06, bevelEnabled: false }), '#9fdcf5', b.at(0, 0, .02), 0);
+    for (const [x, y, w] of [[-.22, .34, .5], [0, .12, .28]]) soft(b, '#eafaff', .09, w, .03, x, y, .09, .012, [0, 0, -.7], 0);
     b.ball(PINK, .13, 0, 1.04, .14, .03);
   },
   cup(b) {
     soft(b, DARK, 1.1, .6, 1.1, 0, .3, 0, .09); soft(b, CREAM, .6, .22, .04, 0, .32, .57, .015);
     turned(b, GOLD, [[0, .6], [.36, .6], [.3, .74], [.1, .86], [.1, 1.12], [.28, 1.24], [.48, 1.55], [.55, 2.05], [.6, 2.1], [.52, 2.14], [.42, 1.6], [0, 1.45]]);
     for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(.27, .07, 8, 16, PI * 1.3), GOLD, b.at(s * .58, 1.75, 0, 0, 0, s > 0 ? -PI * .6 : PI * .3), .03);
-    soft(b, '#fff2b0', .09, .4, .05, -.28, 1.72, .46, .02);
+    soft(b, '#fff2b0', .08, .36, .03, -.28, 1.72, .415, .014, [-.1, -.6, -.04], 0);
   },
   throne(b) {
     soft(b, GOLD, 1.7, .6, 1.4, 0, .3, 0, .1); soft(b, RED, 1.25, .24, 1.1, 0, .7, .08, .11);
@@ -622,7 +644,7 @@ const SHOW = {
       q.moveTo(s * .04, -.62); q.lineTo(s * .3, -.62); q.lineTo(s * .52, -1.04); q.lineTo(s * .36, -.98); q.lineTo(s * .27, -1.1);
       return q;
     };
-    for (const s of [-1, 1]) slab(b, RANKS[i].c, tail(s), .02, .03, .012, .03);
+    for (const s of [-1, 1]) slab(b, RANKS[i].c, tail(s), .045, .03, .012, .03);
     slab(b, WOOD, shield(1), .02, .08, .045);
     slab(b, LIGHT, shield(.88), .14, .03, .015, 0);
     slab(b, RANKS[i].dark, shield(.83), .15, .038, .012, 0);
