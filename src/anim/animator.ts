@@ -574,13 +574,16 @@ export function makeAnim(body: any): Animator {
     act.x = act.y = act.z = act.rx = act.ry = act.rz = 0;
     H.act?.(a.shotT, act);
     S.set(H.p[0] + act.x, H.p[1] + act.y - rest.hips.y - rest.chest.y, H.p[2] + act.z - a.rec * 0.14 * kR - rel * 0.08);
+    // Careful: long swung things were held across the holder's own face. At rest they lean out to his right
+    const out = H.long ? cl((a.shotT - 0.5) * 3, 0, 1) : 0;
+    S.x -= 0.2 * out;
     S.applyQuaternion(q3.setFromEuler(E.set(-aim * 0.55, 0, 0)));
     const up = -aim + rel * 0.5 + act.rx,
       hop = Math.max(0, a.rec) * 0.22;
     if (H.two) {
       qL.setFromEuler(E.set(up - hop * kL, -act.ry, -rel * 0.55 - act.rz));
     }
-    qG.setFromEuler(E.set(up - hop * kR, act.ry, rel * 0.55 + act.rz));
+    qG.setFromEuler(E.set(up - hop * kR, act.ry - 0.35 * out, rel * 0.55 + act.rz + 0.55 * out));
     gr.set(H.r[0] * gs, H.r[1] * gs, H.r[2] * gs).applyQuaternion(qG);
     pG.copy(pC).add(S).sub(gr);
     pG.y += sin(a.ph * 2 * TAU) * 0.02 * ss(spd, 1, 8);

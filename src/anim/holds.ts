@@ -28,7 +28,7 @@ export const HOLDS = {
   toaster: { k: 1, l2: [0.42, 0.1, 0.2] },
 };
 for (const k in MORE) {
-  HOLDS[k] = { ...MORE[k].hold, two: WEAPONS[k].two };
+  HOLDS[k] = { ...MORE[k].hold, two: WEAPONS[k].two, long: !!MORE[k].melee && !WEAPONS[k].two };
 }
 for (const k in HOLDS) {
   HOLDS[k] = pair({ ...HOLD_, ...HOLDS[k] });
