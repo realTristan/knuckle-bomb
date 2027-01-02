@@ -526,7 +526,7 @@ export default {
   wave: 12,
   sign: '#a6ff5c',
   skin: ['#8c8a4e', '#7b7a44'],
-  kinds: ['sewage', 'miner'],
+  kinds: ['sewage', 'miner', 'dog'],
   // a fat drain pipe along the top of the wall, dripping at every joint
   top(b, x, l, n) {
     b.box(STONE, l, 0.2, 0.96, x, 3.4, 0, 0.03);

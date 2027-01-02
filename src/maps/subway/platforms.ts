@@ -23,7 +23,7 @@ export default {
   wave: 4,
   sign: CREAM,
   skin: ['#d9cfc0', '#e8dfcf'],
-  kinds: ['tin', 'magnet'],
+  kinds: ['tin', 'magnet', 'dog', 'wolf'],
   spawns: [
     [-36, -87, 'gap'],
     [36, -87, 'hole'],

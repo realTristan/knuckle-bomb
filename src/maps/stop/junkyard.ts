@@ -232,7 +232,7 @@ export default {
   wave: 4,
   sign: LINE,
   skin: ['#a95c3d', '#4a8583'],
-  kinds: ['tin', 'magnet'],
+  kinds: ['tin', 'magnet', 'dog', 'wolf'],
   // what sits on the wall: cars that did not fit
   top(b, x, l, n) {
     const c = PAINTS[(n * 2 + 1) % 5],

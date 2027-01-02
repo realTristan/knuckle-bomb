@@ -9,6 +9,7 @@ import { KINDS } from './kinds.ts';
 import * as moves from './moves.ts';
 import { bite, sight, turn, seen, splash } from './brain.ts';
 import * as draw from './moves2.fx.ts';
+import * as hound from './hound.ts';
 
 const GRAV = 25,
   BALLS = [
@@ -34,10 +35,11 @@ export function rig(z) {
   const K = KINDS[z.k];
   let balls = K.balls,
     top = K.top,
-    headR = K.headR;
+    headR = K.headR,
+    headZ = K.headZ;
   // drawn as another kind for want of a model of its own (look.js): shot as it looks
   if (K.stand) {
-    balls = top = headR = undefined;
+    balls = top = headR = headZ = undefined;
   } else if (z.sk == 'pile') {
     [balls, top, headR] = [PILE, 0.6, 0.45];
   } else if (z.off & 1) {
@@ -50,6 +52,7 @@ export function rig(z) {
   z.balls = balls;
   z.top = top;
   z.headR = headR;
+  z.headZ = headZ;
 }
 /** Fields of the later kinds on a new zombie. */
 export function born(z) {
@@ -545,6 +548,7 @@ function skater(z, b, p, d, busy, dt) {
 /** Adds the later kinds to moves.MOVE. */
 export function init(g, a) {
   G = g;
+  hound.init(g);
   api = a;
   draw.init(g);
   G.on('zlob', onLob);
@@ -552,6 +556,8 @@ export function init(g, a) {
   const special = moves.special;
   Object.assign(moves.MOVE, {
     jumper: jump,
+    dog: hound.move,
+    wolf: hound.move,
     strongman,
     skater,
     // calls a pack, and they all run while it screams

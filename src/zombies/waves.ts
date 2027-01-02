@@ -6,6 +6,9 @@ import { KINDS, IDS } from './kinds.ts';
 
 // now and then a wave of one sort, with its own name on the banner
 const THEMES = {
+  8: { n: 'Off The Leash', kinds: ['dog'] },
+  16: { n: 'Howling Night', kinds: ['wolf', 'dog'], wx: 'night' },
+  26: { n: 'Howling Night', kinds: ['wolf', 'dog'], wx: 'night' },
   12: { n: 'Ankle Biters', kinds: ['crawler'] },
   17: { n: 'Rush Hour', kinds: ['runner', 'jumper'], wx: 'rain' },
   19: { n: 'Bone Night', kinds: ['rattler'], wx: 'night' },
