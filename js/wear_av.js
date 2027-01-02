@@ -88,6 +88,75 @@ export const AV = {
     B.beak.rotation.x = q < 1.2 ? .5 * Math.abs(sin(q * 10)) : 0;
   },
   // prestige 1 to 5: 59 hazmat, 60 cobra, 61 hitman, 62 demon, 63 kraken
+  59: (B, R, t, m, a) => {
+    wink(B, t);
+    // the third eye looks where it likes
+    B.eye3.rotation.set(.3 * sin(t * 1.7) * sin(t * .6), .45 * sin(t * 1.1) + .2 * sin(t * 4.3), 0);
+    B.eye3.scale.setScalar(1 + .06 * sin(t * 5));
+    for (let i = 1; i < 4; i++) {
+      const o = B['bub' + i], k = (t * (.55 + i * .07) + i * .37) % 1;
+      o.position.copy(R['bub' + i]); o.position.y += k * .75; o.position.x += .06 * sin(t * 5 + i * 2) * k; o.position.z -= k * k * m.w * .8;
+      o.scale.setScalar(max(SHUT, min(1, k * 5) * (.55 + k * .8) * cl((1 - k) * 5, 0, 1)));
+    }
+    for (let i = 1; i < 4; i++) {
+      const o = B['dr' + i], k = (t * .75 + i * .33) % 1, fall = max(0, k - .5) / .5;
+      o.position.copy(R['dr' + i]).y -= fall * fall * .6;
+      o.scale.setScalar(max(SHUT, min(1, k * 2.4) * (1 - fall * fall * fall)));
+    }
+    trail(B.tape, null, m, t); B.tape.rotation.x *= -.6;
+  },
+  60: (B, R, t, m) => {
+    wink(B, t);
+    const f = sin(t * 1.6);
+    B.fan.scale.set(1 + .06 * f + .05 * m.w, 1 + .015 * f, 1);
+    B.fan.rotation.x = -.05 - .3 * m.w + .02 * f;
+    for (const [n, s] of [['L', 1], ['R', -1]]) {
+      // each looks about on its own and tastes the air
+      const q = s > 0 ? 0 : 2.3;
+      B['sn' + n].rotation.set(.12 * sin(t * 2.3 + q) + m.b * .3, .55 * sin(t * .8 + q) + .2 * sin(t * 2.9 + q), s * .08 * sin(t * 1.5 + q) + m.s * .25);
+      const k = (t + q) % 2.2;
+      B['tg' + n].scale.setScalar(k < .5 ? .6 + .7 * Math.abs(sin(k * 19)) : SHUT);
+    }
+    trail(B.flap, null, m, t); B.flap.rotation.x *= -.6;
+  },
+  61: (B, R, t, m) => {
+    wink(B, t);
+    trail(B.tie, B.tie2, m, t); B.tie.rotation.x = -B.tie.rotation.x * .55; B.tie2.rotation.x = -B.tie2.rotation.x * .7;
+    trail(B.t1, null, m, t, 1); trail(B.t2, null, m, t, 2.5);
+    // the red glass sweeps the room
+    B.laser.rotation.set(.16 * sin(t * 2.7), .6 * sin(t * 1.15), 0);
+    B.laser.scale.z = .85 + .15 * sin(t * 40);
+    // the blades breathe, spread when he runs and snap round now and then
+    const q = t % 6, snap = q < .7 ? sin(q / .7 * PI) ** 2 : 0, k = 1 + .07 * sin(t * 1.8) + .12 * m.w - .55 * snap;
+    for (let i = 0; i < 7; i++) { const at = (i - 3) * .5; B['bl' + i].rotation.set(0, 0, at * (k - 1) + m.s * .12); }
+  },
+  62: (B, R, t, m) => {
+    wink(B, t);
+    const beat = sin(t * (2.2 + m.w * 5)), f = .12 + .26 * beat + .15 * m.w;
+    B.wl.rotation.set(0, f, .07 * beat); B.wr.rotation.set(0, -f, -.07 * beat);
+    for (const [n, q] of [['f1', 0], ['f2', 2], ['ft', 4]]) {
+      const o = B[n];
+      o.scale.set(1 + .12 * sin(t * 17 + q), 1 + .22 * sin(t * 13 + q) * sin(t * 7.3 + q), 1 + .12 * sin(t * 15 + q));
+      o.rotation.set(-.6 * m.w, 0, .14 * sin(t * 9 + q) + m.s * .5);
+    }
+    trail(B.chL, null, m, t); trail(B.chR, null, m, t, 2); B.chL.rotation.x *= .6; B.chR.rotation.x *= .6;
+  },
+  63: (B, R, t, m) => {
+    wink(B, t);
+    for (let i = 0; i < 5; i++) {
+      const q = i * 1.3;
+      B['bd' + i].rotation.set(-.06 + .09 * sin(t * 2.2 + q) - .25 * m.w + m.b * .3, 0, .13 * sin(t * 1.6 + q) + m.s * .4);
+      B['be' + i].rotation.set(.22 * sin(t * 2.7 + q - 1) - .2 * m.w, 0, .3 * sin(t * 2.1 + q - 1.2) + m.s * .3);
+    }
+    for (let i = 0; i < 8; i++) {
+      const s = i & 1 ? 1 : -1, q = (i >> 1) * 1.7 + (s > 0 ? 1 : 0);
+      B['ta' + i].rotation.set(.06 * sin(t * 1.3 + q) + m.w * .2 + m.b * .2, s * (.14 * sin(t * 1.1 + q)) - s * .25 * m.w, s * .08 * sin(t * 1.7 + q) + m.s * .25);
+      B['tb' + i].rotation.set(.16 * sin(t * 1.9 + q), 0, s * .26 * sin(t * 2.3 + q - 1));
+    }
+    // it glances about, holds, glances again
+    const k = Math.floor(t * .8), at = n => sin(n * 12.9 + 4) * .5, e = min(1, (t * .8 - k) * 6);
+    B.eye.rotation.set(at(k * 3) * .6 * e + at((k - 1) * 3) * .6 * (1 - e), at(k) * 1.1 * e + at(k - 1) * 1.1 * (1 - e), 0);
+  },
 
   // prestige 6 to 10: 64 clock, 65 warlord, 66 stareater, 67 reaper, 68 apegod
   64: (B, R, t, m, a, dt) => {
@@ -176,6 +245,8 @@ const veil = () => net || (net = new THREE.Mesh(new THREE.CylinderGeometry(1.02,
 
 // runs when a body is built, before anything moves: pictures show it like this
 export function dressAv(rig, fit) {
+  // the poison tank takes the place of the jetpack, nozzles and all
+  if (fit == 59 && rig.jet) rig.jet.visible = false;
   rig.bones.lid?.scale.setScalar(SHUT);
   if (fit == 40) { const o = veil().clone(); o.position.set(0, .56, .08); o.renderOrder = 4; rig.bones.head.add(o); }
   if (fit != 44) return;
