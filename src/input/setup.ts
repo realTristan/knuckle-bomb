@@ -104,8 +104,11 @@ export function init(_g: Game) {
   );
   document.addEventListener('pointerlockchange', lockChange);
   document.addEventListener('pointerlockerror', () => lockFailed());
+  // a second one that connects later does not take the game away from the first
   addEventListener('gamepadconnected', (e) => {
-    pad.i = e.gamepad.index;
+    if (pad.i < 0) {
+      pad.i = e.gamepad.index;
+    }
   });
   addEventListener('gamepaddisconnected', (e) => {
     if (e.gamepad.index != pad.i) {
