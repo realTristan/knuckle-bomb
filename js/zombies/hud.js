@@ -67,7 +67,7 @@ function build() {
   });
   for (let i = 0; i < ARROWS; i++) {
     const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + AMMO + CRATE + '<span class="z-part"></span></i><b></b>');
-    a.part = a.querySelector('.z-part');
+    a.job = a.querySelector('.z-part');   // not a.part: every element has one of its own
     a.point = a.querySelector('.z-point');
     a.far = a.querySelector('b');
     E.marks.append(a);
@@ -224,7 +224,7 @@ function mark(p, friend, place, job) {
   a.classList.toggle('friend', friend);
   a.classList.toggle('door', place == 'door');
   for (const k of ['shop', 'ammo', 'crate', 'part']) a.classList.toggle(k, place == k);
-  if (job && a.part._k !== job) { a.part._k = job; a.part.innerHTML = icon(job, ''); }
+  if (job && a.job._k !== job) { a.job._k = job; a.job.innerHTML = icon(job, ''); }
   const d = Math.round(Math.hypot(p.x - (G.self()?.p.x ?? p.x), p.z - (G.self()?.p.z ?? p.z)));
   set(a.far, d > 12 ? `${d} m` : '');
   const sx = seen ? w + at.x / (-at.z * k * c.aspect) * w : w + x * s, sy = seen ? h - at.y / (-at.z * k) * h - 40 : h + y * s;
