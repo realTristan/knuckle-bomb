@@ -1,12 +1,15 @@
 // Bunker of a madman: a war room behind a round blast door, a rocket in its silo, barracks full of
 // tinned bananas, a lab in the corner and an armoured supply stop on line 1. A bridge over the line joins the two roofs
-import { Group, SphereGeometry, TorusGeometry } from 'three';
-import { Plan, Batch, rise, crateStack, mats, INK, CREAM } from '../../world/build.js';
+import { Group, TorusGeometry } from 'three';
+import { Plan, Batch, rise, crateStack, mats, thing, INK, CREAM } from '../../world/build.js';
+import { need } from '../../things.js';
 import { flat, disc, tiles } from './kit.js';
 
 // olive, khaki concrete, hazard yellow, alarm red
 const OLIVE = '#66753a', OLIVE2 = '#7c8a47', KHAKI = '#d8d0ac', KHAKI2 = '#b3ab8a', HAZ = '#ffc61a', ALARM = '#e03a2c';
-const SAND = ['#c4ad72', '#ad965f'], DARK = '#3d4230', METAL = '#9aa0a6', SLIME = '#6dffc4', BANANA = '#ffe23d', GLASS = '#c8ffd9', FUR = '#7a4a34';
+const SAND = ['#c4ad72', '#ad965f'], DARK = '#3d4230', METAL = '#9aa0a6', SLIME = '#6dffc4', BANANA = '#ffe23d', GLASS = '#c8ffd9';
+// a lamp on a wall: which way its dome looks
+const DOWN = [Math.PI / 2, 0, 0], WARM = '#ffe7a8';
 const concrete = (i, j, k) => (i + j + k) % 2 ? KHAKI : '#cbc39f';
 const deck = (i, j, k) => (i + k) % 2 ? OLIVE : OLIVE2;
 const hazard = i => i % 2 ? HAZ : DARK;
@@ -69,22 +72,16 @@ const RX = 74.5, RZ = -82;
 function rocket(root, b, g, lights, glow, post) {
   disc(g, DARK, 5.2, RX, RZ, .022, 24);
   for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; flat(g, i % 2 ? HAZ : INK, 1.16, .8, RX + Math.sin(a) * 4.6, RZ + Math.cos(a) * 4.6, .03 + (i % 2) * .005, a); }
-  b.cyl(DARK, 2.5, 2.8, .7, RX, .35, RZ, .08, 16);
+  b.thing('zsewer_pad', RX, 0, RZ);
   b.thing('extra_rocket', RX, .49, RZ, 0, .55);
   post(RX, RZ, 2.6, 11.5);
   // the tower that holds it, behind
   const T = RZ - 3.7;
-  for (const u of [-.8, .8]) for (const v of [-.6, .6]) b.beam(ALARM, .12, [RX + u, 0, T + v], [RX + u, 10.4, T + v], .04, 6);
-  for (let y = 0, i = 0; y < 10; y += 1.7, i++) {
-    b.beam(HAZ, .07, [RX - (i % 2 ? .8 : -.8), y, T + .6], [RX + (i % 2 ? .8 : -.8), y + 1.7, T + .6], .02, 5);
-    b.box(ALARM, 1.85, .14, 1.45, RX, y + 1.7, T, .03);
-  }
-  for (const y of [3.4, 8.5]) { b.box(HAZ, .6, .3, 2, RX, y, T + 1.55, .05); b.box(INK, 1.2, .4, .4, RX, y, T + 2.45, .03); }
+  b.thing('zsewer_gantry', RX, 0, T);
   post(RX, T, 1.1, 10.4);
   // fuel hose across the floor from two tanks at the back
   for (const x of [80.6, 83.2]) {
-    b.cyl(OLIVE, 1, 1, 2.8, x, 1.4, -87.3, .08, 16); b.ball(OLIVE2, 1, x, 2.8, -87.3, .05, .45, 16);
-    for (const y of [.7, 2.2]) b.cyl(HAZ, 1.04, 1.04, .25, x, y, -87.3, 0, 16);
+    b.thing('zsewer_tank', x, 0, -87.3);
     post(x, -87.3, 1, 3.2);
   }
   const hose = [[80.6, .25, -86.2], [79.6, .16, -84.6], [77.9, .16, -83.9], [75.4, .9, -82.5]];
@@ -99,13 +96,9 @@ function rocket(root, b, g, lights, glow, post) {
   });
 }
 // the red button under glass, wired to the rocket. Somebody has fallen asleep beside it
-function button(b, lights, post) {
+function button(b, post) {
   const x = 69, z = -75.6;
-  b.box(DARK, 1.4, 1.1, 1.4, x, .55, z, .06); b.box(HAZ, 1.5, .14, 1.5, x, 1.17, z, .04);
-  b.cyl(METAL, .5, .55, .18, x, 1.32, z, .03, 14); lights.ball(ALARM, .36, x, 1.4, z, 0, .7, 12);
-  // the glass: only its edges, so that one sees the button
-  for (const u of [-.6, .6]) for (const v of [-.6, .6]) b.beam(GLASS, .035, [x + u, 1.24, z + v], [x + u, 2.05, z + v], 0, 4);
-  for (const v of [-.6, .6]) { b.beam(GLASS, .035, [x - .6, 2.05, z + v], [x + .6, 2.05, z + v], 0, 4); b.beam(GLASS, .035, [x + v, 2.05, z - .6], [x + v, 2.05, z + .6], 0, 4); }
+  b.thing('zsewer_button', x, 0, z);
   b.beam(INK, .08, [x + .7, .15, z], [71.4, .1, -78], 0, 5); b.beam(INK, .08, [71.4, .1, -78], [73, .5, -80.4], 0, 5);
   post(x, z, .75, 2.1);
 }
@@ -113,31 +106,17 @@ function button(b, lights, post) {
 // ---------- the round blast door, half open, and the countdown over it
 const SEG = { a: [0, .55, .5, .14], g: [0, 0, .5, .14], d: [0, -.55, .5, .14], f: [-.25, .28, .14, .55], b: [.25, .28, .14, .55], e: [-.25, -.28, .14, .55], c: [.25, -.28, .14, .55] };
 const NUM = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
-function blastDoor(b, lights, glow, hang, post) {
-  const ring = new Batch();
-  ring.add(new TorusGeometry(2.75, .34, 8, 28, Math.PI * 1.44), METAL, ring.at(56.5, 1.6, -78.85, 0, 0, -Math.PI * .22), .07);
-  for (let i = 0; i < 9; i++) { const a = -Math.PI * .18 + i * Math.PI * .17; ring.ball(HAZ, .16, 56.5 + Math.cos(a) * 2.75, 1.6 + Math.sin(a) * 2.75, -78.5, .02, 1, 8); }
-  hang(ring.mesh(mats.decor, true), [[53, 1, -80], [56, 4, -80], [59, 1, -80]]);
+function blastDoor(glow, hang, post) {
+  hang(new Batch().thing('zsewer_doorring', 56.5, 1.6, -78.85).mesh(mats.decor, true), [[53, 1, -80], [56, 4, -80], [59, 1, -80]]);
   // the plate, swung out on its hinge
-  const door = new Batch(), face = [Math.PI / 2, 0, 0], y = 2.45;
-  door.cyl(OLIVE, 2.4, 2.4, .55, 0, y, 0, .1, 28, face);
-  for (const s of [-1, 1]) {
-    door.cyl(METAL, 1.9, 1.9, .1, 0, y, s * .31, .03, 28, face); door.cyl(OLIVE2, 1.55, 1.55, .1, 0, y, s * .35, 0, 28, face);
-    door.add(new TorusGeometry(.75, .11, 6, 18), HAZ, door.at(0, y, s * .62), .03);
-    for (let i = 0; i < 3; i++) door.box(HAZ, 1.5, .13, .12, 0, y, s * .62, .02, [0, 0, i * Math.PI / 3]);
-    door.cyl(ALARM, .24, .24, .34, 0, y, s * .52, .03, 12, face);
-    for (let i = 0; i < 10; i++) door.ball(DARK, .13, Math.cos(i * .628) * 2.15, y + Math.sin(i * .628) * 2.15, s * .3, 0, 1, 6);
-  }
-  for (const v of [1.2, 3.7]) door.box(DARK, 1, .35, .35, -2.3, v, 0, .04);
+  const door = new Batch().thing('zsewer_door', 0, 0, 0);
   const mesh = door.mesh(mats.decor, true), hinge = [53.9, -78.7], dx = -.34, dz = .94;
   mesh.position.set(hinge[0] + dx * 2.45, 0, hinge[1] + dz * 2.45);
   mesh.rotation.y = Math.atan2(-dz, dx);
   hang(mesh, [[53, 0, -80], [53, 1, -80]]);
   for (const u of [1, 2.6, 4]) post(hinge[0] + dx * u, hinge[1] + dz * u, .45, 4);
   // the countdown that starts again every time
-  const box = new Batch().box(INK, 1.6, 1.7, .3, 61.5, 5.1, -78.95, .06);
-  box.box(HAZ, 1.6, .18, .34, 61.5, 6.05, -78.95, .02);
-  hang(box.mesh(mats.decor), [[61, 4, -80]]);
+  hang(new Batch().thing('zsewer_countdown', 61.5, 5.1, -78.95).mesh(mats.decor), [[61, 4, -80]]);
   const nums = NUM.map(keys => {
     const n = new Batch();
     for (const k of keys) { const [u, v, w, h] = SEG[k]; n.box('#ff5340', w, h, .06, 61.5 + u, 5.1 + v, -78.77, 0); }
@@ -147,23 +126,15 @@ function blastDoor(b, lights, glow, hang, post) {
 }
 
 // ---------- what stands on the roofs and hangs on the back wall, to tell the two houses apart
-function banana(b, x, y, z, s) {
-  const p = [[-1, .5], [-.65, -.05], [0, -.3], [.65, -.05], [1, .6]];
-  for (let i = 1; i < p.length; i++) b.beam(BANANA, .26 * s, [x + p[i - 1][0] * s, y + p[i - 1][1] * s, z], [x + p[i][0] * s, y + p[i][1] * s, z], .03, 7);
-}
 function skyline(root, b, hang, post) {
   // the dish that listens for bananas
-  b.cyl(DARK, .35, .5, 1.6, 54, 5.8, -87, .05, 10); post(54, -87, .6, 1.8, 5);
-  const dish = new Batch();
-  dish.add(new SphereGeometry(2, 16, 5, 0, Math.PI * 2, 0, .95).rotateX(-Math.PI / 2), CREAM, dish.at(0, .6, 1.6, -.35), .06);
-  dish.beam(DARK, .07, [0, .2, -.3], [0, 1.3, 1.7], .02, 5); dish.ball(ALARM, .25, 0, 1.3, 1.7, .03, 1, 8); dish.ball(METAL, .45, 0, 0, 0, .04, 1, 10);
-  const turn = dish.mesh(mats.decor, true), at = new Group();
-  turn.position.set(54, 6.7, -87); at.add(turn); hang(at, [[54, 4, -87]]);
+  b.thing('zsewer_dishfoot', 54, 5, -87); post(54, -87, .6, 1.8, 5);
+  const turn = thing('common_dish'), at = new Group();
+  turn.scale.setScalar(.3); turn.position.set(54, 6.7, -87); at.add(turn); hang(at, [[54, 4, -87]]);
   // a stove pipe and the flag of the Major over the barracks
-  const s = new Batch();
-  s.cyl(DARK, .28, .28, 1.8, 65.5, 5.9, -58, .04, 10); s.cyl(METAL, .5, .1, .35, 65.5, 6.95, -58, .03, 10);
-  s.beam(METAL, .08, [73, 5, -58.5], [73, 8.4, -58.5], .03, 6); s.box(ALARM, 2.4, 1.5, .08, 71.75, 7.6, -58.5, .04);
-  banana(s, 71.75, 7.5, -58.4, .55);
+  const s = new Batch().thing('zsewer_stovepipe', 65.5, 5, -58);
+  s.beam(METAL, .08, [73, 5, -58.5], [73, 8.4, -58.5], .03, 6);
+  s.thing('common_flag', 73, 7.6, -58.5, Math.PI, 1.1, ALARM).thing('common_flagtop', 73, 8.4, -58.5);
   hang(s.mesh(mats.decor, true), [[65, 4, -58], [73, 4, -59]]);
   // the Major himself, big, behind his rocket
   b.thing('extra_frame', 84.5, 8.3, -91.86, 0, 2.65, ALARM); b.thing('extra_portrait', 84.5, 8.56, -91.49, 0, 2.65);
@@ -175,22 +146,16 @@ function warRoom(root, b, lights, glow, hang, post) {
   // the map table: sea, made up countries, pins and a toy submarine
   const x = 57.5, z = -85.3;
   for (const u of [-1.6, 1.6]) b.thing('shared_table_big', x + u, 0, z, 0, 1.1);
-  const top = 1.14;
-  b.box('#3d8fb5', 6.2, .06, 2, x, top, z, 0);
-  for (const [u, v, r] of [[-2.2, -.3, .6], [-1.5, .35, .45], [.3, -.4, .5], [.8, .15, .65], [2.4, .35, .45], [2, -.55, .35]]) b.cyl(OLIVE2, r, r, .04, x + u, top + .04 + r * .01, z + v, 0, 7);
-  for (const [u, v, c] of [[-2, -.3, ALARM], [.5, -.5, ALARM], [1.1, .3, HAZ], [2.5, .3, ALARM], [-1.2, .5, HAZ]]) { b.beam(INK, .025, [x + u, top + .03, z + v], [x + u, top + .53, z + v], 0, 4); b.box(c, .34, .22, .04, x + u + .17, top + .45, z + v, 0); }
-  b.ball(METAL, .22, x - .4, top + .15, z + .75, .02, .6, 10); b.box(METAL, .16, .25, .16, x - .4, top + .31, z + .75, .01);
-  b.beam(ALARM, .03, [x - 2, top + .55, z - .3], [x + 2.5, top + .55, z + .3], 0, 4);
+  b.thing('zsewer_mapboard', x, 1.14, z);
   for (const u of [-2.4, 0, 2.4]) post(x + u, z, 1.4, 1.1);
   // chairs, one lies
   for (const [u, v] of [[-2, 1.8], [1.6, -1.8]]) b.thing('shared_chair', x + u, 0, z + v, v > 0 ? Math.PI : 0);
   b.thing('shared_chair', 61.8, .47, -82.6, [0, .5, Math.PI / 2]);
   // the wall of screens
   const frame = new Batch(), on = new Batch(), wall = -89.9, hold = [[53, 2, -91], [58, 2, -91], [62, 2, -91]];
-  frame.box(DARK, 11.6, 3.5, .14, 57.5, 2.05, wall - .02, .06);
+  frame.thing('zsewer_screens', 57.5, 0, wall);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
     const sx = 53.4 + i * 2.75, sy = 1.2 + j * 1.65, kind = (i + j * 2) % 4;
-    frame.box(INK, 2.55, 1.5, .1, sx, sy, wall + .08, 0);
     on.box(['#1d6b48', '#1e5470', '#7a2430', '#1d6b48'][kind], 2.35, 1.3, .04, sx, sy, wall + .15, 0);
     const line = (c, p, q) => on.beam(c, .035, [sx + p[0], sy + p[1], wall + .19], [sx + q[0], sy + q[1], wall + .19], 0, 4);
     if (kind == 0) { for (const r of [.25, .52]) on.add(new TorusGeometry(r, .022, 4, 18), SLIME, on.at(sx, sy, wall + .19)); line(SLIME, [-.65, 0], [.65, 0]); line(SLIME, [0, -.6], [0, .6]); }
@@ -204,41 +169,37 @@ function warRoom(root, b, lights, glow, hang, post) {
   turn.add(sweep); const holder = new Group(); holder.add(turn); turn.position.set(53.4, 1.2, wall + .21);
   hang(holder, hold);
   // red cage lamps over the doors, and a light strip under the roof
-  for (const [lx, lz, on_] of [[50.1, -85.5, [50, 3, -86]], [65.9, -85.5, [65, 3, -86]]]) hang(new Batch().ball(ALARM, .22, lx + (lx < 60 ? -.2 : .2), 3.5, lz, 0, 1, 8).mesh(glow), [on_]);
+  for (const [lx, lz, on_] of [[50.1, -85.5, [50, 3, -86]], [65.9, -85.5, [65, 3, -86]]]) hang(new Batch().thing('common_bulkhead', lx + (lx < 60 ? -.1 : .1), 3.5, lz, lx < 60 ? -Math.PI / 2 : Math.PI / 2, .8, ALARM).mesh(mats.decor), [on_]);
   hang(new Batch().box('#ffe7a8', 7, .08, .3, 57.5, 3.94, -85.3, 0).mesh(glow), [[54, 4, -86], [60, 4, -86]]);
   return t => { turn.rotation.z = -t * 2; };
 }
 
 // ---------- the barracks: bunks and far too many tins
-function barracks(b, glow, hang, post) {
+function barracks(b, hang, post) {
   // heads to the west, somebody asleep in each
   const bunk = (x, z, drawn, c) => {
-    for (const u of [-1.08, 1.12]) for (const v of [-.74, .74]) b.beam(DARK, .07, [x + u, 0, drawn + v], [x + u, 2.3, drawn + v], .02, 5);
+    b.thing('zsewer_bunkframe', x, 0, drawn);
     for (const y of [0, 1.4]) b.thing('shared_bed', x, y, drawn, Math.PI / 2, .68, c);
     post(x, z, .75, 2.3); post(x - .8, z, .5, 2.3); post(x + .8, z, .5, 2.3);
   };
   // drawn a little off their posts, clear of the walls
   bunk(65.4, -58.4, -58.15, ALARM); bunk(65.4, -52.7, -52.85, HAZ);
   const shelf = (x, z, w, side) => {
-    const s = new Batch(), tins = new Batch();
-    for (const y of [.5, 1.5, 2.5]) {
-      s.box(METAL, w, .1, .6, x, y, z, .03);
-      for (let u = -w / 2 + .25, k = 0; u < w / 2 - .1; u += .42, k++) {
-        if ((k * 7 + y * 3 | 0) % 6 == 0) continue;
-        s.cyl(METAL, .17, .17, .52, x + u, y + .31, z, 0, 8); tins.cyl(BANANA, .18, .18, .3, x + u, y + .31, z, 0, 8);
-      }
+    const s = new Batch().thing(w < 3 ? 'zsewer_shelf2' : 'zsewer_shelf', x, 0, z), tins = new Batch();
+    for (const y of [.5, 1.5, 2.5]) for (let u = -w / 2 + .25, k = 0; u < w / 2 - .1; u += .42, k++) {
+      if ((k * 7 + y * 3 | 0) % 6 == 0) continue;
+      tins.thing('zsewer_tin', x + u, y + .31, z, (k * 5 + y * 3) % 5 * .16 - .32 + (side > 0 ? Math.PI : 0));
     }
-    for (const u of [-w / 2, w / 2]) s.box(DARK, .1, 3.1, .6, x + u, 1.55, z, .02);
     const hold = [[Math.floor(x), 1, z + side < -56 ? -60 : -52]];
     hang(s.mesh(mats.decor, true), hold); hang(tins.mesh(mats.decor), hold);
     for (let u = -w / 2 + .4; u < w / 2; u += .8) post(x + u, z, .4, 3);
   };
   shelf(72.5, -58.65, 2.6, -1); shelf(72.4, -51.3 - 1, 3, 1);
   // a tower of tins, and the one that fell
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - j; i++) { const x = 72 + i * .46 + j * .23, y = .25 + j * .5; b.cyl(METAL, .21, .21, .48, x, y, -55.6, 0, 8); b.cyl(BANANA, .22, .22, .26, x, y, -55.6, 0, 8); }
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - j; i++) { const x = 72 + i * .46 + j * .23, y = .25 + j * .5; b.thing('zsewer_tin', x, y, -55.6, (i * 3 + j) % 5 * .2 - .4, .93); }
   post(72.7, -55.6, .9, 1.6);
-  b.cyl(METAL, .21, .21, .48, 71, .21, -54.6, .02, 8, [0, 0, Math.PI / 2]);
-  hang(new Batch().ball('#ffe7a8', .22, 68.5, 3.7, -55.5, 0, 1, 8).mesh(glow), [[68, 4, -56]]);
+  b.thing('zsewer_tin', 71, .22, -54.6, [0, 0, Math.PI / 2]);
+  hang(new Batch().thing('common_bulkhead', 68.5, 3.84, -55.5, DOWN, .8, WARM).mesh(mats.decor), [[68, 4, -56]]);
 }
 
 // ---------- the lab: tanks with things that grew too well
@@ -247,37 +208,20 @@ function lab(root, b, g, lights, glow, post) {
   const blobs = [], bubbles = [];
   const bubble = new Batch().ball('#e6fff4', .13, 0, 0, 0, 0, 1, 8).mesh(glow).geometry;
   for (const [x, z, broken] of [[89.4, -60, 0], [89.4, -54.5, 0], [89.4, -49, 1]]) {
-    b.cyl(DARK, 1.35, 1.5, .6, x, .3, z, .06, 18); b.cyl(HAZ, 1.38, 1.38, .16, x, .68, z, 0, 18);
+    b.thing(broken ? 'zsewer_vatbroken' : 'zsewer_vat', x, 0, z);
     post(x, z, 1.4, broken ? 1.5 : 4.2);
     if (broken) {
       // it got out
-      for (let i = 0; i < 9; i++) { const a = i * .7; b.box(GLASS, .34, .4 + (i * 5 % 4) * .22, .08, x + Math.cos(a) * 1.15, .95 + (i * 5 % 4) * .1, z + Math.sin(a) * 1.15, .02, -a + Math.PI / 2); }
       disc(lights, SLIME, 1.2, x - 2, z + .5, .034, 14); disc(lights, SLIME, .55, x - 3.4, z + 1, .04, 10);
       for (let i = 0; i < 4; i++) for (const s of [-1, 1]) disc(g, '#2f7a5e', .18, x - 4 - i * .7, z + 1 + i * .25 + s * .22, .034, 7);
       continue;
     }
-    b.cyl(DARK, 1.35, 1.2, .5, x, 4, z, .06, 18); b.cyl(METAL, .3, .3, 1.2, x, 4.8, z, .03, 8);
-    // glass: ribs round a glowing back
-    lights.box('#2fbf92', .12, 3, 2, x + .75, 2.25, z, 0);
-    for (let i = 0; i < 5; i++) { const a = Math.PI * (.5 + i * .25); b.beam(GLASS, .05, [x + Math.cos(a) * 1.15, .7, z + Math.sin(a) * 1.15], [x + Math.cos(a) * 1.15, 3.8, z + Math.sin(a) * 1.15], 0, 4); }
-    for (const y of [1.5, 3]) b.add(new TorusGeometry(1.15, .04, 4, 24).rotateX(Math.PI / 2), GLASS, b.at(x, y, z));
-    const s = new Batch();
-    if (z < -57) {
-      // a banana of the size of a man
-      const p = [[-.1, 1.4], [-.35, 2], [-.3, 2.7], [.05, 3.2]];
-      for (let i = 1; i < p.length; i++) { s.beam(BANANA, .33, [0, p[i - 1][1], p[i - 1][0]], [0, p[i][1], p[i][0]], .05, 9); if (i > 1) s.ball(BANANA, .33, 0, p[i - 1][1], p[i - 1][0], 0, 1, 9); }
-      s.ball(FUR, .33, 0, 1.4, -.1, .03, 1, 8); s.ball(CREAM, .13, -.33, 2.6, -.3, .02, 1, 8); s.ball(INK, .06, -.45, 2.6, -.3, 0, 1, 6);
-    } else {
-      s.ball(FUR, .55, 0, 2.2, 0, .04, 1.2, 12); s.ball(FUR, .42, 0, 3, 0, .04, 1, 12); s.ball('#e8b98a', .28, -.24, 2.94, 0, .02, .9, 10);
-      for (const q of [-.4, .05, .42]) { s.ball(CREAM, .1, -.47, 3.08, q * .5, .015, 1, 8); s.ball(INK, .045, -.57, 3.08, q * .5, 0, 1, 6); }
-      for (const q of [-1, 1]) s.beam(FUR, .13, [0, 2.5, q * .45], [-.2, 1.5, q * .8], .03, 6);
-    }
-    const o = s.mesh(mats.decor); o.position.set(x, 0, z); root.add(o); blobs.push(o);
+    const o = thing(z < -57 ? 'zsewer_bananaman' : 'zsewer_apeblob'); o.position.set(x, 0, z); root.add(o); blobs.push(o);
     for (let i = 0; i < 3; i++) { const q = new Batch().mesh(glow); q.geometry = bubble; q.position.set(x - .8, 1, z - .6 + i * .6); root.add(q); bubbles.push(q); }
   }
   // the desk with its flasks
   b.thing('shared_table', 86.7, 0, -46.2, 0, 1.1);
-  for (const [u, c, r] of [[-1, SLIME, .24], [-.35, '#ff6ad5', .17], [.3, BANANA, .2], [1, SLIME, .15]]) { lights.ball(c, r, 86.7 + u, 1.1 + r, -46.2, 0, 1, 8); b.cyl(GLASS, .05, .07, .35, 86.7 + u, 1.23 + r * 2, -46.2, 0, 6); }
+  b.thing('zsewer_flasks', 86.7, 1.1, -46.2);
   for (const u of [-1, 0, 1]) post(86.7 + u, -46.2, .55, 1.1);
   return t => {
     blobs.forEach((o, i) => { o.position.y = Math.sin(t * 1.1 + i * 2) * .14; });
@@ -286,20 +230,20 @@ function lab(root, b, g, lights, glow, post) {
 }
 
 // ---------- the armoured stop, and what lies about
-function stop(root, b, lights, glow, post) {
+function stop(root, b, post) {
   // a plated locker with a slot, and a roof of steel on two posts
-  b.box(OLIVE, 2.4, 2.4, 1, 52, 2.2, -66.3, .08); b.box(INK, 1.4, .24, .06, 52, 2.6, -65.78, 0); b.box(HAZ, 2.45, .3, 1.05, 52, 1.5, -66.3, 0);
-  for (const u of [-1, -.35, .35, 1]) for (const v of [1.15, 3.2]) b.ball(METAL, .09, 52 + u, v, -65.77, 0, 1, 6);
+  b.thing('zsewer_locker', 52, 0, -66.3);
   for (const u of [-1, 0, 1]) post(52 + u, -66.3, .6, 2.5, 1);
-  for (const x of [49.6, 56]) { b.beam(DARK, .12, [x, 1, -66.6], [x, 4.2, -66.6], .03, 6); post(x, -66.6, .15, 3.2, 1); }
-  for (let i = 0; i < 7; i++) b.box(i % 2 ? OLIVE : OLIVE2, 1.02, .16, 2, 49.4 + i * 1.1, 4.25, -65.9, .04, [.08, 0, 0]);
-  lights.ball('#ffe7a8', .2, 54.5, 4, -65.6, 0, 1, 8);
+  for (const x of [49.6, 56]) post(x, -66.6, .15, 3.2, 1);
+  b.thing('zsewer_canopy', 52.7, 0, -66);
+  b.thing('common_bulkhead', 54.5, 4.06, -65.6, DOWN, .75, WARM);
   // ammunition, and a warning by the line
-  for (const [x, y, z, t] of [[54.6, 1.3, -66.2, .1], [55.5, 1.3, -66.3, -.2], [55, 1.9, -66.25, .35]]) { b.box(DARK, .85, .6, .6, x, y, z, .04, t); b.box(HAZ, .87, .14, .62, x, y, z, 0, t); }
+  for (const [x, y, z, t] of [[54.6, 1.3, -66.2, .1], [55.5, 1.3, -66.3, -.2], [55, 1.9, -66.25, .35]]) b.thing('zsewer_crate', x, y, z, t);
   post(55, -66.2, .9, 1.2, 1);
-  const beacon = new Batch().ball(ALARM, .26, 0, 0, 0, 0, 1, 8).mesh(glow).geometry;
-  const lampsRed = [[49.6, 4.6, -66.6], [56, 4.6, -66.6], [65.6, 5.5, -79.6]].map(p => { const o = new Batch().mesh(glow); o.geometry = beacon; o.position.set(...p); root.add(o); return o; });
-  return t => lampsRed.forEach((o, i) => { o.scale.setScalar((t * 1.6 + i * .5) % 1 < .5 ? 1 : .55); });
+  const lampsRed = [[49.6, 4.6, -66.6], [56, 4.6, -66.6], [65.6, 5.5, -79.6]].map(p => {
+    const o = thing('common_bulkhead', ALARM); o.position.set(p[0], p[1] - .1, p[2]); o.rotation.x = -Math.PI / 2; root.add(o); return o;
+  });
+  return t => lampsRed.forEach((o, i) => { o.scale.setScalar((t * 1.6 + i * .5) % 1 < .5 ? 1 : .75); });
 }
 
 export default {
@@ -316,7 +260,8 @@ export default {
   players: [[55, -75.5], [55, -56], [71, -64], [80, -57], [68.5, -84]],
   props: [['gas', 79.5, -76], ['gas', 88, -74.5], ['barrel', 47.5, -71.5], ['barrel', 68, -87], ['barrel', 79, -49], ['barrel', 61, -62], ['trash', 49, -55], ['cone', 62, -75.5], ['cone', 78, -65.5], ['tire', 90, -45.8], ['tire', 70, -47]]
     .map(([k, x, z]) => ({ k, x, z })).concat({ k: 'bell', x: 89.5, y: 5, z: -90 }),
-  plans() { return [house(), yard()]; },
+  // the packs: common and match come with every map
+  plans() { need('zsewer', 'shared', 'extra'); return [house(), yard()]; },
   dress({ a, m, root, b, g, lights, glow, r, post, hang, lamp }) {
     // bare concrete over the purple floor of the station
     flat(g, '#8b886f', 47, 47, 68.5, -68.5, .006);
@@ -325,10 +270,10 @@ export default {
     for (const z of [-73.5, -67.5]) for (let x = 61.5; x < 90; x += 1.2) if (x < 63 || x > 67) flat(g, HAZ, .5, .9, x, z, .022, .7);
     for (const x of [54.5, 55.7, 56.9, 58.1]) flat(g, HAZ, .4, 2.2, x + .2, -74.8, .02, .6);
     const moves = [
-      rocket(root, b, g, lights, glow, post), blastDoor(b, lights, glow, hang, post), warRoom(root, b, lights, glow, hang, post),
-      lab(root, b, g, lights, glow, post), stop(root, b, lights, glow, post), skyline(root, b, hang, post),
+      rocket(root, b, g, lights, glow, post), blastDoor(glow, hang, post), warRoom(root, b, lights, glow, hang, post),
+      lab(root, b, g, lights, glow, post), stop(root, b, post), skyline(root, b, hang, post),
     ];
-    button(b, lights, post);
+    button(b, post);
     for (const [x0, z0, x1, z1] of [[64.1, -77, 64.1, -61], [65.9, -79, 65.9, -61], [66, -88.1, 88, -88.1], [88.1, -88, 88.1, -79]]) {
       const rail = new Batch(), n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 3), at = u => [x0 + (x1 - x0) * u, z0 + (z1 - z0) * u];
       for (let i = 0; i <= n; i++) { const [x, z] = at(i / n); rail.beam(HAZ, .06, [x, 5, z], [x, 6, z], .02, 5); }
@@ -341,7 +286,7 @@ export default {
       for (let i = 0; i < w * 2; i++) { const u = -w / 2 + .25 + i * .5; l.box(i % 2 ? INK : HAZ, turned ? .14 : .5, .42, turned ? .5 : .14, x + (turned ? 0 : u), 3.24, z + (turned ? u : 0), 0); }
       hang(l.mesh(mats.decor), [on]);
     }
-    barracks(b, glow, hang, post);
+    barracks(b, hang, post);
     // bulbs strung from the tower of the rocket to the corners of the silo
     for (const [x, y, z] of [[87.5, 7, -73.6], [65.5, 7, -90.5], [88, 7, -90.5]]) {
       b.rope(INK, .025, [RX, 10.2, RZ - 3.7], [x, y, z], 1, 10);
