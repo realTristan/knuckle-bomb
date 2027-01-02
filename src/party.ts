@@ -55,16 +55,13 @@ const set = (e, k, v) => {
 const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
 // ---------- the lobby ----------
-const modeOf = (r) =>
-  r.cup
-    ? 'cup'
-    : r.horror
-      ? 'horror'
-      : r.zombie
-        ? 'zombie'
-        : Object.hasOwn(KINDS, r.opts?.kind)
-          ? r.opts.kind
-          : 'match';
+const modeOf = (r: Room) => {
+  const own = ['cup', 'horror', 'zombie'].find((k) => r[k]);
+  if (own) {
+    return own;
+  }
+  return Object.hasOwn(KINDS, r.opts?.kind) ? r.opts.kind : 'match';
+};
 // called by js/ui.js whenever it draws the lobby
 function lobby(r: Room | null) {
   const box = document.getElementById('room'),
@@ -275,7 +272,8 @@ function results() {
   who.hidden = people.length < 2;
   who.replaceChildren(
     ...people.map((p, i) => {
-      const li = el('li', ready[i] ? 'pt-ok' : p.id === chief ? 'pt-host' : ''),
+      const hostMark = p.id === chief ? 'pt-host' : '';
+      const li = el('li', ready[i] ? 'pt-ok' : hostMark),
         tickmark = el('i');
       tickmark.innerHTML = TICK;
       const name = el('span', '', p.id === G.me ? 'You' : p.name);

@@ -548,7 +548,9 @@ export class Guard {
       if ((!g && !c && !b) || (g && cost > g[1])) {
         return 'bad';
       }
-      const reach = g ? g[3] : b ? b[2] * (b === BODY.slam ? Math.max(1, me.scale || 1) : 1) : 0;
+      // a big monke's ground slam reaches further
+      const slam = b ? b[2] * (b === BODY.slam ? Math.max(1, me.scale || 1) : 1) : 0;
+      const reach = g ? g[3] : slam;
       if (reach && dist(me.p, to.p) > reach) {
         return false;
       }
@@ -581,7 +583,8 @@ export class Guard {
       if ((!g && !c && !b) || (g && d.dmg > g[1])) {
         return 'bad';
       }
-      const reach = g ? g[3] : b ? b[2] : 0;
+      const close = b ? b[2] : 0;
+      const reach = g ? g[3] : close;
       if ((reach && dist(me.p, z.p) > reach + 4) || (c && !this.drives(who, w))) {
         return false;
       }

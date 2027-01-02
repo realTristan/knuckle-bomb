@@ -289,11 +289,14 @@ export class Watch {
     if (d.win === 'slain') {
       return D.hp <= D.hpMax * 0.15;
     }
-    return d.win === 'runners'
-      ? G.horror.left < 4 || (Object.keys(D.out).length > 0 && !G.horror.runners().length)
-      : d.win === 'monster'
-        ? !G.horror.runners().length
-        : !m || !G.horror.runners().length;
+    const none = () => !G.horror.runners().length;
+    if (d.win === 'runners') {
+      return G.horror.left < 4 || (Object.keys(D.out).length > 0 && none());
+    }
+    if (d.win === 'monster') {
+      return none();
+    }
+    return !m || none();
   }
   // rows of a sync. Gives how badly it does not add up: about one for each splat that nobody saw
   check(rows, time) {

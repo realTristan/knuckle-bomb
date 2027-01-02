@@ -230,7 +230,7 @@ async function enter(kind: string, o: EnterOptions = {}, tries = 0): Promise<boo
   s.on_ = listeners(s);
   net.last = s.game;
   if (!o.quiet) {
-    status(kind === 'quick' ? 'finding' : kind === 'join' ? 'joining' : 'making');
+    status({ quick: 'finding', join: 'joining' }[kind] || 'making');
   }
   try {
     const tr = await open(kind, { ...o, game: guest() ? 'match' : o.game }, s.on_);
@@ -474,7 +474,7 @@ function listeners(s) {
 }
 // a duel is too good to lose to a bad connection. The relay keeps my seat for ten seconds once it notices, and it can take
 // ten more to notice a line that died quietly. I know after four, so keep asking until the seat is gone for sure
-async function comeBack(why) {
+async function comeBack() {
   const s = S,
     { key, id, code } = s.tr,
     t0 = now();
@@ -575,12 +575,14 @@ function hold() {
   G.local('lobby');
 }
 // a room keeps its rules when its host leaves
-const myLevel = () =>
-  S.kept?.level ? S.kept.level : LEVELS.includes(G.save.data.set.bots) ? G.save.data.set.bots : 'medium';
-const mySize = () =>
-  S.kept?.size ? S.kept.size : S.tr.pub || duelish() || zombie() ? 'l' : G.save.data.set.size || 'l';
-const myOpts = () =>
-  S.kept?.opts ? S.kept.opts : S.tr.pub ? { ...FULL, ups: !duel() } : forMode(G.save.data.set, modeOf(S.game));
+const ownLevel = () => (LEVELS.includes(G.save.data.set.bots) ? G.save.data.set.bots : 'medium');
+const myLevel = () => S.kept?.level || ownLevel();
+// random rooms, 1v1s and Zombies are always played large
+const ownSize = () => (S.tr.pub || duelish() || zombie() ? 'l' : G.save.data.set.size || 'l');
+const mySize = () => S.kept?.size || ownSize();
+// a random room has the full rules for everybody
+const ownOpts = () => (S.tr.pub ? { ...FULL, ups: !duel() } : forMode(G.save.data.set, modeOf(S.game)));
+const myOpts = () => S.kept?.opts || ownOpts();
 // the whole room goes back to its lobby, with the same code and everybody in it
 function toLobby() {
   const s = S,
@@ -812,11 +814,15 @@ function solo(why) {
     if (again) {
       return void remake(again);
     }
-    return broke && others ? void backIn(code) : status('failed', why === 'idle' ? 'nobody' : broke ? 'lost' : why);
+    if (broke && others) {
+      return void backIn(code);
+    }
+    const lost = broke ? 'lost' : why;
+    return status('failed', why === 'idle' ? 'nobody' : lost);
   }
   if (duel()) {
     if (broke && S.tr.key && others) {
-      return void comeBack(why);
+      return void comeBack();
     }
     end();
     return status('failed', broke ? 'lost' : why);
@@ -1068,7 +1074,8 @@ function applySync(d) {
   if (d.round !== S.round || !S.on) {
     // starting over in the middle of a duel wipes out rounds I won
     if (S.on) {
-      doubt(duel() && S.ref.begun && S.ref.top < WIN ? 3 : now() - S.roundAt < 8 ? 1 : 0);
+      const lately = now() - S.roundAt < 8 ? 1 : 0;
+      doubt(duel() && S.ref.begun && S.ref.top < WIN ? 3 : lately);
     }
     if (S !== s) {
       return;
@@ -1262,7 +1269,7 @@ function item(p, t, raw, isHost, late) {
     }
     if (t === 'hi') {
       const fresh = !p.hi;
-      p.hi || (p.hi = d);
+      p.hi ||= d;
       p.hi.rank = d.rank;
       p.hi.pr = d.pr;
       if (fresh && S.lobbied && !S.on) {
@@ -1660,7 +1667,7 @@ function states(from, raw, at, isHost) {
     o.firing = !!(f & FLAG.firing) && o.alive;
     o.grabHand = f & FLAG.left ? 'L' : 'R';
     if (grab && Math.hypot(grab[0] - p[0], grab[1] - p[1], grab[2] - p[2]) < 8) {
-      o.grab || (o.grab = V());
+      o.grab ||= V();
       o.grab.set(...grab);
     } else {
       o.grab = null;
@@ -1740,7 +1747,7 @@ function tick() {
     return;
   }
   if (document.hidden) {
-    S.hid || (S.hid = t);
+    S.hid ||= t;
     if (t - S.hid > (S.tr.pub ? 180 : 900)) {
       net.leave();
       return status('failed', 'away');
@@ -1986,17 +1993,20 @@ const net: Net = (G.net = {
   },
   // how good the bots of the room are, as its host said. Empty for the host itself
   get level() {
-    return !S?.tr ? '' : S.tr.id !== S.tr.host ? S.level : S.kept?.level || '';
+    if (!S?.tr) {
+      return '';
+    }
+    return S.tr.id !== S.tr.host ? S.level : S.kept?.level || '';
   },
   // the rules of this match, see js/options.js. Without a room they are my own
   get opts() {
-    return G.variants?.id == 'adventure'
-      ? FULL
-      : !S?.tr
-        ? forMode(G.save.data.set, G.mode)
-        : S.tr.id === S.tr.host
-          ? myOpts()
-          : S.opts || FULL;
+    if (G.variants?.id == 'adventure') {
+      return FULL;
+    }
+    if (!S?.tr) {
+      return forMode(G.save.data.set, G.mode);
+    }
+    return S.tr.id === S.tr.host ? myOpts() : S.opts || FULL;
   },
   setOpts() {
     if (S?.hold) {
@@ -2208,7 +2218,11 @@ export async function init() {
       }
       G.net.join(c, true);
     };
-    G.ui?.ask ? G.ui.ask(go) : go();
+    if (G.ui?.ask) {
+      G.ui.ask(go);
+    } else {
+      go();
+    }
   };
   addEventListener('pagehide', keepSeat);
   G.on('shown', async () => {

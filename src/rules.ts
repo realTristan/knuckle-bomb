@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vector3 } from 'three';
 import type { Game } from './types/game.ts';
-import type { Rules, HitInfo, Golden } from './types/net.ts';
+import type { Rules, HitInfo, Golden, Crate } from './types/net.ts';
 import { V, arr, clamp, pick, WEAPONS, GUNS, PAL, big } from './core.ts';
 import { toughOf } from './upgrades.ts';
 import { toon, inkMat } from './toon.ts';
@@ -21,8 +21,7 @@ import { once } from './hints.ts';
 
 let G: Game, R: Rules;
 const NANA = icon('banana', '', '#ffcb1f');
-const RESPAWN = 2.5,
-  SAFE = 1.5,
+const SAFE = 1.5,
   CREDIT = 5,
   REGEN_WAIT = 5,
   REGEN = 20,
@@ -33,6 +32,11 @@ const GOLD_AT = 20,
   MAX_CRATES = 4,
   CRATE_STAYS = 50;
 const BOUND = 34.5;
+// how much bigger or smaller than usual a player is drawn and hit
+const GIANT = 4.2,
+  KING_SIZE = 2.2,
+  TINY = 0.5,
+  ADV_BIG = 1.35;
 // Small things that pay in a match, besides 5 for a splat, 2 for the head, 10 for the crown and the Golden Banana.
 // Breaking things stops paying after a while
 const PAY = { double: 2, streak: 3, assist: 2, crate: 1 },
@@ -45,6 +49,7 @@ const END = 10,
   ROUND_WON = 10,
   ROUND = 3,
   DUEL = 30,
+  MODE_WON = 40,
   PLAYED = 40,
   TRIED = 5,
   MOST = 250;
@@ -170,8 +175,8 @@ export function paint(parts) {
   return { geo: make(nor), ink: make(smooth) };
 }
 
-let crateMeshes: (THREE.Group & { chute?: THREE.Object3D; beam?: THREE.Object3D })[] = [],
-  gold: THREE.Group & { body?: THREE.Object3D; beam?: THREE.Object3D } = null,
+const crateMeshes: (THREE.Group & { chute?: THREE.Object3D; beam?: THREE.Object3D })[] = [];
+let gold: THREE.Group & { body?: THREE.Object3D; beam?: THREE.Object3D } = null,
   sign = null;
 function buildMeshes() {
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
@@ -336,7 +341,7 @@ function hit(target, dmg: number, o: HitInfo = {}) {
     w: o.w || null,
     head: !!o.head,
     dir,
-    k: k.isVector3 ? arr(k) : isPos(k) ? k : num(k),
+    k: k.isVector3 ? arr(k) : plainKnock(k),
   };
   G.local('hit', d);
   if (!G.online || G.mine(t) || !by || by == t.id) {
@@ -345,6 +350,7 @@ function hit(target, dmg: number, o: HitInfo = {}) {
   d.dmg = Math.min(d.dmg, 400);
   G.net?.to?.(t.owner, 'hit', d);
 }
+const plainKnock = (k) => (isPos(k) ? k : num(k));
 const knockV = V();
 function applyKnock(t, d) {
   if (isPos(d.k)) {
@@ -612,7 +618,14 @@ function tickStatus(p, dt) {
 // giants, tiny monkes and the shrink status all meet here, so nothing can leave a wrong size behind
 function tickScale(p, dt) {
   const small = p.st.shrink || G.chaos?.active?.k == 'tiny';
-  const want = p.giantT > G.time ? 4.2 : p.king ? 2.2 : small ? 0.5 : p.advBig ? 1.35 : 1;
+  // giant power up, boss king, shrunk, big in Adventure: the first that holds wins
+  const sizes: [boolean, number][] = [
+    [p.giantT > G.time, GIANT],
+    [!!p.king, KING_SIZE],
+    [!!small, TINY],
+    [!!p.advBig, ADV_BIG],
+  ];
+  const want = sizes.find(([on]) => on)?.[1] ?? 1;
   if (p.scale == want) {
     return;
   }
@@ -761,7 +774,8 @@ function addScore(id, n, why = '', p = null) {
   if (!G.isHost || (!inMatch() && !inHorror() && !inZombie()) || G.phase != 'play' || !q || q.dummy || !num(n)) {
     return;
   }
-  const at = p?.isVector3 ? arr(p) : isPos(p) ? p : arr(q.p);
+  const given = isPos(p) ? p : arr(q.p);
+  const at = (p as Vector3)?.isVector3 ? arr(p as Vector3) : given;
   G.send('score', { id: q.id, n, why, p: at, total: q.score + n });
 }
 function onScore(d, from) {
@@ -881,7 +895,10 @@ function crownCheck() {
     }
   }
   // a tie never moves the crown
-  const next = !top || !normal() ? null : now && now.score == top ? now : ranks()[0];
+  let next = null;
+  if (top && normal()) {
+    next = now && now.score == top ? now : ranks()[0];
+  }
   if (next === now) {
     return;
   }
@@ -1283,6 +1300,12 @@ function tickCrates(dt) {
     }
   }
 }
+const crateLine = (c: Crate) => {
+  if (!c.down) {
+    return 'Crate dropping';
+  }
+  return WEAPONS[c.k].power ? 'Crate: streak item inside' : 'Crate: new gun inside';
+};
 // the crate or the Golden Banana close by, for the line on the HUD
 function near(p) {
   const close = (x, y, z, d) => Math.hypot(p.p.x - x, p.p.z - z) < d && Math.abs(p.p.y - y) < 7;
@@ -1293,7 +1316,7 @@ function near(p) {
   for (const c of R.crates.values()) {
     if (close(c.x, c.down ? c.y : p.p.y, c.z, 8)) {
       return {
-        text: !c.down ? 'Crate dropping' : WEAPONS[c.k].power ? 'Crate: streak item inside' : 'Crate: new gun inside',
+        text: crateLine(c),
         key: '',
       };
     }
@@ -1343,6 +1366,16 @@ function draw(t) {
 }
 
 // ---------- end, results, rematch ----------
+// has this kind of game run its course? top is the best score
+function timeUp(top: number) {
+  if (inHorror()) {
+    return G.horror.done;
+  }
+  if (inZombie()) {
+    return G.zombies.s.phase == 'over';
+  }
+  return inMatch() && (top >= G.goal || G.time >= G.endsAt);
+}
 function checkEnd() {
   if (!G.isHost || G.phase != 'play') {
     return;
@@ -1363,13 +1396,7 @@ function checkEnd() {
   for (const p of G.players.values()) {
     top = Math.max(top, p.score);
   }
-  if (
-    inHorror()
-      ? !G.horror.done
-      : inZombie()
-        ? G.zombies.s.phase != 'over'
-        : !inMatch() || (top < G.goal && G.time < G.endsAt)
-  ) {
+  if (!timeUp(top)) {
     return;
   }
   G.send('over', {
@@ -1377,6 +1404,19 @@ function checkEnd() {
       .slice(0, 8)
       .map((p) => ({ id: p.id, score: p.score, splats: p.splats, deaths: p.deaths })),
   });
+}
+// did I win? every kind of game has its own answer
+function didWin(v: { win: string[] } | null, place: number, players: number) {
+  if (v) {
+    return v.win.includes(G.me);
+  }
+  if (inHorror()) {
+    return !!G.horrorWon?.();
+  }
+  if (inZombie()) {
+    return !!G.escape?.result()?.me;
+  }
+  return place == 1 && players > 1;
 }
 function onOver(d, from) {
   if ((!inMatch() && !inHorror() && !inZombie()) || G.phase != 'play' || !fromHost(from) || !Array.isArray(d.ranks)) {
@@ -1413,16 +1453,23 @@ function onOver(d, from) {
   }
   finish(
     list,
-    v
-      ? v.win.includes(G.me)
-      : inHorror()
-        ? !!G.horrorWon?.()
-        : inZombie()
-          ? !!G.escape?.result()?.me
-          : place == 1 && list.length > 1,
+    didWin(v, place, list.length),
     place > 0,
     v,
   );
+}
+// the extra for winning or placing: a mode of its own, a 1v1, or the first three of a match
+function prizeOf(v, won: boolean, place: number, players: number) {
+  if (v) {
+    return won ? MODE_WON : 0;
+  }
+  if (inDuel()) {
+    return won && !R.duel?.left ? DUEL : 0;
+  }
+  if (inZombie() || place >= players) {
+    return 0;
+  }
+  return Math.round((PLACE[place - 1] || 0) * Math.min(1, G.goal / 150));
 }
 // the results of a match or a duel. Counts once, because it also ends the play phase
 function finish(list, won, mine, v = null) {
@@ -1451,17 +1498,7 @@ function finish(list, won, mine, v = null) {
     }
     // leaving and coming back, or doing nothing, pays nothing extra
     if (R.take.t > PLAYED && got >= TRIED) {
-      const prize = v
-        ? won
-          ? 40
-          : 0
-        : inDuel()
-          ? won && !R.duel?.left
-            ? DUEL
-            : 0
-          : !inZombie() && place < list.length
-            ? Math.round((PLACE[place - 1] || 0) * Math.min(1, G.goal / 150))
-            : 0;
+      const prize = prizeOf(v, won, place, list.length);
       parts.push(['Finish', END]);
       if (prize) {
         parts.push([inDuel() || v ? 'Win' : ['1st', '2nd', '3rd'][place - 1], prize]);

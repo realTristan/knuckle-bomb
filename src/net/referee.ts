@@ -69,7 +69,11 @@ export class Referee {
       // the same round goes on after a broken line, with the time and the harm in this book
       const on = d.n === this.n,
         { harm, open } = this;
-      const spent = !on ? null : mine ? (open ? 75 - (G.rules?.duel?.len ?? 75) : null) : this.spent;
+      let spent: number | null = null;
+      if (on) {
+        const played = open ? 75 - (G.rules?.duel?.len ?? 75) : null;
+        spent = mine ? played : this.spent;
+      }
       this.n = d.n;
       this.open = true;
       this.again = false;

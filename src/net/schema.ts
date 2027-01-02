@@ -16,7 +16,12 @@ import { RANGE as DEN, MOST as DEN_MOST, WALLS, FLOORS } from '../hideout/items.
 const own = Object.hasOwn;
 const num = (a, b) => (x) => (typeof x === 'number' && x >= a && x <= b ? x : undefined); // NaN and infinities fail both tests
 const int = (a, b) => (x) => (Number.isInteger(x) && x >= a && x <= b ? x : undefined);
-const bool = (x) => (x === true || x === 1 ? true : x === false || x === 0 ? false : undefined);
+const bool = (x) => {
+  if (x === true || x === 1) {
+    return true;
+  }
+  return x === false || x === 0 ? false : undefined;
+};
 const one = (list) => (x) => (typeof x === 'string' && list.includes(x) ? x : undefined);
 const nul = (f) => (x) => (x === null ? null : f(x));
 const or =

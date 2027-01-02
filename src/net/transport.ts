@@ -366,5 +366,9 @@ async function openTab(kind, code, on, game) {
   return me;
 }
 
-export const open = (kind, o, on) =>
-  isLocal ? openTabs(kind, o, on) : URL_ ? openRelay(kind, o, on) : Promise.reject(Error('unavailable'));
+export const open = (kind, o, on) => {
+  if (isLocal) {
+    return openTabs(kind, o, on);
+  }
+  return URL_ ? openRelay(kind, o, on) : Promise.reject(Error('unavailable'));
+};

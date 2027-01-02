@@ -154,7 +154,11 @@ export function field(mode, o, fixed, use) {
     // say which it was: a room code, a code for another mode that this room cannot take, or nonsense
     const room = input.value.length == 5;
     input.value = '';
-    input.placeholder = room ? 'That is a room code' : c ? 'For another mode' : 'Wrong code';
+    let hint = c ? 'For another mode' : 'Wrong code';
+    if (room) {
+      hint = 'That is a room code';
+    }
+    input.placeholder = hint;
     (window as Window & { G?: { audio?: { ui?(name: string): void } } }).G?.audio?.ui?.('error');
   };
   form.append(input, go);
