@@ -1,31 +1,15 @@
-import { G, clamp } from '../core.ts';
-import { PROTOCOL, CONTROL, EVENTS, HORROR_ONLY, HORROR_TOO, NOT_ZOMBIE, ZOMBIE_ONLY, MATCH_ONLY, DUEL_ONLY } from './schema.ts';
-import { peer, who, admit, block } from './peers.ts';
-import { S, now, blocked, live, end, mark, OWN, duel, horror, zombie, duelish, cup } from './session.ts';
+import { G } from '../core.ts';
+import { PROTOCOL, CONTROL } from './schema.ts';
+import { peer, block } from './peers.ts';
+import { S, now, blocked, live, end, mark, OWN } from './session.ts';
 import { wasHost } from './host.ts';
 import { states } from './move.ts';
 import { another } from './join.ts';
-import { status, net } from './api.ts';
-import { tellLobby, toLobby } from './room.ts';
-import { kindOf, applySync, restore } from './sync.ts';
-
-// what can be done in somebody's hideout (js/hideout): walk about, dance, shoot the targets, play with the things
-const DEN_OK = new Set(['den', 'denuse', 'shot', 'boom', 'emote', 'act', 'slap', 'slam', 'spawn', 'say', 'drone']);
-
-// our own words on a list of ranks that came from somebody else
-const named = (l) => {
-  if (Array.isArray(l)) {
-    for (const r of l) {
-      if (r && typeof r === 'object') {
-        r.name = G.players.get(r.id)?.name || 'Monke';
-      }
-    }
-  }
-};
+import { status } from './api.ts';
+import { control } from './control.ts';
+import { gate } from './gate.ts';
 
 // reading. A frame is [sender clock in ms, states or null, [[type,data],...]]
-
-const HOST_CONTROL = new Set(['init', 'sync', 'lobby', 'back']);
 
 export function receive(id, text) {
   const p = peer(id);
@@ -105,239 +89,22 @@ function other(v) {
   status('failed', v > PROTOCOL ? 'version' : 'old host');
 }
 
-function item(p, t, raw, isHost, late) {
+// one thing that somebody said. Control messages run the room (./control.ts), the rest are game events (./gate.ts)
+function item(p, t: string, raw: unknown, isHost: boolean, late: boolean) {
   if (p.hi?.view && t !== 'hi') {
     return bad(p, 2);
   } // a viewer says hello and nothing else
-  if (t === 'hi' && raw && Number.isInteger(raw.v) && raw.v !== PROTOCOL) {
+  const v = (raw as { v?: number })?.v;
+  if (t === 'hi' && Number.isInteger(v) && v !== PROTOCOL) {
     if (isHost && !S.on && !S.hold) {
-      other(raw.v);
+      other(v);
     }
     return;
   }
   if (OWN(CONTROL, t)) {
-    const d = CONTROL[t](raw);
-    if (d === undefined) {
-      return bad(p, 2);
-    }
-    if (HOST_CONTROL.has(t) && !isHost) {
-      return soft(p);
-    }
-    if (t === 'hi') {
-      const fresh = !p.hi;
-      p.hi ||= d;
-      p.hi.rank = d.rank;
-      p.hi.pr = d.pr;
-      if (fresh && S.lobbied && !S.on) {
-        who(p, 'joined');
-      }
-      if (fresh && d.view) {
-        G.local('who', { name: 'Somebody', what: 'is watching' });
-      }
-      if (live() && G.isHost) {
-        admit(p);
-      } else if (S.hold && !S.tr.pub) {
-        tellLobby();
-      }
-      if (!S.on) {
-        G.local('lobby');
-      }
-    } else if (t === 'lobby') {
-      if (S.view && !S.ran) {
-        if (!S.on) {
-          net.leave();
-          status('failed', 'early');
-        }
-        return;
-      }
-      if (!S.on && !S.hold) {
-        S.lobby = true;
-        S.nobots = !d.bots;
-        S.opts = d.opts;
-        S.level = d.level;
-        S.map = d.map;
-        S.size = d.size;
-        kindOf(d);
-        if (!S.lobbied) {
-          setTimeout(
-            (s) => {
-              s.lobbied = true;
-            },
-            1500,
-            S,
-          );
-        }
-        status('lobby');
-        G.local('lobby');
-      }
-    } else if (t === 'back') {
-      if (S.on && !S.tr.pub && !duel()) {
-        toLobby();
-      }
-    } else if (t === 'ready') {
-      if (p.hi && p.guard.rate('ready', '')) {
-        p.ready = d.r;
-        G.local('lobby');
-      }
-    } else if (t === 'look') {
-      if (!p.hi || !p.guard.rate('look', '')) {
-        return;
-      }
-      p.hi.look = d;
-      const o = G.players.get(p.id);
-      if (o) {
-        Object.assign(o.look, d);
-        G.local('look', { id: p.id }, p.id);
-      }
-    } else if (t === 'rank') {
-      if (!p.hi || !p.guard.rate('rank', '')) {
-        return;
-      }
-      p.hi.rank = d.rank;
-      p.hi.pr = d.pr;
-      const o = G.players.get(p.id);
-      if (o) {
-        o.rank = d.rank;
-        o.pr = d.pr;
-      }
-      if (!S.on) {
-        G.local('lobby');
-      }
-    } else if (t === 'sync') {
-      applySync(d);
-    }
-    // once from each host: it could otherwise start the nuke or rebuild the city again and again
-    else if (live() && !(p.gotInit >= (S.moved || 0))) {
-      p.gotInit = now();
-      const r = d.mods?.rules;
-      if (r && typeof r === 'object') {
-        r.time = G.time;
-        r.endsAt = G.endsAt;
-      }
-      named(d.mods?.rules?.results?.ranks);
-      restore(d.mods);
-      // the guards must know these were fired, or their harm is turned away
-      for (const w of Array.isArray(d.mods?.weapons) ? d.mods.weapons.slice(0, 24) : []) {
-        const o = G.players.get(w?.[1]);
-        if (o) {
-          S.peers.get(o.owner)?.guard.credit(w[0], o.id);
-        }
-      }
-      if (d.world !== null) {
-        G.world?.setState?.(d.world);
-      } // last, a duel that moved on a round puts up new walls first
-      if (duel()) {
-        const back = S.returned;
-        S.returned = false;
-        if (back && !S.ref.back(G.rules?.duel)) {
-          return doubt(3);
-        }
-        if (!back && !S.ref.begun && G.rules?.duel?.n > 0) {
-          return doubt(3);
-        }
-      } // a duel with me starts at zero
-      for (const o of G.players.values()) {
-        for (const k of ['score', 'splats', 'deaths', 'streak']) {
-          o[k] = clamp(o[k] | 0, 0, 10000);
-        }
-      }
-    }
-    return;
+    return control(p, t, raw, isHost);
   }
-  if (!OWN(EVENTS, t)) {
-    return bad(p, 2);
-  }
-  const d = EVENTS[t](raw);
-  if (d === undefined) {
-    return bad(p, 2);
-  }
-  if (!S.on || !G.players.has(p.id)) {
-    return;
-  }
-  if (S.game === 'den' && !DEN_OK.has(t)) {
-    return;
-  }
-  if (
-    horror()
-      ? !HORROR_ONLY.has(t) && !HORROR_TOO.has(t)
-      : HORROR_ONLY.has(t) ||
-        (zombie() ? NOT_ZOMBIE.has(t) : ZOMBIE_ONLY.has(t) || (duelish() ? MATCH_ONLY : DUEL_ONLY).has(t))
-  ) {
-    return soft(p);
-  }
-  // in Horror only the saw, and the guns somebody there has found
-  if (
-    horror() &&
-    ((t === 'shot' && d.w !== 'chainsaw' && !G.horror.armed(d.id, d.w)) || (t === 'boom' && !G.horror.armed(d.by, d.w)))
-  ) {
-    return;
-  }
-  const own = duelish() && t === 'shot' && G.rules?.duel?.load;
-  if (Array.isArray(own) && own.length && !own.includes(d.w)) {
-    return;
-  } // not one of the three of this round
-  const ok = p.guard.event(t, d, p.id, isHost || late);
-  if (ok === 'seen') {
-    return hitSeen(d, p.id);
-  }
-  if (ok === 'bad') {
-    return soft(p);
-  }
-  if (!ok || (document.hidden && ((t === 'shot' && !horror()) || t === 'emote' || t === 'act'))) {
-    return;
-  } // Horror counts shots
-  if (t === 'die') {
-    const v = G.players.get(d.id);
-    if (!v.alive) {
-      return;
-    }
-    v.diedAt = now();
-    if (G.isHost) {
-      d.by = S.watch.who(d);
-    }
-  }
-  if (t === 'spawn') {
-    const o = G.players.get(d.id);
-    if (o.net) {
-      o.net.track.ok = null;
-    }
-    o.fresh = false;
-  }
-  if (
-    t === 'golden' &&
-    d.id &&
-    G.rules?.golden?.state === 'ground' &&
-    G.rules.golden.p.distanceTo(G.players.get(d.id).p) > 20
-  ) {
-    const s = S;
-    doubt(1);
-    if (S !== s) {
-      return;
-    }
-  }
-  // in a tournament among friends the host's word counts: the book of js/net/referee.js is for two
-  if ((!cup() && t === 'duelround' && !S.ref.start(d)) || (!cup() && t === 'duelend' && !S.ref.end(d))) {
-    return doubt(3);
-  }
-  if (HORROR_ONLY.has(t) && !S.watch.spook(t, d)) {
-    return doubt(1);
-  }
-  if (t === 'over' && G.phase === 'play' && !S.watch.fair(d.ranks)) {
-    return doubt(3);
-  }
-  if (t === 'chaosgo') {
-    S.watch.chaos(d.k);
-  }
-  if (t === 'score') {
-    S.watch.point(d);
-  }
-  if (t === 'veh' && d.k === 'hurt') {
-    S.watch.car(d.by);
-  }
-  if (t === 'over') {
-    named(d.ranks);
-  }
-  G.local(t, d, p.id);
+  gate(p, t, raw, isHost || late);
 }
 
 // a fair hit on somebody else. Whoever takes a lot of them and never falls is cheating
