@@ -1,3 +1,5 @@
+// Called by: anything that shows a name, the save cleaning, the net checks. Imports only lists, no game state.
+// Careful: cleanName() must run on every name that comes over the network or out of a save.
 import { SEASON_STYLES, SEASON_TITLES } from './season.ts';
 import { PRESTIGE } from './prestige.ts';
 // Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
@@ -105,9 +107,11 @@ export const NAMES = [
     'Legend',
   ],
 ];
+/** A random name. */
 export const roll = () => NAMES.map((l) => l[(Math.random() * l.length) | 0]).join(' ');
 // what somebody typed, here or on another computer: any letters, one line, 16 at most, and no marks piled up or turned around
 export const LONG = 16;
+/** Any text to a safe name of at most LONG letters. */
 export const cleanName = (s) =>
   [
     ...String(typeof s === 'string' ? s.slice(0, 80) : '')
@@ -202,7 +206,9 @@ export function ownsTitle(d, i) {
   }
   return d.all === true || ((k in (d.runs || {}) ? d.runs[k] : d[k]) | 0) >= n;
 }
+/** A safe style number. */
 export const styleOf = (i) => (STYLES[i] ? i | 0 : 0);
+/** Words of title i, or nothing. */
 export const titleOf = (i) => (i && TITLES[i] ? TITLES[i][0] : '');
 
 // a name on a page. plain: the colour it has without a style

@@ -1,5 +1,9 @@
 // The locker's Fire button is a very small match: the game's own trigger, hands, flying things and effects run
 // against your monke on the stage. For one step at a time G looks like that match, then everything is put back.
+//
+// Called by: src/locker/stage.ts (makeStage) and fire.ts (press, step). Own screen only.
+// Careful: while a step runs, fields of G are swapped for stage ones. Every swap must be undone even when a weapon
+// throws, or the real match goes on with the locker's world. A new thing a weapon reads from G belongs in that swap.
 import * as THREE from 'three';
 import { G, V, makePlayer } from './core.ts';
 import { update as arsenal, later } from './weapons.ts';

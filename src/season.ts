@@ -1,6 +1,10 @@
 // Seasons: two months each, from the local date, the same for everybody. Plain data and logic, imports nothing.
 // The styles, titles and furs named here are added at the end of js/names.js, js/core.js and js/skins/furs.js
+//
+// Called by: road.ts (season bananas), ranks.ts (new season), seasonui.ts, names.ts, core.ts lists.
+// Careful: names, styles and furs are appended to saved lists by THEME order: add themes only at the end.
 export const seasonIx = (t = new Date()) => t.getFullYear() * 6 + (t.getMonth() >> 1);
+/** Days until the next one. */
 export const daysLeft = (t = new Date()) =>
   Math.max(1, Math.ceil((new Date(t.getFullYear(), (t.getMonth() >> 1) * 2 + 2, 1).getTime() - t.getTime()) / 864e5));
 
@@ -118,6 +122,7 @@ export const THEMES = [
     ],
   },
 ];
+/** Look and names of season n. */
 export const themeOf = (n) => THEMES[n % THEMES.length];
 
 // what the bananas earned in one season give, in this order
@@ -136,6 +141,7 @@ const ROW = [
   ['avatar', 1],
 ];
 export const STEPS = [60, 150, 300, 480, 700, 950, 1250, 1600, 2000, 2500, 3100, 3800];
+/** The rewards of season n and what each takes. */
 export const rewardsOf = (n) => {
   const t = themeOf(n),
     from = { title: t.titles, tag: t.tags.map((x) => x[0]), avatar: t.furs.map((x) => x[0]) };
@@ -150,7 +156,9 @@ export const SEASONAL = new Set(THEMES.flatMap((t, n) => rewardsOf(n).map((r) =>
 
 // ---------- the save: d.season = { n, got } ----------
 const int = (v) => (Number.isInteger(v) && v > 0 ? Math.min(v, 1e7) : 0);
+/** Any save in, a good one out. */
 export const clean = (s) => ({ n: int(s?.n) || seasonIx(), got: int(s?.got) });
+/** Count bananas for the season. */
 export function add(d, n, now = seasonIx()) {
   // a clock set back does not start it again
   if (!d.season || !(d.season.n >= now)) {
@@ -159,7 +167,9 @@ export function add(d, n, now = seasonIx()) {
   d.season.got = int(d.season.got + Math.floor(n));
   return d.season;
 }
+/** Bananas of the running season. */
 export const gotNow = (d) => (d.season?.n >= seasonIx() ? d.season.got | 0 : 0);
+/** Two tabs. */
 export function merge(d, other) {
   const a = d.season,
     b = other && clean(other);

@@ -1,4 +1,6 @@
 // A small helper that follows, hops, cheers, dozes and goes after people. It is only a picture: nothing hits it and it changes nothing.
+// Used by game.ts and extras/locker.ts. The caller calls update() and moves it with the owner. Pet numbers are places
+// in LISTS.pet. Careful: a pet is pooled, reset() must clear all it remembers.
 import * as THREE from 'three';
 import { G } from '../core.ts';
 import { pet, ball } from './models.ts';
@@ -93,6 +95,7 @@ function diveHeight(kind: number, beat: number) {
   }
   return kind == BLOB ? beat * 2 : 0.5 + beat;
 }
+/** One pet of kind i. */
 export function makePet(kind) {
   const g = new THREE.Group(),
     body = pet(kind),

@@ -1,4 +1,7 @@
 // What the looks of everybody add to a match: trails behind jetpacks, entrances, dance parties and pets.
+//
+// Called by main.ts. Runs on every page from what that page sees, nothing is sent and nobody is hurt.
+// Careful: its maps are keyed by player id: clear them on 'gone' and in reset(). Nothing of it shows in Horror.
 import { wornBy, EXTRA, DANCE_KEYS } from './list.ts';
 import { makeTrails, everyOf } from './trails.ts';
 import { makeEntries } from './entries.ts';
@@ -224,6 +227,7 @@ function smoke(p, dt) {
   }
 }
 
+/** Wire events and G.extras. */
 export function init(g) {
   G = g;
   trails = makeTrails(G.scene);
@@ -243,6 +247,7 @@ export function init(g) {
     entries.drop(d.id);
   });
 }
+/** New match: pets away, trails cleared. */
 export function reset() {
   for (const id of [...pets.keys()]) {
     part(id);
@@ -253,6 +258,7 @@ export function reset() {
   parties.clear();
   trails.clear();
 }
+/** Every frame. */
 export function update(g, dt) {
   if (G.mode == 'menu' || !dt) {
     return;

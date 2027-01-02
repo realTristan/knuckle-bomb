@@ -1,5 +1,6 @@
 // What only Zombies and Horror give: the pets Crawling hand and Cursed doll, the entrances Grave rise and Dead channel.
 // Sculpted in tools/things/won.js. They join the lists in grand.js, so they are made and moved the same way.
+// Imported for its side effect of adding to grand.ts lists. A new won piece also goes into trophies.ts.
 import * as THREE from 'three';
 import { G } from '../core.ts';
 import { thing } from '../world/build.ts';

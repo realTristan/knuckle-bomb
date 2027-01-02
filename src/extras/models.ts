@@ -1,4 +1,5 @@
 // Everything here that is made of meshes: pets, what you arrive in, what a jetpack leaves behind.
+// Used by pets.ts, entries.ts, trails.ts and the card pictures. Parts are cached and shared: never dispose them.
 import * as THREE from 'three';
 import { toon } from '../toon.ts';
 import { paint } from '../rules.ts';
@@ -9,6 +10,7 @@ import { wonStill } from './won.ts';
 
 const INK = '#1c1230',
   WHITE = '#fff6e6';
+/** A squashed ball. */
 export const ball = (r, x = 1, y = 1, z = 1, d = 18) =>
   new THREE.SphereGeometry(r, d, Math.round(d * 0.7)).scale(x, y, z);
 const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
@@ -36,6 +38,7 @@ export function slab(w, h, d, r = 0.08) {
     bevelSegments: 1,
   }).translate(0, 0, -(d - r) / 2);
 }
+/** A flat star. */
 export function star(R, r, d, n = 5) {
   const s = new THREE.Shape();
   for (let i = 0; i <= n * 2; i++) {
@@ -52,9 +55,11 @@ export function star(R, r, d, n = 5) {
   }).translate(0, 0, -d / 2);
 }
 let mat;
+/** The shared toon material. */
 export const skin = () => (mat ||= toon());
 // one mesh with its outline from [geometry, colour, x, y, z] parts. gloss makes it shine
 const made = new Map();
+/** A mesh of pieces, built once. */
 export function part(id, parts, gloss?) {
   let g = made.get(id);
   if (!g) {
@@ -324,6 +329,7 @@ const PETS = [
       ),
     ),
 ];
+/** Pet i. */
 export const pet = (i) => (GRAND_PETS[i] || PETS[i])();
 
 // ---------- what you arrive in. Each returns a group with the parts that move by name ----------
@@ -520,6 +526,7 @@ const ENTRIES = [
       ),
     ),
 ];
+/** Entrance i. */
 export const entry = (i) => (GRAND_ENTRIES[i] || ENTRIES[i])();
 // what a picture of one is taken of
 export function exModel(kind, i) {

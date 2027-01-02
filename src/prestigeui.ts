@@ -1,4 +1,9 @@
 // Prestige on screen: its part of the Rank page, and the show when you do it. js/ranks.js has the rules
+//
+// Called by: career/page.ts (page), career.ts (init, update). Owns the `prestige` screen and its show.
+// Own screen only, except G.net.ranked() which tells the others my new prestige.
+// Careful: a prestige is saved before the show starts, leaving the show loses nothing. gives() finds the pieces by name
+// and number in the lists, a piece that is missing shows as empty.
 import { FITS } from './core.ts';
 import { ALL } from './skins/index.ts';
 import { PRESTIGE, MOST, ROMAN } from './prestige.ts';
@@ -168,6 +173,7 @@ function card(n) {
   );
   return li;
 }
+/** The Prestige part of the Rank screen. */
 export function page() {
   const pr = data().rank.pr,
     all = el('ol', 'pr-grid');
@@ -400,6 +406,7 @@ function finish() {
   q.skip.hidden = true;
   q.on.focus({ preventScroll: true });
 }
+/** Every frame, moves the show on. */
 export function update(raw) {
   const q = show;
   if (!q || q.done || G.screen != 'prestige') {
@@ -411,6 +418,7 @@ export function update(raw) {
     q.steps[q.k++][1]();
   }
 }
+/** api: badge, open and redraw of career.ts. */
 export function init(g, menu, api) {
   G = g;
   own = api;

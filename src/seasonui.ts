@@ -1,4 +1,6 @@
 // The season on screen: the row of its rewards over the reward road, and its flag and falling things on the home page.
+//
+// Called by: ui.ts (home) and rewards/page.ts (row). Own screen only, writes only the chosen tag, title or outfit.
 import { pic, BANANA, TICK, LOCK } from './locker.ts';
 import { paint } from './names.ts';
 import * as road from './road.ts';
@@ -38,6 +40,7 @@ const num = (n) => n.toLocaleString('en-US');
 // ---------- the home page ----------
 let flag = null,
   flagIx = -1;
+/** The flag and falling things on the home page. */
 export function home(G) {
   const page = document.querySelector<HTMLElement>('#menu .home'),
     ix = season.seasonIx(),
@@ -90,6 +93,7 @@ function art(r, G) {
 }
 const SLOT = { avatar: 'fit', tag: 'tag', title: 'title' },
   KIND = { avatar: 'Fur', tag: 'Name style', title: 'Title' };
+/** The season rewards over the reward road, drawn again each time. */
 export function row(box, G) {
   const ix = season.seasonIx(),
     t = season.themeOf(ix),

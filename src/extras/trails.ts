@@ -1,4 +1,5 @@
 // What a jetpack leaves behind. One pool and one draw call (two with the outline) per kind, made when first seen.
+// Used by game.ts (matches) and extras/locker.ts. Numbers are places in LISTS.trail.
 import * as THREE from 'three';
 import { G, PAL, rr } from '../core.ts';
 import { paint } from '../rules.ts';
@@ -39,6 +40,7 @@ const KINDS = [
     flat: true,
   },
 ];
+/** Seconds between two puffs of trail i. */
 export const everyOf = (i) => KINDS[i]?.every || GRAND[i]?.every || 1;
 function shape(i) {
   if (i == 1) {
@@ -75,6 +77,7 @@ function solid(i: number): any[] {
   }
   return i == 5 ? [[slab(0.2, 0.13, 0.04, 0.02), white]] : [[new THREE.TorusGeometry(0.26, 0.075, 7, 16), white]];
 }
+/** The pools of one scene: emit, update, clear. */
 export function makeTrails(scene) {
   const pools = [],
     grand = [];

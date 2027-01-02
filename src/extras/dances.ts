@@ -1,5 +1,7 @@
 // The victory dances you earn, as poses for anim.js. b counts beats. It hands over what its own poses are made with.
+// Called by anim.ts. No state. A new dance also goes into DANCE_KEYS and LISTS.dance in list.ts, and its sound.
 const { sin, cos, abs, max, floor, PI } = Math;
+/** The poses by key. */
 export function dancePoses({ P, HP, HR, CR, HD, UP, hand, foot, set3 }) {
   const both = (f) => {
     f(0);

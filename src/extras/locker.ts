@@ -1,4 +1,7 @@
 // The Extras tab of the locker: dances, trails, entrances, pets and kits, each shown on the monke on the stage.
+//
+// Used by src/locker/panel.ts (makeExtras once). It writes save.dance, trail, entry, pet, and for a kit fit and skin.
+// Careful: leave() must run when the tab or the locker closes, or pet and trails stay on the stage.
 import { FITS, SKINS, skinOf } from '../core.ts';
 import { owns, priceOf, presOf, wonOf } from '../road.ts';
 import { HEAD as WON } from '../trophies.ts';

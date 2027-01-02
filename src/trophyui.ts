@@ -1,5 +1,7 @@
 // What Zombies and Horror give, on screen: a locked card, the goal under the locker stage, the row on the results and the
 // line on the play panel. js/trophies.js has the list, js/career.js counts.
+//
+// Called by: locker (locked, goal), results.ts (results), ui.ts (chip). Own screen only, changes nothing but through use().
 import { G, FITS } from './core.ts';
 import { ALL } from './skins/index.ts';
 import { LISTS } from './extras/list.ts';

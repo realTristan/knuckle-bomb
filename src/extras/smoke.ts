@@ -1,5 +1,7 @@
 // The trails of the prestiges: each is a few layers at once. Fire and fumes are lumpy puffs that change colour as they
 // age and break up at the end, the solid bits are sculpted (tools/things/pres.js).
+// Used by trails.ts for trails 7 to 12. Each layer is a ring of instances that is reused, nothing is allocated per frame.
+// Careful: clear() between matches. Red pieces (gore) only with the blood setting on.
 import * as THREE from 'three';
 import { G, rr } from '../core.ts';
 import { geo } from '../things.ts';
@@ -457,6 +459,7 @@ const swell = (from, to) => (k) =>
   Math.min(1, k * 9 + 0.35) * (from + (to - from) * Math.sqrt(k)) * (k > 0.85 ? ((1 - k) / 0.15) * 0.4 + 0.6 : 1);
 const pop = (k) => Math.min(1, k * 8, (1 - k) * 4);
 
+/** The trails by number. */
 export const GRAND = {
   // Toxic cloud: boiling green fumes, bubbles that float up, grinning green skulls riding over them
   7: many(0.045, [

@@ -1,4 +1,8 @@
 // Goals on screen and what counts towards them: the button on the home page, the panel, the toast and the line on the results.
+//
+// Called by: main.ts (init, update), results.ts (results). It listens to game events of this page and counts only for
+// G.me, so it works the same for host and guest. It writes save.goals through goals.ts and pays with road.earn.
+// Careful: its counters must be reset at 'started'. A new mode must be thought of here: what counts in it.
 import { WEAPONS, GUNS } from './core.ts';
 import { MORE } from './guns/index.ts';
 import { BANANA, TICK, pic } from './locker.ts';
@@ -182,6 +186,7 @@ function hend({ n, win }) {
 // seconds of hiding and of riding
 let hid = 0,
   rode = 0;
+/** Every frame: things that are counted over time. */
 export function update(raw) {
   if (!G || G.mode == 'menu') {
     return;
@@ -332,6 +337,7 @@ export function results(panel) {
   panel.append(ul);
 }
 
+/** Wire events, button and panel. */
 export function init(g, menu) {
   G = g;
   panel = el('div', 'gl-panel');

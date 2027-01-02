@@ -1,5 +1,9 @@
 // Daily and weekly goals. Plain logic on the save data: no screen and no three.js, js/goalsui.js counts and shows them.
 // d.goals = { d: { key, list: [[id, have, done]] }, w: the same, bonus: the bonus of this week is paid }
+//
+// Called by: goalsui.ts and the save cleaning. Imports nothing from the game.
+// Careful: the goals of a day come from the date as a seed, so everybody has the same ones: changing POOL or its order
+// changes today's goals for all. An id is also the name goalsui.ts counts, a new goal needs its count() there.
 export const PAY = { d: 40, w: 150, all: 300 },
   COUNT = 3;
 
@@ -60,13 +64,16 @@ export const POOL = [
   g('slam', 'move', s('Kill with a slam', '# slam kills'), 2, 10),
   g('emote', 'move', s('Show off an emote', 'Show off # emotes'), 3, 20),
 ];
+/** Goal by id. */
 export const find = (id) => POOL.find((x) => x.id == id);
+/** How many it takes, for a day or a week. */
 export const amount = (goal, kind) => (kind == 'w' ? goal.w : goal.d);
 
 // ---------- which ones: from the local date alone, so everybody has the same ----------
 const pad = (n) => String(n).padStart(2, '0'),
   day = (t) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
 const monday = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+/** The date keys of today and this week. */
 export const keys = (t = new Date()) => ({ d: day(t), w: day(monday(t)) });
 // milliseconds until the next ones
 export const until = (kind, t = new Date()) => {
@@ -151,6 +158,7 @@ export function add(d, ev, n, fits, t?) {
 
 // ---------- the save can hold anything ----------
 const int = (v) => (Number.isInteger(v) && v > 0 ? Math.min(v, 1e6) : 0);
+/** Any save in, a good one out. */
 export function clean(s) {
   if (!s || typeof s !== 'object') {
     return null;

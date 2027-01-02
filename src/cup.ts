@@ -1,6 +1,12 @@
 // A tournament in a private room: 3 to 8, a bracket of 1v1s fought by the rules of js/duel.js while the others watch.
 // The whole state is tiny: who was drawn where and who won so far. Every page works out the bracket from that,
 // so late joiners need only the latest word and anybody can go on as the host.
+//
+// Called by: main.ts (init, update, reset); duel.ts asks G.cup (on, pair, two, won). Host only: draw, lead, won, publish.
+// Every page: apply (from the 'cup' event), the board and following a fighter.
+// State C (what is sent) and T (the bracket worked out from it). reset() must clear both for the next match.
+// Careful: a message with an older n is ignored. A player who leaves is put through by lead(), bots too when two meet.
+// New state must go into snapshot/restore, or late joiners and a new host lack it.
 import * as duel from './duel.ts';
 import { paint } from './names.ts';
 
@@ -303,6 +309,7 @@ function look() {
   }
 }
 
+/** Makes the board and G.cup. */
 export function init(g) {
   G = g;
   board = el('div');
@@ -351,6 +358,7 @@ export function init(g) {
   });
 }
 
+/** Every frame. */
 export function update(g, dt) {
   if (!G.cup.on) {
     if (shown) {
@@ -377,6 +385,7 @@ export function update(g, dt) {
   show();
 }
 
+/** New match or menu. */
 export function reset() {
   if (followed != null) {
     G.watch?.stop?.();

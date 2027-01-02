@@ -1,4 +1,5 @@
 // The prestige pets and entrances: sculpted meshes (tools/things/pres.js) with their light, and how the pets move.
+// Used by models.ts, pets.ts and entries.ts. A pet or entrance number here matches LISTS in list.ts.
 import * as THREE from 'three';
 import { thing } from '../world/build.ts';
 
@@ -11,6 +12,7 @@ const named = (o, name, x?, y?, z?) => {
   o.name = name;
   return at(o, x, y, z);
 };
+/** A group of these. */
 export const group = (...l) => {
   const g = new THREE.Group();
   if (l.length) {
@@ -239,6 +241,7 @@ export function strike(m, a, b, w) {
   }
   p.needsUpdate = true;
 }
+/** Entrances by number. */
 export const GRAND_ENTRIES = {
   // dark round the spot, a red cross, casings
   7: () => {

@@ -1,6 +1,7 @@
 // What you earn and wear besides guns and clothes. Plain facts, anything may import it.
 // The place in a list is saved and sent: add at the end, never move one. 0 is what everybody has.
 // [name, rank on the reward road, the prestige that gives it instead, the goal in js/trophies.js that does]
+// Used by road.ts, names of kinds all over, the locker and extras/.
 export const LISTS = {
   dance: [
     ['Any', 0],
@@ -57,12 +58,15 @@ export const LISTS = {
     ['Cursed doll', 0, 0, 7],
   ],
 };
+/** The kinds. */
 export const EXTRA = Object.keys(LISTS);
 // the names anim.js knows the dances by
 export const DANCE_KEYS = ['robot', 'chicken', 'kicks', 'lasso', 'guitar', 'windmill', 'sprinkler', 'dab'];
+/** anim.js name of dance i. */
 export const danceKey = (i) => DANCE_KEYS[i - 1] || null;
 // drawn ones have no mesh to take a picture of
 export const DRAWN = ['dance', 'trail'];
+/** Picture key of one. */
 export const picKey = (kind, i) => `ex:${kind}:${i}`;
 // the look fields of a save or a look
 export const wornBy = (d) => Object.fromEntries(EXTRA.map((k) => [k, d[k] | 0]));

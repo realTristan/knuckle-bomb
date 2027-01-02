@@ -1,5 +1,9 @@
 // How somebody arrives: about a second of show around the spot, with a bang when it lands. It moves only the picture of a
 // monke, never the player.
+//
+// Used by game.ts (matches) and locker.ts (the Extras tab). Every page plays its own from the spawn event.
+// Entry number i indexes MOVE, SOUND, BANG here, ENTRIES/GRAND_ENTRIES (models.ts, grand.ts) and LISTS.entry: add to all.
+// Careful: drop(id) when a player leaves and clear() between uses.
 import { entry } from './models.ts';
 import { fade, strike } from './grand.ts';
 import { G } from '../core.ts';
