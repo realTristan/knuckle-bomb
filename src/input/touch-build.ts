@@ -41,7 +41,7 @@ border:4px dashed #ffffffb0;pointer-events:none}
 #ghost i{position:absolute;left:25px;top:25px;width:42px;height:42px;border-radius:50%;background:${yel}99}
 #ghost b{position:absolute;left:50%;top:-22px;translate:-50% 0;white-space:nowrap;font:400 13px/1 var(--big);color:#fff;
 background:${panel};border:2px solid ${ink};border-radius:9px;padding:4px 8px}
-@media(orientation:portrait){#ghost{left:104px;top:54%}}
+@media(orientation:portrait){#ghost{left:24px;top:55%}}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;box-sizing:border-box;border-radius:50%;
 border:4px solid ${ink};background:#fff3;pointer-events:none}
 #stick i{position:absolute;left:27px;top:27px;width:48px;height:48px;border-radius:50%;background:${yel};

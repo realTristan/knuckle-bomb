@@ -46,11 +46,8 @@ function ammoLeft(p, ride: boolean, D, rel: number) {
   return D.clip ? (p.ammo[p.w] ?? clipOf(p)) / clipOf(p) : 1;
 }
 
-// the word under the use button: the hint on screen if it is about it, else what a press would do
-function useWord(p, hint, ride: boolean, near: boolean) {
-  if (hint) {
-    return hint.short || hint.text || hint;
-  }
+// the word under the use button: what a press would do
+function useWord(p, ride: boolean, near: boolean) {
   if (ride && !G.variant?.locked) {
     return 'Get out';
   }
@@ -113,7 +110,8 @@ export function touchLook() {
     part('use').style.background = f ? `conic-gradient(var(--yel) ${f}%,var(--panel) 0)` : '';
   }
   // no keys to read here, so the button says its word
-  word('use', useWord(p, use ? h : null, ride, near));
+  // (a hint stands at the crosshair with its word, so the button does not say it twice)
+  word('use', use ? '' : useWord(p, ride, near));
   // the word under the button until it was used once
   sneaked ||= !!p?.sneak;
   word('slide', !sneaked && G.horror?.on && G.horror.role(G.me) == 'runner' ? 'Sneak' : '');
@@ -179,7 +177,8 @@ function intro() {
     learn('b_score');
   }
   const sig = on ? Object.keys(TAGS).filter((k) => !seen('b_' + k)) : [],
-    ghost = on && !seen('b_move'),
+    // out of the way while a prompt stands at the crosshair
+    ghost = on && !seen('b_move') && !G.ui?.now,
     score = on && !seen('b_score') && G.mode == 'match';
   const s = `${sig}|${ghost}|${score}`;
   if (s === tagged) {

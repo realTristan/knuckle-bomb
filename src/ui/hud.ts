@@ -184,7 +184,7 @@ export function hudFrame(raw) {
   if (mid && G.phase == 'play' && !G.screen) {
     // a hint that is held says how far it is, and its one word
     const key = h.key === '' ? '' : hintKey(h);
-    hold.show(key, h.hold ? h.short || h.text : h.text || h, h.hold ? h.f || 0 : null);
+    hold.show(key, h.hold ? h.short || h.text : h.text || h, h.hold ? h.f || 0 : null, 'hint', h.state);
   } else {
     hold.clear();
   }

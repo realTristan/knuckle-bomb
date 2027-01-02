@@ -26,7 +26,7 @@ import {
   toast,
   wave,
 } from './state.ts';
-import { work } from './pump.ts';
+import { work, beatSaid } from './pump.ts';
 import { task } from './goals.ts';
 import { tellHost } from './host.ts';
 
@@ -93,12 +93,15 @@ let said: { key: string; text: string; short?: string; mid: true; hold: boolean;
   f: 0,
 };
 // the pump: its beat has a box of its own, the key and how full it is stand under the crosshair like any other hold
-const PUMPING = { key: 'E', text: 'Fill', short: 'Fill', mid: true, hold: true, f: 0 };
+const PUMPING = { key: 'E', text: 'Fill', short: 'Fill', mid: true, hold: true, f: 0, state: '' };
 const pumpHint = (here) => {
   if (!here) {
     return null;
   }
+  const said = beatSaid();
   PUMPING.f = st.S.q[1].w;
+  PUMPING.short = said.word;
+  PUMPING.state = said.state;
   return PUMPING;
 };
 /** Every frame for the own player: hint, pump and holding use. */
