@@ -10,7 +10,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 ## Recipe
 
 1. `const m = newMap(id, bx, bz, wait)`. bx, bz: half the size, at most 45 by 45, or 63 when it has to be (a bigger grid). wait: seconds before broken blocks grow back.
-2. Blocks that break go in Plans: `fill`, `set`, `del`, `ramp`, `building()`. One Plan is one thing that breaks and grows back together, at most 31, `{ hard: 1 }` never breaks. List them in `m.plans`.
+2. Blocks that break go in Plans: `fill`, `set`, `del`, `ramp`, `building()`. One Plan is one thing that breaks and grows back together, at most 31, `{ hard: 1 }` never breaks, and with `unseen: 1` too it only carries: a sculpted thing is drawn in its place. List them in `m.plans`.
 3. Solid things that never break: draw them with a `Batch` and mark their cells with `fix()`. Round ones go in `m.posts`.
 4. Looks: one Batch for the ground (`mats.ground`), one for the rest (`mats.decor`), both added to `m.root`.
 5. Places, see below.
