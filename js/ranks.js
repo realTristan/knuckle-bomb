@@ -1,17 +1,20 @@
 // Ranks and personal streaks. Plain logic on the save data: no screen and no three.js.
-// d.rank = { pts, best (highest rank ever reached, 0 to 7), wins, games,
+// d.rank = { pr (prestige, 0 to 10, see js/prestige.js), pts, best (highest rank ever reached, 0 to 7), wins, games,
 //   s (the season, see js/season.js), top (best rank of this season), at (games when it began), past [[season, best rank]] }
 // At a new season the points go one rank down. What the best rank ever opened stays
 // d.runs = { win, winBest, ko, koBest, day 'YYYY-MM-DD', days, daysBest }. It is all for show, nothing here is trusted by others
 import { ALL } from './skins/index.js';
 import { seasonIx } from './season.js';
+import { MOST } from './prestige.js';
 
 // c: the bright colour of the badge, dark: what is behind it
 export const RANKS = [['Wood', '#d9a066', '#7a4f26'], ['Bronze', '#f29a55', '#8a4320'], ['Silver', '#e4ebfa', '#6f7ca8'], ['Gold', '#ffcb1f', '#a86c00'],
   ['Platinum', '#8ff5e2', '#1e8f86'], ['Diamond', '#8fd4ff', '#2459e0'], ['Master', '#cf9bff', '#5a24b8'], ['Kong', '#ff6aa5', '#9c0f4c']].map(([name, c, dark]) => ({ name, c, dark }));
-const KONG = RANKS.length - 1;
+export const KONG = RANKS.length - 1;
 // points for one of the three steps of each rank: quick at the bottom, a grind at the top
 const STEP = [60, 90, 130, 180, 240, 320, 420], START = STEP.reduce((l, n) => [...l, l.at(-1) + 3 * n], [0]);
+// points from nothing to Kong
+export const KONG_AT = START[KONG];
 const tier = pts => { let i = KONG; while (pts < START[i]) i--; return i; };
 // rank index -> the skin only that rank gives. A skin says so with tier
 export const SKINS = {};
@@ -40,9 +43,10 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 export function clean(d, now = seasonIx()) {
   const a = d?.rank || {}, b = d?.runs || {}, known = Number.isInteger(a.s) && a.s > 0;
   let pts = int(a.pts), s = known ? a.s : now, at = int(a.at);
-  const games = int(a.games), had = Math.max(int(a.best, KONG), rankOf(pts).i);
+  const pr = int(a.pr, MOST), games = int(a.games), had = Math.max(int(a.best, KONG), rankOf(pts).i);
   // a save from before the seasons: all it reached counts for this one
-  let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : had;
+  // after a prestige the best ever must not lift the points again
+  let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : pr ? rankOf(pts).i : had;
   pts = Math.max(pts, START[top]);
   const best = Math.max(had, top), past = (Array.isArray(a.past) ? a.past : []).filter(q => Array.isArray(q) && int(q[0]) && Number.isInteger(q[1]) && q[1] >= 0 && q[1] <= KONG).map(q => [q[0], q[1]]).slice(-24);
   if (s < now) {
@@ -53,19 +57,32 @@ export function clean(d, now = seasonIx()) {
     s = now; at = games;
   }
   return {
-    rank: { pts, best, wins: int(a.wins), games, s, top, at, past },
+    rank: { pr, pts, best, wins: int(a.wins), games, s, top, at, past },
     runs: { win: int(b.win), winBest: int(b.winBest), ko: int(b.ko), koBest: int(b.koBest), day: typeof b.day == 'string' && DAY.test(b.day) ? b.day : '', days: int(b.days), daysBest: int(b.daysBest) },
   };
 }
-// the game open in two tabs: the one that played more has the points, and no best gets smaller
+// the game open in two tabs: the higher prestige has the points, else the one that played more, and no best gets smaller
 export function merge(d, other) {
-  const a = clean(d), b = clean(other);
-  if (b.rank.s > a.rank.s || b.rank.s == a.rank.s && b.rank.games > a.rank.games) { a.rank = { ...b.rank, best: Math.max(a.rank.best, b.rank.best) }; a.runs = { ...b.runs, winBest: Math.max(a.runs.winBest, b.runs.winBest), koBest: Math.max(a.runs.koBest, b.runs.koBest), daysBest: Math.max(a.runs.daysBest, b.runs.daysBest) }; }
-  a.rank.best = Math.max(a.rank.best, b.rank.best);
+  const a = clean(d), b = clean(other), x = a.rank, y = b.rank;
+  const later = y.s > x.s || y.s == x.s && y.games > x.games;
+  if (later) a.runs = { ...b.runs, winBest: Math.max(a.runs.winBest, b.runs.winBest), koBest: Math.max(a.runs.koBest, b.runs.koBest), daysBest: Math.max(a.runs.daysBest, b.runs.daysBest) };
+  if (y.pr > x.pr || y.pr == x.pr && later) a.rank = y;
+  a.rank.best = Math.max(x.best, y.best);
+  a.rank.games = Math.max(x.games, y.games); a.rank.wins = Math.max(x.wins, y.wins);
   for (const k of ['winBest', 'koBest', 'daysBest']) a.runs[k] = Math.max(a.runs[k], b.runs[k]);
   Object.assign(d, clean(a));
 }
 const ready = d => { if (!d.runs || !(d.rank?.s >= seasonIx())) Object.assign(d, clean(d)); return d; };
+
+// ---------- prestige: only at Kong. The rank starts over, the best ever stays, so nothing unlocked is lost ----------
+export const canPrestige = d => { const r = ready(d).rank; return r.pr < MOST && rankOf(r.pts).i == KONG; };
+// the new prestige, 0 when it can not be done
+export function prestige(d) {
+  if (!canPrestige(d)) return 0;
+  const r = d.rank;
+  r.pts = r.top = 0;
+  return ++r.pr;
+}
 
 // ---------- days, by the local date ----------
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -157,4 +174,11 @@ export function botRank(name, level) {
   let h = 7;
   for (const c of String(name)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
   return lo + (h >>> 8) % (hi - lo + 1);
+}
+// now and then a hard bot has been round once or more, the same on every screen
+export function botPr(name, level) {
+  if (level != 'hard') return 0;
+  let h = 11;
+  for (const c of String(name)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return (h >>> 9) % 100 < 22 ? 1 + (h >>> 17) % 3 : 0;
 }

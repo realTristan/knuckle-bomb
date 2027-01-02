@@ -457,3 +457,14 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 #toast.loose{position:fixed;left:12px;right:12px;top:max(8px,9vh);margin:0 auto;width:max-content;max-width:calc(100vw - 24px);z-index:9;pointer-events:none}
 .pause .goeson{margin:-6px 0 0;font-weight:700;color:var(--cyan)}
 .sl b:empty{display:none}
+/* the names of the ten prestiges */
+.nick.n7{background-image:radial-gradient(circle,#fff 0 1.6px,transparent 2.6px),radial-gradient(circle,#fff 0 1px,transparent 2px),linear-gradient(var(--na),var(--nb) 55%,var(--nc));background-size:19px 16px,13px 24px,100% 100%;animation:nick7 2s linear infinite}
+.nick.n8{background-image:linear-gradient(100deg,transparent 40%,#fff 47% 53%,transparent 60%),repeating-linear-gradient(115deg,var(--na) 0,var(--nb) 14px,var(--nc) 28px,var(--nb) 42px,var(--na) 56px);background-size:110px 100%,61.79px 100%;animation:nick8 1.4s linear infinite}
+.nick.n9{background-image:radial-gradient(circle,#fff 0 1.4px,transparent 2.4px),radial-gradient(circle,#fff 0 1px,transparent 2px),linear-gradient(90deg,var(--na),var(--nb),var(--nc),var(--na));background-size:31px 15px,23px 11px,220px 100%;animation:nick9 3s linear infinite}
+.nick.n10{background-image:radial-gradient(circle,#fff 0 1.6px,transparent 2.8px),linear-gradient(100deg,transparent 38%,#fff 47% 53%,transparent 62%),linear-gradient(90deg,var(--na),var(--nb),var(--nc),var(--na));background-size:27px 13px,110px 100%,110px 100%;animation:nick10 2.2s linear infinite}
+.nick:is(.n7,.n8,.n9){filter:drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 0 5px var(--nb))}
+.nick.n10{filter:drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 0 4px var(--nb)) drop-shadow(0 0 9px var(--nc))}
+@keyframes nick7{to{background-position:0 -32px,13px -48px,0 0}}@keyframes nick8{to{background-position:220px 0,123.580px 0}}
+@keyframes nick9{to{background-position:31px -30px,-46px 22px,220px 0}}@keyframes nick10{to{background-position:54px -26px,220px 0,110px 0}}
+#hud .nick:is(.n7,.n8,.n9,.n10),html.calm .nick:is(.n7,.n8,.n9,.n10){animation:none}
+@media(prefers-reduced-motion:reduce){.nick:is(.n7,.n8,.n9,.n10){animation:none}}

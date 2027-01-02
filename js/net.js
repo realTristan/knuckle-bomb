@@ -25,8 +25,8 @@ const look=l=>({char:clamp(l.char|0,0,CHARS.length-1),fit:clamp(l.fit|0,0,FITS.l
 
 function status(s,why=''){if(net.status===s&&net.why===why)return;net.status=s;net.why=net.error=why;G.local('net',{status:s,why})}
 const queue=(t,d)=>{if(S.tr.ids.size&&S.out.length<400)S.out.push([t,d])};
-const myRank=()=>rankOf(G.save.data.rank?.pts).i;
-const hi=()=>queue('hi',{v:PROTOCOL,n:S.name,look:look(G.save.data),rank:myRank(),...S.view&&{view:true}});
+const myRank=()=>rankOf(G.save.data.rank?.pts).i,myPr=()=>clamp(G.save.data.rank?.pr|0,0,10);
+const hi=()=>queue('hi',{v:PROTOCOL,n:S.name,look:look(G.save.data),rank:myRank(),pr:myPr(),...S.view&&{view:true}});
 // somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
 const playersLeft=()=>[...S.peers.values()].some(p=>!p.hi?.view),closed=()=>{net.leave();status('failed','closed')};
 const humans=()=>[...G.players.values()].filter(p=>!p.bot);
@@ -237,7 +237,7 @@ function admit(p){
  S.tr.send(frame(null,[['init',{world:G.world?.state?.()??null,mods:collect()}]]),p.id);S.waiting=false}
 function add(p,say){
  if(p.hi.view)return;
- const o=makePlayer({id:p.id,name:alone(nameOf(p.hi.n),[...G.players.values()].filter(x=>!x.bot).map(x=>x.name)),owner:p.id,look:{...p.hi.look},rank:p.hi.rank|0,alive:false});
+ const o=makePlayer({id:p.id,name:alone(nameOf(p.hi.n),[...G.players.values()].filter(x=>!x.bot).map(x=>x.name)),owner:p.id,look:{...p.hi.look},rank:p.hi.rank|0,pr:clamp(p.hi.pr|0,0,10),alive:false});
  o.p.set(0,-20,0);o.fresh=true;
  if(G.isHost&&G.players.size>=MAX){                  // a bot gives up its seat
   const b=[...G.players.values()].filter(x=>x.bot).sort((a,b)=>a.score-b.score)[0];
@@ -349,13 +349,17 @@ function item(p,t,raw,isHost,late){
  if(OWN(CONTROL,t)){
   const d=CONTROL[t](raw);if(d===undefined)return bad(p,2);
   if(HOST_CONTROL.has(t)&&!isHost)return soft(p);
-  if(t==='hi'){const fresh=!p.hi;p.hi||(p.hi=d);p.hi.rank=d.rank;if(fresh&&S.lobbied&&!S.on)who(p,'joined');if(fresh&&d.view)G.local('who',{name:'Somebody',what:'is watching'});if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}
+  if(t==='hi'){const fresh=!p.hi;p.hi||(p.hi=d);p.hi.rank=d.rank;p.hi.pr=d.pr;if(fresh&&S.lobbied&&!S.on)who(p,'joined');if(fresh&&d.view)G.local('who',{name:'Somebody',what:'is watching'});if(live()&&G.isHost)admit(p);else if(S.hold&&!S.tr.pub)tellLobby();if(!S.on)G.local('lobby')}
   else if(t==='lobby'){if(S.view&&!S.ran){if(!S.on){net.leave();status('failed','early')}return}if(!S.on&&!S.hold){S.lobby=true;S.nobots=!d.bots;S.opts=d.opts;S.level=d.level;S.map=d.map;S.size=d.size;kindOf(d);if(!S.lobbied)setTimeout(s=>{s.lobbied=true},1500,S);status('lobby');G.local('lobby')}}
   else if(t==='back'){if(S.on&&!S.tr.pub&&!duel())toLobby()}
   else if(t==='ready'){if(p.hi&&p.guard.rate('ready','')){p.ready=d.r;G.local('lobby')}}
   else if(t==='look'){
    if(!p.hi||!p.guard.rate('look',''))return;
    p.hi.look=d;const o=G.players.get(p.id);if(o){Object.assign(o.look,d);G.local('look',{id:p.id},p.id)}}
+  else if(t==='rank'){
+   if(!p.hi||!p.guard.rate('rank',''))return;
+   p.hi.rank=d.rank;p.hi.pr=d.pr;const o=G.players.get(p.id);if(o){o.rank=d.rank;o.pr=d.pr}
+   if(!S.on)G.local('lobby')}
   else if(t==='sync')applySync(d);
   // once from each host: it could otherwise start the nuke or rebuild the city again and again
   else if(live()&&!(p.gotInit>=(S.moved||0))){
@@ -525,11 +529,13 @@ const net=G.net={status:'off',why:'',error:'',last:'',MAX,blocked,
   if(c.length!==5||[...c].some(x=>!CODE.includes(x))){net.status='';status('failed','not found');return false}
   return enter('join',{code:c,link})},
  leave(){wish++;end();mark('');status('off')},
+ // tell the room about a new rank
+ ranked(){if(!S?.tr)return;queue('rank',{rank:myRank(),pr:myPr()});pump(true);if(!S.on)G.local('lobby')},
  // the lobby: who is in it, and what its host can do. null once the match runs
  get room(){
   if(!S?.tr||S.on||!S.hold&&!S.lobby)return null;
-  const host=S.tr.host,one=(id,h,me)=>({id,me,host:id===host,name:nameOf(h.n),look:h.look,rank:h.rank|0});
-  const people=[...S.view?[]:[one(S.tr.id,{n:S.name,look:look(G.save.data),rank:myRank()},true)],...[...S.peers.values()].filter(p=>p.hi&&!p.hi.view).map(p=>one(p.id,p.hi,false))],had=[];
+  const host=S.tr.host,one=(id,h,me)=>({id,me,host:id===host,name:nameOf(h.n),look:h.look,rank:h.rank|0,pr:clamp(h.pr|0,0,10)});
+  const people=[...S.view?[]:[one(S.tr.id,{n:S.name,look:look(G.save.data),rank:myRank(),pr:myPr()},true)],...[...S.peers.values()].filter(p=>p.hi&&!p.hi.view).map(p=>one(p.id,p.hi,false))],had=[];
   for(const p of people)had.push(p.name=alone(p.name,had));
   return{random:S.tr.pub,duel:duel(),horror:horror(),zombie:zombie(),cup:cup(),host:!!S.hold,bots:!S.nobots,opts:S.hold?myOpts():S.opts||FULL,level:S.hold?myLevel():S.level||'medium',map:S.map||'',size:S.hold?mySize():S.size||'l',full:people.length>=seats(),people:people.sort((a,b)=>b.host-a.host)}},
  start(){if(!S?.hold||duel()&&!S.peers.size)return;S.go=true;lead()},

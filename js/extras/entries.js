@@ -1,13 +1,16 @@
 // How somebody arrives: about a second of show around the spot, with a bang when it lands. It moves only the picture of a
 // monke, never the player.
 import { entry } from './models.js';
+import { fade, strike } from './grand.js';
 import { G } from '../core.js';
 
 export const LONG = 1.25;
+// the prestige ones are longer shows
+const LENS = { 7: 1.9, 8: 2.1, 9: 2.3 }, lenOf = i => LENS[i] || LONG;
 const clamp = k => k < 0 ? 0 : k > 1 ? 1 : k;
 const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
-const SOUND = [null, ['whistle', 'piano', .36], ['rebuild', 'pop', .45], ['fling', 'land', .7], ['tap', 'pop', .25], ['jet', 'land', .4], ['swell', 'pop', .35]];
-// k = 0..LONG seconds. off: where the monke is drawn from its real place, turned with its yaw, and whether it shows
+const SOUND = [null, ['whistle', 'piano', .36], ['rebuild', 'pop', .45], ['fling', 'land', .7], ['tap', 'pop', .25], ['jet', 'land', .4], ['swell', 'pop', .35], ['ex_dark', 'ex_casings', .5], ['ex_rift', 'ex_lock', 1.3], ['ex_sky', 'ex_smite', .62]];
+// t = seconds since it began. off: where the monke is drawn from its real place, turned with its yaw, and whether it shows
 const MOVE = [null,
   (o, t, off) => {
     const p = o.all, k = clamp(t / .36), out = ease((t - .45) / .6);
@@ -50,6 +53,75 @@ const MOVE = [null,
     o.lid.position.y = 4 + open * 3; o.lid.rotation.z = open * 5;
     off.hide = t < .38; off.y = Math.sin(clamp((t - .38) / .4) * Math.PI) * 1;
   },
+  // Blackout: dark for a blink, the cross finds the spot, a silent drop to one knee, casings round it
+  (o, t, off) => {
+    const dark = ease(t / .12) * (1 - ease((t - .95) / .35)), aim = ease(t / .45), out = ease((t - 1.55) / .35);
+    fade(o.dark, dark);
+    o.cross.scale.setScalar(1 + (1 - aim) * 2.2); o.cross.rotation.y = (1 - aim) * 2.4;
+    fade(o.cross, Math.min(1, t * 9) * (1 - out) * (t > .5 ? 1 : .6 + Math.sin(t * 60) * .4));
+    o.beam.visible = t < .52;
+    o.beam.scale.set(1 + (t > .42) * 3, 1, 1 + (t > .42) * 3);
+    for (let i = 0; i < 14; i++) {
+      const c = o['c' + i], from = .3 + (i % 7) * .07, s = t - from, a = i * 2.4, r = .65 + (i % 5) * .22;
+      // falls, jumps once, lies still
+      const fall = Math.max(0, 4 - 30 * s * s), hit = Math.sqrt(4 / 30), hop = s > hit ? Math.max(0, (s - hit) * 3.2 - (s - hit) ** 2 * 15) : 0;
+      c.visible = s > 0;
+      c.position.set(Math.cos(a) * r, .08 + (s < hit ? fall : hop), Math.sin(a) * r);
+      if (s < hit + .21) c.rotation.set(s * 14 + i, a, s * 9);
+      else c.rotation.set(0, a * 3, Math.PI / 2);
+    }
+    off.hide = t < .34; off.y = Math.max(0, 1 - ((t - .34) / .16) ** 2) * 4.5; off.kneel = t > .44 && t < 1.5;
+  },
+  // Time rift: the clock opens, he backs out of it, time rewinds, runs again, and he locks in facing front
+  (o, t, off) => {
+    const open = ease(t / .28), shut = ease((t - 1.6) / .4);
+    o.gate.scale.setScalar(Math.max(.01, open * (1 - shut) * (1 + Math.sin(clamp((t - .2) / .2) * Math.PI) * .12)));
+    o.gate.rotation.z = (1 - open) * -2;
+    // forward, back, forward
+    const run = t < .8 ? t : t < 1.05 ? .8 - (t - .8) * 2.6 : t - .9;
+    o.hm.rotation.z = -run * 13; o.hh.rotation.z = -run * 2.6 + 1;
+    o.swirl.material.uniforms.uT.value = run * (t > .8 && t < 1.05 ? 2.5 : 1);
+    o.motes.children.forEach((m, i) => {
+      const k = (i / 16 + run * .8) % 1, a = i * 2.4 + run * 2, r = 1.3 + k * 1.4;
+      m.position.set(Math.cos(a) * r, Math.sin(a) * r, .2 + k * .6); m.scale.setScalar(Math.max(.01, Math.sin(k * Math.PI) * 1.4)); m.rotation.y = a * 3;
+    });
+    const back = t < .8 ? ease((t - .3) / .45) : t < 1.05 ? 1 - ease((t - .8) / .22) * .75 : .25 + ease((t - 1.05) / .22) * .75;
+    off.z = -1.45 + back * 1.45; off.hide = t < .3;
+    off.turn = Math.PI * (1 - ease((t - 1.08) / .22));
+    if (t > .8 && t < 1.05) off.x = Math.sin(t * 90) * .09;
+    off.y = t < .8 ? Math.abs(Math.sin(back * Math.PI * 3)) * .14 : 0;
+    const lock = clamp((t - 1.3) / .45);
+    o.echo.scale.setScalar(.4 + lock * 3); o.echo.position.y = .15 + lock * .6; fade(o.echo, t > 1.3 ? 1 - lock : 0);
+  },
+  // Wrath of the gods: the sky opens, a hand of gold slams him down, light and lightning
+  (o, t, off) => {
+    const open = ease(t / .3), shut = ease((t - 1.75) / .5), drop = clamp((t - .4) / .22), lift = ease((t - 1.05) / .65);
+    const y = (1 - drop * drop * drop) * 3.4 + (t < .4 ? Math.sin(t * 9) * .08 : 0);
+    o.sky.scale.setScalar(Math.max(.01, open * (1 - shut))); o.sky.rotation.y = t * .7;
+    o.rays.material.uniforms.uT.value = t;
+    o.shaft.material.uniforms.uT.value = t;
+    fade(o.shaft, open * (1 - ease((t - 1.3) / .5)) * (t > .62 && t < .75 ? 1.6 : 1));
+    off.hide = t < .2; off.y = y; off.kneel = t > .6 && t < 1.75;
+    const squash = t > .62 ? Math.sin(clamp((t - .62) / .2) * Math.PI) : 0;
+    o.hand.position.set(0, (t < 1.05 ? y + (t < .62 ? 3.05 : 2.55 - squash * .2) : 2.55 + lift * 4), -lift * .6);
+    o.hand.rotation.x = -lift * .5;
+    o.hand.scale.set(1 + squash * .12, 1 - squash * .14, 1 + squash * .12).multiplyScalar(Math.max(.01, ease((t - .05) / .3) * (1 - ease((t - 1.55) / .3))));
+    for (let i = 0; i < 3; i++) {
+      const k = clamp((t - .62 - i * .09) / .55), w = o['w' + i];
+      w.visible = k > 0 && k < 1; w.scale.setScalar(.3 + (1 - (1 - k) ** 3) * (7 - i * 1.4)); fade(w, 1 - k);
+    }
+    const k = clamp((t - .62) / .5), r = .5 + (1 - (1 - k) ** 2) * 4.5;
+    o.wall.visible = k > 0 && k < 1; o.wall.scale.set(r, 1.8 * (1 - k * .6), r); o.wall.position.y = o.wall.scale.y / 2; fade(o.wall, 1 - k);
+    for (let i = 0; i < 5; i++) {
+      const b = o['b' + i], on = t > .6 && t < 1.15 && (Math.floor(t * 22) + i) % 3 != 0;
+      b.visible = on;
+      if (!on) continue;
+      const a = i * 1.26 + 1, far = 2 + (i % 3) * .7;
+      strike(b, { x: Math.cos(a) * 1.4, y: 6, z: Math.sin(a) * 1.4 }, { x: Math.cos(a) * far, y: 0, z: Math.sin(a) * far }, .13);
+    }
+    o.cracks.visible = t > .62;
+    o.cracks.scale.setScalar(.3 + ease((t - .62) / .15) * .7); fade(o.cracks, 1 - ease((t - 1.5) / .7));
+  },
 ];
 // the moment of each one, through G.fx: looks and noise only, nothing is broken or hurt
 const at_ = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 };
@@ -74,6 +146,10 @@ const BANG = [null,
   (fx, p) => { slam(fx, p, 5, '#b58cff', .2); if (near(p) > .6) fx.flash?.('#d9c2ff', .18); fx.confetti?.(up(p, 2), 60); shower(fx, p, 24, ['#b58cff', '#fff6a0'], .14, 10); },
   (fx, p) => { fx.explode?.(up(p, 1), 3.4); slam(fx, p, 9, '#ff8a1e', .6); shower(fx, p, 30, ['#ff8a1e', '#ffcb1f', '#3a2d44'], .2, 15); },
   (fx, p) => { fx.explode?.(up(p, 1.5), 2.4, { c: '#ffe27a', c2: '#c98a12' }); slam(fx, p, 7, '#ffcb1f', .35); shower(fx, p, 50, ['#ffcb1f', '#ffe27a', '#fff6a0'], .22, 13); fx.confetti?.(up(p, 2), 40); },
+  // Blackout lands quietly: no flash, only a low ring of dust
+  (fx, p) => { fx.ring?.(up(p, .15), 4, .5, '#4a3a66'); shower(fx, p, 10, ['#e8b23a', '#2a2a36'], .1, 6); },
+  (fx, p) => { slam(fx, p, 6, '#3df5ff', .25); fx.ring?.(up(p, 1.8), 4, .4, '#ffc766', 0); shower(fx, p, 30, ['#ffc766', '#b0662a', '#3df5ff'], .16, 10); },
+  (fx, p) => { fx.explode?.(up(p, .8), 3.6, { c: '#ffe27a', c2: '#ff8a1e' }); slam(fx, p, 12, '#ffd45a', .9); if (near(p) > .5) fx.flash?.('#fff0b0', .3); shower(fx, p, 60, ['#ffe27a', '#ffcb1f', '#fff6e6', '#ff3da5'], .24, 17); },
 ];
 
 // fx: gives G.fx, left out where there is no world to throw things into (the locker)
@@ -82,7 +158,7 @@ export function makeEntries(scene, fx) {
   function make(i) {
     const root = entry(i), o = { root };
     root.traverse(c => { if (c.name) o[c.name] ||= c; });
-    return { i, o, root, t: 0, id: null, off: { x: 0, y: 0, z: 0, hide: false }, sound: null, at: { x: 0, y: 0, z: 0 } };
+    return { i, o, root, t: 0, id: null, off: { x: 0, y: 0, z: 0, hide: false, turn: 0, kneel: false }, sound: null, at: { x: 0, y: 0, z: 0 } };
   }
   function done(n) {
     const e = on.splice(n, 1)[0];
@@ -105,12 +181,12 @@ export function makeEntries(scene, fx) {
     },
     step(e, t) {
       const off = e.off;
-      off.x = off.y = off.z = 0; off.hide = false;
+      off.x = off.y = off.z = off.turn = 0; off.hide = off.kneel = false;
       // the door stands behind the spot, so its place is set each time
       MOVE[e.i](e.o, t, off);
       if (e.i == 4) e.root.position.set(e.at.x - Math.sin(e.root.rotation.y) * .9, e.at.y, e.at.z - Math.cos(e.root.rotation.y) * .9);
       // everything goes small before it is taken away
-      e.root.scale.setScalar(e.size * (e.i == 1 || e.i == 3 ? 1 : Math.max(.01, Math.min(1, (LONG - t) / .22))));
+      e.root.scale.setScalar(e.size * (e.i == 1 || e.i == 3 ? 1 : Math.max(.01, Math.min(1, (lenOf(e.i) - t) / .22))));
     },
     update(dt) {
       for (let n = on.length; n--;) {
@@ -120,7 +196,7 @@ export function makeEntries(scene, fx) {
           e.sound?.(SOUND[e.i][1], e.at);
           if (fx?.()) BANG[e.i](fx(), e.at);
         }
-        if (e.t >= LONG) { done(n); continue; }
+        if (e.t >= lenOf(e.i)) { done(n); continue; }
         this.step(e, e.t);
       }
     },

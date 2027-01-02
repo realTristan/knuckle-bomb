@@ -130,6 +130,28 @@ const LIST = {
     hit: [['i_ruler', .6, .13, 6, 'fall'], ['i_pencil', .7, .12, 7, 'fall'], ['cube', 5, .07, 7, 'fall']], shed: ['cube', 1.4, .05, 1.4, 'still'] },
   'Gold finish': { pal: ['#fff3b0', '#ffc21f', '#a35a08'], m: 'i_star', r: .22, f: 'w', spin: 16, line: ['dash', { w: .9, full: 1 }], flash: 'i_star',
     hit: [['i_star', 4, .14, 6, 'fall'], ['a_coin', 2, .09, 6, 'fall'], ['ring', 1, 1.1]], shed: ['i_star', 1, .07, 1.4, 'fall'] },
+  // prestige
+  Biohazard: { pal: ['#f4ffb8', '#8dff1f', '#2c7a00'], mix: ['#8dff1f', '#ffd814'], m: 'p_drip', r: .22, f: '-y', path: 'wave', line: ['wave', { n: 2, amp: .09, w: .8 }], flash: 'p_bub',
+    hit: [['p_drip', 5, .11, 6, 'fall'], ['p_bub', 5, .14, 2.5, 'float'], ['splat', 1, 1.3], ['p_rat', .25, .17, 6, 'fall']], shed: ['p_bub', 2.6, .07, 1.4, 'float'] },
+  Viper: { pal: ['#eaffd0', '#17e070', '#04503a'], mix: ['#17e070', '#ffd21a', '#5affd0'], m: 'p_head', r: .3, path: 'wave', line: ['helix', { n: 2, amp: .11, w: .7 }], flash: 'p_jaw',
+    hit: [['p_head', 1, .22, 2, 'pop'], ['p_tail', 2, .14, 6, 'fall'], ['cube', 6, .07, 7, 'fall'], ['splat', .6, 1]], shed: ['cube', 2, .055, 1.4, 'sway'] },
+  Blackout: { pal: ['#ffd0d6', '#ff1f38', '#14101c'], m: 'p_glint', r: .16, spin: 22, line: ['dash', { w: .45, full: 1 }], flash: 'p_ring',
+    hit: [['p_ring', 1, .42, 0, 'pop'], ['p_blade', 2, .13, 7, 'fall'], ['spark', 6, 1, 16, 'out']], shed: ['p_glint', .8, .06, 1.4, 'pop'] },
+  Hellfire: { fire: 1, pal: ['#fff2a0', '#ff5a0a', '#2a1218'], m: 'p_skull', r: .26, path: 'wave', line: ['ribbon', { n: 3, gap: .08, w: .8 }], flash: 'p_flame',
+    hit: [['p_skull', .6, .19, 5, 'fall'], ['p_flame', 3, .18, 3, 'float'], ['p_chain', 2, .13, 7, 'fall'], ['hot', 3, .35, 3, 'float'], ['ring', 1, 1.2]], shed: ['p_flame', 3, .08, 1.4, 'float'] },
+  Kraken: { pal: ['#e0fffa', '#12e8d8', '#0a2a90'], mix: ['#12e8d8', '#ff4fd0', '#1538c0'], m: 'p_tent', r: .27, f: 'y', spin: 11, line: ['wave', { n: 2, amp: .14, w: 1 }], flash: 'p_keye',
+    hit: [['p_tent', 3, .17, 6, 'fall'], ['i_bubble', 5, .11, 3, 'float'], ['splat', 1, 1.5], ['p_keye', .35, .13, 5, 'fall']], shed: ['i_bubble', 2.6, .06, 1.4, 'float'] },
+  // prestige
+  Clockwork: { pal: ['#fff0c0', '#e0a436', '#5a3018'], m: ['q_cbig', 'q_csmall'], f: 'w', r: .24, spin: 13, step: 1, line: ['helix', { n: 2, amp: .13, w: .45, turns: 3 }], flash: 'q_cdial',
+    hit: [['q_csmall', 4, .11, 7, 'fall'], ['q_chand', 2, .17, 5, 'sway'], ['q_cdial', 1, .34, 0, 'pop']], shed: ['q_csmall', 1.2, .06, 1.4, 'fall'] },
+  Warlord: { pal: ['#fff0d0', '#ff4632', '#3a1414'], m: 'q_wskull', r: .25, path: 'hop', line: ['tear', { amp: .14, w: 1 }], flash: 'q_wspikes',
+    hit: [['q_wtrophy', 2, .13, 7, 'fall'], ['q_wspikes', 3, .11, 8, 'fall'], ['cube', 6, .09, 7, 'fall'], ['splat', .7, 1.2]], shed: ['cube', 2.4, .06, 1.4, 'fall'] },
+  Supernova: { fire: 1, pal: ['#fff3b0', '#ff7ae0', '#2a0f5e'], m: ['q_nsun', 'q_nplanet', 'q_nmoon'], r: .24, spin: 7, path: 'spiral', line: ['helix', { n: 3, amp: .15, w: .5 }], flash: 'q_nflare',
+    hit: [['q_nflare', 3, .17, 4, 'pop'], ['q_nmoon', 2, .09, 7, 'fall'], ['spark', 8, 1.1, 15, 'out'], ['ring', 1, 1.4]], shed: ['q_ncomet', 2, .09, 1.4, 'out'] },
+  Reaper: { pal: ['#e8fff4', '#6affc0', '#1a1e3a'], m: 'q_rsoul', r: .27, path: 'wave', line: ['wave', { n: 2, amp: .16, w: .6, full: 1 }], flash: 'q_rscythe',
+    hit: [['q_rscythe', 1, .4, 0, 'pop'], ['q_rsoul', 3, .15, 2, 'float'], ['puff', 3, .24, 2, 'float']], shed: ['q_rsoul', 1.5, .07, 1.4, 'float'] },
+  'Ape god': { pal: ['#fff6c0', '#ffc21f', '#b01c9a'], mix: ['#ffe27a', '#ff4fb0', '#ffffff'], m: 'q_amask', r: .34, line: ['ribbon', { n: 4, gap: .08, w: .6, full: 1 }], flash: 'q_ahalo',
+    hit: [['q_apalm', 1, .55, 0, 'drop'], ['q_ahalo', 1, .5, 0, 'pop'], ['q_awing', 4, .19, 3, 'sway'], ['ring', 1, 1.8], ['spark', 8, 1.2, 16, 'out']], shed: ['q_awing', 2, .09, 1.4, 'sway'] },
 };
 // by number, like ALL. Classic and skins without a line fire what the gun always fired
 export const AMMO = ALL.map(d => LIST[d.name] || null);

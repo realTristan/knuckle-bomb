@@ -3,7 +3,7 @@ import{KEYS as VARIANTS}from'../variants/list.js';
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=22;
+export const PROTOCOL=23;
 import{GOALS,RULE_IDS}from'../options.js';
 import{SKIES,DRAWN}from'../weather.list.js';
 import{MAPS}from'../maps/list.js';
@@ -163,8 +163,10 @@ const mapId=one([...MAPS,'den']);
 export const LEVELS=['easy','medium','hard'];                       // how good the bots of a room are
 const opts=shape({ups:bool,pows:bool,strk:bool,wild:bool,goal:x=>GOALS.includes(x)?x:undefined,sky:opt(one(SKIES)),kind:opt(one(['',...VARIANTS])),rule:opt(one(RULE_IDS)),hardcore:opt(bool)});   // see js/options.js
 export const CONTROL={
- hi:shape({v:int(0,999),n:name,look,rank:opt(int(0,7)),view:opt(bool)}),   // view: only watching, see net.js
+ hi:shape({v:int(0,999),n:name,look,rank:opt(int(0,7)),pr:opt(int(0,10)),view:opt(bool)}),   // view: only watching, see net.js
  look,
+ // my rank changed while in the room: a prestige
+ rank:shape({rank:int(0,7),pr:int(0,10)}),
  sync:shape({vs:opt(int(0,1e7)),wx:opt(one(DRAWN)),t:time,end:time,phase:one(['play','results']),rows:list(row,8),golden:nul(id),round:int(0,1e6),bots:bool,opts,level:one(LEVELS),map:mapId,want:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie','cup','den']))}),
  lobby:shape({bots:bool,opts,level:one(LEVELS),map:one(['',...MAPS]),size:one(SIZES),game:opt(one(['horror','zombie','cup','den']))}),
  // the room goes back to its lobby, and who is ready for the next one

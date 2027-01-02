@@ -6,6 +6,9 @@ import * as ranks from './ranks.js';
 import { themeOf } from './season.js';
 import * as stats from './stats.js';
 import { calm } from './comfort.js';
+import { PRESTIGE, ROMAN, MOST } from './prestige.js';
+import { strokes } from './numeral.js';
+import * as ps from './prestigeui.js';
 const { RANKS, SKINS, rankOf } = ranks;
 
 const LATE = 40, LEAVE = 60, WAIT = .5, COUNT = 1.2;
@@ -23,7 +26,34 @@ const num = n => Math.round(n).toLocaleString('en-US');
 const INK = '#1c1230';
 const CROWN = 'M15 17V6l5 4 4-7 4 7 5-4v11z', WINGS = 'M11 17 1 12l3 9-3 4 4 3-1 6 9-3zM37 17l10-5-3 9 3 4-4 3 1 6-9-3z';
 const STAR = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 18 : 24, a = i * Math.PI / 10; return `${(24 + Math.sin(a) * r).toFixed(1)} ${(24 - Math.cos(a) * r).toFixed(1)}`; }).join(' ');
-export function badge(i, step = 0) {
+// ---------- the frame of a prestige: richer in three stages, everything at X ----------
+const points = (n, out, inner, turn = 0) => Array.from({ length: n * 2 }, (_, i) => { const r = i % 2 ? inner : out, a = (i / n + turn) * Math.PI; return `${(24 + Math.sin(a) * r).toFixed(1)} ${(26 - Math.cos(a) * r).toFixed(1)}`; }).join(' ');
+const BURST = points(18, 25, 19), SPIKES = points(8, 25.5, 15, .125);
+const FEATHERS = 'M10 15-.5 9 2 17-1 20 2.500 24-.5 29 4 31.500 3 38 13 34zM38 15l10.500-6L46 17l3 3-3.500 4 3 5-4.500 2.500 1 6.500-10-4z';
+const gem = (x, y, c, r = 3) => `<path d="M${x} ${y - r}l${r} ${r}-${r} ${r}-${r}-${r}z" fill="${c}" stroke-width="1.100"/>`;
+function frame(pr) {
+  const [a, b, d] = PRESTIGE[pr].c, gold = '#ffcb1f', stage = pr == MOST ? 4 : Math.ceil(pr / 3);
+  let s = '';
+  if (stage == 4) s += `<polygon points="${BURST}" fill="${gold}"/><path d="${FEATHERS}" fill="#fff6d6"/>`;
+  if (stage == 3) s += `<polygon points="${SPIKES}" fill="${a}"/>`;
+  if (stage == 2 || stage == 3) s += `<path d="${WINGS}" fill="${stage == 3 ? b : a}" transform="translate(24 26) scale(1.04) translate(-24 -22)"/>`;
+  s += `<path d="M13 7H35L44 17V35L24 48.500 4 35V17z" fill="${pr == MOST ? b : pr == 8 ? b : a}"/>`;
+  s += `<path d="M15 10.500H33L40.500 19V33L24 44.500 7.500 33V19z" fill="${d}"/><path d="M16 12.500H32L38.500 20V32L24 42 9.500 32V20z" fill="none" stroke="${pr == MOST ? gold : b}" stroke-width="1.300"/>`;
+  // one, two or three gems in each stage
+  const n = pr == MOST ? 3 : (pr - 1) % 3 + 1, jewel = pr == MOST ? gold : stage > 1 ? '#fff' : a;
+  if (n > 1) s += gem(5, 26, jewel) + gem(43, 26, jewel);
+  if (n != 2) s += gem(24, 45.5, jewel, 3.5);
+  return s;
+}
+// the numeral on a small plate at the top
+function plate(pr) {
+  const [a] = PRESTIGE[pr].c, { d, w } = strokes(pr), half = w / 2 + 5;
+  return `<path d="M${24 - half} -.200H${24 + half}L${27 + half} 6.800 ${24 + half} 13.800H${24 - half}L${21 - half} 6.800z" fill="${INK}" stroke="${pr == MOST ? '#ffcb1f' : a}" stroke-width="1.500"/>`
+    + `<path d="${d}" transform="translate(${24 - w / 2} 3.100) scale(1 .74)" fill="none" stroke="#fff" stroke-width="2.100" stroke-linecap="round"/>`;
+}
+export const rankLabel = (i, step = 0, pr = 0) => (pr ? `Prestige ${ROMAN[pr]}, ` : '') + RANKS[i].name + (step ? ' ' + ['I', 'II', 'III'][step - 1] : '');
+export function badge(i, step = 0, pr = 0) {
+  pr = Math.max(0, Math.min(MOST, pr | 0));
   const { c, dark } = RANKS[i], gold = i == 7 ? '#ffcb1f' : c;
   let s = '';
   if (i >= 6) s += `<polygon points="${STAR}" fill="${gold}"/>`;
@@ -35,21 +65,27 @@ export function badge(i, step = 0) {
   if (i >= 2) s += `<rect x="17" y="35" width="14" height="5" rx="1.500" fill="${i >= 3 ? gold : '#fff'}"/>`;
   if (i >= 3) s += `<path d="${CROWN}" fill="#ffcb1f"${i == 7 ? ' transform="translate(-7.2 -3) scale(1.3)"' : ''}/>`;
   if (i >= 5) s += '<path d="M31 27.500 35 31.500 31 35.500 27 31.500z" fill="#fff"/>';
+  if (pr) s = frame(pr) + `<g transform="translate(24 27.500) scale(.66) translate(-24 -25)">${s}</g>`;
   if (step) {
     const w = step * 5 + 3, x = 24 - w / 2;
     s += `<rect x="${x - 1}" y="36" width="${w + 2}" height="12" rx="3" fill="${INK}"/><path d="${Array.from({ length: step }, (_, k) => `M${x + 4 + k * 5} 39v6`).join('')}M${x + 2} 39h${w - 4}M${x + 2} 45h${w - 4}" fill="none" stroke="#fff" stroke-width="1.800"/>`;
   }
-  return `<svg class="bdg" viewBox="-1 -1 50 50" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round" role="img" aria-label="${RANKS[i].name}">${s}</svg>`;
+  if (pr) s += plate(pr);
+  return `<svg class="bdg" viewBox="-1 -1 50 50" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round" role="img" aria-label="${rankLabel(i, step, pr)}">${s}</svg>`;
 }
 const svg = (html, c) => { const e = el('span', c); e.innerHTML = html; return e; };
 
 // ---------- who has which rank ----------
-export const mine = () => rankOf(data().rank?.pts);
+export const mine = () => {
+  const r = rankOf(data().rank?.pts), pr = data().rank?.pr | 0;
+  return { ...r, pr, label: (pr ? `Prestige ${ROMAN[pr]}, ` : '') + r.label };
+};
 const level = () => G.net?.level || data().set.bots;
 export const rankIx = p => p.id == G.me ? mine().i : p.bot ? ranks.botRank(p.name, level()) : p.rank | 0;
+export const prIx = p => p.id == G.me ? data().rank.pr | 0 : p.bot ? ranks.botPr(p.name, level()) : p.pr | 0;
 export function chip(b) {
   const r = mine();
-  b.innerHTML = badge(r.i, r.step);
+  b.innerHTML = badge(r.i, r.step, r.pr);
   b.append(el('span', '', r.name));
   b.setAttribute('aria-label', 'Rank: ' + r.label);
 }
@@ -98,6 +134,9 @@ let part = 'rank';
 const skinPic = i => pic(`gun:${data().load[0]}:${i}`, 116, 1);
 export function screen() {
   for (const b of sw.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v == part);
+  sw.classList.toggle('pr-ready', ranks.canPrestige(data()));
+  page.classList.toggle('pr-on', part == 'prestige');
+  if (part == 'prestige') { stopGuns(); page.querySelector('.scroll').replaceChildren(sw, ...ps.page()); return; }
   if (part == 'stats') { stopGuns(); page.querySelector('.scroll').replaceChildren(sw, ...stats.page()); return; }
   const d = data(), r = mine(), best = d.rank.best, you = el('div', 'you'), info = el('div'), ladder = el('ol', 'ladder'), runs = el('div', 'myruns'); let n = 0;
   stopGuns();
@@ -108,7 +147,12 @@ export function screen() {
   top.append(el('h3', '', r.label));
   info.append(top, bar, el('p', '', r.next ? `${r.next.need} more for ${r.next.label}` : 'Highest rank there is'));
   you.dataset.tip = num(r.pts) + ' points';
-  you.append(svg(badge(r.i, r.step)), info);
+  you.append(svg(badge(r.i, r.step, r.pr)), info);
+  if (ranks.canPrestige(d)) {
+    const go = el('button', 'btn yel pr-go', 'Prestige');
+    go.type = 'button'; go.dataset.snd = 'open'; go.onclick = openPrestige;
+    you.append(go);
+  }
   ladder.append(...RANKS.map((k, i) => {
     const li = el('li', (i == r.i ? 'at ' : '') + (i <= best ? 'got' : 'shut')), skin = i ? SKINS[i] : 0;
     li.append(svg(badge(i), 'face'), el('b', '', k.name));
@@ -137,6 +181,13 @@ export function screen() {
   page.querySelector('.scroll').replaceChildren(sw, you, ladder, ...past.children.length ? [past] : [], ...runs.children.length ? [runs] : [], counts());
 }
 
+// from anywhere: the Rank page at Prestige
+export function openPrestige() {
+  part = 'prestige';
+  if (G.screen == 'rank') screen(); else G.setScreen('rank');
+  page.querySelector('.scroll').scrollTop = 0;
+}
+
 // ---------- the panel on the results ----------
 // report: what the last match changed. show: where it is on its way up or down
 let report = null, show = null;
@@ -158,6 +209,13 @@ export function panel(box) {
     return li;
   }));
   box.replaceChildren(head, list);
+  // Kong reached and another prestige to be had: said once, when it happens
+  if (report.up == ranks.KONG && ranks.canPrestige(data())) {
+    const row = el('div', 'pr-tell'), go = el('button', 'btn yel', 'Prestige');
+    go.type = 'button'; go.dataset.snd = 'open'; go.onclick = openPrestige;
+    row.append(el('span', '', 'You can prestige now'), go);
+    box.insertBefore(row, list);
+  }
   show = { box, face, label, fill, t: report.seen || calm ? WAIT + COUNT : 0, shown: -1, heard: 0, up: report.seen };
   report.seen = true;
   count(0);
@@ -174,7 +232,7 @@ function count(raw) {
   const r = rankOf(n);
   if (q.shown >= 0 && performance.now() - q.heard > 70) { q.heard = performance.now(); G.audio?.play?.('tap', { own: 1, pitch: 1 + k }); }
   q.shown = n;
-  if (q.at !== r.label) { q.at = r.label; q.face.innerHTML = badge(r.i, r.step); q.label.textContent = r.label; }
+  if (q.at !== r.label) { q.at = r.label; q.face.innerHTML = badge(r.i, r.step, data().rank.pr); q.label.textContent = r.label; }
   q.fill.style.transform = `translateX(${(r.into - 1) * 100}%)`;
   if (report.up != null && r.i >= report.up && !q.party) celebrate(q);
 }
@@ -190,7 +248,8 @@ function celebrate(q) {
 // whatever opens waits until the new points have landed
 export const busy = () => G.screen == 'results' && !!show && show.t < WAIT + COUNT + (report.up != null ? 1.2 : 0);
 export function update(raw) {
-  if (G.screen == 'rank') drawGuns(raw); else stopGuns();
+  ps.update(raw);
+  if (G.screen == 'rank' || G.screen == 'prestige') drawGuns(raw); else stopGuns();
   if (G.screen == 'results' && show && !G.rsHold) count(raw);
 }
 
@@ -285,14 +344,15 @@ export function init(g, menu) {
   menu.append(page);
   // the header of this page goes when the bar moves in, so the switch is part of what scrolls
   sw = el('div', 'seg st-switch');
-  sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Rank or stats');
-  sw.innerHTML = '<div><button type="button" data-v="rank" data-snd="press">Rank</button><button type="button" data-v="stats" data-snd="press">Stats</button></div>';
+  sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Rank, prestige or stats');
+  sw.innerHTML = '<div><button type="button" data-v="rank" data-snd="press">Rank</button><button type="button" data-v="prestige" data-snd="press">Prestige</button><button type="button" data-v="stats" data-snd="press">Stats</button></div>';
   for (const b of sw.querySelectorAll('button')) b.onclick = () => {
     part = b.dataset.v; screen();
     page.querySelector('.scroll').scrollTop = 0;
     b.focus({ preventScroll: true });
   };
   stats.init();
+  ps.init(g, menu, { badge, open: openPrestige, redraw: screen });
   settle();
   addEventListener('pagehide', closing);
   // it was only put aside and came back

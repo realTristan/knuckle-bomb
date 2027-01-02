@@ -8,8 +8,10 @@ import { flier } from './weapons/shots.js';
 import { makeStage } from './locker.fire.js';
 import * as Ends from './skins/ends.js';
 import { MORE } from './guns/index.js';
-import { owns, owned, priceOf, streaks, wallet } from './road.js';
+import { owns, owned, priceOf, streaks, wallet, presOf } from './road.js';
 import { RANKS, tierOf } from './ranks.js';
+import { ROMAN } from './prestige.js';
+import { openPrestige } from './career.js';
 import { badge } from './career.js';
 import * as ups from './upgrades.js';
 import * as mastery from './mastery.js';
@@ -107,7 +109,10 @@ export const made = {};
 export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
-  // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own
+  // pets are built here, nothing to wait for. Entrances are sculpted, the piano is the weapon's own.
+  // The prestige ones of both are in a pack of their own
+  const grand = /^ex:(pet|entry):[789]$/.test(key);
+  if (grand) { if (packed('pres')) return true; need('pres'); return false; }
   if (key.startsWith('ex:entry')) {
     if (!packed('match')) { need('match'); return false; }
     if (key != 'ex:entry:1' || A.has('piano')) return true;
@@ -796,28 +801,31 @@ function openTab(k) {
     : k == 'fit' ? FITS.map((s, i) => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, owns('avatar', i) ? 'Yours' : s[2].skin ? 'Furs' : 'Outfits']).filter(q => owns('avatar', q[0]) || !SEASONAL.has('avatar:' + q[1])).sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1])
     : k == 'char' ? CHARS.map((s, i) => [i, s[0], 'char:' + i])
     : GUNS.map((g, i) => [i, WEAPONS[g].n, `gun:${g}:${skinOf(d, g)}`, 'gun:' + g, kindOf(g)]);
+  // what a prestige gives has its own heading at the end
+  const prOf = i => k == 'skin' ? presOf('skin', i) : k == 'fit' ? presOf('avatar', i) : 0;
+  for (const q of list) if (prOf(q[0])) q[4] = 'Prestige';
   const long = list.length > LONG, all = [];
-  if (long) list.sort((a, b) => k == 'gun' ? KINDS.indexOf(a[4]) - KINDS.indexOf(b[4]) : (a[4] < b[4]) - (a[4] > b[4]));
+  if (long) list.sort((a, b) => (a[4] == 'Prestige') - (b[4] == 'Prestige') || (a[4] == 'Prestige' ? prOf(a[0]) - prOf(b[0]) : k == 'gun' ? KINDS.indexOf(a[4]) - KINDS.indexOf(b[4]) : (a[4] < b[4]) - (a[4] > b[4])));
   let under;
   shots.clear();
   cards = list.map(([i, name, key, id, head]) => {
     if (long && head != under) all.push(el('h3', 'sect', under = head));
-    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), price = no && !tier && priceOf(id).toLocaleString('en-US');
+    const b = el('button', 'card'), no = !!id && !owns(...id.split(':')), tier = k == 'skin' && tierOf(i), pr = prOf(i), price = no && !tier && !pr && priceOf(id).toLocaleString('en-US');
     b.dataset.snd = no ? 'open' : 'equip';
     b.append(shots.pic(key), label(name));
     const s = el('span', 'cstat');
     if (tier) b.insertAdjacentHTML('beforeend', badge(tier));
     if (no) {
       b.classList.add('locked');
-      b.setAttribute('aria-label', tier ? `${name}, locked, reach ${RANKS[tier].name}` : `${name}, locked, ${price} bananas`);
-      s.innerHTML = tier ? LOCK : LOCK + BANANA;
-      s.append(tier ? 'Reach ' + RANKS[tier].name : price);
+      b.setAttribute('aria-label', pr ? `${name}, locked, Prestige ${ROMAN[pr]}` : tier ? `${name}, locked, reach ${RANKS[tier].name}` : `${name}, locked, ${price} bananas`);
+      s.innerHTML = tier || pr ? LOCK : LOCK + BANANA;
+      s.append(pr ? 'Prestige ' + ROMAN[pr] : tier ? 'Reach ' + RANKS[tier].name : price);
     }
     b.append(s);
     if (k == 'skin' && Ends.endOf(i)) b.dataset.tip = 'Own knockout';
     b._stat = s; b._no = no; b._i = i; b.dataset.id = i;
     // a locked one shows where it waits on the reward road, a rank one is tried on
-    b.onclick = () => !no ? choose(b) : tier ? tryOn(i) : G.rewards.open(id);
+    b.onclick = () => !no ? choose(b) : pr ? openPrestige() : tier ? tryOn(i) : G.rewards.open(id);
     all.push(b);
     return b;
   });
@@ -844,7 +852,11 @@ function openName() {
     : TITLES.map((t, i) => [i, t[0], ownsTitle(d, i), t[3]]);
   // those of a season show once they are yours
   const seen = list.filter(([, name, yours]) => yours || !SEASONAL.has(part + ':' + name));
+  let headed = false;
   cards = seen.map(([i, name, yours, need]) => {
+    const pr = presOf(part, i);
+    if (pr && !headed) { headed = true; all.push(el('h3', 'sect', 'Prestige')); }
+    if (pr) need = 'Prestige ' + ROMAN[pr];
     const b = el('button', 'card word'), s = el('span', 'cstat');
     if (part == 'tag') {
       const t = label(d.name);
@@ -852,16 +864,17 @@ function openName() {
       b.append(t, el('span', 'what', name));
     } else b.append(label(name));
     b.dataset.id = b._i = i; b._stat = s; b._no = !yours;
-    b.dataset.snd = yours ? 'equip' : part == 'tag' ? 'open' : 'error';
+    b.dataset.snd = yours ? 'equip' : part == 'tag' || pr ? 'open' : 'error';
     if (!yours) {
       b.classList.add('locked');
-      b.setAttribute('aria-label', `${name}, locked, ${need}${part == 'tag' ? ' bananas' : ''}`);
-      s.innerHTML = part == 'tag' ? LOCK + BANANA : LOCK;
+      b.setAttribute('aria-label', `${name}, locked, ${need}${part == 'tag' && !pr ? ' bananas' : ''}`);
+      s.innerHTML = part == 'tag' && !pr ? LOCK + BANANA : LOCK;
       s.append(need);
     }
     b.append(s);
     b.onclick = () => {
       if (yours) return rename(i);
+      if (pr) return openPrestige();
       if (part == 'tag') return G.rewards.open('tag:' + i);
       // a title is earned, its card says how: a shake of the head
       if (!calm) b.animate([{ translate: '-6px 0' }, { translate: '5px 0' }, { translate: '0 0' }], 220);
@@ -1237,13 +1250,14 @@ export function update(g, raw) {
   st.dance = null;
   if (M.mode == 'rest' && ex.dance) { st.play = 'dance'; st.dance = ex.dance; }
   if (M.mode == 'rest' && ex.fly) { st.play = null; st.move = 'jet'; }
+  if (ex.kneel) { st.play = 'dance'; st.dance = 'kneel'; }
   if (due) {
     if (M.mode == 'rest' && !startEnd(due)) fling(M, V(due.x * 10, 10, 2));
     due = null;
   }
   if (ending) endStep(raw);
   else {
-    M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide;
+    M.show.g.position.set(ex.x, ex.y - M.half, ex.z); M.show.g.visible = !ex.hide; M.show.g.rotation.y = ex.turn;
     M.show.tick(raw, st);
   }
   // its mesh was still on the way

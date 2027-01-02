@@ -7,6 +7,7 @@
 import * as CORE from './core.js';
 import { POWERS } from './powers.js';
 import { tierOf } from './ranks.js';
+import { ALL } from './skins/index.js';
 import { GOLD, goldOf } from './skins/i.gold.js';
 import { STYLES, TITLES } from './names.js';
 import * as season from './season.js';
@@ -25,16 +26,19 @@ const FIRST = 40, LAST = 50000, LAST_KEY = 'nukelauncher', LAST_ID = 'gun:' + LA
 
 const hash = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return 1 + h % 99; };
 const rank = (k, x) => x?.rank ?? RANK[k] ?? hash(k);
-// rank skins are not on the road, only a rank gives them
+// which prestige gives it, 0 for everything else. Nothing else opens those
+export const presOf = (kind, key) => (kind == 'skin' ? ALL[key]?.pres : kind == 'avatar' ? FITS[key]?.[2].pres : kind == 'tag' ? STYLES[key]?.[6]
+  : kind == 'title' ? TITLES[key]?.[1] == 'pr' && TITLES[key][2] : LISTS[kind]?.[key]?.[2]) | 0;
+// rank and prestige skins are not on the road
 const place = l => l.map((s, i) => [i, s]).filter(([i]) => l != SKINS || !tierOf(i) && (!CORE.SHELF || CORE.SHELF.includes(i))).sort((a, b) => a[1][1] - b[1][1] || a[0] - b[0]);
 // [kind, key, name] of everything there is, each kind from common to special
 function everything() {
   const by = (kind, o, keys) => keys.map(k => ({ kind, key: k, name: o[k].n, r: rank(k, o[k]) })).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
-  const flat = (kind, l) => place(l).map(([i, s]) => ({ kind, key: String(i), name: s[0] }));
+  const flat = (kind, l) => place(l).filter(([i]) => !presOf(kind, i)).map(([i, s]) => ({ kind, key: String(i), name: s[0] }));
   return [by('gun', WEAPONS, GUNS), flat('skin', SKINS), flat('avatar', FITS), flat('tag', STYLES), by('power', POWERS, Object.keys(POWERS)),
     by('streak', WEAPONS, Object.keys(WEAPONS).filter(k => WEAPONS[k].power)),
     // dances, trails and the like, without the plain one at 0
-    ...EXTRA.map(kind => LISTS[kind].map(([name, r], i) => ({ kind, key: String(i), name, r })).slice(1).sort((a, b) => a.r - b.r))].map(l => l.filter(x => !START.includes(x.kind + ':' + x.key) && x.kind + ':' + x.key != LAST_ID && !season.SEASONAL.has(x.kind + ':' + x.name)));
+    ...EXTRA.map(kind => LISTS[kind].map(([name, r], i) => ({ kind, key: String(i), name, r })).slice(1).filter(x => !presOf(kind, x.key)).sort((a, b) => a.r - b.r))].map(l => l.filter(x => !START.includes(x.kind + ':' + x.key) && x.kind + ':' + x.key != LAST_ID && !season.SEASONAL.has(x.kind + ':' + x.name)));
 }
 // Every kind is spread over the whole road, short lists a little towards the start, and never the same kind twice in a row
 // while there is another way
@@ -85,6 +89,8 @@ export const owns = (kind, key, gun) => {
   const d = G.save.data, tier = kind == 'skin' && tierOf(key);
   // the gold finish belongs to one gun at a time, and only its splats give it
   if (kind == 'skin' && +key === GOLD) return !!gun && goldOf(d, gun);
+  const pr = presOf(kind, key);
+  if (pr) return (d.rank?.pr | 0) >= pr; // not even the secret code
   // a rank skin is yours once you have been there
   return tier ? (d.rank?.best | 0) >= tier : d.all === true || d.own.includes(kind + ':' + key); // the secret code opens no rank skin
 };

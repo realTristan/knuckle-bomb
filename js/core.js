@@ -75,7 +75,9 @@ export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,
  ['Yeti',36,{c:'#bfe4ff',top:3.5}],['Vampire',50,{c:'#c1143c',top:3.35}],['Mummy',12,{c:'#e0d3ac',top:3.15}],['Samurai',75,{c:'#c2262e',top:3.75}],['Astronaut chef',57,{c:'#ff6a1e',top:3.95}],['Beekeeper',29,{c:'#ffcb1f',top:3.45}],
  ['Disco ball head',86,{c:'#ff8ad4',top:3.65}],['Cardboard robot',4,{c:'#c99a5b',top:3.6}],['Scarecrow',21,{c:'#f0cd5e',top:3.75}],['Snow globe',65,{c:'#d6f1ff',top:3.5}],['Cursed plush',43,{c:'#f29ab4',top:3.2}],['Statue',93,{c:'#b9bdca',top:3.1}],
  // the furs of the seasons, see js/season.js
- ...SEASON_FURS.map(([n,,c])=>fur(n,101,c[0]))];
+ ...SEASON_FURS.map(([n,,c])=>fur(n,101,c[0])),
+ // outfits 59 to 68, one for each prestige, see js/prestige.js: tools/wear_av.js, js/avatars.data.js
+ ['Hazmat',102,{c:'#a8ff3d',top:3.6,pres:1}],['Cobra king',102,{c:'#0f8f6a',top:3.6,pres:2}],['Hitman',102,{c:'#2a2a36',top:3.6,pres:3}],['Demon',102,{c:'#b3121f',top:3.6,pres:4}],['Kraken',102,{c:'#5a3dff',top:3.6,pres:5}],['Clockmaker',102,{c:'#b0662a',top:3.8,pres:6}],['Warlord',102,{c:'#ff4632',top:4,pres:7}],['Star eater',102,{c:'#ff7ae0',top:3.75,pres:8}],['Reaper',102,{c:'#4a5a8c',top:3.75,pres:9}],['Ape god',102,{c:'#ffe27a',top:4.35,pres:10}]];
 // the place of the mesh somebody wears
 export const meshFit=f=>FITS[f]?.[2].skin?0:f;
 export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Demo','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Zen','#1fa35a',3.6],['Deadeye','#d9a11f',3.3],['Feral','#86d11f',3.2]];

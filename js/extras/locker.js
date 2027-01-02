@@ -1,7 +1,9 @@
 // The Extras tab of the locker: dances, trails, entrances, pets and kits, each shown on the monke on the stage.
 import * as THREE from 'three';
 import { FITS, SKINS, skinOf } from '../core.js';
-import { owns, priceOf } from '../road.js';
+import { owns, priceOf, presOf } from '../road.js';
+import { ROMAN } from '../prestige.js';
+import { openPrestige } from '../career.js';
 import { LISTS, KITS, danceKey } from './list.js';
 import { keyOf } from '../keys.js';
 import { art } from './pics.js';
@@ -20,7 +22,7 @@ const el = (t, c, txt) => {
 export function makeExtras(api) {
   const { G } = api, row = el('div', 'ex-parts');
   let part = 'dance', cards = [], kit = 0, scene = null, trails = null, entries = null, pets = [], pet = null, t = 0, due = 0, again = 0, on = false;
-  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false };
+  const out = { x: 0, y: 0, z: 0, hide: false, dance: null, fly: false, turn: 0, kneel: false };
   row.hidden = true;
   for (const [k, n] of PARTS) {
     const b = el('button', 'slot ex-part', n);
@@ -60,16 +62,16 @@ export function makeExtras(api) {
     refresh();
   }
   function card(i, name) {
-    const b = el('button', 'card ex-card'), s = el('span', 'cstat'), no = !has(part, i);
+    const b = el('button', 'card ex-card'), s = el('span', 'cstat'), no = !has(part, i), pr = presOf(part, i);
     b.append(art(part, i, api.pics.pic), el('span', 'cname', name), s);
     b.dataset.snd = no ? 'open' : 'equip'; b.dataset.id = i;
     if (no) {
       b.classList.add('locked');
-      b.setAttribute('aria-label', `${name}, locked, ${price(part, i)} bananas`);
-      s.innerHTML = api.LOCK + api.BANANA;
-      s.append(price(part, i));
+      b.setAttribute('aria-label', `${name}, locked, ${pr ? 'Prestige ' + ROMAN[pr] : price(part, i) + ' bananas'}`);
+      s.innerHTML = api.LOCK + (pr ? '' : api.BANANA);
+      s.append(pr ? 'Prestige ' + ROMAN[pr] : price(part, i));
     }
-    b.onclick = () => no ? G.rewards.open(part + ':' + i) : wear(i);
+    b.onclick = () => !no ? wear(i) : pr ? openPrestige() : G.rewards.open(part + ':' + i);
     b._i = i; b._no = no; b._stat = s;
     return b;
   }
@@ -97,7 +99,9 @@ export function makeExtras(api) {
     on = true; t = 0; again = 0;
     api.pics.clear();
     cards = part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => card(i, n));
-    api.cards.replaceChildren(...cards);
+    // those of a prestige last, under their own heading
+    const first = part == 'kit' ? null : cards.find(b => presOf(part, b._i));
+    api.cards.replaceChildren(...cards.flatMap(b => b == first ? [el('h3', 'sect', 'Prestige'), b] : [b]));
     api.cards.scrollTop = 0;
     trails?.clear(); entries?.clear();
     refresh();
@@ -130,7 +134,7 @@ export function makeExtras(api) {
   // ---------- on the stage ----------
   // stage: the scene, at: where the monke stands (feet). Returns how to draw him
   function tick(dt, stage, at) {
-    out.x = out.y = out.z = 0; out.hide = false; out.dance = null; out.fly = false;
+    out.x = out.y = out.z = out.turn = 0; out.kneel = false; out.hide = false; out.dance = null; out.fly = false;
     if (!on) return out;
     if (!scene) { scene = stage; trails = makeTrails(scene); entries = makeEntries(scene); }
     t += dt;
@@ -141,10 +145,10 @@ export function makeExtras(api) {
       if ((due -= dt) <= 0) { due = everyOf(trail); trails.emit(trail, at.x + .45, at.y + out.y + 1.2, at.z - .3, 4.5, 0, 1.2, 1.2); }
     }
     trails.update(dt);
-    if (ent && (again -= dt) <= 0) { again = 2.4; entries.play(ent, 'me', at.x, 0, at.z, .3, (n, p) => G.audio?.play?.(n, { own: 1, vol: .5 })); }
+    if (ent && (again -= dt) <= 0) { again = 2.8; entries.play(ent, 'me', at.x, 0, at.z, .3, (n, p) => G.audio?.play?.(n, { own: 1, vol: .5 })); }
     entries.update(dt);
     const o = entries.off('me');
-    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; }
+    if (o) { out.x = o.x; out.y = o.y; out.z = o.z; out.hide = o.hide; out.turn = o.turn; out.kneel = o.kneel; }
     if (pet?.kind != kind) {
       if (pet) scene.remove(pet.g);
       pet = kind ? pets[kind] ||= makePet(kind) : null;
