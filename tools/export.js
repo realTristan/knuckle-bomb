@@ -179,10 +179,12 @@ function readOld(src){
  for(const k in meta)if(k[0]!='_'){data[k]={};for(const f of FIELDS)if(meta[k][f])data[k][f]=bin.subarray(meta[k][f][0],meta[k][f][0]+meta[k][f][1])}
  return{meta,data};
 }
+// the page's code is TypeScript in a package that is not a module: translated here
+const tsModule=f=>import('data:text/javascript,'+encodeURIComponent(require('esbuild').transformSync(fs.readFileSync(f,'utf8'),{loader:'ts',format:'esm'}).code));
 async function read(){
  if(!fs.existsSync(FILE))return{meta:{_A:{},_G:{},_R:{}},data:{}};
  const src=fs.readFileSync(process.env.OLD||FILE,'utf8');if(src.startsWith('window.'))return readOld(src);
- const A=JSON.parse(src.slice(src.indexOf('{')).replace(/;\s*$/,'')),{unpack}=await import('../src/unpack.ts'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
+ const A=JSON.parse(src.slice(src.indexOf('{')).replace(/;\s*$/,'')),{unpack}=await tsModule('../src/unpack.ts'),meta={_A:A.boxes,_G:A.grips,_R:{}},data={};
  const buf=t=>Buffer.from(t.buffer,t.byteOffset,t.byteLength);
  for(const k in A.mesh){const[pack,o,n,t,ink,l,fk,mx,,,,,s]=A.mesh[k],b=A._bin?.[pack]||((A._bin||={})[pack]=zlib.gunzipSync(fs.readFileSync(path.join(DIR,A.packs[pack][0])))),u=unpack(b,o,{n,t,l,s});
   meta[k]={n,t,k:ink,mx};data[k]={};for(const f of FIELDS)if(u[f])data[k][f]=buf(u[f]);if(s)meta._R[k]={bones:A.rigs[s-1]}}

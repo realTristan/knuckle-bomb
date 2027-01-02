@@ -529,7 +529,12 @@ function think(z, dt) {
         top <= (z.k == 'stilts' && !(z.off & 1) ? 2.75 : 1.15) &&
         !W.solid(x, z.p.y + top + 1.5, zz)
       ) {
-        z.p.y += top;
+        // those on four legs leap it
+        if (K.hound) {
+          v.y = 9.5;
+        } else {
+          z.p.y += top;
+        }
       } else if (up < 1.2 && !W.solid(x, z.p.y + 0.5, zz) && !W.solid(x, z.p.y + 1.3, zz)) {
         // a thing, no blocks: round it, not over it
         if (b.sideT <= t) {

@@ -75,16 +75,19 @@ export function rayPlayer(o, d, p, pad, out) {
     return out.t >= 0;
   }
   // some zombies are shaped otherwise: balls [height, radius, side], top = where the head is (zombies/kinds.js)
-  const s = p.scale;
-  let t = ball(o, d, p.p.x, p.p.y + (p.top || 2.3) * s, p.p.z, (p.headR || 0.7) * s + pad),
+  const s = p.scale,
+    hx = p.headZ ? -Math.sin(p.yaw) * p.headZ * s : 0,
+    hz = p.headZ ? -Math.cos(p.yaw) * p.headZ * s : 0;
+  let t = ball(o, d, p.p.x + hx, p.p.y + (p.top || 2.3) * s, p.p.z + hz, (p.headR || 0.7) * s + pad),
     head = t >= 0;
-  for (const [y, r, x = 0] of p.balls || BODY) {
+  // z: forward, for the long ones on four legs
+  for (const [y, r, x = 0, z = 0] of p.balls || BODY) {
     const u = ball(
       o,
       d,
-      x ? p.p.x - Math.cos(p.yaw) * x * s : p.p.x,
+      p.p.x - (x ? Math.cos(p.yaw) * x * s : 0) - (z ? Math.sin(p.yaw) * z * s : 0),
       p.p.y + y * s,
-      x ? p.p.z + Math.sin(p.yaw) * x * s : p.p.z,
+      p.p.z + (x ? Math.sin(p.yaw) * x * s : 0) - (z ? Math.cos(p.yaw) * z * s : 0),
       r * s + pad,
     );
     if (u >= 0 && (t < 0 || u < t - 0.12)) {

@@ -280,7 +280,7 @@ export default {
   wave: 8,
   sign: '#c3a6ff',
   skin: ['#8e90b4', '#767a9f'],
-  kinds: ['digger', 'ghost'],
+  kinds: ['digger', 'ghost', 'dog', 'wolf'],
   // churchyard wall: iron spikes, and a candle somebody left on every third stretch
   top(b, x, l, n) {
     b.box(TRIM, l, 0.18, 1, x, 3.06, 0, 0.03);

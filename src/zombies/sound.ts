@@ -13,6 +13,99 @@ const MOANS: [string, number[], number][] = [
   ['uaua', [112, 140, 100, 130], 1.2],
 ];
 export default {
+  // the dogs and the wolf: a rattle low in the throat
+  zombie_growl: {
+    sound({ take }) {
+      take(
+        'z growl',
+        0.95,
+        (p) => {
+          p.say('oao', [82, 96, 74], 0.75, 1, { rough: 1, breath: 0.35, size: 0.75 });
+          p.say('uu', [55, 62, 48], 0.75, 0.5, { rough: 1, size: 0.7 });
+        },
+        0.85,
+        { takes: 3, wild: 0.1 },
+      );
+    },
+    limits: { lim: [0.5, 2], loud: 0.75, reach: 14, prio: 1.5 },
+  },
+  // two sharp ones
+  zombie_bark: {
+    sound({ take }) {
+      take(
+        'z bark',
+        0.55,
+        (p) => {
+          for (const [dl, f] of [
+            [0, 330],
+            [0.2, 300],
+          ]) {
+            p.say('ao', [f, f * 1.35, f * 0.65], 0.13, 1, { dl, rough: 0.75, breath: 0.25, size: 0.85 });
+            p.struck('log', 190, 0.35, { dl, d: 0.25 });
+          }
+        },
+        0.95,
+        { takes: 3, wild: 0.1 },
+      );
+    },
+    limits: { lim: [0.12, 3], loud: 0.95, reach: 22, prio: 2.5 },
+  },
+  // long and up, hanging there, falling away
+  zombie_howl: {
+    sound({ take, dip }) {
+      take(
+        'z howl',
+        2.2,
+        (p) => {
+          p.say('uooou', [190, 390, 430, 415, 260], 1.9, 1, { rough: 0.25, breath: 0.25, size: 0.9 });
+          p.say('uouu', [188, 300, 322, 200], 1.6, 0.45, { dl: 0.25, rough: 0.35, size: 0.8 });
+          p.room('hall', 0.4);
+        },
+        1.2,
+        { takes: 2, wild: 0.04 },
+      );
+      dip(0.5, 1.2);
+    },
+    limits: { lim: [0.6, 2], loud: 1.1, reach: 40, prio: 4 },
+  },
+  // hurt: a small high one
+  zombie_whimper: {
+    sound({ take }) {
+      take(
+        'z whimper',
+        0.4,
+        (p) => {
+          p.struck('flesh', 210, 0.8, { d: 0.5 });
+          p.say('ie', [560, 720, 430], 0.2, 0.75, { rough: 0.35, size: 1.2 });
+        },
+        0.75,
+        { takes: 4, wild: 0.12 },
+      );
+    },
+    limits: { lim: [0.15, 3], loud: 0.8, reach: 15, prio: 1.5 },
+  },
+  // and the last one: a yelp that sags, then the bits
+  zombie_yelp: {
+    sound({ take }) {
+      take(
+        'z yelp',
+        1.1,
+        (p) => {
+          p.say('iau', [760, 520, 250, 160], 0.55, 1, { rough: 0.45, breath: 0.35, size: 1.1 });
+          for (const [t, f] of [
+            [0.42, 170],
+            [0.55, 130],
+            [0.68, 220],
+          ]) {
+            p.struck('flesh', f, 0.6, { dl: t });
+          }
+        },
+        0.95,
+        { takes: 3, wild: 0.09 },
+      );
+    },
+    limits: near,
+  },
   zombie_moan: {
     sound({ take, streak }) {
       const n = (streak(0) * 3) % MOANS.length,

@@ -45,6 +45,12 @@ const SK = [
   'needle',
   'inject',
   'pound',
+  'snap',
+  'hop',
+  'crouch',
+  'pounce',
+  'land',
+  'howl',
 ]; // the place in this list goes over the network
 const LONG = {
   throw: 1,
@@ -72,6 +78,12 @@ const LONG = {
   needle: 1.2,
   inject: 3,
   pound: 1.5,
+  snap: 1,
+  hop: 0.45,
+  crouch: 0.85,
+  pounce: 0.6,
+  land: 0.6,
+  howl: 1.6,
 }; // seconds
 // look2.js draws by sp too: when the case is gone from the hand, how deep the digger is, how faint the ghost
 const LET = 0.6,
