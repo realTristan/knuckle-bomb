@@ -32,17 +32,20 @@ function simplify(S,r,tris){
  const q=r.W?1:.5,I=new Uint32Array(r.I0),[k]=S.simplifyWithUpdate(I,P,3,at,step,[.1,.1,.1,q,q,q,.2,...extra.map(()=>.25)],new Uint8Array(r.K0),Math.round(tris)*3,1,[]);
  return fitted(P,at,step,r,I.slice(0,k));
 }
+// a corner that moved takes no colour its loose piece never had, or thin pieces get green and blue fringes
 function fitted(P,at,step,r,I){
- const N0=Float32Array.from(r.N0),C0=Float32Array.from(r.C0);
- for(const i of new Set(I)){const a=at.subarray(i*step),l=Math.hypot(a[0],a[1],a[2])||1;for(let j=0;j<3;j++){N0[i*3+j]=a[j]/l;C0[i*3+j]=Math.min(1,Math.max(0,a[3+j]))}}
+ const N0=Float32Array.from(r.N0),C0=Float32Array.from(r.C0),up=new Int32Array(P.length/3).map((_,i)=>i),find=i=>{while(up[i]!=i)i=up[i]=up[up[i]];return i},span=new Map();
+ for(let i=0;i<r.I0.length;i+=3){const a=find(r.I0[i]);up[find(r.I0[i+1])]=a;up[find(r.I0[i+2])]=a}
+ for(const i of r.I0){const k=find(i);let q=span.get(k);if(!q)span.set(k,q=[1,1,1,0,0,0]);for(let j=0;j<3;j++){const v=r.C0[i*3+j];if(v<q[j])q[j]=v;if(v>q[j+3])q[j+3]=v}}
+ for(const i of new Set(I)){const a=at.subarray(i*step),l=Math.hypot(a[0],a[1],a[2])||1,q=span.get(find(i));for(let j=0;j<3;j++){N0[i*3+j]=a[j]/l;C0[i*3+j]=Math.min(q[j+3],Math.max(q[j],a[3+j]))}}
  return{...r,P0:P,N0,C0,I};
 }
 // slims a mesh to the triangles asked for, and looks at it (ragged.js). One that comes out ragged gets more of them, up to
-// twice as many, a zombie a third more because many stand about at once
+// twice as many. A big part of a zombie a third more, because many stand about at once
 const GOOD=2.5;
 function slim(S,r,tris,zombie){
  const box=boxOf(r.P0),want=shots(r.P0,r.C0,r.I0,box);let best;
- for(const more of zombie?[1,1.15,1.33]:[1,1.2,1.45,1.7,2]){
+ for(const more of zombie?tris<600?[1,1.33,1.7,2.2]:[1,1.15,1.33]:[1,1.2,1.45,1.7,2]){
   for(const f of zombie?[fit,simplify]:[simplify]){const q=f(S,r,tris*more);q.bad=apart(want,shots(q.P0,q.C0,q.I,box));if(!best||q.bad<best.bad*(best.I.length<q.I.length*.95?.85:1))best=q}
   if(best.bad<GOOD||best.I.length>=r.I0.length*.95)break;
  }
