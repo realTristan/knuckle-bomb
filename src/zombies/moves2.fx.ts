@@ -1,5 +1,7 @@
 // What the later kinds make seen and heard: what they throw and leave behind, the moment something comes off,
 // and pie in the face. Read from z.sk, z.off and what everybody keeps, so it is the same on every screen.
+// Effects, sounds and what flies or lies for the later kinds (moves2.ts), on every page; said() shows what the host
+// sent with 'zfx'. Changes nothing of the game. Called through moves2.ts.
 import * as THREE from 'three';
 import { V, rr, pick } from '../core.ts';
 import { toy } from '../weapons/util.ts';
@@ -394,6 +396,7 @@ function pie() {
 }
 
 // ---------- what the host said
+/** An effect the host asked for (zfx). */
 export function said(d) {
   const z = d.id != null && G.zombies.get(d.id);
   const p = d.p && V(...d.p);
@@ -438,10 +441,12 @@ export function said(d) {
     play('crate', { p, pitch: 2.4 });
   }
 }
+/** Shows an explosion of a thrown thing. */
 export function blast(p, r) {
   G.fx?.explode?.(p, r);
   G.fx?.shake?.(0.25);
 }
+/** Shows what hit the ground. */
 export function splat(q) {
   if (q.k == 'pie') {
     scatter(q.to, 0.5, 14, ['#fff6e6', '#f0dcb4', '#d9a05a'], 4);
@@ -452,9 +457,11 @@ export function splat(q) {
   play('zombie_splash', { p: q.to, pitch: q.k == 'pie' ? 1.3 : 2 });
 }
 
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   G = g;
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   views = new WeakMap();
   if (root) {
@@ -464,6 +471,7 @@ export function clear() {
     face.hidden = true;
   }
 }
+/** Every frame: what flies and lies, and the effects of the later kinds. */
 export function update() {
   if (!G.zombies?.on) {
     return;

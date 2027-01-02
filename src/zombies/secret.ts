@@ -3,6 +3,10 @@
 // everybody has a special weapon that hits zombies much harder, until the game ends. The host checks every step and
 // says the whole state (zsec), so anybody can go on as the host. Use on the radio always answers: it says the step
 // again and shows where to go next.
+// Called by zombies.ts: init, update, start (first wave), onBreak, clear, reset, snapshot, restore; shop's hands() asks
+// prompt() and use(); weapons ask boost(). State: S (step), seen (last said), at (places), view (models).
+// The radio, lamps and things stand at places every page works out the same way (layout, after the shop has placed itself).
+// Careful: S is replaced by every 'zsec'; compare with `seen`, not with S. clear() must reset all timers.
 import * as THREE from 'three';
 import { V, arr, rng, WEAPONS } from '../core.ts';
 import { Batch, mats } from '../world/build.ts';
@@ -46,6 +50,7 @@ const A = V(),
 
 // n: 0 nothing yet, 1 lamps, 2 things, 3 the order, 4 done. i: which lamps or things, j: how far in the order
 const prize = () => PRIZES[S.s % PRIZES.length];
+/** How much harder weapon w hits (the prize of the secret). */
 export const boost = (w) => (S?.n == 4 && w === prize() ? BOOST : 1);
 
 // ---------- the host ----------
@@ -53,6 +58,7 @@ export const boost = (w) => (S?.n == 4 && w === prize() ? BOOST : 1);
 function say(e, more?) {
   G.send('zsec', { s: S.s, n: S.n, i: S.i, j: S.j, l: S.l.slice(), e, ...more });
 }
+/** Host: a new secret for this run. */
 export function start() {
   if (!api.rules()) {
     return;
@@ -304,7 +310,9 @@ const near = (me) =>
   !!S && !!at && Math.hypot(me.p.x - at.radio.x, me.p.z - at.radio.z) < REACH && Math.abs(me.p.y - at.radio.y) < 2.5;
 // what use would do here, for the hint and the touch button
 const PROMPTS = ['Radio', 'Show me', 'Show me', 'Play again', 'Play', 'Take it'].map((text) => ({ key: 'E', text }));
+/** The key hint at the radio, or null. */
 export const prompt = (me) => (near(me) ? PROMPTS[S.n == 4 && !me.load.includes(prize()) ? 5 : S.n] : null);
+/** The own player uses the radio. */
 export function use(p) {
   // a hop and a click at once, whatever the host says a moment later
   hopT = G.time;
@@ -699,6 +707,7 @@ function draw() {
   row.setAttribute('aria-label', `${WORDS[S.n]} ${j}/${of}`);
   row.innerHTML = icons.join('');
 }
+/** Every frame. */
 export function update() {
   const m = G.world?.map;
   if (!S || !m || !mats.decor || !shop.spot()) {
@@ -722,6 +731,7 @@ export function update() {
 }
 
 // ---------- late joiners ----------
+/** For a late joiner or a new host. */
 export function snapshot() {
   if (!S) {
     return null;
@@ -735,6 +745,7 @@ export function snapshot() {
     at: at ? [at.radio, ...at.lamps, ...at.things].map((q) => [...arr(q), +q.yaw.toFixed(3)]) : null,
   };
 }
+/** Takes over what the host had; checks every field, it comes from another machine. */
 export function restore(s) {
   const int = (x, hi) => (Number.isInteger(x) && x >= 0 && x <= hi ? x : 0);
   if (!s || typeof s !== 'object' || !Array.isArray(s.l)) {
@@ -754,6 +765,7 @@ export function restore(s) {
 }
 
 // ---------- module ----------
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   unbuild();
   S = seen = at = map = null;
@@ -764,6 +776,7 @@ export function clear() {
   calls = [0, 0, 0];
   reset();
 }
+/** The screen is left: hides what is on it. */
 export function reset() {
   if (group) {
     group.visible = false;
@@ -772,6 +785,7 @@ export function reset() {
     row.hidden = true;
   }
 }
+/** Once at start: takes G and listens to its messages. */
 export function init(g, a) {
   G = g;
   api = a;

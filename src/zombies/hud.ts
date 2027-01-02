@@ -1,5 +1,9 @@
 // Zombies on the screen: the wave and how many are left, friends and their health, who is down, arrows to those you cannot
 // see, and the health of the chief. The look is at the end of style.css.
+// Called by zombies.ts: init, update (every frame), reset; say() is how every part of Zombies puts up a banner, one
+// after the other. Runs on every page and only reads the run. Owns the DOM it builds inside #hud.
+// Careful: BLEED, REACH are copies of those in state.ts. The key tip at the bottom is not here (shop, escape, hardcore set
+// G.ui.hint). A new arrow goal goes into marks(), one at a time in order of importance.
 import { V } from '../core.ts';
 import * as areas from './areas.ts';
 import * as shop from './shop.ts';
@@ -78,6 +82,7 @@ function tell() {
   free = performance.now() + 2600;
   G.ui?.banner?.(...lines.shift());
 }
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   G = g;
   G.on('zwave', (e) => {
@@ -163,6 +168,7 @@ function build() {
   return true;
 }
 
+/** Every frame: the top box, friends, what happened to me, arrows. */
 export function update() {
   if (!E && !build()) {
     return;
@@ -476,6 +482,7 @@ function mark(p, friend, place?, job?) {
   a.point.style.transform = `rotate(${(seen ? Math.PI / 2 : Math.atan2(y, x)).toFixed(2)}rad)`;
 }
 
+/** The screen is left: hides what is on it. */
 export function reset() {
   phase = '';
   wave = tick = called = free = 0;

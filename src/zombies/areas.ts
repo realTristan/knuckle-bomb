@@ -1,6 +1,9 @@
 // The parts of the map that open as the waves go up. Every map brings its own (m.areas, see maps/areas.js). Which
 // are open follows from the wave alone, so everybody, late joiners and a new host too, has the same, with no message.
 // Also what runs over zombies on a map (m.trains, see maps/subway.js): the host's job.
+// Called by zombies.ts: init, sync (every frame), onBreak, from/kind (director), update, reset, clear.
+// State: which gates just opened (door) and the label on screen; whether an area is open lives in the map itself.
+// Careful: the map object outlives a run, so sync() closes areas again, and zombies.ts opens all of them for other modes.
 import { V, arr, pick } from '../core.ts';
 import { specials } from '../guns/index.ts';
 import { KINDS } from './kinds.ts';
@@ -30,9 +33,11 @@ const areaOf = (p) => areas()?.areaAt(p.x, p.z) || 0;
 export const shut = (p) => !!G.world.map?.shut?.(p.x, p.z);
 const ground = (x, z) => G.world.ground(x, z, 3);
 
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   G = g;
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   at = 0;
   door = null;
@@ -240,6 +245,7 @@ function bringBack() {
     }
   }
 }
+/** Every frame: trains on the host, puts back who got behind a wall, the "opens at wave" line and area names. */
 export function update() {
   trains();
   bringBack();
@@ -271,6 +277,7 @@ export function update() {
     label.hidden = true;
   }
 }
+/** The screen is left: hides what is on it. */
 export function reset() {
   if (row) {
     row.hidden = label.hidden = true;

@@ -1,6 +1,9 @@
 // The later kinds: what they do, what can be shot off them, and what they leave behind. Run by the host like moves.js.
 // z.sk and z.sp say what one is doing, z.off what has come off it; all three go over the network.
 // What they throw (s.lobs) and what lies about (s.patches) everybody keeps, the host alone says who it hurts.
+// Called through moves.ts (init, born, update, look, clear, parts, lasts, harm, pace) and damage.ts, brain.ts, sync.ts.
+// harm() runs on every page (guests show their own numbers), parts() and dead() on the host only.
+// Careful: anything shot off is a bit in z.off, which goes over the network; call rig(z) after changing it.
 import { V, arr, rr, clamp } from '../core.ts';
 import { KINDS } from './kinds.ts';
 import * as moves from './moves.ts';
@@ -26,6 +29,7 @@ const land0 = (x, z, y) => G.world.ground(x, z, y + 1);
 const fxm = (k, more) => G.send('zfx', { k, ...more });
 
 // ---------- where it can be shot, and what has come off ----------
+/** Where it can be shot, after something came off or it changed. */
 export function rig(z) {
   const K = KINDS[z.k];
   let balls = K.balls,
@@ -47,6 +51,7 @@ export function rig(z) {
   z.top = top;
   z.headR = headR;
 }
+/** Fields of the later kinds on a new zombie. */
 export function born(z) {
   const K = KINDS[z.k];
   z.off = 0;
@@ -537,6 +542,7 @@ function skater(z, b, p, d, busy, dt) {
   }
   return 'own';
 }
+/** Adds the later kinds to moves.MOVE. */
 export function init(g, a) {
   G = g;
   api = a;
@@ -745,6 +751,7 @@ export function drill(z, x, zz) {
   m.bore = G.time + 0.45;
   G.send('boom', { p: arr(h.p), r: 1.8, w: 'zsmash', by: null, s: (Math.random() * 1e9) | 0 });
 }
+/** Ends the drilling once the miner is through. */
 export const drilled = (z) => {
   if (z.sk == 'drill' && G.time > (moves.mind(z).drilled || 0)) {
     z.sk = null;
@@ -800,5 +807,7 @@ export function update(_dt?: number) {
     }
   }
 }
+/** Between runs: forgets everything of the last one. */
 export const clear = () => draw.clear();
+/** Every frame: their effects. */
 export const look = () => draw.update();

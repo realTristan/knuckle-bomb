@@ -2,6 +2,10 @@
 // it is z.sp (0 to 1): both go to everybody with the state, so a new host just goes on. What flies or lies about
 // (cases, pulls, puddles) everybody keeps, and the host alone says who it hurts. look2.js draws the zombies and
 // what they carry, moves.fx.js adds warnings, effects and when it is heard.
+// Called by zombies.ts (init, update, look, clear, born, code, unpack, gone, lasts, harm, weak, died, puddles) and
+// brain.ts (run). moves2.ts and bosses.ts add to MOVE. Per zombie: z.sk, z.sp (sent to all) and z.mv (host memory).
+// Careful: the place of a name in SK goes over the network, new ones go at the end with a time in LONG. What flies or lies
+// about must also be cleared with the run (it hangs on D).
 import { V, arr, rr, clamp } from '../core.ts';
 import { KINDS } from './kinds.ts';
 import { bite, sight, turn } from './brain.ts';
@@ -90,9 +94,11 @@ let G, api;
 const A = V();
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
+/** What the moves remember about one zombie (host only). */
 export const mind = (z) => (z.mv ||= { cool: G.time + rr(1.5, 3.5), solid: G.time + SOLID, dozed: 0 });
 
 // ---------- what the rules ask ----------
+/** A new zombie gets its move fields. */
 export function born(z) {
   z.sk = z.k == 'sleeper' ? 'doze' : null;
   z.sp = z.sk ? ASLEEP : 0;
@@ -141,7 +147,9 @@ export function front(z, x, zz) {
   const l = Math.hypot(x, zz);
   return l > 0.2 && (x * -Math.sin(z.yaw) + zz * -Math.cos(z.yaw)) / l > 0.5;
 }
+/** Move and progress as one number for the network. */
 export const code = (z) => (z.sk ? (SK.indexOf(z.sk) + 1) * 128 + Math.round(clamp(z.sp, 0, 1) * 100) : 0);
+/** The other way round. */
 export function unpack(z, c) {
   z.sk = SK[(c >> 7) - 1] || null;
   z.sp = Math.min(100, c & 127) / 100;
@@ -179,10 +187,12 @@ export function puddles(l?) {
 }
 
 // ---------- one zombie, on the host ----------
+/** Begins a special move. */
 export function start(z, sk) {
   z.sk = sk;
   z.sp = sk ? 0.01 : 0;
 }
+/** Ends it and rests for `rest` seconds. */
 export function stop(z, rest) {
   z.sk = null;
   z.sp = 0;
@@ -435,6 +445,7 @@ function onBag(d, from) {
   const a = V(...d.p);
   s.shots.push({ k: 'case', from: a, to: V(...d.aim), p: a.clone(), at: G.time, t: Math.max(0.1, d.t) });
 }
+/** A case lands: the host hurts who is there. */
 export function land(q) {
   draw.landed(q);
   if (!rules()) {
@@ -463,6 +474,7 @@ function onZap(d, from) {
     }
   }
 }
+/** Every frame on every page: pulls, puddles, being jammed. */
 export function update(dt) {
   more.update(dt);
   const s = G.zombies.s;
@@ -515,6 +527,7 @@ export function update(dt) {
 }
 
 // ---------- called from js/zombies.js ----------
+/** Once at start: takes G and listens to its messages. */
 export function init(g, a) {
   G = g;
   api = a;
@@ -524,10 +537,12 @@ export function init(g, a) {
   G.on('zzap', onZap);
   more.init(g, a);
 }
+/** Between runs: forgets everything of the last one. */
 export const clear = () => {
   draw.clear();
   more.clear();
 };
+/** Every frame: the effects of moves. */
 export const look = () => {
   draw.update();
   more.look();

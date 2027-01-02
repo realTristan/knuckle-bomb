@@ -100,6 +100,7 @@ function clear() {
     refresh();
   }
 }
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   bind(g);
   G.zombies = {
@@ -276,6 +277,7 @@ export function init(g) {
     }
   });
 }
+/** The screen is left: hides what is on it. */
 export function reset() {
   look.clear();
   hud.reset();
@@ -286,6 +288,7 @@ export function reset() {
   escape.reset();
   bosses.reset();
 }
+/** Every frame. */
 export function update(g, dt) {
   // the walls of the areas go again for every other kind of game on the same map
   if (G.mode != 'zombie') {

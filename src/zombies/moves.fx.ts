@@ -1,5 +1,7 @@
 // Warnings and effects of the special moves, and when they are heard. Read from z.sk and z.sp, so it is the same on
 // every screen. The zombies, what they carry and the puddles are drawn by look.js and look2.js.
+// Warnings, effects and sounds of the moves in moves.ts, on every page. Reads z.sk and z.sp only and changes nothing
+// of the game. Called through moves.ts: init, update, clear, landed.
 import { V, rr, pick } from '../core.ts';
 import { front, ASLEEP, RUMBLING } from './moves.ts';
 
@@ -121,6 +123,7 @@ function cases(s, tick) {
     }
   }
 }
+/** A thrown case hits the ground. */
 export function landed(q) {
   play('zombie_stomp', { p: q.to, pitch: 2, vol: 0.6 });
 }
@@ -202,13 +205,16 @@ function events() {
   });
 }
 
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   G = g;
   events();
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   views = new WeakMap();
 }
+/** Every frame: warnings, effects and sounds of the moves. */
 export function update() {
   if (!G.zombies?.on) {
     return;

@@ -1,5 +1,9 @@
 // How zombies walk and attack. Only the host runs this. They find the way on the same map of places as the bots
 // (bots/nav.js), climb what is in the way and break thin blocks when they are stuck.
+// Called by zombies.ts: init, update (host only, every frame), clear; bite/splash/sight/turn also by the moves and bosses.
+// Owns per zombie z.br (path, goal, cooldowns) and the map `bitten`. onBite runs on the page that owns the bitten player.
+// Careful: only 2 paths are searched a frame (`paths`); z.br is null after again() and must be rebuilt by mind(). A new kind
+// that must not use the ground walking returns 'own' from moves.run.
 import { V, arr, rr } from '../core.ts';
 import { KINDS } from './kinds.ts';
 import { chilled } from '../weapons/combat.ts';
@@ -29,10 +33,12 @@ const A = V(),
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
 
+/** Once at start: takes G and listens to its messages. */
 export function init(g, api) {
   G = g;
   Z = api;
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   bitten.clear();
   smashT = 0;
@@ -41,12 +47,14 @@ export function clear() {
 // ---------- harm ----------
 // the host says who was bitten, the owner of that player takes it
 export const TOUGH = { easy: 0.7, medium: 1, hard: 1.35 }; // how hard they bite and how much they take
+/** Host: says that somebody was bitten; toughness and wave are added here. */
 export function bite(p, dmg, from, knock) {
   A.subVectors(p.p, from).setY(0).normalize().y = 0.45;
   const harm =
     dmg * (G.zombies.hardcore ? BITE : 1) * TOUGH[levelNow()] * (1 + 0.04 * Math.max(0, G.zombies.s.wave - 1));
   G.send('zbite', { id: p.id, dmg: +Math.min(harm, 150).toFixed(1), d: arr(A.normalize()), k: knock });
 }
+/** The owner of the bitten player takes the harm. */
 export function onBite(d, from) {
   const p = G.players.get(d.id);
   if (!G.zombies?.on || !(from === G.me || G.net?.rules(from)) || !p || !G.mine(p) || !p.alive || G.zombies.isDown(p)) {
@@ -73,6 +81,7 @@ function open(a, b) {
   const l = C.length();
   return l < 1 || !G.world.ray(a, C.multiplyScalar(1 / l), l - 0.5);
 }
+/** Is there a clear line from the zombie to the player (ray against the blocks). */
 export const sight = (z, p) => open(A.copy(z.p).setY(z.p.y + 1.8 * z.scale), B.copy(p.p).setY(p.p.y + 1.6));
 // does anybody look at it
 export function seen(z) {
@@ -573,6 +582,7 @@ function climb(z, b) {
   b.climbing = true;
   b.from = z.p.y;
 }
+/** Turns towards (x, zz) by at most the share k. */
 export function turn(z, x, zz, k) {
   const a = Math.atan2(-x, -zz);
   z.yaw += Math.atan2(Math.sin(a - z.yaw), Math.cos(a - z.yaw)) * Math.min(1, k);
@@ -620,6 +630,7 @@ function push(z, x, zz) {
   z.p.z += zz;
 }
 
+/** Host, every frame: every living zombie thinks, then they push apart. */
 export function update(dt) {
   if (!G.world?.collide) {
     return;

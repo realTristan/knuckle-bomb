@@ -1,5 +1,7 @@
 // What the eight zombies of the four areas do beside walking: how they hold themselves, what they carry and give off.
 // What they look like: tools/zombies/<kind>.js and bodies/<kind>.js
+// Poses and extras of the later kinds, and what lies about from them. Only look.ts calls it. No state of its own but
+// the shared meshes handed to init.
 import * as THREE from 'three';
 import { V, clamp, lerp, rr, pick } from '../core.ts';
 
@@ -13,15 +15,18 @@ const MUD = '#7a5232',
   OOZE = '#8dff3c';
 let mesh;
 const puddles = [];
+/** Once at start: takes G and listens to its messages. */
 export function init(all) {
   mesh = all;
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   puddles.length = 0;
 }
 
 // ---------- how they move. Only z.sp and z.sk say what special thing is going on
 const special = (z) => (z.sp > 0 ? { sk: z.sk, sp: clamp(z.sp, 0, 1) } : { sk: '', sp: 0 });
+/** Changes the pose Q of the later kinds by what they are doing. */
 export function pose(z, Q, v, t, dead) {
   const { sk, sp } = dead ? { sk: '', sp: 0 } : special(z),
     s = z.seed % 997,
@@ -234,6 +239,7 @@ export function under(z, c) {
 }
 
 // ---------- what it carries and gives off. Called when the zombie's own parts are in place
+/** What a zombie carries or gives off, after its own parts. */
 export function extras(z, c) {
   const k = z.k,
     { sk, sp } = c.dead ? { sk: '', sp: 0 } : special(z),

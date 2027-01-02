@@ -1,5 +1,9 @@
 // What the zombies look like: loose sculpted parts (tools/zombies/, named in bodies/), one drawing for all parts of a sort,
 // posed here from what each one is doing. Also their goo, dirt, rocks, the gates they come through, and when they are heard. Nothing here is known to the rules.
+// Called by zombies.ts: init, update (every frame), clear. Reads the zombies and D, changes nothing of the rules.
+// State: one instanced mesh per part (made once the models are there), a view per zombie (WeakMap), flying bits, gates.
+// Careful: a part used by a body must be in NAMES (built from bodies/) or it is never drawn; counts are limited per mesh.
+// Slow laptops: far and crowded zombies use the light models (see FAR, FULL, CLOSE).
 import * as THREE from 'three';
 import { V, clamp, lerp, rr, pick, skinOf, WEAPONS } from '../core.ts';
 import * as Ends from '../skins/ends.ts';
@@ -895,6 +899,7 @@ function drawnMost(name) {
 }
 
 // ---------- called from js/zombies.js ----------
+/** Once: takes G and makes what can be made before the models are there. */
 export function init(g) {
   G = g;
   root = new THREE.Group();
@@ -985,6 +990,7 @@ export function clear() {
     }
   }
 }
+/** Every frame: poses and draws all zombies, shots, gates; moans. */
 export function update(dt) {
   root.visible = !!G.zombies?.on;
   if (!root.visible) {

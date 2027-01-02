@@ -25,6 +25,7 @@ export function refresh() {
     }
   }
 }
+/** Adds zombie number n of a kind; health grows with wave, difficulty and (bosses) people. */
 export function make(n, kind, at, yaw = 0) {
   const K = KINDS[kind],
     wave = Math.max(1, D.wave);
@@ -88,10 +89,12 @@ export function make(n, kind, at, yaw = 0) {
   st.next = n > 9e5 ? 1 : Math.max(st.next, n + 1);
   return z;
 }
+/** Takes list entry i out. */
 export function remove(i) {
   byId.delete(list[i].id);
   list.splice(i, 1);
 }
+/** How many are alive. */
 export const alive = () => {
   let n = 0;
   for (const z of list) {
@@ -102,7 +105,9 @@ export const alive = () => {
   return n;
 };
 // ---------- places ----------
+/** The middle of the map people hold. */
 export const hold = () => G.world.map?.hold || G.world.spawns[0];
+/** The ways in of the map. */
 export const gates = () => G.world.map?.gates || G.world.spawns.map((p) => ({ p, yaw: 0 }));
 // out of reach of everybody, but not at the other end of a big map, and never twice the same way
 export function gate() {
@@ -123,6 +128,7 @@ export function gate() {
   }
   return best;
 }
+/** A free place at a gate. */
 export function spot(g) {
   A.set(g.p.x + Math.random() * 1.6 - 0.8, g.p.y, g.p.z + Math.random() * 1.6 - 0.8);
   return G.world.free?.(A) === false ? A.copy(g.p) : A;

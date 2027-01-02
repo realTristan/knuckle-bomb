@@ -1,6 +1,10 @@
 // Hardcore Zombies: ammo runs out, health stays lost, zombies are meaner. Every player's rounds live on the page that owns
 // the player. Crates and what zombies drop are the host's: it says who got what (zstock), the others say how badly they
 // need it (zneed).
+// Called by zombies.ts: init, update, onBreak, died, clear, reset, snapshot, restore, rename; weapons ask dry() and
+// reserve() through G.zombies. State: spots, stock and drops (host, sent as 'zstock'), owned rounds per player (own page).
+// Careful: it changes weapon definitions (harden) and players' maxHp and p.ammo (a Proxy); soften() must undo all of it when
+// the mode or screen is left. A new weapon without a clip gets one here.
 import * as THREE from 'three';
 import { V, rr, clamp } from '../core.ts';
 import { mats, thing } from '../world/build.ts';
@@ -40,6 +44,7 @@ let beacon = [],
   clickT = -9,
   sentNeed = -1;
 
+/** Is this run Hardcore: the room says, offline the setting. */
 export const on = () => {
   if (!G || G.mode != 'zombie') {
     return false;
@@ -49,6 +54,7 @@ export const on = () => {
 };
 const defs = (): Record<string, any> => G.weapons?.defs || {};
 const swings = (k, d) => !!d.melee || k == 'glove';
+/** Is the weapon one that swings. */
 export const melee = (k) => !!defs()[k] && swings(k, defs()[k]);
 const cap = (p, w) => {
   const d = defs()[w],
@@ -120,6 +126,7 @@ function lack(p) {
     return room ? 1 : 0;
   })();
 }
+/** Puts a share of the reserve back. */
 export function fill(p, share) {
   const s = state(p);
   for (const w of guns(p)) {
@@ -128,6 +135,7 @@ export function fill(p, share) {
     s.res[w] = Math.min(c, s.res[w] + Math.ceil(c * share));
   }
 }
+/** Has the reserve room for more. */
 export const room = (p) => lack(p) > 0;
 // for the trigger: no reload with nothing to put in. Clicks by itself
 export function dry(p) {
@@ -313,6 +321,7 @@ function say(got?) {
 }
 const dryHuman = () => [...need].some(([id, v]) => v == 2 && G.players.get(id) && !G.players.get(id).bot);
 const needs = (p) => (G.mine(p) ? lack(p) : need.get(p.id) || 0);
+/** Host: a dead zombie may drop ammo or health. */
 export function died(d, z) {
   if (!on() || !api.rules() || !Array.isArray(d.p)) {
     return;
@@ -341,6 +350,7 @@ export function died(d, z) {
   }
   say();
 }
+/** Every second wave the crates fill up. */
 export function onBreak(wave) {
   if (!on() || (wave - filled < REFILL && wave > 1)) {
     return;
@@ -443,6 +453,7 @@ function onNeed(d, from) {
 }
 
 // ---------- bots ----------
+/** Where a dry computer friend walks. */
 export function wants(p) {
   if (!on() || !p.bot || !G.mine(p) || lack(p) < 2) {
     return null;
@@ -542,6 +553,7 @@ export function reserve(p) {
   s.start(p.w);
   return s.res[p.w];
 }
+/** Every frame. */
 export function update(dt) {
   const now = on();
   if (now != !!was) {
@@ -609,7 +621,9 @@ export function update(dt) {
 }
 
 // ---------- late joiners and module ----------
+/** For a late joiner or a new host. */
 export const snapshot = () => (on() ? { c: stock.slice(), l: packed(), f: filled } : null);
+/** Takes over what the host had; checks every field, it comes from another machine. */
 export function restore(s) {
   if (!s || !Array.isArray(s.c) || !Array.isArray(s.l)) {
     return;
@@ -630,6 +644,7 @@ function hide() {
     group.visible = false;
   }
 }
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   unbuild();
   if (was) {
@@ -655,6 +670,7 @@ export function reset() {
   was = null;
   hide();
 }
+/** A player id changed: move what is kept under it. */
 export function rename(from, to) {
   for (const m of [owned, held, need]) {
     if (m.has(from)) {
@@ -663,6 +679,7 @@ export function rename(from, to) {
     }
   }
 }
+/** Once at start: takes G and listens to its messages. */
 export function init(g, a) {
   G = g;
   api = a;

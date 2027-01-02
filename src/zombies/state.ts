@@ -35,14 +35,23 @@ export let D = null;
 export const list = [];
 export const byId = new Map();
 export const targets = [];
+/** x if it is a finite number, else d. */
 export const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
+/** Is a run of Zombies being played. */
 export const on = () => !!D && G.mode == 'zombie';
+/** Player by id. */
 export const P = (id) => G.players.get(id);
+/** Everybody but dummies. */
 export const people = () => [...G.players.values()].filter((p) => !p.dummy);
+/** Did this message come from who may say so. */
 export const fromHost = (from) => from === G.me || G.net?.hostId == null || G.net.rules(from);
+/** May this page decide: host, settled, playing. */
 export const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
+/** Lying and waiting for a lift. */
 export const isDown = (p) => !!D && p.id in D.down;
+/** Alive and not down. */
 export const standing = (p) => p.alive && !isDown(p);
+/** The state of a new run. */
 export const fresh = () => ({
   wave: 0,
   phase: 'wait',

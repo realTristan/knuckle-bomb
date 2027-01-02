@@ -18,6 +18,7 @@ import { A, D, G, HARDEST, P, STATUS, byId, list, num, on, rules } from './state
 let sparked = 0;
 // the big ones hit twice as hard on all but bosses, so nothing small walks away from a nuke
 const might = (z, w) => secret.boost(w) * (WEAPONS[w]?.power && !KINDS[z.k].boss ? 2 : 1);
+/** Hardcore: no second lift for this player in this wave. */
 export const spent = (p) => hard.on() && !!D?.used[p.id];
 // Hardcore: one lift a wave
 let toldT = -9;
@@ -90,6 +91,7 @@ export function hit(z, dmg, o: { by?: any; dir?: any; w?: string; head?: boolean
   G.local('zhurt', { id: z.id, dmg: moves.harm(z, m) * might(z, m.w) * shop.sauce(by), by, w: m.w, head: m.head });
   G.net?.broadcast('zhit', m);
 }
+/** Host: the one place where health goes down. */
 export function apply(z, m) {
   const K = KINDS[z.k];
   // the small ones that have only just burst out are let be for a moment
@@ -130,6 +132,7 @@ export function apply(z, m) {
     z.actT = G.time;
   }
 }
+/** Host: a guest says what it hit; only its own players count. */
 export function onHit(d, from) {
   const p = P(d.id),
     z = byId.get(d.z);
@@ -159,6 +162,7 @@ export function status(z, k, t, by) {
     z.burnBy = by?.id ?? null;
   }
 }
+/** Marks it dead and tells everybody (zdie). */
 export function kill(z) {
   z.alive = false;
   z.hp = 0;

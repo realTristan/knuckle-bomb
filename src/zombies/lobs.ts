@@ -23,6 +23,7 @@ export function onSpit(d, from) {
     t: Math.max(0.1, d.t),
   });
 }
+/** Every frame: moves what is in the air; the host does the harm where it lands. */
 export function fly() {
   for (let i = D.shots.length; i--;) {
     const q = D.shots[i],

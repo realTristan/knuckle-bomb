@@ -1,4 +1,5 @@
 // What the zombies sound like. Same building blocks as the weapons, see js/guns/README.md
+// Sound recipes of Zombies (names start with zombie_), registered with the audio engine. Data only.
 const near = { lim: [0.08, 3], loud: 0.9, reach: 18, prio: 2 },
   all = { lim: [0.5, 1], loud: 1, reach: 24, prio: 5 };
 // vowels and pitch of one moan each: groans that sag, whines that rise, gurgles

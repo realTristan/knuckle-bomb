@@ -38,6 +38,7 @@ function pack(z) {
     z.off,
   ];
 }
+/** All living zombies as arrays. */
 export const packed = () => list.filter((z) => z.alive).map(pack);
 const fits = (e) =>
   Array.isArray(e) &&
@@ -93,6 +94,7 @@ function take(l) {
   }
   refresh();
 }
+/** Guest: the zombies as the host has them. */
 export function onState(d, from) {
   if (!on() || G.isHost || !fromHost(from)) {
     return;
@@ -100,6 +102,7 @@ export function onState(d, from) {
   D.todo = d.t;
   take(d.l);
 }
+/** Guest: moves a zombie between two states. */
 export function glide(z, dt) {
   if (!z.alive) {
     return;
@@ -112,6 +115,7 @@ export function glide(z, dt) {
   z.move = z.act == 'climb' ? 'climb' : 'ground';
 }
 // ---------- late joiners ----------
+/** For a late joiner or a new host. */
 export function snapshot() {
   if (!on()) {
     return null;
@@ -136,6 +140,7 @@ export function snapshot() {
     l: packed(),
   };
 }
+/** Takes over what the host had; checks every field, it comes from another machine. */
 export function restore(s) {
   if (
     !on() ||

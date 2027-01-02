@@ -37,6 +37,7 @@ import { alive, gate, gates, hold, make, refresh, spot } from './horde.ts';
 
 // ---------- waves ----------
 const count = (n) => Math.round(9 + 3.5 * n + 2 * (people().length - 1));
+/** Which kind comes out next at this gate; a boss takes one slot. */
 export function choose(g) {
   if (D.boss && D.todo <= count(D.wave) / 2) {
     D.boss = false;
@@ -61,6 +62,7 @@ export function choose(g) {
   }
   return k;
 }
+/** A break begins: lifts and heals everybody, and tells areas, shop, hardcore, secret. */
 export function onBreak(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || (d.n <= D.wave && D.phase != 'wait')) {
     return;
@@ -119,6 +121,7 @@ function supply(wave) {
   }
   G.send('crate', { i: 400 + wave, p: arr(V(x, G.world.ground(x, z, h.y + 1), z)), k: pick(specials()) });
 }
+/** The wave begins: how many are to come. */
 export function onWave(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || D.phase != 'break') {
     return;
@@ -132,6 +135,7 @@ export function onWave(d, from) {
     boss: d.n % 5 == 0,
   });
 }
+/** The run is lost. */
 export function onOver(d, from) {
   if (!on() || !fromHost(from) || D.phase == 'over') {
     return;

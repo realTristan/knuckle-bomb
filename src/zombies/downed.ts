@@ -78,6 +78,7 @@ function shock(p) {
     });
   }
 }
+/** Somebody appears again: off the down list, and those around are thrown back. */
 export function onSpawn(d) {
   const p = on() && P(d.id);
   if (!p) {
@@ -101,12 +102,14 @@ export function putBack(p) {
   p.stun = 1;
 }
 // ---------- going down and getting up ----------
+/** Host: health gone means down, not dead. */
 export function onHurt(d) {
   const p = on() && d.hp <= 0 && P(d.id);
   if (p && rules() && standing(p)) {
     G.send('zdown', { id: p.id });
   }
 }
+/** Every page: lay them down. */
 export function onDown(d, from) {
   const p = P(d.id);
   if (!on() || !fromHost(from) || !p || !standing(p)) {
@@ -122,12 +125,14 @@ export function onDown(d, from) {
     G.vehicles.exit(p);
   }
 }
+/** Gets a player up with hp health. */
 export function rise(p, hp) {
   delete D.down[p.id];
   delete D.lift[p.id];
   p.eye = EYE;
   p.hp = hp;
 }
+/** Every page: the host says they are up. */
 export function onUp(d, from) {
   const p = P(d.id);
   if (!on() || !fromHost(from) || !p || standing(p)) {

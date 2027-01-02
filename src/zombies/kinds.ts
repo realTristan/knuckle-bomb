@@ -5,6 +5,8 @@
 // like: the kind it is drawn as while it has no model of its own. hint: said once, when it first comes.
 // balls [height, radius, side] and top: where it can be shot, if not as a monke (weapons/util.js). aim: where bots aim.
 // sh: what the thing that can be shot off takes. turn: how fast it turns. most: how many at once. costs: places in a wave.
+// The table of all kinds, read by everything in Zombies. IDS (the order of keys) is what goes over the network and into
+// snapshots: new kinds go at the end. A new kind also needs a body (bodies/) and, if special, a move (moves*.ts).
 export const KINDS = {
   walker: {
     n: 'Walker',

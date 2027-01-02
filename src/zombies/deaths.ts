@@ -12,7 +12,9 @@ import * as moves from './moves.ts';
 import { CALLS, CHAIN, D, G, P, PAYS, PER, byId, fromHost, on, people, rules, st } from './state.ts';
 import { alive } from './horde.ts';
 
+/** Bananas for a player, doubled in Hardcore. */
 export const pay = (id, why) => G.rules.addScore(id, PAYS[why] * (hard.on() ? hard.PAY : 1), why);
+/** Every page, on zdie: counts, pays (host), boss and last-of-wave show. */
 export function onDie(d, from) {
   if (!on() || !fromHost(from)) {
     return;

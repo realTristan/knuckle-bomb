@@ -1,5 +1,7 @@
 // Which kinds a wave brings. It follows from the wave and the open areas alone, so every page knows the name of
 // a themed wave without being told. The host draws from it (js/zombies.js).
+// Used by director.ts (mix, theme), areas.ts (local, own), bosses.ts (opened) and hud.ts (theme). Holds no state.
+// Careful: pages must agree, so nothing here may be random.
 import { KINDS, IDS } from './kinds.ts';
 
 // now and then a wave of one sort, with its own name on the banner
@@ -22,6 +24,7 @@ const AREA_KINDS = 2;
 
 let G = null;
 const areas = () => G?.world?.map?.areas;
+/** Once at start: takes G and listens to its messages. */
 export function init(g) {
   G = g;
 }
@@ -34,6 +37,7 @@ export const own = (a): string[] =>
 // those open by this wave, the newest last
 export const opened = (wave) => (areas()?.AREAS || []).filter((a) => a.wave > 1 && a.wave <= wave);
 
+/** The themed wave of this number, if any. */
 export function theme(wave) {
   const h = HOMED[wave];
   if (h && opened(wave).some((a) => named(a, [h.home]))) {

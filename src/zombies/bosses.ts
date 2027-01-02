@@ -1,6 +1,9 @@
 // A boss every five waves, each with a trick of its own, then mixed. The host runs the tricks (they are special moves,
 // see moves.js) and says what has to be seen or heard with zboss. The entrance, the weak spot and the copied gun are
 // drawn on every page from what the zombie is doing.
+// Called by zombies.ts: init (which also adds the boss tricks to moves.MOVE), update, died, beaten, clear, reset;
+// director.ts asks pickFor. State: what the bride can raise (host only), blasts to come, marks and the mirror's gun.
+// Careful: a new boss needs KINDS (boss, weak), ORDER (its place matters for pickFor), a body in bodies/ and a move.
 import * as THREE from 'three';
 import { V, arr, rr, pick, WEAPONS } from '../core.ts';
 import { Batch, mats } from '../world/build.ts';
@@ -450,6 +453,7 @@ function openSpot(p) {
   }
   return p;
 }
+/** Every page, when a boss dies: heals all, string of blasts; the host drops the prize crate. */
 export function beaten(d, wave) {
   if (!KINDS[d.k]?.boss || !Array.isArray(d.p)) {
     return;
@@ -600,6 +604,7 @@ function holding(z) {
   gun.scale.setScalar(2.4);
   gun.visible = true;
 }
+/** Every frame. */
 export function update() {
   group.visible = true;
   let n = 0,
@@ -625,16 +630,19 @@ export function update() {
 }
 
 // ---------- module ----------
+/** Between runs: forgets everything of the last one. */
 export function clear() {
   seen.clear();
   fallen.length = booms.length = 0;
   reset();
 }
+/** The screen is left: hides what is on it. */
 export function reset() {
   if (group) {
     group.visible = false;
   }
 }
+/** Once at start: takes G and listens to its messages. */
 export function init(g, a) {
   G = g;
   api = a;
