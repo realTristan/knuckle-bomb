@@ -1,5 +1,5 @@
 // What Zombies and Horror give, on screen: a locked card, the goal under the locker stage, the row on the results and the
-// line on the play panel. js/trophies.js has the list, js/career.js counts.
+// line on the play panel. src/trophies.ts has the list, src/career.ts counts.
 //
 // Called by: locker (locked, goal), results.ts (results), ui.ts (chip). Own screen only, changes nothing but through use().
 import { G, FITS } from './core.ts';
@@ -22,7 +22,7 @@ const el = (t, c?, txt?) => {
   }
   return e;
 };
-// { kind, key } of trophy i, as js/road.js knows it
+// { kind, key } of trophy i, as src/road.ts knows it
 function thing(i) {
   const { kind } = TROPHIES[i];
   const listed = () =>

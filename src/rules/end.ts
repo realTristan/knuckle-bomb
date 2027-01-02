@@ -228,7 +228,7 @@ export function rematch() {
   if ((!inMatch() && !inDuel() && !inHorror() && !inZombie()) || G.phase != 'results') {
     return;
   }
-  // the map that was voted for, and in a private room Again from a guest means ready (js/party.js)
+  // the map that was voted for, and in a private room Again from a guest means ready (src/party.ts)
   if (G.isHost) {
     G.maps.go(G.mode, G.party?.nextMap());
   } else if (!G.party?.again()) {

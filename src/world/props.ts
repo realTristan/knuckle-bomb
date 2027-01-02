@@ -760,7 +760,7 @@ function debris(L, mesh, r, lift, life, dt) {
 }
 
 // ---------- hits ----------
-// a bullet, a swing or a flying thing reached a solid one (js/world.js chip, js/weapons/shots.js). Only the
+// a bullet, a swing or a flying thing reached a solid one (src/world.ts chip, src/weapons/shots.ts). Only the
 // shooter's page gets here. hit.o: where the ray came from, to tell which of my players it was
 export function struck(hit, dmg = 10, by = null) {
   const q = list[hit?.post?.prop];
@@ -937,7 +937,7 @@ function restore(l) {
   }
 }
 
-// ---------- module: js/world.js calls these ----------
+// ---------- module: src/world.ts calls these ----------
 export function init() {
   root = new THREE.Group();
   G.scene.add(root);

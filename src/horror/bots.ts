@@ -1,6 +1,6 @@
-// Computer players in Horror. js/bots.js walks, climbs and finds the way, here is what they want.
+// Computer players in Horror. src/bots.ts walks, climbs and finds the way, here is what they want.
 // The monster only knows what it sees and hears. Runners keep out of sight, hide, do the jobs, get out, and shoot back.
-// How good they are comes from level() of js/bots.js: see, lunge, hides, pace, rest, turn, aim, bolt, sneak.
+// How good they are comes from level() of src/bots.ts: see, lunge, hides, pace, rest, turn, aim, bolt, sneak.
 //
 // Called by bots.ts of the game (think, act) for computer players and by horror.ts update (ghosts). Runs on the host only.
 // They press the same things as people, through G.horror.use, so the host checks them like anybody.
@@ -486,7 +486,7 @@ function freeHide(D, p, more) {
   );
 }
 
-// every frame, after js/bots.js has set where the feet want to go (b.body)
+// every frame, after src/bots.ts has set where the feet want to go (b.body)
 export function act(p, b, dt) {
   const L = level(),
     H = G.horror,

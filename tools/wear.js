@@ -1,7 +1,7 @@
 // Who the monkes of the second crew are, and the clothes of the reward road. monkeParts calls face() and make() with what
 // it has built so far (X). The body is the same for everybody, only what sits on it differs.
 // Things that move have a bone of their own: bones {name: [parent, [x, y, z] in the rest pose]}, and their parts the tag
-// '@name', or '@one>two' for something soft that bends at the second bone. js/wear.js moves them.
+// '@name', or '@one>two' for something soft that bends at the second bone. src/wear.ts moves them.
 // Other tags (bodies.js gives the weights): hat flies off, face and hood go with the head, pad with the upper arm,
 // cape with the trunk, robe hangs over the legs, vest bends with whatever is under it.
 const{WHO,CLOTHES}=(()=>{
@@ -80,7 +80,7 @@ const WHO={
    p_(hd(tg),'#ff5c93',{...T_,cl:.8});
    p_(hd(In(.01,Of(tg,.008),side(0,.1,.03,1))),'#d82a6c',{...T_,cs:.5,nl:1});
    p_(hd(In(.008,Of(tg,.012),side(.075,.085,.026,2))),'#ffd3e4',{...T_,cs:.45,nl:1});
-   // drool: a string at the other corner, and drops off the tip that js/wear.js lets fall
+   // drool: a string at the other corner, and drops off the tip that src/wear.ts lets fall
    p_(hd(U(.04,Cp([-.2,-.4,.69],[-.215,-.55,.68],.014,.01),Sp([-.217,-.57,.68],.04))),'#c4eeff',{tag:'face',cl:1,cs:.4});
    [[.4,-1.22,.9,.042],[.47,-1.15,.86,.03]].forEach(([x,y,z,r],i)=>p_(hd(U(.03,Sp([x,y,z],r),Cp([x,y,z],[x,y+r*2,z],r*.6,.008))),'#c4eeff',{tag:'@drip'+(i+1),cl:1,cs:.4}));
    // a cap on backwards and sideways, as it should be

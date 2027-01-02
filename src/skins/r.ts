@@ -1,4 +1,4 @@
-// Set R: skins 74 to 77, only for Zombies and Horror (js/trophies.js). won is the goal that unlocks it, and nothing else does.
+// Set R: skins 74 to 77, only for Zombies and Horror (src/trophies.ts). won is the goal that unlocks it, and nothing else does.
 // README.md says how to make one. The gear is modelled in tools/gear_r.js
 // uL of all four: x the trigger (smoothed), y a splat just now (1 falls to 0), z splats of this life, w a clock of its own
 const { sin, cos, max, min, abs, floor, PI } = Math,

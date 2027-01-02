@@ -44,7 +44,7 @@ const opts = shape({
   rule: opt(one(RULE_IDS)),
   hardcore: opt(bool),
   rand: opt(bool),
-}); // see js/options.js
+}); // see src/options.ts
 export const CONTROL = {
   hi: shape({
     v: int(0, 999),

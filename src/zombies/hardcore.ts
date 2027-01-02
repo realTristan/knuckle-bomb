@@ -204,7 +204,7 @@ function body(p) {
   if (!G.mine(p)) {
     return;
   }
-  // nothing heals by itself: the wait for it never ends (js/rules.js)
+  // nothing heals by itself: the wait for it never ends (src/rules.ts)
   p.hurtT = Math.max(p.hurtT, G.time - 4);
   const s = state(p);
   if (p.ammo !== s.px) {

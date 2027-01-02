@@ -69,7 +69,7 @@ const SET_C={
  // chrome
  c_drop:[()=>[P(Sp([0,0,0],.085),'#fff',{cl:1,cf:(x,y)=>mirror(y/.085+.12*Math.sin(x*30))})],420,.0125],
  c_spike:[()=>[P(mk((x,y,z)=>{const k=Math.max(0,Math.min(1,y/.34)),r=.1*(1-k)**2.1+.05*(1-k)+.003;return Math.max((Math.hypot(x,z)-r)*.6,-y-.04,y-.345)},[-.16,-.05,-.16,.16,.35,.16]),'#fff',{cl:1,cf:(x,y,z)=>{const s=Math.sin(Math.atan2(z,x)*2+y*6);return s>.6?'#ffffff':s>.05?'#9fd2ff':s>-.25?'#2c4f96':s>-.6?'#141a38':'#d9a271'}})],420,.0115],
- // what the skins fire, see js/skins/ammo.js. The front of a thing that flies is +z
+ // what the skins fire, see src/skins/ammo.ts. The front of a thing that flies is +z
  c_ball:[()=>[P(U(.01,Sp([0,0,0],.095),Cy([0,.07,0],[0,.108,0],.03,.008)),'#37325a',{cl:1}),P(Tu(0,[[0,.1,0],[.01,.135,-.02],[.035,.15,-.045]],.0085),'#e8c98a'),P(Sp([.04,.152,-.05],.02),'#ffd23a',{e:1}),P(U(.004,El([0,.012,.084],[.034,.03,.018]),Bx([0,-.022,.088],[.018,.012,.01],.005)),'#fff6e2',{nl:1}),P(U(0,[1,-1].map(s=>Sp([s*.013,.01,.1],.009))),'#1d1833',{nl:1})],480,.0115],
  c_star:[()=>[P(Su(.002,Poly(ring(8,(a,i)=>{const r=i%2?.052:.15;return[Math.sin(a+(i%2?0:.22))*r,Math.cos(a+(i%2?0:.22))*r]}),.012,.005),Cy([0,0,-1],[0,0,1],.02,.003)),'#e4ecfb',{cl:1,cf:(x,y)=>Math.hypot(x,y)>.1?'#ffffff':'#93a3c4'}),P(To([0,0,0],[0,0,1],.038,.019),'#d8203a',{cl:1,nl:1})],280,.0105],
 };

@@ -31,7 +31,7 @@ const DANCES = ['wave', 'flex', 'laugh', 'flip', 'groove', 'twist', 'floss', 'di
 const INK = '#1c1230';
 const svg = (s) =>
   `<svg viewBox="0 0 48 48" aria-hidden="true" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
-// the banana, heart, crown and flame are those of js/icons.js, twice as large
+// the banana, heart, crown and flame are those of src/icons.ts, twice as large
 const sticker = (k, c = '#ffcb1f') => svg(`<g fill="${c}" transform="scale(2)">${iconBody(k)}</g>`);
 const STICKERS = [
   sticker('banana'),

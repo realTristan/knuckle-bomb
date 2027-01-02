@@ -1,4 +1,4 @@
-// The shop of Zombies: the vending machine, its traps and what it sells. Put together by js/zombies/shop.js
+// The shop of Zombies: the vending machine, its traps and what it sells. Put together by src/zombies/shop.ts
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,sqrt,max,min}=Math,two=f=>[-1,1].map(f),lie=[-PI/2,0,0];
 const BLUE='#2f86e8',RED='#e23a2b',GOLD='#ffb91f',DEEP='#b81e5e',NIGHT='#2a1d47',MAW='#5a0e2c',TONGUE='#ff7aa8',WOOD_='#b5723f',STEEL_='#aab4cc',GREEN='#3fa34d';
 // a smile cut into a body: the dark behind it

@@ -1,5 +1,5 @@
 // What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
-// js/maps/README.md says how to put a map together with it.
+// src/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
@@ -303,7 +303,7 @@ export class Batch {
     }
     return this;
   }
-  // a sculpted thing, see js/things.js. yaw: a turn around y, or all three. tint: the colour of its paint
+  // a sculpted thing, see src/things.ts. yaw: a turn around y, or all three. tint: the colour of its paint
   thing(name, x, y, z, yaw: Turn = 0, size = 1, tint = '') {
     const s = shape(name);
     if (!this.again) {
@@ -599,7 +599,7 @@ function blockMat(bent) {
   const m = new THREE.MeshLambertMaterial({ flatShading: bent });
   m.onBeforeCompile = (s) => {
     torchlit(s);
-    // some windows are lit at night (js/weather.js)
+    // some windows are lit at night (src/weather.ts)
     s.uniforms.uLit = U.lit;
     const soft = bent ? 'varying vec3 vUp,vDown;\n' : '',
       move = bent
@@ -691,7 +691,7 @@ export function makeMaterials() {
 // ------------------------------------------------------------------ a map
 
 // What every map starts as. bx, bz: half its size, above 45 the grid gets wider, and again above 63, 95 at most. wait: seconds of quiet before broken blocks grow back.
-// The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
+// The engine in src/world.ts turns `plans` into blocks. Everything else a map can set is in src/maps/README.md
 export function newMap(kind, bx, bz, wait): MapData {
   if (Math.max(bx, bz) < 46) {
     HALF = 46;

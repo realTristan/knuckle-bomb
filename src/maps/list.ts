@@ -1,5 +1,5 @@
-// The maps in the order the players see them. js/net/schema.js only lets these through.
-// Every id has a file js/maps/<id>.js. The city comes with the page, the others are fetched when they are needed
+// The maps in the order the players see them. src/net/schema.ts only lets these through.
+// Every id has a file src/maps/<id>.js. The city comes with the page, the others are fetched when they are needed
 export const NAMES = {
   city: 'City',
   sea: 'Splash bay',

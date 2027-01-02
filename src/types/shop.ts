@@ -72,6 +72,7 @@ export interface LockerApi {
   /** opens the locker trying on skin i, whether it is yours or not */
   preview(i: number): void;
   /** opens the outfits at the beta tester rewards */
+  tab(k: string): void;
   beta(): void;
   close(): void;
 }

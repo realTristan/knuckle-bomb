@@ -108,7 +108,7 @@ function hideBot(b, o) {
   }
   return o;
 }
-// or js/bots.js takes standing still for being stuck
+// or src/bots.ts takes standing still for being stuck
 const resting = (b) => {
   const m = G.bots.brain?.(b.id);
   if (m) {

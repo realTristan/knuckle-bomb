@@ -1,5 +1,5 @@
 /* Horror, the second part: the jobs, what can be used here, heart and ear, which monster to be, looking out of a hiding place.
-   What js/horror/hud.js draws, the rest of it is at the end of style.css */
+   What src/horror/hud.ts draws, the rest of it is at the end of style.css */
 .h2-jobs{display:flex;align-items:center;gap:7px;color:#fff;font-size:15px;line-height:1}.h2-jobs[hidden],#hud .hr[hidden]{display:none}
 /* one box at the top: jobs, who is left, the clock. The health of the monster runs along its lower edge */
 #hud .h-hunt{position:relative;display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:100%;margin-inline:auto}#hud .h-hunt[hidden]{display:none}

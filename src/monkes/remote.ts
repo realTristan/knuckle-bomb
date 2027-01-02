@@ -114,7 +114,7 @@ export function follow(m, p) {
     p.steer = num(s.steer, 0);
   }
 }
-// what others hear of somebody moving. My own come from js/player.js
+// what others hear of somebody moving. My own come from src/player.ts
 export function heard(m, p, move, raw) {
   if (move == 'ride') {
     m.grounded = null;

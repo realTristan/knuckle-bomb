@@ -951,7 +951,7 @@ export function match() {
       [19.5, 14, 12.5],
     ].map((p) => V(...p)),
   };
-  // things that react, see js/world/props.js
+  // things that react, see src/world/props.ts
   m.props = [
     { k: 'barrel', x: -15.2, z: -21 },
     { k: 'barrel', x: -24, z: -27 },
@@ -1028,7 +1028,7 @@ function icicles(m) {
     }
     return now;
   };
-  // m.fell: a block that lost its hold, see drop() in js/world.js. A whole column is one icicle
+  // m.fell: a block that lost its hold, see drop() in src/world.ts. A whole column is one icicle
   m.fell = (x, y, z) => {
     if (
       cells.get(x + ',' + z)?.(y) &&

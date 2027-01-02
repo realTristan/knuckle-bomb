@@ -62,7 +62,7 @@ export const net: Net = (G.net = {
   last: '',
   MAX,
   blocked,
-  // join a room only to look on (js/watch.js). offer: the code of a room that had no seat for me
+  // join a room only to look on (src/watch.ts). offer: the code of a room that had no seat for me
   offer: '',
   get viewer() {
     return !!S?.view;
@@ -156,7 +156,7 @@ export const net: Net = (G.net = {
     S.go = true;
     lead();
   },
-  // a private room with friends that is not a 1v1: it stays together, see js/party.js
+  // a private room with friends that is not a 1v1: it stays together, see src/party.ts
   get private() {
     return live() && !S.tr.pub && !duel();
   },
@@ -239,7 +239,7 @@ export const net: Net = (G.net = {
     }
     return S.tr.id !== S.tr.host ? S.level : S.kept?.level || '';
   },
-  // the rules of this match, see js/options.js. Without a room they are my own
+  // the rules of this match, see src/options.ts. Without a room they are my own
   get opts() {
     if (G.variants?.id == 'adventure') {
       return FULL;
@@ -266,7 +266,7 @@ export const net: Net = (G.net = {
       G.local('lobby');
     }
   },
-  // my choice of how good the bots are changed, see js/bots.js
+  // my choice of how good the bots are changed, see src/bots.ts
   setLevel() {
     if (S?.hold) {
       if (S.kept) {

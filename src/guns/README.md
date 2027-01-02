@@ -4,22 +4,22 @@ Each pack (a to g) lives in its own files. Packs e and f are mostly melee weapon
 
 | file | what |
 | --- | --- |
-| `js/guns/b.names.js` | key, name, rank. No imports |
-| `js/guns/b.js` | how it works, looks, moves, sounds |
+| `src/guns/b.names.ts` | key, name, rank. No imports |
+| `src/guns/b.ts` | how it works, looks, moves, sounds |
 | `tools/guns_b.js` | the models |
-| `js/guns/b.data.js`, `js/data/guns/*.bin` | written by the exporter, never by hand |
+| `src/guns/b.data.js`, `js/data/guns/*.bin` | written by the exporter, never by hand |
 
 Do not touch the shared files. If something is missing there, say so instead.
 
 ## Steps
 
 1. Add the name: `lemon: { n: 'Lemon squeezer', rank: 30 }`.
-   Keys are lower case letters and digits, and must not be the name of a core weapon or a sound in `js/audio.js`.
+   Keys are lower case letters and digits, and must not be the name of a core weapon or a sound in `src/audio.ts`.
    `rank` 1 (early) to 100 (late goal) is when the reward road hands it out. It says how special a weapon is, not how strong: later ones are different, never simply better, since new players meet them. Spread a pack over the whole range. Nothing in a pack locks anything: crates give any weapon to anyone, and a 1v1 is equal for both.
    `two: 1` is one in each hand, `power: 1` a one use weapon that the meter and crates hand out.
 2. Model it in `tools/guns_b.js`, then `cd tools && node export.js --pack b lemon lemon_arm` (link `tools/node_modules` first, needs three and meshoptimizer). Without keys it bakes what is missing.
 3. Look at it: `node tools/sheet.js out.png '{"cols":2,"items":[{"gun":"lemon"},{"gun":"lemon","skin":3}]}'`, and in the game: `node dev/guns.shot.js out.png lemon`.
-4. Add the numbers to `js/guns/b.js`.
+4. Add the numbers to `src/guns/b.ts`.
 5. `node dev/test.combat.js guns gunbots b` and `node dev/test.ui.js sound` must pass.
 
 Steps 3 and 5 open a browser, baking does not.
@@ -27,7 +27,7 @@ Steps 3 and 5 open a browser, baking does not.
 ## One whole weapon
 
 ```js
-// js/guns/b.names.js
+// src/guns/b.names.ts
 export default { lemon: { n: 'Lemon squeezer', rank: 30 } };
 ```
 ```js
@@ -41,7 +41,7 @@ const PACK = (() => {
 })();
 ```
 ```js
-// js/guns/b.js
+// src/guns/b.ts
 import { kit as k } from './kit.js';
 import { bump, hinge } from './kit.js';
 export default {
@@ -76,7 +76,7 @@ export default {
 
 **shots** things that fly or stand in the world, by type name: the weapon's key, or starting with it (`lemon_pool`). `look:[mesh, toy stand in, size]`, or `make(g)` to fill the group yourself. `start(s)`, `step(s,dt)` which ends with `k.drop(s)` or `k.boom(s,r,dmg,{direct})`, `draw(s)`, `end(s)`. `shot(s)` with `size`: can be shot down. `push`: the boom box sends it back. `cap` most at once. `own`: its owner can shoot it too. `stays`: does not vanish when this weapon explodes elsewhere. Late joiners: a shot with more than a moment to live, or `stays`, is sent to them with its plain fields (numbers, strings, vectors, player and vehicle refs, small lists); `local: true` keeps it out. A pack with a list of its own has `save()` and `load(data)` (weapons/late.ts). s has p, v, d, t, life, r, f (seeded chance), g (the group), mine, by, state, n, tick.
 
-**look** first person. `s` size, `p` place, `m:[height,length]` of the muzzle, `fl` flash size, `held:1` a thing that is thrown, `one:1` the left arm is free, `turn`. `load`, the reload: a name from LOAD in `js/weapons/view.js` or `(t,v)=>`. `pose(v)` every frame (swings: use `v.act`), `draw(v,d)` d goes 1 to 0, `inspect(v,q,e)` q goes 0 to 1, e fades in and out. Change `v.o` (x y z rx ry rz of the gun, rx above 0 = nose down), `v.lh`, `v.rh` (hands) and, in `pose`, `v.size`. v also has act = seconds since the shot, k = reload 0 to 1 or -1, charge, fire, zoom, t, dt.
+**look** first person. `s` size, `p` place, `m:[height,length]` of the muzzle, `fl` flash size, `held:1` a thing that is thrown, `one:1` the left arm is free, `turn`. `load`, the reload: a name from LOAD in `src/weapons/view.ts` or `(t,v)=>`. `pose(v)` every frame (swings: use `v.act`), `draw(v,d)` d goes 1 to 0, `inspect(v,q,e)` q goes 0 to 1, e fades in and out. Change `v.o` (x y z rx ry rz of the gun, rx above 0 = nose down), `v.lh`, `v.rh` (hands) and, in `pose`, `v.size`. v also has act = seconds since the shot, k = reload 0 to 1 or -1, charge, fire, zoom, t, dt.
 
 **hold** third person. `p` trigger hand, `s` size, `k` kick, `one:1`, `toss:1` the left arm throws, `act(t,out)` moves the gun t seconds after a shot, for swings. A pair needs nothing else: the left one is the same mesh, or its own called `lemon_left`.
 
@@ -86,7 +86,7 @@ export default {
 
 ## A shot you know with closed eyes
 
-One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/core.js` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
+One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `src/guns/core.ts` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
 
 - `crack(v, f)` the first 5 ms, hard and bright. f 1300 dull, 5600 a whip.
 - `thump(f, v, d)` the punch: falls onto f, 40 a cannon to 130 a light one.
@@ -98,7 +98,7 @@ Options of each: `dl` starts later, `a` attack, `stay` share of its time it hold
 
 These names in `sounds` play by themselves: `reload` when a reload starts, `hit` on top of the tick when I hurt somebody (one short layer), `boom` on top of every explosion of this weapon, `empty` on top of the click. `loaded` is the click at the end of every reload, a `loaded` of its own goes on top.
 
-`hit` and `head` have a base of their own for each kind of weapon, and so has the knockout: `limits:{feel}` is one of `shot` `blunt` `blade` `wet` `zap` `heavy` (FEEL in `js/audio.js`). Without it the locker group decides: Shotguns and Launchers heavy, Throw and punch blunt, Sprayers wet, the rest shot. Your `hit` comes on top, so it only needs the one thing that is special. `head` and `ko` in `sounds` go on top of theirs too.
+`hit` and `head` have a base of their own for each kind of weapon, and so has the knockout: `limits:{feel}` is one of `shot` `blunt` `blade` `wet` `zap` `heavy` (FEEL in `src/audio.ts`). Without it the locker group decides: Shotguns and Launchers heavy, Throw and punch blunt, Sprayers wet, the rest shot. Your `hit` comes on top, so it only needs the one thing that is special. `head` and `ko` in `sounds` go on top of theirs too.
 
 Loud comes from contrast, not from big numbers: set `loud` so that the table of `node dev/test.ui.js sound` shows it within 3 dB of the middle. Skins follow it by themselves. The same table lists the closest pairs.
 
@@ -106,7 +106,7 @@ Loud comes from contrast, not from big numbers: set `loud` so that the table of 
 
 ## Building blocks
 
-What makes a sound a thing and not a synth: something hard touches something (noise, no pitch), the thing answers in its own partials, and the room answers last. All of that is painted into a buffer once (`js/audio/paint.js`), 3 takes a sound so no two shots are the same, and then costs ONE source, however much is in it. So paint the whole shot in one go:
+What makes a sound a thing and not a synth: something hard touches something (noise, no pitch), the thing answers in its own partials, and the room answers last. All of that is painted into a buffer once (`src/audio/paint.ts`), 3 takes a sound so no two shots are the same, and then costs ONE source, however much is in it. So paint the whole shot in one go:
 
 ```js
 sound({ take }) {

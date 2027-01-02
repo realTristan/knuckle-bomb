@@ -167,7 +167,7 @@ globalThis.addEventListener?.(
 );
 export const nameOf = (c) =>
   printed.get(c) || NAMES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
-// what each action is on a gamepad (js/input.js)
+// what each action is on a gamepad (src/input.ts)
 const PADNAME = {
   fwd: 'LS',
   back: 'LS',

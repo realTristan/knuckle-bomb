@@ -1,4 +1,4 @@
-/* owned by social: quick chat (js/wheel.js), parties (js/party.js), tournaments (js/cup.js) */
+/* owned by social: quick chat (src/wheel.ts), parties (src/party.ts), tournaments (src/cup.ts) */
 
 /* the wheel */
 #wheel{position:fixed;inset:0;z-index:5;background:radial-gradient(circle,#120a22b0,#120a2240 60%,transparent);touch-action:none}

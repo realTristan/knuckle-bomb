@@ -959,7 +959,7 @@ function drawnMost(name) {
   return name == 'rock' ? 24 : ZOMBIES;
 }
 
-// ---------- called from js/zombies.js ----------
+// ---------- called from src/zombies.ts ----------
 /** Once: takes G and makes what can be made before the models are there. */
 export function init(g) {
   G = g;

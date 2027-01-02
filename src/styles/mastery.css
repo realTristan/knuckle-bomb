@@ -2,7 +2,7 @@
 .ms-bdg{display:block;width:100%;height:auto}
 .card>.ms-mark{position:absolute;left:6px;top:6px;width:clamp(24px,24cqw,32px);animation:ms-pop .35s backwards}
 .ms-strip{grid-column:1/-1;display:grid;min-width:0;padding:4px 16px 4px 12px;border-radius:16px;background:var(--soft)}
-.ms-row{display:flex;align-items:center;gap:14px;min-width:0;min-height:72px;padding:12px 0;border:0;background:none;color:#fff;text-align:left;font:inherit}.ms-row:not([hidden])+.ms-row{border-top:2px solid var(--line)}button.ms-row:enabled{cursor:pointer}button.ms-row:enabled:hover .ms-top b{color:var(--yel)}.ms-row[hidden]{display:none}
+.ms-row{display:flex;align-items:center;gap:14px;min-width:0;min-height:72px;padding:12px 0;border:0;background:none;color:#fff;text-align:left;font:inherit}.ms-row:not([hidden])+.ms-row{border-top:2px solid var(--line)}button.ms-row:enabled{cursor:var(--point)}button.ms-row:enabled:hover .ms-top b{color:var(--yel)}.ms-row[hidden]{display:none}
 .ms-row>:first-child{width:46px!important;height:46px;object-fit:contain;flex:none}.ms-face{animation:ms-pop .35s backwards}.ms-face svg{height:100%}
 .ms-mid{flex:1;min-width:0;display:grid;gap:7px}.ms-top{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}.ms-top b{font-size:14px;line-height:1.1}.ms-top span{font-size:14px;line-height:1.1;color:var(--dim);white-space:nowrap}
 .ms-mid .bar{height:10px;background:#150d28}.ms-mid .bar i{transition:transform .4s}

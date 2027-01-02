@@ -163,7 +163,7 @@ const all = async () => {
   ok('in Zombies a barrel splats zombies, not friends', !z.alive && s.foe.hp == s.foe.maxHp, z.hp + ' ' + s.foe.hp);
   m.props = window.keep;
 };
-run({ url: '?mode=match', w: 480, h: 270 }, async (page) => {
+run({ url: '?mode=match&map=city', w: 480, h: 270 }, async (page) => {
   await page.evaluate(setup);
   const out = await page.evaluate(
     `(async () => { T.out = []; T.errs.clear(); await (${all})(); T.ok('no script errors', !T.errs.size, [...T.errs].join(', ')); return T.out; })()`,

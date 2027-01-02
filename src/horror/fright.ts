@@ -357,7 +357,7 @@ function float(raw) {
   rig.position.x = x;
 }
 
-// every frame, right after the game has been drawn (js/main.js)
+// every frame, right after the game has been drawn (src/main.ts)
 export function draw(gl, raw) {
   if (!G.horror?.on) {
     return stop();

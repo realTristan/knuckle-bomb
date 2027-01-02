@@ -1,5 +1,5 @@
 // Weapon mastery: every gun counts its own splats, in every mode, and hands out five badges. The last one gives the gold
-// finish for that gun alone (js/skins/i.gold.js). Here: counting, the badges and what the locker and the results show.
+// finish for that gun alone (src/skins/i.gold.ts). Here: counting, the badges and what the locker and the results show.
 // Careful: a splat counts only where played.ts says so (practice once farmed medals and bananas), and is saved soon,
 // not at once: writing the whole save on every zombie hitched.
 import { G, GUNS, WEAPONS } from './core.ts';

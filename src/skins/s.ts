@@ -1,4 +1,4 @@
-// Set S: the skins of the creator program (js/creators.js) and of the beta testers. cre is what opens it: a creator level,
+// Set S: the skins of the creator program (src/creators.ts) and of the beta testers. cre is what opens it: a creator level,
 // or 9 for a fan link. beta is for whoever has the mark of beta.ts. Nothing else opens them. Gear: tools/gear_s.js
 const { sin, cos } = Math;
 

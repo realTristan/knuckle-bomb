@@ -12,7 +12,7 @@
 @keyframes more{0%,92%{--more:36px}100%{--more:0px}}
 
 /* the guns over the skins: one row to pull sideways, so the skins are on the first screen (drag.ts turns the wheel) */
-.picks.long{position:relative;display:flex;flex:none;height:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
+.picks.long{position:relative;display:flex;flex:none;height:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:var(--open)}
 .picks.long>.slot{flex:0 0 74px}
 
 /* the code box keeps room for its five letters, the buttons go under it when there is no room beside it */

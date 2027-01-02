@@ -12,7 +12,7 @@ import * as waves from './waves.ts';
 
 const ARROW_FOR = 12,
   NAME_FOR = 2.6,
-  CRATE = 64; // crate numbers below are the map's own, see js/rules.js
+  CRATE = 64; // crate numbers below are the map's own, see src/rules.ts
 let G,
   at = 0,
   door = null,

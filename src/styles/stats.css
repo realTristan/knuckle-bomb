@@ -1,4 +1,4 @@
-/* js/pop.js: names of picture buttons, and questions */
+/* src/pop.ts: names of picture buttons, and questions */
 .tooltip,.popover{position:fixed;left:0;top:0;z-index:70;color:#fff}.tooltip[hidden],.popover[hidden]{display:none}
 .tooltip{max-width:min(260px,calc(100vw - 16px));padding:8px 12px 9px;border-radius:12px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 6px 18px #0006;font:600 14px/1.25 Figtree,sans-serif;pointer-events:none;animation:pop-in .12s}
 .popover{width:min(320px,calc(100vw - 16px));padding:18px;border-radius:20px;background:var(--panel);box-shadow:0 0 0 4px var(--ink),0 14px 40px #0009;display:grid;gap:12px;pointer-events:auto;animation:pop-in .14s}
@@ -6,7 +6,7 @@
 .pop-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.pop-row .btn{min-height:46px;padding:0 10px;font-size:15px;width:100%;margin:0}
 @keyframes pop-in{from{opacity:0}}
 .wa-watch svg{width:28px;height:28px}
-/* js/stats.js */
+/* src/stats.ts */
 .st-switch{flex:none;align-self:center;justify-content:center;min-height:0;padding:0}.st-switch button{min-width:132px;min-height:42px;font-size:15px}
 .st-top{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-radius:22px;padding:20px 8px}
 .st-fact{display:grid;gap:5px;min-width:0}.st-fact b{font:400 24px/1 var(--big)}.st-fact span{font-size:14px;line-height:1.2;color:var(--dim)}
@@ -32,7 +32,7 @@
 @media(max-height:520px){.st-top{padding:14px 4px}.st-switch button{min-height:40px}.allopen{min-height:44px}}
 .arms .h-bl .cyan i{background:var(--yel)}
 #bar .who{align-self:stretch}#bar .myid{height:100%}
-html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-season ol,.dn-list,.ph-row{cursor:grab}
+html.pulling,html.pulling *{cursor:var(--hold)!important;user-select:none}.gl-season ol,.dn-list,.ph-row{cursor:var(--open)}
 /* a big message needs the room of the code, and the dead need no weapon boxes under a finger */
 @media(orientation:portrait){#hud:has(#banner:not([hidden])) #roomtag{display:none!important}}
 .touch #hud:has(#dead:not([hidden])) .h-bm{display:none}

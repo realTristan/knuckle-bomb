@@ -1,6 +1,6 @@
 # file | a piece of the code on that line | why it may stay plain
 src/maps/subway/baths.ts | const seg8 = (b, c, r | only makes light spots now: bulbs, drips, green eyes in the dark
-src/maps/subway/baths.ts | b.add(g, half ? MARBLE | the skin of the flume: one long half pipe the owner counts as good
+src/maps/subway/baths.ts | b.add(g, half ? MARBLE | the skin of the flume: one long plain half pipe
 src/maps/subway/baths.ts | b.beam(GOLD, .1, ring(at[i] | the rims of the flume, long pipes
 src/maps/subway/baths.ts | b.beam(DEEP, .11, [p.x, 0, p.z] | plain pipe legs under the flume
 src/maps/subway/baths.ts | b.beam(c, r, P(i) | gold moulding of arches, flat against walls and arcade

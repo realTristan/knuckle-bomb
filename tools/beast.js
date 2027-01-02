@@ -1,5 +1,5 @@
 // The monsters of Horror: heads with a jaw that opens and eyes that shine in the dark, and what else each one wears and holds.
-// A head stands where the head of a monke is (middle 0, 2.16, .1), so the one it was wears it over its own. js/horror/beast.js
+// A head stands where the head of a monke is (middle 0, 2.16, .1), so the one it was wears it over its own. src/horror/beast.ts
 // puts them together. Sawman (beast_*), Stalker (beast_stalk_*), Howler (beast_howl_*), Puppeteer (beast_doll_*, beast_puppet)
 // Skin, bone and china are sculpted. Everything thin (hair, teeth, claws, horns, strings, cracks) is drawn ring by ring, so it
 // keeps its points, and two colours on one skin meet along a line that is cut into the triangles

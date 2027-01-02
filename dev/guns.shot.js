@@ -3,7 +3,7 @@
 const run = require('./run.js'),
   fs = require('fs'),
   [out, ...list] = process.argv.slice(2);
-run({ url: '?mode=match&skip=bots,ui,chaos', w: 420, h: 280 }, async (p) => {
+run({ url: '?mode=match&map=city&skip=bots,ui,chaos', w: 420, h: 280 }, async (p) => {
   const d = await p.evaluate(async (list) => {
     const { MORE } = await import('/js/guns/index.js'),
       mods = {},

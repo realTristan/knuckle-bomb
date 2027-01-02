@@ -31,7 +31,7 @@ export const P = (id) => G.players.get(id);
 
 // the two of them, in an order both sides agree on
 export function pair() {
-  // in a tournament js/cup.js says who fights, the others watch
+  // in a tournament src/cup.ts says who fights, the others watch
   const l = [];
   if (G.cup?.on) {
     l.push(...G.cup.pair());

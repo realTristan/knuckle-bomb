@@ -1,9 +1,9 @@
 # A map
 
-One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetched when it is needed. Two functions, both give a map back:
+One file, `src/maps/<id>.js`, and its name and picture in `list.js`. It is fetched when it is needed. Two functions, both give a map back:
 
 - `match()` for up to 8 players
-- `duel()` for a 1v1, 32 by 42 m, both ends exact half turns of each other. `arena()` in `js/world/duel.js` does most of it
+- `duel()` for a 1v1, 32 by 42 m, both ends exact half turns of each other. `arena()` in `src/world/duel.ts` does most of it
 
 `practice()` in `yard.js` is the training yard.
 
@@ -18,7 +18,7 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 
 ## Round and slanted things
 
-Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `js/world/shapes.js` has `disc`, `ball` (dome), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
+Say what a plan really is and its rim is drawn that way: `new Plan('deck', { shape: disc(x, z, r) })`. `src/world/shapes.ts` has `disc`, `ball` (dome), `slant` (a leaning wall), `shell` (hollow), `union`, `both`, and `carve(plan, shape, lo, hi, colour)` to fill the cells inside it.
 
 ```js
 const deck = disc(4.5, 20.5, 5.6);
@@ -59,7 +59,7 @@ b.cyl('#9fa9c8', 5.55, 2.6, 1.2, 4.5, 4.4, 20.5, 0.09, 40); // the dish under it
 | `own` | materials made for this map, thrown away with it |
 | `after(m)` | once the blocks stand |
 
-Lamps, trees, signs, furniture: sculpted things, `b.thing(name, x, y, z)` with the packs named in `export const SCULPTS = [...]`, see js/things.js and tools/things.
+Lamps, trees, signs, furniture: sculpted things, `b.thing(name, x, y, z)` with the packs named in `export const SCULPTS = [...]`, see src/things.ts and tools/things.
 
 The floor is at y 0 everywhere. Without `deep` that is also true under water: who falls in stands on it, gets bitten and is thrown back. `m.signs` can hold decoration: `{ hold: [blockAt(...)], on: true, want: true, obj, still: 1 }` is gone when those blocks are.
 
@@ -76,7 +76,7 @@ The floor is at y 0 everywhere. Without `deep` that is also true under water: wh
 
 ## Inflatables
 
-`js/world/toys.js` has them ready: `pad`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
+`src/world/toys.ts` has them ready: `pad`, `donut`, `tramp`, `pillow`, `flamingo`, `duck`, `iceberg`, `tower`, `course`, `slide`. Call `inflate(m)` once after the last one.
 
 A new one: `soft(m, { kind, x, z, y, turn, tint, cells, k, most, up, draw(v) {} })`. `y` is the top, `cells` what is solid, `k` how much of a fall comes back, `most` the limit, `up` a fixed throw, `flow` pulls along like a slide. `draw` gets a `Vinyl` with rings, cushions, tubes, valves and handles, in metres from the top. Things of one `kind` are drawn together. They never break.
 

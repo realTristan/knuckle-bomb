@@ -79,14 +79,14 @@ export const presOf = (kind, key) => {
   }
   return Number(LISTS[kind]?.[key]?.[2]) | 0;
 };
-// which goal of Zombies and Horror gives it (js/trophies.js), 0 for everything else
+// which goal of Zombies and Horror gives it (src/trophies.ts), 0 for everything else
 export const wonOf = (kind, key) => {
   if (kind == 'skin') {
     return SKIN_LIST[key]?.won | 0;
   }
   return (kind == 'avatar' ? FITS[key]?.[2].won : LISTS[kind]?.[key]?.[3]) | 0;
 };
-// which creator level gives it (js/creators.js), FAN for what a fan link gives, 0 for everything else
+// which creator level gives it (src/creators.ts), FAN for what a fan link gives, 0 for everything else
 export const creOf = (kind, key) => {
   if (kind == 'skin') {
     return SKIN_LIST[key]?.cre | 0;

@@ -162,7 +162,7 @@ export const hi = () => {
   }
 };
 
-// somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
+// somebody only watching (src/watch.ts) has no body, takes no seat and may say nothing but hello
 export const playersLeft = () => [...S.peers.values()].some((p) => !p.hi?.view);
 
 // Players that are not bots, on this page.
@@ -202,7 +202,7 @@ export const live = () => !!S && S.on,
   horror = () => S?.game === 'horror',
   zombie = () => S?.game === 'zombie';
 
-// Horror, Zombies and a tournament (js/cup.js): for the relay a match like any other. A tournament plays like a 1v1
+// Horror, Zombies and a tournament (src/cup.ts): for the relay a match like any other. A tournament plays like a 1v1
 export const cup = () => S?.game === 'cup',
   duelish = () => duel() || cup(),
   modeOf = (g) => (g === 'cup' ? 'duel' : g);

@@ -1,6 +1,6 @@
 // Sounds of things, worked out sample by sample into one buffer: struck wood and steel, strings, voices, air, parts of guns.
 // That is too much work to do live, so audio.js has each sound painted a few times over and plays those.
-// Same words as the live tools, same options (dl, a, stay, q, sw, vib, hard, lp), and more on top. The list is in js/guns/README.md.
+// Same words as the live tools, same options (dl, a, stay, q, sw, vib, hard, lp), and more on top. The list is in src/guns/README.md.
 import type { SoundOpts } from '../types/world.ts';
 
 export const RATE = 44100;

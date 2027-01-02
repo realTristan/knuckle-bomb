@@ -114,7 +114,7 @@ const THINGS={
   P(Di(U(.05,El([.2,0,0],[.22,.026,.13]),[0,1,2].map(i=>Cp([.28,0,.04-i*.07],[.5-i*.05,0,-.01-i*.1],.042,.012))),(x,y,z)=>max(0,abs(y)-.022),0),'#2a2548',{cl:.4})],110,{cell:.009,ink:.012}],
 
  // ---------- the bat: a night porter, all ears and no sleep. The middle of it at the origin, looking along +z. The wings are
- // things of their own, shoulder at the origin, leading edge tipped up: the maps flap them (js/maps/bats.js)
+ // things of their own, shoulder at the origin, leading edge tipped up: the maps flap them (src/maps/bats.ts)
  bat_body:[()=>{
   const B=U(.07,El([0,.02,0],[.17,.155,.14]),El([0,-.13,-.02],[.11,.12,.1]),two(s=>Tu(.04,[[s*.09,.12,0],[s*.16,.25,-.01],[s*.2,.38,-.03]],[.08,.05,.014])));
   return[

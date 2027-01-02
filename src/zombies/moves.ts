@@ -460,7 +460,7 @@ function surfaceAt(z, p) {
 }
 
 // ---------- what flies, pulls and lies about, on every screen ----------
-// a case flies with the goo and rocks: js/zombies.js moves it, look.js draws it
+// a case flies with the goo and rocks: src/zombies.ts moves it, look.js draws it
 function onBag(d, from) {
   const s = api.data(from);
   if (!s || s.shots.length > 40) {
@@ -550,7 +550,7 @@ export function update(dt) {
   }
 }
 
-// ---------- called from js/zombies.js ----------
+// ---------- called from src/zombies.ts ----------
 /** Once at start: takes G and listens to its messages. */
 export function init(g, a) {
   G = g;

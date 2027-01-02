@@ -85,7 +85,7 @@ export function init(g) {
     }),
   );
   buildMeshes();
-  // the end of a tournament, see js/cup.js
+  // the end of a tournament, see src/cup.ts
   R.finish = (list, won, mine) => {
     finish(list, won, mine);
     G.local('over', { ranks: list });

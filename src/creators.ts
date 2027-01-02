@@ -11,7 +11,7 @@
 // (https://realtristan.github.io/*) and to the YouTube Data API v3. With '' the whole creator entry is hidden
 export const KEY: string = 'AIzaSyDfoPqANKx4eaysP4SvbLl5ep2FpUZUd60';
 export const API = 'https://www.googleapis.com/youtube/v3/channels';
-// the owner's numbers and names: subscribers needed for each level
+// subscribers needed for each level, and its name
 export const LEVELS = [
   { n: 1, name: 'Fresh Monke', at: 100 },
   { n: 2, name: 'Hype Monke', at: 250 },

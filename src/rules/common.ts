@@ -50,9 +50,9 @@ export const normal = () => inMatch() && G.variants.normal;
 
 export const inDuel = () => G.mode == 'duel';
 
-export const inHorror = () => G.mode == 'horror'; // js/horror.js says who gets hurt and who is put where
+export const inHorror = () => G.mode == 'horror'; // src/horror.ts says who gets hurt and who is put where
 
-export const inZombie = () => G.mode == 'zombie'; // js/zombies.js: down instead of splatted, everybody on one side
+export const inZombie = () => G.mode == 'zombie'; // src/zombies.ts: down instead of splatted, everybody on one side
 
 export const playing = () => G.mode != 'menu' && G.phase == 'play';
 

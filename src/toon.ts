@@ -13,7 +13,7 @@ import type { Skin } from './types/core.ts';
 const ALL = PATTERNS as Skin[];
 // one cel material for everything: vertex colour + aM(gloss, skinnable, unlit); skins are animated in the shader
 // Each skin is a program of its own with only its own code in it, so 50 skins cost no more than the ones being worn.
-// js/skins/README.md lists what a skin's code can use. #rrggbb in it becomes a colour
+// src/skins/README.md lists what a skin's code can use. #rrggbb in it becomes a colour
 const HELP = `#define INKC #1c1230
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.3));}
@@ -81,7 +81,7 @@ const torchlit = (s) => {
     'uniform float uTorch;\n' +
     s.fragmentShader.replace('#include <opaque_fragment>', TORCHED + '\n#include <opaque_fragment>');
 };
-// blood on whoever got some (js/fx.js): up to six places, seen from the camera, with how much. uMine is for what I hold, close to the camera.
+// blood on whoever got some (src/fx.ts): up to six places, seen from the camera, with how much. uMine is for what I hold, close to the camera.
 // uGoreN is 0 with the switch off and outside the match, then it costs nothing
 const GORE = {
   n: { value: 0 },

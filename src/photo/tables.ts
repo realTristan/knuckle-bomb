@@ -53,7 +53,7 @@ export const FILTERS = [
   ],
 ];
 export const css = (ops) => ops.map(([k, v]) => `${k}(${v}${k == 'hue-rotate' ? 'deg' : ''})`).join(' ');
-// name, emote of js/anim.js or how to stand, and with the gun or without
+// name, emote of src/anim.ts or how to stand, and with the gun or without
 /** name in the row, what the anim is told (null hides the monke), third: stays as it is instead of playing on */
 type Pose = [string, { emote?: string; play?: string; move?: string } | null, boolean?];
 export const POSES: Pose[] = [

@@ -1,4 +1,4 @@
-// Set Q: skins 69 to 73, prestige 6 to 10 (js/prestige.js). pres is the prestige that unlocks it, and nothing else does.
+// Set Q: skins 69 to 73, prestige 6 to 10 (src/prestige.ts). pres is the prestige that unlocks it, and nothing else does.
 // README.md says how to make one. The gear is modelled in tools/gear_q.js
 // uL of all five: x the trigger (smoothed), y a splat just now (1 falls to 0), z splats of this life, w a clock of its own
 const TAU = Math.PI * 2;

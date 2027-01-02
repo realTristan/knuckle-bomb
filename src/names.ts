@@ -168,7 +168,7 @@ export const STYLES = [
     ['Reaper', 9, '#ffffff', '#b6fff0', '#7d95e8'],
     ['Ape god', 10, '#fff3a0', '#ff5cb8', '#ffc21a'],
   ].map(([n, ...p], i) => [n, 101, ...p, i + 1]),
-  // an eighth field: only that creator level gives it (js/creators.js)
+  // an eighth field: only that creator level gives it (src/creators.ts)
   ['On camera', 101, 4, '#ff4b5f', '#ffb0b8', '#ffffff', 0, 2],
 ];
 export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" maxlength="${LONG}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></span>`;

@@ -64,10 +64,10 @@ const CAST=[{c:TEAM.blue,hat:'helmet',angry:1,mouth:.6},{c:TEAM.pink,hat:'goggle
  {c:'#e8352e',fur:'#7d7136',skin:'#4d3f73',who:'loud',angry:1,mouth:.55},{c:'#12b5a6',fur:'#e59a35',skin:'#ffd9ac',who:'tash',mouth:.35},
  {c:'#1fa35a',fur:'#d9571c',skin:'#f0c9a4',who:'dude',lid:.14,brow:-.13,mouth:.2},{c:'#d9a11f',fur:'#34313f',skin:'#6a6183',who:'boss',angry:1,sm:-.5,mouth:.2},
  {c:'#86d11f',fur:'#3f7fd0',skin:'#ffd7ad',who:'slob',mouth:.1,peep:[[.9,-.02,.035],[1.27,.03,-.03]]}];
-// place = number of the outfit in FITS of js/core.js. 5 and the furs have no mesh of their own
+// place = number of the outfit in FITS of src/core.ts. 5 and the furs have no mesh of their own
 const WEAR=[{},{fit:'banana'},{fit:'dino'},{fit:'space',hat:'dome'},{fit:'king',hat:'crown'},null,...['chef','pirate','shark','ninja','rock','wizard','knight','diver','bones','sweep','racer','robot','mech'].map(fit=>({fit,hat:null}))];
 function outfit(c,f,limbs){const C=CAST[c],o={...C,...WEAR[f],...REST,hs:['fist','fist'],limbs};if(f==1||f==2)o.hat=c==2?'shades':null;return monkeParts(o).filter(p=>!p.o.op)}
-// A fur pattern (js/skins/furs.js) goes on the fur only, which keeps sk 1. Everything else it may recolour says with sk what
+// A fur pattern (src/skins/furs.ts) goes on the fur only, which keeps sk 1. Everything else it may recolour says with sk what
 // it is: .1 main (jacket, gloves, shoes, hat), .2 dark (trousers, collar), .3 white (cuffs, soles, grey beards), .4 accent
 const roles=(L,c)=>{const C=CAST[c],hex=v=>new T.Color(v).getHexString(),furC=hex(C.fur||'#8a4a22'),own=hex(C.c),
   shades=[.3,.35,.45,.5].map(k=>hex(new T.Color(C.c).lerp(new T.Color('#1c1230'),k).getStyle()));
@@ -103,7 +103,7 @@ const weighArm=r=>{const rows=[];for(let i=0;i<r.P0.length/3;i++){const z=r.P0[i
   else{const a=sstep(.13,.29,z),b=sstep(.33,.5,z);w.hand=1-a;w.grip=a*(1-b);w.tip=a*b}}
  return packWeights(ARMN,rows,[['fore'],['grip'],['tip'],['thumb']])};
 
-// the jetpack on everybody's back. Nozzles sit over the flames that js/anim.js draws at x=+-.28, y=.66, z=-.62
+// the jetpack on everybody's back. Nozzles sit over the flames that src/anim.ts draws at x=+-.28, y=.66, z=-.62
 function jetParts(){const NAVY='#3d3178',dk='#1c1230',W='#fff6e6',T2=f=>[-1,1].map(f);
  return[P(U(.04,T2(s=>U(.07,Cy([s*.285,.92,-.63],[s*.285,1.5,-.63],.215,.08),El([s*.285,1.48,-.63],[.215,.23,.215]))),Bx([0,1.2,-.5],[.2,.25,.1],.07)),NAVY,{sk:1,r:.5}),
   P(U(0,T2(s=>U(0,To([s*.285,1.405,-.63],[0,1,0],.205,.038),To([s*.285,1.02,-.63],[0,1,0],.205,.03)))),W),

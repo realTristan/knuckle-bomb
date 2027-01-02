@@ -8,10 +8,10 @@ import { level, THINK, PI } from './table.ts';
 import { tactics } from './duel.ts';
 import { guard } from './zombie.ts';
 
-// what js/horror/bots.js borrows from here
+// what src/horror/bots.ts borrows from here
 const KIT = { sees, aimFor, wander, turn: (a, b) => turn(a, b) };
 
-// what the kind of match wants of this bot, see js/variants.js
+// what the kind of match wants of this bot, see src/variants.ts
 function wish(p, b) {
   // the map's own lava comes first, whatever the game asks for
   const low = p.p.y < (S.W.map?.flood?.() || 0);

@@ -1,11 +1,11 @@
-// The pictures of the Adventure: node dev/story.shot.js folder [map ...]   every panel of js/adventure/missions.js. The tile is in art.shot.js
+// The pictures of the Adventure: node dev/story.shot.js folder [map ...]   every panel of src/adventure/missions.ts. The tile is in art.shot.js
 const run = require('./run.js'),
   fs = require('fs'),
   [out, ...want] = process.argv.slice(2);
 
 // Every panel has a shot of its own, like a comic. x goes right, y up, z to the camera; a monke is about 3.2 high.
 // eye, look: the camera. a: who is in it, in the order of missions.js. x: more things, [name, place, how].
-// how: ry turns (0 faces the camera), rx rz tip over, s size, em emote, move / v / play / pitch / gun as in js/anim.js, jet flames
+// how: ry turns (0 faces the camera), rx rz tip over, s size, em emote, move / v / play / pitch / gun as in src/anim.ts, jet flames
 const at = (p, how) => ({ p, ...how });
 // a rider in a buggy that stands at x, z and is turned ry
 const seat = (x, z, ry, how) =>

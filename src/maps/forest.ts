@@ -2190,7 +2190,7 @@ function scares(m, trees, lamps, _hide) {
       c = G.cam.position,
       mode = G.mode == 'horror',
       f = G.scene.fog as THREE.Fog;
-    // js/world/water.js puts the fog of a clear day back on every frame
+    // src/world/water.ts puts the fog of a clear day back on every frame
     if (!mode && f) {
       (f as THREE.Fog).near = FOG[0];
       f.far = FOG[1];

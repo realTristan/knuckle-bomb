@@ -83,8 +83,8 @@ export function buildUi() {
     { passive: false },
   );
   T.sec.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
     if (T.hand || T.sel >= 0) {
+      e.stopPropagation();
       turn();
     }
   });
@@ -100,7 +100,7 @@ export function buildUi() {
     }
   });
   addEventListener('keydown', (e) => {
-    // the made up keys of a pad are for the buttons (js/ui.js)
+    // the made up keys of a pad are for the buttons (src/ui.ts)
     if (!e.isTrusted || G.screen != 'den' || e.ctrlKey || e.metaKey || e.altKey) {
       return;
     }

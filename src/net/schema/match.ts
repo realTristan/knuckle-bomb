@@ -32,7 +32,7 @@ import {
 } from './check.ts';
 
 // events. by, id and who may send them are checked in guard.js
-// what the kinds of a match say to each other, see js/variants.js
+// what the kinds of a match say to each other, see src/variants.ts
 const vmsg = shape({
   a: opt(nul(id)),
   b: opt(nul(id)),
@@ -83,14 +83,14 @@ export const MATCH_EVENTS = {
   emote: shape({ id, k: or(int(0, 15), key) }),
   // a reload or a drawn bow, so others see and hear it: t = seconds it takes, or may be held
   act: shape({ id, w: weapon, k: one(['reload', 'pull']), t: num(0, 10) }),
-  // js/guns/h.js: a block put by the wall gun (c = its cell), one shot to bits, and a decoy that somebody (id) popped
+  // src/guns/h.ts: a block put by the wall gun (c = its cell), one shot to bits, and a decoy that somebody (id) popped
   hput: shape({ id, c: int(0, 999999) }),
   hbrk: shape({ id, c: int(0, 999999) }),
   hpop: shape({ id, o: id, s: seed }),
-  // things on the map that react, see js/world/props.js
+  // things on the map that react, see src/world/props.ts
   prop: shape({ i: int(0, 254), e: int(0, 3), by: opt(nul(id)), s: opt(seed), p: opt(pos), d: opt(dir) }),
   phit: shape({ id, i: int(0, 254), dmg: num(0, 400) }),
-  // the gun lying in a shop of js/maps/mall.js is taken. No id: only that it is gone
+  // the gun lying in a shop of src/maps/mall.ts is taken. No id: only that it is gone
   shopgun: shape({ i: int(0, 3), id: nul(id) }),
   score: shape({ id, n: num(-20, 300), why: opt(nul(why)), p: opt(nul(pos)), total: opt(num(-1000, 10000)) }),
   rebuild: shape({ b: or(int(0, 65535), list(int(0, 65535), 400)), s: opt(seed) }),
@@ -133,7 +133,7 @@ export const MATCH_EVENTS = {
   duelround: shape({ n: int(1, 40), seed, at: time, rule: opt(one(RULE_IDS)) }),
   // a 1v1 is over and this one wants another
   dagain: shape({ id }),
-  // where a remote duck is, ten times a second, see js/guns/i.js
+  // where a remote duck is, ten times a second, see src/guns/i.ts
   drone: shape({ id, p: pos, y: num(-1e4, 1e4), s: seed }),
   duelend: shape({ n: int(1, 40), win: nul(id), why: one(['splat', 'time', 'draw', 'coin', 'left']) }),
   veh: shape({
@@ -148,13 +148,13 @@ export const MATCH_EVENTS = {
     hp: opt(num(-1000, 5000)),
     soft: opt(int(0, 1)),
   }),
-  // quick chat and stickers: only a number, see js/wheel.js
+  // quick chat and stickers: only a number, see src/wheel.ts
   say: shape({ id, i: int(0, 19) }),
-  // the next map, see js/party.js: three places in MAPS, and a vote for one of them
+  // the next map, see src/party.ts: three places in MAPS, and a vote for one of them
   ballot: shape({ l: list(int(0, MAPS.length - 1), 3) }),
   vote: shape({ id, i: int(0, 2) }),
-  // a tournament, see js/cup.js: who was drawn where, who won so far, and what happens now
+  // a tournament, see src/cup.ts: who was drawn where, who won so far, and what happens now
   cup: shape({ l: list(id, 8), w: list(id, 7), k: one(['draw', 'fight', 'done']), at: time, n: int(0, 1e6) }),
-  // the train map: wagon i was unhooked at that second, see js/maps/train.js
+  // the train map: wagon i was unhooked at that second, see src/maps/train.ts
   wagon: shape({ i: int(0, 7), at: time, by: opt(nul(id)) }),
 };

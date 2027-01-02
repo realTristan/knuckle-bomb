@@ -99,7 +99,7 @@ export default {
     if (S && (S.phase == 'hide' || (hider(p) && S.phase != 'wait'))) {
       return '';
     }
-    // handed back here, as handing it to js/variants.js would leave them that one gun only
+    // handed back here, as handing it to src/variants.ts would leave them that one gun only
     if (!p.w) {
       p.w = p.load[0];
     }

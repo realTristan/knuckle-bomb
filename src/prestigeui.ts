@@ -1,4 +1,4 @@
-// Prestige on screen: its part of the Rank page, and the show when you do it. js/ranks.js has the rules
+// Prestige on screen: its part of the Rank page, and the show when you do it. src/ranks.ts has the rules
 //
 // Called by: career/page.ts (page), career.ts (init, update). Owns the `prestige` screen and its show.
 // Own screen only, except G.net.ranked() which tells the others my new prestige.

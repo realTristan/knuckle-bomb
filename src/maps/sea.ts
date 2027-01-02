@@ -1173,7 +1173,7 @@ export function match() {
       [37, -41.6],
     ],
   ];
-  // things that react, see js/world/props.js
+  // things that react, see src/world/props.ts
   m.props = [
     { k: 'ball', x: -36.2, z: 13, y: 6 },
     { k: 'ball', x: 0.2, z: 7, y: 6 },

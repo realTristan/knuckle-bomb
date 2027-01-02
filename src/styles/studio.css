@@ -1,4 +1,4 @@
-/* the clapperboard of the map Movie studio (js/maps/studio.js), only ever seen while it plays */
+/* the clapperboard of the map Movie studio (src/maps/studio.ts), only ever seen while it plays */
 .studio-clap{position:fixed;left:50%;top:42%;width:min(340px,56vw,60vh);transform:translate(-50%,-50%);opacity:0;pointer-events:none;z-index:5}
 .studio-clap svg{display:block;width:100%;overflow:visible}
 .studio-clap text{font:30px Bungee,Impact,sans-serif;fill:#ffcb1f}

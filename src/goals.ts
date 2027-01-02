@@ -1,4 +1,4 @@
-// Daily and weekly goals. Plain logic on the save data: no screen and no three.js, js/goalsui.js counts and shows them.
+// Daily and weekly goals. Plain logic on the save data: no screen and no three.js, src/goalsui.ts counts and shows them.
 // d.goals = { d: { key, list: [[id, have, done]] }, w: the same, bonus: the bonus of this week is paid }
 //
 // Called by: goalsui.ts and the save cleaning. Imports nothing from the game.

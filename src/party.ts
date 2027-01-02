@@ -66,7 +66,7 @@ const modeOf = (r: Room) => {
   }
   return Object.hasOwn(KINDS, r.opts?.kind) ? r.opts.kind : 'match';
 };
-// called by js/ui.js whenever it draws the lobby
+// called by src/ui.ts whenever it draws the lobby
 function lobby(r: Room | null) {
   const box = document.getElementById('room'),
     on = !!r && !r.random && !r.duel;
@@ -209,7 +209,7 @@ const counts = () => {
   }
   return n;
 };
-// what js/rules.js starts next. Nobody voted: any of the three
+// what src/rules.ts starts next. Nobody voted: any of the three
 function nextMap() {
   if (!ballot) {
     return undefined;

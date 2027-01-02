@@ -48,7 +48,7 @@ function build() {
   const dots = [el('u', '', fling), el('u', '', fling)];
   box.hidden = fling.hidden = edge.hidden = true;
   E = { edge, box, ring, word, mash, key, pips, fling, dots };
-  // popped or shattered by somebody: that has its sound already (js/weapons/combat.js)
+  // popped or shattered by somebody: that has its sound already (src/weapons/combat.ts)
   G.on('status', (d) => {
     if (d.id === G.me && !d.t) {
       popped = d.k;

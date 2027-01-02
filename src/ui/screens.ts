@@ -18,7 +18,7 @@ import { choose, keysOpen } from './settings.ts';
 import { sparring } from './pause.ts';
 import { net } from './online.ts';
 
-// the other kinds of a match, see js/variants.js
+// the other kinds of a match, see src/variants.ts
 export const kind = () => (now() == 'match' && options.KINDS[G.save.data.set.kind] ? G.save.data.set.kind : '');
 export const lobby = () => ['join', 'duel', 'horror', 'zombie'].includes(UI.cur);
 // the screen of the kind of room I asked for last

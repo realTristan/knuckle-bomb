@@ -11,7 +11,7 @@ import { makePace, LEVELS } from '../pace.ts';
 
 export const set = () => G.save.data.set;
 // G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and
-// steps down a ladder of detail (js/pace.js) when that does not help. G.low says whether low detail is on.
+// steps down a ladder of detail (src/pace.ts) when that does not help. G.low says whether low detail is on.
 // This computer remembers where it got to.
 const remember = (key: string, v?: number): number | void => {
   try {

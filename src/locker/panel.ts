@@ -44,7 +44,7 @@ function lookUp(root: HTMLElement) {
     guns: q('#lkguns'),
   };
 }
-// arrows move along the tabs, only along the row or the column they stand in, the other way leaves them (js/ui.js)
+// arrows move along the tabs, only along the row or the column they stand in, the other way leaves them (src/ui.ts)
 function tabKeys(e: KeyboardEvent) {
   const [a, b] = S.els.tabs.children as HTMLCollectionOf<HTMLElement>,
     column = b.offsetTop > a.offsetTop + 4;
@@ -151,7 +151,7 @@ export function dom() {
   buildExtras();
   S.els.naming.addEventListener('input', () => showName());
   fireButton(S.els.fire);
-  S.els.fire.dataset.hold = '1'; // A on a pad holds it down (js/input.js)
+  S.els.fire.dataset.hold = '1'; // A on a pad holds it down (src/input.ts)
   S.els.fire.dataset.tip = 'Hold to fire';
   wireStage();
 }

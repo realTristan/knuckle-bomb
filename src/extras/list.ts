@@ -1,6 +1,6 @@
 // What you earn and wear besides guns and clothes. Plain facts, anything may import it.
 // The place in a list is saved and sent: add at the end, never move one. 0 is what everybody has.
-// [name, rank on the reward road, the prestige that gives it instead, the goal in js/trophies.js that does]
+// [name, rank on the reward road, the prestige that gives it instead, the goal in src/trophies.ts that does]
 // Used by road.ts, names of kinds all over, the locker and extras/.
 export const LISTS = {
   dance: [
@@ -28,7 +28,7 @@ export const LISTS = {
     ['Lost souls', 0, 9],
     ['Guts', 0, 0, 3],
     ['Shadow hands', 0, 0, 9],
-    // a fifth field: only that creator level gives it (js/creators.js)
+    // a fifth field: only that creator level gives it (src/creators.ts)
     ['Likes', 0, 0, 0, 3],
   ],
   entry: [

@@ -229,7 +229,7 @@ export function round({ n, win }) {
   }
 }
 
-// ---------- what only Zombies and Horror give, see js/trophies.js ----------
+// ---------- what only Zombies and Horror give, see src/trophies.ts ----------
 let fresh = [];
 // what this game just opened, for the results
 export const justWon = () => fresh;

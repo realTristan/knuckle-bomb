@@ -1,6 +1,6 @@
 # Weapon skins
 
-A set is two files you write, `js/skins/a.js` (the skins) and `tools/gear_a.js` (small meshes that move around the gun), and two that are made for you, `js/skins/a.gear.js` and `js/data/gear_a.*.bin`. Nothing else has to change, so several people can each make a set at the same time.
+A set is two files you write, `src/skins/a.ts` (the skins) and `tools/gear_a.js` (small meshes that move around the gun), and two that are made for you, `src/skins/a.gear.js` and `js/data/gear_a.*.bin`. Nothing else has to change, so several people can each make a set at the same time.
 
 The place of a skin in the list is its number. It is saved and sent over the network: never move, insert or remove one. Names, `need` (price) and `rank` (1 early to 100 the proudest goal) are already in the list. The seven of set H have `tier` (1 Bronze to 7 Kong) instead: only that rank unlocks them. A skin without a `color` is not shown anywhere.
 
@@ -8,7 +8,7 @@ The place of a skin in the list is its number. It is saved and sent over the net
 
 1. In `tools/gear_b.js` model 1 to 3 pieces (see `gear_a.js`): `b_bee: [() => parts, triangles, cell size]`. Names start with the letter of the set. Shapes come from `tools/forge.js`: `Sp` ball, `El` egg, `Cp` capsule, `Bx` box, `Cy` cylinder, `To` ring, `Tu` tube, `Poly` flat outline, `U` join, `Su` cut away, `In` overlap, `Of` grow, `Xf` move and turn. `P(shape, colour, {cl: 1 shiny, m: 1 metal, e: 1 glows, nl: 1 no outline})`, `nl` for small things like sprinkles and seeds, an outline would swallow them. Keep a piece to 200 to 700 triangles and about .1 to .4 m.
 2. Bake: `cd tools && node gear.js b` (or `node gear.js b b_bee` for one). This needs `tools/node_modules` with three and meshoptimizer.
-3. Fill in the skin in `js/skins/b.js`.
+3. Fill in the skin in `src/skins/b.ts`.
 4. Look: `node tools/sheet.js out.png '{"skins":[22],"guns":["shotgun","minigun","freeze","sniper"]}'`. Add `"t":2` for another moment. Redo what is weak.
 5. Test: `node dev/test.skins.js b` (add `shots=out.png` for a picture of the set).
 
@@ -41,7 +41,7 @@ In `at`: `b` is the gun: `z0` back, `z1` front, `L` length, `m` middle, `c` heig
 
 `sound` comes on top of the gun's own shot, which steps back for it. It has to turn any gun into that thing: one idea that a kid can imitate with the mouth (ice: tyoooo, graffiti: tikka-tikka psssht, samurai: shhiiing), written in a comment above it. The comments of the others are the list of ideas that are taken.
 
-Tools: `take` and all the others of the chapter Building blocks in `js/guns/README.md`, and `semi(n)`. Paint the whole thing in one `take`, the name starts with `*` and has to be its own.
+Tools: `take` and all the others of the chapter Building blocks in `src/guns/README.md`, and `semi(n)`. Paint the whole thing in one `take`, the name starts with `*` and has to be its own.
 
 - `q` false: a gun with time between two shots. Tell a small story of .4 to .8 s in two or three moments with gaps, the strongest not in the same instant as the shot. Tunes start on another note with `rate: semi([...][n % 4])`.
 - `q` true: a quick gun, 5 to 10 times a second. One syllable of .05 to .15 s, and `n` makes the rhythm: a tune, a pattern of two sounds, rests (`return 0`), or one longer sound every third or fourth time. That is what keeps it from being a buzz. `n` counts from 0 and starts again after a pause.
@@ -61,7 +61,7 @@ A show in `ENDS` has `T` seconds (1.1 to 1.75, never more than 1.8: the monke is
 
 Cartoon only: no blood, and something funny at the end. No new lights or materials. At most four shows run at once, the next monke just pops.
 
-For a preview: give the material of the body to `fadeable` of `js/monkes.js` once, `stage(scene)`, `play({ g, body, anim, u: body.mat.userData.u }, skin, { p, yaw, cam, fx, floor })`, then each frame `begin()`, `show.step(dt)` until it is false, `end()`, and `show.stop()`. Pictures of all of them: `node dev/ends.shot.js out.png`.
+For a preview: give the material of the body to `fadeable` of `src/monkes.ts` once, `stage(scene)`, `play({ g, body, anim, u: body.mat.userData.u }, skin, { p, yaw, cam, fx, floor })`, then each frame `begin()`, `show.step(dt)` until it is false, `end()`, and `show.stop()`. Pictures of all of them: `node dev/ends.shot.js out.png`.
 
 ## Good to know
 

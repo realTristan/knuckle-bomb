@@ -322,7 +322,7 @@ async function zombie(list) {
   Z.s.wave = 12;
   G.rules.hit = () => {};
   G.vehicles.clear(1e9);
-  // which of the three looks a zombie wears comes from its number, see lookFor in js/zombies/look.js
+  // which of the three looks a zombie wears comes from its number, see lookFor in src/zombies/look.ts
   const hash = (n) => {
     const x = Math.sin(n * 127.1 + 7.31 * 311.7) * 43758.5453;
     return x - Math.floor(x);

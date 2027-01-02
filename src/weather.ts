@@ -377,7 +377,7 @@ function apply() {
     pools.material.opacity = L.glow * 0.4;
   }
 }
-// Horror keeps its own night (js/horror/look.js): here only what falls and drifts, and faint, so that it stays dark
+// Horror keeps its own night (src/horror/look.ts): here only what falls and drifts, and faint, so that it stays dark
 function scary() {
   rain.visible = splashes.visible = now == 'rain';
   sand.visible = now == 'sand';

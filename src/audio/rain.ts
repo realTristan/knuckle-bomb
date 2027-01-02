@@ -1,6 +1,6 @@
 // The rain is made here and is no recording: single drops on roof, leaves and puddles over the soft patter of many far ones,
 // in gusts. Made once when first asked for, and it comes round without a seam (what runs over the end goes on at the start).
-// Careful: never a noise running through a filter, and no hissy recording: both sounded like static to the owner.
+// Careful: never a noise running through a filter, and no hissy recording: both sound like static.
 
 import { rr } from '../core.ts';
 

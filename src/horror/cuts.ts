@@ -12,7 +12,7 @@ import * as hud from './hud.ts';
 // ---------- the saw ----------
 export const open = (id) =>
   on() && D.phase == 'hunt' && role(id) == 'runner' && !!P(id)?.alive && !saved(id) && D.in[id] == null;
-// Every hit in the game comes through here instead (js/rules.js). Only the saw of the monster and the guns against it count,
+// Every hit in the game comes through here instead (src/rules.ts). Only the saw of the monster and the guns against it count,
 // nothing else hurts or pushes anybody
 export function hit(t, dmg, o) {
   if (o.w == 'fall') {

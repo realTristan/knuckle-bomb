@@ -1,6 +1,6 @@
 // Ranks and personal streaks. Plain logic on the save data: no screen and no three.js.
-// d.rank = { pr (prestige, 0 to 10, see js/prestige.js), pts, best (highest rank ever reached, 0 to 7), wins, games,
-//   s (the season, see js/season.js), top (best rank of this season), at (games when it began), past [[season, best rank]] }
+// d.rank = { pr (prestige, 0 to 10, see src/prestige.ts), pts, best (highest rank ever reached, 0 to 7), wins, games,
+//   s (the season, see src/season.ts), top (best rank of this season), at (games when it began), past [[season, best rank]] }
 // At a new season the points go one rank down. What the best rank ever opened stays
 // d.runs = { win, winBest, ko, koBest, day 'YYYY-MM-DD', days, daysBest }. It is all for show, nothing here is trusted by others
 //

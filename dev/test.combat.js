@@ -497,7 +497,7 @@ const duels = async () => {
   G.isHost = true;
   ok('a fresh page takes sane numbers from the host', D.n == 3 && D.dmg[he.id] == 200 && D.dmg[me.id] === 0);
 
-  // a broken line. Here only the flag of js/net.js, the snapshot is what a player who is back gets first
+  // a broken line. Here only the flag of src/net.ts, the snapshot is what a player who is back gets first
   let broken = false;
   Object.defineProperty(G.net, 'waiting', { get: () => broken, configurable: true });
   const back = () => {
@@ -1151,7 +1151,7 @@ const match = () => {
   ok('bots play through every event', !bad.size && total > 20, [...bad].join(', ') || 'score ' + total);
 };
 
-run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { context, base }) => {
+run({ url: '?mode=match&map=city&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { context, base }) => {
   const args = process.argv.slice(2),
     ALL = ['rules', 'triggers', 'duels', 'zooms', 'guns', 'gunbots', 'botduel', 'levels', 'match'],
     want = args.filter((a) => ALL.includes(a)),
@@ -1173,7 +1173,7 @@ run({ url: '?mode=match&skip=bots,ui', w: 480, h: 270 }, async (page, errors, { 
   await page.close();
   const p2 = await context.newPage();
   p2.on('pageerror', (e) => errors.push('page: ' + e.message));
-  await p2.goto(base + '?mode=match&skip=ui');
+  await p2.goto(base + '?mode=match&map=city&skip=ui');
   await p2.waitForFunction(() => window.G && G.ready, null, { timeout: 60000 });
   await p2.evaluate(helpers, []);
   await part(p2, 'gunbots', gunbots);

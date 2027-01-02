@@ -161,7 +161,7 @@ const ARMS = [
   ['armR', -1],
   ['armL', 1],
 ];
-// turns a bone on top of what js/anim.js has just set. Put back first, if nothing else has since
+// turns a bone on top of what src/anim.ts has just set. Put back first, if nothing else has since
 function twist(b, rx, ry) {
   const u = b.userData;
   if (u.last && b.quaternion.equals(u.last)) {

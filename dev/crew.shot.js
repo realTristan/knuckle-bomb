@@ -1,4 +1,4 @@
-// Pictures of monkes: node dev/crew.shot.js out.png 6:12 4:0 0:22      monke:outfit, places in CHARS and FITS of js/core.js
+// Pictures of monkes: node dev/crew.shot.js out.png 6:12 4:0 0:22      monke:outfit, places in CHARS and FITS of src/core.ts
 // Nothing named: every monke, then every outfit and fur on one monke after the other. more= and a number moves the patterns on
 // A row for each: front, back, running, galloping, dancing, driving, swimming, aiming, and the arms you see yourself
 const run = require('./run.js'),
@@ -6,7 +6,7 @@ const run = require('./run.js'),
   [out, ...args] = process.argv.slice(2);
 const list = args.filter((a) => a.includes(':')).map((a) => a.split(':').map(Number)),
   more = +(args.find((a) => a.startsWith('more=')) || 'more=0').slice(5);
-run({ url: '?mode=match&skip=bots,ui,chaos', w: 400, h: 300 }, async (p) => {
+run({ url: '?mode=match&map=city&skip=bots,ui,chaos', w: 400, h: 300 }, async (p) => {
   const d = await p.evaluate(
     async ([list, more]) => {
       const T = await import('three'),

@@ -8,6 +8,7 @@ import { V, clamp, rr, pick } from './core.ts';
 import { FX } from './toon.ts';
 import { flameGeometry } from './monkes.ts';
 import { calm } from './comfort.ts';
+import { offer } from './rightclick.ts';
 
 const MID = 1.5,
   FAR = 3,
@@ -590,10 +591,25 @@ function reset() {
     hero.g.scale.setScalar(hero.k);
   }
 }
+// a right click on him
+const choices = () => [
+  ...[
+    ['dance', 'Dance', 'flex'],
+    ['star', 'Backflip', 'flip'],
+    ['heart', 'Laugh', 'laugh'],
+  ].map(([icon, text, move]) => ({ icon, text, go: () => hero.anim.emote(move) })),
+  { icon: 'avatar', text: 'Change outfit', go: () => dressUp('fit') },
+  { icon: 'skin', text: 'Weapon skins', go: () => dressUp('skin') },
+];
+const dressUp = (tab) => {
+  G.setScreen('locker');
+  G.locker.tab?.(tab);
+};
 // once, with the home page element that gets the pointer
 export function init(g, el) {
   G = g;
   page = el;
+  offer(page, () => (mouse && !mouse.busy && hero && over(mouse) ? choices() : []));
   page.addEventListener('pointerdown', down);
   page.addEventListener('pointermove', move);
   page.addEventListener('pointerleave', () => {

@@ -201,7 +201,7 @@ export function init(g) {
     think: bots.think,
     act: bots.act,
     after: hud.after,
-    // js/rules.js calls this before anybody is put anywhere
+    // src/rules.ts calls this before anybody is put anywhere
     clear() {
       setState(G.mode == 'horror' ? fresh() : null);
     },

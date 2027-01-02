@@ -80,7 +80,7 @@ export const HINTS: Record<string, string[]> = {
 };
 // lines a mode says one time only, at the moment they matter
 HINTS.zgoal = HINTS.zammo = ['', ''];
-// keys of a ride or a mode, shown once (js/ui.js, js/variants), and power ups explained once (js/powerups.js)
+// keys of a ride or a mode, shown once (src/ui.ts, js/variants), and power ups explained once (src/powerups.ts)
 for (const k of [
   'ride_buggy',
   'ride_tank',
@@ -100,7 +100,7 @@ for (const k of [
 ]) {
   HINTS[k] = ['', ''];
 }
-// and one for each later kind of zombie, said the first time one is met (js/zombies/hud.js)
+// and one for each later kind of zombie, said the first time one is met (src/zombies/hud.ts)
 for (const k in KINDS) {
   if (KINDS[k].hint) {
     HINTS['z_' + k] = ['', ''];
@@ -217,14 +217,14 @@ const FITS = {
     me.move != 'climb' &&
     !G.world.map?.shut?.(me.p.x - Math.sin(me.yaw) * 2, me.p.z - Math.cos(me.yaw) * 2),
   dive: (me) => me.move == 'swim',
-  // a mouse and keys get these from the first match tips (js/ui.js)
+  // a mouse and keys get these from the first match tips (src/ui.ts)
   fly: (me) => (G.input?.touch || G.input?.pad) && me.move == 'ground',
   flingoff: () => (G.input?.touch || G.input?.pad) && G.player.atWall,
 };
 function subject(me) {
   return LESSONS.find((k) => !seen(k) && FITS[k](me)) || me.w;
 }
-// the key or pad button (js/keys.js), for a finger the picture on its round button
+// the key or pad button (src/keys.ts), for a finger the picture on its round button
 export function button(a, cap) {
   const I = G.input;
   if (!a) {

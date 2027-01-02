@@ -50,7 +50,7 @@ function where(z, m, p) {
 }
 // a direction that came as three numbers
 const fromList = (d) => (Array.isArray(d) ? A.fromArray(d) : null);
-// Weapons and everything else come through here (js/rules.js). On the host it counts, a client tells the host
+// Weapons and everything else come through here (src/rules.ts). On the host it counts, a client tells the host
 export function hit(z, dmg, o: { by?: any; dir?: any; w?: string; head?: boolean; knock?: any } = {}) {
   if (!on() || !z.alive || !(dmg > 0) || G.phase != 'play') {
     return;

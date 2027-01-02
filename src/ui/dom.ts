@@ -9,7 +9,7 @@ import { paint as paintName } from '../names.ts';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
-// ---------- drawn icons (js/icons.js) ----------
+// ---------- drawn icons (src/icons.ts) ----------
 export const ico = (k, c = '') => icon(k, `ico ${c}`);
 export const ARROWS = ['left', 'up', 'down', 'right'];
 export const cap = (k) => `<kbd${capClass(k)}>${ARROWS.includes(k) || hasIcon(k) ? ico(k) : k}</kbd>`;

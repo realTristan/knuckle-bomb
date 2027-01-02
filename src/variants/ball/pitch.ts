@@ -30,7 +30,7 @@ export function place() {
   const b = G.world.bounds;
   let best = null,
     top = 1e9;
-  // the way the two sides stand apart, team 0 at the low end as in js/variants.js
+  // the way the two sides stand apart, team 0 at the low end as in src/variants.ts
   const from = X.side(0),
     to = X.side(1),
     along = Math.abs(to.x - from.x) > Math.abs(to.z - from.z) ? 1 : 0;

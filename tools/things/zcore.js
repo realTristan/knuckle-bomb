@@ -1,4 +1,4 @@
-// Last Stop (js/maps/stop.js) and Deep Line (js/maps/subway.js, subway.train.js, subway/)
+// Last Stop (src/maps/stop.ts) and Deep Line (src/maps/subway.ts, subway.train.js, subway/)
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,max,min}=Math,two=f=>[-1,1].map(f);
 const NIGHT='#1c1230',IRON='#514868',DARK='#3d3458',TEAL_='#3f9c98',RED='#e0525f',GOLD='#ffb91f',YEL_='#ffc23d',WHITE='#fffaf0',CREAM_='#fff0d8',STEEL_='#aab4cc',
  STONE='#a39aae',TILE_='#8d85a6',WOODEN='#8a5f48',DARKWOOD='#6e4636',RUSTY='#b5653f',GREEN_='#4f8a64',SLIME='#9dff4a',LAMP_='#ffd27a',BRICK_='#9a5a52',TAR='#4a3e56',ROAD_='#6a5a74',EARTH='#7a5a64';

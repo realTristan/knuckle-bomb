@@ -6,7 +6,7 @@ import { IDS, ACTS } from '../../zombies/kinds.ts';
 import { num, int, bool, one, nul, opt, list, tuple, shape, id, weapon, key, pos, dir, time } from './check.ts';
 
 export const ZOMBIE_EVENTS = {
-  // Zombies, see js/zombies.js. A zombie goes by a number: see pack() there
+  // Zombies, see src/zombies.ts. A zombie goes by a number: see pack() there
   zbreak: shape({ n: int(1, 999), until: time, wx: opt(one(DRAWN)) }),
   zwave: shape({ n: int(1, 999) }),
   zover: shape({ n: int(0, 999) }),
@@ -70,11 +70,11 @@ export const ZOMBIE_EVENTS = {
     p: opt(pos),
     l: opt(list(id, 8)),
   }),
-  // the shop, the secret and the boss tricks of a run, see js/zombies/shop.js, secret.js and bosses.js
+  // the shop, the secret and the boss tricks of a run, see src/zombies/shop.ts, secret.js and bosses.js
   zbuy: shape({ id, i: int(0, 15) }),
   zbought: shape({ id, i: int(0, 15), t: int(0, 1e6), c: int(0, 999), k: opt(weapon), s: opt(int(0, 11)) }),
   zuse: shape({ id }),
-  // the way out, see js/zombies/escape.js: something done (fit, start, get on, pump, spill), and the whole state
+  // the way out, see src/zombies/escape.ts: something done (fit, start, get on, pump, spill), and the whole state
   zride: shape({ id, k: int(0, 4) }),
   zesc: shape({
     s: int(0, 1e6),

@@ -28,7 +28,7 @@ export const PATTERNS = [...ALL, ...FURS];
 export const GEARS = [gearA, gearB, gearC, gearH, gearI, gearP, gearQ, gearR, gearS];
 // a skin without a colour is only a name and a price so far, and nobody gets to see it
 export const drawn = (i) => i === 0 || !!ALL[i]?.color;
-// what can be worn, cheapest first, then the rank skins (tier 1 to 7) and those of a prestige (pres 1 to 10) and the ones to win (won, js/trophies.js), which have no rank or price
+// what can be worn, cheapest first, then the rank skins (tier 1 to 7) and those of a prestige (pres 1 to 10) and the ones to win (won, src/trophies.ts), which have no rank or price
 const place = (i) => {
   if (ALL[i].beta) {
     return 5000;

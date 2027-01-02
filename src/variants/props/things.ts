@@ -196,7 +196,7 @@ export function along(o, d, max, wide = 0, only = null) {
 
 // ---------- hiding a monke ----------
 export function disguise(p, on) {
-  // dud: aim help leaves it alone, or it would pick the hider out of the things (js/aim.js)
+  // dud: aim help leaves it alone, or it would pick the hider out of the things (src/aim.ts)
   p.disguised = p.dud = on;
   if (!on) {
     p.balls = p.top = p.headR = undefined;

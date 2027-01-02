@@ -1,4 +1,4 @@
-// The zombies: loose parts, each with its joint at the origin and facing +z, so js/zombies/look.js can turn and place them.
+// The zombies: loose parts, each with its joint at the origin and facing +z, so src/zombies/look.ts can turn and place them.
 // The sculpts are in tools/zombies/: a.js, b.js, c.js are the three looks, the other files are the other kinds. Here is what
 // they all use. How to add one: see the ZADD lines there
 const ZOMBIE={},ZBASE={};

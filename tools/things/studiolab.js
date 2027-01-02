@@ -1,4 +1,4 @@
-// The film studio (js/maps/studio.js) and the volcano lab (js/maps/volcano.js)
+// The film studio (src/maps/studio.ts) and the volcano lab (src/maps/volcano.ts)
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,max,min}=Math,two=f=>[-1,1].map(f);
 const NIGHT='#1c1230',RED='#e23a2b',GOLD='#ffb91f',WHITE='#fffaf0',STEEL_='#aab4cc',IRON='#4a3668',BODY='#3f5c96',WOODEN='#a8663c',DARKWOOD='#6e3c24',ORANGE_='#ff7a2e',ALU='#dfe4f2',GOO='#4fe07a',WEED='#1f9a63';
 // worn paint: chips on the surface of f, [x,y,z,wide,high,deep]

@@ -22,7 +22,7 @@ export function init(g) {
   addEventListener(
     'keydown',
     (e) => {
-      // a pad's made up keys walk the buttons (js/ui.js), its sticks fly
+      // a pad's made up keys walk the buttons (src/ui.ts), its sticks fly
       if (!on || (!e.isTrusted && e.code != 'Escape')) {
         return;
       }

@@ -1,4 +1,4 @@
-// How the props look (js/world/props.js says what they do). One sculpted shape per kind and colour, drawn in one go
+// How the props look (src/world/props.ts says what they do). One sculpted shape per kind and colour, drawn in one go
 // however often the map has it. Every shape stands on y 0 and faces +z.
 import * as THREE from 'three';
 import { toon } from '../toon.ts';
@@ -23,7 +23,7 @@ const SCULPT = {
   can: 'bits_can',
 };
 
-// the sculpted ones (js/things.js): their size, then each piece and where it sits on the floor piece
+// the sculpted ones (src/things.ts): their size, then each piece and where it sits on the floor piece
 const SCULPTED = {
   pump: [0.84, ['zombieride_pump']],
   trash: [0.62, ['horror_bin'], ['horror_bin_lid', 0, 1.84, -0.8]],

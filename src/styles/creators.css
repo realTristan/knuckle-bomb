@@ -55,7 +55,7 @@
 html.calm .cr-won h3,html.calm .cr-confetti{animation:none}html.calm .cr-confetti{display:none}
 /* a creator, wherever a name stands */
 .cre:not(input)::after{content:'';display:inline-block;width:1.1em;height:.8em;margin-left:.35em;flex:none;vertical-align:-.04em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 26'%3E%3Crect x='2' y='2' width='32' height='22' rx='7' fill='%23f0232f' stroke='%231c1230' stroke-width='3'/%3E%3Cpath d='M14.5 8v10l9-5z' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}
-.cr-entry{display:flex;align-items:center;justify-content:center;gap:10px;min-height:40px;padding:0 12px;border:0;border-radius:14px;background:var(--panel);color:#fff;font:400 15px/1 var(--big);text-transform:uppercase;cursor:pointer;order:4}
+.cr-entry{display:flex;align-items:center;justify-content:center;gap:10px;min-height:40px;padding:0 12px;border:0;border-radius:14px;background:var(--panel);color:#fff;font:400 15px/1 var(--big);text-transform:uppercase;cursor:var(--point);order:4}
 .cr-entry:hover{background:var(--soft)}.cr-entry[hidden]{display:none}.cr-entry .cr-yt{width:30px;height:22px}
 .home .corner>.secret:has(~.cr-entry:not([hidden])){grid-column:1}.corner>.allopen:not([hidden])~.cr-entry{grid-column:1/-1}
 @media(max-height:520px){.cr-entry{gap:6px;padding:0 6px;font-size:12px}.cr-entry .cr-yt{width:24px;height:18px}.home .secret:has(~.cr-entry:not([hidden])) input{padding:0 10px;font-size:14px}}

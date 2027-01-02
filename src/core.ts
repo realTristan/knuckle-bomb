@@ -186,7 +186,7 @@ export function makePlayer(o: Partial<Player>): Player {
       jet: false,
       fuel: 1,
       stun: 0,
-      look: { char: 0, fit: 0, skin: 0 }, // also tag and title, how the name looks: js/names.js
+      look: { char: 0, fit: 0, skin: 0 }, // also tag and title, how the name looks: src/names.ts
       // char and outfit are places in CHARS and FITS, weapon skin, a number in SKINS. skins: {gun:skin} for guns that have their own
       w: 'minigun',
       load: ['minigun', 'rpg', 'shotgun'],
@@ -296,11 +296,11 @@ let saveT: any = 0,
   warned = false;
 globalThis.addEventListener?.('pagehide', () => saveT && G.save.write());
 // name and rank: how far down the reward road it waits (road.js sets the price)
-// skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
+// skins: the number of a skin is its place in src/skins/index.ts. SHELF has those you can wear, common ones first
 export const SKINS = ALL.map((s: { name: string; rank?: number }) => [s.name, s.rank]),
   SHELF = ORDER;
 // What a monke wears. The place in the list is saved and sent: add at the end, never move one. c = what it bursts into, top = how tall.
-// An outfit is a mesh (tools/bodies.js). A fur has skin, a pattern from js/skins/furs.js over the street clothes
+// An outfit is a mesh (tools/bodies.js). A fur has skin, a pattern from src/skins/furs.ts over the street clothes
 const fur = (n, rank, c, by = n) => [
   n,
   rank,
@@ -342,7 +342,7 @@ export const FITS = [
   fur('Aurora', 91, '#3dff95'),
   fur('Black hole', 94, '#ff8a22'),
   fur('Chrome', 99, '#d4eeff'),
-  // outfits 35 to 46: tools/wear_av.js, js/avatars.data.js
+  // outfits 35 to 46: tools/wear_av.js, src/avatars.data.js
   ['Yeti', 36, { c: '#bfe4ff', top: 3.5 }],
   ['Vampire', 50, { c: '#c1143c', top: 3.35 }],
   ['Mummy', 12, { c: '#e0d3ac', top: 3.15 }],
@@ -355,9 +355,9 @@ export const FITS = [
   ['Snow globe', 65, { c: '#d6f1ff', top: 3.5 }],
   ['Cursed plush', 43, { c: '#f29ab4', top: 3.2 }],
   ['Statue', 93, { c: '#b9bdca', top: 3.1 }],
-  // the furs of the seasons, see js/season.js
+  // the furs of the seasons, see src/season.ts
   ...SEASON_FURS.map(([n, , c]) => fur(n, 101, c[0])),
-  // outfits 59 to 68, one for each prestige, see js/prestige.js: tools/wear_av.js, js/avatars.data.js
+  // outfits 59 to 68, one for each prestige, see src/prestige.ts: tools/wear_av.js, src/avatars.data.js
   ['Hazmat', 102, { c: '#a8ff3d', top: 3.6, pres: 1 }],
   ['Cobra king', 102, { c: '#0f8f6a', top: 3.6, pres: 2 }],
   ['Hitman', 102, { c: '#2a2a36', top: 3.6, pres: 3 }],
@@ -368,12 +368,12 @@ export const FITS = [
   ['Star eater', 102, { c: '#ff7ae0', top: 3.75, pres: 8 }],
   ['Reaper', 102, { c: '#4a5a8c', top: 3.75, pres: 9 }],
   ['Ape god', 102, { c: '#ffe27a', top: 4.35, pres: 10 }],
-  // 69 and 70, only for Zombies and Horror, see js/trophies.js
+  // 69 and 70, only for Zombies and Horror, see src/trophies.ts
   ['Patient zero', 103, { c: '#9fe04a', top: 3.9, won: 4 }],
   ['Slasher', 103, { c: '#c21f2c', top: 3.6, won: 10 }],
-  // 71, for the first ten splats, see js/trophies.js
+  // 71, for the first ten splats, see src/trophies.ts
   ['Blue Monk', 2, { c: '#2a46f2', top: 3.45, won: 13 }],
-  // 72, for the highest creator level, see js/creators.js
+  // 72, for the highest creator level, see src/creators.ts
   ['Director', 104, { c: '#ffc21f', top: 3.75, cre: 4 }],
   // 73, for beta testers, see beta.ts
   ['Crash test', 105, { c: '#ffcb1f', top: 3.8, beta: 1 }],

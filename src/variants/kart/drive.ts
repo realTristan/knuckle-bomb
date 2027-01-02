@@ -152,7 +152,7 @@ function rescue(v, p, k) {
     G.fx?.flash?.('#ffffff', 0.25);
   }
 }
-// one fixed step of one kart of mine, called by js/vehicles.js in place of its own driving
+// one fixed step of one kart of mine, called by src/vehicles.ts in place of its own driving
 export function drive(v, p, o, dt) {
   if (!S || !p) {
     return;

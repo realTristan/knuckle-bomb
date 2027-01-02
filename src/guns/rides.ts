@@ -16,7 +16,7 @@ export default {
   gun_buggy: GUN,
   gun_boat: GUN,
   gun_rocket: ROCKET,
-  // the same tube, a good deal bigger (js/vehicles.js plays it lower)
+  // the same tube, a good deal bigger (src/vehicles.ts plays it lower)
   gun_tank: { ...ROCKET, cd: 1.25, limits: { lim: [0.3, 3], loud: 1.2, reach: 34, prio: 3 } },
   // whop whop whop, on a beat of its own, and a turbine on top
   ride_chopper: {

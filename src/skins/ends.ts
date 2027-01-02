@@ -17,9 +17,9 @@ export { begin, end, stage, init } from './ends/props.ts';
 export const running = () => slots.filter((s) => s.busy).length;
 
 // ---------- one show
-// a: {g, body, anim, u}, where g holds the body. Uniforms have to be there (fadeable in js/monkes.js)
+// a: {g, body, anim, u}, where g holds the body. Uniforms have to be there (fadeable in src/monkes.ts)
 // o: p feet, yaw, sc size of the monke, top height of its hat, dir {x,z} and force of the blow, colour of the monke. For a preview also
-//    cam, fx (the pools of js/fx.js or something like them), play (sound), floor
+//    cam, fx (the pools of src/fx.ts or something like them), play (sound), floor
 export function play(a, skin, o) {
   const who = WHO[skin],
     slot = who && slots.find((s) => !s.busy),
@@ -30,7 +30,7 @@ export function play(a, skin, o) {
   return new Show(a, slot, who, o, cam);
 }
 
-// for js/audio.js, which plays them as end_hole and so on
+// for src/audio.ts, which plays them as end_hole and so on
 export const SOUNDS: Record<string, any> = {};
 
 for (const k in ENDS) {

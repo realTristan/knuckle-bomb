@@ -60,7 +60,7 @@ export function rideFrame(car) {
     UI.rideOf = car;
     rideT = 0;
     // the first three rides of a kind show its keys, one after the other. How to get out stays up for good.
-    // Kart chaos teaches its own (js/variants/kart.js)
+    // Kart chaos teaches its own (src/variants/kart.ts)
     E.ride.innerHTML = '';
     tips = 0;
     if (car && !G.surface) {

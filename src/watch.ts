@@ -105,7 +105,7 @@ function free() {
   }
   E.fly.setAttribute('aria-pressed', S.free);
 }
-// the same setting of the view as in js/player.js
+// the same setting of the view as in src/player.ts
 function view() {
   const cam = G.cam,
     set = clamp(G.save.data.set.fov || 85, 50, 120);

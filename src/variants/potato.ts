@@ -215,7 +215,7 @@ export default {
       X.send('ppass', { a: h.id, b: q.id });
     }
   },
-  // the one with the bomb is a bit quicker, see run() in js/powerups.js
+  // the one with the bomb is a bit quicker, see run() in src/powerups.ts
   pace: (p) => (S && live() && S.holder == p.id ? FAST : 1),
   // recorded for the play of the match
   holds: (p) => !!S && live() && S.holder == p.id,

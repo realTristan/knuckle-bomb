@@ -1,4 +1,4 @@
-// What the night sounds like. Same building blocks as the weapons, see js/guns/README.md. Forest maps ask for crow and creak too
+// What the night sounds like. Same building blocks as the weapons, see src/guns/README.md. Forest maps ask for crow and creak too
 //
 // Plain data for audio.ts: every horror_ sound by name, played with G.audio.play. bar() is the music, audio.ts calls it.
 const wood = (p, f, d) => {
@@ -168,7 +168,7 @@ export default {
     },
     limits: mine,
   },
-  // the fright when it gets you, and a clap when the jaws shut (js/horror/fright.js)
+  // the fright when it gets you, and a clap when the jaws shut (src/horror/fright.ts)
   horror_fright: {
     sound({ take, dip }) {
       take(

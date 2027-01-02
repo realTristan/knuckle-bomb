@@ -1,4 +1,4 @@
-// What the map screen and the mission share. bots: how many monkes js/bots.js fills in for the mission that starts next
+// What the map screen and the mission share. bots: how many monkes src/bots.ts fills in for the mission that starts next
 //
 // Written by view.ts (which mission) and variants/adventure.ts (running, result). Reset before a new mission.
 export const facts = { name: 'Adventure', time: 3600, bots: 0 };

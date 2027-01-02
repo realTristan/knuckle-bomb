@@ -15,6 +15,7 @@ import { art } from './pics.ts';
 import { makeTrails, everyOf } from './trails.ts';
 import { makeEntries } from './entries.ts';
 import { makePet } from './pets.ts';
+import { offer } from '../rightclick.ts';
 
 const PARTS = [
   ['dance', 'Dances'],
@@ -187,6 +188,11 @@ export function makeExtras(api) {
       }
       return pr ? openPrestige() : G.rewards.open(part + ':' + i);
     };
+    offer(b, () => [
+      !no && { icon: 'tick', text: 'Use it', go: () => wear(i) },
+      no && { icon: 'mouse', text: 'Try it on', go: () => tryOn(i) },
+      no && !zh && { icon: 'banana', text: 'How to get it', go: () => b.click() },
+    ]);
     b._i = i;
     b._no = no;
     b._stat = s;

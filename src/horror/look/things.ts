@@ -8,7 +8,7 @@ import { mats } from '../../world/build.ts';
 import { lying, gunMesh } from './players.ts';
 import { V, rr } from '../../core.ts';
 
-// many of one sculpted thing, see js/things.js
+// many of one sculpted thing, see src/things.ts
 export function sculpted(name, n) {
   const [g, ink] = geo(name);
   return many({ geo: g, ink }, mats.decor, n, mats.ink);
@@ -54,7 +54,7 @@ export function drawThings() {
   }
 }
 
-// ---------- called from js/horror.js ----------
+// ---------- called from src/horror.ts ----------
 export const flash = (p, dir) => {
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), dir.lengthSq() ? dir : V(0, 0, -1));
   flashes.push({ p: V(p.p.x, p.p.y + 1.7, p.p.z).addScaledVector(dir, 0.8), q, t: 0, mine: p.id === L.G.me });

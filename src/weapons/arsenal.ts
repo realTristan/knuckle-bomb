@@ -39,7 +39,7 @@ export const weapons = {
   explode,
   reload,
   view,
-  // a charged pull, for auto fire (js/aim.js): seconds so far, let it go now, or put it down again
+  // a charged pull, for auto fire (src/aim.ts): seconds so far, let it go now, or put it down again
   pulled(p) {
     const k = owners.get(p.id);
     return k?.pull ? G.time - k.pull : 0;
@@ -56,8 +56,8 @@ export const weapons = {
       k.pull = 0;
     }
   },
-  refused: -9, // when the trigger last did nothing (js/status.js)
-  // a shot seen again in the play of the match (js/replay.js): looks and noise, nobody is hurt
+  refused: -9, // when the trigger last did nothing (src/status.ts)
+  // a shot seen again in the play of the match (src/replay.ts): looks and noise, nobody is hurt
   echo(p, d) {
     if (!Object.hasOwn(GO, d.w) || !Array.isArray(d.o) || !Array.isArray(d.d)) {
       return;

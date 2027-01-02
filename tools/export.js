@@ -2,11 +2,11 @@
 // node export.js toast m0_  bake these keys again (a trailing _ or * matches a prefix)
 // node export.js --drop k   remove keys
 // node export.js --repack   write the files again without baking
-// node export.js --pack a    the same for one weapon pack: bakes tools/guns_a.js into js/guns/a.data.js and js/data/guns/*.bin,
+// node export.js --pack a    the same for one weapon pack: bakes tools/guns_a.js into src/guns/a.data.js and js/data/guns/*.bin,
 //                           one file for each weapon. Keys, --drop and --repack work as above, after the letter
-// node export.js thing_shop_   the things of tools/things/shop.js: bakes them into js/things/shop.data.js and js/data/thing_shop.*.bin.
+// node export.js thing_shop_   the things of tools/things/shop.js: bakes them into src/things/shop.data.js and js/data/thing_shop.*.bin.
 //                           thing_shop_turret bakes only that one. Groups never touch each other's files
-// Needs three and meshoptimizer in tools/node_modules. Writes js/assets.data.js (the list) and js/data/*.bin (the meshes)
+// Needs three and meshoptimizer in tools/node_modules. Writes src/assets.data.js (the list) and js/data/*.bin (the meshes)
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process'),{shots,boxOf,apart}=require('./ragged.js');
 process.chdir(__dirname);
 const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'',GROUP=/^thing_([a-z0-9]+)_/.exec(ARGS[0]||'')?.[1]||'';
@@ -173,7 +173,7 @@ function order(E,m,d,f){
  o.i=Buffer.from(Uint16Array.from(I).buffer);o.far=F;return o;
 }
 
-// the other half is js/unpack.js
+// the other half is src/unpack.ts
 function squeeze(m,d){
  const out=[],n=m.n;
  const bytes=(b,comps)=>{for(let j=0;j<comps;j++)for(let i=0,v=0;i<n;i++){const x=b[i*4+j];out.push(x-v&255);v=x}};

@@ -362,7 +362,7 @@ const blood = async () => {
   G.save.data.set.blood = false;
 };
 
-run({ url: '?mode=match', w: 480, h: 270 }, async (page) => {
+run({ url: '?mode=match&map=city', w: 480, h: 270 }, async (page) => {
   const want = process.argv.slice(2);
   await page.evaluate(setup);
   for (const [name, f] of Object.entries({ runner, monster, guns, bots, normal, blood })) {

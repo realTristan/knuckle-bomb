@@ -1,4 +1,4 @@
-/* the results screen, see js/results.js: the stage fills it, cards float on top */
+/* the results screen, see src/results.ts: the stage fills it, cards float on top */
 .results{--cw:clamp(188px,25vw,310px);--rh:42px;--edge:clamp(8px,2vw,28px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:var(--edge);overflow:hidden}
 .rs-head{grid-column:1/-1;grid-row:1;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%;z-index:1}
 .wintitle{margin:0;max-width:100%;padding:.24em .6em .3em;border-radius:.5em;background:var(--panel);box-shadow:0 .13em 0 var(--ink);color:var(--yel);font-size:clamp(22px,min(4.4vw,8.4vh),58px);line-height:1.1;text-align:center;text-transform:uppercase;overflow-wrap:anywhere}
@@ -16,7 +16,7 @@
 .rs-nanas .lbn{display:flex;justify-content:flex-end}.lbn .nana{width:18px;height:18px}
 .results .ranks li{min-height:var(--rh);padding:0 10px;gap:6px;grid-template-columns:18px minmax(0,1fr) 18px auto;font-size:16px}
 .results .ranks.soc li{grid-template-columns:18px minmax(0,1fr) 18px auto 36px}
-.results .ranks li.me{grid-template-columns:18px minmax(0,1fr) 18px auto 24px;cursor:pointer}
+.results .ranks li.me{grid-template-columns:18px minmax(0,1fr) 18px auto 24px;cursor:var(--point)}
 .results .ranks .sc{text-align:right}
 .results.two .ranks li{grid-template-columns:18px minmax(0,1fr) 16px 34px 52px}
 .results.two .ranks li.me{grid-template-columns:18px minmax(0,1fr) 16px 34px 52px 22px}
@@ -109,7 +109,7 @@
 @media(prefers-reduced-motion:reduce){.rs-head,.rs-tags,.rs-card,.rfoot,.newrec,.rs-more .ico{transition:none}.results .earn li{animation:none}}
 body.watching .results .earn{display:none!important}
 
-/* what Zombies and Horror give, see js/trophyui.js: one row, or what was just won */
+/* what Zombies and Horror give, see src/trophyui.ts: one row, or what was just won */
 .earn .zh-res{order:2;display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .earn .zh-res li{display:flex;align-items:center;gap:10px;min-height:var(--rh);animation:none}
 .earn .zh-res .zh-pic,.earn .zh-res .zh-pic .pic{width:50px;height:38px}

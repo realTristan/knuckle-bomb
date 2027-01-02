@@ -215,7 +215,7 @@ const SHAPES = {
   },
 };
 
-// the sculpted ones (js/things.js): name, size and how far out of the wall
+// the sculpted ones (src/things.ts): name, size and how far out of the wall
 const THINGS = { lamp: ['common_bulkhead', 1.2, 0.22], ring: ['extra_lifering', 1, 0.18] };
 
 const FACES = [

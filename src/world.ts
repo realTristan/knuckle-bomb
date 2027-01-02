@@ -105,7 +105,7 @@ export const world = {
     const g = floorAt(x, z, y);
     return M?.deep && y > M.deep - 1 ? Math.max(g, M.deep - 0.35) : g;
   },
-  // the inflatable under these feet (js/world/soft.js)
+  // the inflatable under these feet (src/world/soft.ts)
   soft: (p) => under(M, p),
   // what bites there, or nothing. With a time (G.time, the same on every page) traps count only while they are out. Lava from the chaos event is another thing
   hazard: (x, y, z, t) => M?.hazard?.(x, y, z, t) || '',
@@ -136,7 +136,7 @@ export const world = {
     !!M && Math.abs(p.x) <= M.bx - r + 0.005 && Math.abs(p.z) <= M.bz - r + 0.005 && fits(p.x, p.y, p.z, r, h),
   // ice under this place: the chaos event, or the map's own
   slick: (p) => st.icy || !!M?.slick?.(p.x, p.y, p.z) || !!under(M, p)?.flow,
-  wx: null, // the sky of the weather, see js/weather.js
+  wx: null, // the sky of the weather, see src/weather.ts
   floor: null,
   lavaY: -0.3,
   bounds: { x: HALF, z: HALF },

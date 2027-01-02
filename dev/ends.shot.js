@@ -4,7 +4,7 @@ const run = require('./run.js'),
   fs = require('fs'),
   [out, ...list] = process.argv.slice(2),
   ROWS = 8;
-run({ url: '?mode=match&skip=bots,ui,chaos', w: 300, h: 300 }, async (p, errors) => {
+run({ url: '?mode=match&map=city&skip=bots,ui,chaos', w: 300, h: 300 }, async (p, errors) => {
   const skins = await p.evaluate(async (list) => {
     const { ALL } = await import('/js/skins/index.js');
     return list.length ? list.map((n) => +n || ALL.findIndex((s) => s.name == n)) : ALL.map((_, i) => i).slice(1);

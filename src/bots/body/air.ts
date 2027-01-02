@@ -89,7 +89,7 @@ export function inAir(p, c, dt, x, z, push, grav, limp) {
   }
 }
 
-// the walls, as js/player.js has them
+// the walls, as src/player.ts has them
 const strength = () => (G.mode == 'horror' ? 1.2 : T.climb);
 
 /** One step trapped in a bubble: float up slowly. */

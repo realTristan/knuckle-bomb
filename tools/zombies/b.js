@@ -2,7 +2,7 @@
 (()=>{
 // Infected: near black wet fur on lean muscle, and out of it breaks hot glowing growth. Scraps of gown, scrubs, restraints, hazmat.
 // Every colour border is a real edge: a form of its own or a shell cut by a smooth shape, never paint on vertices.
-// FUR, VIOLET, SKIN, CLOTH and PANTS are what js/zombies/look2.js repaints, keep them in step with its list
+// FUR, VIOLET, SKIN, CLOTH and PANTS are what src/zombies/look2.ts repaints, keep them in step with its list
 const FUR='#2e2843',VIOLET='#3d2c50',SKIN='#a08c9e',DARK='#170f26',CLOTH='#b4dcd2',PANTS='#3c6470',TOOTH='#fff1c9',RAW='#a3224f',DEEP='#3a0a22',TONGUE='#d84a86',BONE='#e6d7b4',LEATHER='#6e3f28',BRASS='#d6a83c',CANVAS='#c7b28a',HAZ='#e9bf17',RUBBER='#28222f';
 const GOO='#78ff1e',STONE='#8d8798';
 const GRN={hot:'#eaffa0',mid:'#6ef51c',edge:'#1c8f30'},MAG={hot:'#ffc4ee',mid:'#ff2ea6',edge:'#b30f86'};

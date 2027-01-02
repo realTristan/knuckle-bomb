@@ -1,5 +1,5 @@
 // Seasons: two months each, from the local date, the same for everybody. Plain data and logic, imports nothing.
-// The styles, titles and furs named here are added at the end of js/names.js, js/core.js and js/skins/furs.js
+// The styles, titles and furs named here are added at the end of src/names.ts, src/core.ts and src/skins/furs.ts
 //
 // Called by: road.ts (season bananas), ranks.ts (new season), seasonui.ts, names.ts, core.ts lists.
 // Careful: names, styles and furs are appended to saved lists by THEME order: add themes only at the end.

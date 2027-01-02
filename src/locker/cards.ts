@@ -21,7 +21,9 @@ import { choose, tryOn, tryFit } from './choose.ts';
 import { label } from './name.ts';
 import { masteryStrip, streakRow, dropStrip } from './weapons.ts';
 import { el } from './dom.ts';
-import { S, LOCK, BANANA, LONG, type Card } from './state.ts';
+import { offer } from '../rightclick.ts';
+import { openTab } from './panel.ts';
+import { S, hold, LOCK, BANANA, LONG, type Card } from './state.ts';
 
 // headings once the list of guns is long. New guns bring their own (g), the rest goes to the end
 const KINDS = [
@@ -178,6 +180,54 @@ function press(k: string, b: Card, id: string) {
   }
   G.rewards.open(id);
 }
+// the right button: everything a card can do, not only what a press does
+function choices(k: string, b: Card, id: string) {
+  const i = b._i;
+  if (b._no) {
+    const way = !(k == 'skin' && tierOf(i)) && !wonBy(k, i);
+    return [
+      (k == 'skin' || k == 'fit') && {
+        icon: 'mouse',
+        text: 'Try it on',
+        go: () => (k == 'fit' ? tryFit(i) : tryOn(i)),
+      },
+      way && { icon: 'banana', text: 'How to get it', go: () => press(k, b, id) },
+    ];
+  }
+  if (k == 'skin') {
+    const all = () => {
+      choose(b);
+      S.els.all.click();
+    };
+    return [
+      { icon: 'skin', text: 'Use on ' + WEAPONS[S.gunKey].n, go: () => choose(b) },
+      { icon: 'gun', text: 'Use on all guns', go: all },
+    ];
+  }
+  if (k == 'gun') {
+    const load = G.save.data.load,
+      dress = () => {
+        openTab('skin');
+        hold(GUNS[i]);
+        S.picks.find((q) => q._k == GUNS[i])?.click();
+      };
+    return [
+      ...load.map(
+        (g, n) =>
+          !load.includes(GUNS[i]) && {
+            icon: 'gun',
+            text: 'Swap for ' + WEAPONS[g].n,
+            go() {
+              S.slot = n;
+              choose(b);
+            },
+          },
+      ),
+      { icon: 'skin', text: 'Change its skin', go: dress },
+    ];
+  }
+  return [{ icon: 'avatar', text: 'Wear it', go: () => choose(b) }];
+}
 function card(k: string, [i, name, key, id]: Entry): Card {
   const b: Card = el('button', 'card'),
     no = !!id && !owns(...(id.split(':') as [string, string])),
@@ -212,6 +262,7 @@ function card(k: string, [i, name, key, id]: Entry): Card {
   }
   b.dataset.id = String(i);
   b.onclick = () => press(k, b, id);
+  offer(b, () => choices(k, b, id));
   return b;
 }
 // a medal on the corner of every gun that has one

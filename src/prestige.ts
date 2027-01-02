@@ -1,6 +1,6 @@
 // What each of the ten prestiges gives. Plain facts, anything may import it. Nothing else opens these, not even the secret code.
-// A skin says so with pres in js/skins/p.js and q.js, an outfit with pres in FITS of core.js, an extra with the third
-// field of its entry in js/extras/list.js. All of them are found by name.
+// A skin says so with pres in src/skins/p.ts and q.js, an outfit with pres in FITS of core.js, an extra with the third
+// field of its entry in src/extras/list.ts. All of them are found by name.
 export const PRESTIGE = [
   null,
   {

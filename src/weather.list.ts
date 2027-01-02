@@ -1,4 +1,4 @@
-// The weather of a match, see js/weather.js. Plain facts, so anything may import it.
+// The weather of a match, see src/weather.ts. Plain facts, so anything may import it.
 export const DRAWN = ['day', 'night', 'rain', 'sand', 'fog'];
 export const SKIES = ['mix', ...DRAWN];
 export const SKY_NAMES = { mix: 'Surprise', day: 'Day', night: 'Night', rain: 'Rain', sand: 'Sandstorm', fog: 'Fog' };

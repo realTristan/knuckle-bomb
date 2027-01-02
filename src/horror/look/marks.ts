@@ -134,7 +134,7 @@ function mark(p, color, size, tilt) {
   o.position.copy(p);
   fx.push({ o, color, size, tilt, t: 0 });
 }
-// somebody was cut, on every page (js/horror.js). The one it happened to sees it big
+// somebody was cut, on every page (src/horror.ts). The one it happened to sees it big
 export function clawed(p, kind) {
   const mine = p.id === L.G.me,
     at = V(p.p.x, p.p.y + 1.7, p.p.z),

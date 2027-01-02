@@ -4,7 +4,7 @@ import { DRAWN } from '../../weather.list.ts';
 import { num, int, one, opt, list, shape, id, pos, dir, seed, time } from './check.ts';
 
 export const HORROR_EVENTS = {
-  // Horror, see js/horror.js
+  // Horror, see src/horror.ts
   hround: shape({ wx: opt(one(DRAWN)), n: int(1, 12), of: int(1, 12), seed, m: id, at: time, ids: list(id, 12) }),
   hswing: shape({ id, to: id }),
   hhit: shape({ id, left: int(0, 2), p: pos, d: dir }),

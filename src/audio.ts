@@ -154,7 +154,7 @@ export const audio: Record<string, any> = {
       !!o.own || !gun,
     );
   },
-  // the weather and the place (js/weather.js): one quiet loop that stays (audio/loops).
+  // the weather and the place (src/weather.ts): one quiet loop that stays (audio/loops).
   // k 'rain', 'sand', 'wind', 'night', 'sea', 'lava', '' ends it. v 0..1 how strong right now. dull: heard from under a roof
   bed(k = '', v = 1, dull = false) {
     if (st.X) {

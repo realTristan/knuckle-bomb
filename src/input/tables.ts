@@ -4,7 +4,7 @@ export const BASE = 0.0022; // radians per pixel at sensitivity 1
 
 export const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
 
-// what a press counts as for one frame, by action (js/keys.js says which key does which)
+// what a press counts as for one frame, by action (src/keys.ts says which key does which)
 export const TAPS = {
   jump: 'jump',
   slide: 'slide',

@@ -6,7 +6,7 @@ const ROOT = pathToFileURL(path.join(__dirname, '..') + path.sep).href;
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export const resolve = (s, c, n) => s == 'three' ? { url: '${ROOT}lib/three.module.min.js', format: 'module', shortCircuit: true } : n(s, c);
-export const load = async (u, c, n) => u.startsWith('${ROOT}js/') ? { ...await n(u, { ...c, format: 'module' }), format: 'module' } : n(u, c);`),
+export const load = async (u, c, n) => u.endsWith('.ts') ? n(u, { ...c, format: 'module-typescript' }) : u.startsWith('${ROOT}src/') || u.startsWith('${ROOT}js/') ? { format: 'module', shortCircuit: true, source: (await import('fs')).readFileSync(new URL(u)) } : n(u, c);`),
 );
 let bad = 0;
 const ok = (name, pass, note = '') => {

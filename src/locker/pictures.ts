@@ -107,7 +107,7 @@ export function here(key: string): boolean {
   if (key.startsWith('ex:')) {
     return PET_PACKS.filter((p) => !pack(p)).length == 0;
   }
-  // what is sculpted (js/things.js) says so: made.name.things = 'shop'
+  // what is sculpted (src/things.ts) says so: made.name.things = 'shop'
   if (key.startsWith('made:')) {
     const g = made[key.slice(5)]?.things;
     return !g || pack(g);
@@ -232,7 +232,7 @@ function frameBox(kind: string, a: string, b: string) {
   if (kind == 'ex') {
     it.g.rotation.y = 0.45;
   } else {
-    // a model of another file is ours to free, but not the geometry it shares with js/things.js
+    // a model of another file is ours to free, but not the geometry it shares with src/things.ts
     it.drop = () =>
       it.g.traverse((c: any) => {
         if (!c.geometry?.userData.thing) {

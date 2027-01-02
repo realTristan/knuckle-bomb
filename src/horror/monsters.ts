@@ -1,4 +1,4 @@
-// The four monsters of Horror: who they are, and what three of them do besides biting. The Sawman lunges (js/horror.js), the
+// The four monsters of Horror: who they are, and what three of them do besides biting. The Sawman lunges (src/horror.ts), the
 // Stalker steps through the dark, the Howler screams, the Puppeteer strings traps and sends a puppet. Their heads: beast.js
 //
 // The table MONSTERS is read by nearly every file of the mode. use() runs on every screen when a huse arrives (deeds.ts),

@@ -1043,7 +1043,7 @@ export function match() {
       [21.6, 9, 32.8],
     ].map((p) => V(...p)),
   };
-  // things that react, see js/world/props.js
+  // things that react, see src/world/props.ts
   m.props = [
     { k: 'ball', x: -35.4, z: 20 },
     { k: 'ball', x: 17, z: -8 },

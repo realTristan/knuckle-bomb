@@ -33,7 +33,7 @@ Online play needs the small relay in `relay/`, which runs on the free Cloudflare
 
 1. In the Cloudflare dashboard create a Worker by importing this repository. Name `monke-madness`, root directory `relay`, deploy command `npx wrangler deploy`.
 2. If the game is not on `https://realtristan.github.io`, change `ALLOWED_ORIGIN` in `relay/wrangler.jsonc`.
-3. Put the address of the worker in `js/config.js` as `wss://...workers.dev`. In `index.html` add the same host to `connect-src` twice, once with `wss://` and once with `https://`. Push.
+3. Put the address of the worker in `src/config.ts` as `wss://...workers.dev`. In `index.html` add the same host to `connect-src` twice, once with `wss://` and once with `https://`. Push.
 
 If the game says "Online play is not open yet", `RELAY_URL` is empty or `ALLOWED_ORIGIN` is not the address of your page. The browser console says which. "Online play is full for today" means the free daily limit is used up. Online play then stops until the next day and bots still work.
 

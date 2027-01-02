@@ -16,6 +16,7 @@ import * as comfort from './comfort.ts';
 import * as rewards from './rewards.ts';
 import * as adventure from './adventure/screen.ts';
 import * as pop from './pop.ts';
+import * as rightclick from './rightclick.ts';
 import * as career from './career.ts';
 import * as goalsui from './goalsui.ts';
 import * as transfer from './transfer.ts';
@@ -58,6 +59,7 @@ export function init(g) {
   rewards.init(G, menu);
   adventure.init(G, menu);
   pop.init(G);
+  rightclick.init(G);
   career.init(G, menu);
   goalsui.init(G, menu);
   transfer.init(G, menu);

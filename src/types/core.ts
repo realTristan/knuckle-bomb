@@ -3,7 +3,7 @@
 import type * as THREE from 'three';
 import type { Player, Vec, WeaponId } from './game.ts';
 
-/** One weapon skin or fur pattern of skins/index.ts. The strings are pieces of GLSL, see js/skins/README.md. */
+/** One weapon skin or fur pattern of skins/index.ts. The strings are pieces of GLSL, see src/skins/README.md. */
 export interface Skin {
   name: string;
   rank?: number;

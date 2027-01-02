@@ -1,6 +1,6 @@
 // What only Zombies and Horror give: twelve things, each for one goal. Plain facts, anything may import it. Nothing else opens
-// them, not bananas, not a rank, not the secret code. A skin says so with won in js/skins/r.js, an outfit with won in FITS of
-// core.js, an extra with the fourth field of its entry in js/extras/list.js: the number is the place in this list.
+// them, not bananas, not a rank, not the secret code. A skin says so with won in src/skins/r.ts, an outfit with won in FITS of
+// core.js, an extra with the fourth field of its entry in src/extras/list.ts: the number is the place in this list.
 // The save counts in d.won: escapes (esc), escapes on Hard (escHard), in Hardcore (escCore), Horror games won (hor), as the
 // monster (horBeast), on Hard (horHard)
 export const TROPHIES = [
@@ -19,7 +19,7 @@ export const TROPHIES = [
   { mode: 'horror', kind: 'skin', name: 'Blood moon', by: 'horHard', n: 1, how: 'Win on Hard' },
   // for everybody: any mode, monkes and zombies both count. The secret code opens it too (earned() in road.ts)
   { mode: 'any', kind: 'avatar', name: 'Blue Monk', by: 'kos', n: 10, how: 'Get 10 splats' },
-  // for splatting a real creator online, see js/creators.js. The secret code does not open it
+  // for splatting a real creator online, see src/creators.ts. The secret code does not open it
   { mode: 'any', kind: 'pet', name: 'Paparazzi', by: 'snap', n: 1, how: 'Splat a creator' },
 ];
 export const BLUE = 13,

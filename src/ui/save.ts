@@ -28,7 +28,7 @@ import { G } from './ctx.ts';
 import { LOAD, MODES, SLIDES, WHO } from './tables.ts';
 import { home } from './onscreen.ts';
 
-// ---------- names: js/names.js ----------
+// ---------- names: src/names.ts ----------
 export function roll() {
   const d = G.save.data,
     old = d.name;

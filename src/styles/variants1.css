@@ -1,4 +1,4 @@
-/* Gun climb, Hot potato and King of the tower: what stands in the top middle (js/variants/climb, potato, tower) */
+/* Gun climb, Hot potato and King of the tower: what stands in the top middle (src/variants/climb, potato, tower) */
 .mo-cl,.mo-po,.mo-tw{margin:8px auto 0;width:min(340px,100%);box-sizing:border-box}
 .mo-cl,.mo-tw{background:#231a3aed;border-radius:16px;padding:8px 12px 10px}
 

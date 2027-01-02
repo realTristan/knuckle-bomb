@@ -383,7 +383,7 @@ const bots = () => {
   const out = [],
     st = new Map(),
     share = {};
-  G.start('match');
+  G.start('match', { map: 'city' });
   let meT = 0,
     all_ = 0;
   H.run(60, 60, () => {
@@ -421,7 +421,7 @@ const bots = () => {
     end.length + ' bots',
   ]);
   // a minute of lava: after the warning hardly anybody stands in it
-  G.start('match');
+  G.start('match', { map: 'city' });
   H.run(5);
   G.chaos.start('lava');
   let low = 0,
@@ -447,7 +447,7 @@ const duel = () => {
   const out = [],
     n = { all: 0, hid: 0, fire: 0, still: 0, most: 0, moved: 0, out: 0 },
     last = G.V();
-  G.start('duel');
+  G.start('duel', { map: 'city' });
   H.run(0.1);
   const S = G.self(),
     bot = [...G.players.values()].find((q) => q.bot),
@@ -525,9 +525,9 @@ const resets = () => {
     /* hidden ones are kept for the next time */ return [n, G.monkes.count(), G.gl.info.memory.geometries].join();
   };
   const lap = () => {
-    G.start('match');
+    G.start('match', { map: 'city' });
     H.run(3);
-    G.start('match');
+    G.start('match', { map: 'city' });
     H.run(1);
     G.start('practice');
     H.run(1);
@@ -540,13 +540,13 @@ const resets = () => {
   const a = lap();
   for (let i = 0; i < 4; i++) lap();
   const b = lap();
-  G.start('match');
+  G.start('match', { map: 'city' });
   H.run(2);
   const before = G.monkes.count();
   for (let i = 0; i < 30; i++) {
     G.bots.fill(3);
     H.run(0.05);
-    G.bots.fill(7);
+    G.bots.fill(11);
     H.run(0.05);
   }
   return [
@@ -929,12 +929,12 @@ async function touch(browser, base) {
       if (want('touch')) await touch(context.browser(), base);
     });
   if (['speed', 'blocks'].some(want))
-    go('?mode=match&skip=bots,chaos', async (p) => {
+    go('?mode=match&map=city&skip=bots,chaos', async (p) => {
       await ask(p, 'speed', speeds);
       await ask(p, 'blocks', blocks);
     });
   if (['wild', 'bots', 'duel', 'reset'].some(want))
-    go('?mode=match', async (p) => {
+    go('?mode=match&map=city', async (p) => {
       await ask(p, 'wild', wild, 60);
       await ask(p, 'bots', bots);
       await ask(p, 'duel', duel);
@@ -953,6 +953,8 @@ async function touch(browser, base) {
         await p.goto(more.base + url);
         await p.waitForFunction(() => window.G?.ready && G.mode != 'menu', null, { timeout: 40000 });
       }
+      // the page of run() is only ready, its match may still be loading
+      await p.waitForFunction(() => G.mode != 'menu' && G.self(), null, { timeout: 40000 });
       await harness(p);
       await f(p, more);
       await p.close();

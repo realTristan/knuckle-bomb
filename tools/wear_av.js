@@ -1,5 +1,5 @@
-// Twelve more outfits, places 35 to 46 in FITS of js/core.js, and the ten of the prestiges, places 59 to 68. Read by avatars.js, after bodies.js and wear.js.
-// Same toolbox and tags as wear.js. Their bones are moved by js/wear_av.js
+// Twelve more outfits, places 35 to 46 in FITS of src/core.ts, and the ten of the prestiges, places 59 to 68. Read by avatars.js, after bodies.js and wear.js.
+// Same toolbox and tags as wear.js. Their bones are moved by src/wear_av.ts
 const AVJOB=(()=>{
 const GOLD={m:1,cl:1},OWN={keep:1};
 const hex=(c,k)=>new T.Color(c).lerp(new T.Color(k<0?'#1c1230':'#ffffff'),Math.abs(k)).getStyle();
@@ -26,7 +26,7 @@ const bands=(f,r,list)=>In(.008,Of(f,r),U(0,list.map(q=>cut(...q))));
 // rings round a tail, k steps along each piece of it
 const rings=(r,t,k=2,n=6)=>U(0,Array.from({length:n-1},(_,i)=>Array.from({length:k},(_,j)=>To(near(TL[i],TL[i+1],(j+.5)/k),dir(TL[i],TL[i+1]),r,t))).flat());
 const noise=(x,y,z,k)=>Math.sin(x*k+y*3)*Math.sin(y*k*1.13+z*5)*Math.sin(z*k*.9+x*7);
-// eyelids on one bone, shut for a blink. js/wear_av.js keeps them away the rest of the time
+// eyelids on one bone, shut for a blink. src/wear_av.ts keeps them away the rest of the time
 const LID={lid:['head',HEAD(0,.18,.5)]};
 const lids=X=>{const{p_,hd,Sk,o}=X;for(const[s,i]of[[-1,0],[1,1]]){if(s>0&&o.who=='boss')continue;const k=o.peep?.[i]?.[0]||1,ey=El([s*.225,.18,.5],[.205*k,.255*k,.17*k]);
  p_(hd(In(.01,Of(ey,.058),Pl([0,0,-1],-.5))),hex(Sk,-.1),{tag:'@lid',e:1,nl:1,cs:.5});
@@ -186,7 +186,7 @@ NEW.beekeeper={suit:1,glove:'#c98f46',shoe:'#6b4a2a',sole:'#3f2c1c',cuff:'#a5713
   K(U(.06,Cy([0,.6,-.02],[0,.68,-.02],1.1,.04),El([0,.8,-.02],[.64,.4,.62])),straw,{sk:1});
   K(U(0,[.78,.95].map(q=>To([0,.685,-.02],[0,1,0],q,.018))),'#cda24d',{sk:1,nl:1,cs:.6});
   K(Cy([0,.68,-.02],[0,.84,-.02],.65,.03,.63),br);
-  // the net itself is drawn by js/wear_av.js. Here only four seams hold its hem
+  // the net itself is drawn by src/wear_av.ts. Here only four seams hold its hem
   K(U(0,[.95,2.2,4.1,5.33].map(a=>Cp([Math.sin(a)*1.02,.62,Math.cos(a)*.99-.02],[Math.sin(a)*.8,-.6,Math.cos(a)*.76-.02],.018))),'#5b5374',{nl:1,cs:.7});
   K(To([0,-.6,-.02],[0,1,0],.8,.022),'#5b5374',{nl:1,cs:.7});K(To([0,.6,-.02],[0,1,0],1.06,.04),br);
   p_(U(.04,To([0,1.52,0],[0,1,.1],.42,.1)),c,{sk:1,tag:'cape'});
@@ -875,7 +875,7 @@ NEW.patient0={suit:1,glove:FL,shoe:'#e4eef2',sole:'#8fa4b8',cuff:HAZ,plain:1,tri
   const ear=(s,f)=>hd(Xf(f,[s*.84,.1,-.07],[0,s*.38,0]));
   p_(Su(.02,ear(1,El([0,0,0],[.27,.3,.13])),ear(1,El([.025,0,.16],[.17,.2,.1]))),X.Fc,{sk:1,tag:'fur',...own});p_(ear(1,El([.025,0,.03],[.17,.2,.05])),X.Sk,{tag:'face',cs:.6,...own});
   p_(Su(.02,ear(-1,El([0,0,0],[.27,.3,.12])),ear(-1,El([-.025,0,.16],[.17,.2,.1])),ear(-1,Sp([-.22,.2,0],.15)),ear(-1,Sp([-.26,-.08,0],.08))),FG,{...M,tag:'hood'});
-  // the skull is open: a hazard collar, the brain, bubbles. The glass is in js/wear_av.js
+  // the skull is open: a hazard collar, the brain, bubbles. The glass is in src/wear_av.ts
   const collar=hd(To([0,.66,-.04],[0,1,0],.465,.062)),wedge=mk((x,y,z)=>Math.sin(Math.atan2(x,z)*10)*-.05,ANY);
   p_(Su(0,collar,wedge),HAZ,{cl:.6,tag:'hood',...own});p_(In(0,collar,wedge),'#26222f',{cl:.6,tag:'hood',...own});
   p_(hd(Cy([0,.52,-.04],[0,.66,-.04],.4,.03,.45)),'#3b2a52',{tag:'hood',...own});

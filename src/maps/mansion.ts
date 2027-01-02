@@ -634,7 +634,7 @@ function lamps(m, b) {
   });
 }
 // in a hunt the rooms go dark one after the other, in an order that comes from the seed of the round, so no page has to tell another.
-// js/horror/look.js draws nothing for a lamp that is far away, so a dead one is put out of sight
+// src/horror/look.ts draws nothing for a lamp that is far away, so a dead one is put out of sight
 function outages(list) {
   const rooms = list.filter((l) => !l.fire),
     order = rooms.map((_, i) => i);

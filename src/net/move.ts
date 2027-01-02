@@ -140,7 +140,7 @@ export function states(from, raw, at, isHost) {
       b.shift();
     }
     const alive = !!(f & FLAG.alive);
-    // in Horror everybody works out alone who is alive and what they hold, see js/horror.js
+    // in Horror everybody works out alone who is alive and what they hold, see src/horror.ts
     // In Zombies the events say who is down or out, only somebody new is taken at their word
     if (!horror()) {
       if (alive && !o.alive && (o.fresh || (!zombie() && t - (o.diedAt || 0) > 1.5))) {

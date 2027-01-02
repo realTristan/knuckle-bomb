@@ -1,5 +1,5 @@
 // What the skins of set I show: worked out on every screen from what it sees anyway, and put into four numbers of the
-// gun's own material (gun.live, see js/assets.js). Nothing is sent and no texture is made.
+// gun's own material (gun.live, see src/assets.ts). Nothing is sent and no texture is made.
 import { G } from '../core.ts';
 import { ALL } from './index.ts';
 import { splatsOf } from './i.gold.ts';

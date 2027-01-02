@@ -163,7 +163,7 @@ export function reset(g, mode) {
   if (mode == 'practice') {
     return addDummies();
   }
-  // in Zombies they only fill up to four in all. js/duel.js asks for its one bot
+  // in Zombies they only fill up to four in all. src/duel.ts asks for its one bot
   if (mode != 'duel') {
     fill(mode == 'zombie' ? 4 - [...G.players.values()].filter((p) => !p.bot).length : MOST);
   }

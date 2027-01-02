@@ -1,4 +1,4 @@
-// The runaway train and what races past it. Put together by js/maps/train.js
+// The runaway train and what races past it. Put together by src/maps/train.ts
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,min,max,sign}=Math,two=f=>[-1,1].map(f);
 const STEEL_='#aab4cc',IRON='#5a6488',NIGHT='#2a1d47',RED='#d9454f',GOLD='#ffb91f',WOOD_='#c98a52',PALE='#e0a86a',ROPE='#e9d2a0',COAL='#3b3357',GREEN='#33a86c',DGREEN='#217a55';
 const rnd_=i=>{const v=sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)};

@@ -34,7 +34,7 @@ export function init(_g: Game) {
     get pops() {
       return a.pops;
     },
-    // still flying from a fling (goals), and when a fling was last refused (js/status.js)
+    // still flying from a fling (goals), and when a fling was last refused (src/status.ts)
     flung: 0,
     noFling: 0,
   };

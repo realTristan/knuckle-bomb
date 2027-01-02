@@ -1,4 +1,4 @@
-// Set P: skins 64 to 68, prestige 1 to 5 (js/prestige.js). pres is the prestige that unlocks it, and nothing else does.
+// Set P: skins 64 to 68, prestige 1 to 5 (src/prestige.ts). pres is the prestige that unlocks it, and nothing else does.
 // README.md says how to make one. The gear is modelled in tools/gear_p.js
 const TAU = Math.PI * 2,
   { sin, cos, max, min, abs, floor } = Math;

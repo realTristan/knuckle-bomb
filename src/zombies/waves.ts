@@ -1,5 +1,5 @@
 // Which kinds a wave brings. It follows from the wave and the open areas alone, so every page knows the name of
-// a themed wave without being told. The host draws from it (js/zombies.js).
+// a themed wave without being told. The host draws from it (src/zombies.ts).
 // Used by director.ts (mix, theme), areas.ts (local, own), bosses.ts (opened) and hud.ts (theme). Holds no state.
 // Careful: pages must agree, so nothing here may be random.
 import { KINDS, IDS } from './kinds.ts';

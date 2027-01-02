@@ -75,7 +75,7 @@ export function night(raw) {
   env.hemi.intensity = L.N.hemi * (r == 'monster' || r == 'ghost' ? 3 : 1) + b * 0.9;
   U.dark.value = 1;
   env.clouds.visible = false;
-  // under water the sky belongs to the water (js/world/water.js)
+  // under water the sky belongs to the water (src/world/water.ts)
   env.sky.material.uniforms.a = U.top;
   env.sky.material.uniforms.b = U.low;
   // what the fog hides need not be drawn. A map with a moon of its own hangs it further out

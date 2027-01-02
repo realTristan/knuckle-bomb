@@ -36,7 +36,7 @@ export function init(g) {
         stop();
       }
     },
-    // the stand in a shot belongs to, see js/weapons/shots.js
+    // the stand in a shot belongs to, see src/weapons/shots.ts
     owner: (id) => (RP.show && typeof id === 'string' && id[0] == '~' ? RP.show.rigs.get(id.slice(1))?.p : undefined),
   };
   build();

@@ -13,7 +13,7 @@ let edge = null;
 let label = 0;
 
 // ---------- on screen ----------
-// which drawing of js/icons.js each power up wears
+// which drawing of src/icons.ts each power up wears
 const ICON = {
   speed: 'bolt',
   jump: 'jump',

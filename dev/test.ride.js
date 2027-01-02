@@ -699,7 +699,7 @@ const parts = {
   },
 };
 
-run({ url: '?mode=match&skip=bots', w: 480, h: 270 }, async (p) => {
+run({ url: '?mode=match&map=city&skip=bots', w: 480, h: 270 }, async (p) => {
   await lab(p);
   if (process.env.TRACE)
     await p.evaluate(() => {

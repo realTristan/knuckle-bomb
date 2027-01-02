@@ -11,7 +11,7 @@ export const LOAD = ['minigun', 'shotgun', 'boomerang'];
 // ---------- screens ----------
 export const onPad = () => G.save.data.set.pad == 'trackpad';
 export const auto = () => G.save.data.set.autofire;
-// the real key or button of an action, as cap() takes it (js/keys.js)
+// the real key or button of an action, as cap() takes it (src/keys.ts)
 export const KEY = (a) => G.input?.keyOf?.(a) || '';
 export const short = (k) => ({ lmb: 'M1', rmb: 'M2', wheel: 'M3' })[k] || k;
 // what stays as it is, under the keys you may change
@@ -32,7 +32,7 @@ export const SLIDES: Slide[] = [
   ['shake', 'Screen shake', 0, 1.5, 0.1, (v) => Math.round(v * 100), 1],
   ['freeze', 'Freeze on hit', 0, 2, 0.1, (v) => Math.round(v * 100), 1],
 ];
-// what a word alone does not say (js/pop.js shows it)
+// what a word alone does not say (src/pop.ts shows it)
 export const TIPS = {
   'who bots': 'Right away, no network',
   'who online': 'Whoever else is looking',

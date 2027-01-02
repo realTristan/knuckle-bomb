@@ -101,7 +101,7 @@ export function hands(me) {
     return;
   }
   if (open) {
-    // on a pad Use buys. With keys E does nothing here: the owner wants only the X (and Esc) to close the shop
+    // on a pad Use buys. With keys E does nothing here: only the X and Esc close the shop, or it shuts under somebody who presses E to buy
     if (I.pad) {
       buy(me, st.sel);
     }

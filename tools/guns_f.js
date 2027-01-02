@@ -163,7 +163,7 @@ const PACK=(()=>{
   P(U(0,[-.22,.22].flatMap(z=>[-.24,.24].map(x=>Cy([x,-.05,OZ+z],[x,-.02,OZ+z],.04,.008)))),YEL,GOLD),
   P(Xf(Cy([0,0,0],[0,.012,0],.13,.004),[-.28,-.078,OZ]),YEL,{r:.5,cf:(x,y,z)=>{const u=x+.28,v=z-OZ,d=Math.hypot(u,v);return d>.105||Math.hypot(Math.abs(u)-.045,v-.03)<.022||d>.05&&d<.072&&v<-.015?INK:YEL}})];
 
- // ---- a party stick that would not stop growing. The rod changes colour in js/guns/f.js
+ // ---- a party stick that would not stop growing. The rod changes colour in src/guns/f.ts
  const GZ=.52;
  const glowstick=()=>[
   P(Su(.015,U(.03,Cy([0,0,-.42],[0,0,.4],.125,.04,.135),Cy([0,0,.3],[0,0,.5],.2,.05,.17),Cy([0,0,-.52],[0,0,-.4],.16,.04)),ring(8,a=>Cp([Math.cos(a)*.145,Math.sin(a)*.145,-.34],[Math.cos(a)*.15,Math.sin(a)*.15,.22],.02))),PLUM,{r:.3,cl:.7,sk:1}),
@@ -189,7 +189,7 @@ const PACK=(()=>{
   P(both(s=>Tu(.01,[[s*.23,-.11,2.07],[s*.25,-.03,2.005],[s*.25,.06,2.01],[s*.22,.12,2.08]],[.018,.028,.028,.018])),INK,{r:.4}),
   P(both(s=>Cp([s*.262,-.035,2.035],[s*.262,.045,2.035],.016)),WHITE,{e:.7,nl:1})];
 
- // ---- a wind up frog. It keeps its tongue to itself until you ask. The long one is drawn by js/guns/f.js
+ // ---- a wind up frog. It keeps its tongue to itself until you ask. The long one is drawn by src/guns/f.ts
  const FROG='#52c43a',BELLY='#fff0a8',MAW='#7d0f36',TONGUE='#ff5c93';
  const head=U(.14,El([0,.14,.72],[.52,.34,.66]),El([0,.06,.22],[.42,.34,.46]),both(s=>Sp([s*.27,.4,.58],.22)));
  const tongue=()=>[

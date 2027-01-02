@@ -270,7 +270,7 @@ export function drawOne(m, p, dt, raw) {
   if (!me && dt) {
     heard(m, p, move, raw);
   }
-  // js/player.js calls a run along a wall 'climb' too. Only a run is this fast: legs going, gun up, leaning off the wall
+  // src/player.ts calls a run along a wall 'climb' too. Only a run is this fast: legs going, gun up, leaning off the wall
   let lean = 0;
   if (move == 'climb' && Math.hypot(p.v.x, p.v.z) > 6.8) {
     move = 'ground';

@@ -1,5 +1,5 @@
 // Kart chaos: four laps in buggies on a track that hangs over the map and loses pieces every lap.
-// The buggies are the ones of js/vehicles.js, but on this track they drive by drive() below (G.surface), an arcade
+// The buggies are the ones of src/vehicles.ts, but on this track they drive by drive() below (G.surface), an arcade
 // kart: raised edges bounce, drifting charges a turbo, a gap always has a ramp before it and a broken half leaves a lane.
 // The track follows from X.seed alone. The host says who sits where, who got a box, what flies and who is hit;
 // every page moves its own buggies.

@@ -225,7 +225,7 @@ export const KINDS = {
     home: ['power plant', 'depot'],
     hint: 'Mind the puddle',
   },
-  // the later bosses. Never picked by chance (js/zombies/bosses.js)
+  // the later bosses. Never picked by chance (src/zombies/bosses.ts)
   mole: {
     n: 'The Excavator',
     hp: 3000,

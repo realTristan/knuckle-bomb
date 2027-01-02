@@ -1,5 +1,5 @@
 // Sculpted things on maps. Sculpted in tools/things/<group>.js, baked by tools/export.js into one small pack for each
-// group: the list js/things/<group>.data.js and the meshes js/data/thing_<group>.*.bin. Nothing is fetched before
+// group: the list src/things/<group>.data.js and the meshes js/data/thing_<group>.*.bin. Nothing is fetched before
 // somebody needs it. Every shape exists from the start and is filled in place; a pack that never comes leaves a plain
 // box, nothing breaks. How they get onto a map: thing() and crowd() in world/build.
 // A pack that failed is asked for again by itself; what was built with boxes meanwhile hears of it through arrived().

@@ -1,4 +1,4 @@
-// The trains of Deep Line, see js/maps/subway.train.js. Same building blocks as the weapons, see js/guns/README.md
+// The trains of Deep Line, see src/maps/subway.train.ts. Same building blocks as the weapons, see src/guns/README.md
 export default {
   // two long notes out of the tunnel
   train_horn: {

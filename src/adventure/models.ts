@@ -23,14 +23,14 @@ export function sculpt(parts, line = 0.045) {
 
 // The people of the story are monkes like everybody else: [monke, outfit], places in CHARS and FITS of core.js
 export const CAST = { hero: [0, 0], baron: [7, 4], nut: [4, 38], bolt: [2, 9] };
-// looks along +z. act(dt, state) moves it, see js/anim.js. gold: a statue of it
+// looks along +z. act(dt, state) moves it, see src/anim.ts. gold: a statue of it
 export function monke(kind, gold?) {
   const [char, fit] = CAST[kind],
     g = new THREE.Group(),
     body = G.assets.body(char, fit),
     anim = makeAnim(body),
     u = body.mat.userData.u;
-  // painted like somebody who turned to gold, see js/skins/ends.js
+  // painted like somebody who turned to gold, see src/skins/ends.ts
   if (gold) {
     const c = new THREE.Color('#ffc21f');
     fadeable(body.mat, u);

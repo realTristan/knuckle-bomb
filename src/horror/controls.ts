@@ -99,7 +99,7 @@ function work(p, I, i, fire) {
   I.jump = I.jumpHit = I.jet = I.fire = I.fireHit = false;
   I.fwd = I.strafe = 0;
 }
-// Called by js/player.js before it looks at the keys. True: a ghost flies, and the camera is done
+// Called by src/player.ts before it looks at the keys. True: a ghost flies, and the camera is done
 export function control(raw) {
   const I = G.input,
     p = G.self();

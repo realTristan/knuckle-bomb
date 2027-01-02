@@ -107,7 +107,7 @@ export function dress(p) {
   if (!p.advBig) {
     return;
   }
-  // a big one is told apart by size and a hot name, and lands with a thud. js/rules.js keeps the size
+  // a big one is told apart by size and a hot name, and lands with a thud. src/rules.ts keeps the size
   p.scale = 1.35;
   p.hp = p.maxHp = HEAVY_HP;
   p.advWas = [p.name, p.look];

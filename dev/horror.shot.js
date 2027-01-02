@@ -4,7 +4,7 @@ const run = require('./run.js'),
   path = require('path'),
   setup = require('./horror.page.js'),
   [out, ...list] = process.argv.slice(2);
-run({ url: '?mode=match', w: 960, h: 540 }, async (page) => {
+run({ url: '?mode=match&map=city', w: 960, h: 540 }, async (page) => {
   await page.evaluate(setup);
   for (const map of list.length ? list : ['forest', 'city']) {
     // later: how far the head and the fright have got when the picture is taken

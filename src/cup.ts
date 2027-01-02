@@ -1,4 +1,4 @@
-// A tournament in a private room: 3 to 8, a bracket of 1v1s fought by the rules of js/duel.js while the others watch.
+// A tournament in a private room: 3 to 8, a bracket of 1v1s fought by the rules of src/duel.ts while the others watch.
 // The whole state is tiny: who was drawn where and who won so far. Every page works out the bracket from that,
 // so late joiners need only the latest word and anybody can go on as the host.
 //
@@ -158,7 +158,7 @@ function lead(raw) {
     }
     publish({ l: C.l, w: C.w, k: 'fight', at: C.at });
   } else if (C.k == 'fight') {
-    // once a round has begun js/duel.js sees to that itself
+    // once a round has begun src/duel.ts sees to that itself
     gone = (!here(m.a) || !here(m.b)) && !G.rules.duel?.n ? gone + raw : 0;
     if (gone > 1.5) {
       won(here(m.a) ? m.a : m.b);

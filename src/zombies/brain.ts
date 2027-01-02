@@ -210,7 +210,7 @@ function swing(z, b) {
   z.actT = G.time;
   b.done = false;
 }
-// something thrown. It lands where they will be, if they stay on their way. js/zombies.js flies it
+// something thrown. It lands where they will be, if they stay on their way. src/zombies.ts flies it
 function lob(z, p, rock) {
   const from = A.copy(z.p).setY(z.p.y + 2.5 * z.scale),
     t = 0.4 + flat(z.p, p.p) / (rock ? 16 : 18);

@@ -1,4 +1,4 @@
-// The giant kitchen: what stands on the counter and hangs far beyond it. Put together by js/maps/kitchen.js
+// The giant kitchen: what stands on the counter and hangs far beyond it. Put together by src/maps/kitchen.ts
 const PI=Math.PI,{sin,cos,atan2,hypot,abs}=Math,two=f=>[-1,1].map(f),lie=[-PI/2,0,0];
 const STEEL_='#b9c4dc',HOTPINK='#ee2f78',DEEP='#b81e5e',NIGHT='#2a1d47',MAW='#5a0e2c',TONGUE='#ff7aa8',WOOD_='#c9823f',DARKWOOD='#8a5228',BRASS='#ffc02e',RED='#e23a2b',GLASS='#a9e4f5',CRUSTC='#b0662c',CRUMB='#ffe2a0',WHITE='#fffaf0';
 const ball=(x,y,z,r)=>Sp([x,y,z],r);

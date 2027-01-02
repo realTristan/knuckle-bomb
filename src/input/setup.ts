@@ -75,11 +75,6 @@ export function init(_g: Game) {
   document.addEventListener('mouseleave', () => {
     S.edgeX = S.edgeY = 0;
   });
-  addEventListener('contextmenu', (e) => {
-    if (G.canPlay() || e.target == S.canvas) {
-      e.preventDefault();
-    }
-  });
   addEventListener('wheel', onWheel, { passive: false });
   addEventListener('blur', pause);
   // Ctrl and W close the tab and no page can stop that, but it can ask first

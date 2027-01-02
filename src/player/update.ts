@@ -115,7 +115,7 @@ export function update(G, dt) {
     I.unzoom?.();
   }
 
-  // a map may carry me along (escalators) or hold me on a ride, see js/maps/park.js
+  // a map may carry me along (escalators) or hold me on a ride, see src/maps/park.ts
   if (S.W.map?.carry?.(S.P, dt, I?.jumpHit)) {
     prev.copy(S.P.p);
     safe.copy(S.P.p);

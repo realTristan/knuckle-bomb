@@ -1,5 +1,5 @@
-// Adventure: fifteen short missions, one player, offline. Started by js/adventure/view.js with {mission}.
-// The list of them is js/adventure/missions.js, the things to do js/adventure/goals.js
+// Adventure: fifteen short missions, one player, offline. Started by src/adventure/view.ts with {mission}.
+// The list of them is src/adventure/missions.ts, the things to do src/adventure/goals.ts
 // The moving parts are in adventure/play.ts. This file is what the kit calls.
 import { facts } from '../adventure/state.ts';
 import type { Mission } from '../types/modes.ts';

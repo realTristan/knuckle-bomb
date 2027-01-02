@@ -1,4 +1,4 @@
-// What the props sound like, same building blocks as the weapons (js/audio.js)
+// What the props sound like, same building blocks as the weapons (src/audio.ts)
 const one = (reach, loud = 1, prio = 2, lim = [0.08, 3]) => ({ lim, loud, reach, prio });
 export default {
   // pump about to go: gas hissing, rising, and a flame catching

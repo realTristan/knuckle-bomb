@@ -78,7 +78,7 @@ export function drawMarks(G, owed) {
         G.scene.add(m);
       }
       n++;
-      // the name grows with the distance, see js/monkes.js
+      // the name grows with the distance, see src/monkes.ts
       const far = clamp(G.cam.position.distanceTo(p.p), 5, 34),
         k = ((0.05 * Math.tan((G.cam.fov * Math.PI) / 360)) / 0.9) * clamp(720 / G.H, 1, 1.5);
       const size = far * k * 1.3 * (1 + 0.12 * Math.sin(G.time * 8));

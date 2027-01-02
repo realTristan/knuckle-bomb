@@ -347,7 +347,7 @@ const net = async () => {
   ok('a broken snapshot changes nothing', Z.s.wave == before);
 };
 
-run({ url: '?mode=match', w: 480, h: 270 }, async (page) => {
+run({ url: '?mode=match&map=city', w: 480, h: 270 }, async (page) => {
   const want = process.argv.slice(2);
   await page.evaluate(setup);
   await page.evaluate(more);

@@ -58,7 +58,7 @@ async function code(k) {
   }
   return !k || !!got[k];
 }
-// with the sculpted things it brings, see js/things.js: `sculpts: ['heist']` in its module
+// with the sculpted things it brings, see src/things.ts: `sculpts: ['heist']` in its module
 async function load(k) {
   await code(k);
   await need(got[k]?.sculpts);
@@ -105,7 +105,7 @@ function home(p) {
       best = q;
     }
   }
-  // no yaw: js/rules.js turns them to where it is open, not nose first into a wall
+  // no yaw: src/rules.ts turns them to where it is open, not nose first into a wall
   return best ? { p: best } : undefined;
 }
 // host, each frame: null, or how it ended
@@ -153,7 +153,7 @@ function steps() {
     q.copy(p.p);
   }
 }
-// win or lose, whoever took part gets a few bananas, and with them the pay for finishing (js/rules.js)
+// win or lose, whoever took part gets a few bananas, and with them the pay for finishing (src/rules.ts)
 function thank() {
   if (G.time < 40 || id == 'adventure') {
     return;
@@ -300,7 +300,7 @@ export function init(g) {
     },
   };
   G.on('vteam', onTeam);
-  // colour blind settings push the two team colours apart (js/comfort.js)
+  // colour blind settings push the two team colours apart (src/comfort.ts)
   G.on('colours', () =>
     G.PAL.team?.forEach((c, t) => {
       TEAMC[t] = c;

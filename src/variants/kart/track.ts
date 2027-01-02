@@ -215,7 +215,7 @@ export function surface() {
     tough: true,
     drive,
     fence,
-    // what the keys do here, for the panel of the ride (js/ui.js)
+    // what the keys do here, for the panel of the ride (src/ui.ts)
     keys: [
       [['fwd', 'left', 'back', 'right'], 'Drive'],
       [['jump', 'slide'], 'Drift'],

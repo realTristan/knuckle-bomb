@@ -1,4 +1,4 @@
-// The furniture and trophies of the players house, seen close up and in the tray. Put together by js/hideout/models.js
+// The furniture and trophies of the players house, seen close up and in the tray. Put together by src/hideout/models.ts
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,max,min,round}=Math,two=f=>[-1,1].map(f);
 const WOOD_='#b0703c',DWOOD='#6b3f24',LWOOD='#e0a463',PURPLE='#7c3df0',BLUE='#2f6df6',GRN='#35c46a',ORANGE='#ff8a1e',STEEL_='#aab4cc',NAVY='#3a2a66',RED='#e3264a',GOLD='#ffc01f',ROSE='#ee2f78',CYAN_='#4be1ff',PALE='#fff6e6',DARK='#231a3a',YELLOW='#ffcb1f';
 // a patch lying on the surface of f, where the other form is
