@@ -80,6 +80,10 @@ export const G: Game = {
   net: null,
   assets: null,
   save: null,
+  // filled in by main.ts before anything calls them
+  start: null,
+  leave: null,
+  setScreen: null,
   on(t: string, f: (data: any, from: string) => void) {
     (L[t] || (L[t] = [])).push(f);
   },
