@@ -8,7 +8,7 @@
 //
 // Careful: players look at the bottom of the screen. What they must do now belongs in ask.ts, near the middle and bottom,
 // not only in the line at the top. Key names: keyOf (shared.ts) follows the player's keys and pad, never write a fixed one.
-import { ring } from '../ring.ts';
+import { ring } from '../ui/hold.ts';
 import { HUD, MARKS, hide, set, SAWS, NAMED, LEAFY } from './hud/shared.ts';
 import * as face from './fright.ts';
 import { KINDS } from './monsters.ts';

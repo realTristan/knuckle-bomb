@@ -468,7 +468,7 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @keyframes nick9{to{background-position:31px -30px,-46px 22px,220px 0}}@keyframes nick10{to{background-position:54px -26px,220px 0,110px 0}}
 #hud .nick:is(.n7,.n8,.n9,.n10),html.calm .nick:is(.n7,.n8,.n9,.n10){animation:none}
 @media(prefers-reduced-motion:reduce){.nick:is(.n7,.n8,.n9,.n10){animation:none}}
-/* the mark for holding Use, at the crosshair (ring.ts) */
+/* the mark for holding Use, at the crosshair (ui/hold.ts) */
 #aim{position:absolute;left:50%;top:50%;width:0;height:0}#aim[hidden]{display:none}
 #aim svg{position:absolute;left:-32px;top:-32px;width:64px;height:64px;rotate:-90deg;fill:none;display:none}#aim.on svg{display:block}
 #aim .rim{stroke:var(--ink);stroke-width:12}#aim .way{stroke:var(--panel);stroke-width:7}#aim .fill{stroke:var(--yel);stroke-width:7;stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset .12s linear}

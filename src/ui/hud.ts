@@ -6,7 +6,7 @@
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
-import { ring } from '../ring.ts';
+import { ring } from './hold.ts';
 import { calm } from '../comfort.ts';
 import { clamp, WEAPONS, skinOf } from '../core.ts';
 import { setPic } from '../locker.ts';
@@ -177,7 +177,7 @@ export function hudFrame(raw) {
   }
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
-  // a hint that says mid stands at the crosshair, with its ring (ring.ts)
+  // a hint that says mid stands at the crosshair, with its ring (hold.ts)
   const mid = !!h?.mid;
   H(E.hint, !h || mid);
   G.ui.now = h;

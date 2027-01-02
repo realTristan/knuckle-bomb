@@ -4,7 +4,7 @@
 import { HUD, hide, keyOf } from './shared.ts';
 import { NAMES, JOB, done } from '../jobs.ts';
 import { cap } from '../../ui.ts';
-import { ring } from '../../ring.ts';
+import { ring } from '../../ui/hold.ts';
 import { clamp } from '../../core.ts';
 
 // what the use key does here, and a job that is being done

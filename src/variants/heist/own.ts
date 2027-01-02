@@ -1,6 +1,6 @@
 // The players this page owns: the banana empties the hands, no vehicles, slapping, rebuilding the wall with Use.
 // Careful: "hold Use" and its hint (G.ui.hint) must work on keys, pad and phone.
-import { ring } from '../../ring.ts';
+import { ring } from '../../ui/hold.ts';
 import { arr } from '../../core.ts';
 import {
   G,

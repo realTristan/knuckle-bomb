@@ -3,7 +3,7 @@
 // that the beat keys do not jump or shoot there.
 import { rr, clamp } from '../../core.ts';
 import { cap } from '../../ui.ts';
-import { ring } from '../../ring.ts';
+import { ring } from '../../ui/hold.ts';
 import { BEAT, G, PULSE, ZONE, api, gone, job, sound, st } from './state.ts';
 import { tellHost } from './host.ts';
 import { atPump } from './use.ts';

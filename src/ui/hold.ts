@@ -3,7 +3,7 @@
 // Called every frame by whoever has something to show; ui/hud.ts draws G.ui.hint here when the hint says mid, the pump
 // (Zombies), the jobs (Horror) and the walls of the Heist give the ring only. Owns #aim in #hud.
 // Careful: one thing at a time. Saying null only takes away what the same caller put there.
-import { clamp } from './core.ts';
+import { clamp } from '../core.ts';
 
 type Look = { f?: number; html?: string; state?: string };
 let box: HTMLElement | null = null,
