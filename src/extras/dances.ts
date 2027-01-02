@@ -13,7 +13,8 @@ export function dancePoses({ P, HP, HR, CR, HD, UP, hand, foot, set3 }) {
       set3(HP, 0, -0.08 - (k & 1) * 0.06, 0);
       set3(HR, 0, turn * 0.6, 0);
       set3(CR, 0, turn * 0.4, 0);
-      set3(HD, 0, -turn, k == 1 ? 0.2 : k == 3 ? -0.2 : 0);
+      const tilt = k == 3 ? -0.2 : 0;
+      set3(HD, 0, -turn, k == 1 ? 0.2 : tilt);
       const H = [
         [0.2, -0.05, 0.82],
         [0.72, 0.5, 0.1],

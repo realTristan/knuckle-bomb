@@ -80,6 +80,19 @@ function strike(kind, p, foe) {
 }
 let snore = null,
   glass = null;
+// how high the small ones are at the top of a go at somebody. beat: 0 to 1, how far into the peck or pounce
+function diveHeight(kind: number, beat: number) {
+  if (kind == BAT) {
+    return 2.2;
+  }
+  if (kind == CRAB) {
+    return 0.05;
+  }
+  if (kind == BALLOON) {
+    return 1.8 + beat * 1.2;
+  }
+  return kind == BLOB ? beat * 2 : 0.5 + beat;
+}
 export function makePet(kind) {
   const g = new THREE.Group(),
     body = pet(kind),
@@ -155,8 +168,13 @@ export function makePet(kind) {
         near = far < A.at + 0.2;
         // it stops just short, and the bat goes round their head
         const round = kind == BAT && near ? t * 9 : null;
-        x = round == null ? foe.p.x - (fx / (far || 1)) * A.at : foe.p.x + Math.cos(round) * 1.1;
-        z = round == null ? foe.p.z - (fz / (far || 1)) * A.at : foe.p.z + Math.sin(round) * 1.1;
+        if (round == null) {
+          x = foe.p.x - (fx / (far || 1)) * A.at;
+          z = foe.p.z - (fz / (far || 1)) * A.at;
+        } else {
+          x = foe.p.x + Math.cos(round) * 1.1;
+          z = foe.p.z + Math.sin(round) * 1.1;
+        }
         base = foe.p.y;
         face = Math.atan2(fx, fz);
         if (near && (next -= dt) <= 0) {
@@ -210,23 +228,17 @@ export function makePet(kind) {
       // in the fight: pecks, pounces and bonks
       if (near && !asleep) {
         const beat = Math.abs(Math.sin(t * 14));
-        up =
-          kind == BAT
-            ? 2.2
-            : kind == CRAB
-              ? 0.05
-              : kind == BALLOON
-                ? 1.8 + beat * 1.2
-                : kind == BLOB
-                  ? beat * 2
-                  : 0.5 + beat;
+        up = diveHeight(kind, beat);
         body.rotation.x = kind == DUCK ? beat * 0.6 : 0;
       }
       // the grand ones move their own parts
       const move = body.userData.move;
       if (move) {
         const float = FLOAT[kind];
-        up = float != null ? (asleep ? 0.05 : float + Math.sin(t * 2.4) * 0.13 + (near ? 0.5 : 0)) : 0;
+        up = 0;
+        if (float != null) {
+          up = asleep ? 0.05 : float + Math.sin(t * 2.4) * 0.13 + (near ? 0.5 : 0);
+        }
         sq = 1 + Math.sin(t * 2.6) * 0.012;
         body.rotation.set(0, 0, 0);
         move(t, { go, near, cheer, asleep, taunt, idle, dt, seen: this.seen, play: noise });

@@ -184,7 +184,10 @@ export const TITLES = [
 ];
 // the secret code opens all but those that a rank or a prestige gives
 export function ownsTitle(d, i) {
-  const [, k, n] = TITLES[i] || [, 'never', 1];
+  // a title that does not exist is nobody's
+  const t = TITLES[i] || ['', 'never', 1],
+    k = t[1],
+    n = Number(t[2]);
   if (!k) {
     return true;
   }
@@ -221,6 +224,10 @@ export function paint(e, look, plain = '') {
     ['--nb', b],
     ['--nc', c],
   ]) {
-    i ? e.style.setProperty(k, v) : e.style.removeProperty(k);
+    if (i) {
+      e.style.setProperty(k, v);
+    } else {
+      e.style.removeProperty(k);
+    }
   }
 }

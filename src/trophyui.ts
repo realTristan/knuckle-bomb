@@ -8,6 +8,7 @@ import { pic, LOCK } from './locker.ts';
 import { use } from './rewards.ts';
 import * as trophies from './trophies.ts';
 const { TROPHIES, MODE_NAMES } = trophies;
+import type { SkinEntry } from './types/shop.ts';
 
 const el = (t, c?, txt?) => {
   const e = document.createElement(t);
@@ -22,22 +23,18 @@ const el = (t, c?, txt?) => {
 // { kind, key } of trophy i, as js/road.js knows it
 function thing(i) {
   const { kind } = TROPHIES[i];
-  const key =
-    kind == 'skin'
-      ? ALL.findIndex((s) => s.won == i)
-      : kind == 'avatar'
-        ? FITS.findIndex((f) => f[2].won == i)
-        : LISTS[kind].findIndex((x) => x[3] == i);
+  const listed = () =>
+    kind == 'avatar' ? FITS.findIndex((f) => f[2].won == i) : LISTS[kind].findIndex((x) => x[3] == i);
+  const key = kind == 'skin' ? (ALL as SkinEntry[]).findIndex((s) => s.won == i) : listed();
   return { kind, key: String(key) };
 }
 function picture(i) {
   const { kind, key } = thing(i),
     d = G.save.data;
-  return kind == 'skin'
-    ? pic(`gun:${d.load[0]}:${key}`, 116, 1)
-    : kind == 'avatar'
-      ? pic(`fit:${key}:${d.char}`, 116, 1)
-      : art(kind, +key, pic, 116);
+  if (kind == 'skin') {
+    return pic(`gun:${d.load[0]}:${key}`, 116, 1);
+  }
+  return kind == 'avatar' ? pic(`fit:${key}:${d.char}`, 116, 1) : art(kind, +key, pic, 116);
 }
 const face = (i) => {
   const e = el('span', 'zh-pic');

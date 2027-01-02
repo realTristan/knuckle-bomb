@@ -11,6 +11,7 @@ import { PRESTIGE, ROMAN, MOST } from './prestige.ts';
 import { strokes } from './numeral.ts';
 import * as ps from './prestigeui.ts';
 const { RANKS, SKINS, rankOf } = ranks;
+import type { Tally } from './types/shop.ts';
 
 const LATE = 40,
   LEAVE = 60,
@@ -66,11 +67,12 @@ function frame(pr) {
   if (stage == 2 || stage == 3) {
     s += `<path d="${WINGS}" fill="${stage == 3 ? b : a}" transform="translate(24 26) scale(1.04) translate(-24 -22)"/>`;
   }
-  s += `<path d="M13 7H35L44 17V35L24 48.500 4 35V17z" fill="${pr == MOST ? b : pr == 8 ? b : a}"/>`;
+  s += `<path d="M13 7H35L44 17V35L24 48.500 4 35V17z" fill="${pr == MOST || pr == 8 ? b : a}"/>`;
   s += `<path d="M15 10.500H33L40.500 19V33L24 44.500 7.500 33V19z" fill="${d}"/><path d="M16 12.500H32L38.500 20V32L24 42 9.500 32V20z" fill="none" stroke="${pr == MOST ? gold : b}" stroke-width="1.300"/>`;
   // one, two or three gems in each stage
   const n = pr == MOST ? 3 : ((pr - 1) % 3) + 1,
-    jewel = pr == MOST ? gold : stage > 1 ? '#fff' : a;
+    light = stage > 1 ? '#fff' : a,
+    jewel = pr == MOST ? gold : light;
   if (n > 1) {
     s += gem(5, 26, jewel) + gem(43, 26, jewel);
   }
@@ -148,8 +150,18 @@ export const mine = () => {
   return { ...r, pr, label: (pr ? `Prestige ${ROMAN[pr]}, ` : '') + r.label };
 };
 const level = () => G.net?.level || data().set.bots;
-export const rankIx = (p) => (p.id == G.me ? mine().i : p.bot ? ranks.botRank(p.name, level()) : p.rank | 0);
-export const prIx = (p) => (p.id == G.me ? data().rank.pr | 0 : p.bot ? ranks.botPr(p.name, level()) : p.pr | 0);
+export const rankIx = (p) => {
+  if (p.id == G.me) {
+    return mine().i;
+  }
+  return p.bot ? ranks.botRank(p.name, level()) : p.rank | 0;
+};
+export const prIx = (p) => {
+  if (p.id == G.me) {
+    return data().rank.pr | 0;
+  }
+  return p.bot ? ranks.botPr(p.name, level()) : p.pr | 0;
+};
 export function chip(b) {
   const r = mine();
   b.innerHTML = badge(r.i, r.step, r.pr);
@@ -194,7 +206,10 @@ function counts() {
         l.append(
           ...rows.map(([t, n]) => {
             const li = el('li');
-            li.append(el('span', '', t), el('b', n < 0 ? 'less' : '', typeof n === 'number' ? signed(n) : n));
+            li.append(
+              el('span', '', t),
+              el('b', typeof n === 'number' && n < 0 ? 'less' : '', typeof n === 'number' ? signed(n) : n),
+            );
             return li;
           }),
         );
@@ -359,6 +374,7 @@ export function openPrestige() {
 }
 
 // ---------- the panel on the results ----------
+const STREAK_WORDS = { win: 'wins in a row', ko: 'knockouts in one life' };
 // report: what the last match changed. show: where it is on its way up or down
 let report = null,
   show = null;
@@ -392,9 +408,7 @@ export function panel(box) {
   list.append(
     ...report.lines.map(([name, n]) => line(name, n)),
     ...report.streaks.map((s) => {
-      const li = line(
-        `New best: ${s.n} ${s.k == 'win' ? 'wins in a row' : s.k == 'ko' ? 'knockouts in one life' : 'days in a row'}`,
-      );
+      const li = line(`New best: ${s.n} ${STREAK_WORDS[s.k] || 'days in a row'}`);
       li.className = 'best';
       return li;
     }),
@@ -476,7 +490,7 @@ export function update(raw) {
 }
 
 // ---------- what a match tells ----------
-let m = { done: true };
+let m: Tally = { done: true };
 function pay(result) {
   m.done = true;
   report = ranks.after(data(), { ...result, people: m.people, level: m.level, ko: m.ko, koWas: m.koWas });
@@ -537,7 +551,7 @@ function over() {
   if ((mode != 'duel' && t <= LATE) || (mode == 'horror' && !m.rounds)) {
     return off();
   }
-  if (mode == 'duel' && D?.left && !Object.values(D.wins).some((n) => n > 0)) {
+  if (mode == 'duel' && D?.left && !Object.values<number>(D.wins).some((n) => n > 0)) {
     return off();
   }
   // others count as people when they play, not when they only stand there

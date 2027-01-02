@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { G, rr } from '../core.ts';
 import { geo } from '../things.ts';
 import { mats } from '../world/build.ts';
+import type { TrailLayer } from '../types/shop.ts';
+
+/** what every trail is asked to let out: place, drift, which way its monke looks and how big he is */
+type Emit = [x: number, y: number, z: number, vx: number, vz: number, yaw: number, size: number];
 
 const M = new THREE.Matrix4(),
   Q = new THREE.Quaternion(),
@@ -112,7 +116,7 @@ const shell = () => {
 };
 
 // one layer. o: on(every nth puff), n at once, life, fall, drag, size(k), vy [from, to], spread, and how it turns
-function layer(scene, o) {
+function layer(scene, o: TrailLayer) {
   const made = o.thing ? null : o.geo(),
     pair = o.thing ? geo((o.pack || 'pres') + '_' + o.thing) : null;
   const look = o.puff ? puff(...o.puff) : null;
@@ -124,7 +128,8 @@ function layer(scene, o) {
     g.setAttribute('iAge', age);
     g.setAttribute('iSeed', seed);
   }
-  const meshes = [new THREE.InstancedMesh(g, look ? look.mat : pair ? mats.decor : o.mat(), count)];
+  const plain = () => (pair ? mats.decor : o.mat());
+  const meshes = [new THREE.InstancedMesh(g, look ? look.mat : plain(), count)];
   if (pair) {
     meshes.push(new THREE.InstancedMesh(pair[1], mats.ink, count));
   }
@@ -149,6 +154,7 @@ function layer(scene, o) {
     yaw: 0,
     r: 0,
     s: 1,
+    floor: 0,
   }));
   let next = 0,
     live = 0,
@@ -164,11 +170,11 @@ function layer(scene, o) {
         return;
       }
       // where what bounces comes down
-      const floor = o.bounce
-        ? G.mode != 'menu' && G.world?.ground
-          ? Math.max(y - 9, G.world.ground(x, z, y))
-          : y - o.bounce * size
-        : 0;
+      let floor = 0;
+      if (o.bounce) {
+        const world = G.mode != 'menu' && G.world?.ground;
+        floor = world ? Math.max(y - 9, G.world.ground(x, z, y)) : y - o.bounce * size;
+      }
       for (let n = 0; n < (o.n || 1); n++) {
         const b = bits[next],
           w = o.spread ?? 0.2;
@@ -309,7 +315,6 @@ function reachers(scene) {
     peeks = Array.from({ length: N }, bit);
   const up = new THREE.Vector3(0, 1, 0),
     d = new THREE.Vector3(),
-    Z = new THREE.Vector3(0, 0, 1),
     turn = new THREE.Quaternion();
   let next = 0,
     seen = 0,
@@ -424,12 +429,12 @@ function reachers(scene) {
     },
   };
 }
-const many = (every, layers) => ({
+const many = (every: number, layers: TrailLayer[]) => ({
   every,
   make(scene) {
     const l = layers.map((o) => layer(scene, o));
     return {
-      emit(...a) {
+      emit(...a: Emit) {
         for (const q of l) {
           q.emit(...a);
         }
@@ -733,7 +738,7 @@ export const GRAND = {
         const a = mist.make(scene),
           b = reachers(scene);
         return {
-          emit(...q) {
+          emit(...q: Emit) {
             a.emit(...q);
             b.emit(...q);
           },

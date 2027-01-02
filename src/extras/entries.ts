@@ -8,7 +8,7 @@ export const LONG = 1.25;
 // the prestige ones are longer shows
 const LENS = { 7: 1.9, 8: 2.1, 9: 2.3, 10: 2.7, 11: 2.7 },
   lenOf = (i) => LENS[i] || LONG;
-const clamp = (k) => (k < 0 ? 0 : k > 1 ? 1 : k);
+const clamp = (k) => Math.min(1, Math.max(0, k));
 const ease = (k) => {
   k = clamp(k);
   return k * k * (3 - 2 * k);
@@ -116,7 +116,8 @@ const MOVE = [
     o.cross.rotation.y = (1 - aim) * 2.4;
     fade(o.cross, Math.min(1, t * 9) * (1 - out) * (t > 0.5 ? 1 : 0.6 + Math.sin(t * 60) * 0.4));
     o.beam.visible = t < 0.52;
-    o.beam.scale.set(1 + (t > 0.42) * 3, 1, 1 + (t > 0.42) * 3);
+    const wide = t > 0.42 ? 4 : 1;
+    o.beam.scale.set(wide, 1, wide);
     for (let i = 0; i < 14; i++) {
       const c = o['c' + i],
         from = 0.3 + (i % 7) * 0.07,
@@ -146,7 +147,10 @@ const MOVE = [
     o.gate.scale.setScalar(Math.max(0.01, open * (1 - shut) * (1 + Math.sin(clamp((t - 0.2) / 0.2) * Math.PI) * 0.12)));
     o.gate.rotation.z = (1 - open) * -2;
     // forward, back, forward
-    const run = t < 0.8 ? t : t < 1.05 ? 0.8 - (t - 0.8) * 2.6 : t - 0.9;
+    let run = t < 1.05 ? 0.8 - (t - 0.8) * 2.6 : t - 0.9;
+    if (t < 0.8) {
+      run = t;
+    }
     o.hm.rotation.z = -run * 13;
     o.hh.rotation.z = -run * 2.6 + 1;
     o.swirl.material.uniforms.uT.value = run * (t > 0.8 && t < 1.05 ? 2.5 : 1);
@@ -158,12 +162,10 @@ const MOVE = [
       m.scale.setScalar(Math.max(0.01, Math.sin(k * Math.PI) * 1.4));
       m.rotation.y = a * 3;
     });
-    const back =
-      t < 0.8
-        ? ease((t - 0.3) / 0.45)
-        : t < 1.05
-          ? 1 - ease((t - 0.8) / 0.22) * 0.75
-          : 0.25 + ease((t - 1.05) / 0.22) * 0.75;
+    let back = t < 1.05 ? 1 - ease((t - 0.8) / 0.22) * 0.75 : 0.25 + ease((t - 1.05) / 0.22) * 0.75;
+    if (t < 0.8) {
+      back = ease((t - 0.3) / 0.45);
+    }
     off.z = -1.45 + back * 1.45;
     off.hide = t < 0.3;
     off.turn = Math.PI * (1 - ease((t - 1.08) / 0.22));
@@ -299,7 +301,8 @@ const MOVE = [
     o.tv.position.y =
       (1 - fall * fall) * 9 + (t > 0.3 ? Math.abs(Math.sin((t - 0.3) * 14)) * Math.max(0, 0.25 - (t - 0.3) * 0.8) : 0);
     o.tv.scale.set(1 + squash * 0.1, 1 - squash * 0.14, 1);
-    o.tv.rotation.z = t < 0.5 ? Math.sin(t * 26) * 0.05 : t < 2.08 ? Math.sin(t * 60) * 0.006 : 0;
+    const hum = t < 2.08 ? Math.sin(t * 60) * 0.006 : 0;
+    o.tv.rotation.z = t < 0.5 ? Math.sin(t * 26) * 0.05 : hum;
     o.tv.visible = boom < 0;
     const on = t > 0.42 && (t > 0.6 || Math.floor(t * 30) % 2 == 0) ? 1 : 0;
     o.screen.material.uniforms.uA.value = on;

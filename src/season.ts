@@ -2,7 +2,7 @@
 // The styles, titles and furs named here are added at the end of js/names.js, js/core.js and js/skins/furs.js
 export const seasonIx = (t = new Date()) => t.getFullYear() * 6 + (t.getMonth() >> 1);
 export const daysLeft = (t = new Date()) =>
-  Math.max(1, Math.ceil((new Date(t.getFullYear(), (t.getMonth() >> 1) * 2 + 2, 1) - t) / 864e5));
+  Math.max(1, Math.ceil((new Date(t.getFullYear(), (t.getMonth() >> 1) * 2 + 2, 1).getTime() - t.getTime()) / 864e5));
 
 // tags: name, kind of paint (see names.js), three colours. furs: name, which fur it recolours, its colours in that fur's order
 export const THEMES = [

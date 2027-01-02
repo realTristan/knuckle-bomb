@@ -49,7 +49,8 @@ export const fade = (o, k) =>
     }
   });
 const VERT = `varying vec3 N, V; varying vec2 U; void main() { U = uv; vec4 m = modelViewMatrix * vec4(position, 1.); N = normalMatrix * normal; V = -m.xyz; gl_Position = projectionMatrix * m; }`;
-const shade = (frag, colour, o = {}) =>
+type ShadeOpts = { side?: THREE.Side; blending?: THREE.Blending };
+const shade = (frag, colour, o: ShadeOpts = {}) =>
   new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -67,7 +68,8 @@ const halo = (r, colour) =>
       side: THREE.FrontSide,
     }),
   );
-const disc = (r, colour, frag, o?) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), shade(frag, colour, o));
+const disc = (r, colour, frag, o?: ShadeOpts) =>
+  new THREE.Mesh(new THREE.CircleGeometry(r, 48), shade(frag, colour, o));
 const ring = (r, t, colour) => new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, 56).rotateX(Math.PI / 2), glow(colour));
 
 const soft = (m, a) => {
@@ -121,7 +123,8 @@ export const GRAND_PETS = {
     arms[1].add(at(wheel, 0.02, -0.1, 0.84));
     const g = group(all);
     g.userData.move = (t, s) => {
-      const fast = s.near ? 13 : s.go || s.cheer > 0 ? 8 : 2.6,
+      const keen = s.go || s.cheer > 0 ? 8 : 2.6,
+        fast = s.near ? 13 : keen,
         wide = s.near || s.cheer > 0 ? 1 : 0;
       arms.forEach((a, i) => {
         a.rotation.x = Math.sin(t * fast - i * 0.8) * (wide ? 0.38 : 0.17) - wide * 0.32;
@@ -151,7 +154,8 @@ export const GRAND_PETS = {
     orbit(p1, 0.5, 0.86, 0.45);
     orbit(p2, 3.5, 0.8, -0.4);
     g.userData.move = (t, s) => {
-      const hot = s.near ? 0.5 + Math.sin(t * 18) * 0.5 : s.cheer > 0 ? 1 : 0,
+      const glad = s.cheer > 0 ? 1 : 0,
+        hot = s.near ? 0.5 + Math.sin(t * 18) * 0.5 : glad,
         k = s.asleep ? 0.3 : 1 + hot * 2;
       f1.rotation.z = t * 0.9 * k;
       f2.rotation.z = -t * 1.4 * k;
@@ -332,7 +336,8 @@ export const GRAND_ENTRIES = {
         side = [];
       for (let k = 0; k <= 5; k++) {
         const r = 0.5 + (k / 5) * L,
-          j = k && k < 5 ? ((i + k) & 1 ? 0.14 : -0.12) : 0,
+          zig = (i + k) & 1 ? 0.14 : -0.12,
+          j = k && k < 5 ? zig : 0,
           w = 0.09 * (1 - k / 5);
         pts.push([r, j + w]);
         side.push([r, j - w]);

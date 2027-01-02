@@ -166,7 +166,7 @@ export function makeStage(o) {
   }
   // your own ears: nothing is far away in here
   const sounds = {
-    play: (n, q = {}) =>
+    play: (n, q: { own?: boolean; pitch?: number; [k: string]: any } = {}) =>
       real?.play?.(n, { ...q, p: undefined, own: q.own ?? true, pitch: (q.pitch || 1) * (n === gun ? o.late() : 1) }),
     ui: (n) => real?.ui?.(n),
     get beat() {

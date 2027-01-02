@@ -15,7 +15,9 @@ import * as season from './season.ts';
 // furniture is bought in the hideout, not on the road
 import { spent as furnished } from './hideout/items.ts';
 import { LISTS, EXTRA } from './extras/list.ts';
+import type { SkinEntry } from './types/shop.ts';
 const { G, WEAPONS, GUNS, SKINS, FITS } = CORE;
+const SKIN_LIST: SkinEntry[] = ALL;
 // what the five upgrades of a weapon cost, see upgrades.js
 export const UPS = [100, 250, 600, 1500, 4000];
 
@@ -61,25 +63,37 @@ const hash = (s) => {
 };
 const rank = (k, x) => x?.rank ?? RANK[k] ?? hash(k);
 // which prestige gives it, 0 for everything else. Nothing else opens those
-export const presOf = (kind, key) =>
-  (kind == 'skin'
-    ? ALL[key]?.pres
-    : kind == 'avatar'
-      ? FITS[key]?.[2].pres
-      : kind == 'tag'
-        ? STYLES[key]?.[6]
-        : kind == 'title'
-          ? TITLES[key]?.[1] == 'pr' && TITLES[key][2]
-          : LISTS[kind]?.[key]?.[2]) | 0;
+export const presOf = (kind, key) => {
+  if (kind == 'skin') {
+    return SKIN_LIST[key]?.pres | 0;
+  }
+  if (kind == 'avatar') {
+    return FITS[key]?.[2].pres | 0;
+  }
+  if (kind == 'tag') {
+    return Number(STYLES[key]?.[6]) | 0;
+  }
+  if (kind == 'title') {
+    return Number(TITLES[key]?.[1] == 'pr' && TITLES[key][2]) | 0;
+  }
+  return Number(LISTS[kind]?.[key]?.[2]) | 0;
+};
 // which goal of Zombies and Horror gives it (js/trophies.js), 0 for everything else
-export const wonOf = (kind, key) =>
-  (kind == 'skin' ? ALL[key]?.won : kind == 'avatar' ? FITS[key]?.[2].won : LISTS[kind]?.[key]?.[3]) | 0;
+export const wonOf = (kind, key) => {
+  if (kind == 'skin') {
+    return SKIN_LIST[key]?.won | 0;
+  }
+  return (kind == 'avatar' ? FITS[key]?.[2].won : LISTS[kind]?.[key]?.[3]) | 0;
+};
 export const onlyEarned = (kind, key) => !!(presOf(kind, key) || wonOf(kind, key));
 // those two kinds are yours by what the save d says and by nothing else: true or false, null for everything else
 export function earned(d, kind, key) {
   const pr = presOf(kind, key),
     w = wonOf(kind, key);
-  return pr ? (d.rank?.pr | 0) >= pr : w ? trophies.done(d.won, w) : null;
+  if (pr) {
+    return (d.rank?.pr | 0) >= pr;
+  }
+  return w ? trophies.done(d.won, w) : null;
 }
 // rank, prestige and won skins are not on the road
 const place = (l) =>
@@ -145,6 +159,16 @@ export function mix(lists) {
   }
   return out;
 }
+// round numbers, but never so round that a step gets shorter than the one before
+const roundTo = (step: number) => {
+  if (step < 60) {
+    return 5;
+  }
+  if (step < 300) {
+    return 10;
+  }
+  return step < 600 ? 50 : 100;
+};
 // The one price curve: the first thing costs FIRST, each step is a bit longer than the one before, the last thing costs LAST.
 // Reckoned with 90 bananas for an average match of five minutes (an estimate, not measured): something in the first match,
 // 11 things in the first hour on a road of 38 and 19 on one of 112, and about 550 matches to the end.
@@ -155,12 +179,16 @@ export function prices(n) {
     hi = 9;
   for (let i = 0; i < 60; i++) {
     const r = (lo + hi) / 2;
-    sum(r) < LAST ? (lo = r) : (hi = r);
+    if (sum(r) < LAST) {
+      lo = r;
+    } else {
+      hi = r;
+    }
   }
   return Array.from({ length: n }, (_, i) => {
     const v = n < 2 ? FIRST : (FIRST * (lo ** (i + 1) - 1)) / (lo - 1),
       step = FIRST * lo ** i,
-      s = step < 60 ? 5 : step < 300 ? 10 : step < 600 ? 50 : 100; // round numbers, but never so round that a step gets shorter
+      s = roundTo(step);
     return Math.round(v / s) * s;
   });
 }
@@ -229,8 +257,10 @@ export function earn(n) {
   grant(d);
 }
 // the rewards of a season: free, and yours once its bananas are earned. key is the place in STYLES, TITLES or FITS
-const placeOf = (kind, name) =>
-  (kind == 'tag' ? STYLES : kind == 'title' ? TITLES : FITS).findIndex((x) => x[0] == name);
+const placeOf = (kind, name) => {
+  const titles = kind == 'title' ? TITLES : FITS;
+  return (kind == 'tag' ? STYLES : titles).findIndex((x) => x[0] == name);
+};
 export const seasonRewards = (n = season.seasonIx()) =>
   season.rewardsOf(n).map((r) => {
     const key = placeOf(r.kind, r.name);

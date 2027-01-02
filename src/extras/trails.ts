@@ -54,23 +54,26 @@ function shape(i) {
       }),
     };
   }
-  const white = '#ffffff';
-  const parts =
-    i == 2
-      ? [
-          [ball(0.16, 1, 0.85, 1, 9), white],
-          [ball(0.08, 1, 1, 1, 7), white, 0.14, 0.08, 0],
-          [ball(0.06, 1, 1, 1, 7), white, -0.1, -0.13, 0.05],
-        ]
-      : i == 3
-        ? duckParts(0.55)
-        : i == 4
-          ? [[star(0.26, 0.12, 0.08), PAL.yel]]
-          : i == 5
-            ? [[slab(0.2, 0.13, 0.04, 0.02), white]]
-            : [[new THREE.TorusGeometry(0.26, 0.075, 7, 16), white]];
-  const g = paint(parts);
+  const g = paint(solid(i));
   return { geo: g.geo, ink: g.ink, mat: skin() };
+}
+// the painted pieces of the solid trails: paint drops (2), ducks (3), stars (4), confetti (5), smoke rings (6)
+function solid(i: number): any[] {
+  const white = '#ffffff';
+  if (i == 2) {
+    return [
+      [ball(0.16, 1, 0.85, 1, 9), white],
+      [ball(0.08, 1, 1, 1, 7), white, 0.14, 0.08, 0],
+      [ball(0.06, 1, 1, 1, 7), white, -0.1, -0.13, 0.05],
+    ];
+  }
+  if (i == 3) {
+    return duckParts(0.55);
+  }
+  if (i == 4) {
+    return [[star(0.26, 0.12, 0.08), PAL.yel]];
+  }
+  return i == 5 ? [[slab(0.2, 0.13, 0.04, 0.02), white]] : [[new THREE.TorusGeometry(0.26, 0.075, 7, 16), white]];
 }
 export function makeTrails(scene) {
   const pools = [],

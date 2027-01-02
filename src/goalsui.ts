@@ -5,7 +5,6 @@ import { BANANA, TICK, pic } from './locker.ts';
 import { paint } from './names.ts';
 import * as road from './road.ts';
 import * as goals from './goals.ts';
-import { calm } from './comfort.ts';
 import { icon } from './icons.ts';
 
 const el = (t, c?, txt?) => {
@@ -58,9 +57,8 @@ function count(ev, n = 1) {
 // practice is for trying things out
 const counts = () => G.mode != 'menu' && G.mode != 'practice' && G.mode != 'den';
 let life = 0,
-  last = -99,
-  seen = 0;
-function splat({ by, w, head }, victim) {
+  last = -99;
+function splat({ by, w, head }: { by: string; w?: string; head?: boolean; [k: string]: any }, victim) {
   const me = G.self();
   if (by != G.me || !me) {
     return;

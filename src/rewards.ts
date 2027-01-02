@@ -13,8 +13,16 @@ import { EXTRA, DRAWN, picKey } from './extras/list.ts';
 import { art as extraArt } from './extras/pics.ts';
 import { icon as drawn } from './icons.ts';
 
-let G,
-  E = {};
+let G;
+// the parts of the two pages, made in init() and build()
+const E: {
+  road?: HTMLElement;
+  unlocked?: HTMLElement;
+  purse?: HTMLElement;
+  hero?: HTMLElement;
+  rail?: HTMLElement;
+  got?: HTMLElement;
+} = {};
 const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
@@ -59,16 +67,18 @@ const rays = (x, y, w, h) =>
   ).join('')}</g></svg>`;
 
 // ---------- pictures ----------
-const keyOf = (x) =>
-  EXTRA.includes(x.kind)
-    ? picKey(x.kind, +x.key)
-    : x.kind == 'skin'
-      ? `gun:${G.save.data.load[0]}:${x.key}`
-      : x.kind == 'avatar'
-        ? `fit:${x.key}:${G.save.data.char}`
-        : x.kind == 'power'
-          ? 'pow:' + x.key
-          : `gun:${x.key}:0`;
+const keyOf = (x) => {
+  if (EXTRA.includes(x.kind)) {
+    return picKey(x.kind, +x.key);
+  }
+  if (x.kind == 'skin') {
+    return `gun:${G.save.data.load[0]}:${x.key}`;
+  }
+  if (x.kind == 'avatar') {
+    return `fit:${x.key}:${G.save.data.char}`;
+  }
+  return x.kind == 'power' ? 'pow:' + x.key : `gun:${x.key}:0`;
+};
 function art(x, w = 232, big?) {
   if (x.kind == 'tag') {
     const e = el('span', 'pic sample'),
@@ -110,13 +120,16 @@ function isOn(x) {
   if (EXTRA.includes(x.kind)) {
     return d[x.kind] == x.key;
   }
-  return x.kind == 'gun'
-    ? d.load.includes(x.key)
-    : x.kind == 'skin'
-      ? d.load.every((k) => skinOf(d, k) == x.key)
-      : x.kind == 'avatar'
-        ? d.fit == x.key
-        : x.kind == 'tag' && d.tag == x.key;
+  if (x.kind == 'gun') {
+    return d.load.includes(x.key);
+  }
+  if (x.kind == 'skin') {
+    return d.load.every((k) => skinOf(d, k) == x.key);
+  }
+  if (x.kind == 'avatar') {
+    return d.fit == x.key;
+  }
+  return x.kind == 'tag' && d.tag == x.key;
 }
 export function use(x) {
   const d = G.save.data;
@@ -318,8 +331,10 @@ export function road() {
   seasonui.row(E.road.querySelector('.gl-season'), G);
   for (const c of cards) {
     const yours = R.owns(c.x.kind, c.x.key);
-    c.li.className = yours ? 'yours' : c.x == n ? 'soon' : 'locked';
-    c.mark.innerHTML = yours ? DONE : c.x == n ? '' : LOCK;
+    const ahead = c.x == n ? 'soon' : 'locked',
+      mark = c.x == n ? '' : LOCK;
+    c.li.className = yours ? 'yours' : ahead;
+    c.mark.innerHTML = yours ? DONE : mark;
     c.b.setAttribute('aria-label', `${KIND[c.x.kind][0]} ${c.x.name}, ${yours ? 'yours' : num(c.x.cost) + ' bananas'}`);
     if (c.key) {
       draw(c);
@@ -658,7 +673,8 @@ export function update(raw) {
     return;
   }
   // let the numbers land first
-  if ((wait += raw) > (G.screen == 'home' ? 0.6 : tally ? COUNT + 0.8 : 0.8)) {
+  const counting = tally ? COUNT + 0.8 : 0.8;
+  if ((wait += raw) > (G.screen == 'home' ? 0.6 : counting)) {
     G.setScreen('unlocked');
   }
 }

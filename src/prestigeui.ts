@@ -13,6 +13,7 @@ import { numeral } from './numeral.ts';
 import { sure } from './pop.ts';
 import { use } from './rewards.ts';
 import { calm } from './comfort.ts';
+import type { SkinEntry } from './types/shop.ts';
 
 const PAY = 2000,
   KINDS = { trail: 'Trail', pet: 'Pet', entry: 'Entrance' };
@@ -51,7 +52,7 @@ function gives(n) {
     p,
     kind,
     exName,
-    skin: ALL.findIndex((s) => s.pres == n),
+    skin: (ALL as SkinEntry[]).findIndex((s) => s.pres == n),
     fit: FITS.findIndex((f) => f[2].pres == n),
     ex: LISTS[kind].findIndex((e) => e[2] == n),
     title: TITLES.findIndex((t) => t[1] == 'pr' && t[2] == n),
@@ -140,7 +141,8 @@ function hero(n) {
 function card(n) {
   const pr = data().rank.pr,
     g = gives(n),
-    state = n <= pr ? 'owned' : n == pr + 1 ? 'next' : 'locked';
+    ahead = n == pr + 1 ? 'next' : 'locked',
+    state = n <= pr ? 'owned' : ahead;
   const li = theme(el('li', 'pr-card ' + state), n),
     head = el('div', 'pr-top'),
     pair = el('div', 'pr-pair');
@@ -157,7 +159,8 @@ function card(n) {
   const skin = el('span', 'pr-box pr-gun');
   skin.append(gun(g, n));
   skin.dataset.tip = g.p.skin;
-  const tag = svg(state == 'owned' ? TICK + 'Yours' : state == 'next' ? 'Next' : LOCK + 'Locked', 'pr-state');
+  const words = { owned: TICK + 'Yours', next: 'Next', locked: LOCK + 'Locked' };
+  const tag = svg(words[state], 'pr-state');
   li.append(head, skin, pair, titled(g), tag);
   li.setAttribute(
     'aria-label',

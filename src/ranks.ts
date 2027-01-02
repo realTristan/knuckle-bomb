@@ -6,6 +6,7 @@
 import { ALL } from './skins/index.ts';
 import { seasonIx } from './season.ts';
 import { MOST } from './prestige.ts';
+import type { SkinEntry } from './types/shop.ts';
 
 // c: the bright colour of the badge, dark: what is behind it
 export const RANKS = [
@@ -33,15 +34,17 @@ const tier = (pts) => {
 };
 // rank index -> the skin only that rank gives. A skin says so with tier
 export const SKINS: Record<string, any> = {};
-ALL.forEach((s, i) => {
+(ALL as SkinEntry[]).forEach((s, i) => {
   if (s.tier) {
     SKINS[s.tier] = i;
   }
 });
 export const skinName = (i) => ALL[i].name;
-export const tierOf = (i) => ALL[i]?.tier | 0;
+export const tierOf = (i) => (ALL as SkinEntry[])[i]?.tier | 0;
 
 const STEPS = ['III', 'II', 'I'];
+// the rank over rank i, as it is entered. Only for i below Kong
+const above = (i) => (i + 1 == KONG ? RANKS[KONG].name : RANKS[i + 1].name + ' III');
 // step: 3, 2, 1 as on the badge, 0 for Kong
 export function rankOf(pts) {
   const p = Math.max(0, pts | 0),
@@ -61,7 +64,7 @@ export function rankOf(pts) {
     label: `${name} ${STEPS[k]}`,
     into: (up % size) / size,
     next: {
-      label: k < 2 ? `${name} ${STEPS[k + 1]}` : i + 1 == KONG ? RANKS[KONG].name : RANKS[i + 1].name + ' III',
+      label: k < 2 ? `${name} ${STEPS[k + 1]}` : above(i),
       need: size - (up % size),
     },
   };
@@ -87,7 +90,8 @@ export function clean(d, now = seasonIx()) {
     had = Math.max(int(a.best, KONG), rankOf(pts).i);
   // a save from before the seasons: all it reached counts for this one
   // after a prestige the best ever must not lift the points again
-  let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : pr ? rankOf(pts).i : had;
+  const before = pr ? rankOf(pts).i : had;
+  let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : before;
   pts = Math.max(pts, START[top]);
   const best = Math.max(had, top),
     past = (Array.isArray(a.past) ? a.past : [])
@@ -226,7 +230,8 @@ const WEAK = { easy: [1, 1, 0.7, 0.45, 0.3, 0.2, 0.15, 0.1], medium: [1, 1, 1, 0
   LOSS = [0, 0.5, 1, 1, 1.15, 1.3, 1.5, 1.7];
 function points(base, i, level, people) {
   const n = Math.round(base * (people ? PEOPLE : VS[level] || VS.medium));
-  return Math.round(n * (n < 0 ? LOSS[i] : people ? 1 : (WEAK[level]?.[i] ?? 1))) || 0;
+  const won = people ? 1 : (WEAK[level]?.[i] ?? 1);
+  return Math.round(n * (n < 0 ? LOSS[i] : won)) || 0;
 }
 // the extra for wins in a row is worth less against weak bots too
 const inRow = (wins, i, level, people) =>
@@ -260,8 +265,10 @@ export function after(d, result) {
     base = placed(left ? of : place, of);
     why = `${ordinal(place)} place`;
   } else if (mode == 'duel') {
-    base = draw && !left ? 0 : won ? DUEL.win : DUEL.loss;
-    why = draw ? 'Draw' : won ? 'Win' : 'Loss';
+    const decided = won ? DUEL.win : DUEL.loss,
+      word = won ? 'Win' : 'Loss';
+    base = draw && !left ? 0 : decided;
+    why = draw ? 'Draw' : word;
   } else {
     base = won ? HORROR : 0;
     why = won ? 'You won' : 'You lost';

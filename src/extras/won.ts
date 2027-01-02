@@ -102,7 +102,7 @@ function hand() {
       body.position.y = 0.33;
       body.rotation.x = -0.42;
       fingers.forEach((f, i) =>
-        i == 3 ? bend(f, -1.15, 0.06, sin(t * 14) * 0.55) : bend(f, 0.25 + (i == 0) * 0.1, 2.25, splay(i)),
+        i == 3 ? bend(f, -1.15, 0.06, sin(t * 14) * 0.55) : bend(f, i == 0 ? 0.35 : 0.25, 2.25, splay(i)),
       );
       bend(thumb, 0.5, 1.1, 0.5);
     } else if (s.go) {
@@ -237,7 +237,8 @@ const wedge = (a, L, colour) => {
     side = [];
   for (let k = 0; k <= 5; k++) {
     const r = 0.45 + (k / 5) * L,
-      j = k && k < 5 ? (k & 1 ? 0.15 : -0.12) : 0,
+      zig = k & 1 ? 0.15 : -0.12,
+      j = k && k < 5 ? zig : 0,
       w = 0.1 * (1 - k / 5);
     pts.push([r, j + w]);
     side.push([r, j - w]);

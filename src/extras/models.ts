@@ -244,7 +244,7 @@ const PETS = [
             [0.13, 0.02, 0.79, -0.4],
           ];
         return [
-          ...whorl.flatMap(([r, x, y, z], n) => [
+          ...whorl.flatMap(([r, x, y, z]) => [
             [ball(r, 1, 0.86, 1, 22).rotateX(lean), '#c9a06a', x, y, z],
             [torus(r * 0.93, r * 0.16, 26).rotateX(Math.PI / 2 + lean), '#f0d49c', x, y + r * 0.22, z - r * 0.16, 1],
           ]),
@@ -333,11 +333,13 @@ const named = (o, name, x = 0, y = 0, z = 0) => {
   return o;
 };
 // how big the weapon's piano is made to fill 2.6 x 2.2 x 1.6, where it stands, and where its plate goes
-const PIANO = [1.15, [0.575, 0.9, -0.25], [0, 1.62, 0.19]];
+type Spot = [number, number, number];
+// the piano of the entrance: its scale, where it stands and where the plate is
+const PIANO: [number, Spot, Spot] = [1.15, [0.575, 0.9, -0.25], [0, 1.62, 0.19]];
 // the big banana: how far its middle leans to the side at height y, how fat it is there, where a strip hinges
 const bend = (y) => 0.17 * (y - 1.9) ** 2 - 0.25,
   FOOT = 0.42;
-const FAT = [
+const FAT: [number, number][] = [
   [0, 0.17],
   [0.22, 0.36],
   [0.7, 0.74],
@@ -369,7 +371,11 @@ function peel(i) {
       }
     }
     for (let k = 0; k < n - 1; k++) {
-      less ? ix.push(k, k + 1, k + n, k + 1, k + n + 1, k + n) : ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+      if (less) {
+        ix.push(k, k + 1, k + n, k + 1, k + n + 1, k + n);
+      } else {
+        ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));

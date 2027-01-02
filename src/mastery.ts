@@ -19,7 +19,7 @@ const COL = [
 ];
 
 export const clean = (m) =>
-  Object.fromEntries(GUNS.map((k) => [k, Math.min(1e6, Math.floor((+m?.[k] || 0) * 4) / 4)]).filter((x) => x[1] > 0));
+  Object.fromEntries(GUNS.map((k): [string, number] => [k, Math.min(1e6, Math.floor((+m?.[k] || 0) * 4) / 4)]).filter((x) => x[1] > 0));
 export const merge = (d, other) => {
   const b = clean(other);
   d.mastery ||= {};

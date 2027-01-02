@@ -39,7 +39,7 @@ const num = (n) => n.toLocaleString('en-US');
 let flag = null,
   flagIx = -1;
 export function home(G) {
-  const page = document.querySelector('#menu .home'),
+  const page = document.querySelector<HTMLElement>('#menu .home'),
     ix = season.seasonIx(),
     t = season.themeOf(ix),
     i = ix % season.THEMES.length;
@@ -116,15 +116,16 @@ export function row(box, G) {
         on = yours && d[slot] == r.key;
       li.style.setProperty('--gl-i', i);
       b.type = 'button';
-      b.className = (yours ? 'yours' : r == next ? 'soon' : 'shut') + (on ? ' on' : '');
+      const ahead = r == next ? 'soon' : 'shut';
+      b.className = (yours ? 'yours' : ahead) + (on ? ' on' : '');
       b.dataset.snd = yours ? 'equip' : 'error';
       b.title = `${KIND[r.kind]}: ${r.name}` + (yours ? '' : `, ${num(Math.max(0, r.at - got))} more season bananas`);
-      b.setAttribute(
-        'aria-label',
-        `${KIND[r.kind]} ${r.name}, ${yours ? (on ? 'in use' : 'yours') : num(r.at) + ' season bananas'}`,
-      );
-      const foot = svg('span', yours ? (on ? TICK : '') : LOCK, 'gl-at');
-      foot.append(yours ? (on ? 'Wearing' : 'Wear') : num(r.at));
+      const have = on ? 'in use' : 'yours';
+      b.setAttribute('aria-label', `${KIND[r.kind]} ${r.name}, ${yours ? have : num(r.at) + ' season bananas'}`);
+      const tick = on ? TICK : '',
+        wear = on ? 'Wearing' : 'Wear';
+      const foot = svg('span', yours ? tick : LOCK, 'gl-at');
+      foot.append(yours ? wear : num(r.at));
       b.append(art(r, G), ...(r.kind == 'title' ? [] : [el('em', '', r.name)]), foot);
       if (r == next) {
         const f = el('i', 'gl-prog');

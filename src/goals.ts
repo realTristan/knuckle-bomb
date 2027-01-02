@@ -69,10 +69,13 @@ const pad = (n) => String(n).padStart(2, '0'),
 const monday = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
 export const keys = (t = new Date()) => ({ d: day(t), w: day(monday(t)) });
 // milliseconds until the next ones
-export const until = (kind, t = new Date()) =>
-  (kind == 'd'
-    ? new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)
-    : new Date(monday(t).getFullYear(), monday(t).getMonth(), monday(t).getDate() + 7)) - t;
+export const until = (kind, t = new Date()) => {
+  const next =
+    kind == 'd'
+      ? new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)
+      : new Date(monday(t).getFullYear(), monday(t).getMonth(), monday(t).getDate() + 7);
+  return next.getTime() - t.getTime();
+};
 function order(seed) {
   let h = 2166136261;
   for (const c of seed) {
