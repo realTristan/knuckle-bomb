@@ -330,9 +330,9 @@ function frozen(P, m) {
     Z = -11,
     // round where there is fur, the ice round it stays a block of ice
     hide = union(
-      rbox(X + 3, 3.4, Z + 2, X + 11, 8, Z + 7, 1.6),
+      rbox(X + 3, 3.4, Z + 2, X + 11, 8, Z + 7, 1.1),
       rbox(X + 4, 7, Z + 3, X + 9, 9, Z + 6, 1),
-      rbox(X, 5, Z + 2, X + 3, 10, Z + 7, 1.4),
+      rbox(X, 5, Z + 2, X + 3, 10, Z + 7, 1.1),
       rbox(X, 8, Z + 3, X + 2, 11, Z + 6, 0.9),
       ...[4, 9].flatMap((x) => [2, 5].map((z) => round(X + x, Z + z, 1.05))),
     ),

@@ -281,7 +281,7 @@ function head(P, m) {
     Z = -44,
     // its skull is rounded, the face is sculpted over it
     s = new Plan('head', {
-      shape: where((x, y) => y < 15.5, rbox(X - 7, -3, Z, X + 7, 15, Z + 8, 2.6)),
+      shape: where((x, y) => y < 15.5, rbox(X - 7, -3, Z, X + 7, 15, Z + 8, 1.5)),
       smooth: 1,
     });
   s.fill(X - 7, 0, Z, 14, 15, 8, (i, j, k) => {
@@ -383,7 +383,7 @@ function serpentShape(): Shape {
     }
     return best - 2.05;
   };
-  return union(body, rbox(36, 6.6, 33, 42, 12, 40, 2.2));
+  return union(body, rbox(36, 6.6, 33, 42, 12, 40, 1.4));
 }
 // eyes, nostrils, fangs, a forked tongue and a crest
 function serpentbits(m) {

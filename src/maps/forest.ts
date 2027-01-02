@@ -686,7 +686,7 @@ function camper(P, m) {
     Z = -28,
     // a round old van: every edge of it is soft
     s = new Plan('camper', {
-      shape: where((x) => x < X + 12.5, union(rbox(X, -1, Z, X + 12, 6, Z + 5, 1.7), rbox(X - 2, -1, Z, X + 1.5, 2, Z + 5, 1.1))),
+      shape: where((x) => x < X + 12.5, union(rbox(X, -1, Z, X + 12, 6, Z + 5, 1), rbox(X - 2, -1, Z, X + 1.5, 2, Z + 5, 0.8))),
       smooth: 1,
     });
   box(s, X, 0, Z, 12, 6, 5, (x, y, z) => {

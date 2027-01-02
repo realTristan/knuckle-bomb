@@ -459,8 +459,8 @@ export function match() {
   dock.set(44, 7, 7, '#8d93b8');
   dock.set(44, 7, 8, '#4be1ff');
   for (const z of [-2, 2, 6, 9]) {
-    dock.set(42, 2, z, '#8ff0ff');
-    dock.set(46, 2, z, '#8ff0ff');
+    dock.set(42, 2, z, '#ffcb1f');
+    dock.set(46, 2, z, '#ffcb1f');
   }
   rise(dock, 38, 0, 1, 4, 4, 'e', 1, WOOD, 9);
   P.push(dock);

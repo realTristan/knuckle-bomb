@@ -270,7 +270,7 @@ export function match() {
   // between the bank and the corners: things to climb on, high enough to run under
   // the tank on the platform is round, the platform and legs are as they were
   const tank = new Plan('tower', {
-    shape: where((x, y, z) => y >= 10 && y < 14.5 && Math.abs(x + 19.5) < 3 && Math.abs(z + 19.5) < 3, disc(-19.5, -19.5, 2.55)),
+    shape: where((x, y, z) => y > 10.5 && y < 14.5 && Math.abs(x + 19.5) < 3 && Math.abs(z + 19.5) < 3, disc(-19.5, -19.5, 2.55)),
     smooth: (x, y) => y > 9,
   });
   for (const x of [-23, -17]) {
