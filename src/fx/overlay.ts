@@ -4,7 +4,8 @@
 import { G, clamp } from '../core.ts';
 import { less as calm } from '../comfort.ts';
 import { arcs, c2, cv, golden, pops, still } from '../fx.ts';
-import { A, B, E, INK, TAU, YEL, camP } from './base.ts';
+import { A, B, E, camP } from './base.ts';
+import { INK, TAU, YEL } from './sizes.ts';
 import { fx } from './effects.ts';
 import { st } from './state.ts';
 

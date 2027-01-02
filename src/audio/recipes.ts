@@ -2,7 +2,7 @@
 // A new sound is an entry here plus, if it must be louder, carry further or win over others, a row in levels.ts.
 
 import { rr, pick } from '../core.ts';
-import { bell, dip, dry, hush, noise, notes, struck, take, throat, tone } from './blocks.ts';
+import { bell, dip, hush, noise, notes, struck, take, throat, tone } from './blocks.ts';
 import { FEEL } from './feel.ts';
 import { PEN, semi } from './engine.ts';
 import { st } from './state.ts';
@@ -55,7 +55,7 @@ export const S: Record<string, any> = {
   // hits and splats
   // feel: what kind of weapon it was, see FEEL. A little wooden note climbs with every hit in a row
   hit(feel = 'shot') {
-    if (!dry) {
+    if (!st.dry) {
       st.hitN = st.now - hitT < 0.5 ? st.hitN + 1 : 0;
       hitT = st.now;
     }
@@ -88,7 +88,7 @@ export const S: Record<string, any> = {
     tone('square', 190, 980, 0.11, 0.1, { lp: 1800 });
   },
   pop() {
-    if (!dry) {
+    if (!st.dry) {
       st.popN = st.now - popT < 1.7 ? st.popN + 1 : 0;
     }
     const g = st.popN ? 1.12 : 1,

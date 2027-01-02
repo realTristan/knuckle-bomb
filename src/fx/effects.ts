@@ -3,7 +3,8 @@
 
 import { G, V, PAL, clamp, rr, pick } from '../core.ts';
 import { ammo, dyed, DRAWN } from '../skins/ammo.ts';
-import { A, B, CAP, D, E, SOUND, TAU, YEL, budget, camP, col, floorAt, lighter, rndDir, some } from './base.ts';
+import { A, B, D, E, SOUND, budget, camP, col, floorAt, lighter, rndDir, some } from './base.ts';
+import { CAP, TAU, YEL } from './sizes.ts';
 import { scope } from './overlay.ts';
 import { TRAIL, bit, glow, kick, shed, skinned, soften, tap } from './trails.ts';
 import { Blast, MOVE, OUT, shower, streaks, tone } from './pieces.ts';

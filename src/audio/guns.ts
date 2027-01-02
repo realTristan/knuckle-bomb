@@ -39,9 +39,13 @@ import {
 import { makeRoom, release, semi, sweep, voice } from './engine.ts';
 import { S } from './recipes.ts';
 import { FAR, LIM, LOUD, PRIO, REACH } from './levels.ts';
-import { feelOf } from './feel.ts';
 import { st } from './state.ts';
 
+const GROUP = { Shotguns: 'heavy', Launchers: 'heavy', 'Throw and punch': 'blunt', Sprayers: 'wet' };
+// what has no gun behind it: slams, being thrown, being run over
+const ROUGH = new Set(['slam', 'fling', 'buggy', 'tank', 'chopper', 'boat', 'mech', 'kart', 'ride']);
+/** The family of hit sounds of a weapon. */
+const feelOf = (w) => (ROUGH.has(w) ? 'heavy' : SHOTS[w]?.limits?.feel || GROUP[WEAPONS[w]?.g] || 'shot');
 const pick5 = [0, 4, 7, 11, 14],
   PAINTED = { take, struck, pluck, say, air, drop, blast, spring, drops, part },
   SYNTH = { tone, noise, notes, semi, pick5, rr, bell, ticks, ...PAINTED };

@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { G, V, clamp, lerp, rr } from '../core.ts';
 import { FX } from '../toon.ts';
-import { A, D, E, M, Q, SOUND, TAU, UP, Z, camF, camP, col, floorAt, upload } from './base.ts';
+import { A, D, E, M, Q, SOUND, UP, Z, camF, camP, col, floorAt, upload } from './base.ts';
+import { TAU } from './sizes.ts';
 
 // ---------- pools
 export class Slots {

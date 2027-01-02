@@ -1,8 +1,9 @@
-// Sizes of the pools, shared scratch vectors, cached colours, and how many particles an effect deserves (budget, some)
+import { CAP } from './sizes.ts';
+// Shared scratch vectors, cached colours, and how many particles an effect deserves (budget, some)
 // plus after(t, f), a delayed call that keeps the skin's colours.
 
 import * as THREE from 'three';
-import { G, V, PAL, lerp, rr } from '../core.ts';
+import { G, V, lerp, rr } from '../core.ts';
 import { dyeing } from '../skins/ammo.ts';
 import { later, soft } from '../fx.ts';
 import { fx } from './effects.ts';
@@ -10,20 +11,7 @@ import { fx } from './effects.ts';
 // Every effect in the game lives in a handful of fixed size pools: soft cartoon puffs, cubes, sparks,
 // bananas, rings, splats and muzzle stars. Each pool is one draw call and is hidden when empty.
 // While a gun with a skin is at work its colours are mixed in with dyed(), and its own bits and bullets join, see skins/ammo.js.
-export const TAU = Math.PI * 2,
-  INK = '#231a3a',
-  YEL = PAL.yel;
-export const CAP = {
-  soft: 480,
-  cubes: 420,
-  sparks: 400,
-  bans: 90,
-  rings: 18,
-  splats: 18,
-  stars: 14,
-  pieces: 320,
-  pops: 24,
-};
+export { TAU, INK, YEL, CAP } from './sizes.ts';
 export const UP = V(0, 1, 0),
   Z = V(0, 0, 1);
 export const A = V(),

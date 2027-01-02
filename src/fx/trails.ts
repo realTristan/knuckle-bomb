@@ -2,7 +2,8 @@
 
 import { G, PAL, rr, pick } from '../core.ts';
 import { ammo, dyed } from '../skins/ammo.ts';
-import { SOUND, YEL, col } from './base.ts';
+import { SOUND, col } from './base.ts';
+import { YEL } from './sizes.ts';
 import { CUT, OUT, shower } from './pieces.ts';
 import { cubes, light, now, soft } from '../fx.ts';
 import { fx } from './effects.ts';

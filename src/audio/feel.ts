@@ -1,8 +1,5 @@
 // How it feels to hit with each kind of weapon: the sounds on the body, on the head and on the knock out.
-// A new weapon finds its family here (feelOf); only a special one needs an entry of its own.
-
-import { WEAPONS } from '../core.ts';
-import { SHOTS } from './guns.ts';
+// A new weapon finds its family through feelOf in guns.ts; only a special one needs an entry of its own.
 
 // ---------- how it feels to hit with it. Painted: on the body, on the head, and the last one
 export const FEEL = {
@@ -123,8 +120,3 @@ export const FEEL = {
     },
   },
 };
-const GROUP = { Shotguns: 'heavy', Launchers: 'heavy', 'Throw and punch': 'blunt', Sprayers: 'wet' };
-// what has no gun behind it: slams, being thrown, being run over
-const ROUGH = new Set(['slam', 'fling', 'buggy', 'tank', 'chopper', 'boat', 'mech', 'kart', 'ride']);
-/** The family of hit sounds of a weapon. */
-export const feelOf = (w) => (ROUGH.has(w) ? 'heavy' : SHOTS[w]?.limits?.feel || GROUP[WEAPONS[w]?.g] || 'shot');

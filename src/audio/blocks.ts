@@ -2,13 +2,10 @@
 // struck, pluck ...). warm() paints the weapons in small steps while there is time. Runs inside a voice (st.cur).
 // Careful: live synthesis is expensive, long or layered sounds belong in the painted ones.
 
-import { G, skinOf, clamp, rr } from '../core.ts';
+import { clamp, rr } from '../core.ts';
 import type { SoundOpts } from '../types/world.ts';
-import { endOf } from '../skins/ends.ts';
 import { paint, shared, lasts, RATE } from './paint.ts';
 import { GUNS, voice } from './engine.ts';
-import { S } from './recipes.ts';
-import { SHOTS, dressed, ofGun } from './guns.ts';
 import { st } from './state.ts';
 
 // stay: share of its time it holds before it fades
@@ -48,7 +45,7 @@ function finish(src, g, t, d, o) {
 }
 // own: 1 is only there when I fire, so a crowd stays cheap and mine is the fattest
 export function tone(type, f0, f1, d, v, o: SoundOpts = {}) {
-  if (dry || (o.own && !st.cur.own)) {
+  if (st.dry || (o.own && !st.cur.own)) {
     return;
   }
   const c = st.X.ctx,
@@ -92,7 +89,7 @@ export function tone(type, f0, f1, d, v, o: SoundOpts = {}) {
 }
 /** A filtered burst of noise, the other half of tone(). */
 export function noise(type, f0, f1, d, v, o: SoundOpts = {}) {
-  if (dry || (o.own && !st.cur.own)) {
+  if (st.dry || (o.own && !st.cur.own)) {
     return;
   }
   const c = st.X.ctx,
@@ -115,7 +112,7 @@ export function noise(type, f0, f1, d, v, o: SoundOpts = {}) {
 }
 // push the music down for a moment, scaled by how loud the sound is to you
 export function dip(a, d) {
-  if (!st.X || !st.cur || dry) {
+  if (!st.X || !st.cur || st.dry) {
     return;
   }
   const t = st.X.ctx.currentTime,
@@ -130,7 +127,7 @@ export function dip(a, d) {
 }
 // my guns step back for a moment, for what I must not miss
 export function hush(a, d) {
-  if (dry) {
+  if (st.dry) {
     return;
   }
   const t = st.X.ctx.currentTime,
@@ -141,7 +138,7 @@ export function hush(a, d) {
 }
 /** A voice like sweep, for growls and shouts. */
 export function throat(from, to, end, d, v) {
-  if (dry) {
+  if (st.dry) {
     return;
   }
   const c = st.X.ctx,
@@ -180,9 +177,7 @@ export const { crack, thump, bell, ticks, notes } = shared(tone, noise, rr);
 // much is in it. They are made while nothing happens (warm), or on the spot if nobody saw it coming
 const takes = new Map(),
   ROOM_FOR = 150; // seconds of sound to keep, about 26 MB
-export let held = 0,
-  dry = false,
-  fresh = 0; // dry: run a recipe only to see which takes it needs
+export let held = 0;
 // name: the same name is always the same sound. recipe(p) paints it, v is its loudest point.
 // o: rate pitch and speed, takes how many, wild how far off a take may be played, and dl pan rv lp own as everywhere
 export function take(name, seconds, recipe, v = 1, o: SoundOpts = {}) {
@@ -192,13 +187,13 @@ export function take(name, seconds, recipe, v = 1, o: SoundOpts = {}) {
   let T = takes.get(name);
   takes.delete(name);
   takes.set(name, (T ||= { l: [], n: 0 })); // the longest unused one is first
-  if (T.l.length < (o.takes || 3) && T.n >= T.l.length && (!dry || !fresh)) {
+  if (T.l.length < (o.takes || 3) && T.n >= T.l.length && (!st.dry || !st.fresh)) {
     const d = paint(seconds, recipe),
       b = st.X.ctx.createBuffer(1, d.length, RATE);
     b.copyToChannel(d, 0);
     T.l.push(b);
     held += b.duration;
-    fresh++;
+    st.fresh++;
     for (const [n, old] of takes) {
       if (held < ROOM_FOR || old == T) {
         break;
@@ -209,7 +204,7 @@ export function take(name, seconds, recipe, v = 1, o: SoundOpts = {}) {
       }
     }
   }
-  if (dry) {
+  if (st.dry) {
     T.n = T.l.length;
     return;
   }
@@ -288,79 +283,11 @@ export const part = (name, v, o: SoundOpts = {}) =>
   );
 
 // What everybody hears all the time and what is in somebody's hands is painted before it is heard: one take at a time. Mine with all its sounds, others only the shot
-const COMMON = [
-    'hit',
-    'boom',
-    'pop',
-    'slam',
-    'land',
-    'step',
-    'jet',
-    'slide',
-    'swap',
-    'loaded',
-    'reload',
-    'empty',
-    'bigboom',
-  ],
-  todo = COMMON.map((n) => [() => S[n](), 20] as [() => void, number]),
-  seen = new Set();
-let pulse = 0,
-  rest = 0; // a slow computer rests longer in between
-function soon(name, skin, all?) {
-  const key = name + '|' + skin + (all ? '*' : '');
-  if (!SHOTS[name] || seen.has(key)) {
-    return;
-  }
-  seen.add(key);
-  todo.push([dressed(S[name], name, skin), 20]);
-  if (endOf(skin)) {
-    soon('end_' + endOf(skin), 0);
-  } // how this skin sends somebody off
-  if (all) {
-    for (const n in S) {
-      if (n.startsWith(name + '_')) {
-        todo.push([S[n], 20]);
-      }
-    }
-    for (const n of ['hit', 'head', 'ko']) {
-      todo.push([dressed(ofGun(n, name), n, skin), 20]);
-    }
-  }
-}
-/** Each frame: paints one queued sound ahead of time, resting longer on a slow computer. */
-export function warm() {
-  if (++pulse % 30 == 0) {
-    for (const p of G.players.values()) {
-      if (p.w) {
-        soon(p.w, p.look ? skinOf(p.look, p.w) : 0, p.id === G.me);
-      }
-    }
-  }
-  const t = performance.now();
-  if (t < rest || !todo.length) {
-    return;
-  }
-  dry = true;
-  fresh = 0;
-  st.cur = { key: 'dry', own: true, pitch: 1, near: 0 };
-  try {
-    todo[0][0]();
-  } finally {
-    dry = false;
-    st.cur = null;
-    if (!fresh || --todo[0][1] < 0) {
-      todo.shift();
-    }
-    rest = performance.now() * 11 - t * 10;
-  }
-}
-
 // how many times in a row this weapon was heard, no longer than gap apart, from 0
 const rows = new Map();
 /** Counts hits of one kind that follow quickly, so that they can climb in pitch. */
 export function streak(gap = 0.5, key = st.cur.key) {
-  if (dry) {
+  if (st.dry) {
     return (Math.random() * 24) | 0;
   }
   const t = st.X.ctx.currentTime,
@@ -371,7 +298,7 @@ export function streak(gap = 0.5, key = st.cur.key) {
 }
 // seconds until this sound's own next beat, so that it stays even however uneven the frames are
 export function beat(gap) {
-  if (dry) {
+  if (st.dry) {
     return 0;
   }
   const t = st.X.ctx.currentTime,
@@ -382,7 +309,7 @@ export function beat(gap) {
 }
 // the shot comes back from the houses, louder from far away
 export function tail(v) {
-  if (dry) {
+  if (st.dry) {
     return;
   }
   const g = st.X.ctx.createGain();
@@ -394,7 +321,7 @@ export function tail(v) {
 // a motor that runs as long as shots keep coming and winds down after the last. One for all shots, so it costs next to nothing.
 // f pitch, v, parts: [wave or 'noise', times f, loudness, q], lp, hold seconds until it lets go, down and up seconds. Others get one buzz a shot
 export function whirr(o) {
-  if (dry) {
+  if (st.dry) {
     return;
   }
   const c = st.X.ctx,

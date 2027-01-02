@@ -3,7 +3,8 @@
 import { V, clamp, rr, pick } from '../core.ts';
 import { dyed } from '../skins/ammo.ts';
 import { fx } from './effects.ts';
-import { D, SOUND, TAU, YEL, after, camP, floorAt, rndDir, some } from './base.ts';
+import { D, SOUND, after, camP, floorAt, rndDir, some } from './base.ts';
+import { TAU, YEL } from './sizes.ts';
 import { glow, kick } from './trails.ts';
 import { cubes, soft, sparks } from '../fx.ts';
 

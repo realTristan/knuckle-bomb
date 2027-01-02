@@ -20,4 +20,7 @@ export const st = {
   step: 0,
   tune: 1,
   heat: 0.2,
+  // a recipe runs only to find out which painted buffers it wants, and how many of them were new
+  dry: false,
+  fresh: 0,
 };

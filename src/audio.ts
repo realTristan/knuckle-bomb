@@ -13,7 +13,7 @@ import { JINGLES, S } from './audio/recipes.ts';
 import { SIDE, build, sweep } from './audio/engine.ts';
 import { TAPES, TAPE_AT, loopOf } from './audio/loops.ts';
 import { bar, music, next, quiet, spb } from './audio/music.ts';
-import { warm } from './audio/blocks.ts';
+import { warm } from './audio/warm.ts';
 import { st } from './audio/state.ts';
 
 // ---------- public
