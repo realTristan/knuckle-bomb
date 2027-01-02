@@ -987,16 +987,19 @@ NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,re
   const dk={tag:'face',cs:.4,nl:1,...own};
   // nose and mouth: two nostrils and a wavy smile that turns up at both ends
   const wave=x=>-.43+.05*Math.cos(x*13)*Math.exp(-x*x*16)+1.05*x*x-1.2*x*x*x*x;
-  cuts(p_,S,[[on(eye(.19,.215)),'#fbfbff',.012,{tag:'face',cs:.5,...own}],
-   [on((x,y)=>(Math.hypot((Math.abs(x)-.075)/.045,(y+.15+(Math.abs(x)-.075)*.5)/.032)-1)*.032),'#26222f',-.014,dk],
+  cuts(p_,S,[[on((x,y)=>(Math.hypot((Math.abs(x)-.075)/.045,(y+.15+(Math.abs(x)-.075)*.5)/.032)-1)*.032),'#26222f',-.014,dk],
    [on((x,y)=>Math.max(Math.abs(y-wave(x))-.017,Math.abs(x)-.35)),'#26222f',-.012,dk]],GREY_,{tag:'face',...own,cf:fuzz('#98989f','#cfcfd4',17)});
   const wet=(f,o,c,k)=>p_(In(.005,Of(S,o),on(f)),c,{...dk,...k});
-  wet(eye(.172,.197),.026,'#170f14');
-  wet((x,y)=>Math.max(eye(.14,.16)(x,y),-eye(.145,.15,0,.055)(x,y)),.032,'#7a4a2c');
+  // laid on the face, not cut into it, or the blue under it shows round the edge. Lots of white, a warm brown iris and a
+  // small pupil, all full rounds: nothing thin that could tear, and no glint
+  wet(eye(.2,.225),.016,'#fbfbff',{cs:.5});
+  wet(eye(.16,.18,-.01,-.014),.026,'#6b3a1c');
+  wet(eye(.142,.16,-.01,-.014),.034,'#b87236');
+  wet(eye(.09,.102,-.01,-.008),.042,'#2a1712');
   // white spots on the cheeks
   p_(hd(U(0,[-1,1].map(s=>El([s*.475,-.2,.56],[.088,.088,.06])))),'#ffffff',{tag:'face',cs:.5,...own});
   // eyelids, out of sight but for a blink
-  p_(hd(In(.01,Of(shape,.05),D2(eye(.2,.225)),Pl([0,0,-1],-.15))),'#8f8f97',{tag:'@lid',e:1,nl:1,cs:.5,...own});
+  p_(hd(In(.01,Of(shape,.06),D2(eye(.215,.24)),Pl([0,0,-1],-.15))),'#8f8f97',{tag:'@lid',e:1,nl:1,cs:.5,...own});
   // headphones: a flat silver band, black cushions, silver cups
   const arc=(R,z)=>Array.from({length:13},(_,i)=>{const a=-1.5+i*.25;return[Math.sin(a)*R,.06+Math.cos(a)*R*1.02,z]});
   const bandOf=(R,t,w)=>In(.02,Su(0,Xf(Cy([0,0,-w],[0,0,w],R+t,.02),[0,.08,-.02]),Xf(Cy([0,0,-w*2],[0,0,w*2],R-t,0),[0,.08,-.02])),Pl([0,-1,0],-.1));
