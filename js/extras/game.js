@@ -1,11 +1,10 @@
-// What the looks of everybody add to a match: trails behind jetpacks, stamps on the floor, entrances, dance parties and pets.
-import { wornBy, EXTRA, DANCE_KEYS, STAMPS } from './list.js';
+// What the looks of everybody add to a match: trails behind jetpacks, entrances, dance parties and pets.
+import { wornBy, EXTRA, DANCE_KEYS } from './list.js';
 import { makeTrails, everyOf } from './trails.js';
-import { makeStamps } from './stamps.js';
 import { makeEntries } from './entries.js';
 import { makePet } from './pets.js';
 
-let G, trails, stamps, entries;
+let G, trails, entries;
 const pets = new Map(), spare = [], due = new Map(), hunt = new Map(), parties = new Map();
 // seconds a pet rests between two goes at somebody, and how near they have to be
 const REST = 4, SNIFF = 11;
@@ -43,21 +42,6 @@ function down(d) {
   const pet = pets.get(by.id), fell = d.p || (p && [p.p.x, p.p.y, p.p.z]);
   if (pet && fell && Math.hypot(fell[0] - by.p.x, fell[2] - by.p.z) < SNIFF) pet.attack({ p: { x: fell[0], y: floorAt(fell[0], fell[2], fell[1] + .5), z: fell[2] } });
   else pet?.cheer();
-  const stamp = by.look?.stamp, at = d.p || (p && [p.p.x, p.p.y, p.p.z]);
-  // in Horror a mark would tell where somebody has been
-  if (!stamp || !at || G.mode == 'horror') return;
-  const y = floorAt(at[0], at[2], at[1] + .5);
-  // nothing to mark high over the ground or on water
-  if (at[1] - y > 8 || y < (G.world?.map?.deep ?? -1e9)) return;
-  stamps.add(stamp, at[0], y, at[2], Math.random() * 6.28);
-  splash(STAMPS[stamp]?.[0], at[0], y, at[2]);
-  sound('land', { x: at[0], y, z: at[2] });
-}
-// the stamp comes down with a splash in its own colour
-function splash(colour, x, y, z) {
-  if (!colour) return;
-  G.fx?.ring?.({ x, y: y + .15, z }, 3, .35, colour);
-  for (let i = 0; i < 14; i++) G.fx?.cube?.({ p: { x, y: y + .4, z }, v: { x: Math.random() * 10 - 5, y: 5 + Math.random() * 6, z: Math.random() * 10 - 5 }, s: .1 + Math.random() * .14, c: colour, life: .8, g: 20 });
 }
 // an earned dance throws its own party
 function dance(d) {
@@ -140,12 +124,12 @@ function smoke(p, dt) {
 
 export function init(g) {
   G = g;
-  trails = makeTrails(G.scene); stamps = makeStamps(G.scene); entries = makeEntries(G.scene, () => G.fx);
+  trails = makeTrails(G.scene); entries = makeEntries(G.scene, () => G.fx);
   // off(id): where monkes.js draws one who is just arriving, or null
   G.extras = { off: id => entries.off(id), worn: () => wornBy(G.save.data), kinds: EXTRA };
   G.on('spawn', arrive);
   G.on('die', down);
-  // pets and stamps count a zombie too
+  // pets count a zombie too
   G.on('zdie', down);
   G.on('emote', dance);
   G.on('gone', d => { part(d.id); due.delete(d.id); hunt.delete(d.id); parties.delete(d.id); entries.drop(d.id); });
@@ -153,7 +137,7 @@ export function init(g) {
 export function reset() {
   for (const id of [...pets.keys()]) part(id);
   // not the entrances: rules.js has already sent the first spawns. Those of the last match went with 'gone'
-  due.clear(); hunt.clear(); parties.clear(); trails.clear(); stamps.clear();
+  due.clear(); hunt.clear(); parties.clear(); trails.clear();
 }
 export function update(g, dt) {
   if (G.mode == 'menu' || !dt) return;
@@ -164,6 +148,5 @@ export function update(g, dt) {
     party(p, dt);
   }
   trails.update(dt);
-  stamps.update(dt, floorAt);
   entries.update(dt);
 }

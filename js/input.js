@@ -18,7 +18,7 @@ let held0 = null, peek = false;        // what pad A holds down in a menu, and t
 const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, use: false, free: null };
 let mx = 0, my = 0;                    // mouse pixels since the last frame
 let edgeX = 0, edgeY = 0;              // steering by mouse position when the lock is refused
-let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0;
+let refused = false, everLocked = false, fails = 0, trying = false, leaving = false, retry = 0, escAt = -1e4, lockedAt = -1e4;
 const LEVEL = { off: 0, low: .4, medium: .7, high: 1 };
 let device = 'mouse';                  // what turned the view last: mouse, keys, pad or touch
 let zoomW = '';
@@ -58,6 +58,7 @@ export function init(g) {
   // Ctrl and W close the tab and no page can stop that, but it can ask first
   addEventListener('beforeunload', e => { if (G.canPlay() && performance.now() - ctrlAt < 1500) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('keydown', e => { if (e.code == 'Escape') escAt = performance.now(); }, true);
   document.addEventListener('pointerlockchange', lockChange);
   document.addEventListener('pointerlockerror', () => lockFailed());
   addEventListener('gamepadconnected', e => { pad.i = e.gamepad.index; });
@@ -77,7 +78,9 @@ export function init(g) {
     else {
       document.activeElement?.blur?.(); // or Space would press the button that started the game again
       if (everLocked) refused = false;
-      if (navigator.userActivation?.isActive !== false) lock();
+      // the browser counts the Esc that closed the menu as letting go of the mouse, so ask when that is over
+      if (performance.now() - escAt < 400) { clearTimeout(retry); retry = setTimeout(() => { if (G.canPlay()) lock(); }, 1350); }
+      else if (navigator.userActivation?.isActive !== false) lock();
     }
     showTouch();
   });
@@ -207,13 +210,14 @@ function lockChange() {
   G.input.locked = on;
   if (on) {
     everLocked = true;
+    lockedAt = performance.now();
     refused = false;
     fails = 0;
     canvas.style.cursor = '';
     if (!G.canPlay() || G.input.free) unlock();
   } else if (was && ours) {
     if (G.canPlay()) lock(); // back in the game before the browser had let go
-  } else if (was && !G.input.free) pause();
+  } else if (was && !G.input.free && performance.now() - lockedAt > 350) pause(); // lost at once: the browser took it back, nobody asked for the menu
 }
 
 // keys

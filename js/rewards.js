@@ -33,7 +33,6 @@ const KIND = {
   streak: ['Streak', '#ffcb1f', 'flame'],
   dance: ['Dance', '#ff6aa5', 'dance'],
   trail: ['Trail', '#4be1ff', 'trail'],
-  stamp: ['Stamp', '#7cf08a', 'stamp'],
   entry: ['Entrance', '#ffcb1f', 'entry'],
   pet: ['Pet', '#ff8a1e', 'pet'],
 };
