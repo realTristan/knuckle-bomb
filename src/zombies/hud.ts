@@ -16,7 +16,9 @@ import { icon } from '../icons.ts';
 const BLEED = 25,
   REACH = 2.2,
   NEAR = 4,
-  ARROWS = 10;
+  ARROWS = 10,
+  /** so many left: each gets an arrow */
+  LAST = 5;
 let G,
   E = null,
   phase = '',
@@ -353,7 +355,7 @@ function help(Z, me) {
 }
 
 // arrows at the edge of the screen. One goal at a time: a friend who is down (or, down myself, one who can lift me),
-// the last three zombies, ammo when dry, the shop, the part of the map that just opened, a crate
+// the last five zombies, ammo when dry, the shop, the part of the map that just opened, a crate
 let used = 0;
 const goal = V();
 function nearest(me, list) {
@@ -398,16 +400,37 @@ function crate(Z, me) {
   }
   return nearest(me, l);
 }
+// far away or behind something: its mark stays over it, though it would be on the screen
+const unseen = new WeakMap<object, { t: number; on: boolean }>(),
+  eye = V(),
+  aim = V();
+function hiddenFrom(z) {
+  let u = unseen.get(z);
+  if (!u) {
+    unseen.set(z, (u = { t: 0, on: false }));
+  }
+  if (G.time > u.t || G.time < u.t - 1) {
+    u.t = G.time + 0.25;
+    eye.copy(G.cam.position);
+    aim
+      .copy(z.p)
+      .setY(z.p.y + 1.2)
+      .sub(eye);
+    const l = aim.length() || 1;
+    u.on = l > 22 || !!G.world.ray(eye, aim.divideScalar(l), Math.max(0.1, l - 1));
+  }
+  return u.on;
+}
 function marks(Z) {
   used = 0;
   const me = G.self();
   if (me) {
     friends(Z, me);
   }
-  if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) {
+  if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= LAST) {
     for (const z of G.zombies.list) {
       if (z.alive) {
-        mark(z.p, false);
+        mark(z.p, false, hiddenFrom(z) ? 'zombie' : undefined);
       }
     }
   }

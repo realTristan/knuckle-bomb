@@ -41,11 +41,12 @@ export function follow(p, b, c) {
     dx = n.x - p.p.x,
     dz = n.z - p.p.z,
     l = Math.hypot(dx, dz);
+  // standing on a thing that is no block (the shop, a car, a lamp), with the place right under it: walk on, off its edge
   const dy = n.y - p.p.y,
     gone = dy > 0.8 && !n.wet && S.W.ground(n.x, n.z, n.y + 0.6) < n.y - 1.6;
   if (
     l < (firm(p) ? 1.25 : 1.7) + Math.hypot(p.v.x, p.v.z) * 0.05 &&
-    (Math.abs(dy) < 1.5 || gone || (kind == DROP && dy < 0 && firm(p)))
+    (Math.abs(dy) < 1.5 || gone || (dy < 0 && firm(p) && (kind == DROP || !S.W.solid(p.p.x, p.p.y - 0.3, p.p.z))))
   ) {
     b.last = n.i;
     if (++b.at >= b.path.length) {

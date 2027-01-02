@@ -186,11 +186,14 @@ function findPath(z, b, to) {
 }
 // where to walk now: the next place on the path, or straight at the goal. Gives the kind of the step
 const way = V();
+// Paths know blocks only, not things (the shop, cars, lamps, machines: posts of the map). Who stands on top of one has the
+// place right under it on the path and would stand there for good: that place counts as reached, so it walks off the edge.
+const onThing = (z, n) => z.ground && n.y < z.p.y && !G.world.solid(z.p.x, z.p.y - 0.3, z.p.z);
 function step(z, b, to) {
   const nav = b.sight ? null : G.bots?.map?.();
   while (nav && b.at >= 0 && b.at < b.path.length) {
     const n = nav.nodes[b.path[b.at] >> 2];
-    if (flat(n, z.p) < 0.9 + z.r * z.scale * 0.5 && Math.abs(n.y - z.p.y) < 1.4) {
+    if (flat(n, z.p) < 0.9 + z.r * z.scale * 0.5 && (Math.abs(n.y - z.p.y) < 1.4 || onThing(z, n))) {
       b.at++;
       continue;
     }
@@ -527,6 +530,12 @@ function think(z, dt) {
         !W.solid(x, z.p.y + top + 1.5, zz)
       ) {
         z.p.y += top;
+      } else if (up < 1.2 && !W.solid(x, z.p.y + 0.5, zz) && !W.solid(x, z.p.y + 1.3, zz)) {
+        // a thing, no blocks: round it, not over it
+        if (b.sideT <= t) {
+          b.side = wz * c.wallN.x - wx * c.wallN.z > 0 ? -1 : 1;
+        }
+        b.sideT = t + 0.35;
       } else if (z.k == 'miner') {
         more.drill(z, wx, wz);
       } else if (z.k == 'brute' || z.k == 'strongman' || z.k == 'clowncar' || K.boss) {
