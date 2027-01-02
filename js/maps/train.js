@@ -296,6 +296,8 @@ export function match() {
     g.box('#b08a78', 10, .1, 460, s * 7, -.07, 0, 0);
     for (const x of [-2.9, 2.9]) { g.box('#8b97b8', .34, .26, 460, s * 7 + x, .2, 0, 0); g.box('#dfe6f7', .2, .05, 460, s * 7 + x, .35, 0, 0); }
   }
+  // a cage round each warning lamp
+  for (const s of [1, -1]) { b.thing('common_bulbcage', 0, 10.2, s * 14.5, [-Math.PI / 2, 0, 0], 2.1); for (const x of [-4.4, 4.4]) b.thing('common_bulbcage', s * -7 + x * .5, 8.9, -47, 0, 1.75); }
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   // on the car ends beside the planks
   for (const s of [1, -1]) for (const z of [-24.96, 22.04]) m.labels.push({ t: 'SHOOT TO UNHOOK', c: YEL, x: s * -7, y: 7.5, z: s * z, w: 6, ry: s > 0 ? 0 : Math.PI });

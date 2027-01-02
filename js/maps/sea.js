@@ -2,7 +2,7 @@
 // and everything that can be blown up with a pump in between. Nobody sinks, nothing bites.
 import * as THREE from 'three';
 import { V, clamp } from '../core.js';
-import { Plan, Batch, rise, hull, palm, tidy, newMap, fix, spot, hash, mats, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
+import { Plan, Batch, rise, hull, palm, tidy, newMap, fix, spot, hash, mats, crowd, INK, YEL, CREAM, PINK, CYAN, WAIT } from '../world/build.js';
 import { dress } from './dress.js';
 import { ground, seabed } from '../world/water.js';
 import { inflate } from '../world/soft.js';
@@ -72,7 +72,7 @@ function island(P, m, b) {
   for (let i = -1; i < 7; i++) for (const k of [-1, 6]) { if (i < 1 || i > 4) { h.set(hx + i, 18, hz + k, i % 2 ? '#d9a866' : '#c98a52'); h.set(hx + k, 18, hz + i, i % 2 ? '#d9a866' : '#c98a52'); } }
   for (let j = 0; j < 4; j++) for (let i = j - 1; i < 7 - j; i++) for (let k = j - 1; k < 7 - j; k++) if (j == 3 || i <= j || i >= 5 - j || k <= j || k >= 5 - j) h.set(hx + i, 22 + j, hz + k, (i + k + j) % 2 ? '#e8c55c' : '#d9ad45');
   P.push(h);
-  b.beam(INK, .09, [X, 26, Z], [X, 30, Z]); b.ball(YEL, .3, X, 30.1, Z);
+  b.beam(INK, .09, [X, 26, Z], [X, 30, Z]); b.thing('common_flagtop', X, 30, Z, .6); b.thing('common_flag', X, 29.2, Z, -.4, 1, PINK);
 
   // cover on the beach: a sand castle, a bar, boards stuck in the sand
   const c = new Plan('castle'), castle = (x, z) => { const y = Math.ceil(sand(x + 1.5, z + 1.5) - .05); c.fill(x, y - 1, z, 3, 3, 3, (i, j, k) => j == 2 && (i + k) % 2 ? null : '#e9c580'); for (const [a, e] of [[-1, -1], [3, -1], [-1, 3], [3, 3]]) c.fill(x + a, y - 2, z + e, 1, 4, 1, (i, j) => j == 3 ? '#f2d797' : '#dcb36c'); };
@@ -290,11 +290,12 @@ export function match() {
   m.plans = P;
 
   // flags from mast to mast
+  const bunting = [PINK, YEL, CYAN, '#35c46a'].map(c => [c, []]);
   for (const [a, e, q] of [[[-12.5, 23, -30.5], [0, 28, -1], 4], [[1.5, 25, -30.5], [33, 17.3, -36.5], 4], [[0, 28, -1], [32.5, 11, 21.5], 3], [[0, 28, -1], [-32.5, 18.8, 13.5], 3]]) {
     b.rope('#fff6e6', .06, a, e, q, 8);
-    for (let i = 1; i < 15; i++) { const t = i / 15; b.box([PINK, YEL, CYAN, '#35c46a'][i % 4], .06, .9, .7, a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * q - .5, a[2] + (e[2] - a[2]) * t, 0, [0, Math.atan2(e[0] - a[0], e[2] - a[2]), i % 2 * .3]); }
+    for (let i = 1; i < 15; i++) { const t = i / 15; bunting[i % 4][1].push([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * q - .03, a[2] + (e[2] - a[2]) * t, Math.atan2(a[2] - e[2], e[0] - a[0])]); }
   }
-  m.root.add(b.mesh(mats.decor, true));
+  m.root.add(b.mesh(mats.decor, true), ...bunting.map(([c, l]) => crowd('common_pennant', l, c)));
   floor(m);
   const far = afar(m), near = floats(m, [[39, -26], [-40, -22]], [[-22, 12, 3, '#ffb52e', '#ff6f2e'], [22, -9, 3.4, '#4fa3ff', YEL], [8, 22, 2.6, '#ff6fa8', CREAM], [-14, -22, 3, '#8df08a', '#2f9e57']]);
   m.tick = t => { far(t); near(t); };
@@ -364,7 +365,7 @@ export function duel() {
   const no = { posts: [] };
   for (const s of [1, -1]) {
     for (const [x, z, h, a] of [[-21, 9, 17, 1], [21, 14, 18, 4], [8, 27, 17.5, 0]]) { palm(b, no, x * s, z * s, h, a + (s < 0 ? Math.PI : 0)); b.add(new THREE.SphereGeometry(1, 16, 7).scale(4.5, 3.2, 4.5), '#f2dcaf', b.at(x * s, DEEP - 1.4, z * s), 0); }
-    for (const x of [-W - .5, W + .5]) { b.cyl(CREAM, .18, .22, 5, x, LID + 2.5, s * (L + .5), .04, 8); b.box(s > 0 ? PINK : CYAN, .08, 1.1, 2.2, x, LID + 4.3, s * (L + .5) - s * 1.2, .04); b.ball(YEL, .28, x, LID + 5.1, s * (L + .5)); }
+    for (const x of [-W - .5, W + .5]) { b.cyl(CREAM, .18, .22, 5, x, LID + 2.5, s * (L + .5), .04, 8); b.thing('common_flag', x, LID + 4.3, s * (L + .35), s * Math.PI / 2, 1, s > 0 ? PINK : CYAN); b.thing('common_flagtop', x, LID + 5, s * (L + .5), s > 0 ? Math.PI : 0); }
     b.rope('#fff6e6', .06, [-W - .5, LID + 3.4, s * (L + .5)], [W + .5, LID + 3.4, s * (L + .5)], 1.6, 8);
   }
   m.root.add(b.mesh(mats.decor, true));
