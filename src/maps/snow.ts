@@ -291,7 +291,12 @@ function gondola(m, x, y, z, tint) {
     bits = [{ n: 'hanger', at: [cx, y - 2, cz], hold: cells([x, y - 2, z, 1, 2, 1]) }] as any[];
   for (const a of [-2, 2]) {
     for (const b of [-2, 2]) {
-      bits.push({ n: 'cabpost', at: [x + a + 0.5, y - 8, z + b + 0.5], tint, hold: cells([x + a, y - 8, z + b, 1, 5, 1]) });
+      bits.push({
+        n: 'cabpost',
+        at: [x + a + 0.5, y - 8, z + b + 0.5],
+        tint,
+        hold: cells([x + a, y - 8, z + b, 1, 5, 1]),
+      });
     }
   }
   for (const [a, b, yaw] of [
@@ -315,9 +320,19 @@ function gondola(m, x, y, z, tint) {
       [-2, u],
       [2, u],
     ]) {
-      bits.push({ n: 'cabsill', at: [x + a + 0.5, y - 8, z + b + 0.5], yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0, hold: [[x + a, y - 8, z + b]] });
+      bits.push({
+        n: 'cabsill',
+        at: [x + a + 0.5, y - 8, z + b + 0.5],
+        yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0,
+        hold: [[x + a, y - 8, z + b]],
+      });
       if (u) {
-        bits.push({ n: 'cabsill', at: [x + a + 0.5, y - 7, z + b + 0.5], yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0, hold: [[x + a, y - 7, z + b]] });
+        bits.push({
+          n: 'cabsill',
+          at: [x + a + 0.5, y - 7, z + b + 0.5],
+          yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0,
+          hold: [[x + a, y - 7, z + b]],
+        });
       }
     }
   }
@@ -386,10 +401,21 @@ function frozen(P, m) {
 function mammoth(m, X, Z) {
   const bits = [
     { n: 'trunk', at: [X - 0.5, 3, Z + 4.5], hold: cells([X - 1, 3, Z + 4, 1, 4, 1], [X - 2, 2, Z + 4, 2, 1, 1]) },
-    { n: 'mamface', at: [X - 0.5, 8.5, Z + 4.5], hold: [[X - 1, 8, Z + 3], [X - 1, 8, Z + 5]] },
+    {
+      n: 'mamface',
+      at: [X - 0.5, 8.5, Z + 4.5],
+      hold: [
+        [X - 1, 8, Z + 3],
+        [X - 1, 8, Z + 5],
+      ],
+    },
   ] as any[];
   for (const k of [2, 6]) {
-    bits.push({ n: 'tusk', at: [X, 5, Z + k + 0.5], hold: cells([X - 3, 5, Z + k, 3, 1, 1], [X - 3, 6, Z + k, 1, 1, 1]) });
+    bits.push({
+      n: 'tusk',
+      at: [X, 5, Z + k + 0.5],
+      hold: cells([X - 3, 5, Z + k, 3, 1, 1], [X - 3, 6, Z + k, 1, 1, 1]),
+    });
     const z = k > 4 ? 7 : 1;
     bits.push({ n: 'mamear', at: [X + 2, 7.5, Z + z + 0.5], hold: cells([X + 1, 6, Z + z, 2, 3, 1]) });
   }
@@ -399,7 +425,11 @@ function mammoth(m, X, Z) {
     [7.5, 8.9, 4],
     [10.4, 7.6, 4.5],
   ]) {
-    bits.push({ n: 'tuft', at: [X + x, y, Z + z], hold: [[Math.floor(X + x), Math.floor(y - 0.9), Math.floor(Z + z)]] });
+    bits.push({
+      n: 'tuft',
+      at: [X + x, y, Z + z],
+      hold: [[Math.floor(X + x), Math.floor(y - 0.9), Math.floor(Z + z)]],
+    });
   }
   for (let x = 3; x < 11; x++) {
     for (const [z, yaw, k] of [
@@ -490,7 +520,10 @@ export function match() {
   const A = [-3.5, 27, -29.5],
     B = [28.5, 19, 27.5],
     at = (t) => A.map((v, i) => v + (B[i] - v) * t),
-    cab = new Plan('cabins', { smooth: (x, y, z) => m.cabins.some((c) => y >= c[1] - 9 && y < c[1] - 2 + 3 && Math.abs(x - c[0]) < 3 && Math.abs(z - c[2]) < 3) });
+    cab = new Plan('cabins', {
+      smooth: (x, y, z) =>
+        m.cabins.some((c) => y >= c[1] - 9 && y < c[1] - 2 + 3 && Math.abs(x - c[0]) < 3 && Math.abs(z - c[2]) < 3),
+    });
   m.cabins = [];
   for (const [p, y, k, yaw] of [
     [A, 20, 'cold_pylon', 0.6],

@@ -394,9 +394,12 @@ function galleon(P, m, b) {
       len: 41,
       wide: 11,
       along: 'x',
-      shapeOf: (t) => (t > 0.5 ? Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2)) : t < -0.8 ? 0.8 : 1),
+      // round to the bow, drawn in a little at the stern
+      shapeOf: (t) => (t > 0.5 ? Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2)) : 1 - 0.2 * +(t < -0.8)),
     },
-    s = new Plan('galleon', { smooth: (x, y, z) => y > LINE + 6 || ((x == -12 || x == 2) && y > LINE + 4) || x < -15 || shipshape(s, x, y, z) }),
+    s = new Plan('galleon', {
+      smooth: (x, y, z) => y > LINE + 6 || ((x == -12 || x == 2) && y > LINE + 4) || x < -15 || shipshape(s, x, y, z),
+    }),
     h = hull(s, {
       ...o,
       deck: 4,
@@ -546,11 +549,21 @@ function galleonbits(m, o, h: Hull) {
   for (let u = -20; u <= -14; u += 2) {
     for (const s of [-1, 1]) {
       const v = s * h.half(u);
-      bits.push({ n: 'bulwark', at: [X + u + 1, 13, Z + v + 0.5], s: [2, 1, 1], hold: cells([X + u, 13, Z + v, 2, 1, 1]) });
+      bits.push({
+        n: 'bulwark',
+        at: [X + u + 1, 13, Z + v + 0.5],
+        s: [2, 1, 1],
+        hold: cells([X + u, 13, Z + v, 2, 1, 1]),
+      });
     }
   }
   for (const v of [-3, 3]) {
-    bits.push({ n: 'sterngallery', at: [X - 20, 10, Z + v + 0.5], yaw: -Math.PI / 2, hold: cells([X - 20, 9, Z + v, 1, 3, 1]) });
+    bits.push({
+      n: 'sterngallery',
+      at: [X - 20, 10, Z + v + 0.5],
+      yaw: -Math.PI / 2,
+      hold: cells([X - 20, 9, Z + v, 1, 3, 1]),
+    });
   }
   bits.push({
     n: 'figurehead',

@@ -366,7 +366,11 @@ function tree(b, m, x, z, h, a) {
 }
 
 // where the middle of the serpent's body runs, t from tail to neck
-const spine = (t) => [4 + t * 34, Math.abs(Math.sin(t * Math.PI * 2.5 + 0.25)) * 8 + t * 2 - 0.7, 33 + Math.sin(t * 7) * 4];
+const spine = (t) => [
+  4 + t * 34,
+  Math.abs(Math.sin(t * Math.PI * 2.5 + 0.25)) * 8 + t * 2 - 0.7,
+  33 + Math.sin(t * 7) * 4,
+];
 // a round body along it, and a round head
 function serpentShape(): Shape {
   const pts = Array.from({ length: 49 }, (_, i) => spine(i / 48));
@@ -378,7 +382,10 @@ function serpentShape(): Shape {
         dx = b[0] - a[0],
         dy = b[1] - a[1],
         dz = b[2] - a[2],
-        t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
+        t = Math.max(
+          0,
+          Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)),
+        );
       best = Math.min(best, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t));
     }
     return best - 2.05;
@@ -545,7 +552,10 @@ export function match() {
   P.push(court);
 
   // ---------- the stone serpent, south east: in and out of the ground, over the river
-  const snake = new Plan('serpent', { shape: where((x, y, z) => y > 0.5 && z > 26 && x > 2, serpentShape()), smooth: 1 });
+  const snake = new Plan('serpent', {
+    shape: where((x, y, z) => y > 0.5 && z > 26 && x > 2, serpentShape()),
+    smooth: 1,
+  });
   for (let u = 0; u <= 150; u++) {
     const t = u / 150,
       x = 4 + t * 34,

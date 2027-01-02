@@ -670,14 +670,24 @@ function campbits(m) {
     [6.6, 3],
     [11.4, 3],
   ]) {
-    bits.push({ n: 'tentflap', at: [x, 0, z], yaw: x > 9 ? Math.PI : 0, hold: cells([x > 9 ? 11 : 6, 1, z < 0 ? -3 : 2, 1, 4, 1]) });
+    bits.push({
+      n: 'tentflap',
+      at: [x, 0, z],
+      yaw: x > 9 ? Math.PI : 0,
+      hold: cells([x > 9 ? 11 : 6, 1, z < 0 ? -3 : 2, 1, 4, 1]),
+    });
   }
   for (const [x, z, w, d] of [
     [-6, -2, 1, 4],
     [-2, 5, 4, 1],
     [-2, -7, 4, 1],
   ]) {
-    bits.push({ n: 'log', at: [x + w / 2, 0, z + d / 2], yaw: w > d ? Math.PI / 2 : 0, hold: cells([x, 0, z, w, 1, d]) });
+    bits.push({
+      n: 'log',
+      at: [x + w / 2, 0, z + d / 2],
+      yaw: w > d ? Math.PI / 2 : 0,
+      hold: cells([x, 0, z, w, 1, d]),
+    });
   }
   herd(m, bits);
 }
@@ -686,7 +696,10 @@ function camper(P, m) {
     Z = -28,
     // a round old van: every edge of it is soft
     s = new Plan('camper', {
-      shape: where((x) => x < X + 12.5, union(rbox(X, -1, Z, X + 12, 6, Z + 5, 1), rbox(X - 2, -1, Z, X + 1.5, 2, Z + 5, 0.8))),
+      shape: where(
+        (x) => x < X + 12.5,
+        union(rbox(X, -1, Z, X + 12, 6, Z + 5, 1), rbox(X - 2, -1, Z, X + 1.5, 2, Z + 5, 0.8)),
+      ),
       smooth: 1,
     });
   box(s, X, 0, Z, 12, 6, 5, (x, y, z) => {
@@ -748,7 +761,13 @@ function camperbits(m, X, Z) {
     const k = yaw ? Z : Z + 4;
     bits.push({ n: 'winframe', at: [X + i, 3.5, z], yaw, hold: cells([X + i - 1, 3, k, 2, 1, 1]) });
   }
-  bits.push({ n: 'winframe', at: [X, 3.5, Z + 2.5], yaw: -Math.PI / 2, s: [1.4, 1, 1], hold: cells([X, 3, Z + 1, 1, 1, 3]) });
+  bits.push({
+    n: 'winframe',
+    at: [X, 3.5, Z + 2.5],
+    yaw: -Math.PI / 2,
+    s: [1.4, 1, 1],
+    hold: cells([X, 3, Z + 1, 1, 1, 3]),
+  });
   herd(m, bits);
 }
 function cabin(P) {
@@ -1509,7 +1528,15 @@ export function match() {
     [12, 0],
   ]) {
     for (let i = -2; i < 3; i++) {
-      fi.thing('shared_rock1', creek(z) + i * 1.25, -0.39, z + Math.sin(i * 2 + d) * 0.5, i * 2 + d, 0.55, STONE[(i + 3) % 3]);
+      fi.thing(
+        'shared_rock1',
+        creek(z) + i * 1.25,
+        -0.39,
+        z + Math.sin(i * 2 + d) * 0.5,
+        i * 2 + d,
+        0.55,
+        STONE[(i + 3) % 3],
+      );
     }
   }
   m.root.add(g.mesh(mats.ground));
@@ -1604,11 +1631,7 @@ export function match() {
     BUSH.map(([x, z], i) => ({ x, z, a: i * 1.3 })),
     { cast: 1 },
   );
-  herd(
-    (b) => b.thing('mapsa_corn', 0, 0, 0),
-    corn,
-    { cast: 1 },
-  );
+  herd((b) => b.thing('mapsa_corn', 0, 0, 0), corn, { cast: 1 });
 
   // ---------- crowns and trappings go when the blocks go that carry them
   const loose = (b, hold) => {

@@ -22,7 +22,7 @@ let bits: Bit[] = [];
 
 // a flat car over len x 1 x wide blocks from (x0, y, z0), lying along x or z
 function car(x0, y, z0, len, wide, along, tint) {
-  const nom = len < 4 ? 3 : len > 4 ? 5 : 4,
+  const nom = Math.max(3, Math.min(5, len)),
     turn = hash(x0 * 3 + y, z0 + len) < 0.5 ? Math.PI : 0;
   bits.push({
     n: 'wreck' + nom,
@@ -165,7 +165,14 @@ function works() {
     [2, 2],
     [14, 13],
   ]) {
-    bits.push({ n: 'busend', at: [x, 0, -86.5], hold: [[i, 4, -89], [i, 4, -85]] });
+    bits.push({
+      n: 'busend',
+      at: [x, 0, -86.5],
+      hold: [
+        [i, 4, -89],
+        [i, 4, -85],
+      ],
+    });
   }
   // the bus lies on its side: run through it, or over its windows
   for (let i = 0; i < 12; i++) {

@@ -32,8 +32,7 @@ import { arena } from '../world/duel.ts';
 export const SCULPTS = ['landmarks', 'extra', 'mapsa', 'mapthingsb'];
 // the yellow submarine: an egg of these half widths round (44.5, 1.5, 4.5)
 const SUB = [2.85, 2.9, 7.8];
-const subshape = (x, y, z) =>
-  (Math.hypot((x - 44.5) / SUB[0], (y - 1.5) / SUB[1], (z - 4.5) / SUB[2]) - 1) * SUB[0];
+const subshape = (x, y, z) => (Math.hypot((x - 44.5) / SUB[0], (y - 1.5) / SUB[1], (z - 4.5) / SUB[2]) - 1) * SUB[0];
 const SKY = ['#3b2f8f', '#ff9d6e', '#ffd9a0', 2.9],
   HEMI = ['#ffe0d0', '#8a5a7a', 1.35];
 const ROCK = ['#5b4a7a', '#67558a', '#524270'],
@@ -281,8 +280,7 @@ function submarine(m) {
     { n: 'propeller', at: [44.5, 1.5, -2.9], s: 1.5, hold: cells([44, 1, -3, 1, 1, 1]) },
   ] as any[];
   // how far the side of the egg is out at a height and a place along it
-  const side = (y, z) =>
-    SUB[0] * Math.sqrt(Math.max(0, 1 - ((y - 1.5) / SUB[1]) ** 2 - ((z - 4.5) / SUB[2]) ** 2));
+  const side = (y, z) => SUB[0] * Math.sqrt(Math.max(0, 1 - ((y - 1.5) / SUB[1]) ** 2 - ((z - 4.5) / SUB[2]) ** 2));
   for (const s of [-1, 1]) {
     for (const z of [-1.5, 2.5, 6.5, 9.5]) {
       bits.push({

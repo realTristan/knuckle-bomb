@@ -1,14 +1,14 @@
 # What the maps put up out of blocks: map | plan | verdict, why. plain: cubes are right. model: sculpted parts hang on it.
 # shape: it is drawn as the thing. todo: still a thing made of cubes, and dev/check.models.js fails until it has a shape.
 city | bank | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-city | arcade | todo, the skull on the roof is still cubes
+city | arcade | model, the monke on the roof is blown round and has a face; the building is a building
 city | hotel | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | garage | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | site | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | arch | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | diner | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | bridge | plain, floors, bridges, ramps and pillars to walk and climb on
-city | tower | todo, the water tank is still cubes
+city | tower | model, the tank is round, with hoops, a hat and a face; legs and platform are plain
 city | board | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | yard | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 city | kiosk | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -16,11 +16,11 @@ city | street | plain, a building or a piece of ground: houses, rooms and floors
 sea | sand | plain, loose cover, ground or walls, which are cubes in this game
 sea | hill | plain, loose cover, ground or walls, which are cubes in this game
 sea | hut | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-sea | castle | todo, sandcastle of cubes
+sea | castle | model, a round tower on every corner and a grinning face on every side
 sea | bar | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-sea | galleon | todo, ship of cubes but for its fittings
-sea | fisher | todo, boat of cubes
-sea | yacht | todo, boat of cubes
+sea | galleon | model, curved sides without lines, rail cap, figurehead, cabin windows, guns, bowsprit, yards
+sea | fisher | model, curved sides, rail cap, eyes, fenders, funnel, a rim on the wheelhouse
+sea | yacht | model, curved sides, rail cap, eyes, portholes, a rim on the saloon
 sea | wreck | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 sea | chute | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 island | volcano | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -29,7 +29,7 @@ island | base | plain, floors, bridges, ramps and pillars to walk and climb on
 island | huts | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 island | bridges | plain, floors, bridges, ramps and pillars to walk and climb on
 island | villa | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-island | dock | todo, boat of cubes
+island | dock | model, a submarine: round hull, tower, periscope, screw, portholes, eyes
 island | jungle | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | hub | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 space | ring | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -41,23 +41,23 @@ space | wings | plain, loose cover, ground or walls, which are cubes in this gam
 space | rocks | plain, loose cover, ground or walls, which are cubes in this game
 snow | mountain | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 snow | radar | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-snow | frozen | todo, frozen mammoth of cubes
+snow | frozen | model, the mammoth is rounded, with trunk, tusks, eyes, ears and fur; the ice is ice
 snow | lodge | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-snow | cabins | todo, cable car cabins of cubes
+snow | cabins | model, fat posts, round roof, sills, hanger and icicles
 snow | bridge | plain, floors, bridges, ramps and pillars to walk and climb on
-snow | snowman | todo, snowman of cubes (round shapes are in the works)
+snow | snowman | model, round balls and hat, coal face, carrot, buttons, twig arms
 snow | forts | plain, loose cover, ground or walls, which are cubes in this game
 temple | pyramid | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-temple | head | todo, the stone head has a cube face
+temple | head | model, brow, eyes, nose, lips, teeth, ears and plumes on a rounded skull
 temple | arches | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 temple | tower | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 temple | gatehouse | plain, floors, bridges, ramps and pillars to walk and climb on
 temple | court | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
-temple | serpent | todo, the snake is still cubes
+temple | serpent | model, a round body along its bends; eyes, tongue, fangs and crest on the head
 temple | bridges | plain, floors, bridges, ramps and pillars to walk and climb on
 temple | stones | plain, loose cover, ground or walls, which are cubes in this game
-forest | camp | todo, tents of cubes
-forest | camper | todo, camper van of cubes
+forest | camp | model, canvas walls, roof and flaps on the tent, round logs to sit on
+forest | camper | model, the van is rounded, with window frames and a hatch
 forest | cabin | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 forest | hill | plain, loose cover, ground or walls, which are cubes in this game
 forest | crypt | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
@@ -88,8 +88,8 @@ stop | market | model, stalls with a scalloped awning edge
 stop | outskirts | model, cars and the container have their shapes; walls, hedges and crates are plain
 stop | motel | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 stop | motelyard | model, the wrecked car has the shape of a car; the yard is walls and floors
-stop | scrap | todo, stacks of wrecks and buses of cubes (junkyard.ts was being worked on)
-stop | works | todo, junk machines of cubes (junkyard.ts was being worked on)
+stop | scrap | model, every run of blocks is a car pressed flat
+stop | works | model, cubes out of the press and the bus have their shapes; office and shop are buildings
 stop | castle | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game
 stop | yard | model, digger body and cab, toy cubes with letters; bus shelter is plain
 stop | graveyard_chapel | plain, a building or a piece of ground: houses, rooms and floors are cubes in this game

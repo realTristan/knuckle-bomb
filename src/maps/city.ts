@@ -81,7 +81,17 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
 
 // two hoops, a pointed hat and a face for the water tank
 function watertank(m) {
-  const bits = [{ n: 'tankface', at: [-19.5 + 1.82, 12, -19.5 + 1.82], yaw: Math.PI / 4, hold: [[-18, 11, -19], [-19, 12, -18]] }] as any[];
+  const bits = [
+    {
+      n: 'tankface',
+      at: [-19.5 + 1.82, 12, -19.5 + 1.82],
+      yaw: Math.PI / 4,
+      hold: [
+        [-18, 11, -19],
+        [-19, 12, -18],
+      ],
+    },
+  ] as any[];
   [
     [0, 0],
     [0, -3],
@@ -90,9 +100,7 @@ function watertank(m) {
   ].forEach(([a, b], i) => {
     // the quarter towards +x and +z first, then round
     const at = [-19.5, 10, -19.5],
-      yaw = (i * Math.PI) / 2,
-      x = -20 + a + (a ? 1 : 0),
-      z = -20 + b + (b ? 1 : 0);
+      yaw = (i * Math.PI) / 2;
     bits.push({ n: 'tankhoop', at, yaw, hold: cells([a ? -22 : -19, 10, b ? -22 : -19, 2, 1, 1]) });
     bits.push({ n: 'tankhat', at, yaw, hold: cells([a ? -21 : -20, 14, b ? -21 : -20, 2, 1, 2]) });
   });
@@ -270,7 +278,10 @@ export function match() {
   // between the bank and the corners: things to climb on, high enough to run under
   // the tank on the platform is round, the platform and legs are as they were
   const tank = new Plan('tower', {
-    shape: where((x, y, z) => y > 10.5 && y < 14.5 && Math.abs(x + 19.5) < 3 && Math.abs(z + 19.5) < 3, disc(-19.5, -19.5, 2.55)),
+    shape: where(
+      (x, y, z) => y > 10.5 && y < 14.5 && Math.abs(x + 19.5) < 3 && Math.abs(z + 19.5) < 3,
+      disc(-19.5, -19.5, 2.55),
+    ),
     smooth: (x, y) => y > 9,
   });
   for (const x of [-23, -17]) {
