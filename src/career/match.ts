@@ -243,6 +243,15 @@ export function another() {
     G.audio?.play?.('crown', { own: true });
   }
 }
+// I splatted a real creator online (stats.ts): the pet, once and for ever
+export function gotCreator() {
+  if (trophies.snap(data())) {
+    fresh.push(trophies.SNAP);
+    G.save.write();
+    G.ui?.toast?.('You got a creator. Paparazzi is yours');
+    G.audio?.play?.('crown', { own: true });
+  }
+}
 // the host says who got away, and that cannot be taken back: counted there and then, whoever leaves after it keeps it
 export function escaped({ ids }) {
   if (G.mode != 'zombie' || m.done || !ids.includes(G.me) || !escapedWithIt()) {

@@ -19,11 +19,14 @@ export const TROPHIES = [
   { mode: 'horror', kind: 'skin', name: 'Blood moon', by: 'horHard', n: 1, how: 'Win on Hard' },
   // for everybody: any mode, monkes and zombies both count. The secret code opens it too (earned() in road.ts)
   { mode: 'any', kind: 'avatar', name: 'Blue Monk', by: 'kos', n: 10, how: 'Get 10 splats' },
+  // for splatting a real creator online, see js/creators.js. The secret code does not open it
+  { mode: 'any', kind: 'pet', name: 'Paparazzi', by: 'snap', n: 1, how: 'Splat a creator' },
 ];
-export const BLUE = 13;
+export const BLUE = 13,
+  SNAP = 14;
 export const HEAD = 'Zombies and Horror';
 export const MODE_NAMES = { zombie: 'Zombies', horror: 'Horror' };
-const BY = ['esc', 'escHard', 'escCore', 'hor', 'horBeast', 'horHard', 'kos'],
+const BY = ['esc', 'escHard', 'escCore', 'hor', 'horBeast', 'horHard', 'kos', 'snap'],
   KEPT = 8;
 // w is d.won. games: the last ones counted, so that none counts twice
 export const clean = (w): Record<string, any> => ({
@@ -58,6 +61,15 @@ export function splat(d) {
   }
   w.kos = (w.kos | 0) + 1;
   return done(w, BLUE);
+}
+// a creator went down by my hand. True the first time
+export function snap(d) {
+  const w = (d.won ||= clean(null));
+  if (done(w, SNAP)) {
+    return false;
+  }
+  w.snap = 1;
+  return true;
 }
 // a game was won: keys as in BY. What that just opened
 export function count(d, keys, game) {

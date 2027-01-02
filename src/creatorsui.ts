@@ -96,7 +96,7 @@ function levels() {
     );
     row.append(box);
   }
-  return add(el('div'), row, el('p', 'cr-note', 'Each level also has everything of the levels before it.'));
+  return add(el('div'), row, el('p', 'cr-note', 'Each level also has everything of the levels before it. Whoever splats you online gets a pet.'));
 }
 function step(n: number, title: string, done: boolean, open: boolean, ...kids) {
   const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' done' : '')),

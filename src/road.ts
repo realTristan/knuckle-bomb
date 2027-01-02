@@ -103,7 +103,8 @@ export const creOf = (kind, key) => {
   return Number(LISTS[kind]?.[key]?.[4]) | 0;
 };
 // without a YouTube key there is no creator program, so its locked cards are not shown
-export const listed = (kind, key) => !creOf(kind, key) || live() || owns(kind, key);
+export const listed = (kind, key) =>
+  (!creOf(kind, key) && wonOf(kind, key) != trophies.SNAP) || live() || owns(kind, key);
 export const onlyEarned = (kind, key) => !!(presOf(kind, key) || wonOf(kind, key) || creOf(kind, key));
 // those three kinds are yours by what the save d says and by nothing else: true or false, null for everything else
 export function earned(d, kind, key) {

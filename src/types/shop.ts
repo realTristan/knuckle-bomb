@@ -11,6 +11,8 @@ export interface Look {
   skins?: Record<string, number>;
   tag?: number;
   title?: number;
+  /** creator level 0 to 4, see creators.ts */
+  cre?: number;
   [extra: string]: any;
 }
 

@@ -58,6 +58,7 @@ export const LISTS = {
     ['Pocket sun', 0, 8],
     ['Crawling hand', 0, 0, 1],
     ['Cursed doll', 0, 0, 7],
+    ['Paparazzi', 0, 0, 14],
   ],
 };
 /** The kinds. */

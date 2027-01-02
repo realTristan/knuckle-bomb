@@ -230,6 +230,8 @@ export const titleOf = (i) => (i && TITLES[i] ? TITLES[i][0] : '');
 
 // a name on a page. plain: the colour it has without a style
 export function paint(e, look, plain = '') {
+  // a creator has a small play button behind the name (styles/creators.css)
+  e.classList.toggle('cre', look?.cre > 0);
   const i = styleOf(look?.tag),
     key = i || plain;
   if (e._nick === key) {

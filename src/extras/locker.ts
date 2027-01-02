@@ -4,7 +4,7 @@
 // Careful: leave() must run when the tab or the locker closes, or pet and trails stay on the stage.
 import { FITS, SKINS, skinOf } from '../core.ts';
 import { owns, priceOf, presOf, wonOf, creOf, listed } from '../road.ts';
-import { HEAD as WON } from '../trophies.ts';
+import { HEAD as WON, SNAP } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
 import { ROMAN } from '../prestige.ts';
 import { openPrestige } from '../career.ts';
@@ -241,6 +241,7 @@ export function makeExtras(api) {
               [presOf, 'Prestige'],
               [wonOf, WON],
               [creOf, 'Creators'],
+              [(k, i) => +(wonOf(k, i) == SNAP), 'Creators'],
             ] as [typeof presOf, string][]
           ).map(([of, name]) => [cards.find((b) => of(part, b._i)), name]);
     api.cards.replaceChildren(
