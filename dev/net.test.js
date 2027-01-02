@@ -55,7 +55,7 @@ async function stubs(p) {
 run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base }) => {
   await context.addInitScript(
     'window.PROTOCOL=' +
-      /PROTOCOL=(\d+)/.exec(require('fs').readFileSync(__dirname + '/../src/net/schema.ts', 'utf8'))[1],
+      /PROTOCOL\s*=\s*(\d+)/.exec(require('fs').readFileSync(__dirname + '/../src/net/schema.ts', 'utf8'))[1],
   );
   const tab = async (n) => {
     const p = await context.newPage();

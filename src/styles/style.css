@@ -504,4 +504,4 @@ img[src^="art/"]:not([src*="/ex/"]){background:var(--soft)}
 #aim kbd{min-width:28px;height:28px;font-size:14px;padding:0 6px}#aim kbd.m{min-width:0;padding:0}#aim kbd .ico{width:18px;height:18px}
 .scoped #aim{display:none}
 @media(max-height:520px){#aim div{top:38px;font-size:14px;padding:3px 9px}#aim kbd{min-width:22px;height:22px;font-size:12px}}
-#net-weak{position:fixed;top:max(6px,env(safe-area-inset-top));right:35%;z-index:30;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:var(--panel);border:3px solid var(--ink);color:#fff;font:400 14px/1 var(--big);pointer-events:none}#net-weak[hidden]{display:none}#net-weak svg{width:20px;height:17px;fill:var(--yel)}#net-weak svg .off{fill:var(--line)}
+#net-weak{position:fixed;top:max(76px,18vh);left:50%;transform:translateX(-50%);white-space:nowrap;z-index:30;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:var(--panel);border:3px solid var(--ink);color:#fff;font:400 14px/1 var(--big);pointer-events:none}#net-weak[hidden]{display:none}#net-weak svg{width:20px;height:17px;fill:var(--yel)}#net-weak svg .off{fill:var(--line)}

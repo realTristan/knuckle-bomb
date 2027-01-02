@@ -23,7 +23,9 @@
 // - Anything kept per match in S must be cleared in toLobby() AND regroup() (room.ts), and what is kept per player in
 //   gone() (peers.ts).
 
-import { G } from './core.ts';
+import { G, WEAPONS } from './core.ts';
+import { fair } from './net/guard.ts';
+import { isLocal } from './net/transport.ts';
 import { tick } from './net/tick.ts';
 import { sure } from './pop.ts';
 import { S, live, queue, look, modeOf, duel, newWish, markTurn, mark } from './net/session.ts';
@@ -39,6 +41,13 @@ import { smooth, pump } from './net/move.ts';
 // Called once by main.ts. Hangs the room on the game's local events and on the page (hidden, closed, invited).
 export async function init() {
   setInterval(tick, 500);
+  // a gun without an entry in guard/limits.ts is silently refused for everybody else, so say it while testing
+  if (isLocal) {
+    const bare = Object.keys(WEAPONS).filter((k) => !fair(k));
+    if (bare.length) {
+      console.warn('no net limits for: ' + bare.join(', '));
+    }
+  }
   const dirty = () => {
     if (S) {
       S.dirty = true;
