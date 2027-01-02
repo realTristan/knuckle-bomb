@@ -3,7 +3,6 @@
 // that the beat keys do not jump or shoot there.
 import { rr, clamp } from '../../core.ts';
 import { cap } from '../../ui.ts';
-import { ring } from '../../ui/hold.ts';
 import { BEAT, G, PULSE, ZONE, api, gone, job, sound, st } from './state.ts';
 import { tellHost } from './host.ts';
 import { atPump } from './use.ts';
@@ -74,13 +73,6 @@ export function work(me, I, here) {
   }
   drawJob(I, here, on);
 }
-// how the last beat went, for the colour of the ring
-const how = (t) => {
-  if (t - job.ok < 0.6) {
-    return 'good';
-  }
-  return t - job.bad < 0.9 ? 'bad' : '';
-};
 // the word over the beat
 function pumpWord(t, on) {
   if (t - job.ok < 0.6) {
@@ -104,7 +96,6 @@ function drawJob(I, here, on) {
     hud.append(box);
   }
   show(box, here);
-  ring('pump', here ? { f: st.S.q[1].w, state: how(G.time) } : null);
   if (!here) {
     return;
   }

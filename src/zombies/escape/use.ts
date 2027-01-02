@@ -92,14 +92,14 @@ let said: { key: string; text: string; short?: string; mid: true; hold: boolean;
   hold: true,
   f: 0,
 };
-// the pump has its own box: on a screen with keys its hint only keeps other tips away
-const PUMPING = { key: 'E', text: 'Fill', short: 'Pump', mid: true, quiet: true };
-const TOUCHED = { ...PUMPING, quiet: false, key: '', text: 'Hold to fill' };
-const pumpHint = (here, touch) => {
+// the pump: its beat has a box of its own, the key and how full it is stand under the crosshair like any other hold
+const PUMPING = { key: 'E', text: 'Fill', short: 'Fill', mid: true, hold: true, f: 0 };
+const pumpHint = (here) => {
   if (!here) {
     return null;
   }
-  return touch ? TOUCHED : PUMPING;
+  PUMPING.f = st.S.q[1].w;
+  return PUMPING;
 };
 /** Every frame for the own player: hint, pump and holding use. */
 export function hands(me, raw) {
@@ -115,8 +115,7 @@ export function hands(me, raw) {
     }
     said.f = a.k != null && st.held > 0 ? st.held / HOLD[a.k] : 0;
   }
-  // a finger has no key to hold: the button for it comes up
-  hint(a ? said : pumpHint(pumping, I?.touch));
+  hint(a ? said : pumpHint(pumping));
   work(me, I, pumping);
   // held must be let go before it counts again
   if (a?.k == null) {

@@ -25,6 +25,8 @@ let horn = false;
 
 let fill = '';
 
+let filled = 0;
+
 let altAs = 'alt';
 
 let lampAs: string | false = false;
@@ -104,6 +106,12 @@ export function touchLook() {
   const h = G.ui?.now,
     use = !!h && !(h as any).act && (h as any).key !== '' && !G.vehicles?.of?.(G.me);
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
+  // the button under the finger fills too, as the ring at the crosshair does (ui/hold.ts)
+  const f = use && (h as any).hold ? Math.round(((h as any).f || 0) * 100) : 0;
+  if (f !== filled) {
+    filled = f;
+    part('use').style.background = f ? `conic-gradient(var(--yel) ${f}%,var(--panel) 0)` : '';
+  }
   // no keys to read here, so the button says its word
   word('use', useWord(p, use ? h : null, ride, near));
   // the word under the button until it was used once

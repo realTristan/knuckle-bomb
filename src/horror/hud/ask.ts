@@ -1,10 +1,10 @@
-// Horror HUD: the use key. Shows what controls.ts prompt() says it would do now, "Hold" for a job with its bar and
-// beat, or why nothing can be done.
+// Horror HUD: the use key. Shows what controls.ts prompt() says it would do now (under the crosshair, ui/hold.ts, a job
+// with its ring), why nothing can be done, and the beat bar of a job.
 // Careful: the prompt and prompt() must agree, or a child presses a key that does nothing.
 import { HUD, hide, keyOf } from './shared.ts';
 import { NAMES, JOB, done } from '../jobs.ts';
 import { cap } from '../../ui.ts';
-import { ring } from '../../ui/hold.ts';
+import * as hold from '../../ui/hold.ts';
 import { clamp } from '../../core.ts';
 
 // what the use key does here, and a job that is being done
@@ -47,37 +47,40 @@ export function ask(D, r, t, play) {
   const q = play && D.phase == 'hunt' ? HUD.G.horror.prompt() : null;
   const no = !q && play && D.phase == 'hunt' && r == 'runner' ? blocked(D) : '';
   hide(HUD.E.use, !q && !no);
-  if (!q || q.k != 'work') {
-    ring('horror', null);
-  }
-  if (no) {
-    // nothing to press here, and why
-    if (HUD.useSig != no) {
-      HUD.useSig = no;
-      HUD.E.ask.innerHTML = `<b>${no}</b>`;
-    }
-    hide(HUD.E.beat, true);
-    HUD.E.use.classList.remove('h2-good', 'h2-bad');
-  }
+  // the words of the prompt stand under the crosshair, the box below only holds the beat
+  HUD.E.ask.hidden = true;
   if (!q) {
+    if (no) {
+      hold.show('', no, null, 'horror');
+      hide(HUD.E.beat, true);
+      HUD.E.use.classList.remove('h2-good', 'h2-bad');
+    } else {
+      hold.clear('horror');
+    }
     return;
   }
   const j = q.k == 'work' ? D.jobs[q.i] : null,
     touch = HUD.G.input?.touch,
     B = HUD.G.horror.beat;
   const holding = !!j && B.i === q.i && t - B.t < 0.2;
-  // how the last beat went is said for a moment
-  const word = askWord(D, q, j, t, holding);
-  const how = j && !holding ? 'Hold ' : '',
-    pad = !!HUD.G.input?.pad;
-  const s = how + word + touch + pad;
+  const pad = !!HUD.G.input?.pad;
+  // how the last beat went is said for a moment, and colours the ring
+  hold.show(
+    keyOf('use') || 'E',
+    askWord(D, q, j, t, holding),
+    j ? j.at / JOB : null,
+    'horror',
+    j ? lastBeat(B, t) : '',
+  );
+  const s = `${touch}${pad}${keyOf('jump')}`;
   if (s != HUD.useSig) {
     HUD.useSig = s;
-    HUD.E.ask.innerHTML = `${how}${touch ? '' : cap(keyOf('use') || 'E')}<b>${word}</b>`;
     HUD.E.hit.innerHTML = touch ? 'Tap here' : cap(pad ? 'RT' : keyOf('jump') || 'Space');
   }
   const beating = holding && B.at >= 0;
-  hide(HUD.E.beat, !beating);
+  // until I have hit two, the bar stands there from the start: its key, and the needle on the spot to hit
+  hide(HUD.E.beat, !beating && !(j && HUD.beats < 2));
+  HUD.E.beat.classList.toggle('h2-wait', !beating);
   if (B.ok != HUD.lastOk) {
     HUD.lastOk = B.ok;
     if (B.ok > 0) {
@@ -87,9 +90,11 @@ export function ask(D, r, t, play) {
   hide(HUD.E.hit, HUD.beats >= 2);
   HUD.E.use.classList.toggle('h2-good', !!j && t - B.ok < 0.6);
   HUD.E.use.classList.toggle('h2-bad', !!j && t - B.bad < 0.9);
-  // the job's progress is the ring at the crosshair
-  ring('horror', holding ? { f: j.at / JOB, state: lastBeat(B, t) } : null);
   if (!beating) {
+    HUD.E.zone.style.left = '52%';
+    HUD.E.zone.style.width = `${HUD.G.horror.ZONE * 100}%`;
+    HUD.E.needle.style.left = `${52 + HUD.G.horror.ZONE * 50}%`;
+    HUD.E.beat.classList.remove('h2-now');
     return;
   }
   HUD.E.zone.style.left = `${(B.zone * 100).toFixed(1)}%`;

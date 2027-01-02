@@ -15,7 +15,11 @@ export const HUD: Record<string, any> = {
   hunted: 0,
   beats: 0,
   lastOk: 0,
+  cueSig: '',
+  keySig: '',
+  got: null,
 };
+export const LOOKS = { at: 0, clear: false }; // cue.ts: what it last saw
 
 export const NAMED = 10; // seconds of a hunt that the tiles say their names and keys
 // what a gamepad has for each thing, and the leafy hiding places that are no cupboard
@@ -39,6 +43,11 @@ export const SAWS = svg(
   '<path d="M2 9l3-3h4l2 2h10l1.500 3-1.500 3H11l-2 3H4l-2-2Z"/><path d="M11 6.800l1-1.800 1.200 1.800 1.200-1.800 1.200 1.800L16.800 5 18 6.800 19.200 5l1 1.800ZM12 15.200l1 1.800 1.200-1.800 1.200 1.800 1.200-1.800 1.200 1.800 1.200-1.800 1.200 1.800.8-1.800Z"/>',
 );
 export const ICON = {
+  // a wardrobe: search a hiding place
+  open: svg(
+    '<path d="M5 2h14a1 1 0 0 1 1 1v17h-2v2h-2v-2H8v2H6v-2H4V3a1 1 0 0 1 1-1Z"/>' +
+      '<path d="M12 3.500v15" stroke="#1c1230" stroke-width="2"/><path d="M9 10v3M15 10v3" stroke="#1c1230" stroke-width="2" stroke-linecap="round"/>',
+  ),
   bat: svg(
     '<path d="M9.500 2h5v2H17a1.500 1.500 0 0 1 1.500 1.500v15A1.500 1.500 0 0 1 17 22H7a1.500 1.500 0 0 1-1.500-1.500v-15A1.500 1.500 0 0 1 7 4h2.500Z"/><path fill="#1c1230" d="M13.300 7 8.500 13.800h3L10.700 19l4.800-6.800h-3Z"/>',
   ),

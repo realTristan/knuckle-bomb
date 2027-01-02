@@ -99,16 +99,18 @@ function holdTorch(p) {
       s = torchShape(),
       o = new THREE.Mesh(s.geo, toon());
     o.add(new THREE.Mesh(s.ink, inkMat(0.012)));
-    o.position.set(0.34, -0.29, -0.72);
+    // small and low: at full size it filled a quarter of the screen and read as a rocket launcher
+    o.scale.setScalar(0.55);
+    o.position.set(0.36, -0.34, -0.74);
     o.rotation.set(0.05, 0.06, 0);
     const from = V(0.52, -0.74, 0.02),
-      z = V(0.34, -0.36, -0.68).sub(from).normalize(),
+      z = V(0.36, -0.4, -0.7).sub(from).normalize(),
       x = V().crossVectors(UP, z).normalize(),
       y = V().crossVectors(z, x);
     arm.quaternion.setFromRotationMatrix(M.makeBasis(x, y, z));
     arm.rotateZ(-1.35);
-    arm.scale.setScalar(0.42);
-    arm.position.set(0.34, -0.33, -0.68).addScaledVector(z, -0.084);
+    arm.scale.setScalar(0.25);
+    arm.position.set(0.36, -0.365, -0.72).addScaledVector(z, -0.05);
     arm.setGrip(0.95);
     L.hand.add(arm, o);
     L.hand.traverse((q) => {

@@ -1,6 +1,5 @@
 // The players this page owns: the banana empties the hands, no vehicles, slapping, rebuilding the wall with Use.
 // Careful: "hold Use" and its hint (G.ui.hint) must work on keys, pad and phone.
-import { ring } from '../../ui/hold.ts';
 import { arr } from '../../core.ts';
 import {
   G,
@@ -108,9 +107,11 @@ function homeWork(me, dt) {
   } else {
     setFixT(0);
   }
-  // one turn of the ring for every piece that goes back
-  ring('heist', home && fixT > 0 ? { f: 1 - fixT / 0.35 } : null);
   const wall = home ? WALL_HINT : null;
+  if (wall) {
+    // one turn of the ring for every piece that goes back
+    wall.f = fixT > 0 ? 1 - fixT / 0.35 : 0;
+  }
   hint(has ? SLAP_HINT : wall);
 }
 // Shows or takes away my own hint line, and never somebody else's

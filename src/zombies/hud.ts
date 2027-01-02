@@ -4,6 +4,7 @@
 // after the other. Runs on every page and only reads the run. Owns the DOM it builds inside #hud.
 // Careful: the key tip at the bottom is not here (shop, escape, hardcore set
 // G.ui.hint). A new arrow goal goes into marks(), one at a time in order of importance.
+import * as hold from '../ui/hold.ts';
 import { V } from '../core.ts';
 import { BLEED, REACH } from './state.ts';
 import * as areas from './areas.ts';
@@ -347,16 +348,18 @@ function help(Z, me) {
     }
   }
   hide(E.help, !best);
+  // lifting fills by itself: the ring stands under the crosshair, like every other thing that fills
+  if (best && d <= REACH * REACH && !G.zombies.spent(best)) {
+    hold.show('', 'Lifting', Z.lift[best.id] || 0, 'lift');
+  } else {
+    hold.clear('lift');
+  }
   if (!best) {
     return;
   }
   const spent = G.zombies.spent(best);
-  hide(E.ringBox, spent);
+  hide(E.ringBox, spent || d <= REACH * REACH);
   set(E.helpT, spent ? 'Out of lifts' : liftLine(d, best.name));
-  const k = Math.round(100 - Math.min(1, Z.lift[best.id] || 0) * 100);
-  if (E.ring._k !== k) {
-    E.ring.style.strokeDashoffset = E.ring._k = k;
-  }
 }
 
 // arrows at the edge of the screen. One goal at a time: a friend who is down (or, down myself, one who can lift me),
@@ -515,6 +518,7 @@ export function reset() {
   phase = '';
   wave = tick = called = free = 0;
   lines.length = 0;
+  hold.clear('lift');
   if (!E) {
     return;
   }
