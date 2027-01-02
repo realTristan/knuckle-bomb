@@ -59,6 +59,10 @@ export class Guard{
  get out(){return this.heat>=7||this.strikes>=60}
  pass(len){if(!this.bytes.take(len)||!this.frames.take()){this.flood();return false}return now()>=this.muted}
  item(){if(this.msgs.take())return true;this.flood();return false}
+ // something that was fired before I came and is still going on
+ credit(w,who){
+  if(!Object.hasOwn(GUN,w))return;
+  this.fired.set(w+who,now());this.fired.set(who,now());this.fuel.set(w+who,(this.fuel.get(w+who)||0)+GUN[w][1])}
  rate(type,who){
   const r=RATE[type];if(!r)return true;
   const k=type+who;let b=this.b.get(k);
@@ -124,7 +128,7 @@ export class Guard{
    // a push costs as much as harm, or people could be thrown about for free
    const push=Array.isArray(d.k)?Math.hypot(...d.k):Math.abs(d.k||0),cost=Math.max(d.dmg,push);
    if(!g&&!c&&!b||g&&cost>g[1])return'bad';
-   const reach=g?g[3]:b?b[2]:0;
+   const reach=g?g[3]:b?b[2]*(b===BODY.slam?Math.max(1,me.scale||1):1):0;
    if(reach&&dist(me.p,to.p)>reach)return false;
    if(c&&!this.drives(who,w))return false;
    // fast guns report their shots a moment after the hits
@@ -139,7 +143,7 @@ export class Guard{
    const reach=g?g[3]:b?b[2]:0;
    if(reach&&dist(me.p,z.p)>reach+4||c&&!this.drives(who,w))return false;
    if(g?!this.pay(w+who,d.z,d.dmg,g[2],BATCH[w]?.[2]||0):!this.some(w+who+'>'+d.z,(c||b)[0],(c||b)[1],d.dmg))return false;
-   return this.some('zharm'+who,2000,6000,d.dmg)}
+   return this.some('zharm'+who,6000,30000,d.dmg)}
   if(t==='veh'){
    const v=G.vehicles?.list?.find?.(q=>q.i===d.i);
    if(d.id!=null&&P.has(d.id)&&P.get(d.id).owner!==from&&(!isHost||d.k==='exit'))return'bad';

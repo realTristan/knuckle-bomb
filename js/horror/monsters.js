@@ -36,11 +36,13 @@ export function watched(D, m) {
   return false;
 }
 // where the Stalker steps to: a place nobody can see, as near to where it wants to be as there is
-export function aimStep(D, p, aim) {
+export function aimStep(D, p, aim, front) {
   const W = G.world, who = G.horror.runners().filter(q => q.alive);
   let best = null, top = 1e9;
   for (const l of [W.spawns || [], D.jobs, D.hides, D.items]) for (const q of l) {
     const s = q.p || q, d = flat(s, p.p), score = flat(s, aim);
+    // a person goes where they look, never behind their back
+    if (front && (s.x - p.p.x) * -Math.sin(p.yaw) + (s.z - p.p.z) * -Math.cos(p.yaw) < 0) continue;
     if (d < 6 || d > STEP - 2 || score >= top || who.some(r => flat(r.p, s) < 6)) continue;
     const at = V(s.x, W.ground(s.x, s.z, s.y + 1), s.z);
     if (!isFinite(at.y) || !W.free(at) || who.some(r => flat(r.p, at) < 24 && clear(eye(r), V(at.x, at.y + 2, at.z)))) continue;

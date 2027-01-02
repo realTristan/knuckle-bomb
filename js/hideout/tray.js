@@ -52,7 +52,7 @@ function buildUi() {
   invite.dataset.tip = 'Get a link for friends';
   top.append(upBtn, btn('ink sq', ICON.left, 'Look from the left (Q)', 'press', () => { yaw -= PI / 4; }), btn('ink sq', ICON.turn, 'Look from the right (E)', 'press', () => { yaw += PI / 4; }), count, el('i'), purse, invite, btn('yel', 'Done', '', 'back', () => G.setScreen(null)));
   tools = el('div', 'dn-tools');
-  tools.append(btn('ink sq', ICON.turn, 'Turn (R)', 'press', turn), btn('pink sq', ICON.bin, 'Take away (Del)', 'back', remove), btn('ink sq', ICON.tick, 'Put down', 'equip', () => { if (hand) put(); else { sel = -1; settle(); } }));
+  tools.append(btn('ink sq', ICON.turn + '<kbd>Y</kbd>', 'Turn (R)', 'press', turn), btn('pink sq', ICON.bin, 'Take away (Del)', 'back', remove), btn('ink sq', ICON.tick + '<kbd>X</kbd>', 'Put down', 'equip', () => { if (hand) put(); else { drop(); sel = -1; settle(); } }));
   tools.hidden = true;
   const tabs = el('div', 'dn-tabs');
   TABS.forEach((n, i) => tabs.append(btn('ink', n, '', 'press', () => { tab = i; choosing = -1; fill(); })));
@@ -66,8 +66,15 @@ function buildUi() {
   sec.addEventListener('pointercancel', () => { drag = null; settle(); });
   sec.addEventListener('wheel', e => { if (e.target === sec) { e.preventDefault(); dist = clamp(dist + Math.sign(e.deltaY) * 2, 9, 36); } }, { passive: false });
   sec.addEventListener('contextmenu', e => { e.preventDefault(); if (hand || sel >= 0) turn(); });
+  // a gamepad: the sticks move the view and what is held, X picks up and puts down in the middle, Y turns
+  G.on('padkey', ({ i }) => {
+    if (G.screen != 'den') return;
+    if (i == 3) turn();
+    else if (i == 2) grab();
+  });
   addEventListener('keydown', e => {
-    if (G.screen != 'den' || e.ctrlKey || e.metaKey || e.altKey) return;
+    // the made up keys of a pad are for the buttons (js/ui.js)
+    if (!e.isTrusted || G.screen != 'den' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code == 'KeyR') turn();
     else if (e.code == 'Delete' || e.code == 'Backspace') remove();
     else if (e.code == 'KeyQ') yaw -= PI / 4;
@@ -114,7 +121,7 @@ export function closed() {
 }
 export function back() {
   if (choosing >= 0) { choosing = -1; fill(); }
-  else if (hand || sel >= 0) { letGo(); sel = -1; settle(); }
+  else if (hand || sel >= 0) { drag = null; letGo(); sel = -1; settle(); }
   else G.setScreen(null);
 }
 // the layout was rebuilt
@@ -259,6 +266,7 @@ function turn() {
   settle();
 }
 function remove() {
+  drag = null;
   if (hand) letGo();
   else if (sel >= 0) { const i = sel; sel = -1; G.den.change({ ...G.den.lay, p: G.den.lay.p.filter((_, n) => n != i) }); }
   else return;
@@ -414,6 +422,42 @@ function up(e) {
   } else if (d.kind == 'pan' && !d.far) { sel = -1; settle(); }
 }
 
+// ---------- a gamepad ----------
+const middle = () => { ptr.set(0, .15); ray.setFromCamera(ptr, G.cam); };
+// what was carried goes down where it stands now
+function drop() {
+  const d = drag;
+  if (d?.id != 'pad') return;
+  drag = null;
+  if (d.to) { if (fits(d.to, sel)) { change(sel, d.to); sound('equip'); } else sound('error'); }
+  settle();
+}
+function grab() {
+  if (hand) return put();
+  if (drag?.id == 'pad') { drop(); sel = -1; return settle(); }
+  middle();
+  const i = under();
+  sel = i;
+  if (i >= 0) { drag = { id: 'pad', kind: 'piece', to: null }; sound('press'); }
+  settle();
+}
+function padMoves(dt) {
+  const s = G.input?.pad && G.input.stick;
+  if (!s || !(s.x || s.y || s.lx || s.ly)) return;
+  const t = Math.min(dt || G.raw, .05), v = dist * .7 * t;
+  aim.x = clamp(aim.x + (s.x * Math.cos(yaw) - s.y * Math.sin(yaw)) * v, -11, 13);
+  aim.z = clamp(aim.z - (s.y * Math.cos(yaw) + s.x * Math.sin(yaw)) * v, -9, 13);
+  yaw += s.lx * 2 * t;
+  dist = clamp(dist + s.ly * 20 * t, 9, 36);
+  const from = hand || drag?.id == 'pad' && (drag.to || G.den.lay.p[sel]);
+  if (!from) return;
+  middle();
+  const p = [...from];
+  if (!place(p)) return;
+  if (hand) hand = p; else drag.to = p;
+  settle();
+}
+
 // ---------- pictures of the pieces ----------
 let studio = null, cam = null, target = null;
 const pixels = new Uint8Array(128 * 128 * 4), box = new THREE.Box3(), mid = V(), dim = V(), clear = new THREE.Color();
@@ -459,6 +503,7 @@ export function update(dt) {
   const m = room.theMap();
   if (!open_ || !m) return;
   if (queue.length) snap(queue.shift());
+  padMoves(dt);
   for (const q of keysDown) {
     const [x, z] = MOVE[q], v = dist * .7 * Math.min(dt, .05);
     aim.x = clamp(aim.x + (x * Math.cos(yaw) + z * Math.sin(yaw)) * v, -11, 13);

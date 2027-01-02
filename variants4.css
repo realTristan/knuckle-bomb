@@ -23,4 +23,4 @@
 .vk-hint{font-size:16px;color:#fff;padding:5px 12px}.vk .vk-hint[hidden]{display:none}
 @media(max-height:520px){.vk-hint{font-size:14px;padding:3px 9px}}
 /* a kart has no health and no ammo to show */
-#hud:has(.vk:not([hidden])) :is(.h-bl>div:first-child,.h-br){display:none}
+#hud:has(.vk:not([hidden])) :is(.h-bl,.h-br){display:none}

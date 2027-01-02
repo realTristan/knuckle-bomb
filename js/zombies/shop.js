@@ -16,14 +16,14 @@ const svg = s => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true
 const BANANA = icon('banana', '');
 // base price, and how many waves a trap lasts
 const ITEMS = [
-  { n: 'Ammo', d: 'No reloading for one wave', c: 2, i: svg('<path d="M5 9l2.500-6L10 9v12H5zM14 9l2.500-6L19 9v12h-5z"/>') },
-  { n: 'Weapon', d: 'A random special weapon', c: 6, i: svg('<path d="M2 7h18v5h-7l-1 3H9l-2 6H3l2-8-3-1z"/><path d="M19 15v3h3v2h-3v3h-2v-3h-3v-2h3v-3z"/>') },
-  { n: 'Armour', d: 'A shield that soaks up hits', c: 4, i: icon('shield', '') },
-  { n: 'Repair', d: 'Rebuilds broken walls', c: 2, i: svg('<path d="M3 4h8v5H3zM13 4h8v5h-8zM3 11h4v5H3zM9 11h8v5H9zM19 11h2v5h-2zM3 18h8v4H3zM13 18h8v4h-8z"/>') },
-  { n: 'Spikes', d: 'Spike trap, lasts 3 waves', c: 6, life: 3, i: svg('<path d="M2 20L5 6l3 14L12 3l4 17 3-14 3 14z"/><path d="M1 20h22v3H1z"/>') },
-  { n: 'Saws', d: 'Spinning blades, last 3 waves', c: 8, life: 3, i: svg('<path d="M12 1l2.500 4 4.500-1v5l4 2.500-4 2.500v5l-4.500-1L12 22l-2.500-4L5 19v-5l-4-2.500L5 9V4l4.500 1zm0 7a4 4 0 1 0 .1 0z"/>') },
-  { n: 'Flames', d: 'Sets them on fire, lasts 3 waves', c: 10, life: 3, i: icon('flame', '') },
-  { n: 'Turret', d: 'Shoots by itself, lasts 2 waves', c: 14, life: 2, i: svg('<path d="M6 6h9v3h8v3h-8v3H6zM10 15h2l4 8h-3l-2-4-2 4H6z"/>') },
+  { n: 'Ammo', t: 'No reload, 1 wave', d: 'No reloading for one wave', c: 2, i: svg('<path d="M5 9l2.500-6L10 9v12H5zM14 9l2.500-6L19 9v12h-5z"/>') },
+  { n: 'Weapon', t: 'Special weapon', d: 'A random special weapon', c: 6, i: svg('<path d="M2 7h18v5h-7l-1 3H9l-2 6H3l2-8-3-1z"/><path d="M19 15v3h3v2h-3v3h-2v-3h-3v-2h3v-3z"/>') },
+  { n: 'Armour', t: 'Soaks up hits', d: 'A shield that soaks up hits', c: 4, i: icon('shield', '') },
+  { n: 'Repair', t: 'Fixes walls', d: 'Rebuilds broken walls', c: 2, i: svg('<path d="M3 4h8v5H3zM13 4h8v5h-8zM3 11h4v5H3zM9 11h8v5H9zM19 11h2v5h-2zM3 18h8v4H3zM13 18h8v4h-8z"/>') },
+  { n: 'Spikes', t: 'Trap, 3 waves', d: 'Spike trap, lasts 3 waves', c: 6, life: 3, i: svg('<path d="M2 20L5 6l3 14L12 3l4 17 3-14 3 14z"/><path d="M1 20h22v3H1z"/>') },
+  { n: 'Saws', t: 'Blades, 3 waves', d: 'Spinning blades, last 3 waves', c: 8, life: 3, i: svg('<path d="M12 1l2.500 4 4.500-1v5l4 2.500-4 2.500v5l-4.500-1L12 22l-2.500-4L5 19v-5l-4-2.500L5 9V4l4.500 1zm0 7a4 4 0 1 0 .1 0z"/>') },
+  { n: 'Flames', t: 'Fire, 3 waves', d: 'Sets them on fire, lasts 3 waves', c: 10, life: 3, i: icon('flame', '') },
+  { n: 'Turret', t: 'Shoots, 2 waves', d: 'Shoots by itself, lasts 2 waves', c: 14, life: 2, i: svg('<path d="M6 6h9v3h8v3h-8v3H6zM10 15h2l4 8h-3l-2-4-2 4H6z"/>') },
 ];
 let G, api, group = null, map = null, glow = null;
 let given = null, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
@@ -87,7 +87,9 @@ const count = (id, i) => (i < 3 ? S.own[id]?.[i] || 0 : S.team[i - 3]);
 const price = (id, i) => Math.round(ITEMS[i].c * (1 + .5 * count(id, i)));
 const broken = () => (W().map?.builds || []).reduce((s, q) => s + (q.hard || q.wait == Infinity ? 0 : q.lost + q.burnt), 0);
 const freeSlot = () => slots.findIndex((_, i) => !S.traps.some(t => t.s == i));
-const trading = () => api.D().phase == 'break' && G.phase == 'play';
+// the shop never shuts while a run goes on. Bots shop, and the arrow points at it, between the waves only
+const trading = () => ['break', 'wave'].includes(api.D().phase) && G.phase == 'play';
+const lull = () => api.D().phase == 'break' && G.phase == 'play';
 // can this be bought at all just now
 function useful(p, i) {
   if (i == 0) return hard.on() ? p.bot || !G.mine(p) || hard.room(p) : S.big[p.id] !== api.D().wave;
@@ -165,9 +167,10 @@ export function onBreak(wave) {
 // ---------- bots ----------
 // what a computer friend would like just now, or -1
 function wish(p) {
-  if (!p.bot || !trading() || S.done[p.id] === api.D().wave || !api.standing(p)) return -1;
+  if (!p.bot || !lull() || S.done[p.id] === api.D().wave || !api.standing(p)) return -1;
   const can = i => useful(p, i) && purse(p.id) >= price(p.id, i);
-  if (S.traps.length < 3) for (const i of [7, 6, 5, 4]) if (can(i)) return i;
+  // trap prices are the whole team's: a bot only buys one when no person can
+  if (S.traps.length < 3 && ![...G.players.values()].some(q => !q.bot && [4, 5, 6, 7].some(i => purse(q.id) >= price(q.id, i)))) for (const i of [7, 6, 5, 4]) if (can(i)) return i;
   if (can(2)) return 2;
   if (broken() > 60 && can(3)) return 3;
   if (api.D().wave % 3 == 0 && can(1)) return 1;
@@ -176,7 +179,7 @@ function wish(p) {
 // where a bot should walk for it
 export const wants = p => (at && G.mode == 'zombie' && wish(p) >= 0 ? at : null);
 function bots() {
-  if (!api.rules() || !trading()) return;
+  if (!api.rules() || !lull()) return;
   // late in the break one who could not get there buys from afar, or it would never spend a thing
   const late = api.D().until - G.time < 5;
   for (const p of G.players.values()) {
@@ -363,8 +366,10 @@ function buildUi() {
   if (!info) return false;
   const el = document.createElement('div');
   el.className = 'zs-panel box';
-  el.innerHTML = `<div class="zs-top"><b>Shop</b><span class="zs-purse">${BANANA}<b></b></span><button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (Esc)">${svg('<path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="zs-grid">`
-    + ITEMS.map((q, i) => `<button type="button" class="btn ink zs-item" data-i="${i}" data-snd="press" data-tip="${q.d}"><kbd>${i + 1}</kbd>${q.i}<span>${q.n}</span><b>${BANANA}<i></i></b></button>`).join('') + '</div>';
+  el.innerHTML = `<div class="zs-top"><b>Shop</b><span class="zs-purse">${BANANA}<b></b></span><button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (E)">${svg('<path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="zs-grid">`
+    + ITEMS.map((q, i) => `<button type="button" class="btn ink zs-item" data-i="${i}" data-snd="press" data-tip="${q.d}"><kbd>${i + 1}</kbd>${q.i}<span>${q.n}</span><small></small><b>${BANANA}<i></i></b></button>`).join('') + '</div>'
+    // what the buttons of a gamepad do, shown while one is in use
+    + `<div class="zs-pad" hidden><span><kbd>${svg('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>')}</kbd>Pick</span><span><kbd>X</kbd>Buy</span><span><kbd>B</kbd>Close</span></div>`;
   el.hidden = true;
   hud.append(el);
   const chip = document.createElement('span');
@@ -374,7 +379,7 @@ function buildUi() {
   el.querySelector('.zs-x').onclick = () => show(false);
   const tiles = [...el.querySelectorAll('.zs-item')];
   for (const b of tiles) b.onclick = () => { b.blur(); buy(G.self(), +b.dataset.i); };
-  ui = { el, chip, money: el.querySelector('.zs-top .zs-purse b'), chipT: chip.lastChild, tiles, prices: tiles.map(b => b.querySelector('i')) };
+  ui = { el, chip, money: el.querySelector('.zs-top .zs-purse b'), pad: el.querySelector('.zs-pad'), notes: tiles.map(b => b.querySelector('small')), chipT: chip.lastChild, tiles, prices: tiles.map(b => b.querySelector('i')) };
   return true;
 }
 function show(v) {
@@ -400,9 +405,13 @@ function draw(me) {
   ui.chip.hidden = api.D().phase == 'wait';
   if (!open || !me) return;
   text(ui.money, money);
+  const pad = !!G.input?.pad;
+  if (ui.pad.hidden == pad) { ui.pad.hidden = !pad; ui.el.classList.toggle('pad', pad); }
   ITEMS.forEach((_, i) => {
     const b = ui.tiles[i], cost = price(me.id, i), why = refusal(me, i), no = !!why;
     text(ui.prices[i], String(cost));
+    // what it does, or why it cannot be had. Too dear is told by the red price
+    text(ui.notes[i], why && why != 'Not enough bananas' ? why : hard.on() && (i == 0 ? 'Fills reserve' : i == 2 ? 'Heals and shields' : '') || ITEMS[i].t);
     // the tooltip says what it does, or why it cannot be had
     if (b._why !== why) { b._why = why; b.classList.toggle('no', no); b.setAttribute('aria-disabled', no); b.dataset.tip = why || hard.on() && (i == 0 ? 'Fills your reserve' : i == 2 ? 'Heals you and shields you' : '') || ITEMS[i].d; }
     const on = !!G.input?.pad && i == sel;
@@ -416,14 +425,22 @@ function hint(v) {
   hinted = null;
 }
 const HINT = { key: 'E', text: 'Shop' }, RADIO = { key: 'E', text: 'Radio' };
+// a gamepad while it is open: the d-pad picks, use buys, B closes. True if the press was for the shop
+export function pad(i) {
+  if (!open || G.screen) return false;
+  const step = { 14: -1, 15: 1, 12: -4, 13: 4 }[i];
+  if (step) sel = (sel + step + ITEMS.length) % ITEMS.length;
+  else if (i == 1) show(false);
+  else return i == 11;   // no dancing at the counter
+  G.audio?.ui?.(i == 1 ? 'back' : 'hover');
+  return true;
+}
 function hands(me) {
   const I = G.input, may = !!me && api.standing(me) && !G.screen && G.phase == 'play';
   const here = may && trading() && near(me), radio = may && !here && secret.near(me);
   if (open && (!here && !(may && trading() && at && Math.hypot(me.p.x - at.x, me.p.z - at.z) < REACH + 2))) show(false);
   hint(here && !open ? HINT : radio ? RADIO : null);
   if (!may || !I) return;
-  // a gamepad picks with the emote button and buys with use
-  if (open && I.pad && I.emoteHit) { sel = (sel + 1) % ITEMS.length; I.emoteHit = false; }
   if (!I.useHit) return;
   if (open) { if (I.pad) buy(me, sel); else show(false); I.useHit = false; }
   else if (here) { show(true); G.audio?.ui?.('press'); I.useHit = false; }
@@ -454,7 +471,7 @@ export function update(dt) {
   draw(me);
 }
 // where the HUD arrow points while the shop is open
-export const way = me => (at && me && trading() && !open && !near(me) && purse(me.id) >= ITEMS[0].c ? A.copy(at).setY(at.y + 2) : null);
+export const way = me => (at && me && lull() && !open && !near(me) && purse(me.id) >= ITEMS[0].c ? A.copy(at).setY(at.y + 2) : null);
 
 // ---------- late joiners ----------
 const pack = v => [...arr(v), +v.yaw.toFixed(3)];

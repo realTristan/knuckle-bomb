@@ -3,7 +3,7 @@
 // when somebody pushes them, boards creak, and in a hunt the lights go out room by room. Everything here also works in a normal match.
 //
 // The grid: walls stand on cells 3k+1, so the places bots walk by (every 3 m) are never inside one. Floors are at 0, 5, 10 and 15.
-import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, BoxGeometry, CylinderGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, BoxGeometry, CylinderGeometry } from 'three';
 import { G, V, rng } from '../core.js';
 import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, mats, INK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
@@ -210,7 +210,11 @@ function secrets(m) {
       for (const s of [-1, 1]) if (kind == 'books') shelves(f, 3, 4, s * .34, wall * 7 + y + s + 100); else for (let i = 0; i < 12; i++) f.cyl(i % 5 ? '#3f8a5c' : '#c0504a', .2, .2, .16, -1 + i % 4 * .66, .6 + (i / 4 | 0) * 1.1, s * .32, .03, 9, Math.PI / 2);
     }
     const o = b.mesh(mats.decor, true); o.geometry.computeBoundingSphere(); o.position.set(ax ? at : cx, y, ax ? cz : at); m.root.add(o);
-    const q = { o, ax, at, wall, y, cx, cz, base: ax ? 0 : -Math.PI / 2, a: 0, side: 1, shut: false, wait: 0, p: V(cx, y + 2, cz) };
+    // a thin light under it gives it away
+    const glint = new MeshBasicMaterial({ color: '#ffd27a' }), strip = new Mesh(new BoxGeometry(2.4, .05, .7), glint);
+    // not in Horror, where they are for those who know
+    strip.position.set(1.5, .04, 0); o.add(strip); m.own.push(glint);
+    const q = { o, strip, ax, at, wall, y, cx, cz, base: ax ? 0 : -Math.PI / 2, a: 0, side: 1, shut: false, wait: 0, p: V(cx, y + 2, cz) };
     seal(m, q, true);
     return q;
   });
@@ -510,6 +514,7 @@ export function match() {
   m.whole = f => { const was = doors.map(q => q.shut); for (const q of doors) seal(m, q, false); try { return f(); } finally { doors.forEach((q, i) => seal(m, q, was[i])); } };
   m.tick = (t, dt) => {
     for (const q of doors) {
+      q.strip.visible = G.mode == 'match';
       const d = pushed(q);
       // it opens for a push and stays so while somebody is near
       if (d < 1.05) { if (q.wait <= 0) G.audio?.play?.('creak', { p: q.p }); q.wait = 1; } else if (q.wait > 0) q.wait = d < 2.2 ? 1 : q.wait - dt;

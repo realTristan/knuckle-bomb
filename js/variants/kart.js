@@ -120,6 +120,8 @@ function surface() {
   return {
     // our own driving, and no wrecks: only items knock a kart about
     tough: true, drive, fence,
+    // what the keys do here, for the panel of the ride (js/ui.js)
+    keys: [[['fwd', 'left', 'back', 'right'], 'Drive'], [['jump', 'slide'], 'Drift'], [['fire'], 'Use item']],
     pads: [], map: { bx: b.x + 6, bz: b.z + 6, deep: 0, sea: null },
     ground, float: ground, solid: () => false, slick: () => false, hazard: () => '', ray: () => null,
   };
@@ -488,7 +490,7 @@ function lead(dt) {
     if (b.back > G.time) continue;
     for (const p of people) {
       const v = car(p.id);
-      if (!v || v.dead || v.driver !== p.id || S.hold.has(p.id) || Math.hypot(v.p.x - b.p.x, v.p.z - b.p.z) > 2.8 || Math.abs(v.p.y - b.p.y) > 4) continue;
+      if (!v || v.dead || v.driver !== p.id || S.fin.includes(p.id) || S.hold.has(p.id) || Math.hypot(v.p.x - b.p.x, v.p.z - b.p.z) > 2.8 || Math.abs(v.p.y - b.p.y) > 4) continue;
       const l = order(), behind = l.indexOf(p.id) / Math.max(1, l.length - 1), r = Math.random();
       // the leader gets things to defend with, the back of the field gets the big ones
       X.send('kbox', { i, a: p.id, k: l[0] === p.id ? r < .65 ? 'peel' : 'boost' : r < .25 ? 'boost' : r < .6 ? 'rocket' : r < .65 + behind * .35 ? 'blast' : 'peel' });
@@ -534,7 +536,7 @@ function onFin(d) {
   G.fx?.confetti?.(S.seg[0].mid.clone().setY(S.seg[0].mid.y + 3), 60);
   G.fx?.explode?.(S.seg[0].mid.clone().setY(S.seg[0].mid.y + 9), 5);
   X.say(d.a === G.me ? 'You finished' : P(d.a).name + ' finished', ORD[S.fin.length - 1]);
-  play('win', P(d.a).p);
+  G.audio?.play?.('win', { own: true, vol: d.a === G.me ? 1 : .45 });
 }
 // a piece glows and shakes for a moment, then goes with a bang
 function fall(level, now) {
@@ -604,7 +606,7 @@ function onBox(d) {
 // host: somebody pressed the button
 function use(d, from) {
   const p = P(d.a), k = p && S?.hold.get(p.id), v = k && car(p.id);
-  if (!v || p.owner !== from || v.dead || G.time < GO) return;
+  if (!v || p.owner !== from || v.dead || G.time < GO || S.fin.includes(p.id)) return;
   const msg = { a: p.id, k, i: ++S.shot };
   if (k == 'rocket') {
     const l = order(), at = l.indexOf(p.id), b = at > 0 ? l[at - 1] : l[1];
@@ -844,8 +846,9 @@ const write = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 function hint() {
   let text = '';
   if (S.fin.length && !S.fin.includes(G.me)) text = 'Hurry ' + Math.max(0, Math.ceil(WAIT - G.time + S.finAt));
-  else if (S.hold.has(G.me) && G.time < S.tell) text = NAMES[S.hold.get(G.me)] + ': fire to use';
-  else if (G.time < GO + 6) text = 'Hold jump to drift';
+  else if (S.hold.has(G.me) && G.time < S.tell) text = NAMES[S.hold.get(G.me)] + ': ' + (G.input?.keyOf?.('fire') || 'Fire') + ' to use';
+  else if (G.time < GO) text = 'Gas on 1 for a boost';
+  else if (G.time < GO + 6) text = 'Hold ' + (G.input?.keyOf?.('jump') || 'jump') + ' to drift';
   if (hud.hint.hidden == !!text) hud.hint.hidden = !text;
   write(hud.hint, text);
 }
@@ -855,6 +858,10 @@ function draw() {
   write(hud.place, ORD[at] || '');
   const lap = clamp(Math.floor(q / S.N) + 1, 1, LAPS);
   write(hud.lap, 'Lap ' + lap + '/' + LAPS);
+  if (lap > (S.myLap || 1) && !S.fin.includes(G.me)) { S.myLap = lap; G.audio?.play?.(lap == LAPS ? 'lastlap' : 'lap', { own: true }); }
+  // the music follows the race: every lap hotter, more with somebody on my tail, all of it on the last
+  const near = G.self() && [...G.players.values()].some(p => p.id !== G.me && !p.dummy && p.p.distanceTo(G.self().p) < 12);
+  if (G.audio && G.time > GO) G.audio.intensity = Math.max(G.audio.intensity, lap == LAPS ? 1 : .2 + lap * .12 + (near ? .2 : 0));
   // said when it is my own last one, whatever the leader is on
   if (lap == LAPS && !S.lastLap && !S.fin.includes(G.me)) { S.lastLap = true; X.say('Last lap'); }
   const item = S.hold.get(G.me) || '';

@@ -22,7 +22,7 @@ let hinted = null, waveT = 0, sirenT = 0, trailT = 0, raidT = 0, lastMinute = fa
 const base = [V(), V()];
 const ban = [0, 1].map(() => ({ s: HOME, id: null, p: V(), t: 0, air: 0 }));
 const wall = [0, 1].map(() => ({ mask: FULL, hp: new Array(N).fill(HP), posts: new Array(N).fill(null), cells: [] }));
-const SLAP_HINT = { key: 'Fire', text: 'Slap' }, WALL_HINT = { key: 'E', text: 'Build walls' };
+const SLAP_HINT = { act: 'fire', text: 'Slap' }, WALL_HINT = { key: 'E', text: 'Build walls' };
 const wants = new Map();                            // what each bot was told last, one object each
 const held = new Map();                             // what a carrier had in their hands
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), T = V(), COL = new THREE.Color();
@@ -246,7 +246,7 @@ function scatter(at) {
 }
 function fall(t, from) {
   const at = scatter(from);
-  if (at.y < -5 || !isFinite(at.y) || G.world.hazard?.(at.x, at.y, at.z)) return goHome(t);
+  if (at.y < -5 || !isFinite(at.y) || G.world.hazard?.(at.x, at.y, at.z) || at.y < (G.world.map?.flood?.() || 0)) return goHome(t);
   ban[t].air = FLY;
   send(t, DOWN, null, at);
 }
@@ -328,7 +328,7 @@ function run(dt) {
       }
       continue;
     }
-    if (b.s == DOWN && (b.t > BACK || G.world.hazard?.(b.p.x, b.p.y, b.p.z))) { goHome(t); continue; }
+    if (b.s == DOWN && (b.t > BACK || G.world.hazard?.(b.p.x, b.p.y, b.p.z) || b.p.y < (G.world.map?.flood?.() || 0))) { goHome(t); continue; }
     if (b.s == DOWN && b.air > 0) continue;
     for (const p of G.players.values()) {
       // from a ride too: own() makes them climb out
@@ -346,10 +346,10 @@ function run(dt) {
 const matchPoint = t => (X.score[t] | 0) == WIN - 1;
 function onTaken(t, id, by) {
   const mine = t == mineTeam(), at = by ? by.p : ban[t].p;
-  if (id === G.me) X.say('You got it', 'Slap and run home');
+  if (id === G.me) { X.say('You got it', 'Slap and run home'); G.ui?.toast?.('Too heavy: no rides, short hops', '#ffcb1f'); }
   else if (mine) X.say(matchPoint(1 - t) ? 'Stop them!' : 'They have your banana', 'Chase the thief');
   else if (by) X.say('Your team has theirs', 'Cover them');
-  X.sound(mine ? 'siren' : 'crown', at);
+  X.sound(mine ? 'siren' : 'crown');
   G.fx?.ring?.(V(at.x, at.y + .3, at.z), 5, .4, X.TEAMC[1 - t]);
   sirenT = 0;
 }
@@ -394,7 +394,7 @@ function onScored(d) {
   G.fx?.explode?.(V(at.x, at.y + 7, at.z), 4.5, { c: X.TEAMC[c], c2: '#ffcb1f' });
   G.fx?.confetti?.(V(at.x, at.y + 3, at.z), 110);
   G.fx?.ring?.(V(at.x, at.y + .3, at.z), 9, .6, X.TEAMC[c]);
-  X.sound(ours ? 'win' : 'lose', at);
+  X.sound(ours ? 'win' : 'lose');
 }
 // the slap of a thief, seen by everybody
 function onSlap(d) {
@@ -446,7 +446,7 @@ function own(dt) {
   const I = G.input, me = G.self();
   for (const p of G.players.values()) {
     if (!p.alive || !G.mine(p) || carried(p) < 0) continue;
-    if (G.vehicles?.of?.(p.id)) G.vehicles.exit(p);
+    if (G.vehicles?.of?.(p.id)) { G.vehicles.exit(p); if (p === me) G.ui?.toast?.('No driving with the banana', '#ffcb1f'); }
     p.fuel = Math.min(p.fuel, .35);
     if (p.bot || p === me && I?.fire && G.canPlay()) slap(p);
   }
@@ -520,7 +520,7 @@ function decideBot(w, b, t, i, n) {
   const theirs = ban[1 - t], ours = ban[t], role = n > 1 ? i % 4 : 0;
   if (theirs.s == HELD && theirs.id === b.id) {
     w.go.copy(base[t]);
-    w.at = null; w.fire = false; w.run = true;
+    w.at = null; w.fire = false; w.run = true; w.busy = true;   // no detours while carrying
     return;
   }
   const thief = ours.s == HELD ? G.players.get(ours.id) : null, friend = theirs.s == HELD ? G.players.get(theirs.id) : null;
@@ -540,7 +540,7 @@ function bot(b) {
   let n = 0, i = 0;
   for (const p of G.players.values()) if (p.bot && !p.dummy && X.team(p) === t) { if (p === b) i = n; n++; }
   w.fire = undefined;
-  w.run = false;
+  w.run = w.busy = false;
   decideBot(w, b, t, i, n);
   return w;
 }
@@ -705,6 +705,7 @@ function look(dt) {
 
 const mode = {
   delay: 3,
+  noRide: p => (carried(p) >= 0 ? 'No rides with the banana' : ''),
   asks: ['hfix'],
   // nobody comes back inside the giant banana
   avoid: q => placed && base.some(b => flat(b, q) < 6.5),

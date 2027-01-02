@@ -23,7 +23,7 @@ function lobby(r) {
   const box = document.getElementById('room'), on = !!r && !r.random && !r.duel;
   if (!box) return;
   set(modeBtn, 'hidden', !on);
-  set(readyBtn, 'hidden', !on || r.host);
+  set(readyBtn, 'hidden', !on || r.host || !!G.net.viewer);
   set(need, 'hidden', !on || !(r.host && r.cup && !r.bots && r.people.length < 3));
   if (!on) { if (sheet && !sheet.hidden) shut(); return; }
   if (!modeBtn.parentNode) box.querySelector('.lset').prepend(modeBtn);
@@ -79,7 +79,7 @@ function choose(k) {
 }
 
 // ---------- after a game ----------
-const together = () => !!G.online && !!G.net?.private;
+const together = () => !!G.online && !!G.net?.private && !G.net.viewer;
 // pressed Again as a guest: that says I am ready
 function again() {
   if (!together()) return false;
@@ -125,7 +125,7 @@ function results() {
   set(lobbyBtn, 'hidden', !(private_ && host));
   if (s == sig) return;
   sig = s;
-  cards.hidden = !ballot;
+  cards.hidden = !ballot || !!G.net?.viewer;
   if (ballot) {
     if (cards.dataset.l != String(ballot.l)) {
       cards.dataset.l = String(ballot.l);

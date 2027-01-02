@@ -3,7 +3,7 @@ import{KEYS as VARIANTS}from'../variants/list.js';
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=19;
+export const PROTOCOL=20;
 import{GOALS,RULE_IDS}from'../options.js';
 import{SKIES,DRAWN}from'../weather.list.js';
 import{MAPS}from'../maps/list.js';
@@ -80,7 +80,7 @@ export const EVENTS={
  chaosgo:shape({k:key,s:opt(or(seed,nul(id))),id:opt(nul(id))}),
  nana:shape({i:int(0,255),id}),
  slap:shape({p:pos}),
- slam:shape({p:pos,k:num(0,10)}),
+ slam:shape({id,p:pos,k:num(0,10),r:num(0,30)}),
  chaosend:shape({k:key}),
  // a hideout (js/hideout): the whole layout as numbers, and somebody using a thing in it
  den:shape({w:int(0,WALLS.length-1),f:int(0,FLOORS.length-1),p:list(tuple(...DEN.map(([a,b])=>int(a,b))),DEN_MOST)}),
@@ -103,9 +103,9 @@ export const EVENTS={
  hhit:shape({id,left:int(0,2),p:pos,d:dir}),
  hend:shape({n:int(1,12),win:one(['monster','runners','left','slain'])}),
  // the train map: wagon i was unhooked at that second, see js/maps/train.js
- wagon:shape({i:int(0,7),at:time}),
+ wagon:shape({i:int(0,7),at:time,by:opt(nul(id))}),
  hitem:shape({n:int(1,12),i:int(0,15),id}),
- hdo:shape({k:one(['blind','slip','boo','mark','hurt','hide','unhide','open','job','out','snag']),id,by:opt(id),hp:opt(num(0,2000)),i:opt(int(0,63))}),
+ hdo:shape({k:one(['blind','slip','boo','mark','hurt','hide','unhide','cough','open','job','out','snag']),id,by:opt(id),hp:opt(num(0,2000)),i:opt(int(0,63))}),
  hshot:shape({id,dmg:num(0,400),p:pos}),
  huse:shape({id,k:one(['bat','peel','lunge','boo','smash','lamp','pick','hide','open','work','miss','claw','step','scream','string','puppet']),p:pos,d:opt(dir),s:opt(seed),i:opt(int(0,63)),q:opt(pos)}),
  // Zombies, see js/zombies.js. A zombie goes by a number: see pack() there
@@ -116,7 +116,7 @@ export const EVENTS={
  zup:shape({id,by:opt(nul(id))}),
  zdie:shape({id,k:one(IDS),p:pos,by:opt(nul(id)),w:opt(nul(key))}),
  zbite:shape({id,dmg:num(0,150),d:dir,k:num(0,30)}),
- zhit:shape({id,z:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),d:opt(nul(dir)),k:num(0,45)}),
+ zhit:shape({id,z:id,dmg:num(0,1000),w:opt(nul(key)),head:opt(bool),d:opt(nul(dir)),k:num(0,45)}),
  zs:shape({t:int(0,5000),l:list(tuple(int(1,1e6),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,63),int(0,2047)),32)}),
  zspit:shape({id,p:pos,aim:pos,t:num(0,8),rock:bool}),
  zpop:shape({p:pos}),
@@ -132,7 +132,7 @@ export const EVENTS={
  zuse:shape({id}),
  zsec:shape({s:int(0,1e6),n:int(0,4),i:int(0,7),j:int(0,4),l:list(int(0,2),4),e:int(0,3)}),
  zboss:shape({id,k:one(['copy','car','lob','shot','raise']),w:opt(weapon),p:opt(pos),aim:opt(pos),t:opt(num(0,8)),l:opt(list(pos,4))}),
- veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000))}),
+ veh:shape({i:opt(or(int(0,63),key)),id:opt(nul(id)),k:opt(key),p:opt(pos),v:opt(push),yaw:opt(num(-1000,1000)),pitch:opt(num(-10,10)),by:opt(nul(id)),hp:opt(num(-1000,5000)),soft:opt(int(0,1))}),
  // quick chat and stickers: only a number, see js/wheel.js
  say:shape({id,i:int(0,19)}),
  // the next map, see js/party.js: three places in MAPS, and a vote for one of them
@@ -150,7 +150,7 @@ export const ZOMBIE_ONLY=new Set(['zstock','zneed','zbreak','zwave','zover','zdo
 export const NOT_ZOMBIE=new Set(['hit','die','chaos','chaosgo','chaosend','nana','golden','duelround','duelend','dagain']);
 export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','act','slap','slam','brk','rematch','prop','phit','say','wagon','hput','hbrk','hpop']);
 // which field names the player that the sender must own
-export const ACTOR={denuse:'id',drone:'id',dagain:'id',shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',act:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id',phit:'id',say:'id',vote:'id',zbuy:'id',zneed:'id',zuse:'id',hput:'id',hbrk:'id',hpop:'id'};
+export const ACTOR={denuse:'id',drone:'id',dagain:'id',shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',act:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id',phit:'id',say:'id',vote:'id',zbuy:'id',zneed:'id',zuse:'id',hput:'id',hbrk:'id',hpop:'id',slam:'id'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];

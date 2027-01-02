@@ -1,7 +1,7 @@
 // everything that flies, walks, buzzes or falls. One live list, one pool of meshes per type.
 // 'mine' shots belong to a player I simulate and deal damage. Other shots are visuals of somebody else's.
 import * as THREE from 'three';
-import{G,V,WEAPONS,arr,clamp,rr,rng,skinOf}from'../core.js';
+import{G,V,WEAPONS,arr,clamp,rr,rng,skinOf,big}from'../core.js';
 import{dye,dyed,ammoOf}from'../skins/ammo.js';
 import{MORE}from'../guns/index.js';
 import{kit}from'../guns/kit.js';
@@ -139,7 +139,7 @@ export function add(type,by,mine,o,d,seed,extra){
   if(g.extra)g.extra.visible=false;
   g.visible=true;g.scale.setScalar(1);g.rotation.set(0,0,0);
   const s={type,by,mine,p:o.clone(),d:d.clone(),v:V(),off:V(),t:0,seed,f:rng(seed),g,skip:by,
-    life:4,r:.15,n:0,hit:[],state:0,tick:0,done:false,...extra};
+    life:4,r:.15,n:0,hit:[],state:0,tick:0,done:false,...extra,o0:o.clone(),d0:d.clone(),x0:extra,born:G.time};
   const w=gunOf(s),skin=skinOf((G.players.get(by)||G.replay?.owner(by))?.look,w);s.dye=ammoOf(skin,w);wear(g,type,skin);
   live.push(s);dye(s.dye);TYPES[type].start?.(s);dye(at);place(s);return s;
 }
@@ -337,8 +337,10 @@ export const TYPES={
     end(s){
       const k=owners.get(s.by);if(!k||k.out!==s)return;
       k.out=null;
-      if(s.caught){k.cool=0;k.caughtT=G.time;const o=owner(s);if(o)sound('boomerang',o.p,{own:s.by===G.me,pitch:1.5})}
-      else k.cool=Math.max(k.cool,.5);
+      // the cooldown is that of what is in the hand, which may be something else by now
+      const o=owner(s),held=o?.w=='boomerang';
+      if(s.caught){if(held)k.cool=0;k.caughtT=G.time;if(o)sound('boomerang',o.p,{own:s.by===G.me,pitch:1.5})}
+      else if(held)k.cool=Math.max(k.cool,.5);
     }},
   // extends out of the glove gun and snaps back
   glove:{start(s){s.life=.42;s.r=.42;s.len=0},
@@ -448,7 +450,7 @@ export const TYPES={
       s.g.scale.setScalar((.9+Math.min(1,k*6)*1.1+.08*Math.sin(s.t*19))*(k>.9?Math.max(.05,(1-k)*10):1));
       const R=13;
       for(const q of G.targets()){
-        if(!q.alive||!(G.mine(q)||q.zombie&&G.isHost)||friend(s.by,q)||G.vehicles?.of?.(q.id))continue;
+        if(!q.alive||!(G.mine(q)||q.zombie&&G.isHost)||friend(s.by,q)||big(q)||G.vehicles?.of?.(q.id))continue;
         centre(q,d2);d3.copy(s.p).sub(d2);const l=d3.length();if(l>R)continue;
         const f=(q.id===s.by?24:46)*(1.15-l/R)*dt;d3.divideScalar(l||1);
         q.v.addScaledVector(d3,f);if(q.v.y<3&&s.p.y>q.p.y)q.v.y+=f*.5;

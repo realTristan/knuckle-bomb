@@ -44,7 +44,8 @@ function down(d) {
   if (pet && fell && Math.hypot(fell[0] - by.p.x, fell[2] - by.p.z) < SNIFF) pet.attack({ p: { x: fell[0], y: floorAt(fell[0], fell[2], fell[1] + .5), z: fell[2] } });
   else pet?.cheer();
   const stamp = by.look?.stamp, at = d.p || (p && [p.p.x, p.p.y, p.p.z]);
-  if (!stamp || !at) return;
+  // in Horror a mark would tell where somebody has been
+  if (!stamp || !at || G.mode == 'horror') return;
   const y = floorAt(at[0], at[2], at[1] + .5);
   // nothing to mark high over the ground or on water
   if (at[1] - y > 8 || y < (G.world?.map?.deep ?? -1e9)) return;
@@ -60,7 +61,7 @@ function splash(colour, x, y, z) {
 }
 // an earned dance throws its own party
 function dance(d) {
-  if (DANCE_KEYS.includes(d.k) && G.players.get(d.id)) parties.set(d.id, { left: 4, beat: 0, n: 0 });
+  if (G.mode != 'horror' && DANCE_KEYS.includes(d.k) && G.players.get(d.id)) parties.set(d.id, { left: 4, beat: 0, n: 0 });
 }
 function party(p, dt) {
   const q = parties.get(p.id);
@@ -86,7 +87,7 @@ function foeOf(p) {
   let best = null, near = SNIFF;
   const coop = G.mode == 'zombie';
   for (const q of G.targets()) {
-    if (q === p || !q.alive || coop && !q.zombie || hidden(q)) continue;
+    if (q === p || !q.alive || coop && !q.zombie || hidden(q) || !coop && G.variants?.foe && !G.variants.foe(p, q)) continue;
     const d = Math.hypot(q.p.x - p.p.x, q.p.z - p.p.z);
     if (d < near && Math.abs(q.p.y - p.p.y) < 4 && inSight(p, q)) { near = d; best = q; }
   }
@@ -127,7 +128,7 @@ function follow(p, dt) {
 }
 function smoke(p, dt) {
   const kind = p.look.trail | 0;
-  if (!kind || !p.alive || p.move != 'jet' && p.move != 'slide' && p.move != 'slam' && !p.jet || hidden(p) || G.vehicles?.of?.(p.id)) return;
+  if (G.mode == 'horror' || !kind || !p.alive || p.move != 'jet' && p.move != 'slide' && p.move != 'slam' && !p.jet || hidden(p) || G.vehicles?.of?.(p.id)) return;
   let t = (due.get(p.id) || 0) - dt;
   if (t <= 0) {
     t = everyOf(kind);

@@ -71,7 +71,12 @@ function place(dt) {
 // ---------- host ----------
 // short, shorter with fewer left, and never quite the same
 const fuse = n => Math.min(12, 5 + n * .7) + Math.random() * 2;
-function give(id, n, len, at = G.time + len) { X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] }); }
+function give(id, n, len, at = G.time + len) {
+  // the last bomb of the match blows just before the time is up
+  const left = G.endsAt - G.time - 1;
+  if (left - len < 8) { len = Math.max(3, left); at = G.time + len; }
+  X.send('pbomb', { a: id, i: n, v: [+at.toFixed(2), +len.toFixed(2)] });
+}
 const random = l => l[Math.random() * l.length | 0];
 function may(q, h) {
   return q && q !== h && q.alive && !q.dummy && !out.has(q.id) && !(q.id == S.back && G.time < S.backT) && G.time - S.passT > .3;
@@ -89,7 +94,7 @@ function slap(h) {
 }
 function run() {
   if (!live()) {
-    if (G.time < S.next) return;
+    if (G.time < S.next || G.endsAt - G.time < 4) return;
     const l = inside();
     // between two bombs of one round, or a new round with everybody
     if (S.phase == 'gap' && l.length > 1) return give(random(l).id, S.round, fuse(l.length));
@@ -152,11 +157,18 @@ function alarm() {
   const cls = hot() ? 'mo-po-panic hot' : 'mo-po-panic';
   if (panic.className != cls) panic.className = cls;
 }
+// rounds won, mine and the best of the others: what decides the match
+function standing() {
+  let best = 0;
+  for (const [id, n] of wins) if (id != G.me && P(id)) best = Math.max(best, n);
+  const mine = wins.get(G.me) || 0;
+  return mine || best ? 'Wins: you ' + mine + ', best ' + best : '';
+}
 function win(p) {
   A.copy(p.p).y += 3;
   G.fx?.confetti?.(A, 120);
   for (let i = 0; i < 5; i++) G.fx?.explode?.(B.set(p.p.x + Math.sin(i * 1.25) * 5, p.p.y + 5 + i % 3, p.p.z + Math.cos(i * 1.25) * 5), 2, { quiet: i > 1 });
-  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'));
+  X.say(name(p) + (p.id == G.me ? ' win the round' : ' wins the round'), standing());
   X.sound('crown');
 }
 function end(l) {
@@ -176,8 +188,8 @@ export default {
       Object.assign(S, { phase: 'live', holder: d.a, round, at: clamp(at, G.time - 1, G.time + 30), len: clamp(len, 1, 30), back: null, passT: G.time, grace: fresh ? false : S.grace });
       tick = 0;
       if (!fresh) return;
-      const p = P(d.a);
-      X.say(p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Pass it on' : p.name + ' has it');
+      const p = P(d.a), last = at > G.endsAt - 2;
+      X.say(last ? 'Last bomb' : p.id == G.me ? 'You have it' : 'Hot potato', p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it');
       X.sound('siren');
     },
     ppass(d) {
@@ -192,7 +204,7 @@ export default {
       G.fx?.pop?.('Tag', A, 40, PAL.orange, true);
       if (q) shove(p, q.p, SHOVED * .6);
       X.sound('boing', p);
-      if (p.id == G.me) { X.say('You have it'); G.audio?.play?.('low', { own: 1 }); G.fx?.shake?.(.4); }
+      if (p.id == G.me) { X.say('You have it', 'Shoot or bump to pass'); G.audio?.play?.('low', { own: 1 }); G.fx?.shake?.(.4); }
       else if (q?.id == G.me) { G.audio?.play?.('coin', { own: 1 }); G.fx?.pop?.('Passed', A, 28, PAL.cyan); }
     },
     pout(d) {
@@ -222,6 +234,9 @@ export default {
     const K = make();
     K.bomb.visible = K.mark.visible = false;
     X.layer.add(K.bomb, K.mark);
+    // no rides here: whoever sat in one could not be tagged
+    G.vehicles?.clear?.(1e9);
+    X.say('Hot potato', 'Bomb in ' + FIRST);
   },
   stop() {
     grow();
@@ -231,6 +246,7 @@ export default {
   },
 
   update(dt) {
+    G.vehicles?.clear?.(1e9);
     if (X.host) run();
     shrink();
     // faster and higher the less there is left
@@ -265,6 +281,9 @@ export default {
     return { win: l.filter(p => worth(p) == top).map(p => p.id) };
   },
 
+  // rounds won, for the results
+  tally: id => wins.get(id) || 0,
+
   bot(p) {
     if (!S || !live() || out.has(p.id)) return null;
     if (p.id == S.holder) {
@@ -279,7 +298,16 @@ export default {
     const h = P(S.holder);
     if (!h) return null;
     const d = p.p.distanceTo(h.p);
-    if (d > 24) return null;
+    // far from it: go about, and never towards the one who has it
+    if (d > 24) {
+      let q = null, near = 40;
+      for (const o of G.players.values()) {
+        if (o === p || o === h || !o.alive || o.dummy || out.has(o.id)) continue;
+        const l = p.p.distanceTo(o.p);
+        if (l < near) { near = l; q = o; }
+      }
+      return { at: q };
+    }
     let f = flee.get(p.id);
     // each one runs its own way, or they would all go as one
     if (!f) flee.set(p.id, f = { go: V(), t: -9, lean: 0 });
@@ -299,8 +327,8 @@ export default {
   },
 
   hud(root) {
-    root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b></div>`;
-    el = { box: root.firstChild, time: root.querySelector('.mo-po-clock b'), who: root.querySelector('.mo-po-who') };
+    root.innerHTML = `<div class="mo-po"><div class="mo-po-clock">${BOMB}<b></b></div><b class="mo-po-who"></b><small class="mo-po-wins" hidden></small></div>`;
+    el = { box: root.firstChild, time: root.querySelector('.mo-po-clock b'), who: root.querySelector('.mo-po-who'), wins: root.querySelector('.mo-po-wins') };
     shown = '';
   },
   draw(dt = 0) {
@@ -310,15 +338,17 @@ export default {
     if (!el) return;
     const on = live(), p = on && P(S.holder), s = Math.max(0, Math.ceil((on ? S.at : S.next) - G.time));
     const idle = X.people().length < 2 ? 'Waiting for players' : 'Next bomb';
-    const carrier = p ? (p.id == G.me ? 'Pass it on' : p.name + ' has it') : idle;
+    const carrier = p ? (p.id == G.me ? 'Shoot or bump to pass' : p.name + ' has it') : idle;
     const who = out.has(G.me) ? 'Out: shove them' : p && p.id != G.me ? carrier + ', ' + inside().length + ' left' : carrier;
     const cls = 'mo-po' + (!on ? ' idle' : p?.id == G.me ? ' mine' : '') + (on && s <= 5 ? ' hot' : '');
-    const sig = cls + s + who;
+    const tally = standing(), sig = cls + s + who + tally;
     if (sig == shown) return;
     shown = sig;
     el.box.className = cls;
     el.time.textContent = s;
     el.who.textContent = who;
+    el.wins.textContent = tally;
+    el.wins.hidden = !tally;
   },
 
   snapshot: () => S && { ...S, out: [...out], wins: Object.fromEntries(wins) },

@@ -51,7 +51,7 @@ function hop(s) {
   let best = null, far = 15;
   const c = k.V();
   for (const q of k.G.targets()) {
-    if (!q.alive || q.id === s.by || q.id === s.last || (s.got[q.id] || 0) > 1 || k.friend(s.by, q) || k.riding(q)) continue;
+    if (!q.alive || q.id === s.by || q.id === s.last || (s.got[q.id] || 0) > 1 || k.friend(s.by, q) || k.riding(q) || k.G.powers?.hidden(q)) continue;
     const l = k.centre(q, c).distanceTo(s.p); if (l < far) { far = l; best = q; }
   }
   if (!best) return false;

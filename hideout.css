@@ -43,3 +43,4 @@
   .dn-foot{gap:5px}.dn-tabs .btn{min-height:40px;font-size:13px}.dn-foot .dn-list{padding:7px 10px 9px}.dn-list .dn-card{flex-basis:88px;min-height:80px;padding:4px 3px;gap:2px}.dn-card .dn-face,.dn-card .dn-face>canvas{width:58px;height:42px}.dn-card .dn-face>*{max-height:42px;max-width:58px}.dn-card .dn-face>svg{width:42px;height:42px}
   .dn-tools{position:fixed;right:10px;top:54px;flex-direction:column;gap:7px}}
 @media(max-width:520px){.dn-top .btn{padding:0 11px;font-size:13px}.dn-top .btn.sq{padding:0;width:42px}.dn-top i{flex-basis:100%;height:0}.dn-top i+*{margin-left:auto}}
+.dn-tools .btn{position:relative}.dn-tools kbd{display:none}.padded .dn-tools kbd{display:block;position:absolute;right:-6px;bottom:-6px;min-width:20px;height:20px;font-size:12px}

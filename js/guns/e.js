@@ -10,7 +10,7 @@ const cut = (p, mine, { dmg, reach, wide, lag, f }) => k.after(p, lag, p => {
   if (w.kind != 'none') k.wallLook(w, dmg, mine);
   if (!mine) return;
   for (const q of k.G.targets()) {
-    if (!q.alive || q.id === p.id) continue;
+    if (!q.alive || q.id === p.id || k.friend(p.id, q)) continue;
     const l = k.centre(q, c).sub(o).length(), near = l - .6 * q.scale;
     if (near > reach || c.dot(d) < l * (near < 1 ? .1 : wide)) continue;
     c.divideScalar(l || 1); if (k.rayWorld(o, c, l).t < l - 1.2) continue;
@@ -110,6 +110,7 @@ export default {
         say(p, b ? 'butterfly_back' : who ? 'butterfly_flesh' : 'butterfly_wall', at, { pitch: last ? .85 : 1 }); feel(p, who, b ? .5 : last ? .22 : .1); bite(p, b ? .1 : .035);
         stars(at, b ? 16 : last ? 8 : 4, QUICK, b ? 14 : 8); k.puff(at, { s: last ? .32 : .2, c2: '#ff7a10', life: .12 });
         if (b) { k.G.fx?.ring?.(at, 2.6, .3, '#ff7a10', 0); k.G.fx?.ring?.(at, 1.6, .2, '#ffffff', 0); }
+        if (b && p.id === k.G.me) k.G.fx?.pop?.('Backstab', at, 30, '#ff7a10', true);
         // the scales come off its wings
         bits(at, b ? 9 : 2, ['#ff7a10', '#ffb31f', '#1c1230'], .07, 4, 5);
       });

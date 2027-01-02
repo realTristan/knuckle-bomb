@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G, V, arr, rng, clamp, rr } from '../core.js';
 import { Batch, mats } from '../world/build.js';
+import { levelNow } from '../rules.js';
 import { icon } from '../icons.js';
 
 const ROUNDS = 3, CALM = 4, LONG = 110, PAUSE = 4.5, STEP = 2.2, RING = 6.6, DISC = 1.85, BACK = 9, FUSE = .8, LATE = 6, FAR = 11;
@@ -223,6 +224,13 @@ function onShot(d) {
 }
 
 // ---------- rounds, the host ----------
+// rounds won, mine and the best of the others: what decides the race
+function tallyText() {
+  let best = 0;
+  for (const [id, n] of S.wins) if (id != G.me && G.players.has(id)) best = Math.max(best, n);
+  const mine = S.wins.get(G.me) || 0;
+  return mine || best ? 'Wins: you ' + mine + ', best ' + best : '';
+}
 // still in it: alive, or about to come back with the spare
 const inIt = () => X.people().filter(p => !S.out.has(p.id) && (p.alive || G.time < (S.back.get(p.id) || 0)));
 const atFlag = p => p.alive && p.p.y > tower.top - .4 && Math.hypot(p.p.x - tower.cx, p.p.z - tower.cz) < 2.2;
@@ -333,6 +341,7 @@ function close(dt, h) {
 }
 function update(dt) {
   if (!S || !tower) return;
+  G.vehicles?.clear?.(1e9);
   const h = level(), t = performance.now() / 1000;
   tower.lava.position.y = Math.max(-1, h + Math.sin(t * 2.2) * .06);
   tower.lava.visible = h > -.4;
@@ -348,6 +357,8 @@ function update(dt) {
 
 // ---------- climbing ----------
 const plans = new Map();
+// how long a bot looks before it leaps, by difficulty
+const SLOW = { easy: 2.2, medium: 1, hard: .6 };
 // a bot jumps from disc to disc by itself, the ways to walk know nothing of them. nerve: how long it looks before it leaps
 function aim(p) {
   let o = plans.get(p.id);
@@ -394,7 +405,7 @@ function hop(p, v) {
     // just landed: a look before the next leap, shorter when the lava is near
     if (o.air) {
       o.air = false;
-      o.wait = G.time + (p.p.y - level() < 3 ? .05 : o.nerve * rr(.5, 1.6));
+      o.wait = G.time + (p.p.y - level() < 3 ? .05 : o.nerve * rr(.5, 1.6) * SLOW[levelNow()]);
     }
     if (G.time < o.wait) { v.x *= .8; v.z *= .8; return; }
     // under it: step out first, or the head hits it
@@ -403,7 +414,8 @@ function hop(p, v) {
     v.x = dx / l * s; v.z = dz / l * s;
     if (!under && up <= 3.4 && l < d.r + 5.5) {
       v.y = Math.sqrt(2 * g * (Math.max(up, 0) + 1.3));
-      const t = v.y / g + Math.sqrt(2 * 1.3 / g), k = Math.min(11, l / t);
+      // on Easy some leaps fall short
+      const t = v.y / g + Math.sqrt(2 * 1.3 / g), k = Math.min(11, l / t) * (levelNow() == 'easy' ? rr(.85, 1) : 1);
       v.x = dx / l * k; v.z = dz / l * k;
     }
   } else {
@@ -437,10 +449,10 @@ const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3" stro
 function hud(root) {
   const box = document.createElement('div');
   box.className = 'm3-climb';
-  box.innerHTML = `<div class="m3-pill m3-lava"><span></span>${FLAME}<b></b><i class="m3-spare" role="img" aria-label="Spare life">${HEART}</i></div><div class="m3-race"><i></i><u></u><s></s>${FLAG}</div>`;
+  box.innerHTML = `<div class="m3-pill m3-lava"><span></span>${FLAME}<b></b><i class="m3-spare" role="img" aria-label="Spare life">${HEART}</i><em hidden></em></div><div class="m3-race"><i></i><u></u><s></s>${FLAG}</div>`;
   root.append(box);
   const q = n => box.querySelector(n);
-  E = { box, pill: q('.m3-pill'), round: q('.m3-pill span'), gap: q('b'), spare: q('.m3-spare'), lava: q('.m3-race i'), rival: q('.m3-race u'), me: q('.m3-race s') };
+  E = { box, pill: q('.m3-pill'), round: q('.m3-pill span'), gap: q('b'), spare: q('.m3-spare'), wins: q('em'), lava: q('.m3-race i'), rival: q('.m3-race u'), me: q('.m3-race s') };
 }
 const set = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
 const put = (e, prop, y) => {
@@ -451,6 +463,9 @@ function draw() {
   if (!E || !S || !tower) return;
   const me = G.self(), h = level(), wait = Math.ceil(S.t0 + CALM - G.time);
   set(E.round, `${Math.max(1, S.round)}/${ROUNDS}`);
+  const tally = tallyText();
+  set(E.wins, tally);
+  if (E.wins.hidden == !!tally) E.wins.hidden = !tally;
   set(E.gap, S.phase == 'climb' && wait > 0 ? String(wait) : me?.alive ? Math.max(0, Math.round(me.p.y - h)) + ' m' : inIt().length + ' left');
   E.pill.classList.toggle('m3-hot', !!me?.alive && S.phase == 'climb' && wait <= 0 && me.p.y - h < 4);
   const spent = S.used.has(G.me);
@@ -469,6 +484,8 @@ export default {
   start(x) {
     X = x; S = fresh();
     plans.clear();
+    // no rides: a helicopter would win the race in seconds
+    G.vehicles?.clear?.(1e9);
     build(X.seed);
     if (!hooked) { hooked = true; G.on('boom', onBoom); G.on('shot', onShot); }
   },
@@ -498,6 +515,11 @@ export default {
     if (by && by !== to && by.id !== to.id) d.dmg *= .3;
     return true;
   },
+  deadText(p) {
+    if (!tower || !S) return '';
+    if (S.out.has(p.id)) return S.round < ROUNDS ? 'Out until next round' : 'Out';
+    return S.phase == 'end' || S.phase == 'climb' && level() > LATE && !S.used.has(p.id) ? S.round < ROUNDS ? 'Next round soon' : 'Out' : '';
+  },
   respawn(p) {
     if (!tower) return;
     const h = level();
@@ -517,6 +539,7 @@ export default {
   },
   move,
   over,
+  tally: id => S?.wins.get(id) || 0,
   bot,
   hud,
   draw,
@@ -605,7 +628,7 @@ export default {
       const w = G.players.get(d.a);
       if (w) {
         S.wins.set(w.id, (S.wins.get(w.id) || 0) + 1);
-        X.say(w.id === G.me ? 'You win the round' : w.name + ' wins', '');
+        X.say(w.id === G.me ? 'You win the round' : w.name + ' wins', tallyText());
         for (let i = 0; i < 4; i++) {
           A.set(w.p.x + rr(-5, 5), w.p.y + rr(3, 7), w.p.z + rr(-5, 5));
           G.fx?.explode?.(A, rr(2, 3), { c: ['#ee2f78', '#ffcb1f', '#4be1ff', '#35c46a'][i], c2: '#7c3df0' });

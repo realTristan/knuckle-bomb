@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { EMOTES } from './anim.js';
 import { iconBody } from './icons.js';
+import { LISTS, danceKey } from './extras/list.js';
 import { paint } from './names.js';
 
 export const SAYS = ['Nice one', 'Good game', 'Thank you', 'Oops', 'My bad', 'So close', 'Over here', 'Help me', 'Banana time', 'Nice hat', 'Run', 'One more'];
@@ -103,15 +104,21 @@ function release() {
   if (pick >= 0) send(pick);
   close();
 }
+// the dance you bought comes first
+const dances = () => {
+  const i = G.self()?.look?.dance, k = danceKey(i);
+  return k ? [[k, LISTS.dance[i][0]], ...DANCES.map(d => [d])] : DANCES.map(d => [d]);
+};
 function show(n) {
   page = muted() ? 2 : n; pick = -1;
-  const count = page == 0 ? SAYS.length : page == 1 ? STICKERS.length : DANCES.length;
+  const list = dances();
+  const count = page == 0 ? SAYS.length : page == 1 ? STICKERS.length : list.length;
   items.length = 0;
   for (let i = 0; i < count; i++) {
     const b = el('button', 'btn wh-item' + (page == 1 ? ' wh-sticker' : ''));
     b.type = 'button'; b.dataset.snd = 'none';
     if (page == 1) b.innerHTML = STICKERS[i];
-    else b.textContent = page == 0 ? SAYS[i] : DANCES[i][0].toUpperCase() + DANCES[i].slice(1);
+    else b.textContent = page == 0 ? SAYS[i] : list[i][1] || list[i][0][0].toUpperCase() + list[i][0].slice(1);
     b.onclick = () => { send(i); close(); };
     items.push(b);
   }
@@ -138,7 +145,11 @@ function send(i) {
   if (!p || G.time < nextAt) return G.audio?.ui?.('error');
   nextAt = G.time + GAP;
   G.audio?.ui?.('press');
-  if (page == 2) { if (p.alive && !G.vehicles?.of?.(G.me)) G.send('emote', { id: G.me, k: EMOTES.indexOf(DANCES[i]) }); return; }
+  if (page == 2) {
+    const k = dances()[i]?.[0], n = EMOTES.indexOf(k);
+    if (k && p.alive && !G.vehicles?.of?.(G.me)) G.send('emote', { id: G.me, k: n < 0 ? k : n });
+    return;
+  }
   G.send('say', { id: G.me, i: page ? SAYS.length + i : i });
 }
 

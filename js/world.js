@@ -880,7 +880,7 @@ const MOODS = {
 };
 const DAY = ['#1596d6', '#ffd9b0', '#fff0d0', 3], HEMI = ['#dff3ff', '#c98a6a', 1.35];
 let mood = 'day', floor = null, lavaY = -.3, icy = false, warn = 0;
-function setFloor(k) { floor = k == 'lava' ? 'lava' : null; world.floor = floor; warn = 0; if (floor) { lavaY = -.3; G.audio?.play?.('splash', { vol: .7, pitch: .5 }); } }
+function setFloor(k) { floor = k == 'lava' ? 'lava' : null; world.floor = floor; warn = 0; if (floor) { lavaY = -.3; G.audio?.play?.('flame', { own: true, vol: .8, pitch: .5 }); } }
 function stepMood(raw) {
   const k = mood != 'day' ? mood : floor == 'lava' || warn > 0 ? 'lava' : icy ? 'ice' : 'day', T = MOODS[k] || k == 'day' && world.wx || M.day, a = 1 - Math.exp(-raw * (warn > 0 ? .6 : 2));
   if (warn > 0) warn -= raw;
@@ -958,7 +958,7 @@ function make(id, part) {
   return m;
 }
 // Small and Medium pull the border in. What lies outside stays as scenery, and nobody starts or finds anything there
-const SIZES = { s: .56, m: .78 }, KEPT = ['bx', 'bz', 'spawns', 'crates', 'spots', 'props', 'lairs', 'things'];
+const SIZES = { s: .56, m: .78 }, KEPT = ['bx', 'bz', 'spawns', 'crates', 'spots', 'props', 'lairs', 'things', 'pads', 'hides', 'lanes'];
 // the border goes where it cuts the fewest blocks, at most 4 m from where it would be
 function clearLine(want, across, cell) {
   let best = want, least = Infinity;
@@ -970,14 +970,36 @@ function clearLine(want, across, cell) {
   }
   return best;
 }
+// the nearest flat place inside the border with room for each of these vehicles
+function moveIn(m, list, inside) {
+  const out = {}, taken = Object.entries(m.spots).filter(([n, q]) => /^(buggy|tank|chopper)\d*$/.test(n) && inside(q)).map(e => e[1]);
+  for (const [n, q] of list) {
+    let best = null, near = Infinity;
+    for (let x = 4 - m.bx; x <= m.bx - 4; x += 2) for (let z = 4 - m.bz; z <= m.bz - 4; z += 2) {
+      const d = Math.hypot(x - q.x, z - q.z);
+      if (d >= near || taken.some(o => Math.hypot(o.x - x, o.z - z) < 6) || m.props?.some(o => Math.hypot(o.x - x, o.z - z) < 3) || m.spawns.some(o => Math.hypot(o.x - x, o.z - z) < 3)) continue;
+      const y = floorAt(x, z, q.y + 1.5);
+      if (y < (m.deep || 0) || m.hazard?.(x, y, z) || !world.free(V(x, y + .02, z), 2.4, 3.8) || [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => Math.abs(floorAt(x + a, z + b, y + 1) - y) > .6)) continue;
+      near = d; best = V(x, y, z);
+    }
+    if (best) { best.yaw = q.yaw; out[n] = best; taken.push(best); }
+  }
+  return out;
+}
 function shrink(k) {
-  const m = M, line = (full, across, cell) => Math.min(full, clearLine(Math.max(Math.min(24, full), Math.round(full * k)), across, cell));
-  const bx = line(m.bx, m.bz, (a, y, u) => gridAt(m, a, y, u)), bz = line(m.bz, m.bx, (a, y, u) => gridAt(m, u, y, a));
+  // a map with a machine far out says how small it may get: minX, minZ
+  const m = M, line = (full, least, across, cell) => Math.min(full, Math.max(least, clearLine(Math.max(Math.min(24, full), Math.round(full * k)), across, cell)));
+  const bx = line(m.bx, m.minX || 0, m.bz, (a, y, u) => gridAt(m, a, y, u)), bz = line(m.bz, m.minZ || 0, m.bx, (a, y, u) => gridAt(m, u, y, a));
   m.bx = bx; m.bz = bz;
   const inside = p => Math.abs(p.x) < m.bx - 1.5 && Math.abs(p.z) < m.bz - 1.5, near = q => (q.a && q.b ? inside(q.a) && inside(q.b) : inside(q.p || q));
   const starts = m.spawns, high = Math.max(...starts.map(p => p.y)) + .5;
-  for (const n of ['spawns', 'crates', 'props', 'lairs', 'things']) if (m[n]) m[n] = m[n].filter(near);
+  for (const n of ['spawns', 'crates', 'props', 'lairs', 'things', 'pads', 'hides']) if (m[n]) m[n] = m[n].filter(near);
+  // boats keep to rounds inside the border
+  if (m.lanes) m.lanes = m.shortLanes?.(bx, bz) || m.lanes.map(l => l.map(([x, z]) => [clamp(x, 5 - bx, bx - 5), clamp(z, 5 - bz, bz - 5)]));
+  // a car left outside the border moves in instead of going away
+  const cars = moveIn(m, Object.entries(m.spots).filter(([n, q]) => /^(buggy|tank|chopper)\d*$/.test(n) && !inside(q)), inside);
   m.spots = Object.fromEntries(Object.entries(m.spots).map(([n, q]) => [n, Array.isArray(q) ? q.filter(near) : near(q) ? q : null]).filter(e => e[1]));
+  Object.assign(m.spots, cars);
   // open places under the sky, the same on every page
   const open = [];
   for (let x = 2.5 - m.bx; x < m.bx - 2; x += 2) for (let z = 2.5 - m.bz; z < m.bz - 2; z += 2) {
@@ -1076,7 +1098,7 @@ export function update(_, dt) {
   m.tick?.(t, raw, now); tickBite(dt);
   if (m.ball) m.ball.rotation.set(Math.sin(t * .8) * .09, 0, Math.cos(t * .63) * .14);
   for (let i = 0, n = Math.min(env.rings.count, m.pads.length); i < n; i++) {
-    const p = m.pads[i], k = (t * .8 + i * .37) % 1, s = 1.35 * (1 - k * .75);
+    const p = m.pads[i], k = (t * .8 + i * .37) % 1, s = p.r > 0 ? 1.35 * (1 - k * .75) : .001;
     env.rings.setMatrixAt(i, tmpM.compose(tmpP.set(p.p.x, p.p.y + .45 + k * 2.2, p.p.z), tmpQ.identity(), tmpS.set(s, 1, s)));
   }
   env.rings.instanceMatrix.needsUpdate = true;

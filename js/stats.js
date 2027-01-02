@@ -55,12 +55,12 @@ function onZombie({ by }) {
 function onHeld(waves) {
   if (G.mode != 'zombie' || !counts() || waves < 1) { return; }
   // Hardcore has records of its own
-  const s = saved(), k = level(), of = G.zombies?.hardcore ? s.hwave : s.wave, had = Math.max(...Object.values(of));
+  const s = saved(), k = level(), of = G.zombies?.hardcore ? s.hwave : s.wave, had = of[k] || 0;   // each difficulty has its own record
   if (waves > (of[k] || 0)) { of[k] = waves; }
   if (waves <= had) { return; }
   run.record = true;
   G.save.write();
-  if (!run.told && had) { run.told = true; G.ui?.banner?.('New record', `${waves} waves held`); G.audio?.play?.('crown', { own: true }); }
+  if (!run.told && had) { run.told = true; (G.zombies?.say || G.ui?.banner)?.('New record', `${waves} waves held`); G.audio?.play?.('crown', { own: true }); }
 }
 function onOver() {
   const res = G.rules.results;

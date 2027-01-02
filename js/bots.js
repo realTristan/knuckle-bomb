@@ -89,7 +89,9 @@ function fill(n) {
   for (const p of all) if (p.bot) bots.push(p);
   n = clamp(n | 0, 0, (dueling() && !G.cup?.on ? 2 :G.variants.seats(SEATS)) - (all.length - bots.length));
   // the ones with the fewest bananas leave first
-  bots.sort((a, b) => a.score - b.score);
+  // and the monster of a round that runs last of all
+  const H = G.horror?.on && G.horror.s, keep = H && H.phase != 'wait' ? H.monster : null;
+  bots.sort((a, b) => (a.id === keep) - (b.id === keep) || a.score - b.score);
   for (let i = bots.length; i > n; i--) remove(bots.shift().id);
   for (let i = bots.length; i < n; i++) addBot();
 }
@@ -167,7 +169,7 @@ function look(p, b) {
     const front = (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d;
     // behind the back they only notice what is close or has hurt them
     if (n && front < -.1 && d > 9 && !(b.hurtBy == q.id && G.time - b.hurtT < 3 * level().memory)) continue;
-    if (sees(p, q)) b.seen.set(q.id, G.time);
+    if (sees(p, q)) { b.seen.set(q.id, G.time); (b.was ||= new Map()).set(q.id, q.p.clone()); }
   }
 }
 // a duel: one careful opponent, as good as the person in front of it
@@ -217,6 +219,21 @@ function weaponFor(p, b, d) {
     if (s > top) { top = s; best = k; }
   }
   if (best != p.w) { p.w = best; b.swapT = G.time + rr(2, 4) / L.pick; }
+}
+
+// streak items: out only while they can be used, or a bot would stand there unarmed
+const usable = (p, d) => !!p.power && !WEAPONS[p.w]?.power && d >= (TIP[p.power]?.min || 0);
+function takeOut(p, b) { if (G.weapons.power?.(p)) b.outT = G.time; }
+function streak(p, b) {
+  // the mech is called down at the bot's own feet, with or without somebody near
+  if (p.power == 'mechdrop') {
+    if (p.w != p.power) { if (p.ground && !G.vehicles?.of?.(p.id)) takeOut(p, b); }
+    else G.weapons.fire?.(p, aim.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)));
+    return;
+  }
+  if (!WEAPONS[p.w]?.power || !p.power) return;
+  const foe = G.target(b.target);
+  if (!foe?.alive || p.p.distanceTo(foe.p) < (TIP[p.w]?.min || 0) || G.time > (b.outT || 0) + 4) { G.weapons.power?.(p); b.powerT = 0; }
 }
 
 // where to go. b.goal is a short word, b.goalP the place
@@ -301,7 +318,11 @@ function decide(p, b, foe) {
       if (!v.driver && !v.dead && Math.hypot(v.p.x - p.p.x, v.p.z - p.p.z) < 18 && Math.abs(v.p.y - p.p.y) < 8) return aimFor(p, b, 'car', v.p.x, v.p.y, v.p.z, 6);
     }
   }
-  if (foe && !spare(foe)) {
+  if (foe && !spare(foe) && G.powers?.hidden(foe) && d > 8) {
+    const at = b.was?.get(foe.id);
+    if (at && flat(at, p.p) > 2) { if (b.goal != 'rough' || over) aimFor(p, b, 'rough', at.x, at.y, at.z, 2.5); return; }
+    b.was?.delete(foe.id);
+  } else if (foe && !spare(foe)) {
     // not through walls: of somebody not seen lately they only have a rough idea. The Golden Banana is on show
     if (foe.golden || G.time - (b.seen.get(foe.id) ?? -99) < 2 * L.memory) return aimFor(p, b, 'hunt', foe.p.x, foe.p.y, foe.p.z, rr(1, 1.8));
     if (b.goal != 'rough' || over) aimFor(p, b, 'rough', foe.p.x + rr(-9, 9), foe.p.y, foe.p.z + rr(-9, 9), rr(2, 3.5));
@@ -419,11 +440,11 @@ function group(p) {
 function guard(p, b) {
   const Z = G.zombies, foe = mark(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
   weaponFor(p, b, d);
-  if (p.power && !WEAPONS[p.w]?.power && foe && d > 7 && d < 34) G.weapons.power?.(p);
+  if (foe && d > 7 && d < 34 && usable(p, d)) takeOut(p, b);
   if (Z.isDown(p)) { b.goal = ''; return; }
   let friend = null, fd = level().lifts;
   for (const q of G.players.values()) {
-    if (q === p || !Z.isDown(q)) continue;
+    if (q === p || !Z.isDown(q) || Z.spent(q)) continue;
     const l = p.p.distanceTo(q.p);
     if (l < fd) { fd = l; friend = q; }
   }
@@ -439,16 +460,18 @@ function guard(p, b) {
 }
 // what the kind of match wants of this bot, see js/variants.js
 function wish(p, b) {
-  const o = b.wish = (G.variant && G.variants.bot(p)) || null;
+  // the map's own lava comes first, whatever the game asks for
+  const low = p.p.y < (W.map?.flood?.() || 0);
+  const o = b.wish = (!low && G.variant && G.variants.bot(p)) || null;
   if (!o) return false;
   const foe = o.at === undefined ? choose(p, b) : o.at;
   b.target = foe?.id ?? null;
   // asked for by name, so it knows where that one is
   if (o.at && p.p.distanceTo(o.at.p) < 40 && sees(p, o.at)) b.seen.set(o.at.id, G.time);
-  if (!G.variant.weapon) weaponFor(p, b, foe ? p.p.distanceTo(foe.p) : 30);
-  if (p.power && foe && !WEAPONS[p.w]?.power && visible(b, foe.id) && o.fire !== false && Math.random() < .03) G.weapons.power?.(p);
+  if (G.variant.weapon?.(p) == null) weaponFor(p, b, foe ? p.p.distanceTo(foe.p) : 30);
+  if (foe && visible(b, foe.id) && o.fire !== false && usable(p, p.p.distanceTo(foe.p)) && Math.random() < .03) takeOut(p, b);
   // a power up on the way is taken, whatever the kind of game asks for
-  const up = !p.golden && powerFor(p, 11 * level().ups);
+  const up = !p.golden && !o.busy && powerFor(p, 11 * level().ups);
   if (up && Math.abs(up.y - p.p.y) < 4) { if (b.goal != 'crate' || G.time > b.goalT) aimFor(p, b, 'crate', up.x, up.y, up.z, 2.5); }
   else if (o.go) { if (b.goal != 'go' || G.time > b.goalT || flat(b.goalP, o.go) > 1.5 || Math.abs(b.goalP.y - o.go.y) > 2) aimFor(p, b, 'go', o.go.x, o.go.y, o.go.z, 2.5); }
   else if (b.goal != 'roam' || G.time > b.goalT) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3, 4);
@@ -461,8 +484,8 @@ function plan(p, b) {
   const foe = choose(p, b), d = foe ? p.p.distanceTo(foe.p) : 30;
   weaponFor(p, b, d);
   // a power weapon comes out when there is somebody worth it
-  if (p.power && (L.power || foe?.bot) && !WEAPONS[p.w]?.power && foe && visible(b, foe.id) && d > 9 && d < 34) {
-    if ((b.powerT += THINK) > lerp(11, 1, skill) * L.wait) { b.powerT = 0; G.weapons.power?.(p); b.react = Math.max(b.react, G.time + .35 * L.react); }
+  if ((L.power || foe?.bot) && foe && visible(b, foe.id) && d > 9 && d < 34 && usable(p, d)) {
+    if ((b.powerT += THINK) > lerp(11, 1, skill) * L.wait) { b.powerT = 0; takeOut(p, b); b.react = Math.max(b.react, G.time + .35 * L.react); }
   }
   if (dueling()) tactics(p, b, foe); else decide(p, b, foe);
 }
@@ -474,6 +497,7 @@ function think(p, b) {
     look(p, b);
     if (G.horror?.on) G.horror.think(p, b, KIT); else if (!wish(p, b)) plan(p, b);
   }
+  if (!G.horror?.on) streak(p, b);
   // stuck?
   if (flat(b.anchor, p.p) > 1.3 || Math.abs(b.anchor.y - p.p.y) > 1.6 || has(p, 'ice') || has(p, 'bubble') || has(p, 'dance') || G.time < b.taunt || G.time < b.idle || b.hid
     // standing where they want to be: by a friend, on the spot of the mode, at the machine
@@ -545,18 +569,30 @@ function flavour(p, b, c) {
   if (Math.random() < .45) b.slideT = G.time + rr(.4, .8); else c.jump = true;
   b.hopT = G.time + lerp(3.2, .7, b.zip) * rr(.6, 1.4) / level().dodge;
 }
+// a train that will be there in a moment: those only count with a time
+const train = (x, y, z, soon = .8) => !!W.map?.trains && !!W.hazard(x, y, z, G.time + soon);
+// get off the track before it comes, and get low on a roof before the tunnel
+function heed(p, c) {
+  if (W.map?.duck?.(p.p)) { c.x = c.z = 0; c.jump = c.jet = false; c.slide = true; p.duckT = G.time + .4; return; }
+  const { x, y, z } = p.p;
+  if (![0, .4, .8, 1.2, 1.6].some(t => train(x, y, z, t))) return;
+  // the tracks run along x, so the short way off is to the side
+  const d = [2, -2, 4, -4].find(d => ![.4, .8, 1.2].some(t => train(x, y, z + d, t)) && W.free(A.set(x, y + .05, z + d)));
+  if (d) { c.x = 0; c.z = Math.sign(d); }
+}
 // would a hop that way end in the water, the void or on the rails
 function brink(p, x, z) {
   if (W.map?.hazard) for (const d of [3, 5.5]) {
     const X = p.p.x + x * d, Z = p.p.z + z * d;
-    if (W.hazard(X, W.ground(X, Z, p.p.y + .5), Z)) return true;
+    const Y = W.ground(X, Z, p.p.y + .5);
+    if (W.hazard(X, Y, Z) || train(X, Y, Z)) return true;
   }
   return false;
 }
 // circle around the one we are fighting
 function dance(p, b, c, q, d, dt) {
   const L = level();
-  const D = G.weapons.defs?.[p.w] || {}, want = clamp((D.range || 20) * .42, 3.6, 15) * (p.hp < 40 ? 1.4 : 1);
+  const D = G.weapons.defs?.[p.w] || {}, hold = D.power && TIP[p.w]?.min || 0, want = Math.max(hold && hold + 3, clamp((D.range || 20) * .42, 3.6, 15) * (p.hp < 40 ? 1.4 : 1));
   const dx = (q.p.x - p.p.x) / d, dz = (q.p.z - p.p.z) / d, k = clamp((d - want) / 5, -1, 1);
   if (G.time > b.sideT) { b.sideT = G.time + rr(.5, 1.5) / L.dodge; if (Math.random() < .6) b.side = -b.side; }
   const s = b.side * (1 - Math.abs(k) * .55) * Math.min(1, L.dodge);
@@ -582,7 +618,8 @@ function feel(p, b, c) {
     return;
   }
   // not into the water, unless a jump over it is the plan
-  if (W.map.hazard && p.ground && !c.jump && !(b.at >= 0 && b.path[b.at] & 3) && W.hazard(p.p.x + B.x * 2.4, W.ground(p.p.x + B.x * 2.4, p.p.z + B.z * 2.4, p.p.y + .5), p.p.z + B.z * 2.4)) {
+  const X2 = p.p.x + B.x * 2.4, Z2 = p.p.z + B.z * 2.4, Y2 = W.ground(X2, Z2, p.p.y + .5);
+  if (W.map.hazard && p.ground && !c.jump && !(b.at >= 0 && b.path[b.at] & 3) && (W.hazard(X2, Y2, Z2) || train(X2, Y2, Z2))) {
     b.side = -b.side; b.sideT = G.time + .8; b.fx = -B.x; b.fz = -B.z; b.freeT = G.time + .25;
     return;
   }
@@ -915,6 +952,7 @@ export function update(g, dt) {
     if (b.goal == 'car' && flat(b.goalP, p.p) < 4.3 && Math.abs(b.goalP.y - p.p.y) < 3) { b.goal = ''; b.rideT = b.backT = 0; G.vehicles?.enter?.(p); }
     const H = G.horror?.on;
     steer(p, b, dt, !H && foe?.alive ? foe : null);
+    heed(p, b.body);
     if (H) G.horror.act(p, b, dt);
     else if (G.time < b.taunt) p.firing = false; else shoot(p, b, dt, foe?.alive ? foe : null);
     move(p, b.body, dt);

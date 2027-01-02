@@ -112,7 +112,7 @@ export const MISSIONS = [
 // what the card and the HUD say
 export const WHAT = {
   splat: m => `Kill ${m.goal.n}`, collect: m => `Grab ${m.goal.n}`, statues: m => `Smash ${m.goal.n} statues`, walls: m => `Break ${m.goal.n} walls`,
-  rings: m => (m.goal.drive ? 'Beat the clock' : m.goal.top ? 'Reach the top' : 'Fly the rings'), protect: () => 'Guard the gold', survive: () => 'Stay alive', boss: () => 'Boss fight',
+  rings: m => (m.goal.drive ? 'Beat the clock' : m.goal.top ? 'Reach the top' : 'Fly the rings'), protect: () => 'Guard the gold', survive: () => 'Stay alive', boss: () => 'Pop the batteries',
 };
 // the second star: quick, or where the clock is fixed, something else
 export const SECOND = { protect: 'Gold half safe', survive: 'Die once at most' };

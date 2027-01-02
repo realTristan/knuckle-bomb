@@ -1,6 +1,8 @@
 // Play of the match. Every page keeps the last few seconds of what it saw, remembers the best moment, and shows it
 // over the results: slow motion, a camera of its own, then the dance. Only looks, nothing is sent.
-import { V, clamp, lerp, skinOf, WEAPONS } from './core.js';
+import { V, clamp, lerp, skinOf, tallOf, WEAPONS } from './core.js';
+import * as Ends from './skins/ends.js';
+import { danceKey } from './extras/list.js';
 import { showMonke } from './locker.js';
 import { paint } from './names.js';
 
@@ -9,14 +11,16 @@ const BEFORE = 1.8, AFTER = .9, LONGEST = 5.5, DANCE = 3.4, CHAIN = 4;
 const ON = ['match', 'duel', 'zombie'], DANCES = ['flip', 'floss', 'groove', 'twist', 'disco'];
 const TIME = new Float64Array(N), FR = new Float32Array(N * MAX * F), ID = new Array(N * MAX), W = new Array(N * MAX), MV = new Array(N * MAX), COUNT = new Uint8Array(N);
 const ZFR = new Float32Array(N * ZED * ZF), ZREF = new Array(N * ZED), ZACT = new Array(N * ZED), ZCOUNT = new Uint8Array(N);
-const events = [], runs = new Map();
+const events = [], runs = new Map(), VEH = new Array(N);
+// modes it would show wrong or has nothing to show in: disguises and the boss are not recorded, a mission wants its retry
+const NOT = ['adventure', 'props', 'boss'];
 const focus = V(), want = V(), dir = V(), tmp = V();
 
 let G, T = 0, next = 0, head = 0, filled = 0, best = null, pending = null, grabAt = 0;
 let show = null, done = false, age = 0, box, E = {};
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const recording = () => ON.includes(G.mode) && !done && !show;
+const recording = () => ON.includes(G.mode) && !NOT.includes(G.variants?.id) && !done && !show;
 
 // ---------- recording ----------
 function frame() {
@@ -32,6 +36,7 @@ function frame() {
     FR[o + 6] = (p.alive ? 1 : 0) | (G.vehicles?.of?.(p.id) ? 2 : 0) | (p.firing ? 4 : 0);
   }
   COUNT[f] = n;
+  VEH[f] = (G.vehicles?.list || []).filter(v => !v.dead).map(v => ({ i: v.i, kind: v.kind, x: v.p.x, y: v.p.y, z: v.p.z, yaw: v.yaw, by: v.driver }));
   n = 0;
   if (G.mode == 'zombie') for (const z of G.zombies.list) {
     if (n >= ZED) break;
@@ -90,7 +95,7 @@ function capture() {
     const at = f * MAX, n = COUNT[f], zat = f * ZED, zn = ZCOUNT[f];
     const o = {
       t: TIME[f], id: ID.slice(at, at + n), w: W.slice(at, at + n), mv: MV.slice(at, at + n), v: FR.slice(at * F, (at + n) * F),
-      z: ZREF.slice(zat, zat + zn), za: ZACT.slice(zat, zat + zn), zv: ZFR.slice(zat * ZF, (zat + zn) * ZF),
+      veh: VEH[f], z: ZREF.slice(zat, zat + zn), za: ZACT.slice(zat, zat + zn), zv: ZFR.slice(zat * ZF, (zat + zn) * ZF),
     };
     frames.push(o);
     for (const id of o.id) {
@@ -108,7 +113,7 @@ function rig(actor) {
   m.g.visible = false;
   G.scene.add(m.g);
   return {
-    actor, m, w: null, gun: null, shot: 0, alive: false, dying: -1, popped: false,
+    actor, m, w: null, gun: null, shot: 0, alive: false, dying: -1, popped: false, end: null,
     // what the guns read from a player. Its id is nobody's, so shots are only looks
     p: { id: '~' + actor.id, p: V(), v: V(), look: actor.look, yaw: 0, pitch: 0, w: null, side: 0, scale: 1, alive: true, move: 'ground', eye: 2.3, r: .62, h: 2.9, st: {} },
     state: { v: null, yaw: 0, pitch: 0, move: 'ground', fire: false, gun: null, scale: 1, steer: 0, fx: null, play: null },
@@ -129,7 +134,8 @@ function arm(r, w) {
 function start() {
   const clip = best, rigs = new Map();
   for (const [id, a] of clip.cast) rigs.set(id, rig(a));
-  show = { clip, rigs, t: clip.frames[0].t, ev: 0, i: 0, dance: -1, clock: 0, yaw: 0, snap: true, cut: false, zeds: null, fakes: new Map(), at: performance.now() };
+  G.monkes.endShows?.(); // the live ones hold the places a show needs
+  show = { clip, rigs, cars: new Map(), t: clip.frames[0].t, ev: 0, i: 0, dance: -1, clock: 0, yaw: 0, snap: true, cut: false, zeds: null, fakes: new Map(), at: performance.now() };
   if (G.mode == 'zombie') { show.zeds = G.zombies.list.splice(0); }
   G.input?.unlock?.();
   pose(show.t, 0);
@@ -142,7 +148,10 @@ function start() {
 }
 function stop() {
   if (!show) return;
-  for (const r of show.rigs.values()) r.m.drop();
+  for (const r of show.rigs.values()) { endShow(r); r.m.drop(); }
+  Ends.begin(); Ends.end();
+  for (const c of show.cars.values()) { G.scene.remove(c.g); c.mat.dispose(); }
+  for (const v of G.vehicles?.list || []) v.m.g.visible = !v.dead;
   G.weapons?.clear?.();
   if (show.zeds) { G.zombies.list.length = 0; G.zombies.list.push(...show.zeds); }
   show = null;
@@ -150,6 +159,36 @@ function stop() {
   G.slow = 1;
   box.hidden = true;
   document.body.classList.remove('rp-on');
+}
+function endShow(r) {
+  r.end?.stop();
+  r.end = null;
+}
+// the skin of the gun that did it has its own way of sending them off, as live (monkes.js)
+function sendOff(r, d) {
+  const by = d.by !== d.id && show.clip.cast.get(d.by), skin = by && Object.hasOwn(WEAPONS, d.w) ? skinOf(by.look, d.w) : 0, u = r.m.rig?.mat.userData.u;
+  if (!skin || !u || !G.monkes.fadeable || !r.alive) return null;
+  if (!u.uA) { G.monkes.fadeable(r.m.rig.mat, u); r.m.rig.mat.needsUpdate = true; }
+  r.m.g.position.copy(r.p.p);
+  const dir = d.dir ? { x: d.dir[0], z: d.dir[2] } : null;
+  return Ends.play({ g: r.m.g, body: r.m.rig, anim: r.m.anim, u }, skin, {
+    p: r.p.p, yaw: r.p.yaw, sc: r.p.scale, top: tallOf(r.actor.look), dir, force: clamp((d.f || 0) / 14, .3, 1.6), colour: G.monkes.colourOf(r.actor),
+  });
+}
+// the machines as they were, in place of the ones parked there now
+function machines(a, b, k, dt) {
+  for (const v of G.vehicles?.list || []) v.m.g.visible = false;
+  for (const c of show.cars.values()) c.g.visible = false;
+  for (const v of a.veh || []) {
+    const key = v.i + v.kind, w = b.veh?.find(q => q.i == v.i && q.kind == v.kind) || v;
+    let c = show.cars.get(key);
+    if (!c) { show.cars.set(key, c = G.vehicles.ghost(v.kind)); G.scene.add(c.g); }
+    const x = Math.hypot(w.x - v.x, w.z - v.z) > 8 ? 0 : k;
+    c.g.position.set(lerp(v.x, w.x, x), lerp(v.y, w.y, x), lerp(v.z, w.z, x));
+    c.g.rotation.y = v.yaw + wrap(w.yaw - v.yaw) * x + Math.PI;
+    c.g.visible = true;
+    if (c.rotor && v.by) c.rotor.rotation.y += 30 * dt;
+  }
 }
 function fire(e) {
   const d = e.d, r = show.rigs.get(d.id);
@@ -168,8 +207,12 @@ function fire(e) {
   } else if (e.k == 'die' && r && r.dying < 0) {
     r.dying = 0;
     r.dir = d.dir;
-    r.m.anim.die();
+    r.end = sendOff(r, d);
+    if (!r.end) r.m.anim.die();
     G.audio?.play?.('yell', { p: r.p.p });
+  } else if (e.k == 'zdie' && Array.isArray(d.p)) {
+    const by = show.clip.cast.get(d.by), skin = by && Object.hasOwn(WEAPONS, d.w) ? skinOf(by.look, d.w) : 0;
+    if (skin) Ends.light(skin, tmp.fromArray(d.p));
   } else if (e.k == 'boom' && Array.isArray(d.p)) {
     tmp.fromArray(d.p);
     G.fx?.explode?.(tmp, Math.min(d.r, 12));
@@ -181,6 +224,8 @@ function pose(t, dt) {
   const F_ = show.clip.frames;
   while (show.i < F_.length - 2 && F_[show.i + 1].t <= t) show.i++;
   const a = F_[show.i], b = F_[show.i + 1] || a, k = b === a ? 0 : clamp((t - a.t) / (b.t - a.t || 1), 0, 1);
+  machines(a, b, k, dt);
+  Ends.begin();
   for (const [id, r] of show.rigs) {
     const i = a.id.indexOf(id), j = b.id.indexOf(id), p = r.p;
     if (i < 0) { r.m.g.visible = false; continue; }
@@ -193,8 +238,15 @@ function pose(t, dt) {
     p.pitch = lerp(A[o + 4], B[q + 4], x);
     p.scale = A[o + 5];
     const flags = A[o + 6], alive = !!(flags & 1), ride = !!(flags & 2);
-    if (alive && !r.alive && r.dying >= 0) { r.dying = -1; r.popped = false; r.m.anim.spawn(); }
+    if (alive && !r.alive && r.dying >= 0) { endShow(r); r.dying = -1; r.popped = false; r.m.anim.spawn(); }
     r.alive = p.alive = alive;
+    if (r.end) {
+      // a show has the monke to itself, and not in slow motion all the way
+      r.m.g.visible = true;
+      if (r.end.step(Math.max(dt, .6 * (G.raw || 0)), 1)) continue;
+      endShow(r);
+      r.dying = 1;
+    }
     arm(r, ride ? null : a.w[i]);
     const m = r.m, falling = r.dying >= 0;
     if (falling && !r.popped && (r.dying += dt) > .14) {
@@ -204,7 +256,8 @@ function pose(t, dt) {
       G.fx?.monkepop?.(tmp, G.monkes.colourOf(r.actor), want, 1);
       G.audio?.play?.('pop', { p: tmp });
     }
-    m.g.visible = !r.popped && (alive || falling);
+    const car = ride && a.veh?.find(v => v.by === id);
+    m.g.visible = !r.popped && (alive || falling) && !G.vehicles?.KINDS[car?.kind]?.hide;
     if (!m.g.visible) continue;
     m.g.position.copy(p.p);
     m.g.rotation.y = p.yaw + Math.PI;
@@ -214,6 +267,7 @@ function pose(t, dt) {
     m.tick(dt, r.state);
     if (r.gun?.spin && r.state.fire) r.gun.spin.rotation.z += 30 * dt;
   }
+  Ends.end();
   if (show.zeds) zombies(a, b, k);
 }
 function zombies(a, b, k) {
@@ -287,6 +341,12 @@ function camera(raw) {
   G.fx?.camera?.(c);
   return true;
 }
+// the dance they bought, else one by the score
+function celebrate(r) {
+  const own = danceKey(r.actor.look.dance);
+  if (own) Object.assign(r.state, { play: 'dance', dance: own });
+  else r.m.anim.emote(DANCES[(show.clip.score | 0) % DANCES.length]);
+}
 function play(raw, dt) {
   const clip = show.clip, end = clip.frames.at(-1).t;
   if (show.dance < 0) {
@@ -297,7 +357,8 @@ function play(raw, dt) {
     pose(Math.min(show.t, end), raw * G.slow);
     if (show.t >= end) {
       show.dance = 0; show.snap = true; G.slow = 1;
-      for (const [id, r] of show.rigs) if (id !== clip.hero && !r.alive) r.m.g.visible = false;
+      for (const [id, r] of show.rigs) { endShow(r); if (id !== clip.hero && !r.alive) r.m.g.visible = false; }
+      Ends.begin(); Ends.end();
       const r = show.rigs.get(clip.hero), p = r.p;
       r.m.anim.revive();
       arm(r, null);
@@ -306,7 +367,7 @@ function play(raw, dt) {
       r.m.g.position.copy(p.p);
       r.m.g.visible = true;
       Object.assign(r.state, { v: p.v, move: 'ground', fire: false, gun: null, pitch: 0, play: null });
-      r.m.anim.emote(DANCES[(clip.score | 0) % DANCES.length]);
+      celebrate(r);
       G.audio?.play?.('win', { own: true });
       G.fx?.confetti?.(tmp.copy(p.p).setY(p.p.y + 3), 40);
     }
@@ -314,7 +375,7 @@ function play(raw, dt) {
     const r = show.rigs.get(clip.hero);
     r.m.tick(raw, r.state);
     // an emote ends by itself, so ask again
-    if (!r.m.anim.emoting()) r.m.anim.emote(DANCES[(clip.score | 0) % DANCES.length]);
+    if (!r.state.play && !r.m.anim.emoting()) celebrate(r);
     if ((show.dance += raw) > DANCE) stop();
   }
 }
@@ -335,6 +396,8 @@ export function init(g) {
     // rules.js holds the results back while there is something to see
     busy: () => !!show && performance.now() - show.at < 20000 || G.phase == 'results' && !done && !!best && age > 1,
     camera, stop,
+    // a gamepad button, with the same short wait as the keys
+    skip: () => { if (show && performance.now() - show.at > 600) { G.audio?.ui?.('back'); stop(); } },
     // the stand in a shot belongs to, see js/weapons/shots.js
     owner: id => show && typeof id == 'string' && id[0] == '~' ? show.rigs.get(id.slice(1))?.p : undefined,
   };

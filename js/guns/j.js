@@ -1,5 +1,6 @@
 // Pack j: the back scratcher, and five streak items with a big finish. What every field means is in README.md
 import { kit as k } from './kit.js';
+import { big } from '../core.js';
 import { land, sky, shout } from './g.js';
 import { pose, inHand, others, land as strikes, feel, say, stars, streak, sweep, bits } from './melee.js';
 import { bump, hinge } from './kit.js';
@@ -79,7 +80,9 @@ function wantsSlam(q) {
 function slam(s, q) {
   s.wind = .42; s.drop = false;
   q.ground = false; q.v.y = 17;
-  k.sound('giant_heave', q.p);
+  k.sound('giant_heave', q.p, { own: q.id === k.G.me });
+  // the zoom button of a finger or a trackpad stays on: one press is one slam
+  if (q.id === k.G.me) k.G.input?.unzoom?.();
 }
 function slamming(s, q, dt) {
   s.wind -= dt;
@@ -92,8 +95,9 @@ function slamming(s, q, dt) {
 // what it does to the street: a flash, three waves of slabs running outwards, and dust
 const SLAM = 8.5, STONE = ['#8d8799', '#6f6880', '#b3a9b8', '#54506a'];
 function quake(p, d, n) {
-  const fx = k.G.fx, y = ground(p.x, p.z, p.y + 2) + .1, me = k.G.self();
-  k.sound('giant_slam', p);
+  const fx = k.G.fx, y = ground(p.x, p.z, p.y + 2) + .1, me = k.G.self(), own = d.by === k.G.me;
+  if (own) n = 1; // the camera stands far behind, it is still my fist
+  k.sound('giant_slam', p, { own });
   fx?.shake?.(1.1 * n); fx?.punch?.(.9 * n);
   if (n > .6) { fx?.flash?.('#fff6e6', .18); k.G.hitstop?.(.07); k.G.input?.rumble?.(1, 320); }
   fx?.ring?.(k.V(p.x, y, p.z), 24, .75, '#fff3c0', true);
@@ -369,12 +373,13 @@ export default {
         make() {},
         start(s) {
           const q = k.G.players.get(s.by);
-          k.sound('giant_grow', s.p); s.life = 14.5; s.walk = s.wind = 0; s.last = s.p.clone(); s.boomT = .35;
+          k.sound('giant_grow', s.p, { own: s.by === k.G.me }); s.life = 14.5; s.walk = s.wind = 0; s.last = s.p.clone(); s.boomT = .35;
           k.G.fx?.ring?.(k.V(s.p.x, s.p.y + .2, s.p.z), 10, .6, '#ffd21f');
           if (!q || small()) { s.life = .7; return; }
+          const back = k.state(q).prev, held = q.load.includes(back) ? back : q.load[0];   // what comes back to the hand
           q.giantT = k.G.time + s.life + .3; q.giantS = s; q.maxHp = 500; q.hp = 500; s.slam = .6;
           shout('Giant', s.p);
-          if (q.id === k.G.me) k.G.ui?.toast?.(k.G.weapons.defs[q.load[0]]?.melee ? 'Fire to slam' : 'Shoot, or aim to slam', '#ffcb1f');
+          if (q.id === k.G.me) k.G.ui?.toast?.(k.G.weapons.defs[held]?.melee ? 'Fire to slam' : k.G.input?.touch ? 'Shoot, or tap Slam' : 'Shoot. Zoom to slam', '#ffcb1f');
         },
         step(s, dt) {
           const q = k.G.players.get(s.by);
@@ -382,12 +387,13 @@ export default {
             if ((s.tick -= dt) < 0) { s.tick = .08; k.G.fx?.ring?.(k.V(s.p.x, s.p.y + s.t * 5, s.p.z), 2 + s.t * 2, .3, '#ffd21f'); }
             return void (s.t > s.life && k.drop(s, true));
           }
-          if (!q?.alive || q.giantS !== s) return k.drop(s, true);
+          // going down in Zombies ends it, nobody stomps lying flat
+          if (!q?.alive || q.giantS !== s || k.G.zombies?.isDown(q)) return k.drop(s, true);
           s.p.copy(q.p);
           const moved = hypot(s.p.x - s.last.x, s.p.z - s.last.z);
           s.walk += min(moved, 3); s.last.copy(s.p);
           if (s.walk > 4.2 && q.ground !== false) {
-            s.walk = 0; k.sound('giant_step', s.p); shake(s.p, .35);
+            s.walk = 0; k.sound('giant_step', s.p, { own: s.by === k.G.me, vol: s.by === k.G.me ? .7 : 1 }); shake(s.p, .35);
             dustBang(k.V(s.p.x, s.p.y + .3, s.p.z), { r: 4 }, 0);
           }
           if (s.mine) {
@@ -427,7 +433,7 @@ export default {
           const q = k.G.players.get(s.by);
           if (!q || q.giantS !== s) return;
           q.giantS = null; q.giantT = 0; q.maxHp = q.king ? q.maxHp : 100; q.hp = min(q.hp, q.maxHp);
-          if (q.alive) { k.sound('giant_shrink', q.p); k.burst(k.smoke, k.V(q.p.x, q.p.y + 4, q.p.z), 18, 9, 6, () => ({ s: k.rr(.8, 1.6), grow: .4, c: '#fff6e8', c2: '#ffd21f', op: .8, life: k.rr(.4, .9), drag: 4 })); }
+          if (q.alive) { k.sound('giant_shrink', q.p, { own: q.id === k.G.me }); k.burst(k.smoke, k.V(q.p.x, q.p.y + 4, q.p.z), 18, 9, 6, () => ({ s: k.rr(.8, 1.6), grow: .4, c: '#fff6e8', c2: '#ffd21f', op: .8, life: k.rr(.4, .9), drag: 4 })); }
         },
       },
     },
@@ -611,7 +617,7 @@ export default {
           const R = 9, ending = s.t > s.life;
           // whoever I move goes up and round, and out again a moment later
           for (const t of k.G.targets()) {
-            if (!alive(s, t) || !mineToMove(t) || t.safe > k.G.time) continue;
+            if (!alive(s, t) || k.friend(s.by, t) || !mineToMove(t) || big(t) || t.safe > k.G.time) continue;
             const dx = t.p.x - s.p.x, dz = t.p.z - s.p.z, l = hypot(dx, dz) || .1;
             let c = s.caught.get(t.id);
             if (!c) { if (l > R || t.p.y > s.p.y + 12) continue; s.caught.set(t.id, c = { t: s.t, out: false }); }
@@ -627,7 +633,7 @@ export default {
             t.v.y = k.clamp((high - t.p.y) * 4, -6, 9); t.ground = false;
           }
           for (const v of cars()) {
-            if (v.dead || !k.G.vehicles.simulates(v)) continue;
+            if (v.dead || !k.G.vehicles.simulates(v) || v.driver && v.driver !== s.by && k.friend(s.by, k.G.players.get(v.driver) || {})) continue;
             const dx = v.p.x - s.p.x, dz = v.p.z - s.p.z, l = hypot(dx, dz) || .1;
             if (l > R || v.p.y > s.p.y + 9) continue;
             const ease = min(1, dt * 4);
@@ -691,7 +697,8 @@ export default {
   // it drops from the sky and waits for anybody at all
   mechdrop: {
     cd: .9, kick: 5, shake: .08, punch: .2, range: 45, hit: 100, total: 160, boom: 5, power: true,
-    fire(p, o, d, seed, mine) { k.add('mechdrop', p.id, mine, spot(p, o, d, 45), flat(d), seed); },
+    // a bot has no use for one over there: it calls its own down at its feet
+    fire(p, o, d, seed, mine) { const f = flat(d); k.add('mechdrop', p.id, mine, p.bot ? spot(p, o, k.V(f.x * 3.5, -2.4, f.z * 3.5).normalize(), 45) : spot(p, o, d, 45), f, seed); },
     shots: {
       mechdrop: {
         cap: 4, stays: true,
@@ -706,7 +713,7 @@ export default {
           g.add(pod);
         },
         start(s) {
-          s.life = 2.4; s.g.pod.scale.setScalar(small() ? .3 : 1);
+          s.life = small() ? 2.4 : 4.4; s.g.pod.scale.setScalar(small() ? .3 : 1);
           for (const n of ['body', 'leg', 'arm']) k.G.assets.want('mechdrop.' + n);
           k.sound('mechdrop_fall', s.p);
         },
@@ -717,15 +724,21 @@ export default {
           if (u >= 1 && !s.state) {
             s.state = 1; k.sound('mechdrop_land', s.p); shake(s.p, .7);
             dustBang(k.V(s.p.x, s.p.y + .3, s.p.z), { r: small() ? 2 : 7 }, 0);
-            if (s.mine) k.explode(k.V(s.p.x, s.p.y + 1.6, s.p.z), 5, 100, s.by, 'mechdrop', { knock: 1.5 });
+            if (s.mine) k.explode(k.V(s.p.x, s.p.y + 1.6, s.p.z), 5, 100, s.by, 'mechdrop', { knock: 1.5, safe: true });
             // only the host makes vehicles
-            if (k.G.isHost) k.G.vehicles?.spawn?.('mech', s.p.clone(), atan2(-s.d.x, -s.d.z));
+            if (k.G.isHost) k.G.vehicles?.spawn?.('mech', s.p.clone(), atan2(-s.d.x, -s.d.z), s.by);
             if (s.by === k.G.me) shout('Your mech', s.p);
           }
-          // the spawn has arrived by now: whoever stands on the spot climbs in
-          const q = k.G.players.get(s.by);
-          if (s.mine && s.state == 1 && s.t > 1.9 && q?.alive && hypot(q.p.x - s.p.x, q.p.z - s.p.z) < 8) { s.state = 2; k.G.vehicles?.enter?.(q); }
-          if (s.t > s.life) k.drop(s, true);
+          // whoever called it is pulled in, asked again until the machine has arrived
+          const q = k.G.players.get(s.by), inside = q && k.G.vehicles?.of?.(q.id);
+          if (inside && s.state == 1) s.state = 2;
+          if (s.mine && s.state == 1 && s.t > 1.9 && q?.alive && (s.ask = (s.ask ?? 0) - dt) < 0) { s.ask = .4; k.G.vehicles?.enter?.(q, true); }
+          if (s.t <= s.life) return;
+          if (s.state == 1 && q?.alive && q.id === k.G.me && !small()) {
+            const I = k.G.input;
+            k.G.ui?.toast?.(I?.touch ? 'Your mech is waiting' : 'Your mech is waiting, press ' + (I?.pad ? 'X' : I?.keyOf?.('use') || 'E'), '#ffcb1f');
+          }
+          k.drop(s, true);
         },
         draw(s) {
           const u = min(1, s.t / (small() ? .9 : 1.6));

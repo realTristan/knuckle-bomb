@@ -50,6 +50,7 @@ const has = k => P.st[k] > G.time;
 // players they own, so both sides give way. Call it before collide, which keeps the result out of walls.
 // Returns the player or vehicle that was bounced on.
 const ROOM = .5;
+// diving: in a ground slam, which lands on a car but not on a head. 'fist': the Giant's own, which bounces off nothing
 export function apart(p, dt, diving) {
   const v = p.v, s = p.scale || 1;
   let on = null;
@@ -62,7 +63,7 @@ export function apart(p, dt, diving) {
     if (c.dead || c.v.lengthSq() > 6) continue; // a moving one runs you over instead
     const K = c.K, x = -Math.sin(c.yaw) * K.len, z = -Math.cos(c.yaw) * K.len;
     for (let e = -1; e < 2; e += 2)
-      if (shove(p, c.p.x + x * e, c.p.z + z * e, p.p.y - c.p.y, K.rad * .85 + p.r * s, K.h - .5, p.h * s, e, dt)) on = c;
+      if (shove(p, c.p.x + x * e, c.p.z + z * e, p.p.y - c.p.y, K.rad * .85 + p.r * s, K.h - .5, p.h * s, e, dt) && diving != 'fist') on = c;
   }
   if (on) v.y = clamp(-v.y * .6, 8, 14);
   return on;
@@ -96,6 +97,10 @@ export function init(g) {
     // strength left in the arms, 1 to 0, and is this a run along a wall
     get arms() { return Math.max(0, 1 - a.climbT / strength()); },
     get onRun() { return a.wallRun !== 0; },
+    get atWall() { return a.wallT > 0; },
+    get pops() { return a.pops; },
+    // still flying from a fling (goals), and when a fling was last refused (js/status.js)
+    flung: 0, noFling: 0,
   };
   G.on('spawn', d => {
     if (d.id != G.me || !G.self()) return;
@@ -111,17 +116,21 @@ export function init(g) {
     death.p.copy(P.p);
     death.yaw = P.yaw;
     death.pitch = -.28;
+    death.own = 0;
     G.player.zoom = 0;
   });
   // effects others should see too
-  G.on('slam', d => slamLook(V(...d.p), d.k));
+  G.on('slam', d => slamLook(V(...d.p), d.k, d.r, d.id));
   G.on('slap', d => slapLook(V(...d.p)));
+  // my own dance is watched from outside for a moment
+  G.on('emote', d => { if (d.id === G.me) a.showT = G.time + 2.5; });
+  G.on('hurt', d => { if (d.id === G.me) a.showT = 0; });
 }
 
 export function reset(G, mode) {
   clean();
   death.on = false;
-  G.player.zoom = G.player.view.recoil = G.player.view.punch = 0;
+  G.player.zoom = G.player.view.recoil = G.player.view.punch = G.player.flung = G.player.noFling = 0;
   if (mode == 'menu' || !G.self()) return;
   P = G.self();
   const s = G.world?.spawns;
@@ -197,7 +206,7 @@ export function update(G, dt) {
     P.pitch = clamp(P.pitch + (h ? h.pitch : 0) + I.lookY * k, -1.54, 1.54);
     if (h && firing()) I.fire = true;
   }
-  if (has('dance')) P.yaw += .7 * dt;
+  if (has('dance') && !calm.matches) P.yaw += .7 * dt;
   if (P.yaw > Math.PI) P.yaw -= 2 * Math.PI;
   else if (P.yaw < -Math.PI) P.yaw += 2 * Math.PI;
   if (!isFinite(P.yaw + P.pitch)) P.yaw = P.pitch = 0;
@@ -265,7 +274,7 @@ function setSpeed(s) {
 function step(dt) {
   const I = G.input, v = P.v, s = P.scale || 1, grav = T.gravity * (G.grav ?? 1);
   const stunned = P.stun > 0, bubble = has('bubble'), dance = has('dance'), ice = has('ice') || !!G.world?.slick?.(P.p);
-  const ctl = stunned || bubble ? 0 : dance ? .35 : 1;
+  const ctl = stunned || bubble ? 0 : dance ? .35 : 1, iced = has('ice');
   if (stunned) P.stun -= dt;
   a.jump -= dt;
   a.slide -= dt;
@@ -286,7 +295,9 @@ function step(dt) {
   if (il > 1) { f /= il; r /= il; }
   wish.set(-sin * f + cos * r, 0, -cos * f - sin * r);
   const push = Math.min(1, il * ctl);
-  const jumpKey = !!I?.jump && ctl > 0;
+  const jumpKey = !!I?.jump && ctl > 0 && !iced;
+  // an ice block slides, and that is all: no jump, jet, climb or slam
+  if (iced) { a.jump = a.slam = 0; a.slide = Math.min(a.slide, 0); a.loose = .1; }
 
   const dry = !a.swim;
   a.swim = !bubble && !a.climbing && wet(P, a);
@@ -301,8 +312,9 @@ function step(dt) {
   if (h > T.cap) setSpeed(T.cap + (h - T.cap) * Math.exp(-7 * dt));
   v.y = clamp(v.y, -46, 36);
 
-  const on = apart(P, dt, a.slam > 0);
+  const on = apart(P, dt, P.giantS?.wind > 0 ? 'fist' : a.slam > 0);
   if (on) {
+    if (a.slam) slam(a.slam - P.p.y, s); // it comes down on the roof
     leave();
     a.jump = 0;
     a.jetHold = -.15;
@@ -678,18 +690,23 @@ function inBubble(dt) {
 const REACH = [[1, 0, 0], [1, 0, -1], [0, 0, -1], [1, 1, 0], [1, -1, 0], [0, 1, 0], [0, -1, 0], [1, 0, 1]];
 function fling() {
   P = G.self();
-  if (!P?.alive || !G.canPlay() || P.stun > 0 || has('bubble') || a.flingCd > 0) return false;
+  if (!P?.alive || !G.canPlay() || P.stun > 0 || has('bubble') || has('ice') || a.flingCd > 0) return false;
   const s = P.scale || 1, cp = Math.cos(P.pitch), look = V(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
   const eye = tmp.copy(P.p).setY(P.p.y + P.eye * s).clone(), cos = Math.cos(P.yaw), sin = Math.sin(P.yaw);
   let hit = null;
   if (a.charges > 0) for (const [f, r, u] of REACH) {
     dir.set(look.x * f + cos * r, look.y * f + u, look.z * f - sin * r).normalize();
-    hit = W.ray(eye, dir, T.flingReach);
+    hit = W.ray(eye, dir, T.flingReach * Math.max(1, s)); // a giant has long arms
     if (hit && !(hit.kind == 'bound' && hit.n.y < 0)) break;
     hit = null;
   }
   if (!hit) {
-    if (G.time > a.deny) { a.deny = G.time + .2; snd('tap', .25, 1.7); }
+    // nothing in reach is a small tick, no charge left is a dull one, and the pips shake
+    if (G.time > a.deny) {
+      a.deny = G.time + .2;
+      if (a.charges > 0) snd('tap', .25, 1.7);
+      else { G.player.noFling = G.time; snd('empty', .6, .7); }
+    }
     return false;
   }
   const n = hit.n, v = P.v, vn = look.dot(n);
@@ -709,7 +726,8 @@ function fling() {
   const side = (hit.p.x - P.p.x) * cos - (hit.p.z - P.p.z) * sin;
   a.hand = Math.abs(side) > .3 ? Math.sign(side) : -a.hand;
   handAt(hit.p, .24);
-  a.charges--;
+  G.player.charges = --a.charges;
+  G.player.flung = G.time + 2;
   a.flingCd = T.flingEvery;
   a.slam = a.climbT = 0;
   a.climbing = false;
@@ -752,6 +770,7 @@ function land(v, s) {
   a.pops = 0;
   P.fuel = Math.min(1, P.fuel + .15);
   P.stride = Math.round((P.stride || 0) / Math.PI) * Math.PI; // the next step starts from a planted foot
+  if (a.flingCd <= 0) G.player.flung = 0;
   if (a.slam) { slam(a.slam - P.p.y, s); return; }
   a.dipV -= clamp(v * .22, 0, 6);
   if (v > 5) snd('land', clamp(v / 24, .2, 1), rr(.9, 1.1));
@@ -762,26 +781,60 @@ function slam(drop, s) {
   a.slam = 0;
   a.slamT = 0;
   a.dipV -= 8;
-  const k = clamp(drop / 14, .25, 1), R = T.slamR * (.8 + k * .5) * s;
-  snd('land', 1, .6);
+  // a big one hits a little wider, not by its whole size
+  const k = clamp(drop / 14, .25, 1), R = T.slamR * (.8 + k * .5) * Math.min(s, 1.5);
   G.fx?.shake?.(.25 + k * .3);
   G.input?.rumble?.(.9, 180);
-  G.send('slam', { p: arr(P.p), k: +k.toFixed(2) });
+  G.send('slam', { id: P.id, p: arr(P.p), k: +k.toFixed(2), r: +R.toFixed(2) });
+  let got = 0;
   for (const t of G.targets()) {
     if (t == P || !t.alive) continue;
     const dx = t.p.x - P.p.x, dz = t.p.z - P.p.z, d = Math.hypot(dx, dz);
-    if (d > R || Math.abs(t.p.y - P.p.y) > 2.6) continue;
+    if (d > R || Math.abs(t.p.y - P.p.y) > 2.6 || slamWall(P.p, t.p)) continue;
     const near = 1 - d / R * .6, l = d || 1;
     G.rules?.hit?.(t, Math.round((12 + 20 * k) * near), {
       by: P.id, w: 'slam', head: false, dir: [dx / l, .6, dz / l], knock: (8 + 8 * k) * near,
     });
+    got++;
   }
+  got += slamCars(P, R, 20 + 40 * k);
+  if (!got) return;
+  G.hitstop(.07);
+  G.fx?.flash?.('#fff6e6', .12);
+  G.fx?.pop?.('Slam', V(P.p.x, P.p.y + 3 * s, P.p.z), 34, '#ffcb1f', true);
 }
-function slamLook(p, k) {
+// is there a wall between the one who slams and the one next to it
+const low = V(), to = V();
+export function slamWall(from, at) {
+  low.copy(from).y += 1;
+  to.copy(at).y += 1;
+  const l = to.sub(low).length();
+  if (l < 1.5) return false;
+  const h = G.world?.ray?.(low, to.divideScalar(l), l);
+  return !!h && h.t < l - .8;
+}
+export function slamCars(by, R, dmg) {
+  let got = 0;
+  for (const v of G.vehicles?.list || []) {
+    if (v.dead || Math.hypot(v.p.x - by.p.x, v.p.z - by.p.z) > R + v.K.rad || Math.abs(v.p.y - by.p.y) > 3.5) continue;
+    G.vehicles.hurt(v, Math.round(dmg), { by: by.id, w: 'slam' });
+    got++;
+  }
+  return got;
+}
+// what everybody sees and hears: r is how far it really reaches
+function slamLook(p, k, r, id) {
+  G.audio?.play?.('slam', { p, own: id == G.me, vol: .6 + .4 * k });
   const sea = surface();
-  if (sea - p.y > 1) { splash(p.x, p.z, .6 + k * .5); G.fx?.ring?.(p.setY(sea + .1), 5 + 3 * k, .5, '#ffffff', true); return; } // a cannonball
+  if (sea - p.y > 1) { splash(p.x, p.z, .6 + k * .5); G.fx?.ring?.(p.setY(sea + .1), r, .5, '#ffffff', true); return; } // a cannonball
+  const me = G.self();
+  if (id != G.me && me?.alive) {
+    const n = 1 - me.p.distanceTo(p) / (r * 3);
+    if (n > 0) G.fx?.shake?.(.35 * n);
+  }
   p.y += .12;
-  G.fx?.ring?.(p, 4 + 3 * k, .4, '#fff6e6', true);
+  G.fx?.ring?.(p, r, .4, '#fff6e6', true);
+  G.fx?.ring?.(p, r * .6, .7, '#54506a', true); // the cracked floor
   dust(p, 10, 6 + 4 * k);
   // bits of the floor fly up in a circle
   for (let i = 0, n = Math.round(8 + 12 * k); i < n; i++) {
@@ -843,9 +896,12 @@ function footsteps(dt) {
   if (!P.ground || a.sliding) return;
   const h = Math.hypot(P.v.x, P.v.z);
   if (h < .6) return;
-  const was = Math.floor(P.stride / Math.PI);
-  P.stride += h * dt * Math.PI / (1.05 + h * .125);
-  if (Math.floor(P.stride / Math.PI) != was) snd('step', clamp(h * .05, .1, .6), rr(.9, 1.1));
+  // the King is heavy: slower, deeper steps that shake the ground
+  const was = Math.floor(P.stride / Math.PI), king = P.king && !(P.giantT > G.time);
+  P.stride += h * dt * Math.PI / (1.05 + h * .125) / (king ? 1.5 : 1);
+  if (Math.floor(P.stride / Math.PI) == was) return;
+  snd('step', king ? 1 : clamp(h * .05, .1, .6), king ? rr(.5, .6) : rr(.9, 1.1));
+  if (king) G.fx?.shake?.(.1);
 }
 
 // camera motion is gentle, follows the animation state, and is off with shake at 0 or reduced motion
@@ -902,6 +958,17 @@ function camera(raw, dt) {
     cam.position.y += 10 * close - 3;
     P.third = P.giantSee = true;
   } else if (P.giantSee) P.third = P.giantSee = false;
+  // from the front, and back as soon as you move or shoot
+  if (a.showT > t && !(P.giantT > t) && P.alive && !G.input?.fire && Math.hypot(P.v.x, P.v.z) < 2) {
+    const yaw = P.yaw, out = dir.set(-Math.sin(yaw), .12, -Math.cos(yaw)).normalize(), hit = W.ray?.(cam.position, out, 6);
+    cam.position.addScaledVector(out, hit ? Math.max(1.5, hit.t - .4) : 5.5);
+    cam.position.y -= .5;
+    cam.rotation.set(-.08, yaw + Math.PI, 0, 'YXZ');
+    P.third = P.showing = true;
+  } else {
+    a.showT = 0;
+    if (P.showing) { P.showing = false; if (!(P.giantT > t)) P.third = false; }
+  }
   lens(a.fov * M + a.fx * M + G.player.view.punch * 6 * M);
   G.drone?.camera(cam);
   G.fx?.camera?.(cam);
@@ -921,17 +988,22 @@ function lens(add) {
 // dead: circle the spot and look at who did it
 function deadCam(raw) {
   const cam = G.cam, I = G.input, who = death.by && death.by != G.me ? G.players.get(death.by) : null;
-  if (!death.on) { death.on = true; death.t = 0; death.by = null; death.p.copy(P.p); death.yaw = P.yaw; death.pitch = -.28; }
+  if (!death.on) { death.on = true; death.t = 0; death.by = null; death.p.copy(P.p); death.yaw = P.yaw; death.pitch = -.28; death.own = 0; }
   P.jet = false;
   P.grab = null;
   P.move = 'air';
   death.t += raw;
-  if (I) death.pitch = clamp(death.pitch + I.lookY, -1.2, .4);
-  if (who && !I?.lookX) {
+  if (I) death.pitch = clamp(death.pitch + I.lookY, -1.2, .9);
+  // it turns to who did it, until I look around myself
+  death.own += Math.abs(I?.lookX || 0) + Math.abs(I?.lookY || 0);
+  if (who && !(death.own > .04)) {
     const to = Math.atan2(death.p.x - who.p.x, death.p.z - who.p.z);
     const d = Math.atan2(Math.sin(to - death.yaw), Math.cos(to - death.yaw));
     death.yaw += d * (1 - Math.exp(-3.5 * raw));
-  } else death.yaw += (calm.matches ? 0 : .35) * raw - (I?.lookX || 0);
+    // up or down to them as well, for a roof or a chopper
+    const up = clamp(Math.atan2(who.p.y - death.p.y, Math.hypot(who.p.x - death.p.x, who.p.z - death.p.z) || 1) - .2, -.9, .9);
+    death.pitch += (up - death.pitch) * (1 - Math.exp(-3.5 * raw));
+  } else death.yaw += (calm.matches || death.own > .04 ? 0 : .35) * raw - (I?.lookX || 0);
   const cp = Math.cos(death.pitch), eye = tmp.copy(death.p);
   eye.y += 2;
   dir.set(Math.sin(death.yaw) * cp, -Math.sin(death.pitch), Math.cos(death.yaw) * cp);

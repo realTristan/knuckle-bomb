@@ -1,6 +1,7 @@
 // A film studio: a western street, a space set and a castle set side by side in one big hall. Now and then a clapperboard
 // shuts, and painted walls drop into the floor while others rise. All of it follows the clock of the match and its seed.
 import { G, V } from '../core.js';
+import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { Plan, Batch, building, crateStack, rise, pad, tidy, newMap, spot, hash, cellAt, HALF, STATIC, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
@@ -229,6 +230,13 @@ export function match() {
   // bots: measured with all walls down, then those that are up are left out
   m.whole = f => { solid.forEach((on, i) => on && fill(i, false)); try { return f(); } finally { solid.forEach((on, i) => on && fill(i, true)); } };
   m.shut = (x, z) => WALLS.some((q, i) => solid[i] && x > q[0] - .5 && x < q[0] + q[2] + .5 && z > q[1] - .5 && z < q[1] + q[3] + .5);
+  // painted strips where a wall can rise. Those about to flash
+  const marks = WALLS.map(([x, z, w, d]) => {
+    const mat = new MeshBasicMaterial({ color: YEL, transparent: true, opacity: .22, depthWrite: false });
+    const o = new Mesh(new PlaneGeometry(w - .3, d - .3).rotateX(-Math.PI / 2), mat);
+    o.position.set(x + w / 2, .05, z + d / 2); m.root.add(o); (m.own ||= []).push(mat);
+    return o;
+  });
   let told = 0, seen = 0;
   m.tick = () => {
     const menu = G.mode == 'menu', t = menu ? 0 : G.time, q = scene(t), age = t - q.last;
@@ -240,6 +248,8 @@ export function match() {
       const on = was == up ? !!up : up ? age > .4 : age < .4;
       if (on != solid[i]) { solid[i] = on; fill(i, on); m.rev++; }
     }
+    const soon = !menu && q.next - t < 3, coming = soon ? LAYOUTS[(q.now + 1 + Math.floor(hash((G.chaos?.seed | 0) + 3, q.n) * 3)) % LAYOUTS.length] & ~LAYOUTS[q.now] : 0;
+    marks.forEach((o, i) => { o.material.opacity = coming >> i & 1 ? .55 + Math.sin(t * 14) * .35 : .22; });
     if (menu) return;
     if (q.next - t > 2) told = 0;
     else if (q.next - t < 1.1 && told != q.next && !G.screen) { told = q.next; board(q.n + 2); G.audio?.play?.('whistle', { own: true, vol: .6 }); }

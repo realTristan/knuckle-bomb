@@ -42,6 +42,8 @@ export function init(g, menu) {
     setTimeout(() => { if (G.screen == 'home') G.setScreen('adventure'); }, 0);
   });
 }
+export const restart = () => view?.restart();
+
 async function done() {
   state.running = false;
   const r = state.result;

@@ -7,7 +7,8 @@ import { paint } from '../names.js';
 import { KINDS } from './kinds.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
 let G, E = null, phase = '', wave = 0, tick = 0, called = 0;
-const chips = new Map(), at = V();
+const chips = new Map(), at = V(), lines = [];   // lines: banners waiting their turn
+let free = 0;
 const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const HEAD = svg('<path d="M12 3c4.6 0 7.600 3 7.800 6.900 2.800-.7 3.100 4.100.2 4.600-.7 4-3.900 6.500-8 6.500s-7.300-2.500-8-6.500c-2.900-.5-2.600-5.300.2-4.600C4.400 6 7.400 3 12 3Z"/><path fill="#1c1230" d="M6.300 10.200a2.600 2.600 0 1 1 5.200 0 2.600 2.600 0 1 1-5.200 0Zm7.700.6a1.500 1.500 0 1 1 3 0 1.500 1.500 0 1 1-3 0ZM7 15.200l10.200 1.300c-.9 2-2.700 2.900-5 2.800-2.500-.2-4.400-1.700-5.200-4.100Z"/><path d="M9 15.4l1 2.100 1.300-1.800ZM14 16l.7 1.900 1.300-1.6Z"/>', 'z-head');
 const LIFT = svg('<path d="M12 2l8 9h-4.500v5h-7v-5H4ZM4 18.5h16V22H4Z"/>', 'z-lift');
@@ -19,9 +20,16 @@ const hide = (e, v) => { if (e.hidden !== v) e.hidden = v; };
 const fill = (e, k) => { k = Math.round(Math.min(1, Math.max(0, k)) * 200) / 200; if (e._k !== k) { e._k = k; e.style.transform = `translateX(${(k - 1) * 100}%)`; } };
 const make = (c, html = '') => { const d = document.createElement('div'); d.className = c; d.innerHTML = html; d.hidden = true; return d; };
 
+// big news of a run, one after the other, so that none writes over another
+export function say(t, sub) { lines.push([t, sub]); tell(); }
+function tell() {
+  if (!lines.length || performance.now() < free) return;
+  free = performance.now() + 2600;
+  G.ui?.banner?.(...lines.shift());
+}
 export function init(g) {
   G = g;
-  G.on('zwave', e => G.ui?.banner?.(`Wave ${e.n}`));
+  G.on('zwave', e => { lines.length = 0; free = 0; say(`Wave ${e.n}`); });
   G.on('zdown', e => { const p = G.players.get(e.id); if (p && e.id !== G.me) G.ui?.banner?.(`${p.name} is down`); });
 }
 // ui.js makes the page after this file has started, so these wait for the first frame
@@ -42,7 +50,7 @@ function build() {
   Object.assign(E, {
     boss: q('.z-boss'), bossName: q('.z-boss b'), bossBar: q('.z-boss i'), wave: q('.z-wave'), count: q('.z-count'), left: q('.z-count b'),
     next: q('.z-next'), secs: q('.z-next b'), crew: q('.z-crew'), downT: q('.z-down>b'), downBar: q('.z-down .bar'), downFill: q('.z-down i'), say: q('.z-say'),
-    ring: q('.z-done'), helpT: q('.z-help>span:last-child'), arrows: [],
+    ring: q('.z-done'), ringBox: q('.z-ring'), helpT: q('.z-help>span:last-child'), arrows: [],
   });
   for (let i = 0; i < ARROWS; i++) {
     const a = make('z-mark', ARROW + '<i>' + HEAD + LIFT + DOOR + SHOP + '</i>');
@@ -55,12 +63,13 @@ function build() {
 
 export function update() {
   if (!E && !build()) return;
+  tell();
   const Z = G.zombies?.s, me = G.self();
   const on = !!Z && !!me && Z.phase != 'wait';
   hide(E.top, !on); hide(E.marks, !on || Z.phase == 'over' || G.phase != 'play');
   if (!on) { hide(E.edge, true); hide(E.down, true); hide(E.help, true); return; }
   const t = G.time, brk = Z.phase == 'break';
-  if (brk && phase == 'wave' && !areas.news()) G.ui?.banner?.(`Wave ${wave} cleared`);
+  if (brk && phase == 'wave' && !areas.news()) say(`Wave ${wave} cleared`);
   phase = Z.phase;
   if (phase == 'wave') wave = Z.wave;
   // the last three seconds of a break are counted down aloud
@@ -95,7 +104,8 @@ function crew(Z) {
       chips.set(p.id, c = { e, name: e.querySelector('b'), bar: e.querySelector('i') });
     }
     c.seen = true;
-    const down = p.id in Z.down, out = !down && !p.alive;
+    // with no lift left, down is as good as out
+    const down = p.id in Z.down && !G.zombies.spent(p), out = !down && (!p.alive || p.id in Z.down);
     if (c.was !== p.name) { c.was = p.name; c.name.textContent = p.name; paint(c.name, p.look, ''); }
     c.e.classList.toggle('down', down);
     c.e.classList.toggle('out', out);
@@ -110,12 +120,14 @@ function self(Z, me, t) {
   const down = G.me in Z.down, out = !down && !me.alive, show = (down || out) && Z.phase != 'over' && G.phase == 'play';
   hide(E.edge, !show); hide(E.down, !show);
   if (!show) return;
-  const lifted = down && Z.lift[G.me] > 0;
+  const lifted = down && Z.lift[G.me] > 0, spent = down && G.zombies.spent(me);
   set(E.downT, down ? 'You are down' : 'You are out');
-  hide(E.downBar, !down);
-  if (down) fill(E.downFill, 1 - (t - Z.down[G.me]) / BLEED);
+  hide(E.downBar, !down || spent);
+  // while somebody lifts, the bar is the lift
+  E.downBar.classList.toggle('up', lifted);
+  if (down) fill(E.downFill, lifted ? Z.lift[G.me] : 1 - (t - Z.down[G.me]) / BLEED);
   const back = me.backAt > t && Z.phase == 'wave' ? `Back in ${Math.ceil(me.backAt - t)}` : 'Back at the next break';
-  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : G.zombies.hardcore && Z.used?.[G.me] ? 'No second lift this wave' : 'Crawl to a friend');
+  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : spent ? 'No second lift this wave' : 'Crawl to a friend');
 }
 
 // standing by a friend who is down
@@ -127,7 +139,9 @@ function help(Z, me) {
   }
   hide(E.help, !best);
   if (!best) return;
-  set(E.helpT, d <= REACH * REACH ? `Lifting ${best.name}` : `Get close to lift ${best.name}`);
+  const spent = G.zombies.spent(best);
+  hide(E.ringBox, spent);
+  set(E.helpT, spent ? 'Out of lifts' : d <= REACH * REACH ? `Lifting ${best.name}` : `Get close to lift ${best.name}`);
   const k = Math.round(100 - Math.min(1, Z.lift[best.id] || 0) * 100);
   if (E.ring._k !== k) E.ring.style.strokeDashoffset = E.ring._k = k;
 }
@@ -138,7 +152,7 @@ function marks(Z) {
   used = 0;
   for (const id in Z.down) {
     const p = id !== G.me && G.players.get(id);
-    if (p) mark(p.p, true);
+    if (p && !G.zombies.spent(p)) mark(p.p, true);
   }
   if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) for (const z of G.zombies.list) if (z.alive) mark(z.p, false);
   const me = G.self(), door = me && areas.way(me);
@@ -169,7 +183,8 @@ function mark(p, friend, place) {
 }
 
 export function reset() {
-  phase = ''; wave = tick = called = 0;
+  phase = ''; wave = tick = called = free = 0;
+  lines.length = 0;
   if (!E) return;
   for (const k of ['top', 'edge', 'down', 'help', 'marks']) E[k].hidden = true;
   for (const c of chips.values()) c.e.remove();

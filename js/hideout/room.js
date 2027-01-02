@@ -43,7 +43,10 @@ export function init() {
     if (G.screen == 'den') G.setScreen(null);
     else if (G.canPlay() && G.den.mine) edit.open();
   });
+  G.on('noswap', () => { gunAsked = G.mode == 'den'; });
   G.on('shot', shot);
+  // Y on a gamepad
+  G.on('padkey', ({ i }) => { if (i == 3 && G.mode == 'den' && !G.screen && G.den.mine) edit.open(); });
   G.on('slap', d => { if (G.den.on && Array.isArray(d.p)) objs.forEach((o, i) => { if (Math.hypot(o.position.x - d.p[0], o.position.z - d.p[2]) < 1.9 && Math.abs(o.position.y - d.p[1]) < 3) use(i); }); });
   G.on('screen', ({ s }) => { if (s != 'den') edit.closed(); });
 }
@@ -264,6 +267,14 @@ function move(o, dt) {
 }
 const inside = (a, p) => p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1;
 
+let gunAsked = false, saidAt = -9;
+function noGun() {
+  if (G.time >= saidAt && G.time - saidAt < 3) return;
+  saidAt = G.time;
+  G.ui?.toast?.('Guns are in the shooting corner', '#ffcb1f');
+  G.fx?.pop?.('Guns here', V((RANGE.x0 + RANGE.x1) / 2, 2.6, (RANGE.z0 + RANGE.z1) / 2), 34, '#ffcb1f', true);
+}
+
 export function update(dt) {
   if (!map) return;
   const t = G.time, me = G.self(), deco = G.screen == 'den';
@@ -282,6 +293,9 @@ export function update(dt) {
 
   // a gun only in the shooting corner
   const armed = !!me && !deco && inside(RANGE, me.p) && me.p.y < 2;
+  // trying to shoot anywhere else says where that works
+  if (me && !armed && !deco && G.canPlay() && (G.input?.fireHit || gunAsked)) noGun();
+  gunAsked = false;
   if (me) {
     if (!armed && me.w) { held = me.w; me.w = ''; }
     else if (armed && !me.w) me.w = me.load.includes(held) ? held : me.load[0];
@@ -322,6 +336,8 @@ export function update(dt) {
   const show = !G.screen;
   if (hud.hidden == show) hud.hidden = !show;
   if (decorate.hidden == G.den.mine) decorate.hidden = !G.den.mine;
+  const key = decorate.querySelector('kbd'), name = G.input?.pad ? 'Y' : 'B';
+  if (key.textContent != name) key.textContent = name;
   const c = G.online ? String(G.net?.code || '') : '';
   if (code.lastChild.textContent != c) code.lastChild.textContent = c;
   if (code.hidden == !!c) code.hidden = !c;
