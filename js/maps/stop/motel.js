@@ -187,12 +187,12 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   // ---------- laundry: drums, one still turning, and a sock pile
   for (const z of [28.6, 31, 33.4]) b.thing('zmotel_washer', -90.3, 0, z, Math.PI / 2, 1, z == 31 ? '#9fe8d0' : CREAM);
   post(-90.3, 29.8, .75, 1.8); post(-90.3, 32.2, .75, 1.8);
-  b.thing('zmotel_socks', -86.9, 0, 34.4, Math.PI * .75);
+  b.thing('zmotel_socks', -88.9, 0, 34.9, Math.PI * .75, .9);
 
   // ---------- the ice machine, burst, with somebody's legs in it
   b.thing('zmotel_icebox', -72.4, 0, 31.6, Math.PI);
   const ice = new Batch(); word(ice, ice, 'ICE', 0, 0, .2, SKYBLUE);
-  const sign = group(-72.4, 1.65, 30.82, ice.mesh(glow)); sign.rotation.y = Math.PI; root.add(sign);
+  const sign = group(-72.4, 1.65, 30.72, ice.mesh(glow)); sign.rotation.y = Math.PI; root.add(sign);
   b.thing('zmotel_cubes', -73.1, 0, 30.1, .3).thing('zmotel_cubes', -71.4, 0, 29.8, 2.9, .85).thing('zmotel_cubes', -72.5, 0, 29.4, 5, .6);
   post(-73.2, 31.6, 1, 2.6); post(-71.6, 31.6, 1, 2.6);
 

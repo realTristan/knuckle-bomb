@@ -146,14 +146,15 @@ const washer=()=>{
   P(U(.08,Sp([-.62,1.68,.3],.19),Sp([-.34,1.72,.42],.13),Sp([-.78,1.6,.45],.11),Sp([.55,1.66,.1],.14)),'#eafcff',{cl:.8})];
 };
 const socks=()=>{
- const sock=(x,y,z,a,c,i)=>{const F=Xf(Tu(.05,[[-.36,0,0],[.06,.02,0],[.2,.01,.08],[.2,0,.36]],[.12,.12,.15,.13]),[x,y,z],[0,a,i%2?.15:-.12]);
-  return[P(F,c,{cs:.8}),P(Xf(El([-.38,0,0],[.07,.15,.15]),[x,y,z],[0,a,i%2?.15:-.12]),i%2?DARK:PALE,{cs:.8})]};
- return[P(El([0,.08,0],[.72,.22,.72]),PLUM_),
-  ...[[-.55,.18,.35,.4,RED],[.45,.17,.55,2.2,AQUA],[.62,.2,-.3,3.7,GOLD],[-.5,.2,-.45,5.3,PALE],[0,.36,.1,1.4,'#7fbf5a'],[.15,.38,-.35,4.4,RED],[-.28,.4,-.05,3,AQUA]]
-   .flatMap(([x,y,z,a,c],i)=>sock(x,y,z,a,c,i)),
+ const shape=[[-.16,.5],[.16,.5],[.16,-.02],[.2,-.14],[.44,-.2],[.52,-.34],[.44,-.47],[.14,-.48],[-.12,-.34],[-.16,-.1]];
+ // flat on the heap, each at its own angle: cuff and toe in another colour
+ const sock=([x,y,z,a,c,d])=>{const F=Poly(shape,.07,.05),put=f=>Xf(Xf(f,[0,0,0],[-PI/2,0,0]),[x,y,z],[0,a,0]);
+  return[P(put(F),c,{cs:.8}),P(put(In(.008,Of(F,.015),U(0,Bx([0,.42,0],[.3,.07,.3],.01),Sp([.52,-.34,0],.17)))),d,{nl:1,cs:.6})]};
+ return[P(El([0,.06,0],[.5,.14,.5]),PLUM_),
+  ...[[-.45,.08,.3,.4,RED,PALE],[.5,.09,.4,2.3,AQUA,GOLD],[.45,.1,-.4,3.9,GOLD,RED],[-.45,.11,-.35,5.4,PALE,RED],[.02,.24,.12,1.3,'#7fbf5a',PALE],[.05,.37,-.12,4.4,RED,GOLD],[-.15,.5,.05,2.9,AQUA,PALE]].flatMap(sock),
   // one of them watches
-  P(U(0,two(s=>Sp([s*.11-.05,.6,.3],.1))),PALE,{cl:1,cs:.6}),P(U(0,two(s=>Sp([s*.1-.05,.6,.39],.045))),DARK,{cs:.5,nl:1}),
-  P(El([-.05,.47,.22],[.3,.17,.22]),'#9a6cc0',{cs:.8})];
+  P(U(.1,El([.08,.62,.06],[.24,.17,.22]),El([.1,.6,.27],[.15,.09,.14])),'#9a6cc0',{cs:.8}),
+  P(U(0,two(s=>Sp([s*.1+.08,.76,.16],.095))),PALE,{cl:1,cs:.6}),P(U(0,two(s=>Sp([s*.09+.08,.76,.245],.043))),DARK,{cs:.5,nl:1})];
 };
 // ---------- the ice machine, with the man who went head first for ice
 const icebox=()=>{
@@ -218,11 +219,10 @@ const tubhand=()=>{
 
 // ---------- the top of the motel wall: rounded tiles on a ledge, two metres
 const coping=()=>{
- const tiles=[[-1,.08]];
- for(const c of[-.66,0,.66])tiles.push([c-.31,.08],[c-.24,.27],[c-.09,.37],[c+.09,.37],[c+.24,.27],[c+.31,.08]);
- tiles.push([1,.08],[1,0],[-1,0]);
- return[P(Bx([0,.05,0],[1.01,.07,.49],.03),'#f3e3c8',{nl:1}),
-  P(Poly(tiles,.43,.035),TEAL,{cl:.6})];
+ const tiles=[[-1,0],[-1,.1]];
+ for(const c of[-.5,.5])tiles.push([c-.45,.1],[c-.28,.36],[c+.28,.36],[c+.45,.1]);
+ tiles.push([1,.1],[1,0]);
+ return[P(Poly(tiles,.47,.05),TEAL,{cl:.6,cs:1.5})];
 };
 const wallcat=()=>[
  P(U(.12,El([0,.28,-.08],[.27,.3,.34]),El([0,.62,.12],[.24,.21,.2]),two(s=>Cp([s*.13,.72,.1],[s*.21,.96,.08],.09,.015)),two(s=>Cp([s*.1,.3,.16],[s*.11,.04,.24],.08,.075))),'#3d3054',{cl:.3}),
@@ -233,25 +233,21 @@ const wallcat=()=>[
 // ---------- the walls between the areas: post, board over the gate, and what bars it
 const gatepost=()=>[
  P(U(.08,Bx([0,2.45,0],[.25,2.4,.46],.1),Bx([0,.17,0],[.34,.19,.54],.08),Bx([0,4.86,0],[.33,.12,.52],.08)),IRON_,{cl:.3,cf:(x,y,z)=>y<.9+.14*sin(x*17+z*11)?'#8a5a58':IRON_}),
- P(U(0,[1.2,2.55,3.9].map(y=>two(s=>Sp([0,y,s*.46],.1)))),GREY,{m:1,cs:.9}),
  P(El([0,5.08,0],[.2,.17,.2]),'#a6ff5c',{e:1})];
 const gateboard=()=>{
  const F=U(.06,Bx([0,0,0],[2.95,.62,.22],.16),two(s=>Sp([s*2.95,0,0],.34)));
  return[P(F,'#3a2c52',{cl:.2}),
   P(U(0,two(s=>Cp([-2.7,s*.62,0],[2.7,s*.62,0],.1))),RUSTY,{cl:.4}),
-  P(U(0,two(s=>Sp([s*2.95,0,.31],.14)),two(s=>Sp([s*2.95,0,-.31],.14))),GOLD,{m:1,cl:.6,cs:.8}),
   // a skull keeps count
   P(U(.08,El([0,.82,0],[.3,.24,.2]),Bx([0,.64,0],[.17,.1,.15],.06)),PALE,{cl:.3}),
   P(U(0,two(s=>two(t=>El([s*.11,.82,t*.17],[.08,.09,.06])))),DARK,{cs:.8,nl:1})];
 };
 const shut=()=>{
- const sheet=(i,h)=>Xf(Su(.02,Bx([0,h/2,0],[.6,h/2,.07],.03),Cp([0,.2,.16],[0,h,.16],.1),Cp([0,.2,-.16],[0,h,-.16],.1),Xf(Bx([0,0,0],[.26,.26,.3],.02),[i%2?.5:-.45,h,0],[0,0,.78])),[-1.86+i*1.24,0,0],[0,0,(i-1.5)*.02]);
- const beam=(s,f,w)=>Cp([-s*2.4,.5,f],[s*2.4,3.9,f],w,w);
- return[P(U(0,sheet(0,3.9),sheet(2,3.9)),'#8d7f88',{m:1,cl:.2,cs:1.6}),P(U(0,sheet(1,4.2),sheet(3,4.2)),'#9a5236',{cl:.2,cs:1.6}),
-  P(U(0,beam(1,.28,.15),beam(-1,.31,.15)),'#b57d52',{cs:1.2}),P(U(0,beam(1,-.28,.15),beam(-1,-.31,.15)),'#96603f',{cs:1.2}),
-  P(U(0,Sp([0,2.2,.46],.15),Sp([0,2.2,-.46],.15)),GOLD,{m:1})];
+ const sheet=(i,h)=>Xf(Bx([0,h/2,0],[.6,h/2,.09],.03),[-1.86+i*1.24,0,0],[0,0,(i-1.5)*.02]);
+ const beam=(s,f)=>Xf(Bx([0,0,0],[2.95,.15,.09],.04),[0,2.2,f],[0,0,s*.615]);
+ return[P(U(0,sheet(0,3.9),sheet(2,3.9)),'#8d7f88',{m:1,cl:.2,cs:2}),P(U(0,sheet(1,4.2),sheet(3,4.2)),'#9a5236',{cl:.2,cs:2}),
+  P(U(0,beam(1,.28),beam(-1,.31)),'#b57d52',{cs:1.5}),P(U(0,beam(1,-.28),beam(-1,-.31)),'#96603f',{cs:1.5})];
 };
-
 // ---------- junkyard: a car flattened on the wall
 const wallcar=()=>{
  const body=U(.14,Bx([0,.32,0],[1.72,.2,.52],.17),Xf(Bx([0,0,0],[.75,.2,.46],.16),[-.25,.62,0],[0,0,-.06]),El([1.35,.45,0],[.42,.18,.5]));
@@ -262,13 +258,12 @@ const wallcar=()=>{
   P(U(0,two(t=>El([1.72,.37,t*.26],[.07,.1,.12]))),'#ffe9a0',{e:1,cs:.7})];
 };
 // ---------- junk
-const spring=()=>[P(Tu(.01,Array.from({length:25},(_,i)=>[-.4+i*.033,.22+sin(i*PI/4)*.17,cos(i*PI/4)*.17]),.052),GREY,{m:1,cl:.6,cs:.8}),
- P(U(0,El([-.43,.22,0],[.06,.22,.22]),El([.43,.22,0],[.06,.22,.22])),RUSTY,{cl:.3})];
+const spring=()=>[P(Tu(.01,Array.from({length:17},(_,i)=>[-.4+i*.05,.22+sin(i*PI/4)*.17,cos(i*PI/4)*.17]),.052),GREY,{m:1,cl:.6,cs:.8}),];
 const fender=()=>{
  const F=Su(.04,In(.04,To([0,0,0],[0,0,1],.5,.15),Bx([0,.4,0],[.9,.38,.22],.02)),Cy([0,0,-.4],[0,0,.4],.46,.02));
  return[P(F,'#4f8f8c',{cl:.5,cf:(x,y,z)=>x<-.3+.1*sin(y*25)?RUSTY:'#4f8f8c'}),P(El([.3,.52,.14],[.12,.1,.08]),'#ffe9a0',{cl:1,cs:.7})];
 };
-const sink=()=>[P(Su(.04,Bx([0,.18,0],[.44,.18,.32],.12),El([0,.36,.02],[.32,.17,.22])),PALE,{cl:.6,cf:(x,y,z)=>y<.1+.05*sin(x*13)?'#a9977f':PALE}),
+const sink=()=>[P(Su(.04,Bx([0,.18,0],[.44,.18,.32],.12),El([0,.36,.02],[.32,.17,.22])),PALE,{cl:.6,cs:1.5}),
  P(Tu(.04,[[0,.3,-.26],[0,.58,-.26],[0,.6,-.08],[0,.5,-.05]],.05),STEEL_,{m:1,cl:1,cs:.7}),
  P(El([0,.22,.02],[.08,.03,.06]),DARK,flatp)];
 // a fat tyre flat on the ground that throws you up, with a hubcap face in it
@@ -374,13 +369,13 @@ const THINGS={
  towel:[towel,300,{cell:.022}],pants:[pants,500,{cell:.017}],shirt:[shirt,200,{cell:.015}],bulb:[bulb,70,{cell:.014,ink:.015}],
  deskbell:[deskbell,450,{cell:.008,ink:.01}],keys:[keys,1200,{cell:.022,ink:.018}],suitcases:[suitcases,800,{cell:.018}],
  opensign:[signboard(1.9,.85,.08,'#6d466c',4),400,{cell:.03}],coldboard:[signboard(4.3,.95,.13,'#6d466c',5),600,{cell:.05}],
- washer:[washer,1100,{cell:.022}],socks:[socks,800,{cell:.022}],icebox:[icebox,1500,{cell:.032,ink:.03}],cubes:[cubes,450,{cell:.018}],
+ washer:[washer,1100,{cell:.022}],socks:[socks,1100,{cell:.017,ink:.022}],icebox:[icebox,1500,{cell:.032,ink:.03}],cubes:[cubes,450,{cell:.018}],
  stovepipe:[stovepipe,350,{cell:.02}],
  mastboard:[mastboard(1.7,4.8,1),700,{cell:.08,ink:.045}],mastbar:[mastboard(3.8,1.2),600,{cell:.07,ink:.045}],star:[star,900,{cell:.035}],
  tub:[tub,700,{cell:.028}],tubhand:[tubhand,600,{cell:.014,ink:.016}],
- coping:[coping,130,{cell:.022,ink:.03}],wallcat:[wallcat,400,{cell:.018}],
- gatepost:[gatepost,240,{cell:.05,ink:.04}],gateboard:[gateboard,380,{cell:.04}],shut:[shut,300,{cell:.035,ink:.04}],
- wallcar:[wallcar,300,{cell:.035,ink:.03}],spring:[spring,220,{cell:.02}],fender:[fender,130,{cell:.022}],sink:[sink,200,{cell:.022}],
+ coping:[coping,70,{cell:.03,ink:.03}],wallcat:[wallcat,400,{cell:.018}],
+ gatepost:[gatepost,120,{cell:.05,ink:.04}],gateboard:[gateboard,240,{cell:.04}],shut:[shut,240,{cell:.035,ink:.04}],
+ wallcar:[wallcar,230,{cell:.035,ink:.03}],spring:[spring,130,{cell:.02}],fender:[fender,130,{cell:.022}],sink:[sink,120,{cell:.022}],
  bouncer:[bouncer,900,{cell:.035,ink:.03}],magnet:[magnet,1300,{cell:.04,ink:.035}],hookcar:[hookcar,1700,{cell:.035,ink:.035}],
  presspost:[presspost,550,{cell:.07,ink:.045}],pressbeam:[pressbeam,600,{cell:.07,ink:.045}],presshead:[presshead,1700,{cell:.05,ink:.04}],
  beacon:[beacon,250,{cell:.022}],lens:[lens,120,{cell:.02}],hubcap:[hubcap,280,{cell:.014,ink:.018}],headlamp:[headlamp,200,{cell:.012,ink:.018}],
