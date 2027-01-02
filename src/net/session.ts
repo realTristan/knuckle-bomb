@@ -75,6 +75,7 @@ export interface Session {
   had?: number;
   shut?: number;
   hiAt?: number;
+  ticked?: number;
   tell?: boolean;
   hid?: number;
   dirty?: boolean;

@@ -16,6 +16,19 @@ export function tick() {
     return;
   }
   const t = now();
+  // Careful: a page that hung while building a map counted that time against the host and went to the menu, with the
+  // syncs still waiting to be read. Time in which this page did nothing is not the other side's silence
+  const hung = S.ticked ? t - S.ticked - 0.5 : 0;
+  S.ticked = t;
+  if (hung > 1.5) {
+    S.t0 += hung;
+    if (!G.isHost) {
+      S.syncAt += hung;
+    }
+    if (S.shut) {
+      S.shut += hung;
+    }
+  }
   // a line can die without closing (dead wifi). In every kind of room, not only a 1v1
   if (!document.hidden) {
     S.tr.check?.();

@@ -50,13 +50,18 @@ export function peer(id) {
 // The game as it stands. Too big for its schema, it would be a broken message and the newcomer would get nothing,
 // so the parts that matter least are left out
 function whole() {
-  const d = { world: G.world?.state?.() ?? null, mods: collect() };
+  const d = { world: G.world?.state?.() ?? null, mods: collect() },
+    fits = (o) => CONTROL.init(JSON.parse(JSON.stringify(o))) !== undefined;
+  if (fits(d)) {
+    return d;
+  }
+  console.warn('init does not fit its schema: ' + JSON.stringify(d).length + ' characters');
+  const less = { world: d.world, mods: { ...d.mods } };
   for (const k of ['den', 'party', 'props', 'weapons', 'powers', 'vehicles']) {
-    if (CONTROL.init(JSON.parse(JSON.stringify(d)))) {
-      break;
+    delete less.mods[k];
+    if (fits(less)) {
+      return less;
     }
-    console.warn('init too big, left out: ' + k);
-    delete d.mods[k];
   }
   return d;
 }

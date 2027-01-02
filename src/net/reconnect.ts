@@ -122,6 +122,8 @@ export async function takeSeat() {
     return false;
   }
   G.setScreen('duel');
+  // the rematch may draw any map, also when the seat is gone and this becomes a plain join
+  Promise.all([G.maps.all?.(), G.variants.all?.()]).catch(() => {});
   const w = newWish();
   for (let i = 0; i < 9; i++) {
     status('again');
