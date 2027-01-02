@@ -21,7 +21,7 @@
 .cr-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px 14px;border:3px solid var(--ink);border-radius:16px;background:var(--panel);color:#fff}
 .cr-step i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);background:var(--soft);font:400 16px/1 var(--big);font-style:normal}
 .cr-step.open i{background:var(--yel);color:var(--ink)}
-.cr-step.done i{background:#7cf08a}.cr-step i svg{width:22px;height:22px}
+.cr-step.cr-ok i{background:#7cf08a}.cr-step i svg{width:22px;height:22px}
 .cr-step h3{font:400 16px/1.2 var(--big);overflow-wrap:anywhere}
 .cr-in{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
 .cr-in .cr-row{align-self:stretch}.cr-in .cr-note{margin:0;text-align:left}

@@ -103,7 +103,7 @@ function levels() {
   );
 }
 function step(n: number, title: string, done: boolean, open: boolean, ...kids) {
-  const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' done' : '')),
+  const s = el('div', 'cr-step' + (open ? ' open' : '') + (done ? ' cr-ok' : '')),
     dot = el('i', '', String(n));
   if (done) {
     dot.innerHTML = TICK;
@@ -210,7 +210,12 @@ function applying(link: string) {
     next.disabled = !r.handle;
   };
   input.oninput = read;
-  input.onkeydown = (e) => e.key == 'Enter' && next.click();
+  // Careful: a handler that gives back false throws the key away, so nothing could be typed
+  input.onkeydown = (e) => {
+    if (e.key == 'Enter') {
+      next.click();
+    }
+  };
   read();
   const seen = has && (copied || c.at > 0);
   const handle = c?.handle.startsWith('UC') ? 'your channel' : '@' + c?.handle;
