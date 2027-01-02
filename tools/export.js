@@ -73,7 +73,7 @@ const CORE=['banana','piano','crate','goldban','jet'];
 const packOf=k=>LETTER?gunOf(k):CORE.includes(k)?'core':/^[mt]\d+_\d+$/.test(k)?'m'+k.slice(1):/^arm.r([4-9]|_[6-9]|_\d\d)$/.test(k)?'arm'+k.slice(5):/^(minigun|rpg|sniper|shotgun)\d$/.test(k)?k:/^beast/.test(k)?'beast':/^zombie_/.test(k)?'zombie':/^pw[A-Z]/.test(k)?'power':'match';
 
 // a lighter index list over the same vertices, for bodies and things far away
-const farTris=(k,t)=>/^(beast|zombie_)/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
+const farTris=(k,t)=>/^beast\w*_body$/.test(k)?2200:/^beast\w*_head$/.test(k)?3000:/^beast\w*_jaw$/.test(k)?1200:/^beast_saw$/.test(k)?4200:/^(beast|zombie_)/.test(k)?0:k=='jet'?900:/^m\d/.test(k)?2600:/^t\d/.test(k)?/_(3|1\d)$/.test(k)?1000:600:/^(arm.r|fishA|fishB|star|moon|arc|wing|ball|planet)/.test(k)||t<2000?0:/^(minigun|rpg|sniper|shotgun)\d/.test(k)?2600:Math.round(t*.3);
 function far(S,m,d){
  const want=farTris(m.key,m.t/3);if(!want)return null;
  const n=m.n,P=new Float32Array(n*3),p=new Int16Array(d.p.buffer.slice(d.p.byteOffset,d.p.byteOffset+d.p.length)),bones=d.si?12:0,step=6+bones,A=new Float32Array(n*step);

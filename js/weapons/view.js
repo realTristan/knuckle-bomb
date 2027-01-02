@@ -65,9 +65,11 @@ function front(g){
 
 // ---- arms. Forearm and hand along +z, palm down
 function dress(look){
-  const key=(look.char|0)+'.'+(look.fit|0);if(worn===key)return;worn=key;
+  // the Sawman has hands of its own
+  const own=G.horror?.on&&G.horror.s?.kind=='saw'&&G.horror.s.monster===G.me&&G.horror.s.phase!='wait'?'beast_arm':'';
+  const key=(look.char|0)+'.'+(look.fit|0)+own;if(worn===key)return;worn=key;
   for(const q of[L,R])if(q){rig.remove(q);q.dispose?.()}
-  L=front(G.assets.arm('L',look.char|0,look.fit|0));R=front(G.assets.arm('R',look.char|0,look.fit|0));rig.add(L,R);
+  L=front(G.assets.arm('L',look.char|0,look.fit|0,own));R=front(G.assets.arm('R',look.char|0,look.fit|0,own));rig.add(L,R);
 }
 // hand = where the palm goes, elbow = where the arm comes from, roll turns the palm
 function putArm(q,hand,elbow,roll,grip){
@@ -80,7 +82,7 @@ function putArm(q,hand,elbow,roll,grip){
 
 // ---- the gun in the hands
 function setGun(w,skin){
-  const A=G.assets,key=w+skin+A.has(w);if(gunKey===key&&gun)return;
+  const A=G.assets,key=w+skin+A.has(w)+!!G.horror?.on;if(gunKey===key&&gun)return;
   if(gun){hold.remove(gun);hold2.clear()}
   gunKey=key;
   gun=A.gun(w,skin);gun.skin=skin;
