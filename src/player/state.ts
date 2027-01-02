@@ -44,6 +44,7 @@ export function clean() {
     jetHold: 0,
     jumped: false,
     sliding: false,
+    landSlide: false,
     slideCd: 0,
     slam: 0,
     slamT: 9,

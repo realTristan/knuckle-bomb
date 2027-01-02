@@ -16,7 +16,7 @@ import { duelFrame } from './duel.ts';
 import { UI } from './state.ts';
 import { board, still } from './scoreboard.ts';
 import { ending, placeToast } from './messages.ts';
-import { ARM, nearby, rideFrame, tipFrame } from './ride.ts';
+import { ARM, nearby, rideFrame, teaching, tipFrame } from './ride.ts';
 import { KEY, POW, short } from './tables.ts';
 
 function ammoOf(p) {
@@ -205,7 +205,7 @@ export function hudFrame(raw) {
     tipFrame(I, !!h || !E.toast.hidden);
   }
   // what the weapon in hand does, the first time. Only one line at a time over the weapons
-  hints.frame(UI.$low, me, !!h || !E.ride.hidden || !E.toast.hidden || !E.tips.hidden, cap);
+  hints.frame(UI.$low, me, !!h || teaching || !E.toast.hidden || !E.tips.hidden, cap);
   holds.frame(me, cap);
 }
 

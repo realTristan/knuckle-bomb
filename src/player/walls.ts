@@ -38,7 +38,7 @@ export function climb(dt, s) {
     pull(s);
   }
   const k = Math.sin(a.climbP),
-    down = S.P.pitch < -0.7;
+    down = S.P.pitch < -1.15; // nearly at my feet: a glance at the street below must not slide me off
   const up = down ? -T.climbDown : T.climbUp * (0.8 + 0.4 * k * k);
   // what speed is left from a jump is kept
   v.y = v.y > up && !down ? Math.max(up, v.y - T.gravity * 0.6 * dt) : lerp(v.y, up, 1 - Math.exp(-22 * dt));

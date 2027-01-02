@@ -36,6 +36,7 @@ export function teleport(p, yaw) {
     S.P.yaw = yaw;
   }
   S.P.pitch = 0;
+  S.P.sink = 0;
   S.P.fuel = 1;
   S.P.grab = null;
   S.P.grabHand = 'R';

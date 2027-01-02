@@ -10,7 +10,8 @@ export const UP = V(0, 1, 0);
 const a = V(),
   b = V();
 
-export const eyeOf = (p, out) => out.set(p.p.x, p.p.y + p.eye * p.scale, p.p.z);
+// p.sink: how far my camera sits from the standing eye (slide, landing dip, stairs; player/camera.ts). Shots start there.
+export const eyeOf = (p, out) => out.set(p.p.x, p.p.y + p.eye * p.scale + (p.sink || 0), p.p.z);
 export const centre = (p, out) => out.set(p.p.x, p.p.y + 1.35 * p.scale, p.p.z);
 export const on = (p, k) => (p.st[k] || 0) > G.time;
 // a monke inside a vehicle is shielded by it
@@ -67,6 +68,13 @@ const BODY = [
   [1.05, 0.68],
   [0.5, 0.55],
 ];
+// a monke in a slide sits low: head at 1.6, not 2.3
+const SLIDING = [
+  [1.05, 0.66],
+  [0.7, 0.68],
+  [0.4, 0.55],
+];
+export const headAt = (p) => p.top || (p.move == 'slide' ? 1.6 : 2.3);
 export function rayPlayer(o, d, p, pad, out) {
   // a part of something big (G.extra) is one ball
   if (p.ball) {
@@ -76,9 +84,9 @@ export function rayPlayer(o, d, p, pad, out) {
   }
   // some zombies are shaped otherwise: balls [height, radius, side], top = where the head is (zombies/kinds.js)
   const s = p.scale;
-  let t = ball(o, d, p.p.x, p.p.y + (p.top || 2.3) * s, p.p.z, (p.headR || 0.7) * s + pad),
+  let t = ball(o, d, p.p.x, p.p.y + headAt(p) * s, p.p.z, (p.headR || 0.7) * s + pad),
     head = t >= 0;
-  for (const [y, r, x = 0] of p.balls || BODY) {
+  for (const [y, r, x = 0] of p.balls || (p.move == 'slide' ? SLIDING : BODY)) {
     const u = ball(
       o,
       d,
@@ -127,7 +135,7 @@ export function gap(p, pl) {
     return Math.max(0, Math.hypot(p.x - pl.p.x, p.y - pl.p.y - 1.35 * pl.scale, p.z - pl.p.z) - pl.ball);
   }
   const s = pl.scale,
-    y = clamp(p.y, pl.p.y + 0.5 * s, pl.p.y + 2.3 * s);
+    y = clamp(p.y, pl.p.y + 0.5 * s, pl.p.y + headAt(pl) * s);
   return Math.max(0, Math.hypot(p.x - pl.p.x, p.y - y, p.z - pl.p.z) - 0.66 * s);
 }
 // nearest monke to chase. Prefers what is in front when a direction is given

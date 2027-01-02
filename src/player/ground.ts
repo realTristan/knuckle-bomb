@@ -46,7 +46,7 @@ export function onGround(dt, push, ice, stunned) {
 
   // slide: a fresh press, or still holding it when landing fast
   const hold = !!G.input?.slide && !stunned;
-  if (!a.sliding && hold && (a.slide > 0 || (a.groundT < 0.03 && h > 8)) && (push > 0.2 || h > 3)) {
+  if (!a.sliding && hold && (a.slide > 0 || a.landSlide || (a.groundT < 0.03 && h > 8)) && (push > 0.2 || h > 3)) {
     a.sliding = true;
     a.slide = 0;
     if (a.slideCd <= 0 && h < T.slideMax) {
@@ -63,6 +63,7 @@ export function onGround(dt, push, ice, stunned) {
       h = Math.hypot(v.x, v.z);
     }
   }
+  a.landSlide = false;
   if (a.sliding && (!hold || h < 5)) {
     a.sliding = false;
   }

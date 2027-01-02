@@ -1,4 +1,4 @@
-// Help lines of the HUD: what stands close by, the keys of a ride (shown on the first ride of each kind), and the
+// Help lines of the HUD: what stands close by, the keys of a ride (first three rides; "Get out" always), and the
 // one-at-a-time tips of the very first match (gone for good once save.taught is set).
 
 import * as hints from '../hints.ts';
@@ -59,14 +59,18 @@ export function rideFrame(car) {
   if (car !== UI.rideOf) {
     UI.rideOf = car;
     rideT = 0;
-    // the first ride of a kind shows its keys, one after the other. Kart chaos teaches its own (js/variants/kart.js)
-    if (car && !G.surface && hints.once('ride_' + car.kind)) {
+    // the first three rides of a kind show its keys, one after the other. How to get out stays up for good.
+    // Kart chaos teaches its own (js/variants/kart.js)
+    E.ride.innerHTML = '';
+    tips = 0;
+    if (car && !G.surface) {
+      const keys = hints.upTo('ride_' + car.kind, 3)
+        ? [...(RIDE[car.kind]?.() || []), [[G.input?.pad ? 'Y' : KEY('reload')], 'Horn']]
+        : [];
+      const out = G.variant?.locked ? [] : [[[KEY('use')], 'Get out']];
+      tips = keys.length;
       rideT = now;
-      E.ride.innerHTML = [
-        ...(RIDE[car.kind]?.() || []),
-        [[G.input?.pad ? 'Y' : KEY('reload')], 'Horn'],
-        ...(G.variant?.locked ? [] : [[[KEY('use')], 'Get out']]),
-      ]
+      E.ride.innerHTML = [...keys, ...out]
         .map(([k, n]) => `<span hidden>${k.map(cap).join('')}<b>${n}</b></span>`)
         .join('');
     }
@@ -74,15 +78,19 @@ export function rideFrame(car) {
   if (car) {
     startP.copy(me.p);
   }
-  const at = rideT ? Math.floor((now - rideT) / 2200) : -1,
-    on = !!car && at >= 0 && at < E.ride.children.length;
+  const at = Math.floor((now - rideT) / 2200),
+    on = !!car && E.ride.children.length > (at < tips ? 0 : tips);
+  teaching = on && at < tips;
   H(E.ride, !on);
   if (on) {
     for (const [i, s] of [...E.ride.children].entries()) {
-      H(s, i != at);
+      H(s, i != at && i < tips);
     }
   }
 }
+/** True while the keys of a ride are being shown; the lone "Get out" keeps nothing else waiting. */
+export let teaching = false;
+let tips = 0;
 // what stands close by: its name and what it does. Only a vehicle has a key, the rest (key '') is walked into
 export function nearby() {
   if (G.vehicles?.of?.(me.id)) {
