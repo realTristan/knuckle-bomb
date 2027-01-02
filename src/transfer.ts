@@ -210,6 +210,13 @@ function ask(d) {
   no.focus({ preventScroll: true });
 }
 
+// one control on or back, round and round
+export function walk(box: HTMLElement, by: number) {
+  const l = [...box.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea')].filter((b) => b.offsetWidth),
+    i = l.indexOf(document.activeElement as HTMLElement);
+  l.at((Math.max(i, 0) + by) % l.length)?.focus();
+}
+
 /** The Move button and its panel. */
 export function init(g, menu) {
   G = g;
@@ -221,6 +228,7 @@ export function init(g, menu) {
   panel.querySelector('.gl-x').onclick = () => open(false);
   panel.addEventListener('click', (e) => {
     if (e.target == panel) {
+      G.audio?.ui?.('back');
       open(false);
     }
   });
@@ -232,8 +240,12 @@ export function init(g, menu) {
       if (panel.hidden) {
         return;
       }
-      // the arrows stay in here
+      // the arrows stay in here. A gamepad has no Tab, its arrows walk the same way
       if (e.code.startsWith('Arrow')) {
+        if (!e.isTrusted) {
+          e.preventDefault();
+          walk(panel, e.code == 'ArrowUp' || e.code == 'ArrowLeft' ? -1 : 1);
+        }
         return e.stopImmediatePropagation();
       }
       if (e.code == 'Tab') {

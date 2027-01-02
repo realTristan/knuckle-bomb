@@ -31,7 +31,7 @@ import { cleanSave, names, otherTab, roll, typed } from './ui/save.ts';
 import { $, H, nick, tint } from './ui/dom.ts';
 import { UI } from './ui/state.ts';
 import { E, build } from './ui/build.ts';
-import { lostPicture } from './ui/pause.ts';
+import { goesOn, lostPicture } from './ui/pause.ts';
 import { applySet, choose, device, showPicks, sounds } from './ui/settings.ts';
 import { banner, noPower, splat, toast } from './ui/messages.ts';
 import { ask, back, bunch, lobby } from './ui/screens.ts';
@@ -192,6 +192,7 @@ export function update(_g, _dt) {
   const raw = G.raw;
   device();
   UI.early = false;
+  goesOn();
   if (UI.toastT && performance.now() > UI.toastT) {
     UI.toastT = 0;
     H(E.toast, true);

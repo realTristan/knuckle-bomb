@@ -169,7 +169,9 @@ export function leaveNet() {
   UI.note = '';
   try {
     G.net?.leave?.();
-  } catch {}
+  } catch (e) {
+    console.warn(e);
+  }
 }
 
 // the first time: what are you playing with? Then on to what you pressed
