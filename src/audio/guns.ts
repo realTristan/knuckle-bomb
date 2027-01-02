@@ -38,7 +38,7 @@ import {
 } from './blocks.ts';
 import { makeRoom, release, semi, sweep, voice } from './engine.ts';
 import { S } from './recipes.ts';
-import { FAR, LIM, LOUD, PRIO, REACH } from './levels.ts';
+import { FAR, LIM, LOUD, PRIO, REACH, TRIM } from './levels.ts';
 import { st } from './state.ts';
 
 const GROUP = { Shotguns: 'heavy', Launchers: 'heavy', 'Throw and punch': 'blunt', Sprayers: 'wet' };
@@ -186,6 +186,9 @@ export function perform(recipe, key, name, vol, pan, cutoff, pitch, bus, own = t
   st.cur.key = key;
   st.cur.near = vol;
   st.cur.own = own;
+  // turned down after the priority is set: a quieter shout is not a less important one
+  st.cur.out.gain.value *= TRIM[name] ?? 1;
+  st.cur.send.gain.value *= TRIM[name] ?? 1;
   st.X.voices.push(st.cur);
   try {
     recipe();

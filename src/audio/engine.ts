@@ -28,7 +28,8 @@ export const MAX_VOICES = 28,
   MAX_SOURCES = 130,
   CEILING = 0.82,
   GUNS = 0.55,
-  SIDE = 0.5;
+  SIDE = 0.5,
+  BANG = 1.35;
 export const PEN = [0, 2, 4, 7, 9];
 /** Pitch factor of n semitones. */
 export const semi = (n) => 2 ** (n / 12);
@@ -68,6 +69,8 @@ export function build(ctx) {
   comp.attack.value = 0.006;
   comp.release.value = 0.12; // slow enough for the first crack of a shot
   comp.connect(tame);
+  // explosions go past the compressor: they are the loudest and fullest thing there is, the soft ceiling alone holds them
+  e.bang = gain(BANG, tame);
   const dc = ctx.createBiquadFilter();
   dc.type = 'highpass';
   dc.frequency.value = 24;

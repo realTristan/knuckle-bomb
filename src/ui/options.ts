@@ -114,8 +114,8 @@ export function drawOpts() {
   done.dataset.snd = 'back';
   done.dataset.o = 'done';
   top.append(el('h3', '', 'Match settings'));
-  for (const [k, [name, modes, line]] of Object.entries(options.SWITCHES)) {
-    if (modes.includes(mode) && (!o.kind || options.KINDS[o.kind].has.includes(k))) {
+  for (const [k, [name, , line]] of Object.entries(options.SWITCHES)) {
+    if (options.shows(k, mode, o.kind, pub ? 'all' : o.rule)) {
       const l = el('label', 'slide tog'),
         i = el('input');
       i.type = 'checkbox';

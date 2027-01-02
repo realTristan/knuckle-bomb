@@ -4,7 +4,8 @@
 // Careful: a new event that is silently missing on the other screen was usually dropped here or in guard.ts: check
 // schema/rooms.ts (HOST_ONLY, ZOMBIE_ONLY, HORROR_*, MATCH_ONLY, DUEL_ONLY) and DEN_OK.
 
-import { G } from '../core.ts';
+import { G, GUNS } from '../core.ts';
+import { bring } from '../duel/loadout.ts';
 import { EVENTS, HORROR_ONLY, HORROR_TOO, NOT_ZOMBIE, ZOMBIE_ONLY, MATCH_ONLY, DUEL_ONLY } from './schema.ts';
 import { S, now, OWN, horror, zombie, duelish, cup } from './session.ts';
 import { named } from './control.ts';
@@ -36,7 +37,12 @@ function unarmed(t: string, d) {
       return true;
     }
   }
-  const own = duelish() && t === 'shot' && G.rules?.duel?.load;
+  const D = duelish() && t === 'shot' ? G.rules?.duel : null;
+  // everybody's own guns: any that fits in a loadout, so no streak item
+  if (D?.load.length && bring(D.rule)) {
+    return !GUNS.includes(d.w);
+  }
+  const own = D?.load;
   return Array.isArray(own) && own.length > 0 && !own.includes(d.w);
 }
 // what has to be noted before the event runs. false: drop it
