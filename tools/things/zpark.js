@@ -422,6 +422,6 @@ const THINGS={
  arm:[arm,600,{cell:.06,ink:.045}],
  busstop:[busstop,550,{cell:.035,ink:.035}],
  satchel:[satchel,600,{cell:.03,ink:.03}],
- crayon1:[()=>crayon(.62),130,{cell:.035,ink:.025}],
- crayon2:[()=>crayon(.98),100,{cell:.045,ink:.025}],
+ crayon1:[()=>crayon(.62),90,{cell:.055,ink:.025}],
+ crayon2:[()=>crayon(.98),200,{cell:.045,ink:.025}],
 };
