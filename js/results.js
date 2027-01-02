@@ -5,6 +5,7 @@ import { V, clamp } from './core.js';
 import { showMonke, BANANA } from './locker.js';
 import * as rewards from './rewards.js';
 import * as career from './career.js';
+import * as trophyui from './trophyui.js';
 import * as stats from './stats.js';
 import * as mastery from './mastery.js';
 import * as fights from './fights.js';
@@ -389,7 +390,7 @@ export function frame(raw) {
 function beats(was, t) {
   const passed = x => was < x && t >= x;
   if (passed(HEAD)) { root.classList.add('s1'); G.audio?.play?.('boom', { own: 1, vol: .35, pitch: 1.5 }); }
-  if (passed(CARDS)) { root.classList.add('s2'); G.rsHold = false; }
+  if (passed(CARDS)) { root.classList.add('s2'); G.rsHold = false; if ($('.zh-won', root)) G.audio?.play?.('crown', { own: 1 }); }
   if (passed(STAMP)) {
     root.classList.add('s3');
     if ($('.newrec', root)) { G.audio?.play?.('crown', { own: 1 }); G.fx?.shake?.(.25); }
@@ -440,7 +441,8 @@ export function show() {
   career.panel($('.rankbox', earn));
   goalsui.results(earn);
   mastery.results(earn, BANANA);
-  earn.hidden = !$('.mine', earn).childElementCount && $('.rankbox', earn).hidden && !$('.gl-res', earn) && !$('.ms-news', earn);
+  trophyui.results(earn, career.justWon());
+  earn.hidden = !$('.mine', earn).childElementCount && $('.rankbox', earn).hidden && !$('.gl-res', earn) && !$('.ms-news', earn) && !$('.zh-res', earn);
   const more = $('[data-act=again]', root);
   // a 1v1 has its rematch online too, both press it
   more.hidden = G.online && !duel;

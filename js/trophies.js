@@ -17,3 +17,31 @@ export const TROPHIES = [null,
   { mode: 'horror', kind: 'entry', name: 'Dead channel', by: 'horBeast', n: 1, how: 'Win a round as the monster' },
   { mode: 'horror', kind: 'skin', name: 'Blood moon', by: 'horHard', n: 1, how: 'Win on Hard' },
 ];
+export const HEAD = 'Zombies and Horror';
+export const MODE_NAMES = { zombie: 'Zombies', horror: 'Horror' };
+const BY = ['esc', 'escHard', 'escCore', 'hor', 'horBeast', 'horHard'], KEPT = 8;
+// w is d.won. games: the last ones counted, so that none counts twice
+export const clean = w => ({
+  ...Object.fromEntries(BY.map(k => [k, Math.min(1e4, Math.max(0, Math.floor(+w?.[k] || 0)))])),
+  games: (Array.isArray(w?.games) ? w.games : []).filter(g => typeof g == 'string' && /^\w{1,24}$/.test(g)).slice(-KEPT),
+});
+// the game open in two tabs: no number gets smaller
+export function merge(mine, other) {
+  const a = clean(mine.won), b = clean(other.won);
+  for (const k of BY) a[k] = Math.max(a[k], b[k]);
+  a.games = [...new Set([...a.games, ...b.games])].slice(-KEPT);
+  mine.won = a;
+}
+export const have = (w, i) => Math.min(TROPHIES[i].n, w?.[TROPHIES[i].by] | 0);
+export const done = (w, i) => have(w, i) >= TROPHIES[i].n;
+// the next one to get in this mode, 0 when all are
+export const next = (w, mode) => Math.max(0, TROPHIES.findIndex((t, i) => t?.mode == mode && !done(w, i)));
+// a game was won: keys as in BY. What that just opened
+export function count(d, keys, game) {
+  const w = d.won = clean(d.won);
+  if (!keys.length || w.games.includes(game)) return [];
+  const open = TROPHIES.map((t, i) => i).filter(i => i && !done(w, i));
+  for (const k of keys) w[k]++;
+  w.games = [...w.games, game].slice(-KEPT);
+  return open.filter(i => done(w, i));
+}

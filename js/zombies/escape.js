@@ -796,5 +796,5 @@ export function init(g, a) {
   G.on('zride', onRide);
   G.on('zesc', onEsc);
   addEventListener('pointerdown', onTap, true);
-  G.escape = { camera, way, result, control, model };
+  G.escape = { camera, way, result, control, model, get seed() { return S?.s; } };
 }
