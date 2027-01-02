@@ -10,9 +10,9 @@ const Cy=(a,b,r0,rd=.03,r1=r0)=>{const d=b.map((v,i)=>v-a[i]),L=Math.hypot(...d)
 const To=(c,n,R,r)=>{const l=Math.hypot(...n);n=n.map(v=>v/l);return mk((x,y,z)=>{x-=c[0];y-=c[1];z-=c[2];const t=x*n[0]+y*n[1]+z*n[2],p=Math.sqrt(Math.max(0,x*x+y*y+z*z-t*t))-R;return Math.sqrt(p*p+t*t)-r},BB(c.map(v=>v-R-r),c.map(v=>v+R+r)))};
 const Pl=(n,h)=>{const l=Math.hypot(...n);return mk((x,y,z)=>(x*n[0]+y*n[1]+z*n[2])/l-h,[-inf,-inf,-inf,inf,inf,inf])};
 const smin=(a,b,k)=>{if(k<=0)return a<b?a:b;const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
-const U=(k,...f)=>{f=f.flat();const b=[0,1,2].map(i=>Math.min(...f.map(q=>q.b[i]))).concat([3,4,5].map(i=>Math.max(...f.map(q=>q.b[i]))));return mk((x,y,z)=>{let m=99;for(let i=0;i<f.length;i++){const q=f[i];if(bd(q.b,x,y,z)>m+k)continue;m=smin(m,q.d(x,y,z),k)}return m},b.map((v,i)=>i<3?v-k*.3:v+k*.3))};
-const Su=(k,a,...f)=>{f=f.flat();return mk((x,y,z)=>{let m=a.d(x,y,z);for(const q of f)m=-smin(-m,q.d(x,y,z),k);return m},a.b)};
-const In=(k,a,...f)=>{f=f.flat();return mk((x,y,z)=>{let m=a.d(x,y,z);for(const q of f)m=-smin(-m,-q.d(x,y,z),k);return m},a.b.map((v,i)=>i<3?Math.max(v,...f.map(q=>q.b[i])):Math.min(v,...f.map(q=>q.b[i]))))};
+const U=(k,...f)=>{f=f.flat(9);const b=[0,1,2].map(i=>Math.min(...f.map(q=>q.b[i]))).concat([3,4,5].map(i=>Math.max(...f.map(q=>q.b[i]))));return mk((x,y,z)=>{let m=99;for(let i=0;i<f.length;i++){const q=f[i];if(bd(q.b,x,y,z)>m+k)continue;m=smin(m,q.d(x,y,z),k)}return m},b.map((v,i)=>i<3?v-k*.3:v+k*.3))};
+const Su=(k,a,...f)=>{f=f.flat(9);return mk((x,y,z)=>{let m=a.d(x,y,z);for(const q of f)m=-smin(-m,q.d(x,y,z),k);return m},a.b)};
+const In=(k,a,...f)=>{f=f.flat(9);return mk((x,y,z)=>{let m=a.d(x,y,z);for(const q of f)m=-smin(-m,-q.d(x,y,z),k);return m},a.b.map((v,i)=>i<3?Math.max(v,...f.map(q=>q.b[i])):Math.min(v,...f.map(q=>q.b[i]))))};
 const Of=(a,r)=>mk((x,y,z)=>a.d(x,y,z)-r,a.b.map((v,i)=>i<3?v-r:v+r));
 const Di=(a,fn,m=.03)=>mk((x,y,z)=>a.d(x,y,z)+fn(x,y,z),a.b.map((v,i)=>i<3?v-m:v+m));
 const Xf=(f,p=[0,0,0],r=[0,0,0],s=1)=>{const M=new T.Matrix4(),q=r.isQuaternion?r:new T.Quaternion().setFromEuler(new T.Euler(...r,'XYZ'));M.compose(V(...p),q,V(s,s,s));const e=M.clone().invert().elements,B=new T.Box3(V(f.b[0],f.b[1],f.b[2]),V(f.b[3],f.b[4],f.b[5])).applyMatrix4(M);return mk((x,y,z)=>f.d(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14])*s,[B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z])};

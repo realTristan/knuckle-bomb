@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toon, inkMat } from './toon.js';
 import { ALL, GEARS, drawn } from './skins/index.js';
 import { unpack } from './unpack.js';
+import { download } from './download.js';
 import { ASSETS as A } from './assets.data.js';
 import fits from './avatars.data.js';
 import { G, WEAPONS, FITS, meshFit } from './core.js';
@@ -58,31 +59,6 @@ for (const S of [A, ...GEARS]) for (const k in S.mesh) {
 // a pause that also works in a background tab, where timers are slowed down
 const pause = (() => { const c = new MessageChannel(), q = []; c.port1.onmessage = () => q.shift()?.(); return () => new Promise(r => { q.push(r); c.port2.postMessage(0); }); })();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function download(p) {
-  for (let i = 0; ; i++) try {
-    p.got = 0;
-    // a line that goes quiet for 15 seconds counts as broken
-    const stop = new AbortController();
-    let quiet = setTimeout(() => stop.abort(), 15000);
-    try {
-      const r = await fetch(new URL('js/data/' + p.file, document.baseURI), { signal: stop.signal });
-      if (!r.ok || !r.body) throw Error('http ' + r.status);
-      const read = r.body.getReader(), parts = [];
-      for (;;) {
-        const { done, value } = await read.read();
-        if (done) break;
-        clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 15000);
-        parts.push(value); p.got += value.length;
-      }
-      if (p.got != p.size) throw Error('got ' + p.got + ' of ' + p.size + ' bytes');
-      // unzipped by the browser, off the main thread
-      return new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    } finally { clearTimeout(quiet); }
-  } catch (e) {
-    if (i == 3) throw Error('could not load ' + p.file + ': ' + e.message);
-    await sleep(400 * 3 ** i);
-  }
-}
 const half = THREE.DataUtils.toHalfFloat, FLIES = new Set(['warhead', 'boomerangB', 'jamB', 'nukeB', 'bee', 'toast', 'plungerB', 'discoB', 'fistB']);
 function fill(kit, b) {
   const { n, mx } = kit, u = unpack(b, kit.at, kit), P = new Uint16Array(n * 4), at = (a, norm) => new THREE.BufferAttribute(a, 4, norm);

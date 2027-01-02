@@ -42,6 +42,8 @@ One file, `js/maps/<id>.js`, and its name and picture in `list.js`. It is fetche
 | `own` | materials made for this map, thrown away with it |
 | `after(m)` | once the blocks stand |
 
+Lamps, trees, signs, furniture: sculpted things, `b.thing(name, x, y, z)` with the packs named in `export const SCULPTS = [...]`, see js/things.js and tools/things.
+
 The floor is at y 0 everywhere. Without `deep` that is also true under water: who falls in stands on it, gets bitten and is thrown back. `m.signs` can hold decoration: `{ hold: [blockAt(...)], on: true, want: true, obj, still: 1 }` is gone when those blocks are.
 
 ## Deep water

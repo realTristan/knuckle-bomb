@@ -3,7 +3,7 @@
 // bought (zbought), and everybody keeps the same books, so anybody can go on as the host.
 import * as THREE from 'three';
 import { V, arr, clamp, pick, rr, WEAPONS } from '../core.js';
-import { Batch, mats } from '../world/build.js';
+import { Batch, mats, thing, decor } from '../world/build.js';
 import { specials } from '../guns/index.js';
 import { KINDS } from './kinds.js';
 import { gone } from './moves.js';
@@ -36,7 +36,7 @@ const MEDKIT = 8, KIT = 9, DECOY = 10, TURBO = 11, SAUCE = 12;
 const TRAPS = [4, 5, 6, 7, DECOY];   // which good each kind of trap is
 const SHELVES = [['me', 'Me'], ['up', 'Upgrades'], ['trap', 'Traps']];
 const FUSE = 12, LURE = 20;
-let G, api, group = null, map = null, glow = null;
+let G, api, group = null, map = null;
 let from = null;               // still: the keys were let go since it opened
 let given = null, at = null, machine = null, shutter = null, eyes = [], post = null, slots = [], boughtT = -9;
 let S = fresh(), ui = null, open = false, sel = 0, hinted = null, botT = 0;
@@ -94,7 +94,7 @@ function room(v) {
   let top = -1;
   for (let i = 0; i < 12; i++) {
     const yaw = i * Math.PI / 6, s = [-2, -1, 0, 0, 1, 2].reduce((q, d) => q + clear[(i + d + 12) % 12], 0) * 2 + Math.cos(yaw - Math.atan2(h.x - v.x, h.z - v.z)) * 3;
-    if (s > top) { top = s; v.yaw = yaw; }
+    if (s > top) { top = s; v.yaw = yaw + Math.PI; }
   }
   return 60 + top * 2 + clear.reduce((a, b) => a + b) - Math.hypot(h.x - v.x, h.z - v.z) * .8;
 }
@@ -241,58 +241,42 @@ function bots() {
 }
 
 // ---------- traps ----------
-const mesh = (b, cast = true) => b.mesh(mats.decor, cast);
+// sculpted in tools/things/shop.js
 function makeTrap(k, level = 0) {
   const o = new THREE.Group(), b = new Batch(), parts = [];
-  const add = (batch, x = 0, y = 0, z = 0) => { const m = mesh(batch); m.position.set(x, y, z); o.add(m); parts.push(m); return m; };
+  const add = (name, x = 0, y = 0, z = 0, to = o) => { const m = name ? thing('shop_' + name) : new THREE.Group(); m.position.set(x, y, z); to.add(m); parts.push(m); return m; };
   if (k == 0) {
-    b.box('#5a4a6a', 3.4, .14, 3.4, 0, .07, 0, .05);
-    for (const [x, z] of [[-1.55, -1.55], [1.55, -1.55], [-1.55, 1.55], [1.55, 1.55]]) b.cyl('#ffcb1f', .14, .18, .16, x, .18, z, .03, 8);
-    const s = new Batch();
-    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) s.cyl('#dfe6f2', 0, .2, .75, x * .95, .38, z * .95, .035, 7);
-    add(s);
+    b.thing('shop_spikes_bed', 0, 0, 0);
+    add('spikes');
   } else if (k == 1) {
-    b.box('#6b5560', 4, .12, 4, 0, .06, 0, .05);
-    for (const z of [-1.2, 0, 1.2]) b.box('#241a38', 3.2, .03, .16, 0, .13, z, 0);
-    for (const [x, z] of [[-.9, -1.2], [.9, 0], [-.6, 1.2]]) {
-      const s = new Batch();
-      s.cyl('#cfd8ea', .62, .62, .07, 0, 0, 0, .035, 18); s.cyl('#ee2f78', .18, .18, .16, 0, 0, 0, .025, 10);
-      for (let i = 0; i < 10; i++) { const a = i * .628; s.box('#cfd8ea', .22, .06, .16, Math.cos(a) * .68, 0, Math.sin(a) * .68, .025, -a + .5); }
-      add(s, x, .24, z);
-    }
+    b.thing('shop_saws_bed', 0, 0, 0);
+    for (const [x, z] of [[-.9, -1.2], [.9, 0], [-.6, 1.2]]) add('saw', x, .24, z);
   } else if (k == 2) {
-    for (const x of [-2.7, 2.7]) {
-      b.cyl('#c9543d', .34, .42, .5, x, .25, 0, .05, 10); b.cyl('#8d93a8', .18, .18, 2.2, x, 1.5, 0, .04, 9); b.ball('#ee2f78', .3, x, 2.75, 0, .05);
-      for (const y of [.8, 1.5, 2.2]) b.cyl('#ffcb1f', .12, .16, .26, x - Math.sign(x) * .24, y, 0, .025, 8, [0, 0, Math.sign(x) * Math.PI / 2]);
-    }
-    b.beam('#8d93a8', .12, [-2.7, 2.9, 0], [2.7, 2.9, 0], .04, 8); b.box('#241a38', 5.4, .06, .6, 0, .03, 0, 0);
+    for (const s of [-1, 1]) b.thing('shop_burner', s * 2.7, 0, 0, -s * Math.PI / 2);
+    b.thing('shop_arch', 0, 0, 0).thing('shop_grill', 0, 0, 0);
   } else if (k == 4) {
-    // an inflatable banana with shades, on a little stage
-    b.cyl('#ee2f78', 1, 1.15, .22, 0, .11, 0, .05, 14); b.cyl('#4be1ff', .72, .72, .06, 0, .25, 0, .03, 14);
-    const m = new Batch();
-    m.cyl('#ffdf1f', .42, .52, 1.5, 0, .75, 0, .06, 12); m.ball('#ffdf1f', .42, 0, 1.5, 0, .06); m.cyl('#a8741f', .09, .14, .3, 0, 1.98, 0, .04, 8);
-    m.box('#241a38', .68, .18, .12, 0, 1.46, .4, .025); m.box('#ee2f78', .34, .12, .08, 0, 1.08, .47, .025);
-    for (const x of [-1, 1]) { m.beam('#ffdf1f', .13, [x * .4, .95, 0], [x * .95, 1.65, 0], .05, 8); m.ball('#fff6e6', .18, x * .98, 1.7, 0, .04); }
-    add(m, 0, .28, 0);
+    // it dances as a whole, and its arms on their own
+    b.thing('shop_stage', 0, 0, 0);
+    const m = add('', 0, .26);
+    m.add(thing('shop_decoy'));
+    for (const s of [1, -1]) add('decoy_arm', s * .36, 1.8, .05, m).rotation.y = s < 0 ? Math.PI : 0;
+    swing(parts, Math.PI / 2);
   } else {
-    for (let i = 0; i < 3; i++) { const a = i * 2.094; b.beam('#b57d52', .09, [Math.cos(a) * .8, 0, Math.sin(a) * .8], [0, 1.1, 0], .04, 6); }
-    b.cyl('#8d93a8', .2, .26, .2, 0, 1.15, 0, .04, 10);
-    const h = new Batch();
-    h.cyl('#4f8fbf', .42, .34, .62, 0, .3, 0, .05, 12); h.cyl('#77829a', .46, .46, .08, 0, .64, 0, .03, 12);
-    h.beam('#6d6a80', .13, [0, .3, .2], [0, .3, 1.25], .04, 9); h.cyl('#ee2f78', .17, .17, .16, 0, .3, 1.25, .03, 9, [Math.PI / 2, 0, 0]);
-    h.ball('#fff6e6', .13, -.18, .42, .36, .025); h.ball('#241a38', .055, -.18, .42, .48, 0); h.ball('#ffcb1f', .16, 0, .74, 0, .03, .7);
-    h.box('#a8582a', .3, .36, .24, .44, .24, -.05, .035, [0, 0, -.25]);
-    // turbo: a golden crest and more pipes
-    for (let i = 0; i < level; i++) { const x = i ? -.26 : .26; h.cyl('#ffcb1f', 0, .14, .42, 0, .92 + i * .04, -.2 - i * .24, .03, 6); h.beam('#ffcb1f', .08, [x, .16, .2], [x, .16, 1.1], .03, 7); }
-    add(h, 0, 1.22, 0);
+    b.thing('shop_turret_legs', 0, 0, 0);
+    const h = add('turret', 0, 1.22);
+    // turbo: more barrels and pipes, then a golden crest and fire
+    for (let i = 1; i <= level; i++) h.add(thing('shop_turbo' + i));
   }
-  o.add(mesh(b));
+  o.add(b.mesh(mats.decor, true));
   o.userData = { parts, level, t: 0, shot: 0, hit: 0, snd: 0, lure: null };
   return o;
 }
+// one arm up, one down, and the other way round
+const swing = (parts, s) => parts.slice(1).forEach((a, i) => { a.rotation.z = -1.05 + Math.sin(s + i * Math.PI) * 1.05; });
 function drop(o) {
   o.removeFromParent();
-  o.traverse(c => c.geometry?.dispose());
+  // the shapes of things are shared
+  o.traverse(c => { if (!c.geometry?.userData.thing) c.geometry?.dispose(); });
 }
 const A = V(), B = V();
 // what stands on this screen follows from the list
@@ -377,7 +361,8 @@ function decoy(t, o, dt) {
   u.lure.alive = live;
   const left = live ? Math.max(D.at, t.at) + FUSE - G.time : FUSE, s = performance.now() / 1000 * (left < 3 ? 16 : 7);
   m.rotation.set(0, Math.sin(s * .5) * 1.2, live ? Math.sin(s) * .35 : 0);
-  m.position.y = .28 + (live ? Math.abs(Math.sin(s)) * .35 : 0);
+  m.position.y = .26 + (live ? Math.abs(Math.sin(s)) * .35 : 0);
+  swing(u.parts, live ? s : Math.PI / 2);
   m.scale.setScalar(left < 3 ? 1 + (3 - left) * .14 + Math.sin(s * 2) * .05 : 1);
   if (!live || dt <= 0) return;
   if ((u.snd -= dt) <= 0) { u.snd = 1.6; G.audio?.play?.('disco', { p: q, vol: .6 }); G.fx?.confetti?.(V(q.x, q.y + 2.4, q.z), 8); }
@@ -403,44 +388,16 @@ export function lure(z) {
 
 // ---------- the machine ----------
 function makeMachine() {
-  const o = new THREE.Group(), b = new Batch(), lit = new Batch();
-  // a fat cabinet on stubby feet
-  b.box('#ee2f78', 2.1, 2.9, 1.15, 0, 1.65, 0, .08); b.box('#b81e5e', 2.25, .35, 1.3, 0, .36, 0, .06); b.box('#ffcb1f', 2.3, .3, 1.35, 0, 3.18, 0, .07);
-  for (const x of [-.8, .8]) b.ball('#241a38', .3, x, .18, .2, .05, .65);
-  // the window and what is in it
-  b.box('#241a38', 1.75, 1.15, .1, 0, 1.55, .56, .03);
-  for (let i = 0; i < 3; i++) b.box('#8d93a8', 1.65, .05, .16, 0, 1.08 + i * .36, .62, .015);
-  for (let i = 0; i < 9; i++) {
-    const x = -.55 + i % 3 * .55, y = 1.2 + (i / 3 | 0) * .36;
-    if (i % 3 == 0) lit.cyl('#ffcb1f', .08, .12, .22, x, y, .66, 0, 8, [0, 0, .5]);
-    else if (i % 3 == 1) lit.box('#4be1ff', .2, .22, .1, x, y, .66, 0);
-    else lit.ball('#8dff3c', .12, x, y, .66, 0);
-  }
-  // a wide mouth with teeth, and a tongue for a tray
-  b.box('#241a38', 1.5, .38, .12, 0, .72, .56, .03);
-  for (let i = 0; i < 6; i++) b.cyl('#fff6e6', .11, 0, .18, -.55 + i * .22, .82, .64, .02, 6);
-  b.box('#ff7aa8', .7, .1, .5, 0, .56, .74, .04, [.35, 0, 0]);
-  // a slot, a crank, a sign with a banana
-  b.box('#fff6e6', .26, .34, .08, .84, 2.35, .6, .03); b.box('#241a38', .05, .22, .05, .84, 2.35, .66, 0);
-  b.cyl('#8d93a8', .07, .07, .4, 1.2, 1.4, .1, .03, 8, [0, 0, Math.PI / 2]); b.beam('#8d93a8', .06, [1.38, 1.4, .1], [1.42, 1.85, .1], .03, 6); b.ball('#4be1ff', .17, 1.42, 1.92, .1, .04);
-  b.beam('#241a38', .06, [-.6, 3.3, 0], [-.7, 3.8, 0], .02, 6); b.beam('#241a38', .06, [.6, 3.3, 0], [.7, 3.8, 0], .02, 6); b.box('#231a3a', 2.1, .85, .18, 0, 4.15, 0, .07);
-  const moon = [[-.55, .18], [-.36, -.1], [-.08, -.22], [.24, -.18], [.5, 0], [.6, .26]];
-  for (let i = 0; i < moon.length - 1; i++) lit.beam('#ffe23d', i == 0 || i == 4 ? .07 : .13, [moon[i][0], 4.12 + moon[i][1], .13], [moon[i + 1][0], 4.12 + moon[i + 1][1], .13], 0, 8);
-  for (let i = 0; i < 10; i++) lit.ball(i % 2 ? '#fff6e6' : '#4be1ff', .06, -.94 + i * .21, 4.53, .06, 0);
-  o.add(mesh(b), lit.mesh(glow));
+  const o = thing('shop_machine');
   // two big eyes that look for customers
-  eyes = [-.42, .42].map(x => {
-    const w = new Batch(), p = new Batch(), e = new THREE.Group(), pupil = new THREE.Group();
-    w.ball('#fff6e6', .34, 0, 0, 0, .05); p.ball('#241a38', .14, 0, 0, 0, 0); p.ball('#fff6e6', .045, .05, .06, .11, 0);
-    pupil.add(mesh(p, false)); pupil.position.z = .29;
-    e.add(mesh(w), pupil); e.position.set(x, 2.55, .52);
+  eyes = [-.46, .46].map(x => {
+    const e = thing('shop_pupil', '', false);
+    e.position.set(x, 2.64, .46);
     o.add(e);
-    return pupil;
+    return e;
   });
-  const sh = new Batch();
-  for (let i = 0; i < 7; i++) sh.box(i % 2 ? '#8d93a8' : '#aab4c8', 1.82, .17, .09, 0, -.08 - i * .17, 0, .025);
-  shutter = mesh(sh);
-  shutter.position.set(0, 2.14, .73);
+  shutter = thing('shop_shutter');
+  shutter.position.set(0, 2.06, .6);
   o.add(shutter);
   o.position.copy(at);
   o.rotation.y = at.yaw + Math.PI;
@@ -448,52 +405,24 @@ function makeMachine() {
 }
 function animate(me, raw) {
   const t = performance.now() / 1000, shop = trading();
-  shutter.scale.y += ((shop ? .08 : 1) - shutter.scale.y) * Math.min(1, raw * 8);
+  shutter.scale.y += ((shop ? .05 : 1) - shutter.scale.y) * Math.min(1, raw * 8);
   const bounce = clamp(1 - (G.time - boughtT) / .6, 0, 1) * Math.sin((G.time - boughtT) * 30);
   machine.scale.set(1 - bounce * .06, 1 + bounce * .09 + (shop ? Math.sin(t * 4) * .012 : 0), 1 - bounce * .06);
   const yaw = me ? Math.atan2(me.p.x - at.x, me.p.z - at.z) - machine.rotation.y : 0;
-  for (const [i, e] of eyes.entries()) { e.position.x = clamp(Math.sin(yaw), -1, 1) * .13 + (bounce ? Math.sin(t * 40 + i * 3) * .1 : 0); e.position.y = Math.sin(t * 1.3 + i) * .04; }
+  for (const [i, e] of eyes.entries()) e.rotation.set(Math.sin(t * 1.3 + i) * .1, clamp(Math.sin(yaw), -1, 1) * .42 + (bounce ? Math.sin(t * 40 + i * 3) * .3 : 0), 0);
 }
 
 // ---------- pictures of the goods, from real models ----------
+const GOODS = { 0: 'ammo', 1: 'box', 2: 'armour', 3: 'repair', [MEDKIT]: 'medkit', [KIT]: 'revive', [SAUCE]: 'sauce' };
 let shot = null;
 function good(i) {
-  const o = new THREE.Group(), b = new Batch();
-  const trap = TRAPS.indexOf(i);
-  if (trap >= 0) {
-    o.add(makeTrap(trap));
-    // the flames, which the real one only has while it burns
-    if (trap == 2) for (let x = -2; x <= 2; x++) { b.cyl('#ff8a1e', 0, .36, 1.1 + (x & 1) * .5, x * .9, .9 + (x & 1) * .25, 0, .05, 8); b.cyl('#ffe23d', 0, .2, .7, x * .9, .65, .22, 0, 8); }
-  } else if (i == 0) {
-    b.box('#5d7a3a', 1.5, .8, .9, 0, .4, 0, .06); b.box('#ffcb1f', 1.54, .2, .94, 0, .42, 0, .03); b.box('#3d5226', 1.58, .12, .98, 0, .84, 0, .04);
-    for (let k = -2; k <= 2; k++) { const y = 1.25 - Math.abs(k) * .06; b.cyl('#e0ac3c', .12, .12, .7, k * .29, y, 0, .04, 10); b.cyl('#c9543d', 0, .12, .3, k * .29, y + .5, 0, .04, 10); }
-  } else if (i == 1) {
-    b.box('#8a4fd0', 1.3, 1, 1.1, 0, .5, 0, .06); b.box('#a86cf0', 1.44, .28, 1.24, 0, 1.12, 0, .05);
-    b.box('#ffcb1f', .26, 1.04, 1.16, 0, .52, 0, .03); b.box('#ffcb1f', .28, .3, 1.28, 0, 1.13, 0, .03);
-    for (const x of [-.25, .25]) b.ball('#ffcb1f', .24, x, 1.45, 0, .05, .7);
-  } else if (i == 2) {
-    b.box('#5f86d8', 1.2, 1.05, .42, 0, 1.05, 0, .07); b.cyl('#5f86d8', .6, .02, .65, 0, .24, 0, .07, 4);
-    for (const x of [-.72, .72]) b.ball('#8d93a8', .34, x, 1.55, 0, .06, .8);
-    b.box('#fff6e6', .18, .75, .08, 0, 1.02, .24, .02); b.box('#fff6e6', .7, .18, .08, 0, 1.14, .25, .02);
-  } else if (i == 3) {
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 3 - (y == 3); x++) b.box((x + y) & 1 ? '#c9543d' : '#e06a48', .58, .3, .4, -.62 + x * .62 + (y & 1) * .18, .16 + y * .32, 0, .045);
-    b.beam('#b57d52', .09, [.35, .35, .45], [1.05, 1.5, .45], .04, 8); b.box('#8d93a8', .62, .3, .32, 1.08, 1.55, .45, .05, [0, 0, -.6]);
-  } else if (i == MEDKIT) {
-    b.box('#fff6e6', 1.5, 1.1, .7, 0, .6, 0, .07); b.box('#ee2f78', .8, .26, .1, 0, .6, .38, .025); b.box('#ee2f78', .26, .8, .1, 0, .6, .39, .025);
-    b.box('#8d93a8', .6, .12, .16, 0, 1.38, 0, .04); for (const x of [-.26, .26]) b.box('#8d93a8', .1, .2, .14, x, 1.24, 0, .03);
-  } else if (i == KIT) {
-    for (const x of [-.36, .36]) b.ball('#ee2f78', .52, x, 1.1, 0, .07);
-    b.cyl('#ee2f78', .78, .02, .95, 0, .52, 0, .07, 16); b.ball('#ff9ac0', .15, -.5, 1.3, .38, 0);
-    b.cyl('#ffcb1f', .6, .6, .1, 0, 1.92, 0, .04, 18); b.cyl('#241a38', .38, .38, .12, 0, 1.92, 0, 0, 18);
-  } else if (i == TURBO) {
-    o.add(makeTrap(3, 2));
-  } else if (i == SAUCE) {
-    b.cyl('#e8342c', .46, .52, 1.25, 0, .64, 0, .06, 14); b.cyl('#e8342c', .17, .46, .34, 0, 1.43, 0, .05, 14); b.cyl('#fff6e6', .16, .16, .24, 0, 1.7, 0, .04, 10); b.cyl('#5d7a3a', .2, .2, .18, 0, 1.9, 0, .04, 10);
-    b.cyl('#ffcb1f', .53, .54, .6, 0, .6, 0, .02, 14); b.cyl('#ff8a1e', 0, .18, .45, 0, .68, .52, .03, 7); b.ball('#ff8a1e', .18, 0, .48, .5, .03);
-  }
-  if (b.p.length) o.add(mesh(b));
+  const o = new THREE.Group(), trap = TRAPS.indexOf(i);
+  if (GOODS[i]) o.add(thing('shop_' + GOODS[i]));
+  else o.add(i == TURBO ? makeTrap(3, 2) : makeTrap(trap));
+  // the flames, which the real one only has while it burns
+  if (trap == 2) for (let x = -2; x <= 2; x++) { const f = thing('shop_fire'); f.position.set(x * .9, .15, 0); f.scale.setScalar(x & 1 ? 1 : .75); o.add(f); }
   // our own paint, or a dark map would darken the pictures
-  shot ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  shot ||= decor();
   o.traverse(c => { if (c.material === mats.decor) c.material = shot; });
   const turn = new THREE.Group(), tilt = new THREE.Group();
   o.rotation.y = i == DECOY ? .3 : .6;
@@ -514,7 +443,7 @@ const FACE = '<svg class="zs-face" viewBox="0 0 96 64" aria-hidden="true"><g str
 function buildUi() {
   const hud = document.querySelector('#hud'), info = hud?.querySelector('.z-info');
   if (!info) return false;
-  ITEMS.forEach((_, i) => { made['zs' + i] = () => good(i); });
+  ITEMS.forEach((_, i) => { (made['zs' + i] = () => good(i)).things = 'shop'; });
   const el = document.createElement('div');
   el.className = 'zs-panel';
   el.innerHTML = `<div class="zs-top">${FACE}<span class="zs-say"></span>`
@@ -828,7 +757,6 @@ export function init(g, a) {
   group = new THREE.Group();
   group.visible = false;
   G.scene.add(group);
-  glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   G.on('zbuy', onBuy);
   G.on('zbought', onBought);
   // a lift by oneself is the spare life, used up
