@@ -384,43 +384,90 @@ export class Many {
       this.body = new THREE.InstancedMesh(g, mat, n);
       this.ink = o.children[0] ? new THREE.InstancedMesh(o.children[0].geometry, mats.ink, n) : null;
     }
-    const white = new THREE.Color('#ffffff');
-    for (let i = 0; i < n; i++) {
-      this.body.setColorAt(i, white);
-    }
+    // where each place is and its colour. Only those in sight are handed to the graphics card, see cull()
+    this.where = new Float32Array(n * 16);
+    this.paint = new Float32Array(n * 3).fill(1);
+    this.body.setColorAt(0, col.set('#ffffff'));
     for (const t of [this.body, this.ink]) {
       if (t) {
         t.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         t.frustumCulled = false;
+        t.count = 0;
+        t.visible = false;
         root.add(t);
       }
     }
+    if (this.ink) {
+      this.ink.instanceMatrix = this.body.instanceMatrix;
+    }
     this.body.receiveShadow = true;
     this.on = new Set();
-    for (let i = 0; i < n; i++) {
-      this.hide(i);
-    }
+    this.shown = '';
   }
   set(i, m) {
     if (m == NONE) {
       this.on.delete(i);
     } else {
       this.on.add(i);
+      m.toArray(this.where, i * 16);
     }
-    for (const t of [this.body, this.ink]) {
-      if (t) {
-        t.setMatrixAt(i, m);
-        t.instanceMatrix.needsUpdate = true;
-        t.visible = this.on.size > 0;
-      }
-    } // nothing shown, nothing drawn
+    this.stale = true;
   }
   hide(i) {
-    this.set(i, NONE);
+    if (this.on.has(i)) {
+      this.set(i, NONE);
+    }
   }
   tint(i, c) {
-    this.body.setColorAt(i, col.set(c));
-    this.body.instanceColor.needsUpdate = true;
+    col.set(c).toArray(this.paint, i * 3);
+    this.stale = true;
+  }
+  // called before every picture: the near ones first, so that the far ones can go without an outline
+  cull(view, eye, far) {
+    const g = this.body.geometry;
+    if (!g.boundingSphere) {
+      g.computeBoundingSphere();
+    }
+    // not loaded yet: a guess
+    const b = g.boundingSphere,
+      r0 = b.radius > 0 ? b.radius : 2,
+      c = b.radius > 0 ? b.center : ORIGIN;
+    SEEN.length = FARAWAY.length = 0;
+    for (const i of this.on) {
+      X.fromArray(this.where, i * 16);
+      BALL.center.copy(c).applyMatrix4(X);
+      BALL.radius = r0 * X.getMaxScaleOnAxis() + 0.5;
+      const d = BALL.center.distanceTo(eye) - BALL.radius;
+      if (d < far && view.intersectsSphere(BALL)) {
+        (d < INK_FAR ? SEEN : FARAWAY).push(i);
+      }
+    }
+    const near = SEEN.length,
+      n = near + FARAWAY.length,
+      key = SEEN.join() + ';' + FARAWAY.join();
+    this.body.count = n;
+    this.body.visible = n > 0;
+    if (this.ink) {
+      this.ink.count = near;
+      this.ink.visible = near > 0;
+    }
+    if (!this.stale && key === this.shown) {
+      return;
+    }
+    this.stale = false;
+    this.shown = key;
+    const M = this.body.instanceMatrix.array,
+      C = this.body.instanceColor.array;
+    for (let k = 0; k < n; k++) {
+      const i = k < near ? SEEN[k] : FARAWAY[k - near];
+      for (let j = 0; j < 16; j++) {
+        M[k * 16 + j] = this.where[i * 16 + j];
+      }
+      for (let j = 0; j < 3; j++) {
+        C[k * 3 + j] = this.paint[i * 3 + j];
+      }
+    }
+    this.body.instanceMatrix.needsUpdate = this.body.instanceColor.needsUpdate = true;
   }
   drop() {
     for (const t of [this.body, this.ink]) {
@@ -436,6 +483,12 @@ export class Many {
 }
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0),
   col = new THREE.Color();
+const X = new THREE.Matrix4(),
+  BALL = new THREE.Sphere(),
+  ORIGIN = new THREE.Vector3(),
+  SEEN = [],
+  FARAWAY = [],
+  INK_FAR = 35;
 
 // the water out of a broken hydrant, see-through. Height 1, drawn as tall as it should be
 function waterShape() {

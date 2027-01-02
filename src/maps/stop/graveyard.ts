@@ -823,7 +823,7 @@ export default {
 
     const wax = crowd('extra_candle', stubs);
     wax.castShadow = false;
-    root.add(wax);
+    m.still.push(wax);
     const flicker = halos.mesh(soft);
     flicker.geometry.setAttribute('color', new Float32BufferAttribute(halos.c, 3));
     root.add(flicker);

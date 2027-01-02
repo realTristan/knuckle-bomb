@@ -1067,6 +1067,12 @@ function spout(q, dt) {
     });
   }
 }
+// only what the camera can see is drawn
+export function cull(view, eye, far) {
+  for (const s of shapes) {
+    s.cull(view, eye, far);
+  }
+}
 export function tick(dt) {
   if (!list.length) {
     return;

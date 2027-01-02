@@ -318,7 +318,7 @@ export class Batch {
     if (!o.children.length) {
       o.add(new THREE.Mesh(new THREE.BufferGeometry(), mats.ink));
     }
-    need(l.map((q) => groupOf(q[0]))).then(() => {
+    o.ready = need(l.map((q) => groupOf(q[0]))).then(() => {
       this.asked = true;
       for (const q of l) {
         this.thing(...q);
@@ -598,6 +598,8 @@ export function newMap(kind, bx, bz, wait) {
     plans: [],
     labels: [],
     signs: [],
+    still: [],
+    many: [],
   };
 }
 export const blockAt = (m, x, y, z) => {

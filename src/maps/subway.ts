@@ -245,46 +245,24 @@ function cover() {
 }
 
 // ---------- what never breaks and what is only looked at ----------
-// One batch for each of the nine places (the hall and the eight round it), hidden when the fog hides it
-function chunks(m, edge) {
+// One batch for each of the nine places (the hall and the eight round it)
+function chunks(m) {
   const side = (v) => (v < -44.5 ? 0 : v > 44.5 ? 2 : 1),
-    box = [
-      [-edge, -44.5],
-      [-44.5, 44.5],
-      [44.5, edge],
-    ],
     parts = [];
-  const part = (x, z) =>
-    (parts[side(x) + 3 * side(z)] ||= {
-      b: new Batch(),
-      g: new Batch(),
-      lit: new Batch(),
-      root: new Group(),
-      x: box[side(x)],
-      z: box[side(z)],
-    });
+  const part = (x, z) => (parts[side(x) + 3 * side(z)] ||= { b: new Batch(), g: new Batch(), lit: new Batch() });
   return {
     part,
     done(glow) {
       for (const p of Object.values(parts)) {
         if (p.g.p.length) {
-          p.root.add(p.g.mesh(mats.ground));
+          m.still.push(p.g.mesh(mats.ground));
         }
         if (p.b.p.length) {
-          p.root.add(p.b.mesh(mats.decor));
+          m.still.push(p.b.mesh(mats.decor));
         }
         if (p.lit.p.length) {
-          p.root.add(p.lit.mesh(glow));
+          m.still.push(p.lit.mesh(glow));
         }
-        m.root.add(p.root);
-      }
-    },
-    cull() {
-      const c = G.cam.position,
-        far = (G.scene.fog?.far || FOG[1]) + 6;
-      for (const p of Object.values(parts)) {
-        p.root.visible =
-          Math.hypot(Math.max(p.x[0] - c.x, 0, c.x - p.x[1]), Math.max(p.z[0] - c.z, 0, c.z - p.z[1])) < far;
       }
     },
   };
@@ -398,7 +376,8 @@ function ceiling(m, parts, edge) {
       p.b.beam(INK, 0.04, [x, LID + 0.4, z], [x, 9, z], 0, 4).thing('zcore_hanglamp', x, 9.05, z, x + z);
     }
   }
-  m.root.add(top, b.mesh(mats.decor));
+  m.root.add(top);
+  m.still.push(b.mesh(mats.decor));
 }
 // small things of the great hall
 function things(m, b, lights, r) {
@@ -500,7 +479,7 @@ function toolbox(m, glow, shine) {
     tools: { post, hang, group, neon, odd, lamp },
     done() {
       if (pools.p.length) {
-        m.root.add(pools.mesh(shine));
+        m.still.push(pools.mesh(shine));
       }
       m.after = () => {
         for (const s of loose) {
@@ -579,7 +558,7 @@ function build(edge, list) {
     tidy(s);
   }
   makeAreas(AREAS, BARS, { wall: 4 }).setup(m);
-  const parts = chunks(m, edge),
+  const parts = chunks(m),
     box = toolbox(m, glow, shine);
   ground(g, parts, r, lines, edge, list.length);
   holes(parts, AREAS, r);
@@ -613,7 +592,7 @@ function build(edge, list) {
     { t: 'NEWS', c: CREAM, x: -29.96, y: 4.5, z: -7.5, w: 4, ry: Math.PI / 2 },
     { t: 'CAFE', c: CREAM, x: 29.96, y: 4.5, z: -7.5, w: 4, ry: -Math.PI / 2 },
   );
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true), lights.mesh(glow));
+  m.still.push(g.mesh(mats.ground), b.mesh(mats.decor, true), lights.mesh(glow));
 
   m.hold = spot(0, 0, 1);
   m.spots.banana = V(1.5, 5, -12);
@@ -625,7 +604,6 @@ function build(edge, list) {
     }
     gloom();
     run.tick();
-    parts.cull();
     area(t);
     box.flicker(t);
     for (const q of grilles) {

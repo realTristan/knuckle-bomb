@@ -311,7 +311,8 @@ function beyond(m, r, edge) {
   }
   const sky = new MeshBasicMaterial({ vertexColors: true, fog: false });
   (m.own ||= []).push(sky);
-  m.root.add(h.mesh(mats.ground), b.mesh(mats.decor), glow.mesh(sky));
+  m.still.push(h.mesh(mats.ground), b.mesh(mats.decor));
+  m.root.add(glow.mesh(sky));
 }
 
 // ---------- the blocks
@@ -921,7 +922,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   m.root.add(odd(fire.mesh(glow), 21));
   post(-22, -33.6, 0.7, 0.5);
   for (const b of [bn, be, bs, bw]) {
-    m.root.add(b.mesh(mats.decor, true));
+    m.still.push(b.mesh(mats.decor, true));
   }
 }
 // mostly on, now and then it stutters
@@ -1368,7 +1369,7 @@ function build(edge, list) {
     }
     was = top;
   }
-  m.root.add(wires.mesh(mats.decor));
+  m.still.push(wires.mesh(mats.decor));
   crow(-3, 11, -4);
   crow(16.5, 6, -6);
 
@@ -1387,7 +1388,7 @@ function build(edge, list) {
   ring(m, { g, post, hang, group, neon, odd, glow, edge });
   walls(m, glow, AREAS, BARS);
   const area = furnish(m, AREAS, { far: 66, glow, tools: { post, hang, group, neon, odd, lamp, stone } });
-  m.root.add(pools.mesh(shine));
+  m.still.push(pools.mesh(shine));
 
   // ---------- the gates: graves, holes, gaps in the wall and the bus
   for (const { p, yaw, k } of m.gates) {
@@ -1430,7 +1431,7 @@ function build(edge, list) {
     post(x, z, h * 0.06, h * 0.6);
   }
 
-  m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
+  m.still.push(g.mesh(mats.ground), b.mesh(mats.decor, true));
   beyond(m, r, edge);
   const move = air(m, r);
   m.after = () => {

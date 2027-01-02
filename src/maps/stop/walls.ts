@@ -89,6 +89,7 @@ export function walls(m, glow, AREAS, BARS) {
     for (const o of [shut.mesh(mats.decor), on.mesh(glow), new Mesh(air, veil)]) {
       w.shut.add(o);
     }
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
+    m.root.add(w.shut);
+    m.still.push(set(wall.mesh(mats.decor, true)));
   }
 }

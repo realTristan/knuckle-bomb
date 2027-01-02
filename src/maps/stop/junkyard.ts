@@ -1,9 +1,9 @@
 // Junkyard: canyons of crushed cars with a way over the top, a crane that swings a wreck, a press that never stops,
 // a bus on its side, tyres that bounce and an office on stilts to look out from. Rust, teal, mustard and iron.
-import { InstancedMesh, Matrix4, Quaternion, TorusGeometry, Euler } from 'three';
+import { Matrix4, Quaternion, TorusGeometry, Euler } from 'three';
 import { V } from '../../core.ts';
 import { Batch, Plan, rise, blockAt, hash, mats, CREAM } from '../../world/build.ts';
-import { geo } from '../../things.ts';
+import { Many } from '../../world/props.look.ts';
 import { IRON, STEEL, PLANK, LAMP, LINE, flat, disc, frame, word } from './kit.ts';
 
 const RUST = ['#b5653f', '#9a5236'],
@@ -730,9 +730,9 @@ export default {
     }
 
     // ---------- the wheels of the stacked cars, all in one go. Each goes with the block it is on
-    const [hoop, line] = geo('shared_wheel');
-    const tyres = new InstancedMesh(hoop, mats.decor, wheels.length),
-      ink = new InstancedMesh(line, mats.ink, wheels.length);
+    // a Many draws only those the camera sees (world/props.look.js)
+    const tyres = new Many(root, 'wheel', '', wheels.length);
+    m.many.push(tyres);
     const list = wheels,
       place = (i, on) => {
         const w = list[i];
@@ -741,13 +741,14 @@ export default {
           Q.setFromEuler(E.set(0, w.along ? Math.PI / 2 : 0, 0)),
           S.setScalar(on ? 0.44 : 0),
         );
-        tyres.setMatrixAt(i, M4);
-        ink.setMatrixAt(i, M4);
+        if (on) {
+          tyres.set(i, M4);
+        } else {
+          tyres.hide(i);
+        }
         w.on = on;
-        tyres.instanceMatrix.needsUpdate = ink.instanceMatrix.needsUpdate = true;
       };
     list.forEach((w, i) => place(i, true));
-    root.add(tyres, ink);
 
     let next = 0;
     return (t) => {
