@@ -142,7 +142,12 @@ function shell(parts, edge, r) {
     const b = parts.part(ax ? u : q * edge, ax ? q * edge : u).b, put = (c, w, h, v, y, out, ink = 0) => b.box(c, ax ? w : .4, h, ax ? .4 : w, ax ? v : at + q * out, y, ax ? at + q * out : v, ink);
     put(i % 2 ? '#d9cfc0' : '#e8dfcf', l, 3.4, u, 1.7, 0); put(TEAL, l, .6, u, 3.7, -.04); put('#4a4168', l, 8.6, u, 8.3, 0);
     put(IRON, .5, LID + .6, u + l / 2, LID / 2, -.12, .05);
-    if (i % 3 == 1) { put(INK, 2.8, 2, u, 2, -.12); put([RED, MUSTARD, SKYBLUE, PINK][r() * 4 | 0], 2.5, 1.7, u, 2, -.16); put(CREAM, 1.2, .35, u - .3, 2.3, -.2); put(INK, .8, .8, u + .5, 1.65, -.2); }
+    // a portrait in a frame of some colour, but not where the mall or the baths have their own wall. out: from the wall into the station
+    if (i % 3 == 1) {
+      const tint = [RED, MUSTARD, SKYBLUE, PINK][r() * 4 | 0], own = q > 0 ? u > 46 : ax ? u < -61 : u > -66 && u < -45;
+      const face = ax ? (q > 0 ? Math.PI : 0) : -q * Math.PI / 2, hung = (name, y, out, c) => b.thing(name, ax ? u : at - q * out, y, ax ? at - q * out : u, face, 1.15, c);
+      if (!own) { hung('extra_frame', 2, .14, tint); hung('extra_portrait', 2.07, .22); }
+    }
   }
 }
 // the ceiling looks down only, so a camera above the station sees in
@@ -166,9 +171,9 @@ function things(m, b, lights, r) {
   // four faces on the clock tower
   for (const [x, z, ry] of [[0, -15.06, Math.PI], [0, -8.94, 0], [-3.06, -12, -Math.PI / 2], [3.06, -12, Math.PI / 2]]) {
     const c = Math.cos(ry), s = Math.sin(ry), flatX = Math.abs(c) > .5;
-    b.cyl(CREAM, 1.3, 1.3, .12, x, 3.6, z, .06, 18, flatX ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]);
-    b.box(INK, flatX ? .14 : .08, .9, flatX ? .08 : .14, x + s * .1, 3.95, z + c * .1, 0);
-    b.box(INK, flatX ? .6 : .08, .14, flatX ? .08 : .6, x + s * .1 + c * .26, 3.6, z + c * .1 - s * .26, 0);
+    b.thing('extra_clock', x + s * .045, 3.6, z + c * .045, ry, 1.5);
+    b.box(INK, flatX ? .1 : .06, .55, flatX ? .06 : .1, x + s * .33, 3.87, z + c * .33, 0);
+    b.box(INK, flatX ? .4 : .06, .1, flatX ? .06 : .4, x + s * .33 + c * .18, 3.6, z + c * .33 - s * .18, 0);
   }
   // capitals of the pillars
   for (const [x, z] of PILLARS) b.box(IRON, 3, 1, 3, x + 1, LID + .3, z + 1, .05);

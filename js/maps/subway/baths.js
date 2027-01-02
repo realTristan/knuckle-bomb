@@ -66,14 +66,8 @@ function hall() {
 
 // ---------- small things
 const seg8 = (b, c, r, x, y, z, ink = .03, sy = 1) => b.ball(c, r, x, y, z, ink, sy, 8);
-function duck(b, x, y, z, s, ry) {
-  const c = Math.cos(ry), n = Math.sin(ry), at = (u, v) => [x + u * c * s + v * n * s, z - u * n * s + v * c * s];
-  b.ball('#ffd52e', .6 * s, x, y + .4 * s, z, .04 * Math.min(1.5, s), .75, 10);
-  let [px, pz] = at(.38, 0); seg8(b, '#ffd52e', .36 * s, px, y + .98 * s, pz, .035);
-  [px, pz] = at(.76, 0); b.box('#ff8a2a', .3 * s, .13 * s, .3 * s, px, y + .92 * s, pz, .025, ry);
-  for (const q of [-.17, .17]) { [px, pz] = at(.65, q); seg8(b, INK, .06 * s, px, y + 1.08 * s, pz, 0); }
-  [px, pz] = at(-.52, 0); seg8(b, '#ffd52e', .19 * s, px, y + .66 * s, pz, .02);
-}
+// s: one that is 1.34 high. Its beak looks along x turned by ry
+function duck(b, x, y, z, s, ry) { b.thing('extra_duck', x, y, z, ry + Math.PI / 2, s * 1.155); }
 // a marble athlete with swimming goggles, looking to ry
 function statue(b, x, z, ry, pose) {
   const k = new Batch();
@@ -90,7 +84,7 @@ function statue(b, x, z, ry, pose) {
     for (const q of [-1, 1]) arm([q * .5, 3.45, 0], [q * .75, 3.9, .35], [q * .2, 4.5, .75]);
   } else if (pose == 1) {                                                // in a ring, hands on hips
     for (const q of [-1, 1]) arm([q * .5, 3.45, 0], [q * 1, 2.95, -.1], [q * .45, 2.65, .1]);
-    k.add(new TorusGeometry(.75, .24, 7, 14).rotateX(Math.PI / 2), CORAL, k.at(0, 2.72, 0), .04);
+    k.thing('extra_lifering', 0, 2.72, 0, [Math.PI / 2, 0, 0], 1.1);
     duck(k, 0, 2.8, .8, .45, -Math.PI / 2);
   } else {                                                               // with a plunger held high
     arm([-.5, 3.45, 0], [-.85, 2.9, 0], [-.55, 2.55, .25]);
@@ -184,7 +178,7 @@ export default {
     for (let z = 64.6; z < 69; z += .6) seg8(b, (z / .6 | 0) & 1 ? CORAL : MARBLE, .17, 74.6, .2, z, .02);
     duck(b, 76.8, .05, 66.4, 1.5, 2.4); post(76.8, 66.4, .8, 1.6);
     duck(b, 81, .05, 75.2, .7, 4); duck(b, 66.5, .02, 65.5, .55, .6);
-    for (const [x, z, c] of [[77, 75.8, CORAL], [66.8, 75.8, GOLD]]) b.add(new TorusGeometry(.75, .28, 7, 16).rotateX(Math.PI / 2), c, b.at(x, .32, z), .045);
+    for (const [x, z, c] of [[77, 75.8, CORAL], [66.8, 75.8, GOLD]]) b.thing('extra_lifering', x, .28, z, [Math.PI / 2, 0, 0], 1.2, c);
 
     // ---------- the flume and the tower's rails, sign and bulbs
     const top = [[78, 8, 69], [82, 8, 69], [78, 8, 72], [82, 8, 72]];
@@ -209,7 +203,7 @@ export default {
     for (const [x, z] of [[77.9, 68.9], [83.1, 68.9]]) on([[x | 0, 3, 69]], k => k.beam('#ffd27a', .07, [x, .2, z], [x, 4.4, z], 0, 5), glow);
 
     // boards with springs and what hangs from them
-    on([[76, 8, 70], [77, 8, 70]], k => { k.beam(INK, .03, [76.2, 8, 70.5], [76.2, 6.6, 70.5], 0, 4); k.add(new TorusGeometry(.55, .18, 6, 14), CORAL, k.at(76.2, 6, 70.5, 0, .5), .035); });
+    on([[76, 8, 70], [77, 8, 70]], k => { k.beam(INK, .03, [76.2, 8, 70.5], [76.2, 6.6, 70.5], 0, 4); k.thing('extra_lifering', 76.2, 6, 70.5, .5, .85); });
 
     // strings of bulbs from the tower down to posts at the corners of the pool
     const posts = [[x0 - .8, z0 - .8], [x0 - .8, z1 + .8], [x1 + .8, z1 + .8], [x1 + .8, z0 - .8]];
@@ -271,9 +265,8 @@ export default {
     curtain(70.5, GOLD, '#ffd06a', 0, 1.1, .15);
     curtain(74.5, '#7f5fb8', '#9778cc', .4, 3, .3);
     for (const q of [-.3, .3]) { b.cyl('#c98d6a', .13, .11, .8, 66.5 + q, .42, 48.5, .03, 7); b.box(CORAL, .28, .14, .55, 66.5 + q, .09, 48.65, .025); }
-    on([[68, 2, 47]], k => { k.box(MARBLE, .7, 1, .12, 70.5, 1.6, 47.15, .03); k.box('#bfe9ff', .55, .84, .02, 70.5, 1.6, 47.23, 0); });
-    b.box(PLANKC, 2.2, .14, .6, 70.5, .55, 47.6, .035); for (const q of [-.9, .9]) b.box(DEEP, .14, .5, .5, 70.5 + q, .25, 47.6, 0);
-    b.box(AQUA, .7, .1, .55, 70, .68, 47.6, .02); seg8(b, CORAL, .24, 71.1, .82, 47.6);
+    on([[68, 2, 47]], k => { k.box(MARBLE, .7, 1, .12, 70.5, 2, 47.15, .03); k.box('#bfe9ff', .55, .84, .02, 70.5, 2, 47.23, 0); });
+    b.thing('shared_bench', 70.5, 0, 47.6);
     for (const q of [-.28, .28]) seg8(lights, SLIME, .1, 74.5 + q - 1.2, 1.9, 48.6, 0);
     disc(g, SLIME, .9, 73.8, 49.9, .098, 10); disc(g, SLIME, .35, 74.9, 50.8, .103, 8); disc(g, SLIME, .25, 74.2, 51.9, .108, 7);
     const cabins = new Batch(); word(cabins, cabins, 'DRESS', 0, 0, .2, NEON);
@@ -287,24 +280,23 @@ export default {
       for (let i = 0; i < 8; i++) for (const s of [-1, 1]) k.box(i & 1 ? CORAL : MARBLE, .85, .14, 4.3, 50.45 + i * .85, 3.95, 69.5 + s * 2.05, .035, [s * .24, 0, 0]);
       for (let i = 0; i < 13; i++) for (const z of [65.4, 73.6]) k.ball(i & 1 ? MARBLE : CORAL, .27, 50.4 + i * .5, 3.38, z, .025, 1, 7);
     });
-    for (const [x, z] of [[52.6, 68.6], [52.6, 70.4], [52.6, 72.2], [54.4, 68.4]]) { b.cyl(DEEP, .07, .2, .8, x, .4, z, .02, 6); b.cyl(CORAL, .38, .38, .18, x, .88, z, .035, 10); post(x, z, .3, .9); }
+    for (const [x, z] of [[52.6, 68.6], [52.6, 70.4], [52.6, 72.2], [54.4, 68.4]]) { b.thing('shared_stool', x, 0, z, x > 53 ? 0 : Math.PI / 2, .88); post(x, z, .3, .9); }
     on([[51, 0, 68], [55, 0, 67]], k => {
       for (const [x, z, c] of [[51.4, 68.6, SLIME], [51.5, 69.1, CORAL], [51.35, 69.7, GOLD], [54.4, 67.4, AQUA]]) { k.cyl(c, .13, .15, .5, x, 1.26, z, .02, 7); k.cyl(c, .05, .05, .2, x, 1.6, z, .015, 5); }
       seg8(k, '#7a4a30', .26, 55.2, 1.24, 67.5); k.beam(CORAL, .03, [55.2, 1.4, 67.5], [55.45, 1.9, 67.4], .015, 4);
     });
 
-    // ---------- statues in goggles, palms, loungers
+    // ---------- statues in goggles, palms, parasols with their deck chairs
     for (const [x, z, ry, pose] of [[67.2, 58.6, Math.PI, 0], [75.6, 59, -2.6, 1], [49.8, 49.4, .8, 2], [56, 84.6, Math.PI, 0]]) { root.add(statue(b, x, z, ry, pose)); post(x, z, .85, 4.4); }
     for (const [x, z, h, lean] of [[63.4, 52.4, 4.6, .4], [48, 64.4, 5, 2], [48, 74.6, 4.4, 1], [90, 61.6, 4.8, -1.6], [86.5, 84.6, 5.2, -2], [63, 84.8, 4.2, 2.6]]) {
       b.cyl(CORAL, .78, .52, 1, x, .5, z, .05, 10); b.cyl(GOLD, .86, .86, .16, x, 1.02, z, .03, 10);
       palm(b, m, x, z, h, lean); post(x, z, .8, 1.1);
     }
     for (const [x, z, c] of [[86.6, 68.5, CORAL], [86.6, 76, AQUA], [66, 55, GOLD]]) { umbrella(b, m, x, z, c); post(x + 1.7, z - .6, .55, .6); post(x + 1.7, z + .6, .55, .6); }
-    // the one who never left his lounger
-    const sx = 88.3, sz = 68.9;
-    seg8(b, CREAM, .27, sx, .72, sz - 1); for (const q of [-.1, .1]) seg8(b, INK, .08, sx + q, .82, sz - .8, 0);
-    b.beam(CREAM, .07, [sx, .48, sz - .7], [sx, .45, sz + .1], .02, 5); for (let i = 0; i < 3; i++) b.box(CREAM, .55, .07, .1, sx, .52, sz - .55 + i * .22, .02);
-    for (const q of [-.22, .22]) { b.beam(CREAM, .06, [sx + q, .45, sz + .1], [sx + q * 1.3, .45, sz + 1.1], .02, 5); b.beam(CREAM, .05, [sx + q * 1.5, .6, sz - .6], [sx + q * 3, .42, sz + .1], .02, 5); }
+    // the one who never left his lounger: bones leaning back in the deck chair of the second parasol
+    const sx = 88.5, sz = 68.5, bone = (name, x, y, z, rx, rz = 0) => b.thing('extra_skel_' + name, sx + x, y, sz + z, [rx, 0, rz]);
+    bone('ribs', 0, .8, -.03, -.9); bone('skull', 0, 1.13, -.46, -.45);
+    for (const q of [-1, 1]) { bone('arm', q * .27, 1.07, -.4, -1.1, q * .1); bone('leg', q * .11, .74, -.05, -1.42, q * .06); }
 
     // ---------- the warning nobody read
     for (const x of [62.3, 65.7]) { b.cyl(DEEP, .09, .12, 3, x, 1.5, 60.2, .035, 7); post(x, 60.2, .15, 3); }

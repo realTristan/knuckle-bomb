@@ -154,7 +154,7 @@ export default {
     for (let i = 0; i < 8; i++) { const q = i * Math.PI / 2, x = FX + Math.cos(q) * 2.7, z = FZ + Math.sin(q) * 2.7; b.cyl(STEEL, .09, .16, .55, x, .28, z, .03, 6); b.beam(STEEL, .06, [x, .52, z], [x - Math.cos(q) * .35, .75, z - Math.sin(q) * .35], .02, 5); }
     // cracks and what is left in the basin: coins and one rubber duck
     for (let i = 0; i < 26; i++) { const q = r() * 6.28, d = 2.2 + r() * .8; disc(lights, SUN, .09, FX + Math.cos(q) * d, FZ + Math.sin(q) * d, .05 + (i % 3) * .005, 6); }
-    b.ball(SUN, .42, FX - 2.1, .36, FZ + 1.7, .04, .8, 10); b.ball(SUN, .26, FX - 2.45, .82, FZ + 1.7, .035, 1, 9); b.box('#ff8a2a', .26, .08, .2, FX - 2.74, .78, FZ + 1.7, .02);
+    b.thing('extra_duck', FX - 2.2, .03, FZ + 1.7, -Math.PI / 2, .9);
     for (const [x, z, w, d, c] of [[-84.8, -55.5, 1.4, 18, '#b9708c'], [-76, -83.4, 28, 1.4, '#b9708c'], [-56.5, -52, 2.6, 3, CORAL]]) flat(g, c, w, d, x, z, .02);
     // floors of the shops
     for (const [x, c] of [[-90, '#d99aa8'], [-80, '#8fc7b4'], [-70, '#e0bd7c']]) flat(g, c, 9, 7, x + 4.5, -88.5, .022);
@@ -238,7 +238,7 @@ export default {
     // ---------- upstairs: benches, dead palms and the roof lights of the shops
     const up = (x, z, draw) => on([[Math.floor(x), 4, Math.floor(z)]], draw);
     for (const [x, z, q] of [[-81, -90.8, 0], [-91.2, -71, 1.57], [-91.2, -58, 1.57]]) {
-      up(x, z, k => { const w = q ? .7 : 2.4, d = q ? 2.4 : .7; k.box(MINT, w, .16, d, x, 5.55, z, .04); k.box(MINT, q ? .14 : w, .6, q ? d : .14, x - (q ? .35 : 0), 6, z - (q ? 0 : .35), .03); k.box(IRON, w * .8, .5, d * .8, x, 5.25, z, 0); });
+      up(x, z, k => k.thing('shared_bench', x, 5, z, q ? Math.PI / 2 : 0));
       post(x, z, .8, 1, 5);
     }
     for (const [x, z] of [[-90.8, -90.8], [-63, -90.8], [-90.8, -65], [-90.8, -79]]) {
@@ -286,11 +286,13 @@ export default {
 
     // ---------- televisions that only get snow, and one still on
     const snow = [new Batch(), new Batch()];
-    for (const [z, y, w] of [[-64, .55, 1.4], [-62.5, .55, 1.2], [-61, .55, 1.5], [-63.3, 1.65, 1.3], [-61.7, 1.65, 1.1], [-62.5, 2.7, 1.5]]) {
-      b.box(DARK, .8, 1, w, -91.5, y, z, .04);
-      const s = snow[(z * 2 | 0) & 1];
-      s.box('#bfe9ff', .04, .72, w - .3, -91.08, y, z, 0);
-      for (let i = 0; i < 5; i++) s.box('#6c7fa8', .05, .06, (w - .35) * (.3 + r() * .7), -91.06, y - .28 + i * .14, z, 0);
+    for (const y of [1.26, 2.56]) b.box(DARK, .6, .08, 4.6, -91.55, y, -62.5, .03);
+    for (const z of [-64.8, -60.2]) b.box(DARK, .5, 2.6, .1, -91.55, 1.3, z, .03);
+    for (const [z, row] of [[-64, 0], [-62.5, 0], [-61, 0], [-63.3, 1], [-61.7, 1], [-62.5, 2]]) {
+      const y = row * 1.3, s = snow[(z * 2 | 0) & 1];
+      b.thing('extra_tv', -91.4, y, z, Math.PI / 2, .55);
+      s.box('#bfe9ff', .04, .5, .9, -91.31, y + .43, z, 0);
+      for (let i = 0; i < 5; i++) s.box('#6c7fa8', .05, .045, .8 * (.3 + r() * .7), -91.29, y + .23 + i * .1, z, 0);
     }
     const tvs = snow.map(s => s.mesh(glow));
     root.add(...tvs);
@@ -313,14 +315,15 @@ export default {
     post(-87.6, -49.6, 1.4, 3.5, 5);
 
     // ---------- food court: tables, one chair pushed over, and a cup as big as a man on the stall
-    for (const [x, z, c] of [[-57, -84, CORAL], [-52, -83, MINT], [-55.5, -78, SUN]]) {
-      b.cyl(IRON, .1, .3, 1, x, .5, z, .03, 7); b.cyl(CREAM, 1.05, 1.05, .14, x, 1.05, z, .05, 14); b.cyl(c, .85, .85, .02, x, 1.135, z, 0, 14);
+    for (const [x, z] of [[-57, -84], [-52, -83], [-55.5, -78]]) {
+      b.thing('shared_table', x, 0, z);
       for (let i = 0; i < 3; i++) {
-        const q = i * 2.1 + x, u = x + Math.cos(q) * 1.55, v = z + Math.sin(q) * 1.55;
-        b.cyl(IRON, .07, .2, .55, u, .28, v, 0, 6); b.cyl(c, .38, .38, .14, u, .6, v, .035, 9);
+        // one stands closer, clear of the dummy, and one was pushed over
+        const q = i * 2.1 + x, d = x == -52 && !i ? 1.25 : 1.55, u = x + Math.cos(q) * d, v = z + Math.sin(q) * d;
+        if (x == -55.5 && !i) b.thing('shared_chair', u, .4, v, [0, Math.PI - q, Math.PI / 2], .85);
+        else b.thing('shared_chair', u, 0, v, Math.atan2(x - u, z - v), .85);
       }
       post(x, z, 1.05, 1.2);
-      b.cyl(HOT, .16, .11, .42, x + .4, 1.35, z - .2, .02, 7); b.box(SUN, .45, .06, .45, x - .35, 1.17, z + .3, .02, x);
     }
     dummy(b, -52.2, 0, -85, -.1, 1); post(-52.2, -85, .35, 2.4);
     on([[-53, 3, -91], [-49, 3, -91]], k => {
@@ -332,7 +335,7 @@ export default {
     // ---------- the photo booth and the queue that never got in
     board(-55.15, 4.7, -51.5, -Math.PI / 2, 'SMILE', .2, GLOW, [[-55, 3, -52], [-55, 3, -51]]);
     on([[-55, 3, -54], [-55, 3, -50]], k => { for (let i = 0; i < 7; i++) k.box(i % 2 ? HOT : '#d63f7f', .1, 2.1 - (i % 3) * .12, .24, -54.9, 1.95 + (i % 3) * .06, -52.9 + i * .22, 0); });
-    b.box(DARK, .14, 1.4, 1.2, -52.1, 1.7, -51.5, .04); lights.box(CREAM, .04, .5, .5, -52.2, 2, -51.5, 0); b.cyl(CORAL, .35, .35, .7, -52.9, .35, -51.5, .04, 9);
+    b.box(DARK, .14, 1.4, 1.2, -52.1, 1.7, -51.5, .04); lights.box(CREAM, .04, .5, .5, -52.2, 2, -51.5, 0); b.thing('shared_stool', -52.9, 0, -51.5, 0, .68);
     const flash = made(k => { k.box('#ffffff', .05, 2.7, 2.9, -52.25, 1.6, -51.5, 0); for (const z of [-53.5, -49.5]) k.ball('#ffffff', .35, -55.2, 3.5, z, 0, 1, 8); }, glow);
     root.add(flash);
     for (const [x, z, up] of [[-56.3, -48.2, 0], [-55, -48, 2]]) { dummy(b, x, 0, z, up ? -.4 : 1, up, up ? SUN : MINT); post(x, z, .35, 2.4); }
@@ -352,7 +355,7 @@ export default {
     for (const u of [-2.3, 2.3]) post(-70 + u, -74.7, .15, 2.9, 1);
     board(-70, 4.2, -74.7, 0, 'MALL', .25, GLOW, null);
     board(-70, 4.2, -74.9, Math.PI, 'MALL', .25, GLOW, null);
-    for (const x of [-74, -66]) { b.box(CORAL, 2, .14, .6, x, 1.6, -74.5, .04); for (const u of [-.8, .8]) b.box(IRON, .12, .55, .5, x + u, 1.3, -74.5, 0); post(x, -74.5, .5, .7, 1); }
+    for (const x of [-74, -66]) { b.thing('shared_bench', x, 1, -74.5); post(x, -74.5, .5, .7, 1); }
 
     // ---------- sale banners under the way over the line, and stands that shout
     for (const [z, c, t] of [[-77, CORAL, '50'], [-70.5, SUN, 'SALE'], [-82.5, MINT, '70']]) {

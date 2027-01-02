@@ -6,7 +6,7 @@ import { house, flat, disc, word, LAMP } from './kit.js';
 
 // ochre brick, wet stone, rust, slime
 const BRICK = ['#b8954e', '#a5813f', '#c4a25c'], STONE = '#e6dcb8', DARK = '#4d4a3a', RUST = '#c4622d', RUST2 = '#9a4a28';
-const SLIME = '#3c8f2e', SLIME2 = '#69c23a', FOAM = '#c6ff7a', DUCK = '#ffd21f', BILL = '#ff7a1f', WOOD = '#a8704a';
+const SLIME = '#3c8f2e', SLIME2 = '#69c23a', FOAM = '#c6ff7a', DUCK = '#ffd21f', WOOD = '#a8704a';
 const brick = (i, j, k) => BRICK[(i * 3 + j * 5 + k * 7 + 600) % 11 % 3];
 
 // ---------- the blocks
@@ -137,16 +137,10 @@ function tank(m, root, glow, b, lights, post) {
 // the duck: five metres of it, in a hard hat, looking west along x
 function duckling(root, glow) {
   const b = new Batch(), on = new Batch();
-  b.add(new SphereGeometry(1, 20, 12).scale(2.5, 1.45, 1.8), DUCK, b.at(.3, .9, 0), .1);
-  b.add(new CylinderGeometry(0, .85, 1.9, 10), DUCK, b.at(2.6, 1.9, 0, 0, 0, -.85), .08);
-  for (const s of [-1, 1]) b.add(new SphereGeometry(1, 14, 9).scale(1.35, .7, .28), '#f2b410', b.at(.65, 1.15, s * 1.7, 0, 0, .18), .06);
-  b.ball(DUCK, 1.25, -1.35, 2.9, 0, .1, 1, 18);
-  b.add(new SphereGeometry(1, 14, 8).scale(.85, .22, .7), BILL, b.at(-2.65, 2.75, 0), .06);
-  b.add(new SphereGeometry(1, 14, 8).scale(.65, .15, .55), '#e8631a', b.at(-2.5, 2.4, 0, 0, 0, .18), .05);
-  for (const s of [-1, 1]) { b.ball(CREAM, .36, -2.2, 3.35, s * .65, .04, 1, 10); b.ball(INK, .18, -2.5, 3.4, s * .7, 0, 1, 8); on.ball('#ffffff', .06, -2.66, 3.48, s * .68, 0, 1, 6); }
-  b.add(new SphereGeometry(1.02, 16, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, .82, 1), RUST, b.at(-1.25, 3.85, 0, 0, 0, -.14), .07);
-  b.cyl(RUST, 1.28, 1.28, .14, -1.27, 3.9, 0, .05, 18, [0, 0, -.14]);
-  b.cyl(DARK, .28, .28, .3, -2.1, 4.25, 0, .03, 10, [0, 0, 1.43]); on.cyl(FOAM, .2, .2, .06, -2.27, 4.27, 0, 0, 10, [0, 0, 1.43]);
+  b.thing('extra_duck', 0, 0, 0, -Math.PI / 2, 4.5);
+  b.add(new SphereGeometry(1.02, 16, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, .82, 1), RUST, b.at(-1.25, 4.3, 0, 0, 0, -.14), .07);
+  b.cyl(RUST, 1.28, 1.28, .14, -1.27, 4.35, 0, .05, 18, [0, 0, -.14]);
+  b.cyl(DARK, .28, .28, .3, -2.1, 4.7, 0, .03, 10, [0, 0, 1.43]); on.cyl(FOAM, .2, .2, .06, -2.27, 4.72, 0, 0, 10, [0, 0, 1.43]);
   const o = new Group(); o.add(b.mesh(mats.decor, true), on.mesh(glow)); o.position.set(-76, .25, 78); root.add(o);
   return o;
 }

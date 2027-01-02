@@ -1,7 +1,7 @@
 // Old tunnels: brick walls, pipes and rubble, the eastern half under water
 import { Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three';
 import { Plan } from '../../world/build.js';
-import { tiles, brick, plank, PLANK, SLEEPER, IRON, MUSTARD, RED, INK, LIME } from './kit.js';
+import { tiles, brick, plank, PLANK, TILE, SLEEPER, IRON, MUSTARD, RED, INK, LIME } from './kit.js';
 
 // x, from z, how long
 const WALLS = [[-34, 56, 12], [-34, 74, 12], [-22, 66, 12], [-8, 52, 14], [-8, 74, 12], [12, 62, 12], [28, 72, 14]];
@@ -27,7 +27,13 @@ export default {
       for (const [y, c] of [[1.3, '#b5653f'], [2.4, MUSTARD], [3.2, INK]]) b.beam(c, y > 3 ? .08 : .22, [px, y, z0 + .5], [px, y, z1], .04, 8);
       b.cyl(RED, .45, .45, .12, px + .3, 1.3, z0 + d / 2, .04, 10, [0, 0, Math.PI / 2]);
     }
-    for (let i = 0; i < 80; i++) { const x = -43 + r() * 38, z = 46 + r() * 44; b.box(i % 2 ? IRON : SLEEPER, .3 + r() * .6, .08 + r() * .2, .2 + r() * .4, x, .08, z, .02, [0, r() * 3, 0]); }
+    // rubble, with a rock among it here and there
+    for (let i = 0; i < 80; i++) {
+      const x = -43 + r() * 38, z = 46 + r() * 44, w = r(), h = r(), d = r(), turn = r() * 3;
+      if (i % 7 != 3) b.box(i % 2 ? IRON : SLEEPER, .3 + w * .6, .08 + h * .2, .2 + d * .4, x, .08, z, .02, [0, turn, 0]);
+      else if (i % 3) b.thing('shared_rock1', x, 0, z, turn * 2, .3 + w * .25, TILE);
+      else b.thing('shared_rock2', x, 0, z, turn * 2, .25 + w * .2, TILE);
+    }
     for (const [x, z] of [[-26, 58], [-14, 70], [-28, 86], [4, 84], [36, 76]]) lamp(x, z, 0, x > -20, b);
 
     // the flooded part: a sheet of water with rings on it
