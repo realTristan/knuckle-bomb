@@ -16,7 +16,7 @@ import { MORE } from '../guns/index.ts';
 import { feed } from '../skins/i.live.ts';
 import { ALL } from '../skins/index.ts';
 import { kit } from '../guns/kit.ts';
-export { LOOKS, ARM } from './view/looks.ts';
+export { LOOKS } from './view/looks.ts';
 
 let rig;
 

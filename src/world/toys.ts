@@ -266,51 +266,6 @@ export const iceberg = (m, x, z, y = 5) =>
     },
   });
 
-// the classic that is pulled behind a boat
-export const banana = (m, x, z, turn = 0, y = 5) =>
-  soft(m, {
-    kind: 'bananaboat',
-    x,
-    z,
-    y,
-    turn,
-    r: 5,
-    k: 0.6,
-    cells: [
-      ...block(-5, -1, 10, 2, y),
-      ...block(-7, -1, 2, 2, y + 1, 2),
-      ...block(5, -1, 2, 2, y + 1, 2),
-      ...block(-4, -2, 8, 1, y, 1),
-      ...block(-4, 1, 8, 1, y, 1),
-    ],
-    draw(v) {
-      v.bend(
-        ['#5f3c1c', YEL, YEL, YEL, YEL, YEL, YEL, YEL, '#5f3c1c'],
-        [
-          [-7.5, 2.1, 0, 0.2],
-          [-6.3, 1, 0, 0.85],
-          [-3.5, 0.1, 0, 1.05],
-          [0, -0.12, 0, 1.15],
-          [3.5, 0.1, 0, 1.05],
-          [6.3, 1, 0, 0.85],
-          [7.5, 2.1, 0, 0.25],
-        ],
-        12,
-      );
-      for (const s of [1, -1]) {
-        v.tube('#ff8a1e', 0.72, [-3.6, 0.25, s * 1.5], [3.6, 0.25, s * 1.5]);
-      }
-      for (let i = -2; i < 3; i++) {
-        v.handle(NAVY, i * 1.7, 0.95, 0, 1.57);
-        if (i) {
-          v.box('#e0a800', 0.9, 0.05, 0.08, i * 2.3, 1.02, 0, 0);
-        }
-      }
-      v.eyes(6, 1.5, 0.72, 0.26);
-      v.valve(0, 0.9, 1.5, null);
-    },
-  });
-
 // a fat post that stands up in the water, to hide behind
 export const tower = (m, x, z, y = 9) =>
   soft(m, {
@@ -339,28 +294,6 @@ export const tower = (m, x, z, y = 9) =>
         v.handle(NAVY, Math.cos(a) * 1.08, low + 1.9, Math.sin(a) * 1.08, a + 1.57, 1);
       }
       v.valve(0.3, 0.92, 0, null);
-    },
-  });
-
-// a beam to balance on
-export const log = (m, x, z, turn = 0, y = 5) =>
-  soft(m, {
-    kind: 'log',
-    x,
-    z,
-    y,
-    turn,
-    r: 4,
-    k: 0.4,
-    cells: block(-4, -1, 8, 2, y),
-    draw(v) {
-      for (let i = 0; i < 4; i++) {
-        v.tube([GREEN, YEL][i % 2], 1.04, [i * 2 - 3.6, -0.05, 0], [i * 2 - 2.4, -0.05, 0], 0.05, 12);
-      }
-      for (const s of [-1, 1]) {
-        v.tube(WHITE, 0.5, [s * 2.4, -0.15, -1.5], [s * 2.4, -0.15, 1.5]);
-      }
-      v.valve(4.5, 0.1, 0, 0);
     },
   });
 

@@ -11,7 +11,6 @@ const RED = '#d6334a',
   BLUE = '#2f4fa8',
   GOLD = '#ffbe2e',
   SAND = '#e8bd74',
-  PINK = '#ff8a9a',
   STEEL = '#b9c3dc',
   WOOD = '#9a5b3c';
 const BULB = ['#ffe9a8', '#ff6a5a', '#ffe9a8', '#6fd6ff'];

@@ -11,7 +11,6 @@ import { fx } from './effects.ts';
 // Every effect in the game lives in a handful of fixed size pools: soft cartoon puffs, cubes, sparks,
 // bananas, rings, splats and muzzle stars. Each pool is one draw call and is hidden when empty.
 // While a gun with a skin is at work its colours are mixed in with dyed(), and its own bits and bullets join, see skins/ammo.js.
-export { TAU, INK, YEL, CAP } from './sizes.ts';
 export const UP = V(0, 1, 0),
   Z = V(0, 0, 1);
 export const A = V(),

@@ -86,8 +86,8 @@ const MOVE =
 // the other save as the game would keep it. Goes through the same cleaning as the one in this browser
 function checked(other) {
   const mine = G.save.data;
-  if (!other || typeof other !== 'object' || other.v !== mine.v) {
-    throw new Error('other version');
+  if (!other || typeof other !== 'object') {
+    throw new Error('not a save');
   }
   try {
     G.save.data = { ...other, set: { ...mine.set, ...other.set } };
@@ -162,8 +162,8 @@ function start() {
     let d;
     try {
       d = checked(await unpack(in_.value));
-    } catch (e) {
-      say.textContent = e.message == 'other version' ? 'That code is from another version' : 'That code does not work';
+    } catch {
+      say.textContent = 'That code does not work';
       G.audio?.ui?.('error');
       return;
     }

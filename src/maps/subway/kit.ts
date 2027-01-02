@@ -1,5 +1,5 @@
 // Colours, shapes and small things every part of Deep Line is made of. Neon letters and block houses as at Last Stop
-export { flat, disc, word, tube, frame, house, bare } from '../stop/kit.ts';
+export { flat, disc, word, tube, house } from '../stop/kit.ts';
 import { flat } from '../stop/kit.ts';
 import { INK, CREAM } from '../../world/build.ts';
 import { need } from '../../things.ts';

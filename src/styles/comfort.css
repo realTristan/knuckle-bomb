@@ -54,7 +54,7 @@ html.bigger :is(.settings .cfg,.settings .cfk,.pause .pcols,.results .rs-card,#l
 html.big .opts .rows{font-size:1.1em}
 /* and the words of home, Rewards, Rank and the Locker: only these grow, each within its own panel */
 @media(min-width:900px) and (min-height:500px){
-html.big :is(.home .corner,.road .info,.cwrap,.lk-side){zoom:1.1}
+html.big :is(.home .corner,.road .info,.cwrap){zoom:1.1}
 html.bigger :is(.home .corner,.road .info){zoom:1.2}
 }
 html.big :is(.nt small,.nc,.road .rn,.lkpanel .card b,.lkpanel .card small){font-size:15px}

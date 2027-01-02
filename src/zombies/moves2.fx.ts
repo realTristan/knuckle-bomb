@@ -6,8 +6,6 @@ import * as THREE from 'three';
 import { V, rr, pick } from '../core.ts';
 import { geo } from '../things.ts';
 import { mats } from '../world/build.ts';
-import { toy } from '../weapons/util.ts';
-import { toon } from '../toon.ts';
 import { KINDS } from './kinds.ts';
 import * as hound from './hound.ts';
 

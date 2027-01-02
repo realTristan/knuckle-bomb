@@ -14,7 +14,7 @@ Do not touch the shared files. If something is missing there, say so instead.
 ## Steps
 
 1. Add the name: `lemon: { n: 'Lemon squeezer', rank: 30 }`.
-   Keys are lower case letters and digits, and must not be the name of an old weapon or a sound in `js/audio.js`.
+   Keys are lower case letters and digits, and must not be the name of a core weapon or a sound in `js/audio.js`.
    `rank` 1 (early) to 100 (late goal) is when the reward road hands it out. It says how special a weapon is, not how strong: later ones are different, never simply better, since new players meet them. Spread a pack over the whole range. Nothing in a pack locks anything: crates give any weapon to anyone, and a 1v1 is equal for both.
    `two: 1` is one in each hand, `power: 1` a one use weapon that the meter and crates hand out.
 2. Model it in `tools/guns_b.js`, then `cd tools && node export.js --pack b lemon lemon_arm` (link `tools/node_modules` first, needs three and meshoptimizer). Without keys it bakes what is missing.
@@ -86,7 +86,7 @@ export default {
 
 ## A shot you know with closed eyes
 
-One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/old.js` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
+One idea of its own (popcorn, a quack, a mixer), with a pitch range, rhythm and length nobody else has. Look at the ideas in `js/guns/core.js` and `a.js` first. Four layers, best painted in one `take` (see Building blocks), live ones 4 to 8 sources in all, 3 or 4 for a quick gun:
 
 - `crack(v, f)` the first 5 ms, hard and bright. f 1300 dull, 5600 a whip.
 - `thump(f, v, d)` the punch: falls onto f, 40 a cannon to 130 a light one.
@@ -102,7 +102,7 @@ These names in `sounds` play by themselves: `reload` when a reload starts, `hit`
 
 Loud comes from contrast, not from big numbers: set `loud` so that the table of `node dev/test.ui.js sound` shows it within 3 dB of the middle. Skins follow it by themselves. The same table lists the closest pairs.
 
-**Others.** `duel` 0 far, 1 middle, 2 close: may come up in a 1v1. `crate:false` never in crates. `bot:{arc:[gravity,upward kick],long,homing,min,feet,no}`. `melee:1` only leans in when aiming. `stand`: the old weapon shown until the file is here. `shells:[n,colour]`. `puff`: the locker's Fire button. `quick`: small bubble bonus (by itself above 6 shots a second). `onHit(p,d,by)` runs where the one who was hit lives: `k.status(p,'ice|bubble|dance|shrink|burn',seconds,by)`, `k.slow(p,seconds)`. `bang(pos,d,near)`: its own explosion look. For the tests: `fast` may splat sooner, `gentle` is no killer.
+**Others.** `duel` 0 far, 1 middle, 2 close: may come up in a 1v1. `crate:false` never in crates. `bot:{arc:[gravity,upward kick],long,homing,min,feet,no}`. `melee:1` only leans in when aiming. `stand`: the core weapon shown until the file is here. `shells:[n,colour]`. `puff`: the locker's Fire button. `quick`: small bubble bonus (by itself above 6 shots a second). `onHit(p,d,by)` runs where the one who was hit lives: `k.status(p,'ice|bubble|dance|shrink|burn',seconds,by)`, `k.slow(p,seconds)`. `bang(pos,d,near)`: its own explosion look. For the tests: `fast` may splat sooner, `gentle` is no killer.
 
 ## Building blocks
 

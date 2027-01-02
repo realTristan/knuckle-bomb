@@ -94,7 +94,6 @@ function tree(s, x, y, z, c) {
 
 // ---------- the four bridges. (ax, az): which way from the middle ----------
 function bridge(m, P, b, n, ax, az) {
-  const _deckY = HIGH - 1;
   // cell r metres out from the middle, q across
   const at = (r, q) => {
     let choice;
