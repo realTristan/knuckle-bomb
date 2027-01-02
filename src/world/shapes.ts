@@ -4,10 +4,16 @@
 // Same answer on every screen: plain arithmetic only, nothing random.
 import type { Plan } from './build.ts';
 
-export type Shape = (x: number, y: number, z: number) => number;
+export type Shape = ((x: number, y: number, z: number) => number) & { level?: boolean };
 
 const { abs, hypot, max, min, sqrt } = Math;
 
+/** Layer by layer: corners only move sideways, so floors and ledges stay flat and at their height. For hills and
+ * hulls that are stepped on. y is then the middle of the layer of blocks whose outline is asked for. */
+export const level = (s: Shape): Shape => Object.assign((x, y, z) => s(x, y, z), { level: true });
+/** The shape only where test says so: the rest of the plan stays square. */
+export const where = (test: (x: number, y: number, z: number) => boolean, s: Shape): Shape =>
+  Object.assign((x, y, z) => (test(x, y, z) ? s(x, y, z) : 99), { level: s.level });
 /** A round outline: a tower, a tank, a round deck. */
 export const disc =
   (cx: number, cz: number, r: number): Shape =>

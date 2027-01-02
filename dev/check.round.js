@@ -102,7 +102,7 @@
       const m = o.build(id, mode);
       const rows = [];
       for (const q of m.builds) {
-        if (q.mesh.material === undefined || m.bent?.[q.s]) continue;
+        if (q.mesh.geometry.attributes.aK0) continue;
         const layers = [new Map(), new Map(), new Map()];
         for (let i = q.s; i < q.e; i++) {
           const p = [m.X[i], m.Y[i], m.Z[i]];

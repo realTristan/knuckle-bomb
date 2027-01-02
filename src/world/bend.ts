@@ -38,13 +38,9 @@ function gradient(s: Shape, x, y, z) {
     (s(x, y, z + h) - s(x, y, z - h)) / (2 * h),
   ];
 }
-// where the corner at c goes: onto the surface, along the axes it may move on
-function project(s: Shape, c, free, empty) {
-  const d0 = s(c[0], c[1], c[2]);
-  if (Math.abs(d0) < 0.01 || Math.abs(d0) > REACH) {
-    return STILL;
-  }
-  const p = [...c];
+// Newton's way from `from` to the surface. null: too far from the corner, or the surface there looks the wrong way
+function reach(s: Shape, c, from, free, empty) {
+  const p = [...from];
   for (let t = 0; t < 8; t++) {
     const d = s(p[0], p[1], p[2]);
     if (Math.abs(d) < 0.004) {
@@ -53,24 +49,56 @@ function project(s: Shape, c, free, empty) {
     const g = gradient(s, p[0], p[1], p[2]).map((v, a) => (free[a] ? v : 0)),
       gg = g[0] * g[0] + g[1] * g[1] + g[2] * g[2];
     if (gg < 0.04) {
-      return STILL;
+      return null;
     }
     for (let a = 0; a < 3; a++) {
       p[a] -= (g[a] * d) / gg;
     }
   }
   const m = [p[0] - c[0], p[1] - c[1], p[2] - c[2]],
-    l = Math.hypot(...m),
-    e = Math.hypot(...empty);
+    l = Math.hypot(...m);
   if (l > REACH || l < 0.006 || Math.abs(s(p[0], p[1], p[2])) > 0.05) {
-    return STILL;
+    return null;
   }
-  // the surface here must look towards the side where nothing is
-  const out = d0 < 0 ? 1 : -1;
-  if (e && ((m[0] * empty[0] + m[1] * empty[1] + m[2] * empty[2]) * out) / (l * e) < 0.15) {
-    return STILL;
+  // the surface there must look towards the side where nothing is
+  const g = gradient(s, p[0], p[1], p[2]),
+    size = Math.hypot(...g) * Math.hypot(...empty);
+  if (size && (g[0] * empty[0] + g[1] * empty[1] + g[2] * empty[2]) / size < 0.15) {
+    return null;
   }
   return m.map((v) => Math.max(-127, Math.min(127, Math.round(v * UNIT))));
+}
+// where the corner at c goes: onto the surface, along the axes it may move on
+function project(s: Shape, c, free, empty) {
+  const d0 = s(c[0], c[1], c[2]);
+  if (Math.abs(d0) < 0.01 || Math.abs(d0) > REACH * 1.5) {
+    return STILL;
+  }
+  const near = reach(s, c, c, free, empty);
+  if (near) {
+    return near;
+  }
+  // the nearest surface was the other side of a thin wall: look again from towards the open side, then level with it
+  for (const [i, k, j] of [
+    [1, 1, 1],
+    [1, 0, 1],
+  ]) {
+    const dir = [empty[0] * i, empty[1] * k, empty[2] * j],
+      e = Math.hypot(...dir);
+    const m =
+      e &&
+      reach(
+        s,
+        c,
+        c.map((v, a) => v + (free[a] ? (dir[a] / e) * 0.6 : 0)),
+        free,
+        empty,
+      );
+    if (m) {
+      return m;
+    }
+  }
+  return STILL;
 }
 // how the corner at (x, y, z) moves. who(cell): the shape of the block there, null for a square one, undefined for none
 function corner(x, y, z, who) {
@@ -102,7 +130,32 @@ function corner(x, y, z, who) {
       }
     }
   }
-  return open && shape ? project(shape, [x, y, z], free, empty) : STILL;
+  if (!open || !shape) {
+    return STILL;
+  }
+  return shape.level ? inLayer(shape, [x, y, z], free, around) : project(shape, [x, y, z], free, empty);
+}
+// a level shape: the outline of the layer above the corner if the rim is there, else of the one below
+function inLayer(shape: Shape, c, free, around) {
+  for (const h of [1, 0]) {
+    const empty = [0, 0, 0];
+    let full = 0;
+    for (const o of [0, 1, 4, 5]) {
+      if (around[o + 2 * h] === undefined) {
+        empty[0] += o & 1 ? 1 : -1;
+        empty[2] += o & 4 ? 1 : -1;
+      } else {
+        full++;
+      }
+    }
+    if (full && full < 4) {
+      const m = project(shape, [c[0], c[1] - 0.5 + h, c[2]], [free[0], false, free[2]], empty);
+      if (m != STILL) {
+        return m;
+      }
+    }
+  }
+  return STILL;
 }
 function volume(c) {
   const p = [];

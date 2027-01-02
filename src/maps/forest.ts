@@ -38,6 +38,7 @@ import {
   INK,
   WAIT,
 } from '../world/build.ts';
+import { disc as round, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['extra'];
@@ -530,7 +531,15 @@ function veil(m) {
 
 // ---------- a giant tree of blocks: it stands on four roots you walk between, with a ring of boughs to run on above
 function giant(P, m, name, x, z, h) {
-  const s = new Plan(name);
+  // a round trunk and a round platform on square legs
+  const deck = round(x, z, 4.35),
+    trunk = round(x, z, 2.25);
+  const s = new Plan(name, {
+    shape: where(
+      (_, y) => y > 4.5,
+      (px, py, pz) => (py < 6.5 ? deck(px, py, pz) : trunk(px, py, pz)),
+    ),
+  });
   for (let y = 0; y < 5; y++) {
     for (const i of [-3, 2]) {
       for (const k of [-3, 2]) {
@@ -952,23 +961,29 @@ function bridges(P, b) {
   P.push(s);
 }
 function rest(P) {
-  const s = new Plan('logs'),
-    r = new Plan('rocks');
-  fallen(s, -32, 4, 8);
-  fallen(s, 3, 31, 8);
-  P.push(s);
-  for (const [x, z, a, h] of [
+  const MOUNDS = [
     [14, -7, 2.6, 4],
     [-26, -9, 2.4, 3],
     [35, 16, 2.5, 4],
     [-18, 36, 2.6, 4],
     [-42, -42, 2.6, 4],
     [42, -29, 2.6, 4],
-  ]) {
+  ];
+  // boulders: narrower towards the top, no corners
+  const boulder =
+    ([x, z, a, h]) =>
+    (px, py, pz) =>
+      Math.max(Math.hypot(px - x - 0.5, pz - z - 0.5) - a - 0.6 + 0.45 * py, py - h);
+  const s = new Plan('logs'),
+    r = new Plan('rocks', { shape: union(...MOUNDS.map(boulder)) });
+  fallen(s, -32, 4, 8);
+  fallen(s, 3, 31, 8);
+  P.push(s);
+  for (const [x, z, a, h] of MOUNDS) {
     for (let i = -3; i < 4; i++) {
       for (let k = -3; k < 4; k++) {
         for (let y = 0; y < h; y++) {
-          if (Math.hypot(i, k) + y * 0.45 + hash(x + 50, i * 7 + k * 3) * 0.7 < a) {
+          if (Math.hypot(i, k) + y * 0.45 + hash(x + 50, i * 7 + k * 3) * 0.35 < a) {
             r.set(
               x + i,
               y,

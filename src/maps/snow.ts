@@ -25,6 +25,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { ball as globe, level, union, where } from '../world/shapes.ts';
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
 
@@ -116,7 +117,15 @@ function snowfall(m) {
 }
 
 function mountain(P, m) {
-  const s = new Plan('mountain'),
+  // the terraces curve round like the oval they are cut from
+  const STEPS = [2, 0.98, 5, 0.87, 8, 0.74, 12, 0.6, 16, 0.46, 19, 0.3];
+  const oval = (x, y, z) => {
+    const a = Math.atan2(z + 30, x + 4),
+      e = Math.hypot((x + 4) / 21, (z + 30) / 13.5) + Math.sin(a * 5) * 0.035 + Math.sin(a * 9 + 1) * 0.025;
+    const j = STEPS.findIndex((v, i) => !(i % 2) && Math.floor(y) <= v);
+    return (e - (j < 0 ? 0 : STEPS[j + 1])) * 14;
+  };
+  const s = new Plan('mountain', { shape: level((x, y, z) => oval(x - 0.5, y, z - 0.5)) }),
     X = -4,
     Z = -30,
     top = (x, z) => {
@@ -452,7 +461,9 @@ export function match() {
   seats[2].add(thing('cold_rider'));
 
   // ---------- a bridge with icicles, from the radar roof to the ledge of the mountain
-  const br = new Plan('bridge');
+  // the bridge runs at a slant: straight sides
+  const slanted = (x, _, z) => (Math.abs(z - (-9 - 0.8 * (x - 0.5 + 28) + 1)) - 2) / 1.28;
+  const br = new Plan('bridge', { shape: level(where((_, y) => y > 10 && y < 11, slanted)) });
   for (let x = -28; x < -12; x++) {
     for (let k = 0; k < 3; k++) {
       const z = -9 - Math.max(0, Math.round((x + 28) * 0.8)) + k;
@@ -476,7 +487,15 @@ export function match() {
   P.push(br);
 
   // ---------- south west: a very big snowman with sunglasses, and snow forts round him
-  const man = new Plan('snowman'),
+  // three round balls. The arms and the hat keep their edges
+  const balls = [
+    [3, 5],
+    [10, 3.6],
+    [15.5, 2.7],
+  ].map(([y, r]) => globe(-29 + 0.5, y + 0.5, 27 + 0.5, r + 0.3));
+  const man = new Plan('snowman', {
+      shape: where((x, y) => y < 17.5 && !(y > 10.5 && y < 12.5 && Math.abs(x + 28.5) > 3), union(...balls)),
+    }),
     MX = -29,
     MZ = 27;
   for (const [y0, r] of [
@@ -532,7 +551,9 @@ export function match() {
   }
   tidy(man);
   P.push(man);
-  const fort = new Plan('forts');
+  // the igloo is a dome, the walls round about are walls
+  const igloo = where((x, _, z) => Math.abs(x - 1.5) < 9 && Math.abs(z - 37.5) < 9, globe(1.5, 0.5, 37.5, 7.15, 0.91));
+  const fort = new Plan('forts', { shape: igloo });
   const wall = (x, z, n, turn, h = 3) => {
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < h; j++) {

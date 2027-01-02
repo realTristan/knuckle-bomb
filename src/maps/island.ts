@@ -24,6 +24,7 @@ import {
   PINK,
   WAIT,
 } from '../world/build.ts';
+import { ball, disc, level, shell, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['landmarks', 'extra'];
@@ -46,15 +47,18 @@ const inRiver = (x, z) => {
 };
 
 function volcano(P, m, _b) {
-  const s = new Plan('volcano'),
-    H = 21,
-    r0 = (y) => 15.5 - y * 0.52;
+  const H = 21,
+    r0 = (y) => 15.5 - y * 0.52,
+    ragged = (a, y) => r0(y) + Math.sin(a * 5 + y * 0.35) * 0.7 + Math.sin(a * 11) * 0.35;
+  // every ledge of the cone is round
+  const cliff = (x, y, z) => Math.hypot(x - 0.5, z - 0.5) - ragged(Math.atan2(z - 0.5, x - 0.5), Math.floor(y)) - 0.3;
+  const s = new Plan('volcano', { shape: level(cliff) });
   for (let y = 0; y <= H; y++) {
     for (let x = -17; x <= 17; x++) {
       for (let z = -17; z <= 17; z++) {
         const a = Math.atan2(z, x),
           d = Math.hypot(x, z),
-          out = r0(y) + Math.sin(a * 5 + y * 0.35) * 0.7 + Math.sin(a * 11) * 0.35;
+          out = ragged(a, y);
         let inn;
         if (y < 12) {
           inn = Math.max(out - 2.3, 0);
@@ -155,9 +159,18 @@ function volcano(P, m, _b) {
 
 // the big one. The gantry and the silo break, the rocket stands on a pad that does not
 function silo(P, m, b) {
-  const s = new Plan('silo'),
-    X = 31,
+  const X = 31,
     Z = -33;
+  // the silo wall is round, the floor ring round its hole too. The gantry's posts stay square
+  const wall = shell(disc(X + 0.5, Z + 0.5, 8.9), 1.4),
+    floor = shell(disc(X + 0.5, Z + 0.5, 8.9), 5.3),
+    post = (x, z) => x > X + 7.5 && Math.abs(Math.abs(z - Z - 0.5) - 3) < 1;
+  const s = new Plan('silo', {
+    shape: where(
+      (x, y, z) => y < 7 && !post(x, z),
+      (x, y, z) => (y <= 1 ? floor(x, y, z) : wall(x, y, z)),
+    ),
+  });
   for (let x = -8; x <= 8; x++) {
     for (let z = -8; z <= 8; z++) {
       const d = Math.hypot(x, z);
@@ -389,7 +402,8 @@ export function match() {
   villa.fill(28, 6, 29, 6, 1, 4, (i, j, k) => (i % 5 && k % 3 ? '#37d3f5' : CREAM));
   rise(villa, 38, 0, 27, 6, 4, 'n', 1, () => '#d6c8ea', 9);
   P.push(villa);
-  const dock = new Plan('dock');
+  // the yellow submarine is one smooth hull, its tower and the ramp stay square
+  const dock = new Plan('dock', { shape: where((x, y) => y < 4.5 && x > 41, ball(44.5, 1.5, 4.5, 2.9, 1)) });
   // the sub in its harbour, east
   for (let u = -7; u <= 7; u++) {
     for (let v = -2; v <= 2; v++) {
@@ -413,8 +427,7 @@ export function match() {
   P.push(dock);
 
   // ---------- jungle: trees, old stones and crates, all of it out by the edges and walls
-  const bush = new Plan('jungle');
-  for (const [x, z, h] of [
+  const TREES = [
     [-47, -17, 6],
     [-18, -47, 5],
     [10, -47, 6],
@@ -424,7 +437,11 @@ export function match() {
     [12, 45, 5],
     [-14, 47, 5],
     [-48, 18, 6],
-  ]) {
+  ];
+  // round crowns
+  const crowns = TREES.map(([x, z, h]) => ball(x + 0.5, h + 1, z + 0.5, 2.75, 0.72));
+  const bush = new Plan('jungle', { shape: where((_, y) => y > 3.5, union(...crowns)) });
+  for (const [x, z, h] of TREES) {
     bush.fill(x, 0, z, 1, h, 1, (i, j) => (j % 2 ? '#8d5a3a' : '#7a4a30'));
     for (let i = -2; i < 3; i++) {
       for (let k = -2; k < 3; k++) {

@@ -23,7 +23,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
-import { carve, disc } from '../world/shapes.ts';
+import { ball as globe, carve, disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['extra', 'train'];
@@ -263,7 +263,9 @@ function western(P, m, b) {
 
 function space(P, m, b) {
   // a rocket to hide in, its nose is made of blocks too
-  const rocket = new Plan('rocket');
+  // round all the way up, the nose a smooth cone. The fins stay flat
+  const skin = (x, y, z) => Math.hypot(x, z + 34) - 4.85 + Math.max(0, y - 14) * 0.6;
+  const rocket = new Plan('rocket', { shape: where((x) => Math.abs(x) < 5.1, skin) });
   for (let x = -5; x < 5; x++) {
     for (let z = -5; z < 5; z++) {
       for (let y = 0; y < 22; y++) {
@@ -296,7 +298,7 @@ function space(P, m, b) {
   }
   tidy(rocket);
   P.push(rocket);
-  const dome = new Plan('dome');
+  const dome = new Plan('dome', { shape: globe(-5.5, 0.5, -12.5, 5.65) });
   ball(dome, -6, 0, -13, 5, (i, j, k) => (j == 2 ? CYAN : MOON[(i + k + 20) & 1]), 1);
   tidy(dome);
   P.push(dome);
@@ -321,14 +323,16 @@ function space(P, m, b) {
     m.posts.push({ x, z, r: 0.5, h: 5 });
   }
   b.cyl('#9fa9c8', ur - 0.05, 2.6, 1.2, ux, 4.4, uz, 0.09, 40);
-  const rocks = new Plan('moon');
-  for (const [x, z, r] of [
+  const STONES = [
     [9, -17, 2],
     [-9, 9, 2],
     [9, 34, 3],
     [-11, -40, 2],
     [9, -40, 2],
-  ]) {
+  ];
+  const stones = STONES.map(([x, z, r]) => globe(x + 0.5, 0.5, z + 0.5, Math.sqrt(r * r + r * 0.6) + 0.35));
+  const rocks = new Plan('moon', { shape: union(...stones) });
+  for (const [x, z, r] of STONES) {
     ball(rocks, x, 0, z, r, (i, j, k) => MOON[(i + j * 2 + k + 30) & 1]);
   }
   rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => {

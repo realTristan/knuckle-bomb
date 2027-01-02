@@ -1,11 +1,12 @@
 // What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
-import { G, V } from '../core.ts';
+import { G, V, clamp } from '../core.ts';
 import { TIME, torchlit, setBack } from '../toon.ts';
 import type { Cell, MapData, Spot } from '../types/world.ts';
 import { shape, geo, hull as rind, painted, need, groupOf } from '../things.ts';
 import { UNIT } from './bend.ts';
+import { level } from './shapes.ts';
 
 // cells across and half of that, for the map in use: see newMap
 export let N = 92,
@@ -777,6 +778,12 @@ export function hull(s, o) {
   const L = o.len >> 1,
     W = o.wide >> 1,
     half = (u) => Math.round(W * o.shape(u / L));
+  // the sides are a curve, not the whole blocks nearest to it
+  s.o.shape = level((x, _, z) => {
+    const along = o.along == 'x' ? x - o.x : z - o.z,
+      across = o.along == 'x' ? z - o.z : x - o.x;
+    return Math.abs(across - 0.5) - W * o.shape(clamp((along - 0.5) / L, -1, 1)) - 0.5;
+  });
   const put = (u, y, v, c, q?) =>
     o.along == 'x' ? s.set(o.x + u, y, o.z + v, c, q) : s.set(o.x + v, y, o.z + u, c, q);
   const del = (u, y, v) => (o.along == 'x' ? s.del(o.x + u, y, o.z + v) : s.del(o.x + v, y, o.z + u));
