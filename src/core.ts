@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Game } from './types/game.ts';
+import type { Game, Player, Look, WeaponName, WeaponId, Vec } from './types/game.ts';
 import a from './guns/a.names.ts';
 import b from './guns/b.names.ts';
 import c from './guns/c.names.ts';
@@ -13,13 +13,13 @@ import packI from './guns/i.names.ts';
 import { ALL, ORDER, PATTERNS, drawn } from './skins/index.ts';
 import { SEASON_FURS } from './season.ts';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
-  lerp = (a, b, t) => a + (b - a) * t,
-  rr = (a, b) => a + Math.random() * (b - a),
-  pick = (a) => a[(Math.random() * a.length) | 0];
-export const arr = (v) => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)],
-  vec = (a) => V(a[0], a[1], a[2]);
-export const rng = (s) => () => {
+export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)),
+  lerp = (a: number, b: number, t: number) => a + (b - a) * t,
+  rr = (a: number, b: number) => a + Math.random() * (b - a),
+  pick = <T>(a: readonly T[]): T => a[(Math.random() * a.length) | 0];
+export const arr = (v: { x: number; y: number; z: number }) => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)],
+  vec = (a: ArrayLike<number>) => V(a[0], a[1], a[2]);
+export const rng = (s: number) => () => {
   s = (s + 0x6d2b79f5) | 0;
   let t = Math.imul(s ^ (s >>> 15), 1 | s);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -80,11 +80,11 @@ export const G: Game = {
   net: null,
   assets: null,
   save: null,
-  on(t, f) {
+  on(t: string, f: (data: any, from: string) => void) {
     (L[t] || (L[t] = [])).push(f);
   },
   // run handlers here only
-  local(t, d = {}, from = G.me) {
+  local(t: string, d: object = {}, from: string = G.me) {
     for (const f of L[t] || []) {
       try {
         f(d, from);
@@ -94,26 +94,26 @@ export const G: Game = {
     }
   },
   // run handlers here now AND on every other client. Data must be plain JSON.
-  send(t, d = {}) {
+  send(t: string, d: object = {}) {
     G.local(t, d, G.me);
     if (G.online && G.net) {
       G.net.broadcast(t, d);
     }
   },
-  mine: (p) => !!p && p.owner === G.me, // do I simulate this player (me, or a bot if I host)
+  mine: (p: Player) => !!p && p.owner === G.me, // do I simulate this player (me, or a bot if I host)
   self: () => G.players.get(G.me),
   // what weapons can hit: the players, and in Zombies the zombies too
   extra: [], // things that are not players but can be hit: {id,extra,p,v,alive,hit(dmg,o),...}. A variant fills and empties it
-  targets: () => (G.mode == 'zombie' ? G.zombies.targets : G.extra.length ? withExtra() : G.players.values()),
-  target: (id) =>
+  targets: (): Iterable<any> => (G.mode == 'zombie' ? G.zombies.targets : G.extra.length ? withExtra() : G.players.values()),
+  target: (id: string): any =>
     G.players.get(id) || (G.mode == 'zombie' ? G.zombies.get(id) : G.extra.find((e) => e.id === id)) || undefined,
   canPlay: () => G.mode != 'menu' && G.phase == 'play' && !G.screen,
-  hitstop(s) {
+  hitstop(s: number) {
     if (!G.online) {
       G.freeze = Math.max(G.freeze, s * G.save.data.set.freeze);
     }
   },
-  slowmo(k, s) {
+  slowmo(k: number, s: number) {
     if (!G.online) {
       G.slow = k;
       G._slowT = s;
@@ -125,8 +125,8 @@ function* withExtra() {
   yield* G.extra;
 }
 // the King and the Giant are too big to be thrown about or trapped
-export const big = (p) => !!p.king || p.giantT > G.time;
-export function makePlayer(o) {
+export const big = (p: Player) => !!p.king || p.giantT > G.time;
+export function makePlayer(o: Partial<Player>): Player {
   return Object.assign(
     {
       id: '',
@@ -251,7 +251,7 @@ G.save = {
 };
 // name and rank: how far down the reward road it waits (road.js sets the price)
 // skins: the number of a skin is its place in js/skins/index.js. SHELF has those you can wear, common ones first
-export const SKINS = ALL.map((s) => [s.name, s.rank]),
+export const SKINS = ALL.map((s: { name: string; rank?: number }) => [s.name, s.rank]),
   SHELF = ORDER;
 // What a monke wears. The place in the list is saved and sent: add at the end, never move one. c = what it bursts into, top = how tall.
 // An outfit is a mesh (tools/bodies.js). A fur has skin, a pattern from js/skins/furs.js over the street clothes
@@ -327,7 +327,7 @@ export const FITS = [
   ['Slasher', 103, { c: '#c21f2c', top: 3.6, won: 10 }],
 ];
 // the place of the mesh somebody wears
-export const meshFit = (f) => (FITS[f]?.[2].skin ? 0 : f);
+export const meshFit = (f: number) => (FITS[f]?.[2].skin ? 0 : f);
 export const CHARS = [
   ['Tank Top', '#2f6df6', 3.15],
   ['Fuse', '#ee2f78', 3.2],
@@ -339,10 +339,10 @@ export const CHARS = [
   ['Deadeye', '#d9a11f', 3.3],
   ['Feral', '#86d11f', 3.2],
 ];
-export const tallOf = (l) => FITS[l?.fit]?.[2].top || CHARS[l?.char]?.[2] || 3.2;
+export const tallOf = (l: Partial<Look>): number => FITS[l?.fit]?.[2].top || CHARS[l?.char]?.[2] || 3.2;
 
 // every weapon. power weapons come from crates and the banana meter, one use each
-export const WEAPONS = {
+export const WEAPONS: Record<WeaponId, WeaponName> = {
   minigun: { n: 'Minigun' },
   rpg: { n: 'RPG' },
   shotgun: { n: 'Double barrel' },
@@ -376,7 +376,7 @@ Object.assign(WEAPONS, packI);
 export const GUNS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
 // the saw of the monster in Horror is always the plain one
-export const skinOf = (l, w?) => {
+export const skinOf = (l: Partial<Look>, w?: WeaponId) => {
   if (w == 'chainsaw' && G.horror?.on) {
     return 0;
   }
