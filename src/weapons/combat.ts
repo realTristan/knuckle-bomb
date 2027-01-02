@@ -26,7 +26,7 @@ export function shove(p, v) {
 }
 
 // The one place weapon damage goes through. Only called by the client that owns the shooter.
-export function hurt(pl, dmg, by, w, dir, o = {}) {
+export function hurt(pl, dmg, by, w, dir, o: { head?: boolean; knock?: number } = {}) {
   if (!pl.alive || dmg <= 0 || riding(pl)) {
     return;
   }
@@ -77,7 +77,14 @@ export function plainly(f) {
 }
 
 // The one true explosion. Call it only on the client that owns the cause. by = player id or null, direct = id of who it hit head on
-export function explode(p, r = 3.5, dmg = 90, by = null, w = 'rpg', o = {}) {
+export function explode(
+  p,
+  r = 3.5,
+  dmg = 90,
+  by = null,
+  w = 'rpg',
+  o: { safe?: boolean; direct?: string; knock?: number; spare?: any } = {},
+) {
   if (by && by.id) {
     by = by.id;
   }
@@ -229,7 +236,7 @@ const info = (p) => {
 };
 export const forget = (id) => LAST.delete(id);
 export const forgetAll = () => LAST.clear();
-const give = (p, k, t, by) => G.rules?.status?.(p, k, t, by);
+export const give = (p, k, t, by) => G.rules?.status?.(p, k, t, by);
 const end = (p, k) => {
   if (!on(p, k)) {
     return;
@@ -336,7 +343,7 @@ export function stepChill(dt) {
   }
 }
 // heavy legs for s seconds, for a player I simulate
-const slow = (p, s = 1.3) => {
+export const slow = (p, s = 1.3) => {
   info(p).chillT = G.time - 1.3 + s;
 };
 Object.assign(kit, { hurt, hurtVehicle, explode, shove, slow, status: give });

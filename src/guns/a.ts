@@ -543,7 +543,7 @@ export default {
     },
     hold: { p: [-0.34, 0.96, 0.34], s: 0.78, k: 2.4 },
     move(b, m) {
-      b.roll = (b.roll || 0) + m.dt * (22 * Math.exp(-m.act * 3) * (m.act < 2) + 3 * (m.inspect > 0));
+      b.roll = (b.roll || 0) + m.dt * (22 * Math.exp(-m.act * 3) * +(m.act < 2) + 3 * +(m.inspect > 0));
       hinge(b.wheels, 'x', -b.roll, 0, -0.08, 0.1);
       grow(b.fuse, m.k >= 0 ? ramp(m.k, 0.85, 1) : ramp(m.act, 0.15, 0.4) * (1 + 0.12 * sin(m.t * 31)), 0, 0.5, -0.3);
     },
@@ -654,7 +654,7 @@ export default {
       b.q = (b.q || 0) + b.v * m.dt;
       hinge(b.wheel, 'x', b.q, 0, 0.56, -0.42);
       hinge(b.spool, 'y', b.q * 0.6, 0, 0, -0.02);
-      b.needle.position.z = m.fire ? -0.2 * bump(m.act, -0.02, 0.07) : -0.09 * (1 - cos(b.q)) * (b.v > 1);
+      b.needle.position.z = m.fire ? -0.2 * bump(m.act, -0.02, 0.07) : -0.09 * (1 - cos(b.q)) * +(b.v > 1);
     },
     // needle down, needle up, and a treadle that never rests
     sound({ take }) {

@@ -17,7 +17,7 @@ const SOAK = 80,
   RAGE = 1.4,
   RAGE_TOP = 90; // rage alone never takes a full health player in one hit
 const MOST = 5,
-  BACK = [15, 25],
+  BACK: [number, number] = [15, 25],
   STAYS = 45,
   REACH = 1.55,
   LOUD = 0.8;
@@ -461,7 +461,8 @@ function buildLooks() {
   const many = (geo, mat, n, order) => {
     const o = new THREE.InstancedMesh(geo, mat, n);
     o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    geo.setAttribute('k', (o.k = new THREE.InstancedBufferAttribute(new Float32Array(n), 1)));
+    const glow = o as THREE.InstancedMesh & { k?: THREE.InstancedBufferAttribute };
+    geo.setAttribute('k', (glow.k = new THREE.InstancedBufferAttribute(new Float32Array(n), 1)));
     o.frustumCulled = false;
     o.count = 0;
     o.renderOrder = order;

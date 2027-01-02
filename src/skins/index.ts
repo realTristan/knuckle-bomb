@@ -1,5 +1,6 @@
 // Every weapon skin there is. The place in this list is its number, which is saved and sent over the network,
 // so new ones are added at the end.
+import type { Skin } from '../types/arms.ts';
 import first from './first.ts';
 import a from './a.ts';
 import b from './b.ts';
@@ -18,7 +19,7 @@ import gearI from './i.gear.js';
 import gearP from './p.gear.js';
 import gearQ from './q.gear.js';
 import gearR from './r.gear.js';
-export const ALL = [...first, ...a, ...b, ...c, ...h, ...i, ...p, ...q, ...r];
+export const ALL: Skin[] = [...first, ...a, ...b, ...c, ...h, ...i, ...p, ...q, ...r];
 // and everything toon.js can paint: after the skins come the patterns for monkes
 export const PATTERNS = [...ALL, ...FURS];
 // lists of small meshes that move around a gun, written by tools/gear.js. Each list has one file, fetched when somebody wears one of them

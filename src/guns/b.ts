@@ -444,7 +444,7 @@ export default {
       along(
         b.string,
         'z',
-        0.06 + 0.94 * r - 0.3 * bump(m.act, 0, 0.1) + 0.12 * sin(m.act * 90) * exp(-m.act * 12) * (m.act < 0.3),
+        0.06 + 0.94 * r - 0.3 * bump(m.act, 0, 0.1) + 0.12 * sin(m.act * 90) * exp(-m.act * 12) * +(m.act < 0.3),
         0.3,
       );
       grow(b.fork, min(1, r * 4), 0, 0.3, -0.2);
@@ -1396,7 +1396,7 @@ export default {
           (p) => {
             for (let i = 0; i < 12; i++) {
               p.struck('steel', 900 + (i % 4) * 120, 0.8, {
-                dl: i * 0.045 + (i > 3) * 0.12 + (i > 7) * 0.12,
+                dl: i * 0.045 + +(i > 3) * 0.12 + +(i > 7) * 0.12,
                 d: 0.05,
                 hard: 2,
               });

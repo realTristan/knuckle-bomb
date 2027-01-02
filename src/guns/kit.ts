@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G, V, arr, clamp, rr, pick, rng } from '../core.ts';
 import * as util from '../weapons/util.ts';
+import type { ArmsKit } from '../types/arms.ts';
 export const bump = (k, from = 0, to = 1) =>
   k <= from || k >= to ? 0 : Math.sin(((k - from) / (to - from)) * Math.PI);
 export const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
@@ -21,4 +22,6 @@ export function grow(o, s, x = 0, y = 0, z = 0) {
   o.scale.setScalar(Math.max(s, 0.001));
   o.position.set(x * (1 - s), y * (1 - s), z * (1 - s));
 }
-export const kit = { THREE, G, V, arr, clamp, rr, pick, rng, bump, ease, ramp, hinge, grow, ...util };
+export const BASE = { THREE, G, V, arr, clamp, rr, pick, rng, bump, ease, ramp, hinge, grow, ...util };
+/** The same object as BASE. The other halves of it are added by Object.assign where they are made. */
+export const kit = BASE as ArmsKit;

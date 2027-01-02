@@ -1,0 +1,1 @@
+import{b as r}from"./chunk-A4RL62LA.js";var n,s,p,g,l=r(()=>{n=(e,t,a)=>`<img src="art/story/${e}${t}${a}.webp" alt="" draggable="false">`,s=(e,t)=>e.length==1?.5:.24+t*.52/(e.length-1),p=e=>s(e,Math.max(0,e.findIndex(t=>t[0]=="*"))),g=()=>'<img src="art/adventure.webp" alt="" draggable="false">'});export{n as a,p as b,g as c,l as d};

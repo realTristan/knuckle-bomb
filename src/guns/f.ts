@@ -1906,7 +1906,7 @@ export default {
     },
     hold: { p: [-0.3, 0.98, 0.34], s: 0.86, k: 0.1, act: GIG.act },
     move(b, m) {
-      const w = exp(-m.act * 3) * (m.act < 2.5) + bump(m.inspect || 0, 0.25, 0.8);
+      const w = exp(-m.act * 3) * +(m.act < 2.5) + bump(m.inspect || 0, 0.25, 0.8);
       b.strings.position.x = 0.012 * sin(m.t * 190) * w;
       b.strings.position.y = 0.009 * cos(m.t * 173) * w;
       hinge(b.whammy, 'x', 0.09 * sin(m.t * 27) * w, 0, 0.15, 1.76);
@@ -2063,7 +2063,7 @@ export default {
     },
     hold: { p: [-0.22, 0.96, 0.44], s: 0.84, k: 0.1, act: TRAFFIC.act },
     move(b, m) {
-      const w = exp(-m.act * 3.2) * (m.act < 2);
+      const w = exp(-m.act * 3.2) * +(m.act < 2);
       hinge(b.plate, 'z', 0.03 * sin(m.t * 2.1) + 0.32 * sin(m.act * 47) * w, 0, -0.07, 1.78);
     },
     // a big sheet of tin in the wind

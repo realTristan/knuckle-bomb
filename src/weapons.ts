@@ -60,11 +60,12 @@ import {
 } from './upgrades.ts';
 import { MORE, AIM, LEAN } from './guns/index.ts';
 import { kit } from './guns/kit.ts';
+import type { WeaponDef } from './types/arms.ts';
 import { LOOKS, initView, updateView, view, ejectAt } from './weapons/view.ts';
 
 // cd seconds between shots, clip shots before the quick reload rel, kick view recoil, shake and punch camera,
 // range and speed (metres a second, Infinity = at once) help bots and aim assist. No clip means it only has a cooldown.
-export const DEFS = {
+const OLD: Record<string, WeaponDef> = {
   minigun: { cd: 0.062, clip: 90, rel: 1.1, kick: 3.2, shake: 0.06, punch: 0.06, range: 45, batch: 1, spin: 0.5 },
   rpg: { cd: 0.72, clip: 4, rel: 1.3, kick: 16, shake: 0.25, punch: 0.4, range: 45, speed: 46 },
   shotgun: { cd: 0.3, clip: 2, rel: 0.85, kick: 20, shake: 0.38, punch: 0.7, range: 13 },
@@ -84,6 +85,7 @@ export const DEFS = {
   blackhole: { cd: 0.9, kick: 10, shake: 0.15, punch: 0.3, range: 28, speed: 22, power: true },
   nuke: { cd: 0.9, kick: 24, shake: 0.5, punch: 1, range: 50, speed: 21, power: true },
 };
+export const DEFS: Record<string, WeaponDef> = OLD;
 // The sniper has a real scope, guns only tighten up, thrown and melee ones just lean in
 for (const k in DEFS) {
   DEFS[k].zoom = ['glove', 'boomerang', 'jam', 'boombox', 'disco'].includes(k) || DEFS[k].power ? LEAN : AIM;
@@ -105,7 +107,7 @@ export const later = []; // what a shot still has to do, such as the second toas
 const dir3 = (v) => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
 
 // firing state per player I simulate
-function state(p) {
+export function state(p) {
   let k = owners.get(p.id);
   if (!k) {
     owners.set(
@@ -137,7 +139,7 @@ const endless = () => G.chaos?.active?.k == 'minigun';
 const stuck = (p) => on(p, 'ice') || on(p, 'bubble') || on(p, 'dance') || p.stun > 0.35;
 
 // ---------- hitscan
-function hitLook(at, big, head) {
+export function hitLook(at, big, head) {
   burst(spark, at, big ? 6 : 3, 6, 6, (i) => ({
     s: rr(0.5, 1),
     line: 0.6,
@@ -147,7 +149,7 @@ function hitLook(at, big, head) {
   }));
   puff(at, { s: head ? 0.45 : 0.28, heat: 1.5, life: 0.14 });
 }
-function wallLook(w, dmg, mine) {
+export function wallLook(w, dmg, mine) {
   e2.copy(w.p);
   spark(e2, {
     v: off.copy(w.n).multiplyScalar(rr(3, 8)).addScaledVector(UP, rr(0, 3)),
@@ -162,12 +164,24 @@ function wallLook(w, dmg, mine) {
     plainly(() => G.world?.chip?.(w.raw, dmg, mine));
   }
 }
+interface BulletSpec {
+  dmg: number;
+  head: number;
+  pierce?: boolean;
+  mine: boolean;
+  c?: string;
+  w?: number;
+  max?: number;
+  far?: number[];
+  from?: any;
+}
 // one bullet, gives back where it ended. far = [metres of full damage, share lost a metre after that]. Damage goes into bag (id -> {pl,dmg,head}) so pellets arrive as one hit
 const bag = new Map();
-function bullet(p, o, d, { dmg, head, pierce, mine, c, w: width = 0.7, max = 90, far, from }) {
+export function bullet(p, o, d, shot: BulletSpec) {
+  const { dmg, head, pierce, mine, c, w: width = 0.7, max = 90, far, from } = shot;
   const gate = !from && kit.through?.(o, d, max); // a portal pipe in the way (guns/h.js)
   const w = rayWorld(o, d, gate ? gate.t : max),
-    reach = MORE.trampo?.mirror(p, o, d, w.t, dmg, mine) ?? w.t,
+    reach = (MORE as Record<string, WeaponDef>).trampo?.mirror(p, o, d, w.t, dmg, mine) ?? w.t,
     seen = pierce ? [] : null,
     at = (t) => dmg * (far ? clamp(1 - (t - far[0]) * far[1], 0.2, 1) : 1);
   let end = reach;
@@ -234,22 +248,22 @@ function bullet(p, o, d, { dmg, head, pierce, mine, c, w: width = 0.7, max = 90,
   }
   return e1;
 }
-function spill(p, w, d, knock) {
+export function spill(p, w, d, knock) {
   for (const b of bag.values()) {
     hurt(b.pl, b.dmg, p.id, w, d, { head: b.head, knock: knock * Math.min(1, b.dmg / 60) });
   }
   bag.clear();
 }
-const scatter = (d, s, f, out) =>
+export const scatter = (d, s, f, out) =>
   out.set(d.x + (f() * 2 - 1) * s, d.y + (f() * 2 - 1) * s, d.z + (f() * 2 - 1) * s).normalize();
 // start a thing at the eye, drawn as if it left the gun
-function toss(type, p, o, d, seed, mine) {
+export function toss(type, p, o, d, seed, mine) {
   const s = add(type, p.id, mine, o, d, seed);
   s.off.copy(muzzle(p, m1)).sub(o);
   return s;
 }
-const kickBack = (p, d, n) => shove(p, e2.copy(d).multiplyScalar(-n));
-const aimOf = (p, out) => {
+export const kickBack = (p, d, n) => shove(p, e2.copy(d).multiplyScalar(-n));
+export const aimOf = (p, out) => {
   const c = Math.cos(p.pitch);
   out.set(-Math.sin(p.yaw) * c, Math.sin(p.pitch), -Math.cos(p.yaw) * c);
   return p.id === G.me && p.giantT > G.time && !MELEE(p.w) ? crosshair(p, out) : out;
@@ -271,13 +285,13 @@ function crosshair(p, out) {
   return out.copy(g2).sub(eyeOf(p, g1)).normalize();
 }
 // run f(p) in t seconds, unless p is gone by then
-const after = (p, t, f) => {
+export const after = (p, t, f) => {
   if (later.length < 60) {
     later.push({ t, id: p.id, f, dye: dyeing() });
   }
 };
 // one call for each bullet of a bundle. A pair of guns takes turns
-function rounds(p, mine, x, f) {
+export function rounds(p, mine, x, f) {
   for (let i = 0, n = mine ? 1 : clamp(x | 0, 1, 4); i < n; i++) {
     if (i && WEAPONS[p.w].two) {
       p.side = p.side ? 0 : 1;
@@ -287,7 +301,18 @@ function rounds(p, mine, x, f) {
 }
 // everything within reach of a swing, in front of the eyes. wide: 1 = only dead ahead, 0 = everything in front.
 // lag seconds after the trigger. hit(q,dir) runs for each player that was hit, where I simulate the swinger
-function swing(p, mine, { dmg, knock = 14, up = 0.35, reach = 3.4, wide = 0.55, lag = 0, send = false, hit }) {
+export interface SwingSpec {
+  dmg: number;
+  knock?: number;
+  up?: number;
+  reach?: number;
+  wide?: number;
+  lag?: number;
+  send?: boolean;
+  hit?: (q: any, dir: any) => void;
+}
+export function swing(p, mine, spec: SwingSpec) {
+  const { dmg, knock = 14, up = 0.35, reach = 3.4, wide = 0.55, lag = 0, send = false, hit } = spec;
   const w = p.w,
     go = (p) => {
       const o = eyeOf(p, V()),
@@ -342,7 +367,7 @@ function slice(p, d, seed, mine, side) {
 }
 
 // ---------- what each trigger pull does. Same code for me, bots and remote copies
-const plain = (type) => (p, o, d, s, m) => {
+export const plain = (type) => (p, o, d, s, m) => {
   toss(type, p, o, d, s, m);
 };
 const GO = {
@@ -688,7 +713,8 @@ function shoot(p, d, x?) {
   sound(w, p.p, { own: self, skin: skinOf(p.look, w) });
   bang(p, w, o, d, seed, true, x);
   // others see the same thing. Fast guns are bundled to stay under ten messages a second
-  const say = { id: p.id, w, o: arr(o), d: dir3(d), s: seed };
+  const say: { id: string; w: string; o: number[]; d: number[]; s: number; x?: any } =
+    { id: p.id, w, o: arr(o), d: dir3(d), s: seed };
   if (x != null) {
     say.x = x;
   }
@@ -740,7 +766,7 @@ let cones = null,
 function tint() {
   if (!cones?.length) {
     cones = ((l) => {
-      G.cam.getObjectByName('viewmodel')?.traverse((o) => {
+      G.cam.getObjectByName('viewmodel')?.traverse((o: any) => {
         if (o.geometry?.type == 'ConeGeometry' && o.material.isMeshBasicMaterial && !l.includes(o.material)) {
           l.push(o.material);
         }
@@ -1010,7 +1036,7 @@ const weapons = {
 let zoom = 0;
 const zoomed = (p) => (p.id === G.me ? zoom : p.zoom ? 1 : 0);
 // what is left of the spread of this gun
-const tight = (p) => (1 - (1 - (DEFS[p.w].zoom.spread ?? 1)) * zoomed(p)) * steady(p);
+export const tight = (p) => (1 - (1 - (DEFS[p.w].zoom.spread ?? 1)) * zoomed(p)) * steady(p);
 const busyHands = (p) =>
   p.move == 'slide' ||
   p.move == 'slam' ||

@@ -835,7 +835,7 @@ export default {
         look = 0.09 * max(0, sin(m.t * 2.1)) + 0.2 * bump(m.inspect);
       hinge(b.bird, 'z', 0.25 * sin(m.t * 3.3) * q, 0, 0.14, 0);
       b.bird.position.z = -0.75 * (1 - q) + look * q;
-      b.q = (b.q || 0) + m.dt * (1 + 26 * Math.exp(-m.act * 2.2) * (m.act < 3) + (m.k >= 0 ? 14 * bump(m.k) : 0));
+      b.q = (b.q || 0) + m.dt * (1 + 26 * Math.exp(-m.act * 2.2) * +(m.act < 3) + (m.k >= 0 ? 14 * bump(m.k) : 0));
       hinge(b.vane, 'y', b.q, 0, 0, -0.3);
     },
     // bok, baGAAAWK: rubber, and all its air goes out through the beak
@@ -1538,7 +1538,7 @@ export default {
     },
     hold: { p: [-0.3, 1, 0.32], s: 0.8, k: 0.1, act: others(() => HOMER) },
     move(b, m) {
-      const w = Math.exp(-m.act * 3.2) * (m.act < 2),
+      const w = Math.exp(-m.act * 3.2) * +(m.act < 2),
         q = 0.15 + 0.1 * sin(m.t * 2.2) + (0.95 * w + 0.5 * bump(m.inspect)) * sin(m.t * 34) + 0.7 * (m.charge || 0);
       hinge(b.wingl, 'z', q, 0.15, 0, 0);
       hinge(b.wingr, 'z', -q, -0.15, 0, 0);
@@ -1652,10 +1652,11 @@ export default {
           g.m = new k.THREE.Group();
           g.m.add(m);
           g.add(g.m);
-          for (const [c, w] of [
+          const strands: [string, number][] = [
             ['#1c1230', 0.045],
             ['#fff6e6', 0.022],
-          ]) {
+          ];
+          for (const [c, w] of strands) {
             r.add(
               new k.THREE.Mesh(
                 k.shared('string' + w, () =>

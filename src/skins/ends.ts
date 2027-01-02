@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Dict } from '../types/game.ts';
 import { toon, inkMat } from '../toon.ts';
 import { V, clamp, lerp, rr, pick, rng } from '../core.ts';
 
@@ -33,7 +34,7 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'),
   M = new THREE.Matrix4();
 
 // ---------- what each skin does, by its number: [show, colours, more]
-const WHO = [
+const WHO: any[] = [
   null,
   ['balloon', ['#ff6fb5', '#ffc2e2', '#ffffff'], { gum: 1 }], // Bubblegum drip
   ['disco', ['#ee2f78', '#4be1ff', '#ffcb1f', '#7c3df0']], // Disco
@@ -237,7 +238,7 @@ if(eM.x>.5){mvPosition=viewMatrix*vec4(bent(vW),1.);gl_Position=projectionMatrix
 // ---------- props: every kind is one instanced mesh and its outline
 let G, tools, root, MAT, INKS;
 const kinds = new Map(),
-  OWN = {},
+  OWN: Record<string, any> = {},
   hues = new Map(),
   WHITE = new THREE.Color('#fff');
 const hue = (c) => {
@@ -363,7 +364,7 @@ function copyMats(skin) {
     u = a.userData.u;
   tools.fadeable(a, u);
   b.userData.u = u;
-  b.onBeforeCompile = (s) => a.onBeforeCompile(s);
+  b.onBeforeCompile = (s, r) => a.onBeforeCompile(s, r);
   b.customProgramCacheKey = () => a.customProgramCacheKey();
   return { u, a, b, inks: [outline(u), outline(u)] };
 }
@@ -454,7 +455,50 @@ export function play(a, skin, o) {
   return new Show(a, slot, who, o, cam);
 }
 class Show {
-  constructor(a, slot, [name, cols, more = {}], o, cam) {
+  // `declare` only names the fields for the type checker, they are all set in the constructor
+  declare a: any;
+  declare slot: any;
+  declare name: string;
+  declare cols: string[];
+  declare more: Dict;
+  declare cam: any;
+  declare E: any;
+  declare sc: number;
+  declare yaw: number;
+  declare top: number;
+  declare mine: string;
+  declare t: number;
+  declare was: any;
+  declare still: boolean;
+  declare fade: number;
+  declare pivot: number;
+  declare down: number;
+  declare copy: any;
+  declare done: boolean;
+  declare bits: any[];
+  declare bones: Map<any, any>;
+  declare p: THREE.Vector3;
+  declare off: THREE.Vector3;
+  declare rot: THREE.Vector3;
+  declare size: THREE.Vector3;
+  declare c: THREE.Vector3;
+  declare f: THREE.Vector3;
+  declare r: THREE.Vector3;
+  declare push: THREE.Vector3;
+  declare fx: any;
+  declare say: (name: string, opt?: any) => any;
+  declare rand: () => number;
+  declare mem: Dict;
+  declare floor: number;
+  declare slid: number;
+  declare sgn: number;
+  declare st: any;
+  declare solid: any[];
+  declare lines: any[];
+  declare culled: any[];
+  declare hold: any[];
+
+  constructor(a, slot, [name, cols, more = {} as Dict], o, cam) {
     Object.assign(this, {
       a,
       slot,
@@ -4095,10 +4139,11 @@ const ENDS = {
         { sc, r } = this;
       // arms out like a good zombie, then one of them waves
       const arms = ss(t, 0.36, 0.5);
-      for (const [n, s] of [
+      const arms2: [string, number][] = [
         ['armL', 1],
         ['armR', -1],
-      ]) {
+      ];
+      for (const [n, s] of arms2) {
         if (b[n]) {
           if (t < 1.02) {
             b[n].rotation.x = lerp(b[n].rotation.x, -1.5 + s * 0.12 * sin(t * 22), arms);
@@ -4328,10 +4373,11 @@ const ENDS = {
       const b = this.a.body.bones,
         k = ss(t, 0.5, 0.68);
       // it claws at the air
-      for (const [n, s] of [
+      const arms2: [string, number][] = [
         ['armL', 1],
         ['armR', -1],
-      ]) {
+      ];
+      for (const [n, s] of arms2) {
         if (b[n]) {
           b[n].rotation.x = lerp(b[n].rotation.x, -2.8 + 0.5 * sin(t * 26 + s * 2), k);
           b[n].updateWorldMatrix(false, true);

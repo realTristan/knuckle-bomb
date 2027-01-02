@@ -161,7 +161,7 @@ function buildMeshes() {
   }
   // the banana bomb, nose down
   const fat = new THREE.SphereGeometry(1, 20, 14).scale(1, 1.45, 1),
-    parts = [[fat, PAL.yel]];
+    parts: any[][] = [[fat, PAL.yel]];
   parts.push([new THREE.CylinderGeometry(1, 1, 0.34, 20), PAL.ink, 0, 0.12, 0]);
   parts.push([new THREE.CylinderGeometry(0.62, 0.5, 0.8, 14), PAL.pink, 0, 1.6, 0]);
   parts.push([new THREE.ConeGeometry(0.3, 0.4, 10).rotateX(Math.PI), PAL.ink, 0, -1.5, 0]);

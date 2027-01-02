@@ -1115,7 +1115,7 @@ export default {
       hinge(
         b.lid,
         'x',
-        -1.25 + 0.5 * sin(m.act * 26) * exp(-m.act * 6) * (m.act < 1) + shut * 1.25 * 0.5,
+        -1.25 + 0.5 * sin(m.act * 26) * exp(-m.act * 6) * +(m.act < 1) + shut * 1.25 * 0.5,
         0,
         0.62,
         1.02,
@@ -1124,7 +1124,7 @@ export default {
       hinge(
         b.chain,
         'x',
-        0.5 * sin(m.act * 11) * exp(-m.act * 3) * (m.act < 2) + 0.06 * sin(m.t * 2),
+        0.5 * sin(m.act * 11) * exp(-m.act * 3) * +(m.act < 2) + 0.06 * sin(m.t * 2),
         -0.48,
         0.62,
         -0.44,
@@ -1595,7 +1595,7 @@ export default {
         v.lh.y -= 0.5 * e;
       },
       pose(v) {
-        v.o.y += 0.008 * sin(v.t * 32) * (v.act < 0.5);
+        v.o.y += 0.008 * sin(v.t * 32) * +(v.act < 0.5);
       },
     },
     hold: { p: [-0.34, 0.97, 0.26], s: 0.7, k: 0.9 },
@@ -1871,7 +1871,7 @@ export default {
         v.lh.y -= 0.5 * e;
       },
       pose(v) {
-        const a = exp(-v.act * 4) * (v.act < 2);
+        const a = exp(-v.act * 4) * +(v.act < 2);
         v.o.x += sin(v.t * 77) * 0.012 * a;
         v.o.rz += sin(v.t * 63) * 0.04 * a;
       },
@@ -1886,8 +1886,8 @@ export default {
         0.22,
         -0.47,
       );
-      const w = exp(-m.act * 3) * (m.act < 2);
-      hinge(b.hair, 'x', 0.12 * sin(m.t * 2.3) + w * (0.35 + 0.2 * sin(m.t * 38)) + 0.3 * (b.v > 15), 0, 0.38, 0.5);
+      const w = exp(-m.act * 3) * +(m.act < 2);
+      hinge(b.hair, 'x', 0.12 * sin(m.t * 2.3) + w * (0.35 + 0.2 * sin(m.t * 38)) + 0.3 * +(b.v > 15), 0, 0.38, 0.5);
       b.hair.scale.y = 1 + 0.3 * w;
     },
     // click, and a little motor that thinks it is a jet
@@ -2310,7 +2310,7 @@ export default {
             return;
           }
           const k1 = 0.9 + 0.1 * min(1, s.t * 5);
-          g.h.position.y = 0.05 * abs(sin(a * 25)) * (a < 0.25);
+          g.h.position.y = 0.05 * abs(sin(a * 25)) * +(a < 0.25);
           g.rotation.set(0, s.yaw, 0.05 * sin(s.t * 7) + (s.t > s.life - 1.2 ? 0.1 * sin(s.t * 45) : 0));
           g.h.scale.set(1.15, 1.15 * (k1 + 0.14 * sin(s.t * 20) * exp(-s.t * 5)), 1.15);
         },

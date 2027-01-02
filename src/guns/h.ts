@@ -150,7 +150,7 @@ function onBroke(d) {
 function wallMeshes() {
   const T = k.THREE,
     box = new T.BoxGeometry(0.97, 0.97, 0.97),
-    parts = [[box, '#ffffff']];
+    parts: any[][] = [[box, '#ffffff']];
   for (const x of [-0.24, 0.24]) {
     for (const z of [-0.24, 0.24]) {
       parts.push([new T.CylinderGeometry(0.14, 0.14, 0.14, 10).translate(x, 0.52, z), '#ffffff']);

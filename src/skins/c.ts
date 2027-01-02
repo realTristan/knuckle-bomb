@@ -303,8 +303,8 @@ export default [
         b.sit(o, 0.27, 0, -0.27 + 0.27 * up);
         o.rotation.set(
           0,
-          1.1 * Math.sin(st * 2.4) + 0.05 * Math.sin(t * 40) * ((t * 1.5) % 1 < 0.2),
-          0.08 * Math.sin(t * 9) * (st % 3 == 0),
+          1.1 * Math.sin(st * 2.4) + 0.05 * Math.sin(t * 40) * +((t * 1.5) % 1 < 0.2),
+          0.08 * Math.sin(t * 9) * +(st % 3 == 0),
         );
         o.scale.setScalar(1.05);
         return;
@@ -407,7 +407,7 @@ export default [
       }
       if (i == 3) {
         b.sit(o, 0.1, 0.25, 0);
-        o.scale.y = 1 + 0.07 * Math.sin(t * 8) * ((t * 0.8) % 1 < 0.5);
+        o.scale.y = 1 + 0.07 * Math.sin(t * 8) * +((t * 0.8) % 1 < 0.5);
         return;
       }
       if (i == 4) {

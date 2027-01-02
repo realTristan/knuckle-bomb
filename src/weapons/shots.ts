@@ -5,6 +5,7 @@ import { G, V, WEAPONS, arr, clamp, rr, rng, skinOf, big } from '../core.ts';
 import { dye, dyed, ammoOf } from '../skins/ammo.ts';
 import { MORE } from '../guns/index.ts';
 import { kit } from '../guns/kit.ts';
+import type { Shot, ShotGroup } from '../types/arms.ts';
 import {
   UP,
   rayWorld,
@@ -119,14 +120,14 @@ const LOOK = {
 };
 const PARTY = ['#ffe14a', '#4be1ff', '#ff4f93', '#7cf08a'];
 const BUBBLE = new THREE.MeshBasicMaterial({ color: '#ffb3f2', transparent: true, opacity: 0.32, depthWrite: false });
-const EDGE = new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide });
+export const EDGE = new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide });
 const SHINE = new THREE.MeshBasicMaterial({ color: '#fff' });
 // made while a skinned shot starts, it is in the colours of that skin
-const basic = (c) => mats[(c = dyed(c))] || (mats[c] = new THREE.MeshBasicMaterial({ color: c }));
-const shared = (k, f) => geos[k] || (geos[k] = f());
+export const basic = (c) => mats[(c = dyed(c))] || (mats[c] = new THREE.MeshBasicMaterial({ color: c }));
+export const shared = (k, f) => geos[k] || (geos[k] = f());
 
 function make(type) {
-  const g = new THREE.Group(),
+  const g: THREE.Group & ShotGroup = new THREE.Group(),
     A = G.assets,
     L = LOOK[type],
     own = TYPES[type].make;
@@ -146,10 +147,11 @@ function make(type) {
     s.position.set(-0.45, 0.5, 0.72);
     rim.add(s);
   } else if (type == 'wave') {
-    for (const [c, r, w] of [
+    const hoops: [string, number, number][] = [
       ['#1c1230', 1, 0.15],
       ['#4be1ff', 1, 0.085],
-    ]) {
+    ];
+    for (const [c, r, w] of hoops) {
       g.add(
         new THREE.Mesh(
           shared('wave' + w, () => new THREE.TorusGeometry(r, w, 6, 36)),
@@ -168,12 +170,13 @@ function make(type) {
       }
       return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
     });
-    for (const [c, s, y] of [
+    const layers: [string, number, number][] = [
       ['#1c1230', 1.08, 0],
       ['#ff4a12', 1, 0.012],
       ['#ffb01f', 0.66, 0.024],
       ['#fff0a0', 0.3, 0.036],
-    ]) {
+    ];
+    for (const [c, s, y] of layers) {
       const m = new THREE.Mesh(d, basic(c));
       m.scale.set(s, 1, s);
       m.position.y = y;
@@ -240,10 +243,11 @@ function make(type) {
         ),
       );
     } else {
-      for (const [c, w] of [
+      const strands: [string, number][] = [
         ['#1c1230', 0.075],
         ['#ffcb1f', 0.04],
-      ]) {
+      ];
+      for (const [c, w] of strands) {
         r.add(
           new THREE.Mesh(
             shared('rope' + w, () => new THREE.CylinderGeometry(w, w, 1, 7).rotateX(Math.PI / 2).translate(0, 0, 0.5)),
@@ -329,7 +333,7 @@ const CAP = {
 };
 
 // ---- life cycle
-export function add(type, by, mine, o, d, seed, extra?) {
+export function add(type, by, mine, o, d, seed, extra?): Shot {
   let n = 0,
     old = null;
   for (const s of live) {
@@ -447,7 +451,7 @@ function crumble(s, k = 0.8) {
 
 // move along velocity, stop at the first thing. Returns null | {wall} | {pl}
 const res = { wall: null, pl: null, head: false, veh: null };
-function sweep(s, dt, o = {}) {
+export function sweep(s, dt, o: { ghost?: boolean; noPl?: boolean } = {}) {
   const sp = s.v.length(),
     len = sp * dt;
   if (len < 1e-5) {
@@ -511,7 +515,7 @@ export function hitCar(o, d, max, by, skip?) {
   }
   return car.v ? car : null;
 }
-function bounce(s, n, k, slide = 0.8) {
+export function bounce(s, n, k, slide = 0.8) {
   const q = s.v.dot(n);
   if (q < 0) {
     s.v.addScaledVector(n, -q * (1 + k));
@@ -522,23 +526,23 @@ function bounce(s, n, k, slide = 0.8) {
 function place(s) {
   s.g.position.copy(s.p).addScaledVector(s.off, Math.max(0, 1 - s.t / 0.22));
 }
-const face = (s, v) => {
+export const face = (s, v) => {
   if (v.lengthSq() > 0.01) {
     s.g.quaternion.setFromUnitVectors(Z, d3.copy(v).normalize());
   }
 };
-const boom = (s, r, dmg, o?) => {
+export const boom = (s, r, dmg, o?) => {
   if (s.mine) {
     explode(s.p, r, dmg, s.by, gunOf(s), o);
   }
   drop(s, true);
 };
-const owner = (s) => G.players.get(s.by) || G.replay?.owner(s.by); // the play of the match has its own
+export const owner = (s) => G.players.get(s.by) || G.replay?.owner(s.by); // the play of the match has its own
 // the weapon a flying thing belongs to. Packs may have several kinds for one weapon
 const gunOf = (s) => TYPES[s.type].w || s.type;
 
 // drags whoever fired towards s.p, on a rope or a tongue. True once there, or after `most` seconds. s.stuck starts at 0
-function reel(s, o, dt, speed = 30, near = 2.1, most = 1.15) {
+export function reel(s, o, dt, speed = 30, near = 2.1, most = 1.15) {
   s.stuck += dt;
   eyeOf(o, d2).y -= 0.9;
   d3.copy(s.p).sub(d2);
@@ -1321,7 +1325,7 @@ function turn(s) {
     s.hit.length = 0;
   }
 }
-function strike(s, h, dmg, knock, head = 1) {
+export function strike(s, h, dmg, knock, head = 1) {
   crumble(s);
   if (!s.mine) {
     return;
@@ -1352,7 +1356,7 @@ function bonk(p) {
   burst(spark, p, 9, 13, 10, () => ({ s: 1.1, line: 1 }));
 }
 // stretch the rope or spring between the hands and the thing
-function rope(s) {
+export function rope(s) {
   const r = s.g.rope,
     o = owner(s);
   if (!o) {

@@ -27,7 +27,7 @@ export default [
       // a loose plate rattles, a little cog turns
       if (!i) {
         b.sit(o, 0.2, 0.55, 0.005);
-        o.rotateZ(0.07 * Math.sin(t * 23) * ((t * 0.6) % 1 < 0.25));
+        o.rotateZ(0.07 * Math.sin(t * 23) * +((t * 0.6) % 1 < 0.25));
         return;
       }
       if (i == 1) {

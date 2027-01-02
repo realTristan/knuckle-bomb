@@ -42,7 +42,7 @@ export default [
         // the rat sniffs, hangs on while you fire and jumps for joy
         b.sit(o, 0.46, 0.75, -0.012 + 0.16 * sin(v.z * Math.PI));
         o.rotateY(0.75 + 0.25 * sin(t * 0.8));
-        o.rotateX(0.07 * sin(t * 13) * (turn(t, 0.4, 0, 1) < 0.3) - 0.15 * v.x);
+        o.rotateX(0.07 * sin(t * 13) * +(turn(t, 0.4, 0, 1) < 0.3) - 0.15 * v.x);
         o.rotateZ(0.14 * sin(t * 47) * v.x);
         return size(o, 2.15);
       }
