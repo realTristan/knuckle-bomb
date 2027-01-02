@@ -10,7 +10,7 @@ import { pic } from '../locker.js';
 import { tile } from '../maps/den.js';
 import { ITEMS, WALLS, FLOORS as FLOORINGS, MOST, priceOf } from './items.js';
 import { sure } from '../pop.js';
-import { make, free, coreGun } from './models.js';
+import { make, free, coreGun, ready } from './models.js';
 import * as room from './room.js';
 import { icon } from '../icons.js';
 
@@ -132,6 +132,8 @@ export function changed() {
 
 // ---------- the tray ----------
 const pictures = new Map(), queue = [];
+let loaded = false;
+ready.then(() => { loaded = true; });
 function card(inner, name, sub, f, on) {
   const b = btn('dn-card', '', '', 'press', f);
   const face = el('span', 'dn-face');
@@ -509,7 +511,7 @@ function snap(i) {
 export function update(dt) {
   const m = room.theMap();
   if (!open_ || !m) return;
-  if (queue.length) snap(queue.shift());
+  if (loaded && queue.length) snap(queue.shift());
   padMoves(dt);
   for (const q of keysDown) {
     const [x, z] = MOVE[q], v = dist * .7 * Math.min(dt, .05);

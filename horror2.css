@@ -9,7 +9,7 @@
 .h2-use{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px;color:#fff;text-shadow:0 0 3px #000,0 1px 4px #000}.h2-use[hidden]{display:none}
 .h2-ask{display:flex;align-items:center;gap:8px;font:400 18px/1 var(--big);white-space:nowrap}.h2-ask kbd{text-shadow:none}
 .h2-good .h2-ask b{color:#6dff8a}.h2-bad .h2-ask b{color:#ff6a8a}.h2-bad .h2-bar i{background:#ff3d6a}
-.h2-bar{width:170px;height:11px;border-radius:6px;background:#05030de6;border:2px solid #ffffff40;overflow:hidden}.h2-bar[hidden]{display:none}
+.h2-bar{width:170px;height:11px;border-radius:6px;background:#05030de6;border:2px solid var(--ink);overflow:hidden}.h2-bar[hidden]{display:none}
 .h2-bar i{display:block;height:100%;background:var(--yel);transform-origin:left;transform:scaleX(0);transition:transform .3s linear}.h2-good .h2-bar i{background:#6dff8a}
 .h2-beat{position:relative;width:min(280px,70vw);height:24px;border-radius:12px;background:#05030df0;border:3px solid #fff;margin-bottom:24px}.h2-beat.h2-now{border-color:#6dff8a;box-shadow:0 0 16px #6dff8a;scale:1.07}.h2-beat.h2-now i{background:#6dff8a}.h2-beat[hidden]{display:none}
 .h2-beat i{position:absolute;top:0;bottom:0;background:var(--yel)}.h2-beat b{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;border-radius:3px;background:#ff3d6a;box-shadow:0 0 0 1.5px #fff}

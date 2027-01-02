@@ -1,0 +1,17 @@
+# file | a piece of the code on that line | why it may stay plain
+js/maps/stop/circus.js | b.add(g, c, b.at(0, 0, 0), ink); | the big top's canvas, its hem and the bunting: flat cloth
+js/maps/stop/circus.js | b.beam(GOLD, .06, u, m, 0, 4) | seams of the canvas
+js/maps/stop/circus.js | b.beam(GOLD, .14, a, c, .05, 6) | the ropes round the eave and the hole of the canvas
+js/maps/stop/circus.js | b.beam(INK, .025, at(i / n) | the wire of a string of bulbs
+js/maps/stop/circus.js | lights.add(new SphereGeometry(.14 | light bulbs, small glowing spots
+js/maps/stop/circus.js | b.box(BLUE, l, .18, .96 | the coping of the area wall
+js/maps/stop/circus.js | b.box(i % 2 ? CREAM : RED, .5, .3, 1.72 | the kerb of the ring
+js/maps/stop/circus.js | roof.beam(STEEL, .16 | a steel cable between the masts
+js/maps/stop/circus.js | t.beam(CREAM, .05, [s, 0, 0] | the two ropes of the trapeze
+js/maps/stop/circus.js | q.beam(CREAM, .012 | balloon strings
+js/maps/stop/circus.js | b.beam(INK, .04, [-56, 0, 66.4] | the string a bunch of balloons is tied with
+js/maps/stop/graveyard.js | b.box(TRIM, l, .18, 1 | coping and rail of the churchyard wall
+js/maps/stop/graveyard.js | b.add(new ConeGeometry(.1, .26, 4), IRON | iron spikes on top of a long wall, 3 m up: a fence seen from below
+js/maps/stop/graveyard.js | b.box(IRON, x1 - x0, .09, .09 | the rails of the iron fence
+js/maps/stop/graveyard.js | rig.rope(WAX, .04 | the bell ropes
+js/maps/stop/graveyard.js | const puff = new Batch() | soul wisps, see-through will-o'-the-wisps that drift

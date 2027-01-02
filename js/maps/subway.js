@@ -4,14 +4,14 @@
 // Every other mode has the great hall only.
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, building, crateStack, rise, tidy, pad, fix, newMap, spot, mats, blockAt, INK, CREAM, WAIT } from '../world/build.js';
+import { Plan, Batch, thing, building, crateStack, rise, tidy, pad, fix, newMap, spot, mats, blockAt, INK, CREAM, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 import { plot, makeAreas, furnish } from './areas.js';
 import { LINES, trains } from './subway.train.js';
 import { walls } from './subway/walls.js';
 import { LID, FLOOR, TILE, GROUT, BED, RAIL, SLEEPER, TEAL, MUSTARD, RED, STEEL, IRON, CONCRETE, PLANK, GLASS, LINE, LAMP, SKYBLUE, PINK, flat, tube, tiles, bench, board } from './subway/kit.js';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'zcore'];
 import tickets from './subway/tickets.js';
 import platformsArea from './subway/platforms.js';
 import tunnels from './subway/tunnels.js';
@@ -123,10 +123,7 @@ function ground(g, parts, r, lines, edge, round) {
 // where zombies come out: a broken grate with its bars bent up
 function holes(parts, AREAS, r) {
   for (const A of AREAS) for (const [x, z] of A.spawns) {
-    const b = parts.part(x, z).b;
-    b.cyl(INK, 1.15, 1.15, .03, x, .05, z, 0, 10);
-    for (let i = 0; i < 7; i++) { const a = i * .9 + r(), d = 1.1 + r() * .25; b.box(i % 2 ? CONCRETE[1] : TILE, .5, .16, .35, x + Math.cos(a) * d, .08, z + Math.sin(a) * d, .03, [r() * .5 - .25, a, r() * .5 - .25]); }
-    for (const v of [-.5, .15]) b.beam(IRON, .06, [x + v, .06, z - .9], [x + v + .25, .45 + r() * .3, z - .15], .02, 5);
+    parts.part(x, z).b.thing('zcore_grate', x, 0, z, r() * 6.283);
   }
 }
 // the walls of the whole station, up to the ceiling, with posters
@@ -155,8 +152,7 @@ function ceiling(m, parts, edge) {
   for (let x = -wide; x <= wide; x += 13) for (let z = -deep; z <= deep; z += 16) {
     if (Math.abs(x) < 4 && z == -16) continue;
     const p = parts.part(x, z);
-    p.b.beam(INK, .04, [x, LID + .4, z], [x, 9, z], 0, 4); p.b.cyl(TEAL, .25, .9, .5, x, 8.8, z, .05, 10);
-    p.lit.cyl(LAMP, .72, .72, .08, x, 8.52, z, 0, 10);
+    p.b.beam(INK, .04, [x, LID + .4, z], [x, 9, z], 0, 4).thing('zcore_hanglamp', x, 9.05, z, x + z);
   }
   m.root.add(top);
   m.still.push(b.mesh(mats.decor));
@@ -168,45 +164,50 @@ function things(m, b, lights, r) {
   for (const [x, z, ry] of [[0, -15.06, Math.PI], [0, -8.94, 0], [-3.06, -12, -Math.PI / 2], [3.06, -12, Math.PI / 2]]) {
     const c = Math.cos(ry), s = Math.sin(ry), flatX = Math.abs(c) > .5;
     b.thing('extra_clock', x + s * .045, 3.6, z + c * .045, ry, 1.5);
-    b.box(INK, flatX ? .1 : .06, .55, flatX ? .06 : .1, x + s * .33, 3.87, z + c * .33, 0);
-    b.box(INK, flatX ? .4 : .06, .1, flatX ? .06 : .4, x + s * .33 + c * .18, 3.6, z + c * .33 - s * .18, 0);
+    // its hands, in front of the dial
+    b.thing('zcore_hands', x + s * .34, 3.6, z + c * .34, ry);
   }
   // capitals of the pillars
-  for (const [x, z] of PILLARS) b.box(IRON, 3, 1, 3, x + 1, LID + .3, z + 1, .05);
+  for (const [x, z] of PILLARS) b.thing('zcore_capital', x + 1, LID, z + 1);
   for (const [x, z] of [[-15, 17], [12, 17], [-15, 34], [12, 34], [-30, -30], [30, -31]]) bench(b, post, x, z);
   // departure boards on chains
   for (const [x, z] of [[-13, 16], [13, 16], [0, -30]]) board(b, lights, x, 7.4, z, r);
 }
 // what a dress() may use, see lead/fx/subway.md
 function toolbox(m, glow, shine) {
-  const flicker = [], loose = [], pools = new Batch(), bulbs = new Batch();
+  const flicker = [], loose = [], pools = new Batch();
   const post = (x, z, rad, h, y) => m.posts.push({ x, z, r: rad, h, y });
   const odd = (mesh, seed) => { flicker.push({ mesh, seed }); return mesh; };
   // what hangs on blocks goes when they go
   const hang = (obj, hold) => { loose.push({ obj, on: true, want: true, still: 1, hold }); m.root.add(obj); return obj; };
   const group = (x, y, z, ...kids) => { const o = new Group(); o.position.set(x, y, z); for (const k of kids) o.add(k); return o; };
   const neon = (w, h, draw, seed) => {
-    const back = new Batch(), on = new Batch(), off = new Batch();
-    back.box('#2a2040', w * 2, h * 2, .22, 0, 0, 0, .07);
+    const back = new Batch(), on = new Batch(), off = new Batch(), board = thing('zcore_signboard');
+    board.scale.set(w / 3, h / 1.2, 1);
     draw(on, off, back);
-    const o = [back.mesh(mats.decor, true), on.mesh(glow)];
+    const o = [board, on.mesh(glow)];
+    if (back.p.length) o.push(back.mesh(mats.decor, true));
     if (off.p.length) o.push(odd(off.mesh(glow), seed));
     return o;
   };
   // a station lamp on a post with two globes. angle: the way they reach, bad: it flickers, o: the batch of the post
   const lamp = (x, z, angle, bad, o) => {
-    const c = Math.cos(angle), s = Math.sin(angle), lit = bad ? new Batch() : bulbs, pool = bad ? new Batch() : pools;
-    o.cyl(IRON, .11, .2, 4.6, x, 2.3, z, .04, 8); o.cyl(TEAL, .3, .36, .5, x, .25, z, .04, 8);
-    o.beam(IRON, .07, [x - c * .7, 4.5, z - s * .7], [x + c * .7, 4.5, z + s * .7], .03, 5);
-    for (const q of [-.7, .7]) { o.cyl('#3d3458', .1, .3, .2, x + c * q, 4.5, z + s * q, .03, 8); lit.ball(LAMP, .24, x + c * q, 4.24, z + s * q, 0, .9, 9); }
+    const pool = bad ? new Batch() : pools;
+    o.thing('zcore_lamppost', x, 0, z, -angle);
+    if (!bad) o.thing('zcore_lampglobes', x, 0, z, -angle);
     pool.cyl('#ffb861', 2.6, 2.6, .01, x, .075, z, 0, 14);
     post(x, z, .2, 4.6);
-    if (bad) m.root.add(odd(lit.mesh(glow), x * 7 + z), odd(pool.mesh(shine), x * 7 + z));
+    if (bad) {
+      const lit = thing('zcore_lampglobes', '', false);
+      lit.position.set(x, 0, z);
+      lit.rotation.y = -angle;
+      m.root.add(odd(lit, x * 7 + z), odd(pool.mesh(shine), x * 7 + z));
+    }
   };
   return {
     tools: { post, hang, group, neon, odd, lamp },
     done() {
-      if (bulbs.p.length) m.still.push(bulbs.mesh(glow), pools.mesh(shine));
+      if (pools.p.length) m.still.push(pools.mesh(shine));
       m.after = () => { for (const s of loose) { s.hold = s.hold.map(h => blockAt(m, ...h)).filter(i => i >= 0); m.signs.push(s); } };
     },
     flicker(t) { for (const q of flicker) q.mesh.visible = Math.sin(t * 1.3 + q.seed) + Math.sin(t * .47 + q.seed * 3) < 1.15 || Math.sin(t * 37 + q.seed) * Math.sin(t * 23) > .1; },

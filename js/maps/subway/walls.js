@@ -1,8 +1,8 @@
 // The tiled walls between the areas of Deep Line, with a lintel over every gate and a shutter in it while it is closed.
 // Where a train goes through (w.cuts) the wall has an arch. While closed a grille hangs in it and rolls up for the train
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
-import { Batch, mats } from '../../world/build.js';
-import { TEAL, MUSTARD, STEEL, IRON, GROUT, LINE, LIME, CREAM } from './kit.js';
+import { Batch, thing, mats } from '../../world/build.js';
+import { TEAL, IRON, GROUT, LINE, LIME, CREAM } from './kit.js';
 
 // seven strokes for the number of the wave on a shutter
 const SEGS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
@@ -39,18 +39,13 @@ export function walls(m, glow, AREAS, BARS) {
       wall.box('#2a2040', e - s + 1, 1.2, .7, x, door ? 5.4 : 5, 0, .07);
       if (!door) {
         for (let i = 0; i < 6; i++) wall.box(i % 2 ? LINE : '#1c1230', 1, .3, .74, x - 2.5 + i, 4.55, 0, 0);
-        const g = new Batch();
-        for (let i = 0; i < 9; i++) g.box(IRON, .16, 4.3, .16, -2.7 + i * .675, -2.15, 0, .02);
-        for (const y of [-.4, -2.2, -4.1]) g.box(STEEL, e - s - .1, .22, .22, 0, y, 0, .02);
-        const o = g.mesh(mats.decor);
+        const o = thing('zmall_grille');
         o.position.set(x, 4.35, 0);
         arches.push(o); grilles.push({ o, z: (s + e) / 2 });
         continue;
       }
-      // a roller shutter, a lock and the wave that opens it
-      for (let i = 0; i < 8; i++) shut.box(i % 2 ? STEEL : '#7d8398', 4.98, .6, .2, x, .3 + i * .6, 0, .03);
-      shut.box(LINE, 4.98, .3, .24, x, .45, 0, 0);
-      shut.box(MUSTARD, 1.1, .8, .14, x, 3.4, .18, .04); for (const q of [-.35, .35]) shut.box(STEEL, .16, .5, .12, x + q, 4, .18, .02); shut.box(STEEL, .86, .16, .12, x, 4.28, .18, .02);
+      // a roller shutter with its lock, and the wave that opens it
+      shut.thing('zmall_shutter', x, 0, 0);
       digits(on, Math.max(A.wave, AREAS[w.a].wave), x, 1.9);
       if (!w.a) {
         const z = w.axis == 'x' ? w.at + .5 + side * .42 : s + 2.5, X = w.axis == 'x' ? s + 2.5 : w.at + .5 + side * .42;
