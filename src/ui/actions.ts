@@ -4,7 +4,7 @@ import * as rewards from '../rewards.ts';
 import * as pop from '../pop.ts';
 import * as adventure from '../adventure/screen.ts';
 import * as career from '../career.ts';
-import { $, H } from './dom.ts';
+import { $ } from './dom.ts';
 import { choose, keysOpen } from './settings.ts';
 import { UI } from './state.ts';
 import { ask, back, leaveNet, now, padIs, pickMode, picking, play, quick, setup, withWho } from './screens.ts';
@@ -19,11 +19,6 @@ import { copy } from './lobby.ts';
 import { sparring } from './pause.ts';
 
 export const ACT = {
-  code(b) {
-    H(b, true);
-    H($('.secret'), false);
-    $('.secret input').focus({ preventScroll: true });
-  },
   keys: () => keysOpen(true),
   keysdone: () => keysOpen(false),
   home: () => (UI.cur == 'home' ? picking(false) : G.setScreen('home')),
@@ -133,7 +128,7 @@ export const ACT = {
     G.local('purse');
     secretRest();
     if (UI.keys) {
-      $('.codeask').focus({ preventScroll: true });
+      $('.secret input').focus({ preventScroll: true });
     }
   },
   roll(b) {

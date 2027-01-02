@@ -30,7 +30,7 @@ const slide = (k, t?) => {
 const tog = (k, n, t?) =>
   `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
 const SECRET =
-  '<form class="secret" hidden><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
+  '<form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
 const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${rows.join('')}</div>`;
 
 const CODE = (id) =>
@@ -63,7 +63,7 @@ export const HTML = `
     )
     .join('')}</div></div>
   <div class="above" aria-hidden="true" hidden></div>
-  <div class="corner"><button class="codeask" type="button" data-act="code" data-snd="open">Secret code</button>${SECRET}
+  <div class="corner">${SECRET}
     <button class="next" data-act="road" data-snd="open" data-tip="Next unlock"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO)

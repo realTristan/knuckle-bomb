@@ -15,8 +15,8 @@ const print = (t) => {
   return x.toString(16) + '-' + y.toString(16);
 };
 let secretT = 0;
-// the box as it is when nothing was typed: shut, behind its button, unless it stays open for another try
-export function secretRest(open?) {
+// the box as it is when nothing was typed. Once everything is open, "All unlocked" stands in its place
+export function secretRest() {
   const f = $('.secret'),
     i = $('input', f);
   clearTimeout(secretT);
@@ -24,8 +24,7 @@ export function secretRest(open?) {
   C(f, 'no', false);
   i.disabled = false;
   i.placeholder = 'Secret code';
-  H(f, !!G.save.data.all || open !== true);
-  H($('.codeask'), !!G.save.data.all || open === true);
+  H(f, !!G.save.data.all);
   H($('.allopen'), !G.save.data.all);
 }
 export function secret(f) {
@@ -48,5 +47,5 @@ export function secret(f) {
   C(f, 'no', !yes);
   i.disabled = yes;
   G.audio?.ui?.(yes ? 'equip' : 'error');
-  secretT = setTimeout(() => secretRest(!yes), yes ? 2600 : 1400);
+  secretT = setTimeout(secretRest, yes ? 2600 : 1400);
 }
