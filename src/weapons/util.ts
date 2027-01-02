@@ -1,4 +1,8 @@
-// hit tests, damage and small helpers shared by every weapon
+// Hit tests and small helpers shared by every weapon: rays against the map and players, who is a friend, the small
+// cartoon effects and the toy geometry. Used by weapons/, the packs (through kit), bots and aim assist.
+// Changes nothing in the game.
+// Careful: rayWorld, rayPlayers and friends return shared objects that the next call overwrites; copy what you keep.
+// Who may be hurt is decided in friend() and rayPlayers(): a new team mode or co-op mode has to be true there.
 import * as THREE from 'three';
 import { G, V, clamp, rr } from '../core.ts';
 

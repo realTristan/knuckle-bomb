@@ -1,5 +1,10 @@
 // Pack i: the monkey that fetches, the swap cannon, the magnet mine, the remote duck and the trampoline.
 // Whoever a thing touches is moved by the client that simulates them, harm only comes from the owner's client.
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { big } from '../core.ts';
 import { bump, ramp, hinge, grow } from './kit.ts';

@@ -1,5 +1,10 @@
 // Pack h: tricks that change the ground under a fight. Blocks, pipes, a pocket you, falling up. Fields are in README.md
 // What stands in the world stands on every screen. Whoever is hit is moved by the page that simulates them.
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { bump, ramp, hinge, grow } from './kit.ts';
 import { makePlayer, skinOf, big } from '../core.ts';

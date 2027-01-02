@@ -1,4 +1,9 @@
 // Pack c: things to launch, throw and swing. What every field means is in README.md
+// Loaded by guns/index.ts into MORE. The triggers call fire() on every screen (mine = this page simulates the shooter),
+// the view model and other players' hands use look, hold and move, the audio uses sound and sounds.
+// Careful: damage, pushes and status only where mine is true; chance only from k.rng(seed), or screens disagree. State of a
+// pack that outlives a shot has to be dropped in its clear() (new round, new match). A new weapon also needs its line in
+// the .names.ts, its models and, for its numbers, an honest hit (the network guard refuses more).
 import { kit as k } from './kit.ts';
 import { bump, ease, ramp, hinge, grow } from './kit.ts';
 import { bits, fog, pose, mix, inHand, others, land, feel, say, stars, back, streak, sweep } from './melee.ts';

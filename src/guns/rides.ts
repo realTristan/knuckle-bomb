@@ -1,3 +1,5 @@
+// Read by the audio like the weapon packs: gun_* is the shot of a mounted gun, ride_* the engine of a vehicle.
+// Vehicles decide when to play them (vehicles.ts). Only sound, nothing here is synced or changes the game.
 import OLD from './old.ts';
 // What buggy, tank, helicopter and boat sound like. Same building blocks as the weapons, see README.md.
 // ride_*: the engine, asked for about nine times a second with the speed as pitch. Mine is one motor that never stops, others give a beat each.

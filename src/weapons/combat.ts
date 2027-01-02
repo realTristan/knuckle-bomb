@@ -1,4 +1,8 @@
-// damage, explosions and status effects
+// Damage, explosions and status effects: the one place weapon harm goes through (hurt, then G.rules.hit), so boosts and
+// status bonuses are the same for every weapon. Called by the triggers, the flying things, chaos and the packs (kit).
+// Runs where the shooter is simulated: call hurt and explode only for mine. onHit, onStatus and the looks of 'boom' run
+// on every screen. Owns LAST (per player: when hit, chill and freeze counters) and the queued overdrive bombs.
+// Careful: LAST is emptied between matches (forgetAll) and for who leaves or respawns (forget).
 import { G, V, arr, rr, clamp, skinOf, big } from '../core.ts';
 import { MORE } from '../guns/index.ts';
 import { hitOf, knockOf, splashOf, spark as sparkUp, HURT } from '../upgrades.ts';
