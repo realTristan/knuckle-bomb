@@ -46,7 +46,7 @@ import {
 import { level, layPads, fly, launch } from './tower/pads.ts';
 import { blow, finale, runLater } from './tower/bangs.ts';
 import { make, paintZone, holderText } from './tower/mesh.ts';
-import { next } from './tower/sites.ts';
+import { next, prepare } from './tower/sites.ts';
 import { watch, cheer, run } from './tower/play.ts';
 export { crownMesh } from './tower/mesh.ts';
 
@@ -181,6 +181,8 @@ export default {
     if (!T.n) {
       if (X.host && G.time > FIRST) {
         next();
+      } else if (X.host) {
+        prepare();
       }
       return;
     }
@@ -381,6 +383,9 @@ export default {
       gone: T.gone,
       final: T.final,
       win: T.win,
+      // news a late joiner has missed and must not hear as new
+      double: T.double,
+      near: T.near,
     },
   restore(s) {
     if (
@@ -405,6 +410,8 @@ export default {
       kind: s.kind == 'all' ? 'all' : 'floor',
       floors: s.floors | 0,
       gone: !!s.gone,
+      double: !!s.double,
+      near: !!s.near,
       final: t(s.final),
       win: Array.isArray(s.win) ? s.win.map(String) : [],
     });

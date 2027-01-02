@@ -139,7 +139,8 @@ export const SILLY_EVENTS: Record<string, any> = {
     sub: 'Not yours',
     dur: 18,
     go(a) {
-      const l = [...G.players.values()].filter((p) => p.alive && !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
+      // everybody, also who is down: pages do not agree on who is alive right now, and the deal must be the same
+      const l = [...G.players.values()].filter((p) => !p.dummy).sort((a, b) => (a.id < b.id ? -1 : 1));
       if (l.length < 2) {
         return;
       }
@@ -151,7 +152,7 @@ export const SILLY_EVENTS: Record<string, any> = {
         if (!G.mine(p) || !k || !p.load.length) {
           return;
         }
-        p.swapW = { w: p.w, load: p.load };
+        p.swapW = { w: p.w, load: p.load, got: k };
         G.assets?.want?.(k);
         p.load = [k];
         setWeapon(p, k);
@@ -167,8 +168,10 @@ export const SILLY_EVENTS: Record<string, any> = {
           continue;
         }
         p.swapW = null;
-        p.load = k.load;
-        setWeapon(p, k.load.includes(k.w) || p.power == k.w ? k.w : k.load[0]);
+        // what was picked up in the meantime stays
+        const found = p.load.filter((w) => w != k.got && !k.load.includes(w)).slice(0, 4);
+        p.load = [...k.load.slice(0, 4 - found.length), ...found];
+        setWeapon(p, p.load.includes(k.w) || p.power == k.w ? k.w : p.load[0]);
       }
     },
   },

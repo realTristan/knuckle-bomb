@@ -1,7 +1,8 @@
 // Special matches: what the shared parts hold together. Which kind runs (id, X = its kit), the loaded modules (got),
 // who is in which team and the team score. Set up by init()/reset() in ../../variants.ts; only that file and teams.ts write it.
 // Careful: everything here lives as long as the page. reset() in ../../variants.ts must clear every new thing you add,
-// or the second match starts with the first one still in it. call() gives up logging after 8 errors in one match.
+// or the second match starts with the first one still in it. oops() logs 8 errors per function name in one match, so one
+// noisy function never hides another.
 import { KINDS } from '../list.ts';
 
 export let G,
@@ -39,8 +40,14 @@ export const P = (i) => G.players.get(i);
 // Whether a message is from the host
 export const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 // one broken kind must not stop the whole match
-export let bad = 0;
-export const setBad = (v: any) => (bad = v);
+export const errs = new Map<string, number>();
+export function oops(name, e) {
+  const n = errs.get(name) || 0;
+  errs.set(name, n + 1);
+  if (n < 8) {
+    console.error(id + '.' + name, e);
+  }
+}
 // Calls a function of the running kind and survives its errors
 export function call(f, ...a) {
   const m = G.variant;
@@ -50,8 +57,6 @@ export function call(f, ...a) {
   try {
     return m[f](...a);
   } catch (e) {
-    if (bad++ < 8) {
-      console.error(id + '.' + f, e);
-    }
+    oops(f, e);
   }
 }

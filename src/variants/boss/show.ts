@@ -1,6 +1,6 @@
 // Every page, each frame: the walking pose, parts falling off, the little helpers biting, the death of the mech.
 // update() is the kind's frame loop.
-import { clamp, rr, V } from '../../core.ts';
+import { clamp, rr } from '../../core.ts';
 import {
   play,
   M,

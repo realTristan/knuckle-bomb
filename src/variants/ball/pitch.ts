@@ -78,8 +78,8 @@ export function makeRoom() {
   G.vehicles?.clear?.((p) => goals.some((g) => inGoal(g, p.x, p.z)));
 }
 // Whether a ball fits at a place
-export function openAt(x, y, z) {
-  for (let h = 1; h < 12; h += 2) {
+export function openAt(x, y, z, high = 12) {
+  for (let h = 1; h < high; h += 2) {
     for (const [a, c] of [
       [0, 0],
       [R, 0],
@@ -94,17 +94,20 @@ export function openAt(x, y, z) {
   }
   return true;
 }
-// the open place nearest the middle
+// the open place nearest the middle, on the floor of the goals. Under a roof (Mega mall) there is less air: asked
+// again with less, and never the roof itself
 export function middle() {
-  for (let r = 0; r < 24; r += 2.5) {
-    for (let i = 0; i < (r ? 10 : 1); i++) {
-      const x = Math.cos(i * 0.628) * r,
-        z = Math.sin(i * 0.628) * r,
-        y = floor(x, z, 40);
-      if (y <= 3 && openAt(x, y, z)) {
-        return V(x, y + R, z);
+  for (const high of [12, 6]) {
+    for (let r = 0; r < 24; r += 2.5) {
+      for (let i = 0; i < (r ? 10 : 1); i++) {
+        const x = Math.cos(i * 0.628) * r,
+          z = Math.sin(i * 0.628) * r,
+          y = floor(x, z, high == 12 ? 40 : 3);
+        if (y <= 3 && openAt(x, y, z, high)) {
+          return V(x, y + R, z);
+        }
       }
     }
   }
-  return V(0, floor(0, 0, 60) + R, 0);
+  return V(0, floor(0, 0, 3) + R, 0);
 }

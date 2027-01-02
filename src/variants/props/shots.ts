@@ -1,10 +1,12 @@
 // Each page checks the shots of the hunters it owns against the things, and makes a wrong one cost (`poops`).
 import { G, V } from '../../core.ts';
 import { live } from '../../weapons/shots.ts';
-import { S, hider, B, X, world, hunting, HARM } from './state.ts';
+import { rayPlayer } from '../../weapons/util.ts';
+import { S, hider, X, world, hunting, HARM } from './state.ts';
 import { along, things } from './things.ts';
 import { pay } from './disguise.ts';
 
+const HIT = { t: 0, head: false };
 // a hider in the way takes the shot instead of the thing behind
 const shields = (o, d, t) =>
   S.hide.some((id) => {
@@ -12,10 +14,7 @@ const shields = (o, d, t) =>
     if (!p?.alive || !hider(p)) {
       return false;
     }
-    B.copy(p.p).y += 1.1 * p.scale;
-    B.sub(o);
-    const u = B.dot(d);
-    return u > 0 && u < t + 0.6 && B.lengthSq() - u * u < 0.8;
+    return rayPlayer(o, d, p, 0.15, HIT) && HIT.t < t + 0.6;
   });
 const guilty = (p) => X && S && world && hunting() && G.phase == 'play' && p && G.mine(p) && p.alive && !hider(p);
 // A direct shot into a plain thing costs

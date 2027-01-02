@@ -125,7 +125,8 @@ export function holderText(h, left) {
   if (!h) {
     return 'Grab it';
   }
-  return h.id == G.me ? 'You hold it' : h.name + ' holds it';
+  // the crown beside it says the rest, and a long name must fit
+  return h.id == G.me ? 'You hold it' : h.name;
 }
 // Places and colours them each frame
 export function paintZone() {

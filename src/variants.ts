@@ -36,8 +36,8 @@ import {
   facts,
   team,
   fromHost,
-  bad,
-  setBad,
+  errs,
+  oops,
   setTold,
   setTellT,
   sortT,
@@ -316,9 +316,7 @@ export function init(g) {
       try {
         f.call(G.variant.on, d.d, from);
       } catch (e) {
-        if (setBad(bad + 1) <= 8) {
-          console.error(id + ' ' + d.w, e);
-        }
+        oops(d.w, e);
       }
     }
   });
@@ -328,9 +326,7 @@ export function init(g) {
       try {
         f.call(G.variant.on, d.d, from);
       } catch (e) {
-        if (setBad(bad + 1) <= 8) {
-          console.error(id + ' ' + d.w, e);
-        }
+        oops(d.w, e);
       }
     }
   });
@@ -361,7 +357,7 @@ export function reset(g, mode) {
   setTold('');
   setTellT(0);
   setSortT(0);
-  setBad(0);
+  errs.clear();
   const k = mode == 'match' ? kindNow() : '';
   if (!k || !got[k]) {
     return;
