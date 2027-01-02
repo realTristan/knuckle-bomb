@@ -1,6 +1,7 @@
 // What the touch buttons show right now: which are there, their word and picture, the reload ring.
 // Called every frame from update while playing on a phone.
 // Careful: a new ride, Horror role or streak item that uses the zoom or power button needs its picture and name here.
+import * as hold from '../ui/hold.ts';
 import { G, clamp } from '../core.ts';
 import { clipOf } from '../upgrades.ts';
 import { touch, S } from './state.ts';
@@ -178,7 +179,7 @@ function intro() {
   }
   const sig = on ? Object.keys(TAGS).filter((k) => !seen('b_' + k)) : [],
     // out of the way while a prompt stands at the crosshair
-    ghost = on && !seen('b_move') && !G.ui?.now,
+    ghost = on && !seen('b_move') && !hold.up(),
     score = on && !seen('b_score') && G.mode == 'match';
   const s = `${sig}|${ghost}|${score}`;
   if (s === tagged) {

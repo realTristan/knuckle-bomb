@@ -275,7 +275,7 @@ export function update() {
 /** Standing at a shut gate says when it opens: it was a plain wall and nothing more. */
 function locked(me) {
   const a =
-    me?.alive && G.phase == 'play' && !G.ui?.now
+    me?.alive && G.phase == 'play' && !G.ui?.now && !(G.world.map as any).signs
       ? all().find(
           (q) =>
             !open(q.id) &&
