@@ -10,9 +10,11 @@ process.on('exit', () => {
       fs.unlinkSync(f);
     } catch {}
 });
+// KB_SLOT=3: a place of its own, for the check right before a release
+const FIRST = +process.env.KB_SLOT || 0;
 const slot = async () => {
   for (;;) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = FIRST; i < Math.max(3, FIRST + 1); i++) {
       const f = '/tmp/kb-slot-' + i;
       try {
         fs.writeFileSync(f, '' + process.pid, { flag: 'wx' });
