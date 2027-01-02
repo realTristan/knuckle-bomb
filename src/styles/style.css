@@ -335,11 +335,9 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 @media(max-width:760px) and (orientation:landscape){#feed li:nth-last-child(n+3){display:none}#feed .nm{max-width:64px}#hud:has(#dead:not([hidden])) #feed{display:none}}
-.picks{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.picks .slot{border-radius:11px;padding:5px 3px}.every{grid-column:1/-1;justify-self:center}@media(max-width:820px) and (orientation:portrait){.every .btn{min-height:48px;height:48px}}
+.picks{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.picks .slot{border-radius:11px;padding:5px 3px}
 /* a long list: about three rows of guns that scroll on their own, and a heading that stays in sight */
-.picks.long{height:63cqw;overflow-y:auto;align-content:start}
 .picks.streaks{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.streaks h3{grid-column:1/-1}.streaks .slot{align-content:start;gap:3px;padding:6px 4px 8px;text-align:center}.streaks .cname{font-size:min(12px,calc(100cqw / (var(--n,8)*.79)));line-height:1.15}.streaks .slot[aria-pressed=false] .pic{opacity:.35}
-@media(max-height:560px),(max-width:820px) and (orientation:portrait){.picks.long{height:44cqw}}
 .sect{grid-column:1/-1;position:sticky;top:-6px;z-index:1;margin:0 -4px;padding:10px 4px 8px;background:#1d1236;font-size:16px}
 .cards{position:relative;container-type:inline-size}
 .gungrid:has(:nth-child(26)){max-height:340px;overflow-y:auto}

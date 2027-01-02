@@ -89,8 +89,6 @@ export function openName() {
   const d = G.save.data,
     all: HTMLElement[] = [];
   S.shots.clear();
-  S.picks = [];
-  S.every = null;
   // those of a season show once they are yours
   const seen = entries(d).filter(
     ([i, name, yours]) => (yours || !SEASONAL.has(S.part + ':' + name)) && listed(S.part, i),

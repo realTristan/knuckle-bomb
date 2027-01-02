@@ -19,7 +19,7 @@ import * as mastery from '../mastery.ts';
 import { SEASONAL } from '../season.ts';
 import { choose, tryOn, tryFit } from './choose.ts';
 import { label } from './name.ts';
-import { gunPicker, masteryStrip, streakRow, dropStrip } from './weapons.ts';
+import { masteryStrip, streakRow, dropStrip } from './weapons.ts';
 import { el } from './dom.ts';
 import { S, LOCK, BANANA, LONG, type Card } from './state.ts';
 
@@ -225,7 +225,7 @@ function medals() {
     }
   }
 }
-/** The list for tab k (skin, fit, gun, char), ready to go into the panel. Sets S.cards, S.picks and S.every. */
+/** The list for tab k (skin, fit, gun, char), ready to go into the panel. Sets S.cards. */
 export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
   const list = entries(k, G.save.data);
   // what a prestige gives and what is won in Zombies and Horror have their own headings at the end
@@ -259,16 +259,13 @@ export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
     all.push(b);
     return b;
   });
-  S.picks = [];
   dropStrip();
   if (k == 'gun') {
     all.unshift(streakRow());
     medals();
   }
   if (k == 'skin') {
-    all.unshift(gunPicker());
-    all.splice(long ? 1 : all.length, 0, S.every);
-    all.splice(1, 0, masteryStrip());
+    all.unshift(masteryStrip());
   }
   return { all, long };
 }

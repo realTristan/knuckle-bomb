@@ -12,15 +12,16 @@ import { refresh } from './refresh.ts';
 import { wear, tryOn } from './choose.ts';
 import { label } from './name.ts';
 import { el } from './dom.ts';
-import { S, TICK, LONG, hold, type Card } from './state.ts';
+import { pic } from './pictures.ts';
+import { S, TICK, hold, type Card } from './state.ts';
 
-// one of the guns over the skins: dress that one
+// one of the guns over the skins: dress that one. Its picture is not one of S.shots: those wait for the list to scroll
 function gunSlot(k: string): Card {
   const d = G.save.data;
   const b: Card = el('button', 'slot');
   b._k = k;
   b.setAttribute('aria-label', WEAPONS[k].n);
-  b.append(S.shots.pic(`gun:${k}:${skinOf(d, k)}`, 116));
+  b.append(pic(`gun:${k}:${skinOf(d, k)}`, 116));
   b.onclick = () => {
     // a skin that is only tried on goes along to the next gun
     const s = S.look.skin;
@@ -36,12 +37,11 @@ function gunSlot(k: string): Card {
   };
   return b;
 }
-function useOnAll() {
-  const d = G.save.data,
-    b = el('button', 'btn white', 'Use on all guns');
-  b.dataset.snd = 'equip';
+/** What the button beside Fire does on the Skins page. */
+export function useOnAll(b: HTMLElement) {
   b.onclick = async () => {
-    const skin = S.look.skin,
+    const d = G.save.data,
+      skin = S.look.skin,
       own = Object.values(d.skins).filter((s) => s != skin && s != d.skin).length;
     // several guns dressed by hand: that work would be gone
     if (
@@ -56,16 +56,13 @@ function useOnAll() {
     wear();
     refresh();
   };
-  return b;
 }
-/** On top of the skins: which gun to dress, the three you carry first. Fills S.picks and S.every. */
+/** Over the skins, always in sight: which gun to dress, the three you carry first. Fills S.picks. */
 export function gunPicker() {
   const d = G.save.data,
-    box = el('div', GUNS.length > LONG ? 'picks long' : 'picks');
+    box = el('div', 'picks long');
   S.picks = [...d.load, ...GUNS.filter((k) => !d.load.includes(k))].map(gunSlot);
   box.append(...S.picks);
-  S.every = el('div', 'every');
-  S.every.append(useOnAll());
   return box;
 }
 
@@ -75,8 +72,8 @@ let strip = null;
 export const dropStrip = () => {
   strip = null;
 };
-function row(cls: string, picture: HTMLElement) {
-  const r = el('div', cls),
+function row(tag: 'div' | 'button', picture: HTMLElement) {
+  const r = el(tag, 'ms-row'),
     mid = el('div', 'ms-mid'),
     top = el('div', 'ms-top'),
     name = el('b'),
@@ -104,16 +101,14 @@ export function masteryStrip() {
   const box = el('div', 'ms-strip'),
     face = el('span', 'ms-face'),
     picture = S.shots.pic(`gun:${S.gunKey}:${GOLD}`, 116),
-    next = row('ms-row', face),
-    gold = row('ms-row', picture),
-    use = el('button', 'btn white ms-use');
+    next = row('div', face),
+    gold = row('button', picture);
   gold.name.textContent = 'Gold finish';
-  gold.r.append(use);
-  use.type = 'button';
-  use.onclick = useGold;
-  next.r.dataset.tip = gold.r.dataset.tip = 'Zombie kills count a quarter';
+  (gold.r as HTMLButtonElement).type = 'button';
+  gold.r.onclick = useGold;
+  next.r.dataset.tip = 'Zombie kills count a quarter';
   box.append(next.r, gold.r);
-  strip = { face, next, gold, use, pic: picture };
+  strip = { face, next, gold, pic: picture };
   return box;
 }
 const count = (v: number) => Math.floor(v).toLocaleString('en-US');
@@ -137,13 +132,13 @@ export function drawStrip() {
   setRow(strip.gold, p.n, all, Math.min(1, p.n / all));
   S.shots.set(strip.pic, `gun:${gunKey}:${GOLD}`);
   const on = yours && skinOf(d, gunKey) == GOLD;
-  let text = 'Try it';
+  const b = strip.gold.r;
   if (yours) {
-    text = on ? 'In use' : 'Use';
+    strip.gold.num.textContent = on ? 'In use' : 'Use';
   }
-  strip.use.textContent = text;
-  strip.use.disabled = on;
-  strip.use.dataset.snd = yours ? 'equip' : 'press';
+  b.disabled = on;
+  b.dataset.snd = yours ? 'equip' : 'press';
+  b.dataset.tip = yours ? 'Use the gold finish' : 'Try it on';
 }
 
 // ---------- streak items ----------

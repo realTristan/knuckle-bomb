@@ -179,6 +179,5 @@ export function drawUps() {
   const now = rows.children[i] as HTMLElement,
     top = now.offsetTop - rows.offsetTop,
     under = top + now.offsetHeight - rows.clientHeight;
-  rows.scrollTop =
-    was == null ? top - (rows.clientHeight - now.offsetHeight) / 2 : Math.min(Math.max(was, under), top);
+  rows.scrollTop = was == null ? top - (rows.clientHeight - now.offsetHeight) / 2 : Math.min(Math.max(was, under), top);
 }

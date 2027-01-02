@@ -32,9 +32,8 @@ export const S = {
   root: null as HTMLElement | null,
   els: {} as Record<string, HTMLElement>,
   cards: [] as Card[],
-  /** on the Skins page: the row of guns to dress, and the box of "Use on all guns" */
+  /** on the Skins page: the row of guns to dress */
   picks: [] as Card[],
-  every: null as HTMLElement | null,
   /** lazy pictures of the cards (pictures.ts) and the Extras page (extras/locker.ts) */
   shots: null as any,
   extras: null as any,

@@ -38,7 +38,7 @@ function buildUi() {
   el.className = 'zs-panel';
   el.innerHTML =
     `<div class="zs-top">${FACE}<span class="zs-say"></span>` +
-    `<span class="zs-purse">${BANANA}<b></b></span><span class="zs-clock">${icon('clock', '')}<b></b><i></i></span>` +
+    `<span class="zs-purse">${BANANA}<b></b></span><span class="zs-clock">${icon('clock', '')}<b></b></span>` +
     `<button type="button" class="btn sq white zs-x" data-snd="back" aria-label="Close" data-tip="Close (Esc)">${icon('cross', '')}</button></div>` +
     '<div class="zs-shelves">' +
     SHELVES.map(
@@ -90,7 +90,6 @@ function buildUi() {
     money: q('.zs-top .zs-purse b'),
     clock: q('.zs-clock'),
     secs: q('.zs-clock b'),
-    left: q('.zs-clock i'),
     eyes: q('.zs-eyes'),
     face: q('.zs-face'),
     what: q('.zs-what b'),
@@ -269,7 +268,6 @@ export function draw(me) {
   ui.clock.hidden = !rest;
   if (rest) {
     text(ui.secs, String(secs));
-    ui.left.style.transform = `scaleX(${clamp((D.until - G.time) / Math.max(1, D.until - D.at), 0, 1).toFixed(3)})`;
     flag(ui.clock, 'late', secs <= 5);
   }
   for (const i of ui.order) {
