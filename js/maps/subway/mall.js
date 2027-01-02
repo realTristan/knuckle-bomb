@@ -78,7 +78,7 @@ export default {
   // the scalloped awnings of the shops that were
   top(b, x, l, n) {
     const m = Math.max(1, Math.round(l)), w = l / m;
-    for (let i = 0; i < m; i++) b.thing('zmall_awning', x - l / 2 + w * (i + .5), 3.4, 0, 0, w);
+    for (let i = 0; i < m; i++) b.thing('zmall_awning', x - l / 2 + w * (i + .5), 3.4, 0, 0, w, (i + n) % 2 ? CREAM : CORAL);
   },
   spawns: [[-86, -89.5, 'gap'], [-65.5, -89.5, 'hole'], [-50, -87.5, 'grave'], [-89.5, -78, 'gap'], [-89, -55.5, 'hole'], [-52, -64.5, 'hole'], [-70, -47.5, 'grave']],
   crates: [[-78, -89, 5], [-90, -55.5, 5], [-80, -77], [-57, -77], [-73, -47.5], [-49, -66]],
