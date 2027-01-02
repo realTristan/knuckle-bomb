@@ -1,10 +1,10 @@
 // The hideout: a tree house on a cliff over the sea, with a loft, a slide, a cave and a corner to shoot in.
 // Not one of the maps a match can be played on, js/hideout loads the room into it.
 import * as THREE from 'three';
-import { Plan, Batch, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN } from '../world/build.ts';
+import { Plan, Batch, newMap, fix, spot, mats, thing, INK, YEL, PINK, CYAN } from '../world/build.ts';
 import { G } from '../core.ts';
 
-export const SCULPTS = ['extra', 'sea', 'train'];
+export const SCULPTS = ['den', 'extra', 'sea', 'train'];
 
 // a box with round edges and smooth shading, for the room and the pieces in it
 export function rounded(w, h, d, r = 0.08) {
@@ -381,13 +381,13 @@ export function match() {
   // the loft
   const lm = new THREE.Group();
   bev(loft, '#6b3f24', 16, 0.7, 6, -4, 4.62, -7, 0.06, 0.16);
-  for (let x = -12; x <= 4; x += 2) {
-    if (x != -12 && x != 2) {
+  for (let x = -8; x <= 4; x += 2) {
+    if (x != 2) {
       loft.cyl('#8f5a33', 0.09, 0.13, 1.1, x, 5.55, -4.1, 0.04, 8);
       loft.cyl('#6b3f24', 0.14, 0.14, 0.1, x, 6.03, -4.1, 0.03, 8);
-      loft.ball(YEL, 0.15, x, 6.18, -4.1, 0.04);
     }
   }
+  loft.thing('den_newel', -10, 5, -4.1);
   loft.beam('#a96f40', 0.09, [-10, 6, -4.1], [1, 6, -4.1]);
   loft.beam('#a96f40', 0.09, [3, 6, -4.1], [4, 6, -4.1]);
   loft.cyl('#6b3f24', 0.22, 0.26, 4.3, -4.5, 2.15, -4.2, 0.05, 10);
@@ -395,62 +395,51 @@ export function match() {
   m.loft = lm;
   m.root.add(lm);
   m.posts.push({ x: -4.5, z: -4.2, r: 0.28, h: 4.3 });
-  // stairs and the slide, both from the floor to the loft
-  const wedge = (x0, x1, c) => {
-    const s = new THREE.Shape();
-    s.moveTo(-6, 0);
-    s.lineTo(4, 0);
-    s.lineTo(4, 5);
-    s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false });
-    b.add(g, c, b.at(x0, 0, 0, 0, Math.PI / 2, 0), 0.06);
-  };
-  wedge(-12, -10, '#6b3f24');
+  // stairs on a solid side, and the slide, both from the floor to the loft
+  const side = new THREE.Shape();
+  side.moveTo(-6, 0);
+  side.lineTo(4, 0);
+  side.lineTo(4, 5);
+  side.closePath();
+  b.add(
+    new THREE.ExtrudeGeometry(side, { depth: 2, bevelEnabled: false }),
+    '#6b3f24',
+    b.at(-12, 0, 0, 0, Math.PI / 2, 0),
+    0.06,
+  );
   for (let i = 0; i < 10; i++) {
     bev(b, i % 2 ? '#e0a463' : '#c98a52', 1.9, 0.18, 0.98, -11, (i + 0.5) / 2, 5.5 - i, 0.035, 0.07);
   }
-  wedge(1, 3, '#7c3df0');
-  const tilt = Math.atan(0.5),
-    long = Math.hypot(10, 5);
-  b.box(CYAN, 1.5, 0.1, long, 2, 2.56, 1, 0.03, [tilt, 0, 0]);
-  for (const x of [1.12, 2.88]) {
-    b.beam(PINK, 0.17, [x, 5.25, -4], [x, 0.25, 6], 0.05, 10);
-    b.ball(YEL, 0.24, x, 5.3, -4, 0.05);
-    b.ball(YEL, 0.24, x, 0.3, 6, 0.05);
-  }
-  // rails of the balcony and the range
+  b.thing('den_slide', 2, 0, 1);
+  // rails of the balcony and the range, a carved head at each end
   const rail = (x0, z0, x1, z1) => {
     const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.6);
-    for (let i = 0; i <= n; i++) {
+    for (let i = 1; i < n; i++) {
       const x = x0 + ((x1 - x0) * i) / n,
         z = z0 + ((z1 - z0) * i) / n;
       b.cyl('#8f5a33', 0.1, 0.13, 1.15, x, 0.58, z, 0.04, 8);
-      b.ball(YEL, 0.16, x, 1.22, z, 0.04);
+      b.cyl('#6b3f24', 0.14, 0.14, 0.1, x, 1.16, z, 0.03, 8);
     }
     b.beam('#a96f40', 0.09, [x0, 1.05, z0], [x1, 1.05, z1]);
     b.beam('#a96f40', 0.05, [x0, 0.55, z0], [x1, 0.55, z1]);
   };
   rail(-11.9, 7.4, -11.9, 13.9);
   rail(-11.9, 13.9, 4.9, 13.9);
+  b.thing('den_newel', -11.9, 0, 7.4, Math.PI / 2);
+  b.thing('den_newel', -11.9, 0, 13.88, Math.PI * 0.75);
+  b.thing('den_newel', 4.75, 0, 13.74, -Math.PI * 0.75);
+  b.thing('den_newel', -9.92, 0, 5.65, Math.PI / 2);
   // the range: a counter to lean on, a mat to stand on and three targets
-  for (let i = 0; i < 8; i++) {
-    bev(b, i % 2 ? CREAM : PINK, 0.99, 0.85, 0.5, 6.5 + i, 0.43, 8.5, 0.04, 0.14);
-  }
-  bev(b, '#a96f40', 8.2, 0.18, 0.85, 10, 0.93, 8.5, 0.05, 0.08);
+  b.thing('den_counter', 10, 0, 8.5, Math.PI);
   b.box(YEL, 7, 0.03, 0.2, 9.5, 0.02, 7.4, 0);
   m.targets = [6.8, 9.4, 12].map((x, i) => {
-    const t = new Batch(),
-      face = (c, r, z) => t.cyl(c, r, r, 0.1, 0, 1.5, z, r > 0.6 ? 0.05 : 0, 22, [Math.PI / 2, 0, 0]);
-    bev(t, '#6b3f24', 0.18, 1, 0.14, 0, 0.5, 0, 0.04, 0.05);
-    face(CREAM, 0.85, 0);
-    face(PINK, 0.62, -0.03);
-    face(CREAM, 0.4, -0.06);
-    face(YEL, 0.18, -0.09);
-    const o = t.mesh(mats.decor);
-    o.position.set(x, 0.2 + (i == 1 ? 0.8 : 0), 13.2);
+    const o = thing(i == 1 ? 'den_target_banana' : 'den_target_monke'),
+      up = i == 1 ? 1 : 0.2;
+    o.position.set(x, up, 13.2);
+    o.rotation.y = Math.PI;
     m.root.add(o);
-    bev(b, '#4c4266', 1.2, o.position.y, 0.6, x, o.position.y / 2, 13.2, 0.05, 0.12);
-    return { o, x, y: o.position.y + 1.5, z: 13.2, r: 0.85, down: 0 };
+    b.thing(i == 1 ? 'den_bale' : 'den_base', x, 0, 13.2, Math.PI);
+    return { o, x, y: up + 1.5, z: 13.2, r: 0.85, down: 0 };
   });
   // in the cave: crystals and toadstools in the corners
   for (const [x, z, k, c] of [
@@ -468,29 +457,26 @@ export function match() {
   ]) {
     b.thing('extra_mushroom', x, 0, z, x * 3, r * 2.5, PINK);
   }
+  // the one with the bat is a little bigger, its neighbour makes room
   for (let i = 0; i < 9; i++) {
     top.thing(
-      'shared_rock2',
-      5.8 + i,
-      5.8 - (i % 3) * 0.25 + (1 + (i % 3) * 0.5) / 2,
-      -9.6,
-      [0, i * 1.9, Math.PI],
-      (1 + (i % 3) * 0.5) / 2.3,
-      '#6f6294',
+      i == 4 ? 'den_stalac_bat' : 'den_stalac',
+      5.8 + i + (i == 5 ? 0.3 : 0),
+      6.2,
+      -9.8,
+      i == 4 ? 0 : (i % 2) * 0.5 - 0.25,
+      i == 4 ? 0.8 : 0.55 + (i % 3) * 0.22,
     );
   }
   // the tree: big trunks outside, beams over the room and leaves up high
-  for (const [x, z, r, k] of [
-    [-14.2, -11.6, 1.5, 1.7],
-    [15.6, -11.4, 1.2, 1.55],
-    [-13.6, 15, 0.8, 1.5],
+  // one branch each, from the top of the trunk into its clump of leaves
+  for (const [x, z, r, k, leaf] of [
+    [-14.2, -11.6, 1.5, 1.7, [-14, 13.5, -11]],
+    [15.6, -11.4, 1.2, 1.55, [15, 13, -11]],
+    [-13.6, 15, 0.8, 1.5, [-13, 11, 16]],
   ]) {
     b.thing('shared_trunk_tall', x, -14.5, z, Math.atan2(-x, -z), k, '#6b4030');
-    ground.cyl('#7d4d38', r * 0.35, r * 0.5, 5, x + Math.sign(-x) * 1.5, 12, z + 0.4, 0.08, 8, [
-      0,
-      0,
-      Math.sign(x) * 0.7,
-    ]);
+    ground.beam('#7d4d38', r * 0.4, [x, 15 * k - 15.5, z], leaf, 0.08, 8);
   }
   [
     [-14, 13.5, -11, 4],
@@ -506,9 +492,16 @@ export function match() {
     top.beam('#6b3f24', 0.24, [-12.2, 9.2, z], [4.4, 9.2, z], 0.05, 9);
   }
   top.rope(INK, 0.03, [-12, 9, 0], [4, 9, -6], 0.8, 10);
+  // party lights, their sockets on the rope, clear of the head over the slide
   for (let i = 1; i < 10; i++) {
-    const t = i / 10;
-    top.ball([YEL, PINK, CYAN][i % 3], 0.16, -12 + 16 * t, 8.75 - Math.sin(t * Math.PI) * 0.8, -6 * t, 0.03);
+    const t = i * 0.083;
+    top.thing(
+      'den_bulb_' + ['banana', 'skull', 'pineapple'][i % 3],
+      -12 + 16 * t,
+      9 - Math.sin(t * Math.PI) * 0.8,
+      -6 * t,
+      0.36,
+    );
   }
   // far off, over the sea
   for (const [x, z, r, h] of [

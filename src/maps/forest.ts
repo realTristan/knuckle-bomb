@@ -40,7 +40,7 @@ import {
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'night'];
 
 const SKY = ['#101a45', '#3b527f', '#c3d2ff', 1.5],
   HEMI = ['#9db4ff', '#4a3f6b', 1.35],
@@ -1200,17 +1200,8 @@ export function match() {
   lamp(lantern(air, m, -18.7, 23.4, 1, 3.2, 6));
   lamp(lantern(tw, m, -29.2, 32, 3.6));
   lamp(lantern(pl, m, 30, 28.6, 0.8, 4.6), '#ffe08a');
-  // the well: two posts, a roof, a bucket
-  for (const x of [1.5, 6.5]) {
-    we.box('#7a4c3a', 0.3, 3.4, 0.3, x, 8.2, -37.5, 0.05);
-  }
-  for (const s of [-1, 1]) {
-    we.box('#6b5a94', 6.6, 0.2, 2.4, 4, 10.1, -37.5 + s * 0.95, 0.06, [s * 0.6, 0, 0]);
-  }
-  we.beam('#96603f', 0.17, [1.5, 8.7, -37.5], [6.5, 8.7, -37.5], 0.04, 7);
-  we.beam('#cdb48a', 0.04, [4, 8.6, -37.5], [4, 7.4, -37.5], 0, 4);
-  we.cyl('#96603f', 0.36, 0.28, 0.6, 4, 7.1, -37.5, 0.05, 9);
-  we.cyl('#4a4264', 0.375, 0.36, 0.09, 4, 7.28, -37.5, 0, 9);
+  // the top of the well
+  we.thing('night_welltop', 4, 7, -37.5);
   // the camper: wheels, bumper, lamps, an awning that has seen better days
   for (const x of [-33.2, -24.8]) {
     for (const z of [-28.05, -22.95]) {
@@ -1218,51 +1209,20 @@ export function match() {
       cv.thing('shared_wheel', x, 0.85 * flat, z, Math.PI / 2, 1.06);
     }
   }
-  cv.box('#cfc6dd', 0.3, 0.35, 5.4, -36.15, 0.55, -25.5, 0.05);
-  for (const z of [-27.3, -23.7]) {
-    cv.cyl('#cfc6dd', 0.44, 0.44, 0.3, -36.1, 1.35, z, 0.05, 12, [0, 0, Math.PI / 2]);
-    if (z < -25) {
-      cv.cyl('#4a4264', 0.3, 0.3, 0.34, -36.12, 1.35, z, 0, 10, [0, 0, Math.PI / 2]);
-    }
-  }
+  cv.thing('night_camper_face', -36, 0, -25.5, -Math.PI / 2)
+    .thing('night_awning', -29, 0, -23)
+    .thing('night_luggage', -28.5, 6, -25.5);
   lamp(V(-36.5, 1.35, -23.7), '#fff0b0');
-  for (let i = 0; i < 4; i++) {
-    cv.box('#4a4264', 0.12, 0.8, 0.14, -36.05, 1.2, -26.4 + i * 0.6, 0.02);
-  }
   cv.box('#e0664f', 11.9, 0.34, 0.06, -28, 2.95, -22.97, 0);
   cv.box('#e0664f', 11.9, 0.34, 0.06, -28, 2.95, -28.03, 0);
-  for (let i = 0; i < 6; i++) {
-    cv.box(i & 1 ? '#efe6d2' : '#e0664f', 1, 0.1, 3, -31.5 + i, 4.25 - i * 0.07, -21.5, 0.03, [0.28, 0, -0.07]);
-  }
-  for (const [x, h] of [
-    [-31.9, 3.9],
-    [-26.1, 3.4],
-  ]) {
-    cv.beam('#cfc6dd', 0.07, [x, 0, -20.2], [x, h, -20.2], 0.03, 6);
-  }
-  for (const z of [-27.4, -23.6]) {
-    cv.beam('#4a4264', 0.06, [-32.5, 6.3, z], [-24.5, 6.3, z], 0.03, 5);
-  }
-  for (let x = -32; x < -24; x += 1.9) {
-    cv.beam('#4a4264', 0.05, [x, 6.3, -27.4], [x, 6.3, -23.6], 0.03, 5);
-  }
-  cv.box('#96603f', 2, 1, 1.3, -26.3, 6.85, -25.4, 0.05, 0.2);
-  cv.box('#c65a6a', 1.4, 0.7, 1, -28.6, 6.7, -25.8, 0.05, -0.3);
   // the fire
   fi.thing('extra_fire_logs', 0, 0, 0, 0, 1.6);
   lamp(V(0, 1, 0), '#ff9a3c', 'fire');
   m.posts.push({ x: 0, z: 0, r: 1, h: 0.7 });
-  // the searchlight hangs on the tower, the swing in its frame
-  for (const x of [32.6, 37.4]) {
-    for (const s of [-1, 1]) {
-      pl.beam('#4a9fb5', 0.13, [x, 0, 34.5 + s * 1.5], [x, 5, 34.5], 0.05, 7);
-    }
-  }
+  // the swing frame and the roundabout stand in the playground
   for (const x of [32.6, 37.4]) {
     m.posts.push({ x, z: 34.5, r: 0.4, h: 3 });
   }
-  pl.beam('#e0664f', 0.13, [32.3, 5, 34.5], [37.7, 5, 34.5], 0.05, 7);
-  pl.cyl('#4a4264', 0.2, 0.3, 0.5, 33.5, 0.25, 27.5, 0.04, 9);
   m.posts.push({ x: 33.5, z: 27.5, r: 1.75, h: 0.55 });
   // stalks around the scarecrow
   const corn = [];
@@ -1449,22 +1409,7 @@ export function match() {
       return c;
     };
   KINDS.forEach((k, i) => herd(k.draw, trees[i], { cast: 1 }));
-  herd(
-    (b) => {
-      b.cyl('#c9844f', 0.35, 1, 0.34, 0, -0.17, 0, 0.06, 12);
-      b.cyl(GLOW, 0.96, 0.9, 0.07, 0, -0.37, 0, 0, 12);
-      for (const [x, z, q] of [
-        [0.4, 0.3, 0.17],
-        [-0.3, 0.45, 0.13],
-        [0, -0.45, 0.2],
-        [0.5, -0.25, 0.1],
-      ]) {
-        b.ball('#ffe3b0', q, x, -0.02, z, 0, 0.35, 7);
-      }
-    },
-    shelves,
-    { cast: 1 },
-  );
+  herd((b) => b.thing('night_shelf', 0, 0, 0), shelves, { cast: 1 });
   const blade = (b, c, a, l, w, h, bend) => {
     const x = Math.cos(a),
       z = Math.sin(a),
@@ -1887,14 +1832,6 @@ function scares(m, trees, lamps, hide) {
 
   // the searchlight turns by the clock of the match
   const head = new Group(),
-    hb = new Batch();
-  hb.cyl('#4a4264', 0.62, 0.5, 1.1, 0, 0, -0.1, 0.06, 12, [Math.PI / 2, 0, 0]);
-  hb.cyl('#cfc6dd', 0.7, 0.7, 0.16, 0, 0, 0.48, 0.04, 14, [Math.PI / 2, 0, 0]);
-  hb.box('#4a4264', 1.7, 0.14, 0.3, 0, -0.85, 0, 0.04);
-  for (const x of [-0.8, 0.8]) {
-    hb.box('#4a4264', 0.12, 1, 0.3, x, -0.4, 0, 0.04);
-  }
-  const lens = new Batch().cyl('#fff6d0', 0.56, 0.56, 0.06, 0, 0, 0.55, 0, 14, [Math.PI / 2, 0, 0]).mesh(glow),
     LONG = 38,
     ray = new BufferGeometry(),
     rp = [],
@@ -1913,19 +1850,25 @@ function scares(m, trees, lamps, hide) {
   const beam = new Mesh(ray, shine);
   shine.side = 2;
   beam.renderOrder = 6;
-  head.add(hb.mesh(mats.decor), lens, beam);
+  head.add(thing('night_searchlight'), beam);
   head.position.set(-34.5, 15.6, 26.5);
   m.root.add(head);
 
   // playground: one swing goes by itself, the other hangs. And the roundabout is never quite still
-  const seat = (x) => {
-      const o = thing('extra_swing_seat', '', false);
+  const seat = (x, name) => {
+      const o = thing(name, '', false);
       o.position.set(x, 4.95, 34.5);
       m.root.add(o);
       return o;
     },
-    swing = seat(34),
-    still = seat(36);
+    swing = seat(34, 'extra_swing_seat'),
+    still = seat(36, 'night_swing_plank');
+  // the frame of the other playgrounds, pulled up to the height and width of this one
+  const frame = thing('extra_swing_frame', '#4a9fb5');
+  frame.position.set(35, 0, 34.5);
+  frame.rotation.y = Math.PI / 2;
+  frame.scale.set(1.47, 1.65, 1.08);
+  m.root.add(frame);
   const round = thing('extra_roundabout', '', false);
   round.position.set(33.5, 0, 27.5);
   m.root.add(round);
@@ -1940,58 +1883,19 @@ function scares(m, trees, lamps, hide) {
   const door = db.mesh(mats.decor, true);
   door.position.set(21.02, 5, -25.9);
   m.root.add(door);
-  // the scarecrow: a sack for a head, a grin, a torn coat
-  const sb = new Batch();
-  sb.beam('#7a4c3a', 0.13, [0, 0, 0], [0, 3, 0], 0.05, 6);
-  sb.beam('#7a4c3a', 0.1, [-1.35, 2.25, 0], [1.35, 2.45, 0], 0.04, 6);
-  limb(
-    sb,
-    '#5f7fb0',
-    [
-      [0, 1, 0],
-      [0, 1.7, 0.02],
-      [0, 2.5, 0],
-    ],
-    0.5,
-    0.26,
-    7,
-    0.06,
-  );
+  // the scarecrow, with a friend on its arm who was not scared for long
+  const crow = thing('night_scarecrow'),
+    pal = thing('extra_crow_body');
+  pal.position.set(-0.95, 2.5, 0);
+  pal.rotation.y = 0.5;
   for (const s of [-1, 1]) {
-    limb(
-      sb,
-      '#5f7fb0',
-      [
-        [s * 0.1, 2.35, 0],
-        [s * 0.7, 2.36 + s * 0.05, 0],
-        [s * 1.15, 2.2 + s * 0.08, 0.03],
-      ],
-      0.2,
-      0.24,
-      6,
-      0.05,
-    );
-    for (let i = 0; i < 4; i++) {
-      sb.beam(
-        '#e8c65a',
-        0.035,
-        [s * 1.1, 2.24 + s * 0.08, 0],
-        [s * (1.45 + (i % 2) * 0.08), 2.02 + i * 0.12 + s * 0.08, (i - 1.5) * 0.07],
-        0,
-        3,
-      );
-    }
+    const w = thing('extra_crow_wing');
+    w.position.set(s * 0.15, 0.34, -0.02);
+    w.rotation.set(0, 0, s > 0 ? -1.15 : Math.PI + 1.15);
+    w.scale.set(0.6, 1, 0.8);
+    pal.add(w);
   }
-  sb.ball('#d9b98a', 0.42, 0, 3.05, 0, 0.06, 1.1, 12);
-  sb.cyl('#4b3a5c', 0.72, 0.8, 0.08, 0, 3.36, 0, 0.05, 14);
-  sb.cyl('#4b3a5c', 0.1, 0.42, 0.8, 0.05, 3.76, 0, 0.05, 10, [0.1, 0, -0.16]);
-  for (const x of [-0.15, 0.15]) {
-    sb.add(disc([[0.1, '#fff']], 8), '#241a38', sb.at(x, 3.12, 0.41, 0, x), 0);
-  }
-  for (let i = 0; i < 5; i++) {
-    sb.box('#241a38', 0.05, 0.13, 0.03, -0.18 + i * 0.09, 2.87 + Math.abs(i - 2) * 0.035, 0.385, 0);
-  }
-  const crow = sb.mesh(mats.decor, true);
+  crow.add(pal);
   crow.position.set(12.5, 0, 14.5);
   m.root.add(crow);
   let hiddenT = 0;
