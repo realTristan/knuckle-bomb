@@ -69,6 +69,7 @@ export function init(g) {
       button = document.createElement('button');
       button.className = 'btn white';
       button.dataset.snd = 'open';
+      button.dataset.act = 'photo';
       button.textContent = 'Photo';
       button.onclick = enter;
       before.before(button);
