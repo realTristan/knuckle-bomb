@@ -4,8 +4,8 @@
 // sent with 'zfx'. Changes nothing of the game. Called through moves2.ts.
 import * as THREE from 'three';
 import { V, rr, pick } from '../core.ts';
-import { toy } from '../weapons/util.ts';
-import { toon } from '../toon.ts';
+import { geo } from '../things.ts';
+import { mats } from '../world/build.ts';
 
 const MANY = 24,
   PATCHES = 40;
@@ -91,50 +91,26 @@ const scatter = (p, h, n, colours, reach = 5) => {
 };
 
 // ---------- what flies and lies
+const THROWN = {
+  tnt: 'bits_tnt',
+  bundle: 'bits_bundle',
+  gas: 'bits_gascan',
+  pie: 'bits_pie',
+  needle: 'bits_needle',
+  ball: 'bits_cannonball',
+};
 function build() {
-  const cyl = (r, h, x, y, z, rz = 0) => new THREE.CylinderGeometry(r, r, h, 10).rotateZ(rz).translate(x, y, z);
-  const ball = (r, x, y, z) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z);
-  const shapes = {
-    tnt: [
-      [cyl(0.11, 0.62, 0, 0, 0), '#ee2f3a'],
-      [cyl(0.125, 0.1, 0, 0.16, 0), '#fff1c9'],
-      [cyl(0.022, 0.18, 0, 0.4, 0), '#241a38'],
-      [ball(0.06, 0, 0.5, 0), '#ffe23d'],
-    ],
-    bundle: [
-      ...[-0.16, 0, 0.16].map((x) => [cyl(0.1, 0.6, x, 0, 0), '#ee2f3a']),
-      [cyl(0.26, 0.09, 0, 0, 0), '#241a38'],
-      [ball(0.09, 0, 0.42, 0), '#ffe23d'],
-    ],
-    gas: [
-      [cyl(0.26, 0.8, 0, 0, 0), '#3fae4a'],
-      [ball(0.26, 0, 0.4, 0), '#3fae4a'],
-      [cyl(0.08, 0.16, 0, 0.7, 0), '#aab4c8'],
-    ],
-    pie: [
-      [cyl(0.44, 0.16, 0, 0, 0), '#d9a05a'],
-      [ball(0.3, 0, 0.1, 0), '#fff6e6'],
-      [ball(0.08, 0, 0.42, 0), '#ee2f3a'],
-    ],
-    needle: [
-      [cyl(0.09, 0.55, 0, 0, 0), '#bfefff'],
-      [cyl(0.016, 0.34, 0, 0.44, 0), '#8d93a8'],
-      [cyl(0.13, 0.05, 0, -0.3, 0), '#ee2f78'],
-    ],
-    ball: [
-      [ball(0.55, 0, 0, 0), '#2b2740'],
-      [cyl(0.05, 0.2, 0, 0.6, 0), '#c6823c'],
-      [ball(0.1, 0, 0.74, 0), '#ffcb1f'],
-    ],
-  };
   root = new THREE.Group();
   G.scene.add(root);
-  const mat = toon();
   meshes = {};
-  for (const [k, parts] of Object.entries(shapes)) {
-    const o = (meshes[k] = new THREE.InstancedMesh(toy(parts), mat, MANY));
-    o.frustumCulled = false;
-    o.count = 0;
+  for (const [k, name] of Object.entries(THROWN)) {
+    const [body, line] = geo(name),
+      o = (meshes[k] = new THREE.InstancedMesh(body, mats.decor, MANY)),
+      ink = new THREE.InstancedMesh(line, mats.ink, MANY);
+    ink.instanceMatrix = o.instanceMatrix;
+    o.add(ink);
+    o.frustumCulled = ink.frustumCulled = false;
+    o.count = ink.count = 0;
     root.add(o);
   }
   discs = new THREE.InstancedMesh(
@@ -205,6 +181,7 @@ function drawLobs(s) {
   }
   for (const k in meshes) {
     const o = meshes[k];
+    (o.children[0] as THREE.InstancedMesh).count = o.count;
     o.visible = o.count > 0;
     o.instanceMatrix.needsUpdate = true;
   }

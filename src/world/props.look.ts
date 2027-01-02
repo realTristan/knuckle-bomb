@@ -1,342 +1,26 @@
 // How the props look (js/world/props.js says what they do). One sculpted shape per kind and colour, drawn in one go
 // however often the map has it. Every shape stands on y 0 and faces +z.
 import * as THREE from 'three';
-import {} from '../core.ts';
 import { toon } from '../toon.ts';
 import { Vinyl } from './soft.ts';
-import { Batch, mats, INK, YEL, CREAM, PINK, CYAN } from './build.ts';
+import { Batch, mats } from './build.ts';
 import { geo } from '../things.ts';
 
-const RED = '#e8333f',
-  DARK = '#3b2b66',
-  STEEL = '#c3cbe0',
-  SOOT = '#2a2233',
-  BRASS = '#ffb52e';
-
-// turned on a wheel: a side view as [radius, height] from the bottom up
-function lathe(b, c, side, x = 0, y = 0, z = 0, ink = 0.045, seg = 18) {
-  return b.add(
-    new THREE.LatheGeometry(
-      side.map((p) => new THREE.Vector2(p[0], p[1])),
-      seg,
-    ),
-    c,
-    b.at(x, y, z),
-    ink,
-  );
-}
-
-// these are sculpted: tools/things/shared.js
-const SCULPT = { barrel: 'shared_drum', barrelStump: 'shared_drum_stump', tire: 'shared_tyres', wheel: 'shared_wheel' };
-
-const SHAPES = {
-  pumpStump(b) {
-    b.cushion(SOOT, 1.2, 0.2, 0.8, 0, 0.1, 0, { r: 0.08, puff: 0.02 });
-    lathe(
-      b,
-      SOOT,
-      [
-        [0.44, 0],
-        [0.38, 0.28],
-        [0.42, 0.52],
-        [0.28, 0.42],
-        [0.24, 0.66],
-        [0.12, 0.4],
-        [0, 0.45],
-      ],
-      0,
-      0.16,
-      0,
-      0.04,
-      9,
-    );
-    b.bend(
-      INK,
-      [
-        [0.3, 0.3, 0.1, 0.05],
-        [0.6, 0.6, 0.2, 0.05],
-        [0.66, 0.25, 0.35, 0.05],
-      ],
-      6,
-      0.02,
-    );
-  },
-  gas(b, c = '#2f7ff0') {
-    lathe(b, STEEL, [
-      [0, 0],
-      [0.34, 0],
-      [0.36, 0.1],
-      [0.3, 0.12],
-    ]);
-    lathe(b, c, [
-      [0.28, 0.08],
-      [0.43, 0.17],
-      [0.45, 0.42],
-      [0.45, 0.8],
-      [0.4, 0.96],
-      [0.26, 1.06],
-      [0, 1.09],
-    ]);
-    lathe(
-      b,
-      CREAM,
-      [
-        [0.458, 0.46],
-        [0.468, 0.55],
-        [0.458, 0.66],
-      ],
-      0,
-      0,
-      0,
-      0.015,
-    );
-    lathe(
-      b,
-      c,
-      [
-        [0.2, 1.04],
-        [0.22, 1.2],
-        [0.18, 1.24],
-        [0.16, 1.08],
-      ],
-      0,
-      0,
-      0,
-      0.03,
-    );
-    b.tube(BRASS, 0.06, [0, 1.05, 0], [0, 1.18, 0], 0.025, 8);
-    b.ring(RED, 0.1, 0.035, 0, 1.25, 0, 1, 0, 6.2832, 0.02, 14);
-  },
-  hydrant(b, c = '#ffb01f') {
-    lathe(b, c, [
-      [0, 0],
-      [0.4, 0],
-      [0.4, 0.12],
-      [0.27, 0.18],
-      [0.25, 0.7],
-      [0.33, 0.74],
-      [0.33, 0.84],
-      [0.27, 0.88],
-      [0.25, 1],
-      [0.16, 1.1],
-      [0, 1.13],
-    ]);
-    b.cyl(STEEL, 0.07, 0.09, 0.12, 0, 1.15, 0, 0.025, 6);
-    for (const s of [1, -1]) {
-      b.tube(c, 0.12, [0.18 * s, 0.58, 0], [0.33 * s, 0.58, 0], 0.03);
-      b.egg(STEEL, 0.43 * s, 0.58, 0, 0.06, 0.12, 0.12, 0.025);
-    }
-    b.egg(STEEL, 0, 0.55, 0.27, 0.17, 0.17, 0.09, 0.025);
-    b.egg(DARK, 0, 0.55, 0.36, 0.06, 0.06, 0.03, 0, 0, 8);
-  },
-  hydrantStump(b, c = '#ffb01f') {
-    lathe(
-      b,
-      c,
-      [
-        [0, 0],
-        [0.4, 0],
-        [0.4, 0.12],
-        [0.27, 0.18],
-        [0.28, 0.32],
-        [0.2, 0.26],
-        [0, 0.24],
-      ],
-      0,
-      0,
-      0,
-      0.04,
-      10,
-    );
-    b.egg(DARK, 0, 0.27, 0, 0.18, 0.03, 0.18, 0);
-  },
-  vend(b, c = PINK) {
-    b.cushion(c, 1.4, 2.46, 0.84, 0, 1.25, 0, { r: 0.16, puff: 0.04 });
-    b.cushion(CREAM, 1.2, 0.38, 0.1, 0, 2.24, 0.4, { r: 0.05, puff: 0.02, seg: 4 });
-    for (const x of [-0.32, 0, 0.32]) {
-      b.egg(YEL, x, 2.24, 0.48, 0.1, 0.1, 0.03, 0.02, 0, 10);
-    }
-    b.cushion(DARK, 0.9, 1.28, 0.1, -0.16, 1.36, 0.39, { r: 0.04, puff: 0.01, seg: 4 });
-    for (let j = 0; j < 3; j++) {
-      for (let i = 0; i < 3; i++) {
-        lathe(
-          b,
-          [CYAN, YEL, '#35c46a'][(i + j) % 3],
-          [
-            [0, 0],
-            [0.08, 0.01],
-            [0.085, 0.22],
-            [0.06, 0.26],
-            [0, 0.26],
-          ],
-          -0.42 + i * 0.27,
-          0.8 + j * 0.4,
-          0.46,
-          0.02,
-          8,
-        );
-      }
-    }
-    b.cushion(STEEL, 0.24, 0.7, 0.08, 0.48, 1.4, 0.42, { r: 0.03, puff: 0, seg: 3 });
-    for (let j = 0; j < 4; j++) {
-      b.egg(j ? CREAM : RED, 0.48, 1.62 - j * 0.15, 0.47, 0.05, 0.05, 0.03, 0.015, 0, 8);
-    }
-    b.cushion(INK, 0.84, 0.28, 0.08, -0.14, 0.42, 0.41, { r: 0.03, puff: 0, ink: 0.02, seg: 3 });
-    for (const x of [-0.5, 0.5]) {
-      b.egg(DARK, x, 0.05, 0.2, 0.14, 0.08, 0.14, 0.025, 0, 8);
-    }
-  },
-  cone(b, c = '#ff7a1f') {
-    b.cushion(c, 0.7, 0.12, 0.7, 0, 0.06, 0, { r: 0.05, puff: 0.02, seg: 4 });
-    lathe(
-      b,
-      c,
-      [
-        [0.27, 0.1],
-        [0.2, 0.34],
-      ],
-      0,
-      0,
-      0,
-      0.035,
-      14,
-    );
-    lathe(
-      b,
-      CREAM,
-      [
-        [0.2, 0.34],
-        [0.14, 0.54],
-      ],
-      0,
-      0,
-      0,
-      0.035,
-      14,
-    );
-    lathe(
-      b,
-      c,
-      [
-        [0.14, 0.54],
-        [0.07, 0.82],
-        [0.05, 0.89],
-        [0, 0.9],
-      ],
-      0,
-      0,
-      0,
-      0.035,
-      14,
-    );
-  },
-  ball(b, c = RED) {
-    const list = [c, CREAM, CYAN, CREAM, YEL, CREAM];
-    list.forEach((col, i) =>
-      b.add(new THREE.SphereGeometry(0.69, 5, 14, (i * Math.PI) / 3, Math.PI / 3), col, b.at(0, 0.7, 0), 0.04),
-    );
-    for (const y of [0.02, 1.38]) {
-      b.egg(CREAM, 0, y, 0, 0.17, 0.04, 0.17, 0.02);
-    }
-  },
-  glass(b, c = '#2fbf6a') {
-    // a soda bottle: tall neck, paper label with a banana, red crown cap
-    lathe(
-      b,
-      c,
-      [
-        [0, 0.01],
-        [0.12, 0],
-        [0.165, 0.035],
-        [0.15, 0.1],
-        [0.165, 0.17],
-        [0.165, 0.27],
-        [0.13, 0.32],
-        [0.065, 0.38],
-        [0.056, 0.46],
-        [0, 0.46],
-      ],
-      0,
-      0,
-      0,
-      0.025,
-      14,
-    );
-    lathe(
-      b,
-      CREAM,
-      [
-        [0.169, 0.15],
-        [0.174, 0.21],
-        [0.169, 0.27],
-      ],
-      0,
-      0,
-      0,
-      0.012,
-      14,
-    );
-    b.bend(
-      YEL,
-      [
-        [-0.065, 0.24, 0.17, 0.014],
-        [-0.025, 0.195, 0.182, 0.027],
-        [0.03, 0.19, 0.182, 0.027],
-        [0.07, 0.225, 0.17, 0.014],
-      ],
-      6,
-      0.012,
-    );
-    lathe(
-      b,
-      RED,
-      [
-        [0.06, 0.445],
-        [0.085, 0.455],
-        [0.07, 0.5],
-        [0, 0.51],
-      ],
-      0,
-      0,
-      0,
-      0.018,
-      10,
-    );
-    b.egg('#d6fff0', -0.07, 0.335, 0.095, 0.018, 0.045, 0.012, 0, 0, 6);
-  },
-  can(b) {
-    lathe(
-      b,
-      '#ffffff',
-      [
-        [0, -0.16],
-        [0.1, -0.15],
-        [0.11, -0.1],
-        [0.11, 0.1],
-        [0.1, 0.15],
-        [0, 0.16],
-      ],
-      0,
-      0,
-      0,
-      0.025,
-      10,
-    );
-    lathe(
-      b,
-      STEEL,
-      [
-        [0.085, 0.15],
-        [0.085, 0.18],
-        [0, 0.18],
-      ],
-      0,
-      0,
-      0,
-      0.012,
-      10,
-    );
-  },
+// these are one sculpted shape each: tools/things/shared.js and bits.js
+const SCULPT = {
+  barrel: 'shared_drum',
+  barrelStump: 'shared_drum_stump',
+  tire: 'shared_tyres',
+  wheel: 'shared_wheel',
+  pumpStump: 'bits_pump_stump',
+  gas: 'bits_gas',
+  hydrant: 'bits_hydrant',
+  hydrantStump: 'bits_hydrant_stump',
+  vend: 'bits_vend',
+  cone: 'bits_cone',
+  ball: 'bits_ball',
+  glass: 'bits_bottle',
+  can: 'bits_can',
 };
 
 // the sculpted ones (js/things.js): their size, then each piece and where it sits on the floor piece
@@ -362,7 +46,7 @@ export class Many {
   ink: THREE.InstancedMesh | null;
   /** the places that are in use */
   on: Set<number>;
-  constructor(root, kind, colour, n, mat) {
+  constructor(root, kind, colour, n, _mat?) {
     const name = SCULPT[kind];
     this.shared = !!name;
     if (name) {
@@ -371,24 +55,9 @@ export class Many {
       this.body = new THREE.InstancedMesh(g, mats.decor, n);
       this.ink = new THREE.InstancedMesh(q, mats.ink, n);
     } else {
-      let o;
-      if (SCULPTED[kind]) {
-        o = sculpted(kind, colour);
-        mat = mats.decor;
-      } else {
-        const b = new Vinyl();
-        SHAPES[kind](b, colour || undefined);
-        o = b.mesh(mat);
-        const count = o.geometry.attributes.position.count,
-          aM = new Float32Array(count * 4);
-        for (let i = 0; i < count; i++) {
-          aM[i * 4] = 0.5;
-        }
-        o.geometry.setAttribute('aM', new THREE.BufferAttribute(aM, 4));
-      }
-      const g = o.geometry;
-      this.body = new THREE.InstancedMesh(g, mat, n);
-      this.ink = o.children[0] ? new THREE.InstancedMesh(o.children[0].geometry, mats.ink, n) : null;
+      const o = sculpted(kind, colour);
+      this.body = new THREE.InstancedMesh(o.geometry, mats.decor, n);
+      this.ink = o.children[0] ? new THREE.InstancedMesh((o.children[0] as THREE.Mesh).geometry, mats.ink, n) : null;
     }
     const white = new THREE.Color('#ffffff');
     for (let i = 0; i < n; i++) {
@@ -442,6 +111,19 @@ export class Many {
 }
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0),
   col = new THREE.Color();
+
+// turned on a wheel: a side view as [radius, height] from the bottom up
+function lathe(b, c, side, x = 0, y = 0, z = 0, ink = 0.045, seg = 18) {
+  return b.add(
+    new THREE.LatheGeometry(
+      side.map((p) => new THREE.Vector2(p[0], p[1])),
+      seg,
+    ),
+    c,
+    b.at(x, y, z),
+    ink,
+  );
+}
 
 // the water out of a broken hydrant, see-through. Height 1, drawn as tall as it should be
 function waterShape() {

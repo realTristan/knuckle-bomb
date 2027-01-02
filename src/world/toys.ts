@@ -1,6 +1,5 @@
 // The inflatables a map can put on its water. x, z: the middle, a whole number. y: how high you stand on it, a whole number too,
 // best a little under one metre above the surface. turn: quarter turns. Drawn and thrown about by soft.js
-import { TorusGeometry } from 'three';
 import { soft } from './soft.ts';
 
 const YEL = '#ffcb1f',
@@ -179,55 +178,8 @@ export const flamingo = (m, x, z, turn = 0, y = 5) =>
       ...block(-2, -4, 3, 1, y + 2, 3),
       ...block(-2, 3, 3, 1, y + 2, 3),
     ],
-    draw(v) {
-      const P = '#ff6fa8',
-        D = '#f0478b',
-        L = '#ffa3c7';
-      v.raft(P, 5, 1.6, 3.9, 0.98, -0.1, D);
-      for (const r of [0.72, 0.45]) {
-        v.add(
-          new TorusGeometry(1, 0.025, 4, 36).rotateX(Math.PI / 2).scale(5 * r, 1.6, 3.5 * r),
-          L,
-          v.at(-0.3, 1.02, 0),
-          0,
-        );
-      }
-      v.bend(
-        P,
-        [
-          [3.1, 0, 0, 1.15],
-          [4.5, 2, 0, 0.95],
-          [4.4, 4.2, 0, 0.78],
-          [3.4, 6, 0, 0.7],
-          [3.3, 7.6, 0, 0.78],
-          [4.3, 8.3, 0, 0.95],
-        ],
-        12,
-      );
-      v.egg(P, 4.5, 8.05, 0, 1.3, 1.1, 1.05);
-      v.bend(
-        ['#fff2f6', '#fff2f6', INK],
-        [
-          [5.3, 8.15, 0, 0.62],
-          [6.3, 8, 0, 0.55],
-          [6.75, 7.2, 0, 0.42],
-          [6.6, 6.5, 0, 0.1],
-        ],
-        9,
-      );
-      v.eyes(4.85, 8.45, 0.86, 0.36, 1);
-      for (const s of [1, -1]) {
-        v.egg(D, -0.6, 1.5, s * 3.45, 2.5, 1.55, 0.62, 0.05);
-        v.egg(P, -0.2, 1.75, s * 3.75, 1.9, 1.1, 0.5, 0.04);
-        v.egg(L, 0.3, 1.95, s * 3.98, 1.1, 0.62, 0.4, 0.03);
-      }
-      for (let i = -1; i < 2; i++) {
-        v.tube(i ? D : P, 0.5, [-4.1, 0.5, i * 0.8], [-5.6, 1.9 + (i ? 0 : 0.5), i * 1.2], 0.05);
-      }
-      v.valve(-3.4, 0.7, 2.4, null);
-      v.handle(WHITE, 1.4, 1, 0, 1.57);
-      v.handle(WHITE, -1.4, 1, 0, 1.57);
-    },
+    // sculpted: tools/things/bits.js
+    thing: 'bits_floatflamingo',
   });
 
 /** Draws the inflatable duck. */
@@ -248,38 +200,7 @@ export const duck = (m, x, z, turn = 0, y = 5) =>
       ...block(-3, -4, 3, 1, y + 1, 2),
       ...block(-3, 3, 3, 1, y + 1, 2),
     ],
-    draw(v) {
-      const Y = '#ffd023',
-        D = '#f5a800';
-      v.raft(Y, 4.4, 1.6, 3.5, 0.98, -0.1, D);
-      v.egg(Y, 2, 1.7, 0, 1.7, 1.5, 1.6);
-      v.egg(Y, 2, 3.2, 0, 2.05, 1.86, 1.95, 0.06, 0, 20);
-      // the bill: two halves, a little open, as if it had just said something
-      v.egg('#ff7a1e', 4.15, 2.95, 0, 1.05, 0.3, 1, 0.05);
-      v.egg('#e65a12', 3.95, 2.55, 0, 0.85, 0.25, 0.8, 0.05);
-      v.egg('#d9304f', 3.7, 2.74, 0, 0.8, 0.1, 0.7, 0);
-      v.eyes(3, 3.85, 1.52, 0.42);
-      for (const s of [1, -1]) {
-        v.egg(D, -1.3, 0.95, s * 3.35, 2, 1.1, 0.6, 0.05);
-        v.egg(Y, -1.1, 1.1, s * 3.6, 1.45, 0.72, 0.5, 0.04);
-        v.egg('#ffb0a0', 2.9, 2.95, s * 1.72, 0.35, 0.24, 0.2, 0);
-      }
-      v.bend(
-        D,
-        [
-          [-3.6, 0.3, 0, 1],
-          [-4.6, 1.2, 0, 0.7],
-          [-5, 2.2, 0, 0.2],
-        ],
-        10,
-      );
-      for (const a of [-0.35, 0, 0.35]) {
-        v.tube(Y, 0.14, [1.7, 4.9, a * 0.3], [1.3 - Math.abs(a), 5.7, a * 2], 0.035, 6);
-      }
-      v.valve(-2.8, 0.88, 0, null);
-      v.handle(WHITE, -1, 1, 1.2);
-      v.handle(WHITE, -1, 1, -1.2);
-    },
+    thing: 'bits_floatduck',
   });
 
 // the climbing iceberg: four steps of two metres, holds on every side, a penguin's flag on top

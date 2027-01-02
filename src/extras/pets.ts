@@ -3,7 +3,7 @@
 // in LISTS.pet. Careful: a pet is pooled, reset() must clear all it remembers.
 import * as THREE from 'three';
 import { G } from '../core.ts';
-import { pet, ball } from './models.ts';
+import { pet, ball, PET_PACKS } from './models.ts';
 import { here, need } from '../things.ts';
 
 const DUCK = 1,
@@ -250,6 +250,8 @@ export function makePet(kind) {
         // its mesh may still be on the way
         const pack = body.userData.pack || 'pres';
         body.visible = here(pack) || !need(pack);
+      } else {
+        body.visible = here(...PET_PACKS) || !need(...PET_PACKS);
       }
       if (asleep && !move) {
         sq = 0.74 + Math.sin(t * 2) * 0.05;

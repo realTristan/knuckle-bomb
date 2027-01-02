@@ -15,6 +15,7 @@ import { ST, view, rect, FIRE, act, type Thing } from './things.ts';
 import { struck, stopEnd } from './fire.ts';
 import { S } from './state.ts';
 import type { ShownGun } from '../types/shop.ts';
+import { thing as sculpted } from '../world/build.ts';
 
 /** every weapon in every skin that has been on the pedestal during this visit, by weapon + skin */
 export const guns = new Map<string, ShownGun>();
@@ -61,16 +62,9 @@ function thing(o: { r: number; half: number; big: number }): Thing {
   };
 }
 function pedestal(colour: string, x: number, r: number) {
-  const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(r, r + 0.18, 0.3, 48),
-    new THREE.MeshLambertMaterial({ color: colour }),
-  );
-  const ink = new THREE.Mesh(
-    new THREE.CylinderGeometry(r + 0.05, r + 0.23, 0.36, 48),
-    new THREE.MeshBasicMaterial({ color: '#1c1230', side: THREE.BackSide }),
-  );
-  m.position.set(x, -0.15, 0);
-  m.add(ink);
+  const m = sculpted('bits_podium', colour, false);
+  m.scale.set(r, 1, r);
+  m.position.set(x, 0, 0);
   ST.scene.add(m);
 }
 // shots and blasts shove the monke about

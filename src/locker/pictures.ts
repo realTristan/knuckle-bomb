@@ -18,7 +18,7 @@ import { need, here as packed } from '../things.ts';
 import { G, V, tallOf } from '../core.ts';
 import { MORE } from '../guns/index.ts';
 import { POWERS } from '../powers.ts';
-import { exModel } from '../extras/models.ts';
+import { exModel, PET_PACKS } from '../extras/models.ts';
 import { showMonke, showGun, REST } from './monke.ts';
 
 /** the size of a small picture, in canvas pixels */
@@ -80,7 +80,8 @@ function pack(name: string) {
 }
 // entrances are sculpted, the piano is the weapon's own
 function entryHere(key: string) {
-  if (!pack('match')) {
+  // the rocket is the one of the maps
+  if (!pack('match') || (key == 'ex:entry:5' && !pack('extra'))) {
     return false;
   }
   if (key != 'ex:entry:1' || G.assets.has('piano')) {
@@ -95,8 +96,7 @@ export function here(key: string): boolean {
     room();
   }
   key = key.replace('big:', '');
-  // pets are built here, nothing to wait for. The prestige ones (above 6) and the won ones (above 9) of pets and
-  // entrances are in packs of their own
+  // the prestige ones (above 6) and the won ones (above 9) of pets and entrances are in packs of their own
   const n = +/^ex:(?:pet|entry):(\d+)$/.exec(key)?.[1];
   if (n > 6) {
     return pack(n > 9 ? 'won' : 'pres');
@@ -105,7 +105,7 @@ export function here(key: string): boolean {
     return entryHere(key);
   }
   if (key.startsWith('ex:')) {
-    return true;
+    return PET_PACKS.filter((p) => !pack(p)).length == 0;
   }
   // what is sculpted (js/things.js) says so: made.name.things = 'shop'
   if (key.startsWith('made:')) {
