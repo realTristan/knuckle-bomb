@@ -1,4 +1,8 @@
-// A match in a few letters: the mode and every rule of js/options.js. No DOM at import, so anything may use it.
+// The rules code: a match (mode and every rule of src/options.ts) in a few letters, and the two lines for it in the
+// match settings. Used by src/ui.ts and src/transfer.ts (copyText). No DOM at import.
+// Careful: codes are shared by players. The order of options.FULL, of the lists and of MODES is part of the format:
+// only add at the end, never reorder. A list may grow up to 32 entries.
+
 import * as options from './options.ts';
 import { SKIES } from './weather.list.ts';
 import { KEYS } from './variants/list.ts';
@@ -37,6 +41,7 @@ const room = () => {
 };
 const check = (s) => ABC[[...s].reduce((a, c, i) => (a + (i + 1) * ABC.indexOf(c)) % ABC.length, s.length)];
 
+// The code of a mode and its rules.
 export function encode(mode, o) {
   const { len, n } = room();
   let v = 0n;
@@ -78,6 +83,7 @@ export function decode(code) {
   return mode && !v ? { mode, o } : null;
 }
 
+// Copy to the clipboard, also where the modern API is refused. Gives false when it did not work.
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);

@@ -1,3 +1,7 @@
+// Small painted meshes: a list of [geometry, colour, x, y, z] becomes one cel shaded geometry and a smooth one for the
+// ink outline. Used all over (weather, monkes, variants, adventure), so it is exported through src/rules.ts.
+// Careful: it disposes the geometries you give it.
+
 import * as THREE from 'three';
 
 // ---------- small painted meshes ----------

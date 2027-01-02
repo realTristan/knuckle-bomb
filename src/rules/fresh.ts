@@ -1,3 +1,5 @@
+// Blank state for a new match and a new player. Everything per match or per player belongs here.
+
 import type { Golden } from '../types/net.ts';
 import { V } from '../core.ts';
 import { R } from './common.ts';
@@ -7,6 +9,7 @@ import { crateMeshes, gold, sign } from './meshes.ts';
 // ---------- state ----------
 export const freshGold = (): Golden => ({ state: 'off', id: null, p: V(), t: 0, acc: 0, y: 0 });
 
+// Between matches.
 export function freshMatch() {
   R.golden = freshGold();
   R.crates.clear();
@@ -26,6 +29,7 @@ export function freshMatch() {
   sign?.off();
 }
 
+// Also used for somebody who joins late.
 export function freshPlayer(p) {
   Object.assign(p, {
     score: 0,

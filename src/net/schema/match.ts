@@ -1,9 +1,35 @@
-// Events of a match, a 1v1, a hideout and what every kind of room shares.
+// Events of a match, a 1v1, a hideout, vehicles, props, and what all rooms share. Who may send each is in rooms.ts,
+// whether it is likely in ../guard/checks.ts.
+// Careful: the numbers are limits (damage 400, positions 100 m). A bigger map or a stronger gun must fit or the event
+// is refused and counted against the sender.
+
 import { RULE_IDS } from '../../options.ts';
 import { MAPS } from '../../maps/list.ts';
 import { KINDS } from '../../powers.ts';
 import { RANGE as DEN, MOST as DEN_MOST, WALLS, FLOORS } from '../../hideout/items.ts';
-import { num, int, bool, one, nul, or, opt, list, tuple, shape, id, weapon, key, pos, dir, push, seed, time, look, why, STATUS } from './check.ts';
+import {
+  num,
+  int,
+  bool,
+  one,
+  nul,
+  or,
+  opt,
+  list,
+  tuple,
+  shape,
+  id,
+  weapon,
+  key,
+  pos,
+  dir,
+  push,
+  seed,
+  time,
+  look,
+  why,
+  STATUS,
+} from './check.ts';
 
 // events. by, id and who may send them are checked in guard.js
 // what the kinds of a match say to each other, see js/variants.js

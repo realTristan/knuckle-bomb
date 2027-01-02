@@ -1,14 +1,37 @@
-// The messages that run the room itself, and the players inside a frame.
+// The messages that run the room (CONTROL, handled in ../control.ts) and the flat list of one player inside a frame
+// (ST and STATE, made by pack() in ../move.ts).
+// Careful: CONTROL.sync and CONTROL.lobby drop fields they do not name, and list the kinds of game that exist.
+
 import { KEYS as VARIANTS } from '../../variants/list.ts';
 import { GOALS, RULE_IDS } from '../../options.ts';
 import { SKIES, DRAWN } from '../../weather.list.ts';
 import { MAPS } from '../../maps/list.ts';
-import { num, int, bool, one, nul, or, opt, list, tuple, shape, text, WKEYS, id, time, SIZES, look, name, MOVES } from './check.ts';
+import {
+  num,
+  int,
+  bool,
+  one,
+  nul,
+  or,
+  opt,
+  list,
+  tuple,
+  shape,
+  text,
+  WKEYS,
+  id,
+  time,
+  SIZES,
+  look,
+  name,
+  MOVES,
+} from './check.ts';
 
 const score3 = [num(-1000, 10000), int(0, 10000), int(0, 10000)];
 const row = tuple(id, bool, name, look, ...score3); // id, bot, name, look, score, splats, deaths
 const json = (max) => (x) => plain(x, { n: max }, 0);
 const mapId = one([...MAPS, 'den']);
+// How good the bots of a room can be.
 export const LEVELS = ['easy', 'medium', 'hard']; // how good the bots of a room are
 const opts = shape({
   ups: bool,
@@ -75,6 +98,7 @@ const ST = [
   num(-30, 160),
   num(-100, 100),
 ];
+// Up to 8 players of one frame, or undefined.
 export const STATE = list((x) => {
   if (!Array.isArray(x) || (x.length !== 13 && x.length !== 16)) {
     return;

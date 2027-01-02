@@ -1,3 +1,8 @@
+// Damage. G.rules.hit() is the one call every weapon and hazard uses, on the page of whoever did it. It sends 'hit' to
+// the owner of the target, which applies armour and limits, then says 'hurt' and maybe 'die' to all.
+// Careful: MAX_DMG caps what one hit may do whatever was claimed; a weapon missing from it gets DMG_DEFAULT.
+// Horror and Zombies take hit() over at the top.
+
 import * as duel from '../duel.ts';
 import { MORE } from '../guns/index.ts';
 import { GUNS, V, arr, big, clamp } from '../core.ts';
@@ -63,6 +68,7 @@ let tooBig = 0;
 // The one true damage call. o: {by, w, head, dir, knock}. by is a player or an id.
 const dirV = V();
 
+// Do harm to a player, zombie or boss. Call it on the page that caused it.
 export function hit(target, dmg: number, o: HitInfo = {}) {
   const t = typeof target === 'string' ? P(target) : target;
   if (!t || !t.alive || !playing() || !duel.live() || G.mode == 'den') {
@@ -150,6 +156,7 @@ function applyKnock(t, d) {
   return knockV.length();
 }
 
+// Runs on the target's owner only.
 export function onHit(d, from) {
   const t = P(d.to);
   if (!t || !G.mine(t) || !t.alive || !playing() || !duel.live()) {
@@ -216,6 +223,7 @@ export function onHit(d, from) {
   });
 }
 
+// Everybody: the new health, the meter of who did it, assists.
 export function onHurt(d, from) {
   const p = P(d.id);
   if (!p || !p.alive || !fromOwner(p, from)) {

@@ -1,3 +1,8 @@
+// The numbers an honest page stays within: events a second, and for each weapon shots a second, most harm of one shot,
+// how much can be saved up and its reach. Guns of the packs (src/guns) follow from their MORE entry.
+// Careful: a new or stronger weapon that is not covered here (or a new weapon upgrade) gets honest players refused:
+// their shots show, their hits do nothing for others, and they collect strikes. Harm without a gun is in CAR and BODY.
+
 import { WEAPONS } from '../../core.ts';
 import { MORE } from '../../guns/index.ts';
 
@@ -113,7 +118,12 @@ export const GUN = {
   nuke: [0.2, 400, 800],
 };
 // harm without a gun: damage a second and at once, and reach. The cars only count for somebody who was just driving one
-export const CAR: Record<string, number[]> = { buggy: [130, 240], tank: [130, 300], chopper: [160, 240], boat: [140, 240] },
+export const CAR: Record<string, number[]> = {
+    buggy: [130, 240],
+    tank: [130, 300],
+    chopper: [160, 240],
+    boat: [140, 240],
+  },
   BODY = { slam: [45, 80, 14] },
   WHACK = [20, 40, 8];
 // explosions: how wide, how many a second and at once, and the gun they come from

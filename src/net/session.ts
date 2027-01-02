@@ -1,3 +1,8 @@
+// The room this page is in, and the small helpers that every file in src/net/ uses.
+// S is null when offline. A new one is made by enter() (join.ts) and dropped by end(). After every await compare
+// S with the one you started with: the player may have left meanwhile.
+// blocked and left outlive the room on purpose: who I blocked and which random rooms I walked out of.
+
 import { Referee } from './referee.ts';
 import { Guard } from './guard.ts';
 import { Watch } from './watch.ts';
@@ -10,6 +15,7 @@ import { SEATS, MAX } from './transport.ts';
 
 export const SETTLE = 0.7; // seconds a new host waits for what the last one said
 
+// Short for "is this a key of that table", for tables indexed by something from the wire.
 export const OWN = Object.hasOwn,
   now = () => performance.now() / 1000;
 
@@ -92,18 +98,21 @@ export interface EnterOptions {
   not?: string;
 }
 
+// The room, or null.
 export let S: Session = null;
 
 export let wish = 0; // goes up when the player decides something, so an old try to get back in stops
 
 export let turnAt = -99; // when the last duel round began, both are put back to their ends then
 
+// Players I blocked, and random rooms I walked out of. Both last as long as the page.
 export const blocked = new Set<string>(),
   left = new Set<string>(); // players, and public rooms I walked out of
 
 // a look travels as numbers, a name as cleaned text that is only ever shown as text
 export const nameOf = (n) => cleanName(n) || 'Monke';
 
+// A look as it travels: numbers only, clamped to what exists here.
 export const look = (l) => ({
   char: clamp(l.char | 0, 0, CHARS.length - 1),
   fit: clamp(l.fit | 0, 0, FITS.length - 1),
@@ -114,15 +123,18 @@ export const look = (l) => ({
   ...Object.fromEntries(EXTRA.map((k) => [k, clamp(l[k] | 0, 0, LISTS[k].length - 1)])),
 });
 
+// Put a message into the next frame. Dropped when nobody else is there.
 export const queue = (t, d) => {
   if (S.tr.ids.size && S.out.length < 400) {
     S.out.push([t, d]);
   }
 };
 
+// My rank and prestige as others are told.
 export const myRank = () => rankOf(G.save.data.rank?.pts).i,
   myPr = () => clamp(G.save.data.rank?.pr | 0, 0, 10);
 
+// Say hello (again): name, look, rank, version.
 export const hi = () =>
   queue('hi', {
     v: PROTOCOL,
@@ -136,6 +148,7 @@ export const hi = () =>
 // somebody only watching (js/watch.js) has no body, takes no seat and may say nothing but hello
 export const playersLeft = () => [...S.peers.values()].some((p) => !p.hi?.view);
 
+// Players that are not bots, on this page.
 export const humans = () => [...G.players.values()].filter((p) => !p.bot);
 
 export const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -158,6 +171,7 @@ export const mark = (c) => {
   }
 };
 
+// True while a match runs online.
 export const live = () => !!S && S.on,
   seats = () => SEATS[S.game] || MAX,
   duel = () => S?.game === 'duel',
@@ -169,8 +183,10 @@ export const cup = () => S?.game === 'cup',
   duelish = () => duel() || cup(),
   modeOf = (g) => (g === 'cup' ? 'duel' : g);
 
+// Kinds of game that the relay does not know: it is told "match" and the host says which it is.
 export const guest = () => horror() || zombie() || cup() || S?.game === 'den';
 
+// Leave the room and be offline again. Safe to call twice. Does not change G.net.status: the caller says why.
 export function end() {
   const s = S;
   if (!s) {

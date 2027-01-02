@@ -1,4 +1,5 @@
-// Events of Horror, see src/horror.ts.
+// Events of Horror (src/horror.ts). They exist only in a Horror room, see rooms.ts.
+
 import { DRAWN } from '../../weather.list.ts';
 import { num, int, one, opt, list, shape, id, pos, dir, seed, time } from './check.ts';
 

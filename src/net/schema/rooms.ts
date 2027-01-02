@@ -1,4 +1,6 @@
-// Who may say which event, and in which kind of room it exists.
+// Which events only the host may say (HOST_ONLY), which exist in one kind of room only, and ACTOR: the field naming
+// the player that the sender must own. A new event that has such a field and is missing in ACTOR can be faked for
+// anybody.
 
 export const HOST_ONLY = new Set([
   'den',

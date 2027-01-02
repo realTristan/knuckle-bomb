@@ -1,3 +1,7 @@
+// Score, which is bananas. Only the host calls addScore; the 'score' event carries the new total so nobody drifts.
+// pay() moves what is mine straight into the save, with limits so that a made up host cannot fill it.
+// Careful: a new reason to pay must be known to net/watch.ts.
+
 import * as road from '../road.ts';
 import { arr, clamp, PAL } from '../core.ts';
 import type { Vector3 } from 'three';
@@ -23,6 +27,7 @@ export function addScore(id, n, why = '', p = null) {
   G.send('score', { id: q.id, n, why, p: at, total: q.score + n });
 }
 
+// Everybody: take the new total from the host, and keep my share.
 export function onScore(d, from) {
   const p = P(d.id);
   if (!p || !fromHost(from) || (!inMatch() && !inHorror() && !inZombie())) {
@@ -91,6 +96,7 @@ export function smashed(id, n) {
 
 const byRank = (a, b) => b.score - a.score || b.splats - a.splats || a.deaths - b.deaths || (a.id < b.id ? -1 : 1);
 
+// Players by score, best first, without dummies.
 export function ranks() {
   const l = [];
   for (const p of G.players.values()) {
@@ -101,11 +107,13 @@ export function ranks() {
   return l.sort(byRank);
 }
 
+// The crown wearer, or whoever is ahead.
 export function leader() {
   const l = ranks();
   return l.find((p) => p.crown) || l[0] || null;
 }
 
+// Who wears the crown now.
 export function crownCheck() {
   let top = 0,
     now = null;

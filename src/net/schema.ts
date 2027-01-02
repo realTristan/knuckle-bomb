@@ -1,9 +1,6 @@
-// Every message from another player is hostile until it has been through here.
-// A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
-// Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
-// Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-// Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
-// Pages with different numbers do not play together: the joining one leaves and says who has to refresh
+// The shape of every message between pages, the front door of src/net/schema/.
+// A rule gives a fresh, checked value or undefined. Nothing from the wire is passed on by reference.
+
 export const PROTOCOL = 25;
 
 import { MATCH_EVENTS } from './schema/match.ts';

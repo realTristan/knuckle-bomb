@@ -1,8 +1,8 @@
-// How a room is reached. Two versions with one interface:
-//   await open(kind,{code,not},{join(id),leave(id),host(id),data(id,text),lost()})
-//   -> {id,host,code,pub,ids:Set,rtt, send(text,to), tell(word), close()}   or throws an Error whose message is the reason
-// kind: quick (a public room with space), public (a new public room), private (a new room), join (by code).
-// Ids and the host are given by the relay. Players never connect to each other, so nobody sees another player's address.
+// How a room is reached: a WebSocket to the relay (relay/), or BroadcastChannel between tabs with ?net=local (tests
+// only). Both give the same object: {id, host, code, pub, game, key, ids, rtt, send(text, to), tell(word), close()} and
+// call back join, leave, host, data, lost, broken. Nothing here knows what the messages mean.
+// Careful: RELAY_V here and the relay in relay/ must match. PROTOCOL (schema.ts) is something else: page against page.
+
 import { RELAY_URL } from '../config.ts';
 const LOCALHOST = ['localhost', '127.0.0.1'].includes(location.hostname),
   q = new URLSearchParams(location.search);
@@ -10,8 +10,10 @@ const TEST = LOCALHOST && /^ws:\/\/127\.0\.0\.1:\d+$/.test(q.get('relay') || '')
 export const isLocal = LOCALHOST && q.get('net') === 'local';
 // inside somebody else's page there is no online play
 const URL_ = window.top !== window ? '' : TEST || (/^wss:\/\/[a-z0-9.-]+$/.test(RELAY_URL) ? RELAY_URL : '');
+// False when there is no relay to reach (no address, or the game sits in a frame of another page).
 export const canPlay = isLocal || !!URL_;
 const RELAY_V = 1; // what the relay in relay/ speaks. Pages compare PROTOCOL in schema.js
+// Letters a room code is made of, and how many players fit.
 export const CODE = 'BCDFGHJKMNPQRTVWXY',
   MAX = 8,
   SEATS = { match: 8, duel: 2 };

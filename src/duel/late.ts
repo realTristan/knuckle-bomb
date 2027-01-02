@@ -1,3 +1,6 @@
+// The duel for a late joiner or a page that was loaded again (inside rules snapshot()). restore() does not take the
+// host's word for what this page saw itself: my health never drops below what it was.
+
 import { clamp } from '../core.ts';
 import { D, num, BEST, ROUND, G, COUNT, WHY, END } from './state.ts';
 import { checkLine, PAUSES } from './line.ts';
@@ -32,6 +35,7 @@ export function snapshot() {
   };
 }
 
+// Take over the host's duel, but not a weaker me.
 export function restore(s) {
   if (!D || !s || typeof s !== 'object' || !Number.isInteger(s.n) || s.n < D.n || !s.n) {
     return;

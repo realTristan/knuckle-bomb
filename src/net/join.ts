@@ -1,3 +1,7 @@
+// Getting into a room: quick, public, private or by code. Called by G.net (api.ts), reconnect.ts and receive.ts.
+// enter() is async and the player can change their mind at every await, hence the S checks.
+// listeners() is what the transport calls back: somebody joined or left, a new host, data, the line broke or was lost.
+
 import { Referee } from './referee.ts';
 import { G } from '../core.ts';
 import { Watch } from './watch.ts';
@@ -140,6 +144,7 @@ export async function enter(kind: string, o: EnterOptions = {}, tries = 0): Prom
   }
 }
 
+// What the transport calls for room s. Calls for a room I already left are ignored.
 function listeners(s) {
   const is =
     (f, any?) =>

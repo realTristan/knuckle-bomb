@@ -1,3 +1,6 @@
+// Where and when players come back. The owner picks the spot (farthest from others, not in lava or a building) and
+// says 'spawn'. Duel, Horror and Zombies place their players themselves.
+
 import * as duel from '../duel.ts';
 import { V, arr } from '../core.ts';
 import { G, inDuel, inHorror, inZombie, P, isPos, fromOwner, num, KING_HP, SAFE } from './common.ts';
@@ -68,6 +71,7 @@ function facing(s) {
   return Math.atan2(Math.sin(best), Math.cos(best));
 }
 
+// Bring one of my players back, whatever the mode.
 export function respawn(p) {
   if (!p || !G.mine(p) || G.mode == 'menu') {
     return;
@@ -90,6 +94,7 @@ export function respawn(p) {
   G.send('spawn', { id: p.id, p: arr(s), yaw: +(h?.yaw || facing(s)).toFixed(3) });
 }
 
+// Everybody: full health, clean state, short protection.
 export function onSpawn(d, from) {
   const p = P(d.id);
   if (!p || !isPos(d.p) || !fromOwner(p, from)) {
@@ -114,6 +119,7 @@ export function onSpawn(d, from) {
   });
 }
 
+// At the start of a match.
 export function spawnMine() {
   for (const p of G.players.values()) {
     if (G.mine(p)) {

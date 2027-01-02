@@ -1,3 +1,7 @@
+// Reading what the others send. Size and rate first (guard.ts), then the shape of the frame, then each item: room
+// messages to control.ts, game events to gate.ts. Hits are run after the rest of their frame.
+// Breaking a rule earns strikes (bad), and too many block the sender. soft() forgives for 4 s after a change of host.
+
 import { G } from '../core.ts';
 import { PROTOCOL, CONTROL } from './schema.ts';
 import { peer, block } from './peers.ts';
@@ -11,6 +15,7 @@ import { gate } from './gate.ts';
 
 // reading. A frame is [sender clock in ms, states or null, [[type,data],...]]
 
+// A frame from sender id.
 export function receive(id, text) {
   const p = peer(id);
   if (!p) {
@@ -131,6 +136,7 @@ export function doubt(n) {
   }
 }
 
+// Count k strikes against a sender.
 export function bad(p, k) {
   p.guard.bad(k);
   judge(p);

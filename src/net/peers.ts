@@ -1,3 +1,7 @@
+// People coming and going. A Peer is a connection (S.peers), a player is a body in G.players; a viewer and somebody
+// not yet let in have only the first. admit() (host) lets somebody in and sends them the game as it stands ('init').
+// A dropped player's score is kept for KEPT seconds under their name. block() shuts somebody out for this page.
+
 import { closed } from './api.ts';
 import { G, makePlayer, clamp } from '../core.ts';
 import { Guard } from './guard.ts';
@@ -30,6 +34,7 @@ function guardOf(id) {
   return g;
 }
 
+// The entry for a sender, made on first word. null when blocked.
 export function peer(id) {
   if (blocked.has(id)) {
     return null;
@@ -87,6 +92,7 @@ export function admit(p) {
   S.waiting = false;
 }
 
+// Make the body of another player. The host drops the weakest bot when the room is full.
 export function add(p, say?) {
   if (p.hi.view) {
     return;
@@ -121,6 +127,7 @@ export function add(p, say?) {
   }
 }
 
+// Take a body out of the game (never my own).
 export function drop(id) {
   if (G.players.has(id) && id !== G.me) {
     G.local('gone', { id });
@@ -128,6 +135,7 @@ export function drop(id) {
   }
 }
 
+// A connection left for good.
 export function gone(id) {
   const p = S.peers.get(id);
   if (!p) {
@@ -160,6 +168,7 @@ export function gone(id) {
 // a dropped line or a reload keeps the score: whoever comes back by the same name in the same round gets it again
 const KEPT = 90;
 
+// Keep the score of who drops.
 function remember(p) {
   const o = G.players.get(p.id);
   if (o && p.hi && !p.hi.view && live() && !duelish()) {
@@ -167,6 +176,7 @@ function remember(p) {
   }
 }
 
+// And give it back.
 function giveBack(p, o) {
   const q = S.past.get(p.hi.n);
   if (!q || q.round !== S.round || now() - q.at > KEPT) {
@@ -178,6 +188,7 @@ function giveBack(p, o) {
   }
 }
 
+// Shut somebody out. Their being host means I leave.
 export function block(id) {
   if (!S?.tr || id === G.me || !S.peers.has(id)) {
     return false;

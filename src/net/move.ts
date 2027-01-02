@@ -1,3 +1,9 @@
+// Positions. A frame is [my clock in ms, states or null, [[event, data], ...]], and states holds one flat list for each
+// player this page runs (order in pack() = ST in schema/control.ts = the unpacking in states()). Change all three.
+// Others are drawn LATE seconds in the past between two known positions (smooth).
+// Careful: what is not packed here does not exist for others. A new status goes into STATUS (schema/check.ts), at most
+// as many bits as int(0, 4095) of the flags allows.
+
 import { clamp, G, V } from '../core.ts';
 import { STATUS, WKEYS, MOVES, STATE } from './schema.ts';
 import { S, now, horror, turnAt, zombie } from './session.ts';
@@ -16,6 +22,7 @@ const r2 = (x) => Math.round(x * 100) / 100,
   c2 = (x, m) => clamp(r2(x) || 0, -m, m),
   p3 = (p) => [c2(p.x, 100), clamp(r2(p.y) || 0, -30, 160), c2(p.z, 100)];
 
+// One player as the flat list of a frame.
 function pack(p) {
   let f =
     (p.alive ? 1 : 0) |
@@ -47,6 +54,7 @@ function pack(p) {
   return a;
 }
 
+// One message to the relay.
 export const frame = (st, ev) => JSON.stringify([Math.round(performance.now()), st, ev]);
 
 // One frame holds everything: my players and all that happened since the last one. Messages to the relay are what costs,
@@ -65,6 +73,7 @@ function close() {
   return false;
 }
 
+// Send what is due. force: at once, also when nothing moved.
 export function pump(force?) {
   if (!S?.tr || S.trying || S.early) {
     return;
@@ -98,6 +107,7 @@ export function pump(force?) {
   S.tr.send(frame(mine.length ? mine : null, ev));
 }
 
+// Take over the positions a sender gives for its players.
 export function states(from, raw, at, isHost) {
   const L = STATE(raw);
   if (!L || (L.length > 1 && !isHost && now() - (S.moved || -99) > 4)) {

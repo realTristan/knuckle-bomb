@@ -1,3 +1,6 @@
+// A 'die' arrives: every page counts it, writes the feed and streaks; the host alone gives the score.
+// Careful: dummies (practice) never count for assists, grudges or splats.
+
 import * as fights from '../fights.ts';
 import { PAL } from '../core.ts';
 import { P, isPos, fromOwner, playing, G, R, inHorror, inMatch, say, over, inDuel } from './common.ts';
@@ -5,6 +8,7 @@ import { dropGold } from './golden.ts';
 import { HELPED, addScore, PAY } from './score.ts';
 import { addMeter } from './items.ts';
 
+// Everybody, once per fall: counts, feed, streaks, grudges; the host alone pays the score.
 export function onDie(d, from) {
   const p = P(d.id);
   if (!p || !p.alive || !isPos(d.p) || !fromOwner(p, from) || !playing()) {

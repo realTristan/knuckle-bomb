@@ -1,3 +1,8 @@
+// Who runs the room. The relay picks the host; newHost() moves the job, with the clock and the scores everybody
+// already keeps. For SETTLE seconds what the old host said still counts (wasHost, settling).
+// solo(): the relay is gone, the others disappear and my match goes on with bots (a 1v1 asks for its seat instead).
+// Careful: bots() clears p.net, or the new owner keeps drawing them from old positions.
+
 import { closed } from './api.ts';
 import { G } from '../core.ts';
 import { FULL } from '../options.ts';
@@ -9,6 +14,7 @@ import { sync } from './sync.ts';
 import { status } from './api.ts';
 import { remake, backIn, comeBack } from './reconnect.ts';
 
+// All bots now belong to owner.
 function bots(owner) {
   for (const p of G.players.values()) {
     if (p.bot) {
@@ -18,6 +24,7 @@ function bots(owner) {
   }
 }
 
+// The relay gives the job to id.
 export function newHost(id) {
   const s = S,
     me = id === S.tr.id,
@@ -145,6 +152,7 @@ export const fill = () => {
   }
 };
 
+// Host: tell the relay whether a random player may be sent here.
 export const busy = () => {
   if (G.isHost) {
     S.tr.tell(G.phase === 'results' ? 'busy' : 'free');

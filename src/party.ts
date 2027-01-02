@@ -1,5 +1,9 @@
-// A private room stays together: the host picks another mode in the lobby, everybody says when they are ready,
-// after a game it is Again or back to the lobby, and the next map of a match is voted for.
+// A private room that stays together: the host picks the mode in the lobby, guests say Ready, after a match it is
+// Again or back to the Lobby, and the next map is voted for. G.party is used by src/ui.ts (lobby, again, esc) and by
+// rules (nextMap). DOM: a Mode sheet, a Ready button, and vote cards under the results.
+// State: ballot (the three maps and votes) lives for one results screen; reset() clears it.
+// Careful: a new mode goes into OWN here (name and tip) and into setGame() (net/api.ts).
+
 import type { Game } from './types/game.ts';
 import type { Room } from './types/net.ts';
 import { MAPS, DRAW, NAMES, picOf } from './maps/list.ts';
@@ -286,6 +290,7 @@ function results() {
   );
 }
 
+// Builds the buttons and listens for ballot and vote.
 export function init(g) {
   G = g;
   const menu = document.getElementById('menu'),
@@ -375,6 +380,7 @@ export function init(g) {
   });
 }
 
+// A new match: the vote is gone.
 export function reset() {
   ballot = null;
   sig = '';
@@ -383,6 +389,7 @@ export function reset() {
   cards.hidden = who.hidden = true;
 }
 
+// On the results screen, five times a second.
 export function update() {
   if (G.screen != 'results' || (tick -= G.raw || 0) > 0) {
     return;

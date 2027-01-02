@@ -1,3 +1,7 @@
+// Ice, bubble, dance, shrink, burn, lift. The owner of the target decides (status), says 'status', and every page keeps
+// p.st[kind] = time it ends. Big ones (kings, giants) cannot be stunned. tickScale sets every size, so nothing can
+// leave a wrong one behind.
+
 import * as duel from '../duel.ts';
 import { clamp, big } from '../core.ts';
 import { G, num, P, playing, inHorror, inZombie, fromOwner } from './common.ts';
@@ -55,6 +59,7 @@ export function status(target, k, time, by) {
   setStatus(t, k, time, src);
 }
 
+// Everybody: the status starts or ends.
 export function onStatus(d, from) {
   const p = P(d.id);
   if (!p || !p.alive || !fromOwner(p, from) || !Object.hasOwn(STATUS, d.k)) {
@@ -73,6 +78,7 @@ export function onStatus(d, from) {
   }
 }
 
+// Each frame, every player: run out statuses, burn my own.
 export function tickStatus(p, dt) {
   // rain puts a fire out sooner
   if (p.st.burn && G.weather?.now == 'rain') {

@@ -1,3 +1,6 @@
+// A round: begin (arena rebuilt, sides swapped, guns), the host's judge, the end of a round and of the duel.
+// Runs on every page from 'duelround' / 'duelend'; only judge() and next() are the host's.
+
 import { RULE_IDS } from '../options.ts';
 import { clamp, rng } from '../core.ts';
 import { pair, D, num, G, COUNT, ROUND, P, on, fromHost, WHY, END, BEST, tools, SLOW } from './state.ts';
@@ -84,6 +87,7 @@ const newer = (d) =>
     ((D.phase == 'end' && D.win == null) || (D.own && !G.isHost && D.phase == 'ready')) &&
     d.seed !== D.seed);
 
+// Both pages: a round the host started.
 export function onRound(d, from) {
   if (!on() || !D || !fromHost(from) || G.phase != 'play' || !Number.isInteger(d.n) || !newer(d)) {
     return;
@@ -92,6 +96,7 @@ export function onRound(d, from) {
   D.own = from === G.me;
 }
 
+// Both pages: how it ended.
 export function onEnd(d, from) {
   if (!on() || !D || !fromHost(from) || G.phase != 'play' || d.n !== D.n || D.phase == 'end' || D.phase == 'wait') {
     return;
@@ -130,8 +135,10 @@ export function onEnd(d, from) {
   }
 }
 
+// Has somebody won the whole duel?
 export const over = () => D.left || Object.values(D.wins).some((n) => n >= BEST);
 
+// Results of the whole duel.
 export function finish() {
   if (G.cup?.on) {
     return G.cup.won(D.win);
@@ -167,6 +174,7 @@ export function finish() {
 // while the line is down the other side hears it from the snapshot, a late event would only confuse them
 export const say = (win, why) => G[G.net?.waiting ? 'local' : 'send']('duelend', { n: D.n, win, why });
 
+// Host: splat, both down, or time out.
 export function judge() {
   const [a, b] = D.ids,
     da = a in D.down,
@@ -190,6 +198,7 @@ export function judge() {
 
 const draw = () => (D.ties < REPLAYS ? say(null, 'draw') : say(D.ids[(rng(D.seed + D.n)() * 2) | 0], 'coin'));
 
+// Host: start the next round.
 export function next() {
   G.send('duelround', {
     n: D.phase == 'end' && D.win == null ? D.n : D.n + 1,

@@ -1,3 +1,7 @@
+// The state of a match for a late joiner or somebody who loaded again, sent inside 'init' (net/sync.ts).
+// Every part of the state that lasts must be in snapshot() and restore(). A new host ignores restore (it knows better),
+// and nobody takes over hp or life of their own players.
+
 import * as duel from '../duel.ts';
 import { arr, clamp, WEAPONS } from '../core.ts';
 import { R, G, inDuel, P, num, RESULTS, inMatch, inHorror, inZombie, isPos } from './common.ts';
@@ -9,6 +13,7 @@ import { crownCheck } from './score.ts';
 // ---------- late joiners ----------
 const KEEP = ['score', 'splats', 'deaths', 'streak', 'hp', 'maxHp', 'alive', 'king'];
 
+// The host's side: plain data only.
 export function snapshot() {
   const g = R.golden,
     players = {};
@@ -87,6 +92,7 @@ function showResults(d) {
   };
 }
 
+// The newcomer's side.
 export function restore(s) {
   if (!s || typeof s !== 'object' || (!inMatch() && !inDuel() && !inHorror() && !inZombie())) {
     return;

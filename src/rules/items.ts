@@ -1,3 +1,5 @@
+// The banana meter, streak items and which power ups may lie around. Only the owner of a player runs its meter.
+
 import * as road from '../road.ts';
 import { pick, WEAPONS, PAL } from '../core.ts';
 import { once } from '../hints.ts';
@@ -30,6 +32,7 @@ export function powers() {
 // said again now and then, for those who come later
 export let bringT = 0;
 
+// Tell the others which power ups I opened, now and then.
 export function bring() {
   if (!G.online || (!inMatch() && !inZombie()) || (bringT -= G.raw || 0) > 0) {
     return;
@@ -56,6 +59,7 @@ export function addMeter(p, n) {
   }
 }
 
+// Put a weapon or streak item into a player hand.
 export function give(p, k) {
   if (G.weapons?.give) {
     G.weapons.give(p, k);

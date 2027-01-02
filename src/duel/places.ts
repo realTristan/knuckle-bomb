@@ -1,3 +1,5 @@
+// Putting the two at their ends. Every page does it for both players, so nothing travels.
+
 import { V } from '../core.ts';
 import { G, D, pair, fresh, setD } from './state.ts';
 

@@ -1,3 +1,6 @@
+// Twice a second, on a timer because frames stop in a hidden tab. Keeps a lobby alive, gives up on rooms that do not
+// answer, drops a page that stayed hidden too long, and on the host sends the sync.
+
 import { G } from '../core.ts';
 import { S, now, end, hi, duel } from './session.ts';
 import { pump } from './move.ts';

@@ -1,3 +1,9 @@
+// Lines that break and pages that are loaded again.
+// backIn: others are still in the room, try the same code again. remake: I was alone in my lobby, make a new one.
+// comeBack: in a 1v1 the relay keeps my seat for some seconds, keep asking for it. keepSeat / takeSeat: the same
+// across a reload, through sessionStorage (also keeps my copy of the referee book, referee.ts).
+// All loops stop when `wish` changes: the player decided something else.
+
 import { G } from '../core.ts';
 import { open } from './transport.ts';
 import { wish, sleep, duel, S, mark, now, hi, end, newWish } from './session.ts';
@@ -52,6 +58,7 @@ export async function remake(game) {
 // the page was closed or loaded again a moment ago, in a 1v1 with somebody
 const SEAT = 'kb.seat';
 
+// On 'pagehide' in a 1v1: remember the seat.
 export function keepSeat() {
   if (!duel() || !S.tr?.key || !S.tr.ids.size || !S.tr.snap || net.status === 'off') {
     return;
@@ -79,6 +86,7 @@ export function keepSeat() {
   S.tr.snap();
 }
 
+// After a load: go back to a 1v1 I was in. Gives false when there is none.
 export async function takeSeat() {
   let o = null;
   try {

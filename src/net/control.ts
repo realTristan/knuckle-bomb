@@ -1,3 +1,7 @@
+// The room messages: hi, look, rank, lobby, back, ready, sync, init (shapes in schema/control.ts). One function each,
+// picked from HANDLERS. init, sync, lobby and back count only from the host.
+// Careful: a new control message needs CONTROL, a handler here, and HOST_CONTROL if only the host may say it.
+
 import { G, clamp } from '../core.ts';
 import { CONTROL } from './schema.ts';
 import { who, admit } from './peers.ts';

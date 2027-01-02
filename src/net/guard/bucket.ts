@@ -1,3 +1,5 @@
+// A token bucket: `rate` a second, at most `burst` saved up. Used for all rate limits of guard.ts and by watch.ts.
+
 const now = () => performance.now() / 1000;
 
 export class Bucket {

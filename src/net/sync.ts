@@ -1,3 +1,7 @@
+// The host's word on the game: 'sync' every 1.5 s and after changes (who plays, scores, clock, map, rules), and 'init',
+// once for a newcomer: what every part wants them to know (its snapshot() / restore(), listed in SNAP).
+// Careful: a new part with state that a late joiner must see goes into SNAP, and gets snapshot() and restore().
+
 import { G, clamp, makePlayer } from '../core.ts';
 import { MAX } from './transport.ts';
 import { WIN } from './referee.ts';
@@ -10,6 +14,7 @@ import { add, drop } from './peers.ts';
 // what other modules want a late joiner to know. rules and chaos first, they set the clock
 const SNAP = ['cup', 'rules', 'chaos', 'vehicles', 'weapons', 'powers', 'props', 'den'];
 
+// The host's side of 'init'.
 export function collect() {
   const o: Record<string, any> = {};
   for (const k of SNAP) {
@@ -25,6 +30,7 @@ export function collect() {
   return o;
 }
 
+// A newcomer's side of 'init'.
 export function restore(o) {
   for (const k of SNAP) {
     if (o && OWN(o, k)) {
@@ -37,6 +43,7 @@ export function restore(o) {
   }
 }
 
+// Host: tell everybody how the game stands.
 export function sync() {
   if (!live() || !G.isHost) {
     return;
@@ -81,6 +88,7 @@ export function kindOf(d) {
   }
 }
 
+// Guest: take over the host's sync. Starts the match when its round number moves on.
 export function applySync(d) {
   const s = S; // S is another room once I walk out of this one
   if (!S.on && !S.view && !d.rows.some((r) => r[0] === S.tr.id)) {

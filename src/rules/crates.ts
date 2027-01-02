@@ -1,3 +1,6 @@
+// Weapon crates. The host drops one on a free spot ('crate') and says who took it ('take'). A crate is keyed by the
+// number of its spot. Also in Zombies. near() is the line on the HUD for a crate or the banana close by.
+
 import * as road from '../road.ts';
 import { pick, arr, WEAPONS, V } from '../core.ts';
 import { specials } from '../guns/index.ts';
@@ -30,6 +33,7 @@ function callCrate() {
   G.send('crate', { i, p: arr(spots[i]), k });
 }
 
+// Everybody: a crate starts falling onto a spot.
 export function onCrate(d, from) {
   if (!fromHost(from) || !isPos(d.p) || !Object.hasOwn(WEAPONS, d.k) || !playing() || inDuel()) {
     return;
@@ -68,6 +72,7 @@ export function onTake(d, from) {
 
 const crateP = V();
 
+// Each frame: falling, ageing, and on the host who touches one.
 export function tickCrates(dt) {
   if (G.isHost && G.time >= R.nextCrate) {
     R.nextCrate = G.time + CRATE_EVERY;

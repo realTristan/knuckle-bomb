@@ -1,3 +1,6 @@
+// The looks of the crates and the golden banana: built once, then moved and hidden each frame (draw). Nothing per frame
+// is created.
+
 import * as THREE from 'three';
 import { PAL } from '../core.ts';
 import { toon, inkMat } from '../toon.ts';
@@ -12,6 +15,7 @@ export const crateMeshes: (THREE.Group & { chute?: THREE.Object3D; beam?: THREE.
 export let gold: THREE.Group & { body?: THREE.Object3D; beam?: THREE.Object3D } = null,
   sign = null;
 
+// Once at start.
 export function buildMeshes() {
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const wood = paint([
@@ -64,6 +68,7 @@ export function buildMeshes() {
   G.scene.add(gold);
 }
 
+// t in seconds, for the bobbing and swinging.
 export function draw(t) {
   let n = 0;
   for (const c of R.crates.values()) {

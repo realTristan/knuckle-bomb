@@ -1,3 +1,6 @@
+// Places that bite: water with a shark, lava, open space, trains. Run by the owner of the player; others only see the
+// 'hurt' that comes out. BITE is the table: harm, throw up, throw sideways.
+
 import { PAL, V } from '../core.ts';
 import { G, lavaOn, knockV } from './common.ts';
 import { hit } from './damage.ts';
@@ -16,6 +19,7 @@ const BITE = {
   rails: [14, 18],
 }; // harm, up, and how far to the side
 
+// Each frame for each of my players.
 export function tickHazard(p, dt) {
   p.biteT = (p.biteT || 0) - dt;
   const k = p.biteT <= 0 && !G.vehicles?.of?.(p.id) && G.world?.hazard?.(p.p.x, p.p.y, p.p.z, G.time);

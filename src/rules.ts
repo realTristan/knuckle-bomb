@@ -1,7 +1,36 @@
+// The rules of a match: damage, splats, score, golden banana, crates, banana meter, end and rematch. The front door of
+// src/rules/; G.rules is made here (types in src/types/net.ts). main.ts calls init, reset (new match or menu), update.
+//
+// Who decides what:
+//   the owner of a player   hp, death, statuses, its meter, its respawn      (damage.ts, status.ts, spawn.ts)
+//   the host alone          score, crates, golden banana, the end            (score.ts, crates.ts, golden.ts, end.ts)
+//   every page              applies the events, keeps the whole state, so any of them can become host at any moment
+// Duels (src/duel.ts), Horror (src/horror.ts) and Zombies (src/zombies.ts) take over parts: look for inDuel(),
+// inHorror(), inZombie(). The variants of a match are asked through G.variant.
+//
+// Careful:
+// - State that lives for one match goes into freshMatch() / freshPlayer() (rules/fresh.ts), or it leaks into the next.
+// - What a late joiner must know goes into snapshot() AND restore() (rules/snapshot.ts).
+// - A new weapon needs MAX_DMG (rules/damage.ts, automatic for packs) and the limits in net/guard/limits.ts.
+// - The score is bananas; pay() puts what you collect straight into the save.
+
 import * as fights from './fights.ts';
 import * as duel from './duel.ts';
 import { arr, WEAPONS } from './core.ts';
-import { G, R, P, playing, inDuel, inHorror, inZombie, REGEN_WAIT, REGEN, normal, bindGame, setRules } from './rules/common.ts';
+import {
+  G,
+  R,
+  P,
+  playing,
+  inDuel,
+  inHorror,
+  inZombie,
+  REGEN_WAIT,
+  REGEN,
+  normal,
+  bindGame,
+  setRules,
+} from './rules/common.ts';
 import { hit, onHit, onHurt } from './rules/damage.ts';
 import { status, onStatus, tickStatus, tickScale } from './rules/status.ts';
 import { addScore, smashed, splat, leader, ranks, pay, onScore, crownCheck } from './rules/score.ts';
@@ -22,37 +51,40 @@ export { KING_HP } from './rules/common.ts';
 export { BONUS, levelNow } from './rules/end.ts';
 
 // ---------- module ----------
+// Once at start: G.rules, the crate and banana meshes, and the listeners for the events of a match.
 export function init(g) {
   bindGame(g);
-  setRules((G.rules = {
-    hit,
-    status,
-    addScore,
-    near,
-    smashed,
-    splat,
-    meter: addMeter,
-    powers,
-    leader,
-    ranks,
-    respawn,
-    give,
-    rematch,
-    snapshot,
-    restore,
-    marked: (id) => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED,
-    duelAgain: duel.press,
-    feed: [],
-    results: null,
-    golden: freshGold(),
-    crates: new Map(),
-    nextCrate: CRATE_EVERY,
-    resT: 0,
-    shown: false,
-    mySplats: 0,
-    banked: 0,
-    take: { got: 0, t: 0 },
-  }));
+  setRules(
+    (G.rules = {
+      hit,
+      status,
+      addScore,
+      near,
+      smashed,
+      splat,
+      meter: addMeter,
+      powers,
+      leader,
+      ranks,
+      respawn,
+      give,
+      rematch,
+      snapshot,
+      restore,
+      marked: (id) => (P(G.me)?.grudge?.[id] | 0) >= fights.OWED,
+      duelAgain: duel.press,
+      feed: [],
+      results: null,
+      golden: freshGold(),
+      crates: new Map(),
+      nextCrate: CRATE_EVERY,
+      resT: 0,
+      shown: false,
+      mySplats: 0,
+      banked: 0,
+      take: { got: 0, t: 0 },
+    }),
+  );
   buildMeshes();
   // the end of a tournament, see js/cup.js
   R.finish = (list, won, mine) => {
@@ -154,6 +186,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// A new match (or the menu): bank what was earned, clear everything, spawn my players.
 export function reset(g, mode) {
   R.live = false;
   G.chaos?.stop?.(); // or lava from the last round still picks the first spawn
@@ -178,6 +211,7 @@ export function reset(g, mode) {
   spawnMine();
 }
 
+// Every frame outside the menu: statuses, respawns, hazards, crates, banana, and on the host whether it is over.
 export function update(g, dt) {
   if (G.mode == 'menu') {
     return;

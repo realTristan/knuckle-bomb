@@ -1,3 +1,6 @@
+// A broken line pauses the round (an ended round without winner) and it goes on with the health, harm and time there
+// was. Twice per player; after that, or when somebody drops right after being hit, the round is lost instead.
+
 import { clamp } from '../core.ts';
 import { D, G, P, num } from './state.ts';
 import { say } from './rounds.ts';
@@ -11,6 +14,7 @@ export const PAUSES = 2,
 // The pause is an ended round without a winner, so the same round can simply start again
 export const clock = () => performance.now() / 1000;
 
+// When the last position of a player arrived.
 export const heard = (p) => p?.net?.buf?.at(-1)?.t ?? clock();
 
 function pause() {
@@ -48,6 +52,7 @@ function dropped() {
   D.away = id;
 }
 
+// Pause or settle when the transport says the line is broken.
 export function checkLine() {
   if (!G.net?.waiting) {
     return;

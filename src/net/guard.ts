@@ -1,3 +1,8 @@
+// Limits on one connected sender: how much they send, how often each event, for whom, and how much harm they can have
+// done. One Guard per sender, kept in S.guards so that leaving and coming back does not wipe it.
+// Split: guard/bucket.ts (rates), guard/limits.ts (numbers per gun and event), guard/checks.ts (the checks).
+// Every shot pays "fuel" for its gun, and every hit is paid from it (pay).
+
 import { G } from '../core.ts';
 import { Bucket } from './guard/bucket.ts';
 import { RATE, GUN } from './guard/limits.ts';
@@ -12,6 +17,7 @@ const now = () => performance.now() / 1000;
 const SPEED = 95,
   SLACK = 9; // metres a second, and metres, before a move looks like a teleport
 
+// Everything remembered about one sender.
 export class Guard {
   declare heat: number;
   declare muted: number;

@@ -1,4 +1,6 @@
-// Events of Zombies, see src/zombies.ts.
+// Events of Zombies (src/zombies.ts). They exist only in a Zombies room, see rooms.ts.
+// Careful: zs is the zombie list the host sends, its tuple must match pack() in src/zombies (count, order, ranges).
+
 import { DRAWN } from '../../weather.list.ts';
 import { IDS, ACTS } from '../../zombies/kinds.ts';
 import { num, int, bool, one, nul, opt, list, tuple, shape, id, weapon, key, pos, dir, time } from './check.ts';

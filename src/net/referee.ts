@@ -1,9 +1,12 @@
-// Two people, and one of them runs the duel. So the other keeps a book of its own: who fell, who did how much harm,
-// how long the round took. A round win that does not fit the book is a lie.
+// The 1v1 book. The other side runs the duel (src/duel.ts), so this page keeps its own record of who fell, the harm and
+// the time, and refuses a round result that does not fit. Not used in a tournament.
+// Careful: note() and load() must hold everything a reloaded page needs (reconnect.ts keepSeat).
+
 import { G } from '../core.ts';
 const now = () => performance.now() / 1000,
   NEAR = 25,
   LONG = 60; // harm that may have got lost on the way, and seconds before time can be up
+// Rounds that win a 1v1, as BEST in src/duel.
 export const WIN = 5;
 
 export class Referee {

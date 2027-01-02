@@ -1,3 +1,6 @@
+// The three guns of a round, drawn by seed so that both pages get the same ones without sending them.
+// POOL: one from far, one from middle, one from close. A pack gun joins with `duel: 0|1|2` in its entry.
+
 import { MORE } from '../guns/index.ts';
 import { rng } from '../core.ts';
 import { G } from './state.ts';
@@ -19,6 +22,7 @@ for (const k in MORE) {
 
 const MELEE = Object.keys(MORE).filter((k) => MORE[k].melee && !MORE[k].power);
 
+// The guns of the round with this seed and rule.
 export function loadFor(seed, rule) {
   if (rule == 'sniper') {
     return ['sniper'];

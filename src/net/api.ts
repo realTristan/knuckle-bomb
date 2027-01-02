@@ -1,10 +1,34 @@
+// G.net: what screens and other parts call (types in src/types/net.ts). Also status(), which tells the screens how
+// joining goes through the local 'net' event.
+// Careful: this object is built while the modules load. Do not read anything from another file of src/net/ directly in
+// it (use a function or a getter), the files import each other in circles and the value may not exist yet.
+
 import { G, clamp } from '../core.ts';
 import type { Net } from '../types/net.ts';
 import { MAX, CODE, isLocal, canPlay } from './transport.ts';
 import { FULL, forMode } from '../options.ts';
 import { ZOMBIES } from '../maps/list.ts';
 import { EVENTS } from './schema.ts';
-import { blocked, S, end, mark, queue, myRank, myPr, nameOf, look, alone, duel, horror, zombie, cup, seats, live, OWN, newWish } from './session.ts';
+import {
+  blocked,
+  S,
+  end,
+  mark,
+  queue,
+  myRank,
+  myPr,
+  nameOf,
+  look,
+  alone,
+  duel,
+  horror,
+  zombie,
+  cup,
+  seats,
+  live,
+  OWN,
+  newWish,
+} from './session.ts';
 import { enter } from './join.ts';
 import { pump } from './move.ts';
 import { myOpts, myLevel, mySize, lead, toLobby, tellLobby } from './room.ts';
@@ -12,6 +36,7 @@ import { block } from './peers.ts';
 import { tick } from './tick.ts';
 import { wasHost, settling } from './host.ts';
 
+// Say how the connection stands. Screens listen to the local 'net' event.
 export function status(s, why = '') {
   if (net.status === s && net.why === why) {
     return;
@@ -24,6 +49,7 @@ export function status(s, why = '') {
 // quick, host and join give a promise: true once the room answers, false when it did not work (see net.why)
 const gameOf = (k, own?) => (k === 'duel' || (own && (k === 'horror' || k === 'zombie' || k === 'den')) ? k : 'match');
 
+// G.net.
 export const net: Net = (G.net = {
   status: 'off',
   why: '',

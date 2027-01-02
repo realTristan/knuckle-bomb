@@ -1,3 +1,8 @@
+// The end of a match: the host sees it (checkEnd) and says 'over' with the ranks; every page builds its results, pays
+// prizes into the save (finish), and the host starts the next one after RESULTS seconds (rematch).
+// Careful: finish() runs once, because it also ends the play phase. Names and looks come from my own list, not the wire.
+// bank() saves what was earned when somebody leaves or closes the tab mid match.
+
 import * as road from '../road.ts';
 import { PAL } from '../core.ts';
 import { G, inHorror, inZombie, inMatch, fromHost, P, num, inDuel, R, RESULTS } from './common.ts';
@@ -17,6 +22,7 @@ export const END = 10,
 // what you collected, again on top of it, for stronger bots
 export const BONUS = { easy: 0, medium: 0.25, hard: 0.5 };
 
+// How good the bots are now, as the room or my settings say.
 export const levelNow = () => {
   const l = G.net?.level || G.save.data.set.bots;
   return l in BONUS ? l : 'medium';
@@ -34,6 +40,7 @@ function timeUp(top: number) {
   return inMatch() && (top >= G.goal || G.time >= G.endsAt);
 }
 
+// Host, every frame.
 export function checkEnd() {
   if (!G.isHost || G.phase != 'play') {
     return;
@@ -78,6 +85,7 @@ function didWin(v: { win: string[] } | null, place: number, players: number) {
   return place == 1 && players > 1;
 }
 
+// Everybody: the host says it is over.
 export function onOver(d, from) {
   if ((!inMatch() && !inHorror() && !inZombie()) || G.phase != 'play' || !fromHost(from) || !Array.isArray(d.ranks)) {
     return;
@@ -111,12 +119,7 @@ export function onOver(d, from) {
   if (v) {
     list.sort((a, b) => v.win.includes(b.id) - v.win.includes(a.id) || b.score - a.score);
   }
-  finish(
-    list,
-    didWin(v, place, list.length),
-    place > 0,
-    v,
-  );
+  finish(list, didWin(v, place, list.length), place > 0, v);
 }
 
 // the extra for winning or placing: a mode of its own, a 1v1, or the first three of a match
@@ -194,6 +197,7 @@ export function finish(list, won, mine, v = null) {
   G.audio?.play?.(won ? 'win' : 'lose', { own: 1 });
 }
 
+// Each frame on the results: open the screen, then the host starts again.
 export function tickResults() {
   // no new match under somebody who looks at what just opened. Online it cannot wait
   if (G.screen && G.screen != 'results' && !G.online) {

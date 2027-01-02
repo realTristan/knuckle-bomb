@@ -1,3 +1,13 @@
+// Competitive 1v1: rounds, the same three guns for both, time out, ties, somebody leaving, the end. The front door of
+// src/duel/. src/rules.ts calls init/reset and update; src/cup.ts uses it for tournaments.
+//
+// Both pages keep the whole state in G.rules.duel (D, type DuelState), so either can go on as host. The host alone
+// starts a round ('duelround') and ends it ('duelend'). n is the round; a draw plays the same n again with a new seed,
+// which is how old or doubled messages are known.
+//
+// Careful: a new field of D goes into fresh() (state.ts), and if a late joiner needs it into snapshot() AND restore()
+// (late.ts). The guest checks the host's results in src/net/referee.ts: change the rules there too.
+
 import { clamp } from './core.ts';
 import { D, on, G, pair, rules, same, P, open, num, fresh, bind, setD } from './duel/state.ts';
 import { sameBot, onAgain, forgetSeries } from './duel/series.ts';
@@ -12,6 +22,7 @@ export { loadFor } from './duel/loadout.ts';
 
 const GONE = 0.5; // seconds without the other player before the one who stayed wins. The relay has already waited for them
 
+// Every frame of a duel: run the phases wait, ready, fight, end.
 export function update(dt) {
   if (!D || !on() || G.phase != 'play') {
     return;
@@ -92,6 +103,7 @@ export function update(dt) {
 }
 
 // ---------- module ----------
+// May anybody be hurt now? Always true outside a duel.
 export const live = () => !on() || open();
 
 export function init(g, t) {
@@ -148,6 +160,7 @@ export function init(g, t) {
   });
 }
 
+// Also leaving the mode ends the best of three.
 export function reset(mode) {
   if (mode != 'duel') {
     forgetSeries();

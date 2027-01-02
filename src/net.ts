@@ -1,3 +1,28 @@
+// Online play: the front door of src/net/. main.ts calls init() once and update() every frame.
+//
+// Every page simulates only its own players. One page, the host, also runs the clock, the scores, the bots, the zombies
+// and the chaos. The relay (relay/) only passes messages on, so nothing it carries is trusted.
+//
+// What hangs on G: G.net (net/api.ts). Who may change what:
+//   net/session.ts    S, the one object with everything about the current room (dies with it)
+//   net/api.ts        G.net, what the screens call            net/join.ts       getting into a room
+//   net/room.ts       lobby, begin a match, back to lobby     net/reconnect.ts  broken lines and reloads
+//   net/host.ts       who runs the room, and losing the relay net/peers.ts      people coming and going
+//   net/sync.ts       the host's word on the game             net/move.ts       positions out and in
+//   net/receive.ts    reading frames                          net/control.ts    room messages
+//   net/gate.ts       game events from others                 net/tick.ts       twice a second, also when hidden
+//   net/schema.ts     the shape of every message              net/guard.ts      what one sender can have done
+//   net/watch.ts      does the host or a player cheat         net/referee.ts    the 1v1 book of the guest
+//   net/transport.ts  WebSocket to the relay, or tabs for tests
+//
+// Careful:
+// - A new message needs a rule in net/schema/, a line in net/schema/rooms.ts (host only? which rooms?), a check in
+//   net/guard if it can hurt or give something, and PROTOCOL in net/schema.ts goes up.
+// - A new mode must be in: EnterOptions.game, guest() (session.ts), modeOf(), kindOf() (sync.ts), CONTROL.sync.game,
+//   belongs() (gate.ts), fill() (host.ts) and setGame() (api.ts).
+// - Anything kept per match in S must be cleared in toLobby() AND regroup() (room.ts), and what is kept per player in
+//   gone() (peers.ts).
+
 import { G } from './core.ts';
 import { tick } from './net/tick.ts';
 import { S, live, queue, look, modeOf, duel, newWish, markTurn } from './net/session.ts';
@@ -10,6 +35,7 @@ import { sync } from './net/sync.ts';
 import { keepSeat, takeSeat } from './net/reconnect.ts';
 import { smooth, pump } from './net/move.ts';
 
+// Called once by main.ts. Hangs the room on the game's local events and on the page (hidden, closed, invited).
 export async function init() {
   setInterval(tick, 500);
   const dirty = () => {
@@ -157,6 +183,7 @@ export async function init() {
   addEventListener('hashchange', invited);
 }
 
+// Every frame: draw the others between their last two positions and send mine when it is time.
 export function update() {
   if (!live()) {
     return;

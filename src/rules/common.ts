@@ -1,3 +1,6 @@
+// What the files of src/rules/ share: G and R (= G.rules), a few constants and the small questions (which mode, whose
+// message). G and R are set once by init() of src/rules.ts.
+
 import type { Game } from '../types/game.ts';
 import type { Rules } from '../types/net.ts';
 import { icon } from '../icons.ts';
@@ -13,16 +16,20 @@ export let G: Game, R: Rules;
 
 export const NANA = icon('banana', '', '#ffcb1f');
 
+// Seconds: spawn protection, how long a hit still earns the splat, health coming back.
 export const SAFE = 1.5,
   CREDIT = 5,
   REGEN_WAIT = 5,
   REGEN = 20,
   RESULTS = 12;
 
+// Half size of a map that does not say.
 export const BOUND = 34.5;
 
+// Health of the king (chaos).
 export const KING_HP = 500;
 
+// Streak items, and the ordinary guns a crate can hold.
 export const STREAKS = Object.keys(WEAPONS).filter((k) => WEAPONS[k].power);
 
 export const FUN = Object.keys(WEAPONS).filter(
@@ -33,6 +40,7 @@ export const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
 
 export const isPos = (a) => Array.isArray(a) && a.length == 3 && a.every((x) => typeof x === 'number' && isFinite(x));
 
+// The player with this id.
 export const P = (id) => G.players.get(id);
 
 export const inMatch = () => G.mode == 'match';
@@ -52,6 +60,7 @@ export const fromOwner = (p, from) => from === G.me || p.owner === from;
 
 export const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
+// Scratch vector, reused for every throw.
 export const knockV = V();
 
 // ---------- splats and score ----------

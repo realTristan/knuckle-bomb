@@ -75,7 +75,10 @@ function wallPut({ g, d, who, me }: Ctx): Verdict | void {
     },
   };
   G.world?.cellPos?.(d.c, c);
-  if (now() - (g.fired.get('wallgun' + who) ?? -99) > 3 || !(Math.hypot(c.x - me.p.x, c.y - me.p.y, c.z - me.p.z) < 14)) {
+  if (
+    now() - (g.fired.get('wallgun' + who) ?? -99) > 3 ||
+    !(Math.hypot(c.x - me.p.x, c.y - me.p.y, c.z - me.p.z) < 14)
+  ) {
     return false;
   }
 }

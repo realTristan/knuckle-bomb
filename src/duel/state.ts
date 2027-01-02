@@ -1,12 +1,17 @@
+// D, the duel on this page (null outside a 1v1), and the small questions about it. Only the files of src/duel/ change
+// it. G and tools are set once by init().
+
 import type { Game } from '../types/game.ts';
 import type { DuelState } from '../types/net.ts';
 
+// Rounds that win it.
 export const BEST = 5,
   COUNT = 3.2,
   ROUND = 75,
   END = 1.8,
   SLOW = 1.2;
 
+// Reasons a round can end.
 export const WHY = ['splat', 'time', 'draw', 'coin', 'left'];
 
 export let G: Game,
@@ -19,6 +24,7 @@ export const on = () => G.mode == 'duel';
 
 export const fromHost = (from) => from === G.me || G.net?.hostId == null || G.net.rules(from);
 
+// Do I decide things now (host, and settled in)?
 export const rules = () => G.isHost && !G.net?.settling;
 
 export const P = (id) => G.players.get(id);
@@ -41,6 +47,7 @@ export function pair() {
 
 export const same = (ids) => ids.length == 2 && D.ids.length == 2 && ids[0] == D.ids[0] && ids[1] == D.ids[1];
 
+// A duel from nothing.
 export function fresh(): DuelState {
   return {
     n: 0,
@@ -81,6 +88,7 @@ export function fresh(): DuelState {
   };
 }
 
+// Is a round being fought?
 export const open = () => !!D && D.phase == 'fight';
 
 // G and tools are set once by init() of src/duel.ts. D is the duel on this page, null outside a 1v1.

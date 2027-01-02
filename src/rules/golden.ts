@@ -1,7 +1,11 @@
+// The golden banana: +1 a second for who holds it. The host says who has it ('golden'), every page moves it along.
+// R.golden.state is off, ground or held. Not in a duel; not from a chopper.
+
 import { V, clamp, PAL, arr } from '../core.ts';
 import { G, R, P, BOUND, num, fromHost, inDuel, flies, isPos, lavaOn, touches } from './common.ts';
 import { addScore } from './score.ts';
 
+// Seconds into a match when it appears.
 export const GOLD_AT = 20,
   GOLD_HOME = 15,
   CRATE_EVERY = 20,
@@ -15,6 +19,7 @@ function goldCentre() {
   return V(c.x, G.world?.ground ? G.world.ground(c.x, c.z, (c.y || 0) + 0.1) : 0, c.z);
 }
 
+// The carrier fell or left: it lies where they were.
 export function dropGold(at) {
   const g = R.golden;
   if (g.state != 'held') {
@@ -34,6 +39,7 @@ export function dropGold(at) {
   g.y = g.p.y;
 }
 
+// Everybody: who has it now, or where it lies.
 export function onGolden(d, from) {
   if (!fromHost(from) || inDuel()) {
     return;
@@ -70,6 +76,7 @@ export function onGolden(d, from) {
   G.audio?.play?.('crown', h.id == G.me ? { own: 1 } : { p: h.p });
 }
 
+// Each frame: pay the carrier, let it fall, hand it out (host).
 export function tickGold(dt) {
   const g = R.golden;
   if (g.state == 'off') {

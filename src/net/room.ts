@@ -1,3 +1,9 @@
+// The life of a room: lobby, match, back to lobby. lead() runs on the page that becomes host, begin() on every page.
+// A private room waits for Start, a random one for a second player, a hideout not at all.
+// The kept* rules are those of a host who left: the room keeps them.
+// Careful: G.leave() and G.start() raise 'left' and 'started', which net.ts listens to. S.starting is set around them
+// so that they are not taken for the player leaving.
+
 import { G } from '../core.ts';
 import { LEVELS } from './schema.ts';
 import { FULL, forMode } from '../options.ts';
@@ -24,6 +30,7 @@ function hold() {
 // a room keeps its rules when its host leaves
 const ownLevel = () => (LEVELS.includes(G.save.data.set.bots) ? G.save.data.set.bots : 'medium');
 
+// The rules, map size and bot level of the room as its host has them.
 export const myLevel = () => S.kept?.level || ownLevel();
 
 // random rooms, 1v1s and Zombies are always played large
@@ -71,6 +78,7 @@ export function toLobby() {
   G.local('lobby');
 }
 
+// Host: say how the lobby stands now (after every change in it).
 export function tellLobby() {
   hi();
   queue('lobby', {
@@ -103,6 +111,7 @@ export function regroup() {
   hold();
 }
 
+// Take over the room as its host: into the lobby, or straight into the match.
 export function lead() {
   if (!S.go && S.game !== 'den' && (!S.tr.pub || (S.kind === 'quick' && !S.peers.size))) {
     return hold();
@@ -117,6 +126,7 @@ export function lead() {
   sync();
 }
 
+// Start the match on this page. host: I run it. map and size come from the host.
 export function begin(host, map = G.maps.next(modeOf(S.game)), size = mySize()) {
   if (!G.maps.has(map) || !G.variants.has(net.opts.kind)) {
     net.leave();

@@ -1,5 +1,8 @@
-// Nobody is in charge here, so the players check each other: the host looks for somebody who never falls,
-// and everybody looks for a host whose scores or clock do not fit what they saw happen.
+// Nobody is in charge, so pages check each other. The host looks for a player who is hit and never falls; everybody
+// looks for a host whose scores or clock do not fit what they saw. Only counts: block() and doubt() (receive.ts) act.
+// Careful: a new way of paying score (rules.ts addScore) needs its reason here (point, SMALL, ZOMB, SPOOK), or an
+// honest host is taken for a cheat and its guests leave.
+
 import { G } from '../core.ts';
 import { Bucket } from './guard.ts';
 const now = () => performance.now() / 1000,
@@ -20,6 +23,7 @@ const SPOOK = {
 };
 const ZOMB = { zsplat: [1, 4, 12], zwave: [3, 0.1, 2], zchief: [8, 0.05, 2], zescape: [300, 0.02, 2] };
 
+// One per room, round() clears it for the next match.
 export class Watch {
   declare was: { s: number; t: number }[];
   declare hurts: Map<string, { to: string; owner: string; hp: number; t: number; missed: number; king: boolean }>;

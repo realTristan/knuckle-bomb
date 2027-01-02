@@ -1,3 +1,9 @@
+// Game events from other pages ('shot', 'die', 'zs' ...) before they reach the game. In order: schema, am I in a match,
+// does this kind of room have it (belongs), is the gun allowed, the guard, then the host's story against what I saw.
+// Only what passes all of them is run with G.local, exactly like an event of my own.
+// Careful: a new event that is silently missing on the other screen was usually dropped here or in guard.ts: check
+// schema/rooms.ts (HOST_ONLY, ZOMBIE_ONLY, HORROR_*, MATCH_ONLY, DUEL_ONLY) and DEN_OK.
+
 import { G } from '../core.ts';
 import { EVENTS, HORROR_ONLY, HORROR_TOO, NOT_ZOMBIE, ZOMBIE_ONLY, MATCH_ONLY, DUEL_ONLY } from './schema.ts';
 import { S, now, OWN, horror, zombie, duelish, cup } from './session.ts';
