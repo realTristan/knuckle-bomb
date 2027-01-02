@@ -5,7 +5,7 @@ import { paint } from '../rules.js';
 import { G } from '../core.js';
 
 const INK = '#1c1230', WHITE = '#fff6e6';
-export const ball = (r, x = 1, y = 1, z = 1, d = 14) => new THREE.SphereGeometry(r, d, Math.round(d * .7)).scale(x, y, z);
+export const ball = (r, x = 1, y = 1, z = 1, d = 18) => new THREE.SphereGeometry(r, d, Math.round(d * .7)).scale(x, y, z);
 const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
 const cone = (r, h, n = 10) => new THREE.ConeGeometry(r, h, n);
 const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
@@ -29,7 +29,12 @@ const made = new Map();
 export function part(id, parts, gloss) {
   let g = made.get(id);
   if (!g) {
-    g = paint(parts());
+    // a sixth value of 1: no ink round it. Small things lying on bigger ones (pupils, a mouth) turn into black smears with it
+    const list = parts();
+    if (list.some(q => q[5])) {
+      const lined = list.filter(q => !q[5]).map(([g, ...q]) => [g.clone(), ...q]);
+      g = { geo: paint(list).geo, ink: paint(lined).ink };
+    } else g = paint(list);
     if (gloss) for (const o of [g.geo]) { const a = o.attributes.aM; for (let i = 0; i < a.count; i++) a.setX(i, gloss); }
     made.set(id, g);
   }
@@ -38,26 +43,28 @@ export function part(id, parts, gloss) {
   return m;
 }
 const group = (...l) => { const g = new THREE.Group(); g.add(...l); return g; };
-const eyes = (x, y, z, r = .085) => [-1, 1].flatMap(i => [[ball(r, 1, 1.1, .7, 10), WHITE, i * x, y, z], [ball(r * .55, 1, 1.1, .6, 8), INK, i * x, y, z + r * .6]]);
+const eyes = (x, y, z, r = .085) => [-1, 1].flatMap(i => [[ball(r, 1, 1.1, .7, 16), WHITE, i * x, y, z], [ball(r * .55, 1, 1.1, .5, 14), INK, i * x, y, z + r * .55, 1],
+  [ball(r * .18, 1, 1, .6, 8), '#ffffff', i * x + r * .2, y + r * .24, z + r * .86, 1]]);
 
 // ---------- pets, about .8 tall, feet at 0, looking along +z ----------
 export function duckParts(s = 1) {
   return [[ball(.3, 1, .82, 1.15), '#ffd21f', 0, .33, -.04], [ball(.22), '#ffd21f', 0, .66, .16],
-    [cone(.1, .2).rotateX(Math.PI / 2).scale(1.2, .55, 1), '#ff8a1e', 0, .63, .42], [ball(.07, 1.2, .5, 1), '#e86a10', 0, .58, .37],
+    [cone(.1, .2).rotateX(Math.PI / 2).scale(1.2, .55, 1), '#ff8a1e', 0, .63, .42], [ball(.07, 1.2, .5, 1), '#e86a10', 0, .575, .37, 1],
     [cone(.11, .22).rotateX(-1), '#ffd21f', 0, .45, -.38], [cone(.045, .14).rotateX(-.4), '#ffb01f', 0, .89, .12],
     ...[-1, 1].flatMap(i => [[ball(.17, .35, .7, 1.1).rotateX(.3), '#ffb91f', i * .29, .36, -.07], [ball(.09, 1.1, .35, 1.5), '#ff8a1e', i * .13, .045, .08]]),
     ...eyes(.1, .72, .33, .06)].map(([g, c, x, y, z]) => [g.scale(s, s, s), c, x * s, y * s, z * s]);
 }
 const PETS = [null,
   () => group(part('duck', () => duckParts())),
-  () => group(part('bot', () => [[slab(.46, .38, .36, .1), '#2fb7c6', 0, .34, 0], [slab(.5, .34, .4, .12), '#cfd8ee', 0, .72, 0], [slab(.36, .2, .05, .05), INK, 0, .72, .2],
-    ...[-1, 1].flatMap(i => [[ball(.055, 1, 1.3, .4, 8), '#7cf08a', i * .09, .73, .235], [torus(.1, .05, 10).rotateY(Math.PI / 2), '#3a2f5c', i * .16, .12, 0], [cap(.055, .18).rotateZ(i * .5), '#8a94b8', i * .31, .35, .03], [cyl(.05, .05, .08, 8).rotateZ(Math.PI / 2), '#ffcb1f', i * .27, .74, 0]]),
-    [cyl(.018, .018, .16, 6), '#8a94b8', 0, .96, 0], [ball(.065), '#ff3d5f', 0, 1.06, 0], [slab(.18, .1, .05, .03), '#ffcb1f', 0, .36, .19]], .5)),
-  () => group(part('blob', () => [[new THREE.LatheGeometry([[0, 0], [.3, .01], [.41, .12], [.38, .33], [.25, .54], [.1, .68], [0, .71]].map(([x, y]) => new THREE.Vector2(x, y)), 18), '#8dff3a', 0, 0, 0],
-    ...eyes(.13, .4, .31), [torus(.08, .022, 8, Math.PI).rotateZ(Math.PI), '#2a6a10', 0, .27, .38], [cyl(.02, .025, .14, 6), '#2fa34a', 0, .74, 0], [ball(.1, 1.3, .35, .7).rotateZ(.4), '#35d85a', .1, .82, 0], [ball(.08, 1.2, .3, .7).rotateZ(-.5), '#35d85a', -.08, .8, 0]], .9)),
+  () => group(part('bot', () => [[slab(.46, .38, .36, .1), '#2fb7c6', 0, .42, 0], [slab(.5, .34, .4, .12), '#cfd8ee', 0, .81, 0], [slab(.36, .2, .05, .05), INK, 0, .81, .2], [cyl(.12, .12, .08, 14), '#3a2f5c', 0, .63, 0],
+    ...[-1, 1].flatMap(i => [[ball(.055, 1, 1.3, .4, 10), '#7cf08a', i * .09, .82, .235, 1], [cyl(.115, .115, .09, 18).rotateZ(Math.PI / 2), '#3a2f5c', i * .15, .12, 0], [cyl(.05, .05, .11, 12).rotateZ(Math.PI / 2), '#ffcb1f', i * .155, .12, 0, 1],
+      [cap(.055, .18).rotateZ(i * .5), '#8a94b8', i * .33, .42, .03], [ball(.075), '#ffcb1f', i * .26, .53, .02], [cyl(.05, .05, .08, 12).rotateZ(Math.PI / 2), '#ffcb1f', i * .27, .83, 0]]),
+    [cyl(.018, .018, .16, 8), '#8a94b8', 0, 1.05, 0], [ball(.065), '#ff3d5f', 0, 1.15, 0], [slab(.18, .1, .05, .03), '#ffcb1f', 0, .44, .19]], .5)),
+  () => group(part('blob', () => [[new THREE.LatheGeometry([[0, 0], [.3, .01], [.41, .12], [.38, .33], [.25, .54], [.1, .68], [0, .71]].map(([x, y]) => new THREE.Vector2(x, y)), 28), '#8dff3a', 0, 0, 0],
+    ...eyes(.13, .4, .31), [torus(.085, .024, 14, Math.PI).rotateZ(Math.PI), '#1f5a0c', 0, .28, .395, 1], [cyl(.02, .025, .14, 6), '#2fa34a', 0, .74, 0], [ball(.1, 1.3, .35, .7).rotateZ(.4), '#35d85a', .1, .82, 0], [ball(.08, 1.2, .3, .7).rotateZ(-.5), '#35d85a', -.08, .8, 0]], .9)),
   () => {
     const body = part('bat', () => [[ball(.25, 1, 1.05, .9), '#6a3de0', 0, .4, 0], [ball(.14, 1, 1.1, .6), '#a98bff', 0, .34, .17],
-      ...[-1, 1].flatMap(i => [[cone(.1, .28, 6).rotateZ(-i * .35), '#6a3de0', i * .16, .7, 0], [cone(.05, .17, 6).rotateZ(-i * .35), '#ff8ac0', i * .155, .68, .055], [cone(.026, .1, 6).rotateX(Math.PI), WHITE, i * .055, .3, .23], [ball(.05, 1, .8, 1.4), '#46289c', i * .1, .14, .05]]),
+      ...[-1, 1].flatMap(i => [[cone(.1, .28, 6).rotateZ(-i * .35), '#6a3de0', i * .16, .7, 0], [cone(.05, .17, 6).rotateZ(-i * .35).scale(1, 1, .5), '#ff8ac0', i * .155, .68, .07, 1], [cone(.03, .11, 8).rotateX(Math.PI), WHITE, i * .055, .3, .245, 1], [ball(.05, 1, .8, 1.4), '#46289c', i * .1, .14, .05]]),
       ...eyes(.1, .47, .2, .075)]);
     // a wing hangs on its shoulder, three points along the bottom
     const wing = i => {
@@ -71,17 +78,21 @@ const PETS = [null,
     };
     return group(body, wing(1), wing(-1));
   },
-  () => group(part('crab', () => [
-    // the shell winds up and back
-    [ball(.3, 1, .95, 1), '#c9a06a', 0, .42, -.17], [torus(.24, .075).rotateX(1.2), '#e8c48c', 0, .52, -.21], [ball(.19), '#c9a06a', .02, .65, -.27], [torus(.13, .055).rotateX(1.1), '#e8c48c', .03, .71, -.3], [cone(.09, .24, 10).rotateX(-.8), '#a87c48', .04, .84, -.38],
-    [ball(.22, 1.1, .7, .9), '#ff6a3a', 0, .24, .14],
-    ...[-1, 1].flatMap(i => [[cyl(.032, .04, .26, 7).rotateZ(-i * .25), '#ff6a3a', i * .1, .45, .25], [ball(.085, 1, 1, 1, 10), WHITE, i * .14, .59, .26], [ball(.045, 1, 1.1, .7, 8), INK, i * .14, .59, .335],
-      [ball(.14, 1, .8, 1.1), '#f0452a', i * .36, .22, .3], [cone(.06, .18, 7).rotateX(1.35), '#f0452a', i * .39, .28, .46], [cone(.045, .14, 7).rotateX(1.8), '#c8331c', i * .34, .17, .45],
-      ...[0, 1].map(k => [cap(.04, .2).rotateZ(i * .9), '#e85a2c', i * (.28 + k * .02), .11, .08 - k * .18])])])),
+  () => group(part('crab', () => {
+    // the shell: whorls, each smaller and further up and back than the last, with a band where they meet
+    const lean = -.62, whorl = [[.29, 0, .43, -.17], [.2, .01, .64, -.3], [.13, .02, .79, -.4]];
+    return [...whorl.flatMap(([r, x, y, z], n) => [[ball(r, 1, .86, 1, 22).rotateX(lean), '#c9a06a', x, y, z], [torus(r * .93, r * .16, 26).rotateX(Math.PI / 2 + lean), '#f0d49c', x, y + r * .22, z - r * .16, 1]]),
+      [cone(.075, .17, 14).rotateX(lean), '#a87c48', .025, .9, -.48],
+      [ball(.22, 1.1, .7, .9), '#ff6a3a', 0, .24, .16],
+      ...[-1, 1].flatMap(i => [[cyl(.032, .04, .24, 10).rotateZ(-i * .25), '#ff6a3a', i * .1, .45, .27], [ball(.082, 1, 1, 1, 16), WHITE, i * .135, .58, .28], [ball(.046, 1, 1.1, .6, 12), INK, i * .135, .58, .35, 1], [ball(.015), '#ffffff', i * .135 + .016, .6, .38, 1],
+        // a claw: an arm, a palm and two blunt fingers with a gap between them
+        [cap(.05, .1).rotateZ(i * 1.2).rotateY(-i * .5), '#e85a2c', i * .24, .2, .22], [ball(.12, 1, .85, 1.05), '#f0452a', i * .37, .23, .32], [cap(.048, .1).rotateX(1.05).rotateY(-i * .85), '#f0452a', i * .3, .34, .44], [cap(.037, .08).rotateX(1.85).rotateY(-i * .85), '#c8331c', i * .3, .13, .44],
+        ...[0, 1].map(k => [cap(.04, .2).rotateZ(i * .9), '#e85a2c', i * (.28 + k * .03), .11, .07 - k * .19])])];
+  })),
   () => group(part('dog', () => {
     const c = '#ff3d8a', seg = (r, len, x, y, z, rx = 0, rz = 0) => [cap(r, len).rotateX(rx).rotateZ(rz), c, x, y, z];
     return [seg(.125, .26, 0, .38, -.06, Math.PI / 2), seg(.11, .16, 0, .55, .22, .35), seg(.125, .06, 0, .76, .29, Math.PI / 2), seg(.085, .14, 0, .73, .5, Math.PI / 2), [ball(.045), INK, 0, .74, .66],
-      ...[-1, 1].flatMap(i => [seg(.07, .2, i * .12, .92, .25, -.25, -i * .35), seg(.08, .16, i * .15, .15, .17, .1, i * .2), seg(.08, .16, i * .15, .15, -.3, -.1, i * .2), [ball(.035, 1, 1.3, .6, 8), INK, i * .08, .8, .42]]),
+      ...[-1, 1].flatMap(i => [seg(.07, .2, i * .12, .92, .25, -.25, -i * .35), seg(.08, .16, i * .15, .15, .17, .1, i * .2), seg(.08, .16, i * .15, .15, -.3, -.1, i * .2), [ball(.042, 1, 1.3, .6, 12), INK, i * .095, .805, .42, 1], [ball(.014), '#ffffff', i * .095 + .012, .828, .447, 1]]),
       seg(.06, .2, 0, .55, -.38, -.5), [ball(.08), c, 0, .7, -.47], [ball(.05), c, 0, .38, -.34]];
   }, 1)),
 ];
@@ -120,6 +131,20 @@ function peel(i) {
     const a0 = -Math.PI / 4 + s * Math.PI / 16, a1 = a0 + Math.PI / 16;
     band(a0, a1, 0, 1, 0, '#6b4320'); band(a0, a1, 1, FAT.length - 1, 0, OUT[s]); band(a0, a1, 0, FAT.length - 1, .07, '#fff0b8');
   }
+  const wall = (P, colour) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); parts.push([g, colour]); };
+  const quad = (a, b, c, d) => [...a, ...b, ...c, ...c, ...b, ...d], last = FAT.length - 1;
+  for (const [a, flip] of [[-Math.PI / 4, false], [Math.PI / 4, true]]) {
+    const P = [];
+    for (let k = 0; k < last; k++) {
+      const o0 = point(a, FAT[k], 0), o1 = point(a, FAT[k + 1], 0), i0 = point(a, FAT[k], .07), i1 = point(a, FAT[k + 1], .07);
+      P.push(...(flip ? quad(o0, i0, o1, i1) : quad(o0, o1, i0, i1)));
+    }
+    wall(P, '#e8c25a');
+  }
+  for (let s = 0; s < 8; s++) {
+    const a0 = -Math.PI / 4 + s * Math.PI / 16, a1 = a0 + Math.PI / 16;
+    wall(quad(point(a0, FAT[last], 0), point(a1, FAT[last], 0), point(a0, FAT[last], .07), point(a1, FAT[last], .07)), '#d99a0c');
+  }
   return parts;
 }
 const ENTRIES = [null,
@@ -130,9 +155,9 @@ const ENTRIES = [null,
     const hinge = new THREE.Group(), s = part('crate', side);
     hinge.add(named(group(s), 'flap', 0, 0, 1)); hinge.rotation.y = i * Math.PI / 2;
     return named(hinge, 'w' + i);
-  }), named(part('lid', () => [[slab(2.25, .2, 2.25, .08), plank, 0, 0, 0], [slab(2.3, .14, .34), dark, 0, .11, 0], [slab(.34, .14, 2.3), dark, 0, .11, 0]]), 'lid', 0, 3.05)),
+  }), named(part('lid', () => [[slab(2.25, .2, 2.25, .08), plank, 0, 0, 0], [slab(2.3, .14, .34), dark, 0, .11, 0], [slab(.34, .15, 2.3), dark, 0, .12, 0]]), 'lid', 0, 3.05)),
   () => group(named(part('chute', () => {
-    const gore = (i, c) => [new THREE.SphereGeometry(1.9, 3, 7, i * Math.PI / 4, Math.PI / 4, 0, 1.15).scale(1, .75, 1), c, 0, 0, 0];
+    const gore = (i, c) => [new THREE.SphereGeometry(1.9, 5, 10, i * Math.PI / 4, Math.PI / 4, 0, 1.15).scale(1, .75, 1), c, 0, 0, 0];
     return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => gore(i, i & 1 ? WHITE : '#ff3d5f')), [ball(.14), '#ffcb1f', 0, 1.43, 0],
       // it is also seen from underneath
       ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const [g, c] = gore(i, i & 1 ? '#d9cbb8' : '#c4203c'); g.scale(-.97, .97, .97); return [g, c, 0, 0, 0]; }),
