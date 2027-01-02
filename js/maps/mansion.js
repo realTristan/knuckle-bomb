@@ -8,7 +8,7 @@ import { G, V, rng } from '../core.js';
 import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, thing, mats, INK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'mansionhouse'];
 
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5], HEMI = ['#c3c8ff', '#6a5072', 1.9];
 const LAND = ['#3c5350', '#364a4a', '#2f3e44', '#28343c'];
@@ -132,11 +132,10 @@ function frame(b, x, y, z, ry = 0) {
     ball: (c, r, px, py, pz, ink = .04, sy = 1, seg = 10) => b.add(new SphereGeometry(r, seg, Math.ceil(seg * .6)).scale(1, sy, 1), c, at(px, py, pz), ink),
   };
 }
-// books on shelves, on the face at z
+// books on shelves, on the face at z. The boards they stand on are part of the sculpted cases
 function shelves(f, w, h, z, seed, x0 = 0) {
   const r = rng(seed);
   for (let y = .12; y < h - .5; y += .82) {
-    f.box(DARK, w - .16, .1, .14, x0, y, z, 0);
     for (let x = -w / 2 + .14; x < w / 2 - .25;) { const a = .12 + r() * .14, t = .42 + r() * .24; if (r() < .9) f.box(BOOKS[r() * BOOKS.length | 0], a, t, .12, x0 + x + a / 2, y + .05 + t / 2, z, .02, r() < .07 ? .22 : 0); x += a + .02; }
   }
 }
@@ -144,7 +143,7 @@ function shelves(f, w, h, z, seed, x0 = 0) {
 function bookcase(b, m, x, y, z, w, h, d, ry) {
   fix(m, x, y, z, w, h, d);
   const side = Math.abs(Math.sin(ry)) > .5, long = side ? d : w, deep = side ? w : d, f = frame(b, x + w / 2, y, z + d / 2, ry);
-  f.box(WOOD, long, h, deep - .16, 0, h / 2, 0, .06); f.box(DARK, long + .1, .2, deep, 0, h, 0);
+  b.thing('mansionhouse_bookcase', x + w / 2, y, z + d / 2, ry);
   shelves(f, long, h, deep / 2 - .04, x * 13 + z + 500); shelves(f, long, h, -deep / 2 + .04, x + z * 7 + 900);
 }
 function table(b, m, x, y, z, w, d) {
@@ -169,11 +168,8 @@ function wardrobe(b, x, y, z, ry) {
   b.thing('horror_wardrobe', x, y, z, ry).thing('horror_wardrobe_door', x + .82 * c + .47 * s, y + 1.65, z - .82 * s + .47 * c, ry + 1.9);
 }
 function curtain(b, x, y, z, ry, c = '#8f3550') { b.thing('extra_curtain', x, y, z, ry, 1, c); }
-function sheeted(b, x, y, z, a) {
-  const f = frame(b, x, y, z, a);
-  for (const [px, w, h] of [[-.9, .8, 2.4], [.9, 1, 1.8]]) { f.cyl(SHEET, w * .4, w * .75, h, px, h / 2, -.7, .06, 9); f.ball(SHEET, w * .42, px, h, -.7, .05, .8); }
-  f.box(SHEET, 1.4, 1.2, .8, 0, .6, -1);
-}
+// the furniture stands behind the place one hides in
+function sheeted(b, x, y, z, a) { b.thing('mansionhouse_sheeted', x, y, z, a); }
 // a dead tree, its face to the middle
 function tree(b, m, x, z, a, s = 1, base = 0) {
   b.thing('shared_snag' + (a % 2 ? 2 : 1), x, base, z, Math.atan2(-x, -z) + (a - 2.5) * .15, s * .85);
@@ -189,11 +185,15 @@ function secrets(m) {
   return SECRETS.map(([along, at, wall, y, kind]) => {
     const ax = along == 'x', cx = ax ? at + 1.5 : wall + .5, cz = ax ? wall + .5 : at + 1.5, b = new Batch(), f = frame(b, 1.5, 0, 0);
     if (kind == 'fire') {
-      f.box(STONE[1], 3, 4, .6, 0, 2, 0, .06);
-      for (const s of [-1, 1]) { f.box('#231a36', 1.9, 1.7, .1, 0, 1, s * .31, 0); f.box(TRIM, 2.7, .3, .3, 0, 2.15, s * .42); for (const u of [-1.1, 1.1]) f.box(STONE[2], .35, 2, .25, u, 1, s * .4); for (let i = 0; i < 4; i++) { f.cyl(WOOD, .1, .1, .6, -.6 + i * .4, .3, s * .38, .02, 6, 0, Math.PI / 2 - .4 + i * .25); f.ball('#ff8a1e', .09, -.5 + i * .33, .45, s * .4, .02); } f.cyl(GOLD, .1, .16, .5, -.9, 2.55, s * .4); f.cyl(GOLD, .16, .1, .4, .9, 2.5, s * .4); }
+      // the same cold face on both sides
+      b.thing('mansionhouse_hearthdoor', 1.5, 0, 0).thing('mansionhouse_hearthdoor', 1.5, 0, 0, Math.PI);
+    } else if (kind == 'books') {
+      // its top shelf stops under the eyes in the wood
+      b.thing('mansionhouse_bookdoor', 1.5, 0, 0);
+      for (const e of [-1, 1]) shelves(f, 3, 3.9, e * .34, wall * 7 + y + e + 100);
     } else {
       f.box(WOOD, 3, 4, .6, 0, 2, 0, .06);
-      for (const s of [-1, 1]) if (kind == 'books') shelves(f, 3, 4, s * .34, wall * 7 + y + s + 100); else for (let i = 0; i < 12; i++) f.cyl(i % 5 ? '#3f8a5c' : '#c0504a', .2, .2, .16, -1 + i % 4 * .66, .6 + (i / 4 | 0) * 1.1, s * .32, .03, 9, Math.PI / 2);
+      for (const s of [-1, 1]) for (let i = 0; i < 12; i++) f.cyl(i % 5 ? '#3f8a5c' : '#c0504a', .2, .2, .16, -1 + i % 4 * .66, .6 + (i / 4 | 0) * 1.1, s * .32, .03, 9, Math.PI / 2);
     }
     const o = b.mesh(mats.decor, true); o.geometry.computeBoundingSphere(); o.position.set(ax ? at : cx, y, ax ? cz : at); m.root.add(o);
     // a thin light under it gives it away
@@ -234,7 +234,8 @@ const FACES = [[0, 7.2, -19, 0], [0, 12.4, -19, 0], [-16, 7.4, 1.2, H], [-16, 12
 function portraits(m, b) {
   FACES.forEach(([x, y, z, a], i) => {
     b.thing('extra_frame', x, y, z, a, 1, ['#3f4a6c', '#6c3f4e', '#3f6c58'][i % 3]);
-    b.thing('extra_portrait', x, y, z, a);
+    // the family: they share the place of their eyes
+    b.thing(['extra_portrait', 'mansionhouse_granny', 'mansionhouse_baby'][i % 3], x, y, z, a);
   });
   const mat = new MeshBasicMaterial({ color: '#150c26' }), eyes = new InstancedMesh(new SphereGeometry(.045, 8, 6), mat, FACES.length * 2), M = new Matrix4();
   eyes.frustumCulled = false; m.root.add(eyes); m.own.push(mat);
@@ -316,21 +317,21 @@ function life(m) {
   // the grandfather clock in the hall
   const c = new Batch().thing('extra_clock_tall', -3.6, 5, -11.5, H);
   m.root.add(c.mesh(mats.decor, true)); m.posts.push({ x: -3.6, z: -11.5, r: .42, h: 8.5, y: 5 });
-  const pend = loose(m, b => { b.beam(GOLD, .025, [0, 0, 0], [0, -1.05, 0], 0, 4); b.ball(GOLD, .14, 0, -1.12, 0, .025); }, -3.27, 7.1, -11.5);
+  // what turns or swings is a thing of its own, its origin on the axis
+  const part = (name, x, y, z, yaw, tint) => { const o = thing(name, tint); o.position.set(x, y, z); o.rotation.y = yaw; m.root.add(o); return o; };
+  const pend = part('mansionhouse_pendulum', -3.27, 7.1, -11.5, H);
   // two suits of armour. Their heads turn while nobody looks
   const knights = [-3.3, 3.3].map(x => {
-    const b = new Batch(), f = frame(b, x, 5, 2.9, Math.PI);
-    f.cyl(IRON, .55, .6, .2, 0, .1, 0); for (const s of [-1, 1]) { f.cyl(STONE[2], .14, .16, 1.1, s * .2, .75, 0); f.cyl(STONE[0], .11, .11, 1, s * .52, 1.75, 0); } f.cyl(STONE[2], .45, .3, .95, 0, 1.75, 0); f.box(GOLD, .1, .7, .06, 0, 1.8, .42); f.cyl(WOOD, .06, .06, 2.8, -.68, 1.6, .15, .03, 6); f.cyl(STONE[2], .01, .25, .5, -.68, 3.2, .15);
-    m.root.add(b.mesh(mats.decor, true)); m.posts.push({ x, z: 2.9, r: .45, h: 7.6, y: 5 });
-    return loose(m, q => { q.ball(STONE[2], .3, 0, 0, 0, .04, 1.15); q.box(INK, .36, .07, .1, 0, .03, .27, 0); q.cyl('#c0504a', .03, .16, .45, 0, .45, -.05, .03, 7); }, x, 7.55, 2.9);
+    part('mansionhouse_armour', x, 5, 2.9, Math.PI); m.posts.push({ x, z: 2.9, r: .45, h: 7.6, y: 5 });
+    return part('mansionhouse_armour_head', x, 7.55, 2.9, Math.PI);
   });
-  knights.forEach(k => { k.rotation.y = Math.PI; });
   // rocking chairs
   const chair = (x, y, z, a) => { const o = thing('shared_rocker'); o.position.set(x, y, z); m.root.add(o); o.rotation.order = 'YXZ'; o.rotation.y = a; return o; };
   const chairs = [chair(-9, 10, -11, .6), chair(3, 15, -3, -2)];
   // books that jump out of the shelf, pans over the range, a shape under a sheet, eyes in the cellar, bats by the graves
   const books = Array.from({ length: 6 }, (_, i) => { const o = loose(m, b => b.box(BOOKS[i], .5, .12, .36, 0, 0, 0, .03), -11.5, 7, -3.5); o.visible = false; return o; });
-  const pans = [0, 1, 2, 3].map(i => loose(m, b => { b.beam(IRON, .02, [0, 0, 0], [0, -.5, 0], 0, 3); b.cyl(i & 1 ? '#b5653f' : STONE[0], .32, .26, .16, 0, -.8, 0, .04, 10, [0, 0, H]); }, -6.4, 8.6, -12 + i * .8));
+  // every other one is copper, the rest are iron
+  const pans = [0, 1, 2, 3].map(i => part('mansionhouse_pan', -6.4, 8.6, -12 + i * .8, -H, i & 1 ? '' : '#8f94ad'));
   const ghost = thing('horror_ghost');
   ghost.position.set(7, 15, -10); m.root.add(ghost);
   const eyes = loose(m, b => { for (const s of [-1, 1]) { b.ball('#ff5a3c', .11, s * .2, 0, 0, 0, .7); b.ball(INK, .04, s * .2, 0, .1, 0, 1.6); } }, -15.5, 1.8, -12, glow);
@@ -417,15 +418,16 @@ export function match() {
   for (let i = 0; i < 80; i++) { const q = .8 + r() * 2.4; g.cyl(['#48705f', '#375450', '#52604f'][i % 3], q, q, .02, r() * 70 - 35, .008 + i * .0002, r() * 70 - 35, 0, 8); }
 
   // ---------- library
-  const fl = 5, lib = frame(b, -16, fl, -2.5, H);
-  fix(m, -16, fl, -4, 1, 2, 3); lib.box(STONE[1], 3, 2, 1, 0, 1, .5, .06); lib.box('#231a36', 1.8, 1.3, .05, 0, .7, 1.02, 0); lib.box(TRIM, 3.4, .25, 1.3, 0, 2.1, .6); lib.box(STONE[0], 1.8, 2, .6, 0, 3, .3);
-  for (const s of [-.5, 0, .5]) { b.thing('extra_flame', -14.9, fl + .06, -2.5 - s, Math.PI / 2, .7); lib.cyl(WOOD, .1, .1, .8, s, .15, 1.15, .02, 6, 0, H); }
+  const fl = 5;
+  fix(m, -16, fl, -4, 1, 2, 3); b.thing('mansionhouse_hearth', -16, fl, -2.5, H);
+  // the fire on its tongue, and two candles on the mantel
+  for (const u of [-.5, 0, .5]) b.thing('extra_flame', -15.28, fl + .22, -2.5 - u, H, .7);
+  for (const u of [-1.4, 1.4]) b.thing('extra_candle', -15.1, fl + 2.23, -2.5 - u, u);
   bookcase(b, m, -13, fl, -5, 1, 3, 3, H); bookcase(b, m, -8, fl, -1, 1, 3, 3, -H);
   table(b, m, -12, fl, 1, 2, 1);
   // ---------- kitchen
   table(b, m, -13, fl, -13, 3, 2);
-  const range = frame(b, -5.5, fl, -10.5, -H);
-  fix(m, -6, fl, -12, 1, 2, 3); range.box(IRON, 3, 1.5, 1, 0, .75, 0, .06); range.box(STONE[2], 3.1, .16, 1.1, 0, 1.58, 0); range.box(STONE[1], 2.4, .5, .9, 0, 1.9, -.05); for (const u of [-.8, .8]) { range.box('#ff8a1e', .7, .45, .05, u, .65, .52, .03); range.cyl(STONE[0], .36, .3, .42, u, 2.35, -.05); }
+  fix(m, -6, fl, -12, 1, 2, 3); b.thing('mansionhouse_range', -5.5, fl, -10.5, -H);
   // ---------- ballroom: the piano, columns under the gallery, a dance floor
   fix(m, 6, fl, -5, 2, 1, 2);
   const pi = frame(b, 7, fl, -4, H);
