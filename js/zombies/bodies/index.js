@@ -40,6 +40,12 @@ import glow from './glow.js';
 import tin from './tin.js';
 import magnet from './magnet.js';
 import ghost from './ghost.js';
+import rattler from './rattler.js';
+import jumper from './jumper.js';
+import splitter from './splitter.js';
+import rider from './rider.js';
+import seesaw from './seesaw.js';
+import sewage from './sewage.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite, chief, mole, bride, baby, mirror, porter, sleeper, digger, sparky, glow, tin, magnet, ghost];
+export const OWN = [...others, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite, chief, mole, bride, baby, mirror, porter, sleeper, digger, sparky, glow, tin, magnet, ghost, areas, rattler, jumper, splitter, rider, seesaw, sewage];

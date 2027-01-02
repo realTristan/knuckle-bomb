@@ -58,7 +58,7 @@ export function pace(z) {
 // a blast or something as big: it does not care where it lands
 const big = m => m.dmg >= 60 || m.x == null && m.k >= 12;
 const low = (m, h) => m.y != null && m.y < h;
-const riders = m => m.head || m.y != null && m.y > 2.85;
+const riders = m => m.head || m.y != null && (m.y > 2.85 || m.y > 1.9 && Math.abs(m.x) > .75);
 const stand = m => m.x != null && m.x < -.55 && m.y < 2.4;
 const airborne = z => z.sk == 'leap' && z.sp > .3;
 // how much of a hit gets through. Every page works it out for its own numbers
