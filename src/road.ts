@@ -23,7 +23,6 @@ const SKIN_LIST: SkinEntry[] = ALL;
 // what the five upgrades of a weapon cost, see upgrades.js
 export const UPS = [100, 250, 600, 1500, 4000];
 
-export const KINDS = ['gun', 'skin', 'avatar', 'tag', 'power', 'streak', ...EXTRA];
 // everybody has these from the first minute
 export const START = [
   'gun:minigun',

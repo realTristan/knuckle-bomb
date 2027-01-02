@@ -1,7 +1,6 @@
 // The shapes of the "shop" part: locker, reward road, ranks, goals, seasons, extras and the tournament.
 // Owned by the files listed in src/locker.ts and src/extras. Other files may import these types, none of them run any code.
 import type { Group } from 'three';
-import type { Game } from './game.ts';
 
 /** What somebody looks like: numbers are places in CHARS, FITS, SKINS, STYLES and TITLES, which are saved and sent. */
 export interface Look {
@@ -56,16 +55,6 @@ export interface ShownGun {
   animate(t: number): void;
 }
 
-/** One thing on the reward road (road.ts). price: all of the road up to here. cost: this step alone. */
-export interface RoadItem {
-  id: string;
-  kind: string;
-  key: string;
-  name: string;
-  price?: number;
-  cost?: number;
-}
-
 /** What the locker hangs on G.locker (src/locker.ts). Tests and other screens use it. */
 export interface LockerApi {
   active: boolean;
@@ -85,23 +74,6 @@ export interface LockerApi {
   /** opens the outfits at the beta tester rewards */
   beta(): void;
   close(): void;
-}
-
-/** G.rewards (src/rewards.ts). */
-export interface RewardsApi {
-  open(id?: string): void;
-  use(item: { kind: string; key: string }): void;
-  road: typeof import('../road.ts');
-}
-
-/** G.cup (src/cup.ts): the tournament, read by duel.ts. */
-export interface CupApi {
-  readonly on: boolean;
-  pair(): string[];
-  two(): any[];
-  won(winner: string): void;
-  snapshot(): CupState | null;
-  restore(state: any): void;
 }
 
 /** The whole tournament. Host only writes it, every page draws the bracket from it. */
@@ -158,17 +130,3 @@ export interface TrailLayer {
   upright?: boolean;
   gore?: boolean;
 }
-
-/** What makeExtras() needs from the locker (extras/locker.ts). */
-export interface ExtrasHost {
-  G: Game;
-  cards: HTMLElement;
-  pics: { pic(key: string, w?: number): HTMLCanvasElement; set(c: any, key: string): void; clear(): void };
-  LOCK: string;
-  BANANA: string;
-  TICK: string;
-  wear(guns?: boolean): void;
-  done(name: string, won: number): void;
-  dress(fit?: number, skin?: number): void;
-}
-

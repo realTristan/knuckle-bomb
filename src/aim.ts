@@ -285,5 +285,3 @@ function trigger(me, D, dt) {
 }
 /** True while auto fire holds the trigger; player/update.ts copies it into I.fire. */
 export const firing = () => auto;
-// for the tests
-export const state = () => ({ target, auto });
