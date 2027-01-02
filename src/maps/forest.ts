@@ -4,6 +4,8 @@
 import {
   AdditiveBlending,
   BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
@@ -1776,18 +1778,43 @@ function disc(rings, seg = 24) {
   return g;
 }
 
+// light in the fog: a cone that is thickest where one looks through its middle, thins out to its edges and dies away before
+// it ends. Never a wall: also whoever stands in it sees through
+const LONG = 38;
+function searchBeam() {
+  const g = new CylinderGeometry(4.2, 0.45, LONG - 0.6, 24, 6, true);
+  g.rotateX(Math.PI / 2).translate(0, 0, (LONG + 0.6) / 2);
+  const beam = new Mesh(
+    g,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: DoubleSide,
+      blending: AdditiveBlending,
+      uniforms: { uK: { value: 1 } },
+      vertexShader: `varying vec3 vN,vV;varying float vA;void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+        vN=normalMatrix*normal;vV=-p.xyz;vA=position.z/${LONG}.;gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `uniform float uK;varying vec3 vN,vV;varying float vA;void main(){
+        float d=length(vV),side=abs(dot(normalize(vN),vV/d)),k=.13*uK*pow(side,2.5)*pow(max(1.-vA,0.),1.6)*smoothstep(0.,.08,vA)*smoothstep(1.,7.,d);
+        gl_FragColor=vec4(1.,.93,.7,k);}`,
+    }),
+  );
+  beam.renderOrder = 6;
+  return beam;
+}
+
 // ---------- what moves: mist, lights, the swing, and everything that gives you a start. Only looks
 function scares(m, trees, lamps, _hide) {
   const r = rng(5),
     glow = new MeshBasicMaterial({ vertexColors: true }),
-    shine = new MeshBasicMaterial({
+    pool = new MeshBasicMaterial({
       vertexColors: true,
       fog: false,
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
-    }),
-    pool = shine.clone();
+    });
   const mist = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1812,7 +1839,7 @@ function scares(m, trees, lamps, _hide) {
   fg.setAttribute('position', new Float32BufferAttribute(q, 3));
   const fly = new Points(fg, dots);
   m.root.add(fly);
-  m.own.push(glow, shine, pool, mist, dots);
+  m.own.push(glow, pool, mist, dots);
 
   // The light of the lamps in a normal match. Horror draws its own, with lamps that go out
   const own = new Group(),
@@ -1883,24 +1910,8 @@ function scares(m, trees, lamps, _hide) {
 
   // the searchlight turns by the clock of the match
   const head = new Group(),
-    LONG = 38,
-    ray = new BufferGeometry(),
-    rp = [],
-    rc = [],
-    ri = [];
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * 6.2832,
-      n = ((i + 1) % 20) * 2;
-    rp.push(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.6, Math.cos(a) * 4.2, Math.sin(a) * 4.2, LONG);
-    rc.push(0.2, 0.19, 0.13, 0, 0, 0);
-    ri.push(i * 2, i * 2 + 1, n, n, i * 2 + 1, n + 1);
-  }
-  ray.setAttribute('position', new Float32BufferAttribute(rp, 3));
-  ray.setAttribute('color', new Float32BufferAttribute(rc, 3));
-  ray.setIndex(ri);
-  const beam = new Mesh(ray, shine);
-  shine.side = 2;
-  beam.renderOrder = 6;
+    beam = searchBeam();
+  m.own.push(beam.material);
   head.add(thing('night_searchlight'), beam);
   head.position.set(-34.5, 15.6, 26.5);
   m.root.add(head);
@@ -2125,7 +2136,7 @@ function scares(m, trees, lamps, _hide) {
   let wide = 0.5,
     openT = 0;
   m.tick = (t, dt) => {
-    shine.opacity = G.horror?.on ? 0.22 : 1;
+    (beam.material as ShaderMaterial).uniforms.uK.value = G.horror?.on ? 0.6 : 1;
     const T = G.mode == 'menu' ? t : G.time,
       c = G.cam.position,
       mode = G.mode == 'horror',
