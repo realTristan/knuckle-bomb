@@ -15,7 +15,7 @@ export default {
   // a hawk from deep down and out it goes
   zombie_spit: { sound({ take }) { take('z spit', .75, p => { p.say('o', [90, 145], .25, .7, { rough: 1, breath: .6 }); p.drops('flesh', 420, 5, .4, { gap: .04 }); p.air(900, .18, 1, { at: .2, edge: .15, dl: .3 }); p.tone('sine', 300, 950, .12, .45, { dl: .3 }); p.noise('highpass', 2600, 4200, .14, .4, { dl: .32 }); }, .95, { takes: 2, wild: .08 }); }, limits: { ...near, reach: 22 } },
   // splat, then a sizzle
-  zombie_splash: { sound({ take }) { take('z splash', .9, p => { p.noise('lowpass', 2600, 220, .16, 1, { q: 6 }); p.struck('flesh', 140, .8); p.drops('flesh', 600, 7, .4, { dl: .05, gap: .03 }); p.noise('bandpass', 5200, 3800, .65, .22, { dl: .1, a: .05, q: 1.5, grain: 900 }); }, .9, { takes: 3, wild: .1 }); }, limits: { ...near, lim: [.12, 3] } },
+  zombie_splash: { sound({ take }) { take('z splash', .9, p => { p.noise('lowpass', 2600, 220, .16, 1, { q: 6 }); p.struck('flesh', 140, .8); p.drops('flesh', 600, 7, .4, { dl: .05, gap: .03 }); p.noise('bandpass', 2400, 1500, .65, .22, { dl: .1, a: .05, q: 1.5, grain: 900 }); }, .9, { takes: 3, wild: .1 }); }, limits: { ...near, lim: [.12, 3] } },
   // a stretch, a boom and goo raining
   zombie_pop: { sound({ take, dip }) { take('z pop', 1.4, p => { p.tone('sine', 180, 620, .09, .6, { a: .03 }); p.blast(1100, .6, 1, { dl: .08, dirt: 2 }); p.drop(52, 1, .45, { dl: .08, dirt: 4 }); p.noise('lowpass', 3000, 160, .35, .9, { q: 7, dl: .09 }); p.drops('flesh', 380, 12, .55, { dl: .28, gap: .055 }); }, 1.4, { takes: 2, wild: .07 }); dip(.5, .5); }, limits: { lim: [.15, 2], loud: 1.2, reach: 30, prio: 4 } },
   // porter: a heave, a strap creak and the whoosh as the case goes
@@ -33,7 +33,7 @@ export default {
   // sparky: crackles that get faster, then the snap
   zombie_zap: { sound({ take, dip }) { take('z zap', 1.2, p => { p.tone('sawtooth', 300, 1500, .75, .25, { a: .3, lp: 3000, flut: [31, 1] }); for (const t of [0, .2, .36, .49, .59, .67, .73]) p.noise('highpass', 3500, 5000, .03, .6, { dl: t }); p.crack(.9, 2600, { dl: .8 }); p.tone('square', 1900, 90, .22, .5, { dl: .8 }); }, .9, { takes: 2, wild: .06 }); dip(.6, .4); }, limits: { lim: [.2, 2], loud: 1, reach: 26, prio: 4 } },
   // glow: a wet splat, then bubbling that goes on
-  zombie_ooze: { sound({ take }) { take('z ooze', 2.4, p => { p.noise('lowpass', 1800, 200, .2, .9, { q: 8 }); for (let i = 0; i < 11; i++) p.tone('sine', 190 + i * 71 % 260, 520 + i * 97 % 300, .07, .55, { dl: .15 + i * .19, a: .01 }); p.noise('bandpass', 4200, 3200, 1.8, .15, { dl: .2, a: .1, q: 1.5, grain: 700 }); }, .9, { takes: 2, wild: .1 }); }, limits: { ...near, lim: [.3, 2], reach: 20 } },
+  zombie_ooze: { sound({ take }) { take('z ooze', 2.4, p => { p.noise('lowpass', 1800, 200, .2, .9, { q: 8 }); for (let i = 0; i < 11; i++) p.tone('sine', 190 + i * 71 % 260, 520 + i * 97 % 300, .07, .55, { dl: .15 + i * .19, a: .01 }); p.noise('bandpass', 1700, 1100, 1.8, .15, { dl: .2, a: .1, q: 1.5, grain: 700 }); }, .9, { takes: 2, wild: .1 }); }, limits: { ...near, lim: [.3, 2], reach: 20 } },
   // the ground answers
   zombie_stomp: { sound({ take, dip }) { take('z stomp', 1.3, p => { p.drop(34, 1, .7, { dirt: 6, from: 2.4 }); p.struck('skin', 48, 1, { d: 1.6 }); p.blast(420, .8, .6, { dl: .04, dirt: 4 }); p.drops('log', 260, 9, .35, { dl: .15, gap: .07 }); }, 1.4, { takes: 2, wild: .06 }); dip(.4, .8); }, limits: { lim: [.3, 2], loud: 1.2, reach: 34, prio: 4 } },
   // the machine eats: coins down a pipe, a burp of a bell

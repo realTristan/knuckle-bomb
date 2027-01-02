@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, tallOf } from './core.js';
 import { RULES } from './options.js';
 import { icon } from './icons.js';
+import { paint } from './names.js';
 
 const INK = '#1c1230';
 const el = (t, c, txt) => {
@@ -77,10 +78,11 @@ export function setPanel(G, title) {
   if (!strip) { strip = el('div', 'fg-set'); title.after(strip); }
   strip.hidden = !s;
   if (!s) return;
-  const him = D.who?.[D.ids.find(id => id !== G.me)]?.name || 'Them';
+  const other = D.ids.find(id => id !== G.me), him = D.who?.[other]?.name || 'Them', name = el('b', 'fg-name', him);
+  paint(name, G.players.get(other)?.look, '');
   const pips = (n, c) => { const e = el('span', 'fg-pips ' + c); for (let i = 0; i < 2; i++) e.append(el('i', i < n ? 'on' : '')); return e; };
   strip.className = 'fg-set' + (s.over ? ' fg-won' : '');
-  strip.replaceChildren(el('b', '', 'You'), pips(s.me, 'fg-me'), pips(s.him, 'fg-him'), el('b', 'fg-name', him));
+  strip.replaceChildren(el('b', '', 'You'), pips(s.me, 'fg-me'), pips(s.him, 'fg-him'), name);
   if (!s.over) return;
   const mine = s.me > s.him;
   title.textContent = mine ? 'You take the set!' : him + ' takes the set';

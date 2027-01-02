@@ -14,7 +14,7 @@ const FEEL = {
   c: ['sniper', 'bow', 'crossbow', 'railgun', 'handcannon', 'laser'],
   d: ['shotgun', 'confetti', 'flame', 'boombox', 'slingshot', 'glove'],
   e: ['boomerang', 'jam', 'bees', 'snowball', 'yoyo', 'lightning', 'paintball', 'sticky', 'flush', 'magnet', 'bed', 'tape', 'hotwash', 'tongue'],
-  f: ['pan', 'bat', 'fish', 'hammer', 'katana', 'cleaver', 'scythe', 'stopsign', 'guitar', 'sledge', 'glowstick', 'knives', 'chainsaw'],
+  f: ['claws', 'pan', 'bat', 'fish', 'hammer', 'katana', 'cleaver', 'scythe', 'stopsign', 'guitar', 'sledge', 'glowstick', 'knives', 'chainsaw'],
 };
 const PATTERN = 'abedfcbefadecfb', LAST = 'plunger', TOP = PATTERN.length + 1, HOOK = TOP - 1;
 const AGAIN = 2.5, FAR = 5, DRY = 3, LEADS = 3, LATE = 20;
@@ -214,7 +214,8 @@ export default {
 
   onDie(d) {
     if (!X.host) return;
-    if (d.by && d.by != d.id && G.players.has(d.by)) gain(d.by, d.id, d.w);
+    // a splat from a ride climbs nobody: the ladder is for the gun in the hand
+    if (d.by && d.by != d.id && G.players.has(d.by) && !Object.hasOwn(G.vehicles?.KINDS || {}, d.w)) gain(d.by, d.id, d.w);
     if (d.w == 'fall') move(d.id, stepOf(d.id) - 1, 'fall');
     else pity(d.id);
   },

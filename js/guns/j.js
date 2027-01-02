@@ -1,6 +1,8 @@
-// Pack j: five streak items with a big finish. What every field means is in README.md
+// Pack j: the back scratcher, and five streak items with a big finish. What every field means is in README.md
 import { kit as k } from './kit.js';
 import { land, sky, shout } from './g.js';
+import { pose, inHand, others, land as strikes, feel, say, stars, streak, sweep, bits } from './melee.js';
+import { bump, hinge } from './kit.js';
 const { sin, cos, hypot, min, max, floor: whole, atan2, PI } = Math;
 
 // no bounds: the little stage of the locker, where everything is small
@@ -93,7 +95,126 @@ function wander(s) {
 const TRAIN = { warn: 1.4, speed: 36, cars: 3, gap: 5.6 };
 const Y = () => k.V(0, 1, 0);
 
+// ---------- the back scratcher ----------
+// Three torn strips next to each other, hooked at the ends: what claws leave behind. Also used by the monsters of Horror
+export function rakeGeo(THREE, wide = .07) {
+  const P = [], I = [], n = 14;
+  for (let c = -1; c < 2; c++) {
+    const at = P.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, x = c * .3 + .3 * Math.sin(u * Math.PI) - .15, y = .75 - 1.5 * u - c * .09, w = wide * (c ? .75 : 1) * Math.sin(Math.PI * Math.min(.98, Math.max(.02, u))) ** .6;
+      P.push(x - w, y, 0, x + w, y, 0);
+      if (i < n) { const q = at + i * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
+}
+const rakeMake = c => g => {
+  g.m = [c, '#ffffff'].map((col, i) => {
+    const m = new k.THREE.Mesh(k.shared(i ? 'rake_thin' : 'rake_wide', () => rakeGeo(k.THREE, i ? .035 : .095)), new k.THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, depthTest: !i, side: 2 }));
+    m.position.z = i * .01; m.renderOrder = 7 + i; g.add(m); return m;
+  });
+};
+// faces whoever looks, tilted the way the swing went, torn open fast and fading
+const rakeDraw = (s, q, size) => {
+  if (!(s.g.visible = q >= 0 && q < 1)) return;
+  s.g.quaternion.copy(k.G.cam.quaternion); s.g.rotateZ(s.tilt);
+  const open = Math.min(1, q * 4); s.g.scale.set(size * (1 + q * .15), size * (.25 + .75 * open), size);
+  s.g.m.forEach((m, i) => { m.material.opacity = (i ? 1 : .8) * (1 - q * q); });
+};
+const PINK = ['#ff3d8f', '#ffffff', '#ffcb1f'];
+// [seconds, x, y, z, rx, ry, rz] for one hand, seen from the right one: back, out, and across
+const RAKE = [[0, 0, 0, 0, 0, 0, 0], [.04, .14, .16, .12, -.65, -.6, .5], [.1, -.22, -.1, -.34, .5, .5, .7], [.16, -.3, -.2, -.22, .75, .75, .9], [.38, 0, 0, 0, 0, 0, 0]];
+// both hands at once: up high, then down through whoever is there
+const POUNCE = [[0, 0, 0, 0, 0, 0, 0], [.1, .14, .3, .14, -1.1, -.4, .5], [.18, -.14, -.06, -.5, .35, .35, .5], [.28, -.2, -.28, -.35, .9, .55, .7], [.6, 0, 0, 0, 0, 0, 0]];
+const UPRIGHT = [[0, 0, 0, 0, 0, 0, 0], [.04, 0, .25, 0, -1.3, 0, 0], [.1, 0, -.15, .35, .5, .3, .3], [.4, 0, 0, 0, 0, 0, 0]];
+const OVER = [[0, 0, 0, 0, 0, 0, 0], [.1, 0, .6, -.1, -1.9, .1, 0], [.2, 0, -.2, .45, .8, .3, .2], [.3, 0, -.25, .4, .9, .35, .25], [.6, 0, 0, 0, 0, 0, 0]];
+let leapt = -9;
+
 export default {
+  // left, right, left, and the fourth one is a pounce with both
+  claws: {
+    cd: .2, kick: 1.8, shake: 0, punch: 0, range: 3.5, reach: 12, hit: 28, melee: 1, stand: 'glove',
+    fire(p, o, d, s, mine) {
+      const q = k.state(p), t = k.G.time, n = q.rake = t >= q.rakeT && t - q.rakeT < .75 ? (q.rake + 1) % 4 : 0; q.rakeT = t;
+      const left = !!p.side, leap = n == 3, own = p.id === k.G.me, tilt = left ? .6 : -.6, lag = leap ? .18 : .05, reach = leap ? 3.9 : 3.2, wide = leap ? .3 : .5;
+      if (leap) {
+        if (own) leapt = t;
+        if (mine) {
+          q.cool = .45;
+          if (Math.hypot(p.v.x, p.v.z) < 15) k.shove(p, k.V(d.x, 0, d.z).setLength(p.ground ? 11 : 6).setY(p.ground ? 4.5 : 1));
+        }
+        k.sound('claws_leap', p.p, { own });
+      }
+      for (const way of leap ? [1, -1] : [left ? -1 : 1]) {
+        sweep(p, o, d, s, mine, lag - .04, way * -.75, way);
+        k.add('claws_air', p.id, mine, o, d, s, { lag, tilt: way * -.6, size: leap ? 1.15 : .75 });
+      }
+      k.swing(p, mine, { dmg: leap ? 28 : 15, knock: leap ? 14 : 2, up: leap ? .4 : .05, reach, wide, lag });
+      strikes(p, lag, reach, wide, (at, who) => {
+        say(p, who ? 'claws_flesh' : 'claws_wall', at, { pitch: leap ? .82 : left ? .92 : 1.08 }); feel(p, who, leap ? .4 : .1);
+        for (const way of leap ? [1, -1] : [1]) k.add('claws_cut', p.id, mine, at, d, s, { tilt: leap ? way * .75 : tilt, size: leap ? 1.5 : .9 });
+        stars(at, leap ? 14 : 5, PINK, leap ? 15 : 8);
+        if (who) k.puff(at, { s: leap ? .45 : .22, c2: '#ff3d8f', life: .13 });
+        else bits(at, leap ? 8 : 3, ['#c3cbe0', '#fff6e6', '#ffcb1f'], .08, 4, 5);
+        if (leap) k.G.fx?.ring?.(at, 2.2, .25, '#ff3d8f', 0);
+      });
+    },
+    shots: {
+      claws_arc: streak('#ff6aa8', 2),
+      claws_air: {
+        cap: 10, stays: 1, make: rakeMake('#ff3d8f'),
+        start(s) { s.g.visible = false; s.life = s.lag + .2; },
+        step(s) { const o = k.owner(s); if (!o?.alive || s.t > s.life) return k.drop(s); k.eyeOf(o, s.p).addScaledVector(k.aimOf(o, k.V()), 2.4); s.p.y -= .15; },
+        draw(s) { rakeDraw(s, (s.t - s.lag) / .2, s.size * (s.by === k.G.me ? .8 : 1)); },
+      },
+      claws_cut: {
+        cap: 12, stays: 1, make: rakeMake('#d5124f'),
+        start(s) { s.life = .34; s.g.visible = false; },
+        step(s) { if (s.t > s.life) k.drop(s); },
+        draw(s) { rakeDraw(s, s.t / s.life, s.size); },
+      },
+    },
+    look: {
+      s: .36, p: [.42, -.4, -.76], m: [.1, 1.3], fl: 0,
+      // turned in a little, flexing now and then
+      pose(v) {
+        v.o.rx -= .1; v.o.ry += .16; v.o.rz += .1; v.o.y += .012 * sin(v.t * 5); v.o.z += .02 * sin(v.t * 2.2);
+        const q = k.G.time - leapt; if (q >= 0 && q < .6) inHand(v, pose(POUNCE, q));
+      },
+      draw(v, d) { v.o.y -= d * .45; v.o.ry -= d * 1.3; v.o.x -= d * .15; },
+      // sharpen them on each other
+      inspect(v, q, e) { const w = sin(q * PI * 8) * e; v.o.x -= .24 * e; v.o.y += .16 * e; v.o.ry += .6 * e; v.o.rz += .25 * w; v.o.rx -= .25 * e + .12 * w; if (w > .6 && v.whet < .6) k.sound('claws_whet', null, { own: 1, vol: .5 }); v.whet = w; },
+    },
+    hold: {
+      p: [-.4, 1.06, .52], s: .72, k: .2,
+      // others see the same count: the fourth swing goes over the head
+      act: others((o, fresh, was) => { if (fresh) o.n = was < .75 ? ((o.n || 0) + 1) % 4 : 0; return o.n == 3 ? OVER : UPRIGHT; }),
+    },
+    move(b, m) {
+      const g = b.bell.parent, [x, y, z, rx, ry, rz] = pose(RAKE, m.act);
+      if (m.first) {
+        const h = g.parent, s = h.position.x < 0 ? -1 : 1;
+        h.position.x += s * x; h.position.y += y; h.position.z += z; h.rotation.x += rx; h.rotation.y += s * ry; h.rotation.z += s * rz; h.updateMatrix();
+      } else {
+        const s = g.body ? 1 : -1; g.rotation.set(rx, s * ry * 1.2, s * rz); g.position.set(s * -x, y, -z * 1.6);
+      }
+      const w = Math.exp(-m.act * 3); hinge(b.bell, 'x', .14 * sin(m.t * 3.3) + .9 * w * sin(m.act * 17), 0, -.25, -.44); b.bell.rotation.z = .1 * sin(m.t * 2.4) + .5 * w * sin(m.act * 13);
+    },
+    // three blades whetting past each other, and the little bell
+    sound({ take, streak }) { take('claws', .26, p => { for (let i = 0; i < 3; i++) { p.struck('steel', 2300 + i * 430, .6, { dl: i * .018, rub: .06, d: .25 }); p.air(1900 + i * 500, .1, .7, { dl: i * .018, at: .6, edge: .8 }); } p.struck('brass', 2950, .22, { dl: .08, d: .35 }); }, .8, { rate: streak(.75) % 2 ? .86 : 1.08, takes: 4 }); },
+    sounds: {
+      // an angry cat the size of a fridge
+      leap({ take }) { take('claws leap', .6, p => { p.say('iau', [520, 920, 380], .42, 1, { rough: .7, breath: .4, size: 1.1 }); p.air(900, .4, .8, { at: .6, edge: .4 }); p.struck('brass', 2600, .3, { dl: .05, d: .5 }); }, 1, { takes: 3, wild: .07 }); },
+      // three tears in a row
+      flesh({ take }) { take('claws flesh', .35, p => { for (let i = 0; i < 3; i++) p.noise('bandpass', 2600 - i * 500, 700, .09, 1 - i * .15, { dl: i * .035, grain: 1800, q: 1.2 }); p.struck('flesh', 200, 1); p.struck('steel', 1900, .3, { d: .2 }); }, 1, { takes: 4, wild: .06 }, .6); },
+      // down a blackboard, briefly
+      wall({ take }) { take('claws wall', .45, p => { for (const [f, t] of [[1850, 0], [2420, .025], [3010, .05]]) p.tone('sawtooth', f, f * .72, .24, .4, { dl: t, flut: [47, .8], lp: 5200 }); p.struck('stone', 380, .8); p.drops('stone', 900, 4, .4, { dl: .1, gap: .05 }); }, .6, { takes: 3, wild: .07 }); },
+      whet({ take }) { take('claws whet', .35, p => { p.struck('steel', 2600, 1, { rub: .14, d: .3 }); p.noise('highpass', 4800, 7600, .14, .4, { a: .08 }); }, .8, { takes: 4, wild: .08 }); },
+    },
+    limits: { loud: .4, lim: [.06, 5], extra: 1.2, feel: 'blade' },
+    duel: 2, puff: { c: '#ffffff', d: '#ff3d8f', v: 13, n: 4, s: .18, life: .22, wide: 4, cd: .2 },
+  },
   // hold, sweep the view, let go: a satellite shaped like you know what carves along that line
   orbital: {
     cd: .9, kick: 5, shake: .06, punch: .2, range: 80, hit: 120, total: 520, boom: 7, power: true, charge: { full: 2.2, keep: .5 },

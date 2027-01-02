@@ -42,6 +42,8 @@ function watch(z, tick) {
   if (z.sk == 'under' && z.sp >= RUMBLING && v.sp < RUMBLING) { play('zombie_dig', { p }); ring(p, 2.2, .8, '#ffcb1f'); }
   v.sp = z.sp;
   if (!tick || !z.alive) return;
+  // it paws the ground, then tears up the street as it comes
+  if (z.sk == 'charge') for (let i = z.sp < .35 ? 1 : 3; i--;) bit('puff', p.x + rr(-1.2, 1.2), p.y + .25, p.z + rr(-1.2, 1.2), rr(-2, 2), rr(1, 3), rr(-2, 2), rr(.4, .9), .6, '#cbb89a', .8);
   if (z.sk == 'under' && z.sp >= RUMBLING && z.sp < .8) G.fx?.shake?.(Math.max(0, .12 - p.distanceTo(G.cam.position) / 150));
   // rings that show a move is coming, and how far it reaches
   else if ((z.sk == 'zap' || z.sk == 'pull') && G.time > v.next) {

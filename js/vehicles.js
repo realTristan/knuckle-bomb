@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { V, arr, clamp, lerp, rr, rng } from './core.js';
 import { toon } from './toon.js';
 import { FLOAT, WADE } from './world/water.js';
+import { less as calm } from './comfort.js';
 
 const PI = Math.PI, TAU = PI * 2, RESPAWN = 20, AWAY = 30, REACH = 4.6, RATE = 1 / 12;
 // armor: how much of each hit still reaches the rider. size: mesh scale. len, rad: two upright cylinders at +-len. seat: where the rider's feet go, in metres
@@ -35,7 +36,6 @@ let G, W = FLAT, mode = 'menu', now = 0;
 const list = [], shells = [], orders = new Map();
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), fwd = V(), side = V(), camAt = V(), Z = V(0, 0, 1);
 const q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const P = id => G.players.get(id);
 const ease = (x, to, k, dt) => x + (to - x) * (1 - Math.exp(-k * dt));
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -50,7 +50,7 @@ const say = (k, v, d = {}) => G.send('veh', { i: v.i, k, ...d });
 export function init(g) {
   G = g;
   G.vehicles = {
-    list, KINDS, of, hurt, drive, simulates, snapshot, restore,
+    list, KINDS, of, clear, hurt, drive, simulates, snapshot, restore,
     enter: p => ask(p), exit: p => leave(p), shore: v => !!W.map?.deep || !!shore(v), // from a boat on deep water one simply jumps in
     armor: id => { const v = of(id); return v ? KINDS[v.kind].armor : 1; },
     // take the parked ones of the map away, on this page
@@ -153,6 +153,8 @@ function drop(v) {
   G.scene.remove(v.m.g);
   v.m.mat.dispose();
 }
+// a mode keeps a place free: what is parked where at(p) says so goes away for this game
+function clear(at) { for (const v of [...list]) if (!v.driver && at(v.p)) drop(v); }
 export function reset(g, md) {
   mode = md;
   while (list.length) drop(list[0]);
@@ -238,7 +240,7 @@ function seat(v, id) {
   if (!p) return;
   p.jet = p.firing = false;
   if (v.kind == 'mech') { v.roarT = now + 1.1; v.combo = 0; play('mechdrop_roar', v.p, 1.4); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.4); }
-  play('tap', v.p, 1, .7);
+  play('clank', v.p, .6, .7);
   if (id != G.me) return;
   p.yaw = v.yaw;
   p.pitch = v.kind == 'chopper' ? -.12 : -.16;
@@ -366,7 +368,7 @@ function onVeh(d, from) {
       v.hp = Math.max(0, v.hp - d.hp);
       v.flash = 1;
       if (by) { v.lastBy = by.id; v.lastByT = now; }
-      play('hit', v.p, .7, .7);
+      play('clank', v.p, 1, .8);
       if (by?.id == G.me) {
         G.fx?.hitmark?.(false);
         if (d.hp >= 12 && !v.driver) G.fx?.pop?.('' + d.hp, V(v.p.x, v.p.y + v.K.h, v.p.z), 22, '#ffd9a8');
@@ -755,7 +757,7 @@ function walls(v, run, gas, dt) {
   stop(v, nb, bounce);
   if (v.v.x * nf.x + v.v.z * nf.z < -.01) v.v.x = v.v.z = 0; // caught in a corner
   if (into > 7) {
-    play('hit', v.p, clamp(into / 20, .3, 1), .5);
+    play('punch', v.p, clamp(into / 20, .3, 1), .7);
     v.leanV += rr(-2, 2);
     if (v.driver == G.me) G.fx?.shake?.(clamp(into * .012, 0, .3));
   }
@@ -818,7 +820,7 @@ function sail(v, p, o, dt) {
   const hit = Math.max(hull(v, 1, dt), hull(v, -1, dt));
   if (hit > 6 && v.bumpT < now) {
     v.bumpT = now + .25;
-    play('hit', v.p, clamp(hit / 18, .4, 1), .5);
+    play('punch', v.p, clamp(hit / 18, .4, 1), .7);
     v.leanV += rr(-3, 3); v.bounceV += 1.5;
     if (v.driver == G.me) { G.fx?.shake?.(clamp(hit * .012, 0, .3)); G.input?.rumble?.(.5, 100); }
   }
@@ -873,7 +875,7 @@ function fly(v, p, o, dt) {
   if (into <= 0) return;
   stop(v, v.nf, into > 9 ? 1.25 : 1);
   if (into > 9) {
-    play('hit', v.p, .9, .6);
+    play('punch', v.p, .9, .8);
     v.leanV += rr(-4, 4);
     if (p) hurt(v, into * 1.5, { by: p.id });
     if (p?.id == G.me) G.fx?.shake?.(.3);
@@ -965,25 +967,45 @@ function blast(v, p, at, r, dmg) { G.weapons?.explode?.(at, r, dmg, p.id, 'mech'
 // the mech hits everything around it (front -1) or only what is before it
 function strike(v, p, reach, front, dmg, iron, knock) {
   ahead(v.yaw, fwd);
+  let landed = 0;
   const inFront = (x, z, far) => front < 0 || x * fwd.x + z * fwd.z > far * front;
   for (const t of G.targets()) {
     if (!t.alive || t === p || of(t.id) || t.safe > G.time) continue;
     const x = t.p.x - v.p.x, y = t.p.y - v.p.y, z = t.p.z - v.p.z, far = Math.hypot(x, z);
     if (far > reach || y < -3 || y > 6 || !inFront(x, z, far)) continue;
-    G.rules?.hit?.(t, dmg, { by: p.id, w: 'mech', dir: V(x / (far || 1), .7, z / (far || 1)).normalize(), knock });
+    G.rules?.hit?.(t, dmg, { by: p.id, w: 'mech', dir: V(x / (far || 1), knock > 40 ? 1.2 : .8, z / (far || 1)).normalize(), knock });
+    landed++;
+    for (let i = 0; i < 6; i++) G.fx?.cube?.({ p: V(t.p.x, t.p.y + 1.6, t.p.z), v: V(x / (far || 1) * rr(6, 16) + rr(-4, 4), rr(3, 12), z / (far || 1) * rr(6, 16) + rr(-4, 4)), s: rr(.15, .4), c: i % 2 ? '#ffcb1f' : '#fff6e6', life: rr(.5, 1), g: 22, b: .4, fl: v.p.y });
   }
   for (const u of list) {
     const x = u.p.x - v.p.x, z = u.p.z - v.p.z, far = Math.hypot(x, z);
-    if (u !== v && !u.dead && far < reach + u.r && Math.abs(u.p.y - v.p.y) < 5 && inFront(x, z, far)) hurt(u, iron, { by: p.id, w: 'mech' });
+    if (u !== v && !u.dead && far < reach + u.r && Math.abs(u.p.y - v.p.y) < 5 && inFront(x, z, far)) { hurt(u, iron, { by: p.id, w: 'mech' }); landed++; }
   }
+  return landed;
 }
 // left, right, left, and the fourth with both: that one sends everything flying
 function punch(v, p) {
   const both = (v.combo = ((v.combo || 0) + 1) % 4) == 0;
-  strike(v, p, both ? 9.5 : 8, .3, both ? 70 : 40, both ? 220 : 120, both ? 52 : 28);
+  const landed = strike(v, p, both ? 9.5 : 8, .3, both ? 70 : 40, both ? 220 : 120, both ? 52 : 28);
   ahead(v.yaw, fwd);
   blast(v, p, a1.copy(v.p).addScaledVector(fwd, both ? 5.5 : 4.8).setY(v.p.y + 3.2 + clamp(p.pitch, -.6, .8) * 4), both ? 6 : 3.4, both ? 30 : 16);
-  if (p.id == G.me) { G.fx?.shake?.(both ? .6 : .25); G.input?.rumble?.(both ? 1 : .6, both ? 200 : 90); if (both) G.hitstop?.(.05); }
+  if (p.id != G.me) return;
+  G.fx?.shake?.(both ? .6 : .25); G.fx?.punch?.(both ? 1 : .45); G.input?.rumble?.(both ? 1 : .6, both ? 200 : 90);
+  if (landed) {
+    G.hitstop?.(both ? .07 : .035);
+    G.fx?.pop?.(both ? 'KABOOM' : ['Wham', 'Crunch', 'Bonk'][v.combo % 3], a1.copy(v.p).addScaledVector(fwd, 5).setY(v.p.y + 5), both ? 40 : 28, '#ffcb1f', true);
+  }
+}
+// what everybody sees when a fist arrives: a jet behind it, a shock in the air, the street flying up
+function smack(v, i, big) {
+  ahead(v.yaw, fwd);
+  side.set(-fwd.z, 0, fwd.x);
+  const s = i ? 1 : -1, x = v.p.x + fwd.x * 4.4 - side.x * s * 2, z = v.p.z + fwd.z * 4.4 - side.z * s * 2, y = v.p.y + 4.4;
+  for (let k = 0; k < 5; k++) G.fx?.puff?.({ p: V(x - fwd.x * (1 + k * .45), y, z - fwd.z * (1 + k * .45)), v: V(-fwd.x * rr(6, 14), rr(-1, 1), -fwd.z * rr(6, 14)), s: rr(.3, .7), heat: 1.9, c: '#ffb01f', c2: '#ff5a1f', life: rr(.12, .24), drag: 2 });
+  for (let k = 0; k < 6; k++) G.fx?.spark?.({ p: V(x, y, z), v: V(fwd.x * rr(10, 24) + rr(-9, 9), rr(-9, 9), fwd.z * rr(10, 24) + rr(-9, 9)), c: '#fff6e6', s: rr(.7, 1.4), line: 1.6, life: rr(.1, .22) });
+  G.fx?.ring?.(V(x, y, z), big ? 4.5 : 2.2, .22, '#fff6e6', 0);
+  for (let k = big ? 9 : 4; k--;) G.fx?.cube?.({ p: V(x + rr(-1, 1), v.p.y + .4, z + rr(-1, 1)), v: V(fwd.x * rr(4, 12) + rr(-4, 4), rr(7, 15), fwd.z * rr(4, 12) + rr(-4, 4)), s: rr(.2, .45), c: k % 2 ? '#8a6a44' : '#9aa2b8', life: rr(.7, 1.3), g: 24, b: .45, fl: v.p.y + .1 });
+  if (big) { G.fx?.ring?.(V(x, v.p.y + .2, z), 7, .35, '#ffb01f', 1); if (G.cam.position.distanceTo(v.p) < 25) G.fx?.shake?.(.2); }
 }
 // a swarm: ten missiles up from the shoulders, then down on whoever is in front
 function salvo(v, p, d) { v.salvo = { n: 10, t: 0, by: p.id, d: d.clone().normalize() }; play('mechdrop_swarm', v.p, 1.3); if (p.id == G.me) G.fx?.shake?.(.3); }
@@ -1067,7 +1089,7 @@ function bump(dt) {
       v.p.x += dx / l * move;
       v.p.z += dz / l * move;
       // it gives way the more they overlap, which feels like rubber
-      if (into > 0) { const q = into * k * Math.min(1, (gap * 22 + 3) * dt); v.v.x += dx / l * q; v.v.z += dz / l * q; if (into > 6 && v.bumpT < now) { v.bumpT = now + .3; play('hit', v.p, .9, .5); v.leanV += 2; } }
+      if (into > 0) { const q = into * k * Math.min(1, (gap * 22 + 3) * dt); v.v.x += dx / l * q; v.v.z += dz / l * q; if (into > 6 && v.bumpT < now) { v.bumpT = now + .3; play('punch', v.p, .9, .7); v.leanV += 2; } }
       W.fence?.(v); // pushed, but never off a road that has edges
     }
     for (const t of G.players.values()) {
@@ -1217,7 +1239,7 @@ function shoot(v, p, d, by, at = null, spot = null) {
   let s = shells.find(q => !q.on);
   if (!s) {
     if (shells.length > 39) return;
-    s = { g: G.assets.mesh('nukeB'), p: V(), v: V() };
+    s = { g: G.assets.mesh('warhead'), p: V(), v: V() };
     G.scene.add(s.g);
     shells.push(s);
   }
@@ -1226,7 +1248,7 @@ function shoot(v, p, d, by, at = null, spot = null) {
   s.p.copy(p);
   s.v.copy(d.clampLength(0, 90));
   s.g.visible = true;
-  s.g.scale.setScalar(tank ? .42 : spot ? .34 : .5);
+  s.g.scale.setScalar(tank ? 1.1 : spot ? .75 : .95);
   if (tank) {
     v.kick = 1;
     v.leanV += 1.5;
@@ -1388,6 +1410,8 @@ function stride(v, dt, sp) {
     const n = Math.floor(v.swing) % 4, t = v.swing % 1, mineNow = v.swing && (n == 3 || n % 2 == i);
     // straight out and longer than it should be, then back with a wobble
     const out = mineNow ? t < .3 ? t / .3 : Math.max(0, 1 - (t - .3) / .6) : 0;
+    // it has just got all the way out
+    if (dt && mineNow && t >= .3 && (before % 1 < .3 || Math.floor(before) != Math.floor(v.swing))) smack(v, i, n == 3);
     o.rotation.x = mineNow ? -1.65 * Math.min(1, out * 1.6) : Math.sin(walk + i * PI) * .35 * amp;
     o.rotation.z = 0;
     o.scale.y = 1 + out * (n == 3 ? 1.1 : .85);

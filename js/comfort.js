@@ -13,6 +13,11 @@ const COLOURS = {
   blue: ['#2fd0c0', '#ff9cc8', '#f0303a', '#1f62e0', '#ffa84a', '#ff4d4d', '#ffffff'],
 };
 const NAMES = ['hp', 'hp-mid', 'hp-low', 'team0', 'team1', 'foe', 'mark'];
+// less motion, asked for here or by the system. The screens import it, and see it change
+export let calm = false;
+// the same for who asks every frame
+export const less = { get matches() { return calm; } };
+const system = matchMedia('(prefers-reduced-motion: reduce)');
 export const kind = () => Object.hasOwn(COLOURS, G.save.data.set.blind) ? G.save.data.set.blind : 'off';
 
 // bigger text only as far as the window has room, so nothing meets
@@ -27,6 +32,8 @@ export function apply() {
   PAL.health = l.slice(0, 3); PAL.team = l.slice(3, 5); PAL.foe = l[5]; PAL.mark = l[6];
   PAL.blind = k != 'off';
   root.classList.toggle('cb', PAL.blind);
+  calm = system.matches || !!G.save.data.set.calm;
+  root.classList.toggle('calm', calm);
   const big = G.save.data.set.big;
   root.classList.toggle('big', big == '1' || big == '2');
   root.classList.toggle('bigger', big == '2');

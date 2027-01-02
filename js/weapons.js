@@ -206,6 +206,8 @@ const GO={
 for(const k in MORE)GO[k]=MORE[k].fire;
 Object.assign(kit,{bullet,spill,scatter,toss,kickBack,aimOf,after,rounds,swing,state,hitLook,wallLook,tight:p=>tight(p),plain});
 
+// a reload or a draw, told to everybody, or only the one holding it would know
+const tellAct=(p,w,k,t)=>G.send('act',{id:p.id,w,k,t:+clamp(t,0,10).toFixed(2)});
 // ---------- the trigger. Call it every frame while it is held
 const may=p=>p.alive&&!G.zombies?.isDown(p)&&G.mine(p)&&G.phase=='play'&&G.mode!='menu'&&!stuck(p)&&!riding(p)&&G.rules?.duel?.phase!='ready'&&!(p.giantT>G.time);
 function fire(p,d){
@@ -221,7 +223,7 @@ function fire(p,d){
   if(w=='boombox'&&G.audio?.beat>.3&&G.time-k.fired<.5)return false;     // wait for the drum, one beat at most
   if(D.clip&&!endless()&&(p.ammo[w]??clipOf(p))<=0){reload(p);return false}
   // held back until it is let go, see loose
-  if(D.charge){if(!k.pull){k.pull=G.time;D.aimStart?.(p,k);sound(w+'_charge',p.p,{own:p.id===G.me})}return false}
+  if(D.charge){if(!k.pull){k.pull=G.time;D.aimStart?.(p,k);sound(w+'_charge',p.p,{own:p.id===G.me});tellAct(p,w,'pull',D.charge.full+(D.charge.keep??.8))}return false}
   if(D.burst)k.left=D.burst[0];
   return shoot(p,d);
 }
@@ -256,6 +258,7 @@ function shoot(p,d,x){
   if(D.power){p.power=null;k.back=.55}
   else if(D.clip&&p.ammo[w]<=0&&!endless()&&!G.horror?.on){
     k.rel[w]=relOf(p)+D.cd*.6;
+    tellAct(p,w,'reload',k.rel[w]);
     if(self)after(p,Math.min(.25,D.cd*.6),p=>{if(p.w===w&&k.rel[w]>0)sound('reload',p.p,{own:true,vol:.8,w})});
   }
   return true;
@@ -281,8 +284,9 @@ function tell(k){
 }
 function reload(p){
   const D=DEFS[p?.w];if(!D?.clip||G.horror?.on)return;        // a gun found in Horror has only what is in it
+  if(G.zombies?.dry?.(p))return;
   const k=state(p);if(k.rel[p.w]>0||(p.ammo[p.w]??clipOf(p))>=clipOf(p))return;
-  k.rel[p.w]=relOf(p);k.left=k.pull=0;if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
+  k.rel[p.w]=relOf(p);k.left=k.pull=0;tellAct(p,p.w,'reload',k.rel[p.w]);if(p.id===G.me)sound('reload',p.p,{own:true,vol:.8,w:p.w});
 }
 function remoteShot(d,from){
   const p=G.players.get(d.id);if(!p||G.mine(p)||p.owner!==from&&from!==G.me)return;

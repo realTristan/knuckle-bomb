@@ -3,6 +3,7 @@ import { pic, BANANA, TICK, LOCK } from './locker.js';
 import { paint } from './names.js';
 import * as road from './road.js';
 import * as season from './season.js';
+import { calm } from './comfort.js';
 
 const el = (t, c, txt) => {
   const e = document.createElement(t);
@@ -73,7 +74,7 @@ export function row(box, G) {
     if (r == next) { const f = el('i', 'gl-prog'); f.style.width = Math.min(100, got / r.at * 100) + '%'; b.append(f); }
     b.onclick = () => {
       // not there yet: a shake of the head
-      if (!yours) return void (matchMedia('(prefers-reduced-motion: reduce)').matches || b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 220));
+      if (!yours) return void (calm || b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 220));
       d[slot] = r.key;
       G.save.write();
       G.locker?.wear?.(false);

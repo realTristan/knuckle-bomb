@@ -11,6 +11,7 @@ import * as look from './zombies/look.js';
 import * as hud from './zombies/hud.js';
 import * as bosses from './zombies/bosses.js';
 import * as shop from './zombies/shop.js';
+import * as hard from './zombies/hardcore.js';
 import * as secret from './zombies/secret.js';
 import * as moves from './zombies/moves.js';
 import { levelNow } from './rules.js';
@@ -35,7 +36,7 @@ const fromHost = from => from === G.me || G.net?.hostId == null || G.net.rules(f
 const rules = () => G.isHost && !G.net?.settling && G.phase == 'play';
 const isDown = p => !!D && p.id in D.down;
 const standing = p => p.alive && !isDown(p);
-const fresh = () => ({ wave: 0, phase: 'wait', at: 0, until: 0, todo: 0, down: {}, lift: {}, splats: {}, shots: [], waitT: 0, spawnT: 0 });
+const fresh = () => ({ wave: 0, phase: 'wait', at: 0, until: 0, todo: 0, down: {}, lift: {}, used: {}, splats: {}, shots: [], waitT: 0, spawnT: 0 });
 
 // ---------- the list ----------
 // players and zombies in one array, for whatever looks for a target. Filled again only between frames and on news
@@ -198,13 +199,14 @@ function pop(z, reached) {
   }
   if (z.alive) { z.by = z.w = null; kill(z); }
 }
-const pay = (id, why) => G.rules.addScore(id, PAYS[why], why);
+const pay = (id, why) => G.rules.addScore(id, PAYS[why] * (hard.on() ? hard.PAY : 1), why);
 function onDie(d, from) {
   if (!on() || !fromHost(from)) return;
   const z = byId.get(d.id);
   if (!z && !rules()) return;
   if (z?.alive) { z.alive = false; z.hp = 0; z.act = 'dead'; z.actT = G.time; }
   moves.died(d);
+  hard.died(d, KINDS[d.k]);
   if (rules()) bosses.died(d);
   bosses.beaten(d, D.wave);
   if (rules() && KINDS[d.k].boss) for (const q of people()) pay(q.id, 'zchief');
@@ -264,6 +266,7 @@ function onUp(d, from) {
   if (!on() || !fromHost(from) || !p || standing(p)) return;
   // also somebody who had just bled out on this screen: what the host says counts
   rise(p, UP_HP);
+  D.used[p.id] = true;
   p.alive = true;
   p.safe = G.time + 1.5;
   shock(p);
@@ -276,12 +279,14 @@ function fallen(dt) {
     p.eye = LOW;
     p.firing = false;
     let by = null;
-    for (const q of G.players.values()) {
+    // Hardcore: one lift a wave, and no coming back before the break
+    const spent = hard.on() && D.used[id];
+    if (!spent) for (const q of G.players.values()) {
       if (q !== p && !q.dummy && standing(q) && q.p.distanceTo(p.p) < REACH && Math.abs(q.p.y - p.p.y) < 2) { by = q.id; break; }
     }
     D.lift[id] = clamp((D.lift[id] || 0) + (by ? dt : -dt) / LIFT, 0, 1);
     if (D.lift[id] >= 1) { if (rules()) G.send('zup', { id, by }); }
-    else if (!by && G.time - D.down[id] > BLEED) { rise(p, 0); p.alive = false; p.backAt = G.time + BACK; }
+    else if (!by && G.time - D.down[id] > BLEED) { rise(p, 0); p.alive = false; p.backAt = hard.on() ? 0 : G.time + BACK; }
   }
 }
 // bled out is not out for the whole wave: back after a while
@@ -308,11 +313,17 @@ function fly() {
     D.shots.splice(i, 1);
     if (q.k == 'case') { moves.land(q); continue; }
     if (q.k == 'car') {
-      if (rules()) brain.splash(A.copy(q.to).setY(q.to.y + 1), 3.6, 34, 22);
+      if (rules()) {
+        brain.splash(A.copy(q.to).setY(q.to.y + 1), 3.6, 34, 22);
+        // the car blows up and takes blocks with it. The harm is the splash above
+        G.weapons?.explode?.(A, 3.2, 0, null, 'mechwreck');
+      }
       G.fx?.shake?.(.4);
       continue;
     }
     const rock = q.k == 'rock';
+    // a boulder breaks what it lands on
+    if (rock && rules()) G.send('boom', { p: arr(q.to), r: 2.2, w: 'zsmash', by: null, s: Math.random() * 1e9 | 0 });
     if (rules()) brain.splash(A.copy(q.to).setY(q.to.y + 1), rock ? 2.8 : 2, rock ? 28 : KINDS.spitter.dmg, rock ? 16 : 5);
   }
 }
@@ -332,15 +343,17 @@ function choose(g) {
 function onBreak(d, from) {
   if (!on() || !fromHost(from) || G.phase != 'play' || d.n <= D.wave && D.phase != 'wait') return;
   Object.assign(D, { phase: 'break', wave: d.n, at: G.time, until: d.until, todo: 0 });
+  D.used = {};
   for (const p of people()) {
-    if (isDown(p)) rise(p, p.maxHp);
+    if (isDown(p)) rise(p, hard.on() ? p.maxHp / 2 : p.maxHp);
     p.backAt = 0;
     if (!p.alive) { if (G.mine(p)) G.rules.respawn(p); }
-    else p.hp = p.maxHp;
+    else if (!hard.on()) p.hp = p.maxHp;
     if (d.n > 1 && rules()) pay(p.id, 'zwave');
   }
   if (!areas.onBreak(D, rules()) && d.n > 1 && rules()) supply(d.n);
   shop.onBreak(d.n);
+  hard.onBreak(d.n);
   secret.onBreak();
   if (d.n == 1 && rules()) secret.start();
 }
@@ -433,7 +446,7 @@ function glide(z, dt) {
 function snapshot() {
   if (!on()) return null;
   const { wave, phase, at, until, todo, survived = 0, boss = false } = D;
-  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, goo: moves.puddles(), shop: shop.snapshot(), secret: secret.snapshot(), l: packed() };
+  return { wave, phase, at, until, todo, survived, boss, down: { ...D.down }, splats: { ...D.splats }, goo: moves.puddles(), used: { ...D.used }, hard: hard.snapshot(), shop: shop.snapshot(), secret: secret.snapshot(), l: packed() };
 }
 function restore(s) {
   if (!on() || !s || typeof s != 'object' || !PHASES.includes(s.phase) || !Number.isInteger(s.wave) || s.wave < 0 || s.wave > 999) return;
@@ -449,7 +462,9 @@ function restore(s) {
   take(Array.isArray(s.l) ? s.l.slice(0, MOST * 2) : []);
   for (const z of list) { z.p.copy(z.to); z.from.copy(z.to); z.yaw = z.yawTo; }
   moves.puddles(s.goo);
+  for (const p of people()) if (s.used && Object.hasOwn(s.used, p.id)) D.used[p.id] = true;
   shop.restore(s.shop);
+  hard.restore(s.hard);
   secret.restore(s.secret);
   areas.sync(D);
 }
@@ -463,6 +478,7 @@ function clear() {
   moves.clear();
   areas.clear();
   shop.clear();
+  hard.clear();
   secret.clear();
   bosses.clear();
   next = 1;
@@ -476,7 +492,8 @@ export function init(g) {
   G = g;
   G.zombies = {
     get on() { return on(); }, get s() { return D; }, list, targets, get: id => byId.get(id), make: (kind, at) => make(next, kind, at), hit, status, snapshot, restore, clear,
-    isDown, settle, putBack, wants: shop.wants,
+    isDown, settle, putBack, wants: p => hard.wants(p) || shop.wants(p),
+    get hardcore() { return hard.on(); }, dry: p => hard.dry(p), reserve: p => hard.reserve(p),
     get left() { return D ? D.todo + alive() : 0; },
   };
   brain.init(G, { list, standing, gate, spot, pop, hit, hold, shut: areas.shut,
@@ -489,6 +506,7 @@ export function init(g) {
   areas.init(G);
   const api = { on, rules, fromHost, standing, people, hold, status, hit, alive, list, D: () => D, make: (kind, at) => make(next, kind, at) };
   shop.init(G, api);
+  hard.init(G, api);
   secret.init(G, api);
   bosses.init(G, api);
   for (const [t, f] of Object.entries({ zbreak: onBreak, zwave: onWave, zover: onOver, zdown: onDown, zup: onUp, zdie: onDie, zhit: onHit, zs: onState, zspit: onSpit, hurt: onHurt, zbite: brain.onBite })) G.on(t, f);
@@ -498,6 +516,8 @@ export function init(g) {
     if (!D) return;
     for (const k of ['down', 'lift', 'splats']) if (from in D[k]) { D[k][to] = D[k][from]; delete D[k][from]; }
     shop.rename(from, to);
+    hard.rename(from, to);
+    if (D.used && from in D.used) { D.used[to] = D.used[from]; delete D.used[from]; }
     for (const z of list) { if (z.by === from) z.by = to; if (z.burnBy === from) z.burnBy = to; }
   });
 }
@@ -506,6 +526,7 @@ export function reset() {
   hud.reset();
   areas.reset();
   shop.reset();
+  hard.reset();
   secret.reset();
   bosses.reset();
 }
@@ -530,6 +551,7 @@ export function update(g, dt) {
   hud.update(G.raw || 0);
   areas.update();
   shop.update(G.phase == 'play' ? dt : 0);
+  hard.update(G.phase == 'play' ? dt : 0);
   secret.update();
   bosses.update();
 }

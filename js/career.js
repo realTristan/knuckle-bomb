@@ -5,9 +5,9 @@ import { turning, stopGuns, drawGuns } from './turning.js';
 import * as ranks from './ranks.js';
 import { themeOf } from './season.js';
 import * as stats from './stats.js';
+import { calm } from './comfort.js';
 const { RANKS, SKINS, rankOf } = ranks;
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LATE = 40, LEAVE = 60, WAIT = .5, COUNT = 1.2;
 let G, page, sw;
 const data = () => G.save.data;
@@ -67,7 +67,7 @@ function counts() {
       ['Normal match', ...['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((n, i) => [n, w.places[i]])],
       ['1v1', ['Win', w.win], ['Lose', w.loss]],
       ['Horror', ['Win half your rounds', w.horror], ['Lose', 0]],
-      ['Extras', ['Each win in a row', 'up to +15'], ['Zombies', 'No points'], ['Practice', 'No points']],
+      ['Extras', ['Each win in a row', 'up to +15'], ['Special matches', 'No points'], ['Tournaments', 'No points'], ['Zombies', 'No points'], ['Practice', 'No points']],
     ].map(([name, ...rows]) => {
       const c = el('div', 'ccard'), l = el('ul');
       l.append(...rows.map(([t, n]) => { const li = el('li'); li.append(el('span', '', t), el('b', n < 0 ? 'less' : n === 0 || n == 'No points' ? 'none' : '', typeof n == 'number' ? signed(n) : n)); return li; }));

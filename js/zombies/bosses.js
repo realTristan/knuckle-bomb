@@ -159,12 +159,12 @@ function onBoss(d, from) {
   } else if ((d.k == 'car' || d.k == 'lob') && d.p && d.aim) {
     const a = V(...d.p);
     push({ k: d.k == 'car' ? 'car' : 'goo', from: a, to: V(...d.aim), p: a.clone(), at: G.time, t: Math.max(.1, d.t || 1) });
-    if (d.k == 'car') { G.fx?.ring?.(V(d.aim[0], d.aim[1] + .1, d.aim[2]), 3.6, d.t || 1, '#ff5a3c', 1); G.audio?.play?.('zombie_throw', { p: a, pitch: .55 }); }
+    if (d.k == 'car') { G.fx?.ring?.(V(d.aim[0], d.aim[1] + .1, d.aim[2]), 3.6, d.t || 1, '#ff5a3c', 1); G.audio?.play?.('zombie_throw', { p: a, pitch: .55 }); } else G.audio?.play?.('zombie_spit', { p: a, vol: .8 });
   } else if (d.k == 'shot' && d.p && d.aim) {
     const a = V(...d.p);
     G.fx?.tracer?.(a, V(...d.aim), '#8feaff', 1.1);
     G.fx?.puff?.({ p: a, s: .4, life: .14, heat: 1.5 });
-    G.audio?.play?.('zombie_tin', { p: a, vol: .6, pitch: 1.4 });
+    G.audio?.play?.(z?.mw || 'pistol', { p: a, vol: .6 });
   } else if (d.k == 'raise' && Array.isArray(d.l)) {
     for (const p of d.l) {
       G.fx?.ring?.(V(p[0], p[1] + .15, p[2]), 3, .7, '#dff6ff', 1);

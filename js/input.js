@@ -318,6 +318,7 @@ function pollPad(play) {
     pad.was[i] = on;
     any ||= on;
     if (hit && i == 9 && G.screen == 'pause') { G.setScreen(null); return; }
+    if (hit && !play && G.screen) { padMenu(i); continue; }
     if (!hit || !play) continue;
     if (PADTAP[i]) tap[PADTAP[i]] = true;
     if (i == 2) tap.reload = true;
@@ -325,7 +326,28 @@ function pollPad(play) {
     if (i == 14) cycle(-1);
     if (i == 9) { pause(); play = false; }
   }
+  if (!play && G.screen) {
+    const push = Math.abs(pad.x) > .6 ? (pad.x > 0 ? 15 : 14) : Math.abs(pad.y) > .6 ? (pad.y > 0 ? 12 : 13) : 0;
+    if (push && push != pad.push) padMenu(push);
+    pad.push = push;
+  }
   if (any) pad.on = G.input.pad = true;
+}
+// menus listen to keys, so a pad presses those
+const PADKEY = { 1: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+function padMenu(i) {
+  const e = document.activeElement || document.body, none = e == document.body;
+  if (i == 0 && !none) return e.click();
+  const code = i == 0 ? 'ArrowDown' : PADKEY[i];
+  if (!code) return;
+  // a slider does not move for a made up key
+  if (e.type == 'range' && (i == 14 || i == 15)) {
+    i == 15 ? e.stepUp() : e.stepDown();
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  e.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }));
 }
 function rumble(v = .5, ms = 120) {
   if (!pad.on || pad.i < 0) return;

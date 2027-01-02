@@ -3,6 +3,7 @@
 import { MAPS, DRAW, NAMES, picOf } from './maps/list.js';
 import { KINDS, fits } from './variants/list.js';
 import { icon } from './icons.js';
+import { paint } from './names.js';
 
 const OWN = { match: 'Normal match', ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.name])), horror: 'Horror', zombie: 'Zombies', cup: 'Tournament' };
 const TICK = icon('tick', '');
@@ -31,6 +32,7 @@ function lobby(r) {
   const m = modeOf(r), me = r.people.find(p => p.me), mine = !!me && G.net.ready(me.id);
   set(modeBtn.firstChild, 'textContent', OWN[m]);
   set(modeBtn, 'disabled', !r.host);
+  if (r.host) delete modeBtn.dataset.tip; else modeBtn.dataset.tip = 'The host picks the mode';
   set(modeBtn.lastChild, 'hidden', !r.host);
   readyBtn.setAttribute('aria-pressed', mine);
   set(readyBtn.lastChild, 'textContent', mine ? 'Ready!' : 'Ready');
@@ -148,7 +150,9 @@ function results() {
   who.replaceChildren(...people.map((p, i) => {
     const li = el('li', ready[i] ? 'pt-ok' : p.id === chief ? 'pt-host' : ''), tickmark = el('i');
     tickmark.innerHTML = TICK;
-    li.append(el('span', '', p.id === G.me ? 'You' : p.name), tickmark);
+    const name = el('span', '', p.id === G.me ? 'You' : p.name);
+    if (p.id !== G.me && !ready[i]) paint(name, p.look, '');
+    li.append(name, tickmark);
     return li;
   }));
 }

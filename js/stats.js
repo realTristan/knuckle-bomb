@@ -16,17 +16,19 @@ export function clean(s) {
     if (Array.isArray(m) && int(m[0])) { modes[k] = [int(m[0]), Math.min(int(m[1]), int(m[0])), int(m[2])]; }
   }
   const wave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.wave?.[k], 999)]));
-  return { secs: int(s?.secs, 1e9), kills: int(s?.kills), deaths: int(s?.deaths), far: int(s?.far, FARTHEST), zkills: int(s?.zkills), zmost: int(s?.zmost), wave, modes };
+  const hwave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.hwave?.[k], 999)]));
+  return { secs: int(s?.secs, 1e9), kills: int(s?.kills), deaths: int(s?.deaths), far: int(s?.far, FARTHEST), zkills: int(s?.zkills), zmost: int(s?.zmost), wave, hwave, modes };
 }
 // the game open in two tabs: no number gets smaller
 export function merge(mine, other) {
   const a = clean(mine.stats), b = clean(other);
   for (const k of ['secs', 'kills', 'deaths', 'far', 'zkills', 'zmost']) { a[k] = Math.max(a[k], b[k]); }
-  for (const k in a.wave) { a.wave[k] = Math.max(a.wave[k], b.wave[k]); }
+  for (const k in a.wave) { a.wave[k] = Math.max(a.wave[k], b.wave[k]); a.hwave[k] = Math.max(a.hwave[k], b.hwave[k]); }
   for (const k in b.modes) { a.modes[k] = b.modes[k].map((n, i) => Math.max(n, a.modes[k]?.[i] || 0)); }
   mine.stats = a;
 }
-const saved = () => G.save.data.stats ||= clean();
+// a save from before Hardcore has no records of it yet
+const saved = () => { const s = G.save.data.stats ||= clean(); s.hwave ||= clean().hwave; return s; };
 
 // ---------- counting ----------
 let run = { zombies: 0, told: false, record: false, over: true, first: 0 };
@@ -52,8 +54,9 @@ function onZombie({ by }) {
 // a wave is held when the next break starts
 function onHeld(waves) {
   if (G.mode != 'zombie' || !counts() || waves < 1) { return; }
-  const s = saved(), k = level(), had = Math.max(...Object.values(s.wave));
-  if (waves > (s.wave[k] || 0)) { s.wave[k] = waves; }
+  // Hardcore has records of its own
+  const s = saved(), k = level(), of = G.zombies?.hardcore ? s.hwave : s.wave, had = Math.max(...Object.values(of));
+  if (waves > (of[k] || 0)) { of[k] = waves; }
   if (waves <= had) { return; }
   run.record = true;
   G.save.write();
@@ -71,6 +74,8 @@ function onOver() {
   G.save.write();
 }
 export const isRecord = () => run.record;
+// [normal, Hardcore], over all three kinds of bots
+export const bests = () => [saved().wave, saved().hwave].map(w => Math.max(0, ...Object.values(w || {})));
 
 // ---------- the page ----------
 const el = (tag, name, text) => {
@@ -101,6 +106,12 @@ function zombies(s) {
   const levels = el('div', 'st-levels');
   levels.append(...LEVELS.map(([k, name]) => fact(s.wave[k] ? String(s.wave[k]) : '0', name)));
   row.append(big, levels);
+  const hard = Math.max(0, ...Object.values(s.hwave));
+  if (hard) {
+    const e = el('div', 'st-big st-hard');
+    e.append(el('b', '', String(hard)), el('span', '', 'Hardcore'));
+    big.after(e);
+  }
   const facts = el('div', 'st-facts');
   facts.append(fact(num(s.zkills), 'Zombies killed'), fact(num(s.zmost), 'Most in one game'));
   const e = card('Zombies', row, facts);

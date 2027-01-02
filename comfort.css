@@ -57,3 +57,7 @@ html.cb .h-bl.low{background:repeating-linear-gradient(45deg,#231a3af2 0 10px,#6
 html.cb .fighter .bar.low i,html.cb .z-man .bar.low i,html.cb .z-boss .bar i{background-image:repeating-linear-gradient(45deg,transparent 0 5px,#0007 5px 9px)}
 html.cb .heads .hurt{outline:3px dashed var(--foe);outline-offset:1px;border-radius:8px}
 html.cb #feed li.me{box-shadow:inset 0 0 0 3px #fff}
+
+/* Less motion: what the system setting does (end of style.css), for the one in the game */
+html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+html.calm .gl-fall{display:none}html.calm .nick{animation:none!important}

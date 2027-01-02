@@ -96,7 +96,7 @@
 @media(max-height:520px){.rkhead .face{width:46px;height:46px}.rankbox{gap:6px}.rankbox li{font-size:14px}
 .career{padding:14px 20px}.career .scroll{gap:10px}.you>span{width:46px;height:46px}.you{padding:10px 16px}.you>div{gap:6px}.you .bar{height:12px}.you p{font-size:14px}.you h3{font-size:18px}.ladder{gap:7px}.ladder li{padding:6px 2px;gap:3px}.ladder .face{width:40px}.ladder b{font-size:13px}.ladder .pic{width:min(100%,62px)}.run{padding:7px 8px;gap:4px}.run h3{font-size:13px}.run b{font-size:20px}}
 .took{display:none;position:relative;align-items:center;gap:9px;padding:8px 14px}:is(.undead,.haunted,.duelling) .took{display:flex}.took b{font:400 20px/1 var(--big)}.took .ico{width:22px;height:22px}.took .gain{right:100%;top:50%;margin:-10px 12px 0 0}
-.took .ico{color:var(--yel)}
+.took .ico{color:var(--yel)}#hud.other .took{display:flex}
 .rkhead .why{font-size:15px;color:var(--dim)}
 .info .where{font-size:16px;color:#e6def8}
 .ranks .nr{display:flex;align-items:center;gap:8px;min-width:0}.ranks .nr .bdg{width:24px;height:24px;flex:none}.ranks .nr .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}

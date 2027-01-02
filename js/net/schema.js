@@ -3,7 +3,7 @@ import{KEYS as VARIANTS}from'../variants/list.js';
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL=18;
+export const PROTOCOL=19;
 import{GOALS,RULE_IDS}from'../options.js';
 import{SKIES,DRAWN}from'../weather.list.js';
 import{MAPS}from'../maps/list.js';
@@ -63,6 +63,8 @@ export const EVENTS={
  brings:shape({id,l:list(key,24)}),
  pow:shape({i:int(0,4),id:nul(id),g:nul(one(KINDS)),k:one(KINDS),p:pos,t:num(0,30)}),
  emote:shape({id,k:or(int(0,15),key)}),
+ // a reload or a drawn bow, so others see and hear it: t = seconds it takes, or may be held
+ act:shape({id,w:weapon,k:one(['reload','pull']),t:num(0,10)}),
  // js/guns/h.js: a block put by the wall gun (c = its cell), one shot to bits, and a decoy that somebody (id) popped
  hput:shape({id,c:int(0,999999)}),
  hbrk:shape({id,c:int(0,999999)}),
@@ -89,7 +91,7 @@ export const EVENTS={
  over:shape({win:opt(list(id,8)),team:opt(int(-1,1)),ranks:list(shape({id,score:num(-1000,10000),splats:int(0,10000),deaths:int(0,10000),bot:opt(bool),look:opt(look)}),8)}),
  vteam:shape({a:list(id,8),b:list(id,8)}),vpoint:shape({t:int(0,1),n:int(0,9999)}),vx:shape({w:key,d:vmsg}),vq:shape({w:key,d:vmsg}),
  rematch:shape({s:opt(seed)}),
- duelround:shape({n:int(1,40),seed,at:time,rule:opt(one(RULE_IDS))}),
+ duelround:shape({n:int(1,40),seed,at:time,rule:opt(one(RULE_IDS)),hardcore:opt(bool)}),
  // a 1v1 is over and this one wants another
  dagain:shape({id}),
  // where a remote duck is, ten times a second, see js/guns/i.js
@@ -118,6 +120,8 @@ export const EVENTS={
  zs:shape({t:int(0,5000),l:list(tuple(int(1,1e6),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,63),int(0,2047)),32)}),
  zspit:shape({id,p:pos,aim:pos,t:num(0,8),rock:bool}),
  zpop:shape({p:pos}),
+ zstock:shape({c:list(int(0,9),40),l:list(list(num(-1000,10000),5),12),got:opt(shape({id,k:int(0,2)}))}),
+ zneed:shape({id,v:int(0,2)}),
  zstomp:shape({p:pos}),
  zbag:shape({p:pos,aim:pos,t:num(0,8)}),
  zpull:shape({id,to:id}),
@@ -137,16 +141,16 @@ export const EVENTS={
  // a tournament, see js/cup.js: who was drawn where, who won so far, and what happens now
  cup:shape({l:list(id,8),w:list(id,7),k:one(['draw','fight','done']),at:time,n:int(0,1e6)}),
 };
-export const HOST_ONLY=new Set(['den','vteam','vpoint','vx','score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp','zbag','zpull','zzap','prop','shopgun','ballot','cup','wagon','zbought','zsec','zboss']);
+export const HOST_ONLY=new Set(['den','zstock','vteam','vpoint','vx','score','rebuild','chaos','chaosgo','chaosend','nana','crate','golden','over','take','pow','rematch','duelround','duelend','hround','hhit','hend','hitem','hdo','zbreak','zwave','zover','zdown','zup','zdie','zbite','zs','zspit','zpop','zstomp','zbag','zpull','zzap','prop','shopgun','ballot','cup','wagon','zbought','zsec','zboss']);
 // what only exists in one kind of room
 export const MATCH_ONLY=new Set(['vteam','vpoint','vx','vq','chaos','chaosgo','chaosend','nana','crate','golden','take','pow','veh','spawn','over','rematch','brings','shopgun']),DUEL_ONLY=new Set(['duelround','duelend','dagain']);
 // Horror has its own, and a few that are good everywhere
-export const ZOMBIE_ONLY=new Set(['zbreak','zwave','zover','zdown','zup','zdie','zbite','zhit','zs','zspit','zpop','zstomp','zbag','zpull','zzap','zbuy','zbought','zuse','zsec','zboss']);
+export const ZOMBIE_ONLY=new Set(['zstock','zneed','zbreak','zwave','zover','zdown','zup','zdie','zbite','zhit','zs','zspit','zpop','zstomp','zbag','zpull','zzap','zbuy','zbought','zuse','zsec','zboss']);
 // what a match has and Zombies has not: nobody hurts anybody there, and no event comes by
 export const NOT_ZOMBIE=new Set(['hit','die','chaos','chaosgo','chaosend','nana','golden','duelround','duelend','dagain']);
-export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','slap','slam','brk','rematch','prop','phit','say','wagon','hput','hbrk','hpop']);
+export const HORROR_ONLY=new Set(['hround','hswing','hhit','hend','hitem','hdo','huse','hshot']),HORROR_TOO=new Set(['shot','boom','score','over','rebuild','emote','act','slap','slam','brk','rematch','prop','phit','say','wagon','hput','hbrk','hpop']);
 // which field names the player that the sender must own
-export const ACTOR={denuse:'id',drone:'id',dagain:'id',shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id',phit:'id',say:'id',vote:'id',zbuy:'id',zuse:'id',hput:'id',hbrk:'id',hpop:'id'};
+export const ACTOR={denuse:'id',drone:'id',dagain:'id',shot:'id',hit:'by',hurt:'id',die:'id',spawn:'id',status:'id',emote:'id',act:'id',brings:'id',boom:'by',hswing:'id',huse:'id',hshot:'id',zhit:'id',phit:'id',say:'id',vote:'id',zbuy:'id',zneed:'id',zuse:'id',hput:'id',hbrk:'id',hpop:'id'};
 
 // control messages of the net module itself
 const score3=[num(-1000,10000),int(0,10000),int(0,10000)];
@@ -154,7 +158,7 @@ const row=tuple(id,bool,name,look,...score3);                        // id, bot,
 const json=(max)=>x=>plain(x,{n:max},0);
 const mapId=one([...MAPS,'den']);
 export const LEVELS=['easy','medium','hard'];                       // how good the bots of a room are
-const opts=shape({ups:bool,pows:bool,strk:bool,wild:bool,goal:x=>GOALS.includes(x)?x:undefined,sky:opt(one(SKIES)),kind:opt(one(['',...VARIANTS])),rule:opt(one(RULE_IDS))});   // see js/options.js
+const opts=shape({ups:bool,pows:bool,strk:bool,wild:bool,goal:x=>GOALS.includes(x)?x:undefined,sky:opt(one(SKIES)),kind:opt(one(['',...VARIANTS])),rule:opt(one(RULE_IDS)),hardcore:opt(bool)});   // see js/options.js
 export const CONTROL={
  hi:shape({v:int(0,999),n:name,look,rank:opt(int(0,7)),view:opt(bool)}),   // view: only watching, see net.js
  look,

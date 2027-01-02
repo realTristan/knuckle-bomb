@@ -447,7 +447,10 @@ function wish(p, b) {
   if (o.at && p.p.distanceTo(o.at.p) < 40 && sees(p, o.at)) b.seen.set(o.at.id, G.time);
   if (!G.variant.weapon) weaponFor(p, b, foe ? p.p.distanceTo(foe.p) : 30);
   if (p.power && foe && !WEAPONS[p.w]?.power && visible(b, foe.id) && o.fire !== false && Math.random() < .03) G.weapons.power?.(p);
-  if (o.go) { if (b.goal != 'go' || G.time > b.goalT || flat(b.goalP, o.go) > 1.5 || Math.abs(b.goalP.y - o.go.y) > 2) aimFor(p, b, 'go', o.go.x, o.go.y, o.go.z, 2.5); }
+  // a power up on the way is taken, whatever the kind of game asks for
+  const up = !p.golden && powerFor(p, 11 * level().ups);
+  if (up && Math.abs(up.y - p.p.y) < 4) { if (b.goal != 'crate' || G.time > b.goalT) aimFor(p, b, 'crate', up.x, up.y, up.z, 2.5); }
+  else if (o.go) { if (b.goal != 'go' || G.time > b.goalT || flat(b.goalP, o.go) > 1.5 || Math.abs(b.goalP.y - o.go.y) > 2) aimFor(p, b, 'go', o.go.x, o.go.y, o.go.z, 2.5); }
   else if (b.goal != 'roam' || G.time > b.goalT) wander(p, b, 'roam', n => Math.hypot(n.x - p.p.x, n.z - p.p.z) * .3, 4);
   return true;
 }

@@ -8,13 +8,16 @@ export const SWITCHES = {
   pows: ['Power ups', ['match', 'zombie']],
   strk: ['Streak items', ['match', 'zombie']],
   wild: ['Surprise events', ['match']],
+  // off until picked, all the others start on. The third is the line under the name
+  hardcore: ['Hardcore', ['zombie'], 'Limited ammo, no healing, 2x bananas'],
 };
+const OFF = ['hardcore'];
 export const GOALS = [75, 150, 300], LONG = { 75: 200, 150: 300, 300: 600 }; // bananas to win, and seconds at most
 // which weapons a 1v1 with friends or a bot is fought with. Never for a random one online
 export const RULES = [['all', 'All'], ['melee', 'Melee'], ['sniper', 'Sniper'], ['onehit', 'One hit'], ['rockets', 'Rockets']];
 export const RULE_IDS = RULES.map(r => r[0]);
-export const FULL = { ups: true, pows: true, strk: true, wild: true, goal: 150, sky: 'mix', rule: 'all', kind: '' };
-export const clean = o => ({ ...Object.fromEntries(Object.keys(SWITCHES).map(k => [k, o?.[k] !== false])), goal: GOALS.includes(o?.goal) ? o.goal : 150, sky: SKIES.includes(o?.sky) ? o.sky : 'mix', rule: RULE_IDS.includes(o?.rule) ? o.rule : 'all', kind: Object.hasOwn(KINDS, o?.kind) ? o.kind : '' });
+export const FULL = { ups: true, pows: true, strk: true, wild: true, goal: 150, sky: 'mix', rule: 'all', kind: '', hardcore: false };
+export const clean = o => ({ ...Object.fromEntries(Object.keys(SWITCHES).map(k => [k, OFF.includes(k) ? o?.[k] === true : o?.[k] !== false])), goal: GOALS.includes(o?.goal) ? o.goal : 150, sky: SKIES.includes(o?.sky) ? o.sky : 'mix', rule: RULE_IDS.includes(o?.rule) ? o.rule : 'all', kind: Object.hasOwn(KINDS, o?.kind) ? o.kind : '' });
 // what a mode does not have stays as it always was
 export const forMode = (o, mode) => {
   const c = clean(o), out = { ...FULL };

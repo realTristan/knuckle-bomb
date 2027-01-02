@@ -4,6 +4,7 @@ import { MORE } from './guns/index.js';
 import { BANANA, TICK } from './locker.js';
 import * as road from './road.js';
 import * as goals from './goals.js';
+import { calm } from './comfort.js';
 import { icon } from './icons.js';
 
 const el = (t, c, txt) => {
@@ -15,7 +16,6 @@ const el = (t, c, txt) => {
 const svg = (t, html, c) => { const e = el(t, c); e.innerHTML = html; return e; };
 const TARGET = '<svg viewBox="0 0 32 32" aria-hidden="true" stroke="#1c1230" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><circle cx="15" cy="17" r="12.500" fill="#ee2f78"/><circle cx="15" cy="17" r="8" fill="#fff6e6"/><circle cx="15" cy="17" r="3.500" fill="#ee2f78"/><path d="M15 17 25 7" fill="none" stroke-width="3"/><path d="M23 9V3l4 2.500L30 5l-2 4 1 2z" fill="#ffcb1f"/></svg>';
 const CROSS = icon('cross');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let G, panel, btn, line, done = [], said = 0;
 const data = () => G.save.data;

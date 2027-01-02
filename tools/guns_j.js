@@ -1,4 +1,4 @@
-// Weapon pack j: the big streak items. What you hold, the banana satellite, the ghost train, the twister and the mech. Same toolbox as parts.js.
+// Weapon pack j: the back scratcher (claws) and the big streak items. What you hold, the banana satellite, the ghost train, the twister and the mech. Same toolbox as parts.js.
 const PACK=(()=>{
  const{cos,sin,PI}=Math;
  const RED='#e3271c',BAN='#ffd21f',BROWN='#6a4420',ORA='#ffb01f',TEAL='#2fd6b0',GHOST='#c9fff0',DARK='#2c5a62',GLOSS={r:.15,cl:1,sk:1},GLOW={e:1};
@@ -159,8 +159,41 @@ const PACK=(()=>{
   P(U(.03,To([.24,-1.72,.2],[.02,-.9,.4],.54,.09)),YEL,PAINT),
   P(U(.1,Bx([.25,-2.45,.45],[.55,.5,.55],.24),[-1,0,1].map(i=>Cp([.25+i*.36,-2.78,.55],[.25+i*.36,-2.5,1.05],.2)),Cp([-.22,-2.35,.6],[.05,-2.7,.95],.2)),RED,{r:.3,cl:.8}),
   P(U(0,[-1,0,1].map(i=>Sp([.25+i*.36,-2.35,1.02],.11))),CHROME,STEEL)];
- return{meshes:{orbital,'orbital.sat':sat,giant,ghosttrain,'ghosttrain.loco':loco,'ghosttrain.car':car,tornado,'tornado.ring':band,'tornado.bit':bit,mechdrop,'mechdrop.body':mbody,'mechdrop.leg':leg,'mechdrop.arm':arm},
-  tris:{orbital:3400,'orbital.sat':4200,giant:5000,ghosttrain:5200,'ghosttrain.loco':5200,'ghosttrain.car':3600,tornado:4000,'tornado.ring':700,'tornado.bit':800,mechdrop:5200,'mechdrop.body':5000,'mechdrop.leg':1800,'mechdrop.arm':1800},
-  cell:{giant:.011,ghosttrain:.014,mechdrop:.012,tornado:.018,'orbital.sat':.05,'ghosttrain.loco':.06,'ghosttrain.car':.06,'tornado.ring':.035,'tornado.bit':.03,'mechdrop.body':.055,'mechdrop.leg':.05,'mechdrop.arm':.05},
-  grips:{orbital:{r:[0,-.42,.05],l:[-.5,-.2,.6]},giant:{r:[0,-.3,.5],l:[-.5,-.15,.6]},ghosttrain:{r:[0,-.52,.35],l:[-.55,-.2,.6]},tornado:{r:[0,-.57,.35],l:[-.55,-.2,.6]},mechdrop:{r:[0,-.62,.35],l:[-.55,-.2,.6]}}};
+ // ---- the back scratcher: three hooked blades strapped over the knuckles, and a little bell so people hear you coming.
+ // One on each hand, the fist is round the origin at z -.18. claws.night is what the Stalker of Horror has grown: black, longer, barbed
+ const side=(pts,h,r,p,rx)=>Xf(Poly(pts,h,r),p,[0,-PI/2,0]);
+ // a blade seen from the side, [z, y]: root, over the top to the tip, and back along the edge. The edge is ground bright
+ const blade=(top,under,x,yaw,h,c,edge,o,line)=>{const pts=[...top,...under.slice(0,-1).reverse()];
+  const near=(z,y)=>{let m=9;for(let i=1;i<under.length;i++){const[a,b]=under[i-1],[d,e]=under[i],u=d-a,v=e-b,t=Math.max(0,Math.min(1,((z-a)*u+(y-b)*v)/(u*u+v*v)));m=Math.min(m,Math.hypot(z-a-u*t,y-b-v*t))}return m};
+  return P(Xf(side(pts,h,.012,[0,0,0]),[x,0,0],[0,yaw,0]),c,{...o,cf:(px,y,z)=>{const d=near(z,y);return d<.035?edge:d<.055?line:c}})};
+ const TOP=[[.02,.25],[.35,.37],[.75,.39],[1.12,.28],[1.4,.06],[1.52,-.2]],UNDER=[[.02,.1],[.35,.2],[.72,.23],[1.03,.15],[1.28,-.01],[1.52,-.2]];
+ const short=(l,k)=>l.map(([z,y])=>[z*k,y]);
+ const cuff=(c,dark,trim,o)=>[
+  // the plate over the knuckles and the bar the blades sit in
+  P(U(.05,Bx([0,.2,-.16],[.22,.055,.2],.05),Cp([-.19,.18,.06],[.19,.18,.06],.078),Bx([0,.19,-.46],[.17,.045,.14],.04)),c,o),
+  P(U(0,[-.15,0,.15].map(x=>Cy([x,.18,.05],[x,.18,.17],.055,.012))),dark,STEEL),
+  // two straps all the way round, and one along the wrist
+  P(U(.02,To([0,.01,-.05],[0,0,1],.215,.042),To([0,.01,-.44],[0,0,1],.2,.048)),dark,{r:.75}),
+  P(U(0,[-.15,.15].flatMap(x=>[-.04,-.28].map(z=>Sp([x,.265,z],.032)))),trim,{r:.22,m:.7,cl:.8}),
+  // the buckles
+  P(U(0,[-.05,-.44].map(z=>U(.01,Bx([.235,.01,z],[.02,.06,.055],.012),Cp([.25,.01,z-.04],[.25,.01,z+.04],.012)))),trim,{r:.22,m:.7,cl:.8})];
+ const claws=()=>[...cuff('#ee2f78','#35294f','#ffcb1f',PAINT),
+  // a stripe like a racing car's
+  P(Bx([0,.256,-.17],[.045,.012,.19],.01),'#fff6e6',PAINT),
+  ...[[-.16,-.1,.86],[0,0,1],[.16,.1,.86]].map(([x,yaw,k])=>blade(short(TOP,k),short(UNDER,k),x,yaw,.032,'#c3cbe0','#ffffff',{r:.14,m:.9,cl:1,sk:1},'#8b97bd'))];
+ const flipped=L=>L.map(q=>({...q,f:mirror(q.f),o:q.o.cf?{...q.o,cf:(x,y,z)=>q.o.cf(-x,y,z)}:q.o}));
+ const claws_left=()=>flipped(claws());
+ const claws_bell=()=>[P(U(0,To([0,-.25,-.44],[1,0,0],.05,.014),To([0,-.32,-.44],[0,0,1],.045,.014)),'#c3cbe0',STEEL),
+  P(Su(.012,U(.04,Sp([0,-.45,-.44],.095),To([0,-.47,-.44],[0,1,0],.082,.022)),Bx([0,-.545,-.44],[.018,.06,.11],.008)),'#ffcb1f',{r:.2,m:.7,cl:1,sk:1}),
+  P(Sp([0,-.5,-.44],.035),'#35294f',{r:.4,m:.5})];
+ const NTOP=[[.02,.25],[.45,.4],[1,.44],[1.55,.32],[1.95,.04],[2.14,-.34]],NUNDER=[[.02,.1],[.3,.22],[.5,.16],[.6,.27],[.95,.28],[1.1,.18],[1.22,.25],[1.52,.17],[1.86,-.04],[2.14,-.34]];
+ const night=()=>[...cuff('#1c1622','#0a0710','#8d8794',{r:.45,m:.3,cl:.4}),
+  // knotted sinew, and a bone spur on the back of it
+  P(U(.02,[-.3,-.2].map((z,i)=>Tu(.01,[[-.2,.16,z],[0,.27,z+(i?-.08:.08)],[.2,.16,z]],.018))),'#6d2a3a',{r:.6}),
+  P(Tu(.02,[[0,.24,-.4],[0,.42,-.55],[0,.5,-.76]],[.06,.035,.006]),'#cfc8bd',{r:.5}),
+  ...[[-.2,-.13,.84],[-.067,-.045,1],[.067,.045,.96],[.2,.13,.76]].map(([x,yaw,k])=>blade(short(NTOP,k),short(NUNDER,k),x,yaw,.027,'#15101c','#8a7f9c',{r:.22,m:.75,cl:.9,sk:1},'#3a0a18'))];
+ return{meshes:{orbital,'orbital.sat':sat,giant,ghosttrain,'ghosttrain.loco':loco,'ghosttrain.car':car,tornado,'tornado.ring':band,'tornado.bit':bit,mechdrop,'mechdrop.body':mbody,'mechdrop.leg':leg,'mechdrop.arm':arm,claws,claws_left,claws_bell,'claws.night':night},
+  tris:{orbital:3400,'orbital.sat':4200,giant:5000,ghosttrain:5200,'ghosttrain.loco':5200,'ghosttrain.car':3600,tornado:4000,'tornado.ring':700,'tornado.bit':800,mechdrop:5200,'mechdrop.body':5000,'mechdrop.leg':1800,'mechdrop.arm':1800,claws:3000,claws_left:3000,claws_bell:600,'claws.night':3600},
+  cell:{claws:.019,claws_left:.019,claws_bell:.016,'claws.night':.019,giant:.011,ghosttrain:.014,mechdrop:.012,tornado:.018,'orbital.sat':.05,'ghosttrain.loco':.06,'ghosttrain.car':.06,'tornado.ring':.035,'tornado.bit':.03,'mechdrop.body':.055,'mechdrop.leg':.05,'mechdrop.arm':.05},
+  grips:{orbital:{r:[0,-.42,.05],l:[-.5,-.2,.6]},giant:{r:[0,-.3,.5],l:[-.5,-.15,.6]},ghosttrain:{r:[0,-.52,.35],l:[-.55,-.2,.6]},tornado:{r:[0,-.57,.35],l:[-.55,-.2,.6]},mechdrop:{r:[0,-.62,.35],l:[-.55,-.2,.6]},claws:{r:[0,0,-.18],l:[0,0,-.18]}}};
 })();

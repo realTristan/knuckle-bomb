@@ -27,6 +27,8 @@
 .allopen{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 5px 4px 18px;border-radius:14px;background:var(--panel);color:#fff;font-weight:600}.allopen[hidden]{display:none}.corner>.allopen{grid-column:1/-1;order:3}.allopen button{white-space:nowrap;min-height:40px;padding:0 14px;border-radius:10px;background:var(--soft);color:#fff;font:400 13px/1 var(--big)}
 @media(max-width:820px){.st-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px),(max-width:820px) and (orientation:portrait){.st-top{grid-template-columns:1fr 1fr 1fr;gap:18px 0;padding:18px 4px}.st-top .st-fact{padding:0 6px}.st-top .st-fact:nth-child(4){border-left:0}}
+@media(min-width:821px){.st-waves:has(.st-hard){grid-template-columns:auto auto 1fr}}
+.st-hard b{color:#ff8fa8}
 @media(max-width:820px) and (orientation:portrait){.st-switch{align-self:stretch}.st-switch>div{flex:1}.st-switch button{flex:1;min-width:0}.st-card{padding:16px}.st-waves{grid-template-columns:1fr}.st-big{justify-self:center}}
 @media(max-height:520px){.st-top{padding:14px 4px}.st-switch button{min-height:40px}.allopen{min-height:44px}}
 .arms .h-bl .cyan i{background:var(--yel)}
@@ -35,12 +37,12 @@ html.pulling,html.pulling *{cursor:grabbing!important;user-select:none}.gl-seaso
 /* a big message needs the room of the code, and the dead need no weapon boxes under a finger */
 @media(orientation:portrait){#hud:has(#banner:not([hidden])) #roomtag{display:none!important}}
 .touch #hud:has(#dead:not([hidden])) .h-bm{display:none}
-@media(max-width:700px) and (orientation:landscape){.seg button>small{font-size:11px}.seg button{padding-inline:2px}}
+@media(max-width:700px) and (orientation:landscape){.seg button>small{font-size:12px}.seg button{padding-inline:2px}}
 @media(max-height:520px){.opts button{min-height:40px}}
 @media(max-height:520px) and (orientation:landscape){.pause .pcols{gap:24px}}
 @media(max-height:520px){#menu .mode{min-height:40px}}.gl-season button:has(.pic) .pic{height:38px}
 /* a patterned name is see-through letters over its pattern: a stroke would eat into them, so big ones get their outline from outside */
 .nick{-webkit-text-stroke:0!important}
 :is(.rp-card b,.hn,.mo-po-who,.wintitle,#banner b,.tm-head b).nick{padding:.08em;margin:-.08em;filter:drop-shadow(.06em 0 0 var(--ink)) drop-shadow(-.06em 0 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 -.06em 0 var(--ink))}
-@media(max-width:700px) and (orientation:landscape){.withbots .seg{grid-template-columns:.6fr .9fr 1.3fr 1.1fr;gap:2px;padding:3px}.withbots .seg button{padding:4px 2px;font-size:12px}.withbots .seg small{font-size:11px;letter-spacing:-.01em}}
+@media(max-width:700px) and (orientation:landscape){.withbots .seg{grid-template-columns:.6fr .9fr 1.3fr 1.1fr;gap:2px;padding:3px}.withbots .seg button{padding:4px 2px;font-size:12px}.withbots .seg small{font-size:12px;letter-spacing:-.01em}}
 @media(max-width:700px) and (orientation:landscape){[data-s=results] .mapb{gap:8px;padding-right:8px}[data-s=results] .mapb b{font-size:12px}[data-s=results] .mapb .mpic{width:56px}}

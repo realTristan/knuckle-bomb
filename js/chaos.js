@@ -231,7 +231,7 @@ function planDuck(a) {
   a.y = null;
   a.step = 0;
 }
-function quack(p, pitch = .55) { sound('pistol', p, pitch); }
+function quack(p, pitch = .55) { sound('duck_quack', p, pitch); }
 function squash(a, i, p) {
   a.sat[i] = true;
   G.local('boom', { p: arr(p), r: 4.5, w: 'duck', by: null, s: a.s + i });
@@ -262,7 +262,7 @@ function walkDuck(a, dt) {
     const n = step / Math.PI | 0;
     if (n != a.step) {
       a.step = n;
-      sound('land', group.position, .5);
+      sound('giant_step', group.position, .7);
       if (G.cam.position.distanceToSquared(group.position) < 500) G.fx?.shake?.(.1);
     }
     return;
@@ -365,7 +365,7 @@ const EV = {
         // ouch: hop, with enough in the jetpack to get somewhere
         hop(p, 12);
         p.fuel = Math.max(p.fuel, .6);
-        sound('toast', p.p);
+        sound('flame_hit', p.p);
         G.fx?.puff?.({ p: p.p.clone(), s: .8 });
       });
     },
@@ -536,7 +536,7 @@ const EV = {
         setWeapon(p, k);
         G.fx?.puff?.({ p: V(p.p.x, p.p.y + 2, p.p.z), s: 1, grow: .2, c: PAL.cyan, c2: PAL.purple });
       });
-      sound('equip');
+      sound('swap');
       sound('boomerang');
     },
     end() {

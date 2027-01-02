@@ -5,6 +5,7 @@ import { KINDS } from './kinds.js';
 import { chilled } from '../weapons/combat.js';
 import * as moves from './moves.js';
 import { levelNow } from '../rules.js';
+import { BITE, QUICK } from './hardcore.js';
 
 const GRAV = 25, CLIMB = 4.2, TALL = 10, RISE = 1.3, BOSS_RISE = 3, STUCK = 12, FORCE = 30, HIGH = 1.5;
 const LEAP = 3, UP = 2;                  // kinds of a step, see bots/nav.js
@@ -22,7 +23,7 @@ export function clear() { bitten.clear(); smashT = 0; }
 export const TOUGH = { easy: .7, medium: 1, hard: 1.35 }; // how hard they bite and how much they take
 export function bite(p, dmg, from, knock) {
   A.subVectors(p.p, from).setY(0).normalize().y = .45;
-  const harm = dmg * TOUGH[levelNow()] * (1 + .04 * Math.max(0, G.zombies.s.wave - 1));
+  const harm = dmg * (G.zombies.hardcore ? BITE : 1) * TOUGH[levelNow()] * (1 + .04 * Math.max(0, G.zombies.s.wave - 1));
   G.send('zbite', { id: p.id, dmg: +Math.min(harm, 150).toFixed(1), d: arr(A.normalize()), k: knock });
 }
 export function onBite(d, from) {
@@ -235,7 +236,7 @@ function think(z, dt) {
   b.wantX = wx;
   b.wantZ = wz;
 
-  const speed = K.speed * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1) * (!K.boss && Z.rush() ? 1.5 : 1);
+  const speed = K.speed * (G.zombies.hardcore ? QUICK : 1) * (chilled(z) ? .45 : 1) * (st.shrink > t ? 1.4 : 1) * (z.k == 'walker' ? .85 + (z.seed % 100) / 330 : 1) * (!K.boss && Z.rush() ? 1.5 : 1);
   const grip = 1 - Math.exp(-(z.ground ? 9 : 2) * dt);
   v.x += (wx * speed - v.x) * grip;
   v.z += (wz * speed - v.z) * grip;

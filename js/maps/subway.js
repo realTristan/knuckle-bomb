@@ -8,7 +8,7 @@ import { arena } from '../world/duel.js';
 import { makeAreas } from './areas.js';
 import { LINES, at, trains } from './subway.train.js';
 
-const SKY = ['#120e22', '#2c2346', '#ffd9a0', 1.5], HEMI = ['#ffe9c8', '#5f5680', 1.75], FOG = [34, 135], LID = 12;
+const SKY = ['#120e22', '#2c2346', '#ffd9a0', 1.5], HEMI = ['#ffe9c8', '#5f5680', 1.75], FOG = [10, 72], LID = 12;
 const FLOOR = '#6f6787', TILE = '#7d7596', GROUT = '#5b5374', BED = '#332b48', RAIL = '#c3c8dc', SLEEPER = '#6a4a42';
 const TEAL = '#3f9c98', MUSTARD = '#efb743', RED = '#e0525f', STEEL = '#8d93a8', IRON = '#514868', CONCRETE = ['#a39aae', '#968da3'], PLANK = ['#b57d52', '#96603f', '#a8704a'];
 const GLASS = '#ffd98a', LINE = '#ffc23d', LAMP = '#ffd27a', SKYBLUE = '#5ff2ff', LIME = '#a6ff5c', PINK = '#ff4f9a';

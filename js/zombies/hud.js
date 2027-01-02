@@ -3,6 +3,7 @@
 import { V } from '../core.js';
 import * as areas from './areas.js';
 import * as shop from './shop.js';
+import { paint } from '../names.js';
 import { KINDS } from './kinds.js';
 const BLEED = 25, REACH = 2.2, NEAR = 4, ARROWS = 10;
 let G, E = null, phase = '', wave = 0, tick = 0, called = 0;
@@ -95,7 +96,7 @@ function crew(Z) {
     }
     c.seen = true;
     const down = p.id in Z.down, out = !down && !p.alive;
-    set(c.name, p.name);
+    if (c.was !== p.name) { c.was = p.name; c.name.textContent = p.name; paint(c.name, p.look, ''); }
     c.e.classList.toggle('down', down);
     c.e.classList.toggle('out', out);
     // while somebody is down the bar shows how far the lift is
@@ -114,7 +115,7 @@ function self(Z, me, t) {
   hide(E.downBar, !down);
   if (down) fill(E.downFill, 1 - (t - Z.down[G.me]) / BLEED);
   const back = me.backAt > t && Z.phase == 'wave' ? `Back in ${Math.ceil(me.backAt - t)}` : 'Back at the next break';
-  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : 'Crawl to a friend');
+  set(E.say, lifted ? 'Hold on, help is coming' : out ? back : G.zombies.hardcore && Z.used?.[G.me] ? 'No second lift this wave' : 'Crawl to a friend');
 }
 
 // standing by a friend who is down

@@ -7,6 +7,8 @@ import { toon, inkMat, TORCH } from '../toon.js';
 import { U } from '../world/build.js';
 import { paint } from '../rules.js';
 import { makeHead, part } from './beast.js';
+import { rakeGeo } from '../guns/j.js';
+import { pose } from '../guns/melee.js';
 import { MONSTERS } from './monsters.js';
 import * as noise from './noise.js';
 
@@ -99,6 +101,12 @@ function spikes() {
   o.add(new THREE.Mesh(q.ink, inkMat(.03)));
   return o;
 }
+// the Stalker's claws, black and longer than any weapon: over the back of a hand that hangs, hooked forward (tools/guns_j.js)
+function talons() {
+  const o = G.assets.mesh('claws.night');
+  o.rotation.set(Math.PI / 2, 0, Math.PI); o.scale.setScalar(.62); o.position.set(0, -.21, 0);
+  return o;
+}
 // made the first time somebody is it
 function wardrobe(kind) {
   let w = beast.made[kind];
@@ -108,7 +116,7 @@ function wardrobe(kind) {
   else {
     const pre = kind == 'puppet' ? 'beast_doll' : 'beast_' + kind, mat = toon(), ink = inkMat(.03);
     w.back = part(pre + '_back', mat, ink);
-    for (const s of [1, -1]) { const o = part(pre + '_hand', mat, ink); o.side = s; o.rotation.z = s * .7; w.hands.push(o); }
+    for (const s of [1, -1]) { const o = part(pre + '_hand', mat, ink); o.side = s; o.rotation.z = s * .7; if (kind == 'stalk') o.add(talons()); w.hands.push(o); }
   }
   for (const o of [w.head, w.back, ...w.hands]) o.traverse(q => { q.frustumCulled = false; });
   return w;
@@ -140,6 +148,7 @@ function monster(dt) {
     w.back.position.copy(c).negate();
     B_.head.add(head); B_.chest.add(w.back);
     for (const o of w.hands) (o.side > 0 ? B_.handL : B_.handR).add(o);
+    head.userData.z = head.position.z;
   }
   // no funny hats on a monster
   if (m.body.hat) m.body.hat.visible = false;
@@ -148,11 +157,13 @@ function monster(dt) {
   const speed = Math.hypot(p.v.x, p.v.z), shut = D.blind > G.time, swipe = clamp((G.time - D.swipe) / .35, 0, 1), hit = Math.sin(swipe * Math.PI);
   w.back.rotation.set(Math.sin(t * 9) * .03 * Math.min(1, speed / 8), 0, Math.sin(t * 1.7) * .03);
   for (const o of w.hands) {
-    o.scale.setScalar(1.05 + hit * .25);
-    o.rotation.set(-hit * 2.1 + Math.sin(t * 7 + o.side) * .12 * Math.min(1, speed / 6), 0, o.side * (.7 - hit * .4));
+    const h = o.side == D.side ? hit : 0;
+    o.scale.setScalar(1.05 + h * .25);
+    o.rotation.set(-h * .9 + Math.sin(t * 7 + o.side) * .12 * Math.min(1, speed / 6), 0, o.side * (.7 - h * .5));
   }
+  act(D, kind, m.body, head);
   // it breathes, gapes with the saw, a lunge, a swipe or a scream, and its teeth chatter while it is dazed
-  const yell = G.time - (D.used[D.monster + 'scream'] - 14 || -99) < 1.4;
+  const yell = since(D, 'scream') < 1.4 || kind == 'howl' && swipe < .35;
   const jaw = shut ? .22 + Math.sin(t * 38) * .18 : yell ? .95 + Math.sin(t * 50) * .05 : p.firing || D.dash > G.time || hit > .05 ? .8 : kind == 'puppet' ? (Math.sin(t * 2.3) > .8 ? .5 + Math.sin(t * 22) * .4 : .06) : .1 + Math.sin(t * 2.3) * .06;
   beast.jaw += (jaw - beast.jaw) * Math.min(1, dt * (shut ? 60 : 14));
   head.open(beast.jaw);
@@ -163,6 +174,185 @@ function monster(dt) {
   head.rotation.z = kind == 'stalk' ? (D.watched ? .45 : Math.sin(t * .8) * .12) : kind == 'puppet' ? Math.sin(Math.floor(t * 3) * 2.4) * .2 : 0;
   head.updateWorldMatrix(true, false);
   for (const e of head.eyeAt) glows.put(A.copy(e).applyMatrix4(head.matrixWorld), K.set(head.glow), shut ? .5 : (kind == 'stalk' ? .55 : kind == 'howl' ? .8 : 1.4) + Math.sin(t * 7) * .12, shut ? .2 : .7);
+}
+
+// ---------- what a monster does with its body ----------
+// seconds since it last did k
+const since = (D, k) => G.time - (D.used[D.monster + k] - G.horror.WAIT[k]);
+// [seconds, how far the arm is up (radians), how far in]
+const SLASH = [[0, 0, 0], [.09, 2.5, -.55], [.2, 1, .65], [.3, .4, .9], [.5, 0, 0]];
+const GRAB = [[0, 0, 0], [.07, 1.1, -.9], [.18, 1.5, .45], [.45, 0, 0]];
+const HIGH = [[0, 0, 0], [.14, 2.1, -.7], [.7, 2.3, -.8], [1, 0, 0]];
+const ARMS = [['armR', -1], ['armL', 1]];
+// turns a bone on top of what js/anim.js has just set. Put back first, if nothing else has since
+function twist(b, rx, ry) {
+  const u = b.userData;
+  if (u.last && b.quaternion.equals(u.last)) b.quaternion.copy(u.base);
+  (u.base ||= new THREE.Quaternion()).copy(b.quaternion);
+  b.quaternion.premultiply(Q.setFromEuler(E.set(rx, ry, 0, 'YXZ')));
+  (u.last ||= new THREE.Quaternion()).copy(b.quaternion);
+}
+// the ability it used last, that is shown with both hands up
+const casting = D => Math.min(...['scream', 'step', 'string', 'puppet'].map(k => { const s = since(D, k); return s >= 0 ? s : 99; }));
+function act(D, kind, body, head) {
+  const s = G.time - D.swipe, B_ = body.bones, cast = casting(D), dash = D.dash > G.time;
+  let lean = 0;
+  for (const [n, side] of ARMS) {
+    let up = 0, inward = 0;
+    if (kind == 'howl') { if (s >= 0 && s < .45) [up, inward] = pose(GRAB, s); }
+    else if (kind != 'saw' && side == D.side && s >= 0 && s < .5) [up, inward] = pose(SLASH, s);
+    if (kind != 'saw' && cast < 1) [up, inward] = pose(HIGH, cast);
+    if (B_[n]) twist(B_[n], -up, -side * inward);
+  }
+  const bite = kind == 'howl' && s >= 0 && s < .4 ? Math.sin(s / .4 * Math.PI) : 0;
+  if (bite) lean = bite * .55;
+  else if (s >= 0 && s < .4 && kind != 'saw') lean = Math.sin(s / .4 * Math.PI) * .25;
+  if (dash) lean = .6;
+  // the scream: chest out, head thrown back
+  const yell = kind == 'howl' && cast < 1.2 ? Math.sin(Math.min(1, cast / 1.2) * Math.PI) : 0;
+  twist(B_.chest, lean - yell * .35, 0);
+  // the bite: the whole head goes for them
+  head.position.z = head.userData.z + bite * .6;
+  head.rotation.x = -yell * .4;
+}
+
+// ---------- marks in the air ----------
+const fx = [];
+let rakes = null, jaws = null, dusted = 0, did = -9, yelled = -9;
+const flatMat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
+// two rows of fangs that snap shut: upper and lower, each on a gum. Facing +z, about a metre wide
+function fangs() {
+  const o = new THREE.Group();
+  o.rows = [1, -1].map(way => {
+    const parts = [];
+    for (let i = 0; i < 9; i++) {
+      const u = (i - 4) / 4, long = i == 2 || i == 6 ? .34 : .16 + (i % 2) * .05, x = u * .55, y = way * (.06 - u * u * .14);
+      parts.push([tuft(x, y, -u * u * .2, u * .04, -way * long, .04, i == 2 || i == 6 ? .065 : .045), '#fff1c9']);
+    }
+    parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -.5, 0, .5, 1].map(u => V(u * .6, way * (.1 - u * u * .14), -u * u * .2))), 24, .06, 8), '#a31f45']);
+    const q = paint(parts), row = new THREE.Mesh(q.geo, basic());
+    row.add(new THREE.Mesh(q.ink, inkMat(.018)));
+    row.way = way; o.add(row);
+    return row;
+  });
+  // 0 wide open, 1 shut
+  o.shut = k => { for (const r of o.rows) r.position.y = r.way * .42 * (1 - k); };
+  return o;
+}
+function makeRake(color) {
+  const o = new THREE.Group();
+  for (const [w, c, i] of [[.095, color, 0], [.035, '#ffffff', 1]]) { const m = new THREE.Mesh(rakeGeo(THREE, w), flatMat(c, { depthTest: !i })); m.position.z = i * .01; m.renderOrder = 7 + i; o.add(m); }
+  o.visible = false; root.add(o);
+  return o;
+}
+// claw marks torn into the air at a place. tilt: which way the hand went
+function mark(p, color, size, tilt) {
+  const o = rakes[color].pop();
+  if (!o) return;
+  o.position.copy(p);
+  fx.push({ o, color, size, tilt, t: 0 });
+}
+// somebody was cut, on every page (js/horror.js). The one it happened to sees it big
+export function clawed(p, kind) {
+  const mine = p.id === G.me, at = V(p.p.x, p.p.y + 1.7, p.p.z), color = kind == 'howl' ? 'red' : kind == 'puppet' ? 'pink' : 'red';
+  if (mine) at.addScaledVector(V(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), 1.6);
+  mark(at, color, mine ? 1.5 : 1.3, .6);
+  mark(at, color, mine ? 1.2 : 1.1, -.7);
+  for (let i = 0; i < 8; i++) G.fx?.spark?.({ p: V(p.p.x, p.p.y + 1.7, p.p.z), v: V(rr(-7, 7), rr(0, 7), rr(-7, 7)), g: 16, s: .9, line: .8, c: i % 2 ? '#ff3048' : '#ffffff', life: .3 });
+  G.audio?.play?.('horror_rip', mine ? { own: true } : { p: p.p });
+}
+function drawActs(raw) {
+  const D = S(), m = G.players.get(D.monster), kind = D.kind, hunting = m && D.phase != 'wait', me = m === G.self();
+  const fwd = hunting && V(-Math.sin(m.yaw), 0, -Math.cos(m.yaw));
+  // a swing or a bite that just started
+  if (hunting && D.swipe !== did) {
+    did = D.swipe;
+    if (G.time - D.swipe < .4) {
+      if (kind == 'howl') { if (!me) fx.push({ o: jaws, jaws: true, t: 0 }); }
+      else if (!me) mark(V(m.p.x, m.p.y + 2, m.p.z).addScaledVector(fwd, 2), kind == 'puppet' ? 'pink' : 'red', 1.5, D.side * .75);
+    }
+  }
+  for (let i = fx.length; i--;) {
+    const q = fx[i], k = (q.t += raw) / (q.jaws ? .42 : .3);
+    if (k >= 1 || q.jaws && !hunting) { q.o.visible = false; if (!q.jaws) rakes[q.color].push(q.o); fx.splice(i, 1); continue; }
+    q.o.visible = true;
+    if (q.jaws) {
+      q.o.position.set(m.p.x, m.p.y + 2.2, m.p.z).addScaledVector(fwd, 1.5 + k);
+      q.o.rotation.set(0, Math.atan2(fwd.x, fwd.z), 0); q.o.scale.setScalar(1.8); q.o.shut(clamp((k - .15) * 4, 0, 1));
+      continue;
+    }
+    q.o.quaternion.copy(G.cam.quaternion); q.o.rotateZ(q.tilt);
+    const open = Math.min(1, k * 4);
+    q.o.scale.set(q.size * (1 + k * .15), q.size * (.25 + .75 * open), q.size);
+    for (const [j, c] of q.o.children.entries()) c.material.opacity = (j ? 1 : .8) * (1 - k * k);
+  }
+  if (!hunting) return;
+  // the scream goes out of the mouth in rings
+  const cry = kind == 'howl' ? since(D, 'scream') : 99;
+  if (cry >= 0 && cry < 1.3 && !me && m.p.distanceTo(G.cam.position) < 40) for (let i = 0; i < 3; i++) {
+    const k = cry * 1.4 - i * .25;
+    if (k > 0 && k < 1) rings.put(V(m.p.x, m.p.y + 2.6, m.p.z).addScaledVector(fwd, 1 + k * 6), Q.setFromAxisAngle(UP, Math.atan2(fwd.x, fwd.z)), .4 + k * 2.4, K.set('#ff8a5a').multiplyScalar(1 - k));
+  }
+  // the lunge tears up the floor behind it
+  if (D.dash > G.time && (dusted += raw) > .04) {
+    dusted = 0;
+    G.fx?.puff?.({ p: V(m.p.x + rr(-.5, .5), m.p.y + rr(.2, 1.4), m.p.z + rr(-.5, .5)), v: V(0, .8, 0), drag: 3, s: .35, grow: .4, c: '#5a4a7a', c2: '#1c1230', op: .6, life: .45 });
+  }
+}
+
+// ---------- my own hands, when I am the one ----------
+let claws = null;
+const ARM_COL = { stalk: '#cfc8bd', howl: '#7a4636', puppet: '#a8704a' };
+// [seconds, x, y, z, rx, ry, rz] for the right hand, the left one is the mirror
+const STILL = [0, 0, 0, 0, 0, 0];
+const SWIPE = [[0, ...STILL], [.07, .16, .3, .05, .5, -.4, -.4], [.16, -.34, -.02, -.3, -.15, .65, .7], [.25, -.46, -.18, -.22, -.4, .85, .9], [.48, ...STILL]];
+const PAWS = [[0, ...STILL], [.07, .2, .18, .1, .35, -.5, -.3], [.17, -.22, .04, -.32, -.1, .35, .2], [.45, ...STILL]];
+const RAISE = [[0, ...STILL], [.14, .1, .24, -.08, .8, -.35, -.5], [.6, .1, .26, -.08, .85, -.4, -.5], [.9, ...STILL]];
+const inFront = o => o.traverse(q => { if (q.isMesh) { q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.onBeforeRender = r => r.getContext().depthRange(0, .1); q.onAfterRender = r => r.getContext().depthRange(0, 1); } });
+function makeClaws(kind) {
+  const o = new THREE.Group(), pre = kind == 'puppet' ? 'beast_doll' : 'beast_' + kind;
+  o.kind = kind;
+  o.hands = [1, -1].map(side => {
+    const h = new THREE.Group(), q = paint([
+      [new THREE.CylinderGeometry(.115, .062, .8, 14).rotateX(Math.PI / 2).translate(0, 0, .42), ARM_COL[kind]],
+      [new THREE.SphereGeometry(.07, 12, 10).translate(0, 0, .02), ARM_COL[kind]],
+    ]), arm = new THREE.Mesh(q.geo, toon()), hand = part(pre + '_hand', toon(), inkMat(.014));
+    arm.add(new THREE.Mesh(q.ink, inkMat(.012)));
+    // it hangs from the wrist in the model, here the fingers point ahead
+    hand.rotation.x = Math.PI / 2; hand.scale.setScalar(.6);
+    if (kind == 'stalk') hand.add(talons());
+    h.add(arm, hand); h.side = side; o.add(h);
+    return h;
+  });
+  inFront(o);
+  o.fangs = fangs(); o.fangs.position.set(0, 0, -1.1); o.fangs.visible = false; inFront(o.fangs); o.add(o.fangs);
+  G.cam.add(o);
+  return o;
+}
+function myClaws() {
+  const D = S(), me = G.self(), on = D.phase != 'wait' && D.monster === G.me && D.kind != 'saw' && D.win != 'slain' && me?.alive && !G.screen && G.phase == 'play';
+  if (claws) claws.visible = false;
+  if (!on) return;
+  if (claws?.kind != D.kind) { claws?.removeFromParent(); claws = makeClaws(D.kind); }
+  claws.visible = true;
+  const f = Math.tan(G.cam.fov * Math.PI / 360) / Math.tan(31 * Math.PI / 180), thin = G.cam.aspect < 1 ? .6 : 1;
+  const walk = me.ground ? Math.min(1, Math.hypot(me.v.x, me.v.z) / 11) : 0, s = G.time - D.swipe, cast = casting(D), dazed = D.blind > G.time;
+  claws.scale.set(f, f, 1);
+  for (const h of claws.hands) {
+    const side = h.side;
+    let p = STILL;
+    if (D.kind == 'howl') { if (s >= 0 && s < .45) p = pose(PAWS, s); }
+    else if (side == D.side && s >= 0 && s < .48) p = pose(SWIPE, s);
+    if (cast < .9) p = pose(RAISE, cast);
+    const [x, y, z, rx, ry, rz] = p, step = (me.stride || 0) + (side > 0 ? 0 : Math.PI);
+    // back of the hand up, elbows low and out
+    h.position.set(side * (.46 + x) * thin + Math.sin(step) * .02 * walk, -.42 + y + Math.sin(t * 2.2 + side) * .012 + Math.abs(Math.cos(step)) * .03 * walk - (dazed ? .25 : 0), -.9 + z);
+    h.rotation.set(.42 + rx, side * (.24 + ry), side * (rz - .12) + (dazed ? Math.sin(t * 13) * .2 : 0), 'YXZ');
+  }
+  // the Howler is blind, and sees its own teeth shut
+  const b = claws.fangs;
+  b.visible = D.kind == 'howl' && s >= 0 && s < .34;
+  if (b.visible) { b.scale.set(1.5 * thin, 1.3, 1); b.shut(s < .14 ? s / .14 : 1 - Math.max(0, s - .22) / .12); }
 }
 
 // ---------- ghosts, torches, things ----------
@@ -409,6 +599,7 @@ function day() {
   if (hand) hand.visible = false;
   undress();
   TORCH.value = U.dark.value = 0;
+  if (claws) claws.visible = false;
   G.world.day();
   G.world.env.clouds.visible = !G.world.map.stars && !G.world.map.night;
   G.cam.far = 420; G.cam.updateProjectionMatrix();
@@ -441,7 +632,10 @@ function drawEyes(raw) {
   A.set(1, 0, 0).applyQuaternion(G.cam.quaternion).multiplyScalar(eyes.y);
   for (const s of [-1, 1]) glows.put(C.copy(eyes.p).addScaledVector(A, s), K.set('#e8ffb0'), eyes.s, k * .9);
 }
-export function round() { eyes = null; ripples.length = flashes.length = 0; boltT = rr(8, 16); }
+export function round() {
+  eyes = null; ripples.length = flashes.length = 0; boltT = rr(8, 16); did = -9;
+  for (const q of fx.splice(0)) { q.o.visible = false; if (!q.jaws) rakes[q.color].push(q.o); }
+}
 
 export function init(g) {
   G = g;
@@ -456,6 +650,8 @@ export function init(g) {
   const q = things();
   bats = many(q.bat, toon(), 16, .03); peels = many(q.peel, toon(), 24, .03); torches = many(torchShape(), toon(), 8, .02); posts = many(lanternShape(), toon(), 9, .035);
   beast = makeBeast();
+  rakes = { red: Array.from({ length: 6 }, () => makeRake('#e0103c')), pink: Array.from({ length: 4 }, () => makeRake('#ff3db0')) };
+  jaws = fangs(); jaws.visible = false; root.add(jaws);
   for (let i = 0; i < 8; i++) ghosts.push(makeGhost());
   const disc = (r, c, x = 0, y = 0, z = 0) => [new THREE.CircleGeometry(r, 30).translate(x, y, z), c];
   moon = new THREE.Mesh(paint([disc(4.2, '#ffefb8'), disc(.8, '#e5cf8e', -1.3, 1, .01), disc(.5, '#e5cf8e', 1.2, -.9, .01), disc(.35, '#e5cf8e', .6, 1.9, .01), disc(.6, '#e5cf8e', -.6, -1.8, .01)]).geo, basic({ depthWrite: false, depthTest: false }));
@@ -477,6 +673,8 @@ export function update(dt) {
   night(raw);
   drawLamps(raw);
   monster(raw);
+  myClaws();
+  drawActs(raw);
   drawPlayers(raw);
   drawThings();
   drawEyes(raw);

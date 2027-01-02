@@ -423,8 +423,8 @@ function smashed(id, n) {
 }
 // which power ups may lie around: what one of the people here has opened. Everything to try in practice
 function powers() {
-  // in Kart chaos everybody sits in a kart all the way, so nobody could ever take one
-  if (G.net?.opts.pows === false || G.variants.id == 'kart') return [];
+  // in Kart chaos everybody sits in a kart all the way, and in Prop hide a glowing thing gives itself away
+  if (G.net?.opts.pows === false || G.variants.id == 'kart' || G.variants.id == 'props') return [];
   const out = new Set(road.owned('power', G.mode == 'practice'));
   for (const p of G.players.values()) if (!p.bot) for (const k of p.brings || []) out.add(k);
   return road.owned('power', true).filter(k => out.has(k));

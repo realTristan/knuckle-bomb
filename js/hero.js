@@ -6,8 +6,8 @@ import { V, clamp, rr, pick } from './core.js';
 import { toon, FX } from './toon.js';
 import { paint } from './rules.js';
 import { flameGeometry } from './monkes.js';
+import { calm } from './comfort.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MID = 1.5, FAR = 3, UP = V(0, 1, 0), FRONT = V(0, 0, 1);
 const LOUD = { play: null, move: 'air', v: V(0, -16, 0), yaw: Math.PI }; // a fast fall is the pose with the most flailing
 const JET = { play: null, move: 'jet', v: V(), yaw: Math.PI }, DROP = { play: null, move: 'air', v: V(0, -7, 0), yaw: Math.PI };

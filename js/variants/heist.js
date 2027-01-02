@@ -41,7 +41,10 @@ function rough(x, y, z) {
   let bad = 0;
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2;
-    if (Math.abs(G.world.ground(x + Math.cos(a) * 3.4, z + Math.sin(a) * 3.4, y + 1.2) - y) > .6) bad++;
+    const px = x + Math.cos(a) * 3.4, pz = z + Math.sin(a) * 3.4;
+    if (Math.abs(G.world.ground(px, pz, y + 1.2) - y) > .6) bad++;
+    // a wall that never breaks can not be cleared away below
+    if (G.world.hard?.(px, y + 1.5, pz)) bad += 2;
   }
   return bad;
 }
@@ -76,6 +79,8 @@ function blockShape() {
 }
 function build() {
   drop();
+  // nothing stands on a base: whatever was built there goes, so both can be walked and shot into
+  G.world.keepFree?.((x, y, z) => base.some(b => y > b.y + .1 && y < b.y + 7 && Math.hypot(x - b.x, z - b.z) < BASE + 1));
   const L = X.layer, body = toon(), ink = inkMat(.05), own = [body, ink];
   made = { own, bases: [] };
   const cube = blockShape();
@@ -452,7 +457,7 @@ function homeWork(me, dt) {
   const t = me ? X.team(me) : -1, has = me?.alive && carried(me) >= 0;
   const home = t >= 0 && me.alive && !has && near(me.p, base[t], BASE + 1.5) && missing(t);
   if (home && G.input?.use && G.canPlay()) {
-    if ((fixT -= dt) <= 0) { fixT = .35; X.ask('hfix', { a: G.me, i: t }); X.sound('tap', me.p); }
+    if ((fixT -= dt) <= 0) { fixT = .35; X.ask('hfix', { a: G.me, i: t }); X.sound('clank', me.p); }
   } else fixT = 0;
   hint(has ? SLAP_HINT : home ? WALL_HINT : null);
 }

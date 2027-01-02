@@ -3,11 +3,11 @@ import { G, V, PAL, clamp, lerp, rr, pick } from './core.js';
 import { FX, HEAT, GORE, toon, inkMat } from './toon.js';
 import { surface } from './world/water.js';
 import { ammo, dye, dyed, dyeing, DRAWN } from './skins/ammo.js';
+import { less as calm } from './comfort.js';
 
 // Every effect in the game lives in a handful of fixed size pools: soft cartoon puffs, cubes, sparks,
 // bananas, rings, splats and muzzle stars. Each pool is one draw call and is hidden when empty.
 // While a gun with a skin is at work its colours are mixed in with dyed(), and its own bits and bullets join, see skins/ammo.js.
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TAU = Math.PI * 2, INK = '#231a3a', YEL = PAL.yel;
 const CAP = { soft: 480, cubes: 420, sparks: 400, bans: 90, rings: 18, splats: 18, stars: 14, pieces: 320, pops: 24 };
 const UP = V(0, 1, 0), Z = V(0, 0, 1);
@@ -766,7 +766,7 @@ const fx = {
     const big = 1 + (1 - f) * .35, y0 = floorAt(p.x, p.z, p.y + .5), low = p.y - y0 < r;
     // with a skin the heart of it stays fire, so it reads as a blast, and the cloud around it takes the colours
     const e = ammo(), tint = e && !e.fire;
-    if (!o.quiet) SOUND('boom', { p, vol: clamp(.5 + r * .13, .5, 1.3) });
+    if (!o.quiet) SOUND('boom', { p, vol: clamp(.5 + r * .13, .5, 1.3), pitch: clamp(1.3 - r * .07, .75, 1.2) });
     kick(.75 * near * Math.min(1, r / 3), near > .45 ? .05 : 0, near * .9);
     if (d < 50 && light.power0 < 500 * near + 60) glow(p, 420 * clamp(r / 3.5, .5, 2), r * 7);
 

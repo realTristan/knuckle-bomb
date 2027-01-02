@@ -393,6 +393,11 @@ function start(x) {
     kart: new Map(), spun: new Map(), first: 0, human: 0, lastFin: 0, pop: 0, flame: 0, tell: 0,
   };
   build();
+  // no tower sticks up through the road
+  G.world.keepFree?.((x, y, z) => S.grid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL))?.some(i => {
+    const h = measure(i, x, z);
+    return h.past < 1 && Math.abs(h.s) < WIDE + 1.5 && y > h.y - 1.5 && y < h.y + 6;
+  }));
   G.surface = surface();
   X.say('Kart chaos', 'Four laps');
 }
@@ -619,7 +624,7 @@ function onGo(d) {
     if (S.rockets.length >= S.rocketMesh.length) S.rockets.shift();
     const at = S.prog.get(p.id) ?? 0;
     S.rockets.push({ n: d.i, a: p.id, b: d.b ?? null, p: v.p.clone().setY(v.p.y + 1.4), at: ((at % S.N) + S.N) % S.N + 2, t: 0, d: V(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)) });
-    play('whistle', v.p);
+    play('gun_rocket', v.p);
   } else if (d.k == 'peel' && Array.isArray(d.p) && d.p.length == 3 && d.p.every(Number.isFinite)) {
     if (S.peels.length >= S.peelMesh.length) S.peels.shift();
     const m = { n: d.i, a: p.id, p: V().fromArray(d.p), at: G.time };

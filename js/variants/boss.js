@@ -149,7 +149,7 @@ function build() {
     [across(cyl(.28, .28, .18)), C.orange, -.65, 1.15, 0], [across(cyl(.28, .28, .18)), C.orange, .65, 1.15, 0], [cyl(.04, .04, .45), C.light, 0, 1.7, 0], [ball(.12, 6), C.yel, 0, 1.95, 0],
     [bev(.32, .65, .4, .1), C.dark, -.32, .32, 0], [bev(.32, .65, .4, .1), C.dark, .32, .32, 0], [bev(.25, .6, .25, .08), C.yel, -.72, .7, .1], [bev(.25, .6, .25, .08), C.yel, .72, .7, .1],
   ]);
-  for (let i = 0; i < MINIS; i++) { const o = new THREE.Mesh(g.geo, M.mat); o.add(new THREE.Mesh(g.ink, M.thin)); o.castShadow = true; o.visible = false; M.fx.add(o); M.minis[i] = o; }
+  for (let i = 0; i < MINIS; i++) { const o = new THREE.Mesh(g.geo, M.mat); o.add(new THREE.Mesh(g.ink, M.thin)); o.castShadow = true; o.visible = false; o.rotation.order = 'YXZ'; M.fx.add(o); M.minis[i] = o; }
   // a ring with a cross where somebody fell
   const barX = new THREE.BoxGeometry(.9, .05, .28), barZ = new THREE.BoxGeometry(.28, .05, .9);
   for (let i = 0; i < 8; i++) {
@@ -511,10 +511,10 @@ function onAttack(d) {
     play('whistle', A.set(S.x, 8, S.z));
     warn(d.i ? 'Take cover!' : 'Move!');
   } else if (d.k == 'grab') { a.b = d.b; if (d.b === G.me) warn('Run!'); }
-  else if (d.k == 'laser') { play('power', A.set(S.x, 10, S.z)); warn('Laser!'); }
+  else if (d.k == 'laser') { play('orbital_charge', A.set(S.x, 10, S.z)); warn('Laser!'); }
   else if (d.k == 'leap') { play('siren', a.p); warn('Get clear!'); }
   else if (d.k == 'stomp') warn('Jump!');
-  else if (d.k == 'shot') play('zap', a.p);
+  else if (d.k == 'shot') { play('zap', a.p); G.fx?.explode?.(a.p, 1.3, { quiet: true }); }
   else if (d.k == 'strike' && Number.isInteger(d.i) && PARTS[d.i]) { a.by = d.a; a.i = d.i; play('whistle', targets[d.i].p); }
   else return;
   atks.push(a);
@@ -565,6 +565,14 @@ function acts(dt) {
         }
         const r = (t - .9) * 14, o = M.rings[ring++];
         if (o) { o.visible = true; o.position.set(a.p.x, .6, a.p.z); o.scale.setScalar(Math.max(.1, r)); o.material.opacity = clamp(1.4 - r / 18, 0, .9); }
+        if (r < 18 && (a.tick -= dt) <= 0) {
+          a.tick = .05;
+          for (let k = 0; k < 6; k++) {
+            const q = rr(0, PI * 2), x = a.p.x + Math.cos(q) * r, z = a.p.z + Math.sin(q) * r;
+            if (k % 2) G.fx?.puff?.({ p: V(x, .3, z), v: V(Math.cos(q) * 3, rr(1, 3), Math.sin(q) * 3), s: rr(.4, .8), c: C.white, c2: '#c9b199', life: .45 });
+            else G.fx?.cube?.({ p: V(x, .3, z), v: V(Math.cos(q) * 4, rr(5, 10), Math.sin(q) * 4), s: rr(.2, .45), c: k % 4 ? '#8a6a44' : C.light, life: rr(.5, .9), g: 24, fl: .1 });
+          }
+        }
         for (const p of G.players.values()) {
           if (a.done[p.id] || !standing(p) || !G.mine(p) || p.p.y > 1.8) continue;
           const dx = p.p.x - a.p.x, dz = p.p.z - a.p.z, d = Math.hypot(dx, dz);
@@ -605,6 +613,8 @@ function acts(dt) {
           a.tick = .2;
           G.fx?.smoke?.({ p: A.clone().setY(.3), v: V(0, 3, 0), s: .6, c: '#fff6e8', c2: '#8f8296', life: .6 });
           blow(A.x, A.z, 1, 2.1, 9, 'flame', 3);
+          if (X.host) G.weapons?.explode?.(T2.copy(A).setY(Math.max(.5, A.y)), 1.5, 0, null, 'zsmash');
+          for (let k = 0; k < 3; k++) G.fx?.cube?.({ p: A.clone(), v: V(rr(-6, 6), rr(5, 11), rr(-6, 6)), s: rr(.12, .3), c: k ? C.dark : C.orange, life: rr(.5, 1), g: 22, fl: .1 });
         }
       } else done = true;
     } else if (a.k == 'grab') {
@@ -631,12 +641,16 @@ function acts(dt) {
       S.gun = clamp(1.4 - t, 0, 1);
       if (k < 1) {
         const o = M.balls[fire++], m = M.marks[mark++];
-        if (o) { o.visible = true; o.position.lerpVectors(a.p, a.q, k).y += 12 * k * (1 - k); o.rotation.set(t * 9, t * 7, 0); }
+        if (o) {
+          o.visible = true; o.position.lerpVectors(a.p, a.q, k).y += 12 * k * (1 - k); o.rotation.set(t * 9, t * 7, 0);
+          if ((a.tick -= dt) <= 0) { a.tick = .05; G.fx?.puff?.({ p: o.position.clone(), s: rr(.4, .7), heat: 1.7, c: C.yel, c2: C.orange, life: .25 }); }
+        }
         if (m) { m.visible = true; m.position.set(a.q.x, a.q.y + .14, a.q.z); m.scale.setScalar(2.4); }
       } else {
         done = true;
         A.copy(a.q).y += .4;
         land(A, 2);
+        if (X.host) G.weapons?.explode?.(A, 2.2, 0, null, 'zsmash');
         blow(a.q.x, a.q.z, a.q.y, 2.8, 18, 'meteor');
       }
     }
@@ -679,7 +693,7 @@ function burn(dt) {
     o.position.set(f.x, f.y + .1 + i * .004, f.z);
     o.scale.setScalar(2.6 + .25 * Math.sin(G.time * 9 + i));
     if (!tick) return;
-    G.fx?.smoke?.({ p: V(f.x + rr(-1.5, 1.5), f.y + .3, f.z + rr(-1.5, 1.5)), v: V(0, rr(3, 5), 0), s: rr(.5, .9), c: '#ffcb1f', c2: '#ff5a1e', life: .6 });
+    for (let k = 0; k < 4; k++) G.fx?.puff?.({ p: V(f.x + rr(-2, 2), f.y + .3, f.z + rr(-2, 2)), v: V(0, rr(3, 6), 0), s: rr(.4, .9), heat: 1.6, c: '#ffcb1f', c2: '#ff5a1e', life: rr(.3, .6) });
     blow(f.x, f.z, f.y, 2.6, 7, 'flame', 4);
   });
 }
@@ -768,9 +782,18 @@ function helpers(dt) {
       if (!standing(p)) continue;
       const dx = p.p.x - m.x, dz = p.p.z - m.z, d = Math.hypot(dx, dz);
       if (d < near) { near = d; m.yaw = Math.atan2(dx, dz); }
-      if (d < 1.6 && Math.abs(p.p.y - y) < 2 && G.mine(p) && G.time > m.bite) { m.bite = G.time + 1; G.rules.hit(p, 9, { w: 'slam', dir: [dx / (d || 1), .6, dz / (d || 1)], knock: 9 }); }
+      if (d < 1.6 && Math.abs(p.p.y - y) < 2 && G.time > m.bite) {
+        m.bite = G.time + 1;
+        play('clank', A.set(m.x, y + 1, m.z));
+        for (let k = 0; k < 8; k++) G.fx?.spark?.({ p: B.set(p.p.x, p.p.y + 1.4, p.p.z), v: V(rr(-8, 8), rr(-2, 9), rr(-8, 8)), c: k % 2 ? C.yel : C.white, s: rr(.6, 1.1), line: 1, life: .22, g: 14 });
+        G.fx?.puff?.({ p: V((m.x + p.p.x) / 2, y + 1.2, (m.z + p.p.z) / 2), s: .5, life: .2, heat: 1.5, c: C.yel, c2: C.orange });
+        if (G.mine(p)) G.rules.hit(p, 9, { w: 'slam', dir: [dx / (d || 1), .6, dz / (d || 1)], knock: 9 });
+      }
     }
-    o.position.set(m.x, y + hop, m.z);
+    // it jumps at whoever it swipes
+    const lunge = Math.max(0, m.bite - G.time - .75) * 4;
+    o.position.set(m.x + Math.sin(m.yaw) * lunge * .6, y + hop + lunge * .5, m.z + Math.cos(m.yaw) * lunge * .6);
+    o.rotation.x = lunge * .5;
     o.rotation.y = m.yaw;
     m.t.p.set(m.x, y + 1 - 1.35 * m.t.scale, m.z);
   });
@@ -783,7 +806,7 @@ function update(dt) {
     S.x += (S.tx - S.x) * k; S.z += (S.tz - S.z) * k;
     S.yaw += Math.atan2(Math.sin(S.tyaw - S.yaw), Math.cos(S.tyaw - S.yaw)) * k;
   }
-  if (!S.deadAt && health() <= 0) { S.deadAt = G.time; atks.length = 0; S.wreck.length = 0; X.say('It is down', 'Stand back'); play('siren', A.set(S.x, 6, S.z)); }
+  if (!S.deadAt && health() <= 0) { S.deadAt = G.time; atks.length = 0; S.wreck.length = 0; X.say('It is down', 'Stand back'); play('stone', A.set(S.x, 6, S.z)); }
   if (S.deadAt) dying(dt);
   flush(dt);
   askStrike();

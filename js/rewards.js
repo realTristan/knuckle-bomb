@@ -7,11 +7,11 @@ import { busy } from './career.js';
 import { paint } from './names.js';
 import * as seasonui from './seasonui.js';
 import { sure } from './pop.js';
+import { calm } from './comfort.js';
 import { EXTRA, DRAWN, picKey } from './extras/list.js';
 import { art as extraArt } from './extras/pics.js';
 import { icon as drawn } from './icons.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, E = {};
 const el = (t, c, txt) => {
   const e = document.createElement(t);
@@ -327,7 +327,8 @@ export function init(g, menu) {
   G.on('started', () => { count.textContent = '0'; });
   let sum = 0, t = 0;
   G.on('paid', ({ n, why }) => {
-    const match = G.mode == 'match', chip = match ? box.lastChild : gain;
+    // only a plain match has its bananas in the goal box
+    const match = G.mode == 'match' && G.variants?.normal !== false, chip = match ? box.lastChild : gain;
     if (!match) count.textContent = G.rules.take.got;
     if (calm) return;
     (match ? box : took).querySelector('.ico').animate([{ transform: 'scale(1.35) rotate(-14deg)' }, { transform: 'none' }], 240);

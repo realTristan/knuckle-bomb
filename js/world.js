@@ -477,7 +477,7 @@ function onRebuild(d) {
   if (!q || q.hard || m.flat || q.wait == Infinity) return;
   const L = new Int32Array(q.lost + q.burnt);
   let n = 0;
-  for (let id = q.s; id < q.e && n < L.length; id++) if (!m.on[id] || m.sc[id]) L[n++] = id;
+  for (let id = q.s; id < q.e && n < L.length; id++) if ((!m.on[id] || m.sc[id]) && !m.open?.[id]) L[n++] = id;
   if (!n) return;
   for (let i = 0; i < n; i++) if (!m.on[L[i]] && !m.due[L[i]]) { m.due[L[i]] = 1; q.due++; }
   q.grow = { L, n, i: 0, acc: 0, rate: n / REGROW, later: 0, hold: 0 };
@@ -547,6 +547,30 @@ function restore(m) {
   }
   for (let id = 0; id < m.n; id++) if (m.seen[id] == 2) { writeBlock(m, id, 1); refreshAround(m, id); }
   m.pops.length = 0; m.flat = null; if (m.rip) m.rip.length = 0;
+  if (m.open) for (let id = 0; id < m.n; id++) if (m.open[id]) { m.open[id] = 0; empty(m, id); }
+}
+// a block that stays away: it is not counted as lost, so nothing grows it back
+function empty(m, id) {
+  const q = m.builds[m.B[id]];
+  if (q.hard || m.open[id]) return;
+  kill(m, id);
+  m.open[id] = 1; q.lost--;
+}
+// A mode keeps a place free, for a goal: no block stands where inside(x, y, z) says so until the next game.
+// What loses its hold by that goes too. Hard walls stay
+function keepFree(inside) {
+  const m = M;
+  if (!m) return;
+  m.open ||= new Uint8Array(m.n);
+  const hit = new Set(), cubes = BUDGET.cubes, smoke = BUDGET.smoke;
+  BUDGET.cubes = BUDGET.smoke = 0;
+  for (let id = 0; id < m.n; id++) if (!m.open[id] && inside(m.X[id] + .5, m.Y[id] + .5, m.Z[id] + .5)) { empty(m, id); hit.add(m.builds[m.B[id]]); }
+  for (const q of hit) {
+    drop(m, q);
+    for (let id = q.s; id < q.e; id++) if (!m.on[id] && !m.due[id]) empty(m, id);
+  }
+  BUDGET.cubes = cubes; BUDGET.smoke = smoke;
+  shadowDirty = true;
 }
 // A new round: everything stands again at once, for walking and shooting, and only the look ripples outwards.
 // n is the round. A late message about a block broken in another round is ignored.
@@ -882,7 +906,7 @@ function day() {
 const SKY = { top: U.top, low: U.low };
 const world = {
   put, unput, cellOf, cellPos, isPut: c => !!M?.put?.has(c),
-  collide, ray, solid, blast, chip, state, setState, flatten, setFloor, rebuild, day,
+  collide, ray, solid, blast, chip, state, setState, flatten, keepFree, setFloor, rebuild, day,
   // sky, sun and the sky light, for Horror
   get env() { return env; },
   // Asked from the sky, deep water counts as floor: what falls down there floats
@@ -902,6 +926,8 @@ const world = {
     shadowDirty = true; shadowT = 9;
   },
   // is there room for a body at this place
+  // something solid that nothing breaks
+  hard: (x, y, z) => { const id = M ? blockAt(M, x, y, z) : -1; return id < 0 || id >= M.n ? solid(x, y, z) : !!M.builds[M.B[id]].hard; },
   free: (p, r = .62, h = 2.9) => !!M && Math.abs(p.x) <= M.bx - r + .005 && Math.abs(p.z) <= M.bz - r + .005 && fits(p.x, p.y, p.z, r, h),
   // ice under this place: the chaos event, or the map's own
   slick: p => icy || !!M?.slick?.(p.x, p.y, p.z) || !!under(M, p)?.flow,
@@ -981,7 +1007,7 @@ function use(id, part, size) {
     day();
   }
   if (M.full) Object.assign(M, M.full); else M.full = Object.fromEntries(KEPT.map(k => [k, M[k]]));
-  env.root.add(M.root); restore(M);
+  env.root.add(M.root); M.open = null; restore(M);
   G.air = M.air || 1;
   const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
   U.land.value.set(e[0], e[1], 12, 0);

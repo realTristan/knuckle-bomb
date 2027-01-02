@@ -26,6 +26,7 @@ const ICON = {
   boo: GHOST,
   saw: SAWS,
   claw: svg(line('M5 3q-2 9 2 18M12 3q-1 9 1 18M19 3q0 10-4 18')),
+  bite: svg('<path d="M3 4h18l-1.5 7-2.500-4-2 5-3-5-3 5-2-5-2.500 4ZM4 21l1.500-6 2.500 3 2-4 2 4 2-4 2 4 2.500-3L20 21Z"/>'),
   step: svg('<path d="M5 20c-2-4 0-9 3-9s3 5 2 9c-.6 2.4-4 2.400-5 0ZM14 12c-1-5 1-10 4-10s4 5 2 9c-1.200 2.800-5.500 3.500-6 1Z"/>' + line('M3 7h5M2 3h8')),
   scream: svg('<path d="M4 8c4 0 7 1.500 7 4s-3 5-7 5Z"/>' + line('M14 9q2 3 0 7M17.500 6q4 6 0 12M7 3l2 3')),
   string: svg(line('M3 20V8M21 20V8M3 12q9 5 18 0') + '<circle cx="12" cy="14.500" r="2.600"/>'),
@@ -163,13 +164,15 @@ function bag(D, r, t) {
   else if (r == 'monster') {
     const keys = D.kind == 'puppet' ? ['zoom', 'power'] : ['fire', 'zoom'];
     l = MONSTERS[D.kind].tools.map(([k, n], i) => [k, n, wait(k) > 1 ? wait(k) : '', key(keys[i])]);
+    // its two tools are on other keys, the fire button still has hands
+    if (D.kind == 'puppet') l.unshift(['claw', 'Claw', '', key('fire')]);
   } else l = [['boo', 'Boo', wait('boo') || '', key('fire')]];
   const s = JSON.stringify(l) + touch + r;
   if (s != bagSig) {
     bagSig = s;
     // heart and ear for who runs, then a tile with its picture, how many are left in the corner, and the key with the name under it
     E.bag.innerHTML = (r == 'runner' ? `<div class="h2-me"><i class="h2-heart">${HEART}</i><i class="h2-ear">${EAR}</i></div>` : '')
-      + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
+      + l.map(([k, n, c, key, lit]) => `<div class="hact ${k}${c === 0 ? ' no' : ''}${r != 'runner' && c ? ' wait' : ''}${lit === true ? ' lit' : ''}"><div class="face">${ICON[n == 'Bite' ? 'bite' : k] || ''}<b>${c}</b></div><span>${touch ? '' : cap(key)}${n}</span></div>`).join('');
     if (gun) E.bag.querySelector('.gun .face').prepend(pic(l[0][4], 116, 1));
     E.shots = gun ? E.bag.querySelector('.gun b') : null;
     E.heart = E.bag.querySelector('.h2-heart'); E.ear = E.bag.querySelector('.h2-ear');

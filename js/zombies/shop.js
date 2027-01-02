@@ -8,6 +8,7 @@ import { specials } from '../guns/index.js';
 import { KINDS } from './kinds.js';
 import { gone } from './moves.js';
 import * as secret from './secret.js';
+import * as hard from './hardcore.js';
 import { icon } from '../icons.js';
 
 const REACH = 3.4, SHIELD = 80, SHIELD_FOR = 90, UP = V(0, 1, 0);
@@ -89,8 +90,8 @@ const freeSlot = () => slots.findIndex((_, i) => !S.traps.some(t => t.s == i));
 const trading = () => api.D().phase == 'break' && G.phase == 'play';
 // can this be bought at all just now
 function useful(p, i) {
-  if (i == 0) return S.big[p.id] !== api.D().wave;
-  if (i == 2) return !(p.up?.shield > G.time && p.soak > SHIELD * .7);
+  if (i == 0) return hard.on() ? p.bot || !G.mine(p) || hard.room(p) : S.big[p.id] !== api.D().wave;
+  if (i == 2) return hard.on() && p.hp < p.maxHp - 5 || !(p.up?.shield > G.time && p.soak > SHIELD * .7);
   if (i == 3) return broken() > 0;
   return i < 4 || freeSlot() >= 0;
 }
@@ -99,7 +100,7 @@ const near = p => at && Math.hypot(p.p.x - at.x, p.p.z - at.z) < REACH && Math.a
 // ---------- buying ----------
 // why it cannot be had, in a few words
 function refusal(p, i) {
-  if (!useful(p, i)) return ['Bought this wave', '', 'Armour is full', 'Nothing is broken'][i] || 'No room for more';
+  if (!useful(p, i)) return [hard.on() ? 'Reserve is full' : 'Bought this wave', '', 'Armour is full', 'Nothing is broken'][i] || 'No room for more';
   return purse(p.id) < price(p.id, i) ? 'Not enough bananas' : null;
 }
 export function buy(p, i) {
@@ -142,9 +143,10 @@ function onBought(d, from) {
   S.spent[p.id] = d.t;
   if (d.i < 3) (S.own[p.id] ||= [0, 0, 0])[d.i] = d.c; else S.team[d.i - 3] = d.c;
   S.done[p.id] = api.D().wave;
-  if (d.i == 0) S.big[p.id] = api.D().wave;
+  if (d.i == 0 && hard.on()) { if (G.mine(p)) hard.fill(p, 1); }
+  else if (d.i == 0) S.big[p.id] = api.D().wave;
   else if (d.i == 1 && Object.hasOwn(WEAPONS, d.k)) { G.assets?.want?.(d.k); if (G.mine(p)) G.weapons?.give?.(p, d.k); }
-  else if (d.i == 2) { (p.up ||= {}).shield = G.time + SHIELD_FOR; p.soak = SHIELD; }
+  else if (d.i == 2) { (p.up ||= {}).shield = G.time + SHIELD_FOR; p.soak = SHIELD; if (hard.on() && G.mine(p)) p.hp = p.maxHp; }
   else if (d.i >= 4 && Number.isInteger(d.s)) {
     S.traps = S.traps.filter(t => t.s != d.s);
     S.traps.push({ k: d.i - 4, s: d.s, until: api.D().wave + ITEMS[d.i].life - 1, by: p.id });
@@ -220,7 +222,7 @@ function makeTrap(k) {
     add(h, 0, 1.22, 0);
   }
   o.add(mesh(b));
-  o.userData = { parts, t: 0, shot: 0, hit: 0 };
+  o.userData = { parts, t: 0, shot: 0, hit: 0, snd: 0 };
   return o;
 }
 function drop(o) {
@@ -263,6 +265,12 @@ function runTraps(dt, raw) {
       if (t.k == 2) api.status(z, 'burn', 2.5, G.players.get(t.by));
     }
     if (zap) u.hit = t.k == 0 ? .6 : t.k == 1 ? .25 : .4;
+    // every page hears it bite and sees what it does to them
+    if (any && (u.snd -= dt) <= 0) {
+      u.snd = t.k == 0 ? .6 : t.k == 1 ? .25 : .5;
+      G.audio?.play?.(t.k == 2 ? 'flame' : t.k == 1 ? 'buzzsaw_wall' : 'zombie_tin', { p: q, vol: .5, pitch: t.k == 0 ? .7 : 1 });
+      if (t.k != 2) for (let i = 0; i < 4; i++) G.fx?.spark?.({ p: A.set(q.x + rr(-1.4, 1.4), q.y + .5, q.z + rr(-1.4, 1.4)), v: B.set(rr(-6, 6), rr(3, 9), rr(-6, 6)), c: '#fff3a0', s: rr(.4, .8), life: .2, g: 18 });
+    }
     if (t.k == 0) u.parts[0].position.y += ((any ? .06 : -.5) - u.parts[0].position.y) * Math.min(1, raw * (any ? 22 : 5));
     else if (t.k == 1) for (const p of u.parts) p.rotation.y += raw * (any ? 22 : 5);
     else if (on && Math.random() < dt * 40) {
@@ -291,7 +299,7 @@ function turret(t, o, dt) {
   const from = V().copy(A).addScaledVector(B, 1.3);
   G.fx?.tracer?.(from, V().copy(A).addScaledVector(B, l), '#fff3a0', .8);
   G.fx?.puff?.({ p: from, s: .25, life: .12, heat: 1.5 });
-  G.audio?.play?.('zombie_tin', { p: q, vol: .35, pitch: 1.8 });
+  G.audio?.play?.('minigun', { p: q, vol: .4 });
   if (api.rules()) harm(best, 18, t);
 }
 
@@ -396,7 +404,7 @@ function draw(me) {
     const b = ui.tiles[i], cost = price(me.id, i), why = refusal(me, i), no = !!why;
     text(ui.prices[i], String(cost));
     // the tooltip says what it does, or why it cannot be had
-    if (b._why !== why) { b._why = why; b.classList.toggle('no', no); b.setAttribute('aria-disabled', no); b.dataset.tip = why || ITEMS[i].d; }
+    if (b._why !== why) { b._why = why; b.classList.toggle('no', no); b.setAttribute('aria-disabled', no); b.dataset.tip = why || hard.on() && (i == 0 ? 'Fills your reserve' : i == 2 ? 'Heals you and shields you' : '') || ITEMS[i].d; }
     const on = !!G.input?.pad && i == sel;
     if (b._sel !== on) { b._sel = on; b.classList.toggle('sel', on); }
   });

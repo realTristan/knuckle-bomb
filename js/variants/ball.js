@@ -7,7 +7,7 @@ import { Batch, mats } from '../world/build.js';
 import { Vinyl } from '../world/soft.js';
 import { icon } from '../icons.js';
 
-const R = 2.5, WIDE = 12, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 2.6, KICK = 1.4, SEND = .11, MOST = 38, STILL = 5;
+const R = 2.5, WIDE = 12, HIGH = 7, DEEP = 3, WIN = 5, CHEER = 2.6, KICK = 1.4, ROOM = 15, SEND = .11, MOST = 38, STILL = 5;
 const GRAV = 21, BOUNCE = .68, LATE = 60, OVERTIME = 90, PUSH = .1;
 const num = x => typeof x == 'number' && isFinite(x);
 const is3 = a => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && num(a[2]);
@@ -39,9 +39,11 @@ function cluttered(g) {
   let n = 0;
   const tx = -g.nz, tz = g.nx;
   for (let l = -6; l <= 6; l += 2) {
-    for (let d = -3; d <= 6; d += 1.5) {
+    for (let d = -3; d <= 12; d += 1.5) {
       for (const h of [.6, 2.4, 4.4, 6.2]) {
-        if (G.world.solid(g.x + tx * l + g.nx * d, g.y + h, g.z + tz * l + g.nz * d)) n++;
+        const x = g.x + tx * l + g.nx * d, y = g.y + h, z = g.z + tz * l + g.nz * d;
+        // what can be broken is cleared away, a hard wall would stay in the goal
+        if (G.world.solid(x, y, z)) n += G.world.hard(x, y, z) ? 6 : 1;
       }
     }
   }
@@ -55,7 +57,7 @@ function place() {
   const from = X.side(0), to = X.side(1), along = Math.abs(to.x - from.x) > Math.abs(to.z - from.z) ? 1 : 0;
   for (const axis of [0, 1]) {
     const half = axis ? b.x : b.z, wide = axis ? b.z : b.x;
-    for (const u of [0, -5, 5, -10, 10, -15, 15]) {
+    for (const u of [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25]) {
       for (const d of [3.6, 5, 7, 10, 13]) {
         if (Math.abs(u) + WIDE / 2 + 1 > wide) continue;
         const pair = [-1, 1].map(s => {
@@ -68,6 +70,15 @@ function place() {
     }
   }
   return best;
+}
+// room to play around both goals: nothing stands or parks in them or in front of them
+const inGoal = (g, x, z) => {
+  const d = (x - g.x) * g.nx + (z - g.z) * g.nz, l = Math.abs((x - g.x) * -g.nz + (z - g.z) * g.nx);
+  return d > -DEEP - 1.5 && d < ROOM && l < WIDE / 2 + 3;
+};
+function makeRoom() {
+  G.world.keepFree((x, y, z) => goals.some(g => y > g.y && inGoal(g, x, z)));
+  G.vehicles?.clear?.(p => goals.some(g => inGoal(g, p.x, p.z)));
 }
 function openAt(x, y, z) {
   for (let h = 1; h < 12; h += 2) {
@@ -255,7 +266,7 @@ function posts(b, g) {
     b.p.x = x + nx * (R + .34); b.p.z = z + nz * (R + .34);
     if (into < 0) {
       b.v.x -= nx * into * 1.8; b.v.z -= nz * into * 1.8;
-      if (into < -5) X.sound('tap', b.p);
+      if (into < -5) X.sound('prop_ball', b.p);
     }
   }
 }
@@ -493,7 +504,7 @@ function look(b, dt) {
   // a hard bounce: it swells, dust flies and whoever is near feels it
   if (was < -9 && b.v.y > 2) {
     b.bump = 1;
-    X.sound('land', b.p);
+    X.sound('prop_ball', b.p);
     G.fx?.ring?.(A.set(b.p.x, y + .15, b.p.z), 3 + Math.min(4, -was * .15), .4, '#fff6e6', true);
     G.fx?.shake?.(clamp(.3 - G.cam.position.distanceTo(b.p) * .01, 0, .25));
   }
@@ -549,8 +560,9 @@ export default {
     S = { balls: [makeBall(0), makeBall(1)], ot: false };
     for (const b of S.balls) G.extra.push(b.t);
     want.clear();
-    mid = middle();
     goals = place();
+    makeRoom();
+    mid = middle();
     const b = S.balls[0];
     b.on = true;
     b.p.copy(mid).y += 6; b.at.copy(b.p); b.mark.copy(b.p);
@@ -626,6 +638,7 @@ export default {
     if (!S || !s) return;
     if (Array.isArray(s.g) && s.g.length == 2 && s.g.every(g => Array.isArray(g) && g.length == 5 && g.every(num))) {
       goals = s.g.map(([x, y, z, nx, nz]) => ({ x, y, z, nx, nz }));
+      makeRoom();
       build();
     }
     if (is3(s.m)) mid.fromArray(s.m);

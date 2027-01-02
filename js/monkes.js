@@ -308,6 +308,16 @@ function onHurt(d) {
   const l = Math.hypot(x, z) || 1;
   m.anim.hit(x / l, z / l, clamp((d.dmg || 0) / 26, .3, 1.6), d.head);
 }
+// somebody starts to reload, or to draw a bow, a sling or the like
+function onAct(d) {
+  const p = G.players.get(d.id), m = M.get(d.id);
+  if (!p || !m || !p.alive || p.w !== d.w) return;
+  const draw = d.k === 'pull', full = G.weapons?.defs?.[d.w]?.charge?.full;
+  if (draw && full) m.pull = { w: d.w, at: G.time, len: d.t, full };
+  else if (!draw && !G.mine(p) && d.t > 0) m.reload = { w: d.w, at: G.time, len: d.t };
+  // my own I have heard already
+  if (draw ? !G.mine(p) : d.id !== G.me) play(draw ? d.w + '_charge' : 'reload', { p: m.vis, vol: draw ? .8 : .45, w: d.w });
+}
 function onDie(d) {
   const p = G.players.get(d.id);
   if (!p) return;
@@ -587,14 +597,19 @@ function drawOne(m, p, dt, raw) {
     m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > .5;
     m.body.still = m.d > (G.low ? 14 : 45);
     m.anim.update(dt, state);
-    const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : -1;
-    if (rel >= 0 && !m.rel) m.anim.reload((G.weapons.defs[p.w]?.rel || 1) * (1 - rel));
+    // what the owner of somebody else told (see onAct). My own reloads I know for myself
+    const R = m.reload, D = m.pull;
+    if (R && (R.w !== p.w || G.time > R.at + R.len)) m.reload = null;
+    if (D && (D.w !== p.w || !p.alive || G.time > D.at + D.len + .3)) m.pull = null;
+    const rel = G.mine(p) ? G.weapons?.reloading?.(p) ?? -1 : m.reload ? clamp((G.time - m.reload.at) / m.reload.len, 0, 1) : -1;
+    if (rel >= 0 && !m.rel) m.anim.reload((G.mine(p) ? G.weapons.defs[p.w]?.rel || 1 : m.reload.len) * (1 - rel));
     m.rel = rel >= 0;
+    const charge = m.pull ? clamp((G.time - m.pull.at) / m.pull.full, 0, 1) : 0;
     if (m.gun && m.d < 40) {
       if (m.gun.spin) { m.spin += ((state.fire ? 34 : 0) - m.spin) * Math.min(1, dt * 7); m.gun.spin.rotation.z += m.spin * dt; }
       const mv = m.gun.moving.length && MORE[p.w]?.move;
       if (mv) {
-        motion.t = G.time; motion.dt = dt; motion.fire = state.fire; motion.k = rel; motion.first = false; motion.charge = 0;
+        motion.t = G.time; motion.dt = dt; motion.fire = state.fire; motion.k = rel; motion.first = false; motion.charge = charge;
         m.hot[0] += dt; m.hot[1] += dt;
         motion.act = m.hot[0]; mv(m.gun.parts, motion);
         if (m.gun.second) { motion.act = m.hot[1]; mv(m.gun.second.parts, motion); }
@@ -658,12 +673,14 @@ export function init(g) {
     if (!m) return;
     if (typeof d.x == 'string') return;   // popping something in the air
     m.shot = .22;
+    m.pull = null;
     const side = G.players.get(d.id)?.side | 0;
     m.hot[side] = 0;
     m.anim.recoil(side);
     if (d.w == 'jam' || d.w == 'disco' || d.w == 'boomerang' || MORE[d.w]?.hold.toss) m.anim.toss();
   });
   G.on('emote', d => M.get(d.id)?.anim.emote(d.k));
+  G.on('act', onAct);
 }
 
 export function reset() {

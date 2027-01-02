@@ -503,20 +503,27 @@ const S = {
     tone('triangle', f, f * 1.5, .07, .25);
     noise('bandpass', 900, 500, .04, .25, { q: 3 });
   },
+  // the two ends of a match: the punch first, then the crack, then the tune as its tail
   win() {
+    tone('sine', 190, 49, .34, .9, { hard: 1, sw: .07 });
+    noise('highpass', 3000, 1500, .025, .6, { dl: .025 });
+    noise('lowpass', 2200, 240, .45, .35, { dl: .035, rv: .7 });
     [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => {
       const f = 392 * semi(s);
-      tone('square', f, f, .3, .12, { dl: i * .085, rv: .5, lp: 2800 });
-      tone('triangle', f, f, .5, .25, { dl: i * .085, rv: .4 });
+      tone('square', f, f, .3, .12, { dl: .12 + i * .085, rv: .5, lp: 2800 });
+      tone('triangle', f, f, .5, .25, { dl: .12 + i * .085, rv: .4 });
     });
-    tone('sine', 98, 98, .9, .5, { dl: .6 });
+    tone('sine', 98, 98, .9, .5, { dl: .72 });
     dip(.3, 1.6);
   },
   lose() {
+    tone('sine', 130, 36, .45, .9, { hard: 1, sw: .1 });
+    noise('lowpass', 1500, 300, .06, .6, { dl: .025 });
+    noise('lowpass', 600, 110, .6, .3, { dl: .05, rv: .8 });
     [7, 4, 0, -5].forEach((s, i) => {
-      const f = 330 * semi(s);
-      tone('triangle', f, f * (i == 3 ? .8 : 1), i == 3 ? .9 : .28, .3, { dl: i * .22, rv: .4, vib: i == 3 ? [5, 9] : null });
-      tone('square', f / 2, f / 2, .25, .09, { dl: i * .22, lp: 900 });
+      const f = 330 * semi(s), dl = .14 + i * .22;
+      tone('triangle', f, f * (i == 3 ? .8 : 1), i == 3 ? .9 : .28, .3, { dl, rv: .4, vib: i == 3 ? [5, 9] : null });
+      tone('square', f / 2, f / 2, .25, .09, { dl, lp: 900 });
     });
     dip(.3, 1.4);
   },
@@ -564,7 +571,7 @@ const S = {
     take('jet burn', .28, p => {
       p.tone('sine', 68, 60, .24, 1, { a: .05, stay: .4, hard: 2, flut: [31, .7] });
       p.tone('sawtooth', 102, 94, .24, .4, { a: .05, stay: .4, lp: 520, flut: [43, .8] });
-      p.noise('bandpass', 1500, 800, .24, .45, { a: .04, q: 1, grain: 260 });
+      p.noise('bandpass', 850, 450, .24, .42, { a: .04, q: 1, grain: 260 });
       p.tone('triangle', p.rr(430, 470), p.rr(500, 540), .22, .07, { a: .07 });
     }, .38, { takes: 5, wild: .07 });
   },
@@ -572,7 +579,7 @@ const S = {
   slide() {
     take('slide grit', .3, p => {
       p.struck('stone', 170, .9, { rub: .2, d: .4 });
-      p.noise('bandpass', 2000, 900, .24, .6, { a: .05, q: 1.1, grain: 700 });
+      p.noise('bandpass', 1300, 600, .24, .55, { a: .05, q: 1.1, grain: 700 });
       p.tone('triangle', 130, 95, .22, .25, { a: .05, flut: [37, .9] });
     }, .3, { takes: 4, wild: .1 });
   },
@@ -654,7 +661,7 @@ const S = {
   empty() { take('empty', .1, p => { p.part('click', 1); p.struck('plastic', 420, .6); }, .13); },
   swap() { take('swap', .25, p => { p.air(1400, .11, .5, { at: .4 }); p.part('clack', .7, { dl: .07, size: .8 }); }, .05); },
 };
-S.splat = S.pop; S.golden = S.crown; S.select = S.swap; S.step2 = S.step;
+S.splat = S.pop;
 
 const UI = {
   hover() { tone('sine', rr(980, 1040), 1300, .028, .1); noise('bandpass', 2400, 1800, .014, .09, { q: 3 }); },
@@ -706,7 +713,7 @@ const PRIO = {
 };
 const LOUD = {
   boom: 1.25, bigboom: 1.5, jet: .7, step: .6, rebuild: .8, tap: 1.2, coin: 1.5, hit: 1.9,
-  swap: 2, select: 2, empty: 1.5, low: .7, whistle: .6, hurt: 1.8, yell: 1.4, error: .6, hover: 1.6,
+  swap: 2, empty: 1.5, low: .7, whistle: .6, hurt: 1.8, yell: 1.4, error: .6, hover: 1.6,
 };
 // distance where it is half as loud
 const REACH = { boom: 26, stone: 26, zap: 22, bigboom: 160, chaos: 60, siren: 60, honk: 20, step: 7, tap: 8, jet: 9 };
@@ -898,6 +905,7 @@ const audio = {
     // the locker is there to be listened to, even over a game
     const shown = G.screen == 'locker' && !o.p;
     if (!S[name] || !ready() || X.level == 0 && !shown) return;
+    if (G.phase == 'results' && name.startsWith('ride_')) return;   // no engine drones on behind the results
     if (name == 'hit') lastW = o.w; else if (name == 'head') o.w ||= lastW;     // comes right after the hit it belongs to
     const skin = name == 'hit' && o.own && o.w ? skinOf(G.players.get(G.me)?.look, o.w) : o.skin;
     const recipe = dressed(o.w ? ofGun(name, o.w) : S[name], name, skin), gun = !!SHOTS[name], hum = name.startsWith('ride_');

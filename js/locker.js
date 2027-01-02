@@ -19,10 +19,10 @@ import { SEASONAL } from './season.js';
 import { wornBy } from './extras/list.js';
 import { exModel } from './extras/models.js';
 import { sure } from './pop.js';
+import { calm } from './comfort.js';
 import { makeExtras } from './extras/locker.js';
 import { icon, SHAPE } from './icons.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G, A;
 
 // ---------- monke on show: used by the stage, the home screen and the podium ----------
@@ -907,11 +907,11 @@ function streakRow() {
       s.innerHTML = on ? TICK : '';
       s.append(on ? 'On' : 'Off');
     };
-    b.dataset.snd = 'none'; b.dataset.streak = k;
+    b.dataset.snd = mine(k) ? 'none' : 'open'; b.dataset.streak = k;
     b.append(shots.pic(`gun:${k}:0`, 116), label(WEAPONS[k].n), s);
     b.onclick = () => {
+      if (!mine(k)) return G.rewards.open('streak:' + k);
       hold(k); dress('gun');
-      if (!mine(k)) return G.audio?.ui?.('equip');
       const off = d.streaksOff.includes(k), last = !off && streaks().length < 2;
       G.audio?.ui?.(last ? 'error' : 'equip');
       if (last) { s.textContent = 'Keep one on'; setTimeout(show, 1400); return; }
@@ -1076,7 +1076,11 @@ function refresh() {
   }
   els.name.textContent = '';
   for (const b of picks) { b.setAttribute('aria-pressed', b._k == gunKey); shots.set(b.lastChild, `gun:${b._k}:${skinOf(d, b._k)}`); }
-  if (every) every.firstChild.disabled = !owns('skin', look.skin) || GUNS.every(k => skinOf(d, k) == look.skin);
+  if (every) {
+    const b = every.firstChild, why = !owns('skin', look.skin) ? 'Unlock this skin first' : GUNS.every(k => skinOf(d, k) == look.skin) ? 'Already on all guns' : '';
+    b.disabled = !!why;
+    if (why) b.dataset.tip = why; else delete b.dataset.tip;
+  }
   els.name.append(c ? c.querySelector('.cname').textContent : tab == 'skin' && look.skin == GOLD ? 'Gold finish' : '');
   if (tab == 'skin' && strip) drawStrip();
   if (tab == 'gun') { els.name.append(pips(ups.level(gunKey))); if (upping) drawUps(); }

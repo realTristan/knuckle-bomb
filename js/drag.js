@@ -31,6 +31,7 @@ function wheel(e) {
   const row = rowOf(e);
   // a row that also goes up and down keeps the wheel for that
   if (!row || row.scrollHeight > row.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(row).overflowY)) return;
+  if (e.deltaY < 0 ? row.scrollLeft <= 0 : row.scrollLeft >= row.scrollWidth - row.clientWidth - 1) return;
   e.preventDefault();
   row.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1);
 }

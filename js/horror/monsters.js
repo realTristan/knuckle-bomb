@@ -125,6 +125,9 @@ export function snag(D, p, n) {
   D.slow[p.id] = G.time + 1.6;
   noise.add(p.p, 2, p.id);
   sound('twang', p.id === G.me ? { own: true } : { p: p.p });
+  // the threads snap round whoever it was
+  G.fx?.ring?.(V(p.p.x, p.p.y + .9, p.p.z), 1.6, .35, '#ff7ad0');
+  for (let i = 0; i < 10; i++) G.fx?.spark?.({ p: V(p.p.x, p.p.y + .3 + i * .22, p.p.z), v: V(Math.sin(i * 2.4) * 6, 2, Math.cos(i * 2.4) * 6), g: 10, s: .8, line: 1.4, c: i % 2 ? '#ff7ad0' : '#ffffff', life: .35 });
   if (D.monster === G.me) sound('giggle', { own: true, vol: .6 });
 }
 

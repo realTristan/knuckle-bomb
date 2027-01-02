@@ -214,7 +214,7 @@ export default {
           crowd(q => {
             const dy = q.p.y - s.p.y, own = q.id === s.by;
             if (flat(q, s) > 3 || dy < -1 || dy > s.top + 3) return;
-            if (!down && moves(q) && !q.king) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
+            if (!down && moves(q) && !q.king && !k.friend(s.by, q)) { q.ground = false; q.v.y += (k.clamp((s.top - dy) * 4, 0, 11) - q.v.y) * min(1, dt * 10); }
             // ground floor. The one who called it just hops on
             if (down && !s.state && s.mine && !own) k.hurt(q, 50, s.by, 'lift', DOWN, { knock: 30 });
           });
@@ -520,7 +520,7 @@ export default {
         step(s, dt) {
           rest(s, dt);
           crowd(q => {
-            if (q.id === s.by || flat(q, s) > 1.35 || abs(q.p.y - s.p.y) > .5) return;
+            if (q.id === s.by || k.friend(s.by, q) || flat(q, s) > 1.35 || abs(q.p.y - s.p.y) > .5) return;
             // heavy legs, but a jump always gets you out
             if (moves(q) && q.ground) { const f = exp(-22 * dt); q.v.x *= f; q.v.z *= f; }
             const b = s.next.get(q.id) || { n: 0, t: G.time + .25 }; s.next.set(q.id, b);
@@ -591,7 +591,7 @@ export default {
           let busy = false; const R = 2.1;
           crowd(q => {
             const own = q.id === s.by, dy = q.p.y - s.p.y, dx = q.p.x - s.p.x, dz = q.p.z - s.p.z, r = hypot(dx, dz) || .01;
-            if (own && s.t < .6 || r > R + q.r * q.scale || dy < -1.5 || dy > 4.6) return;
+            if (k.friend(s.by, q) || own && s.t < .6 || r > R + q.r * q.scale || dy < -1.5 || dy > 4.6) return;
             const b = s.in.get(q.id) || { t: 0, n: 0, at: G.time + .08 }; s.in.set(q.id, b); b.t += dt;
             if (b.t > (own ? .7 : 1.6) || b.n > 4) return;
             busy ||= !own; const x = -dz / r, z = dx / r;
@@ -816,7 +816,7 @@ export default {
           for (const v of G.vehicles?.list || []) if (!v.dead && v.driver !== s.by && v.v.lengthSq() > 16 && hypot(v.p.x - s.p.x, v.p.z - s.p.z) < (v.r || 1.4) + .3 && abs(v.p.y - s.p.y) < 1) { if (s.mine) k.hurtVehicle(v, 45, s.by, 'peel'); return slip(s); }
           for (const q of G.targets()) {
             const was = slipped.get(q.id) - G.time;
-            if (!fair(q) || q.id === s.by || was > 0 && was < 1.1 || flat(q, s) > .55 + q.r * q.scale || abs(q.p.y - s.p.y) > .6) continue;
+            if (!fair(q) || q.id === s.by || k.friend(s.by, q) || was > 0 && was < 1.1 || flat(q, s) > .55 + q.r * q.scale || abs(q.p.y - s.p.y) > .6) continue;
             slipped.set(q.id, G.time + 1);
             if (s.mine) { t1.copy(q.v).setY(0); if (t1.lengthSq() < 4) t1.set(sin(s.yaw), 0, cos(s.yaw)); t1.normalize().y = .75; k.hurt(q, 36, s.by, 'peel', t1.normalize(), { knock: 19 }); }
             return slip(s);

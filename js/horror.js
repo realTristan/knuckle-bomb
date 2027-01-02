@@ -51,7 +51,7 @@ function fresh() {
 const round = () => ({ off: {}, hits: {}, safe: {}, free: {}, bag: {}, used: {}, burst: {}, hid: {}, still: {}, peels: [], items: [], spots: {}, blind: 0, mark: 0, dash: 0, paid: 0, close: 99,
   panic: false, smell: 0, tick: 0, ground: [], gun: {}, had: {}, pend: {}, sent: {}, paidHit: {}, last: null, hp: HP[0], hpMax: HP[0], sore: 0, growl: 0,
   // in: who sits in which hiding place, out: who got away early, seen: runners the monster is shown
-  kind: 'saw', jobs: [], exit: null, need: 0, open: false, hides: [], in: {}, out: {}, strings: [], sn: 0, puppet: null, seen: {}, slow: {}, dazed: {}, swipe: -9, watched: false, look: 0 });
+  kind: 'saw', side: 1, jobs: [], exit: null, need: 0, open: false, hides: [], in: {}, out: {}, strings: [], sn: 0, puppet: null, seen: {}, slow: {}, dazed: {}, swipe: -9, watched: false, look: 0 });
 
 // monster, runner, or ghost: caught, got away, or came in the middle of a round
 const role = id => (id === D.monster ? 'monster' : D.ids.includes(id) && !(id in D.free) && !(id in D.out) ? 'runner' : 'ghost');
@@ -287,7 +287,10 @@ function onSwing(d, from) {
 function onHit(d, from) {
   const t = P(d.id), m = P(D?.monster);
   if (!on() || !fromHost(from) || !t || role(t.id) != 'runner' || D.phase == 'reveal') return;
-  const w = { id: t.id, by: D.monster, head: false, p: d.p, w: SAW };
+  const w = { id: t.id, by: D.monster, head: false, p: d.p, w: D.kind == 'saw' ? SAW : D.kind == 'stalk' ? 'claws' : null };
+  // what got them shows on them. The saw makes its own noise, except at the end of a lunge
+  if (D.kind != 'saw') look.clawed(t, D.kind);
+  else if (D.dash > G.time) G.audio?.play?.('chainsaw_flesh', { p: t.p });
   D.hits[t.id] = LIVES - d.left;
   D.safe[t.id] = G.time + SAFE;
   if (d.left > 0) {
@@ -412,7 +415,8 @@ function onUse(d, from) {
     sound('lunge', near(p));
   } else if (d.k == 'claw') {
     D.swipe = G.time;
-    sound('claw', near(p));
+    D.side = -D.side;
+    sound(D.kind == 'howl' ? 'bite' : 'claw', near(p));
   } else if (d.k == 'smash') {
     if (at.distanceTo(p.p) > 6) return;
     if (G.world.blast(at, 1.7, d.s | 0)) { G.audio?.play?.('chainsaw_wall', { p: at }); if (p.id === G.me) G.fx?.shake?.(.16); }
@@ -803,7 +807,7 @@ export function init(g) {
 }
 export function reset(g, mode) {
   was.alt = was.fire = true;
-  if (mode == 'horror') for (const w of [SAW, ...Object.keys(GUNS)]) G.assets?.want?.(w);
+  if (mode == 'horror') for (const w of [SAW, 'claws', ...Object.keys(GUNS)]) G.assets?.want?.(w);
   look.reset(mode);
   hud.reset();
   bots.reset();

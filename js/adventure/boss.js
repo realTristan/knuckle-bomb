@@ -176,18 +176,23 @@ export function makeBoss(kind, layer, home) {
         if (this.t <= 0) {
           Object.assign(P.wave, { r: K.r, on: true, hit: false, dmg: 30 * harm });
           P.wave.at.copy(this.p); P.wave.mesh.position.copy(this.p).y += .6; P.wave.mesh.visible = true;
-          G.fx?.explode?.(tmp.copy(this.p).setY(this.p.y + .5), 3.2);
+          G.weapons?.explode?.(tmp.copy(this.p).setY(this.p.y + .5), 3.2, 0, null, 'mechwreck');
           anim.pop?.(1.4);
           this.rest(K.rest + .6);
         }
       } else if (this.mode == 'aim') {
         this.face = Math.atan2(this.aim.x - this.p.x, this.aim.z - this.p.z);
-        if (this.t <= 0) { this.mode = 'charge'; this.t = 1.5; this.struck = false; }
+        if (this.t <= 0) { this.mode = 'charge'; this.t = 1.5; this.struck = false; G.audio?.play?.('mechdrop_dash', { p: this.p }); }
       } else if (this.mode == 'charge') {
         walk = 2;
         const went = this.move(19, dt);
-        if (me && !this.struck && d < K.r + 1.2 && me.p.y - this.p.y < K.size * 2.5) { this.struck = true; hurt(me, 35 * harm, this.p, 14); }
-        if (!went || this.t <= 0) { this.mode = 'dizzy'; this.t = 2.6; G.audio?.play?.('crate', { p: this.p }); }
+        if (Math.random() < dt * 30) G.fx?.puff?.({ p: tmp.copy(this.p).add(dir.set(rr(-K.r, K.r), .3, rr(-K.r, K.r))), v: dir.set(rr(-2, 2), rr(1, 3), rr(-2, 2)), s: rr(.4, .9), c: '#fff6e8', c2: '#c9b199', life: .5 });
+        if (me && !this.struck && d < K.r + 1.2 && me.p.y - this.p.y < K.size * 2.5) {
+          this.struck = true;
+          G.fx?.explode?.(tmp.copy(me.p).setY(me.p.y + 1.4), 1.8);
+          hurt(me, 35 * harm, this.p, 14);
+        }
+        if (!went || this.t <= 0) { this.mode = 'dizzy'; this.t = 2.6; G.audio?.play?.('punch', { p: this.p }); }
       } else if (this.t <= 0) this.rest(.6);
       stars.visible = this.mode == 'dizzy';
       stars.rotation.y += dt * 6;
@@ -229,7 +234,7 @@ export function makeBoss(kind, layer, home) {
           tmp.set(me.p.x + (i ? rr(-7, 7) : 0), me.p.y, me.p.z + (i ? rr(-7, 7) : 0));
           lob(P, go, tmp, 22 * harm, i * .12);
         }
-        G.audio?.play?.('siren', { p: this.p, vol: .4 });
+        G.audio?.play?.('zombie_throw', { p: this.p, vol: .9 });
       } else if (what == 'leap') {
         this.mode = 'leap'; this.t = 1 + wait; anim.pop?.(1.3);
         this.from.copy(this.p);

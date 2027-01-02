@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { EMOTES } from './anim.js';
 import { iconBody } from './icons.js';
+import { paint } from './names.js';
 
 export const SAYS = ['Nice one', 'Good game', 'Thank you', 'Oops', 'My bad', 'So close', 'Over here', 'Help me', 'Banana time', 'Nice hat', 'Run', 'One more'];
 const DANCES = ['wave', 'flex', 'laugh', 'flip', 'groove', 'twist', 'floss', 'disco'];
@@ -85,9 +86,11 @@ export function init(g) {
 }
 
 // ---------- the wheel ----------
+const muted = () => G.save.data.set.chat === false;
 function start(how) {
   by = how; open = true; cx = cy = 0; pick = -1;
   root.hidden = false;
+  root.querySelector('.wh-tabs').hidden = muted();
   show(page);
   G.audio?.ui?.('open');
 }
@@ -101,7 +104,7 @@ function release() {
   close();
 }
 function show(n) {
-  page = n; pick = -1;
+  page = muted() ? 2 : n; pick = -1;
   const count = page == 0 ? SAYS.length : page == 1 ? STICKERS.length : DANCES.length;
   items.length = 0;
   for (let i = 0; i < count; i++) {
@@ -148,8 +151,9 @@ function heard({ id, i }) {
     if (sticker) { const s = el('span', 'wh-pic'); s.innerHTML = STICKERS[i - SAYS.length]; e.append(s); }
     else e.append(el('span', '', SAYS[i]));
   };
-  const li = el('li');
-  li.append(el('b', '', id === G.me ? 'You' : p.name));
+  const li = el('li'), who = el('b', '', id === G.me ? 'You' : p.name);
+  if (id !== G.me) paint(who, p.look, '');
+  li.append(who);
   fill(li);
   lines.append(li);
   said.push({ e: li, t: 6 });

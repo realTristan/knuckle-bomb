@@ -293,7 +293,7 @@ export function match() {
     if (u && u.s < WARN) {
       if (told != u.n) { told = u.n; horn = -1; G.ui?.banner?.('Tunnel', 'Get low'); }
       const beat = u.s < 1.6 ? 0 : 1;
-      if (horn != beat) { horn = beat; G.audio?.play?.('honk', { own: true, vol: 1, pitch: .45 }); }
+      if (horn != beat) { horn = beat; G.audio?.play?.('train_horn', { own: true, vol: .8 }); }
     }
     if (mouth.visible) sweep(u.front);
     if (!u) told = -1;

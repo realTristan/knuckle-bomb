@@ -2,6 +2,7 @@
 // The whole state is tiny: who was drawn where and who won so far. Every page works out the bracket from that,
 // so late joiners need only the latest word and anybody can go on as the host.
 import * as duel from './duel.js';
+import { paint } from './names.js';
 
 const DRAW = 6, AFTER = 7, WAIT = 2.5, AGAIN = 3;
 // where the drawn places stand. Places nobody has are free passes, spread out
@@ -127,7 +128,9 @@ function show() {
       for (const m of round) {
         const box = el('div', 'cup-match' + (m === T.next ? ' cup-next' : ''));
         for (const id of [m.a, m.b]) {
-          const row = el('span', m.win != null && m.win === id ? 'cup-win' : m.win != null ? 'cup-out' : '', m.bye && id == null ? 'Free' : name(id));
+          const row = el('span', m.win != null && m.win === id ? 'cup-win' : m.win != null ? 'cup-out' : ''), who = el('em', '', m.bye && id == null ? 'Free' : name(id));
+          if (id !== G.me) paint(who, P(id)?.look, '');
+          row.append(who);
           if (id === G.me) row.classList.add('cup-me');
           box.append(row);
         }

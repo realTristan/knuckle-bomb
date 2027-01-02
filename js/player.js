@@ -6,6 +6,7 @@ import { aim, firing, reset as resetAim } from './aim.js';
 import { run, spring } from './powerups.js';
 import { feetOf, fuelOf } from './upgrades.js';
 import { FLOAT, LEAP, splash, surface, swim, wet } from './world/water.js';
+import { less as calm } from './comfort.js';
 
 const boost = p => run(p) * feetOf(p);
 const STEP = 1 / 120;
@@ -30,7 +31,6 @@ const FLAT = {
   ray: (o, d, max) => d.y < 0 && -o.y / d.y <= max
     ? { t: -o.y / d.y, p: o.clone().addScaledVector(d, -o.y / d.y), n: V(0, 1, 0), kind: 'floor' } : null,
 };
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 let G, W = FLAT, P;
 const prev = V(), safe = V(), wish = V(), wall = V(), lastWall = V(), grabV = V(), tmp = V(), dir = V();

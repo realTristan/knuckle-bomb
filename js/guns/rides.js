@@ -16,7 +16,7 @@ export default {
     sound({ take, whirr, beat }) {
       const dl = beat(.1);
       take('ride_chopper', .14, p => { p.air(420, .11, 1, { at: .25, q: .8 }); p.drop(54, 1.1, .085, { dirt: 5, from: 1.5 }); p.struck('skin', 120, .8, { d: .2 }); }, 1, { dl });
-      whirr({ f: 640, v: .045, parts: [['triangle', 1, 1], ['sawtooth', 1.49, .3], ['noise', 4, .9, 2]], lp: 4200, hold: .22, down: 1.2, up: .3 });
+      whirr({ f: 640, v: .045, parts: [['triangle', 1, 1], ['sawtooth', 1.49, .3], ['noise', 1.5, .6, 2]], lp: 2600, hold: .22, down: 1.2, up: .3 });
     },
     limits: { lim: [.06, 4], loud: .5, reach: 22, prio: .8 },
   },
@@ -33,7 +33,7 @@ export default {
   },
   // an outboard that gargles, and a hull that slaps the waves
   ride_boat: {
-    sound: engine({ f: 205, v: .42, parts: [['square', .125, .9], ['square', .5, .5], ['sawtooth', 1, .8], ['sawtooth', 1.98, .8], ['sawtooth', 4.01, .4], ['noise', 9, 1.2, .7]], lp: 3600 },
+    sound: engine({ f: 205, v: .42, parts: [['square', .125, .9], ['square', .5, .5], ['sawtooth', 1, .8], ['sawtooth', 1.98, .8], ['sawtooth', 4.01, .4], ['noise', 5, .8, .7]], lp: 2400 },
       ({ take, rr }) => take('ride_boat', .2, p => { p.noise('lowpass', 1500, 420, .15, 1, { a: .03, q: 3 }); p.struck('flesh', 120, .6); p.tone('sine', p.rr(260, 420), p.rr(600, 900), .05, .3, { dl: .05, stay: .3 }); }, rr(.15, .4), { takes: 5, wild: .1 })),
     limits: { lim: [.06, 4], loud: .5, reach: 16, prio: .7 },
   },

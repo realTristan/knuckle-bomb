@@ -47,11 +47,11 @@ export function rayPlayer(o,d,p,pad,out){
 }
 // nearest living player along a ray. skip = id that can not be hit, seen = ids already pierced
 const ph={t:0,pl:null,head:false},tmp={t:0,head:false};
-export function rayPlayers(o,d,max,skip,pad=0,seen=null){
+export function rayPlayers(o,d,max,skip,pad=0,seen=null,by=skip){
   ph.pl=null;ph.t=max;
   const coop=G.mode=='zombie'||!!G.variant?.coop;        // friends are no cover there, shots go past them
   for(const p of G.targets()){
-    if(coop&&!p.zombie&&!p.extra||!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
+    if(coop&&!p.zombie&&!p.extra||friend(by,p)||!p.alive||p.id===skip||seen&&seen.includes(p.id))continue;
     if(rayPlayer(o,d,p,pad,tmp)&&tmp.t<=ph.t&&!riding(p)){ph.t=tmp.t;ph.pl=p;ph.head=tmp.head}
   }
   return ph.pl?ph:null;

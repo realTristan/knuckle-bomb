@@ -233,6 +233,11 @@ export const GOALS = {
       for (const p of G.players.values()) if (p.bot && p.alive && d2(p.p, S.post) < 3.5 && Math.abs(p.p.y - S.post.y) < 3) n++;
       S.gold.hp -= Math.min(3, n) * dt * .03 * ({ easy: .6, hard: 1.4 }[G.save.data.set.bots] || 1);
       S.gold.m.rotation.y += dt * (n ? 12 : 1.5);
+      // coins fly off it while they take it
+      if (n) {
+        if (Math.random() < dt * 8 * n) G.fx?.spark?.({ p: tmp.copy(S.post).setY(S.post.y + 2), v: V(Math.random() * 8 - 4, 3 + Math.random() * 5, Math.random() * 8 - 4), c: '#ffcb1f', s: 1, life: .5, g: 16, line: .6 });
+        if ((S.gold.snd = (S.gold.snd || 0) - dt) <= 0) { S.gold.snd = .7; G.audio?.play?.('coin', { p: S.post, vol: .6, pitch: .7 }); }
+      }
       S.target = tmp.copy(S.post).setY(S.post.y + 2);
       S.left -= dt;
       if (S.gold.hp <= 0) S.lose('They took the gold');

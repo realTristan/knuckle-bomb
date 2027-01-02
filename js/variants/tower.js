@@ -27,6 +27,9 @@ const vehicle = p => G.vehicles?.of?.(p.id)?.kind == 'chopper';
 const topScore = () => { let top = 0; for (const p of G.players.values()) if (!p.dummy) top = Math.max(top, p.score || 0); return top; };
 const winners = () => { const top = topScore(); return X.people().filter(p => (p.score || 0) == top).map(p => p.id).slice(0, 8); };
 
+// a hut or a chimney in the circle goes, so it is flat and the crown sits in the middle
+function level() { G.world.keepFree((x, y, z) => y > T.p.y && y < T.p.y + 9 && flatTo(x, z) < R + 1 && G.world.solid(x, T.p.y - .5, z)); }
+
 // ---------- pads ----------
 // open ground around the tower, on up to four sides, to be thrown up from
 function padsFor(at, top) {
@@ -85,8 +88,15 @@ function sites() {
   }
   all.sort((a, b) => b.y - a.y || a.x - b.x || a.z - b.z);
   const out = [];
-  for (const q of all) if (out.length < 8 && out.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 14)) out.push(q);
-  return out;
+  const small = [];
+  for (const e of all) {
+    if (out.length + small.length >= 10) break;
+    if (![...out, ...small].every(o => Math.hypot(o.x - e.x, o.z - e.z) > 14)) continue;
+    const q = X.centre(e);
+    // a post or a mast is no tower, unless there is nothing else, see next()
+    if (out.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 10)) (q.room == 1 || q.room == 2 ? small : out).push(q);
+  }
+  return [...out, ...small];
 }
 function next() {
   let best = null, top = -1e9;
@@ -94,7 +104,7 @@ function next() {
     const far = T.n ? flatTo(q.x, q.z) : 30 - Math.hypot(q.x, q.z);
     if (T.n && far < 10) continue;
     // several ways up count for more than height
-    const s = Math.min(far, 30) + q.y * .5 + padsFor(q, q.y).length * 8 + Math.random() * 10;
+    const s = Math.min(far, 30) + q.y * .5 + padsFor(q, q.y).length * 8 - (q.room == 1 || q.room == 2 ? 70 : 0) + Math.random() * 10;
     if (s > top) { top = s; best = q; }
   }
   // a flat map, or nothing left standing: any other good place on the ground
@@ -288,6 +298,7 @@ export default {
       T.p.fromArray(d.p);
       const born = clamp(Number(d.v?.[0]) || G.time, G.time - LONGEST, G.time + 1);
       Object.assign(T, { n: d.n, top: T.p.y, born, when: born + CALM, boom: 0, floors: 0, gone: false, state: 0, holder: null, last: null });
+      level();
       layPads();
       padT = 2;
       X.say(first ? 'Take the tower' : 'New tower', first ? 'Blue pads throw you up' : 'Follow the beam');
@@ -439,6 +450,7 @@ export default {
     const t = x => clamp(Number(x) || 0, 0, G.time + LONGEST);
     T.p.fromArray(s.p);
     Object.assign(T, { n: s.n, top: T.p.y, born: t(s.born), when: t(s.when), boom: t(s.boom), kind: s.kind == 'all' ? 'all' : 'floor', floors: s.floors | 0, gone: !!s.gone, final: t(s.final), win: Array.isArray(s.win) ? s.win.map(String) : [] });
+    if (!T.gone && !T.floors) level();
     padT = look = 0;
   },
 };

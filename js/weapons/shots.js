@@ -5,7 +5,7 @@ import{G,V,WEAPONS,arr,clamp,rr,rng,skinOf}from'../core.js';
 import{dye,dyed,ammoOf}from'../skins/ammo.js';
 import{MORE}from'../guns/index.js';
 import{kit}from'../guns/kit.js';
-import{UP,rayWorld,rayPlayers,prey,centre,eyeOf,gap,puff,smoke,cube,spark,burst,sound,toy}from'./util.js';
+import{UP,rayWorld,rayPlayers,prey,friend,centre,eyeOf,gap,puff,smoke,cube,spark,burst,sound,toy}from'./util.js';
 import{explode,hurt,hurtVehicle,shove,plainly}from'./combat.js';
 
 export const live=[];
@@ -167,7 +167,7 @@ function sweep(s,dt,o={}){
   d1.copy(s.v).divideScalar(sp);
   if(kit.warp?.(s,d1,len))return null;             // into a portal pipe, out of the other (guns/h.js)
   const w=o.ghost?null:rayWorld(s.p,d1,len+s.r),wt=w&&w.kind!='none'&&w.t<=len+s.r?w.t:1e9;
-  const h=o.noPl?null:rayPlayers(s.p,d1,Math.min(len,wt),s.skip,s.r,s.hit.length?s.hit:null);
+  const h=o.noPl?null:rayPlayers(s.p,d1,Math.min(len,wt),s.skip,s.r,s.hit.length?s.hit:null,s.by);
   res.wall=res.pl=res.veh=null;
   const car=o.noPl?null:hitCar(s.p,d1,Math.min(len,h?h.t:wt),s.by,s.hit);
   if(car){s.p.addScaledVector(d1,car.t);res.veh=car.v;return res}
@@ -448,7 +448,7 @@ export const TYPES={
       s.g.scale.setScalar((.9+Math.min(1,k*6)*1.1+.08*Math.sin(s.t*19))*(k>.9?Math.max(.05,(1-k)*10):1));
       const R=13;
       for(const q of G.targets()){
-        if(!q.alive||!(G.mine(q)||q.zombie&&G.isHost)||G.vehicles?.of?.(q.id))continue;
+        if(!q.alive||!(G.mine(q)||q.zombie&&G.isHost)||friend(s.by,q)||G.vehicles?.of?.(q.id))continue;
         centre(q,d2);d3.copy(s.p).sub(d2);const l=d3.length();if(l>R)continue;
         const f=(q.id===s.by?24:46)*(1.15-l/R)*dt;d3.divideScalar(l||1);
         q.v.addScaledVector(d3,f);if(q.v.y<3&&s.p.y>q.p.y)q.v.y+=f*.5;

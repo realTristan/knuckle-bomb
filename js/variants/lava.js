@@ -58,6 +58,8 @@ function build(seed, at) {
   const f = rng(seed ^ 0x1a7a), map = G.world.map, [cx, cz] = at || clearest(), lid = (map.roof || 58) - 5;
   const levels = Math.max(5, Math.min(18, Math.floor((lid - STEP) / STEP))), a0 = f() * 6.28;
   tower = { cx, cz, discs: [], ropes: [], top: STEP + levels * STEP, map };
+  // the way up is kept free: a roof or a wall among the discs would make the climb a dead end
+  G.world.keepFree?.((x, y, z) => y > .5 && y < lid + 5 && Math.hypot(x - cx, z - cz) < RING + DISC + 1.5);
   const COL = ['#ee2f78', '#ff8a1e', '#ffcb1f', '#35c46a', '#2f6df6', '#7c3df0'];
   const add = (o, size, spring) => {
     const d = { i: tower.discs.length, r: size, hp: 2, until: 0, fuse: 0, sunk: false, pad: null, ...o };

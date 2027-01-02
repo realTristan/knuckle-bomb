@@ -42,7 +42,7 @@ const live=()=>!!S&&S.on,seats=()=>SEATS[S.game]||MAX,duel=()=>S?.game==='duel',
 const cup=()=>S?.game==='cup',duelish=()=>duel()||cup(),modeOf=g=>g==='cup'?'duel':g;
 const guest=()=>horror()||zombie()||cup()||S?.game==='den';
 // what can be done in somebody's hideout (js/hideout): walk about, dance, shoot the targets, play with the things
-const DEN_OK=new Set(['den','denuse','shot','boom','emote','slap','slam','spawn','say','drone']);
+const DEN_OK=new Set(['den','denuse','shot','boom','emote','act','slap','slam','spawn','say','drone']);
 
 // joining
 
@@ -354,7 +354,7 @@ function item(p,t,raw,isHost,late){
  const ok=p.guard.event(t,d,p.id,isHost||late);
  if(ok==='seen')return hitSeen(d,p.id);
  if(ok==='bad')return soft(p);
- if(!ok||document.hidden&&(t==='shot'&&!horror()||t==='emote'))return;   // Horror counts shots
+ if(!ok||document.hidden&&(t==='shot'&&!horror()||t==='emote'||t==='act'))return;   // Horror counts shots
  if(t==='die'){const v=G.players.get(d.id);if(!v.alive)return;v.diedAt=now();if(G.isHost)d.by=S.watch.who(d)}
  if(t==='spawn'){const o=G.players.get(d.id);if(o.net)o.net.track.ok=null;o.fresh=false}
  if(t==='golden'&&d.id&&G.rules?.golden?.state==='ground'&&G.rules.golden.p.distanceTo(G.players.get(d.id).p)>20){const s=S;doubt(1);if(S!==s)return}

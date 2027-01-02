@@ -160,6 +160,9 @@ function fire(e) {
     r.m.anim.recoil(p.side);
     r.shot = .22;
     if (typeof d.x != 'string') try { G.weapons?.echo?.(p, d); } catch (err) { console.warn('replay', err); }
+  } else if (e.k == 'act' && r && r.dying < 0) {
+    if (d.k == 'reload') { r.p.w = d.w; r.m.anim.reload(d.t); }
+    else G.audio?.play?.(d.w + '_charge', { p: r.p.p, vol: .8 });
   } else if (e.k == 'hurt' && r) {
     r.m.anim.hit(0, 1, clamp((d.dmg || 0) / 26, .3, 1.6), d.head);
   } else if (e.k == 'die' && r && r.dying < 0) {
@@ -344,7 +347,7 @@ export function init(g) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); if (G.phase == 'results') done = true; } });
   G.on('die', onDie);
   G.on('zdie', onZed);
-  for (const k of ['shot', 'hurt', 'boom']) G.on(k, d => note(k, d));
+  for (const k of ['shot', 'hurt', 'boom', 'act']) G.on(k, d => note(k, d));
 }
 export function reset() {
   stop();

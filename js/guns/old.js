@@ -125,8 +125,8 @@ export default {
   // one long roar out of a bottle, with sizzling drops in it
   flame: {
     sound({ take, whirr }) {
-      whirr({ f: 1, v: .7, parts: [['noise', 210, 1.6, .7], ['noise', 5200, .4, .7], ['sawtooth', 52, .2]], lp: 9000, hold: .17, down: .45, up: .05 });
-      take('flame', .25, p => { p.noise('lowpass', 900, 260, .16, .8, { a: .03, flut: [38, .7] }); p.noise('bandpass', 3800, 2200, .16, 1, { a: .01, q: .8, grain: 260 }); p.noise('highpass', 5500, 4500, .12, .3, { a: .03, flut: [45, .7] }); }, .55, { takes: 6, wild: .12 });
+      whirr({ f: 1, v: .7, parts: [['noise', 210, 1.8, .7], ['noise', 1500, .35, .7], ['sawtooth', 52, .3]], lp: 2800, hold: .17, down: .45, up: .05 });
+      take('flame', .25, p => { p.noise('lowpass', 900, 260, .16, .8, { a: .03, flut: [38, .7] }); p.noise('bandpass', 1800, 900, .16, .9, { a: .01, q: .8, grain: 260 }); p.tone('sawtooth', 74, 58, .16, .45, { a: .03, lp: 320, flut: [29, .8] }); }, .55, { takes: 6, wild: .12 });
     },
     sounds: {
       // glug glug, and the pilot light
