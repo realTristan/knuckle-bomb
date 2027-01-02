@@ -7,6 +7,7 @@ import { G, V, rng } from '../core.ts';
 import {
   Plan,
   Batch,
+  thing,
   building,
   crateStack,
   rise,
@@ -51,7 +52,7 @@ import {
   board,
 } from './subway/kit.ts';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['extra', 'zcore'];
 import tickets from './subway/tickets.ts';
 import platformsArea from './subway/platforms.ts';
 import tunnels from './subway/tunnels.ts';
@@ -372,20 +373,7 @@ function ground(g, parts, r, lines, edge, round) {
 function holes(parts, AREAS, r) {
   for (const A of AREAS) {
     for (const [x, z] of A.spawns) {
-      const b = parts.part(x, z).b;
-      b.cyl(INK, 1.15, 1.15, 0.03, x, 0.05, z, 0, 10);
-      for (let i = 0; i < 7; i++) {
-        const a = i * 0.9 + r(),
-          d = 1.1 + r() * 0.25;
-        b.box(i % 2 ? CONCRETE[1] : TILE, 0.5, 0.16, 0.35, x + Math.cos(a) * d, 0.08, z + Math.sin(a) * d, 0.03, [
-          r() * 0.5 - 0.25,
-          a,
-          r() * 0.5 - 0.25,
-        ]);
-      }
-      for (const v of [-0.5, 0.15]) {
-        b.beam(IRON, 0.06, [x + v, 0.06, z - 0.9], [x + v + 0.25, 0.45 + r() * 0.3, z - 0.15], 0.02, 5);
-      }
+      parts.part(x, z).b.thing('zcore_grate', x, 0, z, r() * 6.283);
     }
   }
 }
@@ -460,16 +448,14 @@ function ceiling(m, parts, edge) {
         continue;
       }
       const p = parts.part(x, z);
-      p.b.beam(INK, 0.04, [x, LID + 0.4, z], [x, 9, z], 0, 4);
-      p.b.cyl(TEAL, 0.25, 0.9, 0.5, x, 8.8, z, 0.05, 10);
-      p.lit.cyl(LAMP, 0.72, 0.72, 0.08, x, 8.52, z, 0, 10);
+      p.b.beam(INK, 0.04, [x, LID + 0.4, z], [x, 9, z], 0, 4).thing('zcore_hanglamp', x, 9.05, z, x + z);
     }
   }
   m.root.add(top, b.mesh(mats.decor));
 }
 // small things of the great hall
 function things(m, b, lights, r) {
-  const post = (x, z, rad, h, y) => m.posts.push({ x, z, r: rad, h, y });
+  const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   // four faces on the clock tower
   for (const [x, z, ry] of [
     [0, -15.06, Math.PI],
@@ -481,12 +467,12 @@ function things(m, b, lights, r) {
       s = Math.sin(ry),
       flatX = Math.abs(c) > 0.5;
     b.thing('extra_clock', x + s * 0.045, 3.6, z + c * 0.045, ry, 1.5);
-    b.box(INK, flatX ? 0.1 : 0.06, 0.55, flatX ? 0.06 : 0.1, x + s * 0.33, 3.87, z + c * 0.33, 0);
-    b.box(INK, flatX ? 0.4 : 0.06, 0.1, flatX ? 0.06 : 0.4, x + s * 0.33 + c * 0.18, 3.6, z + c * 0.33 - s * 0.18, 0);
+    // its hands, in front of the dial
+    b.thing('zcore_hands', x + s * 0.34, 3.6, z + c * 0.34, ry);
   }
   // capitals of the pillars
   for (const [x, z] of PILLARS) {
-    b.box(IRON, 3, 1, 3, x + 1, LID + 0.3, z + 1, 0.05);
+    b.thing('zcore_capital', x + 1, LID, z + 1);
   }
   for (const [x, z] of [
     [-15, 17],
@@ -511,8 +497,7 @@ function things(m, b, lights, r) {
 function toolbox(m, glow, shine) {
   const flicker = [],
     loose = [],
-    pools = new Batch(),
-    bulbs = new Batch();
+    pools = new Batch();
   const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   const odd = (mesh, seed) => {
     flicker.push({ mesh, seed });
@@ -535,10 +520,14 @@ function toolbox(m, glow, shine) {
   const neon = (w, h, draw, seed) => {
     const back = new Batch(),
       on = new Batch(),
-      off = new Batch();
-    back.box('#2a2040', w * 2, h * 2, 0.22, 0, 0, 0, 0.07);
+      off = new Batch(),
+      board = thing('zcore_signboard');
+    board.scale.set(w / 3, h / 1.2, 1);
     draw(on, off, back);
-    const o = [back.mesh(mats.decor, true), on.mesh(glow)];
+    const o = [board, on.mesh(glow)];
+    if (back.p.length) {
+      o.push(back.mesh(mats.decor, true));
+    }
     if (off.p.length) {
       o.push(odd(off.mesh(glow), seed));
     }
@@ -546,28 +535,25 @@ function toolbox(m, glow, shine) {
   };
   // a station lamp on a post with two globes. angle: the way they reach, bad: it flickers, o: the batch of the post
   const lamp = (x, z, angle, bad, o) => {
-    const c = Math.cos(angle),
-      s = Math.sin(angle),
-      lit = bad ? new Batch() : bulbs,
-      pool = bad ? new Batch() : pools;
-    o.cyl(IRON, 0.11, 0.2, 4.6, x, 2.3, z, 0.04, 8);
-    o.cyl(TEAL, 0.3, 0.36, 0.5, x, 0.25, z, 0.04, 8);
-    o.beam(IRON, 0.07, [x - c * 0.7, 4.5, z - s * 0.7], [x + c * 0.7, 4.5, z + s * 0.7], 0.03, 5);
-    for (const q of [-0.7, 0.7]) {
-      o.cyl('#3d3458', 0.1, 0.3, 0.2, x + c * q, 4.5, z + s * q, 0.03, 8);
-      lit.ball(LAMP, 0.24, x + c * q, 4.24, z + s * q, 0, 0.9, 9);
+    const pool = bad ? new Batch() : pools;
+    o.thing('zcore_lamppost', x, 0, z, -angle);
+    if (!bad) {
+      o.thing('zcore_lampglobes', x, 0, z, -angle);
     }
     pool.cyl('#ffb861', 2.6, 2.6, 0.01, x, 0.075, z, 0, 14);
     post(x, z, 0.2, 4.6);
     if (bad) {
-      m.root.add(odd(lit.mesh(glow), x * 7 + z), odd(pool.mesh(shine), x * 7 + z));
+      const lit = thing('zcore_lampglobes', '', false);
+      lit.position.set(x, 0, z);
+      lit.rotation.y = -angle;
+      m.root.add(odd(lit, x * 7 + z), odd(pool.mesh(shine), x * 7 + z));
     }
   };
   return {
     tools: { post, hang, group, neon, odd, lamp },
     done() {
-      if (bulbs.p.length) {
-        m.root.add(bulbs.mesh(glow), pools.mesh(shine));
+      if (pools.p.length) {
+        m.root.add(pools.mesh(shine));
       }
       m.after = () => {
         for (const s of loose) {

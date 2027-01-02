@@ -1,0 +1,46 @@
+# Last Stop amusement park and playground: file | code on the line | why it may stay plain
+src/maps/stop/park.ts | b.beam(CANDY, .1, at(i, s) | coaster track
+src/maps/stop/park.ts | b.beam(SEA, .17, at(i, 0, .5) | coaster track
+src/maps/stop/park.ts | b.beam(CREAM, .07, at(i, -1.15 | coaster sleepers
+src/maps/stop/park.ts | at(i, s, .08), 0, 4) | coaster track braces
+src/maps/stop/park.ts | b.beam(CREAM, .2, [x, 0, z], [x, h, z] | coaster support posts on their flat footings
+src/maps/stop/park.ts | b.beam(CREAM, .08, [x, h * .55, z] | coaster support braces
+src/maps/stop/park.ts | rim.beam(CREAM, .16 | wheel rim and spokes, a long lattice
+src/maps/stop/park.ts | bulbs.at(-1.34 | bulbs on the wheel, points of light
+src/maps/stop/park.ts | bulbs.at(-1.2, | bulbs on the spokes, points of light
+src/maps/stop/park.ts | rim.beam(CREAM, .1, at(i / CABS | the bars the cabs hang from
+src/maps/stop/park.ts | c.beam(CREAM, .02 | balloon string
+src/maps/stop/park.ts | b.beam(SEA, .34 | wheel A frame legs on flat footings
+src/maps/stop/park.ts | b.beam(CREAM, .14, [WX | wheel frame brace
+src/maps/stop/park.ts | b.beam(IRON, .3, [WX | axle
+src/maps/stop/park.ts | b.beam(CANDY, .11, [u, y(u) | little coaster rail along the wall top
+src/maps/stop/park.ts | b.beam(CREAM, .07, [x, 3, 0] | its post and the wall coping
+src/maps/stop/park.ts | to.add(bulb.clone() | bulbs on strings, points of light
+src/maps/stop/park.ts | b.rope(INK, .025 | wire
+src/maps/stop/park.ts | new CircleGeometry(9.3 | paint on the ground
+src/maps/stop/park.ts | new RingGeometry(9.3 | paint on the ground
+src/maps/stop/park.ts | b.beam(CANDY, .22, arch[i] | the pipe arch over the gate
+src/maps/stop/park.ts | b.beam(INK, .09, [a[0] | cable on the ground
+src/maps/stop/park.ts | b.beam(CANDY, .1, [89.6 + s, 4.4 | broken coaster rails
+src/maps/stop/park.ts | b.beam(CREAM, .2, [89.6, 0, -2.5] | broken coaster support
+src/maps/stop/park.ts | stilts.beam(IRON | sign stilts
+src/maps/stop/park.ts | top.beam(CREAM, .09 | thin posts of the station roof
+src/maps/stop/park.ts | b.box(i % 2 ? CREAM : SEA, 1.36 | kerb of the pond
+src/maps/stop/park.ts | b.beam(STEEL, .1, [47.3 | thin posts of the awning
+src/maps/stop/park.ts | bunch.beam(CREAM, .015 | balloon strings
+src/maps/stop/park.ts | b.beam(CREAM, .015, [x, y - .4 | balloon strings
+src/maps/stop/park.ts | b.cyl(SEA, 4.2, 4.4 | flat floor of the carousel
+src/maps/stop/park.ts | b.beam('#ffd968', .06 | the length of pole under a lifted mount
+src/maps/stop/park.ts | row.beam(IRON, .04 | wire the tin skull sits on
+src/maps/stop/park.ts | b.box(IRON, .16, .14, 11 | rails of the shooting gallery
+src/maps/stop/park.ts | back.beam(IRON | sign brackets
+src/maps/stop/park.ts | stare.box(SLIME | the portraits eyes, points of light
+src/maps/stop/park.ts | b.beam(CREAM, .012, [x, y, z] | spider web
+src/maps/stop/park.ts | b.beam(CREAM, .012, [x + sx * .25 | spider web
+src/maps/stop/playground.ts | ropes.rope('#d9b27a' | rope of the bridge
+src/maps/stop/playground.ts | ropes.beam('#d9b27a' | ropes of the bridge
+src/maps/stop/playground.ts | eyes.ball(LEMON, .1 | the clowns eyes light up, points of light
+src/maps/stop/playground.ts | marks.beam(ink, edge | letters painted on the toy cubes
+src/maps/stop/playground.ts | b.rope(INK, .03, a, c | wire
+src/maps/stop/playground.ts | lights.ball(bulbs[i % 3] | bulbs on strings, points of light
+src/maps/stop/playground.ts | mg.beam(CREAM, .02 | balloon string

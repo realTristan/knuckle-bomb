@@ -8,10 +8,12 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  SphereGeometry,
 } from 'three';
 import { Plan, Batch, building, rise, mats, hash, thing, crowd, YEL, INK } from '../../world/build.ts';
+import { need } from '../../things.ts';
 import { IRON, WOOD, word, flat, disc, snag, weed, skeleton } from './kit.ts';
+
+need('zgrave', 'extra');
 
 // moonstone, moss, violet slate and candle light
 const STONE = ['#a2a6c4', '#8a8eb0', '#b6b9d2'],
@@ -498,29 +500,19 @@ export default {
     plot(25, 37, 75, 4, -1);
 
     // ---------- the fresh graves: pits with planks, heaps, the digger's things
-    const heap = (x, z, s) => {
-      b.ball(DIRT, 1.1 * s, x, 0, z, 0.05, 0.55, 9);
-      b.ball('#6b5060', 0.7 * s, x + 0.6 * s, 0, z + 0.4 * s, 0.04, 0.7, 8);
-    };
     const pit = (x, z, yaw) => {
       flat(g, '#6b5060', 2, 3.2, x, z, 0.06, yaw);
       flat(g, PIT, 1.4, 2.6, x, z, 0.068, yaw);
-      const c = Math.cos(yaw),
-        s = Math.sin(yaw);
-      for (const u of [-0.86, 0.86]) {
-        b.box(WOOD, 0.24, 0.12, 2.9, x + c * u, 0.08, z - s * u, 0.03, yaw);
-      }
-      heap(x + c * 2, z - s * 2, 0.85);
-      post(x + c * 2.1, z - s * 2.1, 0.8, 0.6);
+      b.thing('zgrave_pit', x, 0, z, yaw);
+      post(x + Math.cos(yaw) * 2.1, z - Math.sin(yaw) * 2.1, 0.8, 0.6);
     };
     pit(27.5, 69.5, 0.12);
     pit(36, 72, -0.3);
     pit(-38, 89, 1.5);
     pit(20, 89.5, 1.65);
     // an open coffin leaning on its heap, its tenant sitting beside it with a mug
-    b.box(WOOD, 1, 0.3, 2.3, 33.6, 0.5, 74.3, 0.05, [0, 0.5, 0.5]);
-    b.box('#8c3354', 0.7, 0.06, 1.9, 33.5, 0.68, 74.3, 0, [0, 0.5, 0.5]);
-    b.box(STONE[1], 1.1, 0.5, 0.8, 34.9, 0.25, 75.9, 0.05);
+    b.thing('zgrave_coffin', 33.6, 0, 74.3, 0.5);
+    b.thing('zgrave_block', 34.9, 0, 75.9);
     const [u, v, w] = skeleton(b, 34.9, 0.57, 75.55, Math.PI - 0.4, {
       lean: -0.06,
       legs: [
@@ -532,44 +524,36 @@ export default {
         [1.5, -0.1],
       ],
     }).hands[0];
-    b.cyl('#ee2f78', 0.14, 0.12, 0.26, u, v + 0.08, w, 0.025, 8);
+    b.thing('zgrave_mug', u, v - 0.05, w);
     post(34.9, 75.6, 0.7, 1.4);
-    // shovel stuck in a heap, a barrow, a lantern
-    const shovel = (x, z, lean) => {
-      b.beam(WOOD, 0.06, [x, 0.3, z], [x + lean, 1.9, z], 0.03, 5);
-      b.box(WOOD, 0.34, 0.09, 0.09, x + lean, 1.92, z, 0.02);
-      b.box(IRON, 0.4, 0.55, 0.07, x - lean * 0.1, 0.4, z, 0.03, [0, 0, -lean * 0.6]);
-    };
+    // shovel stuck in a heap, a barrow of somebody, a lantern
+    const shovel = (x, z, lean) => b.thing('zgrave_shovel', x, 0, z, [0, 0, -Math.atan2(lean, 1.7)]);
     shovel(29.7, 69.2, 0.45);
     shovel(-38.6, 87.4, -0.3);
-    b.box('#5f8a6c', 1.4, 0.55, 0.9, 23.5, 0.75, 73.6, 0.05, [0, 0.3, 0.1]);
-    b.ball(DIRT, 0.5, 23.5, 1, 73.6, 0.03, 0.6, 7);
-    b.thing('shared_wheel', 24.4, 0.36, 73.9, Math.PI / 2, 0.45);
-    for (const v of [-0.35, 0.35]) {
-      b.beam(WOOD, 0.06, [24.1, 0.6, 73.8 + v], [22.2, 0.75, 73.2 + v], 0.02, 5);
-    }
+    b.thing('zgrave_barrow', 23.5, 0, 73.6, 0.3);
+    b.thing('shared_wheel', 24.41, 0.36, 73.32, Math.PI / 2 + 0.3, 0.45);
     post(23.4, 73.6, 0.7, 1.1);
     const lantern = (x, y, z) => {
-      b.box(IRON, 0.34, 0.08, 0.34, x, y + 0.04, z, 0.02);
-      b.cyl(IRON, 0.02, 0.26, 0.2, x, y + 0.55, z, 0.02, 4);
-      lights.box(AMBER, 0.22, 0.34, 0.22, x, y + 0.26, z, 0);
+      b.thing('horror_lantern_hung', x, y + 0.72, z, x, 0.75);
       warm(x, z, 1.8, y);
     };
     lantern(29, 0, 71.6);
     lantern(-37, 0, 88);
 
-    // ---------- the iron fence, in pieces
+    // ---------- the iron fence, in pieces: rails, pickets, and a skull on every sixth
+    const pickets = [];
     const fence = (x0, x1, z) => {
       for (let x = x0, i = 0; x <= x1 + 0.01; x += 0.5, i++) {
         const end = i % 6 == 0,
-          h = end ? 2 : 1.6 + (hash(9, i + z * 7) < 0.12 ? -0.5 : 0),
+          h = hash(9, i + z * 7) < 0.12 ? 1.1 : 1.6,
           lean = hash(10, i + z * 3) < 0.08 ? 0.2 : 0;
-        b.box(IRON, end ? 0.14 : 0.07, h, end ? 0.14 : 0.07, x, h / 2, z, 0, [0, 0, lean]);
-        b.add(
-          new ConeGeometry(end ? 0.14 : 0.09, 0.26, 4),
-          end ? TRIM : IRON,
-          b.at(x - (Math.sin(lean) * h) / 2, h + 0.1, z, 0, 0, lean),
-        );
+        if (end) {
+          b.thing('zgrave_fencepost', x, 0, z);
+        } else if (lean) {
+          b.thing('zgrave_picket', x, 0, z, [0, 0, lean], h / 1.6);
+        } else {
+          pickets.push([x, 0, z, i % 2 ? 0 : Math.PI, h / 1.6]);
+        }
         if (i % 2 == 0) {
           post(x, z, 0.3, 1.6);
         }
@@ -588,83 +572,19 @@ export default {
     fence(9, 14, 83.8);
     fence(22, 28, 83.8);
     fence(35, 40, 83.8);
+    root.add(crowd('zgrave_picket', pickets));
 
     // ---------- the angel who lost her head
     const AX = 3,
       AZ = 51.5;
     disc(g, '#8a87a6', 3.3, AX, AZ, 0.055, 20);
     disc(g, '#6e6a8c', 2.7, AX, AZ, 0.062, 20);
-    b.box(STONE[1], 3, 0.6, 3, AX, 0.3, AZ, 0.07);
-    b.box(TRIM, 2.3, 0.3, 2.3, AX, 0.75, AZ, 0.05);
-    b.box(STONE[0], 1.8, 1.6, 1.8, AX, 1.7, AZ, 0.06);
-    b.box(TRIM, 2.2, 0.3, 2.2, AX, 2.65, AZ, 0.05);
+    b.thing('zgrave_plinth', AX, 0, AZ);
     post(AX, AZ, 1.6, 2.8);
     post(AX, AZ, 0.8, 4.4, 2.8);
-    b.cyl(TRIM, 0.5, 1.05, 2.5, AX, 4.05, AZ, 0.07, 12);
-    b.cyl(TRIM, 0.62, 0.5, 1.1, AX, 5.85, AZ, 0.06, 12);
-    b.ball(TRIM, 0.66, AX, 6.35, AZ, 0.05, 0.55, 10);
-    b.cyl(STONE[1], 0.19, 0.22, 0.36, AX, 6.8, AZ, 0.04, 8);
-    b.ball(PIT, 0.15, AX, 6.99, AZ, 0, 0.35, 7);
-    for (const s of [-1, 1]) {
-      // arms held to pray
-      b.beam(TRIM, 0.17, [AX + s * 0.6, 6.1, AZ], [AX + s * 0.6, 5.2, AZ - 0.45], 0.04, 7);
-      b.beam(TRIM, 0.14, [AX + s * 0.6, 5.2, AZ - 0.45], [AX + s * 0.08, 5.6, AZ - 0.75], 0.04, 7);
-      // a wing: a bone along the top and feathers hanging from it
-      const top = [
-        [0.35, 5.9],
-        [1.4, 7.7],
-        [2.5, 8.3],
-        [3.4, 7.7],
-      ];
-      for (let i = 1; i < top.length; i++) {
-        b.beam(
-          TRIM,
-          0.2 - i * 0.03,
-          [AX + s * top[i - 1][0], top[i - 1][1], AZ + 0.5],
-          [AX + s * top[i][0], top[i][1], AZ + 0.5],
-          0.05,
-          7,
-        );
-      }
-      // long ones below, a row of short ones over their roots
-      const feather = (u, y, l, w, turn, v, c) =>
-        b.add(
-          new SphereGeometry(1, 8, 6).scale(w, l / 2, 0.09),
-          c,
-          b.at(AX + s * u + (s * Math.sin(turn) * l) / 2, y - (Math.cos(turn) * l) / 2, AZ + v, 0, 0, s * turn),
-          0.035,
-        );
-      [
-        [0.6, 6.3, 1.5],
-        [1, 6.9, 2.2],
-        [1.45, 7.5, 2.7],
-        [1.95, 7.95, 3],
-        [2.5, 8.2, 3],
-        [3, 8.05, 2.7],
-        [3.35, 7.75, 2.2],
-      ].forEach(([u, y, l], i) =>
-        feather(u, y, l, 0.27, 0.05 + i * i * 0.021, 0.5 + (i % 2) * 0.05, i % 2 ? STONE[2] : TRIM),
-      );
-      [
-        [0.7, 6.4],
-        [1.15, 7.2],
-        [1.7, 7.8],
-        [2.3, 8.2],
-        [2.9, 8.15],
-      ].forEach(([u, y], i) => {
-        for (const v of [0.4, 0.62]) {
-          feather(u, y, 1.15, 0.3, 0.2 + i * 0.1, v, TRIM);
-        }
-      });
-    }
-    b.cyl(INK, 0.02, 0.02, 0.1, AX, 5.6, AZ - 0.8, 0, 4);
-    b.ball('#e0525f', 0.16, AX, 5.68, AZ - 0.8, 0.02, 1, 7);
+    b.thing('zgrave_angel', AX, 2.8, AZ, Math.PI);
     // her head, where it came down, and who mourns it
-    b.ball(TRIM, 0.52, 6.4, 0.45, 53.3, 0.06, 1.05, 12);
-    b.ball(STONE[1], 0.54, 6.48, 0.58, 53.22, 0.03, 0.75, 10);
-    for (const u of [-0.17, 0.17]) {
-      b.ball(INK, 0.07, 6.35 + u, 0.5, 53.78, 0, 0.35, 6);
-    }
+    b.thing('zgrave_angelhead', 6.4, 0, 53.3);
     post(6.4, 53.3, 0.55, 0.9);
     ring(6.4, 53.4, 14, 0.75, 1.25);
     warm(6.4, 53.4, 2.2);
@@ -682,19 +602,9 @@ export default {
     // ---------- inside the chapel: the big bell that came down, and who stood under it
     const bx = 9.6,
       bz = 72.4;
-    // lying on its side: u runs from the mouth to the crown
-    const bell = (top, bot, h, u, c = BRONZE) => b.cyl(c, top, bot, h, bx + u, 1.4, bz, 0.06, 16, [0, 0, -Math.PI / 2]);
-    bell(1.25, 1.5, 0.5, -0.8, '#a8743a');
-    bell(1.05, 1.25, 0.8, -0.15);
-    bell(0.85, 1.05, 0.8, 0.65);
-    bell(0.5, 0.85, 0.35, 1.2);
-    bell(0.25, 0.25, 0.4, 1.55, '#a8743a');
-    bell(1.58, 1.58, 0.16, -1.08, '#e0b060');
-    bell(1.3, 1.3, 0.02, -1.17, '#33200f');
-    for (const s of [-0.35, 0.35]) {
-      b.beam('#4f6a8a', 0.2, [bx - 1.2, 0.55, bz + s], [bx - 2.5, 0.2, bz + s * 1.6], 0.04, 7);
-      b.box('#7a4a36', 0.3, 0.6, 0.36, bx - 2.72, 0.3, bz + s * 1.75, 0.045, [0, 0, 0.2]);
-    }
+    // lying on its side, mouth to the west, and the boots of who rang it
+    b.thing('horror_bell_bell', bx + 1.55, 1.2, bz, [Math.PI / 2, 0, -Math.PI / 2], 2.2);
+    b.thing('zgrave_boots', bx - 1.1, 0, bz);
     for (const s of [-1, 1]) {
       post(bx + s * 0.7, bz, 1.3, 2.8);
     }
@@ -715,15 +625,11 @@ export default {
     const iron = new Batch();
     for (const y of [0.8, 2.6]) {
       for (const u of [-1, 1]) {
-        iron.box(INK, 1.15, 0.16, 0.08, -4.5 + u * 0.85, y, 64.94, 0.02);
-        for (let i = 0; i < 3; i++) {
-          iron.box(BRONZE, 0.09, 0.09, 0.06, -4.5 + u * (0.45 + i * 0.4), y, 64.88, 0);
-        }
+        iron.thing('zgrave_hinge', -4.5 + u * 0.85, y, 64.94, [0, Math.PI, u < 0 ? Math.PI : 0]);
       }
     }
     for (const x of [-4.8, -4.2]) {
-      iron.cyl(BRONZE, 0.2, 0.2, 0.06, x, 1.8, 64.93, 0.025, 10, [Math.PI / 2, 0, 0]);
-      iron.cyl(INK, 0.11, 0.11, 0.08, x, 1.8, 64.92, 0, 8, [Math.PI / 2, 0, 0]);
+      iron.thing('zgrave_knocker', x, 1.8, 64.93, Math.PI);
     }
     hang(iron.mesh(mats.decor), [
       [-6, 1, 65],
@@ -748,7 +654,7 @@ export default {
     ]);
     // two coils of rope down from the bell beam
     const rig = new Batch();
-    rig.beam(WOOD, 0.16, [-8, 18.5, 69.5], [-1, 18.5, 69.5], 0.05, 6);
+    rig.thing('zgrave_oakbeam', -4.5, 18.5, 69.5);
     rig.rope(WAX, 0.04, [-4.5, 18.4, 69.5], [-4.5, 16, 69.5], 0, 3);
     rig.rope(WAX, 0.035, [-2.5, 18.4, 69.5], [-0.5, 13, 72], 1.4, 8);
     hang(rig.mesh(mats.decor, true), [
@@ -759,9 +665,7 @@ export default {
     // ---------- the clock, stopped at twelve, and the cross on the roof
     const clock = (x, y, z, yaw, hold) => {
       const c = new Batch().thing('extra_clock', 0, 0, 0, 0, 2.7);
-      c.box(INK, 0.15, 0.95, 0.06, 0, 0.4, 0.5, 0);
-      c.box(INK, 0.13, 0.7, 0.06, 0.08, 0.28, 0.54, 0, [0, 0, -0.25]);
-      c.cyl(INK, 0.14, 0.14, 0.12, 0, 0, 0.54, 0, 8, [Math.PI / 2, 0, 0]);
+      c.thing('zgrave_hands', 0, 0, 0);
       const o = new Group();
       o.position.set(x, y, z);
       o.rotation.y = yaw;
@@ -779,40 +683,26 @@ export default {
       [-9, 12, 72],
     ]);
     const cross = new Batch();
-    cross.box(BRONZE, 0.26, 2.8, 0.26, -4.5, 29.3, 69.5, 0.06);
-    cross.box(BRONZE, 1.6, 0.26, 0.26, -4.5, 29.9, 69.5, 0.06, [0, 0, 0.22]);
-    cross.ball(BRONZE, 0.3, -4.5, 28.1, 69.5, 0.05, 1, 8);
+    cross.thing('zgrave_cross', -4.5, 27.9, 69.5, Math.PI, 0.95);
     hang(cross.mesh(mats.decor, true), [[-5, 27, 69]]);
     // ivy up the corners and along the nave
-    const ivy = (x, y, z, n, along, hold) => {
-      const v = new Batch();
-      for (let i = 0; i < n; i++) {
-        v.ball(
-          i % 3 ? MOSS : '#4d7358',
-          0.2 + r() * 0.22,
-          x + (along == 'x' ? r() * 1.8 - 0.9 : 0),
-          y - i * 0.34 - r() * 0.2,
-          z + (along == 'z' ? r() * 1.8 - 0.9 : 0),
-          0.03,
-          0.8,
-          6,
-        );
-      }
+    const ivy = (x, y, z, n, yaw, hold) => {
+      const v = new Batch().thing('zgrave_ivy', x, y, z, yaw, n / 12);
       hang(v.mesh(mats.decor, true), hold);
     };
-    ivy(-7.6, 8.6, 64.95, 14, 'x', [
+    ivy(-7.6, 8.6, 64.95, 14, Math.PI, [
       [-8, 4, 65],
       [-8, 8, 65],
     ]);
-    ivy(-9.05, 13, 72, 12, 'z', [
+    ivy(-9.05, 13, 72, 12, -Math.PI / 2, [
       [-9, 9, 73],
       [-9, 12, 73],
     ]);
-    ivy(1, 7.6, 63.95, 10, 'x', [
+    ivy(1, 7.6, 63.95, 10, Math.PI, [
       [0, 4, 64],
       [1, 6, 64],
     ]);
-    ivy(14.05, 8, 66, 13, 'z', [
+    ivy(14.05, 8, 66, 13, Math.PI / 2, [
       [13, 3, 65],
       [13, 6, 66],
     ]);
@@ -823,9 +713,7 @@ export default {
       [74.45, 1],
     ]) {
       for (const x of [-32, -28]) {
-        b.box(TRIM, 0.9, 0.24, 0.9, x, 0.12, z, 0.04);
-        b.cyl(TRIM, 0.28, 0.34, 2.8, x, 1.64, z, 0.05, 10);
-        b.box(TRIM, 0.86, 0.28, 0.86, x, 3.18, z, 0.04);
+        b.thing('zgrave_column', x, 0, z, d < 0 ? Math.PI : 0);
         post(x, z, 0.4, 3.2);
         ring(x + 0.2, z + d * 0.85, 7, 0, 0.45);
       }
@@ -836,8 +724,8 @@ export default {
       ripf = new Batch(),
       sign = new Group();
     word(ripf, ripf, 'RIP', 0, 0, 0.19, '#ffd76a');
-    rip.box('#2a2040', 2.1, 0.92, 0.16, 0, 0, 0, 0.05);
-    sign.position.set(-29.5, 4.05, 63.84);
+    rip.thing('zgrave_tablet', 0, 0, 0);
+    sign.position.set(-29.5, 4.05, 63.9);
     sign.rotation.y = Math.PI;
     sign.add(rip.mesh(mats.decor, true), odd(ripf.mesh(glow), 31));
     hang(sign, [
@@ -845,13 +733,10 @@ export default {
       [-29, 3, 64],
       [-30, 4, 64],
     ]);
-    const urns = new Batch(),
-      urnf = new Batch();
+    const urns = new Batch();
     for (const x of [-34.5, -24.5]) {
       for (const z of [64.5, 74.5]) {
-        urns.cyl(SLATE, 0.4, 0.2, 0.7, x, 5.35, z, 0.05, 8);
-        urnf.add(new ConeGeometry(0.26, 0.7, 6), '#8dffc8', urnf.at(x, 6.05, z));
-        urnf.add(new ConeGeometry(0.15, 0.45, 6), '#e4fff0', urnf.at(x + 0.08, 5.95, z - 0.12));
+        urns.thing('zgrave_urn', x, 5, z, z < 70 ? Math.PI : 0);
       }
     }
     for (let i = 0; i < 11; i++) {
@@ -859,10 +744,6 @@ export default {
       candle(-33.9 + r() * 0.4, 66.5 + i * 0.33, 5, urns);
     }
     hang(urns.mesh(mats.decor, true), [
-      [-35, 4, 64],
-      [-25, 4, 74],
-    ]);
-    hang(urnf.mesh(glow), [
       [-35, 4, 64],
       [-25, 4, 74],
     ]);
@@ -910,7 +791,7 @@ export default {
       [18, 86, 5.6],
       [-41.5, 54, 5.2],
     ]) {
-      b.beam('#5c4660', 0.14, [x, y - 0.8, z], [x + 2, y, z], 0.04, 6);
+      b.thing('zgrave_branch', x, y - 0.8, z);
       crow(x + 1.9, y, z, 1.4);
       crow(x + 1.2, y - 0.36, z, -1.2);
     }

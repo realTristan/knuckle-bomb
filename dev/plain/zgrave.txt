@@ -1,0 +1,17 @@
+# file | a piece of the code on that line | why it may stay plain
+src/maps/stop/circus.ts | b.add(g, c, b.at(0, 0, 0), ink); | the big top's canvas, its hem and the bunting: flat cloth
+src/maps/stop/circus.ts | b.beam(GOLD, .06, u, m, 0, 4) | seams of the canvas
+src/maps/stop/circus.ts | b.beam(GOLD, .14, a, c, .05, 6) | the ropes round the eave and the hole of the canvas
+src/maps/stop/circus.ts | b.beam(INK, .025, at(i / n) | the wire of a string of bulbs
+src/maps/stop/circus.ts | lights.add(new SphereGeometry(.14 | light bulbs, small glowing spots
+src/maps/stop/circus.ts | b.box(BLUE, l, .18, .96 | the coping of the area wall
+src/maps/stop/circus.ts | b.box(i % 2 ? CREAM : RED, .5, .3, 1.72 | the kerb of the ring
+src/maps/stop/circus.ts | roof.beam(STEEL, .16 | a steel cable between the masts
+src/maps/stop/circus.ts | t.beam(CREAM, .05, [s, 0, 0] | the two ropes of the trapeze
+src/maps/stop/circus.ts | q.beam(CREAM, .012 | balloon strings
+src/maps/stop/circus.ts | b.beam(INK, .04, [-56, 0, 66.4] | the string a bunch of balloons is tied with
+src/maps/stop/graveyard.ts | b.box(TRIM, l, .18, 1 | coping and rail of the churchyard wall
+src/maps/stop/graveyard.ts | b.add(new ConeGeometry(.1, .26, 4), IRON | iron spikes on top of a long wall, 3 m up: a fence seen from below
+src/maps/stop/graveyard.ts | b.box(IRON, x1 - x0, .09, .09 | the rails of the iron fence
+src/maps/stop/graveyard.ts | rig.rope(WAX, .04 | the bell ropes
+src/maps/stop/graveyard.ts | const puff = new Batch() | soul wisps, see-through will-o'-the-wisps that drift

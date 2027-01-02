@@ -1,0 +1,46 @@
+# Last Stop: hospital and power plant
+src/maps/stop/hospital.ts | b.box(TEAL, l, .16, .96, x, 3.02 | coping of the wall
+src/maps/stop/hospital.ts | b.beam(IRON, .05, [a + .2, 3.1, 0] | thin wire holder of the neon heartbeat
+src/maps/stop/hospital.ts | k.cyl('#ffc23d', 4.9, 4.9 | paint of the helipad, flat on the roof
+src/maps/stop/hospital.ts | for (const u of [-1.35, 1.35]) k.box(CREAM | paint of the helipad, a letter
+src/maps/stop/hospital.ts | k.box(CREAM, 2, .03, .7, 79.5 | paint of the helipad, a letter
+src/maps/stop/hospital.ts | q.hands[0] | a flat slip of paper in a skeleton's hand
+src/maps/stop/hospital.ts | for (const [a, c] of [[[68, 1] | long rails of the fire escape
+src/maps/stop/hospital.ts | k.box(DARK, .08, 1, 3.6, 50.96 | windscreen pane of the truck cab
+src/maps/stop/hospital.ts | [55.5 + u, 3.15, 85.9] | two thin posts of the sign over the truck
+src/maps/stop/power.ts | b.add(sheet((u, v) => at(ang(u), h(ang(u)) * v) | concrete wall of a cooling tower
+src/maps/stop/power.ts | b.add(sheet((u, v) => at(ang(1 - u) | inner wall of a cooling tower
+src/maps/stop/power.ts | b.add(sheet((u, v) => at(ang(u), h(ang(u)), .6 * v) | top edge of the tower wall
+src/maps/stop/power.ts | if (caps) for (const [a, flip] | cut ends of the tower wall
+src/maps/stop/power.ts | const band = (b, c, cx, cz, y0, y1) | paint bands on the tower wall
+src/maps/stop/power.ts | new TorusGeometry(waist(TALL_T) | rounded lip of the tower wall, far up
+src/maps/stop/power.ts | b.add(two.mesh(mats.decor).geometry | a number painted on the tower
+src/maps/stop/power.ts | return [tx + Math.cos(q) * (waist(1.4 * v) | foot of the tower wall
+src/maps/stop/power.ts | [x + Math.cos(q + i) * .4 | bent rebar wires in the broken wall
+src/maps/stop/power.ts | [x + .8 * s, 1.1 * s, z - .3] | a rebar wire out of a fallen piece
+src/maps/stop/power.ts | [x, 5.6, z - 5.6], [x, 5.6, z - 1.8] | long straight pipe, its flanges are models
+src/maps/stop/power.ts | const drops = new Batch() | falling drops of slime, particles
+src/maps/stop/power.ts | const bubble = new Batch() | bubbles in the slime, particles
+src/maps/stop/power.ts | b.beam(YELLOW, .36, [75, y + 1.4, z] | long straight pipe from the turbine
+src/maps/stop/power.ts | const rail = new Batch().box(SLATE, HW | long crane rail on the wall
+src/maps/stop/power.ts | for (const h of [y, y - .8]) t.beam | long steel of the roof truss
+src/maps/stop/power.ts | t.beam(SLATE, .06 | long steel of the roof truss
+src/maps/stop/power.ts | t.beam(INK, .04, [x, y, end] | a loose wire hanging from the truss
+src/maps/stop/power.ts | rail.beam(YELLOW, .06 | posts of the gallery railing
+src/maps/stop/power.ts | rail.beam(YELLOW, .07 | rail of the gallery
+src/maps/stop/power.ts | s.beam('#d6f8ff' | electric sparks
+src/maps/stop/power.ts | b.beam(SLATE, .13 | long legs of the lattice pylon, its arms are models
+src/maps/stop/power.ts | b.beam(SLATE2, .06 | thin bracing of the lattice pylon
+src/maps/stop/power.ts | b.rope(INK, .04, [at[0][0] | power lines
+src/maps/stop/power.ts | b.rope(INK, .04, [at[1][0] | power lines
+src/maps/stop/power.ts | p.beam(c, .42, [x, 6.5, z0] | long straight pipe, its flanges are models
+src/maps/stop/power.ts | run.beam(c, .34 | long straight pipe, its flanges are models
+src/maps/stop/power.ts | foot.beam(SLATE, .1 | thin pole under a beacon
+src/maps/stop/power.ts | const puff = new Batch() | steam
+src/maps/stop/power.ts | b.beam(SLATE, .1, [x, 0, -75.5] | two thin posts of the DANGER sign
+src/maps/stop/power.ts | lights.add(face.clone() | letters
+src/maps/stop/power.ts | lights.add(face, YELLOW | letters
+src/maps/stop/power.ts | b.box(SLATE, l, .18, .96, x, 3.06 | coping of the wall
+src/maps/stop/power.ts | b.beam(n % 3 ? YELLOW : SLIME | cable duct along the wall, a long pipe
+src/maps/stop/power.ts | lights.ball([BANANA, LIME | small points of light on a string
+src/maps/stop/power.ts | b.rope(INK, .025, [66, 7, -54] | the string of the lights

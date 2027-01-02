@@ -2,6 +2,8 @@
 export { flat, disc, word, tube, frame, house, bare } from '../stop/kit.ts';
 import { flat } from '../stop/kit.ts';
 import { INK, CREAM } from '../../world/build.ts';
+import { need } from '../../things.ts';
+need('zmall'); // the sculpted things of Deep Line (tools/things/zmall.js)
 
 export const LID = 12; // how high the station is
 export const FLOOR = '#6f6787',
@@ -45,9 +47,14 @@ export function bench(b, post, x, z, y = 0) {
 }
 // a departure board on two chains from the ceiling
 export function board(b, lights, x, y, z, r) {
-  b.box(INK, 5, 1.7, 0.4, x, y, z, 0.07);
+  b.thing('zmall_departures', x, y, z);
+  const from = y + 1.05,
+    n = Math.ceil((LID + 0.6 - from) / 2),
+    k = (LID + 0.6 - from) / n / 2;
   for (const s of [-2, 2]) {
-    b.beam(IRON, 0.05, [x + s, y + 0.8, z], [x + s, LID + 0.6, z], 0, 4);
+    for (let i = 0; i < n; i++) {
+      b.thing('zmall_chain', x + s, from + i * k * 2, z, 0, k);
+    }
   }
   for (let i = 0; i < 3; i++) {
     for (let k = 0, u = -2.2; u < 1.9; k++) {

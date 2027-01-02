@@ -1,0 +1,25 @@
+# Last Stop and Deep Line, their middles: file | a piece of the code on that line | why it may stay plain
+src/maps/stop.ts | h.ball(['#5c4a63' | dead hills far beyond the edge, in the haze
+src/maps/stop.ts | glow.cyl('#ffb45a' | the low sun
+src/maps/stop.ts | glow.ball('#7d8a58' | clouds
+src/maps/stop.ts | braces.beam(IRON | thin steel rods that brace the park tower
+src/maps/stop.ts | b.box('#c9bfc4', 2.2 | the kerbs the pumps stand on
+src/maps/stop.ts | back.beam(IRON, .12 | two plain struts under the DINER sign
+src/maps/stop.ts | trim.beam(PINK | a neon tube, which is a line of light
+src/maps/stop.ts | half.beam(SKYBLUE | a neon tube, which is a line of light
+src/maps/stop.ts | b.box(STEEL, .18, .24, 4.9 | the roof rails of the bus, plain long bars
+src/maps/stop.ts | back.beam(STEEL, .035 | the two wires the EAT board hangs by
+src/maps/stop.ts | wires.rope(INK | telegraph wires
+src/maps/subway.ts | g.box(RAIL | rails
+src/maps/subway.ts | put = (c, w, h, v, y, out, ink = 0) => b.box | the walls of the station and their pilasters
+src/maps/subway.ts | b.box(IRON, edge * 2 + 1 | girders of the ceiling, plain long beams
+src/maps/subway.ts | p.b.beam(INK, .04 | the cable a lamp hangs by; the lamp on this line is sculpted
+src/maps/subway.ts | pool.cyl('#ffb861' | a pool of light on the floor
+src/maps/subway.train.ts | arch.box(INK, .4, 4.2, 4 | the dark inside a tunnel
+src/maps/subway.train.ts | lamps.ball('#ff3b4e' | the light that blinks inside a sculpted cage
+src/maps/subway.train.ts | edges.box('#ff3b4e' | a strip of red light along the track
+src/maps/subway/depot.ts | b.box(RAIL | rails and the gravel under them
+src/maps/subway/depot.ts | zap.beam(SKYBLUE | electric sparks
+src/maps/subway/platforms.ts | lights.ball(c | the lit lens of a sculpted signal
+src/maps/subway/tickets.ts | lights.box(SKYBLUE | the lit strip on a sculpted sign
+src/maps/subway/tunnels.ts | b.beam(c, y > 3 | pipes and cables along the walls
