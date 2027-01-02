@@ -32,7 +32,8 @@ export function guard(v, dt) {
     }
   }
   for (const q of S.W.pads || []) {
-    if (v.padT > S.now || v.kind == 'chopper') {
+    // a parked one beside a pad was thrown up for the whole match
+    if (v.padT > S.now || v.kind == 'chopper' || (!v.driver && v.v.x ** 2 + v.v.z ** 2 < 1)) {
       break;
     }
     if (Math.hypot(v.p.x - q.p.x, v.p.z - q.p.z) > q.r + 0.8 || Math.abs(v.p.y - q.p.y) > 1.3) {

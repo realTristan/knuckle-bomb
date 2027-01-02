@@ -177,7 +177,7 @@ function step(v, dt) {
   const bite = local && v.kind != 'chopper' && v.kind != 'boat' && S.W.hazard?.(v.p.x, v.p.y, v.p.z, G.time);
   if (bite && (v.soak = (v.soak || 0) - dt) < 0) {
     v.soak = 0.5;
-    hurt(v, 60);
+    hurt(v, 60, { by: v.driver }); // without a name a guest's report is refused (messages.ts)
     if (v.driver == G.me) {
       G.ui?.toast?.(bite == 'magma' || bite == 'lava' ? 'Burning, get out' : 'Sinking, get out', G.PAL.yel);
     }
