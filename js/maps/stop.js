@@ -2,17 +2,19 @@
 // The diner with its roof and the pumps are in the middle, what is left of the road trade stands around them,
 // then comes a ring of other places: an arcade, a drive-in, a parking deck, a park, a shop, a car wash and a market.
 // Four more areas lie outside of that behind walls and open later: areas.js. Everything also works in a normal match.
-import { AdditiveBlending, BufferGeometry, CircleGeometry, ConeGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry } from 'three';
+import { AdditiveBlending, BufferGeometry, CircleGeometry, ConeGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, building, crateStack, rise, tidy, newMap, spot, hash, mats, blockAt, INK, CREAM, WAIT, can, umbrella } from '../world/build.js';
+import { Plan, Batch, thing, building, crateStack, rise, tidy, newMap, spot, hash, mats, blockAt, INK, CREAM, WAIT, can, umbrella } from '../world/build.js';
 import { arena } from '../world/duel.js';
 import { AREAS, BARS, setup, openAll } from './areas.js';
+
+export const SCULPTS = ['extra'];
 export { AREAS, openArea, closeAll, isOpen, areaAt } from './areas.js';
 
 // sick green above, orange where the sun went
 const SKY = ['#33604f', '#f29455', '#ffc48a', 2.2], HEMI = ['#d2f0bc', '#75567c', 1.55], FOG = [9, 78];
 const DIRT = '#8a7260', PATCH = ['#93785f', '#7f6a5c', '#8c8a55', '#75805a'], ROAD = '#564a64', PAINT = '#f4e4c0', LINE = '#ffc23d';
-const STEEL = '#8d93a8', IRON = '#514868', RUST = ['#b5653f', '#9a5236'], PLANK = ['#b57d52', '#96603f', '#a8704a'], WOOD = '#7a5645', DEAD = '#5c4660';
+const STEEL = '#8d93a8', IRON = '#514868', RUST = ['#b5653f', '#9a5236'], PLANK = ['#b57d52', '#96603f', '#a8704a'], WOOD = '#7a5645';
 const RED = '#e0525f', MINT = '#79c4ae', MUSTARD = '#efb743', GLASS = '#ffd98a', WEED = ['#8fa24f', '#6f9458', '#b0a257'];
 const PINK = '#ff4f9a', LIME = '#a6ff5c', SKYBLUE = '#5ff2ff', BANANA = '#ffe23d', LAMP = '#ffd27a';
 const plank = (x, y, z) => PLANK[(x + y * 2 + z + 300) % 3];
@@ -61,17 +63,11 @@ function roads(g, r) {
 function weed(b, x, z, r, s = 1) {
   for (let i = 0; i < 5; i++) { const a = i * 1.256 + r(), h = (.35 + r() * .4) * s; b.add(new ConeGeometry(.07 * s, h, 4), WEED[i % 3], b.at(x + Math.cos(a) * .18 * s, h * .42, z + Math.sin(a) * .18 * s, Math.sin(a) * .45, 0, -Math.cos(a) * .45)); }
 }
-function shroom(b, x, z, s, c) {
-  for (const [dx, dz, q] of [[0, 0, 1], [.36, .14, .62], [-.18, .32, .45]]) { b.cyl(CREAM, .07 * s * q, .11 * s * q, .5 * s * q, x + dx * s, .25 * s * q, z + dz * s, .02, 6); b.ball(c, .27 * s * q, x + dx * s, .52 * s * q, z + dz * s, .035, .6, 8); }
-}
+function shroom(b, x, z, s, c) { b.thing('extra_toadstool', x, 0, z, x * 7, s * .75, c); }
 // a tree that has given up
-function snag(b, x, z, h, r, ink = .06) {
-  const tip = [x + (r() - .5) * h * .25, h, z + (r() - .5) * h * .25];
-  b.beam(DEAD, h * .055, [x, -.2, z], tip, ink, 6);
-  for (let i = 0; i < 4; i++) {
-    const t = .35 + i * .17, a = r() * 6.3, l = h * (.36 - i * .05), o = [x + (tip[0] - x) * t, h * t, z + (tip[2] - z) * t], e = [o[0] + Math.cos(a) * l, o[1] + l * .7, o[2] + Math.sin(a) * l];
-    b.beam(DEAD, h * .022, o, e, ink * .7, 5); b.beam(DEAD, h * .012, e, [e[0] + Math.cos(a + 1) * l * .4, e[1] + l * .45, e[2] + Math.sin(a + 1) * l * .4], 0, 4);
-  }
+function snag(b, x, z, h, r) {
+  const v = [r(), r(), r(), r(), r(), r()];
+  b.thing('shared_snag' + (v[0] < .5 ? 1 : 2), x, -.2, z, Math.atan2(-x, -z) + v[1] - .5, h / 7.4);
 }
 // dead hills, trees and a low sun beyond the edge, so that the world does not stop
 function beyond(m, r) {
@@ -79,7 +75,7 @@ function beyond(m, r) {
   for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283 + r() * .1, d = 128 + r() * 34, q = 18 + r() * 20; h.ball(['#5c4a63', '#665566', '#4f4a5c'][i % 3], q, Math.cos(a) * d, -q * .12, Math.sin(a) * d, 0, .34 + r() * .18, 12); }
   for (let i = 0; i < 90; i++) {
     const a = i * 2.39996, d = 64 + r() * 44, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (Math.max(Math.abs(x), Math.abs(z)) > 63 && Math.abs(x + 15) > 6 && Math.abs(z - 15.5) > 6) snag(b, x, z, 4 + r() * 5, r, d < 72 ? .07 : 0);
+    if (Math.max(Math.abs(x), Math.abs(z)) > 63 && Math.abs(x + 15) > 6 && Math.abs(z - 15.5) > 6) snag(b, x, z, 4 + r() * 5, r);
   }
   glow.cyl('#ffb45a', 17, 17, 1, -120, 13, -190, 0, 32, [Math.PI / 2, -.56, 0]);
   for (const [x, y, z, w] of [[-60, 46, -190, 26], [40, 60, -180, 18], [170, 38, 40, 22], [-180, 52, 60, 24]]) for (const [u, v, q] of [[0, 0, 1], [.8, -.1, .7], [-.9, -.16, .6]]) glow.ball('#7d8a58', w * q, x + u * w, y + v * w, z, 0, .14, 10);
@@ -296,17 +292,16 @@ function outskirts() {
 const M4 = new Matrix4(), Q = new Quaternion(), E = new Euler(), P = V(), S = V();
 const put = (mesh, i, x, y, z, ry, rz = 0, s = 1) => mesh.setMatrixAt(i, M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, rz, 'YXZ')), S.set(s, s, s)));
 function air(m, r) {
-  const soft = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), black = new MeshBasicMaterial({ color: '#241a34', side: DoubleSide });
-  m.own.push(soft, black);
+  const soft = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
+  m.own.push(soft);
   // mist: round patches that fade to nothing at their rim
   const disc = new CircleGeometry(1, 16), n = disc.attributes.position.count, c = [];
   for (let i = 0; i < n; i++) c.push(.86, .92, .74, i ? 0 : .34);
   disc.setAttribute('color', new Float32BufferAttribute(c, 4)); disc.rotateX(-Math.PI / 2);
   const mist = new InstancedMesh(disc, soft, 56), banks = Array.from({ length: 56 }, (_, i) => ({ x: r() * 130, z: r() * 116 - 58, y: .25 + i * .015, s: 4 + r() * 5, v: .25 + r() * .5 }));
   mist.frustumCulled = false; mist.renderOrder = 3;
-  const body = new Batch().ball('#fff', .24, 0, 0, 0, 0, .8, 8).ball('#fff', .15, 0, .1, -.24, 0, 1, 7).add(new ConeGeometry(.07, .24, 5), '#fff', new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, .08, -.45)).box('#fff', .18, .04, .34, 0, .02, .34, 0).mesh(black).geometry;
-  const wing = new BufferGeometry(); wing.setAttribute('position', new Float32BufferAttribute([0, 0, -.16, .85, 0, .08, 0, 0, .2], 3));
-  const crows = new InstancedMesh(body, black, 8), wings = new InstancedMesh(wing, black, 16);
+  const crow = thing('extra_crow_body', '', false), wing = thing('extra_crow_wing', '', false);
+  const crows = new InstancedMesh(crow.geometry, crow.material, 8), wings = new InstancedMesh(wing.geometry, wing.material, 16);
   crows.frustumCulled = wings.frustumCulled = false;
   const birds = Array.from({ length: 8 }, (_, i) => ({ r: 7 + r() * 13, y: 15 + r() * 7, a: i * 2.4, v: (i % 3 ? 1 : -1) * (.22 + r() * .16), x: i < 5 ? 0 : -15, z: i < 5 ? -4 : 12 }));
   m.root.add(mist, crows, wings);
@@ -314,8 +309,8 @@ function air(m, r) {
     banks.forEach((q, i) => put(mist, i, (q.x + t * q.v) % 130 - 65, q.y, q.z + Math.sin(t * .11 + i) * 2, 0, 0, q.s));
     birds.forEach((q, i) => {
       const a = q.a + t * q.v, d = Math.sign(q.v), x = q.x + Math.cos(a) * q.r, z = q.z + Math.sin(a) * q.r, y = q.y + Math.sin(t * .7 + i), yaw = d > 0 ? Math.PI - a : -a, flap = Math.sin(t * 7 + i * 2) * Math.max(.1, Math.sin(t * .8 + i));
-      put(crows, i, x, y, z, yaw);
-      put(wings, i * 2, x, y, z, yaw, flap); put(wings, i * 2 + 1, x, y, z, yaw + Math.PI, -flap);
+      put(crows, i, x, y - .4, z, yaw + Math.PI, 0, 1.5);
+      put(wings, i * 2, x, y, z, yaw + Math.PI, flap, 1.6); put(wings, i * 2 + 1, x, y, z, yaw, -flap, 1.6);
     });
     mist.instanceMatrix.needsUpdate = crows.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
   };
@@ -342,7 +337,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
   const inside = (x, z) => m.plans.some(s => s.o.w && x > s.o.x0 - .5 && x < s.o.x0 + s.o.w + .5 && z > s.o.z0 - .5 && z < s.o.z0 + s.o.d + .5) || x > -.5 && x < 12.5 && z > 27.5 && z < 35.5;
   for (let i = 0; i < 170; i++) { const x = r() * 86 - 43, z = r() * 86 - 43; if (Math.max(Math.abs(x), Math.abs(z)) > 24.5 && Math.abs(x + 15) > 4 && Math.abs(z - 15.5) > 4 && !inside(x, z)) weed(side(x, z), x, z, r, .8 + r() * .7); }
   for (const [x, z, s, c] of [[-36.6, -35, 1.5, LIME], [35.6, 8.2, 1.4, '#c86ad0'], [-36.4, 36.4, 1.6, RED], [36.4, 36.4, 1.3, LIME], [-3, 37, 1.2, '#c86ad0']]) shroom(side(x, z), x, z, s, c);
-  for (const [x, z, h] of [[-36.8, 5, 7], [-22, 36.6, 7.5], [36.4, -14, 8], [26.4, -15, 6], [35.6, 6, 6.5], [-20.4, -36, 7], [16.6, 21.4, 6], [18, -22, 6.5]]) { snag(side(x, z), x, z, h, r, .07); post(x, z, h * .06, h * .6); }
+  for (const [x, z, h] of [[-36.8, 5, 7], [-22, 36.6, 7.5], [36.4, -14, 8], [26.4, -15, 6], [35.6, 6, 6.5], [-20.4, -36, 7], [16.6, 21.4, 6], [18, -22, 6.5]]) { snag(side(x, z), x, z, h, r); post(x, z, h * .06, h * .6); }
   // what is left of a fence all round, with the roads open
   for (let u = -60; u <= 56; u += 4) for (const [x, z, turn] of [[u, -60.6, 0], [u, 60.6, 0], [-60.6, u, 1], [60.6, u, 1]]) {
     if (Math.abs(turn ? z - 15.5 : x + 15) < 5) continue;
@@ -370,15 +365,13 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
   for (const [a, c] of [[[29.5, -5.5], [33.5, -5.5]], [[33.5, -5.5], [33.5, -1.5]], [[33.5, -1.5], [29.5, -1.5]], [[29.5, -1.5], [29.5, -5.5]]]) { braces.beam(IRON, .06, [a[0], 3, a[1]], [c[0], 6.6, c[1]], .02, 5); braces.beam(IRON, .06, [c[0], 3, c[1]], [a[0], 6.6, a[1]], .02, 5); }
   hang(braces.mesh(mats.decor, true), [[29, 6, -6], [33, 6, -6], [29, 6, -2], [33, 6, -2]]);
   // swings, and two benches
-  for (const z of [-15, -10.4]) for (const s of [-1, 1]) be.beam(RED, .1, [31 + s, 0, z], [31, 3, z], .03, 6);
-  be.beam(RED, .1, [31, 3, -15], [31, 3, -10.4], .03, 6); post(31, -15, .5, 2.6); post(31, -10.4, .5, 2.6);
-  for (const [z, d] of [[-13.6, .5], [-11.8, 0]]) { for (const s of [-.35, .35]) be.beam(STEEL, .03, [31, 3, z + s], [31 + d, .7 + d * .2, z + s], 0, 4); be.box(PLANK[0], .4, .08, .9, 31 + d, .66 + d * .2, z, .03); }
-  for (const [x, z] of [[29.6, 2.4], [33, 8.6]]) { be.box(PLANK[0], 2, .12, .6, x, .55, z, .04); be.box(PLANK[2], 2, .5, .1, x, 1, z + .3, .04); for (const s of [-.8, .8]) be.box(IRON, .12, .5, .5, x + s, .27, z, 0); post(x - .6, z, .35, .7); post(x + .6, z, .35, .7); }
+  be.thing('extra_swing_frame', 31, 0, -12.7); post(31, -15, .5, 2.6); post(31, -10.4, .5, 2.6);
+  for (const [z, d] of [[-13.6, .5], [-11.8, 0]]) { const o = thing('extra_swing_seat'); o.position.set(31, 3, z); o.rotation.order = 'ZYX'; o.rotation.set(0, Math.PI / 2, Math.atan2(d, 2.3)); o.scale.setScalar(.63); m.root.add(o); }
+  for (const [x, z] of [[29.6, 2.4], [33, 8.6]]) { be.thing('shared_bench', x, 0, z, Math.PI, .86); post(x - .6, z, .35, .7); post(x + .6, z, .35, .7); }
   // the fire in the camp still burns
   const fire = new Batch();
-  for (let i = 0; i < 6; i++) { const a = i * 1.047; bw.ball('#77616a', .24, -22 + Math.cos(a) * .8, .1, -33.6 + Math.sin(a) * .8, .03, .7, 6); }
-  for (const a of [.3, 1.4, 2.5]) bw.beam(WOOD, .1, [-22 - Math.cos(a) * .6, .14, -33.6 - Math.sin(a) * .6], [-22 + Math.cos(a) * .6, .24, -33.6 + Math.sin(a) * .6], .02, 5);
-  fire.add(new ConeGeometry(.42, 1.1, 6), '#ff8a3c', fire.at(-22, .7, -33.6)); fire.add(new ConeGeometry(.26, .8, 6), '#ffe08a', fire.at(-21.9, .62, -33.32));
+  bw.thing('extra_fire_logs', -22, 0, -33.6, 0, 1.05);
+  fire.thing('extra_flame', -22, .15, -33.6, 0, 1.15);
   m.root.add(odd(fire.mesh(glow), 21)); post(-22, -33.6, .7, .5);
   for (const b of [bn, be, bs, bw]) m.root.add(b.mesh(mats.decor, true));
 }
@@ -413,9 +406,9 @@ function outer(m, { g, post, hang, glow, stone }) {
     if (r() < .25) continue;
     stone(grave, x + r() * .5, z, r() * .3 - .15, .9 + r() * .7, r() * .4 - .2);
     flat(g, '#4a3848', 1.1, 1.9, x + .2, z - 1.3, .054);
-    if (r() < .45) { grave.cyl(CREAM, .07, .08, .3, x + .7, .15, z - .5, .02, 6); lights.ball('#ffb45a', .09, x + .7, .38, z - .5, 0, 1.6, 6); }
+    if (r() < .45) grave.thing('extra_candle', x + .7, 0, z - .5, x * 3 % 1 - .5, 1.15);
   }
-  for (const [x, z, h] of [[-59, 58.6, 8], [-46, 47.4, 7], [-19.5, 58.5, 8], [11.5, 47.6, 7.5], [29.6, 58.6, 8.5], [43, 47, 6.5]]) { snag(grave, x, z, h, r, .07); post(x, z, h * .06, h * .6); }
+  for (const [x, z, h] of [[-59, 58.6, 8], [-46, 47.4, 7], [-19.5, 58.5, 8], [11.5, 47.6, 7.5], [29.6, 58.6, 8.5], [43, 47, 6.5]]) { snag(grave, x, z, h, r); post(x, z, h * .06, h * .6); }
   const bell = new Batch();
   bell.cyl(MUSTARD, .3, .75, 1, -2, 7.5, 53, .05, 12); bell.ball(RUST[1], .2, -2, 6.95, 53, .03, 1, 7); bell.beam(IRON, .06, [-2, 8, 53], [-2, 9, 53], 0, 5);
   bell.add(new ConeGeometry(2.6, 2.4, 4, 1).rotateY(Math.PI / 4), '#5c4a63', bell.at(-2, 11.2, 53), .07);
@@ -564,7 +557,7 @@ export function match() {
     { t: 'GARAGE', c: BANANA, x: 11.96, y: 4.5, z: -9.5, w: 6, ry: -Math.PI / 2 }, { t: 'TYRES', c: CREAM, x: 16, y: 4.5, z: -4.96, w: 4 }, { t: 'NO EXIT', c: '#ff6a5a', x: 15, y: 3.5, z: 12.96, w: 4, ry: Math.PI });
 
   // ---------- the wheels of the bus, the inside of it
-  for (const x of [11.6, 17.4]) for (const y of [.9, 2.9]) { b.cyl('#2c2344', .85, .85, .45, x, y, 18.2, .06, 14, [Math.PI / 2, 0, 0]); b.cyl(CREAM, .36, .36, .52, x, y, 18.2, .03, 9, [Math.PI / 2, 0, 0]); if (y < 2) post(x, 18.25, .6, 1.75); }
+  for (const x of [11.6, 17.4]) for (const y of [.9, 2.9]) { b.thing('shared_wheel', x, y, 18.2, Math.PI / 2, 1.06); if (y < 2) post(x, 18.25, .6, 1.75); }
   b.beam(RUST[0], .14, [12.5, 2.2, 18.15], [19.4, 2.5, 18.2], .04, 7); b.beam(IRON, .18, [11.6, .9, 18.1], [11.6, 2.9, 18.1], .04, 6); b.beam(IRON, .18, [17.4, .9, 18.1], [17.4, 2.9, 18.1], .04, 6);
   for (const x of [10.05, 19.95]) { for (const z of [13.5, 17.5]) b.cyl('#fff0b0', .24, .24, .12, x, .6, z, .04, 9, [0, 0, Math.PI / 2]); b.box(STEEL, .18, .24, 4.9, x, 3.86, 15.5, .04); }
 
@@ -574,7 +567,7 @@ export function match() {
   for (let i = 0; i < 4; i++) { b.box(STEEL, .1, .7 + i % 2 * .3, .14, 20.94, 2.3, -11.6 + i * .6, .02); b.box(RED, .14, .22, .34, 20.92, 2.75 + i % 2 * .16, -11.6 + i * .6, .02); }
 
   // ---------- one tyre that rolled off. The stacks are props
-  b.add(new TorusGeometry(.5, .24, 7, 14).rotateX(Math.PI / 2), '#352b4a', b.at(9.2, .5, -6.2, 1.2, .6), .045);
+  b.thing('shared_wheel', 9.2, .72, -6.2, [0, 2.2, .35], .92);
 
   // ---------- the water tank on its legs
   const TX = 13, TZ = -19;
@@ -582,7 +575,7 @@ export function match() {
     b.beam(WOOD, .2, [TX + u * 1.9, 0, TZ + v * 1.9], [TX + u * 1.4, 5.7, TZ + v * 1.4], .05, 7); post(TX + u * 1.8, TZ + v * 1.8, .24, 2.8); post(TX + u * 1.55, TZ + v * 1.55, .24, 5.6, 2.8);
     b.beam(IRON, .06, [TX + u * 1.85, .6, TZ + v * 1.85], [TX - v * 1.55, 4.2, TZ + u * 1.55], .02, 5);
   }
-  b.cyl('#b7795a', 2.4, 2.4, 2.8, TX, 7, TZ, .09, 18); for (const y of [5.9, 7, 8.1]) b.cyl(IRON, 2.46, 2.46, .14, TX, y, TZ, 0, 18); b.cyl(RUST[1], 2.3, 2.45, .16, TX, 8.44, TZ, .05, 18);
+  b.thing('extra_watertank', TX, 5.6, TZ, Math.atan2(-TX, -TZ), .9);
   post(TX, TZ, 2.4, 8.5, 5.6);
   b.beam(RUST[0], .14, [TX - 2.2, 6, TZ + 1], [TX - 2.9, 3.4, TZ + 1.3], .04, 7);
 
@@ -620,7 +613,7 @@ export function match() {
   m.root.add(bulbs.mesh(glow), pools.mesh(shine));
 
   // ---------- telegraph poles with wires, off into the distance
-  const wires = new Batch(), crow = (x, y, z) => { b.ball(INK, .2, x, y + .18, z, 0, .85, 7); b.ball(INK, .12, x, y + .4, z + .14, 0, 1, 6); b.box(MUSTARD, .06, .05, .18, x, y + .4, z + .28, 0); };
+  const wires = new Batch(), crow = (x, y, z) => b.thing('extra_crow_body', x, y, z, x * 5 + z, .85);
   let was = null;
   for (let i = 0, z = -76; z <= 68; z += 12, i++) {
     const x = -10.4, tilt = i % 3 == 1 ? .35 : -.08, top = [x + tilt, 8, z];
@@ -634,8 +627,7 @@ export function match() {
   crow(-3, 11, -4); crow(16.5, 6, -6);
 
   const stone = (b, x, z, yaw, tall, tip) => {
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    b.box('#a4a2b4', 1, tall, .3, x, tall / 2, z, .06, [0, yaw, tip]); b.cyl('#a4a2b4', .5, .5, .3, x - c * Math.sin(tip) * tall / 2, tall * .98, z + s * Math.sin(tip) * tall / 2, .06, 12, [Math.PI / 2, 0, -yaw]);
+    b.thing('shared_grave' + (1 + Math.floor(Math.abs(x * 3 + z)) % 3), x, 0, z, [0, yaw, tip * .5], Math.min(1.15, .55 + tall * .36), '#a4a2b4');
     post(x, z, .45, tall);
   };
   ring(m, { g, post, hang, group, neon, odd, glow, stone });
@@ -657,7 +649,7 @@ export function match() {
       for (const u of [-2.2, 2.2]) { const [x, z] = at(u, .8); b.beam(WOOD, .13, [x, 0, z], [x + u * .08, 1.8, z], .04, 6); post(x, z, .18, 1.6); const [x2, z2] = at(u * .45, .4); b.box(PLANK[1], 1.8, .1, .24, x2, .09, z2, .03, yaw + u); }
     } else for (let i = 0; i < 4; i++) { const [x, z] = at((i - 1.5) * .8, .9 - i % 2 * .5); b.box(i % 2 ? MUSTARD : STEEL, .5, .08, .3, x, .06, z, .02, i * 1.3); }
   }
-  for (const [x, z, h] of [[-22, -20, 8], [-22, 2, 6.5], [22.4, 7.6, 7], [22, -9, 5.5], [17, 22, 6]]) { snag(b, x, z, h, r, .07); post(x, z, h * .06, h * .6); }
+  for (const [x, z, h] of [[-22, -20, 8], [-22, 2, 6.5], [22.4, 7.6, 7], [22, -9, 5.5], [17, 22, 6]]) { snag(b, x, z, h, r); post(x, z, h * .06, h * .6); }
 
   m.root.add(g.mesh(mats.ground), b.mesh(mats.decor, true));
   beyond(m, r);

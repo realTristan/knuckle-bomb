@@ -3,6 +3,7 @@ import { V, arr, clamp, rng, PAL, WEAPONS, big } from './core.js';
 import { toon, inkMat } from './toon.js';
 import { paint, KING_HP } from './rules.js';
 import { LONG } from './options.js';
+import { thing } from './world/build.js';
 
 // Something silly every 45 seconds. The host picks the order from a seed and sends three events:
 // chaos (warning), chaosgo (start), chaosend. Everything inside an event comes from its seed,
@@ -179,36 +180,11 @@ function endFall(pool) {
 const STRIDE = 3.4, SIT = 2.2, DUCK_SIZE = 1.25;
 let duck = null;
 function buildDuck() {
-  const ball = (x, y, z) => new THREE.SphereGeometry(1, 20, 14).scale(x, y, z);
-  const cone = (r, h, tilt) => new THREE.ConeGeometry(r, h, 12).rotateX(tilt);
-  const Y = '#ffd52e', Y2 = '#f5b614', O = '#ff8a1e', O2 = '#d95f0e';
-  const body = paint([
-    [ball(2.2, 1.75, 2.8), Y, 0, 2.9, -.1], [ball(1.65, 1.6, 1.35), Y, 0, 2.9, 1.5], [ball(1.5, .9, 2), Y2, 0, 2.05, -.2],
-    [cone(1.15, 2.2, -1), Y, 0, 3.6, -2.7], [cone(.6, 1.4, -.7), Y2, 0, 4.2, -2.8],
-    ...[-1, 1].flatMap(k => [
-      [ball(.5, 1.05, 1.8).rotateX(.2), Y2, k * 2.05, 3.1, -.3], [cone(.42, 1.5, -1.9), Y2, k * 2.15, 3.15, -1.9], [cone(.34, 1.1, -1.6), Y, k * 2.05, 2.6, -1.8],
-      [ball(.36, .42, .24), '#fffaf0', k * .62, 6.2, 3.02], [ball(.17, .22, .14), PAL.ink, k * .65, 6.17, 3.23], [ball(.06, .07, .05), '#ffffff', k * .6, 6.27, 3.36],
-      [ball(.34, .24, .14), '#ff8fa8', k * 1.08, 5.55, 2.75],
-      [new THREE.BoxGeometry(.6, .16, .2).rotateZ(k * .25), Y2, k * .65, 6.72, 2.9],
-    ]),
-    [new THREE.CylinderGeometry(.85, 1.15, 1.7, 16).rotateX(.18), Y, 0, 4.4, 1.6], [ball(1.5, 1.45, 1.45), Y, 0, 5.75, 1.85],
-    [ball(.9, .3, 1.15).rotateX(-.08), O, 0, 5.5, 3.35], [ball(.68, .2, .9).rotateX(.22), O2, 0, 5.08, 3.15],
-    [ball(.07, .06, .1), O2, -.25, 5.8, 3.65], [ball(.07, .06, .1), O2, .25, 5.8, 3.65],
-    [cone(.28, 1.1, -.5), Y, 0, 7.35, 1.6], [cone(.2, .8, -1.1), Y2, .25, 7.2, 1.25], [cone(.18, .7, -.1), Y, -.25, 7.25, 1.95],
-  ]);
-  const foot = () => paint([
-    [new THREE.CylinderGeometry(.26, .34, 1.4, 10), O, 0, 1, -.1], [ball(.75, .2, .8), O, 0, .24, .25],
-    ...[-1, 0, 1].map(k => [ball(.26, .17, .6).rotateY(k * .42), O, k * .52, .2, .85]),
-  ]);
-  const skin = toon(), ink = inkMat(.07), make = g => {
-    const m = new THREE.Mesh(g.geo, skin);
-    m.castShadow = true;
-    m.add(new THREE.Mesh(g.ink, ink));
-    return m;
-  };
-  const group = new THREE.Group(), top = make(body), feet = [make(foot()), make(foot())];
-  feet[0].position.x = -1.15;
-  feet[1].position.x = 1.15;
+  const group = new THREE.Group(), top = new THREE.Group(), body = thing('extra_duck');
+  body.position.y = 1.15;
+  body.scale.setScalar(5.8);
+  top.add(body);
+  const feet = [-1.15, 1.15].map(x => { const f = new THREE.Group(), q = thing('extra_duck_foot'); q.position.z = -.1; q.scale.setScalar(5.8); f.add(q); f.position.x = x; return f; });
   group.add(top, ...feet);
   group.scale.setScalar(DUCK_SIZE);
   duck = { group: hide(group), top, feet };

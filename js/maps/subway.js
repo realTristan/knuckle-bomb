@@ -254,7 +254,7 @@ function things(m, b, lights, r) {
   // capitals of the pillars
   for (const [x, z] of PILLARS) b.box(IRON, 3, 1, 3, x + 1, LID + .3, z + 1, .05);
   // benches
-  const bench = (x, z) => { b.box(PLANK[0], 2.4, .14, .7, x, .55, z, .04); b.box(PLANK[2], 2.4, .55, .12, x, 1, z + .36, .04); for (const s of [-1, 1]) b.box(IRON, .14, .5, .6, x + s, .27, z, 0); for (const s of [-.7, .7]) post(x + s, z, .4, .7); };
+  const bench = (x, z) => { b.thing('shared_bench', x, 0, z, Math.PI); for (const s of [-.7, .7]) post(x + s, z, .4, .7); };
   for (const [x, z] of [[-15, 17], [12, 17], [-15, 34], [12, 34], [-30, -30], [30, -31], [-49, 20]]) bench(x, z);
   // departure boards on chains
   for (const [x, y, z] of [[-13, 7.4, 16], [13, 7.4, 16], [0, 7.4, -30], [6, 6.6, -47], [-52, 7, -2]]) {

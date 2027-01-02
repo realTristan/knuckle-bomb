@@ -8,7 +8,7 @@ import { ground, seabed } from '../world/water.js';
 import { inflate } from '../world/soft.js';
 import * as toys from '../world/toys.js';
 
-export const SCULPTS = ['sea'];
+export const SCULPTS = ['sea', 'extra'];
 
 // the surface. Decks and inflatables are a little higher, at 5. Blocks of ships start at 4, smooth keels hang below
 const DEEP = 4.3, LINE = 4;
