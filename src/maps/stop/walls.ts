@@ -23,12 +23,22 @@ export function walls(m, glow, AREAS, BARS) {
   for (const w of BARS) {
     const A = AREAS[w.b],
       c = A.skin,
-      side = w.a ? 1 : -Math.sign(w.at),
-      ry = w.axis == 'x' ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2,
-      mid = (w.from + w.to) / 2,
+      side = w.a ? 1 : -Math.sign(w.at);
+    let ry;
+    if (w.axis == 'x') {
+      if (side > 0) {
+        ry = 0;
+      } else {
+        ry = Math.PI;
+      }
+    } else {
+      ry = (side * Math.PI) / 2;
+    }
+    const mid = (w.from + w.to) / 2,
       wall = new Batch(),
       shut = new Batch(),
       on = new Batch();
+
     const turn = w.axis == 'x' ? Math.cos(ry) : -Math.sin(ry),
       at = (u) => (u - mid) * turn,
       set = (o) => {
@@ -44,7 +54,11 @@ export function walls(m, glow, AREAS, BARS) {
           x = at(u + l / 2);
         wall.box(c[n % c.length], l - 0.06, 3, 0.8, x, 1.5, 0, 0.05);
         // what sits on top of the wall: A.top(batch, x, length, n)
-        A.top ? A.top(wall, x, l, n) : wall.box(CREAM, l, 0.16, 0.96, x, 3.02, 0, 0.03);
+        if (A.top) {
+          A.top(wall, x, l, n);
+        } else {
+          wall.box(CREAM, l, 0.16, 0.96, x, 3.02, 0, 0.03);
+        }
         u += l;
       }
       if (s == w.to) {

@@ -45,7 +45,19 @@ function hall() {
           continue;
         }
         const pane = !pier && (y == 6 || y == 7);
-        s.set(x, y, z, pane ? GLASS : y == 0 || y == HH - 1 ? SLATE : pier ? SLATE2 : y == 4 ? YELLOW : CONC, {
+        let colour;
+        if (pane) {
+          colour = GLASS;
+        } else if (y == 0 || y == HH - 1) {
+          colour = SLATE;
+        } else if (pier) {
+          colour = SLATE2;
+        } else if (y == 4) {
+          colour = YELLOW;
+        } else {
+          colour = CONC;
+        }
+        s.set(x, y, z, colour, {
           glass: pane ? 1 : 0,
         });
       }
@@ -70,13 +82,21 @@ function control() {
           continue;
         }
         const pane = (y == 1 || y == 2) && (x == 53 || z == -66) && x % 4 != 1 && z % 4 != 3;
-        s.set(x, y, z, pane ? GLASS : y ? CONC : SLATE, { glass: pane ? 1 : 0 });
+        let colour2;
+        if (pane) {
+          colour2 = GLASS;
+        } else if (y) {
+          colour2 = CONC;
+        } else {
+          colour2 = SLATE;
+        }
+        s.set(x, y, z, colour2, { glass: pane ? 1 : 0 });
       }
     }
   }
   // up to the roof, and from there over to the gallery
   rise(s, 49, 0, -65, 5, 2, 'w', 1, (i) => (i % 2 ? SLATE : SLATE2));
-  s.fill(54, 4, -68, 12, 1, 3, (i, j, k) => (i % 4 == 3 ? YELLOW : SLATE2));
+  s.fill(54, 4, -68, 12, 1, 3, (i, _j, _k) => (i % 4 == 3 ? YELLOW : SLATE2));
   s.fill(59, 0, -67, 1, 4, 1, (i, j) => (j % 2 ? YELLOW : SLATE));
   return s;
 }
@@ -131,7 +151,7 @@ function shell(b, cx, cz, a0, a1, h, n, { out = CONC, inn = SLATE2, ink = 0.12, 
     for (const [a, flip] of [
       [a0, 1],
       [a1, 0],
-    ]) {
+    ] as [any, number][]) {
       b.add(
         sheet((u, v) => at(a, h(a) * v, 0.6 * (flip ? 1 - u : u)), 1, 10),
         SLATE,
@@ -195,7 +215,7 @@ function towers(b, lights, g, post) {
   const arcs = [
     [165, 375, jag(4.5, 15.5, 165 * RAD, 375 * RAD), 42],
     [58, 95, jag(2.6, 5, 58 * RAD, 95 * RAD), 9],
-  ];
+  ] as [number, number, any, number][];
   for (const [d0, d1, h, n] of arcs) {
     const a0 = d0 * RAD,
       a1 = d1 * RAD;
@@ -363,7 +383,7 @@ function turbine(b, lights, post) {
     [72.6, 1.15, 2.6, CONC],
     [75, 1.55, 2.2, CONC2],
     [77.4, 1.2, 2.2, CONC],
-  ]) {
+  ] as [number, number, number, string][]) {
     b.cyl(c, r, r, w, x, y, z, 0.08, 18, lie);
   }
   for (const x of [71.2, 73.9, 76.1, 78.5]) {
@@ -470,15 +490,31 @@ function controls(b, glow, hang, post) {
         y = 1.55 + j * 1.25,
         bad = i == 1 && j == 1;
       s.box(INK, 0.16, 1.1, 1.85, 46.09, y, z, 0.04);
-      on.box(bad ? '#ff4d4d' : (i + j) % 2 ? '#1f6f4a' : '#215b80', 0.04, 0.9, 1.65, 46.2, y, z, 0);
-      const line = bad ? CREAM : (i + j) % 2 ? LIME : '#6fe8ff',
-        pts = [
-          [-0.65, -0.15],
-          [-0.3, 0.15],
-          [-0.05, -0.1],
-          [0.25, 0.25],
-          [0.65, ((i * 2 + j) % 3) * 0.15 - 0.15],
-        ];
+      let colour3;
+      if (bad) {
+        colour3 = '#ff4d4d';
+      } else if ((i + j) % 2) {
+        colour3 = '#1f6f4a';
+      } else {
+        colour3 = '#215b80';
+      }
+      on.box(colour3, 0.04, 0.9, 1.65, 46.2, y, z, 0);
+      let line;
+      if (bad) {
+        line = CREAM;
+      } else if ((i + j) % 2) {
+        line = LIME;
+      } else {
+        line = '#6fe8ff';
+      }
+      const pts = [
+        [-0.65, -0.15],
+        [-0.3, 0.15],
+        [-0.05, -0.1],
+        [0.25, 0.25],
+        [0.65, ((i * 2 + j) % 3) * 0.15 - 0.15],
+      ];
+
       if (!bad) {
         for (let k = 1; k < pts.length; k++) {
           on.beam(
@@ -613,12 +649,12 @@ function pylons(b, post) {
   }
 }
 // pipes from the towers into the hall, high over the way between them
-function pipes(b, hang, post) {
+function pipes(b, hang, _post) {
   for (const [x, z0, c] of [
     [68.5, -75.7, YELLOW],
     [71, -76.6, SLIME],
     [80.6, -76, CONC],
-  ]) {
+  ] as [number, number, string][]) {
     const p = new Batch();
     p.beam(c, 0.42, [x, 6.5, z0], [x, 6.5, HZ], 0.06, 10);
     for (const z of [z0 + 0.5, -72.5, HZ - 0.18]) {
@@ -631,7 +667,7 @@ function pipes(b, hang, post) {
   for (const [z, c] of [
     [-68.35, YELLOW],
     [-64.65, SLIME],
-  ]) {
+  ] as [number, string][]) {
     run.beam(c, 0.34, [54, 4.45, z], [66, 4.45, z], 0.05, 10);
     for (const x of [55.5, 59.5, 63.5]) {
       run.cyl(SLATE, 0.45, 0.45, 0.3, x, 4.45, z, 0.03, 10, [0, 0, Math.PI / 2]);
@@ -661,13 +697,15 @@ function beacons(m, root, glow, hang, b, post) {
     .ball('#ff9a1f', 0.36, 0, 0, 0, 0, 1.1, 10)
     .box(CREAM, 0.3, 0.24, 0.08, 0.26, 0, 0, 0)
     .mesh(glow).geometry;
-  const list = [
-    [66.5, 9.75, -68.5, [66, 8, -69]],
-    [85.5, 9.75, -53.5, [85, 8, -54]],
-    [45.5, 6.4, -73.5, [45, 4, -74]],
-    [57.4, 4.2, -76.4],
-    [FULL[0], TALL_T + 0.9, FULL[1] + waist(TALL_T) - 0.25],
-  ].map(([x, y, z, on]) => {
+  const list = (
+    [
+      [66.5, 9.75, -68.5, [66, 8, -69]],
+      [85.5, 9.75, -53.5, [85, 8, -54]],
+      [45.5, 6.4, -73.5, [45, 4, -74]],
+      [57.4, 4.2, -76.4],
+      [FULL[0], TALL_T + 0.9, FULL[1] + waist(TALL_T) - 0.25],
+    ] as [number, number, number, number[]?][]
+  ).map(([x, y, z, on]) => {
     const o = new Group(),
       foot = new Batch().cyl(SLATE, 0.42, 0.48, 0.4, x, y - 0.42, z, 0.04, 10);
     if (y < 7) {
@@ -958,7 +996,7 @@ export default {
       [65.9, 4.35, -59, [66, 4, -59]],
       [86.1, 4.35, -57, [85, 4, -57]],
       [54.15, 4.4, -70, [53, 4, -70]],
-    ]) {
+    ] as [number, number, number, number[]][]) {
       hang(new Batch().ball(BANANA, 0.2, x, y, z, 0, 1, 8).mesh(glow), [on]);
     }
     // a string of them from the hall to the pylon

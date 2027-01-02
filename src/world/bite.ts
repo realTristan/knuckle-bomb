@@ -15,7 +15,7 @@ const JAW = {
 function beast(w) {
   const g = new THREE.Group(),
     jaw = thing(`match_${w}_jaw`, '', false);
-  jaw.position.set(...JAW[w].at);
+  jaw.position.set(...(JAW[w].at as [number, number, number]));
   g.add(thing('match_' + w, '', false), jaw);
   g.visible = false;
   G.scene.add(g);
@@ -40,13 +40,17 @@ export function bite(d) {
   const w = d.w,
     near = d.id == G.me ? null : at;
   // the train map's own: off the train, and the tunnel beam
-  const c = Object.hasOwn(LOOK, w)
-    ? LOOK[w]
-    : w == 'rails'
-      ? ['#ffffff', '#b9ae94', 'land']
-      : w == 'tunnel'
-        ? ['#ffcb1f', '#8c566a', 'punch']
-        : null;
+  let c;
+  if (Object.hasOwn(LOOK, w)) {
+    c = LOOK[w];
+  } else if (w == 'rails') {
+    c = ['#ffffff', '#b9ae94', 'land'];
+  } else if (w == 'tunnel') {
+    c = ['#ffcb1f', '#8c566a', 'punch'];
+  } else {
+    c = null;
+  }
+
   if (!c) {
     return;
   }
@@ -78,6 +82,7 @@ export function bite(d) {
   const p = G.players.get(d.id);
   Object.assign(s, { t: 0, x: at.x, z: at.z, y: G.world.map.sea || 0, yaw: p ? p.yaw + Math.PI : 0 });
 }
+/** Each frame: moves the shark or spring that is out. */
 export function tick(dt) {
   for (const s of all) {
     s.g.visible = s.t < TIME;
@@ -96,6 +101,7 @@ export function tick(dt) {
     s.jaw.rotation.x = J.shut + (J.open - J.shut) * open;
   }
 }
+/** New game: nothing bites any more. */
 export function clear() {
   for (const s of all) {
     s.t = 9;

@@ -51,16 +51,18 @@ export default {
     [-16, 78],
     [20, 68],
   ],
-  props: [
-    ['barrel', 2, 50],
-    ['barrel', 20, 50],
-    ['gas', -20, 84],
-    ['gas', 34, 64],
-    ['ball', 18, 80],
-    ['tire', 38, 47],
-    ['tire', 6, 76],
-    ['cone', -40, 58],
-  ].map(([k, x, z]) => ({ k, x, z })),
+  props: (
+    [
+      ['barrel', 2, 50],
+      ['barrel', 20, 50],
+      ['gas', -20, 84],
+      ['gas', 34, 64],
+      ['ball', 18, 80],
+      ['tire', 38, 47],
+      ['tire', 6, 76],
+      ['cone', -40, 58],
+    ] as [string, number, number][]
+  ).map(([k, x, z]) => ({ k, x, z })),
   plans() {
     const s = new Plan('tunnels', { hard: 1 }),
       afloat = new Plan('flood');
@@ -90,7 +92,7 @@ export default {
         [1.3, '#b5653f'],
         [2.4, MUSTARD],
         [3.2, INK],
-      ]) {
+      ] as [number, string][]) {
         b.beam(c, y > 3 ? 0.08 : 0.22, [px, y, z0 + 0.5], [px, y, z1], 0.04, 8);
       }
       b.cyl(RED, 0.45, 0.45, 0.12, px + 0.3, 1.3, z0 + d / 2, 0.04, 10, [0, 0, Math.PI / 2]);

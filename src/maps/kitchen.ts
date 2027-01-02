@@ -50,7 +50,16 @@ const PLATES = [
   COOK = 5;
 const hot = (i, t) => {
   const s = (((t - i * COOK) % (COOK * 4)) + COOK * 4) % (COOK * 4);
-  return s < 1.8 ? (s / 1.8) * 0.45 : s < COOK ? 1 : s < COOK + 1 ? (COOK + 1 - s) * 0.45 : 0;
+  if (s < 1.8) {
+    return (s / 1.8) * 0.45;
+  }
+  if (s < COOK) {
+    return 1;
+  }
+  if (s < COOK + 1) {
+    return (COOK + 1 - s) * 0.45;
+  }
+  return 0;
 };
 const POP = 6;
 
@@ -70,7 +79,16 @@ function cereal(P, name, x, z, w, d, h, c, c2) {
       return null;
     }
     const u = w < d ? k : i;
-    return j == h - 1 ? c2 : j == 6 || (j == 7 && u % 4 < 2) ? '#fff6e6' : j > 2 && j < 6 && u % 5 == 2 ? c2 : c;
+    if (j == h - 1) {
+      return c2;
+    }
+    if (j == 6 || (j == 7 && u % 4 < 2)) {
+      return '#fff6e6';
+    }
+    if (j > 2 && j < 6 && u % 5 == 2) {
+      return c2;
+    }
+    return c;
   });
   P.push(s);
 }
@@ -84,7 +102,15 @@ function mug(P, name, cx, cz, r, h, c, door) {
       }
       for (let y = 0; y < h; y++) {
         if (!(y < 4 && (door ? Math.abs(x + 0.5) : Math.abs(z + 0.5)) < 1.6)) {
-          s.set(cx + x, y, cz + z, y == h - 1 ? '#fff6e6' : y == h - 3 ? '#ffffff' : c);
+          let colour2;
+          if (y == h - 1) {
+            colour2 = '#fff6e6';
+          } else if (y == h - 3) {
+            colour2 = '#ffffff';
+          } else {
+            colour2 = c;
+          }
+          s.set(cx + x, y, cz + z, colour2);
         }
       }
     }
@@ -93,7 +119,11 @@ function mug(P, name, cx, cz, r, h, c, door) {
     for (let i = 0; i < 2; i++) {
       if (y == 1 || y == h - 2 || i) {
         const q = r + i;
-        door ? s.set(cx + q, y, cz, c) : s.set(cx, y, cz + q, c);
+        if (door) {
+          s.set(cx + q, y, cz, c);
+        } else {
+          s.set(cx, y, cz + q, c);
+        }
       }
     }
   }
@@ -119,15 +149,18 @@ function wedge(P, name, x, z, dir) {
 }
 function loaf(P, name, x, z, w, d) {
   const s = new Plan(name);
-  s.fill(x, 0, z, w, 5, d, (i, j, k) =>
-    j == 4 && (k == 0 || k == d - 1)
-      ? null
-      : j > 2 || k == 0 || k == d - 1
-        ? j == 4 && i % 3 == 1
-          ? BREAD
-          : CRUST
-        : BREAD,
-  );
+  s.fill(x, 0, z, w, 5, d, (i, j, k) => {
+    if (j == 4 && (k == 0 || k == d - 1)) {
+      return null;
+    }
+    if (j > 2 || k == 0 || k == d - 1) {
+      if (j == 4 && i % 3 == 1) {
+        return BREAD;
+      }
+      return CRUST;
+    }
+    return BREAD;
+  });
   P.push(s);
 }
 function tomato(s, x, z, r) {
@@ -344,7 +377,7 @@ export function match() {
     [49, 30, 'sweets', '#ff4fa0', 1.18],
     [-20, 50, 'pickles', '#c9c23a', 1.02],
     [30, 50, 'sweets', '#7c3df0', 0.86],
-  ]) {
+  ] as [number, number, string, string, number][]) {
     b.thing('kitchen_' + n, x, 0, z, Math.atan2(-x, -z), k, c);
   }
   for (const [x, y, z, up] of [
@@ -419,7 +452,13 @@ export function match() {
       armed = s < 0.45 && T > 1;
     slots.forEach((q) => (q.r = armed ? 1.7 : 0));
     for (const o of warm) {
-      o.material.opacity = armed ? 0.9 : s > POP - 2 ? (s - POP + 2) * 0.3 * (1 + Math.sin(t * 16) * 0.4) : 0;
+      if (armed) {
+        o.material.opacity = 0.9;
+      } else if (s > POP - 2) {
+        o.material.opacity = (s - POP + 2) * 0.3 * (1 + Math.sin(t * 16) * 0.4);
+      } else {
+        o.material.opacity = 0;
+      }
     }
     slices.forEach((o, i) => {
       const u = s < 1.1 ? s / 1.1 : 0;
@@ -461,7 +500,15 @@ export function match() {
     const q = T % SPIN,
       turn = Math.floor(T / SPIN),
       suck = q > SUCK && q < SPIT;
-    blades.rotation.y += (G.raw || 0) * (suck ? 22 : q > SUCK - 1.5 && q < SUCK ? 7 : 0.8);
+    let choice;
+    if (suck) {
+      choice = 22;
+    } else if (q > SUCK - 1.5 && q < SUCK) {
+      choice = 7;
+    } else {
+      choice = 0.8;
+    }
+    blades.rotation.y += (G.raw || 0) * choice;
     if (menu || G.mode == 'duel') {
       return;
     }
@@ -515,7 +562,7 @@ export function match() {
     [-14, 0, 12],
     [12, 0, -12],
     [-28, 0, 8],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0.5, 5, 0.5],
     [15, 5, -23],
@@ -597,7 +644,7 @@ export const duel = () =>
           [20, 8, 'pickles', '#8fc93a', 1.55],
           [-21, 16, 'beans', '#d2502e', 1.6],
           [11, 26, 'sweets', '#ff4fa0', 1.4],
-        ]) {
+        ] as [number, number, string, string, number][]) {
           const o = thing('kitchen_' + n, c);
           o.position.set(x * s, 0, z * s);
           o.rotation.y = Math.atan2(-x * s, -z * s);

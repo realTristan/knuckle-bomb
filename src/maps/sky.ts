@@ -61,14 +61,15 @@ function island(s, m, b, cx, cz, R, h) {
   // the smaller the island, the longer it hangs for its width. Under the middle one somebody sits
   const q = core + 0.5,
     y = h - 2.02;
-  b.thing(
-    R > 9 ? 'wild_rock1' : R > 7 ? 'wild_rock2' : 'wild_rock3',
-    cx,
-    y,
-    cz,
-    R > 9 ? 0 : hash(2, cx * 31 + cz + 999) * 6.28,
-    q,
-  );
+  let colour;
+  if (R > 9) {
+    colour = 'wild_rock1';
+  } else if (R > 7) {
+    colour = 'wild_rock2';
+  } else {
+    colour = 'wild_rock3';
+  }
+  b.thing(colour, cx, y, cz, R > 9 ? 0 : hash(2, cx * 31 + cz + 999) * 6.28, q);
   if (R > 9) {
     sitter(b, cx, y - 0.74 * q, cz + 1.02 * q, 2.6);
   }
@@ -92,14 +93,36 @@ function tree(s, x, y, z, c) {
 
 // ---------- the four bridges. (ax, az): which way from the middle ----------
 function bridge(m, P, b, n, ax, az) {
-  const deckY = HIGH - 1;
+  const _deckY = HIGH - 1;
   // cell r metres out from the middle, q across
-  const at = (r, q) => [ax ? (ax > 0 ? r : -r - 1) : q, az ? (az > 0 ? r : -r - 1) : q];
+  const at = (r, q) => {
+    let choice;
+    if (ax) {
+      if (ax > 0) {
+        choice = r;
+      } else {
+        choice = -r - 1;
+      }
+    } else {
+      choice = q;
+    }
+    let choice2;
+    if (az) {
+      if (az > 0) {
+        choice2 = r;
+      } else {
+        choice2 = -r - 1;
+      }
+    } else {
+      choice2 = q;
+    }
+    return [choice, choice2];
+  };
   const taken = (x, y, z) => {
     const k = x + ',' + y + ',' + z;
     return P.some((s) => s.cells.has(k));
   };
-  const free = new Set();
+  const free = new Set<number>();
   const key = (r, q, y) => {
     const [x, z] = at(r, q);
     return taken(x, y, z) ? -1 : cellAt(x + HALF, y, z + HALF);
@@ -137,7 +160,19 @@ function bridge(m, P, b, n, ax, az) {
     const [x, z] = at(9, q);
     fix(m, x, HIGH, z, 1, 1, 1);
     // the winch, its crank away from the bridge, and the marks on the block that holds
-    b.thing('wild_winch', x + 0.5, HIGH, z + 0.5, ax ? (q < 0 ? Math.PI / 2 : -Math.PI / 2) : q < 0 ? Math.PI : 0);
+    let colour2;
+    if (ax) {
+      if (q < 0) {
+        colour2 = Math.PI / 2;
+      } else {
+        colour2 = -Math.PI / 2;
+      }
+    } else if (q < 0) {
+      colour2 = Math.PI;
+    } else {
+      colour2 = 0;
+    }
+    b.thing('wild_winch', x + 0.5, HIGH, z + 0.5, colour2);
     const mark = thing('wild_bull');
     mark.position.set(x + 0.5, HIGH + 1, z + 0.5);
     m.root.add(mark);
@@ -199,7 +234,7 @@ function bridge(m, P, b, n, ax, az) {
   return {
     knot,
     after() {
-      held = ids.map((p) => blockAt(m, ...p)).filter((i) => i >= 0);
+      held = ids.map((p) => blockAt(m, ...(p as [number, number, number]))).filter((i) => i >= 0);
     },
     tick(dt) {
       const ok = held.every((i) => m.on[i]);
@@ -253,13 +288,17 @@ function mill(P, m) {
           continue;
         }
         const win = y == 5 && (i == 2 || k == 2);
-        s.set(
-          X + i,
-          HIGH + y,
-          Z + k,
-          win ? '#7de3ff' : y == 0 || y == 6 ? '#c98a52' : (i + k + y) % 5 ? CREAM : '#f2e2c4',
-          win ? { glass: 1 } : {},
-        );
+        let colour3;
+        if (win) {
+          colour3 = '#7de3ff';
+        } else if (y == 0 || y == 6) {
+          colour3 = '#c98a52';
+        } else if ((i + k + y) % 5) {
+          colour3 = CREAM;
+        } else {
+          colour3 = '#f2e2c4';
+        }
+        s.set(X + i, HIGH + y, Z + k, colour3, win ? { glass: 1 } : {});
       }
     }
   }
@@ -345,7 +384,7 @@ export function match() {
   const isle = (name, list) => {
     const s = new Plan(name);
     for (const l of list) {
-      island(s, m, b, ...l);
+      island(s, m, b, ...(l as [number, number, number, number]));
     }
     P.push(s);
     return s;
@@ -357,7 +396,7 @@ export function match() {
     ['south', 0, 30],
     ['east', 30, 0],
     ['west', -30, 0],
-  ]) {
+  ] as [string, number, number][]) {
     isle(n, [[x, z, 8, HIGH]]);
   }
   isle('ne', [[28, -28, 6, 6]]);
@@ -382,15 +421,18 @@ export function match() {
 
   const wind = mill(P, m);
   const barn = new Plan('barn');
-  barn.fill(2, HIGH, -8, 5, 3, 5, (i, j, k) =>
-    i % 4 && k % 4
-      ? null
-      : (k == 4 && i > 0 && i < 4) || (i == 4 && k == 2 && j == 1)
-        ? null
-        : (i % 2 && k % 4 == 0) || (k % 2 && i % 4 == 0)
-          ? '#c4432f'
-          : '#e8574a',
-  );
+  barn.fill(2, HIGH, -8, 5, 3, 5, (i, j, k) => {
+    if (i % 4 && k % 4) {
+      return null;
+    }
+    if ((k == 4 && i > 0 && i < 4) || (i == 4 && k == 2 && j == 1)) {
+      return null;
+    }
+    if ((i % 2 && k % 4 == 0) || (k % 2 && i % 4 == 0)) {
+      return '#c4432f';
+    }
+    return '#e8574a';
+  });
   barn.fill(2, HIGH + 3, -8, 5, 1, 5, (i, j, k) => ((i + k) % 2 ? '#e8c55c' : '#d9ad45'));
   P.push(barn);
   // fences, hay and walls to hide behind
@@ -414,7 +456,7 @@ export function match() {
     [-28, 9, -26],
     [23, 9, 26],
   ]) {
-    cover.fill(x, y, z, 1, 2, 3, (i, j, k) => (j ? '#b4a8c4' : '#988cab'));
+    cover.fill(x, y, z, 1, 2, 3, (i, j, _k) => (j ? '#b4a8c4' : '#988cab'));
   }
   P.push(cover);
   const trees = new Plan('trees'),
@@ -531,7 +573,7 @@ export function match() {
     [-30, 6, 27],
     [-26, 9, -30],
     [26, 9, 30],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0, 7, 5],
     [-7, 7, 2],

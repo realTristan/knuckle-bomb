@@ -1,7 +1,7 @@
 // How the props look (js/world/props.js says what they do). One sculpted shape per kind and colour, drawn in one go
 // however often the map has it. Every shape stands on y 0 and faces +z.
 import * as THREE from 'three';
-import { V } from '../core.ts';
+import {} from '../core.ts';
 import { toon } from '../toon.ts';
 import { Vinyl } from './soft.ts';
 import { Batch, mats, INK, YEL, CREAM, PINK, CYAN } from './build.ts';
@@ -356,6 +356,12 @@ function sculpted(kind, colour) {
 
 // an instanced shape and its outline, `n` places. Geometry is made once per map and dropped with it
 export class Many {
+  /** a sculpted shape that others use too: never dispose it */
+  shared: boolean;
+  body: THREE.InstancedMesh;
+  ink: THREE.InstancedMesh | null;
+  /** the places that are in use */
+  on: Set<number>;
   constructor(root, kind, colour, n, mat) {
     const name = SCULPT[kind];
     this.shared = !!name;
@@ -486,6 +492,7 @@ function waterShape() {
   }
   return b;
 }
+/** Water that a prop sprays or holds. */
 export function water(root, n) {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.52, depthWrite: false });
   const o = waterShape().mesh(mat),
@@ -512,4 +519,5 @@ export function water(root, n) {
     },
   };
 }
+/** The shared vinyl material of the props. */
 export const material = () => toon();

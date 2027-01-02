@@ -175,16 +175,21 @@ const TX = -16,
   BEAT = 24,
   TOP = 24;
 const soft = (k) => k * k * (3 - 2 * k);
-const towerY = (u) =>
-  u < 9
-    ? 0.3
-    : u < 17
-      ? 0.3 + (TOP - 0.3) * soft((u - 9) / 8)
-      : u < 20
-        ? TOP
-        : u < 21.8
-          ? TOP - (TOP - 0.3) * soft((u - 20) / 1.8)
-          : 0.3;
+const towerY = (u) => {
+  if (u < 9) {
+    return 0.3;
+  }
+  if (u < 17) {
+    return 0.3 + (TOP - 0.3) * soft((u - 9) / 8);
+  }
+  if (u < 20) {
+    return TOP;
+  }
+  if (u < 21.8) {
+    return TOP - (TOP - 0.3) * soft((u - 20) / 1.8);
+  }
+  return 0.3;
+};
 const SEAT = Array.from({ length: 8 }, (_, i) => [
   TX + Math.cos(i * 0.7854 + 0.3927) * 3,
   TZ + Math.sin(i * 0.7854 + 0.3927) * 3,
@@ -217,7 +222,15 @@ function machines() {
       2 + (len - s) * 0.6,
     ),
   );
-  const water = way(FLUME, (s, y, dy) => (dy > 0.08 ? 3 : dy < -0.15 ? 10 : 4));
+  const water = way(FLUME, (s, y, dy) => {
+    if (dy > 0.08) {
+      return 3;
+    }
+    if (dy < -0.15) {
+      return 10;
+    }
+    return 4;
+  });
   const beat = WAITS + ride.lap;
   const car = Array.from({ length: CARS }, () => ({ p: V(), u: V(), f: V() })),
     log = Array.from({ length: LOGS }, () => ({ p: V(), f: V() }));
@@ -361,7 +374,13 @@ function riding(R) {
         return;
       }
       if (on) {
-        hint.key = G.input?.touch ? 'Jump' : G.input?.pad ? 'A' : G.input?.keyOf?.('jump') || 'Space';
+        if (G.input?.touch) {
+          hint.key = 'Jump';
+        } else if (G.input?.pad) {
+          hint.key = 'A';
+        } else {
+          hint.key = G.input?.keyOf?.('jump') || 'Space';
+        }
         G.ui.hint = hint;
       } else if (G.ui.hint === hint) {
         G.ui.hint = null;
@@ -386,7 +405,15 @@ function riding(R) {
       riders.set(p, r);
       G.audio?.play?.('clank', { p: p.p, vol: 0.6, own: p.id == G.me });
     } else {
-      const moving = r.k == 'car' ? !R.still(t) : r.k == 'tower' ? towerY(t % BEAT) > 0.6 : false;
+      let moving;
+      if (r.k == 'car') {
+        moving = !R.still(t);
+      } else if (r.k == 'tower') {
+        moving = towerY(t % BEAT) > 0.6;
+      } else {
+        moving = false;
+      }
+
       if (moving) {
         r.moved = true;
       }
@@ -455,8 +482,7 @@ function track(R, m, b) {
     a = V(),
     c = V(),
     f = V(),
-    s0 = V(),
-    s1 = V();
+    s0 = V();
   const rail = (i, side, out) => {
     f.subVectors(p[(i + 1) % n], p[i]).normalize();
     s0.crossVectors(u[i], f).normalize();
@@ -613,7 +639,15 @@ function carousel(m, b) {
   const horses = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2,
       kind = ['extra_carousel_mount', 'fun_mount_banana', 'fun_mount_shark', 'fun_mount_pig'][i % 4];
-    const q = thing(kind, i % 4 ? '' : i ? BLUE : CREAM);
+    let choice;
+    if (i % 4) {
+      choice = '';
+    } else if (i) {
+      choice = BLUE;
+    } else {
+      choice = CREAM;
+    }
+    const q = thing(kind, choice);
     // nose first round the middle
     q.position.set(Math.cos(a) * 4.6, 0, Math.sin(a) * 4.6);
     q.rotation.y = -a;
@@ -636,12 +670,14 @@ function blocks(P, m) {
   P.push(station);
   m.labels.push({ t: 'COASTER', c: YEL, x: 2.5, y: 7.5, z: 26.94, w: 9, ry: Math.PI });
   // stalls with striped roofs and something on the counter
-  [
-    [9, 9, RED, 'CANDY'],
-    [19, 9, BLUE, 'PRIZES'],
-    [9, 19, GREEN, 'LEMONS'],
-    [20, 18, PINK, 'HOT DOGS'],
-  ].forEach(([x, z, c, name], n) => {
+  (
+    [
+      [9, 9, RED, 'CANDY'],
+      [19, 9, BLUE, 'PRIZES'],
+      [9, 19, GREEN, 'LEMONS'],
+      [20, 18, PINK, 'HOT DOGS'],
+    ] as [number, number, string, string][]
+  ).forEach(([x, z, c, name], n) => {
     const s = new Plan('stall' + n);
     for (const i of [0, 4]) {
       for (const k of [0, 3]) {
@@ -771,7 +807,7 @@ export function match() {
   ]) {
     pad(b, m, x, 0, z, up);
   }
-  const bunting = [PINK, YEL, CYAN].map((c) => [c, []]);
+  const bunting = [PINK, YEL, CYAN].map((c) => [c, []] as [string, number[][]]);
   for (const z of [-17, 17]) {
     for (const x of [-5.5, 5.5]) {
       for (let i = 1; i < 14; i++) {
@@ -788,8 +824,8 @@ export function match() {
     f = V(),
     one = V(1, 1, 1),
     zed = new Vector3(0, 0, 1);
-  let fell = false,
-    splashed = [false, false, false];
+  const splashed = [false, false, false];
+  let fell = false;
   m.tick = (t) => {
     const now = G.mode == 'menu' ? t : G.time;
     on.sweep();
@@ -857,7 +893,7 @@ export function match() {
     [9, 0, -3],
     [-8, 0, 7],
     [6, 0, 14],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-38, 0, -30],
     [38, 0, 30],

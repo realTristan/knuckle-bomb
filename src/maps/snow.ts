@@ -54,8 +54,23 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   const p = building(name, x0, z0, w, d, h, paint, glass, o);
   for (const [side, off, wide, fl = 0] of o.open) {
     for (let i = 0; i < wide; i++) {
-      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i,
-        z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+      let x;
+      if (side == 'w') {
+        x = 0;
+      } else if (side == 'e') {
+        x = w - 1;
+      } else {
+        x = off + i;
+      }
+      let z;
+      if (side == 'n') {
+        z = 0;
+      } else if (side == 's') {
+        z = d - 1;
+      } else {
+        z = off + i;
+      }
+
       p.del(x0 + x, fl * 5 + (fl ? 3 : 4), z0 + z);
     }
   }
@@ -107,7 +122,25 @@ function mountain(P, m) {
     top = (x, z) => {
       const a = Math.atan2(z - Z, x - X),
         e = Math.hypot((x - X) / 21, (z - Z) / 13.5) + Math.sin(a * 5) * 0.035 + Math.sin(a * 9 + 1) * 0.025;
-      return e < 0.3 ? 19 : e < 0.46 ? 16 : e < 0.6 ? 12 : e < 0.74 ? 8 : e < 0.87 ? 5 : e < 0.98 ? 2 : -1;
+      if (e < 0.3) {
+        return 19;
+      }
+      if (e < 0.46) {
+        return 16;
+      }
+      if (e < 0.6) {
+        return 12;
+      }
+      if (e < 0.74) {
+        return 8;
+      }
+      if (e < 0.87) {
+        return 5;
+      }
+      if (e < 0.98) {
+        return 2;
+      }
+      return -1;
     };
   const solid = (x, y, z) => y <= top(x, z);
   for (let x = X - 22; x <= X + 22; x++) {
@@ -121,16 +154,15 @@ function mountain(P, m) {
           }
         }
         if (skin) {
-          s.set(
-            x,
-            y,
-            z,
-            y > h - 1
-              ? snow(x, y, z)
-              : y == h - 1 && hash(3, x * 31 + z) < 0.5
-                ? snow(x, y, z)
-                : ROCK[(x * 7 + y * 3 + z * 5 + 900) % 3],
-          );
+          let colour;
+          if (y > h - 1) {
+            colour = snow(x, y, z);
+          } else if (y == h - 1 && hash(3, x * 31 + z) < 0.5) {
+            colour = snow(x, y, z);
+          } else {
+            colour = ROCK[(x * 7 + y * 3 + z * 5 + 900) % 3];
+          }
+          s.set(x, y, z, colour);
         }
       }
     }
@@ -151,14 +183,38 @@ function mountain(P, m) {
   gate(-15, 9, -25, 4, 3, 7);
   // steel doors, pushed open
   for (const x of [-9, 1]) {
-    s.fill(x, 0, -18, 1, 7, 4, (i, j, k) => (j == 6 ? stripe(k) : j == 3 ? '#ff7a3d' : steel(x, j, k)));
+    s.fill(x, 0, -18, 1, 7, 4, (i, j, k) => {
+      if (j == 6) {
+        return stripe(k);
+      }
+      if (j == 3) {
+        return '#ff7a3d';
+      }
+      return steel(x, j, k);
+    });
   }
   s.fill(-9, 6, -18, 11, 1, 2, (i) => stripe(i));
   // upstairs in the hall, with screens, and a shaft to the peak
-  s.fill(-17, 6, -37, 27, 1, 9, (i, j, k) => (k > 4 && i > 9 && i < 17 ? null : k == 8 ? YEL : steel(i, j, k)));
+  s.fill(-17, 6, -37, 27, 1, 9, (i, j, k) => {
+    if (k > 4 && i > 9 && i < 17) {
+      return null;
+    }
+    if (k == 8) {
+      return YEL;
+    }
+    return steel(i, j, k);
+  });
   rise(s, -1, 0, -28, 7, 4, 'e', 1, () => '#ff7a3d');
   rise(s, -14, 0, -28, 7, 4, 'w', 1, () => '#ff7a3d');
-  s.fill(-10, 7, -37, 12, 3, 1, (i, j) => (j == 1 && i % 3 ? (i % 2 ? CYAN : '#7dffb0') : '#2c3560'));
+  s.fill(-10, 7, -37, 12, 3, 1, (i, j) => {
+    if (j == 1 && i % 3) {
+      if (i % 2) {
+        return CYAN;
+      }
+      return '#7dffb0';
+    }
+    return '#2c3560';
+  });
   s.fill(-8, 12, -34, 8, 1, 7, (i, j, k) => (i > 1 && i < 6 && k > 1 && k < 6 ? null : steel(i, j, k)));
   for (const [x, z] of [
     [-8, -34],
@@ -218,7 +274,7 @@ function radar(P, m, b) {
 }
 
 // a mammoth in a block of ice. It has been waiting to get out
-function frozen(P, m) {
+function frozen(P, _m) {
   const s = new Plan('frozen'),
     X = 27,
     Z = -11,
@@ -270,12 +326,15 @@ export function match() {
     g = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, land: [47, 47], without: ['ice', 'lava'] });
   m.fangs = icicles(m);
-  m.hazard = (x, y, z, t) =>
-    y < 0.6 && HOLES.some((h) => Math.hypot(x - h[0], z - h[1]) < h[2])
-      ? 'shark'
-      : t !== undefined && m.fangs.hits(x, y, z, t)
-        ? 'icicle'
-        : '';
+  m.hazard = (x, y, z, t) => {
+    if (y < 0.6 && HOLES.some((h) => Math.hypot(x - h[0], z - h[1]) < h[2])) {
+      return 'shark';
+    }
+    if (t !== undefined && m.fangs.hits(x, y, z, t)) {
+      return 'icicle';
+    }
+    return '';
+  };
   m.slick = (x, y, z) =>
     (y < 0.3 && onLake(x, z)) ||
     (x > SLIDE[0] - 0.3 && x < SLIDE[1] + 0.3 && z > SLIDE[2] - 1 && z < SLIDE[3] && y < 13);
@@ -296,7 +355,15 @@ export function match() {
       ['s', 4, 4, 1],
     ],
   });
-  lodge.fill(33, 0, 33, 3, 3, 1, (i, j) => (i == 1 && j < 2 ? (j ? YEL : '#ff7a2f') : '#647493'));
+  lodge.fill(33, 0, 33, 3, 3, 1, (i, j) => {
+    if (i == 1 && j < 2) {
+      if (j) {
+        return YEL;
+      }
+      return '#ff7a2f';
+    }
+    return '#647493';
+  });
   lodge.fill(30, 5, 30, 4, 1, 2, '#3f6fd6');
   // snow on the roof, deep enough to hide in
   lodge.fill(24, 11, 22, 14, 1, 1, snow);
@@ -314,7 +381,7 @@ export function match() {
   for (const [p, y, k, yaw] of [
     [A, 20, 'cold_pylon', 0.6],
     [B, 11, 'cold_pylon_tall', -2.35],
-  ]) {
+  ] as [number[], number, string, number][]) {
     fix(m, Math.floor(p[0]), y, Math.floor(p[2]), 1, p[1] - y + 1, 1);
     b.thing(k, p[0], y, p[2], yaw);
     m.posts.push({ x: p[0], z: p[2], r: 0.4, h: 0 });
@@ -349,8 +416,17 @@ export function match() {
     cab.fill(x, y - 2, z, 1, 2, 1, INK);
     cab.fill(x - 2, y - 3, z - 2, 5, 1, 5, c);
     cab.fill(x - 2, y - 8, z - 2, 5, 5, 5, (i, j, k) => {
-      const e = (i == 0 || i == 4) + (k == 0 || k == 4);
-      return j == 0 ? steel(i, j, k) : e > 1 ? c : e && j == 1 && i != 2 && k != 2 ? '#ffffff' : null;
+      const e = Number(i == 0 || i == 4) + Number(k == 0 || k == 4);
+      if (j == 0) {
+        return steel(i, j, k);
+      }
+      if (e > 1) {
+        return c;
+      }
+      if (e && j == 1 && i != 2 && k != 2) {
+        return '#ffffff';
+      }
+      return null;
     });
     for (const [u, v] of [
       [-2, 0],
@@ -658,7 +734,7 @@ export function match() {
     { t: 'HOT COCOA', c: YEL, x: 31, y: 4.6, z: 21.94, w: 6, ry: Math.PI },
     { t: 'DO NOT THAW', c: '#ff7a3d', x: 33.5, y: 2, z: -1.9, w: 7 },
   );
-  m.spawns = starts.map((p) => spot(...p));
+  m.spawns = starts.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-3.5, 20, -33],
     [-37.5, 10, 0],
@@ -782,7 +858,7 @@ function icicles(m) {
       loose.push({ x: x + 0.5, y: y - 0.2, z: z + 0.5, t: G.time });
     }
   };
-  let was = new Set();
+  let was = new Set<string>();
   return {
     add(x, y, z, n) {
       cells.set(x + ',' + z, (v) => v <= y && v > y - n);
@@ -792,7 +868,7 @@ function icicles(m) {
       list(t).some((q) => q[3] > 0 && q[1] < y + 3 && q[1] > y - 0.6 && Math.hypot(q[0] - x, q[2] - z) < 0.95),
     tick() {
       const all = list(G.time),
-        on = new Set();
+        on = new Set<string>();
       spikes.forEach((o, i) => {
         const q = all[i];
         o.visible = !!q;

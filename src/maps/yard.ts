@@ -41,7 +41,17 @@ export function practice() {
         }
         const glass = !slab && !(ex && ez) && (y % 6 == 2 || y % 6 == 3) && c % 3;
         if (!(glass && y > 5)) {
-          tower.set(X + x, y, Z + z, glass ? '#3b2b66' : slab && (ex || ez) ? CREAM : slab ? '#b9aec2' : '#ffb52e', {
+          let colour;
+          if (glass) {
+            colour = '#3b2b66';
+          } else if (slab && (ex || ez)) {
+            colour = CREAM;
+          } else if (slab) {
+            colour = '#b9aec2';
+          } else {
+            colour = '#ffb52e';
+          }
+          tower.set(X + x, y, Z + z, colour, {
             glass: glass ? 1 : 0,
           });
         }

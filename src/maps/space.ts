@@ -4,7 +4,6 @@ import { V, rng } from '../core.ts';
 import {
   Plan,
   Batch,
-  rise,
   can,
   pad,
   stripe,
@@ -16,7 +15,6 @@ import {
   thing,
   INK,
   YEL,
-  CREAM,
   PINK,
   CYAN,
   WAIT,
@@ -58,7 +56,7 @@ function sky(m) {
     [12, '#ffd09a', 9],
     [-8, '#ff7a55', 8],
     [-26, '#e0604f', 10],
-  ]) {
+  ] as [number, string, number][]) {
     b.cyl(
       c,
       Math.sqrt(62.6 ** 2 - (h + w / 2) ** 2),
@@ -75,7 +73,7 @@ function sky(m) {
     [104, 96, '#ffe2b0'],
     [94, 84, '#c99ae8'],
     [82, 76, '#8fd6ff'],
-  ]) {
+  ] as [number, number, string][]) {
     for (let k = 0; k < 56; k++) {
       const a = (k / 56) * 6.283,
         d = (o + i) / 2;
@@ -164,7 +162,7 @@ export function match() {
     P = [],
     b = new Batch();
   Object.assign(m, { sky: SKY, hemi: HEMI, sea: null, stars: 1, air: AIR, without: ['lava', 'ice'] });
-  m.hazard = (x, y, z) => (y < 0.5 ? 'void' : '');
+  m.hazard = (x, y, _z) => (y < 0.5 ? 'void' : '');
 
   // ---------- the hub: three floors round a shaft with the reactor in it
   const hub = new Plan('hub'),
@@ -181,7 +179,19 @@ export function match() {
       const edge = d > R - 0.6,
         door = Math.min(Math.abs(x), Math.abs(z)) < 3;
       for (const y of [Y, Y + 6, Y + 12]) {
-        hub.set(x, y, z, edge ? (y == Y ? ORANGE : '#3aa0ff') : d < 4 ? dark(x, z) : tile(x, z));
+        let colour;
+        if (edge) {
+          if (y == Y) {
+            colour = ORANGE;
+          } else {
+            colour = '#3aa0ff';
+          }
+        } else if (d < 4) {
+          colour = dark(x, z);
+        } else {
+          colour = tile(x, z);
+        }
+        hub.set(x, y, z, colour);
       }
       if (edge) {
         for (let y = Y + 1; y < Y + 12; y++) {
@@ -201,7 +211,15 @@ export function match() {
             }
             continue;
           }
-          hub.set(x, y, z, h == 1 ? '#3aa0ff' : a % 4 ? WHITE[0] : ORANGE);
+          let colour2;
+          if (h == 1) {
+            colour2 = '#3aa0ff';
+          } else if (a % 4) {
+            colour2 = WHITE[0];
+          } else {
+            colour2 = ORANGE;
+          }
+          hub.set(x, y, z, colour2);
         }
       }
     }
@@ -254,7 +272,17 @@ export function match() {
         a = Math.round((Math.atan2(z, x) / 6.2832 + 1) * 96),
         edge = d < IN + 0.9 || d > OUT - 0.9;
       if (d > IN && d < OUT) {
-        ring.set(x, Y, z, edge ? (a % 4 < 2 ? ORANGE : '#ffffff') : tile(x, z));
+        let colour3;
+        if (edge) {
+          if (a % 4 < 2) {
+            colour3 = ORANGE;
+          } else {
+            colour3 = '#ffffff';
+          }
+        } else {
+          colour3 = tile(x, z);
+        }
+        ring.set(x, Y, z, colour3);
         // windows along the outer side only, so the way stays wide
         const q = ((a % 24) + 24) % 24;
         if (d > OUT - 0.9 && q > 7 && q < 17 && !busy(x, z)) {
@@ -281,7 +309,17 @@ export function match() {
         const x = dx * i + (dz ? q : 0),
           z = dz * i + (dx ? q : 0),
           e = Math.abs(q) == 3;
-        ring.set(x, Y, z, e ? (i % 4 < 2 ? YEL : INK) : dark(x, z));
+        let colour4;
+        if (e) {
+          if (i % 4 < 2) {
+            colour4 = YEL;
+          } else {
+            colour4 = INK;
+          }
+        } else {
+          colour4 = dark(x, z);
+        }
+        ring.set(x, Y, z, colour4);
         if (q == 0) {
           fix(m, x, Y - 1, z, 1, 1, 1);
         }
@@ -320,13 +358,25 @@ export function match() {
   const bay = new Plan('hangar');
   keel(-9, 34, 19, 2);
   keel(-1, 28, 3, 7);
-  bay.fill(-11, Y, 28, 23, 1, 15, (i, j, k) =>
-    i == 0 || i == 22 ? stripe(k) : k > 12 && i % 4 < 2 ? YEL : dark(i, k),
-  );
+  bay.fill(-11, Y, 28, 23, 1, 15, (i, j, k) => {
+    if (i == 0 || i == 22) {
+      return stripe(k);
+    }
+    if (k > 12 && i % 4 < 2) {
+      return YEL;
+    }
+    return dark(i, k);
+  });
   for (const x of [-11, 11]) {
-    bay.fill(x, Y + 1, 29, 1, 8, 12, (i, j, k) =>
-      k % 4 == 0 || j > 5 ? '#ffffff' : j > 0 && j < 4 ? '#7de3ff' : '#3aa0ff',
-    );
+    bay.fill(x, Y + 1, 29, 1, 8, 12, (i, j, k) => {
+      if (k % 4 == 0 || j > 5) {
+        return '#ffffff';
+      }
+      if (j > 0 && j < 4) {
+        return '#7de3ff';
+      }
+      return '#3aa0ff';
+    });
   }
   for (let x = -11; x <= 11; x++) {
     const h = Y + 9 + Math.round(Math.cos((x / 11) * 1.5) * 3);
@@ -352,7 +402,15 @@ export function match() {
       const e = Math.abs(v) == 2;
       bay.set(8 + v, Y + 1, z, e ? ORANGE : '#ffffff');
       bay.set(8 + v, Y + 2, z, e ? PINK : '#ffffff');
-      bay.set(8 + v, Y + 3, z, z > 35 && z < 39 && !e ? '#7de3ff' : e ? '#3aa0ff' : '#ffffff');
+      let colour5;
+      if (z > 35 && z < 39 && !e) {
+        colour5 = '#7de3ff';
+      } else if (e) {
+        colour5 = '#3aa0ff';
+      } else {
+        colour5 = '#ffffff';
+      }
+      bay.set(8 + v, Y + 3, z, colour5);
     }
   }
   bay.fill(10, Y + 4, 30, 1, 3, 4, (i, j, k) => (j <= 3 - k ? PINK : null));
@@ -369,20 +427,21 @@ export function match() {
       if (d > 8.4 || X > 43) {
         continue;
       }
-      green.set(
-        X,
-        Y,
-        z,
-        d > 7.4
-          ? '#35c46a'
-          : d > 3 && d < 6 && (x + z) % 5
-            ? '#4fbf5a'
-            : x > 2 && Math.abs(z) > 3
-              ? (x + z) % 3
-                ? '#35c46a'
-                : '#ff7ad9'
-              : tile(x, z),
-      );
+      let colour6;
+      if (d > 7.4) {
+        colour6 = '#35c46a';
+      } else if (d > 3 && d < 6 && (x + z) % 5) {
+        colour6 = '#4fbf5a';
+      } else if (x > 2 && Math.abs(z) > 3) {
+        if ((x + z) % 3) {
+          colour6 = '#35c46a';
+        } else {
+          colour6 = '#ff7ad9';
+        }
+      } else {
+        colour6 = tile(x, z);
+      }
+      green.set(X, Y, z, colour6);
       // walls go straight up before the dome starts, so nothing leans over your head
       const inside = (x, y, z) => x * x + z * z + Math.max(0, y - 5) ** 2 * 3 <= 70;
       for (let y = 1; y < 12; y++) {
@@ -465,24 +524,38 @@ export function match() {
   for (const x of [-15, 5]) {
     home.fill(x, Y + 1, -42, 11, 6, 10, (i, j, k) => {
       const e = i == 0 || i == 10 || k == 0 || k == 9;
-      return j == 5
-        ? e
-          ? ORANGE
-          : WHITE[(i + k) & 1]
-        : !e
-          ? null
-          : (k == 9 && i > 2 && i < 8) || ((i == 0 || i == 10) && k > 1 && k < 7)
-            ? null
-            : j == 0
-              ? '#3aa0ff'
-              : j == 2 && (i + k) % 3
-                ? '#ffe27a'
-                : '#ffffff';
+      if (j == 5) {
+        if (e) {
+          return ORANGE;
+        }
+        return WHITE[(i + k) & 1];
+      }
+      if (!e) {
+        return null;
+      }
+      if ((k == 9 && i > 2 && i < 8) || ((i == 0 || i == 10) && k > 1 && k < 7)) {
+        return null;
+      }
+      if (j == 0) {
+        return '#3aa0ff';
+      }
+      if (j == 2 && (i + k) % 3) {
+        return '#ffe27a';
+      }
+      return '#ffffff';
     });
     home.fill(x + 1, Y + 1, -41, 3, 1, 1, (i) => (i ? PINK : '#ffffff'));
   }
-  home.fill(-4, Y + 1, -42, 9, 4, 1, (i, j) => (j == 3 ? '#3a2f6c' : j % 2 && i % 2 ? CYAN : '#8c5cf0'));
-  home.fill(-5, Y + 9, -39, 11, 1, 4, (i, j, k) => stripe(i));
+  home.fill(-4, Y + 1, -42, 9, 4, 1, (i, j) => {
+    if (j == 3) {
+      return '#3a2f6c';
+    }
+    if (j % 2 && i % 2) {
+      return CYAN;
+    }
+    return '#8c5cf0';
+  });
+  home.fill(-5, Y + 9, -39, 11, 1, 4, (i, _j, _k) => stripe(i));
   for (const x of [-5, 5]) {
     home.fill(x, Y + 7, -39, 1, 2, 4, '#ffffff');
   }
@@ -502,8 +575,16 @@ export function match() {
     for (let u = -4; u < 20; u++) {
       for (let v = -3; v <= 3; v++) {
         const X = x + s * u,
-          Z = z - s * u + v,
-          c = Math.abs(v) == 3 || u % 5 == 0 ? '#ffffff' : (u + v) % 2 ? '#2f5fe0' : '#3a74f5';
+          Z = z - s * u + v;
+        let c;
+        if (Math.abs(v) == 3 || u % 5 == 0) {
+          c = '#ffffff';
+        } else if ((u + v) % 2) {
+          c = '#2f5fe0';
+        } else {
+          c = '#3a74f5';
+        }
+
         if (Math.abs(X) < 43 && Math.abs(Z) < 43) {
           wing.set(X, Y + 8, Z, c);
         }
@@ -562,7 +643,7 @@ export function match() {
         ['bubble', 0.8],
         ['satellite', 0.6],
         ['toilet', 1],
-      ][i % 4],
+      ][i % 4] as [string, number],
       o = thing('cold_' + k);
     o.scale.setScalar(size);
     m.root.add(o);
@@ -602,7 +683,7 @@ export function match() {
     [-9, 5, 24],
     [13, 5, -21.8],
     [-37.4, 6, -18.2],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [0, 17, 6],
     [-6.5, 17, -1],

@@ -5,19 +5,14 @@
 // Every other mode has the middle only.
 import {
   AdditiveBlending,
-  BufferGeometry,
   CircleGeometry,
-  ConeGeometry,
-  DoubleSide,
   Euler,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
   Matrix4,
-  Mesh,
   MeshBasicMaterial,
   Quaternion,
-  TorusGeometry,
 } from 'three';
 import { G, V, rng } from '../core.ts';
 import {
@@ -37,7 +32,6 @@ import {
   CREAM,
   WAIT,
   can,
-  umbrella,
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
 import { plot, makeAreas, furnish } from './areas.ts';
@@ -233,8 +227,8 @@ function roads(g, r) {
   // cracks that wander, and holes in the tar
   for (let i = 0; i < 44; i++) {
     let x = i % 2 ? -18 + r() * 6 : r() * 64 - 32,
-      z = i % 2 ? r() * 64 - 32 : 12.6 + r() * 5.8,
-      a = r() * 6.3;
+      z = i % 2 ? r() * 64 - 32 : 12.6 + r() * 5.8;
+    const a = r() * 6.3;
     for (let k = 0; k < 4; k++) {
       const l = 0.5 + r() * 0.7,
         q = a + (r() - 0.5) * 1.7;
@@ -321,8 +315,18 @@ function boards(s, x0, z0, w, d) {
     if (!q.glass) {
       continue;
     }
-    const n = q.z == z0 + d - 1 ? 0 : q.z == z0 ? 1 : q.x == x0 + w - 1 ? 2 : 3,
-      along = n < 2 ? q.x - x0 : q.z - z0;
+    let n;
+    if (q.z == z0 + d - 1) {
+      n = 0;
+    } else if (q.z == z0) {
+      n = 1;
+    } else if (q.x == x0 + w - 1) {
+      n = 2;
+    } else {
+      n = 3;
+    }
+    const along = n < 2 ? q.x - x0 : q.z - z0;
+
     if (hash(21, n * 97 + ((along / 3) | 0) * 13 + ((q.y / 5) | 0) * 5 + 2) > 0.55) {
       continue;
     }
@@ -371,9 +375,15 @@ function canopy() {
       s.fill(x, 0, z, 1, 5, 1, (i, j) => (j % 2 ? CREAM : RED));
     }
   }
-  s.fill(-7, 5, 1, 14, 1, 10, (i, j, k) =>
-    i == 0 || i == 13 || k == 0 || k == 9 ? RED : (i + k) % 5 ? CREAM : '#d9cbb8',
-  );
+  s.fill(-7, 5, 1, 14, 1, 10, (i, j, k) => {
+    if (i == 0 || i == 13 || k == 0 || k == 9) {
+      return RED;
+    }
+    if ((i + k) % 5) {
+      return CREAM;
+    }
+    return '#d9cbb8';
+  });
   rise(s, 7, 0, 4, 6, 2, 'w', 1, (i) => (i % 2 ? STEEL : '#a4a9bd'));
   return s;
 }
@@ -410,7 +420,15 @@ function bus() {
     for (let z = 13; z < 18; z++) {
       const pane = z > 13 && z < 17 && i % 3;
       if (!(i == 7 && z > 13 && z < 17)) {
-        s.set(x, 3, z, pane ? '#3b4a66' : z == 15 ? RED : MUSTARD, { glass: pane ? 1 : 0 });
+        let colour;
+        if (pane) {
+          colour = '#3b4a66';
+        } else if (z == 15) {
+          colour = RED;
+        } else {
+          colour = MUSTARD;
+        }
+        s.set(x, 3, z, colour, { glass: pane ? 1 : 0 });
       }
     }
   }
@@ -479,7 +497,15 @@ function arcade() {
 // a footbridge over each road, without rails to jump off anywhere
 function bridges() {
   const s = new Plan('bridges'),
-    deck = (at, side) => (side != 1 ? (at & 1 ? RED : CREAM) : '#8a7a8e');
+    deck = (at, side) => {
+      if (side != 1) {
+        if (at & 1) {
+          return RED;
+        }
+        return CREAM;
+      }
+      return '#8a7a8e';
+    };
   s.fill(-26, 4, -23, 14, 1, 3, (i, j, k) => deck(i, k));
   for (const x of [-20, -14]) {
     s.fill(x, 0, -22, 1, 4, 1, STEEL);
@@ -526,9 +552,18 @@ function tower() {
     }
   }
   s.fill(28, 7, -7, 7, 1, 7, (i, j, k) => PLANK[(i + k * 2) % 3]);
-  s.fill(30, 8, -5, 3, 4, 3, (i, j, k) =>
-    i == 1 && k == 1 && j < 3 ? '' : j == 3 ? RUST[1] : j == 1 ? IRON : '#b7795a',
-  );
+  s.fill(30, 8, -5, 3, 4, 3, (i, j, k) => {
+    if (i == 1 && k == 1 && j < 3) {
+      return '';
+    }
+    if (j == 3) {
+      return RUST[1];
+    }
+    if (j == 1) {
+      return IRON;
+    }
+    return '#b7795a';
+  });
   return s;
 }
 function mart() {
@@ -554,14 +589,22 @@ function wash() {
   for (const [z, gaps] of [
     [28, [2, 3, 5, 6]],
     [34, [8, 9]],
-  ]) {
+  ] as [number, number[]][]) {
     for (let i = 0; i < 12; i++) {
       if (!gaps.includes(i)) {
         s.fill(i, 0, z, 1, 4, 1, (a, j) => (j == 1 ? CREAM : c));
       }
     }
   }
-  s.fill(0, 4, 28, 12, 1, 7, (i, j, k) => (i == 0 || i == 11 || k == 0 || k == 6 ? CREAM : i % 4 ? c : '#4f8fa8'));
+  s.fill(0, 4, 28, 12, 1, 7, (i, j, k) => {
+    if (i == 0 || i == 11 || k == 0 || k == 6) {
+      return CREAM;
+    }
+    if (i % 4) {
+      return c;
+    }
+    return '#4f8fa8';
+  });
   rise(s, 10, 0, 23, 5, 2, 's', 1, (i) => (i % 2 ? STEEL : '#a4a9bd'));
   return s;
 }
@@ -572,7 +615,7 @@ function market() {
     [-37, 23, RED],
     [-29, 23, MUSTARD],
     [-34, 31, MINT],
-  ]) {
+  ] as [number, number, string][]) {
     for (const u of [0, 4]) {
       for (const v of [0, 3]) {
         s.fill(x + u, 0, z + v, 1, 4, 1, WOOD);
@@ -607,7 +650,7 @@ function outskirts() {
     [-24, -29, 4, 1],
     [-33, 1, 4, 1],
   ]) {
-    row(...q, stone);
+    row(...(q as [number, number, number, number]), stone);
   }
   for (const q of [
     [25, -13, 1, 5],
@@ -615,7 +658,7 @@ function outskirts() {
     [28, 5, 5, 1],
     [35, -10, 1, 4],
   ]) {
-    row(...q, leaf, 1);
+    row(...(q as [number, number, number, number]), leaf, 1);
   }
   // the camp: a container and what was in it
   can(s, -33, 0, -35, '#4f8a64', '#3f6f55', true);
@@ -711,7 +754,7 @@ function dusk() {
   const f = G.scene.fog,
     e = G.world?.env;
   if (f && G.mode != 'horror') {
-    [f.near, f.far] = G.world?.map?.haze || FOG;
+    [(f as THREE.Fog).near, (f as THREE.Fog).far] = G.world?.map?.haze || FOG;
   }
   if (e) {
     e.clouds.visible = false;
@@ -721,7 +764,18 @@ function dusk() {
 function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
   const r = rng(31),
     [bn, be, bs, bw] = Array.from({ length: 4 }, () => new Batch()),
-    side = (x, z) => (Math.abs(x) > Math.abs(z) ? (x > 0 ? be : bw) : z > 0 ? bs : bn);
+    side = (x, z) => {
+      if (Math.abs(x) > Math.abs(z)) {
+        if (x > 0) {
+          return be;
+        }
+        return bw;
+      }
+      if (z > 0) {
+        return bs;
+      }
+      return bn;
+    };
   // tar, tiles and grass
   flat(g, ROAD, 25, 14, 3, -30, 0.022);
   flat(g, '#9a8f9c', 7, 27, -22.5, -10.5, 0.021);
@@ -777,7 +831,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
     [-36.4, 36.4, 1.6, RED],
     [36.4, 36.4, 1.3, LIME],
     [-3, 37, 1.2, '#c86ad0'],
-  ]) {
+  ] as [number, number, number, string][]) {
     shroom(side(x, z), x, z, s, c);
   }
   for (const [x, z, h] of [
@@ -800,7 +854,7 @@ function ring(m, { g, post, hang, group, neon, odd, glow, edge }) {
       [u, edge + 0.6, 0],
       [-edge - 0.6, u, 1],
       [edge + 0.6, u, 1],
-    ]) {
+    ] as [any, any, number][]) {
       if (Math.abs(turn ? z - 15.5 : x + 15) < 5) {
         continue;
       }
@@ -1064,7 +1118,7 @@ function build(edge, list) {
     [-11, -22, 1.4, LIME],
     [22.3, 22, 1.3, RED],
     [9.6, -12.4, 0.9, LIME],
-  ]) {
+  ] as [number, number, number, string][]) {
     shroom(b, x, z, s, c);
   }
 
@@ -1389,7 +1443,7 @@ function build(edge, list) {
     [40.6, 33, 3.6, 1],
     [-22, 40, 1, 0],
   ]) {
-    lamp(...l);
+    lamp(...(l as [number, number, number, number]));
   }
 
   // ---------- telegraph poles with wires, off into the distance
@@ -1452,7 +1506,7 @@ function build(edge, list) {
         [-1.7, 0.8, 1.5, 0.16],
         [1.6, 1, 1.1, -0.24],
       ]) {
-        stone(b, ...at(u, v), yaw, tall, tip);
+        stone(b, ...(at(u, v) as [number, number]), yaw, tall, tip);
       }
     } else if (k == 'hole') {
       disc(g, '#5a4450', 2, p.x, p.z, 0.058, 10);
@@ -1495,7 +1549,7 @@ function build(edge, list) {
   const move = air(m, r);
   m.after = () => {
     for (const s of loose) {
-      s.hold = s.hold.map((h) => blockAt(m, ...h)).filter((i) => i >= 0);
+      s.hold = s.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((i) => i >= 0);
       m.signs.push(s);
     }
   };

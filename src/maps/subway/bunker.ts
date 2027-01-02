@@ -39,7 +39,17 @@ function room(s, x0, z0, w, d, gap, wall) {
           continue;
         }
         const slit = y == 2 && !(ex && ez) && (ex ? z : x) % 4 == 1;
-        s.set(x, y, z, slit ? GLASS : y == 0 ? DARK : ex && ez ? OLIVE : wall(ex ? z : x, y), { glass: slit ? 1 : 0 });
+        let colour;
+        if (slit) {
+          colour = GLASS;
+        } else if (y == 0) {
+          colour = DARK;
+        } else if (ex && ez) {
+          colour = OLIVE;
+        } else {
+          colour = wall(ex ? z : x, y);
+        }
+        s.set(x, y, z, colour, { glass: slit ? 1 : 0 });
       }
     }
   }
@@ -57,7 +67,15 @@ function house() {
     (x, y, z) =>
       (z == -80 && within(x, 54, 58) && (y < 3 || within(x, 55, 57))) ||
       ((x == 50 || x == 65) && within(z, -87, -84) && y < 3),
-    (u, y) => (y == 3 ? KHAKI2 : (u + y) % 2 ? KHAKI : '#cbc39f'),
+    (u, y) => {
+      if (y == 3) {
+        return KHAKI2;
+      }
+      if ((u + y) % 2) {
+        return KHAKI;
+      }
+      return '#cbc39f';
+    },
   );
   // the barracks
   room(
@@ -386,7 +404,7 @@ function warRoom(root, b, lights, glow, hang, post) {
     [1.1, 0.3, HAZ],
     [2.5, 0.3, ALARM],
     [-1.2, 0.5, HAZ],
-  ]) {
+  ] as [number, number, string][]) {
     b.beam(INK, 0.025, [x + u, top + 0.03, z + v], [x + u, top + 0.53, z + v], 0, 4);
     b.box(c, 0.34, 0.22, 0.04, x + u + 0.17, top + 0.45, z + v, 0);
   }
@@ -477,7 +495,7 @@ function warRoom(root, b, lights, glow, hang, post) {
   for (const [lx, lz, on_] of [
     [50.1, -85.5, [50, 3, -86]],
     [65.9, -85.5, [65, 3, -86]],
-  ]) {
+  ] as [number, number, number[]][]) {
     hang(new Batch().ball(ALARM, 0.22, lx + (lx < 60 ? -0.2 : 0.2), 3.5, lz, 0, 1, 8).mesh(glow), [on_]);
   }
   hang(new Batch().box('#ffe7a8', 7, 0.08, 0.3, 57.5, 3.94, -85.3, 0).mesh(glow), [
@@ -653,7 +671,7 @@ function lab(root, b, g, lights, glow, post) {
     [-0.35, '#ff6ad5', 0.17],
     [0.3, BANANA, 0.2],
     [1, SLIME, 0.15],
-  ]) {
+  ] as [number, string, number][]) {
     lights.ball(c, r, 86.7 + u, 1.1 + r, -46.2, 0, 1, 8);
     b.cyl(GLASS, 0.05, 0.07, 0.35, 86.7 + u, 1.23 + r * 2, -46.2, 0, 6);
   }
@@ -771,20 +789,22 @@ export default {
     [80, -57],
     [68.5, -84],
   ],
-  props: [
-    ['gas', 79.5, -76],
-    ['gas', 88, -74.5],
-    ['barrel', 47.5, -71.5],
-    ['barrel', 68, -87],
-    ['barrel', 79, -49],
-    ['barrel', 61, -62],
-    ['trash', 49, -55],
-    ['cone', 62, -75.5],
-    ['cone', 78, -65.5],
-    ['tire', 90, -45.8],
-    ['tire', 70, -47],
-  ]
-    .map(([k, x, z]) => ({ k, x, z }))
+  props: (
+    [
+      ['gas', 79.5, -76],
+      ['gas', 88, -74.5],
+      ['barrel', 47.5, -71.5],
+      ['barrel', 68, -87],
+      ['barrel', 79, -49],
+      ['barrel', 61, -62],
+      ['trash', 49, -55],
+      ['cone', 62, -75.5],
+      ['cone', 78, -65.5],
+      ['tire', 90, -45.8],
+      ['tire', 70, -47],
+    ] as [string, number, number][]
+  )
+    .map(([k, x, z]) => ({ k, x, z }) as { k: string; x: number; z: number; y?: number })
     .concat({ k: 'bell', x: 89.5, y: 5, z: -90 }),
   plans() {
     return [house(), yard()];
@@ -842,7 +862,7 @@ export default {
       [62.92, -55.5, 3, 1, [63, 3, -56]],
       [49.92, -84.9, 4, 1, [50, 3, -86]],
       [66.08, -84.9, 4, 1, [65, 3, -86]],
-    ]) {
+    ] as [number, number, number, number, number[]][]) {
       const l = new Batch();
       for (let i = 0; i < w * 2; i++) {
         const u = -w / 2 + 0.25 + i * 0.5;

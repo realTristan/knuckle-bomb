@@ -270,7 +270,11 @@ function harm(q, dmg, by, blast = false, dir = null) {
   } else if (k == 'gas') {
     say(q, LIT, by);
   } else if (k == 'barrel') {
-    blast ? say(q, LIT, by) : burst(q, by);
+    if (blast) {
+      say(q, LIT, by);
+    } else {
+      burst(q, by);
+    }
   } else if (k == 'tire') {
     if (blast) {
       burst(q, by, dir);
@@ -1067,6 +1071,7 @@ function spout(q, dt) {
     });
   }
 }
+/** Each frame: everything that moves or waits among the props. */
 export function tick(dt) {
   if (!list.length) {
     return;

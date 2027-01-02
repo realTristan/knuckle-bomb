@@ -48,7 +48,18 @@ function tent() {
     s.fill(MX, 0, z, 1, TOP, 1, (i, j) => (j % 4 < 2 ? BLUE : GOLD));
   }
   // the stands: five rows up to a deck, two aisles, and a way through underneath
-  const row = (k, y, z) => (y < k ? '#243a80' : z % 5 == 2 ? CREAM : k % 2 ? RED : BLUE);
+  const row = (k, y, z) => {
+    if (y < k) {
+      return '#243a80';
+    }
+    if (z % 5 == 2) {
+      return CREAM;
+    }
+    if (k % 2) {
+      return RED;
+    }
+    return BLUE;
+  };
   for (let k = 0; k < 5; k++) {
     for (let z = 66; z < 83; z++) {
       for (let y = 0; y <= k; y++) {
@@ -59,7 +70,19 @@ function tent() {
   for (let z = 66; z < 83; z++) {
     for (const x of [-84, -83]) {
       for (let y = 0; y < 5; y++) {
-        s.set(x, y, z, y == 4 ? (z % 2 ? WOOD : '#ad6a45') : z % 4 == 2 ? GOLD : RED);
+        let colour;
+        if (y == 4) {
+          if (z % 2) {
+            colour = WOOD;
+          } else {
+            colour = '#ad6a45';
+          }
+        } else if (z % 4 == 2) {
+          colour = GOLD;
+        } else {
+          colour = RED;
+        }
+        s.set(x, y, z, colour);
       }
     }
   }
@@ -89,7 +112,19 @@ function tent() {
       if (mouth || !(y < 2 || dz * dz + dy * dy < FACE.r * FACE.r)) {
         continue;
       }
-      s.set(FACE.x, y, z, y < 2 ? ((z + y) % 2 ? BLUE : CREAM) : Math.abs(dz) < 4 && y < 6 ? RED : '#fbf3e6');
+      let colour2;
+      if (y < 2) {
+        if ((z + y) % 2) {
+          colour2 = BLUE;
+        } else {
+          colour2 = CREAM;
+        }
+      } else if (Math.abs(dz) < 4 && y < 6) {
+        colour2 = RED;
+      } else {
+        colour2 = '#fbf3e6';
+      }
+      s.set(FACE.x, y, z, colour2);
     }
   }
   tidy(s);
@@ -105,10 +140,26 @@ function midway() {
         ez = z == 51 || z == 56;
       for (let y = 0; y < 4; y++) {
         if (ex || ez) {
-          s.set(x, y, z, ex && ez ? GOLD : (x + z) % 2 ? BLUE : '#3a63c4');
+          let colour3;
+          if (ex && ez) {
+            colour3 = GOLD;
+          } else if ((x + z) % 2) {
+            colour3 = BLUE;
+          } else {
+            colour3 = '#3a63c4';
+          }
+          s.set(x, y, z, colour3);
         }
       }
-      s.set(x, 4, z, ex || ez ? GOLD : (x + z) % 2 ? CREAM : '#e9d6b4');
+      let colour4;
+      if (ex || ez) {
+        colour4 = GOLD;
+      } else if ((x + z) % 2) {
+        colour4 = CREAM;
+      } else {
+        colour4 = '#e9d6b4';
+      }
+      s.set(x, 4, z, colour4);
     }
   }
   const open = (x, z, w, d) => {
@@ -423,7 +474,7 @@ export default {
   skin: [RED, CREAM],
   kinds: ['clown', 'strongman', 'stilts'],
   // bunting on the wall and a gold knob on every length
-  top(b, x, l, n) {
+  top(b, x, l, _n) {
     b.box(BLUE, l, 0.18, 0.96, x, 3.03, 0, 0.03);
     for (let u = x - l / 2 + 0.5; u < x + l / 2 - 0.2; u += 1) {
       for (const z of [-0.5, 0.5]) {
@@ -484,7 +535,7 @@ export default {
     { k: 'bell', x: -49, z: 53, y: 9.6 },
   ],
   plans: () => [tent(), midway()],
-  dress({ b, g, lights, glow, root, r, m, post, hang, lamp }) {
+  dress({ b, g, lights, glow, root, r, post, hang, lamp }) {
     // ---------- ground: trodden earth, sawdust, the ring
     flat(g, '#8f6a66', 46.6, 46.6, -68.6, 68.6, 0.024);
     flat(g, '#c99a6c', 21.4, 23.4, -74.4, 74.5, 0.03);
@@ -611,7 +662,7 @@ export default {
     for (const [x, z, h, c] of [
       [-74.5, 69.5, 1, BLUE],
       [-68.5, 68.8, 0.7, RED],
-    ]) {
+    ] as [number, number, number, string][]) {
       b.cyl(c, 0.75, 1, h, x, h / 2, z, 0.06, 12);
       b.cyl(GOLD, 0.82, 0.82, 0.12, x, h + 0.04, z, 0.03, 12);
       post(x, z, 0.9, h);
@@ -930,7 +981,7 @@ export default {
         [0, 2.6, 0, RED],
         [0.55, 2.1, 0.2, GOLD],
         [-0.4, 2, -0.25, BLUE],
-      ]) {
+      ] as [number, number, number, string][]) {
         q.beam(CREAM, 0.012, [0, 0, 0], [u, v - 0.5, w], 0, 3);
         q.thing('extra_balloon', u, v - 0.54, w, u, 0.53, c);
       }

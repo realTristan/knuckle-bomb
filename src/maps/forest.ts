@@ -417,7 +417,7 @@ const mat = new Matrix4(),
   eye = V(),
   dir = V(),
   size = V();
-function crowd(m, b, list, o = {}) {
+function crowd(m, b, list, o: { cast?: boolean; reach?: number } = {}) {
   const n = list.length,
     one = b.mesh(mats.decor),
     all = new Float32Array(n * 16),
@@ -445,7 +445,7 @@ function crowd(m, b, list, o = {}) {
 }
 // The renderer asks a LOD before it draws what is in it, for every camera: a cheap place to leave out what the fog hides
 function veil(m) {
-  const o = new LOD(),
+  const o = new LOD() as LOD & { add2: (q: any) => void },
     still = [],
     crowds = [];
   let was = '';
@@ -467,7 +467,7 @@ function veil(m) {
   o.update = (cam) => {
     cam.getWorldPosition(eye);
     const bake = eye.y < -400; // the shadow of the moon is drawn once for the whole forest
-    const far = bake ? 1e9 : G.scene.fog?.far || 300;
+    const far = bake ? 1e9 : (G.scene.fog as THREE.Fog)?.far || 300;
     cam.getWorldDirection(dir);
     for (const { q, s } of still) {
       q.visible = q.scale.x > 0.02 && (bake || at.copy(s.center).sub(eye).dot(dir) < far + s.radius);
@@ -598,16 +598,15 @@ function fallen(s, x, z, len) {
   for (let u = 0; u < len; u++) {
     for (let j = 0; j < 2; j++) {
       for (let k = 0; k < 2; k++) {
-        s.set(
-          x + u,
-          j,
-          z + k,
-          j == 1 && hash(3, u * 3 + k) < 0.45
-            ? MOSS[k & 1]
-            : u == 0 || u == len - 1
-              ? '#c79a72'
-              : bark(x + u, 9, z + k),
-        );
+        let colour2;
+        if (j == 1 && hash(3, u * 3 + k) < 0.45) {
+          colour2 = MOSS[k & 1];
+        } else if (u == 0 || u == len - 1) {
+          colour2 = '#c79a72';
+        } else {
+          colour2 = bark(x + u, 9, z + k);
+        }
+        s.set(x + u, j, z + k, colour2);
       }
     }
   }
@@ -624,7 +623,15 @@ function camp(P) {
     box(s, x, 0, z, w, 1, d, (i, j, k) => WOOD[(i + k + 90) % 3]);
   }
   // a high tent, open at both ends
-  const skin = (x, y, z) => (z == -3 || z == 2 ? '#ffe1a0' : z & 1 ? '#e0664f' : '#cf5646');
+  const skin = (x, y, z) => {
+    if (z == -3 || z == 2) {
+      return '#ffe1a0';
+    }
+    if (z & 1) {
+      return '#e0664f';
+    }
+    return '#cf5646';
+  };
   box(s, 6, 0, -3, 1, 5, 6, skin);
   box(s, 11, 0, -3, 1, 5, 6, skin);
   box(s, 6, 5, -3, 6, 1, 6, skin);
@@ -638,23 +645,29 @@ function camper(P) {
   box(s, X, 0, Z, 12, 6, 5, (x, y, z) => {
     const i = x - X,
       k = z - Z,
-      e = (i == 0 || i == 11) + (y == 0 || y == 5) + (k == 0 || k == 4);
+      e = Number(i == 0 || i == 11) + Number(y == 0 || y == 5) + Number(k == 0 || k == 4);
     if (!e || (e > 1 && y == 5 && (i == 0 || i == 11))) {
       return null;
     }
-    return y == 0
-      ? k == 0 || k == 4 || i == 0 || i == 11
-        ? '#4a4264'
-        : '#9a8aa8'
-      : y == 5
-        ? (i == 3 || i == 4) && k == 2
-          ? null
-          : '#efe6d2'
-        : y < 3
-          ? '#46b3a2'
-          : hash(8, i * 7 + y + k * 31) < 0.08
-            ? '#b5653f'
-            : '#efe6d2';
+    if (y == 0) {
+      if (k == 0 || k == 4 || i == 0 || i == 11) {
+        return '#4a4264';
+      }
+      return '#9a8aa8';
+    }
+    if (y == 5) {
+      if ((i == 3 || i == 4) && k == 2) {
+        return null;
+      }
+      return '#efe6d2';
+    }
+    if (y < 3) {
+      return '#46b3a2';
+    }
+    if (hash(8, i * 7 + y + k * 31) < 0.08) {
+      return '#b5653f';
+    }
+    return '#efe6d2';
   });
   for (const k of [Z, Z + 4]) {
     for (const i of [2, 3, 8, 9]) {
@@ -665,9 +678,15 @@ function camper(P) {
   }
   box(s, X, 3, Z + 1, 1, 1, 3, '#8ff0ff', { glass: 1 });
   // shut for good, and the nose
-  box(s, X - 2, 0, Z, 2, 2, 5, (x, y, z) =>
-    y == 1 && x == X - 2 && (z == Z || z == Z + 4) ? null : y ? '#46b3a2' : '#4a4264',
-  );
+  box(s, X - 2, 0, Z, 2, 2, 5, (x, y, z) => {
+    if (y == 1 && x == X - 2 && (z == Z || z == Z + 4)) {
+      return null;
+    }
+    if (y) {
+      return '#46b3a2';
+    }
+    return '#4a4264';
+  });
   P.push(s);
 }
 function cabin(P) {
@@ -709,7 +728,15 @@ function cabin(P) {
       const q = Math.min(k + 1, D - k),
         y = 9 + q;
       if (q < 7 && !(x > 8 && x < 12 && k > 1 && k < 5)) {
-        s.set(X + x, y, Z + k, q == 6 ? '#8c7bb0' : (x + k) % 4 == 0 ? '#5a4a80' : '#6b5a94');
+        let colour3;
+        if (q == 6) {
+          colour3 = '#8c7bb0';
+        } else if ((x + k) % 4 == 0) {
+          colour3 = '#5a4a80';
+        } else {
+          colour3 = '#6b5a94';
+        }
+        s.set(X + x, y, Z + k, colour3);
         if (x == 0 || x == W - 1) {
           for (let j = 10; j < y; j++) {
             if (k >= 0 && k < D) {
@@ -769,7 +796,15 @@ function hill(P) {
         6,
       );
       for (let y = 0; y < h; y++) {
-        s.set(x, y, z, y == h - 1 ? grass[(x * 5 + z * 3 + 300) % 3] : y == h - 2 ? '#6b5470' : stone(x, y, z));
+        let colour4;
+        if (y == h - 1) {
+          colour4 = grass[(x * 5 + z * 3 + 300) % 3];
+        } else if (y == h - 2) {
+          colour4 = '#6b5470';
+        } else {
+          colour4 = stone(x, y, z);
+        }
+        s.set(x, y, z, colour4);
       }
     }
   }
@@ -788,19 +823,25 @@ function crypt(P) {
     const i = x - X,
       k = z - Z,
       e = i == 0 || i == 6 || k == 0 || k == 6;
-    return y < 5
-      ? e
-        ? y == 4
-          ? '#b3b8cc'
-          : stone(x, y, z)
-        : null
-      : y == 5
-        ? i > 3 && i < 6 && k > 0 && k < 3
-          ? null
-          : stone(x, y, z)
-        : i > 0 && i < 6 && k == 3
-          ? '#b3b8cc'
-          : null;
+    if (y < 5) {
+      if (e) {
+        if (y == 4) {
+          return '#b3b8cc';
+        }
+        return stone(x, y, z);
+      }
+      return null;
+    }
+    if (y == 5) {
+      if (i > 3 && i < 6 && k > 0 && k < 3) {
+        return null;
+      }
+      return stone(x, y, z);
+    }
+    if (i > 0 && i < 6 && k == 3) {
+      return '#b3b8cc';
+    }
+    return null;
   });
   cut(s, X, 0, Z + 1, 1, 5, 4);
   cut(s, X + 1, 0, Z + 6, 4, 5, 1);
@@ -1289,10 +1330,20 @@ export function match() {
   for (let i = 0; i < 20000 && all.length < 190; i++) {
     const x = r() * 85 - 42.5,
       z = r() * 85 - 42.5;
-    const h = r(),
-      k = h < 0.34 ? 0 : h < 0.66 ? 1 : h < 0.87 ? 2 : 3,
-      s = 0.88 + r() * 0.34,
+    const h = r();
+    let k;
+    if (h < 0.34) {
+      k = 0;
+    } else if (h < 0.66) {
+      k = 1;
+    } else if (h < 0.87) {
+      k = 2;
+    } else {
+      k = 3;
+    }
+    const s = 0.88 + r() * 0.34,
       w = KINDS[k].r * s;
+
     if (open(x, z) || line(x, z) < 2.5 + w || Math.max(Math.abs(x), Math.abs(z)) + w > 41 || !room(x, z, w + 3)) {
       continue;
     }
@@ -1465,7 +1516,7 @@ export function match() {
     shelves,
     { cast: 1 },
   );
-  const blade = (b, c, a, l, w, h, bend?) => {
+  const blade = (b, c, a, l, w, h, _bend?) => {
     const x = Math.cos(a),
       z = Math.sin(a),
       q = new BufferGeometry(),
@@ -1613,7 +1664,7 @@ export function match() {
         [6, 6, -38],
       ],
     ],
-  ]) {
+  ] as [any, number[][]][]) {
     sets.splice(sets.indexOf(b), 1);
     signs.push(loose(b, hold));
   }
@@ -1622,7 +1673,7 @@ export function match() {
   }
   m.after = () => {
     for (const s of signs) {
-      s.hold = s.hold.map((h) => blockAt(m, ...h)).filter((i) => i >= 0);
+      s.hold = s.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((i) => i >= 0);
       m.signs.push(s);
     }
     for (const q of m.builds) {
@@ -1635,7 +1686,7 @@ export function match() {
   moon(m, r);
   Object.assign(m, { lamps });
   scares(m, all, lamps, hide);
-  m.spawns = SPAWNS.map((p) => spot(...p));
+  m.spawns = SPAWNS.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = CRATES.map((p) => V(...p));
   m.things = THINGS.map((p) => V(...p));
   m.spots = { banana: V(0, 0, -3.5), power: POWER.map((p) => V(...p)) };
@@ -1781,7 +1832,7 @@ function disc(rings, seg = 24) {
 }
 
 // ---------- what moves: mist, lights, the swing, and everything that gives you a start. Only looks
-function scares(m, trees, lamps, hide) {
+function scares(m, trees, lamps, _hide) {
   const r = rng(5),
     glow = new MeshBasicMaterial({ vertexColors: true }),
     shine = new MeshBasicMaterial({
@@ -2007,7 +2058,7 @@ function scares(m, trees, lamps, hide) {
       const o = i ? new Mesh(first.geometry, first.material) : first;
       o.visible = false;
       m.root.add(o);
-      return { o, t: -2 - i * 4, d: 0, blink: 0 };
+      return { o, t: -2 - i * 4, d: 0, blink: 0 } as { o: any; t: number; d: number; blink: number; s?: number };
     });
   const look = (e, near = 9, far = 22) => {
     // beside a trunk in front of the camera
@@ -2093,10 +2144,18 @@ function scares(m, trees, lamps, hide) {
         const n = i * 3 + k,
           a = f.a + k * 2.1,
           t = Math.max(0, f.t - k * 0.09),
-          on = f.t >= 0,
-          e = on && t < 7 ? 1 : on ? 0.001 : 1,
-          go = t * (5 + k),
+          on = f.t >= 0;
+        let e;
+        if (on && t < 7) {
+          e = 1;
+        } else if (on) {
+          e = 0.001;
+        } else {
+          e = 1;
+        }
+        const go = t * (5 + k),
           turn = a + (on ? (k - 1) * 0.5 : Math.floor(T / 3 + k + i) * 0.9);
+
         const x = f.x + Math.cos(a) * (on ? 0 : 0.7) + Math.cos(f.a) * go + Math.cos(a) * 0.7 * +on,
           z = f.z + Math.sin(a) * 0.7 + Math.sin(f.a) * go + Math.cos(t * 2 + k) * +on * 0.6,
           y = f.y + (on ? t * (4.2 + k * 0.5) : 0);
@@ -2132,13 +2191,15 @@ function scares(m, trees, lamps, hide) {
     e.s = 1.8;
   };
   m.frights = [
-    ...[
-      [-14, 2.4, -24, 'owl'],
-      [13, 2.6, 24, 'owl'],
-      [-25, 2.2, 28, 'whisper'],
-      [35, 2.2, -14, 'whisper'],
-      [3.5, 2.2, -33, 'whisper'],
-    ].map(([x, y, z, k]) => {
+    ...(
+      [
+        [-14, 2.4, -24, 'owl'],
+        [13, 2.6, 24, 'owl'],
+        [-25, 2.2, 28, 'whisper'],
+        [35, 2.2, -14, 'whisper'],
+        [3.5, 2.2, -33, 'whisper'],
+      ] as [number, number, number, string][]
+    ).map(([x, y, z, k]) => {
       const p = V(x, y, z);
       return { p, r: 7, k, go: () => near(p) };
     }),
@@ -2164,10 +2225,10 @@ function scares(m, trees, lamps, hide) {
     const T = G.mode == 'menu' ? t : G.time,
       c = G.cam.position,
       mode = G.mode == 'horror',
-      f = G.scene.fog;
+      f = G.scene.fog as THREE.Fog;
     // js/world/water.js puts the fog of a clear day back on every frame
     if (!mode && f) {
-      f.near = FOG[0];
+      (f as THREE.Fog).near = FOG[0];
       f.far = FOG[1];
     }
     own.visible = !mode;
@@ -2315,7 +2376,7 @@ export const duel = () => {
   m.night = {};
   m.tick = (t) => {
     m.wisps.position.x = Math.sin(t * 0.03) * 16;
-    const f = G.scene.fog;
+    const f = G.scene.fog as THREE.Fog;
     if (f) {
       f.near = 20;
       f.far = 90;

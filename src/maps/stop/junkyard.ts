@@ -83,7 +83,15 @@ function scrap() {
         if ((y < 4 && !edge) || door) {
           continue;
         }
-        s.set(-11 + x, y, -73 + z, y == 4 ? GOLD[x % 2] : y == 2 && (x + z) % 4 == 2 ? PANE : [RUST, TEAL][y % 2][0]);
+        let colour;
+        if (y == 4) {
+          colour = GOLD[x % 2];
+        } else if (y == 2 && (x + z) % 4 == 2) {
+          colour = PANE;
+        } else {
+          colour = [RUST, TEAL][y % 2][0];
+        }
+        s.set(-11 + x, y, -73 + z, colour);
       }
     }
   }
@@ -138,7 +146,15 @@ function works() {
           continue;
         }
         const pane = (y == 6 || y == 7) && (i % 7 ? i > 1 && i < 6 : k > 1 && k < 6) && k != 7;
-        s.set(x, y, z, pane ? PANE : y == 8 ? CREAM : TEAL[(i + k) % 2], { glass: pane ? 1 : 0 });
+        let colour2;
+        if (pane) {
+          colour2 = PANE;
+        } else if (y == 8) {
+          colour2 = CREAM;
+        } else {
+          colour2 = TEAL[(i + k) % 2];
+        }
+        s.set(x, y, z, colour2, { glass: pane ? 1 : 0 });
       }
     }
   }
@@ -161,7 +177,15 @@ function works() {
           x = -34 + i,
           z = -54 + k;
         if (y == 4) {
-          s.set(x, y, z, edge ? GOLD[0] : i % 2 ? RUST[0] : RUST[1]);
+          let colour3;
+          if (edge) {
+            colour3 = GOLD[0];
+          } else if (i % 2) {
+            colour3 = RUST[0];
+          } else {
+            colour3 = RUST[1];
+          }
+          s.set(x, y, z, colour3);
           continue;
         }
         const door = (!k && i > 3 && i < 7) || ((!i || i == 10) && k > 2 && k < 5);
@@ -169,7 +193,15 @@ function works() {
           continue;
         }
         const pane = y == 2 && !k && (i == 1 || i == 2 || i == 8 || i == 9);
-        s.set(x, y, z, pane ? PANE : y == 3 ? CREAM : TEAL[(i % 2) ^ (k % 2)], { glass: pane ? 1 : 0 });
+        let colour4;
+        if (pane) {
+          colour4 = PANE;
+        } else if (y == 3) {
+          colour4 = CREAM;
+        } else {
+          colour4 = TEAL[(i % 2) ^ (k % 2)];
+        }
+        s.set(x, y, z, colour4, { glass: pane ? 1 : 0 });
       }
     }
   }
@@ -371,15 +403,15 @@ export default {
       for (let i = 0; i < n; i++) {
         u += (r() - 0.5) * 0.2;
         v += (r() - 0.5) * 0.2;
-        b.thing(
-          'shared_wheel',
-          u,
-          0.36 + i * 0.68,
-          v,
-          [0, i * 2.4 + j, Math.PI / 2],
-          1.4,
-          i == n - 1 && j % 2 ? TEAL[0] : j % 3 == 0 && i % 4 == 2 ? GOLD[1] : '',
-        );
+        let colour5;
+        if (i == n - 1 && j % 2) {
+          colour5 = TEAL[0];
+        } else if (j % 3 == 0 && i % 4 == 2) {
+          colour5 = GOLD[1];
+        } else {
+          colour5 = '';
+        }
+        b.thing('shared_wheel', u, 0.36 + i * 0.68, v, [0, i * 2.4 + j, Math.PI / 2], 1.4, colour5);
       }
       post(x, z, 1.1, n * 0.68);
     });
@@ -701,7 +733,7 @@ export default {
       [[CX + 1, 9, CZ - 0.8], [29.5, 10.9, -76], 12],
       [[CX, 9, CZ + 1], [PX + 4.2, 9.2, PZ], 12],
       [[-20, 6.6, -73], [-10.6, 5.2, -79], 7],
-    ]) {
+    ] as [number[], number[], number][]) {
       wire.rope(RUBBER, 0.03, a, c, 1.2, 8);
       for (let i = 1; i < n; i++) {
         const t = i / n;
@@ -752,8 +784,18 @@ export default {
     let next = 0;
     return (t) => {
       // slow up, hang there, slam
-      const p = (t / 4.5) % 1,
-        down = p < 0.55 ? 1 - p / 0.55 : p < 0.88 ? 0 : p < 0.93 ? (p - 0.88) / 0.05 : 1;
+      const p = (t / 4.5) % 1;
+      let down;
+      if (p < 0.55) {
+        down = 1 - p / 0.55;
+      } else if (p < 0.88) {
+        down = 0;
+      } else if (p < 0.93) {
+        down = (p - 0.88) / 0.05;
+      } else {
+        down = 1;
+      }
+
       ram.position.y = 7.1 - 2.9 * down;
       swing.rotation.z = Math.sin(t * 0.9) * 0.09;
       swing.rotation.x = Math.sin(t * 0.63) * 0.05;
@@ -764,7 +806,7 @@ export default {
       next = t + 0.4;
       list.forEach((w, i) => {
         if (!(w.id >= 0)) {
-          w.id = blockAt(m, ...w.hold);
+          w.id = blockAt(m, ...(w.hold as [number, number, number]));
         }
         const on = w.id >= 0 && !!(m.on ? m.on[w.id] : true);
         if (on != w.on) {

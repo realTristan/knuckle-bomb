@@ -126,7 +126,15 @@ function shell(P) {
           continue;
         }
         const glass = !(ex && ez) && (y == 2 || y == 3 || y == 8 || y == 9) && c % 5 > 1;
-        s.set(x, y, z, glass ? '#8fe3ff' : y == 0 || y == 5 || y == 11 ? CREAM : WALL[(c >> 2) & 1], {
+        let colour;
+        if (glass) {
+          colour = '#8fe3ff';
+        } else if (y == 0 || y == 5 || y == 11) {
+          colour = CREAM;
+        } else {
+          colour = WALL[(c >> 2) & 1];
+        }
+        s.set(x, y, z, colour, {
           glass: glass ? 1 : 0,
         });
       }
@@ -182,7 +190,15 @@ function upstairs(P) {
           field = ['#b79be8', '#8fc9e8', '#f2a3bd', '#f5cf8a'][
             (Math.floor((x + 603) / 6) + Math.floor((z + 603) / 6) * 2) % 4
           ];
-        roof.set(x, 12, z, x == -28 || x == 27 || z == -22 || z == 21 ? PINK : beam ? CREAM : field);
+        let colour2;
+        if (x == -28 || x == 27 || z == -22 || z == 21) {
+          colour2 = PINK;
+        } else if (beam) {
+          colour2 = CREAM;
+        } else {
+          colour2 = field;
+        }
+        roof.set(x, 12, z, colour2);
       }
     }
   }
@@ -216,14 +232,30 @@ function shop(P, m, b, s, i) {
   for (let x = -27; x <= -15; x++) {
     for (let y = 0; y < 5; y++) {
       if (!(x >= -25 && x < -17 && y < 4)) {
-        put(x, y, -11, y == 4 ? s.c : x & 1 ? CREAM : s.c);
+        let choice;
+        if (y == 4) {
+          choice = s.c;
+        } else if (x & 1) {
+          choice = CREAM;
+        } else {
+          choice = s.c;
+        }
+        put(x, y, -11, choice);
       }
     }
   }
   for (let z = -21; z < -11; z++) {
     for (let y = 0; y < 5; y++) {
       const g = y > 0 && y < 4 && z > -18 && z < -13;
-      put(-15, y, z, g ? '#8fe3ff' : y ? CREAM : s.c, { glass: g ? 1 : 0 });
+      let choice2;
+      if (g) {
+        choice2 = '#8fe3ff';
+      } else if (y) {
+        choice2 = CREAM;
+      } else {
+        choice2 = s.c;
+      }
+      put(-15, y, z, choice2, { glass: g ? 1 : 0 });
     }
   }
   const box = (x, y, z, w, h, d, c) => {
@@ -242,7 +274,15 @@ function shop(P, m, b, s, i) {
     box(-18, 0, -21, 3, 1, 2, (n) => TOY[n]);
   }
   if (i == 1) {
-    box(-27, 0, -20, 1, 3, 6, (n, j, k) => (j == 1 ? (k & 1 ? '#ffffff' : '#ff8a1e') : STEEL));
+    box(-27, 0, -20, 1, 3, 6, (n, j, k) => {
+      if (j == 1) {
+        if (k & 1) {
+          return '#ffffff';
+        }
+        return '#ff8a1e';
+      }
+      return STEEL;
+    });
     box(-18, 0, -21, 3, 2, 1, (n, j) => (j ? '#ffffff' : '#d9304f'));
   }
   if (i == 2) {
@@ -296,7 +336,7 @@ function court(P) {
     [20, -20, '#3fd06a'],
     [-26, 18, '#3aa0ff'],
     [20, 18, '#d9304f'],
-  ]) {
+  ] as [number, number, string][]) {
     s.fill(x, 6, z, 6, 2, 2, (i, j) => (j ? CREAM : c));
     s.fill(x, 8, z, 1, 2, 1, STEEL);
     s.fill(x + 5, 8, z, 1, 2, 1, STEEL);
@@ -310,7 +350,7 @@ function outside(P, m, b, g) {
   for (const [bx, rx, rz, dir] of [
     [-33, -33, 5, 'n'],
     [28, 29, -17, 's'],
-  ]) {
+  ] as [number, number, number, string][]) {
     s.fill(bx, 5, -5, 5, 1, 10, checker(CREAM, '#c9bfe0'));
     for (const z of [-5, 4]) {
       s.fill(bx < 0 ? -33 : 32, 0, z, 1, 5, 1, PINK);
@@ -326,7 +366,7 @@ function outside(P, m, b, g) {
     [37, 10, '#ffcb1f'],
     [-17, -33, '#7c3df0'],
     [13, 30, '#ff8a1e'],
-  ]) {
+  ] as [number, number, string][]) {
     cars.fill(x, 0, z, 3, 1, 5, (i, j, k) => (i != 1 && (k == 0 || k == 4) ? INK : c));
     cars.fill(x, 1, z + 1, 3, 1, 3, (i, j, k) => (k == 1 ? '#8fe3ff' : c));
     for (let i = -1; i < 4; i += 2) {
@@ -473,8 +513,16 @@ export function match() {
     drops.instanceMatrix.needsUpdate = true;
     const game = (G.mode == 'match' || G.mode == 'zombie') && G.phase == 'play';
     shops.forEach((q, i) => {
-      const d = down(i, now),
-        y = d <= 0 ? 99 : d > 0.98 ? 0 : 3.95 * (1 - d);
+      const d = down(i, now);
+      let y;
+      if (d <= 0) {
+        y = 99;
+      } else if (d > 0.98) {
+        y = 0;
+      } else {
+        y = 3.95 * (1 - d);
+      }
+
       for (const p of q.posts) {
         p.y = y;
       }
@@ -542,7 +590,7 @@ export function match() {
     [16, 0, -28],
     [-9, 0, -15],
     [9, 0, 15],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [-20, 13, -15],
     [20, 13, 15],

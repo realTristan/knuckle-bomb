@@ -73,7 +73,7 @@ function chain(b, e, f, sag) {
   b.thing('sea_anchor', f[0], 0, f[2], Math.atan2(f[0] - e[0], f[2] - e[2]) + Math.PI / 2);
 }
 // what is under water of a ship: round, solid, and nothing to blow up
-function keel(m, b, { x, z, len, along }, half, c, line = CREAM) {
+function keel(m, b, { x, z, len, along }, half, c, _line = CREAM) {
   const L = len >> 1,
     P = [],
     ix = [],
@@ -126,7 +126,11 @@ function keel(m, b, { x, z, len, along }, half, c, line = CREAM) {
     ]) {
       const h = half(u) - less;
       if (h >= 0) {
-        along == 'x' ? fix(m, x + u, y, z - h, 1, 1, h * 2 + 1) : fix(m, x - h, y, z + u, h * 2 + 1, 1, 1);
+        if (along == 'x') {
+          fix(m, x + u, y, z - h, 1, 1, h * 2 + 1);
+        } else {
+          fix(m, x - h, y, z + u, h * 2 + 1, 1, 1);
+        }
       }
     }
   }
@@ -145,7 +149,13 @@ const ragged = (x, z) => {
 };
 function sand(x, z) {
   const e = ragged(x, z);
-  return e < 9 ? 6 : e < 13.4 ? 6 - (e - 9) * 0.4 : Math.max(0, 4.24 - (e - 13.4) * 0.78);
+  if (e < 9) {
+    return 6;
+  }
+  if (e < 13.4) {
+    return 6 - (e - 9) * 0.4;
+  }
+  return Math.max(0, 4.24 - (e - 13.4) * 0.78);
 }
 const RING = { x: 0, z: -1 };
 function island(P, m, b) {
@@ -221,7 +231,7 @@ function island(P, m, b) {
     [-1.9, -1.75, CYAN],
     [2.1, -2.1, PINK],
     [-3.2, 0.9, YEL],
-  ]) {
+  ] as [number, number, string][]) {
     b.thing('sea_gems', X + x + 0.3, 6, Z + z + 0.15, x, 1, c);
   }
 
@@ -302,7 +312,7 @@ function island(P, m, b) {
     [5.5, -10, PINK, 0.3, 'board'],
     [-11.3, -3.2, CYAN, 1.9, 'bitten'],
     [3.6, 11.3, YEL, 2.8, 'board'],
-  ]) {
+  ] as [number, number, string, number, string][]) {
     const y = sand(x, z);
     b.thing('sea_' + name, x, y, z, [0, a + Math.PI, 0.1], 1, c1);
     m.posts.push({ x, z, r: 0.4, y, h: y + 2.8 });
@@ -315,7 +325,7 @@ function island(P, m, b) {
     [10.3, 3.8, '#ff6f61', 0.4],
     [-9.8, 6, '#4fa3e0', 1.2],
     [-3, 12, '#35c46a', 2],
-  ]) {
+  ] as [number, number, string, number][]) {
     tilt.setFromUnitVectors(
       V(0, 1, 0),
       V(sand(x - 0.7, z) - sand(x + 0.7, z), 1.4, sand(x, z - 0.7) - sand(x, z + 0.7)).normalize(),
@@ -343,8 +353,27 @@ function galleon(P, m, b) {
       deck: 4,
       rail: 6,
       top: '#7a3f28',
-      shape: (t) => (t > 0.5 ? Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2)) : t < -0.8 ? 0.8 : 1),
-      side: (y) => (y == 0 ? '#5a2d22' : y == 2 ? YEL : y == 3 ? '#a8623a' : '#8a4a30'),
+      shape: (t) => {
+        if (t > 0.5) {
+          return Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.54) ** 2));
+        }
+        if (t < -0.8) {
+          return 0.8;
+        }
+        return 1;
+      },
+      side: (y) => {
+        if (y == 0) {
+          return '#5a2d22';
+        }
+        if (y == 2) {
+          return YEL;
+        }
+        if (y == 3) {
+          return '#a8623a';
+        }
+        return '#8a4a30';
+      },
       planks: plank,
     });
   // the captain's cabin with the poop deck on top, and a raised bow
@@ -429,13 +458,15 @@ function galleon(P, m, b) {
     const face = ['.#######.', '#########', '#..###..#', '#..###..#', '####.####', '.#######.', '..#.#.#..'];
     for (let j = 0; j < 7; j++) {
       for (let k = -wide + 1; k < wide; k++) {
-        s.set(
-          x + 1,
-          top - 8 - j,
-          z + k,
-          wide == 5 && face[j][k + 4] == '#' ? '#3a2a55' : j % 3 == 2 ? '#ff6f61' : CREAM,
-          { glass: 1 },
-        );
+        let colour2;
+        if (wide == 5 && face[j][k + 4] == '#') {
+          colour2 = '#3a2a55';
+        } else if (j % 3 == 2) {
+          colour2 = '#ff6f61';
+        } else {
+          colour2 = CREAM;
+        }
+        s.set(x + 1, top - 8 - j, z + k, colour2, { glass: 1 });
       }
     }
     fix(m, x, 5 + LINE, z, 1, top - 5, 1);
@@ -472,7 +503,19 @@ function fisher(P, m, b) {
   // the wheelhouse
   h.fill(1, 2, -2, 6, 5, 5, (i, j, k) => {
     const e = i == 0 || i == 5 || k == 0 || k == 4;
-    return j == 4 ? '#e8433f' : !e ? null : j == 2 && (i % 5 ? i % 2 : k % 2) ? null : j == 3 ? '#ffb52e' : CREAM;
+    if (j == 4) {
+      return '#e8433f';
+    }
+    if (!e) {
+      return null;
+    }
+    if (j == 2 && (i % 5 ? i % 2 : k % 2)) {
+      return null;
+    }
+    if (j == 3) {
+      return '#ffb52e';
+    }
+    return CREAM;
   });
   for (let i = 1; i < 5; i++) {
     for (const k of [-2, 2]) {
@@ -527,7 +570,19 @@ function yacht(P, m, b) {
   // the saloon: glass all round, its roof is a landing place
   y.fill(-7, 2, -3, 13, 4, 7, (i, j, k) => {
     const e = i == 0 || i == 12 || k == 0 || k == 6;
-    return j == 3 ? (e ? PINK : '#f4f7ff') : !e ? null : j == 0 || (i % 4 == 0 && k % 6 == 0) ? '#ffffff' : null;
+    if (j == 3) {
+      if (e) {
+        return PINK;
+      }
+      return '#f4f7ff';
+    }
+    if (!e) {
+      return null;
+    }
+    if (j == 0 || (i % 4 == 0 && k % 6 == 0)) {
+      return '#ffffff';
+    }
+    return null;
   });
   for (let i = 1; i < 12; i++) {
     for (const v of [-3, 3]) {
@@ -552,7 +607,15 @@ function yacht(P, m, b) {
   rise(s, 33, 2, 11, 4, 2, 's', 1, () => CREAM);
   y.fill(-3, 2, 0, 2, 1, 1, '#ff8ac0');
   // a pool on the bow, chairs, a bar at the stern
-  y.fill(7, 2, -1, 3, 1, 3, (i, j, k) => (i == 1 && k == 1 ? '#37d3f5' : i % 2 || k % 2 ? '#37d3f5' : '#ffffff'));
+  y.fill(7, 2, -1, 3, 1, 3, (i, j, k) => {
+    if (i == 1 && k == 1) {
+      return '#37d3f5';
+    }
+    if (i % 2 || k % 2) {
+      return '#37d3f5';
+    }
+    return '#ffffff';
+  });
   y.fill(-13, 2, -3, 1, 2, 3, (i, j) => (j ? '#ffffff' : PINK));
   for (const v of [-4, 4]) {
     for (const u of [-10, 2]) {
@@ -611,18 +674,17 @@ function wreck(P, m, b) {
         if (w > 5.8 && hash(4, x * 9 + z) < 0.35) {
           continue;
         }
-        s.set(
-          x,
-          y,
-          z,
-          y < 4
-            ? ['#5f8f76', '#6da383'][y & 1]
-            : w > 5.8
-              ? CREAM
-              : deck
-                ? ['#b98a5c', '#a87a4e'][Math.abs(v) % 2]
-                : RUST[(y * 2 + ((x + z + 99) >> 2)) & 3],
-        );
+        let colour3;
+        if (y < 4) {
+          colour3 = ['#5f8f76', '#6da383'][y & 1];
+        } else if (w > 5.8) {
+          colour3 = CREAM;
+        } else if (deck) {
+          colour3 = ['#b98a5c', '#a87a4e'][Math.abs(v) % 2];
+        } else {
+          colour3 = RUST[(y * 2 + ((x + z + 99) >> 2)) & 3];
+        }
+        s.set(x, y, z, colour3);
       }
     }
   }
@@ -631,12 +693,15 @@ function wreck(P, m, b) {
     for (let x = -1; x < 2; x++) {
       for (let z = -1; z < 2; z++) {
         if (x || z) {
-          s.set(
-            Math.round(X + 15 * c - 6 * d - j * d * 0.8) + x,
-            Math.round(15 * d + 5 * c - 2.2) + j,
-            Z + z,
-            j == 4 ? CREAM : j > 4 ? INK : '#e8433f',
-          );
+          let colour4;
+          if (j == 4) {
+            colour4 = CREAM;
+          } else if (j > 4) {
+            colour4 = INK;
+          } else {
+            colour4 = '#e8433f';
+          }
+          s.set(Math.round(X + 15 * c - 6 * d - j * d * 0.8) + x, Math.round(15 * d + 5 * c - 2.2) + j, Z + z, colour4);
         }
       }
     }
@@ -702,7 +767,7 @@ function afar(m) {
     ['sail', 34, 74, CYAN],
     ['fin', -58, -58, 0],
     ['fin', 62, 60, 0],
-  ]) {
+  ] as [string, number, number, string | number][]) {
     const o = thing('sea_' + kind, c, false);
     m.root.add(o);
     far.push({ o, kind, x, z, i: far.length });
@@ -807,13 +872,13 @@ export function match() {
   m.plans = P;
 
   // flags from mast to mast
-  const bunting = [PINK, YEL, CYAN, '#35c46a'].map((c) => [c, []]);
+  const bunting = [PINK, YEL, CYAN, '#35c46a'].map((c) => [c, []] as [string, number[][]]);
   for (const [a, e, q] of [
     [[-12.5, 23, -30.5], [0, 28, -1], 4],
     [[1.5, 25, -30.5], [33, 17.3, -36.5], 4],
     [[0, 28, -1], [32.5, 11, 21.5], 3],
     [[0, 28, -1], [-32.5, 18.8, 13.5], 3],
-  ]) {
+  ] as [number[], number[], number][]) {
     b.rope('#fff6e6', 0.06, a, e, q, 8);
     for (let i = 1; i < 15; i++) {
       const t = i / 15;
@@ -866,7 +931,7 @@ export function match() {
     [-32.5, 5, 36],
     [-34.2, 5, -1],
     [30, 5, -8],
-  ].map((p) => spot(...p));
+  ].map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = [
     [4.5, 9, -28.3],
     [-18, 13, -30.5],
@@ -906,7 +971,10 @@ export function match() {
   };
   // rounds on the water, for the bots: one round the island, one along the edge, one through the gaps in the west
   const round = (r, n) =>
-    Array.from({ length: n }, (_, i) => [Math.cos((i / n) * 6.283) * r, Math.sin((i / n) * 6.283) * r]);
+    Array.from(
+      { length: n },
+      (_, i) => [Math.cos((i / n) * 6.283) * r, Math.sin((i / n) * 6.283) * r] as [number, number],
+    );
   m.lanes = [
     round(21.6, 16),
     [
@@ -962,34 +1030,47 @@ export function duel() {
         if (!side && !end) {
           continue;
         }
-        const c = side ? (z < 0 ? -1 - z : z) : x < 0 ? -1 - x : x,
-          hot = z >= 0;
-        wall.set(
-          x,
-          y,
-          z,
-          y == LID - 1
-            ? YEL
-            : y == 4
-              ? CREAM
-              : y < 4
-                ? '#3f8fa8'
-                : (side && end) || c % 7 == 6
-                  ? CREAM
-                  : y == 9 || y == 10
-                    ? c % 7 == 3
-                      ? '#8ff0ff'
-                      : hot
-                        ? '#e0506f'
-                        : '#2f78c4'
-                    : hot
-                      ? '#ff6f88'
-                      : '#3f8fe0',
-        );
+        let c;
+        if (side) {
+          if (z < 0) {
+            c = -1 - z;
+          } else {
+            c = z;
+          }
+        } else if (x < 0) {
+          c = -1 - x;
+        } else {
+          c = x;
+        }
+        const hot = z >= 0;
+
+        let colour5;
+        if (y == LID - 1) {
+          colour5 = YEL;
+        } else if (y == 4) {
+          colour5 = CREAM;
+        } else if (y < 4) {
+          colour5 = '#3f8fa8';
+        } else if ((side && end) || c % 7 == 6) {
+          colour5 = CREAM;
+        } else if (y == 9 || y == 10) {
+          if (c % 7 == 3) {
+            colour5 = '#8ff0ff';
+          } else if (hot) {
+            colour5 = '#e0506f';
+          } else {
+            colour5 = '#2f78c4';
+          }
+        } else if (hot) {
+          colour5 = '#ff6f88';
+        } else {
+          colour5 = '#3f8fe0';
+        }
+        wall.set(x, y, z, colour5);
       }
     }
   }
-  const both = (x, y, z, w, h, d, c, o = {}) => {
+  const both = (x, y, z, w, h, d, c, o: { bx?: number; bz?: number; [more: string]: any } = {}) => {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < d; k++) {
         for (let i = 0; i < w; i++) {
@@ -1032,7 +1113,15 @@ export function duel() {
   }
   // cover on it: a shield in front of the start, boxes, boats turned over
   const grin = ['..YYYY..', '.YY..YY.', '.Y....Y.'];
-  both(-4, 5, 16, 8, 4, 1, (i, j) => (j == 3 ? CREAM : grin[j][i] == 'Y' ? YEL : HOT));
+  both(-4, 5, 16, 8, 4, 1, (i, j) => {
+    if (j == 3) {
+      return CREAM;
+    }
+    if (grin[j][i] == 'Y') {
+      return YEL;
+    }
+    return HOT;
+  });
   both(7, 5, 16, 2, 2, 2, (i, j) => (j ? MILD : '#d9a866'));
   both(-10, 5, 17, 2, 3, 2, (i, j) => (j == 2 ? CREAM : HOT));
   both(-15, 5, 12, 3, 3, 1, capped(HOT, 2));

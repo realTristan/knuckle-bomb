@@ -110,32 +110,52 @@ function next(mode) {
     return 'den';
   }
   const room = G.net?.busy,
-    suits = (id) => mode != 'match' || fits(G.variants.kindNow(), id),
-    want = room
-      ? G.net.map
-      : mode == 'match'
-        ? G.maps.match
-        : mode == 'duel'
-          ? G.maps.duel
-          : mode == 'horror'
-            ? G.maps.horror
-            : mode == 'zombie'
-              ? G.maps.zombie
-              : '';
+    suits = (id) => mode != 'match' || fits(G.variants.kindNow(), id);
+  let want;
+  if (room) {
+    want = G.net.map;
+  } else if (mode == 'match') {
+    want = G.maps.match;
+  } else if (mode == 'duel') {
+    want = G.maps.duel;
+  } else if (mode == 'horror') {
+    want = G.maps.horror;
+  } else if (mode == 'zombie') {
+    want = G.maps.zombie;
+  } else {
+    want = '';
+  }
+
   // Zombies only ever come out on their own maps
   if (mode == 'zombie') {
     if (ZOMBIES.includes(want)) {
       return want;
     }
     const z = ZOMBIES.filter((id) => !room || got[id]);
-    return pick(z.length > 1 ? z.filter((id) => id != last) : z.length ? z : [ZOMBIE]);
+    let choice;
+    if (z.length > 1) {
+      choice = z.filter((id) => id != last);
+    } else if (z.length) {
+      choice = z;
+    } else {
+      choice = [ZOMBIE];
+    }
+    return pick(choice);
   }
   if (known(want) && suits(want)) {
     return want;
   }
   // the maps made for Horror only come up by themselves there
   const l = (mode == 'horror' ? HORRORS : DRAW).filter((id) => suits(id) && (!room || got[id]));
-  return pick(l.length > 1 ? l.filter((id) => id != last) : l.length ? l : [HORROR]);
+  let choice2;
+  if (l.length > 1) {
+    choice2 = l.filter((id) => id != last);
+  } else if (l.length) {
+    choice2 = l;
+  } else {
+    choice2 = [HORROR];
+  }
+  return pick(choice2);
 }
 
 G.maps = {

@@ -29,7 +29,7 @@ function gallery() {
     [-90, CORAL],
     [-80, MINT],
     [-70, SUN],
-  ]) {
+  ] as [number, string][]) {
     s.fill(x, 3, -86, 9, 1, 1, (i) => SLAT[i % 2]);
     s.fill(x, 4, -86, 9, 1, 1, c);
   }
@@ -42,7 +42,7 @@ function gallery() {
     [-65, 6, MINT],
     [-58, 6, CORAL],
     [-51, 5, SUN],
-  ]) {
+  ] as [number, number, string][]) {
     s.fill(-86, 3, z, 1, 1, d, (i, j, k) => SLAT[k % 2]);
     s.fill(-86, 4, z, 1, 1, d, c);
   }
@@ -79,7 +79,15 @@ function court() {
   // the mall stop: a platform on each side
   for (const z of [-75, -67]) {
     const h = z == -75 ? 2 : 1,
-      c = (i, j, k) => (k == (z == -75 ? h - 1 : 0) ? SUN : i % 3 ? SHELL : CORAL);
+      c = (i, j, k) => {
+        if (k == (z == -75 ? h - 1 : 0)) {
+          return SUN;
+        }
+        if (i % 3) {
+          return SHELL;
+        }
+        return CORAL;
+      };
     s.fill(-76, 0, z, 12, 1, h, c);
     rise(s, -78, 0, z, 2, h, 'e', 2, () => CORAL);
     rise(s, -64, 0, z, 2, h, 'w', 2, () => CORAL);
@@ -293,7 +301,7 @@ export default {
       [-84.8, -55.5, 1.4, 18, '#b9708c'],
       [-76, -83.4, 28, 1.4, '#b9708c'],
       [-56.5, -52, 2.6, 3, CORAL],
-    ]) {
+    ] as [number, number, number, number, string][]) {
       flat(g, c, w, d, x, z, 0.02);
     }
     // floors of the shops
@@ -301,14 +309,14 @@ export default {
       [-90, '#d99aa8'],
       [-80, '#8fc7b4'],
       [-70, '#e0bd7c'],
-    ]) {
+    ] as [number, string][]) {
       flat(g, c, 9, 7, x + 4.5, -88.5, 0.022);
     }
     for (const [z, d, c] of [
       [-65, 6, '#8fc7b4'],
       [-58, 6, '#d99aa8'],
       [-51, 5, '#e0bd7c'],
-    ]) {
+    ] as [number, number, string][]) {
       flat(g, c, 6, d, -89, z + d / 2, 0.022);
     }
 
@@ -512,14 +520,14 @@ export default {
       [-85.5, '#c45c86'],
       [-75.5, '#4f9f8c'],
       [-65.5, '#b98a3e'],
-    ]) {
+    ] as [number, string][]) {
       lights.box(c, 9, 2.9, 0.04, x, 1.75, -91.83, 0);
     }
     for (const [z, d, c] of [
       [-62, 6, '#4f9f8c'],
       [-55, 6, '#c45c86'],
       [-48.5, 5, '#b98a3e'],
-    ]) {
+    ] as [number, number, string][]) {
       lights.box(c, 0.04, 2.9, d, -91.83, 1.75, z, 0);
     }
 
@@ -619,8 +627,18 @@ export default {
     b.box(IRON, 3.6, 0.2, 2.6, cx, 0.1, cz, 0.04);
     b.box(IRON, 3.6, 0.14, 2.6, cx, 2.7, cz, 0.04);
     for (let i = 0; i <= 8; i++) {
-      const x = cx - 1.7 + i * 0.425,
-        out = i > 2 && i < 6 ? (i == 4 ? 1 : 0.65) : 0;
+      const x = cx - 1.7 + i * 0.425;
+      let out;
+      if (i > 2 && i < 6) {
+        if (i == 4) {
+          out = 1;
+        } else {
+          out = 0.65;
+        }
+      } else {
+        out = 0;
+      }
+
       if (out) {
         b.beam(STEEL, 0.05, [x, 0.2, cz + 1.2], [x + (i - 4) * 0.5, 1.3, cz + 1.2 + out * 1.3], 0.02, 5);
         b.beam(
@@ -720,7 +738,7 @@ export default {
       [-90.4, -57.2, 1.57, 1, MINT],
       [-90.4, -53.8, 1.9, 0, SUN],
       [-89, -57.4, 1.2, 2, HOT],
-    ]) {
+    ] as [number, number, number, number, string][]) {
       dummy(b, x, 0, z, q, up, c);
       post(x, z, 0.35, 2.4);
     }
@@ -858,7 +876,7 @@ export default {
     for (const [x, z, q, up, c] of [
       [FX + 3.6, FZ + 3.5, 0.8, 2, CORAL],
       [FX - 6.8, FZ + 6.5, 2.4, 1, null],
-    ]) {
+    ] as [number, number, number, number, string | null][]) {
       dummy(b, x, 0, z, q, up, c);
       post(x, z, 0.35, 2.4);
     }
@@ -901,7 +919,7 @@ export default {
       [-77, CORAL, '50'],
       [-70.5, SUN, 'SALE'],
       [-82.5, MINT, '70'],
-    ]) {
+    ] as [number, string, string][]) {
       const k = new Batch(),
         u = t.length > 2 ? 0.14 : 0.24;
       k.box(c, t.length * 0.5 + 0.9, 1.3, 0.08, 0, 0, 0, 0.04);

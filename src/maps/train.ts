@@ -19,7 +19,6 @@ import {
   INK,
   YEL,
   CREAM,
-  PINK,
   CYAN,
   WAIT,
 } from '../world/build.ts';
@@ -219,7 +218,15 @@ function stepWagons(m) {
     }
     solidify(w, a < SHAKE);
     // off to a siding and falling behind, later up from behind again
-    const k = a < SHAKE ? 0 : a < BACK ? Math.min(1, (a - SHAKE) / 4) : 1 - (a - BACK) / (END - BACK);
+    let k;
+    if (a < SHAKE) {
+      k = 0;
+    } else if (a < BACK) {
+      k = Math.min(1, (a - SHAKE) / 4);
+    } else {
+      k = 1 - (a - BACK) / (END - BACK);
+    }
+
     w.mesh.visible = a < SHAKE + 4 || a >= BACK;
     w.mesh.position.set(-w.side * 12 * Math.min(1, k * 2.5) + (a < SHAKE ? Math.sin(a * 55) * 0.08 : 0), 0, 55 * k * k);
   }
@@ -343,9 +350,15 @@ function boxcar(s, z0, len) {
       }
     }
   }
-  s.fill(x0, 7, z0, 8, 1, len, (i, j, k) =>
-    i == 0 || i == 7 || k == 0 || k == len - 1 ? TRIM : k % 3 ? '#e9c9a0' : '#d9b284',
-  );
+  s.fill(x0, 7, z0, 8, 1, len, (i, j, k) => {
+    if (i == 0 || i == 7 || k == 0 || k == len - 1) {
+      return TRIM;
+    }
+    if (k % 3) {
+      return '#e9c9a0';
+    }
+    return '#d9b284';
+  });
   for (let z = z0 + 3; z < z0 + 7; z++) {
     for (const x of [x0 + 1, x0 + 2]) {
       s.del(x, 7, z);
@@ -624,8 +637,16 @@ export function match() {
       if (told != u.n) {
         told = u.n;
         horn = -1;
-        const I = G.input,
-          key = I?.touch ? 'Slide' : I?.pad ? 'B' : I?.keyOf?.('slide') || 'Shift';
+        const I = G.input;
+        let key;
+        if (I?.touch) {
+          key = 'Slide';
+        } else if (I?.pad) {
+          key = 'B';
+        } else {
+          key = I?.keyOf?.('slide') || 'Shift';
+        }
+
         G.ui?.banner?.('Tunnel', 'Drop down or hold ' + key);
       }
       const beat = u.s < 1.6 ? 0 : 1;
@@ -676,7 +697,7 @@ export function match() {
     [-6, 3, 12],
     [-7, 8, 13],
     [-8, 3, 41],
-  ]).map((p) => spot(...p));
+  ]).map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = both([
     [-7, 8, -28],
     [-7, 8, 19],

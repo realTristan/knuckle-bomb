@@ -2,7 +2,7 @@
 // and a little of it in the play. Only matches: Horror and Zombies have their own night. The host draws it, net.js tells
 // the others. Everything that counts for play comes from G.time, which all pages share.
 import * as THREE from 'three';
-import { G, V, rng, rr } from './core.ts';
+import { G, V, rng } from './core.ts';
 import { TIME, toon, inkMat } from './toon.ts';
 import { U } from './world/build.ts';
 import { below } from './world/water.ts';
@@ -98,7 +98,7 @@ const M4 = new THREE.Matrix4(),
   P = V(),
   S = V(),
   E = new THREE.Euler(),
-  C = new THREE.Color();
+  _C = new THREE.Color();
 
 // ---------- how high the roof is over every square metre, so that nothing falls indoors ----------
 const high = new Uint8Array(N * N);
@@ -140,7 +140,7 @@ function cloudOf(n, mat, order = 3) {
   o.frustumCulled = false;
   o.renderOrder = order;
   o.visible = false;
-  o.most = n;
+  (o as typeof o & { most?: number }).most = n;
   return o;
 }
 const air = (uniforms, vertex, fragment) =>
@@ -343,7 +343,7 @@ function apply() {
   }
   strength(1);
   const env = W.env,
-    f = G.scene.fog;
+    f = G.scene.fog as THREE.Fog;
   W.day();
   env.clouds.visible = !m.stars && !m.night;
   env.clouds.material.color.set('#fff');
@@ -483,7 +483,15 @@ function loop() {
   }
   const p = G.cam.position,
     under = now == 'rain' && p.y + 0.5 < topAt(p.x, p.z);
-  const loud = now == 'sand' ? 0.45 + gustK * 0.55 : under ? 0.55 : 1;
+  let loud;
+  if (now == 'sand') {
+    loud = 0.45 + gustK * 0.55;
+  } else if (under) {
+    loud = 0.55;
+  } else {
+    loud = 1;
+  }
+
   G.audio?.bed?.(BED[now] || placeSound(), loud, under);
 }
 // far off lightning, at the same moment on every page: the flash, and the thunder a beat behind it
@@ -501,6 +509,7 @@ function storm() {
   }
 }
 
+/** Called once by main.ts: builds rain, sand, fog, stars and hangs G.weather on the game. */
 export function init() {
   heights.needsUpdate = true;
   root = new THREE.Group();
@@ -571,6 +580,7 @@ function roll(not?) {
   const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
   return want == 'mix' ? draw(G.mapId, G.world?.map, G.mode, not) : want;
 }
+/** Every new game: clear day, then the host draws the weather. */
 export function reset() {
   now = 'day';
   mapRef = null;
@@ -583,6 +593,7 @@ export function reset() {
   // a mission looks the same on every try
   set(roll());
 }
+/** Every frame: falling things, fog, lightning and the sound bed. */
 export function update() {
   const raw = G.raw || 0,
     t = TIME.value,
@@ -594,7 +605,7 @@ export function update() {
   if (now == 'day' || !playing()) {
     return;
   }
-  const f = G.scene.fog,
+  const f = G.scene.fog as THREE.Fog,
     L = LOOK[now];
   if (!f) {
     return;

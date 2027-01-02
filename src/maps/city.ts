@@ -35,8 +35,23 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   const p = building(name, x0, z0, w, d, h, paint, glass, o);
   for (const [side, off, wide, fl = 0] of o.open) {
     for (let i = 0; i < wide; i++) {
-      const x = side == 'w' ? 0 : side == 'e' ? w - 1 : off + i,
-        z = side == 'n' ? 0 : side == 's' ? d - 1 : off + i;
+      let x;
+      if (side == 'w') {
+        x = 0;
+      } else if (side == 'e') {
+        x = w - 1;
+      } else {
+        x = off + i;
+      }
+      let z;
+      if (side == 'n') {
+        z = 0;
+      } else if (side == 's') {
+        z = d - 1;
+      } else {
+        z = off + i;
+      }
+
       p.del(x0 + x, fl * 5 + (fl ? 3 : 4), z0 + z);
     }
   }
@@ -215,9 +230,18 @@ export function match() {
     }
   }
   tank.fill(-24, 9, -24, 9, 1, 9, '#8d5a3a');
-  tank.fill(-22, 10, -22, 5, 4, 5, (i, j, k) =>
-    i % 4 == 0 && k % 4 == 0 ? null : j == 2 ? CREAM : j == 3 ? '#d9304f' : '#f5547f',
-  );
+  tank.fill(-22, 10, -22, 5, 4, 5, (i, j, k) => {
+    if (i % 4 == 0 && k % 4 == 0) {
+      return null;
+    }
+    if (j == 2) {
+      return CREAM;
+    }
+    if (j == 3) {
+      return '#d9304f';
+    }
+    return '#f5547f';
+  });
   tank.fill(-21, 14, -21, 3, 1, 3, '#d9304f');
   const board = new Plan('board');
   for (const x of [14, 20, 26]) {
@@ -277,7 +301,7 @@ export function match() {
     street.fill(x, 0, z, 6, 2, 1, (i, j) => (j ? CREAM : '#e0a86a'));
   }
   // the bus
-  street.fill(-11, 0, 19, 3, 3, 8, (i, j, k) => (j == 2 ? CREAM : PINK));
+  street.fill(-11, 0, 19, 3, 3, 8, (i, j, _k) => (j == 2 ? CREAM : PINK));
   for (let k = 0; k < 8; k++) {
     for (let i = 0; i < 3; i++) {
       if ((i != 1 || k == 0 || k == 7) && (k % 7 == 0 || k % 2)) {

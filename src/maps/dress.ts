@@ -6,25 +6,9 @@ import { need } from '../things.ts';
 import * as THREE from 'three';
 import { V } from '../core.ts';
 import { Vinyl } from '../world/soft.ts';
-import {
-  blockAt,
-  cellAt,
-  crowd,
-  N,
-  HALF,
-  TALL,
-  STATIC,
-  INK,
-  YEL,
-  CREAM,
-  PINK,
-  CYAN,
-  mats,
-  hash,
-} from '../world/build.ts';
+import { blockAt, cellAt, crowd, HALF, TALL, STATIC, INK, YEL, CREAM, PINK, CYAN, mats, hash } from '../world/build.ts';
 
-const DARK = '#3b2b66',
-  RED = '#e8333f',
+const RED = '#e8333f',
   LEAF = ['#2f9e57', '#47bd6a', '#237a47'];
 const soft = (b, c, w, h, d, x, y, z, ink = 0.035, rz = 0) =>
   b.cushion(c, w, h, d, x, y, z, { r: 0.06, puff: 0.015, ink, seg: 3, rz });
@@ -387,7 +371,7 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
       if (name) {
         const o = crowd(
           name,
-          places.map((p) => [0, 0, 0]),
+          places.map((_p) => [0, 0, 0]),
         );
         parts.push(o, ...o.children);
         for (const t of parts) {
@@ -425,7 +409,7 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
           }
         };
         show(1);
-        const hold = p.hold.map((h) => blockAt(m, ...h)).filter((id) => id >= 0);
+        const hold = p.hold.map((h) => blockAt(m, ...(h as [number, number, number]))).filter((id) => id >= 0);
         // the world shrinks and grows `obj` when the blocks in `hold` go and come back
         const scale = {
           x: 1,

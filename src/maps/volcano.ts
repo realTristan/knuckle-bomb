@@ -15,7 +15,6 @@ import {
   INK,
   YEL,
   CREAM,
-  PINK,
   CYAN,
   WAIT,
 } from '../world/build.ts';
@@ -377,7 +376,15 @@ export function match() {
     sea.visible = y > 0;
     sea.position.y = y + Math.sin(t * 1.4) * 0.04;
     const w = live ? WARNS.findIndex(([a, e]) => s >= a && s < e) : -1;
-    glow.color.set(w >= 0 && Math.sin(t * 14) > 0 ? '#ff3b3b' : y > 0 ? '#ff9a2e' : '#4a2438');
+    let colour;
+    if (w >= 0 && Math.sin(t * 14) > 0) {
+      colour = '#ff3b3b';
+    } else if (y > 0) {
+      colour = '#ff9a2e';
+    } else {
+      colour = '#4a2438';
+    }
+    glow.color.set(colour);
     const key = w < 0 ? -1 : Math.floor(G.time / CYCLE) * 2 + w;
     // banners are hidden while out, so say it again on coming back
     const alive = !!G.players.get(G.me)?.alive;
@@ -409,7 +416,7 @@ export function match() {
     [-23, 5, 2],
     [-23, 10, 0],
     [-24, 10, -24],
-  ]).map((p) => spot(...p));
+  ]).map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = both([
     [-11, 0, -26],
     [-23, 10, -3],

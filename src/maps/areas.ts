@@ -31,7 +31,7 @@ const WALLS = [
   ['s', 'sw', 'z', -45, 44, 92],
   ['s', 'se', 'z', 44, 44, 92],
   ['e', 'se', 'x', 44, 44, 92],
-];
+] as [number | string, string, string, number, number, number][];
 // middle: area 0 with its doors { w, n, s, e }, far: the doors towards the corners as [low side, high side].
 // list: the files of the others, each with its plot `at`. The place in the list is the number of the area
 export function plot(
@@ -78,11 +78,23 @@ export function makeAreas(AREAS, BARS, { wall: WALL = 3 } = {}) {
         const [x0, z0, x1, z1] = AREAS[me].box,
           x = w.axis == 'x' ? s + DOOR / 2 : w.at + 0.5,
           z = w.axis == 'x' ? w.at + 0.5 : s + DOOR / 2;
+        let choice;
+        if (w.axis == 'x') {
+          if ((z0 + z1) / 2 > z) {
+            choice = Math.PI;
+          } else {
+            choice = 0;
+          }
+        } else if ((x0 + x1) / 2 > x) {
+          choice = -Math.PI / 2;
+        } else {
+          choice = Math.PI / 2;
+        }
         AREAS[me].gates.push({
           x,
           z,
           w: DOOR,
-          yaw: w.axis == 'x' ? ((z0 + z1) / 2 > z ? Math.PI : 0) : (x0 + x1) / 2 > x ? -Math.PI / 2 : Math.PI / 2,
+          yaw: choice,
           to,
         });
       }
@@ -250,12 +262,12 @@ export function furnish(m, AREAS, { far, glow, tools }) {
       all = new Box3();
     root.updateMatrixWorld(true);
     for (const o of root.children) {
-      if (o.visible && !o.isLight) {
+      if (o.visible && !(o as THREE.Light).isLight) {
         if (all.setFromObject(o).getBoundingSphere(size).radius < 3) {
           thin.push(o);
         } else {
           o.traverse((q) => {
-            if (q.isMesh && q.material == mats.ink) {
+            if ((q as THREE.Mesh).isMesh && (q as THREE.Mesh).material == mats.ink) {
               thin.push(q);
             }
           });

@@ -20,6 +20,7 @@ const USUAL = {
   glass: ['#ffe27a', '#8ff0ff'],
 };
 
+/** Builds the duel arena of a map. */
 export const duel = () => arena({ kind: 'duel' });
 
 // o.skin: other colours, as above. mid: three for the stand in the middle, tiles: [floor, south, north, ring, disc]
@@ -43,15 +44,37 @@ export function arena(o) {
         if (!side && !end) {
           continue;
         }
-        const c = side ? (z < 0 ? -1 - z : z) : x < 0 ? -1 - x : x,
-          post = c % 6 == 5 || (side && end);
-        wall.set(x, y, z, y == WALL - 1 || y == 0 ? CREAM : y == 1 ? INK : post ? CREAM : SKIN.wall[z < 0 ? 1 : 0]);
+        let c;
+        if (side) {
+          if (z < 0) {
+            c = -1 - z;
+          } else {
+            c = z;
+          }
+        } else if (x < 0) {
+          c = -1 - x;
+        } else {
+          c = x;
+        }
+        const post = c % 6 == 5 || (side && end);
+
+        let colour2;
+        if (y == WALL - 1 || y == 0) {
+          colour2 = CREAM;
+        } else if (y == 1) {
+          colour2 = INK;
+        } else if (post) {
+          colour2 = CREAM;
+        } else {
+          colour2 = SKIN.wall[z < 0 ? 1 : 0];
+        }
+        wall.set(x, y, z, colour2);
       }
     }
   }
 
   const cover = new Plan('cover');
-  const both = (x, y, z, w, h, d, c, o = {}) => {
+  const both = (x, y, z, w, h, d, c, o: { bx?: number; bz?: number; [more: string]: any } = {}) => {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < d; k++) {
         for (let i = 0; i < w; i++) {
@@ -80,7 +103,15 @@ export function arena(o) {
   // middle: a stand you can run through, with a stub on top so nobody owns it
   both(-4, 0, 2, 8, 3, 1, (i) => (i % 7 ? MID[0] : INK));
   hole(-1, 1, 2, 2, 2, 1);
-  both(-4, 3, 0, 8, 1, 3, (i, j, k) => (k == 2 ? CREAM : (i + k) % 2 ? MID[1] : MID[2]));
+  both(-4, 3, 0, 8, 1, 3, (i, j, k) => {
+    if (k == 2) {
+      return CREAM;
+    }
+    if ((i + k) % 2) {
+      return MID[1];
+    }
+    return MID[2];
+  });
   both(-1, 4, 0, 2, 2, 1, (i, j) => (j ? CREAM : '#ee2f78'));
   // the way up, solid underneath
   for (let i = 0; i < 4; i++) {
@@ -93,7 +124,15 @@ export function arena(o) {
   // in front of the spawn: a shield, and a gate on the right of it
   // with a banana grin on it, as that is what you look at during the countdown
   const grin = ['..YYYY..', '.YY..YY.', '.Y....Y.'];
-  both(-4, 0, 15, 8, 4, 1, (i, j) => (j == 3 ? CREAM : grin[j][i] == 'Y' ? YEL : SKIN.shield));
+  both(-4, 0, 15, 8, 4, 1, (i, j) => {
+    if (j == 3) {
+      return CREAM;
+    }
+    if (grin[j][i] == 'Y') {
+      return YEL;
+    }
+    return SKIN.shield;
+  });
   both(4, 3, 15, 3, 1, 1, CREAM);
   both(7, 0, 15, 1, 5, 1, capped(SKIN.shield, 4));
   (o.cover || usual)(both, hole, capped, SKIN);

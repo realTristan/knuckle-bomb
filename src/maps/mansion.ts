@@ -87,7 +87,15 @@ function skin(x, y, z) {
   }
   return SIDING[(y + ((x + z + 90) >> 3)) % 3];
 }
-const paper = (x, y, z) => (y < 5 ? stone(x, y, z) : y % 5 == 0 ? DARK : PAPER[((y / 5) | 0) % 4][(x + z + 100) & 1]);
+const paper = (x, y, z) => {
+  if (y < 5) {
+    return stone(x, y, z);
+  }
+  if (y % 5 == 0) {
+    return DARK;
+  }
+  return PAPER[((y / 5) | 0) % 4][(x + z + 100) & 1];
+};
 
 // ---------- the house itself: it never breaks. Returns the plan
 function shell() {
@@ -208,7 +216,7 @@ function inner() {
     for (const [s, x] of [
       [a, -5],
       [b, 4],
-    ]) {
+    ] as [any, number][]) {
       box(s, x, y, -19, 1, 4, 23, paper);
       cut(s, x, y, -2, 1, 4, 4);
       cut(s, x, y, -17, 1, 4, 4);
@@ -249,7 +257,15 @@ function stacks() {
     [-2, -11],
     [1, -5],
   ]) {
-    box(r, x, 0, z, 1, 3, 3, (i, y, k) => (y == 1 && k & 1 ? '#3f8a5c' : y & 1 ? '#6d4434' : WOOD));
+    box(r, x, 0, z, 1, 3, 3, (i, y, k) => {
+      if (y == 1 && k & 1) {
+        return '#3f8a5c';
+      }
+      if (y & 1) {
+        return '#6d4434';
+      }
+      return WOOD;
+    });
   }
   return [s, r];
 }
@@ -294,7 +310,7 @@ function garden() {
   box(o, -29, 0, -29, 7, 4, 7, (x, y, z) =>
     x == -29 || x == -23 || z == -29 || z == -23 ? BOARD[(x + z + 90) % 3] : null,
   );
-  box(o, -29, 4, -29, 7, 1, 7, (x, y, z) => ROOF[(x + 90) % 3]);
+  box(o, -29, 4, -29, 7, 1, 7, (x, _y, _z) => ROOF[(x + 90) % 3]);
   cut(o, -23, 0, -28, 1, 4, 3);
   cut(o, -28, 0, -23, 3, 4, 1);
   // the glass house
@@ -372,7 +388,15 @@ function bookcase(b, m, x, y, z, w, h, d, ry) {
 }
 function table(b, m, x, y, z, w, d) {
   fix(m, x, y, z, w, 1, d);
-  b.thing(w > 2 ? 'shared_table_big' : w > 1 ? 'shared_table' : 'shared_table_small', x + w / 2, y, z + d / 2);
+  let colour2;
+  if (w > 2) {
+    colour2 = 'shared_table_big';
+  } else if (w > 1) {
+    colour2 = 'shared_table';
+  } else {
+    colour2 = 'shared_table_small';
+  }
+  b.thing(colour2, x + w / 2, y, z + d / 2);
   // the top of a table is at 1.02
   for (let i = 0; i < 3; i++) {
     b.thing('extra_candle', x + w / 2 + (i - 1) * w * 0.28, y + 1.02, z + d / 2, (i - 1) * 0.4, i == 1 ? 1.5 : 1);
@@ -384,7 +408,15 @@ function bed(b, m, x, y, z, w, d, c, ry) {
 }
 function barrel(b, m, x, y, z) {
   // the tap towards the room
-  b.thing('shared_cask', x, y, z, Math.abs(x) > 10 ? -Math.sign(x) * H : z > 0 ? Math.PI : 0);
+  let colour3;
+  if (Math.abs(x) > 10) {
+    colour3 = -Math.sign(x) * H;
+  } else if (z > 0) {
+    colour3 = Math.PI;
+  } else {
+    colour3 = 0;
+  }
+  b.thing('shared_cask', x, y, z, colour3);
   m.posts.push({ x, z, r: 0.66, h: y + 1.4, y });
 }
 // places to hide in, made to stand inside: nothing of them is solid
@@ -436,7 +468,7 @@ const SECRETS = [
   ['z', -10, 4, 5, 'fire'],
   ['x', -10, -8, 10, 'books'],
   ['z', -10, 4, 0, 'wine'],
-];
+] as [string, number, number, number, string][];
 function secrets(m) {
   return SECRETS.map(([along, at, wall, y, kind]) => {
     const ax = along == 'x',
@@ -544,7 +576,11 @@ function pushed(q) {
     }
     best = d;
     if (!q.a || q.a < 0.05) {
-      q.side = (q.ax ? off > 0 : off < 0) ? 1 : -1;
+      if (q.ax ? off > 0 : off < 0) {
+        q.side = 1;
+      } else {
+        q.side = -1;
+      }
     }
   }
   return best;
@@ -613,7 +649,7 @@ const LAMPS = [
   [0, 8.2, 6.5, '#ffc45c'],
   [22, 3.6, -15, '#9dffcf'],
   [-14.6, 6, -2.5, '#ff9a3c', 'fire'],
-];
+] as [number, number, number, string, string?][];
 function lamps(m, b) {
   const mat = new MeshBasicMaterial({ vertexColors: true });
   m.own.push(mat);
@@ -625,14 +661,24 @@ function lamps(m, b) {
       m.posts.push({ x, z, r: 0.22, h: 4 });
     } else if (!k) {
       // the chain, and the shade. The ballroom has its chandelier
-      const top = y < 4 ? 4 : y < 9 ? 9 : y < 14 ? 14 : 24;
+      let top;
+      if (y < 4) {
+        top = 4;
+      } else if (y < 9) {
+        top = 9;
+      } else if (y < 14) {
+        top = 14;
+      } else {
+        top = 24;
+      }
+
       if (i != 3) {
         b.beam(IRON, 0.03, [x, top, z], [x, y + 0.3, z], 0, 4);
         b.cyl(IRON, 0.12, 0.45, 0.3, x, y + 0.24, z, 0.035, 10);
       }
     }
     const bulb = i == 3 || k ? null : loose(m, (q) => q.ball(c, 0.18, 0, 0, 0, 0, 1.2, 8), x, y, z, mat);
-    const p = V(x, y, z);
+    const p: THREE.Vector3 & { c?: any; k?: any } = V(x, y, z);
     p.c = c;
     if (k) {
       p.k = k;
@@ -1449,19 +1495,21 @@ export function match() {
     move(t, dt);
     dark(t);
   };
-  m.spawns = SPAWNS.map((p) => spot(...p));
+  m.spawns = SPAWNS.map((p) => spot(...(p as [number, number, number, number?])));
   m.crates = CRATES.map((p) => V(...p));
   m.things = THINGS.map((p) => V(...p));
   m.spots = { banana: V(0, 0, 13), power: POWER.map((p) => V(...p)) };
   // what the runners can work on
-  m.jobs = [
-    ['gen', -15, 0, -7, H],
-    ['valve', -15.2, 5, -18, H],
-    ['fuse', 15.2, 5, -15.5, -H],
-    ['bell', 0, 10, -18.3, 0],
-    ['wires', -15.2, 15, -9, H],
-    ['valve', 15, 0, -8, -H],
-  ].map(([k, x, y, z, yaw]) => ({ p: V(x, y, z), k, yaw }));
+  m.jobs = (
+    [
+      ['gen', -15, 0, -7, H],
+      ['valve', -15.2, 5, -18, H],
+      ['fuse', 15.2, 5, -15.5, -H],
+      ['bell', 0, 10, -18.3, 0],
+      ['wires', -15.2, 15, -9, H],
+      ['valve', 15, 0, -8, -H],
+    ] as [string, number, number, number, number][]
+  ).map(([k, x, y, z, yaw]) => ({ p: V(x, y, z), k, yaw }));
   m.lairs = [V(0, 5, -11), V(9, 5, -8), V(-9, 0, -7), V(-8, 15, -9)];
   return m;
 }

@@ -42,7 +42,17 @@ function house() {
         const c = ex ? z - Z0 : x - X0,
           end = ex && ez;
         const glass = !end && y < 15 && (y % 5 == 1 || y % 5 == 2) && (c % 4 == 1 || c % 4 == 2);
-        s.set(x, y, z, y == 15 ? WHITE : glass ? PANE : y % 5 == 4 ? TEAL : WHITE, { glass: glass ? 1 : 0 });
+        let colour;
+        if (y == 15) {
+          colour = WHITE;
+        } else if (glass) {
+          colour = PANE;
+        } else if (y % 5 == 4) {
+          colour = TEAL;
+        } else {
+          colour = WHITE;
+        }
+        s.set(x, y, z, colour, { glass: glass ? 1 : 0 });
       }
     }
   }
@@ -83,7 +93,7 @@ function house() {
     [69, 0, 'e'],
     [78, 5, 'w'],
     [69, 10, 'e'],
-  ]) {
+  ] as [number, number, string][]) {
     cut(s, x, y + 4, 78, 5, 1, 3);
     rise(s, x, y, 78, 5, 3, dir, 1, (i) => (i % 2 ? '#7e8aa6' : '#95a1bb'));
   }
@@ -663,7 +673,7 @@ export default {
       [5, 83.6, -1, [69, 72.5, 76]],
       [10, 83.6, -1, [69, 72.5, 76]],
       [10, 68.4, 1, [76]],
-    ]) {
+    ] as [number, number, number, number[]][]) {
       const hold = zs.flatMap((z) => [
         [Math.floor(x), y - 1, Math.floor(z)],
         [Math.floor(x + d), y - 1, Math.floor(z)],

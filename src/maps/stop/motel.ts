@@ -81,7 +81,7 @@ function wings() {
   const s = new Plan('motel');
   // ---------- the west wing
   for (const x of [-92, -87]) {
-    s.fill(x, 0, -36, 1, 9, 42, (i, j, k) => (j == 4 ? TILE : coral(x, j)));
+    s.fill(x, 0, -36, 1, 9, 42, (i, j, _k) => (j == 4 ? TILE : coral(x, j)));
   }
   for (const z of [-36, 5]) {
     s.fill(-91, 0, z, 4, 9, 1, (i, j) => (j == 4 ? TILE : coral(i, j)));
@@ -123,7 +123,7 @@ function wings() {
   for (const x of [-83, -77]) {
     s.fill(x, 0, -35, 1, 8, 4, TILE);
   }
-  s.fill(-68, 0, -35, 1, 9, 4, (i, j, k) => (j == 4 ? TILE : coral(-68, j)));
+  s.fill(-68, 0, -35, 1, 9, 4, (i, j, _k) => (j == 4 ? TILE : coral(-68, j)));
   s.fill(-86, 4, -35, 18, 1, 4, (i, j, k) => ((i + k) & 1 ? '#b98f86' : '#c79d92'));
   ruin(s, -76, 8, -36, 8, 1);
   ruin(s, -76, 8, -31, 8, 1);
@@ -180,7 +180,7 @@ function yard() {
   s.fill(-71, 0, -6, 3, 1, 1, PLUM);
   // ---------- reception, its roof up a ramp from the road side
   for (const x of [-55, -46]) {
-    s.fill(x, 0, -16, 1, 4, 18, (i, j, k) => coral(x, j));
+    s.fill(x, 0, -16, 1, 4, 18, (i, j, _k) => coral(x, j));
   }
   for (const z of [-16, 1]) {
     s.fill(-54, 0, z, 8, 4, 1, (i, j) => coral(i, j));
@@ -195,7 +195,7 @@ function yard() {
   rise(s, -49, 0, 2, 5, 2, 'n', 1, (i) => (i % 2 ? TILE : '#d9c3ac'));
   // ---------- the laundry, and across the way the ice and soda corner. A plank walk joins their roofs
   for (const x of [-92, -85]) {
-    s.fill(x, 0, 26, 1, 4, 11, (i, j, k) => coral(x, j));
+    s.fill(x, 0, 26, 1, 4, 11, (i, j, _k) => coral(x, j));
   }
   for (const z of [26, 36]) {
     s.fill(-91, 0, z, 6, 4, 1, (i, j) => coral(i, j));
@@ -210,13 +210,30 @@ function yard() {
       s.fill(x, 0, z, 1, 4, 1, TEAL);
     }
   }
-  s.fill(-75, 4, 26, 11, 1, 8, (i, j, k) => (i == 0 || i == 10 || k == 0 || k == 7 ? TILE : i % 3 ? TEAL : TEAL2));
+  s.fill(-75, 4, 26, 11, 1, 8, (i, j, k) => {
+    if (i == 0 || i == 10 || k == 0 || k == 7) {
+      return TILE;
+    }
+    if (i % 3) {
+      return TEAL;
+    }
+    return TEAL2;
+  });
   s.fill(-84, 4, 29, 9, 1, 2, (i, j, k) => ((i + k) % 3 ? '#b57d52' : '#96603f'));
   rise(s, -72, 0, 21, 5, 2, 's', 1, (i) => (i % 2 ? TILE : '#d9c3ac'));
   // ---------- the trailer of the man who never checked out
-  s.fill(-53, 0, 30, 7, 4, 4, (i, j, k) =>
-    i > 0 && i < 6 && k > 0 && k < 3 && j < 3 ? '' : j == 1 ? TEAL : j == 3 ? STEEL : CREAM,
-  );
+  s.fill(-53, 0, 30, 7, 4, 4, (i, j, k) => {
+    if (i > 0 && i < 6 && k > 0 && k < 3 && j < 3) {
+      return '';
+    }
+    if (j == 1) {
+      return TEAL;
+    }
+    if (j == 3) {
+      return STEEL;
+    }
+    return CREAM;
+  });
   door(s, 'x', 30, -52, 3, 0, 3);
   door(s, 'z', -53, 31, 2, 0, 3);
   pane(s, 'x', 30, -48, 2, 1);
@@ -227,7 +244,7 @@ function yard() {
 }
 
 // ---------- everything that does not break
-function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
+function dress({ b, g, glow, root, post, hang, group, odd, lamp }) {
   // ground: paving round the pool, carpet in the rooms, tar where cars stood
   flat(g, '#b48a84', 22, 40, -74, -8.5, 0.022);
   flat(g, '#a97f7c', 30, 5, -76, -40.5, 0.024);
@@ -242,7 +259,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-24.5, 11, '#5f7f8a'],
     [-14, 10, '#8d5a78'],
     [-2, 14, '#5f7f8a'],
-  ]) {
+  ] as [number, number, string][]) {
     flat(g, c, 4, d - 1.4, -89, z, 0.032);
   }
   flat(g, '#c9a4a0', 7, 14, -50.5, -7, 0.034);
@@ -308,7 +325,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-21.5, TEAL],
     [-12, PLUM],
     [2.6, RED],
-  ]) {
+  ] as [number, string][]) {
     bed(b, -89.6, z, c);
   }
   bed(b, -71, -33.9, TEAL, Math.PI / 2);
@@ -316,7 +333,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-23, PLUM, 5],
     [-13, TEAL, 5],
     [1, PLUM, 5],
-  ]) {
+  ] as [number, string, number][]) {
     const q = new Batch();
     bed(q, -89.6, z, c, 0, y);
     hang(q.mesh(mats.decor, true), [
@@ -447,7 +464,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     [-56.6, -5, RED],
     [-59, -0.4, TEAL],
     [-60.5, 2.4, BANANA],
-  ]) {
+  ] as [number, number, string][]) {
     b.box(c, 0.8, 0.05, 0.5, x, 0.07, z, 0.02, x);
   }
   const open = new Batch();
