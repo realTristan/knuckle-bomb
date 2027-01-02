@@ -6,7 +6,7 @@ import { Plan, Batch, building, rise, pad, newMap, fix, spot, mats, INK, YEL, CR
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
-export const SCULPTS = ['extra'];
+export const SCULPTS = ['studiolab'];
 
 const SKY = ['#3a1440', '#ff8a5c', '#ffb080', 2.4], HEMI = ['#ffe6d8', '#a85a62', 1.75];
 const ROCK = ['#5a3b55', '#6a4660', '#4d3249'], STEEL = ['#8b97b8', '#99a5c5'], GREEN = '#7dffb0', ORANGE = '#ff7a3d';
@@ -35,6 +35,9 @@ function copy(to, from, signs, swap = {}) {
 }
 const slab = (s, x0, x1, y, z0, z1, c = walk) => s.fill(x0, y, z0, x1 - x0, 1, z1 - z0, c);
 
+// the vats of goo, at the foot of the crater. One side: the other is the same turned round
+const TANKS = [[-30, -24], [-30, 22]];
+
 // ---------- things that never break ----------
 // a steel leg from y0 up to h. The blocks that lie round it hold on to it
 function leg(m, b, legs, x, z, h, y0 = 0) {
@@ -45,10 +48,8 @@ function leg(m, b, legs, x, z, h, y0 = 0) {
 }
 function drill(m, b) {
   fix(m, -1, 0, -1, 2, 14, 2);
-  b.cyl('#647493', 1.35, 1.35, 14, 0, 7, 0, .08, 16);
-  for (const y of [2, 7.2, 12]) b.cyl(ORANGE, 1.5, 1.5, .6, 0, y, 0, .04, 18);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .785; b.beam(INK, .22, [Math.cos(a) * 1.5, .2, Math.sin(a) * 1.5], [Math.cos(a) * 1.5, 13.6, Math.sin(a) * 1.5], 0); }
-  b.cyl(INK, 1, 1, .6, 0, 15.3, 0, .05, 14); b.ball(GREEN, .8, 0, 16.2, 0, .06);
+  b.thing('studiolab_drill', 0, 0, 0).thing('studiolab_drillhead', 0, 0, 0);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .785; b.beam(INK, .18, [Math.cos(a) * 1.5, .2, Math.sin(a) * 1.5], [Math.cos(a) * 1.5, 13.6, Math.sin(a) * 1.5], 0); }
   // the rim of the pit
   for (let i = -5; i < 5; i++) for (const [x, z, w, d] of [[i + .5, 5.15, 1, .3], [i + .5, -5.15, 1, .3], [5.15, i + .5, .3, 1], [-5.15, i + .5, .3, 1]]) b.box(i & 1 ? INK : YEL, w, .28, d, x, .14, z, 0);
 }
@@ -56,14 +57,18 @@ function pipe(b, c, r, a, e) {
   b.beam(c, r, a, e, .05, 10);
   for (const p of [a, e]) b.ball(c, r * 1.25, p[0], p[1], p[2], .05, 1, 10);
 }
-// the crater round it all: only to look at
-function crater(b, R) {
-  const r = rng(52);
+// the crater round it all: only to look at. clear: [x, z] of what stands at its foot, where the rock draws back
+function crater(b, R, clear = []) {
+  const r = rng(52), room = (x, z, most) => Math.max(1, Math.min(most, ...clear.map(([u, w]) => Math.hypot(x - u, z - w) - 2.2)));
   for (let i = 0; i < 30; i++) {
     const a = i / 30 * 6.283, d = R + 6 + r() * 5, x = Math.cos(a) * d, z = Math.sin(a) * d, H = 14 + r() * 16;
-    b.cyl(ROCK[i % 3], 1.5 + r() * 3, 8 + r() * 4, H, x, H / 2 - 2, z, .2, 7);
-    if (i % 3 == 0) b.beam('#ff9a2e', .5 + r() * .4, [x * .93, H * .6, z * .93], [x * .82, 0, z * .82], 0, 5);
-    b.ball(ROCK[(i + 1) % 3], 3 + r() * 3, Math.cos(a + .1) * (d - 4), .5, Math.sin(a + .1) * (d - 4), .15, .8, 7);
+    b.cyl(ROCK[i % 3], room(x, z, 1.5 + r() * 3), room(x, z, 8 + r() * 4), H, x, H / 2 - 2, z, .2, 7);
+    if (i % 3 == 0) {
+      const wide = .5 + r() * .4;   // a stream of lava down the side, not where the rock drew back
+      if (room(x, z, 9) > 8) b.beam('#ff9a2e', wide, [x * .93, H * .6, z * .93], [x * .82, 0, z * .82], 0, 5);
+    }
+    const u = Math.cos(a + .1) * (d - 4), w = Math.sin(a + .1) * (d - 4);
+    b.ball(ROCK[(i + 1) % 3], room(u, w, 3 + r() * 3), u, .5, w, .15, .8, 7);
   }
 }
 function pool(m, x, z, w, d, y) {
@@ -151,9 +156,9 @@ export function match() {
     pipe(b, '#23a99b', .35, [s * -14.4, 3.6, -14.4], [s * -14.4, 3.6, 14.4]); pipe(b, ORANGE, .28, [-14.4, 3.2, s * -14.4], [14.4, 3.2, s * -14.4]);
     pipe(b, '#23a99b', .8, [s * 33.5, 3, -30], [s * 33.5, 3, 30]); pipe(b, '#647493', .6, [-30, 5.5, s * 33.5], [30, 5.5, s * 33.5]);
     for (const e of [-20, 0, 20]) { pipe(b, '#23a99b', .8, [s * 33.5, 3, e], [s * 33.5, 22, e]); b.cyl(YEL, 1.1, 1.1, .5, s * 33.5, 9, e, .04, 12); }
-    for (const [x, z] of [[-30, -24], [-30, 22]]) { b.cyl('#647493', 1.4, 1.5, 1.4, s * x, .7, s * z, .07, 14); b.thing('extra_watertank', s * x, 1.4, s * z, Math.atan2(-s * x, -s * z), .56, '#23a99b'); m.posts.push({ x: s * x, z: s * z, r: 1.4, h: 4.6 }); }
+    for (const [x, z] of TANKS) { b.thing('studiolab_vat', s * x, 0, s * z, Math.atan2(-s * x, -s * z)); m.posts.push({ x: s * x, z: s * z, r: 1.4, h: 4.6 }); }
   }
-  crater(b, 34);
+  crater(b, 34, [...TANKS, ...TANKS.map(([x, z]) => [-x, -z])]);
   g.box('#5a3b55', 220, .1, 220, 0, -.07, 0, 0);
   const r = rng(8);
   for (let i = 0; i < 90; i++) { const x = r() * 62 - 31, z = r() * 62 - 31; if (Math.max(Math.abs(x), Math.abs(z)) > 6) g.cyl(ROCK[i % 3], .4 + r() * 1.6, .4 + r() * 1.6, .02, x, .0 + (i % 5) * .002, z, 0, 7); }
@@ -163,11 +168,13 @@ export function match() {
   pool(m, 0, 0, 10, 10, .08);
   const sea = pool(m, 0, 0, 80, 80, DRY);
   sea.visible = false;
-  const glow = new THREE.MeshBasicMaterial({ color: '#4a2438' }), lamps = new Batch(), cages = new Batch();
+  const glow = new THREE.MeshBasicMaterial({ color: '#b8404e' }), lamps = new Batch(), cages = new Batch();
   const LAMPS = [[-18.4, 11.4, -6.6, .5], [4.4, 11.4, -19, .6], [-27.5, 11.4, -27.5, .55], [-27.5, 11.4, 27.5, .55]];
   for (const [x, y, z, r] of [...[1, -1].flatMap(s => LAMPS.map(([x, y, z, r]) => [s * x, y, s * z, r])), [0, 17.4, 0, .45]]) {
-    lamps.ball('#ffffff', r, x, y, z, 0);
-    cages.thing('common_bulbcage', x, y, z, [-Math.PI / 2, 0, 0], r / .29);
+    const yaw = Math.atan2(-x, -z);
+    if (y < 17) cages.thing('studiolab_post', x, 10, z, yaw);   // bolted to the roof or deck under it. The last one sits on the drill
+    cages.thing('studiolab_cage', x, y, z, yaw, r / .5);
+    lamps.thing('studiolab_dome', x, y, z, 0, r / .5);
   }
   m.root.add(cages.mesh(mats.decor, true));
   m.root.add(lamps.mesh(glow));
@@ -180,7 +187,7 @@ export function match() {
     sea.visible = y > 0;
     sea.position.y = y + Math.sin(t * 1.4) * .04;
     const w = live ? WARNS.findIndex(([a, e]) => s >= a && s < e) : -1;
-    glow.color.set(w >= 0 && Math.sin(t * 14) > 0 ? '#ff3b3b' : y > 0 ? '#ff9a2e' : '#4a2438');
+    glow.color.set(w >= 0 && Math.sin(t * 14) > 0 ? '#ff3b3b' : y > 0 ? '#ff9a2e' : '#b8404e');
     const key = w < 0 ? -1 : Math.floor(G.time / CYCLE) * 2 + w;
     // banners are hidden while out, so say it again on coming back
     const alive = !!G.players.get(G.me)?.alive;
