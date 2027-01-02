@@ -97,7 +97,7 @@ const THROWN = {
   gas: 'bits_gascan',
   pie: 'bits_pie',
   needle: 'bits_needle',
-  ball: 'zgrave_cannonball',
+  ball: 'bits_cannonball',
 };
 function build() {
   root = new THREE.Group();
