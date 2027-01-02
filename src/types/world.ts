@@ -214,6 +214,8 @@ export interface Engine {
   side?: GainNode;
   rest?: GainNode;
   far?: AudioNode;
+  /** explosions: past the compressor, so nothing is as loud */
+  bang?: GainNode;
   /** curve of the soft clipper */
   soft?: Float32Array<ArrayBuffer>;
   /** the looping weather bed */

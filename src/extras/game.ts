@@ -31,8 +31,11 @@ function arrive(d) {
     return;
   }
   let [x, y, z] = d.p;
-  // without an entrance there is still a thud, for everybody who can see it
+  // without an entrance there is still a hop up, for everybody who can see it
   if (!p.look?.entry) {
+    if (p.id === G.me || !hidden(p)) {
+      G.audio?.play?.('respawn', { p: { x, y, z }, own: p.id === G.me, vol: 0.8 });
+    }
     if (p.id !== G.me && !hidden(p)) {
       G.fx?.ring?.({ x, y: y + 0.2, z }, 3, 0.35, '#fff6e6');
       G.fx?.confetti?.({ x, y: y + 1, z }, 14);

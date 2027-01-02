@@ -4,7 +4,7 @@
 import { G, clamp } from '../core.ts';
 import { bar as horrorBar } from '../horror/sound.ts';
 import { fear } from '../horror/fear.ts';
-import { MENUS, PEN, release, semi } from './engine.ts';
+import { MENUS, PEN, release, semi, BANG } from './engine.ts';
 import { noise, tone } from './blocks.ts';
 import { audio } from '../audio.ts';
 import { st } from './state.ts';
@@ -46,11 +46,15 @@ export function quiet() {
     }
   }
   st.X.level = to;
-  const g = st.X.world.gain,
-    t = st.X.ctx.currentTime;
-  g.cancelScheduledValues(t);
-  g.setValueAtTime(g.value, t);
-  g.linearRampToValueAtTime(to, t + 0.25);
+  const t = st.X.ctx.currentTime;
+  for (const [node, full] of [
+    [st.X.world, 1],
+    [st.X.bang, BANG],
+  ] as [GainNode, number][]) {
+    node.gain.cancelScheduledValues(t);
+    node.gain.setValueAtTime(node.gain.value, t);
+    node.gain.linearRampToValueAtTime(to * full, t + 0.25);
+  }
 }
 
 // ---------- music: 138 bpm, 32 bar loop, layers follow the heat
