@@ -1,0 +1,25 @@
+// Look C, the bone gang: skeletons in what they were buried in (tools/zombies/c.js)
+const PI = Math.PI, own = { skull: 'c_head', jaw: 'c_jaw', jawAdd: .07, vary: .1 };
+const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+// the embers in its sockets: they dart about together, flicker, and go out when it dies
+function extra(z, c) {
+  if (c.dead) return;
+  const beat = Math.floor(c.t * 1.4 + z.seed % 13), gx = (hash(z.seed % 997, beat) - .5) * .09 + c.P.hy * .03, gy = (hash(beat, z.seed % 997) - .5) * .05;
+  c.K.setRGB(1, 1, 1);
+  for (const side of [1, -1]) c.piece('c_ember', c.joint(c.M, c.HEAD, side * .23 + gx, .54 + gy, .515, 0, 0, 0, (side > 0 ? 1.08 : .88) * (1 + Math.sin(c.t * 13 + z.seed % PI + side) * .07)));
+}
+// how it stands on top of what it is doing: extra lean, head up or down and cocked, arms out, knees apart, how low
+const stance = st => (z, P, c) => {
+  if (c.dead || z.act == 'rise') return;
+  const calm = z.act == 'walk' || z.act == 'hurt';
+  if (calm) P.lean += st.lean || 0;
+  P.hx += st.up || 0; P.y += st.low || 0;
+  P.hz += (st.cock || 0) * (hash(z.seed % 997, 2) < .5 ? 1 : -1); P.oL += st.out || 0; P.oR -= st.out || 0;
+  if (calm && st.back) { P.aL += st.back; P.aR += st.back; }
+};
+const parts = ['c_ember'];
+export default {
+  walker: { build: { ...own, body: 'c_body', arm: 'c_arm', leg: 'c_leg', on: ['c_wrap'], neck: [1.06, .14], arms: [1.04, 1, 1.04], sh: [.64, .9], legs: [1.05, 1, 1.05] }, pose: stance({ lean: .04, cock: .18, out: .12 }), extra, parts },
+  runner: { build: { ...own, body: 'c_rbody', arm: 'c_rarm', leg: 'c_rleg', on: ['c_crest'], wide: [.9, 1, .9], head: .86, arms: [.94, 1.07, .94], sh: [.57, .9], hip: 1.03, legs: [.94, 1.08, .94], stance: .18 }, pose: stance({ lean: .18, up: -.22, out: .3, low: -.08, back: .55 }), extra, parts },
+  brute: { build: { ...own, body: 'c_brute', arm: 'c_fist', leg: 'c_bleg', on: ['c_mask'], tall: 3.15, head: .94, neck: [1.38, .38], sh: [.94, 1.24], hip: .92, legs: [1.5, .97, 1.4], stance: .14 }, pose: stance({ lean: .06, up: .04, out: .2 }), extra, parts },
+};
