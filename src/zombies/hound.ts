@@ -113,6 +113,22 @@ function wolf(z, b, p, d, busy, dt) {
     }
     return true;
   }
+  if (sk == 'hop') {
+    // room for the next leap
+    if (busy || !p) {
+      end(z, 2);
+      return false;
+    }
+    const l = flat(z.p, p.p) || 1;
+    moves.passes(z, dt, 1);
+    go(z, dt, (z.p.x - p.p.x) / l, (z.p.z - p.p.z) / l, 9);
+    turn(z, p.p.x - z.p.x, p.p.z - z.p.z, dt * 14);
+    if (z.sp >= 1 && z.ground) {
+      m.to = null;
+      moves.start(z, 'crouch');
+    }
+    return 'own';
+  }
   if (sk == 'crouch') {
     if (busy || !p) {
       end(z, 3);
@@ -183,7 +199,15 @@ function wolf(z, b, p, d, busy, dt) {
     moves.start(z, 'howl');
     return true;
   }
-  if (d > 4.5 && d < 11 && G.time > (m.leapT || 0) && Math.abs(p.p.y - z.p.y) < 2.5) {
+  const ready = G.time > (m.leapT || 0) && Math.abs(p.p.y - z.p.y) < 2.5;
+  // too close to leap: when its bite is done it springs back first
+  if (ready && d <= 4.5 && b.done && z.act != 'swing' && G.time < b.cool) {
+    z.v.y = 7;
+    z.ground = false;
+    moves.start(z, 'hop');
+    return 'own';
+  }
+  if (ready && d > 4.5 && d < 11) {
     m.to = null;
     moves.start(z, 'crouch');
     return true;
