@@ -52,7 +52,7 @@ import {
   board,
 } from './subway/kit.ts';
 
-export const SCULPTS = ['extra', 'zcore'];
+export const SCULPTS = ['extra', 'zcore', 'blocks'];
 import tickets from './subway/tickets.ts';
 import platformsArea from './subway/platforms.ts';
 import tunnels from './subway/tunnels.ts';

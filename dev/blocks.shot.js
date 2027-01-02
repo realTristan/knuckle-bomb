@@ -1,5 +1,6 @@
 // A picture of every plan of every map, from two sides, everything else of blocks taken away: is it a thing or just cubes?
 // node dev/blocks.shot.js folder [map | map:plan,plan ...]     folder/<map>_<n>.jpg, 12 plans to a sheet
+// A plan that is spread out (more than 24 m) is shot piece by piece: each lot of blocks that touch, alike ones once (x3).
 // Zombies maps are shot in the mode zombie (all areas), each plan once. Goes with dev/check.models.js and dev/plain/blocks.txt
 const run = require('./run.js'),
   fs = require('fs'),
@@ -33,9 +34,56 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
         for (const o of G.scene.children) if (o.renderOrder == 12) o.visible = false;
         const view = G.cam.getObjectByName('viewmodel');
         if (view) view.visible = false;
+        // what is looked at: a whole plan, or one piece of a spread out one
+        const box = (ids) => {
+            const lo = [999, 999, 999],
+              hi = [-999, -999, -999];
+            for (const i of ids)
+              [m.X[i], m.Y[i], m.Z[i]].forEach((v, a) => {
+                lo[a] = Math.min(lo[a], v);
+                hi[a] = Math.max(hi[a], v + 1);
+              });
+            return { lo, hi, size: hi.map((v, a) => v - lo[a]) };
+          },
+          pieces = (ids) => {
+            const left = new Map(ids.map((i) => [m.X[i] + ',' + m.Y[i] + ',' + m.Z[i], i])),
+              got = [];
+            for (const [k, first] of left) {
+              left.delete(k);
+              const part = [first];
+              for (let n = 0; n < part.length; n++) {
+                const i = part[n];
+                for (let a = 0; a < 6; a++) {
+                  const q = [m.X[i], m.Y[i], m.Z[i]];
+                  q[a >> 1] += a & 1 ? 1 : -1;
+                  const j = left.get(q.join());
+                  if (j === undefined) continue;
+                  left.delete(q.join());
+                  part.push(j);
+                }
+              }
+              got.push(part);
+            }
+            return got;
+          },
+          items = list.flatMap((b) => {
+            const ids = [...Array(b.e - b.s).keys()].map((i) => i + b.s),
+              all = box(ids);
+            if (all.size[0] <= 24 && all.size[2] <= 24) return [{ b, ...all, n: ids.length, label: b.name }];
+            const alike = new Map();
+            for (const part of pieces(ids)) {
+              const q = box(part),
+                k = [...q.size].sort().join() + part.length;
+              (alike.get(k) || alike.set(k, { b, ...q, n: part.length, times: 0 }).get(k)).times++;
+            }
+            return [...alike.values()].map((q, i) => ({ ...q, label: `${b.name} #${i} x${q.times} at ${q.lo}` }));
+          });
         let c, x;
-        for (let n = 0; n < list.length; n++) {
-          const b = list[n],
+        for (let n = 0; n < items.length; n++) {
+          const it = items[n],
+            b = it.b,
+            [x0, y0, z0] = it.lo,
+            [x1, y1, z1] = it.hi,
             cell = (n * 2) % (COLS * ROWS);
           if (!cell) {
             if (c) sheets.push(c.toDataURL('image/jpeg', 0.86));
@@ -43,20 +91,6 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
             c.width = COLS * W;
             c.height = ROWS * H;
             x = c.getContext('2d');
-          }
-          let x0 = 999,
-            x1 = -999,
-            y0 = 999,
-            y1 = -999,
-            z0 = 999,
-            z1 = -999;
-          for (let i = b.s; i < b.e; i++) {
-            x0 = Math.min(x0, m.X[i]);
-            x1 = Math.max(x1, m.X[i] + 1);
-            y0 = Math.min(y0, m.Y[i]);
-            y1 = Math.max(y1, m.Y[i] + 1);
-            z0 = Math.min(z0, m.Z[i]);
-            z1 = Math.max(z1, m.Z[i] + 1);
           }
           for (const o of m.builds) o.mesh.visible = o === b;
           for (const s of signs) s.obj.visible = s.hold.some((i) => i >= b.s && i < b.e);
@@ -97,7 +131,7 @@ run({ w: 960, h: 540, url: '?skip=audio' }, async (p) => {
           x.fillRect(px, py, W * 2, 2);
           x.font = 'bold 17px sans-serif';
           x.fillStyle = '#000c';
-          const label = `${id} | ${b.name}  ${b.e - b.s} blocks  ${x1 - x0}x${y1 - y0}x${z1 - z0}`;
+          const label = `${id} | ${it.label}  ${it.n} blocks  ${it.size.join('x')}`;
           x.fillRect(px + 3, py + 3, x.measureText(label).width + 8, 22);
           x.fillStyle = '#fff';
           x.fillText(label, px + 7, py + 20);

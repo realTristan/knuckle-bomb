@@ -9,7 +9,10 @@ import {
   MeshBasicMaterial,
 } from 'three';
 import { Batch, mats, CREAM } from '../../world/build.ts';
-import { IRON, LIME, PLANK, RUST, word } from './kit.ts';
+import { LIME, PLANK, RUST, word } from './kit.ts';
+
+const LONG = { 'Amusement park': 'park', 'Power plant': 'power' };
+const gateOf = (A) => LONG[A.name] || A.name.toLowerCase();
 
 export function walls(m, glow, AREAS, BARS) {
   const veil = new MeshBasicMaterial({
@@ -64,11 +67,9 @@ export function walls(m, glow, AREAS, BARS) {
       if (s == w.to) {
         break;
       }
+      // every area has a gate of its own kind, which says what is behind it
       const x = at(s + 2.5);
-      for (const q of [-1, 1]) {
-        wall.box(IRON, 0.5, 5, 1, x + q * 2.74, 2.5, 0, 0.06);
-      }
-      wall.box('#2a2040', 6, 1.3, 0.5, x, 5, 0, 0.07);
+      wall.thing('blocks_gate_' + gateOf(A), x, 0, 0);
       u = s + 5;
       // closed: sheets, crossed beams, and the wave that opens it in lights
       for (let i = 0; i < 4; i++) {

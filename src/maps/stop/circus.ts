@@ -4,7 +4,7 @@ import { Plan, Batch, rise, tidy, mats, thing, INK } from '../../world/build.ts'
 import { need } from '../../things.ts';
 import { FONT, flat, disc, word } from './kit.ts';
 
-need('zgrave', 'extra');
+need('zgrave', 'extra', 'blocks');
 
 const RED = '#d6334a',
   CREAM = '#fff0d6',
@@ -109,10 +109,8 @@ function tent() {
   // the face: white, a ruff round the neck, the mouth is the way in
   for (let z = 66; z < 82; z++) {
     for (let y = 0; y < 14; y++) {
-      const dz = z + 0.5 - FZ,
-        dy = y + 0.5 - FACE.y,
-        mouth = Math.abs(dz) < (y < 4 ? 3 : 2) && y < 5;
-      if (mouth || !(y < 2 || dz * dz + dy * dy < FACE.r * FACE.r)) {
+      const dz = z + 0.5 - FZ;
+      if (!inFace(y, z)) {
         continue;
       }
       let colour2;
@@ -274,10 +272,38 @@ function string(b, lights, a, c, sag = 0.8, step = 1.5) {
   }
 }
 
+// where a block of the head stands: y above the floor, z along the face
+const inFace = (y, z) => {
+  const dz = z + 0.5 - FZ,
+    dy = y + 0.5 - FACE.y,
+    mouth = Math.abs(dz) < (y < 4 ? 3 : 2) && y < 5;
+  return !mouth && (y < 2 || dz * dz + dy * dy < FACE.r * FACE.r);
+};
 // the clown face, sculpted in parts: each hangs on the blocks behind it
 function face(hang) {
   const X = FACE.x + 1,
     E = Math.PI / 2;
+  // the head itself: tiles that cover the blocks, edges as in tools/things/blocks.js. Front +z there, +x here
+  const FY = [0, 2, 5, 8, 11, 14],
+    FX = [-8, -5, -2, 2, 5, 8];
+  for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 5; r++) {
+      const hold: number[][] = [];
+      for (let y = FY[r]; y < FY[r + 1]; y++) {
+        for (let z = FZ - FX[c + 1]; z < FZ - FX[c]; z++) {
+          if (z >= 66 && z < 82 && inFace(y, z)) {
+            hold.push([FACE.x, y, z]);
+          }
+        }
+      }
+      if (hold.length) {
+        const o = thing('blocks_face' + c + r);
+        o.position.set(FACE.x + 0.5, 0, FZ);
+        o.rotation.y = E;
+        hang(o, hold);
+      }
+    }
+  }
   const part = (hold, draw) => {
     const b = new Batch();
     draw(b);
@@ -305,21 +331,13 @@ function face(hang) {
     ],
     (b) => b.thing('zgrave_grin', X + 0.05, 0, FZ, E),
   );
-  // a rim round the top of the head hides the steps of its blocks
-  part(
-    [
-      [12, 70],
-      [12, 77],
-    ],
-    (b) => b.thing('zgrave_headrim', FACE.x + 0.75, FACE.y, FZ, E),
-  );
   // a hat too small for the head
   part(
     [
       [12, 74],
       [12, 72],
     ],
-    (b) => b.thing('zgrave_clownhat', FACE.x + 0.5, 13, FZ - 0.6, E),
+    (b) => b.thing('zgrave_clownhat', FACE.x + 0.5, 13.95, FZ - 0.6, E),
   );
 }
 

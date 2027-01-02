@@ -125,7 +125,9 @@ export const WRECKS = [SKYBLUE, '#d9783f', '#8f7fb8', MINT, MUSTARD, '#c9616f'];
 // a car that stays here, 2 by 5. across: it stands along x
 export function wreck(s, x, z, c, across?, y = 0) {
   const [w, d] = across ? [5, 2] : [2, 5];
-  s.fill(x, y, z, w, 1, d, WRECKS[c]);
+  // covers.ts puts the shape of a car over it
+  (s.o.cars ||= []).push({ x, y, z, across, c: WRECKS[c] || c });
+  s.fill(x, y, z, w, 1, d, WRECKS[c] || c);
   s.fill(x + (across ? 1 : 0), y + 1, z + (across ? 0 : 1), across ? 2 : w, 1, across ? d : 2, '#3b4a66', { glass: 1 });
 }
 // a low house without a parapet: its roof is easy to get on and off
