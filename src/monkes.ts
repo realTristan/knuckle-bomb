@@ -5,6 +5,7 @@ import { makeAnim, setGrips, EMOTES } from './anim.ts';
 import { toon } from './toon.ts';
 import { paint } from './rules.ts';
 import { MORE } from './guns/index.ts';
+import type { Game } from './types/game.ts';
 import * as Ends from './skins/ends.ts';
 import { STYLES, styleOf, titleOf } from './names.ts';
 import { danceKey } from './extras/list.ts';
@@ -29,14 +30,16 @@ const DELAY = 0.1,
 export const colourOf = (p) => FITS[p?.look?.fit]?.[2].c || CHARS[p?.look?.char]?.[1] || PAL.pink;
 
 const TEAM = ['#2f8bff', '#ff8a1e'].map((c) => new THREE.Color(c));
-let G,
-  rings,
-  flames,
-  ices,
-  bubbles,
-  crown,
-  tags,
-  losI = 0,
+export let G: Game;
+export const useGame = (g: Game) => {
+  useGame(g);
+};
+export let rings, flames, ices, bubbles, crown;
+export let tags;
+export const startTags = () => {
+  tags = makeTags();
+};
+let losI = 0,
   warm = 4,
   emoteT = 0,
   emoteI = 0;
@@ -87,7 +90,7 @@ function build(m, p) {
   m.anim = makeAnim(body);
   m.hat = body.hat || null;
   m.inks = [];
-  body.traverse((o) => {
+  body.traverse((o: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>) => {
     if (!o.isMesh) {
       return;
     }
@@ -156,7 +159,7 @@ function gun(m, p) {
     return;
   }
   const o = (m.gun = G.assets.gun(p.w, m.gunS));
-  o.traverse((q) => {
+  o.traverse((q: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) => {
     if (q.isMesh) {
       q.castShadow = false;
     }
@@ -165,7 +168,7 @@ function gun(m, p) {
   m.gear = [];
   for (const c of o.children) {
     if (c === o.second || c === o.body || c === o.spin || o.moving.includes(c)) {
-      c.traverse((q) => {
+      c.traverse((q: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) => {
         if (q.isMesh && q.material.side === THREE.BackSide) {
           m.gunInk.push(q);
         }
@@ -1125,98 +1128,107 @@ function drawOne(m, p, dt, raw) {
   }
   m.grab = !!p.grab;
   if (m.seen) {
-    state.v = p.v;
-    state.yaw = yaw;
-    state.pitch = p.pitch;
-    state.move = move;
-    state.scale = sc;
-    state.gun = ride ? null : p.w;
-    state.fire = !!p.firing || m.shot > 0;
-    state.steer = ride ? (ride.steer ?? p.steer ?? 0) : 0;
-    state.fx = fxOf(p, ice, bub);
-    state.play = null;
-    state.dance = null;
-    state.beat = G.audio?.beat;
-    if (G.phase == 'results') {
-      // three on the podium are happy, the rest are not
-      const at = G.rules?.results?.ranks?.findIndex((r) => r.id == p.id) ?? -1;
-      state.fx = null;
-      if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) {
-        state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
-      }
-      // the winner does the dance they brought
-      if (at == 0 && state.play == 'victory' && (state.dance = danceKey(p.look.dance))) {
-        state.play = 'dance';
-      }
+    animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt });
+  }
+  effects(m, p, { move, sc, ice, bub, burn, dt });
+}
+// runs only while the monke can be seen: the pose, the gun and its moving parts, footsteps
+function animate(m, p, { ride, yaw, move, sc, ice, bub, come, flat, dt }) {
+  const me = p.id === G.me;
+  state.v = p.v;
+  state.yaw = yaw;
+  state.pitch = p.pitch;
+  state.move = move;
+  state.scale = sc;
+  state.gun = ride ? null : p.w;
+  state.fire = !!p.firing || m.shot > 0;
+  state.steer = ride ? (ride.steer ?? p.steer ?? 0) : 0;
+  state.fx = fxOf(p, ice, bub);
+  state.play = null;
+  state.dance = null;
+  state.beat = G.audio?.beat;
+  if (G.phase == 'results') {
+    // three on the podium are happy, the rest are not
+    const at = G.rules?.results?.ranks?.findIndex((r) => r.id == p.id) ?? -1;
+    state.fx = null;
+    if (move == 'ground' && Math.hypot(p.v.x, p.v.z) < 2) {
+      state.play = at >= 0 && at < 3 ? 'victory' : 'sad';
     }
-    // crawling: he climbs along the air
-    if (come?.crawl) {
-      state.move = 'climb';
-      state.v = CRAWL;
-      state.gun = null;
-      state.pitch = come.look;
-    }
-    // some arrive down on one knee
-    if (come?.kneel) {
+    // the winner does the dance they brought
+    if (at == 0 && state.play == 'victory' && (state.dance = danceKey(p.look.dance))) {
       state.play = 'dance';
-      state.dance = 'kneel';
-      state.fx = null;
-      state.gun = null;
-    }
-    m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > 0.5;
-    m.body.still = m.d > (G.low ? 14 : 45);
-    m.anim.update(dt, state);
-    // what the owner of somebody else told (see onAct). My own reloads I know for myself
-    const R = m.reload,
-      D = m.pull;
-    if (R && (R.w !== p.w || G.time > R.at + R.len)) {
-      m.reload = null;
-    }
-    if (D && (D.w !== p.w || !p.alive || G.time > D.at + D.len + 0.3)) {
-      m.pull = null;
-    }
-    const rel = reloadOf(m, p);
-    if (rel >= 0 && !m.rel) {
-      m.anim.reload((G.mine(p) ? G.weapons.defs[p.w]?.rel || 1 : m.reload.len) * (1 - rel));
-    }
-    m.rel = rel >= 0;
-    const charge = m.pull ? clamp((G.time - m.pull.at) / m.pull.full, 0, 1) : 0;
-    if (m.gun && m.d < 40) {
-      if (m.gun.spin) {
-        m.spin += ((state.fire ? 34 : 0) - m.spin) * Math.min(1, dt * 7);
-        m.gun.spin.rotation.z += m.spin * dt;
-      }
-      const mv = m.gun.moving.length && MORE[p.w]?.move;
-      if (mv) {
-        motion.t = G.time;
-        motion.dt = dt;
-        motion.fire = state.fire;
-        motion.k = rel;
-        motion.first = false;
-        motion.charge = charge;
-        m.hot[0] += dt;
-        m.hot[1] += dt;
-        motion.act = m.hot[0];
-        mv(m.gun.parts, motion);
-        if (m.gun.second) {
-          motion.act = m.hot[1];
-          mv(m.gun.second.parts, motion);
-        }
-      }
-      if (m.gun.live) {
-        feed(m.gun, p, rel, state.fire);
-      }
-      if (m.gear[0]?.visible) {
-        m.gun.animate?.(G.time);
-      }
-    }
-    if (m.anim.step && dt && sc > 1.5) {
-      play('land', { p: m.vis, vol: me ? 0.5 : 0.8, own: me });
-      G.fx?.shake?.(0.22 * clamp(1 - m.d / 30, 0, 1));
-    } else if (m.anim.step && dt && !me && m.d < 24 && m.anim.spd > 5) {
-      play('step', { p: m.vis, vol: 0.35 });
     }
   }
+  // crawling: he climbs along the air
+  if (come?.crawl) {
+    state.move = 'climb';
+    state.v = CRAWL;
+    state.gun = null;
+    state.pitch = come.look;
+  }
+  // some arrive down on one knee
+  if (come?.kneel) {
+    state.play = 'dance';
+    state.dance = 'kneel';
+    state.fx = null;
+    state.gun = null;
+  }
+  m.anim.hold.visible = m.anim.hold2.visible = !ride && !flat && m.near > 0.5;
+  m.body.still = m.d > (G.low ? 14 : 45);
+  m.anim.update(dt, state);
+  // what the owner of somebody else told (see onAct). My own reloads I know for myself
+  const R = m.reload,
+    D = m.pull;
+  if (R && (R.w !== p.w || G.time > R.at + R.len)) {
+    m.reload = null;
+  }
+  if (D && (D.w !== p.w || !p.alive || G.time > D.at + D.len + 0.3)) {
+    m.pull = null;
+  }
+  const rel = reloadOf(m, p);
+  if (rel >= 0 && !m.rel) {
+    m.anim.reload((G.mine(p) ? G.weapons.defs[p.w]?.rel || 1 : m.reload.len) * (1 - rel));
+  }
+  m.rel = rel >= 0;
+  const charge = m.pull ? clamp((G.time - m.pull.at) / m.pull.full, 0, 1) : 0;
+  if (m.gun && m.d < 40) {
+    if (m.gun.spin) {
+      m.spin += ((state.fire ? 34 : 0) - m.spin) * Math.min(1, dt * 7);
+      m.gun.spin.rotation.z += m.spin * dt;
+    }
+    const mv = m.gun.moving.length && MORE[p.w]?.move;
+    if (mv) {
+      motion.t = G.time;
+      motion.dt = dt;
+      motion.fire = state.fire;
+      motion.k = rel;
+      motion.first = false;
+      motion.charge = charge;
+      m.hot[0] += dt;
+      m.hot[1] += dt;
+      motion.act = m.hot[0];
+      mv(m.gun.parts, motion);
+      if (m.gun.second) {
+        motion.act = m.hot[1];
+        mv(m.gun.second.parts, motion);
+      }
+    }
+    if (m.gun.live) {
+      feed(m.gun, p, rel, state.fire);
+    }
+    if (m.gear[0]?.visible) {
+      m.gun.animate?.(G.time);
+    }
+  }
+  if (m.anim.step && dt && sc > 1.5) {
+    play('land', { p: m.vis, vol: me ? 0.5 : 0.8, own: me });
+    G.fx?.shake?.(0.22 * clamp(1 - m.d / 30, 0, 1));
+  } else if (m.anim.step && dt && !me && m.d < 24 && m.anim.spd > 5) {
+    play('step', { p: m.vis, vol: 0.35 });
+  }
+}
+// everything around a body that is drawn: flash and tint, jet flames, team ring, ice and bubble shells, trails
+function effects(m, p, { move, sc, ice, bub, burn, dt }) {
   if (m.fl > 0.02) {
     tint(m, WHITE, m.fl * 0.85);
   } else if (ice) {
@@ -1310,7 +1322,7 @@ export function init(g) {
   G = g;
   setGrips(G.assets.grips);
   makeShared();
-  tags = makeTags();
+  startTags();
   Ends.init(G, {
     paint,
     fadeable,

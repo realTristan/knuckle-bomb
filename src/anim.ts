@@ -82,7 +82,7 @@ const set3 = (o, x, y, z) => {
   P[o + 2] = z;
 };
 
-const POSES = {
+const MOVING = {
   idle(a, t) {
     const b = sin(t * 2.1),
       lk = a.look;
@@ -421,7 +421,9 @@ const POSES = {
     P[AIML] = 0;
     P[UP] = 2;
   },
-  // emotes and dances. t is the time since it began
+};
+// emotes and dances. t is the time since it began (dances: beats)
+const PLAYING = {
   wave(a, t) {
     const w = sin(t * 13);
     set3(HP, 0, -0.04, 0);
@@ -633,6 +635,7 @@ const POSES = {
     P[UP] = 2;
   },
 };
+const POSES = { ...MOVING, ...PLAYING };
 // seconds of dance time per beat
 const BEAT = {
   groove: 0.748,
@@ -761,6 +764,35 @@ function frame(out, dir, pole) {
   return out.setFromRotationMatrix(m1.makeBasis(a1, a2, a3));
 }
 
+// two bone IK in body space: points the limb l from `from` to `to`, knee or elbow towards `pole`.
+// Leaves the world rotation of the lower bone in q2
+const limb = (l, parentQ, from, to, pole, stretch) => {
+  D.subVectors(to, from);
+  let d = D.length() || 1e-4;
+  D.multiplyScalar(1 / d);
+  const full = (l.al + l.bl) * 0.995,
+    st = cl(d / full, 1, stretch),
+    al = l.al * st,
+    bl = l.bl * st;
+  d = cl(d, Math.abs(al - bl) + 0.02, al + bl - 0.002);
+  const x = (al * al - bl * bl + d * d) / (2 * d),
+    h = Math.sqrt(Math.max(0, al * al - x * x));
+  K.copy(pole).addScaledVector(D, -pole.dot(D));
+  if (K.lengthSq() < 1e-5) {
+    K.set(0, 0, 1);
+  }
+  K.normalize();
+  M_.copy(D).multiplyScalar(x).addScaledVector(K, h);
+  T.copy(D).multiplyScalar(d).sub(M_).normalize();
+  M_.normalize();
+  frame(q1, M_, K).multiply(l.ru);
+  frame(q2, T, K).multiply(l.rw);
+  l.up.quaternion.copy(qI.copy(parentQ).invert()).multiply(q1);
+  l.mid.quaternion.copy(qI.copy(q1).invert()).multiply(q2);
+  l.mid.position.copy(l.u).multiplyScalar(st);
+  l.end.position.copy(l.w).multiplyScalar(st);
+  T.copy(from).addScaledVector(D, d);
+};
 export function makeAnim(body: any): Animator {
   const B = body.bones || body.userData?.bones,
     hold = new THREE.Group(),
@@ -912,34 +944,6 @@ export function makeAnim(body: any): Animator {
       return s.dance || DANCES[a.danceK];
     }
     return n == 'emote' ? em || a.lastEm : n;
-  };
-  const limb = (l, parentQ, from, to, pole, stretch) => {
-    // two bone IK in body space. leaves the world rotation of the lower bone in q2
-    D.subVectors(to, from);
-    let d = D.length() || 1e-4;
-    D.multiplyScalar(1 / d);
-    const full = (l.al + l.bl) * 0.995,
-      st = cl(d / full, 1, stretch),
-      al = l.al * st,
-      bl = l.bl * st;
-    d = cl(d, Math.abs(al - bl) + 0.02, al + bl - 0.002);
-    const x = (al * al - bl * bl + d * d) / (2 * d),
-      h = Math.sqrt(Math.max(0, al * al - x * x));
-    K.copy(pole).addScaledVector(D, -pole.dot(D));
-    if (K.lengthSq() < 1e-5) {
-      K.set(0, 0, 1);
-    }
-    K.normalize();
-    M_.copy(D).multiplyScalar(x).addScaledVector(K, h);
-    T.copy(D).multiplyScalar(d).sub(M_).normalize();
-    M_.normalize();
-    frame(q1, M_, K).multiply(l.ru);
-    frame(q2, T, K).multiply(l.rw);
-    l.up.quaternion.copy(qI.copy(parentQ).invert()).multiply(q1);
-    l.mid.quaternion.copy(qI.copy(q1).invert()).multiply(q2);
-    l.mid.position.copy(l.u).multiplyScalar(st);
-    l.end.position.copy(l.w).multiplyScalar(st);
-    T.copy(from).addScaledVector(D, d);
   };
   const pole = V();
   a.pop = (k) => {
