@@ -2,9 +2,10 @@
 // see, and the health of the chief. The look is at the end of style.css.
 // Called by zombies.ts: init, update (every frame), reset; say() is how every part of Zombies puts up a banner, one
 // after the other. Runs on every page and only reads the run. Owns the DOM it builds inside #hud.
-// Careful: BLEED, REACH are copies of those in state.ts. The key tip at the bottom is not here (shop, escape, hardcore set
+// Careful: the key tip at the bottom is not here (shop, escape, hardcore set
 // G.ui.hint). A new arrow goal goes into marks(), one at a time in order of importance.
 import { V } from '../core.ts';
+import { BLEED, REACH } from './state.ts';
 import * as areas from './areas.ts';
 import * as shop from './shop.ts';
 import { paint } from '../names.ts';
@@ -13,9 +14,7 @@ import * as hard from './hardcore.ts';
 import { once } from '../hints.ts';
 import * as waves from './waves.ts';
 import { icon } from '../icons.ts';
-const BLEED = 25,
-  REACH = 2.2,
-  NEAR = 4,
+const NEAR = 4,
   ARROWS = 10,
   /** so many left: each gets an arrow */
   LAST = 5;
@@ -215,7 +214,7 @@ export function update() {
   }
   if (phase == 'wave' && !Z.todo && G.zombies.left == 1 && called != Z.wave) {
     called = Z.wave;
-    G.ui?.banner?.('Last one!');
+    say('Last one!');
   }
   set(E.wave, `Wave ${Z.wave}`);
   hide(E.wave, !(Z.wave > 0));
@@ -299,7 +298,13 @@ function downLine(lifted, out, back, spent) {
   if (out) {
     return back;
   }
-  return spent ? 'No second lift this wave' : 'Crawl to a friend';
+  if (spent) {
+    return 'No second lift this wave';
+  }
+  const friend = [...G.players.values()].some(
+    (p) => p.id !== G.me && !p.dummy && p.alive && !G.zombies.isDown(p),
+  );
+  return friend ? 'Crawl to a friend' : 'Out until the next break';
 }
 
 // what has happened to me: down, or out until the break

@@ -8,20 +8,16 @@ import { V, arr, pick } from '../core.ts';
 import { specials } from '../guns/index.ts';
 import { KINDS } from './kinds.ts';
 import * as waves from './waves.ts';
-import { icon } from '../icons.ts';
 
 const ARROW_FOR = 12,
   NAME_FOR = 2.6,
   CRATE = 64; // crate numbers below are the map's own, see js/rules.js
-const LOCK = icon('lock', '');
 let G,
   at = 0,
   door = null,
   doorT = -99,
   named = 0;
-let row = null,
-  text = null,
-  label = null;
+let label = null;
 
 const areas = () => G.world?.map?.areas;
 const here = () => !!areas();
@@ -196,14 +192,10 @@ function build() {
   if (!top) {
     return false;
   }
-  row = document.createElement('div');
-  row.className = 'z-area box';
-  row.innerHTML = LOCK + '<span></span>';
-  text = row.lastChild;
   label = document.createElement('div');
   label.className = 'z-place';
-  row.hidden = label.hidden = true;
-  top.querySelector('.z-info').after(row, label);
+  label.hidden = true;
+  top.querySelector('.z-info').after(label);
   return true;
 }
 // a train goes through what stands on the track. at() gives a number for each passing, its sign the way it runs
@@ -245,22 +237,14 @@ function bringBack() {
     }
   }
 }
-/** Every frame: trains on the host, puts back who got behind a wall, the "opens at wave" line and area names. */
+/** Every frame: trains on the host, puts back who got behind a wall, and area names. */
 export function update() {
   trains();
   bringBack();
-  if (!row && !build()) {
+  if (!label && !build()) {
     return;
   }
-  const next = all().find((a) => !open(a.id)),
-    D = G.zombies.s,
-    me = G.self();
-  const show = !!next && D.phase != 'wait' && D.phase != 'over';
-  row.hidden = !show;
-  const t = show ? `${next.name} opens at wave ${next.wave}` : '';
-  if (text.textContent !== t) {
-    text.textContent = t;
-  }
+  const me = G.self();
   const i = me?.alive && here() ? areaOf(me.p) : 0;
   if (i != at) {
     at = i;
@@ -279,7 +263,7 @@ export function update() {
 }
 /** The screen is left: hides what is on it. */
 export function reset() {
-  if (row) {
-    row.hidden = label.hidden = true;
+  if (label) {
+    label.hidden = true;
   }
 }

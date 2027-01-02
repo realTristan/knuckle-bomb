@@ -112,7 +112,7 @@ export function onHurt(d) {
 /** Every page: lay them down. */
 export function onDown(d, from) {
   const p = P(d.id);
-  if (!on() || !fromHost(from) || !p || !standing(p)) {
+  if (!on() || !fromHost(from) || !p || p.dummy || !standing(p)) {
     return;
   }
   D.down[p.id] = G.time;
@@ -161,7 +161,7 @@ export function fallen(dt) {
     const gone = spent(p);
     if (!gone) {
       for (const q of G.players.values()) {
-        if (q !== p && !q.dummy && standing(q) && q.p.distanceTo(p.p) < REACH && Math.abs(q.p.y - p.p.y) < 2) {
+        if (q !== p && !q.dummy && standing(q) && !G.vehicles?.of?.(q.id) && q.p.distanceTo(p.p) < REACH && Math.abs(q.p.y - p.p.y) < 2) {
           by = q.id;
           break;
         }
