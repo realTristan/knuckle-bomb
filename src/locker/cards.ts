@@ -7,7 +7,8 @@ import { G, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS } from '../core.ts'
 import { MORE } from '../guns/index.ts';
 import * as Ends from '../skins/ends.ts';
 import { levelOf } from '../skins/i.gold.ts';
-import { owns, priceOf, presOf, wonOf } from '../road.ts';
+import { owns, priceOf, presOf, wonOf, creOf, listed } from '../road.ts';
+import { FAN } from '../creators.ts';
 import { HEAD as WON, BLUE } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
 import { RANKS, tierOf } from '../ranks.ts';
@@ -59,7 +60,13 @@ type Entry = [number, string, string, string?, string?];
 
 // skins by price. Their place in SKINS is the number that is saved
 const skins = (): Entry[] =>
-  SHELF.map((i) => [i, String(SKINS[i][0]), `gun:${S.gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked']);
+  SHELF.filter((i) => listed('skin', i)).map((i) => [
+    i,
+    String(SKINS[i][0]),
+    `gun:${S.gunKey}:${i}`,
+    'skin:' + i,
+    owns('skin', i) ? 'Yours' : 'Locked',
+  ]);
 function outfitHead(i: number, s) {
   if (owns('avatar', i)) {
     return 'Yours';
@@ -68,7 +75,7 @@ function outfitHead(i: number, s) {
 }
 const outfits = (d): Entry[] =>
   FITS.map((s, i): Entry => [i, s[0], `fit:${i}:${d.char}`, 'avatar:' + i, outfitHead(i, s)])
-    .filter((q) => owns('avatar', q[0]) || !SEASONAL.has('avatar:' + q[1]))
+    .filter((q) => owns('avatar', q[0]) || (!SEASONAL.has('avatar:' + q[1]) && listed('avatar', q[0])))
     .sort((a, b) => FITS[a[0]][1] - FITS[b[0]][1]);
 function entries(k: string, d): Entry[] {
   if (k == 'skin') {
@@ -95,12 +102,19 @@ const wonBy = (k: string, i: number) => {
   }
   return k == 'fit' ? wonOf('avatar', i) : 0;
 };
+const creBy = (k: string, i: number) => {
+  if (k == 'skin') {
+    return creOf('skin', i);
+  }
+  return k == 'fit' ? creOf('avatar', i) : 0;
+};
+const creWords = (c: number) => (c == FAN ? 'From a creator link' : 'Creators');
 // 2 for what is won in Zombies and Horror, 1 for prestige, 0 for the rest
 const last = (q: Entry) => {
   if (q[4] == WON) {
     return 2;
   }
-  return q[4] == 'Prestige' ? 1 : 0;
+  return q[4] == 'Prestige' || q[4] == 'Creators' ? 1 : 0;
 };
 function byHeading(k: string, a: Entry, b: Entry) {
   const group = last(a) - last(b);
@@ -140,6 +154,9 @@ function press(k: string, b: Card, id: string) {
   if (!b._no) {
     return choose(b);
   }
+  if (creBy(k, i)) {
+    return G.creators.open();
+  }
   if (wonBy(k, i)) {
     return k == 'fit' ? tryFit(i) : tryOn(i);
   }
@@ -167,7 +184,12 @@ function card(k: string, [i, name, key, id]: Entry): Card {
   }
   if (no) {
     b.classList.add('locked');
-    if (zh) {
+    const cre = creBy(k, i);
+    if (cre) {
+      b.setAttribute('aria-label', `${name}, locked, ${creWords(cre)}`);
+      s.innerHTML = LOCK;
+      s.append(creWords(cre));
+    } else if (zh) {
       b.dataset.snd = 'press';
       trophyui.locked(b, s, name, zh);
     } else {
@@ -201,6 +223,8 @@ export function cardList(k: string): { all: HTMLElement[]; long: boolean } {
     const by = wonBy(k, q[0]);
     if (by && by != BLUE) {
       q[4] = WON;
+    } else if (creBy(k, q[0])) {
+      q[4] = 'Creators';
     } else if (prOf(k, q[0])) {
       q[4] = 'Prestige';
     }

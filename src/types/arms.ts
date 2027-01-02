@@ -120,6 +120,8 @@ export interface Skin {
   name: string;
   need?: number;
   rank?: number;
+  /** only that creator level (or a fan link, 9) opens it, see creators.ts */
+  cre?: number;
   own?: boolean;
   won?: number;
   pres?: number;

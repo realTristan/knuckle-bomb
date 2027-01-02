@@ -109,6 +109,7 @@ export const look = shape({
   fit: int(0, FITS.length - 1),
   tag: opt(int(0, 99)),
   title: opt(int(0, 99)),
+  cre: opt(int(0, 4)),
   skin,
   skins: opt(skins),
   ...Object.fromEntries(EXTRA.map((k) => [k, opt(int(0, LISTS[k].length - 1))])),

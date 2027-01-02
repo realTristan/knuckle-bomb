@@ -378,6 +378,8 @@ export const FITS = [
   ['Slasher', 103, { c: '#c21f2c', top: 3.6, won: 10 }],
   // 71, for the first ten splats, see js/trophies.js
   ['Blue Monk', 2, { c: '#2a46f2', top: 3.45, won: 13 }],
+  // 72, for the highest creator level, see js/creators.js
+  ['Director', 104, { c: '#ffc21f', top: 3.75, cre: 4 }],
 ];
 // the place of the mesh somebody wears
 export const meshFit = (f: number) => (FITS[f]?.[2].skin ? 0 : f);

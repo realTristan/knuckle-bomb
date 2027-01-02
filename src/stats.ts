@@ -100,6 +100,9 @@ function onDie({ id, by }) {
   }
   s.kills++;
   G.local('mysplat');
+  if (G.online && !victim.bot && victim.look?.cre > 0) {
+    G.local('gotcreator');
+  }
   s.far = Math.max(s.far, int(me.p.distanceTo(victim.p), FARTHEST));
   G.save.soon();
 }

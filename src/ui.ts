@@ -19,6 +19,7 @@ import * as pop from './pop.ts';
 import * as career from './career.ts';
 import * as goalsui from './goalsui.ts';
 import * as transfer from './transfer.ts';
+import * as creatorsui from './creatorsui.ts';
 import * as drag from './drag.ts';
 import * as res from './results.ts';
 import { init as initHero } from './hero.ts';
@@ -60,6 +61,7 @@ export function init(g) {
   career.init(G, menu);
   goalsui.init(G, menu);
   transfer.init(G, menu);
+  creatorsui.init(G, menu);
   UI.$clock = E.clock;
   UI.$low = $('.h-low');
   UI.$next = $('.next');

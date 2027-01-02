@@ -15,7 +15,7 @@ import { badge } from './career/badge.ts';
 import { data } from './career/who.ts';
 import { V, screen, openPrestige } from './career/page.ts';
 import { count } from './career/results.ts';
-import { started, over, splat, another, round, escaped, spawned, joined, closing, settle, survived } from './career/match.ts';
+import { started, over, splat, another, gotCreator, round, escaped, spawned, joined, closing, settle, survived } from './career/match.ts';
 
 export { badge, rankLabel } from './career/badge.ts';
 export { mine, rankIx, prIx, chip } from './career/who.ts';
@@ -72,6 +72,7 @@ export function init(_g, menu: HTMLElement) {
   G.on('over', over);
   G.on('die', splat);
   G.on('mysplat', another);
+  G.on('gotcreator', gotCreator);
   G.on('hend', round);
   G.on('zescaped', escaped);
   G.on('spawn', spawned);

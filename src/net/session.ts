@@ -118,6 +118,8 @@ export const look = (l) => ({
   fit: clamp(l.fit | 0, 0, FITS.length - 1),
   tag: clamp(l.tag | 0, 0, 99),
   title: clamp(l.title | 0, 0, 99),
+  // the creator level: my save has it in its creator record, a look has it as is
+  cre: clamp((l.cre ?? l.creator?.level) | 0, 0, 4),
   skin: skinOf({ skin: l.skin }),
   skins: Object.fromEntries(GUNS.map((k) => [k, skinOf(l, k)]).filter((q) => q[1] !== l.skin)),
   ...Object.fromEntries(EXTRA.map((k) => [k, clamp(l[k] | 0, 0, LISTS[k].length - 1)])),

@@ -127,7 +127,7 @@ G.start = (mode, o = {}) => {
     makePlayer({
       id: G.me,
       name: d.name || 'You',
-      look: { char: d.char, fit: d.fit, tag: d.tag, title: d.title, skin: d.skin, skins: { ...d.skins }, ...wornBy(d) },
+      look: { char: d.char, fit: d.fit, tag: d.tag, title: d.title, cre: d.creator?.level | 0, skin: d.skin, skins: { ...d.skins }, ...wornBy(d) },
       load: [...d.load],
       w: d.load[0],
     }),

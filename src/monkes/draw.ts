@@ -432,10 +432,12 @@ function effects(m, p, { move, sc, ice, bub, burn, dt }) {
 // after drawOne: name and health, hidden behind walls
 export function drawTag(m, p) {
   const title = titleOf(p.look.title);
-  if (m.name !== p.name || m.title !== title) {
+  const cre = p.look.cre > 0 && !p.bot;
+  if (m.name !== p.name || m.title !== title || m.cre !== cre) {
+    m.cre = cre;
     m.name = p.name;
     m.title = title;
-    m.slot = tags.take(p.name, title, m.slot);
+    m.slot = tags.take(p.name, title, m.slot, cre);
   }
   const hp = clamp(p.hp / (p.maxHp || 100), 0, 1);
   m.lag = hp > m.lag ? hp : m.lag + (hp - m.lag) * Math.min(1, G.raw * 4);

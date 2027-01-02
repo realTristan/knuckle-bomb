@@ -3,7 +3,7 @@
 import { G, pick, SHELF, FITS, makePlayer, CHARS, clamp } from '../core.ts';
 import { specials, MORE } from '../guns/index.ts';
 import { tierOf, botPr } from '../ranks.ts';
-import { onlyEarned, wonOf, presOf } from '../road.ts';
+import { onlyEarned, wonOf, presOf, creOf } from '../road.ts';
 import { STYLES, TITLES } from '../names.ts';
 import { CAST, MAIN, LONG, HOMING, SEATS } from './table.ts';
 import { closet, S, dueling, dummies } from './state.ts';
@@ -41,7 +41,7 @@ function addBot() {
   }
   // a bot that has prestiged may wear what that gave, nothing higher
   const pr = botPr(who[0], G.net?.level || G.save.data.set.bots),
-    may = (kind, l) => l.map((_, i) => i).filter((i) => i && !wonOf(kind, i) && presOf(kind, i) <= pr);
+    may = (kind, l) => l.map((_, i) => i).filter((i) => i && !wonOf(kind, i) && !creOf(kind, i) && presOf(kind, i) <= pr);
   const fits = may('avatar', FITS),
     tags = may('tag', STYLES),
     mine = (kind, l) => (pr && Math.random() < 0.7 ? l.findIndex((_, i) => presOf(kind, i) == pr) : -1);

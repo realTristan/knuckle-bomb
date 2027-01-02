@@ -90,7 +90,8 @@ function makeTags() {
         vec4 m = texture2D(map, U);
         vec2 q = abs(vec2(L.x * 3.2, L.y - .2175)) - vec2(1.05, 0.);
         float d = length(max(q, 0.)), w = fwidth(d) + .001;
-        if (L.y > .435) c = vec4(vec3(.11, .07, .19) * (m.a - m.g) + nick() * m.r + vec3(1., .8, .12) * (m.g - m.r), m.a); else {
+        float mk = clamp(m.b - m.r, 0., 1.);
+        if (L.y > .435) c = vec4(vec3(.11, .07, .19) * max(0., m.a - m.g - mk) + nick() * m.r + vec3(1., .8, .12) * max(0., m.g - m.r) + vec3(.94, .14, .18) * mk, m.a); else {
           float a = 1. - smoothstep(.18, .18 + w, d), i = 1. - smoothstep(.1, .1 + w, d), x = (L.x * 3.2 + 1.15) / 2.3;
           // colour blind: low health is striped too, not only another colour
           vec3 f = x < B.x ? (B.x > .5 ? uH[0] : B.x > .25 ? uH[1] : uH[2] * (cb > .5 && fract((L.x * 3.2 + L.y) * 4.) > .6 ? .4 : 1.)) : x < B.y ? vec3(1.) : vec3(.3, .24, .42);
@@ -122,16 +123,20 @@ function makeTags() {
   const draw = (i) => {
     const x = (i % 2) * W,
       y = (i >> 1) * H,
-      [name, title] = used[i];
+      [name, title, cre] = used[i];
+    // a creator's play button stands left of the name, both together in the middle
+    const MARK = 28,
+      room = cre ? MARK + 6 : 0;
+    let mid = W / 2;
     const line = (text, at, s, w, fill) => {
       do {
         c.font = `${s}px Bungee, Impact, sans-serif`;
-      } while (c.measureText(text).width > W - 20 && --s > 10);
+      } while (c.measureText(text).width > W - 20 - (at > 20 ? room : 0) && --s > 10);
       c.lineWidth = w;
       c.strokeStyle = '#000';
-      c.strokeText(text, x + W / 2, y + at);
+      c.strokeText(text, x + mid, y + at);
       c.fillStyle = fill;
-      c.fillText(text, x + W / 2, y + at);
+      c.fillText(text, x + mid, y + at);
     };
     c.clearRect(x, y, W, H);
     c.textAlign = 'center';
@@ -140,7 +145,24 @@ function makeTags() {
     if (title) {
       line(title, 13, 16, 6, '#0f0');
     }
+    mid = W / 2 + room / 2;
     line(name, 45, 27, 7, '#fff');
+    if (cre) {
+      // blue marks it for the shader, which paints it red; white takes the colour of the name
+      const left = x + mid - c.measureText(name).width / 2 - room;
+      c.beginPath();
+      c.roundRect(left, y + 35, MARK, 20, 6);
+      c.lineWidth = 7;
+      c.stroke();
+      c.fillStyle = '#00f';
+      c.fill();
+      c.beginPath();
+      c.moveTo(left + 10, y + 39);
+      c.lineTo(left + 21, y + 45);
+      c.lineTo(left + 10, y + 51);
+      c.fillStyle = '#fff';
+      c.fill();
+    }
     tex.needsUpdate = true;
   };
   // asked for by name: 'ready' can come before the font was ever wanted, and the names kept a strange one
@@ -152,7 +174,7 @@ function makeTags() {
   return {
     mesh,
     // plain text only, control characters removed
-    take(name, title, slot) {
+    take(name, title, slot, cre?) {
       if (slot < 0) {
         slot = used.indexOf(null);
       }
@@ -164,6 +186,7 @@ function makeTags() {
           .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
           .slice(0, 16) || ' ',
         title,
+        cre,
       ];
       draw(slot);
       return slot;

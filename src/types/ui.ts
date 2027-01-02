@@ -15,6 +15,10 @@ export interface Hint {
   [more: string]: unknown;
 }
 
+/** the creator panel, made in creatorsui.ts */
+export interface CreatorsApi {
+  open(): void;
+}
 export interface UiApi {
   /** from the menus: pick a mode and show the home page */
   playMode(mode: string): void;
@@ -80,6 +84,7 @@ export interface PhotoApi {
 declare module './game.ts' {
   interface Game {
     ui: UiApi;
+    creators: CreatorsApi;
     replay: ReplayApi;
     watch: WatchApi;
     photo: PhotoApi;

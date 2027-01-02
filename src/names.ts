@@ -2,6 +2,7 @@
 // Careful: cleanName() must run on every name that comes over the network or out of a save.
 import { SEASON_STYLES, SEASON_TITLES } from './season.ts';
 import { PRESTIGE } from './prestige.ts';
+import { LEVELS } from './creators.ts';
 // Names are typed by the players, and the dice rolls one from two lists. Only ever put one on a page as text, never as HTML.
 // A name also has a style (look.tag) and a title (look.title). Both are places in the lists below, which are saved and
 // sent: add at the end, never move or remove one.
@@ -160,6 +161,8 @@ export const STYLES = [
     ['Reaper', 9, '#ffffff', '#b6fff0', '#7d95e8'],
     ['Ape god', 10, '#fff3a0', '#ff5cb8', '#ffc21a'],
   ].map(([n, ...p], i) => [n, 101, ...p, i + 1]),
+  // an eighth field: only that creator level gives it (js/creators.js)
+  ['On camera', 101, 4, '#ff4b5f', '#ffb0b8', '#ffffff', 0, 2],
 ];
 export const NAMEBOX = `<span class="namebox"><input class="myname" type="text" maxlength="${LONG}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></span>`;
 // what it takes: a number in the save, how much, and how the locker says it. Nothing: for everybody
@@ -185,6 +188,8 @@ export const TITLES = [
   ...SEASON_TITLES,
   // one for each prestige
   ...PRESTIGE.slice(1).map((p, i) => [p.title, 'pr', i + 1, 'Prestige']),
+  // one for each creator level
+  ...LEVELS.map((l) => [l.name, 'cre', l.n, 'Creators']),
 ];
 // how far the save d is on the way to a title with a number. Kills are the ones Stats shows
 const have = (d, k) =>
@@ -207,6 +212,9 @@ export function ownsTitle(d, i) {
   if (k == 'pr') {
     return (d.rank?.pr | 0) >= n;
   }
+  if (k == 'cre') {
+    return (d.creator?.level | 0) >= n;
+  }
   if (k == 'season') {
     return !!d.own?.includes('title:' + i);
   }
@@ -222,6 +230,8 @@ export const titleOf = (i) => (i && TITLES[i] ? TITLES[i][0] : '');
 
 // a name on a page. plain: the colour it has without a style
 export function paint(e, look, plain = '') {
+  // a creator has a small play button behind the name (styles/creators.css)
+  e.classList.toggle('cre', look?.cre > 0);
   const i = styleOf(look?.tag),
     key = i || plain;
   if (e._nick === key) {

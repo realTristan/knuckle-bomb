@@ -526,6 +526,89 @@ const ENTRIES = [
       ),
     ),
 ];
+// 12, Paparazzi, for whoever splats a creator (trophies.ts): a little camera with monkey ears that flies on a rotor,
+// looks about, and now and then takes a picture
+PETS[12] = () => {
+  const FUR = '#8a4f2a',
+    SKIN = '#f2b984',
+    DARKER = '#2f2a48';
+  const body = part(
+    'snap',
+    () => [
+      [slab(0.62, 0.42, 0.3, 0.1), DARKER, 0, 0, 0],
+      [slab(0.6, 0.13, 0.28, 0.05), '#d9dcea', 0, 0.23, 0],
+      [slab(0.2, 0.11, 0.18, 0.04), '#ffcb1f', -0.12, 0.33, 0],
+      [slab(0.13, 0.065, 0.02, 0.02), '#ffffff', -0.12, 0.33, 0.115, 1],
+      [cyl(0.045, 0.045, 0.06, 14), '#ee2f78', 0.17, 0.32, 0],
+      // the lens, one big eye
+      [cyl(0.17, 0.18, 0.14, 24).rotateX(Math.PI / 2), '#d9dcea', 0, -0.01, 0.2],
+      [cyl(0.135, 0.135, 0.03, 24).rotateX(Math.PI / 2), INK, 0, -0.01, 0.28, 1],
+      [ball(0.105, 1, 1, 0.35, 18), '#35c8ff', 0, -0.01, 0.29, 1],
+      [ball(0.034, 1, 1, 0.5, 10), '#ffffff', 0.035, 0.028, 0.325, 1],
+      [ball(0.016, 1, 1, 0.5, 8), '#ffffff', -0.04, -0.045, 0.327, 1],
+      [ball(0.025, 1, 1, 0.6, 8), '#ff2338', 0.23, 0.11, 0.155, 1],
+      ...[-1, 1].flatMap((i) => [
+        [cyl(0.15, 0.15, 0.09, 22).rotateX(Math.PI / 2), FUR, i * 0.41, 0.06, 0],
+        [cyl(0.088, 0.088, 0.02, 20).rotateX(Math.PI / 2), SKIN, i * 0.43, 0.06, 0.052, 1],
+        [cyl(0.088, 0.088, 0.02, 20).rotateX(Math.PI / 2), SKIN, i * 0.43, 0.06, -0.052, 1],
+      ]),
+      [cyl(0.02, 0.02, 0.16, 8), '#8a94b8', 0.06, 0.36, -0.02],
+      // its screen, on the back
+      [slab(0.36, 0.24, 0.02, 0.04), '#d9dcea', 0, -0.01, -0.16],
+      [slab(0.28, 0.17, 0.02, 0.03), '#7cf0b4', 0, -0.01, -0.175, 1],
+      // a curly tail underneath
+      [torus(0.09, 0.028, 16, Math.PI * 1.5).rotateY(Math.PI / 2), FUR, 0, -0.29, -0.1],
+    ],
+    0.5,
+  );
+  const rotor = part('snaprotor', () => [
+    [slab(0.6, 0.075, 0.025, 0.03).rotateX(Math.PI / 2), '#ff8a1e', 0, 0, 0],
+    [ball(0.045), '#ffcb1f', 0, 0.015, 0],
+  ]);
+  rotor.position.set(0.06, 0.45, -0.02);
+  const head = group(body, rotor);
+  head.position.y = 0.4;
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: '#fff6d8',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  flash.position.set(-0.12, 0.33, 0.16);
+  flash.visible = false;
+  head.add(flash);
+  const g = group(head);
+  g.userData.own = true;
+  g.userData.fx = flash;
+  let shot = 3;
+  g.userData.move = (t, s) => {
+    const spin = s.go ? 34 : 24;
+    rotor.rotation.y = s.asleep ? 0 : t * spin;
+    head.position.y = 0.4 + (s.cheer > 0 ? Math.abs(Math.sin(s.cheer * 7)) * 0.25 : 0);
+    let tip = s.go ? 0.22 : Math.sin(t * 0.7) * 0.12,
+      turn = s.go || s.near ? 0 : Math.sin(t * 0.9) * 0.55 + Math.sin(t * 2.3) * 0.15,
+      lean = Math.sin(t * 1.7) * 0.06;
+    if (s.asleep) {
+      [tip, turn, lean] = [0.45, 0, 0.2];
+    }
+    head.rotation.set(tip, turn, lean);
+    shot -= s.dt;
+    if (shot < 0) {
+      shot = s.near ? 0.9 : 5 + Math.random() * 4;
+    }
+    const since = (s.near ? 0.9 : 5) - shot,
+      calm = G.save?.data.set.calm,
+      k = !calm && !s.asleep && since >= 0 && since < 0.3 ? 1 - since / 0.3 : 0;
+    flash.visible = k > 0;
+    flash.material.opacity = k * 0.6;
+    flash.scale.setScalar(1 + (1 - k) * 1.6);
+  };
+  return g;
+};
 /** Entrance i. */
 export const entry = (i) => (GRAND_ENTRIES[i] || ENTRIES[i])();
 // what a picture of one is taken of

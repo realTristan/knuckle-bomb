@@ -22,6 +22,7 @@ export function wear(guns?: boolean) {
     fit: d.fit,
     tag: d.tag,
     title: d.title,
+    cre: d.creator?.level | 0,
     skin: d.skin,
     skins: { ...d.skins },
     ...wornBy(d),
