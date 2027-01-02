@@ -1,4 +1,9 @@
-// What this player has done so far: counted while playing, kept in the save, shown on the Stats page.
+// What this player has done so far: counted on this screen while playing, kept in save.data.stats
+// (types/stats.ts), shown on the Stats page (page(), asked for by career.ts, which also calls init).
+// Careful: practice, the hideout and watching do not count (counts()). A new mode needs a name in NAMES, or its games
+// are dropped by clean(). A new number needs clean() and merge().
+
+import type { SavedStats } from './types/stats.ts';
 import { G, WEAPONS } from './core.ts';
 import { KINDS } from './variants/list.ts';
 import { pic } from './locker.ts';
@@ -22,16 +27,16 @@ const TICK = 10,
 
 // ---------- the save ----------
 const int = (v, most = MOST) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), most) : 0);
-export function clean(s?) {
-  const modes: Record<string, any> = {};
+export function clean(s?): SavedStats {
+  const modes: Record<string, [number, number, number]> = {};
   for (const k of Object.keys(NAMES)) {
     const m = s?.modes?.[k];
     if (Array.isArray(m) && int(m[0])) {
       modes[k] = [int(m[0]), Math.min(int(m[1]), int(m[0])), int(m[2])];
     }
   }
-  const wave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.wave?.[k], 999)]));
-  const hwave = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.hwave?.[k], 999)]));
+  const wave: Record<string, number> = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.wave?.[k], 999)]));
+  const hwave: Record<string, number> = Object.fromEntries(LEVELS.map(([k]) => [k, int(s?.hwave?.[k], 999)]));
   return {
     secs: int(s?.secs, 1e9),
     kills: int(s?.kills),
@@ -58,12 +63,12 @@ export function merge(mine, other) {
     a.hwave[k] = Math.max(a.hwave[k], b.hwave[k]);
   }
   for (const k in b.modes) {
-    a.modes[k] = b.modes[k].map((n, i) => Math.max(n, a.modes[k]?.[i] || 0));
+    a.modes[k] = b.modes[k].map((n, i) => Math.max(n, a.modes[k]?.[i] || 0)) as [number, number, number];
   }
   mine.stats = a;
 }
 // a save from before Hardcore has no records of it yet
-const saved = () => {
+const saved = (): SavedStats => {
   const s = (G.save.data.stats ||= clean());
   s.hwave ||= clean().hwave;
   return s;
@@ -185,7 +190,7 @@ function card(title, ...inside) {
   e.append(el('h3', '', title), ...inside);
   return e;
 }
-function zombies(s) {
+function zombies(s: SavedStats) {
   const row = el('div', 'st-waves'),
     best = Math.max(...Object.values(s.wave)),
     big = el('div', 'st-big');
@@ -224,7 +229,7 @@ function records(s, d) {
   c.classList.add('st-records');
   return c;
 }
-function modes(s) {
+function modes(s: SavedStats) {
   const list = el('ul', 'st-modes'),
     all = Object.entries(s.modes).sort((a, b) => b[1][0] - a[1][0]);
   for (const [k, [games, won, best]] of all) {
@@ -250,7 +255,7 @@ function modes(s) {
   return all.length ? card('Modes', list) : null;
 }
 function guns(d) {
-  const top = Object.entries(d.mastery)
+  const top = Object.entries<number>(d.mastery)
       .filter(([k, n]) => n && WEAPONS[k])
       .sort((a, b) => b[1] - a[1])
       .slice(0, TOP_GUNS),

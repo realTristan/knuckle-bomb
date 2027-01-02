@@ -1,4 +1,7 @@
-// Comfort: colours for colour blind eyes, bigger text, and the Keys page of the settings.
+// Comfort: colours for colour blind eyes, bigger text, less motion, and the Keys page of the settings.
+// apply() writes the colours as CSS variables and into PAL (core.ts). "calm" (and less.matches) is what other parts
+// ask before they shake or flash. The keys page is driven by ui/build.ts and ui/keys.ts.
+
 import { G, PAL } from './core.ts';
 import { ACTIONS, codesOf, nameOf, bind, resetKeys } from './keys.ts';
 import { sure } from './pop.ts';
@@ -44,12 +47,14 @@ export function apply() {
     l = COLOURS[k],
     root = document.documentElement;
   NAMES.forEach((n, i) => root.style.setProperty('--' + n, l[i]));
-  PAL.health = l.slice(0, 3);
-  PAL.team = l.slice(3, 5);
-  PAL.foe = l[5];
-  PAL.mark = l[6];
-  PAL.blind = k != 'off';
-  root.classList.toggle('cb', PAL.blind);
+  // core.ts only knows the drawing colours, these come and go with the colour setting
+  const pal = PAL as typeof PAL & { health: string[]; team: string[]; foe: string; mark: string; blind: boolean };
+  pal.health = l.slice(0, 3);
+  pal.team = l.slice(3, 5);
+  pal.foe = l[5];
+  pal.mark = l[6];
+  pal.blind = k != 'off';
+  root.classList.toggle('cb', pal.blind);
   calm = system.matches || !!G.save.data.set.calm;
   root.classList.toggle('calm', calm);
   const big = G.save.data.set.big;
@@ -92,7 +97,7 @@ export function keysPage(o) {
   draw();
 }
 // the same for a gamepad, which is not changed here. up and down are the d-pad
-const PADROWS = [
+const PADROWS: [string, string[]][] = [
   ['Move', ['LS']],
   ['Look', ['RS']],
   ['Jump, hold to fly', ['A']],

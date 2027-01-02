@@ -1,7 +1,8 @@
-// Every drawn icon that is used in more than one place, one of each. All on a 24 box.
-// Bodies without a fill of their own take the colour of the place they are in (currentColor, or the colour given),
-// their second tone and light spot are laid over it, so they work in any colour. Always hidden from screen readers:
-// where an icon stands alone, its button or box carries the name.
+// Every drawn icon that is used in more than one place, one of each, all on a 24 box: icon(name, class).
+// Bodies without a fill of their own take the colour of the place they are in (currentColor), their second tone and
+// light spot are laid over it. Always hidden from screen readers: where an icon stands alone, its button or box
+// carries the name. SHAPE is shared with the touch buttons (input.ts) and upgrade cards.
+
 const INK = '#1c1230',
   W = '#fff';
 

@@ -1,4 +1,7 @@
-// Fights between people: the best of three of a 1v1, its rule row in the match settings, and the mark on whoever you owe one.
+// Fights between people: the best of three of a 1v1 (results), its rule row in the match settings, the rematch
+// button, and the mark over the head of whoever you owe one (drawMarks, called by rules.ts every frame, only on
+// your own screen).
+
 import * as THREE from 'three';
 import { clamp, tallOf } from './core.ts';
 import { RULES } from './options.ts';
@@ -105,7 +108,7 @@ export function ruleRow(rule, fixed, set) {
   for (const [by, d, o, label] of [
     [-1, 'prev', 'rl', 'Rule before'],
     [1, 'next', 'rr', 'Next rule'],
-  ]) {
+  ] as [number, string, string, string][]) {
     const b = el('button');
     b.type = 'button';
     b.dataset.snd = 'press';

@@ -1,11 +1,16 @@
-// The first time a weapon is in your hand, one short line says how it works: what to press and up to five words.
-// Shown once for each weapon, save.hints keeps which. Only the ones that need it.
+// The first time a weapon is in your hand (or a move is possible), one short line says how it works: what to press
+// and up to five words. Shown once each, save.data.hints keeps which. once(k) is the same memory for lines other
+// parts show themselves. The HUD calls frame() every frame, reset() when a match starts.
+// Careful: a new weapon or move needs a line in HINTS, and keys given to once() must be listed in HINTS too, or
+// cleanSave (ui/save.ts) forgets them and they are said again.
+
 import { G } from './core.ts';
 import { touchIcon } from './input.ts';
 import { KINDS } from './zombies/kinds.ts';
 
 // weapon: [what to press (an action of keys.js, '' for nothing), words]
-export const HINTS = {
+/** by the id of a weapon, ride or mode: [action whose key is drawn, the words] */
+export const HINTS: Record<string, string[]> = {
   sniper: ['zoom', 'Aim through the scope'],
   shotgun: ['fire', 'Shoot down to leap'],
   rpg: ['fire', 'Shoot your feet, fly'],
@@ -149,7 +154,7 @@ const FITS = {
   dive: (me) => me.move == 'swim',
   // a mouse and keys get these from the first match tips (js/ui.js)
   fly: (me) => (G.input?.touch || G.input?.pad) && me.move == 'ground',
-  flingoff: (me) => (G.input?.touch || G.input?.pad) && G.player.atWall,
+  flingoff: () => (G.input?.touch || G.input?.pad) && G.player.atWall,
 };
 function subject(me) {
   const seen = G.save.data.hints || [];
@@ -173,7 +178,7 @@ export function frame(low, me, busy, cap) {
   const now = performance.now(),
     on = !!box && !box.hidden;
   // what is up stays its whole time, a lesson also after the wall
-  const key = !me?.alive ? '' : on && now <= until && (LESSONS.includes(shown) || shown == me.w) ? shown : subject(me);
+  const key = lessonFor(me, now, on);
   if (on && (now > until || key != shown)) {
     box.hidden = true;
     until = 0;
@@ -208,4 +213,13 @@ export function frame(low, me, busy, cap) {
   box.hidden = false;
   seen.push(key);
   G.save.write();
+}
+
+// the weapon the line is about: the one whose lesson still runs, else whatever is new
+function lessonFor(me, now, on) {
+  if (!me?.alive) {
+    return '';
+  }
+  const running = on && now <= until && (LESSONS.includes(shown) || shown == me.w);
+  return running ? shown : subject(me);
 }

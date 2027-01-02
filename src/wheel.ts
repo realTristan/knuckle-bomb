@@ -1,5 +1,10 @@
 // Quick chat, stickers and dances: hold T (a button on touch, d-pad down on a gamepad), point and let go.
-// Nothing typed travels, only a small number. Others see a balloon over the head and a small line.
+// What is said goes out with G.send('say'), a dance with G.send('emote'); heard() shows it on every screen.
+// Update runs right after input and before the player, so that the view holds still while the wheel is open (it eats
+// look, fire and emote input).
+// Careful: SAYS and STICKERS travel as numbers, so add only at the end of SAYS if old and new pages must understand
+// each other.
+
 import * as THREE from 'three';
 import { EMOTES } from './anim.ts';
 import { iconBody } from './icons.ts';
@@ -127,7 +132,7 @@ export function init(g) {
           G.canPlay() &&
           !e.ctrlKey &&
           !e.metaKey &&
-          !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)
+          !/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)
         ) {
           start('key');
         }
@@ -161,7 +166,7 @@ export function init(g) {
   addEventListener(
     'mousedown',
     (e) => {
-      if (!open || by == 'touch' || e.target.closest?.('#wheel button')) {
+      if (!open || by == 'touch' || (e.target as HTMLElement).closest?.('#wheel button')) {
         return;
       }
       e.preventDefault();
@@ -223,16 +228,17 @@ function release() {
   close();
 }
 // the dance you bought comes first
-const dances = () => {
+// [name for the animation, words]: the second part only when it is not the name
+const dances = (): string[][] => {
   const i = G.self()?.look?.dance,
     k = danceKey(i);
-  return k ? [[k, LISTS.dance[i][0]], ...DANCES.map((d) => [d])] : DANCES.map((d) => [d]);
+  return k ? [[k, String(LISTS.dance[i][0])], ...DANCES.map((d) => [d])] : DANCES.map((d) => [d]);
 };
 function show(n) {
   page = muted() ? 2 : n;
   pick = -1;
   const list = dances();
-  const count = page == 0 ? SAYS.length : page == 1 ? STICKERS.length : list.length;
+  const count = [SAYS.length, STICKERS.length, list.length][page];
   items.length = 0;
   for (let i = 0; i < count; i++) {
     const b = el('button', 'btn wh-item' + (page == 1 ? ' wh-sticker' : ''));
@@ -362,7 +368,7 @@ function over(b, dt) {
   }
 }
 
-function pad(I) {
+function pad(_I) {
   const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.buttons.length > 13);
   const held = !!g?.buttons[13].pressed,
     up = !!g?.buttons[12].pressed;
