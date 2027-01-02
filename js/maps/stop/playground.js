@@ -2,8 +2,9 @@
 // corner, a rope bridge to its little tower, the tube slide down from that, and round the merry-go-round the swings,
 // the seesaw, the sand pit with a digger that sank, and the school bus stop where nothing stops any more.
 // Gates: two in the south wall (x -79.5 and -59.5), two in the east wall (z -79.5 and -59.5). The lanes run on from them.
-import { ConeGeometry, CylinderGeometry, Group, SphereGeometry, TorusGeometry } from 'three';
-import { Plan, Batch, rise, mats, hash, CREAM, INK } from '../../world/build.js';
+import { Group } from 'three';
+import { Plan, Batch, rise, mats, thing, hash, CREAM, INK } from '../../world/build.js';
+import { need } from '../../things.js';
 import { FONT, flat, disc, word, frame } from './kit.js';
 
 const BLUE = '#4f74d9', DEEP = '#3c56a8', LEMON = '#ffd23f', GRAPE = '#9b62c9', PLUM = '#70459a', SAND = '#e3c084', NOSE = '#ff4d5e', DARK = '#332a4c';
@@ -93,9 +94,6 @@ function paint(g, ch, x, z, u, c, y) {
     }
   }
 }
-const ring = (b, c, R, r, x, y, z, rx = 0, ry = 0, ink = .03) => b.add(new TorusGeometry(R, r, 7, 20), c, b.at(x, y, z, rx, ry), ink);
-const cone = (b, c, r, h, x, y, z, ink = .04, seg = 8) => b.cyl(c, .03, r, h, x, y, z, ink, seg);
-
 // the swing frame: pivot points along z, each swings towards the sides
 const SWINGS = [-73, -69.5, -66], SX = -51, SY = 7.4;
 
@@ -120,30 +118,25 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
 
   // ---------- the castle: pointed hats and flags on its four posts
   TURRETS.forEach(([x, z], i) => {
-    const hat = new Batch(), flag = new Batch(), cx = x + 1, cz = z + 1;
-    hat.cyl(CREAM, 1.75, 1.75, .3, cx, 18.15, cz, .05, 10); cone(hat, i % 3 ? GRAPE : LEMON, 1.65, 3.6, cx, 20.1, cz, .07, 10);
-    hat.beam(CREAM, .07, [cx, 21.6, cz], [cx, 23.4, cz], .02, 5); hat.ball(LEMON, .18, cx, 23.5, cz, .02, 1, 7);
-    flag.add(new ConeGeometry(.55, 1.9, 3).rotateZ(-Math.PI / 2).scale(1, 1, .12).translate(1, 0, 0), i % 3 ? LEMON : NOSE, flag.at(0, 0, 0), .03);
-    const f = solid(flag, false);
-    f.position.set(cx, 22.8, cz);
-    movers.push(t => f.rotation.y = .6 + Math.sin(t * 1.7 + i * 2) * .35);
-    hang(group(0, 0, 0, solid(hat), f), [[x, 17, z], [x + 1, 17, z], [x, 17, z + 1], [x + 1, 17, z + 1]]);
+    const hat = new Batch(), cx = x + 1, cz = z + 1, flag = thing('common_flag', i % 3 ? LEMON : NOSE);
+    hat.thing('zpark_turrethat', cx, 18, cz, .785, 1, i % 3 ? GRAPE : LEMON);
+    flag.position.set(cx, 22.7, cz); flag.scale.setScalar(.75);
+    movers.push(t => flag.rotation.y = .6 + Math.sin(t * 1.7 + i * 2) * .35);
+    hang(group(0, 0, 0, solid(hat), flag), [[x, 17, z], [x + 1, 17, z], [x, 17, z + 1], [x + 1, 17, z + 1]]);
   });
   // over the south door: who is not let in, and a face of round windows
   const board = new Batch(), on = new Batch(), off = new Batch();
-  board.box(DARK, 7.2, 1.7, .16, -82, 7.4, -75.84, .06);
+  board.thing('common_sign_plank', -82, 7.4, -75.86, 0, .82);
   const front = new Group(); front.position.set(-82, 7.4, -75.68);
   word(on, off, 'NO TOTS', 0, 0, .27, LEMON, 3); frame(on, NOSE, 3.4, .74);
   front.add(on.mesh(glow), odd(off.mesh(glow), 17));
   hang(group(0, 0, 0, solid(board), front), [[-85, 5, -77], [-79, 5, -77], [-82, 5, -77]]);
   const ports = new Batch();
-  for (const [x, y] of [[-87.5, 2.2], [-77.2, 2.2]]) { ring(ports, LEMON, .85, .2, x, y, -75.95); ports.cyl(DARK, .72, .72, .1, x, y, -75.98, 0, 18, [Math.PI / 2, 0, 0]); }
-  for (const z of [-88, -78.4]) { ring(ports, LEMON, .7, .18, -75.95, 2.2, z, 0, Math.PI / 2); ports.cyl(DARK, .6, .6, .1, -75.98, 2.2, z, 0, 18, [0, 0, Math.PI / 2]); }
+  for (const [x, y] of [[-87.5, 2.2], [-77.2, 2.2]]) ports.thing('landmarks_porthole', x, y, -75.8, 0, .85);
+  for (const z of [-88, -78.4]) ports.thing('landmarks_porthole', -75.8, 2.2, z, Math.PI / 2, .72);
   hang(solid(ports), [[-88, 2, -77], [-77, 2, -77], [-77, 2, -88]]);
   // the height chart by the door: the line is at a child, the marks go far past it
-  const chart = new Batch();
-  chart.box(CREAM, .7, 3.4, .1, -79.4, 1.75, -75.9, .04);
-  for (let i = 1; i < 11; i++) chart.box(i == 3 ? NOSE : INK, i == 3 ? 1.1 : i % 2 ? .25 : .4, i == 3 ? .12 : .05, .14, -79.4, i * .31, -75.88, 0);
+  const chart = new Batch().thing('zpark_ruler', -79.4, 0, -75.88);
   hang(solid(chart), [[-80, 1, -77], [-79, 1, -77]]);
 
   // ---------- the rope bridge: posts, ropes that sag, knots
@@ -151,23 +144,24 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   for (const x of [-87.9, -85.1]) {
     ropes.rope('#d9b27a', .09, [x, 12.2, -76], [x, 12.2, -66], .9, 8);
     for (let i = 0; i < 6; i++) { const t = i / 5, z = -76 + t * 10; ropes.beam('#d9b27a', .04, [x, 9.9, z], [x, 12.2 - Math.sin(t * Math.PI) * .9, z], 0, 4); }
-    for (const z of [-75.9, -66.1]) ropes.beam(LEMON, .14, [x, 10, z], [x, 12.5, z], .03, 6);
+    for (const z of [-75.9, -66.1]) ropes.thing('zpark_ropepost', x, 10, z, z < -70 ? 0 : Math.PI);
   }
   hang(solid(ropes, false), [[-87, 9, -73], [-87, 9, -69]]);
-  // the little tower has one hat of its own
+  // the little tower has four small hats of its own
   const cap = new Batch();
-  for (const x of [-91, -85]) for (const z of [-66, -60]) { cone(cap, LEMON, .75, 1.4, x + .5, 13.7, z + .5, .04, 8); cap.ball(GRAPE, .18, x + .5, 14.5, z + .5, .02, 1, 7); }
+  for (const x of [-91, -85]) for (const z of [-66, -60]) cap.thing('zpark_turrethat', x + .5, 13, z + .5, .785, .42, LEMON);
   hang(solid(cap), [[-91, 12, -66], [-85, 12, -66], [-91, 12, -60], [-85, 12, -60]]);
 
-  // ---------- the tube round the slide: rings of tube with gaps to look out of
-  const tube = new Batch(), hoops = new Batch(), lean = Math.PI / 4;
+  // ---------- the tube round the slide: joints of tube with gaps to look out of
+  const tube = new Batch(), lean = Math.PI / 4;
   for (let i = 0; i < 5; i++) {
     // where the ramp is at z, its surface is -49 - z high
-    const z = -50.6 - i * 1.95, y = -49 - z + 1.6, c = i & 1 ? LEMON : GRAPE;
-    tube.add(new CylinderGeometry(2.05, 2.05, 1.15, 16, 1, true).rotateX(Math.PI / 2), c, tube.at(-88.5, y, z, lean), 0);
-    for (const s of [-.41, .41]) ring(hoops, i & 1 ? '#f2b92e' : PLUM, 2.08, .13, -88.5, y + s, z - s, lean);
+    const z = -50.6 - i * 1.95, y = -49 - z + 1.6;
+    tube.thing('zpark_tube', -88.5, y, z, [lean, 0, 0], 1, i & 1 ? LEMON : GRAPE);
+    // somebody lost a shoe half way down
+    if (i == 2) tube.thing('zpark_shoe', -87.4, y - 1.15, z - 1.15, [lean, .7, 0]);
   }
-  hang(group(0, 0, 0, solid(tube), solid(hoops)), [[-89, 2, -52], [-89, 5, -55], [-89, 8, -58]]);
+  hang(solid(tube), [[-89, 2, -52], [-89, 5, -55], [-89, 8, -58]]);
 
   // ---------- the merry-go-round turns, slowly, with nobody on it
   const mg = new Batch();
@@ -188,7 +182,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     // one rope of the last has come off the bar
     s.thing('extra_swing_seat', 0, broke ? -.24 : 0, 0, broke ? [.3, Math.PI / 2, 0] : Math.PI / 2, 1.75);
     // somebody left a bear
-    if (!i) { s.ball('#a8704a', .42, 0, -5.85, 0, .04, 1.1, 10); s.ball('#a8704a', .3, 0, -5.25, 0, .04, 1, 10); for (const u of [-.22, .22]) { s.ball('#a8704a', .12, 0, -5, u, .02, 1, 7); s.ball(INK, .05, -.27, -5.2, u * .55, 0, 1, 5); } }
+    if (!i) s.thing('zpark_teddy', 0, -6.24, 0, -Math.PI / 2);
     const o = solid(s);
     o.position.set(SX, SY, z);
     root.add(o);
@@ -196,14 +190,11 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   });
 
   // ---------- the seesaw tips by itself, heavier on one end than anything one can see
-  const plank = new Batch();
-  plank.box(LEMON, 10, .24, 1.2, 0, 0, 0, .05);
-  for (const s of [-1, 1]) { plank.box(GRAPE, 1.2, .16, 1.24, s * 4.35, .16, 0, .03); plank.beam(CREAM, .07, [s * 3.5, .1, -.4], [s * 3.5, 1, -.4], .02, 5); plank.beam(CREAM, .07, [s * 3.5, .1, .4], [s * 3.5, 1, .4], .02, 5); plank.beam(NOSE, .09, [s * 3.5, 1, -.55], [s * 3.5, 1, .55], .02, 6); }
-  const see = solid(plank);
+  const see = thing('zpark_seesaw');
   see.position.set(-71, 1.35, -52.5);
   root.add(see);
   movers.push(t => { const q = Math.sin(t * .55); see.rotation.z = Math.sign(q) * Math.min(1, Math.abs(q) * 2.4) * .23; });
-  b.cyl(DEEP, .35, 1.1, 1.25, -71, .62, -52.5, .06, 4);
+  b.thing('zpark_pivot', -71, 0, -52.5);
   post(-71, -52.5, .75, 1.3);
 
   // ---------- the rocking horse, on its own
@@ -214,18 +205,13 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   movers.push(t => h.rotation.z = Math.sin(t * 2.6) * .07 * (1 + Math.sin(t * .4)));
   post(...HORSE, .6, 2.2);
 
-  // ---------- the digger: tracks, the other arm with its bucket in the sand, a lamp that still turns
-  for (const z of [-90, -86]) for (let i = 0; i < 4; i++) b.cyl(INK, .6, .6, .3, -58.2 + i * 1.5, .35, z + (z < -88 ? -.16 : .16), .03, 10, [Math.PI / 2, 0, 0]);
-  b.beam(LEMON, .3, [-53.2, 2.6, -87], [-50.4, 4.8, -86.4], .06, 8); b.beam(LEMON, .24, [-50.4, 4.8, -86.4], [-49, 1.2, -85.6], .06, 8);
-  b.ball(DARK, .42, -50.4, 4.8, -86.4, .04, 1, 8);
-  b.box('#f2b92e', 1.5, 1, 1.7, -49, .6, -85.4, .06, [0, .4, .35]);
-  for (const s of [-.5, 0, .5]) cone(b, CREAM, .14, .5, -48.3, .25, -85.6 + s, .02, 4);
+  // ---------- the digger: tracks, and the other arm with its bucket in the sand
+  b.thing('zpark_track', -55.95, 0, -90.05, Math.PI).thing('zpark_track', -55.95, 0, -85.95);
+  b.thing('zpark_arm', -53.2, 0, -87);
   post(-49, -85.4, .8, 1.2);
-  // a bucket and a spade to match
-  b.cyl(BLUE, 1.5, 1.05, 2, -63.6, 1, -88.6, .08, 16); ring(b, LEMON, 1.5, .11, -63.6, 2, -88.6, Math.PI / 2); ring(b, LEMON, 1.5, .08, -63.6, 2.1, -88.6, .35);
-  b.cyl(SAND, .1, 1.35, .7, -63.6, 2.3, -88.6, .03, 14);
+  // a pail and a spade to match
+  b.thing('sea_bucket', -63.6, 0, -88.6, -.6, 2.6);
   post(-63.6, -88.6, 1.4, 2.1);
-  b.beam(NOSE, .17, [-48.4, -.2, -89.6], [-49.6, 3.6, -89], .04, 8); b.beam(NOSE, .14, [-50.3, 3.4, -88.65], [-48.9, 3.9, -89.35], .04, 8);
 
   // ---------- letters on the toy cubes
   CUBES.forEach(([x, z, y, c, ch]) => {
@@ -242,20 +228,17 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   });
 
   // ---------- the bus stop: its sign, a timetable with nothing on it, a very big satchel
-  b.beam('#cfd3e6', .12, [-65.2, 0, -48], [-65.2, 5.2, -48], .04, 8); post(-65.2, -48, .16, 5);
-  b.cyl(NOSE, 1.05, 1.05, .16, -65.2, 5.9, -48, .06, 8, [Math.PI / 2, 0, 0]);
+  b.thing('zpark_busstop', -65.2, 0, -48); post(-65.2, -48, .16, 5);
   const stop = new Batch();
   word(stop, stop, 'STOP', 0, 0, .15, CREAM);
   const text = stop.mesh(glow), back = text.clone();
-  text.position.set(-65.2, 5.9, -48.09); text.rotation.y = Math.PI;
-  back.position.set(-65.2, 5.9, -47.91);
+  text.position.set(-65.2, 5.9, -48.11); text.rotation.y = Math.PI;
+  back.position.set(-65.2, 5.9, -47.89);
   root.add(text, back);
-  b.box(CREAM, .9, 1.2, .1, -65.2, 2.3, -47.86, .04); for (let i = 0; i < 4; i++) b.box(INK, .6, .05, .14, -65.2, 2.7 - i * .24, -47.85, 0);
-  b.box(GRAPE, 1.6, 1.9, .9, -75.4, .95, -46.6, .07, [0, .25, .06]); b.box(PLUM, 1.65, .8, 1, -75.4, 1.65, -46.6, .05, [0, .25, .06]); for (const s of [-.4, .4]) b.box(LEMON, .22, .3, 1.08, -75.4 + s, 1.35, -46.6 - s * .25, .02, [0, .25, .06]);
-  post(-75.4, -46.6, .8, 1.9);
+  b.thing('zpark_satchel', -75.4, 0, -46.6, Math.PI + .25); post(-75.4, -46.6, .8, 1.9);
 
   // ---------- the clown that eats the rubbish
-  clown(b, lights, odd, glow, root, ...BIN);
+  clown(b, odd, glow, root, ...BIN);
   post(...BIN, 1.7, 5);
 
   // ---------- strings of bulbs over the lanes, and lamps
@@ -265,7 +248,7 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
     for (let i = 1; i < 12; i++) { const t = i / 12; lights.ball(bulbs[i % 3], .17, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - Math.sin(t * Math.PI) * sag - .2, a[2] + (c[2] - a[2]) * t, 0, 1.3, 6); }
   };
   const POLES = [[-75.6, -64], [-63.6, -75.4], [-63.6, -63.6], [-75.6, -55.4], [-56, -55.6]];
-  for (const [x, z] of POLES) { b.cyl(PLUM, .14, .2, 6.6, x, 3.3, z, .04, 8); b.ball(LEMON, .3, x, 6.75, z, .03, 1, 8); post(x, z, .2, 6.6); }
+  for (const [x, z] of POLES) { b.thing('fun_pole', x, 0, z, -Math.PI / 4, 1.37, PLUM); post(x, z, .2, 6.6); }
   const top = i => [POLES[i][0], 6.5, POLES[i][1]];
   string(top(0), top(2), 1.1); string(top(1), top(2), 1.1); string(top(2), top(4), .9); string(top(0), top(3), .7); string(top(4), [SX, SY + .4, -63.5], .6);
   lamp(-55.4, -76, Math.PI, 0, b); lamp(-83.4, -52, 0, 1, b);
@@ -273,26 +256,14 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   return t => { for (const f of movers) f(t); };
 }
 
-// a head five metres high that looks north west, over the playground. Its mouth is the slot
-function clown(b, lights, odd, glow, root, x, z) {
-  const ry = -Math.PI * .75, f = [Math.sin(ry), Math.cos(ry)], side = [f[1], -f[0]];
+// a head five metres high that looks north west, over the playground: the same clown as on the drop of the theme park
+function clown(b, odd, glow, root, x, z) {
+  const ry = -Math.PI * .75, size = .9, f = [Math.sin(ry), Math.cos(ry)], side = [f[1], -f[0]];
   // u: to its left, y: up, w: out of the face
   const at = (u, y, w) => [x + side[0] * u + f[0] * w, y, z + side[1] * u + f[1] * w];
-  b.cyl(GRAPE, 1.5, 1.7, 1.1, x, .55, z, .07, 18); ring(b, LEMON, 1.62, .2, x, 1.15, z, Math.PI / 2);
-  b.ball(CREAM, 1.75, x, 2.9, z, .09, 1.08, 22);
-  b.add(new SphereGeometry(1.15, 18, 10).scale(1, .55, .35), INK, b.at(...at(0, 2.15, 1.5), 0, ry), 0);
-  b.add(new TorusGeometry(1.2, .17, 7, 20, Math.PI).rotateZ(Math.PI), NOSE, b.at(...at(0, 2.5, 1.72), -.1, ry), .03);
-  for (const u of [-.6, -.2, .2, .6]) b.box(CREAM, .3, .34, .12, ...at(u, 2.42, 1.9), .02, ry);
-  b.ball(NOSE, .42, ...at(0, 3.05, 1.8), .05, 1, 12);
+  b.thing('fun_clown', x, 0, z, ry, size);
   const eyes = new Batch();
-  for (const s of [-1, 1]) {
-    b.add(new SphereGeometry(.42, 12, 8).scale(1, 1.25, .4), INK, b.at(...at(s * .66, 3.65, 1.47), 0, ry), 0);
-    eyes.ball(LEMON, .13, ...at(s * .62, 3.65, 1.68), 0, 1, 8);
-    b.beam(BLUE, .11, at(s * .25, 4.35, 1.4), at(s * 1.1, 4.55, 1.05), .02, 6);
-    for (const [u, y, r] of [[1.75, 3.5, .7], [2, 2.75, .55], [1.5, 4.2, .6]]) b.ball(s < 0 ? GRAPE : BLUE, r, ...at(s * u, y, -.2), .05, 1, 10);
-  }
-  cone(b, LEMON, .95, 2, x, 5.5, z, .07, 12); b.ball(NOSE, .3, x, 6.65, z, .03, 1, 8);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; b.ball(i % 2 ? LEMON : CREAM, .42, x + Math.cos(a) * 1.65, 1.35, z + Math.sin(a) * 1.65, .04, .75, 8); }
+  for (const s of [-1, 1]) eyes.ball(LEMON, .1, ...at(s * .52 * size, 2.45 * size, 2.34 * size), 0, 1, 8);
   root.add(odd(eyes.mesh(glow), 33));
 }
 
@@ -302,10 +273,8 @@ export default {
   top(b, x, l, n) {
     const many = Math.max(1, Math.round(l / .8)), w = l / many;
     for (let i = 0; i < many; i++) {
-      const u = x - l / 2 + w * (i + .5), c = [LEMON, NOSE, CREAM, '#63c98a'][(n * 5 + i) % 4], h = .35 + hash(11, n * 9 + i) * .55;
-      b.cyl(c, w * .42, w * .42, h, u, 3 + h / 2, 0, .03, 6);
-      b.cyl('#e8c79a', w * .15, w * .42, .34, u, 3.17 + h, 0, .02, 6);
-      cone(b, c, w * .16, .18, u, 3.43 + h, 0, 0, 6);
+      const u = x - l / 2 + w * (i + .5), c = [LEMON, NOSE, CREAM, '#63c98a'][(n * 5 + i) % 4];
+      b.thing('zpark_crayon' + (hash(11, n * 9 + i) < .5 ? 1 : 2), u, 3, 0, i * 1.3, w / .8, c);
     }
   },
   spawns: [[-88, -70.5, 'gap'], [-64, -86.3, 'hole'], [-49, -72, 'gap'], [-84, -53.5, 'hole'], [-52, -88, 'hole'], [-70, -79.5, 'grave'], [-64, -47.5, 'hole']],
@@ -319,6 +288,7 @@ export default {
     { k: 'gas', x: -51.5, z: -84.6 }, { k: 'barrel', x: -89.5, z: -74.5 }, { k: 'vend', x: -55.4, z: -46.6 },
     { k: 'bell', x: -74, z: -75 }, { k: 'trash', x: -66, z: -48.2 }, { k: 'hydrant', x: -47, z: -66 },
   ],
-  plans: () => [castle(), yard()],
+  // its sculpted things are on the way while the blocks are built
+  plans: () => { need('zpark', 'extra', 'common', 'fun', 'sea', 'landmarks'); return [castle(), yard()]; },
   dress,
 };
