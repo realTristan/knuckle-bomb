@@ -135,6 +135,6 @@ export function unlock() {
 export function buy() { G.save.write(); G.local('purse'); }
 // any save in, a good one out. A key this page does not know stays: another version of the game may
 export function clean(d) {
-  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|title|power|streak|dance|trail|stamp|entry|pet):\w{1,24}$/.test(k)).slice(0, 600);
+  const own = (Array.isArray(d.own) ? d.own : []).filter(k => typeof k == 'string' && /^(gun|skin|avatar|tag|title|power|streak|dance|trail|entry|pet):\w{1,24}$/.test(k)).slice(0, 600);
   return { bananas: count(d.bananas), own: [...new Set([...START, ...own])] };
 }

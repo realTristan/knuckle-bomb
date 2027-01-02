@@ -1,5 +1,6 @@
 /* The Extras tab of the locker, and the drawn pictures of what is in it. Names start with ex- */
-.ex-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 20px;flex:none}
+.ex-parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:0 20px;flex:none}
+.ex-parts>*{grid-column:span 2}.ex-parts>:nth-child(n+4){grid-column:span 3}
 .ex-parts[hidden]{display:none}
 .ex-parts .ex-part{font:400 13px/1 var(--big);min-height:40px;padding:4px 2px;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
 .ex-parts .ex-part[aria-pressed=true]{background:#fff;color:var(--ink)}
@@ -12,20 +13,18 @@
 /* 24 frames in a row, one seen at a time */
 .ex-strip{display:block;height:100%;aspect-ratio:1;margin:0 auto;overflow:hidden}.ex-strip img{display:block;height:100%;width:auto;max-width:none;animation:ex-run 2s steps(24) infinite}.ex-trail .ex-strip img{animation-duration:1.6s}
 @keyframes ex-run{to{transform:translateX(-100%)}}
-/* a stamp comes down hard, and stays */
-.ex-card:hover .ex-stamp svg,.ex-card[aria-pressed=true] .ex-stamp svg{animation:ex-slam 1.5s cubic-bezier(.3,0,.2,1) infinite}
-@keyframes ex-slam{0%{transform:translateY(-30%) scale(1.5) rotate(-14deg);opacity:0}14%{transform:scale(.9,.84) rotate(-4deg);opacity:1}22%{transform:scale(1.07) rotate(-4deg)}30%,90%{transform:rotate(-4deg);opacity:1}100%{transform:rotate(-4deg);opacity:0}}
 /* an entrance falls in */
 .ex-card:hover .ex-entry svg,.ex-card[aria-pressed=true] .ex-entry svg{animation:ex-fall 1.5s cubic-bezier(.5,0,.8,.4) infinite}
 @keyframes ex-fall{0%{transform:translateY(-60%);opacity:0}30%{transform:none;opacity:1}36%{transform:scale(1.1,.86)}44%,90%{transform:none;opacity:1}100%{opacity:0}}
-.ex-four{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%}
-.ex-four i{position:relative;display:grid;place-items:center;min-width:0;background:#1d1236;border-radius:14px;padding:2px}
-.ex-four .pic{width:100%}
-.ex-four i.no .pic{filter:brightness(.75) saturate(.8)}
-.ex-four i.no>.ico{position:absolute;right:4px;bottom:4px;width:16px;height:16px;color:#fff}
-.ex-kit .ex-art svg{animation:none}
+.card.ex-kit{grid-column:1/-1;gap:12px;padding:14px}
+.ex-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0 4px}.ex-kit .ex-head .cname{font-size:18px;text-align:left}
+.ex-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
+.ex-piece{display:grid;gap:7px;min-width:0;text-align:center}.ex-piece small{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.ex-piece i{position:relative;display:block;aspect-ratio:1.15;background:#1d1236;border-radius:12px;overflow:hidden}
+.ex-piece i>.pic{position:absolute;inset:5px;width:auto;height:auto;max-width:none;margin:auto;aspect-ratio:auto}.ex-piece i>canvas.pic{width:calc(100% - 10px);height:calc(100% - 10px);object-fit:contain}
+.ex-piece.no .pic{filter:brightness(.75) saturate(.8)}.ex-piece i>.ico{position:absolute;right:5px;bottom:5px;width:16px;height:16px;color:#fff}
 @media(max-width:1180px),(max-height:680px){.ex-parts{gap:6px;padding:0 14px}.ex-parts .ex-part{min-height:40px}}
-/* six tabs now: they have to fit a narrow phone in a row and a low one in a column */
+/* five tabs: they have to fit a narrow phone in a row and a low one in a column */
 /* phones held upright: both rows of tabs slide sideways, the list gets the room */
 @media(max-width:820px) and (orientation:portrait){.tabs,.ex-parts:not([hidden]){display:flex;overflow-x:auto;scrollbar-width:none;padding-block:2px;scroll-padding:16px}.tabs .tab,.ex-parts .ex-part{flex:1 0 auto;font-size:14px;padding:0 15px;min-height:44px}
 .lkpanel{gap:11px}.withbar .locker{grid-template-rows:var(--bar) minmax(0,1fr) auto minmax(0,48vh)}}
