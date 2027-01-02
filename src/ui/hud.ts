@@ -7,7 +7,7 @@ import { downed } from '../status/traits.ts';
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
-import { ring } from './hold.ts';
+import * as hold from './hold.ts';
 import { calm } from '../comfort.ts';
 import { clamp, WEAPONS, skinOf } from '../core.ts';
 import { clipOf } from '../upgrades.ts';
@@ -181,11 +181,17 @@ export function hudFrame(raw) {
   }
   // what E does here
   const h = me.alive && !I.score ? G.ui.hint || nearby() : null;
-  // a hint that says mid stands at the crosshair, with its ring (hold.ts)
-  const mid = !!h?.mid;
+  // anything to do with a key stands under the crosshair (hold.ts), only what names another action stays low
+  const mid = !!h && (h.mid || (h.key !== '' && !h.act));
   H(E.hint, !h || mid);
   G.ui.now = h;
-  ring('hint', mid && !h.quiet && G.phase == 'play' && !G.screen ? midLook(h, I) : null);
+  if (mid && G.phase == 'play' && !G.screen) {
+    // a hint that is held says how far it is, and its one word
+    const key = h.key === '' ? '' : hintKey(h);
+    hold.show(key, h.hold ? h.short || h.text : h.text || h, h.hold ? h.f || 0 : null, 'hint', h.state);
+  } else {
+    hold.clear();
+  }
   // a hint may name another action than Use
   if (h && !mid) {
     T(E.hintK, hintKey(h));
@@ -238,12 +244,6 @@ function ammoShown(car) {
   }
   return WEAPONS[me.w]?.power ? 1 : ammoOf(me);
 }
-
-// "Hold E  Start": no key for a finger, its round button comes up instead
-const midLook = (h, I) => ({
-  f: h.f,
-  html: `${h.key === '' || I.touch ? '' : `<span>${h.hold ? 'Hold' : 'Press'}</span>${cap(hintKey(h))}`}<span>${h.text}</span>`,
-});
 
 // the cap in front of a hint: its action's real key, its own, or Use
 function hintKey(h) {

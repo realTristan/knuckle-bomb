@@ -143,7 +143,30 @@ const NAMES = {
   PageUp: 'PgUp',
   PageDown: 'PgDn',
 };
-export const nameOf = (c) => NAMES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+// A code names the place of a key, not what is printed on it: on a French or German keyboard the key at KeyW says Z.
+// The browser tells the layout where it can, and otherwise each key is learnt the first time it is pressed.
+const printed = new Map<string, string>();
+const LETTER = /^(Key|Semicolon|Quote|Comma|Period|Slash|Bracket|Minus|Equal|Backquote|Backslash)/;
+function note(code: string, key: string) {
+  if (LETTER.test(code) && /^\p{L}$/u.test(key)) {
+    printed.set(code, key.toUpperCase());
+  }
+}
+(globalThis.navigator as any)?.keyboard
+  ?.getLayoutMap?.()
+  .then((m) => m.forEach((key, code) => note(code, key)))
+  .catch(() => {});
+globalThis.addEventListener?.(
+  'keydown',
+  (e: KeyboardEvent) => {
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.code) {
+      note(e.code, e.key);
+    }
+  },
+  true,
+);
+export const nameOf = (c) =>
+  printed.get(c) || NAMES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 // what each action is on a gamepad (js/input.js)
 const PADNAME = {
   fwd: 'LS',

@@ -11,7 +11,7 @@ import { leaveMenuCam } from './behind.ts';
 import { G, me, setMe } from './ctx.ts';
 import { relabel } from './settings.ts';
 import { auto, onPad } from './tables.ts';
-import { drawTips, startP } from './ride.ts';
+import { startTips, startP } from './ride.ts';
 import { banner } from './messages.ts';
 
 export function started({ mode }) {
@@ -38,8 +38,6 @@ export function started({ mode }) {
   setMe(G.self());
   const d = G.save.data;
   UI.tips = null;
-  UI.tipNow = '';
-  UI.tipNext = 0;
   UI.lbSig = '';
   relabel();
   hints.reset();
@@ -47,20 +45,12 @@ export function started({ mode }) {
   // not d.matches == 0: who began in Horror never saw them. Touch has its labelled buttons instead
   if (!d.taught && d.matches < 3 && !G.input?.touch && mode != 'horror') {
     // only what your own hands need
-    UI.tips = {
-      move: 1,
-      ...(onPad() && { look: 1 }),
-      fly: 1,
-      ...(G.W > 960 && { zoom: 1 }),
-      fling: 1,
-      ...(!auto() && { fire: 1 }),
-    };
+    startTips({
+      look: onPad(),
+      zoom: G.W > 960,
+      fire: !auto(),
+    });
     UI.looked = 0;
-    drawTips();
-    for (const k in E.tipEl) {
-      H(E.tipEl[k], true);
-      E.tipEl[k].classList.remove('bye');
-    }
     startP.copy(me?.p || V());
     // spawning moves you, so measure from where you land
     setTimeout(() => {

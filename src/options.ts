@@ -7,7 +7,7 @@ import { SKIES } from './weather.list.ts';
 // The rules a match can be played with. The host of a room picks them for everybody, see net.js. Plain facts, so anything may import it
 // id: [name, the modes that have it]
 export const SWITCHES = {
-  ups: ['Weapon upgrades', ['match', 'duel', 'practice'], 'Your bought upgrades count'],
+  ups: ['Weapon upgrades', ['match', 'duel', 'zombie', 'practice'], 'Your bought upgrades count'],
   pows: ['Power ups', ['match', 'zombie'], 'Pickups: heal, speed, shield'],
   strk: ['Streak items', ['match', 'zombie'], 'Fill your meter, get one'],
   wild: ['Surprise events', ['match'], 'Chaos strikes mid match'],

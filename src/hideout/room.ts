@@ -7,6 +7,7 @@
 //
 // Careful: rebuild() keeps the objects that did not move (by userData.key), so a thing that changes its looks needs a new key.
 // Everything added to the scene or the page here has to go again in clear().
+import { actionOf } from '../keys.ts';
 import * as THREE from 'three';
 import { G } from '../core.ts';
 import * as edit from './tray.ts';
@@ -47,6 +48,7 @@ export function init() {
   addEventListener('keydown', (e) => {
     if (
       e.code != 'KeyB' ||
+      !!actionOf('KeyB') ||
       e.repeat ||
       e.ctrlKey ||
       e.metaKey ||

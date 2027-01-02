@@ -6,6 +6,7 @@
 // each other.
 
 import { downed } from './status/traits.ts';
+import { pad as gamePad } from './input/state.ts';
 import * as THREE from 'three';
 import { EMOTES } from './anim.ts';
 import { iconBody } from './icons.ts';
@@ -373,7 +374,8 @@ function over(b, dt) {
 }
 
 function pad(_I) {
-  const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.buttons.length > 13);
+  // the same pad the game listens to (input/setup.ts)
+  const g = navigator.getGamepads?.()[gamePad.i];
   const held = !!g?.buttons[13].pressed,
     up = !!g?.buttons[12].pressed;
   if (held && !padWas && !open) {

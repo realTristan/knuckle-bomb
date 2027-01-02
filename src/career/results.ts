@@ -20,9 +20,15 @@ const STREAK_WORDS = { win: 'wins in a row', ko: 'knockouts in one life' };
 /** what the last match changed, and where the counting up of it is */
 let report = null,
   show = null;
+// a match that counts for no rank says why, or a long evening of it looks broken
+let reason = '';
+export const why = (text: string) => {
+  reason = text;
+};
 /** A new match: nothing of the old one is shown again. */
 export const forget = () => {
   report = show = null;
+  reason = '';
 };
 /** The points of the match that just ended, to show on the results. */
 export const tell = (r) => {
@@ -31,9 +37,14 @@ export const tell = (r) => {
 /** Fill the rank box of the results. */
 export function panel(box) {
   // only what changed
-  box.hidden = !report || (report.from == report.pts && report.up == null && !report.streaks.length);
+  const none = !report || (report.from == report.pts && report.up == null && !report.streaks.length);
+  box.hidden = none && !reason;
   box.parentElement.classList.toggle('ranked', !box.hidden);
   show = null;
+  if (none && reason) {
+    box.replaceChildren(el('p', 'rk-why', reason));
+    return;
+  }
   if (box.hidden) {
     return;
   }

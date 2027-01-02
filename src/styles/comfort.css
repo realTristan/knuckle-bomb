@@ -52,6 +52,12 @@ html.big body:not(.touch) .h-low{scale:var(--hs);transform-origin:0 100%;bottom:
 html.big :is(.settings .cfg,.settings .cfk,.pause .pcols,.results .rs-card,#lkups .rows){zoom:1.1}
 html.bigger :is(.settings .cfg,.settings .cfk,.pause .pcols,.results .rs-card,#lkups .rows){zoom:1.2}
 html.big .opts .rows{font-size:1.1em}
+/* and the words of home, Rewards, Rank and the Locker: only these grow, each within its own panel */
+@media(min-width:900px) and (min-height:500px){
+html.big :is(.home .corner,.road .info,.cwrap,.lk-side){zoom:1.1}
+html.bigger :is(.home .corner,.road .info){zoom:1.2}
+}
+html.big :is(.nt small,.nc,.road .rn,.lkpanel .card b,.lkpanel .card small){font-size:15px}
 @media(max-width:820px){html.bigger :is(.pause .pcols,.results .rs-card,#lkups .rows){zoom:1.1}}
 
 /* colour blind: other colours (set on the page by js/comfort.js), and a shape where only colour told */

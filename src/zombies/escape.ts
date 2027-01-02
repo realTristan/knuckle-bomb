@@ -21,7 +21,6 @@ import { hands, hint } from './escape/use.ts';
 import { draw, row } from './escape/row.ts';
 import { onEsc, pack, result, unpack } from './escape/news.ts';
 import { box, control, onTap } from './escape/pump.ts';
-import { ring } from '../ui/hold.ts';
 import { way } from './escape/goals.ts';
 export { payFor, gone, horde, away, holds, allGone } from './escape/state.ts';
 export { target, bite, gate, wants, way } from './escape/goals.ts';
@@ -147,7 +146,6 @@ export function reset() {
   if (box) {
     box.hidden = true;
   }
-  ring('pump', null);
   if (row) {
     row._was = null;
   }
