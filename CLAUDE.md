@@ -45,3 +45,10 @@ In `.claude/skills/`. Read the one that fits before you start.
 | `weapons-and-skins` `sounds` | |
 | `maps` `game-mode` `zombies` | |
 | `online` `performance` `progress` | |
+
+## Changes to lib/three.module.min.js
+
+It is three.js 0.160 with two changes of our own. Carry them over when it is replaced:
+
+- `compileAsync` skips a material that was disposed while it compiled. The original throws on it.
+- `kbSig`, `kbMemo` and `kbKeep` remember the shader key of a material for each kind of object that uses it. The original builds the key again at every switch between a mesh and an instanced mesh, many times a frame. A new fact that changes the shader belongs in `kbSig`.
