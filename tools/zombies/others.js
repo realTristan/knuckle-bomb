@@ -1,7 +1,7 @@
-// The spitter, the popper and the chief: heads (and the popper's body) of their own
+// The spitter and the popper: heads (and the popper's body) of their own
 (()=>{
 const ball=(p,r)=>El(p,[r,r,r]),two=f=>[-1,1].map(f),A=ZBASE.a;
-const GOO='#8dff3c',DARK='#1c0f26',TOOTH='#fff3cc',BONE='#f1e2b8',WHITE='#f6f2e4',INKC='#241a38';
+const GOO='#8dff3c',DARK='#1c0f26',TOOTH='#fff3cc',WHITE='#f6f2e4',INKC='#241a38';
 const drip=(a,l,r=.035)=>P(U(.03,Tu(.02,[a,[a[0],a[1]-l*.6,a[2]+.01],[a[0]+.01,a[1]-l,a[2]]],[r,r*.5,r*.7]),ball([a[0]+.01,a[1]-l,a[2]],r*1.2)),GOO,{r:.15,cl:1,nl:1,cs:.7});
 
 // ---------- spitter: a wide flat toad head, eyes up on two knobs, a round funnel of a mouth. Its cheek sacs swell as a part of their own
@@ -40,20 +40,6 @@ const popperpod=()=>{
   P(U(0,warts.map(([x,y,z,r])=>ball(V(x,y-.52,z-.04).setLength(r*.75).add(V(x,y,z)).toArray(),r*.42))),GOO,{e:1,cs:.6,nl:1})];
 };
 
-// ---------- chief: a long bull skull worn over the face, great horns, a gold band. Lights deep in the holes
-function chiefhead(){
- const skull=U(.14,El([0,.72,.12],[.5,.36,.4]),Cp([0,.62,.34],[0,.24,.66],.3,.2),two(s=>ball([s*.36,.74,.28],.18)));
- const holes=two(s=>Xf(El([0,0,0],[.15,.11,.2]),[s*.26,.64,.54],[0,0,s*.4]));
- const bone=Su(.025,skull,holes,two(s=>El([s*.09,.24,.86],[.045,.075,.1])));
- return[P(U(.06,El([0,.55,-.08],[.56,.52,.46]),two(s=>To([s*.62,.52,-.06],[s*.3,0,1],.13,.08))),'#5c3626',{r:.85}),
-  P(bone,BONE,{r:.45,cl:.3}),P(U(0,two(s=>ball([s*.25,.62,.4],.14))),DARK,{r:.9,nl:1}),P(U(0,two(s=>ball([s*.25,.63,.5],.06))),'#ff3b2e',{e:1,nl:1,cs:.6}),
-  P(U(.04,two(s=>Tu(.05,[[s*.42,.92,.06],[s*.86,1.0,0],[s*1.16,1.3,.06],[s*1.14,1.74,.18]],[.2,.15,.09,.015]))),'#d9c89a',{r:.4,cl:.4}),
-  P(U(0,two(s=>To([s*.56,.94,.04],[1,.15*s,0],.17,.06))),'#ffc93c',{r:.25,m:.8,cs:.8}),
-  P(U(0,[-.22,0,.22].map(x=>Cp([x,1.04,.3-x*x],[x*1.3,1.44-Math.abs(x)*.7,.34-x*x],.09,.012))),'#ffc93c',{r:.25,m:.8,cs:.8}),
-  P(U(0,[-.19,-.065,.065,.19].map(x=>Cp([x,.14,.82-x*x*2],[x*1.05,.0,.83-x*x*2],.055,.025))),TOOTH,{r:.25,cl:.8,cs:.6})];
-}
-const chiefjaw=()=>ZPAINT(A.jaw(),{'#6fae9f':BONE});
-
 ZADD('others',{spitterhead:[spitterhead,.028,950],spitterjaw:[spitterjaw,.022,220],spittercheeks:[spittercheeks,.028,200],
- popperhead:[popperhead,.024,900],popperpod:[popperpod,.032,1000,.035],chiefhead:[chiefhead,.028,1100],chiefjaw:[chiefjaw,.022,240]});
+ popperhead:[popperhead,.024,900],popperpod:[popperpod,.032,1000,.035]});
 })();

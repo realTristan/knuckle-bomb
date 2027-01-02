@@ -5,7 +5,6 @@
 import a from './a.js';
 import b from './b.js';
 import c from './c.js';
-import areas from './areas.js';
 import others from './others.js';
 import doctor from './doctor.js';
 import miner from './miner.js';
@@ -28,6 +27,19 @@ import shield from './shield.js';
 import bomber from './bomber.js';
 import torch from './torch.js';
 import mite from './mite.js';
+import chief from './chief.js';
+import mole from './mole.js';
+import bride from './bride.js';
+import baby from './baby.js';
+import mirror from './mirror.js';
+import porter from './porter.js';
+import sleeper from './sleeper.js';
+import digger from './digger.js';
+import sparky from './sparky.js';
+import glow from './glow.js';
+import tin from './tin.js';
+import magnet from './magnet.js';
+import ghost from './ghost.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite];
+export const OWN = [...others, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster, mascot, skater, mannequin, guard, bigfoam, crawler, screamer, shield, bomber, torch, mite, chief, mole, bride, baby, mirror, porter, sleeper, digger, sparky, glow, tin, magnet, ghost];

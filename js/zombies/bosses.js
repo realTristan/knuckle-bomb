@@ -12,7 +12,6 @@ import { bite, sight, turn } from './brain.js';
 
 const ORDER = ['chief', 'mole', 'bride', 'baby', 'mirror', 'ringmaster', 'doctor', 'bigfoam'], PRIZE = ['nuke', 'blackhole', 'piano'];
 let G, api, group = null, marks = [], gun = null, gunW = '', cars = [];
-const worn = new Map();
 const seen = new Map(), fallen = [], booms = [];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = p => [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
@@ -269,84 +268,6 @@ export function beaten(d, wave) {
   G.send('crate', { i: 300 + wave, p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], k: pick(PRIZE) });
 }
 
-// ---------- what they wear: sculpted in the space of the head (chin at 0, crown at about 1) and of the body (from the hips) ----------
-const WEAR = {
-  mole: {
-    head: b => {
-      b.ball('#ffc21a', .6, 0, .84, -.04, .06, .68); b.cyl('#ffc21a', .68, .72, .09, 0, .8, -.02, .04, 18); b.box('#d98f00', .16, .14, .9, 0, 1.22, -.04, .03);
-      b.cyl('#8d93a8', .19, .22, .22, 0, 1.04, .55, .04, 12, [Math.PI / 2, 0, 0]); b.ball('#fff6b0', .14, 0, 1.04, .68, 0);
-      b.ball('#ff7aa8', .17, 0, .34, .6, .04, .8);
-      for (const s of [-1, 1]) for (const y of [.26, .36]) b.beam('#241a38', .018, [s * .12, .33, .66], [s * .62, y, .52], 0, 5);
-    },
-    body: b => { b.box('#6b4a2e', 1.05, .18, .8, 0, .16, 0, .05); b.box('#ffc21a', .2, .2, .08, 0, .16, .42, .025); b.cyl('#8d93a8', .24, .24, .7, 0, .82, -.55, .05, 12); b.cyl('#ee2f78', .12, .12, .14, 0, 1.24, -.55, .03, 10); },
-  },
-  bride: {
-    head: b => {
-      b.ball('#ffffff', .62, 0, .7, -.14, .045, .82);
-      for (const [x, y, z, r] of [[-.42, .3, -.34, .3], [.42, .3, -.34, .3], [0, .22, -.48, .38], [-.34, -.08, -.5, .3], [.34, -.08, -.5, .3], [0, -.3, -.56, .34]]) b.ball('#eef2ff', r, x, y, z, .035, 1.15);
-      for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4; b.ball(i % 2 ? '#ff7aa8' : '#ffd23d', .11, Math.sin(a) * .54, 1.02 + Math.cos(a) * .12, .16 + Math.cos(a) * .1, .025); }
-    },
-    body: b => {
-      b.cyl('#f4f6ff', .5, .82, .42, 0, .04, 0, .045, 18); b.cyl('#ffffff', .74, 1.04, .42, 0, -.34, 0, .045, 18); b.cyl('#eef2ff', .98, 1.2, .3, 0, -.68, 0, .045, 18);
-      for (let i = 0; i < 12; i++) b.ball('#ffffff', .15, Math.sin(i * .524) * 1.14, -.82, Math.cos(i * .524) * 1.14, .025, .8);
-      b.box('#c98ad9', .96, .14, .72, 0, .24, 0, .035);
-      for (const [x, y] of [[0, .68], [-.17, .58], [.17, .58], [-.08, .82], [.1, .8]]) b.ball('#ee2f78', .14, x, y, .58, .025);
-      b.beam('#1fa35a', .06, [0, .6, .56], [0, .24, .52], .025, 6);
-    },
-  },
-  baby: {
-    head: b => {
-      b.beam('#5a3a22', .055, [0, 1.06, 0], [.08, 1.34, .04], .02, 6); b.beam('#5a3a22', .05, [.08, 1.34, .04], [.28, 1.3, .06], .02, 6); b.ball('#5a3a22', .07, .28, 1.22, .07, .02);
-      b.cyl('#4be1ff', .24, .24, .09, 0, .2, .6, .035, 14, [Math.PI / 2, 0, 0]); b.ball('#ffcb1f', .13, 0, .2, .69, .03);
-      for (const s of [-1, 1]) b.ball('#ff8fa8', .14, s * .42, .36, .42, 0, .7);
-    },
-    body: b => {
-      b.ball('#ffffff', .68, 0, .06, 0, .05, .72); b.box('#dfe6f2', 1.2, .16, .95, 0, .34, 0, .045);
-      for (const s of [-1, 1]) b.box('#4be1ff', .28, .18, .1, s * .34, .3, .5, .025);
-      b.ball('#ffcb1f', .11, 0, .2, .66, .03);
-      b.box('#ee2f78', .66, .34, .08, 0, .98, .52, .035, [-.12, 0, 0]);
-    },
-  },
-  mirror: {
-    head: b => {
-      b.cyl('#ffc21a', .56, .56, .14, 0, .52, .5, .05, 18, [Math.PI / 2, 0, 0]); b.cyl('#bfefff', .43, .43, .06, 0, .52, .59, .025, 18, [Math.PI / 2, 0, 0]);
-      b.beam('#ffffff', .05, [-.22, .62, .64], [-.02, .8, .64], 0, 6); b.beam('#ffffff', .03, [-.16, .46, .64], [.14, .74, .64], 0, 6);
-      for (let i = 0; i < 8; i++) { const a = i * .785; b.ball('#ffe27a', .09, Math.sin(a) * .58, .52 + Math.cos(a) * .58, .5, .025); }
-    },
-    body: b => {
-      for (const s of [-1, 1]) for (const [dx, h, tilt] of [[0, .7, .45], [.24, .5, .9]]) b.cyl('#bfefff', 0, .17, h, s * (.72 + dx), 1.32, -.1, .03, 5, [0, 0, -s * tilt]);
-      b.box('#dff6ff', .52, .6, .08, 0, .8, .5, .035, [0, 0, .785]);
-    },
-  },
-};
-function part(draw) {
-  const b = new Batch();
-  draw(b);
-  const o = b.mesh(mats.decor);
-  o.matrixAutoUpdate = false;
-  o.frustumCulled = false;
-  group.add(o);
-  return o;
-}
-const drop = o => { o.removeFromParent(); o.traverse(c => c.geometry?.dispose()); };
-function undress(id) {
-  const w = worn.get(id);
-  if (!w) return;
-  drop(w.head);
-  drop(w.body);
-  worn.delete(id);
-}
-// look.js calls this as it draws one, with the places of its head and body
-export function wear(z, head, torso) {
-  const set = WEAR[z.k];
-  if (!set || !mats.decor) return;
-  let w = worn.get(z.id);
-  if (!w) worn.set(z.id, w = { head: part(set.head), body: part(set.body) });
-  w.head.matrix.copy(head);
-  w.body.matrix.copy(torso);
-  w.head.matrixWorldNeedsUpdate = w.body.matrixWorldNeedsUpdate = true;
-  w.seen = true;
-}
 // the baby's toys: a little car
 function makeCar() {
   const b = new Batch();
@@ -435,18 +356,12 @@ export function update() {
   holding(mirror);
   drawCars();
   blasts();
-  // not drawn just now (underground): hidden. Gone for good: thrown away
-  for (const [id, w] of worn) {
-    if (!w.seen && !G.zombies.get(id)) undress(id);
-    else { w.head.visible = w.body.visible = w.seen; w.seen = false; }
-  }
 }
 
 // ---------- module ----------
 export function clear() {
   seen.clear();
   fallen.length = booms.length = 0;
-  for (const id of [...worn.keys()]) undress(id);
   reset();
 }
 export function reset() { if (group) group.visible = false; }
