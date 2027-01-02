@@ -38,7 +38,7 @@ import { ask, back, bunch, lobby } from './ui/screens.ts';
 import { guard, onClick, onKey } from './ui/keys.ts';
 import { banButton, reals } from './ui/block.ts';
 import { rival, roundOver } from './ui/duel.ts';
-import { onScreen } from './ui/onscreen.ts';
+import { onScreen, betaWord } from './ui/onscreen.ts';
 import { started } from './ui/start.ts';
 import { netLook, onNet, onWho } from './ui/online.ts';
 import { menuFrame } from './ui/behind.ts';
@@ -136,6 +136,7 @@ export function init(g) {
   initGuns(G);
   applySet('vol');
   G.on('screen', ({ s }) => onScreen(s));
+  G.on('ready', betaWord);
   G.on('started', started);
   G.on('die', splat);
   G.on('duelround', () => {

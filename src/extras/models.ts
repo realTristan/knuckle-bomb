@@ -400,7 +400,13 @@ PETS[13] = () => {
       ]),
       // six stubby legs
       ...[-1, 1].flatMap((i) =>
-        [0.12, -0.08, -0.27].map((z) => [cap(0.042, 0.1).rotateZ(i * 0.6), DARK, i * 0.23, -0.23, z]),
+        [0.12, -0.08, -0.27].map((z) => [
+          new THREE.CapsuleGeometry(0.042, 0.1, 3, 10).rotateZ(i * 0.6),
+          DARK,
+          i * 0.23,
+          -0.23,
+          z,
+        ]),
       ),
     ],
     0.6,

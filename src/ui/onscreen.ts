@@ -108,10 +108,10 @@ export function onScreen(s) {
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 }
-// said once: what the mark of beta.ts gives. A tap on it shows the outfit
-function betaWord() {
+// said once, on the home page when all has arrived: what the mark of beta.ts gives. A tap on it shows the outfit
+export function betaWord() {
   const d = G.save.data;
-  if (d.betaSeen) {
+  if (d.betaSeen || !G.ready || G.screen != 'home') {
     return;
   }
   d.betaSeen = true;
