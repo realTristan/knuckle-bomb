@@ -107,46 +107,99 @@ export function nearby() {
   return s.n <= 2 && now - s.from < 3500 ? h : null;
 }
 const told = new Map();
+// the first tips: one at a time, each at its moment. One that was done is never shown again. One that was let go comes
+// back in a later match, three times at most.
+// Careful: they vanished after 7 s for good, done or not, and a first match in Horror meant none at all.
+const SHOWN = 12;
+const lowClip = () => {
+  const c = G.weapons?.defs?.[me.w]?.clip;
+  return !!c && (me.ammo?.[me.w] ?? c) < c * 0.4;
+};
+// not before: seconds into the match, or what has to be so
+const WHEN: Record<string, () => boolean> = {
+  fling: () => !!G.player?.atWall,
+  reload: lowClip,
+  swap: () => tipTime > 20 && me.load.length > 1 && !G.variant?.weapon,
+  score: () => tipTime > 35,
+  chat: () => tipTime > 55,
+  emote: () => tipTime > 75,
+};
+const ALL = ['move', 'look', 'fly', 'zoom', 'fling', 'fire', 'reload', 'swap', 'score', 'chat', 'emote'];
+let tipTime = 0,
+  tipShown = 0,
+  tipLast = 0,
+  held = '';
+/** At the start of a match: the tips this player still needs. mine: which of them fit the hands. */
+export function startTips(mine: Record<string, boolean>) {
+  const need = ALL.filter((k) => mine[k] !== false && !hints.seen('t_' + k));
+  UI.tips = need.length ? Object.fromEntries(need.map((k) => [k, 1])) : null;
+  UI.tipNow = '';
+  UI.tipNext = 0;
+  tipTime = tipShown = 0;
+  held = '';
+  if (UI.tips) {
+    drawTips();
+    for (const k in E.tipEl) {
+      H(E.tipEl[k], true);
+      E.tipEl[k].classList.remove('bye');
+    }
+  }
+}
 export function drawTips() {
   const tip = (k, keys, word) => {
     E.tipEl[k].innerHTML = keys.map(cap).join('') + `<b>${word}</b>`;
   };
+  const pad = !!G.input?.pad;
   tip('move', wasd(), 'Move');
   tip('fly', up(), 'Hold to fly');
   tip('fling', [KEY('fling')], 'Fling off walls');
   tip('zoom', [KEY('zoom')], 'Zoom');
   tip('fire', trig(), 'Fire');
+  tip('reload', [KEY('reload')], 'Reload');
+  tip('swap', pad ? ['Y'] : [KEY('w1'), KEY('w2'), KEY('w3')], 'Change weapon');
+  tip('score', [pad ? 'View' : KEY('score')], 'Scores');
+  tip('chat', [pad ? 'down' : 'T'], 'Quick chat');
+  tip('emote', [pad ? 'up' : KEY('emote')], 'Emote');
 }
-let tipFrom = 0;
+// has the player just done what a tip says
+function did(k, I) {
+  return {
+    move: () => me.p.distanceToSquared(startP) > 16,
+    zoom: () => G.player?.zoom > 0,
+    look: () => (UI.looked += Math.abs(I.lookX || 0) + Math.abs(I.lookY || 0)) > 0.8,
+    fly: () => me.jet,
+    fling: () => I.flingHit,
+    fire: () => I.fireHit,
+    reload: () => I.reloadHit,
+    swap: () => !!held && me.w !== held,
+    score: () => I.score,
+    chat: () => !!document.querySelector('#wheel:not([hidden])'),
+    emote: () => I.emoteHit,
+  }[k]();
+}
 export function tipFrame(I, busy) {
-  if (UI.tips?.move && me.p.distanceToSquared(startP) > 16) {
-    done('move');
-  }
-  if (UI.tips?.zoom && G.player?.zoom > 0) {
-    done('zoom');
-  }
-  if (UI.tips?.look && (UI.looked += Math.abs(I.lookX || 0) + Math.abs(I.lookY || 0)) > 0.8) {
-    done('look');
-  }
-  if (UI.tips?.fly && me.jet) {
-    done('fly');
-  }
-  if (UI.tips?.fling && I.flingHit) {
-    done('fling');
-  }
-  if (UI.tips?.fire && I.fireHit) {
-    done('fire');
-  }
   if (!UI.tips) {
     return;
   }
-  // one key at a time, when its moment comes. It goes when used, or after a while
-  const now = performance.now();
-  if (busy) {
-    tipFrom = now;
+  const now = performance.now(),
+    dt = Math.min(0.1, (now - tipLast) / 1000);
+  tipLast = now;
+  tipTime += dt;
+  for (const k in UI.tips) {
+    // changing weapon only counts once the tip asks for it: dying and picking up change it too
+    if ((k != 'swap' || UI.tipNow == 'swap') && did(k, I)) {
+      done(k, true);
+    }
+    if (!UI.tips) {
+      return;
+    }
   }
-  if (UI.tipNow && UI.tips[UI.tipNow] && now - tipFrom > 7000) {
-    done(UI.tipNow);
+  // one key at a time, when its moment comes. It goes when used, or after a while
+  if (UI.tipNow && !busy) {
+    tipShown += dt;
+    if (tipShown > SHOWN && UI.tips[UI.tipNow]) {
+      done(UI.tipNow, false);
+    }
   }
   if (!UI.tips) {
     return;
@@ -156,24 +209,33 @@ export function tipFrame(I, busy) {
     UI.tipNext = now + 3000;
   }
   if (!UI.tipNow && now > UI.tipNext) {
-    UI.tipNow = Object.keys(UI.tips).find((k) => k != 'fling' || G.player?.atWall) || '';
-    tipFrom = now;
+    UI.tipNow = Object.keys(UI.tips).find((k) => !WHEN[k] || WHEN[k]()) || '';
+    tipShown = 0;
+    held = UI.tipNow == 'swap' ? me.w : '';
   }
   for (const k in UI.tips) {
     H(E.tipEl[k], k != UI.tipNow);
   }
-  H(E.tips, busy || (!UI.tipNow && now > UI.tipNext - 2500));
+  H(E.tips, busy || (!UI.tipNow && !(now < UI.tipNext - 2500)));
 }
-function done(k) {
+function done(k, used) {
   delete UI.tips[k];
   E.tipEl[k].classList.add('bye');
   setTimeout(() => {
     E.tipEl[k].hidden = true;
   }, 350);
+  const t = 't_' + k;
+  if (used || hints.seen(t + '_2')) {
+    hints.learn(t);
+  } else {
+    hints.learn(hints.seen(t + '_1') ? t + '_2' : t + '_1');
+  }
   if (!Object.keys(UI.tips).length) {
     UI.tips = null;
-    G.save.data.taught = true;
-    G.save.write();
+    if (ALL.every((x) => hints.seen('t_' + x))) {
+      G.save.data.taught = true;
+      G.save.write();
+    }
     setTimeout(() => H(E.tips, true), 360);
   }
 }

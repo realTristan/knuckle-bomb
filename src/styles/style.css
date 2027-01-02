@@ -468,3 +468,8 @@ kbd.a{min-width:32px;padding:0 5px}kbd.a .ico{width:18px!important;height:18px!i
 @keyframes nick9{to{background-position:31px -30px,-46px 22px,220px 0}}@keyframes nick10{to{background-position:54px -26px,220px 0,110px 0}}
 #hud .nick:is(.n7,.n8,.n9,.n10),html.calm .nick:is(.n7,.n8,.n9,.n10){animation:none}
 @media(prefers-reduced-motion:reduce){.nick:is(.n7,.n8,.n9,.n10){animation:none}}
+/* a new finger: the goal box says it can be tapped (input/touch-buttons.ts) */
+.touch #hud.tapme .h-top .goal::after{content:'Tap for scores';position:absolute;left:50%;top:calc(100% - 4px);translate:-50% 0;white-space:nowrap;font:400 12px/1 var(--big);background:var(--panel);border:2px solid var(--ink);border-radius:9px;padding:3px 7px;color:#fff}
+.touch #hud.tapme .h-top .goal{position:relative}
+/* the chat button keeps off the weapons and the chaos line on a phone on its side */
+@media(max-height:520px) and (orientation:landscape){.touch .btn.wh-btn{top:16px;left:16px}}

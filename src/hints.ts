@@ -1,6 +1,9 @@
 // The first time a weapon is in your hand (or a move is possible), one short line says how it works: what to press
 // and up to five words. Shown once each, save.data.hints keeps which. once(k) is the same memory for lines other
-// parts show themselves. The HUD calls frame() every frame, reset() when a match starts.
+// parts show themselves. The HUD calls frame() every frame, reset() when a match starts. learn(k) and seen(k) are for
+// the first tips and the touch buttons, which keep their memory here too.
+// Careful: a line counts as seen only after 1.5 s on the screen in play. It was marked the moment it was asked for, and
+// lines that loaded behind the curtain, or went by with a weapon switch, were never said again.
 // Careful: a new weapon or move needs a line in HINTS, and keys given to once() must be listed in HINTS too, or
 // cleanSave (ui/save.ts) forgets them and they are said again.
 
@@ -102,14 +105,52 @@ for (const k in KINDS) {
     HINTS['z_' + k] = ['', ''];
   }
 }
+// for the tips and touch buttons: how often each was let go, and what was learnt
+for (const k of ['move', 'look', 'fly', 'zoom', 'fling', 'fire', 'reload', 'swap', 'score', 'chat', 'emote']) {
+  HINTS['t_' + k] = HINTS['t_' + k + '_1'] = HINTS['t_' + k + '_2'] = ['', ''];
+}
+for (const k of ['move', 'fire', 'jump', 'slide', 'fling', 'alt', 'swap', 'score']) {
+  HINTS['b_' + k] = ['', ''];
+}
+export const seen = (k) => !!G.save.data.hints?.includes(k);
+export function learn(k) {
+  if (!seen(k)) {
+    (G.save.data.hints ||= []).push(k);
+    G.save.write();
+  }
+}
+/** Seconds a line must be up before it counts as read. */
+const READ = 1.5;
+// said and not yet read: key → seconds still to go
+const pending = new Map<string, number>();
 export function once(k) {
-  const seen = (G.save.data.hints ||= []);
-  if (seen.includes(k)) {
+  // a finger has no keys to read: the lines of a ride wait for one who has
+  if (seen(k) || pending.has(k) || (G.input?.touch && k.startsWith('ride_'))) {
     return false;
   }
-  seen.push(k);
-  G.save.write();
+  pending.set(k, READ);
   return true;
+}
+let last = 0;
+// the time since the last frame, never more than one slow frame: a stall is not reading
+function step() {
+  const now = performance.now(),
+    dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  return dt;
+}
+function read(dt) {
+  if (G.screen || G.phase != 'play') {
+    return;
+  }
+  for (const [k, left] of pending) {
+    if (left > dt) {
+      pending.set(k, left - dt);
+    } else {
+      pending.delete(k);
+      learn(k);
+    }
+  }
 }
 const TIME = 4200,
   GAP = 5000;
@@ -118,6 +159,8 @@ let box = null,
   shown = '',
   rest = 0;
 export function reset() {
+  pending.clear();
+  lesson = '';
   until = 0;
   shown = '';
   rest = 0;
@@ -161,8 +204,7 @@ const FITS = {
   flingoff: () => (G.input?.touch || G.input?.pad) && G.player.atWall,
 };
 function subject(me) {
-  const seen = G.save.data.hints || [];
-  return LESSONS.find((k) => !seen.includes(k) && FITS[k](me)) || me.w;
+  return LESSONS.find((k) => !seen(k) && FITS[k](me)) || me.w;
 }
 // the key or pad button (js/keys.js), for a finger the picture on its round button
 export function button(a, cap) {
@@ -179,8 +221,20 @@ export function button(a, cap) {
 }
 // from the HUD, every frame. low = the column the other short messages stand in, busy = one of them is there
 export function frame(low, me, busy, cap) {
-  const now = performance.now(),
+  const dt = step(),
+    now = performance.now(),
     on = !!box && !box.hidden;
+  read(dt);
+  if (on && busy) {
+    // its time stands still while something else has the screen
+    until += dt * 1000;
+  } else if (on && lesson && !G.screen) {
+    toRead -= dt;
+    if (toRead <= 0) {
+      learn(lesson);
+      lesson = '';
+    }
+  }
   // what is up stays its whole time, a lesson also after the wall
   const key = lessonFor(me, now, on);
   if (on && (now > until || key != shown)) {
@@ -199,9 +253,8 @@ export function frame(low, me, busy, cap) {
     }
     return;
   }
-  const seen = (G.save.data.hints ||= []);
   // the monster of Horror has its own tiles
-  if (seen.includes(key) || G.horror?.on) {
+  if (seen(key) || G.horror?.on) {
     shown = key;
     return;
   }
@@ -215,9 +268,11 @@ export function frame(low, me, busy, cap) {
   box.innerHTML = button(h[0], cap) + '<b></b>';
   box.lastChild.textContent = h[1];
   box.hidden = false;
-  seen.push(key);
-  G.save.write();
+  lesson = key;
+  toRead = READ;
 }
+let lesson = '',
+  toRead = 0;
 
 // the weapon the line is about: the one whose lesson still runs, else whatever is new
 function lessonFor(me, now, on) {

@@ -6,6 +6,7 @@ import { ICON, LABEL } from './touch-icons.ts';
 import type { TouchButton } from './touch-buttons.ts';
 import { pause } from './pointerlock.ts';
 import { cycle } from './weapons.ts';
+import { learn, HINTS } from '../hints.ts';
 
 /** Once, on phones: make the style, stick, buttons and finger handlers. */
 export function buildTouch() {
@@ -31,6 +32,15 @@ font:400 14px/1 var(--big);background:#231a3aed;color:#fff;border-radius:10px;pa
 #touch [data-k=slide] b{right:auto;left:50%;top:auto;bottom:-14px;translate:-50% 0;margin:0;padding:3px 7px;font-size:12px}
 #touch [data-k=swap]{right:30px;bottom:24px}
 #touch [data-k=pause]{right:16px;top:16px;width:48px;height:48px}
+#touch button em{position:absolute;left:50%;bottom:-11px;translate:-50% 0;white-space:nowrap;pointer-events:none;
+font:400 12px/1 var(--big);font-style:normal;background:${panel};border:2px solid ${ink};color:#fff;border-radius:9px;padding:3px 6px}
+#touch em[hidden]{display:none}
+#ghost{position:absolute;left:118px;top:46%;width:100px;height:100px;box-sizing:border-box;border-radius:50%;
+border:4px dashed #ffffffb0;pointer-events:none}
+#ghost i{position:absolute;left:25px;top:25px;width:42px;height:42px;border-radius:50%;background:${yel}99}
+#ghost b{position:absolute;left:50%;top:-22px;translate:-50% 0;white-space:nowrap;font:400 13px/1 var(--big);color:#fff;
+background:${panel};border:2px solid ${ink};border-radius:9px;padding:4px 8px}
+@media(orientation:portrait){#ghost{left:40px;top:52%}}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;box-sizing:border-box;border-radius:50%;
 border:4px solid ${ink};background:#fff3;pointer-events:none}
 #stick i{position:absolute;left:27px;top:27px;width:48px;height:48px;border-radius:50%;background:${yel};
@@ -40,7 +50,7 @@ box-shadow:0 0 0 4px ${ink}}`;
   el.id = 'touch';
   el.hidden = true;
   el.innerHTML =
-    '<div id="stick" hidden><i></i></div>' +
+    '<div id="stick" hidden><i></i></div><div id="ghost" hidden><i></i><b>Drag to move</b></div>' +
     Object.keys(ICON)
       .map((k) => `<button data-k="${k}" aria-label="${LABEL[k]}"><svg viewBox="0 0 24 24">${ICON[k]}</svg></button>`)
       .join('');
@@ -76,6 +86,9 @@ box-shadow:0 0 0 4px ${ink}}`;
       tap.reload = true;
       G.audio?.ui?.('press');
       return;
+    }
+    if (k && Object.hasOwn(HINTS, 'b_' + k)) {
+      learn('b_' + k);
     }
     if (k) {
       b.classList.add('on');

@@ -4,6 +4,7 @@
 import { G, clamp } from '../core.ts';
 import { clipOf } from '../upgrades.ts';
 import { touch, S } from './state.ts';
+import { learn, seen } from '../hints.ts';
 import { LAMP, PUPPET, ICON, LABEL, ALT, HORN } from './touch-icons.ts';
 
 /** Show the buttons only while playing; hiding lets go of all fingers. */
@@ -154,6 +155,42 @@ export function touchLook() {
     S.lit = on;
     part('alt').classList.toggle('on', on);
   }
+  intro();
+}
+
+// a new finger sees no keys: until each is used once, its button says its word, a faint stick shows where to move, and
+// the goal box says that it opens the scores
+const TAGS = { fire: 'Fire', jump: 'Jump', slide: 'Slide', fling: 'Fling', alt: 'Zoom', swap: 'Swap' };
+let tagged = '';
+function intro() {
+  const on = !G.save.data.taught && !G.horror?.on;
+  if (on && (touch.x || touch.y)) {
+    learn('b_move');
+  }
+  if (on && G.input.score) {
+    learn('b_score');
+  }
+  const sig = on ? Object.keys(TAGS).filter((k) => !seen('b_' + k)) : [],
+    ghost = on && !seen('b_move'),
+    score = on && !seen('b_score') && G.mode == 'match';
+  const s = `${sig}|${ghost}|${score}`;
+  if (s === tagged) {
+    return;
+  }
+  tagged = s;
+  for (const k in TAGS) {
+    const b = part(k);
+    let t = b.querySelector('em');
+    if (!t && sig.includes(k)) {
+      t = b.appendChild(document.createElement('em'));
+      t.textContent = TAGS[k];
+    }
+    if (t) {
+      t.hidden = !sig.includes(k);
+    }
+  }
+  (touch.el.querySelector('#ghost') as HTMLElement).hidden = !ghost;
+  document.querySelector('#hud')?.classList.toggle('tapme', score);
 }
 
 // one of the round buttons on the screen, by its data-k
