@@ -3,7 +3,7 @@ import { KEYS as VARIANTS } from '../variants/list.ts';
 // A rule returns a fresh, checked value, or undefined when the input is bad. Nothing from the wire is passed on by reference.
 // Goes up by one with every change to what pages say to each other, or to the lists those numbers point into.
 // Pages with different numbers do not play together: the joining one leaves and says who has to refresh
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 import { GOALS, RULE_IDS } from '../options.ts';
 import { SKIES, DRAWN } from '../weather.list.ts';
 import { MAPS } from '../maps/list.ts';

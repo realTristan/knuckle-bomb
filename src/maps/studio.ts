@@ -23,6 +23,7 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { carve, disc } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
 export const SCULPTS = ['extra', 'train'];
@@ -299,36 +300,27 @@ function space(P, m, b) {
   ball(dome, -6, 0, -13, 5, (i, j, k) => (j == 2 ? CYAN : MOON[(i + k + 20) & 1]), 1);
   tidy(dome);
   P.push(dome);
-  // the saucer, on three legs that stay
-  const ufo = new Plan('saucer', { hard: 1 });
-  for (let x = -6; x <= 6; x++) {
-    for (let z = -6; z <= 6; z++) {
-      if (Math.hypot(x, z) <= 5.4) {
-        let colour2;
-        if (Math.hypot(x, z) > 4) {
-          if ((x + z) & 1) {
-            colour2 = YEL;
-          } else {
-            colour2 = PINK;
-          }
-        } else {
-          colour2 = '#b7c3e6';
-        }
-        ufo.set(4 + x, 5, 20 + z, colour2);
-      }
+  // the saucer, on three legs that stay. The deck is round: its rim meets the sculpted dish under it
+  const [ux, uz, ur] = [4.5, 20.5, 5.6];
+  const ufo = new Plan('saucer', { hard: 1, shape: disc(ux, uz, ur) });
+  carve(ufo, disc(ux, uz, ur), [-2, 5, 14], [11, 6, 27], (x, _, z) => {
+    if (Math.hypot(x - 4, z - 20) <= 4) {
+      return '#b7c3e6';
     }
-  }
-  rise(ufo, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
-  P.push(ufo);
+    return (x + z) & 1 ? YEL : PINK;
+  });
+  const gangway = new Plan('gangway', { hard: 1 });
+  rise(gangway, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
+  P.push(ufo, gangway);
   for (const [x, z] of [
-    [4, 16.5],
-    [1, 23],
-    [7, 23],
+    [ux, uz - 3.5],
+    [ux - 3, uz + 2.5],
+    [ux + 3, uz + 2.5],
   ]) {
     b.cyl('#8d97b4', 0.35, 0.7, 5, x, 2.5, z, 0.06, 8);
     m.posts.push({ x, z, r: 0.5, h: 5 });
   }
-  b.cyl('#9fa9c8', 5.3, 2.6, 1.2, 4, 4.4, 20, 0.09, 24);
+  b.cyl('#9fa9c8', ur - 0.05, 2.6, 1.2, ux, 4.4, uz, 0.09, 40);
   const rocks = new Plan('moon');
   for (const [x, z, r] of [
     [9, -17, 2],
