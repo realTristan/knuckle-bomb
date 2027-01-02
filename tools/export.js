@@ -29,7 +29,7 @@ function simplify(S,r,tris){
   at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*step);
   extra.forEach((g,j)=>at[i*step+7+j]=g[i]);
  }
- const q=r.W?1:.5,I=new Uint32Array(r.I0),[k]=S.simplifyWithUpdate(I,P,3,at,step,[.1,.1,.1,q,q,q,.2,...extra.map(()=>.25)],new Uint8Array(r.K0),Math.round(tris)*3,1,[]);
+ const q=r.W?1:.5,I=new Uint32Array(r.I0),[k]=S.simplifyWithUpdate(I,P,3,at,step,[.1,.1,.1,q,q,q,.2,...extra.map(()=>.25)],new Uint8Array(r.K0),Math.min(Math.round(tris)*3,I.length),1,[]);
  return fitted(P,at,step,r,I.slice(0,k));
 }
 // a corner that moved takes no colour its loose piece never had, or thin pieces get green and blue fringes
@@ -71,7 +71,7 @@ function pieces(P,I,tris,least){
 function fit(S,r,tris){
  const P=Float32Array.from(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
  for(let i=0;i<n;i++)at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*7);
- for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
+ for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,Math.min(q.want*3,I.length),1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
  return fitted(P,at,7,r,new Uint32Array(out));
 }
 
