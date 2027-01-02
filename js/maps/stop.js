@@ -11,30 +11,6 @@ export { AREAS, openArea, closeAll, isOpen, areaAt } from './areas.js';
 
 // sick green above, orange where the sun went
 const SKY = ['#33604f', '#f29455', '#ffc48a', 2.2], HEMI = ['#d2f0bc', '#75567c', 1.55], FOG = [9, 78];
-const DIRT = '#8a7260', PATCH = ['#93785f', '#7f6a5c', '#8c8a55', '#75805a'], ROAD = '#564a64', PAINT = '#f4e4c0', LINE = '#ffc23d';
-const STEEL = '#8d93a8', IRON = '#514868', RUST = ['#b5653f', '#9a5236'], PLANK = ['#b57d52', '#96603f', '#a8704a'], WOOD = '#7a5645', DEAD = '#5c4660';
-const RED = '#e0525f', MINT = '#79c4ae', MUSTARD = '#efb743', GLASS = '#ffd98a', WEED = ['#8fa24f', '#6f9458', '#b0a257'];
-const PINK = '#ff4f9a', LIME = '#a6ff5c', SKYBLUE = '#5ff2ff', BANANA = '#ffe23d', LAMP = '#ffd27a';
-const plank = (x, y, z) => PLANK[(x + y * 2 + z + 300) % 3];
-
-// ---------- neon letters, strokes on a grid 2 wide and 4 high
-const FONT = {
-  C: ['23 14 03 01 10 21'], V: ['04 10 24'], W: ['04 00 12 20 24'], 1: ['03 14 10'], 2: ['03 14 23 22 00 20'], 3: ['04 24 12 22 20 00'], 6: ['24 04 00 20 22 02'], 9: ['22 02 04 24 20 00'],
-  A: ['00 03 14 23 20', '02 22'], D: ['00 04 14 23 21 10 00'], E: ['20 00 04 24', '02 12'], G: ['23 14 03 01 10 20 22 12'], I: ['10 14', '00 20', '04 24'],
-  L: ['04 00 20'], M: ['00 04 12 24 20'], N: ['00 04 20 24'], O: ['01 03 14 23 21 10 01'], P: ['00 04 24 22 02'], R: ['00 04 14 23 12 02', '12 20'], S: ['24 04 02 22 20 00'], T: ['04 24', '14 10'],
-};
-// a tube along points in the plane of a sign
-const tube = (b, c, P, r = .08, z = 0) => { for (let i = 1; i < P.length; i++) b.beam(c, r, [P[i - 1][0], P[i - 1][1], z], [P[i][0], P[i][1], z], 0, 6); };
-// a word around x, y. The letter at `odd` goes into its own batch, to flicker
-function word(b, odd, text, x, y, u, c, dud = -1) {
-  const wide = (text.length * 3 - 1) * u;
-  [...text].forEach((ch, i) => { for (const s of FONT[ch] || []) tube(i == dud ? odd : b, c, s.split(' ').map(q => [x - wide / 2 + (i * 3 + +q[0]) * u, y + (+q[1] - 2) * u]), u * .24, .16); });
-}
-const frame = (b, c, w, h, y = 0, r = .07) => tube(b, c, [[-w, y - h], [w, y - h], [w, y + h], [-w, y + h], [-w, y - h]], r, .16);
-
-// ---------- flat ground: the earth as far as the fog, and the two roads
-const flat = (g, c, w, d, x, z, y, turn = 0) => g.box(c, w, .04, d, x, y - .02, z, 0, turn);
-const disc = (g, c, r, x, z, y, seg = 10) => g.cyl(c, r, r, .02, x, y - .01, z, 0, seg);
 function earth(g, r, n = 160) {
   flat(g, DIRT, 640, 640, 0, 0, 0);
   for (let i = 0; i < n; i++) disc(g, PATCH[i % 4], 1.2 + r() * 3.2, r() * 104 - 52, r() * 104 - 52, .004 + i * .00007, 9);
@@ -57,21 +33,6 @@ function roads(g, r) {
     for (let k = 0; k < 4; k++) { const l = .5 + r() * .7, q = a + (r() - .5) * 1.7; flat(g, '#2e2440', l, .09 - k * .016, x + Math.cos(q) * l / 2, z - Math.sin(q) * l / 2, .052 + k * .0005, q); x += Math.cos(q) * l; z -= Math.sin(q) * l; }
   }
   for (const [x, z, q] of [[-13.5, -9, 1], [-16.5, 7, .7], [4, 17, .9], [-4, 13.8, .6], [-15.5, 17, 1.2]]) { disc(g, '#6d6078', q * 1.25, x, z, .05, 9); disc(g, '#342a46', q, x + .1, z, .056, 7); }
-}
-function weed(b, x, z, r, s = 1) {
-  for (let i = 0; i < 5; i++) { const a = i * 1.256 + r(), h = (.35 + r() * .4) * s; b.add(new ConeGeometry(.07 * s, h, 4), WEED[i % 3], b.at(x + Math.cos(a) * .18 * s, h * .42, z + Math.sin(a) * .18 * s, Math.sin(a) * .45, 0, -Math.cos(a) * .45)); }
-}
-function shroom(b, x, z, s, c) {
-  for (const [dx, dz, q] of [[0, 0, 1], [.36, .14, .62], [-.18, .32, .45]]) { b.cyl(CREAM, .07 * s * q, .11 * s * q, .5 * s * q, x + dx * s, .25 * s * q, z + dz * s, .02, 6); b.ball(c, .27 * s * q, x + dx * s, .52 * s * q, z + dz * s, .035, .6, 8); }
-}
-// a tree that has given up
-function snag(b, x, z, h, r, ink = .06) {
-  const tip = [x + (r() - .5) * h * .25, h, z + (r() - .5) * h * .25];
-  b.beam(DEAD, h * .055, [x, -.2, z], tip, ink, 6);
-  for (let i = 0; i < 4; i++) {
-    const t = .35 + i * .17, a = r() * 6.3, l = h * (.36 - i * .05), o = [x + (tip[0] - x) * t, h * t, z + (tip[2] - z) * t], e = [o[0] + Math.cos(a) * l, o[1] + l * .7, o[2] + Math.sin(a) * l];
-    b.beam(DEAD, h * .022, o, e, ink * .7, 5); b.beam(DEAD, h * .012, e, [e[0] + Math.cos(a + 1) * l * .4, e[1] + l * .45, e[2] + Math.sin(a + 1) * l * .4], 0, 4);
-  }
 }
 // dead hills, trees and a low sun beyond the edge, so that the world does not stop
 function beyond(m, r) {
@@ -153,19 +114,6 @@ function lowWalls() {
 }
 
 // ---------- the blocks further out. Doors sit on multiples of 3: that is where bots and zombies look for a way (bots/nav.js)
-const WRECKS = [SKYBLUE, '#d9783f', '#8f7fb8', MINT, MUSTARD, '#c9616f'];
-// a car that stays here, 2 by 5. across: it stands along x
-function wreck(s, x, z, c, across, y = 0) {
-  const [w, d] = across ? [5, 2] : [2, 5];
-  s.fill(x, y, z, w, 1, d, WRECKS[c]);
-  s.fill(x + (across ? 1 : 0), y + 1, z + (across ? 0 : 1), across ? 2 : w, 1, across ? d : 2, '#3b4a66', { glass: 1 });
-}
-// a low house without a parapet: its roof is easy to get on and off
-function house(name, x, z, w, d, paint, glass, o) {
-  const s = building(name, x, z, w, d, 5, paint, glass, o);
-  for (const q of [...s.cells.values()]) if (q.y == 5) s.del(q.x, 5, q.z);
-  return s;
-}
 function arcade() {
   const s = house('arcade', -34, -24, 8, 17, '#8f7fb8', SKYBLUE, { band: PINK, floor: '#6f6488', open: [['e', 5, 2], ['e', 11, 2], ['w', 8, 2], ['w', 14, 2], ['s', 3, 2]] });
   // a wall inside with a way through, and a few machines
@@ -195,10 +143,6 @@ function drivein() {
   wreck(s, -8, -31, 5); wreck(s, 4, -31, 3); wreck(s, -8, -25, 1, 1); wreck(s, 9, -26, 4, 1);
   return s;
 }
-// only the posts of a frame reach the ground, so that it is open all round
-function bare(s, x, z, w, d) {
-  for (const q of [...s.cells.values()]) if (!q.y && (q.x == x || q.x == x + w - 1 || q.z == z || q.z == z + d - 1) && !s.cells.has(q.x + ',1,' + q.z)) s.del(q.x, 0, q.z);
-}
 function parking() {
   const x = 22, z = -35, s = house('parking', x, z, 12, 9, STEEL, GLASS, { frame: 1, band: '#a4a9bd', floor: '#8a7a8e' });
   bare(s, x, z, 12, 9);
@@ -225,45 +169,6 @@ function wash() {
   for (const [z, gaps] of [[28, [2, 3, 5, 6]], [34, [8, 9]]]) for (let i = 0; i < 12; i++) if (!gaps.includes(i)) s.fill(i, 0, z, 1, 4, 1, (a, j) => j == 1 ? CREAM : c);
   s.fill(0, 4, 28, 12, 1, 7, (i, j, k) => i == 0 || i == 11 || k == 0 || k == 6 ? CREAM : i % 4 ? c : '#4f8fa8');
   rise(s, 10, 0, 23, 5, 2, 's', 1, i => i % 2 ? STEEL : '#a4a9bd');
-  return s;
-}
-function chapel() {
-  const s = house('chapel', -9, 51, 9, 9, '#b7adc9', '#ff9fd0', { flip: true, band: '#6f6488', floor: '#8f84a4', open: [['e', 2, 2], ['n', 2, 2], ['w', 2, 2]] });
-  // the belfry
-  for (const x of [-4, -1]) for (const z of [51, 54]) s.fill(x, 5, z, 1, 4, 1, '#b7adc9');
-  s.fill(-4, 9, 51, 4, 1, 4, '#6f6488');
-  // two crypts
-  for (const x of [-34, 24]) { s.fill(x, 0, 57, 4, 3, 3, (i, j, k) => j == 2 ? '#6f6488' : i == 1 && !k ? '#3c3450' : '#a89a9c'); s.fill(x + 1, 3, 57, 2, 1, 3, '#6f6488'); }
-  return s;
-}
-function motel() {
-  const s = house('motel', -60, -42, 8, 20, '#d98a9f', GLASS, { flip: true, band: CREAM, floor: '#b98f86', open: [['e', 2, 2], ['e', 11, 2], ['n', 2, 2]] });
-  for (const x of [-59, -56, -55, -54]) s.fill(x, 0, -35, 1, 4, 1, '#c9a0a8');
-  for (const z of [-38, -32]) s.fill(-59, 0, z, 2, 1, 1, i => i ? SKYBLUE : CREAM);
-  return s;
-}
-function office() {
-  const s = house('office', -60, 0, 8, 10, MINT, GLASS, { band: CREAM, floor: '#c9a98a', open: [['e', 5, 2], ['s', 2, 2]] });
-  s.fill(-55, 0, 7, 1, 1, 2, RED);
-  wreck(s, -52, 30, 4); wreck(s, -58, 21, 0, 1); wreck(s, -48, 21, 5); crateStack(s, -59, 33); s.fill(-46, 0, 6, 1, 2, 2, '#9fd4e8');
-  return s;
-}
-// cars pressed flat and piled up, and a roof on posts
-function junk() {
-  const x = 13, z = -60, s = house('junk', x, z, 12, 9, RUST[0], GLASS, { frame: 1, band: RUST[1], floor: '#77616a' });
-  bare(s, x, z, 12, 9);
-  rise(s, 25, 0, -56, 5, 2, 'w', 1, i => i % 2 ? STEEL : RUST[0]);
-  for (const [u, v, c] of [[-37, -55, 0], [-27, -56, 2], [-9, -59, 4], [1, -56, 1], [37, -59, 3], [43, -55, 5]]) { s.fill(u, 0, v, 5, 1, 2, WRECKS[c]); s.fill(u, 1, v, 5, 1, 2, WRECKS[(c + 2) % 6]); s.fill(u + 1, 2, v, 3, 1, 2, WRECKS[(c + 3) % 6]); }
-  can(s, -36, 0, -51, RUST[0], RUST[1], true); can(s, 53, 0, -60, '#4f8a64', '#3f6f55', true);
-  wreck(s, -22, -51, 1, 1); wreck(s, 6, -51, 0); wreck(s, 31, -52, 4, 1);
-  return s;
-}
-function plant() {
-  const s = house('plant', 50, -6, 10, 12, '#9aa3b8', '#a6ff5c', { band: '#6d7690', floor: '#8b93a8', open: [['w', 5, 2], ['s', 6, 2]] });
-  s.fill(57, 0, -2, 2, 2, 2, (i, j) => j ? MUSTARD : IRON);
-  // transformers in the yard
-  for (const [x, z] of [[52, 22], [52, 29], [52, 36], [50, 47]]) s.fill(x, 0, z, 3, 2, 2, (i, j) => j ? STEEL : '#6d7690');
-  for (const [x, z] of [[46, -9], [46, 24], [57, 52]]) s.fill(x, 0, z, 1, 1, 3, MUSTARD);
   return s;
 }
 // open stalls with a striped roof
@@ -381,106 +286,6 @@ function ring(m, { g, post, hang, group, neon, odd, glow, stone }) {
   fire.add(new ConeGeometry(.42, 1.1, 6), '#ff8a3c', fire.at(-22, .7, -33.6)); fire.add(new ConeGeometry(.26, .8, 6), '#ffe08a', fire.at(-21.9, .62, -33.32));
   m.root.add(odd(fire.mesh(glow), 21)); post(-22, -33.6, .7, .5);
   for (const b of [bn, be, bs, bw]) m.root.add(b.mesh(mats.decor, true));
-}
-// ---------- the four areas behind the walls: one batch each, and a group for every wall
-function outer(m, { g, post, hang, glow, stone }) {
-  const r = rng(43), [motel, junk, grave, plant] = Array.from({ length: 4 }, () => new Batch()), lights = new Batch();
-  flat(g, '#b58f8a', 15, 62, -52.5, -19, .021); flat(g, '#a9857f', 15, 24, -52.5, 31.5, .021);
-  flat(g, '#6b5750', 103, 15, 7.5, -52.5, .0205); flat(g, '#5f6650', 103, 15, -7.5, 52.5, .0205); flat(g, '#989eae', 15, 103, 52.5, 7.5, .021);
-
-  // ---------- motel: a pool that is still blue, sunshades, doors with a light over them
-  flat(g, '#e9dfd2', 9, 13, -52, -9.5, .03); flat(g, '#4fb8d0', 6.6, 10.6, -52, -9.5, .05); flat(g, '#7fd6e2', 4.4, 1, -52.4, -11, .055); flat(g, '#7fd6e2', 3, .7, -51, -7.6, .055);
-  for (const s of [-1, 1]) { motel.box(CREAM, .4, .18, 11.4, -52 + s * 3.5, .09, -9.5, .03); motel.box(CREAM, 7.4, .18, .4, -52, .09, -9.5 + s * 5.5, .03); }
-  motel.box(SKYBLUE, .9, .12, 2.6, -52, .7, -15.2, .04); motel.box(STEEL, .7, .6, .4, -52, .32, -16, .02);
-  umbrella(motel, m, -47.4, -13, PINK); umbrella(motel, m, -58, -7, MUSTARD); umbrella(motel, m, -50, 41, MINT);
-  for (const z of [-39, -30]) { motel.box(RED, .1, .5, 2.6, -51.6, 4.2, z, .03); lights.ball(LAMP, .2, -51.6, 3.75, z + 1.2, 0, 1, 7); }
-  lights.box(PINK, .1, .12, 20, -51.9, 5.05, -32, 0); lights.box(SKYBLUE, .1, .12, 10, -51.9, 5.05, 5, 0);
-  for (let i = 0; i < 5; i++) flat(g, PAINT, 4.4, .14, -49, 26 + i * 3, .045);
-
-  // ---------- junkyard: a crane with its magnet, heaps of scrap
-  junk.box(MUSTARD, 2.6, 1.6, 3, -2.4, 1, -50, .07); junk.box(IRON, 3, .8, 3.6, -2.4, .4, -50, .05); junk.box('#3b4a66', 1, .9, 2.4, -1.6, 2.2, -50, .05); post(-2.4, -50, 1.7, 2.4);
-  junk.beam(MUSTARD, .24, [-2.6, 1.8, -50], [-8, 10, -54], .06, 6); junk.beam(IRON, .05, [-8, 10, -54], [-8, 5.4, -54], 0, 5); junk.cyl(IRON, .9, .9, .5, -8, 5.2, -54, .05, 12); junk.box(WRECKS[3], 2.4, .8, 1.4, -8, 4.5, -54, .05, .4);
-  for (let i = 0; i < 46; i++) {
-    const at = i % 4, x = [-20, 33, 11, -42][at] + (r() - .5) * 3, z = [-58.4, -56.6, -47.4, -49][at] + (r() - .5) * 2;
-    junk.box([RUST[0], RUST[1], STEEL, WRECKS[i % 6]][i % 4], .5 + r() * .9, .14 + r() * .4, .4 + r() * .7, x, .15 + r() * .5, z, .035, [r() - .5, r() * 3, r() - .5]);
-  }
-  // the tyre stacks used to take these, the rest stays where it was
-  for (let i = 0; i < 32; i++) r();
-  for (let i = 0; i < 12; i++) disc(g, i % 2 ? '#4a3a44' : '#8a5a44', .7 + r() * 1.4, r() * 98 - 42, -59 + r() * 13, .052 + i * .0006, 9);
-
-  // ---------- graveyard: rows of stones, candles, dead trees, and the chapel bell
-  for (const x of [-55, -51.5, -43, -39.5, -26, -22.5, 4.5, 8, 17, 20.5, 35.5, 39]) for (const z of [52.6, 58.2]) {
-    if (r() < .25) continue;
-    stone(grave, x + r() * .5, z, r() * .3 - .15, .9 + r() * .7, r() * .4 - .2);
-    flat(g, '#4a3848', 1.1, 1.9, x + .2, z - 1.3, .054);
-    if (r() < .45) { grave.cyl(CREAM, .07, .08, .3, x + .7, .15, z - .5, .02, 6); lights.ball('#ffb45a', .09, x + .7, .38, z - .5, 0, 1.6, 6); }
-  }
-  for (const [x, z, h] of [[-59, 58.6, 8], [-46, 47.4, 7], [-19.5, 58.5, 8], [11.5, 47.6, 7.5], [29.6, 58.6, 8.5], [43, 47, 6.5]]) { snag(grave, x, z, h, r, .07); post(x, z, h * .06, h * .6); }
-  const bell = new Batch();
-  bell.cyl(MUSTARD, .3, .75, 1, -2, 7.5, 53, .05, 12); bell.ball(RUST[1], .2, -2, 6.95, 53, .03, 1, 7); bell.beam(IRON, .06, [-2, 8, 53], [-2, 9, 53], 0, 5);
-  bell.add(new ConeGeometry(2.6, 2.4, 4, 1).rotateY(Math.PI / 4), '#5c4a63', bell.at(-2, 11.2, 53), .07);
-  hang(bell.mesh(mats.decor, true), [[-2, 9, 52], [-3, 9, 53]]);
-
-  // ---------- power plant: two cooling towers, pipes, pylons, something green that leaks
-  for (const z of [-34, -23]) {
-    plant.cyl('#b4b9c8', 2.9, 3.9, 9, 53, 4.5, z, .1, 18); plant.cyl('#c3c7d4', 3.3, 2.9, 5, 53, 11.5, z, .1, 18); plant.cyl(RED, 3.36, 3.24, 1.1, 53, 13.2, z, 0, 18); plant.cyl('#3c3450', 2.9, 2.9, .1, 53, 14.02, z, 0, 18);
-    post(53, z, 3.7, 14);
-  }
-  for (const [y, c] of [[1.2, RUST[0]], [2, MUSTARD]]) plant.beam(c, .28, [58.6, y, -34], [58.6, y, -6], .05, 8);
-  for (const [x, z] of [[52, 22], [52, 29], [52, 36], [50, 47]]) for (const u of [.5, 1.5, 2.5]) { plant.cyl('#9fe8d0', .22, .3, 1, x + u, 2.5, z + 1, .03, 8); lights.ball(SKYBLUE, .2, x + u, 3.1, z + 1, 0, 1, 7); }
-  let was = null;
-  for (const z of [20, 33, 51]) {
-    for (const u of [-1, 1]) for (const v of [-1, 1]) plant.beam(STEEL, .11, [57.4 + u, 0, z + v], [57.4, 11, z], .03, 5);
-    plant.box(STEEL, 3.4, .16, .16, 57.4, 9.4, z, .03); post(57.4, z, 1, 6);
-    if (was) for (const u of [-1.5, 1.5]) plant.rope(INK, .03, [57.4 + u, 9.3, was], [57.4 + u, 9.3, z], 1, 5);
-    was = z;
-  }
-  for (const [x, z, q] of [[48, -36, 1.4], [49, -28, .8], [47.6, 30, 1.2], [55, 42, 1.5]]) { disc(g, '#4f9a3a', q * 1.1, x, z, .055, 10); disc(lights, '#7ee04a', q * .9, x, z, .066, 10); }
-  for (let i = 0; i < 6; i++) flat(g, i % 2 ? '#2c2440' : LINE, 1, .9, 45.6 + i, -7.2, .05);
-  lights.box(LIME, .12, .12, 12, 49.9, 5.05, 0, 0);
-
-  for (let i = 0; i < 70; i++) { const long = r() * 102 - 43, q = 46 + r() * 13, [b, x, z] = [[motel, -q, -long], [junk, long, -q], [grave, -long, q]][i % 3]; if (Math.abs(x + 15) > 4 && Math.abs(z - 15.5) > 4 && !m.plans.some(s => s.o.w && x > s.o.x0 - .5 && x < s.o.x0 + s.o.w + .5 && z > s.o.z0 - .5 && z < s.o.z0 + s.o.d + .5)) weed(b, x, z, r, .8 + r() * .8); }
-  for (const b of [motel, junk, grave, plant]) m.root.add(b.mesh(mats.decor, true));
-  m.root.add(lights.mesh(glow));
-
-  // ---------- the walls, and what is in the gates while they are closed
-  const veil = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
-  m.own.push(veil);
-  const skins = [0, ['#e8cfc4', '#d98a9f'], [RUST[0], '#8d7f88', RUST[1], '#7d6a72'], ['#9a8fa6', '#8d8399'], ['#9aa3b8', '#8d96ab']];
-  for (const w of BARS) {
-    const A = AREAS[w.b], side = w.a ? 1 : -Math.sign(w.at), ry = w.axis == 'x' ? (side > 0 ? 0 : Math.PI) : side * Math.PI / 2, mid = (w.from + w.to) / 2, wall = new Batch(), shut = new Batch(), on = new Batch();
-    const turn = w.axis == 'x' ? Math.cos(ry) : -Math.sin(ry), at = u => (u - mid) * turn, set = o => { o.position.set(w.axis == 'x' ? mid : w.at + .5, 0, w.axis == 'x' ? w.at + .5 : mid); o.rotation.y = ry; return o; };
-    let u = w.from, n = 0;
-    for (const s of [...w.doors, w.to]) {
-      for (; u < s; n++) {
-        const l = Math.min(w.b == 2 ? 2.5 : 4, s - u), x = at(u + l / 2), c = skins[w.b];
-        wall.box(c[n % c.length], l - .06, 3, .8, x, 1.5, 0, .05, w.b == 2 ? [0, 0, (hash(51, n) - .5) * .05] : 0);
-        if (w.b == 1) wall.box(CREAM, l, .16, .96, x, 3.02, 0, .03);
-        else if (w.b == 3) for (let i = 0; i < 3; i++) wall.add(new ConeGeometry(.1, .7, 4), IRON, wall.at(x + (i - 1) * l / 3, 3.3, 0));
-        else if (w.b == 4) wall.box(n % 2 ? LINE : '#2c2440', l - .06, .4, .86, x, 2.3, 0, 0);
-        u += l;
-      }
-      if (s == w.to) break;
-      const x = at(s + 2.5);
-      for (const q of [-1, 1]) wall.box(IRON, .5, 5, 1, x + q * 2.74, 2.5, 0, .06);
-      wall.box('#2a2040', 6, 1.3, .5, x, 5, 0, .07);
-      u = s + 5;
-      // closed: sheets, crossed beams, and the wave that opens it in lights
-      for (let i = 0; i < 4; i++) shut.box(i % 2 ? RUST[1] : '#8d7f88', 1.2, 3.9 + i % 2 * .3, .2, x - 1.86 + i * 1.24, 2, 0, .05, [0, 0, (i - 1.5) * .02]);
-      for (const q of [-1, 1]) for (const f of [-.3, .3]) shut.beam(PLANK[q + 1], .15, [x - q * 2.4, .5, f], [x + q * 2.4, 3.9, f], .04, 5);
-      word(on, on, 'WAVE ' + Math.max(A.wave, AREAS[w.a].wave), x, 1.9, .2, LIME);
-      if (!w.a) {
-        const z = w.axis == 'x' ? w.at + .5 + side * .3 : s + 2.5, X = w.axis == 'x' ? s + 2.5 : w.at + .5 + side * .3;
-        m.labels.push({ t: A.name.toUpperCase(), c: [0, PINK, MUSTARD, CREAM, LIME][w.b], x: X, y: 5, z, w: 5, ry });
-      }
-    }
-    // a green haze over a closed wall, where nobody gets over it
-    const q = (w.to - w.from) / 2, air = new BufferGeometry(), low = [.1, .2, .07], none = [0, 0, 0];
-    air.setAttribute('position', new Float32BufferAttribute([-q, 3, 0, q, 3, 0, q, 11, 0, -q, 11, 0], 3)); air.setAttribute('color', new Float32BufferAttribute([...low, ...low, ...none, ...none], 3)); air.setIndex([0, 1, 2, 0, 2, 3]);
-    w.shut = set(new Group()); w.shut.visible = false;
-    for (const o of [shut.mesh(mats.decor), on.mesh(glow), new Mesh(air, veil)]) w.shut.add(o);
-    m.root.add(w.shut, set(wall.mesh(mats.decor, true)));
-  }
 }
 // mostly on, now and then it stutters
 const lit = (t, seed) => Math.sin(t * 1.3 + seed) + Math.sin(t * .47 + seed * 3) < 1.15 || Math.sin(t * 37 + seed) * Math.sin(t * 23) > .1;

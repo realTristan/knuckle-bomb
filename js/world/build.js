@@ -265,10 +265,10 @@ export function makeMaterials() {
 
 // ------------------------------------------------------------------ a map
 
-// What every map starts as. bx, bz: half its size, above 45 the grid gets wider, 63 at most. wait: seconds of quiet before broken blocks grow back.
+// What every map starts as. bx, bz: half its size, above 45 the grid gets wider, and again above 63, 95 at most. wait: seconds of quiet before broken blocks grow back.
 // The engine in js/world.js turns `plans` into blocks. Everything else a map can set is in js/maps/README.md
 export function newMap(kind, bx, bz, wait) {
-  HALF = Math.max(bx, bz) < 46 ? 46 : 64;
+  HALF = Math.max(bx, bz) < 46 ? 46 : Math.max(bx, bz) < 64 ? 64 : 96;
   N = HALF * 2;
   return { kind, bx, bz, wait, root: new THREE.Group(), grid: new Uint16Array(N * N * TALL), builds: [], posts: [], pads: [], spawns: [], crates: [], spots: {}, plans: [], labels: [], signs: [] };
 }

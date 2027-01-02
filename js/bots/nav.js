@@ -3,7 +3,7 @@
 import { G, V } from '../core.js';
 import { FLOAT, WADE, surface } from '../world/water.js';
 
-const GAP = 3, MAX = 4000;
+const GAP = 3, MAX = 9000;
 export const WALK = 0, DROP = 1, UP = 2, LEAP = 3;
 const q = V(), DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 

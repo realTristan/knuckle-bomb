@@ -40,7 +40,7 @@ export const WKEYS=[...Object.keys(WEAPONS),''],MOVES=['ground','air','slide','c
 export const id=text(/^[A-Za-z0-9]{1,24}$/,24);
 const weapon=x=>typeof x==='string'&&own(WEAPONS,x)?x:undefined;
 const key=x=>typeof x==='string'&&/^([a-z][a-z0-9_]{0,15})?$/i.test(x)&&!(x in Object.prototype)?x:undefined;                       // short made up names such as a chaos event or a cause of death
-const pos=tuple(num(-90,90),num(-30,160),num(-90,90)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
+const pos=tuple(num(-100,100),num(-30,160),num(-100,100)),dir=tuple(num(-1.01,1.01),num(-1.01,1.01),num(-1.01,1.01)),push=tuple(num(-90,90),num(-90,90),num(-90,90));
 const seed=num(-4294967296,4294967296),time=num(-10,100000),why=key;
 // a skin this page does not know is plain, see skinOf
 const SIZES=['s','m','l'];
@@ -117,7 +117,7 @@ export const EVENTS={
  zdie:shape({id,k:one(IDS),p:pos,by:opt(nul(id)),w:opt(nul(key))}),
  zbite:shape({id,dmg:num(0,150),d:dir,k:num(0,30)}),
  zhit:shape({id,z:id,dmg:num(0,400),w:opt(nul(key)),head:opt(bool),d:opt(nul(dir)),k:num(0,45)}),
- zs:shape({t:int(0,5000),l:list(tuple(int(1,1e6),int(0,IDS.length-1),num(-90,90),num(-30,160),num(-90,90),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,63),int(0,2047)),32)}),
+ zs:shape({t:int(0,5000),l:list(tuple(int(1,1e6),int(0,IDS.length-1),num(-100,100),num(-30,160),num(-100,100),num(-7,7),int(0,ACTS.length-1),int(0,100),int(0,63),int(0,2047)),32)}),
  zspit:shape({id,p:pos,aim:pos,t:num(0,8),rock:bool}),
  zpop:shape({p:pos}),
  zstock:shape({c:list(int(0,9),40),l:list(list(num(-1000,10000),5),12),got:opt(shape({id,k:int(0,2)}))}),
@@ -170,8 +170,8 @@ export const CONTROL={
  init:shape({world:nul(text(/^[\x20-\x7e]*$/,60000)),mods:json(6000)}),
 };
 // one player in a frame, as a flat list: id (0 = the sender), p, v, yaw, pitch, hp, weapon, move, flags, then maybe the grab point
-const ST=[or(id,int(0,0)),num(-90,90),num(-30,160),num(-90,90),num(-90,90),num(-90,90),num(-90,90),num(-10,10),num(-2,2),num(-1000,1000),
- int(0,WKEYS.length-1),int(0,MOVES.length-1),int(0,4095),num(-90,90),num(-30,160),num(-90,90)];
+const ST=[or(id,int(0,0)),num(-100,100),num(-30,160),num(-100,100),num(-90,90),num(-90,90),num(-90,90),num(-10,10),num(-2,2),num(-1000,1000),
+ int(0,WKEYS.length-1),int(0,MOVES.length-1),int(0,4095),num(-100,100),num(-30,160),num(-100,100)];
 export const STATE=list(x=>{
  if(!Array.isArray(x)||x.length!==13&&x.length!==16)return;
  for(let i=0;i<x.length;i++)if(ST[i](x[i])===undefined)return;

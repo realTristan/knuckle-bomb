@@ -385,7 +385,7 @@ function judge(p){if(p.guard.out)block(p.id)}
 // movement
 
 const FLAG={alive:1,ground:2,jet:4,firing:8,left:16};
-const r2=x=>Math.round(x*100)/100,c2=(x,m)=>clamp(r2(x)||0,-m,m),p3=p=>[c2(p.x,90),clamp(r2(p.y)||0,-30,160),c2(p.z,90)];
+const r2=x=>Math.round(x*100)/100,c2=(x,m)=>clamp(r2(x)||0,-m,m),p3=p=>[c2(p.x,100),clamp(r2(p.y)||0,-30,160),c2(p.z,100)];
 function pack(p){
  let f=(p.alive?1:0)|(p.ground?2:0)|(p.jet?4:0)|(p.firing?8:0)|(p.grabHand==='L'||p.grabHand===-1||p.grabHand==='left'||p.grabHand===0?16:0);
  STATUS.forEach((k,i)=>{if(p.st[k]>G.time)f|=32<<i});

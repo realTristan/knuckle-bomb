@@ -245,7 +245,7 @@ function flush(m) {
 const board = document.createElement('canvas');
 function drawSigns(map) {
   const x = board.getContext('2d'), w = map.words;
-  x.clearRect(0, 0, 1024, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.clearRect(0, 0, 1024, 2048); x.textAlign = 'center'; x.textBaseline = 'middle';
   w.forEach((s, i) => {
     const ox = i % 2 * 512, oy = (i >> 1) * 128, num = +s > 0;
     x.font = (num ? 118 : 82) + 'px Bungee, Impact, sans-serif';
@@ -257,19 +257,19 @@ function drawSigns(map) {
   mats.sign.map.needsUpdate = true;
 }
 function signTexture() {
-  board.width = board.height = 1024;
+  board.width = 1024; board.height = 2048;
   const t = new THREE.CanvasTexture(board); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   document.fonts?.load?.('80px Bungee').then(() => M && drawSigns(M), () => { });
   return t;
 }
 // one mesh for all signs. A sign on a wall goes away when the wall behind it does.
 function addSigns(map) {
-  map.words = [...new Set(map.labels.map(l => l.t))].slice(0, 16);
+  map.words = [...new Set(map.labels.map(l => l.t))].slice(0, 32);
   const L = map.labels, p = new Float32Array(L.length * 12), uv = [], ix = [];
   L.forEach((s, i) => {
-    const k = map.words.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 8, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
+    const k = map.words.indexOf(s.t), u = k % 2 * .5, v = 1 - (k >> 1) / 16, w = s.w / 2, h = s.w / 8, c = Math.cos(s.ry || 0), q = Math.sin(s.ry || 0);
     [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([a, b], j) => p.set(s.flat ? [s.x + a, s.y, s.z - b] : [s.x + c * a, s.y + b, s.z - q * a], i * 12 + j * 3));
-    uv.push(u, v - .125, u + .5, v - .125, u + .5, v, u, v); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    uv.push(u, v - .0625, u + .5, v - .0625, u + .5, v, u, v); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
     const hold = [];
     if (!s.flat) for (const a of [-w * .7, 0, w * .7]) { const id = blockAt(map, s.x + c * a - q * .5, s.y, s.z - q * a - c * .5); if (id >= 0) hold.push(id); }
     map.signs.push({ hold, on: true, o: i * 12, keep: p.slice(i * 12, i * 12 + 12) });
@@ -708,7 +708,7 @@ function moveFlat(dx, dz, r, h) {
   for (let t = 0; t < 3; t++) {
     B.x = x + (t == 2 ? 0 : dx); B.y = y; B.z = z + (t == 1 ? 0 : dz);
     keepIn(r);
-    if (slideOut(r, h) && Math.abs(B.x) <= M.bx - r + .002 && Math.abs(B.z) <= M.bz - r + .002) return;
+    if (slideOut(r, h) && Math.abs(B.x) <= M.bx - r + .002 && Math.abs(B.z) <= M.bz - r + .002 && (!M.shut || !M.shut(B.x, B.z) || M.shut(x, z))) return;
     if (t == 0) { if (Math.abs(dx) > Math.abs(dz)) hitWall(-Math.sign(dx), 0); else if (dz) hitWall(0, -Math.sign(dz)); }
   }
   B.x = x; B.y = y; B.z = z;
@@ -725,7 +725,7 @@ function unstick(r, h) {
     if (fits(x, y + s, z, r, h)) { B.y = y + s; return; }
     if (s < 12) for (let a = 0; a < 8; a++) {
       const nx = x + Math.cos(a * .7854) * s, nz = z + Math.sin(a * .7854) * s;
-      if (Math.abs(nx) > mx || Math.abs(nz) > mz) continue;
+      if (Math.abs(nx) > mx || Math.abs(nz) > mz || M.shut?.(nx, nz)) continue;
       for (const up of [0, .5, 1]) if (fits(nx, y + up, nz, r, h)) { B.x = nx; B.y = y + up; B.z = nz; return; }
     }
   }
@@ -740,7 +740,7 @@ function collide(p, r = .62, h = 2.9, v) {
   if (!isFinite(p.x + p.y + p.z)) { if (L.m == M.no) p.set(L.x, L.y, L.z); else p.copy(M.spawns[0]); v.set(0, 0, 0); }
   if (!isFinite(v.x + v.y + v.z)) v.set(0, 0, 0);
   const was = L.ground;
-  const lid = M.roof || 70;
+  const lid = M.roof || (M.closed?.() ? TALL - 8 : 70);   // below the top of the walls round a closed area
   let ground = false, ceil = false;
   wx = wz = wn = 0; bound = false;
   let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z;
@@ -793,6 +793,8 @@ function collide(p, r = .62, h = 2.9, v) {
   L.wallN = null;
   if (wall) L.wallN = L.n.set(wx, 0, wz);
   else { scan(B.x, B.y, B.z, r + .09, h, STEP); if (deep > 0 && (pnx || pnz)) L.wallN = L.n.set(pnx, 0, pnz); }
+  // nobody gets a grip on the wall of a closed area
+  if (L.wallN && M.barred?.(B.x - L.n.x * (r + .5), B.z - L.n.z * (r + .5))) L.wallN = null;
   p.x = L.x = B.x; p.y = L.y = B.y; p.z = L.z = B.z;
   L.m = M.no; L.ground = ground; L.ceil = ceil; L.bound = bound;
   return L;
@@ -1009,7 +1011,7 @@ function use(id, part, size) {
   if (M.full) Object.assign(M, M.full); else M.full = Object.fromEntries(KEPT.map(k => [k, M[k]]));
   env.root.add(M.root); M.open = null; restore(M);
   G.air = M.air || 1;
-  const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
+  const e = M.land || [M.bx + 5, M.bz + 5], high = M.roof ? M.roof + 3.4 : 40, far = M.bx > 64 ? 64 : Math.max(50, M.bx * 1.25, M.bz * 1.25), c = env.sun.shadow.camera;
   U.land.value.set(e[0], e[1], 12, 0);
   if (c.right != far) { Object.assign(c, { left: -far, right: far, top: far, bottom: -far }); c.updateProjectionMatrix(); }
   env.lava.scale.set(Math.max(e[0], M.bx + 4) * 2 - 1, Math.max(e[1], M.bz + 4) * 2 - 1, 1);
@@ -1022,6 +1024,7 @@ function use(id, part, size) {
   env.fence.scale.set(M.bx * 2 + .3, high, M.bz * 2 + .3); env.fence.position.y = high / 2;
   env.rings.count = Math.min(16, M.pads.length);
   props.use(M);
+  M.cut = false; aim(0, 0);
   flush(M); shadowDirty = true; shadowT = 9;
 }
 export function init() {
@@ -1033,7 +1036,7 @@ export function init() {
   reset(G, 'menu');
 }
 export function reset(_, mode) {
-  use(mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId, mode == 'practice' || mode == 'duel' ? mode : 'match', mode == 'match' || mode == 'horror' ? G.mapSize : 'l');
+  use(mode == 'practice' ? 'yard' : mode == 'menu' ? G.maps.behind() : G.mapId, mode == 'practice' || mode == 'duel' || mode == 'zombie' ? mode : 'match', mode == 'match' || mode == 'horror' ? G.mapSize : 'l');
   noBite(); floor = null; world.floor = null; icy = false; mood = 'day'; warn = 0; lavaY = -.3;
   now = 0; popSound = 0; checkT = 0; epoch = 0;
   const cam = G.cam;
@@ -1052,6 +1055,19 @@ function shadowsUnder() {
   if (L) for (const v of L) if (!v.dead) put(v.p, 2);
   env.blobs.count = n; if (n) env.blobs.instanceMatrix.needsUpdate = true;
 }
+// a map too wide for one shadow picture: the sun goes along, and what the fog hides is not drawn
+function around(m, c) {
+  const at = env.sun.target.position, x = Math.round(c.x / 20) * 20, z = Math.round(c.z / 20) * 20;
+  if (at.x == x && at.z == z && m.cut) return;
+  m.cut = true;
+  aim(x, z);
+  for (const q of m.builds) q.mesh.visible = Math.hypot(Math.max(q.box.min.x - c.x, 0, c.x - q.box.max.x), Math.max(q.box.min.z - c.z, 0, c.z - q.box.max.z)) < (m.sight || 90) + 15;
+  shadowDirty = true; shadowT = 9;
+}
+function aim(x, z) {
+  env.sun.target.position.set(x, 0, z); env.sun.position.set(x + 40, 70, z + 35);
+  env.sun.target.updateMatrixWorld(); env.sun.updateMatrixWorld();
+}
 export function update(_, dt) {
   const m = M, raw = G.raw || dt, t = TIME.value, cam = G.cam;
   if (!m) return;
@@ -1067,6 +1083,7 @@ export function update(_, dt) {
   }
   if (m.rip?.length) stepRipple(m, raw);
   flush(m);
+  if (m.bx > 64 && G.mode != 'menu') around(m, cam.position);
   if (shadowDirty && (shadowT += raw) > (G.low ? .6 : .2)) bake();
   stepMood(raw); water.tick(env.sky.material.uniforms, SKY, dt); tickSoft(m, raw); props.tick(dt);
   for (const s of m.signs) if (s.obj) {

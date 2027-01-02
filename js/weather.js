@@ -19,7 +19,7 @@ const LOOK = {
 const tint = k => { const c = s => new THREE.Color(s), L = LOOK[k]; return [c(L.top), c(L.low), c(L.sun[0]), L.sun[1]]; };
 const SIGHT = { night: 45, rain: 70, sand: 55, fog: 36 };
 const BED = { night: 'night', rain: 'rain', sand: 'sand', fog: 'wind' };
-const N = 128, HALF = N / 2, MOST = 24, STRIKE = 17;   // one lightning every STRIKE seconds of rain
+const N = 192, HALF = N / 2, MOST = 24, STRIKE = 17;   // one lightning every STRIKE seconds of rain
 
 let now = 'day', dirty = false, root, rain, sand, splashes, cards, stars, moon, glows, lanterns, ink, pools;
 let spots = [], row = 0, mapRef = null, bedT = 0, gustK = 0, wx = 1, wz = 0, flashed = -1, rolled = -1;
@@ -67,7 +67,7 @@ const streaks = (n, box, vel, len, wide, color, op) => {
     `uniform vec3 uBox,uOff,uVel;uniform float uLen,uWide;uniform sampler2D uH;
     void main(){vec3 p=mod(aR*uBox+uOff-cameraPosition,uBox)-uBox*.5+cameraPosition;vec3 d=normalize(uVel),s=normalize(cross(d,p-cameraPosition));
     vec3 w=p+s*position.x*uWide+d*position.y*uLen*(.7+aR.x*.6);vU=vec2(position.x,position.y);vA=smoothstep(.7,3.,distance(p,cameraPosition));
-    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);if(p.y<texture2D(uH,(p.xz+64.)/128.).r*63.75)gl_Position=vec4(2.,2.,2.,1.);}`,
+    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);if(p.y<texture2D(uH,(p.xz+96.)/192.).r*63.75)gl_Position=vec4(2.,2.,2.,1.);}`,
     'float a=uOp*vA*sin(vU.y*3.14159)*(1.-abs(vU.x)*1.2);gl_FragColor=vec4(uC,a);'));
   return o;
 };
@@ -75,7 +75,7 @@ const streaks = (n, box, vel, len, wide, color, op) => {
 const rings = n => cloudOf(n, air({ uT: TIME, uH: { value: heights }, uC: { value: new THREE.Color('#e8f6ff') }, uOp: { value: .7 } },
   `uniform float uT;uniform sampler2D uH;
   void main(){float k=uT*(1.8+aR.x)+aR.z,c=floor(k),f=fract(k);vec2 h=fract(aR.xy+c*vec2(.7548,.5698)),q=mod(h*30.-cameraPosition.xz,30.)-15.+cameraPosition.xz;
-  float y=texture2D(uH,(q+64.)/128.).r*63.75;float s=.12+f*.5;vec3 w=vec3(q.x+position.x*s,y+.05,q.y+(position.y-.5)*s);vU=vec2(position.x*2.,position.y*2.-1.);vA=1.-f;
+  float y=texture2D(uH,(q+96.)/192.).r*63.75;float s=.12+f*.5;vec3 w=vec3(q.x+position.x*s,y+.05,q.y+(position.y-.5)*s);vU=vec2(position.x*2.,position.y*2.-1.);vA=1.-f;
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);if(y>cameraPosition.y+6.)gl_Position=vec4(2.,2.,2.,1.);}`,
   'float d=length(vU),a=uOp*vA*step(abs(d-.78),.17);if(a<.01)discard;gl_FragColor=vec4(uC,a);'), 2);
 // big soft lumps that drift by

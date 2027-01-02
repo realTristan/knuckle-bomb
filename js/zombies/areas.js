@@ -125,8 +125,18 @@ function trains() {
     for (let i = KINDS[z.k].boss ? 1 : 12; i-- && z.alive;) G.zombies.hit(z, 400, { dir: [Math.sign(n) * .6, .8, 0], knock: 30 });
   }
 }
+// whoever got behind a closed wall after all, by a portal or a blast, is put back
+function bringBack() {
+  for (const p of G.players.values()) {
+    if (!p.alive || !G.mine(p) || !shut(p.p)) continue;
+    let best = null, top = 1e9;
+    for (const s of G.world.spawns) { const d = Math.hypot(s.x - p.p.x, s.z - p.p.z); if (d < top) { top = d; best = s; } }
+    if (best) { p.p.copy(best); p.v.set(0, 0, 0); }
+  }
+}
 export function update() {
   trains();
+  bringBack();
   if (!row && !build()) return;
   const next = all().find(a => !open(a.id)), D = G.zombies.s, me = G.self();
   const show = !!next && D.phase != 'wait' && D.phase != 'over';
