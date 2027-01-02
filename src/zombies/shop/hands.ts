@@ -101,12 +101,9 @@ export function hands(me) {
     return;
   }
   if (open) {
-    // on a pad Use buys, with keys it closes again
+    // on a pad Use buys. With keys E does nothing here: the owner wants only the X (and Esc) to close the shop
     if (I.pad) {
       buy(me, st.sel);
-    } else {
-      show(false);
-      G.audio?.ui?.('back');
     }
   } else if (here) {
     show(true);
