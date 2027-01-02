@@ -162,32 +162,34 @@ function splatted(d) {
 G.on('die', splatted);
 G.on('zdie', splatted);
 
-// overdrive: the tenth shot stays loaded until it lands
-let n = 0,
-  hot = null,
-  hotT = 0;
+// overdrive: the tenth shot stays loaded until it lands. Careful: counted for each gun on its own, one count for all
+// once let one gun charge another
+const shots = new Map(),
+  hot = new Map(); // gun -> when it was charged
 export function shot(p, w) {
   if (!has(p.id, w, 'over')) {
     return;
   }
-  if (++n >= 10) {
-    n = 0;
-    hot = w;
-    hotT = G.time;
+  const n = (shots.get(w) | 0) + 1;
+  shots.set(w, n % 10);
+  if (n == 10) {
+    hot.set(w, G.time);
   }
 }
 // true once for each tenth shot. big: asked by the blast of the gun itself
 export function spark(by, w, big?) {
-  if (hot !== w || by !== G.me || blasts(w) !== !!big) {
+  const t = hot.get(w);
+  if (t === undefined || by !== G.me || blasts(w) !== !!big) {
     return false;
   }
-  hot = null;
-  return G.time >= hotT && G.time - hotT < 8;
+  hot.delete(w);
+  return G.time >= t && G.time - t < 8;
 }
 export const HURT = { base: 24, r: 2.6 };
 export function clear() {
-  n = rushT = 0;
-  hot = null;
+  rushT = 0;
+  shots.clear();
+  hot.clear();
 }
 
 // any save in, a good one out
