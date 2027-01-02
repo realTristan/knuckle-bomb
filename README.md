@@ -1,4 +1,4 @@
-# Knuckle Bomb
+# Monke Madness
 
 **[Play it in your browser](https://realtristan.github.io/knuckle-bomb/)**
 
@@ -31,7 +31,7 @@ In the repository settings open Pages and set Source to GitHub Actions. Every pu
 
 Online play needs the small relay in `relay/`, which runs on the free Cloudflare Workers plan.
 
-1. In the Cloudflare dashboard create a Worker by importing this repository. Name `knuckle-bomb-relay`, root directory `relay`, deploy command `npx wrangler deploy`.
+1. In the Cloudflare dashboard create a Worker by importing this repository. Name `monke-madness`, root directory `relay`, deploy command `npx wrangler deploy`.
 2. If the game is not on `https://realtristan.github.io`, change `ALLOWED_ORIGIN` in `relay/wrangler.jsonc`.
 3. Put the address of the worker in `js/config.js` as `wss://...workers.dev`. In `index.html` add the same host to `connect-src` twice, once with `wss://` and once with `https://`. Push.
 

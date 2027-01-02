@@ -94,9 +94,9 @@ function drawFrame(c, w, h) {
   c.textAlign = 'right';
   c.textBaseline = 'alphabetic';
   c.lineWidth = u * 2.2;
-  c.strokeText('KNUCKLE BOMB', 0, 0);
+  c.strokeText('MONKE MADNESS', 0, 0);
   c.fillStyle = '#ffcb1f';
-  c.fillText('KNUCKLE BOMB', 0, 0);
+  c.fillText('MONKE MADNESS', 0, 0);
   c.restore();
 }
 export function save() {
@@ -124,7 +124,7 @@ export function save() {
     const a = document.createElement('a'),
       d = new Date();
     a.href = URL.createObjectURL(b);
-    a.download = `knuckle-bomb-${d.toISOString().slice(0, 10)}-${d.getTime() % 100000}.png`;
+    a.download = `monke-madness-${d.toISOString().slice(0, 10)}-${d.getTime() % 100000}.png`;
     document.body.append(a);
     a.click();
     a.remove();

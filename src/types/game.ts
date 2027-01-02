@@ -214,7 +214,7 @@ export interface Hittable {
   [more: string]: any;
 }
 
-/** What is kept in this browser (localStorage 'knucklebomb'), see core.ts. Changing its shape needs a new VERSION. */
+/** What is kept in this browser (localStorage 'knucklebomb'), see core.ts. cleanSave (ui/save.ts) keeps only what it knows. */
 export interface Save {
   data: Dict;
   load(): Dict;

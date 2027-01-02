@@ -38,7 +38,7 @@ const CODE = (id) =>
 const art = (k) => `<img src="art/${k}.webp" alt="" draggable="false">`;
 export const HTML = `
 <section class="screen home" data-s="home" hidden>
-  <div id="bar"><h1 class="logo">Knuckle <br>Bomb</h1>
+  <div id="bar"><h1 class="logo">Monke <br>Madness</h1>
     <nav class="nav">${[
       ['home', 'Play'],
       ['locker', 'Locker'],

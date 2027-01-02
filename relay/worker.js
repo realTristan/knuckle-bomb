@@ -1,4 +1,4 @@
-// Knuckle Bomb relay. Passes messages between the players of one room and does nothing else with them.
+// Monke Madness relay. Passes messages between the players of one room and does nothing else with them.
 // Runs on the Cloudflare Workers free plan. Nothing is logged. Addresses are only held in memory, and as a scrambled
 // mark on open connections, so that somebody who was thrown out of a room cannot walk straight back in.
 import { DurableObject } from 'cloudflare:workers';

@@ -156,3 +156,4 @@
 .card.locked[aria-pressed=true] .zh-bar{background:#1c123033}.card.locked[aria-pressed=true] .zh-bar i{background:var(--ink)}
 /* words next to a lock: one block, its lines start at the same edge */
 .cstat{text-align:left;text-wrap:balance;line-height:1.15}.card .cstat.zh>span:not(.bar){display:flex;align-items:center;justify-content:center;gap:5px;text-align:left}.card .cstat.zh svg{flex:none;margin:0}
+@media(max-width:820px) and (orientation:portrait){.mode.now em{left:auto;right:10px}}

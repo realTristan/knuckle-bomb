@@ -1,1 +1,0 @@
-import{a,b}from"./chunk-DJF7D2M5.js";import"./chunk-YH52KQXI.js";import"./chunk-A3HSKWA5.js";import"./chunk-VEP4NM4O.js";import"./chunk-KQWBI755.js";import"./chunk-A4RL62LA.js";b();export{a as dress};

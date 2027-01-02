@@ -88,18 +88,15 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 /** Any save in, a good one out. Starts a new season when one is due. */
 export function clean(d, now = seasonIx()) {
   const a = d?.rank || {},
-    b = d?.runs || {},
-    known = Number.isInteger(a.s) && a.s > 0;
+    b = d?.runs || {};
   let pts = int(a.pts),
-    s = known ? a.s : now,
+    s = int(a.s) || now,
     at = int(a.at);
   const pr = int(a.pr, MOST),
     games = int(a.games),
     had = Math.max(int(a.best, KONG), rankOf(pts).i);
-  // a save from before the seasons: all it reached counts for this one
-  // after a prestige the best ever must not lift the points again
-  const before = pr ? rankOf(pts).i : had;
-  let top = known ? Math.max(int(a.top, KONG), rankOf(pts).i) : before;
+  // the best ever must not lift the points again: after a prestige they start over
+  let top = Math.max(int(a.top, KONG), rankOf(pts).i);
   pts = Math.max(pts, START[top]);
   const best = Math.max(had, top),
     past = (Array.isArray(a.past) ? a.past : [])

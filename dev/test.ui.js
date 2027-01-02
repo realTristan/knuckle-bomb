@@ -821,7 +821,7 @@ async function flow() {
     await click(p, '#code');
     await p.evaluate(() => {
       const i = document.querySelector('#code');
-      i.value = 'https://a.example/knuckle-bomb/#room=qwbty';
+      i.value = 'https://a.example/monke-madness/#room=qwbty';
       i.dispatchEvent(new Event('input', { bubbles: true }));
     });
     ok('a pasted link leaves the code', (await p.evaluate(() => document.querySelector('#code').value)) == 'QWBTY');
@@ -2007,16 +2007,6 @@ async function save() {
         G.ui.cleanSave();
         const s = G.save.data.set;
         return s.pad == 'trackpad' && s.aim == 'high' && s.autofire && s.quality == 'low' && s.sens == 2;
-      }),
-    );
-    ok(
-      'an older save starts fresh, the settings stay',
-      await q.evaluate(() => {
-        localStorage.setItem('knucklebomb', '{"splats":900,"wins":40,"skin":3,"set":{"vol":0.2}}');
-        G.save.load();
-        G.ui.cleanSave();
-        const d = G.save.data;
-        return !d.stats.kills && !d.bananas && !d.skin && d.own.length == G.rewards.road.START.length && d.set.vol == 0.2;
       }),
     );
     ok(

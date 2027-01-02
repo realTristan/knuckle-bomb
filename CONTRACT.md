@@ -1,4 +1,4 @@
-# Knuckle Bomb: shared contract
+# Monke Madness: shared contract
 First person browser arena shooter. Cartoon monkes, breakable voxel city, silly weapons, something always happening. Plain ES modules, three.js 0.160, no build step, no server, no database. Must run at 60 fps on a weak laptop with integrated graphics.
 
 Read `js/core.js` (G, makePlayer, WEAPONS, SKINS, FITS, save), `js/main.js` (boot, loop, G.start, G.leave, G.setScreen), `js/assets.js`, `js/toon.js` (cel material, FX puffs). `ref/` holds the approved look: LOOK at the pngs/jpgs for your area. `ref/feel.js` is the approved feel test (hit stop, shake, pops, sounds, recoil, explosions): the user loves it, so port its code and numbers rather than inventing new ones.
