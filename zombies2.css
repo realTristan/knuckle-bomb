@@ -1,7 +1,7 @@
 /* Zombies: the shop of a run (js/zombies/shop.js). The rest of the Zombies look is at the end of style.css */
 .zs-purse{display:inline-flex;align-items:center;gap:4px;font:400 15px/1 var(--big);color:var(--yel)}.zs-purse[hidden]{display:none}.zs-purse svg{width:16px;height:16px}
 /* a pink vending machine with a face. --w is one tile, and everything else follows it */
-.zs-panel{--w:min(112px,calc((100vw - 84px) / 7),calc((100vh - 312px) / 1.64));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;box-sizing:border-box;width:calc(var(--w) * 7 + 68px);padding:8px 10px 10px;border:4px solid var(--ink);border-radius:24px 24px 16px 16px;background:#ee2f78;box-shadow:inset 0 5px 0 #ff7aa8,inset 0 -8px 0 #b81e5e,0 8px 0 var(--ink),0 18px 40px #0008;color:#fff;animation:zs-in .22s cubic-bezier(.3,1.6,.5,1)}
+.zs-panel{--w:min(112px,calc((100vw - 100px) / 7),calc((100vh - 312px) / 1.64));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;box-sizing:border-box;width:calc(var(--w) * 7 + 84px);padding:8px 10px 10px;border:4px solid var(--ink);border-radius:24px 24px 16px 16px;background:#ee2f78;box-shadow:inset 0 5px 0 #ff7aa8,inset 0 -8px 0 #b81e5e,0 8px 0 var(--ink),0 18px 40px #0008;color:#fff;animation:zs-in .22s cubic-bezier(.3,1.6,.5,1)}
 #hud .zs-panel,#hud .zs-panel *{pointer-events:auto}
 #hud .zs-panel .zs-drop{pointer-events:none;position:absolute;z-index:3;filter:drop-shadow(0 4px 0 #0007)}
 .zs-panel[hidden]{display:none}
@@ -41,7 +41,7 @@
 .zs-out{display:flex;gap:4px;min-width:0;height:26px;overflow:hidden}.zs-out span{display:flex;align-items:center;gap:2px;flex:none;padding:0 4px;border-radius:7px;background:var(--soft);font:400 12px/1 var(--big)}.zs-out canvas{width:29px;height:24px}.zs-out .last{background:#5c1740;animation:throb .7s infinite alternate}
 .zs-how{display:flex;align-items:center;justify-content:flex-end;gap:12px;font:400 12px/1 var(--big);white-space:nowrap}.zs-how span{display:inline-flex;align-items:center;gap:4px}
 .zs-how kbd{display:grid;place-items:center;min-width:20px;height:20px;padding:0 3px;border-radius:7px;background:#fff;color:var(--ink);font:400 12px/1 var(--big);box-shadow:none}.zs-how>span>svg{width:20px;height:20px}.zs-how kbd svg{width:12px;height:12px}
-@media (max-height:440px){.zs-panel{--w:min(112px,calc((100vw - 84px) / 7),calc((100vh - 254px) / 1.3));padding:6px 8px 8px}.zs-art{aspect-ratio:232/150}.zs-tray{grid-template-columns:minmax(0,1fr) auto auto}.zs-tray .zs-what{grid-column:auto;white-space:normal;max-height:26px;font-size:11px;line-height:13px}.zs-out{max-width:190px}.zs-top{margin-bottom:4px}.zs-face{width:52px;height:35px}.zs-shelf h4{display:none}.zs-shelves{padding:5px 0;row-gap:5px}.zs-tray{margin-top:4px;padding:3px 8px;gap:2px 8px}.zs-top .zs-purse{font-size:24px}.zs-top .zs-purse svg{width:26px;height:26px}}
+@media (max-height:440px){.zs-panel{--w:min(112px,calc((100vw - 100px) / 7),calc((100vh - 254px) / 1.3));padding:6px 8px 8px}.zs-art{aspect-ratio:232/150}.zs-tray{grid-template-columns:minmax(0,1fr) auto auto}.zs-tray .zs-what{grid-column:auto;white-space:normal;max-height:26px;font-size:11px;line-height:13px}.zs-out{max-width:190px}.zs-top{margin-bottom:4px}.zs-face{width:52px;height:35px}.zs-shelf h4{display:none}.zs-shelves{padding:5px 0;row-gap:5px}.zs-tray{margin-top:4px;padding:3px 8px;gap:2px 8px}.zs-top .zs-purse{font-size:24px}.zs-top .zs-purse svg{width:26px;height:26px}}
 @media (max-width:620px) and (orientation:portrait){.zs-panel{--w:min(100px,calc((100vw - 60px) / 4),calc((100vh - 360px) / 4));width:calc(var(--w) * 4 + 48px)}.zs-shelf>div{flex-wrap:wrap}.zs-face{display:none}.zs-how{display:none}.zs-out{grid-column:1/-1}}
 /* a wave is on: a small strip at the top, so one sees what comes */
 .zs-panel.fight{top:6px;transform:translateX(-50%);width:min(680px,calc(100% - 12px));padding:5px 7px 9px}
@@ -64,7 +64,7 @@
 #hud #res{font-size:20px;color:#cfc3ea}#hud #res[hidden]{display:none}
 #hud .hcmark{padding:7px 14px;white-space:nowrap}
 .hcmark{display:flex;justify-content:center;align-items:center;gap:7px;margin:0;font:400 14px/1 var(--big);color:#ff8fa8;text-transform:uppercase}.hcmark .ico{width:20px;height:20px}
-.hcbest{margin:6px 0 0;text-align:center;font:400 14px/1.2 var(--big);color:var(--dim)}
+.hcbest{align-self:center;margin:8px 0 0;padding:6px 14px;border-radius:12px;background:var(--ink);text-align:center;font:400 15px/1.2 var(--big);color:#fff}
 .opts .tog span small{display:block;font:600 13px/1.25 Figtree,sans-serif;color:var(--dim)}
 .z-ring[hidden]{display:none}.z-down .bar.up i{background:#4be1ff}
 /* what opens next and the step of the secret share a line (js/zombies/secret.js) */

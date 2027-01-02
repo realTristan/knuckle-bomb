@@ -16,10 +16,15 @@ const LOOK = {
   sand: { top: '#b26c35', low: '#eab772', sun: ['#ffd59a', 1.9], hemi: ['#ffe8c2', '#a87048', 1.25], fog: [14, 95], lit: 0, glow: 0 },
   fog: { top: '#9db0c4', low: '#d5dde6', sun: ['#eef2ff', 1.3], hemi: ['#f0f5ff', '#948aa4', 1.4], fog: [9, 72], lit: .5, glow: .6 },
 };
-const tint = k => { const c = s => new THREE.Color(s), L = LOOK[k]; return [c(L.top), c(L.low), c(L.sun[0]), L.sun[1]]; };
+const tint = (k, dead) => { const c = s => new THREE.Color(s), L = (dead ? GRIM : LOOK)[k]; return [c(L.top), c(L.low), c(L.sun[0]), L.sun[1]]; };
 // Zombies and Horror have a light and a fog of their own, the weather only leans on them
 const HAZE = { day: [5, 54], night: [5, 44], rain: [5, 46], sand: [3, 42], fog: [2, 32] };
-const moody = () => G.mode == 'zombie' || G.mode == 'horror';
+const GRIM = {
+  night: { top: '#080d24', low: '#27325c', sun: ['#9db2ff', .95], hemi: ['#7f92dc', '#3a3058', .8] },
+  rain: { top: '#1f2c38', low: '#566a72', sun: ['#b9cbd6', 1.05], hemi: ['#b4c8d2', '#4e4a5e', 1.05] },
+  sand: { top: '#6e3a1a', low: '#c27c3c', sun: ['#ffc582', 1.7], hemi: ['#f2cf9c', '#7c4c30', 1.15] },
+  fog: { top: '#5f7268', low: '#93a58f', sun: ['#dfeccf', 1.1], hemi: ['#cfe0c4', '#5e5a66', 1.15] },
+};
 const SIGHT = { night: 45, rain: 70, sand: 55, fog: 36 };
 const BED = { night: 'night', rain: 'rain', sand: 'sand', fog: 'wind' };
 const N = 128, HALF = N / 2, MOST = 24, STRIKE = 17;   // one lightning every STRIKE seconds of rain
@@ -169,13 +174,11 @@ function apply() {
   dirty = !!L;
   if (!L) return;
   // a map that is a night of its own only gets darker weather
-  const dim = m.night ? .45 : 1, T = tint(now), dead = G.mode == 'zombie';
-  if (dead) { const k = now == 'night' ? .75 : .5; T.forEach((c, i) => { if (i < 3) c.lerp(m.day[i], 1 - k); else T[i] = c + (m.day[i] - c) * (1 - k); }); }
+  const dead = G.mode == 'zombie', dim = m.night && !dead ? .45 : 1, T = tint(now, dead), H = (dead ? GRIM[now] : L).hemi;
   T[0].multiplyScalar(dim); T[1].multiplyScalar(dim); T[3] *= dim;
   W.wx = T;
   U.top.value.copy(T[0]); U.low.value.copy(T[1]); env.sun.color.copy(T[2]); env.sun.intensity = T[3];
-  env.hemi.color.set(L.hemi[0]); env.hemi.groundColor.set(L.hemi[1]); env.hemi.intensity = L.hemi[2] * (m.night ? .75 : now == 'night' && m.dusk || 1);
-  if (dead && m.hemi) { env.hemi.color.lerp(C.set(m.hemi[0]), .5); env.hemi.groundColor.lerp(C.set(m.hemi[1]), .5); env.hemi.intensity = (L.hemi[2] + m.hemi[2]) / 2; }
+  env.hemi.color.set(H[0]); env.hemi.groundColor.set(H[1]); env.hemi.intensity = H[2] * (m.night && !dead ? .75 : now == 'night' && m.dusk || 1);
   f.color.copy(T[1]); [f.near, f.far] = m.haze || L.fog;
   env.clouds.visible = !!L.cloud && !m.stars && !m.night;
   if (L.cloud) env.clouds.material.color.set(L.cloud);

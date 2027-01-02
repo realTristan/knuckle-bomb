@@ -194,17 +194,18 @@ function marks(Z) {
   if (Z.phase == 'wave' && !Z.todo && G.zombies.left <= 3) for (const z of G.zombies.list) if (z.alive) mark(z.p, false);
   if (!used && me?.alive && !(G.me in Z.down)) {
     let at, what;
+    const out = G.escape?.way(me);
     if ((at = hard.way(me))) what = 'ammo';
+    // the next thing to do for the way out, and where
+    else if (out) return mark(out.at, false, 'part', out.k), rest();
     else if ((at = shop.way(me))) what = 'shop';
     else if ((at = areas.way(me))) what = 'door';
     else if ((at = crate(Z, me))) what = 'crate';
     if (at) mark(at, false, what);
   }
-  // the next thing to do for the way out, and where
-  const out = me?.alive && !(G.me in Z.down) && G.escape?.way(me);
-  if (out) mark(out.at, false, 'part', out.k);
-  for (let i = used; i < ARROWS; i++) hide(E.arrows[i], true);
+  rest();
 }
+const rest = () => { for (let i = used; i < ARROWS; i++) hide(E.arrows[i], true); };
 function mark(p, friend, place, job) {
   if (used >= ARROWS) return;
   const c = G.cam, w = G.W / 2, h = G.H / 2, k = Math.tan(c.fov * Math.PI / 360);

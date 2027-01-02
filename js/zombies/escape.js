@@ -330,7 +330,7 @@ function task(me) {
   });
   if (open.length) return open.sort((a, b) => (a.at ? a.at.distanceTo(me.p) : 1e4) - (b.at ? b.at.distanceTo(me.p) : 1e4))[0];
   const next = S.q.map(q => areas()?.AREAS[q.a]?.wave).filter((w, i) => w && S.q[i].s == 0).sort((a, b) => a - b)[0];
-  return ride(next ? `Next part at wave ${next}` : 'Find the parts');
+  return { t: next ? `Next part at wave ${next}` : 'Find the parts' };
 }
 // the arrow on the HUD
 export function way(me) {
@@ -370,7 +370,7 @@ function hands(me, raw) {
   hint(a ? said : pumping && I?.touch ? PUMPING : null);
   work(me, I, pumping);
   // held must be let go before it counts again
-  if (a?.k == null) { held = 0; if (a && I?.useHit) { toast(said.text, '#ff8fb8'); G.audio?.ui?.('error'); I.useHit = false; } return; }
+  if (a?.k == null) { held = 0; if (a && I?.useHit) { toast(S.n == RUN ? 'Keep them off it' : task(me).t, '#ff8fb8'); G.audio?.ui?.('error'); I.useHit = false; } return; }
   if (!I?.use) { held = 0; return; }
   I.useHit = false;
   if (held < 0 || (held += raw) < HOLD[a.k]) return;
@@ -729,8 +729,10 @@ function draw(me) {
   if (ui && ui.kind != rail()) { row.remove(); row = ui = null; }
   if (!ui && !buildUi()) return;
   const D = api.D(), on = !!S && !!me && D.phase != 'wait' && D.phase != 'over' && S.n != OFF;
-  show(row, on);
-  if (!on) return;
+  // nothing to do for it yet: no row, unless one stands at the ride
+  const idle = on && S.n == PART && !fitted() && S.q.every(q => q.s == 0 || q.s == 3) && !(S.r && dist(me, S.r[0], S.r[2]) < REACH + 3);
+  show(row, on && !idle);
+  if (!on || idle) return;
   const out = gone(me.id), have = S.q.filter(q => q.s == 3).length, parts = S.n == PART && have < 3 && !out;
   row.classList.toggle('hot', horde() && !out);
   show(ui.list, parts);
