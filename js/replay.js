@@ -154,6 +154,7 @@ function stop() {
   for (const v of G.vehicles?.list || []) v.m.g.visible = !v.dead;
   G.weapons?.clear?.();
   if (show.zeds) { G.zombies.list.length = 0; G.zombies.list.push(...show.zeds); }
+  G.cam.near = .08; G.cam.updateProjectionMatrix();
   show = null;
   done = true;
   G.slow = 1;
@@ -288,20 +289,36 @@ function zombies(a, b, k) {
     list.push(z);
   }
 }
-// where the camera would be, pulled in if a wall is in the way
-function place(at, yaw, dist, up) {
+// where the camera would be. Something in the way: the other side with the most room, as a cut, never with its nose in a back
+const TURNS = [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
+function room(at, yaw, dist, up) {
   dir.set(Math.sin(yaw) * dist, up, Math.cos(yaw) * dist);
-  let far = dir.length();
-  dir.divideScalar(far);
-  const hit = G.world.ray?.(at, dir, far + .4);
-  if (hit) far = Math.max(1.6, hit.t - .4);
-  want.copy(at).addScaledVector(dir, far);
+  const far = dir.length(), hit = G.world.ray?.(at, dir.divideScalar(far), far + .4);
+  return hit ? Math.max(0, hit.t - .4) / far : 1;
+}
+function place(at, yaw, dist, up) {
+  if (show.snap) { show.turn = 0; show.high = 1; }
+  let clear = room(at, yaw + show.turn, dist, up * show.high);
+  if (clear < .65 && (show.snap || performance.now() - (show.cutAt || 0) > 900)) {
+    let best = clear + .15, turn = null, high = 1;
+    for (const h of [1, 3]) for (const q of TURNS) {
+      const c = room(at, yaw + q, dist, up * h);
+      if (c > best + .05) { best = c; turn = q; high = h; }
+    }
+    if (turn !== null) { show.turn = turn; show.high = high; show.snap = true; show.cutAt = performance.now(); clear = best; }
+  }
+  dir.set(Math.sin(yaw + show.turn) * dist, up * show.high, Math.cos(yaw + show.turn) * dist);
+  // no room anywhere: the wall is cut away
+  const full = dir.length(), far = Math.max(full * .6, full * clear);
+  want.copy(at).addScaledVector(dir.divideScalar(full), far);
   want.y = Math.max(.5, want.y);
+  show.near = far > full * clear + .01 ? far - full * clear + .4 : .08;
 }
 function lens(fov) {
-  const c = G.cam, v = c.aspect < 1 ? fov * 1.3 : fov;
+  const c = G.cam, a = G.W / G.H, v = a < 1 ? fov * 1.3 : fov;
   if (c.view) c.clearViewOffset();
-  if (Math.abs(c.fov - v) > .01) { c.fov = v; c.updateProjectionMatrix(); }
+  // the stage of the results has a lens of its own
+  if (Math.abs(c.fov - v) > .01 || Math.abs(c.aspect - a) > .001 || Math.abs(c.near - show.near) > .01) { c.fov = v; c.aspect = a; c.near = show.near; c.updateProjectionMatrix(); }
 }
 // called by player.update in place of its own camera
 function camera(raw) {
@@ -313,24 +330,25 @@ function camera(raw) {
     const victim = show.rigs.get(kill.victim), near = kill.t - show.t;
     const zed = !victim && show.fakes.size ? [...show.fakes.values()].find(z => z.id === kill.victim) : null;
     const at = victim ? victim.p.p : zed?.p;
-    const far = at ? p.p.distanceTo(at) : 0;
+    const far = at ? p.p.distanceTo(at) : 0, big = p.scale || 1, tall = victim?.p.scale || 1;
     // a long shot is seen from where it lands
     const cut = far > 18 && near < .5;
     if (cut != show.cut) { show.cut = cut; show.snap = true; }
     if (cut) {
-      focus.copy(at).y += 1.5;
-      place(focus, Math.atan2(p.p.x - at.x, p.p.z - at.z) + 2.3 - show.clock * .08, 6.5, 1.6);
+      focus.copy(at).y += 1.5 * tall;
+      place(focus, Math.atan2(p.p.x - at.x, p.p.z - at.z) + 2.3 - show.clock * .08, 6.5 * tall, 1.6 * tall);
     } else {
-      focus.copy(p.p).y += 2;
+      focus.copy(p.p).y += 2 * big;
       if (at && far < 18) focus.lerp(tmp.copy(at).setY(at.y + 1.6), near < .5 ? .45 : .2);
       if (show.snap) show.yaw = p.yaw + .75;
       show.yaw += wrap(p.yaw + .75 - show.yaw) * (1 - Math.exp(-1.6 * raw)) + raw * .14;
-      place(focus, show.yaw, 5.2 + Math.min(far, 18) * .25, 1.7);
+      place(focus, show.yaw, 5.2 * big + Math.min(far, 18) * .25, 1.7 * big);
     }
   } else {
-    focus.copy(p.p).y += 1.9;
+    const big = p.scale || 1;
+    focus.copy(p.p).y += 1.9 * big;
     // round to the front of the dancer
-    place(focus, p.yaw + Math.PI - .7 + show.dance * .35, 6.4 - show.dance * .45, .9);
+    place(focus, p.yaw + Math.PI - .7 + show.dance * .35, (6.4 - show.dance * .45) * big, .9 * big);
   }
   if (show.snap) { c.position.copy(want); show.look ||= V(); show.look.copy(focus); show.snap = false; }
   c.position.lerp(want, 1 - Math.exp(-5 * raw));
