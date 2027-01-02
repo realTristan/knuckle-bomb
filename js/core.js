@@ -79,7 +79,7 @@ export const FITS=[['Street',0,{}],['Banana',1,{c:'#ffc61a',top:4.1}],['Dino',3,
  // outfits 59 to 68, one for each prestige, see js/prestige.js: tools/wear_av.js, js/avatars.data.js
  ['Hazmat',102,{c:'#a8ff3d',top:3.6,pres:1}],['Cobra king',102,{c:'#0f8f6a',top:3.6,pres:2}],['Hitman',102,{c:'#2a2a36',top:3.6,pres:3}],['Demon',102,{c:'#b3121f',top:3.6,pres:4}],['Kraken',102,{c:'#5a3dff',top:3.6,pres:5}],['Clockmaker',102,{c:'#b0662a',top:3.8,pres:6}],['Warlord',102,{c:'#ff4632',top:4,pres:7}],['Star eater',102,{c:'#ff7ae0',top:3.75,pres:8}],['Reaper',102,{c:'#4a5a8c',top:3.75,pres:9}],['Ape god',102,{c:'#ffe27a',top:4.35,pres:10}],
  // 69 and 70, only for Zombies and Horror, see js/trophies.js
- ['Patient zero',103,{c:'#9fe04a',top:3.7,won:4}],['Slasher',103,{c:'#c21f2c',top:3.7,won:10}]];
+ ['Patient zero',103,{c:'#9fe04a',top:3.9,won:4}],['Slasher',103,{c:'#c21f2c',top:3.6,won:10}]];
 // the place of the mesh somebody wears
 export const meshFit=f=>FITS[f]?.[2].skin?0:f;
 export const CHARS=[['Tank Top','#2f6df6',3.15],['Fuse','#ee2f78',3.2],['Shades','#7c3df0',3.25],['Demo','#ff8a1e',3.75],['Loudmouth','#e8352e',3.5],['Handlebar','#12b5a6',3.35],['Zen','#1fa35a',3.6],['Deadeye','#d9a11f',3.3],['Feral','#86d11f',3.2]];
