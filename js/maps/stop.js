@@ -672,7 +672,7 @@ export function match() {
   };
 
   m.hold = spot(0, 0, -.5, Math.PI);
-  Object.assign(m.spots, { buggy: spot(-15, 0, 3, 0), banana: V(-.5, 0, 5.5) });
+  Object.assign(m.spots, { buggy: spot(-27, 0, 15, Math.PI / 2), banana: V(-.5, 0, 5.5) });
   // pumps that blow up, tyres to bounce on, and more that reacts
   m.props = [
     { k: 'barrel', x: 13.6, z: -6.6 }, { k: 'barrel', x: -28.2, z: 1 }, { k: 'barrel', x: 30, z: -27.6 },
