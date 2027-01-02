@@ -11,7 +11,7 @@ import { LOUD, REACH, UI } from './audio/levels.ts';
 import { ARMS, SHOTS, dressed, lastAt, ofGun, perform, ready } from './audio/guns.ts';
 import { JINGLES, S } from './audio/recipes.ts';
 import { SIDE, build, sweep } from './audio/engine.ts';
-import { TAPES, TAPE_AT, loopOf } from './audio/loops.ts';
+import { LOOP_GAIN, LOOP_TOP, TAPES, TAPE_AT, loopOf } from './audio/loops.ts';
 import { bar, music, next, quiet, spb } from './audio/music.ts';
 import { warm } from './audio/warm.ts';
 import { st } from './audio/state.ts';
@@ -32,6 +32,56 @@ function place(p, name) {
     pan: clamp(side * 0.75 * Math.min(1, d / 4), -0.75, 0.75),
     cutoff: Math.max(400, 17000 * Math.exp(-d / (half * (SHOTS[name] ? 1.5 : 2.2))) * behind),
   };
+}
+function bed(k, v, dull) {
+  const c = st.X.ctx,
+    t = c.currentTime;
+  let b = st.X.bed;
+  if (b && b.k != k) {
+    const old = b;
+    old.g.gain.setTargetAtTime(0, t, 0.2);
+    old.s.onended = () => {
+      for (const n of [old.s, old.f, old.g]) {
+        n.disconnect();
+      }
+    };
+    old.s.stop(t + 1.2);
+    st.X.bed = b = null;
+  }
+  if (!k || !(ready() || c instanceof OfflineAudioContext)) {
+    return;
+  }
+  if (!b) {
+    const buffer = loopOf(k);
+    if (!buffer) {
+      return;
+    }
+    const s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = c.createGain(),
+      from = k == 'rain' ? 0 : TAPE_AT; // painted ones have no spare ends
+    s.buffer = buffer;
+    s.loop = true;
+    f.type = 'lowpass';
+    f.Q.value = 0.3;
+    g.gain.value = 0;
+    s.connect(f);
+    f.connect(g);
+    g.connect(st.X.sfx);
+    s.loopStart = from;
+    s.loopEnd = from + TAPES[k];
+    s.start(t, from + rr(0, TAPES[k]));
+    st.X.bed = b = { k, s, f, g, at: -1, dull: false };
+  }
+  if (Math.abs(b.at - v) < 0.03 && b.dull == dull) {
+    return;
+  }
+  b.at = v;
+  b.dull = dull;
+  const roof = k == 'rain' ? 1400 : 900,
+    top = LOOP_TOP[k] || 11000;
+  b.f.frequency.setTargetAtTime(dull ? roof : top, t, 0.3);
+  b.g.gain.setTargetAtTime(0.5 * v * (LOOP_GAIN[k] ?? 0.5), t, 0.3);
 }
 export const audio: Record<string, any> = {
   intensity: 0.15,
@@ -100,58 +150,12 @@ export const audio: Record<string, any> = {
       !!o.own || !gun,
     );
   },
-  // the weather and the place (js/weather.js): one quiet loop that stays (audio/tapes).
+  // the weather and the place (js/weather.js): one quiet loop that stays (audio/loops).
   // k 'rain', 'sand', 'wind', 'night', 'sea', 'lava', '' ends it. v 0..1 how strong right now. dull: heard from under a roof
   bed(k = '', v = 1, dull = false) {
-    if (!st.X) {
-      return;
+    if (st.X) {
+      bed(k, v, dull);
     }
-    const c = st.X.ctx,
-      t = c.currentTime;
-    let b = st.X.bed;
-    if (b && b.k != k) {
-      const old = b;
-      old.g.gain.setTargetAtTime(0, t, 0.2);
-      old.s.onended = () => {
-        for (const n of [old.s, old.f, old.g]) {
-          n.disconnect();
-        }
-      };
-      old.s.stop(t + 1.2);
-      st.X.bed = b = null;
-    }
-    if (!k || !ready()) {
-      return;
-    }
-    if (!b) {
-      const buffer = loopOf(k);
-      if (!buffer) {
-        return;
-      }
-      const s = c.createBufferSource(),
-        f = c.createBiquadFilter(),
-        g = c.createGain();
-      s.buffer = buffer;
-      s.loop = true;
-      f.type = 'lowpass';
-      f.frequency.value = 11000;
-      f.Q.value = 0.3;
-      g.gain.value = 0;
-      s.connect(f);
-      f.connect(g);
-      g.connect(st.X.sfx);
-      s.loopStart = TAPE_AT;
-      s.loopEnd = TAPE_AT + TAPES[k];
-      s.start(t, TAPE_AT + rr(0, TAPES[k]));
-      st.X.bed = b = { k, s, f, g, at: -1, dull: false };
-    }
-    if (Math.abs(b.at - v) < 0.03 && b.dull == dull) {
-      return;
-    }
-    b.at = v;
-    b.dull = dull;
-    b.f.frequency.setTargetAtTime(dull ? 900 : 11000, t, 0.3);
-    b.g.gain.setTargetAtTime(0.5 * v, t, 0.3);
   },
   ui(name) {
     const recipe = UI[name];
@@ -221,6 +225,9 @@ audio.test = {
     const live = st.X,
       ctx = new OfflineAudioContext(2, seconds * 44100, 44100);
     const e = build(ctx);
+    if (live) {
+      e.beds = live.beds;
+    }
     lastAt.clear();
     const swap = (f) => {
       const old = st.X;
@@ -260,6 +267,8 @@ audio.test = {
     lastAt.clear();
     return { out, left: e.voices.length };
   },
+  // a weather loop as a match plays it. It has to be there already (G.audio.bed fetches it)
+  loop: (k) => bed(k, 1, false),
   arms: () => Object.keys(ARMS),
   // far: 0 is my own gun, above that one of somebody else with that many metres in between
   sound(name, vol = 1, skin = 0, far = 0) {
