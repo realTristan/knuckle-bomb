@@ -1,0 +1,43 @@
+# file | a piece of the code on that line | why it may stay plain
+src/maps/subway/baths.ts | const seg8 = (b, c, r | only makes light spots now: bulbs, drips, green eyes in the dark
+src/maps/subway/baths.ts | b.add(g, half ? MARBLE | the skin of the flume: one long half pipe the owner counts as good
+src/maps/subway/baths.ts | b.beam(GOLD, .1, ring(at[i] | the rims of the flume, long pipes
+src/maps/subway/baths.ts | b.beam(DEEP, .11, [p.x, 0, p.z] | plain pipe legs under the flume
+src/maps/subway/baths.ts | b.beam(c, r, P(i) | gold moulding of arches, flat against walls and arcade
+src/maps/subway/baths.ts | k.beam(GOLD, .06, [x, 9, z] | rail posts of the diving tower
+src/maps/subway/baths.ts | k.beam(GOLD, .09, [a[0], 10.1 | rail of the diving tower
+src/maps/subway/baths.ts | k.beam(DEEP, .1, [82.5, 9, 69.5] | flag pole, the flag is a model
+src/maps/subway/baths.ts | for (const x of [77.92, 83.08]) k.beam(c | tubes of light
+src/maps/subway/baths.ts | k.beam('#ffd27a', .07 | tubes of light up the legs
+src/maps/subway/baths.ts | k.beam(INK, .03, [76.2, 8, 70.5] | the rope a ring hangs on
+src/maps/subway/baths.ts | b.rope(INK, .025 | wire of the bulb strings
+src/maps/subway/baths.ts | k.beam(GOLD, .1, [x, 6.05, 89.85] | rail on top of the arcade
+src/maps/subway/baths.ts | for (let u = 0; u <= w; u += w / 4) k.beam(MARBLE | its posts
+src/maps/subway/baths.ts | b.box(MARBLE, across ? .35 : .8 | pilasters, part of the wall
+src/maps/subway/baths.ts | b.box(GOLD, across ? .5 : 1.1 | their caps, part of the wall
+src/maps/subway/baths.ts | for (const [dv, h] of [[-1.15, 2.2] | light in the arched windows
+src/maps/subway/baths.ts | for (let v = .5; v < 6; v += .78) | band of wall tiles
+src/maps/subway/baths.ts | k.beam(GOLD, .04, [x - 1.5, 2.85 | curtain rod
+src/maps/subway/kit.ts | for (let i = 0; i < 3; i++) for (let k = 0, u = -2.2 | lit letters on the departure board
+src/maps/subway/mall.ts | bulbs[i % 2].ball | blinking light spots round the crown
+src/maps/subway/mall.ts | k.beam(PLUM, .08, [ax, 6.05 | gallery rail
+src/maps/subway/mall.ts | for (let j = 0; j <= 2; j++) | its posts
+src/maps/subway/mall.ts | [-85.5, -75.5, -65.5].forEach | strip lights under the shop ceilings
+src/maps/subway/mall.ts | [-62, -55, -48.5].forEach | strip lights under the shop ceilings
+src/maps/subway/mall.ts | for (const [x, c] of [[-85.5, '#c45c86'] | lit panels on the back walls
+src/maps/subway/mall.ts | for (const [z, d, c] of [[-62, 6, '#4f9f8c'] | lit panels on the back walls
+src/maps/subway/mall.ts | k.beam(INK, .11, p(0, 1) | escalator handrails
+src/maps/subway/mall.ts | k.beam(STEEL, .05, p(t + .3 | posts of the handrails
+src/maps/subway/mall.ts | s.box('#bfe9ff' | snow on a screen, light
+src/maps/subway/mall.ts | s.box('#6c7fa8' | snow on a screen, light
+src/maps/subway/mall.ts | lights.box(CREAM, .02, .5, .5 | the lit screen of the photo booth, the panel is a model
+src/maps/subway/mall.ts | const flash = made | the camera flash, light
+src/maps/subway/mall.ts | for (let i = 1; i <= 6; i++) { const t = i / 6 | string of the bunting
+src/maps/subway/walls.ts | b.box(LIME, w, h | the digits of the wave number, letters
+src/maps/subway/walls.ts | wall.box(skin[n % skin.length] | the wall
+src/maps/subway/walls.ts | wall.box(GROUT, l - .05 | joints of the wall tiles
+src/maps/subway/walls.ts | if (A.top) A.top(wall | plain coping on top of the wall
+src/maps/subway/walls.ts | wall.box(IRON, .5, 5.4, 1.1 | jambs of the gates, part of the wall
+src/maps/subway/walls.ts | wall.box('#2a2040' | lintel of the gates, part of the wall
+src/maps/subway/walls.ts | wall.box(i % 2 ? LINE : '#1c1230' | warning paint on the lintel
+src/maps/subway/baths.ts | k.beam(INK, .02, [x, 4, 87.8] | the wire the lamp hangs on

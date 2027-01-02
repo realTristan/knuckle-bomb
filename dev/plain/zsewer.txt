@@ -26,3 +26,25 @@ src/maps/subway/sewer.ts | b.box(SLIME2, .16 | slime dripping down the wall
 src/maps/subway/sewer.ts | .beam(INK, .03, [x, 4, 54.5] | short cable of a hanging lamp
 src/maps/subway/sewer.ts | b.rope(INK, .025, [ax, ay, az] | wire of the bulb string
 src/maps/subway/sewer.ts | lights.ball([DUCK, FOAM, '#ff9a5a'] | light spots on a wire
+# the bunker
+src/maps/subway/bunker.ts | b.beam(INK, .16, hose[i - 1] | fuel hose on the floor
+src/maps/subway/bunker.ts | const puff = new Batch().ball('#e9f4ee' | cold steam
+src/maps/subway/bunker.ts | b.beam(INK, .08, [x + .7, .15, z] | cable from the button to the rocket
+src/maps/subway/bunker.ts | n.box('#ff5340', w, h | the digits of the countdown
+src/maps/subway/bunker.ts | s.beam(METAL, .08, [73, 5, -58.5] | flag pole, the flag and its head are models
+src/maps/subway/bunker.ts | on.box(['#1d6b48' | lit glass of the screens, the console round them is a model
+src/maps/subway/bunker.ts | const line = (c, p, q) => on.beam | drawings on the screens
+src/maps/subway/bunker.ts | if (kind == 0) { for | drawings on the screens
+src/maps/subway/bunker.ts | on.box(SLIME, .22 | bar chart drawn on a screen
+src/maps/subway/bunker.ts | const sweep = new Batch() | sweep line of the radar screen
+src/maps/subway/bunker.ts | box('#ffe7a8', 7, .08, .3 | light strip under the roof
+src/maps/subway/bunker.ts | const bubble = new Batch() | bubbles in the tanks
+src/maps/subway/bunker.ts | b.box((i + n * 4) % 2 ? HAZ : INK | hazard paint on the wall
+src/maps/subway/bunker.ts | b.box(DARK, l, .18, 1, x, 3.87 | coping of the wall
+src/maps/subway/bunker.ts | new TorusGeometry(.32, .03, 3, 8) | coil of wire along the wall
+src/maps/subway/bunker.ts | rail.beam(HAZ, .06 | guard rail of the bridge
+src/maps/subway/bunker.ts | rail.beam(HAZ, .07 | guard rail of the bridge
+src/maps/subway/bunker.ts | l.box(i % 2 ? INK : HAZ | hazard paint on the lintels
+src/maps/subway/bunker.ts | b.rope(INK, .025, [RX, 10.2 | wire of the bulb strings
+src/maps/subway/bunker.ts | b.beam(DARK, .1, [x, 0, z], [x, y, z] | thin poles that carry the bulb wires
+src/maps/subway/bunker.ts | lights.ball([HAZ, '#ff6a50', SLIME] | light spots on a wire

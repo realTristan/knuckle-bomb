@@ -1,6 +1,6 @@
 // Ticket hall: booths, the turnstiles, the ticket office with a roof to hold and the lockers
 import { Plan, crateStack, rise } from '../../world/build.ts';
-import { house, tiles, bench, board, plank, INK, CREAM, TEAL, MUSTARD, RED, STEEL, IRON, SKYBLUE } from './kit.ts';
+import { house, tiles, bench, board, plank, CREAM, TEAL, MUSTARD, RED, STEEL, IRON, SKYBLUE } from './kit.ts';
 
 const BOOTHS = [-36, -18, 4];
 export default {
@@ -85,7 +85,7 @@ export default {
     tiles(g, a.box, r);
     // a sign over every booth
     for (const z of BOOTHS) {
-      b.box(INK, 0.2, 0.7, 2.6, -67.5, 4.55, z + 2.5, 0.04);
+      b.thing('zcore_boothsign', -67.5, 4.55, z + 2.5, Math.PI / 2);
       lights.box(SKYBLUE, 0.06, 0.25, 2, -67.36, 4.55, z + 2.5, 0);
     }
     board(b, lights, -61, 7, -2, r);

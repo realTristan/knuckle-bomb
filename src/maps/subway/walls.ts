@@ -1,8 +1,8 @@
 // The tiled walls between the areas of Deep Line, with a lintel over every gate and a shutter in it while it is closed.
 // Where a train goes through (w.cuts) the wall has an arch. While closed a grille hangs in it and rolls up for the train
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
-import { Batch, mats } from '../../world/build.ts';
-import { TEAL, MUSTARD, STEEL, IRON, GROUT, LINE, LIME, CREAM } from './kit.ts';
+import { Batch, thing, mats } from '../../world/build.ts';
+import { TEAL, IRON, GROUT, LINE, LIME, CREAM } from './kit.ts';
 
 // seven strokes for the number of the wave on a shutter
 const SEGS = {
@@ -114,29 +114,14 @@ export function walls(m, glow, AREAS, BARS) {
         for (let i = 0; i < 6; i++) {
           wall.box(i % 2 ? LINE : '#1c1230', 1, 0.3, 0.74, x - 2.5 + i, 4.55, 0, 0);
         }
-        const g = new Batch();
-        for (let i = 0; i < 9; i++) {
-          g.box(IRON, 0.16, 4.3, 0.16, -2.7 + i * 0.675, -2.15, 0, 0.02);
-        }
-        for (const y of [-0.4, -2.2, -4.1]) {
-          g.box(STEEL, e - s - 0.1, 0.22, 0.22, 0, y, 0, 0.02);
-        }
-        const o = g.mesh(mats.decor);
+        const o = thing('zmall_grille');
         o.position.set(x, 4.35, 0);
         arches.push(o);
         grilles.push({ o, z: (s + e) / 2 });
         continue;
       }
-      // a roller shutter, a lock and the wave that opens it
-      for (let i = 0; i < 8; i++) {
-        shut.box(i % 2 ? STEEL : '#7d8398', 4.98, 0.6, 0.2, x, 0.3 + i * 0.6, 0, 0.03);
-      }
-      shut.box(LINE, 4.98, 0.3, 0.24, x, 0.45, 0, 0);
-      shut.box(MUSTARD, 1.1, 0.8, 0.14, x, 3.4, 0.18, 0.04);
-      for (const q of [-0.35, 0.35]) {
-        shut.box(STEEL, 0.16, 0.5, 0.12, x + q, 4, 0.18, 0.02);
-      }
-      shut.box(STEEL, 0.86, 0.16, 0.12, x, 4.28, 0.18, 0.02);
+      // a roller shutter with its lock, and the wave that opens it
+      shut.thing('zmall_shutter', x, 0, 0);
       digits(on, Math.max(A.wave, AREAS[w.a].wave), x, 1.9);
       if (!w.a) {
         const z = w.axis == 'x' ? w.at + 0.5 + side * 0.42 : s + 2.5,

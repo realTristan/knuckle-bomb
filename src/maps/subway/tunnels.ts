@@ -1,7 +1,7 @@
 // Old tunnels: brick walls, pipes and rubble, the eastern half under water
 import { Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three';
 import { Plan } from '../../world/build.ts';
-import { tiles, brick, plank, PLANK, TILE, SLEEPER, IRON, MUSTARD, RED, INK, LIME } from './kit.ts';
+import { tiles, brick, plank, PLANK, TILE, SLEEPER, IRON, MUSTARD, INK, LIME } from './kit.ts';
 
 // x, from z, how long
 const WALLS = [
@@ -95,7 +95,7 @@ export default {
       ] as [number, string][]) {
         b.beam(c, y > 3 ? 0.08 : 0.22, [px, y, z0 + 0.5], [px, y, z1], 0.04, 8);
       }
-      b.cyl(RED, 0.45, 0.45, 0.12, px + 0.3, 1.3, z0 + d / 2, 0.04, 10, [0, 0, Math.PI / 2]);
+      b.thing('horror_valve_wheel', px + 0.33, 1.3, z0 + d / 2, Math.PI / 2, 0.82);
     }
     // rubble, with a rock among it here and there
     for (let i = 0; i < 80; i++) {
@@ -106,7 +106,15 @@ export default {
         d = r(),
         turn = r() * 3;
       if (i % 7 != 3) {
-        b.box(i % 2 ? IRON : SLEEPER, 0.3 + w * 0.6, 0.08 + h * 0.2, 0.2 + d * 0.4, x, 0.08, z, 0.02, [0, turn, 0]);
+        b.thing(
+          i % 2 ? 'zcore_brick' : 'zcore_timber',
+          x,
+          0.06 + h * 0.05,
+          z,
+          turn * 2,
+          0.6 + w * 0.8,
+          i % 2 ? IRON : SLEEPER,
+        );
       } else if (i % 3) {
         b.thing('shared_rock1', x, 0, z, turn * 2, 0.3 + w * 0.25, TILE);
       } else {
