@@ -1312,8 +1312,8 @@ function posterMat(s) {
     x.fillStyle = YEL;
     x.textAlign = 'center';
     x.textBaseline = 'middle';
-    x.font = `${Math.min(28, (250 / Math.max(6, name.length)) * 1.1)}px Bungee, sans-serif`;
-    x.fillText(name.toUpperCase(), 105, 253, 196);
+    x.font = `${Math.min(28, (250 / Math.max(6, String(name).length)) * 1.1)}px Bungee, sans-serif`;
+    x.fillText(String(name).toUpperCase(), 105, 253, 196);
     m.map.needsUpdate = true;
   };
   m = new THREE.MeshBasicMaterial({ map: flat(c) });

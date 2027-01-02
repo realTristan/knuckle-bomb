@@ -147,7 +147,7 @@ export function states(from, raw, at, isHost) {
         o.fresh = false;
         o.alive = true;
         b.splice(0, b.length - 1);
-        o.p.set(...p);
+        o.p.set(...(p as [number, number, number]));
       }
       if (!zombie() && !alive && o.alive) {
         if (!n.deadAt) {
@@ -163,14 +163,14 @@ export function states(from, raw, at, isHost) {
       }
       o.w = WKEYS[w];
     }
-    o.move = MOVES[move];
+    o.move = MOVES[move] as any;
     o.ground = !!(f & FLAG.ground);
     o.jet = !!(f & FLAG.jet);
     o.firing = !!(f & FLAG.firing) && o.alive;
     o.grabHand = f & FLAG.left ? 'L' : 'R';
     if (grab && Math.hypot(grab[0] - p[0], grab[1] - p[1], grab[2] - p[2]) < 8) {
       o.grab ||= V();
-      o.grab.set(...grab);
+      o.grab.set(...(grab as [number, number, number]));
     } else {
       o.grab = null;
     }
@@ -204,14 +204,14 @@ export function smooth() {
       o.p.set(a.p[0] + (c.p[0] - a.p[0]) * x, a.p[1] + (c.p[1] - a.p[1]) * x, a.p[2] + (c.p[2] - a.p[2]) * x);
       o.yaw = a.yaw + Math.atan2(Math.sin(c.yaw - a.yaw), Math.cos(c.yaw - a.yaw)) * x;
       o.pitch = a.pitch + (c.pitch - a.pitch) * x;
-      o.v.set(...c.v);
+      o.v.set(...(c.v as [number, number, number]));
     } else {
       // nothing newer yet: carry on a little
       const x = clamp(t - a.t, 0, 0.25);
       o.p.set(a.p[0] + a.v[0] * x, Math.max(a.p[1] + a.v[1] * x, Math.min(a.p[1], 0)), a.p[2] + a.v[2] * x);
       o.yaw = a.yaw;
       o.pitch = a.pitch;
-      o.v.set(...a.v);
+      o.v.set(...(a.v as [number, number, number]));
     }
   }
 }

@@ -548,7 +548,7 @@ function banana(m) {
     return;
   }
   const o = G.assets.mesh('banana'),
-    s = new THREE.Box3().setFromBufferAttribute(G.assets.geo.banana.attributes.position),
+    s = new THREE.Box3().setFromBufferAttribute(G.assets.geo.banana.attributes.position as any),
     z = s.getSize(V());
   o.scale.setScalar(6.5 / Math.max(z.x, z.y, z.z));
   const c = s.getCenter(V());

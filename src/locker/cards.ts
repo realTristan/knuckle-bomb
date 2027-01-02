@@ -59,7 +59,7 @@ type Entry = [number, string, string, string?, string?];
 
 // skins by price. Their place in SKINS is the number that is saved
 const skins = (): Entry[] =>
-  SHELF.map((i) => [i, SKINS[i][0], `gun:${S.gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked']);
+  SHELF.map((i) => [i, String(SKINS[i][0]), `gun:${S.gunKey}:${i}`, 'skin:' + i, owns('skin', i) ? 'Yours' : 'Locked']);
 function outfitHead(i: number, s) {
   if (owns('avatar', i)) {
     return 'Yours';

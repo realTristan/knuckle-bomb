@@ -23,7 +23,7 @@ export function bats(n) {
   return {
     root,
     set(i, at, yaw, size, flap) {
-      whole.compose(p.set(...at), q.setFromEuler(e.set(0, yaw, 0)), s.setScalar(size));
+      whole.compose(p.set(...(at as [number, number, number])), q.setFromEuler(e.set(0, yaw, 0)), s.setScalar(size));
       body.setMatrixAt(i, whole);
       for (const [o, side] of [
         [right, 1],

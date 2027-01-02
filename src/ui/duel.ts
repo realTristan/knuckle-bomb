@@ -20,7 +20,7 @@ export const rival = () => {
 };
 export function duelFrame(raw) {
   // whoever watches a tournament sees the two who fight
-  const D = G.rules?.duel || {},
+  const D: any = G.rules?.duel || {},
     [left, he] = G.cup?.on ? G.cup.two() : [me, rival()],
     t = Math.max(0, D.t || 0);
   [left, he].forEach((p, i) => {

@@ -51,7 +51,7 @@ export function init(_g, menu: HTMLElement) {
     const match = G.mode == 'match' && G.variants?.normal !== false,
       chip = match ? (box.lastChild as HTMLElement) : gain;
     if (!match) {
-      count.textContent = G.rules.take.got;
+      count.textContent = String(G.rules.take.got);
       // it shows when it changes
       took.classList.add('on');
       clearTimeout(away);

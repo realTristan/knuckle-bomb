@@ -101,7 +101,7 @@ export function touchLook() {
   }
   // a hint about another button is not for this one, and a kart holds on to its driver
   const h = G.ui?.now,
-    use = !!h && !h.act && h.key !== '' && !G.vehicles?.of?.(G.me);
+    use = !!h && !(h as any).act && (h as any).key !== '' && !G.vehicles?.of?.(G.me);
   show('use', !(ride && G.variant?.locked) && (near || use || !!G.horror?.prompt?.()));
   // no keys to read here, so the button says its word
   word('use', useWord(p, use ? h : null, ride, near));

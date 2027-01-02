@@ -1154,8 +1154,8 @@ export default {
             owner: null,
             by: s.by,
             seed: s.seed,
-            decoy: true,
             extra: true,
+            decoy: true,
             p: s.p,
             yaw: atan2(-s.d.x, -s.d.z),
             look,
@@ -1166,7 +1166,7 @@ export default {
             hit(dmg, h) {
               tagged(this, h);
             },
-          });
+          } as any);
           G.extra.push(s.target);
         },
         step(s, dt) {

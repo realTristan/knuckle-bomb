@@ -285,10 +285,10 @@ export function update(dt) {
     R.hint = { key: 'E', text: say };
   }
   if (say) {
-    if (!G.ui.hint || G.ui.hint.den) {
+    if (!G.ui.hint || (G.ui.hint as any).den) {
       G.ui.hint = Object.assign(R.hint, { den: true });
     }
-  } else if (G.ui?.hint?.den) {
+  } else if ((G.ui?.hint as any)?.den) {
     G.ui.hint = null;
   }
   if (near >= 0 && G.input?.useHit && G.canPlay()) {

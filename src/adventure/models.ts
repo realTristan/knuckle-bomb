@@ -41,7 +41,7 @@ export function monke(kind, gold?) {
     u.eK.value.x = 1;
     u.eZ.value.y = 0.12;
   }
-  body.traverse((o) => {
+  body.traverse((o: any) => {
     if (o.isMesh) {
       o.castShadow = true;
     }

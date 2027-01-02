@@ -102,7 +102,7 @@ export function shoot(p, d, x?) {
     o = eyeOf(p, V());
   d = d.clone().normalize();
   if (self) {
-    view.kick(D, 1 - sight.zoom * 0.35, p.side && WEAPONS[w].two);
+    view.kick(D, 1 - Number(sight.zoom) * 0.35, p.side && WEAPONS[w].two ? 1 : 0);
     G.fx?.shake?.(D.shake);
     G.fx?.punch?.(D.punch);
     if (G.fx) {

@@ -67,7 +67,7 @@ export const PAL: Record<
 };
 const L: Record<string, any> = {};
 // G is the whole game. Modules hang their public functions on it: G.world, G.fx, G.audio...
-export const G: Game = {
+export const G = {
   V,
   PAL,
   me: 'me',
@@ -156,7 +156,7 @@ export const G: Game = {
       G._slowT = s;
     }
   },
-};
+} as unknown as Game;
 function* withExtra() {
   yield* G.players.values();
   yield* G.extra;

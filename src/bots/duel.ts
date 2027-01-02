@@ -11,7 +11,7 @@ export function place(p, b, foe, hide) {
   let best = null,
     top = -1e9;
   for (let i = 0, n = 0; i < 40 && n < 10; i++) {
-    const q = pick(S.nav.open),
+    const q = pick<any>(S.nav.open),
       l = Math.hypot(q.x - p.p.x, q.z - p.p.z);
     if (l > 13 || l < 1.5 || Math.abs(q.y - p.p.y) > 4) {
       continue;

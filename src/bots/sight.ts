@@ -22,7 +22,7 @@ function withDecoys(p) {
   const l = [...G.players.values()];
   for (const q of G.extra) {
     if (q.decoy && q.by !== p.id) {
-      l.push(q);
+      l.push(q as any);
     }
   }
   return l;

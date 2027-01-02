@@ -482,7 +482,7 @@ export function match() {
     [-14.2, -11.6, 1.5, 1.7, [-14, 13.5, -11]],
     [15.6, -11.4, 1.2, 1.55, [15, 13, -11]],
     [-13.6, 15, 0.8, 1.5, [-13, 11, 16]],
-  ]) {
+  ] as [number, number, number, number, number[]][]) {
     b.thing('shared_trunk_tall', x, -14.5, z, Math.atan2(-x, -z), k, '#6b4030');
     ground.beam('#7d4d38', r * 0.4, [x, 15 * k - 15.5, z], leaf, 0.08, 8);
   }

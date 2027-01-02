@@ -259,7 +259,7 @@ function hunt(p, b, h) {
   }
   const job = D.jobs.filter((q) => !q.done && h.been.every((e) => flat(e, q.p) > 9));
   if (job.length && Math.random() < 0.4) {
-    const s = pick(job).p;
+    const s = pick<any>(job).p;
     return kit.aimFor(p, b, 'gold', s.x, s.y, s.z, 11);
   }
   // or somewhere it has not been lately
@@ -287,7 +287,7 @@ function abilities(p, h, best) {
     if (!H.able(p.id, 'step') || !(knows ? l > 14 : Math.random() < 0.12)) {
       return;
     }
-    const to = knows ? h.seen : pick(D.jobs)?.p,
+    const to = knows ? h.seen : pick<any>(D.jobs)?.p,
       q = to && aimStep(D, p, to);
     if (q && flat(q, to) < flat(p.p, to) - 5) {
       H.use(p, 'step', null, p.p, { q: [q.x, q.y, q.z] });
@@ -463,7 +463,7 @@ function run(p, b, h) {
   const others = G.horror.runners(),
     l = D.hides.filter((q) => flat(q.p, p.p) < 32 && others.every((o) => o === p || flat(o.p, q.p) > 3));
   if (l.length && Math.random() < (0.35 + h.shy * 0.5) * Math.min(1, L.hides)) {
-    const s = pick(l).p;
+    const s = pick<any>(l).p;
     return kit.aimFor(p, b, 'hide', s.x, s.y, s.z, 12);
   }
   kit.wander(

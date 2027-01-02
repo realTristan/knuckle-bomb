@@ -157,7 +157,7 @@ export function from(gates) {
   if (among.length && Math.random() < (0.8 * among.length) / people.length) {
     i = pick(among);
   } else if (Math.random() < 0.15) {
-    i = pick(opened).id;
+    i = pick<any>(opened).id;
   }
   const out = gates.filter((g) => areaOf(g.p) == i);
   return out.length ? out : gates;

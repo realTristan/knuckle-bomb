@@ -17,7 +17,7 @@ export function build(kind) {
   const part = (k, parent, p?) => {
     const o = A.mesh(k, m.mat, m.ink);
     if (p) {
-      o.position.set(...p);
+      o.position.set(...(p as [number, number, number]));
     }
     parent.add(o);
     return o;

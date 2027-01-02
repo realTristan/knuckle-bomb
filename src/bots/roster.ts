@@ -58,7 +58,7 @@ function addBot() {
     tag = mine('tag', STYLES);
   const p = makePlayer({
     id: 'b' + (S.count++).toString(36) + ((Math.random() * 46656) | 0).toString(36),
-    name: who[0],
+    name: String(who[0]),
     bot: true,
     owner: G.me,
     look: {

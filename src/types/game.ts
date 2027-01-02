@@ -164,6 +164,25 @@ export interface Player {
   oozeT?: number;
   fireT?: number;
   initAt?: number;
+  /** what online play keeps on a player: src/net/ */
+  net?: any;
+  fresh?: any;
+  rank?: any;
+  pr?: any;
+  diedAt?: number;
+  grudge?: any;
+  /** marks of single modes, zombies, missions and guns */
+  giantS?: any;
+  harm?: any;
+  brings?: any;
+  advBig?: any;
+  stride?: any;
+  multiT?: number;
+  noT?: number;
+  stEnd?: Record<string, number>;
+  /** a decoy balloon that stands in the list of the players: whose it is */
+  decoy?: any;
+  by?: string;
   backAt?: number;
   /** aiming down the sights: slower (bots and player) */
   zoom?: number | boolean;

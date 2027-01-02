@@ -1,6 +1,6 @@
 // Sewer: a round settling tank with a turning arm and a duck as big as a car, a brick channel to wade through, a slime
 // fall out of the south wall, pipes to run through and the hut of the people who were meant to look after it all
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { Plan, Batch, rise, mats, thing, INK } from '../../world/build.ts';
 import { need } from '../../things.ts';
 import { house, flat, disc, word, LAMP } from './kit.ts';
@@ -403,7 +403,7 @@ function tunnelPipe(b, post) {
 }
 function overhead(b, post) {
   const wheel = (x, y, z, turn) => b.thing('horror_valve_wheel', x, y, z, turn, 1.3);
-  const collar = (x, y, z, r, turn = 0) => b.thing('zsewer_collar', x, y, z, turn, r / 0.6, DARK);
+  const collar = (x, y, z, r, turn: any = 0) => b.thing('zsewer_collar', x, y, z, turn, r / 0.6, DARK);
   // two standpipes with wheels that nobody dares to turn
   for (const [x, z, h, c] of [
     [-90.6, 78, 6, RUST],

@@ -797,7 +797,7 @@ function life(m) {
   m.root.add(c.mesh(mats.decor, true));
   m.posts.push({ x: -3.6, z: -11.5, r: 0.42, h: 8.5, y: 5 });
   // what turns or swings is a thing of its own, its origin on the axis
-  const part = (name, x, y, z, yaw, tint) => {
+  const part = (name, x, y, z, yaw, tint?) => {
     const o = thing(name, tint);
     o.position.set(x, y, z);
     o.rotation.y = yaw;

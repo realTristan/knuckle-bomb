@@ -295,7 +295,7 @@ export function lead(dt, raw) {
     // another one turns up, with one thing wrong
     const k = (rng(st.S.s + ++st.S.trip)() * 3) | 0,
       open = (areas()?.AREAS || []).filter((a) => a.wave > 1 && areas().isOpen(a.id));
-    st.S.q = st.S.q.map((q, i) => (i == k ? part(open.length ? pick(open).id : 0) : part(q.a, 3)));
+    st.S.q = st.S.q.map((q, i) => (i == k ? part(open.length ? pick<any>(open).id : 0) : part(q.a, 3)));
     st.S.n = PART;
     st.S.boss = false;
     news = true;
