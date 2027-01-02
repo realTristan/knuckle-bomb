@@ -6,7 +6,7 @@ import { cap } from '../../ui.ts';
 import { BEAT, G, PULSE, ZONE, api, gone, job, sound, st } from './state.ts';
 import { tellHost } from './host.ts';
 import { atPump } from './use.ts';
-import { html, put, show } from './row.ts';
+import { html, show } from './row.ts';
 
 export let box = null;
 // ---------- the pump: held down, and now and then a beat to hit, as the jobs in Horror are ----------
