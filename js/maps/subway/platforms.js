@@ -1,6 +1,6 @@
 // Platforms of the second line: a platform on each side of the track, a footbridge over it and the waiting room
 import { Plan, rise } from '../../world/build.js';
-import { house, tiles, bench, board, flat, plank, INK, CREAM, MUSTARD, RED, STEEL, IRON, CONCRETE, LINE, LIME, GLASS } from './kit.js';
+import { house, tiles, bench, board, flat, plank, CREAM, MUSTARD, RED, STEEL, CONCRETE, LINE, LIME, GLASS } from './kit.js';
 
 export default {
   at: 'n', name: 'Platforms', wave: 4, sign: CREAM, skin: ['#d9cfc0', '#e8dfcf'], kinds: ['tin', 'magnet'],
@@ -28,7 +28,7 @@ export default {
     tiles(g, a.box, r);
     for (const z of [-73.25, -66.75]) flat(g, LINE, 60, .3, 0, z, 1.012);
     // a map of the lines and a few signals
-    for (const [x, c] of [[-30, LIME], [12, RED], [38, LIME]]) { b.cyl(IRON, .12, .12, 3.4, x, 1.7, -90.5, .04, 7); b.box(INK, .6, 1.2, .5, x, 3.7, -90.5, .05); lights.ball(c, .2, x, 3.95, -90.2, 0, 1, 8); post(x, -90.5, .2, 3.4); }
+    for (const [x, c] of [[-30, LIME], [12, RED], [38, LIME]]) { b.thing('zcore_signal', x, 0, -90.5); lights.ball(c, .17, x, 3.95, -90.22, 0, 1, 8); post(x, -90.5, .2, 3.4); }
     for (const [x, y, z] of [[14, 6.6, -62], [-16, 6.6, -80]]) board(b, lights, x, y, z, r);
     for (const x of [-22, -10, 10, 20]) bench(b, post, x, -76, 1);
     for (const [x, z] of [[-20, -54], [18, -56], [-28, -84], [28, -84]]) lamp(x, z, 0, x == 28, b);
