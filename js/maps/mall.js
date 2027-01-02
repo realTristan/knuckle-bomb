@@ -6,6 +6,8 @@ import { Plan, Batch, rise, palm, pad, land, newMap, spot, mats, INK, YEL, CREAM
 import { dress } from './dress.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#2f86e0', '#ffe0c4', '#fff4dc', 3], HEMI = ['#f4f8ff', '#b79ac0', 1.6];
 const WALL = ['#f2b9a0', '#eaa98e'], FLOOR = ['#f4eee2', '#d9cdea'], STEEL = '#8d93b8';
 const checker = (a, b) => (i, j, k) => (i + k >> 1) & 1 ? b : a;
@@ -162,7 +164,7 @@ function outside(P, m, b, g) {
 }
 
 function fountain(m, b) {
-  b.cyl(CREAM, 3.1, 3.3, .8, 0, .4, 0, .06, 28); b.cyl('#4fd6f0', 2.7, 2.7, .06, 0, .81, 0, 0, 28);
+  b.thing('extra_basin', 0, 0, 0, 0, 1, CREAM); b.cyl('#4fd6f0', 2.84, 2.84, .06, 0, .68, 0, 0, 28);
   b.cyl(CREAM, .6, .8, 2.6, 0, 2, 0, .06, 12); b.cyl(PINK, 1.5, .5, .5, 0, 3.5, 0, .06, 18); b.ball(YEL, .6, 0, 4.2, 0, .06);
   m.posts.push({ x: 0, z: 0, r: 3.1, h: .8 }, { x: 0, z: 0, r: .75, h: 4.6 });
   const o = new InstancedMesh(new BoxGeometry(.16, .24, .16), new MeshBasicMaterial({ color: '#bff3ff' }), 48);

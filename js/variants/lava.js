@@ -95,7 +95,7 @@ function build(seed, at) {
     tower.ropes.push({ x, z, y0, y1 });
     b.beam('#c9935a', .11, [x, y0, z], [x, y1 + 1.4, z], .04, 6);
     for (let y = y0 + .5; y < y1; y += 1.1) b.ball('#8d5a2e', .22, x, y, z, .035, .7, 8);
-    b.ball(COL[j % 6], .8, x, y1 + 2.1, z, .06, 1.15, 12);
+    b.thing('extra_balloon', x, y1 + 1.1, z, j * 2.4, 1.05, COL[j % 6]);
   }
   tower.rig = b.mesh(mats.decor, true);
   // the flag on top, what everybody is after
@@ -484,6 +484,7 @@ function draw() {
 }
 
 export default {
+  sculpts: ['extra'],
   plain: false,
   delay: 1.5,
   asks: ['lsave'],

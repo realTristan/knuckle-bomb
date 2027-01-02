@@ -5,6 +5,8 @@ import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { Plan, Batch, building, crateStack, rise, pad, tidy, newMap, spot, hash, cellAt, HALF, STATIC, mats, INK, YEL, PINK, CYAN, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7], HEMI = ['#f4eeff', '#8a7490', 1.55];
 const PLANK = ['#a8623a', '#b9713f'], STONE = ['#9a97ad', '#aaa7bd', '#87849c'], MOON = ['#c9c6dc', '#b8b5cc'];
 const stone = (x, y, z) => STONE[(x * 5 + y * 3 + z * 7 + 900) % 3], plank = (i, j, k) => PLANK[(j + (i + k >> 2)) & 1];
@@ -80,7 +82,7 @@ function western(P, m, b) {
   P.push(street);
   // the water tower
   for (const [x, z] of [[-42, 36], [-37, 36], [-42, 41], [-37, 41]]) { b.cyl('#8d5a3a', .25, .3, 8, x, 4, z, .05, 7); m.posts.push({ x, z, r: .35, h: 8 }); }
-  b.cyl('#b9713f', 3.6, 3.6, 4, -39.5, 10, 38.5, .1, 14); b.cyl('#c8452f', .2, 4.2, 2.2, -39.5, 13.1, 38.5, .09, 14); for (const y of [9, 11]) b.cyl(INK, 3.66, 3.66, .25, -39.5, y, 38.5, 0, 14);
+  b.thing('extra_watertank', -39.5, 8, 38.5, Math.atan2(39.5, -38.5), 1.5);
   for (const [x, z] of [[-42, 2], [-19, -20], [-19, 40]]) { b.cyl('#2f8f4a', .5, .6, 4, x, 2, z, .08, 8); b.ball('#2f8f4a', .5, x, 4, z, .07); for (const q of [-1, 1]) { b.cyl('#3ba556', .3, .3, 1.2, x + q * .9, 2.2 + q * .3, z, .06, 7, [0, 0, Math.PI / 2]); b.cyl('#3ba556', .3, .3, 1.4, x + q * 1.4, 2.9 + q * .3, z, .06, 7); } m.posts.push({ x, z, r: .6, h: 4.3 }); }
 }
 

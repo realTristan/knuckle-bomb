@@ -2,14 +2,15 @@
 // drawn shape, instanced. Nothing here is solid, and each piece goes when the blocks behind it go.
 // dress(m, ['banana', 'lamp'], o) as the last thing a map does. o: max pieces, gap in metres between two,
 // skip: names of plans that are not walls, ceil: metres between two ceiling lights (0 none)
+import { need } from '../things.js';
 import * as THREE from 'three';
 import { V } from '../core.js';
 import { Vinyl } from '../world/soft.js';
 import { blockAt, cellAt, N, HALF, TALL, STATIC, INK, YEL, CREAM, PINK, CYAN, mats, hash } from '../world/build.js';
 
-const STEEL = '#c3cbe0', DARK = '#3b2b66', RED = '#e8333f', LEAF = ['#2f9e57', '#47bd6a', '#237a47'];
+const DARK = '#3b2b66', RED = '#e8333f', LEAF = ['#2f9e57', '#47bd6a', '#237a47'];
 const soft = (b, c, w, h, d, x, y, z, ink = .035, rz = 0) => b.cushion(c, w, h, d, x, y, z, { r: .06, puff: .015, ink, seg: 3, rz });
-const frame = (b, paper, edge = CREAM) => { soft(b, edge, 1.5, 1.8, .08, 0, 0, .04); soft(b, paper, 1.3, 1.6, .05, 0, 0, .08, .015); for (const x of [-.64, .64]) for (const y of [-.79, .79]) b.egg(INK, x, y, .09, .035, .035, .02, 0, 0, 6); };
+const frame = (b, paper) => b.thing('extra_frame', 0, 0, 0, 0, 1, paper);
 const star = (b, c, R, y, z) => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.cyl(c, .005, R * .28, R * (i % 2 ? .7 : 1), Math.sin(a) * R * .45, y + Math.cos(a) * R * .45, z, .018, 5, [0, 0, -a]); } b.egg(c, 0, y, z, R * .4, R * .4, .05, .018, 0, 10); };
 
 // drawn with the wall at z = 0 and the piece standing out towards +z, round the middle of it. b: lit, g: glows
@@ -23,7 +24,7 @@ const SHAPES = {
   },
   // a wanted monke
   wanted(b) {
-    frame(b, '#f2d797', '#a8623a');
+    frame(b, '#f2d797');
     for (const s of [-1, 1]) { b.egg('#8a5638', s * .38, .18, .1, .15, .15, .05, .025); b.egg('#f0b98a', s * .39, .18, .14, .08, .08, .03, 0); }
     b.egg('#8a5638', 0, .14, .11, .38, .38, .08, .025);
     b.egg('#f0b98a', 0, .02, .16, .28, .24, .06, .018);
@@ -71,12 +72,7 @@ const SHAPES = {
     soft(b, INK, .66, .22, .06, 0, -.44, .17, 0);
     for (const x of [-.22, 0, .22]) soft(b, CREAM, .13, .13, .06, x, -.4, .2, .012);
   },
-  ring(b) {
-    const m = b.at(0, 0, .16, Math.PI / 2);
-    for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(.58, .17, 8, 8, Math.PI / 2).rotateZ(i * Math.PI / 2 + .39).rotateX(-Math.PI / 2), i % 2 ? CREAM : '#ff5a3c', m, .035);
-    b.tube(STEEL, .05, [0, .82, .04], [0, .74, .18], .018, 6);
-    b.bend('#d9a866', [[-.5, .3, .18, .025], [-.72, -.2, .16, .025], [-.45, -.72, .14, .025], [0, -.9, .12, .025], [.45, -.72, .14, .025], [.72, -.2, .16, .025], [.5, .3, .18, .025]], 5, .012);
-  },
+  ring(b) { b.thing('extra_lifering', 0, 0, .18); },
   hazard(b) {
     soft(b, YEL, 1.3, 1.1, .1, 0, 0, .05, .045);
     for (const y of [-.42, .42]) { soft(b, INK, 1.2, .16, .03, 0, y, .11, 0); for (let i = -2; i < 3; i++) soft(b, YEL, .1, .2, .03, i * .25, y, .12, 0, -.6); }
@@ -138,6 +134,7 @@ function ceilings(m, step) {
 }
 
 export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {}) {
+  need('extra');
   const near = p => Math.min(...m.spawns.map(s => Math.hypot(s.x - p.x, s.y + 2 - p.y, s.z - p.z)));
   const signed = p => m.labels.some(l => !l.flat && Math.hypot(l.x - p.x, l.z - p.z) < l.w / 2 + 1.2 && Math.abs(l.y - p.y) < l.w / 8 + 1.4);
   // what is near where people start comes first
@@ -161,7 +158,7 @@ export function dress(m, kinds, { max = 30, gap = 8, skip = [], ceil = 0 } = {})
       SHAPES[kind](b, g);
       const parts = [];
       for (const [batch, mat] of [[b, mats.decor], [g, glow]]) {
-        if (!batch.p.length) continue;
+        if (!batch.p.length && !batch.late) continue;
         const o = batch.mesh(mat);
         for (const [geo, mm] of [[o.geometry, mat], ...o.children.map(c => [c.geometry, mats.ink])]) {
           const t = new THREE.InstancedMesh(geo, mm, places.length);

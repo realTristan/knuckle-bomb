@@ -9,6 +9,8 @@ import { dress } from './dress.js';
 import { seabed, splash } from '../world/water.js';
 import { arena } from '../world/duel.js';
 
+export const SCULPTS = ['extra'];
+
 const SKY = ['#0b1230', '#2c3c68', '#a9bcff', 1.6], HEMI = ['#a6b6e8', '#2c3358', 1.4], DEEP = 4.3;
 const NIGHT = { top: '#070b22', low: '#1a2446', fog: [18, 80], sun: ['#8fa8ff', .6], hemi: ['#5c6ca8', '#151a30', .9], moon: [-30, 45, 25] };
 const DECK = 10, HOLD = 5;          // the floors of the main deck and of the holds and side decks
@@ -310,7 +312,7 @@ export function match() {
   for (const s of [-1, 1]) {
     b.beam(INK, .28, [27.5, 1.6, s * 9.4], [27.5, 3.9, s * 9.4], .05); b.box(INK, 2.2, .4, .4, 27.5, 1.8, s * 9.4, .05);
     // life rings on the tower
-    b.add(new THREE.TorusGeometry(.65, .2, 7, 16), '#ff6a3c', b.at(-29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2), .05);
+    b.thing('extra_lifering', -29.5, DECK + 3.6, s < 0 ? -7.2 : 7.2, s < 0 ? Math.PI : 0, 1.1);
   }
   m.root.add(b.mesh(mats.decor, true));
 

@@ -3,16 +3,18 @@
 // Origin: on the floor in the middle (wall things: the middle of their back, hanging things: where they hang from). Front is +z.
 import * as THREE from 'three';
 import { G, GUNS, WEAPONS, SKINS, FITS, CHARS, clamp } from '../core.js';
-import { Batch, mats, INK, YEL, CREAM, PINK, CYAN } from '../world/build.js';
+import { Batch, mats, thing, INK, YEL, CREAM, PINK, CYAN } from '../world/build.js';
 import { pic, showGun, showMonke } from '../locker.js';
 import { badge } from '../career.js';
 import { badge as medal } from '../mastery.js';
 import { RANKS } from '../ranks.js';
 import { ITEMS } from './items.js';
+import { need } from '../things.js';
 import { rounded } from '../maps/den.js';
 
 const WOOD = '#b0703c', DARK = '#6b3f24', LIGHT = '#e0a463', PURPLE = '#7c3df0', BLUE = '#2f6df6', GREEN = '#35c46a', ORANGE = '#ff8a1e', GREY = '#aab4cc', NAVY = '#3a2a66', RED = '#e3264a', GOLD = '#ffc01f';
 const PI = Math.PI, TAU = PI * 2;
+need('extra');
 
 // a box with soft edges
 const soft = (b, c, w, h, d, x, y, z, r = .12, turn, ink = .045) => b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...(turn || [0, 0, 0])), ink);
@@ -252,12 +254,9 @@ const MAKE = {
     b.add(cloud(.13, .09, .11, .08), GREY, b.at(.38, .54, .22), .03);
   },
   tv(b, g) {
-    soft(b, WOOD, 2.6, .55, .9, 0, .4, 0, .08); legs(b, DARK, 2.25, .6, .14, .08);
-    for (const s of [-1, 1]) { soft(b, DARK, 1, .3, .05, s * .58, .4, .46, .02); b.ball(YEL, .06, s * .16, .4, .52, .02); }
-    soft(b, NAVY, 2.2, 1.35, .35, 0, 1.4, -.05, .14);
-    for (const s of [-1, 1]) { b.beam(GREY, .025, [s * .1, 2.05, 0], [s * .55, 2.5, 0], .02, 5); b.ball(PINK, .08, s * .55, 2.5, 0, .025); }
-    shared(g, 'glow', plane(1.85, 1.05), screens.tv, 0, 1.4, .135);
-    part(g, 'show', 0, 1.25, .16, p => { p.ball(INK, .17, 0, .2, 0, 0, 1, 10); soft(p, INK, .46, .3, .03, 0, -.08, 0, .01, undefined, 0); for (const s of [-1, 1]) p.ball(INK, .08, s * .18, .22, 0, 0, 1, 8); });
+    b.thing('extra_tvstand', 0, 0, 0); b.thing('extra_tv', 0, .69, 0);
+    shared(g, 'glow', plane(1.85, 1.05), screens.tv, 0, 1.47, .145);
+    part(g, 'show', 0, 1.32, .17, p => { p.ball(INK, .17, 0, .2, 0, 0, 1, 10); soft(p, INK, .46, .3, .03, 0, -.08, 0, .01, undefined, 0); for (const s of [-1, 1]) p.ball(INK, .08, s * .18, .22, 0, 0, 1, 8); });
   },
   arcade(b, g) {
     soft(b, PURPLE, 1.4, 1.5, 1.15, 0, .75, -.05, .09);
@@ -399,31 +398,13 @@ const MAKE = {
     for (let i = edge; i < b.q.length; i += 3) b.q[i] *= 1.6;
     glow(g, 'water', new THREE.CircleGeometry(.72, 24).rotateX(-PI / 2).scale(1.6, 1, 1), '#4be1ff', 0, .94, 0);
     b.beam(GREY, .06, [-1.32, .9, 0], [-1.32, 1.45, 0]); b.beam(GREY, .06, [-1.32, 1.45, 0], [-1.02, 1.4, 0]);
-    part(g, 'duck', .35, 1.02, 0, p => {
-      p.add(ball(.28, 12).scale(1.2, .8, .9), YEL, p.at(0, .06, 0), .035); p.ball(YEL, .18, .2, .36, 0, .035);
-      p.cyl(ORANGE, .03, .09, .18, .42, .34, 0, .025, 8, [0, 0, -PI / 2]); for (const s of [-1, 1]) p.ball(INK, .03, .3, .42, s * .12, 0);
-    });
+    part(g, 'duck', .35, 1.02, 0, p => p.thing('extra_duck', 0, -.16, 0, PI / 2, .68));
     for (const [x, z, r] of [[-.6, .3, .13], [-.42, .18, .09], [-.75, .1, .08], [.9, -.25, .1]]) b.ball('#ffffff', r, x, .98, z, .02);
   },
   fire(b, g) {
-    for (let i = 0; i < 9; i++) { const a = i * TAU / 9; b.add(cloud(.21 - i % 3 * .02, .17 + i % 2 * .03, .19, .07), i % 2 ? GREY : '#8a93ad', b.at(Math.cos(a) * .64, .11, Math.sin(a) * .64, 0, i * 1.7, 0), .04); }
-    for (let i = 0; i < 3; i++) {
-      const a = i * PI / 3, x = Math.cos(a) * .5, y = .12 + i * .07, z = Math.sin(a) * .5;
-      b.beam(DARK, .11, [x, y, z], [-x, y, -z], .035, 9);
-      for (const s of [-1, 1]) b.beam(LIGHT, .075, [x * s, y, z * s], [x * s * 1.05, y, z * s * 1.05], 0, 9);
-    }
-    // three layers of tongues, each one licks on its own
-    const layer = (name, colour, list, opacity) => {
-      const l = new THREE.Group(); l.name = name; l.position.y = .24; g.add(l);
-      for (const [x, z, h, r, lx, lz] of list) {
-        const pts = steps(8, t => [lx * t + Math.sin(t * TAU) * r * .38 * (lx < 0 ? -1 : 1), t * h, lz * t]), w = [.5, .88, 1, .9, .7, .5, .32, .16, 0].map(v => v * r);
-        glow(l, 'tongue', swept(pts, w, w.map(v => v * .8), { up: [0, 0, 1] }), colour, x, 0, z, opacity);
-      }
-    };
-    layer('flame0', '#ff4a24', steps(5, (t, i) => { const a = i * TAU / 6 + .5, x = Math.cos(a), z = Math.sin(a); return [x * .24, z * .24, i % 2 ? .52 : .68, .13, x * .13, z * .13]; }));
-    layer('flame2', '#ffd21f', [[0, .04, .66, .19, -.06, .02], [-.11, -.08, .46, .12, -.09, -.03], [.13, -.03, .42, .11, .11, 0]]);
-    layer('flame2', '#fff3c4', [[.01, .09, .34, .1, .03, .03]]);
-    layer('flame1', '#ff8a14', [[0, 0, 1.08, .27, .07, 0], [-.18, .06, .74, .16, -.17, .05], [.17, -.1, .82, .16, .17, -.07]], .6);
+    b.thing('extra_fire_logs', 0, 0, 0, 0, .92);
+    const tongue = new THREE.Group(), blaze = thing('extra_flame', '', false);
+    tongue.name = 'tongue'; tongue.position.y = .16; blaze.scale.setScalar(1.15); tongue.add(blaze); g.add(tongue);
     for (let i = 0; i < 5; i++) glow(g, 'ember', sparkle(), i % 2 ? '#ffd21f' : '#ff8a14', 0, .8, 0).scale.setScalar(.4);
   },
   rug(b) { for (const [r, c, y] of [[1.5, PURPLE, .02], [1.15, CREAM, .03], [.8, PINK, .04], [.35, YEL, .05]]) b.cyl(c, r, r, .04, 0, y, 0, r > 1.4 ? .03 : 0, 32); },
@@ -470,8 +451,7 @@ const MAKE = {
     for (const [x, y] of [[.85, -.4], [-.15, .42], [.35, .34]]) shared(g, 'spark', sparkle(), screens.disco, x, y, .2);
   },
   clock(b, g) {
-    b.cyl(RED, .65, .65, .18, 0, 0, .09, .045, 26, [PI / 2, 0, 0]); b.cyl(CREAM, .52, .52, .06, 0, 0, .18, 0, 26, [PI / 2, 0, 0]);
-    for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.ball(INK, i % 3 ? .025 : .045, Math.sin(a) * .42, Math.cos(a) * .42, .22, 0, 1, 6); }
+    b.thing('extra_clock', 0, 0, 0);
     part(g, 'min', 0, 0, .24, p => soft(p, INK, .05, .4, .02, 0, .17, 0, .005, undefined, .01));
     part(g, 'hour', 0, 0, .25, p => soft(p, PINK, .08, .28, .02, 0, .11, 0, .005, undefined, .012));
     b.ball(YEL, .06, 0, 0, .27, .015);
@@ -515,9 +495,9 @@ const MAKE = {
     for (let i = 0; i < 3; i++) glow(g, 'twinkle' + i, sparkle(), '#fff6c9', [-.55, .6, .1][i], [2.4, 1.7, 2.75][i], .25);
   },
   fountain(b, g) {
-    turned(b, GREY, [[0, 0], [1.05, 0], [1.1, .45], [.98, .52], [.9, .4], [0, .35]]);
-    turned(b, GREY, [[.16, .3], [.13, 1.05], [.5, 1.2], [.55, 1.35], [.4, 1.3], [0, 1.25]]);
-    glow(g, 'water', new THREE.CircleGeometry(.93, 24).rotateX(-PI / 2), '#4be1ff', 0, .44, 0);
+    b.thing('extra_basin', 0, 0, 0, PI / 4, .36, GREY);
+    turned(b, GREY, [[.16, .1], [.13, 1.05], [.5, 1.2], [.55, 1.35], [.4, 1.3], [0, 1.25]]);
+    glow(g, 'water', new THREE.CircleGeometry(1, 24).rotateX(-PI / 2), '#4be1ff', 0, .26, 0);
     part(g, 'spin', 0, 1.95, 0, p => { p.cyl('#8ff5ff', 0, .36, .42, 0, .21, 0, .035, 6); p.cyl('#5fd6ff', .36, 0, .42, 0, -.21, 0, .035, 6); });
     for (let i = 0; i < 8; i++) glow(g, 'drop' + i, ball(.08, 6), '#bff1ff', 0, 1.3, 0);
   },

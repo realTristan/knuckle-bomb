@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Plan, Batch, newMap, fix, spot, mats, INK, YEL, CREAM, PINK, CYAN } from '../world/build.js';
 import { G } from '../core.js';
 
+export const SCULPTS = ['extra'];
+
 // a box with round edges and smooth shading, for the room and the pieces in it
 export function rounded(w, h, d, r = .08) {
   r = Math.min(r, w / 2.2, h / 2.2, d / 2.2);
@@ -199,7 +201,7 @@ export function match() {
   });
   // in the cave: crystals and toadstools in the corners
   for (const [x, z, h, c] of [[13.4, -9.4, 1.6, CYAN], [12.7, -9.6, 1, '#b98cff'], [13.6, -8.6, .8, PINK], [5.5, 1.5, 1.1, '#b98cff']]) b.cyl(c, .02, .34, h, x, h / 2, z, .05, 5, [0, 0, (x % 1 - .5) * .5]);
-  for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) { b.cyl(CREAM, r * .35, r * .45, r * 1.6, x, r * .8, z, .04, 8); b.ball(PINK, r, x, r * 1.6, z, .05, .6); b.ball(CREAM, r * .2, x + r * .35, r * 2.05, z, 0); }
+  for (const [x, z, r] of [[13.3, 1.3, .5], [12.6, 1.6, .3], [5.6, -9.4, .42]]) b.thing('extra_mushroom', x, 0, z, x * 3, r * 2.5, PINK);
   for (let i = 0; i < 9; i++) top.cyl('#5f5478', .45 - i % 3 * .1, .02, 1 + i % 3 * .5, 5.8 + i, 5.8 - i % 3 * .25, -9.6, .05, 6);
   // the tree: big trunks outside, beams over the room and leaves up high
   for (const [x, z, r] of [[-14.2, -11.6, 1.5], [15.6, -11.4, 1.2], [-13.6, 15, .8]]) { ground.cyl('#6b4030', r * .8, r * 1.25, 27, x, -1, z, .12, 10); ground.cyl('#7d4d38', r * .35, r * .5, 5, x + Math.sign(-x) * 1.5, 12, z + .4, .08, 8, [0, 0, Math.sign(x) * .7]); }
