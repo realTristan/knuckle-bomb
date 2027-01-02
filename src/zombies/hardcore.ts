@@ -28,6 +28,7 @@ let G,
   group = null,
   map = null,
   was = null;
+const RIDE = 4.5;
 let spots = [],
   stock = [],
   drops = [],
@@ -228,9 +229,12 @@ function places() {
     for (const a of A) {
       const l = a.players || [],
         picks = a.id ? [0] : [0, (l.length / 3) | 0, ((l.length * 2) / 3) | 0];
+      // Careful: not in the middle of the map, the ride of the way out stands there
+      const h = m.hold;
       for (const i of picks) {
-        if (l[i]) {
-          spots.push({ x: l[i][0], z: l[i][1], a: a.id });
+        const q = l.slice(i).find(([x, z]) => !h || Math.hypot(x - h.x, z - h.z) > RIDE);
+        if (q) {
+          spots.push({ x: q[0], z: q[1], a: a.id });
         }
       }
     }
