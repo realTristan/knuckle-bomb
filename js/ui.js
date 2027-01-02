@@ -66,13 +66,13 @@ const print = t => {
   return x.toString(16) + '-' + y.toString(16);
 };
 let secretT = 0;
-// the box as it is when nothing was typed: shut, behind its button, unless it stays open for another try
-function secretRest(open) {
+// the box as it is when nothing was typed. Once everything is open, "All unlocked" stands in its place
+function secretRest() {
   const f = $('.secret'), i = $('input', f);
   clearTimeout(secretT);
   C(f, 'yes', false); C(f, 'no', false);
   i.disabled = false; i.placeholder = 'Secret code';
-  H(f, !!G.save.data.all || open !== true); H($('.codeask'), !!G.save.data.all || open === true); H($('.allopen'), !G.save.data.all);
+  H(f, !!G.save.data.all); H($('.allopen'), !G.save.data.all);
 }
 function secret(f) {
   const i = $('input', f), t = i.value.trim().toLowerCase(), yes = print(t) == '8dd5fbf2-1a1d8fc8';
@@ -85,7 +85,7 @@ function secret(f) {
   C(f, 'yes', yes); C(f, 'no', !yes);
   i.disabled = yes;
   G.audio?.ui?.(yes ? 'equip' : 'error');
-  secretT = setTimeout(() => secretRest(!yes), yes ? 2600 : 1400);
+  secretT = setTimeout(secretRest, yes ? 2600 : 1400);
 }
 
 // ---------- the save file can hold anything: keep only what makes sense ----------
@@ -210,7 +210,7 @@ const SLOT = [0, 1, 2, 3], POW = 4;
 const tip = t => t ? ` data-tip="${t}"` : '';
 const slide = (k, t) => { const [, n, a, b, s] = SLIDES.find(q => q[0] == k); return `<label class="slide"${tip(t)}><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`; };
 const tog = (k, n, t) => `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
-const SECRET = '<form class="secret" hidden><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
+const SECRET = '<form class="secret"><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
 const group = (n, ...rows) => `<div class="sliders cfg-group"><h3>${n}</h3>${rows.join('')}</div>`;
 
 const CODE = id => `<form class="codes"><input ${id} aria-label="Room code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn white" type="submit" data-snd="start">Join</button></form>`;
@@ -235,7 +235,7 @@ const HTML = `
       <button class="btn ink sq gear" data-act="settings" data-to="settings" data-snd="open" aria-label="Settings">${GEAR}</button></div></div>
   <div class="tiles" hidden><div class="tmain">${Object.entries(MODES).map(([k, [n, t]]) => `<button class="mode" data-act="mode" data-mode="${k}" data-snd="equip" data-tip="${t}">${art(k)}<em${RANKED.includes(k) ? '' : ' class="no"'}>${tag(k)}</em><span><b>${n}</b></span></button>`).join('')}</div><div class="tkinds">${Object.entries(options.KINDS).map(([k, { name, text }]) => `<button class="mode" data-act="mode" data-mode="match" data-kind="${k}" data-snd="equip" data-tip="${text}">${art(k)}<span><b>${name}</b></span></button>`).join('')}</div></div>
   <div class="above" aria-hidden="true" hidden></div>
-  <div class="corner"><button class="codeask" type="button" data-act="code" data-snd="open">Secret code</button>${SECRET}
+  <div class="corner">${SECRET}
     <button class="next" data-act="road" data-snd="open" data-tip="Next unlock"></button></div>
   <aside class="side"><button class="mode now" data-act="modes" data-snd="open"><img alt="" draggable="false"><em></em><span><b></b><small></small></span><i>Change</i></button>
     <div class="seg with" role="group" aria-label="Play with"><div>${Object.entries(WHO).map(([k, n]) => `<button data-act="who" data-who="${k}" data-tip="${TIPS['who ' + k]}">${n}</button>`).join('')}</div></div>
@@ -571,7 +571,6 @@ function padIs(v) {
 }
 
 const ACT = {
-  code(b) { H(b, true); H($('.secret'), false); $('.secret input').focus({ preventScroll: true }); },
   keys: () => keysOpen(true),
   keysdone: () => keysOpen(false),
   home: () => cur == 'home' ? picking(false) : G.setScreen('home'),
@@ -611,7 +610,7 @@ const ACT = {
     G.save.write();
     G.local('purse');
     secretRest();
-    if (keys) $('.codeask').focus({ preventScroll: true });
+    if (keys) $('.secret input').focus({ preventScroll: true });
   },
   roll(b) {
     roll(); names();
