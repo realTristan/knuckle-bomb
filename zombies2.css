@@ -91,3 +91,5 @@
 .z-man[hidden]{display:none}
 /* the purse is beside the wave already */
 .undead .took{display:none}
+/* pointing down: the metres stand over the circle, clear of the point */
+.z-mark.over b{top:-34px}

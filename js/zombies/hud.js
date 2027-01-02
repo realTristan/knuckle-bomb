@@ -227,6 +227,7 @@ function mark(p, friend, place, job) {
   if (job && a.job._k !== job) { a.job._k = job; a.job.innerHTML = icon(job, ''); }
   const d = Math.round(Math.hypot(p.x - (G.self()?.p.x ?? p.x), p.z - (G.self()?.p.z ?? p.z)));
   set(a.far, d > 12 ? `${d} m` : '');
+  a.classList.toggle('over', seen);
   const sx = seen ? w + at.x / (-at.z * k * c.aspect) * w : w + x * s, sy = seen ? h - at.y / (-at.z * k) * h - 40 : h + y * s;
   a.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px)`;
   a.point.style.transform = `rotate(${(seen ? Math.PI / 2 : Math.atan2(y, x)).toFixed(2)}rad)`;
