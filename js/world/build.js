@@ -1,8 +1,9 @@
 // What maps are made of: blocks to break, smooth scenery with an ink outline, and the materials of both.
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
-import { V, rng } from '../core.js';
+import { G, V, rng } from '../core.js';
 import { TIME, torchlit } from '../toon.js';
+import { shape, geo, hull as rind, painted, need, groupOf } from '../things.js';
 
 // cells across and half of that, for the map in use: see newMap
 export let N = 92, HALF = 46;
@@ -128,12 +129,37 @@ export class Batch {
     for (let i = 0; i < n; i++) this.beam(c, r, at(i / n), at((i + 1) / n), .03, 5);
     return this;
   }
+  // a sculpted thing, see js/things.js. yaw: a turn around y, or all three. tint: the colour of its paint
+  thing(name, x, y, z, yaw = 0, size = 1, tint = '') {
+    const s = shape(name);
+    // not here yet, or only a box because the line was down: ask once more
+    if (!s.n || s.box && !this.asked) { (this.late ||= []).push([name, x, y, z, yaw, size, tint]); need(groupOf(name)); return this; }
+    const e = this.at(x, y, z, ...(yaw.length ? yaw : [0, yaw])).elements, C = painted(s, tint), base = this.p.length / 3, kb = this.q.length / 3;
+    const put = (to, P, k, move) => {
+      for (let i = 0; i < P.length; i += 3) {
+        const a = P[i] * k, b = P[i + 1] * k, c = P[i + 2] * k;
+        for (let j = 0; j < 3; j++) to.push(e[j] * a + e[4 + j] * b + e[8 + j] * c + (move ? e[12 + j] : 0));
+      }
+    };
+    put(this.p, s.P, size, 1); put(this.n, s.N, 1); put(this.q, rind(s, size), size, 1);
+    for (const v of C) this.c.push(v);
+    for (const v of s.I) this.i.push(base + v);
+    for (let i = 0; i < s.ink; i++) this.k.push(kb + s.I[i]);
+    (this.g ||= []).push([base, s.G]);
+    return this;
+  }
   mesh(mat, cast) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setIndex(this.i);
+    if (this.g) {
+      const a = new Uint8Array(this.p.length / 3 * 4);
+      for (const [at, G] of this.g) a.set(G, at * 4);
+      g.setAttribute('aG', new THREE.BufferAttribute(a, 4, true));
+    }
+    if (this.late) return this.wait(mat, cast, g);
     const o = new THREE.Mesh(g, mat);
     o.castShadow = !!cast; o.receiveShadow = true;
     if (this.k.length) {
@@ -143,6 +169,42 @@ export class Batch {
     }
     return o;
   }
+  // built before its pack was here: the same mesh gets the rest when it comes
+  wait(mat, cast) {
+    const l = this.late;
+    this.late = null;
+    const o = this.mesh(mat, cast);
+    if (!o.children.length) o.add(new THREE.Mesh(new THREE.BufferGeometry(), mats.ink));
+    need(l.map(q => groupOf(q[0]))).then(() => {
+      this.asked = true;
+      for (const q of l) this.thing(...q);
+      const f = this.mesh(mat, cast);
+      for (const [a, b] of [[o, f], [o.children[0], f.children[0]]]) if (b) {
+        a.geometry.dispose();
+        for (const k in b.geometry.attributes) a.geometry.setAttribute(k, b.geometry.attributes[k]);
+        a.geometry.setIndex(b.geometry.index); a.geometry.boundingBox = a.geometry.boundingSphere = null;
+      }
+      if (cast) G.world?.shadows?.();
+    });
+    return o;
+  }
+}
+// a sculpted thing of its own, for what moves. All of one name and tint share their shape
+export function thing(name, tint, cast = true) {
+  const [g, q] = geo(name, tint), o = new THREE.Mesh(g, mats.decor);
+  o.castShadow = cast; o.receiveShadow = true;
+  o.add(new THREE.Mesh(q, mats.ink));
+  return o;
+}
+// the same thing in many places, drawn at once. list: [x, y, z, yaw, size]. Better than a Batch from about 20 on
+export function crowd(name, list, tint) {
+  const pair = geo(name, tint).map((g, i) => new THREE.InstancedMesh(g, i ? mats.ink : mats.decor, list.length)), [o, line] = pair;
+  const m = new THREE.Matrix4(), up = V(0, 1, 0), q = new THREE.Quaternion();
+  list.forEach(([x, y, z, yaw = 0, size = 1], i) => { m.compose(V(x, y, z), q.setFromAxisAngle(up, yaw), V(size, size, size)); for (const p of pair) p.setMatrixAt(i, m); });
+  o.castShadow = o.receiveShadow = true;
+  o.add(line);
+  if (!shape(name).n) need(groupOf(name)).then(() => { for (const p of pair) p.boundingSphere = p.boundingBox = null; G.world?.shadows?.(); });
+  return o;
 }
 
 export function palm(b, map, x, z, h, lean = 0) {
@@ -221,10 +283,30 @@ export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82'
 export const mats = {}, U = { ice: { value: 0 }, land: { value: new THREE.Vector4(41, 41, 12, 0) }, hot: { value: 0 }, dark: { value: 0 }, lit: { value: 0 }, top: { value: new THREE.Color('#1596d6') }, low: { value: new THREE.Color('#ffd9b0') } };
 export const cube = new THREE.BoxGeometry(1, 1, 1);
 
+// The paint of scenery. What was sculpted is marked with aG (gloss, shines by itself, sculpted): it gets the light of the
+// monkes and the weapons, in flat steps with a hard highlight. Everything else stays as it was
+export function decor() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.defaultAttributeValues = { aG: [0, 0, 0, 0] };
+  m.onBeforeCompile = s => {
+    torchlit(s);
+    s.vertexShader = 'attribute vec4 aG;varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=aG.xyz;');
+    s.fragmentShader = 'varying vec3 vG;\n' + s.fragmentShader
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      if(vG.z>.5){float k=dot(normal,directionalLights[0].direction);reflectedLight.directDiffuse*=(.42*smoothstep(.0,.05,k)+.5*smoothstep(.4,.45,k))/max(k,.02);
+      reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.07;}
+      #endif`)
+      .replace('#include <opaque_fragment>', `if(vG.z>.5){vec3 vd=normalize(vViewPosition);float rim=smoothstep(.66,.7,1.-dot(normal,vd))*smoothstep(-.1,.25,normal.y);
+      outgoingLight+=outgoingLight*rim*.3;float sp=max(dot(normal,normalize(vd+normalize(vec3(-.35,.8,.45)))),0.);
+      outgoingLight+=outgoingLight*vG.x*(smoothstep(.965,.972,sp)*1.6+smoothstep(.86,.875,sp)*.3);}
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb,vG.y);\n#include <opaque_fragment>`);
+  };
+  return m;
+}
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  mats.decor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  mats.decor.onBeforeCompile = torchlit;
+  mats.decor = decor();
   mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
   mats.ground.onBeforeCompile = s => {
     torchlit(s);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, arr, pick } from './core.js';
 import { KINDS } from './variants/list.js';
 import { forMode } from './options.js';
+import { need } from './things.js';
 
 // The modes that are a kind of normal match: picks the module, gives it its kit, teams and messages.
 // Each kind is js/variants/<id>.js, its facts are in js/variants/list.js. Which one comes with the rules of the room, see js/options.js.
@@ -15,8 +16,14 @@ const facts = k => KINDS[k] || got[k]?.facts || {};
 const P = i => G.players.get(i);
 const fromHost = from => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 
-async function load(k) {
+async function code(k) {
   if (k && !got[k] && (Object.hasOwn(KINDS, k) || k == 'adventure')) try { got[k] = (await import(`./variants/${k}.js`)).default; } catch (e) { console.warn('variant ' + k, e.message); }
+  return !k || !!got[k];
+}
+// with the sculpted things it brings, see js/things.js: `sculpts: ['heist']` in its module
+async function load(k) {
+  await code(k);
+  await need(got[k]?.sculpts);
   return !k || !!got[k];
 }
 // one broken kind must not stop the whole match
@@ -273,7 +280,7 @@ async function play(k, data = {}, map) {
 export function init(g) {
   G = g; G.variant = null;
   G.variants = {
-    load, all: () => Promise.all(Object.keys(KINDS).map(load)), has: k => !k || !!got[k], here: () => Object.keys(KINDS).every(k => got[k]), call, play, allow, foe: (a, b) => !X || foe(a, b), team: teamOf, home, end, weapon, TEAMC, TEAMN, score, seed: 1, begin,
+    load, all: () => Promise.all(Object.keys(KINDS).map(code)), has: k => !k || !!got[k], here: () => Object.keys(KINDS).every(k => got[k]), call, play, allow, foe: (a, b) => !X || foe(a, b), team: teamOf, home, end, weapon, TEAMC, TEAMN, score, seed: 1, begin,
     get sides() { return !!X?.sides; }, get id() { return id; }, get name() { return facts(id).name || ''; }, kindNow,
     // scoring of the normal match, with its golden banana, crates and crown
     get normal() { return !G.variant || !!G.variant.plain; },

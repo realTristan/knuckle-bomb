@@ -31,7 +31,7 @@ export function init(g) {
   const I = G.input = {
     fwd: 0, strafe: 0, jet: false, lookX: 0, lookY: 0, locked: false, score: false, pad: false, assist: 0,
     touch: matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches,
-    keyOf, lock, unlock, rumble, clear, unzoom: () => { zoomed = false; },
+    keyOf, lock, unlock, cursor, free: false, rumble, clear, unzoom: () => { zoomed = false; },
     stick: pad, peek: () => { peek = !peek; },
   };
   for (const k of HITS) I[k] = I[k + 'Hit'] = tap[k] = false;
@@ -72,6 +72,7 @@ export function init(g) {
 
   G.on('screen', d => {
     clear();
+    if (d.s) I.free = false;
     if (d.s || G.mode == 'menu') unlock();
     else {
       document.activeElement?.blur?.(); // or Space would press the button that started the game again
@@ -167,7 +168,7 @@ function pause() {
 
 // pointer lock
 function lock() {
-  if (G.input.touch || G.input.locked || refused || trying) return;
+  if (G.input.touch || G.input.locked || G.input.free || refused || trying) return;
   if (!canvas.requestPointerLock) { refused = true; return; }
   clearTimeout(retry);
   trying = true;
@@ -179,6 +180,15 @@ function unlock() {
   clearTimeout(retry);
   if (document.pointerLockElement) { leaving = true; document.exitPointerLock(); }
 }
+// something in the game that wants the arrow of the mouse for a while, as the shop in Zombies does
+function cursor(on) {
+  const I = G.input;
+  if (I.free == on) return;
+  I.free = on;
+  clear();
+  canvas.style.cursor = !on && refused ? 'none' : '';
+  if (on) unlock(); else if (G.canPlay()) lock();
+}
 function lockFailed(e) {
   if (!trying) return; // the promise and the event both report the same failure
   trying = false;
@@ -187,7 +197,7 @@ function lockFailed(e) {
   if (fails > 3 || !everLocked && (never || fails > 1)) refused = true;
   // browsers refuse for about a second after Esc, so ask once more
   else retry = setTimeout(() => { if (G.canPlay()) lock(); }, 1350);
-  canvas.style.cursor = refused ? 'none' : '';
+  canvas.style.cursor = refused && !G.input.free ? 'none' : '';
 }
 function lockChange() {
   trying = false;
@@ -200,10 +210,10 @@ function lockChange() {
     refused = false;
     fails = 0;
     canvas.style.cursor = '';
-    if (!G.canPlay()) unlock();
+    if (!G.canPlay() || G.input.free) unlock();
   } else if (was && ours) {
     if (G.canPlay()) lock(); // back in the game before the browser had let go
-  } else if (was) pause();
+  } else if (was && !G.input.free) pause();
 }
 
 // keys
@@ -255,6 +265,7 @@ function button(b, on) {
 function mousedown(e) {
   if (!G.canPlay() || G.input.touch || e.target.closest?.('button, a, input, select, textarea')) return;
   e.preventDefault(); // no text selection, no middle click scroll
+  if (G.input.free) return;
   if (!G.input.locked && !refused) {
     const first = fails == 0;
     lock();
@@ -267,7 +278,7 @@ function mousedown(e) {
   button(e.button, true);
 }
 function mousemove(e) {
-  if (!G.canPlay() || G.input.touch) return;
+  if (!G.canPlay() || G.input.touch || G.input.free) return;
   // a release outside the window never arrives
   for (let b = 0; b < 5; b++) if (down[BUTTONS[b][0]] && !(e.buttons & BUTTONS[b][1])) down[BUTTONS[b][0]] = false;
   const x = e.movementX || 0, y = e.movementY || 0;

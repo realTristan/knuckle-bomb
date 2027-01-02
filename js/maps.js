@@ -6,14 +6,23 @@ import * as city from './maps/city.js';
 import * as yard from './maps/yard.js';
 // the hideout: not in MAPS, no match is ever played there
 import * as den from './maps/den.js';
+import { need } from './things.js';
 
 const got = { city, yard, den }, KEY = 'kb.map';
 let last = '';
 try { last = localStorage.getItem(KEY) || ''; } catch { /* then it only remembers until the page closes */ }
 
 const known = id => MAPS.includes(id);
-// true when it is here
-async function load(id) {
+// The sculpted things (js/things.js) a map wants: `export const SCULPTS = ['common', 'city']` in its file. And what a mode brings
+const MODES = { zombie: ['shop'] };
+const dressed = (id, mode) => need(got[id]?.SCULPTS, MODES[mode]);
+// true when it is here. Its things come along, but online all maps are fetched at once, and then only the one in use wants them
+async function load(id, mode) {
+  await code(id);
+  await dressed(id, mode);
+  return !!got[id];
+}
+async function code(id) {
   if (!got[id] && known(id)) try { got[id] = await import(`./maps/${id}.js`); } catch (e) { console.warn('map ' + id, e.message); }
   return !!got[id];
 }
@@ -22,7 +31,8 @@ async function load(id) {
 // ?bg=sea shows a certain one
 const shown = new URLSearchParams(location.search).get('bg');
 let back = known(shown) ? shown : pick(DRAW);
-export const ready = load(back);
+// a slow line does not hold up the menu for a few lamp posts
+export const ready = code(back).then(() => Promise.race([dressed(back), new Promise(r => setTimeout(r, 4000))]));
 const behind = () => {
   if (G.mode == 'menu' && G.was) back = G.was == 'practice' || G.was == 'den' ? pick(DRAW.filter(id => got[id] && id != back)) || back : G.mapId;
   G.was = '';
@@ -44,16 +54,17 @@ function close(id) {
 function reveal() {
   const fresh = curtain.className != 'shut';
   if (fresh) { curtain.style.transition = 'none'; close(G.mapId); void curtain.offsetWidth; curtain.style.transition = ''; }
-  setTimeout(() => { if (!going) curtain.className = ''; }, fresh ? 250 : 420);
+  // somebody who comes into a room builds the map at once. What is still on its way falls into place behind the curtain
+  Promise.all([Promise.race([dressed(G.mapId, G.mode), wait(6000)]), wait(fresh ? 250 : 420)]).then(() => { if (!going) curtain.className = ''; });
 }
 // pick a map, fetch it behind the curtain and start
 async function go(mode, map = next(mode)) {
   if (going) return;
-  if (!G.ready) { load(map); return G.start(mode, { map }); }
+  if (!G.ready) { load(map, mode); return G.start(mode, { map }); }
   const was = [G.mode, G.online, G.isHost].join();
   going = true;
   close(map);
-  await Promise.all([load(map), mode == 'match' && G.variants.load(G.variants.kindNow()), wait(calm.matches ? 0 : 200)]);
+  await Promise.all([load(map, mode), mode == 'match' && G.variants.load(G.variants.kindNow()), wait(calm.matches ? 0 : 200)]);
   going = false;
   // somebody pressed back, or a room opened meanwhile
   if ([G.mode, G.online, G.isHost].join() == was) G.start(mode, { map: got[map] ? map : 'city' });
@@ -77,7 +88,7 @@ function next(mode) {
 
 G.maps = {
   known, load, go, next, reveal, behind, has: id => !!got[id], get: id => got[id],
-  all: () => Promise.all(MAPS.map(load)),
+  all: () => Promise.all(MAPS.map(code)),
   here: () => MAPS.every(id => got[id]),
   match: '',
   // the pick for a 1v1 against a bot, '' is random. The pick for a room is in net.js

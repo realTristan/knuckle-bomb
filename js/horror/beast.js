@@ -12,7 +12,8 @@ export const HEADS = {
   puppet: { pre: 'beast_doll', jaw: [0, 1.9, .4], eye: [.25, 2.27, .86], glow: '#ff5ab0', slide: true },
 };
 export const PARTS = [...Object.values(HEADS).flatMap(h => ['head', 'jaw', 'eyes'].map(k => `${h.pre}_${k}`)),
-  ...['stalk', 'howl', 'doll'].flatMap(k => [`beast_${k}_back`, `beast_${k}_hand`]), 'beast_puppet'];
+  ...['stalk', 'howl', 'doll'].flatMap(k => [`beast_${k}_back`, `beast_${k}_hand`]), 'beast_back', 'beast_stalk_claws', 'beast_puppet',
+  ...['beast', 'beast_stalk', 'beast_howl', 'beast_doll'].map(k => `${k}_body`), 'beast_armL', 'beast_armR', ...['', '_top', '_low', '_nose', '_leaf'].map(k => 'beast_saw' + k)];
 
 // one baked mesh with its outline
 export function part(k, mat, ink) {
@@ -37,4 +38,53 @@ export function makeHead(kind, inkWidth) {
   o.eyeAt = [-1, 1].map(s => V(s * H.eye[0], y, H.eye[2]));
   o.glow = H.glow;
   return o;
+}
+
+// ---------- putting it all on a monke ----------
+// how big the head sits on each, as the body is pulled long or wide, and how small the head and the fists of the monke are
+// drawn under it, so that no ear or finger looks out
+const FIT = { saw: [1, 1, 1], stalk: [1.2, .86, 1.2], howl: [.95, 1.04, .95], puppet: [1.1, .94, 1.1] };
+const HEADK = { saw: .8, stalk: .52, howl: .8, puppet: .66 }, FIST = .42;
+export const PAW = 1.05;   // how big a monster hand is. The Sawman has none: it holds its saw
+
+// the blades the Stalker has grown, for one hand
+export const talons = () => part('beast_stalk_claws', toon(), inkMat(.012));
+// the head, what is on the back and the hands of one kind, built once. line: how thick the outline is
+export function makeSet(kind, line = .024) {
+  const set = { kind, head: makeHead(kind, line), hands: [] }, pre = HEADS[kind].pre, mat = toon(), ink = inkMat(line);
+  set.back = part(`${pre}_back`, mat, ink);
+  if (kind != 'saw') for (const s of [1, -1]) {
+    const o = part(`${pre}_hand`, mat, ink);
+    o.side = s; o.rotation.z = s * .7;
+    if (kind == 'stalk') o.add(talons());
+    set.hands.push(o);
+  }
+  return set;
+}
+export function putOn(set, body) {
+  const pre = HEADS[set.kind].pre, B = body.bones, h = body.rest.head, c = body.rest.chest, fit = FIT[set.kind], k = HEADK[set.kind], head = set.head;
+  B.head.scale.setScalar(k);
+  head.scale.set(...fit).divideScalar(k);
+  // pulled about its own middle, so it stays on the neck
+  head.position.set(0, 2.16 * (1 - fit[1]), .1 * (1 - fit[2])).sub(h).divideScalar(k);
+  head.userData.home = head.position.clone();
+  set.back.position.copy(c).negate();
+  B.head.add(head); B.chest.add(set.back);
+  // its own body on the same bones, once the mesh is here
+  set.skin ||= new Map();
+  if (!set.skin.has(body) && G.assets.has(`${pre}_body`)) set.skin.set(body, G.assets.skinned(`${pre}_body`, body));
+  set.own = set.skin.get(body) || null;
+  for (const o of set.own || []) body.add(o);
+  if (set.own) for (const o of [body.mesh, body.line]) o.layers.disableAll();
+  for (const o of set.hands) {
+    const b = o.side > 0 ? B.handL : B.handR;
+    b.scale.setScalar(FIST); o.scale.setScalar(PAW / FIST); b.add(o);
+  }
+}
+export function takeOff(set, body) {
+  set.head.removeFromParent(); set.back.removeFromParent();
+  for (const o of set.hands) o.removeFromParent();
+  for (const n of ['head', 'handL', 'handR']) body.bones[n].scale.setScalar(1);
+  for (const o of set.own || []) o.removeFromParent();
+  for (const o of [body.mesh, body.line]) o.layers.set(0);
 }

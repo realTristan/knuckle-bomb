@@ -1,3 +1,4 @@
+import { need, here as packed } from './things.js';
 import * as THREE from 'three';
 import { V, clamp, rr, pick, WEAPONS, GUNS, skinOf, SKINS, SHELF, FITS, CHARS, tallOf } from './core.js';
 import { HEAT, FX } from './toon.js';
@@ -107,7 +108,9 @@ export function here(key) {
   if (!studio) room();
   key = key.replace('big:', '');
   // pets and entrances are built here, nothing to wait for
-  if (key.startsWith('ex:') || key.startsWith('made:')) return true;
+  if (key.startsWith('ex:')) return true;
+  // what is sculpted (js/things.js) says so: made.name.things = 'shop'
+  if (key.startsWith('made:')) { const g = made[key.slice(5)]?.things; if (!g || packed(g)) return true; need(g); return false; }
   const [kind, a, s] = key.split(':'), meshes = !A.picture || A.picture(key);
   return (kind != 'gun' || !A.fitted || A.fitted(+s, studio)) && (kind != 'fit' || A.furred(+a, studio)) && meshes;
 }
@@ -186,7 +189,7 @@ function snapOne() {
   } else if (kind == 'ex' || kind == 'made') {
     it = { g: kind == 'ex' ? exModel(a, +b) : made[a]() };
     if (kind == 'ex') it.g.rotation.y = .45;
-    else it.drop = () => it.g.traverse(c => c.geometry?.dispose());
+    else it.drop = () => it.g.traverse(c => { if (!c.geometry?.userData.thing) c.geometry?.dispose(); });
     box.setFromObject(it.g);
     const c = box.getCenter(V()), s = box.getSize(tmp), d = Math.max(s.y * 1.15, s.x, s.z) * 2.1;
     tcam.position.set(c.x, c.y + d * .14, c.z + d); tcam.lookAt(c);
