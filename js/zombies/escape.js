@@ -729,14 +729,17 @@ function draw(me) {
   if (ui && ui.kind != rail()) { row.remove(); row = ui = null; }
   if (!ui && !buildUi()) return;
   const D = api.D(), on = !!S && !!me && D.phase != 'wait' && D.phase != 'over' && S.n != OFF;
-  // nothing to do for it yet: no row, unless one stands at the ride
-  const idle = on && S.n == PART && !fitted() && S.q.every(q => q.s == 0 || q.s == 3) && !(S.r && dist(me, S.r[0], S.r[2]) < REACH + 3);
+  // the arrow and the light over a part say where: the row is only there when something changed or at the ride
+  const sig = S && S.n + S.q.map(q => q.s).join(), at = !!S?.r && dist(me, S.r[0], S.r[2]) < REACH + 3;
+  if (on && row._was !== sig) { row._was = sig; row._t = S.q.every(q => !q.s) ? -99 : G.time; }
+  const idle = on && (S.n == PART || S.n == GONE) && !at && carries(me.id) < 0 && G.time - row._t > 5;
   show(row, on && !idle);
   if (!on || idle) return;
   const out = gone(me.id), have = S.q.filter(q => q.s == 3).length, parts = S.n == PART && have < 3 && !out;
   row.classList.toggle('hot', horde() && !out);
   show(ui.list, parts);
-  show(ui.have, parts);
+  show(ui.have, false);
+  show(ui.text, !parts);
   put(ui.have, `${have}/3`);
   ui.parts.forEach((e, k) => {
     e.classList.toggle('in', S.q[k].s == 3);

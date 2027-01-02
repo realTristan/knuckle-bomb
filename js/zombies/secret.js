@@ -331,15 +331,16 @@ function animate() {
     if (Math.random() < raw * (.8 + close * 8)) G.fx?.spark?.({ p: V(q.x, q.y + .6, q.z), v: V(Math.random() * 2 - 1, 2 + close * 2, Math.random() * 2 - 1), s: .35 + close * .2, c: '#fff3a0', life: .5, g: 0, line: .3 });
   });
   // beams of light over what comes next, and sparks that run there from the radio
-  const age = G.time - pulseT, l = age >= 0 && age < PULSE ? targets() : [];
+  // one beam stands over the next hidden thing for as long as it is looked for. Asking the radio lights it up
+  const age = G.time - pulseT, asked = age >= 0 && age < PULSE, l = asked || S.n == 2 ? targets() : [];
   view.beams.forEach((m, i) => {
     const x = l[i];
     m.visible = !!x;
     if (!x) return;
     m.position.copy(x.q);
     m.material.color.set(x.c);
-    m.material.opacity = .55 * Math.min(1, (PULSE - age) / 1.5) * (.8 + Math.sin(t * 9) * .2);
-    if (Math.random() >= raw * 40) return;
+    m.material.opacity = Math.max(S.n == 2 ? .28 + Math.sin(t * 2) * .05 : 0, asked ? .55 * Math.min(1, (PULSE - age) / 1.5) * (.8 + Math.sin(t * 9) * .2) : 0);
+    if (!asked || Math.random() >= raw * 40) return;
     const u = (age * .6 + Math.random() * .12) % 1;
     G.fx?.spark?.({ p: V().lerpVectors(at.radio, x.q, u).setY(at.radio.y + (x.q.y - at.radio.y) * u + 1.6), v: V(0, 1.2, 0), s: .55, c: x.c, life: .7, g: 0, line: .3 });
   });
@@ -381,15 +382,19 @@ function buildRow() {
 }
 function draw() {
   if (!row && !buildRow()) return;
-  const D = api.D(), show = !!WORDS[S.n] && D.phase != 'wait' && D.phase != 'over';
+  const D = api.D(), me = G.self(), sig = `${S.n},${S.i},${S.j}`;
+  if (row._was !== sig) { row._was = sig; row._t = G.time; }
+  // small, without words, and only when it changed or the radio is at hand
+  const show = !!WORDS[S.n] && D.phase != 'wait' && D.phase != 'over' && (G.time - row._t < 5 || !!me && !!at && me.p.distanceTo(at.radio) < 7);
   row.hidden = !show;
   if (!show) return;
-  const [j, of] = done(), sig = `${S.n},${S.i},${S.j}`;
+  const [j, of] = done();
   if (row._s === sig) return;
   row._s = sig;
   const icons = S.n == 3 ? S.l.map((c, i) => DOT(i < j ? COLS[c] : '#453a5c'))
     : [0, 1, 2].map(k => (S.n == 1 ? LAMP(S.i & 1 << k ? COLS[k] : '#453a5c') : `<i class="${S.i & 1 << k ? 'got' : ''}">${THINGS[k]}</i>`));
-  row.innerHTML = `<b>${WORDS[S.n]} ${j}/${of}</b>${icons.join('')}`;
+  row.setAttribute('aria-label', `${WORDS[S.n]} ${j}/${of}`);
+  row.innerHTML = icons.join('');
 }
 export function update() {
   const m = G.world?.map;

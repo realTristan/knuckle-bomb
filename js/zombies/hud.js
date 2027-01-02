@@ -124,6 +124,8 @@ function crew(Z) {
     if (c.was !== p.name) { c.was = p.name; c.name.textContent = p.name; paint(c.name, p.look, ''); }
     c.e.classList.toggle('down', down);
     c.e.classList.toggle('out', out);
+    // only who needs help: the rest have their health over their heads
+    hide(c.e, !down && !out && p.hp > p.maxHp * .4);
     // while somebody is down the bar shows how far the lift is
     fill(c.bar, down ? Z.lift[p.id] || 0 : out ? 0 : p.hp / p.maxHp);
   }

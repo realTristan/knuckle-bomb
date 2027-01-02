@@ -85,3 +85,9 @@
 .z-mark .z-part{display:none}.z-mark .z-part svg{width:24px;height:24px}.z-mark.part :is(i,.z-point){color:var(--cyan)}.z-mark.part .z-part{display:block}.z-mark.part i>svg{display:none}
 .ze-job .h2-ask b{font:inherit}
 @media(max-height:520px){.z-esc{gap:7px;padding:3px 9px;font-size:13px}.ze-parts span{width:20px;height:20px}.ze-parts svg{width:18px;height:18px}.z-esc.hot>b{font-size:17px}.z-esc .ze-hp{width:70px;height:8px}.z-top:has(.z-esc:not([hidden])) .z-area{display:none}}
+
+/* the gates say themselves when they open */
+#hud .z-area{display:none}
+.z-man[hidden]{display:none}
+/* the purse is beside the wave already */
+.undead .took{display:none}
