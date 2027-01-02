@@ -2,9 +2,7 @@
 // draw.ts fills them every frame (put), monkes.ts zeroes the counts first and shows what was filled.
 // flameGeometry is also used by hero.ts for the monke on the home page.
 import * as THREE from 'three';
-import { PAL } from '../core.ts';
-import { toon } from '../toon.ts';
-import { paint } from '../rules.ts';
+import { thing } from '../world/build.ts';
 import { G, TEAM } from './common.ts';
 
 export let rings, flames, ices, bubbles, crown;
@@ -92,22 +90,11 @@ export function makeShared() {
   ices = shell(new THREE.BoxGeometry(1.9, 3.1, 1.9).translate(0, 1.5, 0), '#8fe6ff', '.42', '.75', '.985');
   bubbles = shell(new THREE.SphereGeometry(1.95, 28, 20), '#a8ecff', '.16', '.6', '.975');
 
-  const bits: [THREE.BufferGeometry, string, number, number, number][] = [
-    [new THREE.CylinderGeometry(0.62, 0.56, 0.3, 18), PAL.yel, 0, 0.15, 0],
-  ];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2,
-      x = Math.cos(a) * 0.5,
-      z = Math.sin(a) * 0.5;
-    bits.push([new THREE.ConeGeometry(0.17, 0.55, 8), PAL.yel, x, 0.5, z]);
-    bits.push(
-      [new THREE.SphereGeometry(0.09, 8, 6), PAL.pink, x, 0.8, z],
-      [new THREE.SphereGeometry(0.075, 8, 6), PAL.pink, x * 1.16, 0.15, z * 1.16],
-    );
-  }
-  const cg = paint(bits);
-  crown = new THREE.Mesh(cg.geo, toon());
-  crown.add(new THREE.Mesh(cg.ink, G.assets.INK));
+  // the gold crown of the modes (tools/things/modes.js), its foot where one puts it
+  const gold = thing('modes_crown');
+  gold.scale.setScalar(0.7);
+  gold.position.y = 0.15;
+  crown = new THREE.Group().add(gold);
   crown.visible = false;
   G.scene.add(crown);
 }

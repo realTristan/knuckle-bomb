@@ -5,9 +5,9 @@
 // Careful: every screen change calls reset(); anything added (flames, face, puffs, cursor class) must be undone there.
 import * as THREE from 'three';
 import { V, clamp, rr, pick } from './core.ts';
-import { toon, FX } from './toon.ts';
-import { paint } from './rules.ts';
+import { FX } from './toon.ts';
 import { flameGeometry } from './monkes.ts';
+import { thing } from './world/build.ts';
 import { calm } from './comfort.ts';
 
 const MID = 1.5,
@@ -217,28 +217,8 @@ function poke() {
 }
 
 // ---------- what he wears for it ----------
-// eyes that pop out and a round mouth. Every monke has his face in the same place
-function makeFace() {
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 0.5): [THREE.BufferGeometry, number, number, number] => [
-      new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz),
-      x,
-      y,
-      z,
-    ],
-    L = [];
-  const add = (c, [g, ...at]) => L.push([g, c, ...at]);
-  for (const s of [-1, 1]) {
-    add('#ffffff', ball(0.28, s * 0.27, 2.19, 0.74, 0.95, 1.14, 0.7));
-    add('#1c1230', ball(0.085, s * 0.25, 2.16, 0.91));
-    add('#ffffff', ball(0.03, s * 0.25 + 0.03, 2.2, 0.95));
-  }
-  add('#4a0f2c', ball(0.27, 0, 1.66, 0.7, 1.08, 1, 0.8));
-  add('#ff6f91', ball(0.15, 0, 1.53, 0.85, 1.1, 0.65, 0.6));
-  const g = paint(L),
-    m = new THREE.Mesh(g.geo, toon());
-  m.add(new THREE.Mesh(g.ink, G.assets.INK));
-  return m;
-}
+// eyes that pop out and a round mouth (tools/things/bits.js). Every monke has his face in the same place
+const makeFace = () => thing('bits_popface');
 function worry(on) {
   if (face) {
     face.visible = on;
