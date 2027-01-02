@@ -35,8 +35,9 @@ import {
   WAIT,
 } from '../world/build.ts';
 import { arena } from '../world/duel.ts';
+import { cells, covering, put, valance } from './cover.ts';
 
-export const SCULPTS = ['extra', 'fun'];
+export const SCULPTS = ['extra', 'fun', 'blocks'];
 
 const SKY = ['#1e8fe8', '#ffe6c9', '#fff2d6', 3],
   HEMI = ['#e6f6ff', '#b9a07a', 1.45];
@@ -687,6 +688,7 @@ function blocks(P, m) {
     s.fill(x + 1, 0, z, 3, 1, 1, c);
     s.fill(x, 0, z + 3, 5, 3, 1, (i, j) => (j == 2 ? CREAM : c));
     s.fill(x, 4, z, 5, 1, 4, (i) => (i & 1 ? CREAM : c));
+    s.o.roof = [x, 5, z, 5, 4, c];
     for (let i = 1; i < 4; i++) {
       s.set(x + i, 1, z, ['#ffcb1f', '#ff5a8c', '#4be1ff'][(i + n) % 3]);
     }
@@ -940,6 +942,15 @@ export function match() {
     { k: 'cone', x: -4, z: -27.5 },
     { k: 'cone', x: 28, z: 3 },
   ];
+  // the stalls get a scalloped edge, and the banana its peel
+  const hang = covering(m);
+  for (const plan of m.plans) {
+    if (plan.o.roof) {
+      valance(hang, ...(plan.o.roof as [number, number, number, number, number, string]));
+    }
+  }
+  put(hang, 'blocks_banana', 0, 0, 0, 0, cells([-1, 1, -1, 2, 2, 2], [-2, 3, -1, 5, 6, 2]));
+
   return m;
 }
 

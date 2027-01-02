@@ -384,6 +384,42 @@ const digcab=()=>{
   P(Tu(.03,[[1.5,3.9,.14],[1.8,3.68,.16],[2.2,3.68,.16],[2.5,3.9,.14]],.07),NIGHT,{nl:1,cs:.6}),
  ];
 };
+// ---------- the banana of the theme park (maps/park.ts): its blocks run from y 3 to 9 in a slab 2 deep; the pink stem under it
+const banana=()=>{
+ const S=Poly([[-2.25,2.92],[1.25,2.92],[2.45,3.9],[3.15,5.3],[3.22,7.2],[3.06,9.06],[1.9,9.06],[1.78,7],[1.5,6.2],[.7,6.05],[-1.05,5.15],[-2.25,4.2]],1.08,.16);
+ const stem=cover(-1,1,-1,1,3,1,.16);
+ return[
+  P(S,YEL_,{cl:.6,cf:(x,y)=>y>8.05||x<-1.75?'#7a4a30':YEL_}),
+  P(stem,PINK_,{cl:.4}),
+  P(U(0,[1.25,2.75].map(y=>B(-1.14,y-.1,-1.14,1.14,y+.1,1.14,.08))),GOLD,{m:1}),
+  two(d=>[...eye(-.55,4.25,d*1.16,.34,d,.4),...eye(.3,4.4,d*1.16,.34,d,-.4),P(Tu(.04,[[-.8,3.62,d*1.11],[-.3,3.28,d*1.14],[.3,3.28,d*1.14],[.8,3.7,d*1.11]],.09),NIGHT,{nl:1,cs:.6})]),
+ ];
+};
+// ---------- a ticket barrier over two blocks in a row (z), one high
+const barrier=()=>{
+ const S=cover(-.5,0,-1,.5,1,1,.16);
+ return[
+  P(S,'#aab4cc',{m:1,cl:.5,cf:(x,y,z)=>z>0?RED:'#aab4cc'}),
+  P(B(-.62,1,-1.14,.62,1.2,1.14,.08),INK_,{cl:.4}),
+  eye(-.24,1.34,.55,.19,1,.4),eye(.24,1.34,.55,.19,1,-.4),
+  two(d=>P(B(d*.56-.05,.55,-.75,d*.56+.05,.75,-.15,.02),NIGHT,{nl:1})),
+  two(d=>P(Sp([d*.58,.65,.4],.13),LIME,{e:1,cs:.6})),
+ ];
+};
+// ---------- the end of a carriage 4 wide and 4 high: it looks out, lamps and buffers under it. Back on the blocks
+const trainend=()=>[
+ two(s=>eye(s*.75,2.3,.22,.52,1,-s*.4)),
+ two(s=>P(Cy([s*1.5,.75,0],[s*1.5,.75,.3],.3,.05),'#fff0b0',{e:1,cs:.7})),
+ P(B(-1.1,.75,0,1.1,1.25,.14,.06),NIGHT,{nl:1}),
+ P(U(0,[-.7,-.25,.25,.7].map(x=>B(x-.16,1.03,.05,x+.16,1.22,.2,.03))),WHITE,{cs:.5}),
+ two(s=>[P(Cy([s*1.25,.35,0],[s*1.25,.35,.55],.14,.03),STEEL_,{m:1}),P(Cy([s*1.25,.35,.5],[s*1.25,.35,.68],.33,.06),NIGHT)]),
+ P(B(-1.9,3.4,0,1.9,3.75,.18,.08),YEL_,{cl:.5}),
+];
+// ---------- two wheels of a carriage and the frame between them, against its side (+x)
+const bogie=()=>[
+ P(B(-.05,.35,-1.35,.16,.65,1.35,.06),IRON,{m:1}),
+ tyre(.14,.46,-.85,.46,.1),tyre(.14,.46,.85,.46,.1),
+];
 const flat=(f)=>()=>f().flat(9);
 const THINGS={
  carback:[carBack,900],
@@ -399,6 +435,10 @@ const THINGS={
  crate:[crate,1800],
  tank:[tank,2000],
  valance:[valance,160],
+ barrier:[barrier,800],
+ trainend:[trainend,1200],
+ bogie:[bogie,400],
+ banana:[banana,1600],
 };
 for(const[k,f]of Object.entries({motel,junkyard,playground,graveyard,circus,park,power,hospital,tickets,platforms,tunnels,depot,mall,sewer,bunker,baths}))THINGS['gate_'+k]=[f,k=='circus'||k=='park'?4000:3200];
 for(let c=0;c<5;c++)for(let r=0;r<5;r++){const x=Math.max(Math.abs(FZS[c]),Math.abs(FZS[c+1])),near=hypot(Math.max(FZS[c],-FZS[c+1],0),Math.max(FY[r]-6,6-FY[r+1],0));

@@ -26,6 +26,7 @@ import { arena } from '../world/duel.ts';
 import { plot, makeAreas, furnish } from './areas.ts';
 import { LINES, trains } from './subway.train.ts';
 import { walls } from './subway/walls.ts';
+import { covers } from './subway/covers.ts';
 import {
   LID,
   FLOOR,
@@ -661,6 +662,7 @@ function build(edge, list) {
   }
   const area = furnish(m, AREAS, { far: 66, glow, tools: box.tools });
   parts.done(glow);
+  covers(m, box.tools.hang);
   box.done();
 
   m.labels.push(

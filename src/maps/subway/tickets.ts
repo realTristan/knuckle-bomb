@@ -79,6 +79,7 @@ export default {
     });
     rise(office, -80, 0, -9, 5, 2, 'w', 1, plank);
     office.fill(-86, 0, 33, 7, 2, 2, (i, j) => ((i + j) % 2 ? TEAL : STEEL));
+    s.o.booths = BOOTHS;
     return [s, office];
   },
   dress({ a, m, b, g, lights, r, post, lamp }) {
