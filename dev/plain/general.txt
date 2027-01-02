@@ -1,2 +1,2 @@
 # file | a piece of the code on that line | why it may stay plain
-js/things.js | BoxGeometry | the stand-in until a model has loaded
+src/things.ts | BoxGeometry | the stand-in until a model has loaded

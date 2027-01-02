@@ -1,28 +1,28 @@
 # the sewer
-js/maps/subway/sewer.js | b.box(r() < .3 ? '#c9bf98' : STONE | loose kerb stones along the gutters, part of the ground
-js/maps/subway/sewer.js | new TorusGeometry(1, .04, 4, 20) | ripple rings on the water
-js/maps/subway/sewer.js | lights.ball(i % 2 ? LAMP : FOAM | light spots set into the coping
-js/maps/subway/sewer.js | b.box(i == 6 ? RUST | brick arch of the channel, part of the wall
-js/maps/subway/sewer.js | for (const z of [51.75, 57.25]) | feet of the brick arch, part of the wall
-js/maps/subway/sewer.js | b.box(BRICK[(i * 2 + j) % 3] | brick face of the wall behind the outfall
-js/maps/subway/sewer.js | b.box(i % 2 ? STONE : '#d4c898' | ring of wall bricks round the pipe mouth
-js/maps/subway/sewer.js | b.cyl(INK, 2.55 | dark inside of the big pipe
-js/maps/subway/sewer.js | new CylinderGeometry(2.4, 2.4, 1.9 | the big pipe itself
-js/maps/subway/sewer.js | new TorusGeometry(2.4, .24 | lip of the big pipe
-js/maps/subway/sewer.js | lights.box(SLIME, w | falling slime
-js/maps/subway/sewer.js | lights.box(SLIME2, .5 | falling slime
-js/maps/subway/sewer.js | const drop = new Batch() | drops of slime
-js/maps/subway/sewer.js | const puff = new Batch().ball(FOAM | foam where the slime lands
-js/maps/subway/sewer.js | b.add(skin() | the pipe one runs through
-js/maps/subway/sewer.js | b.beam(c, .45, [x, 0, z] | standpipes, their collars and wheels are models
-js/maps/subway/sewer.js | b.beam(STONE, .1 | stub of pipe that carries a valve wheel
-js/maps/subway/sewer.js | b.beam(c, r, [-92, y, z] | long pipe runs along the wall
-js/maps/subway/sewer.js | b.beam(INK, .015 | fishing line
-js/maps/subway/sewer.js | for (const [from, to] of [[a, on] | letters of the sign
-js/maps/subway/sewer.js | p.beam('#5d8a4a', .25 | pipe on the hut, its collars are models
-js/maps/subway/sewer.js | b.box(STONE, l, .2, .96 | coping along the top of the wall
-js/maps/subway/sewer.js | b.beam(n % 3 ? RUST | drain pipe along the top of the wall
-js/maps/subway/sewer.js | b.box(SLIME2, .16 | slime dripping down the wall
-js/maps/subway/sewer.js | .beam(INK, .03, [x, 4, 54.5] | short cable of a hanging lamp
-js/maps/subway/sewer.js | b.rope(INK, .025, [ax, ay, az] | wire of the bulb string
-js/maps/subway/sewer.js | lights.ball([DUCK, FOAM, '#ff9a5a'] | light spots on a wire
+src/maps/subway/sewer.ts | b.box(r() < .3 ? '#c9bf98' : STONE | loose kerb stones along the gutters, part of the ground
+src/maps/subway/sewer.ts | new TorusGeometry(1, .04, 4, 20) | ripple rings on the water
+src/maps/subway/sewer.ts | lights.ball(i % 2 ? LAMP : FOAM | light spots set into the coping
+src/maps/subway/sewer.ts | b.box(i == 6 ? RUST | brick arch of the channel, part of the wall
+src/maps/subway/sewer.ts | for (const z of [51.75, 57.25]) | feet of the brick arch, part of the wall
+src/maps/subway/sewer.ts | b.box(BRICK[(i * 2 + j) % 3] | brick face of the wall behind the outfall
+src/maps/subway/sewer.ts | b.box(i % 2 ? STONE : '#d4c898' | ring of wall bricks round the pipe mouth
+src/maps/subway/sewer.ts | b.cyl(INK, 2.55 | dark inside of the big pipe
+src/maps/subway/sewer.ts | new CylinderGeometry(2.4, 2.4, 1.9 | the big pipe itself
+src/maps/subway/sewer.ts | new TorusGeometry(2.4, .24 | lip of the big pipe
+src/maps/subway/sewer.ts | lights.box(SLIME, w | falling slime
+src/maps/subway/sewer.ts | lights.box(SLIME2, .5 | falling slime
+src/maps/subway/sewer.ts | const drop = new Batch() | drops of slime
+src/maps/subway/sewer.ts | const puff = new Batch().ball(FOAM | foam where the slime lands
+src/maps/subway/sewer.ts | b.add(skin() | the pipe one runs through
+src/maps/subway/sewer.ts | b.beam(c, .45, [x, 0, z] | standpipes, their collars and wheels are models
+src/maps/subway/sewer.ts | b.beam(STONE, .1 | stub of pipe that carries a valve wheel
+src/maps/subway/sewer.ts | b.beam(c, r, [-92, y, z] | long pipe runs along the wall
+src/maps/subway/sewer.ts | b.beam(INK, .015 | fishing line
+src/maps/subway/sewer.ts | for (const [from, to] of [[a, on] | letters of the sign
+src/maps/subway/sewer.ts | p.beam('#5d8a4a', .25 | pipe on the hut, its collars are models
+src/maps/subway/sewer.ts | b.box(STONE, l, .2, .96 | coping along the top of the wall
+src/maps/subway/sewer.ts | b.beam(n % 3 ? RUST | drain pipe along the top of the wall
+src/maps/subway/sewer.ts | b.box(SLIME2, .16 | slime dripping down the wall
+src/maps/subway/sewer.ts | .beam(INK, .03, [x, 4, 54.5] | short cable of a hanging lamp
+src/maps/subway/sewer.ts | b.rope(INK, .025, [ax, ay, az] | wire of the bulb string
+src/maps/subway/sewer.ts | lights.ball([DUCK, FOAM, '#ff9a5a'] | light spots on a wire

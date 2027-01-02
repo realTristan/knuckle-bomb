@@ -18,10 +18,10 @@ const fs = require('fs'),
   const note = (kind, size) => {
     const at = new Error().stack
       .split('\n')
-      .map((l) => l.match(/\/(js\/[\w./]+\.js):(\d+):/))
+      .map((l) => l.match(/\/(src\/[\w./-]+\.(?:ts|js)):(\d+):/))
       .filter(Boolean)
       .map((m) => [m[1], +m[2]])
-      .filter(([f]) => f != 'js/world/build.js' && f != 'js/things.js');
+      .filter(([f]) => !/^src\/(world\/build(\.ts|\/)|things\.ts)/.test(f));
     if (!at.length) return;
     const [f, n] = at[0],
       k = f + ':' + n,
@@ -49,7 +49,7 @@ const fs = require('fs'),
     }
     return add.call(this, g, c, m, ink);
   };
-  // only=js/maps/stop/park.js,... shows these files alone
+  // only=src/maps/stop/park.ts,... shows these files alone
   const only = (process.argv.find((a) => a.startsWith('only=')) || 'only=').slice(5).split(',').filter(Boolean),
     want = process.argv.slice(2).filter((a) => !/^only=/.test(a));
   await G.maps.all();
@@ -75,14 +75,14 @@ const fs = require('fs'),
         .flatMap((e) =>
           e.isDirectory()
             ? walk(d + '/' + e.name)
-            : /\.js$/.test(e.name) && !/data\.js$|gear\.js$/.test(e.name)
+            : /\.ts$/.test(e.name)
               ? [d + '/' + e.name]
               : [],
         );
     const shape =
       /new (THREE\.)?(Sphere|Cylinder|Cone|Torus|Capsule|Lathe|Icosahedron|Octahedron|Dodecahedron|Tube|Extrude|Box|TorusKnot)Geometry|\b\w+\.(box|cyl|ball|beam|rope|egg)\(/;
-    for (const f of walk('js'))
-      if (!/^js\/(maps|guns|skins|data)\/|js\/world\/build\.js|zombies\/bodies/.test(f))
+    for (const f of walk('src'))
+      if (!/^src\/(maps|guns|skins|types)\/|src\/world\/build(\.ts|\/)|zombies\/bodies/.test(f))
         src(f).forEach((l, i) => {
           if (shape.test(l) && !/^\s*(\/\/|import)/.test(l)) {
             const k = f + ':' + (i + 1);
@@ -97,12 +97,23 @@ const fs = require('fs'),
       .flatMap((q) => fs.readFileSync(path.join(okd, q), 'utf8').split('\n'))
       .filter((l) => l.trim() && l[0] != '#')
       .map((l) => l.split(' | '));
+  // how the line is laid out does not matter: spaces, 0.5 or .5, commas at the end
+  const bare = (t) =>
+    t
+      .replace(/\s+/g, '')
+      .replace(/(^|[^\d.])0\./g, '$1.')
+      .replace(/,(?=[)\]])/g, '');
   const used = new Set(),
     left = [...seen.values()]
       .filter((s) => {
         if (only.length && !only.includes(s.f)) return false;
-        const t = src(s.f)[s.n - 1],
-          i = fine.findIndex(([f, q]) => f == s.f && t.includes(q));
+        // a call may run over several lines
+        const t = bare(
+            src(s.f)
+              .slice(s.n - 1, s.n + 7)
+              .join(''),
+          ),
+          i = fine.findIndex(([f, q]) => (f == s.f || s.f.startsWith(f.replace(/\.ts$/, '/'))) && t.includes(bare(q)));
         if (i >= 0) used.add(i);
         return i < 0;
       })
