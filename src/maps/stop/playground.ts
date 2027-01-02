@@ -452,9 +452,9 @@ function dress({ b, g, lights, glow, root, post, hang, group, odd, lamp }) {
   word(stop, stop, 'STOP', 0, 0, 0.15, CREAM);
   const text = stop.mesh(glow),
     back = text.clone();
-  text.position.set(-65.2, 5.9, -48.11);
+  text.position.set(-65.2, 5.9, -48.09);
   text.rotation.y = Math.PI;
-  back.position.set(-65.2, 5.9, -47.89);
+  back.position.set(-65.2, 5.9, -47.91);
   root.add(text, back);
   b.thing('zpark_satchel', -75.4, 0, -46.6, Math.PI + 0.25);
   post(-75.4, -46.6, 0.8, 1.9);
@@ -519,7 +519,7 @@ function clown(b, odd, glow, root, x, z) {
   b.thing('fun_clown', x, 0, z, ry, size);
   const eyes = new Batch();
   for (const s of [-1, 1]) {
-    eyes.ball(LEMON, 0.1, ...at(s * 0.52 * size, 2.45 * size, 2.34 * size), 0, 1, 8);
+    eyes.ball(LEMON, 0.09, ...at(s * 0.55 * size, 2.39 * size, 2.43 * size), 0, 1, 8);
   }
   root.add(odd(eyes.mesh(glow), 33));
 }

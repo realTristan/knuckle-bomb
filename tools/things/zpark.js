@@ -12,18 +12,18 @@ const octagon=r=>Array.from({length:8},(_,i)=>[cos((i+.5)*PI/4)*r,sin((i+.5)*PI/
 
 // ---------- the wheel: a teacup of a gondola, hung from the origin, with a sagging umbrella
 const cab=()=>{
- const cup=Su(.06,U(.22,Cy([0,-1.86,0],[0,-1.5,0],.6,.16,.98),Cy([0,-1.55,0],[0,-.98,0],1.0,.08,1.08)),Cy([0,-1.55,0],[0,0,0],.92,.1,.98));
- const roof=Su(.04,U(.08,El([0,-.36,0],[1.12,.5,1.12]),Cp([0,0,0],[0,.14,0],.14,.06)),Cy([0,-1.4,0],[0,-.37,0],1.3,.02),ring(8,a=>El([cos(a)*1.14,-.35,sin(a)*1.14],[.24,.17,.24])));
+ const cup=Su(.06,U(.22,Cy([0,-1.86,0],[0,-1.5,0],.6,.16,.98),Cy([0,-1.55,0],[0,-.98,0],1.0,.08,1.08)),Cy([0,-1.5,0],[0,0,0],.82,.1,.88));
+ const roof=Su(.04,U(.08,El([0,-.36,0],[1.12,.5,1.12]),Cp([0,0,0],[0,.14,0],.14,.06)),Cy([0,-1.4,0],[0,-.37,0],1.3,.02));
  return[
   P(cup,CANDY,{sk:1,cl:.7}),
   P(U(0,To([0,-.97,0],[0,1,0],1.03,.1),To([0,-1.84,0],[0,1,0],.6,.08)),CREAM_,{cl:.6}),
   P(roof,CANDY,{sk:1,cl:.6}),
   P(To([0,-.38,0],[0,1,0],1.06,.08),CREAM_,{cl:.7}),
-  P(U(0,two(s=>Cp([s*.82,-.36,0],[s*.96,-.98,0],.055))),IRON,{m:1}),
+  P(U(0,two(s=>Cp([s*.84,-.36,0],[s*.95,-.98,0],.085))),IRON,{m:1}),
   P(Sp([0,.18,0],.15),GOLD,{m:1,cs:.6}),
   // it enjoys the view more than anyone
-  ...peep(.3,-1.24,1.06,.18,['#c9304c',.3,.3]),
-  lip([[-.34,-1.5,1.06],[-.12,-1.62,1.04],[.14,-1.61,1.05],[.36,-1.46,1.04]],.055),
+  ...peep(.3,-1.32,1.07,.18,['#c9304c',.3,.3]),
+  lip([[-.34,-1.56,1.05],[-.12,-1.68,1.0],[.14,-1.67,1.01],[.36,-1.52,1.03]],.055),
  ];
 };
 
@@ -79,7 +79,7 @@ const pillar=()=>{
  const head=U(.16,El([0,6.22,0],[.66,.62,.6]),two(s=>Sp([s*.64,6.24,-.04],.22)));
  return[
   P(body,SEA,{cl:.5}),
-  P(U(0,[0,1,2].map(i=>Tu(.02,Array.from({length:10},(_,k)=>{const a=i*PI*2/3+k*.55,r=.6-k*.0085;return[cos(a)*r,.9+k*.43,sin(a)*r]}),.085))),CREAM_,{cl:.5,cs:.7}),
+  P(U(0,[1.25,2.2,3.15,4.1].map(y=>To([0,y,0],[0,1,0],.6-y*.017,.13))),CREAM_,{cl:.5,cs:.8}),
   P(U(0,[.72,5.0,5.5].map((y,i)=>To([0,y,0],[0,1,0],i==2?.72:.6,.09))),GOLD,{m:1,cl:.6,cs:.8}),
   P(head,CREAM_,{cl:.4}),
   ...peep(.25,6.34,.52,.17,['#e8d4b0',.3,.45]),
@@ -141,7 +141,7 @@ const striker=()=>{
   P(U(0,[1.4,2.4,3.4,4.4,5.4,6.4,7.4,8.4].map((y,i)=>Bx([0,y,.24],[.4+i%2*.08,.34,.09],.06))),CREAM_,{cl:.4}),
   P(U(0,[1.4,3.4,5.4,7.4].map(y=>To([0,y,.33],[0,0,1],.19,.07))),SEA,{cs:.7}),
   P(U(0,[2.4,4.4,6.4,8.4].map(y=>El([0,y,.33],[.23,.23,.08]))),GOLD,{cs:.7}),
-  P(Cp([.5,.5,.28],[.5,8.9,.24],.05),STEEL_,{m:1,cs:.7}),
+  P(Cp([.5,.5,.28],[.5,8.9,.24],.09),STEEL_,{m:1,cs:.7}),
   P(El([.5,1.6,.3],[.24,.13,.16]),IRON,{m:1,cs:.6}),
   P(U(.08,El([0,9.9,0],[.72,.62,.72]),Cy([0,9.38,0],[0,9.62,0],.82,.1,.7),Sp([0,10.52,0],.17)),GOLD,{m:1,cl:.8}),
   ...peep(.23,10.02,.63,.15,null),
@@ -173,9 +173,10 @@ const prize=()=>{
 
 // ---------- striped canvas roofs: the ridge along z at y .2, a fat scallop under each stripe at both x ends
 const canvas=(hx,hz,n)=>{
- const w=hz*2/n,tip=atan2(.22,hx);
+ const w=hz*2/n;
+ // puffy ridges, one to a stripe: flat sheets come out of the slimming torn
  const stripes=odd=>U(0,Array.from({length:n},(_,i)=>i).filter(i=>i%2==odd).map(i=>{const z=-hz+w*(i+.5);
-  return U(.04,two(s=>U(.05,Xf(Bx([0,0,0],[hx/2+.03,.07,w/2],.03),[s*hx/2,.11,z],[0,0,-s*tip]),El([s*hx,-.1,z],[.09,.24,w*.46]))))}));
+  return U(.08,two(s=>Tu(.08,[[0,.16,z],[s*hx*.6,.06,z],[s*hx,-.08,z]],[w*.3,w*.34,w*.3])))}));
  return[P(stripes(0),CANDY,{cl:.35}),P(stripes(1),CREAM_,{cl:.35}),P(Cp([0,.24,-hz],[0,.24,hz],.09),GOLD,{m:1,cs:.8})];
 };
 
@@ -289,7 +290,7 @@ const ropepost=()=>[
 ];
 // a joint of the slide's tube along z, 1.25 long, ribbed at both ends
 const tube=()=>[
- P(Su(.02,Cy([0,0,-.6],[0,0,.6],2.1,.04),Cy([0,0,-1],[0,0,1],1.98,.01)),GRAPE,{sk:1,cl:.6}),
+ P(Su(.02,Cy([0,0,-.6],[0,0,.6],2.1,.04),Cy([0,0,-1],[0,0,1],1.9,.01)),GRAPE,{sk:1,cl:.6}),
  P(U(0,two(s=>To([0,0,s*.5],[0,0,1],2.1,.14))),LEMON,{cl:.6}),
  P(U(0,ring(8,a=>Sp([cos(a+.4)*2.17,sin(a+.4)*2.17,.3],.1))),STEEL_,{m:1,cs:.6}),
 ];
@@ -385,19 +386,19 @@ const crayon=h=>[
 ];
 
 const THINGS={
- cab:[cab,560,{cell:.035,ink:.03}],
+ cab:[cab,700,{cell:.036,ink:.03}],
  hub:[hub,600,{cell:.032,ink:.035}],
  motor:[motor,600,{cell:.035,ink:.03}],
  bumper:[bumper,750,{cell:.032,ink:.03}],
- pillar:[pillar,800,{cell:.05,ink:.04}],
+ pillar:[pillar,1000,{cell:.05,ink:.04}],
  turnstile:[turnstile,400,{cell:.022,ink:.022}],
  dog:[dog,800,{cell:.05,ink:.04}],
  cart:[cart,450,{cell:.032,ink:.03}],
- striker:[striker,700,{cell:.055,ink:.04}],
+ striker:[striker,850,{cell:.055,ink:.04}],
  mallet:[mallet,240,{cell:.025,ink:.025}],
  prize:[prize,520,{cell:.022,ink:.022}],
- awning:[()=>canvas(2.5,2.7,6),420,{cell:.055,ink:.03}],
- canopy:[()=>canvas(2.1,4.25,8),520,{cell:.06,ink:.035}],
+ awning:[()=>canvas(2.5,2.7,6),600,{cell:.06,ink:.03}],
+ canopy:[()=>canvas(2.1,4.25,8),700,{cell:.065,ink:.035}],
  lever:[lever,200,{cell:.018,ink:.02}],
  eye:[()=>socket(1),420,{cell:.045,ink:.04}],
  eye_l:[()=>socket(-1),420,{cell:.045,ink:.04}],
@@ -412,7 +413,7 @@ const THINGS={
  turrethat:[turrethat,700,{cell:.055,ink:.06}],
  ruler:[ruler,460,{cell:.022,ink:.025}],
  ropepost:[ropepost,240,{cell:.025,ink:.025}],
- tube:[tube,600,{cell:.045,ink:.04}],
+ tube:[tube,800,{cell:.045,ink:.04}],
  shoe:[shoe,280,{cell:.022,ink:.025}],
  teddy:[teddy,640,{cell:.022,ink:.022}],
  seesaw:[seesaw,800,{cell:.045,ink:.04}],
@@ -421,6 +422,6 @@ const THINGS={
  arm:[arm,600,{cell:.06,ink:.045}],
  busstop:[busstop,550,{cell:.035,ink:.035}],
  satchel:[satchel,600,{cell:.03,ink:.03}],
- crayon1:[()=>crayon(.62),100,{cell:.035,ink:.025}],
- crayon2:[()=>crayon(.98),100,{cell:.045,ink:.025}],
+ crayon1:[()=>crayon(.62),90,{cell:.055,ink:.025}],
+ crayon2:[()=>crayon(.98),200,{cell:.045,ink:.025}],
 };
