@@ -12,6 +12,11 @@ import miner from './miner.js';
 import nurse from './nurse.js';
 import patient from './patient.js';
 import surgeon from './surgeon.js';
+import clown from './clown.js';
+import clowncar from './clowncar.js';
+import strongman from './strongman.js';
+import stilts from './stilts.js';
+import ringmaster from './ringmaster.js';
 
 export const LOOKS = [a, b, c];
-export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon];
+export const OWN = [...others, ...areas, doctor, miner, nurse, patient, surgeon, clown, clowncar, strongman, stilts, ringmaster];
