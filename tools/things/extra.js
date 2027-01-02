@@ -1,5 +1,5 @@
 // What many places share besides the shared pack: the duck, bones, crows, mushrooms, balloons, fountain bowls, fires and
-// candles, the rides, a rocket, a water tank, the telly, clocks, curtains, picture frames and life rings
+// candles, the rides, a rocket, a water tank, the telly, clocks, curtains, picture frames, life rings and bats
 const PI=Math.PI,{sin,cos,atan2,hypot,abs,sqrt,max,min,floor}=Math,two=f=>[-1,1].map(f);
 const GOLD='#ffb91f',DEEPGOLD='#c98a1a',RED='#e23a2b',NIGHT='#1c1230',WOODEN='#a8663c',DARKWOOD='#6e3c24',STEEL_='#aab4cc',IRON='#4a3668',BONE='#f2e8cf',STONE_='#a9a4be',STONE2='#8a83a6',WHITE='#fffaf0',ORANGE_='#ff8a1e',GREEN='#35c46a',BLUE='#2f86e8';
 const fract=v=>v-floor(v),clamp01=v=>max(0,min(1,v));
@@ -26,6 +26,17 @@ const HULL=()=>U(.5,Cy([0,1.6,0],[0,6,0],1.75,.3,1.95),Cy([0,5.5,0],[0,13,0],1.9
 
 // ---------- a drape: fat folds that hang from y=top to y=foot between x=a and x=b at depth z
 const drape=(a,b,top,foot,z,n)=>{const w=(b-a)/n;return U(.07,Array.from({length:n},(_,i)=>{const x=a+w*(i+.5),f=z+(i&1)*.12;return Tu(.05,[[x,top,f-.05],[x+.03*(i&1?1:-1),(top+foot)/2,f],[x,foot+.12,f+.05]],[w*.46,w*.58,w*.7])}))};
+
+// one wing of the bat, s: which side. Drawn flat in x and z with z to the front, then tipped so that one sees it from ahead
+const batWing=s=>{
+ const X=f=>Xf(f,[0,0,0],[-.9,0,0]),at=(x,z,y=0)=>[s*x,y,z];
+ const skin=Poly([[0,.07],[.2,.16],[.38,.17],[.66,.05],[.52,-.03],[.5,-.2],[.38,-.09],[.27,-.22],[.18,-.1],[.03,-.14]].map(([x,z])=>[s*x,z]),.017,.012);
+ const bone=(p,r)=>Tu(.02,p.map(([x,z])=>at(x,z,.006)),r);
+ return[
+  P(X(Xf(skin,[0,0,0],[PI/2,0,0])),'#8a5fc4',{cl:.25}),
+  P(X(U(.02,bone([[0,.04],[.2,.14],[.38,.155]],[.045,.034,.026]),bone([[.38,.155],[.64,.052]],[.024,.01]),bone([[.38,.155],[.49,-.17]],[.022,.01]),bone([[.38,.155],[.28,-.18]],[.022,.01]),bone([[.38,.155],[.4,.23]],[.022,.006]))),'#5b3f8f',{cl:.5,cs:.7}),
+ ];
+};
 
 const toadstool=face=>{
   const cap=(x,y,z,r,tx=0,tz=0)=>Xf(Su(.03,U(.06,El([0,0,0],[r,r*.66,r]),El([0,-r*.06,0],[r*1.08,r*.2,r*1.08])),Bx([0,-r*.66,0],[r*1.4,r*.55,r*1.4],.02)),[x,y,z],[tz,0,tx]);
@@ -101,6 +112,23 @@ const THINGS={
  // from the shoulder out towards +x, lying flat, three fingers of feathers
  crow_wing:[()=>[
   P(Di(U(.05,El([.2,0,0],[.22,.026,.13]),[0,1,2].map(i=>Cp([.28,0,.04-i*.07],[.5-i*.05,0,-.01-i*.1],.042,.012))),(x,y,z)=>max(0,abs(y)-.022),0),'#2a2548',{cl:.4})],110,{cell:.009,ink:.012}],
+
+ // ---------- the bat: a night porter, all ears and no sleep. The middle of it at the origin, looking along +z. The wings are
+ // things of their own, shoulder at the origin, leading edge tipped up: the maps flap them (js/maps/bats.js)
+ bat_body:[()=>{
+  const B=U(.07,El([0,.02,0],[.17,.155,.14]),El([0,-.13,-.02],[.11,.12,.1]),two(s=>Tu(.04,[[s*.09,.12,0],[s*.16,.25,-.01],[s*.2,.38,-.03]],[.08,.05,.014])));
+  return[
+   P(B,'#5b3f8f',{cl:.5,sk:1}),
+   P(U(0,two(s=>In(.005,Of(B,.012),Xf(El([0,0,0],[.032,.085,.06]),[s*.15,.24,.06],[0,0,-s*.45])))),'#ff8fb8',{nl:1,cs:.5}),
+   ...peepers(.068,.065,.115,.055,['#3d2668',.36,.55],[0,-.006]),
+   P(El([0,-.042,.135],[.085,.04,.03]),NIGHT,{cs:.5}),
+   P(U(0,two(s=>Cp([s*.045,-.022,.166],[s*.04,-.07,.17],.018,.005))),WHITE,{cs:.4}),
+   // the bow tie of the inn
+   P(U(.012,El([0,-.135,.1],[.022,.025,.025]),two(s=>Cp([s*.015,-.135,.097],[s*.075,-.135,.083],.014,.033))),RED,{cl:.6,cs:.5}),
+   P(U(0,two(s=>El([s*.06,-.24,.02],[.032,.028,.055]))),'#ff8fb8',{cs:.6}),
+  ]},380,{cell:.008,ink:.012}],
+ bat_wing:[()=>batWing(1),170,{cell:.009,ink:.012}],
+ bat_wing_l:[()=>batWing(-1),170,{cell:.009,ink:.012}],
 
  // ---------- mushrooms: a proud one, a shy one and a baby
  mushroom:[()=>toadstool(true),400,{cell:.016,ink:.016}],
