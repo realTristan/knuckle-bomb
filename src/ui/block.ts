@@ -80,12 +80,14 @@ export function people() {
     setBlk(null);
   }
   const l = reals(),
-    sig = l.map((p) => p.id + p.name).join() + !!blk;
+    // somebody only watching has no body, and can be blocked all the same
+    seen = (G.online && G.net?.watchers) || [],
+    sig = [...l, ...seen].map((p) => p.id + p.name).join() + !!blk;
   if (sig == peopleSig) {
     return;
   }
   peopleSig = sig;
-  H($('.people'), !l.length && !blk);
+  H($('.people'), !l.length && !seen.length && !blk);
   // the list is made anew, and the keyboard stays on the same button
   const held = document.activeElement?.closest?.('.plist') && (document.activeElement as HTMLElement).dataset.id;
   $('.plist').replaceChildren(
@@ -94,6 +96,11 @@ export function people() {
         n = el('span', 'nm', p.name);
       nick(n, p);
       li.append(n, banButton(p));
+      return li;
+    }),
+    ...seen.map((p) => {
+      const li = el('li');
+      li.append(el('span', 'nm', p.name + ', watching'), banButton(p));
       return li;
     }),
   );

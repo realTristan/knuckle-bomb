@@ -48,7 +48,7 @@ export function setOpt(k, v) {
   }
   G.save.data.set[k] = v;
   G.save.write();
-  G.net?.setOpts?.();
+  G.net?.setOpts?.({ [k]: v });
   drawOpts();
   if (k == 'hardcore' && UI.cur == 'home') {
     setup();
@@ -72,7 +72,7 @@ function useCode({ mode, o }) {
   }
   Object.assign(G.save.data.set, o);
   G.save.write();
-  G.net?.setOpts?.();
+  G.net?.setOpts?.(o);
   if (room) {
     drawOpts();
   } else {

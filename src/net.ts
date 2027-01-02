@@ -25,7 +25,8 @@
 
 import { G } from './core.ts';
 import { tick } from './net/tick.ts';
-import { S, live, queue, look, modeOf, duel, newWish, markTurn } from './net/session.ts';
+import { sure } from './pop.ts';
+import { S, live, queue, look, modeOf, duel, newWish, markTurn, mark } from './net/session.ts';
 import { hitSeen } from './net/receive.ts';
 import { busy, fill } from './net/host.ts';
 import { net } from './net/api.ts';
@@ -168,7 +169,18 @@ export async function init() {
       }
       G.net.join(c, true);
     };
-    if (G.ui?.ask) {
+    // an invitation pasted in a running match does not walk out of it without asking
+    if (G.mode !== 'menu') {
+      const middle = { getBoundingClientRect: () => new DOMRect(innerWidth / 2, innerHeight * 0.62, 0, 0) };
+      document.exitPointerLock?.();
+      sure(middle as HTMLElement, { title: 'Join this room?', yes: 'Join', no: 'Stay here', bad: true }).then((yes) => {
+        if (yes) {
+          go();
+        } else {
+          mark(S?.tr?.code || '');
+        }
+      });
+    } else if (G.ui?.ask) {
       G.ui.ask(go);
     } else {
       go();

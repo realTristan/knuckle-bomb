@@ -68,7 +68,9 @@ export interface Net {
   readonly map: string;
   readonly level: string;
   readonly opts: Options;
-  setOpts(): void;
+  setOpts(change?: Options): void;
+  readonly watchers: { id: string; name: string }[];
+  readonly weak: string;
   setBots(on: boolean): void;
   setLevel(): void;
   broadcast(type: string, data: any): void;

@@ -114,7 +114,7 @@ export const roll = () => NAMES.map((l) => l[(Math.random() * l.length) | 0]).jo
 export const LONG = 16;
 /** Any text to a safe name of at most LONG letters. */
 // letters that show nothing at all: a name of only these is no name (the game then says Monke)
-const BLANK = /[\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0]/g,
+const BLANK = /\u034f|\u115f|\u1160|\u17b4|\u17b5|\u2800|\u3164|\uffa0/g,
   UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{M}\s]/gu;
 const seen = (n) => (n.replace(UNSEEN, '') ? n : '');
 export const cleanName = (s) => seen(cut(s));

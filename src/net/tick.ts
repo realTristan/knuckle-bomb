@@ -45,7 +45,10 @@ export function tick() {
       return status('failed', 'full');
     }
     // Careful: a slow machine, or a busy host, takes longer than 6 s and the room is fine. Wait once the host has spoken
-    const limit = S.peers.get(S.tr.host)?.hi ? 20 : S.kind === 'join' ? 10 : 6;
+    let limit = S.kind === 'join' ? 10 : 6;
+    if (S.peers.get(S.tr.host)?.hi) {
+      limit = 20;
+    }
     if (t - S.t0 > limit) {
       another();
     } else if (t - (S.hiAt ?? S.t0) > 3) {
