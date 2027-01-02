@@ -45,13 +45,13 @@ for (const q of [a, b, c, d, e, f, g, h]) {
 // weapon skins (rpg3) are fetched when somebody wears them; until then the plain version is shown.
 // A weapon of the packs is one file with everything it needs: pistol, pistol_slide (a part that moves), pistol.ball (flies).
 // Every mesh exists from the start as an empty geometry and is filled in place, so nothing ever points at nothing.
-const geo = {},
+const geo: Record<string, any> = {},
   ink = {},
   kits = {},
   packs = {};
 const MATCH = ['match', 'power', 'm0_0', 'm1_0', 'm2_0', 'm3_0'];
 const NONE = { position: [4, Uint16Array], normal: [4, Int8Array], color: [4, Uint8Array], aM: [4, Uint8Array] };
-const empty = {};
+const empty: Record<string, any> = {};
 for (const k in NONE) {
   empty[k] = new THREE.BufferAttribute(new NONE[k][1](0), NONE[k][0], k != 'position');
 }
@@ -108,7 +108,7 @@ function fill(kit, b) {
   const { n, mx } = kit,
     u = unpack(b, kit.at, kit),
     P = new Uint16Array(n * 4),
-    at = (a, norm) => new THREE.BufferAttribute(a, 4, norm);
+    at = (a, norm?) => new THREE.BufferAttribute(a, 4, norm);
   // half floats on the graphics card: 8 bytes for a place instead of 12
   for (let i = 0; i < n * 4; i++) {
     P[i] = i % 4 == 3 ? 15360 : half((u.p[i] / 32767) * mx);
@@ -218,7 +218,7 @@ function load(name) {
   );
 }
 // runs f when mesh k has arrived, and sends for it
-function when(k, f) {
+function when(k, f?) {
   const p = packs[kits[k].pack];
   if (f) {
     p.then.push(f);
@@ -247,7 +247,7 @@ function gunMat(s) {
 }
 // Every skin is a program for the graphics card, which takes a moment to build. So it is built on the side, and the gun
 // is plain until it is ready. Runs f later and gives false while a skin is not ready for a scene. No scene: dress at once
-function fitted(s, scene, f) {
+function fitted(s, scene, f?) {
   if (!s || !scene) {
     return true;
   }
@@ -325,7 +325,7 @@ for (const q in empty) {
 }
 NOTHING.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
 // the moving parts of each weapon
-const moving = {};
+const moving: Record<string, any> = {};
 for (const k in kits) {
   const [, w, n] = /^([a-z0-9]+)_(\w+)$/i.exec(k) || [];
   if (MORE[w] && kits[w] && n != 'left') {
@@ -343,7 +343,7 @@ function dress(o, k, line) {
 }
 
 // skinned cel mesh plus skinned outline on one skeleton
-function rigged(k, skin, limit, plain) {
+function rigged(k, skin, limit, plain?) {
   const g = new THREE.Group(),
     bones = {},
     rest = {};

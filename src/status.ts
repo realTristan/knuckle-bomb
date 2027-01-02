@@ -14,7 +14,7 @@ const KINDS = [
   ['shrink', 'Tiny'],
 ];
 const ENDS = { ice: 'Shatter', bubble: 'Pop' };
-const most = {}; // how long each one was when it began, for the ring
+const most: Record<string, any> = {}; // how long each one was when it began, for the ring
 let E = null,
   was = '',
   over = 0,

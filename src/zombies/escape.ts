@@ -209,7 +209,7 @@ function place() {
   return [v.x, v.y, v.z, yaw];
 }
 // a spot the map knows, far from the ride. high: up on something, where there is such a spot
-function partSpot(a, high) {
+function partSpot(a, high?) {
   const m = G.world.map,
     area = m.areas?.AREAS[a],
     from = S.r ? V(S.r[0], S.r[1], S.r[2]) : api.hold();
@@ -239,7 +239,7 @@ function partSpot(a, high) {
       pick(G.world.spawns),
   );
 }
-function drop(k, p) {
+function drop(k, p?) {
   const q = S.q[k],
     at = p || last[k];
   let v = null;
@@ -509,7 +509,7 @@ function onEsc(d, from) {
   }
 }
 const toast = (t, c = '#ffcb1f') => G.ui?.toast?.(t, c);
-const say = (t, sub) => (G.zombies?.say || G.ui?.banner)?.(t, sub);
+const say = (t, sub?) => (G.zombies?.say || G.ui?.banner)?.(t, sub);
 const sound = (n, o = { own: true }) => G.audio?.play?.(n, o);
 const who = (id) => (id === G.me ? 'You' : G.players.get(id)?.name || 'Monke');
 function tell(was) {

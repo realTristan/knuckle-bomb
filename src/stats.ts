@@ -22,8 +22,8 @@ const TICK = 10,
 
 // ---------- the save ----------
 const int = (v, most = MOST) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), most) : 0);
-export function clean(s) {
-  const modes = {};
+export function clean(s?) {
+  const modes: Record<string, any> = {};
   for (const k of Object.keys(NAMES)) {
     const m = s?.modes?.[k];
     if (Array.isArray(m) && int(m[0])) {
@@ -156,7 +156,7 @@ export const isRecord = () => run.record;
 export const bests = () => [saved().wave, saved().hwave].map((w) => Math.max(0, ...Object.values(w || {})));
 
 // ---------- the page ----------
-const el = (tag, name, text) => {
+const el = (tag, name?, text?) => {
   const e = document.createElement(tag);
   if (name) {
     e.className = name;
@@ -172,7 +172,7 @@ const clock = (secs) => {
     m = Math.floor(secs / 60) % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 };
-const fact = (value, name, tip) => {
+const fact = (value, name, tip?) => {
   const e = el('div', 'st-fact');
   e.append(el('b', '', value), el('span', '', name));
   if (tip) {

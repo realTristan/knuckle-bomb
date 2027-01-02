@@ -181,7 +181,7 @@ const BACK = 0.06,
     );
   };
 // the outline moves along with what it outlines, and a few skins give it a colour
-const inkMat = (w, skin) => {
+const inkMat = (w, skin?) => {
   const S = plain(skin),
     V = S ? codeOf(S).vert : '',
     m = new THREE.MeshBasicMaterial({ color: ALL[S].line || '#1c1230', side: 1 });
@@ -314,7 +314,7 @@ function FX(n) {
     q.renderOrder = 5 + p;
     M.add(q);
   }
-  const col = {};
+  const col: Record<string, any> = {};
   const rgb = (c) =>
     col[c] ||
     (col[c] = (() => {

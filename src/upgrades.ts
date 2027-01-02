@@ -167,7 +167,7 @@ export function shot(p, w) {
   }
 }
 // true once for each tenth shot. big: asked by the blast of the gun itself
-export function spark(by, w, big) {
+export function spark(by, w, big?) {
   if (hot !== w || by !== G.me || blasts(w) !== !!big) {
     return false;
   }

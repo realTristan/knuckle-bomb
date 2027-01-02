@@ -93,7 +93,7 @@ function fade(g, f) {
   return g;
 }
 // one drawing for many of the same. With an outline when there is one
-function many(g, mat, n, line) {
+function many(g, mat, n, line?) {
   const make = (geo, m) => {
     const o = new THREE.InstancedMesh(geo, m, n);
     o.frustumCulled = false;

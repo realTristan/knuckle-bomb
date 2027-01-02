@@ -33,7 +33,7 @@ const d1 = V(),
   vv = V(),
   Z = V(0, 0, 1),
   q1 = new THREE.Quaternion();
-const geos = {},
+const geos: Record<string, any> = {},
   mats = {};
 
 // ---- look of each thing. The baked model wins, a toy version stands in until it exists
@@ -309,7 +309,7 @@ function wear(g, type, s) {
   }
   dye(was);
 }
-export const pool = {};
+export const pool: Record<string, any> = {};
 const CAP = {
   rpg: 20,
   boomerang: 12,
@@ -329,7 +329,7 @@ const CAP = {
 };
 
 // ---- life cycle
-export function add(type, by, mine, o, d, seed, extra) {
+export function add(type, by, mine, o, d, seed, extra?) {
   let n = 0,
     old = null;
   for (const s of live) {
@@ -402,7 +402,7 @@ export function add(type, by, mine, o, d, seed, extra) {
   return s;
 }
 // quiet: it is only put away, so nothing of its skin bursts out
-export function drop(s, quiet) {
+export function drop(s, quiet?) {
   const i = live.indexOf(s);
   if (i < 0) {
     return;
@@ -485,7 +485,7 @@ function sweep(s, dt, o = {}) {
   return null;
 }
 const car = { t: 0, v: null };
-export function hitCar(o, d, max, by, skip) {
+export function hitCar(o, d, max, by, skip?) {
   car.v = null;
   car.t = max;
   for (const v of G.vehicles?.list || []) {
@@ -527,7 +527,7 @@ const face = (s, v) => {
     s.g.quaternion.setFromUnitVectors(Z, d3.copy(v).normalize());
   }
 };
-const boom = (s, r, dmg, o) => {
+const boom = (s, r, dmg, o?) => {
   if (s.mine) {
     explode(s.p, r, dmg, s.by, gunOf(s), o);
   }

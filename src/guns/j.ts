@@ -66,7 +66,7 @@ function kinds() {
     return shapes;
   }
   const T = k.THREE,
-    see = (c, op, add) =>
+    see = (c, op, add?) =>
       new T.MeshBasicMaterial({
         color: c,
         transparent: true,

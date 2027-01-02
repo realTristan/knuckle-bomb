@@ -66,7 +66,7 @@ const shape = (s) => {
     if (!x || typeof x !== 'object' || Array.isArray(x)) {
       return;
     }
-    const out = {};
+    const out: Record<string, any> = {};
     for (const [k, f] of keys) {
       if (!own(x, k) || x[k] === undefined) {
         if (f.opt) {
@@ -666,7 +666,7 @@ function plain(x, left, deep) {
     }
     return out;
   }
-  const out = {};
+  const out: Record<string, any> = {};
   for (const k of Object.keys(x)) {
     if (k === 'name') {
       continue;

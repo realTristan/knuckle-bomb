@@ -110,7 +110,7 @@ export function makeStage(o) {
     last = -9,
     busy = false,
     gun = '';
-  const S = {};
+  const S: Record<string, any> = {};
   const count = { shots: 0, hits: 0 };
 
   const rules = {
@@ -217,7 +217,7 @@ export function makeStage(o) {
       net: undefined,
       ui: undefined,
     });
-    const was = {};
+    const was: Record<string, any> = {};
     for (const k in S) {
       was[k] = G[k];
       G[k] = S[k];

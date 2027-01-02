@@ -9,7 +9,7 @@ import { paint } from '../rules.ts';
 import { slab, star } from '../extras/models.ts';
 
 const at = (g, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => g.scale(sx, sy, sz).translate(x, y, z);
-const ball = (r, x, y, z, sx, sy, sz) => at(new THREE.SphereGeometry(r, 16, 12), x, y, z, sx, sy, sz);
+const ball = (r, x, y, z, sx?, sy?, sz?) => at(new THREE.SphereGeometry(r, 16, 12), x, y, z, sx, sy, sz);
 
 // parts in toon colours with an ink line around them
 export function sculpt(parts, line = 0.045) {
@@ -24,7 +24,7 @@ export function sculpt(parts, line = 0.045) {
 // The people of the story are monkes like everybody else: [monke, outfit], places in CHARS and FITS of core.js
 export const CAST = { hero: [0, 0], baron: [7, 4], nut: [4, 38], bolt: [2, 9] };
 // looks along +z. act(dt, state) moves it, see js/anim.js. gold: a statue of it
-export function monke(kind, gold) {
+export function monke(kind, gold?) {
   const [char, fit] = CAST[kind],
     g = new THREE.Group(),
     body = G.assets.body(char, fit),
@@ -90,7 +90,7 @@ const lathe = (pts, n = 24) =>
   );
 
 // the sculpted banana, as wide as a crate is. Any colour asks for the golden one
-export function banana(gold) {
+export function banana(gold?) {
   const o = G.assets.mesh(gold ? 'goldban' : 'banana', G.assets.BODY, line(0.04));
   o.scale.setScalar(0.75);
   o.rotation.z = 0.25;

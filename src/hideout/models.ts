@@ -28,7 +28,7 @@ const PI = Math.PI,
 need('shared', 'extra');
 
 // a box with soft edges
-const soft = (b, c, w, h, d, x, y, z, r = 0.12, turn, ink = 0.045) =>
+const soft = (b, c, w, h, d, x, y, z, r = 0.12, turn?, ink = 0.045) =>
   b.add(rounded(w, h, d, r), c, b.at(x, y, z, ...(turn || [0, 0, 0])), ink);
 // turned on a lathe: [radius, height] from the bottom up
 const turned = (b, c, l, x = 0, y = 0, z = 0, ink = 0.045, seg = 16) =>
@@ -54,13 +54,13 @@ function part(g, name, x, y, z, make) {
   return o;
 }
 // what shines by itself
-const lit = {};
-const light = (c, o) =>
+const lit: Record<string, any> = {};
+const light = (c, o?) =>
   (lit[c + (o || '')] ||= new THREE.MeshBasicMaterial({
     color: c,
     ...(o && { transparent: true, opacity: o, depthWrite: false }),
   }));
-function glow(g, name, geo, c, x, y, z, o) {
+function glow(g, name, geo, c, x, y, z, o?) {
   const q = new THREE.Mesh(geo, light(c, o));
   q.name = name;
   q.position.set(x, y, z);
@@ -1038,7 +1038,7 @@ const MAKE = {
   },
   neon(b, g) {
     soft(b, NAVY, 2.6, 1.4, 0.14, 0, 0, 0.07, 0.06);
-    const tube = (pts, mat, closed) =>
+    const tube = (pts, mat, closed?) =>
       shared(
         g,
         'glow',

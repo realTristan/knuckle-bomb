@@ -259,7 +259,7 @@ const party = (o, up, n = 30) => G.fx?.confetti?.(V(o.position.x, o.position.y +
 const word = (o, text, up, colour = '#ffcb1f') =>
   G.fx?.pop?.(text, V(o.position.x, o.position.y + up, o.position.z), 24, colour, true);
 // by: who pressed it, so only that one is thrown about. Nobody for a shot or a slap
-export function use(i, by) {
+export function use(i, by?) {
   const o = objs[i],
     u = o?.userData;
   if (!u || (G.time - u.t < 0.35 && G.time >= u.t)) {

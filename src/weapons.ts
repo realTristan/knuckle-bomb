@@ -643,7 +643,7 @@ function loose(p, k) {
   } // a click only: the crosshair says to hold
   return may(p) && shoot(p, aimOf(p, V()), D.aimX ? D.aimX(p, k) : +x.toFixed(2));
 }
-function shoot(p, d, x) {
+function shoot(p, d, x?) {
   const w = p.w,
     D = DEFS[w],
     k = state(p);

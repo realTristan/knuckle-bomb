@@ -24,7 +24,7 @@ export const SHAPE = {
 };
 
 // one banana: curved, tapered, a stem, a brown tip, a light line. `mark` is the band of a team
-const banana = (mark) =>
+const banana = (mark?) =>
   out(
     '<path d="M13.600 5.600 14.200 1.600 17.400 1.900 16.900 5.200z" fill="#a8741f"/>' +
       '<path d="M13.600 5.200 17 4.800C21 8 22.800 12.500 20.800 16.800 18 22.700 9 24 2.800 19.800L3.400 17.600C8.500 18 12 16.300 13.600 13 14.800 10.500 14.600 7.5 13.600 5.200z" fill="#ffcb1f"/>' +
@@ -45,7 +45,7 @@ const arrow = (turn) => {
   return turn ? `<g transform="rotate(${turn} 12 12)">${a}</g>` : a;
 };
 
-const MOUSE = (left, right, wheel) =>
+const MOUSE = (left?, right?, wheel?) =>
   out(
     '<rect x="4.5" y="2" width="15" height="20.5" rx="7.5" fill="#fff"/>' +
       (left ? '<path d="M4.500 10.500v-1A7.500 7.500 0 0 1 12 2v8.500z" fill="#ee2f78"/>' : '') +

@@ -67,7 +67,7 @@ const CHEER = [
 const SAD = { play: 'sad' };
 
 const $ = (s, r = document) => r.querySelector(s);
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

@@ -68,7 +68,7 @@ const keysDown = new Set(),
   hit = V(),
   plane = new THREE.Plane(V(0, 1, 0), 0);
 
-const el = (tag, cls, text) => {
+const el = (tag, cls?, text?) => {
   const e = document.createElement(tag);
   if (cls) {
     e.className = cls;
@@ -298,7 +298,7 @@ export function changed() {
 // ---------- the tray ----------
 const pictures = new Map(),
   queue = [];
-function card(inner, name, sub, f, on) {
+function card(inner, name, sub, f, on?) {
   const b = btn('dn-card', '', '', 'press', f);
   const face = el('span', 'dn-face');
   face.append(inner);

@@ -212,7 +212,7 @@ function shop(P, m, b, s, i) {
   const p = new Plan(s.n.toLowerCase()),
     X = (x) => (s.sx < 0 ? x : -1 - x),
     Z = (z) => (s.sz < 0 ? z : -1 - z);
-  const put = (x, y, z, c, o) => p.set(X(x), y, Z(z), c, o);
+  const put = (x, y, z, c, o?) => p.set(X(x), y, Z(z), c, o);
   for (let x = -27; x <= -15; x++) {
     for (let y = 0; y < 5; y++) {
       if (!(x >= -25 && x < -17 && y < 4)) {

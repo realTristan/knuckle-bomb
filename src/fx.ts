@@ -110,7 +110,7 @@ class Slots {
 
 // solid bits: cubes, sparks, bananas, muzzle stars
 class Bits extends Slots {
-  constructor(geo, mat, n, shadow) {
+  constructor(geo, mat, n, shadow?) {
     super(n, () => ({ p: V(), v: V(), r: V(), w: V(), from: V(), c: null, c2: null }));
     const m = (this.m = new THREE.InstancedMesh(geo, mat, n));
     m.frustumCulled = false;
@@ -393,7 +393,7 @@ class Soft extends Slots {
 
 // flat shapes with their own opacity: shock rings and floor splats
 class Flat extends Slots {
-  constructor(geo, n, order, map) {
+  constructor(geo, n, order, map?) {
     super(n, () => ({ p: V(), q: new THREE.Quaternion(), c: null, a: 0, s: 1 }));
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('tint', this.tint);

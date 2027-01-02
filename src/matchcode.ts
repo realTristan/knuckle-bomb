@@ -98,7 +98,7 @@ export async function copyText(text) {
 
 // the two lines in the match settings. use(code) says whether it could be taken
 export function field(mode, o, fixed, use) {
-  const el = (t, c, txt) => {
+  const el = (t, c?, txt?) => {
     const e = document.createElement(t);
     if (c) {
       e.className = c;

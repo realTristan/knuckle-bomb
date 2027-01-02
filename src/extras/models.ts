@@ -14,7 +14,7 @@ export const ball = (r, x = 1, y = 1, z = 1, d = 18) =>
 const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
 const cone = (r, h, n = 10) => new THREE.ConeGeometry(r, h, n);
 const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
-const torus = (r, t, n = 18, arc) => new THREE.TorusGeometry(r, t, 7, n, arc);
+const torus = (r, t, n = 18, arc?) => new THREE.TorusGeometry(r, t, 7, n, arc);
 // a box with its edges taken off
 export function slab(w, h, d, r = 0.08) {
   const s = new THREE.Shape(),
@@ -55,7 +55,7 @@ let mat;
 export const skin = () => (mat ||= toon());
 // one mesh with its outline from [geometry, colour, x, y, z] parts. gloss makes it shine
 const made = new Map();
-export function part(id, parts, gloss) {
+export function part(id, parts, gloss?) {
   let g = made.get(id);
   if (!g) {
     // a sixth value of 1: no ink round it. Small things lying on bigger ones (pupils, a mouth) turn into black smears with it

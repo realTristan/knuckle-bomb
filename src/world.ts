@@ -755,7 +755,7 @@ function scorch(m, id) {
   q.burnt++;
   writeColor(m, id);
 }
-function wake(m, q, wait) {
+function wake(m, q, wait?) {
   q.hitAt = now;
   q.wait = wait || m.wait;
   if (q.due) {
@@ -806,7 +806,7 @@ function drop(m, q) {
   return n;
 }
 // hit: a bit for every build that lost something. Then what stood on those
-function settle(m, hit, wait) {
+function settle(m, hit, wait?) {
   let n = 0;
   for (let round = 0; hit && round < 8; round++) {
     let more = 0;
@@ -1477,7 +1477,7 @@ function scan(x, y, z, r, h, step) {
     touchCell(p.h, y, r, d, dx, dz, step, x, z, -1, 0, 0, q, p.r);
   }
 }
-function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post, wide) {
+function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post?, wide?) {
   if (top - y <= step) {
     const need = top - y - (d / r) * STEP;
     if (need > lift) {
@@ -2229,7 +2229,7 @@ function clearLine(want, across, cell) {
 }
 // the nearest flat place inside the border with room for each of these vehicles
 function moveIn(m, list, inside) {
-  const out = {},
+  const out: Record<string, any> = {},
     taken = Object.entries(m.spots)
       .filter(([n, q]) => /^(buggy|tank|chopper)\d*$/.test(n) && inside(q))
       .map((e) => e[1]);

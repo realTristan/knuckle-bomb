@@ -118,7 +118,7 @@ function where(d, t, out) {
   const y = d.base + (d.kind == 2 ? k * 0.18 : 0);
   return out.set(tower.cx + Math.cos(a) * r, y, tower.cz + Math.sin(a) * r);
 }
-function build(seed, at) {
+function build(seed, at?) {
   drop();
   const f = rng(seed ^ 0x1a7a),
     map = G.world.map,

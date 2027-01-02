@@ -91,7 +91,7 @@ function make() {
       PAL.pink,
     ],
   ]);
-  const group = (parts, ink, over) => {
+  const group = (parts, ink, over?) => {
     const g = new THREE.Group(),
       body = new THREE.Mesh(parts.geo, over ? new THREE.MeshBasicMaterial({ color: PAL.pink }) : toon()),
       line = new THREE.Mesh(parts.ink, inkMat(ink));

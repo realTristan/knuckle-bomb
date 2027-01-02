@@ -3,7 +3,7 @@
 const GAP = 10,
   WAIT = 350,
   EDGE = 8;
-const el = (tag, name, text) => {
+const el = (tag, name, text?) => {
   const e = document.createElement(tag);
   e.className = name;
   if (text != null) {
@@ -51,7 +51,7 @@ function hideTip() {
   tipFor = null;
   tip.hidden = true;
 }
-function showTip(e, now) {
+function showTip(e, now?) {
   if (e === tipFor) {
     return;
   }

@@ -61,7 +61,7 @@ function step(d) {
   S.id = (i < 0 ? l.reduce((a, b) => (b.score > a.score ? b : a)) : l[(i + d + l.length) % l.length]).id;
   S.off = 0;
 }
-function follow(id) {
+function follow(id?) {
   if (!S.on) {
     S.snap = true;
   }

@@ -121,7 +121,7 @@ export function current(d, fits, t = new Date()) {
   return s;
 }
 // n more of ev (or, for a best single go, n in one go). Gives what is done now: { goal, kind, pay }, and the bonus as { bonus, pay }
-export function add(d, ev, n, fits, t) {
+export function add(d, ev, n, fits, t?) {
   const s = current(d, fits, t),
     out = [];
   for (const kind of ['d', 'w']) {

@@ -2,10 +2,10 @@
 // spent here, ui.js cleans the save, the net checks the numbers.
 // The place of a piece in ITEMS is saved and sent: add at the end, never move one.
 // w wide, d deep, h high, in metres. at: floor, rug (flat, under the others), wall, hang (from above)
-const floor = (k, n, cost, w, d, h, o) => ({ k, n, cost, w, d, h, at: 'floor', ...o });
+const floor = (k, n, cost, w, d, h, o?) => ({ k, n, cost, w, d, h, at: 'floor', ...o });
 const rug = (k, n, cost, w, d) => floor(k, n, cost, w, d, 0.08, { at: 'rug' });
-const wall = (k, n, cost, w, h, o) => floor(k, n, cost, w, 0.35, h, { at: 'wall', ...o });
-const hang = (k, n, cost, w, h, o) => floor(k, n, cost, w, w, h, { at: 'hang', ...o });
+const wall = (k, n, cost, w, h, o?) => floor(k, n, cost, w, 0.35, h, { at: 'wall', ...o });
+const hang = (k, n, cost, w, h, o?) => floor(k, n, cost, w, w, h, { at: 'hang', ...o });
 // cat 'trophy' is the second tab
 export const ITEMS = [
   floor('sofa', 'Sofa', 150, 3.4, 1.5, 1.6),
@@ -118,7 +118,7 @@ export function pieces(l) {
   return out;
 }
 const style = (v, l) => (Number.isInteger(v) && l[v] ? v : 0);
-export const look = (d) => ({ w: style(d?.w, WALLS), f: style(d?.f, FLOORS), p: pieces(d?.p) });
+export const look = (d?) => ({ w: style(d?.w, WALLS), f: style(d?.f, FLOORS), p: pieces(d?.p) });
 // anything in, a good save out
 export const clean = (d) => ({
   own: [...new Set(Array.isArray(d?.own) ? d.own : [])].filter((i) => priceOf(i) > 0),

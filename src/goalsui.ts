@@ -8,7 +8,7 @@ import * as goals from './goals.ts';
 import { calm } from './comfort.ts';
 import { icon } from './icons.ts';
 
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -18,7 +18,7 @@ const el = (t, c, txt) => {
   }
   return e;
 };
-const svg = (t, html, c) => {
+const svg = (t, html, c?) => {
   const e = el(t, c);
   e.innerHTML = html;
   return e;

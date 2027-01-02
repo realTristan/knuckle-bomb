@@ -22,7 +22,7 @@ let G,
   gone = 0,
   shown = false,
   followed = null;
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

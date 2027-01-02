@@ -75,7 +75,7 @@ const targets = [],
 const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
 const P = (id) => G.players.get(id);
 // without a place it is news for everybody, heard like my own
-const play = (n, p) => G.audio?.play?.(n, p ? { p } : { own: true });
+const play = (n, p?) => G.audio?.play?.(n, p ? { p } : { own: true });
 const standing = (p) => p.alive && !p.dummy;
 const broken = () => {
   let n = 0;
@@ -126,7 +126,7 @@ const group = (parent, x = 0, y = 0, z = 0) => {
   parent.add(g);
   return g;
 };
-function solid(parent, list, thin) {
+function solid(parent, list, thin?) {
   const g = paint(list),
     o = new THREE.Mesh(g.geo, M.mat);
   o.castShadow = true;

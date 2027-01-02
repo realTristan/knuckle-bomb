@@ -120,7 +120,7 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
   }
   return p;
 }
-const ball = (s, x, y0, z, r, c, open) => {
+const ball = (s, x, y0, z, r, c, open?) => {
   for (let i = -r; i <= r; i++) {
     for (let k = -r; k <= r; k++) {
       for (let j = 0; j <= r; j++) {

@@ -64,7 +64,7 @@ const stone = (x, y, z) => {
 };
 const log = (x, y, z) => WOOD[(y * 2 + ((x + z + 90) >> 2)) % 3],
   plank = (x, y, z) => WOOD[(x + z * 2 + 300) % 3];
-const box = (s, x, y, z, w, h, d, c, o) =>
+const box = (s, x, y, z, w, h, d, c, o?) =>
   s.fill(x, y, z, w, h, d, typeof c === 'function' ? (i, j, k) => c(x + i, y + j, z + k) : c, o);
 const cut = (s, x, y, z, w, h, d) => {
   for (let j = 0; j < h; j++) {
@@ -1146,7 +1146,7 @@ export function match() {
     fi = local(),
     we = local(),
     lamps = [];
-  const lamp = (v, c = LIGHT, k) => {
+  const lamp = (v, c = LIGHT, k?) => {
     v.c = c;
     if (k) {
       v.k = k;
@@ -1465,7 +1465,7 @@ export function match() {
     shelves,
     { cast: 1 },
   );
-  const blade = (b, c, a, l, w, h, bend) => {
+  const blade = (b, c, a, l, w, h, bend?) => {
     const x = Math.cos(a),
       z = Math.sin(a),
       q = new BufferGeometry(),

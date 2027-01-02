@@ -6,7 +6,7 @@ import { icon } from './icons.ts';
 import { paint } from './names.ts';
 
 const INK = '#1c1230';
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

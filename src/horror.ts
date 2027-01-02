@@ -310,7 +310,7 @@ function next() {
       .slice(0, 8),
   });
 }
-function begin(d, late) {
+function begin(d, late?) {
   Object.assign(D, {
     n: d.n,
     of: d.of,
@@ -708,7 +708,7 @@ function able(id, k, slack = 0) {
   );
 }
 // called for my own players. d: where they look. more: { i, q }
-function use(p, k, d, at = p.p, more) {
+function use(p, k, d?, at = p.p, more?) {
   if (!able(p.id, k)) {
     return false;
   }
@@ -744,7 +744,7 @@ function use(p, k, d, at = p.p, more) {
   return true;
 }
 // my own button, and it did nothing: a sound. Words only for what its tile does not show
-function press(p, k, d, at, more) {
+function press(p, k, d?, at?, more?) {
   if (use(p, k, d, at, more) || D.phase != 'hunt') {
     return;
   }

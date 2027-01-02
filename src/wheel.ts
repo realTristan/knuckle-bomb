@@ -67,7 +67,7 @@ const spots = [],
 const V = new THREE.Vector3(),
   O = new THREE.Vector3(),
   D = new THREE.Vector3();
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

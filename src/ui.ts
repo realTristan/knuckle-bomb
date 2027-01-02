@@ -81,7 +81,7 @@ const print = (t) => {
 };
 let secretT = 0;
 // the box as it is when nothing was typed: shut, behind its button, unless it stays open for another try
-function secretRest(open) {
+function secretRest(open?) {
   const f = $('.secret'),
     i = $('input', f);
   clearTimeout(secretT);
@@ -131,7 +131,7 @@ function cleanSave() {
   const yours = (v, list, kind) =>
     road.earned({ rank, won }, kind, v) ??
     (list == SKINS && ranks.tierOf(v) ? rank.best >= ranks.tierOf(v) : has(kind + ':' + v));
-  const part = (v, list, kind) =>
+  const part = (v, list, kind?) =>
     Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || yours(v, list, kind)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(
     (k) => typeof k === 'string' && Object.hasOwn(WEAPONS, k) && !WEAPONS[k].power && has('gun:' + k),
@@ -268,7 +268,7 @@ export const cap = (k) =>
       ? `<kbd class="m">${ico(k)}</kbd>`
       : `<kbd>${k}</kbd>`;
 
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -419,11 +419,11 @@ const SLOT = [0, 1, 2, 3],
   POW = 4;
 // one line of the settings with a slider, and one with a switch
 const tip = (t) => (t ? ` data-tip="${t}"` : '');
-const slide = (k, t) => {
+const slide = (k, t?) => {
   const [, n, a, b, s] = SLIDES.find((q) => q[0] == k);
   return `<label class="slide"${tip(t)}><span>${n}</span><input type="range" data-set="${k}" min="${a}" max="${b}" step="${s}"><output></output></label>`;
 };
-const tog = (k, n, t) =>
+const tog = (k, n, t?) =>
   `<label class="slide tog"${tip(t)}><span>${n}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
 const SECRET =
   '<form class="secret" hidden><input aria-label="Secret code" placeholder="Secret code" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></form><div class="allopen" hidden><span>All unlocked</span><button type="button" data-act="lockall" data-snd="press">Turn off</button></div>';
@@ -572,7 +572,7 @@ const HUD = `
 <div class="h-br box"><span id="wn"></span><div>${ico('car')}<b id="am"></b><b id="res" hidden></b></div></div>
 <div id="tab" class="box" hidden><h2></h2><div class="thead"><span>Monke</span><span>Kills</span><span>Deaths</span><span>Bananas</span></div><ol></ol></div>`;
 
-const E = {};
+const E: Record<string, any> = {};
 function build() {
   menu.innerHTML = HTML;
   hud.innerHTML = HUD;
@@ -1082,7 +1082,7 @@ function onScreen(s) {
     document.activeElement?.blur?.();
   }
 }
-const names = (but) =>
+const names = (but?) =>
   document.querySelectorAll('.myname').forEach((i) => {
     if (i != but) {
       i.value = G.save.data.name;
@@ -1468,7 +1468,7 @@ function along(tab, D) {
   return !!(b && b.offsetTop > a.offsetTop + 4 ? D[1] : D[0]);
 }
 // ---------- online ----------
-function joinNote(t, bad) {
+function joinNote(t, bad?) {
   // who you just blocked, when that also took you out of the room
   if (!bad && blk && !blk.ask && performance.now() < blk.t) {
     t = `Blocked ${blk.name}${t ? '. ' + t : ''}`;
@@ -2115,7 +2115,7 @@ function banButton(p) {
   b.onclick = () => setBlk({ ask: 1, id: p.id, name: p.name, at: performance.now() });
   return b;
 }
-function setBlk(s, back) {
+function setBlk(s, back?) {
   blk = s;
   const sec = $(`[data-s=${G.screen}]`, menu);
   for (const box of menu.querySelectorAll('.blk')) {
@@ -2365,7 +2365,7 @@ let early = false; // a banner said while this match was being set up
 let lbSig = '',
   lbShow = 0;
 // what has not changed for a while is dimmed, and lit again when it does
-const still = (e, sig, keep) => {
+const still = (e, sig, keep?) => {
   const now = performance.now();
   if (e._sig !== sig || keep) {
     e._sig = sig;
@@ -2831,7 +2831,7 @@ function done(k) {
 }
 // what splats besides weapons: a picture, and the words for when nobody did it
 const CAUSES = (() => {
-  const o = {},
+  const o: Record<string, any> = {},
     set = (ic, keys) => {
       for (const [k, n] of Object.entries(keys)) {
         o[k] = [ic, n];
@@ -2941,7 +2941,7 @@ function splat({ id, by, w, head }) {
     feed.shift().e.remove();
   }
 }
-function toast(t, c) {
+function toast(t, c?) {
   T(E.toast, String(t));
   E.toast.style.color = c || '';
   H(E.toast, false);
@@ -2993,7 +2993,7 @@ function banner(t, sub) {
   }
 }
 // the end of a match is near: who is about to win and the half minute are said once, the last seconds are counted
-let nearSaid = {},
+let nearSaid: Record<string, any> = {},
   nearSec = 0;
 function ending(on, left) {
   const sec = on && left > 0 && left <= 5 ? Math.ceil(left) : 0;

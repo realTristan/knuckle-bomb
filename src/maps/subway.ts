@@ -380,7 +380,7 @@ function shell(parts, edge, r) {
         const tint = [RED, MUSTARD, SKYBLUE, PINK][(r() * 4) | 0],
           own = q > 0 ? u > 46 : ax ? u < -61 : u > -66 && u < -45;
         const face = ax ? (q > 0 ? Math.PI : 0) : (-q * Math.PI) / 2,
-          hung = (name, y, out, c) => b.thing(name, ax ? u : at - q * out, y, ax ? at - q * out : u, face, 1.15, c);
+          hung = (name, y, out, c?) => b.thing(name, ax ? u : at - q * out, y, ax ? at - q * out : u, face, 1.15, c);
         if (!own) {
           hung('extra_frame', 2, 0.14, tint);
           hung('extra_portrait', 2.07, 0.22);
@@ -460,7 +460,7 @@ function toolbox(m, glow, shine) {
     loose = [],
     pools = new Batch(),
     bulbs = new Batch();
-  const post = (x, z, rad, h, y) => m.posts.push({ x, z, r: rad, h, y });
+  const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   const odd = (mesh, seed) => {
     flicker.push({ mesh, seed });
     return mesh;

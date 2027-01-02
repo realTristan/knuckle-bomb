@@ -166,7 +166,7 @@ export function died(d) {
 }
 
 // the puddles for somebody who comes later: where, and how old. With a list: lay those down
-export function puddles(l) {
+export function puddles(l?) {
   const s = G.zombies.s;
   if (!l) {
     return (s.puddles || []).map((q) => [...arr(q.p), +(G.time - q.at).toFixed(1)]);

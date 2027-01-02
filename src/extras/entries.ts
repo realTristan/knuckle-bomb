@@ -449,7 +449,7 @@ const BANG = [
 ];
 
 // fx: gives G.fx, left out where there is no world to throw things into (the locker)
-export function makeEntries(scene, fx) {
+export function makeEntries(scene, fx?) {
   const free = [],
     on = [];
   function make(i) {

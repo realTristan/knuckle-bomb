@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { unpack } from './unpack.ts';
 import { download } from './download.ts';
 
-const shapes = {},
+const shapes: Record<string, any> = {},
   groups = {};
 export const groupOf = (name) => name.slice(0, name.indexOf('_'));
 
@@ -19,7 +19,7 @@ export const need = (...names) =>
 export const here = (...names) => names.flat().every((g) => groups[g]?.done);
 
 async function load(g) {
-  let list = {},
+  let list: Record<string, any> = {},
     b = null;
   try {
     list = (await import(`./things/${g}.data.js`)).default;
@@ -158,7 +158,7 @@ export function geo(name, tint = '') {
   return q;
 }
 function dress(s, tint, [g, q]) {
-  const put = (k, a, n, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
+  const put = (k, a, n, norm?) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
   put('position', s.P, 3);
   put('normal', s.N, 3);
   put('color', painted(s, tint), 3);

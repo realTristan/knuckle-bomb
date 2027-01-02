@@ -12,7 +12,7 @@ const at = (o, x = 0, y = 0, z = 0) => {
   o.position.set(x, y, z);
   return o;
 };
-const named = (o, name, x, y, z) => {
+const named = (o, name, x?, y?, z?) => {
   o.name = name;
   return at(o, x, y, z);
 };

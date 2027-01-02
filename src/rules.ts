@@ -725,7 +725,7 @@ function cheer(p, k, d, revenge, bounty, more, even) {
   // the words keep their size on screen, so far away they need more room between them
   const gap = Math.max(0.75, G.cam.position.distanceTo(over(d.p, 3)) * 0.085);
   let y = 2.8 + gap;
-  const line = (txt, size, colour, big) => {
+  const line = (txt, size, colour, big?) => {
     say(txt, over(d.p, y), size, colour, big);
     y += gap;
   };

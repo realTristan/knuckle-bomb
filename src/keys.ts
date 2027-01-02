@@ -36,11 +36,11 @@ const CODE =
   /^(Mouse[0-4]|Key[A-OQ-SU-Z]|Digit\d|Numpad[A-Za-z0-9]{1,8}|(Shift|Control|Alt)(Left|Right)|Space|Enter|Tab|CapsLock|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|IntlBackslash|Semicolon|Quote|Comma|Period|Slash|Backspace|Insert|Delete|Home|End|PageUp|PageDown)$/;
 export const fits = (code) => CODE.test(code);
 
-const NONE = {},
+const NONE: Record<string, any> = {},
   saved = () => G.save.data.set.keys || NONE;
 // a good map out of anything: only what differs from the start, and no key twice
 export function clean(k) {
-  const out = {},
+  const out: Record<string, any> = {},
     used = new Set();
   for (const [a, , def] of ACTIONS) {
     const c = typeof k?.[a] === 'string' && fits(k[a]) ? k[a] : def;
@@ -64,7 +64,7 @@ function table() {
   seen = k;
   const bound = Object.fromEntries(ACTIONS.map(([a, , def]) => [a, k[a] || def])),
     taken = new Set(Object.values(bound));
-  const codes = {},
+  const codes: Record<string, any> = {},
     by = {};
   for (const [a] of ACTIONS) {
     codes[a] = [bound[a], ...(ALSO[a] || []).filter((c) => !taken.has(c))];

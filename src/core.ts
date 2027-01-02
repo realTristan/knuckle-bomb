@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Game } from './types/game.ts';
 import a from './guns/a.names.ts';
 import b from './guns/b.names.ts';
 import c from './guns/c.names.ts';
@@ -36,9 +37,9 @@ export const PAL = {
   cyan: '#4be1ff',
   cream: '#fff6e6',
 };
-const L = {};
+const L: Record<string, any> = {};
 // G is the whole game. Modules hang their public functions on it: G.world, G.fx, G.audio...
-export const G = {
+export const G: Game = {
   V,
   PAL,
   me: 'me',
@@ -375,7 +376,7 @@ Object.assign(WEAPONS, packI);
 export const GUNS = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].power);
 // the skin on one gun. Those without one of their own take the one picked last. One this page does not know is plain
 // the saw of the monster in Horror is always the plain one
-export const skinOf = (l, w) => {
+export const skinOf = (l, w?) => {
   if (w == 'chainsaw' && G.horror?.on) {
     return 0;
   }

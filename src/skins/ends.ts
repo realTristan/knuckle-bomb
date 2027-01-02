@@ -250,7 +250,7 @@ const hue = (c) => {
   }
   return k;
 };
-function many(geo, mat, n, tinted) {
+function many(geo, mat, n, tinted?) {
   const o = new THREE.InstancedMesh(geo, mat, n);
   o.frustumCulled = false;
   o.count = 0;
@@ -301,9 +301,9 @@ function propM(name, m, c) {
 }
 const sizes = V();
 // q: turned like this, sx sy sz: how big, c: colour it is multiplied with
-const propQ = (name, p, q, sx, sy, sz, c) =>
+const propQ = (name, p, q, sx, sy, sz, c?) =>
   propM(name, M.compose(p, q, sizes.set(max(sx, 0.0001), max(sy, 0.0001), max(sz, 0.0001))), c);
-const prop = (name, x, y, z, rx, ry, rz, s, c) =>
+const prop = (name, x, y, z, rx, ry, rz, s, c?) =>
   propQ(name, R.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), s, s, s, c);
 // a glowing stick from a to b
 function stick(a, b, w, h, c) {
@@ -342,7 +342,7 @@ export const stage = (scene) => scene.add(root);
 
 // ---------- materials for the outline of a monke in a show, and for a second copy of it
 const slots = [];
-function outline(u) {
+function outline(u?) {
   const m = inkMat(0.024),
     own = m.userData.u;
   tools.fadeable(m, own, 'monkeink');
@@ -377,7 +377,7 @@ export function init(g, t) {
   MAT = toon();
   INKS = inkMat(0.009);
   // baked meshes keep colours as square roots, with an alpha. Same here, so that they all share one program
-  const own = (name, parts, glow) => {
+  const own = (name, parts, glow?) => {
     const { geo, ink } = tools.paint(parts),
       c = geo.attributes.color,
       a = new Float32Array(c.count * 4).fill(1);
@@ -4476,7 +4476,7 @@ const ENDS = {
   },
 };
 // for js/audio.js, which plays them as end_hole and so on
-export const SOUNDS = {};
+export const SOUNDS: Record<string, any> = {};
 for (const k in ENDS) {
   SOUNDS['end_' + k] = { sound: ENDS[k].sound, limits: { lim: [0.12, 3], loud: ENDS[k].loud, reach: 22, prio: 2.6 } };
 }

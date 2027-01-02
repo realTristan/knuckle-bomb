@@ -205,7 +205,7 @@ function setGun(w, skin) {
   hold.add(flash);
 }
 // the glove gun without its fist, for while the fist is away
-const stubs = {};
+const stubs: Record<string, any> = {};
 function stub(g) {
   if (stubs[g.uuid]) {
     return stubs[g.uuid];

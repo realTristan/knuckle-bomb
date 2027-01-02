@@ -7,7 +7,7 @@ const at = (o, x = 0, y = 0, z = 0) => {
   o.position.set(x, y, z);
   return o;
 };
-const named = (o, name, x, y, z) => {
+const named = (o, name, x?, y?, z?) => {
   o.name = name;
   return at(o, x, y, z);
 };
@@ -67,7 +67,7 @@ const halo = (r, colour) =>
       side: THREE.FrontSide,
     }),
   );
-const disc = (r, colour, frag, o) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), shade(frag, colour, o));
+const disc = (r, colour, frag, o?) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), shade(frag, colour, o));
 const ring = (r, t, colour) => new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, 56).rotateX(Math.PI / 2), glow(colour));
 
 const soft = (m, a) => {

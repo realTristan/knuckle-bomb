@@ -304,7 +304,7 @@ function build() {
 
 // ---------- the host ----------
 const packed = () => drops.map((d) => [d.n, +d.x.toFixed(2), +d.y.toFixed(2), +d.z.toFixed(2), d.heal ? 1 : 0]);
-function say(got) {
+function say(got?) {
   G.send('zstock', { c: stock.map((n) => Math.min(9, n)), l: packed(), ...(got && { got }) });
 }
 const dryHuman = () => [...need].some(([id, v]) => v == 2 && G.players.get(id) && !G.players.get(id).bot);

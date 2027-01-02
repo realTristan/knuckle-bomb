@@ -49,7 +49,7 @@ let time = DUR,
 
 // a flat shape over the whole screen: colour and cover, in the middle and at the edge. behind: drawn before the head, which is
 // not see-through, so this must not count as see-through either
-function veil(order, behind) {
+function veil(order, behind?) {
   const u = { c: { value: new THREE.Color() }, e: { value: new THREE.Color() }, a: { value: new THREE.Vector2(1, 1) } };
   const o = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
@@ -164,7 +164,7 @@ export function stop() {
   reveal = false;
 }
 export const busy = () => time < DUR;
-export function show(on, own) {
+export function show(on, own?) {
   if (on && !reveal) {
     since = 0;
     box = null;

@@ -56,7 +56,7 @@ export async function unpack(code) {
 }
 
 let G, panel, opener;
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

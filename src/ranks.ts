@@ -32,7 +32,7 @@ const tier = (pts) => {
   return i;
 };
 // rank index -> the skin only that rank gives. A skin says so with tier
-export const SKINS = {};
+export const SKINS: Record<string, any> = {};
 ALL.forEach((s, i) => {
   if (s.tier) {
     SKINS[s.tier] = i;

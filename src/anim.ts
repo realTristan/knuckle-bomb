@@ -768,7 +768,7 @@ export function makeAnim(body) {
   body.add(hold, hold2);
   body.rotation.order = 'YXZ';
   // measure the rig once
-  const rest = {};
+  const rest: Record<string, any> = {};
   for (const k in B) {
     rest[k] = B[k].position.clone();
   }

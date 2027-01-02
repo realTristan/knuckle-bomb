@@ -67,7 +67,7 @@ const make = (c, html = '') => {
 };
 
 // big news of a run, one after the other, so that none writes over another
-export function say(t, sub) {
+export function say(t, sub?) {
   lines.push([t, sub]);
   tell();
 }
@@ -425,7 +425,7 @@ const rest = () => {
     hide(E.arrows[i], true);
   }
 };
-function mark(p, friend, place, job) {
+function mark(p, friend, place?, job?) {
   if (used >= ARROWS) {
     return;
   }

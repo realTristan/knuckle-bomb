@@ -244,7 +244,7 @@ async function openTab(kind, code, on, game) {
   let me = null,
     shut = false,
     buf = [];
-  const post = (k, s, to) => {
+  const post = (k, s?, to?) => {
     if (!shut) {
       ch.postMessage({ f: id, k, s, to });
     }

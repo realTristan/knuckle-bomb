@@ -56,7 +56,7 @@ let gl, scene, cam;
 // G.quality = 'auto' | 'low' | 'high'. Auto makes the picture a little less sharp when frames come late, and
 // steps down a ladder of detail (js/pace.js) when that does not help. G.low says whether low detail is on.
 // This computer remembers where it got to.
-const remember = (key, v) => {
+const remember = (key, v?) => {
   try {
     return v === undefined ? +localStorage.getItem(key) || 0 : localStorage.setItem(key, v);
   } catch {
@@ -125,7 +125,7 @@ Object.defineProperty(G, 'quality', {
 let resized = 1,
   sizeT = 0;
 // forget the last frames. A trial that was running is undone, so the picture may need its old size back
-function settle(k) {
+function settle(k?) {
   pace.rest(k);
   if (gl && G.dpr != sharp()) {
     resized = 1;
@@ -145,7 +145,7 @@ function size() {
 }
 
 // ---------- game flow ----------
-const errs = {};
+const errs: Record<string, any> = {};
 const guard = (n, f, ...a) => {
   try {
     return M[n]?.[f]?.(G, ...a);
@@ -359,7 +359,7 @@ const uncover = () => {
   document.getElementById('bootsay')?.remove();
   document.getElementById('bootbar').hidden = false;
 };
-const sorry = (go) => window.KB_SAY('Could not load the game', 'Check your connection.', { go });
+const sorry = (go?) => window.KB_SAY('Could not load the game', 'Check your connection.', { go });
 // pressed Play before everything arrived: keep the last wish, show the bar
 let wish = null,
   failed = false,

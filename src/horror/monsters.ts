@@ -110,7 +110,7 @@ export function watched(D, m) {
   return false;
 }
 // where the Stalker steps to: a place nobody can see, as near to where it wants to be as there is
-export function aimStep(D, p, aim, front) {
+export function aimStep(D, p, aim, front?) {
   const W = G.world,
     who = G.horror.runners().filter((q) => q.alive);
   let best = null,

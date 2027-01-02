@@ -20,7 +20,7 @@ let G,
 // host: how far each one has gone, and where they were, to know who played
 const walked = new Map(),
   was = new Map();
-const got = {},
+const got: Record<string, any> = {},
   team = new Map(),
   score = [0, 0],
   TEAMC = ['#2f8bff', '#ff8a1e'],

@@ -20,7 +20,7 @@ const PARTS = [
   ['pet', 'Pets'],
   ['kit', 'Kits'],
 ];
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

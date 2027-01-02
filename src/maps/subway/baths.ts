@@ -331,7 +331,7 @@ export default {
       draw(k);
       return k.mesh(mat, mat == mats.decor);
     };
-    const on = (hold, draw, mat) => hang(made(draw, mat), hold);
+    const on = (hold, draw, mat?) => hang(made(draw, mat), hold);
     const { x0, z0, x1, z1 } = POOL,
       [hx, hz] = SPRING;
 

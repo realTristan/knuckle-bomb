@@ -225,7 +225,7 @@ function build(kind) {
     K = KINDS[kind],
     g = new THREE.Group(),
     m = { mat: toon(), ink: A.INK };
-  const part = (k, parent, p) => {
+  const part = (k, parent, p?) => {
     const o = A.mesh(k, m.mat, m.ink);
     if (p) {
       o.position.set(...p);
@@ -502,7 +502,7 @@ function label(p) {
   );
   return d ? { text: title(d.kind) + ' back in ' + Math.max(1, Math.ceil(d.backAt - now)), key: '' } : null;
 }
-function ask(p, call) {
+function ask(p, call?) {
   if (!p?.alive || of(p.id) || why(p)) {
     return false;
   }
@@ -548,7 +548,7 @@ function freeSpot(v, p) {
   return V(v.p.x, v.p.y + v.K.h + 0.2, v.p.z);
 }
 // out of a boat: the nearest dry place, if there is one
-function shore(v, p) {
+function shore(v, p?) {
   const s = p?.scale || 1;
   for (let d = 1.8; d < 6.5; d += 0.6) {
     for (let i = 0; i < 16; i++) {
@@ -2679,7 +2679,7 @@ function boom(s, h) {
 }
 
 // ---------- looks ----------
-function dust(v, n, wheels) {
+function dust(v, n, wheels?) {
   for (let i = 0; i < n; i++) {
     const q = rr(0, TAU);
     ahead(v.yaw, a1);

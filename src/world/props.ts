@@ -62,7 +62,7 @@ const A = V(),
 
 const light = (q) => !q.K.r;
 const centre = (q, out = V()) => out.set(q.x, q.y + q.K.h / 2, q.z);
-const play = (n, p, o) => G.audio?.play?.(n, { p, ...o });
+const play = (n, p, o?) => G.audio?.play?.(n, { p, ...o });
 const fromHost = (from) => from === G.me || G.net?.hostId == null || !!G.net.rules?.(from);
 const runs = () => G.isHost && !G.net?.settling;
 
@@ -577,7 +577,7 @@ function flare(q, dt) {
 }
 
 // ---------- loose things that only roll about ----------
-function kick(q, vx, vy, vz, quiet) {
+function kick(q, vx, vy, vz, quiet?) {
   const o = q.o;
   o.v.x += vx;
   o.v.y = Math.max(o.v.y, vy);

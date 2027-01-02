@@ -228,7 +228,7 @@ export function match() {
   );
   board.fill(14, 5, 19, 13, 1, 1, '#8d5a3a');
   const yard = new Plan('yard');
-  const can = (x, y, z, c, d, long) =>
+  const can = (x, y, z, c, d, long?) =>
     yard.fill(x, y, z, long ? 6 : 3, 3, long ? 3 : 6, (i, j, k) => ((long ? i : k) % 2 ? c : d));
   can(15, 0, -22, '#2f6df6', '#4a82f8');
   can(18, 0, -22, '#ff8a1e', '#ffa047');

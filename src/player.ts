@@ -81,7 +81,7 @@ const prev = V(),
   grabV = V(),
   tmp = V(),
   dir = V();
-const a = {}; // everything that is cleared on spawn
+const a: Record<string, any> = {}; // everything that is cleared on spawn
 function clean() {
   Object.assign(a, {
     acc: 0,

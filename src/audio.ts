@@ -155,7 +155,7 @@ function build(ctx) {
 }
 
 // ---------- voices
-function release(v, fade) {
+function release(v, fade?) {
   const i = X.voices.indexOf(v);
   if (i < 0) {
     return;
@@ -192,7 +192,7 @@ function sweep() {
     }
   }
 }
-function voice(name, vol, pan, cutoff, pitch, bus, dur) {
+function voice(name, vol, pan, cutoff, pitch, bus, dur?) {
   const c = X.ctx,
     v = {
       name,
@@ -535,7 +535,7 @@ const COMMON = [
   seen = new Set();
 let pulse = 0,
   rest = 0; // a slow computer rests longer in between
-function soon(name, skin, all) {
+function soon(name, skin, all?) {
   const key = name + '|' + skin + (all ? '*' : '');
   if (!SHOTS[name] || seen.has(key)) {
     return;
@@ -1981,7 +1981,7 @@ function bar(s, t) {
   if (G.mode == 'horror' && G.phase == 'play') {
     return horrorBar(s, o, tone, noise, fear());
   }
-  const play = (type, f, d, v, x) => tone(type, f, f, d, v, x ? { ...o, ...x } : o);
+  const play = (type, f, d, v, x?) => tone(type, f, f, d, v, x ? { ...o, ...x } : o);
   if (menu) {
     // hype before the fight: a stomping beat, a bouncing bass and a hook. In a lobby it never lets go
     const room = !!G.net?.room,

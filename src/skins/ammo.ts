@@ -1183,7 +1183,7 @@ export function dye(n) {
 export const dyeing = () => now;
 export const ammoOf = (s, w) => (AMMO[s] ? s + (KEEP.has(w) ? OWN : 0) : 0);
 // its line in LIST, or null. loud: also for weapons that keep their colours
-export const ammo = (loud) => (loud ? e : pal);
+export const ammo = (loud?) => (loud ? e : pal);
 
 // the colour of an effect in the colours of the skin. Light stays light and dark stays dark, ink stays ink
 const C = [0, 0, 0],

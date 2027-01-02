@@ -21,7 +21,7 @@ function stack(s, x0, z0, w, d, h, seed, sides = '') {
     L = along ? w : d,
     D = along ? d : w,
     high = typeof h === 'function' ? h : () => h;
-  const put = (u, y, v, c, o) => (along ? s.set(x0 + u, y, z0 + v, c, o) : s.set(x0 + v, y, z0 + u, c, o));
+  const put = (u, y, v, c, o?) => (along ? s.set(x0 + u, y, z0 + v, c, o) : s.set(x0 + v, y, z0 + u, c, o));
   for (let y = 0; y < 12; y++) {
     for (let u = 0, i = 0; u < L; i++) {
       let len = 4 + (hash(seed, y * 31 + i) < 0.5 ? 1 : 0) - (!i && y % 2 ? 2 : 0);

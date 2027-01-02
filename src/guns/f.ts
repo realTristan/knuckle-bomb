@@ -652,7 +652,7 @@ const STRIPS = [
   ['#ffd3e4', 2.08, 2.38],
 ];
 // rings of n points each, joined up
-function sleeve(n, closed) {
+function sleeve(n, closed?) {
   const I = [],
     T = k.THREE;
   for (let i = 0; i < SEG; i++) {

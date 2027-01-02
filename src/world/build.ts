@@ -47,7 +47,7 @@ export class Plan {
   del(x, y, z) {
     this.cells.delete(x + ',' + y + ',' + z);
   }
-  fill(x, y, z, w, h, d, c, o) {
+  fill(x, y, z, w, h, d, c, o?) {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < d; k++) {
         for (let i = 0; i < w; i++) {
@@ -258,7 +258,7 @@ export class Batch {
       C = painted(s, tint),
       base = this.p.length / 3,
       kb = this.q.length / 3;
-    const put = (to, P, k, move) => {
+    const put = (to, P, k, move?) => {
       for (let i = 0; i < P.length; i += 3) {
         const a = P[i] * k,
           b = P[i + 1] * k,
@@ -283,7 +283,7 @@ export class Batch {
     (this.g ||= []).push([base, s.G]);
     return this;
   }
-  mesh(mat, cast) {
+  mesh(mat, cast?) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
@@ -345,7 +345,7 @@ export class Batch {
   }
 }
 // a sculpted thing of its own, for what moves. All of one name and tint share their shape
-export function thing(name, tint, cast = true) {
+export function thing(name, tint?, cast = true) {
   const [g, q] = geo(name, tint),
     o = new THREE.Mesh(g, mats.decor);
   o.castShadow = cast;
@@ -354,7 +354,7 @@ export function thing(name, tint, cast = true) {
   return o;
 }
 // the same thing in many places, drawn at once. list: [x, y, z, yaw, size]. Better than a Batch from about 20 on
-export function crowd(name, list, tint) {
+export function crowd(name, list, tint?) {
   const pair = geo(name, tint).map((g, i) => new THREE.InstancedMesh(g, i ? mats.ink : mats.decor, list.length)),
     [o, line] = pair;
   const m = new THREE.Matrix4(),
@@ -462,7 +462,7 @@ export function land(b, hx, hz, c4 = ['#f2dcc0', '#f7e3c4', '#e3bd92', '#d9ae82'
 
 // ------------------------------------------------------------------ materials
 
-export const mats = {},
+export const mats: Record<string, any> = {},
   U = {
     ice: { value: 0 },
     land: { value: new THREE.Vector4(41, 41, 12, 0) },
@@ -619,7 +619,7 @@ export const fix = (m, x, y, z, w, h, d) => {
     }
   }
 };
-export const spot = (x, y, z, yaw) => {
+export const spot = (x, y, z, yaw?) => {
   const v = V(x, y, z);
   v.yaw = yaw ?? Math.atan2(x, z);
   return v;
@@ -640,7 +640,7 @@ export function container(s, x, z, c, c2) {
 }
 export const stripe = (i) => (i % 2 ? INK : YEL);
 // a container anywhere, also lying the other way
-export function can(s, x, y, z, c, c2, long) {
+export function can(s, x, y, z, c, c2, long?) {
   s.fill(x, y, z, long ? 6 : 3, 3, long ? 3 : 6, (i, j, k) => ((long ? i : k) % 2 ? c : c2));
 }
 // like Plan.ramp, but from any height y on, with `under` blocks below it
@@ -668,7 +668,8 @@ export function hull(s, o) {
   const L = o.len >> 1,
     W = o.wide >> 1,
     half = (u) => Math.round(W * o.shape(u / L));
-  const put = (u, y, v, c, q) => (o.along == 'x' ? s.set(o.x + u, y, o.z + v, c, q) : s.set(o.x + v, y, o.z + u, c, q));
+  const put = (u, y, v, c, q?) =>
+    o.along == 'x' ? s.set(o.x + u, y, o.z + v, c, q) : s.set(o.x + v, y, o.z + u, c, q);
   const del = (u, y, v) => (o.along == 'x' ? s.del(o.x + u, y, o.z + v) : s.del(o.x + v, y, o.z + u));
   for (let u = -L; u <= L; u++) {
     const h = half(u),
@@ -687,7 +688,7 @@ export function hull(s, o) {
       }
     }
   }
-  const fill = (u, y, v, a, h, b, c, q) => {
+  const fill = (u, y, v, a, h, b, c, q?) => {
     for (let j = 0; j < h; j++) {
       for (let k = 0; k < b; k++) {
         for (let i = 0; i < a; i++) {

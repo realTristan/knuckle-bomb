@@ -588,7 +588,7 @@ function wander(p, b, k, test, secs) {
   }
 }
 // the nearest power up that is worth it. Where to stand for it
-function powerFor(p, far, only) {
+function powerFor(p, far, only?) {
   let best = null;
   for (const o of G.powers?.items.values() || []) {
     if (G.time < o.at || (only && o.k != only) || (o.k == 'heal' && p.hp > p.maxHp - 30) || G.powers.has(p, o.k)) {

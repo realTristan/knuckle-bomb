@@ -404,7 +404,7 @@ export default {
       lit++;
       to.add(bulb.clone(), c, to.at(x, y, z));
     };
-    const string = (a, e, sag, n, to) => {
+    const string = (a, e, sag, n, to?) => {
       b.rope(INK, 0.025, a, e, sag, 6);
       for (let i = 1; i < n; i++) {
         const t = i / n;
@@ -546,7 +546,7 @@ export default {
     post(89.6, -2.5, 0.25, 4);
 
     // ---------- the bumper cars, where they stopped
-    const car = (x, z, yaw, c, flip) => {
+    const car = (x, z, yaw, c, flip?) => {
       // its parts are turned and set down together, into the batch of everything else
       const M = new Matrix4()
         .makeRotationFromEuler(new Euler(0, yaw, flip ? 2.6 : 0, 'YXZ'))

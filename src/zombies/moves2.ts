@@ -218,7 +218,7 @@ export function dead(z) {
 }
 
 // ---------- thrown things ----------
-function lobbed(k, from, to, t, by) {
+function lobbed(k, from, to, t, by?) {
   G.send('zlob', { k, p: round(from), aim: round(to), t: +t.toFixed(2), ...(by != null && { by }) });
 }
 // at where somebody will be, if they stay on their way

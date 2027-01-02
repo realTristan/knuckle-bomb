@@ -81,7 +81,7 @@ const gunName = (n) => WEAPONS[gunAt(n)]?.n || '';
 const melee = (w) => w == 'glove' || !!MORE[w]?.melee;
 const count = (n) => (Number.isInteger(n) ? Math.max(0, Math.min(TOP, n)) : 0);
 const oneOf = (l) => l[(Math.random() * l.length) | 0];
-const bestStep = (not) => {
+const bestStep = (not?) => {
   let top = 0;
   for (const p of X.people()) {
     if (p.id != not) {
@@ -121,7 +121,7 @@ function leader() {
 }
 
 // ---------- host ----------
-function move(a, n, k, b) {
+function move(a, n, k, b?) {
   n = count(n);
   if (n != stepOf(a)) {
     X.send('cstep', { a, n, k, b });

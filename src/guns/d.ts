@@ -75,7 +75,7 @@ function part(g, key, size = 1, x = 0, y = 0, z = 0) {
   g.add(m);
   return m;
 }
-const mats = {};
+const mats: Record<string, any> = {};
 const glass = (c, opacity) =>
   (mats[c + opacity] ||= new k.THREE.MeshBasicMaterial({
     color: c,
@@ -2662,7 +2662,7 @@ function slip(s) {
   k.burst(k.spark, s.p, 6, 6, 6, () => ({ c: '#ffcf1f' }));
   vanish(s, 'peel');
 }
-function gone(s, shot) {
+function gone(s, shot?) {
   k.sound('parents_nag', s.p, { pitch: 0.5, vol: 0.7 });
   k.puff(s.p, { s: 0.45, c: '#ffffff', c2: '#cfe3ef', life: 0.25 });
   shot ? vanish(s, 'parents') : k.drop(s);

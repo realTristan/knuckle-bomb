@@ -9,7 +9,7 @@ import { use } from './rewards.ts';
 import * as trophies from './trophies.ts';
 const { TROPHIES, MODE_NAMES } = trophies;
 
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;

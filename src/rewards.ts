@@ -15,7 +15,7 @@ import { icon as drawn } from './icons.ts';
 
 let G,
   E = {};
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -69,7 +69,7 @@ const keyOf = (x) =>
         : x.kind == 'power'
           ? 'pow:' + x.key
           : `gun:${x.key}:0`;
-function art(x, w = 232, big) {
+function art(x, w = 232, big?) {
   if (x.kind == 'tag') {
     const e = el('span', 'pic sample'),
       t = el('span', '', G.save.data.name);
@@ -154,7 +154,7 @@ let cards = [],
   seen = null,
   glide = 0,
   drag = null;
-export function open(id) {
+export function open(id?) {
   target = id || null;
   G.setScreen('road');
 }
@@ -289,7 +289,7 @@ function draw(c) {
   }
   c.key = key;
 }
-function centre(c, smooth) {
+function centre(c, smooth?) {
   glide = 0;
   E.rail.scrollTo({
     left: c.li.offsetLeft + c.li.offsetWidth / 2 - E.rail.clientWidth / 2,

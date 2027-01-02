@@ -192,7 +192,7 @@ export const find = (id) => items().find((x) => x.id == id);
 
 // ---------- what you have ----------
 // the one place that answers whether something is yours
-export const owns = (kind, key, gun) => {
+export const owns = (kind, key, gun?) => {
   const d = G.save.data,
     tier = kind == 'skin' && tierOf(key);
   // the gold finish belongs to one gun at a time, and only its splats give it
@@ -207,13 +207,13 @@ export const owns = (kind, key, gun) => {
   return tier ? (d.rank?.best | 0) >= tier : d.all === true || d.own.includes(kind + ':' + key); // the secret code opens no rank skin
 };
 export const skinName = (i) => SKINS[i]?.[0];
-export const owned = (kind, all) =>
+export const owned = (kind, all?) =>
   (kind == 'power'
     ? Object.keys(POWERS)
     : Object.keys(WEAPONS).filter((k) => !WEAPONS[k].power == (kind == 'gun'))
   ).filter((k) => all || owns(kind, k));
 // the streak items the banana meter may hand you: yours, less those switched off in the locker
-export const streaks = (all) => {
+export const streaks = (all?) => {
   const l = owned('streak', all),
     on = l.filter((k) => !G.save.data.streaksOff?.includes(k));
   return on.length ? on : l;

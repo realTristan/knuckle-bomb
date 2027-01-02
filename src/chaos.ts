@@ -25,8 +25,8 @@ const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
 const fromHost = (from) => from === G.me || G.net?.hostId == null || from === G.net.hostId;
 const edge = (k, gap = 0) => (G.world?.bounds?.[k] || 33) - gap;
 const topAt = (x, z) => (G.world?.ground ? G.world.ground(x, z, 200) : 0);
-const ui = (t, sub) => G.ui?.banner?.(t, sub);
-const sound = (n, p, pitch) => G.audio?.play?.(n, p ? { p, pitch } : { own: 1, pitch });
+const ui = (t, sub?) => G.ui?.banner?.(t, sub);
+const sound = (n, p?, pitch?) => G.audio?.play?.(n, p ? { p, pitch } : { own: 1, pitch });
 // throw a monke up, off the ground at once or its own legs would cancel it
 const hop = (p, v) => {
   p.v.y = Math.max(p.v.y, v);
@@ -196,7 +196,7 @@ function hide(m) {
 // Each item: t when it lands, x z where. A marker grows on the ground first, so you can step away.
 const FALL = 1.5,
   MARK = 2.1;
-function planFall(a, n, from, to, far) {
+function planFall(a, n, from, to, far?) {
   const r = rng(a.s),
     hx = edge('x', 3),
     hz = edge('z', 3);

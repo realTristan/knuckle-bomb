@@ -567,7 +567,7 @@ export function init() {
   };
 }
 // what the host's setting brings. A mission looks the same on every try
-function roll(not) {
+function roll(not?) {
   const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
   return want == 'mix' ? draw(G.mapId, G.world?.map, G.mode, not) : want;
 }

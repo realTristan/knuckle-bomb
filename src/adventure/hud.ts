@@ -6,7 +6,7 @@ import { icon } from '../icons.ts';
 
 const HEART = icon('heart', '');
 const ARROW = icon('right', '', '#ffcb1f');
-const el = (t, c, txt) => {
+const el = (t, c, txt?) => {
   const e = document.createElement(t);
   e.className = c;
   if (txt != null) {

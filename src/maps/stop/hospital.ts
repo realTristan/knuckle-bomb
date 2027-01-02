@@ -301,7 +301,7 @@ export default {
       root.add(o);
     };
     // what stands on the blocks of the house, and goes with them
-    const on = (hold, draw, mat) => hang(made(draw, mat), hold);
+    const on = (hold, draw, mat?) => hang(made(draw, mat), hold);
 
     // ---------- the ground
     flat(g, TAR, 43, 17.6, 69.5, 54.4, 0.026);

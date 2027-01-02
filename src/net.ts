@@ -353,7 +353,7 @@ async function takeSeat() {
 }
 function listeners(s) {
   const is =
-    (f, any) =>
+    (f, any?) =>
     (...a) => {
       if (S === s && s.tr && (any || !s.early)) {
         f(...a);
@@ -820,7 +820,7 @@ function admit(p) {
   S.tr.send(frame(null, [['init', { world: G.world?.state?.() ?? null, mods: collect() }]]), p.id);
   S.waiting = false;
 }
-function add(p, say) {
+function add(p, say?) {
   if (p.hi.view) {
     return;
   }
@@ -910,7 +910,7 @@ function giveBack(p, o) {
 // what other modules want a late joiner to know. rules and chaos first, they set the clock
 const SNAP = ['cup', 'rules', 'chaos', 'vehicles', 'weapons', 'powers', 'props', 'den'];
 function collect() {
-  const o = {};
+  const o: Record<string, any> = {};
   for (const k of SNAP) {
     try {
       const v = G[k]?.snapshot?.();
@@ -1489,7 +1489,7 @@ function close() {
   }
   return false;
 }
-function pump(force) {
+function pump(force?) {
   if (!S?.tr || S.trying || S.early) {
     return;
   }
@@ -1750,7 +1750,7 @@ function block(id) {
 }
 
 // quick, host and join give a promise: true once the room answers, false when it did not work (see net.why)
-const gameOf = (k, own) => (k === 'duel' || (own && (k === 'horror' || k === 'zombie' || k === 'den')) ? k : 'match');
+const gameOf = (k, own?) => (k === 'duel' || (own && (k === 'horror' || k === 'zombie' || k === 'den')) ? k : 'match');
 const net = (G.net = {
   status: 'off',
   why: '',

@@ -243,9 +243,9 @@ export default {
       draw(k);
       return k.mesh(mat, mat == mats.decor);
     };
-    const on = (hold, draw, mat) => hang(made(draw, mat), hold);
+    const on = (hold, draw, mat?) => hang(made(draw, mat), hold);
     // a dark board with words in lights, looking along ry. It goes with the blocks in hold
-    const board = (x, y, z, ry, text, u, c, hold, dud = -1) => {
+    const board = (x, y, z, ry, text, u, c, hold?, dud = -1) => {
       const back = new Batch(),
         lit = new Batch(),
         bad = new Batch();

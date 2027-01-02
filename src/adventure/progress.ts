@@ -2,7 +2,7 @@
 export const COUNT = 15;
 
 export function clean(s) {
-  const out = {};
+  const out: Record<string, any> = {};
   for (let n = 1; n <= COUNT; n++) {
     const v = s?.[n];
     if (Number.isInteger(v) && v > 0) {

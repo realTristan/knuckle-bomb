@@ -55,7 +55,7 @@ const a = V(),
   e1 = new THREE.Euler(),
   m1 = new THREE.Matrix4();
 
-const play = (n, o) => G.audio?.play?.(n, { own: 1, ...o });
+const play = (n, o?) => G.audio?.play?.(n, { own: 1, ...o });
 const smooth = (k) => k * k * (3 - 2 * k);
 // pixels in one unit, and half the window in units
 const unit = () => (G.H / 2 / Math.tan((G.cam.fov * Math.PI) / 360) / hero.z) * hero.k;

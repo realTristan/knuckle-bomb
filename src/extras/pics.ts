@@ -15,7 +15,7 @@ const DROP = svg(
 export const drawnHtml = (kind, i) =>
   kind == 'dance' || kind == 'trail' ? strip(kind, i) : i ? '' : kind == 'entry' ? DROP : NONE;
 // a picture for a card. pic(key) makes the ones taken from meshes
-export function art(kind, i, pic, w) {
+export function art(kind, i, pic?, w?) {
   if (!DRAWN.includes(kind) && i) {
     return pic(picKey(kind, i), w, 1);
   }

@@ -1293,7 +1293,7 @@ const unpack = (q) =>
     ? Object.assign(V(q[0], q[1], q[2]), { yaw: q[3] })
     : null;
 export function snapshot() {
-  const own = {},
+  const own: Record<string, any> = {},
     big = {};
   for (const id in S.own) {
     own[id] = S.own[id].slice();

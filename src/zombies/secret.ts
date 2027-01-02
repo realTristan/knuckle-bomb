@@ -51,7 +51,7 @@ export const boost = (w) => (S?.n == 4 && w === prize() ? BOOST : 1);
 
 // ---------- the host ----------
 // e: 1 a step, 2 wrong lamp, 3 a new one, 4 somebody asks the radio
-function say(e, more) {
+function say(e, more?) {
   G.send('zsec', { s: S.s, n: S.n, i: S.i, j: S.j, l: S.l.slice(), e, ...more });
 }
 export function start() {

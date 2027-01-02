@@ -71,7 +71,7 @@ const clear = (o, q, l) => {
   return k.rayWorld(o, d, l).t > l - 1.2;
 };
 // closest monke to a spot that is not in the list yet. With d only those in front
-function spark(o, max, skip, d) {
+function spark(o, max, skip, d?) {
   let best = null,
     bs = 1e9;
   for (const q of k.G.targets()) {

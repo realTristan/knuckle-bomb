@@ -352,7 +352,7 @@ export default {
     };
     // the many on the ground are drawn at once, the others go into the batch of what they stand on
     const stubs = [];
-    const candle = (x, z, y = 0, wax) => {
+    const candle = (x, z, y = 0, wax?) => {
       const q = [x, y, z],
         size = 0.7 + r() * 0.67,
         turn = r() * 6.3;
@@ -363,7 +363,7 @@ export default {
       }
     };
     // n of them between two circles
-    const ring = (x, z, n, inner, outer, y = 0, wax) => {
+    const ring = (x, z, n, inner, outer, y = 0, wax?) => {
       for (let i = 0; i < n; i++) {
         const a = i * 2.39996 + r(),
           d = inner + (outer - inner) * Math.sqrt(r());

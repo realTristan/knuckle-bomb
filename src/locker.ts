@@ -88,7 +88,7 @@ function label(t) {
   );
   return e;
 }
-function buildGun(k, s, where) {
+function buildGun(k, s, where?) {
   return A.has(k) ? A.gun(k, s, where) : G.weapons?.model?.(k, s) || null;
 }
 export function showGun(k, s, where, len = 3.5) {
@@ -134,7 +134,7 @@ const paint = (c, src) => {
   x.drawImage(src, 0, 0, c.width, c.height);
   c.dataset.ready = '1';
 };
-function request(key, first) {
+function request(key, first?) {
   if (wait.has(key)) {
     return;
   }
@@ -149,7 +149,7 @@ function room() {
   studio.add(tkey);
 }
 // pictures that other files build: 'made:name', name → a model to frame
-export const made = {};
+export const made: Record<string, any> = {};
 // true when the meshes and the skin for a picture are here. Otherwise it sends for them
 export function here(key) {
   if (!studio) {
@@ -215,7 +215,7 @@ export function setPic(c, key, first) {
   }
   ask(c, key, first);
 }
-function ask(c, key, first) {
+function ask(c, key, first?) {
   request(key, first);
   wait.get(key).push(c);
 }
@@ -237,7 +237,7 @@ function blank(w = TW) {
   c.setAttribute('aria-hidden', 'true');
   return c;
 }
-export function pic(key, w, first) {
+export function pic(key, w, first?) {
   const c = blank(w);
   setPic(c, key, first);
   return c;
@@ -556,7 +556,7 @@ const look = { char: 0, fit: 0, skin: 0 },
   stageGuns = new Map();
 let gunKey = 'minigun',
   shownGun = null;
-function dress(pop) {
+function dress(pop?) {
   if (ending) {
     stopEnd();
   }
@@ -605,7 +605,7 @@ function act(k, s) {
 }
 
 const play = (n, o) => G.audio?.play?.(n, o);
-function puff(p, n, size, heat) {
+function puff(p, n, size, heat?) {
   if (calm) {
     n = Math.min(n, 2);
   }
@@ -1345,7 +1345,7 @@ let root,
   cards = [],
   shots,
   extras = null;
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -1890,7 +1890,7 @@ function tryFit(i) {
   refresh();
 }
 // under the stage, where the name is: what it takes to get the thing on show, and the way to go and do it
-function goal(i, name) {
+function goal(i, name?) {
   els.name.hidden = !!i;
   els.goal.hidden = !i;
   if (i) {
@@ -2097,7 +2097,7 @@ function choose(c) {
 }
 const later = () => G.ui?.toast?.('New weapons next game', '#ffcb1f');
 // wear it right away when the locker was opened in the middle of a game
-function wear(guns) {
+function wear(guns?) {
   const d = G.save.data,
     me = G.self();
   if (!me) {

@@ -24,7 +24,7 @@ export const PARTS = [
 ];
 
 // one baked mesh with its outline
-export function part(k, mat, ink) {
+export function part(k, mat, ink?) {
   const m = new THREE.Mesh(G.assets.geo[k], mat);
   if (ink) {
     m.add(new THREE.Mesh(G.assets.ink[k], ink));

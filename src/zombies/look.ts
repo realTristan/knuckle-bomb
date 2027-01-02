@@ -139,7 +139,7 @@ const find = (id) => G.zombies?.list.find((z) => z.id === id);
 const vec = (p) => (Array.isArray(p) ? V(...p) : p);
 
 // ---------- the drawings
-function many(geo, m, n, shadow) {
+function many(geo, m, n, shadow?) {
   const o = new THREE.InstancedMesh(geo, m, n);
   o.frustumCulled = false;
   o.count = 0;
@@ -531,7 +531,7 @@ const C = {
   S: V(),
   spin: (a) => C.Q.setFromEuler(E.set(0, a, 0)),
 };
-function ctx(v, dead) {
+function ctx(v?, dead?) {
   return Object.assign(C, {
     v,
     dead,
@@ -554,7 +554,7 @@ function bar(z, h, w) {
 
 // ---------- dirt, goo, dust
 const O = { p: V(), v: V(), s: 0.2, life: 0.6, c: '#fff', c2: undefined, g: 0, drag: 0, grow: 0, op: 1, fl: undefined };
-function bit(kind, x, y, z, vx, vy, vz, s, life, c, g = 0, c2, op = 1) {
+function bit(kind, x, y, z, vx, vy, vz, s, life, c, g = 0, c2?, op = 1) {
   O.p.set(x, y, z);
   O.v.set(vx, vy, vz);
   O.s = s;

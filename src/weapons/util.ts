@@ -127,7 +127,7 @@ export function gap(p, pl) {
   return Math.max(0, Math.hypot(p.x - pl.p.x, p.y - y, p.z - pl.p.z) - 0.66 * s);
 }
 // nearest monke to chase. Prefers what is in front when a direction is given
-export function prey(p, by, max, dir) {
+export function prey(p, by, max, dir?) {
   let best = null,
     bs = 1e9;
   for (const q of G.targets()) {

@@ -2,7 +2,7 @@ import OLD from './old.ts';
 // What buggy, tank, helicopter and boat sound like. Same building blocks as the weapons, see README.md.
 // ride_*: the engine, asked for about nine times a second with the speed as pitch. Mine is one motor that never stops, others give a beat each.
 // A wave at .25 of the pitch is too low for a note: one hears each stroke of the engine
-const engine = (o, more) => (t) => {
+const engine = (o, more?) => (t) => {
   t.whirr({ hold: 0.2, down: 0.5, up: 0.05, ...o });
   more?.(t);
 };

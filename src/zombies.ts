@@ -675,7 +675,7 @@ function choose(g) {
     D.boss = false;
     return bosses.pickFor(D.wave);
   }
-  const out = {};
+  const out: Record<string, any> = {};
   for (const z of list) {
     if (z.alive) {
       out[z.k] = (out[z.k] || 0) + 1;

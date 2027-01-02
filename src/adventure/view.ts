@@ -12,7 +12,7 @@ let G,
   play = null,
   at = 1;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -267,7 +267,7 @@ export function restart() {
 
 // ---------- the comic ----------
 // then: after the last panel or Skip. Esc goes one step back where there is one
-function tell(n, part, then, back) {
+function tell(n, part, then, back?) {
   const panels = MISSIONS[n - 1][part == 'a' ? 'intro' : 'outro'];
   if (!panels.length) {
     return then();

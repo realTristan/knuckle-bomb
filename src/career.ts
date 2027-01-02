@@ -18,7 +18,7 @@ const LATE = 40,
   COUNT = 1.2;
 let G, page, sw;
 const data = () => G.save.data;
-const el = (t, c, txt) => {
+const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
     e.className = c;
@@ -135,7 +135,7 @@ export function badge(i, step = 0, pr = 0) {
   }
   return `<svg class="bdg" viewBox="-1 -1 50 50" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round" role="img" aria-label="${rankLabel(i, step, pr)}">${s}</svg>`;
 }
-const svg = (html, c) => {
+const svg = (html, c?) => {
   const e = el('span', c);
   e.innerHTML = html;
   return e;
@@ -381,7 +381,7 @@ export function panel(box) {
   info.append(label, bar);
   const d = report.pts - report.from;
   head.append(face, info, el('b', d < 0 ? 'rk-d less' : 'rk-d', (d < 0 ? '' : '+') + d));
-  const line = (name, n) => {
+  const line = (name, n?) => {
     const li = el('li');
     li.append(el('span', '', name));
     if (n != null) {

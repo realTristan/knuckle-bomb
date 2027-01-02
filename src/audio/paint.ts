@@ -203,7 +203,7 @@ export const shared = (tone, noise, rr) => ({
   // the punch in the chest: drops onto f (40 to 130) at once and stays there. Bent a little, so small speakers have it too
   thump: (f, v, d = 0.12, o) => tone('sine', f * 3.4, f, d, v, { a: 0.001, sw: 0.035, hard: 1, ...o }),
   // partials of f as ratios, the higher the shorter
-  bell: (f, list, d, v, o) =>
+  bell: (f, list, d, v, o?) =>
     list.forEach((k, i) =>
       tone(i ? 'sine' : 'triangle', f * k, f * k * 0.99, d / (1 + i * 0.6), v / (1 + i * 0.5), { a: 0.001, ...o }),
     ),

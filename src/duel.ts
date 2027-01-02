@@ -207,7 +207,7 @@ export function restart() {
 }
 
 // ---------- rounds ----------
-function begin(d, late) {
+function begin(d, late?) {
   const ids = pair(),
     keep = d.n === D.n ? D.keep : null,
     rule = RULE_IDS.includes(d.rule) ? d.rule : 'all';

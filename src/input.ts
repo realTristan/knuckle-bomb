@@ -19,9 +19,9 @@ const TAPS = {
   emote: 'emote',
 };
 const CTRL_OK = /^(Key[ADSEQFGJV]|Enter|Space|Shift|Digit|Arrow|Tab)/;
-const down = {}; // e.code or Mouse0 to Mouse4 -> held
+const down: Record<string, any> = {}; // e.code or Mouse0 to Mouse4 -> held
 let zoomed = false; // V on a trackpad and the touch button switch it on and off
-const tap = {}; // pressed since the last frame
+const tap: Record<string, any> = {}; // pressed since the last frame
 const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [], on: false, i: -1 };
 let held0 = null,
   peek = false; // what pad A holds down in a menu, and the scores a finger opened
@@ -350,7 +350,7 @@ function cursor(on) {
     lock();
   }
 }
-function lockFailed(e) {
+function lockFailed(e?) {
   if (!trying) {
     return;
   } // the promise and the event both report the same failure
@@ -745,7 +745,7 @@ function showTouch() {
 // the picture on a round button, for the hints
 export const touchIcon = (k) => (ICON[k] ? `<svg viewBox="0 0 24 24">${ICON[k]}</svg>` : '');
 // these only show up when they would do something
-const some = {};
+const some: Record<string, any> = {};
 let horn = false,
   fill = '',
   lit = false,
@@ -876,7 +876,7 @@ function touchLook() {
     touch.el.querySelector('[data-k=alt]').classList.toggle('on', on);
   }
 }
-const said = {};
+const said: Record<string, any> = {};
 function word(k, w) {
   if (said[k] === w) {
     return;

@@ -268,7 +268,7 @@ function wagon(m, s, kind, z0, len, hook) {
     cells = deckCells(s, z0, len),
     paint = s > 0 ? RED : BLUE;
   // a thing on the deck, in the numbers of the first train: what it is, its corner, the cells it fills
-  const load = (name, x, y, z, w, h, d, c) => {
+  const load = (name, x, y, z, w, h, d, c?) => {
     for (let i = 0; i < w; i++) {
       for (let j = 0; j < h; j++) {
         for (let k = 0; k < d; k++) {

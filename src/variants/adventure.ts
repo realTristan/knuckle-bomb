@@ -35,7 +35,7 @@ function places(X) {
     high = dry.filter((p) => p.y >= 7);
   return { ground: ground.length >= 20 ? ground : dry, high, wet };
 }
-function finish(won, why) {
+function finish(won, why?) {
   if (S.end) {
     return;
   }

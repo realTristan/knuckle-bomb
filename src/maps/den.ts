@@ -64,7 +64,7 @@ export const FACES = [
   F('x', 14, 5, 14, 5, -1, 'wood'),
 ];
 // where things can stand. l: downstairs 0, the loft 1. top: where a thing hangs from
-const R = (l, x0, z0, x1, z1, top) => ({ l, x0, z0, x1, z1, y: l * 5, top: top || (l ? 9 : 7.5) });
+const R = (l, x0, z0, x1, z1, top?) => ({ l, x0, z0, x1, z1, y: l * 5, top: top || (l ? 9 : 7.5) });
 export const FLOORS = [
   R(0, -12, -10, 4, -4, 4),
   R(0, -10, -4, 1, 6),
@@ -80,7 +80,7 @@ export const RANGE = { x0: 5, x1: 14, z0: 3, z1: 8.6 };
 export const SLIDE = { x0: 1, x1: 3, z0: -4, z1: 6 };
 
 // ---------- the papers and boards of walls and floors ----------
-const tiles = {};
+const tiles: Record<string, any> = {};
 export function tile(kind, i) {
   const key = kind + i;
   if (tiles[key]) {

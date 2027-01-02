@@ -985,7 +985,7 @@ function build(edge, list) {
     tidy(s);
   }
   makeAreas(AREAS, BARS).setup(m);
-  const post = (x, z, rad, h, y) => m.posts.push({ x, z, r: rad, h, y });
+  const post = (x, z, rad, h, y?) => m.posts.push({ x, z, r: rad, h, y });
   const flicker = [],
     loose = [];
   const odd = (mesh, seed) => {

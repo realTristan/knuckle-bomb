@@ -62,7 +62,7 @@ const ROOF = ['#3d3560', '#352e55', '#463c6c'],
 const BOOKS = ['#c0504a', '#3f8a7c', '#d9a83c', '#5a6fb0', '#9b6fd0', '#d6d2e4'];
 const stone = (x, y, z) => STONE[(x * 5 + y * 3 + z * 7 + 900) % 3],
   plank = (x, y, z) => BOARD[(z + ((x + 90) >> 2) * 2 + 300) % 3];
-const box = (s, x, y, z, w, h, d, c, o) =>
+const box = (s, x, y, z, w, h, d, c, o?) =>
   s.fill(x, y, z, w, h, d, typeof c === 'function' ? (i, j, k) => c(x + i, y + j, z + k) : c, o);
 const cut = (s, x, y, z, w, h, d) => {
   for (let j = 0; j < h; j++) {
@@ -420,7 +420,7 @@ function tree(b, m, x, z, a, s = 1, base = 0) {
   m?.posts.push({ x, z, r: 0.45 * s, h: 4.5 * s });
 }
 // one batch as a thing of its own that can move
-function loose(m, draw, x, y, z, mat) {
+function loose(m, draw, x, y, z, mat?) {
   const b = new Batch();
   draw(b);
   const o = b.mesh(mat || mats.decor, !mat);
