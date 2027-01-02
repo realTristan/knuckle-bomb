@@ -1,0 +1,28 @@
+// Colours, shapes and small things every part of Deep Line is made of. Neon letters and block houses as at Last Stop
+export { flat, disc, word, tube, frame, house, bare } from '../stop/kit.js';
+import { flat } from '../stop/kit.js';
+import { INK, CREAM } from '../../world/build.js';
+
+export const LID = 12;          // how high the station is
+export const FLOOR = '#6f6787', TILE = '#7d7596', GROUT = '#5b5374', BED = '#332b48', RAIL = '#c3c8dc', SLEEPER = '#6a4a42';
+export const TEAL = '#3f9c98', MUSTARD = '#efb743', RED = '#e0525f', STEEL = '#8d93a8', IRON = '#514868', CONCRETE = ['#a39aae', '#968da3'], PLANK = ['#b57d52', '#96603f', '#a8704a'];
+export const GLASS = '#ffd98a', LINE = '#ffc23d', LAMP = '#ffd27a', SKYBLUE = '#5ff2ff', LIME = '#a6ff5c', PINK = '#ff4f9a';
+
+export const plank = i => PLANK[i % 3], steel = i => (i % 2 ? STEEL : '#a4a9bd');
+export const brick = (i, j, k) => ['#8a5a52', '#9a675a', '#7d504d'][(i + j * 2 + k) % 3];
+// a checkered floor over a box [x0, z0, x1, z1]. Rails and what is flat on it lie above (y from .03)
+export function tiles(g, [x0, z0, x1, z1], r, a = TILE, b = GROUT) {
+  for (let x = x0 + 2; x < x1 - 1; x += 4) for (let z = z0 + 2; z < z1 - 1; z += 4) if ((Math.floor(x / 4) + Math.floor(z / 4)) & 1) flat(g, r() < .14 ? b : a, 3.9, 3.9, x, z, .012);
+}
+export function bench(b, post, x, z, y = 0) {
+  b.box(PLANK[0], 2.4, .14, .7, x, y + .55, z, .04); b.box(PLANK[2], 2.4, .55, .12, x, y + 1, z + .36, .04);
+  for (const s of [-1, 1]) b.box(IRON, .14, .5, .6, x + s, y + .27, z, 0);
+  for (const s of [-.7, .7]) post(x + s, z, .4, .7, y);
+}
+// a departure board on two chains from the ceiling
+export function board(b, lights, x, y, z, r) {
+  b.box(INK, 5, 1.7, .4, x, y, z, .07);
+  for (const s of [-2, 2]) b.beam(IRON, .05, [x + s, y + .8, z], [x + s, LID + .6, z], 0, 4);
+  for (let i = 0; i < 3; i++) for (let k = 0, u = -2.2; u < 1.9; k++) { const w = .3 + r() * .8; for (const v of [-.22, .22]) lights.box(k % 3 == 2 ? LIME : LINE, w, .16, .02, x + u + w / 2, y + .45 - i * .45, z + v, 0); u += w + .25; }
+}
+export { INK, CREAM };

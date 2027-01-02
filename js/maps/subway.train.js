@@ -2,12 +2,13 @@
 // message. tick() only looks and sounds. at() says what it runs over: players through the map's hazard, zombies in
 // js/zombies/areas.js.
 import { AdditiveBlending, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
-import { G, V } from '../core.js';
+import { G, V, clamp } from '../core.js';
 import { Batch, mats, INK } from '../world/build.js';
 
 const SPEED = 40, CARS = 3, CAR = 12, LEN = CARS * CAR, WARN = 4.5, HORN = 3.2;
-// z: the middle of the track, x0, x1: the middles of the two tunnel mouths
-export const LINES = [{ z: 26, x0: -43, x1: 43, first: 24, every: 47 }, { z: -54, x0: -43, x1: 58, first: 13, every: 38 }];
+// z: the middle of the track, x0, x1: the middles of the two tunnel mouths, here those of Zombies (maps/subway.js cuts them
+// to the map). Line 0 goes through the great hall, line 1 through the north
+export const LINES = [{ z: 26, x0: -91, x1: 91, first: 24, every: 47 }, { z: -70, x0: -91, x1: 91, first: 13, every: 38 }];
 // the passing of line L that is next or under way: its count, seconds since it came in (below 0: the warning), its way
 let k = 0, s = 0, dir = 1, lo = 0, hi = 0;
 function pass(L, t) {
@@ -20,10 +21,10 @@ function pass(L, t) {
   return k >= 0 && s >= 0 && s < (L.x1 - L.x0 + LEN) / SPEED;
 }
 // 0, or a number that is different for every passing, its sign the way the train runs
-export function at(x, y, z, t) {
+function hit(lines, x, y, z, t) {
   if (y > 3.8) return 0;
-  for (let i = 0; i < LINES.length; i++) {
-    const L = LINES[i];
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
     if (Math.abs(z - L.z) < 1.9 && x > L.x0 - .5 && x < L.x1 + .5 && pass(L, t) && x > lo - .4 && x < hi + .4) return dir * (k * 2 + i + 1);
   }
   return 0;
@@ -47,12 +48,13 @@ function car(glow) {
   return g;
 }
 
-// puts the tunnel mouths and trains of the map up. Gives tick()
-export function trains(m, glow) {
+// puts the tunnel mouths and trains of the map up. through: [x, z] of the arches in the walls, they get lamps too.
+// Gives { tick(), at(x, y, z, t), due(z): a train of that line is coming or there }
+export function trains(m, glow, LINES, through = []) {
   const beam = new MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: .22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
   const warn = new MeshBasicMaterial({ color: '#ff3b4e', transparent: true, opacity: .34, depthWrite: false });
   m.own.push(beam, warn);
-  const first = car(glow), arch = new Batch(), lines = LINES.map((L, i) => {
+  const first = car(glow), arch = new Batch(), due = new Set(), lines = LINES.map((L, i) => {
     const cars = Array.from({ length: CARS }, (_, n) => (i || n ? first.clone() : first));
     for (const c of cars) { c.position.z = L.z; m.root.add(c); }
     for (const [x, q] of [[L.x0, 1], [L.x1, -1]]) {
@@ -63,6 +65,7 @@ export function trains(m, glow) {
     // red lamps over both mouths and red edges along the track, they blink before a train
     const lamps = new Batch(), edges = new Batch();
     for (const [x, q] of [[L.x0, 1], [L.x1, -1]]) for (const v of [-1.6, 1.6]) lamps.ball('#ff3b4e', .34, x + q * 1.2, 5, L.z + v, 0, 1, 9);
+    for (const [x, z] of through) if (z == L.z) for (const q of [-.6, .6]) for (const v of [-3.2, 3.2]) lamps.ball('#ff3b4e', .26, x + q, 4.9, z + v, 0, 1, 9);
     for (const v of [-2.05, 2.05]) edges.box('#ff3b4e', L.x1 - L.x0 - 2, .05, .3, (L.x0 + L.x1) / 2, .09, L.z + v, 0);
     const lamp = lamps.mesh(glow), edge = edges.mesh(warn);
     // the light of the headlamps in the mouth it will come out of
@@ -74,18 +77,21 @@ export function trains(m, glow) {
   });
   m.root.add(arch.mesh(mats.decor, true));
   let shook = 0;
-  return () => {
+  const tick = () => {
+    // what the fog hides is not drawn
+    const c0 = G.cam.position, far = (G.scene.fog?.far || 72) + CAR / 2;
     const t = G.time, heard = G.mode != 'menu' && G.phase == 'play';
     for (const q of lines) {
       const L = q.L, run = pass(L, t), soon = k >= 0 && s < 0;
       for (let n = 0; n < CARS; n++) {
         const c = q.cars[n], a = Math.max(lo + n * CAR, L.x0), e = Math.min(lo + (n + 1) * CAR, L.x1);
-        c.visible = run && e - a > .5;
+        c.visible = run && e - a > .5 && Math.hypot((a + e) / 2 - c0.x, L.z - c0.z) < far;
         // squeezed while it is half in a tunnel
         if (c.visible) { c.position.x = (a + e) / 2; c.scale.x = (e - a) / CAR * .99; }
       }
       q.lamp.visible = q.edge.visible = (soon || run) && (t * 5 | 0) % 2 == 0;
       q.shine.visible = soon;
+      if (soon || run) due.add(L.z); else due.delete(L.z);
       if (soon) {
         const w = 1 + s / WARN;
         q.shine.position.x = dir > 0 ? L.x0 : L.x1;
@@ -93,10 +99,12 @@ export function trains(m, glow) {
         q.shine.scale.set(.3 + w, .4 + w * .6, .4 + w * .6);
       }
       if (!heard) continue;
-      if (soon && s > -HORN && q.horn != k) { q.horn = k; q.mouth.x = dir > 0 ? L.x0 : L.x1; G.audio?.play?.('train_horn', { p: q.mouth }); }
-      if (run && q.rush != k) { q.rush = k; G.audio?.play?.('train_rush', { p: q.mid }); }
-      const me = G.self();
+      const me = G.self(), near = me ? me.p.x : 0;
+      // the line is long: the horn comes from the side of its mouth, the wheels as the train gets close
+      if (soon && s > -HORN && q.horn != k) { q.horn = k; q.mouth.x = clamp(dir > 0 ? L.x0 : L.x1, near - 45, near + 45); G.audio?.play?.('train_horn', { p: q.mouth }); }
+      if (run && q.rush != k && lo < near + 40 && hi > near - 40) { q.rush = k; q.mid.x = clamp(near, L.x0, L.x1); G.audio?.play?.('train_rush', { p: q.mid }); }
       if (run && me && Math.abs(me.p.z - L.z) < 9 && me.p.x > lo - 8 && me.p.x < hi + 8 && Math.abs(t - shook) > .15) { shook = t; G.fx?.shake?.(.14); }
     }
   };
+  return { tick, at: (x, y, z, t) => hit(LINES, x, y, z, t), due: z => due.has(z) };
 }

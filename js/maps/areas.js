@@ -47,7 +47,8 @@ export function makeAreas(AREAS, BARS, { wall: WALL = 3 } = {}) {
   // the cells of a wall. A closed one goes up to the sky, unseen. Blocks are left alone
   function fill(w, shut) {
     for (let u = w.from; u < w.to; u++) {
-      const door = w.doors.some(s => u >= s && u < s + DOOR), x = w.axis == 'x' ? u : w.at, z = w.axis == 'x' ? w.at : u;
+      // cuts: [from, to] that open with the wall, like a gate (the rail ways of maps/subway.js)
+      const door = w.doors.some(s => u >= s && u < s + DOOR) || !!w.cuts?.some(([a, b]) => u >= a && u < b), x = w.axis == 'x' ? u : w.at, z = w.axis == 'x' ? w.at : u;
       for (let y = 0; y < TALL; y++) {
         const i = cellAt(x + HALF, y, z + HALF), v = m.grid[i];
         if (!v || v == STATIC) m.grid[i] = shut || !door && y < WALL ? STATIC : 0;
