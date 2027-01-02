@@ -578,7 +578,7 @@ export function match() {
   ].map((p) => V(...p));
   m.spots = {
     buggy: spot(-14, 0, 31, 0),
-    buggy2: spot(14, 0, 7, 2),
+    buggy2: spot(14, 0, 9, 2),
     tank: spot(-17, 0, 8, 1),
     chopper: spot(7, 0, -34, 2),
     banana: V(0.5, 5.5, 2),

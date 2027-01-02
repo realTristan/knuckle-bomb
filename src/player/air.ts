@@ -1,5 +1,7 @@
 // Everything off the ground: coyote jump, jumping off walls, slam, air steering, climbing, wall run, jetpack, gravity.
 // Also the bubble, which floats.
+// Careful: a plain jump is 2.7 m and must stay so: crouch in it slides on landing (it slammed from 1.7 m up), and the
+// jetpack lights only once the jump has nearly run out (holding a moment too long rocketed up).
 import { G } from '../core.ts';
 import { S, a, toward, snd, wish, wall, lastWall } from './state.ts';
 import { jump } from './ground.ts';
@@ -36,7 +38,9 @@ export function inAir(dt, push, jumpKey, grav, s) {
   }
   if (a.slide > 0 && S.P.stun <= 0) {
     const gap = S.P.p.y - S.W.ground(S.P.p.x, S.P.p.z, S.P.p.y + 0.3);
-    if (gap > 1.7) {
+    // looking down asks for the slam already from lower
+    if (gap > T.slamGap || (gap > 1.7 && S.P.pitch < -0.6)) {
+      a.landSlide = false;
       a.slide = 0;
       a.slam = S.P.p.y;
       a.climbing = S.P.jet = false;
@@ -46,7 +50,9 @@ export function inAir(dt, push, jumpKey, grav, s) {
       snd('fling', 0.5, 0.6);
       return;
     }
+    a.landSlide = true; // pressed on the way through a jump: kept until the feet are down, while held
   }
+  a.landSlide = a.landSlide && !!G.input?.slide;
 
   // steer: turning never adds speed beyond what we have
   if (push) {
@@ -85,7 +91,8 @@ export function inAir(dt, push, jumpKey, grav, s) {
   // jetpack: hold, a quick tap stays a buffered jump
   a.jetHold = jumpKey ? a.jetHold + dt : 0;
   const near = v.y < 0 && a.jump > 0 && S.P.p.y - S.W.ground(S.P.p.x, S.P.p.z, S.P.p.y + 0.3) < -v.y * T.buffer;
-  S.P.jet = jumpKey && a.jetHold > 0.1 && S.P.fuel > 0 && !near;
+  // not while still shooting up from the take off; once lit it stays
+  S.P.jet = jumpKey && a.jetHold > 0.1 && (S.P.jet || v.y < 3 || a.airT > 0.4) && S.P.fuel > 0 && !near;
   if (S.P.jet) {
     S.P.fuel = Math.max(0, S.P.fuel - dt / jetTime(S.P));
     if (v.y < T.jetUp) {

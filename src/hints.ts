@@ -107,6 +107,15 @@ export function once(k) {
   G.save.write();
   return true;
 }
+/** True for the first n calls with this key, ever. */
+export function upTo(k, n) {
+  for (let i = 0; i < n; i++) {
+    if (once(i ? k + '_' + i : k)) {
+      return true;
+    }
+  }
+  return false;
+}
 const TIME = 4200,
   GAP = 5000;
 let box = null,
