@@ -26,8 +26,11 @@ import {
   WAIT,
 } from '../world/build.ts';
 import { dress } from './dress.ts';
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
+import { disc, where } from '../world/shapes.ts';
 
-export const SCULPTS = ['landmarks', 'extra'];
+export const SCULPTS = ['landmarks', 'extra', 'mapthingsb'];
 
 export { duel } from '../world/duel.ts';
 // like building(), with ground doors 5 m high and stairs 4 m wide
@@ -74,6 +77,55 @@ function roomy(name, x0, z0, w, d, h, paint, glass, o) {
     }
   }
   return p;
+}
+
+// two hoops, a pointed hat and a face for the water tank
+function watertank(m) {
+  const bits = [
+    {
+      n: 'tankface',
+      at: [-19.5 + 1.82, 12, -19.5 + 1.82],
+      yaw: Math.PI / 4,
+      hold: [
+        [-18, 11, -19],
+        [-19, 12, -18],
+      ],
+    },
+  ] as any[];
+  [
+    [0, 0],
+    [0, -3],
+    [-3, -3],
+    [-3, 0],
+  ].forEach(([a, b], i) => {
+    // the quarter towards +x and +z first, then round
+    const at = [-19.5, 10, -19.5],
+      yaw = (i * Math.PI) / 2;
+    bits.push({ n: 'tankhoop', at, yaw, hold: cells([a ? -22 : -19, 10, b ? -22 : -19, 2, 1, 1]) });
+    bits.push({ n: 'tankhat', at, yaw, hold: cells([a ? -21 : -20, 14, b ? -21 : -20, 2, 1, 2]) });
+  });
+  herd(m, bits);
+}
+
+// the monke on the roof of the arcade: the pixels it is built of, blown round, with a face on both sides
+function roofmonke(m) {
+  const at = [-31.5, 16, -36.5],
+    part = (n, c0, c1, r0, r1) => {
+      const hold = [];
+      for (let j = r0; j < r1; j++) {
+        for (let i = c0; i < c1; i++) {
+          hold.push([-37 + i, 23 - j, -37]);
+        }
+      }
+      return { n, at, hold };
+    };
+  herd(m, [
+    part('monke0', 0, 6, 0, 4),
+    part('monke1', 6, 11, 0, 4),
+    part('monke2', 0, 6, 4, 8),
+    part('monke3', 6, 11, 4, 8),
+    { n: 'monkeeyes', at, hold: cells([-36, 18, -37, 9, 4, 1]) },
+  ]);
 }
 
 export function match() {
@@ -125,6 +177,7 @@ export function match() {
       }
     }
   });
+  roofmonke(m);
   arcade.fill(-36, 15, -37, 1, 2, 1, '#8d93a8');
   arcade.fill(-28, 15, -37, 1, 2, 1, '#8d93a8');
   arcade.fill(-34, 15, -37, 1, 1, 1, '#8d93a8');
@@ -223,7 +276,14 @@ export function match() {
   }
 
   // between the bank and the corners: things to climb on, high enough to run under
-  const tank = new Plan('tower');
+  // the tank on the platform is round, the platform and legs are as they were
+  const tank = new Plan('tower', {
+    shape: where(
+      (x, y, z) => y > 10.5 && y < 14.5 && Math.abs(x + 19.5) < 3 && Math.abs(z + 19.5) < 3,
+      disc(-19.5, -19.5, 2.55),
+    ),
+    smooth: (x, y) => y > 9,
+  });
   for (const x of [-23, -17]) {
     for (const z of [-23, -17]) {
       tank.fill(x, 0, z, 1, 9, 1, (i, j) => (j % 4 ? '#8d93a8' : '#6d7390'));
@@ -243,6 +303,7 @@ export function match() {
     return '#f5547f';
   });
   tank.fill(-21, 14, -21, 3, 1, 3, '#d9304f');
+  watertank(m);
   const board = new Plan('board');
   for (const x of [14, 20, 26]) {
     board.fill(x, 0, 18, 1, 5, 1, '#8d93a8');

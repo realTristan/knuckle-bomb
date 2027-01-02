@@ -632,15 +632,17 @@ vDown=vec3(kSoft(n,vec3(-1,0,0)),kSoft(n,vec3(0,-1,0)),kSoft(n,vec3(0,0,-1)));}`
           '#include <color_fragment>',
           `#include <color_fragment>
       vec3 fn=abs(vF);float ink=0.,seam=0.;
+      if(vK<127.5){
       if(fn.x<.5){float e=edge_(vL.x,.055);ink=max(ink,e*open_(vL.x,1.,2.)${smooth('x')});seam=max(seam,edge_(vL.x,.012));}
       if(fn.y<.5){float e=edge_(vL.y,.055);ink=max(ink,e*open_(vL.y,4.,8.)${smooth('y')});seam=max(seam,edge_(vL.y,.012));}
       if(fn.z<.5){float e=edge_(vL.z,.055);ink=max(ink,e*open_(vL.z,16.,32.)${smooth('z')});seam=max(seam,edge_(vL.z,.012));}
-      if(vK>63.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
+      }
+      if(mod(floor(vK/64.),2.)>.5&&fn.y<.5){float g=vL.y+(fn.x>.5?vL.z:vL.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),.28*(step(abs(g-.12),.1)+step(abs(g+.14),.045)));}
       diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.2*seam),vec3(.012,.006,.03),ink);`,
         )
         .replace(
           '#include <opaque_fragment>',
-          'if(uLit>0.&&vK>63.5&&vH<.55&&abs(vF.y)<.5)outgoingLight=mix(outgoingLight,vec3(1.,.62,.16),uLit*.85*(1.-ink));\n#include <opaque_fragment>',
+          'if(uLit>0.&&mod(floor(vK/64.),2.)>.5&&vH<.55&&abs(vF.y)<.5)outgoingLight=mix(outgoingLight,vec3(1.,.62,.16),uLit*.85*(1.-ink));\n#include <opaque_fragment>',
         );
   };
   m.customProgramCacheKey = () => (bent ? 'bent' : 'block');

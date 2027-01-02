@@ -39,6 +39,7 @@ import { collide, fits, floorAt, ray, solid } from './world/collide.ts';
 import { blast, chip, flatten, onBreak, stepFlatten } from './world/damage.ts';
 import { DAY, MOODS, day, setFloor, stepMood, tint } from './world/mood.ts';
 import { finish, flush } from './world/grid.ts';
+import { hangHerds } from './maps/herd.ts';
 import { addSigns, drawSigns, signTexture } from './world/signs.ts';
 import { KEPT, SIZES, shrink } from './world/size.ts';
 import { bake, makeEnv } from './world/env.ts';
@@ -184,6 +185,7 @@ function make(id, part) {
   m.part = part;
   finish(m, m.plans);
   m.after?.(m);
+  hangHerds(m);
   impact.index(m);
   weld(m, mats.ink);
   addSigns(m);
