@@ -1,3 +1,11 @@
+// The results screen after a match: show() fills it when the screen opens, frame() (results/frame.ts) animates the
+// stage each frame, countdown() writes the time to the next game. init comes from ui.ts, which passes helpers (c).
+// Runs on every screen; the numbers come from G.rules.results, which the host decided.
+// Careful: the parts are in results/: ranks (who came where), headline, ranking (the list), stage (the 3D podium,
+// drop() must run when the screen closes), frame (camera and animation).
+// A new mode needs: ranksNow (results/ranks.ts), headline (results/headline.ts), cast (results/stage.ts) and
+// nextWords here.
+
 import * as fights from './fights.ts';
 import * as rewards from './rewards.ts';
 import * as career from './career.ts';
@@ -26,7 +34,7 @@ export function countdown(r) {
     n = r.next ?? 0;
   const back = G.mode == 'duel' && G.online && !ui.rival(),
     ring = !more.hidden && !back;
-  const words = nextWords(back) + n + n;
+  const words = nextWords(back) + n;
   if (t.textContent != words) {
     t.textContent = words;
   }

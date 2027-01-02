@@ -1,5 +1,8 @@
 // Which key or mouse button does what. save.set.keys = { action: code } holds only what was changed.
-// A code is e.code of a key, or Mouse0 to Mouse4. Esc and P (pause) and the arrows (look) stay where they are.
+// A code is e.code of a key, or Mouse0 to Mouse4. Esc, P (pause), T (quick chat) and the arrows (look) stay where
+// they are. input.ts reads held()/actionOf(), the HUD draws keyOf().
+// Careful: a new action needs a line in ACTIONS and PADNAME here and in PADROWS (comfort.ts).
+
 import { G } from './core.ts';
 
 // action, what it is called, where it starts

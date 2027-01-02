@@ -1,4 +1,8 @@
-// What this player has done so far: counted while playing, kept in the save, shown on the Stats page.
+// What this player has done so far: counted on this screen while playing, kept in save.data.stats
+// (types/stats.ts), shown on the Stats page (page(), asked for by career.ts, which also calls init).
+// Careful: practice, the hideout and watching do not count (counts()). A new mode needs a name in NAMES, or its games
+// are dropped by clean(). A new number needs clean() and merge().
+
 import type { SavedStats } from './types/stats.ts';
 import { G, WEAPONS } from './core.ts';
 import { KINDS } from './variants/list.ts';

@@ -1,3 +1,5 @@
+// The "Secret code" box on the home page that unlocks everything (only a fingerprint of the code is in the source).
+
 import { $, C, H } from './dom.ts';
 import { G } from './ctx.ts';
 

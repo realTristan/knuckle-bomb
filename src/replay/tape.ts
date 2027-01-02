@@ -1,3 +1,6 @@
+// Recording: a ring of the last frames of players, vehicles and zombies (typed arrays, no garbage), the events
+// between them, and the score that picks the best moment, which capture() copies out of the ring.
+
 import { AFTER, BEFORE, CHAIN, EVENTS, F, LONGEST, MAX, N, NOT, ON, ZED, ZF } from './tables.ts';
 import { G } from './ctx.ts';
 import { RP } from './state.ts';

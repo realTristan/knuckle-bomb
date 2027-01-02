@@ -1,3 +1,6 @@
+// The settings page (sliders, choices, keys page) and the one rule for menu click and hover sounds.
+// A choice is stored in G.save.data.set; cleanSave (ui/save.ts) must know every field and its allowed values.
+
 import * as comfort from '../comfort.ts';
 import { G, menu } from './ctx.ts';
 import { KEY, POW, SLIDES, short } from './tables.ts';

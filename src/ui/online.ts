@@ -1,3 +1,6 @@
+// What the menus say about the network: status and error lines, who joined or left, room code, join by code.
+// Fed by the 'net' and 'who' events of net.ts. Same on host and guest; host-only buttons are handled in ui/lobby.ts.
+
 import { blk, people } from './block.ts';
 import { $, C, H, T } from './dom.ts';
 import { ask, lobby, roomScreen } from './screens.ts';

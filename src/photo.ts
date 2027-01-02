@@ -1,3 +1,8 @@
+// Photo mode, from the pause menu, offline only: the game stands still, the camera flies, the monke poses, filters,
+// and the picture can be saved. G.photo is made here; player.ts asks camera() before using its own.
+// Parts in photo/: tables (filters, poses), scene (enter, leave, poses), camera, save, controls (the buttons).
+// Careful: leave() must undo everything (stand-in, canvas filter, me.third, body class).
+
 import { G, setG } from './photo/ctx.ts';
 import { back, enter, leave, may, on } from './photo/scene.ts';
 import { camera, held, touches } from './photo/camera.ts';

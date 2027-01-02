@@ -1,3 +1,5 @@
+// The stand-in monkes of a replay, and start() / stop() of showing one.
+
 import * as Ends from '../skins/ends.ts';
 import { showMonke } from '../locker.ts';
 import { V, WEAPONS, skinOf, tallOf, clamp } from '../core.ts';

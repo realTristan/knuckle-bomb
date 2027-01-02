@@ -1,5 +1,10 @@
 // Quick chat, stickers and dances: hold T (a button on touch, d-pad down on a gamepad), point and let go.
-// Nothing typed travels, only a small number. Others see a balloon over the head and a small line.
+// What is said goes out with G.send('say'), a dance with G.send('emote'); heard() shows it on every screen.
+// Update runs right after input and before the player, so that the view holds still while the wheel is open (it eats
+// look, fire and emote input).
+// Careful: SAYS and STICKERS travel as numbers, so add only at the end of SAYS if old and new pages must understand
+// each other.
+
 import * as THREE from 'three';
 import { EMOTES } from './anim.ts';
 import { iconBody } from './icons.ts';

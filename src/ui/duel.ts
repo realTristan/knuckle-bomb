@@ -1,3 +1,6 @@
+// The 1v1 part of the HUD: both fighters on top, round clock, 3-2-1, and the banner after a round. Reads
+// G.rules.duel, which the host runs and sends (rules.ts). With a tournament (cup.ts) the two shown are the fighters.
+
 import * as career from '../career.ts';
 import { pic } from '../locker.ts';
 import { clamp } from '../core.ts';

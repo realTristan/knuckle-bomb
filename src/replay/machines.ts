@@ -1,3 +1,5 @@
+// Vehicles in a replay and the shots and blasts of the recorded events. Looks only.
+
 import * as Ends from '../skins/ends.ts';
 import { lerp, WEAPONS, clamp, skinOf } from '../core.ts';
 import { G } from './ctx.ts';

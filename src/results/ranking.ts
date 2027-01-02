@@ -1,3 +1,5 @@
+// The list of everybody on the results, with their numbers.
+
 import * as stats from '../stats.ts';
 import * as career from '../career.ts';
 import { el, num, $ } from '../ui/dom.ts';

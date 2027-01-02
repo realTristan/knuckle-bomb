@@ -1,3 +1,5 @@
+// One frame of a running replay, the dance at its end, and the little box with the name.
+
 import * as Ends from '../skins/ends.ts';
 import { danceKey } from '../extras/list.ts';
 import { DANCE, DANCES } from './tables.ts';

@@ -1,3 +1,6 @@
+// The four things every file of src/ui needs: the game, my own player (set each HUD frame), and the #hud and #menu
+// roots. Set once in ui.ts init (me: ui/hud.ts and ui/start.ts). Imports see the live value, only the setters write.
+
 import type { Game } from '../types/game.ts';
 import type {} from '../types/ui.ts';
 export let G: Game;

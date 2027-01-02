@@ -1,3 +1,6 @@
+// Where the podium can stand on a map (spot, open), where the camera goes so it fits the free space of the screen,
+// and the animation beats with their sounds. Any key or tap skips to the end (skip).
+
 import * as THREE from 'three';
 import * as rewards from '../rewards.ts';
 import * as career from '../career.ts';

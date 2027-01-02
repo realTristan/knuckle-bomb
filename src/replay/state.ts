@@ -1,4 +1,5 @@
-// everything more than one file of this folder changes
+// State of the replay that several files change. reset() in replay.ts clears it between matches.
+
 export const RP = {
   T: 0,
   next: 0,

@@ -1,3 +1,5 @@
+// Entering and leaving photo mode, the posed stand-in of my monke, filter and frame choice.
+
 import type { Show } from '../types/ui.ts';
 import { V, skinOf } from '../core.ts';
 import { showMonke } from '../locker.ts';

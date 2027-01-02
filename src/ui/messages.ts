@@ -1,3 +1,6 @@
+// Passing messages of the HUD: toast, banner, kill feed and death box, countdown near the end of a match.
+// G.ui.toast and G.ui.banner are these; any mode may call them, the last call wins.
+
 import { WEAPONS } from '../core.ts';
 import { pic } from '../locker.ts';
 import { calm } from '../comfort.ts';

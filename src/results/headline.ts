@@ -1,3 +1,5 @@
+// The big line at the top of the results: who won and how.
+
 import * as stats from '../stats.ts';
 import { $, el } from '../ui/dom.ts';
 import { icon } from '../icons.ts';

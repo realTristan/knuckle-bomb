@@ -1,3 +1,6 @@
+// What has to happen each time another screen opens ('screen' event) and when the home page is drawn.
+// A new page needs a line here (to fill it), in back() (ui/screens.ts) and in the markup.
+
 import * as rewards from '../rewards.ts';
 import * as res from '../results.ts';
 import * as career from '../career.ts';

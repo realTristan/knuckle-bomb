@@ -1,3 +1,5 @@
+// The small leaderboard at the top left and the full list on Tab, during a match.
+
 import * as career from '../career.ts';
 import { $, B, C, H, T, el, ico, nick, tint } from './dom.ts';
 import { G, me } from './ctx.ts';

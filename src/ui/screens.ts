@@ -1,3 +1,6 @@
+// Moving between menu pages: which mode and with whom, the home panel, what Back or Esc does, leaving a lobby, and
+// starting a game. G.setScreen (main.ts) changes the page; onScreen (ui/onscreen.ts) then shows it.
+
 import * as options from '../options.ts';
 import * as pop from '../pop.ts';
 import * as rewards from '../rewards.ts';

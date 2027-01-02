@@ -1,3 +1,5 @@
+// The buttons and sliders of photo mode, built once.
+
 import { clamp } from '../core.ts';
 import { PH } from './state.ts';
 import { CROSS, FILTERS, POSES, RAD } from './tables.ts';

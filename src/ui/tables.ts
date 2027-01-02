@@ -1,3 +1,6 @@
+// Plain data of the menus: the sliders and choices of the settings, the modes and who can play them, key cap helpers.
+// Imported while markup.ts builds its strings, so keep this free of imports that lead back into the UI.
+
 import * as comfort from '../comfort.ts';
 import { G } from './ctx.ts';
 import { ARROWS, ico } from './dom.ts';

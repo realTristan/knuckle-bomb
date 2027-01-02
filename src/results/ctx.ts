@@ -1,3 +1,5 @@
+// The game, the .results section and the helpers ui.ts hands in. Set once in results init.
+
 export let G;
 export let root;
 export let ui;

@@ -1,3 +1,5 @@
+// Draws the canvas with filter and frame into a new picture and hands it to the browser to save.
+
 import { FILTERS, RAD } from './tables.ts';
 import { G } from './ctx.ts';
 import { filter, framed } from './scene.ts';

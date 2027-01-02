@@ -1,3 +1,6 @@
+// The lobby: room code and link, who is there (the dancers), bots and map choice, Start. party() is drawn again by
+// netLook (ui/online.ts) every 0.3 s, so it must be cheap and change only what changed.
+
 import * as options from '../options.ts';
 import * as career from '../career.ts';
 import { picOf, NAMES as MAPN } from '../maps/list.ts';

@@ -1,5 +1,6 @@
 // Every row that scrolls sideways can be pulled with the mouse and turned with its wheel. A finger scrolls by itself
-// (the road of rewards has its own, with a glide: js/rewards.js)
+// (the road of rewards has its own, with a glide: rewards.ts, class .rail).
+
 const FAR = 7; // px before a press is a pull and not a click
 let pull = null,
   ended = -1e9;

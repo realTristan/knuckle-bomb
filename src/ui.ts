@@ -1,3 +1,17 @@
+// All screens over the game (home, lobby, settings, pause, results) and the HUD. This file is only the front door:
+// main.ts calls init/reset/update, and init wires the DOM events and G.on events and fills G.ui (src/types/ui.ts).
+// The work lies in src/ui/ (see each file there). Others reach the UI through G.ui.* and the exported cap().
+//
+// Runs on every screen (host and guest alike). The UI never decides game rules: it reads G and asks (G.start, G.net.*).
+// Where things live: pages and their HTML ui/markup.ts, which page is open ui/screens.ts + ui/onscreen.ts,
+// clicks ui/actions.ts (data-act="x" runs ACT.x), keys ui/keys.ts, in-match HUD ui/hud.ts, save file ui/save.ts.
+//
+// Careful:
+// - A new mode must be added to MODES (ui/tables.ts), HALL and art/<mode>.webp (ui/markup.ts), lobby() and roomScreen()
+//   (ui/screens.ts), the in-match status list in onNet (ui/online.ts) and the Tab title (ui/scoreboard.ts).
+// - A new field in the save must be kept by cleanSave (ui/save.ts), or it is silently dropped at the next load.
+// - Whatever a match leaves on screen has to be cleared in reset() here or started() (ui/start.ts).
+
 import * as comfort from './comfort.ts';
 import * as rewards from './rewards.ts';
 import * as adventure from './adventure/screen.ts';

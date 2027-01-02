@@ -1,3 +1,5 @@
+// The camera of a replay: finds a spot that sees the hero and moves between shots.
+
 import { V } from '../core.ts';
 import { G } from './ctx.ts';
 import { RP } from './state.ts';

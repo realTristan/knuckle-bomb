@@ -1,3 +1,5 @@
+// The flying camera of photo mode: keys, sticks and fingers.
+
 import { V, clamp } from '../core.ts';
 import { S, on } from './scene.ts';
 import { G } from './ctx.ts';

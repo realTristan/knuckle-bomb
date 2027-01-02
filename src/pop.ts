@@ -1,5 +1,7 @@
-// Small things that float over the page: the name of a button that only has a picture, and a question before something
-// that cannot be taken back. One of each for the whole game.
+// Small things that float over the page: the name of a button that only has a picture (data-tip, title or
+// aria-label), and sure(), the question before something that cannot be taken back. One of each for the whole game.
+// A new screen closes both. Use sure() instead of window.confirm.
+
 const GAP = 10,
   WAIT = 350,
   EDGE = 8;

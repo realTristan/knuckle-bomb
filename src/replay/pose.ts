@@ -1,3 +1,5 @@
+// pose(t): puts every stand-in, car and zombie where it was at time t of the clip.
+
 import * as Ends from '../skins/ends.ts';
 import { clamp, lerp, V } from '../core.ts';
 import { RP } from './state.ts';

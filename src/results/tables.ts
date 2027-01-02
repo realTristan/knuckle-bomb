@@ -1,4 +1,5 @@
-// the screen itself, js/ui.js puts it into the menu
+// Constants and HTML of the results screen. No imports: ui/markup.ts reads HTML while loading.
+
 export const HTML = `
 <section class="screen results" data-s="results" hidden>
   <div class="rs-tags" aria-hidden="true"></div>

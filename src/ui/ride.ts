@@ -1,3 +1,6 @@
+// Help lines of the HUD: what stands close by, the keys of a ride (shown on the first ride of each kind), and the
+// one-at-a-time tips of the very first match (gone for good once save.taught is set).
+
 import * as hints from '../hints.ts';
 import { V } from '../core.ts';
 import { G, me } from './ctx.ts';

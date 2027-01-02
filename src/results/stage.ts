@@ -1,3 +1,6 @@
+// The 3D podium with the monkes (and the escape ride in Zombies). build() adds to the scene and the camera setup,
+// drop() takes all of it out again and must undo every change.
+
 import * as THREE from 'three';
 import { showMonke } from '../locker.ts';
 import { danceKey } from '../extras/list.ts';

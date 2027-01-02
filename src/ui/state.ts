@@ -1,4 +1,7 @@
-// everything more than one file of this folder changes
+// Variables of the UI that more than one file changes (which page is open, banner and toast timers, first-match
+// tips). State that only one file touches stays a plain let in that file.
+// Careful: nothing here is reset by itself between matches, see started() in ui/start.ts and reset() in ui.ts.
+
 export const UI = {
   // ---------- moving between screens ----------
   keys: false,

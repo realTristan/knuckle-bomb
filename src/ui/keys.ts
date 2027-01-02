@@ -1,3 +1,8 @@
+// Keyboard and gamepad in the menus (a gamepad sends made up key events, see input.ts): Esc, arrows to the nearest
+// button, and guard() against the second half of a double click or a trigger still held when a screen opens.
+// Careful: listeners run in the order they were added (capture phase). photo, watch, replay and results add theirs
+// before this one so that their Esc wins.
+
 import * as comfort from '../comfort.ts';
 import { G, menu } from './ctx.ts';
 import { UI } from './state.ts';

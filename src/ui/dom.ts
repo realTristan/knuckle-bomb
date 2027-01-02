@@ -1,3 +1,8 @@
+// Small DOM helpers. T, H, C and B write only when the value changed (they remember it on the element), so the HUD may
+// call them every frame.
+// Careful: once an element is written through them, do not set textContent, hidden, the class or the transform by
+// hand, or the remembered value goes stale and the next write is skipped.
+
 import { icon, hasIcon } from '../icons.ts';
 import { clamp } from '../core.ts';
 import { paint as paintName } from '../names.ts';

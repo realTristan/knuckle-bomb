@@ -1,4 +1,7 @@
-// Fights between people: the best of three of a 1v1, its rule row in the match settings, and the mark on whoever you owe one.
+// Fights between people: the best of three of a 1v1 (results), its rule row in the match settings, the rematch
+// button, and the mark over the head of whoever you owe one (drawMarks, called by rules.ts every frame, only on
+// your own screen).
+
 import * as THREE from 'three';
 import { clamp, tallOf } from './core.ts';
 import { RULES } from './options.ts';

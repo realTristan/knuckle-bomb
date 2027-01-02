@@ -1,3 +1,5 @@
+// Filters, poses and the close cross of photo mode.
+
 import { icon } from '../icons.ts';
 
 // each filter as CSS functions, so the screen and the saved picture can do the very same

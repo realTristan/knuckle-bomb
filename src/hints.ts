@@ -1,5 +1,9 @@
-// The first time a weapon is in your hand, one short line says how it works: what to press and up to five words.
-// Shown once for each weapon, save.hints keeps which. Only the ones that need it.
+// The first time a weapon is in your hand (or a move is possible), one short line says how it works: what to press
+// and up to five words. Shown once each, save.data.hints keeps which. once(k) is the same memory for lines other
+// parts show themselves. The HUD calls frame() every frame, reset() when a match starts.
+// Careful: a new weapon or move needs a line in HINTS, and keys given to once() must be listed in HINTS too, or
+// cleanSave (ui/save.ts) forgets them and they are said again.
+
 import { G } from './core.ts';
 import { touchIcon } from './input.ts';
 import { KINDS } from './zombies/kinds.ts';

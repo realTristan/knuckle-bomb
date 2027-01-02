@@ -1,3 +1,5 @@
+// What each button does: data-act="name" in the markup calls ACT.name(button). Also "Again" on the results.
+
 import * as rewards from '../rewards.ts';
 import * as pop from '../pop.ts';
 import * as adventure from '../adventure/screen.ts';

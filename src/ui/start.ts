@@ -1,3 +1,6 @@
+// 'started' event: brings HUD and UI state back to zero for a new match.
+// Careful: every new timer or "already said" flag of the HUD must be reset here, or it carries into the next match.
+
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';
 import { V } from '../core.ts';

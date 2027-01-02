@@ -1,3 +1,6 @@
+// Runs once at start: puts the markup into the page, collects the HUD elements into E and wires the settings
+// controls. E is what the HUD files write to.
+
 import * as rewards from '../rewards.ts';
 import * as comfort from '../comfort.ts';
 import { G, hud, menu } from './ctx.ts';

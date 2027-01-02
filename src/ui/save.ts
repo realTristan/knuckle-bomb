@@ -1,3 +1,8 @@
+// Makes the save file safe to use. cleanSave runs at start, after a transfer code and when the secret code is turned
+// off; it builds a NEW object from known fields only. otherTab merges the save of a second browser tab (progress only
+// goes up). Also the player's name box.
+// Careful: a field that is not listed in cleanSave disappears on the next load. A new field also needs a merge rule.
+
 import * as road from '../road.ts';
 import * as ranks from '../ranks.ts';
 import * as trophies from '../trophies.ts';

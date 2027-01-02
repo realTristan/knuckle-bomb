@@ -1,3 +1,5 @@
+// The map picker over the home page or a lobby. Which maps a mode offers is in offered().
+
 import { ZOMBIES, HORRORS, MAPS } from '../maps/list.ts';
 import { fits } from '../variants/list.ts';
 import { $, H, el } from './dom.ts';

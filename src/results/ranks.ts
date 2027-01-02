@@ -1,3 +1,5 @@
+// Who came where, per kind of game, as one list of rows for the ranking and the stage.
+
 import { G } from './ctx.ts';
 
 // ---------- who came where ----------

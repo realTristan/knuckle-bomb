@@ -1,3 +1,8 @@
+// hudFrame: everything on the screen during play, every frame on every screen: clock, health, fuel, weapons, ride
+// bars, the "what E does here" line at the bottom (#hint, from G.ui.hint or what stands close by) and the death box.
+// Careful: duel, horror and zombie hide parts of this (see the classes on #hud); horror and zombie add their own HUD.
+// Write elements only through T/H/C/B (ui/dom.ts).
+
 import * as options from '../options.ts';
 import * as hints from '../hints.ts';
 import * as holds from '../status.ts';

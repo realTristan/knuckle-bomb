@@ -1,4 +1,7 @@
-// Comfort: colours for colour blind eyes, bigger text, and the Keys page of the settings.
+// Comfort: colours for colour blind eyes, bigger text, less motion, and the Keys page of the settings.
+// apply() writes the colours as CSS variables and into PAL (core.ts). "calm" (and less.matches) is what other parts
+// ask before they shake or flash. The keys page is driven by ui/build.ts and ui/keys.ts.
+
 import { G, PAL } from './core.ts';
 import { ACTIONS, codesOf, nameOf, bind, resetKeys } from './keys.ts';
 import { sure } from './pop.ts';

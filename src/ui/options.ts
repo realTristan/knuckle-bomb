@@ -1,3 +1,6 @@
+// Match settings (the dials button next to Play): rules, weather, goal, match code. Outside a room they are my own
+// (save.set), in a room the host's (room.opts); guests and public rooms see them fixed.
+
 import * as options from '../options.ts';
 import * as fights from '../fights.ts';
 import * as matchcode from '../matchcode.ts';

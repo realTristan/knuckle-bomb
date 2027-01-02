@@ -1,3 +1,5 @@
+// Blocking other real players (never bots or yourself), in the pause menu, the lobby and the results.
+
 import { G, menu } from './ctx.ts';
 import { $, H, el, ico, nick } from './dom.ts';
 import { lobby, roomScreen } from './screens.ts';

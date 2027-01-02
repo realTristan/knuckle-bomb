@@ -1,5 +1,7 @@
 // What has hold of me, on my own screen: one word with a ring that runs out, a coloured edge, how to get out,
-// and the two charges of the fling under the crosshair. Looks only, the rules are in js/rules.js.
+// and the two charges of the fling under the crosshair. Looks only, the rules are in rules.ts. The HUD calls frame()
+// and reset(). A new status needs a line in KINDS (and in ENDS if it breaks with a bang).
+
 import { G } from './core.ts';
 import { button } from './hints.ts';
 

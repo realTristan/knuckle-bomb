@@ -1,5 +1,10 @@
-// Watching: follow somebody or fly about, for a viewer of a room (js/net.js) and for whoever is out.
-// G.watch = { on, viewer, follow(id), stop(), camera(raw) }. A viewer has a stand in for self that takes no part.
+// Watching: follow somebody or fly about, for a viewer of a room (net.ts calls joining) and for whoever is out.
+// G.watch = { on, viewer, id, follow(id), stop(), camera(raw), joining, ghost }. A viewer has a stand-in for self
+// that takes no part (ghost() after every G.start). player.ts asks camera() before using its own.
+// Also the Watch button next to every Join, and "Room is full". Runs only on the watcher's screen.
+// Careful: a viewer must never help to find hiders (Horror runners, props): see secret() and hides(). A new hide and
+// seek mode must be added there.
+
 import { V, clamp } from './core.ts';
 import { paint } from './names.ts';
 import { icon } from './icons.ts';

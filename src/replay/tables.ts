@@ -1,3 +1,5 @@
+// Sizes of the ring buffers and times of the replay, in seconds.
+
 export const HZ = 20;
 export const N = 220;
 export const MAX = 10;

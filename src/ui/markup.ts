@@ -1,3 +1,6 @@
+// The HTML of every menu page (HTML) and of the HUD (HUD), as strings. ui/build.ts puts them into the page once and
+// then looks elements up by id and class, so a renamed id or class must be changed there too.
+
 import * as options from '../options.ts';
 import * as res from '../results.ts';
 import { icon } from '../icons.ts';

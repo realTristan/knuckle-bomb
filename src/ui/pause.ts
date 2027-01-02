@@ -1,3 +1,6 @@
+// The pause menu, the practice toys (all weapons, chaos, sparring bots) and the "picture stopped" overlay.
+// Online the game does not stop while this is open.
+
 import { lazy } from '../locker.ts';
 import { WEAPONS } from '../core.ts';
 import { G, menu } from './ctx.ts';

@@ -1,3 +1,6 @@
+// Behind the menus: the slowly circling map and my monke on the home page with name and rank over his head. It moves
+// the game camera, so leaveMenuCam() must run when a match starts (ui/start.ts does).
+
 import * as career from '../career.ts';
 import { calm } from '../comfort.ts';
 import { showMonke } from '../locker.ts';
