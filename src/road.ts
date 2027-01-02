@@ -12,6 +12,7 @@ import { ALL } from './skins/index.ts';
 import { GOLD, goldOf } from './skins/i.gold.ts';
 import { STYLES, TITLES } from './names.ts';
 import * as season from './season.ts';
+import { FAN, live } from './creators.ts';
 // furniture is bought in the hideout, not on the road
 import { spent as furnished } from './hideout/items.ts';
 import { LISTS, EXTRA } from './extras/list.ts';
@@ -85,11 +86,33 @@ export const wonOf = (kind, key) => {
   }
   return (kind == 'avatar' ? FITS[key]?.[2].won : LISTS[kind]?.[key]?.[3]) | 0;
 };
-export const onlyEarned = (kind, key) => !!(presOf(kind, key) || wonOf(kind, key));
-// those two kinds are yours by what the save d says and by nothing else: true or false, null for everything else
+// which creator level gives it (js/creators.js), FAN for what a fan link gives, 0 for everything else
+export const creOf = (kind, key) => {
+  if (kind == 'skin') {
+    return SKIN_LIST[key]?.cre | 0;
+  }
+  if (kind == 'avatar') {
+    return FITS[key]?.[2].cre | 0;
+  }
+  if (kind == 'tag') {
+    return Number(STYLES[key]?.[7]) | 0;
+  }
+  if (kind == 'title') {
+    return Number(TITLES[key]?.[1] == 'cre' && TITLES[key][2]) | 0;
+  }
+  return Number(LISTS[kind]?.[key]?.[4]) | 0;
+};
+// without a YouTube key there is no creator program, so its locked cards are not shown
+export const listed = (kind, key) => !creOf(kind, key) || live() || owns(kind, key);
+export const onlyEarned = (kind, key) => !!(presOf(kind, key) || wonOf(kind, key) || creOf(kind, key));
+// those three kinds are yours by what the save d says and by nothing else: true or false, null for everything else
 export function earned(d, kind, key) {
   const pr = presOf(kind, key),
-    w = wonOf(kind, key);
+    w = wonOf(kind, key),
+    c = creOf(kind, key);
+  if (c) {
+    return c == FAN ? d.fan === true : (d.creator?.level | 0) >= c;
+  }
   if (pr) {
     return (d.rank?.pr | 0) >= pr;
   }

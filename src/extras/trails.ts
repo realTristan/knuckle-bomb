@@ -40,6 +40,39 @@ const KINDS = [
     flat: true,
   },
 ];
+// 13, for creators: hearts and play buttons that float up like on a stream
+KINDS[13] = {
+  every: 0.11,
+  life: 1.4,
+  fall: -2.2,
+  drag: 2.4,
+  size: (k) => Math.min(1, k * 9, (1 - k) * 3),
+  spin: 0,
+};
+function likes(): any[] {
+  const shape = (pts: (s: THREE.Shape) => void) => {
+    const s = new THREE.Shape();
+    pts(s);
+    return new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04);
+  };
+  const heart = shape((s) => {
+    s.moveTo(0, -0.2);
+    s.bezierCurveTo(-0.34, 0.02, -0.2, 0.27, 0, 0.1);
+    s.bezierCurveTo(0.2, 0.27, 0.34, 0.02, 0, -0.2);
+  });
+  const tri = shape((s) => {
+    s.moveTo(-0.05, -0.065);
+    s.lineTo(0.08, 0);
+    s.lineTo(-0.05, 0.065);
+    s.closePath();
+  });
+  return [
+    [heart, '#ff3d7f', -0.16, 0.08, 0],
+    [slab(0.34, 0.24, 0.06, 0.06), '#f0232f', 0.2, -0.14, 0],
+    [tri, '#ffffff', 0.2, -0.14, 0.02],
+    [tri.clone(), '#ffffff', 0.2, -0.14, -0.02],
+  ];
+}
 /** Seconds between two puffs of trail i. */
 export const everyOf = (i) => KINDS[i]?.every || GRAND[i]?.every || 1;
 function shape(i) {
@@ -62,6 +95,9 @@ function shape(i) {
 // the painted pieces of the solid trails: paint drops (2), ducks (3), stars (4), confetti (5), smoke rings (6)
 function solid(i: number): any[] {
   const white = '#ffffff';
+  if (i == 13) {
+    return likes();
+  }
   if (i == 2) {
     return [
       [ball(0.16, 1, 0.85, 1, 9), white],

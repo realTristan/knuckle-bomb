@@ -3,7 +3,7 @@
 // Used by src/locker/panel.ts (makeExtras once). It writes save.dance, trail, entry, pet, and for a kit fit and skin.
 // Careful: leave() must run when the tab or the locker closes, or pet and trails stay on the stage.
 import { FITS, SKINS, skinOf } from '../core.ts';
-import { owns, priceOf, presOf, wonOf } from '../road.ts';
+import { owns, priceOf, presOf, wonOf, creOf, listed } from '../road.ts';
 import { HEAD as WON } from '../trophies.ts';
 import * as trophyui from '../trophyui.ts';
 import { ROMAN } from '../prestige.ts';
@@ -154,11 +154,17 @@ export function makeExtras(api) {
       s = el('span', 'cstat'),
       no = !has(part, i),
       pr = presOf(part, i),
-      zh = wonOf(part, i);
+      zh = wonOf(part, i),
+      cre = creOf(part, i);
     b.append(art(part, i, api.pics.pic), el('span', 'cname', name), s);
     b.dataset.snd = no ? 'open' : 'equip';
     b.dataset.id = i;
-    if (no && zh) {
+    if (no && cre) {
+      b.classList.add('locked');
+      b.setAttribute('aria-label', `${name}, locked, Creators`);
+      s.innerHTML = api.LOCK;
+      s.append('Creators');
+    } else if (no && zh) {
       b.classList.add('locked');
       b.dataset.snd = 'press';
       trophyui.locked(b, s, name, zh);
@@ -171,6 +177,9 @@ export function makeExtras(api) {
     b.onclick = () => {
       if (!no) {
         return wear(i);
+      }
+      if (cre) {
+        return G.creators.open();
       }
       if (zh) {
         return tryOn(i);
@@ -222,7 +231,7 @@ export function makeExtras(api) {
     again = 0;
     tried = 0;
     api.pics.clear();
-    cards = part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => card(i, n));
+    cards = part == 'kit' ? KITS.map(kitCard) : LISTS[part].map(([n], i) => listed(part, i) && card(i, n)).filter(Boolean);
     // those of a prestige and those to win last, under their own headings
     const heads =
       part == 'kit'
@@ -231,6 +240,7 @@ export function makeExtras(api) {
             [
               [presOf, 'Prestige'],
               [wonOf, WON],
+              [creOf, 'Creators'],
             ] as [typeof presOf, string][]
           ).map(([of, name]) => [cards.find((b) => of(part, b._i)), name]);
     api.cards.replaceChildren(

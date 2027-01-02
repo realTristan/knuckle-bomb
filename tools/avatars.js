@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require(
 process.chdir(__dirname);
 const X=require('./export.js'),args=process.argv.slice(2),WORK=args[0]=='--worker';
 const LIST=path.resolve('../src/avatars.data.js'),DIR=path.resolve('../js/data/fits');
-const NAMES=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk'];
+const NAMES=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk','director'];
 const jobs=F=>F.AVJOB();
 const load=()=>X.forge(fs.readFileSync('wear_av.js','utf8'),',AVJOB');
 const packOf=k=>/^arm/.test(k)?'arm_'+k.split('_')[1]:'m'+k.slice(1);

@@ -296,4 +296,12 @@ export const PRESTIGE = {
   },
   // Blue Monk only blinks
   71: (B, _R, t) => wink(B, t),
+  // Director: the stick of the clapperboard lifts and snaps shut
+  72: (B, _R, t) => {
+    const k = (t * 0.4) % 1;
+    if (B.clap) {
+      B.clap.rotation.z = k < 0.8 ? Math.min(1, k * 3) * 0.42 : Math.max(0, 0.42 - (k - 0.8) * 9);
+    }
+    wink(B, t);
+  },
 };

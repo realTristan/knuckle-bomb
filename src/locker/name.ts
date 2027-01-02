@@ -3,7 +3,7 @@
 //
 // Careful: a name is typed by a person, only ever set as text (el), never as HTML.
 import { G } from '../core.ts';
-import { owns, priceOf, presOf } from '../road.ts';
+import { owns, priceOf, presOf, creOf, listed } from '../road.ts';
 import { ROMAN } from '../prestige.ts';
 import { openPrestige } from '../career.ts';
 import { STYLES, TITLES, ownsTitle, titleGoal, titleOf, paint as paintName } from '../names.ts';
@@ -65,7 +65,7 @@ function card(d, [i, name, yours, need]: any[], pr: number): Card {
     s.append(need);
   }
   b.append(s);
-  b.onclick = () => press(b, i, yours, pr);
+  b.onclick = () => (!yours && creOf(S.part, i) ? G.creators.open() : press(b, i, yours, pr));
   return b;
 }
 function press(b: HTMLElement, i: number, yours: boolean, pr: number) {
@@ -91,13 +91,20 @@ export function openName() {
   S.picks = [];
   S.every = null;
   // those of a season show once they are yours
-  const seen = entries(d).filter(([, name, yours]) => yours || !SEASONAL.has(S.part + ':' + name));
-  let headed = false;
+  const seen = entries(d).filter(
+    ([i, name, yours]) => (yours || !SEASONAL.has(S.part + ':' + name)) && listed(S.part, i),
+  );
+  let headed = false,
+    creators = false;
   S.cards = seen.map(([i, name, yours, need]: any[]) => {
     const pr = presOf(S.part, i);
     if (pr && !headed) {
       headed = true;
       all.push(el('h3', 'sect', 'Prestige'));
+    }
+    if (creOf(S.part, i) && !creators) {
+      creators = true;
+      all.push(el('h3', 'sect', 'Creators'));
     }
     const b = card(d, [i, name, yours, pr ? 'Prestige ' + ROMAN[pr] : need], pr);
     all.push(b);

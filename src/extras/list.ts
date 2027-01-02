@@ -28,6 +28,8 @@ export const LISTS = {
     ['Lost souls', 0, 9],
     ['Guts', 0, 0, 3],
     ['Shadow hands', 0, 0, 9],
+    // a fifth field: only that creator level gives it (js/creators.js)
+    ['Likes', 0, 0, 0, 3],
   ],
   entry: [
     ['Drop in', 0],

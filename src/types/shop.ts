@@ -19,6 +19,8 @@ export interface SkinEntry {
   name: string;
   need?: number;
   rank?: number;
+  /** only that creator level (or a fan link, 9) opens it, see creators.ts */
+  cre?: number;
   /** only that ranked rank opens it, 1..7 */
   tier?: number;
   /** only that prestige opens it, 1..10 */

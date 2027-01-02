@@ -18,6 +18,7 @@ import * as goals from '../goals.ts';
 import * as story from '../adventure/progress.ts';
 import * as hideout from '../hideout/items.ts';
 import * as hints from '../hints.ts';
+import * as creators from '../creators.ts';
 import { roll as newName, cleanName, STYLES, ownsTitle, paint as paintName } from '../names.ts';
 import { clamp, SKINS, SHELF, WEAPONS, CHARS, FITS, GUNS } from '../core.ts';
 import { EXTRA, LISTS } from '../extras/list.ts';
@@ -60,7 +61,9 @@ export function cleanSave() {
   const { rank, runs } = ranks.clean(d),
     won = trophies.clean(d.won),
     owes = ranks.cleanOwes(d.owes);
-  const has = (kind, v) => road.ownsIn({ rank, won, all, own }, kind, v);
+  const creator = creators.clean(d.creator),
+    fan = d.fan === true;
+  const has = (kind, v) => road.ownsIn({ rank, won, all, own, creator, fan }, kind, v);
   const part = (v, list, kind?) =>
     Number.isInteger(v) && list[v] && (list != SKINS || SHELF.includes(v)) && (!kind || has(kind, v)) ? v : 0;
   const load = [...new Set(Array.isArray(d.load) ? d.load : [])].filter(
@@ -101,7 +104,7 @@ export function cleanSave() {
     char: part(d.char, CHARS),
     fit: part(d.fit, FITS, 'avatar'),
     tag: part(d.tag, STYLES, 'tag'),
-    title: Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, stats: counted }, d.title) ? d.title : 0,
+    title: Number.isInteger(d.title) && ownsTitle({ ...d, own, rank, runs, creator, stats: counted }, d.title) ? d.title : 0,
     ...Object.fromEntries(EXTRA.map((k) => [k, part(d[k], LISTS[k], k)])),
     skin,
     skins: Object.fromEntries(
@@ -133,6 +136,8 @@ export function cleanSave() {
     story: story.clean(d.story),
     den: hideout.clean(d.den),
     ...(owes && { owes }),
+    ...(creator && { creator }),
+    ...(fan && { fan }),
     ...(Number.isFinite(d.duelSkill) && { duelSkill: clamp(d.duelSkill, 0.05, 0.95) }),
     ...(Number.isFinite(d.era) && { era: d.era }),
     // weapons whose hint was shown
@@ -182,6 +187,14 @@ export function otherTab(e) {
     }
     if (d.all === true && !was) {
       me.all = true;
+    }
+    // the creator record that changed last wins
+    const other = creators.clean(d.creator);
+    if (other && other.t > (me.creator?.t || 0)) {
+      me.creator = other;
+    }
+    if (d.fan === true) {
+      me.fan = true;
     }
     ranks.merge(me, d);
     trophies.merge(me, d);

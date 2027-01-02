@@ -1007,8 +1007,49 @@ NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,re
    p_(hd(cup(1.035,1.06,.15,.02)),'#3a3a48',{tag:'hood',cs:.5,...own})});
   p_(tailOf(.122),BLU,{...F,tag:'fur',cf:fuzz('#1a2cc8','#2a46f2',9)})}};
 
+// ========== 72, for the biggest creators ==========
+// ---------- Director ----------
+// a midnight dinner jacket with gold lapels, a red scarf, a black beret, round shades, a ring light behind the head and
+// a clapperboard on the back whose stick claps
+NEW.director={suit:1,glove:'#f4f1ff',shoe:'#17131f',sole:'#ffc83d',cuff:'#ffc83d',plain:1,tris:13500,
+ bones:{...LID,clap:['chest',[-.4,1.72,-.7]]},
+ arm:['#221d3a','#221d3a',s=>[P(Cy([0,0,-.62],[0,0,-.42],.258,.03),'#ffc83d',{...GOLD,tag:'fore'})]],
+ make(X){const{p_,hd,K,cran}=X,k='#221d3a',red='#e3152f',wh='#ffffff',ink='#17131f',gold='#ffc83d';
+  p_(suitOf(X,.06),k,{sk:1,cl:.25,tag:'vest'});
+  p_(front(X,.075,(x,y)=>Math.max(Math.abs(x)-.36*(y-.98),.98-y)),wh,{tag:'vest',cs:.55,nl:1});
+  p_(U(0,[-1,1].map(s=>front(X,.09,(x,y)=>{const u=s*x-.36*(y-.98);return Math.max(-u,u-.1-.05*(y-1),.94-y)}))),gold,{...GOLD,sk:1,tag:'vest',cs:.6});
+  p_(belt(X,.1,.86,.055),ink,{tag:'cape'});p_(Bx([0,.86,.47],[.09,.06,.04],.02),gold,{...GOLD,tag:'cape',cs:.6});
+  // scarf: a knot and two ends
+  p_(U(.04,To([0,1.6,.02],[0,1,.2],.34,.085),Sp([.12,1.52,.43],.11)),red,{cl:.4,tag:'cape',cs:.7});
+  p_(U(.02,strip([.12,1.5,.5],[.2,1.12,.58],.13,.028),strip([.08,1.5,.47],[-.02,1.22,.56],.11,.028)),red,{cl:.4,tag:'cape',cs:.6});
+  both((s,l)=>[p_(El([s*.54,1.43,-.02],[.22,.16,.23]),k,{sk:1,tag:'pad'}),p_(band(l.arm[1],l.arm[2],.86,.22,.032),gold,{...GOLD,tag:'vest',cs:.6})]);
+  // beret, slumped to one side, with a stalk and a gold star
+  const A=f=>Xf(f,[.1,.76,-.08],[-.14,0,-.2]);
+  K(A(U(.06,El([.08,.06,0],[.86,.22,.82]),Cy([-.02,-.1,.02],[-.02,.02,.02],.66,.03))),'#b3121f',{cl:.35});
+  K(A(Cp([.1,.24,0],[.16,.4,-.02],.045,.03)),ink,{cs:.5});
+  p_(hd(Xf(Poly(ring(10,(a,i)=>{const r=i&1?.055:.13;return[Math.sin(a)*r,Math.cos(a)*r]}),.04,.01),[-.3,.86,.61],[-.5,-.3,0])),gold,{...GOLD,tag:'hood',cs:.5});
+  // round shades, gold rims
+  for(const s of[-1,1]){const c=[s*.235,.18,.74];
+   p_(hd(El(c,[.19,.19,.04])),ink,{cl:1,tag:'face',cs:.5});p_(hd(To([c[0],c[1],c[2]+.015],[0,0,1],.195,.027)),gold,{...GOLD,tag:'face',cs:.45});
+   p_(hd(Tu(.008,[[s*.41,.2,.73],[s*.74,.22,.5],[s*.86,.16,.1]],[.026,.024,.02])),gold,{...GOLD,tag:'hood',cs:.5});
+   p_(hd(Cp([s*.235-.08,.23,.79],[s*.235-.02,.28,.79],.016,.01)),wh,{e:1,nl:1,tag:'face',cs:.35})}
+  p_(hd(Tu(.005,[[-.06,.22,.76],[0,.27,.78],[.06,.22,.76]],[.02,.02,.02])),gold,{...GOLD,tag:'face',cs:.45});
+  // ring light behind the head, on a stand from the back
+  const C=[0,2.42,-.82];
+  p_(To(C,[0,0,1],1.28,.1),ink,{cl:1,tag:'cape',cs:.8});p_(To([C[0],C[1],C[2]+.07],[0,0,1],1.28,.062),'#fff6c8',{e:1,nl:1,tag:'cape',cs:.6});
+  p_(U(.03,Cp([0,1.18,-.5],[0,1.2,-.82],.06,.05),Cp([0,1.18,-.82],[0,1.15,-.82],.08,.08)),ink,{cl:1,tag:'cape'});
+  // clapperboard across the back, with its striped stick held open
+  const B=f=>Xf(f,[0,1.25,-.72],[0,0,.1]);
+  p_(B(Bx([0,0,0],[.52,.36,.05],.025)),'#efe9da',{cl:.4,tag:'cape'});
+  p_(B(U(0,[[.1,.4],[-.05,.28],[-.2,.4]].map(([y,w])=>Bx([w-.46,y,-.052],[w,.018,.008],.006)))),ink,{nl:1,tag:'cape',cs:.5});
+  const stick=(y,tag,o)=>{p_(B(Bx([0,y,0],[.53,.075,.058],.018)),wh,{cl:.5,tag,cs:.7,...o});p_(B(U(0,[-.38,-.13,.12,.37].map(x=>Xf(Bx([0,0,0],[.055,.074,.064],.006),[x,y,0],[0,0,-.6])))),ink,{tag,cs:.6,nl:1,...o})};
+  stick(.43,'cape',{});stick(.6,'@clap',{});
+  p_(Sp([-.5,1.68,-.72],.06),gold,{...GOLD,tag:'cape',cs:.5});
+  p_(tailOf(.12),k,{sk:1,tag:'fur'});p_(Sp(TL[5],.13),gold,{...GOLD,tag:'fur'});
+  lids(X)}};
+
 // places in FITS: twelve from 35 on, the prestige ones from 59 on, those of Zombies and Horror from 69 on
-const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk'],PLACE=i=>i<12?35+i:47+i;
+const ORDER_=['yeti','vampire','mummy','samurai','astrochef','beekeeper','disco','cardboard','scarecrow','snowglobe','plush','statue','hazmat','cobra','hitman','demon','kraken','clock','warlord','stareater','reaper','apegod','patient0','slasher','bluemonk','director'],PLACE=i=>i<12?35+i:47+i;
 ORDER_.forEach((n,i)=>{if(!NEW[n])return;CLOTHES['av_'+n]=NEW[n];WEAR[PLACE(i)]={fit:'av_'+n,hat:null}});
 // everything of a statue is the same rock, but for what has since grown or sat down on it
 const stone=p=>{if(p.o.keep)return p;
