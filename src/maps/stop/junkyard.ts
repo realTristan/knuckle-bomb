@@ -5,6 +5,8 @@ import { V } from '../../core.ts';
 import { Batch, Plan, thing, rise, blockAt, hash, mats, CREAM } from '../../world/build.ts';
 import { need } from '../../things.ts';
 import { Many } from '../../world/props.look.ts';
+import { herd, type Bit } from '../herd.ts';
+import { cells } from '../cover.ts';
 import { IRON, STEEL, PLANK, LAMP, LINE, flat, disc, frame, word } from './kit.ts';
 
 const RUST = ['#b5653f', '#9a5236'],
@@ -15,6 +17,22 @@ const RUST = ['#b5653f', '#9a5236'],
 const PAINTS = [RUST, TEAL, RUST, GOLD, TEAL];
 // where the wheels of the stacked cars are: filled with the blocks, drawn with the rest
 let wheels = [];
+// the cars, cubes and bus that are drawn over the blocks (../herd.ts)
+let bits: Bit[] = [];
+
+// a flat car over len x 1 x wide blocks from (x0, y, z0), lying along x or z
+function car(x0, y, z0, len, wide, along, tint) {
+  const nom = len < 4 ? 3 : len > 4 ? 5 : 4,
+    turn = hash(x0 * 3 + y, z0 + len) < 0.5 ? Math.PI : 0;
+  bits.push({
+    n: 'wreck' + nom,
+    at: [x0 + (along ? len : wide) / 2, y, z0 + (along ? wide : len) / 2],
+    yaw: (along ? 0 : Math.PI / 2) + turn,
+    s: [len / nom, 1, wide / 3],
+    tint,
+    hold: cells([x0, y, z0, along ? len : wide, 1, along ? wide : len]),
+  });
+}
 
 // a pile of cars pressed flat, one block high each. h: how high, or a number for every metre along. sides: where wheels stick out
 function stack(s, x0, z0, w, d, h, seed, sides = '') {
@@ -40,6 +58,14 @@ function stack(s, x0, z0, w, d, h, seed, sides = '') {
             put(q, y, v, pane ? PANE : c[i % 2]);
           }
           on.push(q);
+        }
+      }
+      // one car for every run of blocks that is there
+      for (let a = 0, b = 1; b <= on.length; b++) {
+        if (b == on.length || on[b] != on[b - 1] + 1) {
+          const from = on[a];
+          car(x0 + (along ? from : 0), y, z0 + (along ? 0 : from), b - a, D, along, c[0]);
+          a = b;
         }
       }
       if (on.length > 2 && !(y % 2)) {
@@ -68,13 +94,34 @@ const wedge = (s, x, y, z, len, wide, dir, c) => rise(s, x, y, z, len, wide, dir
 
 // ---------- the piles: two canyon walls and the way over, over the road to the room on the other side
 function scrap() {
-  const s = new Plan('scrap');
+  const s = new Plan('scrap', { smooth: 1 });
   stack(s, -33, -76, 13, 3, 5, 1, 'sn');
   stack(s, -33, -65, 13, 3, 5, 4, 'sn');
   wedge(s, -38, 0, -65, 5, 2, 'e', () => STEEL);
   // bridges: one across the canyon, one over the road
   s.fill(-23, 4, -73, 3, 1, 8, (i, j, k) => (k < 4 ? TEAL : RUST)[i == 1 ? 0 : 1]);
   s.fill(-20, 4, -70, 9, 1, 3, (i, j, k) => GOLD[k == 1 ? 0 : 1]);
+  car(-23, 4, -73, 4, 3, 0, TEAL[0]);
+  car(-23, 4, -69, 4, 3, 0, RUST[0]);
+  car(-20, 4, -70, 5, 3, 1, GOLD[0]);
+  car(-15, 4, -70, 4, 3, 1, GOLD[1]);
+  // its walls, a car to every layer of a side, and two on the roof
+  for (let y = 0; y < 4; y++) {
+    const c = [RUST[0], TEAL[0]][y % 2];
+    car(-11, y, -73, 9, 1, 0, c);
+    car(-5, y, -73, 9, 1, 0, c);
+    for (const z of [-73, -65]) {
+      car(-10, y, z, 1, 1, 1, c);
+      car(-6, y, z, 1, 1, 1, c);
+    }
+  }
+  for (const z of [-73, -65]) {
+    car(-9, 4, z, 3, 1, 1, TEAL[0]);
+  }
+  car(-11, 4, -73, 5, 3.5, 0, GOLD[0]);
+  car(-11, 4, -68, 4, 3.5, 0, RUST[0]);
+  car(-7.5, 4, -73, 4, 3.5, 0, RUST[0]);
+  car(-7.5, 4, -69, 5, 3.5, 0, GOLD[0]);
   // a room under a roof of cars, doors north and south
   for (let y = 0; y < 5; y++) {
     for (let x = 0; x < 7; x++) {
@@ -108,7 +155,18 @@ function scrap() {
 
 // ---------- the bus, the office on stilts, the scrap shop and what came out of the press
 function works() {
-  const s = new Plan('works');
+  const s = new Plan('works', { smooth: (x, y, z) => x >= 2 && x < 14 && z >= -89 && z < -84 });
+  for (let x = 2; x < 14; x += 2) {
+    bits.push({ n: 'busflank', at: [x + 1, 0, -89], hold: cells([x, 0, -89, 2, 4, 1]) });
+    bits.push({ n: 'busbelly', at: [x + 1, 0, -84], hold: cells([x, 0, -85, 2, 4, 1]) });
+    bits.push({ n: 'bustop', at: [x + 1, 5, -86.5], hold: cells([x, 4, -89, 2, 1, 5]) });
+  }
+  for (const [x, i] of [
+    [2, 2],
+    [14, 13],
+  ]) {
+    bits.push({ n: 'busend', at: [x, 0, -86.5], hold: [[i, 4, -89], [i, 4, -85]] });
+  }
   // the bus lies on its side: run through it, or over its windows
   for (let i = 0; i < 12; i++) {
     const x = 2 + i;
@@ -209,7 +267,16 @@ function works() {
   wedge(s, -23, 0, -53, 5, 2, 'w', () => STEEL);
 
   // cubes out of the press
-  const cube = (x, y, z, c) => s.fill(x, y, z, 2, 2, 2, (i, j, k) => c[(i + j + k) % 2]);
+  const cube = (x, y, z, c) => {
+    s.fill(x, y, z, 2, 2, 2, (i, j, k) => c[(i + j + k) % 2]);
+    bits.push({
+      n: 'bale',
+      at: [x + 1, y, z + 1],
+      yaw: (Math.floor(hash(x, y * 7 + z) * 4) * Math.PI) / 2,
+      tint: c[0],
+      hold: cells([x, y, z, 2, 2, 2]),
+    });
+  };
   cube(13, 0, -54, RUST);
   cube(15, 0, -54, TEAL);
   cube(13, 0, -52, GOLD);
@@ -292,11 +359,13 @@ export default {
     { k: 'glass', x: -9, z: -66 },
   ],
   plans() {
-    need('zmotel', 'extra', 'landmarks');
+    need('zmotel', 'extra', 'landmarks', 'mapthingsb');
     wheels = [];
+    bits = [];
     return [scrap(), works()];
   },
   dress({ b, g, lights, glow, root, r, m, post, hang, group, neon, odd, lamp }) {
+    herd(m, bits);
     // ---------- the ground: packed earth, ruts of the loader, oil
     for (const [x, z, w, d, i] of [
       [5, -66, 31, 20, 0],

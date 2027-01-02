@@ -37,6 +37,15 @@ export const ball =
   (cx: number, cy: number, cz: number, r: number, sy = 1): Shape =>
   (x, y, z) =>
     (hypot(x - cx, (y - cy) / sy, z - cz) - r) * min(1, sy);
+/** A box from (x0, y0, z0) to (x1, y1, z1) with edges rounded with radius r. */
+export const rbox =
+  (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number): Shape =>
+  (x, y, z) => {
+    const u = abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r,
+      v = abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + r,
+      w = abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r;
+    return hypot(max(u, 0), max(v, 0), max(w, 0)) + min(max(u, v, w), 0) - r;
+  };
 /** An upright cone or a straight sided tower: radius r0 at y0, r1 at y1. */
 export const cone =
   (cx: number, cz: number, r0: number, y0: number, r1: number, y1: number): Shape =>

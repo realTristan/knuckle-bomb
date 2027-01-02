@@ -40,10 +40,12 @@ import {
   INK,
   WAIT,
 } from '../world/build.ts';
-import { disc as round, union, where } from '../world/shapes.ts';
+import { disc as round, rbox, union, where } from '../world/shapes.ts';
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['extra', 'night', 'mapsa', 'zgrave'];
+export const SCULPTS = ['extra', 'night', 'mapsa', 'zgrave', 'mapthingsb'];
 
 const SKY = ['#101a45', '#3b527f', '#c3d2ff', 1.5],
   HEMI = ['#9db4ff', '#4a3f6b', 1.35],
@@ -624,8 +626,8 @@ function fallen(s, x, z, len) {
 }
 
 // ---------- the places
-function camp(P) {
-  const s = new Plan('camp');
+function camp(P, m) {
+  const s = new Plan('camp', { smooth: 1 });
   for (const [x, z, w, d] of [
     [-6, -2, 1, 4],
     [-2, 5, 4, 1],
@@ -648,11 +650,45 @@ function camp(P) {
   box(s, 6, 5, -3, 6, 1, 6, skin);
   box(s, 8, 6, -3, 2, 1, 6, '#ffe1a0');
   P.push(s);
+  campbits(m);
 }
-function camper(P) {
-  const s = new Plan('camper'),
-    X = -34,
-    Z = -28;
+// canvas over the tent, and round logs over the seats
+function campbits(m) {
+  const bits = [] as any[];
+  for (const z of [-3, -1, 1]) {
+    for (const [x, edge, yaw] of [
+      [6, 6, Math.PI],
+      [11, 12, 0],
+    ]) {
+      bits.push({ n: 'tentside', at: [edge, 0, z + 1], yaw, hold: cells([x, 0, z, 1, 5, 2]) });
+      bits.push({ n: 'tentroof', at: [edge, 6, z + 1], yaw, hold: cells([x == 6 ? 6 : 9, 5, z, 3, 1, 2]) });
+    }
+  }
+  for (const [x, z] of [
+    [6.6, -3],
+    [11.4, -3],
+    [6.6, 3],
+    [11.4, 3],
+  ]) {
+    bits.push({ n: 'tentflap', at: [x, 0, z], yaw: x > 9 ? Math.PI : 0, hold: cells([x > 9 ? 11 : 6, 1, z < 0 ? -3 : 2, 1, 4, 1]) });
+  }
+  for (const [x, z, w, d] of [
+    [-6, -2, 1, 4],
+    [-2, 5, 4, 1],
+    [-2, -7, 4, 1],
+  ]) {
+    bits.push({ n: 'log', at: [x + w / 2, 0, z + d / 2], yaw: w > d ? Math.PI / 2 : 0, hold: cells([x, 0, z, w, 1, d]) });
+  }
+  herd(m, bits);
+}
+function camper(P, m) {
+  const X = -34,
+    Z = -28,
+    // a round old van: every edge of it is soft
+    s = new Plan('camper', {
+      shape: where((x) => x < X + 12.5, union(rbox(X, -1, Z, X + 12, 6, Z + 5, 1.7), rbox(X - 2, -1, Z, X + 1.5, 2, Z + 5, 1.1))),
+      smooth: 1,
+    });
   box(s, X, 0, Z, 12, 6, 5, (x, y, z) => {
     const i = x - X,
       k = z - Z,
@@ -699,6 +735,21 @@ function camper(P) {
     return '#4a4264';
   });
   P.push(s);
+  camperbits(m, X, Z);
+}
+// window frames and a hatch on the roof
+function camperbits(m, X, Z) {
+  const bits = [{ n: 'vent', at: [X + 7, 6, Z + 2.5], hold: cells([X + 6, 5, Z + 2, 2, 1, 1]) }] as any[];
+  for (const [i, z, yaw] of [
+    [3, Z, Math.PI],
+    [9, Z, Math.PI],
+    [9, Z + 5, 0],
+  ]) {
+    const k = yaw ? Z : Z + 4;
+    bits.push({ n: 'winframe', at: [X + i, 3.5, z], yaw, hold: cells([X + i - 1, 3, k, 2, 1, 1]) });
+  }
+  bits.push({ n: 'winframe', at: [X, 3.5, Z + 2.5], yaw: -Math.PI / 2, s: [1.4, 1, 1], hold: cells([X, 3, Z + 1, 1, 1, 3]) });
+  herd(m, bits);
 }
 function cabin(P) {
   const s = new Plan('cabin'),
@@ -1129,8 +1180,8 @@ export function match() {
     moon: [40, 62, 35],
   };
   const air = local();
-  camp(P);
-  camper(P);
+  camp(P, m);
+  camper(P, m);
   cabin(P);
   hill(P);
   crypt(P);

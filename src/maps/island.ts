@@ -1,4 +1,6 @@
 // The lair: a volcano with a hall inside, a rocket in its silo, a laser that turns on the roof, jungle and lava all round.
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
 import { Group, MeshBasicMaterial } from 'three';
 import { G, V, rng } from '../core.ts';
 import {
@@ -27,7 +29,11 @@ import {
 import { ball, disc, level, shell, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['landmarks', 'extra', 'mapsa'];
+export const SCULPTS = ['landmarks', 'extra', 'mapsa', 'mapthingsb'];
+// the yellow submarine: an egg of these half widths round (44.5, 1.5, 4.5)
+const SUB = [2.85, 2.9, 7.8];
+const subshape = (x, y, z) =>
+  (Math.hypot((x - 44.5) / SUB[0], (y - 1.5) / SUB[1], (z - 4.5) / SUB[2]) - 1) * SUB[0];
 const SKY = ['#3b2f8f', '#ff9d6e', '#ffd9a0', 2.9],
   HEMI = ['#ffe0d0', '#8a5a7a', 1.35];
 const ROCK = ['#5b4a7a', '#67558a', '#524270'],
@@ -267,6 +273,36 @@ function hall(name, x0, z0, w, d, paint, band, floor, doors) {
   return s;
 }
 
+// its tower, periscope, screw, portholes and the eyes it looks ahead with
+function submarine(m) {
+  const bits = [
+    { n: 'subtower', at: [44.5, 4, 7.5], hold: cells([43, 4, 6, 3, 2, 3]) },
+    { n: 'periscope', at: [44.5, 6, 7.5], hold: cells([44, 6, 7, 1, 2, 1], [44, 7, 8, 1, 1, 1]) },
+    { n: 'propeller', at: [44.5, 1.5, -2.9], s: 1.5, hold: cells([44, 1, -3, 1, 1, 1]) },
+  ] as any[];
+  // how far the side of the egg is out at a height and a place along it
+  const side = (y, z) =>
+    SUB[0] * Math.sqrt(Math.max(0, 1 - ((y - 1.5) / SUB[1]) ** 2 - ((z - 4.5) / SUB[2]) ** 2));
+  for (const s of [-1, 1]) {
+    for (const z of [-1.5, 2.5, 6.5, 9.5]) {
+      bits.push({
+        n: 'porthole',
+        at: [44.5 + s * (side(2.5, z) + 0.05), 2.5, z],
+        yaw: (s * Math.PI) / 2,
+        s: 1.3,
+        hold: [[44 + s * 2, 2, Math.floor(z)]],
+      });
+    }
+    bits.push({
+      n: 'bigeye',
+      at: [44.5 + s * (side(2.4, 10.5) - 0.05), 2.4, 10.5],
+      yaw: s * 0.95,
+      hold: [[44 + s, 2, 10]],
+    });
+  }
+  herd(m, bits);
+}
+
 export function match() {
   const m = newMap('island', 52, 52, WAIT),
     P = [],
@@ -403,7 +439,10 @@ export function match() {
   rise(villa, 38, 0, 27, 6, 4, 'n', 1, () => '#d6c8ea', 9);
   P.push(villa);
   // the yellow submarine is one smooth hull, its tower and the ramp stay square
-  const dock = new Plan('dock', { shape: where((x, y) => y < 4.5 && x > 41, ball(44.5, 1.5, 4.5, 2.9, 1)) });
+  const dock = new Plan('dock', {
+    shape: where((x, y) => y < 4.5 && x > 41.5, subshape),
+    smooth: (x, y, z) => x > 41 && z >= -4,
+  });
   // the sub in its harbour, east
   for (let u = -7; u <= 7; u++) {
     for (let v = -2; v <= 2; v++) {
@@ -425,6 +464,7 @@ export function match() {
   }
   rise(dock, 38, 0, 1, 4, 4, 'e', 1, WOOD, 9);
   P.push(dock);
+  submarine(m);
 
   // ---------- jungle: trees, old stones and crates, all of it out by the edges and walls
   const TREES = [

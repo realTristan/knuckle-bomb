@@ -21,8 +21,11 @@ import {
 } from '../world/build.ts';
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
+import { rbox, union, where, type Shape } from '../world/shapes.ts';
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
 
-export const SCULPTS = ['wild', 'extra'];
+export const SCULPTS = ['wild', 'extra', 'mapthingsb'];
 
 const SKY = ['#1b8a86', '#ffe9b0', '#fff0c0', 3.1],
   HEMI = ['#efffdc', '#5f7d4a', 1.45],
@@ -273,10 +276,14 @@ function pyramid(P, _m, _b) {
 }
 
 // the head that spits boulders
-function head(P) {
-  const s = new Plan('head'),
-    X = LANE,
-    Z = -44;
+function head(P, m) {
+  const X = LANE,
+    Z = -44,
+    // its skull is rounded, the face is sculpted over it
+    s = new Plan('head', {
+      shape: where((x, y) => y < 15.5, rbox(X - 7, -3, Z, X + 7, 15, Z + 8, 2.6)),
+      smooth: 1,
+    });
   s.fill(X - 7, 0, Z, 14, 15, 8, (i, j, k) => {
     const e = Number(i == 0 || i == 13) + Number(j == 14) + Number(k == 0 || k == 7);
     if ((i > 3 && i < 10 && j < 6 && k > 2) || (e > 1 && hash(1, i * 7 + j * 31 + k) < 0.5)) {
@@ -302,6 +309,29 @@ function head(P) {
   }
   tidy(s);
   P.push(s);
+  headbits(m, X, Z);
+}
+function headbits(m, X, Z) {
+  const bits = [
+    { n: 'hbrow', at: [X, 12, Z + 8.5], hold: cells([X - 6, 12, Z + 8, 12, 2, 1]) },
+    { n: 'hnose', at: [X, 7, Z + 8], hold: cells([X - 1, 7, Z + 8, 2, 3, 2], [X - 1, 10, Z + 8, 2, 2, 1]) },
+    { n: 'hlip', at: [X, 6.4, Z + 8], hold: cells([X - 4, 6, Z + 5, 8, 1, 1]) },
+  ] as any[];
+  for (const x of [-5, 2]) {
+    bits.push({ n: 'heye', at: [X + x + 1.5, 10.5, Z + 8], hold: cells([X + x, 9, Z + 7, 3, 3, 1]) });
+  }
+  for (const x of [-3, -1, 0, 2]) {
+    bits.push({ n: 'htooth', at: [X + x + 0.5, 5, Z + 7.5], hold: [[X + x, 5, Z + 7]] });
+  }
+  for (const s of [-1, 1]) {
+    const x = s < 0 ? X - 9 : X + 7;
+    bits.push({ n: 'hear', at: [x + 1, 5, Z + 3.5], yaw: s < 0 ? Math.PI : 0, hold: cells([x, 5, Z + 2, 2, 6, 3]) });
+  }
+  ['plumered', 'plumejade', 'plumetall', 'plumejade', 'plumered'].forEach((n, i) => {
+    const x = X - 7 + i * 3;
+    bits.push({ n, at: [x + 1, 16, Z + 4], hold: cells([x, 16, Z + 3, 2, i == 2 ? 4 : 2, 2]) });
+  });
+  herd(m, bits);
 }
 
 // a giant tree with vines
@@ -335,6 +365,57 @@ function tree(b, m, x, z, h, a) {
   m.posts.push({ x, z, r: 1.35, h: h - 1 });
 }
 
+// where the middle of the serpent's body runs, t from tail to neck
+const spine = (t) => [4 + t * 34, Math.abs(Math.sin(t * Math.PI * 2.5 + 0.25)) * 8 + t * 2 - 0.7, 33 + Math.sin(t * 7) * 4];
+// a round body along it, and a round head
+function serpentShape(): Shape {
+  const pts = Array.from({ length: 49 }, (_, i) => spine(i / 48));
+  const body = (x, y, z) => {
+    let best = 1e9;
+    for (let i = 0; i < 48; i++) {
+      const a = pts[i],
+        b = pts[i + 1],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        dz = b[2] - a[2],
+        t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
+      best = Math.min(best, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t));
+    }
+    return best - 2.05;
+  };
+  return union(body, rbox(36, 6.6, 33, 42, 12, 40, 2.2));
+}
+// eyes, nostrils, fangs, a forked tongue and a crest
+function serpentbits(m) {
+  const bits = [
+    { n: 'stongue', at: [39, 8, 38], hold: cells([38, 8, 38, 2, 1, 5]) },
+    { n: 'snout', at: [39, 11.3, 39.85], hold: cells([38, 11, 39, 2, 1, 1]) },
+  ] as any[];
+  for (const x of [36, 41]) {
+    bits.push({
+      n: 'seye',
+      at: [x + 0.5 + (x < 39 ? 0.2 : -0.2), 10.6, 38.8],
+      yaw: x < 39 ? -0.3 : 0.3,
+      s: 1.15,
+      hold: [[x, 10, 38]],
+    });
+  }
+  for (const x of [37, 40]) {
+    bits.push({ n: 'sfang', at: [x + 0.5, 8, 39.5], hold: [[x, 8, 39]] });
+  }
+  for (let i = -2; i < 3; i++) {
+    const h = 4 - Math.abs(i);
+    bits.push({
+      n: 'screst',
+      at: [39.5 + i, 12, 33],
+      s: [1, h / 2, 1],
+      tint: i % 2 ? RED : GOLD[0],
+      hold: cells([39 + i, 12, 32, 1, h, 2]),
+    });
+  }
+  herd(m, bits);
+}
+
 export function match() {
   const m = newMap('temple', 44, 44, WAIT),
     P = [],
@@ -363,7 +444,7 @@ export function match() {
     return '';
   };
   pyramid(P, m, b);
-  head(P);
+  head(P, m);
 
   // ---------- the old water line, north: arches to run on, one of them broken
   const aq = new Plan('arches');
@@ -464,7 +545,7 @@ export function match() {
   P.push(court);
 
   // ---------- the stone serpent, south east: in and out of the ground, over the river
-  const snake = new Plan('serpent');
+  const snake = new Plan('serpent', { shape: where((x, y, z) => y > 0.5 && z > 26 && x > 2, serpentShape()), smooth: 1 });
   for (let u = 0; u <= 150; u++) {
     const t = u / 150,
       x = 4 + t * 34,
@@ -526,6 +607,7 @@ export function match() {
   }
   tidy(snake);
   P.push(snake);
+  serpentbits(m);
 
   // ---------- bridges over the river, and planks from the towers to the pyramid
   const br = new Plan('bridges');

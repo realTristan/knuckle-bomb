@@ -25,11 +25,13 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
-import { ball as globe, level, union, where } from '../world/shapes.ts';
+import { ball as globe, disc as round, level, rbox, union, where } from '../world/shapes.ts';
+import { herd } from './herd.ts';
+import { cells } from './cover.ts';
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['cold'];
+export const SCULPTS = ['cold', 'mapthingsb'];
 const SKY = ['#1d6fd6', '#d3efff', '#fff1dc', 3.1],
   HEMI = ['#eaf6ff', '#8fb0dc', 1.5],
   LAND = ['#eaf3fc', '#ffffff', '#c3ddf2', '#8fc0e6'];
@@ -282,11 +284,63 @@ function radar(P, m, b) {
   return turn;
 }
 
+// the shapes over one cabin: fat posts, a round lid, the sill under its windows and the pole it hangs on
+function gondola(m, x, y, z, tint) {
+  const cx = x + 0.5,
+    cz = z + 0.5,
+    bits = [{ n: 'hanger', at: [cx, y - 2, cz], hold: cells([x, y - 2, z, 1, 2, 1]) }] as any[];
+  for (const a of [-2, 2]) {
+    for (const b of [-2, 2]) {
+      bits.push({ n: 'cabpost', at: [x + a + 0.5, y - 8, z + b + 0.5], tint, hold: cells([x + a, y - 8, z + b, 1, 5, 1]) });
+    }
+  }
+  for (const [a, b, yaw] of [
+    [1, 1, 0],
+    [1, -1, Math.PI / 2],
+    [-1, -1, Math.PI],
+    [-1, 1, -Math.PI / 2],
+  ]) {
+    bits.push({
+      n: 'cabroof',
+      at: [cx, y - 3, cz],
+      yaw,
+      tint,
+      hold: cells([x + (a > 0 ? 0 : -2), y - 3, z + (b > 0 ? 0 : -2), 3, 1, 3]),
+    });
+  }
+  for (const u of [-1, 0, 1]) {
+    for (const [a, b] of [
+      [u, -2],
+      [u, 2],
+      [-2, u],
+      [2, u],
+    ]) {
+      bits.push({ n: 'cabsill', at: [x + a + 0.5, y - 8, z + b + 0.5], yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0, hold: [[x + a, y - 8, z + b]] });
+      if (u) {
+        bits.push({ n: 'cabsill', at: [x + a + 0.5, y - 7, z + b + 0.5], yaw: Math.abs(a) == 2 ? Math.PI / 2 : 0, hold: [[x + a, y - 7, z + b]] });
+      }
+    }
+  }
+  herd(m, bits);
+}
+
 // a mammoth in a block of ice. It has been waiting to get out
-function frozen(P, _m) {
-  const s = new Plan('frozen'),
-    X = 27,
+function frozen(P, m) {
+  const X = 27,
     Z = -11,
+    // round where there is fur, the ice round it stays a block of ice
+    hide = union(
+      rbox(X + 3, 3.4, Z + 2, X + 11, 8, Z + 7, 1.6),
+      rbox(X + 4, 7, Z + 3, X + 9, 9, Z + 6, 1),
+      rbox(X, 5, Z + 2, X + 3, 10, Z + 7, 1.4),
+      rbox(X, 8, Z + 3, X + 2, 11, Z + 6, 0.9),
+      ...[4, 9].flatMap((x) => [2, 5].map((z) => round(X + x, Z + z, 1.05))),
+    ),
+    s = new Plan('frozen', {
+      shape: where((x, y, z) => y >= 1 && x >= X && x <= X + 11.5 && z >= Z + 1 && z <= Z + 7.5, hide),
+      smooth: (x, y, z) =>
+        (y >= 4 && x >= X && x <= X + 10) || [4, 9].some((q) => Math.abs(x - X - q + 0.5) < 1 && z > Z && z < Z + 7),
+    }),
     fur = (i, j, k) => ((i + j + k) % 3 ? '#8a5638' : '#764630');
   // the ice has melted down to here. It is still solid inside, so no way leads in that nobody fits through
   for (let i = 0; i < 13; i++) {
@@ -326,6 +380,56 @@ function frozen(P, _m) {
   }
   tidy(s);
   P.push(s);
+  mammoth(m, X, Z);
+}
+// what makes a mammoth of it: trunk, tusks, eyes, ears and shaggy hair
+function mammoth(m, X, Z) {
+  const bits = [
+    { n: 'trunk', at: [X - 0.5, 3, Z + 4.5], hold: cells([X - 1, 3, Z + 4, 1, 4, 1], [X - 2, 2, Z + 4, 2, 1, 1]) },
+    { n: 'mamface', at: [X - 0.5, 8.5, Z + 4.5], hold: [[X - 1, 8, Z + 3], [X - 1, 8, Z + 5]] },
+  ] as any[];
+  for (const k of [2, 6]) {
+    bits.push({ n: 'tusk', at: [X, 5, Z + k + 0.5], hold: cells([X - 3, 5, Z + k, 3, 1, 1], [X - 3, 6, Z + k, 1, 1, 1]) });
+    const z = k > 4 ? 7 : 1;
+    bits.push({ n: 'mamear', at: [X + 2, 7.5, Z + z + 0.5], hold: cells([X + 1, 6, Z + z, 2, 3, 1]) });
+  }
+  for (const [x, y, z] of [
+    [1, 10.9, 4.5],
+    [5, 8.9, 4.5],
+    [7.5, 8.9, 4],
+    [10.4, 7.6, 4.5],
+  ]) {
+    bits.push({ n: 'tuft', at: [X + x, y, Z + z], hold: [[Math.floor(X + x), Math.floor(y - 0.9), Math.floor(Z + z)]] });
+  }
+  for (let x = 3; x < 11; x++) {
+    for (const [z, yaw, k] of [
+      [2, Math.PI, 2],
+      [7, 0, 6],
+    ]) {
+      bits.push({ n: 'fringe', at: [X + x + 0.5, 5.2, Z + z], yaw, hold: [[X + x, 5, Z + k]] });
+    }
+  }
+  herd(m, bits);
+}
+
+// his coal eyes and grin, carrot, buttons and the twigs he has for arms
+function snowmanbits(m, X, Z) {
+  const bits = [
+    {
+      n: 'snowface',
+      at: [X + 0.5, 16, Z + 0.5],
+      yaw: Math.PI,
+      hold: cells([X - 1, 16, Z - 3, 3, 1, 1]),
+    },
+    { n: 'carrot', at: [X + 0.5, 15, Z - 2], yaw: Math.PI, hold: cells([X, 15, Z - 5, 1, 1, 3]) },
+    { n: 'twigarm', at: [X - 2, 11, Z + 0.5], yaw: Math.PI, hold: cells([X - 8, 11, Z, 6, 1, 1]) },
+    { n: 'twigarm', at: [X + 3, 11, Z + 0.5], hold: cells([X + 3, 11, Z, 6, 1, 1]) },
+    { n: 'twigup', at: [X + 8.5, 11, Z + 0.5], hold: cells([X + 8, 11, Z, 1, 4, 1]) },
+  ] as any[];
+  for (const y of [9, 11]) {
+    bits.push({ n: 'coalbutton', at: [X + 0.5, y + 0.5, Z - 3.5], yaw: Math.PI, hold: [[X, y, Z - 4]] });
+  }
+  herd(m, bits);
 }
 
 export function match() {
@@ -386,7 +490,8 @@ export function match() {
   const A = [-3.5, 27, -29.5],
     B = [28.5, 19, 27.5],
     at = (t) => A.map((v, i) => v + (B[i] - v) * t),
-    cab = new Plan('cabins');
+    cab = new Plan('cabins', { smooth: (x, y, z) => m.cabins.some((c) => y >= c[1] - 9 && y < c[1] - 2 + 3 && Math.abs(x - c[0]) < 3 && Math.abs(z - c[2]) < 3) });
+  m.cabins = [];
   for (const [p, y, k, yaw] of [
     [A, 20, 'cold_pylon', 0.6],
     [B, 11, 'cold_pylon_tall', -2.35],
@@ -420,6 +525,8 @@ export function match() {
       z = Math.floor(p[2]),
       c = [PINK, YEL, '#35c46a'][i];
     fix(m, x, y, z, 1, 1, 1);
+    m.cabins.push([x, y, z]);
+    gondola(m, x, y, z, c);
     b.thing('cold_grip', p[0], p[1] + 0.9, p[2], -Math.atan2(side.z, side.x));
     b.thing('cold_hub', x + 0.5, y, z + 0.5);
     cab.fill(x, y - 2, z, 1, 2, 1, INK);
@@ -447,6 +554,14 @@ export function match() {
       for (let j = 0; j < n; j++) {
         cab.set(x + u, y - 9 - j, z + v, ice(u + 2, j, v + 2), { glass: 1 });
       }
+      herd(m, [
+        {
+          n: 'icicle',
+          at: [x + u + 0.5, y - 8 - n, z + v + 0.5],
+          s: [1, n, 1],
+          hold: cells([x + u, y - 8 - n, z + v, 1, n, 1]),
+        },
+      ]);
       m.fangs.add(x + u, y - 9, z + v, n);
     }
   }
@@ -494,7 +609,17 @@ export function match() {
     [15.5, 2.7],
   ].map(([y, r]) => globe(-29 + 0.5, y + 0.5, 27 + 0.5, r + 0.3));
   const man = new Plan('snowman', {
-      shape: where((x, y) => y < 17.5 && !(y > 10.5 && y < 12.5 && Math.abs(x + 28.5) > 3), union(...balls)),
+      shape: where(
+        (x, y) => !(y > 10.5 && y < 12.5 && Math.abs(x + 28.5) > 3),
+        // the balls, his scarf, and the hat on top of them
+        union(
+          ...balls.map((q) => (x, y, z) => (y < 17.9 ? q(x, y, z) : 99)),
+          (x, y, z) => (y > 12.9 && y < 14.1 ? round(-28.5, 27.5, 3.7)(x, y, z) : 99),
+          (x, y, z) => (y >= 17.9 && y < 19.1 ? round(-28.5, 27.5, 3.6)(x, y, z) : 99),
+          (x, y, z) => (y >= 19.1 ? round(-28.5, 27.5, 2.6)(x, y, z) : 99),
+        ),
+      ),
+      smooth: 1,
     }),
     MX = -29,
     MZ = 27;
@@ -516,9 +641,9 @@ export function match() {
     }
   }
   for (let i = -2; i < 3; i++) {
-    man.set(MX + i, 16, MZ - 3, INK);
+    man.set(MX + i, 16, MZ - 3, snow(MX + i, 16, MZ));
     if (i) {
-      man.set(MX + i, 15, MZ - 3, INK);
+      man.set(MX + i, 15, MZ - 3, snow(MX + i, 15, MZ));
     }
   }
   man.set(MX, 15, MZ - 3, '#ff8a1e');
@@ -551,6 +676,7 @@ export function match() {
   }
   tidy(man);
   P.push(man);
+  snowmanbits(m, MX, MZ);
   // the igloo is a dome, the walls round about are walls
   const igloo = where((x, _, z) => Math.abs(x - 1.5) < 9 && Math.abs(z - 37.5) < 9, globe(1.5, 0.5, 37.5, 7.15, 0.91));
   const fort = new Plan('forts', { shape: igloo });
