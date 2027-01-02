@@ -708,7 +708,7 @@ function moveFlat(dx, dz, r, h) {
   for (let t = 0; t < 3; t++) {
     B.x = x + (t == 2 ? 0 : dx); B.y = y; B.z = z + (t == 1 ? 0 : dz);
     keepIn(r);
-    if (slideOut(r, h) && Math.abs(B.x) <= M.bx - r + .002 && Math.abs(B.z) <= M.bz - r + .002) return;
+    if (slideOut(r, h) && Math.abs(B.x) <= M.bx - r + .002 && Math.abs(B.z) <= M.bz - r + .002 && (!M.shut || !M.shut(B.x, B.z) || M.shut(x, z))) return;
     if (t == 0) { if (Math.abs(dx) > Math.abs(dz)) hitWall(-Math.sign(dx), 0); else if (dz) hitWall(0, -Math.sign(dz)); }
   }
   B.x = x; B.y = y; B.z = z;
@@ -725,7 +725,7 @@ function unstick(r, h) {
     if (fits(x, y + s, z, r, h)) { B.y = y + s; return; }
     if (s < 12) for (let a = 0; a < 8; a++) {
       const nx = x + Math.cos(a * .7854) * s, nz = z + Math.sin(a * .7854) * s;
-      if (Math.abs(nx) > mx || Math.abs(nz) > mz) continue;
+      if (Math.abs(nx) > mx || Math.abs(nz) > mz || M.shut?.(nx, nz)) continue;
       for (const up of [0, .5, 1]) if (fits(nx, y + up, nz, r, h)) { B.x = nx; B.y = y + up; B.z = nz; return; }
     }
   }
@@ -740,7 +740,7 @@ function collide(p, r = .62, h = 2.9, v) {
   if (!isFinite(p.x + p.y + p.z)) { if (L.m == M.no) p.set(L.x, L.y, L.z); else p.copy(M.spawns[0]); v.set(0, 0, 0); }
   if (!isFinite(v.x + v.y + v.z)) v.set(0, 0, 0);
   const was = L.ground;
-  const lid = M.roof || 70;
+  const lid = M.roof || (M.closed?.() ? TALL - 8 : 70);   // below the top of the walls round a closed area
   let ground = false, ceil = false;
   wx = wz = wn = 0; bound = false;
   let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z;
@@ -793,6 +793,8 @@ function collide(p, r = .62, h = 2.9, v) {
   L.wallN = null;
   if (wall) L.wallN = L.n.set(wx, 0, wz);
   else { scan(B.x, B.y, B.z, r + .09, h, STEP); if (deep > 0 && (pnx || pnz)) L.wallN = L.n.set(pnx, 0, pnz); }
+  // nobody gets a grip on the wall of a closed area
+  if (L.wallN && M.barred?.(B.x - L.n.x * (r + .5), B.z - L.n.z * (r + .5))) L.wallN = null;
   p.x = L.x = B.x; p.y = L.y = B.y; p.z = L.z = B.z;
   L.m = M.no; L.ground = ground; L.ceil = ceil; L.bound = bound;
   return L;

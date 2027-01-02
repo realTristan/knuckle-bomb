@@ -81,6 +81,9 @@ export function makeAreas(AREAS, BARS, { wall: WALL = 3 } = {}) {
       m = map;
       open.fill(true);
       Object.assign(m, { areas: api, rev: 0, gates: [], shut: (x, z) => !open[areaAt(x, z)],
+        // is any area closed, and is this the cell of a wall that keeps one closed
+        closed: () => !open.every(o => o),
+        barred: (x, z) => BARS.some(w => closed(w) && Math.floor(w.axis == 'x' ? z : x) == w.at && (w.axis == 'x' ? x : z) >= w.from && (w.axis == 'x' ? x : z) < w.to),
         // run f with every gate open: the paths are found once for the whole map
         whole(f) { for (const w of BARS) fill(w, false); try { return f(); } finally { for (const w of BARS) fill(w, closed(w)); } } });
       m.spots.power = [];
