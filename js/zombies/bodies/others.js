@@ -1,4 +1,4 @@
-// The spitter, the popper and the chief (tools/zombies/others.js)
+// The spitter and the popper (tools/zombies/others.js)
 const body = { body: 'a_body', arm: 'a_arm', leg: 'a_leg' };
 export default [
   {
@@ -12,5 +12,4 @@ export default [
     parts: ['others_spittercheeks'],
   },
   { kind: 'popper', build: { body: 'others_popperpod', skull: 'others_popperhead', jaw: null, arm: 'a_arm', leg: 'a_leg', tall: 2.6, head: .9, neck: [.98, .14], arms: [.7, .62, .7], sh: [.74, .76], hip: .68, legs: [1.15, .72, 1.1] } },
-  { kind: 'chief', build: { body: 'a_brute', skull: 'others_chiefhead', jaw: 'others_chiefjaw', arm: 'a_fist', leg: 'a_bruteleg', tall: 3.3, head: 1.02, neck: [1.36, .38], sh: [.94, 1.16], hip: .86, legs: [1.55, .91, 1.45], stance: .1, tint: [1.08, .74, 1.02] } },
 ];

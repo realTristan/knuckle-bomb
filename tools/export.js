@@ -4,31 +4,52 @@
 // node export.js --repack   write the files again without baking
 // node export.js --pack a    the same for one weapon pack: bakes tools/guns_a.js into js/guns/a.data.js and js/data/guns/*.bin,
 //                           one file for each weapon. Keys, --drop and --repack work as above, after the letter
+// node export.js thing_shop_   the things of tools/things/shop.js: bakes them into js/things/shop.data.js and js/data/thing_shop.*.bin.
+//                           thing_shop_turret bakes only that one. Groups never touch each other's files
 // Needs three and meshoptimizer in tools/node_modules. Writes js/assets.data.js (the list) and js/data/*.bin (the meshes)
-const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process');
+const fs=require('fs'),path=require('path'),zlib=require('zlib'),{fork}=require('child_process'),{shots,boxOf,apart}=require('./ragged.js');
 process.chdir(__dirname);
-const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'';
+const ARGS=process.argv.slice(2),WORK=ARGS[0]=='--worker'&&ARGS.shift(),LETTER=ARGS[0]=='--pack'?ARGS.splice(0,2)[1]:'',GROUP=/^thing_([a-z0-9]+)_/.exec(ARGS[0]||'')?.[1]||'';
 const FILE=path.resolve(LETTER?'../js/guns/'+LETTER+'.data.js':'../js/assets.data.js'),DIR=path.resolve('../js/data'),FIELDS=['p','N','c','m','i','si','sw'];
 
 // the sculpting code is written for a browser page, but only needs three.js maths
 function forge(extra='',give=''){
  const src=f=>fs.readFileSync(f,'utf8'),first=['a.js','b.js','c.js'],zombies=()=>first.concat(fs.readdirSync('zombies').filter(f=>/\.js$/.test(f)&&!first.includes(f)).sort()).map(f=>src('zombies/'+f)).join('\n'),scene=src('scene.js').split('const renderer=')[0];
  if(LETTER){extra+='\n'+src('guns_'+LETTER+'.js');give+=',PACK:typeof PACK=="object"&&PACK'}
+ // in a box of its own, so names in it may be anything
+ if(GROUP){extra+='\nconst THINGS_=(()=>{'+src('things/'+GROUP+'.js')+'\nreturn THINGS})();';give+=',THINGS_'}
  const code=src('toon.js')+'\n'+scene.replace('function boom(',()=>src('forge.js')+'\n'+src('parts.js')+'\n'+src('bodies.js')+'\n'+src('wear.js')+'\n'+src('props.js')+'\n'+src('beast.js')+'\n'+src('zombie.js')+'\n'+zombies()+'\n'+src('jobs.js')+'\n'+extra+'\nfunction boom(');
  return new Function('THREE','window','document',code+'\nreturn{JOBS,bake,ANCHOR,GRIPS'+give+'}')(require('three'),{},{});
 }
 
+// the corners that stay may move and take new colours to fit the shape they stand for, or eyes and teeth come out ragged
 function simplify(S,r,tris){
- const P=new Float32Array(r.P0),n=P.length/3,extra=r.W?r.W.groups:[],step=7+extra.length,at=new Float32Array(n*step);
+ const P=Float32Array.from(r.P0),n=P.length/3,extra=r.W?r.W.groups:[],step=7+extra.length,at=new Float32Array(n*step);
  for(let i=0;i<n;i++){
   at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*step);
   extra.forEach((g,j)=>at[i*step+7+j]=g[i]);
  }
- let I=new Uint32Array(r.I0);
- const q=r.W?1:.5,wt=[.25,.25,.25,q,q,q,.2,...extra.map(()=>.25)];
- const lock=new Uint8Array(r.K0);
- for(const err of[.05,.12,.3])if(I.length>tris*3*1.03)I=S.simplifyWithAttributes(I,P,3,at,step,wt,lock,tris*3,err,[])[0];
- return I;
+ const q=r.W?1:.5,I=new Uint32Array(r.I0),[k]=S.simplifyWithUpdate(I,P,3,at,step,[.1,.1,.1,q,q,q,.2,...extra.map(()=>.25)],new Uint8Array(r.K0),Math.min(Math.round(tris)*3,I.length),1,[]);
+ return fitted(P,at,step,r,I.slice(0,k));
+}
+// a corner that moved takes no colour its loose piece never had, or thin pieces get green and blue fringes
+function fitted(P,at,step,r,I){
+ const N0=Float32Array.from(r.N0),C0=Float32Array.from(r.C0),up=new Int32Array(P.length/3).map((_,i)=>i),find=i=>{while(up[i]!=i)i=up[i]=up[up[i]];return i},span=new Map();
+ for(let i=0;i<r.I0.length;i+=3){const a=find(r.I0[i]);up[find(r.I0[i+1])]=a;up[find(r.I0[i+2])]=a}
+ for(const i of r.I0){const k=find(i);let q=span.get(k);if(!q)span.set(k,q=[1,1,1,0,0,0]);for(let j=0;j<3;j++){const v=r.C0[i*3+j];if(v<q[j])q[j]=v;if(v>q[j+3])q[j+3]=v}}
+ for(const i of new Set(I)){const a=at.subarray(i*step),l=Math.hypot(a[0],a[1],a[2])||1,q=span.get(find(i));for(let j=0;j<3;j++){N0[i*3+j]=a[j]/l;C0[i*3+j]=Math.min(q[j+3],Math.max(q[j],a[3+j]))}}
+ return{...r,P0:P,N0,C0,I};
+}
+// slims a mesh to the triangles asked for, and looks at it (ragged.js). One that comes out ragged gets more of them, up to
+// twice as many. A big part of a zombie a third more, because many stand about at once
+const GOOD=2.5;
+function slim(S,r,tris,zombie){
+ const box=boxOf(r.P0),want=shots(r.P0,r.C0,r.I0,box);let best;
+ for(const more of zombie?tris<600?[1.33,1.7,2.2,2.8]:[2,2.4,2.8]:[1,1.2,1.45,1.7,2]){
+  for(const f of zombie?[fit,simplify]:[simplify]){const q=f(S,r,tris*more);q.bad=apart(want,shots(q.P0,q.C0,q.I,box));if(!best||q.bad<best.bad*(best.I.length<q.I.length*.95?.85:1))best=q}
+  if(best.bad<GOOD||best.I.length>=r.I0.length*.95)break;
+ }
+ return best;
 }
 
 // the zombies have very few triangles each. So every loose piece gets its own share (the small ones more than their size,
@@ -48,11 +69,10 @@ function pieces(P,I,tris,least){
  return list;
 }
 function fit(S,r,tris){
- const P=new Float32Array(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
+ const P=Float32Array.from(r.P0),n=P.length/3,at=new Float32Array(n*7),out=[];
  for(let i=0;i<n;i++)at.set([r.N0[i*3],r.N0[i*3+1],r.N0[i*3+2],r.C0[i*3],r.C0[i*3+1],r.C0[i*3+2],r.M0[i*4+3]],i*7);
  for(const q of pieces(P,r.I0,tris,.0016)){const I=new Uint32Array(q.I),[count]=S.simplifyWithUpdate(I,P,3,at,7,[.5,.5,.5,1,1,1,.2],null,q.want*3,1,['RegularizeLight']);for(let i=0;i<count;i++)out.push(I[i])}
- r.P0=P;for(let i=0;i<n;i++){const a=at.subarray(i*7),l=Math.hypot(a[0],a[1],a[2])||1;for(let j=0;j<3;j++){r.N0[i*3+j]=a[j]/l;r.C0[i*3+j]=a[3+j]}}
- return new Uint32Array(out);
+ return fitted(P,at,7,r,new Uint32Array(out));
 }
 
 // quantise: 16 bit positions, 8 bit normals and colours, outlined triangles first
@@ -73,7 +93,17 @@ function pack(r,I){
 }
 
 // a pack names its meshes pistol, pistol_slide (a part that moves) or pistol.ball (something that flies)
+// a thing: [parts, triangles, {cell, ao, ink, loose}]. The cell follows the size, 1/80 of it
 function jobs(F){
+ if(GROUP){
+  const J={};
+  for(const k in F.THINGS_){
+   const[parts,tris=600,o={}]=F.THINGS_[k],box=()=>{const b=parts().filter(Boolean).map(p=>p.f.b);return Math.max(...[0,1,2].map(i=>Math.max(...b.map(q=>q[i+3]))-Math.min(...b.map(q=>q[i]))))};
+   const cell=o.cell||Math.max(.008,Math.min(.06,box()/80));
+   J['thing_'+GROUP+'_'+k]={parts,cell,ao:o.ao||Math.max(.05,cell*2.5),tris,ink:o.ink,o:o.loose?{}:{cull:cell}};
+  }
+  return J;
+ }
  if(!LETTER)return F.JOBS();
  const J={},{meshes:M,tris={},cell={}}=F.PACK;
  for(const k in M)J[k]={parts:M[k],cell:cell[k]||(gunOf(k)==k?.026:.02),ao:.05,tris:tris[k]||(gunOf(k)==k?4000:900),o:{cull:.025}};
@@ -84,11 +114,12 @@ const gunOf=k=>k.split(/[_.]/)[0];
 async function worker(){
  const F=forge(),J=jobs(F),{MeshoptSimplifier:S}=await import('meshoptimizer/simplifier');await S.ready;
  process.on('message',k=>{
-  const t=Date.now(),j=J[k],r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw;
+  const t=Date.now(),j=J[k];let r;try{r=F.bake(j.parts(),j.cell,j.ao,j.o).userData.raw}catch(e){console.error(k+': '+e.stack.slice(0,600));process.exit(1)}
   if(j.o.weigh)r.W=j.o.weigh(r);
-  process.send({k,raw:r.I0.length/3,...pack(r,/^zombie_/.test(k)?fit(S,r,j.tris):simplify(S,r,j.tris)),ms:Date.now()-t});
+  const q=slim(S,r,j.tris,/^zombie_/.test(k));
+  process.send({k,raw:r.I0.length/3,bad:+q.bad.toFixed(1),...pack(q,q.I),ms:Date.now()-t},()=>{});
  });
- process.send({ready:1});
+ process.send({ready:1},()=>{});
 }
 
 // which file a mesh travels in. core: on screen before the menu. match: everything a game always needs.
@@ -186,13 +217,54 @@ async function write({meta,data,list:was},done){
   fs.writeFileSync(path.join(DATA,name),z);names[k]=[LETTER?'guns/'+name:name,z.length];sum+=z.length;
  }
  // other packs keep their files in the same folder
- for(const f of old)if(/\.bin$/.test(f)&&!f.startsWith('gear_')&&(!LETTER||had.concat(Object.keys(names)).includes(f.split('.')[0]))&&!Object.values(names).some(n=>path.basename(n[0])==f))fs.unlinkSync(path.join(DATA,f));
+ for(const f of old)if(/\.bin$/.test(f)&&!/^(gear|thing)_/.test(f)&&(!LETTER||had.concat(Object.keys(names)).includes(f.split('.')[0]))&&!Object.values(names).some(n=>path.basename(n[0])==f))fs.unlinkSync(path.join(DATA,f));
  const row=o=>'{'+Object.entries(o).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}';
  fs.writeFileSync(FILE+'.tmp',(LETTER?'export default':'export const ASSETS=')+'{"packs":'+row(names)+',\n"mesh":'+row(mesh)+',\n"rigs":'+JSON.stringify(rigs)+',\n"boxes":'+JSON.stringify(meta._A)+',\n"grips":'+JSON.stringify(meta._G)+'};\n');
  fs.renameSync(FILE+'.tmp',FILE);
  console.log('wrote '+Object.keys(names).length+' files, '+(sum/1e6).toFixed(2)+' MB in all'+(LETTER?' ('+Object.values(names).map(n=>n[0].split(/[/.]/)[1]+' '+(n[1]/1e3).toFixed(0)+'K').join(', ')+')':', core '+(names.core[1]/1e6).toFixed(2)+', match '+(names.match[1]/1e6).toFixed(2))+'. '+Math.round(tris)+' triangles, '+Object.keys(data).length+' meshes');
 }
 
+// the list of a group: name: [where, bytes, points, triangles*3, of them outlined, size, width of the outline, box]
+async function things(){
+ const F=forge(),J=jobs(F),FILE=path.resolve('../js/things/'+GROUP+'.data.js'),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k,made=[];
+ const{MeshoptEncoder:E}=await import('meshoptimizer/encoder');await E.ready;
+ const old=fs.existsSync(FILE)?JSON.parse(fs.readFileSync(FILE,'utf8').replace(/^[^{]*|;\s*$/g,'')):{mesh:{}},bin=old.file&&fs.existsSync(path.join(DIR,old.file))?zlib.gunzipSync(fs.readFileSync(path.join(DIR,old.file))):null;
+ const name=k=>k.slice(6),todo=Object.keys(J).filter(k=>ARGS.some(a=>hit(a,k))||!bin||!old.mesh[name(k)]);
+ if(!todo.length)throw Error('no such thing in tools/things/'+GROUP+'.js');
+ await pool(todo,made);
+ const mesh={},out=[];let at=0,tris=0;
+ for(const k in J){
+  const q=made.find(m=>m[0]==k),n=name(k);let b,row;
+  if(q){
+   const[,m,d]=q,o=order(E,m,d,null),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];b=squeeze(m,o);
+   for(let i=0;i<m.n;i++)for(let j=0;j<3;j++){const x=d.p.readInt16LE(i*8+j*2)/32767*m.mx;lo[j]=Math.min(lo[j],x);hi[j]=Math.max(hi[j],x)}
+   const r=Math.hypot(...hi.map((x,i)=>x-lo[i]))/2;
+   row=[0,b.length,m.n,m.t,m.k,m.mx,J[k].ink??+Math.min(.05,.016+r*.016).toFixed(3),[...lo,...hi].map(x=>+x.toFixed(3))];
+  }else{row=old.mesh[n];b=bin.subarray(row[0],row[0]+row[1])}
+  row[0]=at;at+=b.length;out.push(b);mesh[n]=row;tris+=row[3]/3;
+ }
+ const z=zlib.gzipSync(Buffer.concat(out),{level:9}),file='thing_'+GROUP+'.'+require('crypto').createHash('sha256').update(z).digest('hex').slice(0,8)+'.bin';
+ fs.writeFileSync(path.join(DIR,file),z);fs.mkdirSync(path.dirname(FILE),{recursive:true});
+ fs.writeFileSync(FILE,'export default {"file":"'+file+'","size":'+z.length+',"mesh":{'+Object.entries(mesh).map(([k,v])=>'\n'+JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+'}};\n');
+ for(const f of fs.readdirSync(DIR))if(f.startsWith('thing_'+GROUP+'.')&&f!=file)fs.unlinkSync(path.join(DIR,f));
+ console.log(Object.keys(mesh).length+' things, '+tris+' triangles, '+(z.length/1000).toFixed(1)+' kB in js/data/'+file);
+}
+
+function pool(todo,made){
+ return new Promise(done=>{
+  let left=todo.length;if(!left)return done();
+  const q=[...todo];
+  for(let i=0;i<Math.min(3,todo.length);i++){
+   const w=fork(__filename,['--worker',...LETTER?['--pack',LETTER]:GROUP?['thing_'+GROUP+'_']:[]],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
+   w.on('exit',c=>{if(c)process.exit(1)});
+   w.on('message',m=>{
+    if(m.ready)return next();
+    made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
+    console.log(m.k,m.raw,'->',m.meta.t/3,'ragged',m.bad,m.ms+'ms');next();if(!--left)done();
+   });
+  }
+ });
+}
 async function main(){
  const args=ARGS;let db=await read();const F=forge(),J=jobs(F),hit=(a,k)=>/[_*]$/.test(a)?k.startsWith(a.replace('*','')):a==k;
  db.meta._R=db.meta._R||{};
@@ -202,23 +274,11 @@ async function main(){
  if(LETTER){db.meta._A={};for(const k of Object.keys(db.data))if(!J[k]){delete db.data[k];delete db.meta[k]}}
  for(const[k,[z0,z1,c,r]]of Object.entries(LETTER?F.PACK.boxes||{}:F.ANCHOR))db.meta._A[k]={z0,z1,c,r};
  const grips=LETTER?F.PACK.grips:F.GRIPS,made=[];db.meta._G=grips;
- await new Promise(done=>{
-  let left=todo.length;if(!left)return done();
-  const q=[...todo];
-  for(let i=0;i<Math.min(3,todo.length);i++){
-   const w=fork(__filename,['--worker',...LETTER?['--pack',LETTER]:[]],{serialization:'advanced'}),next=()=>q.length?w.send(q.shift()):w.kill();
-   w.on('exit',c=>{if(c)process.exit(1)});
-   w.on('message',m=>{
-    if(m.ready)return next();
-    made.push([m.k,m.meta,Object.fromEntries(Object.entries(m.data).map(([f,b])=>[f,Buffer.from(b)]))]);
-    console.log(m.k,m.raw,'->',m.meta.t/3,m.ms+'ms');next();if(!--left)done();
-   });
-  }
- });
+ await pool(todo,made);
  // somebody else may have baked other things in the meantime
  if(!LETTER){const{_A,_G}=db.meta;db=await read();db.meta._A={...db.meta._A,..._A};db.meta._G=_G}
  for(const[k,m,d]of made){db.meta[k]=m;db.data[k]=d;if(J[k].o.bones)db.meta._R[k]={bones:J[k].o.bones}}
  write(db,todo);
 }
-if(require.main!==module)module.exports={forge,simplify,pack,order,squeeze,far};
-else WORK?worker():main();
+if(require.main!==module)module.exports={forge,slim,pack,order,squeeze,far};
+else WORK?worker():(GROUP?things():main()).catch(e=>{console.error(e.message);process.exit(1)});

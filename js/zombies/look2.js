@@ -1,5 +1,5 @@
 // What the eight zombies of the four areas do beside walking: how they hold themselves, what they carry and give off.
-// What they look like: tools/zombies/areas.js and bodies/areas.js
+// What they look like: tools/zombies/<kind>.js and bodies/<kind>.js
 import * as THREE from 'three';
 import { V, clamp, lerp, rr, pick } from '../core.js';
 
@@ -85,7 +85,7 @@ export const swell = (z, t) => (z.k == 'glow' && z.sk == 'ooze' && z.sp > 0 ? Ma
 export const faded = (z, name) => (z.k == 'ghost' && z.sk == 'fade' && z.sp > .12 && z.sp < .88 ? name + '~' : name);
 
 function mound(c, x, y, z, s) {
-  c.put(mesh.areas_diggermound, M.compose(A.set(x, y, z), c.Q.identity(), c.S.setScalar(s)), c.K);
+  c.put(mesh.digger_mound, M.compose(A.set(x, y, z), c.Q.identity(), c.S.setScalar(s)), c.K);
 }
 // true when all of it is below ground and only the heap shows
 export function under(z, c) {
@@ -104,13 +104,13 @@ export function extras(z, c) {
     // gone once thrown, back in hand when the next throw is over
     if (sk == 'throw' && sp > .6) return;
     const swing = z.act == 'swing' || sk == 'throw';
-    c.piece('areas_portercase', c.joint(M2, c.ARM, -.04, -1.22, .2, swing ? 0 : -c.P.aR * .85, 0, swing ? 0 : .1));
+    c.piece('porter_case', c.joint(M2, c.ARM, -.04, -1.22, .2, swing ? 0 : -c.P.aR * .85, 0, swing ? 0 : .1));
     if (c.tick && !c.dead && !swing && c.speed > 1) c.bit('puff', x + Math.sin(z.yaw) * .7, y + .15, w + Math.cos(z.yaw) * .7, 0, .5, 0, rr(.15, .3), .5, '#b39a76', 0, '#6e5844', .5);
   } else if (k == 'sleeper' && sk == 'doze') {
-    c.piece('areas_sleeperlids', c.HEAD);
+    c.piece('sleeper_lids', c.HEAD);
     for (let i = 0; i < 3; i++) {
       const a = (t * .45 + i / 3 + (z.seed % 10) / 10) % 1, s = (.35 + a * .75) * Math.min(1, (1 - a) * 4) * size;
-      c.put(mesh.areas_sleeperz, M.compose(A.set(x + (.4 + a * .7 + Math.sin(a * 9) * .14) * size, y + (3 + a * 1.5) * size, w), c.cam, c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
+      c.put(mesh.sleeper_zees, M.compose(A.set(x + (.4 + a * .7 + Math.sin(a * 9) * .14) * size, y + (3 + a * 1.5) * size, w), c.cam, c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
     }
   } else if (k == 'magnet' && sk == 'pull' && c.tick) {
     // bits of scrap fly in from the front
@@ -124,7 +124,7 @@ export function extras(z, c) {
     const zap = sk == 'zap', beat = t * 14 + z.seed % 97 | 0;
     if (zap || Math.sin(beat * 12.9898) > .45) {
       const s = size * (zap ? .9 + sp * .8 + Math.sin(t * 40) * .15 : .45);
-      c.put(mesh.areas_sparkyzap, M.compose(A.set(x + (zap ? 0 : Math.sin(beat * 7.3) * .4), y + (zap ? 1.8 : 1.6 + Math.sin(beat * 3.1) * .8) * size, w), c.spin(beat * 2.4), c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
+      c.put(mesh.sparky_zap, M.compose(A.set(x + (zap ? 0 : Math.sin(beat * 7.3) * .4), y + (zap ? 1.8 : 1.6 + Math.sin(beat * 3.1) * .8) * size, w), c.spin(beat * 2.4), c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
     }
     if (c.tick && (zap || Math.random() < .25)) for (let i = zap ? 4 : 1; i--;) c.bit('cube', x + rr(-.5, .5) * size, y + rr(.6, 2.8) * size, w + rr(-.5, .5) * size, rr(-4, 4) * (zap ? 1.6 : .6), rr(-1, 4), rr(-4, 4) * (zap ? 1.6 : .6), rr(.05, .1), rr(.15, .35), pick(['#fff9a8', '#8fe6ff', '#ffffff']), 12);
   } else if (k == 'glow') {
@@ -143,6 +143,6 @@ export function drawPuddles(c) {
     const p = puddles[i], age = c.now - p.born;
     if (age > 6 || age < 0) { puddles.splice(i, 1); continue; }
     const s = ease(clamp(p.sp * 1.3, 0, 1)) * clamp((6 - age) / 1.5, 0, 1) * p.size * 1.15;
-    c.put(mesh.areas_glowpuddle, M.compose(A.set(p.x, p.y + .05, p.z), c.spin(p.turn), c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
+    c.put(mesh.glow_puddle, M.compose(A.set(p.x, p.y + .05, p.z), c.spin(p.turn), c.S.setScalar(s)), c.K.setRGB(1, 1, 1));
   }
 }

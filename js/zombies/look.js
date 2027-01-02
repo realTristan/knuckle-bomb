@@ -6,7 +6,6 @@ import * as Ends from '../skins/ends.js';
 import { toon, inkMat } from '../toon.js';
 import { KINDS } from './kinds.js';
 import * as more from './look2.js';
-import * as bosses from './bosses.js';
 import { LOOKS, OWN } from './bodies/index.js';
 
 // past this many metres (as seen through an ordinary lens) the part with fewer triangles is drawn
@@ -21,14 +20,6 @@ const full = d => ({ ...d, k: { ...walker, ...d.build } });
 const STYLE = LOOKS.map(l => ({ walker: full(l.walker), runner: full(l.runner), brute: full(l.brute) }));
 const BUILD = Object.fromEntries(OWN.map(d => [d.kind, full(d)]));
 for (const k of ['walker', 'runner', 'brute']) BUILD[k] = STYLE[0][k];
-// the later bosses are the others, grown, and dressed by bosses.js
-const grown = (d, o) => ({ ...d, k: { ...d.k, ...o } });
-Object.assign(BUILD, {
-  mole: grown(BUILD.digger, { tint: [.86, .66, .52] }),
-  bride: grown(BUILD.walker, { wide: [.86, 1.05, .86], arms: [.8, 1.08, .8], tint: [1.25, 1.2, 1.3] }),
-  baby: grown(BUILD.walker, { tall: 2.7, wide: [1.2, .9, 1.3], head: 1.75, neck: [1, .1], arms: [1.15, .75, 1.15], hip: .62, legs: [1.4, .65, 1.3], tint: [1.5, 1, .9] }),
-  mirror: grown(BUILD.brute, { wide: [.82, 1, .82], head: 1.05, tint: [.8, 1.05, 1.5] }),
-});
 // which of the three looks: drawn from its number, so it is the same on every screen. Early waves are A, B joins from wave 4,
 // C from wave 8, and later they are all mixed
 function lookFor(z) {
@@ -245,8 +236,7 @@ function draw(z, dt) {
   }
 
   d.extra?.(z, ctx(v, dead));
-  if (k.kind) more.extras(z, ctx(v, dead));
-  if (KINDS[z.k].boss) bosses.wear(z, HEAD, TORSO);
+  if (d.kind) more.extras(z, ctx(v, dead));
 
   if (!dead && (z.k == 'brute' || z.k == 'tin' || KINDS[z.k].boss) && z.hp < z.maxHp) bar(z, size * k.tall, KINDS[z.k].boss ? 2.4 : 1.6);
   if (!dead) effects(z, size, fuse);
@@ -311,7 +301,7 @@ function drawShots() {
     A.subVectors(q.p, f.p);
     if (A.lengthSq() > 1e-6) f.dir.copy(A).normalize();
     f.p.copy(q.p);
-    if (q.k == 'case') put(mesh.areas_portercase, M.compose(q.p, Q.setFromEuler(E.set(t * 9, t * 4, 0)), S.set(1, 1, 1)), K.set('#fff'));
+    if (q.k == 'case') put(mesh.porter_case, M.compose(q.p, Q.setFromEuler(E.set(t * 9, t * 4, 0)), S.set(1, 1, 1)), K.set('#fff'));
     else if (q.k == 'rock') put(mesh.rock, M.compose(q.p, Q.setFromEuler(E.set(t * 7, t * 3, 0)), S.set(1.25, 1.25, 1.25)), K.set('#fff'));
     else if (q.k != 'car') {
       put(mesh.goo, M.compose(q.p, Q.setFromUnitVectors(A.set(0, 0, 1), f.dir), S.set(1, 1, 1.2 + Math.sin(t * 30) * .15)), K.set('#fff'));
@@ -406,15 +396,15 @@ export function init(g) {
   mat = toon(); ink = inkMat(.028);
   // the ghost has materials of its own: solid enough to hide its insides, and nearly gone while it fades
   const veil = (op, depth) => { const m = toon({ op }); m.depthWrite = depth; return m; };
-  const thin = veil(.6, true), faint = veil(.22, false), line = inkMat(.028);
+  const thin = veil(.8, true), faint = veil(.22, false), line = inkMat(.028);
   line.transparent = true; line.opacity = .45;
   for (const name of NAMES) {
     const n = /arm|fist|leg|ember/.test(name) ? ZOMBIES * 2 : name == 'rock' ? 24 : ZOMBIES;
-    if (name.startsWith('areas_ghost')) {
+    if (name.startsWith('ghost_')) {
       sculpt(name, n, thin, line, 2);
       sculpt(name + '~', n, faint, null, 2);
-    } else if (name == 'areas_glowpuddle') sculpt(name, n, veil(.72, false), null, 1);
-    else sculpt(name, n, mat, /goo|puddle|zap|sleeperz|ember/.test(name) ? null : ink);
+    } else if (name == 'glow_puddle') sculpt(name, n, veil(.72, false), null, 1);
+    else sculpt(name, n, mat, /goo|puddle|zap|zees|ember/.test(name) ? null : ink);
   }
   // light that fades away, which is nothing where it is added black
   const light = (geo, f, n) => {
