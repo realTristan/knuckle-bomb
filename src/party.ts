@@ -108,8 +108,8 @@ function lobby(r: Room | null) {
   if (title) {
     set(title, 'textContent', m == 'match' ? 'Lobby' : OWN[m]);
   }
-  box.querySelectorAll('.crew li').forEach((li, i) => {
-    const p = r.people[i];
+  box.querySelectorAll<HTMLElement>('.crew li').forEach((li) => {
+    const p = r.people.find((q) => q.id == li.dataset.id);
     li.classList.toggle('pt-ok', !!p && !p.host && G.net.ready(p.id));
   });
   if (!need.hidden) {

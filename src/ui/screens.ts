@@ -64,7 +64,7 @@ export function setup() {
   T($('.now small'), about);
   $('.now').dataset.tip = about;
   T($('.now em'), modeTag(kd, m));
-  C($('.now em'), 'no', !!kd || !RANKED.includes(m));
+  C($('.now em'), 'no', kd ? !options.KINDS[kd].ranked : !RANKED.includes(m));
   for (const b of menu.querySelectorAll('.tiles .mode')) {
     b.setAttribute('aria-pressed', b.dataset.mode == m && (b.dataset.kind || '') == kd);
   }
@@ -83,7 +83,7 @@ export function setup() {
     map,
     m != 'match' || fits(kd, id) ? id : '',
     true,
-    m == 'match' || m == 'horror' ? G.save.data.set.size : 'l',
+    (m == 'match' && !options.KINDS[kd]?.rounds) || m == 'horror' ? G.save.data.set.size : 'l',
   );
   drawOpts();
   trophyChip($('.zh-chip', side), !kd && (m == 'zombie' || m == 'horror') ? m : '');
@@ -193,7 +193,7 @@ export function padIs(v) {
 // the small sticker on the picked mode
 function modeTag(kd, m) {
   if (kd) {
-    return 'Not ranked';
+    return options.KINDS[kd].ranked ? 'Ranked' : 'Not ranked';
   }
   return m == 'zombie' && G.save.data.set.hardcore ? 'Hardcore' : tag(m);
 }
