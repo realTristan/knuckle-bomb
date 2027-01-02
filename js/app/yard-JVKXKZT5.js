@@ -1,0 +1,1 @@
+import{a,b,d as c}from"./chunk-DMWXUQUV.js";import"./chunk-RUYK3ELE.js";import"./chunk-IO4XXBLP.js";import"./chunk-SRO24Z4Y.js";import"./chunk-KQWBI755.js";import"./chunk-A4RL62LA.js";c();export{a as SCULPTS,b as practice};
