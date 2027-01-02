@@ -2,7 +2,7 @@
 // js/maps/README.md says how to put a map together with it.
 import * as THREE from 'three';
 import { G, V, rng } from '../core.js';
-import { TIME, torchlit } from '../toon.js';
+import { TIME, torchlit, setBack } from '../toon.js';
 import { shape, geo, hull as rind, painted, need, groupOf } from '../things.js';
 
 // cells across and half of that, for the map in use: see newMap
@@ -285,6 +285,7 @@ export function decor() {
 }
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  mats.ink.onBeforeCompile = setBack;
   mats.decor = decor();
   mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
   mats.ground.onBeforeCompile = s => {
