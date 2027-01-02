@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { V, rr, pick } from '../core.ts';
 import { geo } from '../things.ts';
 import { mats } from '../world/build.ts';
+import { toy } from '../weapons/util.ts';
+import { toon } from '../toon.ts';
+import { KINDS } from './kinds.ts';
+import * as hound from './hound.ts';
 
 const MANY = 24,
   PATCHES = 40;
@@ -227,6 +231,9 @@ function drawPatches(s, tick) {
 
 // ---------- one zombie
 function watch(z, tick) {
+  if (KINDS[z.k].hound) {
+    return hound.watch(z, tick);
+  }
   let v = views.get(z);
   if (!v) {
     views.set(z, (v = { sk: null, off: z.off, next: 0 }));

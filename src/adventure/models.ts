@@ -106,7 +106,7 @@ function pedestal(k) {
   o.scale.y = k;
   const b = G.assets.mesh('banana', G.assets.BODY, line(0.05));
   b.scale.setScalar(0.24 * Math.min(1, k + 0.15));
-  b.position.set(0, 0.6 * k, 0.77);
+  b.position.set(0, 0.6 * k, 0.81);
   b.rotation.z = 0.3;
   shared(b);
   return group(o, b);

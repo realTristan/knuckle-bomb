@@ -21,7 +21,7 @@ import {
 import { dress } from './dress.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['studiolab'];
+export const SCULPTS = ['studiolab', 'zpower', 'mapsa'];
 
 const SKY = ['#3a1440', '#ff8a5c', '#ffb080', 2.4],
   HEMI = ['#ffe6d8', '#a85a62', 1.75];
@@ -96,9 +96,10 @@ const TANKS = [
 function leg(m, b, legs, x, z, h, y0 = 0) {
   fix(m, x, y0, z, 1, h - y0, 1);
   legs.push([x, z, y0, h]);
-  b.box('#647493', 0.96, h - y0, 0.96, x + 0.5, (y0 + h) / 2, z + 0.5, 0.05);
-  for (let y = y0 + 1; y < h; y += 3) {
-    b.box(YEL, 1.02, 0.3, 1.02, x + 0.5, y, z + 0.5, 0);
+  for (let y = y0; y < h;) {
+    const tall = h - y >= 3;
+    b.thing(tall ? 'mapsa_strut3' : 'mapsa_strut', x + 0.5, y, z + 0.5);
+    y += tall ? 3 : 1;
   }
 }
 function drill(m, b) {
@@ -122,8 +123,11 @@ function drill(m, b) {
 }
 function pipe(b, c, r, a, e) {
   b.beam(c, r, a, e, 0.05, 10);
+  const d = [0, 1, 2].map((i) => e[i] - a[i]),
+    // the collar looks along the pipe
+    turn: [number, number, number] = d[1] ? [Math.PI / 2, 0, 0] : [0, d[0] ? Math.PI / 2 : 0, 0];
   for (const p of [a, e]) {
-    b.ball(c, r * 1.25, p[0], p[1], p[2], 0.05, 1, 10);
+    b.thing('zpower_flange', p[0], p[1], p[2], turn, r * 2.7, c);
   }
 }
 // the crater round it all: only to look at. clear: [x, z] of what stands at its foot, where the rock draws back
@@ -145,7 +149,7 @@ function crater(b, R, clear = []) {
     }
     const u = Math.cos(a + 0.1) * (d - 4),
       w = Math.sin(a + 0.1) * (d - 4);
-    b.ball(ROCK[(i + 1) % 3], room(u, w, 3 + r() * 3), u, 0.5, w, 0.15, 0.8, 7);
+    b.thing('shared_rock1', u, -0.6, w, r() * 6.283, room(u, w, 3 + r() * 3), ROCK[(i + 1) % 3]);
   }
 }
 function pool(m, x, z, w, d, y) {
@@ -324,7 +328,7 @@ export function match() {
     pipe(b, '#647493', 0.6, [-30, 5.5, s * 33.5], [30, 5.5, s * 33.5]);
     for (const e of [-20, 0, 20]) {
       pipe(b, '#23a99b', 0.8, [s * 33.5, 3, e], [s * 33.5, 22, e]);
-      b.cyl(YEL, 1.1, 1.1, 0.5, s * 33.5, 9, e, 0.04, 12);
+      b.thing('zpower_flange', s * 33.5, 9, e, [Math.PI / 2, 0, 0], 2, YEL);
     }
     for (const [x, z] of TANKS) {
       b.thing('studiolab_vat', s * x, 0, s * z, Math.atan2(-s * x, -s * z));

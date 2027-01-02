@@ -481,7 +481,7 @@ export function paint(seconds, recipe) {
     say(vowels, pitch, d, v, o: SoundOpts = {}) {
       const s = at(o),
         n = d * RATE,
-        V = [...vowels].map((x) => VOWEL[x]),
+        V = [...vowels].map((x) => VOWEL[x] || VOWEL.a), // an unknown letter once threw and no shot came out
         F = [filter('bandpass', 7), filter('bandpass', 10), filter('bandpass', 9)],
         size = o.size || 1;
       const way = (l, q, f) => {

@@ -342,7 +342,7 @@ export default [
         0.85,
         (p) => {
           gasp(p, 0, 0.34, 1);
-          p.say('ha', [210, 90], 0.2, 0.9, { dl: 0.36, breath: 0.8, rough: 0.6, size: 0.7 });
+          p.say('a', [210, 90], 0.2, 0.9, { dl: 0.36, breath: 0.8, rough: 0.6, size: 0.7 });
           [0.6, 0.68, 0.76].forEach((t, i) => tik(p, t, 1900 + i * 280, 0.8));
           p.room('hall', 0.3);
         },

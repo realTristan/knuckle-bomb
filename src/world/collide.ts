@@ -7,6 +7,7 @@
 import { G, V, clamp } from '../core.ts';
 import { N, HALF, TALL, STATIC, cellAt } from './build.ts';
 import { PUT } from './regrow.ts';
+import { UNIT } from './bend.ts';
 import { M, SKIN, STEP } from '../world.ts';
 
 // ------------------------------------------------------------------ collision
@@ -21,6 +22,110 @@ let lift = 0,
   pnx = 0,
   pnz = 0;
 const filled = (v) => v >= PUT || (v > 0 && M.on[v - 1] == 1);
+// a block with bent corners (bend.ts): what it covers is the outline of its top or bottom corners, not its cell
+const bentCell = (v) => !!M.bent && v < PUT && M.bent[v - 1] == 1;
+const FOOT = [0, 1, 5, 4], // corners round the outline: north, east, south, west edge follow
+  BEYOND = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ],
+  qx = [0, 0, 0, 0],
+  qz = [0, 0, 0, 0],
+  near = { d: 0, x: 0, z: 0, edge: 0, nx: 0, nz: 0 };
+// the nearest place of the outline of block id to (x, z). d 0: inside, then nx, nz lead out over the edge `edge` away
+function outline(id, top, x, z, i, j, k) {
+  const K = M.K;
+  for (let a = 0; a < 4; a++) {
+    const c = FOOT[a],
+      o = id * 24 + (c + (top ? 2 : 0)) * 3;
+    qx[a] = M.X[id] + (c & 1) + K[o] / UNIT;
+    qz[a] = M.Z[id] + (c >> 2) + K[o + 2] / UNIT;
+  }
+  let inside = false,
+    best = Infinity,
+    out = Infinity;
+  for (let a = 0, b = 3; a < 4; b = a++) {
+    if (qz[a] > z != qz[b] > z && x < ((qx[b] - qx[a]) * (z - qz[a])) / (qz[b] - qz[a]) + qx[a]) {
+      inside = !inside;
+    }
+    const ex = qx[a] - qx[b],
+      ez = qz[a] - qz[b],
+      l = ex * ex + ez * ez;
+    if (l < 1e-6) {
+      continue;
+    }
+    const t = clamp(((x - qx[b]) * ex + (z - qz[b]) * ez) / l, 0, 1),
+      cx = qx[b] + ex * t,
+      cz = qz[b] + ez * t,
+      d = Math.hypot(x - cx, z - cz);
+    if (d < best) {
+      best = d;
+      near.x = cx;
+      near.z = cz;
+    }
+    // edge b of the outline, and what lies beyond it: rather leave where no block is
+    const [sx, sz] = BEYOND[b],
+      ii = i + sx,
+      kk = k + sz,
+      taken = ii >= 0 && kk >= 0 && ii < N && kk < N && filled(M.grid[cellAt(ii, j, kk)]);
+    if (d + (taken ? 3 : 0) < out) {
+      out = d + (taken ? 3 : 0);
+      near.edge = d;
+      near.nx = ez / Math.sqrt(l);
+      near.nz = -ex / Math.sqrt(l);
+    }
+  }
+  near.d = inside ? 0 : best;
+  if (inside) {
+    near.x = x;
+    near.z = z;
+  }
+  return near;
+}
+// height of the top or bottom (up 0) of a bent block over (x, z), on top of what the unbent block has there
+function lifted(id, up, x, z) {
+  const K = M.K,
+    o = id * 24 + up * 6 + 1,
+    u = clamp(x - M.X[id], 0, 1),
+    w = clamp(z - M.Z[id], 0, 1);
+  return ((K[o] * (1 - u) + K[o + 3] * u) * (1 - w) + (K[o + 12] * (1 - u) + K[o + 15] * u) * w) / UNIT;
+}
+// the top of bent block v over (x, z), or -1 when its outline does not cover the point
+function bentTop(v, j, x, z, i, k) {
+  const id = v - 1;
+  return outline(id, true, x, z, i, j, k).d ? -1 : topOf(v, j, x, z) + lifted(id, 1, x, z);
+}
+function scanBent(x, y, z, r, h, step) {
+  const g = M.grid;
+  for (let k = Math.max(0, Math.floor(z - r - 1 + HALF)); k <= Math.min(N - 1, Math.floor(z + r + 1 + HALF)); k++) {
+    for (let i = Math.max(0, Math.floor(x - r - 1 + HALF)); i <= Math.min(N - 1, Math.floor(x + r + 1 + HALF)); i++) {
+      for (let j = Math.max(0, Math.floor(y - 1)); j <= Math.min(TALL - 1, Math.ceil(y + h)); j++) {
+        const v = g[cellAt(i, j, k)];
+        if (!v || !filled(v) || !bentCell(v)) {
+          continue;
+        }
+        const id = v - 1;
+        let q = outline(id, true, x, z, i, j, k);
+        let top = topOf(v, j, q.x, q.z) + lifted(id, 1, q.x, q.z);
+        // too high to step on: then the side of the block is what is in the way
+        if (top - y > step) {
+          q = outline(id, y + h / 2 > j + 0.5, x, z, i, j, k);
+          top = topOf(v, j, q.x, q.z) + lifted(id, 1, q.x, q.z);
+        }
+        if (q.d >= r - SKIN * 0.5 || top <= y || j + lifted(id, 0, q.x, q.z) >= y + h - SKIN) {
+          continue;
+        }
+        if (q.d) {
+          touchCell(top, y, r, q.d, x - q.x, z - q.z, step, x, z, -1, 0, 0);
+        } else {
+          touchCell(top, y, r, 0, q.nx, q.nz, step, x, z, -1, 0, 0, 1, 1 + q.edge);
+        }
+      }
+    }
+  }
+}
 function topOf(v, j, x, z) {
   if (v >= PUT || !M.slope[v - 1]) {
     return j + 1;
@@ -51,12 +156,15 @@ function scan(x, y, z, r, h, step) {
       }
       for (let j = j0; j <= j1; j++) {
         const v = g[cellAt(i, j, k)];
-        if (!v || !filled(v)) {
+        if (!v || !filled(v) || bentCell(v)) {
           continue;
         }
         touchCell(topOf(v, j, cx, cz), y, r, Math.sqrt(d2), dx, dz, step, x, z, i, j, k);
       }
     }
+  }
+  if (M.bent) {
+    scanBent(x, y, z, r, h, step);
   }
   for (const p of M.posts) {
     const dx = x - p.x,
@@ -433,14 +541,38 @@ export function floorAt(x, z, y = 99) {
   }
   for (let j = Math.min(TALL - 1, Math.floor(y + 0.05)); j >= 0; j--) {
     const v = M.grid[cellAt(i, j, k)];
-    if (v && filled(v)) {
+    if (v && filled(v) && !bentCell(v)) {
       const t = topOf(v, j, x, z);
       if (t <= y + 0.05) {
         return t;
       }
     }
+    if (M.bent) {
+      const t = bentOver(x, j, z, y + 0.05);
+      if (t >= 0) {
+        return t;
+      }
+    }
   }
   return 0;
+}
+// the highest top, at most `most`, of the bent blocks of layer j over (x, z): they reach into the cells next to theirs
+function bentOver(x, j, z, most) {
+  const i0 = Math.floor(x) + HALF,
+    k0 = Math.floor(z) + HALF;
+  let top = -1;
+  for (let k = Math.max(0, k0 - 1); k <= Math.min(N - 1, k0 + 1); k++) {
+    for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) {
+      const v = M.grid[cellAt(i, j, k)];
+      if (v && filled(v) && bentCell(v)) {
+        const t = bentTop(v, j, x, z, i, k);
+        if (t <= most && t > top) {
+          top = t;
+        }
+      }
+    }
+  }
+  return top;
 }
 /** Is this point inside something. */
 export function solid(x, y, z) {
@@ -455,6 +587,15 @@ export function solid(x, y, z) {
   }
   const j = Math.floor(y),
     v = M.grid[cellAt(Math.floor(x) + HALF, j, Math.floor(z) + HALF)];
+  if (M.bent) {
+    // a top that was bent up reaches into the layer above
+    if (bentOver(x, j, z, Infinity) > y || (j && bentOver(x, j - 1, z, Infinity) > y)) {
+      return true;
+    }
+    if (v && filled(v) && bentCell(v)) {
+      return false;
+    }
+  }
   return !!v && filled(v) && y < topOf(v, j, x, z);
 }
 // d must be a unit vector

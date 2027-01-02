@@ -8,6 +8,7 @@ import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats } from './build.ts';
 import { HP, HP_GLASS, col, tmpP } from '../world.ts';
 import { PUT } from './regrow.ts';
 import { checkSigns } from './signs.ts';
+import { bend } from './bend.ts';
 import { st } from './state.ts';
 
 // ------------------------------------------------------------------ building a map
@@ -26,6 +27,7 @@ export function finish(map, plans) {
       }
     }
   }
+  bend(map, plans);
   for (const p of plans) {
     n += p.cells.size;
   }
@@ -53,7 +55,13 @@ export function finish(map, plans) {
     popT: new Float32Array(n),
     pops: [],
     flat: null,
+    bent: null,
+    K: null,
   });
+  if (plans.some((p) => p.o.shape && p.cells.size)) {
+    map.bent = new Uint8Array(n);
+    map.K = new Int8Array(n * 24);
+  }
   let id = 0;
   plans.forEach((p, b) => {
     // bottom row first and shuffled inside a row, which is also the order it grows back in
@@ -70,6 +78,10 @@ export function finish(map, plans) {
       map.SX[id] = c.bx;
       map.SZ[id] = c.bz;
       map.slope[id] = c.a != 1 || c.bx || c.bz ? 1 : 0;
+      if (c.bend?.some((v) => v)) {
+        map.bent[id] = 1;
+        map.K.set(c.bend, id * 24);
+      }
       map.glass[id] = c.glass;
       map.hp[id] = c.glass ? HP_GLASS : HP;
       col
@@ -86,12 +98,16 @@ export function finish(map, plans) {
     g.setIndex(cube.index);
     const aS = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 4), 4);
     g.setAttribute('aS', aS);
-    const mesh = new THREE.InstancedMesh(g, mats.block, L.length);
+    const bent = !!p.o.shape && L.length > 0;
+    if (bent) {
+      packCorners(g, map, s, L.length);
+    }
+    const mesh = new THREE.InstancedMesh(g, bent ? mats.bent : mats.block, L.length);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3);
     for (const a of [mesh.instanceMatrix, mesh.instanceColor, aS]) {
       a.setUsage(THREE.DynamicDrawUsage);
     }
-    mesh.customDepthMaterial = mats.depth;
+    mesh.customDepthMaterial = bent ? mats.bentDepth : mats.depth;
     // only there to be stood on: something sculpted is drawn in its place
     mesh.visible = !p.o.unseen;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -160,6 +176,18 @@ export function finish(map, plans) {
     writeBlock(map, i, 1);
   }
   flush(map);
+}
+// the corner offsets of a building, one corner in one float: three bytes, 128 = not moved
+function packCorners(g, map, from, count) {
+  const a = [new Float32Array(count * 4), new Float32Array(count * 4)];
+  for (let i = 0; i < count; i++) {
+    for (let c = 0; c < 8; c++) {
+      const o = (from + i) * 24 + c * 3;
+      a[c >> 2][i * 4 + (c & 3)] = map.K[o] + 128 + 256 * (map.K[o + 1] + 128) + 65536 * (map.K[o + 2] + 128);
+    }
+  }
+  g.setAttribute('aK0', new THREE.InstancedBufferAttribute(a[0], 4));
+  g.setAttribute('aK1', new THREE.InstancedBufferAttribute(a[1], 4));
 }
 function openSides(m, id) {
   const i = m.X[id] + HALF,

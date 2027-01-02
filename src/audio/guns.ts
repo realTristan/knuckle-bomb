@@ -189,6 +189,9 @@ export function perform(recipe, key, name, vol, pan, cutoff, pitch, bus, own = t
   st.X.voices.push(st.cur);
   try {
     recipe();
+  } catch (e) {
+    // a broken sound must never stop the shot, the kill show or the bite that asked for it
+    console.error('sound', name, e);
   } finally {
     if (!st.cur.src.length) {
       release(st.cur);

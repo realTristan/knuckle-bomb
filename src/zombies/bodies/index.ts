@@ -46,6 +46,7 @@ import splitter from './splitter.ts';
 import rider from './rider.ts';
 import seesaw from './seesaw.ts';
 import sewage from './sewage.ts';
+import hounds from './hound.ts';
 
 export const LOOKS = [a, b, c];
 export const OWN = [
@@ -90,4 +91,5 @@ export const OWN = [
   rider,
   seesaw,
   sewage,
+  ...hounds,
 ];

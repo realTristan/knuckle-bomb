@@ -23,9 +23,10 @@ import {
   CYAN,
   WAIT,
 } from '../world/build.ts';
+import { ball as globe, carve, disc, union, where } from '../world/shapes.ts';
 import { arena } from '../world/duel.ts';
 
-export const SCULPTS = ['studiolab', 'extra', 'train'];
+export const SCULPTS = ['studiolab', 'extra', 'train', 'mapsa'];
 
 const SKY = ['#2a2258', '#7a5c9a', '#fff0d8', 2.7],
   HEMI = ['#f4eeff', '#8a7490', 1.55];
@@ -262,7 +263,9 @@ function western(P, m, b) {
 
 function space(P, m, b) {
   // a rocket to hide in, its nose is made of blocks too
-  const rocket = new Plan('rocket');
+  // round all the way up, the nose a smooth cone. The fins stay flat
+  const skin = (x, y, z) => Math.hypot(x, z + 34) - 4.85 + Math.max(0, y - 14) * 0.6;
+  const rocket = new Plan('rocket', { shape: where((x) => Math.abs(x) < 5.1, skin) });
   for (let x = -5; x < 5; x++) {
     for (let z = -5; z < 5; z++) {
       for (let y = 0; y < 22; y++) {
@@ -295,49 +298,42 @@ function space(P, m, b) {
   }
   tidy(rocket);
   P.push(rocket);
-  const dome = new Plan('dome');
+  const dome = new Plan('dome', { shape: globe(-5.5, 0.5, -12.5, 5.65) });
   ball(dome, -6, 0, -13, 5, (i, j, k) => (j == 2 ? CYAN : MOON[(i + k + 20) & 1]), 1);
   tidy(dome);
   P.push(dome);
-  // the saucer, on three legs that stay
-  const ufo = new Plan('saucer', { hard: 1 });
-  for (let x = -6; x <= 6; x++) {
-    for (let z = -6; z <= 6; z++) {
-      if (Math.hypot(x, z) <= 5.4) {
-        let colour2;
-        if (Math.hypot(x, z) > 4) {
-          if ((x + z) & 1) {
-            colour2 = YEL;
-          } else {
-            colour2 = PINK;
-          }
-        } else {
-          colour2 = '#b7c3e6';
-        }
-        ufo.set(4 + x, 5, 20 + z, colour2);
-      }
+  // the saucer, on three legs that stay. The deck is round: its rim meets the sculpted dish under it
+  const [ux, uz, ur] = [4.5, 20.5, 5.6];
+  const ufo = new Plan('saucer', { hard: 1, shape: disc(ux, uz, ur) });
+  carve(ufo, disc(ux, uz, ur), [-2, 5, 14], [11, 6, 27], (x, _, z) => {
+    if (Math.hypot(x - 4, z - 20) <= 4) {
+      return '#b7c3e6';
     }
-  }
-  rise(ufo, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
-  P.push(ufo);
+    return (x + z) & 1 ? YEL : PINK;
+  });
+  const gangway = new Plan('gangway', { hard: 1 });
+  rise(gangway, -13, 0, 18, 12, 4, 'e', 2, (i, q) => MOON[((i >> 1) + q) & 1]);
+  P.push(ufo, gangway);
   for (const [x, z] of [
-    [4, 16.5],
-    [1, 23],
-    [7, 23],
+    [ux, uz - 3.5],
+    [ux - 3, uz + 2.5],
+    [ux + 3, uz + 2.5],
   ]) {
     b.thing('studiolab_ufoleg', x, 0, z, Math.atan2(x - 4.5, z - 20.5));
     m.posts.push({ x, z, r: 0.5, h: 5 });
   }
   // the middle of the disc of blocks, which its rim and belly hide the edge of
   b.thing('studiolab_ufo', 4.5, 0, 20.5);
-  const rocks = new Plan('moon');
-  for (const [x, z, r] of [
+  const STONES = [
     [9, -17, 2],
     [-9, 9, 2],
     [9, 34, 3],
     [-11, -40, 2],
     [9, -40, 2],
-  ]) {
+  ];
+  const stones = STONES.map(([x, z, r]) => globe(x + 0.5, 0.5, z + 0.5, Math.sqrt(r * r + r * 0.6) + 0.35));
+  const rocks = new Plan('moon', { shape: union(...stones) });
+  for (const [x, z, r] of STONES) {
     ball(rocks, x, 0, z, r, (i, j, k) => MOON[(i + j * 2 + k + 30) & 1]);
   }
   rocks.fill(5, 0, -12, 4, 2, 2, (i, j) => {
@@ -459,31 +455,30 @@ function hall(m, b, g) {
   // the three painted cloths, behind both ends
   for (const s of [-1, 1]) {
     const z = s * 47.5,
-      f = z - s * 0.8;
+      f = z - s * 0.8,
+      face = s > 0 ? Math.PI : 0;
     b.box('#ffb070', 30, 22, 1, -31, 11, z, 0.12);
-    b.cyl('#ffe27a', 3.6, 3.6, 0.2, -36, 13, f, 0, 20, [Math.PI / 2, 0, 0]);
+    b.thing('mapsa_flat_sun', -36, 13, f, face);
     for (const [x, w, h] of [
       [-42, 7, 7],
       [-28, 10, 10],
       [-20, 6, 5],
     ]) {
-      b.box('#c8603f', w, h, 0.3, x, h / 2, f, 0);
-      b.box('#e07a4a', w * 0.7, 1.4, 0.34, x, h + 0.7, f, 0);
+      // as high as it was painted, or a little lower
+      b.thing('mapsa_flat_mesa', x, 0, f - s * 0.1, face, Math.min(w, h * 1.15));
     }
     b.box('#241a5c', 30, 22, 1, 0, 11, z, 0.12);
     for (let i = 0; i < 40; i++) {
       b.box('#ffffff', 0.3, 0.3, 0.1, hash(11, i) * 27 - 13.5, 2 + hash(12, i) * 19, f + s * 0.2, 0);
     }
-    b.ball('#ff8a5a', 3.4, 6, 14, z - s * 0.4, 0);
-    b.cyl(CYAN, 5.6, 5.6, 0.18, 6, 14, f, 0, 24, [Math.PI / 2 - 0.3, 0, 0.3]);
+    b.thing('mapsa_flat_planet', 6, 14, f, face);
     b.box('#8fd0f0', 30, 22, 1, 31, 11, z, 0.12);
     for (const [x, h] of [
       [22, 11],
       [31, 15],
       [40, 10],
     ]) {
-      b.box('#aaa7bd', 5, h, 0.3, x, h / 2, f, 0);
-      b.cyl(PINK, 0.05, 3.6, 4, x, h + 2, f, 0, 4);
+      b.thing('mapsa_flat_tower', x, 0, f - s * 0.1, face, h / 11);
     }
     b.box('#6fae5a', 30, 3, 0.4, 31, 1.5, f - s * 0.2, 0);
     for (const x of [-46, -15.5, 15.5, 46]) {
@@ -498,7 +493,7 @@ function hall(m, b, g) {
       if (z < 40) {
         b.box('#3f3566', 0.4, 12, 10, s * 50.8, 6, z + 10, 0.1);
         b.box(YEL, 0.5, 1, 10, s * 50.7, 12.4, z + 10, 0.04);
-        b.ball('#fff3b0', 1.1, s * 50.6, 19, z + 10, 0.06);
+        b.thing('mapsa_flood', s * 50.6, 19, z + 10, (-s * Math.PI) / 2, 0.9);
       }
     }
   }

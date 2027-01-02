@@ -15,16 +15,19 @@ import { LOOKS, OWN } from './bodies/index.ts';
 
 // past this many metres (as seen through an ordinary lens) the part with fewer triangles is drawn. So it is for all but the
 // FULL nearest ones when it gets crowded, though never for one within CLOSE metres
+// past NOINK metres they go without an outline
 const PI = Math.PI,
   TAU = PI * 2,
   ZOMBIES = 48,
   GATES = 32,
-  FAR = 24,
+  FAR = 20,
   FULL = 10,
-  CLOSE = 15;
+  CLOSE = 15,
+  NOINK = 35;
 const VIEW = new THREE.Frustum(),
   BALL = new THREE.Sphere(),
-  seen = [];
+  seen = [],
+  order = [];
 const A = V(),
   B = V(),
   S = V(),
@@ -129,6 +132,7 @@ let G,
   root,
   mat,
   lod = false,
+  bare = false,
   farAt = FAR,
   unseen = false,
   ink,
@@ -205,6 +209,10 @@ function put(o, m, c) {
     o.setColorAt(o.count, c);
   }
   o.count++;
+  // the nearest are drawn first, so the outlines simply stop where the far ones begin
+  if (!bare) {
+    o.lined = o.count;
+  }
 }
 function done(o) {
   o.visible = o.count > 0;
@@ -213,8 +221,8 @@ function done(o) {
     o.instanceColor.needsUpdate = true;
   }
   if (o.ink) {
-    o.ink.count = o.count;
-    o.ink.visible = o.visible;
+    o.ink.count = o.lined;
+    o.ink.visible = o.lined > 0;
   }
 }
 // out = parent, then moved, turned (yaw first) and sized
@@ -432,7 +440,9 @@ function pose(z, v, now, dt, d) {
   }
   if (d.pose) {
     const c = ctx(v, dead);
-    Object.assign(c, { step, walk, sway });
+    c.step = step;
+    c.walk = walk;
+    c.sway = sway;
     d.pose(z, P, c);
   }
   more.pose(z, P, v, t, dead);
@@ -457,7 +467,9 @@ function draw(z, dt) {
   if (!dead) {
     v.ph += dt * (v.speed / size) * (z.act == 'run' ? 1.5 : 2.6);
   }
-  lod = apart(z) > farAt * Math.max(1, size);
+  const far = apart(z) / Math.max(1, size);
+  lod = far > farAt;
+  bare = far > NOINK;
   BALL.center.set(z.p.x, z.p.y + 1.7 * size, z.p.z);
   BALL.radius = (dead ? 6 : 4) * size;
   unseen = !VIEW.intersectsSphere(BALL);
@@ -489,18 +501,27 @@ function draw(z, dt) {
     K.r *= 1 + g * 1.4;
     K.g *= 1 + g * 0.35;
   }
-  const off = k.off?.(z) || NONE,
-    show = (slot, name, m) => {
-      if (name && !off.includes(slot)) {
-        piece(more.faded(z, name), m);
-      }
-    };
+  const off = k.off?.(z) || NONE;
 
+  // four legs: a rig of their own (bodies/hound.ts)
+  if (d.quad) {
+    d.quad(z, ctx(v, dead), dying);
+    if (!dead && z.k == 'wolf' && z.hp < z.maxHp) {
+      bar(z, size * k.tall, 1.6);
+    }
+    return;
+  }
   joint(ROOT, M.identity(), z.p.x, z.p.y + P.y * size, z.p.z, 0, z.yaw + PI, 0, size);
   const swell = 1 + fuse * 0.3 + more.swell(z, t) + (z.k == 'popper' ? Math.sin(t * 5 + seed) * 0.025 : 0);
   joint(TORSO, ROOT, 0, k.hip, 0, P.lean, P.twist, P.roll);
-  show('body', k.body, joint(M, TORSO, 0, 0, 0, 0, 0, 0, k.wide[0] * swell, k.wide[1] * swell, k.wide[2] * swell));
-  for (const side of [1, -1]) {
+  show(
+    z,
+    off,
+    'body',
+    k.body,
+    joint(M, TORSO, 0, 0, 0, 0, 0, 0, k.wide[0] * swell, k.wide[1] * swell, k.wide[2] * swell),
+  );
+  for (const side of SIDES) {
     const left = side > 0;
     joint(
       ARM,
@@ -513,9 +534,11 @@ function draw(z, dt) {
       left ? P.oL : P.oR,
       ...k.arms,
     );
-    show(left ? 'armL' : 'armR', (left ? k.armL : k.armR) || k.arm, ARM);
+    show(z, off, left ? 'armL' : 'armR', (left ? k.armL : k.armR) || k.arm, ARM);
     if (k.leg) {
       show(
+        z,
+        off,
         left ? 'legL' : 'legR',
         (!left && k.legR) || k.leg,
         joint(M, ROOT, side * 0.24 * k.legs[0], k.hip, 0, left ? P.lL : P.lR, 0, side * (k.stance || 0.04), ...k.legs),
@@ -523,12 +546,12 @@ function draw(z, dt) {
     }
   }
   joint(HEAD, TORSO, 0, k.neck[0] * swell, k.neck[1], P.hx - P.lean * 0.6, P.hy, P.hz - P.roll * 0.5, k.head);
-  show('skull', k.skull, HEAD);
+  show(z, off, 'skull', k.skull, HEAD);
   if (k.jaw) {
-    show('jaw', k.jaw, joint(M, HEAD, 0, 0.17, 0.14, P.jaw + (k.jawAdd || 0), 0, 0.07));
+    show(z, off, 'jaw', k.jaw, joint(M, HEAD, 0, 0.17, 0.14, P.jaw + (k.jawAdd || 0), 0, 0.07));
   }
   for (const name of k.on || NONE) {
-    show('skull', name, HEAD);
+    show(z, off, 'skull', name, HEAD);
   }
   // the chief carries a rock in his right hand, until he has thrown it (ARM is still the right one)
   if (z.k == 'chief' && !(z.act == 'swing' && G.time - z.actT > KINDS.chief.swing * 0.55)) {
@@ -549,9 +572,15 @@ function draw(z, dt) {
   }
 }
 const NONE = [],
-  WHITE = new THREE.Color('#fff');
+  WHITE = new THREE.Color('#fff'),
+  SIDES = [1, -1];
+function show(z, off, slot, name, m) {
+  if (name && !off.includes(slot)) {
+    piece(more.faded(z, name), m);
+  }
+}
 // what the kinds draw with (look2.js, bodies/)
-const C = {
+const C: Record<string, any> = {
   put,
   joint,
   piece,
@@ -569,16 +598,15 @@ const C = {
   spin: (a) => C.Q.setFromEuler(E.set(0, a, 0)),
 };
 function ctx(v?, dead?) {
-  return Object.assign(C, {
-    v,
-    dead,
-    t,
-    tick,
-    now: G.time,
-    cam: G.cam.quaternion,
-    speed: v?.speed,
-    swing: KINDS.spitter.swing,
-  });
+  C.v = v;
+  C.dead = dead;
+  C.t = t;
+  C.tick = tick;
+  C.now = G.time;
+  C.cam = G.cam.quaternion;
+  C.speed = v?.speed;
+  C.swing = KINDS.spitter.swing;
+  return C;
 }
 function bar(z, h, w) {
   const share = clamp(z.hp / z.maxHp, 0, 1);
@@ -821,6 +849,9 @@ function moan(raw) {
     return;
   }
   moans[i] = t + rr(1.4, 2.4);
+  if (KINDS[z.k].hound) {
+    return play('zombie_growl', { p: z.p, pitch: z.k == 'wolf' ? 0.75 : rr(1.1, 1.35), vol: rr(0.6, 0.9) });
+  }
   play('zombie_moan', {
     p: z.p,
     vol: rr(0.7, 1),
@@ -845,7 +876,11 @@ function events() {
     if (v) {
       v.flinch = G.time;
     }
-    play('zombie_hurt', { p: z.p });
+    if (KINDS[z.k].hound) {
+      play('zombie_whimper', { p: z.p, pitch: z.k == 'wolf' ? 0.65 : 1.15 });
+    } else {
+      play('zombie_hurt', { p: z.p });
+    }
     for (let i = d.head ? 5 : 2; i--;) {
       bit(
         'cube',
@@ -879,7 +914,11 @@ function events() {
       return;
     }
     splash(p, 1.3 * size, (10 * size) | 0, size);
-    play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });
+    if (KINDS[d.k].hound) {
+      play('zombie_yelp', { p, pitch: d.k == 'wolf' ? 0.6 : 1.1 });
+    } else {
+      play('zombie_die', { p, pitch: 1 / Math.sqrt(size) });
+    }
     // the skin of the gun that did it sends them off its own way
     const by = G.players.get(d.by),
       skin = by?.look && Object.hasOwn(WEAPONS, d.w) ? skinOf(by.look, d.w) : 0;
@@ -1068,7 +1107,7 @@ export function update(dt) {
     since = 0;
   }
   for (const o of root.children) {
-    o.count = 0;
+    o.count = o.lined = 0;
   }
   G.cam.updateMatrixWorld();
   VIEW.setFromProjectionMatrix(M.multiplyMatrices(G.cam.projectionMatrix, G.cam.matrixWorldInverse));
@@ -1079,10 +1118,17 @@ export function update(dt) {
     }
   }
   farAt = clamp(seen.sort((a, b) => a - b)[FULL] ?? FAR, CLOSE, FAR);
+  // nearest first, see put()
+  order.length = 0;
   for (const z of G.zombies.list) {
+    z.away = z.p.distanceToSquared(G.cam.position);
+    order.push(z);
+  }
+  order.sort((a, b) => a.away - b.away);
+  for (const z of order) {
     draw(z, dt);
   }
-  unseen = lod = false;
+  unseen = lod = bare = false;
   more.drawPuddles(ctx());
   drawShots();
   drawGates(raw);
