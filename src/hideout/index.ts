@@ -34,7 +34,7 @@ function take(d) {
 }
 
 // Once, from main.ts: makes G.den and listens for the room.
-export function init(g) {
+export function init(_g) {
   G.den = {
     get on() {
       return on();

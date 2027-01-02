@@ -285,7 +285,8 @@ export function drawPlayers(raw) {
   const scared = D.close < 9 && Math.sin(L.t * 37) + Math.sin(L.t * 13.7) > 1.15 ? 0.25 : 1,
     f = flashes.find((q) => q.mine);
   const carried = D.hid[L.G.me] ? 0.2 : scared;
-  const want = on_ || (mine == 'runner' && me?.alive) ? (off ? 0.05 : carried) : 0.22;
+  const lit = off ? 0.05 : carried; // switched off, almost nothing
+  const want = on_ || (mine == 'runner' && me?.alive) ? lit : 0.22;
   TORCH.value += (want - TORCH.value) * Math.min(1, raw * 22);
   if (f) {
     TORCH.value = Math.max(TORCH.value, 3.4 * (1 - f.t / 0.35));

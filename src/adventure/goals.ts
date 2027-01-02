@@ -456,7 +456,7 @@ export const GOALS = {
       }
       // the last fight: the twins come when he is half done
       if (S.m.goal.list[0] == 'baron2' && S.bosses.length == 1 && S.bosses[0].hp < S.bosses[0].maxHp / 2) {
-        for (const [i, k] of ['nut', 'bolt'].entries()) {
+        for (const k of ['nut', 'bolt']) {
           S.add(k, S.home);
         }
         G.ui?.banner?.('Nut! Bolt! Kill him!', '');

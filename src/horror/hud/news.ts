@@ -35,7 +35,8 @@ export function announce(D, r) {
     mine = D.monster === HUD.G.me,
     kind = MONSTERS[D.kind].name;
   set(HUD.E.name, mine ? `You are the ${kind}` : `${p?.name || 'Somebody'} is the ${kind}`);
-  set(HUD.E.say, r == 'ghost' ? 'You watch this round' : mine ? HOW[D.kind] || '' : `Fix ${D.need} or hide`);
+  const task = mine ? HOW[D.kind] || '' : `Fix ${D.need} or hide`;
+  set(HUD.E.say, r == 'ghost' ? 'You watch this round' : task);
   hide(HUD.E.pick, !mine);
   HUD.E.cover.classList.toggle('h2-picking', mine);
   const pad = !!HUD.G.input?.pad;

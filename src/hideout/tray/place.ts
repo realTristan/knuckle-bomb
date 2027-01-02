@@ -150,7 +150,8 @@ function hangAt(p) {
   const l = room.levelOf(p),
     r = rectAt(p[1] / 2, p[2] / 2, l) || rectAt(p[1] / 2, p[2] / 2, 0);
   // the height says which floor it belongs to as well
-  p[3] = r ? Math.round(r.top * 2) : T.level ? 18 : 15;
+  const guess = T.level ? 18 : 15;
+  p[3] = r ? Math.round(r.top * 2) : guess;
 }
 // eighth turns, so that a thing on a wall faces into the room
 const WALLTURN = (f) => {
