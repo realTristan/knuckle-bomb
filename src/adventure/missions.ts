@@ -2,7 +2,10 @@
 // my: my weapon, null is what I carry. foe: theirs. par: seconds for the second star.
 // twist: [which of TWISTS in goals.js, the line, the line under it], near the end
 // A panel: [scene, who, line]. who: 'name:mood', left to right. The line belongs to the one with a * in front
-const M = (name, map, goal, o = {}) => ({
+//
+// Read by view.ts, screen.ts and variants/adventure.ts. Plain data.
+// Careful: stars are saved by the number of the mission (progress.ts): never reorder, only add at the end (and raise COUNT).
+const M = (name, map, goal, o: { boss?: boolean; [key: string]: any } = {}) => ({
   name,
   map,
   goal,
@@ -17,6 +20,7 @@ const M = (name, map, goal, o = {}) => ({
   ...o,
 });
 
+// The story in order.
 export const MISSIONS = [
   M(
     'Grand theft banana',
@@ -274,7 +278,12 @@ export const WHAT = {
   collect: (m) => `Grab ${m.goal.n} ${m.goal.at == 'water' ? 'crates' : 'bananas'}`,
   statues: (m) => `Smash ${m.goal.n} statues`,
   walls: (m) => `Break ${m.goal.n} marked walls`,
-  rings: (m) => (m.goal.drive ? 'Drive the hoops' : m.goal.top ? 'Reach the top' : 'Fly the rings'),
+  rings: (m) => {
+    if (m.goal.drive) {
+      return 'Drive the hoops';
+    }
+    return m.goal.top ? 'Reach the top' : 'Fly the rings';
+  },
   protect: () => 'Guard the gold',
   survive: () => 'Stay alive',
   boss: () => 'Pop the batteries',

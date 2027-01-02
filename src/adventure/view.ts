@@ -1,5 +1,7 @@
 // The adventure pages: the path with fifteen stops, the card of a mission, the comic panels and how it went.
 // Loaded when Adventure is first opened. screen.js owns the section and calls in here.
+//
+// screen.ts calls init, draw, result, restart and escape. It starts missions through G.start and reads state.result after.
 import { MISSIONS, WHAT, SECOND } from './missions.ts';
 import { panel, poster, speaker } from './art.ts';
 import { facts, state } from './state.ts';
@@ -44,6 +46,7 @@ const stars = (n) => {
   return s;
 };
 
+// Once, when Adventure is first opened.
 export function init(g, section) {
   G = g;
   page = section;
@@ -59,6 +62,7 @@ const where = (n, cols, rows) => {
 const path = (cols, rows, cls) =>
   `<svg class="${cls}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${MISSIONS.map((_, i) => where(i, cols, rows).join(' ')).join('L')}"/></svg>`;
 
+// Redraw the path: after a mission or a save change.
 export function draw() {
   if (!page) {
     return;
@@ -213,7 +217,6 @@ function open(n) {
   go.focus({ preventScroll: true });
 }
 function begin(n) {
-  const m = MISSIONS[n - 1];
   const start = () => {
     G.setScreen('adventure');
     tell(
@@ -346,7 +349,8 @@ export function result() {
     const part = r.won && m.outro.length ? 'b' : 'a',
       pics = part == 'b' ? m.outro : m.intro;
     top.innerHTML = pics.length ? panel(r.n, part, pics.length - 1) : poster();
-    name.append(el('h3', '', r.won ? (r.n == MISSIONS.length ? 'The end' : 'Done') : 'Try again'));
+    const ended = r.n == MISSIONS.length ? 'The end' : 'Done';
+    name.append(el('h3', '', r.won ? ended : 'Try again'));
     top.append(name);
     box.append(top);
     if (r.won) {

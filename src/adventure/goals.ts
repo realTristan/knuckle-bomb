@@ -1,10 +1,13 @@
 // What there is to do. Each type: setup(S), step(S, dt, me), and perhaps die(S, d).
 // S is the running mission: m, X, places, n of `of` done, target for the arrow, win(), lose(why).
 // Near the end each mission turns on you: TWISTS, which one and its line are in missions.js
-import * as THREE from 'three';
+//
+// variants/adventure.ts calls GOALS[type].setup once and step every frame, TWISTS near the end.
+// A new goal type: GOALS here, its words in WHAT (missions.ts) and its use in MISSIONS.
 import { G, V } from '../core.ts';
 import { banana, crate, hoop, plinth, statue, mark } from './models.ts';
 import { makeBoss } from './boss.ts';
+import type { HitInfo } from '../types/adventure.ts';
 
 const tmp = V();
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -74,7 +77,7 @@ const thing = (id, p, hp, mesh, size, done) => ({
   owner: null,
   safe: 0,
   mesh,
-  hit(dmg, o = {}) {
+  hit(dmg, o: HitInfo = {}) {
     const by = typeof o.by === 'object' ? o.by?.id : o.by;
     if (!this.alive || by !== G.me || !(dmg > 0)) {
       return;
@@ -100,6 +103,7 @@ export const heat = (S) => {
 // the last third, or the last half minute
 export const late = (S) => (S.of ? S.of - S.n <= Math.max(1, Math.round(S.of * 0.3)) : S.left > 0 && S.left <= 32);
 
+// What turns on you near the end.
 export const TWISTS = {
   bombs(S) {
     S.bombs = true;
@@ -159,6 +163,7 @@ function flee(q, me, dt) {
   }
 }
 
+// What there is to do, by type.
 export const GOALS = {
   splat: {
     setup(S) {
@@ -451,7 +456,7 @@ export const GOALS = {
       }
       // the last fight: the twins come when he is half done
       if (S.m.goal.list[0] == 'baron2' && S.bosses.length == 1 && S.bosses[0].hp < S.bosses[0].maxHp / 2) {
-        for (const [i, k] of ['nut', 'bolt'].entries()) {
+        for (const k of ['nut', 'bolt']) {
           S.add(k, S.home);
         }
         G.ui?.banner?.('Nut! Bolt! Kill him!', '');
@@ -473,11 +478,8 @@ export const GOALS = {
           }
         }
       }
-      S.target = spot
-        ? tmp.copy(spot.mesh.position)
-        : alive[0]
-          ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6)
-          : null;
+      const over = alive[0] ? tmp.copy(alive[0].p).setY(alive[0].p.y + alive[0].ball * 1.6) : null;
+      S.target = spot ? tmp.copy(spot.mesh.position) : over;
       if (!alive.length) {
         S.win();
       }

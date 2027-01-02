@@ -1,4 +1,6 @@
 // Adventure in the menu: its tile among the modes and its own screen. The rest comes when it is opened, see view.js
+//
+// ui.ts calls init with the menu; view.ts is only fetched when Adventure is opened.
 import { state } from './state.ts';
 import { poster } from './art.ts';
 
@@ -18,6 +20,7 @@ const load = () =>
       return null;
     }));
 
+// Once, from ui.ts: the tile and the section of the menu.
 export function init(g, menu) {
   G = g;
   page = document.createElement('section');
@@ -81,6 +84,7 @@ export function init(g, menu) {
     }, 0);
   });
 }
+// Play the same mission again.
 export const restart = () => view?.restart();
 
 async function done() {

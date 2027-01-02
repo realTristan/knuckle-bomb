@@ -1,6 +1,11 @@
 // The looks of the pieces: a few bevelled and turned shapes merged into one mesh with an ink outline, parts that move
 // on their own. Every kind is built once, the room gets clones that share the shapes.
 // Origin: on the floor in the middle (wall things: the middle of their back, hanging things: where they hang from). Front is +z.
+//
+// make() and free() are called by room.ts for every piece, and by the decorator for its ghost and card pictures.
+// One long file on purpose: it is sculpting data, one function per piece in MAKE (built once, cloned) or SHOW (shows something
+// of the player's own, built each time). A new piece: a row at the end of ITEMS (items.ts) and a function here.
+// Careful: shared shapes must survive free(); only what belongs to one room may be disposed.
 import * as THREE from 'three';
 import { G, GUNS, WEAPONS, SKINS, FITS, CHARS, clamp } from '../core.ts';
 import { Batch, mats, thing, INK, YEL, CREAM, PINK, CYAN } from '../world/build.ts';
@@ -125,7 +130,7 @@ function smooth(g) {
   return g;
 }
 // a ball pushed about: f moves each point of a ball of one metre
-function lump(f, n = 14) {
+function lump(f: (x: number, y: number, z: number) => [number, number, number], n = 14) {
   const g = new THREE.SphereGeometry(1, n, Math.ceil(n * 0.65)),
     P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
@@ -282,7 +287,7 @@ const MAKE = {
   },
   beanbag(b) {
     // one sack: flat underneath, sat into at the front, slumped up at the back
-    const sack = (x, y, z) => {
+    const sack = (x, y, z): [number, number, number] => {
       const up = Math.max(0, y),
         back = clamp((0.25 - z) / 1.1, 0, 1) ** 1.4,
         seat = Math.exp(-(x * x + (z - 0.35) ** 2) / 0.22),
@@ -740,7 +745,7 @@ const MAKE = {
       ['tomL', -0.34, 1.52, 0.16, 0.3, 0.34],
       ['tomR', 0.34, 1.52, 0.16, 0.3, 0.34],
       ['floor', 0.88, 0.85, -0.1, 0.42, 0.6],
-    ]) {
+    ] as [string, number, number, number, number, number][]) {
       part(g, n, x, y, z, (p) => drum(p, RED, r, h, [0.2, 0, 0]));
       b.beam(GREY, 0.035, [x, 0, z], [x, y - h / 2, z]);
     }
@@ -783,7 +788,7 @@ const MAKE = {
     // one body with a waist, a pale top on it
     const body = (k) => {
       const s = new THREE.Shape(),
-        P = (x, y) => [x * k, 0.8 + (y - 0.8) * k];
+        P = (x, y): [number, number] => [x * k, 0.8 + (y - 0.8) * k];
       s.moveTo(...P(0, 0.16));
       for (const m of [1, -1]) {
         const c =
@@ -972,7 +977,7 @@ const MAKE = {
       [1.15, CREAM, 0.03],
       [0.8, PINK, 0.04],
       [0.35, YEL, 0.05],
-    ]) {
+    ] as [number, string, number][]) {
       b.cyl(c, r, r, 0.04, 0, y, 0, r > 1.4 ? 0.03 : 0, 32);
     }
   },
@@ -1132,7 +1137,7 @@ const MAKE = {
       b.ball(GOLD, 0.09, s * 1.5, 0.4, 0.1, 0.03);
     }
   },
-  mirror(b, g) {
+  mirror(b, _g) {
     // round the two half circles and down the sides without a joint
     const path = (r, h, n = 16) => [
       ...steps(n, (t) => [Math.cos(t * PI) * r, h + Math.sin(t * PI) * r]),
@@ -1400,7 +1405,7 @@ const SHOW = {
     // a trophy board with rounded ends, brass screws, two hooks and the name of what hangs there
     const board = (kx, ky) => {
       const q = new THREE.Shape(),
-        P = (x, y) => [x * kx, y * ky];
+        P = (x, y): [number, number] => [x * kx, y * ky];
       q.moveTo(...P(-1, 0.54));
       q.quadraticCurveTo(...P(0, 0.6), ...P(1, 0.54));
       q.quadraticCurveTo(...P(1.04, 0.34), ...P(1.21, 0.3));
@@ -1433,7 +1438,7 @@ const SHOW = {
     // arched at the top
     const board = (k) => {
       const q = new THREE.Shape(),
-        P = (x, y) => [x * k, y * k];
+        P = (x, y): [number, number] => [x * k, y * k];
       q.moveTo(...P(-0.48, -0.8));
       q.lineTo(...P(0.48, -0.8));
       q.quadraticCurveTo(...P(0.6, -0.8), ...P(0.6, -0.68));
@@ -1463,7 +1468,7 @@ const SHOW = {
     // a shield on a cord, two ribbon tails in the colour of the rank under it
     const shield = (k) => {
       const q = new THREE.Shape(),
-        P = (x, y) => [x * k, y * k - 0.02 * (1 - k)];
+        P = (x, y): [number, number] => [x * k, y * k - 0.02 * (1 - k)];
       q.moveTo(...P(-0.74, 0.68));
       q.quadraticCurveTo(...P(0, 0.9), ...P(0.74, 0.68));
       q.lineTo(...P(0.74, -0.1));
@@ -1528,7 +1533,7 @@ export function make(t, a = 0, c = 0) {
   } else {
     MAKE[k](b, g);
   }
-  if (b.p.length) {
+  if ((b as Batch & { p: number[] }).p.length) {
     const o = b.mesh(mats.decor);
     g.add(o);
   }

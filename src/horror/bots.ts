@@ -1,6 +1,10 @@
 // Computer players in Horror. js/bots.js walks, climbs and finds the way, here is what they want.
 // The monster only knows what it sees and hears. Runners keep out of sight, hide, do the jobs, get out, and shoot back.
 // How good they are comes from level() of js/bots.js: see, lunge, hides, pace, rest, turn, aim, bolt, sneak.
+//
+// Called by bots.ts of the game (think, act) for computer players and by horror.ts update (ghosts). Runs on the host only.
+// They press the same things as people, through G.horror.use, so the host checks them like anybody.
+// Careful: its memory is per bot and per round; reset() clears it between matches.
 import { V, clamp, rr, pick } from '../core.ts';
 import { level } from '../bots.ts';
 import { MONSTERS, aimStep } from './monsters.ts';
@@ -14,7 +18,7 @@ const WANT = 30,
   SHOOT = [4, 25],
   MISS = 0.11; // how far a gun is worth the walk, between which distances it shoots, how far off it aims
 const HURT = 0.35,
-  DUCK = [3, 5]; // health left when the monster starts to get out of sight, and for how many seconds
+  DUCK: [number, number] = [3, 5]; // health left when the monster starts to get out of sight, and for how many seconds
 const A = V(),
   B = V(),
   AT = V();
@@ -70,6 +74,7 @@ const ahead = (p, q) => {
   return (x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw)) / (Math.hypot(x, z) || 1);
 };
 
+// A few times a second per bot: where to go and what to do.
 export function think(p, b, k) {
   kit = k;
   const H = G.horror,
@@ -150,7 +155,9 @@ function hunt(p, b, h) {
     const d = q.p.distanceTo(p.p),
       a = ahead(p, q);
     const far = L.see * (D.off[q.id] ? 0.6 : 1); // no light, harder to see
-    if (D.kind == 'howl' ? d < BLIND : D.hid[q.id] ? d < 2.6 : d < BACK * far || (d < SEE * far && a > 0.3)) {
+    // who hides is only found close up; the Howler has no eyes at all
+    const seeing = D.hid[q.id] ? d < 2.6 : d < BACK * far || (d < SEE * far && a > 0.3);
+    if (D.kind == 'howl' ? d < BLIND : seeing) {
       if (d < top && kit.sees(p, q)) {
         top = d;
         best = q;
@@ -669,9 +676,11 @@ export function ghosts(dt) {
     }
   }
 }
+// Once, from horror.ts.
 export function init(g) {
   G = g;
 }
+// Before every match.
 export function reset() {
   mind.clear();
 }

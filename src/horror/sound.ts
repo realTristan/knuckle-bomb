@@ -1,4 +1,6 @@
 // What the night sounds like. Same building blocks as the weapons, see js/guns/README.md. Forest maps ask for crow and creak too
+//
+// Plain data for audio.ts: every horror_ sound by name, played with G.audio.play. bar() is the music, audio.ts calls it.
 const wood = (p, f, d) => {
   p.struck('log', f, 1, { rub: d, d: 0.5 });
   p.tone('sawtooth', f * 1.9, f * 2.7, d, 0.5, { a: 0.1, stay: 0.5, flut: [19, 0.9], lp: 1500 });

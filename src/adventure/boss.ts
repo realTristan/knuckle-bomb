@@ -1,9 +1,14 @@
 // The big ones: they walk up to me, wind up and attack. Three batteries circle each of them: pop one and it hurts a lot,
 // it stands there dizzy and then comes back angrier. Also the marks and falling bananas that the twists use.
 // Everything here runs on my page only, the missions are offline.
+//
+// Called by goals.ts (the boss missions and the twists). The state lives in the objects makeBoss and pool return,
+// which the running mission (variants/adventure.ts) throws away when it ends.
+// Careful: a boss is a thing with hit() that goes with the things of the mission, not a player. Its meshes are on the layer.
 import * as THREE from 'three';
-import { G, V, arr, rr, pick } from '../core.ts';
+import { G, V, arr, rr } from '../core.ts';
 import { monke, banana, hoop, mark, weakSpot } from './models.ts';
+import type { HitInfo } from '../types/adventure.ts';
 
 const KIND = {
   nut: { name: 'Nut', hp: 1300, size: 1.5, r: 1.5, speed: 6, rest: 2.2, moves: ['charge', 'throw'] },
@@ -102,6 +107,7 @@ function hurt(me, dmg, from, push) {
   dir.set(me.p.x - from.x, 0, me.p.z - from.z).normalize();
   G.rules.hit(me, dmg, { w: 'boom', dir: arr(dir), knock: [dir.x * push, push * 0.7, dir.z * push] });
 }
+// Every frame: move them and hurt me where they land.
 export function stepPool(P, me, dt) {
   for (const m of P.marks) {
     if (!m.visible) {
@@ -153,6 +159,7 @@ export function stepPool(P, me, dt) {
   }
 }
 
+// One boss with its three batteries.
 export function makeBoss(kind, layer, home) {
   const K = KIND[kind],
     [hpK, harm, warn] = STRONG[G.save.data.set.bots] || STRONG.medium;
@@ -207,7 +214,7 @@ export function makeBoss(kind, layer, home) {
     rage: 0,
     y: 0,
     spots: [],
-    hit(dmg, o = {}) {
+    hit(dmg, o: HitInfo = {}) {
       const by = typeof o.by === 'object' ? o.by?.id : o.by;
       if (!this.alive || by !== G.me || !(dmg > 0)) {
         return;
@@ -345,9 +352,9 @@ export function makeBoss(kind, layer, home) {
       stars.visible = this.mode == 'dizzy';
       stars.rotation.y += dt * 6;
       this.hurtT -= dt;
-      go.set(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(
-        walk == 2 ? 13 * K.size : walk ? K.speed * 1.2 : 0,
-      );
+      // 2: charging, 1: walking, 0: standing
+      const stride = walk ? K.speed * 1.2 : 0;
+      go.set(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(walk == 2 ? 13 * K.size : stride);
       act(dt, {
         v: go,
         yaw: this.face,
@@ -407,7 +414,7 @@ export function makeBoss(kind, layer, home) {
         this.mode = 'throw';
         this.t = 0.7;
         anim.toss();
-        const n = kind == 'baron2' ? 6 : kind == 'baron1' ? 5 : 3;
+        const n = { baron2: 6, baron1: 5 }[kind] || 3; // how many bananas he throws
         go.copy(this.p).y += 3 * K.size;
         for (let i = 0; i < n; i++) {
           tmp.set(me.p.x + (i ? rr(-7, 7) : 0), me.p.y, me.p.z + (i ? rr(-7, 7) : 0));
@@ -509,7 +516,7 @@ function spot(boss, i, layer, colour) {
     safe: 0,
     flash: 0,
     mesh,
-    hit(dmg, o = {}) {
+    hit(dmg, o: HitInfo = {}) {
       const by = typeof o.by === 'object' ? o.by?.id : o.by;
       if (!this.alive || by !== G.me || !(dmg > 0)) {
         return;

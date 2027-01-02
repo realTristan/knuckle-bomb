@@ -1,5 +1,8 @@
 // What frightens, only for the one it is meant for: heart and breath, the monster out there, crows and creaking wood, eyes in the
 // dark, the little frights of the map, and the silence just before the monster comes. Nothing here changes the game.
+//
+// Called by horror.ts: init once, round at every round, update every frame of a match. Reads the state, owns only its timers.
+// fear() (0 to 1) is also read by audio.ts for the music and by hud.ts for the dark edge.
 import { V, clamp, rr } from '../core.ts';
 import * as look from './look.ts';
 let G,
@@ -25,10 +28,12 @@ const OWN = {
   puppet: ['horror_clack', 0.7, 22],
 };
 
+// Once, from horror.ts.
 export function init(g) {
   G = g;
   round();
 }
+// At every new round: forget the frights of the last.
 export function round() {
   t = 0;
   beat = wind = saw = 0;
@@ -45,6 +50,7 @@ export const fear = () =>
     ? Math.max(G.horror.s.panic ? 0.65 : 0, clamp(1 - (G.horror.s.close - 3) / 24, 0, 1))
     : 0;
 
+// Every frame of a match: sounds and little frights for me alone.
 export function update(raw) {
   const D = G.horror.s,
     me = G.self(),
@@ -54,8 +60,7 @@ export function update(raw) {
   }
   t += raw;
   const r = G.horror.role(G.me),
-    k = fear(),
-    W = G.world;
+    k = fear();
   if ((wind -= raw) < 0) {
     wind = rr(4, 6);
     sound('horror_wind', { own: true, vol: sting >= 0 ? 0.1 : rr(0.6, 1) });

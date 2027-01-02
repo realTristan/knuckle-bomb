@@ -1,8 +1,13 @@
 // Things to do and places to hide: the jobs spread over the map, the early way out they open, and the wardrobes and bins of
 // maps that bring none. Places come from m.jobs, m.exit and m.hides, or are found from the seed, the same on every page
+//
+// rounds.ts calls place(D) on every screen at the start of a round (same seed, same places); the host counts the work
+// (judge, events); draw() every frame. It owns the models, D.jobs / D.hides / D.exit are the state.
+// Careful: the host alone moves a job forward; a late joiner gets the progress from snap().
 import * as THREE from 'three';
 import { V, rng } from '../core.ts';
 import { thing } from '../world/build.ts';
+import type { ExitGate } from '../types/horror.ts';
 
 export const JOB = 9; // seconds of work each one takes
 export const NAMES = { gen: 'Generator', wires: 'Wires', valve: 'Valve', bell: 'Bell', fuse: 'Fuse' };
@@ -11,6 +16,8 @@ const TYPES = Object.keys(NAMES),
   FOUND = 5;
 const FURNITURE = ['wardrobe', 'bin', 'bed', 'closet', 'locker'];
 
+// the bins and wardrobes of this round, by their place in D.hides
+const boxes = new Map();
 let G,
   root,
   red,
@@ -18,7 +25,6 @@ let G,
   glow,
   jobs = [],
   gate = null,
-  boxes = new Map(),
   wide = 0;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -78,6 +84,7 @@ function wall(s, r) {
   return { p: s, yaw: turn };
 }
 
+// At the start of a round on every screen: where jobs, way out and hiding places are, from D.seed.
 export function place(D) {
   const W = G.world,
     m = W.map || {},
@@ -130,11 +137,12 @@ export function place(D) {
   }
   build(D);
 }
+// How many jobs are finished.
 export const done = (D) => D.jobs.reduce((n, q) => n + (q.done ? 1 : 0), 0);
 
 // ---------- what they look like ----------
 // what moves on each job, and where it is hung
-const MOVES = {
+const MOVES: Record<string, [string, [number, number, number]]> = {
   gen: ['wheel', [0.24, 0.58, 0.45]],
   wires: ['door', [-0.57, 1.5, 0.2]],
   valve: ['wheel', [0, 1.2, 0.5]],
@@ -158,7 +166,7 @@ function job(j) {
   return o;
 }
 function exit(e) {
-  const o = new THREE.Group(),
+  const o = new THREE.Group() as ExitGate,
     leaf = (s) => {
       const g = new THREE.Group(),
         d = sculpt('gate_leaf');
@@ -187,8 +195,9 @@ function exit(e) {
 function furniture(h) {
   const o = new THREE.Group(),
     bin = h.k == 'bin',
-    move = sculpt(bin ? 'bin_lid' : 'wardrobe_door');
-  move.position.set(...(bin ? [0, 1.84, -0.8] : [0.82, 1.65, 0.47]));
+    move = sculpt(bin ? 'bin_lid' : 'wardrobe_door'),
+    at: [number, number, number] = bin ? [0, 1.84, -0.8] : [0.82, 1.65, 0.47];
+  move.position.set(...at);
   o.add(sculpt(bin ? 'bin' : 'wardrobe'), move);
   o.position.copy(h.p);
   o.rotation.y = h.yaw || 0;
@@ -231,6 +240,7 @@ export function swing(i) {
     o.t = 0;
   }
 }
+// Every frame: lamps, moving parts, the gate.
 export function draw(D, raw) {
   root.visible = true;
   const t = G.time;
@@ -250,11 +260,13 @@ export function draw(D, raw) {
     } else if (o.k == 'valve') {
       m.rotation.z += (-j.at * 1.6 - m.rotation.z) * Math.min(1, raw * 8);
     } else if (o.k == 'bell') {
-      m.rotation.z = on ? Math.sin(t * 7) * 0.7 : j.done ? Math.sin(t * 3) * 0.25 : 0;
+      const ringing = j.done ? Math.sin(t * 3) * 0.25 : 0;
+      m.rotation.z = on ? Math.sin(t * 7) * 0.7 : ringing;
     } else if (o.k == 'fuse') {
       m.rotation.x += ((j.done ? 0 : 2.2 - (j.at / JOB) * 1.4) - m.rotation.x) * Math.min(1, raw * 10);
     } else {
-      m.rotation.y += ((j.done ? 0 : on ? -2 + Math.sin(t * 20) * 0.08 : -1.2) - m.rotation.y) * Math.min(1, raw * 6);
+      const swung = on ? -2 + Math.sin(t * 20) * 0.08 : -1.2;
+      m.rotation.y += ((j.done ? 0 : swung) - m.rotation.y) * Math.min(1, raw * 6);
     }
   });
   if (gate) {
@@ -275,14 +287,17 @@ export function draw(D, raw) {
     }
   }
 }
+// Nothing of the mode is shown (waiting, results).
 export function hide() {
   if (root) {
     root.visible = false;
   }
 }
+// Between matches: remove all models.
 export function reset() {
   drop();
 }
+// Once, from horror.ts.
 export function init(g) {
   G = g;
   root = new THREE.Group();
@@ -300,4 +315,5 @@ export function init(g) {
     side: THREE.DoubleSide,
   });
 }
+// The progress of the jobs for a late joiner.
 export const snap = (D) => D.jobs.map((q) => +q.at.toFixed(1));

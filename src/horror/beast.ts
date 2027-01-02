@@ -1,16 +1,22 @@
 // The heads of the four Horror monsters, put together from the baked meshes (tools/beast.js). Each is in monke body space: middle of
 // the head at (0,2.16,.1), facing +z. The meshes are filled in when they arrive, so it can be built before they are here
+//
+// Used by look/monster.ts, look/claws.ts and fright.ts. Runs on every screen, no state of its own.
+// Careful: a new monster kind needs HEADS, FIT, HEADK here, MONSTERS (monsters.ts), HOW (hud/news.ts) and its meshes in PARTS.
 import * as THREE from 'three';
 import { G, V, clamp } from '../core.ts';
 import { toon, inkMat } from '../toon.ts';
+import type { BeastHead, BeastHand, BeastSet } from '../types/horror.ts';
+import type { Kind, HeadShape } from '../types/horror.ts';
 
 // pre: the first part of the mesh names. jaw: where it turns. eye: half way apart, height, depth. slide: the jaw drops instead of turning
-export const HEADS = {
+export const HEADS: Record<Kind, HeadShape> = {
   saw: { pre: 'beast', jaw: [0, 1.88, 0.05], eye: [0.285, 2.295, 0.95], glow: '#ff8a1e' },
   stalk: { pre: 'beast_stalk', jaw: [0, 2.0, 0.08], eye: [0.17, 2.33, 0.78], glow: '#dff4ff' },
   howl: { pre: 'beast_howl', jaw: [0, 1.93, 0.06], eye: [0.12, 1.9, 0.82], glow: '#ff4a2e' },
   puppet: { pre: 'beast_doll', jaw: [0, 1.9, 0.4], eye: [0.25, 2.27, 0.86], glow: '#ff5ab0', slide: true },
 };
+// The mesh names to fetch before a Horror match.
 export const PARTS = [
   ...Object.values(HEADS).flatMap((h) => ['head', 'jaw', 'eyes'].map((k) => `${h.pre}_${k}`)),
   ...['stalk', 'howl', 'doll'].flatMap((k) => [`beast_${k}_back`, `beast_${k}_hand`]),
@@ -31,11 +37,12 @@ export function part(k, mat, ink?) {
   }
   return m;
 }
+// A head that can open its mouth and blink: for the monster in the match and the fright.
 export function makeHead(kind, inkWidth) {
-  const H = HEADS[kind] || HEADS.saw,
+  const H: HeadShape = HEADS[kind] || HEADS.saw,
     mat = toon(),
     ink = inkMat(inkWidth),
-    o = new THREE.Group(),
+    o = new THREE.Group() as BeastHead,
     y = H.eye[1];
   o.skin = part(`${H.pre}_head`, mat, ink);
   o.eyes = part(`${H.pre}_eyes`, mat);
@@ -80,14 +87,14 @@ export const PAW = 1.05; // how big a monster hand is. The Sawman has none: it h
 export const talons = () => part('beast_stalk_claws', toon(), inkMat(0.012));
 // the head, what is on the back and the hands of one kind, built once. line: how thick the outline is
 export function makeSet(kind, line = 0.024) {
-  const set = { kind, head: makeHead(kind, line), hands: [] },
+  const set: BeastSet = { kind, head: makeHead(kind, line), hands: [] },
     pre = HEADS[kind].pre,
     mat = toon(),
     ink = inkMat(line);
   set.back = part(`${pre}_back`, mat, ink);
   if (kind != 'saw') {
     for (const s of [1, -1]) {
-      const o = part(`${pre}_hand`, mat, ink);
+      const o = part(`${pre}_hand`, mat, ink) as BeastHand;
       o.side = s;
       o.rotation.z = s * 0.7;
       if (kind == 'stalk') {
@@ -98,6 +105,7 @@ export function makeSet(kind, line = 0.024) {
   }
   return set;
 }
+// When this player becomes the monster: hang the set on the bones of the monke.
 export function putOn(set, body) {
   const pre = HEADS[set.kind].pre,
     B = body.bones,
@@ -138,6 +146,7 @@ export function putOn(set, body) {
     b.add(o);
   }
 }
+// Back to a plain monke. Must undo everything putOn did.
 export function takeOff(set, body) {
   set.head.removeFromParent();
   set.back.removeFromParent();

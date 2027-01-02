@@ -1,5 +1,8 @@
 // The monster up close, in a scene of its own drawn over the picture of the game: the fright when it gets you, and its head
 // floating over the name when a round begins. Each of the four comes at you its own way. Its lights are its own, so the night of the map does not matter
+//
+// Called by hud.ts (init, show) and events (play, through hud.fright). draw() runs after the game picture is drawn.
+// Careful: own scene and camera, so what is set here never shows in the map. stop() when the match ends.
 import * as THREE from 'three';
 import { clamp, rng } from '../core.ts';
 import { TORCH } from '../toon.ts';
@@ -27,12 +30,13 @@ const back = (x) => {
 }; // runs past and settles
 const mix = THREE.MathUtils.lerp;
 
+// one built head for each kind
+const heads = {};
 let G,
   scene,
   cam,
   rig,
   head,
-  heads = {},
   halos,
   kind = 'saw',
   shade,
@@ -67,7 +71,8 @@ function veil(order, behind?) {
   o.frustumCulled = false;
   o.renderOrder = order;
   // the numbers are the ones on the screen, as in a style sheet
-  o.set = (c, e, a, b) => {
+  const sheet = o as typeof o & { set?: (c: string, e: string, a: number, b: number) => void };
+  sheet.set = (c, e, a, b) => {
     u.c.value.setStyle(c, THREE.LinearSRGBColorSpace);
     u.e.value.setStyle(e, THREE.LinearSRGBColorSpace);
     u.a.value.set(a, b);
@@ -76,6 +81,7 @@ function veil(order, behind?) {
   return o;
 }
 
+// Once: builds its own scene.
 export function init(g) {
   G = g;
   scene = new THREE.Scene();
@@ -153,17 +159,21 @@ function wear(k) {
   // red on nothing, and small: the other shine is the size of a lamp
   shine.uniforms.c.value.setStyle(head.glow, THREE.LinearSRGBColorSpace);
   for (const o of halos) {
-    o.scale.setScalar(k == 'stalk' ? 0.45 : k == 'howl' ? 0.7 : 1);
+    o.scale.setScalar({ stalk: 0.45, howl: 0.7 }[k] || 1);
   }
 }
+// It got me: the face comes at the screen.
 export function play() {
   time = 0;
 }
+// Cut the fright short (reset).
 export function stop() {
   time = DUR;
   reveal = false;
 }
+// Is the fright still showing.
 export const busy = () => time < DUR;
+// The head over the name when a round begins.
 export function show(on, own?) {
   if (on && !reveal) {
     since = 0;
@@ -311,8 +321,8 @@ function float(raw) {
   const h = SIDE / Math.min(1, cam.aspect),
     px = G.H / (2 * h);
   // a head is about 3.2 high with its horns and 3.3 wide with its ears
-  let s = Math.min(box.size / px / 3.2, (1.84 * h * cam.aspect) / 3.3),
-    grow = still ? 1 : back(t / 0.6);
+  let s = Math.min(box.size / px / 3.2, (1.84 * h * cam.aspect) / 3.3);
+  const grow = still ? 1 : back(t / 0.6);
   skin(true);
   head.open(still ? 0.22 : 0.22 + Math.sin(t * 2.1) * 0.07);
   head.blink(1 - Math.abs((t % 2.6) - 2.4) / 0.1);

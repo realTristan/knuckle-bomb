@@ -1,5 +1,8 @@
 // What the monster hears: running, jetting, flinging, shots, a missed job, a thing knocked over, a string touched. Every page
 // works it out from what it sees anyway, so nothing is sent for it. Whoever walks or sneaks is quiet
+//
+// The computer monster (bots.ts), the howl and the HUD marks read list. Nothing is sent: each screen hears for itself.
+// Careful: clear() between rounds, or the monster hunts noises of the last one.
 import { V } from '../core.ts';
 
 export const list = []; // { p, loud: 1 a step, 2 far, id, t, n }
@@ -11,6 +14,7 @@ const last = new Map(),
 let G,
   no = 0;
 
+// Something was heard at p. loud: 1 a step, 2 far.
 export function add(p, loud, id) {
   if (!p) {
     return;
@@ -23,9 +27,11 @@ export function add(p, loud, id) {
   q.n = ++no;
   list.push(q);
 }
+// Is this player making noise by moving.
 export const loudest = (p) => p.jet || !!p.grab || Math.hypot(p.v.x, p.v.z) > LOUD;
 // how long ago I was heard last
 export const since = (id) => G.time - (last.get(id) ?? -99);
+// Every frame: steps of runners, old noises go.
 export function update(D) {
   while (list.length && G.time - list[0].t > 6) {
     spare.push(list.shift());
@@ -41,11 +47,13 @@ export function update(D) {
     add(p.p, 1, p.id);
   }
 }
+// Between rounds and matches.
 export function clear() {
   spare.push(...list);
   list.length = 0;
   last.clear();
 }
+// Once: listens to shots and knocked over things.
 export function init(g) {
   G = g;
   const runner = (id) => G.horror?.on && G.horror.role(id) == 'runner';
