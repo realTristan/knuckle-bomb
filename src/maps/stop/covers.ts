@@ -22,7 +22,7 @@ export function covers(m, hang: Cover, b) {
   valance(hang, -34, 5, 31, 5, 4, '#5fd0a8');
 
   // ---------- further out, where there are areas
-  if (has('cars')) {
+  if (has('hospital cars')) {
     cover('blocks_ambbox', 57, 0, 69.5, -Math.PI / 2, cells([56, 0, 68, 4, 3, 3]));
     cover('blocks_ambcab', 57, 0, 69.5, -Math.PI / 2, cells([54, 0, 68, 2, 2, 3]));
     cover('blocks_ambbox', 69.5, 0, 54, Math.PI, cells([68, 0, 53, 3, 3, 4]));
