@@ -1,3 +1,6 @@
+// Numbers of the effects that several parts write: camera shake, hit mark, screen flash, streak text, scope.
+// Careful: set them back in reset() of src/fx.ts.
+
 export const st = {
   gradRed: null as any,
   trauma: 0,

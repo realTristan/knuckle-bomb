@@ -1,3 +1,6 @@
+// The particle pools, one draw call each: Bits (solid cubes, sparks, bananas), Soft (cartoon puffs), Flat (rings and
+// splats). take() hands out a free slot or reuses the oldest. Moved once a frame from fx.update.
+
 import * as THREE from 'three';
 import { G, V, clamp, lerp, rr } from '../core.ts';
 import { FX } from '../toon.ts';
@@ -403,11 +406,13 @@ export class Flat extends Slots {
     }
   }
 }
+/** Size and opacity of a ring over its life. */
 export const ringShape = (o) => {
   const k = o.t / o.life;
   o.s = o.R * (1 - (1 - k) ** 3);
   o.a = (1 - k) * 0.9;
 };
+/** The same for a splat. */
 export const splatShape = (o) => {
   o.s = o.R * Math.min(1, 0.4 + o.t * 9);
   o.a = 0.85 * clamp((o.life - o.t) / 2, 0, 1);
@@ -420,6 +425,7 @@ export const splatShape = (o) => {
   }
 };
 
+/** The drawn splat, made once. */
 export function splatTexture() {
   const k = document.createElement('canvas'),
     x = k.getContext('2d');

@@ -1,3 +1,10 @@
+// Breaking: explosions (blast), single bullets (chip), the nuke (flatten) and the fall of what has lost its support.
+// Called through G.world by weapons, vehicles and modes. chip is decided by the shooter alone and sent as 'brk';
+// blast and flatten run on every screen from the same numbers and seed, so all end with the same blocks gone.
+// State: the map object, and BUDGET (how many flying cubes and dust puffs one event may still spend).
+// Careful: a block that is due to grow back still counts as standing, or screens drift apart. Hit points are counted by
+// each shooter for itself. A message from another round (st.epoch) is ignored.
+
 import { G, V, rr } from '../core.ts';
 import * as props from './props.ts';
 import { N, HALF, TALL, STATIC, cellAt, hash } from './build.ts';
@@ -80,6 +87,7 @@ function scorch(m, id) {
   q.burnt++;
   writeColor(m, id);
 }
+/** A building was hit: its wait for growing back starts again. */
 export function wake(m, q, wait?) {
   q.hitAt = now;
   q.wait = wait || m.wait;
@@ -152,6 +160,7 @@ export function settle(m, hit, wait?) {
   }
   return n;
 }
+/** An explosion at p with radius r: same blocks on every screen for the same seed. Returns how many fell. */
 export function blast(p, r, seed = 1) {
   const m = M;
   if (!m || !p || !(r > 0) || !isFinite(p.x + p.y + p.z + r)) {
@@ -249,6 +258,7 @@ export function chip(hit, n = 10, own = true) {
   G.send('brk', { i: [id], e: st.epoch });
   return true;
 }
+/** The message 'brk': a shooter says which blocks are gone. */
 export function onBreak(d) {
   const m = M;
   if (!m || !Array.isArray(d?.i) || (d.e != null && d.e != st.epoch)) {
@@ -292,6 +302,7 @@ export function flatten(seed = 1) {
   }
   m.flat = { t: 0, n: 0 };
 }
+/** Each frame of the nuke: blocks vanish from the middle outwards. */
 export function stepFlatten(m, dt) {
   m.flat.t += dt;
   BUDGET.cubes = 8;

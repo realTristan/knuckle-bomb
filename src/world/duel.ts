@@ -20,6 +20,7 @@ const USUAL = {
   glass: ['#ffe27a', '#8ff0ff'],
 };
 
+/** Builds the duel arena of a map. */
 export const duel = () => arena({ kind: 'duel' });
 
 // o.skin: other colours, as above. mid: three for the stand in the middle, tiles: [floor, south, north, ring, disc]

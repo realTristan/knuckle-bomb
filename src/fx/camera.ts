@@ -1,3 +1,6 @@
+// Shake and field of view punch laid on top of wherever the player put the camera, and taken off again before the next
+// frame. finish() runs once per frame, from the player or from fx.update when nothing else moved the camera.
+
 import { G, V } from '../core.ts';
 import { less as calm } from '../comfort.ts';
 import { camF, camP } from './base.ts';
@@ -7,6 +10,7 @@ import { st } from './state.ts';
 
 // ---------- camera: shake and punch on top of wherever the player put it
 const keep = { fov: 0, outFov: -1, p: V(), outP: V(1e9), x: 0, y: 0, z: 0, ox: 1e9, oy: 0, oz: 0 };
+/** Adds shake and punch to where the camera is now. */
 export function shakeCamera(cam) {
   // nobody moved the camera since last frame: take the old shake off first
   if (cam.fov === keep.outFov) {

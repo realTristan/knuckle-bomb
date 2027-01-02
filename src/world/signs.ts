@@ -1,3 +1,7 @@
+// The words and signs of the map in use: all painted onto one canvas and drawn as one mesh. A sign on a wall goes away
+// when the wall behind it does. world.ts calls addSigns when a map is made and drawSigns when the map changes.
+// Looks only. Careful: one shared board texture, so every map change must redraw it.
+
 import * as THREE from 'three';
 import { mats, blockAt, crowd, INK, YEL, CREAM } from './build.ts';
 import { M } from '../world.ts';
@@ -6,6 +10,7 @@ import { M } from '../world.ts';
 
 // The words of the map in use on one picture, redrawn when the map changes
 const board = document.createElement('canvas');
+/** Paints the words of a map onto the shared board. */
 export function drawSigns(map) {
   const x = board.getContext('2d'),
     w = map.words;
@@ -26,6 +31,7 @@ export function drawSigns(map) {
   });
   mats.sign.map.needsUpdate = true;
 }
+/** The texture of that board, made once. */
 export function signTexture() {
   board.width = 1024;
   board.height = 2048;
@@ -104,6 +110,7 @@ export function addSigns(map) {
     map.root.add((map.boards = crowd('common_sign_' + (BOARDS[map.kind.replace('1v1', '')] || 'tin'), boards)));
   }
 }
+/** Hides signs whose wall is gone. */
 export function checkSigns(m) {
   for (const s of m.signs) {
     if (!s.hold.length) {

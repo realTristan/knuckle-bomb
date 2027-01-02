@@ -82,6 +82,7 @@ export function bite(d) {
   const p = G.players.get(d.id);
   Object.assign(s, { t: 0, x: at.x, z: at.z, y: G.world.map.sea || 0, yaw: p ? p.yaw + Math.PI : 0 });
 }
+/** Each frame: moves the shark or spring that is out. */
 export function tick(dt) {
   for (const s of all) {
     s.g.visible = s.t < TIME;
@@ -100,6 +101,7 @@ export function tick(dt) {
     s.jaw.rotation.x = J.shut + (J.open - J.shut) * open;
   }
 }
+/** New game: nothing bites any more. */
 export function clear() {
   for (const s of all) {
     s.t = 9;

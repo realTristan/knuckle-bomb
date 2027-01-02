@@ -1071,6 +1071,7 @@ function spout(q, dt) {
     });
   }
 }
+/** Each frame: everything that moves or waits among the props. */
 export function tick(dt) {
   if (!list.length) {
     return;

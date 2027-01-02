@@ -1,3 +1,11 @@
+// The front door of effects: G.fx (built in fx/effects.ts). main.ts runs init once, reset on every new game and update
+// every frame; the camera shake is finished from the player through G.fx. The locker borrows the pools (borrow/stageStep).
+// Parts in src/fx/: base (sizes, colours, budget), pools, pieces (what skins shoot and burst), blood, effects (the calls
+// others use), trails, nuke, camera, overlay (the 2D canvas: hit marks, numbers, scope, crosshair).
+// State: the pools and timers here, numbers several parts write in fx/state.ts. Every screen for itself, nothing is sent.
+// Careful: pools have fixed sizes (CAP) and reuse the oldest. Everything timed has to be emptied in reset(), and the
+// invisible speck in the first frames compiles shaders before the first explosion.
+
 import * as THREE from 'three';
 import { G, V, clamp } from './core.ts';
 import { HEAT, GORE, toon } from './toon.ts';
@@ -50,6 +58,7 @@ function quality() {
 }
 const STREAK = ['', '', 'Double kill', 'Triple kill', 'Monke mayhem', 'Banana apocalypse'];
 
+/** Called once by main.ts: pools, canvas and the listeners for hits, deaths and blood. */
 export function init() {
   G.fx = fx;
   cv = document.getElementById('fx');
@@ -143,6 +152,7 @@ export function init() {
   resize();
 }
 
+/** Every frame: moves all pools and runs the delayed calls. */
 export function update(_, dt) {
   const raw = G.raw || 0;
   // no player module moved the camera last frame (menus), so finish that frame here
@@ -196,6 +206,7 @@ export function update(_, dt) {
   }
 }
 
+/** Every new game: empties every pool, list and timer. */
 export function reset() {
   for (const b of [soft, cubes, sparks, bans, stars, flares, pieces, rings, splats]) {
     b.clear();

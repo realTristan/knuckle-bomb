@@ -1,3 +1,6 @@
+// What the skins of guns fire and what bursts out of a hit: sculpted pieces with their own ways of moving (MOVE, PATH)
+// and shower(), which the skins call. A new skin effect is a row in these tables.
+
 import * as THREE from 'three';
 import { G, V, clamp, rr, pick } from '../core.ts';
 import { toon, inkMat } from '../toon.ts';
@@ -450,6 +453,7 @@ export function shower(e, rows, at, out, k = 1, big = 1, sp = 1, d = null) {
     }
   }
 }
+/** One colour of a skin effect. */
 export const tone = (e) => pick(e.mix || e.pal);
 // the pools of the match
 export const OUT = {

@@ -1,3 +1,6 @@
+// Everything drawn flat on the fx canvas: hit mark, damage numbers, arcs to who hurt me, red edge, speed lines, scope and
+// crosshair, streak words. Redrawn only when something changed (see the key built in draw).
+
 import { G, clamp } from '../core.ts';
 import { less as calm } from '../comfort.ts';
 import { arcs, c2, cv, golden, pops, still } from '../fx.ts';
@@ -127,6 +130,7 @@ function speedLines(W, H, k) {
   }
   strokes(pts, 2.5, '#fff', 0.38 * k);
 }
+/** Redraws the 2D layer when something on it changed. */
 export function draw(cam, raw) {
   const { W, H } = G,
     me = G.self(),
@@ -322,6 +326,7 @@ function rays(dirs, x, y, from, len) {
 // the sniper scope, 0 off to 1 on. Drawn as a picture in the page, so it is sharp at any size
 let lens = 0,
   glass = null;
+/** Shows the sniper scope, k 0..1. */
 export function scope(k) {
   k = Math.round(clamp(k || 0, 0, 1) * 25) / 25;
   if (k == lens) {

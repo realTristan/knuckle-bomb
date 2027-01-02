@@ -1,3 +1,6 @@
+// What several parts of src/audio write: the live engine, the voice being built, counters that pick the next variant and
+// the music clock. Careful: what should start fresh in a new game is set back in reset() of src/audio.ts.
+
 import type { Engine } from '../types/world.ts';
 
 export const st = {

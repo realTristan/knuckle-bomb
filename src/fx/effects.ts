@@ -1,3 +1,6 @@
+// G.fx: every effect the rest of the game can ask for (explode, muzzle, tracers, hit marks, numbers, shake, streak ...).
+// Local looks only; whoever wants others to see it sends an event and each screen calls this.
+
 import { G, V, PAL, clamp, rr, pick } from '../core.ts';
 import { ammo, dyed, DRAWN } from '../skins/ammo.ts';
 import { A, B, CAP, D, E, SOUND, TAU, YEL, budget, camP, col, floorAt, lighter, rndDir, some } from './base.ts';

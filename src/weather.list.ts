@@ -21,6 +21,7 @@ const ALLOWED = {
 };
 // Zombies and Horror take everything that the place can have: no rain under a roof
 const INSIDE = ['mall', 'kitchen', 'studio', 'subway'];
+/** Which weather a map may have. */
 export const allowed = (id, m, mode) => {
   if (mode == 'zombie' || mode == 'horror') {
     if (id == 'space') {

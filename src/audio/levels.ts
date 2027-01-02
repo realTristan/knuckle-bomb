@@ -1,3 +1,6 @@
+// The tables about each sound: the menu sounds (UI), how many at once (LIM), priority, loudness, how far it carries and
+// which are only heard far off. Plain data.
+
 import { rr } from '../core.ts';
 import { S } from './recipes.ts';
 import { noise, notes, tone } from './blocks.ts';

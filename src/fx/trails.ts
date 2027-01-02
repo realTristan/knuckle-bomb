@@ -1,12 +1,14 @@
+// What flies behind projectiles (TRAIL by kind) and small helpers for puffs and glows. A new projectile kind wants a row.
+
 import { G, PAL, rr, pick } from '../core.ts';
 import { ammo, dyed } from '../skins/ammo.ts';
-import { less as calm } from '../comfort.ts';
 import { SOUND, YEL, col } from './base.ts';
 import { CUT, OUT, shower } from './pieces.ts';
 import { cubes, light, now, soft } from '../fx.ts';
 import { fx } from './effects.ts';
 import { st } from './state.ts';
 
+/** The small sound of a bouncing piece. */
 export const tap = (o) => SOUND('tap', { p: o.p });
 // things a bullet loses between a and b
 export function shed(e, a, b, k) {
@@ -17,6 +19,7 @@ export function shed(e, a, b, k) {
     }
   }
 }
+/** A soft puff from the options of fx.puff and fx.smoke. */
 export function soften(o, ink, op, thin = 0) {
   const { p, v } = o;
   // hot puffs of a skin glow in its colour, not in that of fire
@@ -44,6 +47,7 @@ export function soften(o, ink, op, thin = 0) {
   q.fl = o.fl ?? -99;
   return q;
 }
+/** A solid bit from the options of fx.cube and friends. */
 export function bit(pool, o) {
   const { p, v } = o;
   const q = pool.add(p.x, p.y, p.z, v?.x || 0, v?.y || 0, v?.z || 0, o.s || 0.3, o.life || 1, dyed(o.c));
@@ -66,6 +70,7 @@ export function bit(pool, o) {
   q.snd = o.snd || null;
   return q;
 }
+/** Shake and hit stop of an explosion, by distance. */
 export function kick(s, stop, p) {
   if (s > 0.01) {
     const k = now - st.shookAt < 0.12 ? 0.4 : 1;
@@ -81,6 +86,7 @@ export function kick(s, stop, p) {
     G.hitstop?.(stop);
   }
 }
+/** Flashes the one shared point light. */
 export function glow(p, power, reach) {
   if (G.save.data.set.calm) {
     power *= 0.35;

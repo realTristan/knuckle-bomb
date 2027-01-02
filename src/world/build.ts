@@ -17,6 +17,7 @@ export const INK = '#1c1230',
   CREAM = '#fff6e6',
   PINK = '#ee2f78',
   CYAN = '#4be1ff';
+/** Index into m.grid of a cell, i and k counted from the west and north edge. */
 export const cellAt = (i, j, k) => i + N * (k + N * j);
 const tmpP = V(),
   tmpE = new THREE.Euler();
@@ -36,6 +37,7 @@ export function hash(seed, id) {
 export type Turn = number | number[];
 const angles = (r: Turn) => (Array.isArray(r) && r.length ? r : [0, r, 0]) as [number, number, number];
 
+/** The blocks of one building while a map is being put together. */
 export class Plan {
   name: string;
   o: any;
@@ -556,6 +558,7 @@ export function decor() {
   };
   return m;
 }
+/** Made once, before any map. */
 export function makeMaterials() {
   mats.ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   mats.ink.onBeforeCompile = setBack;
@@ -657,6 +660,7 @@ export function newMap(kind, bx, bz, wait): MapData {
     signs: [],
   };
 }
+/** Block id at a point, -1 for none, static or put. */
 export const blockAt = (m, x, y, z) => {
   const i = Math.floor(x) + HALF,
     j = Math.floor(y),
@@ -667,6 +671,7 @@ export const blockAt = (m, x, y, z) => {
   const v = m.grid[cellAt(i, j, k)];
   return v && v < 64000 ? v - 1 : -1;
 };
+/** Marks cells solid that never break. */
 export const fix = (m, x, y, z, w, h, d) => {
   for (let j = 0; j < h; j++) {
     for (let k = 0; k < d; k++) {
@@ -676,12 +681,14 @@ export const fix = (m, x, y, z, w, h, d) => {
     }
   }
 };
+/** A place with a facing, towards the middle by default. */
 export const spot = (x, y, z, yaw?) => {
   const v: Spot = V(x, y, z);
   v.yaw = yaw ?? Math.atan2(x, z);
   return v;
 };
 
+/** A flower box of blocks. */
 export function planter(s, x, z, w, d) {
   s.fill(x, 0, z, w, 1, d, CREAM);
   s.fill(x, 1, z, w, 1, d, (i, j, k) => {
@@ -694,15 +701,18 @@ export function planter(s, x, z, w, d) {
     return '#35c46a';
   });
 }
+/** A small stack of wooden crates. */
 export function crateStack(s, x, z) {
   const c = (i, j, k) => ((i + j + k) % 2 ? '#d99a52' : '#c6823c');
   s.fill(x, 0, z, 2, 2, 2, c);
   s.fill(x + 2, 0, z, 1, 1, 2, c);
   s.set(x, 2, z, '#e3aa62');
 }
+/** A shipping container along z. */
 export function container(s, x, z, c, c2) {
   s.fill(x, 0, z, 3, 3, 6, (i, j, k) => (k % 2 ? c : c2));
 }
+/** Warning colours in turn. */
 export const stripe = (i) => (i % 2 ? INK : YEL);
 // a container anywhere, also lying the other way
 export function can(s, x, y, z, c, c2, long?) {

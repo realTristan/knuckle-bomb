@@ -1,3 +1,7 @@
+// What surrounds every map and is made once: sky, sea, clouds, lava, the fence at the edge, sun and sky light, the blob
+// shadows and jump pad rings. makeEnv runs from world init, bake redraws the shadow picture (only the map casts into it,
+// never players) and is asked for by setting st.shadowDirty. Looks only, every screen for itself.
+
 import * as THREE from 'three';
 import { G, V, rng } from '../core.ts';
 import { TIME } from '../toon.ts';
@@ -153,6 +157,7 @@ function fence() {
   o.renderOrder = 4;
   return o;
 }
+/** Made once by world init: everything around the maps, kept in st.env. */
 export function makeEnv() {
   st.env = { root: new THREE.Group() };
   st.env.sky = gradientSky();

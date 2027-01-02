@@ -1,3 +1,5 @@
+// The recorded loops of weather and places (G.audio.bed): fetched when first asked for. Who made them: LICENSES.md.
+
 import { st } from './state.ts';
 
 // ---------- loops

@@ -1,3 +1,13 @@
+// The front door of the map in use. Others only ever call G.world (made here) and G.world.map.
+// Who calls: main.ts runs init once, reset(mode) on every new game (this is what loads or rewinds the map) and update
+// every frame. The parts live in src/world/: env (sky, sea, sun), grid (blocks and their meshes), signs, damage
+// (breaking), regrow (growing back, late joiners), collide (bodies and rays), mood (sky and lava), size (S and M rooms).
+// State: M (the map in use) and the clock are written only here. What several parts write is in world/state.ts.
+// Host and guests: every screen breaks and grows its own copy from the same messages ('brk', 'rebuild') and seeds;
+// only the host decides when something grows back (the check every 0.5 s in update).
+// Careful: a map is kept and rewound (restore) while id and part stay the same, so anything a map or a mode changes on M
+// must be undone there or in reset. Shapes that came from asset files are shared: free() must not dispose them.
+
 import * as THREE from 'three';
 import type { MapData } from './types/world.ts';
 import { G, V, clamp, lerp } from './core.ts';
@@ -210,6 +220,7 @@ function use(id, part, size) {
   st.shadowDirty = true;
   st.shadowT = 9;
 }
+/** Called once by main.ts: materials, sky, G.world and the menu map. */
 export function init() {
   makeMaterials();
   mats.sign.map = signTexture();
@@ -226,6 +237,7 @@ export function init() {
   });
   reset(G, 'menu');
 }
+/** Every new game: loads or rewinds the map of this mode and size. Anything a match changed goes back here. */
 export function reset(_, mode) {
   let choice2;
   if (mode == 'practice') {
@@ -311,6 +323,7 @@ function aim(x, z) {
   st.env.sun.target.updateMatrixWorld();
   st.env.sun.updateMatrixWorld();
 }
+/** Every frame: growing back, signs, map animation, sky. The host also decides here what grows back. */
 export function update(_, dt) {
   const m = M,
     raw = G.raw || dt,

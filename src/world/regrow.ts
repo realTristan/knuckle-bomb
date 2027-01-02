@@ -1,3 +1,9 @@
+// Growing back and everything that puts blocks: the regrow animation, player made blocks (put/unput), restore for a new
+// round, places a mode keeps free (keepFree) and the packed state a late joiner gets (state/setState).
+// The host says what grows ('rebuild'), every screen animates it. world.update steps it.
+// Careful: restore() must reset every per block and per building field, it is what makes a second match clean.
+// state() holds broken blocks only: blocks that players put are not in it, and no one sends them to a late joiner.
+
 import type { Building } from '../types/world.ts';
 import { G } from '../core.ts';
 import { N, HALF, TALL, cellAt } from './build.ts';
@@ -77,6 +83,7 @@ function onPause(m, L) {
   }
   drop(m, q);
 }
+/** The message 'rebuild': the host says what grows back, or what stays gone. */
 export function onRebuild(d) {
   if (M && Array.isArray(d?.b)) {
     return onPause(M, d.b);
@@ -104,6 +111,7 @@ export function onRebuild(d) {
   }
   q.grow = { L, n, i: 0, acc: 0, rate: n / REGROW, later: 0, hold: 0 };
 }
+/** Each frame: lets some blocks of one building pop back where nobody stands. */
 export function stepGrow(m, q, dt) {
   const w = q.grow;
   if (w.hold > 0) {
@@ -158,6 +166,7 @@ export function stepGrow(m, q, dt) {
     }
   }
 }
+/** Each frame: the bounce of blocks that just came back. */
 export function stepPops(m, dt) {
   const L = m.pops;
   let k = 0;
@@ -186,6 +195,7 @@ export function stepPops(m, dt) {
 }
 // Blocks that players put into empty cells. Solid for everybody like any block, whoever put them takes them away again
 export const PUT = 64000;
+/** Puts a player block into an empty cell. */
 export function put(c) {
   const m = M;
   if (!m || !(c >= 0) || c >= m.grid.length || m.put?.has(c)) {
@@ -199,6 +209,7 @@ export function put(c) {
   m.grid[c] = PUT;
   return true;
 }
+/** Takes it away again. */
 export function unput(c) {
   const q = M?.put?.get(c);
   if (!q) {
@@ -224,8 +235,10 @@ export const cellOf = (p) => {
     ? -1
     : cellAt(i, j, k);
 };
+/** Middle of a cell. */
 export const cellPos = (c, out) =>
   out.set((c % N) - HALF + 0.5, Math.floor(c / (N * N)) + 0.5, (Math.floor(c / N) % N) - HALF + 0.5);
+/** Everything as new, for a new round. Must reset every field that play changes. */
 export function restore(m) {
   if (m.put) {
     for (const [c, q] of m.put) {
@@ -314,6 +327,7 @@ export function keepFree(inside) {
   BUDGET.smoke = smoke;
   st.shadowDirty = true;
 }
+/** New round: all stands at once and ripples up on screen. n is the round. */
 export function rebuild(n = 0) {
   const m = M;
   if (!m) {
@@ -334,6 +348,7 @@ export function rebuild(n = 0) {
   }
   st.shadowDirty = true;
 }
+/** Each frame of that ripple. */
 export function stepRipple(m, dt) {
   const L = m.rip;
   let k = 0;
@@ -382,6 +397,7 @@ export function state() {
   }
   return m.kind + ':' + btoa(s);
 }
+/** A late joiner takes over what is already broken. */
 export function setState(s) {
   const m = M;
   if (!m || typeof s !== 'string') {

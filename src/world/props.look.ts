@@ -492,6 +492,7 @@ function waterShape() {
   }
   return b;
 }
+/** Water that a prop sprays or holds. */
 export function water(root, n) {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.52, depthWrite: false });
   const o = waterShape().mesh(mat),
@@ -518,4 +519,5 @@ export function water(root, n) {
     },
   };
 }
+/** The shared vinyl material of the props. */
 export const material = () => toon();

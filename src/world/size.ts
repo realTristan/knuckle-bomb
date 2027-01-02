@@ -1,3 +1,8 @@
+// Small and Medium rooms: pulls the border in, drops what lies outside (spawns, crates, props, pads ...), moves vehicles
+// inside and finds new spawns. world.ts calls shrink() after a map is rewound, and restores the KEPT keys first.
+// Every screen does it and must get the same answer, so nothing random in here.
+// Careful: a new kind of placed thing on a map has to be added to KEPT and to the list filtered in shrink.
+
 import type { Spot } from '../types/world.ts';
 import { V, clamp } from '../core.ts';
 import { floorAt } from './collide.ts';
@@ -76,6 +81,7 @@ function moveIn(m, list, inside) {
   }
   return out;
 }
+/** Makes the map in use smaller by factor k, see the file header. */
 export function shrink(k) {
   // a map with a machine far out says how small it may get: minX, minZ
   const m = M,

@@ -1,3 +1,6 @@
+// What a weapon skin adds to its gun's sound, which recipe a gun uses (ofGun, dressed), the limit on how often one sound
+// may start, and perform(), which makes the voice and runs the recipe.
+
 import { WEAPONS, rr, pick } from '../core.ts';
 import { MORE } from '../guns/index.ts';
 import { ALL } from '../skins/index.ts';
@@ -109,6 +112,7 @@ export const ofGun = (name, w) => {
     more();
   };
 };
+/** The recipe of a gun with what its skin adds. */
 export const dressed = (base, name, skin) => {
   const D = ALL[skin],
     more = D?.sound,
@@ -168,6 +172,7 @@ function allowed(key, name, count) {
   lastAt.set(key, t);
   return true;
 }
+/** The one way a recipe is played: limits, voice, then the recipe. */
 export function perform(recipe, key, name, vol, pan, cutoff, pitch, bus, own = true) {
   sweep();
   if (!allowed(key, name, true) || !makeRoom(vol * (PRIO[name] || 1))) {
@@ -187,4 +192,5 @@ export function perform(recipe, key, name, vol, pan, cutoff, pitch, bus, own = t
     st.cur = null;
   }
 }
+/** Sound is unlocked, running and the page is visible. */
 export const ready = () => st.X && st.X.ctx.state === 'running' && !document.hidden;

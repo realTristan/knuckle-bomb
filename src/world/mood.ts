@@ -1,3 +1,7 @@
+// The colours of the sky: the map's own day (day), and moods that fade in over it (lava, nuke, moon, ice, and the
+// weather through G.world.wx). stepMood runs every frame from world.update. Looks only, except that setFloor raises the
+// lava floor of the chaos event, which hurts elsewhere.
+
 import * as THREE from 'three';
 import { G, lerp } from '../core.ts';
 import { TIME } from '../toon.ts';
@@ -17,6 +21,7 @@ export const MOODS = {
 };
 export const DAY = ['#1596d6', '#ffd9b0', '#fff0d0', 3],
   HEMI = ['#dff3ff', '#c98a6a', 1.35];
+/** Lava floor of the chaos event on or off. */
 export function setFloor(k) {
   st.floor = k == 'lava' ? 'lava' : null;
   world.floor = st.floor;
@@ -26,6 +31,7 @@ export function setFloor(k) {
     G.audio?.play?.('flame', { own: true, vol: 0.8, pitch: 0.5 });
   }
 }
+/** Each frame: fades sky and sun towards the mood that rules. */
 export function stepMood(raw) {
   let k;
   if (st.mood != 'day') {

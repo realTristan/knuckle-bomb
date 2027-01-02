@@ -1,3 +1,8 @@
+// Blocks and their instanced meshes: finish() turns the plans of a map file into typed arrays and one InstancedMesh per
+// building, the write functions change one block, flush() hands the changed part to the GPU once a frame.
+// Called by world.ts (making a map), damage.ts and regrow.ts. State is on the map object only.
+// Careful: m.grid holds block id + 1 (0 empty), STATIC for what never breaks, PUT (regrow.ts) for a player's block.
+
 import * as THREE from 'three';
 import { N, HALF, TALL, STATIC, cellAt, hash, cube, mats } from './build.ts';
 import { HP, HP_GLASS, col, tmpP } from '../world.ts';
@@ -7,6 +12,7 @@ import { st } from './state.ts';
 
 // ------------------------------------------------------------------ building a map
 
+/** Turns the plans of a new map into blocks and meshes. */
 export function finish(map, plans) {
   let n = 0;
   // two plans in one place: the later one wins, or the faces would flicker
@@ -197,6 +203,7 @@ function writeSides(m, id) {
   a[o + 3] = openSides(m, id);
   touch(q, id);
 }
+/** Size of one block on screen, 0 hides it. */
 export function writeScale(m, id, s) {
   const q = m.builds[m.B[id]],
     o = (id - q.s) * 16,
@@ -208,6 +215,7 @@ export function writeScale(m, id, s) {
   a[o + 14] = m.Z[id] + 0.5;
   touch(q, id);
 }
+/** Colour of one block, darker when scorched. */
 export function writeColor(m, id) {
   const q = m.builds[m.B[id]],
     o = (id - q.s) * 3,
@@ -219,6 +227,7 @@ export function writeColor(m, id) {
   a[o + 2] = k ? c[id * 3 + 2] * 0.25 + 0.06 : c[id * 3 + 2];
   touch(q, id);
 }
+/** Place, size and slope of one block. */
 export function writeBlock(m, id, s) {
   writeScale(m, id, s);
   writeSides(m, id);
@@ -239,11 +248,13 @@ export const NEAR = [
   [0, 0, 1],
   [0, 0, -1],
 ];
+/** Grid value at a point in metres. */
 export const gridAt = (m, x, y, z) => {
   const i = x + HALF,
     k = z + HALF;
   return i < 0 || k < 0 || y < 0 || i >= N || k >= N || y >= TALL ? 0 : m.grid[cellAt(i, y, k)];
 };
+/** Block next to this one in direction d. */
 export function neighbour(m, id, d) {
   const i = m.X[id] + HALF + d[0],
     j = m.Y[id] + d[1],
@@ -254,6 +265,7 @@ export function neighbour(m, id, d) {
   const v = m.grid[cellAt(i, j, k)];
   return !v || v >= PUT ? -1 : v - 1;
 }
+/** Redraws which sides of the blocks around are open. */
 export function refreshAround(m, id) {
   for (const d of NEAR) {
     const o = neighbour(m, id, d);

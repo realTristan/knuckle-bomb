@@ -1,3 +1,7 @@
+// What recipes are made of: tone, noise, dips, throats, and sounds painted once into a buffer and replayed (take, lone,
+// struck, pluck ...). warm() paints the weapons in small steps while there is time. Runs inside a voice (st.cur).
+// Careful: live synthesis is expensive, long or layered sounds belong in the painted ones.
+
 import { G, skinOf, clamp, rr } from '../core.ts';
 import type { SoundOpts } from '../types/world.ts';
 import { endOf } from '../skins/ends.ts';
@@ -86,6 +90,7 @@ export function tone(type, f0, f1, d, v, o: SoundOpts = {}) {
   s.start(t);
   finish(s, g, t, d + (o.a || 0.003), o);
 }
+/** A filtered burst of noise, the other half of tone(). */
 export function noise(type, f0, f1, d, v, o: SoundOpts = {}) {
   if (dry || (o.own && !st.cur.own)) {
     return;
@@ -134,6 +139,7 @@ export function hush(a, d) {
   g.setTargetAtTime(GUNS * a, t, 0.006);
   g.setTargetAtTime(GUNS, t + d * 0.4, d * 0.4);
 }
+/** A voice like sweep, for growls and shouts. */
 export function throat(from, to, end, d, v) {
   if (dry) {
     return;
@@ -244,10 +250,13 @@ function lone(steps, f, seconds, key, v, o, draw) {
   }
   take(key + two(ref) + JSON.stringify(how), (seconds * f) / ref, (p) => draw(p, ref, how), v, live);
 }
+/** A painted knock on wood, steel or another matter. */
 export const struck = (what, f, v, o: SoundOpts = {}) =>
   lone(1, f, lasts(what, f, o), what, v, o, (p, f, o) => p.struck(what, f, 1, o));
+/** A painted plucked string. */
 export const pluck = (f, d, v, o: SoundOpts = {}) =>
   lone(2, f, d * 1.1, 'pluck' + two(d), v, o, (p, f, o) => p.pluck(f, d, 1, o));
+/** A painted word made of vowels. */
 export const say = (vowels, pitch, d, v, o: SoundOpts = {}) =>
   lone(4, pitch[0], d, vowels + two(d) + pitch.map((x) => two(x / pitch[0])), v, o, (p, f, o) =>
     p.say(
@@ -258,15 +267,21 @@ export const say = (vowels, pitch, d, v, o: SoundOpts = {}) =>
       o,
     ),
   );
+/** Painted rushing air. */
 export const air = (f, d, v, o: SoundOpts = {}) => lone(1, f, d, 'air' + two(d), v, o, (p, f, o) => p.air(f, d, 1, o));
+/** A painted falling thud. */
 export const drop = (f, v, d = 0.3, o: SoundOpts = {}) =>
   lone(3, f, d, 'drop' + two(d), v, o, (p, f, o) => p.drop(f, 1, d, o));
+/** A painted explosion. */
 export const blast = (f, d, v, o: SoundOpts = {}) =>
   lone(1, f, d, 'blast' + two(d), v, o, (p, f, o) => p.blast(f, d, 1, o));
+/** A painted boing. */
 export const spring = (f, d, v, o: SoundOpts = {}) =>
   lone(2, f, d * 1.2, 'spring' + two(d), v, o, (p, f, o) => p.spring(f, d, 1, o));
+/** Several painted knocks in a row, for debris. */
 export const drops = (what, f, n, v, o: SoundOpts = {}) =>
   lone(1, f, n * 0.12 + lasts(what, f, o), 'drops' + what + n, v, o, (p, f, o) => p.drops(what, f, n, 1, o));
+/** A painted click or slide of a gun part. */
 export const part = (name, v, o: SoundOpts = {}) =>
   lone(1, 1 / (o.size || 1), 1, 'part' + name, v, { ...o, size: undefined }, (p, f) =>
     p.part(name, 1, { size: 1 / f }),
@@ -313,6 +328,7 @@ function soon(name, skin, all?) {
     }
   }
 }
+/** Each frame: paints one queued sound ahead of time, resting longer on a slow computer. */
 export function warm() {
   if (++pulse % 30 == 0) {
     for (const p of G.players.values()) {
@@ -342,6 +358,7 @@ export function warm() {
 
 // how many times in a row this weapon was heard, no longer than gap apart, from 0
 const rows = new Map();
+/** Counts hits of one kind that follow quickly, so that they can climb in pitch. */
 export function streak(gap = 0.5, key = st.cur.key) {
   if (dry) {
     return (Math.random() * 24) | 0;

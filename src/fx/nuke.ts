@@ -1,3 +1,5 @@
+// The big one: fireball, stem, cap and shock wave, timed with after().
+
 import { V, clamp, rr, pick } from '../core.ts';
 import { dyed } from '../skins/ammo.ts';
 import { fx } from './effects.ts';
@@ -31,6 +33,7 @@ function collarTick(o) {
     R = n.r * (0.2 + 0.42 * k);
   o.p.set(n.x + Math.cos(o.a1) * R, n.y + n.r * (0.62 + 0.2 * k), n.z + Math.sin(o.a1) * R);
 }
+/** The whole nuke at p with radius r. */
 export function nuke(p, r, o) {
   r = clamp(r, 6, 34);
   const size = Math.min(1, r / 10); // a small nuke shakes less

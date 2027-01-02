@@ -509,6 +509,7 @@ function storm() {
   }
 }
 
+/** Called once by main.ts: builds rain, sand, fog, stars and hangs G.weather on the game. */
 export function init() {
   heights.needsUpdate = true;
   root = new THREE.Group();
@@ -579,6 +580,7 @@ function roll(not?) {
   const want = G.variants?.id == 'adventure' ? 'day' : G.net?.opts.sky || 'mix';
   return want == 'mix' ? draw(G.mapId, G.world?.map, G.mode, not) : want;
 }
+/** Every new game: clear day, then the host draws the weather. */
 export function reset() {
   now = 'day';
   mapRef = null;
@@ -591,6 +593,7 @@ export function reset() {
   // a mission looks the same on every try
   set(roll());
 }
+/** Every frame: falling things, fog, lightning and the sound bed. */
 export function update() {
   const raw = G.raw || 0,
     t = TIME.value,

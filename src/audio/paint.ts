@@ -223,6 +223,7 @@ export const shared = (tone, noise, rr) => ({
     list.forEach((s, i) => tone(type, base * semi(s), base * semi(s), d, v, { ...o, dl: (o.dl || 0) + i * gap })),
 });
 
+/** Runs a recipe into a sample buffer. */
 export function paint(seconds, recipe) {
   const out = new Float32Array((seconds * RATE) | 0),
     L = out.length;

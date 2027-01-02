@@ -8,6 +8,7 @@ import { Plan, fix, U } from './build.ts';
 // a body at rest hangs this deep, with the eyes and the gun above the water. Less deep than WADE it stands
 export const FLOAT = 1.5,
   WADE = 1.25;
+/** Height of the water here. */
 export const surface = () => G.world?.map?.deep || 0;
 const SWIM = { fast: 9.6, under: 8.6, up: 7.5, acc: 34, rise: 3.2, leap: 11.8 };
 
@@ -220,6 +221,7 @@ const BLUE = {
 };
 let sea = null,
   veil = null;
+/** Are the eyes under water. */
 export const below = () => {
   const d = surface();
   return d > 0 && G.mode != 'menu' && G.cam.position.y < d - 0.06;
@@ -278,11 +280,13 @@ function makeVeil() {
   o.visible = false;
   return o;
 }
+/** Made once: splashes, rings and bubbles. */
 export function init(low) {
   sea = makeSea(low);
   veil = makeVeil();
   G.scene.add(sea, veil);
 }
+/** A new map: takes its water depth. */
 export function use(m) {
   bodies.clear();
   sea.visible = !!m.deep;
@@ -292,6 +296,7 @@ export function use(m) {
 }
 // called each frame, after the sky has its colours. sky: its two uniforms, which are lent to the water while the eyes are in it
 let dived = false;
+/** Each frame: swimmers, splashes and the blue below. */
 export function tick(sky, home, dt) {
   const d = surface(),
     under = below(),
@@ -342,6 +347,7 @@ type Seabed = {
   half?: number;
   colours?: string[];
 };
+/** The sand under the water of a map. */
 export function seabed(m, { h, size = 0, paint, half = 62, colours = ['#f8e6b8', '#e6cb95', '#4fa9b5'] }: Seabed = {}) {
   const [c0, c1, c2] = colours.map((c) => new THREE.Color(c)),
     t = new THREE.Color(),

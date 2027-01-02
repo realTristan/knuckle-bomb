@@ -160,6 +160,7 @@ export function pillow(m, x, z, turn = 0, up = 32, y = 5) {
   return s;
 }
 
+/** Draws the inflatable flamingo. */
 export const flamingo = (m, x, z, turn = 0, y = 5) =>
   soft(m, {
     kind: 'flamingo',
@@ -229,6 +230,7 @@ export const flamingo = (m, x, z, turn = 0, y = 5) =>
     },
   });
 
+/** Draws the inflatable duck. */
 export const duck = (m, x, z, turn = 0, y = 5) =>
   soft(m, {
     kind: 'duck',

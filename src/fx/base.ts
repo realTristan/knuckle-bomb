@@ -1,3 +1,6 @@
+// Sizes of the pools, shared scratch vectors, cached colours, and how many particles an effect deserves (budget, some)
+// plus after(t, f), a delayed call that keeps the skin's colours.
+
 import * as THREE from 'three';
 import { G, V, PAL, lerp, rr } from '../core.ts';
 import { dyeing } from '../skins/ammo.ts';
@@ -31,7 +34,9 @@ export const A = V(),
 export const E = new THREE.Euler(),
   Q = new THREE.Quaternion(),
   M = new THREE.Matrix4();
+/** Plays a sound when audio is there. */
 export const SOUND = (name, o) => G.audio?.play?.(name, o);
+/** Floor under a point, 0 when there is no map. */
 export const floorAt = (x, z, y) => {
   const g = G.world?.ground?.(x, z, y);
   return Number.isFinite(g) ? g : 0;
@@ -40,6 +45,7 @@ export const floorAt = (x, z, y) => {
 // ---------- colours, parsed once
 const colours = new Map(),
   lights = new Map();
+/** A colour parsed once, linear and sRGB. */
 export function col(c) {
   if (c?.isColor) {
     c = c.getHex();
@@ -55,6 +61,7 @@ export function col(c) {
   }
   return k;
 }
+/** The same colour, paler. */
 export function lighter(c) {
   const key = c?.isColor ? c.getHex() : c;
   let k = lights.get(key);
@@ -63,6 +70,7 @@ export function lighter(c) {
   }
   return k;
 }
+/** A random unit direction, not below lowY. */
 export function rndDir(out, lowY = -1) {
   do {
     out.set(rr(-1, 1), rr(lowY, 1), rr(-1, 1));
@@ -88,7 +96,9 @@ export function budget(p) {
   }
   return f * (0.4 + 0.6 * fx.q);
 }
+/** How many of n particles at budget f. */
 export const some = (n, f, least = 1) => Math.max(least, Math.round(n * f));
+/** Runs f in t seconds, with the skin colours of now. */
 export const after = (t, f) => {
   if (later.length < 60) {
     later.push({ t, f, d: dyeing() });

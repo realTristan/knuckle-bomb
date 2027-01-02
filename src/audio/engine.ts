@@ -1,3 +1,7 @@
+// The audio graph (buses, limiter, room reverb, noise) and the pool of voices: every sound is one voice with a priority,
+// and quiet or unimportant ones are cut when there are too many. build() also serves the offline render of the tests.
+// Careful: every node and source of a voice goes into v.nodes and v.src, or it is never disconnected.
+
 import { clamp } from '../core.ts';
 import type { Engine, Voice } from '../types/world.ts';
 import { PRIO } from './levels.ts';
@@ -26,6 +30,7 @@ export const MAX_VOICES = 28,
   GUNS = 0.55,
   SIDE = 0.5;
 export const PEN = [0, 2, 4, 7, 9];
+/** Pitch factor of n semitones. */
 export const semi = (n) => 2 ** (n / 12);
 
 // ---------- engine
@@ -171,6 +176,7 @@ function cut(v) {
   }
   v.src.length = v.nodes.length = 0;
 }
+/** Each frame: lets go of the voices that have ended. */
 export function sweep() {
   const t = st.X.ctx.currentTime;
   for (let i = st.X.voices.length; i--;) {
@@ -179,6 +185,7 @@ export function sweep() {
     }
   }
 }
+/** Starts a voice on a bus, or gives nothing when quieter ones cannot be cut. */
 export function voice(name, vol, pan, cutoff, pitch, bus, _dur?) {
   const c = st.X.ctx,
     v: Voice = {

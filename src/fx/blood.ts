@@ -1,3 +1,6 @@
+// Goo on whoever was hit and on whoever stands near the camera, monkes and zombies. Listens are set up in fx.init,
+// forgotten on respawn and in fx.reset.
+
 import { G, clamp, rr, pick } from '../core.ts';
 import { GORE } from '../toon.ts';
 import { surface } from '../world/water.ts';
@@ -17,6 +20,7 @@ export const stained = new Map(),
       stained.set(id, Math.min(0.8, (stained.get(id) || 0) + n));
     }
   };
+/** Each frame: goo on bodies fades. */
 export function dry(dt) {
   for (const [id, n] of stained) {
     const p = G.players.get(id),
@@ -51,6 +55,7 @@ export function showBlood(cam) {
     GORE.at.value[0].w = 0;
   }
 }
+/** A monke was hit: puffs and goo, k is how hard. */
 export function blood(d, k) {
   const p = G.players.get(d.id),
     old = bled.get(d.id);
@@ -100,6 +105,7 @@ export function blood(d, k) {
   }
 }
 
+/** The same for a zombie. */
 export function gore(d, k) {
   const z = G.zombies?.get(d.id),
     p = G.players.get(d.by),

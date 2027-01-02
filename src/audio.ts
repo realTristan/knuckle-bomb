@@ -1,3 +1,10 @@
+// The front door of all sound: G.audio with play (one sound, placed in the world or flat), ui (menu clicks), bed (weather
+// loop), unlock and setVol. main.ts runs init once, reset on every new game and update every frame.
+// Parts in src/audio/: engine (context, buses, voice pool), blocks (tone, noise, painted sounds), paint (the painter),
+// recipes (every sound by name), feel (hits), guns (skins and gun families), levels (loudness tables), music, loops.
+// State: st in audio/state.ts. Every screen hears its own, nothing is sent.
+// Careful: browsers start audio only after a key or click (unlock). play() of an unknown name is silently nothing.
+
 import { G, skinOf, clamp, rr } from './core.ts';
 import type { SoundOpts } from './types/world.ts';
 import { LOUD, REACH, UI } from './audio/levels.ts';
@@ -295,6 +302,7 @@ audio.test = {
   },
 };
 
+/** Called once by main.ts: hangs G.audio on the game and listens for events that warm the music. */
 export function init() {
   G.audio = audio;
   for (const e of ['pointerdown', 'keydown', 'touchend']) {
@@ -355,6 +363,7 @@ export function init() {
   });
 }
 
+/** Every frame: countdown ticks, music heat, voice clean up and painting ahead. */
 export function update() {
   const raw = G.raw || 0;
   st.now += raw;
@@ -392,6 +401,7 @@ export function update() {
   }
 }
 
+/** Every new game: music and sound counters from the start. */
 export function reset(_, mode) {
   audio.intensity = mode == 'menu' ? 0.12 : 0.2;
   st.step = 0;

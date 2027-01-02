@@ -1,3 +1,9 @@
+// Moving bodies and rays through the blocks: collide (an upright cylinder with a cone foot, which makes steps and ramps
+// smooth), fits, floorAt, solid and ray. Players, bots, zombies, vehicles and bullets all use these, on every screen.
+// State: where each body was last (a WeakMap keyed by the position object) and scratch numbers.
+// Careful: p is moved by the caller first and walked there from its last place, so a teleport has to be seen as one.
+// Reuse of scratch objects means the result of one call must be read before the next.
+
 import { G, V, clamp } from '../core.ts';
 import { N, HALF, TALL, STATIC, cellAt } from './build.ts';
 import { PUT } from './regrow.ts';
@@ -119,6 +125,7 @@ function touchCell(top, y, r, d, dx, dz, step, x, z, i, j, k, post?, wide?) {
   }
 }
 const B = { x: 0, y: 0, z: 0 };
+/** Is there room for a body here. */
 export const fits = (x, y, z, r, h) => {
   scan(x, y, z, r, h, STEP);
   return deep < 0.004 && lift < 0.004 && y >= -0.001;
@@ -435,6 +442,7 @@ export function floorAt(x, z, y = 99) {
   }
   return 0;
 }
+/** Is this point inside something. */
 export function solid(x, y, z) {
   if (y < 0) {
     return true;

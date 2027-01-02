@@ -1,3 +1,6 @@
+// Every sound of the game by name (S), and the dance jingles. Pure recipes, called only through play() in src/audio.ts.
+// A new sound is an entry here plus, if it must be louder, carry further or win over others, a row in levels.ts.
+
 import { rr, pick } from '../core.ts';
 import { bell, dip, dry, hush, noise, notes, struck, take, throat, tone } from './blocks.ts';
 import { FEEL } from './feel.ts';

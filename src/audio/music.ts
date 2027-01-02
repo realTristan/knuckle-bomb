@@ -1,3 +1,6 @@
+// The music (made live, 138 bpm, layers follow audio.intensity) and how it and the world step back behind a menu.
+// audio.update calls music() and quiet() every frame.
+
 import { G, clamp } from '../core.ts';
 import { bar as horrorBar } from '../horror/sound.ts';
 import { fear } from '../horror/fear.ts';
@@ -19,6 +22,7 @@ function company() {
   }
   return false;
 }
+/** Each frame: turns music and world down behind a menu. */
 export function quiet() {
   const over = G.mode != 'menu' && G.phase != 'results' && MENUS.has(G.screen);
   let to;
@@ -70,6 +74,7 @@ const rnd = (n) => {
   return x - Math.floor(x);
 };
 
+/** One sixteenth of the music at time t. */
 export function bar(s, t) {
   const o = { at: t, to: st.X.music },
     b = s % 16,
@@ -193,6 +198,7 @@ export function bar(s, t) {
     play('triangle', root * 8, 0.1, 0.12);
   }
 }
+/** Each frame: schedules the music a little ahead. */
 export function music() {
   const c = st.X.ctx,
     t = c.currentTime;
