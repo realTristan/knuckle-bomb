@@ -45,7 +45,7 @@
 :is(.adv-pick,.adv-end) .adv-card{padding:0 16px 18px;gap:16px;justify-items:stretch;text-align:left}
 .adv-end .adv-card{text-align:center}.adv-end .adv-top h3{text-align:center;font-size:clamp(26px,5vmin,40px);color:var(--yel)}.adv-end .adv-gain{justify-self:center}
 .adv-top{position:relative;height:clamp(150px,38vh,270px);margin:0 -16px;overflow:hidden;border-radius:18px 18px 0 0;background:var(--deep)}
-.adv-top img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.adv-top img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 36%}
 .adv-top::after{content:"";position:absolute;inset:0;background:linear-gradient(#1c123000 35%,#1c1230f2)}
 .adv-top div{position:absolute;z-index:1;left:18px;right:18px;bottom:12px;display:grid;gap:5px}.adv-top small{color:#fff}.adv-top h3{color:#fff}
 .adv-card .adv-goal{font:400 19px/1.1 var(--big);text-align:center}
