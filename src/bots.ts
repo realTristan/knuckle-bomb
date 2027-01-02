@@ -11,6 +11,7 @@ import { makeNav, WALK, DROP, UP, LEAP } from './bots/nav.ts';
 import { makeBody, move, clean, fling } from './bots/body.ts';
 import { EMOTES } from './anim.ts';
 import { MORE, specials, newSpecials } from './guns/index.ts';
+import type { BotsApi } from './types/body.ts';
 
 // Names come from the same two word lists the net module uses, so they read the same on every screen.
 // brave: fights on when hurt. zip: hops, slides and flings. greed: bananas and crates. drives: loves a car. taunt: shows off.
@@ -259,7 +260,7 @@ function fill(n) {
   // and the monster of a round that runs last of all
   const H = G.horror?.on && G.horror.s,
     keep = H && H.phase != 'wait' ? H.monster : null;
-  bots.sort((a, b) => (a.id === keep) - (b.id === keep) || a.score - b.score);
+  bots.sort((a, b) => Number(a.id === keep) - Number(b.id === keep) || a.score - b.score);
   for (let i = bots.length; i > n; i--) {
     remove(bots.shift().id);
   }
@@ -1743,7 +1744,7 @@ function tickDummy(p, dt) {
 // ---------- the module ----------
 export function init(g) {
   G = g;
-  G.bots = {
+  const api: BotsApi = {
     fill,
     remove,
     sparring: fill,
@@ -1757,6 +1758,7 @@ export function init(g) {
     },
     brain: (id) => brains.get(id),
   };
+  G.bots = api;
   G.on('gone', (d) => {
     brains.delete(d.id);
     for (const b of brains.values()) {

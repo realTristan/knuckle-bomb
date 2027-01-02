@@ -1,6 +1,7 @@
 // Local first person body: movement and camera. Fixed 120 Hz steps, drawn in between.
 // For the monke animations it keeps on self: move, grab, grabHand, landT, landV, stride
 // (stride grows by PI per footstep, the foot lands at every multiple of PI).
+import type { PlayerApi, World } from './types/body.ts';
 import { V, clamp, lerp, arr, rr } from './core.ts';
 import { aim, firing, reset as resetAim } from './aim.ts';
 import { run, spring } from './powerups.ts';
@@ -50,7 +51,7 @@ export const T = {
   flingEvery: 0.26,
 };
 // stand in until the world module is there
-const FLAT = {
+const FLAT: World = {
   pads: [],
   ground: () => 0,
   solid: (x, y) => y < 0,
@@ -138,7 +139,7 @@ function clean() {
     chute: 0,
   });
 }
-const death = { on: false, t: 0, by: null, yaw: 0, pitch: -0.3, p: V() };
+const death = { on: false, t: 0, by: null, yaw: 0, pitch: -0.3, p: V(), own: 0 };
 const has = (k) => P.st[k] > G.time;
 // Bodies push each other apart softly, and landing on a head or a parked car bounces. Everybody moves only the
 // players they own, so both sides give way. Call it before collide, which keeps the result out of walls.
@@ -225,7 +226,7 @@ const snd = (n, vol = 1, pitch = 1) => {
 export function init(g) {
   G = g;
   clean();
-  G.player = {
+  const api: PlayerApi = {
     fling,
     knock,
     teleport,
@@ -250,6 +251,7 @@ export function init(g) {
     flung: 0,
     noFling: 0,
   };
+  G.player = api;
   G.on('spawn', (d) => {
     if (d.id != G.me || !G.self()) {
       return;

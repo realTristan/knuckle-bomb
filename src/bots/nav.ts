@@ -3,6 +3,15 @@
 import { G, V } from '../core.ts';
 import { FLOAT, WADE, surface } from '../world/water.ts';
 
+/** How path() should go: lava = low places cost much, high = any place above `over`, drive = streets only, now = match time. */
+interface PathWish {
+  lava?: boolean;
+  high?: boolean;
+  drive?: boolean;
+  now?: number;
+  over?: number;
+}
+
 const GAP = 3,
   MAX = 9000;
 export const WALK = 0,
@@ -262,7 +271,7 @@ function measure(W) {
     return best;
   }
   // fills out with node * 4 + kind. lava: low places cost a lot. high: any place above the lava will do. drive: streets only
-  function path(a, b, out, { lava, high, drive, now, over } = {}) {
+  function path(a, b, out, { lava, high, drive, now, over }: PathWish = {}) {
     out.length = 0;
     if (!a || (!b && !high)) {
       return false;

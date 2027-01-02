@@ -4,6 +4,7 @@ import { clamp } from './core.ts';
 import { clipOf } from './upgrades.ts';
 import { actionOf, boundTo, held, keyOf } from './keys.ts';
 import { SHAPE } from './icons.ts';
+import type { InputState } from './types/body.ts';
 
 const BASE = 0.0022; // radians per pixel at sensitivity 1
 const HITS = ['jump', 'slide', 'fire', 'alt', 'fling', 'use', 'power', 'reload', 'emote'];
@@ -22,10 +23,21 @@ const CTRL_OK = /^(Key[ADSEQFGJV]|Enter|Space|Shift|Digit|Arrow|Tab)/;
 const down: Record<string, any> = {}; // e.code or Mouse0 to Mouse4 -> held
 let zoomed = false; // V on a trackpad and the touch button switch it on and off
 const tap: Record<string, any> = {}; // pressed since the last frame
-const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [], on: false, i: -1 };
+const pad = { x: 0, y: 0, lx: 0, ly: 0, was: [] as boolean[], on: false, i: -1, push: 0 };
 let held0 = null,
   peek = false; // what pad A holds down in a menu, and the scores a finger opened
-const touch = { x: 0, y: 0, el: null, jump: false, slide: false, fire: false, alt: false, use: false, free: null };
+const touch = {
+  x: 0,
+  y: 0,
+  el: null,
+  jump: false,
+  slide: false,
+  fire: false,
+  alt: false,
+  use: false,
+  free: null,
+  fireEl: null as HTMLElement,
+};
 let mx = 0,
   my = 0; // mouse pixels since the last frame
 let edgeX = 0,
@@ -54,7 +66,7 @@ let wheel = 0,
 export function init(g) {
   G = g;
   canvas = document.getElementById('gl');
-  const I = (G.input = {
+  const I: InputState = (G.input = {
     fwd: 0,
     strafe: 0,
     jet: false,
@@ -165,7 +177,7 @@ export function init(g) {
     if (d.s || G.mode == 'menu') {
       unlock();
     } else {
-      document.activeElement?.blur?.(); // or Space would press the button that started the game again
+      (document.activeElement as HTMLElement)?.blur?.(); // or Space would press the button that started the game again
       if (everLocked) {
         refused = false;
       }
@@ -436,7 +448,7 @@ function keydown(e) {
   // the find from a crate sits on 4, and on whatever digit nothing else was put
   const n = /^(?:Digit|Numpad)([4-9])$/.exec(e.code);
   if (n && !actionOf(e.code)) {
-    pickWeapon(n[1] - 1);
+    pickWeapon(Number(n[1]) - 1);
   }
 }
 function press(code) {
@@ -455,7 +467,7 @@ function press(code) {
       tap.zoom = true;
     }
   } else if (a[0] == 'w') {
-    pickWeapon(a[1] - 1);
+    pickWeapon(Number(a[1]) - 1);
   }
 }
 
@@ -512,7 +524,7 @@ function mousemove(e) {
     edgeY = edge(e.clientY / innerHeight);
   }
 }
-const BUTTONS = [
+const BUTTONS: [code: string, bit: number][] = [
   ['Mouse0', 1],
   ['Mouse1', 4],
   ['Mouse2', 2],
@@ -607,7 +619,7 @@ function pollPad(play) {
   pad.y = -dead(g.axes[1] || 0);
   pad.lx = dead(g.axes[2] || 0);
   pad.ly = dead(g.axes[3] || 0);
-  let any = pad.x || pad.y || pad.lx || pad.ly;
+  let any: number | boolean = pad.x || pad.y || pad.lx || pad.ly;
   for (let i = 0; i < g.buttons.length; i++) {
     const on = g.buttons[i].pressed || g.buttons[i].value > 0.4,
       hit = on && !pad.was[i];
@@ -672,7 +684,7 @@ function pollPad(play) {
 // menus listen to keys, so a pad presses those
 const PADKEY = { 1: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
 function padMenu(i) {
-  const e = document.activeElement || document.body,
+  const e = (document.activeElement || document.body) as any,
     none = e == document.body;
   // a button that is held, like Fire in the locker, stays down as long as A does
   if (i == 0 && e.dataset.hold) {
@@ -750,7 +762,7 @@ let horn = false,
   fill = '',
   lit = false,
   altAs = 'alt',
-  lampAs = false;
+  lampAs: string | false = false;
 const HORN = '<path d="M3 10v4h4l8 5V5l-8 5zM18 9q2 3 0 6M20.500 6q4 6 0 12"/>';
 const ALT = {
   bomb: ['Drop a bomb', '<circle cx="11" cy="14" r="7"/><path d="M15 8l3-3M18 5l3 1M18 5l-1-3"/>'],
@@ -817,8 +829,8 @@ function touchLook() {
   const as2 = lamp ? 'lamp' : G.horror?.puppeteer?.() ? 'puppet' : false;
   if (as2 != lampAs) {
     lampAs = as2;
-    const b = touch.el.querySelector('[data-k=power]');
-    b.firstChild.innerHTML =
+    const b = part('power');
+    (b.firstChild as HTMLElement).innerHTML =
       as2 == 'lamp'
         ? '<path d="M2 9.500h8v5H2zM10 9.500l4-3v11l-4-3zM17 8l4-3M18 12h4M17 16l4 3"/>'
         : as2
@@ -829,21 +841,21 @@ function touchLook() {
   // the slide button sneaks there
   if (lamp != sneakAs) {
     sneakAs = lamp;
-    const b = touch.el.querySelector('[data-k=slide]');
-    b.firstChild.innerHTML = lamp ? ALT.step[1] : ICON.slide;
+    const b = part('slide');
+    (b.firstChild as HTMLElement).innerHTML = lamp ? ALT.step[1] : ICON.slide;
     b.setAttribute('aria-label', lamp ? 'Sneak' : LABEL.slide);
   }
   const car = ride && G.vehicles.of(G.me),
     kind = car && car.kind;
   if (ride != horn) {
     horn = ride;
-    const b = touch.el.querySelector('[data-k=swap]');
-    b.firstChild.innerHTML = ride ? HORN : ICON.swap;
+    const b = part('swap');
+    (b.firstChild as HTMLElement).innerHTML = ride ? HORN : ICON.swap;
     b.setAttribute('aria-label', ride ? 'Horn' : LABEL.swap);
   }
   // how far along the big gun is: the tank on the fire button, bomb and missiles on the other one
   const ready = kind == 'chopper' ? 1 - (car.bombT || 0) / 0.9 : kind == 'mech' ? 1 - (car.bombT || 0) / 5 : null;
-  const alt = touch.el.querySelector('[data-k=alt]');
+  const alt = part('alt');
   alt.classList.toggle('holdfill', ready != null);
   if (ready != null) {
     alt.style.setProperty('--k', clamp(ready, 0, 1).toFixed(2));
@@ -866,23 +878,27 @@ function touchLook() {
                 : 'alt';
   if (as != altAs) {
     altAs = as;
-    const b = touch.el.querySelector('[data-k=alt]');
-    b.firstChild.innerHTML = ALT[as]?.[1] || ICON.alt;
+    const b = part('alt');
+    (b.firstChild as HTMLElement).innerHTML = ALT[as]?.[1] || ICON.alt;
     b.setAttribute('aria-label', ALT[as]?.[0] || LABEL.alt);
   }
   const on = !ride && !!G.player?.zoom;
   if (on != lit) {
     lit = on;
-    touch.el.querySelector('[data-k=alt]').classList.toggle('on', on);
+    part('alt').classList.toggle('on', on);
   }
 }
+// one of the round buttons on the screen, by its data-k
+const part = (k: string) => touch.el.querySelector(`[data-k=${k}]`) as TouchButton;
+/** A round button of the touch screen. pid: the finger on it. at: when the zoom press began, -1 for a tap that switched it off. */
+type TouchButton = HTMLElement & { pid?: number; at?: number };
 const said: Record<string, any> = {};
 function word(k, w) {
   if (said[k] === w) {
     return;
   }
   said[k] = w;
-  const b = touch.el.querySelector(`[data-k=${k}]`),
+  const b = part(k),
     t = b.querySelector('b') || b.appendChild(document.createElement('b'));
   t.textContent = w;
   t.hidden = !w;
@@ -892,7 +908,7 @@ function show(k, on) {
     return;
   }
   some[k] = on;
-  touch.el.querySelector(`[data-k=${k}]`).hidden = !on;
+  part(k).hidden = !on;
   if (!on && k in touch) {
     touch[k] = false;
   }
@@ -936,8 +952,8 @@ box-shadow:0 0 0 4px ${ink}}`;
   document.body.append(el);
   touch.fireEl = el.querySelector('[data-k=fire]');
   touch.fireEl.classList.add('holdfill');
-  const stick = el.querySelector('#stick'),
-    knob = stick.firstChild;
+  const stick = el.querySelector('#stick') as HTMLElement,
+    knob = stick.firstChild as HTMLElement;
   let move = -1,
     look = -1,
     sx = 0,
@@ -948,7 +964,7 @@ box-shadow:0 0 0 4px ${ink}}`;
   touch.free = () => {
     move = look = -1;
     stick.hidden = true;
-    for (const b of el.querySelectorAll('button.on')) {
+    for (const b of el.querySelectorAll<TouchButton>('button.on')) {
       b.classList.remove('on');
     }
   };
@@ -957,7 +973,7 @@ box-shadow:0 0 0 4px ${ink}}`;
     try {
       el.setPointerCapture(e.pointerId);
     } catch {}
-    const b = e.target.closest('button'),
+    const b = (e.target as HTMLElement).closest('button') as TouchButton,
       k = b?.dataset.k;
     // phones have no reload button: a tap on the ammo box is it
     const r = !k && document.querySelector('#hud .h-br')?.getBoundingClientRect();
@@ -1032,7 +1048,7 @@ box-shadow:0 0 0 4px ${ink}}`;
     if (e.pointerId == look) {
       look = -1;
     }
-    for (const b of el.querySelectorAll('button.on')) {
+    for (const b of el.querySelectorAll<TouchButton>('button.on')) {
       if (b.pid == e.pointerId) {
         b.classList.remove('on');
         if (b.dataset.k in touch) {

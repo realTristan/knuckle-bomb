@@ -2,8 +2,9 @@
 // The client that owns the driver moves the vehicle, the host moves empty ones. The host alone decides who gets in,
 // when one blows up and when it comes back.
 // 'veh' event, k: ask exit own s(tate) hurt hp die smash gun, or a kind name (this vehicle now stands here, brand new).
+import type { HurtBy, Order, VehMsg, VehicleModel, VehiclesApi, World } from './types/body.ts';
 import * as THREE from 'three';
-import { V, arr, clamp, lerp, rr, rng } from './core.ts';
+import { V, arr, clamp, lerp, rr, rng, vec } from './core.ts';
 import { toon } from './toon.ts';
 import { FLOAT, WADE } from './world/water.ts';
 import { less as calm } from './comfort.ts';
@@ -108,7 +109,7 @@ export const KINDS = {
 // used when the map names no spots
 const SPOTS = { buggy: V(-12, 0, 26), tank: V(13, 0, 4), chopper: V(27, 0, 27) };
 // stand in until the world module is there
-const FLAT = {
+const FLAT: World = {
   pads: [],
   ground: () => 0,
   float: () => 0,
@@ -151,17 +152,16 @@ const of = (id) => {
   }
   return null;
 };
-const say = (k, v, d = {}) => G.send('veh', { i: v.i, k, ...d });
+const say = (k: string, v, d: Partial<VehMsg> = {}) => G.send('veh', { i: v.i, k, ...d });
 
 export function init(g) {
   G = g;
-  G.vehicles = {
+  const api: VehiclesApi = {
     // ghost: a machine of that kind to look at, no more, for the play of the match
     ghost: (kind) => build(kind),
     list,
     KINDS,
     of,
-    clear,
     hurt,
     drive,
     simulates,
@@ -205,6 +205,7 @@ export function init(g) {
       return i;
     },
   };
+  G.vehicles = api;
   G.on('veh', onVeh);
   G.on('die', (d) => unseat(d.id));
   G.on('renamed', (d) => {
@@ -224,7 +225,7 @@ function build(kind) {
   const A = G.assets,
     K = KINDS[kind],
     g = new THREE.Group(),
-    m = { mat: toon(), ink: A.INK };
+    m = { mat: toon(), ink: A.INK } as VehicleModel;
   const part = (k, parent, p?) => {
     const o = A.mesh(k, m.mat, m.ink);
     if (p) {
@@ -430,7 +431,9 @@ export function reset(g, md) {
     return;
   }
   // the map marks them as buggy, buggy2, tank, chopper...
-  let named = Object.entries(G.world?.spots || {}).filter(([n, p]) => p?.isVector3 && KINDS[n.replace(/\d+$/, '')]);
+  let named: [string, any][] = Object.entries<any>(G.world?.spots || {}).filter(
+    ([n, p]) => p?.isVector3 && KINDS[n.replace(/\d+$/, '')],
+  );
   if (!named.length && !G.world?.map) {
     named = Object.entries(SPOTS);
   }
@@ -642,7 +645,7 @@ const friend = (t, p) =>
   !t.extra &&
   (G.mode == 'zombie' || (!!G.variants?.foe && !G.variants.foe(t, p)));
 // called by the client that owns the shooter
-function hurt(v, dmg, o = {}) {
+function hurt(v, dmg, o: HurtBy = {}) {
   if (typeof v === 'number') {
     v = list.find((q) => q.i == v);
   }
@@ -772,7 +775,7 @@ function popOut(p, at, v, yaw) {
 
 // ---------- messages ----------
 const host = (from) => from === G.me || (from != null && from === G.net?.hostId);
-function onVeh(d, from) {
+function onVeh(d: VehMsg, from: string) {
   if (mode == 'menu' || mode == 'duel' || mode == 'horror' || !d) {
     return;
   }
@@ -899,7 +902,7 @@ function onVeh(d, from) {
       if (!sim || !d.p) {
         break;
       }
-      a1.set(...d.p);
+      a1.set(d.p[0], d.p[1], d.p[2]);
       if (a1.distanceTo(v.p) < 14) {
         crash(a1.clone(), clamp(d.yaw || 1.5, 0.5, 3), d.hp | 0, v.driver === G.me);
       }
@@ -996,7 +999,7 @@ function drive(p, o) {
   Object.assign(d, { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false }, o);
   d.t = now;
 }
-const IDLE = { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false },
+const IDLE: Order = { fwd: 0, strafe: 0, up: 0, fire: false, alt: false, boost: false, drift: false },
   mine = { ...IDLE };
 function control(p) {
   if (!p) {
@@ -2969,7 +2972,7 @@ function remoteFire(v, p, dt) {
 }
 
 // ---------- chase camera ----------
-const cam = { on: false, d: 8, far: 9, h: 5, lift: 0, hold: 0, quiet: 0, fov: 0, p: V() };
+const cam = { on: false, d: 8, far: 9, h: 5, lift: 0, hold: 0, quiet: 0, fov: 0, p: V(), inT: 0 };
 const RAD = PI / 180;
 // in a block. The world calls everything outside the map solid too, but the camera may go there
 const buried = (q) => Math.abs(q.x) < (W.map?.bx ?? 36) && Math.abs(q.z) < (W.map?.bz ?? 36) && W.solid(q.x, q.y, q.z);
