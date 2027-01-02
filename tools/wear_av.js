@@ -1012,7 +1012,7 @@ NEW.bluemonk={suit:1,glove:BLU,shoe:BLU,sole:BLU2,cuff:BLU,plain:1,tris:12000,re
 // a midnight dinner jacket with gold lapels, a red scarf, a black beret, round shades, a ring light behind the head and
 // a clapperboard on the back whose stick claps
 NEW.director={suit:1,glove:'#f4f1ff',shoe:'#17131f',sole:'#ffc83d',cuff:'#ffc83d',plain:1,tris:13500,
- bones:{...LID,clap:['chest',[-.4,1.72,-.7]]},
+ bones:{...LID,clap:['chest',[-.4,1.72,-1.0]]},
  arm:['#221d3a','#221d3a',s=>[P(Cy([0,0,-.62],[0,0,-.42],.258,.03),'#ffc83d',{...GOLD,tag:'fore'})]],
  make(X){const{p_,hd,K,cran}=X,k='#221d3a',red='#e3152f',wh='#ffffff',ink='#17131f',gold='#ffc83d';
   p_(suitOf(X,.06),k,{sk:1,cl:.25,tag:'vest'});
@@ -1039,12 +1039,13 @@ NEW.director={suit:1,glove:'#f4f1ff',shoe:'#17131f',sole:'#ffc83d',cuff:'#ffc83d
   p_(To(C,[0,0,1],1.28,.1),ink,{cl:1,tag:'cape',cs:.8});p_(To([C[0],C[1],C[2]+.07],[0,0,1],1.28,.062),'#fff6c8',{e:1,nl:1,tag:'cape',cs:.6});
   p_(U(.03,Cp([0,1.18,-.5],[0,1.2,-.82],.06,.05),Cp([0,1.18,-.82],[0,1.15,-.82],.08,.08)),ink,{cl:1,tag:'cape'});
   // clapperboard across the back, with its striped stick held open
-  const B=f=>Xf(f,[0,1.25,-.72],[0,0,.1]);
+  const B=f=>Xf(f,[0,1.24,-1.02],[0,0,.1]); // behind the jetpack, on a short mount
+  p_(Cy([0,1.24,-1.0],[0,1.24,-.7],.13,.03),ink,{cl:1,tag:'cape'});
   p_(B(Bx([0,0,0],[.52,.36,.05],.025)),'#efe9da',{cl:.4,tag:'cape'});
   p_(B(U(0,[[.1,.4],[-.05,.28],[-.2,.4]].map(([y,w])=>Bx([w-.46,y,-.052],[w,.018,.008],.006)))),ink,{nl:1,tag:'cape',cs:.5});
   const stick=(y,tag,o)=>{p_(B(Bx([0,y,0],[.53,.075,.058],.018)),wh,{cl:.5,tag,cs:.7,...o});p_(B(U(0,[-.38,-.13,.12,.37].map(x=>Xf(Bx([0,0,0],[.055,.074,.064],.006),[x,y,0],[0,0,-.6])))),ink,{tag,cs:.6,nl:1,...o})};
   stick(.43,'cape',{});stick(.6,'@clap',{});
-  p_(Sp([-.5,1.68,-.72],.06),gold,{...GOLD,tag:'cape',cs:.5});
+  p_(Sp([-.5,1.68,-1.02],.06),gold,{...GOLD,tag:'cape',cs:.5});
   p_(tailOf(.12),k,{sk:1,tag:'fur'});p_(Sp(TL[5],.13),gold,{...GOLD,tag:'fur'});
   lids(X)}};
 
