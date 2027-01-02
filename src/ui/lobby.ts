@@ -107,7 +107,7 @@ export function party(r) {
     mapSheet(false);
   }
   // seen from another tab: how many are here, or that it began
-  const t = tabMark(r, n) + 'Knuckle Bomb';
+  const t = tabMark(r, n) + 'Monke Madness';
   if (t != UI.title) {
     document.title = UI.title = t;
   }

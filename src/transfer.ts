@@ -128,7 +128,7 @@ function start() {
     const a = el('a'),
       url = URL.createObjectURL(new Blob([out.value], { type: 'text/plain' }));
     a.href = url;
-    a.download = 'knuckle-bomb-save.txt';
+    a.download = 'monke-madness-save.txt';
     document.body.append(a);
     a.click();
     a.remove();

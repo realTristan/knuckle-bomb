@@ -1,5 +1,5 @@
 {
-  "name": "knuckle-bomb-relay",
+  "name": "monke-madness",
   "private": true,
   "type": "module",
   "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
