@@ -94,9 +94,9 @@ function onKey(e) {
 export function init(g) {
   G = g;
   const root = document.getElementById('menu').parentElement;
-  tip = el('div', 'tip');
+  tip = el('div', 'tooltip');
   tip.setAttribute('role', 'tooltip');
-  box = el('div', 'pop');
+  box = el('div', 'popover');
   box.setAttribute('role', 'alertdialog');
   tip.hidden = box.hidden = true;
   root.append(box, tip);

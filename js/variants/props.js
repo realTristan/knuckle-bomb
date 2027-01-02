@@ -562,11 +562,11 @@ function hideBot(b, o) {
     }
   } else { o.go.set(dx, G.world.ground(dx, dz, q.y + 1.5), dz); o.run = true; }
   o.at = null; o.fire = false;
-  if (!o.run) still(b);
+  if (!o.run) resting(b);
   return o;
 }
 // or js/bots.js takes standing still for being stuck
-const still = b => { const m = G.bots.brain?.(b.id); if (m) m.idle = G.time + .5; };
+const resting = b => { const m = G.bots.brain?.(b.id); if (m) m.idle = G.time + .5; };
 // A hunter knows nothing it could not see. A thing that moves in front of it gets more and more suspicious, one that
 // stands still never does. Whistles only tell roughly where. The rest is guessing: it walks up to a thing and hits it,
 // and a wrong guess costs it health like anybody's.
@@ -618,7 +618,7 @@ function heard(b) {
 }
 function huntBot(b, o) {
   o.at = null; o.fire = false; o.run = true;
-  if (S.phase != 'hunt') { o.go.copy(b.p); o.run = false; still(b); return o; }
+  if (S.phase != 'hunt') { o.go.copy(b.p); o.run = false; resting(b); return o; }
   if (G.time > o.boo && ready(b.id)) {
     o.boo = G.time + 3 + Math.random() * 6;
     const call = heard(b);

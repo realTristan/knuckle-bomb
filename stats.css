@@ -1,8 +1,8 @@
 /* js/pop.js: names of picture buttons, and questions */
-.tip,.pop{position:fixed;left:0;top:0;z-index:70;color:#fff}.tip[hidden],.pop[hidden]{display:none}
-.tip{max-width:min(260px,calc(100vw - 16px));padding:8px 12px 9px;border-radius:10px;background:var(--ink);box-shadow:0 0 0 2px #ffffff2e,0 6px 18px #0006;font:600 14px/1.25 Figtree,sans-serif;pointer-events:none;animation:pop-in .12s}
-.pop{width:min(320px,calc(100vw - 16px));padding:18px;border-radius:20px;background:var(--panel);box-shadow:0 0 0 4px var(--ink),0 14px 40px #0009;display:grid;gap:12px;pointer-events:auto;animation:pop-in .14s}
-.pop h3{margin:0;font:400 20px/1.15 var(--big)}.pop p{margin:0;font-size:16px;line-height:1.35;color:var(--dim)}
+.tooltip,.popover{position:fixed;left:0;top:0;z-index:70;color:#fff}.tooltip[hidden],.popover[hidden]{display:none}
+.tooltip{max-width:min(260px,calc(100vw - 16px));padding:8px 12px 9px;border-radius:10px;background:var(--ink);box-shadow:0 0 0 2px #ffffff2e,0 6px 18px #0006;font:600 14px/1.25 Figtree,sans-serif;pointer-events:none;animation:pop-in .12s}
+.popover{width:min(320px,calc(100vw - 16px));padding:18px;border-radius:20px;background:var(--panel);box-shadow:0 0 0 4px var(--ink),0 14px 40px #0009;display:grid;gap:12px;pointer-events:auto;animation:pop-in .14s}
+.popover h3{margin:0;font:400 20px/1.15 var(--big)}.popover p{margin:0;font-size:16px;line-height:1.35;color:var(--dim)}
 .pop-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.pop-row .btn{min-height:46px;padding:0 10px;font-size:15px;width:100%;margin:0}
 @keyframes pop-in{from{opacity:0}}
 .wa-watch svg{width:28px;height:28px}

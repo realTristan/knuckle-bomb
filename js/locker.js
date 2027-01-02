@@ -933,7 +933,7 @@ let upping = false;
 // Esc is one step back: out of the upgrades first. Added as this file loads, so it comes before the keys of the menu.
 // An open question has Esc for itself
 addEventListener('keydown', e => {
-  if (e.code != 'Escape' || !G?.locker?.active || !upping || document.querySelector('.pop:not([hidden])')) return;
+  if (e.code != 'Escape' || !G?.locker?.active || !upping || document.querySelector('.popover:not([hidden])')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat) return;
   G.audio?.ui?.('back');
