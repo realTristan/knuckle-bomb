@@ -84,26 +84,29 @@ export function init(g, menu) {
 // the page while view.ts is on its way: never empty, always with Back
 async function fetching() {
   const look = waiting(''),
-    out = document.createElement('button');
-  out.type = 'button';
-  out.className = 'btn white';
-  out.textContent = 'Back';
-  out.dataset.snd = 'back';
-  out.onclick = () => G.setScreen('home');
-  page.replaceChildren(look.el, out);
+    box = document.createElement('div'),
+    row = document.createElement('div'),
+    button = (cls, words, snd, press) => {
+      const o = document.createElement('button');
+      o.type = 'button';
+      o.className = cls;
+      o.textContent = words;
+      o.dataset.snd = snd;
+      o.onclick = press;
+      return o;
+    };
+  box.className = 'waitpage';
+  row.className = 'row';
+  row.append(button('btn white', 'Back', 'back', () => G.setScreen('home')));
+  box.append(look.el, row);
+  page.replaceChildren(box);
   const v = await load();
   if (!v) {
     look.say('Could not load Adventure');
-    const again = out.cloneNode() as HTMLButtonElement;
-    again.className = 'btn yel';
-    again.textContent = 'Try again';
-    again.dataset.snd = 'press';
-    again.onclick = fetching;
-    out.before(again);
+    row.prepend(button('btn yel', 'Try again', 'press', fetching));
     return;
   }
-  look.el.remove();
-  out.remove();
+  box.remove();
   if (G.screen == 'adventure' && !state.result) {
     v.draw();
   }

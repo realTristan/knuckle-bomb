@@ -79,7 +79,7 @@ const TIPS = {
 const curtain = document.createElement('div');
 curtain.id = 'curtain';
 curtain.innerHTML =
-  '<div class="card"><div class="shot"></div><b></b><div class="how"></div><p></p><div class="row" hidden><button class="btn yel">Try again</button><button class="btn white">Back</button></div></div>';
+  '<div class="inner"><div class="shot"></div><b></b><div class="how"></div><p></p><div class="row" hidden><button class="btn yel">Try again</button><button class="btn white">Back</button></div></div>';
 const [shot, title, how, tip, row] = curtain.firstChild.childNodes as unknown as HTMLElement[],
   [again, leave] = row.children as unknown as HTMLButtonElement[],
   look = waiting('');
@@ -144,7 +144,8 @@ function out() {
   }
 }
 function close(id, mode) {
-  if (curtain.className != 'shut') {
+  if (curtain.className != 'shut' || curtain.dataset.map != id) {
+    curtain.dataset.map = id;
     title.textContent = NAMES[id] || '';
     shot.innerHTML = picOf(id);
     const img = shot.querySelector('img');
@@ -159,12 +160,14 @@ function close(id, mode) {
   }
   row.hidden = true;
   again.hidden = true;
-  how.hidden = false;
+  how.classList.remove('off');
   look.say('');
   curtain.className = 'shut';
 }
 let failures = 0;
 function fail(words: string) {
+  // nothing is on its way now: no spinning banana
+  how.classList.add('off');
   look.say(words);
   row.hidden = false;
   again.hidden = false;
@@ -235,6 +238,10 @@ async function reveal() {
     await sleep(60);
     if (n != shows || job) {
       return;
+    }
+    // left again meanwhile
+    if (G.mode == 'menu') {
+      break;
     }
     const { done, k } = missing(),
       t = performance.now() - from;
