@@ -87,7 +87,9 @@ const count = (id, i) => (i < 3 ? S.own[id]?.[i] || 0 : S.team[i - 3]);
 const price = (id, i) => Math.round(ITEMS[i].c * (1 + .5 * count(id, i)));
 const broken = () => (W().map?.builds || []).reduce((s, q) => s + (q.hard || q.wait == Infinity ? 0 : q.lost + q.burnt), 0);
 const freeSlot = () => slots.findIndex((_, i) => !S.traps.some(t => t.s == i));
-const trading = () => api.D().phase == 'break' && G.phase == 'play';
+// the shop never shuts while a run goes on. Bots shop, and the arrow points at it, between the waves only
+const trading = () => ['break', 'wave'].includes(api.D().phase) && G.phase == 'play';
+const lull = () => api.D().phase == 'break' && G.phase == 'play';
 // can this be bought at all just now
 function useful(p, i) {
   if (i == 0) return hard.on() ? p.bot || !G.mine(p) || hard.room(p) : S.big[p.id] !== api.D().wave;
@@ -165,7 +167,7 @@ export function onBreak(wave) {
 // ---------- bots ----------
 // what a computer friend would like just now, or -1
 function wish(p) {
-  if (!p.bot || !trading() || S.done[p.id] === api.D().wave || !api.standing(p)) return -1;
+  if (!p.bot || !lull() || S.done[p.id] === api.D().wave || !api.standing(p)) return -1;
   const can = i => useful(p, i) && purse(p.id) >= price(p.id, i);
   if (S.traps.length < 3) for (const i of [7, 6, 5, 4]) if (can(i)) return i;
   if (can(2)) return 2;
@@ -176,7 +178,7 @@ function wish(p) {
 // where a bot should walk for it
 export const wants = p => (at && G.mode == 'zombie' && wish(p) >= 0 ? at : null);
 function bots() {
-  if (!api.rules() || !trading()) return;
+  if (!api.rules() || !lull()) return;
   // late in the break one who could not get there buys from afar, or it would never spend a thing
   const late = api.D().until - G.time < 5;
   for (const p of G.players.values()) {
@@ -454,7 +456,7 @@ export function update(dt) {
   draw(me);
 }
 // where the HUD arrow points while the shop is open
-export const way = me => (at && me && trading() && !open && !near(me) && purse(me.id) >= ITEMS[0].c ? A.copy(at).setY(at.y + 2) : null);
+export const way = me => (at && me && lull() && !open && !near(me) && purse(me.id) >= ITEMS[0].c ? A.copy(at).setY(at.y + 2) : null);
 
 // ---------- late joiners ----------
 const pack = v => [...arr(v), +v.yaw.toFixed(3)];
