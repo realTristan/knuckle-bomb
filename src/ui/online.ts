@@ -33,7 +33,7 @@ const WHY = {
   many: 'Too many from here. Close other game tabs or wait',
   today: 'Online play is full for today',
   removed: 'You were taken out of that room',
-  unavailable: 'Online play is not open yet',
+  unavailable: 'Online play is down right now. Try again later',
   away: 'You were away for too long',
   'no watching': 'A 1v1 cannot be watched',
 };

@@ -107,7 +107,8 @@ const play = async ([id, mode, secs, views]) => {
   };
 };
 (async () => {
-  const { MAPS } = await import('../src/maps/list.ts'),
+  const list = require('fs').readFileSync(require('path').join(__dirname, '../src/maps/list.ts'), 'utf8'),
+    MAPS = [...list.match(/NAMES = \{([^}]*)/)[1].matchAll(/^\s*(\w+):/gm)].map((m) => m[1]),
     want = process.argv.slice(2);
   for (const id of MAPS)
     if (!want.length || want.includes(id))

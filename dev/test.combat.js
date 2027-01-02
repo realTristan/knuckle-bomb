@@ -338,9 +338,9 @@ const duels = async () => {
     gap = me.p.distanceTo(he.p);
   ok('a round starts with both at their ends', D.phase == 'ready' && gap > 15, gap.toFixed(0) + ' m apart');
   ok(
-    'both have the same three weapons',
-    D.load.length == 3 && me.load.join() == D.load.join() && he.load.join() == D.load.join(),
-    D.load.join(', '),
+    'I hold my own weapons, the bot three of its own',
+    me.load.join() == G.save.data.load.join() && he.load.length == 3,
+    he.load.join(', '),
   );
   let shots = 0;
   const shot = (d) => {
@@ -456,7 +456,7 @@ const duels = async () => {
   G.isHost = true;
   ok(
     'coming back late gets the same duel',
-    D.n == was.duel.n && D.wins[G.me] == score && G.self().load.join() == D.load.join(),
+    D.n == was.duel.n && D.wins[G.me] == score && G.self().load.join() == G.save.data.load.join(),
   );
 
   ok('and the same holes', W.state() == holes && numbers[0] == was.duel.turn);
@@ -599,8 +599,8 @@ const duels = async () => {
   D.net = true;
   until(() => G.phase == 'results', 6);
   ok(
-    'when the other one leaves you win',
-    G.phase == 'results' && D.why == 'left' && save.wins == wins + 1 && G.rules.results.ranks.length == 2,
+    'when the other one leaves you win, but before a round is done it counts for nothing',
+    G.phase == 'results' && D.why == 'left' && save.wins == wins && G.rules.results.ranks.length == 2,
   );
   G.rules.rematch();
   await again();

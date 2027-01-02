@@ -685,7 +685,7 @@ export function match() {
   for (const y of [9, 11]) {
     man.set(MX, y, MZ - 4, INK);
   }
-  man.fill(MX - 3, 18, MZ - 3, 7, 1, 7, '#3a2f6c');
+  man.fill(MX - 3, 18, MZ - 3, 7, 1, 7, (i, j, k) => (Math.hypot(i - 3, k - 3) < 3.7 ? '#3a2f6c' : null));
   man.fill(MX - 2, 19, MZ - 2, 5, 3, 5, (i, j) => (j ? '#3a2f6c' : PINK));
   man.fill(MX - 3, 13, MZ - 3, 7, 1, 7, (i, j, k) => (Math.hypot(i - 3, k - 3) < 3.7 ? '#d9304f' : null));
   for (const s of [-1, 1]) {

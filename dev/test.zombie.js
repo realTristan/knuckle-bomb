@@ -79,21 +79,18 @@ const waves = async () => {
 const areas = async () => {
   const { ok, go, until } = T,
     [Z, me] = await T.zombies(),
-    A = await import('/js/maps/areas.js'),
+    A = G.world.map.areas,
     { KINDS } = await import('/js/zombies/kinds.js');
   const open = () =>
     A.AREAS.filter((a) => A.isOpen(a.id))
       .map((a) => a.id)
       .join('');
   ok('only the first part is open', open() == '0', open());
-  const through = (a) =>
-    a.gates
-      .filter((g) => !g.to)
-      .every((g) => {
-        const x = g.x,
-          z = g.z;
-        return !G.world.solid(x, 1, z);
-      });
+  // a way in from a part that is open
+  const through = (a) => {
+    const l = a.gates.filter((g) => A.isOpen(g.to || 0));
+    return l.length > 0 && l.every((g) => !G.world.solid(g.x, 1, g.z));
+  };
   ok(
     'the others are shut',
     A.AREAS.slice(1).every((a) => !through(a)),
@@ -101,21 +98,17 @@ const areas = async () => {
   const met = new Set();
   const own = Object.keys(KINDS).filter((k) => KINDS[k].area);
   // which of them come is by chance, so the last wave may run a few more times
-  for (const [n, want] of [
-    [3, '01'],
-    [6, '012'],
-    [9, '0123'],
-    [12, '01234'],
-    [13, '01234'],
-    [14, '01234'],
-    [16, '01234'],
-  ]) {
-    if (n > 12 && own.every((k) => met.has(k))) break;
+  // the break before its wave opens an area, the waves after the last one open nothing more
+  const waves = A.AREAS.slice(1).map((a) => [a.wave, '0123456789'.slice(0, a.id + 1)]),
+    [end, all] = waves.at(-1);
+  waves.push([end + 1, all], [end + 2, all], [end + 3, all]);
+  for (const [n, want] of waves) {
+    if (n > end && own.every((k) => met.has(k))) break;
     const crates = G.chaos.crates?.length;
     G.send('zbreak', { n, until: G.time + 2 });
     go(0.5, null, ['bots']);
     ok(
-      'wave ' + n + (n > 12 ? ' opens nothing' : ' opens one more'),
+      'wave ' + n + (n > end ? ' opens nothing' : ' opens one more'),
       open() == want && through(A.AREAS[want.length - 1]),
       open(),
     );

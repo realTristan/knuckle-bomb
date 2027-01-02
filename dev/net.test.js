@@ -156,7 +156,7 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
   assert.equal(new URL(A.url()).hash, '');
   await until('B has the job', async () => (await room(B)).host && (await room(L)).people.some((x) => x[2] && !x[1]));
   assert((await room(B)).people.length === 2 && !(await see(B)).on);
-  assert.deepEqual(await B.evaluate(() => seen), ['left', 'host'].sort().reverse());
+  assert.deepEqual(await B.evaluate(() => seen.filter((k) => k != 'joined')), ['left', 'host'].sort().reverse());
   // the same page again, and back in
   await L.reload();
   await L.waitForFunction(() => window.G && G.ready);
@@ -233,7 +233,7 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
     const s = await see(B);
     return s.pl.every((x) => x.alive) || (real && s.pl.filter((x) => x.alive).length > 5);
   });
-  await until('eight seats', async () => (await see(A)).pl.length === 8 && (await see(B)).pl.length === 8);
+  await until('all seats taken', async () => (await see(A)).pl.length >= 8 && (await see(B)).pl.length === (await see(A)).pl.length);
   b = await see(B);
   assert(b.pl.filter((x) => x.bot).every((x) => x.owner === a.me));
   const clock = Math.abs((await see(A)).time - (await see(B)).time);
@@ -373,14 +373,14 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
   let c = await see(C);
   assert(c.pl.find((x) => x.id === a.me).score >= sc + 5);
   assert(Math.abs(c.time - (await see(A)).time) < 1.5);
-  assert.equal(c.pl.length, 8);
+  assert.equal(c.pl.length, (await see(A)).pl.length);
   ok('late joiner has score and clock');
 
   // a hostile page, straight on the channel
   const H = await context.newPage();
   await H.goto(base + 'style.css');
   await H.evaluate((room) => {
-    const ch = new BroadcastChannel('kb:' + room),
+    const ch = new BroadcastChannel('mm:' + room),
       post = (k, s) => ch.postMessage({ f: window.id, k, s });
     let n = 0;
     const raw = (window.raw = (s) => post('d', s)),
@@ -528,7 +528,7 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
   const U = await context.newPage();
   await U.goto(base + 'style.css');
   await U.evaluate((room) => {
-    const ch = new BroadcastChannel('kb:' + room),
+    const ch = new BroadcastChannel('mm:' + room),
       id = 'NeverFalls1',
       post = (window.post = (k, s) => ch.postMessage({ f: id, k, s })),
       say = (st, ev) => post('d', JSON.stringify([Math.round(performance.now()), st, ev]));
@@ -575,8 +575,8 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
   b2 = await see(B);
   c = await see(C);
   assert.equal(humans(b2), 2);
-  assert.equal(b2.pl.length, 8);
-  assert.equal(c.pl.length, 8);
+  assert(b2.pl.length >= 8);
+  assert.equal(c.pl.length, b2.pl.length);
   assert(c.pl.filter((x) => x.bot).every((x) => x.owner === b.me));
   assert(c.time > 5);
   ok('bots and clock go on');
@@ -677,8 +677,8 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
   await F.goto(base + 'style.css');
   await F.evaluate(
     (code) => {
-      for (let i = 0; i < 6; i++) {
-        const ch = new BroadcastChannel('kb:' + code),
+      for (let i = 0; i < 10; i++) {
+        const ch = new BroadcastChannel('mm:' + code),
           id = 'FillerFill' + i,
           post = (k, s, to) => ch.postMessage({ f: id, k, s, to }),
           me = { at: Date.now() + 1e5 + i, away: 0, n: 3 };
@@ -700,8 +700,8 @@ run({ url: '?net=local' + SKIP, w: 220, h: 130 }, async (A, er, { context, base 
     },
     (await see(A)).code,
   );
-  await until('room is full', async () => humans(await see(A)) === 8);
-  assert.equal((await see(A)).pl.length, 8);
+  await until('room is full', async () => humans(await see(A)) === 12);
+  assert.equal((await see(A)).pl.length, 12);
   const D = await tab('D');
   assert.equal(await D.evaluate(() => G.net.quick()), true);
   const d = await room(D);

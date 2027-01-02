@@ -141,6 +141,8 @@ G.start = (mode, o = {}) => {
       w: d.load[0],
     }),
   );
+  // the results screen gives the light and the haze back before the new map sets its own
+  G.local('starting');
   for (const n of ORDER) {
     guard(n, 'reset', mode);
   }
@@ -158,6 +160,7 @@ G.leave = () => {
   G.was = G.mode; // for the map behind the menus
   G.mode = 'menu';
   G.phase = 'play';
+  G.local('starting');
   for (const n of ORDER) {
     guard(n, 'reset', 'menu');
   }

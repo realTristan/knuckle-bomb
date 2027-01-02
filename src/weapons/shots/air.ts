@@ -19,7 +19,8 @@ export function rayShots(o, d, max, by) {
   sh.t = max;
   for (const s of live) {
     const T = TYPES[s.type];
-    if (!T.size || (s.by === by && s.type != 'jam' && s.type != 'bubble' && !T.own)) {
+    // a trampoline has a size but cannot be popped: it throws shots back instead (hitscan.ts)
+    if (!T.size || !T.shot || (s.by === by && s.type != 'jam' && s.type != 'bubble' && !T.own)) {
       continue;
     }
     if (s.by === by && s.t < 0.15) {

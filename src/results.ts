@@ -21,7 +21,7 @@ import { RS } from './results/state.ts';
 import { ranksNow } from './results/ranks.ts';
 import { headline } from './results/headline.ts';
 import { ranking } from './results/ranking.ts';
-import { build } from './results/stage.ts';
+import { build, drop } from './results/stage.ts';
 import { running, skip } from './results/frame.ts';
 
 export { HTML } from './results/tables.ts';
@@ -110,6 +110,7 @@ export function init(g, menu, c) {
   setG(g);
   setUi(c);
   setRoot($('.results', menu));
+  G.on('starting', drop);
   G.on('zover', (e) => {
     RS.held = e.n;
   });

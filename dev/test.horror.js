@@ -10,7 +10,7 @@ const runner = async () => {
   const D = be('runner', false),
     me = G.self(),
     m = G.players.get(D.monster);
-  ok('eight play, one is the monster', G.players.size == 8 && H.runners().length == 7);
+  ok('all places taken, one is the monster', G.players.size >= 8 && H.runners().length == G.players.size - 1, G.players.size);
   ok('no gun for a runner, no name over the monster', !me.w && !me.load.length && H.tag(m) === 0);
   ok('the monster waits while it is announced', D.phase == 'reveal' && H.frozen(m));
   step(5.1);
@@ -157,7 +157,7 @@ const monster = async () => {
       const h = G.world.ray(G.V(s.x, s.y + 1, s.z), G.V(-Math.sin(a), 0, -Math.cos(a)), 20);
       if (h?.kind == 'block' && h.t > 2 && walls.length < 40) walls.push([h.p, a]);
     }
-  const size = () => G.world.state().length ?? JSON.stringify(G.world.state()).length,
+  const size = () => JSON.stringify(G.world.state()),
     before = size();
   // some corners are too tight to stand in, so a few different walls
   for (let i = 0; i < walls.length && size() == before; i += 8) {
@@ -214,13 +214,13 @@ const guns = async () => {
   const give = (w) => {
     delete D.gun.me;
     step(0.02, aim);
-    D.gun.me = { w, n: { shotgun: 4, sniper: 3 }[w], dmg: 0 };
+    D.gun.me = { w, n: { shotgun: 4, handcannon: 3 }[w], dmg: 0 };
     step(0.02, aim);
   };
   const left = () => document.querySelector('.h-bag .gun b')?.textContent;
-  const q = D.items[12];
-  ok('it has health for seven runners', D.hp == 344 && D.hpMax == 344, D.hp);
-  ok('no gun at first', D.items.length == 15 && q.k == 'gun' && G.time < q.back);
+  const q = D.items.find((q) => q.k == 'gun');
+  ok('it has health for every runner', D.hp == 120 + 32 * H.runners().length && D.hpMax == D.hp, D.hp);
+  ok('no gun at first', q && G.time < q.back);
   step(8, apart);
   ok('a gun appears', q.up && G.time >= q.back, q.w);
   const w = q.w;
@@ -254,7 +254,7 @@ const guns = async () => {
   G.weapons.explode(r.p.clone(), 3.5, 90, me.id, 'rpg');
   step(0.1, aim);
   ok('a rocket hurts no runner', r.alive && D.hits[r.id] == cuts && D.hp == had);
-  give('sniper');
+  give('handcannon');
   D.hp = 20;
   shoot(0.6);
   ok('no health left: shot down', D.phase == 'end' && D.win == 'slain' && !m.alive, D.win);
@@ -294,7 +294,7 @@ const bots = async () => {
     );
     ok(
       map + ': three rounds and results',
-      seen.ends == 3 && G.phase == 'results' && G.rules.results?.ranks.length == 8,
+      seen.ends == 3 && G.phase == 'results' && G.rules.results?.ranks.length >= 8,
       `${seen.ends} rounds, ${seen.slain} slain, ${seen.hits} cuts`,
     );
     ok(

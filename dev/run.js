@@ -61,6 +61,8 @@ module.exports = async (o, fn) => {
     p.on('console', (m) => m.type() == 'error' && !/fonts|ERR_/.test(m.text()) && er.push(m.text().slice(0, 500)));
     await p.goto(`http://127.0.0.1:${s.address().port}/${o.url || ''}`);
     await p.waitForFunction(() => window.G && G.ready, null, { timeout: 60000 });
+    // the game holds its clock until the models of a map are in. A test that steps the frames itself would stand still
+    if (!o.hold) await p.evaluate(() => Object.defineProperty(G, 'held', { get: () => false, set() {} }));
     await fn(p, er, { context: c, base: `http://127.0.0.1:${s.address().port}/` });
   } catch (e) {
     er.push('test: ' + e.message.slice(0, 600));

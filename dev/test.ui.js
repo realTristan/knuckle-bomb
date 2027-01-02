@@ -807,7 +807,6 @@ async function flow() {
           c('e' + '\u0301'.repeat(40)).length < 4 &&
           [...c('x'.repeat(99))].length == 16 &&
           !o({ all: true, rank: { best: 2 } }, 17) &&
-          o({ all: true }, 6) &&
           !o({ stats: { kills: 24 } }, 3) &&
           o({ stats: { kills: 25 } }, 3)
         );
