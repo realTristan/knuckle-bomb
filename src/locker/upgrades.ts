@@ -170,8 +170,15 @@ export function drawUps() {
   const left = state == 'poor' ? cost - wallet() : 0;
   (head.firstChild as HTMLElement).dataset.tip = 'Off in Horror and quick 1v1';
   const more = left ? [el('p', 'more', `${many(left)} more ${left == 1 ? 'banana' : 'bananas'}`)] : [];
+  // the same gun drawn again keeps its place, so that nothing jumps under the finger
+  const old = S.els.ups.querySelector<HTMLElement>('.rows'),
+    was = old?.dataset.w == w ? old.scrollTop : null;
+  rows.dataset.w = w;
   S.els.ups.replaceChildren(head, rows, ...more, b);
   // the one looked at is in view
-  const now = rows.children[i] as HTMLElement;
-  rows.scrollTop = now.offsetTop - rows.offsetTop - (rows.clientHeight - now.offsetHeight) / 2;
+  const now = rows.children[i] as HTMLElement,
+    top = now.offsetTop - rows.offsetTop,
+    under = top + now.offsetHeight - rows.clientHeight;
+  rows.scrollTop =
+    was == null ? top - (rows.clientHeight - now.offsetHeight) / 2 : Math.min(Math.max(was, under), top);
 }

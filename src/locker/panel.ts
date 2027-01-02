@@ -156,6 +156,12 @@ function reveal(long: boolean) {
   const list = S.els.cards,
     c = S.cards.find((b) => b.getAttribute('aria-pressed') == 'true'),
     h = list.clientHeight;
+  // the gun being dressed, in the row of guns over the skins
+  const row = list.querySelector<HTMLElement>('.picks.long'),
+    gun = row?.querySelector<HTMLElement>('[aria-pressed=true]');
+  if (gun) {
+    row.scrollLeft = gun.offsetLeft - (row.clientWidth - gun.offsetWidth) / 2;
+  }
   list.scrollTop =
     long && c != S.cards[0] && c.offsetTop + c.offsetHeight > h
       ? c.offsetTop - Math.max(50, (h - c.offsetHeight) / 2)
