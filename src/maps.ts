@@ -1,5 +1,6 @@
 // Which map comes next, fetching it, and the curtain between two maps
 import { G, pick } from './core.ts';
+import { less } from './comfort.ts';
 import { fits } from './variants/list.ts';
 import { MAPS, NAMES, DRAW, HORROR, HORRORS, ZOMBIE, ZOMBIES } from './maps/list.ts';
 import * as city from './maps/city.ts';
@@ -53,7 +54,7 @@ const behind = () => {
 };
 
 // ---------- a curtain while the next map is put up ----------
-const calm = matchMedia('(prefers-reduced-motion: reduce)'),
+const calm = less,
   wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const curtain = document.createElement('div');
 curtain.id = 'curtain';

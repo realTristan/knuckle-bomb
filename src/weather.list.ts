@@ -4,19 +4,21 @@ export const SKIES = ['mix', ...DRAWN];
 export const SKY_NAMES = { mix: 'Surprise', day: 'Day', night: 'Night', rain: 'Rain', sand: 'Sandstorm', fog: 'Fog' };
 // how often 'mix' brings each
 const ODDS = { day: 10, night: 3, rain: 3, sand: 2, fog: 2 };
-// what makes sense on which map. A map may say itself with m.weather, and one that is not named has them all
+// what makes sense on which map. A map may say itself with m.weather, and one that is not named has them all.
+// Careful: sky and mansion draw stars of their own, so they have day only. The button in the menu has no map object to
+// ask, so this table must say it (it offered rain there, and the match came out plain).
 const ALLOWED = {
   sea: ['day', 'night', 'rain', 'fog'],
   space: ['day'],
   snow: ['day', 'night', 'rain', 'fog'],
   forest: ['day', 'rain', 'fog'],
   volcano: ['day', 'night'],
-  sky: ['day', 'night', 'rain', 'fog'],
+  sky: ['day'],
   mall: ['day', 'night'],
   kitchen: ['day', 'night'],
   studio: ['day', 'night'],
   ship: ['day', 'night', 'rain', 'fog'],
-  mansion: ['day', 'night', 'rain', 'fog'],
+  mansion: ['day'],
   subway: ['day'],
 };
 // Zombies and Horror take everything that the place can have: no rain under a roof

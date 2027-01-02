@@ -34,6 +34,7 @@
 .earn .mine .sum{display:flex;align-items:center;gap:10px;min-height:52px}
 .earn .mine .sum b{font-size:40px;line-height:1;color:var(--yel)}.earn .sum .nana{width:40px;height:40px}
 .earn .rankbox{order:1}
+.earn .rk-why{margin:0;font-size:14px;color:var(--dim);text-align:center}
 .earn .rkhead{min-height:var(--rh);gap:10px}.earn .rkhead .face{width:40px;height:40px}.earn .rkhead>div{gap:6px}.earn .rkhead b{font-size:15px}.earn .rkhead .bar{height:10px}
 .earn .rkhead>.rk-d{flex:none;color:#7cf08a;font-size:16px}.earn .rkhead>.rk-d.less{color:#ff9dbd}
 .earn .rankbox ul{display:none}.earn .rankbox:has(li.best) ul{display:grid}.earn .rankbox li:not(.best){display:none}.earn .rankbox li{font-size:14px;padding-left:50px}

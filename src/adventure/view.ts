@@ -7,13 +7,13 @@ import { panel, poster, speaker } from './art.ts';
 import { facts, state } from './state.ts';
 import * as story from './progress.ts';
 import { icon } from '../icons.ts';
+import { less } from '../comfort.ts';
 
 let G,
   page,
   card = null,
   play = null,
   at = 1;
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (t, c?, txt?) => {
   const e = document.createElement(t);
   if (c) {
@@ -314,7 +314,7 @@ function tell(n, part, then, back?) {
     void frame.offsetWidth;
     frame.style.animation = '';
     [...dots.children].forEach((d, k) => d.classList.toggle('on', k <= i));
-    if (!calm && i) {
+    if (!less.matches && i) {
       G.audio?.ui?.('open');
     }
   };
