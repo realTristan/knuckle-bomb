@@ -133,7 +133,12 @@ function makeCrate() {
   o.userData.lid = lid;
   return o;
 }
-const makeDrop = heal => thing('zombieride_' + (heal ? 'medkit' : 'ammo'));
+// the same box and kit as in the shop, small
+function makeDrop(heal) {
+  const o = thing('shop_' + (heal ? 'medkit' : 'ammo'));
+  o.scale.setScalar(.4);
+  return o;
+}
 let mark = null;
 function makeMark() {
   mark ||= { g: new THREE.ConeGeometry(.35, .7, 4).rotateX(Math.PI), m: new THREE.MeshBasicMaterial({ color: '#ffcb1f', depthTest: false, transparent: true, opacity: .9 }) };

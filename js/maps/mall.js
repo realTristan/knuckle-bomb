@@ -117,7 +117,7 @@ function shop(P, m, b, s, i) {
   if (i == 3) { box(-27, 0, -20, 2, 1, 7, (n, j, k) => k & 1 ? '#d9304f' : CREAM); box(-18, 0, -21, 3, 2, 2, (n, j) => j ? '#ffb02e' : STEEL); }
   P.push(p);
   const x = s.sx * 21, z = s.sz * 16;
-  b.cyl(INK, 1.15, 1.3, .18, x, .09, z, 0, 24); b.cyl(s.c, .9, .9, .06, x, .2, z, 0, 24);
+  b.thing('match_plate', x, 0, z, 0, 1.4, s.c);
   m.labels.push({ t: s.n, c: YEL, x: s.sx * 21, y: 4.6, z: s.sz * 9.96, w: 6, ry: s.sz > 0 ? Math.PI : 0 });
 
   // the shutter: posts for bodies and shots, slats to look at

@@ -5,7 +5,7 @@
 // The grid: walls stand on cells 3k+1, so the places bots walk by (every 3 m) are never inside one. Floors are at 0, 5, 10 and 15.
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, BoxGeometry, CylinderGeometry } from 'three';
 import { G, V, rng } from '../core.js';
-import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, mats, INK, WAIT } from '../world/build.js';
+import { Plan, Batch, rise, pad, land, tidy, newMap, spot, hash, fix, cellAt, HALF, STATIC, thing, mats, INK, WAIT } from '../world/build.js';
 import { arena } from '../world/duel.js';
 
 const SKY = ['#141a48', '#4b4580', '#c3d2ff', 1.5], HEMI = ['#c3c8ff', '#6a5072', 1.9];
@@ -165,10 +165,10 @@ function barrel(b, m, x, y, z) {
   m.posts.push({ x, z, r: .66, h: y + 1.4, y });
 }
 // places to hide in, made to stand inside: nothing of them is solid
+// its right door stands open
 function wardrobe(b, x, y, z, ry) {
-  const f = frame(b, x, y, z, ry);
-  f.box(DARK, 2.1, 3.3, .14, 0, 1.65, -.72); for (const s of [-1, 1]) { f.box(WOOD, .14, 3.3, 1.4, s * 1.05, 1.65, -.05); f.box(WOOD, .62, 3, .1, s * 1.18, 1.6, .9, .04, 0); f.ball(GOLD, .08, s * .95, 1.6, .98); }
-  f.box(WOOD, 2.4, .25, 1.7, 0, 3.4, -.05); for (let i = -1; i < 2; i++) f.box(BOOKS[(i + 4) % 5], .42, 1.5, .1, i * .55, 2.25, -.5, .03);
+  const c = Math.cos(ry), s = Math.sin(ry);
+  b.thing('horror_wardrobe', x, y, z, ry).thing('horror_wardrobe_door', x + .82 * c + .47 * s, y + 1.65, z - .82 * s + .47 * c, ry + 1.9);
 }
 function curtain(b, x, y, z, ry, c = '#8f3550') {
   const f = frame(b, x, y, z, ry);
@@ -349,7 +349,8 @@ function life(m) {
   // books that jump out of the shelf, pans over the range, a shape under a sheet, eyes in the cellar, bats by the graves
   const books = Array.from({ length: 6 }, (_, i) => { const o = loose(m, b => b.box(BOOKS[i], .5, .12, .36, 0, 0, 0, .03), -11.5, 7, -3.5); o.visible = false; return o; });
   const pans = [0, 1, 2, 3].map(i => loose(m, b => { b.beam(IRON, .02, [0, 0, 0], [0, -.5, 0], 0, 3); b.cyl(i & 1 ? '#b5653f' : STONE[0], .32, .26, .16, 0, -.8, 0, .04, 10, [0, 0, H]); }, -6.4, 8.6, -12 + i * .8));
-  const ghost = loose(m, b => { b.cyl(SHEET, .35, .85, 2.2, 0, 1.1, 0, .06, 12); b.ball(SHEET, .45, 0, 2.2, 0, .05); for (const s of [-1, 1]) { b.ball(INK, .09, s * .17, 2.25, .41, 0, 1.4); b.beam(SHEET, .15, [s * .4, 1.6, 0], [s * 1, 1.9, .3], .04, 7); } }, 7, 15, -10);
+  const ghost = thing('horror_ghost');
+  ghost.position.set(7, 15, -10); m.root.add(ghost);
   const eyes = loose(m, b => { for (const s of [-1, 1]) { b.ball('#ff5a3c', .11, s * .2, 0, 0, 0, .7); b.ball(INK, .04, s * .2, 0, .1, 0, 1.6); } }, -15.5, 1.8, -12, glow);
   const bats = Array.from({ length: 7 }, () => { const o = loose(m, b => { b.ball(IRON, .16, 0, 0, 0, .03); for (const s of [-1, 1]) { b.box(IRON, .5, .04, .26, s * .34, .04, 0, .03, [0, 0, s * .25]); b.ball('#fff27a', .03, s * .06, .05, .14, 0); } }, 24, 2, -23); o.visible = false; return o; });
   ghost.visible = eyes.visible = false;
@@ -383,7 +384,7 @@ function life(m) {
       if (o.visible) { o.position.set(-12 + i * .18 + k * (1.2 + i * .3), Math.max(5.1, 7.4 + k * 2 - k * k * 5), -4.5 + i * .35); o.rotation.set(k * (5 + i), k * 3, i); }
     });
     ghost.visible = t0.ghost > 0;
-    if (ghost.visible) { const up = Math.min(1, (4 - t0.ghost) * 2, t0.ghost * 2); ghost.scale.set(1, Math.max(.05, up), 1); ghost.rotation.set(0, Math.atan2(c.x - 7, c.z + 10), Math.sin(t * 11) * .06); }
+    if (ghost.visible) { const up = Math.min(1, (4 - t0.ghost) * 2, t0.ghost * 2); ghost.scale.set(1.2, Math.max(.05, up) * 1.2, 1.2); ghost.rotation.set(0, Math.atan2(c.x - 7, c.z + 10), Math.sin(t * 11) * .06); }
     eyes.visible = t0.eyes > 0 && t0.eyes % 1.2 > .14;
     if (eyes.visible) eyes.lookAt(c);
     bats.forEach((o, i) => {
